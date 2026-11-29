@@ -5,6 +5,7 @@ const trackingToggle = document.getElementById("trackingToggle");
 const autoLyricsOnIdleToggle = document.getElementById("autoLyricsOnIdleToggle");
 const wordTrackingStyleSelect = document.getElementById("wordTrackingStyleSelect");
 const wordGlowToggle = document.getElementById("wordGlowToggle");
+const prefetchNextLyricsToggle = document.getElementById("prefetchNextLyricsToggle");
 const trackingPosition = document.getElementById("trackingPosition");
 const manualScrollReturnMs = document.getElementById("manualScrollReturnMs");
 const noticeTimers = new Map();
@@ -217,6 +218,7 @@ chrome.storage.sync.get(
     autoLyricsOnIdle: true,
     wordTrackingStyle: "smooth",
     wordGlow: true,
+    prefetchNextLyrics: true,
     providerOrder: DEFAULT_PROVIDER_ORDER,
     providerEnabled: currentProviderEnabled,
     uiVersion: 9,
@@ -232,6 +234,7 @@ chrome.storage.sync.get(
     trackingToggle.checked = data.trackingEnabled !== false;
     autoLyricsOnIdleToggle.checked = data.autoLyricsOnIdle !== false;
     wordGlowToggle.checked = data.wordGlow !== false;
+    prefetchNextLyricsToggle.checked = data.prefetchNextLyrics !== false;
 
     selectRestoredValue(fontSizeSelect, data.fontSize, 32, 10, 100, value => `${value}px`);
 
@@ -254,6 +257,7 @@ trackingToggle.addEventListener("change", () => chrome.storage.sync.set({ tracki
 autoLyricsOnIdleToggle.addEventListener("change", () => chrome.storage.sync.set({ autoLyricsOnIdle: autoLyricsOnIdleToggle.checked }));
 wordTrackingStyleSelect.addEventListener("change", () => chrome.storage.sync.set({ wordTrackingStyle: wordTrackingStyleSelect.value }));
 wordGlowToggle.addEventListener("change", () => chrome.storage.sync.set({ wordGlow: wordGlowToggle.checked }));
+prefetchNextLyricsToggle.addEventListener("change", () => chrome.storage.sync.set({ prefetchNextLyrics: prefetchNextLyricsToggle.checked }));
 
 const userDataKeys = ["ytmlsTrackTimingOffsetsV174", "ytmlsManualSearchOverridesV190", "ytmlsLyricsEditsV199", "ytmlsPinnedLyricsV200", "ytmlsLocalLyricsV200", "ytmlsManualReadingsV256", "ytmlsTrackDisplayV280", "ytmlsBookmarksV310"];
 chrome.storage.local.get(userDataKeys, data => {

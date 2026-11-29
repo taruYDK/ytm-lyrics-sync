@@ -1007,6 +1007,7 @@
       `Player page layout: ${playerPageLayoutDiagnostics()}`,
       `Mac toolbar: ${macToolbarDiagnostics()}`,
       `Side lyrics: ${typeof sideLyricsDiagnostics === "function" ? sideLyricsDiagnostics() : "n/a"}`,
+      `Next lyrics: ${typeof prefetchDiagnostics === "function" ? prefetchDiagnostics() : "n/a"}`,
       `Mac pages: ${macPagesDiagnostics()}`,
       `Perf: ${typeof perfProbeDiagnostics === "function" ? perfProbeDiagnostics() : "n/a"}`,
     ].join("\n");

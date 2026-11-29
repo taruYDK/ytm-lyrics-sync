@@ -195,6 +195,10 @@
 <div id="settings-acquisition"><section class="section" id="settings-providers" aria-label="歌詞提供元">
     <h2 class="section-title">歌詞提供元</h2><p class="section-description">使用する提供元と検索の順番を設定します。</p>
     <div class="hint" style="margin-bottom:9px;">ローカル歌詞は常に最優先です。その下の5つの取得元は、有効・無効と優先順位を変更できます。</div>
+    <div class="setting-row">
+      <div class="label-block"><label class="label" for="prefetchNextLyricsToggle">次の曲の歌詞を先に読み込む</label><div class="hint">再生中に、次に再生の次の曲の歌詞を探しておきます。曲が変わるとすぐに歌詞が表示されます</div></div>
+      <label class="switch small"><input type="checkbox" id="prefetchNextLyricsToggle" aria-label="次の曲の歌詞を先に読み込む" /><span class="slider"></span></label>
+    </div>
     <div id="providerList" class="provider-list"></div>
     <div id="providerNote" class="provider-note"></div>
     <div class="provider-test">

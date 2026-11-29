@@ -1,0 +1,102 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const source = name => fs.readFileSync(new URL(`../src/content/${name}`, import.meta.url), 'utf8');
+
+function queueItem(title, byline, duration, selected = false) {
+  const text = {'.song-title': title, '.byline': byline, '.duration': duration};
+  return {hasAttribute: name => name === 'selected' && selected, querySelector: sel => (sel in text ? {textContent: text[sel]} : null)};
+}
+
+function context(extra = {}) {
+  const statuses = [], cache = new Map();
+  const c = vm.createContext({
+    STATE: {enabled: true, prefetchNextLyrics: true, prefetchKeys: new Set(), lastTrackKey: 'now', lyricsCache: cache, isSearching: false},
+    statuses, cache,
+    setStatus: text => statuses.push(text),
+    setInterval() {}, setTimeout, clearTimeout, performance,
+    sleep: ms => new Promise(resolve => setTimeout(resolve, Math.min(ms, 5))),
+    getAuthoritativeVideoId: () => 'AAAAAAAAAAA',
+    effectiveSearchInfo: info => ({...info}),
+    lyricsCacheKey: info => `${info.title}::${info.artist}::${info.videoId}`,
+    localLyricsResult: () => null, getPinnedLyricsEntry: () => null,
+    providerConfigSignature: () => 'sig',
+    rememberLyricsInCache: (key, result) => cache.set(key, {...result, _providerSignature: 'sig'}),
+    lyricCandidateIdentity: r => r._source,
+    inferTrackLanguage: () => 'ja', sanitizeCandidateForTrackLanguage: r => r,
+    candidateRecommendationScore: r => r.score, lyricsLanguageFit: () => 1, resultQuality: () => 0,
+    document: {querySelectorAll: () => [
+      queueItem('前の曲', 'A', '3:00'), queueItem('今の曲', 'B', '3:10', true), queueItem('次の曲', 'C • アルバム', '4:05'),
+    ]},
+    ...extra,
+  });
+  vm.runInContext(`${source('state.js').slice(source('state.js').indexOf('function trackKeyWanted'))}\n${source('lyrics-prefetch.js')}`, c);
+  return c;
+}
+const IDS = [{videoId: 'ZZZZZZZZZZZ'}, {videoId: 'AAAAAAAAAAA'}, {videoId: 'BBBBBBBBBBB'}];
+
+test('next song: the queue item after the one playing, with its title, first artist and length', () => {
+  const c = context();
+  const song = c.nextQueueSong(IDS);
+  assert.equal(song.videoId, 'BBBBBBBBBBB');
+  assert.equal(song.title, '次の曲');
+  assert.equal(song.artist, 'C');
+  assert.equal(song.duration, 245);
+  // The queue and the ids out of step (still loading): no guess.
+  assert.equal(c.nextQueueSong(IDS.slice(0, 2)), null);
+});
+
+test('look-ahead: the best lyrics go into the cache, and the panel shows no progress for it', async () => {
+  let keySeen = '';
+  const c = context({
+    providerTasksFor: (info, duration, key) => {
+      keySeen = key;
+      return [
+        {key: 'lrclib', run: async () => { c.providerStatus(keySeen, '検索中…'); return {_source: 'LRCLIB', syncLevel: 'line', score: 50, lines: [{time: 1, text: 'a'}]}; }},
+        {key: 'betterLyrics', run: async () => ({_source: 'Better Lyrics', syncLevel: 'word', score: 90, lines: [{time: 1, text: 'a'}]})},
+        {key: 'unison', run: async () => ({_source: 'plain', syncLevel: 'none', score: 99, lines: [{time: null, text: 'a'}]})},
+      ];
+    },
+  });
+  const song = c.nextQueueSong(IDS);
+  const pending = c.prefetchLyricsFor(song);
+  assert.ok(c.STATE.prefetchKeys.size === 1 && c.trackKeyWanted([...c.STATE.prefetchKeys][0]), 'providers keep going for the look-ahead');
+  const result = await pending;
+  assert.equal(result, 'found:Better Lyrics');
+  assert.equal(c.cache.get('次の曲::C::BBBBBBBBBBB')._source, 'Better Lyrics');
+  assert.equal(c.STATE.prefetchKeys.size, 0, 'the key is released');
+  assert.equal(c.trackKeyWanted(keySeen), false);
+  c.providerStatus(keySeen, 'x');
+  assert.deepEqual(c.statuses, [], 'nothing written to the lyrics panel');
+});
+
+test('look-ahead: nothing to do for songs with saved, pinned or cached lyrics', async () => {
+  let searched = 0;
+  const tasks = () => { searched += 1; return []; };
+  const song = {videoId: 'BBBBBBBBBBB', title: '次の曲', artist: 'C', duration: 245};
+  assert.equal(await context({providerTasksFor: tasks, localLyricsResult: () => ({})}).prefetchLyricsFor(song), 'saved');
+  assert.equal(await context({providerTasksFor: tasks, getPinnedLyricsEntry: () => ({})}).prefetchLyricsFor(song), 'saved');
+  const c = context({providerTasksFor: tasks});
+  c.cache.set('次の曲::C::BBBBBBBBBBB', {_providerSignature: 'sig'});
+  assert.equal(await c.prefetchLyricsFor(song), 'cached');
+  assert.equal(searched, 0);
+});
+
+test('providers: progress only for the song on screen, and searches continue for a look-ahead key', () => {
+  const providers = source('providers.js');
+  assert.doesNotMatch(providers, /\bsetStatus\(/, 'progress goes through providerStatus');
+  assert.doesNotMatch(providers + source('native-lyrics.js'), /trackKey !== STATE\.lastTrackKey/, 'stale checks use trackKeyWanted');
+  const order = JSON.parse(source('../content-order.json'));
+  assert.equal(order.indexOf('lyrics-prefetch.js'), order.indexOf('track-search.js') + 1);
+});
+
+test('setting: 次の曲の歌詞を先に読み込む is in the settings screen, the backup and the content script', () => {
+  const ext = name => fs.readFileSync(new URL(`../extension/${name}`, import.meta.url), 'utf8');
+  assert.match(ext('popup.html'), /id="prefetchNextLyricsToggle"/);
+  assert.match(ext('popup.js'), /prefetchNextLyrics: prefetchNextLyricsToggle\.checked/);
+  assert.match(ext('backup.js'), /"prefetchNextLyrics"/);
+  assert.match(ext('backup-validation.js'), /'prefetchNextLyrics'/);
+  assert.match(source('settings.js'), /STATE\.prefetchNextLyrics = data\.prefetchNextLyrics !== false/);
+});
