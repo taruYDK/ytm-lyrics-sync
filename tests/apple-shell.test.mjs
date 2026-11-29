@@ -172,7 +172,8 @@ test('lyrics panel on the right and mini player follow the lyrics on their own',
   const order = JSON.parse(fs.readFileSync(new URL('../src/content-order.json', import.meta.url), 'utf8'));
   assert.ok(order.includes('side-lyrics.js') && order.indexOf('side-lyrics.js') < order.indexOf('main.js'));
   const src = fs.readFileSync(new URL('../src/content/side-lyrics.js', import.meta.url), 'utf8');
-  assert.match(src, /findCurrentLineIndex\(adjusted\)/, 'current line worked out from the playback time and timing offset');
+  assert.match(src, /timingOffsetSeconds\(time, getAuthoritativeDuration\(media\)\)/, 'the playback time with the timing offset');
+  assert.match(src, /findCurrentLineIndex\(time\)/, 'current line worked out from that time');
   assert.match(src, /documentPictureInPicture\.requestWindow/);
   assert.match(src, /win\.requestAnimationFrame\(frame\)/, 'the mini player animates in its own window (keeps going while YouTube Music is hidden)');
   assert.match(src, /globalThis\.ytmlsSideLyrics = Object\.freeze/);
@@ -424,4 +425,24 @@ test('right lyrics panel: keeps following after a frame throws, and falls back t
   // Lyrics of another song: not followed.
   videoId = 'b';
   assert.equal(api.sideLyricsCurrentIndex(), -1);
+});
+
+test('right lyrics panel: words of the current line light up one by one', () => {
+  const src = fs.readFileSync(new URL('../src/content/side-lyrics.js', import.meta.url), 'utf8');
+  const ctx = {globalThis: {}};
+  vm.createContext(ctx);
+  vm.runInContext(`${src}\n;globalThis.wp = sideLyricsWordProgress;`, ctx);
+  const span = () => { const classes = new Set(), props = {}; return {classes, props, classList: {contains: c => classes.has(c), toggle: (c, on) => on ? classes.add(c) : classes.delete(c)}, style: {getPropertyValue: k => props[k] || '', setProperty: (k, v) => { props[k] = v; }}}; };
+  const spans = [span(), span(), span()];
+  const row = {querySelectorAll: () => spans};
+  const line = {time: 10, end: 13, words: [{time: 10}, {time: 11}, {time: 12}]};
+  assert.equal(ctx.globalThis.wp(row, line, 11.5), true);
+  assert.ok(spans[0].classes.has('is-sung'));
+  assert.ok(spans[1].classes.has('is-now'));
+  assert.equal(spans[1].props['--ytmls-side-progress'], '50.0%');
+  assert.ok(!spans[2].classes.has('is-sung') && !spans[2].classes.has('is-now'));
+  // Lines without word timing are lit as a whole.
+  assert.equal(ctx.globalThis.wp(row, {time: 10, words: []}, 11.5), false);
+  const css = read('apple-shell.css');
+  assert.match(css, /\.is-current\.has-words \.ytmls-word\.is-now \{[^}]*var\(--ytmls-side-progress/);
 });

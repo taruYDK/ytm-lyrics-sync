@@ -4,15 +4,54 @@
 // apple-shell.js opens them (toolbar buttons and shortcuts) through globalThis.ytmlsSideLyrics /
 // globalThis.ytmlsMiniPlayer.
 
-function liveLyricsIndex() {
- if (!STATE.enabled || !STATE.hasSync || !STATE.lines.length) return -1;
+// The playback time on the lyrics' clock (with the timing offset), or NaN when it cannot be used.
+function liveLyricsTime() {
+ if (!STATE.enabled || !STATE.hasSync || !STATE.lines.length) return NaN;
  const id = getAuthoritativeVideoId();
- if (STATE.displayedVideoId && id && STATE.displayedVideoId !== id) return -1;
+ if (STATE.displayedVideoId && id && STATE.displayedVideoId !== id) return NaN;
  const media = getVideoElement();
  const time = getAuthoritativePlaybackTime(media);
- if (!Number.isFinite(time)) return -1;
- const adjusted = Math.max(0, time + timingOffsetSeconds(time, getAuthoritativeDuration(media)));
- return findCurrentLineIndex(adjusted);
+ if (!Number.isFinite(time)) return NaN;
+ return Math.max(0, time + timingOffsetSeconds(time, getAuthoritativeDuration(media)));
+}
+function liveLyricsIndex() {
+ const time = liveLyricsTime();
+ return Number.isFinite(time) ? findCurrentLineIndex(time) : -1;
+}
+// Word-by-word light in the current line, like the lyrics panel: words already sung are lit, the
+// word being sung fills from left to right (--ytmls-side-progress). Only the current line's words
+// are touched, and only when something changed.
+function sideLyricsWordProgress(row, line, time) {
+ const words = Array.isArray(line?.words) ? line.words : null;
+ const spans = row?.querySelectorAll('.ytmls-word');
+ if (!words?.length || !spans?.length || spans.length !== words.length || !Number.isFinite(time)) return false;
+ let current = -1;
+ for (let i = 0; i < words.length; i++) {
+  const start = Number(words[i]?.time);
+  if (Number.isFinite(start) && start <= time) current = i;
+  else if (Number.isFinite(start) && start > time) break;
+ }
+ let progress = 0;
+ if (current >= 0) {
+  const start = Number(words[current].time), next = Number(words[current + 1]?.time);
+  let end = Number(words[current].end);
+  if (!Number.isFinite(end) || end <= start) end = Number.isFinite(next) && next > start ? next : (Number.isFinite(line.end) && line.end > start ? Number(line.end) : start + .65);
+  progress = Math.max(0, Math.min(1, (time - start) / Math.max(.08, end - start)));
+ }
+ spans.forEach((span, i) => {
+  const sung = i < current || (i === current && progress >= .999), now = i === current && !sung;
+  if (span.classList.contains('is-sung') !== sung) span.classList.toggle('is-sung', sung);
+  if (span.classList.contains('is-now') !== now) span.classList.toggle('is-now', now);
+  if (now) {
+   const value = `${(progress * 100).toFixed(1)}%`;
+   if (span.style.getPropertyValue('--ytmls-side-progress') !== value) span.style.setProperty('--ytmls-side-progress', value);
+  }
+ });
+ return true;
+}
+function clearSideLyricsWords(row) {
+ row?.querySelectorAll('.ytmls-word.is-sung, .ytmls-word.is-now').forEach(span => span.classList.remove('is-sung', 'is-now'));
+ row?.classList.remove('has-words');
 }
 function liveLyricsCurrent() {
  const id = getAuthoritativeVideoId();
@@ -142,7 +181,8 @@ function followSideLyricsMeasured() {
  const list = sideLyricsEl.querySelector('.ytmls-side-list');
  const index = sideLyricsCurrentIndex();
  sideLyricsDebug.index = index;
- if (index !== sideLyricsIndex) {
+ const changed = index !== sideLyricsIndex;
+ if (changed) {
   const first = sideLyricsIndex === -2;
   sideLyricsIndex = index;
   [...list.children].forEach((row, i) => {
@@ -150,6 +190,7 @@ function followSideLyricsMeasured() {
    row.classList.toggle('is-current', i === index);
    row.classList.toggle('is-near', distance === 1);
    row.classList.toggle('is-past', index >= 0 && i < index);
+   if (i !== index) clearSideLyricsWords(row);
   });
   const row = list.children[index];
   if (row && performance.now() >= sideLyricsManualUntil) {
@@ -157,7 +198,12 @@ function followSideLyricsMeasured() {
    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight');
    list.scrollTo({top: Math.max(0, top), behavior: first || reduce ? 'instant' : 'smooth'});
   }
- } else if (index >= 0 && sideLyricsManualUntil && performance.now() >= sideLyricsManualUntil) {
+ }
+ // The word light needs the time itself; when the line came from the lyrics panel instead, the line
+ // is lit as a whole.
+ const currentRow = list.children[index];
+ if (currentRow) currentRow.classList.toggle('has-words', sideLyricsWordProgress(currentRow, STATE.lines[index], sideLyricsDebug.own >= 0 ? liveLyricsTime() : NaN));
+ if (!changed && index >= 0 && sideLyricsManualUntil && performance.now() >= sideLyricsManualUntil) {
   sideLyricsManualUntil = 0;
   sideLyricsIndex = -3; // scroll back to the current line on the next frame
  }

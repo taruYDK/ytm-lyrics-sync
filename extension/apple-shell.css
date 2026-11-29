@@ -653,6 +653,19 @@ html.ytmls-am :is(#ytmls-side-lyrics, #ytmls-side-queue):not([hidden]) {
 #ytmls-side-lyrics[data-synced="false"] .ytmls-side-line { color: rgb(255 255 255 / .86); cursor: default; }
 .ytmls-side-line rt { font-size: .38em; font-weight: 600; }
 .ytmls-side-line .ytmls-word { color: inherit; opacity: 1; background: none; -webkit-text-fill-color: currentColor; }
+/* Word-by-word light in the current line (side-lyrics.js, sideLyricsWordProgress): words still to
+   come are dim, sung words white, and the word being sung fills from the left. */
+#ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word { color: rgb(255 255 255 / .45); transition: color .12s; }
+#ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word.is-sung { color: #fff; }
+#ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word.is-now {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  background: linear-gradient(90deg, #fff 0, #fff var(--ytmls-side-progress, 0%), rgb(255 255 255 / .45) calc(var(--ytmls-side-progress, 0%) + 6%), rgb(255 255 255 / .45) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  transition: none;
+}
+#ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word.is-now :is(rb, rt, .ytmls-reading-plain) { color: transparent; -webkit-text-fill-color: transparent; }
 .ytmls-am-btn.is-on { background: rgb(255 255 255 / .16); }
 @media (prefers-reduced-motion: reduce) {
   html.ytmls-am #ytmls-side-lyrics:not([hidden]) { animation: none; }
