@@ -6975,8 +6975,12 @@ function perfProbeFramesText() {
     // and lyrics looked up ahead are used only when the title is the one the queue showed.
     const readyInfo = effectiveSearchInfo(info) || info;
     const readyKey = info.videoId ? lyricsCacheKey(readyInfo) : "";
-    // Saved and pinned lyrics are kept by video id alone, so the title does not matter for them.
-    const lyricsReady = Boolean(info.videoId && (localLyricsResult(info.videoId) || getPinnedLyricsEntry(info.videoId))) ||
+    // Saved and pinned lyrics are kept by video id alone, so they fit whatever the title says, but the
+    // title is still recorded when they are shown: only when it cannot be the previous song's (a new
+    // id with the last song's title is the mix these waits are for). The entry is only looked up
+    // here, not parsed (this runs on every tick).
+    const titleMayBeStale = Boolean(STATE.lastDisplayedTitle && titlesLikelySame(info.title, STATE.lastDisplayedTitle));
+    const lyricsReady = Boolean(info.videoId && !titleMayBeStale && (getLocalLyricsEntry(info.videoId) || getPinnedLyricsEntry(info.videoId))) ||
       Boolean(readyKey && (STATE.lyricsCache.has(readyKey) ||
       (typeof peekPrefetchedLyrics === "function" && peekPrefetchedLyrics(info.videoId, readyInfo.title))));
 
@@ -7075,7 +7079,8 @@ function perfProbeFramesText() {
     // and artist read when the song starts (the player's own data, often a channel name) can differ
     // from the queue's, and so give another cache key.
     if (!cachedResult && typeof takePrefetchedLyrics === "function") {
-      const ahead = takePrefetchedLyrics(info.videoId);
+      // Read, not taken: if they cannot be shown yet (the id still switching), the next try can.
+      const ahead = typeof readPrefetchedLyrics === "function" ? readPrefetchedLyrics(info.videoId) : null;
       if (ahead) { cachedResult = ahead; cacheSource = "look-ahead"; }
     }
     STATE.lastCacheLookup = `${cacheSource || "miss"}`;
@@ -7107,7 +7112,10 @@ function perfProbeFramesText() {
           // How long after the song changed the lyrics showed (diagnostics).
           STATE.lastCacheLookup = `${cacheSource}:shown@${Math.round(performance.now() - (STATE.videoIdChangedAt || performance.now()))}ms`;
           // Under this song's own key from now on (look-ahead lyrics came by video id).
-          if (cacheSource === "look-ahead" && cacheKey) rememberLyricsInCache(cacheKey, cachedToApply);
+          if (cacheSource === "look-ahead") {
+            takePrefetchedLyrics(info.videoId);
+            if (cacheKey) rememberLyricsInCache(cacheKey, cachedToApply);
+          }
           return;
         }
         STATE.lastCacheLookup = `${cacheSource}:not-applied`;
@@ -7383,6 +7391,9 @@ function peekPrefetchedLyrics(videoId, title) {
  if (!result) return false;
  return !result._aheadTitle || (typeof titlesLikelySame === 'function' ? titlesLikelySame(title, result._aheadTitle) : String(title) === result._aheadTitle);
 }
+function readPrefetchedLyrics(videoId) {
+ return (videoId && prefetchedLyrics.get(String(videoId))) || null;
+}
 function takePrefetchedLyrics(videoId) {
  const result = videoId ? prefetchedLyrics.get(String(videoId)) : null;
  if (result) prefetchedLyrics.delete(String(videoId));
@@ -7413,8 +7424,9 @@ function nextQueueSong(ids, currentId = getAuthoritativeVideoId()) {
  const items = [...document.querySelectorAll('ytmusic-player-queue-item')];
  if (!items.length || !Array.isArray(ids) || ids.length !== items.length) return null;
  const text = (el, selector) => String(el.querySelector(selector)?.textContent || '').replace(/\s+/g, ' ').trim();
- let at = currentId ? ids.findIndex(item => item?.videoId === currentId) : -1;
- if (at < 0) at = items.findIndex(el => el.hasAttribute('selected'));
+ // By the playing song's id. Only without an id, by the marked item (the automix part of the queue
+ // can hold a second marked item, so with an id that is not in the queue it is not guessed).
+ let at = currentId ? ids.findIndex(item => item?.videoId === currentId) : items.findIndex(el => el.hasAttribute('selected'));
  if (at < 0) return null;
  for (let i = at + 1; i < items.length; i++) {
   const videoId = String(ids[i]?.videoId || '');
@@ -8940,9 +8952,10 @@ function lyricsLineText(index) {
 }
 function sideLyricsMessage() {
  if (!STATE.enabled) return '歌詞シンクロはオフです';
+ // Lyrics already shown: a slower provider still searching does not hide them.
+ if (STATE.lines.length) return '';
  if (STATE.isSearching) return '歌詞を探しています…';
- if (!STATE.lines.length) return '歌詞はありません';
- return '';
+ return '歌詞はありません';
 }
 
 // ---- right-hand lyrics panel ----
@@ -8998,8 +9011,9 @@ function renderSideLyrics() {
  const title = pane.querySelector('.ytmls-side-title');
  const titleText = STATE.lastDisplayedTitle || '歌詞';
  if (title.textContent !== titleText) title.textContent = titleText;
+ // The message is part of it: rows are built only without one, so they are built again when it goes.
  const signature = [STATE.displayedVideoId, STATE.activeCandidateId, STATE.lines.length, listEl?.children.length || 0,
-  typeof practiceExtrasGeneration === 'undefined' ? 0 : practiceExtrasGeneration].join(':');
+  typeof practiceExtrasGeneration === 'undefined' ? 0 : practiceExtrasGeneration, message].join(':');
  if (signature !== sideLyricsSignature) {
   sideLyricsSignature = signature;
   sideLyricsIndex = -2;

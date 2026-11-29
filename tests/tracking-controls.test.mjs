@@ -130,7 +130,7 @@ test('a candidate chosen during the search is not reported as missing when the s
   const c = vm.createContext({STATE, performance:{now:()=>now}, setTimeout, clearTimeout,
     getVideoElement:()=>null, getFreshPlayerSnapshot:()=>({videoId:'song', playerState:1}), getVideoId:()=> 'song', getPlayerVideoIdFromDom:()=> 'song',
     getTrackInfo:()=>({videoId:'song', title:'曲', artist:'歌手'}), effectiveSearchInfo:i=>i, titlesLikelySame:()=>false,
-    openLyricsTabForTrack(){}, getAuthoritativeVideoId:()=> 'song', updateLyricsToolsUi(){}, localLyricsResult:()=>null, getPinnedLyricsEntry:()=>null,
+    openLyricsTabForTrack(){}, getAuthoritativeVideoId:()=> 'song', updateLyricsToolsUi(){}, localLyricsResult:()=>null, getLocalLyricsEntry:()=>null, getPinnedLyricsEntry:()=>null,
     lyricsCacheKey:()=> '', clearLyricsForNewTrack(){ STATE.isSearching = true; }, getTrackDuration:async()=>200, inferTrackLanguage:()=> 'ja',
     waitForNativeLyrics:async()=>null, detectLyricsLanguageFromText:()=> 'unknown', sanitizeCandidateForTrackLanguage:()=>null, lyricsLanguageFit:()=>-1,
     candidateRecommendationScore:()=>0, resultQuality:()=>1, lyricCandidateIdentity:r=>r.id, upsertLyricsCandidate(){},

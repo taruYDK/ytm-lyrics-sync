@@ -91,9 +91,10 @@ function lyricsLineText(index) {
 }
 function sideLyricsMessage() {
  if (!STATE.enabled) return '歌詞シンクロはオフです';
+ // Lyrics already shown: a slower provider still searching does not hide them.
+ if (STATE.lines.length) return '';
  if (STATE.isSearching) return '歌詞を探しています…';
- if (!STATE.lines.length) return '歌詞はありません';
- return '';
+ return '歌詞はありません';
 }
 
 // ---- right-hand lyrics panel ----
@@ -149,8 +150,9 @@ function renderSideLyrics() {
  const title = pane.querySelector('.ytmls-side-title');
  const titleText = STATE.lastDisplayedTitle || '歌詞';
  if (title.textContent !== titleText) title.textContent = titleText;
+ // The message is part of it: rows are built only without one, so they are built again when it goes.
  const signature = [STATE.displayedVideoId, STATE.activeCandidateId, STATE.lines.length, listEl?.children.length || 0,
-  typeof practiceExtrasGeneration === 'undefined' ? 0 : practiceExtrasGeneration].join(':');
+  typeof practiceExtrasGeneration === 'undefined' ? 0 : practiceExtrasGeneration, message].join(':');
  if (signature !== sideLyricsSignature) {
   sideLyricsSignature = signature;
   sideLyricsIndex = -2;
