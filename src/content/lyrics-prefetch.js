@@ -14,9 +14,23 @@ const PREFETCH_RETRY_MS = 20000; // the queue can fill in later
 const PREFETCH_MAX_TRIES = 3;
 const prefetchState = {
  forKey: '', tries: 0, lastTryAt: 0, running: false, trackKey: '', trackSince: 0,
- next: '', result: '-', ms: 0, waiting: '',
+ next: '', result: '-', ms: 0, waiting: '', cacheKey: '',
 };
 
+// Lyrics found ahead, by video id (a few songs): checkTrackChange takes them when the song starts
+// and its own cache key (from the title and artist the player reports) has nothing.
+const prefetchedLyrics = new Map();
+function keepPrefetchedLyrics(videoId, result) {
+ if (!videoId || !result) return;
+ prefetchedLyrics.delete(videoId);
+ prefetchedLyrics.set(videoId, {...result, _providerSignature: providerConfigSignature()});
+ while (prefetchedLyrics.size > 6) prefetchedLyrics.delete(prefetchedLyrics.keys().next().value);
+}
+function takePrefetchedLyrics(videoId) {
+ const result = videoId ? prefetchedLyrics.get(String(videoId)) : null;
+ if (result) prefetchedLyrics.delete(String(videoId));
+ return result || null;
+}
 function prefetchDuration(text) {
  const parts = String(text || '').trim().split(':').map(Number);
  if (!parts.length || parts.some(n => !Number.isFinite(n))) return null;
@@ -75,11 +89,12 @@ async function prefetchLyricsFor(song) {
  const base = {videoId: song.videoId, title: song.title, artist: song.artist};
  const info = effectiveSearchInfo(base) || base;
  const cacheKey = lyricsCacheKey(info);
+ prefetchState.cacheKey = cacheKey;
  if (!cacheKey) return 'no-title';
  // Saved and pinned lyrics win over any search when the song starts: nothing to look up.
  if (localLyricsResult(info.videoId) || getPinnedLyricsEntry(info.videoId)) return 'saved';
  const cached = STATE.lyricsCache.get(cacheKey);
- if (cached && cached._providerSignature === providerConfigSignature()) return 'cached';
+ if (cached && cached._providerSignature === providerConfigSignature()) { keepPrefetchedLyrics(info.videoId, cached); return 'cached'; }
  const key = `prefetch::${info.videoId}::${info.title}::${info.artist}`;
  STATE.prefetchKeys.add(key);
  try {
@@ -97,10 +112,11 @@ async function prefetchLyricsFor(song) {
   if (!STATE.prefetchKeys.has(key)) return 'cancelled';
   // The song may have started meanwhile and found (or been given) its lyrics: keep those.
   const now = STATE.lyricsCache.get(cacheKey);
-  if (now && now._providerSignature === providerConfigSignature()) return 'cached';
+  if (now && now._providerSignature === providerConfigSignature()) { keepPrefetchedLyrics(info.videoId, now); return 'cached'; }
   const best = pickPrefetchedLyrics(results, info);
   if (!best) return 'none';
   rememberLyricsInCache(cacheKey, best);
+  keepPrefetchedLyrics(info.videoId, best);
   return `found:${best._source || best._providerKey || '?'}`;
  } finally {
   STATE.prefetchKeys.delete(key);
@@ -141,7 +157,7 @@ async function maybePrefetchNextLyrics() {
  }
 }
 function prefetchDiagnostics() {
- return `on=${STATE.prefetchNextLyrics !== false} waiting=${prefetchState.waiting || '-'} next="${prefetchState.next || '-'}" result=${prefetchState.result} ms=${prefetchState.ms} tries=${prefetchState.tries} running=${prefetchState.running}`;
+ return `songStart=${STATE.lastCacheLookup || '-'} startKey="${STATE.lastCacheLookupKey || '-'}" aheadKey="${prefetchState.cacheKey || '-'}" on=${STATE.prefetchNextLyrics !== false} waiting=${prefetchState.waiting || '-'} next="${prefetchState.next || '-'}" result=${prefetchState.result} ms=${prefetchState.ms} tries=${prefetchState.tries} running=${prefetchState.running}`;
 }
 // Its own slow timer: the content script's tick follows the screen's frames, which stop while the
 // tab is in the background, and music often plays from a background tab.

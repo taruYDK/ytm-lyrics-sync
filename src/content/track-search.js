@@ -110,6 +110,16 @@
     // Homeへ戻って歌詞タブに戻った時などの余計な再検索も避けられる。
     const cacheKey = lyricsCacheKey(info);
     let cachedResult = cacheKey ? STATE.lyricsCache.get(cacheKey) : null;
+    let cacheSource = cachedResult ? "cache" : "";
+    // Lyrics looked up ahead for this song (lyrics-prefetch.js) are kept by video id too: the title
+    // and artist read when the song starts (the player's own data, often a channel name) can differ
+    // from the queue's, and so give another cache key.
+    if (!cachedResult && typeof takePrefetchedLyrics === "function") {
+      const ahead = takePrefetchedLyrics(info.videoId);
+      if (ahead) { cachedResult = ahead; cacheSource = "look-ahead"; }
+    }
+    STATE.lastCacheLookup = `${cacheSource || "miss"}`;
+    STATE.lastCacheLookupKey = cacheKey;
     if (cachedResult && cachedResult._providerSignature !== providerConfigSignature()) {
       STATE.lyricsCache.delete(cacheKey);
       saveLyricsCacheToStorage();
@@ -134,13 +144,18 @@
         upsertLyricsCandidate(cachedToApply);
         if (applyLyricsResult(cachedToApply, info, key, myGeneration)) {
           STATE.isSearching = false;
+          STATE.lastCacheLookup = `${cacheSource}:shown`;
+          // Under this song's own key from now on (look-ahead lyrics came by video id).
+          if (cacheSource === "look-ahead" && cacheKey) rememberLyricsInCache(cacheKey, cachedToApply);
           return;
         }
+        STATE.lastCacheLookup = `${cacheSource}:not-applied`;
         // 曲IDの更新途中などでキャッシュを適用できなかった場合は、ここで検索を
         // 打ち切らず通常検索へ続ける。以前は空表示のまま永久に止まることがあった。
       }
-      STATE.lyricsCache.delete(cacheKey);
+      if (cacheSource === "cache") STATE.lyricsCache.delete(cacheKey);
       saveLyricsCacheToStorage();
+      if (!/:not-applied$/.test(STATE.lastCacheLookup)) STATE.lastCacheLookup = `${cacheSource}:unusable`;
     }
 
     clearLyricsForNewTrack("歌詞を探し中…");

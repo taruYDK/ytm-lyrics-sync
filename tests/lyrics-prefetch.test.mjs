@@ -117,3 +117,15 @@ test('look-ahead starts while a slow provider still searches, once the song on s
   now = 0; await d.maybePrefetchNextLyrics(); now = 30000; await d.maybePrefetchNextLyrics();
   assert.match(d.prefetchDiagnostics(), /waiting=current-lyrics-not-found-yet/);
 });
+
+test('lyrics found ahead are also kept by video id, for a song that starts with another title or artist', async () => {
+  const c = context({providerTasksFor: () => [{key: 'lrclib', run: async () => ({_source: 'LRCLIB', syncLevel: 'line', score: 50, lines: [{time: 1, text: 'a'}]})}]});
+  await c.prefetchLyricsFor({videoId: 'BBBBBBBBBBB', title: '次の曲', artist: 'C', duration: 200});
+  const taken = c.takePrefetchedLyrics('BBBBBBBBBBB');
+  assert.equal(taken._source, 'LRCLIB');
+  assert.equal(taken._providerSignature, 'sig');
+  assert.equal(c.takePrefetchedLyrics('BBBBBBBBBBB'), null, 'taken once');
+  const search = source('track-search.js');
+  assert.match(search, /if \(!cachedResult && typeof takePrefetchedLyrics === "function"\)/);
+  assert.match(search, /STATE\.lastCacheLookup = `\$\{cacheSource\}:shown`/);
+});
