@@ -6,12 +6,15 @@
 // under their own key (STATE.prefetchKeys), so the providers keep going for it and never write
 // progress into the lyrics panel (providerStatus).
 const PREFETCH_START_AFTER_MS = 6000; // after the song on screen started (its own search first)
+// The song on screen shows lyrics, but a slow provider can keep its search open for a long time
+// (or, on a bad network, not end at all): look ahead anyway after this long.
+const PREFETCH_START_WHILE_SEARCHING_MS = 15000;
 const PREFETCH_TIMEOUT_MS = 25000;
 const PREFETCH_RETRY_MS = 20000; // the queue can fill in later
 const PREFETCH_MAX_TRIES = 3;
 const prefetchState = {
  forKey: '', tries: 0, lastTryAt: 0, running: false, trackKey: '', trackSince: 0,
- next: '', result: '-', ms: 0,
+ next: '', result: '-', ms: 0, waiting: '',
 };
 
 function prefetchDuration(text) {
@@ -112,7 +115,10 @@ async function maybePrefetchNextLyrics() {
  if (!trackKey) return;
  const now = performance.now();
  if (trackKey !== prefetchState.trackKey) { prefetchState.trackKey = trackKey; prefetchState.trackSince = now; }
- if (prefetchState.running || STATE.isSearching || now - prefetchState.trackSince < PREFETCH_START_AFTER_MS) return;
+ const playing = now - prefetchState.trackSince;
+ const searchHolds = STATE.isSearching && !(STATE.hasLyricsResult && playing >= PREFETCH_START_WHILE_SEARCHING_MS);
+ prefetchState.waiting = prefetchState.running ? '' : playing < PREFETCH_START_AFTER_MS ? 'song-just-started' : searchHolds ? (STATE.hasLyricsResult ? 'current-search-still-running' : 'current-lyrics-not-found-yet') : '';
+ if (prefetchState.running || playing < PREFETCH_START_AFTER_MS || searchHolds) return;
  if (prefetchState.forKey === trackKey && (prefetchState.tries >= PREFETCH_MAX_TRIES || now - prefetchState.lastTryAt < PREFETCH_RETRY_MS)) return;
  if (prefetchState.forKey !== trackKey) { prefetchState.forKey = trackKey; prefetchState.tries = 0; }
  prefetchState.tries += 1;
@@ -135,7 +141,7 @@ async function maybePrefetchNextLyrics() {
  }
 }
 function prefetchDiagnostics() {
- return `on=${STATE.prefetchNextLyrics !== false} next="${prefetchState.next || '-'}" result=${prefetchState.result} ms=${prefetchState.ms} tries=${prefetchState.tries} running=${prefetchState.running}`;
+ return `on=${STATE.prefetchNextLyrics !== false} waiting=${prefetchState.waiting || '-'} next="${prefetchState.next || '-'}" result=${prefetchState.result} ms=${prefetchState.ms} tries=${prefetchState.tries} running=${prefetchState.running}`;
 }
 // Its own slow timer: the content script's tick follows the screen's frames, which stop while the
 // tab is in the background, and music often plays from a background tab.

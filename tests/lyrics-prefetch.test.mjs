@@ -100,3 +100,20 @@ test('setting: 次の曲の歌詞を先に読み込む is in the settings screen
   assert.match(ext('backup-validation.js'), /'prefetchNextLyrics'/);
   assert.match(source('settings.js'), /STATE\.prefetchNextLyrics = data\.prefetchNextLyrics !== false/);
 });
+
+test('look-ahead starts while a slow provider still searches, once the song on screen shows lyrics', async () => {
+  let now = 0, asked = 0;
+  const c = context({performance: {now: () => now}, providerTasksFor: () => [], ytmlsBridge: {listen: fn => { setTimeout(() => fn({type: 'queue-info', payload: IDS})); return () => {}; }, send: () => { asked += 1; }}});
+  c.STATE.isSearching = true; c.STATE.hasLyricsResult = true;
+  await c.maybePrefetchNextLyrics(); now = 7000; await c.maybePrefetchNextLyrics();
+  assert.equal(asked, 0, 'waits while the search is young');
+  assert.match(c.prefetchDiagnostics(), /waiting=current-search-still-running/);
+  now = 16000; await c.maybePrefetchNextLyrics();
+  assert.equal(asked, 1);
+  assert.match(c.prefetchDiagnostics(), /next="次の曲 \/ C"/);
+  // No lyrics on screen yet: keeps waiting for them.
+  const d = context({performance: {now: () => now}, providerTasksFor: () => []});
+  d.STATE.isSearching = true; d.STATE.hasLyricsResult = false;
+  now = 0; await d.maybePrefetchNextLyrics(); now = 30000; await d.maybePrefetchNextLyrics();
+  assert.match(d.prefetchDiagnostics(), /waiting=current-lyrics-not-found-yet/);
+});
