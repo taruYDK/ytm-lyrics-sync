@@ -314,7 +314,7 @@ test('moving artwork background, Up Next history / autoplay, album capsules and 
   const js = read('apple-shell.js'), css = read('apple-shell.css');
   assert.match(js, /function updateAmbient\(\)/);
   assert.match(js, /function paintAmbientShape\(canvas, image/, 'each shape is blurred once per song into a canvas');
-  assert.match(js, /const AMBIENT_FPS = 12, AMBIENT_SCALE = \.25;/, 'one small canvas, about 12 frames a second');
+  assert.match(js, /const AMBIENT_FPS = 4, AMBIENT_SCALE = \.25;/, 'one small canvas, 4 frames a second (glass above blurs its backdrop again on each)');
   assert.match(js, /ctx\.drawImage\(sprite, -size \/ 2, -size \/ 2, size, size\);/, 'the shapes are drawn together into it');
   assert.match(css, /\.ytmls-am-ambient-canvas \{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; \}/);
   assert.doesNotMatch(css, /ytmls-am-ambient-blobs|\.ytmls-am-ambient::after/, 'no window-sized layer per shape, no separate veil layer');
@@ -473,4 +473,24 @@ test('right lyrics panel: a click seeks the player itself, and copied lines drop
   assert.deepEqual(removed, ['ytmls-word-sung', 'ytmls-word-current']);
   assert.ok(props.includes('--ytmls-word-progress'));
   assert.match(read('apple-shell.css'), /#ytmls-side-lyrics \.ytmls-side-line \.ytmls-word \{[^}]*filter: none; transition: none;/);
+});
+
+test('the 300ms tick writes the timing button and health dot only when their values change', () => {
+  const src = fs.readFileSync(new URL('../src/content/state.js', import.meta.url), 'utf8');
+  const helpers = src.slice(src.indexOf('function setTextIfChanged'));
+  const ctx = {};
+  vm.createContext(ctx);
+  vm.runInContext(helpers, ctx);
+  let writes = 0;
+  const el = {attrs: {}, getAttribute(k) { return this.attrs[k] ?? null; }, setAttribute(k, v) { writes += 1; this.attrs[k] = v; }};
+  let text = '';
+  Object.defineProperty(el, 'textContent', {get: () => text, set: v => { writes += 1; text = v; }});
+  for (let i = 0; i < 3; i++) { ctx.setTextIfChanged(el, '歌詞 0.0秒'); ctx.setAttrIfChanged(el, 'aria-label', 'x'); }
+  assert.equal(writes, 2);
+  for (const name of ['health.js', 'timing-offset.js']) {
+    const code = fs.readFileSync(new URL(`../src/content/${name}`, import.meta.url), 'utf8');
+    const body = name === 'health.js' ? code.slice(code.indexOf('function updatePlayerBarHealth'), code.indexOf('function scheduleRecoveryTicks'))
+      : code.slice(code.indexOf('function updateTrackTimingControl'), code.indexOf('function', code.indexOf('function updateTrackTimingControl') + 10));
+    assert.doesNotMatch(body, /\.textContent = |\.title = |\.disabled = |\.hidden = |\.setAttribute\(/, `${name}: no unconditional writes`);
+  }
 });

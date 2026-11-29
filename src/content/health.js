@@ -18,13 +18,13 @@
 
   function updatePlayerBarHealth() {
     const state = lyricsHealthState();
-    if (lyricsHealthEl) lyricsHealthEl.dataset.state = state.key;
-    if (trackTimingButtonEl) trackTimingButtonEl.setAttribute("aria-label", `歌詞状態: ${state.label}。曲ごとの歌詞タイミングを調整`);
+    setAttrIfChanged(lyricsHealthEl, "data-state", state.key);
+    setAttrIfChanged(trackTimingButtonEl, "aria-label", `歌詞状態: ${state.label}。曲ごとの歌詞タイミングを調整`);
     if (resyncButtonEl) {
       const activeVideoId = getAuthoritativeVideoId();
-      resyncButtonEl.disabled = !STATE.enabled || !activeVideoId || STATE.recoveryActiveUntil > performance.now();
-      resyncButtonEl.hidden = !STATE.enabled;
-      resyncButtonEl.setAttribute("aria-disabled", resyncButtonEl.disabled ? "true" : "false");
+      setPropIfChanged(resyncButtonEl, "disabled", !STATE.enabled || !activeVideoId || STATE.recoveryActiveUntil > performance.now());
+      setPropIfChanged(resyncButtonEl, "hidden", !STATE.enabled);
+      setAttrIfChanged(resyncButtonEl, "aria-disabled", resyncButtonEl.disabled ? "true" : "false");
     }
   }
 

@@ -207,3 +207,16 @@
       .join(">");
   }
   let authorShortcutController = null;
+
+  // Write to the page only when the value differs. Code run by the 300ms tick used to write the
+  // same text, titles and attributes each time; every write (even an equal one) makes the browser
+  // recheck styles, and text writes also replace the text node and lay the part out again.
+  function setTextIfChanged(el, value) {
+    if (el && el.textContent !== value) el.textContent = value;
+  }
+  function setAttrIfChanged(el, name, value) {
+    if (el && el.getAttribute(name) !== value) el.setAttribute(name, value);
+  }
+  function setPropIfChanged(el, name, value) {
+    if (el && el[name] !== value) el[name] = value;
+  }

@@ -85,7 +85,8 @@ test('quick timing UI: only the direction at its limit is disabled and explained
  const buttons=[{dataset:{nudge:'100'}},{dataset:{nudge:'-100'}}];
  const c=vm.createContext({STATE:{enabled:true,hasSync:true,trackTimingOffsetsLoaded:true,displayedVideoId:'a'},
  trackTimingButtonEl:{setAttribute(){}},trackTimingPopoverEl:{hidden:true,querySelectorAll:()=>buttons},trackTimingButtonLabelEl:null,trackTimingTitleEl:null,trackTimingAddPointEl:null,trackTimingTotalEl:null,
- lyricsHealthState:()=>({label:'ok'})});
+ lyricsHealthState:()=>({label:'ok'}),
+ setTextIfChanged:(el,v)=>{if(el&&el.textContent!==v)el.textContent=v;},setAttrIfChanged:(el,k,v)=>{if(el)el.setAttribute(k,v);},setPropIfChanged:(el,k,v)=>{if(el&&el[k]!==v)el[k]=v;}});
  vm.runInContext(source('timing-offset.js'),c);
  c.updateOffsetPreview=()=>{};c.getTrackOffsetVideoId=()=> 'a';c.effectiveTimingOffsetMs=()=>0;
  c.getTrackTimingPoints=()=>[{position:0,offsetMs:20000}];c.updateTrackTimingControl(false);

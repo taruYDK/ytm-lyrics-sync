@@ -148,7 +148,7 @@
     if (ui.repeat.title !== repeatLabel) { ui.repeat.title = repeatLabel; ui.repeat.setAttribute('aria-label', repeatLabel); }
     const shuffleIsOn = shuffleOn();
     ui.shuffle.classList.toggle('is-active', shuffleIsOn);
-    ui.shuffle.setAttribute('aria-pressed', String(shuffleIsOn));
+    if (ui.shuffle.getAttribute('aria-pressed') !== String(shuffleIsOn)) ui.shuffle.setAttribute('aria-pressed', String(shuffleIsOn));
     const shuffleLabel = `シャッフル：${shuffleIsOn ? 'オン' : 'オフ'}`;
     if (ui.shuffle.title !== shuffleLabel) { ui.shuffle.title = shuffleLabel; ui.shuffle.setAttribute('aria-label', shuffleLabel); }
   }
@@ -315,10 +315,12 @@
     const shown = muted ? 0 : volume;
     for (const control of volumeControls) {
       if (!control.wrap.isConnected && control.wrap.dataset.mounted) { volumeControls.delete(control); continue; }
-      if (control.wrap.isConnected) control.wrap.dataset.mounted = '1';
-      control.slider.style.setProperty('--level', String(shown / 100));
-      control.slider.setAttribute('aria-valuenow', String(shown));
-      control.slider.setAttribute('aria-valuetext', muted ? '消音' : `${volume}%`);
+      // Each write only when the value changed (this runs with every toolbar refresh).
+      if (control.wrap.isConnected && control.wrap.dataset.mounted !== '1') control.wrap.dataset.mounted = '1';
+      if (control.slider.style.getPropertyValue('--level') !== String(shown / 100)) control.slider.style.setProperty('--level', String(shown / 100));
+      if (control.slider.getAttribute('aria-valuenow') !== String(shown)) control.slider.setAttribute('aria-valuenow', String(shown));
+      const valueText = muted ? '消音' : `${volume}%`;
+      if (control.slider.getAttribute('aria-valuetext') !== valueText) control.slider.setAttribute('aria-valuetext', valueText);
       const label = muted ? '消音を解除' : '消音';
       if (control.mute.title !== label) { control.mute.title = label; control.mute.setAttribute('aria-label', label); }
       const icon = volumeIcon(volume, muted);
@@ -1158,7 +1160,7 @@
     {at: (W, H) => [5, H - 55, 100], to: [16, -24, 120, .95, 1.2], period: 52, reverse: false, alpha: 1},
     {at: (W, H) => [W - 70, H - 50, 80], to: [24, 14, 140, 1, 1.25], period: 64, reverse: true, alpha: .8},
   ];
-  const AMBIENT_FPS = 12, AMBIENT_SCALE = .25;
+  const AMBIENT_FPS = 4, AMBIENT_SCALE = .25;
   const ambientLayers = new Set();
   let ambientTimer = 0;
   function ambientStill() {
@@ -1470,12 +1472,12 @@
       root.style.setProperty('--ytmls-am-top', `${layout.top}px`);
       root.style.setProperty('--ytmls-am-side', `${layout.side}px`);
     }
-    root.classList.add('ytmls-am');
+    if (!root.classList.contains('ytmls-am')) root.classList.add('ytmls-am');
     // The window's moving background replaces Music Glass's drifting haze (see apple-shell.css).
     root.classList.toggle('ytmls-am-ambient-on', options.ambient);
     root.classList.toggle('ytmls-am-compact', layout.side > 0 && layout.side < 160);
     root.classList.toggle('ytmls-am-no-side', layout.side < 40);
-    if (layout.side >= 40) root.classList.remove('ytmls-am-drawer-open');
+    if (layout.side >= 40 && root.classList.contains('ytmls-am-drawer-open')) root.classList.remove('ytmls-am-drawer-open');
     if (ui.sideToggle) {
       ui.sideToggle.hidden = !guideButton() || layout.side < 40;
       const label = layout.side >= 160 ? 'サイドバーを狭くする' : 'サイドバーを広げる';

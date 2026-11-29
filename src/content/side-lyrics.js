@@ -51,7 +51,7 @@ function sideLyricsWordProgress(row, line, time) {
 }
 function clearSideLyricsWords(row) {
  row?.querySelectorAll('.ytmls-word.is-sung, .ytmls-word.is-now').forEach(span => span.classList.remove('is-sung', 'is-now'));
- row?.classList.remove('has-words');
+ if (row?.classList.contains('has-words')) row.classList.remove('has-words');
 }
 function liveLyricsCurrent() {
  const id = getAuthoritativeVideoId();

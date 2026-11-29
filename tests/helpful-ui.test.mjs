@@ -58,7 +58,8 @@ test('grouped lyrics menu initializes the reading editor and candidate toolbar t
   STATE: { enabled: true, lyricCandidates: [{}] }, lyricsToolsEl, candidateButtonEl,
   exportLyricsButtonEl: null, editLyricsButtonEl: null, localLyricsButtonEl: null,
   document: { createElement: () => ({ addEventListener() {}, dataset: {} }) },
-  diagnosticsSummaryEl: null, updateHelpfulUi() { helpfulUpdates++; }
+  diagnosticsSummaryEl: null, updateHelpfulUi() { helpfulUpdates++; },
+  setPropIfChanged(el, name, value) { if (el && el[name] !== value) el[name] = value; }
  });
  for (const file of ['readings.js', 'lyrics-panel.js']) {
   vm.runInContext(fs.readFileSync(new URL('../src/content/' + file, import.meta.url), 'utf8'), c);

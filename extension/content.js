@@ -432,6 +432,19 @@ function readingTokensToRomaji(tokens) {
   }
   let authorShortcutController = null;
 
+  // Write to the page only when the value differs. Code run by the 300ms tick used to write the
+  // same text, titles and attributes each time; every write (even an equal one) makes the browser
+  // recheck styles, and text writes also replace the text node and lay the part out again.
+  function setTextIfChanged(el, value) {
+    if (el && el.textContent !== value) el.textContent = value;
+  }
+  function setAttrIfChanged(el, name, value) {
+    if (el && el.getAttribute(name) !== value) el.setAttribute(name, value);
+  }
+  function setPropIfChanged(el, name, value) {
+    if (el && el[name] !== value) el[name] = value;
+  }
+
 // Feature: perf-probe.js
 // ---------- Where the time goes (for the diagnostics) ----------
 // Chrome reports every animation frame that took longer than 50ms, with the scripts that ran in it
@@ -3213,13 +3226,13 @@ function perfProbeFramesText() {
 
   function updatePlayerBarHealth() {
     const state = lyricsHealthState();
-    if (lyricsHealthEl) lyricsHealthEl.dataset.state = state.key;
-    if (trackTimingButtonEl) trackTimingButtonEl.setAttribute("aria-label", `歌詞状態: ${state.label}。曲ごとの歌詞タイミングを調整`);
+    setAttrIfChanged(lyricsHealthEl, "data-state", state.key);
+    setAttrIfChanged(trackTimingButtonEl, "aria-label", `歌詞状態: ${state.label}。曲ごとの歌詞タイミングを調整`);
     if (resyncButtonEl) {
       const activeVideoId = getAuthoritativeVideoId();
-      resyncButtonEl.disabled = !STATE.enabled || !activeVideoId || STATE.recoveryActiveUntil > performance.now();
-      resyncButtonEl.hidden = !STATE.enabled;
-      resyncButtonEl.setAttribute("aria-disabled", resyncButtonEl.disabled ? "true" : "false");
+      setPropIfChanged(resyncButtonEl, "disabled", !STATE.enabled || !activeVideoId || STATE.recoveryActiveUntil > performance.now());
+      setPropIfChanged(resyncButtonEl, "hidden", !STATE.enabled);
+      setAttrIfChanged(resyncButtonEl, "aria-disabled", resyncButtonEl.disabled ? "true" : "false");
     }
   }
 
@@ -3697,37 +3710,37 @@ function perfProbeFramesText() {
     const videoId = getTrackOffsetVideoId(false);
     const points = getTrackTimingPoints(videoId);
     const enabled = Boolean(STATE.enabled && videoId && STATE.trackTimingOffsetsLoaded);
-    trackTimingButtonEl.disabled = !enabled;
+    setPropIfChanged(trackTimingButtonEl, 'disabled', !enabled);
     if (trackTimingPopoverEl) {
       trackTimingPopoverEl.querySelectorAll('[data-nudge]').forEach(button => {
         const delta = Number(button.dataset.nudge);
         const atLimit = points.some(point => delta > 0 ? point.offsetMs >= TRACK_TIMING_OFFSET_LIMIT_MS : point.offsetMs <= -TRACK_TIMING_OFFSET_LIMIT_MS);
-        button.disabled = !enabled || !STATE.hasSync || videoId !== STATE.displayedVideoId || atLimit;
-        button.textContent = delta > 0 ? (atLimit ? '早く：上限です' : '歌詞を0.1秒早く') : (atLimit ? '遅く：上限です' : '歌詞を0.1秒遅く');
-        button.title = atLimit ? '補正の上限（±20秒）に達しています。反対方向には調整できます。' : 'この曲全体の歌詞タイミングを調整して保存';
+        setPropIfChanged(button, 'disabled', !enabled || !STATE.hasSync || videoId !== STATE.displayedVideoId || atLimit);
+        setTextIfChanged(button, delta > 0 ? (atLimit ? '早く：上限です' : '歌詞を0.1秒早く') : (atLimit ? '遅く：上限です' : '歌詞を0.1秒遅く'));
+        setPropIfChanged(button, 'title', atLimit ? '補正の上限（±20秒）に達しています。反対方向には調整できます。' : 'この曲全体の歌詞タイミングを調整して保存');
       });
     }
-    trackTimingButtonEl.hidden = !STATE.enabled;
-    trackTimingButtonEl.setAttribute('aria-disabled', enabled ? 'false' : 'true');
+    setPropIfChanged(trackTimingButtonEl, 'hidden', !STATE.enabled);
+    setAttrIfChanged(trackTimingButtonEl, 'aria-disabled', enabled ? 'false' : 'true');
     const currentMs = effectiveTimingOffsetMs();
     const customPointCount = Math.max(0, points.length - 1);
     const offsetSummary = formatOffsetMs(currentMs);
-    if (trackTimingButtonLabelEl) trackTimingButtonLabelEl.textContent = `歌詞 ${offsetSummary}`;
+    setTextIfChanged(trackTimingButtonLabelEl, `歌詞 ${offsetSummary}`);
     const health = lyricsHealthState();
-    trackTimingButtonEl.title = enabled
+    setPropIfChanged(trackTimingButtonEl, 'title', enabled
       ? `歌詞状態: ${health.label}\n現在位置の補正: ${offsetSummary}（途中の補正ポイント ${customPointCount}個）`
-      : `歌詞状態: ${health.label}\n曲を検出すると歌詞タイミングを調整できます`;
+      : `歌詞状態: ${health.label}\n曲を検出すると歌詞タイミングを調整できます`);
 
-    if (trackTimingTitleEl) trackTimingTitleEl.textContent = String(STATE.stablePlayerTitle || STATE.lastDisplayedTitle || '現在の曲');
+    setTextIfChanged(trackTimingTitleEl, String(STATE.stablePlayerTitle || STATE.lastDisplayedTitle || '現在の曲'));
     if (trackTimingAddPointEl) {
       const media = getVideoElement();
       const time = getAuthoritativePlaybackTime(media);
       const duration = getAuthoritativeDuration(media);
-      trackTimingAddPointEl.disabled = !enabled || !Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0;
+      setPropIfChanged(trackTimingAddPointEl, 'disabled', !enabled || !Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0);
     }
     if (renderPoints && trackTimingPopoverOpen()) renderTrackTimingPoints();
     if (trackTimingTotalEl) {
-      trackTimingTotalEl.textContent = `現在位置の補正: ${formatOffsetMs(currentMs)} ・ 途中のポイント ${customPointCount}個 ・ この曲だけに保存`;
+      setTextIfChanged(trackTimingTotalEl, `現在位置の補正: ${formatOffsetMs(currentMs)} ・ 途中のポイント ${customPointCount}個 ・ この曲だけに保存`);
     }
     if (renderPoints) positionTrackTimingPopover();
   }
@@ -3765,7 +3778,7 @@ function perfProbeFramesText() {
     }
     const line = STATE.lines[STATE.currentIndex];
     const text = STATE.hasSync && line ? editableLineText(line) : '';
-    preview.textContent = text ? `調整中の歌詞：${text}` : '補正は歌詞へ即時反映されます。同期歌詞を表示して調整してください。';
+    setTextIfChanged(preview, text ? `調整中の歌詞：${text}` : '補正は歌詞へ即時反映されます。同期歌詞を表示して調整してください。');
   }
 
   function ensurePlayerBarTimingControl() {
@@ -7843,8 +7856,8 @@ function perfProbeFramesText() {
     if (!lyricsToolsEl) return;
     const existing = lyricsToolsEl.querySelector('#ytmls-reading-edit');
     if (existing) {
-      existing.disabled = !canEditLyricsReadings();
-      existing.title = existing.disabled ? '曲と歌詞の読み込みが完了すると編集できます' : '行ごとのふりがなを編集';
+      setPropIfChanged(existing, 'disabled', !canEditLyricsReadings());
+      setPropIfChanged(existing, 'title', existing.disabled ? '曲と歌詞の読み込みが完了すると編集できます' : '行ごとのふりがなを編集');
       return;
     }
     const button = document.createElement('button');
@@ -8644,7 +8657,7 @@ function sideLyricsWordProgress(row, line, time) {
 }
 function clearSideLyricsWords(row) {
  row?.querySelectorAll('.ytmls-word.is-sung, .ytmls-word.is-now').forEach(span => span.classList.remove('is-sung', 'is-now'));
- row?.classList.remove('has-words');
+ if (row?.classList.contains('has-words')) row.classList.remove('has-words');
 }
 function liveLyricsCurrent() {
  const id = getAuthoritativeVideoId();
@@ -9676,8 +9689,10 @@ function ensureYtmTabGlassSegment() {
  }
  if (group?.glassSegment) {
   // YouTube Music may rewrite the bar's and group's classes: put the markers back.
-  tabs.classList.add('ytmls-tabs-glass');
-  group.classList.add('ytmls-tabs-segment');
+  // (Only when missing: add() of a class already there still rewrites the attribute, which made
+  // the browser recheck the styles every tick.)
+  if (!tabs.classList.contains('ytmls-tabs-glass')) tabs.classList.add('ytmls-tabs-glass');
+  if (!group.classList.contains('ytmls-tabs-segment')) group.classList.add('ytmls-tabs-segment');
   // A tab chosen without a change the observer sees (YouTube Music swapping a tab's node, or a
   // switch while the page was hidden): bring the bead to the chosen tab on the regular tick.
   const segment = group.glassSegment;
