@@ -112,17 +112,36 @@ function renderSideLyrics() {
   pane.dataset.synced = STATE.hasSync ? 'true' : 'false';
  }
 }
+// For the diagnostics: what the panel last saw, and the last error a frame hit.
+const sideLyricsDebug = {frames: 0, index: -2, own: -2, error: ''};
 function followSideLyrics(...args) {
  const started = globalThis.ytmlsPerfOn ? performance.now() : 0;
- try { return followSideLyricsMeasured(...args); } finally { if (started) globalThis.ytmlsPerfAdd?.('right lyrics panel frames', performance.now() - started); }
+ sideLyricsFrame = 0;
+ try { return followSideLyricsMeasured(...args); }
+ catch (error) { sideLyricsDebug.error = String(error?.message || error).slice(0, 160); }
+ finally {
+  if (started) globalThis.ytmlsPerfAdd?.('right lyrics panel frames', performance.now() - started);
+  // One frame that throws (a song changing under it, say) must not stop the panel following for good.
+  if (sideLyricsOpen() && !sideLyricsFrame) sideLyricsFrame = requestAnimationFrame(followSideLyrics);
+ }
+}
+// The current line: worked out from the playback time, or else the line the lyrics panel is showing
+// as current (its tracking checks the song more strictly, so its line is safe to follow).
+function sideLyricsCurrentIndex() {
+ const own = liveLyricsIndex();
+ sideLyricsDebug.own = own;
+ if (own >= 0) return own;
+ const shown = STATE.hasSync && liveLyricsCurrent() && STATE.trackingEnabled !== false ? STATE.currentIndex : -1;
+ return Number.isInteger(shown) && shown >= 0 && shown < STATE.lines.length ? shown : -1;
 }
 function followSideLyricsMeasured() {
- sideLyricsFrame = 0;
  if (!sideLyricsOpen()) return;
  if (!document.documentElement.classList.contains('ytmls-am')) { toggleSideLyrics(false); return; }
+ sideLyricsDebug.frames += 1;
  renderSideLyrics();
  const list = sideLyricsEl.querySelector('.ytmls-side-list');
- const index = liveLyricsIndex();
+ const index = sideLyricsCurrentIndex();
+ sideLyricsDebug.index = index;
  if (index !== sideLyricsIndex) {
   const first = sideLyricsIndex === -2;
   sideLyricsIndex = index;
@@ -142,7 +161,19 @@ function followSideLyricsMeasured() {
   sideLyricsManualUntil = 0;
   sideLyricsIndex = -3; // scroll back to the current line on the next frame
  }
- sideLyricsFrame = requestAnimationFrame(followSideLyrics);
+}
+function sideLyricsDiagnostics() {
+ const pane = sideLyricsEl;
+ if (!pane) return 'never opened';
+ const id = getAuthoritativeVideoId();
+ const media = getVideoElement();
+ const time = getAuthoritativePlaybackTime(media);
+ const first = STATE.lines.find(line => line.time != null);
+ return [`open=${!pane.hidden}`, `synced=${pane.dataset.synced || '-'}`, `rows=${pane.querySelectorAll('.ytmls-side-line').length}/${STATE.lines.length}`,
+  `index=${sideLyricsDebug.index}`, `own=${sideLyricsDebug.own}`, `panel=${STATE.currentIndex}`, `frames=${sideLyricsDebug.frames}`, `looping=${Boolean(sideLyricsFrame)}`,
+  `enabled=${STATE.enabled}`, `hasSync=${STATE.hasSync}`, `sync=${STATE.syncLevel}`, `idMatch=${!STATE.displayedVideoId || !id || STATE.displayedVideoId === id}`,
+  `time=${Number.isFinite(time) ? time.toFixed(1) : time}`, `firstLine=${first ? Number(first.time).toFixed(1) : '-'}`,
+  `error=${sideLyricsDebug.error || '-'}`].join(' ');
 }
 function toggleSideLyrics(force) {
  const pane = buildSideLyrics();

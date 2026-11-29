@@ -396,3 +396,32 @@ test('the moving background replaces Music Glass\'s drifting haze, so scrolling 
   assert.match(js, /root\.classList\.toggle\('ytmls-am-ambient-on', options\.ambient\)/);
   assert.match(js, /root\.classList\.remove\('ytmls-am', 'ytmls-am-ambient-on'/);
 });
+
+test('right lyrics panel: keeps following after a frame throws, and falls back to the lyrics panel\'s line', () => {
+  const src = fs.readFileSync(new URL('../src/content/side-lyrics.js', import.meta.url), 'utf8');
+  const frames = [];
+  let throwNext = true, videoId = 'a';
+  const ctx = {
+    STATE: {enabled: true, hasSync: true, lines: [{time: 1}, {time: 5}, {time: 9}], displayedVideoId: 'a', currentIndex: 2, trackingEnabled: true},
+    getAuthoritativeVideoId: () => { if (throwNext) { throwNext = false; throw new Error('song changing'); } return videoId; },
+    getVideoElement: () => null, getAuthoritativePlaybackTime: () => NaN, getAuthoritativeDuration: () => null,
+    timingOffsetSeconds: () => 0, findCurrentLineIndex: () => -1,
+    requestAnimationFrame: fn => { frames.push(fn); return frames.length; }, cancelAnimationFrame: () => {},
+    performance: {now: () => 0}, globalThis: {}, matchMedia: () => ({matches: true}),
+    document: {documentElement: {classList: {contains: () => true, toggle: () => {}}}},
+  };
+  vm.createContext(ctx);
+  vm.runInContext(`${src}\n;globalThis.api = {sideLyricsCurrentIndex, followSideLyrics, sideLyricsDebug, set: el => { sideLyricsEl = el; }};`, ctx);
+  const {api} = ctx.globalThis;
+  api.set({hidden: false, querySelector: () => { throw new Error('not reached'); }});
+  // renderSideLyrics needs a real pane: stub it so only the index logic and the loop run.
+  vm.runInContext('renderSideLyrics = () => {}; sideLyricsEl.querySelector = () => ({children: []});', ctx);
+  api.followSideLyrics();
+  assert.match(api.sideLyricsDebug.error, /song changing/);
+  assert.equal(frames.length, 1, 'the next frame is still requested after the error');
+  // No time from the player: the lyrics panel's current line is used.
+  assert.equal(api.sideLyricsCurrentIndex(), 2);
+  // Lyrics of another song: not followed.
+  videoId = 'b';
+  assert.equal(api.sideLyricsCurrentIndex(), -1);
+});
