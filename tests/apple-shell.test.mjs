@@ -502,3 +502,24 @@ test('cover play buttons blur their backdrop only while they show', () => {
   assert.doesNotMatch(base[1], /backdrop-filter/, 'no blur on the hidden buttons');
   assert.match(css, /:is\(:hover, :focus-within\) ytmusic-item-thumbnail-overlay-renderer ytmusic-play-button-renderer,\s*html\.ytmls-am ytmusic-item-thumbnail-overlay-renderer ytmusic-play-button-renderer:is\(\[play-button-state="playing"\][^{]*\{\s*-webkit-backdrop-filter: blur\(16px\)/);
 });
+
+test('Now Playing cover: never larger than the room from its top to the bottom of the page', () => {
+  const js = read('apple-shell.js');
+  const body = js.slice(js.indexOf('function fitArtwork'), js.indexOf('}', js.indexOf("setProperty('--ytmls-am-art-max'")) + 1);
+  const ctx = {};
+  vm.createContext(ctx);
+  vm.runInContext(`${body}; globalThis.fit = fitArtwork;`, ctx);
+  const props = {};
+  const page = {offsetHeight: 910, style: {getPropertyValue: k => props[k] || '', setProperty: (k, v) => { props[k] = v; }, removeProperty: k => { delete props[k]; }}};
+  const main = {offsetTop: 64, offsetParent: page};
+  const player = {offsetTop: 98, offsetParent: main, hasAttribute: () => false};
+  page.querySelector = () => player;
+  ctx.fit(page);
+  assert.equal(props['--ytmls-am-art-max'], '748px');
+  player.hasAttribute = name => name === 'video-mode';
+  ctx.fit(page);
+  assert.equal(props['--ytmls-am-art-max'], undefined, 'videos keep YouTube Music\'s own size');
+  const css = read('apple-shell.css');
+  assert.match(css, /#main-panel > ytmusic-player:not\(\[video-mode\]\)[^{]*\{\s*max-width: min\(100%, var\(--ytmls-am-art-max, 100vh\)\) !important;\s*max-height: var\(--ytmls-am-art-max, none\) !important;/);
+  assert.match(js, /fitKey = `[^`]*innerWidth\}x\$\{innerHeight\}/, 'recalculated when the window size changes');
+});

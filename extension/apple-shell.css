@@ -995,6 +995,13 @@ html.ytmls-am ytmusic-player-page #ytmls-panel .ytmls-line {
   html.ytmls-am ytmusic-player-page #ytmls-panel .ytmls-line { filter: none !important; }
 }
 
+/* The cover never larger than the room below its top (apple-shell.js, fitArtwork): after a window
+   resize YouTube Music sized it by the width alone and it ran past the bottom of the page. */
+html.ytmls-am ytmusic-app-layout:not([player-fullscreened]) > ytmusic-player-page #main-panel > ytmusic-player:not([video-mode]):not([player-ui-state="FULLSCREEN"]):not([player-ui-state="MINIPLAYER"]) {
+  max-width: min(100%, var(--ytmls-am-art-max, 100vh)) !important;
+  max-height: var(--ytmls-am-art-max, none) !important;
+}
+
 /* ---------- Now Playing page: open and close like the Mac ----------
    YouTube Music drops the page down and away, with the home page showing through it. Here the page
    grows out of the now-playing display in the toolbar and, on closing, shrinks back up into it

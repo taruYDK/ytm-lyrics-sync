@@ -1402,7 +1402,7 @@
     if (open !== root.classList.contains('ytmls-am-page-open')) markPageMoving();
     root.classList.toggle('ytmls-am-page-open', open);
     if (!open) {
-      const clear = () => { page.style.removeProperty('--ytmls-am-page-shift'); page.style.removeProperty('--ytmls-am-page-width'); };
+      const clear = () => { page.style.removeProperty('--ytmls-am-page-shift'); page.style.removeProperty('--ytmls-am-page-width'); page.style.removeProperty('--ytmls-am-art-max'); };
       if (!active() || !root.classList.contains('ytmls-am')) { clear(); return; }
       if (page.style.getPropertyValue('--ytmls-am-page-shift')) {
         pageFitTimer = setTimeout(() => {
@@ -1418,6 +1418,22 @@
     if (Math.abs(next - shift) > .5) page.style.setProperty('--ytmls-am-page-shift', `${Math.round(next)}px`);
     const width = `${document.documentElement.clientWidth}px`;
     if (page.style.getPropertyValue('--ytmls-am-page-width') !== width) page.style.setProperty('--ytmls-am-page-width', width);
+    fitArtwork(page);
+  }
+  // The cover on the Now Playing page: YouTube Music fits it to the page's height, but after the
+  // window is resized (made small, then large again) it sized it by the width alone (800px, past the
+  // bottom of the page). Its largest size is the room from the cover's top to the page's bottom,
+  // measured from the layout (offsets), so the open and close motion (transforms) does not change it.
+  function fitArtwork(page) {
+    const player = page.querySelector('#main-panel > ytmusic-player');
+    if (!player || player.hasAttribute('video-mode')) { page.style.removeProperty('--ytmls-am-art-max'); return; }
+    let top = 0, el = player;
+    for (; el && el !== page; el = el.offsetParent) top += el.offsetTop;
+    if (el !== page || !page.offsetHeight) return;
+    const room = Math.floor(page.offsetHeight - top);
+    if (room < 120) return;
+    const value = `${room}px`;
+    if (page.style.getPropertyValue('--ytmls-am-art-max') !== value) page.style.setProperty('--ytmls-am-art-max', value);
   }
   let pageObserver = null, observedLayout = null;
   function watchPlayerPage() {
@@ -1497,7 +1513,7 @@
     watchPlayerPage();
     // Only when something it depends on changed (the page opening or closing calls it through the
     // observer): it reads positions, which made the browser lay the large page out every 700ms.
-    const fitKey = `${layoutEl()?.hasAttribute('player-page-open')}:${lastLayout}:${innerWidth}`;
+    const fitKey = `${layoutEl()?.hasAttribute('player-page-open')}:${lastLayout}:${innerWidth}x${innerHeight}:${layoutEl()?.querySelector(':scope > ytmusic-player-page #main-panel > ytmusic-player')?.hasAttribute('video-mode')}:${layoutEl()?.querySelector(':scope > ytmusic-player-page')?.hasAttribute('has-av-switcher')}`;
     if (fitKey !== lastFitKey) { lastFitKey = fitKey; fitPlayerPage(); }
     updatePlayState();
   }
