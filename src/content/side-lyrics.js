@@ -59,12 +59,30 @@ function liveLyricsCurrent() {
 }
 function seekLyricsLine(index) {
  if (!liveLyricsCurrent()) return;
- if (listEl?.children[index] && typeof practiceSeek === 'function') { practiceSeek(index); return; }
+ // Straight to the player (not through the lyrics panel's row, whose own checks could drop the
+ // click while its page is closed): the line's time on the playback clock, with the timing offset.
  const line = STATE.lines[index];
  const id = getAuthoritativeVideoId();
- if (!line || line.time == null || !id) return;
+ if (!line || !Number.isFinite(Number(line.time)) || !id || !STATE.enabled) return;
  const duration = getAuthoritativeDuration(getVideoElement());
- requestPlayerSeek(id, Math.max(0, line.time - timingOffsetSeconds(line.time, duration)));
+ let target = typeof playbackTimeForLyricsTime === 'function'
+  ? playbackTimeForLyricsTime(line.time, duration)
+  : Math.max(0, line.time - timingOffsetSeconds(line.time, duration));
+ if (Number.isFinite(duration) && duration > 0) target = Math.min(target, Math.max(0, duration - .05));
+ if (requestPlayerSeek(id, target) && typeof resumeTrackingAfterLyricsSeek === 'function') resumeTrackingAfterLyricsSeek();
+}
+// The lyrics panel's own word marks (sung / current, their progress) are a snapshot of that panel
+// at copy time: left on the copy they kept an old glow (a filter), which made Chrome sometimes draw
+// the word being sung as nothing. This panel lights its words itself.
+function cleanSideLyricsCopy(node) {
+ if (node.nodeType !== 1) return node;
+ for (const el of [node, ...node.querySelectorAll('.ytmls-word')]) {
+  if (!el.classList?.contains('ytmls-word')) continue;
+  el.classList.remove('ytmls-word-sung', 'ytmls-word-current');
+  el.style.removeProperty('--ytmls-word-progress');
+  el.style.removeProperty('--ytmls-part-progress');
+ }
+ return node;
 }
 function lyricsLineText(index) {
  return String(STATE.lines[index]?.text || '').replace(/\s+/g, ' ').trim();
@@ -142,7 +160,7 @@ function renderSideLyrics() {
     row.className = 'ytmls-side-line';
     // Same content as the lyrics panel (readings included) when it is there, else the plain text.
     const source = listEl?.children[i];
-    if (source && listEl.children.length === STATE.lines.length) row.append(...[...source.childNodes].filter(node => !node.classList?.contains?.('ytmls-extra')).map(node => node.cloneNode(true)));
+    if (source && listEl.children.length === STATE.lines.length) row.append(...[...source.childNodes].filter(node => !node.classList?.contains?.('ytmls-extra')).map(node => cleanSideLyricsCopy(node.cloneNode(true))));
     if (!row.childNodes.length) row.textContent = STATE.lines[i].text || '♪';
     row.addEventListener('click', () => { sideLyricsManualUntil = 0; sideLyricsIndex = -2; seekLyricsLine(i); });
     list.append(row);

@@ -446,3 +446,31 @@ test('right lyrics panel: words of the current line light up one by one', () => 
   const css = read('apple-shell.css');
   assert.match(css, /\.is-current\.has-words \.ytmls-word\.is-now \{[^}]*var\(--ytmls-side-progress/);
 });
+
+test('right lyrics panel: a click seeks the player itself, and copied lines drop the lyrics panel\'s word marks', () => {
+  const src = fs.readFileSync(new URL('../src/content/side-lyrics.js', import.meta.url), 'utf8');
+  const seeks = [];
+  let resumed = 0;
+  const ctx = {
+    globalThis: {},
+    STATE: {enabled: true, lines: [{time: 10}, {time: 20}], displayedVideoId: 'v'},
+    getAuthoritativeVideoId: () => 'v', getVideoElement: () => null, getAuthoritativeDuration: () => 200,
+    playbackTimeForLyricsTime: time => time - 0.5, timingOffsetSeconds: () => 0,
+    requestPlayerSeek: (id, time) => { seeks.push([id, time]); return true; },
+    resumeTrackingAfterLyricsSeek: () => { resumed += 1; },
+    // The lyrics panel's row must not be needed (its checks dropped clicks while its page was closed).
+    listEl: {children: [{click: () => { throw new Error('used the lyrics panel row'); }}]},
+    practiceSeek: () => { throw new Error('used practiceSeek'); },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(`${src}\n;globalThis.api = {seekLyricsLine, cleanSideLyricsCopy};`, ctx);
+  ctx.globalThis.api.seekLyricsLine(1);
+  assert.deepEqual(seeks, [['v', 19.5]]);
+  assert.equal(resumed, 1);
+  const removed = [], props = [];
+  const word = {nodeType: 1, classList: {contains: c => c === 'ytmls-word', remove: (...c) => removed.push(...c)}, style: {removeProperty: p => props.push(p)}, querySelectorAll: () => []};
+  ctx.globalThis.api.cleanSideLyricsCopy(word);
+  assert.deepEqual(removed, ['ytmls-word-sung', 'ytmls-word-current']);
+  assert.ok(props.includes('--ytmls-word-progress'));
+  assert.match(read('apple-shell.css'), /#ytmls-side-lyrics \.ytmls-side-line \.ytmls-word \{[^}]*filter: none; transition: none;/);
+});
