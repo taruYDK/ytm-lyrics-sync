@@ -494,3 +494,11 @@ test('the 300ms tick writes the timing button and health dot only when their val
     assert.doesNotMatch(body, /\.textContent = |\.title = |\.disabled = |\.hidden = |\.setAttribute\(/, `${name}: no unconditional writes`);
   }
 });
+
+test('cover play buttons blur their backdrop only while they show', () => {
+  const css = read('apple-shell.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const base = css.match(/html\.ytmls-am ytmusic-item-thumbnail-overlay-renderer ytmusic-play-button-renderer \{([^}]*)\}/);
+  assert.ok(base, 'base rule present');
+  assert.doesNotMatch(base[1], /backdrop-filter/, 'no blur on the hidden buttons');
+  assert.match(css, /:is\(:hover, :focus-within\) ytmusic-item-thumbnail-overlay-renderer ytmusic-play-button-renderer,\s*html\.ytmls-am ytmusic-item-thumbnail-overlay-renderer ytmusic-play-button-renderer:is\(\[play-button-state="playing"\][^{]*\{\s*-webkit-backdrop-filter: blur\(16px\)/);
+});
