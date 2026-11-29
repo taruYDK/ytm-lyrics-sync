@@ -1,10 +1,14 @@
-/* The external lyrics view is mounted on body, outside the player page. */
-html:has(ytmusic-app-layout:not([player-page-open]):not([player-fullscreened])) #ytmls-external-view,
-html:has(ytmusic-app-layout:not([player-page-open]):not([player-fullscreened])) #ytmls-external-tab,
-html:has(ytmusic-app-layout:not([player-page-open]):not([player-fullscreened])) #ytmls-empty-width-overlay,
-html:has(ytmusic-app-layout:not([player-page-open]):not([player-fullscreened])) #ytmls-empty-status-overlay,
+/* The external lyrics view is mounted on body, outside the player page.
+   The marks on <html> come from empty-width.js. They were html:has(...) rules before: with :not()
+   inside :has(), Chrome cannot tell which changes matter, so nearly every change on the page (a
+   dragged glass bead, the toolbar's progress line) made it recheck the styles of the whole page,
+   which grows with every song YouTube Music adds to the queue. */
+html.ytmls-player-page-closed #ytmls-external-view,
+html.ytmls-player-page-closed #ytmls-external-tab,
+html.ytmls-player-page-closed #ytmls-empty-width-overlay,
+html.ytmls-player-page-closed #ytmls-empty-status-overlay,
 /* The empty-state copy sits on top of the page; hide it while a lyrics menu or pane is open. */
-html:has(#ytmls-more[open], #ytmls-tools-pane:not([hidden])) #ytmls-empty-width-overlay {
+html.ytmls-lyrics-menu-open #ytmls-empty-width-overlay {
   display: none !important;
   pointer-events: none !important;
 }
