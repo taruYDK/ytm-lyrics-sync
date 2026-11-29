@@ -127,5 +127,16 @@ test('lyrics found ahead are also kept by video id, for a song that starts with 
   assert.equal(c.takePrefetchedLyrics('BBBBBBBBBBB'), null, 'taken once');
   const search = source('track-search.js');
   assert.match(search, /if \(!cachedResult && typeof takePrefetchedLyrics === "function"\)/);
-  assert.match(search, /STATE\.lastCacheLookup = `\$\{cacheSource\}:shown`/);
+  assert.match(search, /STATE\.lastCacheLookup = `\$\{cacheSource\}:shown@/);
+});
+
+test('song start: lyrics at hand skip the waits; look-ahead lyrics only with the title the queue showed', async () => {
+  const c = context({providerTasksFor: () => [{key: 'lrclib', run: async () => ({_source: 'LRCLIB', syncLevel: 'line', score: 50, lines: [{time: 1, text: 'a'}]})}], titlesLikelySame: (a, b) => a === b});
+  await c.prefetchLyricsFor({videoId: 'BBBBBBBBBBB', title: '次の曲', artist: 'C', duration: 200});
+  assert.equal(c.peekPrefetchedLyrics('BBBBBBBBBBB', '次の曲'), true);
+  assert.equal(c.peekPrefetchedLyrics('BBBBBBBBBBB', '前の曲'), false, 'a new id with the previous title waits as before');
+  assert.equal(c.peekPrefetchedLyrics('CCCCCCCCCCC', '次の曲'), false);
+  const search = source('track-search.js');
+  for (const gate of [/!lyricsReady &&\s*STATE\.endedTransitionPending/, /if \(!lyricsReady && info\.videoId && info\.videoId === STATE\.observedVideoId/, /if \(!lyricsReady\) \{\s*if \(STATE\.trackCandidateKey !== key\)/]) assert.match(search, gate);
+  assert.match(search, /STATE\.lyricsCache\.has\(readyKey\)/);
 });

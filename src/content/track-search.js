@@ -23,9 +23,21 @@
     if (!info) return;
     if (!STATE.manualSearchOverridesLoaded || !STATE.pinnedLyricsLoaded || !STATE.localLyricsLoaded) return;
 
+    // Lyrics already at hand for this song (in the cache, or looked up ahead): show them without the
+    // waits below. Those waits keep a new video id from being searched with the previous song's
+    // title; a cache key holds the video id with its own title, so a hit means they belong together,
+    // and lyrics looked up ahead are used only when the title is the one the queue showed.
+    const readyInfo = effectiveSearchInfo(info) || info;
+    const readyKey = info.videoId ? lyricsCacheKey(readyInfo) : "";
+    // Saved and pinned lyrics are kept by video id alone, so the title does not matter for them.
+    const lyricsReady = Boolean(info.videoId && (localLyricsResult(info.videoId) || getPinnedLyricsEntry(info.videoId))) ||
+      Boolean(readyKey && (STATE.lyricsCache.has(readyKey) ||
+      (typeof peekPrefetchedLyrics === "function" && peekPrefetchedLyrics(info.videoId, readyInfo.title))));
+
     // 自動次曲ではvideoIdだけ先に次曲へ変わり、タイトルだけ終了曲のまま残る場合がある。
     // その混在情報で検索しない。1.2秒以上同じなら同名曲の可能性を考慮して先へ進める。
     if (
+      !lyricsReady &&
       STATE.endedTransitionPending &&
       STATE.endedVideoId &&
       info.videoId &&
@@ -38,7 +50,7 @@
     }
 
     // URL(videoId)切り替え直後はメタデータ更新が追いつくまでごく短時間だけ待つ。
-    if (info.videoId && info.videoId === STATE.observedVideoId &&
+    if (!lyricsReady && info.videoId && info.videoId === STATE.observedVideoId &&
         performance.now() - STATE.videoIdChangedAt < 300) return;
 
     const baseInfo = info;
@@ -56,12 +68,14 @@
     // 高速な次曲連打では URL / DOMタイトル / MediaSession が別々の順で更新される。
     // 同じ組み合わせが少しの間安定してから検索を開始し、一瞬だけ存在する混在状態を捨てる。
     const now = performance.now();
-    if (STATE.trackCandidateKey !== key) {
-      STATE.trackCandidateKey = key;
-      STATE.trackCandidateSince = now;
-      return;
+    if (!lyricsReady) {
+      if (STATE.trackCandidateKey !== key) {
+        STATE.trackCandidateKey = key;
+        STATE.trackCandidateSince = now;
+        return;
+      }
+      if (now - STATE.trackCandidateSince < 450) return;
     }
-    if (now - STATE.trackCandidateSince < 450) return;
 
     STATE.lastTrackKey = key;
     STATE.lastTrackInfo = info;
@@ -144,7 +158,8 @@
         upsertLyricsCandidate(cachedToApply);
         if (applyLyricsResult(cachedToApply, info, key, myGeneration)) {
           STATE.isSearching = false;
-          STATE.lastCacheLookup = `${cacheSource}:shown`;
+          // How long after the song changed the lyrics showed (diagnostics).
+          STATE.lastCacheLookup = `${cacheSource}:shown@${Math.round(performance.now() - (STATE.videoIdChangedAt || performance.now()))}ms`;
           // Under this song's own key from now on (look-ahead lyrics came by video id).
           if (cacheSource === "look-ahead" && cacheKey) rememberLyricsInCache(cacheKey, cachedToApply);
           return;
