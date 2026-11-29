@@ -19,7 +19,7 @@ function liveLyricsIndex() {
  return Number.isFinite(time) ? findCurrentLineIndex(time) : -1;
 }
 // Word-by-word light in the current line, like the lyrics panel: words already sung are lit, the
-// word being sung fills from left to right (--ytmls-side-progress). Only the current line's words
+// word being sung fills from left to right (--ytmls-word-progress). Only the current line's words
 // are touched, and only when something changed.
 function sideLyricsWordProgress(row, line, time) {
  const words = Array.isArray(line?.words) ? line.words : null;
@@ -43,8 +43,10 @@ function sideLyricsWordProgress(row, line, time) {
   if (span.classList.contains('is-sung') !== sung) span.classList.toggle('is-sung', sung);
   if (span.classList.contains('is-now') !== now) span.classList.toggle('is-now', now);
   if (now) {
+   // The same property as the lyrics panel: the reading pieces inside the word (rb / rt / plain
+   // text) work out their own share of it (--ytmls-part-progress, set when the readings were made).
    const value = `${(progress * 100).toFixed(1)}%`;
-   if (span.style.getPropertyValue('--ytmls-side-progress') !== value) span.style.setProperty('--ytmls-side-progress', value);
+   if (span.style.getPropertyValue('--ytmls-word-progress') !== value) span.style.setProperty('--ytmls-word-progress', value);
   }
  });
  return true;

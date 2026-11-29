@@ -439,12 +439,12 @@ test('right lyrics panel: words of the current line light up one by one', () => 
   assert.equal(ctx.globalThis.wp(row, line, 11.5), true);
   assert.ok(spans[0].classes.has('is-sung'));
   assert.ok(spans[1].classes.has('is-now'));
-  assert.equal(spans[1].props['--ytmls-side-progress'], '50.0%');
+  assert.equal(spans[1].props['--ytmls-word-progress'], '50.0%');
   assert.ok(!spans[2].classes.has('is-sung') && !spans[2].classes.has('is-now'));
   // Lines without word timing are lit as a whole.
   assert.equal(ctx.globalThis.wp(row, {time: 10, words: []}, 11.5), false);
   const css = read('apple-shell.css');
-  assert.match(css, /\.is-current\.has-words \.ytmls-word\.is-now \{[^}]*var\(--ytmls-side-progress/);
+  assert.match(css, /\.is-now\[data-reading-parts="true"\] :is\(rb, rt, \.ytmls-reading-plain\) \{ --p: var\(--ytmls-part-progress/, 'readings fill by their own share');
 });
 
 test('right lyrics panel: a click seeks the player itself, and copied lines drop the lyrics panel\'s word marks', () => {
