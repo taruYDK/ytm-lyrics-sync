@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+const PROVIDER_HELPERS = "function trackKeyWanted(k){return Boolean(k)&&(k===STATE.lastTrackKey||Boolean(STATE.prefetchKeys&&STATE.prefetchKeys.has(k)));}function providerStatus(k,t){if(k===STATE.lastTrackKey&&typeof setStatus==='function')setStatus(t);}\n";
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
 test('TTML: the space between word spans stays with the words', () => {
@@ -45,7 +46,7 @@ test('Better Lyrics SSE: multi-line data is joined per the spec, keeping spaces 
   const c = vm.createContext({STATE: {}, URLSearchParams, parseLRC: text => { synced.push(text); return [{time: 1, text}]; },
     parseTTML: () => ({lines: [], syncLevel: 'none'}), parseInlineTimedLrc: () => ({lines: [], syncLevel: 'none'}),
     lyricsLanguageFit: () => 0, inferTrackLanguage: () => 'en', setStatus() {}, refreshSearchingSubtext() {}});
-  vm.runInContext(read('src/content/providers.js'), c);
+  vm.runInContext((PROVIDER_HELPERS + read('src/content/providers.js')), c);
   // One event split over three data lines, the last one without the optional space.
   const raw = 'event: provider\ndata: {"provider":"lrclib",\ndata:   "results": {"synced": "[00:01.00]  a  b  "}\ndata:}\n\n';
   const result = c.parseBetterLyricsSse(raw, 200, {title: 't', artist: 'a'});

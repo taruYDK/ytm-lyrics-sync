@@ -232,6 +232,8 @@ function readingTokensToRomaji(tokens) {
     trackingEnabled: true, // 歌詞ハイライト + 中央自動スクロール
     wordTrackingStyle: "smooth", // 単語ハイライト: smooth | silky
     wordGlow: true, // 歌っている単語を光らせる
+    prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
+    prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
     focusFade: true,
     autoLyricsOnIdle: true, // 「次のコンテンツ」表示後、無操作なら歌詞タブへ移動
     lines: [],
@@ -431,6 +433,29 @@ function readingTokensToRomaji(tokens) {
       .join(">");
   }
   let authorShortcutController = null;
+
+  // Write to the page only when the value differs. Code run by the 300ms tick used to write the
+  // same text, titles and attributes each time; every write (even an equal one) makes the browser
+  // recheck styles, and text writes also replace the text node and lay the part out again.
+  function setTextIfChanged(el, value) {
+    if (el && el.textContent !== value) el.textContent = value;
+  }
+  function setAttrIfChanged(el, name, value) {
+    if (el && el.getAttribute(name) !== value) el.setAttribute(name, value);
+  }
+  function setPropIfChanged(el, name, value) {
+    if (el && el[name] !== value) el[name] = value;
+  }
+
+  // A provider search goes on while its song is the one shown, or the one being looked up ahead
+  // (lyrics-prefetch.js); either way it stops once neither wants it.
+  function trackKeyWanted(trackKey) {
+    return Boolean(trackKey) && (trackKey === STATE.lastTrackKey || STATE.prefetchKeys.has(trackKey));
+  }
+  // Provider progress shows in the lyrics panel only for the song on screen, never for a look-ahead.
+  function providerStatus(trackKey, text) {
+    if (trackKey === STATE.lastTrackKey) setStatus(text);
+  }
 
 // Feature: perf-probe.js
 // ---------- Where the time goes (for the diagnostics) ----------
@@ -733,6 +758,7 @@ function perfProbeFramesText() {
           trackingEnabled: true,
           wordTrackingStyle: "smooth",
           wordGlow: true,
+          prefetchNextLyrics: true,
           focusFade: true,
           autoLyricsOnIdle: true,
           providerOrder: DEFAULT_PROVIDER_ORDER,
@@ -753,6 +779,7 @@ function perfProbeFramesText() {
             : "smooth";
           STATE.focusFade = data.focusFade !== false;
           STATE.wordGlow = data.wordGlow !== false;
+          STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
           STATE.providerOrder = normalizedProviderOrder(data.providerOrder);
           STATE.providerEnabled = normalizedProviderEnabled(data.providerEnabled);
 
@@ -871,6 +898,8 @@ function perfProbeFramesText() {
           STATE.wordGlow = changes.wordGlow.newValue !== false;
           applySettings();
         }
+
+        if (changes.prefetchNextLyrics) STATE.prefetchNextLyrics = changes.prefetchNextLyrics.newValue !== false;
 
         if (changes.focusFade) {
           STATE.focusFade = changes.focusFade.newValue !== false;
@@ -1557,6 +1586,8 @@ function perfProbeFramesText() {
     if (!STATE.enabled || !nativeLyricsDisabled(tab)) {
       if (externalLyricsOpen || externalLyricsHost?.hidden === false) closeExternalLyrics();
       if (externalLyricsButton && !externalLyricsButton.hidden) externalLyricsButton.hidden = true;
+      // The tab's own label was cleared for the button: give it back, or the tab would be blank.
+      if (tab?.classList.contains('ytmls-external-native-label')) tab.classList.remove('ytmls-external-native-label');
       return;
     }
     const side = document.querySelector('ytmusic-player-page #side-panel') || document.querySelector('#side-panel');
@@ -1567,6 +1598,8 @@ function perfProbeFramesText() {
     if (!usable) {
       if (externalLyricsOpen || externalLyricsHost?.hidden === false) closeExternalLyrics();
       if (externalLyricsButton && !externalLyricsButton.hidden) externalLyricsButton.hidden = true;
+      // The tab's own label was cleared for the button: give it back, or the tab would be blank.
+      if (tab?.classList.contains('ytmls-external-native-label')) tab.classList.remove('ytmls-external-native-label');
       return;
     }
     if (!externalLyricsButton) {
@@ -1594,7 +1627,7 @@ function perfProbeFramesText() {
       });
     }
     externalLyricsButton.hidden = false;
-    tab.classList.add('ytmls-external-native-label');
+    if (!tab.classList.contains('ytmls-external-native-label')) tab.classList.add('ytmls-external-native-label');
     const label = tab.querySelector('yt-formatted-string, .tab-content') || tab;
     const type = getComputedStyle(label);
     Object.assign(externalLyricsButton.style, {fontFamily: type.fontFamily, fontSize: type.fontSize, fontWeight: type.fontWeight, letterSpacing: type.letterSpacing});
@@ -2621,9 +2654,28 @@ function perfProbeFramesText() {
       `Guide layout: ${guideLayoutDiagnostics()}`,
       `Player page layout: ${playerPageLayoutDiagnostics()}`,
       `Mac toolbar: ${macToolbarDiagnostics()}`,
+      `Side lyrics: ${typeof sideLyricsDiagnostics === "function" ? sideLyricsDiagnostics() : "n/a"}`,
+      `Next lyrics: ${typeof prefetchDiagnostics === "function" ? prefetchDiagnostics() : "n/a"}`,
+      `Player size: ${playerSizeDiagnostics()}`,
       `Mac pages: ${macPagesDiagnostics()}`,
       `Perf: ${typeof perfProbeDiagnostics === "function" ? perfProbeDiagnostics() : "n/a"}`,
     ].join("\n");
+  }
+
+  // How YouTube Music sized the cover on the Now Playing page (reported: the cover's size changed
+  // from song to song). The player element and its frame, their own style attributes, YouTube
+  // Music's attributes, and the size variables set on the page.
+  function playerSizeDiagnostics() {
+    const page = document.querySelector("ytmusic-app-layout > ytmusic-player-page") || document.querySelector("ytmusic-player-page");
+    if (!page) return "none";
+    const box = el => { if (!el) return "-"; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return `${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)} css:${cs.width}/${cs.height} max:${cs.maxWidth}/${cs.maxHeight} pad:${cs.padding} tf:${cs.transform === "none" ? "-" : cs.transform.slice(0, 40)}`; };
+    const attrs = el => el ? [...el.attributes].filter(a => !/^(class|style|id|role|tabindex|aria-)/.test(a.name)).map(a => `${a.name}=${String(a.value).slice(0, 24)}`).join(",") : "-";
+    const vars = el => { const out = []; for (const name of el?.style || []) if (/player|width|height|size/i.test(name)) out.push(`${name}:${el.style.getPropertyValue(name).trim().slice(0, 30)}`); return out.join(",") || "-"; };
+    const main = page.querySelector("#main-panel");
+    const player = page.querySelector("#main-panel > ytmusic-player, ytmusic-player");
+    const art = player?.querySelector("#song-image");
+    const img = art?.querySelector("img");
+    return `window=${innerWidth}x${innerHeight} page=[${box(page)} attrs:${attrs(page)} vars:${vars(page)}] main=[${box(main)}] player=[${box(player)} attrs:${attrs(player)} style:${String(player?.getAttribute("style") || "-").slice(0, 120)}] art=[${box(art)} style:${String(art?.getAttribute("style") || "-").slice(0, 80)}] img=[${img ? `${Math.round(img.getBoundingClientRect().width)} natural:${img.naturalWidth}x${img.naturalHeight}` : "-"}]`;
   }
 
   // Mac-style screen: how many of YouTube Music's parts that the Apple-style rules target are on the
@@ -3212,13 +3264,13 @@ function perfProbeFramesText() {
 
   function updatePlayerBarHealth() {
     const state = lyricsHealthState();
-    if (lyricsHealthEl) lyricsHealthEl.dataset.state = state.key;
-    if (trackTimingButtonEl) trackTimingButtonEl.setAttribute("aria-label", `歌詞状態: ${state.label}。曲ごとの歌詞タイミングを調整`);
+    setAttrIfChanged(lyricsHealthEl, "data-state", state.key);
+    setAttrIfChanged(trackTimingButtonEl, "aria-label", `歌詞状態: ${state.label}。曲ごとの歌詞タイミングを調整`);
     if (resyncButtonEl) {
       const activeVideoId = getAuthoritativeVideoId();
-      resyncButtonEl.disabled = !STATE.enabled || !activeVideoId || STATE.recoveryActiveUntil > performance.now();
-      resyncButtonEl.hidden = !STATE.enabled;
-      resyncButtonEl.setAttribute("aria-disabled", resyncButtonEl.disabled ? "true" : "false");
+      setPropIfChanged(resyncButtonEl, "disabled", !STATE.enabled || !activeVideoId || STATE.recoveryActiveUntil > performance.now());
+      setPropIfChanged(resyncButtonEl, "hidden", !STATE.enabled);
+      setAttrIfChanged(resyncButtonEl, "aria-disabled", resyncButtonEl.disabled ? "true" : "false");
     }
   }
 
@@ -3696,37 +3748,37 @@ function perfProbeFramesText() {
     const videoId = getTrackOffsetVideoId(false);
     const points = getTrackTimingPoints(videoId);
     const enabled = Boolean(STATE.enabled && videoId && STATE.trackTimingOffsetsLoaded);
-    trackTimingButtonEl.disabled = !enabled;
+    setPropIfChanged(trackTimingButtonEl, 'disabled', !enabled);
     if (trackTimingPopoverEl) {
       trackTimingPopoverEl.querySelectorAll('[data-nudge]').forEach(button => {
         const delta = Number(button.dataset.nudge);
         const atLimit = points.some(point => delta > 0 ? point.offsetMs >= TRACK_TIMING_OFFSET_LIMIT_MS : point.offsetMs <= -TRACK_TIMING_OFFSET_LIMIT_MS);
-        button.disabled = !enabled || !STATE.hasSync || videoId !== STATE.displayedVideoId || atLimit;
-        button.textContent = delta > 0 ? (atLimit ? '早く：上限です' : '歌詞を0.1秒早く') : (atLimit ? '遅く：上限です' : '歌詞を0.1秒遅く');
-        button.title = atLimit ? '補正の上限（±20秒）に達しています。反対方向には調整できます。' : 'この曲全体の歌詞タイミングを調整して保存';
+        setPropIfChanged(button, 'disabled', !enabled || !STATE.hasSync || videoId !== STATE.displayedVideoId || atLimit);
+        setTextIfChanged(button, delta > 0 ? (atLimit ? '早く：上限です' : '歌詞を0.1秒早く') : (atLimit ? '遅く：上限です' : '歌詞を0.1秒遅く'));
+        setPropIfChanged(button, 'title', atLimit ? '補正の上限（±20秒）に達しています。反対方向には調整できます。' : 'この曲全体の歌詞タイミングを調整して保存');
       });
     }
-    trackTimingButtonEl.hidden = !STATE.enabled;
-    trackTimingButtonEl.setAttribute('aria-disabled', enabled ? 'false' : 'true');
+    setPropIfChanged(trackTimingButtonEl, 'hidden', !STATE.enabled);
+    setAttrIfChanged(trackTimingButtonEl, 'aria-disabled', enabled ? 'false' : 'true');
     const currentMs = effectiveTimingOffsetMs();
     const customPointCount = Math.max(0, points.length - 1);
     const offsetSummary = formatOffsetMs(currentMs);
-    if (trackTimingButtonLabelEl) trackTimingButtonLabelEl.textContent = `歌詞 ${offsetSummary}`;
+    setTextIfChanged(trackTimingButtonLabelEl, `歌詞 ${offsetSummary}`);
     const health = lyricsHealthState();
-    trackTimingButtonEl.title = enabled
+    setPropIfChanged(trackTimingButtonEl, 'title', enabled
       ? `歌詞状態: ${health.label}\n現在位置の補正: ${offsetSummary}（途中の補正ポイント ${customPointCount}個）`
-      : `歌詞状態: ${health.label}\n曲を検出すると歌詞タイミングを調整できます`;
+      : `歌詞状態: ${health.label}\n曲を検出すると歌詞タイミングを調整できます`);
 
-    if (trackTimingTitleEl) trackTimingTitleEl.textContent = String(STATE.stablePlayerTitle || STATE.lastDisplayedTitle || '現在の曲');
+    setTextIfChanged(trackTimingTitleEl, String(STATE.stablePlayerTitle || STATE.lastDisplayedTitle || '現在の曲'));
     if (trackTimingAddPointEl) {
       const media = getVideoElement();
       const time = getAuthoritativePlaybackTime(media);
       const duration = getAuthoritativeDuration(media);
-      trackTimingAddPointEl.disabled = !enabled || !Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0;
+      setPropIfChanged(trackTimingAddPointEl, 'disabled', !enabled || !Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0);
     }
     if (renderPoints && trackTimingPopoverOpen()) renderTrackTimingPoints();
     if (trackTimingTotalEl) {
-      trackTimingTotalEl.textContent = `現在位置の補正: ${formatOffsetMs(currentMs)} ・ 途中のポイント ${customPointCount}個 ・ この曲だけに保存`;
+      setTextIfChanged(trackTimingTotalEl, `現在位置の補正: ${formatOffsetMs(currentMs)} ・ 途中のポイント ${customPointCount}個 ・ この曲だけに保存`);
     }
     if (renderPoints) positionTrackTimingPopover();
   }
@@ -3764,7 +3816,7 @@ function perfProbeFramesText() {
     }
     const line = STATE.lines[STATE.currentIndex];
     const text = STATE.hasSync && line ? editableLineText(line) : '';
-    preview.textContent = text ? `調整中の歌詞：${text}` : '補正は歌詞へ即時反映されます。同期歌詞を表示して調整してください。';
+    setTextIfChanged(preview, text ? `調整中の歌詞：${text}` : '補正は歌詞へ即時反映されます。同期歌詞を表示して調整してください。');
   }
 
   function ensurePlayerBarTimingControl() {
@@ -4770,8 +4822,10 @@ function perfProbeFramesText() {
   const YTM_LYRICS_CLIENTS = {next: ['WEB_REMIX', '1.20240101.01.00'], browse: ['ANDROID_MUSIC', '7.21.50']};
 
   async function fetchFromYouTubeMusic(info, duration, trackKey) {
-    if (!/^[A-Za-z0-9_-]{11}$/.test(info.videoId || '') || trackKey !== STATE.lastTrackKey) return null;
-    const current = () => trackKey === STATE.lastTrackKey && STATE.enabled !== false && STATE.providerEnabled.youtubeMusic !== false;
+    if (!/^[A-Za-z0-9_-]{11}$/.test(info.videoId || '') || !trackKeyWanted(trackKey)) return null;
+    const current = () => trackKeyWanted(trackKey) && STATE.enabled !== false && STATE.providerEnabled.youtubeMusic !== false;
+    // Failures are reported (diagnostics) only for the song on screen, not for a look-ahead.
+    const report = (...args) => { if (trackKey === STATE.lastTrackKey) reportNativeLyricsFailure(...args); };
     async function request(endpoint, clientName, clientVersion, payload) {
       const controller = new AbortController();
       const timer = setTimeout(()=>controller.abort(),5000);
@@ -4782,16 +4836,16 @@ function perfProbeFramesText() {
           body:JSON.stringify({context:{client:{clientName,clientVersion,hl:'ja',gl:'JP'}},...payload}),
         });
         if (!response.ok) {
-          if (current()) reportNativeLyricsFailure(endpoint, 'request-failed', response.status);
+          if (current()) report(endpoint, 'request-failed', response.status);
           return null;
         }
         try { return await response.json(); }
         catch (_) {
-          if (current()) reportNativeLyricsFailure(endpoint, 'invalid-json');
+          if (current()) report(endpoint, 'invalid-json');
           return null;
         }
       } catch (error) {
-        if (current()) reportNativeLyricsFailure(endpoint, error?.name === 'AbortError' ? 'timeout' : 'network-error');
+        if (current()) report(endpoint, error?.name === 'AbortError' ? 'timeout' : 'network-error');
         return null;
       } finally {clearTimeout(timer);}
     }
@@ -4800,14 +4854,14 @@ function perfProbeFramesText() {
       const next = await request('next',...YTM_LYRICS_CLIENTS.next,{videoId:info.videoId});
       if (!current() || !next) return null;
       const browseId = nativeLyricsBrowseId(next);
-      if (!browseId) { reportNativeLyricsFailure('next', 'lyrics-tab-unavailable'); return null; }
+      if (!browseId) { report('next', 'lyrics-tab-unavailable'); return null; }
       const lyrics = await request('browse',...YTM_LYRICS_CLIENTS.browse,{browseId});
       if (!current() || !lyrics) return null;
       const result = parseNativeTimedLyrics(lyrics);
-      if (!result) reportNativeLyricsFailure('browse', 'timed-lyrics-unavailable');
+      if (!result) report('browse', 'timed-lyrics-unavailable');
       return result;
     } catch (_) {
-      if (current()) reportNativeLyricsFailure('provider', 'processing-error');
+      if (current()) report('provider', 'processing-error');
       return null;
     }
   }
@@ -4879,7 +4933,7 @@ function perfProbeFramesText() {
 
   function getTurnstileToken(trackKey) {
     return new Promise((resolve) => {
-      if (trackKey !== STATE.lastTrackKey) return resolve(null);
+      if (!trackKeyWanted(trackKey)) return resolve(null);
       const iframe = document.createElement("iframe");
       iframe.src = BETTER_LYRICS_V2_BASE + "challenge";
       iframe.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:.01;pointer-events:none;z-index:-1";
@@ -4915,10 +4969,10 @@ function perfProbeFramesText() {
       }
     }
 
-    setStatus("Better Lyrics本体と同じ認証を準備中…");
+    providerStatus(trackKey, "Better Lyrics本体と同じ認証を準備中…");
     refreshSearchingSubtext();
     const challengeToken = await getTurnstileToken(trackKey);
-    if (!challengeToken || trackKey !== STATE.lastTrackKey) return null;
+    if (!challengeToken || !trackKeyWanted(trackKey)) return null;
 
     const res = await fetchJson(BETTER_LYRICS_V2_BASE + "verify-turnstile", {
       method: "POST",
@@ -5104,11 +5158,11 @@ function perfProbeFramesText() {
   async function fetchFromBetterLyricsV2(info, duration, trackKey) {
     if (!info.videoId) return null;
     for (let authAttempt = 0; authAttempt < 2; authAttempt++) {
-      if (trackKey !== STATE.lastTrackKey) return null;
-      setStatus("Better Lyrics 2.3.3と同じ同期ソースを検索中…");
+      if (!trackKeyWanted(trackKey)) return null;
+      providerStatus(trackKey, "Better Lyrics 2.3.3と同じ同期ソースを検索中…");
       refreshSearchingSubtext();
       const jwt = await getBetterLyricsJwt(trackKey, authAttempt > 0);
-      if (!jwt || trackKey !== STATE.lastTrackKey) return null;
+      if (!jwt || !trackKeyWanted(trackKey)) return null;
 
       const body = new URLSearchParams();
       body.set("videoId", info.videoId);
@@ -5135,8 +5189,8 @@ function perfProbeFramesText() {
 
   // ---------- Better Lyrics統合API: 同期JSONフォールバック ----------
   async function fetchFromBetterLyricsJson(info, duration, trackKey) {
-    if (trackKey !== STATE.lastTrackKey) return null;
-    setStatus("Better Lyricsの同期歌詞を追加確認中…");
+    if (!trackKeyWanted(trackKey)) return null;
+    providerStatus(trackKey, "Better Lyricsの同期歌詞を追加確認中…");
     refreshSearchingSubtext();
 
     const p = new URLSearchParams();
@@ -5195,9 +5249,9 @@ function perfProbeFramesText() {
     }
 
     for (let i = 0; i < attempts.length; i++) {
-      if (trackKey !== STATE.lastTrackKey) return null;
+      if (!trackKeyWanted(trackKey)) return null;
       const x = attempts[i];
-      setStatus(`Better Lyricsで音節同期を探し中… ${i + 1}/${attempts.length}`);
+      providerStatus(trackKey, `Better Lyricsで音節同期を探し中… ${i + 1}/${attempts.length}`);
       refreshSearchingSubtext();
 
       const p = new URLSearchParams({ s: x.title, a: x.artist });
@@ -5270,8 +5324,8 @@ function perfProbeFramesText() {
     urls.push(`https://unison.boidu.dev/lyrics?${p.toString()}`);
 
     for (let i = 0; i < urls.length; i++) {
-      if (trackKey !== STATE.lastTrackKey) return null;
-      setStatus(`Unisonでも同期歌詞を探し中… ${i + 1}/${urls.length}`);
+      if (!trackKeyWanted(trackKey)) return null;
+      providerStatus(trackKey, `Unisonでも同期歌詞を探し中… ${i + 1}/${urls.length}`);
       refreshSearchingSubtext();
       const res = await fetchJson(urls[i]);
       if (res.ok) {
@@ -5293,9 +5347,9 @@ function perfProbeFramesText() {
     }
 
     for (let i = 0; i < attempts.length; i++) {
-      if (trackKey !== STATE.lastTrackKey) return null;
+      if (!trackKeyWanted(trackKey)) return null;
       const x = attempts[i];
-      setStatus(`BiniLyricsでワード同期を探し中… ${i + 1}/${attempts.length}`);
+      providerStatus(trackKey, `BiniLyricsでワード同期を探し中… ${i + 1}/${attempts.length}`);
       refreshSearchingSubtext();
 
       const p = new URLSearchParams({ track: x.title, artist: x.artist });
@@ -5365,8 +5419,8 @@ function perfProbeFramesText() {
       titles[titles.length - 1] || info.title,
     ]);
     for (let i = 0; i < fastQueries.length; i++) {
-      if (trackKey !== STATE.lastTrackKey) return null;
-      setStatus(`LRCLIBで同期歌詞を高速検索中… ${i + 1}/${fastQueries.length}`);
+      if (!trackKeyWanted(trackKey)) return null;
+      providerStatus(trackKey, `LRCLIBで同期歌詞を高速検索中… ${i + 1}/${fastQueries.length}`);
       refreshSearchingSubtext();
       const p = new URLSearchParams({ q: fastQueries[i] });
       const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
@@ -5390,9 +5444,9 @@ function perfProbeFramesText() {
     }
 
     for (let i = 0; i < getAttempts.length; i++) {
-      if (trackKey !== STATE.lastTrackKey) return null;
+      if (!trackKeyWanted(trackKey)) return null;
       const x = getAttempts[i];
-      setStatus(`LRCLIBで同期歌詞を探し中… ${i + 1}/${getAttempts.length}`);
+      providerStatus(trackKey, `LRCLIBで同期歌詞を探し中… ${i + 1}/${getAttempts.length}`);
       refreshSearchingSubtext();
       const p = new URLSearchParams({ track_name: x.t, artist_name: x.a });
       if (x.album) p.set("album_name", x.album);
@@ -5416,9 +5470,9 @@ function perfProbeFramesText() {
     }
 
     for (let i = 0; i < structuredAttempts.length; i++) {
-      if (trackKey !== STATE.lastTrackKey) return null;
+      if (!trackKeyWanted(trackKey)) return null;
       const x = structuredAttempts[i];
-      setStatus(`LRCLIBで表記を変えて探し中… ${i + 1}/${structuredAttempts.length}`);
+      providerStatus(trackKey, `LRCLIBで表記を変えて探し中… ${i + 1}/${structuredAttempts.length}`);
       refreshSearchingSubtext();
       const p = new URLSearchParams({ track_name: x.t, artist_name: x.a });
       const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
@@ -5444,8 +5498,8 @@ function perfProbeFramesText() {
     ]);
 
     for (let i = 0; i < queries.length; i++) {
-      if (trackKey !== STATE.lastTrackKey) return null;
-      setStatus(`LRCLIBの広い検索で探し中… ${i + 1}/${queries.length}`);
+      if (!trackKeyWanted(trackKey)) return null;
+      providerStatus(trackKey, `LRCLIBの広い検索で探し中… ${i + 1}/${queries.length}`);
       refreshSearchingSubtext();
       const p = new URLSearchParams({ q: queries[i] });
       const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
@@ -5469,9 +5523,9 @@ function perfProbeFramesText() {
 
   // ---------- Better Lyrics Kugou / QQ系 ----------
   async function fetchFromBoiduProvider(info, duration, trackKey, provider) {
-    if (trackKey !== STATE.lastTrackKey) return null;
+    if (!trackKeyWanted(trackKey)) return null;
     const label = provider === "kugou" ? "Better Lyrics / Kugou" : "Better Lyrics / QQ";
-    setStatus(`${label}でも同期歌詞を探し中…`);
+    providerStatus(trackKey, `${label}でも同期歌詞を探し中…`);
     refreshSearchingSubtext();
 
     const p = buildBoiduParams(info, duration);
@@ -5509,9 +5563,9 @@ function perfProbeFramesText() {
 
     for (const t of titles) {
       for (const a of artists) {
-        if (trackKey !== STATE.lastTrackKey) return null;
+        if (!trackKeyWanted(trackKey)) return null;
         attempt++;
-        setStatus(`別の同期歌詞DBも検索中… ${attempt}/${total}`);
+        providerStatus(trackKey, `別の同期歌詞DBも検索中… ${attempt}/${total}`);
         refreshSearchingSubtext();
         const p = new URLSearchParams({ track_name: t, artist_name: a });
         if (info.album) p.set("album_name", info.album);
@@ -5530,10 +5584,10 @@ function perfProbeFramesText() {
 
   // Start one validated search alongside exact-match attempts, not after all of them.
   async function fetchFromLrclibQuick(info, duration, trackKey) {
-    if (trackKey !== STATE.lastTrackKey) return null;
+    if (!trackKeyWanted(trackKey)) return null;
     const params = new URLSearchParams({track_name:info.title, artist_name:info.artist || ''});
     const response = await fetchJson('https://lrclib.net/api/search?' + params, {timeoutMs:8000});
-    if (trackKey !== STATE.lastTrackKey || !response.ok || !Array.isArray(response.data)) return null;
+    if (!trackKeyWanted(trackKey) || !response.ok || !Array.isArray(response.data)) return null;
     const candidate = bestSearchResult(response.data.filter(item => item && item.syncedLyrics), info.title, info.artist, duration);
     if (!candidate?.syncedLyrics) return null;
     return {lines:parseLRC(candidate.syncedLyrics), syncLevel:'line', _source:'LRCLIB'};
@@ -6915,9 +6969,21 @@ function perfProbeFramesText() {
     if (!info) return;
     if (!STATE.manualSearchOverridesLoaded || !STATE.pinnedLyricsLoaded || !STATE.localLyricsLoaded) return;
 
+    // Lyrics already at hand for this song (in the cache, or looked up ahead): show them without the
+    // waits below. Those waits keep a new video id from being searched with the previous song's
+    // title; a cache key holds the video id with its own title, so a hit means they belong together,
+    // and lyrics looked up ahead are used only when the title is the one the queue showed.
+    const readyInfo = effectiveSearchInfo(info) || info;
+    const readyKey = info.videoId ? lyricsCacheKey(readyInfo) : "";
+    // Saved and pinned lyrics are kept by video id alone, so the title does not matter for them.
+    const lyricsReady = Boolean(info.videoId && (localLyricsResult(info.videoId) || getPinnedLyricsEntry(info.videoId))) ||
+      Boolean(readyKey && (STATE.lyricsCache.has(readyKey) ||
+      (typeof peekPrefetchedLyrics === "function" && peekPrefetchedLyrics(info.videoId, readyInfo.title))));
+
     // 自動次曲ではvideoIdだけ先に次曲へ変わり、タイトルだけ終了曲のまま残る場合がある。
     // その混在情報で検索しない。1.2秒以上同じなら同名曲の可能性を考慮して先へ進める。
     if (
+      !lyricsReady &&
       STATE.endedTransitionPending &&
       STATE.endedVideoId &&
       info.videoId &&
@@ -6930,7 +6996,7 @@ function perfProbeFramesText() {
     }
 
     // URL(videoId)切り替え直後はメタデータ更新が追いつくまでごく短時間だけ待つ。
-    if (info.videoId && info.videoId === STATE.observedVideoId &&
+    if (!lyricsReady && info.videoId && info.videoId === STATE.observedVideoId &&
         performance.now() - STATE.videoIdChangedAt < 300) return;
 
     const baseInfo = info;
@@ -6948,12 +7014,14 @@ function perfProbeFramesText() {
     // 高速な次曲連打では URL / DOMタイトル / MediaSession が別々の順で更新される。
     // 同じ組み合わせが少しの間安定してから検索を開始し、一瞬だけ存在する混在状態を捨てる。
     const now = performance.now();
-    if (STATE.trackCandidateKey !== key) {
-      STATE.trackCandidateKey = key;
-      STATE.trackCandidateSince = now;
-      return;
+    if (!lyricsReady) {
+      if (STATE.trackCandidateKey !== key) {
+        STATE.trackCandidateKey = key;
+        STATE.trackCandidateSince = now;
+        return;
+      }
+      if (now - STATE.trackCandidateSince < 450) return;
     }
-    if (now - STATE.trackCandidateSince < 450) return;
 
     STATE.lastTrackKey = key;
     STATE.lastTrackInfo = info;
@@ -7002,6 +7070,16 @@ function perfProbeFramesText() {
     // Homeへ戻って歌詞タブに戻った時などの余計な再検索も避けられる。
     const cacheKey = lyricsCacheKey(info);
     let cachedResult = cacheKey ? STATE.lyricsCache.get(cacheKey) : null;
+    let cacheSource = cachedResult ? "cache" : "";
+    // Lyrics looked up ahead for this song (lyrics-prefetch.js) are kept by video id too: the title
+    // and artist read when the song starts (the player's own data, often a channel name) can differ
+    // from the queue's, and so give another cache key.
+    if (!cachedResult && typeof takePrefetchedLyrics === "function") {
+      const ahead = takePrefetchedLyrics(info.videoId);
+      if (ahead) { cachedResult = ahead; cacheSource = "look-ahead"; }
+    }
+    STATE.lastCacheLookup = `${cacheSource || "miss"}`;
+    STATE.lastCacheLookupKey = cacheKey;
     if (cachedResult && cachedResult._providerSignature !== providerConfigSignature()) {
       STATE.lyricsCache.delete(cacheKey);
       saveLyricsCacheToStorage();
@@ -7026,13 +7104,19 @@ function perfProbeFramesText() {
         upsertLyricsCandidate(cachedToApply);
         if (applyLyricsResult(cachedToApply, info, key, myGeneration)) {
           STATE.isSearching = false;
+          // How long after the song changed the lyrics showed (diagnostics).
+          STATE.lastCacheLookup = `${cacheSource}:shown@${Math.round(performance.now() - (STATE.videoIdChangedAt || performance.now()))}ms`;
+          // Under this song's own key from now on (look-ahead lyrics came by video id).
+          if (cacheSource === "look-ahead" && cacheKey) rememberLyricsInCache(cacheKey, cachedToApply);
           return;
         }
+        STATE.lastCacheLookup = `${cacheSource}:not-applied`;
         // 曲IDの更新途中などでキャッシュを適用できなかった場合は、ここで検索を
         // 打ち切らず通常検索へ続ける。以前は空表示のまま永久に止まることがあった。
       }
-      STATE.lyricsCache.delete(cacheKey);
+      if (cacheSource === "cache") STATE.lyricsCache.delete(cacheKey);
       saveLyricsCacheToStorage();
+      if (!/:not-applied$/.test(STATE.lastCacheLookup)) STATE.lastCacheLookup = `${cacheSource}:unusable`;
     }
 
     clearLyricsForNewTrack("歌詞を探し中…");
@@ -7262,6 +7346,179 @@ function perfProbeFramesText() {
       }
     }
   }
+
+// Feature: lyrics-prefetch.js
+// ---------- 次の曲の歌詞を先に読み込む ----------
+// While a song plays, the next song in the queue (次に再生) is looked up with the same providers
+// and the best lyrics are put in the lyrics cache. When that song starts, checkTrackChange finds
+// them in the cache and shows them at once, without waiting for the providers.
+// One look-ahead at a time, once per song, after the song on screen has its lyrics. Searches run
+// under their own key (STATE.prefetchKeys), so the providers keep going for it and never write
+// progress into the lyrics panel (providerStatus).
+const PREFETCH_START_AFTER_MS = 6000; // after the song on screen started (its own search first)
+// The song on screen shows lyrics, but a slow provider can keep its search open for a long time
+// (or, on a bad network, not end at all): look ahead anyway after this long.
+const PREFETCH_START_WHILE_SEARCHING_MS = 15000;
+const PREFETCH_TIMEOUT_MS = 25000;
+const PREFETCH_RETRY_MS = 20000; // the queue can fill in later
+const PREFETCH_MAX_TRIES = 3;
+const prefetchState = {
+ forKey: '', tries: 0, lastTryAt: 0, running: false, trackKey: '', trackSince: 0,
+ next: '', result: '-', ms: 0, waiting: '', cacheKey: '',
+};
+
+// Lyrics found ahead, by video id (a few songs): checkTrackChange takes them when the song starts
+// and its own cache key (from the title and artist the player reports) has nothing.
+const prefetchedLyrics = new Map();
+function keepPrefetchedLyrics(videoId, result, title = '') {
+ if (!videoId || !result) return;
+ prefetchedLyrics.delete(videoId);
+ prefetchedLyrics.set(videoId, {...result, _providerSignature: providerConfigSignature(), _aheadTitle: String(title || '')});
+ while (prefetchedLyrics.size > 6) prefetchedLyrics.delete(prefetchedLyrics.keys().next().value);
+}
+// Whether lyrics looked up ahead are waiting for this song, with the title the queue showed (so a
+// new video id still paired with the previous song's title is not taken for it).
+function peekPrefetchedLyrics(videoId, title) {
+ const result = videoId ? prefetchedLyrics.get(String(videoId)) : null;
+ if (!result) return false;
+ return !result._aheadTitle || (typeof titlesLikelySame === 'function' ? titlesLikelySame(title, result._aheadTitle) : String(title) === result._aheadTitle);
+}
+function takePrefetchedLyrics(videoId) {
+ const result = videoId ? prefetchedLyrics.get(String(videoId)) : null;
+ if (result) prefetchedLyrics.delete(String(videoId));
+ return result || null;
+}
+function prefetchDuration(text) {
+ const parts = String(text || '').trim().split(':').map(Number);
+ if (!parts.length || parts.some(n => !Number.isFinite(n))) return null;
+ return parts.reduce((sum, n) => sum * 60 + n, 0) || null;
+}
+// The video ids of the queue's songs, in the queue's order, from the player bridge (the page's own
+// item data; the content script cannot read it).
+function requestQueueIds(timeoutMs = 1500) {
+ return new Promise(resolve => {
+  if (typeof ytmlsBridge === 'undefined') { resolve(null); return; }
+  let off = null;
+  const timer = setTimeout(() => { off?.(); resolve(null); }, timeoutMs);
+  off = ytmlsBridge.listen(message => {
+   if (message?.type !== 'queue-info' || !Array.isArray(message.payload)) return;
+   clearTimeout(timer); off?.(); resolve(message.payload);
+  });
+  ytmlsBridge.send({type: 'queue-info'});
+ });
+}
+// The song after the one playing: the next queue item with a different video id (the autoplay
+// suggestions follow the queue, so after the last queued song this is the one autoplay picks).
+function nextQueueSong(ids, currentId = getAuthoritativeVideoId()) {
+ const items = [...document.querySelectorAll('ytmusic-player-queue-item')];
+ if (!items.length || !Array.isArray(ids) || ids.length !== items.length) return null;
+ const text = (el, selector) => String(el.querySelector(selector)?.textContent || '').replace(/\s+/g, ' ').trim();
+ let at = currentId ? ids.findIndex(item => item?.videoId === currentId) : -1;
+ if (at < 0) at = items.findIndex(el => el.hasAttribute('selected'));
+ if (at < 0) return null;
+ for (let i = at + 1; i < items.length; i++) {
+  const videoId = String(ids[i]?.videoId || '');
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId) || videoId === currentId) continue;
+  const title = text(items[i], '.song-title');
+  const artist = text(items[i], '.byline').split(/[•·]/)[0].trim();
+  if (!title) continue;
+  return {videoId, title, artist, duration: prefetchDuration(text(items[i], '.duration'))};
+ }
+ return null;
+}
+// The same choice the search for the song on screen makes in the end (checkTrackChange's
+// reevaluateCandidates with force): fitting language first, then recommendation, quality, purity;
+// failing that, the best-scored candidate.
+function pickPrefetchedLyrics(results, info) {
+ const expected = inferTrackLanguage(info);
+ const ranked = results.map(raw => {
+  const result = sanitizeCandidateForTrackLanguage(raw, expected);
+  if (!result) return null;
+  result._recommendationScore = candidateRecommendationScore(result, info, expected);
+  return {result, languageFit: lyricsLanguageFit(result, info, expected), score: result._recommendationScore, quality: resultQuality(result), purity: result._languageSanitized ? 0 : 1};
+ }).filter(entry => entry && entry.languageFit >= 0)
+  .sort((a, b) => (b.languageFit - a.languageFit) || (b.score - a.score) || (b.quality - a.quality) || (b.purity - a.purity));
+ if (ranked[0]) return ranked[0].result;
+ return results.map(result => ({result, score: candidateRecommendationScore(result, info, expected), quality: resultQuality(result)}))
+  .sort((a, b) => (b.score - a.score) || (b.quality - a.quality))[0]?.result || null;
+}
+async function prefetchLyricsFor(song) {
+ const base = {videoId: song.videoId, title: song.title, artist: song.artist};
+ const info = effectiveSearchInfo(base) || base;
+ const cacheKey = lyricsCacheKey(info);
+ prefetchState.cacheKey = cacheKey;
+ if (!cacheKey) return 'no-title';
+ // Saved and pinned lyrics win over any search when the song starts: nothing to look up.
+ if (localLyricsResult(info.videoId) || getPinnedLyricsEntry(info.videoId)) return 'saved';
+ const cached = STATE.lyricsCache.get(cacheKey);
+ if (cached && cached._providerSignature === providerConfigSignature()) { keepPrefetchedLyrics(info.videoId, cached, info.title); return 'cached'; }
+ const key = `prefetch::${info.videoId}::${info.title}::${info.artist}`;
+ STATE.prefetchKeys.add(key);
+ try {
+  const results = [];
+  const tasks = providerTasksFor(info, song.duration, key).map(async provider => {
+   let result = null;
+   try { result = await provider.run(); } catch (_) { result = null; }
+   if (!STATE.prefetchKeys.has(key) || !result || !Array.isArray(result.lines) || !result.lines.length) return;
+   if (String(result.syncLevel || 'none') === 'none' || !result.lines.some(line => line && line.time != null)) return;
+   result._providerKey = provider.key;
+   result._candidateId = lyricCandidateIdentity(result);
+   if (!results.some(other => other._candidateId === result._candidateId)) results.push(result);
+  });
+  await Promise.race([Promise.allSettled(tasks), sleep(PREFETCH_TIMEOUT_MS)]);
+  if (!STATE.prefetchKeys.has(key)) return 'cancelled';
+  // The song may have started meanwhile and found (or been given) its lyrics: keep those.
+  const now = STATE.lyricsCache.get(cacheKey);
+  if (now && now._providerSignature === providerConfigSignature()) { keepPrefetchedLyrics(info.videoId, now, info.title); return 'cached'; }
+  const best = pickPrefetchedLyrics(results, info);
+  if (!best) return 'none';
+  rememberLyricsInCache(cacheKey, best);
+  keepPrefetchedLyrics(info.videoId, best, info.title);
+  return `found:${best._source || best._providerKey || '?'}`;
+ } finally {
+  STATE.prefetchKeys.delete(key);
+ }
+}
+function cancelLyricsPrefetch() {
+ STATE.prefetchKeys.clear();
+}
+async function maybePrefetchNextLyrics() {
+ if (!STATE.enabled || STATE.prefetchNextLyrics === false || STATE.contextInvalidated) { if (STATE.prefetchKeys.size) cancelLyricsPrefetch(); return; }
+ const trackKey = STATE.lastTrackKey;
+ if (!trackKey) return;
+ const now = performance.now();
+ if (trackKey !== prefetchState.trackKey) { prefetchState.trackKey = trackKey; prefetchState.trackSince = now; }
+ const playing = now - prefetchState.trackSince;
+ const searchHolds = STATE.isSearching && !(STATE.hasLyricsResult && playing >= PREFETCH_START_WHILE_SEARCHING_MS);
+ prefetchState.waiting = prefetchState.running ? '' : playing < PREFETCH_START_AFTER_MS ? 'song-just-started' : searchHolds ? (STATE.hasLyricsResult ? 'current-search-still-running' : 'current-lyrics-not-found-yet') : '';
+ if (prefetchState.running || playing < PREFETCH_START_AFTER_MS || searchHolds) return;
+ if (prefetchState.forKey === trackKey && (prefetchState.tries >= PREFETCH_MAX_TRIES || now - prefetchState.lastTryAt < PREFETCH_RETRY_MS)) return;
+ if (prefetchState.forKey !== trackKey) { prefetchState.forKey = trackKey; prefetchState.tries = 0; }
+ prefetchState.tries += 1;
+ prefetchState.lastTryAt = now;
+ prefetchState.running = true;
+ const started = performance.now();
+ try {
+  const song = nextQueueSong(await requestQueueIds());
+  if (!song) { prefetchState.result = 'no-next'; return; }
+  prefetchState.next = `${song.title} / ${song.artist}`;
+  prefetchState.result = 'searching';
+  prefetchState.result = await prefetchLyricsFor(song);
+  // Done with this song (found, nothing found, or nothing to do): no more tries for it.
+  if (prefetchState.result !== 'cancelled') prefetchState.tries = PREFETCH_MAX_TRIES;
+ } catch (error) {
+  prefetchState.result = `error:${String(error?.message || error).slice(0, 60)}`;
+ } finally {
+  prefetchState.ms = Math.round(performance.now() - started);
+  prefetchState.running = false;
+ }
+}
+function prefetchDiagnostics() {
+ return `songStart=${STATE.lastCacheLookup || '-'} startKey="${STATE.lastCacheLookupKey || '-'}" aheadKey="${prefetchState.cacheKey || '-'}" on=${STATE.prefetchNextLyrics !== false} waiting=${prefetchState.waiting || '-'} next="${prefetchState.next || '-'}" result=${prefetchState.result} ms=${prefetchState.ms} tries=${prefetchState.tries} running=${prefetchState.running}`;
+}
+// Its own slow timer: the content script's tick follows the screen's frames, which stop while the
+// tab is in the background, and music often plays from a background tab.
+setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
 
 // Feature: tracking.js
   function resumeTrackingAfterLyricsSeek() {
@@ -7842,8 +8099,8 @@ function perfProbeFramesText() {
     if (!lyricsToolsEl) return;
     const existing = lyricsToolsEl.querySelector('#ytmls-reading-edit');
     if (existing) {
-      existing.disabled = !canEditLyricsReadings();
-      existing.title = existing.disabled ? '曲と歌詞の読み込みが完了すると編集できます' : '行ごとのふりがなを編集';
+      setPropIfChanged(existing, 'disabled', !canEditLyricsReadings());
+      setPropIfChanged(existing, 'title', existing.disabled ? '曲と歌詞の読み込みが完了すると編集できます' : '行ごとのふりがなを編集');
       return;
     }
     const button = document.createElement('button');
@@ -8596,15 +8853,56 @@ function updateFullscreenNowPlaying(box) {
 // apple-shell.js opens them (toolbar buttons and shortcuts) through globalThis.ytmlsSideLyrics /
 // globalThis.ytmlsMiniPlayer.
 
-function liveLyricsIndex() {
- if (!STATE.enabled || !STATE.hasSync || !STATE.lines.length) return -1;
+// The playback time on the lyrics' clock (with the timing offset), or NaN when it cannot be used.
+function liveLyricsTime() {
+ if (!STATE.enabled || !STATE.hasSync || !STATE.lines.length) return NaN;
  const id = getAuthoritativeVideoId();
- if (STATE.displayedVideoId && id && STATE.displayedVideoId !== id) return -1;
+ if (STATE.displayedVideoId && id && STATE.displayedVideoId !== id) return NaN;
  const media = getVideoElement();
  const time = getAuthoritativePlaybackTime(media);
- if (!Number.isFinite(time)) return -1;
- const adjusted = Math.max(0, time + timingOffsetSeconds(time, getAuthoritativeDuration(media)));
- return findCurrentLineIndex(adjusted);
+ if (!Number.isFinite(time)) return NaN;
+ return Math.max(0, time + timingOffsetSeconds(time, getAuthoritativeDuration(media)));
+}
+function liveLyricsIndex() {
+ const time = liveLyricsTime();
+ return Number.isFinite(time) ? findCurrentLineIndex(time) : -1;
+}
+// Word-by-word light in the current line, like the lyrics panel: words already sung are lit, the
+// word being sung fills from left to right (--ytmls-word-progress). Only the current line's words
+// are touched, and only when something changed.
+function sideLyricsWordProgress(row, line, time) {
+ const words = Array.isArray(line?.words) ? line.words : null;
+ const spans = row?.querySelectorAll('.ytmls-word');
+ if (!words?.length || !spans?.length || spans.length !== words.length || !Number.isFinite(time)) return false;
+ let current = -1;
+ for (let i = 0; i < words.length; i++) {
+  const start = Number(words[i]?.time);
+  if (Number.isFinite(start) && start <= time) current = i;
+  else if (Number.isFinite(start) && start > time) break;
+ }
+ let progress = 0;
+ if (current >= 0) {
+  const start = Number(words[current].time), next = Number(words[current + 1]?.time);
+  let end = Number(words[current].end);
+  if (!Number.isFinite(end) || end <= start) end = Number.isFinite(next) && next > start ? next : (Number.isFinite(line.end) && line.end > start ? Number(line.end) : start + .65);
+  progress = Math.max(0, Math.min(1, (time - start) / Math.max(.08, end - start)));
+ }
+ spans.forEach((span, i) => {
+  const sung = i < current || (i === current && progress >= .999), now = i === current && !sung;
+  if (span.classList.contains('is-sung') !== sung) span.classList.toggle('is-sung', sung);
+  if (span.classList.contains('is-now') !== now) span.classList.toggle('is-now', now);
+  if (now) {
+   // The same property as the lyrics panel: the reading pieces inside the word (rb / rt / plain
+   // text) work out their own share of it (--ytmls-part-progress, set when the readings were made).
+   const value = `${(progress * 100).toFixed(1)}%`;
+   if (span.style.getPropertyValue('--ytmls-word-progress') !== value) span.style.setProperty('--ytmls-word-progress', value);
+  }
+ });
+ return true;
+}
+function clearSideLyricsWords(row) {
+ row?.querySelectorAll('.ytmls-word.is-sung, .ytmls-word.is-now').forEach(span => span.classList.remove('is-sung', 'is-now'));
+ if (row?.classList.contains('has-words')) row.classList.remove('has-words');
 }
 function liveLyricsCurrent() {
  const id = getAuthoritativeVideoId();
@@ -8612,12 +8910,30 @@ function liveLyricsCurrent() {
 }
 function seekLyricsLine(index) {
  if (!liveLyricsCurrent()) return;
- if (listEl?.children[index] && typeof practiceSeek === 'function') { practiceSeek(index); return; }
+ // Straight to the player (not through the lyrics panel's row, whose own checks could drop the
+ // click while its page is closed): the line's time on the playback clock, with the timing offset.
  const line = STATE.lines[index];
  const id = getAuthoritativeVideoId();
- if (!line || line.time == null || !id) return;
+ if (!line || !Number.isFinite(Number(line.time)) || !id || !STATE.enabled) return;
  const duration = getAuthoritativeDuration(getVideoElement());
- requestPlayerSeek(id, Math.max(0, line.time - timingOffsetSeconds(line.time, duration)));
+ let target = typeof playbackTimeForLyricsTime === 'function'
+  ? playbackTimeForLyricsTime(line.time, duration)
+  : Math.max(0, line.time - timingOffsetSeconds(line.time, duration));
+ if (Number.isFinite(duration) && duration > 0) target = Math.min(target, Math.max(0, duration - .05));
+ if (requestPlayerSeek(id, target) && typeof resumeTrackingAfterLyricsSeek === 'function') resumeTrackingAfterLyricsSeek();
+}
+// The lyrics panel's own word marks (sung / current, their progress) are a snapshot of that panel
+// at copy time: left on the copy they kept an old glow (a filter), which made Chrome sometimes draw
+// the word being sung as nothing. This panel lights its words itself.
+function cleanSideLyricsCopy(node) {
+ if (node.nodeType !== 1) return node;
+ for (const el of [node, ...node.querySelectorAll('.ytmls-word')]) {
+  if (!el.classList?.contains('ytmls-word')) continue;
+  el.classList.remove('ytmls-word-sung', 'ytmls-word-current');
+  el.style.removeProperty('--ytmls-word-progress');
+  el.style.removeProperty('--ytmls-part-progress');
+ }
+ return node;
 }
 function lyricsLineText(index) {
  return String(STATE.lines[index]?.text || '').replace(/\s+/g, ' ').trim();
@@ -8695,7 +9011,7 @@ function renderSideLyrics() {
     row.className = 'ytmls-side-line';
     // Same content as the lyrics panel (readings included) when it is there, else the plain text.
     const source = listEl?.children[i];
-    if (source && listEl.children.length === STATE.lines.length) row.append(...[...source.childNodes].filter(node => !node.classList?.contains?.('ytmls-extra')).map(node => node.cloneNode(true)));
+    if (source && listEl.children.length === STATE.lines.length) row.append(...[...source.childNodes].filter(node => !node.classList?.contains?.('ytmls-extra')).map(node => cleanSideLyricsCopy(node.cloneNode(true))));
     if (!row.childNodes.length) row.textContent = STATE.lines[i].text || '♪';
     row.addEventListener('click', () => { sideLyricsManualUntil = 0; sideLyricsIndex = -2; seekLyricsLine(i); });
     list.append(row);
@@ -8704,18 +9020,38 @@ function renderSideLyrics() {
   pane.dataset.synced = STATE.hasSync ? 'true' : 'false';
  }
 }
+// For the diagnostics: what the panel last saw, and the last error a frame hit.
+const sideLyricsDebug = {frames: 0, index: -2, own: -2, error: ''};
 function followSideLyrics(...args) {
  const started = globalThis.ytmlsPerfOn ? performance.now() : 0;
- try { return followSideLyricsMeasured(...args); } finally { if (started) globalThis.ytmlsPerfAdd?.('right lyrics panel frames', performance.now() - started); }
+ sideLyricsFrame = 0;
+ try { return followSideLyricsMeasured(...args); }
+ catch (error) { sideLyricsDebug.error = String(error?.message || error).slice(0, 160); }
+ finally {
+  if (started) globalThis.ytmlsPerfAdd?.('right lyrics panel frames', performance.now() - started);
+  // One frame that throws (a song changing under it, say) must not stop the panel following for good.
+  if (sideLyricsOpen() && !sideLyricsFrame) sideLyricsFrame = requestAnimationFrame(followSideLyrics);
+ }
+}
+// The current line: worked out from the playback time, or else the line the lyrics panel is showing
+// as current (its tracking checks the song more strictly, so its line is safe to follow).
+function sideLyricsCurrentIndex() {
+ const own = liveLyricsIndex();
+ sideLyricsDebug.own = own;
+ if (own >= 0) return own;
+ const shown = STATE.hasSync && liveLyricsCurrent() && STATE.trackingEnabled !== false ? STATE.currentIndex : -1;
+ return Number.isInteger(shown) && shown >= 0 && shown < STATE.lines.length ? shown : -1;
 }
 function followSideLyricsMeasured() {
- sideLyricsFrame = 0;
  if (!sideLyricsOpen()) return;
  if (!document.documentElement.classList.contains('ytmls-am')) { toggleSideLyrics(false); return; }
+ sideLyricsDebug.frames += 1;
  renderSideLyrics();
  const list = sideLyricsEl.querySelector('.ytmls-side-list');
- const index = liveLyricsIndex();
- if (index !== sideLyricsIndex) {
+ const index = sideLyricsCurrentIndex();
+ sideLyricsDebug.index = index;
+ const changed = index !== sideLyricsIndex;
+ if (changed) {
   const first = sideLyricsIndex === -2;
   sideLyricsIndex = index;
   [...list.children].forEach((row, i) => {
@@ -8723,6 +9059,7 @@ function followSideLyricsMeasured() {
    row.classList.toggle('is-current', i === index);
    row.classList.toggle('is-near', distance === 1);
    row.classList.toggle('is-past', index >= 0 && i < index);
+   if (i !== index) clearSideLyricsWords(row);
   });
   const row = list.children[index];
   if (row && performance.now() >= sideLyricsManualUntil) {
@@ -8730,11 +9067,28 @@ function followSideLyricsMeasured() {
    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight');
    list.scrollTo({top: Math.max(0, top), behavior: first || reduce ? 'instant' : 'smooth'});
   }
- } else if (index >= 0 && sideLyricsManualUntil && performance.now() >= sideLyricsManualUntil) {
+ }
+ // The word light needs the time itself; when the line came from the lyrics panel instead, the line
+ // is lit as a whole.
+ const currentRow = list.children[index];
+ if (currentRow) currentRow.classList.toggle('has-words', sideLyricsWordProgress(currentRow, STATE.lines[index], sideLyricsDebug.own >= 0 ? liveLyricsTime() : NaN));
+ if (!changed && index >= 0 && sideLyricsManualUntil && performance.now() >= sideLyricsManualUntil) {
   sideLyricsManualUntil = 0;
   sideLyricsIndex = -3; // scroll back to the current line on the next frame
  }
- sideLyricsFrame = requestAnimationFrame(followSideLyrics);
+}
+function sideLyricsDiagnostics() {
+ const pane = sideLyricsEl;
+ if (!pane) return 'never opened';
+ const id = getAuthoritativeVideoId();
+ const media = getVideoElement();
+ const time = getAuthoritativePlaybackTime(media);
+ const first = STATE.lines.find(line => line.time != null);
+ return [`open=${!pane.hidden}`, `synced=${pane.dataset.synced || '-'}`, `rows=${pane.querySelectorAll('.ytmls-side-line').length}/${STATE.lines.length}`,
+  `index=${sideLyricsDebug.index}`, `own=${sideLyricsDebug.own}`, `panel=${STATE.currentIndex}`, `frames=${sideLyricsDebug.frames}`, `looping=${Boolean(sideLyricsFrame)}`,
+  `enabled=${STATE.enabled}`, `hasSync=${STATE.hasSync}`, `sync=${STATE.syncLevel}`, `idMatch=${!STATE.displayedVideoId || !id || STATE.displayedVideoId === id}`,
+  `time=${Number.isFinite(time) ? time.toFixed(1) : time}`, `firstLine=${first ? Number(first.time).toFixed(1) : '-'}`,
+  `error=${sideLyricsDebug.error || '-'}`].join(' ');
 }
 function toggleSideLyrics(force) {
  const pane = buildSideLyrics();
@@ -9580,8 +9934,10 @@ function ensureYtmTabGlassSegment() {
  }
  if (group?.glassSegment) {
   // YouTube Music may rewrite the bar's and group's classes: put the markers back.
-  tabs.classList.add('ytmls-tabs-glass');
-  group.classList.add('ytmls-tabs-segment');
+  // (Only when missing: add() of a class already there still rewrites the attribute, which made
+  // the browser recheck the styles every tick.)
+  if (!tabs.classList.contains('ytmls-tabs-glass')) tabs.classList.add('ytmls-tabs-glass');
+  if (!group.classList.contains('ytmls-tabs-segment')) group.classList.add('ytmls-tabs-segment');
   // A tab chosen without a change the observer sees (YouTube Music swapping a tab's node, or a
   // switch while the page was hidden): bring the bead to the chosen tab on the regular tick.
   const segment = group.glassSegment;

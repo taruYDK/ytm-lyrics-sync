@@ -110,6 +110,20 @@
     schedule();
   },{passive:true,capture:true});
   schedule();
+  // Marks on <html> for external-close.css and lyrics-motion.css, in place of html:has(...) rules
+  // (those made Chrome recheck the whole page's styles on nearly every change).
+  const root = document.documentElement;
+  function syncPageMarks() {
+    const layout = document.querySelector('ytmusic-app-layout');
+    const closed = Boolean(layout && !layout.hasAttribute('player-page-open') && !layout.hasAttribute('player-fullscreened'));
+    if (root.classList.contains('ytmls-player-page-closed') !== closed) root.classList.toggle('ytmls-player-page-closed', closed);
+    const menu = Boolean(document.querySelector('#ytmls-more[open], #ytmls-tools-pane:not([hidden])'));
+    if (root.classList.contains('ytmls-lyrics-menu-open') !== menu) root.classList.toggle('ytmls-lyrics-menu-open', menu);
+  }
+  new MutationObserver(syncPageMarks).observe(root, {subtree: true, attributes: true, attributeFilter: ['player-page-open', 'player-fullscreened', 'open', 'hidden']});
+  // The layout appearing, or a pane being added already open: checked again now and then.
+  setInterval(() => { if (!document.hidden) syncPageMarks(); }, 1000);
+  syncPageMarks();
 })();
 
 

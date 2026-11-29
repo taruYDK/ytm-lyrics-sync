@@ -154,8 +154,8 @@
     if (!lyricsToolsEl) return;
     const existing = lyricsToolsEl.querySelector('#ytmls-reading-edit');
     if (existing) {
-      existing.disabled = !canEditLyricsReadings();
-      existing.title = existing.disabled ? '曲と歌詞の読み込みが完了すると編集できます' : '行ごとのふりがなを編集';
+      setPropIfChanged(existing, 'disabled', !canEditLyricsReadings());
+      setPropIfChanged(existing, 'title', existing.disabled ? '曲と歌詞の読み込みが完了すると編集できます' : '行ごとのふりがなを編集');
       return;
     }
     const button = document.createElement('button');

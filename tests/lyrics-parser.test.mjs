@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+const PROVIDER_HELPERS = "function trackKeyWanted(k){return Boolean(k)&&(k===STATE.lastTrackKey||Boolean(STATE.prefetchKeys&&STATE.prefetchKeys.has(k)));}function providerStatus(k,t){if(k===STATE.lastTrackKey&&typeof setStatus==='function')setStatus(t);}\n";
 const context = vm.createContext({});
 vm.runInContext(fs.readFileSync(new URL('../src/content/lyrics-parser.js', import.meta.url), 'utf8'), context);
 const parse = text => JSON.parse(JSON.stringify(context.parseRichLrcWithWordRows(text)));
@@ -24,7 +25,7 @@ test('rich LRC: malformed word times cannot produce NaN', () => {
 test('LRC with [mm:ss:xx] timestamps is parsed and accepted as local lyrics', () => {
   const read = file => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
   const c = vm.createContext({});
-  vm.runInContext(read('src/content/lyrics-parser.js') + read('src/content/providers.js'), c);
+  vm.runInContext(read('src/content/lyrics-parser.js') + (PROVIDER_HELPERS + read('src/content/providers.js')), c);
   const text = '[00:14:32]最初の歌詞\n[01:02:05]次の歌詞';
   assert.deepEqual(Array.from(c.parseLRC(text), l => [l.time, l.text]), [[14.32, '最初の歌詞'], [62.05, '次の歌詞']]);
   assert.deepEqual(Array.from(c.parseInlineTimedLrc('[00:10:50]<00:10.50>A <00:11.00>B').lines, l => [l.time, l.text]), [[10.5, 'A B']]);

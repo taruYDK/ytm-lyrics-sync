@@ -772,3 +772,13 @@ html.music-glass.ytmls-external-lyrics-open ytmusic-player-page tp-yt-paper-tabs
 /* A song without YouTube Music lyrics: the extension's 歌詞 button lets presses through to the tab
    underneath, so the bead can be dragged from 歌詞 too (choosing it there opens those lyrics). */
 html.music-glass #ytmls-external-tab { pointer-events: none; }
+/* The label itself is YouTube Music's own (disabled) tab label, shown like the others, so it is
+   there even when the button cannot be placed (it was blank then: label cleared, button hidden).
+   The button stays as a clear layer only. */
+html.music-glass #ytmls-external-tab, html.music-glass #ytmls-external-tab:hover, html.music-glass #ytmls-external-tab[aria-expanded="true"] { color: transparent !important; }
+html.music-glass ytmusic-player-page tp-yt-paper-tab.ytmls-external-native-label.ytmls-external-native-label,
+html.music-glass ytmusic-player-page tp-yt-paper-tab.ytmls-external-native-label.ytmls-external-native-label * { color: rgb(255 255 255 / .62) !important; }
+html.music-glass ytmusic-player-page tp-yt-paper-tab.ytmls-external-native-label.ytmls-external-native-label:hover,
+html.music-glass ytmusic-player-page tp-yt-paper-tab.ytmls-external-native-label.ytmls-external-native-label:hover * { color: rgb(255 255 255 / .86) !important; }
+html.music-glass.ytmls-external-lyrics-open ytmusic-player-page tp-yt-paper-tab.ytmls-external-native-label.ytmls-external-native-label,
+html.music-glass.ytmls-external-lyrics-open ytmusic-player-page tp-yt-paper-tab.ytmls-external-native-label.ytmls-external-native-label * { color: #fff !important; }

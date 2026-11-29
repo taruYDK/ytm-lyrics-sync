@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+const PROVIDER_HELPERS = "function trackKeyWanted(k){return Boolean(k)&&(k===STATE.lastTrackKey||Boolean(STATE.prefetchKeys&&STATE.prefetchKeys.has(k)));}function providerStatus(k,t){if(k===STATE.lastTrackKey&&typeof setStatus==='function')setStatus(t);}\n";
 const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
 function requestHarness(response) {
  let handler,last,canceled=false;
@@ -22,7 +23,7 @@ test('fetch decodes UTF-8 split between streamed chunks',async()=>{
  const bytes=new TextEncoder().encode('{"value":"歌詞"}');const h=requestHarness(()=>new Response(new ReadableStream({start(c){for(let i=0;i<bytes.length;i++)c.enqueue(bytes.slice(i,i+1));c.close();}})));const r=await h.send({});assert.equal(r.ok,true);assert.equal(r.data.value,'歌詞');
 });
 test('legacy Better Lyrics GET never reads or sends JWT in the URL',async()=>{
- let requested;const c=vm.createContext({STATE:{lastTrackKey:'song'},URLSearchParams,setStatus(){},refreshSearchingSubtext(){},cleanTitle:s=>s,cleanArtist:s=>s,storageLocalGet(){throw Error('JWT should not be read');},fetchJson:async(url)=>{requested=url;return{ok:false}}});vm.runInContext(read('src/content/providers.js'),c);await c.fetchFromBetterLyricsJson({videoId:'video',title:'title'},100,'song');assert(requested.includes('lyrics?'));assert.equal(new URL(requested).searchParams.has('token'),false);
+ let requested;const c=vm.createContext({STATE:{lastTrackKey:'song'},URLSearchParams,setStatus(){},refreshSearchingSubtext(){},cleanTitle:s=>s,cleanArtist:s=>s,storageLocalGet(){throw Error('JWT should not be read');},fetchJson:async(url)=>{requested=url;return{ok:false}}});vm.runInContext((PROVIDER_HELPERS+read('src/content/providers.js')),c);await c.fetchFromBetterLyricsJson({videoId:'video',title:'title'},100,'song');assert(requested.includes('lyrics?'));assert.equal(new URL(requested).searchParams.has('token'),false);
 });
 test('English lookup sends only required words and retries after failure',async()=>{
  let calls=0,requests=[];const c=vm.createContext({chrome:{runtime:{sendMessage:async message=>{requests.push(message);if(++calls===1)return{ok:false,error:'temporary'};return{ok:true,dictionary:{hello:'ハロー'}};}}}});vm.runInContext(read('src/content/readings.js'),c);await assert.rejects(c.getEnglishReadings(['Hello hello']),/temporary/);assert.equal((await c.getEnglishReadings(['Hello hello'])).hello,'ハロー');assert.deepEqual(Array.from(requests[1].words),['hello']);

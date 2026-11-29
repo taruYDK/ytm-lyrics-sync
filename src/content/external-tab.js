@@ -63,6 +63,8 @@
     if (!STATE.enabled || !nativeLyricsDisabled(tab)) {
       if (externalLyricsOpen || externalLyricsHost?.hidden === false) closeExternalLyrics();
       if (externalLyricsButton && !externalLyricsButton.hidden) externalLyricsButton.hidden = true;
+      // The tab's own label was cleared for the button: give it back, or the tab would be blank.
+      if (tab?.classList.contains('ytmls-external-native-label')) tab.classList.remove('ytmls-external-native-label');
       return;
     }
     const side = document.querySelector('ytmusic-player-page #side-panel') || document.querySelector('#side-panel');
@@ -73,6 +75,8 @@
     if (!usable) {
       if (externalLyricsOpen || externalLyricsHost?.hidden === false) closeExternalLyrics();
       if (externalLyricsButton && !externalLyricsButton.hidden) externalLyricsButton.hidden = true;
+      // The tab's own label was cleared for the button: give it back, or the tab would be blank.
+      if (tab?.classList.contains('ytmls-external-native-label')) tab.classList.remove('ytmls-external-native-label');
       return;
     }
     if (!externalLyricsButton) {
@@ -100,7 +104,7 @@
       });
     }
     externalLyricsButton.hidden = false;
-    tab.classList.add('ytmls-external-native-label');
+    if (!tab.classList.contains('ytmls-external-native-label')) tab.classList.add('ytmls-external-native-label');
     const label = tab.querySelector('yt-formatted-string, .tab-content') || tab;
     const type = getComputedStyle(label);
     Object.assign(externalLyricsButton.style, {fontFamily: type.fontFamily, fontSize: type.fontSize, fontWeight: type.fontWeight, letterSpacing: type.letterSpacing});

@@ -18,6 +18,7 @@
   "language-filter.js",
   "lyrics-storage.js",
   "track-search.js",
+  "lyrics-prefetch.js",
   "tracking.js",
   "readings.js",
   "helpful-ui.js",

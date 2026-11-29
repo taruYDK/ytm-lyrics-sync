@@ -350,37 +350,37 @@
     const videoId = getTrackOffsetVideoId(false);
     const points = getTrackTimingPoints(videoId);
     const enabled = Boolean(STATE.enabled && videoId && STATE.trackTimingOffsetsLoaded);
-    trackTimingButtonEl.disabled = !enabled;
+    setPropIfChanged(trackTimingButtonEl, 'disabled', !enabled);
     if (trackTimingPopoverEl) {
       trackTimingPopoverEl.querySelectorAll('[data-nudge]').forEach(button => {
         const delta = Number(button.dataset.nudge);
         const atLimit = points.some(point => delta > 0 ? point.offsetMs >= TRACK_TIMING_OFFSET_LIMIT_MS : point.offsetMs <= -TRACK_TIMING_OFFSET_LIMIT_MS);
-        button.disabled = !enabled || !STATE.hasSync || videoId !== STATE.displayedVideoId || atLimit;
-        button.textContent = delta > 0 ? (atLimit ? '早く：上限です' : '歌詞を0.1秒早く') : (atLimit ? '遅く：上限です' : '歌詞を0.1秒遅く');
-        button.title = atLimit ? '補正の上限（±20秒）に達しています。反対方向には調整できます。' : 'この曲全体の歌詞タイミングを調整して保存';
+        setPropIfChanged(button, 'disabled', !enabled || !STATE.hasSync || videoId !== STATE.displayedVideoId || atLimit);
+        setTextIfChanged(button, delta > 0 ? (atLimit ? '早く：上限です' : '歌詞を0.1秒早く') : (atLimit ? '遅く：上限です' : '歌詞を0.1秒遅く'));
+        setPropIfChanged(button, 'title', atLimit ? '補正の上限（±20秒）に達しています。反対方向には調整できます。' : 'この曲全体の歌詞タイミングを調整して保存');
       });
     }
-    trackTimingButtonEl.hidden = !STATE.enabled;
-    trackTimingButtonEl.setAttribute('aria-disabled', enabled ? 'false' : 'true');
+    setPropIfChanged(trackTimingButtonEl, 'hidden', !STATE.enabled);
+    setAttrIfChanged(trackTimingButtonEl, 'aria-disabled', enabled ? 'false' : 'true');
     const currentMs = effectiveTimingOffsetMs();
     const customPointCount = Math.max(0, points.length - 1);
     const offsetSummary = formatOffsetMs(currentMs);
-    if (trackTimingButtonLabelEl) trackTimingButtonLabelEl.textContent = `歌詞 ${offsetSummary}`;
+    setTextIfChanged(trackTimingButtonLabelEl, `歌詞 ${offsetSummary}`);
     const health = lyricsHealthState();
-    trackTimingButtonEl.title = enabled
+    setPropIfChanged(trackTimingButtonEl, 'title', enabled
       ? `歌詞状態: ${health.label}\n現在位置の補正: ${offsetSummary}（途中の補正ポイント ${customPointCount}個）`
-      : `歌詞状態: ${health.label}\n曲を検出すると歌詞タイミングを調整できます`;
+      : `歌詞状態: ${health.label}\n曲を検出すると歌詞タイミングを調整できます`);
 
-    if (trackTimingTitleEl) trackTimingTitleEl.textContent = String(STATE.stablePlayerTitle || STATE.lastDisplayedTitle || '現在の曲');
+    setTextIfChanged(trackTimingTitleEl, String(STATE.stablePlayerTitle || STATE.lastDisplayedTitle || '現在の曲'));
     if (trackTimingAddPointEl) {
       const media = getVideoElement();
       const time = getAuthoritativePlaybackTime(media);
       const duration = getAuthoritativeDuration(media);
-      trackTimingAddPointEl.disabled = !enabled || !Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0;
+      setPropIfChanged(trackTimingAddPointEl, 'disabled', !enabled || !Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0);
     }
     if (renderPoints && trackTimingPopoverOpen()) renderTrackTimingPoints();
     if (trackTimingTotalEl) {
-      trackTimingTotalEl.textContent = `現在位置の補正: ${formatOffsetMs(currentMs)} ・ 途中のポイント ${customPointCount}個 ・ この曲だけに保存`;
+      setTextIfChanged(trackTimingTotalEl, `現在位置の補正: ${formatOffsetMs(currentMs)} ・ 途中のポイント ${customPointCount}個 ・ この曲だけに保存`);
     }
     if (renderPoints) positionTrackTimingPopover();
   }
@@ -418,7 +418,7 @@
     }
     const line = STATE.lines[STATE.currentIndex];
     const text = STATE.hasSync && line ? editableLineText(line) : '';
-    preview.textContent = text ? `調整中の歌詞：${text}` : '補正は歌詞へ即時反映されます。同期歌詞を表示して調整してください。';
+    setTextIfChanged(preview, text ? `調整中の歌詞：${text}` : '補正は歌詞へ即時反映されます。同期歌詞を表示して調整してください。');
   }
 
   function ensurePlayerBarTimingControl() {

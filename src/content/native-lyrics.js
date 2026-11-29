@@ -41,8 +41,10 @@
   const YTM_LYRICS_CLIENTS = {next: ['WEB_REMIX', '1.20240101.01.00'], browse: ['ANDROID_MUSIC', '7.21.50']};
 
   async function fetchFromYouTubeMusic(info, duration, trackKey) {
-    if (!/^[A-Za-z0-9_-]{11}$/.test(info.videoId || '') || trackKey !== STATE.lastTrackKey) return null;
-    const current = () => trackKey === STATE.lastTrackKey && STATE.enabled !== false && STATE.providerEnabled.youtubeMusic !== false;
+    if (!/^[A-Za-z0-9_-]{11}$/.test(info.videoId || '') || !trackKeyWanted(trackKey)) return null;
+    const current = () => trackKeyWanted(trackKey) && STATE.enabled !== false && STATE.providerEnabled.youtubeMusic !== false;
+    // Failures are reported (diagnostics) only for the song on screen, not for a look-ahead.
+    const report = (...args) => { if (trackKey === STATE.lastTrackKey) reportNativeLyricsFailure(...args); };
     async function request(endpoint, clientName, clientVersion, payload) {
       const controller = new AbortController();
       const timer = setTimeout(()=>controller.abort(),5000);
@@ -53,16 +55,16 @@
           body:JSON.stringify({context:{client:{clientName,clientVersion,hl:'ja',gl:'JP'}},...payload}),
         });
         if (!response.ok) {
-          if (current()) reportNativeLyricsFailure(endpoint, 'request-failed', response.status);
+          if (current()) report(endpoint, 'request-failed', response.status);
           return null;
         }
         try { return await response.json(); }
         catch (_) {
-          if (current()) reportNativeLyricsFailure(endpoint, 'invalid-json');
+          if (current()) report(endpoint, 'invalid-json');
           return null;
         }
       } catch (error) {
-        if (current()) reportNativeLyricsFailure(endpoint, error?.name === 'AbortError' ? 'timeout' : 'network-error');
+        if (current()) report(endpoint, error?.name === 'AbortError' ? 'timeout' : 'network-error');
         return null;
       } finally {clearTimeout(timer);}
     }
@@ -71,14 +73,14 @@
       const next = await request('next',...YTM_LYRICS_CLIENTS.next,{videoId:info.videoId});
       if (!current() || !next) return null;
       const browseId = nativeLyricsBrowseId(next);
-      if (!browseId) { reportNativeLyricsFailure('next', 'lyrics-tab-unavailable'); return null; }
+      if (!browseId) { report('next', 'lyrics-tab-unavailable'); return null; }
       const lyrics = await request('browse',...YTM_LYRICS_CLIENTS.browse,{browseId});
       if (!current() || !lyrics) return null;
       const result = parseNativeTimedLyrics(lyrics);
-      if (!result) reportNativeLyricsFailure('browse', 'timed-lyrics-unavailable');
+      if (!result) report('browse', 'timed-lyrics-unavailable');
       return result;
     } catch (_) {
-      if (current()) reportNativeLyricsFailure('provider', 'processing-error');
+      if (current()) report('provider', 'processing-error');
       return null;
     }
   }

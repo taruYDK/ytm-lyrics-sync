@@ -119,8 +119,8 @@ test('hidden main tick performs no DOM or playback work and resumes when visible
 
 test('empty state measurements ignore unrelated page and lyric-row updates',()=>{
  let frames=[];const observers=[];const panel={};
- const doc={documentElement:{},querySelector:s=>s==='#ytmls-panel'?panel:null};
- const c=vm.createContext({document:doc,window:{addEventListener(){}},requestAnimationFrame:fn=>frames.push(fn),ResizeObserver:class{observe(){} disconnect(){}},MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this);}observe(target,opts){this.opts=opts;}disconnect(){}}});
+ const doc={documentElement:{classList:{contains:()=>false,toggle(){}}},querySelector:s=>s==='#ytmls-panel'?panel:null};
+ const c=vm.createContext({document:doc,setInterval(){},window:{addEventListener(){}},requestAnimationFrame:fn=>frames.push(fn),ResizeObserver:class{observe(){} disconnect(){}},MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this);}observe(target,opts){this.opts=opts;}disconnect(){}}});
  vm.runInContext(read('empty-width.js'),c);
  assert.equal(frames.length,1);frames.shift()();
  assert.equal(observers[0].opts.characterData,true);
@@ -204,4 +204,14 @@ test('a seeked event during the track-start guard does not jump to the previous 
  c.scrollCurrentLineIntoView=()=>true;c.ensureVideoListener();
  video.currentTime=75;events.seeked({type:'seeked'});
  assert.equal(STATE.currentIndex,0);
+});
+
+test('no html:has() rules: the page marks come from empty-width.js', () => {
+ for (const name of ['external-close.css', 'lyrics-motion.css', 'apple-shell.css', 'liquid-glass.css', 'music-glass.css', 'style.css']) {
+  const css = read(name).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(css, /(^|[\s,}])(html|:root|body)(\.[\w-]+|\[[^\]]*\]|:not\([^()]*\))*:has\(/m, `${name}: html:has() makes Chrome recheck the whole page on most changes`);
+ }
+ const js = read('empty-width.js');
+ assert.match(js, /ytmls-player-page-closed/);
+ assert.match(js, /ytmls-lyrics-menu-open/);
 });

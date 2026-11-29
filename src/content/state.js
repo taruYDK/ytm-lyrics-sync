@@ -8,6 +8,8 @@
     trackingEnabled: true, // 歌詞ハイライト + 中央自動スクロール
     wordTrackingStyle: "smooth", // 単語ハイライト: smooth | silky
     wordGlow: true, // 歌っている単語を光らせる
+    prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
+    prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
     focusFade: true,
     autoLyricsOnIdle: true, // 「次のコンテンツ」表示後、無操作なら歌詞タブへ移動
     lines: [],
@@ -207,3 +209,26 @@
       .join(">");
   }
   let authorShortcutController = null;
+
+  // Write to the page only when the value differs. Code run by the 300ms tick used to write the
+  // same text, titles and attributes each time; every write (even an equal one) makes the browser
+  // recheck styles, and text writes also replace the text node and lay the part out again.
+  function setTextIfChanged(el, value) {
+    if (el && el.textContent !== value) el.textContent = value;
+  }
+  function setAttrIfChanged(el, name, value) {
+    if (el && el.getAttribute(name) !== value) el.setAttribute(name, value);
+  }
+  function setPropIfChanged(el, name, value) {
+    if (el && el[name] !== value) el[name] = value;
+  }
+
+  // A provider search goes on while its song is the one shown, or the one being looked up ahead
+  // (lyrics-prefetch.js); either way it stops once neither wants it.
+  function trackKeyWanted(trackKey) {
+    return Boolean(trackKey) && (trackKey === STATE.lastTrackKey || STATE.prefetchKeys.has(trackKey));
+  }
+  // Provider progress shows in the lyrics panel only for the song on screen, never for a look-ahead.
+  function providerStatus(trackKey, text) {
+    if (trackKey === STATE.lastTrackKey) setStatus(text);
+  }

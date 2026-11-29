@@ -652,7 +652,25 @@ html.ytmls-am :is(#ytmls-side-lyrics, #ytmls-side-queue):not([hidden]) {
 .ytmls-side-line.is-current { color: #fff; transform: scale(1.03); }
 #ytmls-side-lyrics[data-synced="false"] .ytmls-side-line { color: rgb(255 255 255 / .86); cursor: default; }
 .ytmls-side-line rt { font-size: .38em; font-weight: 600; }
-.ytmls-side-line .ytmls-word { color: inherit; opacity: 1; background: none; -webkit-text-fill-color: currentColor; }
+#ytmls-side-lyrics .ytmls-side-line .ytmls-word { color: inherit; opacity: 1; background: none; -webkit-text-fill-color: currentColor; filter: none; transition: none; }
+/* Word-by-word light in the current line (side-lyrics.js, sideLyricsWordProgress): words still to
+   come are dim, sung words white, and the word being sung fills from the left. */
+#ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word { color: rgb(255 255 255 / .45); }
+#ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word.is-sung { color: #fff; }
+/* A word without readings fills as one piece. With readings, the word's own fill would not reach
+   the reading above the line (it vanished), so each piece (base, reading, plain text) fills by its
+   own share (--ytmls-part-progress, worked out from --ytmls-word-progress). */
+#ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word.is-now:not([data-reading-parts="true"]),
+#ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word.is-now[data-reading-parts="true"] :is(rb, rt, .ytmls-reading-plain) {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  background: linear-gradient(90deg, #fff 0, #fff var(--p), rgb(255 255 255 / .45) calc(var(--p) + 6%), rgb(255 255 255 / .45) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  transition: none;
+}
+#ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word.is-now:not([data-reading-parts="true"]) { --p: var(--ytmls-word-progress, 0%); }
+#ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word.is-now[data-reading-parts="true"] :is(rb, rt, .ytmls-reading-plain) { --p: var(--ytmls-part-progress, 0%); }
 .ytmls-am-btn.is-on { background: rgb(255 255 255 / .16); }
 @media (prefers-reduced-motion: reduce) {
   html.ytmls-am #ytmls-side-lyrics:not([hidden]) { animation: none; }
@@ -735,9 +753,19 @@ html.ytmls-am ytmusic-item-thumbnail-overlay-renderer ytmusic-play-button-render
   --ytmusic-play-button-active-background-color: rgb(255 255 255 / .28) !important;
   --ytmusic-play-button-icon-color: #fff !important;
   border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22), 0 4px 14px rgb(0 0 0 / .3);
+}
+/* Its glass blur only while it shows (under the pointer, or while that song plays). The buttons are
+   hidden by being made transparent, and a blur set on all of them (well over a hundred on the home
+   page) still made the browser prepare a blurred layer for each. */
+html.ytmls-am :is(ytmusic-two-row-item-renderer, ytmusic-responsive-list-item-renderer):is(:hover, :focus-within) ytmusic-item-thumbnail-overlay-renderer ytmusic-play-button-renderer,
+html.ytmls-am ytmusic-item-thumbnail-overlay-renderer ytmusic-play-button-renderer:is([play-button-state="playing"], [play-button-state="paused"], [play-button-state="loading"]) {
   -webkit-backdrop-filter: blur(16px) saturate(170%);
   backdrop-filter: blur(16px) saturate(170%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22), 0 4px 14px rgb(0 0 0 / .3);
+}
+html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page) ytmusic-responsive-list-item-renderer ytmusic-item-thumbnail-overlay-renderer:has(ytmusic-play-button-renderer[play-button-state="playing"]):not(:hover) ytmusic-play-button-renderer {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 html.ytmls-am ytmusic-item-thumbnail-overlay-renderer #background,
 html.ytmls-am ytmusic-item-thumbnail-overlay-renderer .background { border-radius: 10px; }
@@ -965,6 +993,13 @@ html.ytmls-am ytmusic-player-page #ytmls-panel .ytmls-line {
 }
 @media (prefers-reduced-motion: reduce) {
   html.ytmls-am ytmusic-player-page #ytmls-panel .ytmls-line { filter: none !important; }
+}
+
+/* The cover never larger than the room below its top (apple-shell.js, fitArtwork): after a window
+   resize YouTube Music sized it by the width alone and it ran past the bottom of the page. */
+html.ytmls-am ytmusic-app-layout:not([player-fullscreened]) > ytmusic-player-page #main-panel > ytmusic-player:not([video-mode]):not([player-ui-state="FULLSCREEN"]):not([player-ui-state="MINIPLAYER"]) {
+  max-width: min(100%, var(--ytmls-am-art-max, 100vh)) !important;
+  max-height: var(--ytmls-am-art-max, none) !important;
 }
 
 /* ---------- Now Playing page: open and close like the Mac ----------

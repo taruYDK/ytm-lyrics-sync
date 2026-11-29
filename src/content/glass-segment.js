@@ -460,8 +460,10 @@ function ensureYtmTabGlassSegment() {
  }
  if (group?.glassSegment) {
   // YouTube Music may rewrite the bar's and group's classes: put the markers back.
-  tabs.classList.add('ytmls-tabs-glass');
-  group.classList.add('ytmls-tabs-segment');
+  // (Only when missing: add() of a class already there still rewrites the attribute, which made
+  // the browser recheck the styles every tick.)
+  if (!tabs.classList.contains('ytmls-tabs-glass')) tabs.classList.add('ytmls-tabs-glass');
+  if (!group.classList.contains('ytmls-tabs-segment')) group.classList.add('ytmls-tabs-segment');
   // A tab chosen without a change the observer sees (YouTube Music swapping a tab's node, or a
   // switch while the page was hidden): bring the bead to the chosen tab on the regular tick.
   const segment = group.glassSegment;
