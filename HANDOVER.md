@@ -146,6 +146,14 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 ## 上のバーの再生位置がずれる（v3.4.0 のあと、未リリース・2026-11-30）
 曲名部分の細い再生バーが、曲の始めなのにほぼ最後まで進んでいた。YouTube Music は次の曲を同じ media 要素で続けて再生することがあり、その要素の時刻と長さが前の曲を含んで数える。バー・経過／残り時間・シーク先の時間を、プレーヤー本体の時刻（ブリッジの snapshot：`currentTime` / `duration`、約 30 回／秒、最大 0.25 秒だけ補間）から取るようにした（`extension/apple-shell.js` の `playbackPosition`）。シークもブリッジ経由（`seekPlayback`、曲の id を確かめてから `player.seekTo`）。ブリッジが 1 秒以上来ないときだけ media 要素に戻る。全画面の再生バーは以前からプレーヤー本体の時刻を使っている。
 
+## 再生画面を閉じる動きのカクつき（v3.4.0 のあと、未リリース・2026-11-30）
+曲名部分を押して再生画面を閉じるとき、動きが少しカクついた。原因の候補を 3 つ直した（`extension/apple-shell.js` / `apple-shell.css`）。
+- 開いている間、後ろのページは `content-visibility: hidden` で描かない。閉じ始めの 1 フレーム目にホーム画面全体を描き直していた → `closePlayerPage` で先に `markPageMoving()`（後ろのページを戻す）をして、2 フレーム後に閉じる。
+- 閉じ始めの検知が 700ms ごとの refresh 頼みだった → `ytmusic-app-layout` の `player-page-open` を MutationObserver で見て、すぐ `ytmls-am-page-moving` を付ける（`observePageOpen`）。
+- 「サイドバーを自動で隠す」が、動きの途中で YouTube Music のメニューボタンを押すことがあった → `ytmls-am-page-moving` の間は押さない。
+- 閉じている間は、ページ内のすりガラス（backdrop-filter）を止める。
+- 仮の画面には YouTube Music の開閉の仕組み（`ytmusic-app-layout`）がないので、動きは実機で確認する。
+
 ## 残りのタスク
 
 ### 大きなアップデートで出すとき（必須）

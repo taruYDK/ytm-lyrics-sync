@@ -726,8 +726,23 @@
   // Close the Now Playing page (YouTube Music's own ⌄ button sits in its hidden player bar).
   function closePlayerPage() {
     if (!playerPageOpen()) return false;
-    press(barButton('.toggle-player-page-button')) || playerBar()?.click();
+    // The pages behind are not drawn while it is open (content-visibility, apple-shell.css). Bring
+    // them back first, while the page still covers them, and close two frames later: drawing a big
+    // home page in the first frame of the closing motion made it stutter.
+    markPageMoving();
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (playerPageOpen()) press(barButton('.toggle-player-page-button')) || playerBar()?.click();
+    }));
     return true;
+  }
+  // Opening and closing in other ways (YouTube Music's own buttons, Esc): mark the motion at once,
+  // not at the next refresh, so the moving background rests for all of it.
+  let pageObserved = null;
+  function observePageOpen() {
+    const layout = layoutEl();
+    if (!layout || layout === pageObserved) return;
+    pageObserved = layout;
+    new MutationObserver(() => markPageMoving()).observe(layout, {attributes: true, attributeFilter: ['player-page-open']});
   }
   // The now-playing display opens the Now Playing page, and closes it again, like the Mac.
   function togglePlayerPage() {
@@ -1566,7 +1581,10 @@
     // The sidebar is shown only over the page now, so YouTube Music's own side menu is kept narrow:
     // its column is then a small margin instead of a wide empty strip on the left of every page.
     root.classList.toggle('ytmls-am-autohide', options.autohide);
-    if (options.autohide && layout.side >= 160 && !layoutEl()?.hasAttribute('player-page-open') && now - lastGuideNarrowAt > 4000 && guideButton()) {
+    observePageOpen();
+    // Not while the Now Playing page opens or closes: narrowing the side menu then changed the
+    // page's layout in the middle of the motion.
+    if (options.autohide && layout.side >= 160 && !layoutEl()?.hasAttribute('player-page-open') && !root.classList.contains('ytmls-am-page-moving') && now - lastGuideNarrowAt > 4000 && guideButton()) {
       lastGuideNarrowAt = now;
       press(guideButton());
       followLayout?.(700);
