@@ -2658,6 +2658,7 @@ function perfProbeFramesText() {
       `Next lyrics: ${typeof prefetchDiagnostics === "function" ? prefetchDiagnostics() : "n/a"}`,
       `Player size: ${playerSizeDiagnostics()}`,
       `Mac pages: ${macPagesDiagnostics()}`,
+      `Toolbar progress: ${(() => { try { return typeof globalThis.ytmlsToolbarProgressDebug === "function" ? globalThis.ytmlsToolbarProgressDebug() : "n/a"; } catch (error) { return `error ${String(error?.message || error).slice(0, 80)}`; } })()}`,
       `Toast: ${toastDiagnostics()}`,
       `Perf: ${typeof perfProbeDiagnostics === "function" ? perfProbeDiagnostics() : "n/a"}`,
     ].join("\n");

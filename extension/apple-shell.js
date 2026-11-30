@@ -186,6 +186,17 @@
     const media = video;
     return {time: Number(media?.currentTime), duration: Number(media?.duration)};
   }
+  // For the diagnostics (Toolbar progress:): what the bar shows and where each clock is.
+  globalThis.ytmlsToolbarProgressDebug = () => {
+    const pos = playbackPosition();
+    const media = video;
+    const fmt = n => Number.isFinite(n) ? n.toFixed(1) : String(n);
+    const fill = ui.progressFill?.style.transform || '-';
+    return `bar=${fill} shown=${ui.elapsed?.textContent || '-'}/${ui.remaining?.textContent || '-'} used=${fmt(pos.time)}/${fmt(pos.duration)} ` +
+      `player=${fmt(lastSnapshot.time)}/${fmt(lastSnapshot.duration)} age=${Math.round(performance.now() - lastSnapshot.at)}ms state=${lastSnapshot.state} ` +
+      `media=${fmt(Number(media?.currentTime))}/${fmt(Number(media?.duration))} mediaSame=${media === currentVideo()} ` +
+      `ytm=${(playerBar()?.querySelector('.time-info')?.textContent || '-').replace(/\s+/g, ' ').trim()} looping=${Boolean(progressFrame)} seeking=${seeking}`;
+  };
   function seekPlayback(time) {
     if (bridge && lastSnapshot.videoId && performance.now() - lastSnapshot.at < 1500) {
       bridge.send({type: 'seek', payload: {videoId: lastSnapshot.videoId, time: Math.max(0, time)}});
