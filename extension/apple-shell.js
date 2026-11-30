@@ -173,6 +173,26 @@
     const before = read(el);
     return press(el, () => read(el) !== before);
   }
+  // Where the song is: from the player (the bridge's snapshot, sent about 30 times a second), else
+  // from the media element. YouTube Music can play the next song on in the same media element, whose
+  // clock then counts the songs before it too (a new song showed its bar almost full); the player
+  // counts each song from its start.
+  function playbackPosition() {
+    const age = performance.now() - lastSnapshot.at;
+    if (age < 1000 && Number.isFinite(lastSnapshot.time) && Number.isFinite(lastSnapshot.duration) && lastSnapshot.duration > 0) {
+      const ahead = lastSnapshot.state === 1 ? Math.min(age, 250) / 1000 * lastSnapshot.rate : 0;
+      return {time: Math.min(lastSnapshot.duration, lastSnapshot.time + ahead), duration: lastSnapshot.duration};
+    }
+    const media = video;
+    return {time: Number(media?.currentTime), duration: Number(media?.duration)};
+  }
+  function seekPlayback(time) {
+    if (bridge && lastSnapshot.videoId && performance.now() - lastSnapshot.at < 1500) {
+      bridge.send({type: 'seek', payload: {videoId: lastSnapshot.videoId, time: Math.max(0, time)}});
+      // The next snapshot brings the new time; until then the bar stays where it was dropped.
+      lastSnapshot.time = Math.max(0, time); lastSnapshot.at = performance.now();
+    } else if (video) video.currentTime = Math.max(0, time);
+  }
   function currentVideo() {
     return q('#movie_player video.html5-main-video') || q('ytmusic-player video') || q('video');
   }
@@ -180,12 +200,16 @@
   // ---------- shared controls (also used by the Now Playing screen in content.js) ----------
   const bridge = globalThis.ytmlsBridge;
   const volumeState = {volume: null, muted: false, holdUntil: 0};
-  const lastSnapshot = {videoId: '', at: 0};
+  const lastSnapshot = {videoId: '', at: 0, time: NaN, duration: NaN, state: NaN, rate: 1};
   bridge?.listen?.(message => {
     if (message?.type !== 'snapshot') return;
     const payload = message.payload || {};
     lastSnapshot.videoId = String(payload.videoId || '');
     lastSnapshot.at = performance.now();
+    lastSnapshot.time = Number(payload.currentTime);
+    lastSnapshot.duration = Number(payload.duration);
+    lastSnapshot.state = Number(payload.playerState);
+    lastSnapshot.rate = Number(payload.playbackRate) > 0 ? Number(payload.playbackRate) : 1;
     if (performance.now() < volumeState.holdUntil) return;
     if (Number.isFinite(payload.volume)) volumeState.volume = payload.volume;
     if (typeof payload.muted === 'boolean') volumeState.muted = payload.muted;
@@ -500,8 +524,7 @@
   function updateProgress() {
     const media = video;
     if (!ui.progressFill || !media) return;
-    const duration = Number(media.duration);
-    const time = Number(media.currentTime);
+    const {time, duration} = playbackPosition();
     const ratio = Number.isFinite(duration) && duration > 0 ? Math.min(1, Math.max(0, time / duration)) : 0;
     // Written only when it changes: this runs every frame while a song plays, and setting even the
     // same text replaces the text and makes the browser lay the page out again on every frame
@@ -647,8 +670,7 @@
   }
   // The time at the pointer, under the LCD: while the pointer is over the progress bar or drags it.
   function progressTip(event, hideAfter = 0) {
-    const media = video;
-    const duration = Number(media?.duration);
+    const {duration} = playbackPosition();
     if (!Number.isFinite(duration) || duration <= 0) { hideTip(); return; }
     const rect = ui.progress.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)));
@@ -658,7 +680,8 @@
   function bindProgress() {
     ui.progress.addEventListener('pointerleave', () => { if (!seeking) hideTip(); });
     ui.progress.addEventListener('pointerdown', event => {
-      if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return;
+      const {duration} = playbackPosition();
+      if (!Number.isFinite(duration) || duration <= 0) return;
       seeking = true;
       ui.progress.setPointerCapture?.(event.pointerId);
       ui.progress.classList.add('is-seeking');
@@ -675,7 +698,8 @@
       seeking = false;
       ui.progress.classList.remove('is-seeking');
       const ratio = seekFromPointer(event);
-      if (video && Number.isFinite(video.duration)) video.currentTime = ratio * video.duration;
+      const {duration} = playbackPosition();
+      if (Number.isFinite(duration) && duration > 0) seekPlayback(ratio * duration);
       updateProgress();
       if (event.type === 'pointercancel' || event.pointerType === 'touch' || !ui.progress.matches(':hover')) progressTip(event, 600);
     };
