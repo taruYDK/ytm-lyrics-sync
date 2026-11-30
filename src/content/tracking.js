@@ -289,12 +289,6 @@
       pendingReturnToCurrent = !scrollCurrentLineIntoView(children[idx], "auto");
     }
 
-    if (typeof updateInterludeDots === "function") {
-      updateInterludeDots(interludeTabView, children, adjustedTime);
-      const fullList = typeof practiceFullscreen !== "undefined" && practiceFullscreen ? practiceFullscreen.querySelector(".ytmls-full-list") : null;
-      if (fullList) updateInterludeDots(interludeFullView, fullList.children, adjustedTime);
-    }
-
     if (idx >= 0 && (STATE.syncLevel === "word" || STATE.syncLevel === "syllable")) {
       updateWordHighlight(idx, adjustedTime);
     }

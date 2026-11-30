@@ -28,8 +28,6 @@ const LRC = [
   '[00:21.50]遠くで揺れる信号の青', '[00:25.00]ひとつずつ数えて', '[00:28.50]明日へ続く道を', '[00:32.00]二人で選んだ',
   '[00:35.50]Don\'t let go of this moment', '[00:39.00]何度でも思い出して', '[00:42.50]この空の色を',
 ].join('\n');
-// PREVIEW_LRC='<lrc>' and PREVIEW_START=<seconds> change the stand-in song's lyrics and where it starts.
-const PREVIEW_LRC = process.env.PREVIEW_LRC || LRC;
 let COVER = `<svg xmlns="http://www.w3.org/2000/svg" width="544" height="544"><defs>
 <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5e7e"/><stop offset=".5" stop-color="#7b3fe4"/><stop offset="1" stop-color="#1fb6c9"/></linearGradient>
 <radialGradient id="s" cx=".3" cy=".3" r=".6"><stop offset="0" stop-color="#ffd36e" stop-opacity=".9"/><stop offset="1" stop-color="#ffd36e" stop-opacity="0"/></radialGradient></defs>
@@ -156,7 +154,7 @@ const WAV = (() => {
 })();
 await context.route('https://music.youtube.com/**', route => route.request().url().endsWith('/preview.wav')
   ? route.fulfill({contentType: 'audio/wav', body: WAV})
-  : route.fulfill({contentType: 'text/html', body: page(light).replaceAll('${START}', String(Number(process.env.PREVIEW_START) || 19.2))}));
+  : route.fulfill({contentType: 'text/html', body: page(light).replaceAll('${START}', '19.2')}));
 await context.route('https://i.ytimg.com/**', route => route.fulfill({contentType: 'image/svg+xml', headers: {'access-control-allow-origin': '*'}, body: light ? LIGHT_COVER : COVER}));
 await context.route(url => !/^(https:\/\/(music\.youtube\.com|i\.ytimg\.com)|chrome-extension:|data:|blob:)/.test(url.href), route => route.abort());
 
@@ -164,7 +162,7 @@ let worker = context.serviceWorkers()[0] || await context.waitForEvent('servicew
 const extId = new URL(worker.url()).host;
 await worker.evaluate(async ({id, lrc, seed}) => {
   await chrome.storage.local.set({ytmlsLocalLyricsV200: {[id]: {rawLrc: lrc, title: '夜明けのうた', artist: 'Preview Artist', updatedAt: Date.now()}}, ...seed});
-}, {id: VIDEO_ID, lrc: PREVIEW_LRC, seed: JSON.parse(process.env.PREVIEW_SEED || '{}')});
+}, {id: VIDEO_ID, lrc: LRC, seed: JSON.parse(process.env.PREVIEW_SEED || '{}')});
 
 const shots = [];
 async function open() {
