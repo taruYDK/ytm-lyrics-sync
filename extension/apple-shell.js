@@ -22,6 +22,7 @@
   let guideSignature = '';
   let lastLayout = '';
   let progressFrame = 0;
+  let toolbarError = '';
   let seeking = false;
   let video = null;
 
@@ -195,7 +196,7 @@
     return `bar=${fill} shown=${ui.elapsed?.textContent || '-'}/${ui.remaining?.textContent || '-'} used=${fmt(pos.time)}/${fmt(pos.duration)} ` +
       `player=${fmt(lastSnapshot.time)}/${fmt(lastSnapshot.duration)} age=${Math.round(performance.now() - lastSnapshot.at)}ms state=${lastSnapshot.state} ` +
       `media=${fmt(Number(media?.currentTime))}/${fmt(Number(media?.duration))} mediaSame=${media === currentVideo()} ` +
-      `ytm=${(playerBar()?.querySelector('.time-info')?.textContent || '-').replace(/\s+/g, ' ').trim()} looping=${Boolean(progressFrame)} seeking=${seeking}`;
+      `ytm=${(playerBar()?.querySelector('.time-info')?.textContent || '-').replace(/\s+/g, ' ').trim()} looping=${Boolean(progressFrame)} seeking=${seeking} error=${toolbarError || '-'}`;
   };
   function seekPlayback(time) {
     if (bridge && lastSnapshot.videoId && performance.now() - lastSnapshot.at < 1500) {
@@ -1594,8 +1595,10 @@
       else renderQueuePanel();
     }
     syncViewButtons();
-    bindVideo();
-    updateNowPlaying();
+    // The play state and the progress bar must not keep the song's title and artwork from showing
+    // (a failure there left the display empty and unclickable): each part on its own.
+    try { bindVideo(); } catch (error) { toolbarError = `bindVideo: ${String(error?.message || error).slice(0, 80)}`; }
+    try { updateNowPlaying(); } catch (error) { toolbarError = `updateNowPlaying: ${String(error?.message || error).slice(0, 80)}`; }
     updateAmbient();
     ensureAlbumActions();
     watchPlayerPage();
