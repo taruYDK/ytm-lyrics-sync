@@ -17,6 +17,7 @@
           wordTrackingStyle: "smooth",
           wordGlow: true,
           prefetchNextLyrics: true,
+          interludeDots: true,
           focusFade: true,
           autoLyricsOnIdle: true,
           providerOrder: DEFAULT_PROVIDER_ORDER,
@@ -38,6 +39,7 @@
           STATE.focusFade = data.focusFade !== false;
           STATE.wordGlow = data.wordGlow !== false;
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
+          STATE.interludeDots = data.interludeDots !== false;
           STATE.providerOrder = normalizedProviderOrder(data.providerOrder);
           STATE.providerEnabled = normalizedProviderEnabled(data.providerEnabled);
 
@@ -158,6 +160,7 @@
         }
 
         if (changes.prefetchNextLyrics) STATE.prefetchNextLyrics = changes.prefetchNextLyrics.newValue !== false;
+        if (changes.interludeDots) STATE.interludeDots = changes.interludeDots.newValue !== false;
 
         if (changes.focusFade) {
           STATE.focusFade = changes.focusFade.newValue !== false;

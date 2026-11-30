@@ -9,6 +9,7 @@
     wordTrackingStyle: "smooth", // 単語ハイライト: smooth | silky
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
+    interludeDots: true, // 間奏の点
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
     focusFade: true,
     autoLyricsOnIdle: true, // 「次のコンテンツ」表示後、無操作なら歌詞タブへ移動

@@ -66,6 +66,7 @@
         "external-close.css",
         "tab-focus.css",
         "lyrics-motion.css",
+        "interlude-dots.css",
         "extra-motion.css"
       ],
       "run_at": "document_idle"

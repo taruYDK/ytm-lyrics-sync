@@ -134,6 +134,14 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 - 別のタブで保存した歌詞の編集が、表示中の曲にすぐ反映されなかった。
 - ページ上のスクリプトから、再生位置の移動や偽の再生情報を送れた → `window.postMessage` をやめ、`extension/bridge-channel.js`（document_start の ISOLATED）と `player-bridge.js`（MAIN）がページのスクリプトより先に合言葉を交換し、合言葉入りの名前のイベントでやり取りする。
 
+## 間奏の点（v3.4.0 のあと、未リリース・2026-11-30）
+歌のない間奏で 3 つの点が順に光り、最後の点が満ちたときに次の行が始まる（Apple Music 風）。設定「歌詞表示 → 間奏に点を表示」（`interludeDots`、最初は ON、バックアップ対象）。
+- `src/content/interlude-dots.js`：間奏の区間を計算（`interludeGaps`、歌詞配列ごとにキャッシュ）し、毎フレーム `updateInterludeDots(view, rows, time)` で点の明るさだけを書く。左の歌詞タブ・全画面歌詞は `tracking.js` の `updateHighlight`、右の歌詞パネルは `side-lyrics.js` から呼ぶ。
+- 区間は 3 種類。`after`：歌い終わってから次の行まで 4.5 秒以上（その行の下に点。間奏中もその行が今の行なので明るい）。歌い終わりは単語同期なら最後の単語の終わり、行同期なら文字数から推定（3〜6 秒）。`start`：最初の行が 4.5 秒以降（1 行目の上に点）。`line`：空の行（♪）が 3 秒以上（♪ の代わりに点。ただし今のパーサーは空行を捨てるので、ほぼ出ない）。
+- 点は CSS の疑似要素（`extension/interlude-dots.css`）。行に `ytmls-gap-after/start/line` の印を付けて場所を最初から確保するので、点が出ても消えても歌詞は動かない。ふりがなの付け直しで行の中身が作り直されても消えない。JS が書くのは `--ytmls-gap-1..3` と `--ytmls-gap-out`（最後の 0.4 秒で縮んで消える）だけ。
+- 診断情報に `Interlude dots:` 行（区間の数と位置）。テストは `tests/interlude-dots.test.mjs`。
+- 画面確認用に `scripts/preview/preview.mjs` へ `PREVIEW_LRC`（歌詞）と `PREVIEW_START`（開始位置）を追加。
+
 ## 残りのタスク
 
 ### 大きなアップデートで出すとき（必須）

@@ -1008,6 +1008,7 @@
       `Mac toolbar: ${macToolbarDiagnostics()}`,
       `Side lyrics: ${typeof sideLyricsDiagnostics === "function" ? sideLyricsDiagnostics() : "n/a"}`,
       `Next lyrics: ${typeof prefetchDiagnostics === "function" ? prefetchDiagnostics() : "n/a"}`,
+      `Interlude dots: ${typeof interludeDiagnostics === "function" ? interludeDiagnostics() : "n/a"}`,
       `Player size: ${playerSizeDiagnostics()}`,
       `Mac pages: ${macPagesDiagnostics()}`,
       `Perf: ${typeof perfProbeDiagnostics === "function" ? perfProbeDiagnostics() : "n/a"}`,

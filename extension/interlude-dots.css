@@ -1,0 +1,44 @@
+/* 間奏の点 (src/content/interlude-dots.js)
+   Three dots in a break without singing, lit one after another so that the last one is full when the
+   next line starts. They are a pseudo-element of a lyrics row, so their room is there from the start
+   and nothing moves when they show. JS writes only --ytmls-gap-1..3 (how lit each dot is, 0-1) and
+   --ytmls-gap-out (1, falling to 0 in the last moment, when they shrink away) on the row in a break. */
+.ytmls-gap-after, .ytmls-gap-start, .ytmls-gap-line {
+  --ytmls-dot: max(9px, .42em);
+  --ytmls-gap-cell: calc(var(--ytmls-dot) * 1.9);
+}
+#ytmls-side-lyrics .ytmls-side-line, #ytmls-fullscreen .ytmls-full-line { --ytmls-ink: 255, 255, 255; }
+.ytmls-gap-after::after, .ytmls-gap-start::before, .ytmls-gap-line::before {
+  content: "";
+  display: block;
+  flex: 0 0 100%;
+  width: calc(var(--ytmls-gap-cell) * 3);
+  max-width: calc(var(--ytmls-gap-cell) * 3);
+  height: calc(var(--ytmls-dot) * 2.4);
+  background:
+    radial-gradient(circle calc(var(--ytmls-dot) * (.4 + .12 * var(--ytmls-gap-1, 0))) at 50% 50%, rgba(var(--ytmls-ink, 255, 255, 255), calc(.24 + .76 * var(--ytmls-gap-1, 0))) calc(100% - 1px), transparent) 0 0 / var(--ytmls-gap-cell) 100% no-repeat,
+    radial-gradient(circle calc(var(--ytmls-dot) * (.4 + .12 * var(--ytmls-gap-2, 0))) at 50% 50%, rgba(var(--ytmls-ink, 255, 255, 255), calc(.24 + .76 * var(--ytmls-gap-2, 0))) calc(100% - 1px), transparent) var(--ytmls-gap-cell) 0 / var(--ytmls-gap-cell) 100% no-repeat,
+    radial-gradient(circle calc(var(--ytmls-dot) * (.4 + .12 * var(--ytmls-gap-3, 0))) at 50% 50%, rgba(var(--ytmls-ink, 255, 255, 255), calc(.24 + .76 * var(--ytmls-gap-3, 0))) calc(100% - 1px), transparent) calc(var(--ytmls-gap-cell) * 2) 0 / var(--ytmls-gap-cell) 100% no-repeat;
+  opacity: 0;
+  transform: scale(calc(.55 + .45 * var(--ytmls-gap-out, 1)));
+  transform-origin: calc(var(--ytmls-gap-cell) * .5) 50%;
+  transition: opacity .3s ease;
+  pointer-events: none;
+}
+.ytmls-line[dir="rtl"].ytmls-gap-after::after, .ytmls-line[dir="rtl"].ytmls-gap-start::before { margin-inline-start: auto; }
+.ytmls-gap-on.ytmls-gap-after::after, .ytmls-gap-on.ytmls-gap-start::before, .ytmls-gap-on.ytmls-gap-line::before {
+  opacity: var(--ytmls-gap-out, 1);
+  animation: ytmls-gap-breathe 2.6s ease-in-out infinite;
+}
+@keyframes ytmls-gap-breathe { 0%, 100% { scale: 1; } 50% { scale: 1.1; } }
+/* An empty line (♪) gives its place to the dots. */
+.ytmls-gap-line { position: relative; color: transparent !important; text-shadow: none !important; -webkit-text-fill-color: transparent; }
+.ytmls-gap-line::before { position: absolute; left: 0; top: 50%; margin-top: calc(var(--ytmls-dot) * -1.2); }
+#ytmls-side-lyrics .ytmls-gap-line::before { left: 10px; }
+/* Before the singing starts no line is current, so the first line is dimmed and blurred like the
+   rest: in its break it is shown as the one coming next. */
+#ytmls-panel .ytmls-line.ytmls-gap-start.ytmls-gap-on, #ytmls-side-lyrics .ytmls-side-line.ytmls-gap-start.ytmls-gap-on, #ytmls-fullscreen .ytmls-full-line.ytmls-gap-start.ytmls-gap-on { filter: none !important; opacity: 1 !important; }
+@media (prefers-reduced-motion: reduce) {
+  .ytmls-gap-on.ytmls-gap-after::after, .ytmls-gap-on.ytmls-gap-start::before, .ytmls-gap-on.ytmls-gap-line::before { animation: none; }
+}
+html.ytmls-lyrics-motion-lightweight .ytmls-gap-on::before, html.ytmls-lyrics-motion-lightweight .ytmls-gap-on::after { animation: none !important; }

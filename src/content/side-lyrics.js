@@ -225,6 +225,7 @@ function followSideLyricsMeasured() {
  // is lit as a whole.
  const currentRow = list.children[index];
  if (currentRow) currentRow.classList.toggle('has-words', sideLyricsWordProgress(currentRow, STATE.lines[index], sideLyricsDebug.own >= 0 ? liveLyricsTime() : NaN));
+ if (typeof updateInterludeDots === 'function') updateInterludeDots(interludeSideView, list.children, liveLyricsTime());
  if (!changed && index >= 0 && sideLyricsManualUntil && performance.now() >= sideLyricsManualUntil) {
   sideLyricsManualUntil = 0;
   sideLyricsIndex = -3; // scroll back to the current line on the next frame
