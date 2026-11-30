@@ -1115,7 +1115,8 @@
     const info = document.createElement('button');
     info.type = 'button';
     info.className = 'ytmls-am-info';
-    info.title = '再生中の画面を開く・閉じる（Esc でも閉じる）';
+    // No hover tooltip (it covered the display while reading the title); screen readers still get the name.
+    info.setAttribute('aria-label', '再生中の画面を開く・閉じる（Esc でも閉じる）');
     ui.title = document.createElement('span');
     ui.title.className = 'ytmls-am-title';
     ui.subtitle = document.createElement('span');
