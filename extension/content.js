@@ -2658,6 +2658,7 @@ function perfProbeFramesText() {
       `Next lyrics: ${typeof prefetchDiagnostics === "function" ? prefetchDiagnostics() : "n/a"}`,
       `Player size: ${playerSizeDiagnostics()}`,
       `Mac pages: ${macPagesDiagnostics()}`,
+      `Toast: ${toastDiagnostics()}`,
       `Perf: ${typeof perfProbeDiagnostics === "function" ? perfProbeDiagnostics() : "n/a"}`,
     ].join("\n");
   }
@@ -2680,6 +2681,20 @@ function perfProbeFramesText() {
 
   // Mac-style screen: how many of YouTube Music's parts that the Apple-style rules target are on the
   // page (counts and tag names only), to see which ones the real page uses.
+  // YouTube Music's notification popups (the Mac-style screen restyles them): their element names,
+  // which YouTube changes now and then. They stay in the page, hidden, after they close.
+  function toastDiagnostics() {
+    try {
+      const name = el => `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${[...el.classList].slice(0, 3).map(c => "." + c).join("")}`;
+      const tree = (el, depth) => name(el) + (depth && el.children.length ? `{${[...el.children].slice(0, 6).map(child => tree(child, depth - 1)).join(",")}}` : "");
+      const toasts = [...document.querySelectorAll("tp-yt-paper-toast, ytmusic-notification-action-renderer, yt-notification-action-renderer, [role=alert]")].slice(0, 3);
+      if (!toasts.length) return "none";
+      return toasts.map(el => {
+        const style = getComputedStyle(el);
+        return `${tree(el, 3)} parent=${el.parentElement ? name(el.parentElement) : "-"} shown=${style.display !== "none" && style.visibility !== "hidden"} bg=${style.backgroundColor}`;
+      }).join(" ; ").slice(0, 1500);
+    } catch (error) { return `error ${String(error?.message || error).slice(0, 80)}`; }
+  }
   function macPagesDiagnostics() {
     try {
       const count = (selector) => document.querySelectorAll(selector).length;

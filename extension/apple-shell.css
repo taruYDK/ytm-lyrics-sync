@@ -489,6 +489,34 @@ html.ytmls-am-no-side .ytmls-am-menu { display: grid; }
 .ytmls-am-toast-title { font-size: 13px; font-weight: 600; }
 .ytmls-am-toast-sub { font-size: 12px; color: rgb(var(--am-ink) / .6); }
 
+/* YouTube Music's own notifications ("オフラインに保存済み 表示 ×" and the like): the same dark glass
+   as the extension's toast, the action in the accent colour, a quiet close button. Its element names
+   are YouTube's (tp-yt-paper-toast in a notification renderer); the diagnostics show them (Toast:). */
+html.ytmls-am :is(tp-yt-paper-toast, ytmusic-notification-action-renderer, yt-notification-action-renderer) {
+  --yt-spec-call-to-action: var(--am-accent, #fa2d48);
+  --ytmusic-text-primary: rgb(255 255 255 / .92);
+}
+html.ytmls-am tp-yt-paper-toast {
+  min-width: 0 !important;
+  border-radius: 14px !important;
+  background: rgb(40 40 44 / .78) !important;
+  color: rgb(255 255 255 / .92) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  backdrop-filter: blur(28px) saturate(170%);
+  box-shadow: 0 0 0 .5px rgb(255 255 255 / .16), 0 14px 36px rgb(0 0 0 / .38) !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Segoe UI", Roboto, sans-serif !important;
+}
+html.ytmls-am tp-yt-paper-toast :is(div, span, yt-formatted-string, yt-button-renderer, yt-button-shape, ytmusic-notification-action-renderer, yt-notification-action-renderer) { background: transparent !important; }
+html.ytmls-am tp-yt-paper-toast :is(#text, .text, yt-formatted-string:not(:is(button, a) *)) { color: rgb(255 255 255 / .92) !important; font-size: 13px !important; font-weight: 600 !important; }
+html.ytmls-am tp-yt-paper-toast :is(#action-button, .action-button, yt-button-renderer) :is(button, a, yt-formatted-string, .yt-spec-button-shape-next__button-text-content) {
+  color: var(--am-accent, #fa2d48) !important;
+  font-weight: 700 !important;
+}
+html.ytmls-am tp-yt-paper-toast button { border-radius: 999px !important; background: transparent !important; }
+html.ytmls-am tp-yt-paper-toast button:hover { background: rgb(255 255 255 / .1) !important; }
+html.ytmls-am tp-yt-paper-toast :is(#close-button, .close-button, #dismiss-button, yt-icon-button, [aria-label="閉じる"]) :is(yt-icon, svg, .yt-icon-shape) { color: rgb(255 255 255 / .6) !important; fill: currentColor !important; }
+html.ytmls-lyrics-motion-lightweight.ytmls-am tp-yt-paper-toast { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(40 40 44) !important; }
+
 /* Lightweight mode and "reduce transparency": solid surfaces, no blur. */
 html.ytmls-lyrics-motion-lightweight #ytmls-am *,
 html.ytmls-lyrics-motion-lightweight .ytmls-am-toolbar::before {
