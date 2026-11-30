@@ -174,7 +174,7 @@ function renderSideLyrics() {
  }
 }
 // For the diagnostics: what the panel last saw, and the last error a frame hit.
-const sideLyricsDebug = {frames: 0, index: -2, own: -2, error: ''};
+const sideLyricsDebug = {frames: 0, index: -2, own: -2, error: '', atOpen: ''};
 function followSideLyrics(...args) {
  const started = globalThis.ytmlsPerfOn ? performance.now() : 0;
  sideLyricsFrame = 0;
@@ -237,12 +237,18 @@ function sideLyricsDiagnostics() {
  const media = getVideoElement();
  const time = getAuthoritativePlaybackTime(media);
  const first = STATE.lines.find(line => line.time != null);
+ const list = pane.querySelector('.ytmls-side-list');
  return [`open=${!pane.hidden}`, `synced=${pane.dataset.synced || '-'}`, `rows=${pane.querySelectorAll('.ytmls-side-line').length}/${STATE.lines.length}`,
   `index=${sideLyricsDebug.index}`, `own=${sideLyricsDebug.own}`, `panel=${STATE.currentIndex}`, `frames=${sideLyricsDebug.frames}`, `looping=${Boolean(sideLyricsFrame)}`,
   `enabled=${STATE.enabled}`, `hasSync=${STATE.hasSync}`, `sync=${STATE.syncLevel}`, `idMatch=${!STATE.displayedVideoId || !id || STATE.displayedVideoId === id}`,
   `time=${Number.isFinite(time) ? time.toFixed(1) : time}`, `firstLine=${first ? Number(first.time).toFixed(1) : '-'}`,
-  `error=${sideLyricsDebug.error || '-'}`].join(' ');
+  `error=${sideLyricsDebug.error || '-'}`, `scroll=${Math.round(list?.scrollTop || 0)}/${list?.clientHeight || 0}`,
+  `currentRow=${list ? [...list.children].findIndex(row => row.classList.contains('is-current')) : '-'}`,
+  `ids=${STATE.displayedVideoId || '-'}/${id || '-'}`, `tabSeen=${typeof lyricsWasVisible === 'undefined' ? '-' : lyricsWasVisible}`,
+  `pageOpen=${document.querySelector('ytmusic-app-layout')?.hasAttribute('player-page-open') ?? '-'}`].join(' ') +
+  (sideLyricsDebug.atOpen ? ` | 2s after the last open: ${sideLyricsDebug.atOpen}` : '');
 }
+let sideLyricsAtOpenTimer = 0;
 function toggleSideLyrics(force) {
  const pane = buildSideLyrics();
  const open = typeof force === 'boolean' ? force : pane.hidden;
@@ -252,6 +258,10 @@ function toggleSideLyrics(force) {
   sideLyricsSignature = '';
   sideLyricsManualUntil = 0;
   if (!sideLyricsFrame) sideLyricsFrame = requestAnimationFrame(followSideLyrics);
+  // What the panel saw just after opening, kept for the diagnostics (they are copied from the lyrics
+  // tab, and going there can change what it sees).
+  clearTimeout(sideLyricsAtOpenTimer);
+  sideLyricsAtOpenTimer = setTimeout(() => { if (sideLyricsOpen()) sideLyricsDebug.atOpen = sideLyricsDiagnostics().replace(/ \| 2s after.*$/, ''); }, 2000);
  } else {
   cancelAnimationFrame(sideLyricsFrame);
   sideLyricsFrame = 0;
