@@ -268,6 +268,29 @@
 
   // A volume control: speaker button (mute) and a slider. Any number can be made; all stay in step.
   const volumeControls = new Set();
+  // A small label under a control (the volume while it changes, the time under the pointer on the
+  // progress bar). One for the page, fixed over everything: the toolbar's capsules clip what sticks
+  // out of them, and the fullscreen lyrics cover the page.
+  let tipEl = null, tipTimer = 0;
+  function showTip(text, x, y, hideAfter = 0) {
+    if (!tipEl || !tipEl.isConnected) {
+      tipEl = document.createElement('div');
+      tipEl.className = 'ytmls-am-tip';
+      tipEl.setAttribute('aria-hidden', 'true');
+      document.body.append(tipEl);
+    }
+    if (tipEl.textContent !== text) tipEl.textContent = text;
+    const left = `${Math.round(Math.min(innerWidth - 24, Math.max(24, x)))}px`, top = `${Math.round(y)}px`;
+    if (tipEl.style.left !== left) tipEl.style.left = left;
+    if (tipEl.style.top !== top) tipEl.style.top = top;
+    if (!tipEl.classList.contains('is-on')) tipEl.classList.add('is-on');
+    clearTimeout(tipTimer);
+    if (hideAfter) tipTimer = setTimeout(hideTip, hideAfter);
+  }
+  function hideTip() {
+    clearTimeout(tipTimer);
+    tipEl?.classList.remove('is-on');
+  }
   function volumeIcon(volume, muted) {
     return muted || volume === 0 ? ICONS.speakerMuted : volume < 50 ? ICONS.speakerLow : ICONS.speaker;
   }
@@ -286,16 +309,27 @@
     slider.setAttribute('aria-valuemax', '100');
     slider.tabIndex = 0;
     slider.innerHTML = '<span class="ytmls-am-volume-track"><span class="ytmls-am-volume-fill"></span></span><span class="ytmls-am-volume-knob"></span>';
-    let dragging = false;
+    let dragging = false, hovering = false;
+    // The volume as a number under the knob: while the pointer is over the slider or it is dragged,
+    // and for a moment after the wheel or a key changed it.
+    const tip = (hideAfter = 0) => {
+      const rect = slider.getBoundingClientRect();
+      if (!rect.width) return;
+      const {volume, muted} = getVolume();
+      showTip(muted ? '消音' : `${volume}%`, rect.left + rect.width * (muted ? 0 : volume / 100), rect.bottom + 6, hideAfter);
+    };
     const fromPointer = event => {
       const rect = slider.getBoundingClientRect();
       setVolume(((event.clientX - rect.left) / Math.max(1, rect.width)) * 100);
+      tip();
     };
+    slider.addEventListener('pointerenter', () => { hovering = true; tip(); });
+    slider.addEventListener('pointerleave', () => { hovering = false; if (!dragging) hideTip(); });
     slider.addEventListener('pointerdown', event => {
       dragging = true; slider.setPointerCapture?.(event.pointerId); slider.classList.add('is-dragging'); fromPointer(event); event.preventDefault();
     });
     slider.addEventListener('pointermove', event => { if (dragging) fromPointer(event); });
-    const end = () => { dragging = false; slider.classList.remove('is-dragging'); };
+    const end = () => { dragging = false; slider.classList.remove('is-dragging'); if (!hovering) tip(700); };
     slider.addEventListener('pointerup', end);
     slider.addEventListener('pointercancel', end);
     slider.addEventListener('keydown', event => {
@@ -303,8 +337,10 @@
       if (step === undefined) return;
       event.preventDefault(); event.stopPropagation();
       setVolume(getVolume().volume + step);
+      tip(900);
     });
-    slider.addEventListener('wheel', event => { event.preventDefault(); setVolume(getVolume().volume + (event.deltaY < 0 ? 4 : -4)); }, {passive: false});
+    slider.addEventListener('wheel', event => { event.preventDefault(); setVolume(getVolume().volume + (event.deltaY < 0 ? 4 : -4)); tip(hovering ? 0 : 900); }, {passive: false});
+    slider.addEventListener('blur', () => { if (!hovering && !dragging) hideTip(); });
     wrap.append(mute, slider);
     volumeControls.add({wrap, mute, slider});
     syncVolumeControls();
@@ -609,16 +645,31 @@
     ui.progressFill.style.transform = `scaleX(${ratio})`;
     return ratio;
   }
+  // The time at the pointer, under the LCD: while the pointer is over the progress bar or drags it.
+  function progressTip(event, hideAfter = 0) {
+    const media = video;
+    const duration = Number(media?.duration);
+    if (!Number.isFinite(duration) || duration <= 0) { hideTip(); return; }
+    const rect = ui.progress.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)));
+    const lcd = ui.lcd.getBoundingClientRect();
+    showTip(formatTime(ratio * duration), rect.left + rect.width * ratio, lcd.bottom + 6, hideAfter);
+  }
   function bindProgress() {
+    ui.progress.addEventListener('pointerleave', () => { if (!seeking) hideTip(); });
     ui.progress.addEventListener('pointerdown', event => {
       if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return;
       seeking = true;
       ui.progress.setPointerCapture?.(event.pointerId);
       ui.progress.classList.add('is-seeking');
       seekFromPointer(event);
+      progressTip(event);
       event.preventDefault();
     });
-    ui.progress.addEventListener('pointermove', event => { if (seeking) seekFromPointer(event); });
+    ui.progress.addEventListener('pointermove', event => {
+      if (seeking) seekFromPointer(event);
+      if (event.pointerType !== 'touch' || seeking) progressTip(event);
+    });
     const finish = event => {
       if (!seeking) return;
       seeking = false;
@@ -626,6 +677,7 @@
       const ratio = seekFromPointer(event);
       if (video && Number.isFinite(video.duration)) video.currentTime = ratio * video.duration;
       updateProgress();
+      if (event.type === 'pointercancel' || event.pointerType === 'touch' || !ui.progress.matches(':hover')) progressTip(event, 600);
     };
     ui.progress.addEventListener('pointerup', finish);
     ui.progress.addEventListener('pointercancel', finish);
