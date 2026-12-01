@@ -91,9 +91,10 @@ function lyricsLineText(index) {
 }
 function sideLyricsMessage() {
  if (!STATE.enabled) return '歌詞シンクロはオフです';
+ // Lyrics already shown: a slower provider still searching does not hide them.
+ if (STATE.lines.length) return '';
  if (STATE.isSearching) return '歌詞を探しています…';
- if (!STATE.lines.length) return '歌詞はありません';
- return '';
+ return '歌詞はありません';
 }
 
 // ---- right-hand lyrics panel ----
@@ -120,7 +121,7 @@ function buildSideLyrics() {
  const close = document.createElement('button');
  close.type = 'button';
  close.className = 'ytmls-side-close';
- close.title = '歌詞を閉じる';
+ close.setAttribute('aria-label', '歌詞を閉じる');
  close.setAttribute('aria-label', '歌詞を閉じる');
  close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg>';
  close.addEventListener('click', () => toggleSideLyrics(false));
@@ -149,8 +150,9 @@ function renderSideLyrics() {
  const title = pane.querySelector('.ytmls-side-title');
  const titleText = STATE.lastDisplayedTitle || '歌詞';
  if (title.textContent !== titleText) title.textContent = titleText;
+ // The message is part of it: rows are built only without one, so they are built again when it goes.
  const signature = [STATE.displayedVideoId, STATE.activeCandidateId, STATE.lines.length, listEl?.children.length || 0,
-  typeof practiceExtrasGeneration === 'undefined' ? 0 : practiceExtrasGeneration].join(':');
+  typeof practiceExtrasGeneration === 'undefined' ? 0 : practiceExtrasGeneration, message].join(':');
  if (signature !== sideLyricsSignature) {
   sideLyricsSignature = signature;
   sideLyricsIndex = -2;
@@ -172,7 +174,7 @@ function renderSideLyrics() {
  }
 }
 // For the diagnostics: what the panel last saw, and the last error a frame hit.
-const sideLyricsDebug = {frames: 0, index: -2, own: -2, error: ''};
+const sideLyricsDebug = {frames: 0, index: -2, own: -2, error: '', atOpen: ''};
 function followSideLyrics(...args) {
  const started = globalThis.ytmlsPerfOn ? performance.now() : 0;
  sideLyricsFrame = 0;
@@ -235,12 +237,18 @@ function sideLyricsDiagnostics() {
  const media = getVideoElement();
  const time = getAuthoritativePlaybackTime(media);
  const first = STATE.lines.find(line => line.time != null);
+ const list = pane.querySelector('.ytmls-side-list');
  return [`open=${!pane.hidden}`, `synced=${pane.dataset.synced || '-'}`, `rows=${pane.querySelectorAll('.ytmls-side-line').length}/${STATE.lines.length}`,
   `index=${sideLyricsDebug.index}`, `own=${sideLyricsDebug.own}`, `panel=${STATE.currentIndex}`, `frames=${sideLyricsDebug.frames}`, `looping=${Boolean(sideLyricsFrame)}`,
   `enabled=${STATE.enabled}`, `hasSync=${STATE.hasSync}`, `sync=${STATE.syncLevel}`, `idMatch=${!STATE.displayedVideoId || !id || STATE.displayedVideoId === id}`,
   `time=${Number.isFinite(time) ? time.toFixed(1) : time}`, `firstLine=${first ? Number(first.time).toFixed(1) : '-'}`,
-  `error=${sideLyricsDebug.error || '-'}`].join(' ');
+  `error=${sideLyricsDebug.error || '-'}`, `scroll=${Math.round(list?.scrollTop || 0)}/${list?.clientHeight || 0}`,
+  `currentRow=${list ? [...list.children].findIndex(row => row.classList.contains('is-current')) : '-'}`,
+  `ids=${STATE.displayedVideoId || '-'}/${id || '-'}`, `tabSeen=${typeof lyricsWasVisible === 'undefined' ? '-' : lyricsWasVisible}`,
+  `pageOpen=${document.querySelector('ytmusic-app-layout')?.hasAttribute('player-page-open') ?? '-'}`].join(' ') +
+  (sideLyricsDebug.atOpen ? ` | 2s after the last open: ${sideLyricsDebug.atOpen}` : '');
 }
+let sideLyricsAtOpenTimer = 0;
 function toggleSideLyrics(force) {
  const pane = buildSideLyrics();
  const open = typeof force === 'boolean' ? force : pane.hidden;
@@ -250,6 +258,10 @@ function toggleSideLyrics(force) {
   sideLyricsSignature = '';
   sideLyricsManualUntil = 0;
   if (!sideLyricsFrame) sideLyricsFrame = requestAnimationFrame(followSideLyrics);
+  // What the panel saw just after opening, kept for the diagnostics (they are copied from the lyrics
+  // tab, and going there can change what it sees).
+  clearTimeout(sideLyricsAtOpenTimer);
+  sideLyricsAtOpenTimer = setTimeout(() => { if (sideLyricsOpen()) sideLyricsDebug.atOpen = sideLyricsDiagnostics().replace(/ \| 2s after.*$/, ''); }, 2000);
  } else {
   cancelAnimationFrame(sideLyricsFrame);
   sideLyricsFrame = 0;
@@ -338,7 +350,7 @@ async function toggleMiniPlayer(force) {
   const button = doc.createElement('button');
   button.type = 'button';
   button.className = name;
-  button.title = label;
+  button.setAttribute('aria-label', label);
   button.setAttribute('aria-label', label);
   button.innerHTML = miniPlayerIcon(name);
   button.addEventListener('click', fn);
@@ -358,7 +370,7 @@ async function toggleMiniPlayer(force) {
   const on = !doc.body.classList.contains('show-lyrics');
   doc.body.classList.toggle('show-lyrics', on);
   lyricsButton.setAttribute('aria-pressed', String(on));
-  lyricsButton.title = on ? '歌詞を隠す' : '歌詞を表示';
+  lyricsButton.setAttribute('aria-label', on ? '歌詞を隠す' : '歌詞を表示');
   lyricsButton.setAttribute('aria-label', lyricsButton.title);
  });
  lyricsButton.setAttribute('aria-pressed', 'true');
@@ -403,7 +415,7 @@ async function toggleMiniPlayer(force) {
   if (shown.playing !== playing) {
    shown.playing = playing;
    play.innerHTML = miniPlayerIcon(playing ? 'pause' : 'play');
-   play.title = playing ? '一時停止' : '再生';
+   play.setAttribute('aria-label', playing ? '一時停止' : '再生');
    play.setAttribute('aria-label', play.title);
   }
   win.requestAnimationFrame(frame);

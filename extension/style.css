@@ -68,6 +68,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced > 
 }
 
 .ytmls-diagnostics-button:hover { background: rgba(var(--ytmls-ink), 0.11); }
+.ytmls-diagnostics-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .ytmls-tool-button,
 .ytmls-tools-close,

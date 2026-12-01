@@ -29,8 +29,12 @@
     // and lyrics looked up ahead are used only when the title is the one the queue showed.
     const readyInfo = effectiveSearchInfo(info) || info;
     const readyKey = info.videoId ? lyricsCacheKey(readyInfo) : "";
-    // Saved and pinned lyrics are kept by video id alone, so the title does not matter for them.
-    const lyricsReady = Boolean(info.videoId && (localLyricsResult(info.videoId) || getPinnedLyricsEntry(info.videoId))) ||
+    // Saved and pinned lyrics are kept by video id alone, so they fit whatever the title says, but the
+    // title is still recorded when they are shown: only when it cannot be the previous song's (a new
+    // id with the last song's title is the mix these waits are for). The entry is only looked up
+    // here, not parsed (this runs on every tick).
+    const titleMayBeStale = Boolean(STATE.lastDisplayedTitle && titlesLikelySame(info.title, STATE.lastDisplayedTitle));
+    const lyricsReady = Boolean(info.videoId && !titleMayBeStale && (getLocalLyricsEntry(info.videoId) || getPinnedLyricsEntry(info.videoId))) ||
       Boolean(readyKey && (STATE.lyricsCache.has(readyKey) ||
       (typeof peekPrefetchedLyrics === "function" && peekPrefetchedLyrics(info.videoId, readyInfo.title))));
 
@@ -129,7 +133,8 @@
     // and artist read when the song starts (the player's own data, often a channel name) can differ
     // from the queue's, and so give another cache key.
     if (!cachedResult && typeof takePrefetchedLyrics === "function") {
-      const ahead = takePrefetchedLyrics(info.videoId);
+      // Read, not taken: if they cannot be shown yet (the id still switching), the next try can.
+      const ahead = typeof readPrefetchedLyrics === "function" ? readPrefetchedLyrics(info.videoId) : null;
       if (ahead) { cachedResult = ahead; cacheSource = "look-ahead"; }
     }
     STATE.lastCacheLookup = `${cacheSource || "miss"}`;
@@ -161,7 +166,10 @@
           // How long after the song changed the lyrics showed (diagnostics).
           STATE.lastCacheLookup = `${cacheSource}:shown@${Math.round(performance.now() - (STATE.videoIdChangedAt || performance.now()))}ms`;
           // Under this song's own key from now on (look-ahead lyrics came by video id).
-          if (cacheSource === "look-ahead" && cacheKey) rememberLyricsInCache(cacheKey, cachedToApply);
+          if (cacheSource === "look-ahead") {
+            takePrefetchedLyrics(info.videoId);
+            if (cacheKey) rememberLyricsInCache(cacheKey, cachedToApply);
+          }
           return;
         }
         STATE.lastCacheLookup = `${cacheSource}:not-applied`;

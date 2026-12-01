@@ -151,13 +151,13 @@ test('Japanese songs also drop translations of kanji-only lines and slightly shi
  assert.deepEqual(Array.from(result.lines,x=>x.text),['運命','静かな夜','Hello my morning sky']);
 });
 
-test('fullscreen header follows the cover on every refresh and a picked alignment wins over the stored one',()=>{
+test('fullscreen header follows the cover on every refresh and the lyrics are left-aligned without align buttons',()=>{
  const text=read('src/content/practice.js');
  const refresh=text.slice(text.indexOf('function refreshPracticeFullscreen'),text.indexOf('function syncPracticeFullscreenTracking'));
  assert.match(refresh,/paintPracticeBackground\(box\);updatePracticeFullscreenHeader\(box\);/);
  assert.equal((refresh.match(/updatePracticeFullscreenHeader/g)||[]).length,1,'not only when the lyrics change');
- assert.match(text,/const chooseAlign = value => \{\n  box\.alignChosen = true;/);
- assert.match(text,/practiceFullscreen === box && !box\.alignChosen\) setAlign\(/);
+ assert.match(text,/box\.dataset\.align = 'left';/);
+ assert.doesNotMatch(text,/'中央'/,'no left / centre buttons');
 });
 
 test('a size chosen in the menu shows at once and is not undone before its save finishes', () => {

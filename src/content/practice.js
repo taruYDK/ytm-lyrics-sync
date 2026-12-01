@@ -227,22 +227,10 @@ function closePracticeFullscreen(animate = true) {
   });
  };
  if (animate === false || !playerFeedbackEnabled()) { finish(); return; }
- box.backgroundMotion?.cancel();
- // Shrink back into the button it was opened from (after leaving browser fullscreen, so the
- // button is where it will be on the page again).
- const opener = box.openedFrom;
- if (opener?.isConnected && typeof glassMorph === 'function') {
-  const leaving = document.fullscreenElement === box ? document.exitFullscreen().catch(() => {}) : Promise.resolve();
-  void leaving.then(() => new Promise(resolve => requestAnimationFrame(resolve))).then(() => {
-   if (!opener.isConnected || !opener.getClientRects().length) { finish(); return; }
-   glassMorph(box, opener, {closing: true, onDone: finish});
-  });
-  return;
- }
- const canvas = box.querySelector('canvas');
- const blur = getComputedStyle(canvas).filter;
- canvas.animate([{filter:blur},{filter:'blur(0px)'}], {duration:220,easing:'ease-in',fill:'forwards'});
- box.animate([{opacity:1},{opacity:0}], {duration:220,easing:'ease-in',fill:'forwards'}).finished.then(finish,finish);
+ // Fades out with a slight step back: only opacity and transform change, which the graphics card
+ // does on its own. (It shrank back into the "その他" button before, by animating the clip of a
+ // window-sized layer and the background's blur: both were drawn again for every frame.)
+ box.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.985)'}], {duration:180,easing:'ease-in',fill:'forwards'}).finished.then(finish,finish);
 }
 function paintPracticeBackground(box) {
  const canvas=box.querySelector('canvas'),ctx=canvas.getContext('2d');
@@ -260,18 +248,14 @@ function openPracticeFullscreen() {
  const box=document.createElement('div');box.id='ytmls-fullscreen';box.setAttribute('role','dialog');box.setAttribute('aria-label','全画面歌詞');box.setAttribute('aria-modal','true');
  const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;canvas.className='ytmls-full-backdrop';box.append(canvas);
  const haze=document.createElement('div');haze.className='music-glass-aurora ytmls-full-aurora';haze.setAttribute('aria-hidden','true');box.append(haze);
- const corner=document.createElement('div');corner.className='ytmls-full-corner';box.append(corner);const close=practiceButton(corner,'全画面を閉じる',closePracticeFullscreen);close.className='ytmls-full-close';box.classList.add('ytmls-full-intro');box.closeTimer=setTimeout(()=>{if(practiceFullscreen===box)box.classList.remove('ytmls-full-intro');},3000);
+ const corner=document.createElement('div');corner.className='ytmls-full-corner';box.append(corner);const close=practiceButton(corner,'閉じる',closePracticeFullscreen);close.className='ytmls-full-close';box.classList.add('ytmls-full-intro');box.closeTimer=setTimeout(()=>{if(practiceFullscreen===box)box.classList.remove('ytmls-full-intro');},3000);
  const toolbar = document.createElement('div');
  toolbar.className = 'ytmls-full-size';
  const sizeControls = document.createElement('div');
  sizeControls.className = 'ytmls-full-group';
  sizeControls.setAttribute('role', 'group');
  sizeControls.setAttribute('aria-label', '歌詞の文字サイズ');
- const alignControls = document.createElement('div');
- alignControls.className = 'ytmls-full-group';
- alignControls.setAttribute('role', 'group');
- alignControls.setAttribute('aria-label', '歌詞の位置');
- toolbar.append(sizeControls, alignControls);
+ toolbar.append(sizeControls);
  box.append(toolbar);
  let scale = 100;
  const resize = delta => {
@@ -282,26 +266,13 @@ function openPracticeFullscreen() {
  };
  const smaller = practiceButton(sizeControls, 'A−', () => resize(-10));
  const larger = practiceButton(sizeControls, 'A+', () => resize(10));
+ // Starts a step below full size: at full size a long line filled the lyrics column and wrapped.
+ resize(-10);
  smaller.setAttribute('aria-label', '歌詞の文字を小さくする');
  larger.setAttribute('aria-label', '歌詞の文字を大きくする');
- // Left or centered lyrics; the choice is shared across tabs and kept in backups.
- const setAlign = value => {
-  box.dataset.align = value;
-  alignLeft.setAttribute('aria-pressed', String(value === 'left'));
-  alignCenter.setAttribute('aria-pressed', String(value === 'center'));
- };
- const chooseAlign = value => {
-  box.alignChosen = true;
-  setAlign(value);
-  box.pendingFollow = true; syncPracticeFullscreenTracking();
-  try { chrome.storage.sync.set({fullscreenAlign:value}, () => { void chrome.runtime.lastError; }); } catch (_) {}
- };
- const alignLeft = practiceButton(alignControls, '左', () => chooseAlign('left'));
- const alignCenter = practiceButton(alignControls, '中央', () => chooseAlign('center'));
- alignLeft.setAttribute('aria-label', '歌詞を左寄せで表示');
- alignCenter.setAttribute('aria-label', '歌詞を中央寄せで表示');
- setAlign('left');
- try { chrome.storage.sync.get({fullscreenAlign:'left'}, data => { if (!chrome.runtime.lastError && practiceFullscreen === box && !box.alignChosen) setAlign(data.fullscreenAlign === 'center' ? 'center' : 'left'); }); } catch (_) {}
+ // The lyrics are left-aligned, like the Mac (the left / centre buttons were taken out; an older
+ // choice kept in storage or backups is not used).
+ box.dataset.align = 'left';
  // Header: small cover, title and artist (kept in step with the song in refreshPracticeFullscreen).
  const head=document.createElement('header');head.className='ytmls-full-head';
  const cover=document.createElement('img');cover.className='ytmls-full-cover';cover.alt='';cover.decoding='async';
@@ -311,20 +282,24 @@ function openPracticeFullscreen() {
  if(typeof buildFullscreenNowPlaying==='function')buildFullscreenNowPlaying(box);
  box.returnFocus=document.activeElement;document.body.append(box);practiceFullscreen=box;trackingDisplayResumedAt=performance.now();document.addEventListener('keydown',handlePracticeFullscreenSpace,true);document.addEventListener('keyup',handlePracticeFullscreenSpace,true);practiceFullSignature='';practiceFullIndex=-1;refreshPracticeFullscreen();box.tabIndex=-1;box.focus();
  box.resizeObserver=new ResizeObserver(()=>{if(practiceFullscreen===box){box.pendingFollow=true;syncPracticeFullscreenTracking();}});box.resizeObserver.observe(list);
- const pause=()=>{box.manualUntil=performance.now()+(STATE.manualScrollReturnMs||3500);box.pendingFollow=true;box.dataset.browsing='true';};list.addEventListener('wheel',pause,{passive:true});list.addEventListener('touchmove',pause,{passive:true});list.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))pause();});
+ const pause=()=>{box.manualUntil=performance.now()+(STATE.manualScrollReturnMs||3500);box.pendingFollow=true;box.dataset.browsing='true';};
+ // Scrolled away from the current line: a button back to it, at once (it also comes back by itself
+ // after the set time, as before).
+ const back=document.createElement('button');back.type='button';back.className='ytmls-full-return';back.textContent='今の歌詞に戻る';
+ back.addEventListener('click',()=>{box.manualUntil=0;box.pendingFollow=true;syncPracticeFullscreenTracking();
+  // Before the first line (no current line to go to): back to the top.
+  if(box.dataset.browsing==='true'){delete box.dataset.browsing;list.scrollTo({top:0,behavior:'smooth'});}
+  box.focus({preventScroll:true});});
+ box.append(back);list.addEventListener('wheel',pause,{passive:true});list.addEventListener('touchmove',pause,{passive:true});list.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))pause();});
  box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closePracticeFullscreen();}else if(e.key==='Tab'){const buttons=[...box.querySelectorAll('button:not(:disabled)')];const first=buttons[0],last=buttons.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});
 
- if (playerFeedbackEnabled()) {
-  box.backgroundMotion = canvas.animate(
-    [{filter:'blur(0px)',opacity:0},{filter:'blur(12px)',opacity:.65}],
-    {duration:240,easing:'ease-out'});
- }
- // Grow out of the "その他" button it was opened from, then go browser-fullscreen: in browser
- // fullscreen the page behind is hidden, so the button would grow over black.
- const goFullscreen=()=>{if(practiceFullscreen===box&&!box.inert&&box.requestFullscreen)void box.requestFullscreen().then(()=>{box.dataset.native='true';}).catch(()=>{});};
- const opener=document.querySelector('#ytmls-more > summary');
- const morph=opener?.getClientRects().length&&typeof glassMorph==='function'?glassMorph(box,opener):null;
- if(morph){box.openedFrom=opener;morph.finished.then(goFullscreen,()=>{});}else goFullscreen();
+ // It fills the browser window, not the whole screen: in the browser's fullscreen, Chrome puts its
+ // own "×" at the top whenever the mouse goes up there, and nothing in the page can hide it (F11
+ // still makes the browser fullscreen). It fades in with a slight step forward: only opacity and
+ // transform change, which the graphics card does on its own (it grew out of the "その他" button
+ // before, by animating the clip of a window-sized layer and the background's blur, both drawn
+ // again for every frame).
+ if(playerFeedbackEnabled())box.animate([{opacity:0,transform:'scale(.985)'},{opacity:1,transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.3,1)'});
 }
 function updatePracticeFullscreenHeader(box) {
  // Runs on every refresh: YouTube Music often swaps the cover after the new lyrics are shown.

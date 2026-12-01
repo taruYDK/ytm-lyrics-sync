@@ -42,10 +42,10 @@
     if (badge.hidden !== !source) badge.hidden = !source;
     if (badge.textContent !== source) badge.textContent = source;
     const badgeTitle = source && STATE.hasSync ? `${source}・${syncLevelShortLabel(STATE.syncLevel)}ごとに同期` : source;
-    if (badge.title !== badgeTitle) badge.title = badgeTitle;
+    if (badge.getAttribute('aria-description') !== badgeTitle) badge.setAttribute('aria-description', badgeTitle);
     const summary = (source ? text.replace(' · ' + source, '') : text).replace(/^ · /, '');
     const statusText = bar.querySelector('.ytmls-fetch-status-text');
-    if (statusText.textContent !== summary) { statusText.textContent = summary; statusText.title = summary; }
+    if (statusText.textContent !== summary) { statusText.textContent = summary; statusText.setAttribute('aria-description', summary); }
     const browsing = Boolean(STATE.trackingEnabled && isManualScrollPaused());
     // Reading by manual scroll: other lines are shown unblurred.
     if (panelEl.dataset.browsing !== String(browsing)) panelEl.dataset.browsing = String(browsing);

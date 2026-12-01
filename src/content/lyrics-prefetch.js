@@ -33,6 +33,9 @@ function peekPrefetchedLyrics(videoId, title) {
  if (!result) return false;
  return !result._aheadTitle || (typeof titlesLikelySame === 'function' ? titlesLikelySame(title, result._aheadTitle) : String(title) === result._aheadTitle);
 }
+function readPrefetchedLyrics(videoId) {
+ return (videoId && prefetchedLyrics.get(String(videoId))) || null;
+}
 function takePrefetchedLyrics(videoId) {
  const result = videoId ? prefetchedLyrics.get(String(videoId)) : null;
  if (result) prefetchedLyrics.delete(String(videoId));
@@ -63,8 +66,9 @@ function nextQueueSong(ids, currentId = getAuthoritativeVideoId()) {
  const items = [...document.querySelectorAll('ytmusic-player-queue-item')];
  if (!items.length || !Array.isArray(ids) || ids.length !== items.length) return null;
  const text = (el, selector) => String(el.querySelector(selector)?.textContent || '').replace(/\s+/g, ' ').trim();
- let at = currentId ? ids.findIndex(item => item?.videoId === currentId) : -1;
- if (at < 0) at = items.findIndex(el => el.hasAttribute('selected'));
+ // By the playing song's id. Only without an id, by the marked item (the automix part of the queue
+ // can hold a second marked item, so with an id that is not in the queue it is not guessed).
+ let at = currentId ? ids.findIndex(item => item?.videoId === currentId) : items.findIndex(el => el.hasAttribute('selected'));
  if (at < 0) return null;
  for (let i = at + 1; i < items.length; i++) {
   const videoId = String(ids[i]?.videoId || '');

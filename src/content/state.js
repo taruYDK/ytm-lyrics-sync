@@ -161,6 +161,7 @@
   let diagnosticsEl = null;
   let diagnosticsSummaryEl = null;
   let diagnosticsCopyButtonEl = null;
+  let diagnosticsDetailButtonEl = null;
 
   // 手動スクロール後は追跡スクロールを一時停止。
   // 操作が止まってから少し待って現在行へ戻す。

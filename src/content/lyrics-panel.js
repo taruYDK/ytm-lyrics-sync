@@ -72,7 +72,7 @@
     if (typeof ensureReadingEditButton === 'function') ensureReadingEditButton();
     if (exportLyricsButtonEl) {
       setIfChanged(exportLyricsButtonEl, 'disabled', !STATE.hasSync || !STATE.lines.length || STATE.contextInvalidated);
-      setIfChanged(exportLyricsButtonEl, 'title', exportLyricsButtonEl.disabled ? '同期歌詞が表示されると保存できます' : '表示中の歌詞を書き出す');
+      setAttrIfChanged(exportLyricsButtonEl, 'aria-description', exportLyricsButtonEl.disabled ? '同期歌詞が表示されると保存できます' : '表示中の歌詞を書き出す');
     }
     if (candidateButtonEl) {
       const count = STATE.lyricCandidates.length;
@@ -87,11 +87,11 @@
         candidateButtonEl.setAttribute("aria-label", `歌詞候補 ${count}件`);
       }
       setIfChanged(candidateButtonEl, 'disabled', count === 0);
-      setIfChanged(candidateButtonEl, 'title', count ? "取得した同期歌詞から選択" : "候補を検索中です");
+      setAttrIfChanged(candidateButtonEl, 'aria-description', count ? "取得した同期歌詞から選択" : "候補を検索中です");
     }
     if (editLyricsButtonEl) {
       setIfChanged(editLyricsButtonEl, 'disabled', !STATE.hasLyricsResult || !Array.isArray(STATE.lines) || !STATE.lines.length);
-      setIfChanged(editLyricsButtonEl, 'title', editLyricsButtonEl.disabled
+      setAttrIfChanged(editLyricsButtonEl, 'aria-description', editLyricsButtonEl.disabled
         ? "同期歌詞を表示すると編集できます"
         : "歌詞の文章をタイミングを変えずに編集");
     }
@@ -100,7 +100,7 @@
       const videoId = String((info && info.videoId) || getAuthoritativeVideoId() || "");
       const ready = Boolean(videoId && STATE.lastTrackKey);
       setIfChanged(localLyricsButtonEl, 'disabled', !ready);
-      setIfChanged(localLyricsButtonEl, 'title', ready ? "LRCの追加・読み込み・同期歌詞作成" : "曲の読み込みが完了すると使用できます");
+      setAttrIfChanged(localLyricsButtonEl, 'aria-description', ready ? "LRCの追加・読み込み・同期歌詞作成" : "曲の読み込みが完了すると使用できます");
     }
     if (lyricsToolsEl) setIfChanged(lyricsToolsEl, 'hidden', !STATE.enabled);
     updateDiagnosticsSummary();
@@ -456,7 +456,7 @@
     deleteSelectedLines.type = "button";
     deleteSelectedLines.className = "ytmls-tools-secondary";
     deleteSelectedLines.textContent = "選択行を削除";
-    deleteSelectedLines.title = "カーソルがある行、または選択範囲の行を空欄にします";
+    deleteSelectedLines.setAttribute('aria-description', "カーソルがある行、または選択範囲の行を空欄にします");
     deleteSelectedLines.addEventListener("click", () => {
       const value = textarea.value.replace(/\r/g, "");
       const lines = value.split("\n");
@@ -990,7 +990,26 @@
     };
   }
 
-  function diagnosticText(snapshot = diagnosticSnapshot()) {
+  // The diagnostics, short by default: the song, the lyrics, the next song's look-ahead and the
+  // timings. The long lines about YouTube Music's page layout (written to find layout problems) only
+  // with "詳しい情報をコピー".
+  function diagnosticText(snapshot = diagnosticSnapshot(), detailed = false) {
+    const basic = [
+      `Extension: ${snapshot.version}`,
+      `State: ${snapshot.health.label}`,
+      `Video ID: ${snapshot.videoId}`,
+      `Provider: ${snapshot.provider}`,
+      `Sync: ${snapshot.sync}`,
+      `Candidates: ${snapshot.candidates}`,
+      `Offset points: ${snapshot.offsetPoints}`,
+      `Player source: ${snapshot.playerSource}`,
+      `Pinned lyrics: ${snapshot.pinned ? "yes" : "no"}`,
+      `Local lyrics: ${snapshot.local ? "yes" : "no"}`,
+    ];
+    if (!detailed) return [...basic,
+      `Next lyrics: ${typeof prefetchDiagnostics === "function" ? prefetchDiagnostics() : "n/a"}`,
+      `Perf: ${typeof perfProbeDiagnostics === "function" ? perfProbeDiagnostics() : "n/a"}`,
+    ].join("\n");
     return [
       `Extension: ${snapshot.version}`,
       `State: ${snapshot.health.label}`,
@@ -1010,6 +1029,8 @@
       `Next lyrics: ${typeof prefetchDiagnostics === "function" ? prefetchDiagnostics() : "n/a"}`,
       `Player size: ${playerSizeDiagnostics()}`,
       `Mac pages: ${macPagesDiagnostics()}`,
+      `Toolbar progress: ${(() => { try { return typeof globalThis.ytmlsToolbarProgressDebug === "function" ? globalThis.ytmlsToolbarProgressDebug() : "n/a"; } catch (error) { return `error ${String(error?.message || error).slice(0, 80)}`; } })()}`,
+      `Toast: ${toastDiagnostics()}`,
       `Perf: ${typeof perfProbeDiagnostics === "function" ? perfProbeDiagnostics() : "n/a"}`,
     ].join("\n");
   }
@@ -1022,16 +1043,33 @@
     if (!page) return "none";
     const box = el => { if (!el) return "-"; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return `${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)} css:${cs.width}/${cs.height} max:${cs.maxWidth}/${cs.maxHeight} pad:${cs.padding} tf:${cs.transform === "none" ? "-" : cs.transform.slice(0, 40)}`; };
     const attrs = el => el ? [...el.attributes].filter(a => !/^(class|style|id|role|tabindex|aria-)/.test(a.name)).map(a => `${a.name}=${String(a.value).slice(0, 24)}`).join(",") : "-";
-    const vars = el => { const out = []; for (const name of el?.style || []) if (/player|width|height|size/i.test(name)) out.push(`${name}:${el.style.getPropertyValue(name).trim().slice(0, 30)}`); return out.join(",") || "-"; };
+    const vars = el => { const out = []; for (const name of el?.style || []) if (/player|width|height|size|video/i.test(name)) out.push(`${name}:${el.style.getPropertyValue(name).trim().slice(0, 30)}`); return out.join(",") || "-"; };
     const main = page.querySelector("#main-panel");
     const player = page.querySelector("#main-panel > ytmusic-player, ytmusic-player");
     const art = player?.querySelector("#song-image");
     const img = art?.querySelector("img");
-    return `window=${innerWidth}x${innerHeight} page=[${box(page)} attrs:${attrs(page)} vars:${vars(page)}] main=[${box(main)}] player=[${box(player)} attrs:${attrs(player)} style:${String(player?.getAttribute("style") || "-").slice(0, 120)}] art=[${box(art)} style:${String(art?.getAttribute("style") || "-").slice(0, 80)}] img=[${img ? `${Math.round(img.getBoundingClientRect().width)} natural:${img.naturalWidth}x${img.naturalHeight}` : "-"}]`;
+    // The lyrics column on the right and what it shows (the video is kept clear of it).
+    const side = page.querySelector("#side-panel");
+    const at = el => { if (!el) return "-"; const r = el.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)}`; };
+    return `window=${innerWidth}x${innerHeight} page=[${box(page)} attrs:${attrs(page)} vars:${vars(page)}] main=[${box(main)}] player=[${box(player)} attrs:${attrs(player)} style:${String(player?.getAttribute("style") || "-").slice(0, 120)}] art=[${box(art)} style:${String(art?.getAttribute("style") || "-").slice(0, 80)}] img=[${img ? `${Math.round(img.getBoundingClientRect().width)} natural:${img.naturalWidth}x${img.naturalHeight}` : "-"}] side=[${box(side)}] sideTabs=[${at(side?.querySelector("tp-yt-paper-tabs"))}] sideLyrics=[${at(side?.querySelector("#ytmls-panel"))}]`;
   }
 
   // Mac-style screen: how many of YouTube Music's parts that the Apple-style rules target are on the
   // page (counts and tag names only), to see which ones the real page uses.
+  // YouTube Music's notification popups (the Mac-style screen restyles them): their element names,
+  // which YouTube changes now and then. They stay in the page, hidden, after they close.
+  function toastDiagnostics() {
+    try {
+      const name = el => `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${[...el.classList].slice(0, 3).map(c => "." + c).join("")}`;
+      const tree = (el, depth) => name(el) + (depth && el.children.length ? `{${[...el.children].slice(0, 6).map(child => tree(child, depth - 1)).join(",")}}` : "");
+      const toasts = [...document.querySelectorAll("tp-yt-paper-toast, ytmusic-notification-action-renderer, yt-notification-action-renderer, [role=alert]")].slice(0, 3);
+      if (!toasts.length) return "none";
+      return toasts.map(el => {
+        const style = getComputedStyle(el);
+        return `${tree(el, 3)} parent=${el.parentElement ? name(el.parentElement) : "-"} shown=${style.display !== "none" && style.visibility !== "hidden"} bg=${style.backgroundColor}`;
+      }).join(" ; ").slice(0, 1500);
+    } catch (error) { return `error ${String(error?.message || error).slice(0, 80)}`; }
+  }
   function macPagesDiagnostics() {
     try {
       const count = (selector) => document.querySelectorAll(selector).length;
@@ -1184,8 +1222,8 @@
     // Construct the detailed tooltip only when requested.
   }
 
-  async function copyDiagnostics() {
-    const text = diagnosticText();
+  async function copyDiagnostics(detailed = false) {
+    const text = diagnosticText(diagnosticSnapshot(), detailed);
     let copied = false;
     try {
       await navigator.clipboard.writeText(text);
@@ -1201,12 +1239,11 @@
       try { copied = document.execCommand("copy"); } catch (_) {}
       textarea.remove();
     }
-    if (!diagnosticsCopyButtonEl) return;
-    const original = "診断情報をコピー";
-    diagnosticsCopyButtonEl.textContent = copied ? "コピーしました" : "コピーできませんでした";
-    window.setTimeout(() => {
-      if (diagnosticsCopyButtonEl) diagnosticsCopyButtonEl.textContent = original;
-    }, 1800);
+    const button = detailed ? diagnosticsDetailButtonEl : diagnosticsCopyButtonEl;
+    if (!button) return;
+    const original = detailed ? "詳しい情報をコピー" : "診断情報をコピー";
+    button.textContent = copied ? "コピーしました" : "コピーできませんでした";
+    window.setTimeout(() => { button.textContent = original; }, 1800);
   }
 
   function closeMoreMenu(more) {
@@ -1317,7 +1354,7 @@
     shareLyricsButtonEl.id = "ytmls-share-lyrics";
     shareLyricsButtonEl.dataset.icon = "share";
     shareLyricsButtonEl.textContent = "歌詞を共有";
-    shareLyricsButtonEl.title = "選んだ行を、ジャケットの色のカード画像にしてコピー・保存";
+    shareLyricsButtonEl.setAttribute('aria-description', "選んだ行を、ジャケットの色のカード画像にしてコピー・保存");
     shareLyricsButtonEl.addEventListener("click", () => { closeMoreMenu(more); openShareCard(); });
     storageGroup.append(shareLyricsButtonEl, exportLyricsButtonEl);
     // The menu draws the glass and its rim; the body inside scrolls (so the rim never scrolls away).
@@ -1349,14 +1386,21 @@
     diagnosticsEl.id = "ytmls-diagnostics";
     diagnosticsSummaryEl = document.createElement("span");
     diagnosticsSummaryEl.className = "ytmls-diagnostics-summary";
-    diagnosticsSummaryEl.addEventListener("mouseenter", () => { diagnosticsSummaryEl.title = diagnosticText(); });
-    diagnosticsSummaryEl.addEventListener("focus", () => { diagnosticsSummaryEl.title = diagnosticText(); });
     diagnosticsCopyButtonEl = document.createElement("button");
     diagnosticsCopyButtonEl.type = "button";
     diagnosticsCopyButtonEl.className = "ytmls-diagnostics-button";
     diagnosticsCopyButtonEl.textContent = "診断情報をコピー";
-    diagnosticsCopyButtonEl.addEventListener("click", copyDiagnostics);
-    diagnosticsEl.append(diagnosticsSummaryEl, diagnosticsCopyButtonEl);
+    diagnosticsCopyButtonEl.addEventListener("click", () => copyDiagnostics(false));
+    // Everything, with the long lines about YouTube Music's page layout.
+    diagnosticsDetailButtonEl = document.createElement("button");
+    diagnosticsDetailButtonEl.type = "button";
+    diagnosticsDetailButtonEl.className = "ytmls-diagnostics-button";
+    diagnosticsDetailButtonEl.textContent = "詳しい情報をコピー";
+    diagnosticsDetailButtonEl.addEventListener("click", () => copyDiagnostics(true));
+    const diagnosticsButtons = document.createElement("div");
+    diagnosticsButtons.className = "ytmls-diagnostics-buttons";
+    diagnosticsButtons.append(diagnosticsCopyButtonEl, diagnosticsDetailButtonEl);
+    diagnosticsEl.append(diagnosticsSummaryEl, diagnosticsButtons);
     const diagnosticDetails = document.createElement("details");
     diagnosticDetails.className = "ytmls-diagnostic-details";
     const diagnosticToggle = document.createElement("summary");

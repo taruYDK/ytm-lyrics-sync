@@ -127,6 +127,7 @@ test('lyrics found ahead are also kept by video id, for a song that starts with 
   assert.equal(c.takePrefetchedLyrics('BBBBBBBBBBB'), null, 'taken once');
   const search = source('track-search.js');
   assert.match(search, /if \(!cachedResult && typeof takePrefetchedLyrics === "function"\)/);
+  assert.match(search, /readPrefetchedLyrics\(info\.videoId\)/, 'read, and taken only once shown');
   assert.match(search, /STATE\.lastCacheLookup = `\$\{cacheSource\}:shown@/);
 });
 
@@ -139,4 +140,33 @@ test('song start: lyrics at hand skip the waits; look-ahead lyrics only with the
   const search = source('track-search.js');
   for (const gate of [/!lyricsReady &&\s*STATE\.endedTransitionPending/, /if \(!lyricsReady && info\.videoId && info\.videoId === STATE\.observedVideoId/, /if \(!lyricsReady\) \{\s*if \(STATE\.trackCandidateKey !== key\)/]) assert.match(search, gate);
   assert.match(search, /STATE\.lyricsCache\.has\(readyKey\)/);
+});
+
+test('review fixes: look-ahead kept until shown; next song not guessed; local lyrics need a fresh title', () => {
+  const c = context();
+  c.keepPrefetchedLyrics('BBBBBBBBBBB', {_source: 'X', lines: [{time: 1}]}, '次の曲');
+  assert.equal(c.readPrefetchedLyrics('BBBBBBBBBBB')._source, 'X');
+  assert.equal(c.readPrefetchedLyrics('BBBBBBBBBBB')._source, 'X', 'reading does not remove it');
+  // The playing id is not in the queue: no guess from the marked item.
+  assert.equal(c.nextQueueSong(IDS, 'NOTINQUEUE1'), null);
+  // Without an id: the marked item.
+  assert.equal(c.nextQueueSong(IDS, '').videoId, 'BBBBBBBBBBB');
+  const search = source('track-search.js');
+  assert.match(search, /const titleMayBeStale = Boolean\(STATE\.lastDisplayedTitle && titlesLikelySame\(info\.title, STATE\.lastDisplayedTitle\)\)/);
+  assert.match(search, /!titleMayBeStale && \(getLocalLyricsEntry\(info\.videoId\)/);
+  assert.doesNotMatch(search.slice(search.indexOf('const lyricsReady'), search.indexOf('const lyricsReady') + 400), /localLyricsResult\(/, 'no LRC parse on every tick');
+  assert.match(search, /if \(cacheSource === "look-ahead"\) \{\s*takePrefetchedLyrics\(info\.videoId\);/);
+});
+
+test('right lyrics panel: lyrics already shown are not hidden by a search still running', () => {
+  const src = source('side-lyrics.js');
+  const ctx = {STATE: {enabled: true, lines: [{time: 1, text: 'a'}], isSearching: true}, globalThis: {}};
+  vm.createContext(ctx);
+  vm.runInContext(`${src}\n;globalThis.msg = sideLyricsMessage;`, ctx);
+  assert.equal(ctx.globalThis.msg(), '');
+  ctx.STATE.lines = [];
+  assert.equal(ctx.globalThis.msg(), '歌詞を探しています…');
+  ctx.STATE.isSearching = false;
+  assert.equal(ctx.globalThis.msg(), '歌詞はありません');
+  assert.match(src, /practiceExtrasGeneration, message\]\.join\(':'\)/, 'the message is part of the signature');
 });
