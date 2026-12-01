@@ -1417,3 +1417,27 @@ html.ytmls-am ytmusic-player-page[style*="--ytmls-am-video-max"] #main-panel > y
 .ytmls-full-transport button[hidden] { display: none; }
 .ytmls-full-next { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: rgb(255 255 255 / .55); }
 .ytmls-full-next[hidden] { display: none; }
+
+/* Back to the current line, while the lyrics were scrolled away from it (practice.js): at the bottom
+   of the lyrics column. */
+.ytmls-full-return {
+  position: absolute;
+  z-index: 3;
+  bottom: 28px;
+  right: clamp(28px, 6vw, 120px);
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / .16);
+  box-shadow: 0 0 0 .5px rgb(255 255 255 / .2), 0 8px 24px rgb(0 0 0 / .3);
+  color: #fff;
+  font: 600 14px/1.2 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Segoe UI", Roboto, sans-serif;
+  cursor: pointer;
+  opacity: 0;
+  translate: 0 8px;
+  pointer-events: none;
+  transition: opacity .2s ease, translate .25s cubic-bezier(.2, .9, .3, 1), background-color .15s;
+}
+.ytmls-full-return:hover { background: rgb(255 255 255 / .26); }
+#ytmls-fullscreen[data-browsing="true"][data-tracking-mode="auto"] .ytmls-full-return { opacity: 1; translate: none; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .ytmls-full-return { transition: opacity .2s ease; translate: none !important; } }
