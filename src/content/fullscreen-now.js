@@ -85,32 +85,39 @@ function buildFullscreenNowPlaying(box) {
  now.append(progress, transport);
  const volume = fullscreenNowControls()?.createVolumeControl?.('ytmls-full-volume');
  if (volume) now.append(volume);
- // The position, playback and volume under the artwork are always shown. The rest comes out from
- // the side the mouse goes to, and goes again a few seconds after it leaves: top edge → close, text
- // size and alignment; right edge → the next songs and where the lyrics are from. In the middle of
- // the screen nothing comes out. A key brings out everything.
+ // The next song of the queue, one quiet line under the controls (hidden when there is none).
+ const upNext = document.createElement('p');
+ upNext.className = 'ytmls-full-next';
+ upNext.hidden = true;
+ now.append(upNext);
+ // Opened by itself with the Now Playing page: a way to that page, leaving it open.
+ if (box.dataset.auto === 'true') {
+  const toPage = document.createElement('button');
+  toPage.type = 'button';
+  toPage.className = 'ytmls-full-to-page';
+  toPage.textContent = 'いつもの再生画面へ';
+  toPage.addEventListener('click', () => { box.dataset.auto = 'false'; closePracticeFullscreen(); });
+  box.querySelector('.ytmls-full-size')?.append(toPage);
+ }
+ // The position, playback and volume under the artwork are always shown. The rest (close, text size
+ // and alignment, and the way to the Now Playing page) comes out when the mouse goes to the top
+ // edge, and goes a few seconds after it leaves. Elsewhere nothing comes out. A key brings it out.
  // Hidden controls still take the pointer: going to where one is brings it out.
- const info = document.createElement('aside');
- info.className = 'ytmls-full-info';
- info.setAttribute('aria-label', '曲の情報');
- box.append(info);
- const sides = ['top', 'right'];
+ const sides = ['top'];
  const timers = {};
  let cursorTimer = 0;
- const holding = side => box.matches(`:has(${{top: '.ytmls-full-size:hover, .ytmls-full-corner:hover', right: '.ytmls-full-info:hover'}[side]})`) || box.matches(':has(:focus-visible)');
+ const holding = () => box.matches(':has(.ytmls-full-size:hover, .ytmls-full-corner:hover, :focus-visible)');
  const show = side => {
-  if (side === 'right' && !box.classList.contains('ytmls-full-show-right')) updateFullscreenInfo(box);
   box.classList.add(`ytmls-full-show-${side}`);
   clearTimeout(timers[side]);
-  const hide = () => { if (practiceFullscreen !== box) return; if (holding(side)) { timers[side] = setTimeout(hide, 1200); return; } box.classList.remove(`ytmls-full-show-${side}`); };
+  const hide = () => { if (practiceFullscreen !== box) return; if (holding()) { timers[side] = setTimeout(hide, 1200); return; } box.classList.remove(`ytmls-full-show-${side}`); };
   timers[side] = setTimeout(hide, 2600);
  };
  const sidesAt = event => {
-  const w = box.clientWidth || innerWidth, h = box.clientHeight || innerHeight;
-  const x = event.clientX, y = event.clientY, target = event.target;
+  const h = box.clientHeight || innerHeight;
+  const y = event.clientY, target = event.target;
   const found = [];
   if (y < h * .14 || target?.closest?.('.ytmls-full-size, .ytmls-full-corner')) found.push('top');
-  if (x > w * .86 || target?.closest?.('.ytmls-full-info')) found.push('right');
   return found;
  };
  const wake = event => {
@@ -139,39 +146,30 @@ function buildFullscreenNowPlaying(box) {
  };
  box.nowFrame = requestAnimationFrame(loop);
 }
-// The right-hand panel: the next few songs of the queue (次に再生) and the lyrics' source.
-function updateFullscreenInfo(box) {
- const info = box.querySelector('.ytmls-full-info');
- if (!info) return;
+// The next song of the queue (次に再生): the item after the playing one.
+function fullscreenNextSong() {
  const text = (el, selector) => String(el?.querySelector(selector)?.textContent || '').replace(/\s+/g, ' ').trim();
  const items = [...document.querySelectorAll('ytmusic-player-queue-item')];
  const title = STATE.lastDisplayedTitle || '';
  const marked = items.filter(item => item.hasAttribute('selected'));
  const current = marked.find(item => title && text(item, '.song-title') === title) || marked[0];
- const next = current ? items.slice(items.indexOf(current) + 1).filter(item => text(item, '.song-title')).slice(0, 4) : [];
- const heading = (label) => { const h = document.createElement('h2'); h.textContent = label; return h; };
- const parts = [heading('次に再生')];
- if (!next.length) { const p = document.createElement('p'); p.className = 'ytmls-full-info-empty'; p.textContent = '次の曲はありません'; parts.push(p); }
- for (const item of next) {
-  const row = document.createElement('div'); row.className = 'ytmls-full-info-song';
-  const img = item.querySelector('img'); const src = img?.currentSrc || img?.src || '';
-  const pic = document.createElement('span'); pic.className = 'ytmls-full-info-art';
-  if (/^https:/.test(src)) { const im = document.createElement('img'); im.alt = ''; im.src = src; pic.append(im); }
-  const words = document.createElement('span'); words.className = 'ytmls-full-info-words';
-  const t = document.createElement('b'); t.textContent = text(item, '.song-title');
-  const a = document.createElement('span'); a.textContent = text(item, '.byline').split(/[•·]/)[0].trim();
-  words.append(t, a); row.append(pic, words); parts.push(row);
- }
- parts.push(heading('歌詞'));
- const source = document.createElement('p'); source.className = 'ytmls-full-info-source';
- const sync = {word: '単語ごとに同期', syllable: '音節ごとに同期', line: '行ごとに同期'}[STATE.syncLevel] || '同期なし';
- source.textContent = `${STATE.source || '歌詞'} ・ ${sync}`;
- parts.push(source);
- info.replaceChildren(...parts);
+ const next = current ? items.slice(items.indexOf(current) + 1).find(item => text(item, '.song-title')) : null;
+ if (!next) return '';
+ const artist = text(next, '.byline').split(/[•·]/)[0].trim();
+ return `${text(next, '.song-title')}${artist ? ` — ${artist}` : ''}`;
 }
 function updateFullscreenNowPlaying(box) {
  const progress = box.querySelector('.ytmls-full-progress');
  if (!progress) return;
+ // The next song: looked up once a second or so (the loop runs five times a second).
+ const upNext = box.querySelector('.ytmls-full-next');
+ if (upNext && !(box.nextCheckAt > performance.now())) {
+  box.nextCheckAt = performance.now() + 1000;
+  const next = fullscreenNextSong();
+  const label = next ? `次の曲：${next}` : '';
+  if (upNext.textContent !== label) upNext.textContent = label;
+  if (upNext.hidden !== !next) upNext.hidden = !next;
+ }
  const media = getVideoElement();
  const duration = getAuthoritativeDuration(media);
  const time = getAuthoritativePlaybackTime(media);
