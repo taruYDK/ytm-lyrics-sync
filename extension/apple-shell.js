@@ -754,7 +754,14 @@
   function openPlayerPage(tab) {
     const layout = layoutEl();
     const open = layout?.hasAttribute('player-page-open');
-    if (!open) press(barButton('.toggle-player-page-button')) || playerBar()?.click();
+    // As on closing: the "moving" styles (no blur while it moves) first, the press two frames later,
+    // so their work is not done in the first frame of the motion.
+    if (!open) {
+      markPageMoving();
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!layoutEl()?.hasAttribute('player-page-open')) press(barButton('.toggle-player-page-button')) || playerBar()?.click();
+      }));
+    }
     if (!tab) return;
     let tries = 0;
     const pick = () => {

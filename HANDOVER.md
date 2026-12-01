@@ -151,7 +151,7 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 - 開いている間、後ろのページは `content-visibility: hidden` で描かない。閉じ始めの 1 フレーム目にホーム画面全体を描き直していた → `closePlayerPage` で先に `markPageMoving()`（後ろのページを戻す）をして、2 フレーム後に閉じる。
 - 閉じ始めの検知が 700ms ごとの refresh 頼みだった → `ytmusic-app-layout` の `player-page-open` を MutationObserver で見て、すぐ `ytmls-am-page-moving` を付ける（`observePageOpen`）。
 - 「サイドバーを自動で隠す」が、動きの途中で YouTube Music のメニューボタンを押すことがあった → `ytmls-am-page-moving` の間は押さない。
-- 閉じている間は、ページ内のすりガラス（backdrop-filter）を止める。
+- 開く・閉じるの動きの間（`ytmls-am-page-moving`、0.7 秒）は、ページ内のすりガラス（backdrop-filter）と歌詞の行のぼかし（filter）を止める（以前は閉じるときだけだった）。曲名部分から開くときも、閉じるときと同じく先に印を付けて 2 フレーム後に押す（`openPlayerPage`）。
 - 仮の画面には YouTube Music の開閉の仕組み（`ytmusic-app-layout`）がないので、動きは実機で確認する。
 
 ## 全画面歌詞の没入モードなどは取り消し（2026-12-01）
