@@ -540,7 +540,9 @@ ytmusic-player-page .ytmls-comments-hidden { display: none !important; }
    Left: artwork, title, position, playback and volume. Right: the lyrics. */
 #ytmls-fullscreen.ytmls-full-mac {
   display: grid;
-  grid-template-columns: minmax(260px, min(38vw, 460px)) minmax(0, 1fr);
+  /* The artwork as large as on the Now Playing page: what the window's height leaves after the title,
+     position, playback and volume under it. */
+  grid-template-columns: minmax(260px, min(38vw, calc(100vh - 360px), 680px)) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   align-items: center;
   column-gap: clamp(32px, 6vw, 110px);

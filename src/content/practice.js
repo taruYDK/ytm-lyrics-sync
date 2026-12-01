@@ -300,9 +300,10 @@ function openPracticeFullscreen() {
     [{filter:'blur(0px)',opacity:0},{filter:'blur(12px)',opacity:.65}],
     {duration:240,easing:'ease-out'});
  }
- // Grow out of the "その他" button it was opened from, then go browser-fullscreen: in browser
- // fullscreen the page behind is hidden, so the button would grow over black.
- const goFullscreen=()=>{if(practiceFullscreen===box&&!box.inert&&box.requestFullscreen)void box.requestFullscreen().then(()=>{box.dataset.native='true';}).catch(()=>{});};
+ // Grow out of the "その他" button it was opened from. It fills the browser window, not the whole
+ // screen: in the browser's fullscreen, Chrome puts its own "×" at the top whenever the mouse goes
+ // up there, and nothing in the page can hide it. (Browser fullscreen is still there with F11.)
+ const goFullscreen=()=>{if(practiceFullscreen===box&&!box.inert)box.focus({preventScroll:true});};
  const opener=document.querySelector('#ytmls-more > summary');
  const morph=opener?.getClientRects().length&&typeof glassMorph==='function'?glassMorph(box,opener):null;
  if(morph){box.openedFrom=opener;morph.finished.then(goFullscreen,()=>{});}else goFullscreen();
