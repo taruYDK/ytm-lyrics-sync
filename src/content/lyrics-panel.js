@@ -1553,10 +1553,6 @@
     // all the attribute on <html>, which many style rules depend on) made the browser recheck the
     // styles of the whole page each time — tens of milliseconds on a big YouTube Music page.
     const setStyle = (el, prop, value) => { if (el && el.style[prop] !== value) el.style[prop] = value; };
-    // Lyrics focus: while the lyrics tab is shown, its tab bar and the row above the lyrics (source,
-    // 歌詞候補, その他) step back until the mouse goes up to them (apple-shell.css).
-    const focus = STATE.lyricsFocusMode !== false && Boolean(lyricsWasVisible);
-    if (document.documentElement.classList.contains("ytmls-lyrics-focus") !== focus) document.documentElement.classList.toggle("ytmls-lyrics-focus", focus);
     const setData = (el, key, value) => { if (el && el.dataset[key] !== value) el.dataset[key] = value; };
     setStyle(listEl, "fontSize", STATE.fontSize + "px");
     if (panelEl) {

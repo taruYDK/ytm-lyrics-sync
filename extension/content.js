@@ -233,8 +233,6 @@ function readingTokensToRomaji(tokens) {
     wordTrackingStyle: "smooth", // 単語ハイライト: smooth | silky
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
-    lyricsFocusMode: true, // 歌詞を見ている間は上のタブとボタンを隠す
-    autoImmersive: false, // 再生画面を開いたら全画面歌詞にする（テスト版）
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
     focusFade: true,
     autoLyricsOnIdle: true, // 「次のコンテンツ」表示後、無操作なら歌詞タブへ移動
@@ -761,8 +759,6 @@ function perfProbeFramesText() {
           wordTrackingStyle: "smooth",
           wordGlow: true,
           prefetchNextLyrics: true,
-          lyricsFocusMode: true,
-          autoImmersive: false,
           focusFade: true,
           autoLyricsOnIdle: true,
           providerOrder: DEFAULT_PROVIDER_ORDER,
@@ -784,8 +780,6 @@ function perfProbeFramesText() {
           STATE.focusFade = data.focusFade !== false;
           STATE.wordGlow = data.wordGlow !== false;
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
-          STATE.lyricsFocusMode = data.lyricsFocusMode !== false;
-          STATE.autoImmersive = data.autoImmersive === true;
           STATE.providerOrder = normalizedProviderOrder(data.providerOrder);
           STATE.providerEnabled = normalizedProviderEnabled(data.providerEnabled);
 
@@ -906,8 +900,6 @@ function perfProbeFramesText() {
         }
 
         if (changes.prefetchNextLyrics) STATE.prefetchNextLyrics = changes.prefetchNextLyrics.newValue !== false;
-        if (changes.lyricsFocusMode) { STATE.lyricsFocusMode = changes.lyricsFocusMode.newValue !== false; applySettings(); }
-        if (changes.autoImmersive) STATE.autoImmersive = changes.autoImmersive.newValue === true;
 
         if (changes.focusFade) {
           STATE.focusFade = changes.focusFade.newValue !== false;
@@ -3209,10 +3201,6 @@ function perfProbeFramesText() {
     // all the attribute on <html>, which many style rules depend on) made the browser recheck the
     // styles of the whole page each time — tens of milliseconds on a big YouTube Music page.
     const setStyle = (el, prop, value) => { if (el && el.style[prop] !== value) el.style[prop] = value; };
-    // Lyrics focus: while the lyrics tab is shown, its tab bar and the row above the lyrics (source,
-    // 歌詞候補, その他) step back until the mouse goes up to them (apple-shell.css).
-    const focus = STATE.lyricsFocusMode !== false && Boolean(lyricsWasVisible);
-    if (document.documentElement.classList.contains("ytmls-lyrics-focus") !== focus) document.documentElement.classList.toggle("ytmls-lyrics-focus", focus);
     const setData = (el, key, value) => { if (el && el.dataset[key] !== value) el.dataset[key] = value; };
     setStyle(listEl, "fontSize", STATE.fontSize + "px");
     if (panelEl) {
@@ -8561,21 +8549,9 @@ async function refreshPracticeExtras() {
  }
  practiceFullSignature='';scheduleTrackingRealignment();
 }
-// While the fullscreen lyrics cover the window, the page under them is not drawn at all
-// (content-visibility: hidden on everything else in <body>): YouTube Music's pages have thousands of
-// parts whose styles and layout the browser otherwise kept working out for every frame. The parts
-// and their data stay (the queue is still read). Back as soon as they start to close, so the page
-// is there while they shrink or fade away.
-function hidePageBehindFullscreen(box, hide) {
- if (hide && (practiceFullscreen !== box || box.inert)) return;
- document.documentElement.classList.toggle('ytmls-full-open', Boolean(hide));
-}
 function closePracticeFullscreen(animate = true) {
  const box = practiceFullscreen;
  if (!box || box.inert) return;
- hidePageBehindFullscreen(box, false);
- // The lyrics tab was not drawn meanwhile: line it up with the current line again.
- if (typeof scheduleTrackingRealignment === 'function') scheduleTrackingRealignment();
  box.inert = true;
  document.removeEventListener('keydown', handlePracticeFullscreenSpace, true);
  document.removeEventListener('keyup', handlePracticeFullscreenSpace, true);
@@ -8584,12 +8560,6 @@ function closePracticeFullscreen(animate = true) {
  cancelAnimationFrame(box.nowFrame||0); clearTimeout(box.nowTimer||0);
  const finish = () => {
   practiceFullscreen = null;
-  // Opened with the Now Playing page: close that too.
-  if (box.dataset.auto === 'true' && playerPageIsOpen()) {
-   const toggle = document.querySelector('ytmusic-player-bar .toggle-player-page-button');
-   (toggle?.querySelector('button') || toggle)?.click();
-   setTimeout(() => { if (!practiceFullscreen && playerPageIsOpen()) try { toggle?.dispatchEvent(new CustomEvent('tap', {bubbles: true, cancelable: true, composed: true})); } catch (_) {} }, 600);
-  }
   const exiting = document.fullscreenElement === box ? document.exitFullscreen() : Promise.resolve();
   box.remove();
   void exiting.catch(() => {}).finally(() => {
@@ -8625,9 +8595,9 @@ function paintPracticeBackground(box) {
  ctx.clearRect(0,0,96,96);ctx.filter='blur(5px) saturate(1.2) brightness(.55)';
  ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,-12,-12,120,120);ctx.filter='none';
 }
-function openPracticeFullscreen(options = {}) {
+function openPracticeFullscreen() {
  if (!STATE.enabled || !STATE.lines.length || practiceFullscreen) return;
- const box=document.createElement('div');if(options.auto===true)box.dataset.auto='true';box.id='ytmls-fullscreen';box.setAttribute('role','dialog');box.setAttribute('aria-label','全画面歌詞');box.setAttribute('aria-modal','true');
+ const box=document.createElement('div');box.id='ytmls-fullscreen';box.setAttribute('role','dialog');box.setAttribute('aria-label','全画面歌詞');box.setAttribute('aria-modal','true');
  const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;canvas.className='ytmls-full-backdrop';box.append(canvas);
  const haze=document.createElement('div');haze.className='music-glass-aurora ytmls-full-aurora';haze.setAttribute('aria-hidden','true');box.append(haze);
  const corner=document.createElement('div');corner.className='ytmls-full-corner';box.append(corner);const close=practiceButton(corner,'全画面を閉じる',closePracticeFullscreen);close.className='ytmls-full-close';box.classList.add('ytmls-full-intro');box.closeTimer=setTimeout(()=>{if(practiceFullscreen===box)box.classList.remove('ytmls-full-intro');},3000);
@@ -8691,10 +8661,7 @@ function openPracticeFullscreen(options = {}) {
  }
  // Grow out of the "その他" button it was opened from, then go browser-fullscreen: in browser
  // fullscreen the page behind is hidden, so the button would grow over black.
- const goFullscreen=()=>{hidePageBehindFullscreen(box,true);if(practiceFullscreen===box&&!box.inert&&box.requestFullscreen)void box.requestFullscreen().then(()=>{box.dataset.native='true';}).catch(()=>{});};
- // Opened by itself with the Now Playing page: over the window, fading in (nothing was pressed to
- // grow out of, and the browser's fullscreen asks for a click).
- if(options.auto===true){if(playerFeedbackEnabled())box.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'}).finished.then(()=>hidePageBehindFullscreen(box,true),()=>{});else hidePageBehindFullscreen(box,true);return;}
+ const goFullscreen=()=>{if(practiceFullscreen===box&&!box.inert&&box.requestFullscreen)void box.requestFullscreen().then(()=>{box.dataset.native='true';}).catch(()=>{});};
  const opener=document.querySelector('#ytmls-more > summary');
  const morph=opener?.getClientRects().length&&typeof glassMorph==='function'?glassMorph(box,opener):null;
  if(morph){box.openedFrom=opener;morph.finished.then(goFullscreen,()=>{});}else goFullscreen();
@@ -8766,30 +8733,7 @@ function ensurePracticeControls() {
  for(const button of group.querySelectorAll(':scope > button'))button.disabled=!available;
 }
 function practiceTick() {
- reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();maybeAutoImmersive();refreshPracticeFullscreen();
-}
-// ---------- 再生画面を開いたら全画面歌詞にする (test, off by default) ----------
-// When YouTube Music's Now Playing page opens and the song has lyrics, the fullscreen lyrics open
-// over the window (not the browser's fullscreen: no pop-up from the browser, the window stays a
-// window). Closing them closes the Now Playing page too, back to where the person was.
-const autoImmersive = {wasOpen: false, pendingSince: 0};
-function playerPageIsOpen() {
- const layout = document.querySelector('ytmusic-app-layout');
- return Boolean(layout?.hasAttribute('player-page-open') && !layout.hasAttribute('player-fullscreened'));
-}
-function maybeAutoImmersive() {
- const open = playerPageIsOpen();
- if (open && !autoImmersive.wasOpen) autoImmersive.pendingSince = performance.now();
- if (!open) autoImmersive.pendingSince = 0;
- autoImmersive.wasOpen = open;
- if (!autoImmersive.pendingSince || STATE.autoImmersive !== true || !STATE.enabled) return;
- // The lyrics can still be coming: wait for them a few seconds, then leave the page as it is.
- if (performance.now() - autoImmersive.pendingSince > 6000) { autoImmersive.pendingSince = 0; return; }
- if (practiceFullscreen) { autoImmersive.pendingSince = 0; return; }
- const id = getAuthoritativeVideoId();
- if (!STATE.lines.length || (STATE.displayedVideoId && id && STATE.displayedVideoId !== id)) return;
- autoImmersive.pendingSince = 0;
- openPracticeFullscreen({auto: true});
+ reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();refreshPracticeFullscreen();
 }
 
 // Feature: fullscreen-now.js
@@ -8880,57 +8824,18 @@ function buildFullscreenNowPlaying(box) {
  now.append(progress, transport);
  const volume = fullscreenNowControls()?.createVolumeControl?.('ytmls-full-volume');
  if (volume) now.append(volume);
- // The next song of the queue, one quiet line under the controls (hidden when there is none).
- const upNext = document.createElement('p');
- upNext.className = 'ytmls-full-next';
- upNext.hidden = true;
- now.append(upNext);
- // Opened by itself with the Now Playing page: a way to that page, leaving it open.
- if (box.dataset.auto === 'true') {
-  const toPage = document.createElement('button');
-  toPage.type = 'button';
-  toPage.className = 'ytmls-full-to-page';
-  toPage.textContent = 'いつもの再生画面へ';
-  toPage.addEventListener('click', () => { box.dataset.auto = 'false'; closePracticeFullscreen(); });
-  box.querySelector('.ytmls-full-size')?.append(toPage);
- }
- // The position, playback and volume under the artwork are always shown. The rest (close, text size
- // and alignment, and the way to the Now Playing page) comes out when the mouse goes to the top
- // edge, and goes a few seconds after it leaves. Elsewhere nothing comes out. A key brings it out.
- // Hidden controls still take the pointer: going to where one is brings it out.
- const sides = ['top'];
- const timers = {};
- let cursorTimer = 0;
- const holding = () => box.matches(':has(.ytmls-full-size:hover, .ytmls-full-corner:hover, :focus-visible)');
- const show = side => {
-  box.classList.add(`ytmls-full-show-${side}`);
-  clearTimeout(timers[side]);
-  const hide = () => { if (practiceFullscreen !== box) return; if (holding()) { timers[side] = setTimeout(hide, 1200); return; } box.classList.remove(`ytmls-full-show-${side}`); };
-  timers[side] = setTimeout(hide, 2600);
- };
- const sidesAt = event => {
-  const h = box.clientHeight || innerHeight;
-  const y = event.clientY, target = event.target;
-  const found = [];
-  if (y < h * .14 || target?.closest?.('.ytmls-full-size, .ytmls-full-corner')) found.push('top');
-  return found;
- };
- const wake = event => {
+ // Like the Mac's full screen player: the controls (and the pointer) fade away after a few still
+ // seconds and come back as soon as the mouse moves or a key is pressed. Not while one is in use.
+ let idleTimer = 0;
+ const wake = () => {
   box.classList.remove('ytmls-full-idle');
-  const pointer = event && (event.type === 'pointermove' || event.type === 'pointerdown') && Number.isFinite(event.clientX);
-  // Scrolling the lyrics brings out nothing; a key brings out everything.
-  (pointer ? sidesAt(event) : event?.type === 'wheel' ? [] : sides).forEach(show);
-  // The pointer itself hides after a few still seconds, as before.
-  clearTimeout(cursorTimer);
-  const rest = () => {
-   if (practiceFullscreen !== box) return;
-   if (seeking || sides.some(side => box.classList.contains(`ytmls-full-show-${side}`))) { cursorTimer = setTimeout(rest, 1000); return; }
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+   if (practiceFullscreen !== box || seeking || box.matches(':has(.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible)')) { wake(); return; }
    box.classList.add('ytmls-full-idle');
-  };
-  cursorTimer = setTimeout(rest, 3000);
+  }, 3000);
  };
  for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) box.addEventListener(type, wake, {passive: true});
- // Out at first for a moment, so it is clear what there is.
  wake();
  updateFullscreenNowPlaying(box);
  const loop = () => {
@@ -8941,30 +8846,9 @@ function buildFullscreenNowPlaying(box) {
  };
  box.nowFrame = requestAnimationFrame(loop);
 }
-// The next song of the queue (次に再生): the item after the playing one.
-function fullscreenNextSong() {
- const text = (el, selector) => String(el?.querySelector(selector)?.textContent || '').replace(/\s+/g, ' ').trim();
- const items = [...document.querySelectorAll('ytmusic-player-queue-item')];
- const title = STATE.lastDisplayedTitle || '';
- const marked = items.filter(item => item.hasAttribute('selected'));
- const current = marked.find(item => title && text(item, '.song-title') === title) || marked[0];
- const next = current ? items.slice(items.indexOf(current) + 1).find(item => text(item, '.song-title')) : null;
- if (!next) return '';
- const artist = text(next, '.byline').split(/[•·]/)[0].trim();
- return `${text(next, '.song-title')}${artist ? ` — ${artist}` : ''}`;
-}
 function updateFullscreenNowPlaying(box) {
  const progress = box.querySelector('.ytmls-full-progress');
  if (!progress) return;
- // The next song: looked up once a second or so (the loop runs five times a second).
- const upNext = box.querySelector('.ytmls-full-next');
- if (upNext && !(box.nextCheckAt > performance.now())) {
-  box.nextCheckAt = performance.now() + 1000;
-  const next = fullscreenNextSong();
-  const label = next ? `次の曲：${next}` : '';
-  if (upNext.textContent !== label) upNext.textContent = label;
-  if (upNext.hidden !== !next) upNext.hidden = !next;
- }
  const media = getVideoElement();
  const duration = getAuthoritativeDuration(media);
  const time = getAuthoritativePlaybackTime(media);

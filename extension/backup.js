@@ -19,8 +19,6 @@ const SYNC_KEYS = [
   "wordTrackingStyle",
   "wordGlow",
   "prefetchNextLyrics",
-  "autoImmersive",
-  "lyricsFocusMode",
   "providerOrder",
   "providerEnabled",
   "uiVersion",
