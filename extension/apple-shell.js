@@ -178,11 +178,31 @@
   // from the media element. YouTube Music can play the next song on in the same media element, whose
   // clock then counts the songs before it too (a new song showed its bar almost full); the player
   // counts each song from its start.
+  // Just after the song changes, the player can still give the previous song's position (and for a
+  // moment its length): for the first seconds, a position further on than the new song can have
+  // got to is not taken, and a length still the previous song's is checked against the time
+  // YouTube Music shows in its own player bar.
+  const SONG_START_SECONDS = 3;
+  function ytmTimes() {
+    const text = playerBar()?.querySelector('.time-info')?.textContent || '';
+    const parts = text.split('/').map(part => part.trim().split(':').map(Number));
+    if (parts.length !== 2 || parts.some(p => !p.length || p.some(n => !Number.isFinite(n)))) return null;
+    const seconds = p => p.reduce((sum, n) => sum * 60 + n, 0);
+    return {time: seconds(parts[0]), duration: seconds(parts[1])};
+  }
   function playbackPosition() {
-    const age = performance.now() - lastSnapshot.at;
+    const now = performance.now();
+    const age = now - lastSnapshot.at;
     if (age < 1000 && Number.isFinite(lastSnapshot.time) && Number.isFinite(lastSnapshot.duration) && lastSnapshot.duration > 0) {
       const ahead = lastSnapshot.state === 1 ? Math.min(age, 250) / 1000 * lastSnapshot.rate : 0;
-      return {time: Math.min(lastSnapshot.duration, lastSnapshot.time + ahead), duration: lastSnapshot.duration};
+      let time = lastSnapshot.time + ahead, duration = lastSnapshot.duration;
+      const since = (now - songChange.at) / 1000;
+      if (songChange.at && since < SONG_START_SECONDS) {
+        const shown = ytmTimes();
+        if (Number.isFinite(songChange.prevDuration) && Math.abs(duration - songChange.prevDuration) < .5 && shown && shown.duration > 0 && Math.abs(shown.duration - duration) > 1.5) duration = shown.duration;
+        if (time > since + 1.5) time = shown && shown.time <= since + 1.5 ? shown.time : 0;
+      }
+      return {time: Math.min(duration, Math.max(0, time)), duration};
     }
     const media = video;
     return {time: Number(media?.currentTime), duration: Number(media?.duration)};
@@ -201,6 +221,7 @@
   function seekPlayback(time) {
     if (bridge && lastSnapshot.videoId && performance.now() - lastSnapshot.at < 1500) {
       bridge.send({type: 'seek', payload: {videoId: lastSnapshot.videoId, time: Math.max(0, time)}});
+      songChange.at = 0; // a place chosen by hand is not the previous song's position
       // The next snapshot brings the new time; until then the bar stays where it was dropped.
       lastSnapshot.time = Math.max(0, time); lastSnapshot.at = performance.now();
     } else if (video) video.currentTime = Math.max(0, time);
@@ -213,10 +234,16 @@
   const bridge = globalThis.ytmlsBridge;
   const volumeState = {volume: null, muted: false, holdUntil: 0};
   const lastSnapshot = {videoId: '', at: 0, time: NaN, duration: NaN, state: NaN, rate: 1};
+  // When the song last changed (not the first song seen: that one may be resumed part way), and the
+  // previous song's length (see playbackPosition).
+  let songChange = {at: 0, prevDuration: NaN}, lastSongId = '';
   bridge?.listen?.(message => {
     if (message?.type !== 'snapshot') return;
     const payload = message.payload || {};
-    lastSnapshot.videoId = String(payload.videoId || '');
+    const id = String(payload.videoId || '');
+    if (id && lastSongId && id !== lastSongId) songChange = {at: performance.now(), prevDuration: lastSnapshot.duration};
+    if (id) lastSongId = id;
+    lastSnapshot.videoId = id;
     lastSnapshot.at = performance.now();
     lastSnapshot.time = Number(payload.currentTime);
     lastSnapshot.duration = Number(payload.duration);
