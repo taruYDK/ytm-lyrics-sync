@@ -990,7 +990,26 @@
     };
   }
 
-  function diagnosticText(snapshot = diagnosticSnapshot()) {
+  // The diagnostics, short by default: the song, the lyrics, the next song's look-ahead and the
+  // timings. The long lines about YouTube Music's page layout (written to find layout problems) only
+  // with "詳しい情報をコピー".
+  function diagnosticText(snapshot = diagnosticSnapshot(), detailed = false) {
+    const basic = [
+      `Extension: ${snapshot.version}`,
+      `State: ${snapshot.health.label}`,
+      `Video ID: ${snapshot.videoId}`,
+      `Provider: ${snapshot.provider}`,
+      `Sync: ${snapshot.sync}`,
+      `Candidates: ${snapshot.candidates}`,
+      `Offset points: ${snapshot.offsetPoints}`,
+      `Player source: ${snapshot.playerSource}`,
+      `Pinned lyrics: ${snapshot.pinned ? "yes" : "no"}`,
+      `Local lyrics: ${snapshot.local ? "yes" : "no"}`,
+    ];
+    if (!detailed) return [...basic,
+      `Next lyrics: ${typeof prefetchDiagnostics === "function" ? prefetchDiagnostics() : "n/a"}`,
+      `Perf: ${typeof perfProbeDiagnostics === "function" ? perfProbeDiagnostics() : "n/a"}`,
+    ].join("\n");
     return [
       `Extension: ${snapshot.version}`,
       `State: ${snapshot.health.label}`,
@@ -1203,8 +1222,8 @@
     // Construct the detailed tooltip only when requested.
   }
 
-  async function copyDiagnostics() {
-    const text = diagnosticText();
+  async function copyDiagnostics(detailed = false) {
+    const text = diagnosticText(diagnosticSnapshot(), detailed);
     let copied = false;
     try {
       await navigator.clipboard.writeText(text);
@@ -1220,12 +1239,11 @@
       try { copied = document.execCommand("copy"); } catch (_) {}
       textarea.remove();
     }
-    if (!diagnosticsCopyButtonEl) return;
-    const original = "診断情報をコピー";
-    diagnosticsCopyButtonEl.textContent = copied ? "コピーしました" : "コピーできませんでした";
-    window.setTimeout(() => {
-      if (diagnosticsCopyButtonEl) diagnosticsCopyButtonEl.textContent = original;
-    }, 1800);
+    const button = detailed ? diagnosticsDetailButtonEl : diagnosticsCopyButtonEl;
+    if (!button) return;
+    const original = detailed ? "詳しい情報をコピー" : "診断情報をコピー";
+    button.textContent = copied ? "コピーしました" : "コピーできませんでした";
+    window.setTimeout(() => { button.textContent = original; }, 1800);
   }
 
   function closeMoreMenu(more) {
@@ -1374,8 +1392,17 @@
     diagnosticsCopyButtonEl.type = "button";
     diagnosticsCopyButtonEl.className = "ytmls-diagnostics-button";
     diagnosticsCopyButtonEl.textContent = "診断情報をコピー";
-    diagnosticsCopyButtonEl.addEventListener("click", copyDiagnostics);
-    diagnosticsEl.append(diagnosticsSummaryEl, diagnosticsCopyButtonEl);
+    diagnosticsCopyButtonEl.addEventListener("click", () => copyDiagnostics(false));
+    // Everything, with the long lines about YouTube Music's page layout.
+    diagnosticsDetailButtonEl = document.createElement("button");
+    diagnosticsDetailButtonEl.type = "button";
+    diagnosticsDetailButtonEl.className = "ytmls-diagnostics-button";
+    diagnosticsDetailButtonEl.textContent = "詳しい情報をコピー";
+    diagnosticsDetailButtonEl.addEventListener("click", () => copyDiagnostics(true));
+    const diagnosticsButtons = document.createElement("div");
+    diagnosticsButtons.className = "ytmls-diagnostics-buttons";
+    diagnosticsButtons.append(diagnosticsCopyButtonEl, diagnosticsDetailButtonEl);
+    diagnosticsEl.append(diagnosticsSummaryEl, diagnosticsButtons);
     const diagnosticDetails = document.createElement("details");
     diagnosticDetails.className = "ytmls-diagnostic-details";
     const diagnosticToggle = document.createElement("summary");

@@ -180,6 +180,10 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 - 開く・閉じる動きを軽く：「その他」から育つ／縮む動き（ウィンドウ大の層の clip-path を動かす glassMorph）と背景のぼかしの強さの動き（filter: blur）をやめ、透明度と少しの拡大縮小だけ（開く 220ms・閉じる 180ms、`practice.js`）。どちらも GPU だけで動く。
 - 歌詞をスクロールして今の行から離れている間（`data-browsing="true"`）、右下に「今の歌詞に戻る」ボタン（`.ytmls-full-return`、押すとすぐ今の行へ。設定の時間がたつと今までどおり自動でも戻る）。
 
+## 見直しと診断情報の短縮（未リリース・2026-12-01）
+- 見直し：v3.4.0 からの変更（src・extension）を通して確認。直したのは 1 件：全画面歌詞の「今の歌詞に戻る」が、最初の行より前（今の行がない）では効かず残っていた → 一番上へ戻してボタンを消す。
+- 診断情報は 2 種類（`lyrics-panel.js` の `diagnosticText(snapshot, detailed)`）。「診断情報をコピー」は短い版：基本の 10 行＋`Next lyrics:`＋`Perf:`。「詳しい情報をコピー」は全部（Glass lens・Guide layout・Player page layout・Mac toolbar・Side lyrics・Player size・Mac pages・Toolbar progress・Toast も）。画面の並びや大きさの不具合を調べるときは「詳しい情報」を頼む。
+
 ## 残りのタスク
 
 ### 大きなアップデートで出すとき（必須）

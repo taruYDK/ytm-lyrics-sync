@@ -385,6 +385,7 @@ function readingTokensToRomaji(tokens) {
   let diagnosticsEl = null;
   let diagnosticsSummaryEl = null;
   let diagnosticsCopyButtonEl = null;
+  let diagnosticsDetailButtonEl = null;
 
   // 手動スクロール後は追跡スクロールを一時停止。
   // 操作が止まってから少し待って現在行へ戻す。
@@ -2638,7 +2639,26 @@ function perfProbeFramesText() {
     };
   }
 
-  function diagnosticText(snapshot = diagnosticSnapshot()) {
+  // The diagnostics, short by default: the song, the lyrics, the next song's look-ahead and the
+  // timings. The long lines about YouTube Music's page layout (written to find layout problems) only
+  // with "詳しい情報をコピー".
+  function diagnosticText(snapshot = diagnosticSnapshot(), detailed = false) {
+    const basic = [
+      `Extension: ${snapshot.version}`,
+      `State: ${snapshot.health.label}`,
+      `Video ID: ${snapshot.videoId}`,
+      `Provider: ${snapshot.provider}`,
+      `Sync: ${snapshot.sync}`,
+      `Candidates: ${snapshot.candidates}`,
+      `Offset points: ${snapshot.offsetPoints}`,
+      `Player source: ${snapshot.playerSource}`,
+      `Pinned lyrics: ${snapshot.pinned ? "yes" : "no"}`,
+      `Local lyrics: ${snapshot.local ? "yes" : "no"}`,
+    ];
+    if (!detailed) return [...basic,
+      `Next lyrics: ${typeof prefetchDiagnostics === "function" ? prefetchDiagnostics() : "n/a"}`,
+      `Perf: ${typeof perfProbeDiagnostics === "function" ? perfProbeDiagnostics() : "n/a"}`,
+    ].join("\n");
     return [
       `Extension: ${snapshot.version}`,
       `State: ${snapshot.health.label}`,
@@ -2851,8 +2871,8 @@ function perfProbeFramesText() {
     // Construct the detailed tooltip only when requested.
   }
 
-  async function copyDiagnostics() {
-    const text = diagnosticText();
+  async function copyDiagnostics(detailed = false) {
+    const text = diagnosticText(diagnosticSnapshot(), detailed);
     let copied = false;
     try {
       await navigator.clipboard.writeText(text);
@@ -2868,12 +2888,11 @@ function perfProbeFramesText() {
       try { copied = document.execCommand("copy"); } catch (_) {}
       textarea.remove();
     }
-    if (!diagnosticsCopyButtonEl) return;
-    const original = "診断情報をコピー";
-    diagnosticsCopyButtonEl.textContent = copied ? "コピーしました" : "コピーできませんでした";
-    window.setTimeout(() => {
-      if (diagnosticsCopyButtonEl) diagnosticsCopyButtonEl.textContent = original;
-    }, 1800);
+    const button = detailed ? diagnosticsDetailButtonEl : diagnosticsCopyButtonEl;
+    if (!button) return;
+    const original = detailed ? "詳しい情報をコピー" : "診断情報をコピー";
+    button.textContent = copied ? "コピーしました" : "コピーできませんでした";
+    window.setTimeout(() => { button.textContent = original; }, 1800);
   }
 
   function closeMoreMenu(more) {
@@ -3022,8 +3041,17 @@ function perfProbeFramesText() {
     diagnosticsCopyButtonEl.type = "button";
     diagnosticsCopyButtonEl.className = "ytmls-diagnostics-button";
     diagnosticsCopyButtonEl.textContent = "診断情報をコピー";
-    diagnosticsCopyButtonEl.addEventListener("click", copyDiagnostics);
-    diagnosticsEl.append(diagnosticsSummaryEl, diagnosticsCopyButtonEl);
+    diagnosticsCopyButtonEl.addEventListener("click", () => copyDiagnostics(false));
+    // Everything, with the long lines about YouTube Music's page layout.
+    diagnosticsDetailButtonEl = document.createElement("button");
+    diagnosticsDetailButtonEl.type = "button";
+    diagnosticsDetailButtonEl.className = "ytmls-diagnostics-button";
+    diagnosticsDetailButtonEl.textContent = "詳しい情報をコピー";
+    diagnosticsDetailButtonEl.addEventListener("click", () => copyDiagnostics(true));
+    const diagnosticsButtons = document.createElement("div");
+    diagnosticsButtons.className = "ytmls-diagnostics-buttons";
+    diagnosticsButtons.append(diagnosticsCopyButtonEl, diagnosticsDetailButtonEl);
+    diagnosticsEl.append(diagnosticsSummaryEl, diagnosticsButtons);
     const diagnosticDetails = document.createElement("details");
     diagnosticDetails.className = "ytmls-diagnostic-details";
     const diagnosticToggle = document.createElement("summary");
@@ -8629,7 +8657,10 @@ function openPracticeFullscreen() {
  // Scrolled away from the current line: a button back to it, at once (it also comes back by itself
  // after the set time, as before).
  const back=document.createElement('button');back.type='button';back.className='ytmls-full-return';back.textContent='今の歌詞に戻る';
- back.addEventListener('click',()=>{box.manualUntil=0;box.pendingFollow=true;syncPracticeFullscreenTracking();box.focus({preventScroll:true});});
+ back.addEventListener('click',()=>{box.manualUntil=0;box.pendingFollow=true;syncPracticeFullscreenTracking();
+  // Before the first line (no current line to go to): back to the top.
+  if(box.dataset.browsing==='true'){delete box.dataset.browsing;list.scrollTo({top:0,behavior:'smooth'});}
+  box.focus({preventScroll:true});});
  box.append(back);list.addEventListener('wheel',pause,{passive:true});list.addEventListener('touchmove',pause,{passive:true});list.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))pause();});
  box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closePracticeFullscreen();}else if(e.key==='Tab'){const buttons=[...box.querySelectorAll('button:not(:disabled)')];const first=buttons[0],last=buttons.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});
 
