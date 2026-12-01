@@ -152,7 +152,7 @@ test('review fixes: look-ahead kept until shown; next song not guessed; local ly
   // Without an id: the marked item.
   assert.equal(c.nextQueueSong(IDS, '').videoId, 'BBBBBBBBBBB');
   const search = source('track-search.js');
-  assert.match(search, /const titleMayBeStale = Boolean\(STATE\.lastDisplayedTitle && titlesLikelySame\(info\.title, STATE\.lastDisplayedTitle\)\)/);
+  assert.match(search, /const titleMayBeStale = Boolean\(STATE\.lastDisplayedTitle && titlesLikelySame\(info\.title, STATE\.lastDisplayedTitle\) && sameArtist\(info\.artist, STATE\.lastDisplayedArtist\)\)/);
   assert.match(search, /!titleMayBeStale && \(getLocalLyricsEntry\(info\.videoId\)/);
   assert.doesNotMatch(search.slice(search.indexOf('const lyricsReady'), search.indexOf('const lyricsReady') + 400), /localLyricsResult\(/, 'no LRC parse on every tick');
   assert.match(search, /if \(cacheSource === "look-ahead"\) \{\s*takePrefetchedLyrics\(info\.videoId\);/);

@@ -178,11 +178,31 @@
   // from the media element. YouTube Music can play the next song on in the same media element, whose
   // clock then counts the songs before it too (a new song showed its bar almost full); the player
   // counts each song from its start.
+  // Just after the song changes, the player can still give the previous song's position (and for a
+  // moment its length): for the first seconds, a position further on than the new song can have
+  // got to is not taken, and a length still the previous song's is checked against the time
+  // YouTube Music shows in its own player bar.
+  const SONG_START_SECONDS = 3;
+  function ytmTimes() {
+    const text = playerBar()?.querySelector('.time-info')?.textContent || '';
+    const parts = text.split('/').map(part => part.trim().split(':').map(Number));
+    if (parts.length !== 2 || parts.some(p => !p.length || p.some(n => !Number.isFinite(n)))) return null;
+    const seconds = p => p.reduce((sum, n) => sum * 60 + n, 0);
+    return {time: seconds(parts[0]), duration: seconds(parts[1])};
+  }
   function playbackPosition() {
-    const age = performance.now() - lastSnapshot.at;
+    const now = performance.now();
+    const age = now - lastSnapshot.at;
     if (age < 1000 && Number.isFinite(lastSnapshot.time) && Number.isFinite(lastSnapshot.duration) && lastSnapshot.duration > 0) {
       const ahead = lastSnapshot.state === 1 ? Math.min(age, 250) / 1000 * lastSnapshot.rate : 0;
-      return {time: Math.min(lastSnapshot.duration, lastSnapshot.time + ahead), duration: lastSnapshot.duration};
+      let time = lastSnapshot.time + ahead, duration = lastSnapshot.duration;
+      const since = (now - songChange.at) / 1000;
+      if (songChange.at && since < SONG_START_SECONDS) {
+        const shown = ytmTimes();
+        if (Number.isFinite(songChange.prevDuration) && Math.abs(duration - songChange.prevDuration) < .5 && shown && shown.duration > 0 && Math.abs(shown.duration - duration) > 1.5) duration = shown.duration;
+        if (time > since + 1.5) time = shown && shown.time <= since + 1.5 ? shown.time : 0;
+      }
+      return {time: Math.min(duration, Math.max(0, time)), duration};
     }
     const media = video;
     return {time: Number(media?.currentTime), duration: Number(media?.duration)};
@@ -201,6 +221,7 @@
   function seekPlayback(time) {
     if (bridge && lastSnapshot.videoId && performance.now() - lastSnapshot.at < 1500) {
       bridge.send({type: 'seek', payload: {videoId: lastSnapshot.videoId, time: Math.max(0, time)}});
+      songChange.at = 0; // a place chosen by hand is not the previous song's position
       // The next snapshot brings the new time; until then the bar stays where it was dropped.
       lastSnapshot.time = Math.max(0, time); lastSnapshot.at = performance.now();
     } else if (video) video.currentTime = Math.max(0, time);
@@ -213,10 +234,16 @@
   const bridge = globalThis.ytmlsBridge;
   const volumeState = {volume: null, muted: false, holdUntil: 0};
   const lastSnapshot = {videoId: '', at: 0, time: NaN, duration: NaN, state: NaN, rate: 1};
+  // When the song last changed (not the first song seen: that one may be resumed part way), and the
+  // previous song's length (see playbackPosition).
+  let songChange = {at: 0, prevDuration: NaN}, lastSongId = '';
   bridge?.listen?.(message => {
     if (message?.type !== 'snapshot') return;
     const payload = message.payload || {};
-    lastSnapshot.videoId = String(payload.videoId || '');
+    const id = String(payload.videoId || '');
+    if (id && lastSongId && id !== lastSongId) songChange = {at: performance.now(), prevDuration: lastSnapshot.duration};
+    if (id) lastSongId = id;
+    lastSnapshot.videoId = id;
     lastSnapshot.at = performance.now();
     lastSnapshot.time = Number(payload.currentTime);
     lastSnapshot.duration = Number(payload.duration);
@@ -307,8 +334,9 @@
   // A small label under a control (the volume while it changes, the time under the pointer on the
   // progress bar). One for the page, fixed over everything: the toolbar's capsules clip what sticks
   // out of them, and the fullscreen lyrics cover the page.
-  let tipEl = null, tipTimer = 0;
-  function showTip(text, x, y, hideAfter = 0) {
+  let tipEl = null, tipTimer = 0, tipOwner = null;
+  function showTip(text, x, y, hideAfter = 0, owner = null) {
+    tipOwner = owner;
     if (!tipEl || !tipEl.isConnected) {
       tipEl = document.createElement('div');
       tipEl.className = 'ytmls-am-tip';
@@ -352,7 +380,7 @@
       const rect = slider.getBoundingClientRect();
       if (!rect.width) return;
       const {volume, muted} = getVolume();
-      showTip(muted ? '消音' : `${volume}%`, rect.left + rect.width * (muted ? 0 : volume / 100), rect.bottom + 6, hideAfter);
+      showTip(muted ? '消音' : `${volume}%`, rect.left + rect.width * (muted ? 0 : volume / 100), rect.bottom + 6, hideAfter, slider);
     };
     const fromPointer = event => {
       const rect = slider.getBoundingClientRect();
@@ -589,6 +617,7 @@
     if (video) for (const type of ['play', 'pause', 'timeupdate', 'durationchange', 'emptied']) video.removeEventListener(type, onMediaEvent);
     video = media;
     if (video) for (const type of ['play', 'pause', 'timeupdate', 'durationchange', 'emptied']) video.addEventListener(type, onMediaEvent);
+    if (video && !video.ytmlsSeekWatch) { video.ytmlsSeekWatch = true; video.addEventListener('seeked', () => { songChange.at = 0; }); }
     updatePlayState();
   }
   function onMediaEvent(event) {
@@ -617,8 +646,10 @@
     toast.classList.remove('is-shown');
     void toast.offsetWidth;
     toast.classList.add('is-shown');
+    // While it shows, YouTube Music's own notifications go below it (apple-shell.css).
+    root.classList.add('ytmls-am-own-toast');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('is-shown'), 3600);
+    toastTimer = setTimeout(() => { toast.classList.remove('is-shown'); root.classList.remove('ytmls-am-own-toast'); }, 3600);
   }
 
   // Long titles and artist lines glide sideways under the pointer, like the Mac's now-playing
@@ -690,7 +721,7 @@
     const rect = ui.progress.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)));
     const lcd = ui.lcd.getBoundingClientRect();
-    showTip(formatTime(ratio * duration), rect.left + rect.width * ratio, lcd.bottom + 6, hideAfter);
+    showTip(formatTime(ratio * duration), rect.left + rect.width * ratio, lcd.bottom + 6, hideAfter, ui.progress);
   }
   function bindProgress() {
     ui.progress.addEventListener('pointerleave', () => { if (!seeking) hideTip(); });
@@ -1416,6 +1447,49 @@
       fallback();
     }, 260);
   }
+  // YouTube Music's own notifications ("高く評価した音楽に保存されました" and the like) close by
+  // themselves a few seconds after they appear (some stayed until closed by hand). Not while the
+  // mouse is on one. Its close button is pressed; if it does not go, it is faded out.
+  const TOAST_SECONDS = 4.5;
+  const toastSeen = new WeakMap();
+  function tidyToasts() {
+    const now = performance.now();
+    // A label left by a control that went away under the pointer (the fullscreen lyrics' volume,
+    // closed with Esc while the mouse was on it: no pointerleave comes).
+    if (tipEl?.classList.contains('is-on') && tipOwner && (!tipOwner.isConnected || !tipOwner.getClientRects().length)) hideTip();
+    for (const toast of document.querySelectorAll('tp-yt-paper-toast')) {
+      const style = getComputedStyle(toast);
+      const gone = toast.classList.contains('ytmls-am-toast-gone');
+      // Open by its own mark when it has one (paper-toast's class or attribute); else by being drawn.
+      // Our own fade (opacity 0) does not count as closed: it would show again the next moment.
+      const marked = toast.classList.contains('paper-toast-open') || toast.hasAttribute('opened');
+      const laidOut = style.display !== 'none' && style.visibility !== 'hidden' && toast.getClientRects().length > 0;
+      let seen = toastSeen.get(toast);
+      if (seen?.marked && !marked) { toastSeen.delete(toast); if (gone) toast.classList.remove('ytmls-am-toast-gone'); continue; }
+      const shown = laidOut && (marked || gone || parseFloat(style.opacity) > .05);
+      const key = (toast.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!shown || !key) {
+        if (seen) toastSeen.delete(toast);
+        if (!shown && toast.classList.contains('ytmls-am-toast-gone')) toast.classList.remove('ytmls-am-toast-gone');
+        continue;
+      }
+      if (!seen || seen.key !== key || (marked && !seen.marked)) {
+        seen = {key, at: now, pressedAt: 0, marked};
+        toastSeen.set(toast, seen);
+        toast.classList.remove('ytmls-am-toast-gone');
+      }
+      if (toast.matches(':hover')) { seen.at = now; continue; }
+      if (!seen.pressedAt && now - seen.at > TOAST_SECONDS * 1000) {
+        seen.pressedAt = now;
+        // The button itself, not its wrapper (a list of selectors finds the wrapper first, being
+        // earlier in the page).
+        const host = toast.querySelector('#close-button, #dismiss-button, [aria-label="閉じる"], [aria-label="Close"], yt-icon-button');
+        const close = host?.matches('button') ? host : (host?.querySelector('button') || host);
+        if (close) close.click();
+        else toast.classList.add('ytmls-am-toast-gone');
+      } else if (seen.pressedAt && now - seen.pressedAt > 1000) toast.classList.add('ytmls-am-toast-gone');
+    }
+  }
   function ensureAlbumActions() {
     if (!options.album) {
       document.querySelectorAll('.ytmls-am-album-actions').forEach(box => box.remove());
@@ -1651,6 +1725,7 @@
     try { bindVideo(); } catch (error) { toolbarError = `bindVideo: ${String(error?.message || error).slice(0, 80)}`; }
     try { updateNowPlaying(); } catch (error) { toolbarError = `updateNowPlaying: ${String(error?.message || error).slice(0, 80)}`; }
     updateAmbient();
+    tidyToasts();
     ensureAlbumActions();
     watchPlayerPage();
     // Only when something it depends on changed (the page opening or closing calls it through the
