@@ -209,9 +209,21 @@ async function refreshPracticeExtras() {
  }
  practiceFullSignature='';scheduleTrackingRealignment();
 }
+// While the fullscreen lyrics cover the window, the page under them is not drawn at all
+// (content-visibility: hidden on everything else in <body>): YouTube Music's pages have thousands of
+// parts whose styles and layout the browser otherwise kept working out for every frame. The parts
+// and their data stay (the queue is still read). Back as soon as they start to close, so the page
+// is there while they shrink or fade away.
+function hidePageBehindFullscreen(box, hide) {
+ if (hide && (practiceFullscreen !== box || box.inert)) return;
+ document.documentElement.classList.toggle('ytmls-full-open', Boolean(hide));
+}
 function closePracticeFullscreen(animate = true) {
  const box = practiceFullscreen;
  if (!box || box.inert) return;
+ hidePageBehindFullscreen(box, false);
+ // The lyrics tab was not drawn meanwhile: line it up with the current line again.
+ if (typeof scheduleTrackingRealignment === 'function') scheduleTrackingRealignment();
  box.inert = true;
  document.removeEventListener('keydown', handlePracticeFullscreenSpace, true);
  document.removeEventListener('keyup', handlePracticeFullscreenSpace, true);
@@ -327,10 +339,10 @@ function openPracticeFullscreen(options = {}) {
  }
  // Grow out of the "その他" button it was opened from, then go browser-fullscreen: in browser
  // fullscreen the page behind is hidden, so the button would grow over black.
- const goFullscreen=()=>{if(practiceFullscreen===box&&!box.inert&&box.requestFullscreen)void box.requestFullscreen().then(()=>{box.dataset.native='true';}).catch(()=>{});};
+ const goFullscreen=()=>{hidePageBehindFullscreen(box,true);if(practiceFullscreen===box&&!box.inert&&box.requestFullscreen)void box.requestFullscreen().then(()=>{box.dataset.native='true';}).catch(()=>{});};
  // Opened by itself with the Now Playing page: over the window, fading in (nothing was pressed to
  // grow out of, and the browser's fullscreen asks for a click).
- if(options.auto===true){if(playerFeedbackEnabled())box.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'});return;}
+ if(options.auto===true){if(playerFeedbackEnabled())box.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'}).finished.then(()=>hidePageBehindFullscreen(box,true),()=>{});else hidePageBehindFullscreen(box,true);return;}
  const opener=document.querySelector('#ytmls-more > summary');
  const morph=opener?.getClientRects().length&&typeof glassMorph==='function'?glassMorph(box,opener):null;
  if(morph){box.openedFrom=opener;morph.finished.then(goFullscreen,()=>{});}else goFullscreen();

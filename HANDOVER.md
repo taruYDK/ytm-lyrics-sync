@@ -161,6 +161,7 @@ YTM-Immersion（Chrome ウェブストアの別の拡張機能）のように、
 - 「いつもの再生画面へ」：自動で開いたときだけ上のグループに出る。全画面だけ閉じて、再生画面は残す（`box.dataset.auto = 'false'` にしてから閉じる）。Esc・閉じるボタンは再生画面も閉じる。
 - 閉じるボタンは Liquid Glass が常に表示していた（`liquid-glass.css` の opacity 1 !important）ので、上のグループと一緒に出し入れするよう上書き。
 - 再生画面の開閉は仮の画面にないので、自動で開く動きは実機で確認する。
+- 軽量化①：全画面歌詞を開いている間、`<body>` の全画面以外を `content-visibility: hidden`（`html.ytmls-full-open`、`practice.js` の `hidePageBehindFullscreen`）。開き終わってから付け（育つ動き・フェードの間は後ろが見えるため）、閉じ始めにすぐ外す。閉じたら歌詞タブの位置を合わせ直す（`scheduleTrackingRealignment`）。YTM-Immersion（MIT、github.com/naikaku1/YTM_Immersion）が同じ考え方で 8〜15% 軽くしたとコードに書いていた（仕組みだけ参考、コードは使っていない）。残りの候補：②背景のぼかしを曲ごとに 1 回だけ作り動かさない、③すりガラスをやめる、④歌詞の行のぼかしをやめる（見た目が変わるので「全画面を軽くする」設定にする案）。
 
 ## 残りのタスク
 
