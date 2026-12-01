@@ -549,8 +549,48 @@ ytmusic-player-page .ytmls-comments-hidden { display: none !important; }
 }
 /* Still for a few seconds (fullscreen-now.js): the controls and the pointer fade away, the artwork,
    title and lyrics stay. */
-#ytmls-fullscreen.ytmls-full-mac :is(.ytmls-full-size, .ytmls-full-progress, .ytmls-full-transport, .ytmls-full-volume) { transition: opacity .5s ease; }
-#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle :is(.ytmls-full-size, .ytmls-full-progress, .ytmls-full-transport, .ytmls-full-volume) { opacity: 0; pointer-events: none; transition-duration: .9s; }
+/* Each group comes out from the side the mouse goes to (fullscreen-now.js): ytmls-full-show-top /
+   -bottom / -right on the box. Hidden ones still take the pointer, so going to one brings it out. */
+#ytmls-fullscreen.ytmls-full-mac :is(.ytmls-full-size, .ytmls-full-progress, .ytmls-full-transport, .ytmls-full-volume) { transition: opacity .35s ease, translate .45s cubic-bezier(.2, .9, .3, 1); }
+#ytmls-fullscreen.ytmls-full-mac:not(.ytmls-full-show-top) .ytmls-full-size { opacity: 0; translate: 0 -12px; transition-duration: .7s; }
+#ytmls-fullscreen.ytmls-full-mac.ytmls-full-show-top .ytmls-full-close { opacity: 1; pointer-events: auto; }
+/* The close button too (Liquid Glass shows it always, liquid-glass.css): out with the top group. */
+#ytmls-fullscreen.ytmls-full-mac:not(.ytmls-full-show-top):not(.ytmls-full-intro) .ytmls-full-corner:not(:hover):not(:focus-within) .ytmls-full-close { opacity: 0 !important; transition: opacity .7s ease !important; }
+#ytmls-fullscreen.ytmls-full-mac:not(.ytmls-full-show-bottom) :is(.ytmls-full-progress, .ytmls-full-transport, .ytmls-full-volume) { opacity: 0; translate: 0 10px; transition-duration: .7s; }
+.ytmls-full-info {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  right: 22px;
+  box-sizing: border-box;
+  width: min(300px, 32vw);
+  max-height: 72vh;
+  overflow: auto;
+  padding: 18px 16px;
+  border-radius: 18px;
+  background: rgb(28 28 32 / .62);
+  -webkit-backdrop-filter: blur(30px) saturate(160%);
+  backdrop-filter: blur(30px) saturate(160%);
+  box-shadow: 0 0 0 .5px rgb(255 255 255 / .16), 0 20px 50px rgb(0 0 0 / .4);
+  color: #fff;
+  opacity: 0;
+  translate: calc(100% + 40px) -50%;
+  transition: translate .45s cubic-bezier(.2, .9, .3, 1), opacity .3s ease;
+}
+#ytmls-fullscreen:not(.ytmls-full-show-right) .ytmls-full-info { pointer-events: none; }
+#ytmls-fullscreen.ytmls-full-show-right .ytmls-full-info { opacity: 1; translate: 0 -50%; }
+.ytmls-full-info h2 { margin: 0 0 10px; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: rgb(255 255 255 / .5); }
+.ytmls-full-info h2:not(:first-child) { margin-top: 18px; }
+.ytmls-full-info-song { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.ytmls-full-info-art { flex: none; width: 40px; height: 40px; border-radius: 6px; overflow: hidden; background: rgb(255 255 255 / .1); }
+.ytmls-full-info-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ytmls-full-info-words { display: flex; flex-direction: column; min-width: 0; }
+.ytmls-full-info-words > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ytmls-full-info-words b { font-size: 13px; font-weight: 600; }
+.ytmls-full-info-words span { font-size: 12px; color: rgb(255 255 255 / .6); }
+.ytmls-full-info-source, .ytmls-full-info-empty { margin: 0; font-size: 13px; color: rgb(255 255 255 / .8); }
+@media (prefers-reduced-motion: reduce) { .ytmls-full-info, #ytmls-fullscreen.ytmls-full-mac :is(.ytmls-full-size, .ytmls-full-progress, .ytmls-full-transport, .ytmls-full-volume) { transition: opacity .2s ease; translate: none !important; } }
+html.ytmls-lyrics-motion-lightweight .ytmls-full-info { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(28 28 32 / .96); }
 #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle, #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle * { cursor: none !important; }
 #ytmls-fullscreen.ytmls-full-mac > .ytmls-full-list { grid-column: 2; grid-row: 1; height: 100%; box-sizing: border-box; padding: 22vh 0; }
 .ytmls-full-now {

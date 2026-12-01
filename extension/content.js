@@ -233,6 +233,7 @@ function readingTokensToRomaji(tokens) {
     wordTrackingStyle: "smooth", // 単語ハイライト: smooth | silky
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
+    autoImmersive: false, // 再生画面を開いたら全画面歌詞にする（テスト版）
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
     focusFade: true,
     autoLyricsOnIdle: true, // 「次のコンテンツ」表示後、無操作なら歌詞タブへ移動
@@ -759,6 +760,7 @@ function perfProbeFramesText() {
           wordTrackingStyle: "smooth",
           wordGlow: true,
           prefetchNextLyrics: true,
+          autoImmersive: false,
           focusFade: true,
           autoLyricsOnIdle: true,
           providerOrder: DEFAULT_PROVIDER_ORDER,
@@ -780,6 +782,7 @@ function perfProbeFramesText() {
           STATE.focusFade = data.focusFade !== false;
           STATE.wordGlow = data.wordGlow !== false;
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
+          STATE.autoImmersive = data.autoImmersive === true;
           STATE.providerOrder = normalizedProviderOrder(data.providerOrder);
           STATE.providerEnabled = normalizedProviderEnabled(data.providerEnabled);
 
@@ -900,6 +903,7 @@ function perfProbeFramesText() {
         }
 
         if (changes.prefetchNextLyrics) STATE.prefetchNextLyrics = changes.prefetchNextLyrics.newValue !== false;
+        if (changes.autoImmersive) STATE.autoImmersive = changes.autoImmersive.newValue === true;
 
         if (changes.focusFade) {
           STATE.focusFade = changes.focusFade.newValue !== false;
@@ -8560,6 +8564,12 @@ function closePracticeFullscreen(animate = true) {
  cancelAnimationFrame(box.nowFrame||0); clearTimeout(box.nowTimer||0);
  const finish = () => {
   practiceFullscreen = null;
+  // Opened with the Now Playing page: close that too.
+  if (box.dataset.auto === 'true' && playerPageIsOpen()) {
+   const toggle = document.querySelector('ytmusic-player-bar .toggle-player-page-button');
+   (toggle?.querySelector('button') || toggle)?.click();
+   setTimeout(() => { if (!practiceFullscreen && playerPageIsOpen()) try { toggle?.dispatchEvent(new CustomEvent('tap', {bubbles: true, cancelable: true, composed: true})); } catch (_) {} }, 600);
+  }
   const exiting = document.fullscreenElement === box ? document.exitFullscreen() : Promise.resolve();
   box.remove();
   void exiting.catch(() => {}).finally(() => {
@@ -8595,9 +8605,9 @@ function paintPracticeBackground(box) {
  ctx.clearRect(0,0,96,96);ctx.filter='blur(5px) saturate(1.2) brightness(.55)';
  ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,-12,-12,120,120);ctx.filter='none';
 }
-function openPracticeFullscreen() {
+function openPracticeFullscreen(options = {}) {
  if (!STATE.enabled || !STATE.lines.length || practiceFullscreen) return;
- const box=document.createElement('div');box.id='ytmls-fullscreen';box.setAttribute('role','dialog');box.setAttribute('aria-label','全画面歌詞');box.setAttribute('aria-modal','true');
+ const box=document.createElement('div');if(options.auto===true)box.dataset.auto='true';box.id='ytmls-fullscreen';box.setAttribute('role','dialog');box.setAttribute('aria-label','全画面歌詞');box.setAttribute('aria-modal','true');
  const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;canvas.className='ytmls-full-backdrop';box.append(canvas);
  const haze=document.createElement('div');haze.className='music-glass-aurora ytmls-full-aurora';haze.setAttribute('aria-hidden','true');box.append(haze);
  const corner=document.createElement('div');corner.className='ytmls-full-corner';box.append(corner);const close=practiceButton(corner,'全画面を閉じる',closePracticeFullscreen);close.className='ytmls-full-close';box.classList.add('ytmls-full-intro');box.closeTimer=setTimeout(()=>{if(practiceFullscreen===box)box.classList.remove('ytmls-full-intro');},3000);
@@ -8662,6 +8672,9 @@ function openPracticeFullscreen() {
  // Grow out of the "その他" button it was opened from, then go browser-fullscreen: in browser
  // fullscreen the page behind is hidden, so the button would grow over black.
  const goFullscreen=()=>{if(practiceFullscreen===box&&!box.inert&&box.requestFullscreen)void box.requestFullscreen().then(()=>{box.dataset.native='true';}).catch(()=>{});};
+ // Opened by itself with the Now Playing page: over the window, fading in (nothing was pressed to
+ // grow out of, and the browser's fullscreen asks for a click).
+ if(options.auto===true){if(playerFeedbackEnabled())box.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'});return;}
  const opener=document.querySelector('#ytmls-more > summary');
  const morph=opener?.getClientRects().length&&typeof glassMorph==='function'?glassMorph(box,opener):null;
  if(morph){box.openedFrom=opener;morph.finished.then(goFullscreen,()=>{});}else goFullscreen();
@@ -8733,7 +8746,30 @@ function ensurePracticeControls() {
  for(const button of group.querySelectorAll(':scope > button'))button.disabled=!available;
 }
 function practiceTick() {
- reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();refreshPracticeFullscreen();
+ reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();maybeAutoImmersive();refreshPracticeFullscreen();
+}
+// ---------- 再生画面を開いたら全画面歌詞にする (test, off by default) ----------
+// When YouTube Music's Now Playing page opens and the song has lyrics, the fullscreen lyrics open
+// over the window (not the browser's fullscreen: no pop-up from the browser, the window stays a
+// window). Closing them closes the Now Playing page too, back to where the person was.
+const autoImmersive = {wasOpen: false, pendingSince: 0};
+function playerPageIsOpen() {
+ const layout = document.querySelector('ytmusic-app-layout');
+ return Boolean(layout?.hasAttribute('player-page-open') && !layout.hasAttribute('player-fullscreened'));
+}
+function maybeAutoImmersive() {
+ const open = playerPageIsOpen();
+ if (open && !autoImmersive.wasOpen) autoImmersive.pendingSince = performance.now();
+ if (!open) autoImmersive.pendingSince = 0;
+ autoImmersive.wasOpen = open;
+ if (!autoImmersive.pendingSince || STATE.autoImmersive !== true || !STATE.enabled) return;
+ // The lyrics can still be coming: wait for them a few seconds, then leave the page as it is.
+ if (performance.now() - autoImmersive.pendingSince > 6000) { autoImmersive.pendingSince = 0; return; }
+ if (practiceFullscreen) { autoImmersive.pendingSince = 0; return; }
+ const id = getAuthoritativeVideoId();
+ if (!STATE.lines.length || (STATE.displayedVideoId && id && STATE.displayedVideoId !== id)) return;
+ autoImmersive.pendingSince = 0;
+ openPracticeFullscreen({auto: true});
 }
 
 // Feature: fullscreen-now.js
@@ -8824,18 +8860,51 @@ function buildFullscreenNowPlaying(box) {
  now.append(progress, transport);
  const volume = fullscreenNowControls()?.createVolumeControl?.('ytmls-full-volume');
  if (volume) now.append(volume);
- // Like the Mac's full screen player: the controls (and the pointer) fade away after a few still
- // seconds and come back as soon as the mouse moves or a key is pressed. Not while one is in use.
- let idleTimer = 0;
- const wake = () => {
+ // The controls come out from the side the mouse goes to, and go again a few seconds after it
+ // leaves: top edge → close, text size and alignment; bottom edge (or over the controls) →
+ // position, playback and volume; right edge → the next songs and where the lyrics are from. In the
+ // middle of the screen nothing comes out, so the lyrics stay alone. A key brings out everything.
+ // Hidden controls still take the pointer: going to where one is brings it out.
+ const info = document.createElement('aside');
+ info.className = 'ytmls-full-info';
+ info.setAttribute('aria-label', '曲の情報');
+ box.append(info);
+ const sides = ['top', 'bottom', 'right'];
+ const timers = {};
+ let cursorTimer = 0;
+ const holding = side => seeking && side === 'bottom' || box.matches(`:has(${{top: '.ytmls-full-size:hover, .ytmls-full-corner:hover', bottom: '.ytmls-full-now:hover', right: '.ytmls-full-info:hover'}[side]})`) || box.matches(':has(:focus-visible)');
+ const show = side => {
+  if (side === 'right' && !box.classList.contains('ytmls-full-show-right')) updateFullscreenInfo(box);
+  box.classList.add(`ytmls-full-show-${side}`);
+  clearTimeout(timers[side]);
+  const hide = () => { if (practiceFullscreen !== box) return; if (holding(side)) { timers[side] = setTimeout(hide, 1200); return; } box.classList.remove(`ytmls-full-show-${side}`); };
+  timers[side] = setTimeout(hide, 2600);
+ };
+ const sidesAt = event => {
+  const w = box.clientWidth || innerWidth, h = box.clientHeight || innerHeight;
+  const x = event.clientX, y = event.clientY, target = event.target;
+  const found = [];
+  if (y < h * .14 || target?.closest?.('.ytmls-full-size, .ytmls-full-corner')) found.push('top');
+  if (y > h * .8 || target?.closest?.('.ytmls-full-progress, .ytmls-full-transport, .ytmls-full-volume')) found.push('bottom');
+  if (x > w * .86 || target?.closest?.('.ytmls-full-info')) found.push('right');
+  return found;
+ };
+ const wake = event => {
   box.classList.remove('ytmls-full-idle');
-  clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => {
-   if (practiceFullscreen !== box || seeking || box.matches(':has(.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible)')) { wake(); return; }
+  const pointer = event && (event.type === 'pointermove' || event.type === 'pointerdown') && Number.isFinite(event.clientX);
+  // Scrolling the lyrics brings out nothing; a key brings out everything.
+  (pointer ? sidesAt(event) : event?.type === 'wheel' ? [] : sides).forEach(show);
+  // The pointer itself hides after a few still seconds, as before.
+  clearTimeout(cursorTimer);
+  const rest = () => {
+   if (practiceFullscreen !== box) return;
+   if (seeking || sides.some(side => box.classList.contains(`ytmls-full-show-${side}`))) { cursorTimer = setTimeout(rest, 1000); return; }
    box.classList.add('ytmls-full-idle');
-  }, 3000);
+  };
+  cursorTimer = setTimeout(rest, 3000);
  };
  for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) box.addEventListener(type, wake, {passive: true});
+ // Out at first for a moment, so it is clear what there is.
  wake();
  updateFullscreenNowPlaying(box);
  const loop = () => {
@@ -8845,6 +8914,36 @@ function buildFullscreenNowPlaying(box) {
   box.nowTimer = setTimeout(() => { box.nowFrame = requestAnimationFrame(loop); }, 200);
  };
  box.nowFrame = requestAnimationFrame(loop);
+}
+// The right-hand panel: the next few songs of the queue (次に再生) and the lyrics' source.
+function updateFullscreenInfo(box) {
+ const info = box.querySelector('.ytmls-full-info');
+ if (!info) return;
+ const text = (el, selector) => String(el?.querySelector(selector)?.textContent || '').replace(/\s+/g, ' ').trim();
+ const items = [...document.querySelectorAll('ytmusic-player-queue-item')];
+ const title = STATE.lastDisplayedTitle || '';
+ const marked = items.filter(item => item.hasAttribute('selected'));
+ const current = marked.find(item => title && text(item, '.song-title') === title) || marked[0];
+ const next = current ? items.slice(items.indexOf(current) + 1).filter(item => text(item, '.song-title')).slice(0, 4) : [];
+ const heading = (label) => { const h = document.createElement('h2'); h.textContent = label; return h; };
+ const parts = [heading('次に再生')];
+ if (!next.length) { const p = document.createElement('p'); p.className = 'ytmls-full-info-empty'; p.textContent = '次の曲はありません'; parts.push(p); }
+ for (const item of next) {
+  const row = document.createElement('div'); row.className = 'ytmls-full-info-song';
+  const img = item.querySelector('img'); const src = img?.currentSrc || img?.src || '';
+  const pic = document.createElement('span'); pic.className = 'ytmls-full-info-art';
+  if (/^https:/.test(src)) { const im = document.createElement('img'); im.alt = ''; im.src = src; pic.append(im); }
+  const words = document.createElement('span'); words.className = 'ytmls-full-info-words';
+  const t = document.createElement('b'); t.textContent = text(item, '.song-title');
+  const a = document.createElement('span'); a.textContent = text(item, '.byline').split(/[•·]/)[0].trim();
+  words.append(t, a); row.append(pic, words); parts.push(row);
+ }
+ parts.push(heading('歌詞'));
+ const source = document.createElement('p'); source.className = 'ytmls-full-info-source';
+ const sync = {word: '単語ごとに同期', syllable: '音節ごとに同期', line: '行ごとに同期'}[STATE.syncLevel] || '同期なし';
+ source.textContent = `${STATE.source || '歌詞'} ・ ${sync}`;
+ parts.push(source);
+ info.replaceChildren(...parts);
 }
 function updateFullscreenNowPlaying(box) {
  const progress = box.querySelector('.ytmls-full-progress');

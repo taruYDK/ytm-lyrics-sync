@@ -220,6 +220,12 @@ function closePracticeFullscreen(animate = true) {
  cancelAnimationFrame(box.nowFrame||0); clearTimeout(box.nowTimer||0);
  const finish = () => {
   practiceFullscreen = null;
+  // Opened with the Now Playing page: close that too.
+  if (box.dataset.auto === 'true' && playerPageIsOpen()) {
+   const toggle = document.querySelector('ytmusic-player-bar .toggle-player-page-button');
+   (toggle?.querySelector('button') || toggle)?.click();
+   setTimeout(() => { if (!practiceFullscreen && playerPageIsOpen()) try { toggle?.dispatchEvent(new CustomEvent('tap', {bubbles: true, cancelable: true, composed: true})); } catch (_) {} }, 600);
+  }
   const exiting = document.fullscreenElement === box ? document.exitFullscreen() : Promise.resolve();
   box.remove();
   void exiting.catch(() => {}).finally(() => {
@@ -255,9 +261,9 @@ function paintPracticeBackground(box) {
  ctx.clearRect(0,0,96,96);ctx.filter='blur(5px) saturate(1.2) brightness(.55)';
  ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,-12,-12,120,120);ctx.filter='none';
 }
-function openPracticeFullscreen() {
+function openPracticeFullscreen(options = {}) {
  if (!STATE.enabled || !STATE.lines.length || practiceFullscreen) return;
- const box=document.createElement('div');box.id='ytmls-fullscreen';box.setAttribute('role','dialog');box.setAttribute('aria-label','全画面歌詞');box.setAttribute('aria-modal','true');
+ const box=document.createElement('div');if(options.auto===true)box.dataset.auto='true';box.id='ytmls-fullscreen';box.setAttribute('role','dialog');box.setAttribute('aria-label','全画面歌詞');box.setAttribute('aria-modal','true');
  const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;canvas.className='ytmls-full-backdrop';box.append(canvas);
  const haze=document.createElement('div');haze.className='music-glass-aurora ytmls-full-aurora';haze.setAttribute('aria-hidden','true');box.append(haze);
  const corner=document.createElement('div');corner.className='ytmls-full-corner';box.append(corner);const close=practiceButton(corner,'全画面を閉じる',closePracticeFullscreen);close.className='ytmls-full-close';box.classList.add('ytmls-full-intro');box.closeTimer=setTimeout(()=>{if(practiceFullscreen===box)box.classList.remove('ytmls-full-intro');},3000);
@@ -322,6 +328,9 @@ function openPracticeFullscreen() {
  // Grow out of the "その他" button it was opened from, then go browser-fullscreen: in browser
  // fullscreen the page behind is hidden, so the button would grow over black.
  const goFullscreen=()=>{if(practiceFullscreen===box&&!box.inert&&box.requestFullscreen)void box.requestFullscreen().then(()=>{box.dataset.native='true';}).catch(()=>{});};
+ // Opened by itself with the Now Playing page: over the window, fading in (nothing was pressed to
+ // grow out of, and the browser's fullscreen asks for a click).
+ if(options.auto===true){if(playerFeedbackEnabled())box.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'});return;}
  const opener=document.querySelector('#ytmls-more > summary');
  const morph=opener?.getClientRects().length&&typeof glassMorph==='function'?glassMorph(box,opener):null;
  if(morph){box.openedFrom=opener;morph.finished.then(goFullscreen,()=>{});}else goFullscreen();
@@ -393,5 +402,28 @@ function ensurePracticeControls() {
  for(const button of group.querySelectorAll(':scope > button'))button.disabled=!available;
 }
 function practiceTick() {
- reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();refreshPracticeFullscreen();
+ reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();maybeAutoImmersive();refreshPracticeFullscreen();
+}
+// ---------- 再生画面を開いたら全画面歌詞にする (test, off by default) ----------
+// When YouTube Music's Now Playing page opens and the song has lyrics, the fullscreen lyrics open
+// over the window (not the browser's fullscreen: no pop-up from the browser, the window stays a
+// window). Closing them closes the Now Playing page too, back to where the person was.
+const autoImmersive = {wasOpen: false, pendingSince: 0};
+function playerPageIsOpen() {
+ const layout = document.querySelector('ytmusic-app-layout');
+ return Boolean(layout?.hasAttribute('player-page-open') && !layout.hasAttribute('player-fullscreened'));
+}
+function maybeAutoImmersive() {
+ const open = playerPageIsOpen();
+ if (open && !autoImmersive.wasOpen) autoImmersive.pendingSince = performance.now();
+ if (!open) autoImmersive.pendingSince = 0;
+ autoImmersive.wasOpen = open;
+ if (!autoImmersive.pendingSince || STATE.autoImmersive !== true || !STATE.enabled) return;
+ // The lyrics can still be coming: wait for them a few seconds, then leave the page as it is.
+ if (performance.now() - autoImmersive.pendingSince > 6000) { autoImmersive.pendingSince = 0; return; }
+ if (practiceFullscreen) { autoImmersive.pendingSince = 0; return; }
+ const id = getAuthoritativeVideoId();
+ if (!STATE.lines.length || (STATE.displayedVideoId && id && STATE.displayedVideoId !== id)) return;
+ autoImmersive.pendingSince = 0;
+ openPracticeFullscreen({auto: true});
 }
