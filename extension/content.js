@@ -7024,7 +7024,9 @@ function perfProbeFramesText() {
     // title is still recorded when they are shown: only when it cannot be the previous song's (a new
     // id with the last song's title is the mix these waits are for). The entry is only looked up
     // here, not parsed (this runs on every tick).
-    const titleMayBeStale = Boolean(STATE.lastDisplayedTitle && titlesLikelySame(info.title, STATE.lastDisplayedTitle));
+    // A song with the same title by someone else (a cover next in the queue) is not the stale case.
+    const sameArtist = (a, b) => !a || !b || String(a).toLowerCase().replace(/\s+/g, "") === String(b).toLowerCase().replace(/\s+/g, "");
+    const titleMayBeStale = Boolean(STATE.lastDisplayedTitle && titlesLikelySame(info.title, STATE.lastDisplayedTitle) && sameArtist(info.artist, STATE.lastDisplayedArtist));
     const lyricsReady = Boolean(info.videoId && !titleMayBeStale && (getLocalLyricsEntry(info.videoId) || getPinnedLyricsEntry(info.videoId))) ||
       Boolean(readyKey && (STATE.lyricsCache.has(readyKey) ||
       (typeof peekPrefetchedLyrics === "function" && peekPrefetchedLyrics(info.videoId, readyInfo.title))));
