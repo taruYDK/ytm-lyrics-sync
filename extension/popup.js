@@ -6,6 +6,7 @@ const autoLyricsOnIdleToggle = document.getElementById("autoLyricsOnIdleToggle")
 const wordTrackingStyleSelect = document.getElementById("wordTrackingStyleSelect");
 const wordGlowToggle = document.getElementById("wordGlowToggle");
 const autoImmersiveToggle = document.getElementById("autoImmersiveToggle");
+const lyricsFocusModeToggle = document.getElementById("lyricsFocusModeToggle");
 const prefetchNextLyricsToggle = document.getElementById("prefetchNextLyricsToggle");
 const trackingPosition = document.getElementById("trackingPosition");
 const manualScrollReturnMs = document.getElementById("manualScrollReturnMs");
@@ -220,6 +221,7 @@ chrome.storage.sync.get(
     wordTrackingStyle: "smooth",
     wordGlow: true,
     autoImmersive: false,
+    lyricsFocusMode: true,
     prefetchNextLyrics: true,
     providerOrder: DEFAULT_PROVIDER_ORDER,
     providerEnabled: currentProviderEnabled,
@@ -237,6 +239,7 @@ chrome.storage.sync.get(
     autoLyricsOnIdleToggle.checked = data.autoLyricsOnIdle !== false;
     wordGlowToggle.checked = data.wordGlow !== false;
     autoImmersiveToggle.checked = data.autoImmersive === true;
+    lyricsFocusModeToggle.checked = data.lyricsFocusMode !== false;
     prefetchNextLyricsToggle.checked = data.prefetchNextLyrics !== false;
 
     selectRestoredValue(fontSizeSelect, data.fontSize, 32, 10, 100, value => `${value}px`);
@@ -261,6 +264,7 @@ autoLyricsOnIdleToggle.addEventListener("change", () => chrome.storage.sync.set(
 wordTrackingStyleSelect.addEventListener("change", () => chrome.storage.sync.set({ wordTrackingStyle: wordTrackingStyleSelect.value }));
 wordGlowToggle.addEventListener("change", () => chrome.storage.sync.set({ wordGlow: wordGlowToggle.checked }));
 autoImmersiveToggle.addEventListener("change", () => chrome.storage.sync.set({ autoImmersive: autoImmersiveToggle.checked }));
+lyricsFocusModeToggle.addEventListener("change", () => chrome.storage.sync.set({ lyricsFocusMode: lyricsFocusModeToggle.checked }));
 prefetchNextLyricsToggle.addEventListener("change", () => chrome.storage.sync.set({ prefetchNextLyrics: prefetchNextLyricsToggle.checked }));
 
 const userDataKeys = ["ytmlsTrackTimingOffsetsV174", "ytmlsManualSearchOverridesV190", "ytmlsLyricsEditsV199", "ytmlsPinnedLyricsV200", "ytmlsLocalLyricsV200", "ytmlsManualReadingsV256", "ytmlsTrackDisplayV280", "ytmlsBookmarksV310"];

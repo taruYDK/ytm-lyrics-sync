@@ -233,6 +233,7 @@ function readingTokensToRomaji(tokens) {
     wordTrackingStyle: "smooth", // 単語ハイライト: smooth | silky
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
+    lyricsFocusMode: true, // 歌詞を見ている間は上のタブとボタンを隠す
     autoImmersive: false, // 再生画面を開いたら全画面歌詞にする（テスト版）
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
     focusFade: true,
@@ -760,6 +761,7 @@ function perfProbeFramesText() {
           wordTrackingStyle: "smooth",
           wordGlow: true,
           prefetchNextLyrics: true,
+          lyricsFocusMode: true,
           autoImmersive: false,
           focusFade: true,
           autoLyricsOnIdle: true,
@@ -782,6 +784,7 @@ function perfProbeFramesText() {
           STATE.focusFade = data.focusFade !== false;
           STATE.wordGlow = data.wordGlow !== false;
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
+          STATE.lyricsFocusMode = data.lyricsFocusMode !== false;
           STATE.autoImmersive = data.autoImmersive === true;
           STATE.providerOrder = normalizedProviderOrder(data.providerOrder);
           STATE.providerEnabled = normalizedProviderEnabled(data.providerEnabled);
@@ -903,6 +906,7 @@ function perfProbeFramesText() {
         }
 
         if (changes.prefetchNextLyrics) STATE.prefetchNextLyrics = changes.prefetchNextLyrics.newValue !== false;
+        if (changes.lyricsFocusMode) { STATE.lyricsFocusMode = changes.lyricsFocusMode.newValue !== false; applySettings(); }
         if (changes.autoImmersive) STATE.autoImmersive = changes.autoImmersive.newValue === true;
 
         if (changes.focusFade) {
@@ -3205,6 +3209,10 @@ function perfProbeFramesText() {
     // all the attribute on <html>, which many style rules depend on) made the browser recheck the
     // styles of the whole page each time — tens of milliseconds on a big YouTube Music page.
     const setStyle = (el, prop, value) => { if (el && el.style[prop] !== value) el.style[prop] = value; };
+    // Lyrics focus: while the lyrics tab is shown, its tab bar and the row above the lyrics (source,
+    // 歌詞候補, その他) step back until the mouse goes up to them (apple-shell.css).
+    const focus = STATE.lyricsFocusMode !== false && Boolean(lyricsWasVisible);
+    if (document.documentElement.classList.contains("ytmls-lyrics-focus") !== focus) document.documentElement.classList.toggle("ytmls-lyrics-focus", focus);
     const setData = (el, key, value) => { if (el && el.dataset[key] !== value) el.dataset[key] = value; };
     setStyle(listEl, "fontSize", STATE.fontSize + "px");
     if (panelEl) {

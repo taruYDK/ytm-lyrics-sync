@@ -1413,3 +1413,19 @@ html.ytmls-am :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-r
 /* The fullscreen lyrics cover the window (practice.js, hidePageBehindFullscreen): everything else in
    the page is not drawn meanwhile. The parts and their data stay where they are. */
 html.ytmls-full-open body > :not(#ytmls-fullscreen) { content-visibility: hidden !important; }
+
+/* Lyrics focus (lyrics-panel.js, applySettings: html.ytmls-lyrics-focus while the lyrics tab is shown
+   and the setting is on): in the Now Playing page the tab bar and the row above the lyrics (source,
+   歌詞候補, その他) fade away, and come back while the mouse is over them (they keep their place, so
+   going up to them brings them back and the lyrics do not move), while a menu or pane is open, or
+   while the keyboard is on them. */
+html.ytmls-am.ytmls-lyrics-focus ytmusic-player-page #side-panel :is(tp-yt-paper-tabs, #ytmls-status, #ytmls-tools) {
+  opacity: 0;
+  transition: opacity .5s ease .5s;
+}
+html.ytmls-am.ytmls-lyrics-focus ytmusic-player-page #side-panel:is(:has(tp-yt-paper-tabs:hover, #ytmls-status:hover, #ytmls-tools:hover, #ytmls-tools :focus-visible, tp-yt-paper-tabs :focus-visible, #ytmls-more[open], #ytmls-tools-pane:not([hidden]))) :is(tp-yt-paper-tabs, #ytmls-status, #ytmls-tools),
+html.ytmls-am.ytmls-lyrics-focus.ytmls-lyrics-menu-open ytmusic-player-page #side-panel :is(tp-yt-paper-tabs, #ytmls-status, #ytmls-tools) {
+  opacity: 1;
+  transition: opacity .2s ease;
+}
+@media (prefers-reduced-motion: reduce) { html.ytmls-am.ytmls-lyrics-focus ytmusic-player-page #side-panel :is(tp-yt-paper-tabs, #ytmls-status, #ytmls-tools) { transition: none; } }

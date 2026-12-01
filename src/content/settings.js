@@ -17,6 +17,7 @@
           wordTrackingStyle: "smooth",
           wordGlow: true,
           prefetchNextLyrics: true,
+          lyricsFocusMode: true,
           autoImmersive: false,
           focusFade: true,
           autoLyricsOnIdle: true,
@@ -39,6 +40,7 @@
           STATE.focusFade = data.focusFade !== false;
           STATE.wordGlow = data.wordGlow !== false;
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
+          STATE.lyricsFocusMode = data.lyricsFocusMode !== false;
           STATE.autoImmersive = data.autoImmersive === true;
           STATE.providerOrder = normalizedProviderOrder(data.providerOrder);
           STATE.providerEnabled = normalizedProviderEnabled(data.providerEnabled);
@@ -160,6 +162,7 @@
         }
 
         if (changes.prefetchNextLyrics) STATE.prefetchNextLyrics = changes.prefetchNextLyrics.newValue !== false;
+        if (changes.lyricsFocusMode) { STATE.lyricsFocusMode = changes.lyricsFocusMode.newValue !== false; applySettings(); }
         if (changes.autoImmersive) STATE.autoImmersive = changes.autoImmersive.newValue === true;
 
         if (changes.focusFade) {

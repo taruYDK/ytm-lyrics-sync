@@ -20,6 +20,7 @@ const SYNC_KEYS = [
   "wordGlow",
   "prefetchNextLyrics",
   "autoImmersive",
+  "lyricsFocusMode",
   "providerOrder",
   "providerEnabled",
   "uiVersion",

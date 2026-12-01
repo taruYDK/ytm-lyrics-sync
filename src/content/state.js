@@ -9,6 +9,7 @@
     wordTrackingStyle: "smooth", // 単語ハイライト: smooth | silky
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
+    lyricsFocusMode: true, // 歌詞を見ている間は上のタブとボタンを隠す
     autoImmersive: false, // 再生画面を開いたら全画面歌詞にする（テスト版）
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
     focusFade: true,
