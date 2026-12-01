@@ -8860,19 +8860,19 @@ function buildFullscreenNowPlaying(box) {
  now.append(progress, transport);
  const volume = fullscreenNowControls()?.createVolumeControl?.('ytmls-full-volume');
  if (volume) now.append(volume);
- // The controls come out from the side the mouse goes to, and go again a few seconds after it
- // leaves: top edge → close, text size and alignment; bottom edge (or over the controls) →
- // position, playback and volume; right edge → the next songs and where the lyrics are from. In the
- // middle of the screen nothing comes out, so the lyrics stay alone. A key brings out everything.
+ // The position, playback and volume under the artwork are always shown. The rest comes out from
+ // the side the mouse goes to, and goes again a few seconds after it leaves: top edge → close, text
+ // size and alignment; right edge → the next songs and where the lyrics are from. In the middle of
+ // the screen nothing comes out. A key brings out everything.
  // Hidden controls still take the pointer: going to where one is brings it out.
  const info = document.createElement('aside');
  info.className = 'ytmls-full-info';
  info.setAttribute('aria-label', '曲の情報');
  box.append(info);
- const sides = ['top', 'bottom', 'right'];
+ const sides = ['top', 'right'];
  const timers = {};
  let cursorTimer = 0;
- const holding = side => seeking && side === 'bottom' || box.matches(`:has(${{top: '.ytmls-full-size:hover, .ytmls-full-corner:hover', bottom: '.ytmls-full-now:hover', right: '.ytmls-full-info:hover'}[side]})`) || box.matches(':has(:focus-visible)');
+ const holding = side => box.matches(`:has(${{top: '.ytmls-full-size:hover, .ytmls-full-corner:hover', right: '.ytmls-full-info:hover'}[side]})`) || box.matches(':has(:focus-visible)');
  const show = side => {
   if (side === 'right' && !box.classList.contains('ytmls-full-show-right')) updateFullscreenInfo(box);
   box.classList.add(`ytmls-full-show-${side}`);
@@ -8885,7 +8885,6 @@ function buildFullscreenNowPlaying(box) {
   const x = event.clientX, y = event.clientY, target = event.target;
   const found = [];
   if (y < h * .14 || target?.closest?.('.ytmls-full-size, .ytmls-full-corner')) found.push('top');
-  if (y > h * .8 || target?.closest?.('.ytmls-full-progress, .ytmls-full-transport, .ytmls-full-volume')) found.push('bottom');
   if (x > w * .86 || target?.closest?.('.ytmls-full-info')) found.push('right');
   return found;
  };

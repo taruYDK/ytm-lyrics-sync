@@ -549,14 +549,14 @@ ytmusic-player-page .ytmls-comments-hidden { display: none !important; }
 }
 /* Still for a few seconds (fullscreen-now.js): the controls and the pointer fade away, the artwork,
    title and lyrics stay. */
-/* Each group comes out from the side the mouse goes to (fullscreen-now.js): ytmls-full-show-top /
-   -bottom / -right on the box. Hidden ones still take the pointer, so going to one brings it out. */
+/* The position, playback and volume under the artwork are always there. The other groups come out
+   from the side the mouse goes to (fullscreen-now.js): ytmls-full-show-top / -right on the box.
+   Hidden ones still take the pointer, so going to one brings it out. */
 #ytmls-fullscreen.ytmls-full-mac :is(.ytmls-full-size, .ytmls-full-progress, .ytmls-full-transport, .ytmls-full-volume) { transition: opacity .35s ease, translate .45s cubic-bezier(.2, .9, .3, 1); }
 #ytmls-fullscreen.ytmls-full-mac:not(.ytmls-full-show-top) .ytmls-full-size { opacity: 0; translate: 0 -12px; transition-duration: .7s; }
 #ytmls-fullscreen.ytmls-full-mac.ytmls-full-show-top .ytmls-full-close { opacity: 1; pointer-events: auto; }
 /* The close button too (Liquid Glass shows it always, liquid-glass.css): out with the top group. */
 #ytmls-fullscreen.ytmls-full-mac:not(.ytmls-full-show-top):not(.ytmls-full-intro) .ytmls-full-corner:not(:hover):not(:focus-within) .ytmls-full-close { opacity: 0 !important; transition: opacity .7s ease !important; }
-#ytmls-fullscreen.ytmls-full-mac:not(.ytmls-full-show-bottom) :is(.ytmls-full-progress, .ytmls-full-transport, .ytmls-full-volume) { opacity: 0; translate: 0 10px; transition-duration: .7s; }
 .ytmls-full-info {
   position: absolute;
   z-index: 3;
