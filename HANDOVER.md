@@ -187,6 +187,9 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 ## マウスを乗せたときの説明（ツールチップ）をなくした（v3.5.0 に含めた・2026-12-01）
 利用者の要望。拡張機能のボタンなどに付けていた `title`（ブラウザーが出す説明の吹き出し、例「歌詞（Shift+Ctrl+L）」）を全部やめた。画面読み上げ用に、文字のないボタンは `aria-label`、文字のあるボタンの補足は `aria-description` に移した（apple-shell.js・lyrics-panel.js・timing-offset.js・readings.js・side-lyrics.js・fullscreen-now.js など）。拡張機能独自の小さな表示（音量の数字・シーク先の時間、`.ytmls-am-tip`）は残す。YouTube Music 自身の部品（隠れているプレーヤーバーなど）の title はそのまま。設定画面（popup）とデータ管理画面は対象外。今後も `title` で説明を出さないこと。
 
+## YouTube Music の通知の場所と自動で閉じる（v3.5.0 に含めた・2026-12-01）
+通知（`tp-yt-paper-toast`）を、左下から上の曲名部分の下・中央へ（`apple-shell.css`、`top`/`left: 50vw`、`translate: -50% 0` で中央寄せ。`transform` は通知自身の出入りの動きに使われるので触らない）。出てから 4.5 秒で閉じるボタンを押す（`apple-shell.js` の `tidyToasts`、refresh ごと。マウスが乗っている間は待つ。閉じるボタンは外側の入れ物ではなく中の `button` を押す。押して 1 秒たっても残れば `ytmls-am-toast-gone` で透明にする）。
+
 ## 残りのタスク
 
 ### 大きなアップデートで出すとき（必須）

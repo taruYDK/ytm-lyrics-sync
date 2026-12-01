@@ -1416,6 +1416,40 @@
       fallback();
     }, 260);
   }
+  // YouTube Music's own notifications ("高く評価した音楽に保存されました" and the like) close by
+  // themselves a few seconds after they appear (some stayed until closed by hand). Not while the
+  // mouse is on one. Its close button is pressed; if it does not go, it is faded out.
+  const TOAST_SECONDS = 4.5;
+  const toastSeen = new WeakMap();
+  function tidyToasts() {
+    const now = performance.now();
+    for (const toast of document.querySelectorAll('tp-yt-paper-toast')) {
+      const style = getComputedStyle(toast);
+      const shown = style.display !== 'none' && style.visibility !== 'hidden' && parseFloat(style.opacity) > .05 && toast.getClientRects().length > 0;
+      const key = (toast.textContent || '').replace(/\s+/g, ' ').trim();
+      let seen = toastSeen.get(toast);
+      if (!shown || !key) {
+        if (seen) toastSeen.delete(toast);
+        if (!shown && toast.classList.contains('ytmls-am-toast-gone')) toast.classList.remove('ytmls-am-toast-gone');
+        continue;
+      }
+      if (!seen || seen.key !== key) {
+        seen = {key, at: now, pressedAt: 0};
+        toastSeen.set(toast, seen);
+        toast.classList.remove('ytmls-am-toast-gone');
+      }
+      if (toast.matches(':hover')) { seen.at = now; continue; }
+      if (!seen.pressedAt && now - seen.at > TOAST_SECONDS * 1000) {
+        seen.pressedAt = now;
+        // The button itself, not its wrapper (a list of selectors finds the wrapper first, being
+        // earlier in the page).
+        const host = toast.querySelector('#close-button, #dismiss-button, [aria-label="閉じる"], [aria-label="Close"], yt-icon-button');
+        const close = host?.matches('button') ? host : (host?.querySelector('button') || host);
+        if (close) close.click();
+        else toast.classList.add('ytmls-am-toast-gone');
+      } else if (seen.pressedAt && now - seen.pressedAt > 1000) toast.classList.add('ytmls-am-toast-gone');
+    }
+  }
   function ensureAlbumActions() {
     if (!options.album) {
       document.querySelectorAll('.ytmls-am-album-actions').forEach(box => box.remove());
@@ -1651,6 +1685,7 @@
     try { bindVideo(); } catch (error) { toolbarError = `bindVideo: ${String(error?.message || error).slice(0, 80)}`; }
     try { updateNowPlaying(); } catch (error) { toolbarError = `updateNowPlaying: ${String(error?.message || error).slice(0, 80)}`; }
     updateAmbient();
+    tidyToasts();
     ensureAlbumActions();
     watchPlayerPage();
     // Only when something it depends on changed (the page opening or closing calls it through the

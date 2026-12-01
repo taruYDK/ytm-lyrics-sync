@@ -516,6 +516,19 @@ html.ytmls-am tp-yt-paper-toast button { border-radius: 999px !important; backgr
 html.ytmls-am tp-yt-paper-toast button:hover { background: rgb(255 255 255 / .1) !important; }
 html.ytmls-am tp-yt-paper-toast :is(#close-button, .close-button, #dismiss-button, yt-icon-button, [aria-label="閉じる"]) :is(yt-icon, svg, .yt-icon-shape) { color: rgb(255 255 255 / .6) !important; fill: currentColor !important; }
 html.ytmls-lyrics-motion-lightweight.ytmls-am tp-yt-paper-toast { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(40 40 44) !important; }
+/* Where: under the toolbar's now-playing display (like the Mac), not in the bottom-left corner over
+   the artwork. `translate` centres it without touching the `transform` of its own slide-in. Closed
+   after a few seconds (apple-shell.js, tidyToasts); faded out if its close button did not take. */
+html.ytmls-am tp-yt-paper-toast {
+  top: calc(var(--ytmls-am-top, 64px) + 10px) !important;
+  bottom: auto !important;
+  left: 50vw !important; /* under the now-playing display, which is centred in the window */
+  right: auto !important;
+  margin: 0 !important;
+  translate: -50% 0;
+  max-width: min(560px, calc(100vw - 48px)) !important;
+}
+html.ytmls-am tp-yt-paper-toast.ytmls-am-toast-gone { opacity: 0 !important; pointer-events: none !important; transition: opacity .3s ease !important; }
 
 /* Lightweight mode and "reduce transparency": solid surfaces, no blur. */
 html.ytmls-lyrics-motion-lightweight #ytmls-am *,
