@@ -93,12 +93,14 @@ test('tool panes close by hand into their button, lifted over the lyrics; switch
   assert.match(panel, /dataset\.morphing === "closing" && typeof stopGlassMorph === "function"\) stopGlassMorph\(lyricsToolsPaneEl\)/, 'another pane opening stops the shrink');
 });
 
-test('fullscreen lyrics grow out of その他 before going browser-fullscreen, and shrink back after leaving it', () => {
+test('fullscreen lyrics fade in and out with opacity and transform only (no clip or blur animation)', () => {
   const practice = read('practice.js');
-  assert.match(practice, /morph\.finished\.then\(goFullscreen/, 'browser fullscreen hides the page, so it waits for the morph');
-  assert.match(practice, /else goFullscreen\(\);/, 'without motion it goes fullscreen at once');
+  const open = practice.slice(practice.indexOf('function openPracticeFullscreen'), practice.indexOf('function updatePracticeFullscreenHeader'));
   const close = practice.slice(practice.indexOf('function closePracticeFullscreen'), practice.indexOf('function paintPracticeBackground'));
-  assert.match(close, /document\.exitFullscreen\(\)[\s\S]*glassMorph\(box, opener, \{closing: true, onDone: finish\}\)/);
+  for (const part of [open, close]) {
+    assert.doesNotMatch(part, /glassMorph\(|filter:'blur|requestFullscreen/);
+    assert.match(part, /box\.animate\(\[\{opacity:[01],transform:/);
+  }
 });
 
 test('the older fade-in animations do not run on top of the morph', () => {

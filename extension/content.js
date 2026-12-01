@@ -8570,22 +8570,10 @@ function closePracticeFullscreen(animate = true) {
   });
  };
  if (animate === false || !playerFeedbackEnabled()) { finish(); return; }
- box.backgroundMotion?.cancel();
- // Shrink back into the button it was opened from (after leaving browser fullscreen, so the
- // button is where it will be on the page again).
- const opener = box.openedFrom;
- if (opener?.isConnected && typeof glassMorph === 'function') {
-  const leaving = document.fullscreenElement === box ? document.exitFullscreen().catch(() => {}) : Promise.resolve();
-  void leaving.then(() => new Promise(resolve => requestAnimationFrame(resolve))).then(() => {
-   if (!opener.isConnected || !opener.getClientRects().length) { finish(); return; }
-   glassMorph(box, opener, {closing: true, onDone: finish});
-  });
-  return;
- }
- const canvas = box.querySelector('canvas');
- const blur = getComputedStyle(canvas).filter;
- canvas.animate([{filter:blur},{filter:'blur(0px)'}], {duration:220,easing:'ease-in',fill:'forwards'});
- box.animate([{opacity:1},{opacity:0}], {duration:220,easing:'ease-in',fill:'forwards'}).finished.then(finish,finish);
+ // Fades out with a slight step back: only opacity and transform change, which the graphics card
+ // does on its own. (It shrank back into the "その他" button before, by animating the clip of a
+ // window-sized layer and the background's blur: both were drawn again for every frame.)
+ box.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.985)'}], {duration:180,easing:'ease-in',fill:'forwards'}).finished.then(finish,finish);
 }
 function paintPracticeBackground(box) {
  const canvas=box.querySelector('canvas'),ctx=canvas.getContext('2d');
@@ -8645,18 +8633,13 @@ function openPracticeFullscreen() {
  box.append(back);list.addEventListener('wheel',pause,{passive:true});list.addEventListener('touchmove',pause,{passive:true});list.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))pause();});
  box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closePracticeFullscreen();}else if(e.key==='Tab'){const buttons=[...box.querySelectorAll('button:not(:disabled)')];const first=buttons[0],last=buttons.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});
 
- if (playerFeedbackEnabled()) {
-  box.backgroundMotion = canvas.animate(
-    [{filter:'blur(0px)',opacity:0},{filter:'blur(12px)',opacity:.65}],
-    {duration:240,easing:'ease-out'});
- }
- // Grow out of the "その他" button it was opened from. It fills the browser window, not the whole
- // screen: in the browser's fullscreen, Chrome puts its own "×" at the top whenever the mouse goes
- // up there, and nothing in the page can hide it. (Browser fullscreen is still there with F11.)
- const goFullscreen=()=>{if(practiceFullscreen===box&&!box.inert)box.focus({preventScroll:true});};
- const opener=document.querySelector('#ytmls-more > summary');
- const morph=opener?.getClientRects().length&&typeof glassMorph==='function'?glassMorph(box,opener):null;
- if(morph){box.openedFrom=opener;morph.finished.then(goFullscreen,()=>{});}else goFullscreen();
+ // It fills the browser window, not the whole screen: in the browser's fullscreen, Chrome puts its
+ // own "×" at the top whenever the mouse goes up there, and nothing in the page can hide it (F11
+ // still makes the browser fullscreen). It fades in with a slight step forward: only opacity and
+ // transform change, which the graphics card does on its own (it grew out of the "その他" button
+ // before, by animating the clip of a window-sized layer and the background's blur, both drawn
+ // again for every frame).
+ if(playerFeedbackEnabled())box.animate([{opacity:0,transform:'scale(.985)'},{opacity:1,transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.3,1)'});
 }
 function updatePracticeFullscreenHeader(box) {
  // Runs on every refresh: YouTube Music often swaps the cover after the new lyrics are shown.
