@@ -8607,11 +8607,7 @@ function openPracticeFullscreen() {
  sizeControls.className = 'ytmls-full-group';
  sizeControls.setAttribute('role', 'group');
  sizeControls.setAttribute('aria-label', '歌詞の文字サイズ');
- const alignControls = document.createElement('div');
- alignControls.className = 'ytmls-full-group';
- alignControls.setAttribute('role', 'group');
- alignControls.setAttribute('aria-label', '歌詞の位置');
- toolbar.append(sizeControls, alignControls);
+ toolbar.append(sizeControls);
  box.append(toolbar);
  let scale = 100;
  const resize = delta => {
@@ -8624,24 +8620,9 @@ function openPracticeFullscreen() {
  const larger = practiceButton(sizeControls, 'A+', () => resize(10));
  smaller.setAttribute('aria-label', '歌詞の文字を小さくする');
  larger.setAttribute('aria-label', '歌詞の文字を大きくする');
- // Left or centered lyrics; the choice is shared across tabs and kept in backups.
- const setAlign = value => {
-  box.dataset.align = value;
-  alignLeft.setAttribute('aria-pressed', String(value === 'left'));
-  alignCenter.setAttribute('aria-pressed', String(value === 'center'));
- };
- const chooseAlign = value => {
-  box.alignChosen = true;
-  setAlign(value);
-  box.pendingFollow = true; syncPracticeFullscreenTracking();
-  try { chrome.storage.sync.set({fullscreenAlign:value}, () => { void chrome.runtime.lastError; }); } catch (_) {}
- };
- const alignLeft = practiceButton(alignControls, '左', () => chooseAlign('left'));
- const alignCenter = practiceButton(alignControls, '中央', () => chooseAlign('center'));
- alignLeft.setAttribute('aria-label', '歌詞を左寄せで表示');
- alignCenter.setAttribute('aria-label', '歌詞を中央寄せで表示');
- setAlign('left');
- try { chrome.storage.sync.get({fullscreenAlign:'left'}, data => { if (!chrome.runtime.lastError && practiceFullscreen === box && !box.alignChosen) setAlign(data.fullscreenAlign === 'center' ? 'center' : 'left'); }); } catch (_) {}
+ // The lyrics are left-aligned, like the Mac (the left / centre buttons were taken out; an older
+ // choice kept in storage or backups is not used).
+ box.dataset.align = 'left';
  // Header: small cover, title and artist (kept in step with the song in refreshPracticeFullscreen).
  const head=document.createElement('header');head.className='ytmls-full-head';
  const cover=document.createElement('img');cover.className='ytmls-full-cover';cover.alt='';cover.decoding='async';
