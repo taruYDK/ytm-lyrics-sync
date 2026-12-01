@@ -278,6 +278,8 @@ function openPracticeFullscreen() {
  };
  const smaller = practiceButton(sizeControls, 'A−', () => resize(-10));
  const larger = practiceButton(sizeControls, 'A+', () => resize(10));
+ // Starts a step below full size: at full size a long line filled the lyrics column and wrapped.
+ resize(-10);
  smaller.setAttribute('aria-label', '歌詞の文字を小さくする');
  larger.setAttribute('aria-label', '歌詞の文字を大きくする');
  // The lyrics are left-aligned, like the Mac (the left / centre buttons were taken out; an older
