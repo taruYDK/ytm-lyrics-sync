@@ -1539,6 +1539,29 @@
     const value = `${room}px`;
     if (page.style.getPropertyValue('--ytmls-am-art-max') !== value) page.style.setProperty('--ytmls-am-art-max', value);
   }
+  // The video on the Now Playing page: kept clear of the lyrics column on the right. YouTube Music can
+  // make that column wider in video mode (its tabs and lyrics then started under the right part of
+  // the video). Its left edge is measured now and then and the video made narrower to keep a gap; the
+  // limit goes when the video is not shown. Not while the page opens or closes (its scale would make
+  // the sizes wrong).
+  function fitVideo(page) {
+    const player = page?.querySelector('#main-panel > ytmusic-player');
+    const clear = () => { if (page?.style.getPropertyValue('--ytmls-am-video-max')) page.style.removeProperty('--ytmls-am-video-max'); };
+    if (!player || !player.hasAttribute('video-mode') || !layoutEl()?.hasAttribute('player-page-open')) { clear(); return; }
+    if (root.classList.contains('ytmls-am-page-moving')) return;
+    const side = page.querySelector('#side-panel');
+    const lefts = [side, side?.querySelector('tp-yt-paper-tabs'), side?.querySelector('#ytmls-panel')]
+      .map(el => el?.getBoundingClientRect()).filter(r => r && r.width > 0).map(r => r.left);
+    if (!lefts.length) { clear(); return; }
+    const box = player.getBoundingClientRect();
+    if (!box.width) return;
+    const room = Math.floor(Math.min(...lefts) - 32 - box.left);
+    const current = parseFloat(page.style.getPropertyValue('--ytmls-am-video-max')) || Infinity;
+    // Narrower when it reaches the column; wider again (up to its own size) when there is room.
+    const next = box.right > Math.min(...lefts) - 32 ? Math.max(320, room) : (Number.isFinite(current) && room > current + 2 ? room : current);
+    if (!Number.isFinite(next)) return;
+    if (Math.abs(next - current) > 2) page.style.setProperty('--ytmls-am-video-max', `${Math.round(next)}px`);
+  }
   let pageObserver = null, observedLayout = null;
   function watchPlayerPage() {
     const layout = layoutEl();
@@ -1624,6 +1647,7 @@
     // observer): it reads positions, which made the browser lay the large page out every 700ms.
     const fitKey = `${layoutEl()?.hasAttribute('player-page-open')}:${lastLayout}:${innerWidth}x${innerHeight}:${layoutEl()?.querySelector(':scope > ytmusic-player-page #main-panel > ytmusic-player')?.hasAttribute('video-mode')}:${layoutEl()?.querySelector(':scope > ytmusic-player-page')?.hasAttribute('has-av-switcher')}`;
     if (fitKey !== lastFitKey) { lastFitKey = fitKey; fitPlayerPage(); }
+    fitVideo(layoutEl()?.querySelector(':scope > ytmusic-player-page'));
     updatePlayState();
   }
   let lastFitKey = '';
