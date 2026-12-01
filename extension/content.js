@@ -1607,8 +1607,8 @@ function perfProbeFramesText() {
       externalLyricsButton = document.createElement('button');
       externalLyricsButton.id = 'ytmls-external-tab';
       externalLyricsButton.textContent = '歌詞';
-      externalLyricsButton.title = '外部歌詞を表示・検索';
-      externalLyricsButton.setAttribute('aria-label', '歌詞（外部歌詞を検索）');
+      externalLyricsButton.setAttribute('aria-description', '外部歌詞を表示・検索');
+      externalLyricsButton.setAttribute('aria-description', '歌詞（外部歌詞を検索）');
       externalLyricsButton.addEventListener('click', openExternalLyrics);
       document.body.append(externalLyricsButton);
       externalLyricsHost = document.createElement('section');
@@ -1721,7 +1721,7 @@ function perfProbeFramesText() {
     if (typeof ensureReadingEditButton === 'function') ensureReadingEditButton();
     if (exportLyricsButtonEl) {
       setIfChanged(exportLyricsButtonEl, 'disabled', !STATE.hasSync || !STATE.lines.length || STATE.contextInvalidated);
-      setIfChanged(exportLyricsButtonEl, 'title', exportLyricsButtonEl.disabled ? '同期歌詞が表示されると保存できます' : '表示中の歌詞を書き出す');
+      setAttrIfChanged(exportLyricsButtonEl, 'aria-description', exportLyricsButtonEl.disabled ? '同期歌詞が表示されると保存できます' : '表示中の歌詞を書き出す');
     }
     if (candidateButtonEl) {
       const count = STATE.lyricCandidates.length;
@@ -1736,11 +1736,11 @@ function perfProbeFramesText() {
         candidateButtonEl.setAttribute("aria-label", `歌詞候補 ${count}件`);
       }
       setIfChanged(candidateButtonEl, 'disabled', count === 0);
-      setIfChanged(candidateButtonEl, 'title', count ? "取得した同期歌詞から選択" : "候補を検索中です");
+      setAttrIfChanged(candidateButtonEl, 'aria-description', count ? "取得した同期歌詞から選択" : "候補を検索中です");
     }
     if (editLyricsButtonEl) {
       setIfChanged(editLyricsButtonEl, 'disabled', !STATE.hasLyricsResult || !Array.isArray(STATE.lines) || !STATE.lines.length);
-      setIfChanged(editLyricsButtonEl, 'title', editLyricsButtonEl.disabled
+      setAttrIfChanged(editLyricsButtonEl, 'aria-description', editLyricsButtonEl.disabled
         ? "同期歌詞を表示すると編集できます"
         : "歌詞の文章をタイミングを変えずに編集");
     }
@@ -1749,7 +1749,7 @@ function perfProbeFramesText() {
       const videoId = String((info && info.videoId) || getAuthoritativeVideoId() || "");
       const ready = Boolean(videoId && STATE.lastTrackKey);
       setIfChanged(localLyricsButtonEl, 'disabled', !ready);
-      setIfChanged(localLyricsButtonEl, 'title', ready ? "LRCの追加・読み込み・同期歌詞作成" : "曲の読み込みが完了すると使用できます");
+      setAttrIfChanged(localLyricsButtonEl, 'aria-description', ready ? "LRCの追加・読み込み・同期歌詞作成" : "曲の読み込みが完了すると使用できます");
     }
     if (lyricsToolsEl) setIfChanged(lyricsToolsEl, 'hidden', !STATE.enabled);
     updateDiagnosticsSummary();
@@ -2105,7 +2105,7 @@ function perfProbeFramesText() {
     deleteSelectedLines.type = "button";
     deleteSelectedLines.className = "ytmls-tools-secondary";
     deleteSelectedLines.textContent = "選択行を削除";
-    deleteSelectedLines.title = "カーソルがある行、または選択範囲の行を空欄にします";
+    deleteSelectedLines.setAttribute('aria-description', "カーソルがある行、または選択範囲の行を空欄にします");
     deleteSelectedLines.addEventListener("click", () => {
       const value = textarea.value.replace(/\r/g, "");
       const lines = value.split("\n");
@@ -3003,7 +3003,7 @@ function perfProbeFramesText() {
     shareLyricsButtonEl.id = "ytmls-share-lyrics";
     shareLyricsButtonEl.dataset.icon = "share";
     shareLyricsButtonEl.textContent = "歌詞を共有";
-    shareLyricsButtonEl.title = "選んだ行を、ジャケットの色のカード画像にしてコピー・保存";
+    shareLyricsButtonEl.setAttribute('aria-description', "選んだ行を、ジャケットの色のカード画像にしてコピー・保存");
     shareLyricsButtonEl.addEventListener("click", () => { closeMoreMenu(more); openShareCard(); });
     storageGroup.append(shareLyricsButtonEl, exportLyricsButtonEl);
     // The menu draws the glass and its rim; the body inside scrolls (so the rim never scrolls away).
@@ -3035,8 +3035,6 @@ function perfProbeFramesText() {
     diagnosticsEl.id = "ytmls-diagnostics";
     diagnosticsSummaryEl = document.createElement("span");
     diagnosticsSummaryEl.className = "ytmls-diagnostics-summary";
-    diagnosticsSummaryEl.addEventListener("mouseenter", () => { diagnosticsSummaryEl.title = diagnosticText(); });
-    diagnosticsSummaryEl.addEventListener("focus", () => { diagnosticsSummaryEl.title = diagnosticText(); });
     diagnosticsCopyButtonEl = document.createElement("button");
     diagnosticsCopyButtonEl.type = "button";
     diagnosticsCopyButtonEl.className = "ytmls-diagnostics-button";
@@ -3802,7 +3800,7 @@ function perfProbeFramesText() {
         const atLimit = points.some(point => delta > 0 ? point.offsetMs >= TRACK_TIMING_OFFSET_LIMIT_MS : point.offsetMs <= -TRACK_TIMING_OFFSET_LIMIT_MS);
         setPropIfChanged(button, 'disabled', !enabled || !STATE.hasSync || videoId !== STATE.displayedVideoId || atLimit);
         setTextIfChanged(button, delta > 0 ? (atLimit ? '早く：上限です' : '歌詞を0.1秒早く') : (atLimit ? '遅く：上限です' : '歌詞を0.1秒遅く'));
-        setPropIfChanged(button, 'title', atLimit ? '補正の上限（±20秒）に達しています。反対方向には調整できます。' : 'この曲全体の歌詞タイミングを調整して保存');
+        setAttrIfChanged(button, 'aria-description', atLimit ? '補正の上限（±20秒）に達しています。反対方向には調整できます。' : 'この曲全体の歌詞タイミングを調整して保存');
       });
     }
     setPropIfChanged(trackTimingButtonEl, 'hidden', !STATE.enabled);
@@ -3812,7 +3810,7 @@ function perfProbeFramesText() {
     const offsetSummary = formatOffsetMs(currentMs);
     setTextIfChanged(trackTimingButtonLabelEl, `歌詞 ${offsetSummary}`);
     const health = lyricsHealthState();
-    setPropIfChanged(trackTimingButtonEl, 'title', enabled
+    setAttrIfChanged(trackTimingButtonEl, 'aria-description', enabled
       ? `歌詞状態: ${health.label}\n現在位置の補正: ${offsetSummary}（途中の補正ポイント ${customPointCount}個）`
       : `歌詞状態: ${health.label}\n曲を検出すると歌詞タイミングを調整できます`);
 
@@ -3881,7 +3879,7 @@ function perfProbeFramesText() {
       const button = document.createElement('button');
       button.id = 'ytmls-resync-button';
       button.type = 'button';
-      button.title = '現在の曲の歌詞を再取得・再同期';
+      button.setAttribute('aria-description', '現在の曲の歌詞を再取得・再同期');
       button.setAttribute('aria-label', '歌詞を再同期');
       button.innerHTML = `
         <svg class="ytmls-resync-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -8159,14 +8157,14 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     const existing = lyricsToolsEl.querySelector('#ytmls-reading-edit');
     if (existing) {
       setPropIfChanged(existing, 'disabled', !canEditLyricsReadings());
-      setPropIfChanged(existing, 'title', existing.disabled ? '曲と歌詞の読み込みが完了すると編集できます' : '行ごとのふりがなを編集');
+      setAttrIfChanged(existing, 'aria-description', existing.disabled ? '曲と歌詞の読み込みが完了すると編集できます' : '行ごとのふりがなを編集');
       return;
     }
     const button = document.createElement('button');
     button.className = 'ytmls-tool-button';
     button.id = 'ytmls-reading-edit'; button.type = 'button'; button.textContent = 'ふりがな編集'; button.dataset.icon = 'ruby';
     button.disabled = !canEditLyricsReadings();
-    button.title = button.disabled ? '曲と歌詞の読み込みが完了すると編集できます' : '行ごとのふりがなを編集';
+    button.setAttribute('aria-description', button.disabled ? '曲と歌詞の読み込みが完了すると編集できます' : '行ごとのふりがなを編集');
     button.addEventListener('click', () => { const more = lyricsToolsEl.querySelector('#ytmls-more'); if (more) closeMoreMenu(more); openManualReadingEditor(); });
     lyricsToolsEl.querySelector('#ytmls-lyrics-menu')?.append(button);
   }
@@ -8336,10 +8334,10 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     if (badge.hidden !== !source) badge.hidden = !source;
     if (badge.textContent !== source) badge.textContent = source;
     const badgeTitle = source && STATE.hasSync ? `${source}・${syncLevelShortLabel(STATE.syncLevel)}ごとに同期` : source;
-    if (badge.title !== badgeTitle) badge.title = badgeTitle;
+    if (badge.getAttribute('aria-description') !== badgeTitle) badge.setAttribute('aria-description', badgeTitle);
     const summary = (source ? text.replace(' · ' + source, '') : text).replace(/^ · /, '');
     const statusText = bar.querySelector('.ytmls-fetch-status-text');
-    if (statusText.textContent !== summary) { statusText.textContent = summary; statusText.title = summary; }
+    if (statusText.textContent !== summary) { statusText.textContent = summary; statusText.setAttribute('aria-description', summary); }
     const browsing = Boolean(STATE.trackingEnabled && isManualScrollPaused());
     // Reading by manual scroll: other lines are shown unblurred.
     if (panelEl.dataset.browsing !== String(browsing)) panelEl.dataset.browsing = String(browsing);
@@ -8810,7 +8808,7 @@ function buildFullscreenNowPlaying(box) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = `ytmls-full-transport-${name}`;
-  button.title = label;
+  button.setAttribute('aria-label', label);
   button.setAttribute('aria-label', label);
   button.innerHTML = fullscreenNowIcon(name);
   button.addEventListener('click', fn);
@@ -8893,7 +8891,7 @@ function updateFullscreenNowPlaying(box, now = false) {
    if (box.nowShuffle.hidden !== !controls.hasShuffle?.()) box.nowShuffle.hidden = !controls.hasShuffle?.();
    if (box.nowShuffle.classList.contains('is-active') !== on) box.nowShuffle.classList.toggle('is-active', on);
    const label = `シャッフル：${on ? 'オン' : 'オフ'}`;
-   if (box.nowShuffle.title !== label) { box.nowShuffle.title = label; box.nowShuffle.setAttribute('aria-label', label); box.nowShuffle.setAttribute('aria-pressed', String(on)); }
+   if (box.nowShuffle.getAttribute('aria-label') !== label) { box.nowShuffle.setAttribute('aria-label', label); box.nowShuffle.setAttribute('aria-pressed', String(on)); }
   }
   if (box.nowRepeat && controls) {
    const mode = controls.repeatMode?.() || 'off';
@@ -8905,7 +8903,7 @@ function updateFullscreenNowPlaying(box, now = false) {
     box.nowRepeat.setAttribute('aria-pressed', String(mode !== 'off'));
    }
    const label = {off: 'リピート：オフ', all: 'リピート：すべて', one: 'リピート：1曲'}[mode];
-   if (box.nowRepeat.title !== label) { box.nowRepeat.title = label; box.nowRepeat.setAttribute('aria-label', label); }
+   if (box.nowRepeat.getAttribute('aria-label') !== label) { box.nowRepeat.setAttribute('aria-label', label); }
   }
  }
  const media = getVideoElement();
@@ -8929,7 +8927,7 @@ function updateFullscreenNowPlaying(box, now = false) {
   button.dataset.playing = String(playing);
   button.innerHTML = fullscreenNowIcon(playing ? 'pause' : 'play');
   const label = playing ? '一時停止' : '再生';
-  button.title = label; button.setAttribute('aria-label', label);
+  button.setAttribute('aria-label', label);
  }
 }
 
@@ -9057,7 +9055,7 @@ function buildSideLyrics() {
  const close = document.createElement('button');
  close.type = 'button';
  close.className = 'ytmls-side-close';
- close.title = '歌詞を閉じる';
+ close.setAttribute('aria-label', '歌詞を閉じる');
  close.setAttribute('aria-label', '歌詞を閉じる');
  close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg>';
  close.addEventListener('click', () => toggleSideLyrics(false));
@@ -9286,7 +9284,7 @@ async function toggleMiniPlayer(force) {
   const button = doc.createElement('button');
   button.type = 'button';
   button.className = name;
-  button.title = label;
+  button.setAttribute('aria-label', label);
   button.setAttribute('aria-label', label);
   button.innerHTML = miniPlayerIcon(name);
   button.addEventListener('click', fn);
@@ -9306,7 +9304,7 @@ async function toggleMiniPlayer(force) {
   const on = !doc.body.classList.contains('show-lyrics');
   doc.body.classList.toggle('show-lyrics', on);
   lyricsButton.setAttribute('aria-pressed', String(on));
-  lyricsButton.title = on ? '歌詞を隠す' : '歌詞を表示';
+  lyricsButton.setAttribute('aria-label', on ? '歌詞を隠す' : '歌詞を表示');
   lyricsButton.setAttribute('aria-label', lyricsButton.title);
  });
  lyricsButton.setAttribute('aria-pressed', 'true');
@@ -9351,7 +9349,7 @@ async function toggleMiniPlayer(force) {
   if (shown.playing !== playing) {
    shown.playing = playing;
    play.innerHTML = miniPlayerIcon(playing ? 'pause' : 'play');
-   play.title = playing ? '一時停止' : '再生';
+   play.setAttribute('aria-label', playing ? '一時停止' : '再生');
    play.setAttribute('aria-label', play.title);
   }
   win.requestAnimationFrame(frame);
@@ -10236,20 +10234,20 @@ function ensureEnhancementControls(){
    button.dataset.saving='true';
    void queuePracticeSettingsSave(()=>savePracticeEntry(id,{...practiceEntry(id),settings:{...(practiceEntry(id).settings||{}),fontSize:size}}))
     .then(()=>{
-     button.title='';
+     button.removeAttribute('aria-description');
      // The last choice wins: drop the pending value once its own save is done.
      if(practicePendingSettings[id]?.fontSize===size){delete practicePendingSettings[id];applyPracticePrefs();}
     })
     .catch(e=>{
      // Keep the chosen size on screen for now (it stays pending) and say why it was not kept.
-     button.title='保存できませんでした：'+e.message;
+     button.setAttribute('aria-description', '保存できませんでした：'+e.message);
      if(typeof reportSaveError==='function')reportSaveError(e);
     })
     .finally(()=>{delete button.dataset.saving;});
   });button.setAttribute('aria-label','文字サイズ '+name);button.dataset.size=String(size);}
   display.querySelector('.ytmls-menu-label').after(sizes);
   if(typeof attachGlassSegment==='function')attachGlassSegment(sizes);
-  const mode=practiceButton(playback,'読むモード',()=>{chrome.storage.sync.set({trackingEnabled:!STATE.trackingEnabled},()=>{if(chrome.runtime.lastError)mode.title='設定を保存できませんでした';});});mode.id='ytmls-reading-mode';mode.dataset.icon='book';
+  const mode=practiceButton(playback,'読むモード',()=>{chrome.storage.sync.set({trackingEnabled:!STATE.trackingEnabled},()=>{if(chrome.runtime.lastError)mode.setAttribute('aria-description', '設定を保存できませんでした');});});mode.id='ytmls-reading-mode';mode.dataset.icon='book';
   // Timing is adjusted from the player bar's 歌詞 0.0秒 button (inside this menu on narrow windows), so no second entry here.
  }
  const mode=playback.querySelector('#ytmls-reading-mode'),modeLabel=STATE.trackingEnabled?'読むモードに切り替え':'追跡モードに切り替え';if(mode.textContent!==modeLabel)mode.textContent=modeLabel;mode.removeAttribute('aria-pressed');

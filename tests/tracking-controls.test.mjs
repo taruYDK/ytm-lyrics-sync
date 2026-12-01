@@ -82,7 +82,8 @@ test('settings: saved values load and sync updates apply without local-key inter
 });
 
 test('quick timing UI: only the direction at its limit is disabled and explained',()=>{
- const buttons=[{dataset:{nudge:'100'}},{dataset:{nudge:'-100'}}];
+ const attrs=()=>({setAttribute(k,v){this['@'+k]=v;},getAttribute(k){return this['@'+k]??null;}});
+ const buttons=[{dataset:{nudge:'100'}, ...attrs()},{dataset:{nudge:'-100'}, ...attrs()}];
  const c=vm.createContext({STATE:{enabled:true,hasSync:true,trackTimingOffsetsLoaded:true,displayedVideoId:'a'},
  trackTimingButtonEl:{setAttribute(){}},trackTimingPopoverEl:{hidden:true,querySelectorAll:()=>buttons},trackTimingButtonLabelEl:null,trackTimingTitleEl:null,trackTimingAddPointEl:null,trackTimingTotalEl:null,
  lyricsHealthState:()=>({label:'ok'}),

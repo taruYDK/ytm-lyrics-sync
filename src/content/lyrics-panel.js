@@ -72,7 +72,7 @@
     if (typeof ensureReadingEditButton === 'function') ensureReadingEditButton();
     if (exportLyricsButtonEl) {
       setIfChanged(exportLyricsButtonEl, 'disabled', !STATE.hasSync || !STATE.lines.length || STATE.contextInvalidated);
-      setIfChanged(exportLyricsButtonEl, 'title', exportLyricsButtonEl.disabled ? '同期歌詞が表示されると保存できます' : '表示中の歌詞を書き出す');
+      setAttrIfChanged(exportLyricsButtonEl, 'aria-description', exportLyricsButtonEl.disabled ? '同期歌詞が表示されると保存できます' : '表示中の歌詞を書き出す');
     }
     if (candidateButtonEl) {
       const count = STATE.lyricCandidates.length;
@@ -87,11 +87,11 @@
         candidateButtonEl.setAttribute("aria-label", `歌詞候補 ${count}件`);
       }
       setIfChanged(candidateButtonEl, 'disabled', count === 0);
-      setIfChanged(candidateButtonEl, 'title', count ? "取得した同期歌詞から選択" : "候補を検索中です");
+      setAttrIfChanged(candidateButtonEl, 'aria-description', count ? "取得した同期歌詞から選択" : "候補を検索中です");
     }
     if (editLyricsButtonEl) {
       setIfChanged(editLyricsButtonEl, 'disabled', !STATE.hasLyricsResult || !Array.isArray(STATE.lines) || !STATE.lines.length);
-      setIfChanged(editLyricsButtonEl, 'title', editLyricsButtonEl.disabled
+      setAttrIfChanged(editLyricsButtonEl, 'aria-description', editLyricsButtonEl.disabled
         ? "同期歌詞を表示すると編集できます"
         : "歌詞の文章をタイミングを変えずに編集");
     }
@@ -100,7 +100,7 @@
       const videoId = String((info && info.videoId) || getAuthoritativeVideoId() || "");
       const ready = Boolean(videoId && STATE.lastTrackKey);
       setIfChanged(localLyricsButtonEl, 'disabled', !ready);
-      setIfChanged(localLyricsButtonEl, 'title', ready ? "LRCの追加・読み込み・同期歌詞作成" : "曲の読み込みが完了すると使用できます");
+      setAttrIfChanged(localLyricsButtonEl, 'aria-description', ready ? "LRCの追加・読み込み・同期歌詞作成" : "曲の読み込みが完了すると使用できます");
     }
     if (lyricsToolsEl) setIfChanged(lyricsToolsEl, 'hidden', !STATE.enabled);
     updateDiagnosticsSummary();
@@ -456,7 +456,7 @@
     deleteSelectedLines.type = "button";
     deleteSelectedLines.className = "ytmls-tools-secondary";
     deleteSelectedLines.textContent = "選択行を削除";
-    deleteSelectedLines.title = "カーソルがある行、または選択範囲の行を空欄にします";
+    deleteSelectedLines.setAttribute('aria-description', "カーソルがある行、または選択範囲の行を空欄にします");
     deleteSelectedLines.addEventListener("click", () => {
       const value = textarea.value.replace(/\r/g, "");
       const lines = value.split("\n");
@@ -1354,7 +1354,7 @@
     shareLyricsButtonEl.id = "ytmls-share-lyrics";
     shareLyricsButtonEl.dataset.icon = "share";
     shareLyricsButtonEl.textContent = "歌詞を共有";
-    shareLyricsButtonEl.title = "選んだ行を、ジャケットの色のカード画像にしてコピー・保存";
+    shareLyricsButtonEl.setAttribute('aria-description', "選んだ行を、ジャケットの色のカード画像にしてコピー・保存");
     shareLyricsButtonEl.addEventListener("click", () => { closeMoreMenu(more); openShareCard(); });
     storageGroup.append(shareLyricsButtonEl, exportLyricsButtonEl);
     // The menu draws the glass and its rim; the body inside scrolls (so the rim never scrolls away).
@@ -1386,8 +1386,6 @@
     diagnosticsEl.id = "ytmls-diagnostics";
     diagnosticsSummaryEl = document.createElement("span");
     diagnosticsSummaryEl.className = "ytmls-diagnostics-summary";
-    diagnosticsSummaryEl.addEventListener("mouseenter", () => { diagnosticsSummaryEl.title = diagnosticText(); });
-    diagnosticsSummaryEl.addEventListener("focus", () => { diagnosticsSummaryEl.title = diagnosticText(); });
     diagnosticsCopyButtonEl = document.createElement("button");
     diagnosticsCopyButtonEl.type = "button";
     diagnosticsCopyButtonEl.className = "ytmls-diagnostics-button";

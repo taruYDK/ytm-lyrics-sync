@@ -155,14 +155,14 @@
     const existing = lyricsToolsEl.querySelector('#ytmls-reading-edit');
     if (existing) {
       setPropIfChanged(existing, 'disabled', !canEditLyricsReadings());
-      setPropIfChanged(existing, 'title', existing.disabled ? '曲と歌詞の読み込みが完了すると編集できます' : '行ごとのふりがなを編集');
+      setAttrIfChanged(existing, 'aria-description', existing.disabled ? '曲と歌詞の読み込みが完了すると編集できます' : '行ごとのふりがなを編集');
       return;
     }
     const button = document.createElement('button');
     button.className = 'ytmls-tool-button';
     button.id = 'ytmls-reading-edit'; button.type = 'button'; button.textContent = 'ふりがな編集'; button.dataset.icon = 'ruby';
     button.disabled = !canEditLyricsReadings();
-    button.title = button.disabled ? '曲と歌詞の読み込みが完了すると編集できます' : '行ごとのふりがなを編集';
+    button.setAttribute('aria-description', button.disabled ? '曲と歌詞の読み込みが完了すると編集できます' : '行ごとのふりがなを編集');
     button.addEventListener('click', () => { const more = lyricsToolsEl.querySelector('#ytmls-more'); if (more) closeMoreMenu(more); openManualReadingEditor(); });
     lyricsToolsEl.querySelector('#ytmls-lyrics-menu')?.append(button);
   }

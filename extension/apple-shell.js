@@ -146,12 +146,12 @@
       ui.repeat.setAttribute('aria-pressed', String(mode !== 'off'));
     }
     const repeatLabel = {off: 'リピート：オフ', all: 'リピート：すべて', one: 'リピート：1曲'}[mode];
-    if (ui.repeat.title !== repeatLabel) { ui.repeat.title = repeatLabel; ui.repeat.setAttribute('aria-label', repeatLabel); }
+    if (ui.repeat.getAttribute('aria-label') !== repeatLabel) { ui.repeat.setAttribute('aria-label', repeatLabel); }
     const shuffleIsOn = shuffleOn();
     ui.shuffle.classList.toggle('is-active', shuffleIsOn);
     if (ui.shuffle.getAttribute('aria-pressed') !== String(shuffleIsOn)) ui.shuffle.setAttribute('aria-pressed', String(shuffleIsOn));
     const shuffleLabel = `シャッフル：${shuffleIsOn ? 'オン' : 'オフ'}`;
-    if (ui.shuffle.title !== shuffleLabel) { ui.shuffle.title = shuffleLabel; ui.shuffle.setAttribute('aria-label', shuffleLabel); }
+    if (ui.shuffle.getAttribute('aria-label') !== shuffleLabel) { ui.shuffle.setAttribute('aria-label', shuffleLabel); }
   }
   function flashButton(el) {
     if (!el) return;
@@ -394,7 +394,7 @@
       const valueText = muted ? '消音' : `${volume}%`;
       if (control.slider.getAttribute('aria-valuetext') !== valueText) control.slider.setAttribute('aria-valuetext', valueText);
       const label = muted ? '消音を解除' : '消音';
-      if (control.mute.title !== label) { control.mute.title = label; control.mute.setAttribute('aria-label', label); }
+      if (control.mute.getAttribute('aria-label') !== label) { control.mute.setAttribute('aria-label', label); }
       const icon = volumeIcon(volume, muted);
       if (control.mute.dataset.icon !== icon) { control.mute.dataset.icon = icon; control.mute.innerHTML = icon; }
     }
@@ -487,7 +487,7 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'ytmls-am-item';
-        button.title = item.title;
+        button.setAttribute('aria-label', item.title);
         if (item.active) { button.classList.add('is-active'); button.setAttribute('aria-current', 'page'); }
         button.innerHTML = `<span class="ytmls-am-item-icon" data-icon="${item.icon}">${ICONS[item.icon]}</span>`;
         const label = document.createElement('span');
@@ -578,7 +578,7 @@
       ui.play.dataset.playing = String(playing);
       ui.play.innerHTML = playing ? ICONS.pause : ICONS.play;
       ui.play.setAttribute('aria-label', playing ? '一時停止' : '再生');
-      ui.play.title = playing ? '一時停止' : '再生';
+      ui.play.setAttribute('aria-label', playing ? '一時停止' : '再生');
     }
     if (playing) startProgress(); else updateProgress();
   }
@@ -875,7 +875,7 @@
       button.className = 'ytmls-queue-autoplay';
       button.classList.toggle('is-on', on);
       button.setAttribute('aria-pressed', String(on));
-      button.title = on ? '自動再生：オン（似た曲を最後に追加）' : '自動再生：オフ';
+      button.setAttribute('aria-label', on ? '自動再生：オン（似た曲を最後に追加）' : '自動再生：オフ');
       button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12c-2-2.6-3.6-4-5.5-4a4 4 0 0 0 0 8c1.9 0 3.5-1.4 5.5-4Zm0 0c2 2.6 3.6 4 5.5 4a4 4 0 0 0 0-8c-1.9 0-3.5 1.4-5.5 4Z"/></svg><span>自動再生</span>';
       button.addEventListener('click', event => { event.stopPropagation(); pressAutoplay(); });
       head.append(button);
@@ -889,7 +889,7 @@
     queuePanel.className = 'ytmls-side-panel';
     queuePanel.setAttribute('aria-label', '次に再生');
     queuePanel.hidden = true;
-    queuePanel.innerHTML = '<div class="ytmls-side-head"><span class="ytmls-side-title">次に再生</span><button type="button" class="ytmls-side-close" title="閉じる" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><div class="ytmls-queue-tabs" role="tablist" aria-label="表示"><button type="button" role="tab" data-view="next" aria-selected="true">次に再生</button><button type="button" role="tab" data-view="history" aria-selected="false">履歴</button></div><p class="ytmls-side-message"></p><div class="ytmls-queue-list" role="list"></div>';
+    queuePanel.innerHTML = '<div class="ytmls-side-head"><span class="ytmls-side-title">次に再生</span><button type="button" class="ytmls-side-close" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><div class="ytmls-queue-tabs" role="tablist" aria-label="表示"><button type="button" role="tab" data-view="next" aria-selected="true">次に再生</button><button type="button" role="tab" data-view="history" aria-selected="false">履歴</button></div><p class="ytmls-side-message"></p><div class="ytmls-queue-list" role="list"></div>';
     queuePanel.querySelector('.ytmls-side-close').addEventListener('click', () => toggleQueuePanel(false));
     for (const tab of queuePanel.querySelectorAll('.ytmls-queue-tabs [data-view]')) {
       tab.addEventListener('click', () => {
@@ -965,7 +965,7 @@
       duration.textContent = info.current ? '' : info.duration;
       if (info.current) duration.innerHTML = '<span class="ytmls-queue-bars" aria-hidden="true"><i></i><i></i><i></i></span>';
       row.append(art, textBox, duration);
-      row.title = [info.title, info.byline].filter(Boolean).join(' — ');
+      row.setAttribute('aria-label', [info.title, info.byline].filter(Boolean).join(' — '));
       row.addEventListener('click', () => playQueueItem(item));
       list.append(row);
     });
@@ -1051,7 +1051,7 @@
       const el = ui[shortcut.name];
       if (!el) continue;
       const label = `${shortcut.label}（${shortcut.keys}）`;
-      el.title = label;
+      el.setAttribute('aria-label', label);
       el.setAttribute('aria-keyshortcuts', shortcut.keys.replace('⌘', 'Meta+').replace('⇧', 'Shift+'));
     }
     const input = ui.searchBox?.querySelector('input');
@@ -1063,7 +1063,7 @@
     const el = document.createElement('button');
     el.type = 'button';
     el.className = `ytmls-am-btn ytmls-am-${name}`;
-    el.title = label;
+    el.setAttribute('aria-label', label);
     el.setAttribute('aria-label', label);
     el.innerHTML = ICONS[icon];
     el.addEventListener('click', onClick);
@@ -1093,7 +1093,7 @@
     const searchToggle = document.createElement('button');
     searchToggle.type = 'button';
     searchToggle.className = 'ytmls-am-search-toggle ytmls-am-item';
-    searchToggle.title = '検索';
+    searchToggle.setAttribute('aria-label', '検索');
     searchToggle.innerHTML = `<span class="ytmls-am-item-icon">${ICONS.search}</span>`;
     searchToggle.addEventListener('click', () => {
       searchBox.classList.toggle('is-open');
@@ -1637,7 +1637,7 @@
     if (ui.sideToggle) {
       ui.sideToggle.hidden = !guideButton() || layout.side < 40;
       const label = layout.side >= 160 ? 'サイドバーを狭くする' : 'サイドバーを広げる';
-      if (ui.sideToggle.title !== label) { ui.sideToggle.title = label; ui.sideToggle.setAttribute('aria-label', label); }
+      if (ui.sideToggle.getAttribute('aria-label') !== label) { ui.sideToggle.setAttribute('aria-label', label); }
     }
     renderGuide();
     if (layoutEl()?.hasAttribute('player-page-open') && globalThis.ytmlsSideLyrics?.isOpen()) globalThis.ytmlsSideLyrics.toggle(false);

@@ -65,7 +65,7 @@ function buildFullscreenNowPlaying(box) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = `ytmls-full-transport-${name}`;
-  button.title = label;
+  button.setAttribute('aria-label', label);
   button.setAttribute('aria-label', label);
   button.innerHTML = fullscreenNowIcon(name);
   button.addEventListener('click', fn);
@@ -148,7 +148,7 @@ function updateFullscreenNowPlaying(box, now = false) {
    if (box.nowShuffle.hidden !== !controls.hasShuffle?.()) box.nowShuffle.hidden = !controls.hasShuffle?.();
    if (box.nowShuffle.classList.contains('is-active') !== on) box.nowShuffle.classList.toggle('is-active', on);
    const label = `シャッフル：${on ? 'オン' : 'オフ'}`;
-   if (box.nowShuffle.title !== label) { box.nowShuffle.title = label; box.nowShuffle.setAttribute('aria-label', label); box.nowShuffle.setAttribute('aria-pressed', String(on)); }
+   if (box.nowShuffle.getAttribute('aria-label') !== label) { box.nowShuffle.setAttribute('aria-label', label); box.nowShuffle.setAttribute('aria-pressed', String(on)); }
   }
   if (box.nowRepeat && controls) {
    const mode = controls.repeatMode?.() || 'off';
@@ -160,7 +160,7 @@ function updateFullscreenNowPlaying(box, now = false) {
     box.nowRepeat.setAttribute('aria-pressed', String(mode !== 'off'));
    }
    const label = {off: 'リピート：オフ', all: 'リピート：すべて', one: 'リピート：1曲'}[mode];
-   if (box.nowRepeat.title !== label) { box.nowRepeat.title = label; box.nowRepeat.setAttribute('aria-label', label); }
+   if (box.nowRepeat.getAttribute('aria-label') !== label) { box.nowRepeat.setAttribute('aria-label', label); }
   }
  }
  const media = getVideoElement();
@@ -184,6 +184,6 @@ function updateFullscreenNowPlaying(box, now = false) {
   button.dataset.playing = String(playing);
   button.innerHTML = fullscreenNowIcon(playing ? 'pause' : 'play');
   const label = playing ? '一時停止' : '再生';
-  button.title = label; button.setAttribute('aria-label', label);
+  button.setAttribute('aria-label', label);
  }
 }

@@ -83,8 +83,8 @@
       externalLyricsButton = document.createElement('button');
       externalLyricsButton.id = 'ytmls-external-tab';
       externalLyricsButton.textContent = '歌詞';
-      externalLyricsButton.title = '外部歌詞を表示・検索';
-      externalLyricsButton.setAttribute('aria-label', '歌詞（外部歌詞を検索）');
+      externalLyricsButton.setAttribute('aria-description', '外部歌詞を表示・検索');
+      externalLyricsButton.setAttribute('aria-description', '歌詞（外部歌詞を検索）');
       externalLyricsButton.addEventListener('click', openExternalLyrics);
       document.body.append(externalLyricsButton);
       externalLyricsHost = document.createElement('section');

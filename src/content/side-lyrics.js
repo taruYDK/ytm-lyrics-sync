@@ -121,7 +121,7 @@ function buildSideLyrics() {
  const close = document.createElement('button');
  close.type = 'button';
  close.className = 'ytmls-side-close';
- close.title = '歌詞を閉じる';
+ close.setAttribute('aria-label', '歌詞を閉じる');
  close.setAttribute('aria-label', '歌詞を閉じる');
  close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg>';
  close.addEventListener('click', () => toggleSideLyrics(false));
@@ -350,7 +350,7 @@ async function toggleMiniPlayer(force) {
   const button = doc.createElement('button');
   button.type = 'button';
   button.className = name;
-  button.title = label;
+  button.setAttribute('aria-label', label);
   button.setAttribute('aria-label', label);
   button.innerHTML = miniPlayerIcon(name);
   button.addEventListener('click', fn);
@@ -370,7 +370,7 @@ async function toggleMiniPlayer(force) {
   const on = !doc.body.classList.contains('show-lyrics');
   doc.body.classList.toggle('show-lyrics', on);
   lyricsButton.setAttribute('aria-pressed', String(on));
-  lyricsButton.title = on ? '歌詞を隠す' : '歌詞を表示';
+  lyricsButton.setAttribute('aria-label', on ? '歌詞を隠す' : '歌詞を表示');
   lyricsButton.setAttribute('aria-label', lyricsButton.title);
  });
  lyricsButton.setAttribute('aria-pressed', 'true');
@@ -415,7 +415,7 @@ async function toggleMiniPlayer(force) {
   if (shown.playing !== playing) {
    shown.playing = playing;
    play.innerHTML = miniPlayerIcon(playing ? 'pause' : 'play');
-   play.title = playing ? '一時停止' : '再生';
+   play.setAttribute('aria-label', playing ? '一時停止' : '再生');
    play.setAttribute('aria-label', play.title);
   }
   win.requestAnimationFrame(frame);

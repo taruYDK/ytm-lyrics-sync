@@ -184,6 +184,9 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 - 見直し：v3.4.0 からの変更（src・extension）を通して確認。直したのは 1 件：全画面歌詞の「今の歌詞に戻る」が、最初の行より前（今の行がない）では効かず残っていた → 一番上へ戻してボタンを消す。
 - 診断情報は 2 種類（`lyrics-panel.js` の `diagnosticText(snapshot, detailed)`）。「診断情報をコピー」は短い版：基本の 10 行＋`Next lyrics:`＋`Perf:`。「詳しい情報をコピー」は全部（Glass lens・Guide layout・Player page layout・Mac toolbar・Side lyrics・Player size・Mac pages・Toolbar progress・Toast も）。画面の並びや大きさの不具合を調べるときは「詳しい情報」を頼む。
 
+## マウスを乗せたときの説明（ツールチップ）をなくした（未リリース・2026-12-01）
+利用者の要望。拡張機能のボタンなどに付けていた `title`（ブラウザーが出す説明の吹き出し、例「歌詞（Shift+Ctrl+L）」）を全部やめた。画面読み上げ用に、文字のないボタンは `aria-label`、文字のあるボタンの補足は `aria-description` に移した（apple-shell.js・lyrics-panel.js・timing-offset.js・readings.js・side-lyrics.js・fullscreen-now.js など）。拡張機能独自の小さな表示（音量の数字・シーク先の時間、`.ytmls-am-tip`）は残す。YouTube Music 自身の部品（隠れているプレーヤーバーなど）の title はそのまま。設定画面（popup）とデータ管理画面は対象外。今後も `title` で説明を出さないこと。
+
 ## 残りのタスク
 
 ### 大きなアップデートで出すとき（必須）

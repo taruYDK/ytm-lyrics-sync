@@ -357,7 +357,7 @@
         const atLimit = points.some(point => delta > 0 ? point.offsetMs >= TRACK_TIMING_OFFSET_LIMIT_MS : point.offsetMs <= -TRACK_TIMING_OFFSET_LIMIT_MS);
         setPropIfChanged(button, 'disabled', !enabled || !STATE.hasSync || videoId !== STATE.displayedVideoId || atLimit);
         setTextIfChanged(button, delta > 0 ? (atLimit ? '早く：上限です' : '歌詞を0.1秒早く') : (atLimit ? '遅く：上限です' : '歌詞を0.1秒遅く'));
-        setPropIfChanged(button, 'title', atLimit ? '補正の上限（±20秒）に達しています。反対方向には調整できます。' : 'この曲全体の歌詞タイミングを調整して保存');
+        setAttrIfChanged(button, 'aria-description', atLimit ? '補正の上限（±20秒）に達しています。反対方向には調整できます。' : 'この曲全体の歌詞タイミングを調整して保存');
       });
     }
     setPropIfChanged(trackTimingButtonEl, 'hidden', !STATE.enabled);
@@ -367,7 +367,7 @@
     const offsetSummary = formatOffsetMs(currentMs);
     setTextIfChanged(trackTimingButtonLabelEl, `歌詞 ${offsetSummary}`);
     const health = lyricsHealthState();
-    setPropIfChanged(trackTimingButtonEl, 'title', enabled
+    setAttrIfChanged(trackTimingButtonEl, 'aria-description', enabled
       ? `歌詞状態: ${health.label}\n現在位置の補正: ${offsetSummary}（途中の補正ポイント ${customPointCount}個）`
       : `歌詞状態: ${health.label}\n曲を検出すると歌詞タイミングを調整できます`);
 
@@ -436,7 +436,7 @@
       const button = document.createElement('button');
       button.id = 'ytmls-resync-button';
       button.type = 'button';
-      button.title = '現在の曲の歌詞を再取得・再同期';
+      button.setAttribute('aria-description', '現在の曲の歌詞を再取得・再同期');
       button.setAttribute('aria-label', '歌詞を再同期');
       button.innerHTML = `
         <svg class="ytmls-resync-icon" viewBox="0 0 24 24" aria-hidden="true">
