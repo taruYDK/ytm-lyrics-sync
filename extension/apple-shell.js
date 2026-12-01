@@ -403,6 +403,9 @@
   globalThis.ytmlsAppleControls = Object.freeze({
     transport, getVolume, setVolume, toggleMute, isLiked, toggleLike,
     hasLike: () => Boolean(likeButton()),
+    // Shuffle and repeat as YouTube Music has them now (the fullscreen lyrics show them too).
+    repeatMode: () => repeatMode(), shuffleOn: () => shuffleOn(),
+    hasShuffle: () => Boolean(barButton('.shuffle')), hasRepeat: () => Boolean(barButton('.repeat')),
     createVolumeControl, syncVolumeControls,
     icons: ICONS,
   });

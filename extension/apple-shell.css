@@ -552,7 +552,8 @@ ytmusic-player-page .ytmls-comments-hidden { display: none !important; }
 /* Still for a few seconds (fullscreen-now.js): the controls and the pointer fade away, the artwork,
    title and lyrics stay. */
 #ytmls-fullscreen.ytmls-full-mac :is(.ytmls-full-size, .ytmls-full-progress, .ytmls-full-transport, .ytmls-full-volume) { transition: opacity .5s ease; }
-#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle :is(.ytmls-full-size, .ytmls-full-progress, .ytmls-full-transport, .ytmls-full-volume) { opacity: 0; pointer-events: none; transition-duration: .9s; }
+/* The position, playback and volume stay; only the text size buttons (top left) fade when still. */
+#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle .ytmls-full-size { opacity: 0; pointer-events: none; transition-duration: .9s; }
 #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle, #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle * { cursor: none !important; }
 #ytmls-fullscreen.ytmls-full-mac > .ytmls-full-list { grid-column: 2; grid-row: 1; height: 100%; box-sizing: border-box; padding: 22vh 0; }
 .ytmls-full-now {
@@ -1407,3 +1408,12 @@ html.ytmls-am ytmusic-player-page[style*="--ytmls-am-video-max"] #main-panel > y
   max-width: var(--ytmls-am-video-max) !important;
   max-height: calc(var(--ytmls-am-video-max) * 9 / 16) !important;
 }
+
+/* Shuffle and repeat at the ends of the fullscreen lyrics' playback row: smaller and quieter, in the
+   accent colour when on. The next song, one quiet line under the volume. */
+.ytmls-full-transport :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat) { width: 40px; height: 40px; color: rgb(255 255 255 / .55); }
+.ytmls-full-transport :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat) svg { width: 20px; height: 20px; }
+.ytmls-full-transport :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat).is-active { color: var(--am-accent, #fa2d48); }
+.ytmls-full-transport button[hidden] { display: none; }
+.ytmls-full-next { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: rgb(255 255 255 / .55); }
+.ytmls-full-next[hidden] { display: none; }

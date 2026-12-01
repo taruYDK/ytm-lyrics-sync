@@ -78,13 +78,23 @@ function buildFullscreenNowPlaying(box) {
   const media = getVideoElement();
   if (name === 'play' && media) media.paused ? media.play() : media.pause();
  };
+ // Shuffle and repeat at the two ends, like the Mac's full screen player (only with the Mac-style
+ // screen's controls, which know how to press YouTube Music's own).
+ const after = name => () => { run(name)(); setTimeout(() => updateFullscreenNowPlaying(box, true), 250); setTimeout(() => updateFullscreenNowPlaying(box, true), 900); };
+ if (fullscreenNowControls()?.transport?.shuffle) box.nowShuffle = control('shuffle', 'シャッフル', after('shuffle'));
  control('prev', '前へ', run('prev'));
  box.nowPlayButton = control('play', '再生', run('play'));
  control('next', '次へ', run('next'));
+ if (fullscreenNowControls()?.transport?.repeat) box.nowRepeat = control('repeat', 'リピート', after('repeat'));
 
  now.append(progress, transport);
  const volume = fullscreenNowControls()?.createVolumeControl?.('ytmls-full-volume');
  if (volume) now.append(volume);
+ // The next song of the queue, one quiet line under the controls (hidden when there is none).
+ const upNext = document.createElement('p');
+ upNext.className = 'ytmls-full-next';
+ upNext.hidden = true;
+ now.append(upNext);
  // Like the Mac's full screen player: the controls (and the pointer) fade away after a few still
  // seconds and come back as soon as the mouse moves or a key is pressed. Not while one is in use.
  let idleTimer = 0;
@@ -107,9 +117,52 @@ function buildFullscreenNowPlaying(box) {
  };
  box.nowFrame = requestAnimationFrame(loop);
 }
-function updateFullscreenNowPlaying(box) {
+// The next song of the queue (次に再生): the item after the playing one.
+function fullscreenNextSong() {
+ const text = (el, selector) => String(el?.querySelector(selector)?.textContent || '').replace(/\s+/g, ' ').trim();
+ const items = [...document.querySelectorAll('ytmusic-player-queue-item')];
+ const title = STATE.lastDisplayedTitle || '';
+ const marked = items.filter(item => item.hasAttribute('selected'));
+ const current = marked.find(item => title && text(item, '.song-title') === title) || marked[0];
+ const next = current ? items.slice(items.indexOf(current) + 1).find(item => text(item, '.song-title')) : null;
+ if (!next) return '';
+ const artist = text(next, '.byline').split(/[•·]/)[0].trim();
+ return `${text(next, '.song-title')}${artist ? ` — ${artist}` : ''}`;
+}
+function updateFullscreenNowPlaying(box, now = false) {
  const progress = box.querySelector('.ytmls-full-progress');
  if (!progress) return;
+ // Once a second or so (the loop runs five times a second): the next song, shuffle and repeat.
+ if (now || !(box.nowSlowAt > performance.now())) {
+  box.nowSlowAt = performance.now() + 1000;
+  const upNext = box.querySelector('.ytmls-full-next');
+  if (upNext) {
+   const next = fullscreenNextSong();
+   const label = next ? `次の曲：${next}` : '';
+   if (upNext.textContent !== label) upNext.textContent = label;
+   if (upNext.hidden !== !next) upNext.hidden = !next;
+  }
+  const controls = fullscreenNowControls();
+  if (box.nowShuffle && controls) {
+   const on = Boolean(controls.shuffleOn?.());
+   if (box.nowShuffle.hidden !== !controls.hasShuffle?.()) box.nowShuffle.hidden = !controls.hasShuffle?.();
+   if (box.nowShuffle.classList.contains('is-active') !== on) box.nowShuffle.classList.toggle('is-active', on);
+   const label = `シャッフル：${on ? 'オン' : 'オフ'}`;
+   if (box.nowShuffle.title !== label) { box.nowShuffle.title = label; box.nowShuffle.setAttribute('aria-label', label); box.nowShuffle.setAttribute('aria-pressed', String(on)); }
+  }
+  if (box.nowRepeat && controls) {
+   const mode = controls.repeatMode?.() || 'off';
+   if (box.nowRepeat.hidden !== !controls.hasRepeat?.()) box.nowRepeat.hidden = !controls.hasRepeat?.();
+   if (box.nowRepeat.dataset.mode !== mode) {
+    box.nowRepeat.dataset.mode = mode;
+    box.nowRepeat.innerHTML = fullscreenNowIcon(mode === 'one' ? 'repeatOne' : 'repeat');
+    box.nowRepeat.classList.toggle('is-active', mode !== 'off');
+    box.nowRepeat.setAttribute('aria-pressed', String(mode !== 'off'));
+   }
+   const label = {off: 'リピート：オフ', all: 'リピート：すべて', one: 'リピート：1曲'}[mode];
+   if (box.nowRepeat.title !== label) { box.nowRepeat.title = label; box.nowRepeat.setAttribute('aria-label', label); }
+  }
+ }
  const media = getVideoElement();
  const duration = getAuthoritativeDuration(media);
  const time = getAuthoritativePlaybackTime(media);
