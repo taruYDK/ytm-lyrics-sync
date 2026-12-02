@@ -179,9 +179,12 @@
   // clock then counts the songs before it too (a new song showed its bar almost full); the player
   // counts each song from its start.
   // Just after the song changes, the player can still give the previous song's position (and for a
-  // moment its length): for the first seconds, a position further on than the new song can have
-  // got to is not taken, and a length still the previous song's is checked against the time
-  // YouTube Music shows in its own player bar.
+  // moment its length): for the first seconds, a position that is the previous song's clock running
+  // on (and further on than the new song can have got to) is not taken, and a length still the
+  // previous song's is checked against the time YouTube Music shows in its own player bar. Any other
+  // position is the new song's own and is shown at once: a song that starts part way (resumed), or
+  // one noticed late (the tab was in the background, where the snapshots slow down) showed 0:00 for
+  // the first seconds and then jumped on to where it really was.
   const SONG_START_SECONDS = 3;
   function ytmTimes() {
     const text = playerBar()?.querySelector('.time-info')?.textContent || '';
@@ -200,10 +203,19 @@
       if (songChange.at && since < SONG_START_SECONDS) {
         const shown = ytmTimes();
         if (Number.isFinite(songChange.prevDuration) && Math.abs(duration - songChange.prevDuration) < .5 && shown && shown.duration > 0 && Math.abs(shown.duration - duration) > 1.5) duration = shown.duration;
-        if (time > since + 1.5) time = shown && shown.time <= since + 1.5 ? shown.time : 0;
+        // Where the previous song was last seen, or where it would be now had its clock gone on (the
+        // player may give it stopped or still running).
+        const oldClock = songChange.prevTime + (songChange.prevPlaying ? (lastSnapshot.at - songChange.prevAt) / 1000 * songChange.prevRate : 0);
+        const stale = Number.isFinite(songChange.prevTime) &&
+          (Math.abs(lastSnapshot.time - songChange.prevTime) < 1.5 || Math.abs(lastSnapshot.time - oldClock) < 1.5);
+        if (stale && time > since + 1.5) time = shown && shown.time <= since + 1.5 ? shown.time : 0;
       }
       return {time: Math.min(duration, Math.max(0, time)), duration};
     }
+    // No word from the player: YouTube Music's own player bar counts each song from its start; the
+    // media element can count the songs played before it in the same element too.
+    const shown = ytmTimes();
+    if (shown && shown.duration > 0) return {time: Math.min(shown.duration, shown.time), duration: shown.duration};
     const media = video;
     return {time: Number(media?.currentTime), duration: Number(media?.duration)};
   }
@@ -236,12 +248,15 @@
   const lastSnapshot = {videoId: '', at: 0, time: NaN, duration: NaN, state: NaN, rate: 1};
   // When the song last changed (not the first song seen: that one may be resumed part way), and the
   // previous song's length (see playbackPosition).
-  let songChange = {at: 0, prevDuration: NaN}, lastSongId = '';
+  let songChange = {at: 0, prevDuration: NaN, prevTime: NaN, prevAt: 0, prevRate: 1, prevPlaying: false}, lastSongId = '';
   bridge?.listen?.(message => {
     if (message?.type !== 'snapshot') return;
     const payload = message.payload || {};
     const id = String(payload.videoId || '');
-    if (id && lastSongId && id !== lastSongId) songChange = {at: performance.now(), prevDuration: lastSnapshot.duration};
+    if (id && lastSongId && id !== lastSongId) {
+      songChange = {at: performance.now(), prevDuration: lastSnapshot.duration, prevTime: lastSnapshot.time,
+        prevAt: lastSnapshot.at, prevRate: lastSnapshot.rate, prevPlaying: lastSnapshot.state === 1};
+    }
     if (id) lastSongId = id;
     lastSnapshot.videoId = id;
     lastSnapshot.at = performance.now();
