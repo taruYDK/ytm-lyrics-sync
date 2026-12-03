@@ -15,7 +15,7 @@ test('cache writes coalesce and serialize the latest cache only once',()=>{
 
 
 // The MAIN-world bridge talks over events named with a key traded through a root attribute.
-function bridgeWorld(player, {now = () => 0, setTimeout = () => 1, clearTimeout = () => {}} = {}) {
+function bridgeWorld(player, {now = () => 0, setTimeout = () => 1, clearTimeout = () => {}, querySelector = () => null} = {}) {
  const listeners = {}; let posts = 0, lastOut = null;
  class EventTarget { addEventListener(type, fn) { (listeners[type] ||= []).push(fn); } dispatchEvent(event) { for (const fn of listeners[event.type] || []) fn(event); return true; } }
  class CustomEvent { constructor(type, init) { this.type = type; this._detail = init?.detail; } get detail() { return this._detail; } }
@@ -23,6 +23,7 @@ function bridgeWorld(player, {now = () => 0, setTimeout = () => 1, clearTimeout 
  const document = Object.assign(new EventTarget(), {
   documentElement: {getAttribute: k => attrs[k] ?? null, setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: k => { delete attrs[k]; }},
   getElementById: () => player,
+  querySelector,
  });
  const window = {addEventListener() {}};
  const c = vm.createContext({window, document, EventTarget, CustomEvent, JSON, crypto: {randomUUID: () => 'k'}, performance: {now}, setTimeout, clearTimeout, Date});
@@ -214,4 +215,32 @@ test('no html:has() rules: the page marks come from empty-width.js', () => {
  const js = read('empty-width.js');
  assert.match(js, /ytmls-player-page-closed/);
  assert.match(js, /ytmls-lyrics-menu-open/);
+});
+
+test('red play on an album or playlist plays the list from its start through the header button\'s endpoint',()=>{
+ const endpoint={watchEndpoint:{playlistId:'PLx'}};let navigated=null;
+ const button={data:{playNavigationEndpoint:endpoint}};
+ const header={querySelector:sel=>sel==='ytmusic-play-button-renderer'?button:null};
+ const player={getVideoData:()=>({video_id:'a'}),getCurrentTime:()=>1,getDuration:()=>100,getPlayerState:()=>1,querySelector:()=>null};
+ const w=bridgeWorld(player,{querySelector:sel=>sel.includes('ytmusic-responsive-header-renderer')?header:null});
+ // (The bridge dispatches with the built-in captured at load; in this small world it reaches every listener.)
+ w.document.addEventListener('yt-navigate',e=>{navigated=e.detail.endpoint;});
+ w.send({type:'play-header',payload:{id:7}});
+ assert.deepEqual(navigated,endpoint);
+ assert.deepEqual(w.lastOut(),{type:'play-header-result',payload:{id:7,ok:true}});
+ button.data=null;w.send({type:'play-header',payload:{id:8}});
+ assert.deepEqual(w.lastOut(),{type:'play-header-result',payload:{id:8,ok:false}},'no endpoint: the extension presses the round button instead');
+});
+
+test('red shuffle plays the header\'s シャッフル再生 from its menu data, without opening the menu',()=>{
+ const endpoint={watchPlaylistEndpoint:{playlistId:'PLx',params:'shuffle'}};let navigated=null;
+ const menu={data:{items:[{menuNavigationItemRenderer:{text:{runs:[{text:'プレイリストで検索'}]},icon:{iconType:'SEARCH'},navigationEndpoint:{searchEndpoint:{}}}},
+  {menuNavigationItemRenderer:{text:{runs:[{text:'シャッフル再生'}]},icon:{iconType:'MUSIC_SHUFFLE'},navigationEndpoint:endpoint}}]}};
+ const header={data:{title:{runs:[{text:'メドレー2'}]}},querySelector:()=>null,querySelectorAll:sel=>sel==='ytmusic-menu-renderer'?[menu]:[]};
+ const player={getVideoData:()=>({video_id:'a'}),getCurrentTime:()=>1,getDuration:()=>100,getPlayerState:()=>1,querySelector:()=>null};
+ const w=bridgeWorld(player,{querySelector:sel=>sel.includes('ytmusic-responsive-header-renderer')?header:null});
+ w.document.addEventListener('yt-navigate',e=>{navigated=e.detail.endpoint;});
+ w.send({type:'play-header',payload:{id:3,shuffle:true}});
+ assert.deepEqual(navigated,endpoint);
+ assert.deepEqual(w.lastOut(),{type:'play-header-result',payload:{id:3,ok:true}});
 });

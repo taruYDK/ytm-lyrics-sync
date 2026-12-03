@@ -1380,6 +1380,11 @@ html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar { display:no
 #ytmls-panel .ytmls-line[dir="rtl"] { transform-origin: 100% 50%; }
 #ytmls-panel .ytmls-line.ytmls-active,
 #ytmls-fullscreen .ytmls-full-line.active { transform: scale(1.04); }
+/* Room for that 4%: a line that fills the column wrapped at its full width, then grew past the
+   column's edge and was cut off on the right. Every line wraps a little short of the edge (the same
+   for all, so a line does not rewrap when it becomes the current one). */
+#ytmls-fullscreen .ytmls-full-line { padding-inline-end: 4%; }
+#ytmls-fullscreen .ytmls-full-line[dir="rtl"] { transform-origin: 100% 50%; }
 html.ytmls-lyrics-motion-lightweight #ytmls-fullscreen .ytmls-full-line { transition: none; }
 @media (prefers-reduced-motion: reduce) { #ytmls-fullscreen .ytmls-full-line { transition: none; } }
 

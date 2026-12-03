@@ -179,9 +179,12 @@
   // clock then counts the songs before it too (a new song showed its bar almost full); the player
   // counts each song from its start.
   // Just after the song changes, the player can still give the previous song's position (and for a
-  // moment its length): for the first seconds, a position further on than the new song can have
-  // got to is not taken, and a length still the previous song's is checked against the time
-  // YouTube Music shows in its own player bar.
+  // moment its length): for the first seconds, a position that is the previous song's clock running
+  // on (and further on than the new song can have got to) is not taken, and a length still the
+  // previous song's is checked against the time YouTube Music shows in its own player bar. Any other
+  // position is the new song's own and is shown at once: a song that starts part way (resumed), or
+  // one noticed late (the tab was in the background, where the snapshots slow down) showed 0:00 for
+  // the first seconds and then jumped on to where it really was.
   const SONG_START_SECONDS = 3;
   function ytmTimes() {
     const text = playerBar()?.querySelector('.time-info')?.textContent || '';
@@ -200,10 +203,19 @@
       if (songChange.at && since < SONG_START_SECONDS) {
         const shown = ytmTimes();
         if (Number.isFinite(songChange.prevDuration) && Math.abs(duration - songChange.prevDuration) < .5 && shown && shown.duration > 0 && Math.abs(shown.duration - duration) > 1.5) duration = shown.duration;
-        if (time > since + 1.5) time = shown && shown.time <= since + 1.5 ? shown.time : 0;
+        // Where the previous song was last seen, or where it would be now had its clock gone on (the
+        // player may give it stopped or still running).
+        const oldClock = songChange.prevTime + (songChange.prevPlaying ? (lastSnapshot.at - songChange.prevAt) / 1000 * songChange.prevRate : 0);
+        const stale = Number.isFinite(songChange.prevTime) &&
+          (Math.abs(lastSnapshot.time - songChange.prevTime) < 1.5 || Math.abs(lastSnapshot.time - oldClock) < 1.5);
+        if (stale && time > since + 1.5) time = shown && shown.time <= since + 1.5 ? shown.time : 0;
       }
       return {time: Math.min(duration, Math.max(0, time)), duration};
     }
+    // No word from the player: YouTube Music's own player bar counts each song from its start; the
+    // media element can count the songs played before it in the same element too.
+    const shown = ytmTimes();
+    if (shown && shown.duration > 0) return {time: Math.min(shown.duration, shown.time), duration: shown.duration};
     const media = video;
     return {time: Number(media?.currentTime), duration: Number(media?.duration)};
   }
@@ -236,12 +248,15 @@
   const lastSnapshot = {videoId: '', at: 0, time: NaN, duration: NaN, state: NaN, rate: 1};
   // When the song last changed (not the first song seen: that one may be resumed part way), and the
   // previous song's length (see playbackPosition).
-  let songChange = {at: 0, prevDuration: NaN}, lastSongId = '';
+  let songChange = {at: 0, prevDuration: NaN, prevTime: NaN, prevAt: 0, prevRate: 1, prevPlaying: false}, lastSongId = '';
   bridge?.listen?.(message => {
     if (message?.type !== 'snapshot') return;
     const payload = message.payload || {};
     const id = String(payload.videoId || '');
-    if (id && lastSongId && id !== lastSongId) songChange = {at: performance.now(), prevDuration: lastSnapshot.duration};
+    if (id && lastSongId && id !== lastSongId) {
+      songChange = {at: performance.now(), prevDuration: lastSnapshot.duration, prevTime: lastSnapshot.time,
+        prevAt: lastSnapshot.at, prevRate: lastSnapshot.rate, prevPlaying: lastSnapshot.state === 1};
+    }
     if (id) lastSongId = id;
     lastSnapshot.videoId = id;
     lastSnapshot.at = performance.now();
@@ -1428,14 +1443,42 @@
     return document.querySelector('ytmusic-browse-response:not([hidden]) :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)');
   }
   function menuEntry(pattern) {
-    return [...document.querySelectorAll('ytmusic-menu-popup-renderer :is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer)')]
+    return [...document.querySelectorAll(':is(ytmusic-menu-popup-renderer, tp-yt-iron-dropdown) :is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer, yt-list-item-view-model)')]
       .find(item => item.offsetParent !== null && pattern.test(item.textContent || '')) || null;
   }
+  // The red "再生": the list from its first song (player-bridge.js 'play-header'). If the bridge does
+  // not answer that it could, the header's own round button is pressed. That button pauses and
+  // resumes when its list is already playing, so a pause or resume counts as taken (pressing it a
+  // second time only undid the first press, and nothing seemed to happen).
+  let albumPlayId = 0;
+  function playAlbum(nativePlay, shuffle = false, fallback = () => pressHeaderPlay(nativePlay)) {
+    const id = ++albumPlayId;
+    if (!bridge) { fallback(); return; }
+    let answered = false;
+    const before = trackState();
+    const stop = bridge.listen(message => {
+      if (message?.type !== 'play-header-result' || message.payload?.id !== id) return;
+      answered = true; stop();
+      if (!message.payload.ok) { fallback(); return; }
+      // Sent, but YouTube Music may not have taken it: then the old way after all.
+      setTimeout(() => { if (id === albumPlayId && trackState() === before) fallback(); }, 1500);
+    });
+    bridge.send({type: 'play-header', payload: {id, shuffle}});
+    setTimeout(() => { if (!answered) { stop(); fallback(); } }, 400);
+  }
+  function pressHeaderPlay(nativePlay) {
+    const before = trackState(), paused = currentVideo()?.paused;
+    press(nativePlay, () => trackState() !== before || currentVideo()?.paused !== paused);
+  }
+  // The red "シャッフル": the header's "シャッフル再生" through the bridge (playAlbum); if that cannot
+  // be done, its ⋮ menu is opened and the entry pressed (the old way).
   function shuffleAlbum(header, nativePlay) {
+    playAlbum(nativePlay, true, () => shuffleAlbumByMenu(header, nativePlay));
+  }
+  function shuffleAlbumByMenu(header, nativePlay) {
     const menuButton = header.querySelector('ytmusic-menu-renderer :is(yt-button-shape button, button, tp-yt-paper-icon-button), ytmusic-menu-renderer yt-icon-button');
     const fallback = () => {
-      const before = trackState();
-      press(nativePlay, () => trackState() !== before);
+      pressHeaderPlay(nativePlay);
       setTimeout(() => { if (!shuffleOn()) transport.shuffle(); }, 1400);
     };
     if (!menuButton) { fallback(); return; }
@@ -1443,7 +1486,8 @@
     setTimeout(() => {
       const entry = menuEntry(/シャッフル|shuffle/i);
       if (entry) { (entry.querySelector('a, tp-yt-paper-item, #navigation-endpoint') || entry).click(); return; }
-      document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', code: 'Escape', bubbles: true}));
+      // Closed again (a second press on its button; Escape sent to the page did not close it).
+      if (document.querySelector('ytmusic-menu-popup-renderer')?.offsetParent) menuButton.click();
       fallback();
     }, 260);
   }
@@ -1515,7 +1559,7 @@
       box.append(
         // The header's own button at the moment of the press (YouTube Music may replace it when it
         // reuses the header for another album).
-        make('play', '再生', ICONS.play, () => { const native = albumHeader()?.querySelector('ytmusic-play-button-renderer') || nativePlay; const before = trackState(); press(native, () => trackState() !== before); }),
+        make('play', '再生', ICONS.play, () => playAlbum(albumHeader()?.querySelector('ytmusic-play-button-renderer') || nativePlay)),
         make('shuffle', 'シャッフル', ICONS.shuffle, () => { const current = albumHeader() || header; shuffleAlbum(current, current.querySelector('ytmusic-play-button-renderer') || nativePlay); }),
       );
       nativePlay.parentElement.insertBefore(box, nativePlay);
