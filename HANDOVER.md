@@ -9,8 +9,8 @@ YT Music 歌詞シンクロの開発内容をまとめた引き継ぎ用のメ�
 | 公開中のバージョン | **v3.5.1 修正版**（2026-12-03 に GitHub Releases に公開。題名「v3.5.1 修正版 — 細かな不具合を修正」）。PR #10 で `main` に取り込み済み、タグ `v3.5.1` は取り込み後の `main`。前の版は v3.5.0（PR #8・#9） |
 | 作業ブランチ | `claude/github-content-review-ub7w55`（push 済み） |
 | `main` への取り込み | v3.5.1 まで（PR で取り込み）。以後の開発版の修正は、次のアップデートでまとめて取り込む方針 |
-| テスト | `npm run check` で 281 件すべて成功 |
-| 開発版 ZIP | `npm run package` で作成し、`manifest.json` の `version_name` を `3.5.2-dev` などに書き換えて配布（リポジトリのバージョンは公開中のまま） |
+| テスト | `npm run check` で 291 件すべて成功 |
+| 開発版 ZIP | `npm run package` で作成し、`manifest.json` の `version_name` を `3.6.0-dev` などに書き換えて配布（リポジトリのバージョンは公開中のまま） |
 
 ## 決定事項
 
@@ -205,6 +205,16 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 
 ## アルバム／プレイリストの赤い「シャッフル」で ⋮ メニューが開いたままになる（v3.5.1 に含めた・2026-12-03）
 画像で報告。赤い「シャッフル」は ⋮ メニューを開いて「シャッフル再生」を押していたが、項目が見つからず（メニューの部品の名前が違うか、開くのが 0.26 秒より遅い）、Escape をページに送っても閉じず開いたままだった。→ 「再生」と同じくブリッジの `play-header`（`payload.shuffle: true`）で、見出しと ⋮ メニュー（`ytmusic-menu-renderer`）のデータから、シャッフルのアイコン（`MUSIC_SHUFFLE`）か「シャッフル」という名前の項目のエンドポイントを探し、`yt-navigate` で送る。メニューは開かない。できなかったときだけ従来のメニュー方式（`shuffleAlbumByMenu`）。メニュー方式は項目の部品の候補を広げ（`ytmusic-toggle-menu-service-item-renderer`・`yt-list-item-view-model`・`tp-yt-iron-dropdown` の中）、見つからないときはメニューのボタンをもう一度押して閉じる。テストはブリッジ部分のみ。実機未確認。
+
+## 新機能 6 つ（開発版・2026-12-03、利用者の依頼「候補のやつすべて」）
+どれも実機未確認。確認用ページ（`scripts/preview/preview.mjs`）で動きと見た目を確認済み。テストは `tests/features-v36.test.mjs`。
+- **動きと効果を減らす**（設定 → 再生バー・演出の一番上）：以前からある軽量モード（`musicGlassLightweight` → `html.ytmls-lyrics-motion-lightweight`）のスイッチ。これまで画面に無く、背景の「ジャケットを背景に使う」を切り替えるたびに勝手にオフにされていた（`music-glass-quick.js`）のと、「テーマ設定を初期値に戻す」でオフにされていたのをやめた。オンの間は下の開閉・操作アニメーションの行を薄く表示（`extension/reduce-effects-popup.js`）。
+- **スリープタイマー**（その他 → 再生・同期）：15/30/45/60/90 分、「この曲が終わったら」（終わる 0.45 秒前に止める）。ページを再読み込みすると消える（保存しない）。止めるのは media 要素の pause、0.4 秒後もまだ再生中ならブリッジで一時停止。メニューの項目に残り時間を出す（`src/content/sleep-timer.js`）。
+- **今の行をくり返す**（その他 → 再生・同期）：今の行の始め〜次の行の始めを繰り返す。くり返し中は「次の行まで広げる」で 1 行ずつ広げられる。範囲より 1.5 秒前・2 秒後より外へシークしたら、曲・歌詞が変わったら終わる。同期ずれの補正は行クリックと同じ逆算（`playbackTimeForLyricsTime`）。くり返し中の行は左にアクセント色の細い線（`.ytmls-loop-line::before`、`--ytmls-art-accent` は「147 188 223」のような RGB の数字なので `rgb(var(...))` で使う）。100ms ごとに確認（`src/content/line-loop.js`）。メニューの行は CSS の display が `[hidden]` に勝つため、`liquid-glass.css` の末尾で `[hidden]` を `display: none !important` にしている。
+- **和訳を表示**（その他 → 表示、この曲の表示設定）：外国語の歌詞の各行の下に日本語訳。Chrome 内蔵の Translator / LanguageDetector（Chrome 138 以降のパソコン版、端末内で翻訳・送信なし）。曲ごとの設定 `showTranslation`（もとから保存形式にあった項目）。言語は文字の種類で決め（かな→日本語なので出さない、ハングル→ko、漢字のみ→zh、キリル→ru）、ラテン文字だけ言語判定を使う（失敗したら en）。言語データのダウンロードはクリックが必要なので、押したときに準備を始め、進み具合を歌詞の上に出す。拡張機能の側で API が無いときはブリッジ（`player-bridge.js` の `translation`）経由。ローマ字と同じ `.ytmls-extra` として出すので、全画面にも出る（Mac 風の右の歌詞パネル `#ytmls-side-lyrics` には、ローマ字と同じく出ない）。確認用の Chromium では言語データを落とせないため、実際の訳はテスト用の偽の翻訳でだけ確認（`src/content/lyrics-translation.js`、`practice.js` の `refreshPracticeExtras` / `startLyricsTranslationFromClick` / `setTrackTranslation`）。
+- **歌詞から曲を探す**（その他 → 歌詞の検索・編集）：歌詞キャッシュ（最近の約 150 曲）・固定した歌詞・追加した歌詞から、言葉で曲を探して再生（ブリッジの `play-video` で YouTube Music の移動 `yt-navigate`、答えが無ければ `/watch?v=` へ移動）。全角半角・大文字小文字・カタカナ/ひらがなをそろえて比べ、漢字の歌詞はふりがな辞書で読みを作って（曲ごとに 1 回）ひらがなでも見つかる。曲名・アーティストでも見つかる（歌詞で見つかった曲が先）。キャッシュに曲名を残すため `rememberLyricsInCache` に表示用の `title`/`artist` を追加（古いキャッシュは曲別設定などの曲名で補う）（`src/content/lyrics-finder.js`）。
+- **英語の読みを登録**（その他 → 歌詞の検索・編集）：単語 → カタカナの読みを登録すると、すべての曲で辞書の読みの代わりに使う。`chrome.storage.sync` の `englishReadingOverrides`（{単語: 読み}、200 語まで、ひらがなはカタカナに直す）。バックアップの共通設定に含め、検査も追加（`backup.js` / `backup-validation.js`）。画面にはこの曲の英単語（辞書の読みを薄く表示）と、ほかに登録済みの読み、追加欄（`src/content/english-readings.js`、`readings.js` の `getEnglishReadings` に `{raw}`、読み仮名のキャッシュの鍵に登録の版番号）。
+- 確認用ページの仮プレーヤーに `seekTo` を追加。`PREVIEW_POPUP_SCROLL=settings-playback` で設定画面のタブを開いて撮れる。
 
 ## 公開前の全体確認で直したこと（v3.5.0 に含めた・2026-12-01）
 - 通知が閉じるボタンで閉じないとき、薄く消したあとまた出てくるのを繰り返していた → 自分で付けた透明（`ytmls-am-toast-gone`）は「閉じた」と数えない。paper-toast の開いている印（`paper-toast-open` / `opened`）が消えたら閉じたとみなす。
