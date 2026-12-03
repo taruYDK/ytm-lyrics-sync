@@ -1467,3 +1467,11 @@ html.ytmls-am ytmusic-player-page[style*="--ytmls-am-video-max"] #main-panel > y
 .ytmls-full-return:hover { background: rgb(255 255 255 / .26); }
 #ytmls-fullscreen[data-browsing="true"][data-tracking-mode="auto"] .ytmls-full-return { opacity: 1; translate: none; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { .ytmls-full-return { transition: opacity .2s ease; translate: none !important; } }
+
+/* Paused: the Now Playing page's artwork steps back a little and comes forward again when it plays,
+   like Apple Music (the fullscreen lyrics do the same). Only the picture moves, not its holder,
+   whose own opening motion uses transform. */
+html.ytmls-am ytmusic-player #song-image img { transform-origin: 50% 50%; }
+html.ytmls-am:not(.ytmls-extra-motion-disabled):not(.ytmls-lyrics-motion-lightweight) ytmusic-player #song-image img { transition: transform .5s cubic-bezier(.2, .9, .3, 1.15); }
+html.ytmls-am.ytmls-am-paused ytmusic-player #song-image img { transform: scale(.92); }
+@media (prefers-reduced-motion: reduce) { html.ytmls-am ytmusic-player #song-image img { transition: none !important; } }

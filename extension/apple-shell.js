@@ -628,6 +628,8 @@
   function updatePlayState() {
     if (!ui.play) return;
     const playing = Boolean(video && !video.paused);
+    // Paused: the Now Playing page's artwork steps back a little (apple-shell.css), like Apple Music.
+    root.classList.toggle('ytmls-am-paused', Boolean(video) && !playing);
     // Only when it changes: refresh() calls this every 700ms, and replacing the icon each time
     // rebuilt the SVG and made the browser recheck styles and layout of the toolbar.
     if (ui.play.dataset.playing !== String(playing)) {
