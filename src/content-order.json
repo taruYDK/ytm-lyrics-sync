@@ -28,6 +28,7 @@
   "share-card.js",
   "glass-segment.js",
   "glass-morph.js",
+  "sleep-timer.js",
   "enhancements.js",
   "main.js"
 ]
