@@ -711,6 +711,9 @@ function perfProbeFramesText() {
     const time = Number(seconds);
     if (!id || !Number.isFinite(time)) return false;
     sendToPlayerBridge({ type: "seek", payload: { videoId: id, time: Math.max(0, time) } });
+    // Where we asked to go: the media element's own clock right after the seek may count the songs
+    // played before in the same element too (see updateHighlight).
+    STATE.lastRequestedSeek = { videoId: id, time: Math.max(0, time), at: performance.now() };
     return true;
   }
 
@@ -7657,6 +7660,9 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     scroller.scrollTo({left:0, top:target, behavior:"instant"});
     const delta = scroller.scrollTop - start;
     if (Math.abs(delta) < 1 || typeof Element === "undefined" || typeof Element.prototype.animate !== "function") return;
+    // Further than most of a view (a seek far away): straight there. Waving from that far left the
+    // view empty for a moment while every row came in from off screen.
+    if (Math.abs(delta) > (scroller.clientHeight || 0) * .8) return;
     // Rows just outside the view take part (none jumps in), but never more than a view's height
     // beyond it: a long jump would otherwise animate every row of the song at once.
     const view = scroller.getBoundingClientRect(), reach = Math.min(Math.abs(delta), view.height || 0);
@@ -7885,8 +7891,19 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     // A completed seek on the current media can precede the next bridge sample.
     // Use the media's new time for this event only, after the track identity check.
     // During the track-start guard a seeked event may still carry the previous track's time.
-    const seekTime = seekedMedia && seekedMedia === media && !media.seeking && !STATE.trackStartGuardActive
+    let seekTime = seekedMedia && seekedMedia === media && !media.seeking && !STATE.trackStartGuardActive
       ? media.currentTime : null;
+    // YouTube Music can play songs on in one media element whose clock then counts the songs before
+    // too: right after a click on a line, that clock put the current line far ahead (the chorus or
+    // the end) for a moment, and the lyrics jumped there and back. Just after our own seek, the place
+    // asked for is used; otherwise the media clock only when the player's time comes from it.
+    if (Number.isFinite(seekTime)) {
+      const asked = STATE.lastRequestedSeek;
+      const snap = STATE.playerSnapshot;
+      if (asked && performance.now() - asked.at < 4000 && asked.videoId === String(getAuthoritativeVideoId() || "")) {
+        if (Math.abs(seekTime - asked.time) > 1.5) seekTime = asked.time;
+      } else if (snap && snap.timeSource === "player-api") seekTime = null;
+    }
     const safeCurrentTime = Number.isFinite(seekTime) && seekTime >= 0
       ? seekTime
       : getGuardedPlaybackTime(media);

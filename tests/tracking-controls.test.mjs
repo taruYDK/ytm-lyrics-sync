@@ -221,3 +221,21 @@ test('a new search for a song resets its candidate collection so returning to it
   const clear = storage.slice(storage.indexOf('function clearLyricsForNewTrack'), storage.indexOf('STATE.isSearching = true;', storage.indexOf('function clearLyricsForNewTrack')));
   assert.match(clear, /STATE\.candidateSearchKey = "";/);
 });
+
+test('seeked: right after a click on a line, the place asked for counts, not a media clock that counts earlier songs too',()=>{
+  const rows=[0,1,2,3].map(()=>({classList:{toggle(){},contains(){return false;}},getBoundingClientRect:()=>({top:0,height:40}),querySelectorAll:()=>[]}));
+  let now=1000;
+  const media={currentTime:400,seeking:false};
+  const c=vm.createContext({STATE:{enabled:true,hasSync:true,trackingEnabled:true,trackingPosition:42,lines:[{time:0},{time:10},{time:20},{time:200}],currentIndex:-1,currentWordIndex:-1,syncLevel:'line',
+      lastRequestedSeek:{videoId:'v',time:10.5,at:900},playerSnapshot:{timeSource:'player-api'}},
+    listEl:{children:rows,clientHeight:0,style:{getPropertyValue(){return '';},setProperty(){}}},manualScrollUntil:0,pendingReturnToCurrent:false,autoScrollUntil:0,
+    performance:{now:()=>now},requestAnimationFrame:()=>1,cancelAnimationFrame(){},document:{documentElement:{classList:{contains:()=>false}}},window:{addEventListener(){}},
+    getVideoElement:()=>media,canTrackCurrentPlayback:()=>true,getGuardedPlaybackTime:()=>5,getAuthoritativeVideoId:()=>'v',getAuthoritativeDuration:()=>220,timingOffsetSeconds:()=>0});
+  vm.runInContext(source('tracking.js'),c);
+  c.updateHighlight(0,true,media);
+  assert.equal(c.STATE.currentIndex,1,'the line clicked (10.5s), not 400s');
+  // Long after, with the player's time not from the media element: that clock is not used.
+  now=10000;c.STATE.currentIndex=-1;
+  c.updateHighlight(0,true,media);
+  assert.equal(c.STATE.currentIndex,0,'the guarded player time (5s)');
+});

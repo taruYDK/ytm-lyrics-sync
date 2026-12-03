@@ -106,6 +106,9 @@
     const time = Number(seconds);
     if (!id || !Number.isFinite(time)) return false;
     sendToPlayerBridge({ type: "seek", payload: { videoId: id, time: Math.max(0, time) } });
+    // Where we asked to go: the media element's own clock right after the seek may count the songs
+    // played before in the same element too (see updateHighlight).
+    STATE.lastRequestedSeek = { videoId: id, time: Math.max(0, time), at: performance.now() };
     return true;
   }
 
