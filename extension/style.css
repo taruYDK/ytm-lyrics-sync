@@ -1611,3 +1611,25 @@ html :is(#ytmls-list, .ytmls-full-list) > .ytmls-loop-line::before {
 #ytmls-tools-pane .ytmls-english-row input, #ytmls-tools-pane .ytmls-english-add input { width: 100%; min-width: 0; box-sizing: border-box; margin: 0; padding-block: 5px; font-size: 13px; }
 .ytmls-english-add { display: grid; grid-template-columns: minmax(80px, 34%) minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 10px; }
 .ytmls-english-add > .ytmls-tool-button { margin: 0; }
+
+/* Listening history (listening-history.js). */
+.ytmls-listening-tabs { display: flex; gap: 6px; margin: 8px 0 6px; }
+.ytmls-listening-tabs > .ytmls-tool-button { margin: 0; flex: 1; }
+html #ytmls-tools-pane .ytmls-listening-tabs > .ytmls-tool-button.ytmls-tool-button.ytmls-tool-button[aria-selected="true"][data-period] {
+  background: linear-gradient(rgb(255 255 255 / .9), rgb(255 255 255 / .9)) padding-box, linear-gradient(rgb(255 255 255 / .9), rgb(255 255 255 / .9)) border-box !important; color: #1d1d1f !important;
+}
+.ytmls-listening-body { max-height: min(190px, 25vh); overflow: auto; margin-bottom: 6px; }
+.ytmls-listening-total { font-size: 20px; font-weight: 800; margin: 4px 0 8px; }
+.ytmls-listening-label { margin: 8px 0 4px; font-size: 11px; font-weight: 700; opacity: .6; }
+.ytmls-listening-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; counter-reset: rank; }
+.ytmls-listening-list > li { counter-increment: rank; }
+.ytmls-listening-song, .ytmls-listening-artist-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline; width: 100%; padding: 6px 10px; border: 0; border-radius: 10px; background: rgba(var(--ytmls-ink), .06); color: inherit; font: inherit; text-align: start; box-sizing: border-box; }
+.ytmls-listening-song { cursor: pointer; grid-template-rows: auto auto; }
+.ytmls-listening-song:is(:hover, :focus-visible) { background: rgba(var(--ytmls-ink), .14); }
+.ytmls-listening-song::before, .ytmls-listening-artist-row::before { content: counter(rank); font-size: 12px; font-weight: 800; opacity: .55; }
+.ytmls-listening-song::before { grid-row: 1 / 3; align-self: center; }
+.ytmls-listening-name { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ytmls-listening-artist { grid-column: 2; font-size: 11px; opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ytmls-listening-count { grid-column: 3; grid-row: 1; font-size: 11px; opacity: .7; white-space: nowrap; }
+#ytmls-tools-pane .ytmls-listening-note { margin: 4px 0; font-size: 11px; opacity: .6; }
+.ytmls-listening-options { margin-bottom: 6px; }

@@ -430,5 +430,5 @@ function ensurePracticeControls() {
  translate.disabled=!available||!practiceLocalReady||!practiceSyncReady;
 }
 function practiceTick() {
- reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();if(typeof ensureSleepTimerControl==="function")ensureSleepTimerControl();if(typeof ensureLineLoopControl==="function")ensureLineLoopControl();if(typeof ensureLyricsFinderControl==="function")ensureLyricsFinderControl();if(typeof ensureEnglishReadingsControl==="function")ensureEnglishReadingsControl();refreshPracticeFullscreen();
+ reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();if(typeof ensureSleepTimerControl==="function")ensureSleepTimerControl();if(typeof ensureLineLoopControl==="function")ensureLineLoopControl();if(typeof ensureLyricsFinderControl==="function")ensureLyricsFinderControl();if(typeof ensureEnglishReadingsControl==="function")ensureEnglishReadingsControl();if(typeof ensureListeningControl==="function")ensureListeningControl();refreshPracticeFullscreen();
 }

@@ -35,6 +35,7 @@
   "sleep-timer.js",
   "line-loop.js",
   "lyrics-finder.js",
+  "listening-history.js",
   "enhancements.js",
   "main.js"
 ]

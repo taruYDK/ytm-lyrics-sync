@@ -236,3 +236,33 @@ test('pausing through the player fades the sound out first, puts the volume back
   send({type: 'toggle-playback', payload: {videoId: 'v'}});
   assert.deepEqual(calls, ['pause']);
 });
+
+test('listening history: counts a play after 30 seconds, adds up by day, summarizes by period', () => {
+  let now = Date.parse('2026-12-03T12:00:00');
+  const media = {paused: false, ended: false};
+  const c = vm.createContext({
+    Date: class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } },
+    STATE: {enabled: true}, getVideoElement: () => media, getAuthoritativeVideoId: () => 'abcdefghijk', getAuthoritativeDuration: () => 200,
+    getTrackInfo: () => ({videoId: 'abcdefghijk', title: '星の歌', artist: '歌手A, 歌手B'}),
+    chrome: {storage: {local: {get() {}, set() {}}}, runtime: {}}, setInterval: () => 1, clearInterval() {}, addEventListener() {}, document: {addEventListener() {}},
+    Object, Math, String, Number, Map, Promise, JSON,
+  });
+  vm.runInContext(read('src/content/listening-history.js'), c);
+  vm.runInContext('listeningLastFlush = Date.now(); listeningTick()', c); // the first tick only starts the clock
+  for (let i = 0; i < 5; i++) { now += 5000; vm.runInContext('listeningTick()', c); }
+  let day = JSON.parse(vm.runInContext('JSON.stringify(listeningPending.days)', c))['2026-12-03'];
+  assert.deepEqual(day.abcdefghijk, [0, 25], '25 seconds: not yet a play');
+  now += 5000; vm.runInContext('listeningTick()', c);
+  day = JSON.parse(vm.runInContext('JSON.stringify(listeningPending.days)', c))['2026-12-03'];
+  assert.deepEqual(day.abcdefghijk, [1, 30]);
+  media.paused = true; now += 5000; vm.runInContext('listeningTick()', c);
+  assert.equal(JSON.parse(vm.runInContext('JSON.stringify(listeningPending.days)', c))['2026-12-03'].abcdefghijk[1], 30, 'paused time is not counted');
+  const data = {songs: {abcdefghijk: {t: '星の歌', a: '歌手A, 歌手B'}, old0000000a: {t: '古い曲', a: '歌手C'}},
+    days: {'2026-12-01': {abcdefghijk: [2, 400]}, '2026-10-01': {old0000000a: [9, 2000]}}};
+  const merged = vm.runInContext(`mergeListening(${JSON.stringify(data)}, listeningPending)`, c);
+  const week = JSON.parse(JSON.stringify(vm.runInContext('listeningSummary', c)(merged, 'week', new Date(now))));
+  assert.equal(week.songs.length, 1); assert.equal(week.songs[0].plays, 3); assert.equal(week.seconds, 430);
+  assert.deepEqual(week.artists.map(a => a.name), ['歌手A'], 'first artist of the credit');
+  const all = JSON.parse(JSON.stringify(vm.runInContext('listeningSummary', c)(merged, 'all', new Date(now))));
+  assert.equal(all.songs[0].videoId, 'old0000000a', 'most plays first');
+});
