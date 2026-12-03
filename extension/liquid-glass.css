@@ -787,3 +787,6 @@ html.music-glass ytmusic-player-page tp-yt-paper-tab.ytmls-external-native-label
 html.music-glass ytmusic-player-page tp-yt-paper-tab.ytmls-external-native-label.ytmls-external-native-label:hover * { color: rgb(255 255 255 / .86) !important; }
 html.music-glass.ytmls-external-lyrics-open ytmusic-player-page tp-yt-paper-tab.ytmls-external-native-label.ytmls-external-native-label,
 html.music-glass.ytmls-external-lyrics-open ytmusic-player-page tp-yt-paper-tab.ytmls-external-native-label.ytmls-external-native-label * { color: #fff !important; }
+
+/* A menu row set aside (e.g. 「次の行まで広げる」 while nothing repeats). */
+html #ytmls-more .ytmls-menu-group > .ytmls-tool-button[hidden] { display: none !important; }

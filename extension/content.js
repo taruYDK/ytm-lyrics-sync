@@ -8521,8 +8521,10 @@ function ensureEnglishReadingsControl() {
     if (!hint?.classList.contains('ytmls-menu-hint')) {
       hint = document.createElement('small'); hint.className = 'ytmls-menu-hint'; button.after(hint);
     }
-    if (hint.hidden !== !button.disabled) hint.hidden = !button.disabled;
-    const reason = button.disabled ? button.title || '曲と歌詞の読み込み後に使用できます' : '';
+    // A button set aside (hidden) has no hint either.
+    const showHint = button.disabled && !button.hidden;
+    if (hint.hidden !== !showHint) hint.hidden = !showHint;
+    const reason = showHint ? button.title || '曲と歌詞の読み込み後に使用できます' : '';
     if (hint.textContent !== reason) hint.textContent = reason;
   }
 
@@ -10723,7 +10725,7 @@ function updateLineLoopUi() {
   setPropIfChanged(toggle, 'disabled', !active && !(STATE.hasSync && STATE.trackingEnabled && STATE.currentIndex >= 0));
  }
  if (extend) {
-  extend.hidden = !active;
+  extend.hidden = !active; // (liquid-glass.css makes [hidden] win over the menu rows' display)
   setPropIfChanged(extend, 'disabled', !active || lineLoop.to >= lineLoop.lines.length - 1);
  }
 }

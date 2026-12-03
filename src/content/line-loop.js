@@ -77,7 +77,7 @@ function updateLineLoopUi() {
   setPropIfChanged(toggle, 'disabled', !active && !(STATE.hasSync && STATE.trackingEnabled && STATE.currentIndex >= 0));
  }
  if (extend) {
-  extend.hidden = !active;
+  extend.hidden = !active; // (liquid-glass.css makes [hidden] win over the menu rows' display)
   setPropIfChanged(extend, 'disabled', !active || lineLoop.to >= lineLoop.lines.length - 1);
  }
 }
