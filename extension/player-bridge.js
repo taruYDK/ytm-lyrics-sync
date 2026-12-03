@@ -106,6 +106,25 @@
       post({type: 'queue-info', payload: list});
       return;
     }
+    // The album / playlist page's red "再生" (the Mac-style screen): plays the list from its first
+    // song through the endpoint YouTube Music keeps on the header's own round play button. Pressing
+    // that button instead only paused and resumed when the list was the one already playing.
+    if (message.type === 'play-header') {
+      let ok = false;
+      try {
+        const header = document.querySelector('ytmusic-browse-response:not([hidden]) :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)');
+        const button = header && header.querySelector('ytmusic-play-button-renderer');
+        let data = null;
+        try { data = button && (button.data || (button.__data && button.__data.data)) || null; } catch (_) {}
+        const endpoint = data && data.playNavigationEndpoint;
+        if (endpoint && typeof endpoint === 'object') {
+          dispatch.call(button, new CustomEventCtor('yt-navigate', {bubbles: true, composed: true, detail: {endpoint}}));
+          ok = true;
+        }
+      } catch (_) { ok = false; }
+      post({type: 'play-header-result', payload: {id: message.payload && message.payload.id, ok}});
+      return;
+    }
     // Volume (the Mac-style toolbar and Now Playing screen): 0-100, through the player itself so
     // YouTube Music's own volume stays in step. Not tied to a song.
     if (message.type === 'set-volume' || message.type === 'toggle-mute') {

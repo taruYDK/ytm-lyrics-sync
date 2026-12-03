@@ -1446,11 +1446,35 @@
     return [...document.querySelectorAll('ytmusic-menu-popup-renderer :is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer)')]
       .find(item => item.offsetParent !== null && pattern.test(item.textContent || '')) || null;
   }
+  // The red "再生": the list from its first song (player-bridge.js 'play-header'). If the bridge does
+  // not answer that it could, the header's own round button is pressed. That button pauses and
+  // resumes when its list is already playing, so a pause or resume counts as taken (pressing it a
+  // second time only undid the first press, and nothing seemed to happen).
+  let albumPlayId = 0;
+  function playAlbum(nativePlay) {
+    const id = ++albumPlayId;
+    const pressNative = () => pressHeaderPlay(nativePlay);
+    if (!bridge) { pressNative(); return; }
+    let answered = false;
+    const before = trackState();
+    const stop = bridge.listen(message => {
+      if (message?.type !== 'play-header-result' || message.payload?.id !== id) return;
+      answered = true; stop();
+      if (!message.payload.ok) { pressNative(); return; }
+      // Sent, but YouTube Music may not have taken it: then the round button after all.
+      setTimeout(() => { if (id === albumPlayId && trackState() === before) pressNative(); }, 1500);
+    });
+    bridge.send({type: 'play-header', payload: {id}});
+    setTimeout(() => { if (!answered) { stop(); pressNative(); } }, 400);
+  }
+  function pressHeaderPlay(nativePlay) {
+    const before = trackState(), paused = currentVideo()?.paused;
+    press(nativePlay, () => trackState() !== before || currentVideo()?.paused !== paused);
+  }
   function shuffleAlbum(header, nativePlay) {
     const menuButton = header.querySelector('ytmusic-menu-renderer :is(yt-button-shape button, button, tp-yt-paper-icon-button), ytmusic-menu-renderer yt-icon-button');
     const fallback = () => {
-      const before = trackState();
-      press(nativePlay, () => trackState() !== before);
+      pressHeaderPlay(nativePlay);
       setTimeout(() => { if (!shuffleOn()) transport.shuffle(); }, 1400);
     };
     if (!menuButton) { fallback(); return; }
@@ -1530,7 +1554,7 @@
       box.append(
         // The header's own button at the moment of the press (YouTube Music may replace it when it
         // reuses the header for another album).
-        make('play', '再生', ICONS.play, () => { const native = albumHeader()?.querySelector('ytmusic-play-button-renderer') || nativePlay; const before = trackState(); press(native, () => trackState() !== before); }),
+        make('play', '再生', ICONS.play, () => playAlbum(albumHeader()?.querySelector('ytmusic-play-button-renderer') || nativePlay)),
         make('shuffle', 'シャッフル', ICONS.shuffle, () => { const current = albumHeader() || header; shuffleAlbum(current, current.querySelector('ytmusic-play-button-renderer') || nativePlay); }),
       );
       nativePlay.parentElement.insertBefore(box, nativePlay);
