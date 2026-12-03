@@ -44,6 +44,29 @@
     return 1 + c3 * Math.pow(progress - 1, 3) + c1 * Math.pow(progress - 1, 2);
   }
 
+  // Apple Music's wave: the list moves to its new place at once, and the rows on screen start from
+  // where they were and glide into place, each a little after the one above (translate only: the
+  // current line's size uses transform). Rows just off screen take part too, so none jumps in.
+  const LYRICS_WAVE_STAGGER_MS = 32;
+  function waveLyricsScroll(scroller, target, duration) {
+    const start = scroller.scrollTop;
+    scroller.scrollTo({left:0, top:target, behavior:"instant"});
+    const delta = scroller.scrollTop - start;
+    if (Math.abs(delta) < 1 || typeof Element === "undefined" || typeof Element.prototype.animate !== "function") return;
+    const view = scroller.getBoundingClientRect(), reach = Math.abs(delta);
+    let order = 0;
+    for (const row of scroller.children) {
+      const rect = row.getBoundingClientRect();
+      if (rect.bottom < view.top - reach || rect.top > view.bottom + reach) continue;
+      for (const old of row.getAnimations?.() || []) if (old.id === "ytmls-wave") old.cancel();
+      const anim = row.animate([{translate: `0 ${delta}px`}, {translate: "0 0"}], {
+        duration, delay: Math.min(order, 10) * LYRICS_WAVE_STAGGER_MS, easing: "cubic-bezier(.22, .9, .3, 1.08)", fill: "backwards",
+      });
+      anim.id = "ytmls-wave";
+      order++;
+    }
+  }
+
   let lyricScrollFrame = 0;
   function cancelLyricsFollowScroll() {
     if (lyricScrollFrame) cancelAnimationFrame(lyricScrollFrame);
@@ -80,6 +103,11 @@
     const duration = bounce ? Math.min(520, Math.max(380, 340 + distance * .4)) : Math.min(190, Math.max(110, 95 + distance * .10));
     const startedAt = performance.now();
     autoScrollUntil = startedAt + duration + 150;
+    if (bounce) {
+      autoScrollUntil = startedAt + duration + 10 * LYRICS_WAVE_STAGGER_MS + 150;
+      waveLyricsScroll(scroller, target, duration);
+      return true;
+    }
     function step(now) {
       lyricScrollFrame = 0;
       if (listEl !== scroller || !scroller.isConnected || !lineEl.isConnected ||

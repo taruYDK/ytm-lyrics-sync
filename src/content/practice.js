@@ -396,6 +396,8 @@ function animateFullscreenScroll(box,list,target) {
  const start=list.scrollTop,startedAt=performance.now();
  const bounce=!document.documentElement.classList.contains('ytmls-extra-motion-disabled');
  const duration=bounce?Math.min(560,Math.max(400,360+Math.abs(target-start)*.3)):260;
+ // The same wave as the lyrics panel (tracking.js) when motion is on.
+ if(bounce&&typeof waveLyricsScroll==='function'){waveLyricsScroll(list,target,duration);return;}
  const step=now=>{
   box.scrollFrame=0;
   if(practiceFullscreen!==box||performance.now()<(box.manualUntil||0))return;
