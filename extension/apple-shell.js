@@ -365,7 +365,9 @@
     let leftX = Math.min(innerWidth - 24, Math.max(24, x));
     if (beside) {
       const width = tipEl.offsetWidth;
-      leftX = x + 16 + width <= innerWidth - 8 ? x + 16 : Math.max(8, x - 8 - width);
+      // Clear of the arrow even when the system enlarges the pointer (Windows display scaling).
+      const gap = 30;
+      leftX = x + gap + width <= innerWidth - 8 ? x + gap : Math.max(8, x - 12 - width);
     }
     const left = `${Math.round(leftX)}px`, top = `${Math.round(y)}px`;
     if (tipEl.style.left !== left) tipEl.style.left = left;
