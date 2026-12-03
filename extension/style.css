@@ -1587,3 +1587,14 @@ html :is(#ytmls-list, .ytmls-full-list) > .ytmls-loop-line::before {
   content: ""; position: absolute; left: 0; top: 18%; bottom: 18%; width: 3px; border-radius: 3px;
   background: rgb(var(--ytmls-art-accent, 255 78 106)); pointer-events: none;
 }
+
+/* Find a song by its words (lyrics-finder.js). */
+.ytmls-finder-form input { width: 100%; box-sizing: border-box; margin: 8px 0 4px; }
+#ytmls-tools-pane .ytmls-finder-status { margin: 4px 0 8px; font-size: 12px; opacity: .75; }
+.ytmls-finder-results { display: grid; gap: 4px; max-height: 360px; overflow: auto; margin-bottom: 10px; }
+.ytmls-finder-item { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); column-gap: 8px; align-items: baseline; text-align: start; padding: 8px 12px; border: 0; border-radius: 12px; background: rgba(var(--ytmls-ink), .06); color: inherit; font: inherit; cursor: pointer; }
+.ytmls-finder-item:is(:hover, :focus-visible):not(:disabled) { background: rgba(var(--ytmls-ink), .14); }
+.ytmls-finder-item:disabled { opacity: .55; cursor: default; }
+.ytmls-finder-name { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ytmls-finder-artist { font-size: 12px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ytmls-finder-line { grid-column: 1 / -1; font-size: 13px; opacity: .85; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

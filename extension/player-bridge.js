@@ -107,6 +107,21 @@
       post({type: 'queue-info', payload: list});
       return;
     }
+    // A song found by its lyrics (lyrics-finder.js): played through YouTube Music's own navigation,
+    // so the page stays and the queue works as usual.
+    if (message.type === 'play-video') {
+      const videoId = String((message.payload && message.payload.videoId) || '');
+      let ok = false;
+      if (/^[\w-]{6,20}$/.test(videoId)) {
+        try {
+          const app = document.querySelector('ytmusic-app') || document.documentElement;
+          dispatch.call(app, new CustomEventCtor('yt-navigate', {bubbles: true, composed: true, detail: {endpoint: {watchEndpoint: {videoId}}}}));
+          ok = true;
+        } catch (_) { ok = false; }
+      }
+      post({type: 'play-video-result', payload: {videoId, ok}});
+      return;
+    }
     // Japanese translations of the lyrics (lyrics-translation.js), when the extension's own world
     // cannot reach the browser's built-in translator. Only text goes back and forth.
     if (message.type === 'translation') {

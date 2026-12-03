@@ -103,3 +103,44 @@ test('translation: a language the browser cannot translate says so', async () =>
   const r = await vm.runInContext('prepareLyricsTranslation([{text: "Hold on, the light is coming"}])', c);
   assert.match(r.error, /対応していません/);
 });
+
+test('finding a song by its words: cache, pinned and local lyrics, folded kana, readings, names', () => {
+  const c = vm.createContext({
+    STATE: {
+      lyricsCache: new Map([
+        ['hoshi::a::abcdefghijk', {lines: [{text: 'きらめく星の下で'}, {text: '君を待っている'}], title: '星の歌', artist: '歌手A'}],
+        ['x::y::no-video-id', {lines: [{text: '君を待っている'}]}],
+      ]),
+      pinnedLyrics: {zyxwvutsrqp: {title: 'Neon', artist: 'B', result: {lines: [{words: [{text: 'キミヲ'}, {text: 'マッテル'}]}]}}},
+      localLyrics: {localsong01: {title: 'ローカル', artist: 'C', rawLrc: '[00:01.00]ＨＥＬＬＯ　ｗｏｒｌｄ\n[00:02.00]<00:02.00>さようなら'}},
+    },
+    practiceData: {}, JSON,
+  });
+  vm.runInContext(read('src/content/lyrics-finder.js'), c);
+  const find = q => JSON.parse(vm.runInContext(`JSON.stringify(findSongsByLyrics(${JSON.stringify(q)}).map(s => s.videoId + ':' + s.line))`, c));
+  assert.deepEqual(find('きみを'), ['zyxwvutsrqp:キミヲマッテル'], 'katakana found by hiragana; kanji needs its reading');
+  vm.runInContext('lyricsFinderReadings.set("abcdefghijk", ["きらめくほしのしたで", "きみをまっている"])', c);
+  assert.deepEqual(find('きみを').sort(), ['abcdefghijk:君を待っている', 'zyxwvutsrqp:キミヲマッテル']);
+  assert.deepEqual(find('hello world'), ['localsong01:ＨＥＬＬＯ　ｗｏｒｌｄ'], 'full-width and case folded; times stripped');
+  assert.deepEqual(find('星の歌'), ['abcdefghijk:きらめく星の下で'], 'the song name too');
+  assert.deepEqual(find('あ'), [], 'one letter is too little');
+});
+
+test('bridge plays a found song through YouTube Music\'s navigation', () => {
+  const player = {getVideoData: () => ({video_id: 'a'}), getCurrentTime: () => 1, getDuration: () => 100, getPlayerState: () => 1, querySelector: () => null};
+  // (The same small event world as tests/performance.test.mjs.)
+  const listeners = {}; let out = null, navigated = null;
+  class EventTarget { addEventListener(t, fn) { (listeners[t] ||= []).push(fn); } dispatchEvent(e) { for (const fn of listeners[e.type] || []) fn(e); return true; } }
+  class CustomEvent { constructor(type, init) { this.type = type; this._d = init?.detail; } get detail() { return this._d; } }
+  const attrs = {};
+  const document = Object.assign(new EventTarget(), {documentElement: {getAttribute: k => attrs[k] ?? null, setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: k => { delete attrs[k]; }}, getElementById: () => player, querySelector: () => null});
+  const c = vm.createContext({window: {addEventListener() {}}, document, EventTarget, CustomEvent, JSON, crypto: {randomUUID: () => 'k'}, performance: {now: () => 0}, setTimeout: () => 1, clearTimeout() {}, Date});
+  vm.runInContext(read('extension/player-bridge.js'), c);
+  document.addEventListener('ytmls-bridge-out-k', e => { out = JSON.parse(e.detail); });
+  document.addEventListener('yt-navigate', e => { navigated = e.detail.endpoint; });
+  document.dispatchEvent(new CustomEvent('ytmls-bridge-in-k', {detail: JSON.stringify({type: 'play-video', payload: {videoId: 'abcdefghijk'}})}));
+  assert.deepEqual(JSON.parse(JSON.stringify(navigated)), {watchEndpoint: {videoId: 'abcdefghijk'}});
+  assert.deepEqual(out, {type: 'play-video-result', payload: {videoId: 'abcdefghijk', ok: true}});
+  document.dispatchEvent(new CustomEvent('ytmls-bridge-in-k', {detail: JSON.stringify({type: 'play-video', payload: {videoId: 'bad id!'}})}));
+  assert.equal(out.payload.ok, false);
+});

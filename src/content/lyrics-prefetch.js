@@ -126,7 +126,7 @@ async function prefetchLyricsFor(song) {
   if (now && now._providerSignature === providerConfigSignature()) { keepPrefetchedLyrics(info.videoId, now, info.title); return 'cached'; }
   const best = pickPrefetchedLyrics(results, info);
   if (!best) return 'none';
-  rememberLyricsInCache(cacheKey, best);
+  rememberLyricsInCache(cacheKey, best, info);
   keepPrefetchedLyrics(info.videoId, best, info.title);
   return `found:${best._source || best._providerKey || '?'}`;
  } finally {

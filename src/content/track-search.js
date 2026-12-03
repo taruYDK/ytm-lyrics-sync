@@ -170,7 +170,7 @@
           // Under this song's own key from now on (look-ahead lyrics came by video id).
           if (cacheSource === "look-ahead") {
             takePrefetchedLyrics(info.videoId);
-            if (cacheKey) rememberLyricsInCache(cacheKey, cachedToApply);
+            if (cacheKey) rememberLyricsInCache(cacheKey, cachedToApply, info);
           }
           return;
         }
@@ -267,7 +267,7 @@
         foundAny = true;
         appliedCandidate = best.result;
         // Preserve the usable result even if a slower provider is still searching.
-        if (cacheKey) rememberLyricsInCache(cacheKey, best.result);
+        if (cacheKey) rememberLyricsInCache(cacheKey, best.result, info);
       }
     };
 
@@ -334,7 +334,7 @@
           lines: STATE.lines,
           syncLevel: STATE.syncLevel,
           _source: STATE.source,
-        });
+        }, info);
       }
       return;
     }

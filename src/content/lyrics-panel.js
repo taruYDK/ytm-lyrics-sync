@@ -132,8 +132,8 @@
       if (candidate.result._providerKey !== "local") {
         const baseCacheKey = lyricsCacheKey(STATE.activeBaseInfo || info);
         const searchCacheKey = lyricsCacheKey(info);
-        if (baseCacheKey) rememberLyricsInCache(baseCacheKey, candidate.result);
-        if (searchCacheKey && searchCacheKey !== baseCacheKey) rememberLyricsInCache(searchCacheKey, candidate.result);
+        if (baseCacheKey) rememberLyricsInCache(baseCacheKey, candidate.result, STATE.activeBaseInfo || info);
+        if (searchCacheKey && searchCacheKey !== baseCacheKey) rememberLyricsInCache(searchCacheKey, candidate.result, info);
       }
     }
     closeLyricsToolsPane();

@@ -358,8 +358,12 @@
     } catch (_) {}
   }
 
-  function rememberLyricsInCache(cacheKey, result) {
+  function rememberLyricsInCache(cacheKey, result, info = null) {
     if (!cacheKey || !result || !Array.isArray(result.lines) || !result.lines.length) return;
+    // The song's name as shown, for finding it again by its words (lyrics-finder.js).
+    const before = STATE.lyricsCache.get(cacheKey);
+    const title = String((info && info.title) || (before && before.title) || "").slice(0, 300);
+    const artist = String((info && info.artist) || (before && before.artist) || "").slice(0, 300);
     STATE.lyricsCache.delete(cacheKey); // 挿入順を更新して簡易LRUとして扱う
     STATE.lyricsCache.set(cacheKey, {
       lines: result.lines,
@@ -370,6 +374,8 @@
       _candidateId: result._candidateId || lyricCandidateIdentity(result),
       _providerSignature: providerConfigSignature(),
       ts: Date.now(),
+      ...(title ? { title } : {}),
+      ...(artist ? { artist } : {}),
     });
     while (STATE.lyricsCache.size > LYRICS_CACHE_MAX_ENTRIES) {
       const oldestKey = STATE.lyricsCache.keys().next().value;
