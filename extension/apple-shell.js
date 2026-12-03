@@ -1339,6 +1339,11 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, width, height);
     const vw = width / 100, W = 100, H = height / vw;
+    if (layer.ambientBase) {
+      ctx.globalAlpha = .65;
+      ctx.drawImage(layer.ambientBase, 0, 0, width, height);
+      ctx.globalAlpha = 1;
+    }
     AMBIENT_SHAPES.forEach((shape, index) => {
       const sprite = shapes[index];
       if (!sprite) return;
@@ -1358,8 +1363,25 @@
       ctx.restore();
     });
     // The veil that keeps lyrics and controls readable over bright covers.
-    ctx.fillStyle = `rgb(0 0 0 / ${layer.parentElement === document.body ? .4 : .28})`;
+    const veil = ambientVeil(layer);
+    ctx.fillStyle = `rgb(0 0 0 / ${veil})`;
     ctx.fillRect(0, 0, width, height);
+    layer.ambientVeilDrawn = veil;
+  }
+  // The window's background is a little darker on the other pages (lists stay readable); with the
+  // Now Playing page open it is as light as the fullscreen lyrics' (the user liked that one better).
+  function ambientVeil(layer) {
+    return layer.parentElement === document.body && !root.classList.contains('ytmls-am-page-open') ? .4 : .28;
+  }
+  // The cover itself, blurred and darkened, under the drifting shapes (the fullscreen lyrics have
+  // the same under their shapes, .ytmls-full-backdrop), so the colour reaches the gaps between them.
+  function paintAmbientBase(canvas, image) {
+    canvas.width = 96; canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    ctx.filter = 'blur(5px) saturate(1.2) brightness(.55)';
+    ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, -12, -12, 120, 120);
+    ctx.filter = 'none';
   }
   function ambientTick(...args) {
    const started = globalThis.ytmlsPerfOn ? performance.now() : 0;
@@ -1378,7 +1400,7 @@
       const covered = Boolean(document.getElementById('ytmls-fullscreen'));
       for (const layer of ambientLayers) {
         if (covered && layer.parentElement === document.body) continue;
-        if (!still || !layer.ambientDrawn) { drawAmbient(layer, seconds); layer.ambientDrawn = true; }
+        if (!still || !layer.ambientDrawn || layer.ambientVeilDrawn !== ambientVeil(layer)) { drawAmbient(layer, seconds); layer.ambientDrawn = true; }
       }
     }
     ambientTimer = setTimeout(() => requestAnimationFrame(ambientTick), still ? 1000 : 1000 / AMBIENT_FPS);
@@ -1411,6 +1433,8 @@
       // Not in the middle of the page opening or closing: wait for it to settle.
       if (root.classList.contains('ytmls-am-page-moving')) { setTimeout(paint, 250); return; }
       layer.ambientShapes = AMBIENT_CROPS.map(crop => { const sprite = document.createElement('canvas'); paintAmbientShape(sprite, image, crop); return sprite; });
+      // The window's background gets the blurred cover underneath too (the fullscreen lyrics have their own).
+      if (host === document.body) { layer.ambientBase = document.createElement('canvas'); paintAmbientBase(layer.ambientBase, image); }
       startAmbient(layer);
       drawAmbient(layer, ambientStill() ? 0 : performance.now() / 1000);
       requestAnimationFrame(() => layer.classList.add('is-ready'));
