@@ -99,13 +99,13 @@ function lyricsLineNeedsTranslation(text) {
 }
 // A short reason why translations cannot be shown, or '' when they can.
 async function prepareLyricsTranslation(lines) {
- if (!lyricsTranslationLocal() && typeof ytmlsBridge === 'undefined') return {error: 'このブラウザーでは和訳を使えません（パソコン版の Chrome 138 以降が必要です）'};
+ if (!lyricsTranslationLocal() && typeof ytmlsBridge === 'undefined') return {error: 'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。今はパソコン版の Chrome 138 以降で使えます）'};
  const source = await detectLyricsLanguage(lines.map(line => line.text || '').join('\n'));
  if (source === 'ja') return {error: '日本語の歌詞なので、和訳はありません'};
  if (!source) return {error: '歌詞の言語が分からなかったため、和訳できませんでした'};
  let availability = '';
  try { availability = await lyricsTranslationAvailability(source); }
- catch (_) { return {error: 'このブラウザーでは和訳を使えません（パソコン版の Chrome 138 以降が必要です）'}; }
+ catch (_) { return {error: 'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。今はパソコン版の Chrome 138 以降で使えます）'}; }
  if (availability === 'unavailable') return {error: `この言語（${source}）からの和訳には、このブラウザーが対応していません`};
  return {source, availability};
 }
