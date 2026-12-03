@@ -201,6 +201,7 @@
     const close = document.createElement('button'); close.type = 'button'; close.textContent = '閉じる'; close.addEventListener('click', closeLyricsToolsPane);
     reset.className = close.className = 'ytmls-tool-button';
     const actions = document.createElement('div'); actions.className = 'ytmls-reading-actions'; actions.append(save, reset, close);
+    if (typeof englishReadingsButton === 'function') close.before(englishReadingsButton());
     const lineField = document.createElement('div');
     lineField.className = 'ytmls-reading-field';
     lineField.append(lineLabel, select);

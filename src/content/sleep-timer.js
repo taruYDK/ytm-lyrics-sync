@@ -91,12 +91,13 @@ function openSleepTimerPane() {
  updateSleepTimerControls();
 }
 function ensureSleepTimerControl() {
- const group = lyricsToolsEl?.querySelector('#ytmls-playback-menu');
+ const group = lyricsToolsEl?.querySelector('#ytmls-storage-menu');
  if (!group || group.querySelector('#ytmls-sleep-timer')) return;
  const button = practiceButton(group, 'スリープタイマー', () => {
   const more = lyricsToolsEl.querySelector('#ytmls-more'); if (more) closeMoreMenu(more);
   openSleepTimerPane();
  });
  button.id = 'ytmls-sleep-timer'; button.dataset.icon = 'moon';
+ group.prepend(button); // the first of the ツール
  updateSleepTimerControls();
 }

@@ -225,7 +225,7 @@ async function refreshPracticeExtras() {
     if(translated&&translated!==text){const el=document.createElement('span');el.className='ytmls-extra ytmls-translation';el.lang='ja';el.textContent=translated;row.append(el);}
    }
    // Usually the language is not downloaded yet: that needs a click (the browser asks for one).
-   if(failed)showTranslationNotice(prep.availability==='available'?'和訳の一部を作れませんでした':'「その他 → 和訳を表示」をもう一度押すと、翻訳の準備（言語データのダウンロード）を始めます');
+   if(failed)showTranslationNotice(prep.availability==='available'?'和訳の一部を作れませんでした':'「この曲の表示設定」で「和訳を表示」を入れ直すと、翻訳の準備（言語データのダウンロード）を始めます');
   }
  }
  practiceFullSignature='';scheduleTrackingRealignment();
@@ -256,15 +256,6 @@ async function startLyricsTranslationFromClick(lines,paneReport=null) {
  finally{lyricsTranslationProgress=null;}
  if(downloading)report('和訳の準備ができました');
  void refreshPracticeExtras();
-}
-function setTrackTranslation(on) {
- const id=practiceVideoId();if(!practiceCurrent(id)||!practiceLocalReady||!practiceSyncReady)return;
- const lines=STATE.lines;
- practicePendingSettings[id]={...(practicePendingSettings[id]||{}),showTranslation:on};
- void refreshPracticeExtras();
- if(on)void startLyricsTranslationFromClick(lines);
- void queuePracticeSettingsSave(()=>savePracticeEntry(id,{...practiceEntry(id),settings:{...(practiceEntry(id).settings||{}),showTranslation:on}}))
-  .then(()=>{if(practicePendingSettings[id]?.showTranslation===on){delete practicePendingSettings[id].showTranslation;if(!Object.keys(practicePendingSettings[id]).length)delete practicePendingSettings[id];}},e=>{if(typeof reportSaveError==='function')reportSaveError(e);});
 }
 function closePracticeFullscreen(animate = true) {
  const box = practiceFullscreen;
@@ -423,12 +414,7 @@ function ensurePracticeControls() {
  }
  const available=practiceCurrent(STATE.displayedVideoId)&&STATE.lines.length>0;
  for(const button of group.querySelectorAll(':scope > button'))button.disabled=!available;
- let translate=group.querySelector('#ytmls-translation-toggle');
- if(!translate){translate=practiceButton(group,'和訳を表示',()=>{const details=menu.closest('details');if(details)closeMoreMenu(details);setTrackTranslation(!practicePrefs().showTranslation);});translate.id='ytmls-translation-toggle';translate.dataset.icon='translate';translate.setAttribute('aria-description','外国語の歌詞の下に日本語訳を出します（この曲だけに保存）');}
- const showing=available&&Boolean(practicePrefs().showTranslation);
- setTextIfChanged(translate,showing?'和訳を隠す':'和訳を表示');
- translate.disabled=!available||!practiceLocalReady||!practiceSyncReady;
 }
 function practiceTick() {
- reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();if(typeof ensureSleepTimerControl==="function")ensureSleepTimerControl();if(typeof ensureLineLoopControl==="function")ensureLineLoopControl();if(typeof ensureLyricsFinderControl==="function")ensureLyricsFinderControl();if(typeof ensureEnglishReadingsControl==="function")ensureEnglishReadingsControl();if(typeof ensureListeningControl==="function")ensureListeningControl();refreshPracticeFullscreen();
+ reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();if(typeof ensureSleepTimerControl==="function")ensureSleepTimerControl();if(typeof ensureLineLoopControl==="function")ensureLineLoopControl();if(typeof ensureLyricsFinderControl==="function")ensureLyricsFinderControl();if(typeof ensureListeningControl==="function")ensureListeningControl();refreshPracticeFullscreen();
 }

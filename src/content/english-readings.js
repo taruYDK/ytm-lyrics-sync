@@ -135,12 +135,12 @@ async function openEnglishReadingsPane() {
   finally { save.disabled = false; }
  });
 }
-function ensureEnglishReadingsControl() {
- const group = lyricsToolsEl?.querySelector('#ytmls-lyrics-menu');
- if (!group || group.querySelector('#ytmls-english-readings')) return;
- const button = practiceButton(group, '英語の読みを登録', () => {
-  const more = lyricsToolsEl.querySelector('#ytmls-more'); if (more) closeMoreMenu(more);
-  void openEnglishReadingsPane();
- });
- button.id = 'ytmls-english-readings'; button.dataset.icon = 'abc';
+// Opened from the furigana editor (ふりがな編集 → 英語の読みを登録), not from the menu.
+function englishReadingsButton() {
+ const button = document.createElement('button');
+ button.type = 'button'; button.className = 'ytmls-tool-button'; button.id = 'ytmls-english-readings';
+ button.textContent = '英語の読みを登録';
+ button.setAttribute('aria-description', '単語ごとのカタカナ読みを登録して、すべての曲で使います');
+ button.addEventListener('click', () => { void openEnglishReadingsPane(); });
+ return button;
 }

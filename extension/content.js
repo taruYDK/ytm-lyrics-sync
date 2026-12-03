@@ -2996,7 +2996,23 @@ function perfProbeFramesText() {
     const playbackGroup = menuGroup('再生・同期', 'ytmls-playback-menu');
     const lyricsGroup = menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu');
     lyricsGroup.append(manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl);
-    const storageGroup = menuGroup('保存・診断', 'ytmls-storage-menu');
+    // Things used now and then sit folded under 「ツール」 at the bottom (the menu had grown to 17
+    // rows): sleep timer, finding a song by its words, listening history, sharing, LRC, diagnostics.
+    // The folded part is itself a menu group (#ytmls-storage-menu), so its rows look like the others.
+    const storageGroup = document.createElement('div');
+    storageGroup.className = 'ytmls-menu-group';
+    storageGroup.id = 'ytmls-storage-menu';
+    storageGroup.setAttribute('role', 'group');
+    storageGroup.setAttribute('aria-label', 'ツール');
+    const toolsDetails = document.createElement('details');
+    toolsDetails.className = 'ytmls-diagnostic-details ytmls-tools-more';
+    const toolsToggle = document.createElement('summary');
+    toolsToggle.textContent = 'ツール';
+    toolsToggle.dataset.icon = 'grid';
+    const toolsWrap = document.createElement('div');
+    toolsWrap.className = 'ytmls-menu-group ytmls-tools-wrap';
+    toolsDetails.append(toolsToggle, storageGroup);
+    toolsWrap.append(toolsDetails);
     const shareLyricsButtonEl = document.createElement("button");
     shareLyricsButtonEl.type = "button";
     shareLyricsButtonEl.className = "ytmls-tool-button";
@@ -3009,7 +3025,7 @@ function perfProbeFramesText() {
     // The menu draws the glass and its rim; the body inside scrolls (so the rim never scrolls away).
     const menuBody = document.createElement("div");
     menuBody.className = "ytmls-more-body";
-    menuBody.append(displayGroup, playbackGroup, lyricsGroup, storageGroup);
+    menuBody.append(displayGroup, playbackGroup, lyricsGroup, toolsWrap);
     menu.append(menuBody);
     more.append(moreToggle, menu);
     lyricsToolsEl.append(candidateButtonEl, more);
@@ -3061,7 +3077,7 @@ function perfProbeFramesText() {
     diagnosticDetails.addEventListener("toggle", () => { if (diagnosticDetails.open && typeof perfProbeStart === "function") perfProbeStart(); });
     more.addEventListener("toggle", () => {
       if (more.open) { fitMoreMenu(more, menu); if (typeof updateHelpfulUi === "function") updateHelpfulUi(); }
-      else diagnosticDetails.open = false;
+      else { diagnosticDetails.open = false; toolsDetails.open = false; }
     });
     // Grow out of the button as soon as it opens (a mutation runs before the next paint).
     if (typeof MutationObserver === "function") new MutationObserver(() => {
@@ -8145,14 +8161,14 @@ async function openEnglishReadingsPane() {
   finally { save.disabled = false; }
  });
 }
-function ensureEnglishReadingsControl() {
- const group = lyricsToolsEl?.querySelector('#ytmls-lyrics-menu');
- if (!group || group.querySelector('#ytmls-english-readings')) return;
- const button = practiceButton(group, '英語の読みを登録', () => {
-  const more = lyricsToolsEl.querySelector('#ytmls-more'); if (more) closeMoreMenu(more);
-  void openEnglishReadingsPane();
- });
- button.id = 'ytmls-english-readings'; button.dataset.icon = 'abc';
+// Opened from the furigana editor (ふりがな編集 → 英語の読みを登録), not from the menu.
+function englishReadingsButton() {
+ const button = document.createElement('button');
+ button.type = 'button'; button.className = 'ytmls-tool-button'; button.id = 'ytmls-english-readings';
+ button.textContent = '英語の読みを登録';
+ button.setAttribute('aria-description', '単語ごとのカタカナ読みを登録して、すべての曲で使います');
+ button.addEventListener('click', () => { void openEnglishReadingsPane(); });
+ return button;
 }
 
 // Feature: readings.js
@@ -8359,6 +8375,7 @@ function ensureEnglishReadingsControl() {
     const close = document.createElement('button'); close.type = 'button'; close.textContent = '閉じる'; close.addEventListener('click', closeLyricsToolsPane);
     reset.className = close.className = 'ytmls-tool-button';
     const actions = document.createElement('div'); actions.className = 'ytmls-reading-actions'; actions.append(save, reset, close);
+    if (typeof englishReadingsButton === 'function') close.before(englishReadingsButton());
     const lineField = document.createElement('div');
     lineField.className = 'ytmls-reading-field';
     lineField.append(lineLabel, select);
@@ -8869,7 +8886,7 @@ async function refreshPracticeExtras() {
     if(translated&&translated!==text){const el=document.createElement('span');el.className='ytmls-extra ytmls-translation';el.lang='ja';el.textContent=translated;row.append(el);}
    }
    // Usually the language is not downloaded yet: that needs a click (the browser asks for one).
-   if(failed)showTranslationNotice(prep.availability==='available'?'和訳の一部を作れませんでした':'「その他 → 和訳を表示」をもう一度押すと、翻訳の準備（言語データのダウンロード）を始めます');
+   if(failed)showTranslationNotice(prep.availability==='available'?'和訳の一部を作れませんでした':'「この曲の表示設定」で「和訳を表示」を入れ直すと、翻訳の準備（言語データのダウンロード）を始めます');
   }
  }
  practiceFullSignature='';scheduleTrackingRealignment();
@@ -8900,15 +8917,6 @@ async function startLyricsTranslationFromClick(lines,paneReport=null) {
  finally{lyricsTranslationProgress=null;}
  if(downloading)report('和訳の準備ができました');
  void refreshPracticeExtras();
-}
-function setTrackTranslation(on) {
- const id=practiceVideoId();if(!practiceCurrent(id)||!practiceLocalReady||!practiceSyncReady)return;
- const lines=STATE.lines;
- practicePendingSettings[id]={...(practicePendingSettings[id]||{}),showTranslation:on};
- void refreshPracticeExtras();
- if(on)void startLyricsTranslationFromClick(lines);
- void queuePracticeSettingsSave(()=>savePracticeEntry(id,{...practiceEntry(id),settings:{...(practiceEntry(id).settings||{}),showTranslation:on}}))
-  .then(()=>{if(practicePendingSettings[id]?.showTranslation===on){delete practicePendingSettings[id].showTranslation;if(!Object.keys(practicePendingSettings[id]).length)delete practicePendingSettings[id];}},e=>{if(typeof reportSaveError==='function')reportSaveError(e);});
 }
 function closePracticeFullscreen(animate = true) {
  const box = practiceFullscreen;
@@ -9067,14 +9075,9 @@ function ensurePracticeControls() {
  }
  const available=practiceCurrent(STATE.displayedVideoId)&&STATE.lines.length>0;
  for(const button of group.querySelectorAll(':scope > button'))button.disabled=!available;
- let translate=group.querySelector('#ytmls-translation-toggle');
- if(!translate){translate=practiceButton(group,'和訳を表示',()=>{const details=menu.closest('details');if(details)closeMoreMenu(details);setTrackTranslation(!practicePrefs().showTranslation);});translate.id='ytmls-translation-toggle';translate.dataset.icon='translate';translate.setAttribute('aria-description','外国語の歌詞の下に日本語訳を出します（この曲だけに保存）');}
- const showing=available&&Boolean(practicePrefs().showTranslation);
- setTextIfChanged(translate,showing?'和訳を隠す':'和訳を表示');
- translate.disabled=!available||!practiceLocalReady||!practiceSyncReady;
 }
 function practiceTick() {
- reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();if(typeof ensureSleepTimerControl==="function")ensureSleepTimerControl();if(typeof ensureLineLoopControl==="function")ensureLineLoopControl();if(typeof ensureLyricsFinderControl==="function")ensureLyricsFinderControl();if(typeof ensureEnglishReadingsControl==="function")ensureEnglishReadingsControl();if(typeof ensureListeningControl==="function")ensureListeningControl();refreshPracticeFullscreen();
+ reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();if(typeof ensureSleepTimerControl==="function")ensureSleepTimerControl();if(typeof ensureLineLoopControl==="function")ensureLineLoopControl();if(typeof ensureLyricsFinderControl==="function")ensureLyricsFinderControl();if(typeof ensureListeningControl==="function")ensureListeningControl();refreshPracticeFullscreen();
 }
 
 // Feature: lyrics-at.js
@@ -10692,13 +10695,14 @@ function openSleepTimerPane() {
  updateSleepTimerControls();
 }
 function ensureSleepTimerControl() {
- const group = lyricsToolsEl?.querySelector('#ytmls-playback-menu');
+ const group = lyricsToolsEl?.querySelector('#ytmls-storage-menu');
  if (!group || group.querySelector('#ytmls-sleep-timer')) return;
  const button = practiceButton(group, 'スリープタイマー', () => {
   const more = lyricsToolsEl.querySelector('#ytmls-more'); if (more) closeMoreMenu(more);
   openSleepTimerPane();
  });
  button.id = 'ytmls-sleep-timer'; button.dataset.icon = 'moon';
+ group.prepend(button); // the first of the ツール
  updateSleepTimerControls();
 }
 
@@ -10930,13 +10934,16 @@ function openLyricsFinderPane() {
  requestAnimationFrame(() => input.focus({preventScroll: true}));
 }
 function ensureLyricsFinderControl() {
- const group = lyricsToolsEl?.querySelector('#ytmls-lyrics-menu');
+ const group = lyricsToolsEl?.querySelector('#ytmls-storage-menu');
  if (!group || group.querySelector('#ytmls-lyrics-finder')) return;
  const button = practiceButton(group, '歌詞から曲を探す', () => {
   const more = lyricsToolsEl.querySelector('#ytmls-more'); if (more) closeMoreMenu(more);
   openLyricsFinderPane();
  });
  button.id = 'ytmls-lyrics-finder'; button.dataset.icon = 'quote';
+ // After the sleep timer, before the listening history and sharing.
+ const before = group.querySelector('#ytmls-listening, #ytmls-share-lyrics');
+ if (before) before.before(button);
 }
 
 // Feature: listening-history.js
@@ -11142,9 +11149,9 @@ function ensureListeningControl() {
   void openListeningPane();
  });
  button.id = 'ytmls-listening'; button.dataset.icon = 'chart';
- // Before 歌詞を共有 (the first entry of the group).
- const first = group.querySelector('#ytmls-share-lyrics');
- if (first) first.before(button);
+ // Before 歌詞を共有.
+ const share = group.querySelector('#ytmls-share-lyrics');
+ if (share) share.before(button);
 }
 
 // Feature: enhancements.js

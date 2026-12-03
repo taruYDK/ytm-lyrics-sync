@@ -127,11 +127,14 @@ function openLyricsFinderPane() {
  requestAnimationFrame(() => input.focus({preventScroll: true}));
 }
 function ensureLyricsFinderControl() {
- const group = lyricsToolsEl?.querySelector('#ytmls-lyrics-menu');
+ const group = lyricsToolsEl?.querySelector('#ytmls-storage-menu');
  if (!group || group.querySelector('#ytmls-lyrics-finder')) return;
  const button = practiceButton(group, '歌詞から曲を探す', () => {
   const more = lyricsToolsEl.querySelector('#ytmls-more'); if (more) closeMoreMenu(more);
   openLyricsFinderPane();
  });
  button.id = 'ytmls-lyrics-finder'; button.dataset.icon = 'quote';
+ // After the sleep timer, before the listening history and sharing.
+ const before = group.querySelector('#ytmls-listening, #ytmls-share-lyrics');
+ if (before) before.before(button);
 }

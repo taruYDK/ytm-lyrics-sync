@@ -1347,7 +1347,23 @@
     const playbackGroup = menuGroup('再生・同期', 'ytmls-playback-menu');
     const lyricsGroup = menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu');
     lyricsGroup.append(manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl);
-    const storageGroup = menuGroup('保存・診断', 'ytmls-storage-menu');
+    // Things used now and then sit folded under 「ツール」 at the bottom (the menu had grown to 17
+    // rows): sleep timer, finding a song by its words, listening history, sharing, LRC, diagnostics.
+    // The folded part is itself a menu group (#ytmls-storage-menu), so its rows look like the others.
+    const storageGroup = document.createElement('div');
+    storageGroup.className = 'ytmls-menu-group';
+    storageGroup.id = 'ytmls-storage-menu';
+    storageGroup.setAttribute('role', 'group');
+    storageGroup.setAttribute('aria-label', 'ツール');
+    const toolsDetails = document.createElement('details');
+    toolsDetails.className = 'ytmls-diagnostic-details ytmls-tools-more';
+    const toolsToggle = document.createElement('summary');
+    toolsToggle.textContent = 'ツール';
+    toolsToggle.dataset.icon = 'grid';
+    const toolsWrap = document.createElement('div');
+    toolsWrap.className = 'ytmls-menu-group ytmls-tools-wrap';
+    toolsDetails.append(toolsToggle, storageGroup);
+    toolsWrap.append(toolsDetails);
     const shareLyricsButtonEl = document.createElement("button");
     shareLyricsButtonEl.type = "button";
     shareLyricsButtonEl.className = "ytmls-tool-button";
@@ -1360,7 +1376,7 @@
     // The menu draws the glass and its rim; the body inside scrolls (so the rim never scrolls away).
     const menuBody = document.createElement("div");
     menuBody.className = "ytmls-more-body";
-    menuBody.append(displayGroup, playbackGroup, lyricsGroup, storageGroup);
+    menuBody.append(displayGroup, playbackGroup, lyricsGroup, toolsWrap);
     menu.append(menuBody);
     more.append(moreToggle, menu);
     lyricsToolsEl.append(candidateButtonEl, more);
@@ -1412,7 +1428,7 @@
     diagnosticDetails.addEventListener("toggle", () => { if (diagnosticDetails.open && typeof perfProbeStart === "function") perfProbeStart(); });
     more.addEventListener("toggle", () => {
       if (more.open) { fitMoreMenu(more, menu); if (typeof updateHelpfulUi === "function") updateHelpfulUi(); }
-      else diagnosticDetails.open = false;
+      else { diagnosticDetails.open = false; toolsDetails.open = false; }
     });
     // Grow out of the button as soon as it opens (a mutation runs before the next paint).
     if (typeof MutationObserver === "function") new MutationObserver(() => {

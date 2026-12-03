@@ -200,7 +200,7 @@ function ensureListeningControl() {
   void openListeningPane();
  });
  button.id = 'ytmls-listening'; button.dataset.icon = 'chart';
- // Before 歌詞を共有 (the first entry of the group).
- const first = group.querySelector('#ytmls-share-lyrics');
- if (first) first.before(button);
+ // Before 歌詞を共有.
+ const share = group.querySelector('#ytmls-share-lyrics');
+ if (share) share.before(button);
 }
