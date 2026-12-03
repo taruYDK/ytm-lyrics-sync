@@ -702,7 +702,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 
 #ytmls-track-offset-popover {
   position: fixed;
-  z-index: 2147483646;
+  z-index: var(--ytmls-z-dialog, 2147483646);
   box-sizing: border-box;
   width: 330px;
   max-height: calc(100vh - 24px);
@@ -931,7 +931,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   .ytmls-track-health { animation: none !important; }
 }
 #ytmls-reload-notice {
-  position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:2147483647;
+  position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:var(--ytmls-z-notice, 2147483647);
   width:min(650px,90vw); padding:16px; border:1px solid #ffad55; border-radius:12px;
   background:var(--ytmls-bg); color:var(--ytmls-text); font:14px/1.6 sans-serif; box-shadow:0 4px 24px #0009;
 }
@@ -947,7 +947,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 #ytmls-more > summary::after { content:"⌄"; margin-left:7px; opacity:.65; }
 #ytmls-more[open] > summary::after { content:"⌃"; }
 .ytmls-more-menu {
-  position:absolute; right:0; top:calc(100% + 8px); z-index:30;
+  position:absolute; right:0; top:calc(100% + 8px); z-index:var(--ytmls-z-menu, 30);
   width:min(288px,calc(100vw - 32px)); padding:8px; border-radius:14px;
   background:var(--ytmls-bg); border:1px solid rgba(var(--ytmls-ink), .14);
   box-shadow:0 10px 30px #0006; color:var(--ytmls-text);
@@ -982,10 +982,10 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 .ytmls-diagnostic-details .ytmls-diagnostics-summary { white-space:normal; overflow-wrap:anywhere; }
 /* A recycled renderer must never expose the lyrics UI on another page. */
 [page-type]:not([page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"]) > #ytmls-panel { display:none !important; }
-#ytmls-external-tab { position: fixed; z-index: 100; border: 0; padding: 0; background: transparent; color: rgba(var(--ytmls-ink), .7); font: inherit; font-weight: 600; cursor: pointer; }
+#ytmls-external-tab { position: fixed; z-index: calc(var(--ytmls-z-external, 99) + 1); border: 0; padding: 0; background: transparent; color: rgba(var(--ytmls-ink), .7); font: inherit; font-weight: 600; cursor: pointer; }
 #ytmls-external-tab[aria-expanded="true"] { border-bottom: 2px solid var(--ytmls-text); color: var(--ytmls-text); }
 #ytmls-external-tab:focus-visible { outline: 2px solid var(--ytmls-text); outline-offset: -4px; }
-#ytmls-external-view { position: fixed; z-index: 99; background: transparent; overflow: hidden; }
+#ytmls-external-view { position: fixed; z-index: var(--ytmls-z-external, 99); background: transparent; overflow: hidden; }
 .ytmls-external-obscured { visibility: hidden !important; pointer-events: none !important; }
 .ytmls-external-native-label, .ytmls-external-native-label * { color: transparent !important; text-shadow: none !important; }
 #ytmls-external-tab[hidden], #ytmls-external-view[hidden] { display: none !important; }
@@ -1179,7 +1179,7 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 .ytmls-extra { display:block; font-size:.48em; line-height:1.6; font-weight:400; margin-top:8px; opacity:.85; -webkit-text-fill-color:currentColor; background:none; }
 .ytmls-rich-line { flex-wrap:wrap; }
 .ytmls-rich-line > .ytmls-extra { flex-basis:100%; }
-#ytmls-fullscreen { position:fixed; inset:0; z-index:2147483640; isolation:isolate; background:#221e29; color:white; --ytmls-ink:255,255,255; --ytmls-text:#fff; display:flex; flex-direction:column; padding:24px max(24px,8vw); box-sizing:border-box; font-family:"Roboto","YouTube Sans","Noto Sans JP",sans-serif; }
+#ytmls-fullscreen { position:fixed; inset:0; z-index:var(--ytmls-z-fullscreen, 2147483640); isolation:isolate; background:#221e29; color:white; --ytmls-ink:255,255,255; --ytmls-text:#fff; display:flex; flex-direction:column; padding:24px max(24px,8vw); box-sizing:border-box; font-family:"Roboto","YouTube Sans","Noto Sans JP",sans-serif; }
 .ytmls-full-backdrop { position:absolute; inset:0; width:100%; height:100%; opacity:.65; filter:blur(12px); z-index:-1; pointer-events:none; }
 .ytmls-full-close { position:absolute; z-index:1; top:18px; right:18px; padding:10px 14px; border:1px solid #ffffff40; border-radius:10px; background:#221e29; color:white; cursor:pointer; }
 .ytmls-full-list { flex:1; min-height:0; overflow:auto; padding:20vh 0; overscroll-behavior:contain; }
@@ -1536,7 +1536,7 @@ html:not(.ytmls-lyrics-motion-lightweight):not(.ytmls-extra-motion-disabled) :is
 
 /* ---------- Lyrics share card (share-card.js) ---------- */
 #ytmls-share {
-  position: fixed; inset: 0; z-index: 2147483646; display: grid; place-items: center; padding: 24px;
+  position: fixed; inset: 0; z-index: var(--ytmls-z-dialog, 2147483646); display: grid; place-items: center; padding: 24px;
   background: rgb(0 0 0 / .45); opacity: 0; transition: opacity .2s ease;
   font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Segoe UI", sans-serif; color: #fff;
 }

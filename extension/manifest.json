@@ -59,6 +59,7 @@
         "extra-motion.js"
       ],
       "css": [
+        "layers.css",
         "style.css",
         "theme.css",
         "lyrics-position.css",

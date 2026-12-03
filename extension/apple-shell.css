@@ -40,7 +40,7 @@ html.ytmls-am #ytmls-am {
   display: block;
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: var(--ytmls-z-shell, 60);
   pointer-events: none;
   color: rgb(var(--am-ink));
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", Roboto, sans-serif;
@@ -373,7 +373,7 @@ html.ytmls-am-no-side .ytmls-am-menu { display: grid; }
    showTip): the volume while it changes, the time at the pointer. */
 .ytmls-am-tip {
   position: fixed;
-  z-index: 2147483641;
+  z-index: var(--ytmls-z-fullscreen-tip, 2147483641);
   padding: 3px 7px;
   border-radius: 7px;
   background: rgb(30 30 34 / .92);
@@ -662,7 +662,7 @@ html:not(.ytmls-extra-motion-disabled):not(.ytmls-lyrics-motion-lightweight) #yt
 #ytmls-side-lyrics, #ytmls-side-queue { display: none; }
 html.ytmls-am :is(#ytmls-side-lyrics, #ytmls-side-queue):not([hidden]) {
   position: fixed;
-  z-index: 61;
+  z-index: var(--ytmls-z-shell-panel, 61);
   top: calc(var(--ytmls-am-top, 64px) + 2px);
   right: 8px;
   bottom: 8px;
