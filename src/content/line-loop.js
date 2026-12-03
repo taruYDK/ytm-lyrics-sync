@@ -22,11 +22,13 @@ function lineLoopBounds(loop = lineLoop) {
 function lineLoopValid() {
  return Boolean(lineLoop && lineLoop.lines === STATE.lines && lineLoop.videoId === String(getAuthoritativeVideoId() || '') && STATE.enabled);
 }
-function startLineLoop() {
- const index = STATE.currentIndex;
+// index: a line to repeat (a line's quick action), else the line being sung. With an index the
+// caller seeks there first; seekAt keeps checkLineLoop from ending it before that seek lands.
+function startLineLoop(index = STATE.currentIndex) {
+ const fromAction = arguments.length > 0;
  const id = String(getAuthoritativeVideoId() || '');
  if (!id || !STATE.hasSync || index < 0 || !Number.isFinite(STATE.lines[index]?.time)) return false;
- lineLoop = {videoId: id, lines: STATE.lines, from: index, to: index, seekAt: 0};
+ lineLoop = {videoId: id, lines: STATE.lines, from: index, to: index, seekAt: fromAction ? performance.now() + 600 : 0};
  clearInterval(lineLoopTimer);
  lineLoopTimer = setInterval(checkLineLoop, 100);
  updateLineLoopUi();

@@ -8590,7 +8590,7 @@ function englishReadingsButton() {
   function updateHelpfulMenuHint(button) {
     let hint = button.nextElementSibling;
     // Presets share a flex row: per-button hints would become extra columns.
-    if (button.closest?.('.ytmls-size-presets')) {
+    if (button.closest?.('.ytmls-size-presets') || button.closest?.('.ytmls-quick-row')) {
       if (hint?.classList.contains('ytmls-menu-hint')) hint.remove();
       return;
     }
@@ -9148,7 +9148,7 @@ function ensurePracticeControls() {
  for(const button of group.querySelectorAll(':scope > button'))button.disabled=!available;
 }
 function practiceTick() {
- reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();if(typeof ensureSleepTimerControl==="function")ensureSleepTimerControl();if(typeof ensureLineLoopControl==="function")ensureLineLoopControl();if(typeof ensureLyricsFinderControl==="function")ensureLyricsFinderControl();if(typeof ensureListeningControl==="function")ensureListeningControl();if(typeof ensureMiniPlayerControl==="function")ensureMiniPlayerControl();if(typeof ensureSyncStarter==="function")ensureSyncStarter();if(typeof ensurePhraseSearch==="function")ensurePhraseSearch();refreshPracticeFullscreen();
+ reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();if(typeof ensureSleepTimerControl==="function")ensureSleepTimerControl();if(typeof ensureLineLoopControl==="function")ensureLineLoopControl();if(typeof ensureLyricsFinderControl==="function")ensureLyricsFinderControl();if(typeof ensureListeningControl==="function")ensureListeningControl();if(typeof ensureMiniPlayerControl==="function")ensureMiniPlayerControl();if(typeof ensureSyncStarter==="function")ensureSyncStarter();if(typeof ensurePhraseSearch==="function")ensurePhraseSearch();if(typeof ensureMenuQuickRow==="function")ensureMenuQuickRow();if(typeof ensureLineActions==="function"){ensureLineActions();refreshLineActions();}refreshPracticeFullscreen();
 }
 
 // Feature: lyrics-at.js
@@ -9961,11 +9961,11 @@ function closeShareCard() {
  setTimeout(() => el.remove(), 220);
 }
 
-async function openShareCard() {
+async function openShareCard(startIndex) {
  if (shareCardEl || !STATE.lines.length) return;
  const title = STATE.lastDisplayedTitle || '', artist = STATE.lastDisplayedArtist || '';
  const texts = STATE.lines.map(line => String(line.text || '').trim());
- const current = typeof liveLyricsIndex === 'function' ? liveLyricsIndex() : -1;
+ const current = Number.isInteger(startIndex) ? startIndex : typeof liveLyricsIndex === 'function' ? liveLyricsIndex() : -1;
  const selected = new Set();
  // Start with the line being sung and the next one (or the first lines that have words).
  const first = current >= 0 && texts[current] ? current : texts.findIndex(Boolean);
@@ -10838,11 +10838,13 @@ function lineLoopBounds(loop = lineLoop) {
 function lineLoopValid() {
  return Boolean(lineLoop && lineLoop.lines === STATE.lines && lineLoop.videoId === String(getAuthoritativeVideoId() || '') && STATE.enabled);
 }
-function startLineLoop() {
- const index = STATE.currentIndex;
+// index: a line to repeat (a line's quick action), else the line being sung. With an index the
+// caller seeks there first; seekAt keeps checkLineLoop from ending it before that seek lands.
+function startLineLoop(index = STATE.currentIndex) {
+ const fromAction = arguments.length > 0;
  const id = String(getAuthoritativeVideoId() || '');
  if (!id || !STATE.hasSync || index < 0 || !Number.isFinite(STATE.lines[index]?.time)) return false;
- lineLoop = {videoId: id, lines: STATE.lines, from: index, to: index, seekAt: 0};
+ lineLoop = {videoId: id, lines: STATE.lines, from: index, to: index, seekAt: fromAction ? performance.now() + 600 : 0};
  clearInterval(lineLoopTimer);
  lineLoopTimer = setInterval(checkLineLoop, 100);
  updateLineLoopUi();
@@ -11313,8 +11315,8 @@ function ensureSyncStarter() {
 }
 
 // Feature: phrase-search.js
-// ---------- 曲の中のフレーズ検索（読むモード） ----------
-// In 読むモード a slim box above the lyrics finds a phrase in this song (kana / width / case
+// ---------- 曲の中のフレーズ検索（読むモード、または その他 → 検索） ----------
+// Shown in 読むモード, or in any mode once opened from the menu's quick row (検索). A slim box above the lyrics finds a phrase in this song (kana / width / case
 // folded, like 歌詞から曲を探す): the lines that have it are marked, the current one is brought to
 // the middle; Enter / ↓ next, Shift+Enter / ↑ previous, Esc clears. 「ここから再生」 seeks to that
 // line (the row's own click, so the timing offset and the checks for the right song apply).
@@ -11322,6 +11324,7 @@ function ensureSyncStarter() {
 let phraseSearchHits = [];
 let phraseSearchAt = -1;
 let phraseSearchTrack = '';
+let phraseSearchOpened = false; // opened from the menu (also while the song is followed)
 
 function phraseSearchFold(text) {
  return typeof lyricsFinderFold === 'function'
@@ -11341,7 +11344,16 @@ function phraseSearchFind(lines, query) {
  return hits;
 }
 function phraseSearchWanted() {
- return Boolean(STATE.enabled && !STATE.trackingEnabled && STATE.hasLyricsResult && STATE.lines.length && listEl);
+ return Boolean(STATE.enabled && (!STATE.trackingEnabled || phraseSearchOpened) && STATE.hasLyricsResult && STATE.lines.length && listEl);
+}
+// From the menu: open (and focus) or close the box.
+function togglePhraseSearch(force) {
+ const open = typeof force === 'boolean' ? force : !(phraseSearchOpened || (phraseSearchWanted() && !STATE.trackingEnabled));
+ phraseSearchOpened = open;
+ ensurePhraseSearch();
+ const box = panelEl?.querySelector('#ytmls-phrase-search');
+ if (open && box && !box.hidden) setTimeout(() => box.querySelector('input')?.focus(), 0);
+ return open;
 }
 function clearPhraseSearchMarks() {
  listEl?.querySelectorAll('.ytmls-phrase-hit, .ytmls-phrase-current').forEach(row => row.classList.remove('ytmls-phrase-hit', 'ytmls-phrase-current'));
@@ -11408,12 +11420,21 @@ function ensurePhraseSearch() {
    else if (event.key === 'ArrowDown') { event.preventDefault(); stepPhraseSearch(box, 1); }
    else if (event.key === 'ArrowUp') { event.preventDefault(); stepPhraseSearch(box, -1); }
    else if (event.key === 'Escape' && input.value) { event.preventDefault(); event.stopPropagation(); input.value = ''; runPhraseSearch(box); }
+   else if (event.key === 'Escape' && phraseSearchOpened) { event.preventDefault(); event.stopPropagation(); togglePhraseSearch(false); }
   });
-  box.append(input, count, step('前の一致', '↑', -1), step('次の一致', '↓', 1), play);
+  // Closes a box opened from the menu (in 読むモード the box stays, so this is hidden there).
+  const close = document.createElement('button');
+  close.type = 'button'; close.className = 'ytmls-phrase-close'; close.textContent = '×';
+  close.setAttribute('aria-label', '検索を閉じる');
+  close.addEventListener('click', () => togglePhraseSearch(false));
+  box.append(input, count, step('前の一致', '↑', -1), step('次の一致', '↓', 1), play, close);
   listEl.before(box);
  }
  const hidden = !phraseSearchWanted();
  if (box.hidden !== hidden) box.hidden = hidden;
+ const closeButton = box.querySelector('.ytmls-phrase-close');
+ const closeHidden = !STATE.trackingEnabled;
+ if (closeButton && closeButton.hidden !== closeHidden) closeButton.hidden = closeHidden;
  const track = String(STATE.lastDisplayedTrackKey || STATE.displayedVideoId || '');
  const input = box.querySelector('input');
  if (hidden || track !== phraseSearchTrack) {
@@ -11424,6 +11445,141 @@ function ensurePhraseSearch() {
   // The rows were drawn again (readings arrived, size changed): put the marks back.
   showPhraseSearchHit(box, false);
  }
+}
+
+// Feature: quick-actions.js
+// ---------- よく使う操作：「その他」の上段と、歌詞の行のボタン ----------
+// The その他 menu had grown long, so the four things used most sit in a row of icons at its top
+// (小窓・全画面・検索・ループ); their rows further down are hidden (the rows stay, so their own
+// code keeps them up to date and the icons simply press them). And a lyrics line under the pointer
+// shows small buttons at its right end: play from here, repeat this line, share it.
+
+function quickMenuButton(row, name, label, icon, onClick) {
+ const button = document.createElement('button');
+ button.type = 'button';
+ button.className = 'ytmls-quick-button';
+ button.dataset.quick = name;
+ button.dataset.icon = icon;
+ button.setAttribute('aria-label', label);
+ const text = document.createElement('span');
+ text.textContent = label;
+ button.append(text);
+ button.addEventListener('click', onClick);
+ row.append(button);
+ return button;
+}
+function closeMenuThen(fn) {
+ const more = lyricsToolsEl?.querySelector('#ytmls-more');
+ if (more) closeMoreMenu(more);
+ fn();
+}
+function ensureMenuQuickRow() {
+ const body = lyricsToolsEl?.querySelector('#ytmls-more .ytmls-more-body');
+ if (!body) return;
+ const menu = body;
+ let row = menu.querySelector('.ytmls-quick-row');
+ if (!row) {
+  row = document.createElement('div');
+  row.className = 'ytmls-quick-row';
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', 'よく使う操作');
+  // 小窓 presses the tools row (it also says 小窓を閉じる while open).
+  quickMenuButton(row, 'mini', '小窓', 'pip', () => menu.querySelector('#ytmls-mini-player')?.click());
+  quickMenuButton(row, 'fullscreen', '全画面', 'expand', () => closeMenuThen(openPracticeFullscreen));
+  quickMenuButton(row, 'search', '検索', 'search', () => closeMenuThen(() => togglePhraseSearch()));
+  quickMenuButton(row, 'loop', 'ループ', 'repeat', () => menu.querySelector('#ytmls-line-loop')?.click());
+  menu.prepend(row);
+ }
+ // The rows these stand for: hidden further down (a class, so their own code can still use hidden).
+ const fullscreenRow = menu.querySelector('#ytmls-practice-controls > button[data-icon="expand"]');
+ for (const el of [menu.querySelector('#ytmls-mini-player'), menu.querySelector('#ytmls-line-loop'), fullscreenRow]) el?.classList.add('ytmls-quick-dup');
+ const mini = menu.querySelector('#ytmls-mini-player'), loop = menu.querySelector('#ytmls-line-loop');
+ const set = (name, {hidden = false, disabled = false, pressed = null, label = null} = {}) => {
+  const button = row.querySelector(`[data-quick="${name}"]`);
+  if (!button) return;
+  if (button.hidden !== hidden) button.hidden = hidden;
+  if (button.disabled !== disabled) button.disabled = disabled;
+  if (pressed == null) button.removeAttribute('aria-pressed'); else setAttrIfChanged(button, 'aria-pressed', String(pressed));
+  if (label) setAttrIfChanged(button, 'aria-description', label);
+ };
+ const lyricsShown = Boolean(STATE.enabled && STATE.lines.length);
+ set('mini', {hidden: !mini || mini.hidden, pressed: typeof miniPlayerWindow !== 'undefined' && Boolean(miniPlayerWindow), label: mini?.textContent || ''});
+ set('fullscreen', {disabled: !fullscreenRow || fullscreenRow.disabled, label: '全画面歌詞ビュー'});
+ set('search', {disabled: !lyricsShown, pressed: typeof phraseSearchOpened !== 'undefined' && (phraseSearchOpened || (!STATE.trackingEnabled && lyricsShown)), label: 'この曲の歌詞から探す'});
+ set('loop', {hidden: !loop, disabled: !loop || loop.disabled, pressed: loop?.getAttribute('aria-pressed') === 'true', label: loop?.textContent || '今の行をくり返す'});
+}
+
+// ---------- 歌詞の行のボタン ----------
+let lineActionsEl = null;
+let lineActionsRow = null;
+function lineActionsIndex(row) {
+ return row && listEl && row.parentElement === listEl ? Array.prototype.indexOf.call(listEl.children, row) : -1;
+}
+function hideLineActions() {
+ lineActionsRow = null;
+ if (lineActionsEl && !lineActionsEl.hidden) lineActionsEl.hidden = true;
+}
+function placeLineActions(row) {
+ const index = lineActionsIndex(row);
+ const line = STATE.lines[index];
+ if (index < 0 || !line || !STATE.enabled || !lineActionsEl) { hideLineActions(); return; }
+ lineActionsRow = row;
+ const synced = Boolean(STATE.hasSync && Number.isFinite(line.time));
+ lineActionsEl.querySelector('[data-action="play"]').hidden = !synced;
+ lineActionsEl.querySelector('[data-action="loop"]').hidden = !synced || typeof startLineLoop !== 'function';
+ lineActionsEl.querySelector('[data-action="share"]').hidden = typeof openShareCard !== 'function' || !String(line.text || '').trim();
+ const list = listEl.getBoundingClientRect(), rect = row.getBoundingClientRect();
+ // Only while the row is in view; at its right end, in the middle of its first line of text.
+ if (rect.bottom < list.top + 8 || rect.top > list.bottom - 8) { hideLineActions(); return; }
+ lineActionsEl.hidden = false;
+ const top = Math.max(list.top, Math.min(list.bottom - lineActionsEl.offsetHeight, rect.top + Math.min(rect.height, 64) / 2 - lineActionsEl.offsetHeight / 2));
+ lineActionsEl.style.top = `${Math.round(top)}px`;
+ lineActionsEl.style.left = `${Math.round(list.right - lineActionsEl.offsetWidth - 14)}px`;
+}
+function ensureLineActions() {
+ if (!listEl || listEl.dataset.lineActions === 'on') return;
+ listEl.dataset.lineActions = 'on';
+ if (!lineActionsEl) {
+  lineActionsEl = document.createElement('div');
+  lineActionsEl.id = 'ytmls-line-actions';
+  lineActionsEl.hidden = true;
+  const add = (action, label, text) => {
+   const button = document.createElement('button');
+   button.type = 'button'; button.dataset.action = action; button.textContent = text;
+   button.setAttribute('aria-label', label); button.title = label;
+   lineActionsEl.append(button);
+  };
+  add('play', 'ここから再生', '▶');
+  add('loop', 'この行をくり返す', '↻');
+  add('share', 'この行を共有', '↗');
+  lineActionsEl.addEventListener('click', event => {
+   const button = event.target.closest?.('button');
+   const row = lineActionsRow, index = lineActionsIndex(row);
+   if (!button || index < 0) return;
+   event.stopPropagation();
+   const action = button.dataset.action;
+   if (action === 'play') row.click();
+   else if (action === 'loop') {
+    if (typeof lineLoopValid === 'function' && lineLoopValid()) stopLineLoop();
+    row.click();
+    startLineLoop(index);
+   } else if (action === 'share') openShareCard(index);
+   hideLineActions();
+  });
+  lineActionsEl.addEventListener('pointerleave', event => { if (!listEl?.contains(event.relatedTarget)) hideLineActions(); });
+ }
+ if (!lineActionsEl.isConnected) document.body.append(lineActionsEl);
+ listEl.addEventListener('pointerover', event => {
+  if (event.pointerType === 'touch') return;
+  const row = event.target.closest?.('.ytmls-line');
+  if (row && row !== lineActionsRow) placeLineActions(row);
+ });
+ listEl.addEventListener('pointerleave', event => { if (!lineActionsEl?.contains(event.relatedTarget)) hideLineActions(); });
+ listEl.addEventListener('scroll', () => { if (lineActionsRow) placeLineActions(lineActionsRow); }, {passive: true});
+}
+function refreshLineActions() {
+ // A row that went away (new lyrics) or a panel that closed: no buttons left floating.
+ if (lineActionsRow && (!lineActionsRow.isConnected || !panelEl?.isConnected || panelEl.style.display === 'none')) hideLineActions();
 }
 
 // Feature: enhancements.js

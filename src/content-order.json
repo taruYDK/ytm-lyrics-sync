@@ -38,6 +38,7 @@
   "listening-history.js",
   "sync-starter.js",
   "phrase-search.js",
+  "quick-actions.js",
   "enhancements.js",
   "main.js"
 ]

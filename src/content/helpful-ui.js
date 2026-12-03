@@ -62,7 +62,7 @@
   function updateHelpfulMenuHint(button) {
     let hint = button.nextElementSibling;
     // Presets share a flex row: per-button hints would become extra columns.
-    if (button.closest?.('.ytmls-size-presets')) {
+    if (button.closest?.('.ytmls-size-presets') || button.closest?.('.ytmls-quick-row')) {
       if (hint?.classList.contains('ytmls-menu-hint')) hint.remove();
       return;
     }

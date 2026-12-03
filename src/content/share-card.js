@@ -123,11 +123,11 @@ function closeShareCard() {
  setTimeout(() => el.remove(), 220);
 }
 
-async function openShareCard() {
+async function openShareCard(startIndex) {
  if (shareCardEl || !STATE.lines.length) return;
  const title = STATE.lastDisplayedTitle || '', artist = STATE.lastDisplayedArtist || '';
  const texts = STATE.lines.map(line => String(line.text || '').trim());
- const current = typeof liveLyricsIndex === 'function' ? liveLyricsIndex() : -1;
+ const current = Number.isInteger(startIndex) ? startIndex : typeof liveLyricsIndex === 'function' ? liveLyricsIndex() : -1;
  const selected = new Set();
  // Start with the line being sung and the next one (or the first lines that have words).
  const first = current >= 0 && texts[current] ? current : texts.findIndex(Boolean);
