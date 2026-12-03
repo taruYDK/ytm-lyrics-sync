@@ -8368,6 +8368,119 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     if (hint.textContent !== reason) hint.textContent = reason;
   }
 
+// Feature: lyrics-translation.js
+// ---------- Japanese translation under each line (この曲の表示設定 → 和訳を表示) ----------
+// Uses the browser's own translator (Chrome's built-in Translator and LanguageDetector, Chrome 138
+// and later): the lyrics are translated on this computer and are not sent to any server. If the
+// content script cannot reach those APIs, the same calls go through the player bridge (page world,
+// player-bridge.js 'translation'). Lines already in Japanese are left alone.
+const lyricsTranslationCache = new Map(); // `${source}\n${text}` → translation
+let lyricsTranslationBridgeId = 0;
+const lyricsTranslationWaiting = new Map();
+
+function lyricsTranslationLocal() {
+ return typeof globalThis.Translator === 'function' || typeof globalThis.Translator === 'object' ? globalThis : null;
+}
+function lyricsTranslationViaBridge(op, payload) {
+ if (typeof ytmlsBridge === 'undefined') return Promise.reject(Error('unavailable'));
+ const id = ++lyricsTranslationBridgeId;
+ return new Promise((resolve, reject) => {
+  const timer = setTimeout(() => { lyricsTranslationWaiting.delete(id); reject(Error('timeout')); }, op === 'prepare' ? 600000 : 60000);
+  lyricsTranslationWaiting.set(id, {resolve, reject, timer});
+  sendToPlayerBridge({type: 'translation', payload: {id, op, ...payload}});
+ });
+}
+if (typeof ytmlsBridge !== 'undefined') ytmlsBridge.listen(message => {
+ if (message?.type !== 'translation-result') return;
+ const waiting = lyricsTranslationWaiting.get(message.payload?.id);
+ if (!waiting) return;
+ lyricsTranslationWaiting.delete(message.payload.id); clearTimeout(waiting.timer);
+ if (message.payload.error) waiting.reject(Error(String(message.payload.error))); else waiting.resolve(message.payload.result);
+});
+
+// The language of the lyrics as a whole ('en', 'ko', …), or '' when it cannot be told. The kind of
+// letters decides when it can (kana: Japanese, Hangul: Korean, Chinese characters only: Chinese);
+// Latin letters ask the browser's language detector, and are taken as English if it cannot answer
+// (its model may not be on this computer yet).
+function lyricsScriptLanguage(sample) {
+ const count = re => (sample.match(re) || []).length;
+ if (count(/[\p{Script=Hiragana}\p{Script=Katakana}]/gu)) return 'ja';
+ const hangul = count(/\p{Script=Hangul}/gu), han = count(/\p{Script=Han}/gu), latin = count(/\p{Script=Latin}/gu);
+ const cyrillic = count(/\p{Script=Cyrillic}/gu);
+ const most = Math.max(hangul, han, latin, cyrillic);
+ if (!most) return '';
+ if (most === hangul) return 'ko';
+ if (most === han) return 'zh';
+ if (most === cyrillic) return 'ru';
+ return 'latin';
+}
+async function detectLyricsLanguage(text) {
+ const sample = String(text || '').slice(0, 2000);
+ if (!sample.trim()) return '';
+ const script = lyricsScriptLanguage(sample);
+ if (script !== 'latin') return script;
+ try {
+  const api = lyricsTranslationLocal();
+  let detected = '';
+  if (api && api.LanguageDetector) {
+   const detector = await api.LanguageDetector.create();
+   const results = await detector.detect(sample);
+   detector.destroy?.();
+   const best = results?.[0];
+   if (best && best.confidence > 0.4 && best.detectedLanguage !== 'und') detected = String(best.detectedLanguage).split('-')[0];
+  } else detected = String(await lyricsTranslationViaBridge('detect', {text: sample}) || '');
+  if (detected && detected !== 'ja') return detected;
+ } catch (_) {}
+ return 'en';
+}
+// 'available' | 'downloadable' | 'downloading' | 'unavailable'
+async function lyricsTranslationAvailability(source) {
+ const api = lyricsTranslationLocal();
+ if (api) return String(await api.Translator.availability({sourceLanguage: source, targetLanguage: 'ja'}));
+ return String(await lyricsTranslationViaBridge('availability', {source}));
+}
+const lyricsTranslators = new Map();
+let lyricsTranslationProgress = null; // called with 0..1 while a language downloads
+// The translator for a language; creating one may download the language (call it from a click).
+function lyricsTranslator(source) {
+ if (!lyricsTranslators.has(source)) {
+  const api = lyricsTranslationLocal();
+  const monitor = m => m.addEventListener('downloadprogress', event => { try { lyricsTranslationProgress?.(Number(event.loaded) || 0); } catch (_) {} });
+  const made = api
+   ? api.Translator.create({sourceLanguage: source, targetLanguage: 'ja', monitor}).then(t => ({translate: text => t.translate(text)}))
+   : lyricsTranslationViaBridge('prepare', {source}).then(() => ({translate: text => lyricsTranslationViaBridge('translate', {source, text})}));
+  lyricsTranslators.set(source, made);
+  made.catch(() => lyricsTranslators.delete(source));
+ }
+ return lyricsTranslators.get(source);
+}
+async function translateLyricsLine(source, text) {
+ const key = `${source}\n${text}`;
+ if (lyricsTranslationCache.has(key)) return lyricsTranslationCache.get(key);
+ const translator = await lyricsTranslator(source);
+ const result = String(await translator.translate(text) || '').trim();
+ lyricsTranslationCache.set(key, result);
+ if (lyricsTranslationCache.size > 600) lyricsTranslationCache.delete(lyricsTranslationCache.keys().next().value);
+ return result;
+}
+function lyricsLineNeedsTranslation(text) {
+ const value = String(text || '').trim();
+ // Not Japanese already, and has some letters (not only "♪" or "(Ah)").
+ return value.length > 0 && !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value) && /\p{L}{2,}/u.test(value);
+}
+// A short reason why translations cannot be shown, or '' when they can.
+async function prepareLyricsTranslation(lines) {
+ if (!lyricsTranslationLocal() && typeof ytmlsBridge === 'undefined') return {error: 'このブラウザーでは和訳を使えません（パソコン版の Chrome 138 以降が必要です）'};
+ const source = await detectLyricsLanguage(lines.map(line => line.text || '').join('\n'));
+ if (source === 'ja') return {error: '日本語の歌詞なので、和訳はありません'};
+ if (!source) return {error: '歌詞の言語が分からなかったため、和訳できませんでした'};
+ let availability = '';
+ try { availability = await lyricsTranslationAvailability(source); }
+ catch (_) { return {error: 'このブラウザーでは和訳を使えません（パソコン版の Chrome 138 以降が必要です）'}; }
+ if (availability === 'unavailable') return {error: `この言語（${source}）からの和訳には、このブラウザーが対応していません`};
+ return {source, availability};
+}
+
 // Feature: practice.js
 // Per-track display and fullscreen controls. Original timed rows remain authoritative.
 const PRACTICE_KEY = 'ytmlsTrackDisplayV280';
@@ -8512,6 +8625,7 @@ function showTrackDisplay() {
  const size=practiceField(p.body,'文字サイズ（10〜100px）','number',prefs.fontSize);size.min='10';size.max='100';
  const ja=practiceField(p.body,'日本語ふりがな','checkbox',prefs.readingJapanese),en=practiceField(p.body,'英語カタカナ読み','checkbox',prefs.readingEnglish);
  const ro=practiceField(p.body,'ローマ字を表示','checkbox',prefs.showRomaji);
+ const tr=practiceField(p.body,'和訳を表示（外国語の歌詞）','checkbox',prefs.showTranslation);
  const metadata={title:STATE.lastDisplayedTitle||'',artist:STATE.lastDisplayedArtist||''};let revision=0;
  const report=(version,text)=>{if(version===revision&&p.body.isConnected&&practiceCurrent(p.id,p.lines))p.status.textContent=text;};
  const save=(key,value)=>{
@@ -8531,12 +8645,14 @@ function showTrackDisplay() {
  for(const [field,key] of [[ja,'readingJapanese'],[en,'readingEnglish'],[ro,'showRomaji']]){
   field.addEventListener('change',()=>save(key,field.checked));
  }
+ // Turning it on may need the language downloaded first; that starts here, from the click.
+ tr.addEventListener('change',()=>{save('showTranslation',tr.checked);if(tr.checked)void startLyricsTranslationFromClick(p.lines,text=>{if(p.body.isConnected)p.status.textContent=text;});});
  practiceButton(p.body,'共通設定に戻す',()=>{
   if(!practiceGuard(p))return;
   const version=++revision;p.status.textContent='保存中…';
   void queuePracticeSettingsSave(()=>{const entry={...practiceEntry(p.id),...metadata};delete entry.settings;return savePracticeEntry(p.id,entry);}).then(()=>{
    if(version!==revision||!p.body.isConnected||!practiceCurrent(p.id,p.lines))return;
-   const restored=editingPrefs();size.value=String(restored.fontSize);ja.checked=restored.readingJapanese;en.checked=restored.readingEnglish;ro.checked=Boolean(restored.showRomaji);report(version,'共通の表示設定に戻しました');
+   const restored=editingPrefs();size.value=String(restored.fontSize);ja.checked=restored.readingJapanese;en.checked=restored.readingEnglish;ro.checked=Boolean(restored.showRomaji);tr.checked=Boolean(restored.showTranslation);report(version,'共通の表示設定に戻しました');
   },e=>report(version,'保存できませんでした：'+e.message));
  });
 }
@@ -8578,7 +8694,49 @@ async function refreshPracticeExtras() {
    try{let romaji=practiceRomajiCache.get(line.text);if(romaji===undefined){const tokens=await tokenizer.tokenize(line.text);romaji=readingTokensToRomaji(tokens);practiceRomajiCache.set(line.text,romaji);if(practiceRomajiCache.size>300)practiceRomajiCache.delete(practiceRomajiCache.keys().next().value);}if(token!==practiceExtrasGeneration||!practiceCurrent(id,lines))return;add('romaji',romaji);}catch(_){showLyricsReadingStatus('一部のローマ字を生成できませんでした');}
   }
  }
+ if(prefs.showTranslation&&typeof prepareLyricsTranslation==='function'){
+  const prep=await prepareLyricsTranslation(lines);
+  if(token!==practiceExtrasGeneration||!practiceCurrent(id,lines)||list!==listEl)return;
+  if(prep.error)showLyricsReadingStatus(prep.error);
+  else{
+   let failed=false;
+   for(let i=0;i<lines.length;i++){
+    const row=list.children[i],text=lines[i]?.text||'';if(!row||!lyricsLineNeedsTranslation(text))continue;
+    let translated='';
+    try{translated=await translateLyricsLine(prep.source,text);}
+    catch(_){failed=true;break;}
+    if(token!==practiceExtrasGeneration||!practiceCurrent(id,lines)||list!==listEl)return;
+    if(translated&&translated!==text){const el=document.createElement('span');el.className='ytmls-extra ytmls-translation';el.lang='ja';el.textContent=translated;row.append(el);}
+   }
+   // Usually the language is not downloaded yet: that needs a click (the browser asks for one).
+   if(failed)showLyricsReadingStatus(prep.availability==='available'?'和訳の一部を作れませんでした':'「その他 → 和訳を表示」をもう一度押すと、翻訳の準備（言語データのダウンロード）を始めます');
+  }
+ }
  practiceFullSignature='';scheduleTrackingRealignment();
+}
+// From a click (the browser lets a page download a translation language only then): checks the
+// lyrics' language and gets its translator ready, then shows the translations.
+async function startLyricsTranslationFromClick(lines,paneReport=null) {
+ if(typeof prepareLyricsTranslation!=='function')return;
+ // Said above the lyrics, and in the display settings pane when it is the one open.
+ const report=text=>{showLyricsReadingStatus(text);paneReport?.(text);};
+ const prep=await prepareLyricsTranslation(lines);
+ if(prep.error){report(prep.error);return;}
+ const downloading=prep.availability!=='available';
+ if(downloading){report('和訳の準備をしています（初回は言語データのダウンロードに少し時間がかかります）…');lyricsTranslationProgress=loaded=>report(`和訳の言語データをダウンロード中… ${Math.round(loaded*100)}%`);}
+ try{await lyricsTranslator(prep.source);}catch(_){report('和訳の準備ができませんでした。もう一度お試しください');return;}
+ finally{lyricsTranslationProgress=null;}
+ if(downloading)report('和訳の準備ができました');
+ void refreshPracticeExtras();
+}
+function setTrackTranslation(on) {
+ const id=practiceVideoId();if(!practiceCurrent(id)||!practiceLocalReady||!practiceSyncReady)return;
+ const lines=STATE.lines;
+ practicePendingSettings[id]={...(practicePendingSettings[id]||{}),showTranslation:on};
+ void refreshPracticeExtras();
+ if(on)void startLyricsTranslationFromClick(lines);
+ void queuePracticeSettingsSave(()=>savePracticeEntry(id,{...practiceEntry(id),settings:{...(practiceEntry(id).settings||{}),showTranslation:on}}))
+  .then(()=>{if(practicePendingSettings[id]?.showTranslation===on){delete practicePendingSettings[id].showTranslation;if(!Object.keys(practicePendingSettings[id]).length)delete practicePendingSettings[id];}},e=>{if(typeof reportSaveError==='function')reportSaveError(e);});
 }
 function closePracticeFullscreen(animate = true) {
  const box = practiceFullscreen;
@@ -8737,6 +8895,11 @@ function ensurePracticeControls() {
  }
  const available=practiceCurrent(STATE.displayedVideoId)&&STATE.lines.length>0;
  for(const button of group.querySelectorAll(':scope > button'))button.disabled=!available;
+ let translate=group.querySelector('#ytmls-translation-toggle');
+ if(!translate){translate=practiceButton(group,'和訳を表示',()=>{const details=menu.closest('details');if(details)closeMoreMenu(details);setTrackTranslation(!practicePrefs().showTranslation);});translate.id='ytmls-translation-toggle';translate.dataset.icon='translate';translate.setAttribute('aria-description','外国語の歌詞の下に日本語訳を出します（この曲だけに保存）');}
+ const showing=available&&Boolean(practicePrefs().showTranslation);
+ setTextIfChanged(translate,showing?'和訳を隠す':'和訳を表示');
+ translate.disabled=!available||!practiceLocalReady||!practiceSyncReady;
 }
 function practiceTick() {
  reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();if(typeof ensureSleepTimerControl==="function")ensureSleepTimerControl();if(typeof ensureLineLoopControl==="function")ensureLineLoopControl();refreshPracticeFullscreen();

@@ -22,6 +22,7 @@
   "tracking.js",
   "readings.js",
   "helpful-ui.js",
+  "lyrics-translation.js",
   "practice.js",
   "fullscreen-now.js",
   "side-lyrics.js",

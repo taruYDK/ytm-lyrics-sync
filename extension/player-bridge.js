@@ -25,6 +25,7 @@
   }
 
   let enabled = true, metadataAt = -Infinity, metadata = null, metadataPlayer = null;
+  const bridgeTranslators = new Map();
   function publish(forceMetadata = false) {
     if (!enabled) return;
     const sampledAt = performance.now();
@@ -104,6 +105,38 @@
         return {videoId: typeof data?.videoId === 'string' ? data.videoId : '', thumb: pick ? String(pick.url) : ''};
       });
       post({type: 'queue-info', payload: list});
+      return;
+    }
+    // Japanese translations of the lyrics (lyrics-translation.js), when the extension's own world
+    // cannot reach the browser's built-in translator. Only text goes back and forth.
+    if (message.type === 'translation') {
+      const p = message.payload || {};
+      const reply = (result, error) => post({type: 'translation-result', payload: {id: p.id, result, error}});
+      const api = globalThis.Translator;
+      if (!api) { reply(null, 'unavailable'); return; }
+      const source = String(p.source || '');
+      const translatorFor = () => {
+        if (!bridgeTranslators.has(source)) {
+          const made = api.create({sourceLanguage: source, targetLanguage: 'ja'});
+          bridgeTranslators.set(source, made);
+          made.catch(() => bridgeTranslators.delete(source));
+        }
+        return bridgeTranslators.get(source);
+      };
+      (async () => {
+        if (p.op === 'detect') {
+          if (!globalThis.LanguageDetector) return '';
+          const detector = await globalThis.LanguageDetector.create();
+          const results = await detector.detect(String(p.text || ''));
+          if (detector.destroy) detector.destroy();
+          const best = results && results[0];
+          return best && best.confidence > 0.4 && best.detectedLanguage !== 'und' ? String(best.detectedLanguage).split('-')[0] : '';
+        }
+        if (p.op === 'availability') return String(await api.availability({sourceLanguage: source, targetLanguage: 'ja'}));
+        if (p.op === 'prepare') { await translatorFor(); return true; }
+        if (p.op === 'translate') return String(await (await translatorFor()).translate(String(p.text || '')));
+        throw Error('unknown');
+      })().then(result => reply(result, null), error => reply(null, String(error && error.message || error)));
       return;
     }
     // The album / playlist page's red "再生" (the Mac-style screen): plays the list from its first

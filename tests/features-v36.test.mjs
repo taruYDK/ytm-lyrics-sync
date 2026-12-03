@@ -71,3 +71,35 @@ test('line repeat goes back to the line\'s start at its end, grows by a line, an
   c.time = 60; vm.runInContext('checkLineLoop()', c);
   assert.equal(vm.runInContext('lineLoop', c), null, 'a seek far away ends it');
 });
+
+function translationWorld(availability = 'available') {
+  const created = [];
+  const Translator = {
+    availability: async ({sourceLanguage, targetLanguage}) => (targetLanguage === 'ja' ? availability : 'unavailable'),
+    create: async options => { created.push(options.sourceLanguage); return {translate: async text => `訳:${text}`}; },
+  };
+  const LanguageDetector = {create: async () => ({detect: async () => [{detectedLanguage: 'es', confidence: 0.9}]})};
+  const c = vm.createContext({globalThis: null, Translator, LanguageDetector, Map, Promise, Error, String, Number, setTimeout, clearTimeout});
+  c.globalThis = c;
+  vm.runInContext(read('src/content/lyrics-translation.js'), c);
+  return {c, created};
+}
+test('translation: Japanese lyrics are left alone; others get the detected language and per-line translations', async () => {
+  const {c, created} = translationWorld();
+  const ja = await vm.runInContext('prepareLyricsTranslation([{text: "夜明け前の街を"}, {text: "Hold on"}])', c);
+  assert.match(ja.error, /日本語の歌詞/);
+  const ko = await vm.runInContext('prepareLyricsTranslation([{text: "사랑해요 너를"}])', c);
+  assert.equal(ko.source, 'ko', 'Hangul is Korean without asking the detector');
+  const es = await vm.runInContext('prepareLyricsTranslation([{text: "Bailando en la lluvia"}])', c);
+  assert.deepEqual({...es}, {source: 'es', availability: 'available'});
+  assert.equal(await vm.runInContext('translateLyricsLine("es", "Bailando")', c), '訳:Bailando');
+  await vm.runInContext('translateLyricsLine("es", "Bailando")', c);
+  assert.deepEqual(created, ['es'], 'one translator per language, results kept');
+  assert.equal(vm.runInContext('lyricsLineNeedsTranslation("♪")', c), false);
+  assert.equal(vm.runInContext('lyricsLineNeedsTranslation("君に Hold on")', c), false, 'kana: already Japanese');
+});
+test('translation: a language the browser cannot translate says so', async () => {
+  const {c} = translationWorld('unavailable');
+  const r = await vm.runInContext('prepareLyricsTranslation([{text: "Hold on, the light is coming"}])', c);
+  assert.match(r.error, /対応していません/);
+});
