@@ -50,6 +50,15 @@ function buildFullscreenNowPlaying(box) {
  const finish = event => { if (!seeking) return; seeking = false; progress.classList.remove('is-seeking'); seekTo(ratioAt(event)); };
  progress.addEventListener('pointerup', finish);
  progress.addEventListener('pointercancel', finish);
+ // Under the pointer: the time and the lyrics line sung then, above the bar (the toolbar's label).
+ const tip = event => {
+  const controls = globalThis.ytmlsAppleControls, duration = getAuthoritativeDuration(getVideoElement());
+  if (!controls?.showTip || !Number.isFinite(duration) || duration <= 0) return;
+  const rect = progress.querySelector('.ytmls-full-progress-track').getBoundingClientRect(), ratio = ratioAt(event);
+  controls.showTip(controls.timeWithLyrics(ratio * duration), rect.left + rect.width * ratio, rect.top - 30, 0, progress);
+ };
+ progress.addEventListener('pointermove', event => { if (event.pointerType !== 'touch' || seeking) tip(event); });
+ progress.addEventListener('pointerleave', () => { if (!seeking) globalThis.ytmlsAppleControls?.hideTip?.(); });
  progress.addEventListener('keydown', event => {
   const step = {ArrowRight: 5, ArrowLeft: -5}[event.key];
   if (step === undefined) return;
@@ -176,6 +185,7 @@ function updateFullscreenNowPlaying(box, now = false) {
  const elapsedEl = progress.querySelector('.ytmls-full-elapsed'), remainingEl = progress.querySelector('.ytmls-full-remaining');
  if (elapsedEl.textContent !== elapsed) elapsedEl.textContent = elapsed;
  if (remainingEl.textContent !== remaining) remainingEl.textContent = remaining;
+ if (known) renderLyricsMarks(progress.querySelector('.ytmls-full-progress-track'), duration);
  const valueText = known ? `${elapsed} / ${fullscreenNowTime(duration)}` : '';
  if (progress.getAttribute('aria-valuetext') !== valueText) progress.setAttribute('aria-valuetext', valueText);
  const playing = Boolean(media && !media.paused);

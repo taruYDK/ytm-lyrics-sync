@@ -450,6 +450,9 @@
     repeatMode: () => repeatMode(), shuffleOn: () => shuffleOn(),
     hasShuffle: () => Boolean(barButton('.shuffle')), hasRepeat: () => Boolean(barButton('.repeat')),
     createVolumeControl, syncVolumeControls,
+    // The small label under a control (the fullscreen lyrics' progress bar uses it too).
+    showTip: (text, x, y, hideAfter = 0, owner = null) => showTip(text, x, y, hideAfter, owner), hideTip: () => hideTip(),
+    timeWithLyrics: seconds => timeWithLyrics(seconds),
     icons: ICONS,
   });
 
@@ -587,6 +590,8 @@
     // Written only when it changes: this runs every frame while a song plays, and setting even the
     // same text replaces the text and makes the browser lay the page out again on every frame
     // (a big YouTube Music page made that the main cost of playing).
+    // Where each lyrics line starts: thin marks on the bar (redrawn only when they change).
+    globalThis.ytmlsLyricsAt?.renderMarks(ui.progressFill.parentElement, duration);
     const transform = `scaleX(${ratio.toFixed(4)})`;
     if (!seeking && ui.progressFill.style.transform !== transform) ui.progressFill.style.transform = transform;
     const elapsed = formatTime(time);
@@ -736,7 +741,12 @@
     const rect = ui.progress.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)));
     const lcd = ui.lcd.getBoundingClientRect();
-    showTip(formatTime(ratio * duration), rect.left + rect.width * ratio, lcd.bottom + 6, hideAfter, ui.progress);
+    showTip(timeWithLyrics(ratio * duration), rect.left + rect.width * ratio, lcd.bottom + 6, hideAfter, ui.progress);
+  }
+  // 「1:52　君の声が聞こえる気がした」: the time and the line sung then (content.js, lyrics-at.js).
+  function timeWithLyrics(seconds) {
+    const line = globalThis.ytmlsLyricsAt?.lineAt(seconds) || '';
+    return line ? `${formatTime(seconds)}　${line}` : formatTime(seconds);
   }
   function bindProgress() {
     ui.progress.addEventListener('pointerleave', () => { if (!seeking) hideTip(); });
