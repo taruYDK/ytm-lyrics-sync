@@ -1598,3 +1598,16 @@ html :is(#ytmls-list, .ytmls-full-list) > .ytmls-loop-line::before {
 .ytmls-finder-name { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ytmls-finder-artist { font-size: 12px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ytmls-finder-line { grid-column: 1 / -1; font-size: 13px; opacity: .85; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Your own English readings (english-readings.js). */
+#ytmls-tools-pane .ytmls-english-note { margin: 4px 0 6px; font-size: 12px; line-height: 1.5; opacity: .75; }
+#ytmls-tools-pane .ytmls-english-status { margin: 0 0 6px; font-size: 12px; }
+#ytmls-tools-pane .ytmls-english-status:empty { display: none; }
+.ytmls-english-list { max-height: min(170px, 22vh); overflow: auto; margin: 0 -4px 10px; padding: 0 4px; }
+.ytmls-english-section + .ytmls-english-section { margin-top: 10px; }
+.ytmls-english-section-title { margin: 0 0 4px; font-size: 11px; font-weight: 700; opacity: .6; }
+.ytmls-english-row { display: grid; grid-template-columns: minmax(80px, 34%) minmax(0, 1fr); align-items: center; gap: 8px; padding: 2px 0; }
+.ytmls-english-word { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ytmls-tools-pane .ytmls-english-row input, #ytmls-tools-pane .ytmls-english-add input { width: 100%; min-width: 0; box-sizing: border-box; margin: 0; padding-block: 5px; font-size: 13px; }
+.ytmls-english-add { display: grid; grid-template-columns: minmax(80px, 34%) minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 10px; }
+.ytmls-english-add > .ytmls-tool-button { margin: 0; }

@@ -63,6 +63,7 @@
     bindProviderTestListener();
     loadSettings();
     initPracticeStorage();
+    if (typeof initEnglishReadingOverrides === "function") initEnglishReadingOverrides();
     loadTrackTimingOffsets();
     loadLyricsCacheFromStorage();
     loadManualSearchOverrides();

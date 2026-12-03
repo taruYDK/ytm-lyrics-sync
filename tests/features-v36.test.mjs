@@ -144,3 +144,39 @@ test('bridge plays a found song through YouTube Music\'s navigation', () => {
   document.dispatchEvent(new CustomEvent('ytmls-bridge-in-k', {detail: JSON.stringify({type: 'play-video', payload: {videoId: 'bad id!'}})}));
   assert.equal(out.payload.ok, false);
 });
+
+test('your own English readings: cleaned to katakana, checked words, kept in the backup', async () => {
+  const stored = {};
+  const chrome = {runtime: {lastError: null}, storage: {sync: {get: (d, cb) => cb({...d, ...stored}), set: (v, cb) => { Object.assign(stored, v); cb(); }}, onChanged: {addListener() {}}}};
+  const c = vm.createContext({chrome, Promise, Object, String, Error, JSON});
+  vm.runInContext(read('src/content/english-readings.js'), c);
+  assert.equal(vm.runInContext('cleanEnglishReading("らいと")', c), 'ライト');
+  assert.equal(vm.runInContext('cleanEnglishReading("light")', c), '', 'letters are not a reading');
+  assert.equal(vm.runInContext('validEnglishReadingWord("don\'t")', c), true);
+  assert.equal(vm.runInContext('validEnglishReadingWord("__proto__")', c), false);
+  await vm.runInContext('saveEnglishReadingOverrides({light: "ラァイト"})', c);
+  assert.deepEqual(JSON.parse(JSON.stringify(stored)), {englishReadingOverrides: {light: 'ラァイト'}});
+  assert.equal(vm.runInContext('englishReadingOverridesRevision', c), 1, 'the reading cache key changes');
+  // The backup page accepts it, and refuses anything else under that name.
+  const v = vm.createContext({globalThis: {}});
+  vm.runInContext(read('extension/backup-validation.js'), v);
+  const check = data => vm.runInContext(`globalThis.YTMLSBackupValidation.sync(${JSON.stringify(data)})`, v);
+  check({englishReadingOverrides: {light: 'ライト', "don't": 'ドント'}});
+  assert.throws(() => check({englishReadingOverrides: {light: '<b>'}}));
+  assert.match(read('extension/backup.js'), /"englishReadingOverrides",/);
+});
+
+test('the dictionary\'s English readings give way to your own', async () => {
+  const dict = {light: 'ライト', on: 'オン'};
+  const c = vm.createContext({
+    chrome: {runtime: {sendMessage: async () => ({ok: true, dictionary: dict})}},
+    loadEnglishReadingOverrides: async () => ({light: 'ラァイト', other: 'アザー'}),
+    Promise, Object, Array, Set, String, Error, JSON,
+  });
+  const source = read('src/content/readings.js');
+  const start = source.indexOf('  // The dictionary\'s readings, with your own');
+  const end = source.indexOf('\n  }', source.indexOf('async function getEnglishReadings')) + 4;
+  vm.runInContext(source.slice(start, end), c);
+  assert.deepEqual(JSON.parse(JSON.stringify(await vm.runInContext('getEnglishReadings(["Hold on, the light"])', c))), {light: 'ラァイト', on: 'オン'});
+  assert.deepEqual(JSON.parse(JSON.stringify(await vm.runInContext('getEnglishReadings(["light"], {raw: true})', c))), dict);
+});

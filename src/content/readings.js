@@ -21,13 +21,17 @@
     }});
   }
 
-  function getEnglishReadings(texts = []) {
+  // The dictionary's readings, with your own (english-readings.js) in their place unless raw.
+  async function getEnglishReadings(texts = [], { raw = false } = {}) {
     const words = [...new Set(texts.flatMap(text => Array.from(String(text).matchAll(/[A-Za-z]+(?:['’][A-Za-z]+)*/g), match => match[0].toLowerCase().replaceAll('’', "'"))))].filter(word => word.length <= 128).slice(0, 10000);
-    if (!words.length) return Promise.resolve({});
-    return chrome.runtime.sendMessage({type:'YTMLS_ENGLISH_READINGS', words}).then(response => {
-      if (!response?.ok || !response.dictionary) throw new Error(response?.error || '英語辞書を読み込めません');
-      return response.dictionary;
-    });
+    if (!words.length) return {};
+    const own = !raw && typeof loadEnglishReadingOverrides === 'function' ? await loadEnglishReadingOverrides() : {};
+    const response = await chrome.runtime.sendMessage({type:'YTMLS_ENGLISH_READINGS', words});
+    if (!response?.ok || !response.dictionary) throw new Error(response?.error || '英語辞書を読み込めません');
+    if (raw) return response.dictionary;
+    const merged = { ...response.dictionary };
+    for (const word of words) if (Object.prototype.hasOwnProperty.call(own, word)) merged[word] = own[word];
+    return merged;
   }
 
   function showLyricsReadingStatus(message) {
@@ -101,7 +105,7 @@
       const line = lines[index], row = rows[index], text = texts[index];
       if (!row || row.parentElement !== list) continue;
       if (text.length > 4000) { skipped = true; continue; }
-      const key = `${Boolean(tokenizer)}:${Boolean(dictionary)}:${text}`;
+      const key = `${Boolean(tokenizer)}:${Boolean(dictionary)}:${typeof englishReadingOverridesRevision === 'number' ? englishReadingOverridesRevision : 0}:${text}`;
       let ranges = lyricsReadingCache.get(key);
       if (!ranges) {
         try {

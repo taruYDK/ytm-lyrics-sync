@@ -97,6 +97,10 @@ globalThis.YTMLSBackupValidation = (() => {
     if ('backupReminderThreshold' in data) requireValue(Number.isInteger(data.backupReminderThreshold) && data.backupReminderThreshold>=1 && data.backupReminderThreshold<=1000,'backupReminderThreshold');
     if ('wordTrackingStyle' in data) requireValue(['smooth','silky'].includes(data.wordTrackingStyle),'wordTrackingStyle');
     if ('fullscreenAlign' in data) requireValue(['left','center'].includes(data.fullscreenAlign),'fullscreenAlign');
+    // Your own English readings: {word: katakana} (english-readings.js).
+    if ('englishReadingOverrides' in data) requireValue(map(data.englishReadingOverrides) && Object.keys(data.englishReadingOverrides).length <= 200 &&
+      Object.entries(data.englishReadingOverrides).every(([word, reading]) => /^[a-z]+(?:'[a-z]+)*$/.test(word) && word.length <= 40 &&
+        typeof reading === 'string' && reading.length > 0 && reading.length <= 40 && /^[\u30a1-\u30fa\u30fc\u30fb\u30fd\u30fe]+$/.test(reading)), 'englishReadingOverrides');
     const providers=['youtubeMusic','betterLyrics','lrclib','unison','binilyrics','karalyr'];
     if ('providerOrder' in data) requireValue(Array.isArray(data.providerOrder) && data.providerOrder.every(key=>providers.includes(key)),'providerOrder');
     if ('providerEnabled' in data) requireValue(map(data.providerEnabled) && Object.entries(data.providerEnabled).every(([key,value])=>providers.includes(key) && typeof value==='boolean'),'providerEnabled');

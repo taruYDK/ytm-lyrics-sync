@@ -24,6 +24,7 @@ const SYNC_KEYS = [
   "uiVersion",
   "backupReminderThreshold",
   "fullscreenAlign",
+  "englishReadingOverrides",
 ];
 const LOCAL_KEYS = [
   "ytmlsTrackTimingOffsetsV174",
