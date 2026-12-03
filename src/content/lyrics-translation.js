@@ -97,8 +97,17 @@ function lyricsLineNeedsTranslation(text) {
  // Not Japanese already, and has some letters (not only "♪" or "(Ah)").
  return value.length > 0 && !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value) && /\p{L}{2,}/u.test(value);
 }
-// A short reason why translations cannot be shown, or '' when they can.
+// A short reason why translations cannot be shown, or '' when they can. Kept per lyrics (the same
+// lyrics are refreshed several times as readings and settings arrive), until a language is ready.
+const lyricsTranslationPrepared = new WeakMap();
 async function prepareLyricsTranslation(lines) {
+ const known = lyricsTranslationPrepared.get(lines);
+ if (known && !(known.availability && known.availability !== 'available')) return known;
+ const result = await prepareLyricsTranslationNow(lines);
+ if (lines && typeof lines === 'object') lyricsTranslationPrepared.set(lines, result);
+ return result;
+}
+async function prepareLyricsTranslationNow(lines) {
  if (!lyricsTranslationLocal() && typeof ytmlsBridge === 'undefined') return {error: 'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。今はパソコン版の Chrome 138 以降で使えます）'};
  const source = await detectLyricsLanguage(lines.map(line => line.text || '').join('\n'));
  if (source === 'ja') return {error: '日本語の歌詞なので、和訳はありません'};

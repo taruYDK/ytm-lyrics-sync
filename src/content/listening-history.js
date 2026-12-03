@@ -1,4 +1,4 @@
-// ---------- Listening history (その他 → 保存・診断 → 聴いた記録) ----------
+// ---------- Listening history (その他 → ツール → 聴いた記録) ----------
 // While a song plays, how long it was heard is counted on this computer only (nothing is sent):
 // chrome.storage.local ytmlsListeningV1 = {songs: {videoId: {t, a, last}}, days: {'YYYY-MM-DD':
 // {videoId: [plays, seconds]}}}. A song counts as played once 30 seconds (or half of a shorter song)
@@ -20,7 +20,7 @@ function listeningNowPlaying() {
  if (!/^[\w-]{6,20}$/.test(id)) return null;
  const info = typeof getTrackInfo === 'function' ? getTrackInfo() : null;
  const sameSong = info && String(info.videoId || id) === id;
- return {id, title: String((sameSong && info.title) || '').slice(0, 300), artist: String((sameSong && info.artist) || '').slice(0, 300), duration: getAuthoritativeDuration(media)};
+ return {id, title: String((sameSong && info.title) || '').slice(0, 300), artist: String((sameSong && info.artist) || '').slice(0, 300), duration: getAuthoritativeDuration(media), time: getAuthoritativePlaybackTime(media)};
 }
 function listeningTick() {
  const now = Date.now();
@@ -29,7 +29,11 @@ function listeningTick() {
  if (!listeningEnabled) return;
  const playing = listeningNowPlaying();
  if (!playing) return;
- if (!listeningSession || listeningSession.videoId !== playing.id) listeningSession = {videoId: playing.id, heard: 0, counted: false};
+ // A new play: another song, or the same one started again from its beginning (repeat, played again).
+ const startedAgain = listeningSession && listeningSession.videoId === playing.id && Number.isFinite(playing.time) &&
+  Number.isFinite(listeningSession.time) && playing.time < 8 && listeningSession.time > playing.time + 15;
+ if (!listeningSession || listeningSession.videoId !== playing.id || startedAgain) listeningSession = {videoId: playing.id, heard: 0, counted: false};
+ listeningSession.time = playing.time;
  if (step <= 0) return;
  listeningSession.heard += step;
  const day = (listeningPending.days[listeningDay()] ||= {});

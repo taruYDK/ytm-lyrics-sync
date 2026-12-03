@@ -53,7 +53,9 @@
     scroller.scrollTo({left:0, top:target, behavior:"instant"});
     const delta = scroller.scrollTop - start;
     if (Math.abs(delta) < 1 || typeof Element === "undefined" || typeof Element.prototype.animate !== "function") return;
-    const view = scroller.getBoundingClientRect(), reach = Math.abs(delta);
+    // Rows just outside the view take part (none jumps in), but never more than a view's height
+    // beyond it: a long jump would otherwise animate every row of the song at once.
+    const view = scroller.getBoundingClientRect(), reach = Math.min(Math.abs(delta), view.height || 0);
     let order = 0;
     for (const row of scroller.children) {
       const rect = row.getBoundingClientRect();

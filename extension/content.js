@@ -7657,7 +7657,9 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     scroller.scrollTo({left:0, top:target, behavior:"instant"});
     const delta = scroller.scrollTop - start;
     if (Math.abs(delta) < 1 || typeof Element === "undefined" || typeof Element.prototype.animate !== "function") return;
-    const view = scroller.getBoundingClientRect(), reach = Math.abs(delta);
+    // Rows just outside the view take part (none jumps in), but never more than a view's height
+    // beyond it: a long jump would otherwise animate every row of the song at once.
+    const view = scroller.getBoundingClientRect(), reach = Math.min(Math.abs(delta), view.height || 0);
     let order = 0;
     for (const row of scroller.children) {
       const rect = row.getBoundingClientRect();
@@ -8685,8 +8687,17 @@ function lyricsLineNeedsTranslation(text) {
  // Not Japanese already, and has some letters (not only "♪" or "(Ah)").
  return value.length > 0 && !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value) && /\p{L}{2,}/u.test(value);
 }
-// A short reason why translations cannot be shown, or '' when they can.
+// A short reason why translations cannot be shown, or '' when they can. Kept per lyrics (the same
+// lyrics are refreshed several times as readings and settings arrive), until a language is ready.
+const lyricsTranslationPrepared = new WeakMap();
 async function prepareLyricsTranslation(lines) {
+ const known = lyricsTranslationPrepared.get(lines);
+ if (known && !(known.availability && known.availability !== 'available')) return known;
+ const result = await prepareLyricsTranslationNow(lines);
+ if (lines && typeof lines === 'object') lyricsTranslationPrepared.set(lines, result);
+ return result;
+}
+async function prepareLyricsTranslationNow(lines) {
  if (!lyricsTranslationLocal() && typeof ytmlsBridge === 'undefined') return {error: 'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。今はパソコン版の Chrome 138 以降で使えます）'};
  const source = await detectLyricsLanguage(lines.map(line => line.text || '').join('\n'));
  if (source === 'ja') return {error: '日本語の歌詞なので、和訳はありません'};
@@ -10637,7 +10648,10 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
 // The fading itself is done by the player bridge (player-bridge.js), where every pause from the
 // extension goes; this tells it whether to (chrome.storage.local ytmlsFadeOnPause, on by default).
 function initFadeOnPause() {
- const send = value => sendToPlayerBridge({type: 'fade-config', enabled: value !== false});
+ const send = value => {
+  sendToPlayerBridge({type: 'fade-config', enabled: value !== false});
+  if (typeof sleepTimerFadeOn !== 'undefined') sleepTimerFadeOn = value !== false;
+ };
  try {
   chrome.storage.local.get({ytmlsFadeOnPause: true}, data => { if (!chrome.runtime.lastError) send(data.ytmlsFadeOnPause); });
   chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.ytmlsFadeOnPause) send(changes.ytmlsFadeOnPause.newValue); });
@@ -10645,12 +10659,13 @@ function initFadeOnPause() {
 }
 
 // Feature: sleep-timer.js
-// ---------- Sleep timer (その他 → 再生・同期 → スリープタイマー) ----------
+// ---------- Sleep timer (その他 → ツール → スリープタイマー) ----------
 // Stops playback after a number of minutes, or when the song playing ends. It lasts for this page
 // only (nothing is saved): reloading the page ends it.
 const SLEEP_TIMER_MINUTES = [15, 30, 45, 60, 90];
 let sleepTimer = null; // {mode: 'minutes', endsAt} | {mode: 'track'}
 let sleepTimerInterval = 0;
+let sleepTimerFadeOn = true; // 止めるときに音を小さく (fade-pause.js keeps it current)
 
 function sleepTimerRemainingText() {
  if (!sleepTimer) return '';
@@ -10685,7 +10700,10 @@ function checkSleepTimer() {
  } else {
   const media = getVideoElement();
   const time = getAuthoritativePlaybackTime(media), duration = getAuthoritativeDuration(media);
-  if (media && !media.paused && Number.isFinite(time) && Number.isFinite(duration) && duration > 1 && time >= duration - 0.45) sleepTimerFire();
+  // Early enough for the fade-out (about a second, player-bridge.js) to end before the song does:
+  // later, YouTube Music started the next song during the fade and it was heard for a moment.
+  const lead = sleepTimerFadeOn ? 1.6 : 0.45;
+  if (media && !media.paused && Number.isFinite(time) && Number.isFinite(duration) && duration > lead + 1 && time >= duration - lead) sleepTimerFire();
  }
  updateSleepTimerControls();
 }
@@ -10848,7 +10866,7 @@ function ensureLineLoopControl() {
 }
 
 // Feature: lyrics-finder.js
-// ---------- Find a song by its words (その他 → 歌詞の検索・編集 → 歌詞から曲を探す) ----------
+// ---------- Find a song by its words (その他 → ツール → 歌詞から曲を探す) ----------
 // Searches the lyrics this browser already has: songs shown before (the lyrics cache, about the
 // last 150), pinned lyrics and lyrics added by hand. Nothing is sent anywhere. A result plays that
 // song (through YouTube Music's own navigation, player-bridge.js 'play-video').
@@ -10925,14 +10943,19 @@ function findSongsByLyrics(query, songs = lyricsFinderSongs()) {
 function playSongFromFinder(videoId) {
  const id = String(videoId || '');
  if (!/^[\w-]{6,20}$/.test(id)) return;
+ const watch = () => location.assign(`/watch?v=${encodeURIComponent(id)}`);
+ // Playing it (or at least on its page) by now: YouTube Music took the move.
+ const arrived = () => String(getAuthoritativeVideoId() || '') === id || new URLSearchParams(location.search).get('v') === id;
  let answered = false;
  const stop = typeof ytmlsBridge !== 'undefined' ? ytmlsBridge.listen(message => {
   if (message?.type !== 'play-video-result' || message.payload?.videoId !== id) return;
   answered = true; stop?.();
-  if (!message.payload.ok) location.assign(`/watch?v=${encodeURIComponent(id)}`);
+  if (!message.payload.ok) { watch(); return; }
+  // Sent, but YouTube Music may have ignored it: then open the song's page after all.
+  setTimeout(() => { if (!arrived()) watch(); }, 4000);
  }) : null;
  if (stop) sendToPlayerBridge({type: 'play-video', payload: {videoId: id}});
- setTimeout(() => { if (!answered) { stop?.(); if (String(getAuthoritativeVideoId() || '') !== id) location.assign(`/watch?v=${encodeURIComponent(id)}`); } }, stop ? 1500 : 0);
+ setTimeout(() => { if (!answered) { stop?.(); if (!arrived()) watch(); } }, stop ? 1500 : 0);
 }
 function openLyricsFinderPane() {
  if (!lyricsToolsPaneEl) return;
@@ -10990,7 +11013,7 @@ function ensureLyricsFinderControl() {
 }
 
 // Feature: listening-history.js
-// ---------- Listening history (その他 → 保存・診断 → 聴いた記録) ----------
+// ---------- Listening history (その他 → ツール → 聴いた記録) ----------
 // While a song plays, how long it was heard is counted on this computer only (nothing is sent):
 // chrome.storage.local ytmlsListeningV1 = {songs: {videoId: {t, a, last}}, days: {'YYYY-MM-DD':
 // {videoId: [plays, seconds]}}}. A song counts as played once 30 seconds (or half of a shorter song)
@@ -11012,7 +11035,7 @@ function listeningNowPlaying() {
  if (!/^[\w-]{6,20}$/.test(id)) return null;
  const info = typeof getTrackInfo === 'function' ? getTrackInfo() : null;
  const sameSong = info && String(info.videoId || id) === id;
- return {id, title: String((sameSong && info.title) || '').slice(0, 300), artist: String((sameSong && info.artist) || '').slice(0, 300), duration: getAuthoritativeDuration(media)};
+ return {id, title: String((sameSong && info.title) || '').slice(0, 300), artist: String((sameSong && info.artist) || '').slice(0, 300), duration: getAuthoritativeDuration(media), time: getAuthoritativePlaybackTime(media)};
 }
 function listeningTick() {
  const now = Date.now();
@@ -11021,7 +11044,11 @@ function listeningTick() {
  if (!listeningEnabled) return;
  const playing = listeningNowPlaying();
  if (!playing) return;
- if (!listeningSession || listeningSession.videoId !== playing.id) listeningSession = {videoId: playing.id, heard: 0, counted: false};
+ // A new play: another song, or the same one started again from its beginning (repeat, played again).
+ const startedAgain = listeningSession && listeningSession.videoId === playing.id && Number.isFinite(playing.time) &&
+  Number.isFinite(listeningSession.time) && playing.time < 8 && listeningSession.time > playing.time + 15;
+ if (!listeningSession || listeningSession.videoId !== playing.id || startedAgain) listeningSession = {videoId: playing.id, heard: 0, counted: false};
+ listeningSession.time = playing.time;
  if (step <= 0) return;
  listeningSession.heard += step;
  const day = (listeningPending.days[listeningDay()] ||= {});

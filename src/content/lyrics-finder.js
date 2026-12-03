@@ -1,4 +1,4 @@
-// ---------- Find a song by its words (その他 → 歌詞の検索・編集 → 歌詞から曲を探す) ----------
+// ---------- Find a song by its words (その他 → ツール → 歌詞から曲を探す) ----------
 // Searches the lyrics this browser already has: songs shown before (the lyrics cache, about the
 // last 150), pinned lyrics and lyrics added by hand. Nothing is sent anywhere. A result plays that
 // song (through YouTube Music's own navigation, player-bridge.js 'play-video').
@@ -75,14 +75,19 @@ function findSongsByLyrics(query, songs = lyricsFinderSongs()) {
 function playSongFromFinder(videoId) {
  const id = String(videoId || '');
  if (!/^[\w-]{6,20}$/.test(id)) return;
+ const watch = () => location.assign(`/watch?v=${encodeURIComponent(id)}`);
+ // Playing it (or at least on its page) by now: YouTube Music took the move.
+ const arrived = () => String(getAuthoritativeVideoId() || '') === id || new URLSearchParams(location.search).get('v') === id;
  let answered = false;
  const stop = typeof ytmlsBridge !== 'undefined' ? ytmlsBridge.listen(message => {
   if (message?.type !== 'play-video-result' || message.payload?.videoId !== id) return;
   answered = true; stop?.();
-  if (!message.payload.ok) location.assign(`/watch?v=${encodeURIComponent(id)}`);
+  if (!message.payload.ok) { watch(); return; }
+  // Sent, but YouTube Music may have ignored it: then open the song's page after all.
+  setTimeout(() => { if (!arrived()) watch(); }, 4000);
  }) : null;
  if (stop) sendToPlayerBridge({type: 'play-video', payload: {videoId: id}});
- setTimeout(() => { if (!answered) { stop?.(); if (String(getAuthoritativeVideoId() || '') !== id) location.assign(`/watch?v=${encodeURIComponent(id)}`); } }, stop ? 1500 : 0);
+ setTimeout(() => { if (!answered) { stop?.(); if (!arrived()) watch(); } }, stop ? 1500 : 0);
 }
 function openLyricsFinderPane() {
  if (!lyricsToolsPaneEl) return;

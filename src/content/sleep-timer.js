@@ -1,9 +1,10 @@
-// ---------- Sleep timer (その他 → 再生・同期 → スリープタイマー) ----------
+// ---------- Sleep timer (その他 → ツール → スリープタイマー) ----------
 // Stops playback after a number of minutes, or when the song playing ends. It lasts for this page
 // only (nothing is saved): reloading the page ends it.
 const SLEEP_TIMER_MINUTES = [15, 30, 45, 60, 90];
 let sleepTimer = null; // {mode: 'minutes', endsAt} | {mode: 'track'}
 let sleepTimerInterval = 0;
+let sleepTimerFadeOn = true; // 止めるときに音を小さく (fade-pause.js keeps it current)
 
 function sleepTimerRemainingText() {
  if (!sleepTimer) return '';
@@ -38,7 +39,10 @@ function checkSleepTimer() {
  } else {
   const media = getVideoElement();
   const time = getAuthoritativePlaybackTime(media), duration = getAuthoritativeDuration(media);
-  if (media && !media.paused && Number.isFinite(time) && Number.isFinite(duration) && duration > 1 && time >= duration - 0.45) sleepTimerFire();
+  // Early enough for the fade-out (about a second, player-bridge.js) to end before the song does:
+  // later, YouTube Music started the next song during the fade and it was heard for a moment.
+  const lead = sleepTimerFadeOn ? 1.6 : 0.45;
+  if (media && !media.paused && Number.isFinite(time) && Number.isFinite(duration) && duration > lead + 1 && time >= duration - lead) sleepTimerFire();
  }
  updateSleepTimerControls();
 }

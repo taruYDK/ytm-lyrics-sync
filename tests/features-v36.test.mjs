@@ -242,6 +242,7 @@ test('listening history: counts a play after 30 seconds, adds up by day, summari
   const c = vm.createContext({
     Date: class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } },
     STATE: {enabled: true}, getVideoElement: () => media, getAuthoritativeVideoId: () => 'abcdefghijk', getAuthoritativeDuration: () => 200,
+    getAuthoritativePlaybackTime: () => media.time ?? 60,
     getTrackInfo: () => ({videoId: 'abcdefghijk', title: '星の歌', artist: '歌手A, 歌手B'}),
     chrome: {storage: {local: {get() {}, set() {}}}, runtime: {}}, setInterval: () => 1, clearInterval() {}, addEventListener() {}, document: {addEventListener() {}},
     Object, Math, String, Number, Map, Promise, JSON,
@@ -256,6 +257,11 @@ test('listening history: counts a play after 30 seconds, adds up by day, summari
   assert.deepEqual(day.abcdefghijk, [1, 30]);
   media.paused = true; now += 5000; vm.runInContext('listeningTick()', c);
   assert.equal(JSON.parse(vm.runInContext('JSON.stringify(listeningPending.days)', c))['2026-12-03'].abcdefghijk[1], 30, 'paused time is not counted');
+  // The same song from its beginning again (repeat): another play once 30 seconds are heard.
+  media.paused = false; media.time = 2;
+  for (let i = 0; i < 7; i++) { now += 5000; media.time += 5; vm.runInContext('listeningLastFlush = Date.now(); listeningTick()', c); }
+  assert.equal(JSON.parse(vm.runInContext('JSON.stringify(listeningPending.days)', c))['2026-12-03'].abcdefghijk[0], 2, 'played again counts again');
+  vm.runInContext('listeningPending.days["2026-12-03"].abcdefghijk = [1, 30]', c);
   const data = {songs: {abcdefghijk: {t: '星の歌', a: '歌手A, 歌手B'}, old0000000a: {t: '古い曲', a: '歌手C'}},
     days: {'2026-12-01': {abcdefghijk: [2, 400]}, '2026-10-01': {old0000000a: [9, 2000]}}};
   const merged = vm.runInContext(`mergeListening(${JSON.stringify(data)}, listeningPending)`, c);
