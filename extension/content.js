@@ -612,9 +612,9 @@ function perfProbeFramesText() {
     if (typeof ytmlsBridge !== "undefined") ytmlsBridge.send(message);
   }
 
-  function requestPlayerToggle(videoId) {
+  function requestPlayerToggle(videoId, fade) {
     if (!STATE.enabled || !videoId) return;
-    sendToPlayerBridge({ type: 'toggle-playback', payload: { videoId } });
+    sendToPlayerBridge({ type: 'toggle-playback', payload: fade ? { videoId, fade } : { videoId } });
   }
 
   if (typeof ytmlsBridge !== "undefined") ytmlsBridge.listen((data) => {
@@ -10705,7 +10705,7 @@ function sleepTimerFire() {
   // Through the player, which lets the sound fade out first (player-bridge.js); the media element
   // directly if that has not stopped it a little later.
   const id = getAuthoritativeVideoId();
-  if (id) requestPlayerToggle(id);
+  if (id) requestPlayerToggle(id, 'long');
   setTimeout(() => { const still = getVideoElement(); if (still && !still.paused) { try { still.pause(); } catch (_) {} } }, id ? 2000 : 0);
  }
  if (typeof showSleepTimerNotice === 'function') showSleepTimerNotice('スリープタイマーで再生を止めました');

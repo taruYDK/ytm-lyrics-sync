@@ -230,7 +230,7 @@
         const state = readNumber(() => player.getPlayerState());
         if (state === null) return;
         if (state === 1 || state === 3) {
-          if (fadeOnPause && state === 1) fadeThenPause(player);
+          if (fadeOnPause && state === 1) fadeThenPause(player, payload.fade === 'long' ? FADE_LONG_MS : FADE_MS);
           else player.pauseVideo();
         }
         else player.playVideo();
@@ -240,11 +240,13 @@
     } catch (_) {}
   }, false);
 
-  // Pausing: the sound goes down over about a second first (the media element's own volume, put back
-  // once paused, so YouTube Music's volume setting stays as it was). Off with fade-config.
+  // Pausing: the sound goes down first (the media element's own volume, put back once paused, so
+  // YouTube Music's volume setting stays as it was). Off with fade-config. A press (Space, the
+  // button) fades only briefly, so the song and the lyrics stop right away; the sleep timer asks
+  // for the long, gentle one.
   let fadeOnPause = true, fading = null;
-  const FADE_MS = 1000;
-  function fadeThenPause(player) {
+  const FADE_MS = 250, FADE_LONG_MS = 1000;
+  function fadeThenPause(player, fadeMs = FADE_MS) {
     let media = null;
     try { media = player.querySelector('video.html5-main-video') || player.querySelector('video'); } catch (_) {}
     if (!media || media.muted || !(media.volume > 0)) { player.pauseVideo(); return; }
@@ -256,7 +258,7 @@
       try { media.volume = start; } catch (_) {}
     };
     const step = () => {
-      const f = Math.min(1, (performance.now() - began) / FADE_MS);
+      const f = Math.min(1, (performance.now() - began) / fadeMs);
       // Gentle at first, then down to silence (a quarter-circle curve).
       try { media.volume = Math.max(0, start * Math.cos(f * Math.PI / 2)); } catch (_) {}
       if (f >= 1 || media.paused) { finish(!media.paused); return; }

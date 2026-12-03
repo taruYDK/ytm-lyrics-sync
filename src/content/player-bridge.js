@@ -7,9 +7,9 @@
     if (typeof ytmlsBridge !== "undefined") ytmlsBridge.send(message);
   }
 
-  function requestPlayerToggle(videoId) {
+  function requestPlayerToggle(videoId, fade) {
     if (!STATE.enabled || !videoId) return;
-    sendToPlayerBridge({ type: 'toggle-playback', payload: { videoId } });
+    sendToPlayerBridge({ type: 'toggle-playback', payload: fade ? { videoId, fade } : { videoId } });
   }
 
   if (typeof ytmlsBridge !== "undefined") ytmlsBridge.listen((data) => {

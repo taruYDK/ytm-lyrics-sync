@@ -219,14 +219,24 @@ test('pausing through the player fades the sound out first, puts the volume back
   const send = m => document.dispatchEvent(new CustomEvent('ytmls-bridge-in-k', {detail: JSON.stringify(m)}));
   const run = () => { while (timers.length) { now += 30; timers.shift()(); if (now > 3000) break; } };
   timers.length = 0;
+  // A press (Space, the button): a short fade, stopped within about a quarter second.
+  const began = now;
   send({type: 'toggle-playback', payload: {videoId: 'v'}});
-  now += 300; timers.shift()();
+  now += 100; timers.shift()();
   assert.ok(media.volume < 0.8 && !media.paused, 'getting quieter, still playing');
   run();
   assert.deepEqual(calls, ['pause']); assert.equal(media.volume, 0.8, 'volume put back once paused');
+  assert.ok(now - began <= 300, `a press stops quickly (${now - began}ms)`);
+  // The sleep timer: the long fade, still playing after half a second.
+  media.paused = false; calls.length = 0; timers.length = 0;
+  send({type: 'toggle-playback', payload: {videoId: 'v', fade: 'long'}});
+  now += 500; timers.shift()();
+  assert.ok(media.volume < 0.8 && media.volume > 0 && !media.paused, 'long fade still going');
+  run();
+  assert.deepEqual(calls, ['pause']); assert.equal(media.volume, 0.8);
   // Pressed again during the fade: keeps playing at its own volume.
   media.paused = false; calls.length = 0; timers.length = 0;
-  send({type: 'toggle-playback', payload: {videoId: 'v'}}); now += 300;
+  send({type: 'toggle-playback', payload: {videoId: 'v'}}); now += 100;
   send({type: 'toggle-playback', payload: {videoId: 'v'}});
   assert.equal(media.volume, 0.8); assert.equal(media.paused, false); assert.deepEqual(calls, []);
   // Off: pauses at once.
