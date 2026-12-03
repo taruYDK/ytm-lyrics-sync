@@ -185,7 +185,6 @@ function updateFullscreenNowPlaying(box, now = false) {
  const elapsedEl = progress.querySelector('.ytmls-full-elapsed'), remainingEl = progress.querySelector('.ytmls-full-remaining');
  if (elapsedEl.textContent !== elapsed) elapsedEl.textContent = elapsed;
  if (remainingEl.textContent !== remaining) remainingEl.textContent = remaining;
- if (known) renderLyricsMarks(progress.querySelector('.ytmls-full-progress-track'), duration);
  const valueText = known ? `${elapsed} / ${fullscreenNowTime(duration)}` : '';
  if (progress.getAttribute('aria-valuetext') !== valueText) progress.setAttribute('aria-valuetext', valueText);
  const playing = Boolean(media && !media.paused);

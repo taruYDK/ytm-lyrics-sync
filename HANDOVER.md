@@ -221,7 +221,7 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 
 ## 新機能 3 つ（開発版・2026-12-03、利用者の依頼「1・2・5」）
 どれも実機未確認。テストは `tests/features-v36.test.mjs`。
-- **再生バーで歌詞を先に見る**：上のバー（曲名部分の細い再生バー）と全画面の再生バーにマウスを乗せると、時間に続けてその位置の歌詞の行を出す（「1:52　君の声が…」、長いと「…」）。バーには行の始まりに細いすき間の印。歌詞は content.js 側の `globalThis.ytmlsLyricsAt`（`src/content/lyrics-at.js`：`lineAt(再生秒)`／`renderMarks(track, duration)`、同期ずれの補正込み、行の終わりから 2 秒以上の間は「♪」）を apple-shell.js（別スクリプト・同じ世界）から使う。全画面のバーの吹き出しは `ytmlsAppleControls.showTip` / `timeWithLyrics`（新しく公開）。
+- **再生バーで歌詞を先に見る**：上のバー（曲名部分の細い再生バー）と全画面の再生バーにマウスを乗せると、時間に続けてその位置の歌詞の行を出す（「1:52　君の声が…」、長いと「…」）。行の始まりに細い印を付けたが「再生バーがきもくなった」（点線のように見えた）と言われてやめた。再提案しない。歌詞は content.js 側の `globalThis.ytmlsLyricsAt`（`src/content/lyrics-at.js`：`lineAt(再生秒)`／同期ずれの補正込み、行の終わりから 2 秒以上の間は「♪」）を apple-shell.js（別スクリプト・同じ世界）から使う。全画面のバーの吹き出しは `ytmlsAppleControls.showTip` / `timeWithLyrics`（新しく公開）。
 - **止めるときに音を小さく**（設定 → 再生バー・演出、`ytmlsFadeOnPause`、既定オン）：拡張機能からの一時停止（上のバー・全画面の再生ボタン、Space キー、スリープタイマー）は全部ブリッジの `toggle-playback` を通るので、そこで約 1 秒かけて media 要素の音量を下げてから `pauseVideo`、止まったら音量を元に戻す（YouTube Music の音量設定は変えない）。音が下がっている途中にもう一度押すと止めずに元の音量へ。設定はブリッジへ `fade-config` で送る（`src/content/fade-pause.js`、`extension/fade-pause-popup.js`）。スリープタイマーもブリッジ経由で止め、2 秒後もまだ鳴っていれば media 要素を直接止める。YouTube Music 自身の一時停止（k キーなど）は対象外。
 - **聴いた記録**（その他 → 保存・診断）：再生中は 5 秒ごとに、聴いた秒数を日ごと・曲ごとに `chrome.storage.local` の `ytmlsListeningV1`（{songs: {id: {t, a, last}}, days: {日付: {id: [回数, 秒]}}}、400 日・3000 曲まで）へ。30 秒（短い曲は半分）聴いたら 1 回。保存は 30 秒ごと・タブを隠したとき・ページを閉じるとき（ほかのタブの分と足し合わせる）。画面は今週（7 日）・今月（30 日）・すべて、合計時間・曲数、よく聴いた曲（押すと再生）、よく聴いたアーティスト（クレジットの最初の名前）。「記録する」スイッチ（`ytmlsListeningEnabled`）と「記録を消す」。バックアップには含めていない（`src/content/listening-history.js`）。
 

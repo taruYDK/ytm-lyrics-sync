@@ -1464,7 +1464,3 @@ html.ytmls-am ytmusic-player-page[style*="--ytmls-am-video-max"] #main-panel > y
 .ytmls-full-return:hover { background: rgb(255 255 255 / .26); }
 #ytmls-fullscreen[data-browsing="true"][data-tracking-mode="auto"] .ytmls-full-return { opacity: 1; translate: none; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { .ytmls-full-return { transition: opacity .2s ease; translate: none !important; } }
-
-/* Where each lyrics line starts, on the progress bars (lyrics-at.js): small gaps in the bar. */
-.ytmls-lyrics-marks { position: absolute; inset: 0; pointer-events: none; }
-.ytmls-lyrics-marks > i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgb(0 0 0 / .42); }

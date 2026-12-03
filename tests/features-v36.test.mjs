@@ -183,7 +183,7 @@ test('the dictionary\'s English readings give way to your own', async () => {
   assert.deepEqual(JSON.parse(JSON.stringify(await vm.runInContext('getEnglishReadings(["light"], {raw: true})', c))), dict);
 });
 
-test('progress bars: the lyrics line at a time (with the timing offset), ♪ in a long gap, and line marks', () => {
+test('progress bars: the lyrics line at a time (with the timing offset), ♪ in a long gap', () => {
   const lines = [{time: 10, end: 14, text: '一行目'}, {time: 14, end: 18, text: ''}, {time: 30, end: 34, text: '三行目'}];
   const c = vm.createContext({
     STATE: {enabled: true, hasSync: true, lines, displayedVideoId: 'v', trackTimingOffsets: {}},
@@ -198,7 +198,6 @@ test('progress bars: the lyrics line at a time (with the timing offset), ♪ in 
   assert.equal(at(14), '♪', 'an empty line');
   assert.equal(at(25), '♪', 'long after a line, before the next');
   assert.equal(at(29), '三行目');
-  assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(lyricsLineMarks(100))', c)), [0.09, 0.29], 'starts of lines with words');
   c.STATE.displayedVideoId = 'other';
   assert.equal(at(29), '', 'nothing for lyrics of another song');
 });

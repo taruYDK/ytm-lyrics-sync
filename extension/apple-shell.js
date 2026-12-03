@@ -590,8 +590,6 @@
     // Written only when it changes: this runs every frame while a song plays, and setting even the
     // same text replaces the text and makes the browser lay the page out again on every frame
     // (a big YouTube Music page made that the main cost of playing).
-    // Where each lyrics line starts: thin marks on the bar (redrawn only when they change).
-    globalThis.ytmlsLyricsAt?.renderMarks(ui.progressFill.parentElement, duration);
     const transform = `scaleX(${ratio.toFixed(4)})`;
     if (!seeking && ui.progressFill.style.transform !== transform) ui.progressFill.style.transform = transform;
     const elapsed = formatTime(time);
