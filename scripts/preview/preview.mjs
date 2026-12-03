@@ -3,6 +3,7 @@
 // Scenes: panel, menu, morph, fold, drag, wall, tap, candidates, readings, timing, fullscreen, popup, backup, light
 // PREVIEW_EVAL='<js>' runs in the page before the scenes and prints the result.
 // PREVIEW_SEED='<json>' adds entries to chrome.storage.local before the page opens.
+// PREVIEW_POPUP_SCROLL='<section id>' opens that tab of the settings popup (scene popup).
 import {createRequire} from 'node:module';
 let chromium;
 try { ({chromium} = createRequire(import.meta.url)('playwright')); } catch (_) {
@@ -316,6 +317,8 @@ for (const scheme of ['light', 'dark']) {
   if (want('popup')) {
     const p = await context.newPage(); await p.emulateMedia({colorScheme: scheme}); await p.setViewportSize({width: 640, height: 600});
     await p.goto(`chrome-extension://${extId}/popup.html`); await p.waitForTimeout(800);
+    // PREVIEW_POPUP_SCROLL='<section id>' opens that tab of the settings page (e.g. settings-playback).
+    if (process.env.PREVIEW_POPUP_SCROLL) { await p.evaluate(id => document.querySelector(`.settings-nav a[href="#${id}"]`)?.click(), process.env.PREVIEW_POPUP_SCROLL); await p.waitForTimeout(300); }
     await shot(p, `popup-${scheme}`); await p.close();
   }
   if (want('fold') && scheme === 'dark') {

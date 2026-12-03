@@ -140,3 +140,6 @@ input[type=range]:disabled { opacity:.5; cursor:wait; }
 @keyframes provider-test-pulse { from { opacity:.3; } to { opacity:1; } }
 .provider-test-name { font-weight:600; }
 .provider-test-status { color:var(--sub); text-align:right; }
+
+/* Animation switches set aside while 「動きと効果を減らす」 is on (reduce-effects-popup.js). */
+.setting-row.is-overridden .label-block { opacity: .5; transition: opacity .2s; }

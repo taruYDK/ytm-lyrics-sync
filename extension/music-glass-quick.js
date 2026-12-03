@@ -51,13 +51,14 @@
   const status = document.getElementById('musicGlassQuickStatus');
   let saved = false;
   input.disabled = true;
-  chrome.storage.local.get({musicGlassArtwork:true,musicGlassLightweight:false}, data => {
+  // Its own setting only: the light mode (「動きと効果を減らす」) has its own switch now.
+  chrome.storage.local.get({musicGlassArtwork:true}, data => {
     if (chrome.runtime.lastError) { status.textContent = '設定を読み込めませんでした。開き直してください。'; return; }
-    saved = data.musicGlassArtwork !== false && data.musicGlassLightweight !== true; input.checked = saved; input.disabled = false;
+    saved = data.musicGlassArtwork !== false; input.checked = saved; input.disabled = false;
   });
   input.addEventListener('change', () => {
     const value = input.checked; input.disabled = true; status.textContent = '';
-    chrome.storage.local.set({musicGlassArtwork:value,musicGlassLightweight:false}, () => {
+    chrome.storage.local.set({musicGlassArtwork:value}, () => {
       input.disabled = false;
       if (chrome.runtime.lastError) { input.checked = saved; status.textContent = '保存できませんでした。もう一度お試しください。'; return; }
       saved = value;

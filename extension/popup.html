@@ -149,6 +149,7 @@
     <h2 class="section-title">再生バー・演出</h2>
     <p class="section-description">再生バーの見た目と、画面や歌詞の動きを調整します。</p>
     <div class="settings-group">
+    <div class="setting-row"><div class="label-block"><label class="label" for="reduceEffectsToggle">動きと効果を減らす</label><div class="hint">ぼかし・動く背景・歌詞やメニューの動きをまとめて止めて、軽くします。動作が重いパソコン向けです。ONの間は、下のアニメーションの設定より優先されます</div></div><label class="switch glass-switch"><input type="checkbox" id="reduceEffectsToggle" aria-label="動きと効果を減らす" disabled><span class="slider"></span></label></div>
     <div class="setting-row">
       <div class="label-block"><label class="label" for="playerBarCustomToggle">再生バーの変更</label><div class="hint">ON：角丸・開閉位置の調整<br>OFF：元の再生バー<br>Music GlassがONのときに適用されます。</div></div>
       <div class="glass-toggle-control"><label class="switch glass-switch"><input type="checkbox" id="playerBarCustomToggle" aria-label="再生バーの変更を有効にする" disabled><span class="slider"></span></label>
@@ -163,6 +164,7 @@
     <p id="playerBarCustomStatus" class="hint" role="status"></p>
     <p id="depthAnimationStatus" class="hint" role="status"></p>
     <p id="extraMotionStatus" class="hint" role="status"></p>
+    <p id="reduceEffectsStatus" class="hint" role="status"></p>
 </section>
 <section class="section" id="settings-theme" aria-label="Music Glass">
     <h2 class="section-title">背景</h2><p class="section-description">ジャケット背景と画面の見た目を設定します。</p>
@@ -232,6 +234,7 @@
 <script src="player-bar-toggle-popup.js"></script>
 <script src="depth-animation-popup.js"></script>
 <script src="extra-motion-popup.js"></script>
+<script src="reduce-effects-popup.js"></script>
 </body>
 </html>
 
