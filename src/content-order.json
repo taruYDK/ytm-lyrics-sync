@@ -31,6 +31,7 @@
   "share-card.js",
   "glass-segment.js",
   "glass-morph.js",
+  "fade-pause.js",
   "sleep-timer.js",
   "line-loop.js",
   "lyrics-finder.js",

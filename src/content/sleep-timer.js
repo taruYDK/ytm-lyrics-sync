@@ -23,12 +23,11 @@ function sleepTimerFire() {
  setSleepTimer(null);
  const media = getVideoElement();
  if (media && !media.paused) {
-  try { media.pause(); } catch (_) {}
-  // The player itself too (its own state follows the media element, but not on every version).
-  setTimeout(() => {
-   const still = getVideoElement();
-   if (still && !still.paused) { const id = getAuthoritativeVideoId(); if (id) requestPlayerToggle(id); }
-  }, 400);
+  // Through the player, which lets the sound fade out first (player-bridge.js); the media element
+  // directly if that has not stopped it a little later.
+  const id = getAuthoritativeVideoId();
+  if (id) requestPlayerToggle(id);
+  setTimeout(() => { const still = getVideoElement(); if (still && !still.paused) { try { still.pause(); } catch (_) {} } }, id ? 2000 : 0);
  }
  if (typeof showSleepTimerNotice === 'function') showSleepTimerNotice('スリープタイマーで再生を止めました');
 }

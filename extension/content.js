@@ -10619,6 +10619,18 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
  return animation;
 }
 
+// Feature: fade-pause.js
+// ---------- Fade out when pausing (設定 → 再生バー・演出 → 止めるときに音を小さく) ----------
+// The fading itself is done by the player bridge (player-bridge.js), where every pause from the
+// extension goes; this tells it whether to (chrome.storage.local ytmlsFadeOnPause, on by default).
+function initFadeOnPause() {
+ const send = value => sendToPlayerBridge({type: 'fade-config', enabled: value !== false});
+ try {
+  chrome.storage.local.get({ytmlsFadeOnPause: true}, data => { if (!chrome.runtime.lastError) send(data.ytmlsFadeOnPause); });
+  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.ytmlsFadeOnPause) send(changes.ytmlsFadeOnPause.newValue); });
+ } catch (_) {}
+}
+
 // Feature: sleep-timer.js
 // ---------- Sleep timer (その他 → 再生・同期 → スリープタイマー) ----------
 // Stops playback after a number of minutes, or when the song playing ends. It lasts for this page
@@ -10645,12 +10657,11 @@ function sleepTimerFire() {
  setSleepTimer(null);
  const media = getVideoElement();
  if (media && !media.paused) {
-  try { media.pause(); } catch (_) {}
-  // The player itself too (its own state follows the media element, but not on every version).
-  setTimeout(() => {
-   const still = getVideoElement();
-   if (still && !still.paused) { const id = getAuthoritativeVideoId(); if (id) requestPlayerToggle(id); }
-  }, 400);
+  // Through the player, which lets the sound fade out first (player-bridge.js); the media element
+  // directly if that has not stopped it a little later.
+  const id = getAuthoritativeVideoId();
+  if (id) requestPlayerToggle(id);
+  setTimeout(() => { const still = getVideoElement(); if (still && !still.paused) { try { still.pause(); } catch (_) {} } }, id ? 2000 : 0);
  }
  if (typeof showSleepTimerNotice === 'function') showSleepTimerNotice('スリープタイマーで再生を止めました');
 }
@@ -11076,6 +11087,7 @@ function ensureEnhancementControls(){
     loadSettings();
     initPracticeStorage();
     if (typeof initEnglishReadingOverrides === "function") initEnglishReadingOverrides();
+    if (typeof initFadeOnPause === "function") initFadeOnPause();
     loadTrackTimingOffsets();
     loadLyricsCacheFromStorage();
     loadManualSearchOverrides();

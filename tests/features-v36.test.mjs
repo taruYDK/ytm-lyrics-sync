@@ -18,10 +18,12 @@ test('settings page has one switch for the light mode (動きと効果を減ら�
 import vm from 'node:vm';
 function sleepWorld({time = 10, duration = 200, paused = false} = {}) {
   const media = {paused, pauses: 0, pause() { this.paused = true; this.pauses++; }};
+  // Stopping goes through the player (which fades the sound out): counted as a pause here.
+  const toggle = () => media.pause();
   const intervals = new Map(); let id = 0;
   const c = vm.createContext({
     Date, setInterval: fn => { intervals.set(++id, fn); return id; }, clearInterval: i => intervals.delete(i), setTimeout: () => 0, clearTimeout() {},
-    getVideoElement: () => media, getAuthoritativeVideoId: () => 'v', requestPlayerToggle() {},
+    getVideoElement: () => media, getAuthoritativeVideoId: () => 'v', requestPlayerToggle: toggle,
     getAuthoritativePlaybackTime: () => c.time, getAuthoritativeDuration: () => duration,
     lyricsToolsEl: null, lyricsToolsPaneEl: null, lyricsToolsPaneMode: '', panelEl: null, setTextIfChanged() {}, setAttrIfChanged() {},
     time,
@@ -199,4 +201,38 @@ test('progress bars: the lyrics line at a time (with the timing offset), ♪ in 
   assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(lyricsLineMarks(100))', c)), [0.09, 0.29], 'starts of lines with words');
   c.STATE.displayedVideoId = 'other';
   assert.equal(at(29), '', 'nothing for lyrics of another song');
+});
+
+test('pausing through the player fades the sound out first, puts the volume back, and can be turned off', () => {
+  const timers = []; let now = 0;
+  const media = {volume: 0.8, muted: false, paused: false};
+  const calls = [];
+  const player = {getVideoData: () => ({video_id: 'v'}), getCurrentTime: () => 1, getDuration: () => 100, getPlayerState: () => (media.paused ? 2 : 1),
+    pauseVideo() { media.paused = true; calls.push('pause'); }, playVideo() { media.paused = false; calls.push('play'); }, querySelector: sel => (sel.includes('video') ? media : null)};
+  const listeners = {};
+  class EventTarget { addEventListener(t, fn) { (listeners[t] ||= []).push(fn); } dispatchEvent(e) { for (const fn of listeners[e.type] || []) fn(e); return true; } }
+  class CustomEvent { constructor(type, init) { this.type = type; this._d = init?.detail; } get detail() { return this._d; } }
+  const attrs = {};
+  const document = Object.assign(new EventTarget(), {documentElement: {getAttribute: k => attrs[k] ?? null, setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: k => { delete attrs[k]; }}, getElementById: () => player, querySelector: () => null});
+  const c = vm.createContext({window: {addEventListener() {}}, document, EventTarget, CustomEvent, JSON, Math, crypto: {randomUUID: () => 'k'}, performance: {now: () => now},
+    setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {}, Date});
+  vm.runInContext(read('extension/player-bridge.js'), c);
+  const send = m => document.dispatchEvent(new CustomEvent('ytmls-bridge-in-k', {detail: JSON.stringify(m)}));
+  const run = () => { while (timers.length) { now += 30; timers.shift()(); if (now > 3000) break; } };
+  timers.length = 0;
+  send({type: 'toggle-playback', payload: {videoId: 'v'}});
+  now += 300; timers.shift()();
+  assert.ok(media.volume < 0.8 && !media.paused, 'getting quieter, still playing');
+  run();
+  assert.deepEqual(calls, ['pause']); assert.equal(media.volume, 0.8, 'volume put back once paused');
+  // Pressed again during the fade: keeps playing at its own volume.
+  media.paused = false; calls.length = 0; timers.length = 0;
+  send({type: 'toggle-playback', payload: {videoId: 'v'}}); now += 300;
+  send({type: 'toggle-playback', payload: {videoId: 'v'}});
+  assert.equal(media.volume, 0.8); assert.equal(media.paused, false); assert.deepEqual(calls, []);
+  // Off: pauses at once.
+  timers.length = 0;
+  send({type: 'fade-config', enabled: false});
+  send({type: 'toggle-playback', payload: {videoId: 'v'}});
+  assert.deepEqual(calls, ['pause']);
 });

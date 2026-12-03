@@ -225,14 +225,50 @@
     if (!actualVideoId || actualVideoId !== requestedVideoId) return;
     try {
       if (message.type === 'toggle-playback') {
+        // Pressed again while the sound fades out: it keeps playing at its own volume.
+        if (fading) { fading.cancel(); return; }
         const state = readNumber(() => player.getPlayerState());
         if (state === null) return;
-        if (state === 1 || state === 3) player.pauseVideo();
+        if (state === 1 || state === 3) {
+          if (fadeOnPause && state === 1) fadeThenPause(player);
+          else player.pauseVideo();
+        }
         else player.playVideo();
         return;
       }
       if (typeof player.seekTo === 'function') player.seekTo(Math.max(0, requestedTime), true);
     } catch (_) {}
+  }, false);
+
+  // Pausing: the sound goes down over about a second first (the media element's own volume, put back
+  // once paused, so YouTube Music's volume setting stays as it was). Off with fade-config.
+  let fadeOnPause = true, fading = null;
+  const FADE_MS = 1000;
+  function fadeThenPause(player) {
+    let media = null;
+    try { media = player.querySelector('video.html5-main-video') || player.querySelector('video'); } catch (_) {}
+    if (!media || media.muted || !(media.volume > 0)) { player.pauseVideo(); return; }
+    const start = media.volume, began = performance.now();
+    let handle = 0, done = false;
+    const finish = pause => {
+      if (done) return; done = true; clearTimeout(handle); fading = null;
+      try { if (pause) player.pauseVideo(); } catch (_) {}
+      try { media.volume = start; } catch (_) {}
+    };
+    const step = () => {
+      const f = Math.min(1, (performance.now() - began) / FADE_MS);
+      // Gentle at first, then down to silence (a quarter-circle curve).
+      try { media.volume = Math.max(0, start * Math.cos(f * Math.PI / 2)); } catch (_) {}
+      if (f >= 1 || media.paused) { finish(!media.paused); return; }
+      handle = setTimeout(step, 30);
+    };
+    fading = {cancel: () => finish(false)};
+    step();
+  }
+  listen.call(document, `ytmls-bridge-in-${key}`, (event) => {
+    let message;
+    try { message = parse(detailOf.call(event)); } catch (_) { return; }
+    if (message && message.type === 'fade-config') fadeOnPause = message.enabled !== false;
   }, false);
 
   let timer = null;

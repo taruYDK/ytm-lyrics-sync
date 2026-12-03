@@ -64,6 +64,7 @@
     loadSettings();
     initPracticeStorage();
     if (typeof initEnglishReadingOverrides === "function") initEnglishReadingOverrides();
+    if (typeof initFadeOnPause === "function") initFadeOnPause();
     loadTrackTimingOffsets();
     loadLyricsCacheFromStorage();
     loadManualSearchOverrides();
