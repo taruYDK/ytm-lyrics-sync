@@ -121,11 +121,13 @@ ${FULL ? FULL_GUIDE : MINI_GUIDE}
  <div id="right-controls"><tp-yt-paper-icon-button class="shuffle" title="シャッフル"></tp-yt-paper-icon-button><tp-yt-paper-icon-button class="repeat" title="リピートオフ"></tp-yt-paper-icon-button><tp-yt-paper-icon-button class="toggle-player-page-button"></tp-yt-paper-icon-button></div></ytmusic-player-bar>
 </ytmusic-app>
 <script>
- const start = performance.now() - ${'${START}'} * 1000;
+ let start = performance.now() - ${'${START}'} * 1000;
  const p = document.getElementById('movie_player');
  p.getVideoData = () => ({video_id: '${VIDEO_ID}', title: '夜明けのうた', author: 'Preview Artist'});
  p.getCurrentTime = () => (performance.now() - start) / 1000;
  p.getDuration = () => 200; p.getPlayerState = () => 1; p.getPlaybackRate = () => 1;
+ // Seeking moves the stand-in clock (and the media element) like the real player.
+ p.seekTo = t => { start = performance.now() - t * 1000; const m = document.querySelector('video'); try { m.currentTime = t; } catch (_) {} };
  // Tabs select on click or tap, like YouTube Music's paper-tabs.
  for (const t of document.querySelectorAll('tp-yt-paper-tab')) for (const type of ['click', 'tap']) t.addEventListener(type, () => {
   for (const o of document.querySelectorAll('tp-yt-paper-tab')) o.setAttribute('aria-selected', String(o === t));

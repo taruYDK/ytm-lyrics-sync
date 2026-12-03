@@ -29,6 +29,7 @@
   "glass-segment.js",
   "glass-morph.js",
   "sleep-timer.js",
+  "line-loop.js",
   "enhancements.js",
   "main.js"
 ]

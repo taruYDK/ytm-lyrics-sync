@@ -1580,3 +1580,10 @@ html #ytmls-tools-pane .ytmls-sleep-choices > .ytmls-tool-button.ytmls-tool-butt
 #ytmls-tools-pane .ytmls-reading-actions > .ytmls-tools-close { margin-top: 0; }
 .ytmls-sleep-choices > [data-sleep="track"] { grid-column: 1 / -1; }
 #ytmls-sleep-notice { margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; background: rgba(var(--ytmls-ink), .1); font-size: 13px; text-align: center; }
+
+/* Line repeat (line-loop.js): a thin accent bar beside the repeated lines. */
+html :is(#ytmls-list, .ytmls-full-list) > .ytmls-loop-line { position: relative; padding-left: 14px !important; }
+html :is(#ytmls-list, .ytmls-full-list) > .ytmls-loop-line::before {
+  content: ""; position: absolute; left: 0; top: 18%; bottom: 18%; width: 3px; border-radius: 3px;
+  background: rgb(var(--ytmls-art-accent, 255 78 106)); pointer-events: none;
+}

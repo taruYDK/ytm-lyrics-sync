@@ -44,3 +44,30 @@ test('sleep timer set to the end of the song stops just before it ends', () => {
   vm.runInContext('checkSleepTimer()', c); assert.equal(media.pauses, 0);
   c.time = 199.7; vm.runInContext('checkSleepTimer()', c); assert.equal(media.pauses, 1);
 });
+
+function loopWorld() {
+  const seeks = [];
+  const lines = [{time: 0}, {time: 10}, {time: 14}, {time: 20}];
+  const c = vm.createContext({
+    STATE: {lines, currentIndex: 1, hasSync: true, enabled: true, trackingEnabled: true},
+    performance: {now: () => c.now}, now: 10000, time: 11,
+    setInterval: () => 1, clearInterval() {}, getVideoElement: () => ({paused: false}), getAuthoritativeVideoId: () => 'v',
+    getAuthoritativeDuration: () => 200, getAuthoritativePlaybackTime: () => c.time,
+    playbackTimeForLyricsTime: t => t - 0.5, // the song's timing offset: lyrics run 0.5s ahead
+    requestPlayerSeek: (id, t) => { seeks.push([id, t]); return true; },
+    listEl: null, lyricsToolsEl: null, setTextIfChanged() {}, setAttrIfChanged() {}, setPropIfChanged() {},
+  });
+  vm.runInContext(read('src/content/line-loop.js'), c);
+  return {c, seeks};
+}
+test('line repeat goes back to the line\'s start at its end, grows by a line, and ends when moved away', () => {
+  const {c, seeks} = loopWorld();
+  assert.equal(vm.runInContext('startLineLoop()', c), true);
+  vm.runInContext('checkLineLoop()', c); assert.deepEqual(seeks, []);
+  c.time = 13.46; vm.runInContext('checkLineLoop()', c);
+  assert.deepEqual(seeks, [['v', 9.5]], 'to the line start (with the timing offset)');
+  c.now += 500; c.time = 13; vm.runInContext('extendLineLoop(); checkLineLoop()', c);
+  assert.equal(seeks.length, 1, 'two lines now: it runs on to the third line\'s start');
+  c.time = 60; vm.runInContext('checkLineLoop()', c);
+  assert.equal(vm.runInContext('lineLoop', c), null, 'a seek far away ends it');
+});
