@@ -419,5 +419,5 @@ function ensurePracticeControls() {
  for(const button of group.querySelectorAll(':scope > button'))button.disabled=!available;
 }
 function practiceTick() {
- reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();if(typeof ensureSleepTimerControl==="function")ensureSleepTimerControl();if(typeof ensureLineLoopControl==="function")ensureLineLoopControl();if(typeof ensureLyricsFinderControl==="function")ensureLyricsFinderControl();if(typeof ensureListeningControl==="function")ensureListeningControl();refreshPracticeFullscreen();
+ reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();if(typeof ensureSleepTimerControl==="function")ensureSleepTimerControl();if(typeof ensureLineLoopControl==="function")ensureLineLoopControl();if(typeof ensureLyricsFinderControl==="function")ensureLyricsFinderControl();if(typeof ensureListeningControl==="function")ensureListeningControl();if(typeof ensureMiniPlayerControl==="function")ensureMiniPlayerControl();if(typeof ensureSyncStarter==="function")ensureSyncStarter();if(typeof ensurePhraseSearch==="function")ensurePhraseSearch();refreshPracticeFullscreen();
 }

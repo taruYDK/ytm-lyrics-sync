@@ -36,6 +36,8 @@
   "line-loop.js",
   "lyrics-finder.js",
   "listening-history.js",
+  "sync-starter.js",
+  "phrase-search.js",
   "enhancements.js",
   "main.js"
 ]

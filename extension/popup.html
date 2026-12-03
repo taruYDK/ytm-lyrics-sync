@@ -84,6 +84,15 @@
   </aside>
   <main class="settings-content" aria-label="設定の内容">
     <div id="settings-appearance">
+<section class="section" id="settings-presets" aria-label="おすすめの組み合わせ">
+    <h2 class="section-title">おすすめの組み合わせ</h2><p class="section-description">使い方に合わせて、文字の大きさ・読み・動き・背景をまとめて切り替えます。歌詞提供元や保存した歌詞は変わりません。</p>
+    <div class="preset-grid" id="settingsPresets" role="group" aria-label="おすすめの組み合わせ">
+      <button type="button" class="preset-card" data-preset="focus" aria-pressed="false"><strong>集中・作業用</strong><span>小さめの文字、ふりがな・動きなし</span></button>
+      <button type="button" class="preset-card" data-preset="karaoke" aria-pressed="false"><strong>カラオケ・練習用</strong><span>大きな文字、ふりがな・単語の光</span></button>
+      <button type="button" class="preset-card" data-preset="watch" aria-pressed="false"><strong>鑑賞用</strong><span>ジャケット背景と演出をすべてオン</span></button>
+    </div>
+    <p id="settingsPresetsStatus" class="hint" role="status"></p>
+</section>
       <section class="section" id="settings-display" aria-label="歌詞表示">
         <h2 class="section-title">歌詞表示</h2>
         <p class="section-description">文字サイズと、再生中の行の見え方を調整します。</p>
@@ -238,6 +247,7 @@
 <script src="extra-motion-popup.js"></script>
 <script src="reduce-effects-popup.js"></script>
 <script src="fade-pause-popup.js"></script>
+<script src="settings-presets.js"></script>
 </body>
 </html>
 

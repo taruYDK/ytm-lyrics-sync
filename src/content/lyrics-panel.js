@@ -864,7 +864,7 @@
       ? suppliedDraft
       : hasRememberedDraft
         ? STATE.localLyricsDrafts[videoId]
-        : (getLocalLyricsEntry(videoId) || {}).rawLrc || "";
+        : (getLocalLyricsEntry(videoId) || {}).rawLrc || (typeof unsyncedLyricsRows === "function" ? unsyncedLyricsRows().join("\n") : "");
     textarea.addEventListener("input", () => {
       STATE.localLyricsDrafts[videoId] = textarea.value;
     });

@@ -382,7 +382,7 @@ async function toggleMiniPlayer(force) {
  win.addEventListener('keydown', event => {
   if (event.code === 'Space') { event.preventDefault(); transport('play')(); }
  });
- win.addEventListener('pagehide', () => { if (miniPlayerWindow === win) miniPlayerWindow = null; });
+ win.addEventListener('pagehide', () => { if (miniPlayerWindow === win) miniPlayerWindow = null; if (typeof updateMiniPlayerControl === 'function') updateMiniPlayerControl(); });
  let shown = {};
  const set = (selector, value, prop = 'textContent') => {
   if (shown[selector] === value) return;
@@ -426,3 +426,32 @@ async function toggleMiniPlayer(force) {
 
 globalThis.ytmlsSideLyrics = Object.freeze({toggle: toggleSideLyrics, isOpen: sideLyricsOpen});
 globalThis.ytmlsMiniPlayer = Object.freeze({toggle: toggleMiniPlayer, isOpen: () => Boolean(miniPlayerWindow), supported: miniPlayerSupported});
+
+// The mini player from the usual screen too (the Mac-like look has its own toolbar button): ツール →
+// 「小窓で歌詞を表示」. It floats above other windows, so the synced lyrics can be followed while
+// YouTube Music's tab is behind other work. Hidden where the browser has no Document
+// Picture-in-Picture (before Chrome 116).
+function ensureMiniPlayerControl() {
+ const group = lyricsToolsEl?.querySelector('#ytmls-storage-menu');
+ if (!group) return;
+ let button = group.querySelector('#ytmls-mini-player');
+ if (!button) {
+  button = practiceButton(group, '小窓で歌詞を表示', () => {
+   const more = lyricsToolsEl.querySelector('#ytmls-more'); if (more) closeMoreMenu(more);
+   void toggleMiniPlayer().then(updateMiniPlayerControl);
+  });
+  button.id = 'ytmls-mini-player'; button.dataset.icon = 'pip';
+  button.setAttribute('aria-description', 'ほかのウィンドウの手前に、同期歌詞の小さなウィンドウを出します');
+  const sleep = group.querySelector('#ytmls-sleep-timer');
+  if (sleep) sleep.after(button); else group.prepend(button);
+ }
+ updateMiniPlayerControl();
+}
+function updateMiniPlayerControl() {
+ const button = lyricsToolsEl?.querySelector('#ytmls-mini-player');
+ if (!button) return;
+ const hidden = !miniPlayerSupported();
+ if (button.hidden !== hidden) button.hidden = hidden;
+ const label = miniPlayerWindow ? '小窓を閉じる' : '小窓で歌詞を表示';
+ if (button.textContent !== label) button.textContent = label;
+}

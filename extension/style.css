@@ -1642,3 +1642,15 @@ html #ytmls-tools-pane .ytmls-listening-tabs > .ytmls-tool-button.ytmls-tool-but
 .ytmls-listening-count { grid-column: 3; grid-row: 1; font-size: 11px; opacity: .7; white-space: nowrap; }
 #ytmls-tools-pane .ytmls-listening-note { margin: 4px 0; font-size: 11px; opacity: .6; }
 .ytmls-listening-options { margin-bottom: 6px; }
+
+/* 曲の中のフレーズ検索（読むモード, phrase-search.js） */
+#ytmls-phrase-search { display:flex; align-items:center; gap:6px; flex:0 0 auto; margin:6px var(--ytmls-tools-inset, 24px) 0; padding:4px 6px 4px 12px; border-radius:999px; background:rgba(var(--ytmls-ink, 255,255,255), .08); box-shadow:inset 0 0 0 1px rgba(var(--ytmls-ink, 255,255,255), .1); }
+#ytmls-phrase-search[hidden] { display:none; }
+#ytmls-phrase-search input { flex:1 1 auto; min-width:0; border:0; outline:none; background:none; color:inherit; font:inherit; font-size:14px; padding:4px 0; }
+#ytmls-phrase-search input::placeholder { color:rgba(var(--ytmls-ink, 255,255,255), .45); }
+#ytmls-phrase-search .ytmls-phrase-count { flex:0 0 auto; font-size:12px; color:rgba(var(--ytmls-ink, 255,255,255), .6); font-variant-numeric:tabular-nums; }
+#ytmls-phrase-search button { flex:0 0 auto; border:0; border-radius:999px; padding:4px 10px; background:rgba(var(--ytmls-ink, 255,255,255), .1); color:inherit; font:inherit; font-size:12.5px; cursor:pointer; }
+#ytmls-phrase-search button:disabled { opacity:.35; cursor:default; }
+#ytmls-phrase-search button:not(:disabled):hover { background:rgba(var(--ytmls-ink, 255,255,255), .18); }
+#ytmls-list .ytmls-line.ytmls-phrase-hit { text-decoration:underline; text-decoration-color:rgb(var(--ytmls-art-accent, 255 78 106) / .55); text-underline-offset:.18em; text-decoration-thickness:2px; }
+#ytmls-list .ytmls-line.ytmls-phrase-current { text-decoration-color:rgb(var(--ytmls-art-accent, 255 78 106)); opacity:1 !important; filter:none !important; }

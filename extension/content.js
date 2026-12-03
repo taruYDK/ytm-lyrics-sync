@@ -2516,7 +2516,7 @@ function perfProbeFramesText() {
       ? suppliedDraft
       : hasRememberedDraft
         ? STATE.localLyricsDrafts[videoId]
-        : (getLocalLyricsEntry(videoId) || {}).rawLrc || "";
+        : (getLocalLyricsEntry(videoId) || {}).rawLrc || (typeof unsyncedLyricsRows === "function" ? unsyncedLyricsRows().join("\n") : "");
     textarea.addEventListener("input", () => {
       STATE.localLyricsDrafts[videoId] = textarea.value;
     });
@@ -9148,7 +9148,7 @@ function ensurePracticeControls() {
  for(const button of group.querySelectorAll(':scope > button'))button.disabled=!available;
 }
 function practiceTick() {
- reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();if(typeof ensureSleepTimerControl==="function")ensureSleepTimerControl();if(typeof ensureLineLoopControl==="function")ensureLineLoopControl();if(typeof ensureLyricsFinderControl==="function")ensureLyricsFinderControl();if(typeof ensureListeningControl==="function")ensureListeningControl();refreshPracticeFullscreen();
+ reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();if(typeof ensureSleepTimerControl==="function")ensureSleepTimerControl();if(typeof ensureLineLoopControl==="function")ensureLineLoopControl();if(typeof ensureLyricsFinderControl==="function")ensureLyricsFinderControl();if(typeof ensureListeningControl==="function")ensureListeningControl();if(typeof ensureMiniPlayerControl==="function")ensureMiniPlayerControl();if(typeof ensureSyncStarter==="function")ensureSyncStarter();if(typeof ensurePhraseSearch==="function")ensurePhraseSearch();refreshPracticeFullscreen();
 }
 
 // Feature: lyrics-at.js
@@ -9761,7 +9761,7 @@ async function toggleMiniPlayer(force) {
  win.addEventListener('keydown', event => {
   if (event.code === 'Space') { event.preventDefault(); transport('play')(); }
  });
- win.addEventListener('pagehide', () => { if (miniPlayerWindow === win) miniPlayerWindow = null; });
+ win.addEventListener('pagehide', () => { if (miniPlayerWindow === win) miniPlayerWindow = null; if (typeof updateMiniPlayerControl === 'function') updateMiniPlayerControl(); });
  let shown = {};
  const set = (selector, value, prop = 'textContent') => {
   if (shown[selector] === value) return;
@@ -9805,6 +9805,35 @@ async function toggleMiniPlayer(force) {
 
 globalThis.ytmlsSideLyrics = Object.freeze({toggle: toggleSideLyrics, isOpen: sideLyricsOpen});
 globalThis.ytmlsMiniPlayer = Object.freeze({toggle: toggleMiniPlayer, isOpen: () => Boolean(miniPlayerWindow), supported: miniPlayerSupported});
+
+// The mini player from the usual screen too (the Mac-like look has its own toolbar button): ツール →
+// 「小窓で歌詞を表示」. It floats above other windows, so the synced lyrics can be followed while
+// YouTube Music's tab is behind other work. Hidden where the browser has no Document
+// Picture-in-Picture (before Chrome 116).
+function ensureMiniPlayerControl() {
+ const group = lyricsToolsEl?.querySelector('#ytmls-storage-menu');
+ if (!group) return;
+ let button = group.querySelector('#ytmls-mini-player');
+ if (!button) {
+  button = practiceButton(group, '小窓で歌詞を表示', () => {
+   const more = lyricsToolsEl.querySelector('#ytmls-more'); if (more) closeMoreMenu(more);
+   void toggleMiniPlayer().then(updateMiniPlayerControl);
+  });
+  button.id = 'ytmls-mini-player'; button.dataset.icon = 'pip';
+  button.setAttribute('aria-description', 'ほかのウィンドウの手前に、同期歌詞の小さなウィンドウを出します');
+  const sleep = group.querySelector('#ytmls-sleep-timer');
+  if (sleep) sleep.after(button); else group.prepend(button);
+ }
+ updateMiniPlayerControl();
+}
+function updateMiniPlayerControl() {
+ const button = lyricsToolsEl?.querySelector('#ytmls-mini-player');
+ if (!button) return;
+ const hidden = !miniPlayerSupported();
+ if (button.hidden !== hidden) button.hidden = hidden;
+ const label = miniPlayerWindow ? '小窓を閉じる' : '小窓で歌詞を表示';
+ if (button.textContent !== label) button.textContent = label;
+}
 
 // Feature: share-card.js
 // ---------- Lyrics share card (like Apple Music's lyrics sharing) ----------
@@ -11239,6 +11268,162 @@ function ensureListeningControl() {
  // Before 歌詞を共有.
  const share = group.querySelector('#ytmls-share-lyrics');
  if (share) share.before(button);
+}
+
+// Feature: sync-starter.js
+// ---------- 同期なしの歌詞に、その場でタイミングを付ける ----------
+// Only lyrics without times were found (or a plain text was added): a 「タイミングを付ける」 button in
+// the line above the lyrics opens the 同期歌詞作成モード (lyrics-panel.js) with these lines already
+// in, so playing the song and pressing Space on each line makes an LRC kept for this song (and
+// exportable with LRC保存).
+
+function unsyncedLyricsRows() {
+ if (!STATE.enabled || !STATE.hasLyricsResult || STATE.hasSync || !STATE.lines.length) return [];
+ const id = String(getAuthoritativeVideoId() || '');
+ if (!id || (STATE.displayedVideoId && STATE.displayedVideoId !== id)) return [];
+ return STATE.lines.map(line => String(line?.text || '').trim()).filter(Boolean);
+}
+function startSyncFromUnsynced() {
+ const rows = unsyncedLyricsRows();
+ const info = STATE.activeBaseInfo || STATE.activeSearchInfo || getTrackInfo();
+ const videoId = String(info?.videoId || getAuthoritativeVideoId() || '');
+ if (!rows.length || !info || !videoId) return false;
+ const withId = info.videoId ? info : {...info, videoId};
+ STATE.localLyricsDrafts[videoId] = rows.join('\n');
+ renderSyncLyricsAuthoring(withId, rows);
+ return true;
+}
+function ensureSyncStarter() {
+ const bar = panelEl?.querySelector('#ytmls-helpful');
+ if (!bar) return;
+ let button = bar.querySelector('.ytmls-sync-starter');
+ if (!button) {
+  button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'ytmls-tool-button ytmls-sync-starter';
+  button.textContent = '♪ タイミングを付ける';
+  button.setAttribute('aria-description', '曲を再生しながら、各行の歌い始めで Space を押すと同期歌詞（LRC）を作れます');
+  button.addEventListener('click', startSyncFromUnsynced);
+  const status = bar.querySelector('.ytmls-fetch-status');
+  if (status) status.after(button); else bar.prepend(button);
+ }
+ const authoring = typeof lyricsToolsPaneMode !== 'undefined' && lyricsToolsPaneMode === 'sync-author' && lyricsToolsPaneEl && !lyricsToolsPaneEl.hidden;
+ const hidden = authoring || !unsyncedLyricsRows().length;
+ if (button.hidden !== hidden) button.hidden = hidden;
+}
+
+// Feature: phrase-search.js
+// ---------- 曲の中のフレーズ検索（読むモード） ----------
+// In 読むモード a slim box above the lyrics finds a phrase in this song (kana / width / case
+// folded, like 歌詞から曲を探す): the lines that have it are marked, the current one is brought to
+// the middle; Enter / ↓ next, Shift+Enter / ↑ previous, Esc clears. 「ここから再生」 seeks to that
+// line (the row's own click, so the timing offset and the checks for the right song apply).
+
+let phraseSearchHits = [];
+let phraseSearchAt = -1;
+let phraseSearchTrack = '';
+
+function phraseSearchFold(text) {
+ return typeof lyricsFinderFold === 'function'
+  ? lyricsFinderFold(text)
+  : String(text || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+}
+function phraseSearchLineText(line) {
+ if (typeof lyricsFinderLineText === 'function') return lyricsFinderLineText(line);
+ return String(line?.text || '');
+}
+// The indexes of the lines that contain the phrase.
+function phraseSearchFind(lines, query) {
+ const q = phraseSearchFold(query);
+ if (!q) return [];
+ const hits = [];
+ (lines || []).forEach((line, i) => { if (phraseSearchFold(phraseSearchLineText(line)).includes(q)) hits.push(i); });
+ return hits;
+}
+function phraseSearchWanted() {
+ return Boolean(STATE.enabled && !STATE.trackingEnabled && STATE.hasLyricsResult && STATE.lines.length && listEl);
+}
+function clearPhraseSearchMarks() {
+ listEl?.querySelectorAll('.ytmls-phrase-hit, .ytmls-phrase-current').forEach(row => row.classList.remove('ytmls-phrase-hit', 'ytmls-phrase-current'));
+}
+function showPhraseSearchHit(box, scroll = true) {
+ clearPhraseSearchMarks();
+ const count = box.querySelector('.ytmls-phrase-count');
+ const play = box.querySelector('.ytmls-phrase-play');
+ const query = box.querySelector('input').value.trim();
+ for (const i of phraseSearchHits) listEl.children[i]?.classList.add('ytmls-phrase-hit');
+ const index = phraseSearchHits[phraseSearchAt];
+ const row = index == null ? null : listEl.children[index];
+ row?.classList.add('ytmls-phrase-current');
+ count.textContent = !query ? '' : phraseSearchHits.length ? `${phraseSearchAt + 1}/${phraseSearchHits.length}` : '見つかりません';
+ for (const button of box.querySelectorAll('.ytmls-phrase-step')) button.disabled = phraseSearchHits.length < 2;
+ play.disabled = !row || STATE.lines[index]?.time == null || !STATE.hasSync;
+ if (row && scroll) {
+  const top = row.offsetTop - listEl.offsetTop - (listEl.clientHeight - row.offsetHeight) / 2;
+  listEl.scrollTo({top: Math.max(0, top), behavior: 'smooth'});
+ }
+}
+function runPhraseSearch(box) {
+ phraseSearchHits = phraseSearchFind(STATE.lines, box.querySelector('input').value);
+ phraseSearchAt = phraseSearchHits.length ? 0 : -1;
+ showPhraseSearchHit(box);
+}
+function stepPhraseSearch(box, delta) {
+ if (!phraseSearchHits.length) return;
+ phraseSearchAt = (phraseSearchAt + delta + phraseSearchHits.length) % phraseSearchHits.length;
+ showPhraseSearchHit(box);
+}
+function ensurePhraseSearch() {
+ if (!panelEl || !listEl) return;
+ let box = panelEl.querySelector('#ytmls-phrase-search');
+ if (!box) {
+  box = document.createElement('div');
+  box.id = 'ytmls-phrase-search';
+  box.setAttribute('role', 'search');
+  const input = document.createElement('input');
+  input.type = 'search';
+  input.placeholder = 'この曲の歌詞から探す';
+  input.setAttribute('aria-label', 'この曲の歌詞から探す');
+  input.spellcheck = false;
+  const count = document.createElement('span');
+  count.className = 'ytmls-phrase-count';
+  count.setAttribute('role', 'status');
+  const step = (label, text, delta) => {
+   const button = document.createElement('button');
+   button.type = 'button'; button.className = 'ytmls-phrase-step'; button.textContent = text;
+   button.setAttribute('aria-label', label); button.disabled = true;
+   button.addEventListener('click', () => stepPhraseSearch(box, delta));
+   return button;
+  };
+  const play = document.createElement('button');
+  play.type = 'button'; play.className = 'ytmls-phrase-play'; play.textContent = 'ここから再生'; play.disabled = true;
+  play.addEventListener('click', () => {
+   const row = listEl.children[phraseSearchHits[phraseSearchAt]];
+   if (row) row.click();
+  });
+  input.addEventListener('input', () => runPhraseSearch(box));
+  input.addEventListener('keydown', event => {
+   if (event.isComposing) return;
+   if (event.key === 'Enter') { event.preventDefault(); stepPhraseSearch(box, event.shiftKey ? -1 : 1); }
+   else if (event.key === 'ArrowDown') { event.preventDefault(); stepPhraseSearch(box, 1); }
+   else if (event.key === 'ArrowUp') { event.preventDefault(); stepPhraseSearch(box, -1); }
+   else if (event.key === 'Escape' && input.value) { event.preventDefault(); event.stopPropagation(); input.value = ''; runPhraseSearch(box); }
+  });
+  box.append(input, count, step('前の一致', '↑', -1), step('次の一致', '↓', 1), play);
+  listEl.before(box);
+ }
+ const hidden = !phraseSearchWanted();
+ if (box.hidden !== hidden) box.hidden = hidden;
+ const track = String(STATE.lastDisplayedTrackKey || STATE.displayedVideoId || '');
+ const input = box.querySelector('input');
+ if (hidden || track !== phraseSearchTrack) {
+  // Another song (or back to following the song): start over.
+  phraseSearchTrack = track;
+  if (input.value || phraseSearchHits.length) { if (hidden) input.value = ''; phraseSearchHits = []; phraseSearchAt = -1; clearPhraseSearchMarks(); if (input.value) runPhraseSearch(box); else showPhraseSearchHit(box, false); }
+ } else if (phraseSearchHits.length && !listEl.querySelector('.ytmls-phrase-current')) {
+  // The rows were drawn again (readings arrived, size changed): put the marks back.
+  showPhraseSearchHit(box, false);
+ }
 }
 
 // Feature: enhancements.js
