@@ -388,6 +388,9 @@ html.ytmls-am-no-side .ytmls-am-menu { display: grid; }
   transition: opacity .12s, transform .12s;
 }
 .ytmls-am-tip.is-on { opacity: 1; transform: translateX(-50%); }
+/* Beside the pointer (the progress bar's time and lyrics): its left edge at the given place. */
+.ytmls-am-tip.is-beside { transform: translateY(-2px); }
+.ytmls-am-tip.is-beside.is-on { transform: none; }
 /* With a lyrics line after the time (「1:52　君の声が…」): cut short with … when long. */
 .ytmls-am-tip { max-width: min(440px, 70vw); overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .ytmls-am-tip { transition: none; } }

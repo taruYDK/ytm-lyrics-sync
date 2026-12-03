@@ -350,7 +350,9 @@
   // progress bar). One for the page, fixed over everything: the toolbar's capsules clip what sticks
   // out of them, and the fullscreen lyrics cover the page.
   let tipEl = null, tipTimer = 0, tipOwner = null;
-  function showTip(text, x, y, hideAfter = 0, owner = null) {
+  // beside: put it to the right of the pointer (x), clear of the arrow, instead of centred on x;
+  // to the pointer's left when there is no room on the right.
+  function showTip(text, x, y, hideAfter = 0, owner = null, beside = false) {
     tipOwner = owner;
     if (!tipEl || !tipEl.isConnected) {
       tipEl = document.createElement('div');
@@ -359,7 +361,13 @@
       document.body.append(tipEl);
     }
     if (tipEl.textContent !== text) tipEl.textContent = text;
-    const left = `${Math.round(Math.min(innerWidth - 24, Math.max(24, x)))}px`, top = `${Math.round(y)}px`;
+    tipEl.classList.toggle('is-beside', beside);
+    let leftX = Math.min(innerWidth - 24, Math.max(24, x));
+    if (beside) {
+      const width = tipEl.offsetWidth;
+      leftX = x + 16 + width <= innerWidth - 8 ? x + 16 : Math.max(8, x - 8 - width);
+    }
+    const left = `${Math.round(leftX)}px`, top = `${Math.round(y)}px`;
     if (tipEl.style.left !== left) tipEl.style.left = left;
     if (tipEl.style.top !== top) tipEl.style.top = top;
     if (!tipEl.classList.contains('is-on')) tipEl.classList.add('is-on');
@@ -739,7 +747,8 @@
     const rect = ui.progress.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)));
     const lcd = ui.lcd.getBoundingClientRect();
-    showTip(timeWithLyrics(ratio * duration), rect.left + rect.width * ratio, lcd.bottom + 6, hideAfter, ui.progress);
+    // Beside the pointer: under it, the arrow covered the words.
+    showTip(timeWithLyrics(ratio * duration), event.clientX, lcd.bottom + 6, hideAfter, ui.progress, true);
   }
   // 「1:52　君の声が聞こえる気がした」: the time and the line sung then (content.js, lyrics-at.js).
   function timeWithLyrics(seconds) {
