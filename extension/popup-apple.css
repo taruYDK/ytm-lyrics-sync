@@ -144,13 +144,26 @@ input[type=range]:disabled { opacity:.5; cursor:wait; }
 /* Animation switches set aside while 「動きと効果を減らす」 is on (reduce-effects-popup.js). */
 .setting-row.is-overridden .label-block { opacity: .5; transition: opacity .2s; }
 
-/* おすすめの組み合わせ: three cards in a row; the one matching the current settings is filled. */
+/* おすすめの組み合わせ: three cards in a row; the one matching the current settings is marked.
+   They look like the other grouped cards (pages-glass.css, loaded later: --surface with a hairline
+   edge and a soft shadow). The id keeps them ahead of the page-wide button rules there (round
+   pills, --border made transparent), so the edge and the chosen mark stay. */
 .preset-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-top:8px; }
-.preset-grid .preset-card { display:flex; flex-direction:column; gap:4px; align-items:flex-start; text-align:left; padding:10px 12px; border:0; border-radius:12px !important; background:var(--group); color:var(--text); box-shadow:0 0 0 1px var(--border); cursor:pointer; font:inherit; transition:background .2s, box-shadow .2s; }
-.preset-card strong { font-size:13px; font-weight:650; }
-.preset-card span { font-size:11.5px; color:var(--sub); line-height:1.4; }
-.preset-card:hover { background:color-mix(in srgb, var(--accent) 8%, var(--group)); }
-.preset-card[aria-pressed="true"] { background:color-mix(in srgb, var(--accent) 16%, var(--group)); box-shadow:0 0 0 1.5px var(--accent); }
-.preset-card:disabled { opacity:.6; cursor:default; }
-.preset-card:focus-visible { outline:2px solid var(--settings-focus); outline-offset:2px; }
+#settingsPresets .preset-card {
+  display:flex; flex-direction:column; gap:4px; align-items:flex-start; text-align:left; padding:10px 12px;
+  border:0 !important; border-radius:14px !important; color:var(--text); cursor:pointer; font:inherit;
+  background:var(--surface, var(--group)) !important;
+  box-shadow:0 0 0 1px var(--surface-edge, rgb(127 127 127 / .2)), var(--surface-shadow, none) !important;
+  transition:background-color .2s, box-shadow .2s, filter .16s !important;
+}
+#settingsPresets .preset-card strong { font-size:13px; font-weight:650; }
+#settingsPresets .preset-card span { font-size:11.5px; color:var(--sub); line-height:1.4; }
+#settingsPresets .preset-card:not(:disabled):hover { transform:none; background:color-mix(in srgb, var(--accent) 6%, var(--surface, var(--group))) !important; }
+#settingsPresets .preset-card[aria-pressed="true"] {
+  background:color-mix(in srgb, var(--accent) 14%, var(--surface, var(--group))) !important;
+  box-shadow:0 0 0 1.5px var(--accent), var(--surface-shadow, none) !important;
+}
+#settingsPresets .preset-card:disabled { opacity:.6; cursor:default; }
+#settingsPresets .preset-card:focus-visible { outline:2px solid var(--settings-focus); outline-offset:2px; }
 @media (max-width: 520px) { .preset-grid { grid-template-columns:minmax(0, 1fr); } }
+#settings-presets .preset-note { margin:8px 2px 0 !important; padding:0 !important; }
