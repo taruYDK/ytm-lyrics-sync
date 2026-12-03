@@ -6,7 +6,7 @@
 
 **YouTube Musicに、追いかけやすい歌詞と読み仮名を。**
 
-![Version 3.5.0](https://img.shields.io/badge/version-3.5.0-f59e0b?style=flat-square)
+![Version 3.5.1](https://img.shields.io/badge/version-3.5.1-f59e0b?style=flat-square)
 ![Edge / Chrome](https://img.shields.io/badge/browser-Edge%20%2F%20Chrome-3b82f6?style=flat-square)
 ![Manifest V3](https://img.shields.io/badge/extension-Manifest%20V3-8b5cf6?style=flat-square)
 [![MIT License](https://img.shields.io/badge/license-MIT-f59e0b?style=flat-square)](LICENSE)
@@ -17,7 +17,7 @@
 
 YouTube Musicで、再生に合わせて流れる同期歌詞と、漢字のふりがな・英語のカタカナ読みを表示するブラウザー拡張機能です。画面をMac版ミュージックのような見た目にすることもできます。
 
-> **最新版 v3.5.0** — 全画面歌詞がウィンドウの大きさで開くようになり、シャッフル・リピート・次の曲・「今の歌詞に戻る」が付きました。上のバーの再生位置のずれなども直しています。→ [更新内容](docs/releases/v3.5.0.md)
+> **最新版 v3.5.1** — 上のバーの再生位置、全画面歌詞の右端の文字切れ、アルバム・プレイリストの「再生」「シャッフル」の不具合を直した修正版です。→ [更新内容](docs/releases/v3.5.1.md)
 
 ## できること
 
@@ -146,9 +146,9 @@ Mac版ミュージック風の画面で使えます。Windowsは `Ctrl`、Macは
 
 ## 更新内容
 
-**v3.5.0** — 全画面歌詞をウィンドウの大きさで開き、シャッフル・リピート・次の曲・「今の歌詞に戻る」を付けました。上のバーに音量とシーク先の時間を表示し、連続再生で再生位置がずれる問題や、動画が歌詞に重なる問題を直しました。再生画面と全画面歌詞の開閉も軽くしました。
+**v3.5.1** — 曲の始めに上のバーが0:00で止まってから伸びる問題、全画面歌詞で今の行の右端が切れる問題、アルバム・プレイリストの「再生」が効かない・「シャッフル」でメニューが開いたままになる問題を修正しました。
 
-[v3.5.0の更新内容・更新方法](docs/releases/v3.5.0.md) · [これまでの変更履歴](CHANGELOG.md)
+[v3.5.1の更新内容・更新方法](docs/releases/v3.5.1.md) · [これまでの変更履歴](CHANGELOG.md)
 
 ## 開発・不具合報告
 
