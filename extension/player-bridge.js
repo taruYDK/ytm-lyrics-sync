@@ -109,16 +109,36 @@
     // The album / playlist page's red "再生" (the Mac-style screen): plays the list from its first
     // song through the endpoint YouTube Music keeps on the header's own round play button. Pressing
     // that button instead only paused and resumed when the list was the one already playing.
+    // With payload.shuffle, the header's "シャッフル再生" (in its ⋮ menu's data, so the menu is not
+    // opened: pressing a menu item from outside did not take, and the menu stayed open).
     if (message.type === 'play-header') {
       let ok = false;
       try {
         const header = document.querySelector('ytmusic-browse-response:not([hidden]) :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)');
-        const button = header && header.querySelector('ytmusic-play-button-renderer');
-        let data = null;
-        try { data = button && (button.data || (button.__data && button.__data.data)) || null; } catch (_) {}
-        const endpoint = data && data.playNavigationEndpoint;
-        if (endpoint && typeof endpoint === 'object') {
-          dispatch.call(button, new CustomEventCtor('yt-navigate', {bubbles: true, composed: true, detail: {endpoint}}));
+        const dataOf = el => { try { return el && (el.data || (el.__data && el.__data.data)) || null; } catch (_) { return null; } };
+        let target = null, endpoint = null;
+        if (message.payload && message.payload.shuffle) {
+          // A renderer marked with the shuffle icon, or named シャッフル, that carries an endpoint.
+          const textOf = t => t ? (typeof t.simpleText === 'string' ? t.simpleText : Array.isArray(t.runs) ? t.runs.map(r => r && r.text || '').join('') : '') : '';
+          const find = (node, depth) => {
+            if (!node || typeof node !== 'object' || depth > 10) return null;
+            const icon = node.icon && node.icon.iconType;
+            const end = node.navigationEndpoint || node.serviceEndpoint || node.command;
+            if (end && typeof end === 'object' && (icon === 'MUSIC_SHUFFLE' || icon === 'SHUFFLE' || /シャッフル|shuffle/i.test(textOf(node.text)))) return end;
+            for (const key of Object.keys(node)) { const found = find(node[key], depth + 1); if (found) return found; }
+            return null;
+          };
+          for (const el of header ? [header, ...header.querySelectorAll('ytmusic-menu-renderer')] : []) {
+            endpoint = find(dataOf(el), 0);
+            if (endpoint) { target = el; break; }
+          }
+        } else {
+          target = header && header.querySelector('ytmusic-play-button-renderer');
+          const data = dataOf(target);
+          endpoint = data && data.playNavigationEndpoint;
+        }
+        if (target && endpoint && typeof endpoint === 'object') {
+          dispatch.call(target, new CustomEventCtor('yt-navigate', {bubbles: true, composed: true, detail: {endpoint}}));
           ok = true;
         }
       } catch (_) { ok = false; }

@@ -231,3 +231,16 @@ test('red play on an album or playlist plays the list from its start through the
  button.data=null;w.send({type:'play-header',payload:{id:8}});
  assert.deepEqual(w.lastOut(),{type:'play-header-result',payload:{id:8,ok:false}},'no endpoint: the extension presses the round button instead');
 });
+
+test('red shuffle plays the header\'s シャッフル再生 from its menu data, without opening the menu',()=>{
+ const endpoint={watchPlaylistEndpoint:{playlistId:'PLx',params:'shuffle'}};let navigated=null;
+ const menu={data:{items:[{menuNavigationItemRenderer:{text:{runs:[{text:'プレイリストで検索'}]},icon:{iconType:'SEARCH'},navigationEndpoint:{searchEndpoint:{}}}},
+  {menuNavigationItemRenderer:{text:{runs:[{text:'シャッフル再生'}]},icon:{iconType:'MUSIC_SHUFFLE'},navigationEndpoint:endpoint}}]}};
+ const header={data:{title:{runs:[{text:'メドレー2'}]}},querySelector:()=>null,querySelectorAll:sel=>sel==='ytmusic-menu-renderer'?[menu]:[]};
+ const player={getVideoData:()=>({video_id:'a'}),getCurrentTime:()=>1,getDuration:()=>100,getPlayerState:()=>1,querySelector:()=>null};
+ const w=bridgeWorld(player,{querySelector:sel=>sel.includes('ytmusic-responsive-header-renderer')?header:null});
+ w.document.addEventListener('yt-navigate',e=>{navigated=e.detail.endpoint;});
+ w.send({type:'play-header',payload:{id:3,shuffle:true}});
+ assert.deepEqual(navigated,endpoint);
+ assert.deepEqual(w.lastOut(),{type:'play-header-result',payload:{id:3,ok:true}});
+});

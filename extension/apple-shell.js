@@ -1443,7 +1443,7 @@
     return document.querySelector('ytmusic-browse-response:not([hidden]) :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)');
   }
   function menuEntry(pattern) {
-    return [...document.querySelectorAll('ytmusic-menu-popup-renderer :is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer)')]
+    return [...document.querySelectorAll(':is(ytmusic-menu-popup-renderer, tp-yt-iron-dropdown) :is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer, yt-list-item-view-model)')]
       .find(item => item.offsetParent !== null && pattern.test(item.textContent || '')) || null;
   }
   // The red "再生": the list from its first song (player-bridge.js 'play-header'). If the bridge does
@@ -1451,27 +1451,31 @@
   // resumes when its list is already playing, so a pause or resume counts as taken (pressing it a
   // second time only undid the first press, and nothing seemed to happen).
   let albumPlayId = 0;
-  function playAlbum(nativePlay) {
+  function playAlbum(nativePlay, shuffle = false, fallback = () => pressHeaderPlay(nativePlay)) {
     const id = ++albumPlayId;
-    const pressNative = () => pressHeaderPlay(nativePlay);
-    if (!bridge) { pressNative(); return; }
+    if (!bridge) { fallback(); return; }
     let answered = false;
     const before = trackState();
     const stop = bridge.listen(message => {
       if (message?.type !== 'play-header-result' || message.payload?.id !== id) return;
       answered = true; stop();
-      if (!message.payload.ok) { pressNative(); return; }
-      // Sent, but YouTube Music may not have taken it: then the round button after all.
-      setTimeout(() => { if (id === albumPlayId && trackState() === before) pressNative(); }, 1500);
+      if (!message.payload.ok) { fallback(); return; }
+      // Sent, but YouTube Music may not have taken it: then the old way after all.
+      setTimeout(() => { if (id === albumPlayId && trackState() === before) fallback(); }, 1500);
     });
-    bridge.send({type: 'play-header', payload: {id}});
-    setTimeout(() => { if (!answered) { stop(); pressNative(); } }, 400);
+    bridge.send({type: 'play-header', payload: {id, shuffle}});
+    setTimeout(() => { if (!answered) { stop(); fallback(); } }, 400);
   }
   function pressHeaderPlay(nativePlay) {
     const before = trackState(), paused = currentVideo()?.paused;
     press(nativePlay, () => trackState() !== before || currentVideo()?.paused !== paused);
   }
+  // The red "シャッフル": the header's "シャッフル再生" through the bridge (playAlbum); if that cannot
+  // be done, its ⋮ menu is opened and the entry pressed (the old way).
   function shuffleAlbum(header, nativePlay) {
+    playAlbum(nativePlay, true, () => shuffleAlbumByMenu(header, nativePlay));
+  }
+  function shuffleAlbumByMenu(header, nativePlay) {
     const menuButton = header.querySelector('ytmusic-menu-renderer :is(yt-button-shape button, button, tp-yt-paper-icon-button), ytmusic-menu-renderer yt-icon-button');
     const fallback = () => {
       pressHeaderPlay(nativePlay);
@@ -1482,7 +1486,8 @@
     setTimeout(() => {
       const entry = menuEntry(/シャッフル|shuffle/i);
       if (entry) { (entry.querySelector('a, tp-yt-paper-item, #navigation-endpoint') || entry).click(); return; }
-      document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', code: 'Escape', bubbles: true}));
+      // Closed again (a second press on its button; Escape sent to the page did not close it).
+      if (document.querySelector('ytmusic-menu-popup-renderer')?.offsetParent) menuButton.click();
       fallback();
     }, 260);
   }
