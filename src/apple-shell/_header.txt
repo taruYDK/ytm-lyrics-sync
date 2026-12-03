@@ -1,0 +1,5 @@
+// Mac Music-style screen over YouTube Music.
+// YouTube Music's own top bar, side menu and player bar stay where they are (hidden),
+// so the page keeps its layout. Our own sidebar and toolbar are laid over exactly
+// the space they take up, measured from the page. Buttons press YouTube Music's
+// own hidden buttons, so playback keeps working the way YouTube Music expects.
