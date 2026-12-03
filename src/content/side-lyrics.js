@@ -321,7 +321,29 @@ body:not(.show-lyrics) .artist { font-size: clamp(12px, 3.6vw, 15px); margin-top
 @media (max-height: 195px) { .next { display: none; } }
 @media (max-height: 130px) { .time { display: none; } }
 @media (max-width: 300px) { .art { display: none; } .app { grid-template-columns: minmax(0, 1fr); } }
+/* The size switch at the top right (shown under the pointer): 2行 (the line and the next one only,
+   for a corner of the screen while working) ⇔ the usual view. */
+button.size { position: fixed; top: 6px; right: 6px; z-index: 2; width: 26px; height: 26px; background: #0000004d; opacity: 0; transition: opacity .2s; }
+button.size svg { width: 15px; height: 15px; }
+body:hover button.size, button.size:focus-visible { opacity: 1; }
+body.compact .art, body.compact .meta, body.compact .bottom { display: none; }
+body.compact .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 8px 14px; }
+body.compact .info { gap: 2px; }
+body.compact .line { font-size: clamp(15px, 5.4vw, 24px); -webkit-line-clamp: 2; }
+body.compact .next { display: block; font-size: clamp(12px, 3.8vw, 16px); }
+body.compact:not(.show-lyrics) .meta { display: block; }
+body.compact:not(.show-lyrics) .line, body.compact:not(.show-lyrics) .next { display: none; }
+/* In 2行 the play button floats in at the bottom right under the pointer. */
+body.compact .bottom.peek { display: flex; position: fixed; right: 4px; bottom: 2px; opacity: 0; transition: opacity .2s; }
+body.compact .bottom.peek .seek, body.compact .bottom.peek .controls-end { display: none; }
+body.compact:hover .bottom.peek { opacity: 1; }
 `;
+const MINI_PLAYER_SIZES = {usual: [420, 210], compact: [380, 104]};
+let miniPlayerCompact = false;
+const MINI_SIZE_ICONS = {
+ compact: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>',
+ usual: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>',
+};
 function miniPlayerSupported() {
  return typeof window.documentPictureInPicture?.requestWindow === 'function';
 }
@@ -336,7 +358,8 @@ async function toggleMiniPlayer(force) {
  if (miniPlayerWindow) { miniPlayerWindow.focus(); return true; }
  if (!miniPlayerSupported()) return false;
  let win;
- try { win = await window.documentPictureInPicture.requestWindow({width: 420, height: 210}); } catch (_) { return false; }
+ const [width, height] = MINI_PLAYER_SIZES[miniPlayerCompact ? 'compact' : 'usual'];
+ try { win = await window.documentPictureInPicture.requestWindow({width, height}); } catch (_) { return false; }
  miniPlayerWindow = win;
  const doc = win.document;
  doc.title = 'ミニプレーヤー';
@@ -374,6 +397,25 @@ async function toggleMiniPlayer(force) {
   lyricsButton.setAttribute('aria-label', lyricsButton.title);
  });
  lyricsButton.setAttribute('aria-pressed', 'true');
+ // 2行 ⇔ the usual view: the window takes the matching size (the browser may keep the user's own).
+ const sizeButton = doc.createElement('button');
+ sizeButton.type = 'button';
+ sizeButton.className = 'size';
+ const showSize = () => {
+  doc.body.classList.toggle('compact', miniPlayerCompact);
+  doc.querySelector('.bottom').classList.toggle('peek', miniPlayerCompact);
+  sizeButton.innerHTML = MINI_SIZE_ICONS[miniPlayerCompact ? 'usual' : 'compact'];
+  sizeButton.setAttribute('aria-label', miniPlayerCompact ? 'いつもの表示' : '2行だけの小さな表示');
+  sizeButton.title = sizeButton.getAttribute('aria-label');
+ };
+ sizeButton.addEventListener('click', () => {
+  miniPlayerCompact = !miniPlayerCompact;
+  showSize();
+  const [w, h] = MINI_PLAYER_SIZES[miniPlayerCompact ? 'compact' : 'usual'];
+  try { win.resizeTo(w, h); } catch (_) {}
+ });
+ doc.body.append(sizeButton);
+ showSize();
  doc.querySelector('.progress').addEventListener('click', event => {
   const rect = event.currentTarget.getBoundingClientRect();
   const media = getVideoElement(), duration = getAuthoritativeDuration(media), id = getAuthoritativeVideoId();

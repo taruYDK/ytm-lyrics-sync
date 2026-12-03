@@ -167,3 +167,12 @@ input[type=range]:disabled { opacity:.5; cursor:wait; }
 #settingsPresets .preset-card:focus-visible { outline:2px solid var(--settings-focus); outline-offset:2px; }
 @media (max-width: 520px) { .preset-grid { grid-template-columns:minmax(0, 1fr); } }
 #settings-presets .preset-note { margin:8px 2px 0 !important; padding:0 !important; }
+
+/* A setting changed from its standard value: a small accent dot after its name, and on its
+   category in the sidebar (settings-changed.js). */
+.setting-row.is-changed > .label-block > .label::after,
+.setting-row.is-changed > label:first-child::after {
+  content:""; display:inline-block; width:6px; height:6px; margin-left:6px; border-radius:50%; background:var(--accent); vertical-align:middle; transform:translateY(-1px);
+}
+.settings-nav a.has-changes::after { content:""; width:6px; height:6px; margin-left:auto; border-radius:50%; background:var(--accent); flex:0 0 auto; }
+.changed-legend { display:block; margin-top:4px; }
