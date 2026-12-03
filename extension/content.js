@@ -8857,7 +8857,7 @@ async function refreshPracticeExtras() {
  if(prefs.showTranslation&&typeof prepareLyricsTranslation==='function'){
   const prep=await prepareLyricsTranslation(lines);
   if(token!==practiceExtrasGeneration||!practiceCurrent(id,lines)||list!==listEl)return;
-  if(prep.error)showLyricsReadingStatus(prep.error);
+  if(prep.error)showTranslationNotice(prep.error);
   else{
    let failed=false;
    for(let i=0;i<lines.length;i++){
@@ -8869,21 +8869,33 @@ async function refreshPracticeExtras() {
     if(translated&&translated!==text){const el=document.createElement('span');el.className='ytmls-extra ytmls-translation';el.lang='ja';el.textContent=translated;row.append(el);}
    }
    // Usually the language is not downloaded yet: that needs a click (the browser asks for one).
-   if(failed)showLyricsReadingStatus(prep.availability==='available'?'和訳の一部を作れませんでした':'「その他 → 和訳を表示」をもう一度押すと、翻訳の準備（言語データのダウンロード）を始めます');
+   if(failed)showTranslationNotice(prep.availability==='available'?'和訳の一部を作れませんでした':'「その他 → 和訳を表示」をもう一度押すと、翻訳の準備（言語データのダウンロード）を始めます');
   }
  }
  practiceFullSignature='';scheduleTrackingRealignment();
 }
 // From a click (the browser lets a page download a translation language only then): checks the
 // lyrics' language and gets its translator ready, then shows the translations.
+// A translation notice above the lyrics goes away by itself after a few seconds (unless it is a
+// progress line that the next one replaces). It is not cleared if something else was said since.
+let translationNoticeTimer=0;
+function showTranslationNotice(text,keep=false) {
+ showLyricsReadingStatus(text);
+ clearTimeout(translationNoticeTimer);
+ if(keep)return;
+ translationNoticeTimer=setTimeout(()=>{
+  const status=lyricsToolsEl?.querySelector('#ytmls-reading-status');
+  if(status&&status.textContent===text)showLyricsReadingStatus('');
+ },5000);
+}
 async function startLyricsTranslationFromClick(lines,paneReport=null) {
  if(typeof prepareLyricsTranslation!=='function')return;
  // Said above the lyrics, and in the display settings pane when it is the one open.
- const report=text=>{showLyricsReadingStatus(text);paneReport?.(text);};
+ const report=(text,keep=false)=>{showTranslationNotice(text,keep);paneReport?.(text);};
  const prep=await prepareLyricsTranslation(lines);
  if(prep.error){report(prep.error);return;}
  const downloading=prep.availability!=='available';
- if(downloading){report('和訳の準備をしています（初回は言語データのダウンロードに少し時間がかかります）…');lyricsTranslationProgress=loaded=>report(`和訳の言語データをダウンロード中… ${Math.round(loaded*100)}%`);}
+ if(downloading){report('和訳の準備をしています（初回は言語データのダウンロードに少し時間がかかります）…',true);lyricsTranslationProgress=loaded=>report(`和訳の言語データをダウンロード中… ${Math.round(loaded*100)}%`,true);}
  try{await lyricsTranslator(prep.source);}catch(_){report('和訳の準備ができませんでした。もう一度お試しください');return;}
  finally{lyricsTranslationProgress=null;}
  if(downloading)report('和訳の準備ができました');
