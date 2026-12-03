@@ -11567,9 +11567,13 @@ function placeLineActions(row) {
  if (index < 0 || !line || !STATE.enabled || !lineActionsEl) { hideLineActions(); return; }
  lineActionsRow = row;
  const synced = Boolean(STATE.hasSync && Number.isFinite(line.time));
+ const loopHidden = !synced || typeof startLineLoop !== 'function';
+ const shareHidden = typeof openShareCard !== 'function' || !String(line.text || '').trim();
+ // Nothing to offer on this line (an empty line of lyrics without times): no empty pill.
+ if (!synced && shareHidden) { hideLineActions(); return; }
  lineActionsEl.querySelector('[data-action="play"]').hidden = !synced;
- lineActionsEl.querySelector('[data-action="loop"]').hidden = !synced || typeof startLineLoop !== 'function';
- lineActionsEl.querySelector('[data-action="share"]').hidden = typeof openShareCard !== 'function' || !String(line.text || '').trim();
+ lineActionsEl.querySelector('[data-action="loop"]').hidden = loopHidden;
+ lineActionsEl.querySelector('[data-action="share"]').hidden = shareHidden;
  const list = listEl.getBoundingClientRect(), rect = row.getBoundingClientRect();
  // Only while the row is in view; at its right end, in the middle of its first line of text.
  if (rect.bottom < list.top + 8 || rect.top > list.bottom - 8) { hideLineActions(); return; }
