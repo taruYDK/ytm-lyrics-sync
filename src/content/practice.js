@@ -382,7 +382,8 @@ function syncPracticeFullscreenTracking() {
  }
  if(tracking&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
   const rect=list.getBoundingClientRect(),lineRect=row.getBoundingClientRect();
-  const top=Math.max(0,list.scrollTop+lineRect.top-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||42)/100);
+  const lineTop=lineRect.top-(typeof lyricsRowWaveOffset==='function'?lyricsRowWaveOffset(row):0);
+  const top=Math.max(0,list.scrollTop+lineTop-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||42)/100);
   const smooth=changed&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight');
   cancelAnimationFrame(box.scrollFrame||0);box.scrollFrame=0;
   delete box.dataset.browsing;

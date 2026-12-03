@@ -67,6 +67,17 @@
     }
   }
 
+  // How far a row is drawn from its place by a wave still running (0 when none): the centring is
+  // measured from where the row really is, not where it is seen gliding (that put the current line
+  // off the centre: a realignment during a wave scrolled by the glide's offset too).
+  function lyricsRowWaveOffset(row) {
+    if (!row?.getAnimations || !row.getAnimations().some(anim => anim.id === "ytmls-wave")) return 0;
+    const value = String(getComputedStyle(row).translate || "");
+    const parts = value.split(/\s+/);
+    const y = parseFloat(parts[1] ?? "0");
+    return Number.isFinite(y) ? y : 0;
+  }
+
   let lyricScrollFrame = 0;
   function cancelLyricsFollowScroll() {
     if (lyricScrollFrame) cancelAnimationFrame(lyricScrollFrame);
@@ -83,7 +94,8 @@
     const listRect = scroller.getBoundingClientRect();
     const lineRect = lineEl.getBoundingClientRect();
     const start = scroller.scrollTop;
-    const desired = Math.max(0, start + lineRect.top - listRect.top + lineRect.height / 2 - focusHeight);
+    const lineTop = lineRect.top - lyricsRowWaveOffset(lineEl);
+    const desired = Math.max(0, start + lineTop - listRect.top + lineRect.height / 2 - focusHeight);
     const tail = Math.max(0, height - focusHeight - 180) + "px";
     if (scroller.style.getPropertyValue("--ytmls-trailing-space") !== tail) {
       scroller.style.setProperty("--ytmls-trailing-space", tail);
