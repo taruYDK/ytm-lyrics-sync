@@ -24,15 +24,23 @@ test('tracking: configurable focus and original start position',()=>{
   c.scrollCurrentLineIntoView(line,'auto'); assert.equal(scrolls.at(-1).top,0);
 });
 
-test('tracking animation bounces slightly, settles on the line, cancels for manual input and honors reduced motion',()=>{
+test('tracking animation: the wave (list at its place at once, rows glide), short ease without motion, cancels for manual input and honors reduced motion',()=>{
   const h=tracking();
-  h.c.scrollCurrentLineIntoView(h.line);assert.equal(h.scrolls.length,0);
-  h.setNow(200);h.frames.shift()(200);
-  assert(h.scrolls.at(-1).top>240);
-  h.setNow(350);h.frames.shift()(350);
-  assert(h.scrolls.at(-1).top>310,'overshoots past the target');
-  h.setNow(700);h.frames.shift()(700);
-  assert.equal(h.scrolls.at(-1).top,310);assert.equal(h.scrolls.at(-1).left,0);assert.equal(h.frames.length,0);
+  // Motion on: the list goes to the line at once; the rows' own staggered glide (with its small
+  // overshoot) is the browser's animation of each row (waveLyricsScroll), not frames here.
+  h.c.scrollCurrentLineIntoView(h.line);
+  assert.equal(h.scrolls.length,1);assert.equal(h.scrolls.at(-1).top,310);assert.equal(h.scrolls.at(-1).left,0);assert.equal(h.frames.length,0);
+  const rows=[];
+  h.c.Element=class{};h.c.Element.prototype.animate=()=>{};
+  h.list.getBoundingClientRect=()=>({top:0,bottom:500});
+  h.list.children=[0,1,2].map(i=>({getBoundingClientRect:()=>({top:i*100,bottom:i*100+40}),getAnimations:()=>[],animate(keys,timing){rows.push({keys,timing});return {};}}));
+  const plainScrollTo=h.list.scrollTo;
+  h.list.scrollTo=arg=>{h.scrolls.push(arg);h.list.scrollTop=arg.top;};h.list.scrollTop=100;
+  h.c.waveLyricsScroll(h.list,310,500);
+  h.list.scrollTo=plainScrollTo;h.list.scrollTop=100;
+  assert.deepEqual(rows.map(r=>r.timing.delay),[0,32,64],'each row a little after the one above');
+  assert.equal(rows[0].keys[0].translate,'0 210px','starting from where it was');
+  h.list.children=[h.line];
   h.c.document.documentElement.classList.contains=name=>name==='ytmls-extra-motion-disabled';
   h.c.scrollCurrentLineIntoView(h.line);h.setNow(1000);h.frames.shift()(1000);assert.equal(h.scrolls.at(-1).top,310);
   h.c.document.documentElement.classList.contains=()=>false;
