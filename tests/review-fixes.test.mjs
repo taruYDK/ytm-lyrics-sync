@@ -166,3 +166,33 @@ test('translation through the bridge: a quick check first, 3 minutes at most to 
   assert.match(src, /op === 'prepare' \? 180000 : 30000/);
   assert.match(src, /lyricsTranslationViaBridge\('availability', \{source\}\)\n\s+\.then\(\(\) => lyricsTranslationViaBridge\('prepare'/);
 });
+
+test('YouTube Music calls: next/browse only, no redirects, at most 8 MiB read', async () => {
+  const src = read('src/content/native-lyrics.js');
+  assert.match(src, /new Set\(\['next', 'browse'\]\)/);
+  assert.match(src, /redirect: 'error'/);
+  const c = vm.createContext({TextDecoder, JSON, Uint8Array, Number, SyntaxError, Set, Error,
+    fetch: async () => ({ok: true, status: 200, headers: {get: () => String(9 * 1024 * 1024)}, body: null, json: async () => ({})})});
+  vm.runInContext(src.slice(src.indexOf('  const YTM_INTERNAL_ENDPOINTS'), src.indexOf('  async function fetchFromYouTubeMusic')), c);
+  await assert.rejects(() => c.ytmInternalPost('player', 'X', '1', {}), /blocked endpoint/);
+  const response = await c.ytmInternalPost('next', 'X', '1', {});
+  await assert.rejects(() => response.json(), /too large/);
+});
+
+test('backup restore: limits on lines, edits and tracks; the skipped ones are named', () => {
+  const c = vm.createContext({globalThis: {}});
+  c.globalThis = c;
+  vm.runInContext(read('extension/backup-validation.js'), c);
+  const V = c.YTMLSBackupValidation;
+  const lines = n => Array.from({length: n}, (_, i) => ({time: i, end: null, text: 'a'}));
+  V.local({ytmlsPinnedLyricsV200: {v: {candidateId: 'c', result: {lines: lines(10)}}}});
+  assert.throws(() => V.local({ytmlsPinnedLyricsV200: {v: {candidateId: 'c', result: {lines: lines(10001)}}}}));
+  assert.match(read('extension/backup.js'), /recovered\.skipped\.slice\(0, 5\)/);
+});
+
+test('privacy: listening history, what is not backed up, and the notice', () => {
+  const doc = read('docs/PRIVACY.md');
+  for (const word of ['聴いた記録', '400日', 'バックアップには含めません', 'alwaysFetchMetadata', 'Lrclib-Client', '200MB', 'Better Lyrics をOFFにすると']) assert.ok(doc.includes(word), word);
+  assert.match(read('src/content/listening-history.js'), /function noteListeningStarted\(\)/);
+  assert.match(read('extension/popup.js'), /STORAGE_WARN_BYTES = 200 \* 1024 \* 1024/);
+});

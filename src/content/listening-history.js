@@ -44,10 +44,24 @@ function listeningTick() {
  // Lyrics shown for this song at some point of this play (the panel, fullscreen or mini player).
  if (STATE.hasLyricsResult && STATE.lines?.length && String(STATE.displayedVideoId || '') === playing.id) listeningSession.lyrics = true;
  const needed = Number.isFinite(playing.duration) && playing.duration > 0 ? Math.min(30, playing.duration / 2) : 30;
- if (!listeningSession.counted && listeningSession.heard >= needed) { listeningSession.counted = true; entry[0] += 1; listeningSession.lyricsCounted = false; }
+ if (!listeningSession.counted && listeningSession.heard >= needed) { listeningSession.counted = true; entry[0] += 1; listeningSession.lyricsCounted = false; noteListeningStarted(); }
  if (listeningSession.counted && listeningSession.lyrics && !listeningSession.lyricsCounted) { listeningSession.lyricsCounted = true; entry[2] = (entry[2] || 0) + 1; }
  if (playing.title) listeningPending.songs[playing.id] = {t: playing.title, a: playing.artist, last: now};
  if (now - listeningLastFlush > 30000) void flushListening();
+}
+// The first time a play is recorded, say so once (where the record is and how to stop it).
+const LISTENING_NOTICE_KEY = 'ytmlsListeningNoticeShown';
+let listeningNoticeChecked = false;
+function noteListeningStarted() {
+ if (listeningNoticeChecked) return;
+ listeningNoticeChecked = true;
+ try {
+  chrome.storage.local.get({[LISTENING_NOTICE_KEY]: false}, data => {
+   if (chrome.runtime.lastError || data?.[LISTENING_NOTICE_KEY]) return;
+   chrome.storage.local.set({[LISTENING_NOTICE_KEY]: true});
+   if (typeof showTranslationNotice === 'function') showTranslationNotice('聴いた曲をこのパソコンの中だけに記録しています（送信しません）。その他 → ツール → 聴いた記録 で見る・止める・消すことができます');
+  });
+ } catch (_) {}
 }
 // Adds what was counted here to what is stored (another tab may have written meanwhile).
 function flushListening() {

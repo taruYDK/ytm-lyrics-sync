@@ -40,6 +40,40 @@
   // Clients YouTube Music accepts for the track page (next) and the timed-lyrics page (browse).
   const YTM_LYRICS_CLIENTS = {next: ['WEB_REMIX', '1.20240101.01.00'], browse: ['ANDROID_MUSIC', '7.21.50']};
 
+  // YouTube Music's own read-only lyrics calls, the only ones made from the page: next (the track
+  // page, for the lyrics id) and browse (the lyrics). No cookies or sign-in, no redirects, and at
+  // most 8 MiB of answer read (as the background does for the providers).
+  const YTM_INTERNAL_ENDPOINTS = new Set(['next', 'browse']);
+  const YTM_INTERNAL_MAX_BYTES = 8 * 1024 * 1024;
+  async function ytmInternalPost(endpoint, clientName, clientVersion, payload, signal) {
+    if (!YTM_INTERNAL_ENDPOINTS.has(endpoint)) throw new Error('blocked endpoint');
+    const response = await fetch('https://music.youtube.com/youtubei/v1/' + endpoint + '?prettyPrint=false', {
+      method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error', signal,
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({context: {client: {clientName, clientVersion, hl: 'ja', gl: 'JP'}}, ...payload}),
+    });
+    return {ok: response.ok, status: response.status, json: () => readLimitedJson(response)};
+  }
+  async function readLimitedJson(response) {
+    const declared = Number(response.headers?.get?.('Content-Length'));
+    if (Number.isFinite(declared) && declared > YTM_INTERNAL_MAX_BYTES) throw new SyntaxError('too large');
+    if (!response.body?.getReader) return response.json();
+    const reader = response.body.getReader();
+    const chunks = [];
+    let size = 0;
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > YTM_INTERNAL_MAX_BYTES) { try { await reader.cancel(); } catch (_) {} throw new SyntaxError('too large'); }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(size);
+    let at = 0;
+    for (const chunk of chunks) { bytes.set(chunk, at); at += chunk.byteLength; }
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
   async function fetchFromYouTubeMusic(info, duration, trackKey) {
     if (!/^[A-Za-z0-9_-]{11}$/.test(info.videoId || '') || !trackKeyWanted(trackKey)) return null;
     const current = () => trackKeyWanted(trackKey) && STATE.enabled !== false && STATE.providerEnabled.youtubeMusic !== false;
@@ -49,11 +83,7 @@
       const controller = new AbortController();
       const timer = setTimeout(()=>controller.abort(),5000);
       try {
-        const response = await fetch('https://music.youtube.com/youtubei/v1/' + endpoint + '?prettyPrint=false', {
-          method:'POST',credentials:'omit',cache:'no-store',signal:controller.signal,
-          headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({context:{client:{clientName,clientVersion,hl:'ja',gl:'JP'}},...payload}),
-        });
+        const response = await ytmInternalPost(endpoint, clientName, clientVersion, payload, controller.signal);
         if (!response.ok) {
           if (current()) report(endpoint, 'request-failed', response.status);
           return null;
@@ -90,13 +120,14 @@
   async function testYouTubeMusicLyrics() {
     const videoId = String(getAuthoritativeVideoId() || '');
     if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return {state: 'nosong'};
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
-    const post = (endpoint, [clientName, clientVersion], payload) => fetch('https://music.youtube.com/youtubei/v1/' + endpoint + '?prettyPrint=false', {
-      method: 'POST', credentials: 'omit', cache: 'no-store', signal: controller.signal,
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({context: {client: {clientName, clientVersion, hl: 'ja', gl: 'JP'}}, ...payload}),
-    });
+    // Its own time limit for each of the two calls (one slow call does not eat the other's time).
+    let timer = 0, controller = null;
+    const post = (endpoint, [clientName, clientVersion], payload) => {
+      clearTimeout(timer);
+      controller = new AbortController();
+      timer = setTimeout(() => controller.abort(), 8000);
+      return ytmInternalPost(endpoint, clientName, clientVersion, payload, controller.signal);
+    };
     try {
       const next = await post('next', YTM_LYRICS_CLIENTS.next, {videoId});
       if (!next.ok) return {state: 'error', status: next.status};

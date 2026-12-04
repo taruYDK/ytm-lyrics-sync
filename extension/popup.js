@@ -259,14 +259,21 @@ wordTrackingStyleSelect.addEventListener("change", () => chrome.storage.sync.set
 wordGlowToggle.addEventListener("change", () => chrome.storage.sync.set({ wordGlow: wordGlowToggle.checked }));
 prefetchNextLyricsToggle.addEventListener("change", () => chrome.storage.sync.set({ prefetchNextLyrics: prefetchNextLyricsToggle.checked }));
 
+const STORAGE_WARN_BYTES = 200 * 1024 * 1024;
 const userDataKeys = ["ytmlsTrackTimingOffsetsV174", "ytmlsManualSearchOverridesV190", "ytmlsLyricsEditsV199", "ytmlsPinnedLyricsV200", "ytmlsLocalLyricsV200", "ytmlsManualReadingsV256", "ytmlsTrackDisplayV280", "ytmlsBookmarksV310"];
 chrome.storage.local.get(userDataKeys, data => {
   const summary = document.getElementById("savedDataSummary");
   if (chrome.runtime.lastError) { summary.textContent = "保存件数を取得できませんでした。"; return; }
   const ids = new Set(userDataKeys.flatMap(key => Object.keys(data[key] || {})));
-  chrome.storage.local.getBytesInUse(userDataKeys, bytes => {
-    summary.textContent = chrome.runtime.lastError ? `保存済み ${ids.size}曲（使用量取得失敗）`
-      : `保存済み ${ids.size}曲 / ${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  // Saved lyrics are never deleted by count (unlimitedStorage), so a large total is pointed out:
+  // the backup page lists the songs and can delete them.
+  chrome.storage.local.getBytesInUse(null, total => {
+    chrome.storage.local.getBytesInUse(userDataKeys, bytes => {
+      if (chrome.runtime.lastError) { summary.textContent = `保存済み ${ids.size}曲（使用量取得失敗）`; return; }
+      const mb = value => (value / 1024 / 1024).toFixed(value >= 10 * 1024 * 1024 ? 0 : 2);
+      summary.textContent = `保存済み ${ids.size}曲 / ${mb(bytes)} MB（キャッシュ・聴いた記録を含む全体 ${mb(total || bytes)} MB）`;
+      if ((total || 0) > STORAGE_WARN_BYTES) summary.textContent += `。保存データが${mb(STORAGE_WARN_BYTES)} MBを超えています。不要な曲は「バックアップと保存データ」から削除できます。`;
+    });
   });
 });
 document.getElementById("extensionVersion").textContent = `v${chrome.runtime.getManifest().version_name || chrome.runtime.getManifest().version}`;

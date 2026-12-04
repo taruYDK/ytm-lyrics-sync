@@ -169,7 +169,9 @@ importFile.addEventListener("change", async () => {
     const syncData = selectKeys(backup.sync, SYNC_KEYS);
     const recovered = YTMLSBackupValidation.recoverLocal(selectKeys(backup.local, LOCAL_KEYS));
     const localData = recovered.data;
-    const warning = recovered.skipped.length ? `不正な保存データ${recovered.skipped.length}件を除外します。既存の曲データは保持します。\n` : "";
+    // Which ones (the first few), so the user can tell what was left out.
+    const skippedNames = recovered.skipped.slice(0, 5).join("、") + (recovered.skipped.length > 5 ? " ほか" : "");
+    const warning = recovered.skipped.length ? `不正な保存データ${recovered.skipped.length}件を除外します（${skippedNames}）。既存の曲データは保持します。\n` : "";
     YTMLSBackupValidation.sync(syncData);
     YTMLSBackupValidation.local(localData);
     if (!Object.keys(syncData).length && !Object.keys(localData).length) {
