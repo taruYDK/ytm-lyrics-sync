@@ -5,28 +5,30 @@
   const SONG = {title: 'Shape of You', artist: 'Ed Sheeran', duration: 233};
   const q = encodeURIComponent;
   const PROBES = [
-    {label: 'Better Lyrics', url: `https://lyrics-api.boidu.dev/getLyrics?s=${q(SONG.title)}&a=${q(SONG.artist)}&d=${SONG.duration}`,
+    {key: 'betterLyrics', label: 'Better Lyrics', url: `https://lyrics-api.boidu.dev/getLyrics?s=${q(SONG.title)}&a=${q(SONG.artist)}&d=${SONG.duration}`,
       found: data => typeof data?.ttml === 'string' && data.ttml.includes('<p')},
-    {label: 'Better Lyrics（統合API）', url: `https://lyrics.api.dacubeking.com/lyrics?song=${q(SONG.title)}&artist=${q(SONG.artist)}&duration=${SONG.duration}`,
+    {key: 'betterLyrics', label: 'Better Lyrics（統合API）', url: `https://lyrics.api.dacubeking.com/lyrics?song=${q(SONG.title)}&artist=${q(SONG.artist)}&duration=${SONG.duration}`,
       found: data => Boolean(data && ['musixmatchWordByWordLyrics','musixmatchSyncedLyrics','lrclibSyncedLyrics','goLyricsApiTtml','lyrics'].some(key => typeof data[key] === 'string' && data[key].trim()))},
-    {label: 'LRCLIB', url: `https://lrclib.net/api/get?track_name=${q(SONG.title)}&artist_name=${q(SONG.artist)}&duration=${SONG.duration}`,
+    {key: 'lrclib', label: 'LRCLIB', url: `https://lrclib.net/api/get?track_name=${q(SONG.title)}&artist_name=${q(SONG.artist)}&duration=${SONG.duration}`,
       found: data => typeof data?.syncedLyrics === 'string' && data.syncedLyrics.trim() !== ''},
-    {label: 'Unison', url: `https://unison.boidu.dev/lyrics?song=${q(SONG.title)}&artist=${q(SONG.artist)}&duration=${SONG.duration}`,
+    {key: 'unison', label: 'Unison', url: `https://unison.boidu.dev/lyrics?song=${q(SONG.title)}&artist=${q(SONG.artist)}&duration=${SONG.duration}`,
       found: data => typeof (data?.data?.lyrics ?? data?.lyrics) === 'string' && (data.data?.lyrics ?? data.lyrics).trim() !== ''},
-    {label: 'BiniLyrics', url: `https://lrc.red/api/v1?track=${q(SONG.title)}&artist=${q(SONG.artist)}&duration=${SONG.duration}`,
+    {key: 'binilyrics', label: 'BiniLyrics', url: `https://lrc.red/api/v1?track=${q(SONG.title)}&artist=${q(SONG.artist)}&duration=${SONG.duration}`,
       found: data => Array.isArray(data?.results) && data.results.length > 0},
-    {label: 'Karalyr', url: `https://www.karalyr.com/api/get?track_name=${q(SONG.title)}&artist_name=${q(SONG.artist)}&duration=${SONG.duration}`,
+    {key: 'karalyr', label: 'Karalyr', url: `https://www.karalyr.com/api/get?track_name=${q(SONG.title)}&artist_name=${q(SONG.artist)}&duration=${SONG.duration}`,
       found: data => typeof data?.syncedLyrics === 'string' && data.syncedLyrics.trim() !== ''},
   ];
   const LABELS = {
     found: '歌詞あり', notfound: '応答あり・見つからず', offline: '接続できません', error: 'エラー',
+    slow: '応答が遅い（12秒以上）', disabled: '無効にしています（テストしません）',
     testing: '確認中…', nosong: '曲を再生するとテストできます', notab: 'YouTube Musicを開いてください',
     reload: 'YouTube Musicのページを再読み込みしてください',
   };
 
   // Classifies one background fetch result.
-  function classify(response, probe) {
-    if (!response || response.status === 0) return {state: 'offline'};
+  // A request that ran into the 12-second limit is "slow", not "offline" (the service may be up).
+  function classify(response, probe, ms = 0) {
+    if (!response || response.status === 0) return {state: ms >= 11500 ? 'slow' : 'offline'};
     if (response.status === 404) return {state: 'notfound'};
     if (!response.ok) return {state: 'error', status: response.status};
     return {state: probe.found(response.data) ? 'found' : 'notfound'};
@@ -36,7 +38,8 @@
     const started = performance.now();
     let response = null;
     try { response = await chrome.runtime.sendMessage({type: 'YTMLS_FETCH', url: probe.url, responseType: 'json', timeoutMs: 12000}); } catch (_) {}
-    return {...classify(response, probe), ms: Math.round(performance.now() - started)};
+    const ms = Math.round(performance.now() - started);
+    return {...classify(response, probe, ms), ms};
   }
 
   // Asks the YouTube Music tab that is playing (or in front) first, then the others.
@@ -79,14 +82,22 @@
   const button = document.getElementById('providerTestButton');
   const list = document.getElementById('providerTestResults');
   if (!button || !list) return;
+  // The providers turned off in the settings are shown as such and not asked.
+  const enabledProviders = () => new Promise(resolve => {
+    try { chrome.storage.sync.get({providerEnabled: {}}, data => resolve((chrome.runtime.lastError ? null : data?.providerEnabled) || {})); }
+    catch (_) { resolve({}); }
+  });
   button.addEventListener('click', async () => {
     button.disabled = true;
-    const rows = [{label: 'YouTube Music（再生中の曲）', result: {state: 'testing'}}, ...PROBES.map(probe => ({label: probe.label, result: {state: 'testing'}}))];
+    const enabled = await enabledProviders();
+    const on = key => enabled[key] !== false;
+    const rows = [{label: 'YouTube Music（再生中の曲）', result: {state: on('youtubeMusic') ? 'testing' : 'disabled'}},
+      ...PROBES.map(probe => ({label: probe.label, result: {state: on(probe.key) ? 'testing' : 'disabled'}}))];
     render(list, rows);
     const update = (index, result) => { rows[index].result = result; render(list, rows); };
     await Promise.all([
-      runYouTubeMusicProbe().then(result => update(0, result)),
-      ...PROBES.map((probe, index) => runProbe(probe).then(result => update(index + 1, result))),
+      on('youtubeMusic') ? runYouTubeMusicProbe().then(result => update(0, result)) : null,
+      ...PROBES.map((probe, index) => (on(probe.key) ? runProbe(probe).then(result => update(index + 1, result)) : null)),
     ]);
     button.disabled = false;
   });

@@ -157,7 +157,17 @@
       if (now - sideGoneSince < 700) { layout.side = lastSide; setTimeout(queueRefresh, 120); }
     } else sideGoneSince = 0;
     lastSide = layout.side;
-    build();
+    // YouTube Music's own bars are hidden only once ours are really there: a build that failed
+    // (or left half a shell) gives the page back to YouTube Music, and is tried again later.
+    try { build(); } catch (error) {
+      toolbarError = `build: ${String(error?.message || error).slice(0, 80)}`;
+      shell?.remove(); shell = null;
+    }
+    if (!shell?.isConnected || !ui.play?.isConnected) {
+      if (shell && !shell.isConnected) shell = null;
+      root.classList.remove('ytmls-am');
+      return;
+    }
     // The sidebar is shown only over the page now, so YouTube Music's own side menu is kept narrow:
     // its column is then a small margin instead of a wide empty strip on the left of every page.
     root.classList.toggle('ytmls-am-autohide', options.autohide);

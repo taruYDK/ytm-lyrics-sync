@@ -4063,6 +4063,7 @@ function perfProbeFramesText() {
   function renderLines(options = {}) {
     STATE.pendingInitialHighlight = STATE.hasSync;
     if (!listEl) return;
+    if (listEl.dataset) delete listEl.dataset.highlightRows; // new rows: the next highlight goes over all of them
 
     const resetScroll = Boolean(options.resetScroll);
     if (resetScroll) {
@@ -4071,7 +4072,9 @@ function perfProbeFramesText() {
 
     const motionTrack = String(STATE.lastDisplayedTrackKey || STATE.displayedVideoId || '');
     const motionAllowed = !document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight') && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-    if (motionAllowed && motionTrack && lyricsMotionTrack && motionTrack !== lyricsMotionTrack && listEl.querySelector('.ytmls-line')) {
+    // The fading copy of the old lyrics only for a list of ordinary size (a clone of hundreds of
+    // word-synced rows costs more than the fade is worth).
+    if (motionAllowed && motionTrack && lyricsMotionTrack && motionTrack !== lyricsMotionTrack && listEl.querySelector('.ytmls-line') && listEl.children.length <= 150) {
       const rect = listEl.getBoundingClientRect();
       if (rect.width && rect.height) {
         const ghost = listEl.cloneNode(true);
@@ -4159,7 +4162,9 @@ function perfProbeFramesText() {
       }
 
       if (line.time != null) {
-        div.tabIndex = 0;
+        // One row is in the Tab order (the current line once there is one); the arrow keys move
+        // between rows (bindScrollInteraction), so the lyrics are one Tab stop, not a hundred.
+        div.tabIndex = listEl.querySelector?.('.ytmls-line[tabindex="0"]') ? -1 : 0;
         div.setAttribute('role', 'button');
         div.setAttribute('aria-label', (line.text || editableLineText(line) || '間奏') + '：この位置へ移動');
         div.addEventListener('keydown', event => {
@@ -6229,6 +6234,22 @@ function perfProbeFramesText() {
   // v1.9.8: 同名別アーティストを採用していた旧キャッシュを引き継がない。
   const LYRICS_CACHE_STORAGE_KEY = "ytmlsLyricsCacheV232";
   const LYRICS_CACHE_MAX_ENTRIES = 150;
+  // And about 5 MB in all (word-synced lyrics are large): the oldest go first.
+  const LYRICS_CACHE_MAX_CHARS = 5 * 1024 * 1024;
+  function trimLyricsCache() {
+    while (STATE.lyricsCache.size > LYRICS_CACHE_MAX_ENTRIES) STATE.lyricsCache.delete(STATE.lyricsCache.keys().next().value);
+    let total = 0;
+    const sizes = [];
+    for (const [key, value] of STATE.lyricsCache) {
+      let size = 0;
+      try { size = JSON.stringify(value).length; } catch (_) { size = LYRICS_CACHE_MAX_CHARS; }
+      sizes.push([key, size]); total += size;
+    }
+    for (const [key, size] of sizes) {
+      if (total <= LYRICS_CACHE_MAX_CHARS || STATE.lyricsCache.size <= 1) break;
+      STATE.lyricsCache.delete(key); total -= size;
+    }
+  }
   const MANUAL_SEARCH_STORAGE_KEY = "ytmlsManualSearchOverridesV190";
   const LYRICS_EDITS_STORAGE_KEY = "ytmlsLyricsEditsV199";
   // 固定・ローカル歌詞はユーザーデータなので、キャッシュのように件数で自動削除しない。
@@ -6544,6 +6565,8 @@ function perfProbeFramesText() {
         for (const [k, v] of Object.entries(stored)) {
           if (v && Array.isArray(v.lines) && v.lines.length) STATE.lyricsCache.set(k, v);
         }
+        // The same limits as when adding (a cache written by an older version could be bigger).
+        trimLyricsCache();
       });
     } catch (_) {
       // ストレージ利用不可時は無視。キャッシュ無しで通常通り検索する。
@@ -6602,10 +6625,7 @@ function perfProbeFramesText() {
       ...(title ? { title } : {}),
       ...(artist ? { artist } : {}),
     });
-    while (STATE.lyricsCache.size > LYRICS_CACHE_MAX_ENTRIES) {
-      const oldestKey = STATE.lyricsCache.keys().next().value;
-      STATE.lyricsCache.delete(oldestKey);
-    }
+    trimLyricsCache();
     saveLyricsCacheToStorage();
   }
 
@@ -7962,12 +7982,28 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
       if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) {
         pauseAutoScrollFromUser();
       }
+      // From a lyrics row, ↑ / ↓ go to the previous / next row (Enter seeks there, Space plays/pauses).
+      const row = event.target.closest?.('.ytmls-line[role="button"]');
+      if (!row || !["ArrowUp", "ArrowDown"].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      let next = event.key === "ArrowDown" ? row.nextElementSibling : row.previousElementSibling;
+      while (next && next.getAttribute("role") !== "button") next = event.key === "ArrowDown" ? next.nextElementSibling : next.previousElementSibling;
+      if (!next) return;
+      event.preventDefault();
+      setRovingLyricsRow(next);
+      next.focus({ preventScroll: false });
     });
 
     // スクロールバーをドラッグした場合も拾う。自動scrollIntoView中のscrollは除外。
     listEl.addEventListener("scroll", () => {
       if (performance.now() > autoScrollUntil) pauseAutoScrollFromUser();
     }, { passive: true });
+  }
+
+  // The one lyrics row in the Tab order.
+  function setRovingLyricsRow(row) {
+    if (!listEl?.querySelectorAll || !row) return;
+    for (const other of listEl.querySelectorAll('.ytmls-line[tabindex="0"]')) if (other !== row) other.tabIndex = -1;
+    if (row.getAttribute("role") === "button") row.tabIndex = 0;
   }
 
   // ---------- 同期ハイライト ----------
@@ -8106,10 +8142,18 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     const children = listEl.children;
 
     if (changedLine || force) {
+      const previousIndex = STATE.currentIndex;
       STATE.currentIndex = idx;
       STATE.currentWordIndex = -1;
 
-      for (let i = 0; i < children.length; i++) {
+      // Only the rows whose classes can change: around the old and the new line and between them
+      // (all rows when drawn fresh or forced). A 200-line song no longer touches every row per line.
+      const dataset = listEl.dataset || {};
+      const full = force || previousIndex < 0 || idx < 0 || dataset.highlightRows !== String(children.length);
+      dataset.highlightRows = String(children.length);
+      const from = full ? 0 : Math.max(0, Math.min(previousIndex, idx) - 3);
+      const to = full ? children.length - 1 : Math.min(children.length - 1, Math.max(previousIndex, idx) + 3);
+      for (let i = from; i <= to; i++) {
         const isActive = i === idx;
         const distance = idx >= 0 ? Math.abs(i - idx) : 999;
         children[i].classList.toggle("ytmls-active", isActive);
@@ -8118,6 +8162,9 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
         children[i].classList.toggle("ytmls-upcoming", idx >= 0 && i > idx);
         children[i].classList.toggle("ytmls-far", !isActive && distance > 2);
       }
+
+      // Tab into the lyrics lands on the line being sung (unless the user is moving through them).
+      if (idx >= 0 && children[idx] && listEl.contains && !listEl.contains(document.activeElement)) setRovingLyricsRow(children[idx]);
 
       if (idx >= 0 && children[idx] && trackingAllowsAutoScroll()) {
         if (isManualScrollPaused()) {

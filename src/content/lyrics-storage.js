@@ -4,6 +4,22 @@
   // v1.9.8: 同名別アーティストを採用していた旧キャッシュを引き継がない。
   const LYRICS_CACHE_STORAGE_KEY = "ytmlsLyricsCacheV232";
   const LYRICS_CACHE_MAX_ENTRIES = 150;
+  // And about 5 MB in all (word-synced lyrics are large): the oldest go first.
+  const LYRICS_CACHE_MAX_CHARS = 5 * 1024 * 1024;
+  function trimLyricsCache() {
+    while (STATE.lyricsCache.size > LYRICS_CACHE_MAX_ENTRIES) STATE.lyricsCache.delete(STATE.lyricsCache.keys().next().value);
+    let total = 0;
+    const sizes = [];
+    for (const [key, value] of STATE.lyricsCache) {
+      let size = 0;
+      try { size = JSON.stringify(value).length; } catch (_) { size = LYRICS_CACHE_MAX_CHARS; }
+      sizes.push([key, size]); total += size;
+    }
+    for (const [key, size] of sizes) {
+      if (total <= LYRICS_CACHE_MAX_CHARS || STATE.lyricsCache.size <= 1) break;
+      STATE.lyricsCache.delete(key); total -= size;
+    }
+  }
   const MANUAL_SEARCH_STORAGE_KEY = "ytmlsManualSearchOverridesV190";
   const LYRICS_EDITS_STORAGE_KEY = "ytmlsLyricsEditsV199";
   // 固定・ローカル歌詞はユーザーデータなので、キャッシュのように件数で自動削除しない。
@@ -319,6 +335,8 @@
         for (const [k, v] of Object.entries(stored)) {
           if (v && Array.isArray(v.lines) && v.lines.length) STATE.lyricsCache.set(k, v);
         }
+        // The same limits as when adding (a cache written by an older version could be bigger).
+        trimLyricsCache();
       });
     } catch (_) {
       // ストレージ利用不可時は無視。キャッシュ無しで通常通り検索する。
@@ -377,10 +395,7 @@
       ...(title ? { title } : {}),
       ...(artist ? { artist } : {}),
     });
-    while (STATE.lyricsCache.size > LYRICS_CACHE_MAX_ENTRIES) {
-      const oldestKey = STATE.lyricsCache.keys().next().value;
-      STATE.lyricsCache.delete(oldestKey);
-    }
+    trimLyricsCache();
     saveLyricsCacheToStorage();
   }
 

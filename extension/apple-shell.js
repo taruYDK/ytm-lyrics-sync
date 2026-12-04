@@ -1050,8 +1050,12 @@
       list.scrollTop = queueView === 'history' ? list.scrollHeight : 0;
     }
   }
+  // Focus follows the panel: opening it moves to its selected tab, closing it (button, Esc) goes
+  // back to what opened it, as the lyrics tools pane does.
+  let queueReturnFocus = null;
   function toggleQueuePanel(force) {
     const panel = buildQueuePanel();
+    const wasOpen = !panel.hidden;
     const open = typeof force === 'boolean' ? force : panel.hidden;
     panel.hidden = !open;
     root.classList.toggle('ytmls-side-queue-open', open);
@@ -1060,6 +1064,17 @@
       queueSignature = '';
       delete panel.dataset.scrolled;
       renderQueuePanel();
+      if (!wasOpen) {
+        queueReturnFocus = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+        const first = panel.querySelector('[role="tab"][aria-selected="true"], [role="tab"], button');
+        try { first?.focus({preventScroll: true}); } catch (_) {}
+      }
+    } else if (wasOpen) {
+      const back = queueReturnFocus;
+      queueReturnFocus = null;
+      if (panel.contains(document.activeElement) || document.activeElement === document.body) {
+        try { if (back?.isConnected) back.focus({preventScroll: true}); } catch (_) {}
+      }
     }
     syncViewButtons();
     return open;
@@ -1779,7 +1794,17 @@
       if (now - sideGoneSince < 700) { layout.side = lastSide; setTimeout(queueRefresh, 120); }
     } else sideGoneSince = 0;
     lastSide = layout.side;
-    build();
+    // YouTube Music's own bars are hidden only once ours are really there: a build that failed
+    // (or left half a shell) gives the page back to YouTube Music, and is tried again later.
+    try { build(); } catch (error) {
+      toolbarError = `build: ${String(error?.message || error).slice(0, 80)}`;
+      shell?.remove(); shell = null;
+    }
+    if (!shell?.isConnected || !ui.play?.isConnected) {
+      if (shell && !shell.isConnected) shell = null;
+      root.classList.remove('ytmls-am');
+      return;
+    }
     // The sidebar is shown only over the page now, so YouTube Music's own side menu is kept narrow:
     // its column is then a small margin instead of a wide empty strip on the left of every page.
     root.classList.toggle('ytmls-am-autohide', options.autohide);

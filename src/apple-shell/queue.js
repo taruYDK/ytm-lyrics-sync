@@ -180,8 +180,12 @@
       list.scrollTop = queueView === 'history' ? list.scrollHeight : 0;
     }
   }
+  // Focus follows the panel: opening it moves to its selected tab, closing it (button, Esc) goes
+  // back to what opened it, as the lyrics tools pane does.
+  let queueReturnFocus = null;
   function toggleQueuePanel(force) {
     const panel = buildQueuePanel();
+    const wasOpen = !panel.hidden;
     const open = typeof force === 'boolean' ? force : panel.hidden;
     panel.hidden = !open;
     root.classList.toggle('ytmls-side-queue-open', open);
@@ -190,6 +194,17 @@
       queueSignature = '';
       delete panel.dataset.scrolled;
       renderQueuePanel();
+      if (!wasOpen) {
+        queueReturnFocus = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+        const first = panel.querySelector('[role="tab"][aria-selected="true"], [role="tab"], button');
+        try { first?.focus({preventScroll: true}); } catch (_) {}
+      }
+    } else if (wasOpen) {
+      const back = queueReturnFocus;
+      queueReturnFocus = null;
+      if (panel.contains(document.activeElement) || document.activeElement === document.body) {
+        try { if (back?.isConnected) back.focus({preventScroll: true}); } catch (_) {}
+      }
     }
     syncViewButtons();
     return open;

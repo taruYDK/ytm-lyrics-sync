@@ -580,6 +580,7 @@
   function renderLines(options = {}) {
     STATE.pendingInitialHighlight = STATE.hasSync;
     if (!listEl) return;
+    if (listEl.dataset) delete listEl.dataset.highlightRows; // new rows: the next highlight goes over all of them
 
     const resetScroll = Boolean(options.resetScroll);
     if (resetScroll) {
@@ -588,7 +589,9 @@
 
     const motionTrack = String(STATE.lastDisplayedTrackKey || STATE.displayedVideoId || '');
     const motionAllowed = !document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight') && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-    if (motionAllowed && motionTrack && lyricsMotionTrack && motionTrack !== lyricsMotionTrack && listEl.querySelector('.ytmls-line')) {
+    // The fading copy of the old lyrics only for a list of ordinary size (a clone of hundreds of
+    // word-synced rows costs more than the fade is worth).
+    if (motionAllowed && motionTrack && lyricsMotionTrack && motionTrack !== lyricsMotionTrack && listEl.querySelector('.ytmls-line') && listEl.children.length <= 150) {
       const rect = listEl.getBoundingClientRect();
       if (rect.width && rect.height) {
         const ghost = listEl.cloneNode(true);
@@ -676,7 +679,9 @@
       }
 
       if (line.time != null) {
-        div.tabIndex = 0;
+        // One row is in the Tab order (the current line once there is one); the arrow keys move
+        // between rows (bindScrollInteraction), so the lyrics are one Tab stop, not a hundred.
+        div.tabIndex = listEl.querySelector?.('.ytmls-line[tabindex="0"]') ? -1 : 0;
         div.setAttribute('role', 'button');
         div.setAttribute('aria-label', (line.text || editableLineText(line) || '間奏') + '：この位置へ移動');
         div.addEventListener('keydown', event => {

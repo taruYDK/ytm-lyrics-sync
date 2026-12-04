@@ -196,3 +196,39 @@ test('privacy: listening history, what is not backed up, and the notice', () => 
   assert.match(read('src/content/listening-history.js'), /function noteListeningStarted\(\)/);
   assert.match(read('extension/popup.js'), /STORAGE_WARN_BYTES = 200 \* 1024 \* 1024/);
 });
+
+test('lyrics cache: at most about 5 MB, also when read back', () => {
+  const src = read('src/content/lyrics-storage.js');
+  assert.match(src, /LYRICS_CACHE_MAX_CHARS = 5 \* 1024 \* 1024/);
+  const STATE = {lyricsCache: new Map()};
+  const c = vm.createContext({STATE, JSON});
+  const start = src.indexOf('  const LYRICS_CACHE_MAX_ENTRIES');
+  const fnStart = src.indexOf('  function trimLyricsCache');
+  vm.runInContext(src.slice(start, src.indexOf('\n  }\n', fnStart) + 4), c);
+  const big = 'x'.repeat(1024 * 1024);
+  for (let i = 0; i < 8; i++) STATE.lyricsCache.set('k' + i, {lines: [{text: big}]});
+  c.trimLyricsCache();
+  assert.ok(STATE.lyricsCache.size <= 5, String(STATE.lyricsCache.size));
+  assert.ok(STATE.lyricsCache.has('k7'), 'the newest stays');
+});
+
+test('provider test: turned-off providers are not asked; a slow answer is not "offline"', () => {
+  const src = read('extension/provider-check.js');
+  assert.match(src, /disabled: '無効にしています（テストしません）'/);
+  assert.match(src, /state: ms >= 11500 \? 'slow' : 'offline'/);
+  assert.match(read('src/content/native-lyrics.js'), /Its own time limit for each of the two calls/);
+});
+
+test('keyboard: the lyrics are one Tab stop, arrows move between lines; the Up Next panel takes and gives back focus', () => {
+  assert.match(read('src/content/timing-offset.js'), /div\.tabIndex = listEl\.querySelector\?\.\('\.ytmls-line\[tabindex="0"\]'\) \? -1 : 0;/);
+  assert.match(read('src/content/tracking.js'), /function setRovingLyricsRow\(row\)/);
+  assert.match(read('src/apple-shell/queue.js'), /queueReturnFocus/);
+});
+
+test('highlight: only rows around the old and new line are updated', () => {
+  assert.match(read('src/content/tracking.js'), /Math\.max\(0, Math\.min\(previousIndex, idx\) - 3\)/);
+});
+
+test('Mac-like screen: a failed build gives the page back to YouTube Music', () => {
+  assert.match(read('src/apple-shell/page-layout.js'), /if \(!shell\?\.isConnected \|\| !ui\.play\?\.isConnected\) \{/);
+});

@@ -173,12 +173,28 @@
       if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) {
         pauseAutoScrollFromUser();
       }
+      // From a lyrics row, ↑ / ↓ go to the previous / next row (Enter seeks there, Space plays/pauses).
+      const row = event.target.closest?.('.ytmls-line[role="button"]');
+      if (!row || !["ArrowUp", "ArrowDown"].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      let next = event.key === "ArrowDown" ? row.nextElementSibling : row.previousElementSibling;
+      while (next && next.getAttribute("role") !== "button") next = event.key === "ArrowDown" ? next.nextElementSibling : next.previousElementSibling;
+      if (!next) return;
+      event.preventDefault();
+      setRovingLyricsRow(next);
+      next.focus({ preventScroll: false });
     });
 
     // スクロールバーをドラッグした場合も拾う。自動scrollIntoView中のscrollは除外。
     listEl.addEventListener("scroll", () => {
       if (performance.now() > autoScrollUntil) pauseAutoScrollFromUser();
     }, { passive: true });
+  }
+
+  // The one lyrics row in the Tab order.
+  function setRovingLyricsRow(row) {
+    if (!listEl?.querySelectorAll || !row) return;
+    for (const other of listEl.querySelectorAll('.ytmls-line[tabindex="0"]')) if (other !== row) other.tabIndex = -1;
+    if (row.getAttribute("role") === "button") row.tabIndex = 0;
   }
 
   // ---------- 同期ハイライト ----------
@@ -317,10 +333,18 @@
     const children = listEl.children;
 
     if (changedLine || force) {
+      const previousIndex = STATE.currentIndex;
       STATE.currentIndex = idx;
       STATE.currentWordIndex = -1;
 
-      for (let i = 0; i < children.length; i++) {
+      // Only the rows whose classes can change: around the old and the new line and between them
+      // (all rows when drawn fresh or forced). A 200-line song no longer touches every row per line.
+      const dataset = listEl.dataset || {};
+      const full = force || previousIndex < 0 || idx < 0 || dataset.highlightRows !== String(children.length);
+      dataset.highlightRows = String(children.length);
+      const from = full ? 0 : Math.max(0, Math.min(previousIndex, idx) - 3);
+      const to = full ? children.length - 1 : Math.min(children.length - 1, Math.max(previousIndex, idx) + 3);
+      for (let i = from; i <= to; i++) {
         const isActive = i === idx;
         const distance = idx >= 0 ? Math.abs(i - idx) : 999;
         children[i].classList.toggle("ytmls-active", isActive);
@@ -329,6 +353,9 @@
         children[i].classList.toggle("ytmls-upcoming", idx >= 0 && i > idx);
         children[i].classList.toggle("ytmls-far", !isActive && distance > 2);
       }
+
+      // Tab into the lyrics lands on the line being sung (unless the user is moving through them).
+      if (idx >= 0 && children[idx] && listEl.contains && !listEl.contains(document.activeElement)) setRovingLyricsRow(children[idx]);
 
       if (idx >= 0 && children[idx] && trackingAllowsAutoScroll()) {
         if (isManualScrollPaused()) {
