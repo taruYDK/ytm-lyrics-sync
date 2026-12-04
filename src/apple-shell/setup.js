@@ -71,17 +71,25 @@
     const bar = playerBar();
     return bar ? bar.querySelector(selector) : null;
   }
+  // Some of YouTube Music's buttons and queue items answer only to their own "tap". After a click,
+  // watch for it to show (every 150ms) and send a tap only if nothing changed after 1.5 seconds,
+  // so a slow page that did take the click is not toggled back.
+  function tapIfUnchanged(el, changed) {
+    let waited = 0;
+    const check = () => {
+      if (changed()) return;
+      waited += 150;
+      if (waited < 1500) { setTimeout(check, 150); return; }
+      try { el.dispatchEvent(new CustomEvent('tap', {bubbles: true, cancelable: true, composed: true})); } catch (_) {}
+    };
+    setTimeout(check, 150);
+  }
   // Press one of YouTube Music's (hidden) buttons. If `changed` is given and nothing changed shortly
   // after the click, the button's own "tap" event is sent as well (its Polymer buttons listen for it).
   function press(el, changed) {
     if (!el) return false;
     const target = el.querySelector?.('button') || el;
     target.click();
-    if (changed) {
-      setTimeout(() => {
-        if (changed()) return;
-        try { el.dispatchEvent(new CustomEvent('tap', {bubbles: true, cancelable: true, composed: true})); } catch (_) {}
-      }, 600);
-    }
+    if (changed) tapIfUnchanged(el, changed);
     return true;
   }

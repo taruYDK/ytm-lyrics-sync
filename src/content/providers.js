@@ -29,6 +29,25 @@
     });
   }
 
+  function storageLocalRemove(key) {
+    return new Promise((resolve) => {
+      try { chrome.storage.local.remove(key, () => { void chrome.runtime.lastError; resolve(); }); }
+      catch (_) { resolve(); }
+    });
+  }
+
+  // Better Lyrics turned off in the settings: its saved sign-in token is removed too (now, and
+  // whenever the setting changes), so nothing of it stays on this computer.
+  function dropBetterLyricsJwtIfOff(enabled) {
+    if (enabled && enabled.betterLyrics === false) void storageLocalRemove(BETTER_LYRICS_JWT_KEY);
+  }
+  try {
+    chrome.storage.sync.get({providerEnabled: {}}, data => { if (!chrome.runtime.lastError) dropBetterLyricsJwtIfOff(data?.providerEnabled); });
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "sync" && changes.providerEnabled) dropBetterLyricsJwtIfOff(changes.providerEnabled.newValue);
+    });
+  } catch (_) {}
+
   function getTurnstileToken(trackKey) {
     return new Promise((resolve) => {
       if (!trackKeyWanted(trackKey)) return resolve(null);
@@ -49,23 +68,37 @@
       const onMessage = (event) => {
         if (event.source !== iframe.contentWindow) return;
         if (event.origin !== "https://lyrics.api.dacubeking.com") return;
-        if (event.data && event.data.type === "turnstile-token") finish(String(event.data.token || ""));
+        // A token is one long word; anything else (empty, huge, with spaces) is not used.
+        if (event.data && event.data.type === "turnstile-token") {
+          const token = String(event.data.token || "");
+          finish(/^[\w.:-]{10,4096}$/.test(token) ? token : null);
+        }
         else if (event.data && (event.data.type === "turnstile-error" || event.data.type === "turnstile-timeout")) finish(null);
       };
       const timer = setTimeout(() => finish(null), 12000);
       window.addEventListener("message", onMessage);
-      document.body.appendChild(iframe);
+      (document.body || document.documentElement).appendChild(iframe);
     });
   }
 
+  // One sign-in at a time: searches running together share the one in progress (one Turnstile
+  // frame, one verify request, one write of the token).
+  let betterLyricsJwtInFlight = null;
   async function getBetterLyricsJwt(trackKey, forceNew = false) {
     if (!forceNew) {
       const saved = await storageLocalGet(BETTER_LYRICS_JWT_KEY);
       if (typeof saved === "string" && saved) {
         const exp = parseJwtExpiry(saved);
         if (exp > Date.now() / 1000 + 60) return saved;
+        // Expired: removed now rather than kept until it is replaced.
+        await storageLocalRemove(BETTER_LYRICS_JWT_KEY);
       }
     }
+    if (betterLyricsJwtInFlight) return betterLyricsJwtInFlight;
+    betterLyricsJwtInFlight = requestBetterLyricsJwt(trackKey).finally(() => { betterLyricsJwtInFlight = null; });
+    return betterLyricsJwtInFlight;
+  }
+  async function requestBetterLyricsJwt(trackKey) {
 
     providerStatus(trackKey, "Better Lyrics本体と同じ認証を準備中…");
     refreshSearchingSubtext();

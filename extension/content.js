@@ -620,6 +620,13 @@ function perfProbeFramesText() {
 
   function requestPlayerToggle(videoId, fade) {
     if (!STATE.enabled || !videoId) return;
+    // The bridge silent (no player sample for 1.5s: not injected, or stopped): play / pause the
+    // media element directly, so Space and the buttons still work (without the fade).
+    if (typeof ytmlsBridge === "undefined" || !getFreshPlayerSnapshot(1500)) {
+      const media = getVideoElement();
+      if (media) { try { if (media.paused) void media.play()?.catch?.(() => {}); else media.pause(); } catch (_) {} }
+      return;
+    }
     sendToPlayerBridge({ type: 'toggle-playback', payload: fade ? { videoId, fade } : { videoId } });
   }
 
@@ -716,6 +723,9 @@ function perfProbeFramesText() {
     const id = String(videoId || "");
     const time = Number(seconds);
     if (!id || !Number.isFinite(time)) return false;
+    // No seek without the bridge: the media element's own clock can count earlier songs, so it is
+    // never moved directly. Noted for the diagnostics.
+    if (typeof ytmlsBridge === "undefined" || !getFreshPlayerSnapshot(1500)) { STATE.lastBridgeSilentAt = performance.now(); return false; }
     sendToPlayerBridge({ type: "seek", payload: { videoId: id, time: Math.max(0, time) } });
     // Where we asked to go: the media element's own clock right after the seek may count the songs
     // played before in the same element too (see updateHighlight).
@@ -4692,13 +4702,19 @@ function perfProbeFramesText() {
   // longer wanted (another song, or its search hit the time limit). A timeout is not retried (the
   // background answers it as ok:false); only a lost message (the service worker restarting) and
   // 429 (after Retry-After, up to 8 seconds) are, at most 3 tries in all.
+  // Requests for a song, by request id (the background can abort them: cancelUnwantedRemoteFetches).
+  const pendingRemoteFetches = new Map();
+  let remoteFetchSerial = 0;
   async function fetchRemote(url, responseType = "json", options = {}) {
     for (let attempt = 0; attempt < 3; attempt++) {
       if (!runtimeAvailable()) return { ok: false, status: 0, data: null, contextInvalidated: true };
       if (attempt > 0 && options.trackKey && !trackKeyWanted(options.trackKey)) return { ok: false, status: 0, data: null, cancelled: true };
+      const requestId = options.trackKey ? `r${++remoteFetchSerial}` : "";
+      if (requestId) pendingRemoteFetches.set(requestId, options.trackKey);
       try {
         const result = await chrome.runtime.sendMessage({
           type: "YTMLS_FETCH",
+          requestId,
           url,
           responseType,
           method: options.method || "GET",
@@ -4722,9 +4738,20 @@ function perfProbeFramesText() {
           continue;
         }
         return { ok: false, status: 0, data: null };
+      } finally {
+        if (requestId) pendingRemoteFetches.delete(requestId);
       }
     }
     return { ok: false, status: 429, data: null };
+  }
+
+  // Aborts the requests still running for songs no longer wanted (another song started, the
+  // search hit its time limit, a look-ahead was cancelled), instead of letting them run out.
+  function cancelUnwantedRemoteFetches() {
+    const ids = [];
+    for (const [id, trackKey] of pendingRemoteFetches) if (!trackKeyWanted(trackKey)) { ids.push(id); pendingRemoteFetches.delete(id); }
+    if (!ids.length || !runtimeAvailable()) return;
+    try { chrome.runtime.sendMessage({ type: "YTMLS_FETCH_CANCEL", ids }).catch(() => {}); } catch (_) {}
   }
 
   // Search requests: 12 seconds unless a provider asks for another (a lyrics file: 15).
@@ -5016,6 +5043,25 @@ function perfProbeFramesText() {
     });
   }
 
+  function storageLocalRemove(key) {
+    return new Promise((resolve) => {
+      try { chrome.storage.local.remove(key, () => { void chrome.runtime.lastError; resolve(); }); }
+      catch (_) { resolve(); }
+    });
+  }
+
+  // Better Lyrics turned off in the settings: its saved sign-in token is removed too (now, and
+  // whenever the setting changes), so nothing of it stays on this computer.
+  function dropBetterLyricsJwtIfOff(enabled) {
+    if (enabled && enabled.betterLyrics === false) void storageLocalRemove(BETTER_LYRICS_JWT_KEY);
+  }
+  try {
+    chrome.storage.sync.get({providerEnabled: {}}, data => { if (!chrome.runtime.lastError) dropBetterLyricsJwtIfOff(data?.providerEnabled); });
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "sync" && changes.providerEnabled) dropBetterLyricsJwtIfOff(changes.providerEnabled.newValue);
+    });
+  } catch (_) {}
+
   function getTurnstileToken(trackKey) {
     return new Promise((resolve) => {
       if (!trackKeyWanted(trackKey)) return resolve(null);
@@ -5036,23 +5082,37 @@ function perfProbeFramesText() {
       const onMessage = (event) => {
         if (event.source !== iframe.contentWindow) return;
         if (event.origin !== "https://lyrics.api.dacubeking.com") return;
-        if (event.data && event.data.type === "turnstile-token") finish(String(event.data.token || ""));
+        // A token is one long word; anything else (empty, huge, with spaces) is not used.
+        if (event.data && event.data.type === "turnstile-token") {
+          const token = String(event.data.token || "");
+          finish(/^[\w.:-]{10,4096}$/.test(token) ? token : null);
+        }
         else if (event.data && (event.data.type === "turnstile-error" || event.data.type === "turnstile-timeout")) finish(null);
       };
       const timer = setTimeout(() => finish(null), 12000);
       window.addEventListener("message", onMessage);
-      document.body.appendChild(iframe);
+      (document.body || document.documentElement).appendChild(iframe);
     });
   }
 
+  // One sign-in at a time: searches running together share the one in progress (one Turnstile
+  // frame, one verify request, one write of the token).
+  let betterLyricsJwtInFlight = null;
   async function getBetterLyricsJwt(trackKey, forceNew = false) {
     if (!forceNew) {
       const saved = await storageLocalGet(BETTER_LYRICS_JWT_KEY);
       if (typeof saved === "string" && saved) {
         const exp = parseJwtExpiry(saved);
         if (exp > Date.now() / 1000 + 60) return saved;
+        // Expired: removed now rather than kept until it is replaced.
+        await storageLocalRemove(BETTER_LYRICS_JWT_KEY);
       }
     }
+    if (betterLyricsJwtInFlight) return betterLyricsJwtInFlight;
+    betterLyricsJwtInFlight = requestBetterLyricsJwt(trackKey).finally(() => { betterLyricsJwtInFlight = null; });
+    return betterLyricsJwtInFlight;
+  }
+  async function requestBetterLyricsJwt(trackKey) {
 
     providerStatus(trackKey, "Better Lyrics本体と同じ認証を準備中…");
     refreshSearchingSubtext();
@@ -6614,6 +6674,7 @@ function perfProbeFramesText() {
     STATE.activeCandidateId = "";
     STATE.manualSelectedCandidateId = "";
     STATE.isCollectingCandidates = false;
+    STATE.candidateCollectToken = (STATE.candidateCollectToken || 0) + 1; // a running collection stops adding
     STATE.candidateSearchKey = "";
     STATE.lyricsAppliedAt = 0;
     STATE.displayedVideoId = "";
@@ -7165,6 +7226,7 @@ function perfProbeFramesText() {
     STATE.lyricCandidates = [];
     STATE.candidateSearchKey = "";
     STATE.isCollectingCandidates = false;
+    STATE.candidateCollectToken = (STATE.candidateCollectToken || 0) + 1;
     STATE.activeCandidateId = "";
     STATE.manualSelectedCandidateId = "";
     updateLyricsToolsUi();
@@ -7255,6 +7317,7 @@ function perfProbeFramesText() {
 
     clearLyricsForNewTrack("歌詞を探し中…");
     STATE.searchCutoffKey = "";
+    cancelUnwantedRemoteFetches();
 
     const duration = await getTrackDuration(key);
     if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
@@ -7397,6 +7460,7 @@ function perfProbeFramesText() {
     if (timedOut && key === STATE.lastTrackKey && myGeneration === STATE.searchGeneration) {
       STATE.searchCutoffKey = key;
       STATE.lastSearchTimedOut = key;
+      cancelUnwantedRemoteFetches();
     }
     clearTimeout(ambiguousGateTimer);
     if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
@@ -7469,7 +7533,8 @@ function perfProbeFramesText() {
     if (STATE.searchCutoffKey === key) STATE.searchCutoffKey = "";
     const token = ++STATE.candidateCollectToken;
     refreshCandidatePane();
-    const current = () => key === STATE.lastTrackKey && generation === STATE.searchGeneration;
+    // A newer collection (or a new song clearing the list) owns the candidates from then on.
+    const current = () => key === STATE.lastTrackKey && generation === STATE.searchGeneration && token === STATE.candidateCollectToken;
     let finished = false;
     const expected = inferTrackLanguage(info);
     const sameText = (a, b) => a._providerKey === b._providerKey &&
@@ -7650,6 +7715,7 @@ async function prefetchLyricsFor(song) {
 function cancelLyricsPrefetch() {
  STATE.prefetchKeys.clear();
  prefetchCancel?.();
+ if (typeof cancelUnwantedRemoteFetches === 'function') cancelUnwantedRemoteFetches();
 }
 async function maybePrefetchNextLyrics() {
  if (!STATE.enabled || STATE.prefetchNextLyrics === false || STATE.contextInvalidated) { if (STATE.prefetchKeys.size) cancelLyricsPrefetch(); return; }
@@ -8706,7 +8772,9 @@ function lyricsTranslationViaBridge(op, payload) {
  if (typeof ytmlsBridge === 'undefined') return Promise.reject(Error('unavailable'));
  const id = ++lyricsTranslationBridgeId;
  return new Promise((resolve, reject) => {
-  const timer = setTimeout(() => { lyricsTranslationWaiting.delete(id); reject(Error('timeout')); }, op === 'prepare' ? 600000 : 60000);
+  // prepare can download a language (minutes on a slow line); the rest answer quickly. A bridge
+  // that is not there at all is found by the short availability check made before prepare.
+  const timer = setTimeout(() => { lyricsTranslationWaiting.delete(id); reject(Error('timeout')); }, op === 'prepare' ? 180000 : 30000);
   lyricsTranslationWaiting.set(id, {resolve, reject, timer});
   sendToPlayerBridge({type: 'translation', payload: {id, op, ...payload}});
  });
@@ -8769,7 +8837,9 @@ function lyricsTranslator(source) {
   const monitor = m => m.addEventListener('downloadprogress', event => { try { lyricsTranslationProgress?.(Number(event.loaded) || 0); } catch (_) {} });
   const made = api
    ? api.Translator.create({sourceLanguage: source, targetLanguage: 'ja', monitor}).then(t => ({translate: text => t.translate(text)}))
-   : lyricsTranslationViaBridge('prepare', {source}).then(() => ({translate: text => lyricsTranslationViaBridge('translate', {source, text})}));
+   : lyricsTranslationViaBridge('availability', {source})
+    .then(() => lyricsTranslationViaBridge('prepare', {source}))
+    .then(() => ({translate: text => lyricsTranslationViaBridge('translate', {source, text})}));
   lyricsTranslators.set(source, made);
   made.catch(() => lyricsTranslators.delete(source));
  }

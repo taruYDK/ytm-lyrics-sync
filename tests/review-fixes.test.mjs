@@ -23,7 +23,7 @@ test('search time limit: a provider that never answers ends the search with a me
   let now = 0;
   // The time limits pass at once; other timers as usual.
   const fastTimeout = (fn, ms) => (ms >= 20000 ? setTimeout(fn, 0) : setTimeout(fn, ms));
-  const c = vm.createContext({STATE, performance: {now: () => now}, setTimeout: fastTimeout, clearTimeout, SEARCH_DEADLINE_MS: 20000, SEARCH_DEADLINE_SHOWN_MS: 30000,
+  const c = vm.createContext({STATE, performance: {now: () => now}, setTimeout: fastTimeout, clearTimeout, SEARCH_DEADLINE_MS: 20000, SEARCH_DEADLINE_SHOWN_MS: 30000, cancelUnwantedRemoteFetches() {},
     getVideoElement: () => null, getFreshPlayerSnapshot: () => ({videoId: 'song', playerState: 1}), getVideoId: () => 'song', getPlayerVideoIdFromDom: () => 'song',
     getTrackInfo: () => ({videoId: 'song', title: '曲', artist: '歌手'}), effectiveSearchInfo: i => i, titlesLikelySame: () => false,
     openLyricsTabForTrack() {}, getAuthoritativeVideoId: () => 'song', updateLyricsToolsUi() {}, localLyricsResult: () => null, getLocalLyricsEntry: () => null, getPinnedLyricsEntry: () => null,
@@ -120,4 +120,49 @@ test('background: only GET/POST/HEAD, small bodies, no credentials in the addres
   const manifest = JSON.parse(read('extension/manifest.json'));
   assert.ok(!manifest.host_permissions.includes('https://www.lrclib.net/*'));
   assert.ok(!manifest.host_permissions.includes('https://karalyr.com/*'));
+});
+
+test('requests for a song no longer wanted are aborted in the background', () => {
+  const content = read('src/content/remote-fetch.js');
+  assert.match(content, /function cancelUnwantedRemoteFetches\(\)/);
+  assert.match(content, /type: "YTMLS_FETCH_CANCEL", ids/);
+  const bg = read('extension/background.js');
+  assert.match(bg, /message\?\.type !== "YTMLS_FETCH_CANCEL"/);
+  assert.match(bg, /cancellableFetches\.set\(cancelKey, controller\)/);
+  assert.match(read('src/content/track-search.js'), /STATE\.searchCutoffKey = key;\n\s+STATE\.lastSearchTimedOut = key;\n\s+cancelUnwantedRemoteFetches\(\);/);
+});
+
+test('Better Lyrics sign-in: shared while in progress, expired or turned-off tokens removed', () => {
+  const src = read('src/content/providers.js');
+  assert.match(src, /if \(betterLyricsJwtInFlight\) return betterLyricsJwtInFlight;/);
+  assert.match(src, /Expired: removed now/);
+  assert.match(src, /enabled\.betterLyrics === false\) void storageLocalRemove\(BETTER_LYRICS_JWT_KEY\)/);
+  assert.match(src, /\/\^\[\\w\.:-\]\{10,4096\}\$\/\.test\(token\)/);
+});
+
+test('player bridge keeps sampling after an error; Space works without the bridge', () => {
+  assert.match(read('extension/player-bridge.js'), /try\{publish\(\);\}catch\(_\)\{\}finally\{schedule\(\);\}/);
+  const src = read('src/content/player-bridge.js');
+  let paused = false;
+  const media = {get paused() { return paused; }, pause() { paused = true; }, play() { paused = false; return Promise.resolve(); }};
+  const sent = [];
+  const c = vm.createContext({STATE: {enabled: true}, performance, getVideoElement: () => media, ytmlsBridge: {send: m => sent.push(m), listen() {}}});
+  vm.runInContext(src, c);
+  c.requestPlayerToggle('v');
+  assert.equal(paused, true, 'paused the media element directly');
+  assert.equal(sent.length, 0);
+  assert.equal(c.requestPlayerSeek('v', 10), false, 'no seek without the bridge');
+});
+
+test('Mac-like screen: a tap is sent only if nothing changed for 1.5 seconds', () => {
+  const src = read('src/apple-shell/setup.js');
+  assert.match(src, /function tapIfUnchanged\(el, changed\)/);
+  assert.match(src, /if \(waited < 1500\)/);
+  assert.match(read('src/apple-shell/queue.js'), /tapIfUnchanged\(item, \(\) => trackState\(\) !== before\)/);
+});
+
+test('translation through the bridge: a quick check first, 3 minutes at most to prepare', () => {
+  const src = read('src/content/lyrics-translation.js');
+  assert.match(src, /op === 'prepare' \? 180000 : 30000/);
+  assert.match(src, /lyricsTranslationViaBridge\('availability', \{source\}\)\n\s+\.then\(\(\) => lyricsTranslationViaBridge\('prepare'/);
 });

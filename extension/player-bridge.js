@@ -276,7 +276,8 @@
   let timer = null;
   function schedule() {
     if (!enabled || timer !== null) return;
-    timer=setTimeout(()=>{timer=null;publish();schedule();},34);
+    // One failed sample must not stop the samples for good: the next one is always scheduled.
+    timer=setTimeout(()=>{timer=null;try{publish();}catch(_){}finally{schedule();}},34);
   }
   publish(true);schedule();
   window.addEventListener('yt-navigate-finish', ()=>publish(true), true);

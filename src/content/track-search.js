@@ -95,6 +95,7 @@
     STATE.lyricCandidates = [];
     STATE.candidateSearchKey = "";
     STATE.isCollectingCandidates = false;
+    STATE.candidateCollectToken = (STATE.candidateCollectToken || 0) + 1;
     STATE.activeCandidateId = "";
     STATE.manualSelectedCandidateId = "";
     updateLyricsToolsUi();
@@ -185,6 +186,7 @@
 
     clearLyricsForNewTrack("歌詞を探し中…");
     STATE.searchCutoffKey = "";
+    cancelUnwantedRemoteFetches();
 
     const duration = await getTrackDuration(key);
     if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
@@ -327,6 +329,7 @@
     if (timedOut && key === STATE.lastTrackKey && myGeneration === STATE.searchGeneration) {
       STATE.searchCutoffKey = key;
       STATE.lastSearchTimedOut = key;
+      cancelUnwantedRemoteFetches();
     }
     clearTimeout(ambiguousGateTimer);
     if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
@@ -399,7 +402,8 @@
     if (STATE.searchCutoffKey === key) STATE.searchCutoffKey = "";
     const token = ++STATE.candidateCollectToken;
     refreshCandidatePane();
-    const current = () => key === STATE.lastTrackKey && generation === STATE.searchGeneration;
+    // A newer collection (or a new song clearing the list) owns the candidates from then on.
+    const current = () => key === STATE.lastTrackKey && generation === STATE.searchGeneration && token === STATE.candidateCollectToken;
     let finished = false;
     const expected = inferTrackLanguage(info);
     const sameText = (a, b) => a._providerKey === b._providerKey &&

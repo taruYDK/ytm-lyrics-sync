@@ -144,6 +144,7 @@ async function prefetchLyricsFor(song) {
 function cancelLyricsPrefetch() {
  STATE.prefetchKeys.clear();
  prefetchCancel?.();
+ if (typeof cancelUnwantedRemoteFetches === 'function') cancelUnwantedRemoteFetches();
 }
 async function maybePrefetchNextLyrics() {
  if (!STATE.enabled || STATE.prefetchNextLyrics === false || STATE.contextInvalidated) { if (STATE.prefetchKeys.size) cancelLyricsPrefetch(); return; }

@@ -22,6 +22,16 @@ importScripts('backup-validation.js', 'storage-broker.js', 'readings-service.js'
 const MAX_REQUEST_BODY_CHARS = 64 * 1024;
 // Cross-origin fetch helper for Manifest V3.
 // Provider-specific headers are isolated here to avoid CORS/preflight mistakes.
+// Requests that can be aborted from the content script (a song no longer wanted), by tab and id.
+const cancellableFetches = new Map();
+chrome.runtime.onMessage.addListener((message, sender) => {
+  if (message?.type !== "YTMLS_FETCH_CANCEL" || sender.id !== chrome.runtime.id || !Array.isArray(message.ids)) return;
+  for (const id of message.ids.slice(0, 200)) {
+    const key = `${sender.tab?.id ?? "-"}:${String(id)}`;
+    cancellableFetches.get(key)?.abort();
+    cancellableFetches.delete(key);
+  }
+});
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || !message.url) return;
   if (message.type !== "YTMLS_FETCH" && message.type !== "YTMLS_FETCH_JSON") return;
@@ -40,7 +50,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   ]);
 
   (async () => {
-    let timeoutId = null;
+    let timeoutId = null, cancelKey = "";
     try {
       if (typeof message.url !== "string" || message.url.length > 4096) {
         sendResponse({ ok: false, status: 0, data: null, error: "blocked url" });
@@ -65,6 +75,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const timeoutMs = Number.isFinite(requestedTimeout) && requestedTimeout > 0
         ? Math.max(1000, Math.min(60000, requestedTimeout)) : 25000;
       timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      if (typeof message.requestId === "string" && /^r\d{1,12}$/.test(message.requestId)) {
+        cancelKey = `${sender.tab?.id ?? "-"}:${message.requestId}`;
+        cancellableFetches.set(cancelKey, controller);
+      }
 
       const headers = {
         "Accept": message.responseType === "text"
@@ -118,6 +132,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ ok: false, status: 0, data: null, error: String(e) });
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
+      if (cancelKey) cancellableFetches.delete(cancelKey);
     }
   })();
 

@@ -45,13 +45,19 @@
   // longer wanted (another song, or its search hit the time limit). A timeout is not retried (the
   // background answers it as ok:false); only a lost message (the service worker restarting) and
   // 429 (after Retry-After, up to 8 seconds) are, at most 3 tries in all.
+  // Requests for a song, by request id (the background can abort them: cancelUnwantedRemoteFetches).
+  const pendingRemoteFetches = new Map();
+  let remoteFetchSerial = 0;
   async function fetchRemote(url, responseType = "json", options = {}) {
     for (let attempt = 0; attempt < 3; attempt++) {
       if (!runtimeAvailable()) return { ok: false, status: 0, data: null, contextInvalidated: true };
       if (attempt > 0 && options.trackKey && !trackKeyWanted(options.trackKey)) return { ok: false, status: 0, data: null, cancelled: true };
+      const requestId = options.trackKey ? `r${++remoteFetchSerial}` : "";
+      if (requestId) pendingRemoteFetches.set(requestId, options.trackKey);
       try {
         const result = await chrome.runtime.sendMessage({
           type: "YTMLS_FETCH",
+          requestId,
           url,
           responseType,
           method: options.method || "GET",
@@ -75,9 +81,20 @@
           continue;
         }
         return { ok: false, status: 0, data: null };
+      } finally {
+        if (requestId) pendingRemoteFetches.delete(requestId);
       }
     }
     return { ok: false, status: 429, data: null };
+  }
+
+  // Aborts the requests still running for songs no longer wanted (another song started, the
+  // search hit its time limit, a look-ahead was cancelled), instead of letting them run out.
+  function cancelUnwantedRemoteFetches() {
+    const ids = [];
+    for (const [id, trackKey] of pendingRemoteFetches) if (!trackKeyWanted(trackKey)) { ids.push(id); pendingRemoteFetches.delete(id); }
+    if (!ids.length || !runtimeAvailable()) return;
+    try { chrome.runtime.sendMessage({ type: "YTMLS_FETCH_CANCEL", ids }).catch(() => {}); } catch (_) {}
   }
 
   // Search requests: 12 seconds unless a provider asks for another (a lyrics file: 15).

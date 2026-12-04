@@ -40,10 +40,7 @@
     const before = trackState();
     const target = item.querySelector('.song-info, .left-items, .song-title') || item;
     target.click();
-    setTimeout(() => {
-      if (trackState() !== before) return;
-      try { item.dispatchEvent(new CustomEvent('tap', {bubbles: true, cancelable: true, composed: true})); } catch (_) {}
-    }, 700);
+    tapIfUnchanged(item, () => trackState() !== before);
   }
   // 次に再生 (the playing song and what follows) or 履歴 (the songs before it, latest at the bottom).
   let queueView = 'next';

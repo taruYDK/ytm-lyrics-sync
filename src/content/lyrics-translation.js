@@ -14,7 +14,9 @@ function lyricsTranslationViaBridge(op, payload) {
  if (typeof ytmlsBridge === 'undefined') return Promise.reject(Error('unavailable'));
  const id = ++lyricsTranslationBridgeId;
  return new Promise((resolve, reject) => {
-  const timer = setTimeout(() => { lyricsTranslationWaiting.delete(id); reject(Error('timeout')); }, op === 'prepare' ? 600000 : 60000);
+  // prepare can download a language (minutes on a slow line); the rest answer quickly. A bridge
+  // that is not there at all is found by the short availability check made before prepare.
+  const timer = setTimeout(() => { lyricsTranslationWaiting.delete(id); reject(Error('timeout')); }, op === 'prepare' ? 180000 : 30000);
   lyricsTranslationWaiting.set(id, {resolve, reject, timer});
   sendToPlayerBridge({type: 'translation', payload: {id, op, ...payload}});
  });
@@ -77,7 +79,9 @@ function lyricsTranslator(source) {
   const monitor = m => m.addEventListener('downloadprogress', event => { try { lyricsTranslationProgress?.(Number(event.loaded) || 0); } catch (_) {} });
   const made = api
    ? api.Translator.create({sourceLanguage: source, targetLanguage: 'ja', monitor}).then(t => ({translate: text => t.translate(text)}))
-   : lyricsTranslationViaBridge('prepare', {source}).then(() => ({translate: text => lyricsTranslationViaBridge('translate', {source, text})}));
+   : lyricsTranslationViaBridge('availability', {source})
+    .then(() => lyricsTranslationViaBridge('prepare', {source}))
+    .then(() => ({translate: text => lyricsTranslationViaBridge('translate', {source, text})}));
   lyricsTranslators.set(source, made);
   made.catch(() => lyricsTranslators.delete(source));
  }

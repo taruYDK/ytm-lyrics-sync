@@ -480,6 +480,7 @@
     STATE.activeCandidateId = "";
     STATE.manualSelectedCandidateId = "";
     STATE.isCollectingCandidates = false;
+    STATE.candidateCollectToken = (STATE.candidateCollectToken || 0) + 1; // a running collection stops adding
     STATE.candidateSearchKey = "";
     STATE.lyricsAppliedAt = 0;
     STATE.displayedVideoId = "";
