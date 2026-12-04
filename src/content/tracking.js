@@ -189,8 +189,8 @@
     let ans = -1;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
-      const t = STATE.lines[mid].time;
-      if (t == null || t > currentTime) {
+      const t = STATE.lines[mid]?.time;
+      if (t == null || !Number.isFinite(t) || t > currentTime) {
         hi = mid - 1;
       } else {
         ans = mid;

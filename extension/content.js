@@ -234,6 +234,7 @@ function readingTokensToRomaji(tokens) {
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
+    searchCutoffKey: "", // この曲の検索は時間切れ（プロバイダは次の確認で止まる）
     focusFade: true,
     autoLyricsOnIdle: true, // 「次のコンテンツ」表示後、無操作なら歌詞タブへ移動
     lines: [],
@@ -450,8 +451,13 @@ function readingTokensToRomaji(tokens) {
 
   // A provider search goes on while its song is the one shown, or the one being looked up ahead
   // (lyrics-prefetch.js); either way it stops once neither wants it.
+  // The time limit of one song's lyrics search (track-search.js): nothing shown yet / lyrics shown.
+  const SEARCH_DEADLINE_MS = 20000, SEARCH_DEADLINE_SHOWN_MS = 30000;
   function trackKeyWanted(trackKey) {
-    return Boolean(trackKey) && (trackKey === STATE.lastTrackKey || STATE.prefetchKeys.has(trackKey));
+    if (!trackKey) return false;
+    if (STATE.prefetchKeys.has(trackKey)) return true;
+    // A search past its time limit (track-search.js): its providers stop at their next check.
+    return trackKey === STATE.lastTrackKey && trackKey !== STATE.searchCutoffKey;
   }
   // Provider progress shows in the lyrics panel only for the song on screen, never for a look-ahead.
   function providerStatus(trackKey, text) {
@@ -1678,6 +1684,8 @@ function perfProbeFramesText() {
     const fit = lyricsLanguageFit(result, info || STATE.activeSearchInfo, expected);
     const languageScore = fit >= 10 ? 25 : fit >= 0 ? 15 : 0;
 
+    // The order in the settings breaks ties between otherwise similar candidates (language fit
+    // and sync detail come first, and the settings page says so).
     const priorityIndex = providerPriority(result._providerKey);
     const providerScore = Math.max(4, 20 - priorityIndex * 4);
 
@@ -2624,13 +2632,16 @@ function perfProbeFramesText() {
   function diagnosticSnapshot() {
     let version = "unknown";
     try {
-      version = chrome.runtime.getManifest().version || version;
+      // version_name too (a dev build says 3.6.0-dev), the same as the settings page shows.
+      const manifest = chrome.runtime.getManifest();
+      version = manifest.version_name || manifest.version || version;
     } catch (_) {}
     const videoId = String(getAuthoritativeVideoId() || STATE.displayedVideoId || "");
     const player = getFreshPlayerSnapshot();
     return {
       version,
       health: lyricsHealthState(),
+      tickError: STATE.lastTickError || "none",
       videoId: videoId || "none",
       provider: STATE.source || "none",
       sync: STATE.syncLevel || "none",
@@ -4359,7 +4370,7 @@ function perfProbeFramesText() {
   function cleanTitle(value) {
     let s = (value || "").normalize("NFKC").trim();
     s = s.replace(
-      /[\s　]*[\(\[【（][^\)\]】）]*(official|music\s*video|mv|pv|audio|visualizer|lyric|lyrics|歌詞|full|short|remaster(?:ed)?|live|字幕|和訳)[^\)\]】）]*[\)\]】）]/gi,
+      /[\s　]*[\(\[【（][^\)\]】）]*(official|music\s*video|mv|pv|audio|visualizer|lyric|lyrics|歌詞|full|short|remaster(?:ed)?|live|字幕|和訳|teaser|trailer|behind\s+the\s+scenes)[^\)\]】）]*[\)\]】）]/gi,
       ""
     );
     s = s.replace(/[\s　]+(?:official\s*)?(?:music\s*)?(?:video|mv|pv|audio|visualizer|lyrics?)\s*$/gi, "");
@@ -4395,7 +4406,9 @@ function perfProbeFramesText() {
     const noFeat = stripFeaturing(cleaned);
     const noBrackets = stripAllBrackets(noFeat);
     const beforeSlash = noBrackets.split(/\s+[\/｜|]\s+/)[0]?.trim();
-    return uniq([title, cleaned, noFeat, noBrackets, beforeSlash]);
+    // The cleaned title first: the raw one often carries "(Official Music Video)" and the like,
+    // which almost never matches, and every provider tries these in order.
+    return uniq([cleaned, title, noFeat, noBrackets, beforeSlash]);
   }
 
   function artistVariants(artist) {
@@ -4675,9 +4688,14 @@ function perfProbeFramesText() {
     setStatus(STATE.contextInvalidated ? CONTEXT_RELOAD_MESSAGE : `保存に失敗しました: ${error.message}`);
   }
 
+  // options.trackKey: the song this request is for; a retry is not made once that song is no
+  // longer wanted (another song, or its search hit the time limit). A timeout is not retried (the
+  // background answers it as ok:false); only a lost message (the service worker restarting) and
+  // 429 (after Retry-After, up to 8 seconds) are, at most 3 tries in all.
   async function fetchRemote(url, responseType = "json", options = {}) {
     for (let attempt = 0; attempt < 3; attempt++) {
       if (!runtimeAvailable()) return { ok: false, status: 0, data: null, contextInvalidated: true };
+      if (attempt > 0 && options.trackKey && !trackKeyWanted(options.trackKey)) return { ok: false, status: 0, data: null, cancelled: true };
       try {
         const result = await chrome.runtime.sendMessage({
           type: "YTMLS_FETCH",
@@ -4687,7 +4705,7 @@ function perfProbeFramesText() {
           body: options.body ?? null,
           headers: options.headers || null,
           credentials: options.credentials || "omit",
-          timeoutMs: options.timeoutMs || 25000,
+          timeoutMs: options.timeoutMs || REMOTE_FETCH_TIMEOUT_MS,
         });
         if (!result) return { ok: false, status: 0, data: null };
 
@@ -4708,6 +4726,9 @@ function perfProbeFramesText() {
     }
     return { ok: false, status: 429, data: null };
   }
+
+  // Search requests: 12 seconds unless a provider asks for another (a lyrics file: 15).
+  const REMOTE_FETCH_TIMEOUT_MS = 12000;
 
   async function fetchJson(url, options = {}) {
     return fetchRemote(url, "json", options);
@@ -5039,6 +5060,7 @@ function perfProbeFramesText() {
     if (!challengeToken || !trackKeyWanted(trackKey)) return null;
 
     const res = await fetchJson(BETTER_LYRICS_V2_BASE + "verify-turnstile", {
+      trackKey,
       method: "POST",
       body: JSON.stringify({ token: challengeToken }),
       headers: { "Content-Type": "application/json" },
@@ -5238,6 +5260,7 @@ function perfProbeFramesText() {
       body.set("token", jwt);
 
       const res = await fetchText(BETTER_LYRICS_V2_BASE + "v2/lyrics", {
+        trackKey,
         method: "POST",
         body: body.toString(),
         headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
@@ -5268,6 +5291,7 @@ function perfProbeFramesText() {
     // Legacy GET is unauthenticated: never put a JWT in a URL.
 
     const res = await fetchJson(BETTER_LYRICS_V2_BASE + "lyrics?" + p.toString(), {
+      trackKey,
       credentials: "include",
       timeoutMs: 18000,
     });
@@ -5322,7 +5346,7 @@ function perfProbeFramesText() {
       if (info.album) p.set("al", info.album);
       if (duration) p.set("d", String(Math.round(duration)));
 
-      const res = await fetchJson(`https://lyrics-api.boidu.dev/getLyrics?${p.toString()}`);
+      const res = await fetchJson(`https://lyrics-api.boidu.dev/getLyrics?${p.toString()}`, { trackKey });
       if (res.ok && res.data && typeof res.data.ttml === "string") {
         if (hasSearchResultMetadata(res.data) && !searchResultMatchesTrack(res.data, x.title, x.artist, duration)) {
           await sleep(120);
@@ -5391,7 +5415,7 @@ function perfProbeFramesText() {
       if (!trackKeyWanted(trackKey)) return null;
       providerStatus(trackKey, `Unisonでも同期歌詞を探し中… ${i + 1}/${urls.length}`);
       refreshSearchingSubtext();
-      const res = await fetchJson(urls[i]);
+      const res = await fetchJson(urls[i], { trackKey });
       if (res.ok) {
         const parsed = parseUnisonData(res.data);
         if (parsed) return parsed;
@@ -5419,7 +5443,7 @@ function perfProbeFramesText() {
       const p = new URLSearchParams({ track: x.title, artist: x.artist });
       if (info.album) p.set("album", info.album);
       if (duration) p.set("duration", String(Math.round(duration)));
-      const res = await fetchJson(`https://lrc.red/api/v1?${p.toString()}`);
+      const res = await fetchJson(`https://lrc.red/api/v1?${p.toString()}`, { trackKey });
       if (!res.ok || !res.data || !Array.isArray(res.data.results) || !res.data.results.length) {
         await sleep(100);
         continue;
@@ -5437,7 +5461,7 @@ function perfProbeFramesText() {
         continue;
       }
 
-      const textRes = await fetchText(lyricsUrl);
+      const textRes = await fetchText(lyricsUrl, { trackKey, timeoutMs: 15000 });
       if (!textRes.ok || typeof textRes.data !== "string" || !textRes.data.trim()) {
         await sleep(100);
         continue;
@@ -5482,12 +5506,17 @@ function perfProbeFramesText() {
       titles[0] || info.title,
       titles[titles.length - 1] || info.title,
     ]);
+    // How many of the quick searches found anything at all: when none did, the song is most
+    // likely not in LRCLIB under any spelling, so the slower spelled-differently searches run only
+    // then. (At most 3 + 8 + 6 + 3 requests, from the 3 + 18 + 15 + 3 there were.)
+    let fastHits = 0;
     for (let i = 0; i < fastQueries.length; i++) {
       if (!trackKeyWanted(trackKey)) return null;
       providerStatus(trackKey, `LRCLIBで同期歌詞を高速検索中… ${i + 1}/${fastQueries.length}`);
       refreshSearchingSubtext();
       const p = new URLSearchParams({ q: fastQueries[i] });
-      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
+      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`, { trackKey });
+      if (res.ok && Array.isArray(res.data) && res.data.length) fastHits++;
       if (res.ok && Array.isArray(res.data)) {
         const candidate = bestSearchResult(res.data, info.title, info.artist, duration);
         if (candidate && candidate.syncedLyrics) {
@@ -5498,11 +5527,12 @@ function perfProbeFramesText() {
       await sleep(80);
     }
 
+    // Exact lookups: two spellings of the title and of the artist, each with the length (and the
+    // album when known) and once without either.
     const getAttempts = [];
-    for (const t of titles.slice(0, 3)) {
+    for (const t of titles.slice(0, 2)) {
       for (const a of artists.slice(0, 2)) {
-        getAttempts.push({ t, a, album: info.album, duration });
-        getAttempts.push({ t, a, album: "", duration });
+        getAttempts.push({ t, a, album: info.album || "", duration });
         getAttempts.push({ t, a, album: "", duration: null });
       }
     }
@@ -5515,7 +5545,7 @@ function perfProbeFramesText() {
       const p = new URLSearchParams({ track_name: x.t, artist_name: x.a });
       if (x.album) p.set("album_name", x.album);
       if (x.duration) p.set("duration", String(Math.round(x.duration)));
-      const res = await fetchJson(`https://lrclib.net/api/get?${p.toString()}`);
+      const res = await fetchJson(`https://lrclib.net/api/get?${p.toString()}`, { trackKey });
       if (res.ok && res.data && (res.data.syncedLyrics || res.data.plainLyrics)) {
         if (res.data.syncedLyrics && scoreResult(res.data, x.t, x.a, x.duration) >= 120) {
           return {
@@ -5528,10 +5558,14 @@ function perfProbeFramesText() {
       await sleep(150);
     }
 
+    if (fastHits > 0) return null;
+
+    // fetchFromLrclibQuick already asked for the title and artist exactly as the player shows them.
     const structuredAttempts = [];
     for (const t of titles) {
-      for (const a of artists) structuredAttempts.push({ t, a });
+      for (const a of artists) if (!(t === info.title && a === (info.artist || ""))) structuredAttempts.push({ t, a });
     }
+    structuredAttempts.splice(6);
 
     for (let i = 0; i < structuredAttempts.length; i++) {
       if (!trackKeyWanted(trackKey)) return null;
@@ -5539,7 +5573,7 @@ function perfProbeFramesText() {
       providerStatus(trackKey, `LRCLIBで表記を変えて探し中… ${i + 1}/${structuredAttempts.length}`);
       refreshSearchingSubtext();
       const p = new URLSearchParams({ track_name: x.t, artist_name: x.a });
-      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
+      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`, { trackKey });
       if (res.ok && Array.isArray(res.data)) {
         const candidate = bestSearchResult(res.data, x.t, x.a, duration);
         if (candidate) {
@@ -5566,7 +5600,7 @@ function perfProbeFramesText() {
       providerStatus(trackKey, `LRCLIBの広い検索で探し中… ${i + 1}/${queries.length}`);
       refreshSearchingSubtext();
       const p = new URLSearchParams({ q: queries[i] });
-      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
+      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`, { trackKey });
       if (res.ok && Array.isArray(res.data)) {
         const candidate = bestSearchResult(res.data, info.title, info.artist, duration);
         if (candidate) {
@@ -5593,7 +5627,7 @@ function perfProbeFramesText() {
     refreshSearchingSubtext();
 
     const p = buildBoiduParams(info, duration);
-    const res = await fetchJson(`https://lyrics-api.boidu.dev/${provider}/getLyrics?${p.toString()}`);
+    const res = await fetchJson(`https://lyrics-api.boidu.dev/${provider}/getLyrics?${p.toString()}`, { trackKey });
     if (!res.ok || !res.data) return null;
     if (hasSearchResultMetadata(res.data) && !searchResultMatchesTrack(res.data, info.title, info.artist, duration)) return null;
 
@@ -5634,7 +5668,7 @@ function perfProbeFramesText() {
         const p = new URLSearchParams({ track_name: t, artist_name: a });
         if (info.album) p.set("album_name", info.album);
         if (duration) p.set("duration", String(Math.round(duration)));
-        const res = await fetchJson(`https://www.karalyr.com/api/get?${p.toString()}`);
+        const res = await fetchJson(`https://www.karalyr.com/api/get?${p.toString()}`, { trackKey });
         if (res.ok && res.data && (res.data.syncedLyrics || res.data.plainLyrics)) {
           if (res.data.syncedLyrics && (!hasSearchResultMetadata(res.data) || searchResultMatchesTrack(res.data, t, a, duration))) {
             return { lines: parseLRC(res.data.syncedLyrics), syncLevel: "line", _source: "Karalyr" };
@@ -5650,7 +5684,7 @@ function perfProbeFramesText() {
   async function fetchFromLrclibQuick(info, duration, trackKey) {
     if (!trackKeyWanted(trackKey)) return null;
     const params = new URLSearchParams({track_name:info.title, artist_name:info.artist || ''});
-    const response = await fetchJson('https://lrclib.net/api/search?' + params, {timeoutMs:8000});
+    const response = await fetchJson('https://lrclib.net/api/search?' + params, {trackKey, timeoutMs:8000});
     if (!trackKeyWanted(trackKey) || !response.ok || !Array.isArray(response.data)) return null;
     const candidate = bestSearchResult(response.data.filter(item => item && item.syncedLyrics), info.title, info.artist, duration);
     if (!candidate?.syncedLyrics) return null;
@@ -6484,8 +6518,28 @@ function perfProbeFramesText() {
     saveLyricsCacheToStorage();
   }
 
+  // Lines as the panel draws them: objects with a text, a finite time (or none) and, when there
+  // are words, words with finite times. Lyrics come from providers, the cache, saved lyrics and
+  // other tabs' edits; one broken line (null, a string, a NaN time) used to throw on every tick.
+  function normalizeLyricsLines(lines) {
+    if (!Array.isArray(lines)) return [];
+    const finite = value => (value != null && value !== "" && Number.isFinite(Number(value)) ? Number(value) : null);
+    const out = [];
+    for (const line of lines) {
+      if (!line || typeof line !== "object") continue;
+      const words = Array.isArray(line.words)
+        ? line.words.filter(word => word && typeof word === "object" && Number.isFinite(Number(word.time)))
+          .map(word => ({...word, text: String(word.text ?? ""), time: Number(word.time), end: finite(word.end)}))
+        : [];
+      out.push({...line, text: String(line.text ?? ""), time: finite(line.time), end: finite(line.end), words});
+    }
+    return out;
+  }
+
   function applyLyricsResult(result, info, trackKey, searchGeneration) {
     if (!result || !Array.isArray(result.lines) || !result.lines.length) return false;
+    result.lines = normalizeLyricsLines(result.lines);
+    if (!result.lines.length) return false;
     // v1.8.1: 同期情報のない通常歌詞は表示しない。追跡できる歌詞だけを採用する。
     if (String(result.syncLevel || "none") === "none" || !result.lines.some((line) => line && line.time != null)) return false;
     if (trackKey !== STATE.lastTrackKey || searchGeneration !== STATE.searchGeneration) return false;
@@ -6512,7 +6566,7 @@ function perfProbeFramesText() {
     const firstResultForTrack = !STATE.hasLyricsResult || STATE.lastDisplayedTrackKey !== trackKey;
     const edited = applySavedLyricsEdits(result, info);
     const displayResult = edited.result;
-    STATE.lines = displayResult.lines;
+    STATE.lines = normalizeLyricsLines(displayResult.lines);
     STATE.syncLevel = displayResult.syncLevel || "none";
     STATE.hasSync = STATE.syncLevel !== "none" && STATE.lines.some((line) => line.time != null);
     STATE.hasLyricsResult = true;
@@ -7200,6 +7254,7 @@ function perfProbeFramesText() {
     }
 
     clearLyricsForNewTrack("歌詞を探し中…");
+    STATE.searchCutoffKey = "";
 
     const duration = await getTrackDuration(key);
     if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
@@ -7333,10 +7388,20 @@ function perfProbeFramesText() {
       }
     })());
 
-    await Promise.allSettled(tasks);
+    // A time limit for the whole search: 20 seconds while nothing is shown, 30 once lyrics are on
+    // screen (slower providers may still bring better ones). Past it the providers stop at their
+    // next check (trackKeyWanted) and the search ends with what it has.
+    const settled = Promise.allSettled(tasks);
+    let timedOut = !(await raceSearchDeadline(settled, SEARCH_DEADLINE_MS));
+    if (timedOut && foundAny) timedOut = !(await raceSearchDeadline(settled, SEARCH_DEADLINE_SHOWN_MS - SEARCH_DEADLINE_MS));
+    if (timedOut && key === STATE.lastTrackKey && myGeneration === STATE.searchGeneration) {
+      STATE.searchCutoffKey = key;
+      STATE.lastSearchTimedOut = key;
+    }
     clearTimeout(ambiguousGateTimer);
     if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
-    STATE.candidateSearchKey = key;
+    // The list of candidates is complete only when every provider finished.
+    STATE.candidateSearchKey = timedOut ? "" : key;
     reevaluateCandidates(true);
 
     STATE.isSearching = false;
@@ -7356,22 +7421,31 @@ function perfProbeFramesText() {
     }
 
     STATE.hasLyricsResult = false;
-    setStatus(resolvedTrackLanguage() === "ja" ? "日本語の同期歌詞が見つかりませんでした" : "同期歌詞が見つかりませんでした");
+    setStatus((resolvedTrackLanguage() === "ja" ? "日本語の同期歌詞が見つかりませんでした" : "同期歌詞が見つかりませんでした") +
+      (timedOut ? "（時間内に見つからなかったため検索を終えました。「歌詞を再取得」でもう一度探せます）" : ""));
     ensureLyricsMount();
     renderLines();
     applySettings();
   }
 
+  // Whether the promise settled within ms (true) or the time ran out first (false).
+  function raceSearchDeadline(promise, ms) {
+    let timer = 0;
+    const limit = new Promise(resolve => { timer = setTimeout(() => resolve(false), Math.max(0, ms)); });
+    return Promise.race([promise.then(() => true), limit]).finally(() => clearTimeout(timer));
+  }
+
+  // light: quick, one-request providers (the look-ahead for the next song uses only these).
   function providerTasksFor(info, duration, key) {
     return [
-      { key: "youtubeMusic", run: () => fetchFromYouTubeMusic(info, duration, key) },
-      { key: "betterLyrics", run: () => fetchFromBetterLyricsV2(info, duration, key) },
+      { key: "youtubeMusic", light: true, run: () => fetchFromYouTubeMusic(info, duration, key) },
+      { key: "betterLyrics", light: true, run: () => fetchFromBetterLyricsV2(info, duration, key) },
       { key: "betterLyrics", run: () => fetchFromBetterLyricsJson(info, duration, key) },
       { key: "betterLyrics", run: () => fetchFromBetterLyrics(info, duration, key) },
       { key: "betterLyrics", run: () => fetchFromBoiduProvider(info, duration, key, "qq") },
       { key: "betterLyrics", run: () => fetchFromBoiduProvider(info, duration, key, "kugou") },
       { key: "lrclib", run: () => fetchFromLrclib(info, duration, key) },
-      { key: "lrclib", run: () => fetchFromLrclibQuick(info, duration, key) },
+      { key: "lrclib", light: true, run: () => fetchFromLrclibQuick(info, duration, key) },
       { key: "unison", run: () => fetchFromUnison(info, duration, key) },
       { key: "binilyrics", run: () => fetchFromBiniLyrics(info, duration, key) },
       { key: "karalyr", run: () => fetchFromKaralyr(info, duration, key) },
@@ -7391,6 +7465,8 @@ function perfProbeFramesText() {
     if (`${info.videoId || ""}::${info.title}::${info.artist}` !== key) return;
     STATE.candidateSearchKey = key;
     STATE.isCollectingCandidates = true;
+    // Opened by the user: a search that hit its time limit may run again for the candidate list.
+    if (STATE.searchCutoffKey === key) STATE.searchCutoffKey = "";
     const token = ++STATE.candidateCollectToken;
     refreshCandidatePane();
     const current = () => key === STATE.lastTrackKey && generation === STATE.searchGeneration;
@@ -7434,7 +7510,10 @@ function perfProbeFramesText() {
 // them in the cache and shows them at once, without waiting for the providers.
 // One look-ahead at a time, once per song, after the song on screen has its lyrics. Searches run
 // under their own key (STATE.prefetchKeys), so the providers keep going for it and never write
-// progress into the lyrics panel (providerStatus).
+// progress into the lyrics panel (providerStatus). Only the quick, one-request providers are asked
+// (providerTasksFor's light ones: YouTube Music, Better Lyrics V2, LRCLIB's quick search), so a
+// look-ahead costs a few requests, not the whole search again; the full search still runs if the
+// song starts without lyrics.
 const PREFETCH_START_AFTER_MS = 6000; // after the song on screen started (its own search first)
 // The song on screen shows lyrics, but a slow provider can keep its search open for a long time
 // (or, on a bad network, not end at all): look ahead anyway after this long.
@@ -7450,6 +7529,7 @@ const prefetchState = {
 // Lyrics found ahead, by video id (a few songs): checkTrackChange takes them when the song starts
 // and its own cache key (from the title and artist the player reports) has nothing.
 const prefetchedLyrics = new Map();
+let prefetchCancel = null; // ends the running look-ahead at once (cancelLyricsPrefetch)
 function keepPrefetchedLyrics(videoId, result, title = '') {
  if (!videoId || !result) return;
  prefetchedLyrics.delete(videoId);
@@ -7540,7 +7620,7 @@ async function prefetchLyricsFor(song) {
  STATE.prefetchKeys.add(key);
  try {
   const results = [];
-  const tasks = providerTasksFor(info, song.duration, key).map(async provider => {
+  const tasks = providerTasksFor(info, song.duration, key).filter(provider => provider.light).map(async provider => {
    let result = null;
    try { result = await provider.run(); } catch (_) { result = null; }
    if (!STATE.prefetchKeys.has(key) || !result || !Array.isArray(result.lines) || !result.lines.length) return;
@@ -7549,7 +7629,8 @@ async function prefetchLyricsFor(song) {
    result._candidateId = lyricCandidateIdentity(result);
    if (!results.some(other => other._candidateId === result._candidateId)) results.push(result);
   });
-  await Promise.race([Promise.allSettled(tasks), sleep(PREFETCH_TIMEOUT_MS)]);
+  const cancelled = new Promise(resolve => { prefetchCancel = resolve; });
+  await Promise.race([Promise.allSettled(tasks), sleep(PREFETCH_TIMEOUT_MS), cancelled]);
   if (!STATE.prefetchKeys.has(key)) return 'cancelled';
   // The song may have started meanwhile and found (or been given) its lyrics: keep those.
   const now = STATE.lyricsCache.get(cacheKey);
@@ -7561,10 +7642,14 @@ async function prefetchLyricsFor(song) {
   return `found:${best._source || best._providerKey || '?'}`;
  } finally {
   STATE.prefetchKeys.delete(key);
+  prefetchCancel = null;
  }
 }
+// Stops a running look-ahead now: its providers stop at their next check, and the wait for them
+// ends at once (running goes back to false, so the next look-ahead is not held back).
 function cancelLyricsPrefetch() {
  STATE.prefetchKeys.clear();
+ prefetchCancel?.();
 }
 async function maybePrefetchNextLyrics() {
  if (!STATE.enabled || STATE.prefetchNextLyrics === false || STATE.contextInvalidated) { if (STATE.prefetchKeys.size) cancelLyricsPrefetch(); return; }
@@ -7796,8 +7881,8 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     let ans = -1;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
-      const t = STATE.lines[mid].time;
-      if (t == null || t > currentTime) {
+      const t = STATE.lines[mid]?.time;
+      if (t == null || !Number.isFinite(t) || t > currentTime) {
         hi = mid - 1;
       } else {
         ans = mid;
@@ -11708,9 +11793,21 @@ function ensureEnhancementControls(){
    try { return tickMeasured(...args); } finally { if (started) globalThis.ytmlsPerfAdd?.('content tick (300ms)', performance.now() - started); }
   }
   // Each step of the regular tick is timed for the diagnostics (Perf: own=[tick:…]).
+  // One part of the tick failing (or an async part rejecting) must not stop the others: the error
+  // is kept for the diagnostics (STATE.lastTickError) and the next tick runs normally.
+  function noteTickError(name, error) {
+    STATE.lastTickError = `${name}: ${String(error?.message || error).slice(0, 120)}`;
+  }
   function tickPart(name, fn) {
     const started = globalThis.ytmlsPerfOn ? performance.now() : 0;
-    try { return fn(); } finally { if (started) globalThis.ytmlsPerfAdd?.(`tick:${name}`, performance.now() - started); }
+    try {
+      const result = fn();
+      if (result && typeof result.then === "function") result.then(null, error => noteTickError(name, error));
+      return result;
+    } catch (error) {
+      noteTickError(name, error);
+      return undefined;
+    } finally { if (started) globalThis.ytmlsPerfAdd?.(`tick:${name}`, performance.now() - started); }
   }
   function tickMeasured() {
     if (document.hidden || !runtimeAvailable()) return;

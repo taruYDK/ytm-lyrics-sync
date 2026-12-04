@@ -207,8 +207,8 @@
     </details>
   </section>
 <div id="settings-acquisition"><section class="section" id="settings-providers" aria-label="歌詞提供元">
-    <h2 class="section-title">歌詞提供元</h2><p class="section-description">使用する提供元と検索の順番を設定します。</p>
-    <div class="hint" style="margin-bottom:9px;">ローカル歌詞は常に最優先です。その下の5つの取得元は、有効・無効と優先順位を変更できます。</div>
+    <h2 class="section-title">歌詞提供元</h2><p class="section-description">使う提供元と、候補が同じくらい良いときにどれを選ぶかの順番を設定します。</p>
+    <div class="hint" style="margin-bottom:9px;">ローカル歌詞は常に最優先です。有効な提供元はすべて同時に探し、歌詞の言語が曲に合っているか、同期の細かさ（音節・単語・行）を先に比べます。並び順は、そこまでが同じくらいの候補の中で上の提供元を選ぶための順番です（順番だけで、言語の合わない歌詞や行単位の歌詞が選ばれることはありません）。</div>
     <div class="setting-row">
       <div class="label-block"><label class="label" for="prefetchNextLyricsToggle">次の曲の歌詞を先に読み込む</label><div class="hint">再生中に、次に再生の次の曲の歌詞を探しておきます。曲が変わるとすぐに歌詞が表示されます</div></div>
       <label class="switch small"><input type="checkbox" id="prefetchNextLyricsToggle" aria-label="次の曲の歌詞を先に読み込む" /><span class="slider"></span></label>

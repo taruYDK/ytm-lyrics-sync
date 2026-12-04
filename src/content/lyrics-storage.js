@@ -384,8 +384,28 @@
     saveLyricsCacheToStorage();
   }
 
+  // Lines as the panel draws them: objects with a text, a finite time (or none) and, when there
+  // are words, words with finite times. Lyrics come from providers, the cache, saved lyrics and
+  // other tabs' edits; one broken line (null, a string, a NaN time) used to throw on every tick.
+  function normalizeLyricsLines(lines) {
+    if (!Array.isArray(lines)) return [];
+    const finite = value => (value != null && value !== "" && Number.isFinite(Number(value)) ? Number(value) : null);
+    const out = [];
+    for (const line of lines) {
+      if (!line || typeof line !== "object") continue;
+      const words = Array.isArray(line.words)
+        ? line.words.filter(word => word && typeof word === "object" && Number.isFinite(Number(word.time)))
+          .map(word => ({...word, text: String(word.text ?? ""), time: Number(word.time), end: finite(word.end)}))
+        : [];
+      out.push({...line, text: String(line.text ?? ""), time: finite(line.time), end: finite(line.end), words});
+    }
+    return out;
+  }
+
   function applyLyricsResult(result, info, trackKey, searchGeneration) {
     if (!result || !Array.isArray(result.lines) || !result.lines.length) return false;
+    result.lines = normalizeLyricsLines(result.lines);
+    if (!result.lines.length) return false;
     // v1.8.1: 同期情報のない通常歌詞は表示しない。追跡できる歌詞だけを採用する。
     if (String(result.syncLevel || "none") === "none" || !result.lines.some((line) => line && line.time != null)) return false;
     if (trackKey !== STATE.lastTrackKey || searchGeneration !== STATE.searchGeneration) return false;
@@ -412,7 +432,7 @@
     const firstResultForTrack = !STATE.hasLyricsResult || STATE.lastDisplayedTrackKey !== trackKey;
     const edited = applySavedLyricsEdits(result, info);
     const displayResult = edited.result;
-    STATE.lines = displayResult.lines;
+    STATE.lines = normalizeLyricsLines(displayResult.lines);
     STATE.syncLevel = displayResult.syncLevel || "none";
     STATE.hasSync = STATE.syncLevel !== "none" && STATE.lines.some((line) => line.time != null);
     STATE.hasLyricsResult = true;

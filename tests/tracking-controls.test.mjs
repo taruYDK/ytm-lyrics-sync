@@ -136,7 +136,7 @@ test('a candidate chosen during the search is not reported as missing when the s
     lastTrackKey:null, searchGeneration:0, lyricCandidates:[], providerEnabled:{youtubeMusic:true, betterLyrics:false, lrclib:false, unison:false, binilyrics:false, karalyr:false},
     lyricsCache:new Map(), videoIdChangedAt:0, observedVideoId:'', manualSelectedCandidateId:'', hasLyricsResult:false};
   let now = 0;
-  const c = vm.createContext({STATE, performance:{now:()=>now}, setTimeout, clearTimeout,
+  const c = vm.createContext({STATE, performance:{now:()=>now}, setTimeout, clearTimeout, SEARCH_DEADLINE_MS:20000, SEARCH_DEADLINE_SHOWN_MS:30000,
     getVideoElement:()=>null, getFreshPlayerSnapshot:()=>({videoId:'song', playerState:1}), getVideoId:()=> 'song', getPlayerVideoIdFromDom:()=> 'song',
     getTrackInfo:()=>({videoId:'song', title:'曲', artist:'歌手'}), effectiveSearchInfo:i=>i, titlesLikelySame:()=>false,
     openLyricsTabForTrack(){}, getAuthoritativeVideoId:()=> 'song', updateLyricsToolsUi(){}, localLyricsResult:()=>null, getLocalLyricsEntry:()=>null, getPinnedLyricsEntry:()=>null,

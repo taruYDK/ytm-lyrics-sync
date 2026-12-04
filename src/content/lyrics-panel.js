@@ -26,6 +26,8 @@
     const fit = lyricsLanguageFit(result, info || STATE.activeSearchInfo, expected);
     const languageScore = fit >= 10 ? 25 : fit >= 0 ? 15 : 0;
 
+    // The order in the settings breaks ties between otherwise similar candidates (language fit
+    // and sync detail come first, and the settings page says so).
     const priorityIndex = providerPriority(result._providerKey);
     const providerScore = Math.max(4, 20 - priorityIndex * 4);
 
@@ -972,13 +974,16 @@
   function diagnosticSnapshot() {
     let version = "unknown";
     try {
-      version = chrome.runtime.getManifest().version || version;
+      // version_name too (a dev build says 3.6.0-dev), the same as the settings page shows.
+      const manifest = chrome.runtime.getManifest();
+      version = manifest.version_name || manifest.version || version;
     } catch (_) {}
     const videoId = String(getAuthoritativeVideoId() || STATE.displayedVideoId || "");
     const player = getFreshPlayerSnapshot();
     return {
       version,
       health: lyricsHealthState(),
+      tickError: STATE.lastTickError || "none",
       videoId: videoId || "none",
       provider: STATE.source || "none",
       sync: STATE.syncLevel || "none",

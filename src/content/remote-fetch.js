@@ -41,9 +41,14 @@
     setStatus(STATE.contextInvalidated ? CONTEXT_RELOAD_MESSAGE : `保存に失敗しました: ${error.message}`);
   }
 
+  // options.trackKey: the song this request is for; a retry is not made once that song is no
+  // longer wanted (another song, or its search hit the time limit). A timeout is not retried (the
+  // background answers it as ok:false); only a lost message (the service worker restarting) and
+  // 429 (after Retry-After, up to 8 seconds) are, at most 3 tries in all.
   async function fetchRemote(url, responseType = "json", options = {}) {
     for (let attempt = 0; attempt < 3; attempt++) {
       if (!runtimeAvailable()) return { ok: false, status: 0, data: null, contextInvalidated: true };
+      if (attempt > 0 && options.trackKey && !trackKeyWanted(options.trackKey)) return { ok: false, status: 0, data: null, cancelled: true };
       try {
         const result = await chrome.runtime.sendMessage({
           type: "YTMLS_FETCH",
@@ -53,7 +58,7 @@
           body: options.body ?? null,
           headers: options.headers || null,
           credentials: options.credentials || "omit",
-          timeoutMs: options.timeoutMs || 25000,
+          timeoutMs: options.timeoutMs || REMOTE_FETCH_TIMEOUT_MS,
         });
         if (!result) return { ok: false, status: 0, data: null };
 
@@ -74,6 +79,9 @@
     }
     return { ok: false, status: 429, data: null };
   }
+
+  // Search requests: 12 seconds unless a provider asks for another (a lyrics file: 15).
+  const REMOTE_FETCH_TIMEOUT_MS = 12000;
 
   async function fetchJson(url, options = {}) {
     return fetchRemote(url, "json", options);

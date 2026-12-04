@@ -184,6 +184,7 @@
     }
 
     clearLyricsForNewTrack("歌詞を探し中…");
+    STATE.searchCutoffKey = "";
 
     const duration = await getTrackDuration(key);
     if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
@@ -317,10 +318,20 @@
       }
     })());
 
-    await Promise.allSettled(tasks);
+    // A time limit for the whole search: 20 seconds while nothing is shown, 30 once lyrics are on
+    // screen (slower providers may still bring better ones). Past it the providers stop at their
+    // next check (trackKeyWanted) and the search ends with what it has.
+    const settled = Promise.allSettled(tasks);
+    let timedOut = !(await raceSearchDeadline(settled, SEARCH_DEADLINE_MS));
+    if (timedOut && foundAny) timedOut = !(await raceSearchDeadline(settled, SEARCH_DEADLINE_SHOWN_MS - SEARCH_DEADLINE_MS));
+    if (timedOut && key === STATE.lastTrackKey && myGeneration === STATE.searchGeneration) {
+      STATE.searchCutoffKey = key;
+      STATE.lastSearchTimedOut = key;
+    }
     clearTimeout(ambiguousGateTimer);
     if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
-    STATE.candidateSearchKey = key;
+    // The list of candidates is complete only when every provider finished.
+    STATE.candidateSearchKey = timedOut ? "" : key;
     reevaluateCandidates(true);
 
     STATE.isSearching = false;
@@ -340,22 +351,31 @@
     }
 
     STATE.hasLyricsResult = false;
-    setStatus(resolvedTrackLanguage() === "ja" ? "日本語の同期歌詞が見つかりませんでした" : "同期歌詞が見つかりませんでした");
+    setStatus((resolvedTrackLanguage() === "ja" ? "日本語の同期歌詞が見つかりませんでした" : "同期歌詞が見つかりませんでした") +
+      (timedOut ? "（時間内に見つからなかったため検索を終えました。「歌詞を再取得」でもう一度探せます）" : ""));
     ensureLyricsMount();
     renderLines();
     applySettings();
   }
 
+  // Whether the promise settled within ms (true) or the time ran out first (false).
+  function raceSearchDeadline(promise, ms) {
+    let timer = 0;
+    const limit = new Promise(resolve => { timer = setTimeout(() => resolve(false), Math.max(0, ms)); });
+    return Promise.race([promise.then(() => true), limit]).finally(() => clearTimeout(timer));
+  }
+
+  // light: quick, one-request providers (the look-ahead for the next song uses only these).
   function providerTasksFor(info, duration, key) {
     return [
-      { key: "youtubeMusic", run: () => fetchFromYouTubeMusic(info, duration, key) },
-      { key: "betterLyrics", run: () => fetchFromBetterLyricsV2(info, duration, key) },
+      { key: "youtubeMusic", light: true, run: () => fetchFromYouTubeMusic(info, duration, key) },
+      { key: "betterLyrics", light: true, run: () => fetchFromBetterLyricsV2(info, duration, key) },
       { key: "betterLyrics", run: () => fetchFromBetterLyricsJson(info, duration, key) },
       { key: "betterLyrics", run: () => fetchFromBetterLyrics(info, duration, key) },
       { key: "betterLyrics", run: () => fetchFromBoiduProvider(info, duration, key, "qq") },
       { key: "betterLyrics", run: () => fetchFromBoiduProvider(info, duration, key, "kugou") },
       { key: "lrclib", run: () => fetchFromLrclib(info, duration, key) },
-      { key: "lrclib", run: () => fetchFromLrclibQuick(info, duration, key) },
+      { key: "lrclib", light: true, run: () => fetchFromLrclibQuick(info, duration, key) },
       { key: "unison", run: () => fetchFromUnison(info, duration, key) },
       { key: "binilyrics", run: () => fetchFromBiniLyrics(info, duration, key) },
       { key: "karalyr", run: () => fetchFromKaralyr(info, duration, key) },
@@ -375,6 +395,8 @@
     if (`${info.videoId || ""}::${info.title}::${info.artist}` !== key) return;
     STATE.candidateSearchKey = key;
     STATE.isCollectingCandidates = true;
+    // Opened by the user: a search that hit its time limit may run again for the candidate list.
+    if (STATE.searchCutoffKey === key) STATE.searchCutoffKey = "";
     const token = ++STATE.candidateCollectToken;
     refreshCandidatePane();
     const current = () => key === STATE.lastTrackKey && generation === STATE.searchGeneration;

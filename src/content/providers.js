@@ -73,6 +73,7 @@
     if (!challengeToken || !trackKeyWanted(trackKey)) return null;
 
     const res = await fetchJson(BETTER_LYRICS_V2_BASE + "verify-turnstile", {
+      trackKey,
       method: "POST",
       body: JSON.stringify({ token: challengeToken }),
       headers: { "Content-Type": "application/json" },
@@ -272,6 +273,7 @@
       body.set("token", jwt);
 
       const res = await fetchText(BETTER_LYRICS_V2_BASE + "v2/lyrics", {
+        trackKey,
         method: "POST",
         body: body.toString(),
         headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
@@ -302,6 +304,7 @@
     // Legacy GET is unauthenticated: never put a JWT in a URL.
 
     const res = await fetchJson(BETTER_LYRICS_V2_BASE + "lyrics?" + p.toString(), {
+      trackKey,
       credentials: "include",
       timeoutMs: 18000,
     });
@@ -356,7 +359,7 @@
       if (info.album) p.set("al", info.album);
       if (duration) p.set("d", String(Math.round(duration)));
 
-      const res = await fetchJson(`https://lyrics-api.boidu.dev/getLyrics?${p.toString()}`);
+      const res = await fetchJson(`https://lyrics-api.boidu.dev/getLyrics?${p.toString()}`, { trackKey });
       if (res.ok && res.data && typeof res.data.ttml === "string") {
         if (hasSearchResultMetadata(res.data) && !searchResultMatchesTrack(res.data, x.title, x.artist, duration)) {
           await sleep(120);
@@ -425,7 +428,7 @@
       if (!trackKeyWanted(trackKey)) return null;
       providerStatus(trackKey, `Unisonでも同期歌詞を探し中… ${i + 1}/${urls.length}`);
       refreshSearchingSubtext();
-      const res = await fetchJson(urls[i]);
+      const res = await fetchJson(urls[i], { trackKey });
       if (res.ok) {
         const parsed = parseUnisonData(res.data);
         if (parsed) return parsed;
@@ -453,7 +456,7 @@
       const p = new URLSearchParams({ track: x.title, artist: x.artist });
       if (info.album) p.set("album", info.album);
       if (duration) p.set("duration", String(Math.round(duration)));
-      const res = await fetchJson(`https://lrc.red/api/v1?${p.toString()}`);
+      const res = await fetchJson(`https://lrc.red/api/v1?${p.toString()}`, { trackKey });
       if (!res.ok || !res.data || !Array.isArray(res.data.results) || !res.data.results.length) {
         await sleep(100);
         continue;
@@ -471,7 +474,7 @@
         continue;
       }
 
-      const textRes = await fetchText(lyricsUrl);
+      const textRes = await fetchText(lyricsUrl, { trackKey, timeoutMs: 15000 });
       if (!textRes.ok || typeof textRes.data !== "string" || !textRes.data.trim()) {
         await sleep(100);
         continue;
@@ -516,12 +519,17 @@
       titles[0] || info.title,
       titles[titles.length - 1] || info.title,
     ]);
+    // How many of the quick searches found anything at all: when none did, the song is most
+    // likely not in LRCLIB under any spelling, so the slower spelled-differently searches run only
+    // then. (At most 3 + 8 + 6 + 3 requests, from the 3 + 18 + 15 + 3 there were.)
+    let fastHits = 0;
     for (let i = 0; i < fastQueries.length; i++) {
       if (!trackKeyWanted(trackKey)) return null;
       providerStatus(trackKey, `LRCLIBで同期歌詞を高速検索中… ${i + 1}/${fastQueries.length}`);
       refreshSearchingSubtext();
       const p = new URLSearchParams({ q: fastQueries[i] });
-      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
+      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`, { trackKey });
+      if (res.ok && Array.isArray(res.data) && res.data.length) fastHits++;
       if (res.ok && Array.isArray(res.data)) {
         const candidate = bestSearchResult(res.data, info.title, info.artist, duration);
         if (candidate && candidate.syncedLyrics) {
@@ -532,11 +540,12 @@
       await sleep(80);
     }
 
+    // Exact lookups: two spellings of the title and of the artist, each with the length (and the
+    // album when known) and once without either.
     const getAttempts = [];
-    for (const t of titles.slice(0, 3)) {
+    for (const t of titles.slice(0, 2)) {
       for (const a of artists.slice(0, 2)) {
-        getAttempts.push({ t, a, album: info.album, duration });
-        getAttempts.push({ t, a, album: "", duration });
+        getAttempts.push({ t, a, album: info.album || "", duration });
         getAttempts.push({ t, a, album: "", duration: null });
       }
     }
@@ -549,7 +558,7 @@
       const p = new URLSearchParams({ track_name: x.t, artist_name: x.a });
       if (x.album) p.set("album_name", x.album);
       if (x.duration) p.set("duration", String(Math.round(x.duration)));
-      const res = await fetchJson(`https://lrclib.net/api/get?${p.toString()}`);
+      const res = await fetchJson(`https://lrclib.net/api/get?${p.toString()}`, { trackKey });
       if (res.ok && res.data && (res.data.syncedLyrics || res.data.plainLyrics)) {
         if (res.data.syncedLyrics && scoreResult(res.data, x.t, x.a, x.duration) >= 120) {
           return {
@@ -562,10 +571,14 @@
       await sleep(150);
     }
 
+    if (fastHits > 0) return null;
+
+    // fetchFromLrclibQuick already asked for the title and artist exactly as the player shows them.
     const structuredAttempts = [];
     for (const t of titles) {
-      for (const a of artists) structuredAttempts.push({ t, a });
+      for (const a of artists) if (!(t === info.title && a === (info.artist || ""))) structuredAttempts.push({ t, a });
     }
+    structuredAttempts.splice(6);
 
     for (let i = 0; i < structuredAttempts.length; i++) {
       if (!trackKeyWanted(trackKey)) return null;
@@ -573,7 +586,7 @@
       providerStatus(trackKey, `LRCLIBで表記を変えて探し中… ${i + 1}/${structuredAttempts.length}`);
       refreshSearchingSubtext();
       const p = new URLSearchParams({ track_name: x.t, artist_name: x.a });
-      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
+      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`, { trackKey });
       if (res.ok && Array.isArray(res.data)) {
         const candidate = bestSearchResult(res.data, x.t, x.a, duration);
         if (candidate) {
@@ -600,7 +613,7 @@
       providerStatus(trackKey, `LRCLIBの広い検索で探し中… ${i + 1}/${queries.length}`);
       refreshSearchingSubtext();
       const p = new URLSearchParams({ q: queries[i] });
-      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
+      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`, { trackKey });
       if (res.ok && Array.isArray(res.data)) {
         const candidate = bestSearchResult(res.data, info.title, info.artist, duration);
         if (candidate) {
@@ -627,7 +640,7 @@
     refreshSearchingSubtext();
 
     const p = buildBoiduParams(info, duration);
-    const res = await fetchJson(`https://lyrics-api.boidu.dev/${provider}/getLyrics?${p.toString()}`);
+    const res = await fetchJson(`https://lyrics-api.boidu.dev/${provider}/getLyrics?${p.toString()}`, { trackKey });
     if (!res.ok || !res.data) return null;
     if (hasSearchResultMetadata(res.data) && !searchResultMatchesTrack(res.data, info.title, info.artist, duration)) return null;
 
@@ -668,7 +681,7 @@
         const p = new URLSearchParams({ track_name: t, artist_name: a });
         if (info.album) p.set("album_name", info.album);
         if (duration) p.set("duration", String(Math.round(duration)));
-        const res = await fetchJson(`https://www.karalyr.com/api/get?${p.toString()}`);
+        const res = await fetchJson(`https://www.karalyr.com/api/get?${p.toString()}`, { trackKey });
         if (res.ok && res.data && (res.data.syncedLyrics || res.data.plainLyrics)) {
           if (res.data.syncedLyrics && (!hasSearchResultMetadata(res.data) || searchResultMatchesTrack(res.data, t, a, duration))) {
             return { lines: parseLRC(res.data.syncedLyrics), syncLevel: "line", _source: "Karalyr" };
@@ -684,7 +697,7 @@
   async function fetchFromLrclibQuick(info, duration, trackKey) {
     if (!trackKeyWanted(trackKey)) return null;
     const params = new URLSearchParams({track_name:info.title, artist_name:info.artist || ''});
-    const response = await fetchJson('https://lrclib.net/api/search?' + params, {timeoutMs:8000});
+    const response = await fetchJson('https://lrclib.net/api/search?' + params, {trackKey, timeoutMs:8000});
     if (!trackKeyWanted(trackKey) || !response.ok || !Array.isArray(response.data)) return null;
     const candidate = bestSearchResult(response.data.filter(item => item && item.syncedLyrics), info.title, info.artist, duration);
     if (!candidate?.syncedLyrics) return null;

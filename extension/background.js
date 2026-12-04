@@ -19,6 +19,7 @@ async function readLimitedResponse(response, controller) {
   } finally { reader.releaseLock(); }
 }
 importScripts('backup-validation.js', 'storage-broker.js', 'readings-service.js');
+const MAX_REQUEST_BODY_CHARS = 64 * 1024;
 // Cross-origin fetch helper for Manifest V3.
 // Provider-specific headers are isolated here to avoid CORS/preflight mistakes.
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -31,8 +32,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   const allowedHosts = new Set([
     "lrclib.net",
-    "www.lrclib.net",
-    "karalyr.com",
     "www.karalyr.com",
     "lyrics-api.boidu.dev",
     "lyrics.api.dacubeking.com",
@@ -43,9 +42,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
     let timeoutId = null;
     try {
+      if (typeof message.url !== "string" || message.url.length > 4096) {
+        sendResponse({ ok: false, status: 0, data: null, error: "blocked url" });
+        return;
+      }
       const url = new URL(message.url);
-      if (url.protocol !== "https:" || !allowedHosts.has(url.hostname)) {
+      // https to the providers only, never with a user name or password in the address.
+      if (url.protocol !== "https:" || !allowedHosts.has(url.hostname) || url.username || url.password) {
         sendResponse({ ok: false, status: 0, data: null, error: "blocked host" });
+        return;
+      }
+      // Only the methods the providers use, and a small request body.
+      const method = String(message.method || "GET").toUpperCase();
+      const body = message.body == null ? null : String(message.body);
+      if (!["GET", "POST", "HEAD"].includes(method) || (body && body.length > MAX_REQUEST_BODY_CHARS)) {
+        sendResponse({ ok: false, status: 0, data: null, error: "blocked request" });
         return;
       }
 
@@ -55,7 +66,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         ? Math.max(1000, Math.min(60000, requestedTimeout)) : 25000;
       timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-      const method = String(message.method || "GET").toUpperCase();
       const headers = {
         "Accept": message.responseType === "text"
           ? "text/event-stream,text/plain,application/xml,text/xml,*/*"
@@ -63,7 +73,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       };
 
       // LRCLIB専用。別Providerには絶対に送らない。
-      if (url.hostname === "lrclib.net" || url.hostname === "www.lrclib.net") {
+      if (url.hostname === "lrclib.net") {
         headers["Lrclib-Client"] = `YT-Music-Lyrics-Sync/${chrome.runtime.getManifest().version}`;
       }
 
@@ -87,9 +97,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         redirect: "error",
         credentials: url.hostname === "lyrics.api.dacubeking.com" && message.credentials === "include" ? "include" : "omit",
       };
-      if (method !== "GET" && method !== "HEAD" && message.body != null) {
-        init.body = String(message.body);
-      }
+      if (method === "POST" && body != null) init.body = body;
 
       const response = await fetch(url.toString(), init);
       const text = await readLimitedResponse(response, controller);

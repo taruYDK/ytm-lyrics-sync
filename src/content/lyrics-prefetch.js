@@ -4,7 +4,10 @@
 // them in the cache and shows them at once, without waiting for the providers.
 // One look-ahead at a time, once per song, after the song on screen has its lyrics. Searches run
 // under their own key (STATE.prefetchKeys), so the providers keep going for it and never write
-// progress into the lyrics panel (providerStatus).
+// progress into the lyrics panel (providerStatus). Only the quick, one-request providers are asked
+// (providerTasksFor's light ones: YouTube Music, Better Lyrics V2, LRCLIB's quick search), so a
+// look-ahead costs a few requests, not the whole search again; the full search still runs if the
+// song starts without lyrics.
 const PREFETCH_START_AFTER_MS = 6000; // after the song on screen started (its own search first)
 // The song on screen shows lyrics, but a slow provider can keep its search open for a long time
 // (or, on a bad network, not end at all): look ahead anyway after this long.
@@ -20,6 +23,7 @@ const prefetchState = {
 // Lyrics found ahead, by video id (a few songs): checkTrackChange takes them when the song starts
 // and its own cache key (from the title and artist the player reports) has nothing.
 const prefetchedLyrics = new Map();
+let prefetchCancel = null; // ends the running look-ahead at once (cancelLyricsPrefetch)
 function keepPrefetchedLyrics(videoId, result, title = '') {
  if (!videoId || !result) return;
  prefetchedLyrics.delete(videoId);
@@ -110,7 +114,7 @@ async function prefetchLyricsFor(song) {
  STATE.prefetchKeys.add(key);
  try {
   const results = [];
-  const tasks = providerTasksFor(info, song.duration, key).map(async provider => {
+  const tasks = providerTasksFor(info, song.duration, key).filter(provider => provider.light).map(async provider => {
    let result = null;
    try { result = await provider.run(); } catch (_) { result = null; }
    if (!STATE.prefetchKeys.has(key) || !result || !Array.isArray(result.lines) || !result.lines.length) return;
@@ -119,7 +123,8 @@ async function prefetchLyricsFor(song) {
    result._candidateId = lyricCandidateIdentity(result);
    if (!results.some(other => other._candidateId === result._candidateId)) results.push(result);
   });
-  await Promise.race([Promise.allSettled(tasks), sleep(PREFETCH_TIMEOUT_MS)]);
+  const cancelled = new Promise(resolve => { prefetchCancel = resolve; });
+  await Promise.race([Promise.allSettled(tasks), sleep(PREFETCH_TIMEOUT_MS), cancelled]);
   if (!STATE.prefetchKeys.has(key)) return 'cancelled';
   // The song may have started meanwhile and found (or been given) its lyrics: keep those.
   const now = STATE.lyricsCache.get(cacheKey);
@@ -131,10 +136,14 @@ async function prefetchLyricsFor(song) {
   return `found:${best._source || best._providerKey || '?'}`;
  } finally {
   STATE.prefetchKeys.delete(key);
+  prefetchCancel = null;
  }
 }
+// Stops a running look-ahead now: its providers stop at their next check, and the wait for them
+// ends at once (running goes back to false, so the next look-ahead is not held back).
 function cancelLyricsPrefetch() {
  STATE.prefetchKeys.clear();
+ prefetchCancel?.();
 }
 async function maybePrefetchNextLyrics() {
  if (!STATE.enabled || STATE.prefetchNextLyrics === false || STATE.contextInvalidated) { if (STATE.prefetchKeys.size) cancelLyricsPrefetch(); return; }

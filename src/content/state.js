@@ -10,6 +10,7 @@
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
+    searchCutoffKey: "", // この曲の検索は時間切れ（プロバイダは次の確認で止まる）
     focusFade: true,
     autoLyricsOnIdle: true, // 「次のコンテンツ」表示後、無操作なら歌詞タブへ移動
     lines: [],
@@ -226,8 +227,13 @@
 
   // A provider search goes on while its song is the one shown, or the one being looked up ahead
   // (lyrics-prefetch.js); either way it stops once neither wants it.
+  // The time limit of one song's lyrics search (track-search.js): nothing shown yet / lyrics shown.
+  const SEARCH_DEADLINE_MS = 20000, SEARCH_DEADLINE_SHOWN_MS = 30000;
   function trackKeyWanted(trackKey) {
-    return Boolean(trackKey) && (trackKey === STATE.lastTrackKey || STATE.prefetchKeys.has(trackKey));
+    if (!trackKey) return false;
+    if (STATE.prefetchKeys.has(trackKey)) return true;
+    // A search past its time limit (track-search.js): its providers stop at their next check.
+    return trackKey === STATE.lastTrackKey && trackKey !== STATE.searchCutoffKey;
   }
   // Provider progress shows in the lyrics panel only for the song on screen, never for a look-ahead.
   function providerStatus(trackKey, text) {
