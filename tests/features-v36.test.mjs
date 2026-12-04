@@ -261,10 +261,10 @@ test('listening history: counts a play after 30 seconds, adds up by day, summari
   vm.runInContext('listeningLastFlush = Date.now(); listeningTick()', c); // the first tick only starts the clock
   for (let i = 0; i < 5; i++) { now += 5000; vm.runInContext('listeningTick()', c); }
   let day = JSON.parse(vm.runInContext('JSON.stringify(listeningPending.days)', c))['2026-12-03'];
-  assert.deepEqual(day.abcdefghijk, [0, 25], '25 seconds: not yet a play');
+  assert.deepEqual(day.abcdefghijk, [0, 25, 0], '25 seconds: not yet a play');
   now += 5000; vm.runInContext('listeningTick()', c);
   day = JSON.parse(vm.runInContext('JSON.stringify(listeningPending.days)', c))['2026-12-03'];
-  assert.deepEqual(day.abcdefghijk, [1, 30]);
+  assert.deepEqual(day.abcdefghijk, [1, 30, 0], 'no lyrics shown: not a play with lyrics');
   media.paused = true; now += 5000; vm.runInContext('listeningTick()', c);
   assert.equal(JSON.parse(vm.runInContext('JSON.stringify(listeningPending.days)', c))['2026-12-03'].abcdefghijk[1], 30, 'paused time is not counted');
   // The same song from its beginning again (repeat): another play once 30 seconds are heard.
@@ -280,4 +280,28 @@ test('listening history: counts a play after 30 seconds, adds up by day, summari
   assert.deepEqual(week.artists.map(a => a.name), ['歌手A'], 'first artist of the credit');
   const all = JSON.parse(JSON.stringify(vm.runInContext('listeningSummary', c)(merged, 'all', new Date(now))));
   assert.equal(all.songs[0].videoId, 'old0000000a', 'most plays first');
+  // The small numbers: plays, days with music; older two-number entries count as no lyrics.
+  assert.equal(week.plays, 3); assert.equal(week.lyricPlays, 0); assert.equal(week.activeDays, 2);
+  assert.equal(all.plays, 12); assert.equal(all.activeDays, 3);
+});
+
+test('listening history: a play with the lyrics on screen is counted as one', () => {
+  let now = Date.parse('2026-12-04T12:00:00');
+  const media = {paused: false, ended: false, time: 1};
+  const STATE = {enabled: true, hasLyricsResult: true, lines: [{text: 'a'}], displayedVideoId: 'abcdefghijk'};
+  const c = vm.createContext({
+    Date: class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } },
+    STATE, getVideoElement: () => media, getAuthoritativeVideoId: () => 'abcdefghijk', getAuthoritativeDuration: () => 200,
+    getAuthoritativePlaybackTime: () => media.time, getTrackInfo: () => ({videoId: 'abcdefghijk', title: '星', artist: 'A'}),
+    chrome: {storage: {local: {get() {}, set() {}}}, runtime: {}}, setInterval: () => 1, clearInterval() {}, addEventListener() {}, document: {addEventListener() {}},
+    Object, Math, String, Number, Map, Promise, JSON,
+  });
+  vm.runInContext(read('src/content/listening-history.js'), c);
+  vm.runInContext('listeningLastFlush = Date.now(); listeningTick()', c);
+  for (let i = 0; i < 10; i++) { now += 5000; media.time += 5; vm.runInContext('listeningLastFlush = Date.now(); listeningTick()', c); }
+  const entry = JSON.parse(vm.runInContext('JSON.stringify(listeningPending.days)', c))['2026-12-04'].abcdefghijk;
+  assert.deepEqual(entry.slice(0, 1).concat(entry.slice(2)), [1, 1], 'one play, one with lyrics (not once per tick)');
+  // Merging adds the third number and keeps older entries working.
+  const merged = JSON.parse(JSON.stringify(vm.runInContext(`mergeListening({days: {'2026-12-04': {abcdefghijk: [2, 100]}}}, listeningPending)`, c)));
+  assert.deepEqual(merged.days['2026-12-04'].abcdefghijk.filter((_, i) => i !== 1), [3, 1]);
 });

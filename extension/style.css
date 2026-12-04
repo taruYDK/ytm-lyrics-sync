@@ -1627,7 +1627,7 @@ html :is(#ytmls-list, .ytmls-full-list) > .ytmls-loop-line::before {
 html #ytmls-tools-pane .ytmls-listening-tabs > .ytmls-tool-button.ytmls-tool-button.ytmls-tool-button[aria-selected="true"][data-period] {
   background: linear-gradient(rgb(255 255 255 / .9), rgb(255 255 255 / .9)) padding-box, linear-gradient(rgb(255 255 255 / .9), rgb(255 255 255 / .9)) border-box !important; color: #1d1d1f !important;
 }
-.ytmls-listening-body { max-height: min(190px, 25vh); overflow: auto; margin-bottom: 6px; }
+.ytmls-listening-body { max-height: min(240px, 32vh); overflow: auto; margin-bottom: 6px; }
 .ytmls-listening-total { font-size: 20px; font-weight: 800; margin: 4px 0 8px; }
 .ytmls-listening-label { margin: 8px 0 4px; font-size: 11px; font-weight: 700; opacity: .6; }
 .ytmls-listening-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; counter-reset: rank; }
@@ -1654,3 +1654,9 @@ html #ytmls-tools-pane .ytmls-listening-tabs > .ytmls-tool-button.ytmls-tool-but
 #ytmls-phrase-search button:not(:disabled):hover { background:rgba(var(--ytmls-ink, 255,255,255), .18); }
 #ytmls-list .ytmls-line.ytmls-phrase-hit { text-decoration:underline; text-decoration-color:rgb(var(--ytmls-art-accent, 255 78 106) / .55); text-underline-offset:.18em; text-decoration-thickness:2px; }
 #ytmls-list .ytmls-line.ytmls-phrase-current { text-decoration-color:rgb(var(--ytmls-art-accent, 255 78 106)); opacity:1 !important; filter:none !important; }
+/* The small numbers at the top of 聴いた記録. */
+.ytmls-listening-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 4px 0 6px; }
+.ytmls-listening-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 7px 8px; border-radius: 10px; background: rgba(var(--ytmls-ink), .06); }
+.ytmls-listening-tile dd { margin: 0; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ytmls-listening-tile dt { order: 2; font-size: 10.5px; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 420px) { .ytmls-listening-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

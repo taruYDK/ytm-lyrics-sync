@@ -1,8 +1,10 @@
 // ---------- Listening history (その他 → ツール → 聴いた記録) ----------
 // While a song plays, how long it was heard is counted on this computer only (nothing is sent):
 // chrome.storage.local ytmlsListeningV1 = {songs: {videoId: {t, a, last}}, days: {'YYYY-MM-DD':
-// {videoId: [plays, seconds]}}}. A song counts as played once 30 seconds (or half of a shorter song)
-// have been heard since it started. Recording can be turned off (ytmlsListeningEnabled).
+// {videoId: [plays, seconds, lyricPlays]}}}. A song counts as played once 30 seconds (or half of a
+// shorter song) have been heard since it started; lyricPlays counts the plays during which this
+// extension showed its lyrics (older entries have only the first two). Recording can be turned off
+// (ytmlsListeningEnabled).
 const LISTENING_KEY = 'ytmlsListeningV1', LISTENING_ENABLED_KEY = 'ytmlsListeningEnabled';
 const LISTENING_KEEP_DAYS = 400, LISTENING_MAX_SONGS = 3000;
 let listeningEnabled = true;
@@ -37,10 +39,13 @@ function listeningTick() {
  if (step <= 0) return;
  listeningSession.heard += step;
  const day = (listeningPending.days[listeningDay()] ||= {});
- const entry = (day[playing.id] ||= [0, 0]);
+ const entry = (day[playing.id] ||= [0, 0, 0]);
  entry[1] += step;
+ // Lyrics shown for this song at some point of this play (the panel, fullscreen or mini player).
+ if (STATE.hasLyricsResult && STATE.lines?.length && String(STATE.displayedVideoId || '') === playing.id) listeningSession.lyrics = true;
  const needed = Number.isFinite(playing.duration) && playing.duration > 0 ? Math.min(30, playing.duration / 2) : 30;
- if (!listeningSession.counted && listeningSession.heard >= needed) { listeningSession.counted = true; entry[0] += 1; }
+ if (!listeningSession.counted && listeningSession.heard >= needed) { listeningSession.counted = true; entry[0] += 1; listeningSession.lyricsCounted = false; }
+ if (listeningSession.counted && listeningSession.lyrics && !listeningSession.lyricsCounted) { listeningSession.lyricsCounted = true; entry[2] = (entry[2] || 0) + 1; }
  if (playing.title) listeningPending.songs[playing.id] = {t: playing.title, a: playing.artist, last: now};
  if (now - listeningLastFlush > 30000) void flushListening();
 }
@@ -69,9 +74,9 @@ function mergeListening(base, add, prune = true) {
  for (const [day, songs] of Object.entries((base && base.days) || {})) out.days[day] = {...songs};
  for (const [day, songs] of Object.entries(add.days || {})) {
   const target = (out.days[day] ||= {});
-  for (const [id, [plays, seconds]] of Object.entries(songs)) {
-   const old = target[id] || [0, 0];
-   target[id] = [old[0] + plays, Math.round((old[1] + seconds) * 10) / 10];
+  for (const [id, [plays, seconds, lyricPlays = 0]] of Object.entries(songs)) {
+   const old = target[id] || [0, 0, 0];
+   target[id] = [old[0] + plays, Math.round((old[1] + seconds) * 10) / 10, (old[2] || 0) + lyricPlays];
   }
  }
  Object.assign(out.songs, add.songs || {});
@@ -91,14 +96,17 @@ function listeningSummary(data, period, today = new Date()) {
  const days = Object.entries((data && data.days) || {});
  const from = period === 'all' ? '' : listeningDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() - (period === 'week' ? 6 : 29)));
  const songs = new Map();
- let seconds = 0;
+ let seconds = 0, plays = 0, lyricPlays = 0, activeDays = 0;
  for (const [day, entries] of days) {
   if (day < from) continue;
-  for (const [id, [plays, secs]] of Object.entries(entries)) {
+  let heardThatDay = false;
+  for (const [id, [p, secs, lp = 0]] of Object.entries(entries)) {
    const song = songs.get(id) || {videoId: id, plays: 0, seconds: 0};
-   song.plays += plays; song.seconds += secs; seconds += secs;
+   song.plays += p; song.seconds += secs; seconds += secs; plays += p; lyricPlays += lp;
+   if (secs >= 1) heardThatDay = true;
    songs.set(id, song);
   }
+  if (heardThatDay) activeDays++;
  }
  const meta = (data && data.songs) || {};
  const list = [...songs.values()].map(song => ({...song, title: meta[song.videoId]?.t || '', artist: meta[song.videoId]?.a || ''}))
@@ -112,7 +120,7 @@ function listeningSummary(data, period, today = new Date()) {
   artist.plays += song.plays; artist.seconds += song.seconds;
   artists.set(name, artist);
  }
- return {seconds, songs: list, artists: [...artists.values()].sort((a, b) => b.seconds - a.seconds)};
+ return {seconds, plays, lyricPlays, activeDays, songs: list, artists: [...artists.values()].sort((a, b) => b.seconds - a.seconds)};
 }
 function listeningDuration(seconds) {
  if (seconds < 60) return '1分未満';
@@ -145,9 +153,26 @@ async function openListeningPane() {
   for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.period === period));
   const summary = listeningSummary(mergeListening(data, listeningPending, false), period);
   body.replaceChildren();
-  const total = document.createElement('div'); total.className = 'ytmls-listening-total';
-  total.textContent = summary.seconds >= 60 ? `${listeningDuration(summary.seconds)}・${summary.songs.length}曲` : 'まだ記録がありません';
-  body.append(total);
+  if (summary.seconds < 60) {
+   const total = document.createElement('div'); total.className = 'ytmls-listening-total';
+   total.textContent = 'まだ記録がありません';
+   body.append(total);
+  } else {
+   // A row of small numbers: plays, time, plays with the lyrics on screen, days with music.
+   const tiles = document.createElement('dl'); tiles.className = 'ytmls-listening-tiles';
+   const tile = (value, label, description) => {
+    const box = document.createElement('div'); box.className = 'ytmls-listening-tile';
+    if (description) box.setAttribute('aria-description', description);
+    const dd = document.createElement('dd'); dd.textContent = value;
+    const dt = document.createElement('dt'); dt.textContent = label;
+    box.append(dt, dd); tiles.append(box);
+   };
+   tile(`${summary.plays}回`, '再生', `${summary.songs.length}曲`);
+   tile(listeningDuration(summary.seconds), '聴いた時間');
+   tile(`${summary.lyricPlays}回`, '歌詞と一緒に', '歌詞を表示しながら聴いた回数（記録を始めてから数えています）');
+   tile(`${summary.activeDays}日`, '聴いた日');
+   body.append(tiles);
+  }
   const section = (title, items, make) => {
    if (!items.length) return;
    const label = document.createElement('div'); label.className = 'ytmls-listening-label'; label.textContent = title;
@@ -155,7 +180,7 @@ async function openListeningPane() {
    for (const item of items) list.append(make(item));
    body.append(label, list);
   };
-  section('よく聴いた曲', summary.songs.slice(0, 10), song => {
+  section('よく聴いた曲 TOP 5', summary.songs.slice(0, 5), song => {
    const li = document.createElement('li');
    const button = document.createElement('button'); button.type = 'button'; button.className = 'ytmls-listening-song';
    const name = document.createElement('span'); name.className = 'ytmls-listening-name'; name.textContent = song.title || song.videoId;
