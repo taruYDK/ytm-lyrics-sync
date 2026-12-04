@@ -232,3 +232,22 @@ test('highlight: only rows around the old and new line are updated', () => {
 test('Mac-like screen: a failed build gives the page back to YouTube Music', () => {
   assert.match(read('src/apple-shell/page-layout.js'), /if \(!shell\?\.isConnected \|\| !ui\.play\?\.isConnected\) \{/);
 });
+
+test('P2 small fixes', () => {
+  assert.match(read('extension/player-bridge.js'), /const seen = new WeakSet\(\);/);
+  assert.match(read('extension/player-bridge.js'), /finally \{ try \{ if \(detector\.destroy\) detector\.destroy\(\); \} catch \(_\) \{\} \}/);
+  assert.match(read('src/content/lyrics-prefetch.js'), /message\.id && message\.id !== id/);
+  assert.doesNotMatch(read('src/apple-shell/shuffle-repeat.js'), /video\.currentTime = Math\.max/);
+  assert.match(read('extension/music-glass.js'), /else if \(lastArt === art\) lastArt = '';/);
+  assert.match(read('extension/storage-broker.js'), /typeof v === 'string' && v && !\['__proto__', 'prototype', 'constructor'\]\.includes\(v\)/);
+  assert.match(read('src/content/settings.js'), /const storageFailed = Boolean\(chrome\.runtime\?\.lastError \|\| !data\);/);
+  assert.match(read('src/content/remote-fetch.js'), /function sendRuntimeMessage\(message, timeoutMs = 20000\)/);
+  assert.match(read('extension/readings-service.js'), /chrome\.runtime\.getContexts/);
+  assert.match(read('src/content/settings.js'), /String\(info\.videoId \|\| ""\) === String\(STATE\.displayedVideoId \|\| ""\)/);
+  assert.match(read('src/content/lyrics-panel.js'), /if \(!force && details && !details\.open\) return;/);
+  assert.doesNotMatch(read('src/content/state.js'), /lyricsAutoOpenToken/);
+  assert.doesNotMatch(read('src/apple-shell/side-menu.js'), /data-icon="\$\{/);
+  assert.match(read('src/apple-shell/building.js'), /ui\.progress\.setAttribute\('role', 'slider'\)/);
+  assert.match(read('docs/PRACTICE.md'), /和訳だけは Chrome 138 以降/);
+  assert.match(read('extension/style.css'), /@media \(max-width: 640px\) \{\n  #ytmls-tools-pane/);
+});

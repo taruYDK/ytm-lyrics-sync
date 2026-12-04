@@ -1660,3 +1660,12 @@ html #ytmls-tools-pane .ytmls-listening-tabs > .ytmls-tool-button.ytmls-tool-but
 .ytmls-listening-tile dd { margin: 0; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ytmls-listening-tile dt { order: 2; font-size: 10.5px; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 420px) { .ytmls-listening-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Narrow windows (640px and less): the tools pane takes the panel's width, its button rows wrap,
+   and nothing in it scrolls sideways. */
+@media (max-width: 640px) {
+  #ytmls-tools-pane { margin-inline: 8px; padding: 12px; max-height: min(460px, 62vh); overflow-x: hidden; }
+  #ytmls-tools-pane :is(.ytmls-edit-actions, .ytmls-reading-actions, .ytmls-sleep-choices, .ytmls-listening-tabs) { flex-wrap: wrap; }
+  #ytmls-tools-pane :is(textarea, input, select) { max-width: 100%; box-sizing: border-box; }
+  #ytmls-phrase-search { margin-inline: 8px; }
+}

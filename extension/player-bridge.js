@@ -104,7 +104,8 @@
         const pick = small.find(t => (t.width || 0) >= 88) || small.at(-1) || null;
         return {videoId: typeof data?.videoId === 'string' ? data.videoId : '', thumb: pick ? String(pick.url) : ''};
       });
-      post({type: 'queue-info', payload: list});
+      // The asker's id comes back with the answer (two asks at once each get their own).
+      post({type: 'queue-info', id: typeof message.id === 'string' ? message.id.slice(0, 40) : '', payload: list});
       return;
     }
     // A song found by its lyrics (lyrics-finder.js): played through YouTube Music's own navigation,
@@ -142,8 +143,9 @@
         if (p.op === 'detect') {
           if (!globalThis.LanguageDetector) return '';
           const detector = await globalThis.LanguageDetector.create();
-          const results = await detector.detect(String(p.text || ''));
-          if (detector.destroy) detector.destroy();
+          let results;
+          try { results = await detector.detect(String(p.text || '')); }
+          finally { try { if (detector.destroy) detector.destroy(); } catch (_) {} }
           const best = results && results[0];
           return best && best.confidence > 0.4 && best.detectedLanguage !== 'und' ? String(best.detectedLanguage).split('-')[0] : '';
         }
@@ -168,8 +170,11 @@
         if (message.payload && message.payload.shuffle) {
           // A renderer marked with the shuffle icon, or named シャッフル, that carries an endpoint.
           const textOf = t => t ? (typeof t.simpleText === 'string' ? t.simpleText : Array.isArray(t.runs) ? t.runs.map(r => r && r.text || '').join('') : '') : '';
+          // Each object once (the data can point back to itself), and at most 10 levels down.
+          const seen = new WeakSet();
           const find = (node, depth) => {
-            if (!node || typeof node !== 'object' || depth > 10) return null;
+            if (!node || typeof node !== 'object' || depth > 10 || seen.has(node)) return null;
+            seen.add(node);
             const icon = node.icon && node.icon.iconType;
             const end = node.navigationEndpoint || node.serviceEndpoint || node.command;
             if (end && typeof end === 'object' && (icon === 'MUSIC_SHUFFLE' || icon === 'SHUFFLE' || /シャッフル|shuffle/i.test(textOf(node.text)))) return end;

@@ -25,6 +25,9 @@
           trackingMode: null, scrollReturnDelay: null, sourcePreference: null, timingOffsetMs: null,
         },
         (data) => {
+          // A storage error: the defaults below, and nothing is written back (no migration).
+          const storageFailed = Boolean(chrome.runtime?.lastError || !data);
+          if (storageFailed) data = {uiVersion: 9};
           STATE.trackingPosition = boundedTrackingSetting(data.trackingPosition, 42, 25, 65);
           STATE.manualScrollReturnMs = boundedTrackingSetting(data.manualScrollReturnMs, 3500, 1000, 10000);
           STATE.readingJapanese = data.readingJapanese !== false;
@@ -81,7 +84,8 @@
           if (editsForShownChanged && lyricsToolsPaneMode !== "edit" && typeof activeOriginalLyricsCandidate === "function") {
             const candidate = activeOriginalLyricsCandidate();
             const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
-            if (candidate && info && STATE.lastTrackKey) applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
+            // Only for the song on screen (activeSearchInfo can already be the next song's).
+            if (candidate && info && STATE.lastTrackKey && String(info.videoId || "") === String(STATE.displayedVideoId || "")) applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
           }
           if (typeof LYRICS_CACHE_STORAGE_KEY !== "undefined" && changes[LYRICS_CACHE_STORAGE_KEY]) mergeLyricsCacheChange(changes[LYRICS_CACHE_STORAGE_KEY]);
           if (changes[TRACK_TIMING_OFFSETS_STORAGE_KEY]) {

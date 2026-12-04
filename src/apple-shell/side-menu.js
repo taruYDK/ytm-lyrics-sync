@@ -36,7 +36,13 @@
         button.className = 'ytmls-am-item';
         button.setAttribute('aria-label', item.title);
         if (item.active) { button.classList.add('is-active'); button.setAttribute('aria-current', 'page'); }
-        button.innerHTML = `<span class="ytmls-am-item-icon" data-icon="${item.icon}">${ICONS[item.icon]}</span>`;
+        // The icon's name goes into an attribute as data, never into the markup (only the fixed
+        // icon drawings are markup).
+        const iconBox = document.createElement('span');
+        iconBox.className = 'ytmls-am-item-icon';
+        iconBox.dataset.icon = String(item.icon || '');
+        iconBox.innerHTML = ICONS[item.icon] || '';
+        button.append(iconBox);
         const label = document.createElement('span');
         label.className = 'ytmls-am-item-label';
         label.textContent = item.title;

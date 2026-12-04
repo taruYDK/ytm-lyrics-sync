@@ -413,7 +413,6 @@
   }
 
   function resetLyricsAutoOpenIdle() {
-    STATE.lyricsAutoOpenToken += 1;
     STATE.lyricsAutoOpenExpectedVideoId = '';
     STATE.lyricsAutoOpenUntil = 0;
     STATE.lyricsAutoOpenSelectedSince = 0;

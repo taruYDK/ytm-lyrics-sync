@@ -5,7 +5,7 @@
     el.className = `ytmls-am-btn ytmls-am-${name}`;
     el.setAttribute('aria-label', label);
     el.setAttribute('aria-label', label);
-    el.innerHTML = ICONS[icon];
+    el.innerHTML = ICONS[icon] || '';
     el.addEventListener('click', onClick);
     ui[name] = el;
     return el;
@@ -104,6 +104,22 @@
     ui.progress = document.createElement('div');
     ui.progress.className = 'ytmls-am-progress';
     ui.progress.setAttribute('aria-label', '再生位置');
+    // A slider for the keyboard too: ← / → move 5 seconds, Home / End to the start / end.
+    ui.progress.setAttribute('role', 'slider');
+    ui.progress.tabIndex = 0;
+    ui.progress.setAttribute('aria-valuemin', '0');
+    ui.progress.addEventListener('keydown', event => {
+      const {time, duration} = playbackPosition();
+      if (!Number.isFinite(duration) || duration <= 0 || event.altKey || event.ctrlKey || event.metaKey) return;
+      const step = {ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5}[event.key];
+      let target = null;
+      if (step) target = (Number.isFinite(time) ? time : 0) + step;
+      else if (event.key === 'Home') target = 0;
+      else if (event.key === 'End') target = duration - 1;
+      if (target == null) return;
+      event.preventDefault();
+      seekPlayback(Math.min(Math.max(0, target), Math.max(0, duration - 0.5)));
+    });
     ui.progress.innerHTML = '<span class="ytmls-am-progress-track"><span class="ytmls-am-progress-fill"></span></span>';
     ui.progressFill = ui.progress.querySelector('.ytmls-am-progress-fill');
     ui.elapsed = document.createElement('span');

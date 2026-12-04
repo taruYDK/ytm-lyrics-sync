@@ -114,7 +114,10 @@
         const el = document.createElement('button');
         el.type = 'button';
         el.className = `ytmls-am-pill ytmls-am-pill-${name}`;
-        el.innerHTML = `${icon}<span>${label}</span>`;
+        el.innerHTML = icon || '';
+        const text = document.createElement('span');
+        text.textContent = label;
+        el.append(text);
         el.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); onClick(); });
         return el;
       };

@@ -3,8 +3,15 @@ let readingDocumentCreation;
 async function ensureReadingDocument() {
   if (!readingDocumentCreation) readingDocumentCreation = (async()=>{
     const url=chrome.runtime.getURL('readings-offscreen.html');
-    const existing=await clients.matchAll();
-    if (!existing.some(client=>client.url===url)) await chrome.offscreen.createDocument({url:'readings-offscreen.html',reasons:['WORKERS'],justification:'Run the bundled Japanese dictionary in a shared worker without blocking music pages.'});
+    // The documented checks first (Chrome 116+: getContexts); clients.matchAll as before otherwise.
+    let exists=false;
+    if (chrome.runtime.getContexts) exists=(await chrome.runtime.getContexts({contextTypes:['OFFSCREEN_DOCUMENT'],documentUrls:[url]})).length>0;
+    else exists=(await clients.matchAll()).some(client=>client.url===url);
+    if (!exists) {
+      try { await chrome.offscreen.createDocument({url:'readings-offscreen.html',reasons:['WORKERS'],justification:'Run the bundled Japanese dictionary in a shared worker without blocking music pages.'}); }
+      // Made meanwhile (the worker restarted between the check and here): use that one.
+      catch (error) { if (!/single offscreen|already exists/i.test(String(error?.message||error))) throw error; }
+    }
   })().finally(()=>{readingDocumentCreation=null;});
   return readingDocumentCreation;
 }

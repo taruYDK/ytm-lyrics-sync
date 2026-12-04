@@ -245,7 +245,9 @@
       songChange.at = 0; // a place chosen by hand is not the previous song's position
       // The next snapshot brings the new time; until then the bar stays where it was dropped.
       lastSnapshot.time = Math.max(0, time); lastSnapshot.at = performance.now();
-    } else if (video) video.currentTime = Math.max(0, time);
+    }
+    // Without a recent player sample nothing is moved: the media element can still be the
+    // previous song's, and its clock can count the songs played before in it.
   }
   function currentVideo() {
     return q('#movie_player video.html5-main-video') || q('ytmusic-player video') || q('video');
@@ -554,7 +556,13 @@
         button.className = 'ytmls-am-item';
         button.setAttribute('aria-label', item.title);
         if (item.active) { button.classList.add('is-active'); button.setAttribute('aria-current', 'page'); }
-        button.innerHTML = `<span class="ytmls-am-item-icon" data-icon="${item.icon}">${ICONS[item.icon]}</span>`;
+        // The icon's name goes into an attribute as data, never into the markup (only the fixed
+        // icon drawings are markup).
+        const iconBox = document.createElement('span');
+        iconBox.className = 'ytmls-am-item-icon';
+        iconBox.dataset.icon = String(item.icon || '');
+        iconBox.innerHTML = ICONS[item.icon] || '';
+        button.append(iconBox);
         const label = document.createElement('span');
         label.className = 'ytmls-am-item-label';
         label.textContent = item.title;
@@ -615,6 +623,10 @@
     if (ui.elapsed.textContent !== elapsed) ui.elapsed.textContent = elapsed;
     const remaining = Number.isFinite(duration) && duration > 0 ? `-${formatTime(duration - time)}` : '';
     if (ui.remaining.textContent !== remaining) ui.remaining.textContent = remaining;
+    // For screen readers: whole seconds, so the attributes change once a second, not every frame.
+    const now = String(Math.floor(Number.isFinite(time) ? time : 0)), max = String(Math.floor(Number.isFinite(duration) ? duration : 0));
+    if (ui.progress.getAttribute('aria-valuenow') !== now) { ui.progress.setAttribute('aria-valuenow', now); ui.progress.setAttribute('aria-valuetext', remaining ? `${elapsed}（残り${remaining.slice(1)}）` : elapsed); }
+    if (ui.progress.getAttribute('aria-valuemax') !== max) ui.progress.setAttribute('aria-valuemax', max);
   }
 
   function progressLoop(...args) {
@@ -1153,7 +1165,7 @@
     el.className = `ytmls-am-btn ytmls-am-${name}`;
     el.setAttribute('aria-label', label);
     el.setAttribute('aria-label', label);
-    el.innerHTML = ICONS[icon];
+    el.innerHTML = ICONS[icon] || '';
     el.addEventListener('click', onClick);
     ui[name] = el;
     return el;
@@ -1252,6 +1264,22 @@
     ui.progress = document.createElement('div');
     ui.progress.className = 'ytmls-am-progress';
     ui.progress.setAttribute('aria-label', '再生位置');
+    // A slider for the keyboard too: ← / → move 5 seconds, Home / End to the start / end.
+    ui.progress.setAttribute('role', 'slider');
+    ui.progress.tabIndex = 0;
+    ui.progress.setAttribute('aria-valuemin', '0');
+    ui.progress.addEventListener('keydown', event => {
+      const {time, duration} = playbackPosition();
+      if (!Number.isFinite(duration) || duration <= 0 || event.altKey || event.ctrlKey || event.metaKey) return;
+      const step = {ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5}[event.key];
+      let target = null;
+      if (step) target = (Number.isFinite(time) ? time : 0) + step;
+      else if (event.key === 'Home') target = 0;
+      else if (event.key === 'End') target = duration - 1;
+      if (target == null) return;
+      event.preventDefault();
+      seekPlayback(Math.min(Math.max(0, target), Math.max(0, duration - 0.5)));
+    });
     ui.progress.innerHTML = '<span class="ytmls-am-progress-track"><span class="ytmls-am-progress-fill"></span></span>';
     ui.progressFill = ui.progress.querySelector('.ytmls-am-progress-fill');
     ui.elapsed = document.createElement('span');
@@ -1618,7 +1646,10 @@
         const el = document.createElement('button');
         el.type = 'button';
         el.className = `ytmls-am-pill ytmls-am-pill-${name}`;
-        el.innerHTML = `${icon}<span>${label}</span>`;
+        el.innerHTML = icon || '';
+        const text = document.createElement('span');
+        text.textContent = label;
+        el.append(text);
         el.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); onClick(); });
         return el;
       };

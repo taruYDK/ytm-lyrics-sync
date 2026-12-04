@@ -19,6 +19,10 @@
     if (ui.elapsed.textContent !== elapsed) ui.elapsed.textContent = elapsed;
     const remaining = Number.isFinite(duration) && duration > 0 ? `-${formatTime(duration - time)}` : '';
     if (ui.remaining.textContent !== remaining) ui.remaining.textContent = remaining;
+    // For screen readers: whole seconds, so the attributes change once a second, not every frame.
+    const now = String(Math.floor(Number.isFinite(time) ? time : 0)), max = String(Math.floor(Number.isFinite(duration) ? duration : 0));
+    if (ui.progress.getAttribute('aria-valuenow') !== now) { ui.progress.setAttribute('aria-valuenow', now); ui.progress.setAttribute('aria-valuetext', remaining ? `${elapsed}（残り${remaining.slice(1)}）` : elapsed); }
+    if (ui.progress.getAttribute('aria-valuemax') !== max) ui.progress.setAttribute('aria-valuemax', max);
   }
 
   function progressLoop(...args) {

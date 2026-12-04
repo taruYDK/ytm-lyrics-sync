@@ -15,7 +15,8 @@
 
   function getJapaneseReadingTokenizer() {
     return Promise.resolve({tokenize:async text=>{
-      const response=await chrome.runtime.sendMessage({type:'YTMLS_JAPANESE_TOKENS',text});
+      const message={type:'YTMLS_JAPANESE_TOKENS',text};
+      const response=await (typeof sendRuntimeMessage==='function'?sendRuntimeMessage(message,130000):chrome.runtime.sendMessage(message));
       if (!response?.ok) throw new Error(response?.error || '日本語辞書を読み込めません');
       return response.tokens;
     }});
@@ -26,7 +27,8 @@
     const words = [...new Set(texts.flatMap(text => Array.from(String(text).matchAll(/[A-Za-z]+(?:['’][A-Za-z]+)*/g), match => match[0].toLowerCase().replaceAll('’', "'"))))].filter(word => word.length <= 128).slice(0, 10000);
     if (!words.length) return {};
     const own = !raw && typeof loadEnglishReadingOverrides === 'function' ? await loadEnglishReadingOverrides() : {};
-    const response = await chrome.runtime.sendMessage({type:'YTMLS_ENGLISH_READINGS', words});
+    const message = {type:'YTMLS_ENGLISH_READINGS', words};
+    const response = await (typeof sendRuntimeMessage === 'function' ? sendRuntimeMessage(message, 30000) : chrome.runtime.sendMessage(message));
     if (!response?.ok || !response.dictionary) throw new Error(response?.error || '英語辞書を読み込めません');
     if (raw) return response.dictionary;
     const merged = { ...response.dictionary };

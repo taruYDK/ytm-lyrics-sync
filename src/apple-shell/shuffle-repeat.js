@@ -143,7 +143,9 @@
       songChange.at = 0; // a place chosen by hand is not the previous song's position
       // The next snapshot brings the new time; until then the bar stays where it was dropped.
       lastSnapshot.time = Math.max(0, time); lastSnapshot.at = performance.now();
-    } else if (video) video.currentTime = Math.max(0, time);
+    }
+    // Without a recent player sample nothing is moved: the media element can still be the
+    // previous song's, and its clock can count the songs played before in it.
   }
   function currentVideo() {
     return q('#movie_player video.html5-main-video') || q('ytmusic-player video') || q('video');

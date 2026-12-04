@@ -1218,8 +1218,15 @@
     }
   }
 
-  function updateDiagnosticsSummary() {
+  // Called by every tick: only while the diagnostics are open, and at most once a second.
+  let diagnosticsSummaryAt = 0;
+  function updateDiagnosticsSummary(force = false) {
     if (!diagnosticsSummaryEl) return;
+    const details = diagnosticsSummaryEl.closest?.("details");
+    if (!force && details && !details.open) return;
+    const now = performance.now();
+    if (!force && now - diagnosticsSummaryAt < 1000) return;
+    diagnosticsSummaryAt = now;
     const snapshot = diagnosticSnapshot();
     const sync = syncLevelShortLabel(snapshot.sync);
     const summary = `状態：${snapshot.health.label}  •  曲ID：${snapshot.videoId}  •  歌詞：${snapshot.provider}  •  同期：${sync}  •  候補：${snapshot.candidates}件`;
@@ -1428,6 +1435,7 @@
     diagnosticToggle.textContent = "診断情報";
     diagnosticToggle.dataset.icon = "info";
     diagnosticDetails.append(diagnosticToggle, diagnosticsEl);
+    diagnosticDetails.addEventListener("toggle", () => { if (diagnosticDetails.open) updateDiagnosticsSummary(true); });
     storageGroup.append(diagnosticDetails);
     // The Perf: timings only run while someone is looking at the diagnostics.
     diagnosticDetails.addEventListener("toggle", () => { if (diagnosticDetails.open && typeof perfProbeStart === "function") perfProbeStart(); });

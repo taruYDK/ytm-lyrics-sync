@@ -224,6 +224,8 @@ chrome.storage.sync.get(
     uiVersion: 9,
   },
   (data) => {
+    // A storage error gives no data: show the standard values rather than stopping here.
+    if (chrome.runtime.lastError || !data) data = {};
     trackingPosition.value = Number.isFinite(data.trackingPosition) ? Math.max(25, Math.min(65, data.trackingPosition)) : 42;
     selectRestoredValue(manualScrollReturnMs, data.manualScrollReturnMs, 3500, 1000, 10000, value => `${value / 1000}秒`);
     showTrackingPosition();

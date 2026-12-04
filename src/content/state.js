@@ -76,7 +76,6 @@
     lastKnownVideoId: "",
     lyricsCache: new Map(), // 曲(タイトル+アーティスト)ごとの取得済み歌詞キャッシュ
     playerSnapshot: null, // MAIN world の YouTube Player API から取得した実再生状態
-    lyricsAutoOpenToken: 0, // 曲切替時に「歌詞」タブを優先して開く再試行世代
     lyricsAutoOpenExpectedVideoId: "",
     lyricsAutoOpenUntil: 0,
     lyricsAutoOpenSelectedSince: 0,

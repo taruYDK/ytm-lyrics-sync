@@ -52,16 +52,19 @@ function prefetchDuration(text) {
 }
 // The video ids of the queue's songs, in the queue's order, from the player bridge (the page's own
 // item data; the content script cannot read it).
+let queueRequestSerial = 0;
 function requestQueueIds(timeoutMs = 1500) {
  return new Promise(resolve => {
   if (typeof ytmlsBridge === 'undefined') { resolve(null); return; }
   let off = null;
+  const id = `q${++queueRequestSerial}`;
   const timer = setTimeout(() => { off?.(); resolve(null); }, timeoutMs);
   off = ytmlsBridge.listen(message => {
-   if (message?.type !== 'queue-info' || !Array.isArray(message.payload)) return;
+   // Our own answer (an answer without an id is from an older bridge: taken too).
+   if (message?.type !== 'queue-info' || !Array.isArray(message.payload) || (message.id && message.id !== id)) return;
    clearTimeout(timer); off?.(); resolve(message.payload);
   });
-  ytmlsBridge.send({type: 'queue-info'});
+  ytmlsBridge.send({type: 'queue-info', id});
  });
 }
 // The song after the one playing: the next queue item with a different video id (the autoplay

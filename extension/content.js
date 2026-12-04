@@ -300,7 +300,6 @@ function readingTokensToRomaji(tokens) {
     lastKnownVideoId: "",
     lyricsCache: new Map(), // 曲(タイトル+アーティスト)ごとの取得済み歌詞キャッシュ
     playerSnapshot: null, // MAIN world の YouTube Player API から取得した実再生状態
-    lyricsAutoOpenToken: 0, // 曲切替時に「歌詞」タブを優先して開く再試行世代
     lyricsAutoOpenExpectedVideoId: "",
     lyricsAutoOpenUntil: 0,
     lyricsAutoOpenSelectedSince: 0,
@@ -787,6 +786,9 @@ function perfProbeFramesText() {
           trackingMode: null, scrollReturnDelay: null, sourcePreference: null, timingOffsetMs: null,
         },
         (data) => {
+          // A storage error: the defaults below, and nothing is written back (no migration).
+          const storageFailed = Boolean(chrome.runtime?.lastError || !data);
+          if (storageFailed) data = {uiVersion: 9};
           STATE.trackingPosition = boundedTrackingSetting(data.trackingPosition, 42, 25, 65);
           STATE.manualScrollReturnMs = boundedTrackingSetting(data.manualScrollReturnMs, 3500, 1000, 10000);
           STATE.readingJapanese = data.readingJapanese !== false;
@@ -843,7 +845,8 @@ function perfProbeFramesText() {
           if (editsForShownChanged && lyricsToolsPaneMode !== "edit" && typeof activeOriginalLyricsCandidate === "function") {
             const candidate = activeOriginalLyricsCandidate();
             const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
-            if (candidate && info && STATE.lastTrackKey) applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
+            // Only for the song on screen (activeSearchInfo can already be the next song's).
+            if (candidate && info && STATE.lastTrackKey && String(info.videoId || "") === String(STATE.displayedVideoId || "")) applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
           }
           if (typeof LYRICS_CACHE_STORAGE_KEY !== "undefined" && changes[LYRICS_CACHE_STORAGE_KEY]) mergeLyricsCacheChange(changes[LYRICS_CACHE_STORAGE_KEY]);
           if (changes[TRACK_TIMING_OFFSETS_STORAGE_KEY]) {
@@ -1369,7 +1372,6 @@ function perfProbeFramesText() {
   }
 
   function resetLyricsAutoOpenIdle() {
-    STATE.lyricsAutoOpenToken += 1;
     STATE.lyricsAutoOpenExpectedVideoId = '';
     STATE.lyricsAutoOpenUntil = 0;
     STATE.lyricsAutoOpenSelectedSince = 0;
@@ -2886,8 +2888,15 @@ function perfProbeFramesText() {
     }
   }
 
-  function updateDiagnosticsSummary() {
+  // Called by every tick: only while the diagnostics are open, and at most once a second.
+  let diagnosticsSummaryAt = 0;
+  function updateDiagnosticsSummary(force = false) {
     if (!diagnosticsSummaryEl) return;
+    const details = diagnosticsSummaryEl.closest?.("details");
+    if (!force && details && !details.open) return;
+    const now = performance.now();
+    if (!force && now - diagnosticsSummaryAt < 1000) return;
+    diagnosticsSummaryAt = now;
     const snapshot = diagnosticSnapshot();
     const sync = syncLevelShortLabel(snapshot.sync);
     const summary = `状態：${snapshot.health.label}  •  曲ID：${snapshot.videoId}  •  歌詞：${snapshot.provider}  •  同期：${sync}  •  候補：${snapshot.candidates}件`;
@@ -3096,6 +3105,7 @@ function perfProbeFramesText() {
     diagnosticToggle.textContent = "診断情報";
     diagnosticToggle.dataset.icon = "info";
     diagnosticDetails.append(diagnosticToggle, diagnosticsEl);
+    diagnosticDetails.addEventListener("toggle", () => { if (diagnosticDetails.open) updateDiagnosticsSummary(true); });
     storageGroup.append(diagnosticDetails);
     // The Perf: timings only run while someone is looking at the diagnostics.
     diagnosticDetails.addEventListener("toggle", () => { if (diagnosticDetails.open && typeof perfProbeStart === "function") perfProbeStart(); });
@@ -4686,11 +4696,19 @@ function perfProbeFramesText() {
     return false;
   }
 
+  // A message to the service worker with a time limit: a worker that stopped answering must not
+  // leave a 保存中… or 準備中… on screen for good.
+  function sendRuntimeMessage(message, timeoutMs = 20000) {
+    let timer = 0;
+    const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), timeoutMs); });
+    return Promise.race([chrome.runtime.sendMessage(message), limit]).finally(() => clearTimeout(timer));
+  }
+
   async function sendUserDataMutation(payload) {
     if (!runtimeAvailable()) throw new Error(CONTEXT_RELOAD_MESSAGE);
     let response;
     try {
-      response = await chrome.runtime.sendMessage({ type: "YTMLS_USER_DATA", captureUndo: false, ...payload });
+      response = await sendRuntimeMessage({ type: "YTMLS_USER_DATA", captureUndo: false, ...payload });
     } catch (error) {
       // Runtime messaging errors are English; show a Japanese message instead.
       throw new Error(runtimeAvailable(error) ? "保存できませんでした。もう一度お試しください。" : CONTEXT_RELOAD_MESSAGE);
@@ -6504,7 +6522,7 @@ function perfProbeFramesText() {
         STATE.lyricsEditsLoaded = true;
         const candidate = activeOriginalLyricsCandidate();
         const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
-        if (candidate && info && STATE.lastTrackKey) {
+        if (candidate && info && STATE.lastTrackKey && String(info.videoId || "") === String(STATE.displayedVideoId || "")) {
           applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
         }
         updateLyricsToolsUi();
@@ -7674,16 +7692,19 @@ function prefetchDuration(text) {
 }
 // The video ids of the queue's songs, in the queue's order, from the player bridge (the page's own
 // item data; the content script cannot read it).
+let queueRequestSerial = 0;
 function requestQueueIds(timeoutMs = 1500) {
  return new Promise(resolve => {
   if (typeof ytmlsBridge === 'undefined') { resolve(null); return; }
   let off = null;
+  const id = `q${++queueRequestSerial}`;
   const timer = setTimeout(() => { off?.(); resolve(null); }, timeoutMs);
   off = ytmlsBridge.listen(message => {
-   if (message?.type !== 'queue-info' || !Array.isArray(message.payload)) return;
+   // Our own answer (an answer without an id is from an older bridge: taken too).
+   if (message?.type !== 'queue-info' || !Array.isArray(message.payload) || (message.id && message.id !== id)) return;
    clearTimeout(timer); off?.(); resolve(message.payload);
   });
-  ytmlsBridge.send({type: 'queue-info'});
+  ytmlsBridge.send({type: 'queue-info', id});
  });
 }
 // The song after the one playing: the next queue item with a different video id (the autoplay
@@ -8477,7 +8498,8 @@ function englishReadingsButton() {
 
   function getJapaneseReadingTokenizer() {
     return Promise.resolve({tokenize:async text=>{
-      const response=await chrome.runtime.sendMessage({type:'YTMLS_JAPANESE_TOKENS',text});
+      const message={type:'YTMLS_JAPANESE_TOKENS',text};
+      const response=await (typeof sendRuntimeMessage==='function'?sendRuntimeMessage(message,130000):chrome.runtime.sendMessage(message));
       if (!response?.ok) throw new Error(response?.error || '日本語辞書を読み込めません');
       return response.tokens;
     }});
@@ -8488,7 +8510,8 @@ function englishReadingsButton() {
     const words = [...new Set(texts.flatMap(text => Array.from(String(text).matchAll(/[A-Za-z]+(?:['’][A-Za-z]+)*/g), match => match[0].toLowerCase().replaceAll('’', "'"))))].filter(word => word.length <= 128).slice(0, 10000);
     if (!words.length) return {};
     const own = !raw && typeof loadEnglishReadingOverrides === 'function' ? await loadEnglishReadingOverrides() : {};
-    const response = await chrome.runtime.sendMessage({type:'YTMLS_ENGLISH_READINGS', words});
+    const message = {type:'YTMLS_ENGLISH_READINGS', words};
+    const response = await (typeof sendRuntimeMessage === 'function' ? sendRuntimeMessage(message, 30000) : chrome.runtime.sendMessage(message));
     if (!response?.ok || !response.dictionary) throw new Error(response?.error || '英語辞書を読み込めません');
     if (raw) return response.dictionary;
     const merged = { ...response.dictionary };

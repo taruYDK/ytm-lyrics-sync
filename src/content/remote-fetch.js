@@ -24,11 +24,19 @@
     return false;
   }
 
+  // A message to the service worker with a time limit: a worker that stopped answering must not
+  // leave a 保存中… or 準備中… on screen for good.
+  function sendRuntimeMessage(message, timeoutMs = 20000) {
+    let timer = 0;
+    const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), timeoutMs); });
+    return Promise.race([chrome.runtime.sendMessage(message), limit]).finally(() => clearTimeout(timer));
+  }
+
   async function sendUserDataMutation(payload) {
     if (!runtimeAvailable()) throw new Error(CONTEXT_RELOAD_MESSAGE);
     let response;
     try {
-      response = await chrome.runtime.sendMessage({ type: "YTMLS_USER_DATA", captureUndo: false, ...payload });
+      response = await sendRuntimeMessage({ type: "YTMLS_USER_DATA", captureUndo: false, ...payload });
     } catch (error) {
       // Runtime messaging errors are English; show a Japanese message instead.
       throw new Error(runtimeAvailable(error) ? "保存できませんでした。もう一度お試しください。" : CONTEXT_RELOAD_MESSAGE);

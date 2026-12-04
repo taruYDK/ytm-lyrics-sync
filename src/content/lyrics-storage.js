@@ -274,7 +274,7 @@
         STATE.lyricsEditsLoaded = true;
         const candidate = activeOriginalLyricsCandidate();
         const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
-        if (candidate && info && STATE.lastTrackKey) {
+        if (candidate && info && STATE.lastTrackKey && String(info.videoId || "") === String(STATE.displayedVideoId || "")) {
           applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
         }
         updateLyricsToolsUi();

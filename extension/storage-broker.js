@@ -125,7 +125,7 @@ async function mutateUserData(message) {
       }
     }
   } else if (message.action === 'deleteTracks') {
-    if (!Array.isArray(message.videoIds) || !message.videoIds.every(v => typeof v === 'string')) throw new Error('曲IDが不正です。');
+    if (!Array.isArray(message.videoIds) || !message.videoIds.every(v => typeof v === 'string' && v && !['__proto__', 'prototype', 'constructor'].includes(v))) throw new Error('曲IDが不正です。');
     for (const key of USER_DATA_KEYS) {
       for (const trackId of message.videoIds) delete next[key][trackId];
       changed[key] = next[key];

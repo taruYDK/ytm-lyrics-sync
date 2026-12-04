@@ -203,7 +203,9 @@
         function loadArtwork(cors) {
         const image = new Image();
         if (cors) image.crossOrigin = "anonymous";
-        image.onerror = () => { if (token !== generation || backdrop !== canvas) return; root.style.removeProperty("--ytmls-art-accent"); if (cors) loadArtwork(false); };
+        // Failed with CORS: once more without; failed both ways: forget it, so the next update
+        // (every few seconds) tries the picture again instead of leaving the glass colourless.
+        image.onerror = () => { if (token !== generation || backdrop !== canvas) return; root.style.removeProperty("--ytmls-art-accent"); if (cors) loadArtwork(false); else if (lastArt === art) lastArt = ''; };
         image.onload = () => {
           if (token !== generation || backdrop !== canvas) return;
           // Bake blur into a tiny bitmap once per cover, not a viewport filter.
