@@ -274,6 +274,9 @@
         try { entry = JSON.parse(area.getItem('yt-player-volume') || 'null'); } catch (_) {}
         let data = {};
         try { data = entry && typeof entry.data === 'string' ? JSON.parse(entry.data) || {} : {}; } catch (_) {}
+        // A saved copy that is not an object (a number, a string): started again, or every later
+        // save failed on it.
+        if (!data || typeof data !== 'object' || Array.isArray(data)) data = {};
         data.volume = volume;
         data.muted = muted;
         const next = entry && typeof entry === 'object' ? entry : {};

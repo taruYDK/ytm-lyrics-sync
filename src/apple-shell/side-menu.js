@@ -72,9 +72,11 @@
     input.value = text;
     input.dispatchEvent(new Event('input', {bubbles: true, composed: true}));
     input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, composed: true}));
-    // If YouTube Music did not take the search, open the results page directly.
+    // If YouTube Music did not take the search, open the results page directly; not when the person
+    // went somewhere else meanwhile (the page changed).
+    const from = location.href;
     setTimeout(() => {
-      if (!location.pathname.startsWith('/search')) location.assign(`/search?q=${encodeURIComponent(text)}`);
+      if (location.href === from && !location.pathname.startsWith('/search')) location.assign(`/search?q=${encodeURIComponent(text)}`);
     }, 1500);
   }
 

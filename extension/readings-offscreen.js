@@ -25,7 +25,9 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (!readingWorker) {
     readingWorker = new Worker('readings-worker.js');
     readingWorker.onmessage = event => {
-      readingWorkerReady = true;
+      // Ready only once it has answered with readings (an error answer, such as the dictionary
+      // failing to load, keeps the long first-load wait for the next try).
+      if (event.data?.ok !== false) readingWorkerReady = true;
       const request = readingRequests.get(event.data.id);
       if (!request) return;
       clearTimeout(request.timer); readingRequests.delete(event.data.id); request.reply(event.data);

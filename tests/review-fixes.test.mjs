@@ -244,7 +244,7 @@ test('P2 small fixes', () => {
   assert.match(read('extension/player-bridge.js'), /finally \{ try \{ if \(detector\.destroy\) detector\.destroy\(\); \} catch \(_\) \{\} \}/);
   assert.match(read('src/content/lyrics-prefetch.js'), /message\.id && message\.id !== id/);
   assert.doesNotMatch(read('src/apple-shell/shuffle-repeat.js'), /video\.currentTime = Math\.max/);
-  assert.match(read('extension/music-glass.js'), /else if \(lastArt === art\) lastArt = '';/);
+  assert.match(read('extension/music-glass.js'), /else if \(lastArt === art && \(artFailures\.get\(art\) \|\| 0\) < 3\)/);
   assert.match(read('extension/storage-broker.js'), /typeof v === 'string' && v && !\['__proto__', 'prototype', 'constructor'\]\.includes\(v\)/);
   assert.match(read('src/content/settings.js'), /const storageFailed = Boolean\(chrome\.runtime\?\.lastError \|\| !data\);/);
   assert.match(read('src/content/remote-fetch.js'), /function sendRuntimeMessage\(message, timeoutMs = 20000\)/);
@@ -454,4 +454,25 @@ test('integrated review P1: UI that got stuck, leaks, and the base parts', () =>
   const broker = read('extension/storage-broker.js');
   assert.match(broker, /userUndo\.get\(message\.token\) \|\| await readUndoFromSession\(message\.token\)/);
   assert.match(broker, /readingSnapshot\(map\[item\.id\] \?\? null\) !== readingSnapshot\(JSON\.parse\(item\.after\)\)/);
+});
+
+test('integrated review P2: the smaller fixes stay in place', () => {
+  const t = read('src/content/timing-offset.js');
+  assert.match(t, /else if \(trackTimingPreview\) trackTimingPreview = null;/);
+  assert.match(t, /if \(trackTimingPopoverListeners\) return;/);
+  assert.match(t, /ghost\.inert = true;/);
+  assert.match(read('src/content/lyrics-panel.js'), /if \(lyricsToolsPaneEl\.hidden && !lyricsToolsPaneEl\.firstChild && !lyricsToolsPaneMode\) return;/);
+  assert.match(read('src/content/remote-fetch.js'), /if \(attempt >= 2 \|\| \(options\.trackKey && !trackKeyWanted\(options\.trackKey\)\)\) return result;/);
+  assert.match(read('src/content/track-search.js'), /if \(STATE\.searchCutoffKey === key\) return;/);
+  assert.match(read('src/content/track-search.js'), /async function checkTrackChangeInner\(\)/);
+  assert.match(read('src/content/lyrics-prefetch.js'), /if \(prefetchCancel === myCancel\) prefetchCancel = null;/);
+  assert.match(read('src/content/side-lyrics.js'), /if \(miniPlayerOpening\) return miniPlayerOpening;/);
+  assert.doesNotMatch(read('src/content/side-lyrics.js'), /setAttribute\('aria-label', (lyricsButton|play)\.title\)/);
+  assert.match(read('src/content/listening-history.js'), /let listeningFlushChain = Promise\.resolve\(\);/);
+  assert.match(read('src/content/queue-drag.js'), /event\.target\.localName === QUEUE_ROW \? event\.target : null/);
+  assert.match(read('src/content/fade-pause.js'), /stop\?\.\(\); send\(fadeOnPauseValue\);/);
+  assert.match(read('src/apple-shell/side-menu.js'), /if \(location\.href === from && !location\.pathname\.startsWith\('\/search'\)\)/);
+  assert.match(read('extension/background.js'), /url\.port \|\| url\.username/);
+  assert.match(read('extension/settings-presets.js'), /uiVersion: Math\.max\(/);
+  assert.match(read('extension/player-depth-scroll-guard.js'), /tp-yt-iron-dropdown,ytmusic-menu-popup-renderer/);
 });

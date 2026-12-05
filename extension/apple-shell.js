@@ -741,9 +741,11 @@
     input.value = text;
     input.dispatchEvent(new Event('input', {bubbles: true, composed: true}));
     input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, composed: true}));
-    // If YouTube Music did not take the search, open the results page directly.
+    // If YouTube Music did not take the search, open the results page directly; not when the person
+    // went somewhere else meanwhile (the page changed).
+    const from = location.href;
     setTimeout(() => {
-      if (!location.pathname.startsWith('/search')) location.assign(`/search?q=${encodeURIComponent(text)}`);
+      if (location.href === from && !location.pathname.startsWith('/search')) location.assign(`/search?q=${encodeURIComponent(text)}`);
     }, 1500);
   }
 
@@ -1006,6 +1008,8 @@
     if (!tab) return;
     let tries = 0;
     const pick = () => {
+      // Closed again by the person while waiting for the tabs: nothing more.
+      if (tries > 0 && !playerPageOpen() && !root.classList.contains('ytmls-am-page-moving')) return;
       const tabs = [...document.querySelectorAll('ytmusic-player-page tp-yt-paper-tab')];
       const target = tab === 'lyrics'
         ? tabs.find(el => /歌詞|lyrics/i.test(el.textContent))
@@ -1995,6 +1999,8 @@
   // added goes (a failed build used to leave the blurred background shapes over YouTube Music's own
   // page).
   function giveBackPage(keepFullscreenAmbient) {
+    // The volume / time label must not stay floating over YouTube Music's page.
+    try { hideTip(); } catch (_) {}
     root.classList.remove('ytmls-am', 'ytmls-am-ambient-on', 'ytmls-am-compact', 'ytmls-am-no-side', 'ytmls-am-autohide', 'ytmls-am-side-peek');
     document.querySelectorAll('.ytmls-am-album-actions').forEach(box => box.remove());
     // Only the browser's fullscreen (the fullscreen lyrics): keep its moving background.

@@ -45,7 +45,10 @@
     const preset = PRESETS[name];
     if (!preset) return;
     for (const button of buttons) button.disabled = true;
-    chrome.storage.sync.set(preset.sync, () => {
+    chrome.storage.sync.get({uiVersion: 0}, current => {
+    // Never lowers the settings version (a later version's migration must not run again).
+    const sync = {...preset.sync, uiVersion: Math.max(Number(preset.sync.uiVersion) || 0, Number(chrome.runtime.lastError ? 0 : current?.uiVersion) || 0)};
+    chrome.storage.sync.set(sync, () => {
       const syncError = chrome.runtime.lastError;
       chrome.storage.local.set(preset.local, () => {
         const error = syncError || chrome.runtime.lastError;
@@ -54,6 +57,7 @@
         try { sessionStorage.setItem('ytmlsPresetApplied', preset.label); } catch (_) {}
         location.reload();
       });
+    });
     });
   }
   for (const button of buttons) button.addEventListener('click', () => apply(button.dataset.preset));

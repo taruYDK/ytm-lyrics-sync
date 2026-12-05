@@ -748,7 +748,8 @@ html.ytmls-am :is(#ytmls-side-lyrics, #ytmls-side-queue):not([hidden]) {
 #ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word.is-now[data-reading-parts="true"] :is(rb, rt, .ytmls-reading-plain) { --p: var(--ytmls-part-progress, 0%); }
 .ytmls-am-btn.is-on { background: rgb(255 255 255 / .16); }
 @media (prefers-reduced-motion: reduce) {
-  html.ytmls-am #ytmls-side-lyrics:not([hidden]) { animation: none; }
+  html.ytmls-am #ytmls-side-lyrics:not([hidden]),
+  html.ytmls-am #ytmls-side-queue:not([hidden]) { animation: none; }
   .ytmls-side-line { transition: none; }
 }
 html.ytmls-lyrics-motion-lightweight #ytmls-side-lyrics { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: #232327 !important; animation: none !important; }

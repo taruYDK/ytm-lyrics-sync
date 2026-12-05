@@ -165,6 +165,8 @@
   // added goes (a failed build used to leave the blurred background shapes over YouTube Music's own
   // page).
   function giveBackPage(keepFullscreenAmbient) {
+    // The volume / time label must not stay floating over YouTube Music's page.
+    try { hideTip(); } catch (_) {}
     root.classList.remove('ytmls-am', 'ytmls-am-ambient-on', 'ytmls-am-compact', 'ytmls-am-no-side', 'ytmls-am-autohide', 'ytmls-am-side-peek');
     document.querySelectorAll('.ytmls-am-album-actions').forEach(box => box.remove());
     // Only the browser's fullscreen (the fullscreen lyrics): keep its moving background.

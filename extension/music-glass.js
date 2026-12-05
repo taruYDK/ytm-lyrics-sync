@@ -10,6 +10,7 @@
   let generation = 0;
   let artworkRevision = 0;
   let lastArt = '';
+  const artFailures = new Map();
   let artworkReady = false;
   const surfaces = new Map();
   let surfaceFrame = 0;
@@ -205,7 +206,8 @@
         if (cors) image.crossOrigin = "anonymous";
         // Failed with CORS: once more without; failed both ways: forget it, so the next update
         // (every few seconds) tries the picture again instead of leaving the glass colourless.
-        image.onerror = () => { if (token !== generation || backdrop !== canvas) return; root.style.removeProperty("--ytmls-art-accent"); if (cors) loadArtwork(false); else if (lastArt === art) lastArt = ''; };
+        // A few tries in all (not every few seconds for ever for a picture that never loads).
+        image.onerror = () => { if (token !== generation || backdrop !== canvas) return; root.style.removeProperty("--ytmls-art-accent"); if (cors) loadArtwork(false); else if (lastArt === art && (artFailures.get(art) || 0) < 3) { artFailures.set(art, (artFailures.get(art) || 0) + 1); lastArt = ''; } };
         image.onload = () => {
           if (token !== generation || backdrop !== canvas) return;
           // Bake blur into a tiny bitmap once per cover, not a viewport filter.
@@ -304,7 +306,7 @@
     ensureAurora();
   }
   chrome.storage.sync?.get({enabled:true}, stored => { extensionEnabled = stored.enabled !== false; apply(); });
-  chrome.storage.local.get(defaults, stored => { settings = { ...defaults, ...stored }; apply(); });
+  chrome.storage.local.get(defaults, stored => { settings = { ...defaults, ...(chrome.runtime?.lastError ? {} : stored || {}) }; apply(); });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'sync' && changes.enabled) { extensionEnabled = changes.enabled.newValue !== false; apply(); return; }
     if (area !== 'local' || !Object.keys(defaults).some(key => changes[key])) return;

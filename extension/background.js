@@ -58,7 +58,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
       const url = new URL(message.url);
       // https to the providers only, never with a user name or password in the address.
-      if (url.protocol !== "https:" || !allowedHosts.has(url.hostname) || url.username || url.password) {
+      // The standard port only (an address with another port reached other services on that host).
+      if (url.protocol !== "https:" || !allowedHosts.has(url.hostname) || url.port || url.username || url.password) {
         sendResponse({ ok: false, status: 0, data: null, error: "blocked host" });
         return;
       }

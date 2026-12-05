@@ -32,6 +32,7 @@
       const isChanged = !control.disabled && changed(control, standard);
       if (row.classList.contains('is-changed') !== isChanged) row.classList.toggle('is-changed', isChanged);
       if (isChanged) row.dataset.changedTitle = '標準から変更しています';
+      else delete row.dataset.changedTitle;
     }
     for (const link of document.querySelectorAll('.settings-nav a[href^="#"]')) {
       const target = document.getElementById(link.getAttribute('href').slice(1));

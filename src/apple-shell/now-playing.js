@@ -249,6 +249,8 @@
     if (!tab) return;
     let tries = 0;
     const pick = () => {
+      // Closed again by the person while waiting for the tabs: nothing more.
+      if (tries > 0 && !playerPageOpen() && !root.classList.contains('ytmls-am-page-moving')) return;
       const tabs = [...document.querySelectorAll('ytmusic-player-page tp-yt-paper-tab')];
       const target = tab === 'lyrics'
         ? tabs.find(el => /歌詞|lyrics/i.test(el.textContent))

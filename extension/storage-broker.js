@@ -152,7 +152,9 @@ async function mutateUserData(message) {
     for (const key of USER_DATA_KEYS) {
       if (Object.prototype.hasOwnProperty.call(message.data || {}, key)) {
         if (!isMap(message.data[key])) throw new Error('保存データの形式が不正です。');
-        changed[key] = message.merge === true ? {...(await localDataCall('get', [key]))[key], ...message.data[key]} : message.data[key];
+        // Merging: a stored value that is not a map is not spread in (it would add index keys).
+        const stored = message.merge === true ? (await localDataCall('get', [key]))[key] : null;
+        changed[key] = message.merge === true ? {...(isMap(stored) ? stored : {}), ...message.data[key]} : message.data[key];
       } else if (message.merge !== true) {
         // A full restore replaces everything: a category the backup does not have becomes empty.
         changed[key] = {};
