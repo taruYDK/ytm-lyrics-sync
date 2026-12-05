@@ -40,7 +40,7 @@
   function shuffleOn() {
     return shuffleMode;
   }
-  // YouTube Music's own shuffle button state (kept for its old use: an album's shuffle fallback).
+  // YouTube Music's own shuffle button state (the toolbar's shuffle, and an album's shuffle fallback).
   function ytmShuffleOn() {
     const state = shuffleState();
     if (state.toggle) return state.on;
@@ -60,7 +60,7 @@
     }
     const repeatLabel = {off: 'リピート：オフ', all: 'リピート：すべて', one: 'リピート：1曲'}[mode];
     if (ui.repeat.getAttribute('aria-label') !== repeatLabel) { ui.repeat.setAttribute('aria-label', repeatLabel); }
-    const shuffleIsOn = shuffleOn();
+    const shuffleIsOn = ytmShuffleOn();
     ui.shuffle.classList.toggle('is-active', shuffleIsOn);
     if (ui.shuffle.getAttribute('aria-pressed') !== String(shuffleIsOn)) ui.shuffle.setAttribute('aria-pressed', String(shuffleIsOn));
     const shuffleLabel = `シャッフル：${shuffleIsOn ? 'オン' : 'オフ'}`;

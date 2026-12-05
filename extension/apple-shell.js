@@ -152,7 +152,7 @@
   function shuffleOn() {
     return shuffleMode;
   }
-  // YouTube Music's own shuffle button state (kept for its old use: an album's shuffle fallback).
+  // YouTube Music's own shuffle button state (the toolbar's shuffle, and an album's shuffle fallback).
   function ytmShuffleOn() {
     const state = shuffleState();
     if (state.toggle) return state.on;
@@ -172,7 +172,7 @@
     }
     const repeatLabel = {off: 'リピート：オフ', all: 'リピート：すべて', one: 'リピート：1曲'}[mode];
     if (ui.repeat.getAttribute('aria-label') !== repeatLabel) { ui.repeat.setAttribute('aria-label', repeatLabel); }
-    const shuffleIsOn = shuffleOn();
+    const shuffleIsOn = ytmShuffleOn();
     ui.shuffle.classList.toggle('is-active', shuffleIsOn);
     if (ui.shuffle.getAttribute('aria-pressed') !== String(shuffleIsOn)) ui.shuffle.setAttribute('aria-pressed', String(shuffleIsOn));
     const shuffleLabel = `シャッフル：${shuffleIsOn ? 'オン' : 'オフ'}`;
@@ -557,8 +557,26 @@
       shuffleRecent.length = 0;
       shuffleNextPick = '';
       try { chrome.storage.local.set({[SHUFFLE_MODE_KEY]: shuffleMode}); } catch (_) {}
+      syncShuffleRepeat();
+    },
+    // YouTube Music's own shuffle (the toolbar): reorders the queue. Its button may not say whether
+    // it is on, so what changes on it between the two is learned from our own presses.
+    ytmShuffle: () => {
+      const el = barButton('.shuffle');
+      if (!el) return;
+      const before = shuffleSignature(), wasOn = ytmShuffleOn();
+      press(el); // no extra tap afterwards (it turned shuffle off again)
+      shuffleLearned.local = !wasOn;
       flashButton(ui.shuffle);
       syncShuffleRepeat();
+      setTimeout(() => {
+        const after = shuffleSignature();
+        if (after && after !== before) {
+          shuffleLearned.on = wasOn ? before : after;
+          shuffleLearned.off = wasOn ? after : before;
+        }
+        syncShuffleRepeat();
+      }, 700);
     },
     repeat: () => {
       pressChanging(barButton('.repeat'), stateOf);
@@ -1475,7 +1493,9 @@
     const controls = document.createElement('div');
     controls.className = 'ytmls-am-capsule ytmls-am-controls';
     controls.append(
-      button('shuffle', 'シャッフル', 'shuffle', transport.shuffle),
+      // The toolbar's shuffle is YouTube Music's own (reorders the queue); the fullscreen lyrics'
+      // one is the extension's on / off (transport.shuffle).
+      button('shuffle', 'シャッフル', 'shuffle', transport.ytmShuffle),
       button('prev', '前へ', 'prev', transport.prev),
       button('play', '再生', 'play', transport.play),
       button('next', '次へ', 'next', transport.next),

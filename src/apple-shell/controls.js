@@ -286,8 +286,26 @@
       shuffleRecent.length = 0;
       shuffleNextPick = '';
       try { chrome.storage.local.set({[SHUFFLE_MODE_KEY]: shuffleMode}); } catch (_) {}
+      syncShuffleRepeat();
+    },
+    // YouTube Music's own shuffle (the toolbar): reorders the queue. Its button may not say whether
+    // it is on, so what changes on it between the two is learned from our own presses.
+    ytmShuffle: () => {
+      const el = barButton('.shuffle');
+      if (!el) return;
+      const before = shuffleSignature(), wasOn = ytmShuffleOn();
+      press(el); // no extra tap afterwards (it turned shuffle off again)
+      shuffleLearned.local = !wasOn;
       flashButton(ui.shuffle);
       syncShuffleRepeat();
+      setTimeout(() => {
+        const after = shuffleSignature();
+        if (after && after !== before) {
+          shuffleLearned.on = wasOn ? before : after;
+          shuffleLearned.off = wasOn ? after : before;
+        }
+        syncShuffleRepeat();
+      }, 700);
     },
     repeat: () => {
       pressChanging(barButton('.repeat'), stateOf);

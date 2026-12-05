@@ -530,7 +530,9 @@ test('review round 3: new P2 fixes stay in place', () => {
 
 test('shuffle is the extension own on / off: the next song is picked at random, YouTube Music shuffle is not pressed', () => {
   const c = read('src/apple-shell/controls.js');
-  const shuffle = c.slice(c.indexOf('    shuffle: () => {'), c.indexOf('    repeat: () => {'));
+  const shuffle = c.slice(c.indexOf('    shuffle: () => {'), c.indexOf('    ytmShuffle: () => {'));
+  // The toolbar's button stays YouTube Music's own shuffle (the list is reordered).
+  assert.match(read('src/apple-shell/building.js'), /button\('shuffle', 'シャッフル', 'shuffle', transport\.ytmShuffle\)/);
   assert.doesNotMatch(shuffle, /press\(/, 'no press of YouTube Music shuffle (it jumped to another song)');
   assert.match(shuffle, /chrome\.storage\.local\.set\(\{\[SHUFFLE_MODE_KEY\]: shuffleMode\}\)/);
   assert.match(c, /next: \(\) => \{ if \(shuffleMode && playRandomQueueItem\(\)\) return;/);
