@@ -377,6 +377,9 @@
     auto.addEventListener("click", () => {
       const videoId = String((baseInfo && baseInfo.videoId) || getAuthoritativeVideoId() || "");
       if (!videoId) return;
+      // The song changed while the pane was open: the old song's search terms are left alone.
+      const playing = String(getAuthoritativeVideoId() || "");
+      if (playing && playing !== videoId) { closeLyricsToolsPane(); return; }
       delete STATE.manualSearchOverrides[videoId];
       saveManualSearchOverrides(videoId);
       deleteLyricsCacheForVideoId(videoId);
@@ -949,21 +952,28 @@
     save.type = "button";
     save.className = "ytmls-tools-primary";
     save.textContent = "ローカル歌詞を保存";
+    // Saving and deleting take turns: while one runs, save / sync-making / delete are all off (one
+    // finishing after the other used to leave the opposite of what was meant).
+    const setLocalBusy = busy => {
+      save.disabled = busy;
+      createSync.disabled = busy;
+      remove.disabled = busy || !getLocalLyricsEntry(videoId);
+    };
     save.addEventListener("click", async () => {
-      save.disabled = true;
+      setLocalBusy(true);
       const stored = await saveLocalLyricsEntry(videoId, textarea.value, info);
       if (!stored.ok) {
         message.textContent = stored.message;
         message.dataset.error = "true";
-        save.disabled = false;
+        setLocalBusy(false);
         return;
       }
-      delete STATE.localLyricsDrafts[videoId];
+      if (save.isConnected) delete STATE.localLyricsDrafts[videoId];
       if (applyLocalLyricsNow(info, stored.result)) { if (save.isConnected) closeLyricsToolsPane(); return; }
-      // Saved, but the song changed meanwhile: say so, and let the button work again.
+      // Saved, but the song changed meanwhile: say so, and let the buttons work again.
       message.textContent = "保存しました（曲が切り替わったため、この曲を次に再生したときに表示されます）。";
       delete message.dataset.error;
-      save.disabled = false;
+      setLocalBusy(false);
     });
 
     const createSync = document.createElement("button");
@@ -988,14 +998,15 @@
     remove.disabled = !getLocalLyricsEntry(videoId);
     remove.addEventListener("click", async () => {
       if (!window.confirm("この曲に保存したローカル歌詞を本当に削除しますか？")) return;
-      remove.disabled = true;
+      setLocalBusy(true);
       const removed = await deleteLocalLyricsEntry(videoId);
       if (!removed.ok) {
         message.textContent = removed.message;
         message.dataset.error = "true";
-        remove.disabled = false;
+        setLocalBusy(false);
         return;
       }
+      setLocalBusy(false);
       delete STATE.localLyricsDrafts[videoId];
       if (String(getAuthoritativeVideoId() || "") !== videoId || !remove.isConnected) return;
       closeLyricsToolsPane();
@@ -1315,7 +1326,10 @@
     glassMorph(menu, summary, {closing: true, onDone: () => {more.open=false;settle();}, onCancel: settle});
   }
 
+  let panelRebuilt = false;
   function createPanel() {
+    // Its parts cleared out by the page (the panel kept, its list gone): made again from scratch.
+    if (panelEl && listEl && !panelEl.contains(listEl)) { panelEl.remove(); panelEl = null; panelRebuilt = true; }
     if (panelEl) return;
 
     panelEl = document.createElement("div");
@@ -1590,6 +1604,8 @@
     }
 
     createPanel();
+    // Made again: the lyrics are drawn into the new list.
+    if (panelRebuilt) { panelRebuilt = false; renderLines(); applySettings(); }
 
     if (lyricsRendererEl !== renderer) {
       if (lyricsRendererEl) lyricsRendererEl.classList.remove("ytmls-replaced");

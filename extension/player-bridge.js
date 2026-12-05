@@ -26,6 +26,7 @@
 
   let enabled = true, metadataAt = -Infinity, metadata = null, metadataPlayer = null;
   const bridgeTranslators = new Map();
+  const bridgeTranslatorsInUse = new Map(); // source → translations running
   function publish(forceMetadata = false) {
     if (!enabled) return;
     const sampledAt = performance.now();
@@ -138,9 +139,13 @@
       if (p.op !== 'detect' && !source) { reply(null, 'unavailable'); return; }
       const translatorFor = () => {
         if (!bridgeTranslators.has(source) && bridgeTranslators.size >= 4) {
-          const [oldest, made] = bridgeTranslators.entries().next().value;
-          bridgeTranslators.delete(oldest);
-          Promise.resolve(made).then(t => t?.destroy?.(), () => {});
+          // The oldest one not translating right now (one in use is never ended under its request).
+          const idle = [...bridgeTranslators.keys()].find(key => !bridgeTranslatorsInUse.get(key));
+          if (idle !== undefined) {
+            const made = bridgeTranslators.get(idle);
+            bridgeTranslators.delete(idle);
+            Promise.resolve(made).then(t => t?.destroy?.(), () => {});
+          }
         }
         if (!bridgeTranslators.has(source)) {
           const made = api.create({sourceLanguage: source, targetLanguage: 'ja'});
@@ -163,7 +168,11 @@
         }
         if (p.op === 'availability') return String(await api.availability({sourceLanguage: source, targetLanguage: 'ja'}));
         if (p.op === 'prepare') { await translatorFor(); return true; }
-        if (p.op === 'translate') return String(await (await translatorFor()).translate(String(p.text || '')));
+        if (p.op === 'translate') {
+          bridgeTranslatorsInUse.set(source, (bridgeTranslatorsInUse.get(source) || 0) + 1);
+          try { return String(await (await translatorFor()).translate(String(p.text || ''))); }
+          finally { bridgeTranslatorsInUse.set(source, Math.max(0, (bridgeTranslatorsInUse.get(source) || 1) - 1)); }
+        }
         throw Error('unknown');
       })().then(result => reply(result, null), error => reply(null, String(error && error.message || error)));
       return;

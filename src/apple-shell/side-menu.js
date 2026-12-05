@@ -54,7 +54,12 @@
           // YouTube Music may have drawn its menu again with the same titles: then the entry with
           // this title is looked up again (the old one is no longer on the page).
           let entry = item.entry;
-          if (!entry.isConnected) entry = guideSections().flat().find(other => other.title === item.title)?.entry || entry;
+          // (In the same section and place when titles repeat, e.g. two playlists with one name.)
+          if (!entry.isConnected) {
+            const sectionsNow = guideSections();
+            entry = sectionsNow[index]?.[items.indexOf(item)]?.title === item.title ? sectionsNow[index][items.indexOf(item)].entry
+              : sectionsNow.flat().find(other => other.title === item.title)?.entry || entry;
+          }
           press(entry.querySelector('tp-yt-paper-item') || entry);
         });
         group.append(button);

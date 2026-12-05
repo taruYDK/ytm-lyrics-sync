@@ -184,9 +184,11 @@
     image.onerror = () => { layer.remove(); ambientLayers.delete(layer); };
     // A load that neither arrives nor fails (a stalled connection) counts as failed after 20 s, so
     // the cover is tried again later instead of the background no longer following the song.
-    setTimeout(() => { if (!layer.ambientShapes && layer.isConnected) image.onerror(); }, 20000);
+    setTimeout(() => { if (!loaded && layer.isConnected) image.onerror(); }, 20000);
     const whenIdle = typeof requestIdleCallback === 'function' ? fn => requestIdleCallback(fn, {timeout: 600}) : fn => setTimeout(fn, 0);
+    let loaded = false; // loaded (a slow paint after it is not a failure)
     image.onload = () => {
+      loaded = true;
       // The picture is decoded away from the page's thread before it is drawn.
       const decoded = typeof image.decode === 'function' ? image.decode().catch(() => {}) : Promise.resolve();
       decoded.then(() => whenIdle(paint));

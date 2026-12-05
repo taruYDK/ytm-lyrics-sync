@@ -183,5 +183,5 @@ test('right lyrics panel: lyrics already shown are not hidden by a search still 
   assert.equal(ctx.globalThis.msg(), '歌詞を探しています…');
   ctx.STATE.isSearching = false;
   assert.equal(ctx.globalThis.msg(), '歌詞はありません');
-  assert.match(src, /practiceExtrasGeneration, message\]\.join\(':'\)/, 'the message is part of the signature');
+  assert.match(src, /lyricsReadingGeneration, message\]\.join\(':'\)/, 'the message is part of the signature');
 });

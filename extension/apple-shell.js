@@ -724,7 +724,12 @@
           // YouTube Music may have drawn its menu again with the same titles: then the entry with
           // this title is looked up again (the old one is no longer on the page).
           let entry = item.entry;
-          if (!entry.isConnected) entry = guideSections().flat().find(other => other.title === item.title)?.entry || entry;
+          // (In the same section and place when titles repeat, e.g. two playlists with one name.)
+          if (!entry.isConnected) {
+            const sectionsNow = guideSections();
+            entry = sectionsNow[index]?.[items.indexOf(item)]?.title === item.title ? sectionsNow[index][items.indexOf(item)].entry
+              : sectionsNow.flat().find(other => other.title === item.title)?.entry || entry;
+          }
           press(entry.querySelector('tp-yt-paper-item') || entry);
         });
         group.append(button);
@@ -1171,7 +1176,7 @@
     const listKey = infos.map(info => info.title).join('\n');
     if (listKey !== queueThumbsFor && bridge) { queueThumbsFor = listKey; bridge.send({type: 'queue-info'}); }
     const autoplay = autoplayToggle();
-    const signature = JSON.stringify([queueView, Boolean(autoplay), autoplayOn(autoplay), infos.map(info => [info.title, info.byline, info.current, info.art])]);
+    const signature = JSON.stringify([queueView, Boolean(autoplay), autoplayOn(autoplay), infos.map(info => [info.title, info.byline, info.duration, info.current, info.art])]);
     if (signature === queueSignature) return;
     queueSignature = signature;
     // Which songs this view shows: history is everything before the playing song.
@@ -1223,8 +1228,10 @@
         let target = item;
         if (!target.isConnected) {
           const fresh = queueItems();
-          target = (fresh[index] && queueItemInfo(fresh[index], index).title === info.title ? fresh[index] : null)
-            || fresh.find((other, i) => queueItemInfo(other, i).title === info.title) || item;
+          // The same title, artist and length (several songs can share a title).
+          const same = (other, i) => { const o = queueItemInfo(other, i); return o.title === info.title && o.byline === info.byline && o.duration === info.duration; };
+          target = (fresh[index] && same(fresh[index], index) ? fresh[index] : null) || fresh.find(same) || null;
+          if (!target) return; // that song is no longer in the queue
         }
         playQueueItem(target);
       });
@@ -1700,9 +1707,11 @@
     image.onerror = () => { layer.remove(); ambientLayers.delete(layer); };
     // A load that neither arrives nor fails (a stalled connection) counts as failed after 20 s, so
     // the cover is tried again later instead of the background no longer following the song.
-    setTimeout(() => { if (!layer.ambientShapes && layer.isConnected) image.onerror(); }, 20000);
+    setTimeout(() => { if (!loaded && layer.isConnected) image.onerror(); }, 20000);
     const whenIdle = typeof requestIdleCallback === 'function' ? fn => requestIdleCallback(fn, {timeout: 600}) : fn => setTimeout(fn, 0);
+    let loaded = false; // loaded (a slow paint after it is not a failure)
     image.onload = () => {
+      loaded = true;
       // The picture is decoded away from the page's thread before it is drawn.
       const decoded = typeof image.decode === 'function' ? image.decode().catch(() => {}) : Promise.resolve();
       decoded.then(() => whenIdle(paint));

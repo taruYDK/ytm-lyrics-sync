@@ -413,8 +413,10 @@
     if (`${info.videoId || ""}::${info.title}::${info.artist}` !== key) return;
     STATE.candidateSearchKey = key;
     STATE.isCollectingCandidates = true;
-    // Opened by the user: a search that hit its time limit may run again for the candidate list.
-    if (STATE.searchCutoffKey === key) STATE.searchCutoffKey = "";
+    // Its own key: a main search that hit its time limit stays stopped (its late results are not taken
+    // in), while this collection runs the providers under "collect::<key>".
+    const collectKey = `collect::${key}`;
+    STATE.collectKeys?.add(collectKey);
     const token = ++STATE.candidateCollectToken;
     refreshCandidatePane();
     // A newer collection (or a new song clearing the list) owns the candidates from then on.
@@ -427,7 +429,7 @@
     try {
       const duration = await getTrackDuration(key);
       if (!current()) return;
-      const collecting = Promise.allSettled(providerTasksFor(info, duration, key).map(async (provider) => {
+      const collecting = Promise.allSettled(providerTasksFor(info, duration, STATE.collectKeys ? collectKey : key).map(async (provider) => {
         let result = null;
         try { result = await provider.run(); } catch (_) { result = null; }
         if (!current() || !result || !Array.isArray(result.lines) || !result.lines.length) return;
@@ -444,13 +446,12 @@
       // with what it has, the providers stop at their next check, and opening the list again retries.
       if (!(await raceSearchDeadline(collecting, typeof SEARCH_DEADLINE_SHOWN_MS === 'number' ? SEARCH_DEADLINE_SHOWN_MS : 30000))) {
         timedOut = true;
-        if (key === STATE.lastTrackKey && generation === STATE.searchGeneration) {
-          STATE.searchCutoffKey = key;
-          cancelUnwantedRemoteFetches();
-        }
+        STATE.collectKeys?.delete(collectKey);
+        cancelUnwantedRemoteFetches();
       }
       finished = current();
     } finally {
+      STATE.collectKeys?.delete(collectKey);
       // A newer collection owns the flag; otherwise always clear it, even when a new search
       // (saved local lyrics, manual search) replaced this one on the same track.
       if (token === STATE.candidateCollectToken) {

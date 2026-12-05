@@ -241,6 +241,16 @@
         image.src = art;
         }
         loadArtwork(true);
+      } else {
+        // No artwork for longer than a moment between songs (3 s): the last cover's colours go, back
+        // to the plain glass, instead of staying for good.
+        setTimeout(() => {
+          if (token !== generation || backdrop !== canvas || lastArt) return;
+          clearAuroraPalette();
+          artworkReady = false;
+          try { context.clearRect(0, 0, canvas.width, canvas.height); } catch (_) {}
+          for (const surface of surfaces.values()) { try { surface.getContext('2d')?.clearRect(0, 0, surface.width, surface.height); } catch (_) {} }
+        }, 3000);
       }
     }
   }
@@ -306,7 +316,7 @@
     else paintSurfaces();
     ensureAurora();
   }
-  chrome.storage.sync?.get({enabled:true}, stored => { extensionEnabled = stored.enabled !== false; apply(); });
+  chrome.storage.sync?.get({enabled:true}, stored => { extensionEnabled = (chrome.runtime?.lastError ? {} : stored || {}).enabled !== false; apply(); });
   chrome.storage.local.get(defaults, stored => { settings = { ...defaults, ...(chrome.runtime?.lastError ? {} : stored || {}) }; apply(); });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'sync' && changes.enabled) { extensionEnabled = changes.enabled.newValue !== false; apply(); return; }

@@ -64,6 +64,9 @@ async function restoreBackupData(syncData, localData, partial = false) {
     // A full restore always runs, so categories missing from the backup are cleared too.
     if (Object.keys(localData).length || !partial) await mutateData({action:"restore",data:localData,merge:partial});
   } catch (error) {
+    // The answer was lost but the songs' data did arrive (the service worker stopped after writing):
+    // nothing is undone, and it counts as restored.
+    if (await localRestoreLanded(localData, partial)) return;
     if (keys.length) {
       try {
         const saved = selectKeys(before, keys);
@@ -79,6 +82,19 @@ async function restoreBackupData(syncData, localData, partial = false) {
     }
     throw error;
   }
+}
+
+async function localRestoreLanded(localData, partial) {
+  try {
+    const keys = Object.keys(localData || {});
+    if (!keys.length) return false;
+    const now = await storageGet(chrome.storage.local, keys);
+    // Every key holds at least what the backup had (a merge may hold more).
+    return keys.every(key => {
+      const wanted = localData[key] || {}, have = now[key] || {};
+      return Object.keys(wanted).every(id => JSON.stringify(have[id]) === JSON.stringify(wanted[id])) && (partial || Object.keys(have).length === Object.keys(wanted).length);
+    });
+  } catch (_) { return false; }
 }
 
 function selectKeys(value, allowedKeys) {

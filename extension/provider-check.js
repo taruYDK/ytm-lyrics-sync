@@ -55,7 +55,10 @@
     tabs = [...tabs].sort((a, b) => rank(b) - rank(a) || (b.lastAccessed || 0) - (a.lastAccessed || 0));
     const started = performance.now();
     let fallback = null;
-    for (const tab of tabs) {
+    // At most the 3 likeliest tabs, and 30 seconds in all (many tabs that do not answer after an
+    // extension reload kept the test busy for minutes).
+    for (const tab of tabs.slice(0, 3)) {
+      if (performance.now() - started > 30000) break;
       let result = null;
       // At most 15 seconds per tab: a tab that never answers must not hold the test (and its button).
       try {

@@ -663,6 +663,7 @@
       return;
     }
 
+    let tabStopGiven = false; // (a flag, not a search of the list for every row)
     STATE.lines.forEach((line, i) => {
       const div = document.createElement("div");
       div.className = "ytmls-line";
@@ -690,7 +691,8 @@
       if (line.time != null) {
         // One row is in the Tab order (the current line once there is one); the arrow keys move
         // between rows (bindScrollInteraction), so the lyrics are one Tab stop, not a hundred.
-        div.tabIndex = listEl.querySelector?.('.ytmls-line[tabindex="0"]') ? -1 : 0;
+        div.tabIndex = tabStopGiven ? -1 : 0;
+        tabStopGiven = true;
         div.setAttribute('role', 'button');
         div.setAttribute('aria-label', (line.text || editableLineText(line) || '間奏') + '：この位置へ移動');
         div.addEventListener('keydown', event => {

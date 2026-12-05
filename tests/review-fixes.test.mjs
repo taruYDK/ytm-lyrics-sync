@@ -226,7 +226,7 @@ test('provider test: turned-off providers are not asked; a slow answer is not "o
 });
 
 test('keyboard: the lyrics are one Tab stop, arrows move between lines; the Up Next panel takes and gives back focus', () => {
-  assert.match(read('src/content/timing-offset.js'), /div\.tabIndex = listEl\.querySelector\?\.\('\.ytmls-line\[tabindex="0"\]'\) \? -1 : 0;/);
+  assert.match(read('src/content/timing-offset.js'), /div\.tabIndex = tabStopGiven \? -1 : 0;/);
   assert.match(read('src/content/tracking.js'), /function setRovingLyricsRow\(row\)/);
   assert.match(read('src/apple-shell/queue.js'), /queueReturnFocus/);
 });
@@ -445,7 +445,7 @@ test('integrated review P1: UI that got stuck, leaks, and the base parts', () =>
   assert.match(controls, /!\(lastSnapshot\.time >= time - 0\.3\)/);
   assert.match(read('src/apple-shell/setup.js'), /function forgetShell\(\) \{[\s\S]*?guideSignature = '';[\s\S]*?ui\.toast = null;/);
   assert.match(read('src/apple-shell/building.js'), /if \(!escapeListenerAdded\) \{ escapeListenerAdded = true;/);
-  assert.match(read('src/apple-shell/side-menu.js'), /if \(!entry\.isConnected\) entry = guideSections\(\)/);
+  assert.match(read('src/apple-shell/side-menu.js'), /if \(!entry\.isConnected\) \{\s*const sectionsNow = guideSections\(\);/);
   assert.match(read('src/apple-shell/ambient.js'), /image\.onerror = \(\) => \{ layer\.remove\(\);/);
   assert.match(read('extension/empty-width.js'), /el\.removeAttribute\('id'\);/);
   const check = read('extension/provider-check.js');
@@ -499,10 +499,31 @@ test('review round 2: new P1 and P2 fixes stay in place', () => {
   assert.ok(share.indexOf('artwork = await loadShareArtwork') > share.indexOf("querySelector('.ytmls-share-save').addEventListener"));
   assert.match(read('src/apple-shell/controls.js'), /if \(!volumeRestoreReady \|\| volumeGuardActive\(\) \|\| volumeFading \|\| !volumeTouchedByUser\) return;/);
   assert.match(read('extension/music-glass.js'), /artFailures\.delete\(art\);/);
-  assert.match(read('src/apple-shell/ambient.js'), /if \(!layer\.ambientShapes && layer\.isConnected\) image\.onerror\(\);/);
+  assert.match(read('src/apple-shell/ambient.js'), /if \(!loaded && layer\.isConnected\) image\.onerror\(\);/);
   assert.match(read('extension/data-manager.js'), /if \(revision !== savedTracksRevision\) return;/);
   assert.match(read('extension/popup.js'), /if \(revision !== providerSaveRevision\) return;/);
   assert.match(read('extension/player-bridge.js'), /thumbs\.slice\(0, 20\)\.filter/);
   assert.match(read('extension/player-bridge.js'), /bridgeTranslators\.size >= 4/);
   assert.match(read('extension/storage-broker.js'), /await rememberUndoInSession\(undoToken, undoItem\);/);
+});
+
+test('review round 3: new P2 fixes stay in place', () => {
+  assert.match(read('src/content/timing-offset.js'), /div\.tabIndex = tabStopGiven \? -1 : 0;/);
+  const panel = read('src/content/lyrics-panel.js');
+  assert.match(panel, /if \(panelEl && listEl && !panelEl\.contains\(listEl\)\)/);
+  assert.match(panel, /const setLocalBusy = busy => \{/);
+  assert.match(panel, /if \(playing && playing !== videoId\) \{ closeLyricsToolsPane\(\); return; \}/);
+  assert.match(read('src/content/lyrics-storage.js'), /if \(!STATE\.pinnedLyricsLoaded\) STATE\.pinnedLyrics = /);
+  assert.match(read('src/content/state.js'), /if \(STATE\.collectKeys\?\.has\(trackKey\)\) return trackKey\.slice\(9\) === STATE\.lastTrackKey;/);
+  assert.doesNotMatch(read('src/content/track-search.js'), /if \(STATE\.searchCutoffKey === key\) STATE\.searchCutoffKey = "";/);
+  assert.match(read('src/content/practice.js'), /if \(practiceFullscreen\?\.inert\) \{ practiceFullscreenReopen = true; return; \}/);
+  assert.match(read('src/content/listening-history.js'), /if \(isMap\(song\)\) out\.songs\[id\] = song;/);
+  assert.match(read('src/content/side-lyrics.js'), /lyricsReadingGeneration, message\]\.join/);
+  assert.match(read('src/apple-shell/queue.js'), /info\.title, info\.byline, info\.duration, info\.current, info\.art/);
+  assert.match(read('src/apple-shell/ambient.js'), /let loaded = false;/);
+  assert.match(read('extension/music-glass.js'), /if \(token !== generation \|\| backdrop !== canvas \|\| lastArt\) return;/);
+  assert.match(read('extension/provider-check.js'), /for \(const tab of tabs\.slice\(0, 3\)\)/);
+  assert.match(read('extension/player-bridge.js'), /!bridgeTranslatorsInUse\.get\(key\)/);
+  assert.match(read('extension/backup.js'), /if \(await localRestoreLanded\(localData, partial\)\) return;/);
+  assert.match(read('extension/popup.js'), /if \(revision !== readingSaveRevision\) return;/);
 });

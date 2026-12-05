@@ -63,11 +63,14 @@ trackingPosition.addEventListener("change", () => saveTrackingSetting("trackingP
 manualScrollReturnMs.addEventListener("change", () => saveTrackingSetting("manualScrollReturnMs", Number(manualScrollReturnMs.value)));
 const readingJapaneseToggle = document.getElementById('readingJapaneseToggle');
 const readingEnglishToggle = document.getElementById('readingEnglishToggle');
+// Only the latest of the two switches' saves reports (an older answer arriving later must not win).
+let readingSaveRevision = 0;
 for (const [control, key] of [[readingJapaneseToggle, 'readingJapanese'], [readingEnglishToggle, 'readingEnglish']]) {
-  control.addEventListener('change', () => chrome.storage.sync.set({[key]:control.checked}, () => {
+  control.addEventListener('change', () => { const revision = ++readingSaveRevision; chrome.storage.sync.set({[key]:control.checked}, () => {
     const error = chrome.runtime.lastError;
+    if (revision !== readingSaveRevision) return;
     showPopupNotice(document.getElementById('readingSettingsStatus'), error ? '保存できませんでした。もう一度お試しください。' : '保存しました', !error);
-  }));
+  }); });
 }
 const providerList = document.getElementById("providerList");
 const providerNote = document.getElementById("providerNote");

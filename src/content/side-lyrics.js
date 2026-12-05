@@ -152,7 +152,9 @@ function renderSideLyrics() {
  if (title.textContent !== titleText) title.textContent = titleText;
  // The message is part of it: rows are built only without one, so they are built again when it goes.
  const signature = [STATE.displayedVideoId, STATE.activeCandidateId, STATE.lines.length, listEl?.children.length || 0,
-  typeof practiceExtrasGeneration === 'undefined' ? 0 : practiceExtrasGeneration, message].join(':');
+  typeof practiceExtrasGeneration === 'undefined' ? 0 : practiceExtrasGeneration,
+  // Readings put into the rows in place (furigana arriving) count too.
+  typeof lyricsReadingGeneration === 'undefined' ? 0 : lyricsReadingGeneration, message].join(':');
  if (signature !== sideLyricsSignature) {
   sideLyricsSignature = signature;
   sideLyricsIndex = -2;

@@ -10,6 +10,9 @@
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
+    // Candidate collections running ("collect::<song key>"): their providers keep going while the
+    // song is the one playing, without lifting the main search's time limit (searchCutoffKey).
+    collectKeys: new Set(),
     searchCutoffKey: "", // この曲の検索は時間切れ（プロバイダは次の確認で止まる）
     focusFade: true,
     autoLyricsOnIdle: true, // 「次のコンテンツ」表示後、無操作なら歌詞タブへ移動
@@ -234,6 +237,7 @@
   function trackKeyWanted(trackKey) {
     if (!trackKey) return false;
     if (STATE.prefetchKeys.has(trackKey)) return true;
+    if (STATE.collectKeys?.has(trackKey)) return trackKey.slice(9) === STATE.lastTrackKey;
     // A search past its time limit (track-search.js): its providers stop at their next check.
     return trackKey === STATE.lastTrackKey && trackKey !== STATE.searchCutoffKey;
   }

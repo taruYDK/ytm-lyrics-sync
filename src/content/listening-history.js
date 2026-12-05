@@ -82,13 +82,14 @@ function flushListeningNow() {
   try {
    const generation = listeningClearGeneration;
   chrome.storage.local.get({[LISTENING_KEY]: {}}, data => {
-    if (chrome.runtime.lastError) { mergeListeningBack(pending); resolve(); return; }
+    // (Not kept when the record was cleared meanwhile.)
+    if (chrome.runtime.lastError) { if (generation === listeningClearGeneration) mergeListeningBack(pending); resolve(); return; }
     let stored;
     try { stored = mergeListening(data[LISTENING_KEY], pending); }
     catch (_) { mergeListeningBack(pending); resolve(); return; }
     // Cleared while this was being read: what was read is no longer wanted.
     if (generation !== listeningClearGeneration) { resolve(); return; }
-    chrome.storage.local.set({[LISTENING_KEY]: stored}, () => { if (chrome.runtime.lastError) mergeListeningBack(pending); resolve(); });
+    chrome.storage.local.set({[LISTENING_KEY]: stored}, () => { if (chrome.runtime.lastError && generation === listeningClearGeneration) mergeListeningBack(pending); resolve(); });
    });
   } catch (_) { mergeListeningBack(pending); resolve(); }
  });
@@ -100,7 +101,9 @@ function mergeListeningBack(pending) {
 function mergeListening(base, add, prune = true) {
  const isMap = value => value && typeof value === 'object' && !Array.isArray(value);
  if (!isMap(base)) base = {};
- const out = {songs: {...(isMap(base.songs) ? base.songs : {})}, days: {}};
+ const out = {songs: {}, days: {}};
+ // Song entries that are not objects are dropped (one could stop every later save for good).
+ for (const [id, song] of Object.entries(isMap(base.songs) ? base.songs : {})) if (isMap(song)) out.songs[id] = song;
  for (const [day, songs] of Object.entries(isMap(base.days) ? base.days : {})) if (isMap(songs)) out.days[day] = {...songs};
  for (const [day, songs] of Object.entries(add.days || {})) {
   const target = (out.days[day] ||= {});

@@ -35,7 +35,7 @@
     const searching = source.id === 'ytmls-searching';
     const main = source.querySelector(searching ? '.ytmls-searching-main' : '.ytmls-empty-main');
     const sub = source.querySelector(searching ? '.ytmls-searching-sub' : '.ytmls-empty-sub');
-    if (!main || !sub) { overlay.style.display = 'none'; source.style.removeProperty('opacity'); return; }
+    if (!main || !sub) { overlay.style.display = 'none'; source.style.removeProperty('opacity'); if (statusOverlay) statusOverlay.style.display = 'none'; if (statusSource) statusSource.style.removeProperty('opacity'); return; }
     // The text and the shape (children and their classes): a change of buttons or spinner with the
     // same text makes the copy again too.
     const key = main.textContent + '\n' + sub.textContent + '\n' + Array.from(source.querySelectorAll('*'), el => el.localName + '.' + el.className).join('|');

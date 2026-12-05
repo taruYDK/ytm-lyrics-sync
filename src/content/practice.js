@@ -273,6 +273,8 @@ function closePracticeFullscreen(animate = true) {
   void exiting.catch(() => {}).finally(() => {
    if (!practiceFullscreen && box.returnFocus?.isConnected) box.returnFocus.focus();
   });
+  // Asked to open again while it was fading out: opened now.
+  if (practiceFullscreenReopen) { practiceFullscreenReopen = false; openPracticeFullscreen(); }
  };
  if (animate === false || !playerFeedbackEnabled()) { finish(); return; }
  // Fades out with a slight step back: only opacity and transform change, which the graphics card
@@ -291,7 +293,11 @@ function paintPracticeBackground(box) {
  ctx.clearRect(0,0,96,96);ctx.filter='blur(5px) saturate(1.2) brightness(.55)';
  ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,-12,-12,120,120);ctx.filter='none';
 }
+let practiceFullscreenReopen = false;
 function openPracticeFullscreen() {
+ // Still fading out (about 0.2 s): opened again as soon as that ends, not ignored.
+ if (practiceFullscreen?.inert) { practiceFullscreenReopen = true; return; }
+ practiceFullscreenReopen = false;
  if (!STATE.enabled || !STATE.lines.length || practiceFullscreen) return;
  const box=document.createElement('div');box.id='ytmls-fullscreen';box.setAttribute('role','dialog');box.setAttribute('aria-label','全画面歌詞');box.setAttribute('aria-modal','true');
  const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;canvas.className='ytmls-full-backdrop';box.append(canvas);

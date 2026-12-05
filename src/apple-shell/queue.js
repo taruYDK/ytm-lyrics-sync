@@ -123,7 +123,7 @@
     const listKey = infos.map(info => info.title).join('\n');
     if (listKey !== queueThumbsFor && bridge) { queueThumbsFor = listKey; bridge.send({type: 'queue-info'}); }
     const autoplay = autoplayToggle();
-    const signature = JSON.stringify([queueView, Boolean(autoplay), autoplayOn(autoplay), infos.map(info => [info.title, info.byline, info.current, info.art])]);
+    const signature = JSON.stringify([queueView, Boolean(autoplay), autoplayOn(autoplay), infos.map(info => [info.title, info.byline, info.duration, info.current, info.art])]);
     if (signature === queueSignature) return;
     queueSignature = signature;
     // Which songs this view shows: history is everything before the playing song.
@@ -175,8 +175,10 @@
         let target = item;
         if (!target.isConnected) {
           const fresh = queueItems();
-          target = (fresh[index] && queueItemInfo(fresh[index], index).title === info.title ? fresh[index] : null)
-            || fresh.find((other, i) => queueItemInfo(other, i).title === info.title) || item;
+          // The same title, artist and length (several songs can share a title).
+          const same = (other, i) => { const o = queueItemInfo(other, i); return o.title === info.title && o.byline === info.byline && o.duration === info.duration; };
+          target = (fresh[index] && same(fresh[index], index) ? fresh[index] : null) || fresh.find(same) || null;
+          if (!target) return; // that song is no longer in the queue
         }
         playQueueItem(target);
       });

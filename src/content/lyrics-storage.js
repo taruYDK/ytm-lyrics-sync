@@ -105,7 +105,8 @@
     try {
       chrome.storage.local.get({ [PINNED_LYRICS_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[PINNED_LYRICS_STORAGE_KEY];
-        STATE.pinnedLyrics = stored && typeof stored === "object" ? stored : {};
+        // A change that arrived meanwhile (storage.onChanged, the whole new map) is newer: kept.
+        if (!STATE.pinnedLyricsLoaded) STATE.pinnedLyrics = stored && typeof stored === "object" ? stored : {};
         STATE.pinnedLyricsLoaded = true;
         tick();
       });
@@ -184,7 +185,7 @@
     try {
       chrome.storage.local.get({ [LOCAL_LYRICS_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[LOCAL_LYRICS_STORAGE_KEY];
-        STATE.localLyrics = stored && typeof stored === "object" ? stored : {};
+        if (!STATE.localLyricsLoaded) STATE.localLyrics = stored && typeof stored === "object" ? stored : {};
         STATE.localLyricsLoaded = true;
         tick();
       });
@@ -197,7 +198,8 @@
     try {
       chrome.storage.local.get({ [MANUAL_SEARCH_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[MANUAL_SEARCH_STORAGE_KEY];
-        STATE.manualSearchOverrides = stored && typeof stored === "object" ? stored : {};
+        // Search terms set in this tab before the stored ones arrived stay on top.
+        STATE.manualSearchOverrides = {...(stored && typeof stored === "object" ? stored : {}), ...(STATE.manualSearchOverrides || {})};
         STATE.manualSearchOverridesLoaded = true;
         tick();
       });
