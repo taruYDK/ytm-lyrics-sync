@@ -8,6 +8,7 @@ let phraseSearchHits = [];
 let phraseSearchAt = -1;
 let phraseSearchTrack = '';
 let phraseSearchOpened = false; // opened from the menu (also while the song is followed)
+let phraseSearchLines = null; // the lyrics the hits were found in
 
 function phraseSearchFold(text) {
  return typeof lyricsFinderFold === 'function'
@@ -120,6 +121,14 @@ function ensurePhraseSearch() {
  if (closeButton && closeButton.hidden !== closeHidden) closeButton.hidden = closeHidden;
  const track = String(STATE.lastDisplayedTrackKey || STATE.displayedVideoId || '');
  const input = box.querySelector('input');
+ // Other lyrics for the same song (another candidate, pinned or saved lyrics): the hits are found
+ // again in them (the old line numbers would mark the wrong lines).
+ if (!hidden && track === phraseSearchTrack && STATE.lines !== phraseSearchLines && input.value) {
+  phraseSearchLines = STATE.lines;
+  runPhraseSearch(box);
+  return;
+ }
+ phraseSearchLines = STATE.lines;
  if (hidden || track !== phraseSearchTrack) {
   // Another song (or back to following the song): start over.
   phraseSearchTrack = track;

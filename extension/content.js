@@ -1585,9 +1585,14 @@ function perfProbeFramesText() {
   let externalLyricsTab = null;
   const externalHiddenContent = new Set();
 
+  // Whether a tab label may carry the class (the whole page is searched for it only then).
+  let externalNativeLabelMayExist = false;
+  let externalLyricsDocumentListeners = false;
   function restoreExternalBackdrop() {
     for (const el of externalHiddenContent) el.classList.remove('ytmls-external-obscured');
     externalHiddenContent.clear();
+    if (!externalNativeLabelMayExist) return;
+    externalNativeLabelMayExist = false;
     document.querySelectorAll('.ytmls-external-native-label').forEach(el => el.classList.remove('ytmls-external-native-label'));
   }
 
@@ -1613,6 +1618,9 @@ function perfProbeFramesText() {
   }
 
   function closeExternalLyrics() {
+    // Already closed with nothing to put back (called on every tick while the extension is off).
+    if (!externalLyricsOpen && (!externalLyricsHost || externalLyricsHost.hidden) && !externalHiddenContent.size && !externalNativeLabelMayExist &&
+        !document.documentElement.classList.contains('ytmls-external-lyrics-open')) return;
     externalLyricsOpen = false;
     if (document.documentElement.classList.contains('ytmls-external-lyrics-open')) {
       document.documentElement.classList.remove('ytmls-external-lyrics-open');
@@ -1629,7 +1637,7 @@ function perfProbeFramesText() {
     document.documentElement.classList.add('ytmls-external-lyrics-open');
     document.querySelector('.ytmls-tabs-segment')?.glassSegment?.sync();
     ensureLyricsMount();
-    checkTrackChange();
+    checkTrackChange().catch(() => {});
     return true;
   }
 
@@ -1658,7 +1666,9 @@ function perfProbeFramesText() {
       if (tab?.classList.contains('ytmls-external-native-label')) tab.classList.remove('ytmls-external-native-label');
       return;
     }
-    if (!externalLyricsButton) {
+    // Made again when the page threw it away (the old reference would point at a detached button).
+    if (!externalLyricsButton?.isConnected || !externalLyricsHost?.isConnected) {
+      externalLyricsButton?.remove(); externalLyricsHost?.remove();
       externalLyricsButton = document.createElement('button');
       externalLyricsButton.id = 'ytmls-external-tab';
       externalLyricsButton.textContent = '歌詞';
@@ -1670,6 +1680,9 @@ function perfProbeFramesText() {
       externalLyricsHost.id = 'ytmls-external-view';
       externalLyricsHost.setAttribute('aria-label', '外部歌詞');
       document.body.append(externalLyricsHost);
+    }
+    if (!externalLyricsDocumentListeners) {
+      externalLyricsDocumentListeners = true;
       document.addEventListener('click', event => {
         if (closestTabLikeElement(event.target)) {
           closeExternalLyrics();
@@ -1678,12 +1691,12 @@ function perfProbeFramesText() {
       }, true);
       document.addEventListener('keydown', event => {
         if (event.key === 'Escape' && externalLyricsOpen) {
-          closeExternalLyrics(); ensureLyricsMount(); externalLyricsButton.focus();
+          closeExternalLyrics(); ensureLyricsMount(); externalLyricsButton?.focus();
         }
       });
     }
     externalLyricsButton.hidden = false;
-    if (!tab.classList.contains('ytmls-external-native-label')) tab.classList.add('ytmls-external-native-label');
+    if (!tab.classList.contains('ytmls-external-native-label')) { tab.classList.add('ytmls-external-native-label'); externalNativeLabelMayExist = true; }
     const label = tab.querySelector('yt-formatted-string, .tab-content') || tab;
     const type = getComputedStyle(label);
     Object.assign(externalLyricsButton.style, {fontFamily: type.fontFamily, fontSize: type.fontSize, fontWeight: type.fontWeight, letterSpacing: type.letterSpacing});
@@ -1848,7 +1861,9 @@ function perfProbeFramesText() {
         if (searchCacheKey && searchCacheKey !== baseCacheKey) rememberLyricsInCache(searchCacheKey, candidate.result, info);
       }
     }
-    closeLyricsToolsPane();
+    // Only the candidate list closes: after a pin's save the person may already have opened another
+    // pane (manual search, editing), which stays.
+    if (lyricsToolsPaneMode === "candidates") closeLyricsToolsPane();
   }
 
   function renderCandidatePane() {
@@ -2087,13 +2102,23 @@ function perfProbeFramesText() {
     });
 
     actions.append(submit, auto);
-    form.append(titleInput, artistInput, actions);
+    const message = document.createElement("div");
+    message.className = "ytmls-edit-message";
+    message.setAttribute("role", "status");
+    form.append(titleInput, artistInput, message, actions);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const videoId = String((baseInfo && baseInfo.videoId) || getAuthoritativeVideoId() || "");
       const title = titleInput.value.trim();
       const artist = artistInput.value.trim();
       if (!videoId || !title || !artist) return;
+      // The song changed while the pane was open: not saved under the old song.
+      const playing = String(getAuthoritativeVideoId() || "");
+      if (playing && playing !== videoId) {
+        message.textContent = "曲が切り替わっているため保存できません。もう一度開いてください。";
+        message.dataset.error = "true";
+        return;
+      }
       STATE.manualSearchOverrides[videoId] = { title, artist, ts: Date.now() };
       saveManualSearchOverrides(videoId);
       deleteLyricsCacheForVideoId(videoId);
@@ -4816,7 +4841,10 @@ function perfProbeFramesText() {
       const requestId = options.trackKey ? `r${++remoteFetchSerial}` : "";
       if (requestId) pendingRemoteFetches.set(requestId, options.trackKey);
       try {
-        const result = await chrome.runtime.sendMessage({
+        // The background answers within its own time limit; if it stops answering at all, the wait
+        // ends 5 seconds after that limit (no retry: the request may still be running there).
+        const fetchTimeoutMs = (options.timeoutMs || REMOTE_FETCH_TIMEOUT_MS) + 5000;
+        const result = await sendRuntimeMessage({
           type: "YTMLS_FETCH",
           requestId,
           url,
@@ -4826,7 +4854,7 @@ function perfProbeFramesText() {
           headers: options.headers || null,
           credentials: options.credentials || "omit",
           timeoutMs: options.timeoutMs || REMOTE_FETCH_TIMEOUT_MS,
-        });
+        }, fetchTimeoutMs);
         if (!result) return { ok: false, status: 0, data: null };
 
         if (result.status === 429) {
@@ -4839,6 +4867,7 @@ function perfProbeFramesText() {
         return result;
       } catch (error) {
         if (!runtimeAvailable(error)) return { ok: false, status: 0, data: null, contextInvalidated: true };
+        if (error?.message === "timeout") return { ok: false, status: 0, data: null, timedOut: true };
         if (attempt < 2) {
           await sleep(350 * (attempt + 1));
           continue;
@@ -7303,11 +7332,13 @@ function perfProbeFramesText() {
   // A failure part way (outside the providers, which catch their own) must not leave the search
   // marked as running: the look-ahead and the candidate list wait for it to end.
   async function checkTrackChange() {
+    const generationBefore = Number(STATE.searchGeneration) || 0;
     try {
       return await checkTrackChangeInner();
     } catch (error) {
-      STATE.isSearching = false;
-      throw error;
+      // Only this search's flag: a newer search started meanwhile (two generations on) keeps its own.
+      if ((Number(STATE.searchGeneration) || 0) <= generationBefore + 1) STATE.isSearching = false;
+      throw error; // reported by the tick (tickPart), not left unhandled
     }
   }
   async function checkTrackChangeInner() {
@@ -10119,8 +10150,12 @@ function miniPlayerIcon(name) {
 // While a window is being asked for: a second press (toolbar and menu, a double click) waits for
 // the same one instead of opening another that nothing would manage.
 let miniPlayerOpening = null;
+let miniPlayerWantOpen = false;
 async function toggleMiniPlayer(force) {
- if (miniPlayerOpening) return miniPlayerOpening;
+ // While a window is being asked for, the last request wins: a close (or a second toggle) closes it
+ // as soon as it arrives.
+ if (miniPlayerOpening) { miniPlayerWantOpen = typeof force === 'boolean' ? force : !miniPlayerWantOpen; return miniPlayerOpening.then(() => Boolean(miniPlayerWindow)); }
+ miniPlayerWantOpen = true;
  const open = typeof force === 'boolean' ? force : !miniPlayerWindow;
  if (!open) { miniPlayerWindow?.close(); miniPlayerWindow = null; return false; }
  if (miniPlayerWindow) { miniPlayerWindow.focus(); return true; }
@@ -10130,6 +10165,7 @@ async function toggleMiniPlayer(force) {
  miniPlayerOpening = window.documentPictureInPicture.requestWindow({width, height}).then(w => w, () => null);
  try { win = await miniPlayerOpening; } finally { miniPlayerOpening = null; }
  if (!win) return false;
+ if (!miniPlayerWantOpen) { try { win.close(); } catch (_) {} return false; }
  miniPlayerWindow = win;
  const doc = win.document;
  doc.title = 'ミニプレーヤー';
@@ -10425,8 +10461,8 @@ async function openShareCard(startIndex) {
  el.addEventListener('click', event => { if (event.target === el) closeShareCard(); });
  el.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeShareCard(); } });
  el.querySelector('.ytmls-share-close').focus();
- const artwork = await loadShareArtwork(shareArtworkUrl());
- if (shareCardEl !== el) return; // closed meanwhile
+ // Lines, buttons and a first picture right away; the cover is drawn in when it arrives.
+ let artwork = null;
  let exportable = true;
  const redraw = () => {
   const lines = [...selected].sort((a, b) => a - b).map(i => texts[i]);
@@ -10475,6 +10511,9 @@ async function openShareCard(startIndex) {
    status.textContent = '保存しました';
   } catch (_) { status.textContent = '保存できませんでした'; }
  });
+ artwork = await loadShareArtwork(shareArtworkUrl());
+ if (shareCardEl !== el || !artwork) return; // closed meanwhile, or no cover
+ redraw();
 }
 
 // Feature: glass-segment.js
@@ -11907,6 +11946,7 @@ function noteListeningStarted() {
 // One at a time: two at once could both read the old record, and the second write then lost the
 // first one's counts.
 let listeningFlushChain = Promise.resolve();
+let listeningClearGeneration = 0;
 function flushListening() {
  const run = listeningFlushChain.then(flushListeningNow, flushListeningNow);
  listeningFlushChain = run.catch(() => {});
@@ -11919,11 +11959,14 @@ function flushListeningNow() {
  listeningPending = {days: {}, songs: {}};
  return new Promise(resolve => {
   try {
-   chrome.storage.local.get({[LISTENING_KEY]: {}}, data => {
+   const generation = listeningClearGeneration;
+  chrome.storage.local.get({[LISTENING_KEY]: {}}, data => {
     if (chrome.runtime.lastError) { mergeListeningBack(pending); resolve(); return; }
     let stored;
     try { stored = mergeListening(data[LISTENING_KEY], pending); }
     catch (_) { mergeListeningBack(pending); resolve(); return; }
+    // Cleared while this was being read: what was read is no longer wanted.
+    if (generation !== listeningClearGeneration) { resolve(); return; }
     chrome.storage.local.set({[LISTENING_KEY]: stored}, () => { if (chrome.runtime.lastError) mergeListeningBack(pending); resolve(); });
    });
   } catch (_) { mergeListeningBack(pending); resolve(); }
@@ -11968,7 +12011,10 @@ function listeningSummary(data, period, today = new Date()) {
  for (const [day, entries] of days) {
   if (day < from) continue;
   let heardThatDay = false;
-  for (const [id, [p, secs, lp = 0]] of Object.entries(entries)) {
+  for (const [id, value] of Object.entries(entries && typeof entries === 'object' ? entries : {})) {
+   // A malformed stored entry counts as nothing (it used to break the whole pane).
+   if (!Array.isArray(value)) continue;
+   const [p = 0, secs = 0, lp = 0] = value.map(n => Number(n) || 0);
    const song = songs.get(id) || {videoId: id, plays: 0, seconds: 0};
    song.plays += p; song.seconds += secs; seconds += secs; plays += p; lyricPlays += lp;
    if (secs >= 1) heardThatDay = true;
@@ -12074,7 +12120,13 @@ async function openListeningPane() {
  clear.addEventListener('click', () => {
   if (!window.confirm('聴いた記録をすべて消します。よろしいですか？')) return;
   listeningPending = {days: {}, songs: {}}; data = {};
-  try { chrome.storage.local.remove(LISTENING_KEY); } catch (_) {}
+  // In the same line as the writes: a write already on its way (which read the old record) must
+  // not bring the cleared record back after the removal.
+  listeningClearGeneration++;
+  const clearing = listeningFlushChain.then(() => new Promise(resolve => {
+   try { chrome.storage.local.remove(LISTENING_KEY, () => { void chrome.runtime.lastError; resolve(); }); } catch (_) { resolve(); }
+  }));
+  listeningFlushChain = clearing.catch(() => {});
   render();
  });
  render();
@@ -12155,6 +12207,7 @@ let phraseSearchHits = [];
 let phraseSearchAt = -1;
 let phraseSearchTrack = '';
 let phraseSearchOpened = false; // opened from the menu (also while the song is followed)
+let phraseSearchLines = null; // the lyrics the hits were found in
 
 function phraseSearchFold(text) {
  return typeof lyricsFinderFold === 'function'
@@ -12267,6 +12320,14 @@ function ensurePhraseSearch() {
  if (closeButton && closeButton.hidden !== closeHidden) closeButton.hidden = closeHidden;
  const track = String(STATE.lastDisplayedTrackKey || STATE.displayedVideoId || '');
  const input = box.querySelector('input');
+ // Other lyrics for the same song (another candidate, pinned or saved lyrics): the hits are found
+ // again in them (the old line numbers would mark the wrong lines).
+ if (!hidden && track === phraseSearchTrack && STATE.lines !== phraseSearchLines && input.value) {
+  phraseSearchLines = STATE.lines;
+  runPhraseSearch(box);
+  return;
+ }
+ phraseSearchLines = STATE.lines;
  if (hidden || track !== phraseSearchTrack) {
   // Another song (or back to following the song): start over.
   phraseSearchTrack = track;

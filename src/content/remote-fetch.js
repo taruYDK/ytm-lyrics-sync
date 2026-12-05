@@ -63,7 +63,10 @@
       const requestId = options.trackKey ? `r${++remoteFetchSerial}` : "";
       if (requestId) pendingRemoteFetches.set(requestId, options.trackKey);
       try {
-        const result = await chrome.runtime.sendMessage({
+        // The background answers within its own time limit; if it stops answering at all, the wait
+        // ends 5 seconds after that limit (no retry: the request may still be running there).
+        const fetchTimeoutMs = (options.timeoutMs || REMOTE_FETCH_TIMEOUT_MS) + 5000;
+        const result = await sendRuntimeMessage({
           type: "YTMLS_FETCH",
           requestId,
           url,
@@ -73,7 +76,7 @@
           headers: options.headers || null,
           credentials: options.credentials || "omit",
           timeoutMs: options.timeoutMs || REMOTE_FETCH_TIMEOUT_MS,
-        });
+        }, fetchTimeoutMs);
         if (!result) return { ok: false, status: 0, data: null };
 
         if (result.status === 429) {
@@ -86,6 +89,7 @@
         return result;
       } catch (error) {
         if (!runtimeAvailable(error)) return { ok: false, status: 0, data: null, contextInvalidated: true };
+        if (error?.message === "timeout") return { ok: false, status: 0, data: null, timedOut: true };
         if (attempt < 2) {
           await sleep(350 * (attempt + 1));
           continue;

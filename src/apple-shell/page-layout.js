@@ -273,8 +273,9 @@
     window.addEventListener('yt-navigate-finish', queueRefresh, true);
   }
 
-  chrome.storage.sync?.get({enabled: true}, stored => { extensionEnabled = stored.enabled !== false; queueRefresh(); });
-  chrome.storage.local.get(defaults, stored => { wanted = stored.appleShellEnabled !== false; readOptions(stored); settingsLoaded = true; queueRefresh(); });
+  // A read error counts as the defaults (it used to throw, and the screen never started).
+  chrome.storage.sync?.get({enabled: true}, stored => { extensionEnabled = (chrome.runtime?.lastError ? {} : stored || {}).enabled !== false; queueRefresh(); });
+  chrome.storage.local.get(defaults, stored => { const read = chrome.runtime?.lastError ? defaults : stored || defaults; wanted = read.appleShellEnabled !== false; readOptions(read); settingsLoaded = true; queueRefresh(); });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'sync' && changes.enabled) extensionEnabled = changes.enabled.newValue !== false;
     if (area === 'local' && changes.appleShellEnabled) wanted = changes.appleShellEnabled.newValue !== false;

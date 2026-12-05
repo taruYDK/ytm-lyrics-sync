@@ -102,7 +102,8 @@
         let data = null;
         try { data = item.data || item.__data?.data || null; } catch (_) {}
         const thumbs = Array.isArray(data?.thumbnail?.thumbnails) ? data.thumbnail.thumbnails : [];
-        const small = thumbs.filter(t => t && typeof t.url === 'string').sort((a, b) => (a.width || 0) - (b.width || 0));
+        // A copy is sorted (filter makes one), never YouTube Music's own list; https addresses only.
+        const small = thumbs.slice(0, 20).filter(t => t && typeof t.url === 'string' && /^https:\/\//.test(t.url)).sort((a, b) => (a.width || 0) - (b.width || 0));
         const pick = small.find(t => (t.width || 0) >= 88) || small.at(-1) || null;
         return {videoId: typeof data?.videoId === 'string' ? data.videoId : '', thumb: pick ? String(pick.url) : ''};
       });
@@ -132,8 +133,15 @@
       const reply = (result, error) => post({type: 'translation-result', payload: {id: p.id, result, error}});
       const api = globalThis.Translator;
       if (!api) { reply(null, 'unavailable'); return; }
-      const source = String(p.source || '');
+      // A language code only (en, pt-BR …); at most a few translators kept.
+      const source = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(String(p.source || '')) ? String(p.source) : '';
+      if (p.op !== 'detect' && !source) { reply(null, 'unavailable'); return; }
       const translatorFor = () => {
+        if (!bridgeTranslators.has(source) && bridgeTranslators.size >= 4) {
+          const [oldest, made] = bridgeTranslators.entries().next().value;
+          bridgeTranslators.delete(oldest);
+          Promise.resolve(made).then(t => t?.destroy?.(), () => {});
+        }
         if (!bridgeTranslators.has(source)) {
           const made = api.create({sourceLanguage: source, targetLanguage: 'ja'});
           bridgeTranslators.set(source, made);
@@ -141,6 +149,8 @@
         }
         return bridgeTranslators.get(source);
       };
+      // Lyrics text only: a bounded length.
+      if (String(p.text || '').length > 6000) { reply(null, 'too long'); return; }
       (async () => {
         if (p.op === 'detect') {
           if (!globalThis.LanguageDetector) return '';

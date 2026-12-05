@@ -24,20 +24,24 @@ function readingSnapshot(entries) {
 }
 const UNDO_SESSION_PREFIX = 'ytmlsUndo:';
 function sessionArea() { try { return chrome.storage.session || null; } catch (_) { return null; } }
+// Written before the answer goes back (the token is then really kept), and the old ones cleared.
 function rememberUndoInSession(token, item) {
   const area = sessionArea();
-  if (!area) return;
-  try {
-    area.get(null, all => {
-      if (chrome.runtime.lastError) return;
-      // Expired ones go; at most 30 kept, like the ones in memory.
-      const stale = Object.entries(all || {}).filter(([k, v]) => k.startsWith(UNDO_SESSION_PREFIX) && (!v || Date.now() > v.expires)).map(([k]) => k);
-      const live = Object.keys(all || {}).filter(k => k.startsWith(UNDO_SESSION_PREFIX) && !stale.includes(k));
-      if (live.length >= 30) stale.push(...live.slice(0, live.length - 29));
-      if (stale.length) area.remove(stale, () => void chrome.runtime.lastError);
-      area.set({[UNDO_SESSION_PREFIX + token]: item}, () => void chrome.runtime.lastError);
-    });
-  } catch (_) {}
+  if (!area) return Promise.resolve();
+  return new Promise(resolve => {
+    try {
+      area.get(null, all => {
+        if (chrome.runtime.lastError) { resolve(); return; }
+        // Expired ones go; at most 30 kept, like the ones in memory: the ones ending soonest go first.
+        const entries = Object.entries(all || {}).filter(([k]) => k.startsWith(UNDO_SESSION_PREFIX));
+        const stale = entries.filter(([, v]) => !v || Date.now() > v.expires).map(([k]) => k);
+        const live = entries.filter(([k]) => !stale.includes(k)).sort((a, b) => (a[1].expires || 0) - (b[1].expires || 0)).map(([k]) => k);
+        if (live.length >= 30) stale.push(...live.slice(0, live.length - 29));
+        if (stale.length) area.remove(stale, () => void chrome.runtime.lastError);
+        area.set({[UNDO_SESSION_PREFIX + token]: item}, () => { void chrome.runtime.lastError; resolve(); });
+      });
+    } catch (_) { resolve(); }
+  });
 }
 function readUndoFromSession(token) {
   const area = sessionArea();
@@ -216,7 +220,7 @@ async function mutateUserData(message) {
     undoToken = String(++undoSequence) + ':' + Date.now();
     const undoItem = {key:undoKey,id,before,after:JSON.stringify(changed[undoKey]?.[id] ?? null),expires:Date.now()+60000};
     userUndo.set(undoToken, undoItem);
-    rememberUndoInSession(undoToken, undoItem);
+    await rememberUndoInSession(undoToken, undoItem);
   }
   return { ok: true, data: changed, undoToken };
 }

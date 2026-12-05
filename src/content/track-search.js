@@ -2,11 +2,13 @@
   // A failure part way (outside the providers, which catch their own) must not leave the search
   // marked as running: the look-ahead and the candidate list wait for it to end.
   async function checkTrackChange() {
+    const generationBefore = Number(STATE.searchGeneration) || 0;
     try {
       return await checkTrackChangeInner();
     } catch (error) {
-      STATE.isSearching = false;
-      throw error;
+      // Only this search's flag: a newer search started meanwhile (two generations on) keeps its own.
+      if ((Number(STATE.searchGeneration) || 0) <= generationBefore + 1) STATE.isSearching = false;
+      throw error; // reported by the tick (tickPart), not left unhandled
     }
   }
   async function checkTrackChangeInner() {

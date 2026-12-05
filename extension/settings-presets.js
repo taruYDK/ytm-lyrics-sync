@@ -35,8 +35,9 @@
   }
   function mark() {
     chrome.storage.sync.get(SYNC_DEFAULTS, sync => {
+      const syncError = chrome.runtime.lastError;
       chrome.storage.local.get(LOCAL_DEFAULTS, local => {
-        if (chrome.runtime.lastError) return;
+        if (syncError || chrome.runtime.lastError || !sync || !local) return;
         for (const button of buttons) button.setAttribute('aria-pressed', String(matches(PRESETS[button.dataset.preset], sync, local)));
       });
     });

@@ -207,8 +207,9 @@
         // Failed with CORS: once more without; failed both ways: forget it, so the next update
         // (every few seconds) tries the picture again instead of leaving the glass colourless.
         // A few tries in all (not every few seconds for ever for a picture that never loads).
-        image.onerror = () => { if (token !== generation || backdrop !== canvas) return; root.style.removeProperty("--ytmls-art-accent"); if (cors) loadArtwork(false); else if (lastArt === art && (artFailures.get(art) || 0) < 3) { artFailures.set(art, (artFailures.get(art) || 0) + 1); lastArt = ''; } };
+        image.onerror = () => { if (token !== generation || backdrop !== canvas) return; root.style.removeProperty("--ytmls-art-accent"); if (cors) loadArtwork(false); else if (lastArt === art && (artFailures.get(art) || 0) < 3) { artFailures.set(art, (artFailures.get(art) || 0) + 1); if (artFailures.size > 50) artFailures.delete(artFailures.keys().next().value); lastArt = ''; } };
         image.onload = () => {
+          artFailures.delete(art); // loaded after all: its tries start over another time
           if (token !== generation || backdrop !== canvas) return;
           // Bake blur into a tiny bitmap once per cover, not a viewport filter.
           const side = Math.min(image.naturalWidth, image.naturalHeight);

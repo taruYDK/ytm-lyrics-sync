@@ -98,13 +98,17 @@ function normalizeEnabled(value) {
   return enabled;
 }
 
+// Only the latest save's result is shown (an older one finishing later must not override it).
+let providerSaveRevision = 0;
 function saveProviderConfig(message = "設定を保存しました") {
+  const revision = ++providerSaveRevision;
   chrome.storage.sync.set({
     providerOrder: currentProviderOrder,
     providerEnabled: currentProviderEnabled,
     uiVersion: 9,
   }, () => {
     const error = chrome.runtime.lastError;
+    if (revision !== providerSaveRevision) return;
     showPopupNotice(providerNote, error ? "保存できませんでした。もう一度お試しください。" : message, !error);
   });
 }

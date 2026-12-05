@@ -144,7 +144,9 @@
         if (searchCacheKey && searchCacheKey !== baseCacheKey) rememberLyricsInCache(searchCacheKey, candidate.result, info);
       }
     }
-    closeLyricsToolsPane();
+    // Only the candidate list closes: after a pin's save the person may already have opened another
+    // pane (manual search, editing), which stays.
+    if (lyricsToolsPaneMode === "candidates") closeLyricsToolsPane();
   }
 
   function renderCandidatePane() {
@@ -383,13 +385,23 @@
     });
 
     actions.append(submit, auto);
-    form.append(titleInput, artistInput, actions);
+    const message = document.createElement("div");
+    message.className = "ytmls-edit-message";
+    message.setAttribute("role", "status");
+    form.append(titleInput, artistInput, message, actions);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const videoId = String((baseInfo && baseInfo.videoId) || getAuthoritativeVideoId() || "");
       const title = titleInput.value.trim();
       const artist = artistInput.value.trim();
       if (!videoId || !title || !artist) return;
+      // The song changed while the pane was open: not saved under the old song.
+      const playing = String(getAuthoritativeVideoId() || "");
+      if (playing && playing !== videoId) {
+        message.textContent = "曲が切り替わっているため保存できません。もう一度開いてください。";
+        message.dataset.error = "true";
+        return;
+      }
       STATE.manualSearchOverrides[videoId] = { title, artist, ts: Date.now() };
       saveManualSearchOverrides(videoId);
       deleteLyricsCacheForVideoId(videoId);

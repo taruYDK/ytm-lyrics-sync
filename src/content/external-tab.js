@@ -6,9 +6,14 @@
   let externalLyricsTab = null;
   const externalHiddenContent = new Set();
 
+  // Whether a tab label may carry the class (the whole page is searched for it only then).
+  let externalNativeLabelMayExist = false;
+  let externalLyricsDocumentListeners = false;
   function restoreExternalBackdrop() {
     for (const el of externalHiddenContent) el.classList.remove('ytmls-external-obscured');
     externalHiddenContent.clear();
+    if (!externalNativeLabelMayExist) return;
+    externalNativeLabelMayExist = false;
     document.querySelectorAll('.ytmls-external-native-label').forEach(el => el.classList.remove('ytmls-external-native-label'));
   }
 
@@ -34,6 +39,9 @@
   }
 
   function closeExternalLyrics() {
+    // Already closed with nothing to put back (called on every tick while the extension is off).
+    if (!externalLyricsOpen && (!externalLyricsHost || externalLyricsHost.hidden) && !externalHiddenContent.size && !externalNativeLabelMayExist &&
+        !document.documentElement.classList.contains('ytmls-external-lyrics-open')) return;
     externalLyricsOpen = false;
     if (document.documentElement.classList.contains('ytmls-external-lyrics-open')) {
       document.documentElement.classList.remove('ytmls-external-lyrics-open');
@@ -50,7 +58,7 @@
     document.documentElement.classList.add('ytmls-external-lyrics-open');
     document.querySelector('.ytmls-tabs-segment')?.glassSegment?.sync();
     ensureLyricsMount();
-    checkTrackChange();
+    checkTrackChange().catch(() => {});
     return true;
   }
 
@@ -79,7 +87,9 @@
       if (tab?.classList.contains('ytmls-external-native-label')) tab.classList.remove('ytmls-external-native-label');
       return;
     }
-    if (!externalLyricsButton) {
+    // Made again when the page threw it away (the old reference would point at a detached button).
+    if (!externalLyricsButton?.isConnected || !externalLyricsHost?.isConnected) {
+      externalLyricsButton?.remove(); externalLyricsHost?.remove();
       externalLyricsButton = document.createElement('button');
       externalLyricsButton.id = 'ytmls-external-tab';
       externalLyricsButton.textContent = '歌詞';
@@ -91,6 +101,9 @@
       externalLyricsHost.id = 'ytmls-external-view';
       externalLyricsHost.setAttribute('aria-label', '外部歌詞');
       document.body.append(externalLyricsHost);
+    }
+    if (!externalLyricsDocumentListeners) {
+      externalLyricsDocumentListeners = true;
       document.addEventListener('click', event => {
         if (closestTabLikeElement(event.target)) {
           closeExternalLyrics();
@@ -99,12 +112,12 @@
       }, true);
       document.addEventListener('keydown', event => {
         if (event.key === 'Escape' && externalLyricsOpen) {
-          closeExternalLyrics(); ensureLyricsMount(); externalLyricsButton.focus();
+          closeExternalLyrics(); ensureLyricsMount(); externalLyricsButton?.focus();
         }
       });
     }
     externalLyricsButton.hidden = false;
-    if (!tab.classList.contains('ytmls-external-native-label')) tab.classList.add('ytmls-external-native-label');
+    if (!tab.classList.contains('ytmls-external-native-label')) { tab.classList.add('ytmls-external-native-label'); externalNativeLabelMayExist = true; }
     const label = tab.querySelector('yt-formatted-string, .tab-content') || tab;
     const type = getComputedStyle(label);
     Object.assign(externalLyricsButton.style, {fontFamily: type.fontFamily, fontSize: type.fontSize, fontWeight: type.fontWeight, letterSpacing: type.letterSpacing});

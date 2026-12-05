@@ -156,8 +156,8 @@ async function openShareCard(startIndex) {
  el.addEventListener('click', event => { if (event.target === el) closeShareCard(); });
  el.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeShareCard(); } });
  el.querySelector('.ytmls-share-close').focus();
- const artwork = await loadShareArtwork(shareArtworkUrl());
- if (shareCardEl !== el) return; // closed meanwhile
+ // Lines, buttons and a first picture right away; the cover is drawn in when it arrives.
+ let artwork = null;
  let exportable = true;
  const redraw = () => {
   const lines = [...selected].sort((a, b) => a - b).map(i => texts[i]);
@@ -206,4 +206,7 @@ async function openShareCard(startIndex) {
    status.textContent = '保存しました';
   } catch (_) { status.textContent = '保存できませんでした'; }
  });
+ artwork = await loadShareArtwork(shareArtworkUrl());
+ if (shareCardEl !== el || !artwork) return; // closed meanwhile, or no cover
+ redraw();
 }

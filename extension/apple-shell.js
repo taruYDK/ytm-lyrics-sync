@@ -392,9 +392,10 @@
     }
     // During a fade-out pause nothing is saved (and the count starts again after it).
     if (volumeFading) { volumeDirtySince = 0; clearTimeout(volumeSaveTimer); volumeSaveTimer = 0; return; }
-    // After a saved volume was put back, only a change the person made is saved: YouTube Music may
-    // still apply its own starting volume later (after the hold), and that must not replace it.
-    if (volumeRestored && !volumeTouchedByUser) { volumeDirtySince = 0; clearTimeout(volumeSaveTimer); volumeSaveTimer = 0; return; }
+    // Only a change the person made is saved (a volume control was touched): YouTube Music may apply
+    // its own starting volume late, after the hold or with nothing saved yet, and that must never
+    // become "the last volume".
+    if (!volumeTouchedByUser) { volumeDirtySince = 0; clearTimeout(volumeSaveTimer); volumeSaveTimer = 0; return; }
     const mark = `${volumeState.volume}|${volumeState.muted}`;
     if (mark === volumeLastSaved) { volumeDirtySince = 0; clearTimeout(volumeSaveTimer); volumeSaveTimer = 0; return; }
     if (!volumeDirtySince) volumeDirtySince = performance.now();
@@ -407,7 +408,7 @@
   function saveVolumeNow() {
     clearTimeout(volumeSaveTimer); volumeSaveTimer = 0;
     volumeDirtySince = 0;
-    if (!volumeRestoreReady || volumeGuardActive() || volumeFading || (volumeRestored && !volumeTouchedByUser)) return;
+    if (!volumeRestoreReady || volumeGuardActive() || volumeFading || !volumeTouchedByUser) return;
     const {volume, muted} = getVolume();
     if (!Number.isFinite(volume)) return;
     const mark = `${volume}|${muted}`;
@@ -1016,7 +1017,8 @@
     let tries = 0;
     const pick = () => {
       // Closed again by the person while waiting for the tabs: nothing more.
-      if (tries > 0 && !playerPageOpen() && !root.classList.contains('ytmls-am-page-moving')) return;
+      // (While it is still opening, the press that opens it may not have landed yet.)
+      if (tries > 0 && !playerPageOpen() && !(open === false && root.classList.contains('ytmls-am-page-moving'))) return;
       const tabs = [...document.querySelectorAll('ytmusic-player-page tp-yt-paper-tab')];
       const target = tab === 'lyrics'
         ? tabs.find(el => /歌詞|lyrics/i.test(el.textContent))
@@ -1696,6 +1698,9 @@
       }
     };
     image.onerror = () => { layer.remove(); ambientLayers.delete(layer); };
+    // A load that neither arrives nor fails (a stalled connection) counts as failed after 20 s, so
+    // the cover is tried again later instead of the background no longer following the song.
+    setTimeout(() => { if (!layer.ambientShapes && layer.isConnected) image.onerror(); }, 20000);
     const whenIdle = typeof requestIdleCallback === 'function' ? fn => requestIdleCallback(fn, {timeout: 600}) : fn => setTimeout(fn, 0);
     image.onload = () => {
       // The picture is decoded away from the page's thread before it is drawn.
@@ -2124,8 +2129,9 @@
     window.addEventListener('yt-navigate-finish', queueRefresh, true);
   }
 
-  chrome.storage.sync?.get({enabled: true}, stored => { extensionEnabled = stored.enabled !== false; queueRefresh(); });
-  chrome.storage.local.get(defaults, stored => { wanted = stored.appleShellEnabled !== false; readOptions(stored); settingsLoaded = true; queueRefresh(); });
+  // A read error counts as the defaults (it used to throw, and the screen never started).
+  chrome.storage.sync?.get({enabled: true}, stored => { extensionEnabled = (chrome.runtime?.lastError ? {} : stored || {}).enabled !== false; queueRefresh(); });
+  chrome.storage.local.get(defaults, stored => { const read = chrome.runtime?.lastError ? defaults : stored || defaults; wanted = read.appleShellEnabled !== false; readOptions(read); settingsLoaded = true; queueRefresh(); });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'sync' && changes.enabled) extensionEnabled = changes.enabled.newValue !== false;
     if (area === 'local' && changes.appleShellEnabled) wanted = changes.appleShellEnabled.newValue !== false;

@@ -67,6 +67,7 @@ function noteListeningStarted() {
 // One at a time: two at once could both read the old record, and the second write then lost the
 // first one's counts.
 let listeningFlushChain = Promise.resolve();
+let listeningClearGeneration = 0;
 function flushListening() {
  const run = listeningFlushChain.then(flushListeningNow, flushListeningNow);
  listeningFlushChain = run.catch(() => {});
@@ -79,11 +80,14 @@ function flushListeningNow() {
  listeningPending = {days: {}, songs: {}};
  return new Promise(resolve => {
   try {
-   chrome.storage.local.get({[LISTENING_KEY]: {}}, data => {
+   const generation = listeningClearGeneration;
+  chrome.storage.local.get({[LISTENING_KEY]: {}}, data => {
     if (chrome.runtime.lastError) { mergeListeningBack(pending); resolve(); return; }
     let stored;
     try { stored = mergeListening(data[LISTENING_KEY], pending); }
     catch (_) { mergeListeningBack(pending); resolve(); return; }
+    // Cleared while this was being read: what was read is no longer wanted.
+    if (generation !== listeningClearGeneration) { resolve(); return; }
     chrome.storage.local.set({[LISTENING_KEY]: stored}, () => { if (chrome.runtime.lastError) mergeListeningBack(pending); resolve(); });
    });
   } catch (_) { mergeListeningBack(pending); resolve(); }
@@ -128,7 +132,10 @@ function listeningSummary(data, period, today = new Date()) {
  for (const [day, entries] of days) {
   if (day < from) continue;
   let heardThatDay = false;
-  for (const [id, [p, secs, lp = 0]] of Object.entries(entries)) {
+  for (const [id, value] of Object.entries(entries && typeof entries === 'object' ? entries : {})) {
+   // A malformed stored entry counts as nothing (it used to break the whole pane).
+   if (!Array.isArray(value)) continue;
+   const [p = 0, secs = 0, lp = 0] = value.map(n => Number(n) || 0);
    const song = songs.get(id) || {videoId: id, plays: 0, seconds: 0};
    song.plays += p; song.seconds += secs; seconds += secs; plays += p; lyricPlays += lp;
    if (secs >= 1) heardThatDay = true;
@@ -234,7 +241,13 @@ async function openListeningPane() {
  clear.addEventListener('click', () => {
   if (!window.confirm('聴いた記録をすべて消します。よろしいですか？')) return;
   listeningPending = {days: {}, songs: {}}; data = {};
-  try { chrome.storage.local.remove(LISTENING_KEY); } catch (_) {}
+  // In the same line as the writes: a write already on its way (which read the old record) must
+  // not bring the cleared record back after the removal.
+  listeningClearGeneration++;
+  const clearing = listeningFlushChain.then(() => new Promise(resolve => {
+   try { chrome.storage.local.remove(LISTENING_KEY, () => { void chrome.runtime.lastError; resolve(); }); } catch (_) { resolve(); }
+  }));
+  listeningFlushChain = clearing.catch(() => {});
   render();
  });
  render();

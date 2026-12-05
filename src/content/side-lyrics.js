@@ -355,8 +355,12 @@ function miniPlayerIcon(name) {
 // While a window is being asked for: a second press (toolbar and menu, a double click) waits for
 // the same one instead of opening another that nothing would manage.
 let miniPlayerOpening = null;
+let miniPlayerWantOpen = false;
 async function toggleMiniPlayer(force) {
- if (miniPlayerOpening) return miniPlayerOpening;
+ // While a window is being asked for, the last request wins: a close (or a second toggle) closes it
+ // as soon as it arrives.
+ if (miniPlayerOpening) { miniPlayerWantOpen = typeof force === 'boolean' ? force : !miniPlayerWantOpen; return miniPlayerOpening.then(() => Boolean(miniPlayerWindow)); }
+ miniPlayerWantOpen = true;
  const open = typeof force === 'boolean' ? force : !miniPlayerWindow;
  if (!open) { miniPlayerWindow?.close(); miniPlayerWindow = null; return false; }
  if (miniPlayerWindow) { miniPlayerWindow.focus(); return true; }
@@ -366,6 +370,7 @@ async function toggleMiniPlayer(force) {
  miniPlayerOpening = window.documentPictureInPicture.requestWindow({width, height}).then(w => w, () => null);
  try { win = await miniPlayerOpening; } finally { miniPlayerOpening = null; }
  if (!win) return false;
+ if (!miniPlayerWantOpen) { try { win.close(); } catch (_) {} return false; }
  miniPlayerWindow = win;
  const doc = win.document;
  doc.title = 'ミニプレーヤー';

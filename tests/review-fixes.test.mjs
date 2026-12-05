@@ -414,7 +414,7 @@ test('final review fixes: transient layout miss, volume slider match, extension 
 
 test('integrated review: volume is saved only from a person after a restore; fade keeps a change made during it', () => {
   const c = read('src/apple-shell/controls.js');
-  assert.match(c, /if \(volumeRestored && !volumeTouchedByUser\) \{ volumeDirtySince = 0;/);
+  assert.match(c, /if \(!volumeTouchedByUser\) \{ volumeDirtySince = 0;/);
   assert.match(c, /if \(volumeForeignValues\.size >= 2\) volumeTouchedByUser = true;/);
   assert.match(c, /const ready = \(\) => \{ if \(!readOk\) return;/);
   const b = read('extension/player-bridge.js');
@@ -467,7 +467,7 @@ test('integrated review P2: the smaller fixes stay in place', () => {
   assert.match(read('src/content/track-search.js'), /if \(STATE\.searchCutoffKey === key\) return;/);
   assert.match(read('src/content/track-search.js'), /async function checkTrackChangeInner\(\)/);
   assert.match(read('src/content/lyrics-prefetch.js'), /if \(prefetchCancel === myCancel\) prefetchCancel = null;/);
-  assert.match(read('src/content/side-lyrics.js'), /if \(miniPlayerOpening\) return miniPlayerOpening;/);
+  assert.match(read('src/content/side-lyrics.js'), /if \(miniPlayerOpening\) \{ miniPlayerWantOpen = /);
   assert.doesNotMatch(read('src/content/side-lyrics.js'), /setAttribute\('aria-label', (lyricsButton|play)\.title\)/);
   assert.match(read('src/content/listening-history.js'), /let listeningFlushChain = Promise\.resolve\(\);/);
   assert.match(read('src/content/queue-drag.js'), /event\.target\.localName === QUEUE_ROW \? event\.target : null/);
@@ -476,4 +476,33 @@ test('integrated review P2: the smaller fixes stay in place', () => {
   assert.match(read('extension/background.js'), /url\.port \|\| url\.username/);
   assert.match(read('extension/settings-presets.js'), /uiVersion: Math\.max\(/);
   assert.match(read('extension/player-depth-scroll-guard.js'), /tp-yt-iron-dropdown,ytmusic-menu-popup-renderer/);
+});
+
+test('review round 2: new P1 and P2 fixes stay in place', () => {
+  assert.match(read('src/apple-shell/queue.js'), /if \(!target\.isConnected\) \{\s*const fresh = queueItems\(\);/);
+  assert.match(read('src/apple-shell/now-playing.js'), /ui\.progress\.addEventListener\('pointercancel', event => \{\s*if \(!seeking\) return;/);
+  assert.match(read('extension/provider-check.js'), /resolve\(\{state: 'error', timedOut: true\}\), 15000/);
+  assert.match(read('src/content/lyrics-panel.js'), /performance\.now\(\) - candidatePointerDownAt > 5000/);
+  assert.match(read('extension/player-bridge.js'), /function flushVolumeSave\(\)/);
+  assert.match(read('src/content/external-tab.js'), /if \(!externalLyricsButton\?\.isConnected \|\| !externalLyricsHost\?\.isConnected\)/);
+  assert.match(read('src/content/external-tab.js'), /if \(!externalNativeLabelMayExist\) return;/);
+  assert.match(read('src/content/lyrics-panel.js'), /if \(lyricsToolsPaneMode === "candidates"\) closeLyricsToolsPane\(\);/);
+  assert.match(read('src/content/lyrics-panel.js'), /曲が切り替わっているため保存できません。もう一度開いてください。/);
+  assert.match(read('src/content/remote-fetch.js'), /if \(error\?\.message === "timeout"\) return \{ ok: false, status: 0, data: null, timedOut: true \};/);
+  assert.match(read('src/content/track-search.js'), /<= generationBefore \+ 1\) STATE\.isSearching = false;/);
+  assert.match(read('src/content/side-lyrics.js'), /if \(!miniPlayerWantOpen\) \{ try \{ win\.close\(\); \} catch \(_\) \{\} return false; \}/);
+  const listening = read('src/content/listening-history.js');
+  assert.match(listening, /if \(generation !== listeningClearGeneration\) \{ resolve\(\); return; \}/);
+  assert.match(listening, /if \(!Array\.isArray\(value\)\) continue;/);
+  assert.match(read('src/content/phrase-search.js'), /STATE\.lines !== phraseSearchLines && input\.value/);
+  const share = read('src/content/share-card.js');
+  assert.ok(share.indexOf('artwork = await loadShareArtwork') > share.indexOf("querySelector('.ytmls-share-save').addEventListener"));
+  assert.match(read('src/apple-shell/controls.js'), /if \(!volumeRestoreReady \|\| volumeGuardActive\(\) \|\| volumeFading \|\| !volumeTouchedByUser\) return;/);
+  assert.match(read('extension/music-glass.js'), /artFailures\.delete\(art\);/);
+  assert.match(read('src/apple-shell/ambient.js'), /if \(!layer\.ambientShapes && layer\.isConnected\) image\.onerror\(\);/);
+  assert.match(read('extension/data-manager.js'), /if \(revision !== savedTracksRevision\) return;/);
+  assert.match(read('extension/popup.js'), /if \(revision !== providerSaveRevision\) return;/);
+  assert.match(read('extension/player-bridge.js'), /thumbs\.slice\(0, 20\)\.filter/);
+  assert.match(read('extension/player-bridge.js'), /bridgeTranslators\.size >= 4/);
+  assert.match(read('extension/storage-broker.js'), /await rememberUndoInSession\(undoToken, undoItem\);/);
 });

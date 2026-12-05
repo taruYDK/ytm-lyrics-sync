@@ -127,9 +127,10 @@
     }
     // During a fade-out pause nothing is saved (and the count starts again after it).
     if (volumeFading) { volumeDirtySince = 0; clearTimeout(volumeSaveTimer); volumeSaveTimer = 0; return; }
-    // After a saved volume was put back, only a change the person made is saved: YouTube Music may
-    // still apply its own starting volume later (after the hold), and that must not replace it.
-    if (volumeRestored && !volumeTouchedByUser) { volumeDirtySince = 0; clearTimeout(volumeSaveTimer); volumeSaveTimer = 0; return; }
+    // Only a change the person made is saved (a volume control was touched): YouTube Music may apply
+    // its own starting volume late, after the hold or with nothing saved yet, and that must never
+    // become "the last volume".
+    if (!volumeTouchedByUser) { volumeDirtySince = 0; clearTimeout(volumeSaveTimer); volumeSaveTimer = 0; return; }
     const mark = `${volumeState.volume}|${volumeState.muted}`;
     if (mark === volumeLastSaved) { volumeDirtySince = 0; clearTimeout(volumeSaveTimer); volumeSaveTimer = 0; return; }
     if (!volumeDirtySince) volumeDirtySince = performance.now();
@@ -142,7 +143,7 @@
   function saveVolumeNow() {
     clearTimeout(volumeSaveTimer); volumeSaveTimer = 0;
     volumeDirtySince = 0;
-    if (!volumeRestoreReady || volumeGuardActive() || volumeFading || (volumeRestored && !volumeTouchedByUser)) return;
+    if (!volumeRestoreReady || volumeGuardActive() || volumeFading || !volumeTouchedByUser) return;
     const {volume, muted} = getVolume();
     if (!Number.isFinite(volume)) return;
     const mark = `${volume}|${muted}`;
