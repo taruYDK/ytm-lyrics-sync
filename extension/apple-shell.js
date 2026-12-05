@@ -275,10 +275,80 @@
     lastSnapshot.duration = Number(payload.duration);
     lastSnapshot.state = Number(payload.playerState);
     lastSnapshot.rate = Number(payload.playbackRate) > 0 ? Number(payload.playbackRate) : 1;
+    restoreVolumeOnce(payload);
     if (performance.now() < volumeState.holdUntil) return;
     if (Number.isFinite(payload.volume)) volumeState.volume = payload.volume;
     if (typeof payload.muted === 'boolean') volumeState.muted = payload.muted;
+    noteVolumeForSaving();
   });
+
+  // ---------- The volume kept by the extension itself ----------
+  // YouTube Music does not reliably start at the volume set last (player.setVolume is not saved, and
+  // its own saved copy is not always what it reads at start). So the extension keeps the volume in
+  // chrome.storage.local and puts it back once, on the first snapshot after the page opens. Saved from
+  // the snapshots, so a change from any slider (this one or YouTube Music's) counts; written 500ms
+  // after the last change, so a drag writes once and the short dip of a fade-out pause (put back
+  // before the timer runs) is never saved.
+  const VOLUME_KEY = 'ytmlsVolumeV1';
+  let volumeRestoreDone = false, volumeRestoreReady = false, volumeTouchedByUser = false;
+  let volumeSaveTimer = 0, volumeLastSaved = '';
+  // For a few seconds after putting the volume back, YouTube Music may still apply its own starting
+  // volume: then the saved one is put back again (at most twice a second) instead of being replaced.
+  let volumeRestored = null, volumeGuardUntil = 0, volumeGuardSentAt = 0;
+  function restoreVolumeOnce(payload) {
+    if (volumeRestoreDone || !Number.isFinite(payload.volume)) return;
+    volumeRestoreDone = true;
+    const ready = () => { volumeRestoreReady = true; noteVolumeForSaving(); };
+    try {
+      chrome.storage.local.get({[VOLUME_KEY]: null}, data => {
+        try {
+          if (chrome.runtime.lastError) return;
+          const saved = data?.[VOLUME_KEY];
+          if (!saved || !Number.isFinite(saved.volume)) return;
+          volumeLastSaved = `${saved.volume}|${!!saved.muted}`;
+          // Someone already moved the volume before the saved one arrived: theirs wins.
+          if (volumeTouchedByUser || !bridge) return;
+          const volume = Math.round(Math.min(100, Math.max(0, saved.volume)));
+          volumeRestored = {volume, muted: typeof saved.muted === 'boolean' ? saved.muted : null};
+          volumeGuardUntil = performance.now() + 5000;
+          if (volume !== payload.volume) {
+            volumeState.volume = volume;
+            volumeState.holdUntil = performance.now() + 700;
+            bridge.send({type: 'set-volume', payload: {volume}});
+          }
+          if (typeof saved.muted === 'boolean' && typeof payload.muted === 'boolean' && saved.muted !== payload.muted) {
+            volumeState.muted = saved.muted;
+            volumeState.holdUntil = performance.now() + 700;
+            bridge.send({type: 'toggle-mute'});
+          }
+          syncVolumeControls();
+        } finally { ready(); }
+      });
+    } catch (_) { ready(); }
+  }
+  function noteVolumeForSaving() {
+    // Not before the saved volume was put back: the page's starting volume would overwrite it.
+    if (!volumeRestoreReady || volumeState.volume === null) return;
+    if (volumeRestored && !volumeTouchedByUser && performance.now() < volumeGuardUntil && bridge &&
+        (volumeState.volume !== volumeRestored.volume || (volumeRestored.muted !== null && volumeState.muted !== volumeRestored.muted))) {
+      if (performance.now() - volumeGuardSentAt > 500) {
+        volumeGuardSentAt = performance.now();
+        if (volumeState.volume !== volumeRestored.volume) bridge.send({type: 'set-volume', payload: {volume: volumeRestored.volume}});
+        if (volumeRestored.muted !== null && volumeState.muted !== volumeRestored.muted) bridge.send({type: 'toggle-mute'});
+      }
+      return;
+    }
+    if (`${volumeState.volume}|${volumeState.muted}` === volumeLastSaved) { clearTimeout(volumeSaveTimer); return; }
+    clearTimeout(volumeSaveTimer);
+    volumeSaveTimer = setTimeout(() => {
+      const {volume, muted} = getVolume();
+      if (!Number.isFinite(volume)) return;
+      const mark = `${volume}|${muted}`;
+      if (mark === volumeLastSaved) return;
+      volumeLastSaved = mark;
+      try { chrome.storage.local.set({[VOLUME_KEY]: {volume, muted}}); } catch (_) {}
+    }, 500);
+  }
   function getVolume() {
     if (volumeState.volume !== null) return {volume: volumeState.volume, muted: volumeState.muted};
     const media = currentVideo();
@@ -289,6 +359,7 @@
     volumeState.volume = volume;
     if (volume > 0) volumeState.muted = false;
     volumeState.holdUntil = performance.now() + 700;
+    volumeTouchedByUser = true;
     if (bridge) bridge.send({type: 'set-volume', payload: {volume}});
     else { const media = currentVideo(); if (media) media.volume = volume / 100; }
     syncVolumeControls();
@@ -297,6 +368,7 @@
     volumeState.muted = !getVolume().muted;
     if (volumeState.volume === null) volumeState.volume = getVolume().volume;
     volumeState.holdUntil = performance.now() + 700;
+    volumeTouchedByUser = true;
     if (bridge) bridge.send({type: 'toggle-mute'});
     else { const media = currentVideo(); if (media) media.muted = !media.muted; }
     syncVolumeControls();

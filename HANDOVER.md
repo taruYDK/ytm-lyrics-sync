@@ -255,6 +255,9 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 ## 拡張の音量スライダーで変えた音量が、更新すると元に戻る（開発版 3.6.0-dev・2026-12-05）
 「16% から 6% にして更新すると 16% に戻る」。`player.setVolume` は音は変えるが、YouTube Music は保存しない（保存するのは YouTube Music 自身のスライダーの操作だけ）。→ `set-volume`／`toggle-mute` のあと 250ms（ドラッグ中は最後の1回）で、YouTube Music の隠れたスライダー（`ytmusic-player-bar #volume-slider`）を同じ値にして `change` を送り（→「勝手に下がる」との声ですぐ取りやめ。YouTube Music のスライダーには触らない）、さらに更新時に読まれる保存値 `yt-player-volume`（localStorage は30日の期限付き、sessionStorage も）を YouTube Music と同じ形で書く（`player-bridge.js` の `rememberVolumeSetting`／`writeVolumeStore`）。実機で要確認。
 
+## 音量を拡張が自分で覚えて戻す（開発版 3.6.0-dev・2026-12-05、volume-persistence.md を反映）
+`yt-player-volume` を書く方式だけでは更新後に戻ることがあった（YouTube Music がそのキーを起動時の決め手にしていない、または上書きする）。→ `src/apple-shell/controls.js`：ブリッジのスナップショット（どのスライダーで変えても `volume`／`muted` が入る）から、最後の変化の 500ms 後に `chrome.storage.local` の `ytmlsVolumeV1` へ保存（ドラッグは1回、一時停止フェードの一瞬の下がりは戻ってから書くので保存されない）。ページを開いて最初のスナップショットで1回だけ読み、違えば `set-volume`／`toggle-mute` で戻す。戻す前に本人が触っていたら（`volumeTouchedByUser`）戻さない。戻すまでは保存しない（起動時の音量で上書きしないため）。戻したあと5秒間は、YouTube Music が自分の起動時の音量を当て直しても保存せず、保存した音量をもう一度送る（0.5秒に1回まで）。`player-bridge.js`：フェード中に音量が変えられたら、フェード終了時に古い保存値を書き戻さない（`volumeSaveCount`）。`yt-player-volume` の書き込みは残す。PRIVACY.md に追記。実機確認：33% にして更新→33%、ミュートして更新→ミュート、YouTube Music 標準スライダーで変えて更新→その音量、Space で止めてから更新→ずれない。
+
 ## 次のコンテンツの並べ替え：持っている間は歌詞へ行かない・持った行が一緒に動く・≡でジャケットがずれない（開発版 3.6.0-dev・2026-12-05）
 - 行の左の ≡（ドラッグハンドル）を押したまま止めていると、無操作2秒で「歌詞」へ自動で切り替わっていた。→ 押している間（`pointerdown`〜`pointerup`／`dragstart`〜`dragend`・`drop`）は無操作と数えない（`auto-open.js` の `notePointerHeld`／`pointerHeldNow`、`STATE.pointerHeldAt`）。`pointercancel` はネイティブのドラッグに変わるときにも来るので終わりにしない。離した通知を取りこぼしても1分で解除。
 - 持った行が見た目で分からなかった。→ 新しい `src/content/queue-drag.js`：ハンドルを押すと行に `ytmls-queue-grabbed`（少し大きく・影・ぼかしたガラス）、動かすとポインターに付いてくる（`--ytmls-queue-dy`）。移動量は `offsetTop` の変化を引くので、YouTube Music がドラッグ中に行を並べ替えてもポインターの下に留まる。ブラウザのドラッグ画像は空にする。離すと `ytmls-queue-dropping` で戻る。並べ替え自体は YouTube Music のまま。

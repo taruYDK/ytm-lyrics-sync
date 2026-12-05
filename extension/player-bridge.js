@@ -251,9 +251,10 @@
   // The saved copy that a reload reads (yt-player-volume, the same format YouTube Music writes) is
   // updated. YouTube Music's own (hidden) slider is not touched: moving it (an earlier try) made the
   // volume drop by itself.
-  let volumeSaveTimer = 0;
+  let volumeSaveTimer = 0, volumeSaveCount = 0;
   function rememberVolumeSetting(player) {
     clearTimeout(volumeSaveTimer);
+    volumeSaveCount++;
     // A moment later: after YouTube Music's own handlers, and once per drag rather than per step.
     volumeSaveTimer = setTimeout(() => {
       const volume = readNumber(() => player.getVolume());
@@ -311,6 +312,7 @@
     let mutedSetting = null;
     try { mutedSetting = !!player.isMuted(); } catch (_) {}
     const store = readVolumeStore();
+    const saveMark = volumeSaveCount;
     let handle = 0, done = false;
     const finish = pause => {
       if (done) return; done = true; clearTimeout(handle); fading = null;
@@ -321,6 +323,8 @@
       // the saved copy, so a reload starts at the same volume.
       try { if (setting !== null && Math.abs(readNumber(() => player.getVolume()) - setting) >= 1) player.setVolume(setting); } catch (_) {}
       try { if (mutedSetting === false && player.isMuted()) player.unMute(); } catch (_) {}
+      // The volume was changed during the fade: its new saved copy stays (the old one is not put back).
+      if (volumeSaveCount !== saveMark) return;
       for (const [area, k, value] of store) {
         try {
           if (area.getItem(k) === value) continue;

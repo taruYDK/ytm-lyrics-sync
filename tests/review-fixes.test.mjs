@@ -325,7 +325,7 @@ test('pausing with a fade puts YouTube Music volume setting and its saved copy b
     performance: { now: () => timers.clock || 0 }, setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {},
     readNumber: fn => { try { const v = Number(fn()); return Number.isFinite(v) ? v : null; } catch (_) { return null; } }, Math };
   vm.createContext(ctx);
-  vm.runInContext(block + '\nthis.fadeThenPause = fadeThenPause;', ctx);
+  vm.runInContext('let volumeSaveCount = 0;\n' + block + '\nthis.fadeThenPause = fadeThenPause;', ctx);
   ctx.fadeThenPause(player, 250);
   timers.clock = 1000;
   while (timers.length) timers.shift()();
@@ -337,7 +337,7 @@ test('pausing with a fade puts YouTube Music volume setting and its saved copy b
 test('a volume set from the extension is saved where YouTube Music reads it after a reload', () => {
   const src = read('extension/player-bridge.js');
   assert.match(src, /player\.setVolume\(value\);[\s\S]*?rememberVolumeSetting\(player\);/);
-  const start = src.indexOf('  let volumeSaveTimer = 0;');
+  const start = src.indexOf('  let volumeSaveTimer = 0, volumeSaveCount = 0;');
   const end = src.indexOf('  // Pausing: the sound goes down first', start);
   const storage = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
   const local = storage(), session = storage();
@@ -358,4 +358,18 @@ test('a volume set from the extension is saved where YouTube Music reads it afte
   // YouTube Music's own slider is left alone.
   assert.equal(slider.value, 16);
   assert.deepEqual(slider.events, []);
+});
+
+test('the extension keeps the volume itself and puts it back once after a reload', () => {
+  const src = read('src/apple-shell/controls.js');
+  assert.match(src, /const VOLUME_KEY = 'ytmlsVolumeV1';/);
+  // Put back once, on the first snapshot; not if the person already moved it.
+  assert.match(src, /if \(volumeRestoreDone \|\| !Number\.isFinite\(payload\.volume\)\) return;/);
+  assert.match(src, /if \(volumeTouchedByUser \|\| !bridge\) return;/);
+  assert.match(src, /volumeGuardUntil = performance\.now\(\) \+ 5000;/);
+  // Never saved before the saved one was put back; written 500ms after the last change.
+  assert.match(src, /if \(!volumeRestoreReady \|\| volumeState\.volume === null\) return;/);
+  assert.match(src, /chrome\.storage\.local\.set\(\{\[VOLUME_KEY\]: \{volume, muted\}\}\);[\s\S]*?\}, 500\);/);
+  // A volume change during a fade keeps its new saved copy.
+  assert.match(read('extension/player-bridge.js'), /if \(volumeSaveCount !== saveMark\) return;/);
 });
