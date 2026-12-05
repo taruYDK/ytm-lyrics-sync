@@ -117,6 +117,8 @@
     authorShortcutController?.abort();
     authorShortcutController = null;
     if (!lyricsToolsPaneEl) return;
+    // Already closed (applySettings calls this on every tick while the extension is off): nothing to do.
+    if (lyricsToolsPaneEl.hidden && !lyricsToolsPaneEl.firstChild && !lyricsToolsPaneMode) return;
     lyricsToolsPaneEl.hidden = true;
     lyricsToolsPaneEl.replaceChildren();
     lyricsToolsPaneMode = "";
@@ -448,9 +450,11 @@
     textarea.className = "ytmls-edit-textarea";
     textarea.value = originalLines.map((line, index) => {
       if (savedEdit && Object.prototype.hasOwnProperty.call(savedEdit.replacements, index)) {
-        return String(savedEdit.replacements[index] ?? "");
+        return String(savedEdit.replacements[index] ?? "").replace(/[\r\n]+/g, " ");
       }
-      return editableLineText(line).trim();
+      // One row per line: a line holding a line break of its own would add a row, and the save
+      // (which needs the same number of rows) then always failed.
+      return editableLineText(line).replace(/[\r\n]+/g, " ").trim();
     }).join("\n");
     textarea.setAttribute("aria-label", "歌詞の文章");
     textarea.spellcheck = false;

@@ -115,6 +115,7 @@ async function prefetchLyricsFor(song) {
  if (cached && cached._providerSignature === providerConfigSignature()) { keepPrefetchedLyrics(info.videoId, cached, info.title); return 'cached'; }
  const key = `prefetch::${info.videoId}::${info.title}::${info.artist}`;
  STATE.prefetchKeys.add(key);
+ let myCancel = null;
  try {
   const results = [];
   const tasks = providerTasksFor(info, song.duration, key).filter(provider => provider.light).map(async provider => {
@@ -126,7 +127,7 @@ async function prefetchLyricsFor(song) {
    result._candidateId = lyricCandidateIdentity(result);
    if (!results.some(other => other._candidateId === result._candidateId)) results.push(result);
   });
-  const cancelled = new Promise(resolve => { prefetchCancel = resolve; });
+  const cancelled = new Promise(resolve => { prefetchCancel = myCancel = resolve; });
   await Promise.race([Promise.allSettled(tasks), sleep(PREFETCH_TIMEOUT_MS), cancelled]);
   if (!STATE.prefetchKeys.has(key)) return 'cancelled';
   // The song may have started meanwhile and found (or been given) its lyrics: keep those.
@@ -139,7 +140,8 @@ async function prefetchLyricsFor(song) {
   return `found:${best._source || best._providerKey || '?'}`;
  } finally {
   STATE.prefetchKeys.delete(key);
-  prefetchCancel = null;
+  // Only its own: a newer look-ahead may have set one meanwhile.
+  if (prefetchCancel === myCancel) prefetchCancel = null;
  }
 }
 // Stops a running look-ahead now: its providers stop at their next check, and the wait for them

@@ -27,8 +27,12 @@ function lineLoopValid() {
 function startLineLoop(index = STATE.currentIndex) {
  const fromAction = arguments.length > 0;
  const id = String(getAuthoritativeVideoId() || '');
+ // The lines on screen must be this song's (just after a song change they can still be the last one's).
+ if (STATE.displayedVideoId && String(STATE.displayedVideoId) !== id) return false;
  if (!id || !STATE.hasSync || index < 0 || !Number.isFinite(STATE.lines[index]?.time)) return false;
- lineLoop = {videoId: id, lines: STATE.lines, from: index, to: index, seekAt: fromAction ? performance.now() + 600 : 0};
+ // seekAt: when the last seek was asked for (the checks wait 450ms after it). Started from a line
+ // action, that seek is the caller's, made now.
+ lineLoop = {videoId: id, lines: STATE.lines, from: index, to: index, seekAt: fromAction ? performance.now() : 0};
  clearInterval(lineLoopTimer);
  lineLoopTimer = setInterval(checkLineLoop, 100);
  updateLineLoopUi();

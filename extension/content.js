@@ -1461,7 +1461,8 @@ function perfProbeFramesText() {
       STATE.lyricsAutoOpenArmedAt = now;
       STATE.lyricsAutoOpenExpectedVideoId = activeVideoId;
       STATE.lyricsAutoOpenLastClickAt = 0;
-    } else if (activeVideoId && STATE.lyricsAutoOpenExpectedVideoId && activeVideoId !== STATE.lyricsAutoOpenExpectedVideoId) {
+    } else if (activeVideoId && activeVideoId !== STATE.lyricsAutoOpenExpectedVideoId) {
+      // (Also when armed before the song was known: the 2 seconds count from when it is.)
       // 曲が変わったら新しい曲として2秒を数え直す。
       STATE.lyricsAutoOpenArmedAt = now;
       STATE.lyricsAutoOpenExpectedVideoId = activeVideoId;
@@ -1819,6 +1820,8 @@ function perfProbeFramesText() {
     authorShortcutController?.abort();
     authorShortcutController = null;
     if (!lyricsToolsPaneEl) return;
+    // Already closed (applySettings calls this on every tick while the extension is off): nothing to do.
+    if (lyricsToolsPaneEl.hidden && !lyricsToolsPaneEl.firstChild && !lyricsToolsPaneMode) return;
     lyricsToolsPaneEl.hidden = true;
     lyricsToolsPaneEl.replaceChildren();
     lyricsToolsPaneMode = "";
@@ -2150,9 +2153,11 @@ function perfProbeFramesText() {
     textarea.className = "ytmls-edit-textarea";
     textarea.value = originalLines.map((line, index) => {
       if (savedEdit && Object.prototype.hasOwnProperty.call(savedEdit.replacements, index)) {
-        return String(savedEdit.replacements[index] ?? "");
+        return String(savedEdit.replacements[index] ?? "").replace(/[\r\n]+/g, " ");
       }
-      return editableLineText(line).trim();
+      // One row per line: a line holding a line break of its own would add a row, and the save
+      // (which needs the same number of rows) then always failed.
+      return editableLineText(line).replace(/[\r\n]+/g, " ").trim();
     }).join("\n");
     textarea.setAttribute("aria-label", "歌詞の文章");
     textarea.spellcheck = false;
@@ -3939,9 +3944,13 @@ function perfProbeFramesText() {
     if (renderPoints) positionTrackTimingPopover();
   }
 
+  let trackTimingPopoverListeners = false;
   function closeTrackTimingPopover() {
     if (trackTimingPopoverEl?.dataset.morphing === 'closing') return;
     if (trackTimingPreview?.videoId === getTrackOffsetVideoId(false)) saveCurrentTrackTimingPoints(trackTimingPreview.points, false);
+    // A preview for another song (it changed while the popover was open) is dropped: it used to come
+    // back when that song played again, and was saved at the next close.
+    else if (trackTimingPreview) trackTimingPreview = null;
     const popover = trackTimingPopoverEl, anchor = visibleTrackTimingAnchor()?.target;
     if (trackTimingButtonEl) trackTimingButtonEl.setAttribute('aria-expanded', 'false');
     trackTimingAnchor = null;
@@ -4097,6 +4106,9 @@ function perfProbeFramesText() {
     }
     renderTrackTimingPoints();
 
+    // Once per page, not once per popover made (it can be made again).
+    if (trackTimingPopoverListeners) return;
+    trackTimingPopoverListeners = true;
     document.addEventListener('click', (event) => {
       if (!trackTimingPopoverOpen()) return;
       if (trackTimingPopoverEl.contains(event.target) || (trackTimingButtonEl && trackTimingButtonEl.contains(event.target))) return;
@@ -4150,6 +4162,8 @@ function perfProbeFramesText() {
       if (rect.width && rect.height) {
         const ghost = listEl.cloneNode(true);
         ghost.removeAttribute('id'); ghost.classList.add('ytmls-crossfade-old'); ghost.setAttribute('aria-hidden','true');
+        // A picture only: nothing in it can take focus.
+        ghost.inert = true; ghost.querySelectorAll('[tabindex]').forEach(el => el.setAttribute('tabindex', '-1'));
         Object.assign(ghost.style, {position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',overflow:'hidden',pointerEvents:'none',zIndex:'95',boxSizing:'border-box'});
         document.body.appendChild(ghost); ghost.scrollTop = listEl.scrollTop;
         ghost.addEventListener('animationend',()=>ghost.remove(),{once:true}); setTimeout(()=>ghost.remove(),400);
@@ -4810,6 +4824,8 @@ function perfProbeFramesText() {
         if (!result) return { ok: false, status: 0, data: null };
 
         if (result.status === 429) {
+          // The last try, or the song no longer wanted: no wait (it only made the search longer).
+          if (attempt >= 2 || (options.trackKey && !trackKeyWanted(options.trackKey))) return result;
           const retrySeconds = Math.max(1, Number(result.retryAfter) || 1);
           await sleep(Math.min(retrySeconds * 1000, 8000));
           continue;
@@ -6653,7 +6669,10 @@ function perfProbeFramesText() {
         const stored = data && data[LYRICS_CACHE_STORAGE_KEY];
         if (!stored || typeof stored !== "object") return;
         for (const [k, v] of Object.entries(stored)) {
-          if (v && Array.isArray(v.lines) && v.lines.length) STATE.lyricsCache.set(k, v);
+          if (!v || !Array.isArray(v.lines) || !v.lines.length) continue;
+          // A song saved here before the stored list arrived keeps the newer entry.
+          const mine = STATE.lyricsCache.get(k);
+          if (!mine || Number(v.ts || 0) >= Number(mine.ts || 0)) STATE.lyricsCache.set(k, v);
         }
         // The same limits as when adding (a cache written by an older version could be bigger).
         trimLyricsCache();
@@ -6669,7 +6688,11 @@ function perfProbeFramesText() {
     const before = change && change.oldValue && typeof change.oldValue === "object" ? change.oldValue : {};
     const after = change && change.newValue && typeof change.newValue === "object" ? change.newValue : {};
     for (const key of Object.keys(before)) {
-      if (!Object.prototype.hasOwnProperty.call(after, key)) STATE.lyricsCache.delete(key);
+      if (Object.prototype.hasOwnProperty.call(after, key)) continue;
+      // Removed in another tab: only if this tab has nothing newer under that song.
+      const mine = STATE.lyricsCache.get(key);
+      const theirs = Number(before[key]?.ts);
+      if (!mine || !Number.isFinite(theirs) || Number(mine.ts || 0) <= theirs) STATE.lyricsCache.delete(key);
     }
     for (const [key, value] of Object.entries(after)) {
       if (!value || !Array.isArray(value.lines) || !value.lines.length) continue;
@@ -7271,7 +7294,17 @@ function perfProbeFramesText() {
 
 // Feature: track-search.js
   // ---------- 曲切り替え / マルチプロバイダ ----------
+  // A failure part way (outside the providers, which catch their own) must not leave the search
+  // marked as running: the look-ahead and the candidate list wait for it to end.
   async function checkTrackChange() {
+    try {
+      return await checkTrackChangeInner();
+    } catch (error) {
+      STATE.isSearching = false;
+      throw error;
+    }
+  }
+  async function checkTrackChangeInner() {
     // ended直後はURL/MediaSessionが前曲のまま残るため、旧曲を再検索しない。
     const playback = getVideoElement();
     const liveSnap = getFreshPlayerSnapshot();
@@ -7548,6 +7581,9 @@ function perfProbeFramesText() {
 
     const acceptResult = (result) => {
       if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
+      // Past the time limit the search has ended with what it had ("見つかりませんでした" may be on
+      // screen): a provider that was still on the wire is not taken in afterwards.
+      if (STATE.searchCutoffKey === key) return;
       if (!result || !Array.isArray(result.lines) || !result.lines.length) return;
       if (String(result.syncLevel || "none") === "none" || !result.lines.some((line) => line && line.time != null)) return;
 
@@ -7837,6 +7873,7 @@ async function prefetchLyricsFor(song) {
  if (cached && cached._providerSignature === providerConfigSignature()) { keepPrefetchedLyrics(info.videoId, cached, info.title); return 'cached'; }
  const key = `prefetch::${info.videoId}::${info.title}::${info.artist}`;
  STATE.prefetchKeys.add(key);
+ let myCancel = null;
  try {
   const results = [];
   const tasks = providerTasksFor(info, song.duration, key).filter(provider => provider.light).map(async provider => {
@@ -7848,7 +7885,7 @@ async function prefetchLyricsFor(song) {
    result._candidateId = lyricCandidateIdentity(result);
    if (!results.some(other => other._candidateId === result._candidateId)) results.push(result);
   });
-  const cancelled = new Promise(resolve => { prefetchCancel = resolve; });
+  const cancelled = new Promise(resolve => { prefetchCancel = myCancel = resolve; });
   await Promise.race([Promise.allSettled(tasks), sleep(PREFETCH_TIMEOUT_MS), cancelled]);
   if (!STATE.prefetchKeys.has(key)) return 'cancelled';
   // The song may have started meanwhile and found (or been given) its lyrics: keep those.
@@ -7861,7 +7898,8 @@ async function prefetchLyricsFor(song) {
   return `found:${best._source || best._providerKey || '?'}`;
  } finally {
   STATE.prefetchKeys.delete(key);
-  prefetchCancel = null;
+  // Only its own: a newer look-ahead may have set one meanwhile.
+  if (prefetchCancel === myCancel) prefetchCancel = null;
  }
 }
 // Stops a running look-ahead now: its providers stop at their next check, and the wait for them
@@ -10072,14 +10110,20 @@ function miniPlayerIcon(name) {
  if (icons?.[name]) return icons[name];
  return typeof fullscreenNowIcon === 'function' ? fullscreenNowIcon(name) : '';
 }
+// While a window is being asked for: a second press (toolbar and menu, a double click) waits for
+// the same one instead of opening another that nothing would manage.
+let miniPlayerOpening = null;
 async function toggleMiniPlayer(force) {
+ if (miniPlayerOpening) return miniPlayerOpening;
  const open = typeof force === 'boolean' ? force : !miniPlayerWindow;
  if (!open) { miniPlayerWindow?.close(); miniPlayerWindow = null; return false; }
  if (miniPlayerWindow) { miniPlayerWindow.focus(); return true; }
  if (!miniPlayerSupported()) return false;
  let win;
  const [width, height] = MINI_PLAYER_SIZES[miniPlayerCompact ? 'compact' : 'usual'];
- try { win = await window.documentPictureInPicture.requestWindow({width, height}); } catch (_) { return false; }
+ miniPlayerOpening = window.documentPictureInPicture.requestWindow({width, height}).then(w => w, () => null);
+ try { win = await miniPlayerOpening; } finally { miniPlayerOpening = null; }
+ if (!win) return false;
  miniPlayerWindow = win;
  const doc = win.document;
  doc.title = 'ミニプレーヤー';
@@ -10114,7 +10158,6 @@ async function toggleMiniPlayer(force) {
   doc.body.classList.toggle('show-lyrics', on);
   lyricsButton.setAttribute('aria-pressed', String(on));
   lyricsButton.setAttribute('aria-label', on ? '歌詞を隠す' : '歌詞を表示');
-  lyricsButton.setAttribute('aria-label', lyricsButton.title);
  });
  lyricsButton.setAttribute('aria-pressed', 'true');
  // 2行 ⇔ the usual view: the window takes the matching size (the browser may keep the user's own).
@@ -10178,7 +10221,6 @@ async function toggleMiniPlayer(force) {
    shown.playing = playing;
    play.innerHTML = miniPlayerIcon(playing ? 'pause' : 'play');
    play.setAttribute('aria-label', playing ? '一時停止' : '再生');
-   play.setAttribute('aria-label', play.title);
   }
   win.requestAnimationFrame(frame);
  };
@@ -11080,14 +11122,23 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
 // ---------- Fade out when pausing (設定 → 再生バー・演出 → 止めるときに音を小さく) ----------
 // The fading itself is done by the player bridge (player-bridge.js), where every pause from the
 // extension goes; this tells it whether to (chrome.storage.local ytmlsFadeOnPause, on by default).
+let fadeOnPauseValue = true;
 function initFadeOnPause() {
  const send = value => {
   sendToPlayerBridge({type: 'fade-config', enabled: value !== false});
   if (typeof sleepTimerFadeOn !== 'undefined') sleepTimerFadeOn = value !== false;
  };
  try {
-  chrome.storage.local.get({ytmlsFadeOnPause: true}, data => { if (!chrome.runtime.lastError) send(data.ytmlsFadeOnPause); });
-  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.ytmlsFadeOnPause) send(changes.ytmlsFadeOnPause.newValue); });
+  chrome.storage.local.get({ytmlsFadeOnPause: true}, data => {
+   if (chrome.runtime.lastError) return;
+   fadeOnPauseValue = data.ytmlsFadeOnPause;
+   send(fadeOnPauseValue);
+   // Sent again once the player bridge is answering (it may not have been listening yet).
+   if (typeof ytmlsBridge !== 'undefined') {
+    const stop = ytmlsBridge.listen(message => { if (message?.type !== 'snapshot') return; stop?.(); send(fadeOnPauseValue); });
+   }
+  });
+  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.ytmlsFadeOnPause) { fadeOnPauseValue = changes.ytmlsFadeOnPause.newValue; send(fadeOnPauseValue); } });
  } catch (_) {}
 }
 
@@ -11122,7 +11173,16 @@ function sleepTimerFire() {
   // directly if that has not stopped it a little later.
   const id = getAuthoritativeVideoId();
   if (id) requestPlayerToggle(id, 'long');
-  setTimeout(() => { const still = getVideoElement(); if (still && !still.paused) { try { still.pause(); } catch (_) {} } }, id ? 2000 : 0);
+  // Only when the player did not stop it and nobody started it again meanwhile (a press of play
+  // after the timer fired, or the next song, is left alone).
+  let resumed = false;
+  const noteResume = () => { resumed = true; };
+  if (id && typeof media.addEventListener === 'function') media.addEventListener('pause', () => media.addEventListener('play', noteResume, {once: true}), {once: true});
+  setTimeout(() => {
+   const still = getVideoElement();
+   if (resumed || still !== media || String(getAuthoritativeVideoId() || '') !== String(id || '')) return;
+   if (!still.paused) { try { still.pause(); } catch (_) {} }
+  }, id ? 2000 : 0);
  }
  if (typeof showSleepTimerNotice === 'function') showSleepTimerNotice('スリープタイマーで再生を止めました');
 }
@@ -11230,8 +11290,12 @@ function lineLoopValid() {
 function startLineLoop(index = STATE.currentIndex) {
  const fromAction = arguments.length > 0;
  const id = String(getAuthoritativeVideoId() || '');
+ // The lines on screen must be this song's (just after a song change they can still be the last one's).
+ if (STATE.displayedVideoId && String(STATE.displayedVideoId) !== id) return false;
  if (!id || !STATE.hasSync || index < 0 || !Number.isFinite(STATE.lines[index]?.time)) return false;
- lineLoop = {videoId: id, lines: STATE.lines, from: index, to: index, seekAt: fromAction ? performance.now() + 600 : 0};
+ // seekAt: when the last seek was asked for (the checks wait 450ms after it). Started from a line
+ // action, that seek is the caller's, made now.
+ lineLoop = {videoId: id, lines: STATE.lines, from: index, to: index, seekAt: fromAction ? performance.now() : 0};
  clearInterval(lineLoopTimer);
  lineLoopTimer = setInterval(checkLineLoop, 100);
  updateLineLoopUi();
@@ -11591,8 +11655,10 @@ function ensureLineLoopControl() {
     document.addEventListener('dragstart', event => {
       if (!event.isTrusted) return;
       const pending = queuePending;
+      // Only a drag from the handle (or the row itself, as YouTube Music makes it draggable): dragging
+      // the artwork or selected text out of a row keeps the browser's own drag picture.
       const row = queueDrag?.row || pending?.row || queueHandleRow(event.target) ||
-        (event.target instanceof Element && event.target.closest?.(QUEUE_ROW));
+        (event.target instanceof Element && event.target.localName === QUEUE_ROW ? event.target : null);
       if (!row) return;
       if (!queueDrag) {
         queuePending = null;
@@ -11832,7 +11898,15 @@ function noteListeningStarted() {
  } catch (_) {}
 }
 // Adds what was counted here to what is stored (another tab may have written meanwhile).
+// One at a time: two at once could both read the old record, and the second write then lost the
+// first one's counts.
+let listeningFlushChain = Promise.resolve();
 function flushListening() {
+ const run = listeningFlushChain.then(flushListeningNow, flushListeningNow);
+ listeningFlushChain = run.catch(() => {});
+ return run;
+}
+function flushListeningNow() {
  listeningLastFlush = Date.now();
  const pending = listeningPending;
  if (!Object.keys(pending.days).length && !Object.keys(pending.songs).length) return Promise.resolve();
@@ -11841,7 +11915,9 @@ function flushListening() {
   try {
    chrome.storage.local.get({[LISTENING_KEY]: {}}, data => {
     if (chrome.runtime.lastError) { mergeListeningBack(pending); resolve(); return; }
-    const stored = mergeListening(data[LISTENING_KEY], pending);
+    let stored;
+    try { stored = mergeListening(data[LISTENING_KEY], pending); }
+    catch (_) { mergeListeningBack(pending); resolve(); return; }
     chrome.storage.local.set({[LISTENING_KEY]: stored}, () => { if (chrome.runtime.lastError) mergeListeningBack(pending); resolve(); });
    });
   } catch (_) { mergeListeningBack(pending); resolve(); }
@@ -11852,12 +11928,16 @@ function mergeListeningBack(pending) {
  listeningPending = mergeListening(listeningPending, pending, false);
 }
 function mergeListening(base, add, prune = true) {
- const out = {songs: {...((base && base.songs) || {})}, days: {}};
- for (const [day, songs] of Object.entries((base && base.days) || {})) out.days[day] = {...songs};
+ const isMap = value => value && typeof value === 'object' && !Array.isArray(value);
+ if (!isMap(base)) base = {};
+ const out = {songs: {...(isMap(base.songs) ? base.songs : {})}, days: {}};
+ for (const [day, songs] of Object.entries(isMap(base.days) ? base.days : {})) if (isMap(songs)) out.days[day] = {...songs};
  for (const [day, songs] of Object.entries(add.days || {})) {
   const target = (out.days[day] ||= {});
-  for (const [id, [plays, seconds, lyricPlays = 0]] of Object.entries(songs)) {
-   const old = target[id] || [0, 0, 0];
+  for (const [id, value] of Object.entries(songs || {})) {
+   // A malformed stored entry counts as nothing rather than stopping the whole record.
+   const [plays = 0, seconds = 0, lyricPlays = 0] = Array.isArray(value) ? value.map(n => Number(n) || 0) : [];
+   const old = Array.isArray(target[id]) ? target[id].map(n => Number(n) || 0) : [0, 0, 0];
    target[id] = [old[0] + plays, Math.round((old[1] + seconds) * 10) / 10, (old[2] || 0) + lyricPlays];
   }
  }
@@ -12283,12 +12363,15 @@ function ensureEnhancementControls(){
     })
     .finally(()=>{delete button.dataset.saving;});
   });button.setAttribute('aria-label','文字サイズ '+name);button.dataset.size=String(size);}
-  display.querySelector('.ytmls-menu-label').after(sizes);
+  const sizeLabel=display.querySelector('.ytmls-menu-label');if(sizeLabel)sizeLabel.after(sizes);else display.prepend(sizes);
   if(typeof attachGlassSegment==='function')attachGlassSegment(sizes);
   const mode=practiceButton(playback,'読むモード',()=>{chrome.storage.sync.set({trackingEnabled:!STATE.trackingEnabled},()=>{if(chrome.runtime.lastError)mode.setAttribute('aria-description', '設定を保存できませんでした');});});mode.id='ytmls-reading-mode';mode.dataset.icon='book';
   // Timing is adjusted from the player bar's 歌詞 0.0秒 button (inside this menu on narrow windows), so no second entry here.
  }
- const mode=playback.querySelector('#ytmls-reading-mode'),modeLabel=STATE.trackingEnabled?'読むモードに切り替え':'追跡モードに切り替え';if(mode.textContent!==modeLabel)mode.textContent=modeLabel;mode.removeAttribute('aria-pressed');
+ // The menu may have been partly drawn again: the button is made again on its own if missing.
+ let mode=playback.querySelector('#ytmls-reading-mode');
+ if(!mode&&typeof practiceButton==='function'){mode=practiceButton(playback,'読むモード',()=>{chrome.storage.sync.set({trackingEnabled:!STATE.trackingEnabled},()=>{if(chrome.runtime.lastError)mode.setAttribute('aria-description', '設定を保存できませんでした');});});mode.id='ytmls-reading-mode';mode.dataset.icon='book';}
+ const modeLabel=STATE.trackingEnabled?'読むモードに切り替え':'追跡モードに切り替え';if(mode){if(mode.textContent!==modeLabel)mode.textContent=modeLabel;mode.removeAttribute('aria-pressed');}
  const available=practiceCurrent(STATE.displayedVideoId)&&STATE.lines.length>0;
  display.querySelectorAll('.ytmls-size-presets button').forEach(b=>{if(!b.dataset.saving)b.disabled=!available||!practiceLocalReady||!practiceSyncReady;const current=String(Number(b.dataset.size)===Number(STATE.fontSize));if(b.getAttribute('aria-pressed')!==current)b.setAttribute('aria-pressed',current);});
  const empty = panelEl.querySelector('#ytmls-empty');

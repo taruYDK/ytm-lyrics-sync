@@ -288,8 +288,10 @@
     document.addEventListener('dragstart', event => {
       if (!event.isTrusted) return;
       const pending = queuePending;
+      // Only a drag from the handle (or the row itself, as YouTube Music makes it draggable): dragging
+      // the artwork or selected text out of a row keeps the browser's own drag picture.
       const row = queueDrag?.row || pending?.row || queueHandleRow(event.target) ||
-        (event.target instanceof Element && event.target.closest?.(QUEUE_ROW));
+        (event.target instanceof Element && event.target.localName === QUEUE_ROW ? event.target : null);
       if (!row) return;
       if (!queueDrag) {
         queuePending = null;

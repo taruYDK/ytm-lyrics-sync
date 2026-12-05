@@ -500,7 +500,8 @@
       STATE.lyricsAutoOpenArmedAt = now;
       STATE.lyricsAutoOpenExpectedVideoId = activeVideoId;
       STATE.lyricsAutoOpenLastClickAt = 0;
-    } else if (activeVideoId && STATE.lyricsAutoOpenExpectedVideoId && activeVideoId !== STATE.lyricsAutoOpenExpectedVideoId) {
+    } else if (activeVideoId && activeVideoId !== STATE.lyricsAutoOpenExpectedVideoId) {
+      // (Also when armed before the song was known: the 2 seconds count from when it is.)
       // 曲が変わったら新しい曲として2秒を数え直す。
       STATE.lyricsAutoOpenArmedAt = now;
       STATE.lyricsAutoOpenExpectedVideoId = activeVideoId;

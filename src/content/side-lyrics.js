@@ -352,14 +352,20 @@ function miniPlayerIcon(name) {
  if (icons?.[name]) return icons[name];
  return typeof fullscreenNowIcon === 'function' ? fullscreenNowIcon(name) : '';
 }
+// While a window is being asked for: a second press (toolbar and menu, a double click) waits for
+// the same one instead of opening another that nothing would manage.
+let miniPlayerOpening = null;
 async function toggleMiniPlayer(force) {
+ if (miniPlayerOpening) return miniPlayerOpening;
  const open = typeof force === 'boolean' ? force : !miniPlayerWindow;
  if (!open) { miniPlayerWindow?.close(); miniPlayerWindow = null; return false; }
  if (miniPlayerWindow) { miniPlayerWindow.focus(); return true; }
  if (!miniPlayerSupported()) return false;
  let win;
  const [width, height] = MINI_PLAYER_SIZES[miniPlayerCompact ? 'compact' : 'usual'];
- try { win = await window.documentPictureInPicture.requestWindow({width, height}); } catch (_) { return false; }
+ miniPlayerOpening = window.documentPictureInPicture.requestWindow({width, height}).then(w => w, () => null);
+ try { win = await miniPlayerOpening; } finally { miniPlayerOpening = null; }
+ if (!win) return false;
  miniPlayerWindow = win;
  const doc = win.document;
  doc.title = 'ミニプレーヤー';
@@ -394,7 +400,6 @@ async function toggleMiniPlayer(force) {
   doc.body.classList.toggle('show-lyrics', on);
   lyricsButton.setAttribute('aria-pressed', String(on));
   lyricsButton.setAttribute('aria-label', on ? '歌詞を隠す' : '歌詞を表示');
-  lyricsButton.setAttribute('aria-label', lyricsButton.title);
  });
  lyricsButton.setAttribute('aria-pressed', 'true');
  // 2行 ⇔ the usual view: the window takes the matching size (the browser may keep the user's own).
@@ -458,7 +463,6 @@ async function toggleMiniPlayer(force) {
    shown.playing = playing;
    play.innerHTML = miniPlayerIcon(playing ? 'pause' : 'play');
    play.setAttribute('aria-label', playing ? '一時停止' : '再生');
-   play.setAttribute('aria-label', play.title);
   }
   win.requestAnimationFrame(frame);
  };

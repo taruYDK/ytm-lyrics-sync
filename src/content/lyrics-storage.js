@@ -333,7 +333,10 @@
         const stored = data && data[LYRICS_CACHE_STORAGE_KEY];
         if (!stored || typeof stored !== "object") return;
         for (const [k, v] of Object.entries(stored)) {
-          if (v && Array.isArray(v.lines) && v.lines.length) STATE.lyricsCache.set(k, v);
+          if (!v || !Array.isArray(v.lines) || !v.lines.length) continue;
+          // A song saved here before the stored list arrived keeps the newer entry.
+          const mine = STATE.lyricsCache.get(k);
+          if (!mine || Number(v.ts || 0) >= Number(mine.ts || 0)) STATE.lyricsCache.set(k, v);
         }
         // The same limits as when adding (a cache written by an older version could be bigger).
         trimLyricsCache();
@@ -349,7 +352,11 @@
     const before = change && change.oldValue && typeof change.oldValue === "object" ? change.oldValue : {};
     const after = change && change.newValue && typeof change.newValue === "object" ? change.newValue : {};
     for (const key of Object.keys(before)) {
-      if (!Object.prototype.hasOwnProperty.call(after, key)) STATE.lyricsCache.delete(key);
+      if (Object.prototype.hasOwnProperty.call(after, key)) continue;
+      // Removed in another tab: only if this tab has nothing newer under that song.
+      const mine = STATE.lyricsCache.get(key);
+      const theirs = Number(before[key]?.ts);
+      if (!mine || !Number.isFinite(theirs) || Number(mine.ts || 0) <= theirs) STATE.lyricsCache.delete(key);
     }
     for (const [key, value] of Object.entries(after)) {
       if (!value || !Array.isArray(value.lines) || !value.lines.length) continue;

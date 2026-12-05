@@ -64,7 +64,15 @@ function noteListeningStarted() {
  } catch (_) {}
 }
 // Adds what was counted here to what is stored (another tab may have written meanwhile).
+// One at a time: two at once could both read the old record, and the second write then lost the
+// first one's counts.
+let listeningFlushChain = Promise.resolve();
 function flushListening() {
+ const run = listeningFlushChain.then(flushListeningNow, flushListeningNow);
+ listeningFlushChain = run.catch(() => {});
+ return run;
+}
+function flushListeningNow() {
  listeningLastFlush = Date.now();
  const pending = listeningPending;
  if (!Object.keys(pending.days).length && !Object.keys(pending.songs).length) return Promise.resolve();
@@ -73,7 +81,9 @@ function flushListening() {
   try {
    chrome.storage.local.get({[LISTENING_KEY]: {}}, data => {
     if (chrome.runtime.lastError) { mergeListeningBack(pending); resolve(); return; }
-    const stored = mergeListening(data[LISTENING_KEY], pending);
+    let stored;
+    try { stored = mergeListening(data[LISTENING_KEY], pending); }
+    catch (_) { mergeListeningBack(pending); resolve(); return; }
     chrome.storage.local.set({[LISTENING_KEY]: stored}, () => { if (chrome.runtime.lastError) mergeListeningBack(pending); resolve(); });
    });
   } catch (_) { mergeListeningBack(pending); resolve(); }
@@ -84,12 +94,16 @@ function mergeListeningBack(pending) {
  listeningPending = mergeListening(listeningPending, pending, false);
 }
 function mergeListening(base, add, prune = true) {
- const out = {songs: {...((base && base.songs) || {})}, days: {}};
- for (const [day, songs] of Object.entries((base && base.days) || {})) out.days[day] = {...songs};
+ const isMap = value => value && typeof value === 'object' && !Array.isArray(value);
+ if (!isMap(base)) base = {};
+ const out = {songs: {...(isMap(base.songs) ? base.songs : {})}, days: {}};
+ for (const [day, songs] of Object.entries(isMap(base.days) ? base.days : {})) if (isMap(songs)) out.days[day] = {...songs};
  for (const [day, songs] of Object.entries(add.days || {})) {
   const target = (out.days[day] ||= {});
-  for (const [id, [plays, seconds, lyricPlays = 0]] of Object.entries(songs)) {
-   const old = target[id] || [0, 0, 0];
+  for (const [id, value] of Object.entries(songs || {})) {
+   // A malformed stored entry counts as nothing rather than stopping the whole record.
+   const [plays = 0, seconds = 0, lyricPlays = 0] = Array.isArray(value) ? value.map(n => Number(n) || 0) : [];
+   const old = Array.isArray(target[id]) ? target[id].map(n => Number(n) || 0) : [0, 0, 0];
    target[id] = [old[0] + plays, Math.round((old[1] + seconds) * 10) / 10, (old[2] || 0) + lyricPlays];
   }
  }

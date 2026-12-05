@@ -385,9 +385,13 @@
     if (renderPoints) positionTrackTimingPopover();
   }
 
+  let trackTimingPopoverListeners = false;
   function closeTrackTimingPopover() {
     if (trackTimingPopoverEl?.dataset.morphing === 'closing') return;
     if (trackTimingPreview?.videoId === getTrackOffsetVideoId(false)) saveCurrentTrackTimingPoints(trackTimingPreview.points, false);
+    // A preview for another song (it changed while the popover was open) is dropped: it used to come
+    // back when that song played again, and was saved at the next close.
+    else if (trackTimingPreview) trackTimingPreview = null;
     const popover = trackTimingPopoverEl, anchor = visibleTrackTimingAnchor()?.target;
     if (trackTimingButtonEl) trackTimingButtonEl.setAttribute('aria-expanded', 'false');
     trackTimingAnchor = null;
@@ -543,6 +547,9 @@
     }
     renderTrackTimingPoints();
 
+    // Once per page, not once per popover made (it can be made again).
+    if (trackTimingPopoverListeners) return;
+    trackTimingPopoverListeners = true;
     document.addEventListener('click', (event) => {
       if (!trackTimingPopoverOpen()) return;
       if (trackTimingPopoverEl.contains(event.target) || (trackTimingButtonEl && trackTimingButtonEl.contains(event.target))) return;
@@ -596,6 +603,8 @@
       if (rect.width && rect.height) {
         const ghost = listEl.cloneNode(true);
         ghost.removeAttribute('id'); ghost.classList.add('ytmls-crossfade-old'); ghost.setAttribute('aria-hidden','true');
+        // A picture only: nothing in it can take focus.
+        ghost.inert = true; ghost.querySelectorAll('[tabindex]').forEach(el => el.setAttribute('tabindex', '-1'));
         Object.assign(ghost.style, {position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',overflow:'hidden',pointerEvents:'none',zIndex:'95',boxSizing:'border-box'});
         document.body.appendChild(ghost); ghost.scrollTop = listEl.scrollTop;
         ghost.addEventListener('animationend',()=>ghost.remove(),{once:true}); setTimeout(()=>ghost.remove(),400);

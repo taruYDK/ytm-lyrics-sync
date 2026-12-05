@@ -119,7 +119,8 @@ test('line repeat can start on a given line and waits for the seek there', () =>
   assert.equal(c.startLineLoop(2), true);
   const loop = vm.runInContext('lineLoop', c);
   assert.equal(loop.from, 2);
-  assert.ok(loop.seekAt > now, 'the check waits for the seek to land');
+  // seekAt is when the seek was asked for (now): the checks wait 450ms from it, not 600 + 450.
+  assert.equal(loop.seekAt, now, 'the check waits for the seek to land');
   c.startLineLoop();
   assert.equal(vm.runInContext('lineLoop', c).from, 0);
   assert.equal(vm.runInContext('lineLoop', c).seekAt, 0);

@@ -1,5 +1,15 @@
   // ---------- 曲切り替え / マルチプロバイダ ----------
+  // A failure part way (outside the providers, which catch their own) must not leave the search
+  // marked as running: the look-ahead and the candidate list wait for it to end.
   async function checkTrackChange() {
+    try {
+      return await checkTrackChangeInner();
+    } catch (error) {
+      STATE.isSearching = false;
+      throw error;
+    }
+  }
+  async function checkTrackChangeInner() {
     // ended直後はURL/MediaSessionが前曲のまま残るため、旧曲を再検索しない。
     const playback = getVideoElement();
     const liveSnap = getFreshPlayerSnapshot();
@@ -276,6 +286,9 @@
 
     const acceptResult = (result) => {
       if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
+      // Past the time limit the search has ended with what it had ("見つかりませんでした" may be on
+      // screen): a provider that was still on the wire is not taken in afterwards.
+      if (STATE.searchCutoffKey === key) return;
       if (!result || !Array.isArray(result.lines) || !result.lines.length) return;
       if (String(result.syncLevel || "none") === "none" || !result.lines.some((line) => line && line.time != null)) return;
 

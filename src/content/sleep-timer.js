@@ -28,7 +28,16 @@ function sleepTimerFire() {
   // directly if that has not stopped it a little later.
   const id = getAuthoritativeVideoId();
   if (id) requestPlayerToggle(id, 'long');
-  setTimeout(() => { const still = getVideoElement(); if (still && !still.paused) { try { still.pause(); } catch (_) {} } }, id ? 2000 : 0);
+  // Only when the player did not stop it and nobody started it again meanwhile (a press of play
+  // after the timer fired, or the next song, is left alone).
+  let resumed = false;
+  const noteResume = () => { resumed = true; };
+  if (id && typeof media.addEventListener === 'function') media.addEventListener('pause', () => media.addEventListener('play', noteResume, {once: true}), {once: true});
+  setTimeout(() => {
+   const still = getVideoElement();
+   if (resumed || still !== media || String(getAuthoritativeVideoId() || '') !== String(id || '')) return;
+   if (!still.paused) { try { still.pause(); } catch (_) {} }
+  }, id ? 2000 : 0);
  }
  if (typeof showSleepTimerNotice === 'function') showSleepTimerNotice('スリープタイマーで再生を止めました');
 }

@@ -77,6 +77,8 @@
         if (!result) return { ok: false, status: 0, data: null };
 
         if (result.status === 429) {
+          // The last try, or the song no longer wanted: no wait (it only made the search longer).
+          if (attempt >= 2 || (options.trackKey && !trackKeyWanted(options.trackKey))) return result;
           const retrySeconds = Math.max(1, Number(result.retryAfter) || 1);
           await sleep(Math.min(retrySeconds * 1000, 8000));
           continue;
