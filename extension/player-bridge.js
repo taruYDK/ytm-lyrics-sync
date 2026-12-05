@@ -81,6 +81,8 @@
         playbackRate,
         volume,
         muted,
+        // A fade-out pause is running: its dip is not a volume anyone chose.
+        fading: !!fading,
         timeSource,
         sampledAt,
         wallTime: Date.now()

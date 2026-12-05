@@ -280,6 +280,7 @@
     if (performance.now() < volumeState.holdUntil) return;
     if (Number.isFinite(payload.volume)) volumeState.volume = payload.volume;
     if (typeof payload.muted === 'boolean') volumeState.muted = payload.muted;
+    volumeFading = payload.fading === true;
     noteVolumeForSaving();
   });
 
@@ -287,12 +288,12 @@
   // YouTube Music does not reliably start at the volume set last (player.setVolume is not saved, and
   // its own saved copy is not always what it reads at start). So the extension keeps the volume in
   // chrome.storage.local and puts it back once, on the first snapshot after the page opens. Saved from
-  // the snapshots, so a change from any slider (this one or YouTube Music's) counts; written 500ms
-  // after the last change, so a drag writes once and the short dip of a fade-out pause (put back
-  // before the timer runs) is never saved.
+  // the snapshots, so a change from any slider (this one or YouTube Music's) counts; written about
+  // 400ms after the change. Not while a fade-out pause runs (its dip could show in the player
+  // volume, since YouTube Music follows the media element's volume).
   const VOLUME_KEY = 'ytmlsVolumeV1';
   let volumeRestoreDone = false, volumeRestoreReady = false, volumeTouchedByUser = false;
-  let volumeSaveTimer = 0, volumeLastSaved = '';
+  let volumeSaveTimer = 0, volumeLastSaved = '', volumeDirtySince = 0, volumeFading = false;
   // YouTube Music applies its own starting volume late (when the first song loads or starts, which
   // can be long after the page opened, and it may ignore a volume set before that). So the saved
   // volume is held, and sent again (at most twice a second) whenever the player shows another one,
@@ -360,17 +361,31 @@
       }
       return;
     }
-    if (`${volumeState.volume}|${volumeState.muted}` === volumeLastSaved) { clearTimeout(volumeSaveTimer); return; }
-    clearTimeout(volumeSaveTimer);
-    volumeSaveTimer = setTimeout(() => {
-      const {volume, muted} = getVolume();
-      if (!Number.isFinite(volume)) return;
-      const mark = `${volume}|${muted}`;
-      if (mark === volumeLastSaved) return;
-      volumeLastSaved = mark;
-      try { chrome.storage.local.set({[VOLUME_KEY]: {volume, muted}}); } catch (_) {}
-    }, 500);
+    // During a fade-out pause nothing is saved (and the count starts again after it).
+    if (volumeFading) { volumeDirtySince = 0; clearTimeout(volumeSaveTimer); volumeSaveTimer = 0; return; }
+    const mark = `${volumeState.volume}|${volumeState.muted}`;
+    if (mark === volumeLastSaved) { volumeDirtySince = 0; clearTimeout(volumeSaveTimer); volumeSaveTimer = 0; return; }
+    if (!volumeDirtySince) volumeDirtySince = performance.now();
+    // Snapshots arrive every ~34ms, so a timer started again on each one would never run (the volume
+    // was saved only once the snapshots stopped, and a reload soon after a change brought back the
+    // old one). Saved 400ms after the first change instead; the timer is never restarted.
+    if (performance.now() - volumeDirtySince >= 400) { saveVolumeNow(); return; }
+    if (!volumeSaveTimer) volumeSaveTimer = setTimeout(saveVolumeNow, 450);
   }
+  function saveVolumeNow() {
+    clearTimeout(volumeSaveTimer); volumeSaveTimer = 0;
+    volumeDirtySince = 0;
+    if (!volumeRestoreReady || volumeGuardActive() || volumeFading) return;
+    const {volume, muted} = getVolume();
+    if (!Number.isFinite(volume)) return;
+    const mark = `${volume}|${muted}`;
+    if (mark === volumeLastSaved) return;
+    volumeLastSaved = mark;
+    try { chrome.storage.local.set({[VOLUME_KEY]: {volume, muted}}); } catch (_) {}
+  }
+  // Leaving or hiding the page: anything not yet saved is written now.
+  window.addEventListener('pagehide', () => { if (volumeDirtySince) saveVolumeNow(); }, true);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && volumeDirtySince) saveVolumeNow(); });
   function getVolume() {
     if (volumeState.volume !== null) return {volume: volumeState.volume, muted: volumeState.muted};
     const media = currentVideo();

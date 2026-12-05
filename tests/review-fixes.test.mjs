@@ -370,7 +370,13 @@ test('the extension keeps the volume itself and puts it back once after a reload
   assert.match(src, /return !volumePlayStartedAt \|\| now - volumePlayStartedAt < 4000;/);
   // Never saved before the saved one was put back; written 500ms after the last change.
   assert.match(src, /if \(!volumeRestoreReady \|\| volumeState\.volume === null\) return;/);
-  assert.match(src, /chrome\.storage\.local\.set\(\{\[VOLUME_KEY\]: \{volume, muted\}\}\);[\s\S]*?\}, 500\);/);
+  assert.match(src, /chrome\.storage\.local\.set\(\{\[VOLUME_KEY\]: \{volume, muted\}\}\);/);
+  // Snapshots come every ~34ms: saved 400ms after the first change, the timer is never restarted.
+  assert.match(src, /if \(performance\.now\(\) - volumeDirtySince >= 400\) \{ saveVolumeNow\(\); return; \}/);
+  assert.match(src, /if \(!volumeSaveTimer\) volumeSaveTimer = setTimeout\(saveVolumeNow, 450\);/);
+  assert.match(src, /addEventListener\('pagehide', \(\) => \{ if \(volumeDirtySince\) saveVolumeNow\(\); \}/);
+  assert.match(src, /if \(volumeFading\) \{ volumeDirtySince = 0;/);
+  assert.match(read('extension/player-bridge.js'), /fading: !!fading,/);
   // A volume change during a fade keeps its new saved copy.
   assert.match(read('extension/player-bridge.js'), /if \(volumeSaveCount !== saveMark\) return;/);
 });
