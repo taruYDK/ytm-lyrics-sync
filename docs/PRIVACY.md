@@ -80,8 +80,6 @@ iframeの認証サービスには、接続元IPアドレスやブラウザー情
 
 最後に設定した音量とミュートの状態を、この端末の chrome.storage.local（`ytmlsVolumeV1`）に保存し、ページを開いたときにその音量へ戻します。あわせて YouTube Music 自身の音量の保存値（サイトの localStorage／sessionStorage の `yt-player-volume`）も同じ値に書き換えます。外部へは送信しません。
 
-シャッフルのオン・オフを、この端末の chrome.storage.local（`ytmlsShuffleModeV1`）に保存します。外部へは送信しません。
-
 和訳はブラウザー内蔵の翻訳機能（Chrome 138 以降の Translator API）で端末内で行い、歌詞本文を拡張機能から外部へ送信しません（言語データはブラウザーがダウンロードします）。小窓（ピクチャー・イン・ピクチャー）は、拡張機能が開く同じブラウザー内のウィンドウで、追加の通信はありません。
 
 

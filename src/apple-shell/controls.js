@@ -20,7 +20,8 @@
     lastSnapshot.duration = Number(payload.duration);
     lastSnapshot.state = Number(payload.playerState);
     lastSnapshot.rate = Number(payload.playbackRate) > 0 ? Number(payload.playbackRate) : 1;
-    try { shuffleAtSongEnd(); if (performance.now() - shuffleMarkAt > 1000 && (shuffleMode || document.querySelector('.ytmls-shuffle-next'))) markShuffleNext(); } catch (_) {}
+    // (The extension's own shuffle mode is retired: any marks it left in the queue go.)
+    if (shuffleMarkAt === 0) { shuffleMarkAt = 1; try { markShuffleNext(); } catch (_) {} }
     if (Number(payload.playerState) === 1 && !volumePlayStartedAt) volumePlayStartedAt = performance.now();
     // The extension switched off: YouTube Music keeps its own volume (nothing put back or saved).
     // Off when the page opened: no putting back later either (switching on mid-session must not
@@ -165,8 +166,8 @@
   const shuffleRecent = []; // the songs played in this shuffle, so they do not come round again soon
   let shuffleJumpedFor = '';
   try {
-    chrome.storage.local.get({[SHUFFLE_MODE_KEY]: false}, data => { if (!chrome.runtime?.lastError) { shuffleMode = data?.[SHUFFLE_MODE_KEY] === true; syncShuffleRepeat(); markShuffleNext(); } });
-    chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes[SHUFFLE_MODE_KEY]) { shuffleMode = changes[SHUFFLE_MODE_KEY].newValue === true; syncShuffleRepeat(); } });
+    // The on / off it saved before is no longer used.
+    chrome.storage.local.remove(SHUFFLE_MODE_KEY, () => void chrome.runtime?.lastError);
   } catch (_) {}
   const queueSongId = (item, index) => { const info = queueItemInfo(item, index); return `${info.title}\n${info.byline}`; };
   // Plays a song from the queue at random: not the one playing, and not one played lately in this
@@ -287,26 +288,30 @@
       return press(barButton('.previous-button'), () => lastSnapshot.videoId !== id || !(lastSnapshot.time >= time - 0.3));
     },
     // With shuffle on, the next song is picked at random from the queue.
-    next: () => { if (shuffleMode && playRandomQueueItem()) return; pressChanging(barButton('.next-button'), trackState); },
+    next: () => pressChanging(barButton('.next-button'), trackState),
     // Shuffle on / off, like a phone's music app: the song playing goes on, and the songs after it
     // are picked at random from the queue (playRandomQueueItem). YouTube Music's own shuffle button
     // is not pressed: on the web it reorders the queue and jumps to another song at once.
-    shuffle: () => {
-      shuffleMode = !shuffleMode;
-      shuffleRecent.length = 0;
-      shuffleNextPick = '';
-      try { chrome.storage.local.set({[SHUFFLE_MODE_KEY]: shuffleMode}); } catch (_) {}
-      flashButton(ui.shuffle);
-      syncShuffleRepeat();
-      markShuffleNext();
-    },
+    // Both shuffle buttons (toolbar, fullscreen lyrics): YouTube Music's own shuffle, the one way to
+    // reorder 次のコンテンツ. It plays the new order from its first song (the person chose this over
+    // the extension's own on / off, which left the list as it was).
+    shuffle: () => transport.ytmShuffle(),
     // YouTube Music's own shuffle (the toolbar): reorders the queue. Its button may not say whether
     // it is on, so what changes on it between the two is learned from our own presses.
     ytmShuffle: () => {
       const el = barButton('.shuffle');
       if (!el) return;
       const before = shuffleSignature(), wasOn = ytmShuffleOn();
-      press(el); // no extra tap afterwards (it turned shuffle off again)
+      const order = () => (typeof queueItems === 'function' ? queueItems() : []).map((item, index) => queueSongId(item, index)).join('|');
+      const orderBefore = order(), songBefore = lastSnapshot.videoId;
+      press(el);
+      // The click not taken (the queue and the song as they were): YouTube Music's own "tap", once.
+      // Judged by the queue and the song, not the button's look (which may not change).
+      setTimeout(() => {
+        if (order() === orderBefore && lastSnapshot.videoId === songBefore) {
+          try { el.dispatchEvent(new CustomEvent('tap', {bubbles: true, cancelable: true, composed: true})); } catch (_) {}
+        }
+      }, 900);
       shuffleLearned.local = !wasOn;
       flashButton(ui.shuffle);
       syncShuffleRepeat();

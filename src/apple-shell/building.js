@@ -69,8 +69,7 @@
     const controls = document.createElement('div');
     controls.className = 'ytmls-am-capsule ytmls-am-controls';
     controls.append(
-      // The extension's shuffle on / off (the same as the fullscreen lyrics'): the songs after the
-      // one playing come at random. (YouTube Music's own button did not make the next song random.)
+      // YouTube Music's own shuffle (reorders 次のコンテンツ), as in the fullscreen lyrics.
       button('shuffle', 'シャッフル', 'shuffle', transport.shuffle),
       button('prev', '前へ', 'prev', transport.prev),
       button('play', '再生', 'play', transport.play),

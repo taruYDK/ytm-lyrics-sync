@@ -35,10 +35,10 @@
   }
   // on / off looks, once seen; until then (or if the button looks the same either way), our own count.
   const shuffleLearned = {on: '', off: '', local: false};
-  // The extension's own shuffle (controls.js): on / off, saved.
-  let shuffleMode = false;
+  // (The extension's own shuffle mode is retired; kept false so nothing picks at random.)
+  const shuffleMode = false;
   function shuffleOn() {
-    return shuffleMode;
+    return ytmShuffleOn();
   }
   // YouTube Music's own shuffle button state (the toolbar's shuffle, and an album's shuffle fallback).
   function ytmShuffleOn() {
