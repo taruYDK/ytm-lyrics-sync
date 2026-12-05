@@ -263,5 +263,5 @@ test('candidate button turns its badge red when the search ended with no lyrics'
   assert.match(panel, /const none = count === 0 && !STATE\.isSearching && !STATE\.hasLyricsResult/);
   assert.match(panel, /'data-state', none \? "none"/);
   assert.match(panel, /candidateButtonEl\) updateLyricsToolsUi\(\);/);
-  assert.match(read('extension/liquid-glass.css'), /\[data-state="none"\] \.ytmls-count[\s\S]*?background: #ff453a/);
+  assert.match(read('extension/liquid-glass.css'), /\[data-state="none"\] \.ytmls-count[\s\S]*?background: rgb\(255 100 90/);
 });
