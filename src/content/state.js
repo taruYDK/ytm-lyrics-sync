@@ -83,6 +83,7 @@
     lyricsAutoOpenLastClickAt: 0,
     lastUserInteractionAt: 0,
     pointerHeldAt: 0,
+    pointerNativeDrag: false,
     trackTimingOffsets: {}, // videoIdごとの曲別歌詞補正
     trackTimingOffsetsLoaded: false,
     // v1.8.2: 取得/追跡状態と自己復旧。便利機能ではなく、曲切替時の

@@ -444,12 +444,13 @@
   }
 
   // A button or row held down (for example a queue row's drag handle, held still) is not "idle":
-  // 歌詞 does not open under the person's finger. pointercancel is not an end here: the browser sends
+  // 歌詞 does not open under the person's finger. pointercancel alone is not an end here: the browser sends
   // it when a held row turns into a native drag, which ends with dragend.
   function notePointerHeld(event) {
     if (!event || event.isTrusted !== true) return;
     if (event.type === 'pointerdown' || event.type === 'dragstart') STATE.pointerHeldAt = performance.now();
     else STATE.pointerHeldAt = 0;
+    STATE.pointerNativeDrag = event.type === 'dragstart';
   }
   function pointerHeldNow() {
     // A release the page swallowed must not block the auto-open for ever: one minute at most.
@@ -459,6 +460,14 @@
   function bindAutoLyricsIdleInteractionWatch() {
     for (const type of ['pointerdown', 'dragstart', 'pointerup', 'dragend', 'drop']) document.addEventListener(type, notePointerHeld, true);
     window.addEventListener('blur', () => { STATE.pointerHeldAt = 0; });
+    // A touch that turned into a scroll ends with pointercancel and no pointerup: let go after a
+    // moment, unless it became a native drag (which ends with dragend).
+    document.addEventListener('pointercancel', event => {
+      if (!event.isTrusted) return;
+      const at = STATE.pointerHeldAt;
+      // Chrome sends pointercancel just after dragstart too: a running native drag stays held.
+      setTimeout(() => { if (STATE.pointerHeldAt === at && !STATE.pointerNativeDrag) STATE.pointerHeldAt = 0; }, 150);
+    }, true);
     document.addEventListener('pointerdown', noteUserInteraction, true);
     document.addEventListener('keydown', noteUserInteraction, true);
     document.addEventListener('wheel', noteUserInteraction, { capture: true, passive: true });

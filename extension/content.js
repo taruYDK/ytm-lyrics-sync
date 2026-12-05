@@ -307,6 +307,7 @@ function readingTokensToRomaji(tokens) {
     lyricsAutoOpenLastClickAt: 0,
     lastUserInteractionAt: 0,
     pointerHeldAt: 0,
+    pointerNativeDrag: false,
     trackTimingOffsets: {}, // videoIdごとの曲別歌詞補正
     trackTimingOffsetsLoaded: false,
     // v1.8.2: 取得/追跡状態と自己復旧。便利機能ではなく、曲切替時の
@@ -1404,12 +1405,13 @@ function perfProbeFramesText() {
   }
 
   // A button or row held down (for example a queue row's drag handle, held still) is not "idle":
-  // 歌詞 does not open under the person's finger. pointercancel is not an end here: the browser sends
+  // 歌詞 does not open under the person's finger. pointercancel alone is not an end here: the browser sends
   // it when a held row turns into a native drag, which ends with dragend.
   function notePointerHeld(event) {
     if (!event || event.isTrusted !== true) return;
     if (event.type === 'pointerdown' || event.type === 'dragstart') STATE.pointerHeldAt = performance.now();
     else STATE.pointerHeldAt = 0;
+    STATE.pointerNativeDrag = event.type === 'dragstart';
   }
   function pointerHeldNow() {
     // A release the page swallowed must not block the auto-open for ever: one minute at most.
@@ -1419,6 +1421,14 @@ function perfProbeFramesText() {
   function bindAutoLyricsIdleInteractionWatch() {
     for (const type of ['pointerdown', 'dragstart', 'pointerup', 'dragend', 'drop']) document.addEventListener(type, notePointerHeld, true);
     window.addEventListener('blur', () => { STATE.pointerHeldAt = 0; });
+    // A touch that turned into a scroll ends with pointercancel and no pointerup: let go after a
+    // moment, unless it became a native drag (which ends with dragend).
+    document.addEventListener('pointercancel', event => {
+      if (!event.isTrusted) return;
+      const at = STATE.pointerHeldAt;
+      // Chrome sends pointercancel just after dragstart too: a running native drag stays held.
+      setTimeout(() => { if (STATE.pointerHeldAt === at && !STATE.pointerNativeDrag) STATE.pointerHeldAt = 0; }, 150);
+    }, true);
     document.addEventListener('pointerdown', noteUserInteraction, true);
     document.addEventListener('keydown', noteUserInteraction, true);
     document.addEventListener('wheel', noteUserInteraction, { capture: true, passive: true });
@@ -11249,14 +11259,22 @@ function ensureLineLoopControl() {
   // ---------- 次のコンテンツ: a held row lifts and follows the pointer ----------
   // YouTube Music reorders the queue itself; this only shows it. The real row is never moved: an
   // earlier version moved it under the pointer, and YouTube Music then found that same row under the
-  // pointer at the drop and put it back where it was. Now, holding a row's drag handle (the ≡ left of
-  // the artwork) leaves the real row in place, faded, and a copy of it (artwork, title, artist: a
-  // picture that takes no clicks) lifts and follows the pointer, with a line where it will go. Works
-  // for both pointer drags and the browser's own drag.
+  // pointer at the drop and put it back where it was. Now, dragging a row's handle (the ≡ left of the
+  // artwork) leaves the real row in place, faded, and a copy of it (artwork, title, artist: a picture
+  // that takes no clicks) lifts and follows the pointer, with a line where it will go.
+  // - Nothing lifts until the pointer has moved 6px (8px for touch): a plain click shows nothing.
+  // - The copy eases toward the pointer each frame (about 45ms), so the coarse steps of the
+  //   browser's dragover events do not show.
+  // - Rows are measured once, then again only when the list scrolls or YouTube Music reorders it
+  //   (MutationObserver); a reorder slides the other rows once (FLIP), not on every frame.
+  // - Each drag has an id: clean-up left over from the last drag never touches a new one.
   const QUEUE_ROW = 'ytmusic-player-queue-item';
   const QUEUE_HANDLE = ':is([id*="drag" i], [class*="drag" i])';
   let queueDrag = null;
+  let queuePending = null;
+  let queueDragSerial = 0;
   let queueDragBound = false;
+  let queueOrderObserver = null;
 
   function queueHandleRow(target) {
     if (!(target instanceof Element)) return null;
@@ -11304,6 +11322,39 @@ function ensureLineLoopControl() {
     return { ghost, rect };
   }
 
+  function measureQueueRows(drag) {
+    const list = drag.row.parentElement;
+    if (!list) { drag.rowsCache = []; return; }
+    drag.rowsCache = [...list.children]
+      .filter(el => el.localName === QUEUE_ROW && el.offsetParent !== null)
+      .map(el => { const r = el.getBoundingClientRect(); return { el, top: r.top, bottom: r.bottom, left: r.left, width: r.width }; });
+    drag.listScrollTop = list.scrollTop;
+  }
+
+  // The other rows slide from where they were into their new slot, once per reorder.
+  function flipQueueNeighbours(drag, beforeTops) {
+    for (const { el, top } of drag.rowsCache) {
+      if (el === drag.row) continue;
+      const was = beforeTops.get(el);
+      if (was === undefined) continue;
+      const shift = was - top;
+      if (!shift || Math.abs(shift) > 400 || typeof el.animate !== 'function') continue;
+      try {
+        el.getAnimations?.().forEach(a => a.cancel()); // never stack them
+        el.animate([{ translate: `0 ${shift}px` }, { translate: '0 0' }], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+      } catch (_) {}
+    }
+  }
+
+  function onQueueOrderChanged() {
+    const drag = queueDrag;
+    if (!drag) return;
+    const before = new Map((drag.rowsCache || []).map(r => [r.el, r.top]));
+    measureQueueRows(drag);
+    flipQueueNeighbours(drag, before);
+    drag.shownY = NaN; // the line is placed again on the next frame
+  }
+
   function startQueueDrag(row, y) {
     if (queueDrag) endQueueDrag(true);
     const { ghost, rect } = buildQueueGhost(row);
@@ -11311,90 +11362,92 @@ function ensureLineLoopControl() {
     line.className = 'ytmls-queue-drop-line';
     line.hidden = true;
     document.body.append(line);
-    queueDrag = { row, ghost, line, startY: y, top: rect.top, y, frame: 0, shownY: NaN, tops: null };
+    const id = ++queueDragSerial;
+    queueDrag = { id, row, ghost, line, startY: y, targetY: y, ghostY: y, top: rect.top, frame: 0, lastFrame: 0, shownY: NaN, rowsCache: [], listScrollTop: 0 };
+    measureQueueRows(queueDrag);
+    if (typeof MutationObserver === 'function' && row.parentElement) {
+      queueOrderObserver = queueOrderObserver || new MutationObserver(onQueueOrderChanged);
+      queueOrderObserver.observe(row.parentElement, { childList: true });
+    }
     row.classList.add('ytmls-queue-held');
-    requestAnimationFrame(() => ghost.classList.add('is-lifted'));
-    queueDragFrame();
+    requestAnimationFrame(() => { if (queueDrag?.id === id) ghost.classList.add('is-lifted'); });
+    queueDrag.frame = requestAnimationFrame(queueDragFrame);
   }
 
-  // Placed once a frame (not on each pointer event), so it moves as smoothly as the screen draws.
-  function queueDragFrame() {
+  function queueDragFrame(now) {
     const drag = queueDrag;
     if (!drag) return;
     if (!drag.row.isConnected) { endQueueDrag(true); return; }
-    const y = Math.round(drag.top + drag.y - drag.startY);
+    const list = drag.row.parentElement;
+    if (list && list.scrollTop !== drag.listScrollTop) { measureQueueRows(drag); drag.shownY = NaN; }
+    const dt = Math.min(50, now - (drag.lastFrame || now));
+    drag.lastFrame = now;
+    // Eases toward the pointer in about 45ms: at 60 frames a second, a third of the way each frame.
+    const k = 1 - Math.exp(-dt / 45);
+    drag.ghostY += (drag.targetY - drag.ghostY) * k;
+    if (Math.abs(drag.targetY - drag.ghostY) < 0.5) drag.ghostY = drag.targetY;
+    const y = Math.round(drag.ghostY);
     if (y !== drag.shownY) {
       drag.shownY = y;
-      drag.ghost.style.transform = `translate3d(0, ${y - drag.top}px, 0)`;
+      drag.ghost.style.transform = `translate3d(0, ${y - drag.startY}px, 0)`;
       placeQueueDropLine(drag);
     }
-    slideQueueNeighbours(drag);
     drag.frame = requestAnimationFrame(queueDragFrame);
   }
 
-  // A thin line in the gap the pointer is nearest to: where the row will go.
+  // A thin line in the gap the pointer is nearest to: where the row will go. Uses the measured rows
+  // only (no reading of the page here).
   function placeQueueDropLine(drag) {
-    const list = drag.row.parentElement;
-    if (!list) return;
-    const rows = [...list.children].filter(el => el.localName === QUEUE_ROW && el.offsetParent !== null);
-    let gap = null;
-    for (const el of rows) {
-      const r = el.getBoundingClientRect();
-      if (drag.y < r.top + r.height / 2) { gap = { y: r.top, el }; break; }
-      gap = { y: r.bottom, el: null };
+    const rows = drag.rowsCache || [];
+    const own = rows.find(r => r.el === drag.row);
+    if (!own) { drag.line.hidden = true; return; }
+    let gapY = null, gapIndex = rows.length;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (drag.targetY < (r.top + r.bottom) / 2) { gapY = r.top; gapIndex = i; break; }
+      gapY = r.bottom;
     }
-    const own = drag.row.getBoundingClientRect();
+    const ownIndex = rows.indexOf(own);
     // Next to its own place the row would not move: no line.
-    const stays = !gap || gap.el === drag.row || gap.el === drag.row.nextElementSibling ||
-      (!gap.el && rows[rows.length - 1] === drag.row);
-    if (stays) { drag.line.hidden = true; return; }
+    if (gapY === null || gapIndex === ownIndex || gapIndex === ownIndex + 1) { drag.line.hidden = true; return; }
     drag.line.hidden = false;
     drag.line.style.left = `${own.left + 8}px`;
     drag.line.style.width = `${Math.max(0, own.width - 16)}px`;
-    drag.line.style.top = `${Math.round(gap.y - 1)}px`;
-  }
-
-  // The other rows glide into their new slot when YouTube Music moves rows during the drag,
-  // instead of jumping a whole row at once.
-  function slideQueueNeighbours(drag) {
-    const list = drag.row.parentElement;
-    if (!list) return;
-    const tops = drag.tops || (drag.tops = new Map());
-    for (const el of list.children) {
-      if (el.localName !== QUEUE_ROW) continue;
-      const top = el.offsetTop, was = tops.get(el);
-      tops.set(el, top);
-      const shift = was === undefined ? 0 : was - top;
-      if (!shift || Math.abs(shift) > 400 || typeof el.animate !== 'function') continue;
-      try {
-        el.animate([{ translate: `0 ${shift}px` }, { translate: '0 0' }], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' });
-      } catch (_) {}
-    }
+    drag.line.style.top = `${Math.round(gapY - 1)}px`;
   }
 
   function moveQueueDrag(y) {
     if (!queueDrag || !Number.isFinite(y) || y <= 0) return;
-    queueDrag.y = y;
+    queueDrag.targetY = y;
   }
 
-  // Let go: the copy glides to where the real row now is (YouTube Music has moved it, or not) and
-  // fades as the real row comes back.
+  // Let go: the real row comes back at once and the copy fades out on its way to the row's new place
+  // (one frame later, once YouTube Music has moved it).
   function endQueueDrag(now = false) {
+    queuePending = null;
     if (!queueDrag) return;
-    const { row, ghost, line, frame, top } = queueDrag;
+    const drag = queueDrag;
     queueDrag = null;
-    cancelAnimationFrame(frame);
-    line.remove();
-    const finish = () => { ghost.remove(); row.classList.remove('ytmls-queue-held'); };
-    if (now || !row.isConnected) { finish(); return; }
-    // Two frames: YouTube Music moves the row on the drop, then the copy heads for the new place.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    cancelAnimationFrame(drag.frame);
+    queueOrderObserver?.disconnect();
+    drag.line.remove();
+    const { row, ghost, top } = drag;
+    if (now || !row.isConnected) { ghost.remove(); row.classList.remove('ytmls-queue-held'); return; }
+    requestAnimationFrame(() => {
+      // Grabbed again in the meantime: the new drag owns the row.
+      if (drag.id !== queueDragSerial) { ghost.remove(); return; }
       const target = row.getBoundingClientRect();
-      ghost.classList.add('is-dropping');
-      ghost.classList.remove('is-lifted');
-      ghost.style.transform = `translate3d(0, ${Math.round(target.top - top)}px, 0)`;
-      setTimeout(finish, 240);
-    }));
+      row.classList.remove('ytmls-queue-held');
+      const finish = () => ghost.remove();
+      let anim = null;
+      try {
+        anim = ghost.animate([
+          { transform: ghost.style.transform || 'none', opacity: 1 },
+          { transform: `translate3d(0, ${Math.round(target.top - top)}px, 0)`, opacity: 0 },
+        ], { duration: 180, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'forwards' });
+      } catch (_) {}
+      if (anim?.finished) anim.finished.then(finish, finish); else setTimeout(finish, 220);
+    });
   }
 
   // An empty picture for the browser's own drag: the lifted copy is the picture.
@@ -11413,14 +11466,30 @@ function ensureLineLoopControl() {
     document.addEventListener('pointerdown', event => {
       if (!event.isTrusted || event.button !== 0) return;
       const row = queueHandleRow(event.target);
-      if (row) startQueueDrag(row, event.clientY);
+      queuePending = row ? { row, startX: event.clientX, startY: event.clientY, touch: event.pointerType === 'touch' } : null;
     }, true);
-    document.addEventListener('pointermove', event => { if (queueDrag) moveQueueDrag(event.clientY); }, true);
+    document.addEventListener('pointermove', event => {
+      if (queueDrag) { moveQueueDrag(event.clientY); return; }
+      const pending = queuePending;
+      if (!pending) return;
+      const threshold = pending.touch ? 8 : 6;
+      if (Math.hypot(event.clientX - pending.startX, event.clientY - pending.startY) < threshold) return;
+      queuePending = null;
+      startQueueDrag(pending.row, pending.startY);
+      moveQueueDrag(event.clientY);
+    }, true);
+    // The browser's own drag starts only past its own threshold: lift at once.
     document.addEventListener('dragstart', event => {
       if (!event.isTrusted) return;
-      const row = queueDrag?.row || queueHandleRow(event.target) || (event.target instanceof Element && event.target.closest?.(QUEUE_ROW));
+      const pending = queuePending;
+      const row = queueDrag?.row || pending?.row || queueHandleRow(event.target) ||
+        (event.target instanceof Element && event.target.closest?.(QUEUE_ROW));
       if (!row) return;
-      if (!queueDrag) startQueueDrag(row, event.clientY);
+      if (!queueDrag) {
+        queuePending = null;
+        startQueueDrag(row, pending?.row === row ? pending.startY : event.clientY);
+        moveQueueDrag(event.clientY);
+      }
       queueDrag.native = true;
       try { event.dataTransfer?.setDragImage(emptyDragImage(), 0, 0); } catch (_) {}
     }, true);
@@ -11431,7 +11500,9 @@ function ensureLineLoopControl() {
     // becomes its own drag (which ends with dragend), and also when a touch turns into a scroll.
     document.addEventListener('pointercancel', () => {
       const drag = queueDrag;
-      setTimeout(() => { if (drag && queueDrag === drag && !drag.native) endQueueDrag(true); }, 120);
+      setTimeout(() => {
+        if (drag ? (queueDrag === drag && !drag.native) : !queueDrag) endQueueDrag(true);
+      }, 120);
     }, true);
     window.addEventListener('blur', () => endQueueDrag(true));
   }
