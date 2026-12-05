@@ -273,10 +273,12 @@ test('a held pointer (queue drag handle) keeps 歌詞 from opening; a held queue
   assert.match(read('src/content-order.json'), /"queue-drag\.js"/);
   const drag = read('src/content/queue-drag.js');
   assert.match(drag, /requestAnimationFrame\(queueDragFrame\)/);
-  assert.match(drag, /requestAnimationFrame\(queueDragFrame\)/);
+  // The real row is never moved (YouTube Music must find the other rows under the pointer at the drop).
+  assert.doesNotMatch(drag, /row\.style\.(transform|translate)|--ytmls-queue-dy/);
+  assert.match(drag, /function buildQueueGhost/);
   assert.match(drag, /function slideQueueNeighbours/);
   assert.match(drag, /setDragImage\(emptyDragImage\(\), 0, 0\)/);
   const css = read('extension/style.css');
   assert.match(css, /ytmusic-player-queue-item :is\(\[id\*="drag" i\], \[class\*="drag" i\]\) \{\s*position: absolute !important/);
-  assert.match(css, /ytmusic-player-queue-item\.ytmls-queue-grabbed \{[\s\S]*?translate: 0 var\(--ytmls-queue-dy/);
+  assert.match(css, /\.ytmls-queue-ghost \{[\s\S]*?pointer-events: none/);
 });

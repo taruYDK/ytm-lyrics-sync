@@ -1685,21 +1685,32 @@ ytmusic-player-queue-item :is([id*="drag" i], [class*="drag" i]) {
   opacity: 0 !important; z-index: 2; cursor: grab; user-select: none; -webkit-user-select: none;
 }
 ytmusic-player-queue-item :is([id*="drag" i], [class*="drag" i]):active { cursor: grabbing; }
-/* Held: the row lifts (brighter glass, a shadow below) and follows the pointer; let go, it settles
-   back. It does not grow, and its shadow reaches only 8px sideways: the queue list clips its sides,
-   which cut the frame off at both ends. `translate` (not `transform`) moves it, so it adds to any
-   transform YouTube Music gives the row; no transition while held, or the row trails the pointer in steps. */
-ytmusic-player-queue-item.ytmls-queue-grabbed {
-  z-index: 5; cursor: grabbing; user-select: none; -webkit-user-select: none;
-  translate: 0 var(--ytmls-queue-dy, 0px);
-  background-color: rgb(255 255 255 / .16) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14), 0 12px 22px -10px rgb(0 0 0 / .55);
-  border-radius: 10px; will-change: translate;
-  transition: box-shadow .18s ease, background-color .18s ease !important;
+/* Held: the real row stays in its place, faded (YouTube Music must find the other rows under the
+   pointer to know where it goes), and a copy lifts above the page and follows the pointer. The copy
+   takes no clicks. Its shadow reaches only 8px sideways. */
+ytmusic-player-queue-item.ytmls-queue-held { opacity: .35; transition: opacity .16s ease !important; }
+.ytmls-queue-ghost {
+  position: fixed; z-index: var(--ytmls-z-drag, 2147483600); pointer-events: none; box-sizing: border-box;
+  display: flex; align-items: center; gap: 14px; padding: 0 14px 0 16px; border-radius: 12px;
+  color: #fff; font: 500 14px/1.3 "YouTube Sans", Roboto, "Hiragino Sans", sans-serif;
+  background: rgb(58 38 68 / .82);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16), 0 12px 22px -10px rgb(0 0 0 / .6);
+  will-change: transform; transition: opacity .2s ease, scale .2s cubic-bezier(.2, .8, .2, 1);
+  scale: 1; opacity: .96;
 }
-:root[data-ytmls-theme="light"] ytmusic-player-queue-item.ytmls-queue-grabbed { background-color: rgb(255 255 255 / .9) !important; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .06), 0 12px 22px -10px rgb(0 0 0 / .3); }
-ytmusic-player-queue-item.ytmls-queue-dropping {
-  z-index: 5; translate: 0 var(--ytmls-queue-dy, 0px);
-  transition: translate .26s cubic-bezier(.2, .8, .2, 1), box-shadow .26s ease, background-color .26s ease !important;
+.ytmls-queue-ghost.is-lifted { scale: 1.02; opacity: 1; }
+.ytmls-queue-ghost.is-dropping { transition: transform .22s cubic-bezier(.2, .8, .2, 1), opacity .22s ease, scale .22s ease; opacity: 0; }
+.ytmls-queue-ghost-art { flex: none; width: 40px; height: 40px; border-radius: 6px; background: rgb(255 255 255 / .12) center / cover no-repeat; }
+.ytmls-queue-ghost-text { display: flex; flex-direction: column; min-width: 0; }
+.ytmls-queue-ghost-title, .ytmls-queue-ghost-byline { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ytmls-queue-ghost-byline { font-size: 13px; color: rgb(255 255 255 / .65); }
+:root[data-ytmls-theme="light"] .ytmls-queue-ghost { color: #111; background: rgb(255 255 255 / .82); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .06), 0 12px 22px -10px rgb(0 0 0 / .3); }
+:root[data-ytmls-theme="light"] .ytmls-queue-ghost-byline { color: rgb(0 0 0 / .55); }
+/* Where the row will go. */
+.ytmls-queue-drop-line {
+  position: fixed; z-index: calc(var(--ytmls-z-drag, 2147483600) - 1); pointer-events: none; height: 2px; border-radius: 2px;
+  background: rgb(255 255 255 / .9); box-shadow: 0 0 8px rgb(255 255 255 / .55);
 }
+.ytmls-queue-drop-line[hidden] { display: none; }
+:root[data-ytmls-theme="light"] .ytmls-queue-drop-line { background: rgb(0 0 0 / .7); box-shadow: none; }
