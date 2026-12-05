@@ -277,9 +277,14 @@ test('a held pointer (queue drag handle) keeps 歌詞 from opening; a held queue
   assert.doesNotMatch(drag, /row\.style\.(transform|translate)|--ytmls-queue-dy/);
   assert.match(drag, /function buildQueueGhost/);
   assert.match(drag, /function flipQueueNeighbours/);
+  assert.match(drag, /queueSlideAnimations\.get\(el\)\?\.cancel\(\)/);
+  assert.doesNotMatch(drag, /getAnimations/);
+  assert.match(drag, /if \(!pending\.touch && !\(event\.buttons & 1\)\)/);
+  assert.match(drag, /document\.addEventListener\('scroll', \(\) => \{ if \(queueDrag\) queueDrag\.scrolled = true; \}/);
+  assert.match(drag, /if \(!own\) \{ drag\.line\.hidden = true; drag\.dropTop = null; return; \}/);
   assert.match(drag, /new MutationObserver\(onQueueOrderChanged\)/);
   assert.match(drag, /const mine = drag\.id === queueDragSerial && !queueDrag;/);
-  assert.match(drag, /const threshold = pending\.touch \? 8 : 6;/);
+  assert.match(drag, /const threshold = pending\.touch \? 14 : 6;/);
   // Land solid, then signal (only when the row really moved), then fade.
   assert.match(drag, /scale: '0\.98', opacity: 1/);
   assert.match(drag, /\.indexOf\(row\) !== drag\.startIndex/);

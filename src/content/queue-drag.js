@@ -4,7 +4,7 @@
   // pointer at the drop and put it back where it was. Now, dragging a row's handle (the ≡ left of the
   // artwork) leaves the real row in place, faded, and a copy of it (artwork, title, artist: a picture
   // that takes no clicks) lifts and follows the pointer, with a line where it will go.
-  // - Nothing lifts until the pointer has moved 6px (8px for touch): a plain click shows nothing.
+  // - Nothing lifts until the pointer has moved 6px (14px for touch): a plain click shows nothing.
   // - The copy eases toward the pointer each frame (about 45ms), so the coarse steps of the
   //   browser's dragover events do not show.
   // - Rows are measured once, then again only when the list scrolls or YouTube Music reorders it
@@ -17,6 +17,7 @@
   let queueDragSerial = 0;
   let queueDragBound = false;
   let queueOrderObserver = null;
+  const queueSlideAnimations = new WeakMap();
 
   function queueHandleRow(target) {
     if (!(target instanceof Element)) return null;
@@ -108,8 +109,9 @@
       const shift = was - top;
       if (!shift || Math.abs(shift) > 400 || typeof el.animate !== 'function') continue;
       try {
-        el.getAnimations?.().forEach(a => a.cancel()); // never stack them
-        el.animate([{ translate: `0 ${shift}px` }, { translate: '0 0' }], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+        // Never stack them; only this file's own slide is cancelled, never an animation of YouTube Music's.
+        queueSlideAnimations.get(el)?.cancel();
+        queueSlideAnimations.set(el, el.animate([{ translate: `0 ${shift}px` }, { translate: '0 0' }], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' }));
       } catch (_) {}
     }
   }
@@ -148,7 +150,9 @@
     if (!drag) return;
     if (!drag.row.isConnected) { endQueueDrag(true); return; }
     const list = drag.row.parentElement;
-    if (list && list.scrollTop !== drag.listScrollTop) { measureQueueRows(drag); drag.shownY = NaN; }
+    // Measured again when the list scrolled: its own scrollTop, or any scroll on the page (the real
+    // scroller may be an ancestor, for example when the list scrolls itself at an edge during a drag).
+    if (drag.scrolled || (list && list.scrollTop !== drag.listScrollTop)) { drag.scrolled = false; measureQueueRows(drag); drag.shownY = NaN; }
     const dt = Math.min(50, now - (drag.lastFrame || now));
     drag.lastFrame = now;
     // Eases toward the pointer in about 45ms: at 60 frames a second, a third of the way each frame.
@@ -169,7 +173,7 @@
   function placeQueueDropLine(drag) {
     const rows = drag.rowsCache || [];
     const own = rows.find(r => r.el === drag.row);
-    if (!own) { drag.line.hidden = true; return; }
+    if (!own) { drag.line.hidden = true; drag.dropTop = null; return; }
     let gapY = null, gapIndex = rows.length;
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
@@ -271,7 +275,10 @@
       if (queueDrag) { moveQueueDrag(event.clientY); return; }
       const pending = queuePending;
       if (!pending) return;
-      const threshold = pending.touch ? 8 : 6;
+      // The button must still be down (a touch that became a scroll leaves no press behind).
+      if (!pending.touch && !(event.buttons & 1)) { queuePending = null; return; }
+      // Touch needs more: a scroll that starts on the handle should not lift the row for a moment.
+      const threshold = pending.touch ? 14 : 6;
       if (Math.hypot(event.clientX - pending.startX, event.clientY - pending.startY) < threshold) return;
       queuePending = null;
       startQueueDrag(pending.row, pending.startY);
@@ -298,10 +305,12 @@
     // pointercancel ends it only when no native drag follows: the browser sends it when the press
     // becomes its own drag (which ends with dragend), and also when a touch turns into a scroll.
     document.addEventListener('pointercancel', () => {
+      queuePending = null;
       const drag = queueDrag;
       setTimeout(() => {
         if (drag ? (queueDrag === drag && !drag.native) : !queueDrag) endQueueDrag(true);
       }, 120);
     }, true);
     window.addEventListener('blur', () => endQueueDrag(true));
+    document.addEventListener('scroll', () => { if (queueDrag) queueDrag.scrolled = true; }, { capture: true, passive: true });
   }
