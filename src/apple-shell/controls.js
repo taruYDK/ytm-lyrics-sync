@@ -292,9 +292,8 @@
     // Shuffle on / off, like a phone's music app: the song playing goes on, and the songs after it
     // are picked at random from the queue (playRandomQueueItem). YouTube Music's own shuffle button
     // is not pressed: on the web it reorders the queue and jumps to another song at once.
-    // Both shuffle buttons (toolbar, fullscreen lyrics): YouTube Music's own shuffle, the one way to
-    // reorder 次のコンテンツ. It plays the new order from its first song (the person chose this over
-    // the extension's own on / off, which left the list as it was).
+    // Both shuffle buttons (toolbar, fullscreen lyrics): exactly YouTube Music's own shuffle button,
+    // one press of it and nothing more, so it does what that button does.
     shuffle: () => transport.ytmShuffle(),
     // YouTube Music's own shuffle (the toolbar): reorders the queue. Its button may not say whether
     // it is on, so what changes on it between the two is learned from our own presses.
@@ -302,16 +301,9 @@
       const el = barButton('.shuffle');
       if (!el) return;
       const before = shuffleSignature(), wasOn = ytmShuffleOn();
-      const order = () => (typeof queueItems === 'function' ? queueItems() : []).map((item, index) => queueSongId(item, index)).join('|');
-      const orderBefore = order(), songBefore = lastSnapshot.videoId;
+      // One click on its own button. (A second "tap" sent when the list had not changed yet turned
+      // YouTube Music's shuffle straight back off.)
       press(el);
-      // The click not taken (the queue and the song as they were): YouTube Music's own "tap", once.
-      // Judged by the queue and the song, not the button's look (which may not change).
-      setTimeout(() => {
-        if (order() === orderBefore && lastSnapshot.videoId === songBefore) {
-          try { el.dispatchEvent(new CustomEvent('tap', {bubbles: true, cancelable: true, composed: true})); } catch (_) {}
-        }
-      }, 900);
       shuffleLearned.local = !wasOn;
       flashButton(ui.shuffle);
       syncShuffleRepeat();

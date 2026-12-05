@@ -528,10 +528,11 @@ test('review round 3: new P2 fixes stay in place', () => {
   assert.match(read('extension/popup.js'), /if \(revision !== readingSaveRevision\) return;/);
 });
 
-test('shuffle buttons use YouTube Music own shuffle (reorders the queue), with a tap only when the click was not taken', () => {
+test('shuffle buttons press YouTube Music own shuffle once, nothing more', () => {
   const c = read('src/apple-shell/controls.js');
   assert.match(c, /shuffle: \(\) => transport\.ytmShuffle\(\),/);
-  assert.match(c, /if \(order\(\) === orderBefore && lastSnapshot\.videoId === songBefore\) \{/);
+  const ytm = c.slice(c.indexOf('    ytmShuffle: () => {'), c.indexOf('    repeat: () => {'));
+  assert.doesNotMatch(ytm, /dispatchEvent/, 'one press only: a second tap turned it back off');
   assert.match(c, /next: \(\) => pressChanging\(barButton\('\.next-button'\), trackState\),/);
   assert.match(read('src/apple-shell/building.js'), /button\('shuffle', 'シャッフル', 'shuffle', transport\.shuffle\)/);
 });
