@@ -11363,7 +11363,7 @@ function ensureLineLoopControl() {
     line.hidden = true;
     document.body.append(line);
     const id = ++queueDragSerial;
-    queueDrag = { id, row, ghost, line, startY: y, targetY: y, ghostY: y, top: rect.top, frame: 0, lastFrame: 0, shownY: NaN, rowsCache: [], listScrollTop: 0 };
+    queueDrag = { id, row, ghost, line, startY: y, targetY: y, ghostY: y, top: rect.top, frame: 0, lastFrame: 0, shownY: NaN, rowsCache: [], listScrollTop: 0, dropTop: null };
     measureQueueRows(queueDrag);
     queueDrag.startIndex = row.parentElement ? [...row.parentElement.children].indexOf(row) : -1;
     if (typeof MutationObserver === 'function' && row.parentElement) {
@@ -11410,7 +11410,10 @@ function ensureLineLoopControl() {
     }
     const ownIndex = rows.indexOf(own);
     // Next to its own place the row would not move: no line.
-    if (gapY === null || gapIndex === ownIndex || gapIndex === ownIndex + 1) { drag.line.hidden = true; return; }
+    if (gapY === null || gapIndex === ownIndex || gapIndex === ownIndex + 1) { drag.line.hidden = true; drag.dropTop = null; return; }
+    // Where the copy lands on release: the slot the row will take (just above the line when it goes
+    // down the list, just below it when it goes up).
+    drag.dropTop = gapIndex > ownIndex ? gapY - (own.bottom - own.top) : gapY;
     drag.line.hidden = false;
     drag.line.style.left = `${own.left + 8}px`;
     drag.line.style.width = `${Math.max(0, own.width - 16)}px`;
@@ -11426,7 +11429,6 @@ function ensureLineLoopControl() {
   // settles a little (scale 1.02 → 1 → .98, like being set down), and only then does the real row
   // come back. When the row really moved, it flashes once and the line pulses away; when it went back
   // to where it was, nothing flashes, so a drop that did nothing looks different from one that worked.
-  // One frame's wait first, for YouTube Music to move the row.
   function endQueueDrag(now = false) {
     queuePending = null;
     if (!queueDrag) return;
@@ -11437,40 +11439,42 @@ function ensureLineLoopControl() {
     const { row, ghost, line, top } = drag;
     const cleanUp = () => { line.remove(); ghost.remove(); };
     if (now || !row.isConnected) { cleanUp(); row.classList.remove('ytmls-queue-held'); return; }
-    requestAnimationFrame(() => {
+    // The copy lands where the person put it: the slot at the line, or its own place when there was
+    // no line. The real row's position is not read here: right after the drop YouTube Music may not
+    // have moved it yet (or it carries YouTube Music's own animation), and the copy then flew back
+    // to the top of the list.
+    const to = `translate3d(0, ${Math.round((drag.dropTop ?? top) - top)}px, 0)`;
+    let land = null;
+    try {
+      land = ghost.animate([
+        { transform: ghost.style.transform || 'none', scale: '1.02', opacity: 1 },
+        { transform: to, scale: '1', opacity: 1, offset: 0.85 },
+        { transform: to, scale: '0.98', opacity: 1 },
+      ], { duration: 140, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'forwards' });
+    } catch (_) {}
+    const fadeOut = (el, keyframes, duration) => {
+      let anim = null;
+      try { anim = el.animate(keyframes, { duration, easing: 'ease-out', fill: 'forwards' }); } catch (_) {}
+      if (anim?.finished) anim.finished.then(() => el.remove(), () => el.remove()); else el.remove();
+    };
+    const finish = () => {
       // Grabbed again in the meantime: the new drag owns the row.
-      if (drag.id !== queueDragSerial) { cleanUp(); return; }
-      const target = row.getBoundingClientRect();
+      const mine = drag.id === queueDragSerial && !queueDrag;
+      if (mine) row.classList.remove('ytmls-queue-held');
+      // Read once the landing is over: YouTube Music has moved the row by then.
       const moved = !!row.parentElement && [...row.parentElement.children].indexOf(row) !== drag.startIndex;
-      const to = `translate3d(0, ${Math.round(target.top - top)}px, 0)`;
-      let land = null;
-      try {
-        land = ghost.animate([
-          { transform: ghost.style.transform || 'none', scale: '1.02', opacity: 1 },
-          { transform: to, scale: '1', opacity: 1, offset: 0.85 },
-          { transform: to, scale: '0.98', opacity: 1 },
-        ], { duration: 170, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'forwards' });
-      } catch (_) {}
-      const fadeOut = (el, keyframes, duration) => {
-        let anim = null;
-        try { anim = el.animate(keyframes, { duration, easing: 'ease-out', fill: 'forwards' }); } catch (_) {}
-        if (anim?.finished) anim.finished.then(() => el.remove(), () => el.remove()); else el.remove();
-      };
-      const finish = () => {
-        if (drag.id === queueDragSerial && !queueDrag) row.classList.remove('ytmls-queue-held');
-        if (moved && !line.hidden) {
-          fadeOut(line, [{ opacity: 1, transform: 'scaleY(1)' }, { opacity: 0, transform: 'scaleY(2.5)' }], 180);
-        } else line.remove();
-        if (moved && !queueDrag) {
-          row.classList.remove('ytmls-queue-landed');
-          void row.offsetWidth; // restart the flash if it is still running
-          row.classList.add('ytmls-queue-landed');
-          setTimeout(() => row.classList.remove('ytmls-queue-landed'), 380);
-        }
-        fadeOut(ghost, [{ opacity: 1 }, { opacity: 0 }], 90);
-      };
-      if (land?.finished) land.finished.then(finish, finish); else setTimeout(finish, 190);
-    });
+      if (moved && !line.hidden) {
+        fadeOut(line, [{ opacity: 1, transform: 'scaleY(1)' }, { opacity: 0, transform: 'scaleY(2.5)' }], 180);
+      } else line.remove();
+      if (moved && mine) {
+        row.classList.remove('ytmls-queue-landed');
+        void row.offsetWidth; // restart the flash if it is still running
+        row.classList.add('ytmls-queue-landed');
+        setTimeout(() => row.classList.remove('ytmls-queue-landed'), 380);
+      }
+      fadeOut(ghost, [{ opacity: 1 }, { opacity: 0 }], 90);
+    };
+    if (land?.finished) land.finished.then(finish, finish); else setTimeout(finish, 160);
   }
 
   // An empty picture for the browser's own drag: the lifted copy is the picture.

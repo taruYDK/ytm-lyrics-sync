@@ -278,11 +278,15 @@ test('a held pointer (queue drag handle) keeps 歌詞 from opening; a held queue
   assert.match(drag, /function buildQueueGhost/);
   assert.match(drag, /function flipQueueNeighbours/);
   assert.match(drag, /new MutationObserver\(onQueueOrderChanged\)/);
-  assert.match(drag, /if \(drag\.id !== queueDragSerial\)/);
+  assert.match(drag, /const mine = drag\.id === queueDragSerial && !queueDrag;/);
   assert.match(drag, /const threshold = pending\.touch \? 8 : 6;/);
   // Land solid, then signal (only when the row really moved), then fade.
   assert.match(drag, /scale: '0\.98', opacity: 1/);
   assert.match(drag, /\.indexOf\(row\) !== drag\.startIndex/);
+  // The copy lands at the line (where the person put it), never at the real row's (maybe stale) place.
+  assert.match(drag, /drag\.dropTop = gapIndex > ownIndex \? gapY - \(own\.bottom - own\.top\) : gapY;/);
+  assert.match(drag, /\(drag\.dropTop \?\? top\) - top/);
+  assert.doesNotMatch(drag.slice(drag.indexOf('function endQueueDrag')), /row\.getBoundingClientRect\(\)/);
   assert.match(read('extension/style.css'), /ytmusic-player-queue-item\.ytmls-queue-landed::after \{/);
   assert.match(drag, /1 - Math\.exp\(-dt \/ 45\)/);
   assert.match(auto, /!STATE\.pointerNativeDrag\) STATE\.pointerHeldAt = 0; \}, 150\)/);
