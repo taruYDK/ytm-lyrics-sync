@@ -280,6 +280,10 @@ test('a held pointer (queue drag handle) keeps 歌詞 from opening; a held queue
   assert.match(drag, /new MutationObserver\(onQueueOrderChanged\)/);
   assert.match(drag, /if \(drag\.id !== queueDragSerial\)/);
   assert.match(drag, /const threshold = pending\.touch \? 8 : 6;/);
+  // Land solid, then signal (only when the row really moved), then fade.
+  assert.match(drag, /scale: '0\.98', opacity: 1/);
+  assert.match(drag, /\.indexOf\(row\) !== drag\.startIndex/);
+  assert.match(read('extension/style.css'), /ytmusic-player-queue-item\.ytmls-queue-landed::after \{/);
   assert.match(drag, /1 - Math\.exp\(-dt \/ 45\)/);
   assert.match(auto, /!STATE\.pointerNativeDrag\) STATE\.pointerHeldAt = 0; \}, 150\)/);
   assert.match(drag, /setDragImage\(emptyDragImage\(\), 0, 0\)/);

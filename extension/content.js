@@ -11365,6 +11365,7 @@ function ensureLineLoopControl() {
     const id = ++queueDragSerial;
     queueDrag = { id, row, ghost, line, startY: y, targetY: y, ghostY: y, top: rect.top, frame: 0, lastFrame: 0, shownY: NaN, rowsCache: [], listScrollTop: 0 };
     measureQueueRows(queueDrag);
+    queueDrag.startIndex = row.parentElement ? [...row.parentElement.children].indexOf(row) : -1;
     if (typeof MutationObserver === 'function' && row.parentElement) {
       queueOrderObserver = queueOrderObserver || new MutationObserver(onQueueOrderChanged);
       queueOrderObserver.observe(row.parentElement, { childList: true });
@@ -11421,8 +11422,11 @@ function ensureLineLoopControl() {
     queueDrag.targetY = y;
   }
 
-  // Let go: the real row comes back at once and the copy fades out on its way to the row's new place
-  // (one frame later, once YouTube Music has moved it).
+  // Let go: land, signal, fade, in that order. The copy reaches the row's new place still solid and
+  // settles a little (scale 1.02 → 1 → .98, like being set down), and only then does the real row
+  // come back. When the row really moved, it flashes once and the line pulses away; when it went back
+  // to where it was, nothing flashes, so a drop that did nothing looks different from one that worked.
+  // One frame's wait first, for YouTube Music to move the row.
   function endQueueDrag(now = false) {
     queuePending = null;
     if (!queueDrag) return;
@@ -11430,23 +11434,42 @@ function ensureLineLoopControl() {
     queueDrag = null;
     cancelAnimationFrame(drag.frame);
     queueOrderObserver?.disconnect();
-    drag.line.remove();
-    const { row, ghost, top } = drag;
-    if (now || !row.isConnected) { ghost.remove(); row.classList.remove('ytmls-queue-held'); return; }
+    const { row, ghost, line, top } = drag;
+    const cleanUp = () => { line.remove(); ghost.remove(); };
+    if (now || !row.isConnected) { cleanUp(); row.classList.remove('ytmls-queue-held'); return; }
     requestAnimationFrame(() => {
       // Grabbed again in the meantime: the new drag owns the row.
-      if (drag.id !== queueDragSerial) { ghost.remove(); return; }
+      if (drag.id !== queueDragSerial) { cleanUp(); return; }
       const target = row.getBoundingClientRect();
-      row.classList.remove('ytmls-queue-held');
-      const finish = () => ghost.remove();
-      let anim = null;
+      const moved = !!row.parentElement && [...row.parentElement.children].indexOf(row) !== drag.startIndex;
+      const to = `translate3d(0, ${Math.round(target.top - top)}px, 0)`;
+      let land = null;
       try {
-        anim = ghost.animate([
-          { transform: ghost.style.transform || 'none', opacity: 1 },
-          { transform: `translate3d(0, ${Math.round(target.top - top)}px, 0)`, opacity: 0 },
-        ], { duration: 180, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'forwards' });
+        land = ghost.animate([
+          { transform: ghost.style.transform || 'none', scale: '1.02', opacity: 1 },
+          { transform: to, scale: '1', opacity: 1, offset: 0.85 },
+          { transform: to, scale: '0.98', opacity: 1 },
+        ], { duration: 170, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'forwards' });
       } catch (_) {}
-      if (anim?.finished) anim.finished.then(finish, finish); else setTimeout(finish, 220);
+      const fadeOut = (el, keyframes, duration) => {
+        let anim = null;
+        try { anim = el.animate(keyframes, { duration, easing: 'ease-out', fill: 'forwards' }); } catch (_) {}
+        if (anim?.finished) anim.finished.then(() => el.remove(), () => el.remove()); else el.remove();
+      };
+      const finish = () => {
+        if (drag.id === queueDragSerial && !queueDrag) row.classList.remove('ytmls-queue-held');
+        if (moved && !line.hidden) {
+          fadeOut(line, [{ opacity: 1, transform: 'scaleY(1)' }, { opacity: 0, transform: 'scaleY(2.5)' }], 180);
+        } else line.remove();
+        if (moved && !queueDrag) {
+          row.classList.remove('ytmls-queue-landed');
+          void row.offsetWidth; // restart the flash if it is still running
+          row.classList.add('ytmls-queue-landed');
+          setTimeout(() => row.classList.remove('ytmls-queue-landed'), 380);
+        }
+        fadeOut(ghost, [{ opacity: 1 }, { opacity: 0 }], 90);
+      };
+      if (land?.finished) land.finished.then(finish, finish); else setTimeout(finish, 190);
     });
   }
 

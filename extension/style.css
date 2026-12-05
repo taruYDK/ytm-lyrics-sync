@@ -1700,7 +1700,6 @@ ytmusic-player-queue-item.ytmls-queue-held { opacity: .35; transition: opacity .
   scale: 1; opacity: .96;
 }
 .ytmls-queue-ghost.is-lifted { scale: 1.02; opacity: 1; }
-.ytmls-queue-ghost.is-dropping { transition: transform .22s cubic-bezier(.2, .8, .2, 1), opacity .22s ease, scale .22s ease; opacity: 0; }
 .ytmls-queue-ghost-art { flex: none; width: 40px; height: 40px; border-radius: 6px; background: rgb(255 255 255 / .12) center / cover no-repeat; }
 .ytmls-queue-ghost-text { display: flex; flex-direction: column; min-width: 0; }
 .ytmls-queue-ghost-title, .ytmls-queue-ghost-byline { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -1714,3 +1713,15 @@ ytmusic-player-queue-item.ytmls-queue-held { opacity: .35; transition: opacity .
 }
 .ytmls-queue-drop-line[hidden] { display: none; }
 :root[data-ytmls-theme="light"] .ytmls-queue-drop-line { background: rgb(0 0 0 / .7); box-shadow: none; }
+
+/* Dropped and really moved: the row flashes once as it lands (queue-drag.js). An overlay, because
+   YouTube Music's hover colour is set with !important and would hide a background animation. */
+ytmusic-player-queue-item.ytmls-queue-landed::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: rgb(255 255 255 / .14); animation: ytmls-queue-land .38s ease-out forwards;
+}
+:root[data-ytmls-theme="light"] ytmusic-player-queue-item.ytmls-queue-landed::after { background: rgb(0 0 0 / .08); }
+@keyframes ytmls-queue-land { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  ytmusic-player-queue-item.ytmls-queue-landed::after { display: none; }
+}
