@@ -11248,9 +11248,9 @@ function ensureLineLoopControl() {
 // Feature: queue-drag.js
   // ---------- 次のコンテンツ: a held row lifts and follows the pointer ----------
   // YouTube Music reorders the queue itself; this only shows it. Holding a row's drag handle (the ≡
-  // left of the artwork) lifts the row (a little larger, with a shadow), and while it is dragged the
+  // left of the artwork) lifts the row (brighter glass, a shadow below), and while it is dragged the
   // row moves with the pointer. The move is measured from the row's place in the list (offsetTop,
-  // which a transform does not change), so it stays under the pointer even when YouTube Music moves
+  // which a translate does not change), so it stays under the pointer even when YouTube Music moves
   // the row in the list during the drag. Works for both pointer drags and the browser's own drag.
   const QUEUE_ROW = 'ytmusic-player-queue-item';
   const QUEUE_HANDLE = ':is([id*="drag" i], [class*="drag" i])';
