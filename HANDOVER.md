@@ -253,6 +253,7 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 - 行の左の ≡（ドラッグハンドル）を押したまま止めていると、無操作2秒で「歌詞」へ自動で切り替わっていた。→ 押している間（`pointerdown`〜`pointerup`／`dragstart`〜`dragend`・`drop`）は無操作と数えない（`auto-open.js` の `notePointerHeld`／`pointerHeldNow`、`STATE.pointerHeldAt`）。`pointercancel` はネイティブのドラッグに変わるときにも来るので終わりにしない。離した通知を取りこぼしても1分で解除。
 - 持った行が見た目で分からなかった。→ 新しい `src/content/queue-drag.js`：ハンドルを押すと行に `ytmls-queue-grabbed`（少し大きく・影・ぼかしたガラス）、動かすとポインターに付いてくる（`--ytmls-queue-dy`）。移動量は `offsetTop` の変化を引くので、YouTube Music がドラッグ中に行を並べ替えてもポインターの下に留まる。ブラウザのドラッグ画像は空にする。離すと `ytmls-queue-dropping` で戻る。並べ替え自体は YouTube Music のまま。
 - ホバーで ≡ が出るとジャケットが右へずれていた。→ ハンドルを行の左端に重ねて透明に（`style.css`。セレクタは id／class に `drag` を含む要素）。ジャケットは動かず、左端を持てば今までどおり並べ替えられる。
+- 「がくがくする・枠の両端が切れる」との声で作り直し：位置はポインターの通知ごとではなく毎フレーム（`requestAnimationFrame`）置き、そのたびに `offsetTop` を読み直す（YouTube Music が行を1段動かしたフレームで補正され、1段分跳ねない）。持っている間は transition なし（遅れて段々に付いてきていた）。`transform` ではなく `translate` で動かし、YouTube Music 側の transform と重ならない。大きくしない（scale をやめた）、影は横に 8px までにして、リストの左右で切れないようにした。ほかの行は入れ替わるとき 0.2 秒で滑って動く（`slideQueueNeighbours`、Web Animations）。仮の行で、入れ替えの途中もずっとポインターの真下（ずれ 0px）を確認。
 - 実機の YouTube Music のハンドルの名前は手元で確認できていない（仮の行でのみ確認）。ずれが残るなら診断で要確認。
 
 ## 歌詞が見つからないとき「歌詞候補」の数字を赤に（開発版 3.6.0-dev・2026-12-05）

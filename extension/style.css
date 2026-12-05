@@ -1685,21 +1685,21 @@ ytmusic-player-queue-item :is([id*="drag" i], [class*="drag" i]) {
   opacity: 0 !important; z-index: 2; cursor: grab; user-select: none; -webkit-user-select: none;
 }
 ytmusic-player-queue-item :is([id*="drag" i], [class*="drag" i]):active { cursor: grabbing; }
-/* Held: the row lifts (a little larger, a shadow) and follows the pointer; let go, it settles back. */
+/* Held: the row lifts (brighter glass, a shadow below) and follows the pointer; let go, it settles
+   back. It does not grow, and its shadow reaches only 8px sideways: the queue list clips its sides,
+   which cut the frame off at both ends. `translate` (not `transform`) moves it, so it adds to any
+   transform YouTube Music gives the row; no transition while held, or the row trails the pointer in steps. */
 ytmusic-player-queue-item.ytmls-queue-grabbed {
   z-index: 5; cursor: grabbing; user-select: none; -webkit-user-select: none;
-  transform: translateY(var(--ytmls-queue-dy, 0px)) scale(1.025);
+  translate: 0 var(--ytmls-queue-dy, 0px);
   background-color: rgb(255 255 255 / .16) !important;
   -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4);
-  box-shadow: 0 12px 30px rgb(0 0 0 / .38), 0 2px 6px rgb(0 0 0 / .2);
-  border-radius: 10px;
-  transition: transform .06s linear, box-shadow .18s ease, background-color .18s ease !important;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14), 0 12px 22px -10px rgb(0 0 0 / .55);
+  border-radius: 10px; will-change: translate;
+  transition: box-shadow .18s ease, background-color .18s ease !important;
 }
-:root[data-ytmls-theme="light"] ytmusic-player-queue-item.ytmls-queue-grabbed { background-color: rgb(255 255 255 / .9) !important; box-shadow: 0 12px 28px rgb(0 0 0 / .18), 0 2px 6px rgb(0 0 0 / .1); }
+:root[data-ytmls-theme="light"] ytmusic-player-queue-item.ytmls-queue-grabbed { background-color: rgb(255 255 255 / .9) !important; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .06), 0 12px 22px -10px rgb(0 0 0 / .3); }
 ytmusic-player-queue-item.ytmls-queue-dropping {
-  z-index: 5; transform: translateY(var(--ytmls-queue-dy, 0px));
-  transition: transform .24s cubic-bezier(.2, .9, .3, 1.2), box-shadow .24s ease, background-color .24s ease !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  ytmusic-player-queue-item.ytmls-queue-grabbed { transform: translateY(var(--ytmls-queue-dy, 0px)); }
+  z-index: 5; translate: 0 var(--ytmls-queue-dy, 0px);
+  transition: translate .26s cubic-bezier(.2, .8, .2, 1), box-shadow .26s ease, background-color .26s ease !important;
 }

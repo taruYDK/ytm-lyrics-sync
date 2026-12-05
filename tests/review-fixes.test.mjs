@@ -272,9 +272,11 @@ test('a held pointer (queue drag handle) keeps 歌詞 from opening; a held queue
   assert.match(auto, /performance\.now\(\) - STATE\.pointerHeldAt < 60000/);
   assert.match(read('src/content-order.json'), /"queue-drag\.js"/);
   const drag = read('src/content/queue-drag.js');
-  assert.match(drag, /\(y - queueDrag\.startY\) - \(row\.offsetTop - queueDrag\.startTop\)/);
+  assert.match(drag, /\(drag\.y - drag\.startY\) - \(row\.offsetTop - drag\.startTop\)/);
+  assert.match(drag, /requestAnimationFrame(queueDragFrame)/);
+  assert.match(drag, /function slideQueueNeighbours/);
   assert.match(drag, /setDragImage\(emptyDragImage\(\), 0, 0\)/);
   const css = read('extension/style.css');
   assert.match(css, /ytmusic-player-queue-item :is\(\[id\*="drag" i\], \[class\*="drag" i\]\) \{\s*position: absolute !important/);
-  assert.match(css, /ytmusic-player-queue-item\.ytmls-queue-grabbed \{[\s\S]*?translateY\(var\(--ytmls-queue-dy/);
+  assert.match(css, /ytmusic-player-queue-item\.ytmls-queue-grabbed \{[\s\S]*?translate: 0 var\(--ytmls-queue-dy/);
 });

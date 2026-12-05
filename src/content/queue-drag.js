@@ -19,33 +19,65 @@
 
   function startQueueDrag(row, y) {
     if (queueDrag) endQueueDrag();
-    queueDrag = { row, startY: y, startTop: row.offsetTop, y };
+    queueDrag = { row, startY: y, startTop: row.offsetTop, y, frame: 0, dy: NaN };
+    row.classList.remove('ytmls-queue-dropping');
     row.classList.add('ytmls-queue-grabbed');
     row.style.setProperty('--ytmls-queue-dy', '0px');
+    queueDragFrame();
+  }
+
+  // Placed once a frame, not on each pointer event: the row's place in the list (offsetTop) is read
+  // again every frame, so when YouTube Music moves the row up or down a slot the offset is corrected
+  // in that same frame instead of jumping a slot until the next pointer move.
+  function queueDragFrame() {
+    const drag = queueDrag;
+    if (!drag) return;
+    const { row } = drag;
+    if (!row.isConnected) { endQueueDrag(); return; }
+    const dy = Math.round((drag.y - drag.startY) - (row.offsetTop - drag.startTop));
+    if (dy !== drag.dy) { drag.dy = dy; row.style.setProperty('--ytmls-queue-dy', `${dy}px`); }
+    slideQueueNeighbours(drag);
+    drag.frame = requestAnimationFrame(queueDragFrame);
+  }
+
+  // The other rows glide into their new slot when YouTube Music moves the held row past them,
+  // instead of jumping a whole row at once.
+  function slideQueueNeighbours(drag) {
+    const list = drag.row.parentElement;
+    if (!list) return;
+    const tops = drag.tops || (drag.tops = new Map());
+    for (const el of list.children) {
+      if (el === drag.row || el.localName !== QUEUE_ROW) continue;
+      const top = el.offsetTop, was = tops.get(el);
+      tops.set(el, top);
+      const shift = was === undefined ? 0 : was - top;
+      if (!shift || Math.abs(shift) > 400 || typeof el.animate !== 'function') continue;
+      try {
+        el.animate([{ translate: `0 ${shift}px` }, { translate: '0 0' }], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+      } catch (_) {}
+    }
   }
 
   function moveQueueDrag(y) {
     if (!queueDrag || !Number.isFinite(y) || y <= 0) return;
-    const { row } = queueDrag;
-    if (!row.isConnected) { endQueueDrag(); return; }
     queueDrag.y = y;
-    const dy = (y - queueDrag.startY) - (row.offsetTop - queueDrag.startTop);
-    row.style.setProperty('--ytmls-queue-dy', `${Math.round(dy)}px`);
   }
 
   function endQueueDrag() {
     if (!queueDrag) return;
-    const { row } = queueDrag;
+    const { row, frame } = queueDrag;
     queueDrag = null;
+    cancelAnimationFrame(frame);
     row.classList.remove('ytmls-queue-grabbed');
     row.classList.add('ytmls-queue-dropping');
-    row.style.setProperty('--ytmls-queue-dy', '0px');
+    // The next frame, so the settle back to 0 runs as a transition from where the row was let go.
+    requestAnimationFrame(() => { if (!row.classList.contains('ytmls-queue-grabbed')) row.style.setProperty('--ytmls-queue-dy', '0px'); });
     setTimeout(() => {
       if (!row.classList.contains('ytmls-queue-grabbed')) {
         row.classList.remove('ytmls-queue-dropping');
         row.style.removeProperty('--ytmls-queue-dy');
       }
-    }, 260);
+    }, 320);
   }
 
   // An empty picture for the browser's own drag: the lifted row is the picture.
