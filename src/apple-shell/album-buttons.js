@@ -41,7 +41,8 @@
     const menuButton = header.querySelector('ytmusic-menu-renderer :is(yt-button-shape button, button, tp-yt-paper-icon-button), ytmusic-menu-renderer yt-icon-button');
     const fallback = () => {
       pressHeaderPlay(nativePlay);
-      setTimeout(() => { if (!shuffleOn()) transport.shuffle(); }, 1400);
+      // YouTube Music's own shuffle button: reorders the album just started.
+      setTimeout(() => { if (!ytmShuffleOn()) press(barButton('.shuffle')); }, 1400);
     };
     if (!menuButton) { fallback(); return; }
     menuButton.click();

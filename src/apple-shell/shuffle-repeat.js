@@ -35,7 +35,13 @@
   }
   // on / off looks, once seen; until then (or if the button looks the same either way), our own count.
   const shuffleLearned = {on: '', off: '', local: false};
+  // The extension's own shuffle (controls.js): on / off, saved.
+  let shuffleMode = false;
   function shuffleOn() {
+    return shuffleMode;
+  }
+  // YouTube Music's own shuffle button state (kept for its old use: an album's shuffle fallback).
+  function ytmShuffleOn() {
     const state = shuffleState();
     if (state.toggle) return state.on;
     const signature = shuffleSignature();

@@ -441,7 +441,7 @@ test('integrated review P1: UI that got stuck, leaks, and the base parts', () =>
   assert.match(share, /const timer = setTimeout\(\(\) => resolve\(null\), 6000\);/);
   assert.ok(share.indexOf("addEventListener('click', closeShareCard)") < share.indexOf('await loadShareArtwork'));
   const controls = read('src/apple-shell/controls.js');
-  assert.match(controls, /press\(el\);\s*shuffleLearned\.local = !wasOn;/);
+  assert.match(controls, /shuffleMode = !shuffleMode;/);
   assert.match(controls, /!\(lastSnapshot\.time >= time - 0\.3\)/);
   assert.match(read('src/apple-shell/setup.js'), /function forgetShell\(\) \{[\s\S]*?guideSignature = '';[\s\S]*?ui\.toast = null;/);
   assert.match(read('src/apple-shell/building.js'), /if \(!escapeListenerAdded\) \{ escapeListenerAdded = true;/);
@@ -526,4 +526,14 @@ test('review round 3: new P2 fixes stay in place', () => {
   assert.match(read('extension/player-bridge.js'), /!bridgeTranslatorsInUse\.get\(key\)/);
   assert.match(read('extension/backup.js'), /if \(await localRestoreLanded\(localData, partial\)\) return;/);
   assert.match(read('extension/popup.js'), /if \(revision !== readingSaveRevision\) return;/);
+});
+
+test('shuffle is the extension own on / off: the next song is picked at random, YouTube Music shuffle is not pressed', () => {
+  const c = read('src/apple-shell/controls.js');
+  const shuffle = c.slice(c.indexOf('    shuffle: () => {'), c.indexOf('    repeat: () => {'));
+  assert.doesNotMatch(shuffle, /press\(/, 'no press of YouTube Music shuffle (it jumped to another song)');
+  assert.match(shuffle, /chrome\.storage\.local\.set\(\{\[SHUFFLE_MODE_KEY\]: shuffleMode\}\)/);
+  assert.match(c, /next: \(\) => \{ if \(shuffleMode && playRandomQueueItem\(\)\) return;/);
+  assert.match(c, /if \(lastSnapshot\.time < lastSnapshot\.duration - 0\.7\) return;\s*if \(repeatMode\(\) === 'one'\) return;/);
+  assert.match(read('src/content/fullscreen-now.js'), /controls\?\.shuffleOn\?\.\(\) && typeof controls\.shuffleNext === 'function'/);
 });

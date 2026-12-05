@@ -131,6 +131,9 @@ function buildFullscreenNowPlaying(box) {
 }
 // The next song of the queue (次に再生): the item after the playing one.
 function fullscreenNextSong() {
+ // With shuffle on, the song it picked to come next.
+ const controls = fullscreenNowControls();
+ if (controls?.shuffleOn?.() && typeof controls.shuffleNext === 'function') { const picked = controls.shuffleNext(); if (picked) return picked; }
  const text = (el, selector) => String(el?.querySelector(selector)?.textContent || '').replace(/\s+/g, ' ').trim();
  const items = [...document.querySelectorAll('ytmusic-player-queue-item')];
  const title = STATE.lastDisplayedTitle || '';
