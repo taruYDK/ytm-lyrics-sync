@@ -156,3 +156,9 @@ test('no buttons on the lyrics line under the pointer (removed at the user\'s re
   assert.doesNotMatch(read('extension/liquid-glass.css'), /#ytmls-line-actions/);
   assert.doesNotMatch(read('src/content/practice.js'), /ensureLineActions/);
 });
+
+test('phrase search: no focus ring on the text field, the pill shows focus instead', () => {
+  const css = read('extension/style.css');
+  assert.match(css, /#ytmls-panel #ytmls-phrase-search input:is\(:focus, :focus-visible\) \{ outline: none !important;/);
+  assert.match(css, /#ytmls-phrase-search:focus-within \{/);
+});

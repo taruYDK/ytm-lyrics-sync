@@ -1669,3 +1669,7 @@ html #ytmls-tools-pane .ytmls-listening-tabs > .ytmls-tool-button.ytmls-tool-but
   #ytmls-tools-pane :is(textarea, input, select) { max-width: 100%; box-sizing: border-box; }
   #ytmls-phrase-search { margin-inline: 8px; }
 }
+/* No ring around the text field itself (YouTube Music's own focus ring showed as a blue box):
+   the whole pill brightens a little instead, so where you are typing still shows. */
+#ytmls-panel #ytmls-phrase-search input:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; border: 0 !important; }
+#ytmls-phrase-search:focus-within { background: rgba(var(--ytmls-ink, 255,255,255), .12); box-shadow: inset 0 0 0 1px rgba(var(--ytmls-ink, 255,255,255), .28); }

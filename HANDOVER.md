@@ -249,6 +249,9 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 ## 全画面で歌詞をクリックすると一瞬遠くへ飛ぶ（開発版・2026-12-03、動画で報告）
 クリック直後に歌詞が一瞬消えて曲の後半（サビ）の行が映り、元へ戻っていた。原因は以前からある処理：シーク完了（`seeked`）のときだけ media 要素の `currentTime` をそのまま使っていたが、YouTube Music は曲を続けて同じ media 要素で流すと、その時計に前の曲の分まで数える。そのため今の行が一瞬だけ先の行になり、そこへ「波」で飛んで戻るのが目立った。→ `requestPlayerSeek` で頼んだ移動先を `STATE.lastRequestedSeek` に覚え、直後 4 秒は media の時刻が 1.5 秒以上ずれていれば頼んだ時刻を使う。それ以外でも、プレーヤーの時刻が media から来ていない（`timeSource === 'player-api'`）ときは media の時刻を使わない（`tracking.js` の `updateHighlight`）。あわせて、画面の 8 割より大きく動くときは波を使わず一度に移動（遠くから全部の行が入ってくる間、画面が空になっていた）。テストは `tests/tracking-controls.test.mjs`。実機で「治りました」と確認済み（2026-12-03）。
 
+## 曲の中の検索欄の青い枠を消した（開発版 3.6.0-dev・2026-12-05）
+検索欄に入力するとき、入力欄に青い四角い枠が出ていた。原因は style.css のパネル内共通のフォーカス枠（`:is(#ytmls-panel, …) :is(button, input, …):focus-visible`、!important）。`#ytmls-panel #ytmls-phrase-search input:is(:focus, :focus-visible)` でより強く消し、代わりに検索欄全体（丸い枠）が少し明るくなる（`:focus-within`）。
+
 ## 「その他」上段の「ループ」を「1行リピート」に（開発版 3.6.0-dev・2026-12-05）
 「ループだけだとわからない」とのことで、上段のボタン名を「1行リピート」に。4つ並びに収まるよう、上段の文字を 11px・左右の余白を少し詰めた。狭いメニューでは切らずに折り返す（`liquid-glass.css` の `.ytmls-quick-button`）。
 
