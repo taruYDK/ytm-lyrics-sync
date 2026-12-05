@@ -19,8 +19,10 @@ function loadShareArtwork(url) {
   if (!url) { resolve(null); return; }
   const image = new Image();
   image.crossOrigin = 'anonymous';
-  image.onload = () => resolve(image);
-  image.onerror = () => resolve(null);
+  // At most 6 seconds: a stalled image server draws the card without the cover.
+  const timer = setTimeout(() => resolve(null), 6000);
+  image.onload = () => { clearTimeout(timer); resolve(image); };
+  image.onerror = () => { clearTimeout(timer); resolve(null); };
   image.src = url;
  });
 }
@@ -149,7 +151,13 @@ async function openShareCard(startIndex) {
  const canvas = el.querySelector('canvas');
  const status = el.querySelector('.ytmls-share-status');
  const list = el.querySelector('.ytmls-share-lines');
+ // Closing works while the cover loads.
+ el.querySelector('.ytmls-share-close').addEventListener('click', closeShareCard);
+ el.addEventListener('click', event => { if (event.target === el) closeShareCard(); });
+ el.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeShareCard(); } });
+ el.querySelector('.ytmls-share-close').focus();
  const artwork = await loadShareArtwork(shareArtworkUrl());
+ if (shareCardEl !== el) return; // closed meanwhile
  let exportable = true;
  const redraw = () => {
   const lines = [...selected].sort((a, b) => a - b).map(i => texts[i]);
@@ -198,8 +206,4 @@ async function openShareCard(startIndex) {
    status.textContent = '保存しました';
   } catch (_) { status.textContent = '保存できませんでした'; }
  });
- el.querySelector('.ytmls-share-close').addEventListener('click', closeShareCard);
- el.addEventListener('click', event => { if (event.target === el) closeShareCard(); });
- el.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeShareCard(); } });
- el.querySelector('.ytmls-share-close').focus();
 }

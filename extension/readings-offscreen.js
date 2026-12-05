@@ -10,12 +10,14 @@ function stopReadingWorker() {
   for (const request of readingRequests.values()) { clearTimeout(request.timer); request.reply({ok:false,error:'読み仮名処理が中断されました'}); }
   readingRequests.clear();
 }
-// One request taking too long: only that one gets an error; the others keep waiting.
+// A request taking too long: the worker is taken as stuck and ended (the next request starts a new
+// one); a stuck worker used to stay, and every later request timed out until a reload.
 function timeOutReadingRequest(id) {
   const request = readingRequests.get(id);
   if (!request) return;
   readingRequests.delete(id);
   request.reply({ok:false,error:'読み仮名処理に時間がかかりすぎました'});
+  stopReadingWorker();
 }
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (message?.type !== 'YTMLS_READING_WORKER' || sender.id !== chrome.runtime.id || sender.tab) return;

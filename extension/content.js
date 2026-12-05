@@ -2511,7 +2511,11 @@ function perfProbeFramesText() {
         return;
       }
       delete STATE.localLyricsDrafts[videoId];
-      if (applyLocalLyricsNow(info, stored.result) && save.isConnected) closeLyricsToolsPane();
+      if (applyLocalLyricsNow(info, stored.result)) { if (save.isConnected) closeLyricsToolsPane(); return; }
+      // Saved, but the song changed meanwhile: say so, and let the button work again.
+      message.textContent = "保存しました（曲が切り替わったため、この曲を次に再生したときに表示されます）。";
+      delete message.dataset.error;
+      save.disabled = false;
     });
 
     actions.append(record, undo, seekStart, restart, save, cancel);
@@ -2636,7 +2640,11 @@ function perfProbeFramesText() {
         return;
       }
       delete STATE.localLyricsDrafts[videoId];
-      if (applyLocalLyricsNow(info, stored.result) && save.isConnected) closeLyricsToolsPane();
+      if (applyLocalLyricsNow(info, stored.result)) { if (save.isConnected) closeLyricsToolsPane(); return; }
+      // Saved, but the song changed meanwhile: say so, and let the button work again.
+      message.textContent = "保存しました（曲が切り替わったため、この曲を次に再生したときに表示されます）。";
+      delete message.dataset.error;
+      save.disabled = false;
     });
 
     const createSync = document.createElement("button");
@@ -3235,6 +3243,10 @@ function perfProbeFramesText() {
     };
     window.addEventListener("pointerup", endCandidatePress, true);
     window.addEventListener("pointercancel", endCandidatePress, true);
+    // Released outside the window (no pointerup arrives): the window losing focus, or the first move
+    // with no button down, ends the press too, or the list would stop updating.
+    window.addEventListener("blur", endCandidatePress);
+    window.addEventListener("pointermove", (event) => { if (candidatePointerDown && event.buttons === 0) endCandidatePress(); }, { capture: true, passive: true });
     panelEl.appendChild(lyricsToolsPaneEl);
 
     listEl = document.createElement("div");
@@ -5211,6 +5223,12 @@ function perfProbeFramesText() {
         await storageLocalRemove(BETTER_LYRICS_JWT_KEY);
       }
     }
+    // A sign-in already running is shared. It gives up (null) when its own song is no longer wanted,
+    // so a song that joined it signs in once itself when that happens.
+    if (betterLyricsJwtInFlight) {
+      const shared = await betterLyricsJwtInFlight;
+      if (shared || !trackKeyWanted(trackKey)) return shared;
+    }
     if (betterLyricsJwtInFlight) return betterLyricsJwtInFlight;
     betterLyricsJwtInFlight = requestBetterLyricsJwt(trackKey).finally(() => { betterLyricsJwtInFlight = null; });
     return betterLyricsJwtInFlight;
@@ -5673,9 +5691,10 @@ function perfProbeFramesText() {
       titles[0] || info.title,
       titles[titles.length - 1] || info.title,
     ]);
-    // How many of the quick searches found anything at all: when none did, the song is most
-    // likely not in LRCLIB under any spelling, so the slower spelled-differently searches run only
-    // then. (At most 3 + 8 + 6 + 3 requests, from the 3 + 18 + 15 + 3 there were.)
+    // How many of the quick searches found this song (a result that passes the title / artist /
+    // length check, even without timed lyrics): when none did, the slower spelled-differently
+    // searches run. A full-text search nearly always returns something, so "anything at all" would
+    // skip them for songs LRCLIB has under another spelling. (At most 3 + 8 + 6 + 3 requests.)
     let fastHits = 0;
     for (let i = 0; i < fastQueries.length; i++) {
       if (!trackKeyWanted(trackKey)) return null;
@@ -5683,9 +5702,9 @@ function perfProbeFramesText() {
       refreshSearchingSubtext();
       const p = new URLSearchParams({ q: fastQueries[i] });
       const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`, { trackKey });
-      if (res.ok && Array.isArray(res.data) && res.data.length) fastHits++;
       if (res.ok && Array.isArray(res.data)) {
         const candidate = bestSearchResult(res.data, info.title, info.artist, duration);
+        if (candidate) fastHits++;
         if (candidate && candidate.syncedLyrics) {
           const lines = parseLRC(candidate.syncedLyrics);
           if (lines.length) return { lines, syncLevel: "line", _source: "LRCLIB" };
@@ -7656,7 +7675,8 @@ function perfProbeFramesText() {
     const token = ++STATE.candidateCollectToken;
     refreshCandidatePane();
     // A newer collection (or a new song clearing the list) owns the candidates from then on.
-    const current = () => key === STATE.lastTrackKey && generation === STATE.searchGeneration && token === STATE.candidateCollectToken;
+    let timedOut = false;
+    const current = () => !timedOut && key === STATE.lastTrackKey && generation === STATE.searchGeneration && token === STATE.candidateCollectToken;
     let finished = false;
     const expected = inferTrackLanguage(info);
     const sameText = (a, b) => a._providerKey === b._providerKey &&
@@ -7664,7 +7684,7 @@ function perfProbeFramesText() {
     try {
       const duration = await getTrackDuration(key);
       if (!current()) return;
-      await Promise.allSettled(providerTasksFor(info, duration, key).map(async (provider) => {
+      const collecting = Promise.allSettled(providerTasksFor(info, duration, key).map(async (provider) => {
         let result = null;
         try { result = await provider.run(); } catch (_) { result = null; }
         if (!current() || !result || !Array.isArray(result.lines) || !result.lines.length) return;
@@ -7677,6 +7697,15 @@ function perfProbeFramesText() {
         upsertLyricsCandidate(candidate);
         refreshCandidatePane();
       }));
+      // The same time limit as the search once lyrics are shown (30 seconds): past it the list ends
+      // with what it has, the providers stop at their next check, and opening the list again retries.
+      if (!(await raceSearchDeadline(collecting, typeof SEARCH_DEADLINE_SHOWN_MS === 'number' ? SEARCH_DEADLINE_SHOWN_MS : 30000))) {
+        timedOut = true;
+        if (key === STATE.lastTrackKey && generation === STATE.searchGeneration) {
+          STATE.searchCutoffKey = key;
+          cancelUnwantedRemoteFetches();
+        }
+      }
       finished = current();
     } finally {
       // A newer collection owns the flag; otherwise always clear it, even when a new search
@@ -9537,7 +9566,8 @@ function buildFullscreenNowPlaying(box) {
  progress.addEventListener('pointermove', event => { if (seeking) progress.style.setProperty('--progress', String(ratioAt(event))); });
  const finish = event => { if (!seeking) return; seeking = false; progress.classList.remove('is-seeking'); seekTo(ratioAt(event)); };
  progress.addEventListener('pointerup', finish);
- progress.addEventListener('pointercancel', finish);
+ // Cancelled (the browser took the pointer over): the scrub is dropped, no seek.
+ progress.addEventListener('pointercancel', () => { if (!seeking) return; seeking = false; progress.classList.remove('is-seeking'); updateFullscreenNowPlaying(box); });
  // Under the pointer: the time and the lyrics line sung then, above the bar (the toolbar's label).
  const tip = event => {
   const controls = globalThis.ytmlsAppleControls, duration = getAuthoritativeDuration(getVideoElement());
@@ -9599,7 +9629,9 @@ function buildFullscreenNowPlaying(box) {
   box.classList.remove('ytmls-full-idle');
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
-   if (practiceFullscreen !== box || seeking || box.matches(':has(.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible)')) { wake(); return; }
+   // Closed: no more timers (it used to re-arm itself for ever and keep the closed view in memory).
+   if (practiceFullscreen !== box) return;
+   if (seeking || box.matches(':has(.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible)')) { wake(); return; }
    box.classList.add('ytmls-full-idle');
   }, 3000);
  };
@@ -10208,8 +10240,10 @@ function loadShareArtwork(url) {
   if (!url) { resolve(null); return; }
   const image = new Image();
   image.crossOrigin = 'anonymous';
-  image.onload = () => resolve(image);
-  image.onerror = () => resolve(null);
+  // At most 6 seconds: a stalled image server draws the card without the cover.
+  const timer = setTimeout(() => resolve(null), 6000);
+  image.onload = () => { clearTimeout(timer); resolve(image); };
+  image.onerror = () => { clearTimeout(timer); resolve(null); };
   image.src = url;
  });
 }
@@ -10338,7 +10372,13 @@ async function openShareCard(startIndex) {
  const canvas = el.querySelector('canvas');
  const status = el.querySelector('.ytmls-share-status');
  const list = el.querySelector('.ytmls-share-lines');
+ // Closing works while the cover loads.
+ el.querySelector('.ytmls-share-close').addEventListener('click', closeShareCard);
+ el.addEventListener('click', event => { if (event.target === el) closeShareCard(); });
+ el.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeShareCard(); } });
+ el.querySelector('.ytmls-share-close').focus();
  const artwork = await loadShareArtwork(shareArtworkUrl());
+ if (shareCardEl !== el) return; // closed meanwhile
  let exportable = true;
  const redraw = () => {
   const lines = [...selected].sort((a, b) => a - b).map(i => texts[i]);
@@ -10387,10 +10427,6 @@ async function openShareCard(startIndex) {
    status.textContent = '保存しました';
   } catch (_) { status.textContent = '保存できませんでした'; }
  });
- el.querySelector('.ytmls-share-close').addEventListener('click', closeShareCard);
- el.addEventListener('click', event => { if (event.target === el) closeShareCard(); });
- el.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeShareCard(); } });
- el.querySelector('.ytmls-share-close').focus();
 }
 
 // Feature: glass-segment.js

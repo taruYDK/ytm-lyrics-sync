@@ -151,7 +151,8 @@
     scrim.addEventListener('click', closeDrawer);
     shell.append(scrim, sidebar, toolbar);
     document.body.append(shell);
-    document.addEventListener('keydown', event => {
+    // Added once, not on every build (a rebuilt shell stacked another copy each time).
+    if (!escapeListenerAdded) { escapeListenerAdded = true; document.addEventListener('keydown', event => {
       if (event.key !== 'Escape') return;
       closeDrawer();
       // Esc leaves the Now Playing page, unless something on top of it takes Esc first (menus,
@@ -160,7 +161,7 @@
       if (editableTarget(event)) return;
       if (document.querySelector('tp-yt-iron-dropdown:not([aria-hidden="true"]):not([style*="display: none"]) ytmusic-menu-popup-renderer, #ytmls-more[open], #ytmls-tools-pane:not([hidden]), #ytmls-track-offset-popover:not([hidden]), #ytmls-fullscreen, tp-yt-paper-dialog[opened]')) return;
       closePlayerPage();
-    });
+    }); }
     addShortcutHints();
   }
 

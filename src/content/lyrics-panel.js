@@ -809,7 +809,11 @@
         return;
       }
       delete STATE.localLyricsDrafts[videoId];
-      if (applyLocalLyricsNow(info, stored.result) && save.isConnected) closeLyricsToolsPane();
+      if (applyLocalLyricsNow(info, stored.result)) { if (save.isConnected) closeLyricsToolsPane(); return; }
+      // Saved, but the song changed meanwhile: say so, and let the button work again.
+      message.textContent = "保存しました（曲が切り替わったため、この曲を次に再生したときに表示されます）。";
+      delete message.dataset.error;
+      save.disabled = false;
     });
 
     actions.append(record, undo, seekStart, restart, save, cancel);
@@ -934,7 +938,11 @@
         return;
       }
       delete STATE.localLyricsDrafts[videoId];
-      if (applyLocalLyricsNow(info, stored.result) && save.isConnected) closeLyricsToolsPane();
+      if (applyLocalLyricsNow(info, stored.result)) { if (save.isConnected) closeLyricsToolsPane(); return; }
+      // Saved, but the song changed meanwhile: say so, and let the button work again.
+      message.textContent = "保存しました（曲が切り替わったため、この曲を次に再生したときに表示されます）。";
+      delete message.dataset.error;
+      save.disabled = false;
     });
 
     const createSync = document.createElement("button");
@@ -1533,6 +1541,10 @@
     };
     window.addEventListener("pointerup", endCandidatePress, true);
     window.addEventListener("pointercancel", endCandidatePress, true);
+    // Released outside the window (no pointerup arrives): the window losing focus, or the first move
+    // with no button down, ends the press too, or the list would stop updating.
+    window.addEventListener("blur", endCandidatePress);
+    window.addEventListener("pointermove", (event) => { if (candidatePointerDown && event.buttons === 0) endCandidatePress(); }, { capture: true, passive: true });
     panelEl.appendChild(lyricsToolsPaneEl);
 
     listEl = document.createElement("div");

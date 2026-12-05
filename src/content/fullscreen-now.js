@@ -49,7 +49,8 @@ function buildFullscreenNowPlaying(box) {
  progress.addEventListener('pointermove', event => { if (seeking) progress.style.setProperty('--progress', String(ratioAt(event))); });
  const finish = event => { if (!seeking) return; seeking = false; progress.classList.remove('is-seeking'); seekTo(ratioAt(event)); };
  progress.addEventListener('pointerup', finish);
- progress.addEventListener('pointercancel', finish);
+ // Cancelled (the browser took the pointer over): the scrub is dropped, no seek.
+ progress.addEventListener('pointercancel', () => { if (!seeking) return; seeking = false; progress.classList.remove('is-seeking'); updateFullscreenNowPlaying(box); });
  // Under the pointer: the time and the lyrics line sung then, above the bar (the toolbar's label).
  const tip = event => {
   const controls = globalThis.ytmlsAppleControls, duration = getAuthoritativeDuration(getVideoElement());
@@ -111,7 +112,9 @@ function buildFullscreenNowPlaying(box) {
   box.classList.remove('ytmls-full-idle');
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
-   if (practiceFullscreen !== box || seeking || box.matches(':has(.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible)')) { wake(); return; }
+   // Closed: no more timers (it used to re-arm itself for ever and keep the closed view in memory).
+   if (practiceFullscreen !== box) return;
+   if (seeking || box.matches(':has(.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible)')) { wake(); return; }
    box.classList.add('ytmls-full-idle');
   }, 3000);
  };

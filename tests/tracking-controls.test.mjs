@@ -158,7 +158,7 @@ test('opening the candidate list collects other providers without switching the 
     providerEnabled: {youtubeMusic: false, betterLyrics: false, lrclib: true, unison: true, binilyrics: false, karalyr: false},
     lyricCandidates: [{id: 'cached', result: {_providerKey: 'lrclib', lines: lines('A'), syncLevel: 'line'}}]};
   let applied = 0, calls = 0, refreshes = 0;
-  const c = vm.createContext({STATE,
+  const c = vm.createContext({STATE, setTimeout, clearTimeout,
     getTrackDuration: async () => 200, inferTrackLanguage: () => 'ja', sanitizeCandidateForTrackLanguage: r => r,
     candidateRecommendationScore: () => 50, lyricsTextForLanguage: r => r.lines.map(l => l.text).join('\n'),
     lyricCandidateIdentity: r => r._providerKey + ':' + r.lines[0].text,
@@ -181,7 +181,7 @@ function collector(overrides = {}) {
     lyricCandidates: [], ...overrides};
   const queried = []; let release;
   const gate = new Promise(resolve => { release = resolve; });
-  const c = vm.createContext({STATE,
+  const c = vm.createContext({STATE, setTimeout, clearTimeout,
     getTrackDuration: async () => 200, inferTrackLanguage: () => 'ja', sanitizeCandidateForTrackLanguage: r => r,
     candidateRecommendationScore: () => 50, lyricsTextForLanguage: r => r.lines.map(l => l.text).join('\n'),
     lyricCandidateIdentity: r => r._providerKey + ':' + r.lines[0].text,

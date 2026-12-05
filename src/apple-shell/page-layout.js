@@ -193,10 +193,10 @@
     // (or left half a shell) gives the page back to YouTube Music, and is tried again later.
     try { build(); } catch (error) {
       toolbarError = `build: ${String(error?.message || error).slice(0, 80)}`;
-      shell?.remove(); shell = null;
+      forgetShell();
     }
     if (!shell?.isConnected || !ui.play?.isConnected) {
-      if (shell && !shell.isConnected) shell = null;
+      if (shell && !shell.isConnected) forgetShell();
       if (!toolbarError) toolbarError = `build: ${shell ? 'no play button' : 'no shell'}`;
       giveBackPage(false);
       return;

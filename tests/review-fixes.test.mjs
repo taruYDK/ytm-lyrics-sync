@@ -67,12 +67,18 @@ test('LRCLIB: fewer tries, and the spelled-differently searches only when the qu
   const urls = [];
   const c = vm.createContext({STATE: {}, trackKeyWanted: () => true, providerStatus() {}, refreshSearchingSubtext() {}, sleep: async () => {},
     fetchJson: async url => { urls.push(url); return {ok: true, data: url.includes('/search?q=') ? [{trackName: 'x'}] : null}; },
-    bestSearchResult: () => null, scoreResult: () => 0, parseLRC: () => [], URLSearchParams, Array, Math, String, Number});
+    // The quick search finds this song (a matching result, without timed lyrics).
+    bestSearchResult: () => ({trackName: 'x'}), scoreResult: () => 0, parseLRC: () => [], URLSearchParams, Array, Math, String, Number});
   vm.runInContext(read('src/content/lyrics-parser.js').split('// ---------- LRC ----------')[0], c);
   vm.runInContext(read('src/content/providers.js').slice(read('src/content/providers.js').indexOf('// ---------- LRCLIB')).split('// ---------- Better Lyrics Kugou')[0], c);
   await c.fetchFromLrclib({title: 'Song (Official Music Video)', artist: 'Singer, Other', album: 'A'}, 200, 'k');
   assert.ok(urls.length <= 3 + 8, `${urls.length} requests`);
   assert.ok(!urls.some(u => u.includes('/search?track_name')), 'no spelled-differently search after quick hits');
+  // Unrelated results only (nothing matches the song): the spelled-differently searches still run.
+  urls.length = 0;
+  c.bestSearchResult = () => null;
+  await c.fetchFromLrclib({title: 'Song (Official Music Video)', artist: 'Singer, Other', album: 'A'}, 200, 'k');
+  assert.ok(urls.some(u => u.includes('/search?track_name')), 'spelled-differently searches run after unrelated hits');
 });
 
 test('titles: the cleaned title is tried first; teaser and trailer are cleaned off', () => {
@@ -400,8 +406,52 @@ test('final review fixes: transient layout miss, volume slider match, extension 
   const controls = read('src/apple-shell/controls.js');
   assert.match(controls, /const YTM_VOLUME_SLIDER = 'ytmusic-player-bar :is\(#volume-slider, #expand-volume-slider\)';/);
   assert.doesNotMatch(controls, /\[id\*="volume" i\], tp-yt-paper-slider/);
-  assert.match(controls, /if \(!extensionEnabled\) return;\s*restoreVolumeOnce\(payload\);/);
+  assert.match(controls, /if \(!extensionEnabled\) \{ volumeRestoreDone = true; return; \}\s*restoreVolumeOnce\(payload\);/);
   const auto = read('src/content/auto-open.js');
   assert.match(auto, /event\.pointerType === 'mouse' && event\.buttons === 0 && !STATE\.pointerNativeDrag\) STATE\.pointerHeldAt = 0;/);
   assert.match(read('src/content/listening-history.js'), /\} catch \(_\) \{ mergeListeningBack\(pending\); resolve\(\); \}/);
+});
+
+test('integrated review: volume is saved only from a person after a restore; fade keeps a change made during it', () => {
+  const c = read('src/apple-shell/controls.js');
+  assert.match(c, /if \(volumeRestored && !volumeTouchedByUser\) \{ volumeDirtySince = 0;/);
+  assert.match(c, /if \(volumeForeignValues\.size >= 2\) volumeTouchedByUser = true;/);
+  assert.match(c, /const ready = \(\) => \{ if \(!readOk\) return;/);
+  const b = read('extension/player-bridge.js');
+  assert.match(b, /if \(volumeSaveCount !== saveMark\) return;\s*\/\/ The setting as it was/);
+});
+
+test('integrated review: a shared Better Lyrics sign-in that gave up is retried by a song still wanted; candidate collection has a time limit', () => {
+  const p = read('src/content/providers.js');
+  assert.match(p, /const shared = await betterLyricsJwtInFlight;\s*if \(shared \|\| !trackKeyWanted\(trackKey\)\) return shared;/);
+  const t = read('src/content/track-search.js');
+  assert.match(t, /const current = \(\) => !timedOut && key === STATE\.lastTrackKey/);
+  assert.match(t, /raceSearchDeadline\(collecting,/);
+});
+
+test('integrated review P1: UI that got stuck, leaks, and the base parts', () => {
+  const panel = read('src/content/lyrics-panel.js');
+  assert.match(panel, /window\.addEventListener\("blur", endCandidatePress\);/);
+  assert.equal((panel.match(/保存しました（曲が切り替わったため/g) || []).length, 2);
+  const full = read('src/content/fullscreen-now.js');
+  assert.match(full, /if \(practiceFullscreen !== box\) return;/);
+  assert.match(full, /progress\.addEventListener\('pointercancel', \(\) => \{ if \(!seeking\) return; seeking = false;/);
+  const share = read('src/content/share-card.js');
+  assert.match(share, /const timer = setTimeout\(\(\) => resolve\(null\), 6000\);/);
+  assert.ok(share.indexOf("addEventListener('click', closeShareCard)") < share.indexOf('await loadShareArtwork'));
+  const controls = read('src/apple-shell/controls.js');
+  assert.match(controls, /press\(el\);\s*shuffleLearned\.local = !wasOn;/);
+  assert.match(controls, /!\(lastSnapshot\.time >= time - 0\.3\)/);
+  assert.match(read('src/apple-shell/setup.js'), /function forgetShell\(\) \{[\s\S]*?guideSignature = '';[\s\S]*?ui\.toast = null;/);
+  assert.match(read('src/apple-shell/building.js'), /if \(!escapeListenerAdded\) \{ escapeListenerAdded = true;/);
+  assert.match(read('src/apple-shell/side-menu.js'), /if \(!entry\.isConnected\) entry = guideSections\(\)/);
+  assert.match(read('src/apple-shell/ambient.js'), /image\.onerror = \(\) => \{ layer\.remove\(\);/);
+  assert.match(read('extension/empty-width.js'), /el\.removeAttribute\('id'\);/);
+  const check = read('extension/provider-check.js');
+  assert.match(check, /\(data\?\.data\?\.lyrics \?\? data\?\.lyrics\)\.trim\(\)/);
+  assert.match(check, /\} finally \{\s*button\.disabled = false;/);
+  assert.match(read('extension/readings-offscreen.js'), /request\.reply\(\{ok:false,error:'読み仮名処理に時間がかかりすぎました'\}\);\s*stopReadingWorker\(\);/);
+  const broker = read('extension/storage-broker.js');
+  assert.match(broker, /userUndo\.get\(message\.token\) \|\| await readUndoFromSession\(message\.token\)/);
+  assert.match(broker, /readingSnapshot\(map\[item\.id\] \?\? null\) !== readingSnapshot\(JSON\.parse\(item\.after\)\)/);
 });

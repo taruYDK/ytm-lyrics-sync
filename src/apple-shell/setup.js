@@ -14,6 +14,16 @@
   let shell = null;
   const ui = {};
   let guideSignature = '';
+  let escapeListenerAdded = false;
+  // A shell that was removed or failed: what pointed into it is forgotten, so the next build starts
+  // clean (the sidebar is filled again, the song banner is made again).
+  function forgetShell() {
+    shell?.remove();
+    shell = null;
+    guideSignature = '';
+    lastLayout = '';
+    ui.toast = null;
+  }
   let lastLayout = '';
   let progressFrame = 0;
   let toolbarError = '';

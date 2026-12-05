@@ -38,7 +38,15 @@
     if (!main || !sub) { overlay.style.display = 'none'; source.style.removeProperty('opacity'); return; }
     const key = main.textContent + '\n' + sub.textContent;
     if (overlay.dataset.text !== key) {
-      overlay.replaceChildren(...Array.from(source.children, child => child.cloneNode(true)));
+      // A picture of the text only: copies take no focus and carry no ids (no duplicate ids, nothing
+      // to tab to in the hidden overlay).
+      const copies = Array.from(source.children, child => child.cloneNode(true));
+      for (const copy of copies) for (const el of [copy, ...copy.querySelectorAll('*')]) {
+        el.removeAttribute('id');
+        if (el.matches('a, button, input, select, textarea, [tabindex]')) el.setAttribute('tabindex', '-1');
+      }
+      overlay.inert = true;
+      overlay.replaceChildren(...copies);
       overlay.dataset.text = key;
     }
     const mainStyle = getComputedStyle(main), subStyle = getComputedStyle(sub);

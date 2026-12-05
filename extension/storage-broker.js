@@ -22,16 +22,50 @@ function readingSnapshot(entries) {
     ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
     : value);
 }
+const UNDO_SESSION_PREFIX = 'ytmlsUndo:';
+function sessionArea() { try { return chrome.storage.session || null; } catch (_) { return null; } }
+function rememberUndoInSession(token, item) {
+  const area = sessionArea();
+  if (!area) return;
+  try {
+    area.get(null, all => {
+      if (chrome.runtime.lastError) return;
+      // Expired ones go; at most 30 kept, like the ones in memory.
+      const stale = Object.entries(all || {}).filter(([k, v]) => k.startsWith(UNDO_SESSION_PREFIX) && (!v || Date.now() > v.expires)).map(([k]) => k);
+      const live = Object.keys(all || {}).filter(k => k.startsWith(UNDO_SESSION_PREFIX) && !stale.includes(k));
+      if (live.length >= 30) stale.push(...live.slice(0, live.length - 29));
+      if (stale.length) area.remove(stale, () => void chrome.runtime.lastError);
+      area.set({[UNDO_SESSION_PREFIX + token]: item}, () => void chrome.runtime.lastError);
+    });
+  } catch (_) {}
+}
+function readUndoFromSession(token) {
+  const area = sessionArea();
+  if (!area || typeof token !== 'string') return Promise.resolve(null);
+  return new Promise(resolve => {
+    try { area.get(UNDO_SESSION_PREFIX + token, data => resolve(chrome.runtime.lastError ? null : data?.[UNDO_SESSION_PREFIX + token] || null)); }
+    catch (_) { resolve(null); }
+  });
+}
+function forgetUndoInSession(token) {
+  const area = sessionArea();
+  if (!area || typeof token !== 'string') return;
+  try { area.remove(UNDO_SESSION_PREFIX + token, () => void chrome.runtime.lastError); } catch (_) {}
+}
 async function mutateUserData(message) {
   if (message.action === 'undo') {
-    const item = userUndo.get(message.token);
+    // The service worker may have been restarted since (it stops when idle): the token is kept in
+    // session storage too, so the 60 seconds shown are the real limit.
+    const item = userUndo.get(message.token) || await readUndoFromSession(message.token);
     if (!item || Date.now() > item.expires) throw new Error('取り消しの有効期限が切れました。');
     const data = await localDataCall('get', [item.key]);
     const map = {...(data[item.key] || {})};
-    if (JSON.stringify(map[item.id] ?? null) !== item.after) throw new Error('保存後に変更されています。上書きを防ぐため取り消せません。');
+    // Compared with the fields in a fixed order (storage can return them in another order).
+    if (readingSnapshot(map[item.id] ?? null) !== readingSnapshot(JSON.parse(item.after))) throw new Error('保存後に変更されています。上書きを防ぐため取り消せません。');
     if (item.before == null) delete map[item.id]; else map[item.id] = item.before;
     await localDataCall('set', {[item.key]:map});
     userUndo.delete(message.token);
+    forgetUndoInSession(message.token);
     return {ok:true,data:{[item.key]:map}};
   }
   if (message.action === 'readReadings') {
@@ -178,7 +212,9 @@ async function mutateUserData(message) {
     for (const [token,item] of userUndo) if (Date.now() > item.expires) userUndo.delete(token);
     while (userUndo.size >= 30) userUndo.delete(userUndo.keys().next().value);
     undoToken = String(++undoSequence) + ':' + Date.now();
-    userUndo.set(undoToken, {key:undoKey,id,before,after:JSON.stringify(changed[undoKey]?.[id] ?? null),expires:Date.now()+60000});
+    const undoItem = {key:undoKey,id,before,after:JSON.stringify(changed[undoKey]?.[id] ?? null),expires:Date.now()+60000};
+    userUndo.set(undoToken, undoItem);
+    rememberUndoInSession(undoToken, undoItem);
   }
   return { ok: true, data: changed, undoToken };
 }

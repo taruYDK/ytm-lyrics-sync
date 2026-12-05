@@ -14,7 +14,7 @@
     {key: 'lrclib', label: 'LRCLIB', url: `https://lrclib.net/api/get?track_name=${q(SONG.title)}&artist_name=${q(SONG.artist)}&duration=${SONG.duration}`,
       found: data => typeof data?.syncedLyrics === 'string' && data.syncedLyrics.trim() !== ''},
     {key: 'unison', label: 'Unison', url: `https://unison.boidu.dev/lyrics?song=${q(SONG.title)}&artist=${q(SONG.artist)}&duration=${SONG.duration}`,
-      found: data => typeof (data?.data?.lyrics ?? data?.lyrics) === 'string' && (data.data?.lyrics ?? data.lyrics).trim() !== ''},
+      found: data => typeof (data?.data?.lyrics ?? data?.lyrics) === 'string' && (data?.data?.lyrics ?? data?.lyrics).trim() !== ''},
     {key: 'binilyrics', label: 'BiniLyrics', url: `https://lrc.red/api/v1?track=${q(SONG.title)}&artist=${q(SONG.artist)}&duration=${SONG.duration}`,
       found: data => Array.isArray(data?.results) && data.results.length > 0},
     {key: 'karalyr', label: 'Karalyr', url: `https://www.karalyr.com/api/get?track_name=${q(SONG.title)}&artist_name=${q(SONG.artist)}&duration=${SONG.duration}`,
@@ -99,10 +99,16 @@
       ...PROBES.map(probe => ({label: probe.label, result: {state: on(probe.key) ? 'testing' : 'disabled'}}))];
     render(list, rows);
     const update = (index, result) => { rows[index].result = result; render(list, rows); };
-    await Promise.all([
-      on('youtubeMusic') ? runYouTubeMusicProbe().then(result => update(0, result)) : null,
-      ...PROBES.map((probe, index) => (on(probe.key) ? runProbe(probe).then(result => update(index + 1, result)) : null)),
-    ]);
-    button.disabled = false;
+    // One probe failing in an unexpected way shows as an error on its own row; the button always
+    // comes back.
+    const safe = (promise, index) => promise.then(result => update(index, result), () => update(index, {state: 'error'}));
+    try {
+      await Promise.all([
+        on('youtubeMusic') ? safe(runYouTubeMusicProbe(), 0) : null,
+        ...PROBES.map((probe, index) => (on(probe.key) ? safe(runProbe(probe), index + 1) : null)),
+      ]);
+    } finally {
+      button.disabled = false;
+    }
   });
 })();

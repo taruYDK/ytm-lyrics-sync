@@ -257,7 +257,7 @@ test('song artwork: the play button shows only under the pointer (or while that 
 
 test('leaving the Now Playing page: sidebar items, the now-playing display (again) and Esc close it', () => {
   const shell = read('apple-shell.js');
-  assert.match(shell, /closePlayerPage\(\);\s*press\(item\.entry/);
+  assert.match(shell, /closePlayerPage\(\);[\s\S]{0,400}?let entry = item\.entry;[\s\S]{0,300}?press\(entry\.querySelector/);
   assert.match(shell, /info\.addEventListener\('click', togglePlayerPage\)/);
   assert.match(shell, /if \(event\.key !== 'Escape'\) return;[\s\S]*?closePlayerPage\(\);/);
 });

@@ -170,7 +170,18 @@
       startAmbient(layer);
       drawAmbient(layer, ambientStill() ? 0 : performance.now() / 1000);
       requestAnimationFrame(() => layer.classList.add('is-ready'));
+      retireOldLayers();
     };
+    // The old background goes only once the new one has painted; a cover that fails to load leaves
+    // the old one in place (it used to be removed anyway, and that cover was never tried again).
+    const retireOldLayers = () => {
+      for (const old of layers) {
+        if (!old.isConnected || old.classList.contains('is-leaving')) continue;
+        old.classList.add('is-leaving');
+        setTimeout(() => { old.remove(); ambientLayers.delete(old); }, 1400);
+      }
+    };
+    image.onerror = () => { layer.remove(); ambientLayers.delete(layer); };
     const whenIdle = typeof requestIdleCallback === 'function' ? fn => requestIdleCallback(fn, {timeout: 600}) : fn => setTimeout(fn, 0);
     image.onload = () => {
       // The picture is decoded away from the page's thread before it is drawn.
@@ -178,10 +189,6 @@
       decoded.then(() => whenIdle(paint));
     };
     image.src = art;
-    for (const old of layers) {
-      old.classList.add('is-leaving');
-      setTimeout(() => { old.remove(); ambientLayers.delete(old); }, 1400);
-    }
   }
   function updateAmbient() {
     if (!options.ambient) { document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove()); return; }

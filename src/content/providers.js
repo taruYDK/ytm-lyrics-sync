@@ -94,6 +94,12 @@
         await storageLocalRemove(BETTER_LYRICS_JWT_KEY);
       }
     }
+    // A sign-in already running is shared. It gives up (null) when its own song is no longer wanted,
+    // so a song that joined it signs in once itself when that happens.
+    if (betterLyricsJwtInFlight) {
+      const shared = await betterLyricsJwtInFlight;
+      if (shared || !trackKeyWanted(trackKey)) return shared;
+    }
     if (betterLyricsJwtInFlight) return betterLyricsJwtInFlight;
     betterLyricsJwtInFlight = requestBetterLyricsJwt(trackKey).finally(() => { betterLyricsJwtInFlight = null; });
     return betterLyricsJwtInFlight;
@@ -556,9 +562,10 @@
       titles[0] || info.title,
       titles[titles.length - 1] || info.title,
     ]);
-    // How many of the quick searches found anything at all: when none did, the song is most
-    // likely not in LRCLIB under any spelling, so the slower spelled-differently searches run only
-    // then. (At most 3 + 8 + 6 + 3 requests, from the 3 + 18 + 15 + 3 there were.)
+    // How many of the quick searches found this song (a result that passes the title / artist /
+    // length check, even without timed lyrics): when none did, the slower spelled-differently
+    // searches run. A full-text search nearly always returns something, so "anything at all" would
+    // skip them for songs LRCLIB has under another spelling. (At most 3 + 8 + 6 + 3 requests.)
     let fastHits = 0;
     for (let i = 0; i < fastQueries.length; i++) {
       if (!trackKeyWanted(trackKey)) return null;
@@ -566,9 +573,9 @@
       refreshSearchingSubtext();
       const p = new URLSearchParams({ q: fastQueries[i] });
       const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`, { trackKey });
-      if (res.ok && Array.isArray(res.data) && res.data.length) fastHits++;
       if (res.ok && Array.isArray(res.data)) {
         const candidate = bestSearchResult(res.data, info.title, info.artist, duration);
+        if (candidate) fastHits++;
         if (candidate && candidate.syncedLyrics) {
           const lines = parseLRC(candidate.syncedLyrics);
           if (lines.length) return { lines, syncLevel: "line", _source: "LRCLIB" };

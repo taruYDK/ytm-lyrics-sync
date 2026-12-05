@@ -403,7 +403,8 @@
     const token = ++STATE.candidateCollectToken;
     refreshCandidatePane();
     // A newer collection (or a new song clearing the list) owns the candidates from then on.
-    const current = () => key === STATE.lastTrackKey && generation === STATE.searchGeneration && token === STATE.candidateCollectToken;
+    let timedOut = false;
+    const current = () => !timedOut && key === STATE.lastTrackKey && generation === STATE.searchGeneration && token === STATE.candidateCollectToken;
     let finished = false;
     const expected = inferTrackLanguage(info);
     const sameText = (a, b) => a._providerKey === b._providerKey &&
@@ -411,7 +412,7 @@
     try {
       const duration = await getTrackDuration(key);
       if (!current()) return;
-      await Promise.allSettled(providerTasksFor(info, duration, key).map(async (provider) => {
+      const collecting = Promise.allSettled(providerTasksFor(info, duration, key).map(async (provider) => {
         let result = null;
         try { result = await provider.run(); } catch (_) { result = null; }
         if (!current() || !result || !Array.isArray(result.lines) || !result.lines.length) return;
@@ -424,6 +425,15 @@
         upsertLyricsCandidate(candidate);
         refreshCandidatePane();
       }));
+      // The same time limit as the search once lyrics are shown (30 seconds): past it the list ends
+      // with what it has, the providers stop at their next check, and opening the list again retries.
+      if (!(await raceSearchDeadline(collecting, typeof SEARCH_DEADLINE_SHOWN_MS === 'number' ? SEARCH_DEADLINE_SHOWN_MS : 30000))) {
+        timedOut = true;
+        if (key === STATE.lastTrackKey && generation === STATE.searchGeneration) {
+          STATE.searchCutoffKey = key;
+          cancelUnwantedRemoteFetches();
+        }
+      }
       finished = current();
     } finally {
       // A newer collection owns the flag; otherwise always clear it, even when a new search

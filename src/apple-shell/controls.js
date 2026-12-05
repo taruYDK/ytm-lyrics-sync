@@ -22,7 +22,9 @@
     lastSnapshot.rate = Number(payload.playbackRate) > 0 ? Number(payload.playbackRate) : 1;
     if (Number(payload.playerState) === 1 && !volumePlayStartedAt) volumePlayStartedAt = performance.now();
     // The extension switched off: YouTube Music keeps its own volume (nothing put back or saved).
-    if (!extensionEnabled) return;
+    // Off when the page opened: no putting back later either (switching on mid-session must not
+    // replace the volume being listened to).
+    if (!extensionEnabled) { volumeRestoreDone = true; return; }
     restoreVolumeOnce(payload);
     if (performance.now() < volumeState.holdUntil) return;
     if (Number.isFinite(payload.volume)) volumeState.volume = payload.volume;
@@ -46,7 +48,8 @@
   // volume is held, and sent again (at most twice a second) whenever the player shows another one,
   // until playback has started and 4 seconds have passed; nothing is saved meanwhile. Touching a
   // volume control (this one or YouTube Music's) ends the hold at once.
-  let volumeRestored = null, volumeRestoredAt = 0, volumeGuardSentAt = 0, volumePlayStartedAt = 0, volumeGuardSends = 0, volumeGuardMuteAt = 0;
+  const volumeForeignValues = new Set();
+  let volumeStartValue = null, volumeRestored = null, volumeRestoredAt = 0, volumeGuardSentAt = 0, volumePlayStartedAt = 0, volumeGuardSends = 0, volumeGuardMuteAt = 0;
   function volumeGuardActive() {
     if (!volumeRestored || volumeTouchedByUser) return false;
     const now = performance.now();
@@ -65,11 +68,16 @@
   function restoreVolumeOnce(payload) {
     if (volumeRestoreDone || !Number.isFinite(payload.volume)) return;
     volumeRestoreDone = true;
-    const ready = () => { volumeRestoreReady = true; noteVolumeForSaving(); };
+    volumeStartValue = payload.volume;
+    // Saving starts only once the saved value is known: after a read error it stays off for this
+    // page (the page's starting volume must not overwrite the saved one).
+    let readOk = false;
+    const ready = () => { if (!readOk) return; volumeRestoreReady = true; noteVolumeForSaving(); };
     try {
       chrome.storage.local.get({[VOLUME_KEY]: null}, data => {
         try {
           if (chrome.runtime.lastError) return;
+          readOk = true;
           const saved = data?.[VOLUME_KEY];
           if (!saved || !Number.isFinite(saved.volume)) return;
           volumeLastSaved = `${saved.volume}|${!!saved.muted}`;
@@ -92,11 +100,17 @@
           syncVolumeControls();
         } finally { ready(); }
       });
-    } catch (_) { ready(); }
+    } catch (_) {}
   }
   function noteVolumeForSaving() {
     // Not before the saved volume was put back: the page's starting volume would overwrite it.
     if (!volumeRestoreReady || volumeState.volume === null) return;
+    // While held: YouTube Music applies one late starting volume. Two or more other volumes (a drag
+    // on a control this file does not watch) are the person's: the hold ends and theirs stays.
+    if (volumeGuardActive() && volumeState.volume !== volumeRestored.volume && volumeState.volume !== volumeStartValue) {
+      volumeForeignValues.add(volumeState.volume);
+      if (volumeForeignValues.size >= 2) volumeTouchedByUser = true;
+    }
     if (volumeGuardActive()) {
       const differs = volumeState.volume !== volumeRestored.volume || (volumeRestored.muted !== null && volumeState.muted !== volumeRestored.muted);
       if (differs && bridge && performance.now() - volumeGuardSentAt > 500) {
@@ -113,6 +127,9 @@
     }
     // During a fade-out pause nothing is saved (and the count starts again after it).
     if (volumeFading) { volumeDirtySince = 0; clearTimeout(volumeSaveTimer); volumeSaveTimer = 0; return; }
+    // After a saved volume was put back, only a change the person made is saved: YouTube Music may
+    // still apply its own starting volume later (after the hold), and that must not replace it.
+    if (volumeRestored && !volumeTouchedByUser) { volumeDirtySince = 0; clearTimeout(volumeSaveTimer); volumeSaveTimer = 0; return; }
     const mark = `${volumeState.volume}|${volumeState.muted}`;
     if (mark === volumeLastSaved) { volumeDirtySince = 0; clearTimeout(volumeSaveTimer); volumeSaveTimer = 0; return; }
     if (!volumeDirtySince) volumeDirtySince = performance.now();
@@ -125,7 +142,7 @@
   function saveVolumeNow() {
     clearTimeout(volumeSaveTimer); volumeSaveTimer = 0;
     volumeDirtySince = 0;
-    if (!volumeRestoreReady || volumeGuardActive() || volumeFading) return;
+    if (!volumeRestoreReady || volumeGuardActive() || volumeFading || (volumeRestored && !volumeTouchedByUser)) return;
     const {volume, muted} = getVolume();
     if (!Number.isFinite(volume)) return;
     const mark = `${volume}|${muted}`;
@@ -186,7 +203,13 @@
       if (media) media.paused ? media.play() : media.pause();
       else press(barButton('#play-pause-button'));
     },
-    prev: () => pressChanging(barButton('.previous-button'), trackState),
+    // Previous restarts the song or goes back one: either shows as another song or the position
+    // going back. (Comparing only the song and "under 2 seconds" saw no change for a restart near the
+    // start, and the extra tap 1.5 s later then went back a song as well.)
+    prev: () => {
+      const id = lastSnapshot.videoId, time = lastSnapshot.time;
+      return press(barButton('.previous-button'), () => lastSnapshot.videoId !== id || !(lastSnapshot.time >= time - 0.3));
+    },
     next: () => pressChanging(barButton('.next-button'), trackState),
     // YouTube Music's shuffle is on/off (press again to stop). Its button may not say which, so
     // what changes on it between the two is learned from our own presses (see shuffleOn).
@@ -194,7 +217,9 @@
       const el = barButton('.shuffle');
       if (!el) return;
       const before = shuffleSignature(), wasOn = shuffleOn();
-      pressChanging(el, stateOf);
+      // No extra tap afterwards: the button may not show its state, and a tap 1.5 s later turned
+      // shuffle off again although the click had worked.
+      press(el);
       shuffleLearned.local = !wasOn;
       flashButton(ui.shuffle);
       syncShuffleRepeat();

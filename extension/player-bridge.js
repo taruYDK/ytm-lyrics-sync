@@ -321,12 +321,12 @@
       try { window.removeEventListener('pagehide', onLeave, true); } catch (_) {}
       try { if (pause) player.pauseVideo(); } catch (_) {}
       try { media.volume = start; } catch (_) {}
+      // The volume or mute was changed during the fade: that change stays (nothing below is put back).
+      if (volumeSaveCount !== saveMark) return;
       // The setting as it was: through the player (it applies the loudness adjustment again), then
       // the saved copy, so a reload starts at the same volume.
       try { if (setting !== null && Math.abs(readNumber(() => player.getVolume()) - setting) >= 1) player.setVolume(setting); } catch (_) {}
       try { if (mutedSetting === false && player.isMuted()) player.unMute(); } catch (_) {}
-      // The volume was changed during the fade: its new saved copy stays (the old one is not put back).
-      if (volumeSaveCount !== saveMark) return;
       for (const [area, k, value] of store) {
         try {
           if (area.getItem(k) === value) continue;
