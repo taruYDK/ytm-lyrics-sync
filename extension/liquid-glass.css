@@ -816,3 +816,34 @@ html #ytmls-more .ytmls-menu-group > .ytmls-tool-button[hidden] { display: none 
 #ytmls-more .ytmls-menu-group > .ytmls-tool-button.ytmls-quick-dup, #ytmls-more .ytmls-quick-dup { display: none !important; }
 #ytmls-more .ytmls-quick-dup + .ytmls-menu-hint { display: none !important; }
 
+
+/* ---------- 歌詞候補: a quieter list (2026-12-05) ----------
+   Each candidate is its own rounded row with a little space between (no box inside a box), the
+   name with its sync detail, line count and recommendation on one small line under it, and a
+   round pin button at the right. The chosen one is tinted with the accent and checked. */
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 6px !important; padding: 4px 6px 4px 4px !important;
+  border: 0 !important; border-radius: 14px !important; background: rgb(var(--lg-ink) / .06) !important; box-shadow: none !important;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row::before { display: none !important; }
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row:hover { background: rgb(var(--lg-ink) / .1) !important; }
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row:has(.ytmls-candidate-item[data-active="true"]) {
+  background: color-mix(in srgb, rgb(var(--ytmls-art-accent, 255 78 106)) 18%, transparent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, rgb(var(--ytmls-art-accent, 255 78 106)) 35%, transparent) !important;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-item {
+  flex: 1 1 auto !important; min-width: 0; padding: 8px 10px !important; background: transparent !important; box-shadow: none !important; border: 0 !important;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-label { font-size: 14px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; font-size: 12px; }
+html:root #ytmls-panel #ytmls-tools-pane .ytmls-candidate-sub .ytmls-recommendation-badge.ytmls-recommendation-badge {
+  display: inline-flex; align-items: center; gap: 5px; padding: 0 !important; background: none !important; box-shadow: none !important; border: 0 !important;
+  font-size: 12px !important; font-weight: 600 !important; color: rgb(var(--lg-ink) / .78) !important; white-space: nowrap;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-pin {
+  flex: 0 0 34px !important; width: 34px !important; min-width: 34px !important; max-width: 34px !important; height: 34px !important; min-height: 0 !important;
+  padding: 0 !important; gap: 0 !important; border-radius: 50% !important;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-pin::before { flex: 0 0 16px; width: 16px; height: 16px; }
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-pin[data-pinned="true"] { color: rgb(var(--ytmls-art-accent, 255 78 106)) !important; }

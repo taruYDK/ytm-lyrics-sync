@@ -163,7 +163,7 @@
 
     const recommendationNote = document.createElement("div");
     recommendationNote.className = "ytmls-recommendation-note";
-    recommendationNote.textContent = "おすすめ度は、同期精度・言語一致・提供元の優先順位・歌詞行数から自動計算した目安です。";
+    recommendationNote.textContent = "おすすめ度は、同期の細かさ・言語・提供元の順番・行数から計算した目安です。ピンでこの曲の歌詞を固定できます。";
     lyricsToolsPaneEl.appendChild(recommendationNote);
     if (STATE.isCollectingCandidates) {
       const collecting = document.createElement("div");
@@ -210,10 +210,16 @@
       const badge = document.createElement("span");
       badge.className = "ytmls-recommendation-badge";
       badge.dataset.level = score >= 85 ? "high" : score >= 70 ? "medium" : "low";
-      badge.textContent = `おすすめ度 ${score} • ${recommendationLabel(score)}`;
+      // Small, on the line under the name (not a pill floating in the middle of the row).
+      badge.textContent = `おすすめ ${score}`;
+      badge.setAttribute("aria-label", `おすすめ度 ${score}（${recommendationLabel(score)}）`);
+      badge.title = `おすすめ度 ${score}・${recommendationLabel(score)}`;
+      const sub = document.createElement("span");
+      sub.className = "ytmls-candidate-sub";
+      sub.append(meta, badge);
 
-      textWrap.append(label, meta);
-      button.append(textWrap, badge);
+      textWrap.append(label, sub);
+      button.append(textWrap);
       button.addEventListener("click", () => selectLyricsCandidate(candidate.id));
 
       const pinButton = document.createElement("button");
@@ -221,9 +227,12 @@
       pinButton.className = "ytmls-candidate-pin";
       const isPinned = Boolean(pinned && pinned.candidateId === candidate.id);
       // A drawn pin (CSS) instead of the emoji; filled while this candidate is pinned.
-      pinButton.textContent = isPinned ? "固定済み（解除）" : "この歌詞を固定";
+      // A round pin button (the label is for screen readers and the tooltip).
+      pinButton.textContent = "";
       pinButton.dataset.pinned = String(isPinned);
       pinButton.setAttribute("aria-label", isPinned ? `${result._source || "この歌詞"}の固定を解除` : `${result._source || "この歌詞"}をこの曲で固定`);
+      pinButton.title = isPinned ? "固定を解除" : "この曲ではこの歌詞を使う（固定）";
+      pinButton.setAttribute("aria-pressed", String(isPinned));
       pinButton.addEventListener("click", async () => {
         if (!videoId || candidateSaveBusy) return;
         candidateSaveBusy = true;

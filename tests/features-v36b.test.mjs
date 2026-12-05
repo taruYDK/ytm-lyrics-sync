@@ -162,3 +162,12 @@ test('phrase search: no focus ring on the text field, the pill shows focus inste
   assert.match(css, /#ytmls-panel #ytmls-phrase-search input:is\(:focus, :focus-visible\) \{ outline: none !important;/);
   assert.match(css, /#ytmls-phrase-search:focus-within \{/);
 });
+
+test('candidate list: recommendation on the small line under the name, a round pin button', () => {
+  const js = read('src/content/lyrics-panel.js');
+  assert.match(js, /sub\.className = "ytmls-candidate-sub";\n\s+sub\.append\(meta, badge\);/);
+  assert.match(js, /pinButton\.title = isPinned \? "固定を解除"/);
+  const css = read('extension/liquid-glass.css');
+  assert.match(css, /歌詞候補: a quieter list/);
+  assert.match(css, /\.ytmls-candidate-pin \{\n  flex: 0 0 34px !important; width: 34px !important;/);
+});
