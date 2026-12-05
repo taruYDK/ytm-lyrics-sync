@@ -249,6 +249,9 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 ## 全画面で歌詞をクリックすると一瞬遠くへ飛ぶ（開発版・2026-12-03、動画で報告）
 クリック直後に歌詞が一瞬消えて曲の後半（サビ）の行が映り、元へ戻っていた。原因は以前からある処理：シーク完了（`seeked`）のときだけ media 要素の `currentTime` をそのまま使っていたが、YouTube Music は曲を続けて同じ media 要素で流すと、その時計に前の曲の分まで数える。そのため今の行が一瞬だけ先の行になり、そこへ「波」で飛んで戻るのが目立った。→ `requestPlayerSeek` で頼んだ移動先を `STATE.lastRequestedSeek` に覚え、直後 4 秒は media の時刻が 1.5 秒以上ずれていれば頼んだ時刻を使う。それ以外でも、プレーヤーの時刻が media から来ていない（`timeSource === 'player-api'`）ときは media の時刻を使わない（`tracking.js` の `updateHighlight`）。あわせて、画面の 8 割より大きく動くときは波を使わず一度に移動（遠くから全部の行が入ってくる間、画面が空になっていた）。テストは `tests/tracking-controls.test.mjs`。実機で「治りました」と確認済み（2026-12-03）。
 
+## ページを更新すると音量が変わる（開発版 3.6.0-dev・2026-12-05）
+原因と考えられるもの：一時停止の「音を小さくしてから止める」（`player-bridge.js` の `fadeThenPause`）。YouTube Music は media 要素の音量の変化を自分の音量設定として保存する。media の音量は「設定 × 曲ごとの音量調整（ラウドネス）」なので、フェード後に media の音量を戻すと、調整済みの数字が設定として保存され、再読み込みで音量が変わっていた。→ フェード前に設定（`player.getVolume()`・ミュート・保存値 `yt-player-volume`（localStorage／sessionStorage））を覚え、止めたあと `player.setVolume` で設定を戻し、保存値も元の文字列に戻す。フェード中にページを離れる（`pagehide`）ときも先に戻す。テストは `tests/review-fixes.test.mjs`（media 音量の変化を設定として保存する偽のプレーヤーで確認）。実機で、一時停止→更新で音量が変わらないかを要確認。
+
 ## 次のコンテンツの並べ替え：持っている間は歌詞へ行かない・持った行が一緒に動く・≡でジャケットがずれない（開発版 3.6.0-dev・2026-12-05）
 - 行の左の ≡（ドラッグハンドル）を押したまま止めていると、無操作2秒で「歌詞」へ自動で切り替わっていた。→ 押している間（`pointerdown`〜`pointerup`／`dragstart`〜`dragend`・`drop`）は無操作と数えない（`auto-open.js` の `notePointerHeld`／`pointerHeldNow`、`STATE.pointerHeldAt`）。`pointercancel` はネイティブのドラッグに変わるときにも来るので終わりにしない。離した通知を取りこぼしても1分で解除。
 - 持った行が見た目で分からなかった。→ 新しい `src/content/queue-drag.js`：ハンドルを押すと行に `ytmls-queue-grabbed`（少し大きく・影・ぼかしたガラス）、動かすとポインターに付いてくる（`--ytmls-queue-dy`）。移動量は `offsetTop` の変化を引くので、YouTube Music がドラッグ中に行を並べ替えてもポインターの下に留まる。ブラウザのドラッグ画像は空にする。離すと `ytmls-queue-dropping` で戻る。並べ替え自体は YouTube Music のまま。

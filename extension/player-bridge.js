@@ -245,23 +245,55 @@
     } catch (_) {}
   }, false);
 
-  // Pausing: the sound goes down first (the media element's own volume, put back once paused, so
-  // YouTube Music's volume setting stays as it was). Off with fade-config. A press (Space, the
-  // button) fades only briefly, so the song and the lyrics stop right away; the sleep timer asks
-  // for the long, gentle one.
+  // Pausing: the sound goes down first (the media element's own volume, put back once paused). Off
+  // with fade-config. A press (Space, the button) fades only briefly, so the song and the lyrics stop
+  // right away; the sleep timer asks for the long, gentle one.
+  // YouTube Music follows changes of the media element's volume and saves them as its own volume
+  // setting (the one used after a reload). The media volume is the setting times the song's loudness
+  // adjustment, so putting the media volume back made YouTube Music save that adjusted number as the
+  // setting: after a reload the sound was quieter (or louder) than before. So the setting itself
+  // (player volume, mute, and the saved copy in storage) is noted before the fade and put back after.
   let fadeOnPause = true, fading = null;
   const FADE_MS = 250, FADE_LONG_MS = 1000;
+  const VOLUME_STORE_KEYS = ['yt-player-volume'];
+  function readVolumeStore() {
+    const saved = [];
+    for (const store of [window.localStorage, window.sessionStorage]) {
+      for (const k of VOLUME_STORE_KEYS) {
+        try { saved.push([store, k, store.getItem(k)]); } catch (_) {}
+      }
+    }
+    return saved;
+  }
   function fadeThenPause(player, fadeMs = FADE_MS) {
     let media = null;
     try { media = player.querySelector('video.html5-main-video') || player.querySelector('video'); } catch (_) {}
     if (!media || media.muted || !(media.volume > 0)) { player.pauseVideo(); return; }
     const start = media.volume, began = performance.now();
+    const setting = readNumber(() => player.getVolume());
+    let mutedSetting = null;
+    try { mutedSetting = !!player.isMuted(); } catch (_) {}
+    const store = readVolumeStore();
     let handle = 0, done = false;
     const finish = pause => {
       if (done) return; done = true; clearTimeout(handle); fading = null;
+      try { window.removeEventListener('pagehide', onLeave, true); } catch (_) {}
       try { if (pause) player.pauseVideo(); } catch (_) {}
       try { media.volume = start; } catch (_) {}
+      // The setting as it was: through the player (it applies the loudness adjustment again), then
+      // the saved copy, so a reload starts at the same volume.
+      try { if (setting !== null && Math.abs(readNumber(() => player.getVolume()) - setting) >= 1) player.setVolume(setting); } catch (_) {}
+      try { if (mutedSetting === false && player.isMuted()) player.unMute(); } catch (_) {}
+      for (const [area, k, value] of store) {
+        try {
+          if (area.getItem(k) === value) continue;
+          if (value === null) area.removeItem(k); else area.setItem(k, value);
+        } catch (_) {}
+      }
     };
+    // Reloading or leaving mid-fade: put everything back first.
+    const onLeave = () => finish(false);
+    try { window.addEventListener('pagehide', onLeave, true); } catch (_) {}
     const step = () => {
       const f = Math.min(1, (performance.now() - began) / fadeMs);
       // Gentle at first, then down to silence (a quarter-circle curve).

@@ -302,3 +302,34 @@ test('a held pointer (queue drag handle) keeps 歌詞 from opening; a held queue
   assert.match(drag, /if \(!r\.width \|\| !r\.height \|\| r\.right > artLeft \+ 2\) continue;/);
   assert.match(css, /\.ytmls-queue-ghost \{[\s\S]*?pointer-events: none/);
 });
+
+test('pausing with a fade puts YouTube Music volume setting and its saved copy back (reload keeps the volume)', () => {
+  const src = read('extension/player-bridge.js');
+  const start = src.indexOf('  let fadeOnPause = true');
+  const end = src.indexOf('  listen.call(document, `ytmls-bridge-in-${key}`', start);
+  const block = src.slice(start, end);
+  const storage = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
+  const local = storage(), session = storage();
+  local.setItem('yt-player-volume', '{"data":"{\\"volume\\":80,\\"muted\\":false}"}');
+  // YouTube Music's behaviour: a change of the media volume is saved as the setting.
+  let setting = 80;
+  const media = { muted: false, paused: false, _v: 0.48 };
+  Object.defineProperty(media, 'volume', { get() { return this._v; }, set(v) { this._v = v; setting = Math.round(v * 100); local.setItem('yt-player-volume', `{"data":"{\\"volume\\":${setting}}"}`); } });
+  const player = {
+    querySelector: () => media, getVolume: () => setting, isMuted: () => false, unMute() {},
+    setVolume(v) { setting = v; media._v = v / 100 * 0.6; local.setItem('yt-player-volume', 'by-player'); },
+    pauseVideo() { media.paused = true; },
+  };
+  const timers = [];
+  const ctx = { window: { localStorage: local, sessionStorage: session, addEventListener() {}, removeEventListener() {} },
+    performance: { now: () => timers.clock || 0 }, setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {},
+    readNumber: fn => { try { const v = Number(fn()); return Number.isFinite(v) ? v : null; } catch (_) { return null; } }, Math };
+  vm.createContext(ctx);
+  vm.runInContext(block + '\nthis.fadeThenPause = fadeThenPause;', ctx);
+  ctx.fadeThenPause(player, 250);
+  timers.clock = 1000;
+  while (timers.length) timers.shift()();
+  assert.equal(media.paused, true);
+  assert.equal(setting, 80);
+  assert.equal(local.getItem('yt-player-volume'), '{"data":"{\\"volume\\":80,\\"muted\\":false}"}');
+});
