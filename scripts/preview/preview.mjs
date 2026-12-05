@@ -182,6 +182,11 @@ await worker.evaluate(async ({id, lrc, seed}) => {
 const shots = [];
 async function open() {
   const tab = await context.newPage();
+  // PREVIEW_ERRORS=1 prints the page's errors (the extension's included).
+  if (process.env.PREVIEW_ERRORS) {
+    tab.on('pageerror', e => console.log('pageerror:', e.message));
+    tab.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log(`console ${m.type()}:`, m.text()); });
+  }
   await tab.goto(`https://music.youtube.com/watch?v=${VIDEO_ID}`);
   if (process.env.PREVIEW_TAB === 'queue') await tab.waitForTimeout(4000);
   else await tab.waitForSelector('#ytmls-panel .ytmls-line.ytmls-active', {timeout: 20000});

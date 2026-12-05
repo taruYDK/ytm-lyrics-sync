@@ -135,20 +135,23 @@
    const started = globalThis.ytmlsPerfOn ? performance.now() : 0;
    try { return refreshMeasured(...args); } finally { if (started) globalThis.ytmlsPerfAdd?.('Mac screen refresh (700ms)', performance.now() - started); }
   }
+  // The page given back to YouTube Music: the Mac screen off, or its build failed. Everything it
+  // added goes (a failed build used to leave the blurred background shapes over YouTube Music's own
+  // page).
+  function giveBackPage(keepFullscreenAmbient) {
+    root.classList.remove('ytmls-am', 'ytmls-am-ambient-on', 'ytmls-am-compact', 'ytmls-am-no-side', 'ytmls-am-autohide', 'ytmls-am-side-peek');
+    document.querySelectorAll('.ytmls-am-album-actions').forEach(box => box.remove());
+    // Only the browser's fullscreen (the fullscreen lyrics): keep its moving background.
+    if (keepFullscreenAmbient && settingsLoaded && wanted && extensionEnabled && document.fullscreenElement) updateAmbient();
+    else document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove());
+    fitPlayerPage();
+    document.querySelectorAll('.ytmls-am-native-hidden').forEach(el => el.classList.remove('ytmls-am-native-hidden')); document.querySelectorAll('.ytmls-am-album-row').forEach(el => el.classList.remove('ytmls-am-album-row'));
+    if (queuePanel && !queuePanel.hidden) toggleQueuePanel(false);
+  }
   function refreshMeasured() {
-    if (!active()) {
-      root.classList.remove('ytmls-am', 'ytmls-am-ambient-on', 'ytmls-am-compact', 'ytmls-am-no-side', 'ytmls-am-autohide', 'ytmls-am-side-peek');
-      document.querySelectorAll('.ytmls-am-album-actions').forEach(box => box.remove());
-      // Only the browser's fullscreen (the fullscreen lyrics): keep its moving background.
-      if (settingsLoaded && wanted && extensionEnabled && document.fullscreenElement) updateAmbient();
-      else document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove());
-      fitPlayerPage();
-      document.querySelectorAll('.ytmls-am-native-hidden').forEach(el => el.classList.remove('ytmls-am-native-hidden')); document.querySelectorAll('.ytmls-am-album-row').forEach(el => el.classList.remove('ytmls-am-album-row'));
-      if (queuePanel && !queuePanel.hidden) toggleQueuePanel(false);
-      return;
-    }
+    if (!active()) { giveBackPage(true); return; }
     const layout = measure();
-    if (!layout) { root.classList.remove('ytmls-am'); return; }
+    if (!layout) { giveBackPage(false); return; }
     // While YouTube Music switches its side menu, for a moment neither the wide nor the narrow one
     // is there: keep the last width until the gap has lasted a while (no flash of a missing sidebar).
     const now = performance.now();
@@ -165,9 +168,11 @@
     }
     if (!shell?.isConnected || !ui.play?.isConnected) {
       if (shell && !shell.isConnected) shell = null;
-      root.classList.remove('ytmls-am');
+      if (!toolbarError) toolbarError = `build: ${shell ? 'no play button' : 'no shell'}`;
+      giveBackPage(false);
       return;
     }
+    if (toolbarError.startsWith('build:')) toolbarError = '';
     // The sidebar is shown only over the page now, so YouTube Music's own side menu is kept narrow:
     // its column is then a small margin instead of a wide empty strip on the left of every page.
     root.classList.toggle('ytmls-am-autohide', options.autohide);
