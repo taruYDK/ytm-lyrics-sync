@@ -1673,3 +1673,33 @@ html #ytmls-tools-pane .ytmls-listening-tabs > .ytmls-tool-button.ytmls-tool-but
    the whole pill brightens a little instead, so where you are typing still shows. */
 #ytmls-panel #ytmls-phrase-search input:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; border: 0 !important; }
 #ytmls-phrase-search:focus-within { background: rgba(var(--ytmls-ink, 255,255,255), .12); box-shadow: inset 0 0 0 1px rgba(var(--ytmls-ink, 255,255,255), .28); }
+
+/* ---------- 次のコンテンツ: the drag handle and a held row (queue-drag.js) ----------
+   YouTube Music shows a ≡ handle left of the artwork on hover, which pushed the artwork aside. The
+   handle now lies, unseen, over the left edge of the row: the artwork stays put, and the row is still
+   held from its left edge (the cursor turns into a hand there). */
+ytmusic-player-queue-item { position: relative; }
+ytmusic-player-queue-item :is([id*="drag" i], [class*="drag" i]) {
+  position: absolute !important; left: 0 !important; top: 0 !important; bottom: 0 !important;
+  width: 22px !important; height: auto !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important;
+  opacity: 0 !important; z-index: 2; cursor: grab; user-select: none; -webkit-user-select: none;
+}
+ytmusic-player-queue-item :is([id*="drag" i], [class*="drag" i]):active { cursor: grabbing; }
+/* Held: the row lifts (a little larger, a shadow) and follows the pointer; let go, it settles back. */
+ytmusic-player-queue-item.ytmls-queue-grabbed {
+  z-index: 5; cursor: grabbing; user-select: none; -webkit-user-select: none;
+  transform: translateY(var(--ytmls-queue-dy, 0px)) scale(1.025);
+  background-color: rgb(255 255 255 / .16) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow: 0 12px 30px rgb(0 0 0 / .38), 0 2px 6px rgb(0 0 0 / .2);
+  border-radius: 10px;
+  transition: transform .06s linear, box-shadow .18s ease, background-color .18s ease !important;
+}
+:root[data-ytmls-theme="light"] ytmusic-player-queue-item.ytmls-queue-grabbed { background-color: rgb(255 255 255 / .9) !important; box-shadow: 0 12px 28px rgb(0 0 0 / .18), 0 2px 6px rgb(0 0 0 / .1); }
+ytmusic-player-queue-item.ytmls-queue-dropping {
+  z-index: 5; transform: translateY(var(--ytmls-queue-dy, 0px));
+  transition: transform .24s cubic-bezier(.2, .9, .3, 1.2), box-shadow .24s ease, background-color .24s ease !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  ytmusic-player-queue-item.ytmls-queue-grabbed { transform: translateY(var(--ytmls-queue-dy, 0px)); }
+}

@@ -306,6 +306,7 @@ function readingTokensToRomaji(tokens) {
     lyricsAutoOpenArmedAt: 0,
     lyricsAutoOpenLastClickAt: 0,
     lastUserInteractionAt: 0,
+    pointerHeldAt: 0,
     trackTimingOffsets: {}, // videoIdごとの曲別歌詞補正
     trackTimingOffsetsLoaded: false,
     // v1.8.2: 取得/追跡状態と自己復旧。便利機能ではなく、曲切替時の
@@ -1402,7 +1403,22 @@ function perfProbeFramesText() {
     }
   }
 
+  // A button or row held down (for example a queue row's drag handle, held still) is not "idle":
+  // 歌詞 does not open under the person's finger. pointercancel is not an end here: the browser sends
+  // it when a held row turns into a native drag, which ends with dragend.
+  function notePointerHeld(event) {
+    if (!event || event.isTrusted !== true) return;
+    if (event.type === 'pointerdown' || event.type === 'dragstart') STATE.pointerHeldAt = performance.now();
+    else STATE.pointerHeldAt = 0;
+  }
+  function pointerHeldNow() {
+    // A release the page swallowed must not block the auto-open for ever: one minute at most.
+    return !!STATE.pointerHeldAt && performance.now() - STATE.pointerHeldAt < 60000;
+  }
+
   function bindAutoLyricsIdleInteractionWatch() {
+    for (const type of ['pointerdown', 'dragstart', 'pointerup', 'dragend', 'drop']) document.addEventListener(type, notePointerHeld, true);
+    window.addEventListener('blur', () => { STATE.pointerHeldAt = 0; });
     document.addEventListener('pointerdown', noteUserInteraction, true);
     document.addEventListener('keydown', noteUserInteraction, true);
     document.addEventListener('wheel', noteUserInteraction, { capture: true, passive: true });
@@ -1445,9 +1461,9 @@ function perfProbeFramesText() {
     }
 
     const now = performance.now();
-    // While the glass bead on the tabs is held, the person is choosing: wait, and count the
-    // idle time from the release.
-    if (document.querySelector('.ytmls-tabs-segment[data-dragging]')) {
+    // While the glass bead on the tabs, a queue row or anything else is held, the person is doing
+    // something: wait, and count the idle time from the release.
+    if (pointerHeldNow() || document.querySelector('.ytmls-tabs-segment[data-dragging]')) {
       STATE.lastUserInteractionAt = now;
       return;
     }
@@ -11229,6 +11245,96 @@ function ensureLineLoopControl() {
  else updateLineLoopUi();
 }
 
+// Feature: queue-drag.js
+  // ---------- 次のコンテンツ: a held row lifts and follows the pointer ----------
+  // YouTube Music reorders the queue itself; this only shows it. Holding a row's drag handle (the ≡
+  // left of the artwork) lifts the row (a little larger, with a shadow), and while it is dragged the
+  // row moves with the pointer. The move is measured from the row's place in the list (offsetTop,
+  // which a transform does not change), so it stays under the pointer even when YouTube Music moves
+  // the row in the list during the drag. Works for both pointer drags and the browser's own drag.
+  const QUEUE_ROW = 'ytmusic-player-queue-item';
+  const QUEUE_HANDLE = ':is([id*="drag" i], [class*="drag" i])';
+  let queueDrag = null;
+  let queueDragBound = false;
+
+  function queueHandleRow(target) {
+    if (!(target instanceof Element)) return null;
+    const row = target.closest(QUEUE_ROW);
+    if (!row) return null;
+    const handle = target.closest(QUEUE_HANDLE);
+    return handle && row.contains(handle) && handle !== row ? row : null;
+  }
+
+  function startQueueDrag(row, y) {
+    if (queueDrag) endQueueDrag();
+    queueDrag = { row, startY: y, startTop: row.offsetTop, y };
+    row.classList.add('ytmls-queue-grabbed');
+    row.style.setProperty('--ytmls-queue-dy', '0px');
+  }
+
+  function moveQueueDrag(y) {
+    if (!queueDrag || !Number.isFinite(y) || y <= 0) return;
+    const { row } = queueDrag;
+    if (!row.isConnected) { endQueueDrag(); return; }
+    queueDrag.y = y;
+    const dy = (y - queueDrag.startY) - (row.offsetTop - queueDrag.startTop);
+    row.style.setProperty('--ytmls-queue-dy', `${Math.round(dy)}px`);
+  }
+
+  function endQueueDrag() {
+    if (!queueDrag) return;
+    const { row } = queueDrag;
+    queueDrag = null;
+    row.classList.remove('ytmls-queue-grabbed');
+    row.classList.add('ytmls-queue-dropping');
+    row.style.setProperty('--ytmls-queue-dy', '0px');
+    setTimeout(() => {
+      if (!row.classList.contains('ytmls-queue-grabbed')) {
+        row.classList.remove('ytmls-queue-dropping');
+        row.style.removeProperty('--ytmls-queue-dy');
+      }
+    }, 260);
+  }
+
+  // An empty picture for the browser's own drag: the lifted row is the picture.
+  let queueEmptyDragImage = null;
+  function emptyDragImage() {
+    if (!queueEmptyDragImage) {
+      queueEmptyDragImage = document.createElement('canvas');
+      queueEmptyDragImage.width = queueEmptyDragImage.height = 1;
+    }
+    return queueEmptyDragImage;
+  }
+
+  function bindQueueDrag() {
+    if (queueDragBound) return;
+    queueDragBound = true;
+    document.addEventListener('pointerdown', event => {
+      if (!event.isTrusted || event.button !== 0) return;
+      const row = queueHandleRow(event.target);
+      if (row) startQueueDrag(row, event.clientY);
+    }, true);
+    document.addEventListener('pointermove', event => { if (queueDrag) moveQueueDrag(event.clientY); }, true);
+    document.addEventListener('dragstart', event => {
+      if (!event.isTrusted) return;
+      const row = queueDrag?.row || queueHandleRow(event.target) || (event.target instanceof Element && event.target.closest?.(QUEUE_ROW));
+      if (!row) return;
+      if (!queueDrag) startQueueDrag(row, event.clientY);
+      queueDrag.native = true;
+      try { event.dataTransfer?.setDragImage(emptyDragImage(), 0, 0); } catch (_) {}
+    }, true);
+    document.addEventListener('drag', event => { if (queueDrag) moveQueueDrag(event.clientY); }, true);
+    document.addEventListener('dragover', event => { if (queueDrag) moveQueueDrag(event.clientY); }, true);
+    for (const type of ['pointerup', 'dragend', 'drop']) document.addEventListener(type, () => endQueueDrag(), true);
+    // pointercancel ends it only when no native drag follows: the browser sends it when the press
+    // becomes its own drag (which ends with dragend), and also when a touch turns into a scroll.
+    document.addEventListener('pointercancel', () => {
+      const drag = queueDrag;
+      setTimeout(() => { if (drag && queueDrag === drag && !drag.native) endQueueDrag(); }, 120);
+    }, true);
+    window.addEventListener('blur', () => endQueueDrag());
+  }
+
 // Feature: lyrics-finder.js
 // ---------- Find a song by its words (その他 → ツール → 歌詞から曲を探す) ----------
 // Searches the lyrics this browser already has: songs shown before (the lyrics cache, about the
@@ -11987,6 +12093,7 @@ function ensureEnhancementControls(){
       attributeFilter: ["page-type", "aria-selected", "selected", "aria-hidden"],
     });
     bindAutoLyricsIdleInteractionWatch();
+    if (typeof bindQueueDrag === 'function') bindQueueDrag();
     bindProviderTestListener();
     loadSettings();
     initPracticeStorage();

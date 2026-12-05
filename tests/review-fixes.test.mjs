@@ -265,3 +265,16 @@ test('candidate button turns its badge red when the search ended with no lyrics'
   assert.match(panel, /candidateButtonEl\) updateLyricsToolsUi\(\);/);
   assert.match(read('extension/liquid-glass.css'), /\[data-state="none"\] \.ytmls-count[\s\S]*?background: rgb\(255 100 90/);
 });
+
+test('a held pointer (queue drag handle) keeps 歌詞 from opening; a held queue row lifts and follows', () => {
+  const auto = read('src/content/auto-open.js');
+  assert.match(auto, /if \(pointerHeldNow\(\) \|\| document\.querySelector\('\.ytmls-tabs-segment\[data-dragging\]'\)\)/);
+  assert.match(auto, /performance\.now\(\) - STATE\.pointerHeldAt < 60000/);
+  assert.match(read('src/content-order.json'), /"queue-drag\.js"/);
+  const drag = read('src/content/queue-drag.js');
+  assert.match(drag, /\(y - queueDrag\.startY\) - \(row\.offsetTop - queueDrag\.startTop\)/);
+  assert.match(drag, /setDragImage\(emptyDragImage\(\), 0, 0\)/);
+  const css = read('extension/style.css');
+  assert.match(css, /ytmusic-player-queue-item :is\(\[id\*="drag" i\], \[class\*="drag" i\]\) \{\s*position: absolute !important/);
+  assert.match(css, /ytmusic-player-queue-item\.ytmls-queue-grabbed \{[\s\S]*?translateY\(var\(--ytmls-queue-dy/);
+});

@@ -443,7 +443,22 @@
     }
   }
 
+  // A button or row held down (for example a queue row's drag handle, held still) is not "idle":
+  // 歌詞 does not open under the person's finger. pointercancel is not an end here: the browser sends
+  // it when a held row turns into a native drag, which ends with dragend.
+  function notePointerHeld(event) {
+    if (!event || event.isTrusted !== true) return;
+    if (event.type === 'pointerdown' || event.type === 'dragstart') STATE.pointerHeldAt = performance.now();
+    else STATE.pointerHeldAt = 0;
+  }
+  function pointerHeldNow() {
+    // A release the page swallowed must not block the auto-open for ever: one minute at most.
+    return !!STATE.pointerHeldAt && performance.now() - STATE.pointerHeldAt < 60000;
+  }
+
   function bindAutoLyricsIdleInteractionWatch() {
+    for (const type of ['pointerdown', 'dragstart', 'pointerup', 'dragend', 'drop']) document.addEventListener(type, notePointerHeld, true);
+    window.addEventListener('blur', () => { STATE.pointerHeldAt = 0; });
     document.addEventListener('pointerdown', noteUserInteraction, true);
     document.addEventListener('keydown', noteUserInteraction, true);
     document.addEventListener('wheel', noteUserInteraction, { capture: true, passive: true });
@@ -486,9 +501,9 @@
     }
 
     const now = performance.now();
-    // While the glass bead on the tabs is held, the person is choosing: wait, and count the
-    // idle time from the release.
-    if (document.querySelector('.ytmls-tabs-segment[data-dragging]')) {
+    // While the glass bead on the tabs, a queue row or anything else is held, the person is doing
+    // something: wait, and count the idle time from the release.
+    if (pointerHeldNow() || document.querySelector('.ytmls-tabs-segment[data-dragging]')) {
       STATE.lastUserInteractionAt = now;
       return;
     }

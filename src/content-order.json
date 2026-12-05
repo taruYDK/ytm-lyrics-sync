@@ -34,6 +34,7 @@
   "fade-pause.js",
   "sleep-timer.js",
   "line-loop.js",
+  "queue-drag.js",
   "lyrics-finder.js",
   "listening-history.js",
   "sync-starter.js",
