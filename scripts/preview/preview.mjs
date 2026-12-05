@@ -139,6 +139,12 @@ ${FULL ? FULL_GUIDE : MINI_GUIDE}
  document.querySelector('.song-button').addEventListener('click', () => document.querySelector('ytmusic-av-toggle').setAttribute('playback-mode', 'ATV_PREFERRED'));
  document.querySelector('.video-button').addEventListener('click', () => document.querySelector('ytmusic-av-toggle').setAttribute('playback-mode', 'OMV_PREFERRED'));
  p.pauseVideo = () => v.pause(); p.playVideo = () => v.play(); p.getPlayerState = () => v.paused ? 2 : 1;
+ // Volume like YouTube Music: starts at its own saved volume (PREVIEW_YTM_VOLUME, default 16), ignores
+ // setVolume for the first second, and applies its own volume again 2 seconds in.
+ { let vol = Number('${Number(process.env.PREVIEW_YTM_VOLUME) || 16}'), muted = false; const born = performance.now();
+   p.getVolume = () => vol; p.isMuted = () => muted; p.mute = () => { muted = true; }; p.unMute = () => { muted = false; };
+   p.setVolume = x => { if (performance.now() - born > 1000) vol = x; };
+   setTimeout(() => { vol = Number('${Number(process.env.PREVIEW_YTM_VOLUME) || 16}'); }, 2000); }
  document.getElementById('play-pause-button').addEventListener('click', () => v.paused ? v.play() : v.pause());
  document.querySelector('.toggle-player-page-button').addEventListener('click', () => { const pg = document.querySelector('ytmusic-player-page'); pg.hidden = !pg.hidden; });
  navigator.mediaSession.metadata = new MediaMetadata({title: '夜明けのうた', artist: 'Preview Artist'});

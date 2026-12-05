@@ -275,6 +275,7 @@
     lastSnapshot.duration = Number(payload.duration);
     lastSnapshot.state = Number(payload.playerState);
     lastSnapshot.rate = Number(payload.playbackRate) > 0 ? Number(payload.playbackRate) : 1;
+    if (Number(payload.playerState) === 1 && !volumePlayStartedAt) volumePlayStartedAt = performance.now();
     restoreVolumeOnce(payload);
     if (performance.now() < volumeState.holdUntil) return;
     if (Number.isFinite(payload.volume)) volumeState.volume = payload.volume;
@@ -292,9 +293,24 @@
   const VOLUME_KEY = 'ytmlsVolumeV1';
   let volumeRestoreDone = false, volumeRestoreReady = false, volumeTouchedByUser = false;
   let volumeSaveTimer = 0, volumeLastSaved = '';
-  // For a few seconds after putting the volume back, YouTube Music may still apply its own starting
-  // volume: then the saved one is put back again (at most twice a second) instead of being replaced.
-  let volumeRestored = null, volumeGuardUntil = 0, volumeGuardSentAt = 0;
+  // YouTube Music applies its own starting volume late (when the first song loads or starts, which
+  // can be long after the page opened, and it may ignore a volume set before that). So the saved
+  // volume is held, and sent again (at most twice a second) whenever the player shows another one,
+  // until playback has started and 4 seconds have passed; nothing is saved meanwhile. Touching a
+  // volume control (this one or YouTube Music's) ends the hold at once.
+  let volumeRestored = null, volumeRestoredAt = 0, volumeGuardSentAt = 0, volumePlayStartedAt = 0, volumeGuardSends = 0, volumeGuardMuteAt = 0;
+  function volumeGuardActive() {
+    if (!volumeRestored || volumeTouchedByUser) return false;
+    const now = performance.now();
+    if (now - volumeRestoredAt > 10 * 60 * 1000) return false; // never for ever
+    return !volumePlayStartedAt || now - volumePlayStartedAt < 4000;
+  }
+  document.addEventListener('pointerdown', event => {
+    if (event.isTrusted && event.target instanceof Element && event.target.closest('ytmusic-player-bar :is(#volume-slider, #expand-volume-slider, [id*="volume" i], tp-yt-paper-slider)')) volumeTouchedByUser = true;
+  }, true);
+  globalThis.ytmlsVolumeDiagnostics = () => `now ${volumeState.volume}${volumeState.muted ? ' muted' : ''}, saved ${volumeLastSaved || 'none'}` +
+    `, restored ${volumeRestored ? `${volumeRestored.volume}` : 'no'}, hold ${volumeGuardActive() ? 'on' : 'off'}, resent ${volumeGuardSends}` +
+    `, touched ${volumeTouchedByUser ? 'yes' : 'no'}, played ${volumePlayStartedAt ? 'yes' : 'no'}`;
   function restoreVolumeOnce(payload) {
     if (volumeRestoreDone || !Number.isFinite(payload.volume)) return;
     volumeRestoreDone = true;
@@ -310,7 +326,7 @@
           if (volumeTouchedByUser || !bridge) return;
           const volume = Math.round(Math.min(100, Math.max(0, saved.volume)));
           volumeRestored = {volume, muted: typeof saved.muted === 'boolean' ? saved.muted : null};
-          volumeGuardUntil = performance.now() + 5000;
+          volumeRestoredAt = performance.now();
           if (volume !== payload.volume) {
             volumeState.volume = volume;
             volumeState.holdUntil = performance.now() + 700;
@@ -319,6 +335,7 @@
           if (typeof saved.muted === 'boolean' && typeof payload.muted === 'boolean' && saved.muted !== payload.muted) {
             volumeState.muted = saved.muted;
             volumeState.holdUntil = performance.now() + 700;
+            volumeGuardMuteAt = performance.now();
             bridge.send({type: 'toggle-mute'});
           }
           syncVolumeControls();
@@ -329,12 +346,17 @@
   function noteVolumeForSaving() {
     // Not before the saved volume was put back: the page's starting volume would overwrite it.
     if (!volumeRestoreReady || volumeState.volume === null) return;
-    if (volumeRestored && !volumeTouchedByUser && performance.now() < volumeGuardUntil && bridge &&
-        (volumeState.volume !== volumeRestored.volume || (volumeRestored.muted !== null && volumeState.muted !== volumeRestored.muted))) {
-      if (performance.now() - volumeGuardSentAt > 500) {
+    if (volumeGuardActive()) {
+      const differs = volumeState.volume !== volumeRestored.volume || (volumeRestored.muted !== null && volumeState.muted !== volumeRestored.muted);
+      if (differs && bridge && performance.now() - volumeGuardSentAt > 500) {
         volumeGuardSentAt = performance.now();
+        volumeGuardSends++;
         if (volumeState.volume !== volumeRestored.volume) bridge.send({type: 'set-volume', payload: {volume: volumeRestored.volume}});
-        if (volumeRestored.muted !== null && volumeState.muted !== volumeRestored.muted) bridge.send({type: 'toggle-mute'});
+        // Mute is a toggle: sent again only after the last one had time to show, or it would flip back.
+        if (volumeRestored.muted !== null && volumeState.muted !== volumeRestored.muted && performance.now() - volumeGuardMuteAt > 1500) {
+          volumeGuardMuteAt = performance.now();
+          bridge.send({type: 'toggle-mute'});
+        }
       }
       return;
     }

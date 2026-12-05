@@ -366,7 +366,8 @@ test('the extension keeps the volume itself and puts it back once after a reload
   // Put back once, on the first snapshot; not if the person already moved it.
   assert.match(src, /if \(volumeRestoreDone \|\| !Number\.isFinite\(payload\.volume\)\) return;/);
   assert.match(src, /if \(volumeTouchedByUser \|\| !bridge\) return;/);
-  assert.match(src, /volumeGuardUntil = performance\.now\(\) \+ 5000;/);
+  // Held until playback started and 4s passed (YouTube Music applies its own volume late).
+  assert.match(src, /return !volumePlayStartedAt \|\| now - volumePlayStartedAt < 4000;/);
   // Never saved before the saved one was put back; written 500ms after the last change.
   assert.match(src, /if \(!volumeRestoreReady \|\| volumeState\.volume === null\) return;/);
   assert.match(src, /chrome\.storage\.local\.set\(\{\[VOLUME_KEY\]: \{volume, muted\}\}\);[\s\S]*?\}, 500\);/);
