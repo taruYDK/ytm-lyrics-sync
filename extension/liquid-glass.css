@@ -815,20 +815,3 @@ html #ytmls-more .ytmls-menu-group > .ytmls-tool-button[hidden] { display: none 
 #ytmls-more .ytmls-menu-group > .ytmls-tool-button.ytmls-quick-dup, #ytmls-more .ytmls-quick-dup { display: none !important; }
 #ytmls-more .ytmls-quick-dup + .ytmls-menu-hint { display: none !important; }
 
-/* ---------- Buttons on the lyrics line under the pointer (quick-actions.js) ---------- */
-#ytmls-line-actions {
-  position: fixed; z-index: var(--ytmls-z-line-actions, 70); display: flex; gap: 2px; padding: 3px; border-radius: 999px;
-  background: rgb(20 18 26 / .55); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12), 0 4px 14px rgb(0 0 0 / .25);
-  -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
-  animation: ytmls-line-actions-in .16s ease-out;
-}
-#ytmls-line-actions[hidden] { display: none; }
-#ytmls-line-actions button {
-  width: 30px; height: 30px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: rgb(255 255 255 / .9);
-  font: 600 14px/1 system-ui, sans-serif; cursor: pointer; transition: background-color .12s ease, transform .2s ease;
-}
-#ytmls-line-actions button[hidden] { display: none; }
-#ytmls-line-actions button:hover, #ytmls-line-actions button:focus-visible { background: rgb(255 255 255 / .18); }
-#ytmls-line-actions button:active { transform: scale(.9); }
-@keyframes ytmls-line-actions-in { from { opacity: 0; transform: translateX(4px); } }
-@media (prefers-reduced-motion: reduce) { #ytmls-line-actions { animation: none; } }

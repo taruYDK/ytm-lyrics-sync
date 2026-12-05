@@ -151,24 +151,8 @@ test('settings: changed settings and their categories get a dot', () => {
   assert.equal(STANDARD.reduceEffectsToggle, false);
 });
 
-test('line buttons: above the Mac-like screen, and never an empty pill', () => {
-  assert.match(read('extension/layers.css'), /--ytmls-z-line-actions: 70;/);
-  assert.match(read('extension/liquid-glass.css'), /#ytmls-line-actions \{\n  position: fixed; z-index: var\(--ytmls-z-line-actions, 70\)/);
-  const buttons = {};
-  const el = {hidden: true, offsetHeight: 36, offsetWidth: 100, style: {}, querySelector: sel => (buttons[sel] ||= {hidden: false})};
-  const row = {parentElement: null, getBoundingClientRect: () => ({top: 100, bottom: 140, height: 40})};
-  const listEl = {children: [row], getBoundingClientRect: () => ({top: 0, bottom: 600, right: 800})};
-  row.parentElement = listEl;
-  const STATE = {enabled: true, hasSync: false, lines: [{time: null, text: ''}]};
-  const c = vm.createContext({STATE, listEl, Array, Math, String, Number, Boolean, openShareCard() {}, startLineLoop() {}});
-  vm.runInContext(read('src/content/quick-actions.js'), c);
-  vm.runInContext('lineActionsEl = __el', Object.assign(c, {__el: el}));
-  el.hidden = false;
-  c.placeLineActions(row);
-  assert.equal(el.hidden, true, 'an empty unsynced line shows nothing');
-  STATE.lines[0].text = '歌詞';
-  c.placeLineActions(row);
-  assert.equal(el.hidden, false, 'share is offered');
-  assert.equal(buttons['[data-action="play"]'].hidden, true);
-  assert.equal(buttons['[data-action="share"]'].hidden, false);
+test('no buttons on the lyrics line under the pointer (removed at the user\'s request)', () => {
+  assert.doesNotMatch(read('src/content/quick-actions.js'), /ensureLineActions|ytmls-line-actions/);
+  assert.doesNotMatch(read('extension/liquid-glass.css'), /#ytmls-line-actions/);
+  assert.doesNotMatch(read('src/content/practice.js'), /ensureLineActions/);
 });

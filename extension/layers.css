@@ -8,8 +8,6 @@
    --ytmls-z-menu          menus that drop down inside the lyrics panel (その他)
    --ytmls-z-shell         the Mac-like screen's sidebar and toolbar (apple-shell.css)
    --ytmls-z-shell-panel   its right-hand panels (lyrics, Up Next) over the page
-   --ytmls-z-line-actions  the buttons on the lyrics line under the pointer (on body, so above
-                           the Mac-like screen's layers too)
    --ytmls-z-fullscreen    the fullscreen lyrics
    --ytmls-z-fullscreen-tip  labels shown over the fullscreen lyrics (time, volume)
    --ytmls-z-drag          the glass drop while a segmented control is dragged
@@ -25,7 +23,6 @@
   --ytmls-z-menu: 30;
   --ytmls-z-shell: 60;
   --ytmls-z-shell-panel: 61;
-  --ytmls-z-line-actions: 70;
   --ytmls-z-fullscreen: 2147483640;
   --ytmls-z-fullscreen-tip: 2147483641;
   --ytmls-z-drag: 2147483600;
