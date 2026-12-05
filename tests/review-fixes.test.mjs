@@ -257,3 +257,11 @@ test('Better Lyrics old door: 403 is shown as reachable in the test, and not ask
   assert.match(check, /probe\.authOk && \(response\.status === 401 \|\| response\.status === 403\)\) return \{state: 'auth'\}/);
   assert.match(read('src/content/providers.js'), /betterLyricsLegacyBlockedUntil = Date\.now\(\) \+ 6 \* 3600 \* 1000/);
 });
+
+test('candidate button turns its badge red when the search ended with no lyrics', () => {
+  const panel = read('src/content/lyrics-panel.js');
+  assert.match(panel, /const none = count === 0 && !STATE\.isSearching && !STATE\.hasLyricsResult/);
+  assert.match(panel, /'data-state', none \? "none"/);
+  assert.match(panel, /candidateButtonEl\) updateLyricsToolsUi\(\);/);
+  assert.match(read('extension/liquid-glass.css'), /\[data-state="none"\] \.ytmls-count[\s\S]*?background: #ff453a/);
+});

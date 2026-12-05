@@ -222,6 +222,12 @@ ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls
 }
 :root[data-ytmls-theme="light"] #ytmls-tools .ytmls-count { background: rgb(0 0 0 / .08); box-shadow: none; }
 #ytmls-tools > .ytmls-tool-button:disabled .ytmls-count { opacity: .7; }
+/* No lyrics found for this song: a red badge (searching stays grey). */
+#ytmls-tools > .ytmls-tool-button[data-state="none"] .ytmls-count,
+:root[data-ytmls-theme="light"] #ytmls-tools > .ytmls-tool-button[data-state="none"] .ytmls-count {
+  background: #ff453a; color: #fff; box-shadow: inset 0 .5px 0 rgb(255 255 255 / .35); opacity: 1;
+}
+:root[data-ytmls-theme="light"] #ytmls-tools > .ytmls-tool-button[data-state="none"] .ytmls-count { background: #e5372d; }
 
 /* Hover swells the pill and lifts its light; pressing squeezes it. */
 :is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close)):not(:disabled):is(:hover, :focus-visible) {

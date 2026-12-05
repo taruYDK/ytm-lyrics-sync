@@ -89,7 +89,11 @@
         candidateButtonEl.setAttribute("aria-label", `歌詞候補 ${count}件`);
       }
       setIfChanged(candidateButtonEl, 'disabled', count === 0);
-      setAttrIfChanged(candidateButtonEl, 'aria-description', count ? "取得した同期歌詞から選択" : "候補を検索中です");
+      // No candidate after the search ended: the badge turns red, so "no lyrics" shows at a glance
+      // (while searching it stays grey).
+      const none = count === 0 && !STATE.isSearching && !STATE.hasLyricsResult && !!STATE.lastTrackKey;
+      setAttrIfChanged(candidateButtonEl, 'data-state', none ? "none" : (count === 0 ? "searching" : "found"));
+      setAttrIfChanged(candidateButtonEl, 'aria-description', count ? "取得した同期歌詞から選択" : (none ? "歌詞が見つかりませんでした" : "候補を検索中です"));
     }
     if (editLyricsButtonEl) {
       setIfChanged(editLyricsButtonEl, 'disabled', !STATE.hasLyricsResult || !Array.isArray(STATE.lines) || !STATE.lines.length);
@@ -1666,6 +1670,7 @@
     }
     STATE.statusText = text;
     if (statusEl) statusEl.textContent = text;
+    if (typeof candidateButtonEl !== "undefined" && candidateButtonEl) updateLyricsToolsUi();
     updatePlayerBarHealth();
     updateDiagnosticsSummary();
   }
