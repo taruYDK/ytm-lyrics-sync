@@ -380,3 +380,7 @@ test('the extension keeps the volume itself and puts it back once after a reload
   // A volume change during a fade keeps its new saved copy.
   assert.match(read('extension/player-bridge.js'), /if \(volumeSaveCount !== saveMark\) return;/);
 });
+
+test('the moving background is equally light on every page (no jump when the Now Playing page opens)', () => {
+  assert.match(read('src/apple-shell/ambient.js'), /function ambientVeil\(\) \{\s*return \.28;\s*\}/);
+});

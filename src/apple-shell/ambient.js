@@ -99,10 +99,11 @@
     ctx.fillRect(0, 0, width, height);
     layer.ambientVeilDrawn = veil;
   }
-  // The window's background is a little darker on the other pages (lists stay readable); with the
-  // Now Playing page open it is as light as the fullscreen lyrics' (the user liked that one better).
-  function ambientVeil(layer) {
-    return layer.parentElement === document.body && !root.classList.contains('ytmls-am-page-open') ? .4 : .28;
+  // The same everywhere: as light as with the Now Playing page open and in the fullscreen lyrics (the
+  // user liked that one better). The other pages used to be darker (.4), and the window brightened
+  // with a jump each time the Now Playing page opened.
+  function ambientVeil() {
+    return .28;
   }
   // The cover itself, blurred and darkened, under the drifting shapes (the fullscreen lyrics have
   // the same under their shapes, .ytmls-full-backdrop), so the colour reaches the gaps between them.
