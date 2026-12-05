@@ -393,3 +393,15 @@ test('the no-blur-while-moving rule is keyed to the Now Playing page, not to <ht
   assert.match(layout, /page\?\.classList\.add\('ytmls-am-moving'\)/);
   assert.match(layout, /globalThis\.ytmlsPageMotionDiagnostics = \(\) => pageMotionReport;/);
 });
+
+test('final review fixes: transient layout miss, volume slider match, extension off, held pointer, listening flush', () => {
+  const layout = read('src/apple-shell/page-layout.js');
+  assert.match(layout, /if \(!layout\) \{ root\.classList\.remove\('ytmls-am'\); return; \}/);
+  const controls = read('src/apple-shell/controls.js');
+  assert.match(controls, /const YTM_VOLUME_SLIDER = 'ytmusic-player-bar :is\(#volume-slider, #expand-volume-slider\)';/);
+  assert.doesNotMatch(controls, /\[id\*="volume" i\], tp-yt-paper-slider/);
+  assert.match(controls, /if \(!extensionEnabled\) return;\s*restoreVolumeOnce\(payload\);/);
+  const auto = read('src/content/auto-open.js');
+  assert.match(auto, /event\.pointerType === 'mouse' && event\.buttons === 0 && !STATE\.pointerNativeDrag\) STATE\.pointerHeldAt = 0;/);
+  assert.match(read('src/content/listening-history.js'), /\} catch \(_\) \{ mergeListeningBack\(pending\); resolve\(\); \}/);
+});

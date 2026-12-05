@@ -177,7 +177,10 @@
   function refreshMeasured() {
     if (!active()) { giveBackPage(true); return; }
     const layout = measure();
-    if (!layout) { giveBackPage(false); return; }
+    // YouTube Music's bar missing for a moment (it is drawn again while pages change): only the class
+    // goes, as before; the open queue panel and the moving background stay (a failed build below
+    // gives the whole page back).
+    if (!layout) { root.classList.remove('ytmls-am'); return; }
     // While YouTube Music switches its side menu, for a moment neither the wide nor the narrow one
     // is there: keep the last width until the gap has lasted a while (no flash of a missing sidebar).
     const now = performance.now();

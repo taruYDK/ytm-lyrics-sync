@@ -1421,6 +1421,12 @@ function perfProbeFramesText() {
   function bindAutoLyricsIdleInteractionWatch() {
     for (const type of ['pointerdown', 'dragstart', 'pointerup', 'dragend', 'drop']) document.addEventListener(type, notePointerHeld, true);
     window.addEventListener('blur', () => { STATE.pointerHeldAt = 0; });
+    // A press whose pointerup never reached the page (a scrollbar, a native control): the first
+    // move with no button down, or the mouseup, ends it.
+    document.addEventListener('mouseup', event => { if (event.isTrusted && !STATE.pointerNativeDrag) STATE.pointerHeldAt = 0; }, true);
+    document.addEventListener('pointermove', event => {
+      if (STATE.pointerHeldAt && event.isTrusted && event.pointerType === 'mouse' && event.buttons === 0 && !STATE.pointerNativeDrag) STATE.pointerHeldAt = 0;
+    }, { capture: true, passive: true });
     // A touch that turned into a scroll ends with pointercancel and no pointerup: let go after a
     // moment, unless it became a native drag (which ends with dragend).
     document.addEventListener('pointercancel', event => {
@@ -11802,7 +11808,7 @@ function flushListening() {
     const stored = mergeListening(data[LISTENING_KEY], pending);
     chrome.storage.local.set({[LISTENING_KEY]: stored}, () => { if (chrome.runtime.lastError) mergeListeningBack(pending); resolve(); });
    });
-  } catch (_) { resolve(); }
+  } catch (_) { mergeListeningBack(pending); resolve(); }
  });
 }
 function mergeListeningBack(pending) {

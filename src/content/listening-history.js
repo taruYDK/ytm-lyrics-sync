@@ -76,7 +76,7 @@ function flushListening() {
     const stored = mergeListening(data[LISTENING_KEY], pending);
     chrome.storage.local.set({[LISTENING_KEY]: stored}, () => { if (chrome.runtime.lastError) mergeListeningBack(pending); resolve(); });
    });
-  } catch (_) { resolve(); }
+  } catch (_) { mergeListeningBack(pending); resolve(); }
  });
 }
 function mergeListeningBack(pending) {

@@ -21,6 +21,8 @@
     lastSnapshot.state = Number(payload.playerState);
     lastSnapshot.rate = Number(payload.playbackRate) > 0 ? Number(payload.playbackRate) : 1;
     if (Number(payload.playerState) === 1 && !volumePlayStartedAt) volumePlayStartedAt = performance.now();
+    // The extension switched off: YouTube Music keeps its own volume (nothing put back or saved).
+    if (!extensionEnabled) return;
     restoreVolumeOnce(payload);
     if (performance.now() < volumeState.holdUntil) return;
     if (Number.isFinite(payload.volume)) volumeState.volume = payload.volume;
@@ -51,9 +53,12 @@
     if (now - volumeRestoredAt > 10 * 60 * 1000) return false; // never for ever
     return !volumePlayStartedAt || now - volumePlayStartedAt < 4000;
   }
-  document.addEventListener('pointerdown', event => {
-    if (event.isTrusted && event.target instanceof Element && event.target.closest('ytmusic-player-bar :is(#volume-slider, #expand-volume-slider, [id*="volume" i], tp-yt-paper-slider)')) volumeTouchedByUser = true;
-  }, true);
+  // Only YouTube Music's volume sliders (not its progress bar, also a tp-yt-paper-slider), by pointer,
+  // keys or wheel.
+  const YTM_VOLUME_SLIDER = 'ytmusic-player-bar :is(#volume-slider, #expand-volume-slider)';
+  for (const type of ['pointerdown', 'keydown', 'wheel']) document.addEventListener(type, event => {
+    if (event.isTrusted && event.target instanceof Element && event.target.closest(YTM_VOLUME_SLIDER)) volumeTouchedByUser = true;
+  }, {capture: true, passive: true});
   globalThis.ytmlsVolumeDiagnostics = () => `now ${volumeState.volume}${volumeState.muted ? ' muted' : ''}, saved ${volumeLastSaved || 'none'}` +
     `, restored ${volumeRestored ? `${volumeRestored.volume}` : 'no'}, hold ${volumeGuardActive() ? 'on' : 'off'}, resent ${volumeGuardSends}` +
     `, touched ${volumeTouchedByUser ? 'yes' : 'no'}, played ${volumePlayStartedAt ? 'yes' : 'no'}`;
