@@ -11824,7 +11824,7 @@ function ensureMenuQuickRow() {
   quickMenuButton(row, 'mini', '小窓', 'pip', () => menu.querySelector('#ytmls-mini-player')?.click());
   quickMenuButton(row, 'fullscreen', '全画面', 'expand', () => closeMenuThen(openPracticeFullscreen));
   quickMenuButton(row, 'search', '検索', 'search', () => closeMenuThen(() => togglePhraseSearch()));
-  quickMenuButton(row, 'loop', 'ループ', 'repeat', () => menu.querySelector('#ytmls-line-loop')?.click());
+  quickMenuButton(row, 'loop', '1行リピート', 'repeat', () => menu.querySelector('#ytmls-line-loop')?.click());
   menu.prepend(row);
  }
  // The rows these stand for: hidden further down (a class, so their own code can still use hidden).

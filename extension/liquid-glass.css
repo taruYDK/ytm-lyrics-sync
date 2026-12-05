@@ -798,8 +798,8 @@ html #ytmls-more .ytmls-menu-group > .ytmls-tool-button[hidden] { display: none 
 /* ---------- その他: the quick row at the top (quick-actions.js) ---------- */
 #ytmls-more .ytmls-quick-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 4px; padding: 2px 0 6px; margin-bottom: 6px; border-bottom: 1px solid rgb(var(--lg-ink) / .1); }
 #ytmls-more .ytmls-quick-button {
-  display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 9px 4px 7px; border: 0; border-radius: 14px;
-  background: rgb(var(--lg-ink) / .07); color: rgb(var(--lg-ink) / .94); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 9px 2px 7px; border: 0; border-radius: 14px;
+  background: rgb(var(--lg-ink) / .07); color: rgb(var(--lg-ink) / .94); font: inherit; font-size: 11px; font-weight: 600; letter-spacing: -.01em; cursor: pointer;
   transition: background-color .14s ease, transform .3s var(--lg-spring);
 }
 #ytmls-more .ytmls-quick-button[hidden] { display: none !important; }
@@ -807,7 +807,8 @@ html #ytmls-more .ytmls-menu-group > .ytmls-tool-button[hidden] { display: none 
   content: ""; width: 20px; height: 20px; background: currentColor; opacity: .92;
   -webkit-mask: var(--lg-icon) center / contain no-repeat; mask: var(--lg-icon) center / contain no-repeat;
 }
-#ytmls-more .ytmls-quick-button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* One line when it fits; on a narrower menu the label wraps instead of being cut (「1行リピート」). */
+#ytmls-more .ytmls-quick-button span { max-width: 100%; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
 #ytmls-more .ytmls-quick-button:not(:disabled):is(:hover, :focus-visible) { background: rgb(var(--lg-ink) / .14); }
 #ytmls-more .ytmls-quick-button:not(:disabled):active { transform: scale(.95); }
 #ytmls-more .ytmls-quick-button:disabled { opacity: .38; cursor: default; }
