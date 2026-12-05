@@ -211,6 +211,7 @@
           player.setVolume(value);
           if (value > 0 && player.isMuted()) player.unMute();
         }
+        rememberVolumeSetting(player);
       } catch (_) {}
       publish(true);
       return;
@@ -244,6 +245,48 @@
       if (typeof player.seekTo === 'function') player.seekTo(Math.max(0, requestedTime), true);
     } catch (_) {}
   }, false);
+
+  // player.setVolume changes the sound but YouTube Music does not save it: only its own volume slider
+  // does, so after a reload the volume set from this extension's slider went back to the old one.
+  // YouTube Music's own (hidden) slider is moved to the same value, and the saved copy that a reload
+  // reads (yt-player-volume, the same format YouTube Music writes) is updated too.
+  let volumeSaveTimer = 0;
+  function rememberVolumeSetting(player) {
+    clearTimeout(volumeSaveTimer);
+    // A moment later: after YouTube Music's own handlers, and once per drag rather than per step.
+    volumeSaveTimer = setTimeout(() => {
+      const volume = readNumber(() => player.getVolume());
+      if (volume === null) return;
+      let muted = false;
+      try { muted = !!player.isMuted(); } catch (_) {}
+      try {
+        const slider = document.querySelector('ytmusic-player-bar #volume-slider');
+        if (slider && 'value' in slider && Number(slider.value) !== volume) {
+          slider.value = volume;
+          slider.dispatchEvent(new CustomEvent('change', {bubbles: true, composed: true}));
+        }
+      } catch (_) {}
+      writeVolumeStore(Math.round(volume), muted);
+    }, 250);
+  }
+  function writeVolumeStore(volume, muted) {
+    const now = Date.now();
+    for (const [area, persistent] of [[window.localStorage, true], [window.sessionStorage, false]]) {
+      try {
+        let entry = null;
+        try { entry = JSON.parse(area.getItem('yt-player-volume') || 'null'); } catch (_) {}
+        let data = {};
+        try { data = entry && typeof entry.data === 'string' ? JSON.parse(entry.data) || {} : {}; } catch (_) {}
+        data.volume = volume;
+        data.muted = muted;
+        const next = entry && typeof entry === 'object' ? entry : {};
+        next.data = JSON.stringify(data);
+        next.creation = now;
+        if (persistent || 'expiration' in next) next.expiration = now + 30 * 24 * 3600 * 1000;
+        area.setItem('yt-player-volume', JSON.stringify(next));
+      } catch (_) {}
+    }
+  }
 
   // Pausing: the sound goes down first (the media element's own volume, put back once paused). Off
   // with fade-config. A press (Space, the button) fades only briefly, so the song and the lyrics stop

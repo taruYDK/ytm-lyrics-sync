@@ -333,3 +333,28 @@ test('pausing with a fade puts YouTube Music volume setting and its saved copy b
   assert.equal(setting, 80);
   assert.equal(local.getItem('yt-player-volume'), '{"data":"{\\"volume\\":80,\\"muted\\":false}"}');
 });
+
+test('a volume set from the extension is saved where YouTube Music reads it after a reload', () => {
+  const src = read('extension/player-bridge.js');
+  assert.match(src, /player\.setVolume\(value\);[\s\S]*?rememberVolumeSetting\(player\);/);
+  const start = src.indexOf('  let volumeSaveTimer = 0;');
+  const end = src.indexOf('  // Pausing: the sound goes down first', start);
+  const storage = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
+  const local = storage(), session = storage();
+  local.setItem('yt-player-volume', JSON.stringify({ data: JSON.stringify({ volume: 16, muted: false }), expiration: 1, creation: 1 }));
+  const slider = { value: 16, events: [], dispatchEvent(e) { this.events.push(e.type); } };
+  const timers = [];
+  const ctx = { window: { localStorage: local, sessionStorage: session }, document: { querySelector: () => slider },
+    CustomEvent: class { constructor(type) { this.type = type; } }, Date, JSON, Math,
+    setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout: () => { timers.length = 0; },
+    readNumber: fn => { try { const v = Number(fn()); return Number.isFinite(v) ? v : null; } catch (_) { return null; } } };
+  vm.createContext(ctx);
+  vm.runInContext(src.slice(start, end) + '\nthis.rememberVolumeSetting = rememberVolumeSetting;', ctx);
+  ctx.rememberVolumeSetting({ getVolume: () => 6, isMuted: () => false });
+  timers.shift()();
+  assert.equal(JSON.parse(JSON.parse(local.getItem('yt-player-volume')).data).volume, 6);
+  assert.ok(JSON.parse(local.getItem('yt-player-volume')).expiration > Date.now());
+  assert.equal(JSON.parse(JSON.parse(session.getItem('yt-player-volume')).data).volume, 6);
+  assert.equal(slider.value, 6);
+  assert.deepEqual(slider.events, ['change']);
+});
