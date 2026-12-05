@@ -69,9 +69,9 @@
     const controls = document.createElement('div');
     controls.className = 'ytmls-am-capsule ytmls-am-controls';
     controls.append(
-      // The toolbar's shuffle is YouTube Music's own (reorders the queue); the fullscreen lyrics'
-      // one is the extension's on / off (transport.shuffle).
-      button('shuffle', 'シャッフル', 'shuffle', transport.ytmShuffle),
+      // The extension's shuffle on / off (the same as the fullscreen lyrics'): the songs after the
+      // one playing come at random. (YouTube Music's own button did not make the next song random.)
+      button('shuffle', 'シャッフル', 'shuffle', transport.shuffle),
       button('prev', '前へ', 'prev', transport.prev),
       button('play', '再生', 'play', transport.play),
       button('next', '次へ', 'next', transport.next),

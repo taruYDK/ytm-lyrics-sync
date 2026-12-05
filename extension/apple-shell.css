@@ -1485,3 +1485,11 @@ html.music-glass.ytmls-am.ytmls-am-paused ytmusic-player:not([video-mode]) #song
 html:not(.ytmls-lyrics-motion-lightweight):not(.ytmls-extra-motion-disabled) #ytmls-side-lyrics .ytmls-side-line.has-words .ytmls-word { position: relative; top: 0; transition: top 450ms cubic-bezier(.2, .8, .3, 1); }
 html:not(.ytmls-lyrics-motion-lightweight):not(.ytmls-extra-motion-disabled) #ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word:is(.is-now, .is-sung) { top: -.06em; }
 @media (prefers-reduced-motion: reduce) { #ytmls-side-lyrics .ytmls-word { top: 0 !important; transition: none !important; } }
+
+/* Shuffle on (the extension's): the song it plays next is marked in the queue list, which keeps
+   its order (controls.js, markShuffleNext). */
+ytmusic-player-queue-item.ytmls-shuffle-next { box-shadow: inset 0 0 0 1px rgb(250 45 72 / .55) !important; border-radius: 10px; }
+ytmusic-player-queue-item.ytmls-shuffle-next .song-title::after {
+  content: "シャッフルで次に再生"; margin-left: 8px; padding: 1px 7px; border-radius: 999px; vertical-align: 1px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0; color: #fff; background: rgb(250 45 72 / .85);
+}
