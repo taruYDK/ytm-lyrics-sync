@@ -458,7 +458,9 @@
   // The order kept up to date with the queue: the song playing leaves it, songs gone from the queue
   // leave it, songs added to the queue join it at random places.
   function updateShuffleOrder(items) {
-    const ids = items.map((item, index) => queueSongId(item, index));
+    // The same song twice in the queue: told apart by which time it appears (#2, #3 …).
+    const seen = new Map();
+    const ids = items.map((item, index) => { const id = queueSongId(item, index); const n = (seen.get(id) || 0) + 1; seen.set(id, n); return n > 1 ? `${id}\n#${n}` : id; });
     const current = items.findIndex(item => item.hasAttribute('selected'));
     const currentId = current >= 0 ? ids[current] : '';
     const after = new Set(ids.filter((id, index) => index > current));
@@ -509,10 +511,16 @@
   }
   // A song about to end on its own: the next one in the shuffled order starts instead of the next in
   // YouTube Music's order (just before the end, so that one never starts). Not with repeat-one.
+  let shuffleTimeBefore = NaN; // the position one snapshot earlier (to tell playing on from a seek)
   function shuffleAtSongEnd() {
+    const before = shuffleTimeBefore;
+    shuffleTimeBefore = lastSnapshot.time;
     if (!shuffleMode || lastSnapshot.state !== 1 || !lastSnapshot.videoId || shuffleJumpedFor === lastSnapshot.videoId) return;
     if (!Number.isFinite(lastSnapshot.duration) || lastSnapshot.duration < 5 || !Number.isFinite(lastSnapshot.time)) return;
     if (lastSnapshot.time < lastSnapshot.duration - 0.7) return;
+    // Only when the song played into its last moment: a seek to the very end (to hear the ending
+    // again) does not start the next song; the song then ends and YouTube Music's next plays.
+    if (!(before >= lastSnapshot.duration - 1.5 && before <= lastSnapshot.time)) return;
     if (repeatMode() === 'one') return;
     shuffleJumpedFor = lastSnapshot.videoId;
     playNextShuffled();
@@ -1878,7 +1886,8 @@
     const fallback = () => {
       pressHeaderPlay(nativePlay);
       // YouTube Music's own shuffle button: reorders the album just started.
-      setTimeout(() => { if (!ytmShuffleOn()) press(barButton('.shuffle')); }, 1400);
+      // Not when the extension's own shuffle is on (both at once would fight over the order).
+      setTimeout(() => { if (!shuffleMode && !ytmShuffleOn()) press(barButton('.shuffle')); }, 1400);
     };
     if (!menuButton) { fallback(); return; }
     menuButton.click();

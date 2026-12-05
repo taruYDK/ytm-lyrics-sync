@@ -42,7 +42,8 @@
     const fallback = () => {
       pressHeaderPlay(nativePlay);
       // YouTube Music's own shuffle button: reorders the album just started.
-      setTimeout(() => { if (!ytmShuffleOn()) press(barButton('.shuffle')); }, 1400);
+      // Not when the extension's own shuffle is on (both at once would fight over the order).
+      setTimeout(() => { if (!shuffleMode && !ytmShuffleOn()) press(barButton('.shuffle')); }, 1400);
     };
     if (!menuButton) { fallback(); return; }
     menuButton.click();
