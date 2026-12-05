@@ -203,7 +203,14 @@
       if (event.type === 'pointercancel' || event.pointerType === 'touch' || !ui.progress.matches(':hover')) progressTip(event, 600);
     };
     ui.progress.addEventListener('pointerup', finish);
-    ui.progress.addEventListener('pointercancel', finish);
+    // Cancelled (the browser took the pointer over): the scrub is dropped, no seek.
+    ui.progress.addEventListener('pointercancel', event => {
+      if (!seeking) return;
+      seeking = false;
+      ui.progress.classList.remove('is-seeking');
+      updateProgress();
+      progressTip(event, 600);
+    });
   }
 
   // Open the Now Playing page and, if asked, one of its tabs (lyrics / up next).

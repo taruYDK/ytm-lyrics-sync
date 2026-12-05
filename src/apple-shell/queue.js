@@ -169,7 +169,17 @@
       if (info.current) duration.innerHTML = '<span class="ytmls-queue-bars" aria-hidden="true"><i></i><i></i><i></i></span>';
       row.append(art, textBox, duration);
       row.setAttribute('aria-label', [info.title, info.byline].filter(Boolean).join(' — '));
-      row.addEventListener('click', () => playQueueItem(item));
+      // YouTube Music may have drawn its queue again with the same songs: then the row at the same
+      // place (same title) is looked up again (the old one is no longer on the page).
+      row.addEventListener('click', () => {
+        let target = item;
+        if (!target.isConnected) {
+          const fresh = queueItems();
+          target = (fresh[index] && queueItemInfo(fresh[index], index).title === info.title ? fresh[index] : null)
+            || fresh.find((other, i) => queueItemInfo(other, i).title === info.title) || item;
+        }
+        playQueueItem(target);
+      });
       list.append(row);
     });
     // The 次に再生 head (with 自動再生) even when nothing follows the playing song.

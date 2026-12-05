@@ -253,18 +253,27 @@
   // The saved copy that a reload reads (yt-player-volume, the same format YouTube Music writes) is
   // updated. YouTube Music's own (hidden) slider is not touched: moving it (an earlier try) made the
   // volume drop by itself.
-  let volumeSaveTimer = 0, volumeSaveCount = 0;
+  let volumeSaveTimer = 0, volumeSaveCount = 0, volumeSavePending = null;
   function rememberVolumeSetting(player) {
     clearTimeout(volumeSaveTimer);
     volumeSaveCount++;
     // A moment later: after YouTube Music's own handlers, and once per drag rather than per step.
-    volumeSaveTimer = setTimeout(() => {
+    volumeSavePending = () => {
+      volumeSaveTimer = 0; volumeSavePending = null;
       const volume = readNumber(() => player.getVolume());
       if (volume === null) return;
       let muted = false;
       try { muted = !!player.isMuted(); } catch (_) {}
       writeVolumeStore(Math.round(volume), muted);
-    }, 250);
+    };
+    volumeSaveTimer = setTimeout(() => volumeSavePending?.(), 250);
+  }
+  // A save still waiting is written now (a fade about to start notes the saved copy first, and
+  // must note the new one, not the one before the change).
+  function flushVolumeSave() {
+    if (!volumeSavePending) return;
+    clearTimeout(volumeSaveTimer);
+    volumeSavePending();
   }
   function writeVolumeStore(volume, muted) {
     const now = Date.now();
@@ -313,6 +322,7 @@
     try { media = player.querySelector('video.html5-main-video') || player.querySelector('video'); } catch (_) {}
     if (!media || media.muted || !(media.volume > 0)) { player.pauseVideo(); return; }
     const start = media.volume, began = performance.now();
+    flushVolumeSave();
     const setting = readNumber(() => player.getVolume());
     let mutedSetting = null;
     try { mutedSetting = !!player.isMuted(); } catch (_) {}
@@ -323,9 +333,13 @@
       if (done) return; done = true; clearTimeout(handle); fading = null;
       try { window.removeEventListener('pagehide', onLeave, true); } catch (_) {}
       try { if (pause) player.pauseVideo(); } catch (_) {}
+      // The volume or mute was changed during the fade: that change stays (nothing below is put
+      // back), and the media element takes the new volume from the player instead of the old one.
+      if (volumeSaveCount !== saveMark) {
+        try { const now = readNumber(() => player.getVolume()); if (now !== null) player.setVolume(now); else media.volume = start; } catch (_) {}
+        return;
+      }
       try { media.volume = start; } catch (_) {}
-      // The volume or mute was changed during the fade: that change stays (nothing below is put back).
-      if (volumeSaveCount !== saveMark) return;
       // The setting as it was: through the player (it applies the loudness adjustment again), then
       // the saved copy, so a reload starts at the same volume.
       try { if (setting !== null && Math.abs(readNumber(() => player.getVolume()) - setting) >= 1) player.setVolume(setting); } catch (_) {}

@@ -381,6 +381,7 @@ function readingTokensToRomaji(tokens) {
   let exportLyricsButtonEl = null;
   let candidateSaveBusy = false;
   let candidatePointerDown = false; // a press inside the candidate list is in progress
+  let candidatePointerDownAt = 0;
   let candidateRefreshPending = false;
   let lyricsToolsPaneEl = null;
   let lyricsToolsPaneMode = "";
@@ -1996,8 +1997,13 @@ function perfProbeFramesText() {
     candidateRefreshPending = false;
     if (!lyricsToolsPaneEl || lyricsToolsPaneEl.hidden || lyricsToolsPaneMode !== "candidates" || candidateSaveBusy) return;
     if (lyricsToolsPaneEl.dataset.morphing === "closing") return;
+    // A press longer than 5 seconds is taken as one whose release was missed (let go outside the
+    // window, with no move or focus change since): the list updates again.
+    if (candidatePointerDown && performance.now() - candidatePointerDownAt > 5000) candidatePointerDown = false;
     if (candidatePointerDown) {
       candidateRefreshPending = true;
+      // Tried again once that time is up, even if nothing else asks for it.
+      setTimeout(() => { if (candidateRefreshPending) refreshCandidatePane(); }, Math.max(0, 5050 - (performance.now() - candidatePointerDownAt)));
       return;
     }
     // Keep keyboard focus on the same control of the same candidate across the rebuild.
@@ -3240,7 +3246,7 @@ function perfProbeFramesText() {
       if (typeof glassMorph === "function") glassMorph(lyricsToolsPaneEl, toolPaneAnchor?.isConnected ? toolPaneAnchor : candidateButtonEl);
     }).observe(lyricsToolsPaneEl, { attributes: true, attributeFilter: ["hidden"] });
     // Rebuilding the candidate list under a press would swallow the click: wait until it ends.
-    lyricsToolsPaneEl.addEventListener("pointerdown", () => { candidatePointerDown = true; });
+    lyricsToolsPaneEl.addEventListener("pointerdown", () => { candidatePointerDown = true; candidatePointerDownAt = performance.now(); });
     const endCandidatePress = () => {
       if (!candidatePointerDown) return;
       candidatePointerDown = false;

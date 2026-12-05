@@ -57,7 +57,13 @@
     let fallback = null;
     for (const tab of tabs) {
       let result = null;
-      try { result = await chrome.tabs.sendMessage(tab.id, {type: 'YTMLS_TEST_YTM'}); } catch (_) { continue; }
+      // At most 15 seconds per tab: a tab that never answers must not hold the test (and its button).
+      try {
+        let timer = 0;
+        result = await Promise.race([chrome.tabs.sendMessage(tab.id, {type: 'YTMLS_TEST_YTM'}),
+          new Promise(resolve => { timer = setTimeout(() => resolve({state: 'error', timedOut: true}), 15000); })]).finally(() => clearTimeout(timer));
+      } catch (_) { continue; }
+      if (result?.timedOut) { fallback = fallback || result; continue; }
       if (!result) continue;
       if (result.state !== 'nosong') return {...result, ms: Math.round(performance.now() - started), currentSong: true};
       fallback = fallback || result;

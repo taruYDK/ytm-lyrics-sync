@@ -140,7 +140,8 @@ test('refreshing the candidate list keeps focus on the same candidate and waits 
  const make=(id,cls)=>{const el={id,cls,classList:{contains:n=>n===cls},closest:()=>row,focus(){c.document.activeElement=el;}};const row={dataset:{candidateId:id},querySelector:s=>s==='.'+cls?el:null};el.row=row;return el;};
  let rows=[],renders=0;
  const pane={hidden:false,dataset:{},scrollTop:40,contains:el=>rows.includes(el),querySelectorAll:()=>rows.map(e=>e.row)};
- const c=vm.createContext({lyricsToolsPaneEl:pane,lyricsToolsPaneMode:'candidates',candidateSaveBusy:false,candidatePointerDown:false,candidateRefreshPending:false,
+ const c=vm.createContext({lyricsToolsPaneEl:pane,lyricsToolsPaneMode:'candidates',candidateSaveBusy:false,candidatePointerDown:false,candidatePointerDownAt:0,candidateRefreshPending:false,
+  performance:{now:()=>1000},setTimeout:()=>0,
   document:{activeElement:null},updateLyricsToolsUi(){},
   renderCandidatePane(){renders++;rows=['a','b'].map(id=>make(id,'ytmls-candidate-pin'));pane.scrollTop=0;c.lyricsToolsPaneMode='candidates';}});
  vm.runInContext(extractFunction(read('src/content/lyrics-panel.js'),'refreshCandidatePane'),c);
@@ -153,7 +154,7 @@ test('refreshing the candidate list keeps focus on the same candidate and waits 
  vm.runInContext('candidatePointerDown=true',c);const before=renders;c.refreshCandidatePane();
  assert.equal(renders,before,'no rebuild under a press');assert.equal(vm.runInContext('candidateRefreshPending',c),true);
  const panel=read('src/content/lyrics-panel.js');
- assert.match(panel,/addEventListener\("pointerdown", \(\) => \{ candidatePointerDown = true; \}\)/);
+ assert.match(panel,/addEventListener\("pointerdown", \(\) => \{ candidatePointerDown = true; candidatePointerDownAt = performance\.now\(\); \}\)/);
  assert.match(panel,/if \(candidateRefreshPending\) setTimeout\(refreshCandidatePane, 0\);/);
 });
 
