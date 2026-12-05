@@ -284,6 +284,7 @@
       songChange = {at: performance.now(), prevDuration: lastSnapshot.duration, prevTime: lastSnapshot.time,
         prevAt: lastSnapshot.at, prevRate: lastSnapshot.rate, prevPlaying: lastSnapshot.state === 1};
     }
+    if (id && id !== lastSongId) shuffleJumpedFor = ''; // a song played again later can end into the next one
     if (id) lastSongId = id;
     lastSnapshot.videoId = id;
     lastSnapshot.at = performance.now();
@@ -292,9 +293,13 @@
     lastSnapshot.state = Number(payload.playerState);
     lastSnapshot.rate = Number(payload.playbackRate) > 0 ? Number(payload.playbackRate) : 1;
     try {
-      shuffleAtSongEnd();
-      // About once a second: the shuffled order follows the queue (songs played, added, removed).
-      if (performance.now() - shuffleShownAt > 1000 && (shuffleMode || root.classList.contains('ytmls-shuffle-on'))) showShuffleOrder();
+      // The extension switched off: no shuffling (and the list shows YouTube Music's order).
+      if (!extensionEnabled) { if (root.classList.contains('ytmls-shuffle-on')) clearShuffleOrder(); }
+      else {
+        shuffleAtSongEnd();
+        // About once a second: the shuffled order follows the queue (songs played, added, removed).
+        if (performance.now() - shuffleShownAt > 1000 && (shuffleMode || root.classList.contains('ytmls-shuffle-on'))) showShuffleOrder();
+      }
     } catch (_) {}
     if (Number(payload.playerState) === 1 && !volumePlayStartedAt) volumePlayStartedAt = performance.now();
     // The extension switched off: YouTube Music keeps its own volume (nothing put back or saved).
@@ -445,11 +450,28 @@
   let shuffleOrder = [];      // song ids (title + artist) still to come, in the shuffled order
   let shuffleJumpedFor = '';  // the song whose end already started the next one
   let shuffleShownAt = 0;
+  let shuffleToggledHere = false;
+  // The song just started by shuffle, for a few seconds: YouTube Music may not have marked it as
+  // playing yet, and it must not be put back into the order as "still to come".
+  let shuffleJustPlayed = []; // [{id, until}]
+  function clearShuffleOrder() {
+    root.classList.remove('ytmls-shuffle-on');
+    for (const item of document.querySelectorAll('ytmusic-player-queue-item')) if (item.style.order) item.style.removeProperty('order');
+  }
   try {
-    chrome.storage.local.get({[SHUFFLE_MODE_KEY]: false}, data => { if (!chrome.runtime?.lastError) { shuffleMode = data?.[SHUFFLE_MODE_KEY] === true; shuffleOrder = []; showShuffleOrder(); syncShuffleRepeat(); } });
+    // (Pressed before the saved value arrived: the press wins.)
+    chrome.storage.local.get({[SHUFFLE_MODE_KEY]: false}, data => { if (!chrome.runtime?.lastError && !shuffleToggledHere) { shuffleMode = data?.[SHUFFLE_MODE_KEY] === true; shuffleOrder = []; showShuffleOrder(); syncShuffleRepeat(); } });
     chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes[SHUFFLE_MODE_KEY]) { shuffleMode = changes[SHUFFLE_MODE_KEY].newValue === true; shuffleOrder = []; showShuffleOrder(); syncShuffleRepeat(); } });
   } catch (_) {}
   const queueSongId = (item, index) => { const info = queueItemInfo(item, index); return `${info.title}\n${info.byline}`; };
+  // The playing row: the one marked selected whose title is the song playing (YouTube Music can
+  // mark more than one, e.g. with automix), else the first marked.
+  function shuffleCurrentIndex(items) {
+    const marked = items.map((item, index) => index).filter(index => items[index].hasAttribute('selected'));
+    if (marked.length < 2) return marked[0] ?? -1;
+    const playing = String(playerBar()?.querySelector('.title')?.textContent || '').trim();
+    return marked.find(index => queueItemInfo(items[index], index).title === playing) ?? marked[0];
+  }
   function shuffled(list) {
     const out = [...list];
     for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
@@ -461,9 +483,11 @@
     // The same song twice in the queue: told apart by which time it appears (#2, #3 …).
     const seen = new Map();
     const ids = items.map((item, index) => { const id = queueSongId(item, index); const n = (seen.get(id) || 0) + 1; seen.set(id, n); return n > 1 ? `${id}\n#${n}` : id; });
-    const current = items.findIndex(item => item.hasAttribute('selected'));
+    const current = shuffleCurrentIndex(items);
     const currentId = current >= 0 ? ids[current] : '';
-    const after = new Set(ids.filter((id, index) => index > current));
+    shuffleJustPlayed = shuffleJustPlayed.filter(entry => performance.now() < entry.until);
+    const just = new Set(shuffleJustPlayed.map(entry => entry.id));
+    const after = new Set(ids.filter((id, index) => index > current && !just.has(id)));
     shuffleOrder = shuffleOrder.filter(id => id !== currentId && after.has(id));
     const known = new Set(shuffleOrder);
     for (const id of shuffled([...after].filter(id => !known.has(id) && id !== currentId))) {
@@ -495,7 +519,7 @@
   function playNextShuffled() {
     const next = nextShuffleItem();
     if (!next) return false;
-    shuffleOrder.shift();
+    shuffleJustPlayed.push({id: shuffleOrder.shift(), until: performance.now() + 4000});
     shuffleJumpedFor = lastSnapshot.videoId;
     playQueueItem(next.item);
     setTimeout(showShuffleOrder, 600);
@@ -517,10 +541,12 @@
     shuffleTimeBefore = lastSnapshot.time;
     if (!shuffleMode || lastSnapshot.state !== 1 || !lastSnapshot.videoId || shuffleJumpedFor === lastSnapshot.videoId) return;
     if (!Number.isFinite(lastSnapshot.duration) || lastSnapshot.duration < 5 || !Number.isFinite(lastSnapshot.time)) return;
-    if (lastSnapshot.time < lastSnapshot.duration - 0.7) return;
+    // A tab in the background gets its timers about once a second, so the window there is wider.
+    const lead = document.hidden ? 1.6 : 0.7;
+    if (lastSnapshot.time < lastSnapshot.duration - lead) return;
     // Only when the song played into its last moment: a seek to the very end (to hear the ending
     // again) does not start the next song; the song then ends and YouTube Music's next plays.
-    if (!(before >= lastSnapshot.duration - 1.5 && before <= lastSnapshot.time)) return;
+    if (!(before >= lastSnapshot.duration - lead - (document.hidden ? 2.5 : 0.8) && before <= lastSnapshot.time)) return;
     if (repeatMode() === 'one') return;
     shuffleJumpedFor = lastSnapshot.videoId;
     playNextShuffled();
@@ -583,6 +609,7 @@
     next: () => { if (shuffleMode && playNextShuffled()) return; pressChanging(barButton('.next-button'), trackState); },
     // Both shuffle buttons (toolbar, fullscreen lyrics): the extension's shuffle on / off.
     shuffle: () => {
+      shuffleToggledHere = true;
       shuffleMode = !shuffleMode;
       shuffleOrder = [];
       try { chrome.storage.local.set({[SHUFFLE_MODE_KEY]: shuffleMode}); } catch (_) {}
@@ -732,6 +759,7 @@
     hasLike: () => Boolean(likeButton()),
     // Shuffle and repeat as YouTube Music has them now (the fullscreen lyrics show them too).
     repeatMode: () => repeatMode(), shuffleOn: () => shuffleOn(), shuffleNext: () => shuffleNextLabel(),
+    shuffleNextIndex: () => nextShuffleItem()?.index ?? -1,
     // The extension's own shuffle needs only a queue to pick from.
     hasShuffle: () => true, hasRepeat: () => Boolean(barButton('.repeat')),
     createVolumeControl, syncVolumeControls,
@@ -1021,7 +1049,8 @@
     ui.art.hidden = !art || !title;
     for (const [name, selector] of [['shuffle', '.shuffle'], ['repeat', '.repeat']]) {
       const native = barButton(selector);
-      ui[name].hidden = !native;
+      // Shuffle is the extension's own: shown even without YouTube Music's button.
+      ui[name].hidden = name === 'shuffle' ? false : !native;
     }
     syncShuffleRepeat();
     const avatar = q('ytmusic-nav-bar ytmusic-settings-button img');
@@ -1290,14 +1319,16 @@
     const listKey = infos.map(info => info.title).join('\n');
     if (listKey !== queueThumbsFor && bridge) { queueThumbsFor = listKey; bridge.send({type: 'queue-info'}); }
     const autoplay = autoplayToggle();
-    const signature = JSON.stringify([queueView, Boolean(autoplay), autoplayOn(autoplay), infos.map(info => [info.title, info.byline, info.duration, info.current, info.art])]);
+    const signature = JSON.stringify([queueView, Boolean(autoplay), autoplayOn(autoplay), infos.map(info => [info.title, info.byline, info.duration, info.current, info.art]), items.map(item => item.style.order || '')]);
     if (signature === queueSignature) return;
     queueSignature = signature;
     // Which songs this view shows: history is everything before the playing song.
     const start = currentIndex >= 0 ? currentIndex : 0;
     const shown = queueView === 'history'
       ? items.map((item, index) => index).filter(index => currentIndex >= 0 && index < currentIndex)
-      : items.map((item, index) => index).filter(index => index >= start);
+      : items.map((item, index) => index).filter(index => index >= start)
+        // Shuffle on: in the shuffled order, as 次のコンテンツ shows it (the rows' CSS order).
+        .sort((a, b) => root.classList.contains('ytmls-shuffle-on') ? (Number(items[a].style.order) || 0) - (Number(items[b].style.order) || 0) : a - b);
     const message = queuePanel.querySelector('.ytmls-side-message');
     message.textContent = shown.length ? '' : queueView === 'history' ? 'このキューで、まだ前に再生した曲はありません。' : '再生待ちの曲はありません。曲を再生すると、ここに並びます。';
     message.hidden = Boolean(shown.length);
@@ -2149,6 +2180,8 @@
   function giveBackPage(keepFullscreenAmbient) {
     // The volume / time label must not stay floating over YouTube Music's page.
     try { hideTip(); } catch (_) {}
+    // Shuffle's order on the list goes too, when the extension is switched off.
+    if (!extensionEnabled) { try { clearShuffleOrder(); } catch (_) {} }
     root.classList.remove('ytmls-am', 'ytmls-am-ambient-on', 'ytmls-am-compact', 'ytmls-am-no-side', 'ytmls-am-autohide', 'ytmls-am-side-peek');
     document.querySelectorAll('.ytmls-am-album-actions').forEach(box => box.remove());
     // Only the browser's fullscreen (the fullscreen lyrics): keep its moving background.

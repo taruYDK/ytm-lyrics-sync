@@ -69,9 +69,13 @@ async function restoreBackupData(syncData, localData, partial = false) {
     if (await localRestoreLanded(localData, partial)) return;
     if (keys.length) {
       try {
-        const saved = selectKeys(before, keys);
+        // Only settings that still hold what this restore wrote are put back (one changed meanwhile, on
+        // another screen or device, is left as it is now).
+        const now = await storageGet(chrome.storage.sync, keys);
+        const untouched = keys.filter(key => JSON.stringify(now[key]) === JSON.stringify(syncData[key]));
+        const saved = selectKeys(before, untouched);
         if (Object.keys(saved).length) await storageSet(chrome.storage.sync, saved);
-        const absent = keys.filter(key => !Object.prototype.hasOwnProperty.call(before, key));
+        const absent = untouched.filter(key => !Object.prototype.hasOwnProperty.call(before, key));
         if (absent.length) await new Promise((resolve,reject) => chrome.storage.sync.remove(absent, () => {
           const failure = chrome.runtime.lastError;
           if (failure) reject(new Error(failure.message)); else resolve();
@@ -127,7 +131,7 @@ exportButton.addEventListener("click", async () => {
   setBusy(true);
   showStatus("バックアップを作成しています…");
   try {
-    await mutateData({action:"migrateReadings"});
+    try { await mutateData({action:"migrateReadings"}); } catch (_) {} // (a failed move must not stop the export)
     const [syncData, localData] = await Promise.all([
       storageGet(chrome.storage.sync, SYNC_KEYS),
       storageGet(chrome.storage.local, LOCAL_KEYS),
@@ -140,7 +144,12 @@ exportButton.addEventListener("click", async () => {
       sync: selectKeys(syncData, SYNC_KEYS),
       local: selectKeys(localData, LOCAL_KEYS),
     };
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+    // Pretty-printed when it fits, compact otherwise; past the size a restore accepts, the person is
+    // told before a file that could not be restored is made.
+    let text = JSON.stringify(backup, null, 2);
+    if (text.length > MAX_BACKUP_BYTES) text = JSON.stringify(backup);
+    const blob = new Blob([text], { type: "application/json" });
+    if (blob.size > MAX_BACKUP_BYTES && !window.confirm("保存データが大きすぎるため、このバックアップは復元できない大きさになります（64MB超）。保存データの管理で不要な曲を消してから書き出すことをおすすめします。このまま書き出しますか？")) { showStatus("書き出しを取りやめました。"); return; }
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     const day = new Date().toISOString().slice(0, 10);

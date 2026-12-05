@@ -45,7 +45,7 @@ function buildFullscreenNowPlaying(box) {
   if (id) requestPlayerSeek(id, ratio * duration);
   else if (media) media.currentTime = ratio * duration;
  };
- progress.addEventListener('pointerdown', event => { seeking = true; progress.setPointerCapture?.(event.pointerId); progress.classList.add('is-seeking'); progress.style.setProperty('--progress', String(ratioAt(event))); event.preventDefault(); });
+ progress.addEventListener('pointerdown', event => { if (event.button !== 0) return; seeking = true; progress.setPointerCapture?.(event.pointerId); progress.classList.add('is-seeking'); progress.style.setProperty('--progress', String(ratioAt(event))); event.preventDefault(); });
  progress.addEventListener('pointermove', event => { if (seeking) progress.style.setProperty('--progress', String(ratioAt(event))); });
  const finish = event => { if (!seeking) return; seeking = false; progress.classList.remove('is-seeking'); seekTo(ratioAt(event)); };
  progress.addEventListener('pointerup', finish);

@@ -87,7 +87,8 @@
     try {
       chrome.storage.local.get({ [TRACK_TIMING_OFFSETS_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[TRACK_TIMING_OFFSETS_STORAGE_KEY];
-        STATE.trackTimingOffsets = stored && typeof stored === 'object' ? stored : {};
+        if (chrome.runtime?.lastError) { STATE.trackTimingOffsetsLoaded = true; return; }
+        if (!STATE.storageChangedFields?.has('trackTimingOffsets')) STATE.trackTimingOffsets = stored && typeof stored === 'object' ? stored : {};
         STATE.trackTimingOffsetsLoaded = true;
         updateTrackTimingControl();
         const media = getVideoElement();

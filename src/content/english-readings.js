@@ -37,7 +37,8 @@ function loadEnglishReadingOverrides() {
  return new Promise(resolve => {
   try {
    chrome.storage.sync.get({[ENGLISH_READINGS_KEY]: {}}, data => {
-    if (!chrome.runtime.lastError) { setEnglishReadingOverrides(data?.[ENGLISH_READINGS_KEY]); englishReadingOverridesLoaded = true; }
+    // (A change that arrived first, from another tab, is newer: kept.)
+    if (!chrome.runtime.lastError && !englishReadingOverridesLoaded) { setEnglishReadingOverrides(data?.[ENGLISH_READINGS_KEY]); englishReadingOverridesLoaded = true; }
     resolve(englishReadingOverrides);
    });
   } catch (_) { resolve(englishReadingOverrides); }

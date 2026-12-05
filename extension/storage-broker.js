@@ -73,7 +73,7 @@ async function mutateUserData(message) {
     return {ok:true,data:{[item.key]:map}};
   }
   if (message.action === 'readReadings') {
-    await mutateUserData({action:'migrateReadings'});
+    try { await mutateUserData({action:'migrateReadings'}); } catch (_) {} // (readings are still read if the move fails)
     const data = await localDataCall('get', ['ytmlsManualReadingsV256']);
     return {ok:true,data:{entries:data.ytmlsManualReadingsV256?.[String(message.videoId || '')]?.entries || []}};
   }

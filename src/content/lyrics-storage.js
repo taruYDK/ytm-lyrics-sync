@@ -199,7 +199,8 @@
       chrome.storage.local.get({ [MANUAL_SEARCH_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[MANUAL_SEARCH_STORAGE_KEY];
         // Search terms set in this tab before the stored ones arrived stay on top.
-        STATE.manualSearchOverrides = {...(stored && typeof stored === "object" ? stored : {}), ...(STATE.manualSearchOverrides || {})};
+        // (A change from another tab that arrived first is the newer whole map: kept as it is.)
+        if (!STATE.storageChangedFields?.has("manualSearchOverrides")) STATE.manualSearchOverrides = {...(stored && typeof stored === "object" ? stored : {}), ...(STATE.manualSearchOverrides || {})};
         STATE.manualSearchOverridesLoaded = true;
         tick();
       });
@@ -272,7 +273,7 @@
     try {
       chrome.storage.local.get({ [LYRICS_EDITS_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[LYRICS_EDITS_STORAGE_KEY];
-        STATE.lyricsEdits = stored && typeof stored === "object" ? stored : {};
+        if (!STATE.storageChangedFields?.has("lyricsEdits")) STATE.lyricsEdits = stored && typeof stored === "object" ? stored : {};
         STATE.lyricsEditsLoaded = true;
         const candidate = activeOriginalLyricsCandidate();
         const info = STATE.activeSearchInfo || STATE.activeBaseInfo;

@@ -191,8 +191,9 @@
         // 曲IDの更新途中などでキャッシュを適用できなかった場合は、ここで検索を
         // 打ち切らず通常検索へ続ける。以前は空表示のまま永久に止まることがあった。
       }
-      if (cacheSource === "cache") STATE.lyricsCache.delete(cacheKey);
-      saveLyricsCacheToStorage();
+      // Only lyrics that cannot be used go; good ones that could not be shown yet (the song's id
+      // still switching) stay for the next try.
+      if (cacheSource === "cache" && !cachedToApply) { STATE.lyricsCache.delete(cacheKey); saveLyricsCacheToStorage(); }
       if (!/:not-applied$/.test(STATE.lastCacheLookup)) STATE.lastCacheLookup = `${cacheSource}:unusable`;
     }
 
@@ -415,9 +416,10 @@
     STATE.isCollectingCandidates = true;
     // Its own key: a main search that hit its time limit stays stopped (its late results are not taken
     // in), while this collection runs the providers under "collect::<key>".
-    const collectKey = `collect::${key}`;
-    STATE.collectKeys?.add(collectKey);
     const token = ++STATE.candidateCollectToken;
+    // One key per collection: an older collection ending must not take away a newer one's key.
+    const collectKey = `collect${token}::${key}`;
+    STATE.collectKeys?.add(collectKey);
     refreshCandidatePane();
     // A newer collection (or a new song clearing the list) owns the candidates from then on.
     let timedOut = false;

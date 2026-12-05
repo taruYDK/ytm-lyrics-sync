@@ -16,7 +16,8 @@ function formatBytes(bytes) {
 let savedTracksRevision = 0;
 async function refreshSavedTracks() {
   const revision = ++savedTracksRevision;
-  await mutateData({action:"migrateReadings"});
+  // A move of old readings that fails must not stop the list (it is tried again next time).
+  try { await mutateData({action:"migrateReadings"}); } catch (_) {}
   const data = await storageGet(chrome.storage.local, LOCAL_KEYS);
   if (revision !== savedTracksRevision) return;
   const tracks = new Map();

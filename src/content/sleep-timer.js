@@ -51,7 +51,9 @@ function checkSleepTimer() {
   // Early enough for the fade-out (about a second, player-bridge.js) to end before the song does:
   // later, YouTube Music started the next song during the fade and it was heard for a moment.
   const lead = sleepTimerFadeOn ? 1.6 : 0.45;
-  if (media && !media.paused && Number.isFinite(time) && Number.isFinite(duration) && duration > lead + 1 && time >= duration - lead) sleepTimerFire();
+  // (A very short song: its last moment, whatever the lead.)
+  const near = duration > lead + 1 ? duration - lead : duration - Math.min(0.3, duration / 3);
+  if (media && !media.paused && Number.isFinite(time) && Number.isFinite(duration) && duration > 0 && time >= near) sleepTimerFire();
  }
  updateSleepTimerControls();
 }

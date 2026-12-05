@@ -142,7 +142,8 @@
     ui.art.hidden = !art || !title;
     for (const [name, selector] of [['shuffle', '.shuffle'], ['repeat', '.repeat']]) {
       const native = barButton(selector);
-      ui[name].hidden = !native;
+      // Shuffle is the extension's own: shown even without YouTube Music's button.
+      ui[name].hidden = name === 'shuffle' ? false : !native;
     }
     syncShuffleRepeat();
     const avatar = q('ytmusic-nav-bar ytmusic-settings-button img');

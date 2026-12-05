@@ -237,7 +237,7 @@
   function trackKeyWanted(trackKey) {
     if (!trackKey) return false;
     if (STATE.prefetchKeys.has(trackKey)) return true;
-    if (STATE.collectKeys?.has(trackKey)) return trackKey.slice(9) === STATE.lastTrackKey;
+    if (STATE.collectKeys?.has(trackKey)) return trackKey.replace(/^collect\d+::/, '') === STATE.lastTrackKey;
     // A search past its time limit (track-search.js): its providers stop at their next check.
     return trackKey === STATE.lastTrackKey && trackKey !== STATE.searchCutoffKey;
   }

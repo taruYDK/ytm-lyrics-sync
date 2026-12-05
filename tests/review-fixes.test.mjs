@@ -409,7 +409,7 @@ test('final review fixes: transient layout miss, volume slider match, extension 
   assert.match(controls, /if \(!extensionEnabled\) \{ volumeRestoreDone = true; return; \}\s*restoreVolumeOnce\(payload\);/);
   const auto = read('src/content/auto-open.js');
   assert.match(auto, /event\.pointerType === 'mouse' && event\.buttons === 0 && !STATE\.pointerNativeDrag\) STATE\.pointerHeldAt = 0;/);
-  assert.match(read('src/content/listening-history.js'), /\} catch \(_\) \{ mergeListeningBack\(pending\); resolve\(\); \}/);
+  assert.match(read('src/content/listening-history.js'), /\} catch \(_\) \{ if \(generation === listeningClearGeneration\) mergeListeningBack\(pending\); resolve\(\); \}/);
 });
 
 test('integrated review: volume is saved only from a person after a restore; fade keeps a change made during it', () => {
@@ -481,7 +481,7 @@ test('integrated review P2: the smaller fixes stay in place', () => {
 test('review round 2: new P1 and P2 fixes stay in place', () => {
   assert.match(read('src/apple-shell/queue.js'), /if \(!target\.isConnected\) \{\s*const fresh = queueItems\(\);/);
   assert.match(read('src/apple-shell/now-playing.js'), /ui\.progress\.addEventListener\('pointercancel', event => \{\s*if \(!seeking\) return;/);
-  assert.match(read('extension/provider-check.js'), /resolve\(\{state: 'error', timedOut: true\}\), 15000/);
+  assert.match(read('extension/provider-check.js'), /resolve\(\{state: 'error', timedOut: true\}\), Math\.min\(15000, left\)/);
   assert.match(read('src/content/lyrics-panel.js'), /performance\.now\(\) - candidatePointerDownAt > 5000/);
   assert.match(read('extension/player-bridge.js'), /function flushVolumeSave\(\)/);
   assert.match(read('src/content/external-tab.js'), /if \(!externalLyricsButton\?\.isConnected \|\| !externalLyricsHost\?\.isConnected\)/);
@@ -514,7 +514,7 @@ test('review round 3: new P2 fixes stay in place', () => {
   assert.match(panel, /const setLocalBusy = busy => \{/);
   assert.match(panel, /if \(playing && playing !== videoId\) \{ closeLyricsToolsPane\(\); return; \}/);
   assert.match(read('src/content/lyrics-storage.js'), /if \(!STATE\.pinnedLyricsLoaded\) STATE\.pinnedLyrics = /);
-  assert.match(read('src/content/state.js'), /if \(STATE\.collectKeys\?\.has\(trackKey\)\) return trackKey\.slice\(9\) === STATE\.lastTrackKey;/);
+  assert.match(read('src/content/state.js'), /if \(STATE\.collectKeys\?\.has\(trackKey\)\) return trackKey\.replace\(\/\^collect\\d\+::\/, ''\) === STATE\.lastTrackKey;/);
   assert.doesNotMatch(read('src/content/track-search.js'), /if \(STATE\.searchCutoffKey === key\) STATE\.searchCutoffKey = "";/);
   assert.match(read('src/content/practice.js'), /if \(practiceFullscreen\?\.inert\) \{ practiceFullscreenReopen = true; return; \}/);
   assert.match(read('src/content/listening-history.js'), /if \(isMap\(song\)\) out\.songs\[id\] = song;/);
@@ -535,11 +535,34 @@ test('shuffle is a usual on / off: the song goes on, the rest is shown and playe
   assert.match(shuffle, /chrome\.storage\.local\.set\(\{\[SHUFFLE_MODE_KEY\]: shuffleMode\}\)/);
   assert.match(c, /next: \(\) => \{ if \(shuffleMode && playNextShuffled\(\)\) return;/);
   assert.match(c, /if \(item\.style\.order !== order\) item\.style\.order = order;/);
-  assert.match(c, /if \(lastSnapshot\.time < lastSnapshot\.duration - 0\.7\) return;/);
-  assert.match(c, /if \(!\(before >= lastSnapshot\.duration - 1\.5 && before <= lastSnapshot\.time\)\) return;/, 'a seek to the end does not jump');
+  assert.match(c, /const lead = document\.hidden \? 1\.6 : 0\.7;/);
+  assert.match(c, /before <= lastSnapshot\.time\)\) return;/, 'a seek to the end does not jump');
   assert.match(c, /return n > 1 \? `\$\{id\}\\n#\$\{n\}` : id;/, 'the same song twice is told apart');
   assert.match(read('src/apple-shell/album-buttons.js'), /if \(!shuffleMode && !ytmShuffleOn\(\)\)/);
   assert.match(read('extension/style.css'), /> ytmusic-player-queue-item \{ flex: none !important; \}/);
   assert.match(read('extension/style.css'), /html\.ytmls-shuffle-on :has\(> ytmusic-player-queue-item\) \{ display: flex !important; flex-direction: column !important; \}/);
   assert.match(read('src/apple-shell/building.js'), /button\('shuffle', 'シャッフル', 'shuffle', transport\.shuffle\)/);
+});
+
+test('review round 4: shuffle and the other new findings stay fixed', () => {
+  const c = read('src/apple-shell/controls.js');
+  assert.match(c, /if \(!extensionEnabled\) \{ if \(root\.classList\.contains\('ytmls-shuffle-on'\)\) clearShuffleOrder\(\); \}/);
+  assert.match(read('src/apple-shell/page-layout.js'), /if \(!extensionEnabled\) \{ try \{ clearShuffleOrder\(\); \} catch \(_\) \{\} \}/);
+  assert.match(c, /shuffleJustPlayed\.push\(\{id: shuffleOrder\.shift\(\), until: performance\.now\(\) \+ 4000\}\);/);
+  assert.match(c, /if \(id && id !== lastSongId\) shuffleJumpedFor = '';/);
+  assert.match(c, /function shuffleCurrentIndex\(items\)/);
+  assert.match(c, /if \(!chrome\.runtime\?\.lastError && !shuffleToggledHere\)/);
+  assert.match(read('src/apple-shell/now-playing.js'), /ui\[name\]\.hidden = name === 'shuffle' \? false : !native;/);
+  assert.match(read('src/content/track-search.js'), /const collectKey = `collect\$\{token\}::\$\{key\}`;/);
+  assert.match(read('src/content/track-search.js'), /if \(cacheSource === "cache" && !cachedToApply\)/);
+  assert.match(read('src/content/lyrics-storage.js'), /if \(!STATE\.storageChangedFields\?\.has\("lyricsEdits"\)\)/);
+  assert.match(read('src/content/lyrics-prefetch.js'), /shuffleNextIndex\?\.\(\)/);
+  assert.match(read('src/content/english-readings.js'), /!chrome\.runtime\.lastError && !englishReadingOverridesLoaded/);
+  assert.match(read('src/content/practice.js'), /if\(!practiceChangedFirst\.local\)practiceData=/);
+  assert.match(read('src/content/fullscreen-now.js'), /if \(event\.button !== 0\) return; seeking = true;/);
+  assert.match(read('src/content/lyrics-panel.js'), /if \(!panelDocumentListeners\) \{/);
+  assert.match(read('extension/backup.js'), /if \(blob\.size > MAX_BACKUP_BYTES && !window\.confirm/);
+  assert.match(read('extension/backup.js'), /const untouched = keys\.filter/);
+  assert.match(read('extension/data-manager.js'), /try \{ await mutateData\(\{action:"migrateReadings"\}\); \} catch \(_\) \{\}/);
+  assert.match(read('extension/player-bridge.js'), /if \(bridgeTranslators\.get\(source\) === made\) bridgeTranslators\.delete\(source\);/);
 });

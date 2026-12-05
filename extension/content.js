@@ -461,7 +461,7 @@ function readingTokensToRomaji(tokens) {
   function trackKeyWanted(trackKey) {
     if (!trackKey) return false;
     if (STATE.prefetchKeys.has(trackKey)) return true;
-    if (STATE.collectKeys?.has(trackKey)) return trackKey.slice(9) === STATE.lastTrackKey;
+    if (STATE.collectKeys?.has(trackKey)) return trackKey.replace(/^collect\d+::/, '') === STATE.lastTrackKey;
     // A search past its time limit (track-search.js): its providers stop at their next check.
     return trackKey === STATE.lastTrackKey && trackKey !== STATE.searchCutoffKey;
   }
@@ -847,7 +847,8 @@ function perfProbeFramesText() {
             [LYRICS_EDITS_STORAGE_KEY, "lyricsEdits"],
             [MANUAL_SEARCH_STORAGE_KEY, "manualSearchOverrides"],
           ]) {
-            if (changes[key]) STATE[field] = changes[key].newValue || {};
+            // Noted, so the first read (if it arrives later with older data) does not overwrite it.
+            if (changes[key]) { STATE[field] = changes[key].newValue || {}; (STATE.storageChangedFields ||= new Set()).add(field); }
           }
           if (editsForShownChanged && lyricsToolsPaneMode !== "edit" && typeof activeOriginalLyricsCandidate === "function") {
             const candidate = activeOriginalLyricsCandidate();
@@ -1979,7 +1980,8 @@ function perfProbeFramesText() {
           }
           deleteLyricsCacheForVideoId(videoId);
           if (String(getAuthoritativeVideoId() || "") !== videoId) return;
-          closeLyricsToolsPane();
+          // Only the candidate list closes (another pane opened meanwhile stays).
+          if (lyricsToolsPaneMode === "candidates") closeLyricsToolsPane();
           restartLyricsSearch("固定を解除し、歌詞候補を検索中…");
           return;
         }
@@ -2250,7 +2252,7 @@ function perfProbeFramesText() {
         await deleteLyricsEditEntry(videoId, candidate.id);
         if (videoId !== getAuthoritativeVideoId()) return;
         applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
-        closeLyricsToolsPane();
+        if (lyricsToolsPaneMode === "edit") closeLyricsToolsPane();
       } catch (error) { message.textContent = `保存できませんでした: ${error.message}`; }
       finally { reset.disabled = save.disabled = false; }
     });
@@ -2287,7 +2289,7 @@ function perfProbeFramesText() {
         await saveLyricsEditEntry(videoId, candidate.id, replacements, info, candidate.result._source || "", originalLines.length);
         if (videoId !== getAuthoritativeVideoId()) return;
         applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
-        closeLyricsToolsPane();
+        if (lyricsToolsPaneMode === "edit") closeLyricsToolsPane();
       } catch (error) { message.textContent = `保存できませんでした: ${error.message}`; message.dataset.error = "true"; }
       finally { reset.disabled = save.disabled = false; }
     });
@@ -3048,6 +3050,7 @@ function perfProbeFramesText() {
   }
 
   let panelRebuilt = false;
+  let panelDocumentListeners = false; // window / document listeners added once, not per panel made
   function createPanel() {
     // Its parts cleared out by the page (the panel kept, its list gone): made again from scratch.
     if (panelEl && listEl && !panelEl.contains(listEl)) { panelEl.remove(); panelEl = null; panelRebuilt = true; }
@@ -3175,8 +3178,10 @@ function perfProbeFramesText() {
     for (const button of [candidateButtonEl, manualSearchButtonEl, editLyricsButtonEl, localLyricsButtonEl, exportLyricsButtonEl]) {
       button.addEventListener("click", () => { closeMoreMenu(more); });
     }
-    document.addEventListener("click", event => {
-      if (more.open && !more.contains(event.target)) closeMoreMenu(more);
+    // Once per page (the panel can be made again): the listener finds the menu of the panel now.
+    if (!panelDocumentListeners) document.addEventListener("click", event => {
+      const menuNow = document.getElementById("ytmls-more");
+      if (menuNow?.open && !menuNow.contains(event.target)) closeMoreMenu(menuNow);
     });
     // As tall as the window allows below it, so the whole menu shows (it scrolls only when it cannot).
     more.addEventListener("toggle", () => {
@@ -3295,12 +3300,15 @@ function perfProbeFramesText() {
       candidatePointerDown = false;
       if (candidateRefreshPending) setTimeout(refreshCandidatePane, 0);
     };
-    window.addEventListener("pointerup", endCandidatePress, true);
-    window.addEventListener("pointercancel", endCandidatePress, true);
-    // Released outside the window (no pointerup arrives): the window losing focus, or the first move
-    // with no button down, ends the press too, or the list would stop updating.
-    window.addEventListener("blur", endCandidatePress);
-    window.addEventListener("pointermove", (event) => { if (candidatePointerDown && event.buttons === 0) endCandidatePress(); }, { capture: true, passive: true });
+    if (!panelDocumentListeners) {
+      panelDocumentListeners = true;
+      window.addEventListener("pointerup", endCandidatePress, true);
+      window.addEventListener("pointercancel", endCandidatePress, true);
+      // Released outside the window (no pointerup arrives): the window losing focus, or the first move
+      // with no button down, ends the press too, or the list would stop updating.
+      window.addEventListener("blur", endCandidatePress);
+      window.addEventListener("pointermove", (event) => { if (candidatePointerDown && event.buttons === 0) endCandidatePress(); }, { capture: true, passive: true });
+    }
     panelEl.appendChild(lyricsToolsPaneEl);
 
     listEl = document.createElement("div");
@@ -3697,7 +3705,8 @@ function perfProbeFramesText() {
     try {
       chrome.storage.local.get({ [TRACK_TIMING_OFFSETS_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[TRACK_TIMING_OFFSETS_STORAGE_KEY];
-        STATE.trackTimingOffsets = stored && typeof stored === 'object' ? stored : {};
+        if (chrome.runtime?.lastError) { STATE.trackTimingOffsetsLoaded = true; return; }
+        if (!STATE.storageChangedFields?.has('trackTimingOffsets')) STATE.trackTimingOffsets = stored && typeof stored === 'object' ? stored : {};
         STATE.trackTimingOffsetsLoaded = true;
         updateTrackTimingControl();
         const media = getVideoElement();
@@ -6592,7 +6601,8 @@ function perfProbeFramesText() {
       chrome.storage.local.get({ [MANUAL_SEARCH_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[MANUAL_SEARCH_STORAGE_KEY];
         // Search terms set in this tab before the stored ones arrived stay on top.
-        STATE.manualSearchOverrides = {...(stored && typeof stored === "object" ? stored : {}), ...(STATE.manualSearchOverrides || {})};
+        // (A change from another tab that arrived first is the newer whole map: kept as it is.)
+        if (!STATE.storageChangedFields?.has("manualSearchOverrides")) STATE.manualSearchOverrides = {...(stored && typeof stored === "object" ? stored : {}), ...(STATE.manualSearchOverrides || {})};
         STATE.manualSearchOverridesLoaded = true;
         tick();
       });
@@ -6665,7 +6675,7 @@ function perfProbeFramesText() {
     try {
       chrome.storage.local.get({ [LYRICS_EDITS_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[LYRICS_EDITS_STORAGE_KEY];
-        STATE.lyricsEdits = stored && typeof stored === "object" ? stored : {};
+        if (!STATE.storageChangedFields?.has("lyricsEdits")) STATE.lyricsEdits = stored && typeof stored === "object" ? stored : {};
         STATE.lyricsEditsLoaded = true;
         const candidate = activeOriginalLyricsCandidate();
         const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
@@ -7545,8 +7555,9 @@ function perfProbeFramesText() {
         // 曲IDの更新途中などでキャッシュを適用できなかった場合は、ここで検索を
         // 打ち切らず通常検索へ続ける。以前は空表示のまま永久に止まることがあった。
       }
-      if (cacheSource === "cache") STATE.lyricsCache.delete(cacheKey);
-      saveLyricsCacheToStorage();
+      // Only lyrics that cannot be used go; good ones that could not be shown yet (the song's id
+      // still switching) stay for the next try.
+      if (cacheSource === "cache" && !cachedToApply) { STATE.lyricsCache.delete(cacheKey); saveLyricsCacheToStorage(); }
       if (!/:not-applied$/.test(STATE.lastCacheLookup)) STATE.lastCacheLookup = `${cacheSource}:unusable`;
     }
 
@@ -7769,9 +7780,10 @@ function perfProbeFramesText() {
     STATE.isCollectingCandidates = true;
     // Its own key: a main search that hit its time limit stays stopped (its late results are not taken
     // in), while this collection runs the providers under "collect::<key>".
-    const collectKey = `collect::${key}`;
-    STATE.collectKeys?.add(collectKey);
     const token = ++STATE.candidateCollectToken;
+    // One key per collection: an older collection ending must not take away a newer one's key.
+    const collectKey = `collect${token}::${key}`;
+    STATE.collectKeys?.add(collectKey);
     refreshCandidatePane();
     // A newer collection (or a new song clearing the list) owns the candidates from then on.
     let timedOut = false;
@@ -7897,6 +7909,15 @@ function nextQueueSong(ids, currentId = getAuthoritativeVideoId()) {
  // can hold a second marked item, so with an id that is not in the queue it is not guessed).
  let at = currentId ? ids.findIndex(item => item?.videoId === currentId) : items.findIndex(el => el.hasAttribute('selected'));
  if (at < 0) return null;
+ // Shuffle on (the extension's): the song that really comes next is the next in its order.
+ const shuffleIndex = globalThis.ytmlsAppleControls?.shuffleOn?.() ? globalThis.ytmlsAppleControls.shuffleNextIndex?.() : -1;
+ if (Number.isInteger(shuffleIndex) && shuffleIndex >= 0 && shuffleIndex < items.length) {
+  const videoId = String(ids[shuffleIndex]?.videoId || '');
+  const title = text(items[shuffleIndex], '.song-title');
+  if (/^[A-Za-z0-9_-]{11}$/.test(videoId) && videoId !== currentId && title) {
+   return {videoId, title, artist: text(items[shuffleIndex], '.byline').split(/[•·]/)[0].trim(), duration: prefetchDuration(text(items[shuffleIndex], '.duration'))};
+  }
+ }
  for (let i = at + 1; i < items.length; i++) {
   const videoId = String(ids[i]?.videoId || '');
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId) || videoId === currentId) continue;
@@ -8554,7 +8575,8 @@ function loadEnglishReadingOverrides() {
  return new Promise(resolve => {
   try {
    chrome.storage.sync.get({[ENGLISH_READINGS_KEY]: {}}, data => {
-    if (!chrome.runtime.lastError) { setEnglishReadingOverrides(data?.[ENGLISH_READINGS_KEY]); englishReadingOverridesLoaded = true; }
+    // (A change that arrived first, from another tab, is newer: kept.)
+    if (!chrome.runtime.lastError && !englishReadingOverridesLoaded) { setEnglishReadingOverrides(data?.[ENGLISH_READINGS_KEY]); englishReadingOverridesLoaded = true; }
     resolve(englishReadingOverrides);
    });
   } catch (_) { resolve(englishReadingOverrides); }
@@ -9225,6 +9247,7 @@ function reportPracticeLoadError() {
  if(notice.textContent!==message)notice.textContent=message;
  notice.hidden=!message;
 }
+const practiceChangedFirst={local:false,sync:false};
 function loadPracticeSettings(area) {
  if(practiceSettingsLoads[area])return practiceSettingsLoads[area];
  const operation=new Promise(resolve=>{
@@ -9237,8 +9260,9 @@ function loadPracticeSettings(area) {
      return;
     }
     delete practiceLoadErrors[area];
-    if(area==='local'){practiceData=data[PRACTICE_KEY]||{};practiceLocalReady=true;}
-    else {practiceGlobal={fontSize:Number(data.fontSize)||32,readingJapanese:data.readingJapanese!==false,readingEnglish:data.readingEnglish!==false};practiceSyncReady=true;}
+    // (A change that arrived first through onChanged is newer: kept.)
+    if(area==='local'){if(!practiceChangedFirst.local)practiceData=data[PRACTICE_KEY]||{};practiceLocalReady=true;}
+    else {if(!practiceChangedFirst.sync)practiceGlobal={fontSize:Number(data.fontSize)||32,readingJapanese:data.readingJapanese!==false,readingEnglish:data.readingEnglish!==false};practiceSyncReady=true;}
     reportPracticeLoadError();applyPracticePrefs();void refreshPracticeExtras();resolve(true);
    };
    try {chrome.storage[area].get(area==='local'?{[PRACTICE_KEY]:{}}:practiceGlobal,data=>{
@@ -9255,8 +9279,8 @@ function initPracticeStorage() {
  document.addEventListener('fullscreenchange',()=>{if(practiceFullscreen?.dataset.native==='true'&&document.fullscreenElement!==practiceFullscreen)closePracticeFullscreen(false);});
  void loadPracticeSettings('local');void loadPracticeSettings('sync');
  chrome.storage.onChanged.addListener((changes,area)=>{
-  if(area==='local'&&changes[PRACTICE_KEY]){practiceData=changes[PRACTICE_KEY].newValue||{};applyPracticePrefs();void refreshPracticeExtras();}
-  if(area==='sync'){for(const k of Object.keys(practiceGlobal))if(changes[k])practiceGlobal[k]=changes[k].newValue??(k==='fontSize'?32:true);applyPracticePrefs();}
+  if(area==='local'&&changes[PRACTICE_KEY]){if(!practiceLocalReady)practiceChangedFirst.local=true;practiceData=changes[PRACTICE_KEY].newValue||{};applyPracticePrefs();void refreshPracticeExtras();}
+  if(area==='sync'){let any=false;for(const k of Object.keys(practiceGlobal))if(changes[k]){any=true;practiceGlobal[k]=changes[k].newValue??(k==='fontSize'?32:true);}if(any&&!practiceSyncReady)practiceChangedFirst.sync=true;applyPracticePrefs();}
  });
 }
 function practicePane(title) {
@@ -9668,7 +9692,7 @@ function buildFullscreenNowPlaying(box) {
   if (id) requestPlayerSeek(id, ratio * duration);
   else if (media) media.currentTime = ratio * duration;
  };
- progress.addEventListener('pointerdown', event => { seeking = true; progress.setPointerCapture?.(event.pointerId); progress.classList.add('is-seeking'); progress.style.setProperty('--progress', String(ratioAt(event))); event.preventDefault(); });
+ progress.addEventListener('pointerdown', event => { if (event.button !== 0) return; seeking = true; progress.setPointerCapture?.(event.pointerId); progress.classList.add('is-seeking'); progress.style.setProperty('--progress', String(ratioAt(event))); event.preventDefault(); });
  progress.addEventListener('pointermove', event => { if (seeking) progress.style.setProperty('--progress', String(ratioAt(event))); });
  const finish = event => { if (!seeking) return; seeking = false; progress.classList.remove('is-seeking'); seekTo(ratioAt(event)); };
  progress.addEventListener('pointerup', finish);
@@ -11277,7 +11301,9 @@ function checkSleepTimer() {
   // Early enough for the fade-out (about a second, player-bridge.js) to end before the song does:
   // later, YouTube Music started the next song during the fade and it was heard for a moment.
   const lead = sleepTimerFadeOn ? 1.6 : 0.45;
-  if (media && !media.paused && Number.isFinite(time) && Number.isFinite(duration) && duration > lead + 1 && time >= duration - lead) sleepTimerFire();
+  // (A very short song: its last moment, whatever the lead.)
+  const near = duration > lead + 1 ? duration - lead : duration - Math.min(0.3, duration / 3);
+  if (media && !media.paused && Number.isFinite(time) && Number.isFinite(duration) && duration > 0 && time >= near) sleepTimerFire();
  }
  updateSleepTimerControls();
 }
@@ -11993,20 +12019,20 @@ function flushListeningNow() {
  const pending = listeningPending;
  if (!Object.keys(pending.days).length && !Object.keys(pending.songs).length) return Promise.resolve();
  listeningPending = {days: {}, songs: {}};
+ const generation = listeningClearGeneration;
  return new Promise(resolve => {
   try {
-   const generation = listeningClearGeneration;
-  chrome.storage.local.get({[LISTENING_KEY]: {}}, data => {
+   chrome.storage.local.get({[LISTENING_KEY]: {}}, data => {
     // (Not kept when the record was cleared meanwhile.)
     if (chrome.runtime.lastError) { if (generation === listeningClearGeneration) mergeListeningBack(pending); resolve(); return; }
     let stored;
     try { stored = mergeListening(data[LISTENING_KEY], pending); }
-    catch (_) { mergeListeningBack(pending); resolve(); return; }
+    catch (_) { if (generation === listeningClearGeneration) mergeListeningBack(pending); resolve(); return; }
     // Cleared while this was being read: what was read is no longer wanted.
     if (generation !== listeningClearGeneration) { resolve(); return; }
     chrome.storage.local.set({[LISTENING_KEY]: stored}, () => { if (chrome.runtime.lastError && generation === listeningClearGeneration) mergeListeningBack(pending); resolve(); });
    });
-  } catch (_) { mergeListeningBack(pending); resolve(); }
+  } catch (_) { if (generation === listeningClearGeneration) mergeListeningBack(pending); resolve(); }
  });
 }
 function mergeListeningBack(pending) {

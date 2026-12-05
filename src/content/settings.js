@@ -79,7 +79,8 @@
             [LYRICS_EDITS_STORAGE_KEY, "lyricsEdits"],
             [MANUAL_SEARCH_STORAGE_KEY, "manualSearchOverrides"],
           ]) {
-            if (changes[key]) STATE[field] = changes[key].newValue || {};
+            // Noted, so the first read (if it arrives later with older data) does not overwrite it.
+            if (changes[key]) { STATE[field] = changes[key].newValue || {}; (STATE.storageChangedFields ||= new Set()).add(field); }
           }
           if (editsForShownChanged && lyricsToolsPaneMode !== "edit" && typeof activeOriginalLyricsCandidate === "function") {
             const candidate = activeOriginalLyricsCandidate();

@@ -58,6 +58,7 @@ function reportPracticeLoadError() {
  if(notice.textContent!==message)notice.textContent=message;
  notice.hidden=!message;
 }
+const practiceChangedFirst={local:false,sync:false};
 function loadPracticeSettings(area) {
  if(practiceSettingsLoads[area])return practiceSettingsLoads[area];
  const operation=new Promise(resolve=>{
@@ -70,8 +71,9 @@ function loadPracticeSettings(area) {
      return;
     }
     delete practiceLoadErrors[area];
-    if(area==='local'){practiceData=data[PRACTICE_KEY]||{};practiceLocalReady=true;}
-    else {practiceGlobal={fontSize:Number(data.fontSize)||32,readingJapanese:data.readingJapanese!==false,readingEnglish:data.readingEnglish!==false};practiceSyncReady=true;}
+    // (A change that arrived first through onChanged is newer: kept.)
+    if(area==='local'){if(!practiceChangedFirst.local)practiceData=data[PRACTICE_KEY]||{};practiceLocalReady=true;}
+    else {if(!practiceChangedFirst.sync)practiceGlobal={fontSize:Number(data.fontSize)||32,readingJapanese:data.readingJapanese!==false,readingEnglish:data.readingEnglish!==false};practiceSyncReady=true;}
     reportPracticeLoadError();applyPracticePrefs();void refreshPracticeExtras();resolve(true);
    };
    try {chrome.storage[area].get(area==='local'?{[PRACTICE_KEY]:{}}:practiceGlobal,data=>{
@@ -88,8 +90,8 @@ function initPracticeStorage() {
  document.addEventListener('fullscreenchange',()=>{if(practiceFullscreen?.dataset.native==='true'&&document.fullscreenElement!==practiceFullscreen)closePracticeFullscreen(false);});
  void loadPracticeSettings('local');void loadPracticeSettings('sync');
  chrome.storage.onChanged.addListener((changes,area)=>{
-  if(area==='local'&&changes[PRACTICE_KEY]){practiceData=changes[PRACTICE_KEY].newValue||{};applyPracticePrefs();void refreshPracticeExtras();}
-  if(area==='sync'){for(const k of Object.keys(practiceGlobal))if(changes[k])practiceGlobal[k]=changes[k].newValue??(k==='fontSize'?32:true);applyPracticePrefs();}
+  if(area==='local'&&changes[PRACTICE_KEY]){if(!practiceLocalReady)practiceChangedFirst.local=true;practiceData=changes[PRACTICE_KEY].newValue||{};applyPracticePrefs();void refreshPracticeExtras();}
+  if(area==='sync'){let any=false;for(const k of Object.keys(practiceGlobal))if(changes[k]){any=true;practiceGlobal[k]=changes[k].newValue??(k==='fontSize'?32:true);}if(any&&!practiceSyncReady)practiceChangedFirst.sync=true;applyPracticePrefs();}
  });
 }
 function practicePane(title) {

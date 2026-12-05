@@ -78,20 +78,20 @@ function flushListeningNow() {
  const pending = listeningPending;
  if (!Object.keys(pending.days).length && !Object.keys(pending.songs).length) return Promise.resolve();
  listeningPending = {days: {}, songs: {}};
+ const generation = listeningClearGeneration;
  return new Promise(resolve => {
   try {
-   const generation = listeningClearGeneration;
-  chrome.storage.local.get({[LISTENING_KEY]: {}}, data => {
+   chrome.storage.local.get({[LISTENING_KEY]: {}}, data => {
     // (Not kept when the record was cleared meanwhile.)
     if (chrome.runtime.lastError) { if (generation === listeningClearGeneration) mergeListeningBack(pending); resolve(); return; }
     let stored;
     try { stored = mergeListening(data[LISTENING_KEY], pending); }
-    catch (_) { mergeListeningBack(pending); resolve(); return; }
+    catch (_) { if (generation === listeningClearGeneration) mergeListeningBack(pending); resolve(); return; }
     // Cleared while this was being read: what was read is no longer wanted.
     if (generation !== listeningClearGeneration) { resolve(); return; }
     chrome.storage.local.set({[LISTENING_KEY]: stored}, () => { if (chrome.runtime.lastError && generation === listeningClearGeneration) mergeListeningBack(pending); resolve(); });
    });
-  } catch (_) { mergeListeningBack(pending); resolve(); }
+  } catch (_) { if (generation === listeningClearGeneration) mergeListeningBack(pending); resolve(); }
  });
 }
 function mergeListeningBack(pending) {

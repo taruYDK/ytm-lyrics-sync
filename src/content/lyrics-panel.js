@@ -258,7 +258,8 @@
           }
           deleteLyricsCacheForVideoId(videoId);
           if (String(getAuthoritativeVideoId() || "") !== videoId) return;
-          closeLyricsToolsPane();
+          // Only the candidate list closes (another pane opened meanwhile stays).
+          if (lyricsToolsPaneMode === "candidates") closeLyricsToolsPane();
           restartLyricsSearch("固定を解除し、歌詞候補を検索中…");
           return;
         }
@@ -529,7 +530,7 @@
         await deleteLyricsEditEntry(videoId, candidate.id);
         if (videoId !== getAuthoritativeVideoId()) return;
         applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
-        closeLyricsToolsPane();
+        if (lyricsToolsPaneMode === "edit") closeLyricsToolsPane();
       } catch (error) { message.textContent = `保存できませんでした: ${error.message}`; }
       finally { reset.disabled = save.disabled = false; }
     });
@@ -566,7 +567,7 @@
         await saveLyricsEditEntry(videoId, candidate.id, replacements, info, candidate.result._source || "", originalLines.length);
         if (videoId !== getAuthoritativeVideoId()) return;
         applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
-        closeLyricsToolsPane();
+        if (lyricsToolsPaneMode === "edit") closeLyricsToolsPane();
       } catch (error) { message.textContent = `保存できませんでした: ${error.message}`; message.dataset.error = "true"; }
       finally { reset.disabled = save.disabled = false; }
     });
@@ -1327,6 +1328,7 @@
   }
 
   let panelRebuilt = false;
+  let panelDocumentListeners = false; // window / document listeners added once, not per panel made
   function createPanel() {
     // Its parts cleared out by the page (the panel kept, its list gone): made again from scratch.
     if (panelEl && listEl && !panelEl.contains(listEl)) { panelEl.remove(); panelEl = null; panelRebuilt = true; }
@@ -1454,8 +1456,10 @@
     for (const button of [candidateButtonEl, manualSearchButtonEl, editLyricsButtonEl, localLyricsButtonEl, exportLyricsButtonEl]) {
       button.addEventListener("click", () => { closeMoreMenu(more); });
     }
-    document.addEventListener("click", event => {
-      if (more.open && !more.contains(event.target)) closeMoreMenu(more);
+    // Once per page (the panel can be made again): the listener finds the menu of the panel now.
+    if (!panelDocumentListeners) document.addEventListener("click", event => {
+      const menuNow = document.getElementById("ytmls-more");
+      if (menuNow?.open && !menuNow.contains(event.target)) closeMoreMenu(menuNow);
     });
     // As tall as the window allows below it, so the whole menu shows (it scrolls only when it cannot).
     more.addEventListener("toggle", () => {
@@ -1574,12 +1578,15 @@
       candidatePointerDown = false;
       if (candidateRefreshPending) setTimeout(refreshCandidatePane, 0);
     };
-    window.addEventListener("pointerup", endCandidatePress, true);
-    window.addEventListener("pointercancel", endCandidatePress, true);
-    // Released outside the window (no pointerup arrives): the window losing focus, or the first move
-    // with no button down, ends the press too, or the list would stop updating.
-    window.addEventListener("blur", endCandidatePress);
-    window.addEventListener("pointermove", (event) => { if (candidatePointerDown && event.buttons === 0) endCandidatePress(); }, { capture: true, passive: true });
+    if (!panelDocumentListeners) {
+      panelDocumentListeners = true;
+      window.addEventListener("pointerup", endCandidatePress, true);
+      window.addEventListener("pointercancel", endCandidatePress, true);
+      // Released outside the window (no pointerup arrives): the window losing focus, or the first move
+      // with no button down, ends the press too, or the list would stop updating.
+      window.addEventListener("blur", endCandidatePress);
+      window.addEventListener("pointermove", (event) => { if (candidatePointerDown && event.buttons === 0) endCandidatePress(); }, { capture: true, passive: true });
+    }
     panelEl.appendChild(lyricsToolsPaneEl);
 
     listEl = document.createElement("div");

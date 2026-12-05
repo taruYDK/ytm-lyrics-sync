@@ -77,6 +77,15 @@ function nextQueueSong(ids, currentId = getAuthoritativeVideoId()) {
  // can hold a second marked item, so with an id that is not in the queue it is not guessed).
  let at = currentId ? ids.findIndex(item => item?.videoId === currentId) : items.findIndex(el => el.hasAttribute('selected'));
  if (at < 0) return null;
+ // Shuffle on (the extension's): the song that really comes next is the next in its order.
+ const shuffleIndex = globalThis.ytmlsAppleControls?.shuffleOn?.() ? globalThis.ytmlsAppleControls.shuffleNextIndex?.() : -1;
+ if (Number.isInteger(shuffleIndex) && shuffleIndex >= 0 && shuffleIndex < items.length) {
+  const videoId = String(ids[shuffleIndex]?.videoId || '');
+  const title = text(items[shuffleIndex], '.song-title');
+  if (/^[A-Za-z0-9_-]{11}$/.test(videoId) && videoId !== currentId && title) {
+   return {videoId, title, artist: text(items[shuffleIndex], '.byline').split(/[•·]/)[0].trim(), duration: prefetchDuration(text(items[shuffleIndex], '.duration'))};
+  }
+ }
  for (let i = at + 1; i < items.length; i++) {
   const videoId = String(ids[i]?.videoId || '');
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId) || videoId === currentId) continue;

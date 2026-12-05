@@ -150,7 +150,8 @@
         if (!bridgeTranslators.has(source)) {
           const made = api.create({sourceLanguage: source, targetLanguage: 'ja'});
           bridgeTranslators.set(source, made);
-          made.catch(() => bridgeTranslators.delete(source));
+          // Only this attempt's entry (a newer one made after it stays).
+          made.catch(() => { if (bridgeTranslators.get(source) === made) bridgeTranslators.delete(source); });
         }
         return bridgeTranslators.get(source);
       };

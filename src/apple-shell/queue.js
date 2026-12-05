@@ -123,14 +123,16 @@
     const listKey = infos.map(info => info.title).join('\n');
     if (listKey !== queueThumbsFor && bridge) { queueThumbsFor = listKey; bridge.send({type: 'queue-info'}); }
     const autoplay = autoplayToggle();
-    const signature = JSON.stringify([queueView, Boolean(autoplay), autoplayOn(autoplay), infos.map(info => [info.title, info.byline, info.duration, info.current, info.art])]);
+    const signature = JSON.stringify([queueView, Boolean(autoplay), autoplayOn(autoplay), infos.map(info => [info.title, info.byline, info.duration, info.current, info.art]), items.map(item => item.style.order || '')]);
     if (signature === queueSignature) return;
     queueSignature = signature;
     // Which songs this view shows: history is everything before the playing song.
     const start = currentIndex >= 0 ? currentIndex : 0;
     const shown = queueView === 'history'
       ? items.map((item, index) => index).filter(index => currentIndex >= 0 && index < currentIndex)
-      : items.map((item, index) => index).filter(index => index >= start);
+      : items.map((item, index) => index).filter(index => index >= start)
+        // Shuffle on: in the shuffled order, as 次のコンテンツ shows it (the rows' CSS order).
+        .sort((a, b) => root.classList.contains('ytmls-shuffle-on') ? (Number(items[a].style.order) || 0) - (Number(items[b].style.order) || 0) : a - b);
     const message = queuePanel.querySelector('.ytmls-side-message');
     message.textContent = shown.length ? '' : queueView === 'history' ? 'このキューで、まだ前に再生した曲はありません。' : '再生待ちの曲はありません。曲を再生すると、ここに並びます。';
     message.hidden = Boolean(shown.length);

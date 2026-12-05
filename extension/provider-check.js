@@ -58,13 +58,15 @@
     // At most the 3 likeliest tabs, and 30 seconds in all (many tabs that do not answer after an
     // extension reload kept the test busy for minutes).
     for (const tab of tabs.slice(0, 3)) {
-      if (performance.now() - started > 30000) break;
+      const left = 30000 - (performance.now() - started);
+      if (left <= 0) break;
       let result = null;
-      // At most 15 seconds per tab: a tab that never answers must not hold the test (and its button).
+      // At most 15 seconds per tab, and never past the 30 seconds in all: a tab that never answers
+      // must not hold the test (and its button).
       try {
         let timer = 0;
         result = await Promise.race([chrome.tabs.sendMessage(tab.id, {type: 'YTMLS_TEST_YTM'}),
-          new Promise(resolve => { timer = setTimeout(() => resolve({state: 'error', timedOut: true}), 15000); })]).finally(() => clearTimeout(timer));
+          new Promise(resolve => { timer = setTimeout(() => resolve({state: 'error', timedOut: true}), Math.min(15000, left)); })]).finally(() => clearTimeout(timer));
       } catch (_) { continue; }
       if (result?.timedOut) { fallback = fallback || result; continue; }
       if (!result) continue;
