@@ -22,8 +22,34 @@
     if (!(target instanceof Element)) return null;
     const row = target.closest(QUEUE_ROW);
     if (!row) return null;
-    const handle = target.closest(QUEUE_HANDLE);
+    const handle = target.closest(`.ytmls-queue-handle, ${QUEUE_HANDLE}`);
     return handle && row.contains(handle) && handle !== row ? row : null;
+  }
+
+  // The ≡ handle is found by where it is, not by its name (YouTube Music's names for it are not
+  // known): an icon left of the artwork. Its outermost box inside the row that does not hold the
+  // artwork gets .ytmls-queue-handle, and style.css lays that over the row's left edge, unseen, so
+  // the artwork no longer moves when it appears. Checked when the pointer comes over a row (the
+  // handle shows only on hover); done once per row.
+  let queueHandleName = 'not found yet';
+  function markQueueHandle(row) {
+    if (!row || row.querySelector('.ytmls-queue-handle')) return;
+    const art = row.querySelector('img');
+    const artLeft = art?.getBoundingClientRect().left;
+    if (!Number.isFinite(artLeft) || !artLeft) return;
+    for (const icon of row.querySelectorAll(`yt-icon, tp-yt-iron-icon, iron-icon, svg, ${QUEUE_HANDLE}`)) {
+      if (art && icon.contains(art)) continue;
+      const r = icon.getBoundingClientRect();
+      if (!r.width || !r.height || r.right > artLeft + 2) continue;
+      let box = icon;
+      while (box.parentElement && box.parentElement !== row && !box.parentElement.contains(art)) box = box.parentElement;
+      box.classList.add('ytmls-queue-handle');
+      queueHandleName = `${box.localName}${box.id ? `#${box.id}` : ''}${typeof box.className === 'string' && box.className.trim() ? `.${box.className.trim().split(/\s+/).filter(c => c !== 'ytmls-queue-handle').slice(0, 3).join('.')}` : ''}`;
+      return;
+    }
+  }
+  function queueDragDiagnostics() {
+    return `handle ${queueHandleName}`;
   }
 
   function queueRowText(row, selectors) {
@@ -232,6 +258,10 @@
   function bindQueueDrag() {
     if (queueDragBound) return;
     queueDragBound = true;
+    document.addEventListener('pointerover', event => {
+      const row = event.target instanceof Element ? event.target.closest(QUEUE_ROW) : null;
+      if (row && !row.querySelector('.ytmls-queue-handle')) markQueueHandle(row);
+    }, true);
     document.addEventListener('pointerdown', event => {
       if (!event.isTrusted || event.button !== 0) return;
       const row = queueHandleRow(event.target);

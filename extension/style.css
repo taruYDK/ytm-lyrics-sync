@@ -1676,15 +1676,15 @@ html #ytmls-tools-pane .ytmls-listening-tabs > .ytmls-tool-button.ytmls-tool-but
 
 /* ---------- 次のコンテンツ: the drag handle and a held row (queue-drag.js) ----------
    YouTube Music shows a ≡ handle left of the artwork on hover, which pushed the artwork aside. The
-   handle now lies, unseen, over the left edge of the row: the artwork stays put, and the row is still
+   handle (found by its place, queue-drag.js → .ytmls-queue-handle) now lies, unseen, over the left edge of the row: the artwork stays put, and the row is still
    held from its left edge (the cursor turns into a hand there). */
 ytmusic-player-queue-item { position: relative; }
-ytmusic-player-queue-item :is([id*="drag" i], [class*="drag" i]) {
+ytmusic-player-queue-item .ytmls-queue-handle {
   position: absolute !important; left: 0 !important; top: 0 !important; bottom: 0 !important;
   width: 22px !important; height: auto !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important;
   opacity: 0 !important; z-index: 2; cursor: grab; user-select: none; -webkit-user-select: none;
 }
-ytmusic-player-queue-item :is([id*="drag" i], [class*="drag" i]):active { cursor: grabbing; }
+ytmusic-player-queue-item .ytmls-queue-handle:active { cursor: grabbing; }
 /* Held: the real row stays in its place, faded (YouTube Music must find the other rows under the
    pointer to know where it goes), and a copy lifts above the page and follows the pointer. The copy
    takes no clicks. Its shadow reaches only 8px sideways. */

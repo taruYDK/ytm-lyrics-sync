@@ -292,6 +292,8 @@ test('a held pointer (queue drag handle) keeps 歌詞 from opening; a held queue
   assert.match(auto, /!STATE\.pointerNativeDrag\) STATE\.pointerHeldAt = 0; \}, 150\)/);
   assert.match(drag, /setDragImage\(emptyDragImage\(\), 0, 0\)/);
   const css = read('extension/style.css');
-  assert.match(css, /ytmusic-player-queue-item :is\(\[id\*="drag" i\], \[class\*="drag" i\]\) \{\s*position: absolute !important/);
+  assert.match(css, /ytmusic-player-queue-item \.ytmls-queue-handle \{\s*position: absolute !important/);
+  // Found by its place (an icon left of the artwork), not by a name.
+  assert.match(drag, /if \(!r\.width \|\| !r\.height \|\| r\.right > artLeft \+ 2\) continue;/);
   assert.match(css, /\.ytmls-queue-ghost \{[\s\S]*?pointer-events: none/);
 });
