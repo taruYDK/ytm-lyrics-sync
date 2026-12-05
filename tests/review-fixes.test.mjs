@@ -251,3 +251,9 @@ test('P2 small fixes', () => {
   assert.match(read('docs/PRACTICE.md'), /和訳だけは Chrome 138 以降/);
   assert.match(read('extension/style.css'), /@media \(max-width: 640px\) \{\n  #ytmls-tools-pane/);
 });
+
+test('Better Lyrics old door: 403 is shown as reachable in the test, and not asked again for a while', () => {
+  const check = read('extension/provider-check.js');
+  assert.match(check, /probe\.authOk && \(response\.status === 401 \|\| response\.status === 403\)\) return \{state: 'auth'\}/);
+  assert.match(read('src/content/providers.js'), /betterLyricsLegacyBlockedUntil = Date\.now\(\) \+ 6 \* 3600 \* 1000/);
+});

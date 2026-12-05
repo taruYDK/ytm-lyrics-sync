@@ -7,7 +7,9 @@
   const PROBES = [
     {key: 'betterLyrics', label: 'Better Lyrics', url: `https://lyrics-api.boidu.dev/getLyrics?s=${q(SONG.title)}&a=${q(SONG.artist)}&d=${SONG.duration}`,
       found: data => typeof data?.ttml === 'string' && data.ttml.includes('<p')},
-    {key: 'betterLyrics', label: 'Better Lyrics（統合API）', url: `https://lyrics.api.dacubeking.com/lyrics?song=${q(SONG.title)}&artist=${q(SONG.artist)}&duration=${SONG.duration}`,
+    // The old sign-in-free door: it now answers 403 (sign-in needed). Searches use the v2 door,
+    // which signs in by itself, so a 403 here means "reachable", not "broken".
+    {key: 'betterLyrics', label: 'Better Lyrics（統合API）', authOk: true, url: `https://lyrics.api.dacubeking.com/lyrics?song=${q(SONG.title)}&artist=${q(SONG.artist)}&duration=${SONG.duration}`,
       found: data => Boolean(data && ['musixmatchWordByWordLyrics','musixmatchSyncedLyrics','lrclibSyncedLyrics','goLyricsApiTtml','lyrics'].some(key => typeof data[key] === 'string' && data[key].trim()))},
     {key: 'lrclib', label: 'LRCLIB', url: `https://lrclib.net/api/get?track_name=${q(SONG.title)}&artist_name=${q(SONG.artist)}&duration=${SONG.duration}`,
       found: data => typeof data?.syncedLyrics === 'string' && data.syncedLyrics.trim() !== ''},
@@ -21,6 +23,7 @@
   const LABELS = {
     found: '歌詞あり', notfound: '応答あり・見つからず', offline: '接続できません', error: 'エラー',
     slow: '応答が遅い（12秒以上）', disabled: '無効にしています（テストしません）',
+    auth: '接続は正常（認証が必要・検索では自動で認証）',
     testing: '確認中…', nosong: '曲を再生するとテストできます', notab: 'YouTube Musicを開いてください',
     reload: 'YouTube Musicのページを再読み込みしてください',
   };
@@ -30,6 +33,7 @@
   function classify(response, probe, ms = 0) {
     if (!response || response.status === 0) return {state: ms >= 11500 ? 'slow' : 'offline'};
     if (response.status === 404) return {state: 'notfound'};
+    if (probe.authOk && (response.status === 401 || response.status === 403)) return {state: 'auth'};
     if (!response.ok) return {state: 'error', status: response.status};
     return {state: probe.found(response.data) ? 'found' : 'notfound'};
   }
