@@ -2739,6 +2739,7 @@ function perfProbeFramesText() {
       `Guide layout: ${guideLayoutDiagnostics()}`,
       `Queue drag: ${typeof queueDragDiagnostics === "function" ? queueDragDiagnostics() : "n/a"}`,
       `Volume: ${typeof globalThis.ytmlsVolumeDiagnostics === "function" ? globalThis.ytmlsVolumeDiagnostics() : "n/a"}`,
+      `Page motion: ${typeof globalThis.ytmlsPageMotionDiagnostics === "function" ? globalThis.ytmlsPageMotionDiagnostics() : "n/a"}`,
       `Player page layout: ${playerPageLayoutDiagnostics()}`,
       `Mac toolbar: ${macToolbarDiagnostics()}`,
       `Side lyrics: ${typeof sideLyricsDiagnostics === "function" ? sideLyricsDiagnostics() : "n/a"}`,

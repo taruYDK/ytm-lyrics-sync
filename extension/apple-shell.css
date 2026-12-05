@@ -1115,12 +1115,13 @@ html.ytmls-am.ytmls-am.ytmls-am ytmusic-app-layout[no-animation] > ytmusic-playe
 /* While it opens or closes, nothing inside the page is blurred: not the frosted glass (tabs,
    buttons) and not the lyrics lines around the current one. The page is fading and scaling, and
    each blur had to be worked out again for every frame of the motion. They come back when it has
-   settled (ytmls-am-page-moving goes 0.7 s after the change). */
-html.ytmls-am.ytmls-am-page-moving ytmusic-player-page[slot="player-page"] * {
+   settled (ytmls-am-moving on the page goes 0.7 s after the change; keyed to the page, not to <html>,
+   so switching it restyles the page only, not the whole document). */
+html.ytmls-am ytmusic-player-page.ytmls-am-moving[slot="player-page"] * {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
-html.ytmls-am.ytmls-am-page-moving ytmusic-player-page[slot="player-page"] #ytmls-panel .ytmls-line { filter: none !important; }
+html.ytmls-am ytmusic-player-page.ytmls-am-moving[slot="player-page"] #ytmls-panel .ytmls-line { filter: none !important; }
 /* While it opens or closes (apple-shell.js, markPageMoving): the background's drift rests for that
    moment, and picks up again once the page has settled. The page
    itself is only scaled and faded (no blur over the whole page, which had to be redrawn each frame). */

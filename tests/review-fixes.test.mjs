@@ -384,3 +384,12 @@ test('the extension keeps the volume itself and puts it back once after a reload
 test('the moving background is equally light on every page (no jump when the Now Playing page opens)', () => {
   assert.match(read('src/apple-shell/ambient.js'), /function ambientVeil\(\) \{\s*return \.28;\s*\}/);
 });
+
+test('the no-blur-while-moving rule is keyed to the Now Playing page, not to <html>; the motion is measured', () => {
+  const css = read('extension/apple-shell.css');
+  assert.match(css, /ytmusic-player-page\.ytmls-am-moving\[slot="player-page"\] \* \{/);
+  assert.doesNotMatch(css, /html\.ytmls-am\.ytmls-am-page-moving ytmusic-player-page\[slot="player-page"\] \*/);
+  const layout = read('src/apple-shell/page-layout.js');
+  assert.match(layout, /page\?\.classList\.add\('ytmls-am-moving'\)/);
+  assert.match(layout, /globalThis\.ytmlsPageMotionDiagnostics = \(\) => pageMotionReport;/);
+});

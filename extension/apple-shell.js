@@ -1827,11 +1827,37 @@
   let pageFitTimer = 0, pageMovingTimer = 0;
   // While the Now Playing page opens or closes, the moving background's drift rests (and a new
   // background waits to be drawn), so the motion has the machine to itself.
+  // The page itself also gets ytmls-am-moving: the rules that switch off every blur inside it while
+  // it moves are keyed to that, so turning them on and off only works out the styles inside the
+  // page again, not those of the whole document (a home page behind has thousands of parts).
   function markPageMoving() {
+    const page = layoutEl()?.querySelector(':scope > ytmusic-player-page');
     root.classList.add('ytmls-am-page-moving');
+    page?.classList.add('ytmls-am-moving');
     clearTimeout(pageMovingTimer);
-    pageMovingTimer = setTimeout(() => root.classList.remove('ytmls-am-page-moving'), 700);
+    pageMovingTimer = setTimeout(() => {
+      root.classList.remove('ytmls-am-page-moving');
+      document.querySelectorAll('ytmusic-player-page.ytmls-am-moving').forEach(el => el.classList.remove('ytmls-am-moving'));
+    }, 700);
+    measurePageMotion();
   }
+  // How smooth the last opening or closing was, for 診断情報 (Page motion): the frames of the 0.8 s
+  // after the change, the slowest one and how many took longer than 25 ms.
+  let pageMotionReport = 'not measured yet', pageMotionRun = 0;
+  function measurePageMotion() {
+    const run = ++pageMotionRun, began = performance.now();
+    let last = began, worst = 0, slow = 0, frames = 0;
+    const step = now => {
+      if (run !== pageMotionRun) return;
+      const gap = now - last; last = now; frames++;
+      if (gap > worst) worst = gap;
+      if (gap > 25) slow++;
+      if (now - began < 800) { requestAnimationFrame(step); return; }
+      pageMotionReport = `${root.classList.contains('ytmls-am-page-open') ? 'open' : 'close'}: frames=${frames} worst=${Math.round(worst)}ms slow(>25ms)=${slow}`;
+    };
+    requestAnimationFrame(step);
+  }
+  globalThis.ytmlsPageMotionDiagnostics = () => pageMotionReport;
   function fitPlayerPage() {
     const layout = layoutEl();
     const page = layout?.querySelector(':scope > ytmusic-player-page');
