@@ -441,7 +441,7 @@ test('integrated review P1: UI that got stuck, leaks, and the base parts', () =>
   assert.match(share, /const timer = setTimeout\(\(\) => resolve\(null\), 6000\);/);
   assert.ok(share.indexOf("addEventListener('click', closeShareCard)") < share.indexOf('await loadShareArtwork'));
   const controls = read('src/apple-shell/controls.js');
-  assert.match(controls, /shuffle: \(\) => transport\.ytmShuffle\(\),/);
+  assert.match(controls, /shuffleMode = !shuffleMode;/);
   assert.match(controls, /!\(lastSnapshot\.time >= time - 0\.3\)/);
   assert.match(read('src/apple-shell/setup.js'), /function forgetShell\(\) \{[\s\S]*?guideSignature = '';[\s\S]*?ui\.toast = null;/);
   assert.match(read('src/apple-shell/building.js'), /if \(!escapeListenerAdded\) \{ escapeListenerAdded = true;/);
@@ -528,11 +528,14 @@ test('review round 3: new P2 fixes stay in place', () => {
   assert.match(read('extension/popup.js'), /if \(revision !== readingSaveRevision\) return;/);
 });
 
-test('shuffle buttons press YouTube Music own shuffle once, nothing more', () => {
+test('shuffle is a usual on / off: the song goes on, the rest is shown and played in a shuffled order', () => {
   const c = read('src/apple-shell/controls.js');
-  assert.match(c, /shuffle: \(\) => transport\.ytmShuffle\(\),/);
-  const ytm = c.slice(c.indexOf('    ytmShuffle: () => {'), c.indexOf('    repeat: () => {'));
-  assert.doesNotMatch(ytm, /dispatchEvent/, 'one press only: a second tap turned it back off');
-  assert.match(c, /next: \(\) => pressChanging\(barButton\('\.next-button'\), trackState\),/);
+  const shuffle = c.slice(c.indexOf('    shuffle: () => {'), c.indexOf('    ytmShuffle: () => {'));
+  assert.doesNotMatch(shuffle, /press\(|ytmShuffle\(/, 'YouTube Music own shuffle is not used');
+  assert.match(shuffle, /chrome\.storage\.local\.set\(\{\[SHUFFLE_MODE_KEY\]: shuffleMode\}\)/);
+  assert.match(c, /next: \(\) => \{ if \(shuffleMode && playNextShuffled\(\)\) return;/);
+  assert.match(c, /if \(item\.style\.order !== order\) item\.style\.order = order;/);
+  assert.match(c, /if \(lastSnapshot\.time < lastSnapshot\.duration - 0\.7\) return;\s*if \(repeatMode\(\) === 'one'\) return;/);
+  assert.match(read('extension/style.css'), /html\.ytmls-shuffle-on :has\(> ytmusic-player-queue-item\) \{ display: flex !important; flex-direction: column !important; \}/);
   assert.match(read('src/apple-shell/building.js'), /button\('shuffle', 'シャッフル', 'shuffle', transport\.shuffle\)/);
 });

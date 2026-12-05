@@ -20,8 +20,11 @@
     lastSnapshot.duration = Number(payload.duration);
     lastSnapshot.state = Number(payload.playerState);
     lastSnapshot.rate = Number(payload.playbackRate) > 0 ? Number(payload.playbackRate) : 1;
-    // (The extension's own shuffle mode is retired: any marks it left in the queue go.)
-    if (shuffleMarkAt === 0) { shuffleMarkAt = 1; try { markShuffleNext(); } catch (_) {} }
+    try {
+      shuffleAtSongEnd();
+      // About once a second: the shuffled order follows the queue (songs played, added, removed).
+      if (performance.now() - shuffleShownAt > 1000 && (shuffleMode || root.classList.contains('ytmls-shuffle-on'))) showShuffleOrder();
+    } catch (_) {}
     if (Number(payload.playerState) === 1 && !volumePlayStartedAt) volumePlayStartedAt = performance.now();
     // The extension switched off: YouTube Music keeps its own volume (nothing put back or saved).
     // Off when the page opened: no putting back later either (switching on mid-session must not
@@ -161,80 +164,90 @@
     const media = currentVideo();
     return media ? {volume: Math.round(media.volume * 100), muted: media.muted} : {volume: 100, muted: false};
   }
-  // ---------- Shuffle on / off (the extension's own) ----------
+  // ---------- Shuffle on / off, like a phone's music app (the extension's own) ----------
+  // On: the song playing goes on; the songs after it are put in a random order, and 次のコンテンツ
+  // shows them in that order (CSS order on YouTube Music's own rows: the rows are not moved, so
+  // they still play when pressed). Next and the end of a song play the next one in that order.
+  // Off: the list shows YouTube Music's order again. YouTube Music's own shuffle button is not used
+  // (on the web it reorders the queue and starts again from another song).
   const SHUFFLE_MODE_KEY = 'ytmlsShuffleModeV1';
-  const shuffleRecent = []; // the songs played in this shuffle, so they do not come round again soon
-  let shuffleJumpedFor = '';
+  let shuffleOrder = [];      // song ids (title + artist) still to come, in the shuffled order
+  let shuffleJumpedFor = '';  // the song whose end already started the next one
+  let shuffleShownAt = 0;
   try {
-    // The on / off it saved before is no longer used.
-    chrome.storage.local.remove(SHUFFLE_MODE_KEY, () => void chrome.runtime?.lastError);
+    chrome.storage.local.get({[SHUFFLE_MODE_KEY]: false}, data => { if (!chrome.runtime?.lastError) { shuffleMode = data?.[SHUFFLE_MODE_KEY] === true; shuffleOrder = []; showShuffleOrder(); syncShuffleRepeat(); } });
+    chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes[SHUFFLE_MODE_KEY]) { shuffleMode = changes[SHUFFLE_MODE_KEY].newValue === true; shuffleOrder = []; showShuffleOrder(); syncShuffleRepeat(); } });
   } catch (_) {}
   const queueSongId = (item, index) => { const info = queueItemInfo(item, index); return `${info.title}\n${info.byline}`; };
-  // Plays a song from the queue at random: not the one playing, and not one played lately in this
-  // shuffle (while there are others). False when there is nothing to pick.
-  // The song picked to come next is chosen ahead (so 次の曲 can show it) and kept until it plays or
-  // leaves the queue.
-  let shuffleNextPick = '';
-  function shuffleNextIndex(items) {
-    const current = items.findIndex(item => item.hasAttribute('selected'));
-    if (current >= 0) {
-      const id = queueSongId(items[current], current);
-      if (!shuffleRecent.includes(id)) shuffleRecent.push(id);
-      if (shuffleNextPick === id) shuffleNextPick = ''; // it is playing now
-    }
-    // Remember up to half the queue, so the order does not repeat soon but always has a choice.
-    while (shuffleRecent.length > Math.max(1, Math.floor(items.length / 2))) shuffleRecent.shift();
-    const kept = shuffleNextPick ? items.findIndex((item, index) => index !== current && queueSongId(item, index) === shuffleNextPick) : -1;
-    if (kept >= 0) return kept;
-    let choices = items.map((item, index) => index).filter(index => index !== current && !shuffleRecent.includes(queueSongId(items[index], index)));
-    if (!choices.length) choices = items.map((item, index) => index).filter(index => index !== current);
-    if (!choices.length) return -1;
-    const pick = choices[Math.floor(Math.random() * choices.length)];
-    shuffleNextPick = queueSongId(items[pick], pick);
-    return pick;
+  function shuffled(list) {
+    const out = [...list];
+    for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+    return out;
   }
-  function playRandomQueueItem() {
+  // The order kept up to date with the queue: the song playing leaves it, songs gone from the queue
+  // leave it, songs added to the queue join it at random places.
+  function updateShuffleOrder(items) {
+    const ids = items.map((item, index) => queueSongId(item, index));
+    const current = items.findIndex(item => item.hasAttribute('selected'));
+    const currentId = current >= 0 ? ids[current] : '';
+    const after = new Set(ids.filter((id, index) => index > current));
+    shuffleOrder = shuffleOrder.filter(id => id !== currentId && after.has(id));
+    const known = new Set(shuffleOrder);
+    for (const id of shuffled([...after].filter(id => !known.has(id) && id !== currentId))) {
+      shuffleOrder.splice(Math.floor(Math.random() * (shuffleOrder.length + 1)), 0, id);
+    }
+    return {ids, current};
+  }
+  function showShuffleOrder() {
+    shuffleShownAt = performance.now();
     const items = typeof queueItems === 'function' ? queueItems() : [];
-    if (items.length < 2) return false;
-    const pick = shuffleNextIndex(items);
-    if (pick < 0) return false;
-    shuffleRecent.push(queueSongId(items[pick], pick));
-    shuffleNextPick = '';
+    root.classList.toggle('ytmls-shuffle-on', shuffleMode && items.length > 1);
+    if (!shuffleMode) { for (const item of items) if (item.style.order) item.style.removeProperty('order'); return; }
+    const {ids, current} = updateShuffleOrder(items);
+    // Songs already played (before the playing one) stay on top in their order, then the playing
+    // one, then the shuffled order.
+    const place = new Map(shuffleOrder.map((id, index) => [id, index + 1]));
+    items.forEach((item, index) => {
+      const order = index < current ? String(index - items.length - 1) : index === current ? '0' : String(place.get(ids[index]) || items.length + 1);
+      if (item.style.order !== order) item.style.order = order;
+    });
+  }
+  function nextShuffleItem() {
+    const items = typeof queueItems === 'function' ? queueItems() : [];
+    if (!shuffleMode || items.length < 2) return null;
+    const {ids} = updateShuffleOrder(items);
+    const index = shuffleOrder.length ? ids.indexOf(shuffleOrder[0]) : -1;
+    return index >= 0 ? {item: items[index], index} : null;
+  }
+  function playNextShuffled() {
+    const next = nextShuffleItem();
+    if (!next) return false;
+    shuffleOrder.shift();
     shuffleJumpedFor = lastSnapshot.videoId;
-    playQueueItem(items[pick]);
+    playQueueItem(next.item);
+    setTimeout(showShuffleOrder, 600);
     return true;
   }
-  // The song shuffle plays next is marked in YouTube Music's queue list (次のコンテンツ), since
-  // the list itself keeps its order.
-  let shuffleMarkAt = 0;
-  function markShuffleNext() {
-    shuffleMarkAt = performance.now();
-    const items = typeof queueItems === 'function' ? queueItems() : [];
-    const pick = shuffleMode && items.length >= 2 ? shuffleNextIndex(items) : -1;
-    items.forEach((item, index) => { if (item.classList.contains('ytmls-shuffle-next') !== (index === pick)) item.classList.toggle('ytmls-shuffle-next', index === pick); });
-    if (!shuffleMode) document.querySelectorAll('.ytmls-shuffle-next').forEach(item => item.classList.remove('ytmls-shuffle-next'));
-  }
-  // "Title — artist" of the song shuffle will play next ('' when off or nothing to pick).
+  // "Title — artist" of the song that comes next with shuffle on ('' when off).
   function shuffleNextLabel() {
-    if (!shuffleMode) return '';
-    const items = typeof queueItems === 'function' ? queueItems() : [];
-    if (items.length < 2) return '';
-    const pick = shuffleNextIndex(items);
-    if (pick < 0) return '';
-    const info = queueItemInfo(items[pick], pick);
+    const next = nextShuffleItem();
+    if (!next) return '';
+    const info = queueItemInfo(next.item, next.index);
     const artist = String(info.byline || '').split(/[•·]/)[0].trim();
     return `${info.title}${artist ? ` — ${artist}` : ''}`;
   }
-  // A song about to end on its own with shuffle on: the random one starts instead of the next in
-  // the queue (just before the end, so the next one in order never starts). Not with repeat-one.
+  // A song about to end on its own: the next one in the shuffled order starts instead of the next in
+  // YouTube Music's order (just before the end, so that one never starts). Not with repeat-one.
   function shuffleAtSongEnd() {
     if (!shuffleMode || lastSnapshot.state !== 1 || !lastSnapshot.videoId || shuffleJumpedFor === lastSnapshot.videoId) return;
     if (!Number.isFinite(lastSnapshot.duration) || lastSnapshot.duration < 5 || !Number.isFinite(lastSnapshot.time)) return;
     if (lastSnapshot.time < lastSnapshot.duration - 0.7) return;
     if (repeatMode() === 'one') return;
     shuffleJumpedFor = lastSnapshot.videoId;
-    playRandomQueueItem();
+    playNextShuffled();
   }
+  // Marks an earlier version left on the rows go.
+  document.querySelectorAll('.ytmls-shuffle-next').forEach(item => item.classList.remove('ytmls-shuffle-next'));
   function setVolume(value) {
     const volume = Math.round(Math.min(100, Math.max(0, Number(value) || 0)));
     volumeState.volume = volume;
@@ -287,14 +300,17 @@
       const id = lastSnapshot.videoId, time = lastSnapshot.time;
       return press(barButton('.previous-button'), () => lastSnapshot.videoId !== id || !(lastSnapshot.time >= time - 0.3));
     },
-    // With shuffle on, the next song is picked at random from the queue.
-    next: () => pressChanging(barButton('.next-button'), trackState),
-    // Shuffle on / off, like a phone's music app: the song playing goes on, and the songs after it
-    // are picked at random from the queue (playRandomQueueItem). YouTube Music's own shuffle button
-    // is not pressed: on the web it reorders the queue and jumps to another song at once.
-    // Both shuffle buttons (toolbar, fullscreen lyrics): exactly YouTube Music's own shuffle button,
-    // one press of it and nothing more, so it does what that button does.
-    shuffle: () => transport.ytmShuffle(),
+    // With shuffle on, the next song in the shuffled order.
+    next: () => { if (shuffleMode && playNextShuffled()) return; pressChanging(barButton('.next-button'), trackState); },
+    // Both shuffle buttons (toolbar, fullscreen lyrics): the extension's shuffle on / off.
+    shuffle: () => {
+      shuffleMode = !shuffleMode;
+      shuffleOrder = [];
+      try { chrome.storage.local.set({[SHUFFLE_MODE_KEY]: shuffleMode}); } catch (_) {}
+      showShuffleOrder();
+      flashButton(ui.shuffle);
+      syncShuffleRepeat();
+    },
     // YouTube Music's own shuffle (the toolbar): reorders the queue. Its button may not say whether
     // it is on, so what changes on it between the two is learned from our own presses.
     ytmShuffle: () => {

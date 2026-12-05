@@ -69,7 +69,7 @@
     const controls = document.createElement('div');
     controls.className = 'ytmls-am-capsule ytmls-am-controls';
     controls.append(
-      // YouTube Music's own shuffle (reorders 次のコンテンツ), as in the fullscreen lyrics.
+      // The extension's shuffle on / off, as in the fullscreen lyrics.
       button('shuffle', 'シャッフル', 'shuffle', transport.shuffle),
       button('prev', '前へ', 'prev', transport.prev),
       button('play', '再生', 'play', transport.play),
