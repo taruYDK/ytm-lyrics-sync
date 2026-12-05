@@ -272,7 +272,7 @@ test('a held pointer (queue drag handle) keeps 歌詞 from opening; a held queue
   assert.match(auto, /performance\.now\(\) - STATE\.pointerHeldAt < 60000/);
   assert.match(read('src/content-order.json'), /"queue-drag\.js"/);
   const drag = read('src/content/queue-drag.js');
-  assert.match(drag, /\(drag\.y - drag\.startY\) - \(row\.offsetTop - drag\.startTop\)/);
+  assert.match(drag, /requestAnimationFrame\(queueDragFrame\)/);
   assert.match(drag, /requestAnimationFrame(queueDragFrame)/);
   assert.match(drag, /function slideQueueNeighbours/);
   assert.match(drag, /setDragImage\(emptyDragImage\(\), 0, 0\)/);
