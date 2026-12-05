@@ -355,6 +355,7 @@ test('a volume set from the extension is saved where YouTube Music reads it afte
   assert.equal(JSON.parse(JSON.parse(local.getItem('yt-player-volume')).data).volume, 6);
   assert.ok(JSON.parse(local.getItem('yt-player-volume')).expiration > Date.now());
   assert.equal(JSON.parse(JSON.parse(session.getItem('yt-player-volume')).data).volume, 6);
-  assert.equal(slider.value, 6);
-  assert.deepEqual(slider.events, ['change']);
+  // YouTube Music's own slider is left alone.
+  assert.equal(slider.value, 16);
+  assert.deepEqual(slider.events, []);
 });

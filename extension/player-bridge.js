@@ -248,8 +248,9 @@
 
   // player.setVolume changes the sound but YouTube Music does not save it: only its own volume slider
   // does, so after a reload the volume set from this extension's slider went back to the old one.
-  // YouTube Music's own (hidden) slider is moved to the same value, and the saved copy that a reload
-  // reads (yt-player-volume, the same format YouTube Music writes) is updated too.
+  // The saved copy that a reload reads (yt-player-volume, the same format YouTube Music writes) is
+  // updated. YouTube Music's own (hidden) slider is not touched: moving it (an earlier try) made the
+  // volume drop by itself.
   let volumeSaveTimer = 0;
   function rememberVolumeSetting(player) {
     clearTimeout(volumeSaveTimer);
@@ -259,13 +260,6 @@
       if (volume === null) return;
       let muted = false;
       try { muted = !!player.isMuted(); } catch (_) {}
-      try {
-        const slider = document.querySelector('ytmusic-player-bar #volume-slider');
-        if (slider && 'value' in slider && Number(slider.value) !== volume) {
-          slider.value = volume;
-          slider.dispatchEvent(new CustomEvent('change', {bubbles: true, composed: true}));
-        }
-      } catch (_) {}
       writeVolumeStore(Math.round(volume), muted);
     }, 250);
   }
