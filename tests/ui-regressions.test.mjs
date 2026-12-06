@@ -31,18 +31,12 @@ test('offset renderer: focused range survives storage-driven refresh',()=>{
  vm.runInContext('trackTimingRenderedVideoId = "song"',h.c);
  h.c.renderTrackTimingPoints();assert.equal(rebuilds,0);
 });
-test('読むモード (tracking OFF): the sung line still lights up, but the list never scrolls by itself',()=>{
- const cls=()=>{const set=new Set();return {set,toggle(n,on){on?set.add(n):set.delete(n);},contains:n=>set.has(n)};};
- const rows=[0,1,2].map(()=>({classList:cls(),isConnected:true}));let scrolls=0;
- const c=vm.createContext({STATE:{enabled:true,hasSync:true,lines:[{},{},{}],trackingEnabled:false,currentIndex:-1,currentWordIndex:-1,syncLevel:'line'},
- listEl:{children:rows,clientHeight:300,scrollTo(){scrolls++;}},timingOffsetSeconds:()=>0,getAuthoritativeDuration:()=>0,
+test('tracking OFF: clears once then avoids repeated DOM work',()=>{
+ const c=vm.createContext({STATE:{hasSync:true,lines:[{}],trackingEnabled:false,currentIndex:1,currentWordIndex:2},listEl:{},
  performance:{now:()=>1},getVideoElement:()=>({}),canTrackCurrentPlayback:()=>true,getGuardedPlaybackTime:()=>1});
- vm.runInContext(read('src/content/tracking.js'),c);
- c.findCurrentLineIndex=()=>1;c.updateHighlight(1);
- assert.equal(c.STATE.currentIndex,1);assert(rows[1].classList.contains('ytmls-active'));
- c.findCurrentLineIndex=()=>2;c.updateHighlight(2);
- assert(rows[2].classList.contains('ytmls-active'));assert(!rows[1].classList.contains('ytmls-active'));
- assert.equal(scrolls,0);assert.equal(c.trackingAllowsAutoScroll(),false);
+ vm.runInContext(read('src/content/tracking.js'),c);let clears=0;
+ c.clearTrackingVisuals=()=>{clears++;c.STATE.currentIndex=-1;c.STATE.currentWordIndex=-1;};
+ for(let i=0;i<120;i++)c.updateHighlight(1);assert.equal(clears,1);
 });
 test('author shortcuts: protect only panel controls, leaving outside playback controls eligible',()=>{
  const record={},save={},back={},undo={},seekStart={},link={},roleButton={},play={},outsideLink={},outsideRole={};

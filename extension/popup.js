@@ -1,7 +1,6 @@
 const enabledToggle = document.getElementById("enabledToggle");
 const fontSizeSelect = document.getElementById("fontSizeSelect");
 const focusFadeToggle = document.getElementById("focusFadeToggle");
-const trackingToggle = document.getElementById("trackingToggle");
 const autoLyricsOnIdleToggle = document.getElementById("autoLyricsOnIdleToggle");
 const wordTrackingStyleSelect = document.getElementById("wordTrackingStyleSelect");
 const wordGlowToggle = document.getElementById("wordGlowToggle");
@@ -216,7 +215,6 @@ chrome.storage.sync.get(
     trackingPosition: 30,
     manualScrollReturnMs: 3500,
     pauseFadeMs: 300,
-    trackingEnabled: true,
     autoLyricsOnIdle: true,
     wordTrackingStyle: "smooth",
     wordGlow: true,
@@ -234,7 +232,6 @@ chrome.storage.sync.get(
     readingEnglishToggle.checked = data.readingEnglish !== false;
     enabledToggle.checked = data.enabled !== false;
     focusFadeToggle.checked = data.focusFade !== false;
-    trackingToggle.checked = data.trackingEnabled !== false;
     autoLyricsOnIdleToggle.checked = data.autoLyricsOnIdle !== false;
     wordGlowToggle.checked = data.wordGlow !== false;
     prefetchNextLyricsToggle.checked = data.prefetchNextLyrics !== false;
@@ -256,7 +253,6 @@ chrome.storage.sync.get(
 enabledToggle.addEventListener("change", () => chrome.storage.sync.set({ enabled: enabledToggle.checked }));
 fontSizeSelect.addEventListener("change", () => chrome.storage.sync.set({ fontSize: Number(fontSizeSelect.value), uiVersion: 9 }));
 focusFadeToggle.addEventListener("change", () => chrome.storage.sync.set({ focusFade: focusFadeToggle.checked }));
-trackingToggle.addEventListener("change", () => chrome.storage.sync.set({ trackingEnabled: trackingToggle.checked }));
 autoLyricsOnIdleToggle.addEventListener("change", () => chrome.storage.sync.set({ autoLyricsOnIdle: autoLyricsOnIdleToggle.checked }));
 wordTrackingStyleSelect.addEventListener("change", () => chrome.storage.sync.set({ wordTrackingStyle: wordTrackingStyleSelect.value }));
 wordGlowToggle.addEventListener("change", () => chrome.storage.sync.set({ wordGlow: wordGlowToggle.checked }));

@@ -773,7 +773,9 @@ function perfProbeFramesText() {
           STATE.readingJapanese = data.readingJapanese !== false;
           STATE.readingEnglish = data.readingEnglish !== false;
           STATE.enabled = data.enabled !== false;
-          STATE.trackingEnabled = data.trackingEnabled !== false;
+          // 読むモード was removed: lyrics always follow playback. A saved "off" from before is cleared.
+          STATE.trackingEnabled = true;
+          if (data.trackingEnabled === false) chrome.storage.sync.remove('trackingEnabled', () => void chrome.runtime.lastError);
           STATE.autoLyricsOnIdle = data.autoLyricsOnIdle !== false;
           STATE.wordTrackingStyle = ["smooth", "silky"].includes(String(data.wordTrackingStyle))
             ? String(data.wordTrackingStyle)
@@ -874,16 +876,6 @@ function perfProbeFramesText() {
           STATE.fontSize = Number(changes.fontSize.newValue) || 32;
           applySettings();
           scheduleTrackingRealignment();
-        }
-
-        if (changes.trackingEnabled) {
-          STATE.trackingEnabled = changes.trackingEnabled.newValue !== false;
-          manualScrollUntil = 0;
-          pendingReturnToCurrent = false;
-          applySettings();
-          const media = getVideoElement();
-          if (!STATE.trackingEnabled) cancelLyricsFollowScroll(true);
-          if (media && STATE.hasSync) updateHighlight(getAuthoritativePlaybackTime(media) || 0, true);
         }
 
         if (changes.wordTrackingStyle) {
@@ -3253,8 +3245,7 @@ function perfProbeFramesText() {
     setStyle(listEl, "fontSize", STATE.fontSize + "px");
     if (panelEl) {
       setData(panelEl, "sync", STATE.syncLevel || "none");
-      setData(panelEl, "trackingMode", "auto");
-      setData(panelEl, "reading", STATE.trackingEnabled ? "false" : "true");
+      setData(panelEl, "trackingMode", STATE.trackingEnabled ? "auto" : "off");
       setData(panelEl, "wordTracking", STATE.wordTrackingStyle || "smooth");
       setData(panelEl, "wordGlow", STATE.wordGlow === false ? "off" : "on");
       setData(panelEl, "focusFade", STATE.focusFade ? "on" : "off");
@@ -7972,8 +7963,10 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     STATE.pendingInitialHighlight = false;
     STATE.lastTrackingPulseAt = performance.now();
 
-    // 読むモード (trackingEnabled false): the sung line still lights up; only the automatic scroll stops
-    // (trackingAllowsAutoScroll), so the place being read is never taken away.
+    if (!STATE.trackingEnabled) {
+      if (STATE.currentIndex !== -1 || STATE.currentWordIndex !== -1) clearTrackingVisuals();
+      return;
+    }
 
     const adjustedTime = Math.max(0, safeCurrentTime + timingOffsetSeconds(safeCurrentTime, getAuthoritativeDuration(media)));
     const idx = findCurrentLineIndex(adjustedTime);
@@ -8437,7 +8430,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     if (!STATE.enabled) return '拡張機能はOFFです';
     if (STATE.isSearching) return STATE.hasLyricsResult ? '取得済み・ほかの候補を検索中' + (STATE.source ? ' · ' + STATE.source : '') : '歌詞を検索中…';
     // While lyrics play normally the source badge says enough; only exceptions get text.
-    if (STATE.hasLyricsResult) return (STATE.hasSync ? (STATE.trackingEnabled ? '' : '読むモード') : '同期時刻のない歌詞') + (STATE.source ? ' · ' + STATE.source : '');
+    if (STATE.hasLyricsResult) return (STATE.hasSync ? '' : '同期時刻のない歌詞') + (STATE.source ? ' · ' + STATE.source : '');
     return STATE.lastTrackKey ? '同期歌詞が見つかりません' : '曲の読み込み待ち';
   }
   function fitMoreMenu(more, menu) {
@@ -8832,7 +8825,7 @@ function refreshPracticeFullscreen() {
 function syncPracticeFullscreenTracking() {
  const box=practiceFullscreen;if(!box)return;
  const list=box.querySelector('.ytmls-full-list');
- const tracking=practiceCurrent(STATE.displayedVideoId),follow=tracking&&STATE.trackingEnabled!==false;box.dataset.reading=String(STATE.trackingEnabled===false);
+ const tracking=STATE.trackingEnabled!==false&&practiceCurrent(STATE.displayedVideoId);
  box.dataset.wordTracking=tracking?(STATE.wordTrackingStyle||'smooth'):'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
  const index=tracking?STATE.currentIndex:-1,changed=index!==practiceFullIndex;
  box.dataset.focusFade=tracking&&index>=0&&STATE.focusFade!==false?'on':'off';
@@ -8842,7 +8835,7 @@ function syncPracticeFullscreenTracking() {
   const source=original.querySelectorAll('.ytmls-word'),target=row.querySelectorAll('.ytmls-word');
   source.forEach((word,i)=>{if(!target[i])return;if(target[i].className!==word.className)target[i].className=word.className;if(target[i].style.cssText!==word.style.cssText)target[i].style.cssText=word.style.cssText;});
  }
- if(follow&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
+ if(tracking&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
   const rect=list.getBoundingClientRect(),lineRect=row.getBoundingClientRect();
   const top=Math.max(0,list.scrollTop+lineRect.top-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||30)/100);
   const smooth=changed&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight');
@@ -9270,7 +9263,7 @@ function sideLyricsCurrentIndex() {
  const own = liveLyricsIndex();
  sideLyricsDebug.own = own;
  if (own >= 0) return own;
- const shown = STATE.hasSync && liveLyricsCurrent() ? STATE.currentIndex : -1;
+ const shown = STATE.hasSync && liveLyricsCurrent() && STATE.trackingEnabled !== false ? STATE.currentIndex : -1;
  return Number.isInteger(shown) && shown >= 0 && shown < STATE.lines.length ? shown : -1;
 }
 function followSideLyricsMeasured() {
@@ -10409,15 +10402,8 @@ function ensureEnhancementControls(){
   });button.setAttribute('aria-label','文字サイズ '+name);button.dataset.size=String(size);}
   display.querySelector('.ytmls-menu-label').after(sizes);
   if(typeof attachGlassSegment==='function')attachGlassSegment(sizes);
-  // 読むモード is an on/off setting, so it is a row with a switch (not a "切り替え" action whose label flips).
-  const mode=practiceButton(playback,'',()=>{chrome.storage.sync.set({trackingEnabled:!STATE.trackingEnabled},()=>{if(chrome.runtime.lastError)mode.setAttribute('aria-description', '設定を保存できませんでした');});});mode.id='ytmls-reading-mode';mode.dataset.icon='book';mode.setAttribute('role','switch');
-  const modeName=document.createElement('span');modeName.className='ytmls-menu-name';modeName.textContent='読むモード';
-  const modeSwitch=document.createElement('span');modeSwitch.className='ytmls-menu-switch';modeSwitch.setAttribute('aria-hidden','true');
-  mode.append(modeName,modeSwitch);mode.setAttribute('aria-description','自動スクロールを止めて、歌詞を自由に読む');
-  playback.querySelector('.ytmls-menu-label').after(mode);
   // Timing is adjusted from the player bar's 歌詞 0.0秒 button (inside this menu on narrow windows), so no second entry here.
  }
- const mode=playback.querySelector('#ytmls-reading-mode'),reading=String(!STATE.trackingEnabled);if(mode.getAttribute('aria-checked')!==reading)mode.setAttribute('aria-checked',reading);
  const available=practiceCurrent(STATE.displayedVideoId)&&STATE.lines.length>0;
  display.querySelectorAll('.ytmls-size-presets button').forEach(b=>{if(!b.dataset.saving)b.disabled=!available||!practiceLocalReady||!practiceSyncReady;const current=String(Number(b.dataset.size)===Number(STATE.fontSize));if(b.getAttribute('aria-pressed')!==current)b.setAttribute('aria-pressed',current);});
  const empty = panelEl.querySelector('#ytmls-empty');

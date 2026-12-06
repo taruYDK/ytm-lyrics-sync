@@ -1560,8 +1560,3 @@ html.ytmls-am #ytmls-fullscreen.ytmls-full-mac:has(.ytmls-full-transport-play[da
 html:not(.ytmls-lyrics-motion-lightweight):not(.ytmls-extra-motion-disabled) #ytmls-side-lyrics .ytmls-side-line.has-words .ytmls-word { position: relative; top: 0; transition: top 450ms cubic-bezier(.2, .8, .3, 1); }
 html:not(.ytmls-lyrics-motion-lightweight):not(.ytmls-extra-motion-disabled) #ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word:is(.is-now, .is-sung) { top: -.06em; }
 @media (prefers-reduced-motion: reduce) { #ytmls-side-lyrics .ytmls-word { top: 0 !important; transition: none !important; } }
-
-/* 読むモード (lyrics do not scroll by themselves): the sung line still lights up and the others
-   stay softer, but none is blurred, since any line may be the one being read. */
-html #ytmls-panel[data-reading="true"] .ytmls-line,
-html #ytmls-fullscreen[data-reading="true"] .ytmls-full-line { filter: none !important; }

@@ -30,7 +30,9 @@
           STATE.readingJapanese = data.readingJapanese !== false;
           STATE.readingEnglish = data.readingEnglish !== false;
           STATE.enabled = data.enabled !== false;
-          STATE.trackingEnabled = data.trackingEnabled !== false;
+          // 読むモード was removed: lyrics always follow playback. A saved "off" from before is cleared.
+          STATE.trackingEnabled = true;
+          if (data.trackingEnabled === false) chrome.storage.sync.remove('trackingEnabled', () => void chrome.runtime.lastError);
           STATE.autoLyricsOnIdle = data.autoLyricsOnIdle !== false;
           STATE.wordTrackingStyle = ["smooth", "silky"].includes(String(data.wordTrackingStyle))
             ? String(data.wordTrackingStyle)
@@ -131,16 +133,6 @@
           STATE.fontSize = Number(changes.fontSize.newValue) || 32;
           applySettings();
           scheduleTrackingRealignment();
-        }
-
-        if (changes.trackingEnabled) {
-          STATE.trackingEnabled = changes.trackingEnabled.newValue !== false;
-          manualScrollUntil = 0;
-          pendingReturnToCurrent = false;
-          applySettings();
-          const media = getVideoElement();
-          if (!STATE.trackingEnabled) cancelLyricsFollowScroll(true);
-          if (media && STATE.hasSync) updateHighlight(getAuthoritativePlaybackTime(media) || 0, true);
         }
 
         if (changes.wordTrackingStyle) {

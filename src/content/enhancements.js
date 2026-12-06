@@ -29,15 +29,8 @@ function ensureEnhancementControls(){
   });button.setAttribute('aria-label','文字サイズ '+name);button.dataset.size=String(size);}
   display.querySelector('.ytmls-menu-label').after(sizes);
   if(typeof attachGlassSegment==='function')attachGlassSegment(sizes);
-  // 読むモード is an on/off setting, so it is a row with a switch (not a "切り替え" action whose label flips).
-  const mode=practiceButton(playback,'',()=>{chrome.storage.sync.set({trackingEnabled:!STATE.trackingEnabled},()=>{if(chrome.runtime.lastError)mode.setAttribute('aria-description', '設定を保存できませんでした');});});mode.id='ytmls-reading-mode';mode.dataset.icon='book';mode.setAttribute('role','switch');
-  const modeName=document.createElement('span');modeName.className='ytmls-menu-name';modeName.textContent='読むモード';
-  const modeSwitch=document.createElement('span');modeSwitch.className='ytmls-menu-switch';modeSwitch.setAttribute('aria-hidden','true');
-  mode.append(modeName,modeSwitch);mode.setAttribute('aria-description','自動スクロールを止めて、歌詞を自由に読む');
-  playback.querySelector('.ytmls-menu-label').after(mode);
   // Timing is adjusted from the player bar's 歌詞 0.0秒 button (inside this menu on narrow windows), so no second entry here.
  }
- const mode=playback.querySelector('#ytmls-reading-mode'),reading=String(!STATE.trackingEnabled);if(mode.getAttribute('aria-checked')!==reading)mode.setAttribute('aria-checked',reading);
  const available=practiceCurrent(STATE.displayedVideoId)&&STATE.lines.length>0;
  display.querySelectorAll('.ytmls-size-presets button').forEach(b=>{if(!b.dataset.saving)b.disabled=!available||!practiceLocalReady||!practiceSyncReady;const current=String(Number(b.dataset.size)===Number(STATE.fontSize));if(b.getAttribute('aria-pressed')!==current)b.setAttribute('aria-pressed',current);});
  const empty = panelEl.querySelector('#ytmls-empty');

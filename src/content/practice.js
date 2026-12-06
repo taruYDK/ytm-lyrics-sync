@@ -322,7 +322,7 @@ function refreshPracticeFullscreen() {
 function syncPracticeFullscreenTracking() {
  const box=practiceFullscreen;if(!box)return;
  const list=box.querySelector('.ytmls-full-list');
- const tracking=practiceCurrent(STATE.displayedVideoId),follow=tracking&&STATE.trackingEnabled!==false;box.dataset.reading=String(STATE.trackingEnabled===false);
+ const tracking=STATE.trackingEnabled!==false&&practiceCurrent(STATE.displayedVideoId);
  box.dataset.wordTracking=tracking?(STATE.wordTrackingStyle||'smooth'):'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
  const index=tracking?STATE.currentIndex:-1,changed=index!==practiceFullIndex;
  box.dataset.focusFade=tracking&&index>=0&&STATE.focusFade!==false?'on':'off';
@@ -332,7 +332,7 @@ function syncPracticeFullscreenTracking() {
   const source=original.querySelectorAll('.ytmls-word'),target=row.querySelectorAll('.ytmls-word');
   source.forEach((word,i)=>{if(!target[i])return;if(target[i].className!==word.className)target[i].className=word.className;if(target[i].style.cssText!==word.style.cssText)target[i].style.cssText=word.style.cssText;});
  }
- if(follow&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
+ if(tracking&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
   const rect=list.getBoundingClientRect(),lineRect=row.getBoundingClientRect();
   const top=Math.max(0,list.scrollTop+lineRect.top-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||30)/100);
   const smooth=changed&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight');

@@ -798,11 +798,7 @@ html.music-glass.ytmls-external-lyrics-open ytmusic-player-page tp-yt-paper-tab.
 #ytmls-more #ytmls-playback-menu #ytmls-track-offset-button .ytmls-track-offset-label { display: none !important; }
 #ytmls-more #ytmls-playback-menu #ytmls-track-offset-button .ytmls-menu-name { display: inline !important; }
 #ytmls-more #ytmls-playback-menu #ytmls-track-offset-button .ytmls-menu-value { display: inline-block !important; margin-left: auto; color: rgb(var(--lg-ink) / .6); }
-#ytmls-more .ytmls-menu-group > #ytmls-reading-mode .ytmls-menu-switch { margin-left: auto; background: rgb(var(--lg-ink) / .2); }
-#ytmls-more .ytmls-menu-group > #ytmls-reading-mode[aria-checked="true"] .ytmls-menu-switch { background: #34c759; }
 #ytmls-more .ytmls-menu-footer .ytmls-diagnostic-details > summary { min-height: 34px; font-size: 13px !important; color: rgb(var(--lg-ink) / .7) !important; }
-html.ytmls-lyrics-motion-lightweight #ytmls-more .ytmls-menu-switch,
-html.ytmls-lyrics-motion-lightweight #ytmls-more .ytmls-menu-switch::after { transition: none !important; }
 
 /* ---------- 歌詞候補: a quieter list ----------
    Each candidate is its own rounded row with a little space between (no box inside a box), the
