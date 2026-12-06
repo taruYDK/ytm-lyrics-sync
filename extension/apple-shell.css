@@ -388,16 +388,16 @@ html.ytmls-am-no-side .ytmls-am-menu { display: grid; }
   transition: opacity .12s, transform .12s;
 }
 .ytmls-am-tip.is-on { opacity: 1; transform: translateX(-50%); }
-/* The progress bar's tip: just right of the pointer (not centred under it), with the lyric sung at
-   that point under the time. */
+/* The progress bar's tip: right of the pointer (not centred under it), one line: the time, then the
+   lyric sung at that point. */
 .ytmls-am-tip.is-beside { transform: translateY(-2px); }
 .ytmls-am-tip.is-beside.is-on { transform: none; }
-.ytmls-am-tip.has-lyric { display: flex; flex-direction: column; gap: 2px; padding: 5px 9px 6px; border-radius: 9px; }
+.ytmls-am-tip.has-lyric { display: flex; align-items: baseline; gap: 6px; padding: 3px 8px; }
 .ytmls-am-tip-time, .ytmls-am-tip-lyric { display: block; }
-.ytmls-am-tip.has-lyric .ytmls-am-tip-time { font-size: 10.5px; color: rgb(255 255 255 / .62); }
+.ytmls-am-tip.has-lyric .ytmls-am-tip-time { flex: none; font-size: 10px; color: rgb(255 255 255 / .55); }
 .ytmls-am-tip-lyric {
-  max-width: min(380px, 60vw); overflow: hidden; text-overflow: ellipsis;
-  font-size: 12.5px; font-weight: 600; font-variant-numeric: normal; color: rgb(255 255 255 / .96);
+  max-width: min(280px, 50vw); overflow: hidden; text-overflow: ellipsis;
+  font-size: 11.5px; font-weight: 600; font-variant-numeric: normal; color: rgb(255 255 255 / .95);
 }
 .ytmls-am-tip-lyric[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .ytmls-am-tip { transition: none; } }

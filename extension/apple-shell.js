@@ -350,7 +350,7 @@
   // progress bar). One for the page, fixed over everything: the toolbar's capsules clip what sticks
   // out of them, and the fullscreen lyrics cover the page.
   let tipEl = null, tipTimer = 0, tipOwner = null;
-  // lyric: a second line under the time (the progress bar's tip). beside: the tip starts just right of
+  // lyric: shown after the time (the progress bar's tip). beside: the tip starts just right of
   // x instead of being centred on it, so the pointer does not cover it (left of x only when there is
   // no room on the right).
   function showTip(text, x, y, hideAfter = 0, owner = null, {lyric = '', beside = false} = {}) {
@@ -370,7 +370,7 @@
     tipEl.classList.toggle('is-beside', beside);
     let leftPx = Math.min(innerWidth - 24, Math.max(24, x));
     if (beside) {
-      const gap = 16, width = tipEl.offsetWidth;
+      const gap = 32, width = tipEl.offsetWidth; // clear of the pointer (a hand reaches ~20-30 px right of its point)
       leftPx = x + gap + width <= innerWidth - 8 ? x + gap : Math.max(8, x - gap - width);
     }
     const left = `${Math.round(leftPx)}px`, top = `${Math.round(y)}px`;
