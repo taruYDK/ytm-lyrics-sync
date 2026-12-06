@@ -1598,3 +1598,18 @@ html:not(.ytmls-lyrics-motion-lightweight):not(.ytmls-extra-motion-disabled) :is
 @media (prefers-reduced-motion: reduce) { .ytmls-more-menu .ytmls-menu-switch, .ytmls-more-menu .ytmls-menu-switch::after { transition: none; } }
 /* 診断情報: a quieter footer row. */
 .ytmls-more-menu .ytmls-menu-footer .ytmls-diagnostic-details > summary { font-size: 13px; opacity: .78; }
+
+/* Panes under 歌詞候補 / その他 (candidates, manual search, editing, readings …): from the source
+   label's left edge to the buttons' right edge, and as tall as their content, so they do not scroll
+   inside. Only a pane taller than the whole lyrics area scrolls (the lyrics give way under it). */
+#ytmls-panel #ytmls-tools-pane {
+  margin-left: 0;
+  flex: 0 0 auto;
+  /* The lyrics area's height less the row of buttons above (about 42px) and a little room. */
+  max-height: calc(100% - 60px);
+}
+#ytmls-panel #ytmls-tools-pane:has(> .ytmls-reading-editor) {
+  width: auto;
+  max-width: none;
+  margin-left: 0;
+}
