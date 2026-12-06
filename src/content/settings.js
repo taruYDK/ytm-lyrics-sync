@@ -139,8 +139,8 @@
           pendingReturnToCurrent = false;
           applySettings();
           const media = getVideoElement();
-          if (!STATE.trackingEnabled) clearTrackingVisuals();
-          else if (media && STATE.hasSync) updateHighlight(getAuthoritativePlaybackTime(media) || 0, true);
+          if (!STATE.trackingEnabled) cancelLyricsFollowScroll(true);
+          if (media && STATE.hasSync) updateHighlight(getAuthoritativePlaybackTime(media) || 0, true);
         }
 
         if (changes.wordTrackingStyle) {

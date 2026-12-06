@@ -42,7 +42,7 @@ test('wheel bursts reuse view checks while every event resets the idle timer',()
 });
 test('animation frame checks playback once and skips fullscreen sync on a blocked transition',()=>{
  let guardCalls=0,fullCalls=0,allowed=true;const frames=[],video={isConnected:true};
- const c=vm.createContext({trackingRaf:0,videoEl:video,STATE:{enabled:true,hasSync:true,lines:[{}],trackingEnabled:false,currentIndex:-1,currentWordIndex:-1},listEl:{},performance:{now:()=>1},requestAnimationFrame:f=>{frames.push(f);return frames.length;},getVideoElement:()=>video,getAuthoritativePlaybackTime:()=>1,getGuardedPlaybackTime:()=>1,canTrackCurrentPlayback:()=>{guardCalls++;return allowed;},syncPracticeFullscreenTracking:()=>fullCalls++});vm.runInContext(read('src/content/tracking.js'),c);
+ const c=vm.createContext({trackingRaf:0,videoEl:video,STATE:{enabled:true,hasSync:true,lines:[{}],trackingEnabled:false,currentIndex:-1,currentWordIndex:-1},listEl:{children:[]},timingOffsetSeconds:()=>0,getAuthoritativeDuration:()=>0,findCurrentLineIndex:()=>-1,performance:{now:()=>1},requestAnimationFrame:f=>{frames.push(f);return frames.length;},getVideoElement:()=>video,getAuthoritativePlaybackTime:()=>1,getGuardedPlaybackTime:()=>1,canTrackCurrentPlayback:()=>{guardCalls++;return allowed;},syncPracticeFullscreenTracking:()=>fullCalls++});vm.runInContext(read('src/content/tracking.js'),c);
  c.startTrackingLoop();frames.shift()();assert.equal(guardCalls,1);assert.equal(fullCalls,1);
  allowed=false;frames.shift()();assert.equal(guardCalls,2);assert.equal(fullCalls,1);
 });

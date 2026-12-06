@@ -324,10 +324,8 @@
     STATE.pendingInitialHighlight = false;
     STATE.lastTrackingPulseAt = performance.now();
 
-    if (!STATE.trackingEnabled) {
-      if (STATE.currentIndex !== -1 || STATE.currentWordIndex !== -1) clearTrackingVisuals();
-      return;
-    }
+    // 読むモード (trackingEnabled false): the sung line still lights up; only the automatic scroll stops
+    // (trackingAllowsAutoScroll), so the place being read is never taken away.
 
     const adjustedTime = Math.max(0, safeCurrentTime + timingOffsetSeconds(safeCurrentTime, getAuthoritativeDuration(media)));
     const idx = findCurrentLineIndex(adjustedTime);

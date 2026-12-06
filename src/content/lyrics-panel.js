@@ -1604,7 +1604,8 @@
     setStyle(listEl, "fontSize", STATE.fontSize + "px");
     if (panelEl) {
       setData(panelEl, "sync", STATE.syncLevel || "none");
-      setData(panelEl, "trackingMode", STATE.trackingEnabled ? "auto" : "off");
+      setData(panelEl, "trackingMode", "auto");
+      setData(panelEl, "reading", STATE.trackingEnabled ? "false" : "true");
       setData(panelEl, "wordTracking", STATE.wordTrackingStyle || "smooth");
       setData(panelEl, "wordGlow", STATE.wordGlow === false ? "off" : "on");
       setData(panelEl, "focusFade", STATE.focusFade ? "on" : "off");

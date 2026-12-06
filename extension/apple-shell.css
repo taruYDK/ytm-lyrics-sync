@@ -1561,17 +1561,7 @@ html:not(.ytmls-lyrics-motion-lightweight):not(.ytmls-extra-motion-disabled) #yt
 html:not(.ytmls-lyrics-motion-lightweight):not(.ytmls-extra-motion-disabled) #ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word:is(.is-now, .is-sung) { top: -.06em; }
 @media (prefers-reduced-motion: reduce) { #ytmls-side-lyrics .ytmls-word { top: 0 !important; transition: none !important; } }
 
-/* 読むモード (lyrics do not follow playback): every line is read at full strength. Nothing is
-   dimmed by distance from the sung line, blurred, or faded on pause, so the whole text is
-   readable wherever you scroll. The sung line keeps a slight lift in color only. */
-#ytmls-panel[data-tracking-mode="off"] .ytmls-line,
-#ytmls-panel[data-tracking-mode="off"] .ytmls-line :is(.ytmls-word, rb, rt, .ytmls-reading-plain),
-#ytmls-fullscreen[data-tracking-mode="off"] .ytmls-full-line {
-  opacity: 1 !important; filter: none !important;
-}
-#ytmls-panel[data-tracking-mode="off"] .ytmls-line { color: rgba(var(--ytmls-ink, 255,255,255), .92) !important; }
-#ytmls-panel[data-tracking-mode="off"] .ytmls-line.ytmls-active { color: var(--ytmusic-text-primary, var(--ytmls-text, #fff)) !important; }
-#ytmls-fullscreen[data-tracking-mode="off"] .ytmls-full-line { color: rgb(255 255 255 / .92) !important; }
-#ytmls-fullscreen[data-tracking-mode="off"] .ytmls-full-line.active { color: #fff !important; }
-html.ytmls-am.ytmls-am-paused #ytmls-panel[data-tracking-mode="off"] #ytmls-list,
-html.ytmls-am #ytmls-fullscreen.ytmls-full-mac[data-tracking-mode="off"] .ytmls-full-list { opacity: 1 !important; }
+/* 読むモード (lyrics do not scroll by themselves): the sung line still lights up and the others
+   stay softer, but none is blurred, since any line may be the one being read. */
+html #ytmls-panel[data-reading="true"] .ytmls-line,
+html #ytmls-fullscreen[data-reading="true"] .ytmls-full-line { filter: none !important; }

@@ -882,8 +882,8 @@ function perfProbeFramesText() {
           pendingReturnToCurrent = false;
           applySettings();
           const media = getVideoElement();
-          if (!STATE.trackingEnabled) clearTrackingVisuals();
-          else if (media && STATE.hasSync) updateHighlight(getAuthoritativePlaybackTime(media) || 0, true);
+          if (!STATE.trackingEnabled) cancelLyricsFollowScroll(true);
+          if (media && STATE.hasSync) updateHighlight(getAuthoritativePlaybackTime(media) || 0, true);
         }
 
         if (changes.wordTrackingStyle) {
@@ -3253,7 +3253,8 @@ function perfProbeFramesText() {
     setStyle(listEl, "fontSize", STATE.fontSize + "px");
     if (panelEl) {
       setData(panelEl, "sync", STATE.syncLevel || "none");
-      setData(panelEl, "trackingMode", STATE.trackingEnabled ? "auto" : "off");
+      setData(panelEl, "trackingMode", "auto");
+      setData(panelEl, "reading", STATE.trackingEnabled ? "false" : "true");
       setData(panelEl, "wordTracking", STATE.wordTrackingStyle || "smooth");
       setData(panelEl, "wordGlow", STATE.wordGlow === false ? "off" : "on");
       setData(panelEl, "focusFade", STATE.focusFade ? "on" : "off");
@@ -7971,10 +7972,8 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     STATE.pendingInitialHighlight = false;
     STATE.lastTrackingPulseAt = performance.now();
 
-    if (!STATE.trackingEnabled) {
-      if (STATE.currentIndex !== -1 || STATE.currentWordIndex !== -1) clearTrackingVisuals();
-      return;
-    }
+    // 読むモード (trackingEnabled false): the sung line still lights up; only the automatic scroll stops
+    // (trackingAllowsAutoScroll), so the place being read is never taken away.
 
     const adjustedTime = Math.max(0, safeCurrentTime + timingOffsetSeconds(safeCurrentTime, getAuthoritativeDuration(media)));
     const idx = findCurrentLineIndex(adjustedTime);
@@ -8833,7 +8832,7 @@ function refreshPracticeFullscreen() {
 function syncPracticeFullscreenTracking() {
  const box=practiceFullscreen;if(!box)return;
  const list=box.querySelector('.ytmls-full-list');
- const tracking=STATE.trackingEnabled!==false&&practiceCurrent(STATE.displayedVideoId);
+ const tracking=practiceCurrent(STATE.displayedVideoId),follow=tracking&&STATE.trackingEnabled!==false;box.dataset.reading=String(STATE.trackingEnabled===false);
  box.dataset.wordTracking=tracking?(STATE.wordTrackingStyle||'smooth'):'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
  const index=tracking?STATE.currentIndex:-1,changed=index!==practiceFullIndex;
  box.dataset.focusFade=tracking&&index>=0&&STATE.focusFade!==false?'on':'off';
@@ -8843,7 +8842,7 @@ function syncPracticeFullscreenTracking() {
   const source=original.querySelectorAll('.ytmls-word'),target=row.querySelectorAll('.ytmls-word');
   source.forEach((word,i)=>{if(!target[i])return;if(target[i].className!==word.className)target[i].className=word.className;if(target[i].style.cssText!==word.style.cssText)target[i].style.cssText=word.style.cssText;});
  }
- if(tracking&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
+ if(follow&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
   const rect=list.getBoundingClientRect(),lineRect=row.getBoundingClientRect();
   const top=Math.max(0,list.scrollTop+lineRect.top-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||30)/100);
   const smooth=changed&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight');
@@ -9271,7 +9270,7 @@ function sideLyricsCurrentIndex() {
  const own = liveLyricsIndex();
  sideLyricsDebug.own = own;
  if (own >= 0) return own;
- const shown = STATE.hasSync && liveLyricsCurrent() && STATE.trackingEnabled !== false ? STATE.currentIndex : -1;
+ const shown = STATE.hasSync && liveLyricsCurrent() ? STATE.currentIndex : -1;
  return Number.isInteger(shown) && shown >= 0 && shown < STATE.lines.length ? shown : -1;
 }
 function followSideLyricsMeasured() {
