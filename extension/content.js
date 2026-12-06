@@ -1736,7 +1736,11 @@ function perfProbeFramesText() {
         candidateButtonEl.setAttribute("aria-label", `歌詞候補 ${count}件`);
       }
       setIfChanged(candidateButtonEl, 'disabled', count === 0);
-      setAttrIfChanged(candidateButtonEl, 'aria-description', count ? "取得した同期歌詞から選択" : "候補を検索中です");
+      // No candidate once the search has ended: the badge takes a soft red tint (liquid-glass.css), so
+      // "no lyrics" shows at a glance. While searching it stays grey.
+      const none = count === 0 && !STATE.isSearching && !STATE.hasLyricsResult && !!STATE.lastTrackKey;
+      setAttrIfChanged(candidateButtonEl, 'data-state', none ? "none" : (count === 0 ? "searching" : "found"));
+      setAttrIfChanged(candidateButtonEl, 'aria-description', count ? "取得した同期歌詞から選択" : (none ? "歌詞が見つかりませんでした" : "候補を検索中です"));
     }
     if (editLyricsButtonEl) {
       setIfChanged(editLyricsButtonEl, 'disabled', !STATE.hasLyricsResult || !Array.isArray(STATE.lines) || !STATE.lines.length);
@@ -1810,7 +1814,7 @@ function perfProbeFramesText() {
 
     const recommendationNote = document.createElement("div");
     recommendationNote.className = "ytmls-recommendation-note";
-    recommendationNote.textContent = "おすすめ度は、同期精度・言語一致・提供元の優先順位・歌詞行数から自動計算した目安です。";
+    recommendationNote.textContent = "おすすめ度は、同期の細かさ・言語・提供元の順番・行数から計算した目安です。ピンでこの曲の歌詞を固定できます。";
     lyricsToolsPaneEl.appendChild(recommendationNote);
     if (STATE.isCollectingCandidates) {
       const collecting = document.createElement("div");
@@ -1857,10 +1861,16 @@ function perfProbeFramesText() {
       const badge = document.createElement("span");
       badge.className = "ytmls-recommendation-badge";
       badge.dataset.level = score >= 85 ? "high" : score >= 70 ? "medium" : "low";
-      badge.textContent = `おすすめ度 ${score} • ${recommendationLabel(score)}`;
+      // Small, on the line under the name (not a pill floating in the middle of the row).
+      badge.textContent = `おすすめ ${score}`;
+      badge.setAttribute("aria-label", `おすすめ度 ${score}（${recommendationLabel(score)}）`);
+      badge.title = `おすすめ度 ${score}・${recommendationLabel(score)}`;
+      const sub = document.createElement("span");
+      sub.className = "ytmls-candidate-sub";
+      sub.append(meta, badge);
 
-      textWrap.append(label, meta);
-      button.append(textWrap, badge);
+      textWrap.append(label, sub);
+      button.append(textWrap);
       button.addEventListener("click", () => selectLyricsCandidate(candidate.id));
 
       const pinButton = document.createElement("button");
@@ -1868,7 +1878,10 @@ function perfProbeFramesText() {
       pinButton.className = "ytmls-candidate-pin";
       const isPinned = Boolean(pinned && pinned.candidateId === candidate.id);
       // A drawn pin (CSS) instead of the emoji; filled while this candidate is pinned.
-      pinButton.textContent = isPinned ? "固定済み（解除）" : "この歌詞を固定";
+      // A round pin button: the words are for the tooltip and screen readers only.
+      pinButton.textContent = "";
+      pinButton.title = isPinned ? "固定を解除" : "この曲ではこの歌詞を使う（固定）";
+      pinButton.setAttribute("aria-pressed", String(isPinned));
       pinButton.dataset.pinned = String(isPinned);
       pinButton.setAttribute("aria-label", isPinned ? `${result._source || "この歌詞"}の固定を解除` : `${result._source || "この歌詞"}をこの曲で固定`);
       pinButton.addEventListener("click", async () => {
@@ -3283,6 +3296,8 @@ function perfProbeFramesText() {
     }
     STATE.statusText = text;
     if (statusEl) statusEl.textContent = text;
+    // The search's end shows here: the candidates badge follows it (red when nothing was found).
+    if (typeof candidateButtonEl !== "undefined" && candidateButtonEl) updateLyricsToolsUi();
     updatePlayerBarHealth();
     updateDiagnosticsSummary();
   }
@@ -5244,8 +5259,11 @@ function perfProbeFramesText() {
   }
 
   // ---------- Better Lyrics統合API: 同期JSONフォールバック ----------
+  // The old sign-in-free door now answers 401/403 (it wants a sign-in): once it does, it is not asked
+  // again for 6 hours (the v2 search above, which signs in by itself, still runs).
+  let betterLyricsLegacyBlockedUntil = 0;
   async function fetchFromBetterLyricsJson(info, duration, trackKey) {
-    if (!trackKeyWanted(trackKey)) return null;
+    if (!trackKeyWanted(trackKey) || Date.now() < betterLyricsLegacyBlockedUntil) return null;
     providerStatus(trackKey, "Better Lyricsの同期歌詞を追加確認中…");
     refreshSearchingSubtext();
 
@@ -5263,6 +5281,7 @@ function perfProbeFramesText() {
       credentials: "include",
       timeoutMs: 18000,
     });
+    if (res.status === 401 || res.status === 403) { betterLyricsLegacyBlockedUntil = Date.now() + 6 * 3600 * 1000; return null; }
     if (!res.ok || !res.data || typeof res.data !== "object") return null;
 
     const data = res.data;

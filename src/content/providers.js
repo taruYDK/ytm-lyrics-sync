@@ -286,8 +286,11 @@
   }
 
   // ---------- Better Lyrics統合API: 同期JSONフォールバック ----------
+  // The old sign-in-free door now answers 401/403 (it wants a sign-in): once it does, it is not asked
+  // again for 6 hours (the v2 search above, which signs in by itself, still runs).
+  let betterLyricsLegacyBlockedUntil = 0;
   async function fetchFromBetterLyricsJson(info, duration, trackKey) {
-    if (!trackKeyWanted(trackKey)) return null;
+    if (!trackKeyWanted(trackKey) || Date.now() < betterLyricsLegacyBlockedUntil) return null;
     providerStatus(trackKey, "Better Lyricsの同期歌詞を追加確認中…");
     refreshSearchingSubtext();
 
@@ -305,6 +308,7 @@
       credentials: "include",
       timeoutMs: 18000,
     });
+    if (res.status === 401 || res.status === 403) { betterLyricsLegacyBlockedUntil = Date.now() + 6 * 3600 * 1000; return null; }
     if (!res.ok || !res.data || typeof res.data !== "object") return null;
 
     const data = res.data;

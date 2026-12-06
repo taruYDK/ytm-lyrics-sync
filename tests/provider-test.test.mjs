@@ -57,3 +57,21 @@ test('YouTube Music check asks the playing tab first and tells apart a tab that 
   const noSong = ytmProbe([{id: 1}], {1: {state: 'nosong'}});
   assert.equal((await noSong.run())[0], 'nosong');
 });
+
+test('provider test: the Better Lyrics old door answering 403 (sign-in needed) is reachable, not an error', async () => {
+  let handler, rendered = [];
+  const el = () => ({textContent: '', dataset: {}, className: '', append(...c) { this.children = c; }});
+  const list = {replaceChildren: (...rows) => { rendered = rows; }};
+  const button = {disabled: false, addEventListener: (type, fn) => { handler = fn; }};
+  const chrome = {
+    runtime: {sendMessage: async message => new URL(message.url).hostname === 'lyrics.api.dacubeking.com' ? {ok: false, status: 403, data: null} : {ok: false, status: 503, data: null}},
+    tabs: {query: async () => [], sendMessage: async () => null},
+  };
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/provider-check.js', import.meta.url), 'utf8'),
+    {chrome, performance: {now: () => 0}, URL, document: {getElementById: id => ({providerTestButton: button, providerTestResults: list})[id], createElement: el}});
+  await handler();
+  const states = Object.fromEntries(rendered.map(row => [row.children[0].textContent, [row.dataset.state, row.children[1].textContent]]));
+  assert.equal(states['Better Lyrics（統合API）'][0], 'auth');
+  assert.match(states['Better Lyrics（統合API）'][1], /^接続は正常/);
+  assert.equal(states.LRCLIB[0], 'error', 'other providers\' errors stay errors');
+});
