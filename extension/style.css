@@ -1229,7 +1229,14 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 #ytmls-fullscreen[data-tracking-mode="auto"][data-word-tracking="silky"] .ytmls-line.ytmls-active .ytmls-word[data-reading-parts="true"] { background-image: none; }
 .ytmls-full-corner { position:absolute; z-index:2; top:0; right:0; width:190px; height:80px; }
 .ytmls-full-close { opacity:0; pointer-events:none; transition:opacity .15s ease; }
-.ytmls-full-intro .ytmls-full-close,.ytmls-full-corner:hover .ytmls-full-close,.ytmls-full-corner:focus-within .ytmls-full-close { opacity:1; pointer-events:auto; }
+/* 閉じる shows only with the pointer near it (practice.js) or keyboard focus. Faded on its corner, since
+   the glass pill style keeps the button itself fully opaque. */
+#ytmls-fullscreen .ytmls-full-corner { opacity:0; transition:opacity .2s ease; }
+#ytmls-fullscreen:is([data-near-close="true"], :has(.ytmls-full-corner:focus-within)) .ytmls-full-corner { opacity:1; }
+#ytmls-fullscreen:is([data-near-close="true"], :has(.ytmls-full-corner:focus-within)) .ytmls-full-close { pointer-events:auto; }
+/* The text size buttons too: shown only with the pointer near them (practice.js) or keyboard focus. */
+#ytmls-fullscreen .ytmls-full-size { opacity:0; pointer-events:none; transition:opacity .2s ease; }
+#ytmls-fullscreen:is([data-near-size="true"], :has(.ytmls-full-size:focus-within)) .ytmls-full-size { opacity:1; pointer-events:auto; }
 html.music-glass-hide-scrollbar .ytmls-full-list { scrollbar-width:none; }
 html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar { display:none; width:0; height:0; }
 @media(prefers-reduced-motion:reduce) { .ytmls-full-close { transition:none; } }

@@ -1,4 +1,5 @@
 // Per-track display and fullscreen controls. Original timed rows remain authoritative.
+const PRACTICE_NEAR_PX=120; // how close the pointer must come to show the fullscreen corner buttons
 const PRACTICE_KEY = 'ytmlsTrackDisplayV280';
 let practiceData = {}, practiceGlobal = {fontSize:32,readingJapanese:true,readingEnglish:true};
 let practiceLocalReady=false, practiceSyncReady=false;
@@ -248,7 +249,7 @@ function openPracticeFullscreen() {
  const box=document.createElement('div');box.id='ytmls-fullscreen';box.setAttribute('role','dialog');box.setAttribute('aria-label','全画面歌詞');box.setAttribute('aria-modal','true');
  const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;canvas.className='ytmls-full-backdrop';box.append(canvas);
  const haze=document.createElement('div');haze.className='music-glass-aurora ytmls-full-aurora';haze.setAttribute('aria-hidden','true');box.append(haze);
- const corner=document.createElement('div');corner.className='ytmls-full-corner';box.append(corner);const close=practiceButton(corner,'閉じる',closePracticeFullscreen);close.className='ytmls-full-close';box.classList.add('ytmls-full-intro');box.closeTimer=setTimeout(()=>{if(practiceFullscreen===box)box.classList.remove('ytmls-full-intro');},3000);
+ const corner=document.createElement('div');corner.className='ytmls-full-corner';box.append(corner);const close=practiceButton(corner,'閉じる',closePracticeFullscreen);close.className='ytmls-full-close';
  const toolbar = document.createElement('div');
  toolbar.className = 'ytmls-full-size';
  const sizeControls = document.createElement('div');
@@ -257,6 +258,12 @@ function openPracticeFullscreen() {
  sizeControls.setAttribute('aria-label', '歌詞の文字サイズ');
  toolbar.append(sizeControls);
  box.append(toolbar);
+ // 閉じる and A−/A+ appear only when the pointer comes near them (or one has keyboard focus), not
+ // whenever the mouse moves somewhere on the screen.
+ const near=(el,x,y)=>{const r=el.getBoundingClientRect();return Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom))<=PRACTICE_NEAR_PX;};
+ const setNear=(key,value)=>{const v=String(value);if(box.dataset[key]!==v)box.dataset[key]=v;};
+ box.addEventListener('pointermove',e=>{setNear('nearSize',near(toolbar,e.clientX,e.clientY));setNear('nearClose',near(close,e.clientX,e.clientY));},{passive:true});
+ box.addEventListener('pointerleave',()=>{setNear('nearSize',false);setNear('nearClose',false);});
  let scale = 100;
  const resize = delta => {
   scale = Math.min(150, Math.max(70, scale + delta));
