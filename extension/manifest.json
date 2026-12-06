@@ -32,7 +32,8 @@
         "https://music.youtube.com/*"
       ],
       "js": [
-        "bridge-channel.js"
+        "bridge-channel.js",
+        "volume-memory.js"
       ],
       "run_at": "document_start"
     },

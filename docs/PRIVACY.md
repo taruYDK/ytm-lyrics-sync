@@ -28,6 +28,10 @@
 
 手動読み・対象本文・文字位置・同一本文の出現順・曲ID・曲名・アーティスト・更新日時をchrome.storage.localに保存します。保存データ管理の一覧と曲データ削除、バックアップの書き出しと復元、未バックアップ件数に含まれます。外部サービスへは送信しません。
 
+## 音量の記憶
+
+更新しても前回の音量で始まるよう、音量（0〜100）とミュートの状態、保存した日時だけを、YouTube Music のサイトのブラウザー内の保存領域（localStorage の `ytmlsVolumeMemoryV1`）に保存します。ページを開くときに、その値を YouTube Music 自身の音量の保存値（`yt-player-volume`）にも書き込みます。外部サービスへは送信しません。YouTube Music のサイトデータを消すと一緒に消えます。
+
 ## Better Lyricsの認証通信
 
 Better Lyricsからの取得時、必要に応じて https://lyrics.api.dacubeking.com/challenge のiframeを読み込み、Turnstileによる認証トークンを取得します。認証トークンを同提供元へ送り、返されたJWTを拡張機能のchrome.storage.localに保存して、後続の歌詞取得リクエストに使用します。認証時・歌詞取得時はcredentials: "include"を指定するため、ブラウザーの設定で許可される範囲の同提供元のCookie等が送受信される場合があります。
