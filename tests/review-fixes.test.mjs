@@ -598,7 +598,8 @@ test('shuffle next presses the visible version row, and falls back to YouTube Mu
 test('a queue row is played through the page with YouTube Music own endpoint for it', () => {
   const b = read('extension/player-bridge.js');
   assert.match(b, /if \(message\.type === 'play-queue-item'\) \{/);
-  assert.match(b, /dispatch\.call\(item, new CustomEventCtor\('yt-navigate', \{bubbles: true, composed: true, detail: \{endpoint\}\}\)\);/);
+  assert.match(b, /dispatch\.call\(item, new CustomEventCtor\('yt-navigate', \{bubbles: true, composed: true, detail: \{endpoint: target\}\}\)\);/);
+  assert.match(b, /delete watch\.index;/);
   assert.match(read('src/apple-shell/queue.js'), /bridge\.send\(\{type: 'play-queue-item', payload: \{index\}\}\);/);
 });
 
