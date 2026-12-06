@@ -11,7 +11,7 @@
           fontSize: 32,
           readingJapanese: true,
           readingEnglish: true,
-          trackingPosition: 42,
+          trackingPosition: 30,
           manualScrollReturnMs: 3500,
           trackingEnabled: true,
           wordTrackingStyle: "smooth",
@@ -25,7 +25,7 @@
           trackingMode: null, scrollReturnDelay: null, sourcePreference: null, timingOffsetMs: null,
         },
         (data) => {
-          STATE.trackingPosition = boundedTrackingSetting(data.trackingPosition, 42, 25, 65);
+          STATE.trackingPosition = boundedTrackingSetting(data.trackingPosition, 30, 25, 65);
           STATE.manualScrollReturnMs = boundedTrackingSetting(data.manualScrollReturnMs, 3500, 1000, 10000);
           STATE.readingJapanese = data.readingJapanese !== false;
           STATE.readingEnglish = data.readingEnglish !== false;
@@ -113,7 +113,7 @@
           void refreshLyricsReadings();
         }
         if (changes.trackingPosition) {
-          STATE.trackingPosition = boundedTrackingSetting(changes.trackingPosition.newValue, 42, 25, 65);
+          STATE.trackingPosition = boundedTrackingSetting(changes.trackingPosition.newValue, 30, 25, 65);
           scheduleTrackingRealignment();
         }
         if (changes.manualScrollReturnMs) {

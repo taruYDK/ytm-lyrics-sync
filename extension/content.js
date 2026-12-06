@@ -227,7 +227,7 @@ function readingTokensToRomaji(tokens) {
     fontSize: 32,
     readingJapanese: true,
     readingEnglish: true,
-    trackingPosition: 42,
+    trackingPosition: 30,
     manualScrollReturnMs: 3500,
     trackingEnabled: true, // 歌詞ハイライト + 中央自動スクロール
     wordTrackingStyle: "smooth", // 単語ハイライト: smooth | silky
@@ -754,7 +754,7 @@ function perfProbeFramesText() {
           fontSize: 32,
           readingJapanese: true,
           readingEnglish: true,
-          trackingPosition: 42,
+          trackingPosition: 30,
           manualScrollReturnMs: 3500,
           trackingEnabled: true,
           wordTrackingStyle: "smooth",
@@ -768,7 +768,7 @@ function perfProbeFramesText() {
           trackingMode: null, scrollReturnDelay: null, sourcePreference: null, timingOffsetMs: null,
         },
         (data) => {
-          STATE.trackingPosition = boundedTrackingSetting(data.trackingPosition, 42, 25, 65);
+          STATE.trackingPosition = boundedTrackingSetting(data.trackingPosition, 30, 25, 65);
           STATE.manualScrollReturnMs = boundedTrackingSetting(data.manualScrollReturnMs, 3500, 1000, 10000);
           STATE.readingJapanese = data.readingJapanese !== false;
           STATE.readingEnglish = data.readingEnglish !== false;
@@ -856,7 +856,7 @@ function perfProbeFramesText() {
           void refreshLyricsReadings();
         }
         if (changes.trackingPosition) {
-          STATE.trackingPosition = boundedTrackingSetting(changes.trackingPosition.newValue, 42, 25, 65);
+          STATE.trackingPosition = boundedTrackingSetting(changes.trackingPosition.newValue, 30, 25, 65);
           scheduleTrackingRealignment();
         }
         if (changes.manualScrollReturnMs) {
@@ -7603,7 +7603,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
   // ---------- 手動スクロール制御 ----------
   function pauseAutoScrollFromUser() {
     if (!STATE.trackingEnabled) return;
-    cancelLyricsFollowScroll();
+    cancelLyricsFollowScroll(true);
     manualScrollUntil = performance.now() + STATE.manualScrollReturnMs;
     pendingReturnToCurrent = true;
     if (typeof updateHelpfulUi === "function") updateHelpfulUi();
@@ -7637,9 +7637,81 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
   }
 
   let lyricScrollFrame = 0;
-  function cancelLyricsFollowScroll() {
+  function cancelLyricsFollowScroll(keepVisual = false) {
     if (lyricScrollFrame) cancelAnimationFrame(lyricScrollFrame);
     lyricScrollFrame = 0;
+    if (listEl) cancelLyricsWave(listEl, keepVisual);
+  }
+
+  // ---------- Apple Music のような追従：行ごとのばね、下の行ほど少し遅れて動く ----------
+  // The list jumps to its new scroll position at once, then every line near the view starts where
+  // it was on screen and rides its own spring home, each a little after the line above (a wave).
+  const LYRICS_WAVE_MS = 760, LYRICS_WAVE_STEP_MS = 34, LYRICS_WAVE_MAX_STEPS = 9;
+  let lyricsSpringCurve = "";
+  // A damped spring (stiffness 140, damping 17: about 4% overshoot), sampled into CSS linear().
+  function lyricsWaveEasing() {
+    if (lyricsSpringCurve) return lyricsSpringCurve;
+    const k = 140, c = 17, dt = 1 / 2000, points = [], samples = 48;
+    let x = 1, v = 0, t = 0;
+    for (let i = 0; i <= samples; i++) {
+      const until = (LYRICS_WAVE_MS / 1000) * i / samples;
+      while (t < until) { v += (-k * x - c * v) * dt; x += v * dt; t += dt; }
+      points.push(i === samples ? 1 : Math.round((1 - x) * 10000) / 10000);
+    }
+    return (lyricsSpringCurve = "linear(" + points.join(", ") + ")");
+  }
+
+  function lyricsWaveAllowed(scroller) {
+    const root = document.documentElement.classList;
+    return typeof scroller?.children?.[0]?.animate === "function" &&
+      !root.contains("ytmls-extra-motion-disabled") && !root.contains("ytmls-lyrics-motion-lightweight") &&
+      !(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  // Stops the wave. keepVisual (the person scrolled by hand mid-move): the lines stay where they are
+  // on screen instead of jumping to where the wave was taking them.
+  function cancelLyricsWave(scroller, keepVisual = false) {
+    const moves = scroller?.ytmlsWave;
+    if (!moves || !moves.length) return;
+    scroller.ytmlsWave = null;
+    const anchor = keepVisual ? (moves.find(move => move.anchor) || moves[0]).line : null;
+    const before = anchor?.isConnected ? anchor.getBoundingClientRect().top : null;
+    for (const move of moves) move.animation.cancel();
+    if (before !== null) {
+      const shift = anchor.getBoundingClientRect().top - before;
+      if (Math.abs(shift) >= .5) scroller.scrollTop += shift;
+    }
+  }
+
+  // Moves scroller to target with the wave. Returns false when it cannot (the caller scrolls plainly).
+  function lyricsWaveScroll(scroller, anchorLine, target) {
+    if (!lyricsWaveAllowed(scroller)) return false;
+    const lines = scroller.children, count = lines.length;
+    const anchorIndex = Array.prototype.indexOf.call(lines, anchorLine);
+    if (anchorIndex < 0) return false;
+    const box = scroller.getBoundingClientRect(), delta = target - scroller.scrollTop;
+    const margin = scroller.clientHeight * .25, low = box.top - margin, high = box.bottom + margin;
+    // Lines on screen before or after the move (where they are now, with any wave still running).
+    const near = top => (top < high && top > low) || (top - delta < high && top - delta > low);
+    const picked = [];
+    for (let i = anchorIndex; i >= 0; i--) { const r = lines[i].getBoundingClientRect(); if (!near(r.top) && !near(r.bottom)) break; picked.push([i, r.top]); }
+    for (let i = anchorIndex + 1; i < count; i++) { const r = lines[i].getBoundingClientRect(); if (!near(r.top) && !near(r.bottom)) break; picked.push([i, r.top]); }
+    cancelLyricsWave(scroller);
+    scroller.scrollTo({ left: 0, top: target, behavior: "instant" });
+    const easing = lyricsWaveEasing(), moves = [];
+    for (const [i, top] of picked) {
+      const line = lines[i], dy = top - line.getBoundingClientRect().top;
+      if (Math.abs(dy) < .5) continue;
+      // The line that was singing and the new one go first; the rest follow one after another.
+      const step = Math.min(LYRICS_WAVE_MAX_STEPS, Math.max(0, i - anchorIndex + 1));
+      const animation = line.animate([{ translate: `0 ${dy}px` }, { translate: "0 0" }],
+        { duration: LYRICS_WAVE_MS, delay: step * LYRICS_WAVE_STEP_MS, easing, fill: "backwards" });
+      const move = { line, animation, anchor: i === anchorIndex };
+      animation.onfinish = () => { if (scroller.ytmlsWave) scroller.ytmlsWave = scroller.ytmlsWave.filter(other => other !== move); };
+      moves.push(move);
+    }
+    scroller.ytmlsWave = moves.length ? moves : null;
+    return true;
   }
 
   function scrollCurrentLineIntoView(lineEl, behavior = "smooth") {
@@ -7666,7 +7738,10 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
       scroller.scrollTo({left:0,top:target, behavior:"instant"});
       return true;
     }
-    // With operation motion on, the move overshoots slightly and settles (a small "bounce").
+    // Apple Music-style: each line on its own spring, the lower ones a little later.
+    autoScrollUntil = performance.now() + 150;
+    if (lyricsWaveScroll(scroller, lineEl, target)) return true;
+    // Without the Web Animations API: the whole list overshoots slightly and settles.
     const bounce = !document.documentElement.classList.contains("ytmls-extra-motion-disabled");
     const distance = Math.abs(target - start);
     const duration = bounce ? Math.min(520, Math.max(380, 340 + distance * .4)) : Math.min(190, Math.max(110, 95 + distance * .10));
@@ -8663,7 +8738,7 @@ function openPracticeFullscreen() {
  if(typeof buildFullscreenNowPlaying==='function')buildFullscreenNowPlaying(box);
  box.returnFocus=document.activeElement;document.body.append(box);practiceFullscreen=box;trackingDisplayResumedAt=performance.now();document.addEventListener('keydown',handlePracticeFullscreenSpace,true);document.addEventListener('keyup',handlePracticeFullscreenSpace,true);practiceFullSignature='';practiceFullIndex=-1;refreshPracticeFullscreen();box.tabIndex=-1;box.focus();
  box.resizeObserver=new ResizeObserver(()=>{if(practiceFullscreen===box){box.pendingFollow=true;syncPracticeFullscreenTracking();}});box.resizeObserver.observe(list);
- const pause=()=>{box.manualUntil=performance.now()+(STATE.manualScrollReturnMs||3500);box.pendingFollow=true;box.dataset.browsing='true';};
+ const pause=()=>{if(typeof cancelLyricsWave==='function')cancelLyricsWave(list,true);box.manualUntil=performance.now()+(STATE.manualScrollReturnMs||3500);box.pendingFollow=true;box.dataset.browsing='true';};
  // Scrolled away from the current line: a button back to it, at once (it also comes back by itself
  // after the set time, as before).
  const back=document.createElement('button');back.type='button';back.className='ytmls-full-return';back.textContent='今の歌詞に戻る';
@@ -8715,12 +8790,15 @@ function syncPracticeFullscreenTracking() {
  }
  if(tracking&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
   const rect=list.getBoundingClientRect(),lineRect=row.getBoundingClientRect();
-  const top=Math.max(0,list.scrollTop+lineRect.top-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||42)/100);
+  const top=Math.max(0,list.scrollTop+lineRect.top-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||30)/100);
   const smooth=changed&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight');
   cancelAnimationFrame(box.scrollFrame||0);box.scrollFrame=0;
   delete box.dataset.browsing;
-  if(smooth&&typeof lyricsScrollEase==='function')animateFullscreenScroll(box,list,top);
-  else list.scrollTo({top,behavior:'instant'});
+  // Apple Music-style wave (each line on its own spring); otherwise the older whole-list move.
+  const waved=smooth&&typeof lyricsWaveScroll==='function'&&lyricsWaveScroll(list,row,Math.min(top,Math.max(0,list.scrollHeight-list.clientHeight)));
+  if(waved);
+  else if(smooth&&typeof lyricsScrollEase==='function')animateFullscreenScroll(box,list,top);
+  else{if(typeof cancelLyricsWave==='function')cancelLyricsWave(list);list.scrollTo({top,behavior:'instant'});}
   box.pendingFollow=false;
  }
 }

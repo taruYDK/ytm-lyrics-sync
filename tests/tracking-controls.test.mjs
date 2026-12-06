@@ -213,3 +213,58 @@ test('a new search for a song resets its candidate collection so returning to it
   const clear = storage.slice(storage.indexOf('function clearLyricsForNewTrack'), storage.indexOf('STATE.isSearching = true;', storage.indexOf('function clearLyricsForNewTrack')));
   assert.match(clear, /STATE\.candidateSearchKey = "";/);
 });
+
+// Apple Music-style follow: each line rides its own spring, the lower ones a little later.
+function waveHarness() {
+  let scrollTop = 0; const anims = [];
+  const lines = Array.from({length: 30}, (_, i) => {
+    const line = {i, isConnected: true, offset: 0,
+      getBoundingClientRect() { const top = i * 50 - scrollTop + this.offset; return {top, bottom: top + 40, height: 40}; },
+      animate(frames, options) { const a = {frames, options, cancelled: false, cancel() { this.cancelled = true; line.offset = 0; }}; anims.push(a); return a; }};
+    return line;
+  });
+  const list = {isConnected: true, clientHeight: 500, scrollHeight: 1500, children: lines,
+    get scrollTop() { return scrollTop; }, set scrollTop(v) { scrollTop = v; },
+    style: {getPropertyValue() { return ''; }, setProperty() {}},
+    getBoundingClientRect: () => ({top: 0, bottom: 500}), scrollTo: arg => { scrollTop = arg.top; }, addEventListener() {}};
+  const c = vm.createContext({STATE: {enabled: true, hasSync: true, trackingEnabled: true, trackingPosition: 30, manualScrollReturnMs: 5000, currentIndex: 10},
+    listEl: list, manualScrollUntil: 0, pendingReturnToCurrent: false, autoScrollUntil: 0, scrollInteractionBound: false,
+    performance: {now: () => 0}, requestAnimationFrame: () => 1, cancelAnimationFrame() {},
+    document: {documentElement: {classList: {contains: () => false}}}, window: {addEventListener() {}}});
+  vm.runInContext(source('tracking.js'), c);
+  return {c, list, lines, anims, top: () => scrollTop};
+}
+test('wave follow: jumps at once, each line starts where it was and the lower ones start later', () => {
+  const h = waveHarness();
+  assert.equal(h.c.scrollCurrentLineIntoView(h.lines[10]), true);
+  // Line 10's centre (520) at 30% of 500 px: scrollTop 370, set at once.
+  assert.equal(h.top(), 370);
+  assert(h.anims.length > 5);
+  for (const a of h.anims) {
+    assert.equal(a.frames[0].translate, '0 370px', 'starts where it was on screen');
+    assert.equal(a.frames[1].translate, '0 0');
+    assert.match(a.options.easing, /^linear\(0, .*, 1\)$/);
+    assert.equal(a.options.fill, 'backwards');
+  }
+  const delays = h.anims.map(a => a.options.delay);
+  assert.equal(Math.min(...delays), 0);
+  assert(Math.max(...delays) > 0 && Math.max(...delays) <= 9 * 34, 'the wave is staggered and bounded');
+  // The spring overshoots a little and settles.
+  const points = h.anims[0].options.easing.slice(7, -1).split(', ').map(Number);
+  assert(Math.max(...points) > 1.01 && Math.max(...points) < 1.08);
+});
+test('wave follow: a hand scroll keeps the lines where they are; no wave with reduced motion or lightweight mode', () => {
+  const h = waveHarness();
+  h.c.scrollCurrentLineIntoView(h.lines[10]);
+  // Mid-wave the current line is still 100 px below its new place.
+  h.lines[10].offset = 100;
+  h.c.pauseAutoScrollFromUser();
+  assert(h.anims.every(a => a.cancelled));
+  assert.equal(h.top(), 270, 'scroll moves back by what was left, so nothing jumps');
+  for (const name of ['ytmls-lyrics-motion-lightweight', 'ytmls-extra-motion-disabled']) {
+    const g = waveHarness(); g.c.document.documentElement.classList.contains = n => n === name;
+    g.c.scrollCurrentLineIntoView(g.lines[10]); assert.equal(g.anims.length, 0, name);
+  }
+  const r = waveHarness(); r.c.matchMedia = () => ({matches: true});
+  r.c.scrollCurrentLineIntoView(r.lines[10]); assert.equal(r.anims.length, 0); assert.equal(r.top(), 370);
+});

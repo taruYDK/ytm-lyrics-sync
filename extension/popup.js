@@ -212,7 +212,7 @@ chrome.storage.sync.get(
     readingJapanese: true,
     readingEnglish: true,
     focusFade: true,
-    trackingPosition: 42,
+    trackingPosition: 30,
     manualScrollReturnMs: 3500,
     trackingEnabled: true,
     autoLyricsOnIdle: true,
@@ -224,7 +224,7 @@ chrome.storage.sync.get(
     uiVersion: 9,
   },
   (data) => {
-    trackingPosition.value = Number.isFinite(data.trackingPosition) ? Math.max(25, Math.min(65, data.trackingPosition)) : 42;
+    trackingPosition.value = Number.isFinite(data.trackingPosition) ? Math.max(25, Math.min(65, data.trackingPosition)) : 30;
     selectRestoredValue(manualScrollReturnMs, data.manualScrollReturnMs, 3500, 1000, 10000, value => `${value / 1000}秒`);
     showTrackingPosition();
     readingJapaneseToggle.checked = data.readingJapanese !== false;
