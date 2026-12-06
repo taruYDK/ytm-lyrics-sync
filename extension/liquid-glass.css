@@ -151,7 +151,7 @@ html.music-glass-hide-scrollbar #ytmls-more .ytmls-more-body { scrollbar-width: 
 
 /* ---------- Glass pills: header buttons, badge, player bar and fullscreen controls ---------- */
 #ytmls-tools > .ytmls-tool-button,
-#ytmls-more > summary.ytmls-tool-button,
+#ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button,
 #ytmls-helpful > .ytmls-source-badge,
 ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button),
 #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close) {
@@ -172,7 +172,7 @@ ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button),
 }
 /* The glass behind a pill's label: its own layer, so an SVG lens (which Chrome may draw at a lower
    resolution) never takes the label's sharpness with it. */
-:is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
+:is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
   ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close))::after {
   content: "" !important; position: absolute; inset: -1px; margin: 0 !important; opacity: 1 !important;
   border-radius: inherit; z-index: -1; pointer-events: none; background: none; transform: none;
@@ -184,9 +184,9 @@ ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button),
 #ytmls-helpful > .ytmls-source-badge { color: rgb(var(--lg-ink) / .82) !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / .12) !important; font-weight: 600 !important; }
 
 /* The rim: a ring on the border only (masked), so the glints never show through the clear glass. */
-#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
+#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
 ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen .ytmls-full-size button { position: relative; }
-:is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
+:is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
   ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close))::before {
   content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none;
   background: var(--lg-pill-rim);
@@ -195,7 +195,7 @@ ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls
 }
 
 /* Header pills: even height, centered label, the chevron and the count line up with the text. */
-#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button {
+#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button {
   display: inline-flex !important; align-items: center; justify-content: center; gap: 6px;
   min-height: 30px; padding: 0 13px !important; font-size: 12.5px !important; line-height: 1 !important;
 }
@@ -226,13 +226,13 @@ ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls
 }
 
 /* Hover swells the pill and lifts its light; pressing squeezes it. */
-:is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close)):not(:disabled):is(:hover, :focus-visible) {
+:is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close)):not(:disabled):is(:hover, :focus-visible) {
   transform: scale(1.05);
   color: rgb(var(--lg-ink)) !important;
   background: linear-gradient(rgb(255 255 255 / .1), rgb(255 255 255 / .1)) padding-box !important;
   box-shadow: var(--lg-pill-shadow), inset 0 0 14px rgb(255 255 255 / .1) !important;
 }
-:is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close)):not(:disabled):active {
+:is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close)):not(:disabled):active {
   transform: scale(.96); transition-duration: .1s !important;
 }
 /* Open or selected: the glass fills with light. */
@@ -413,21 +413,21 @@ html #ytmls-more .ytmls-glass-segment[data-lens="true"] > .ytmls-tool-button.ytm
 
 /* ---------- Fallbacks ---------- */
 @media (prefers-reduced-motion: reduce) {
-  :is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close)) { transition: none !important; transform: none !important; }
+  :is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close)) { transition: none !important; transform: none !important; }
 }
 /* Lightweight mode and "reduce transparency": solid fills keep the rim but drop blur and lens. */
 html.ytmls-lyrics-motion-lightweight :is(#ytmls-more > .ytmls-more-menu, #ytmls-panel #ytmls-tools-pane, #ytmls-track-offset-popover, #ytmls-reload-notice,
-  #ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
+  #ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
   ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close)) {
   --lg-fill: var(--lg-fill-solid);
   --lg-fill-pill: var(--lg-fill-solid);
   --lg-pill-fill: linear-gradient(var(--lg-fill-solid), var(--lg-fill-solid));
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
 }
-html.ytmls-lyrics-motion-lightweight :is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close)) { transform: none !important; filter: none !important; }
+html.ytmls-lyrics-motion-lightweight :is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close)) { transform: none !important; filter: none !important; }
 @media (prefers-reduced-transparency: reduce) {
   :is(#ytmls-more > .ytmls-more-menu, #ytmls-panel #ytmls-tools-pane, #ytmls-track-offset-popover, #ytmls-reload-notice,
-    #ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
+    #ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
     ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close)) {
     --lg-fill: var(--lg-fill-solid);
     --lg-fill-pill: var(--lg-fill-solid);
@@ -484,10 +484,10 @@ details[data-closing="true"] > summary { list-style-type: disclosure-closed; }
 #ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge[data-level="low"]::before { background: #8e8e93; color: transparent; }
 
 /* Lightweight mode and reduced transparency: the glass layer behind pill labels goes too. */
-html.ytmls-lyrics-motion-lightweight :is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
+html.ytmls-lyrics-motion-lightweight :is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
   ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close))::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 @media (prefers-reduced-transparency: reduce) {
-  :is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
+  :is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
   ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close))::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 }
 

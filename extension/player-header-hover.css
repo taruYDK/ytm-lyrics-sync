@@ -1,14 +1,14 @@
 /* Hover feedback only for the player header, not lyrics or the bottom bar. */
 html.music-glass ytmusic-player-page tp-yt-paper-tab,
 html.music-glass ytmusic-player-page ytmusic-av-toggle :is(.song-button,.video-button),
-html.music-glass ytmusic-player-page #ytmls-tools > .ytmls-tool-button,
+html.music-glass ytmusic-player-page #ytmls-tools > .ytmls-tool-button, html.music-glass ytmusic-player-page #ytmls-helpful > button.ytmls-tool-button,
 html.music-glass #ytmls-helpful > .ytmls-source-badge,
 html.music-glass ytmusic-player-page #ytmls-more > summary.ytmls-tool-button {
   opacity:.48;
   transition:opacity .16s ease,background-color .14s ease,color .14s ease;
 }
 /* Extension controls stay readable; the native tabs keep their own subdued look. */
-html.music-glass ytmusic-player-page #ytmls-tools > .ytmls-tool-button,
+html.music-glass ytmusic-player-page #ytmls-tools > .ytmls-tool-button, html.music-glass ytmusic-player-page #ytmls-helpful > button.ytmls-tool-button,
 html.music-glass #ytmls-helpful > .ytmls-source-badge,
 html.music-glass ytmusic-player-page #ytmls-more > summary.ytmls-tool-button {
   opacity:.74;
@@ -21,20 +21,20 @@ html.music-glass ytmusic-player-page tp-yt-paper-tab:not([disabled]):not([aria-d
   opacity:1 !important;
 }
 html.music-glass ytmusic-player-page ytmusic-av-toggle:not([toggle-disabled]) :is(.song-button,.video-button):not(:disabled):is(:hover,:focus-visible),
-html.music-glass ytmusic-player-page #ytmls-tools > .ytmls-tool-button:not(:disabled):is(:hover,:focus-visible),
+html.music-glass ytmusic-player-page #ytmls-tools > .ytmls-tool-button:not(:disabled):is(:hover,:focus-visible), html.music-glass ytmusic-player-page #ytmls-helpful > button.ytmls-tool-button:not(:disabled):is(:hover,:focus-visible),
 html.music-glass #ytmls-helpful > .ytmls-source-badge:hover,
 html.music-glass ytmusic-player-page #ytmls-more > summary.ytmls-tool-button:is(:hover,:focus-visible) {
   background-color:rgba(255,255,255,.16) !important;
   color:#fff !important;
 }
-html.music-glass ytmusic-player-page :is(tp-yt-paper-tab,.song-button,.video-button,#ytmls-tools > .ytmls-tool-button,#ytmls-more > summary.ytmls-tool-button):focus-visible {
+html.music-glass ytmusic-player-page :is(tp-yt-paper-tab,.song-button,.video-button,#ytmls-tools > .ytmls-tool-button,#ytmls-helpful > button.ytmls-tool-button,#ytmls-more > summary.ytmls-tool-button):focus-visible {
   outline:2px solid rgba(255,255,255,.65);
   outline-offset:-2px;
 }
 /* Keep even the selected header control subdued until pointed at or focused. */
 html.music-glass ytmusic-player-page tp-yt-paper-tab:not([disabled]):not([aria-disabled="true"]):is(:hover,:focus-visible),
 html.music-glass ytmusic-player-page ytmusic-av-toggle:not([toggle-disabled]) :is(.song-button,.video-button):not(:disabled):is(:hover,:focus-visible),
-html.music-glass ytmusic-player-page #ytmls-tools > .ytmls-tool-button:not(:disabled):is(:hover,:focus-visible),
+html.music-glass ytmusic-player-page #ytmls-tools > .ytmls-tool-button:not(:disabled):is(:hover,:focus-visible), html.music-glass ytmusic-player-page #ytmls-helpful > button.ytmls-tool-button:not(:disabled):is(:hover,:focus-visible),
 html.music-glass #ytmls-helpful > .ytmls-source-badge:hover,
 html.music-glass ytmusic-player-page #ytmls-more > summary.ytmls-tool-button:is(:hover,:focus-visible) {
   opacity:1;
@@ -42,7 +42,7 @@ html.music-glass ytmusic-player-page #ytmls-more > summary.ytmls-tool-button:is(
 @media (prefers-reduced-motion:reduce) {
   html.music-glass ytmusic-player-page tp-yt-paper-tab,
   html.music-glass ytmusic-player-page ytmusic-av-toggle :is(.song-button,.video-button),
-  html.music-glass ytmusic-player-page #ytmls-tools > .ytmls-tool-button,
+  html.music-glass ytmusic-player-page #ytmls-tools > .ytmls-tool-button, html.music-glass ytmusic-player-page #ytmls-helpful > button.ytmls-tool-button,
   html.music-glass #ytmls-helpful > .ytmls-source-badge,
   html.music-glass ytmusic-player-page #ytmls-more > summary.ytmls-tool-button {
     transition:none;
