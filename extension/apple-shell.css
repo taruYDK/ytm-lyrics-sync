@@ -390,22 +390,48 @@ html.ytmls-am-no-side .ytmls-am-menu { display: grid; }
 .ytmls-am-tip.is-on { opacity: 1; transform: translateX(-50%); }
 @media (prefers-reduced-motion: reduce) { .ytmls-am-tip { transition: none; } }
 
-/* Favourite (like) star at the right end of the LCD: shown on hover, or always when on. */
+/* Favourite (like) star at the right end of the LCD, like the Mac's: just the star, no disc behind it.
+   Off: a thin outline, shown while the pointer is over the display. On: filled red, always shown,
+   with a soft glow; turning it on here gives a small pop and a ring. */
 .ytmls-am-star {
   position: absolute;
   right: 8px;
   top: 50%;
-  width: 28px;
-  height: 28px;
-  margin-top: -16px;
+  width: 26px;
+  height: 26px;
+  margin-top: -19px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: rgb(var(--am-ink) / .55);
   opacity: 0;
-  transition: opacity .2s, transform .12s;
+  transition: opacity .2s, color .2s, transform .3s cubic-bezier(.3, 1.6, .5, 1);
 }
-.ytmls-am-star svg { width: 16px; height: 16px; }
+.ytmls-am-star::before, .ytmls-am-star::after { display: none !important; }
+.ytmls-am-star svg { width: 15px; height: 15px; overflow: visible; transition: filter .2s; }
+.ytmls-am-star svg path { stroke-width: 1.5; stroke-linejoin: round; }
+.ytmls-am-star:hover { color: rgb(var(--am-ink) / .9); transform: scale(1.12); }
+.ytmls-am-star:active { transform: scale(.86); }
 .ytmls-am-lcd:hover .ytmls-am-star,
 .ytmls-am-star:focus-visible,
 .ytmls-am-star.is-on { opacity: 1; }
 .ytmls-am-star.is-on { color: var(--am-accent, #fa2d48) !important; }
+.ytmls-am-star.is-on svg { filter: drop-shadow(0 0 4px rgb(250 45 72 / .45)); }
+.ytmls-am-star.is-on svg path { stroke: none; }
+.ytmls-am-star.is-pop svg { animation: ytmls-am-star-pop .5s cubic-bezier(.3, 1.6, .5, 1); }
+.ytmls-am-star.is-pop::after {
+  display: block !important; content: ""; position: absolute; inset: 1px; border-radius: 50%;
+  border: 1.5px solid var(--am-accent, #fa2d48); background: none; pointer-events: none;
+  animation: ytmls-am-star-ring .5s ease-out forwards;
+}
+@keyframes ytmls-am-star-pop { 0% { transform: scale(.6); } 45% { transform: scale(1.3); } 100% { transform: scale(1); } }
+@keyframes ytmls-am-star-ring { 0% { transform: scale(.5); opacity: .9; } 100% { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ytmls-am-star, .ytmls-am-star svg { transition: none; }
+  .ytmls-am-star.is-pop svg { animation: none; }
+  .ytmls-am-star.is-pop::after { display: none !important; }
+}
 .ytmls-am-lcd.is-empty .ytmls-am-star { display: none; }
 
 /* Volume: speaker (mute) and a thin slider, like the Mac toolbar. */

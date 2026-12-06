@@ -699,7 +699,10 @@
     ui.star.hidden = !likeButton();
     ui.star.classList.toggle('is-on', liked);
     if (ui.star.dataset.on !== String(liked)) {
+      // Turned on by a press here: a small pop (not when a new song is simply already a favourite).
+      const pop = liked && ui.star.dataset.on === 'false' && Date.now() - Number(ui.star.dataset.pressedAt || 0) < 3000;
       ui.star.dataset.on = String(liked);
+      if (pop) { ui.star.classList.remove('is-pop'); void ui.star.offsetWidth; ui.star.classList.add('is-pop'); }
       ui.star.innerHTML = liked ? ICONS.starFilled : ICONS.star;
       ui.star.setAttribute('aria-pressed', String(liked));
     }
@@ -1216,7 +1219,8 @@
     ui.elapsed.className = 'ytmls-am-time ytmls-am-elapsed';
     ui.remaining = document.createElement('span');
     ui.remaining.className = 'ytmls-am-time ytmls-am-remaining';
-    const star = button('star', 'お気に入り（高評価）', 'star', () => { toggleLike(); setTimeout(updateNowPlaying, 250); setTimeout(updateNowPlaying, 900); });
+    const star = button('star', 'お気に入り（高評価）', 'star', () => { ui.star.dataset.pressedAt = String(Date.now()); toggleLike(); setTimeout(updateNowPlaying, 250); setTimeout(updateNowPlaying, 900); });
+    star.addEventListener('animationend', () => star.classList.remove('is-pop'));
     lcd.append(ui.art, placeholder, info, star, ui.elapsed, ui.remaining, ui.progress);
     bindProgress();
 
