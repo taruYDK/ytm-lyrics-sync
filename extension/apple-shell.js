@@ -454,14 +454,16 @@
   // The song just started by shuffle, for a few seconds: YouTube Music may not have marked it as
   // playing yet, and it must not be put back into the order as "still to come".
   let shuffleJustPlayed = []; // [{id, until}]
+  let shufflePlayed = [];     // songs played since shuffle was turned on (in order)
+  let shuffleLastCurrent = '';
   function clearShuffleOrder() {
     root.classList.remove('ytmls-shuffle-on');
     for (const item of document.querySelectorAll('ytmusic-player-queue-item')) if (item.style.order) item.style.removeProperty('order');
   }
   try {
     // (Pressed before the saved value arrived: the press wins.)
-    chrome.storage.local.get({[SHUFFLE_MODE_KEY]: false}, data => { if (!chrome.runtime?.lastError && !shuffleToggledHere) { shuffleMode = data?.[SHUFFLE_MODE_KEY] === true; shuffleOrder = []; showShuffleOrder(); syncShuffleRepeat(); } });
-    chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes[SHUFFLE_MODE_KEY]) { shuffleMode = changes[SHUFFLE_MODE_KEY].newValue === true; shuffleOrder = []; showShuffleOrder(); syncShuffleRepeat(); } });
+    chrome.storage.local.get({[SHUFFLE_MODE_KEY]: false}, data => { if (!chrome.runtime?.lastError && !shuffleToggledHere) { shuffleMode = data?.[SHUFFLE_MODE_KEY] === true; shuffleOrder = []; shufflePlayed = []; showShuffleOrder(); syncShuffleRepeat(); } });
+    chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes[SHUFFLE_MODE_KEY]) { shuffleMode = changes[SHUFFLE_MODE_KEY].newValue === true; shuffleOrder = []; shufflePlayed = []; showShuffleOrder(); syncShuffleRepeat(); } });
   } catch (_) {}
   const queueSongId = (item, index) => { const info = queueItemInfo(item, index); return `${info.title}\n${info.byline}`; };
   // The playing row: the one marked selected whose title is the song playing (YouTube Music can
@@ -487,7 +489,13 @@
     const currentId = current >= 0 ? ids[current] : '';
     shuffleJustPlayed = shuffleJustPlayed.filter(entry => performance.now() < entry.until);
     const just = new Set(shuffleJustPlayed.map(entry => entry.id));
-    const after = new Set(ids.filter((id, index) => index > current && !just.has(id)));
+    // The song that was playing before this one: played in this shuffle (it stays out of the order).
+    if (currentId && shuffleLastCurrent && shuffleLastCurrent !== currentId && !shufflePlayed.includes(shuffleLastCurrent)) shufflePlayed.push(shuffleLastCurrent);
+    if (currentId) shuffleLastCurrent = currentId;
+    const played = new Set(shufflePlayed);
+    // Every song but the one playing (also those above it in YouTube Music's list), not yet played
+    // in this shuffle.
+    const after = new Set(ids.filter((id, index) => index !== current && !just.has(id) && !played.has(id)));
     shuffleOrder = shuffleOrder.filter(id => id !== currentId && after.has(id));
     const known = new Set(shuffleOrder);
     for (const id of shuffled([...after].filter(id => !known.has(id) && id !== currentId))) {
@@ -501,11 +509,12 @@
     root.classList.toggle('ytmls-shuffle-on', shuffleMode && items.length > 1);
     if (!shuffleMode) { for (const item of items) if (item.style.order) item.style.removeProperty('order'); return; }
     const {ids, current} = updateShuffleOrder(items);
-    // Songs already played (before the playing one) stay on top in their order, then the playing
-    // one, then the shuffled order.
+    // On top the songs played in this shuffle (in the order they played), then the one playing, then
+    // the shuffled order of all the others.
     const place = new Map(shuffleOrder.map((id, index) => [id, index + 1]));
+    const playedPlace = new Map(shufflePlayed.map((id, index) => [id, index - shufflePlayed.length - 1]));
     items.forEach((item, index) => {
-      const order = index < current ? String(index - items.length - 1) : index === current ? '0' : String(place.get(ids[index]) || items.length + 1);
+      const order = index === current ? '0' : String(playedPlace.get(ids[index]) ?? place.get(ids[index]) ?? items.length + 1);
       if (item.style.order !== order) item.style.order = order;
     });
   }
@@ -612,6 +621,8 @@
       shuffleToggledHere = true;
       shuffleMode = !shuffleMode;
       shuffleOrder = [];
+      shufflePlayed = [];
+      shuffleLastCurrent = '';
       try { chrome.storage.local.set({[SHUFFLE_MODE_KEY]: shuffleMode}); } catch (_) {}
       showShuffleOrder();
       flashButton(ui.shuffle);

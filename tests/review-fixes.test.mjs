@@ -566,3 +566,9 @@ test('review round 4: shuffle and the other new findings stay fixed', () => {
   assert.match(read('extension/data-manager.js'), /try \{ await mutateData\(\{action:"migrateReadings"\}\); \} catch \(_\) \{\}/);
   assert.match(read('extension/player-bridge.js'), /if \(bridgeTranslators\.get\(source\) === made\) bridgeTranslators\.delete\(source\);/);
 });
+
+test('shuffle takes every song but the one playing (also those above it); played ones go on top', () => {
+  const c = read('src/apple-shell/controls.js');
+  assert.match(c, /const after = new Set\(ids\.filter\(\(id, index\) => index !== current && !just\.has\(id\) && !played\.has\(id\)\)\);/);
+  assert.match(c, /const order = index === current \? '0' : String\(playedPlace\.get\(ids\[index\]\) \?\? place\.get\(ids\[index\]\) \?\? items\.length \+ 1\);/);
+});
