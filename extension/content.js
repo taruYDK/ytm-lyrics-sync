@@ -2813,6 +2813,7 @@ function perfProbeFramesText() {
       `Queue drag: ${typeof queueDragDiagnostics === "function" ? queueDragDiagnostics() : "n/a"}`,
       `Volume: ${typeof globalThis.ytmlsVolumeDiagnostics === "function" ? globalThis.ytmlsVolumeDiagnostics() : "n/a"}`,
       `Page motion: ${typeof globalThis.ytmlsPageMotionDiagnostics === "function" ? globalThis.ytmlsPageMotionDiagnostics() : "n/a"}`,
+      `Shuffle: ${(() => { try { return typeof globalThis.ytmlsShuffleDiagnostics === "function" ? globalThis.ytmlsShuffleDiagnostics() : "n/a"; } catch (error) { return `error ${String(error?.message || error).slice(0, 60)}`; } })()}`,
       `Player page layout: ${playerPageLayoutDiagnostics()}`,
       `Mac toolbar: ${macToolbarDiagnostics()}`,
       `Side lyrics: ${typeof sideLyricsDiagnostics === "function" ? sideLyricsDiagnostics() : "n/a"}`,

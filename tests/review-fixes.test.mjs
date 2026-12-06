@@ -581,3 +581,10 @@ test('review round 5: the narrow leftovers are closed', () => {
   assert.match(read('src/content/settings.js'), /else data = \{\.\.\.data, \.\.\.syncChangesBeforeLoad\};/);
   assert.match(read('extension/storage-broker.js'), /try \{ YTMLSBackupValidation\.local\(\{\[key\]:\{\[id\]:map\[id\]\}\}\); \}/);
 });
+
+test('shuffle moves a song with a video version as one (its wrapper), and counts it once', () => {
+  const c = read('src/apple-shell/controls.js');
+  assert.match(c, /let box = item\.closest\('ytmusic-playlist-panel-video-wrapper-renderer'\) \|\| item;/);
+  assert.match(c, /function shuffleQueueItems\(\)/);
+  assert.match(c, /globalThis\.ytmlsShuffleDiagnostics = /);
+});

@@ -212,9 +212,34 @@
   // example in ytmusic-playlist-panel-video-wrapper-renderer), and only the list's own children
   // can be reordered with CSS order.
   function shuffleRowBox(item) {
-    let box = item;
+    // A song with a video version: both rows are in one wrapper; the wrapper is what moves.
+    let box = item.closest('ytmusic-playlist-panel-video-wrapper-renderer') || item;
     while (box.parentElement && box.parentElement.querySelectorAll('ytmusic-player-queue-item').length === 1 && box.parentElement.localName !== 'ytmusic-player-queue') box = box.parentElement;
     return box;
+  }
+  // For 診断情報 (Shuffle): how the queue's rows sit in the page and the order given to them.
+  globalThis.ytmlsShuffleDiagnostics = () => {
+    const items = shuffleQueueItems();
+    const name = el => el ? `${el.localName}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}` : '-';
+    const lists = new Map();
+    for (const item of items) { const box = shuffleRowBox(item); const list = box.parentElement; lists.set(list, (lists.get(list) || 0) + 1); }
+    const shown = items.map((item, index) => ({item, index, top: item.getBoundingClientRect().top})).sort((a, b) => a.top - b.top).slice(0, 6)
+      .map(({item, index}) => `${index}:${shuffleRowBox(item).style.order || '-'}${item.hasAttribute('selected') ? '*' : ''}`).join(' ');
+    return `on=${shuffleMode} rows=${items.length} order=${shuffleOrder.length} played=${shufflePlayed.length} current=${shuffleCurrentIndex(items)}` +
+      ` box=${items[0] ? name(shuffleRowBox(items[0])) : '-'} lists=[${[...lists].map(([list, n]) => `${name(list)}(${n}, ${list ? getComputedStyle(list).display : '-'})`).join(', ')}] top=[${shown}]`;
+  };
+  // The queue's songs once each: a hidden row (the other version of a song in the same wrapper) is
+  // left out, so it is neither counted twice nor played.
+  function shuffleQueueItems() {
+    const items = typeof queueItems === 'function' ? queueItems() : [];
+    const seenBoxes = new Set();
+    return items.filter(item => {
+      if (item.hidden || getComputedStyle(item).display === 'none') return false;
+      const box = shuffleRowBox(item);
+      if (seenBoxes.has(box)) return false;
+      seenBoxes.add(box);
+      return true;
+    });
   }
   function shuffled(list) {
     const out = [...list];
@@ -247,7 +272,7 @@
   }
   function showShuffleOrder() {
     shuffleShownAt = performance.now();
-    const items = typeof queueItems === 'function' ? queueItems() : [];
+    const items = shuffleQueueItems();
     root.classList.toggle('ytmls-shuffle-on', shuffleMode && items.length > 1);
     if (!shuffleMode) { clearShuffleOrder(); return; }
     const {ids, current} = updateShuffleOrder(items);
@@ -264,7 +289,7 @@
     });
   }
   function nextShuffleItem() {
-    const items = typeof queueItems === 'function' ? queueItems() : [];
+    const items = shuffleQueueItems();
     if (!shuffleMode || items.length < 2) return null;
     const {ids} = updateShuffleOrder(items);
     const index = shuffleOrder.length ? ids.indexOf(shuffleOrder[0]) : -1;
@@ -517,7 +542,8 @@
     hasLike: () => Boolean(likeButton()),
     // Shuffle and repeat as YouTube Music has them now (the fullscreen lyrics show them too).
     repeatMode: () => repeatMode(), shuffleOn: () => shuffleOn(), shuffleNext: () => shuffleNextLabel(),
-    shuffleNextIndex: () => nextShuffleItem()?.index ?? -1,
+    // (Its place among all of YouTube Music's rows, hidden ones included, as the look-ahead counts them.)
+    shuffleNextIndex: () => { const next = nextShuffleItem(); return next ? queueItems().indexOf(next.item) : -1; },
     shuffleRowOrder: item => Number(shuffleRowBox(item).style.order) || 0,
     // The extension's own shuffle needs only a queue to pick from.
     hasShuffle: () => true, hasRepeat: () => Boolean(barButton('.repeat')),
