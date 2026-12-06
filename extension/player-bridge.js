@@ -145,6 +145,12 @@
       post({type: 'play-header-result', payload: {id: message.payload && message.payload.id, ok}});
       return;
     }
+    // How long the sound fades on pause / resume (pause-fade.js, the 一時停止のフェード setting).
+    if (message.type === 'fade-config') {
+      const ms = Number(message.payload?.ms);
+      fadeMs = Number.isFinite(ms) ? Math.min(1500, Math.max(0, ms)) : 300;
+      return;
+    }
     // Volume (the Mac-style toolbar and Now Playing screen): 0-100, through the player itself so
     // YouTube Music's own volume stays in step. Not tied to a song.
     if (message.type === 'set-volume' || message.type === 'toggle-mute') {
@@ -179,13 +185,87 @@
       if (message.type === 'toggle-playback') {
         const state = readNumber(() => player.getPlayerState());
         if (state === null) return;
-        if (state === 1 || state === 3) player.pauseVideo();
-        else player.playVideo();
+        if (state === 1 || state === 3) fadePause(player);
+        else fadePlay(player);
         return;
       }
       if (typeof player.seekTo === 'function') player.seekTo(Math.max(0, requestedTime), true);
     } catch (_) {}
   }, false);
+
+  // ---------- Pause / resume with a short fade (like Apple Music) ----------
+  // Pausing lowers the sound to nothing over fadeMs, then pauses and puts the volume back; playing
+  // starts silent and rises to the volume over a little less. Only the media element's own volume is
+  // moved (not the player's setting, so YouTube Music's volume and our slider do not change), and the
+  // exact value from before is put back. If something else changes the volume meanwhile (the person,
+  // YouTube Music, a new song), the fade stops and leaves it alone.
+  let fadeMs = 300, fade = null;
+  const fadeMedia = player => player.querySelector?.('video') || document.querySelector('video.html5-main-video, video');
+  function stopFade(restore) {
+    if (!fade) return;
+    const {media, normal, frame, timer: wait} = fade;
+    cancelAnimationFrame(frame); clearTimeout(wait);
+    fade = null;
+    if (restore && media) { try { media.volume = normal; } catch (_) {} }
+  }
+  // aborted: something else moved the volume meanwhile (theirs is kept).
+  function rampVolume(media, from, to, ms, done, aborted = () => {}) {
+    const started = performance.now();
+    let last = from;
+    try { media.volume = from; last = media.volume; } catch (_) { fade = null; done(); return; }
+    const step = now => {
+      if (!fade || fade.media !== media) return;
+      if (Math.abs(media.volume - last) > .002) { fade = null; aborted(); return; }
+      const p = Math.min(1, (now - started) / ms);
+      const eased = .5 - Math.cos(Math.PI * p) / 2;
+      try { media.volume = Math.min(1, Math.max(0, from + (to - from) * eased)); last = media.volume; } catch (_) {}
+      if (p < 1) fade.frame = requestAnimationFrame(step);
+      else { fade = null; done(); }
+    };
+    fade.frame = requestAnimationFrame(step);
+  }
+  function fadePause(player) {
+    const media = fadeMedia(player);
+    // Pressed again while it fades out: the person changed their mind, keep playing.
+    if (fade?.kind === 'out') { stopFade(true); return; }
+    // From where a fade-in has got to (no jump up first); the volume to put back stays the same.
+    const normal = fade ? fade.normal : media?.volume;
+    stopFade(false);
+    if (!fadeMs || !media || media.muted || !(normal > 0) || !(media.volume > 0) || document.hidden) {
+      try { player.pauseVideo(); } catch (_) {}
+      if (media && normal > 0 && media.volume !== normal) { try { media.volume = normal; } catch (_) {} }
+      return;
+    }
+    fade = {kind: 'out', media, normal, frame: 0, timer: 0};
+    const pauseNow = () => { try { player.pauseVideo(); } catch (_) {} };
+    rampVolume(media, media.volume, 0, fadeMs, () => {
+      pauseNow();
+      // Back to the volume once the pause has taken (not heard: the sound has stopped by then).
+      const putBack = () => { try { if (media.volume === 0) media.volume = normal; } catch (_) {} };
+      if (media.paused) putBack();
+      else { media.addEventListener('pause', putBack, {once: true}); setTimeout(putBack, 400); }
+    }, pauseNow);
+  }
+  function fadePlay(player) {
+    const media = fadeMedia(player);
+    const normal = fade ? fade.normal : media?.volume;
+    stopFade(true);
+    if (!fadeMs || !media || media.muted || !(normal > 0) || document.hidden) { try { player.playVideo(); } catch (_) {} return; }
+    fade = {kind: 'in', media, normal, frame: 0, timer: 0};
+    try { media.volume = 0; } catch (_) {}
+    try { player.playVideo(); } catch (_) {}
+    const rise = () => {
+      if (fade?.kind !== 'in' || fade.media !== media) return;
+      clearTimeout(fade.timer);
+      rampVolume(media, 0, normal, Math.round(fadeMs * .7), () => {});
+    };
+    // Rise once the sound really starts (or after a moment, if it never says so).
+    if (!media.paused && media.readyState >= 3) rise();
+    else {
+      media.addEventListener('playing', rise, {once: true});
+      fade.timer = setTimeout(() => { if (fade?.kind === 'in' && fade.media === media) { if (media.paused) stopFade(true); else rise(); } }, 1500);
+    }
+  }
 
   let timer = null;
   function schedule() {

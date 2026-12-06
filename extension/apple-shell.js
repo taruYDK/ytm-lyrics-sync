@@ -1347,6 +1347,20 @@
   const AMBIENT_FPS = 4, AMBIENT_SCALE = .25;
   const ambientLayers = new Set();
   let ambientTimer = 0;
+  // The drift's own clock: it runs at full speed while a song plays, slows to a stop over about two
+  // seconds when it is paused (the screen settles with the sound), and picks up again on play.
+  let ambientClock = performance.now() / 1000, ambientClockAt = performance.now(), ambientSpeed = 1;
+  function ambientSeconds() {
+    const now = performance.now(), dt = Math.min(.5, Math.max(0, (now - ambientClockAt) / 1000));
+    ambientClockAt = now;
+    const target = root.classList.contains('ytmls-am-paused') ? 0 : 1;
+    ambientSpeed += (target - ambientSpeed) * Math.min(1, dt * 1.8);
+    if (Math.abs(target - ambientSpeed) < .02) ambientSpeed = target;
+    ambientClock += dt * ambientSpeed;
+    return ambientClock;
+  }
+  // Paused and fully slowed down: nothing moves, so it is drawn like a still background.
+  const ambientResting = () => ambientSpeed === 0 && root.classList.contains('ytmls-am-paused');
   function ambientStill() {
     return root.classList.contains('ytmls-lyrics-motion-lightweight') || root.classList.contains('ytmls-extra-motion-disabled') ||
       matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1395,14 +1409,16 @@
     if (!ambientLayers.size) return;
     // Resting while the tab is hidden, and while the Now Playing page opens or closes.
     const rest = document.hidden || root.classList.contains('ytmls-am-page-moving');
-    const still = ambientStill();
+    const seconds = ambientSeconds();
+    const reduced = ambientStill(), still = reduced || ambientResting();
+    // Coming to rest or starting again: draw every frame until it is still.
+    if (!still) for (const layer of ambientLayers) layer.ambientDrawn = false;
     if (!rest) {
-      const seconds = still ? 0 : performance.now() / 1000;
       // The window's own background is not drawn while the fullscreen lyrics cover it.
       const covered = Boolean(document.getElementById('ytmls-fullscreen'));
       for (const layer of ambientLayers) {
         if (covered && layer.parentElement === document.body) continue;
-        if (!still || !layer.ambientDrawn) { drawAmbient(layer, seconds); layer.ambientDrawn = true; }
+        if (!still || !layer.ambientDrawn) { drawAmbient(layer, reduced ? 0 : seconds); layer.ambientDrawn = true; }
       }
     }
     ambientTimer = setTimeout(() => requestAnimationFrame(ambientTick), still ? 1000 : 1000 / AMBIENT_FPS);
@@ -1436,7 +1452,7 @@
       if (root.classList.contains('ytmls-am-page-moving')) { setTimeout(paint, 250); return; }
       layer.ambientShapes = AMBIENT_CROPS.map(crop => { const sprite = document.createElement('canvas'); paintAmbientShape(sprite, image, crop); return sprite; });
       startAmbient(layer);
-      drawAmbient(layer, ambientStill() ? 0 : performance.now() / 1000);
+      drawAmbient(layer, ambientStill() ? 0 : ambientClock);
       requestAnimationFrame(() => layer.classList.add('is-ready'));
     };
     const whenIdle = typeof requestIdleCallback === 'function' ? fn => requestIdleCallback(fn, {timeout: 600}) : fn => setTimeout(fn, 0);

@@ -1541,3 +1541,15 @@ html.ytmls-am.music-glass.ytmls-am-paused ytmusic-player:not([video-mode]) #song
   html.ytmls-am.music-glass ytmusic-player #song-image, html.ytmls-am.music-glass ytmusic-player #song-image::before { transition: none !important; }
 }
 html.ytmls-am.ytmls-lyrics-motion-lightweight.music-glass ytmusic-player :is(#song-image, #song-image::before) { transition: none !important; }
+
+/* Paused: the lyrics settle back a little, with the cover and the drifting background (the sound
+   fades out at the same time, player-bridge.js). Back at once on play. */
+html.ytmls-am #ytmls-panel #ytmls-list,
+#ytmls-fullscreen.ytmls-full-mac .ytmls-full-list { transition: opacity .35s ease; }
+html.ytmls-am.ytmls-am-paused #ytmls-panel #ytmls-list,
+html.ytmls-am #ytmls-fullscreen.ytmls-full-mac:has(.ytmls-full-transport-play[data-playing="false"]) .ytmls-full-list {
+  opacity: .62; transition: opacity .8s ease .25s;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.ytmls-am #ytmls-panel #ytmls-list, #ytmls-fullscreen.ytmls-full-mac .ytmls-full-list { transition: none; }
+}

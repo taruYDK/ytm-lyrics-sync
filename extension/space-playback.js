@@ -14,8 +14,16 @@
   bridge.onSend(message => {
     if (message?.type === 'tracking-config') { bridgeEnabled = message.enabled === true; if (!bridgeEnabled) { currentId = ''; snapshotAt = 0; } }
   });
+  // The pause / resume fade (player-bridge.js): sent once the player answers, and again on change.
+  let fadeMs = 300, fadeSent = false;
+  const sendFade = () => { fadeSent = true; bridge.send({type: 'fade-config', payload: {ms: fadeMs}}); };
+  chrome.storage.sync.get({pauseFadeMs: 300}, v => { fadeMs = [0, 300, 700].includes(v.pauseFadeMs) ? v.pauseFadeMs : 300; if (fadeSent) sendFade(); });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'sync' && changes.pauseFadeMs) { fadeMs = [0, 300, 700].includes(changes.pauseFadeMs.newValue) ? changes.pauseFadeMs.newValue : 300; sendFade(); }
+  });
   bridge.listen(message => {
     if (message?.type !== 'snapshot') return;
+    if (!fadeSent) sendFade();
     currentId = String(message.payload?.videoId || '');
     snapshotAt = performance.now();
   });

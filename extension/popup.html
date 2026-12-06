@@ -150,6 +150,10 @@
     <p class="section-description">再生バーの見た目と、画面や歌詞の動きを調整します。</p>
     <div class="settings-group">
     <div class="setting-row">
+      <div class="label-block"><label class="label" for="pauseFadeMs">一時停止のフェード</label><div class="hint">止めるときに音をすっと小さくし、再開するときはゆっくり戻します（拡張機能の再生ボタン・Space キー）</div></div>
+      <select id="pauseFadeMs"><option value="0">オフ</option><option value="300" selected>短め（標準）</option><option value="700">長め</option></select>
+    </div>
+    <div class="setting-row">
       <div class="label-block"><label class="label" for="playerBarCustomToggle">再生バーの変更</label><div class="hint">ON：角丸・開閉位置の調整<br>OFF：元の再生バー<br>Music GlassがONのときに適用されます。</div></div>
       <div class="glass-toggle-control"><label class="switch glass-switch"><input type="checkbox" id="playerBarCustomToggle" aria-label="再生バーの変更を有効にする" disabled><span class="slider"></span></label>
 </div>
