@@ -45,21 +45,11 @@ function buildFullscreenNowPlaying(box) {
   if (id) requestPlayerSeek(id, ratio * duration);
   else if (media) media.currentTime = ratio * duration;
  };
- progress.addEventListener('pointerdown', event => { if (event.button !== 0) return; seeking = true; progress.setPointerCapture?.(event.pointerId); progress.classList.add('is-seeking'); progress.style.setProperty('--progress', String(ratioAt(event))); event.preventDefault(); });
+ progress.addEventListener('pointerdown', event => { seeking = true; progress.setPointerCapture?.(event.pointerId); progress.classList.add('is-seeking'); progress.style.setProperty('--progress', String(ratioAt(event))); event.preventDefault(); });
  progress.addEventListener('pointermove', event => { if (seeking) progress.style.setProperty('--progress', String(ratioAt(event))); });
  const finish = event => { if (!seeking) return; seeking = false; progress.classList.remove('is-seeking'); seekTo(ratioAt(event)); };
  progress.addEventListener('pointerup', finish);
- // Cancelled (the browser took the pointer over): the scrub is dropped, no seek.
- progress.addEventListener('pointercancel', () => { if (!seeking) return; seeking = false; progress.classList.remove('is-seeking'); updateFullscreenNowPlaying(box); });
- // Under the pointer: the time and the lyrics line sung then, above the bar (the toolbar's label).
- const tip = event => {
-  const controls = globalThis.ytmlsAppleControls, duration = getAuthoritativeDuration(getVideoElement());
-  if (!controls?.showTip || !Number.isFinite(duration) || duration <= 0) return;
-  const rect = progress.querySelector('.ytmls-full-progress-track').getBoundingClientRect(), ratio = ratioAt(event);
-  controls.showTip(controls.timeWithLyrics(ratio * duration), rect.left + rect.width * ratio, rect.top - 30, 0, progress);
- };
- progress.addEventListener('pointermove', event => { if (event.pointerType !== 'touch' || seeking) tip(event); });
- progress.addEventListener('pointerleave', () => { if (!seeking) globalThis.ytmlsAppleControls?.hideTip?.(); });
+ progress.addEventListener('pointercancel', finish);
  progress.addEventListener('keydown', event => {
   const step = {ArrowRight: 5, ArrowLeft: -5}[event.key];
   if (step === undefined) return;
@@ -112,9 +102,7 @@ function buildFullscreenNowPlaying(box) {
   box.classList.remove('ytmls-full-idle');
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
-   // Closed: no more timers (it used to re-arm itself for ever and keep the closed view in memory).
-   if (practiceFullscreen !== box) return;
-   if (seeking || box.matches(':has(.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible)')) { wake(); return; }
+   if (practiceFullscreen !== box || seeking || box.matches(':has(.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible)')) { wake(); return; }
    box.classList.add('ytmls-full-idle');
   }, 3000);
  };
@@ -131,9 +119,6 @@ function buildFullscreenNowPlaying(box) {
 }
 // The next song of the queue (次に再生): the item after the playing one.
 function fullscreenNextSong() {
- // With shuffle on, the song it picked to come next.
- const controls = fullscreenNowControls();
- if (controls?.shuffleOn?.() && typeof controls.shuffleNext === 'function') { const picked = controls.shuffleNext(); if (picked) return picked; }
  const text = (el, selector) => String(el?.querySelector(selector)?.textContent || '').replace(/\s+/g, ' ').trim();
  const items = [...document.querySelectorAll('ytmusic-player-queue-item')];
  const title = STATE.lastDisplayedTitle || '';

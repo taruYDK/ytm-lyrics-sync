@@ -24,7 +24,6 @@ const SYNC_KEYS = [
   "uiVersion",
   "backupReminderThreshold",
   "fullscreenAlign",
-  "englishReadingOverrides",
 ];
 const LOCAL_KEYS = [
   "ytmlsTrackTimingOffsetsV174",
@@ -64,18 +63,11 @@ async function restoreBackupData(syncData, localData, partial = false) {
     // A full restore always runs, so categories missing from the backup are cleared too.
     if (Object.keys(localData).length || !partial) await mutateData({action:"restore",data:localData,merge:partial});
   } catch (error) {
-    // The answer was lost but the songs' data did arrive (the service worker stopped after writing):
-    // nothing is undone, and it counts as restored.
-    if (await localRestoreLanded(localData, partial)) return;
     if (keys.length) {
       try {
-        // Only settings that still hold what this restore wrote are put back (one changed meanwhile, on
-        // another screen or device, is left as it is now).
-        const now = await storageGet(chrome.storage.sync, keys);
-        const untouched = keys.filter(key => JSON.stringify(now[key]) === JSON.stringify(syncData[key]));
-        const saved = selectKeys(before, untouched);
+        const saved = selectKeys(before, keys);
         if (Object.keys(saved).length) await storageSet(chrome.storage.sync, saved);
-        const absent = untouched.filter(key => !Object.prototype.hasOwnProperty.call(before, key));
+        const absent = keys.filter(key => !Object.prototype.hasOwnProperty.call(before, key));
         if (absent.length) await new Promise((resolve,reject) => chrome.storage.sync.remove(absent, () => {
           const failure = chrome.runtime.lastError;
           if (failure) reject(new Error(failure.message)); else resolve();
@@ -86,19 +78,6 @@ async function restoreBackupData(syncData, localData, partial = false) {
     }
     throw error;
   }
-}
-
-async function localRestoreLanded(localData, partial) {
-  try {
-    const keys = Object.keys(localData || {});
-    if (!keys.length) return false;
-    const now = await storageGet(chrome.storage.local, keys);
-    // Every key holds at least what the backup had (a merge may hold more).
-    return keys.every(key => {
-      const wanted = localData[key] || {}, have = now[key] || {};
-      return Object.keys(wanted).every(id => JSON.stringify(have[id]) === JSON.stringify(wanted[id])) && (partial || Object.keys(have).length === Object.keys(wanted).length);
-    });
-  } catch (_) { return false; }
 }
 
 function selectKeys(value, allowedKeys) {
@@ -131,7 +110,7 @@ exportButton.addEventListener("click", async () => {
   setBusy(true);
   showStatus("バックアップを作成しています…");
   try {
-    try { await mutateData({action:"migrateReadings"}); } catch (_) {} // (a failed move must not stop the export)
+    await mutateData({action:"migrateReadings"});
     const [syncData, localData] = await Promise.all([
       storageGet(chrome.storage.sync, SYNC_KEYS),
       storageGet(chrome.storage.local, LOCAL_KEYS),
@@ -144,12 +123,7 @@ exportButton.addEventListener("click", async () => {
       sync: selectKeys(syncData, SYNC_KEYS),
       local: selectKeys(localData, LOCAL_KEYS),
     };
-    // Pretty-printed when it fits, compact otherwise; past the size a restore accepts, the person is
-    // told before a file that could not be restored is made.
-    let text = JSON.stringify(backup, null, 2);
-    if (text.length > MAX_BACKUP_BYTES) text = JSON.stringify(backup);
-    const blob = new Blob([text], { type: "application/json" });
-    if (blob.size > MAX_BACKUP_BYTES && !window.confirm("保存データが大きすぎるため、このバックアップは復元できない大きさになります（64MB超）。保存データの管理で不要な曲を消してから書き出すことをおすすめします。このまま書き出しますか？")) { showStatus("書き出しを取りやめました。"); return; }
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     const day = new Date().toISOString().slice(0, 10);
@@ -194,9 +168,7 @@ importFile.addEventListener("change", async () => {
     const syncData = selectKeys(backup.sync, SYNC_KEYS);
     const recovered = YTMLSBackupValidation.recoverLocal(selectKeys(backup.local, LOCAL_KEYS));
     const localData = recovered.data;
-    // Which ones (the first few), so the user can tell what was left out.
-    const skippedNames = recovered.skipped.slice(0, 5).join("、") + (recovered.skipped.length > 5 ? " ほか" : "");
-    const warning = recovered.skipped.length ? `不正な保存データ${recovered.skipped.length}件を除外します（${skippedNames}）。既存の曲データは保持します。\n` : "";
+    const warning = recovered.skipped.length ? `不正な保存データ${recovered.skipped.length}件を除外します。既存の曲データは保持します。\n` : "";
     YTMLSBackupValidation.sync(syncData);
     YTMLSBackupValidation.local(localData);
     if (!Object.keys(syncData).length && !Object.keys(localData).length) {

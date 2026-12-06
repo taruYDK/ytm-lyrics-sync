@@ -26,8 +26,6 @@
     const fit = lyricsLanguageFit(result, info || STATE.activeSearchInfo, expected);
     const languageScore = fit >= 10 ? 25 : fit >= 0 ? 15 : 0;
 
-    // The order in the settings breaks ties between otherwise similar candidates (language fit
-    // and sync detail come first, and the settings page says so).
     const priorityIndex = providerPriority(result._providerKey);
     const providerScore = Math.max(4, 20 - priorityIndex * 4);
 
@@ -89,11 +87,7 @@
         candidateButtonEl.setAttribute("aria-label", `歌詞候補 ${count}件`);
       }
       setIfChanged(candidateButtonEl, 'disabled', count === 0);
-      // No candidate after the search ended: the badge turns red, so "no lyrics" shows at a glance
-      // (while searching it stays grey).
-      const none = count === 0 && !STATE.isSearching && !STATE.hasLyricsResult && !!STATE.lastTrackKey;
-      setAttrIfChanged(candidateButtonEl, 'data-state', none ? "none" : (count === 0 ? "searching" : "found"));
-      setAttrIfChanged(candidateButtonEl, 'aria-description', count ? "取得した同期歌詞から選択" : (none ? "歌詞が見つかりませんでした" : "候補を検索中です"));
+      setAttrIfChanged(candidateButtonEl, 'aria-description', count ? "取得した同期歌詞から選択" : "候補を検索中です");
     }
     if (editLyricsButtonEl) {
       setIfChanged(editLyricsButtonEl, 'disabled', !STATE.hasLyricsResult || !Array.isArray(STATE.lines) || !STATE.lines.length);
@@ -117,8 +111,6 @@
     authorShortcutController?.abort();
     authorShortcutController = null;
     if (!lyricsToolsPaneEl) return;
-    // Already closed (applySettings calls this on every tick while the extension is off): nothing to do.
-    if (lyricsToolsPaneEl.hidden && !lyricsToolsPaneEl.firstChild && !lyricsToolsPaneMode) return;
     lyricsToolsPaneEl.hidden = true;
     lyricsToolsPaneEl.replaceChildren();
     lyricsToolsPaneMode = "";
@@ -140,13 +132,11 @@
       if (candidate.result._providerKey !== "local") {
         const baseCacheKey = lyricsCacheKey(STATE.activeBaseInfo || info);
         const searchCacheKey = lyricsCacheKey(info);
-        if (baseCacheKey) rememberLyricsInCache(baseCacheKey, candidate.result, STATE.activeBaseInfo || info);
-        if (searchCacheKey && searchCacheKey !== baseCacheKey) rememberLyricsInCache(searchCacheKey, candidate.result, info);
+        if (baseCacheKey) rememberLyricsInCache(baseCacheKey, candidate.result);
+        if (searchCacheKey && searchCacheKey !== baseCacheKey) rememberLyricsInCache(searchCacheKey, candidate.result);
       }
     }
-    // Only the candidate list closes: after a pin's save the person may already have opened another
-    // pane (manual search, editing), which stays.
-    if (lyricsToolsPaneMode === "candidates") closeLyricsToolsPane();
+    closeLyricsToolsPane();
   }
 
   function renderCandidatePane() {
@@ -171,7 +161,7 @@
 
     const recommendationNote = document.createElement("div");
     recommendationNote.className = "ytmls-recommendation-note";
-    recommendationNote.textContent = "おすすめ度は、同期の細かさ・言語・提供元の順番・行数から計算した目安です。ピンでこの曲の歌詞を固定できます。";
+    recommendationNote.textContent = "おすすめ度は、同期精度・言語一致・提供元の優先順位・歌詞行数から自動計算した目安です。";
     lyricsToolsPaneEl.appendChild(recommendationNote);
     if (STATE.isCollectingCandidates) {
       const collecting = document.createElement("div");
@@ -218,16 +208,10 @@
       const badge = document.createElement("span");
       badge.className = "ytmls-recommendation-badge";
       badge.dataset.level = score >= 85 ? "high" : score >= 70 ? "medium" : "low";
-      // Small, on the line under the name (not a pill floating in the middle of the row).
-      badge.textContent = `おすすめ ${score}`;
-      badge.setAttribute("aria-label", `おすすめ度 ${score}（${recommendationLabel(score)}）`);
-      badge.title = `おすすめ度 ${score}・${recommendationLabel(score)}`;
-      const sub = document.createElement("span");
-      sub.className = "ytmls-candidate-sub";
-      sub.append(meta, badge);
+      badge.textContent = `おすすめ度 ${score} • ${recommendationLabel(score)}`;
 
-      textWrap.append(label, sub);
-      button.append(textWrap);
+      textWrap.append(label, meta);
+      button.append(textWrap, badge);
       button.addEventListener("click", () => selectLyricsCandidate(candidate.id));
 
       const pinButton = document.createElement("button");
@@ -235,12 +219,9 @@
       pinButton.className = "ytmls-candidate-pin";
       const isPinned = Boolean(pinned && pinned.candidateId === candidate.id);
       // A drawn pin (CSS) instead of the emoji; filled while this candidate is pinned.
-      // A round pin button (the label is for screen readers and the tooltip).
-      pinButton.textContent = "";
+      pinButton.textContent = isPinned ? "固定済み（解除）" : "この歌詞を固定";
       pinButton.dataset.pinned = String(isPinned);
       pinButton.setAttribute("aria-label", isPinned ? `${result._source || "この歌詞"}の固定を解除` : `${result._source || "この歌詞"}をこの曲で固定`);
-      pinButton.title = isPinned ? "固定を解除" : "この曲ではこの歌詞を使う（固定）";
-      pinButton.setAttribute("aria-pressed", String(isPinned));
       pinButton.addEventListener("click", async () => {
         if (!videoId || candidateSaveBusy) return;
         candidateSaveBusy = true;
@@ -258,8 +239,7 @@
           }
           deleteLyricsCacheForVideoId(videoId);
           if (String(getAuthoritativeVideoId() || "") !== videoId) return;
-          // Only the candidate list closes (another pane opened meanwhile stays).
-          if (lyricsToolsPaneMode === "candidates") closeLyricsToolsPane();
+          closeLyricsToolsPane();
           restartLyricsSearch("固定を解除し、歌詞候補を検索中…");
           return;
         }
@@ -296,13 +276,8 @@
     candidateRefreshPending = false;
     if (!lyricsToolsPaneEl || lyricsToolsPaneEl.hidden || lyricsToolsPaneMode !== "candidates" || candidateSaveBusy) return;
     if (lyricsToolsPaneEl.dataset.morphing === "closing") return;
-    // A press longer than 5 seconds is taken as one whose release was missed (let go outside the
-    // window, with no move or focus change since): the list updates again.
-    if (candidatePointerDown && performance.now() - candidatePointerDownAt > 5000) candidatePointerDown = false;
     if (candidatePointerDown) {
       candidateRefreshPending = true;
-      // Tried again once that time is up, even if nothing else asks for it.
-      setTimeout(() => { if (candidateRefreshPending) refreshCandidatePane(); }, Math.max(0, 5050 - (performance.now() - candidatePointerDownAt)));
       return;
     }
     // Keep keyboard focus on the same control of the same candidate across the rebuild.
@@ -378,9 +353,6 @@
     auto.addEventListener("click", () => {
       const videoId = String((baseInfo && baseInfo.videoId) || getAuthoritativeVideoId() || "");
       if (!videoId) return;
-      // The song changed while the pane was open: the old song's search terms are left alone.
-      const playing = String(getAuthoritativeVideoId() || "");
-      if (playing && playing !== videoId) { closeLyricsToolsPane(); return; }
       delete STATE.manualSearchOverrides[videoId];
       saveManualSearchOverrides(videoId);
       deleteLyricsCacheForVideoId(videoId);
@@ -389,23 +361,13 @@
     });
 
     actions.append(submit, auto);
-    const message = document.createElement("div");
-    message.className = "ytmls-edit-message";
-    message.setAttribute("role", "status");
-    form.append(titleInput, artistInput, message, actions);
+    form.append(titleInput, artistInput, actions);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const videoId = String((baseInfo && baseInfo.videoId) || getAuthoritativeVideoId() || "");
       const title = titleInput.value.trim();
       const artist = artistInput.value.trim();
       if (!videoId || !title || !artist) return;
-      // The song changed while the pane was open: not saved under the old song.
-      const playing = String(getAuthoritativeVideoId() || "");
-      if (playing && playing !== videoId) {
-        message.textContent = "曲が切り替わっているため保存できません。もう一度開いてください。";
-        message.dataset.error = "true";
-        return;
-      }
       STATE.manualSearchOverrides[videoId] = { title, artist, ts: Date.now() };
       saveManualSearchOverrides(videoId);
       deleteLyricsCacheForVideoId(videoId);
@@ -471,11 +433,9 @@
     textarea.className = "ytmls-edit-textarea";
     textarea.value = originalLines.map((line, index) => {
       if (savedEdit && Object.prototype.hasOwnProperty.call(savedEdit.replacements, index)) {
-        return String(savedEdit.replacements[index] ?? "").replace(/[\r\n]+/g, " ");
+        return String(savedEdit.replacements[index] ?? "");
       }
-      // One row per line: a line holding a line break of its own would add a row, and the save
-      // (which needs the same number of rows) then always failed.
-      return editableLineText(line).replace(/[\r\n]+/g, " ").trim();
+      return editableLineText(line).trim();
     }).join("\n");
     textarea.setAttribute("aria-label", "歌詞の文章");
     textarea.spellcheck = false;
@@ -530,7 +490,7 @@
         await deleteLyricsEditEntry(videoId, candidate.id);
         if (videoId !== getAuthoritativeVideoId()) return;
         applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
-        if (lyricsToolsPaneMode === "edit") closeLyricsToolsPane();
+        closeLyricsToolsPane();
       } catch (error) { message.textContent = `保存できませんでした: ${error.message}`; }
       finally { reset.disabled = save.disabled = false; }
     });
@@ -567,7 +527,7 @@
         await saveLyricsEditEntry(videoId, candidate.id, replacements, info, candidate.result._source || "", originalLines.length);
         if (videoId !== getAuthoritativeVideoId()) return;
         applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
-        if (lyricsToolsPaneMode === "edit") closeLyricsToolsPane();
+        closeLyricsToolsPane();
       } catch (error) { message.textContent = `保存できませんでした: ${error.message}`; message.dataset.error = "true"; }
       finally { reset.disabled = save.disabled = false; }
     });
@@ -834,11 +794,7 @@
         return;
       }
       delete STATE.localLyricsDrafts[videoId];
-      if (applyLocalLyricsNow(info, stored.result)) { if (save.isConnected) closeLyricsToolsPane(); return; }
-      // Saved, but the song changed meanwhile: say so, and let the button work again.
-      message.textContent = "保存しました（曲が切り替わったため、この曲を次に再生したときに表示されます）。";
-      delete message.dataset.error;
-      save.disabled = false;
+      if (applyLocalLyricsNow(info, stored.result) && save.isConnected) closeLyricsToolsPane();
     });
 
     actions.append(record, undo, seekStart, restart, save, cancel);
@@ -908,7 +864,7 @@
       ? suppliedDraft
       : hasRememberedDraft
         ? STATE.localLyricsDrafts[videoId]
-        : (getLocalLyricsEntry(videoId) || {}).rawLrc || (typeof unsyncedLyricsRows === "function" ? unsyncedLyricsRows().join("\n") : "");
+        : (getLocalLyricsEntry(videoId) || {}).rawLrc || "";
     textarea.addEventListener("input", () => {
       STATE.localLyricsDrafts[videoId] = textarea.value;
     });
@@ -953,28 +909,17 @@
     save.type = "button";
     save.className = "ytmls-tools-primary";
     save.textContent = "ローカル歌詞を保存";
-    // Saving and deleting take turns: while one runs, save / sync-making / delete are all off (one
-    // finishing after the other used to leave the opposite of what was meant).
-    const setLocalBusy = busy => {
-      save.disabled = busy;
-      createSync.disabled = busy;
-      remove.disabled = busy || !getLocalLyricsEntry(videoId);
-    };
     save.addEventListener("click", async () => {
-      setLocalBusy(true);
+      save.disabled = true;
       const stored = await saveLocalLyricsEntry(videoId, textarea.value, info);
       if (!stored.ok) {
         message.textContent = stored.message;
         message.dataset.error = "true";
-        setLocalBusy(false);
+        save.disabled = false;
         return;
       }
-      if (save.isConnected) delete STATE.localLyricsDrafts[videoId];
-      if (applyLocalLyricsNow(info, stored.result)) { if (save.isConnected) closeLyricsToolsPane(); return; }
-      // Saved, but the song changed meanwhile: say so, and let the buttons work again.
-      message.textContent = "保存しました（曲が切り替わったため、この曲を次に再生したときに表示されます）。";
-      delete message.dataset.error;
-      setLocalBusy(false);
+      delete STATE.localLyricsDrafts[videoId];
+      if (applyLocalLyricsNow(info, stored.result) && save.isConnected) closeLyricsToolsPane();
     });
 
     const createSync = document.createElement("button");
@@ -999,15 +944,14 @@
     remove.disabled = !getLocalLyricsEntry(videoId);
     remove.addEventListener("click", async () => {
       if (!window.confirm("この曲に保存したローカル歌詞を本当に削除しますか？")) return;
-      setLocalBusy(true);
+      remove.disabled = true;
       const removed = await deleteLocalLyricsEntry(videoId);
       if (!removed.ok) {
         message.textContent = removed.message;
         message.dataset.error = "true";
-        setLocalBusy(false);
+        remove.disabled = false;
         return;
       }
-      setLocalBusy(false);
       delete STATE.localLyricsDrafts[videoId];
       if (String(getAuthoritativeVideoId() || "") !== videoId || !remove.isConnected) return;
       closeLyricsToolsPane();
@@ -1028,16 +972,13 @@
   function diagnosticSnapshot() {
     let version = "unknown";
     try {
-      // version_name too (a dev build says 3.6.0-dev), the same as the settings page shows.
-      const manifest = chrome.runtime.getManifest();
-      version = manifest.version_name || manifest.version || version;
+      version = chrome.runtime.getManifest().version || version;
     } catch (_) {}
     const videoId = String(getAuthoritativeVideoId() || STATE.displayedVideoId || "");
     const player = getFreshPlayerSnapshot();
     return {
       version,
       health: lyricsHealthState(),
-      tickError: STATE.lastTickError || "none",
       videoId: videoId || "none",
       provider: STATE.source || "none",
       sync: STATE.syncLevel || "none",
@@ -1082,10 +1023,6 @@
       `Local lyrics: ${snapshot.local ? "yes" : "no"}`,
       `Glass lens: ${typeof glassLensDiagnostics === "function" ? glassLensDiagnostics() : "n/a"}`,
       `Guide layout: ${guideLayoutDiagnostics()}`,
-      `Queue drag: ${typeof queueDragDiagnostics === "function" ? queueDragDiagnostics() : "n/a"}`,
-      `Volume: ${typeof globalThis.ytmlsVolumeDiagnostics === "function" ? globalThis.ytmlsVolumeDiagnostics() : "n/a"}`,
-      `Page motion: ${typeof globalThis.ytmlsPageMotionDiagnostics === "function" ? globalThis.ytmlsPageMotionDiagnostics() : "n/a"}`,
-      `Shuffle: ${(() => { try { return typeof globalThis.ytmlsShuffleDiagnostics === "function" ? globalThis.ytmlsShuffleDiagnostics() : "n/a"; } catch (error) { return `error ${String(error?.message || error).slice(0, 60)}`; } })()}`,
       `Player page layout: ${playerPageLayoutDiagnostics()}`,
       `Mac toolbar: ${macToolbarDiagnostics()}`,
       `Side lyrics: ${typeof sideLyricsDiagnostics === "function" ? sideLyricsDiagnostics() : "n/a"}`,
@@ -1276,15 +1213,8 @@
     }
   }
 
-  // Called by every tick: only while the diagnostics are open, and at most once a second.
-  let diagnosticsSummaryAt = 0;
-  function updateDiagnosticsSummary(force = false) {
+  function updateDiagnosticsSummary() {
     if (!diagnosticsSummaryEl) return;
-    const details = diagnosticsSummaryEl.closest?.("details");
-    if (!force && details && !details.open) return;
-    const now = performance.now();
-    if (!force && now - diagnosticsSummaryAt < 1000) return;
-    diagnosticsSummaryAt = now;
     const snapshot = diagnosticSnapshot();
     const sync = syncLevelShortLabel(snapshot.sync);
     const summary = `状態：${snapshot.health.label}  •  曲ID：${snapshot.videoId}  •  歌詞：${snapshot.provider}  •  同期：${sync}  •  候補：${snapshot.candidates}件`;
@@ -1328,11 +1258,7 @@
     glassMorph(menu, summary, {closing: true, onDone: () => {more.open=false;settle();}, onCancel: settle});
   }
 
-  let panelRebuilt = false;
-  let panelDocumentListeners = false; // window / document listeners added once, not per panel made
   function createPanel() {
-    // Its parts cleared out by the page (the panel kept, its list gone): made again from scratch.
-    if (panelEl && listEl && !panelEl.contains(listEl)) { panelEl.remove(); panelEl = null; panelRebuilt = true; }
     if (panelEl) return;
 
     panelEl = document.createElement("div");
@@ -1421,23 +1347,7 @@
     const playbackGroup = menuGroup('再生・同期', 'ytmls-playback-menu');
     const lyricsGroup = menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu');
     lyricsGroup.append(manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl);
-    // Things used now and then sit folded under 「ツール」 at the bottom (the menu had grown to 17
-    // rows): sleep timer, finding a song by its words, listening history, sharing, LRC, diagnostics.
-    // The folded part is itself a menu group (#ytmls-storage-menu), so its rows look like the others.
-    const storageGroup = document.createElement('div');
-    storageGroup.className = 'ytmls-menu-group';
-    storageGroup.id = 'ytmls-storage-menu';
-    storageGroup.setAttribute('role', 'group');
-    storageGroup.setAttribute('aria-label', 'ツール');
-    const toolsDetails = document.createElement('details');
-    toolsDetails.className = 'ytmls-diagnostic-details ytmls-tools-more';
-    const toolsToggle = document.createElement('summary');
-    toolsToggle.textContent = 'ツール';
-    toolsToggle.dataset.icon = 'grid';
-    const toolsWrap = document.createElement('div');
-    toolsWrap.className = 'ytmls-menu-group ytmls-tools-wrap';
-    toolsDetails.append(toolsToggle, storageGroup);
-    toolsWrap.append(toolsDetails);
+    const storageGroup = menuGroup('保存・診断', 'ytmls-storage-menu');
     const shareLyricsButtonEl = document.createElement("button");
     shareLyricsButtonEl.type = "button";
     shareLyricsButtonEl.className = "ytmls-tool-button";
@@ -1450,17 +1360,15 @@
     // The menu draws the glass and its rim; the body inside scrolls (so the rim never scrolls away).
     const menuBody = document.createElement("div");
     menuBody.className = "ytmls-more-body";
-    menuBody.append(displayGroup, playbackGroup, lyricsGroup, toolsWrap);
+    menuBody.append(displayGroup, playbackGroup, lyricsGroup, storageGroup);
     menu.append(menuBody);
     more.append(moreToggle, menu);
     lyricsToolsEl.append(candidateButtonEl, more);
     for (const button of [candidateButtonEl, manualSearchButtonEl, editLyricsButtonEl, localLyricsButtonEl, exportLyricsButtonEl]) {
       button.addEventListener("click", () => { closeMoreMenu(more); });
     }
-    // Once per page (the panel can be made again): the listener finds the menu of the panel now.
-    if (!panelDocumentListeners) document.addEventListener("click", event => {
-      const menuNow = document.getElementById("ytmls-more");
-      if (menuNow?.open && !menuNow.contains(event.target)) closeMoreMenu(menuNow);
+    document.addEventListener("click", event => {
+      if (more.open && !more.contains(event.target)) closeMoreMenu(more);
     });
     // As tall as the window allows below it, so the whole menu shows (it scrolls only when it cannot).
     more.addEventListener("toggle", () => {
@@ -1499,13 +1407,12 @@
     diagnosticToggle.textContent = "診断情報";
     diagnosticToggle.dataset.icon = "info";
     diagnosticDetails.append(diagnosticToggle, diagnosticsEl);
-    diagnosticDetails.addEventListener("toggle", () => { if (diagnosticDetails.open) updateDiagnosticsSummary(true); });
     storageGroup.append(diagnosticDetails);
     // The Perf: timings only run while someone is looking at the diagnostics.
     diagnosticDetails.addEventListener("toggle", () => { if (diagnosticDetails.open && typeof perfProbeStart === "function") perfProbeStart(); });
     more.addEventListener("toggle", () => {
       if (more.open) { fitMoreMenu(more, menu); if (typeof updateHelpfulUi === "function") updateHelpfulUi(); }
-      else { diagnosticDetails.open = false; toolsDetails.open = false; }
+      else diagnosticDetails.open = false;
     });
     // Grow out of the button as soon as it opens (a mutation runs before the next paint).
     if (typeof MutationObserver === "function") new MutationObserver(() => {
@@ -1573,21 +1480,14 @@
       if (typeof glassMorph === "function") glassMorph(lyricsToolsPaneEl, toolPaneAnchor?.isConnected ? toolPaneAnchor : candidateButtonEl);
     }).observe(lyricsToolsPaneEl, { attributes: true, attributeFilter: ["hidden"] });
     // Rebuilding the candidate list under a press would swallow the click: wait until it ends.
-    lyricsToolsPaneEl.addEventListener("pointerdown", () => { candidatePointerDown = true; candidatePointerDownAt = performance.now(); });
+    lyricsToolsPaneEl.addEventListener("pointerdown", () => { candidatePointerDown = true; });
     const endCandidatePress = () => {
       if (!candidatePointerDown) return;
       candidatePointerDown = false;
       if (candidateRefreshPending) setTimeout(refreshCandidatePane, 0);
     };
-    if (!panelDocumentListeners) {
-      panelDocumentListeners = true;
-      window.addEventListener("pointerup", endCandidatePress, true);
-      window.addEventListener("pointercancel", endCandidatePress, true);
-      // Released outside the window (no pointerup arrives): the window losing focus, or the first move
-      // with no button down, ends the press too, or the list would stop updating.
-      window.addEventListener("blur", endCandidatePress);
-      window.addEventListener("pointermove", (event) => { if (candidatePointerDown && event.buttons === 0) endCandidatePress(); }, { capture: true, passive: true });
-    }
+    window.addEventListener("pointerup", endCandidatePress, true);
+    window.addEventListener("pointercancel", endCandidatePress, true);
     panelEl.appendChild(lyricsToolsPaneEl);
 
     listEl = document.createElement("div");
@@ -1612,8 +1512,6 @@
     }
 
     createPanel();
-    // Made again: the lyrics are drawn into the new list.
-    if (panelRebuilt) { panelRebuilt = false; renderLines(); applySettings(); }
 
     if (lyricsRendererEl !== renderer) {
       if (lyricsRendererEl) lyricsRendererEl.classList.remove("ytmls-replaced");
@@ -1730,7 +1628,6 @@
     }
     STATE.statusText = text;
     if (statusEl) statusEl.textContent = text;
-    if (typeof candidateButtonEl !== "undefined" && candidateButtonEl) updateLyricsToolsUi();
     updatePlayerBarHealth();
     updateDiagnosticsSummary();
   }

@@ -24,23 +24,15 @@ test('tracking: configurable focus and original start position',()=>{
   c.scrollCurrentLineIntoView(line,'auto'); assert.equal(scrolls.at(-1).top,0);
 });
 
-test('tracking animation: the wave (list at its place at once, rows glide), short ease without motion, cancels for manual input and honors reduced motion',()=>{
+test('tracking animation bounces slightly, settles on the line, cancels for manual input and honors reduced motion',()=>{
   const h=tracking();
-  // Motion on: the list goes to the line at once; the rows' own staggered glide (with its small
-  // overshoot) is the browser's animation of each row (waveLyricsScroll), not frames here.
-  h.c.scrollCurrentLineIntoView(h.line);
-  assert.equal(h.scrolls.length,1);assert.equal(h.scrolls.at(-1).top,310);assert.equal(h.scrolls.at(-1).left,0);assert.equal(h.frames.length,0);
-  const rows=[];
-  h.c.Element=class{};h.c.Element.prototype.animate=()=>{};
-  h.list.getBoundingClientRect=()=>({top:0,bottom:500});
-  h.list.children=[0,1,2].map(i=>({getBoundingClientRect:()=>({top:i*100,bottom:i*100+40}),getAnimations:()=>[],animate(keys,timing){rows.push({keys,timing});return {};}}));
-  const plainScrollTo=h.list.scrollTo;
-  h.list.scrollTo=arg=>{h.scrolls.push(arg);h.list.scrollTop=arg.top;};h.list.scrollTop=100;
-  h.c.waveLyricsScroll(h.list,310,500);
-  h.list.scrollTo=plainScrollTo;h.list.scrollTop=100;
-  assert.deepEqual(rows.map(r=>r.timing.delay),[0,32,64],'each row a little after the one above');
-  assert.equal(rows[0].keys[0].translate,'0 210px','starting from where it was');
-  h.list.children=[h.line];
+  h.c.scrollCurrentLineIntoView(h.line);assert.equal(h.scrolls.length,0);
+  h.setNow(200);h.frames.shift()(200);
+  assert(h.scrolls.at(-1).top>240);
+  h.setNow(350);h.frames.shift()(350);
+  assert(h.scrolls.at(-1).top>310,'overshoots past the target');
+  h.setNow(700);h.frames.shift()(700);
+  assert.equal(h.scrolls.at(-1).top,310);assert.equal(h.scrolls.at(-1).left,0);assert.equal(h.frames.length,0);
   h.c.document.documentElement.classList.contains=name=>name==='ytmls-extra-motion-disabled';
   h.c.scrollCurrentLineIntoView(h.line);h.setNow(1000);h.frames.shift()(1000);assert.equal(h.scrolls.at(-1).top,310);
   h.c.document.documentElement.classList.contains=()=>false;
@@ -123,7 +115,7 @@ test('lyrics seek resumes immediately instead of retaining manual pause or start
 
 
 test('user data save failures from runtime messaging are shown in Japanese', async () => {
-  const c = vm.createContext({STATE: {contextInvalidated: false}, setStatus() {}, document: {}, setTimeout, clearTimeout, chrome: {runtime: {id: 'ext', sendMessage: async () => { throw new Error('Could not establish connection. Receiving end does not exist.'); }}}});
+  const c = vm.createContext({STATE: {contextInvalidated: false}, setStatus() {}, document: {}, chrome: {runtime: {id: 'ext', sendMessage: async () => { throw new Error('Could not establish connection. Receiving end does not exist.'); }}}});
   vm.runInContext(fs.readFileSync(new URL('../src/content/remote-fetch.js', import.meta.url), 'utf8'), c);
   await assert.rejects(c.sendUserDataMutation({action: 'entry'}), {message: '保存できませんでした。もう一度お試しください。'});
   c.chrome.runtime.sendMessage = async () => ({ok: false, error: 'ほかの画面で読み仮名が更新されました。'});
@@ -136,7 +128,7 @@ test('a candidate chosen during the search is not reported as missing when the s
     lastTrackKey:null, searchGeneration:0, lyricCandidates:[], providerEnabled:{youtubeMusic:true, betterLyrics:false, lrclib:false, unison:false, binilyrics:false, karalyr:false},
     lyricsCache:new Map(), videoIdChangedAt:0, observedVideoId:'', manualSelectedCandidateId:'', hasLyricsResult:false};
   let now = 0;
-  const c = vm.createContext({STATE, performance:{now:()=>now}, setTimeout, clearTimeout, SEARCH_DEADLINE_MS:20000, SEARCH_DEADLINE_SHOWN_MS:30000, cancelUnwantedRemoteFetches(){},
+  const c = vm.createContext({STATE, performance:{now:()=>now}, setTimeout, clearTimeout,
     getVideoElement:()=>null, getFreshPlayerSnapshot:()=>({videoId:'song', playerState:1}), getVideoId:()=> 'song', getPlayerVideoIdFromDom:()=> 'song',
     getTrackInfo:()=>({videoId:'song', title:'曲', artist:'歌手'}), effectiveSearchInfo:i=>i, titlesLikelySame:()=>false,
     openLyricsTabForTrack(){}, getAuthoritativeVideoId:()=> 'song', updateLyricsToolsUi(){}, localLyricsResult:()=>null, getLocalLyricsEntry:()=>null, getPinnedLyricsEntry:()=>null,
@@ -158,7 +150,7 @@ test('opening the candidate list collects other providers without switching the 
     providerEnabled: {youtubeMusic: false, betterLyrics: false, lrclib: true, unison: true, binilyrics: false, karalyr: false},
     lyricCandidates: [{id: 'cached', result: {_providerKey: 'lrclib', lines: lines('A'), syncLevel: 'line'}}]};
   let applied = 0, calls = 0, refreshes = 0;
-  const c = vm.createContext({STATE, setTimeout, clearTimeout,
+  const c = vm.createContext({STATE,
     getTrackDuration: async () => 200, inferTrackLanguage: () => 'ja', sanitizeCandidateForTrackLanguage: r => r,
     candidateRecommendationScore: () => 50, lyricsTextForLanguage: r => r.lines.map(l => l.text).join('\n'),
     lyricCandidateIdentity: r => r._providerKey + ':' + r.lines[0].text,
@@ -181,7 +173,7 @@ function collector(overrides = {}) {
     lyricCandidates: [], ...overrides};
   const queried = []; let release;
   const gate = new Promise(resolve => { release = resolve; });
-  const c = vm.createContext({STATE, setTimeout, clearTimeout,
+  const c = vm.createContext({STATE,
     getTrackDuration: async () => 200, inferTrackLanguage: () => 'ja', sanitizeCandidateForTrackLanguage: r => r,
     candidateRecommendationScore: () => 50, lyricsTextForLanguage: r => r.lines.map(l => l.text).join('\n'),
     lyricCandidateIdentity: r => r._providerKey + ':' + r.lines[0].text,
@@ -220,22 +212,4 @@ test('a new search for a song resets its candidate collection so returning to it
   assert.match(start, /STATE\.candidateSearchKey = "";/);
   const clear = storage.slice(storage.indexOf('function clearLyricsForNewTrack'), storage.indexOf('STATE.isSearching = true;', storage.indexOf('function clearLyricsForNewTrack')));
   assert.match(clear, /STATE\.candidateSearchKey = "";/);
-});
-
-test('seeked: right after a click on a line, the place asked for counts, not a media clock that counts earlier songs too',()=>{
-  const rows=[0,1,2,3].map(()=>({classList:{toggle(){},contains(){return false;}},getBoundingClientRect:()=>({top:0,height:40}),querySelectorAll:()=>[]}));
-  let now=1000;
-  const media={currentTime:400,seeking:false};
-  const c=vm.createContext({STATE:{enabled:true,hasSync:true,trackingEnabled:true,trackingPosition:42,lines:[{time:0},{time:10},{time:20},{time:200}],currentIndex:-1,currentWordIndex:-1,syncLevel:'line',
-      lastRequestedSeek:{videoId:'v',time:10.5,at:900},playerSnapshot:{timeSource:'player-api'}},
-    listEl:{children:rows,clientHeight:0,style:{getPropertyValue(){return '';},setProperty(){}}},manualScrollUntil:0,pendingReturnToCurrent:false,autoScrollUntil:0,
-    performance:{now:()=>now},requestAnimationFrame:()=>1,cancelAnimationFrame(){},document:{documentElement:{classList:{contains:()=>false}}},window:{addEventListener(){}},
-    getVideoElement:()=>media,canTrackCurrentPlayback:()=>true,getGuardedPlaybackTime:()=>5,getAuthoritativeVideoId:()=>'v',getAuthoritativeDuration:()=>220,timingOffsetSeconds:()=>0});
-  vm.runInContext(source('tracking.js'),c);
-  c.updateHighlight(0,true,media);
-  assert.equal(c.STATE.currentIndex,1,'the line clicked (10.5s), not 400s');
-  // Long after, with the player's time not from the media element: that clock is not used.
-  now=10000;c.STATE.currentIndex=-1;
-  c.updateHighlight(0,true,media);
-  assert.equal(c.STATE.currentIndex,0,'the guarded player time (5s)');
 });

@@ -4,7 +4,7 @@
   let keyboardFocus = true;
   window.addEventListener('pointerdown', () => { keyboardFocus = false; document.documentElement.classList.add('ytmls-pointer-focus'); }, true);
   window.addEventListener('keydown', e => { if (e.key === 'Tab') { keyboardFocus = true; document.documentElement.classList.remove('ytmls-pointer-focus'); } }, true);
-  chrome.storage.sync.get({enabled:true}, v => { enabled = chrome.runtime?.lastError ? true : v?.enabled !== false; });
+  chrome.storage.sync.get({enabled:true}, v => { enabled = v.enabled !== false; });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'sync' && changes.enabled) enabled = changes.enabled.newValue !== false;
   });

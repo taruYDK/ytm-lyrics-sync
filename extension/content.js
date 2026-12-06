@@ -234,10 +234,6 @@ function readingTokensToRomaji(tokens) {
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
-    // Candidate collections running ("collect::<song key>"): their providers keep going while the
-    // song is the one playing, without lifting the main search's time limit (searchCutoffKey).
-    collectKeys: new Set(),
-    searchCutoffKey: "", // この曲の検索は時間切れ（プロバイダは次の確認で止まる）
     focusFade: true,
     autoLyricsOnIdle: true, // 「次のコンテンツ」表示後、無操作なら歌詞タブへ移動
     lines: [],
@@ -303,14 +299,13 @@ function readingTokensToRomaji(tokens) {
     lastKnownVideoId: "",
     lyricsCache: new Map(), // 曲(タイトル+アーティスト)ごとの取得済み歌詞キャッシュ
     playerSnapshot: null, // MAIN world の YouTube Player API から取得した実再生状態
+    lyricsAutoOpenToken: 0, // 曲切替時に「歌詞」タブを優先して開く再試行世代
     lyricsAutoOpenExpectedVideoId: "",
     lyricsAutoOpenUntil: 0,
     lyricsAutoOpenSelectedSince: 0,
     lyricsAutoOpenArmedAt: 0,
     lyricsAutoOpenLastClickAt: 0,
     lastUserInteractionAt: 0,
-    pointerHeldAt: 0,
-    pointerNativeDrag: false,
     trackTimingOffsets: {}, // videoIdごとの曲別歌詞補正
     trackTimingOffsetsLoaded: false,
     // v1.8.2: 取得/追跡状態と自己復旧。便利機能ではなく、曲切替時の
@@ -384,7 +379,6 @@ function readingTokensToRomaji(tokens) {
   let exportLyricsButtonEl = null;
   let candidateSaveBusy = false;
   let candidatePointerDown = false; // a press inside the candidate list is in progress
-  let candidatePointerDownAt = 0;
   let candidateRefreshPending = false;
   let lyricsToolsPaneEl = null;
   let lyricsToolsPaneMode = "";
@@ -456,14 +450,8 @@ function readingTokensToRomaji(tokens) {
 
   // A provider search goes on while its song is the one shown, or the one being looked up ahead
   // (lyrics-prefetch.js); either way it stops once neither wants it.
-  // The time limit of one song's lyrics search (track-search.js): nothing shown yet / lyrics shown.
-  const SEARCH_DEADLINE_MS = 20000, SEARCH_DEADLINE_SHOWN_MS = 30000;
   function trackKeyWanted(trackKey) {
-    if (!trackKey) return false;
-    if (STATE.prefetchKeys.has(trackKey)) return true;
-    if (STATE.collectKeys?.has(trackKey)) return trackKey.replace(/^collect\d+::/, '') === STATE.lastTrackKey;
-    // A search past its time limit (track-search.js): its providers stop at their next check.
-    return trackKey === STATE.lastTrackKey && trackKey !== STATE.searchCutoffKey;
+    return Boolean(trackKey) && (trackKey === STATE.lastTrackKey || STATE.prefetchKeys.has(trackKey));
   }
   // Provider progress shows in the lyrics panel only for the song on screen, never for a look-ahead.
   function providerStatus(trackKey, text) {
@@ -624,16 +612,9 @@ function perfProbeFramesText() {
     if (typeof ytmlsBridge !== "undefined") ytmlsBridge.send(message);
   }
 
-  function requestPlayerToggle(videoId, fade) {
+  function requestPlayerToggle(videoId) {
     if (!STATE.enabled || !videoId) return;
-    // The bridge silent (no player sample for 1.5s: not injected, or stopped): play / pause the
-    // media element directly, so Space and the buttons still work (without the fade).
-    if (typeof ytmlsBridge === "undefined" || !getFreshPlayerSnapshot(1500)) {
-      const media = getVideoElement();
-      if (media) { try { if (media.paused) void media.play()?.catch?.(() => {}); else media.pause(); } catch (_) {} }
-      return;
-    }
-    sendToPlayerBridge({ type: 'toggle-playback', payload: fade ? { videoId, fade } : { videoId } });
+    sendToPlayerBridge({ type: 'toggle-playback', payload: { videoId } });
   }
 
   if (typeof ytmlsBridge !== "undefined") ytmlsBridge.listen((data) => {
@@ -729,13 +710,7 @@ function perfProbeFramesText() {
     const id = String(videoId || "");
     const time = Number(seconds);
     if (!id || !Number.isFinite(time)) return false;
-    // No seek without the bridge: the media element's own clock can count earlier songs, so it is
-    // never moved directly. Noted for the diagnostics.
-    if (typeof ytmlsBridge === "undefined" || !getFreshPlayerSnapshot(1500)) { STATE.lastBridgeSilentAt = performance.now(); return false; }
     sendToPlayerBridge({ type: "seek", payload: { videoId: id, time: Math.max(0, time) } });
-    // Where we asked to go: the media element's own clock right after the seek may count the songs
-    // played before in the same element too (see updateHighlight).
-    STATE.lastRequestedSeek = { videoId: id, time: Math.max(0, time), at: performance.now() };
     return true;
   }
 
@@ -771,8 +746,6 @@ function perfProbeFramesText() {
     const number = typeof value === "number" ? value : NaN;
     return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
   }
-  let syncSettingsLoaded = false;
-  const syncChangesBeforeLoad = {};
   function loadSettings() {
     try {
       chrome.storage.sync.get(
@@ -795,12 +768,6 @@ function perfProbeFramesText() {
           trackingMode: null, scrollReturnDelay: null, sourcePreference: null, timingOffsetMs: null,
         },
         (data) => {
-          // A storage error: the defaults below, and nothing is written back (no migration).
-          const storageFailed = Boolean(chrome.runtime?.lastError || !data);
-          if (storageFailed) data = {uiVersion: 9};
-          // Settings changed (in another tab or the popup) while this read was on its way are newer.
-          else data = {...data, ...syncChangesBeforeLoad};
-          syncSettingsLoaded = true;
           STATE.trackingPosition = boundedTrackingSetting(data.trackingPosition, 42, 25, 65);
           STATE.manualScrollReturnMs = boundedTrackingSetting(data.manualScrollReturnMs, 3500, 1000, 10000);
           STATE.readingJapanese = data.readingJapanese !== false;
@@ -841,7 +808,6 @@ function perfProbeFramesText() {
       );
 
       chrome.storage.onChanged.addListener((changes, areaName) => {
-        if (areaName === "sync" && !syncSettingsLoaded) for (const [k, change] of Object.entries(changes)) syncChangesBeforeLoad[k] = change.newValue;
         if (!areaName || areaName === "local") {
           // Edits saved in another tab for the song shown here are applied right away.
           const editsChange = changes[LYRICS_EDITS_STORAGE_KEY];
@@ -853,14 +819,12 @@ function perfProbeFramesText() {
             [LYRICS_EDITS_STORAGE_KEY, "lyricsEdits"],
             [MANUAL_SEARCH_STORAGE_KEY, "manualSearchOverrides"],
           ]) {
-            // Noted, so the first read (if it arrives later with older data) does not overwrite it.
-            if (changes[key]) { STATE[field] = changes[key].newValue || {}; (STATE.storageChangedFields ||= new Set()).add(field); }
+            if (changes[key]) STATE[field] = changes[key].newValue || {};
           }
           if (editsForShownChanged && lyricsToolsPaneMode !== "edit" && typeof activeOriginalLyricsCandidate === "function") {
             const candidate = activeOriginalLyricsCandidate();
             const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
-            // Only for the song on screen (activeSearchInfo can already be the next song's).
-            if (candidate && info && STATE.lastTrackKey && String(info.videoId || "") === String(STATE.displayedVideoId || "")) applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
+            if (candidate && info && STATE.lastTrackKey) applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
           }
           if (typeof LYRICS_CACHE_STORAGE_KEY !== "undefined" && changes[LYRICS_CACHE_STORAGE_KEY]) mergeLyricsCacheChange(changes[LYRICS_CACHE_STORAGE_KEY]);
           if (changes[TRACK_TIMING_OFFSETS_STORAGE_KEY]) {
@@ -1386,6 +1350,7 @@ function perfProbeFramesText() {
   }
 
   function resetLyricsAutoOpenIdle() {
+    STATE.lyricsAutoOpenToken += 1;
     STATE.lyricsAutoOpenExpectedVideoId = '';
     STATE.lyricsAutoOpenUntil = 0;
     STATE.lyricsAutoOpenSelectedSince = 0;
@@ -1416,37 +1381,7 @@ function perfProbeFramesText() {
     }
   }
 
-  // A button or row held down (for example a queue row's drag handle, held still) is not "idle":
-  // 歌詞 does not open under the person's finger. pointercancel alone is not an end here: the browser sends
-  // it when a held row turns into a native drag, which ends with dragend.
-  function notePointerHeld(event) {
-    if (!event || event.isTrusted !== true) return;
-    if (event.type === 'pointerdown' || event.type === 'dragstart') STATE.pointerHeldAt = performance.now();
-    else STATE.pointerHeldAt = 0;
-    STATE.pointerNativeDrag = event.type === 'dragstart';
-  }
-  function pointerHeldNow() {
-    // A release the page swallowed must not block the auto-open for ever: one minute at most.
-    return !!STATE.pointerHeldAt && performance.now() - STATE.pointerHeldAt < 60000;
-  }
-
   function bindAutoLyricsIdleInteractionWatch() {
-    for (const type of ['pointerdown', 'dragstart', 'pointerup', 'dragend', 'drop']) document.addEventListener(type, notePointerHeld, true);
-    window.addEventListener('blur', () => { STATE.pointerHeldAt = 0; });
-    // A press whose pointerup never reached the page (a scrollbar, a native control): the first
-    // move with no button down, or the mouseup, ends it.
-    document.addEventListener('mouseup', event => { if (event.isTrusted && !STATE.pointerNativeDrag) STATE.pointerHeldAt = 0; }, true);
-    document.addEventListener('pointermove', event => {
-      if (STATE.pointerHeldAt && event.isTrusted && event.pointerType === 'mouse' && event.buttons === 0 && !STATE.pointerNativeDrag) STATE.pointerHeldAt = 0;
-    }, { capture: true, passive: true });
-    // A touch that turned into a scroll ends with pointercancel and no pointerup: let go after a
-    // moment, unless it became a native drag (which ends with dragend).
-    document.addEventListener('pointercancel', event => {
-      if (!event.isTrusted) return;
-      const at = STATE.pointerHeldAt;
-      // Chrome sends pointercancel just after dragstart too: a running native drag stays held.
-      setTimeout(() => { if (STATE.pointerHeldAt === at && !STATE.pointerNativeDrag) STATE.pointerHeldAt = 0; }, 150);
-    }, true);
     document.addEventListener('pointerdown', noteUserInteraction, true);
     document.addEventListener('keydown', noteUserInteraction, true);
     document.addEventListener('wheel', noteUserInteraction, { capture: true, passive: true });
@@ -1473,8 +1408,7 @@ function perfProbeFramesText() {
       STATE.lyricsAutoOpenArmedAt = now;
       STATE.lyricsAutoOpenExpectedVideoId = activeVideoId;
       STATE.lyricsAutoOpenLastClickAt = 0;
-    } else if (activeVideoId && activeVideoId !== STATE.lyricsAutoOpenExpectedVideoId) {
-      // (Also when armed before the song was known: the 2 seconds count from when it is.)
+    } else if (activeVideoId && STATE.lyricsAutoOpenExpectedVideoId && activeVideoId !== STATE.lyricsAutoOpenExpectedVideoId) {
       // 曲が変わったら新しい曲として2秒を数え直す。
       STATE.lyricsAutoOpenArmedAt = now;
       STATE.lyricsAutoOpenExpectedVideoId = activeVideoId;
@@ -1490,9 +1424,9 @@ function perfProbeFramesText() {
     }
 
     const now = performance.now();
-    // While the glass bead on the tabs, a queue row or anything else is held, the person is doing
-    // something: wait, and count the idle time from the release.
-    if (pointerHeldNow() || document.querySelector('.ytmls-tabs-segment[data-dragging]')) {
+    // While the glass bead on the tabs is held, the person is choosing: wait, and count the
+    // idle time from the release.
+    if (document.querySelector('.ytmls-tabs-segment[data-dragging]')) {
       STATE.lastUserInteractionAt = now;
       return;
     }
@@ -1596,14 +1530,9 @@ function perfProbeFramesText() {
   let externalLyricsTab = null;
   const externalHiddenContent = new Set();
 
-  // Whether a tab label may carry the class (the whole page is searched for it only then).
-  let externalNativeLabelMayExist = false;
-  let externalLyricsDocumentListeners = false;
   function restoreExternalBackdrop() {
     for (const el of externalHiddenContent) el.classList.remove('ytmls-external-obscured');
     externalHiddenContent.clear();
-    if (!externalNativeLabelMayExist) return;
-    externalNativeLabelMayExist = false;
     document.querySelectorAll('.ytmls-external-native-label').forEach(el => el.classList.remove('ytmls-external-native-label'));
   }
 
@@ -1629,9 +1558,6 @@ function perfProbeFramesText() {
   }
 
   function closeExternalLyrics() {
-    // Already closed with nothing to put back (called on every tick while the extension is off).
-    if (!externalLyricsOpen && (!externalLyricsHost || externalLyricsHost.hidden) && !externalHiddenContent.size && !externalNativeLabelMayExist &&
-        !document.documentElement.classList.contains('ytmls-external-lyrics-open')) return;
     externalLyricsOpen = false;
     if (document.documentElement.classList.contains('ytmls-external-lyrics-open')) {
       document.documentElement.classList.remove('ytmls-external-lyrics-open');
@@ -1648,7 +1574,7 @@ function perfProbeFramesText() {
     document.documentElement.classList.add('ytmls-external-lyrics-open');
     document.querySelector('.ytmls-tabs-segment')?.glassSegment?.sync();
     ensureLyricsMount();
-    checkTrackChange().catch(() => {});
+    checkTrackChange();
     return true;
   }
 
@@ -1677,9 +1603,7 @@ function perfProbeFramesText() {
       if (tab?.classList.contains('ytmls-external-native-label')) tab.classList.remove('ytmls-external-native-label');
       return;
     }
-    // Made again when the page threw it away (the old reference would point at a detached button).
-    if (!externalLyricsButton?.isConnected || !externalLyricsHost?.isConnected) {
-      externalLyricsButton?.remove(); externalLyricsHost?.remove();
+    if (!externalLyricsButton) {
       externalLyricsButton = document.createElement('button');
       externalLyricsButton.id = 'ytmls-external-tab';
       externalLyricsButton.textContent = '歌詞';
@@ -1691,9 +1615,6 @@ function perfProbeFramesText() {
       externalLyricsHost.id = 'ytmls-external-view';
       externalLyricsHost.setAttribute('aria-label', '外部歌詞');
       document.body.append(externalLyricsHost);
-    }
-    if (!externalLyricsDocumentListeners) {
-      externalLyricsDocumentListeners = true;
       document.addEventListener('click', event => {
         if (closestTabLikeElement(event.target)) {
           closeExternalLyrics();
@@ -1702,12 +1623,12 @@ function perfProbeFramesText() {
       }, true);
       document.addEventListener('keydown', event => {
         if (event.key === 'Escape' && externalLyricsOpen) {
-          closeExternalLyrics(); ensureLyricsMount(); externalLyricsButton?.focus();
+          closeExternalLyrics(); ensureLyricsMount(); externalLyricsButton.focus();
         }
       });
     }
     externalLyricsButton.hidden = false;
-    if (!tab.classList.contains('ytmls-external-native-label')) { tab.classList.add('ytmls-external-native-label'); externalNativeLabelMayExist = true; }
+    if (!tab.classList.contains('ytmls-external-native-label')) tab.classList.add('ytmls-external-native-label');
     const label = tab.querySelector('yt-formatted-string, .tab-content') || tab;
     const type = getComputedStyle(label);
     Object.assign(externalLyricsButton.style, {fontFamily: type.fontFamily, fontSize: type.fontSize, fontWeight: type.fontWeight, letterSpacing: type.letterSpacing});
@@ -1754,8 +1675,6 @@ function perfProbeFramesText() {
     const fit = lyricsLanguageFit(result, info || STATE.activeSearchInfo, expected);
     const languageScore = fit >= 10 ? 25 : fit >= 0 ? 15 : 0;
 
-    // The order in the settings breaks ties between otherwise similar candidates (language fit
-    // and sync detail come first, and the settings page says so).
     const priorityIndex = providerPriority(result._providerKey);
     const providerScore = Math.max(4, 20 - priorityIndex * 4);
 
@@ -1817,11 +1736,7 @@ function perfProbeFramesText() {
         candidateButtonEl.setAttribute("aria-label", `歌詞候補 ${count}件`);
       }
       setIfChanged(candidateButtonEl, 'disabled', count === 0);
-      // No candidate after the search ended: the badge turns red, so "no lyrics" shows at a glance
-      // (while searching it stays grey).
-      const none = count === 0 && !STATE.isSearching && !STATE.hasLyricsResult && !!STATE.lastTrackKey;
-      setAttrIfChanged(candidateButtonEl, 'data-state', none ? "none" : (count === 0 ? "searching" : "found"));
-      setAttrIfChanged(candidateButtonEl, 'aria-description', count ? "取得した同期歌詞から選択" : (none ? "歌詞が見つかりませんでした" : "候補を検索中です"));
+      setAttrIfChanged(candidateButtonEl, 'aria-description', count ? "取得した同期歌詞から選択" : "候補を検索中です");
     }
     if (editLyricsButtonEl) {
       setIfChanged(editLyricsButtonEl, 'disabled', !STATE.hasLyricsResult || !Array.isArray(STATE.lines) || !STATE.lines.length);
@@ -1845,8 +1760,6 @@ function perfProbeFramesText() {
     authorShortcutController?.abort();
     authorShortcutController = null;
     if (!lyricsToolsPaneEl) return;
-    // Already closed (applySettings calls this on every tick while the extension is off): nothing to do.
-    if (lyricsToolsPaneEl.hidden && !lyricsToolsPaneEl.firstChild && !lyricsToolsPaneMode) return;
     lyricsToolsPaneEl.hidden = true;
     lyricsToolsPaneEl.replaceChildren();
     lyricsToolsPaneMode = "";
@@ -1868,13 +1781,11 @@ function perfProbeFramesText() {
       if (candidate.result._providerKey !== "local") {
         const baseCacheKey = lyricsCacheKey(STATE.activeBaseInfo || info);
         const searchCacheKey = lyricsCacheKey(info);
-        if (baseCacheKey) rememberLyricsInCache(baseCacheKey, candidate.result, STATE.activeBaseInfo || info);
-        if (searchCacheKey && searchCacheKey !== baseCacheKey) rememberLyricsInCache(searchCacheKey, candidate.result, info);
+        if (baseCacheKey) rememberLyricsInCache(baseCacheKey, candidate.result);
+        if (searchCacheKey && searchCacheKey !== baseCacheKey) rememberLyricsInCache(searchCacheKey, candidate.result);
       }
     }
-    // Only the candidate list closes: after a pin's save the person may already have opened another
-    // pane (manual search, editing), which stays.
-    if (lyricsToolsPaneMode === "candidates") closeLyricsToolsPane();
+    closeLyricsToolsPane();
   }
 
   function renderCandidatePane() {
@@ -1899,7 +1810,7 @@ function perfProbeFramesText() {
 
     const recommendationNote = document.createElement("div");
     recommendationNote.className = "ytmls-recommendation-note";
-    recommendationNote.textContent = "おすすめ度は、同期の細かさ・言語・提供元の順番・行数から計算した目安です。ピンでこの曲の歌詞を固定できます。";
+    recommendationNote.textContent = "おすすめ度は、同期精度・言語一致・提供元の優先順位・歌詞行数から自動計算した目安です。";
     lyricsToolsPaneEl.appendChild(recommendationNote);
     if (STATE.isCollectingCandidates) {
       const collecting = document.createElement("div");
@@ -1946,16 +1857,10 @@ function perfProbeFramesText() {
       const badge = document.createElement("span");
       badge.className = "ytmls-recommendation-badge";
       badge.dataset.level = score >= 85 ? "high" : score >= 70 ? "medium" : "low";
-      // Small, on the line under the name (not a pill floating in the middle of the row).
-      badge.textContent = `おすすめ ${score}`;
-      badge.setAttribute("aria-label", `おすすめ度 ${score}（${recommendationLabel(score)}）`);
-      badge.title = `おすすめ度 ${score}・${recommendationLabel(score)}`;
-      const sub = document.createElement("span");
-      sub.className = "ytmls-candidate-sub";
-      sub.append(meta, badge);
+      badge.textContent = `おすすめ度 ${score} • ${recommendationLabel(score)}`;
 
-      textWrap.append(label, sub);
-      button.append(textWrap);
+      textWrap.append(label, meta);
+      button.append(textWrap, badge);
       button.addEventListener("click", () => selectLyricsCandidate(candidate.id));
 
       const pinButton = document.createElement("button");
@@ -1963,12 +1868,9 @@ function perfProbeFramesText() {
       pinButton.className = "ytmls-candidate-pin";
       const isPinned = Boolean(pinned && pinned.candidateId === candidate.id);
       // A drawn pin (CSS) instead of the emoji; filled while this candidate is pinned.
-      // A round pin button (the label is for screen readers and the tooltip).
-      pinButton.textContent = "";
+      pinButton.textContent = isPinned ? "固定済み（解除）" : "この歌詞を固定";
       pinButton.dataset.pinned = String(isPinned);
       pinButton.setAttribute("aria-label", isPinned ? `${result._source || "この歌詞"}の固定を解除` : `${result._source || "この歌詞"}をこの曲で固定`);
-      pinButton.title = isPinned ? "固定を解除" : "この曲ではこの歌詞を使う（固定）";
-      pinButton.setAttribute("aria-pressed", String(isPinned));
       pinButton.addEventListener("click", async () => {
         if (!videoId || candidateSaveBusy) return;
         candidateSaveBusy = true;
@@ -1986,8 +1888,7 @@ function perfProbeFramesText() {
           }
           deleteLyricsCacheForVideoId(videoId);
           if (String(getAuthoritativeVideoId() || "") !== videoId) return;
-          // Only the candidate list closes (another pane opened meanwhile stays).
-          if (lyricsToolsPaneMode === "candidates") closeLyricsToolsPane();
+          closeLyricsToolsPane();
           restartLyricsSearch("固定を解除し、歌詞候補を検索中…");
           return;
         }
@@ -2024,13 +1925,8 @@ function perfProbeFramesText() {
     candidateRefreshPending = false;
     if (!lyricsToolsPaneEl || lyricsToolsPaneEl.hidden || lyricsToolsPaneMode !== "candidates" || candidateSaveBusy) return;
     if (lyricsToolsPaneEl.dataset.morphing === "closing") return;
-    // A press longer than 5 seconds is taken as one whose release was missed (let go outside the
-    // window, with no move or focus change since): the list updates again.
-    if (candidatePointerDown && performance.now() - candidatePointerDownAt > 5000) candidatePointerDown = false;
     if (candidatePointerDown) {
       candidateRefreshPending = true;
-      // Tried again once that time is up, even if nothing else asks for it.
-      setTimeout(() => { if (candidateRefreshPending) refreshCandidatePane(); }, Math.max(0, 5050 - (performance.now() - candidatePointerDownAt)));
       return;
     }
     // Keep keyboard focus on the same control of the same candidate across the rebuild.
@@ -2106,9 +2002,6 @@ function perfProbeFramesText() {
     auto.addEventListener("click", () => {
       const videoId = String((baseInfo && baseInfo.videoId) || getAuthoritativeVideoId() || "");
       if (!videoId) return;
-      // The song changed while the pane was open: the old song's search terms are left alone.
-      const playing = String(getAuthoritativeVideoId() || "");
-      if (playing && playing !== videoId) { closeLyricsToolsPane(); return; }
       delete STATE.manualSearchOverrides[videoId];
       saveManualSearchOverrides(videoId);
       deleteLyricsCacheForVideoId(videoId);
@@ -2117,23 +2010,13 @@ function perfProbeFramesText() {
     });
 
     actions.append(submit, auto);
-    const message = document.createElement("div");
-    message.className = "ytmls-edit-message";
-    message.setAttribute("role", "status");
-    form.append(titleInput, artistInput, message, actions);
+    form.append(titleInput, artistInput, actions);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const videoId = String((baseInfo && baseInfo.videoId) || getAuthoritativeVideoId() || "");
       const title = titleInput.value.trim();
       const artist = artistInput.value.trim();
       if (!videoId || !title || !artist) return;
-      // The song changed while the pane was open: not saved under the old song.
-      const playing = String(getAuthoritativeVideoId() || "");
-      if (playing && playing !== videoId) {
-        message.textContent = "曲が切り替わっているため保存できません。もう一度開いてください。";
-        message.dataset.error = "true";
-        return;
-      }
       STATE.manualSearchOverrides[videoId] = { title, artist, ts: Date.now() };
       saveManualSearchOverrides(videoId);
       deleteLyricsCacheForVideoId(videoId);
@@ -2199,11 +2082,9 @@ function perfProbeFramesText() {
     textarea.className = "ytmls-edit-textarea";
     textarea.value = originalLines.map((line, index) => {
       if (savedEdit && Object.prototype.hasOwnProperty.call(savedEdit.replacements, index)) {
-        return String(savedEdit.replacements[index] ?? "").replace(/[\r\n]+/g, " ");
+        return String(savedEdit.replacements[index] ?? "");
       }
-      // One row per line: a line holding a line break of its own would add a row, and the save
-      // (which needs the same number of rows) then always failed.
-      return editableLineText(line).replace(/[\r\n]+/g, " ").trim();
+      return editableLineText(line).trim();
     }).join("\n");
     textarea.setAttribute("aria-label", "歌詞の文章");
     textarea.spellcheck = false;
@@ -2258,7 +2139,7 @@ function perfProbeFramesText() {
         await deleteLyricsEditEntry(videoId, candidate.id);
         if (videoId !== getAuthoritativeVideoId()) return;
         applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
-        if (lyricsToolsPaneMode === "edit") closeLyricsToolsPane();
+        closeLyricsToolsPane();
       } catch (error) { message.textContent = `保存できませんでした: ${error.message}`; }
       finally { reset.disabled = save.disabled = false; }
     });
@@ -2295,7 +2176,7 @@ function perfProbeFramesText() {
         await saveLyricsEditEntry(videoId, candidate.id, replacements, info, candidate.result._source || "", originalLines.length);
         if (videoId !== getAuthoritativeVideoId()) return;
         applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
-        if (lyricsToolsPaneMode === "edit") closeLyricsToolsPane();
+        closeLyricsToolsPane();
       } catch (error) { message.textContent = `保存できませんでした: ${error.message}`; message.dataset.error = "true"; }
       finally { reset.disabled = save.disabled = false; }
     });
@@ -2562,11 +2443,7 @@ function perfProbeFramesText() {
         return;
       }
       delete STATE.localLyricsDrafts[videoId];
-      if (applyLocalLyricsNow(info, stored.result)) { if (save.isConnected) closeLyricsToolsPane(); return; }
-      // Saved, but the song changed meanwhile: say so, and let the button work again.
-      message.textContent = "保存しました（曲が切り替わったため、この曲を次に再生したときに表示されます）。";
-      delete message.dataset.error;
-      save.disabled = false;
+      if (applyLocalLyricsNow(info, stored.result) && save.isConnected) closeLyricsToolsPane();
     });
 
     actions.append(record, undo, seekStart, restart, save, cancel);
@@ -2636,7 +2513,7 @@ function perfProbeFramesText() {
       ? suppliedDraft
       : hasRememberedDraft
         ? STATE.localLyricsDrafts[videoId]
-        : (getLocalLyricsEntry(videoId) || {}).rawLrc || (typeof unsyncedLyricsRows === "function" ? unsyncedLyricsRows().join("\n") : "");
+        : (getLocalLyricsEntry(videoId) || {}).rawLrc || "";
     textarea.addEventListener("input", () => {
       STATE.localLyricsDrafts[videoId] = textarea.value;
     });
@@ -2681,28 +2558,17 @@ function perfProbeFramesText() {
     save.type = "button";
     save.className = "ytmls-tools-primary";
     save.textContent = "ローカル歌詞を保存";
-    // Saving and deleting take turns: while one runs, save / sync-making / delete are all off (one
-    // finishing after the other used to leave the opposite of what was meant).
-    const setLocalBusy = busy => {
-      save.disabled = busy;
-      createSync.disabled = busy;
-      remove.disabled = busy || !getLocalLyricsEntry(videoId);
-    };
     save.addEventListener("click", async () => {
-      setLocalBusy(true);
+      save.disabled = true;
       const stored = await saveLocalLyricsEntry(videoId, textarea.value, info);
       if (!stored.ok) {
         message.textContent = stored.message;
         message.dataset.error = "true";
-        setLocalBusy(false);
+        save.disabled = false;
         return;
       }
-      if (save.isConnected) delete STATE.localLyricsDrafts[videoId];
-      if (applyLocalLyricsNow(info, stored.result)) { if (save.isConnected) closeLyricsToolsPane(); return; }
-      // Saved, but the song changed meanwhile: say so, and let the buttons work again.
-      message.textContent = "保存しました（曲が切り替わったため、この曲を次に再生したときに表示されます）。";
-      delete message.dataset.error;
-      setLocalBusy(false);
+      delete STATE.localLyricsDrafts[videoId];
+      if (applyLocalLyricsNow(info, stored.result) && save.isConnected) closeLyricsToolsPane();
     });
 
     const createSync = document.createElement("button");
@@ -2727,15 +2593,14 @@ function perfProbeFramesText() {
     remove.disabled = !getLocalLyricsEntry(videoId);
     remove.addEventListener("click", async () => {
       if (!window.confirm("この曲に保存したローカル歌詞を本当に削除しますか？")) return;
-      setLocalBusy(true);
+      remove.disabled = true;
       const removed = await deleteLocalLyricsEntry(videoId);
       if (!removed.ok) {
         message.textContent = removed.message;
         message.dataset.error = "true";
-        setLocalBusy(false);
+        remove.disabled = false;
         return;
       }
-      setLocalBusy(false);
       delete STATE.localLyricsDrafts[videoId];
       if (String(getAuthoritativeVideoId() || "") !== videoId || !remove.isConnected) return;
       closeLyricsToolsPane();
@@ -2756,16 +2621,13 @@ function perfProbeFramesText() {
   function diagnosticSnapshot() {
     let version = "unknown";
     try {
-      // version_name too (a dev build says 3.6.0-dev), the same as the settings page shows.
-      const manifest = chrome.runtime.getManifest();
-      version = manifest.version_name || manifest.version || version;
+      version = chrome.runtime.getManifest().version || version;
     } catch (_) {}
     const videoId = String(getAuthoritativeVideoId() || STATE.displayedVideoId || "");
     const player = getFreshPlayerSnapshot();
     return {
       version,
       health: lyricsHealthState(),
-      tickError: STATE.lastTickError || "none",
       videoId: videoId || "none",
       provider: STATE.source || "none",
       sync: STATE.syncLevel || "none",
@@ -2810,10 +2672,6 @@ function perfProbeFramesText() {
       `Local lyrics: ${snapshot.local ? "yes" : "no"}`,
       `Glass lens: ${typeof glassLensDiagnostics === "function" ? glassLensDiagnostics() : "n/a"}`,
       `Guide layout: ${guideLayoutDiagnostics()}`,
-      `Queue drag: ${typeof queueDragDiagnostics === "function" ? queueDragDiagnostics() : "n/a"}`,
-      `Volume: ${typeof globalThis.ytmlsVolumeDiagnostics === "function" ? globalThis.ytmlsVolumeDiagnostics() : "n/a"}`,
-      `Page motion: ${typeof globalThis.ytmlsPageMotionDiagnostics === "function" ? globalThis.ytmlsPageMotionDiagnostics() : "n/a"}`,
-      `Shuffle: ${(() => { try { return typeof globalThis.ytmlsShuffleDiagnostics === "function" ? globalThis.ytmlsShuffleDiagnostics() : "n/a"; } catch (error) { return `error ${String(error?.message || error).slice(0, 60)}`; } })()}`,
       `Player page layout: ${playerPageLayoutDiagnostics()}`,
       `Mac toolbar: ${macToolbarDiagnostics()}`,
       `Side lyrics: ${typeof sideLyricsDiagnostics === "function" ? sideLyricsDiagnostics() : "n/a"}`,
@@ -3004,15 +2862,8 @@ function perfProbeFramesText() {
     }
   }
 
-  // Called by every tick: only while the diagnostics are open, and at most once a second.
-  let diagnosticsSummaryAt = 0;
-  function updateDiagnosticsSummary(force = false) {
+  function updateDiagnosticsSummary() {
     if (!diagnosticsSummaryEl) return;
-    const details = diagnosticsSummaryEl.closest?.("details");
-    if (!force && details && !details.open) return;
-    const now = performance.now();
-    if (!force && now - diagnosticsSummaryAt < 1000) return;
-    diagnosticsSummaryAt = now;
     const snapshot = diagnosticSnapshot();
     const sync = syncLevelShortLabel(snapshot.sync);
     const summary = `状態：${snapshot.health.label}  •  曲ID：${snapshot.videoId}  •  歌詞：${snapshot.provider}  •  同期：${sync}  •  候補：${snapshot.candidates}件`;
@@ -3056,11 +2907,7 @@ function perfProbeFramesText() {
     glassMorph(menu, summary, {closing: true, onDone: () => {more.open=false;settle();}, onCancel: settle});
   }
 
-  let panelRebuilt = false;
-  let panelDocumentListeners = false; // window / document listeners added once, not per panel made
   function createPanel() {
-    // Its parts cleared out by the page (the panel kept, its list gone): made again from scratch.
-    if (panelEl && listEl && !panelEl.contains(listEl)) { panelEl.remove(); panelEl = null; panelRebuilt = true; }
     if (panelEl) return;
 
     panelEl = document.createElement("div");
@@ -3149,23 +2996,7 @@ function perfProbeFramesText() {
     const playbackGroup = menuGroup('再生・同期', 'ytmls-playback-menu');
     const lyricsGroup = menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu');
     lyricsGroup.append(manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl);
-    // Things used now and then sit folded under 「ツール」 at the bottom (the menu had grown to 17
-    // rows): sleep timer, finding a song by its words, listening history, sharing, LRC, diagnostics.
-    // The folded part is itself a menu group (#ytmls-storage-menu), so its rows look like the others.
-    const storageGroup = document.createElement('div');
-    storageGroup.className = 'ytmls-menu-group';
-    storageGroup.id = 'ytmls-storage-menu';
-    storageGroup.setAttribute('role', 'group');
-    storageGroup.setAttribute('aria-label', 'ツール');
-    const toolsDetails = document.createElement('details');
-    toolsDetails.className = 'ytmls-diagnostic-details ytmls-tools-more';
-    const toolsToggle = document.createElement('summary');
-    toolsToggle.textContent = 'ツール';
-    toolsToggle.dataset.icon = 'grid';
-    const toolsWrap = document.createElement('div');
-    toolsWrap.className = 'ytmls-menu-group ytmls-tools-wrap';
-    toolsDetails.append(toolsToggle, storageGroup);
-    toolsWrap.append(toolsDetails);
+    const storageGroup = menuGroup('保存・診断', 'ytmls-storage-menu');
     const shareLyricsButtonEl = document.createElement("button");
     shareLyricsButtonEl.type = "button";
     shareLyricsButtonEl.className = "ytmls-tool-button";
@@ -3178,17 +3009,15 @@ function perfProbeFramesText() {
     // The menu draws the glass and its rim; the body inside scrolls (so the rim never scrolls away).
     const menuBody = document.createElement("div");
     menuBody.className = "ytmls-more-body";
-    menuBody.append(displayGroup, playbackGroup, lyricsGroup, toolsWrap);
+    menuBody.append(displayGroup, playbackGroup, lyricsGroup, storageGroup);
     menu.append(menuBody);
     more.append(moreToggle, menu);
     lyricsToolsEl.append(candidateButtonEl, more);
     for (const button of [candidateButtonEl, manualSearchButtonEl, editLyricsButtonEl, localLyricsButtonEl, exportLyricsButtonEl]) {
       button.addEventListener("click", () => { closeMoreMenu(more); });
     }
-    // Once per page (the panel can be made again): the listener finds the menu of the panel now.
-    if (!panelDocumentListeners) document.addEventListener("click", event => {
-      const menuNow = document.getElementById("ytmls-more");
-      if (menuNow?.open && !menuNow.contains(event.target)) closeMoreMenu(menuNow);
+    document.addEventListener("click", event => {
+      if (more.open && !more.contains(event.target)) closeMoreMenu(more);
     });
     // As tall as the window allows below it, so the whole menu shows (it scrolls only when it cannot).
     more.addEventListener("toggle", () => {
@@ -3227,13 +3056,12 @@ function perfProbeFramesText() {
     diagnosticToggle.textContent = "診断情報";
     diagnosticToggle.dataset.icon = "info";
     diagnosticDetails.append(diagnosticToggle, diagnosticsEl);
-    diagnosticDetails.addEventListener("toggle", () => { if (diagnosticDetails.open) updateDiagnosticsSummary(true); });
     storageGroup.append(diagnosticDetails);
     // The Perf: timings only run while someone is looking at the diagnostics.
     diagnosticDetails.addEventListener("toggle", () => { if (diagnosticDetails.open && typeof perfProbeStart === "function") perfProbeStart(); });
     more.addEventListener("toggle", () => {
       if (more.open) { fitMoreMenu(more, menu); if (typeof updateHelpfulUi === "function") updateHelpfulUi(); }
-      else { diagnosticDetails.open = false; toolsDetails.open = false; }
+      else diagnosticDetails.open = false;
     });
     // Grow out of the button as soon as it opens (a mutation runs before the next paint).
     if (typeof MutationObserver === "function") new MutationObserver(() => {
@@ -3301,21 +3129,14 @@ function perfProbeFramesText() {
       if (typeof glassMorph === "function") glassMorph(lyricsToolsPaneEl, toolPaneAnchor?.isConnected ? toolPaneAnchor : candidateButtonEl);
     }).observe(lyricsToolsPaneEl, { attributes: true, attributeFilter: ["hidden"] });
     // Rebuilding the candidate list under a press would swallow the click: wait until it ends.
-    lyricsToolsPaneEl.addEventListener("pointerdown", () => { candidatePointerDown = true; candidatePointerDownAt = performance.now(); });
+    lyricsToolsPaneEl.addEventListener("pointerdown", () => { candidatePointerDown = true; });
     const endCandidatePress = () => {
       if (!candidatePointerDown) return;
       candidatePointerDown = false;
       if (candidateRefreshPending) setTimeout(refreshCandidatePane, 0);
     };
-    if (!panelDocumentListeners) {
-      panelDocumentListeners = true;
-      window.addEventListener("pointerup", endCandidatePress, true);
-      window.addEventListener("pointercancel", endCandidatePress, true);
-      // Released outside the window (no pointerup arrives): the window losing focus, or the first move
-      // with no button down, ends the press too, or the list would stop updating.
-      window.addEventListener("blur", endCandidatePress);
-      window.addEventListener("pointermove", (event) => { if (candidatePointerDown && event.buttons === 0) endCandidatePress(); }, { capture: true, passive: true });
-    }
+    window.addEventListener("pointerup", endCandidatePress, true);
+    window.addEventListener("pointercancel", endCandidatePress, true);
     panelEl.appendChild(lyricsToolsPaneEl);
 
     listEl = document.createElement("div");
@@ -3340,8 +3161,6 @@ function perfProbeFramesText() {
     }
 
     createPanel();
-    // Made again: the lyrics are drawn into the new list.
-    if (panelRebuilt) { panelRebuilt = false; renderLines(); applySettings(); }
 
     if (lyricsRendererEl !== renderer) {
       if (lyricsRendererEl) lyricsRendererEl.classList.remove("ytmls-replaced");
@@ -3458,7 +3277,6 @@ function perfProbeFramesText() {
     }
     STATE.statusText = text;
     if (statusEl) statusEl.textContent = text;
-    if (typeof candidateButtonEl !== "undefined" && candidateButtonEl) updateLyricsToolsUi();
     updatePlayerBarHealth();
     updateDiagnosticsSummary();
   }
@@ -3712,8 +3530,7 @@ function perfProbeFramesText() {
     try {
       chrome.storage.local.get({ [TRACK_TIMING_OFFSETS_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[TRACK_TIMING_OFFSETS_STORAGE_KEY];
-        if (chrome.runtime?.lastError) { STATE.trackTimingOffsetsLoaded = true; return; }
-        if (!STATE.storageChangedFields?.has('trackTimingOffsets')) STATE.trackTimingOffsets = stored && typeof stored === 'object' ? stored : {};
+        STATE.trackTimingOffsets = stored && typeof stored === 'object' ? stored : {};
         STATE.trackTimingOffsetsLoaded = true;
         updateTrackTimingControl();
         const media = getVideoElement();
@@ -4011,13 +3828,9 @@ function perfProbeFramesText() {
     if (renderPoints) positionTrackTimingPopover();
   }
 
-  let trackTimingPopoverListeners = false;
   function closeTrackTimingPopover() {
     if (trackTimingPopoverEl?.dataset.morphing === 'closing') return;
     if (trackTimingPreview?.videoId === getTrackOffsetVideoId(false)) saveCurrentTrackTimingPoints(trackTimingPreview.points, false);
-    // A preview for another song (it changed while the popover was open) is dropped: it used to come
-    // back when that song played again, and was saved at the next close.
-    else if (trackTimingPreview) trackTimingPreview = null;
     const popover = trackTimingPopoverEl, anchor = visibleTrackTimingAnchor()?.target;
     if (trackTimingButtonEl) trackTimingButtonEl.setAttribute('aria-expanded', 'false');
     trackTimingAnchor = null;
@@ -4173,9 +3986,6 @@ function perfProbeFramesText() {
     }
     renderTrackTimingPoints();
 
-    // Once per page, not once per popover made (it can be made again).
-    if (trackTimingPopoverListeners) return;
-    trackTimingPopoverListeners = true;
     document.addEventListener('click', (event) => {
       if (!trackTimingPopoverOpen()) return;
       if (trackTimingPopoverEl.contains(event.target) || (trackTimingButtonEl && trackTimingButtonEl.contains(event.target))) return;
@@ -4213,7 +4023,6 @@ function perfProbeFramesText() {
   function renderLines(options = {}) {
     STATE.pendingInitialHighlight = STATE.hasSync;
     if (!listEl) return;
-    if (listEl.dataset) delete listEl.dataset.highlightRows; // new rows: the next highlight goes over all of them
 
     const resetScroll = Boolean(options.resetScroll);
     if (resetScroll) {
@@ -4222,15 +4031,11 @@ function perfProbeFramesText() {
 
     const motionTrack = String(STATE.lastDisplayedTrackKey || STATE.displayedVideoId || '');
     const motionAllowed = !document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight') && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-    // The fading copy of the old lyrics only for a list of ordinary size (a clone of hundreds of
-    // word-synced rows costs more than the fade is worth).
-    if (motionAllowed && motionTrack && lyricsMotionTrack && motionTrack !== lyricsMotionTrack && listEl.querySelector('.ytmls-line') && listEl.children.length <= 150) {
+    if (motionAllowed && motionTrack && lyricsMotionTrack && motionTrack !== lyricsMotionTrack && listEl.querySelector('.ytmls-line')) {
       const rect = listEl.getBoundingClientRect();
       if (rect.width && rect.height) {
         const ghost = listEl.cloneNode(true);
         ghost.removeAttribute('id'); ghost.classList.add('ytmls-crossfade-old'); ghost.setAttribute('aria-hidden','true');
-        // A picture only: nothing in it can take focus.
-        ghost.inert = true; ghost.querySelectorAll('[tabindex]').forEach(el => el.setAttribute('tabindex', '-1'));
         Object.assign(ghost.style, {position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',overflow:'hidden',pointerEvents:'none',zIndex:'95',boxSizing:'border-box'});
         document.body.appendChild(ghost); ghost.scrollTop = listEl.scrollTop;
         ghost.addEventListener('animationend',()=>ghost.remove(),{once:true}); setTimeout(()=>ghost.remove(),400);
@@ -4289,7 +4094,6 @@ function perfProbeFramesText() {
       return;
     }
 
-    let tabStopGiven = false; // (a flag, not a search of the list for every row)
     STATE.lines.forEach((line, i) => {
       const div = document.createElement("div");
       div.className = "ytmls-line";
@@ -4315,10 +4119,7 @@ function perfProbeFramesText() {
       }
 
       if (line.time != null) {
-        // One row is in the Tab order (the current line once there is one); the arrow keys move
-        // between rows (bindScrollInteraction), so the lyrics are one Tab stop, not a hundred.
-        div.tabIndex = tabStopGiven ? -1 : 0;
-        tabStopGiven = true;
+        div.tabIndex = 0;
         div.setAttribute('role', 'button');
         div.setAttribute('aria-label', (line.text || editableLineText(line) || '間奏') + '：この位置へ移動');
         div.addEventListener('keydown', event => {
@@ -4539,7 +4340,7 @@ function perfProbeFramesText() {
   function cleanTitle(value) {
     let s = (value || "").normalize("NFKC").trim();
     s = s.replace(
-      /[\s　]*[\(\[【（][^\)\]】）]*(official|music\s*video|mv|pv|audio|visualizer|lyric|lyrics|歌詞|full|short|remaster(?:ed)?|live|字幕|和訳|teaser|trailer|behind\s+the\s+scenes)[^\)\]】）]*[\)\]】）]/gi,
+      /[\s　]*[\(\[【（][^\)\]】）]*(official|music\s*video|mv|pv|audio|visualizer|lyric|lyrics|歌詞|full|short|remaster(?:ed)?|live|字幕|和訳)[^\)\]】）]*[\)\]】）]/gi,
       ""
     );
     s = s.replace(/[\s　]+(?:official\s*)?(?:music\s*)?(?:video|mv|pv|audio|visualizer|lyrics?)\s*$/gi, "");
@@ -4575,9 +4376,7 @@ function perfProbeFramesText() {
     const noFeat = stripFeaturing(cleaned);
     const noBrackets = stripAllBrackets(noFeat);
     const beforeSlash = noBrackets.split(/\s+[\/｜|]\s+/)[0]?.trim();
-    // The cleaned title first: the raw one often carries "(Official Music Video)" and the like,
-    // which almost never matches, and every provider tries these in order.
-    return uniq([cleaned, title, noFeat, noBrackets, beforeSlash]);
+    return uniq([title, cleaned, noFeat, noBrackets, beforeSlash]);
   }
 
   function artistVariants(artist) {
@@ -4840,19 +4639,11 @@ function perfProbeFramesText() {
     return false;
   }
 
-  // A message to the service worker with a time limit: a worker that stopped answering must not
-  // leave a 保存中… or 準備中… on screen for good.
-  function sendRuntimeMessage(message, timeoutMs = 20000) {
-    let timer = 0;
-    const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), timeoutMs); });
-    return Promise.race([chrome.runtime.sendMessage(message), limit]).finally(() => clearTimeout(timer));
-  }
-
   async function sendUserDataMutation(payload) {
     if (!runtimeAvailable()) throw new Error(CONTEXT_RELOAD_MESSAGE);
     let response;
     try {
-      response = await sendRuntimeMessage({ type: "YTMLS_USER_DATA", captureUndo: false, ...payload });
+      response = await chrome.runtime.sendMessage({ type: "YTMLS_USER_DATA", captureUndo: false, ...payload });
     } catch (error) {
       // Runtime messaging errors are English; show a Japanese message instead.
       throw new Error(runtimeAvailable(error) ? "保存できませんでした。もう一度お試しください。" : CONTEXT_RELOAD_MESSAGE);
@@ -4865,39 +4656,23 @@ function perfProbeFramesText() {
     setStatus(STATE.contextInvalidated ? CONTEXT_RELOAD_MESSAGE : `保存に失敗しました: ${error.message}`);
   }
 
-  // options.trackKey: the song this request is for; a retry is not made once that song is no
-  // longer wanted (another song, or its search hit the time limit). A timeout is not retried (the
-  // background answers it as ok:false); only a lost message (the service worker restarting) and
-  // 429 (after Retry-After, up to 8 seconds) are, at most 3 tries in all.
-  // Requests for a song, by request id (the background can abort them: cancelUnwantedRemoteFetches).
-  const pendingRemoteFetches = new Map();
-  let remoteFetchSerial = 0;
   async function fetchRemote(url, responseType = "json", options = {}) {
     for (let attempt = 0; attempt < 3; attempt++) {
       if (!runtimeAvailable()) return { ok: false, status: 0, data: null, contextInvalidated: true };
-      if (attempt > 0 && options.trackKey && !trackKeyWanted(options.trackKey)) return { ok: false, status: 0, data: null, cancelled: true };
-      const requestId = options.trackKey ? `r${++remoteFetchSerial}` : "";
-      if (requestId) pendingRemoteFetches.set(requestId, options.trackKey);
       try {
-        // The background answers within its own time limit; if it stops answering at all, the wait
-        // ends 5 seconds after that limit (no retry: the request may still be running there).
-        const fetchTimeoutMs = (options.timeoutMs || REMOTE_FETCH_TIMEOUT_MS) + 5000;
-        const result = await sendRuntimeMessage({
+        const result = await chrome.runtime.sendMessage({
           type: "YTMLS_FETCH",
-          requestId,
           url,
           responseType,
           method: options.method || "GET",
           body: options.body ?? null,
           headers: options.headers || null,
           credentials: options.credentials || "omit",
-          timeoutMs: options.timeoutMs || REMOTE_FETCH_TIMEOUT_MS,
-        }, fetchTimeoutMs);
+          timeoutMs: options.timeoutMs || 25000,
+        });
         if (!result) return { ok: false, status: 0, data: null };
 
         if (result.status === 429) {
-          // The last try, or the song no longer wanted: no wait (it only made the search longer).
-          if (attempt >= 2 || (options.trackKey && !trackKeyWanted(options.trackKey))) return result;
           const retrySeconds = Math.max(1, Number(result.retryAfter) || 1);
           await sleep(Math.min(retrySeconds * 1000, 8000));
           continue;
@@ -4905,30 +4680,15 @@ function perfProbeFramesText() {
         return result;
       } catch (error) {
         if (!runtimeAvailable(error)) return { ok: false, status: 0, data: null, contextInvalidated: true };
-        if (error?.message === "timeout") return { ok: false, status: 0, data: null, timedOut: true };
         if (attempt < 2) {
           await sleep(350 * (attempt + 1));
           continue;
         }
         return { ok: false, status: 0, data: null };
-      } finally {
-        if (requestId) pendingRemoteFetches.delete(requestId);
       }
     }
     return { ok: false, status: 429, data: null };
   }
-
-  // Aborts the requests still running for songs no longer wanted (another song started, the
-  // search hit its time limit, a look-ahead was cancelled), instead of letting them run out.
-  function cancelUnwantedRemoteFetches() {
-    const ids = [];
-    for (const [id, trackKey] of pendingRemoteFetches) if (!trackKeyWanted(trackKey)) { ids.push(id); pendingRemoteFetches.delete(id); }
-    if (!ids.length || !runtimeAvailable()) return;
-    try { chrome.runtime.sendMessage({ type: "YTMLS_FETCH_CANCEL", ids }).catch(() => {}); } catch (_) {}
-  }
-
-  // Search requests: 12 seconds unless a provider asks for another (a lyrics file: 15).
-  const REMOTE_FETCH_TIMEOUT_MS = 12000;
 
   async function fetchJson(url, options = {}) {
     return fetchRemote(url, "json", options);
@@ -5106,40 +4866,6 @@ function perfProbeFramesText() {
   // Clients YouTube Music accepts for the track page (next) and the timed-lyrics page (browse).
   const YTM_LYRICS_CLIENTS = {next: ['WEB_REMIX', '1.20240101.01.00'], browse: ['ANDROID_MUSIC', '7.21.50']};
 
-  // YouTube Music's own read-only lyrics calls, the only ones made from the page: next (the track
-  // page, for the lyrics id) and browse (the lyrics). No cookies or sign-in, no redirects, and at
-  // most 8 MiB of answer read (as the background does for the providers).
-  const YTM_INTERNAL_ENDPOINTS = new Set(['next', 'browse']);
-  const YTM_INTERNAL_MAX_BYTES = 8 * 1024 * 1024;
-  async function ytmInternalPost(endpoint, clientName, clientVersion, payload, signal) {
-    if (!YTM_INTERNAL_ENDPOINTS.has(endpoint)) throw new Error('blocked endpoint');
-    const response = await fetch('https://music.youtube.com/youtubei/v1/' + endpoint + '?prettyPrint=false', {
-      method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error', signal,
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({context: {client: {clientName, clientVersion, hl: 'ja', gl: 'JP'}}, ...payload}),
-    });
-    return {ok: response.ok, status: response.status, json: () => readLimitedJson(response)};
-  }
-  async function readLimitedJson(response) {
-    const declared = Number(response.headers?.get?.('Content-Length'));
-    if (Number.isFinite(declared) && declared > YTM_INTERNAL_MAX_BYTES) throw new SyntaxError('too large');
-    if (!response.body?.getReader) return response.json();
-    const reader = response.body.getReader();
-    const chunks = [];
-    let size = 0;
-    for (;;) {
-      const {done, value} = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > YTM_INTERNAL_MAX_BYTES) { try { await reader.cancel(); } catch (_) {} throw new SyntaxError('too large'); }
-      chunks.push(value);
-    }
-    const bytes = new Uint8Array(size);
-    let at = 0;
-    for (const chunk of chunks) { bytes.set(chunk, at); at += chunk.byteLength; }
-    return JSON.parse(new TextDecoder().decode(bytes));
-  }
-
   async function fetchFromYouTubeMusic(info, duration, trackKey) {
     if (!/^[A-Za-z0-9_-]{11}$/.test(info.videoId || '') || !trackKeyWanted(trackKey)) return null;
     const current = () => trackKeyWanted(trackKey) && STATE.enabled !== false && STATE.providerEnabled.youtubeMusic !== false;
@@ -5149,7 +4875,11 @@ function perfProbeFramesText() {
       const controller = new AbortController();
       const timer = setTimeout(()=>controller.abort(),5000);
       try {
-        const response = await ytmInternalPost(endpoint, clientName, clientVersion, payload, controller.signal);
+        const response = await fetch('https://music.youtube.com/youtubei/v1/' + endpoint + '?prettyPrint=false', {
+          method:'POST',credentials:'omit',cache:'no-store',signal:controller.signal,
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({context:{client:{clientName,clientVersion,hl:'ja',gl:'JP'}},...payload}),
+        });
         if (!response.ok) {
           if (current()) report(endpoint, 'request-failed', response.status);
           return null;
@@ -5186,14 +4916,13 @@ function perfProbeFramesText() {
   async function testYouTubeMusicLyrics() {
     const videoId = String(getAuthoritativeVideoId() || '');
     if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return {state: 'nosong'};
-    // Its own time limit for each of the two calls (one slow call does not eat the other's time).
-    let timer = 0, controller = null;
-    const post = (endpoint, [clientName, clientVersion], payload) => {
-      clearTimeout(timer);
-      controller = new AbortController();
-      timer = setTimeout(() => controller.abort(), 8000);
-      return ytmInternalPost(endpoint, clientName, clientVersion, payload, controller.signal);
-    };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const post = (endpoint, [clientName, clientVersion], payload) => fetch('https://music.youtube.com/youtubei/v1/' + endpoint + '?prettyPrint=false', {
+      method: 'POST', credentials: 'omit', cache: 'no-store', signal: controller.signal,
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({context: {client: {clientName, clientVersion, hl: 'ja', gl: 'JP'}}, ...payload}),
+    });
     try {
       const next = await post('next', YTM_LYRICS_CLIENTS.next, {videoId});
       if (!next.ok) return {state: 'error', status: next.status};
@@ -5247,25 +4976,6 @@ function perfProbeFramesText() {
     });
   }
 
-  function storageLocalRemove(key) {
-    return new Promise((resolve) => {
-      try { chrome.storage.local.remove(key, () => { void chrome.runtime.lastError; resolve(); }); }
-      catch (_) { resolve(); }
-    });
-  }
-
-  // Better Lyrics turned off in the settings: its saved sign-in token is removed too (now, and
-  // whenever the setting changes), so nothing of it stays on this computer.
-  function dropBetterLyricsJwtIfOff(enabled) {
-    if (enabled && enabled.betterLyrics === false) void storageLocalRemove(BETTER_LYRICS_JWT_KEY);
-  }
-  try {
-    chrome.storage.sync.get({providerEnabled: {}}, data => { if (!chrome.runtime.lastError) dropBetterLyricsJwtIfOff(data?.providerEnabled); });
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === "sync" && changes.providerEnabled) dropBetterLyricsJwtIfOff(changes.providerEnabled.newValue);
-    });
-  } catch (_) {}
-
   function getTurnstileToken(trackKey) {
     return new Promise((resolve) => {
       if (!trackKeyWanted(trackKey)) return resolve(null);
@@ -5286,43 +4996,23 @@ function perfProbeFramesText() {
       const onMessage = (event) => {
         if (event.source !== iframe.contentWindow) return;
         if (event.origin !== "https://lyrics.api.dacubeking.com") return;
-        // A token is one long word; anything else (empty, huge, with spaces) is not used.
-        if (event.data && event.data.type === "turnstile-token") {
-          const token = String(event.data.token || "");
-          finish(/^[\w.:-]{10,4096}$/.test(token) ? token : null);
-        }
+        if (event.data && event.data.type === "turnstile-token") finish(String(event.data.token || ""));
         else if (event.data && (event.data.type === "turnstile-error" || event.data.type === "turnstile-timeout")) finish(null);
       };
       const timer = setTimeout(() => finish(null), 12000);
       window.addEventListener("message", onMessage);
-      (document.body || document.documentElement).appendChild(iframe);
+      document.body.appendChild(iframe);
     });
   }
 
-  // One sign-in at a time: searches running together share the one in progress (one Turnstile
-  // frame, one verify request, one write of the token).
-  let betterLyricsJwtInFlight = null;
   async function getBetterLyricsJwt(trackKey, forceNew = false) {
     if (!forceNew) {
       const saved = await storageLocalGet(BETTER_LYRICS_JWT_KEY);
       if (typeof saved === "string" && saved) {
         const exp = parseJwtExpiry(saved);
         if (exp > Date.now() / 1000 + 60) return saved;
-        // Expired: removed now rather than kept until it is replaced.
-        await storageLocalRemove(BETTER_LYRICS_JWT_KEY);
       }
     }
-    // A sign-in already running is shared. It gives up (null) when its own song is no longer wanted,
-    // so a song that joined it signs in once itself when that happens.
-    if (betterLyricsJwtInFlight) {
-      const shared = await betterLyricsJwtInFlight;
-      if (shared || !trackKeyWanted(trackKey)) return shared;
-    }
-    if (betterLyricsJwtInFlight) return betterLyricsJwtInFlight;
-    betterLyricsJwtInFlight = requestBetterLyricsJwt(trackKey).finally(() => { betterLyricsJwtInFlight = null; });
-    return betterLyricsJwtInFlight;
-  }
-  async function requestBetterLyricsJwt(trackKey) {
 
     providerStatus(trackKey, "Better Lyrics本体と同じ認証を準備中…");
     refreshSearchingSubtext();
@@ -5330,7 +5020,6 @@ function perfProbeFramesText() {
     if (!challengeToken || !trackKeyWanted(trackKey)) return null;
 
     const res = await fetchJson(BETTER_LYRICS_V2_BASE + "verify-turnstile", {
-      trackKey,
       method: "POST",
       body: JSON.stringify({ token: challengeToken }),
       headers: { "Content-Type": "application/json" },
@@ -5530,7 +5219,6 @@ function perfProbeFramesText() {
       body.set("token", jwt);
 
       const res = await fetchText(BETTER_LYRICS_V2_BASE + "v2/lyrics", {
-        trackKey,
         method: "POST",
         body: body.toString(),
         headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
@@ -5545,11 +5233,8 @@ function perfProbeFramesText() {
   }
 
   // ---------- Better Lyrics統合API: 同期JSONフォールバック ----------
-  // The old GET door answers 403 now that it wants a sign-in: once it does, it is not asked again
-  // for 6 hours (the v2 search, which signs in, still runs).
-  let betterLyricsLegacyBlockedUntil = 0;
   async function fetchFromBetterLyricsJson(info, duration, trackKey) {
-    if (!trackKeyWanted(trackKey) || Date.now() < betterLyricsLegacyBlockedUntil) return null;
+    if (!trackKeyWanted(trackKey)) return null;
     providerStatus(trackKey, "Better Lyricsの同期歌詞を追加確認中…");
     refreshSearchingSubtext();
 
@@ -5564,11 +5249,9 @@ function perfProbeFramesText() {
     // Legacy GET is unauthenticated: never put a JWT in a URL.
 
     const res = await fetchJson(BETTER_LYRICS_V2_BASE + "lyrics?" + p.toString(), {
-      trackKey,
       credentials: "include",
       timeoutMs: 18000,
     });
-    if (res.status === 401 || res.status === 403) { betterLyricsLegacyBlockedUntil = Date.now() + 6 * 3600 * 1000; return null; }
     if (!res.ok || !res.data || typeof res.data !== "object") return null;
 
     const data = res.data;
@@ -5620,7 +5303,7 @@ function perfProbeFramesText() {
       if (info.album) p.set("al", info.album);
       if (duration) p.set("d", String(Math.round(duration)));
 
-      const res = await fetchJson(`https://lyrics-api.boidu.dev/getLyrics?${p.toString()}`, { trackKey });
+      const res = await fetchJson(`https://lyrics-api.boidu.dev/getLyrics?${p.toString()}`);
       if (res.ok && res.data && typeof res.data.ttml === "string") {
         if (hasSearchResultMetadata(res.data) && !searchResultMatchesTrack(res.data, x.title, x.artist, duration)) {
           await sleep(120);
@@ -5689,7 +5372,7 @@ function perfProbeFramesText() {
       if (!trackKeyWanted(trackKey)) return null;
       providerStatus(trackKey, `Unisonでも同期歌詞を探し中… ${i + 1}/${urls.length}`);
       refreshSearchingSubtext();
-      const res = await fetchJson(urls[i], { trackKey });
+      const res = await fetchJson(urls[i]);
       if (res.ok) {
         const parsed = parseUnisonData(res.data);
         if (parsed) return parsed;
@@ -5717,7 +5400,7 @@ function perfProbeFramesText() {
       const p = new URLSearchParams({ track: x.title, artist: x.artist });
       if (info.album) p.set("album", info.album);
       if (duration) p.set("duration", String(Math.round(duration)));
-      const res = await fetchJson(`https://lrc.red/api/v1?${p.toString()}`, { trackKey });
+      const res = await fetchJson(`https://lrc.red/api/v1?${p.toString()}`);
       if (!res.ok || !res.data || !Array.isArray(res.data.results) || !res.data.results.length) {
         await sleep(100);
         continue;
@@ -5735,7 +5418,7 @@ function perfProbeFramesText() {
         continue;
       }
 
-      const textRes = await fetchText(lyricsUrl, { trackKey, timeoutMs: 15000 });
+      const textRes = await fetchText(lyricsUrl);
       if (!textRes.ok || typeof textRes.data !== "string" || !textRes.data.trim()) {
         await sleep(100);
         continue;
@@ -5780,20 +5463,14 @@ function perfProbeFramesText() {
       titles[0] || info.title,
       titles[titles.length - 1] || info.title,
     ]);
-    // How many of the quick searches found this song (a result that passes the title / artist /
-    // length check, even without timed lyrics): when none did, the slower spelled-differently
-    // searches run. A full-text search nearly always returns something, so "anything at all" would
-    // skip them for songs LRCLIB has under another spelling. (At most 3 + 8 + 6 + 3 requests.)
-    let fastHits = 0;
     for (let i = 0; i < fastQueries.length; i++) {
       if (!trackKeyWanted(trackKey)) return null;
       providerStatus(trackKey, `LRCLIBで同期歌詞を高速検索中… ${i + 1}/${fastQueries.length}`);
       refreshSearchingSubtext();
       const p = new URLSearchParams({ q: fastQueries[i] });
-      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`, { trackKey });
+      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
       if (res.ok && Array.isArray(res.data)) {
         const candidate = bestSearchResult(res.data, info.title, info.artist, duration);
-        if (candidate) fastHits++;
         if (candidate && candidate.syncedLyrics) {
           const lines = parseLRC(candidate.syncedLyrics);
           if (lines.length) return { lines, syncLevel: "line", _source: "LRCLIB" };
@@ -5802,12 +5479,11 @@ function perfProbeFramesText() {
       await sleep(80);
     }
 
-    // Exact lookups: two spellings of the title and of the artist, each with the length (and the
-    // album when known) and once without either.
     const getAttempts = [];
-    for (const t of titles.slice(0, 2)) {
+    for (const t of titles.slice(0, 3)) {
       for (const a of artists.slice(0, 2)) {
-        getAttempts.push({ t, a, album: info.album || "", duration });
+        getAttempts.push({ t, a, album: info.album, duration });
+        getAttempts.push({ t, a, album: "", duration });
         getAttempts.push({ t, a, album: "", duration: null });
       }
     }
@@ -5820,7 +5496,7 @@ function perfProbeFramesText() {
       const p = new URLSearchParams({ track_name: x.t, artist_name: x.a });
       if (x.album) p.set("album_name", x.album);
       if (x.duration) p.set("duration", String(Math.round(x.duration)));
-      const res = await fetchJson(`https://lrclib.net/api/get?${p.toString()}`, { trackKey });
+      const res = await fetchJson(`https://lrclib.net/api/get?${p.toString()}`);
       if (res.ok && res.data && (res.data.syncedLyrics || res.data.plainLyrics)) {
         if (res.data.syncedLyrics && scoreResult(res.data, x.t, x.a, x.duration) >= 120) {
           return {
@@ -5833,14 +5509,10 @@ function perfProbeFramesText() {
       await sleep(150);
     }
 
-    if (fastHits > 0) return null;
-
-    // fetchFromLrclibQuick already asked for the title and artist exactly as the player shows them.
     const structuredAttempts = [];
     for (const t of titles) {
-      for (const a of artists) if (!(t === info.title && a === (info.artist || ""))) structuredAttempts.push({ t, a });
+      for (const a of artists) structuredAttempts.push({ t, a });
     }
-    structuredAttempts.splice(6);
 
     for (let i = 0; i < structuredAttempts.length; i++) {
       if (!trackKeyWanted(trackKey)) return null;
@@ -5848,7 +5520,7 @@ function perfProbeFramesText() {
       providerStatus(trackKey, `LRCLIBで表記を変えて探し中… ${i + 1}/${structuredAttempts.length}`);
       refreshSearchingSubtext();
       const p = new URLSearchParams({ track_name: x.t, artist_name: x.a });
-      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`, { trackKey });
+      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
       if (res.ok && Array.isArray(res.data)) {
         const candidate = bestSearchResult(res.data, x.t, x.a, duration);
         if (candidate) {
@@ -5875,7 +5547,7 @@ function perfProbeFramesText() {
       providerStatus(trackKey, `LRCLIBの広い検索で探し中… ${i + 1}/${queries.length}`);
       refreshSearchingSubtext();
       const p = new URLSearchParams({ q: queries[i] });
-      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`, { trackKey });
+      const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
       if (res.ok && Array.isArray(res.data)) {
         const candidate = bestSearchResult(res.data, info.title, info.artist, duration);
         if (candidate) {
@@ -5902,7 +5574,7 @@ function perfProbeFramesText() {
     refreshSearchingSubtext();
 
     const p = buildBoiduParams(info, duration);
-    const res = await fetchJson(`https://lyrics-api.boidu.dev/${provider}/getLyrics?${p.toString()}`, { trackKey });
+    const res = await fetchJson(`https://lyrics-api.boidu.dev/${provider}/getLyrics?${p.toString()}`);
     if (!res.ok || !res.data) return null;
     if (hasSearchResultMetadata(res.data) && !searchResultMatchesTrack(res.data, info.title, info.artist, duration)) return null;
 
@@ -5943,7 +5615,7 @@ function perfProbeFramesText() {
         const p = new URLSearchParams({ track_name: t, artist_name: a });
         if (info.album) p.set("album_name", info.album);
         if (duration) p.set("duration", String(Math.round(duration)));
-        const res = await fetchJson(`https://www.karalyr.com/api/get?${p.toString()}`, { trackKey });
+        const res = await fetchJson(`https://www.karalyr.com/api/get?${p.toString()}`);
         if (res.ok && res.data && (res.data.syncedLyrics || res.data.plainLyrics)) {
           if (res.data.syncedLyrics && (!hasSearchResultMetadata(res.data) || searchResultMatchesTrack(res.data, t, a, duration))) {
             return { lines: parseLRC(res.data.syncedLyrics), syncLevel: "line", _source: "Karalyr" };
@@ -5959,7 +5631,7 @@ function perfProbeFramesText() {
   async function fetchFromLrclibQuick(info, duration, trackKey) {
     if (!trackKeyWanted(trackKey)) return null;
     const params = new URLSearchParams({track_name:info.title, artist_name:info.artist || ''});
-    const response = await fetchJson('https://lrclib.net/api/search?' + params, {trackKey, timeoutMs:8000});
+    const response = await fetchJson('https://lrclib.net/api/search?' + params, {timeoutMs:8000});
     if (!trackKeyWanted(trackKey) || !response.ok || !Array.isArray(response.data)) return null;
     const candidate = bestSearchResult(response.data.filter(item => item && item.syncedLyrics), info.title, info.artist, duration);
     if (!candidate?.syncedLyrics) return null;
@@ -6413,22 +6085,6 @@ function perfProbeFramesText() {
   // v1.9.8: 同名別アーティストを採用していた旧キャッシュを引き継がない。
   const LYRICS_CACHE_STORAGE_KEY = "ytmlsLyricsCacheV232";
   const LYRICS_CACHE_MAX_ENTRIES = 150;
-  // And about 5 MB in all (word-synced lyrics are large): the oldest go first.
-  const LYRICS_CACHE_MAX_CHARS = 5 * 1024 * 1024;
-  function trimLyricsCache() {
-    while (STATE.lyricsCache.size > LYRICS_CACHE_MAX_ENTRIES) STATE.lyricsCache.delete(STATE.lyricsCache.keys().next().value);
-    let total = 0;
-    const sizes = [];
-    for (const [key, value] of STATE.lyricsCache) {
-      let size = 0;
-      try { size = JSON.stringify(value).length; } catch (_) { size = LYRICS_CACHE_MAX_CHARS; }
-      sizes.push([key, size]); total += size;
-    }
-    for (const [key, size] of sizes) {
-      if (total <= LYRICS_CACHE_MAX_CHARS || STATE.lyricsCache.size <= 1) break;
-      STATE.lyricsCache.delete(key); total -= size;
-    }
-  }
   const MANUAL_SEARCH_STORAGE_KEY = "ytmlsManualSearchOverridesV190";
   const LYRICS_EDITS_STORAGE_KEY = "ytmlsLyricsEditsV199";
   // 固定・ローカル歌詞はユーザーデータなので、キャッシュのように件数で自動削除しない。
@@ -6514,8 +6170,7 @@ function perfProbeFramesText() {
     try {
       chrome.storage.local.get({ [PINNED_LYRICS_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[PINNED_LYRICS_STORAGE_KEY];
-        // A change that arrived meanwhile (storage.onChanged, the whole new map) is newer: kept.
-        if (!STATE.pinnedLyricsLoaded) STATE.pinnedLyrics = stored && typeof stored === "object" ? stored : {};
+        STATE.pinnedLyrics = stored && typeof stored === "object" ? stored : {};
         STATE.pinnedLyricsLoaded = true;
         tick();
       });
@@ -6594,7 +6249,7 @@ function perfProbeFramesText() {
     try {
       chrome.storage.local.get({ [LOCAL_LYRICS_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[LOCAL_LYRICS_STORAGE_KEY];
-        if (!STATE.localLyricsLoaded) STATE.localLyrics = stored && typeof stored === "object" ? stored : {};
+        STATE.localLyrics = stored && typeof stored === "object" ? stored : {};
         STATE.localLyricsLoaded = true;
         tick();
       });
@@ -6607,9 +6262,7 @@ function perfProbeFramesText() {
     try {
       chrome.storage.local.get({ [MANUAL_SEARCH_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[MANUAL_SEARCH_STORAGE_KEY];
-        // Search terms set in this tab before the stored ones arrived stay on top.
-        // (A change from another tab that arrived first is the newer whole map: kept as it is.)
-        if (!STATE.storageChangedFields?.has("manualSearchOverrides")) STATE.manualSearchOverrides = {...(stored && typeof stored === "object" ? stored : {}), ...(STATE.manualSearchOverrides || {})};
+        STATE.manualSearchOverrides = stored && typeof stored === "object" ? stored : {};
         STATE.manualSearchOverridesLoaded = true;
         tick();
       });
@@ -6682,11 +6335,11 @@ function perfProbeFramesText() {
     try {
       chrome.storage.local.get({ [LYRICS_EDITS_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[LYRICS_EDITS_STORAGE_KEY];
-        if (!STATE.storageChangedFields?.has("lyricsEdits")) STATE.lyricsEdits = stored && typeof stored === "object" ? stored : {};
+        STATE.lyricsEdits = stored && typeof stored === "object" ? stored : {};
         STATE.lyricsEditsLoaded = true;
         const candidate = activeOriginalLyricsCandidate();
         const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
-        if (candidate && info && STATE.lastTrackKey && String(info.videoId || "") === String(STATE.displayedVideoId || "")) {
+        if (candidate && info && STATE.lastTrackKey) {
           applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
         }
         updateLyricsToolsUi();
@@ -6745,13 +6398,8 @@ function perfProbeFramesText() {
         const stored = data && data[LYRICS_CACHE_STORAGE_KEY];
         if (!stored || typeof stored !== "object") return;
         for (const [k, v] of Object.entries(stored)) {
-          if (!v || !Array.isArray(v.lines) || !v.lines.length) continue;
-          // A song saved here before the stored list arrived keeps the newer entry.
-          const mine = STATE.lyricsCache.get(k);
-          if (!mine || Number(v.ts || 0) >= Number(mine.ts || 0)) STATE.lyricsCache.set(k, v);
+          if (v && Array.isArray(v.lines) && v.lines.length) STATE.lyricsCache.set(k, v);
         }
-        // The same limits as when adding (a cache written by an older version could be bigger).
-        trimLyricsCache();
       });
     } catch (_) {
       // ストレージ利用不可時は無視。キャッシュ無しで通常通り検索する。
@@ -6764,11 +6412,7 @@ function perfProbeFramesText() {
     const before = change && change.oldValue && typeof change.oldValue === "object" ? change.oldValue : {};
     const after = change && change.newValue && typeof change.newValue === "object" ? change.newValue : {};
     for (const key of Object.keys(before)) {
-      if (Object.prototype.hasOwnProperty.call(after, key)) continue;
-      // Removed in another tab: only if this tab has nothing newer under that song.
-      const mine = STATE.lyricsCache.get(key);
-      const theirs = Number(before[key]?.ts);
-      if (!mine || !Number.isFinite(theirs) || Number(mine.ts || 0) <= theirs) STATE.lyricsCache.delete(key);
+      if (!Object.prototype.hasOwnProperty.call(after, key)) STATE.lyricsCache.delete(key);
     }
     for (const [key, value] of Object.entries(after)) {
       if (!value || !Array.isArray(value.lines) || !value.lines.length) continue;
@@ -6795,12 +6439,8 @@ function perfProbeFramesText() {
     } catch (_) {}
   }
 
-  function rememberLyricsInCache(cacheKey, result, info = null) {
+  function rememberLyricsInCache(cacheKey, result) {
     if (!cacheKey || !result || !Array.isArray(result.lines) || !result.lines.length) return;
-    // The song's name as shown, for finding it again by its words (lyrics-finder.js).
-    const before = STATE.lyricsCache.get(cacheKey);
-    const title = String((info && info.title) || (before && before.title) || "").slice(0, 300);
-    const artist = String((info && info.artist) || (before && before.artist) || "").slice(0, 300);
     STATE.lyricsCache.delete(cacheKey); // 挿入順を更新して簡易LRUとして扱う
     STATE.lyricsCache.set(cacheKey, {
       lines: result.lines,
@@ -6811,35 +6451,16 @@ function perfProbeFramesText() {
       _candidateId: result._candidateId || lyricCandidateIdentity(result),
       _providerSignature: providerConfigSignature(),
       ts: Date.now(),
-      ...(title ? { title } : {}),
-      ...(artist ? { artist } : {}),
     });
-    trimLyricsCache();
-    saveLyricsCacheToStorage();
-  }
-
-  // Lines as the panel draws them: objects with a text, a finite time (or none) and, when there
-  // are words, words with finite times. Lyrics come from providers, the cache, saved lyrics and
-  // other tabs' edits; one broken line (null, a string, a NaN time) used to throw on every tick.
-  function normalizeLyricsLines(lines) {
-    if (!Array.isArray(lines)) return [];
-    const finite = value => (value != null && value !== "" && Number.isFinite(Number(value)) ? Number(value) : null);
-    const out = [];
-    for (const line of lines) {
-      if (!line || typeof line !== "object") continue;
-      const words = Array.isArray(line.words)
-        ? line.words.filter(word => word && typeof word === "object" && Number.isFinite(Number(word.time)))
-          .map(word => ({...word, text: String(word.text ?? ""), time: Number(word.time), end: finite(word.end)}))
-        : [];
-      out.push({...line, text: String(line.text ?? ""), time: finite(line.time), end: finite(line.end), words});
+    while (STATE.lyricsCache.size > LYRICS_CACHE_MAX_ENTRIES) {
+      const oldestKey = STATE.lyricsCache.keys().next().value;
+      STATE.lyricsCache.delete(oldestKey);
     }
-    return out;
+    saveLyricsCacheToStorage();
   }
 
   function applyLyricsResult(result, info, trackKey, searchGeneration) {
     if (!result || !Array.isArray(result.lines) || !result.lines.length) return false;
-    result.lines = normalizeLyricsLines(result.lines);
-    if (!result.lines.length) return false;
     // v1.8.1: 同期情報のない通常歌詞は表示しない。追跡できる歌詞だけを採用する。
     if (String(result.syncLevel || "none") === "none" || !result.lines.some((line) => line && line.time != null)) return false;
     if (trackKey !== STATE.lastTrackKey || searchGeneration !== STATE.searchGeneration) return false;
@@ -6866,7 +6487,7 @@ function perfProbeFramesText() {
     const firstResultForTrack = !STATE.hasLyricsResult || STATE.lastDisplayedTrackKey !== trackKey;
     const edited = applySavedLyricsEdits(result, info);
     const displayResult = edited.result;
-    STATE.lines = normalizeLyricsLines(displayResult.lines);
+    STATE.lines = displayResult.lines;
     STATE.syncLevel = displayResult.syncLevel || "none";
     STATE.hasSync = STATE.syncLevel !== "none" && STATE.lines.some((line) => line.time != null);
     STATE.hasLyricsResult = true;
@@ -6914,7 +6535,6 @@ function perfProbeFramesText() {
     STATE.activeCandidateId = "";
     STATE.manualSelectedCandidateId = "";
     STATE.isCollectingCandidates = false;
-    STATE.candidateCollectToken = (STATE.candidateCollectToken || 0) + 1; // a running collection stops adding
     STATE.candidateSearchKey = "";
     STATE.lyricsAppliedAt = 0;
     STATE.displayedVideoId = "";
@@ -7370,19 +6990,7 @@ function perfProbeFramesText() {
 
 // Feature: track-search.js
   // ---------- 曲切り替え / マルチプロバイダ ----------
-  // A failure part way (outside the providers, which catch their own) must not leave the search
-  // marked as running: the look-ahead and the candidate list wait for it to end.
   async function checkTrackChange() {
-    const generationBefore = Number(STATE.searchGeneration) || 0;
-    try {
-      return await checkTrackChangeInner();
-    } catch (error) {
-      // Only this search's flag: a newer search started meanwhile (two generations on) keeps its own.
-      if ((Number(STATE.searchGeneration) || 0) <= generationBefore + 1) STATE.isSearching = false;
-      throw error; // reported by the tick (tickPart), not left unhandled
-    }
-  }
-  async function checkTrackChangeInner() {
     // ended直後はURL/MediaSessionが前曲のまま残るため、旧曲を再検索しない。
     const playback = getVideoElement();
     const liveSnap = getFreshPlayerSnapshot();
@@ -7478,7 +7086,6 @@ function perfProbeFramesText() {
     STATE.lyricCandidates = [];
     STATE.candidateSearchKey = "";
     STATE.isCollectingCandidates = false;
-    STATE.candidateCollectToken = (STATE.candidateCollectToken || 0) + 1;
     STATE.activeCandidateId = "";
     STATE.manualSelectedCandidateId = "";
     updateLyricsToolsUi();
@@ -7554,7 +7161,7 @@ function perfProbeFramesText() {
           // Under this song's own key from now on (look-ahead lyrics came by video id).
           if (cacheSource === "look-ahead") {
             takePrefetchedLyrics(info.videoId);
-            if (cacheKey) rememberLyricsInCache(cacheKey, cachedToApply, info);
+            if (cacheKey) rememberLyricsInCache(cacheKey, cachedToApply);
           }
           return;
         }
@@ -7562,15 +7169,12 @@ function perfProbeFramesText() {
         // 曲IDの更新途中などでキャッシュを適用できなかった場合は、ここで検索を
         // 打ち切らず通常検索へ続ける。以前は空表示のまま永久に止まることがあった。
       }
-      // Only lyrics that cannot be used go; good ones that could not be shown yet (the song's id
-      // still switching) stay for the next try.
-      if (cacheSource === "cache" && !cachedToApply) { STATE.lyricsCache.delete(cacheKey); saveLyricsCacheToStorage(); }
+      if (cacheSource === "cache") STATE.lyricsCache.delete(cacheKey);
+      saveLyricsCacheToStorage();
       if (!/:not-applied$/.test(STATE.lastCacheLookup)) STATE.lastCacheLookup = `${cacheSource}:unusable`;
     }
 
     clearLyricsForNewTrack("歌詞を探し中…");
-    STATE.searchCutoffKey = "";
-    cancelUnwantedRemoteFetches();
 
     const duration = await getTrackDuration(key);
     if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
@@ -7654,15 +7258,12 @@ function perfProbeFramesText() {
         foundAny = true;
         appliedCandidate = best.result;
         // Preserve the usable result even if a slower provider is still searching.
-        if (cacheKey) rememberLyricsInCache(cacheKey, best.result, info);
+        if (cacheKey) rememberLyricsInCache(cacheKey, best.result);
       }
     };
 
     const acceptResult = (result) => {
       if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
-      // Past the time limit the search has ended with what it had ("見つかりませんでした" may be on
-      // screen): a provider that was still on the wire is not taken in afterwards.
-      if (STATE.searchCutoffKey === key) return;
       if (!result || !Array.isArray(result.lines) || !result.lines.length) return;
       if (String(result.syncLevel || "none") === "none" || !result.lines.some((line) => line && line.time != null)) return;
 
@@ -7707,21 +7308,10 @@ function perfProbeFramesText() {
       }
     })());
 
-    // A time limit for the whole search: 20 seconds while nothing is shown, 30 once lyrics are on
-    // screen (slower providers may still bring better ones). Past it the providers stop at their
-    // next check (trackKeyWanted) and the search ends with what it has.
-    const settled = Promise.allSettled(tasks);
-    let timedOut = !(await raceSearchDeadline(settled, SEARCH_DEADLINE_MS));
-    if (timedOut && foundAny) timedOut = !(await raceSearchDeadline(settled, SEARCH_DEADLINE_SHOWN_MS - SEARCH_DEADLINE_MS));
-    if (timedOut && key === STATE.lastTrackKey && myGeneration === STATE.searchGeneration) {
-      STATE.searchCutoffKey = key;
-      STATE.lastSearchTimedOut = key;
-      cancelUnwantedRemoteFetches();
-    }
+    await Promise.allSettled(tasks);
     clearTimeout(ambiguousGateTimer);
     if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
-    // The list of candidates is complete only when every provider finished.
-    STATE.candidateSearchKey = timedOut ? "" : key;
+    STATE.candidateSearchKey = key;
     reevaluateCandidates(true);
 
     STATE.isSearching = false;
@@ -7735,37 +7325,28 @@ function perfProbeFramesText() {
           lines: STATE.lines,
           syncLevel: STATE.syncLevel,
           _source: STATE.source,
-        }, info);
+        });
       }
       return;
     }
 
     STATE.hasLyricsResult = false;
-    setStatus((resolvedTrackLanguage() === "ja" ? "日本語の同期歌詞が見つかりませんでした" : "同期歌詞が見つかりませんでした") +
-      (timedOut ? "（時間内に見つからなかったため検索を終えました。「歌詞を再取得」でもう一度探せます）" : ""));
+    setStatus(resolvedTrackLanguage() === "ja" ? "日本語の同期歌詞が見つかりませんでした" : "同期歌詞が見つかりませんでした");
     ensureLyricsMount();
     renderLines();
     applySettings();
   }
 
-  // Whether the promise settled within ms (true) or the time ran out first (false).
-  function raceSearchDeadline(promise, ms) {
-    let timer = 0;
-    const limit = new Promise(resolve => { timer = setTimeout(() => resolve(false), Math.max(0, ms)); });
-    return Promise.race([promise.then(() => true), limit]).finally(() => clearTimeout(timer));
-  }
-
-  // light: quick, one-request providers (the look-ahead for the next song uses only these).
   function providerTasksFor(info, duration, key) {
     return [
-      { key: "youtubeMusic", light: true, run: () => fetchFromYouTubeMusic(info, duration, key) },
-      { key: "betterLyrics", light: true, run: () => fetchFromBetterLyricsV2(info, duration, key) },
+      { key: "youtubeMusic", run: () => fetchFromYouTubeMusic(info, duration, key) },
+      { key: "betterLyrics", run: () => fetchFromBetterLyricsV2(info, duration, key) },
       { key: "betterLyrics", run: () => fetchFromBetterLyricsJson(info, duration, key) },
       { key: "betterLyrics", run: () => fetchFromBetterLyrics(info, duration, key) },
       { key: "betterLyrics", run: () => fetchFromBoiduProvider(info, duration, key, "qq") },
       { key: "betterLyrics", run: () => fetchFromBoiduProvider(info, duration, key, "kugou") },
       { key: "lrclib", run: () => fetchFromLrclib(info, duration, key) },
-      { key: "lrclib", light: true, run: () => fetchFromLrclibQuick(info, duration, key) },
+      { key: "lrclib", run: () => fetchFromLrclibQuick(info, duration, key) },
       { key: "unison", run: () => fetchFromUnison(info, duration, key) },
       { key: "binilyrics", run: () => fetchFromBiniLyrics(info, duration, key) },
       { key: "karalyr", run: () => fetchFromKaralyr(info, duration, key) },
@@ -7785,16 +7366,9 @@ function perfProbeFramesText() {
     if (`${info.videoId || ""}::${info.title}::${info.artist}` !== key) return;
     STATE.candidateSearchKey = key;
     STATE.isCollectingCandidates = true;
-    // Its own key: a main search that hit its time limit stays stopped (its late results are not taken
-    // in), while this collection runs the providers under "collect::<key>".
     const token = ++STATE.candidateCollectToken;
-    // One key per collection: an older collection ending must not take away a newer one's key.
-    const collectKey = `collect${token}::${key}`;
-    STATE.collectKeys?.add(collectKey);
     refreshCandidatePane();
-    // A newer collection (or a new song clearing the list) owns the candidates from then on.
-    let timedOut = false;
-    const current = () => !timedOut && key === STATE.lastTrackKey && generation === STATE.searchGeneration && token === STATE.candidateCollectToken;
+    const current = () => key === STATE.lastTrackKey && generation === STATE.searchGeneration;
     let finished = false;
     const expected = inferTrackLanguage(info);
     const sameText = (a, b) => a._providerKey === b._providerKey &&
@@ -7802,7 +7376,7 @@ function perfProbeFramesText() {
     try {
       const duration = await getTrackDuration(key);
       if (!current()) return;
-      const collecting = Promise.allSettled(providerTasksFor(info, duration, STATE.collectKeys ? collectKey : key).map(async (provider) => {
+      await Promise.allSettled(providerTasksFor(info, duration, key).map(async (provider) => {
         let result = null;
         try { result = await provider.run(); } catch (_) { result = null; }
         if (!current() || !result || !Array.isArray(result.lines) || !result.lines.length) return;
@@ -7815,16 +7389,8 @@ function perfProbeFramesText() {
         upsertLyricsCandidate(candidate);
         refreshCandidatePane();
       }));
-      // The same time limit as the search once lyrics are shown (30 seconds): past it the list ends
-      // with what it has, the providers stop at their next check, and opening the list again retries.
-      if (!(await raceSearchDeadline(collecting, typeof SEARCH_DEADLINE_SHOWN_MS === 'number' ? SEARCH_DEADLINE_SHOWN_MS : 30000))) {
-        timedOut = true;
-        STATE.collectKeys?.delete(collectKey);
-        cancelUnwantedRemoteFetches();
-      }
       finished = current();
     } finally {
-      STATE.collectKeys?.delete(collectKey);
       // A newer collection owns the flag; otherwise always clear it, even when a new search
       // (saved local lyrics, manual search) replaced this one on the same track.
       if (token === STATE.candidateCollectToken) {
@@ -7843,10 +7409,7 @@ function perfProbeFramesText() {
 // them in the cache and shows them at once, without waiting for the providers.
 // One look-ahead at a time, once per song, after the song on screen has its lyrics. Searches run
 // under their own key (STATE.prefetchKeys), so the providers keep going for it and never write
-// progress into the lyrics panel (providerStatus). Only the quick, one-request providers are asked
-// (providerTasksFor's light ones: YouTube Music, Better Lyrics V2, LRCLIB's quick search), so a
-// look-ahead costs a few requests, not the whole search again; the full search still runs if the
-// song starts without lyrics.
+// progress into the lyrics panel (providerStatus).
 const PREFETCH_START_AFTER_MS = 6000; // after the song on screen started (its own search first)
 // The song on screen shows lyrics, but a slow provider can keep its search open for a long time
 // (or, on a bad network, not end at all): look ahead anyway after this long.
@@ -7862,7 +7425,6 @@ const prefetchState = {
 // Lyrics found ahead, by video id (a few songs): checkTrackChange takes them when the song starts
 // and its own cache key (from the title and artist the player reports) has nothing.
 const prefetchedLyrics = new Map();
-let prefetchCancel = null; // ends the running look-ahead at once (cancelLyricsPrefetch)
 function keepPrefetchedLyrics(videoId, result, title = '') {
  if (!videoId || !result) return;
  prefetchedLyrics.delete(videoId);
@@ -7891,19 +7453,16 @@ function prefetchDuration(text) {
 }
 // The video ids of the queue's songs, in the queue's order, from the player bridge (the page's own
 // item data; the content script cannot read it).
-let queueRequestSerial = 0;
 function requestQueueIds(timeoutMs = 1500) {
  return new Promise(resolve => {
   if (typeof ytmlsBridge === 'undefined') { resolve(null); return; }
   let off = null;
-  const id = `q${++queueRequestSerial}`;
   const timer = setTimeout(() => { off?.(); resolve(null); }, timeoutMs);
   off = ytmlsBridge.listen(message => {
-   // Our own answer (an answer without an id is from an older bridge: taken too).
-   if (message?.type !== 'queue-info' || !Array.isArray(message.payload) || (message.id && message.id !== id)) return;
+   if (message?.type !== 'queue-info' || !Array.isArray(message.payload)) return;
    clearTimeout(timer); off?.(); resolve(message.payload);
   });
-  ytmlsBridge.send({type: 'queue-info', id});
+  ytmlsBridge.send({type: 'queue-info'});
  });
 }
 // The song after the one playing: the next queue item with a different video id (the autoplay
@@ -7916,15 +7475,6 @@ function nextQueueSong(ids, currentId = getAuthoritativeVideoId()) {
  // can hold a second marked item, so with an id that is not in the queue it is not guessed).
  let at = currentId ? ids.findIndex(item => item?.videoId === currentId) : items.findIndex(el => el.hasAttribute('selected'));
  if (at < 0) return null;
- // Shuffle on (the extension's): the song that really comes next is the next in its order.
- const shuffleIndex = globalThis.ytmlsAppleControls?.shuffleOn?.() ? globalThis.ytmlsAppleControls.shuffleNextIndex?.() : -1;
- if (Number.isInteger(shuffleIndex) && shuffleIndex >= 0 && shuffleIndex < items.length) {
-  const videoId = String(ids[shuffleIndex]?.videoId || '');
-  const title = text(items[shuffleIndex], '.song-title');
-  if (/^[A-Za-z0-9_-]{11}$/.test(videoId) && videoId !== currentId && title) {
-   return {videoId, title, artist: text(items[shuffleIndex], '.byline').split(/[•·]/)[0].trim(), duration: prefetchDuration(text(items[shuffleIndex], '.duration'))};
-  }
- }
  for (let i = at + 1; i < items.length; i++) {
   const videoId = String(ids[i]?.videoId || '');
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId) || videoId === currentId) continue;
@@ -7963,10 +7513,9 @@ async function prefetchLyricsFor(song) {
  if (cached && cached._providerSignature === providerConfigSignature()) { keepPrefetchedLyrics(info.videoId, cached, info.title); return 'cached'; }
  const key = `prefetch::${info.videoId}::${info.title}::${info.artist}`;
  STATE.prefetchKeys.add(key);
- let myCancel = null;
  try {
   const results = [];
-  const tasks = providerTasksFor(info, song.duration, key).filter(provider => provider.light).map(async provider => {
+  const tasks = providerTasksFor(info, song.duration, key).map(async provider => {
    let result = null;
    try { result = await provider.run(); } catch (_) { result = null; }
    if (!STATE.prefetchKeys.has(key) || !result || !Array.isArray(result.lines) || !result.lines.length) return;
@@ -7975,29 +7524,22 @@ async function prefetchLyricsFor(song) {
    result._candidateId = lyricCandidateIdentity(result);
    if (!results.some(other => other._candidateId === result._candidateId)) results.push(result);
   });
-  const cancelled = new Promise(resolve => { prefetchCancel = myCancel = resolve; });
-  await Promise.race([Promise.allSettled(tasks), sleep(PREFETCH_TIMEOUT_MS), cancelled]);
+  await Promise.race([Promise.allSettled(tasks), sleep(PREFETCH_TIMEOUT_MS)]);
   if (!STATE.prefetchKeys.has(key)) return 'cancelled';
   // The song may have started meanwhile and found (or been given) its lyrics: keep those.
   const now = STATE.lyricsCache.get(cacheKey);
   if (now && now._providerSignature === providerConfigSignature()) { keepPrefetchedLyrics(info.videoId, now, info.title); return 'cached'; }
   const best = pickPrefetchedLyrics(results, info);
   if (!best) return 'none';
-  rememberLyricsInCache(cacheKey, best, info);
+  rememberLyricsInCache(cacheKey, best);
   keepPrefetchedLyrics(info.videoId, best, info.title);
   return `found:${best._source || best._providerKey || '?'}`;
  } finally {
   STATE.prefetchKeys.delete(key);
-  // Only its own: a newer look-ahead may have set one meanwhile.
-  if (prefetchCancel === myCancel) prefetchCancel = null;
  }
 }
-// Stops a running look-ahead now: its providers stop at their next check, and the wait for them
-// ends at once (running goes back to false, so the next look-ahead is not held back).
 function cancelLyricsPrefetch() {
  STATE.prefetchKeys.clear();
- prefetchCancel?.();
- if (typeof cancelUnwantedRemoteFetches === 'function') cancelUnwantedRemoteFetches();
 }
 async function maybePrefetchNextLyrics() {
  if (!STATE.enabled || STATE.prefetchNextLyrics === false || STATE.contextInvalidated) { if (STATE.prefetchKeys.size) cancelLyricsPrefetch(); return; }
@@ -8084,45 +7626,6 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     return 1 + c3 * Math.pow(progress - 1, 3) + c1 * Math.pow(progress - 1, 2);
   }
 
-  // Apple Music's wave: the list moves to its new place at once, and the rows on screen start from
-  // where they were and glide into place, each a little after the one above (translate only: the
-  // current line's size uses transform). Rows just off screen take part too, so none jumps in.
-  const LYRICS_WAVE_STAGGER_MS = 32;
-  function waveLyricsScroll(scroller, target, duration) {
-    const start = scroller.scrollTop;
-    scroller.scrollTo({left:0, top:target, behavior:"instant"});
-    const delta = scroller.scrollTop - start;
-    if (Math.abs(delta) < 1 || typeof Element === "undefined" || typeof Element.prototype.animate !== "function") return;
-    // Further than most of a view (a seek far away): straight there. Waving from that far left the
-    // view empty for a moment while every row came in from off screen.
-    if (Math.abs(delta) > (scroller.clientHeight || 0) * .8) return;
-    // Rows just outside the view take part (none jumps in), but never more than a view's height
-    // beyond it: a long jump would otherwise animate every row of the song at once.
-    const view = scroller.getBoundingClientRect(), reach = Math.min(Math.abs(delta), view.height || 0);
-    let order = 0;
-    for (const row of scroller.children) {
-      const rect = row.getBoundingClientRect();
-      if (rect.bottom < view.top - reach || rect.top > view.bottom + reach) continue;
-      for (const old of row.getAnimations?.() || []) if (old.id === "ytmls-wave") old.cancel();
-      const anim = row.animate([{translate: `0 ${delta}px`}, {translate: "0 0"}], {
-        duration, delay: Math.min(order, 10) * LYRICS_WAVE_STAGGER_MS, easing: "cubic-bezier(.22, .9, .3, 1.08)", fill: "backwards",
-      });
-      anim.id = "ytmls-wave";
-      order++;
-    }
-  }
-
-  // How far a row is drawn from its place by a wave still running (0 when none): the centring is
-  // measured from where the row really is, not where it is seen gliding (that put the current line
-  // off the centre: a realignment during a wave scrolled by the glide's offset too).
-  function lyricsRowWaveOffset(row) {
-    if (!row?.getAnimations || !row.getAnimations().some(anim => anim.id === "ytmls-wave")) return 0;
-    const value = String(getComputedStyle(row).translate || "");
-    const parts = value.split(/\s+/);
-    const y = parseFloat(parts[1] ?? "0");
-    return Number.isFinite(y) ? y : 0;
-  }
-
   let lyricScrollFrame = 0;
   function cancelLyricsFollowScroll() {
     if (lyricScrollFrame) cancelAnimationFrame(lyricScrollFrame);
@@ -8139,8 +7642,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     const listRect = scroller.getBoundingClientRect();
     const lineRect = lineEl.getBoundingClientRect();
     const start = scroller.scrollTop;
-    const lineTop = lineRect.top - lyricsRowWaveOffset(lineEl);
-    const desired = Math.max(0, start + lineTop - listRect.top + lineRect.height / 2 - focusHeight);
+    const desired = Math.max(0, start + lineRect.top - listRect.top + lineRect.height / 2 - focusHeight);
     const tail = Math.max(0, height - focusHeight - 180) + "px";
     if (scroller.style.getPropertyValue("--ytmls-trailing-space") !== tail) {
       scroller.style.setProperty("--ytmls-trailing-space", tail);
@@ -8160,11 +7662,6 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     const duration = bounce ? Math.min(520, Math.max(380, 340 + distance * .4)) : Math.min(190, Math.max(110, 95 + distance * .10));
     const startedAt = performance.now();
     autoScrollUntil = startedAt + duration + 150;
-    if (bounce) {
-      autoScrollUntil = startedAt + duration + 10 * LYRICS_WAVE_STAGGER_MS + 150;
-      waveLyricsScroll(scroller, target, duration);
-      return true;
-    }
     function step(now) {
       lyricScrollFrame = 0;
       if (listEl !== scroller || !scroller.isConnected || !lineEl.isConnected ||
@@ -8213,28 +7710,12 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
       if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) {
         pauseAutoScrollFromUser();
       }
-      // From a lyrics row, ↑ / ↓ go to the previous / next row (Enter seeks there, Space plays/pauses).
-      const row = event.target.closest?.('.ytmls-line[role="button"]');
-      if (!row || !["ArrowUp", "ArrowDown"].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      let next = event.key === "ArrowDown" ? row.nextElementSibling : row.previousElementSibling;
-      while (next && next.getAttribute("role") !== "button") next = event.key === "ArrowDown" ? next.nextElementSibling : next.previousElementSibling;
-      if (!next) return;
-      event.preventDefault();
-      setRovingLyricsRow(next);
-      next.focus({ preventScroll: false });
     });
 
     // スクロールバーをドラッグした場合も拾う。自動scrollIntoView中のscrollは除外。
     listEl.addEventListener("scroll", () => {
       if (performance.now() > autoScrollUntil) pauseAutoScrollFromUser();
     }, { passive: true });
-  }
-
-  // The one lyrics row in the Tab order.
-  function setRovingLyricsRow(row) {
-    if (!listEl?.querySelectorAll || !row) return;
-    for (const other of listEl.querySelectorAll('.ytmls-line[tabindex="0"]')) if (other !== row) other.tabIndex = -1;
-    if (row.getAttribute("role") === "button") row.tabIndex = 0;
   }
 
   // ---------- 同期ハイライト ----------
@@ -8245,8 +7726,8 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     let ans = -1;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
-      const t = STATE.lines[mid]?.time;
-      if (t == null || !Number.isFinite(t) || t > currentTime) {
+      const t = STATE.lines[mid].time;
+      if (t == null || t > currentTime) {
         hi = mid - 1;
       } else {
         ans = mid;
@@ -8340,19 +7821,8 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     // A completed seek on the current media can precede the next bridge sample.
     // Use the media's new time for this event only, after the track identity check.
     // During the track-start guard a seeked event may still carry the previous track's time.
-    let seekTime = seekedMedia && seekedMedia === media && !media.seeking && !STATE.trackStartGuardActive
+    const seekTime = seekedMedia && seekedMedia === media && !media.seeking && !STATE.trackStartGuardActive
       ? media.currentTime : null;
-    // YouTube Music can play songs on in one media element whose clock then counts the songs before
-    // too: right after a click on a line, that clock put the current line far ahead (the chorus or
-    // the end) for a moment, and the lyrics jumped there and back. Just after our own seek, the place
-    // asked for is used; otherwise the media clock only when the player's time comes from it.
-    if (Number.isFinite(seekTime)) {
-      const asked = STATE.lastRequestedSeek;
-      const snap = STATE.playerSnapshot;
-      if (asked && performance.now() - asked.at < 4000 && asked.videoId === String(getAuthoritativeVideoId() || "")) {
-        if (Math.abs(seekTime - asked.time) > 1.5) seekTime = asked.time;
-      } else if (snap && snap.timeSource === "player-api") seekTime = null;
-    }
     const safeCurrentTime = Number.isFinite(seekTime) && seekTime >= 0
       ? seekTime
       : getGuardedPlaybackTime(media);
@@ -8373,18 +7843,10 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     const children = listEl.children;
 
     if (changedLine || force) {
-      const previousIndex = STATE.currentIndex;
       STATE.currentIndex = idx;
       STATE.currentWordIndex = -1;
 
-      // Only the rows whose classes can change: around the old and the new line and between them
-      // (all rows when drawn fresh or forced). A 200-line song no longer touches every row per line.
-      const dataset = listEl.dataset || {};
-      const full = force || previousIndex < 0 || idx < 0 || dataset.highlightRows !== String(children.length);
-      dataset.highlightRows = String(children.length);
-      const from = full ? 0 : Math.max(0, Math.min(previousIndex, idx) - 3);
-      const to = full ? children.length - 1 : Math.min(children.length - 1, Math.max(previousIndex, idx) + 3);
-      for (let i = from; i <= to; i++) {
+      for (let i = 0; i < children.length; i++) {
         const isActive = i === idx;
         const distance = idx >= 0 ? Math.abs(i - idx) : 999;
         children[i].classList.toggle("ytmls-active", isActive);
@@ -8393,9 +7855,6 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
         children[i].classList.toggle("ytmls-upcoming", idx >= 0 && i > idx);
         children[i].classList.toggle("ytmls-far", !isActive && distance > 2);
       }
-
-      // Tab into the lyrics lands on the line being sung (unless the user is moving through them).
-      if (idx >= 0 && children[idx] && listEl.contains && !listEl.contains(document.activeElement)) setRovingLyricsRow(children[idx]);
 
       if (idx >= 0 && children[idx] && trackingAllowsAutoScroll()) {
         if (isManualScrollPaused()) {
@@ -8542,155 +8001,6 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
   }
 
 
-// Feature: english-readings.js
-// ---------- Your own English readings (その他 → 歌詞の検索・編集 → 英語の読みを登録) ----------
-// A word → katakana list that takes the place of the dictionary's reading in every song
-// (readings.js getEnglishReadings). Kept in chrome.storage.sync (follows the browser's sign-in to
-// other computers, and is part of the backup) as {word: reading}.
-const ENGLISH_READINGS_KEY = 'englishReadingOverrides';
-const ENGLISH_READINGS_MAX = 200;
-let englishReadingOverrides = {};
-let englishReadingOverridesRevision = 0;
-let englishReadingOverridesLoaded = false;
-
-function englishReadingWordKey(word) {
- return String(word || '').trim().toLowerCase().replaceAll('’', "'");
-}
-function validEnglishReadingWord(word) {
- return /^[a-z]+(?:'[a-z]+)*$/.test(word) && word.length <= 40 && !['__proto__', 'constructor', 'prototype'].includes(word);
-}
-// Katakana (hiragana is turned into katakana); '' when it is not a reading.
-function cleanEnglishReading(reading) {
- const value = String(reading || '').normalize('NFKC').trim()
-  .replace(/[ぁ-ゖ]/g, ch => String.fromCharCode(ch.charCodeAt(0) + 0x60))
-  .replace(/\s+/g, '');
- return value && value.length <= 40 && /^[ァ-ヺー・ヽヾ]+$/.test(value) ? value : '';
-}
-function setEnglishReadingOverrides(value) {
- const next = {};
- if (value && typeof value === 'object') {
-  for (const [word, reading] of Object.entries(value)) {
-   const key = englishReadingWordKey(word), clean = cleanEnglishReading(reading);
-   if (validEnglishReadingWord(key) && clean) next[key] = clean;
-  }
- }
- englishReadingOverrides = next;
- englishReadingOverridesRevision++;
-}
-function loadEnglishReadingOverrides() {
- if (englishReadingOverridesLoaded) return Promise.resolve(englishReadingOverrides);
- return new Promise(resolve => {
-  try {
-   chrome.storage.sync.get({[ENGLISH_READINGS_KEY]: {}}, data => {
-    // (A change that arrived first, from another tab, is newer: kept.)
-    if (!chrome.runtime.lastError && !englishReadingOverridesLoaded) { setEnglishReadingOverrides(data?.[ENGLISH_READINGS_KEY]); englishReadingOverridesLoaded = true; }
-    resolve(englishReadingOverrides);
-   });
-  } catch (_) { resolve(englishReadingOverrides); }
- });
-}
-function initEnglishReadingOverrides() {
- void loadEnglishReadingOverrides();
- try {
-  chrome.storage.onChanged.addListener((changes, area) => {
-   if (area !== 'sync' || !changes[ENGLISH_READINGS_KEY]) return;
-   setEnglishReadingOverrides(changes[ENGLISH_READINGS_KEY].newValue);
-   englishReadingOverridesLoaded = true;
-   if (typeof refreshLyricsReadings === 'function') void refreshLyricsReadings();
-  });
- } catch (_) {}
-}
-function saveEnglishReadingOverrides(next) {
- return new Promise((resolve, reject) => {
-  try {
-   chrome.storage.sync.set({[ENGLISH_READINGS_KEY]: next}, () => {
-    const error = chrome.runtime.lastError;
-    if (error) reject(new Error(/QUOTA/i.test(error.message || '') ? '登録できる量を超えました。使わない読みを削除してください。' : '保存できませんでした。もう一度お試しください。'));
-    else { setEnglishReadingOverrides(next); resolve(); }
-   });
-  } catch (error) { reject(error); }
- });
-}
-
-async function openEnglishReadingsPane() {
- if (!lyricsToolsPaneEl) return;
- closeLyricsToolsPane();
- lyricsToolsPaneMode = 'english-readings';
- const pane = lyricsToolsPaneEl; pane.hidden = false;
- const heading = document.createElement('div'); heading.className = 'ytmls-tools-heading'; heading.textContent = '英語の読みを登録';
- const note = document.createElement('p'); note.className = 'ytmls-english-note';
- note.textContent = '単語ごとにカタカナの読みを登録すると、すべての曲で辞書の読みの代わりに使います。空にすると辞書の読みに戻ります。';
- const status = document.createElement('p'); status.className = 'ytmls-english-status'; status.setAttribute('role', 'status'); status.textContent = '読み込み中…';
- const list = document.createElement('div'); list.className = 'ytmls-english-list';
- const addRow = document.createElement('div'); addRow.className = 'ytmls-english-add';
- const newWord = document.createElement('input'); newWord.type = 'text'; newWord.placeholder = '英単語'; newWord.setAttribute('aria-label', '登録する英単語'); newWord.maxLength = 40;
- const newReading = document.createElement('input'); newReading.type = 'text'; newReading.placeholder = 'カタカナの読み'; newReading.setAttribute('aria-label', '登録する読み'); newReading.maxLength = 40;
- const add = practiceButton(addRow, '追加', () => {}); addRow.prepend(newWord, newReading);
- const actions = document.createElement('div'); actions.className = 'ytmls-reading-actions';
- const save = practiceButton(actions, '保存', () => {}); save.classList.add('ytmls-reading-primary');
- const close = practiceButton(actions, '閉じる', closeLyricsToolsPane); close.classList.add('ytmls-tools-close');
- pane.append(heading, note, status, list, addRow, actions);
-
- await loadEnglishReadingOverrides();
- if (lyricsToolsPaneMode !== 'english-readings' || !pane.contains(list)) return;
- // The words of this song first (with the dictionary's reading as the hint), then the others saved.
- const songWords = [...new Set(STATE.lines.flatMap(line => Array.from(String(editableLineText(line) || '').matchAll(/[A-Za-z]+(?:['’][A-Za-z]+)*/g), m => englishReadingWordKey(m[0]))))]
-  .filter(validEnglishReadingWord).slice(0, 120);
- let automatic = {};
- if (songWords.length) { try { automatic = await getEnglishReadings([songWords.join(' ')], {raw: true}); } catch (_) {} }
- if (lyricsToolsPaneMode !== 'english-readings' || !pane.contains(list)) return;
- const rows = new Map(); // word → input
- const addWordRow = (word, value, hint, section) => {
-  if (rows.has(word)) { if (value) rows.get(word).value = value; return rows.get(word); }
-  const row = document.createElement('label'); row.className = 'ytmls-english-row';
-  const name = document.createElement('span'); name.className = 'ytmls-english-word'; name.textContent = word; name.lang = 'en';
-  const input = document.createElement('input'); input.type = 'text'; input.value = value || ''; input.placeholder = hint || '（辞書に読みなし）'; input.maxLength = 40;
-  input.setAttribute('aria-label', `${word} の読み`);
-  row.append(name, input); section.append(row); rows.set(word, input);
-  return input;
- };
- const section = (title) => { const box = document.createElement('div'); box.className = 'ytmls-english-section'; const label = document.createElement('div'); label.className = 'ytmls-english-section-title'; label.textContent = title; box.append(label); list.append(box); return box; };
- const songSection = songWords.length ? section('この曲の英単語') : null;
- for (const word of songWords) addWordRow(word, englishReadingOverrides[word], automatic[word], songSection);
- const others = Object.keys(englishReadingOverrides).filter(word => !songWords.includes(word)).sort();
- const savedSection = section('ほかに登録済みの読み');
- for (const word of others) addWordRow(word, englishReadingOverrides[word], '', savedSection);
- const updateStatus = () => { savedSection.hidden = !savedSection.querySelector('.ytmls-english-row'); };
- updateStatus();
- status.textContent = songWords.length ? '' : 'この曲には英単語がありません。下の欄から単語を追加できます。';
- add.addEventListener('click', () => {
-  const word = englishReadingWordKey(newWord.value), reading = cleanEnglishReading(newReading.value);
-  if (!validEnglishReadingWord(word)) { status.textContent = '英単語はアルファベットで入力してください。'; return; }
-  if (!reading) { status.textContent = '読みはカタカナ（またはひらがな）で入力してください。'; return; }
-  addWordRow(word, reading, '', savedSection).focus();
-  newWord.value = newReading.value = ''; updateStatus();
-  status.textContent = '「保存」を押すと登録されます。';
- });
- save.addEventListener('click', async () => {
-  const next = {};
-  for (const [word, input] of rows) {
-   if (!input.value.trim()) continue;
-   const reading = cleanEnglishReading(input.value);
-   if (!reading) { status.textContent = `「${word}」の読みはカタカナ（またはひらがな）で入力してください。`; input.focus(); return; }
-   next[word] = reading;
-  }
-  if (Object.keys(next).length > ENGLISH_READINGS_MAX) { status.textContent = `登録できるのは ${ENGLISH_READINGS_MAX} 語までです。`; return; }
-  save.disabled = true; status.textContent = '保存中…';
-  try { await saveEnglishReadingOverrides(next); for (const [word, input] of rows) if (next[word]) input.value = next[word]; status.textContent = `保存しました（${Object.keys(next).length} 語）。読み仮名に反映します。`; void refreshLyricsReadings(); }
-  catch (error) { status.textContent = error.message; }
-  finally { save.disabled = false; }
- });
-}
-// Opened from the furigana editor (ふりがな編集 → 英語の読みを登録), not from the menu.
-function englishReadingsButton() {
- const button = document.createElement('button');
- button.type = 'button'; button.className = 'ytmls-tool-button'; button.id = 'ytmls-english-readings';
- button.textContent = '英語の読みを登録';
- button.setAttribute('aria-description', '単語ごとのカタカナ読みを登録して、すべての曲で使います');
- button.addEventListener('click', () => { void openEnglishReadingsPane(); });
- return button;
-}
-
 // Feature: readings.js
   // Reading annotations are display-only. Never write ruby text into STATE.lines.
   let lyricsReadingGeneration = 0;
@@ -8709,25 +8019,19 @@ function englishReadingsButton() {
 
   function getJapaneseReadingTokenizer() {
     return Promise.resolve({tokenize:async text=>{
-      const message={type:'YTMLS_JAPANESE_TOKENS',text};
-      const response=await (typeof sendRuntimeMessage==='function'?sendRuntimeMessage(message,130000):chrome.runtime.sendMessage(message));
+      const response=await chrome.runtime.sendMessage({type:'YTMLS_JAPANESE_TOKENS',text});
       if (!response?.ok) throw new Error(response?.error || '日本語辞書を読み込めません');
       return response.tokens;
     }});
   }
 
-  // The dictionary's readings, with your own (english-readings.js) in their place unless raw.
-  async function getEnglishReadings(texts = [], { raw = false } = {}) {
+  function getEnglishReadings(texts = []) {
     const words = [...new Set(texts.flatMap(text => Array.from(String(text).matchAll(/[A-Za-z]+(?:['’][A-Za-z]+)*/g), match => match[0].toLowerCase().replaceAll('’', "'"))))].filter(word => word.length <= 128).slice(0, 10000);
-    if (!words.length) return {};
-    const own = !raw && typeof loadEnglishReadingOverrides === 'function' ? await loadEnglishReadingOverrides() : {};
-    const message = {type:'YTMLS_ENGLISH_READINGS', words};
-    const response = await (typeof sendRuntimeMessage === 'function' ? sendRuntimeMessage(message, 30000) : chrome.runtime.sendMessage(message));
-    if (!response?.ok || !response.dictionary) throw new Error(response?.error || '英語辞書を読み込めません');
-    if (raw) return response.dictionary;
-    const merged = { ...response.dictionary };
-    for (const word of words) if (Object.prototype.hasOwnProperty.call(own, word)) merged[word] = own[word];
-    return merged;
+    if (!words.length) return Promise.resolve({});
+    return chrome.runtime.sendMessage({type:'YTMLS_ENGLISH_READINGS', words}).then(response => {
+      if (!response?.ok || !response.dictionary) throw new Error(response?.error || '英語辞書を読み込めません');
+      return response.dictionary;
+    });
   }
 
   function showLyricsReadingStatus(message) {
@@ -8801,7 +8105,7 @@ function englishReadingsButton() {
       const line = lines[index], row = rows[index], text = texts[index];
       if (!row || row.parentElement !== list) continue;
       if (text.length > 4000) { skipped = true; continue; }
-      const key = `${Boolean(tokenizer)}:${Boolean(dictionary)}:${typeof englishReadingOverridesRevision === 'number' ? englishReadingOverridesRevision : 0}:${text}`;
+      const key = `${Boolean(tokenizer)}:${Boolean(dictionary)}:${text}`;
       let ranges = lyricsReadingCache.get(key);
       if (!ranges) {
         try {
@@ -8897,7 +8201,6 @@ function englishReadingsButton() {
     const close = document.createElement('button'); close.type = 'button'; close.textContent = '閉じる'; close.addEventListener('click', closeLyricsToolsPane);
     reset.className = close.className = 'ytmls-tool-button';
     const actions = document.createElement('div'); actions.className = 'ytmls-reading-actions'; actions.append(save, reset, close);
-    if (typeof englishReadingsButton === 'function') close.before(englishReadingsButton());
     const lineField = document.createElement('div');
     lineField.className = 'ytmls-reading-field';
     lineField.append(lineLabel, select);
@@ -9053,145 +8356,17 @@ function englishReadingsButton() {
   function updateHelpfulMenuHint(button) {
     let hint = button.nextElementSibling;
     // Presets share a flex row: per-button hints would become extra columns.
-    if (button.closest?.('.ytmls-size-presets') || button.closest?.('.ytmls-quick-row')) {
+    if (button.closest?.('.ytmls-size-presets')) {
       if (hint?.classList.contains('ytmls-menu-hint')) hint.remove();
       return;
     }
     if (!hint?.classList.contains('ytmls-menu-hint')) {
       hint = document.createElement('small'); hint.className = 'ytmls-menu-hint'; button.after(hint);
     }
-    // A button set aside (hidden) has no hint either.
-    const showHint = button.disabled && !button.hidden;
-    if (hint.hidden !== !showHint) hint.hidden = !showHint;
-    const reason = showHint ? button.title || '曲と歌詞の読み込み後に使用できます' : '';
+    if (hint.hidden !== !button.disabled) hint.hidden = !button.disabled;
+    const reason = button.disabled ? button.title || '曲と歌詞の読み込み後に使用できます' : '';
     if (hint.textContent !== reason) hint.textContent = reason;
   }
-
-// Feature: lyrics-translation.js
-// ---------- Japanese translation under each line (この曲の表示設定 → 和訳を表示) ----------
-// Uses the browser's own translator (Chrome's built-in Translator and LanguageDetector, Chrome 138
-// and later): the lyrics are translated on this computer and are not sent to any server. If the
-// content script cannot reach those APIs, the same calls go through the player bridge (page world,
-// player-bridge.js 'translation'). Lines already in Japanese are left alone.
-const lyricsTranslationCache = new Map(); // `${source}\n${text}` → translation
-let lyricsTranslationBridgeId = 0;
-const lyricsTranslationWaiting = new Map();
-
-function lyricsTranslationLocal() {
- return typeof globalThis.Translator === 'function' || typeof globalThis.Translator === 'object' ? globalThis : null;
-}
-function lyricsTranslationViaBridge(op, payload) {
- if (typeof ytmlsBridge === 'undefined') return Promise.reject(Error('unavailable'));
- const id = ++lyricsTranslationBridgeId;
- return new Promise((resolve, reject) => {
-  // prepare can download a language (minutes on a slow line); the rest answer quickly. A bridge
-  // that is not there at all is found by the short availability check made before prepare.
-  const timer = setTimeout(() => { lyricsTranslationWaiting.delete(id); reject(Error('timeout')); }, op === 'prepare' ? 180000 : 30000);
-  lyricsTranslationWaiting.set(id, {resolve, reject, timer});
-  sendToPlayerBridge({type: 'translation', payload: {id, op, ...payload}});
- });
-}
-if (typeof ytmlsBridge !== 'undefined') ytmlsBridge.listen(message => {
- if (message?.type !== 'translation-result') return;
- const waiting = lyricsTranslationWaiting.get(message.payload?.id);
- if (!waiting) return;
- lyricsTranslationWaiting.delete(message.payload.id); clearTimeout(waiting.timer);
- if (message.payload.error) waiting.reject(Error(String(message.payload.error))); else waiting.resolve(message.payload.result);
-});
-
-// The language of the lyrics as a whole ('en', 'ko', …), or '' when it cannot be told. The kind of
-// letters decides when it can (kana: Japanese, Hangul: Korean, Chinese characters only: Chinese);
-// Latin letters ask the browser's language detector, and are taken as English if it cannot answer
-// (its model may not be on this computer yet).
-function lyricsScriptLanguage(sample) {
- const count = re => (sample.match(re) || []).length;
- if (count(/[\p{Script=Hiragana}\p{Script=Katakana}]/gu)) return 'ja';
- const hangul = count(/\p{Script=Hangul}/gu), han = count(/\p{Script=Han}/gu), latin = count(/\p{Script=Latin}/gu);
- const cyrillic = count(/\p{Script=Cyrillic}/gu);
- const most = Math.max(hangul, han, latin, cyrillic);
- if (!most) return '';
- if (most === hangul) return 'ko';
- if (most === han) return 'zh';
- if (most === cyrillic) return 'ru';
- return 'latin';
-}
-async function detectLyricsLanguage(text) {
- const sample = String(text || '').slice(0, 2000);
- if (!sample.trim()) return '';
- const script = lyricsScriptLanguage(sample);
- if (script !== 'latin') return script;
- try {
-  const api = lyricsTranslationLocal();
-  let detected = '';
-  if (api && api.LanguageDetector) {
-   const detector = await api.LanguageDetector.create();
-   const results = await detector.detect(sample);
-   detector.destroy?.();
-   const best = results?.[0];
-   if (best && best.confidence > 0.4 && best.detectedLanguage !== 'und') detected = String(best.detectedLanguage).split('-')[0];
-  } else detected = String(await lyricsTranslationViaBridge('detect', {text: sample}) || '');
-  if (detected && detected !== 'ja') return detected;
- } catch (_) {}
- return 'en';
-}
-// 'available' | 'downloadable' | 'downloading' | 'unavailable'
-async function lyricsTranslationAvailability(source) {
- const api = lyricsTranslationLocal();
- if (api) return String(await api.Translator.availability({sourceLanguage: source, targetLanguage: 'ja'}));
- return String(await lyricsTranslationViaBridge('availability', {source}));
-}
-const lyricsTranslators = new Map();
-let lyricsTranslationProgress = null; // called with 0..1 while a language downloads
-// The translator for a language; creating one may download the language (call it from a click).
-function lyricsTranslator(source) {
- if (!lyricsTranslators.has(source)) {
-  const api = lyricsTranslationLocal();
-  const monitor = m => m.addEventListener('downloadprogress', event => { try { lyricsTranslationProgress?.(Number(event.loaded) || 0); } catch (_) {} });
-  const made = api
-   ? api.Translator.create({sourceLanguage: source, targetLanguage: 'ja', monitor}).then(t => ({translate: text => t.translate(text)}))
-   : lyricsTranslationViaBridge('availability', {source})
-    .then(() => lyricsTranslationViaBridge('prepare', {source}))
-    .then(() => ({translate: text => lyricsTranslationViaBridge('translate', {source, text})}));
-  lyricsTranslators.set(source, made);
-  made.catch(() => lyricsTranslators.delete(source));
- }
- return lyricsTranslators.get(source);
-}
-async function translateLyricsLine(source, text) {
- const key = `${source}\n${text}`;
- if (lyricsTranslationCache.has(key)) return lyricsTranslationCache.get(key);
- const translator = await lyricsTranslator(source);
- const result = String(await translator.translate(text) || '').trim();
- lyricsTranslationCache.set(key, result);
- if (lyricsTranslationCache.size > 600) lyricsTranslationCache.delete(lyricsTranslationCache.keys().next().value);
- return result;
-}
-function lyricsLineNeedsTranslation(text) {
- const value = String(text || '').trim();
- // Not Japanese already, and has some letters (not only "♪" or "(Ah)").
- return value.length > 0 && !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value) && /\p{L}{2,}/u.test(value);
-}
-// A short reason why translations cannot be shown, or '' when they can. Kept per lyrics (the same
-// lyrics are refreshed several times as readings and settings arrive), until a language is ready.
-const lyricsTranslationPrepared = new WeakMap();
-async function prepareLyricsTranslation(lines) {
- const known = lyricsTranslationPrepared.get(lines);
- if (known && !(known.availability && known.availability !== 'available')) return known;
- const result = await prepareLyricsTranslationNow(lines);
- if (lines && typeof lines === 'object') lyricsTranslationPrepared.set(lines, result);
- return result;
-}
-async function prepareLyricsTranslationNow(lines) {
- if (!lyricsTranslationLocal() && typeof ytmlsBridge === 'undefined') return {error: 'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。今はパソコン版の Chrome 138 以降で使えます）'};
- const source = await detectLyricsLanguage(lines.map(line => line.text || '').join('\n'));
- if (source === 'ja') return {error: '日本語の歌詞なので、和訳はありません'};
- if (!source) return {error: '歌詞の言語が分からなかったため、和訳できませんでした'};
- let availability = '';
- try { availability = await lyricsTranslationAvailability(source); }
- catch (_) { return {error: 'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。今はパソコン版の Chrome 138 以降で使えます）'}; }
- if (availability === 'unavailable') return {error: `この言語（${source}）からの和訳には、このブラウザーが対応していません`};
- return {source, availability};
-}
 
 // Feature: practice.js
 // Per-track display and fullscreen controls. Original timed rows remain authoritative.
@@ -9254,7 +8429,6 @@ function reportPracticeLoadError() {
  if(notice.textContent!==message)notice.textContent=message;
  notice.hidden=!message;
 }
-const practiceChangedFirst={local:false,sync:false};
 function loadPracticeSettings(area) {
  if(practiceSettingsLoads[area])return practiceSettingsLoads[area];
  const operation=new Promise(resolve=>{
@@ -9267,9 +8441,8 @@ function loadPracticeSettings(area) {
      return;
     }
     delete practiceLoadErrors[area];
-    // (A change that arrived first through onChanged is newer: kept.)
-    if(area==='local'){if(!practiceChangedFirst.local)practiceData=data[PRACTICE_KEY]||{};practiceLocalReady=true;}
-    else {if(!practiceChangedFirst.sync)practiceGlobal={fontSize:Number(data.fontSize)||32,readingJapanese:data.readingJapanese!==false,readingEnglish:data.readingEnglish!==false};practiceSyncReady=true;}
+    if(area==='local'){practiceData=data[PRACTICE_KEY]||{};practiceLocalReady=true;}
+    else {practiceGlobal={fontSize:Number(data.fontSize)||32,readingJapanese:data.readingJapanese!==false,readingEnglish:data.readingEnglish!==false};practiceSyncReady=true;}
     reportPracticeLoadError();applyPracticePrefs();void refreshPracticeExtras();resolve(true);
    };
    try {chrome.storage[area].get(area==='local'?{[PRACTICE_KEY]:{}}:practiceGlobal,data=>{
@@ -9286,8 +8459,8 @@ function initPracticeStorage() {
  document.addEventListener('fullscreenchange',()=>{if(practiceFullscreen?.dataset.native==='true'&&document.fullscreenElement!==practiceFullscreen)closePracticeFullscreen(false);});
  void loadPracticeSettings('local');void loadPracticeSettings('sync');
  chrome.storage.onChanged.addListener((changes,area)=>{
-  if(area==='local'&&changes[PRACTICE_KEY]){if(!practiceLocalReady)practiceChangedFirst.local=true;practiceData=changes[PRACTICE_KEY].newValue||{};applyPracticePrefs();void refreshPracticeExtras();}
-  if(area==='sync'){let any=false;for(const k of Object.keys(practiceGlobal))if(changes[k]){any=true;practiceGlobal[k]=changes[k].newValue??(k==='fontSize'?32:true);}if(any&&!practiceSyncReady)practiceChangedFirst.sync=true;applyPracticePrefs();}
+  if(area==='local'&&changes[PRACTICE_KEY]){practiceData=changes[PRACTICE_KEY].newValue||{};applyPracticePrefs();void refreshPracticeExtras();}
+  if(area==='sync'){for(const k of Object.keys(practiceGlobal))if(changes[k])practiceGlobal[k]=changes[k].newValue??(k==='fontSize'?32:true);applyPracticePrefs();}
  });
 }
 function practicePane(title) {
@@ -9339,7 +8512,6 @@ function showTrackDisplay() {
  const size=practiceField(p.body,'文字サイズ（10〜100px）','number',prefs.fontSize);size.min='10';size.max='100';
  const ja=practiceField(p.body,'日本語ふりがな','checkbox',prefs.readingJapanese),en=practiceField(p.body,'英語カタカナ読み','checkbox',prefs.readingEnglish);
  const ro=practiceField(p.body,'ローマ字を表示','checkbox',prefs.showRomaji);
- const tr=practiceField(p.body,'和訳を表示（外国語の歌詞）','checkbox',prefs.showTranslation);
  const metadata={title:STATE.lastDisplayedTitle||'',artist:STATE.lastDisplayedArtist||''};let revision=0;
  const report=(version,text)=>{if(version===revision&&p.body.isConnected&&practiceCurrent(p.id,p.lines))p.status.textContent=text;};
  const save=(key,value)=>{
@@ -9359,14 +8531,12 @@ function showTrackDisplay() {
  for(const [field,key] of [[ja,'readingJapanese'],[en,'readingEnglish'],[ro,'showRomaji']]){
   field.addEventListener('change',()=>save(key,field.checked));
  }
- // Turning it on may need the language downloaded first; that starts here, from the click.
- tr.addEventListener('change',()=>{save('showTranslation',tr.checked);if(tr.checked)void startLyricsTranslationFromClick(p.lines,text=>{if(p.body.isConnected)p.status.textContent=text;});});
  practiceButton(p.body,'共通設定に戻す',()=>{
   if(!practiceGuard(p))return;
   const version=++revision;p.status.textContent='保存中…';
   void queuePracticeSettingsSave(()=>{const entry={...practiceEntry(p.id),...metadata};delete entry.settings;return savePracticeEntry(p.id,entry);}).then(()=>{
    if(version!==revision||!p.body.isConnected||!practiceCurrent(p.id,p.lines))return;
-   const restored=editingPrefs();size.value=String(restored.fontSize);ja.checked=restored.readingJapanese;en.checked=restored.readingEnglish;ro.checked=Boolean(restored.showRomaji);tr.checked=Boolean(restored.showTranslation);report(version,'共通の表示設定に戻しました');
+   const restored=editingPrefs();size.value=String(restored.fontSize);ja.checked=restored.readingJapanese;en.checked=restored.readingEnglish;ro.checked=Boolean(restored.showRomaji);report(version,'共通の表示設定に戻しました');
   },e=>report(version,'保存できませんでした：'+e.message));
  });
 }
@@ -9408,52 +8578,7 @@ async function refreshPracticeExtras() {
    try{let romaji=practiceRomajiCache.get(line.text);if(romaji===undefined){const tokens=await tokenizer.tokenize(line.text);romaji=readingTokensToRomaji(tokens);practiceRomajiCache.set(line.text,romaji);if(practiceRomajiCache.size>300)practiceRomajiCache.delete(practiceRomajiCache.keys().next().value);}if(token!==practiceExtrasGeneration||!practiceCurrent(id,lines))return;add('romaji',romaji);}catch(_){showLyricsReadingStatus('一部のローマ字を生成できませんでした');}
   }
  }
- if(prefs.showTranslation&&typeof prepareLyricsTranslation==='function'){
-  const prep=await prepareLyricsTranslation(lines);
-  if(token!==practiceExtrasGeneration||!practiceCurrent(id,lines)||list!==listEl)return;
-  if(prep.error)showTranslationNotice(prep.error);
-  else{
-   let failed=false;
-   for(let i=0;i<lines.length;i++){
-    const row=list.children[i],text=lines[i]?.text||'';if(!row||!lyricsLineNeedsTranslation(text))continue;
-    let translated='';
-    try{translated=await translateLyricsLine(prep.source,text);}
-    catch(_){failed=true;break;}
-    if(token!==practiceExtrasGeneration||!practiceCurrent(id,lines)||list!==listEl)return;
-    if(translated&&translated!==text){const el=document.createElement('span');el.className='ytmls-extra ytmls-translation';el.lang='ja';el.textContent=translated;row.append(el);}
-   }
-   // Usually the language is not downloaded yet: that needs a click (the browser asks for one).
-   if(failed)showTranslationNotice(prep.availability==='available'?'和訳の一部を作れませんでした':'「この曲の表示設定」で「和訳を表示」を入れ直すと、翻訳の準備（言語データのダウンロード）を始めます');
-  }
- }
  practiceFullSignature='';scheduleTrackingRealignment();
-}
-// From a click (the browser lets a page download a translation language only then): checks the
-// lyrics' language and gets its translator ready, then shows the translations.
-// A translation notice above the lyrics goes away by itself after a few seconds (unless it is a
-// progress line that the next one replaces). It is not cleared if something else was said since.
-let translationNoticeTimer=0;
-function showTranslationNotice(text,keep=false) {
- showLyricsReadingStatus(text);
- clearTimeout(translationNoticeTimer);
- if(keep)return;
- translationNoticeTimer=setTimeout(()=>{
-  const status=lyricsToolsEl?.querySelector('#ytmls-reading-status');
-  if(status&&status.textContent===text)showLyricsReadingStatus('');
- },5000);
-}
-async function startLyricsTranslationFromClick(lines,paneReport=null) {
- if(typeof prepareLyricsTranslation!=='function')return;
- // Said above the lyrics, and in the display settings pane when it is the one open.
- const report=(text,keep=false)=>{showTranslationNotice(text,keep);paneReport?.(text);};
- const prep=await prepareLyricsTranslation(lines);
- if(prep.error){report(prep.error);return;}
- const downloading=prep.availability!=='available';
- if(downloading){report('和訳の準備をしています（初回は言語データのダウンロードに少し時間がかかります）…',true);lyricsTranslationProgress=loaded=>report(`和訳の言語データをダウンロード中… ${Math.round(loaded*100)}%`,true);}
- try{await lyricsTranslator(prep.source);}catch(_){report('和訳の準備ができませんでした。もう一度お試しください');return;}
- finally{lyricsTranslationProgress=null;}
- if(downloading)report('和訳の準備ができました');
- void refreshPracticeExtras();
 }
 function closePracticeFullscreen(animate = true) {
  const box = practiceFullscreen;
@@ -9471,8 +8596,6 @@ function closePracticeFullscreen(animate = true) {
   void exiting.catch(() => {}).finally(() => {
    if (!practiceFullscreen && box.returnFocus?.isConnected) box.returnFocus.focus();
   });
-  // Asked to open again while it was fading out: opened now.
-  if (practiceFullscreenReopen) { practiceFullscreenReopen = false; openPracticeFullscreen(); }
  };
  if (animate === false || !playerFeedbackEnabled()) { finish(); return; }
  // Fades out with a slight step back: only opacity and transform change, which the graphics card
@@ -9491,11 +8614,7 @@ function paintPracticeBackground(box) {
  ctx.clearRect(0,0,96,96);ctx.filter='blur(5px) saturate(1.2) brightness(.55)';
  ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,-12,-12,120,120);ctx.filter='none';
 }
-let practiceFullscreenReopen = false;
 function openPracticeFullscreen() {
- // Still fading out (about 0.2 s): opened again as soon as that ends, not ignored.
- if (practiceFullscreen?.inert) { practiceFullscreenReopen = true; return; }
- practiceFullscreenReopen = false;
  if (!STATE.enabled || !STATE.lines.length || practiceFullscreen) return;
  const box=document.createElement('div');box.id='ytmls-fullscreen';box.setAttribute('role','dialog');box.setAttribute('aria-label','全画面歌詞');box.setAttribute('aria-modal','true');
  const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;canvas.className='ytmls-full-backdrop';box.append(canvas);
@@ -9586,8 +8705,7 @@ function syncPracticeFullscreenTracking() {
  }
  if(tracking&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
   const rect=list.getBoundingClientRect(),lineRect=row.getBoundingClientRect();
-  const lineTop=lineRect.top-(typeof lyricsRowWaveOffset==='function'?lyricsRowWaveOffset(row):0);
-  const top=Math.max(0,list.scrollTop+lineTop-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||42)/100);
+  const top=Math.max(0,list.scrollTop+lineRect.top-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||42)/100);
   const smooth=changed&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight');
   cancelAnimationFrame(box.scrollFrame||0);box.scrollFrame=0;
   delete box.dataset.browsing;
@@ -9601,8 +8719,6 @@ function animateFullscreenScroll(box,list,target) {
  const start=list.scrollTop,startedAt=performance.now();
  const bounce=!document.documentElement.classList.contains('ytmls-extra-motion-disabled');
  const duration=bounce?Math.min(560,Math.max(400,360+Math.abs(target-start)*.3)):260;
- // The same wave as the lyrics panel (tracking.js) when motion is on.
- if(bounce&&typeof waveLyricsScroll==='function'){waveLyricsScroll(list,target,duration);return;}
  const step=now=>{
   box.scrollFrame=0;
   if(practiceFullscreen!==box||performance.now()<(box.manualUntil||0))return;
@@ -9623,33 +8739,8 @@ function ensurePracticeControls() {
  for(const button of group.querySelectorAll(':scope > button'))button.disabled=!available;
 }
 function practiceTick() {
- reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();if(typeof ensureSleepTimerControl==="function")ensureSleepTimerControl();if(typeof ensureLineLoopControl==="function")ensureLineLoopControl();if(typeof ensureLyricsFinderControl==="function")ensureLyricsFinderControl();if(typeof ensureListeningControl==="function")ensureListeningControl();if(typeof ensureMiniPlayerControl==="function")ensureMiniPlayerControl();if(typeof ensureSyncStarter==="function")ensureSyncStarter();if(typeof ensurePhraseSearch==="function")ensurePhraseSearch();if(typeof ensureMenuQuickRow==="function")ensureMenuQuickRow();refreshPracticeFullscreen();
+ reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();refreshPracticeFullscreen();
 }
-
-// Feature: lyrics-at.js
-// ---------- The lyrics at a place in the song (for the progress bars) ----------
-// The toolbar's progress bar (apple-shell.js, another script of the extension) and the fullscreen
-// lyrics' bar show, under the pointer, the line sung at that time. (Marks on the bar where each
-// line starts were tried and dropped: the bar looked dotted.)
-// Times here are the player's; the song's timing offset turns them into lyrics times.
-function lyricsLineAtPlayback(seconds) {
- const time = Number(seconds);
- if (!STATE.enabled || !STATE.hasSync || !STATE.lines.length || !Number.isFinite(time)) return '';
- if (String(STATE.displayedVideoId || '') !== String(getAuthoritativeVideoId() || '')) return '';
- const duration = getAuthoritativeDuration(getVideoElement());
- const lyricsTime = time + timingOffsetSeconds(time, duration);
- let lo = 0, hi = STATE.lines.length - 1, found = -1;
- while (lo <= hi) {
-  const mid = (lo + hi) >> 1, t = STATE.lines[mid]?.time;
-  if (t == null || t > lyricsTime) hi = mid - 1; else { found = mid; lo = mid + 1; }
- }
- if (found < 0) return '';
- const line = STATE.lines[found];
- // Well past the line's end with nothing after it yet: an instrumental part.
- if (Number.isFinite(line.end) && lyricsTime > line.end + 2) return '♪';
- return String(editableLineText(line) || '').trim() || '♪';
-}
-globalThis.ytmlsLyricsAt = Object.freeze({lineAt: lyricsLineAtPlayback});
 
 // Feature: fullscreen-now.js
 // ---------- 全画面歌詞ビュー：Mac の「再生中」画面 ----------
@@ -9699,21 +8790,11 @@ function buildFullscreenNowPlaying(box) {
   if (id) requestPlayerSeek(id, ratio * duration);
   else if (media) media.currentTime = ratio * duration;
  };
- progress.addEventListener('pointerdown', event => { if (event.button !== 0) return; seeking = true; progress.setPointerCapture?.(event.pointerId); progress.classList.add('is-seeking'); progress.style.setProperty('--progress', String(ratioAt(event))); event.preventDefault(); });
+ progress.addEventListener('pointerdown', event => { seeking = true; progress.setPointerCapture?.(event.pointerId); progress.classList.add('is-seeking'); progress.style.setProperty('--progress', String(ratioAt(event))); event.preventDefault(); });
  progress.addEventListener('pointermove', event => { if (seeking) progress.style.setProperty('--progress', String(ratioAt(event))); });
  const finish = event => { if (!seeking) return; seeking = false; progress.classList.remove('is-seeking'); seekTo(ratioAt(event)); };
  progress.addEventListener('pointerup', finish);
- // Cancelled (the browser took the pointer over): the scrub is dropped, no seek.
- progress.addEventListener('pointercancel', () => { if (!seeking) return; seeking = false; progress.classList.remove('is-seeking'); updateFullscreenNowPlaying(box); });
- // Under the pointer: the time and the lyrics line sung then, above the bar (the toolbar's label).
- const tip = event => {
-  const controls = globalThis.ytmlsAppleControls, duration = getAuthoritativeDuration(getVideoElement());
-  if (!controls?.showTip || !Number.isFinite(duration) || duration <= 0) return;
-  const rect = progress.querySelector('.ytmls-full-progress-track').getBoundingClientRect(), ratio = ratioAt(event);
-  controls.showTip(controls.timeWithLyrics(ratio * duration), rect.left + rect.width * ratio, rect.top - 30, 0, progress);
- };
- progress.addEventListener('pointermove', event => { if (event.pointerType !== 'touch' || seeking) tip(event); });
- progress.addEventListener('pointerleave', () => { if (!seeking) globalThis.ytmlsAppleControls?.hideTip?.(); });
+ progress.addEventListener('pointercancel', finish);
  progress.addEventListener('keydown', event => {
   const step = {ArrowRight: 5, ArrowLeft: -5}[event.key];
   if (step === undefined) return;
@@ -9766,9 +8847,7 @@ function buildFullscreenNowPlaying(box) {
   box.classList.remove('ytmls-full-idle');
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
-   // Closed: no more timers (it used to re-arm itself for ever and keep the closed view in memory).
-   if (practiceFullscreen !== box) return;
-   if (seeking || box.matches(':has(.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible)')) { wake(); return; }
+   if (practiceFullscreen !== box || seeking || box.matches(':has(.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible)')) { wake(); return; }
    box.classList.add('ytmls-full-idle');
   }, 3000);
  };
@@ -9785,9 +8864,6 @@ function buildFullscreenNowPlaying(box) {
 }
 // The next song of the queue (次に再生): the item after the playing one.
 function fullscreenNextSong() {
- // With shuffle on, the song it picked to come next.
- const controls = fullscreenNowControls();
- if (controls?.shuffleOn?.() && typeof controls.shuffleNext === 'function') { const picked = controls.shuffleNext(); if (picked) return picked; }
  const text = (el, selector) => String(el?.querySelector(selector)?.textContent || '').replace(/\s+/g, ' ').trim();
  const items = [...document.querySelectorAll('ytmusic-player-queue-item')];
  const title = STATE.lastDisplayedTitle || '';
@@ -10012,9 +9088,7 @@ function renderSideLyrics() {
  if (title.textContent !== titleText) title.textContent = titleText;
  // The message is part of it: rows are built only without one, so they are built again when it goes.
  const signature = [STATE.displayedVideoId, STATE.activeCandidateId, STATE.lines.length, listEl?.children.length || 0,
-  typeof practiceExtrasGeneration === 'undefined' ? 0 : practiceExtrasGeneration,
-  // Readings put into the rows in place (furigana arriving) count too.
-  typeof lyricsReadingGeneration === 'undefined' ? 0 : lyricsReadingGeneration, message].join(':');
+  typeof practiceExtrasGeneration === 'undefined' ? 0 : practiceExtrasGeneration, message].join(':');
  if (signature !== sideLyricsSignature) {
   sideLyricsSignature = signature;
   sideLyricsIndex = -2;
@@ -10183,29 +9257,7 @@ body:not(.show-lyrics) .artist { font-size: clamp(12px, 3.6vw, 15px); margin-top
 @media (max-height: 195px) { .next { display: none; } }
 @media (max-height: 130px) { .time { display: none; } }
 @media (max-width: 300px) { .art { display: none; } .app { grid-template-columns: minmax(0, 1fr); } }
-/* The size switch at the top right (shown under the pointer): 2行 (the line and the next one only,
-   for a corner of the screen while working) ⇔ the usual view. */
-button.size { position: fixed; top: 6px; right: 6px; z-index: 2; width: 26px; height: 26px; background: #0000004d; opacity: 0; transition: opacity .2s; }
-button.size svg { width: 15px; height: 15px; }
-body:hover button.size, button.size:focus-visible { opacity: 1; }
-body.compact .art, body.compact .meta, body.compact .bottom { display: none; }
-body.compact .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 8px 14px; }
-body.compact .info { gap: 2px; }
-body.compact .line { font-size: clamp(15px, 5.4vw, 24px); -webkit-line-clamp: 2; }
-body.compact .next { display: block; font-size: clamp(12px, 3.8vw, 16px); }
-body.compact:not(.show-lyrics) .meta { display: block; }
-body.compact:not(.show-lyrics) .line, body.compact:not(.show-lyrics) .next { display: none; }
-/* In 2行 the play button floats in at the bottom right under the pointer. */
-body.compact .bottom.peek { display: flex; position: fixed; right: 4px; bottom: 2px; opacity: 0; transition: opacity .2s; }
-body.compact .bottom.peek .seek, body.compact .bottom.peek .controls-end { display: none; }
-body.compact:hover .bottom.peek { opacity: 1; }
 `;
-const MINI_PLAYER_SIZES = {usual: [420, 210], compact: [380, 104]};
-let miniPlayerCompact = false;
-const MINI_SIZE_ICONS = {
- compact: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>',
- usual: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>',
-};
 function miniPlayerSupported() {
  return typeof window.documentPictureInPicture?.requestWindow === 'function';
 }
@@ -10214,25 +9266,13 @@ function miniPlayerIcon(name) {
  if (icons?.[name]) return icons[name];
  return typeof fullscreenNowIcon === 'function' ? fullscreenNowIcon(name) : '';
 }
-// While a window is being asked for: a second press (toolbar and menu, a double click) waits for
-// the same one instead of opening another that nothing would manage.
-let miniPlayerOpening = null;
-let miniPlayerWantOpen = false;
 async function toggleMiniPlayer(force) {
- // While a window is being asked for, the last request wins: a close (or a second toggle) closes it
- // as soon as it arrives.
- if (miniPlayerOpening) { miniPlayerWantOpen = typeof force === 'boolean' ? force : !miniPlayerWantOpen; return miniPlayerOpening.then(() => Boolean(miniPlayerWindow)); }
- miniPlayerWantOpen = true;
  const open = typeof force === 'boolean' ? force : !miniPlayerWindow;
  if (!open) { miniPlayerWindow?.close(); miniPlayerWindow = null; return false; }
  if (miniPlayerWindow) { miniPlayerWindow.focus(); return true; }
  if (!miniPlayerSupported()) return false;
  let win;
- const [width, height] = MINI_PLAYER_SIZES[miniPlayerCompact ? 'compact' : 'usual'];
- miniPlayerOpening = window.documentPictureInPicture.requestWindow({width, height}).then(w => w, () => null);
- try { win = await miniPlayerOpening; } finally { miniPlayerOpening = null; }
- if (!win) return false;
- if (!miniPlayerWantOpen) { try { win.close(); } catch (_) {} return false; }
+ try { win = await window.documentPictureInPicture.requestWindow({width: 420, height: 210}); } catch (_) { return false; }
  miniPlayerWindow = win;
  const doc = win.document;
  doc.title = 'ミニプレーヤー';
@@ -10267,27 +9307,9 @@ async function toggleMiniPlayer(force) {
   doc.body.classList.toggle('show-lyrics', on);
   lyricsButton.setAttribute('aria-pressed', String(on));
   lyricsButton.setAttribute('aria-label', on ? '歌詞を隠す' : '歌詞を表示');
+  lyricsButton.setAttribute('aria-label', lyricsButton.title);
  });
  lyricsButton.setAttribute('aria-pressed', 'true');
- // 2行 ⇔ the usual view: the window takes the matching size (the browser may keep the user's own).
- const sizeButton = doc.createElement('button');
- sizeButton.type = 'button';
- sizeButton.className = 'size';
- const showSize = () => {
-  doc.body.classList.toggle('compact', miniPlayerCompact);
-  doc.querySelector('.bottom').classList.toggle('peek', miniPlayerCompact);
-  sizeButton.innerHTML = MINI_SIZE_ICONS[miniPlayerCompact ? 'usual' : 'compact'];
-  sizeButton.setAttribute('aria-label', miniPlayerCompact ? 'いつもの表示' : '2行だけの小さな表示');
-  sizeButton.title = sizeButton.getAttribute('aria-label');
- };
- sizeButton.addEventListener('click', () => {
-  miniPlayerCompact = !miniPlayerCompact;
-  showSize();
-  const [w, h] = MINI_PLAYER_SIZES[miniPlayerCompact ? 'compact' : 'usual'];
-  try { win.resizeTo(w, h); } catch (_) {}
- });
- doc.body.append(sizeButton);
- showSize();
  doc.querySelector('.progress').addEventListener('click', event => {
   const rect = event.currentTarget.getBoundingClientRect();
   const media = getVideoElement(), duration = getAuthoritativeDuration(media), id = getAuthoritativeVideoId();
@@ -10296,7 +9318,7 @@ async function toggleMiniPlayer(force) {
  win.addEventListener('keydown', event => {
   if (event.code === 'Space') { event.preventDefault(); transport('play')(); }
  });
- win.addEventListener('pagehide', () => { if (miniPlayerWindow === win) miniPlayerWindow = null; if (typeof updateMiniPlayerControl === 'function') updateMiniPlayerControl(); });
+ win.addEventListener('pagehide', () => { if (miniPlayerWindow === win) miniPlayerWindow = null; });
  let shown = {};
  const set = (selector, value, prop = 'textContent') => {
   if (shown[selector] === value) return;
@@ -10330,6 +9352,7 @@ async function toggleMiniPlayer(force) {
    shown.playing = playing;
    play.innerHTML = miniPlayerIcon(playing ? 'pause' : 'play');
    play.setAttribute('aria-label', playing ? '一時停止' : '再生');
+   play.setAttribute('aria-label', play.title);
   }
   win.requestAnimationFrame(frame);
  };
@@ -10339,35 +9362,6 @@ async function toggleMiniPlayer(force) {
 
 globalThis.ytmlsSideLyrics = Object.freeze({toggle: toggleSideLyrics, isOpen: sideLyricsOpen});
 globalThis.ytmlsMiniPlayer = Object.freeze({toggle: toggleMiniPlayer, isOpen: () => Boolean(miniPlayerWindow), supported: miniPlayerSupported});
-
-// The mini player from the usual screen too (the Mac-like look has its own toolbar button): ツール →
-// 「小窓で歌詞を表示」. It floats above other windows, so the synced lyrics can be followed while
-// YouTube Music's tab is behind other work. Hidden where the browser has no Document
-// Picture-in-Picture (before Chrome 116).
-function ensureMiniPlayerControl() {
- const group = lyricsToolsEl?.querySelector('#ytmls-storage-menu');
- if (!group) return;
- let button = group.querySelector('#ytmls-mini-player');
- if (!button) {
-  button = practiceButton(group, '小窓で歌詞を表示', () => {
-   const more = lyricsToolsEl.querySelector('#ytmls-more'); if (more) closeMoreMenu(more);
-   void toggleMiniPlayer().then(updateMiniPlayerControl);
-  });
-  button.id = 'ytmls-mini-player'; button.dataset.icon = 'pip';
-  button.setAttribute('aria-description', 'ほかのウィンドウの手前に、同期歌詞の小さなウィンドウを出します');
-  const sleep = group.querySelector('#ytmls-sleep-timer');
-  if (sleep) sleep.after(button); else group.prepend(button);
- }
- updateMiniPlayerControl();
-}
-function updateMiniPlayerControl() {
- const button = lyricsToolsEl?.querySelector('#ytmls-mini-player');
- if (!button) return;
- const hidden = !miniPlayerSupported();
- if (button.hidden !== hidden) button.hidden = hidden;
- const label = miniPlayerWindow ? '小窓を閉じる' : '小窓で歌詞を表示';
- if (button.textContent !== label) button.textContent = label;
-}
 
 // Feature: share-card.js
 // ---------- Lyrics share card (like Apple Music's lyrics sharing) ----------
@@ -10391,10 +9385,8 @@ function loadShareArtwork(url) {
   if (!url) { resolve(null); return; }
   const image = new Image();
   image.crossOrigin = 'anonymous';
-  // At most 6 seconds: a stalled image server draws the card without the cover.
-  const timer = setTimeout(() => resolve(null), 6000);
-  image.onload = () => { clearTimeout(timer); resolve(image); };
-  image.onerror = () => { clearTimeout(timer); resolve(null); };
+  image.onload = () => resolve(image);
+  image.onerror = () => resolve(null);
   image.src = url;
  });
 }
@@ -10497,11 +9489,11 @@ function closeShareCard() {
  setTimeout(() => el.remove(), 220);
 }
 
-async function openShareCard(startIndex) {
+async function openShareCard() {
  if (shareCardEl || !STATE.lines.length) return;
  const title = STATE.lastDisplayedTitle || '', artist = STATE.lastDisplayedArtist || '';
  const texts = STATE.lines.map(line => String(line.text || '').trim());
- const current = Number.isInteger(startIndex) ? startIndex : typeof liveLyricsIndex === 'function' ? liveLyricsIndex() : -1;
+ const current = typeof liveLyricsIndex === 'function' ? liveLyricsIndex() : -1;
  const selected = new Set();
  // Start with the line being sung and the next one (or the first lines that have words).
  const first = current >= 0 && texts[current] ? current : texts.findIndex(Boolean);
@@ -10523,13 +9515,7 @@ async function openShareCard(startIndex) {
  const canvas = el.querySelector('canvas');
  const status = el.querySelector('.ytmls-share-status');
  const list = el.querySelector('.ytmls-share-lines');
- // Closing works while the cover loads.
- el.querySelector('.ytmls-share-close').addEventListener('click', closeShareCard);
- el.addEventListener('click', event => { if (event.target === el) closeShareCard(); });
- el.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeShareCard(); } });
- el.querySelector('.ytmls-share-close').focus();
- // Lines, buttons and a first picture right away; the cover is drawn in when it arrives.
- let artwork = null;
+ const artwork = await loadShareArtwork(shareArtworkUrl());
  let exportable = true;
  const redraw = () => {
   const lines = [...selected].sort((a, b) => a - b).map(i => texts[i]);
@@ -10578,9 +9564,10 @@ async function openShareCard(startIndex) {
    status.textContent = '保存しました';
   } catch (_) { status.textContent = '保存できませんでした'; }
  });
- artwork = await loadShareArtwork(shareArtworkUrl());
- if (shareCardEl !== el || !artwork) return; // closed meanwhile, or no cover
- redraw();
+ el.querySelector('.ytmls-share-close').addEventListener('click', closeShareCard);
+ el.addEventListener('click', event => { if (event.target === el) closeShareCard(); });
+ el.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeShareCard(); } });
+ el.querySelector('.ytmls-share-close').focus();
 }
 
 // Feature: glass-segment.js
@@ -11230,1248 +10217,6 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
  return animation;
 }
 
-// Feature: fade-pause.js
-// ---------- Fade out when pausing (設定 → 再生バー・演出 → 止めるときに音を小さく) ----------
-// The fading itself is done by the player bridge (player-bridge.js), where every pause from the
-// extension goes; this tells it whether to (chrome.storage.local ytmlsFadeOnPause, on by default).
-let fadeOnPauseValue = true;
-function initFadeOnPause() {
- const send = value => {
-  sendToPlayerBridge({type: 'fade-config', enabled: value !== false});
-  if (typeof sleepTimerFadeOn !== 'undefined') sleepTimerFadeOn = value !== false;
- };
- try {
-  chrome.storage.local.get({ytmlsFadeOnPause: true}, data => {
-   if (chrome.runtime.lastError) return;
-   fadeOnPauseValue = data.ytmlsFadeOnPause;
-   send(fadeOnPauseValue);
-   // Sent again once the player bridge is answering (it may not have been listening yet).
-   if (typeof ytmlsBridge !== 'undefined') {
-    const stop = ytmlsBridge.listen(message => { if (message?.type !== 'snapshot') return; stop?.(); send(fadeOnPauseValue); });
-   }
-  });
-  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.ytmlsFadeOnPause) { fadeOnPauseValue = changes.ytmlsFadeOnPause.newValue; send(fadeOnPauseValue); } });
- } catch (_) {}
-}
-
-// Feature: sleep-timer.js
-// ---------- Sleep timer (その他 → ツール → スリープタイマー) ----------
-// Stops playback after a number of minutes, or when the song playing ends. It lasts for this page
-// only (nothing is saved): reloading the page ends it.
-const SLEEP_TIMER_MINUTES = [15, 30, 45, 60, 90];
-let sleepTimer = null; // {mode: 'minutes', endsAt} | {mode: 'track'}
-let sleepTimerInterval = 0;
-let sleepTimerFadeOn = true; // 止めるときに音を小さく (fade-pause.js keeps it current)
-
-function sleepTimerRemainingText() {
- if (!sleepTimer) return '';
- if (sleepTimer.mode === 'track') return 'この曲の終わりまで';
- const seconds = Math.max(0, Math.ceil((sleepTimer.endsAt - Date.now()) / 1000));
- if (seconds >= 60) return `残り ${Math.ceil(seconds / 60)}分`;
- return `残り ${seconds}秒`;
-}
-function setSleepTimer(next) {
- sleepTimer = next;
- clearInterval(sleepTimerInterval); sleepTimerInterval = 0;
- // Four times a second: close enough to a song's end (YouTube Music moves on by itself at the end).
- if (sleepTimer) sleepTimerInterval = setInterval(checkSleepTimer, 250);
- updateSleepTimerControls();
-}
-function sleepTimerFire() {
- setSleepTimer(null);
- const media = getVideoElement();
- if (media && !media.paused) {
-  // Through the player, which lets the sound fade out first (player-bridge.js); the media element
-  // directly if that has not stopped it a little later.
-  const id = getAuthoritativeVideoId();
-  if (id) requestPlayerToggle(id, 'long');
-  // Only when the player did not stop it and nobody started it again meanwhile (a press of play
-  // after the timer fired, or the next song, is left alone).
-  let resumed = false;
-  const noteResume = () => { resumed = true; };
-  if (id && typeof media.addEventListener === 'function') media.addEventListener('pause', () => media.addEventListener('play', noteResume, {once: true}), {once: true});
-  setTimeout(() => {
-   const still = getVideoElement();
-   if (resumed || still !== media || String(getAuthoritativeVideoId() || '') !== String(id || '')) return;
-   if (!still.paused) { try { still.pause(); } catch (_) {} }
-  }, id ? 2000 : 0);
- }
- if (typeof showSleepTimerNotice === 'function') showSleepTimerNotice('スリープタイマーで再生を止めました');
-}
-function checkSleepTimer() {
- if (!sleepTimer) return;
- if (sleepTimer.mode === 'minutes') {
-  if (Date.now() >= sleepTimer.endsAt) sleepTimerFire();
- } else {
-  const media = getVideoElement();
-  const time = getAuthoritativePlaybackTime(media), duration = getAuthoritativeDuration(media);
-  // Early enough for the fade-out (about a second, player-bridge.js) to end before the song does:
-  // later, YouTube Music started the next song during the fade and it was heard for a moment.
-  const lead = sleepTimerFadeOn ? 1.6 : 0.45;
-  // (A very short song: its last moment, whatever the lead.)
-  const near = duration > lead + 1 ? duration - lead : duration - Math.min(0.3, duration / 3);
-  if (media && !media.paused && Number.isFinite(time) && Number.isFinite(duration) && duration > 0 && time >= near) sleepTimerFire();
- }
- updateSleepTimerControls();
-}
-function showSleepTimerNotice(text) {
- if (!panelEl) return;
- let note = panelEl.querySelector('#ytmls-sleep-notice');
- if (!note) { note = document.createElement('div'); note.id = 'ytmls-sleep-notice'; note.setAttribute('role', 'status'); panelEl.prepend(note); }
- note.textContent = text; note.hidden = false;
- clearTimeout(note.hideTimer);
- note.hideTimer = setTimeout(() => { note.hidden = true; }, 6000);
-}
-function updateSleepTimerControls() {
- const button = lyricsToolsEl?.querySelector('#ytmls-sleep-timer');
- if (button) {
-  const label = sleepTimer ? `スリープタイマー（${sleepTimerRemainingText()}）` : 'スリープタイマー';
-  setTextIfChanged(button, label);
-  setAttrIfChanged(button, 'aria-pressed', String(Boolean(sleepTimer)));
- }
- if (lyricsToolsPaneMode === 'sleep') {
-  const status = lyricsToolsPaneEl?.querySelector('.ytmls-sleep-status');
-  setTextIfChanged(status, sleepTimer ? `再生を止めるまで：${sleepTimerRemainingText()}` : 'タイマーは止まっています。');
-  for (const b of lyricsToolsPaneEl.querySelectorAll('[data-sleep]')) {
-   const on = Boolean(sleepTimer) && (b.dataset.sleep === 'track' ? sleepTimer.mode === 'track' : sleepTimer.mode === 'minutes' && Number(b.dataset.sleep) === sleepTimer.minutes);
-   setAttrIfChanged(b, 'aria-pressed', String(on));
-  }
-  const stop = lyricsToolsPaneEl?.querySelector('.ytmls-sleep-stop');
-  if (stop) stop.disabled = !sleepTimer;
- }
-}
-function openSleepTimerPane() {
- if (!lyricsToolsPaneEl) return;
- closeLyricsToolsPane();
- lyricsToolsPaneMode = 'sleep';
- const pane = lyricsToolsPaneEl; pane.hidden = false;
- const heading = document.createElement('div'); heading.className = 'ytmls-tools-heading'; heading.textContent = 'スリープタイマー';
- const status = document.createElement('p'); status.className = 'ytmls-sleep-status'; status.setAttribute('role', 'status');
- const choices = document.createElement('div'); choices.className = 'ytmls-sleep-choices';
- const choose = (button, next) => button.addEventListener('click', () => setSleepTimer(next()));
- for (const minutes of SLEEP_TIMER_MINUTES) {
-  const b = practiceButton(choices, `${minutes}分`, () => {}); b.dataset.sleep = String(minutes);
-  choose(b, () => ({mode: 'minutes', minutes, endsAt: Date.now() + minutes * 60000}));
- }
- const track = practiceButton(choices, 'この曲が終わったら', () => {}); track.dataset.sleep = 'track';
- choose(track, () => ({mode: 'track'}));
- const actions = document.createElement('div'); actions.className = 'ytmls-reading-actions';
- const stop = practiceButton(actions, 'タイマーを止める', () => setSleepTimer(null)); stop.classList.add('ytmls-sleep-stop');
- const close = practiceButton(actions, '閉じる', closeLyricsToolsPane); close.classList.add('ytmls-tools-close');
- const note = document.createElement('p'); note.className = 'ytmls-sleep-note'; note.textContent = 'ページを再読み込みすると、タイマーは止まります。';
- pane.append(heading, status, choices, note, actions);
- updateSleepTimerControls();
-}
-function ensureSleepTimerControl() {
- const group = lyricsToolsEl?.querySelector('#ytmls-storage-menu');
- if (!group || group.querySelector('#ytmls-sleep-timer')) return;
- const button = practiceButton(group, 'スリープタイマー', () => {
-  const more = lyricsToolsEl.querySelector('#ytmls-more'); if (more) closeMoreMenu(more);
-  openSleepTimerPane();
- });
- button.id = 'ytmls-sleep-timer'; button.dataset.icon = 'moon';
- group.prepend(button); // the first of the ツール
- updateSleepTimerControls();
-}
-
-// Feature: line-loop.js
-// ---------- Line repeat (その他 → 再生・同期 → 今の行をくり返す) ----------
-// Plays the current lyrics line again and again, for practice or catching a word. 「次の行まで
-// 広げる」 adds the following lines one at a time (an A-B repeat over whole lines). Seeking
-// somewhere else, a new song or new lyrics end it. Times are the lyrics' own (the song's timing
-// offset is taken into account when seeking, as a click on a line does).
-let lineLoop = null; // {videoId, lines, from, to, seekAt}
-let lineLoopTimer = 0;
-
-function lineLoopBounds(loop = lineLoop) {
- if (!loop) return null;
- const media = getVideoElement(), duration = getAuthoritativeDuration(media);
- const startLyrics = loop.lines[loop.from]?.time;
- if (!Number.isFinite(startLyrics)) return null;
- // The end: where the next line after the range begins, else the song's end.
- let endLyrics = null;
- for (let i = loop.to + 1; i < loop.lines.length; i++) if (Number.isFinite(loop.lines[i]?.time) && loop.lines[i].time > startLyrics) { endLyrics = loop.lines[i].time; break; }
- const start = playbackTimeForLyricsTime(startLyrics, duration);
- let end = endLyrics == null ? (Number.isFinite(duration) ? duration - 0.25 : NaN) : playbackTimeForLyricsTime(endLyrics, duration);
- if (!Number.isFinite(end) || end <= start + 0.3) end = start + 0.3;
- return {start, end};
-}
-function lineLoopValid() {
- return Boolean(lineLoop && lineLoop.lines === STATE.lines && lineLoop.videoId === String(getAuthoritativeVideoId() || '') && STATE.enabled);
-}
-// index: a line to repeat (a line's quick action), else the line being sung. With an index the
-// caller seeks there first; seekAt keeps checkLineLoop from ending it before that seek lands.
-function startLineLoop(index = STATE.currentIndex) {
- const fromAction = arguments.length > 0;
- const id = String(getAuthoritativeVideoId() || '');
- // The lines on screen must be this song's (just after a song change they can still be the last one's).
- if (STATE.displayedVideoId && String(STATE.displayedVideoId) !== id) return false;
- if (!id || !STATE.hasSync || index < 0 || !Number.isFinite(STATE.lines[index]?.time)) return false;
- // seekAt: when the last seek was asked for (the checks wait 450ms after it). Started from a line
- // action, that seek is the caller's, made now.
- lineLoop = {videoId: id, lines: STATE.lines, from: index, to: index, seekAt: fromAction ? performance.now() : 0};
- clearInterval(lineLoopTimer);
- lineLoopTimer = setInterval(checkLineLoop, 100);
- updateLineLoopUi();
- return true;
-}
-function extendLineLoop() {
- if (!lineLoopValid()) return;
- let next = lineLoop.to + 1;
- while (next < lineLoop.lines.length && !Number.isFinite(lineLoop.lines[next]?.time)) next++;
- if (next >= lineLoop.lines.length) return;
- lineLoop.to = next;
- updateLineLoopUi();
-}
-function stopLineLoop() {
- lineLoop = null;
- clearInterval(lineLoopTimer); lineLoopTimer = 0;
- updateLineLoopUi();
-}
-function checkLineLoop() {
- if (!lineLoopValid()) { stopLineLoop(); return; }
- const media = getVideoElement();
- if (!media || media.paused) return;
- // Just after our own seek the clock can still read the old place.
- if (performance.now() - lineLoop.seekAt < 450) return;
- const bounds = lineLoopBounds(), time = getAuthoritativePlaybackTime(media);
- if (!bounds || !Number.isFinite(time)) return;
- // Moved away by hand (a seek before the range or well past it): the repeat ends.
- if (time < bounds.start - 1.5 || time > bounds.end + 2) { stopLineLoop(); return; }
- if (time >= bounds.end - 0.06) {
-  lineLoop.seekAt = performance.now();
-  requestPlayerSeek(lineLoop.videoId, bounds.start);
- }
-}
-function updateLineLoopUi() {
- const active = lineLoopValid();
- // The repeated lines: marked in the lyrics panel and in the fullscreen lyrics.
- const lists = [listEl, typeof practiceFullscreen !== 'undefined' ? practiceFullscreen?.querySelector('.ytmls-full-list') : null].filter(Boolean);
- for (const list of lists) {
-  const rows = list.children;
-  for (let i = 0; i < rows.length; i++) rows[i].classList.toggle('ytmls-loop-line', active && i >= lineLoop.from && i <= lineLoop.to);
- }
- const group = lyricsToolsEl?.querySelector('#ytmls-playback-menu');
- const toggle = group?.querySelector('#ytmls-line-loop'), extend = group?.querySelector('#ytmls-line-loop-extend');
- if (toggle) {
-  const lines = active ? lineLoop.to - lineLoop.from + 1 : 0;
-  setTextIfChanged(toggle, active ? `くり返しを止める（${lines}行）` : '今の行をくり返す');
-  setAttrIfChanged(toggle, 'aria-pressed', String(active));
-  setPropIfChanged(toggle, 'disabled', !active && !(STATE.hasSync && STATE.trackingEnabled && STATE.currentIndex >= 0));
- }
- if (extend) {
-  extend.hidden = !active; // (liquid-glass.css makes [hidden] win over the menu rows' display)
-  setPropIfChanged(extend, 'disabled', !active || lineLoop.to >= lineLoop.lines.length - 1);
- }
-}
-function ensureLineLoopControl() {
- const group = lyricsToolsEl?.querySelector('#ytmls-playback-menu');
- if (!group) return;
- if (!group.querySelector('#ytmls-line-loop')) {
-  const toggle = practiceButton(group, '今の行をくり返す', () => { if (lineLoopValid()) stopLineLoop(); else startLineLoop(); });
-  toggle.id = 'ytmls-line-loop'; toggle.dataset.icon = 'repeat';
-  toggle.setAttribute('aria-description', '歌っている行を何度も再生します。ほかの場所へ移動すると止まります');
-  const extend = practiceButton(group, '次の行まで広げる', extendLineLoop);
-  extend.id = 'ytmls-line-loop-extend'; extend.dataset.icon = 'plus'; extend.hidden = true;
- }
- if (lineLoop && !lineLoopValid()) stopLineLoop();
- else updateLineLoopUi();
-}
-
-// Feature: queue-drag.js
-  // ---------- 次のコンテンツ: a held row lifts and follows the pointer ----------
-  // YouTube Music reorders the queue itself; this only shows it. The real row is never moved: an
-  // earlier version moved it under the pointer, and YouTube Music then found that same row under the
-  // pointer at the drop and put it back where it was. Now, dragging a row's handle (the ≡ left of the
-  // artwork) leaves the real row in place, faded, and a copy of it (artwork, title, artist: a picture
-  // that takes no clicks) lifts and follows the pointer, with a line where it will go.
-  // - Nothing lifts until the pointer has moved 6px (14px for touch): a plain click shows nothing.
-  // - The copy eases toward the pointer each frame (about 45ms), so the coarse steps of the
-  //   browser's dragover events do not show.
-  // - Rows are measured once, then again only when the list scrolls or YouTube Music reorders it
-  //   (MutationObserver); a reorder slides the other rows once (FLIP), not on every frame.
-  // - Each drag has an id: clean-up left over from the last drag never touches a new one.
-  const QUEUE_ROW = 'ytmusic-player-queue-item';
-  const QUEUE_HANDLE = ':is([id*="drag" i], [class*="drag" i])';
-  let queueDrag = null;
-  let queuePending = null;
-  let queueDragSerial = 0;
-  let queueDragBound = false;
-  let queueOrderObserver = null;
-  const queueSlideAnimations = new WeakMap();
-
-  function queueHandleRow(target) {
-    if (!(target instanceof Element)) return null;
-    const row = target.closest(QUEUE_ROW);
-    if (!row) return null;
-    const handle = target.closest(`.ytmls-queue-handle, ${QUEUE_HANDLE}`);
-    return handle && row.contains(handle) && handle !== row ? row : null;
-  }
-
-  // The ≡ handle is found by where it is, not by its name (YouTube Music's names for it are not
-  // known): an icon left of the artwork. Its outermost box inside the row that does not hold the
-  // artwork gets .ytmls-queue-handle, and style.css lays that over the row's left edge, unseen, so
-  // the artwork no longer moves when it appears. Checked when the pointer comes over a row (the
-  // handle shows only on hover); done once per row.
-  let queueHandleName = 'not found yet';
-  function markQueueHandle(row) {
-    if (!row || row.querySelector('.ytmls-queue-handle')) return;
-    const art = row.querySelector('img');
-    const artLeft = art?.getBoundingClientRect().left;
-    if (!Number.isFinite(artLeft) || !artLeft) return;
-    for (const icon of row.querySelectorAll(`yt-icon, tp-yt-iron-icon, iron-icon, svg, ${QUEUE_HANDLE}`)) {
-      if (art && icon.contains(art)) continue;
-      const r = icon.getBoundingClientRect();
-      if (!r.width || !r.height || r.right > artLeft + 2) continue;
-      let box = icon;
-      while (box.parentElement && box.parentElement !== row && !box.parentElement.contains(art)) box = box.parentElement;
-      box.classList.add('ytmls-queue-handle');
-      queueHandleName = `${box.localName}${box.id ? `#${box.id}` : ''}${typeof box.className === 'string' && box.className.trim() ? `.${box.className.trim().split(/\s+/).filter(c => c !== 'ytmls-queue-handle').slice(0, 3).join('.')}` : ''}`;
-      return;
-    }
-  }
-  function queueDragDiagnostics() {
-    return `handle ${queueHandleName}`;
-  }
-
-  function queueRowText(row, selectors) {
-    for (const selector of selectors) {
-      const text = row.querySelector(selector)?.textContent?.trim();
-      if (text) return text;
-    }
-    return '';
-  }
-
-  // The lifted copy: built from the row's artwork and texts (a deep clone of YouTube Music's own
-  // elements could start them up a second time).
-  function buildQueueGhost(row) {
-    const rect = row.getBoundingClientRect();
-    const ghost = document.createElement('div');
-    ghost.className = 'ytmls-queue-ghost';
-    ghost.setAttribute('aria-hidden', 'true');
-    ghost.style.left = `${rect.left}px`;
-    ghost.style.top = `${rect.top}px`;
-    ghost.style.width = `${rect.width}px`;
-    ghost.style.height = `${rect.height}px`;
-    const img = row.querySelector('img');
-    const art = document.createElement('span');
-    art.className = 'ytmls-queue-ghost-art';
-    const src = img?.currentSrc || img?.src || '';
-    if (/^https:/i.test(src)) art.style.backgroundImage = `url("${src.replace(/["\\]/g, '')}")`;
-    const text = document.createElement('span');
-    text.className = 'ytmls-queue-ghost-text';
-    const title = document.createElement('span');
-    title.className = 'ytmls-queue-ghost-title';
-    title.textContent = queueRowText(row, ['.song-title', '.title', 'yt-formatted-string']);
-    const byline = document.createElement('span');
-    byline.className = 'ytmls-queue-ghost-byline';
-    byline.textContent = queueRowText(row, ['.byline', '.subtitle', '.secondary-flex-columns']);
-    text.append(title, byline);
-    ghost.append(art, text);
-    document.body.append(ghost);
-    return { ghost, rect };
-  }
-
-  function measureQueueRows(drag) {
-    const list = drag.row.parentElement;
-    if (!list) { drag.rowsCache = []; return; }
-    drag.rowsCache = [...list.children]
-      .filter(el => el.localName === QUEUE_ROW && el.offsetParent !== null)
-      .map(el => { const r = el.getBoundingClientRect(); return { el, top: r.top, bottom: r.bottom, left: r.left, width: r.width }; });
-    drag.listScrollTop = list.scrollTop;
-  }
-
-  // The other rows slide from where they were into their new slot, once per reorder.
-  function flipQueueNeighbours(drag, beforeTops) {
-    for (const { el, top } of drag.rowsCache) {
-      if (el === drag.row) continue;
-      const was = beforeTops.get(el);
-      if (was === undefined) continue;
-      const shift = was - top;
-      if (!shift || Math.abs(shift) > 400 || typeof el.animate !== 'function') continue;
-      try {
-        // Never stack them; only this file's own slide is cancelled, never an animation of YouTube Music's.
-        queueSlideAnimations.get(el)?.cancel();
-        queueSlideAnimations.set(el, el.animate([{ translate: `0 ${shift}px` }, { translate: '0 0' }], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' }));
-      } catch (_) {}
-    }
-  }
-
-  function onQueueOrderChanged() {
-    const drag = queueDrag;
-    if (!drag) return;
-    const before = new Map((drag.rowsCache || []).map(r => [r.el, r.top]));
-    measureQueueRows(drag);
-    flipQueueNeighbours(drag, before);
-    drag.shownY = NaN; // the line is placed again on the next frame
-  }
-
-  function startQueueDrag(row, y) {
-    if (queueDrag) endQueueDrag(true);
-    const { ghost, rect } = buildQueueGhost(row);
-    const line = document.createElement('div');
-    line.className = 'ytmls-queue-drop-line';
-    line.hidden = true;
-    document.body.append(line);
-    const id = ++queueDragSerial;
-    queueDrag = { id, row, ghost, line, startY: y, targetY: y, ghostY: y, top: rect.top, frame: 0, lastFrame: 0, shownY: NaN, rowsCache: [], listScrollTop: 0, dropTop: null };
-    measureQueueRows(queueDrag);
-    queueDrag.startIndex = row.parentElement ? [...row.parentElement.children].indexOf(row) : -1;
-    if (typeof MutationObserver === 'function' && row.parentElement) {
-      queueOrderObserver = queueOrderObserver || new MutationObserver(onQueueOrderChanged);
-      queueOrderObserver.observe(row.parentElement, { childList: true });
-    }
-    row.classList.add('ytmls-queue-held');
-    requestAnimationFrame(() => { if (queueDrag?.id === id) ghost.classList.add('is-lifted'); });
-    queueDrag.frame = requestAnimationFrame(queueDragFrame);
-  }
-
-  function queueDragFrame(now) {
-    const drag = queueDrag;
-    if (!drag) return;
-    if (!drag.row.isConnected) { endQueueDrag(true); return; }
-    const list = drag.row.parentElement;
-    // Measured again when the list scrolled: its own scrollTop, or any scroll on the page (the real
-    // scroller may be an ancestor, for example when the list scrolls itself at an edge during a drag).
-    if (drag.scrolled || (list && list.scrollTop !== drag.listScrollTop)) { drag.scrolled = false; measureQueueRows(drag); drag.shownY = NaN; }
-    const dt = Math.min(50, now - (drag.lastFrame || now));
-    drag.lastFrame = now;
-    // Eases toward the pointer in about 45ms: at 60 frames a second, a third of the way each frame.
-    const k = 1 - Math.exp(-dt / 45);
-    drag.ghostY += (drag.targetY - drag.ghostY) * k;
-    if (Math.abs(drag.targetY - drag.ghostY) < 0.5) drag.ghostY = drag.targetY;
-    const y = Math.round(drag.ghostY);
-    if (y !== drag.shownY) {
-      drag.shownY = y;
-      drag.ghost.style.transform = `translate3d(0, ${y - drag.startY}px, 0)`;
-      placeQueueDropLine(drag);
-    }
-    drag.frame = requestAnimationFrame(queueDragFrame);
-  }
-
-  // A thin line in the gap the pointer is nearest to: where the row will go. Uses the measured rows
-  // only (no reading of the page here).
-  function placeQueueDropLine(drag) {
-    const rows = drag.rowsCache || [];
-    const own = rows.find(r => r.el === drag.row);
-    if (!own) { drag.line.hidden = true; drag.dropTop = null; return; }
-    let gapY = null, gapIndex = rows.length;
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i];
-      if (drag.targetY < (r.top + r.bottom) / 2) { gapY = r.top; gapIndex = i; break; }
-      gapY = r.bottom;
-    }
-    const ownIndex = rows.indexOf(own);
-    // Next to its own place the row would not move: no line.
-    if (gapY === null || gapIndex === ownIndex || gapIndex === ownIndex + 1) { drag.line.hidden = true; drag.dropTop = null; return; }
-    // Where the copy lands on release: the slot the row will take (just above the line when it goes
-    // down the list, just below it when it goes up).
-    drag.dropTop = gapIndex > ownIndex ? gapY - (own.bottom - own.top) : gapY;
-    drag.line.hidden = false;
-    drag.line.style.left = `${own.left + 8}px`;
-    drag.line.style.width = `${Math.max(0, own.width - 16)}px`;
-    drag.line.style.top = `${Math.round(gapY - 1)}px`;
-  }
-
-  function moveQueueDrag(y) {
-    if (!queueDrag || !Number.isFinite(y) || y <= 0) return;
-    queueDrag.targetY = y;
-  }
-
-  // Let go: land, signal, fade, in that order. The copy reaches the row's new place still solid and
-  // settles a little (scale 1.02 → 1 → .98, like being set down), and only then does the real row
-  // come back. When the row really moved, it flashes once and the line pulses away; when it went back
-  // to where it was, nothing flashes, so a drop that did nothing looks different from one that worked.
-  function endQueueDrag(now = false) {
-    queuePending = null;
-    if (!queueDrag) return;
-    const drag = queueDrag;
-    queueDrag = null;
-    cancelAnimationFrame(drag.frame);
-    queueOrderObserver?.disconnect();
-    const { row, ghost, line, top } = drag;
-    const cleanUp = () => { line.remove(); ghost.remove(); };
-    if (now || !row.isConnected) { cleanUp(); row.classList.remove('ytmls-queue-held'); return; }
-    // The copy lands where the person put it: the slot at the line, or its own place when there was
-    // no line. The real row's position is not read here: right after the drop YouTube Music may not
-    // have moved it yet (or it carries YouTube Music's own animation), and the copy then flew back
-    // to the top of the list.
-    const to = `translate3d(0, ${Math.round((drag.dropTop ?? top) - top)}px, 0)`;
-    let land = null;
-    try {
-      land = ghost.animate([
-        { transform: ghost.style.transform || 'none', scale: '1.02', opacity: 1 },
-        { transform: to, scale: '1', opacity: 1, offset: 0.85 },
-        { transform: to, scale: '0.98', opacity: 1 },
-      ], { duration: 140, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'forwards' });
-    } catch (_) {}
-    const fadeOut = (el, keyframes, duration) => {
-      let anim = null;
-      try { anim = el.animate(keyframes, { duration, easing: 'ease-out', fill: 'forwards' }); } catch (_) {}
-      if (anim?.finished) anim.finished.then(() => el.remove(), () => el.remove()); else el.remove();
-    };
-    const finish = () => {
-      // Grabbed again in the meantime: the new drag owns the row.
-      const mine = drag.id === queueDragSerial && !queueDrag;
-      if (mine) row.classList.remove('ytmls-queue-held');
-      // Read once the landing is over: YouTube Music has moved the row by then.
-      const moved = !!row.parentElement && [...row.parentElement.children].indexOf(row) !== drag.startIndex;
-      if (moved && !line.hidden) {
-        fadeOut(line, [{ opacity: 1, transform: 'scaleY(1)' }, { opacity: 0, transform: 'scaleY(2.5)' }], 180);
-      } else line.remove();
-      if (moved && mine) {
-        row.classList.remove('ytmls-queue-landed');
-        void row.offsetWidth; // restart the flash if it is still running
-        row.classList.add('ytmls-queue-landed');
-        setTimeout(() => row.classList.remove('ytmls-queue-landed'), 380);
-      }
-      fadeOut(ghost, [{ opacity: 1 }, { opacity: 0 }], 90);
-    };
-    if (land?.finished) land.finished.then(finish, finish); else setTimeout(finish, 160);
-  }
-
-  // An empty picture for the browser's own drag: the lifted copy is the picture.
-  let queueEmptyDragImage = null;
-  function emptyDragImage() {
-    if (!queueEmptyDragImage) {
-      queueEmptyDragImage = document.createElement('canvas');
-      queueEmptyDragImage.width = queueEmptyDragImage.height = 1;
-    }
-    return queueEmptyDragImage;
-  }
-
-  function bindQueueDrag() {
-    if (queueDragBound) return;
-    queueDragBound = true;
-    document.addEventListener('pointerover', event => {
-      const row = event.target instanceof Element ? event.target.closest(QUEUE_ROW) : null;
-      if (row && !row.querySelector('.ytmls-queue-handle')) markQueueHandle(row);
-    }, true);
-    document.addEventListener('pointerdown', event => {
-      if (!event.isTrusted || event.button !== 0) return;
-      const row = queueHandleRow(event.target);
-      queuePending = row ? { row, startX: event.clientX, startY: event.clientY, touch: event.pointerType === 'touch' } : null;
-    }, true);
-    document.addEventListener('pointermove', event => {
-      if (queueDrag) { moveQueueDrag(event.clientY); return; }
-      const pending = queuePending;
-      if (!pending) return;
-      // The button must still be down (a touch that became a scroll leaves no press behind).
-      if (!pending.touch && !(event.buttons & 1)) { queuePending = null; return; }
-      // Touch needs more: a scroll that starts on the handle should not lift the row for a moment.
-      const threshold = pending.touch ? 14 : 6;
-      if (Math.hypot(event.clientX - pending.startX, event.clientY - pending.startY) < threshold) return;
-      queuePending = null;
-      startQueueDrag(pending.row, pending.startY);
-      moveQueueDrag(event.clientY);
-    }, true);
-    // The browser's own drag starts only past its own threshold: lift at once.
-    document.addEventListener('dragstart', event => {
-      if (!event.isTrusted) return;
-      const pending = queuePending;
-      // Only a drag from the handle (or the row itself, as YouTube Music makes it draggable): dragging
-      // the artwork or selected text out of a row keeps the browser's own drag picture.
-      const row = queueDrag?.row || pending?.row || queueHandleRow(event.target) ||
-        (event.target instanceof Element && event.target.localName === QUEUE_ROW ? event.target : null);
-      if (!row) return;
-      if (!queueDrag) {
-        queuePending = null;
-        startQueueDrag(row, pending?.row === row ? pending.startY : event.clientY);
-        moveQueueDrag(event.clientY);
-      }
-      queueDrag.native = true;
-      try { event.dataTransfer?.setDragImage(emptyDragImage(), 0, 0); } catch (_) {}
-    }, true);
-    document.addEventListener('drag', event => { if (queueDrag) moveQueueDrag(event.clientY); }, true);
-    document.addEventListener('dragover', event => { if (queueDrag) moveQueueDrag(event.clientY); }, true);
-    for (const type of ['pointerup', 'dragend', 'drop']) document.addEventListener(type, () => endQueueDrag(), true);
-    // pointercancel ends it only when no native drag follows: the browser sends it when the press
-    // becomes its own drag (which ends with dragend), and also when a touch turns into a scroll.
-    document.addEventListener('pointercancel', () => {
-      queuePending = null;
-      const drag = queueDrag;
-      setTimeout(() => {
-        if (drag ? (queueDrag === drag && !drag.native) : !queueDrag) endQueueDrag(true);
-      }, 120);
-    }, true);
-    window.addEventListener('blur', () => endQueueDrag(true));
-    document.addEventListener('scroll', () => { if (queueDrag) queueDrag.scrolled = true; }, { capture: true, passive: true });
-  }
-
-// Feature: lyrics-finder.js
-// ---------- Find a song by its words (その他 → ツール → 歌詞から曲を探す) ----------
-// Searches the lyrics this browser already has: songs shown before (the lyrics cache, about the
-// last 150), pinned lyrics and lyrics added by hand. Nothing is sent anywhere. A result plays that
-// song (through YouTube Music's own navigation, player-bridge.js 'play-video').
-const LYRICS_FINDER_MAX_RESULTS = 30;
-
-// Folded for comparing: full-width/half-width, case, katakana → hiragana, no spaces or marks.
-function lyricsFinderFold(text) {
- return String(text || '').normalize('NFKC').toLowerCase()
-  .replace(/[ァ-ヶ]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60))
-  .replace(/[\s\p{P}\p{S}]/gu, '');
-}
-function lyricsFinderLineText(line) {
- if (!line) return '';
- if (typeof line.text === 'string' && line.text) return line.text;
- return Array.isArray(line.words) ? line.words.map(word => word.text || '').join('') : '';
-}
-// Every song with lyrics here: {videoId, title, artist, lines: [text]}, one per song.
-function lyricsFinderSongs() {
- const songs = new Map();
- const known = id => (typeof practiceData === 'object' && practiceData?.[id]) || {};
- const add = (videoId, title, artist, lines, rank) => {
-  const id = String(videoId || '');
-  if (!/^[\w-]{6,20}$/.test(id) || !lines.length) return;
-  const old = songs.get(id);
-  if (old && old.rank >= rank) { if (!old.title && title) { old.title = title; old.artist = artist; } return; }
-  songs.set(id, {videoId: id, title: title || old?.title || known(id).title || '', artist: artist || old?.artist || known(id).artist || '', lines, rank});
- };
- for (const [key, entry] of STATE.lyricsCache || []) {
-  const id = String(key).split('::')[2];
-  if (!id || id === 'no-video-id' || !Array.isArray(entry?.lines)) continue;
-  add(id, entry.title || '', entry.artist || '', entry.lines.map(lyricsFinderLineText).filter(Boolean), 1);
- }
- for (const [id, entry] of Object.entries(STATE.pinnedLyrics || {})) {
-  if (Array.isArray(entry?.result?.lines)) add(id, entry.title, entry.artist, entry.result.lines.map(lyricsFinderLineText).filter(Boolean), 2);
- }
- for (const [id, entry] of Object.entries(STATE.localLyrics || {})) {
-  if (typeof entry?.rawLrc !== 'string') continue;
-  const lines = entry.rawLrc.split('\n').map(line => line.replace(/\[[^\]]*\]/g, '').replace(/<[^>]*>/g, '').trim()).filter(Boolean);
-  add(id, entry.title, entry.artist, lines, 3);
- }
- return [...songs.values()];
-}
-// The readings (kana) of each song's lines, so 「きみをまって」 finds 「君を待って」. Made once per
-// song with the furigana dictionary, the whole song in one request.
-const lyricsFinderReadings = new Map(); // videoId → [reading per line]
-async function lyricsFinderPrepareReadings(songs, onProgress = () => {}) {
- let tokenizer;
- try { tokenizer = await getJapaneseReadingTokenizer(); } catch (_) { return; }
- let done = 0;
- for (const song of songs) {
-  if (lyricsFinderReadings.has(song.videoId) || !song.lines.some(text => /\p{Script=Han}/u.test(text))) { done++; continue; }
-  const text = song.lines.join('\n').slice(0, 3900);
-  try {
-   const tokens = await tokenizer.tokenize(text);
-   const reading = tokens.map(token => /\p{Script=Han}/u.test(token.surface_form || '') && token.reading && token.reading !== '*' ? token.reading : (token.surface_form || '')).join('');
-   lyricsFinderReadings.set(song.videoId, reading.split('\n').map(lyricsFinderFold));
-  } catch (_) { lyricsFinderReadings.set(song.videoId, []); }
-  if (++done % 10 === 0) onProgress(done);
- }
-}
-// Songs whose lyrics hold the words (or, after those, whose name does), best first.
-function findSongsByLyrics(query, songs = lyricsFinderSongs()) {
- const needle = lyricsFinderFold(query);
- if (needle.length < 2) return [];
- const found = [];
- for (const song of songs) {
-  const readings = lyricsFinderReadings.get(song.videoId) || [];
-  const line = song.lines.find((text, i) => lyricsFinderFold(text).includes(needle) || (readings[i] || '').includes(needle));
-  if (line) { found.push({...song, line, score: 2}); continue; }
-  if (lyricsFinderFold(`${song.title}${song.artist}`).includes(needle)) found.push({...song, line: song.lines[0] || '', score: 1});
- }
- return found.sort((a, b) => b.score - a.score).slice(0, LYRICS_FINDER_MAX_RESULTS);
-}
-function playSongFromFinder(videoId) {
- const id = String(videoId || '');
- if (!/^[\w-]{6,20}$/.test(id)) return;
- const watch = () => location.assign(`/watch?v=${encodeURIComponent(id)}`);
- // Playing it (or at least on its page) by now: YouTube Music took the move.
- const arrived = () => String(getAuthoritativeVideoId() || '') === id || new URLSearchParams(location.search).get('v') === id;
- let answered = false;
- const stop = typeof ytmlsBridge !== 'undefined' ? ytmlsBridge.listen(message => {
-  if (message?.type !== 'play-video-result' || message.payload?.videoId !== id) return;
-  answered = true; stop?.();
-  if (!message.payload.ok) { watch(); return; }
-  // Sent, but YouTube Music may have ignored it: then open the song's page after all.
-  setTimeout(() => { if (!arrived()) watch(); }, 4000);
- }) : null;
- if (stop) sendToPlayerBridge({type: 'play-video', payload: {videoId: id}});
- setTimeout(() => { if (!answered) { stop?.(); if (!arrived()) watch(); } }, stop ? 1500 : 0);
-}
-function openLyricsFinderPane() {
- if (!lyricsToolsPaneEl) return;
- closeLyricsToolsPane();
- lyricsToolsPaneMode = 'finder';
- const pane = lyricsToolsPaneEl; pane.hidden = false;
- const heading = document.createElement('div'); heading.className = 'ytmls-tools-heading'; heading.textContent = '歌詞から曲を探す';
- const form = document.createElement('form'); form.className = 'ytmls-finder-form';
- const input = document.createElement('input'); input.type = 'text'; input.enterKeyHint = 'search'; input.placeholder = '覚えている歌詞の一部'; input.setAttribute('aria-label', '覚えている歌詞の一部'); input.maxLength = 200;
- form.append(input);
- const status = document.createElement('p'); status.className = 'ytmls-finder-status'; status.setAttribute('role', 'status');
- const results = document.createElement('div'); results.className = 'ytmls-finder-results';
- const actions = document.createElement('div'); actions.className = 'ytmls-reading-actions';
- const close = practiceButton(actions, '閉じる', closeLyricsToolsPane); close.classList.add('ytmls-tools-close');
- pane.append(heading, form, status, results, actions);
- const songs = lyricsFinderSongs();
- const idle = `これまでに表示・保存した ${songs.length} 曲の歌詞から探します（このパソコンの中だけで探します）。`;
- status.textContent = idle;
- const render = () => {
-  const query = input.value.trim();
-  results.replaceChildren();
-  if (lyricsFinderFold(query).length < 2) { status.textContent = idle; return; }
-  const found = findSongsByLyrics(query, songs);
-  status.textContent = found.length ? `${found.length} 曲見つかりました` : '見つかりませんでした。別の言葉でお試しください。';
-  for (const song of found) {
-   const item = document.createElement('button'); item.type = 'button'; item.className = 'ytmls-finder-item';
-   const name = document.createElement('span'); name.className = 'ytmls-finder-name'; name.textContent = song.title || '（曲名不明）';
-   const who = document.createElement('span'); who.className = 'ytmls-finder-artist'; who.textContent = song.artist || '';
-   const line = document.createElement('span'); line.className = 'ytmls-finder-line'; line.textContent = song.line;
-   item.append(name, who, line);
-   if (song.videoId === String(getAuthoritativeVideoId() || '')) { item.disabled = true; item.setAttribute('aria-description', '再生中の曲'); }
-   item.addEventListener('click', () => { status.textContent = `「${song.title || song.videoId}」を再生します…`; playSongFromFinder(song.videoId); });
-   results.append(item);
-  }
- };
- let timer = 0;
- input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(render, 150); });
- // Readings come in the background; the results are looked at again as they arrive.
- void lyricsFinderPrepareReadings(songs, () => { if (pane.contains(input) && input.value.trim()) render(); })
-  .then(() => { if (pane.contains(input) && input.value.trim()) render(); });
- form.addEventListener('submit', event => { event.preventDefault(); clearTimeout(timer); render(); results.querySelector('.ytmls-finder-item:not(:disabled)')?.focus(); });
- requestAnimationFrame(() => input.focus({preventScroll: true}));
-}
-function ensureLyricsFinderControl() {
- const group = lyricsToolsEl?.querySelector('#ytmls-storage-menu');
- if (!group || group.querySelector('#ytmls-lyrics-finder')) return;
- const button = practiceButton(group, '歌詞から曲を探す', () => {
-  const more = lyricsToolsEl.querySelector('#ytmls-more'); if (more) closeMoreMenu(more);
-  openLyricsFinderPane();
- });
- button.id = 'ytmls-lyrics-finder'; button.dataset.icon = 'quote';
- // After the sleep timer, before the listening history and sharing.
- const before = group.querySelector('#ytmls-listening, #ytmls-share-lyrics');
- if (before) before.before(button);
-}
-
-// Feature: listening-history.js
-// ---------- Listening history (その他 → ツール → 聴いた記録) ----------
-// While a song plays, how long it was heard is counted on this computer only (nothing is sent):
-// chrome.storage.local ytmlsListeningV1 = {songs: {videoId: {t, a, last}}, days: {'YYYY-MM-DD':
-// {videoId: [plays, seconds, lyricPlays]}}}. A song counts as played once 30 seconds (or half of a
-// shorter song) have been heard since it started; lyricPlays counts the plays during which this
-// extension showed its lyrics (older entries have only the first two). Recording can be turned off
-// (ytmlsListeningEnabled).
-const LISTENING_KEY = 'ytmlsListeningV1', LISTENING_ENABLED_KEY = 'ytmlsListeningEnabled';
-const LISTENING_KEEP_DAYS = 400, LISTENING_MAX_SONGS = 3000;
-let listeningEnabled = true;
-let listeningSession = null; // {videoId, heard, counted}
-let listeningPending = {days: {}, songs: {}};
-let listeningLastTick = 0, listeningLastFlush = 0, listeningTimer = 0;
-
-function listeningDay(date = new Date()) {
- return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-function listeningNowPlaying() {
- const media = getVideoElement();
- if (!media || media.paused || media.ended || !STATE.enabled) return null;
- const id = String(getAuthoritativeVideoId() || '');
- if (!/^[\w-]{6,20}$/.test(id)) return null;
- const info = typeof getTrackInfo === 'function' ? getTrackInfo() : null;
- const sameSong = info && String(info.videoId || id) === id;
- return {id, title: String((sameSong && info.title) || '').slice(0, 300), artist: String((sameSong && info.artist) || '').slice(0, 300), duration: getAuthoritativeDuration(media), time: getAuthoritativePlaybackTime(media)};
-}
-function listeningTick() {
- const now = Date.now();
- const step = listeningLastTick ? Math.min(10, (now - listeningLastTick) / 1000) : 0;
- listeningLastTick = now;
- if (!listeningEnabled) return;
- const playing = listeningNowPlaying();
- if (!playing) return;
- // A new play: another song, or the same one started again from its beginning (repeat, played again).
- const startedAgain = listeningSession && listeningSession.videoId === playing.id && Number.isFinite(playing.time) &&
-  Number.isFinite(listeningSession.time) && playing.time < 8 && listeningSession.time > playing.time + 15;
- if (!listeningSession || listeningSession.videoId !== playing.id || startedAgain) listeningSession = {videoId: playing.id, heard: 0, counted: false};
- listeningSession.time = playing.time;
- if (step <= 0) return;
- listeningSession.heard += step;
- const day = (listeningPending.days[listeningDay()] ||= {});
- const entry = (day[playing.id] ||= [0, 0, 0]);
- entry[1] += step;
- // Lyrics shown for this song at some point of this play (the panel, fullscreen or mini player).
- if (STATE.hasLyricsResult && STATE.lines?.length && String(STATE.displayedVideoId || '') === playing.id) listeningSession.lyrics = true;
- const needed = Number.isFinite(playing.duration) && playing.duration > 0 ? Math.min(30, playing.duration / 2) : 30;
- if (!listeningSession.counted && listeningSession.heard >= needed) { listeningSession.counted = true; entry[0] += 1; listeningSession.lyricsCounted = false; noteListeningStarted(); }
- if (listeningSession.counted && listeningSession.lyrics && !listeningSession.lyricsCounted) { listeningSession.lyricsCounted = true; entry[2] = (entry[2] || 0) + 1; }
- if (playing.title) listeningPending.songs[playing.id] = {t: playing.title, a: playing.artist, last: now};
- if (now - listeningLastFlush > 30000) void flushListening();
-}
-// The first time a play is recorded, say so once (where the record is and how to stop it).
-const LISTENING_NOTICE_KEY = 'ytmlsListeningNoticeShown';
-let listeningNoticeChecked = false;
-function noteListeningStarted() {
- if (listeningNoticeChecked) return;
- listeningNoticeChecked = true;
- try {
-  chrome.storage.local.get({[LISTENING_NOTICE_KEY]: false}, data => {
-   if (chrome.runtime.lastError || data?.[LISTENING_NOTICE_KEY]) return;
-   chrome.storage.local.set({[LISTENING_NOTICE_KEY]: true});
-   if (typeof showTranslationNotice === 'function') showTranslationNotice('聴いた曲をこのパソコンの中だけに記録しています（送信しません）。その他 → ツール → 聴いた記録 で見る・止める・消すことができます');
-  });
- } catch (_) {}
-}
-// Adds what was counted here to what is stored (another tab may have written meanwhile).
-// One at a time: two at once could both read the old record, and the second write then lost the
-// first one's counts.
-let listeningFlushChain = Promise.resolve();
-let listeningClearGeneration = 0;
-function flushListening() {
- const run = listeningFlushChain.then(flushListeningNow, flushListeningNow);
- listeningFlushChain = run.catch(() => {});
- return run;
-}
-function flushListeningNow() {
- listeningLastFlush = Date.now();
- const pending = listeningPending;
- if (!Object.keys(pending.days).length && !Object.keys(pending.songs).length) return Promise.resolve();
- listeningPending = {days: {}, songs: {}};
- const generation = listeningClearGeneration;
- return new Promise(resolve => {
-  try {
-   chrome.storage.local.get({[LISTENING_KEY]: {}}, data => {
-    // (Not kept when the record was cleared meanwhile.)
-    if (chrome.runtime.lastError) { if (generation === listeningClearGeneration) mergeListeningBack(pending); resolve(); return; }
-    let stored;
-    try { stored = mergeListening(data[LISTENING_KEY], pending); }
-    catch (_) { if (generation === listeningClearGeneration) mergeListeningBack(pending); resolve(); return; }
-    // Cleared while this was being read: what was read is no longer wanted.
-    if (generation !== listeningClearGeneration) { resolve(); return; }
-    chrome.storage.local.set({[LISTENING_KEY]: stored}, () => { if (chrome.runtime.lastError && generation === listeningClearGeneration) mergeListeningBack(pending); resolve(); });
-   });
-  } catch (_) { if (generation === listeningClearGeneration) mergeListeningBack(pending); resolve(); }
- });
-}
-function mergeListeningBack(pending) {
- // Kept for the next try.
- listeningPending = mergeListening(listeningPending, pending, false);
-}
-function mergeListening(base, add, prune = true) {
- const isMap = value => value && typeof value === 'object' && !Array.isArray(value);
- if (!isMap(base)) base = {};
- const out = {songs: {}, days: {}};
- // Song entries that are not objects are dropped (one could stop every later save for good).
- for (const [id, song] of Object.entries(isMap(base.songs) ? base.songs : {})) if (isMap(song)) out.songs[id] = song;
- for (const [day, songs] of Object.entries(isMap(base.days) ? base.days : {})) if (isMap(songs)) out.days[day] = {...songs};
- for (const [day, songs] of Object.entries(add.days || {})) {
-  const target = (out.days[day] ||= {});
-  for (const [id, value] of Object.entries(songs || {})) {
-   // A malformed stored entry counts as nothing rather than stopping the whole record.
-   const [plays = 0, seconds = 0, lyricPlays = 0] = Array.isArray(value) ? value.map(n => Number(n) || 0) : [];
-   const old = Array.isArray(target[id]) ? target[id].map(n => Number(n) || 0) : [0, 0, 0];
-   target[id] = [old[0] + plays, Math.round((old[1] + seconds) * 10) / 10, (old[2] || 0) + lyricPlays];
-  }
- }
- Object.assign(out.songs, add.songs || {});
- if (prune) {
-  const days = Object.keys(out.days).sort();
-  for (const day of days.slice(0, Math.max(0, days.length - LISTENING_KEEP_DAYS))) delete out.days[day];
-  const ids = Object.keys(out.songs);
-  if (ids.length > LISTENING_MAX_SONGS) {
-   ids.sort((a, b) => (out.songs[a].last || 0) - (out.songs[b].last || 0));
-   for (const id of ids.slice(0, ids.length - LISTENING_MAX_SONGS)) delete out.songs[id];
-  }
- }
- return out;
-}
-// Songs and artists of a period ('week' = the last 7 days, 'month' = the last 30, 'all').
-function listeningSummary(data, period, today = new Date()) {
- const days = Object.entries((data && data.days) || {});
- const from = period === 'all' ? '' : listeningDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() - (period === 'week' ? 6 : 29)));
- const songs = new Map();
- let seconds = 0, plays = 0, lyricPlays = 0, activeDays = 0;
- for (const [day, entries] of days) {
-  if (day < from) continue;
-  let heardThatDay = false;
-  for (const [id, value] of Object.entries(entries && typeof entries === 'object' ? entries : {})) {
-   // A malformed stored entry counts as nothing (it used to break the whole pane).
-   if (!Array.isArray(value)) continue;
-   const [p = 0, secs = 0, lp = 0] = value.map(n => Number(n) || 0);
-   const song = songs.get(id) || {videoId: id, plays: 0, seconds: 0};
-   song.plays += p; song.seconds += secs; seconds += secs; plays += p; lyricPlays += lp;
-   if (secs >= 1) heardThatDay = true;
-   songs.set(id, song);
-  }
-  if (heardThatDay) activeDays++;
- }
- const meta = (data && data.songs) || {};
- const list = [...songs.values()].map(song => ({...song, title: meta[song.videoId]?.t || '', artist: meta[song.videoId]?.a || ''}))
-  .filter(song => song.seconds >= 1)
-  .sort((a, b) => b.plays - a.plays || b.seconds - a.seconds);
- const artists = new Map();
- for (const song of list) {
-  const name = String(song.artist || '').split(/\s*(?:,|、|&|＆|feat\.?|ft\.)\s*/i)[0].trim();
-  if (!name) continue;
-  const artist = artists.get(name) || {name, plays: 0, seconds: 0};
-  artist.plays += song.plays; artist.seconds += song.seconds;
-  artists.set(name, artist);
- }
- return {seconds, plays, lyricPlays, activeDays, songs: list, artists: [...artists.values()].sort((a, b) => b.seconds - a.seconds)};
-}
-function listeningDuration(seconds) {
- if (seconds < 60) return '1分未満';
- const minutes = Math.round(seconds / 60);
- if (minutes < 60) return `${minutes}分`;
- return `${Math.floor(minutes / 60)}時間${minutes % 60 ? `${minutes % 60}分` : ''}`;
-}
-async function openListeningPane() {
- if (!lyricsToolsPaneEl) return;
- await flushListening();
- closeLyricsToolsPane();
- lyricsToolsPaneMode = 'listening';
- const pane = lyricsToolsPaneEl; pane.hidden = false;
- const heading = document.createElement('div'); heading.className = 'ytmls-tools-heading'; heading.textContent = '聴いた記録';
- const tabs = document.createElement('div'); tabs.className = 'ytmls-listening-tabs'; tabs.setAttribute('role', 'tablist');
- const body = document.createElement('div'); body.className = 'ytmls-listening-body';
- const note = document.createElement('p'); note.className = 'ytmls-listening-note';
- note.textContent = 'このパソコンの中だけに記録しています（どこにも送りません）。30秒以上聴いた曲を1回と数えます。';
- const options = document.createElement('div'); options.className = 'ytmls-listening-options';
- const record = practiceField(options, '記録する', 'checkbox', listeningEnabled);
- const actions = document.createElement('div'); actions.className = 'ytmls-reading-actions';
- const clear = practiceButton(actions, '記録を消す', () => {});
- const close = practiceButton(actions, '閉じる', closeLyricsToolsPane); close.classList.add('ytmls-tools-close');
- pane.append(heading, tabs, body, note, options, actions);
- let data = {};
- try { data = await new Promise(resolve => chrome.storage.local.get({[LISTENING_KEY]: {}}, d => resolve((d && d[LISTENING_KEY]) || {}))); } catch (_) {}
- if (lyricsToolsPaneMode !== 'listening') return;
- let period = 'week';
- const render = () => {
-  for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.period === period));
-  const summary = listeningSummary(mergeListening(data, listeningPending, false), period);
-  body.replaceChildren();
-  if (summary.seconds < 60) {
-   const total = document.createElement('div'); total.className = 'ytmls-listening-total';
-   total.textContent = 'まだ記録がありません';
-   body.append(total);
-  } else {
-   // A row of small numbers: plays, time, plays with the lyrics on screen, days with music.
-   const tiles = document.createElement('dl'); tiles.className = 'ytmls-listening-tiles';
-   const tile = (value, label, description) => {
-    const box = document.createElement('div'); box.className = 'ytmls-listening-tile';
-    if (description) box.setAttribute('aria-description', description);
-    const dd = document.createElement('dd'); dd.textContent = value;
-    const dt = document.createElement('dt'); dt.textContent = label;
-    box.append(dt, dd); tiles.append(box);
-   };
-   tile(`${summary.plays}回`, '再生', `${summary.songs.length}曲`);
-   tile(listeningDuration(summary.seconds), '聴いた時間');
-   tile(`${summary.lyricPlays}回`, '歌詞と一緒に', '歌詞を表示しながら聴いた回数（記録を始めてから数えています）');
-   tile(`${summary.activeDays}日`, '聴いた日');
-   body.append(tiles);
-  }
-  const section = (title, items, make) => {
-   if (!items.length) return;
-   const label = document.createElement('div'); label.className = 'ytmls-listening-label'; label.textContent = title;
-   const list = document.createElement('ol'); list.className = 'ytmls-listening-list';
-   for (const item of items) list.append(make(item));
-   body.append(label, list);
-  };
-  section('よく聴いた曲 TOP 5', summary.songs.slice(0, 5), song => {
-   const li = document.createElement('li');
-   const button = document.createElement('button'); button.type = 'button'; button.className = 'ytmls-listening-song';
-   const name = document.createElement('span'); name.className = 'ytmls-listening-name'; name.textContent = song.title || song.videoId;
-   const who = document.createElement('span'); who.className = 'ytmls-listening-artist'; who.textContent = song.artist;
-   const count = document.createElement('span'); count.className = 'ytmls-listening-count'; count.textContent = `${song.plays}回・${listeningDuration(song.seconds)}`;
-   button.append(name, who, count);
-   button.addEventListener('click', () => { if (typeof playSongFromFinder === 'function') playSongFromFinder(song.videoId); });
-   li.append(button); return li;
-  });
-  section('よく聴いたアーティスト', summary.artists.slice(0, 5), artist => {
-   const li = document.createElement('li'); li.className = 'ytmls-listening-artist-row';
-   const name = document.createElement('span'); name.className = 'ytmls-listening-name'; name.textContent = artist.name;
-   const count = document.createElement('span'); count.className = 'ytmls-listening-count'; count.textContent = listeningDuration(artist.seconds);
-   li.append(name, count); return li;
-  });
- };
- for (const [key, label] of [['week', '今週'], ['month', '今月'], ['all', 'すべて']]) {
-  const b = document.createElement('button'); b.type = 'button'; b.role = 'tab'; b.dataset.period = key; b.textContent = label; b.className = 'ytmls-tool-button';
-  b.addEventListener('click', () => { period = key; render(); });
-  tabs.append(b);
- }
- record.addEventListener('change', () => { try { chrome.storage.local.set({[LISTENING_ENABLED_KEY]: record.checked}); } catch (_) {} });
- clear.addEventListener('click', () => {
-  if (!window.confirm('聴いた記録をすべて消します。よろしいですか？')) return;
-  listeningPending = {days: {}, songs: {}}; data = {};
-  // In the same line as the writes: a write already on its way (which read the old record) must
-  // not bring the cleared record back after the removal.
-  listeningClearGeneration++;
-  const clearing = listeningFlushChain.then(() => new Promise(resolve => {
-   try { chrome.storage.local.remove(LISTENING_KEY, () => { void chrome.runtime.lastError; resolve(); }); } catch (_) { resolve(); }
-  }));
-  listeningFlushChain = clearing.catch(() => {});
-  render();
- });
- render();
-}
-function initListeningHistory() {
- try {
-  chrome.storage.local.get({[LISTENING_ENABLED_KEY]: true}, data => { if (!chrome.runtime.lastError) listeningEnabled = data[LISTENING_ENABLED_KEY] !== false; });
-  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes[LISTENING_ENABLED_KEY]) listeningEnabled = changes[LISTENING_ENABLED_KEY].newValue !== false; });
- } catch (_) {}
- clearInterval(listeningTimer);
- listeningTimer = setInterval(listeningTick, 5000);
- addEventListener('pagehide', () => { void flushListening(); });
- document.addEventListener('visibilitychange', () => { if (document.hidden) void flushListening(); });
-}
-function ensureListeningControl() {
- const group = lyricsToolsEl?.querySelector('#ytmls-storage-menu');
- if (!group || group.querySelector('#ytmls-listening')) return;
- const button = practiceButton(group, '聴いた記録', () => {
-  const more = lyricsToolsEl.querySelector('#ytmls-more'); if (more) closeMoreMenu(more);
-  void openListeningPane();
- });
- button.id = 'ytmls-listening'; button.dataset.icon = 'chart';
- // Before 歌詞を共有.
- const share = group.querySelector('#ytmls-share-lyrics');
- if (share) share.before(button);
-}
-
-// Feature: sync-starter.js
-// ---------- 同期なしの歌詞に、その場でタイミングを付ける ----------
-// Only lyrics without times were found (or a plain text was added): a 「タイミングを付ける」 button in
-// the line above the lyrics opens the 同期歌詞作成モード (lyrics-panel.js) with these lines already
-// in, so playing the song and pressing Space on each line makes an LRC kept for this song (and
-// exportable with LRC保存).
-
-function unsyncedLyricsRows() {
- if (!STATE.enabled || !STATE.hasLyricsResult || STATE.hasSync || !STATE.lines.length) return [];
- const id = String(getAuthoritativeVideoId() || '');
- if (!id || (STATE.displayedVideoId && STATE.displayedVideoId !== id)) return [];
- return STATE.lines.map(line => String(line?.text || '').trim()).filter(Boolean);
-}
-function startSyncFromUnsynced() {
- const rows = unsyncedLyricsRows();
- const info = STATE.activeBaseInfo || STATE.activeSearchInfo || getTrackInfo();
- const videoId = String(info?.videoId || getAuthoritativeVideoId() || '');
- if (!rows.length || !info || !videoId) return false;
- const withId = info.videoId ? info : {...info, videoId};
- STATE.localLyricsDrafts[videoId] = rows.join('\n');
- renderSyncLyricsAuthoring(withId, rows);
- return true;
-}
-function ensureSyncStarter() {
- const bar = panelEl?.querySelector('#ytmls-helpful');
- if (!bar) return;
- let button = bar.querySelector('.ytmls-sync-starter');
- if (!button) {
-  button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'ytmls-tool-button ytmls-sync-starter';
-  button.textContent = '♪ タイミングを付ける';
-  button.setAttribute('aria-description', '曲を再生しながら、各行の歌い始めで Space を押すと同期歌詞（LRC）を作れます');
-  button.addEventListener('click', startSyncFromUnsynced);
-  const status = bar.querySelector('.ytmls-fetch-status');
-  if (status) status.after(button); else bar.prepend(button);
- }
- const authoring = typeof lyricsToolsPaneMode !== 'undefined' && lyricsToolsPaneMode === 'sync-author' && lyricsToolsPaneEl && !lyricsToolsPaneEl.hidden;
- const hidden = authoring || !unsyncedLyricsRows().length;
- if (button.hidden !== hidden) button.hidden = hidden;
-}
-
-// Feature: phrase-search.js
-// ---------- 曲の中のフレーズ検索（読むモード、または その他 → 検索） ----------
-// Shown in 読むモード, or in any mode once opened from the menu's quick row (検索). A slim box above the lyrics finds a phrase in this song (kana / width / case
-// folded, like 歌詞から曲を探す): the lines that have it are marked, the current one is brought to
-// the middle; Enter / ↓ next, Shift+Enter / ↑ previous, Esc clears. 「ここから再生」 seeks to that
-// line (the row's own click, so the timing offset and the checks for the right song apply).
-
-let phraseSearchHits = [];
-let phraseSearchAt = -1;
-let phraseSearchTrack = '';
-let phraseSearchOpened = false; // opened from the menu (also while the song is followed)
-let phraseSearchLines = null; // the lyrics the hits were found in
-
-function phraseSearchFold(text) {
- return typeof lyricsFinderFold === 'function'
-  ? lyricsFinderFold(text)
-  : String(text || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
-}
-function phraseSearchLineText(line) {
- if (typeof lyricsFinderLineText === 'function') return lyricsFinderLineText(line);
- return String(line?.text || '');
-}
-// The indexes of the lines that contain the phrase.
-function phraseSearchFind(lines, query) {
- const q = phraseSearchFold(query);
- if (!q) return [];
- const hits = [];
- (lines || []).forEach((line, i) => { if (phraseSearchFold(phraseSearchLineText(line)).includes(q)) hits.push(i); });
- return hits;
-}
-function phraseSearchWanted() {
- return Boolean(STATE.enabled && (!STATE.trackingEnabled || phraseSearchOpened) && STATE.hasLyricsResult && STATE.lines.length && listEl);
-}
-// From the menu: open (and focus) or close the box.
-function togglePhraseSearch(force) {
- const open = typeof force === 'boolean' ? force : !(phraseSearchOpened || (phraseSearchWanted() && !STATE.trackingEnabled));
- phraseSearchOpened = open;
- ensurePhraseSearch();
- const box = panelEl?.querySelector('#ytmls-phrase-search');
- if (open && box && !box.hidden) setTimeout(() => box.querySelector('input')?.focus(), 0);
- return open;
-}
-function clearPhraseSearchMarks() {
- listEl?.querySelectorAll('.ytmls-phrase-hit, .ytmls-phrase-current').forEach(row => row.classList.remove('ytmls-phrase-hit', 'ytmls-phrase-current'));
-}
-function showPhraseSearchHit(box, scroll = true) {
- clearPhraseSearchMarks();
- const count = box.querySelector('.ytmls-phrase-count');
- const play = box.querySelector('.ytmls-phrase-play');
- const query = box.querySelector('input').value.trim();
- for (const i of phraseSearchHits) listEl.children[i]?.classList.add('ytmls-phrase-hit');
- const index = phraseSearchHits[phraseSearchAt];
- const row = index == null ? null : listEl.children[index];
- row?.classList.add('ytmls-phrase-current');
- count.textContent = !query ? '' : phraseSearchHits.length ? `${phraseSearchAt + 1}/${phraseSearchHits.length}` : '見つかりません';
- for (const button of box.querySelectorAll('.ytmls-phrase-step')) button.disabled = phraseSearchHits.length < 2;
- play.disabled = !row || STATE.lines[index]?.time == null || !STATE.hasSync;
- if (row && scroll) {
-  const top = row.offsetTop - listEl.offsetTop - (listEl.clientHeight - row.offsetHeight) / 2;
-  listEl.scrollTo({top: Math.max(0, top), behavior: 'smooth'});
- }
-}
-function runPhraseSearch(box) {
- phraseSearchHits = phraseSearchFind(STATE.lines, box.querySelector('input').value);
- phraseSearchAt = phraseSearchHits.length ? 0 : -1;
- showPhraseSearchHit(box);
-}
-function stepPhraseSearch(box, delta) {
- if (!phraseSearchHits.length) return;
- phraseSearchAt = (phraseSearchAt + delta + phraseSearchHits.length) % phraseSearchHits.length;
- showPhraseSearchHit(box);
-}
-function ensurePhraseSearch() {
- if (!panelEl || !listEl) return;
- let box = panelEl.querySelector('#ytmls-phrase-search');
- if (!box) {
-  box = document.createElement('div');
-  box.id = 'ytmls-phrase-search';
-  box.setAttribute('role', 'search');
-  const input = document.createElement('input');
-  input.type = 'search';
-  input.placeholder = 'この曲の歌詞から探す';
-  input.setAttribute('aria-label', 'この曲の歌詞から探す');
-  input.spellcheck = false;
-  const count = document.createElement('span');
-  count.className = 'ytmls-phrase-count';
-  count.setAttribute('role', 'status');
-  const step = (label, text, delta) => {
-   const button = document.createElement('button');
-   button.type = 'button'; button.className = 'ytmls-phrase-step'; button.textContent = text;
-   button.setAttribute('aria-label', label); button.disabled = true;
-   button.addEventListener('click', () => stepPhraseSearch(box, delta));
-   return button;
-  };
-  const play = document.createElement('button');
-  play.type = 'button'; play.className = 'ytmls-phrase-play'; play.textContent = 'ここから再生'; play.disabled = true;
-  play.addEventListener('click', () => {
-   const row = listEl.children[phraseSearchHits[phraseSearchAt]];
-   if (row) row.click();
-  });
-  input.addEventListener('input', () => runPhraseSearch(box));
-  input.addEventListener('keydown', event => {
-   if (event.isComposing) return;
-   if (event.key === 'Enter') { event.preventDefault(); stepPhraseSearch(box, event.shiftKey ? -1 : 1); }
-   else if (event.key === 'ArrowDown') { event.preventDefault(); stepPhraseSearch(box, 1); }
-   else if (event.key === 'ArrowUp') { event.preventDefault(); stepPhraseSearch(box, -1); }
-   else if (event.key === 'Escape' && input.value) { event.preventDefault(); event.stopPropagation(); input.value = ''; runPhraseSearch(box); }
-   else if (event.key === 'Escape' && phraseSearchOpened) { event.preventDefault(); event.stopPropagation(); togglePhraseSearch(false); }
-  });
-  // Closes a box opened from the menu (in 読むモード the box stays, so this is hidden there).
-  const close = document.createElement('button');
-  close.type = 'button'; close.className = 'ytmls-phrase-close'; close.textContent = '×';
-  close.setAttribute('aria-label', '検索を閉じる');
-  close.addEventListener('click', () => togglePhraseSearch(false));
-  box.append(input, count, step('前の一致', '↑', -1), step('次の一致', '↓', 1), play, close);
-  listEl.before(box);
- }
- const hidden = !phraseSearchWanted();
- if (box.hidden !== hidden) box.hidden = hidden;
- const closeButton = box.querySelector('.ytmls-phrase-close');
- const closeHidden = !STATE.trackingEnabled;
- if (closeButton && closeButton.hidden !== closeHidden) closeButton.hidden = closeHidden;
- const track = String(STATE.lastDisplayedTrackKey || STATE.displayedVideoId || '');
- const input = box.querySelector('input');
- // Other lyrics for the same song (another candidate, pinned or saved lyrics): the hits are found
- // again in them (the old line numbers would mark the wrong lines).
- if (!hidden && track === phraseSearchTrack && STATE.lines !== phraseSearchLines && input.value) {
-  phraseSearchLines = STATE.lines;
-  runPhraseSearch(box);
-  return;
- }
- phraseSearchLines = STATE.lines;
- if (hidden || track !== phraseSearchTrack) {
-  // Another song (or back to following the song): start over.
-  phraseSearchTrack = track;
-  if (input.value || phraseSearchHits.length) { if (hidden) input.value = ''; phraseSearchHits = []; phraseSearchAt = -1; clearPhraseSearchMarks(); if (input.value) runPhraseSearch(box); else showPhraseSearchHit(box, false); }
- } else if (phraseSearchHits.length && !listEl.querySelector('.ytmls-phrase-current')) {
-  // The rows were drawn again (readings arrived, size changed): put the marks back.
-  showPhraseSearchHit(box, false);
- }
-}
-
-// Feature: quick-actions.js
-// ---------- よく使う操作：「その他」の上段 ----------
-// The その他 menu had grown long, so the four things used most sit in a row of icons at its top
-// (小窓・全画面・検索・ループ); their rows further down are hidden (the rows stay, so their own
-// code keeps them up to date and the icons simply press them).
-// (The buttons on the lyrics line under the pointer were removed at the user's request.)
-
-function quickMenuButton(row, name, label, icon, onClick) {
- const button = document.createElement('button');
- button.type = 'button';
- button.className = 'ytmls-quick-button';
- button.dataset.quick = name;
- button.dataset.icon = icon;
- button.setAttribute('aria-label', label);
- const text = document.createElement('span');
- text.textContent = label;
- button.append(text);
- button.addEventListener('click', onClick);
- row.append(button);
- return button;
-}
-function closeMenuThen(fn) {
- const more = lyricsToolsEl?.querySelector('#ytmls-more');
- if (more) closeMoreMenu(more);
- fn();
-}
-function ensureMenuQuickRow() {
- const body = lyricsToolsEl?.querySelector('#ytmls-more .ytmls-more-body');
- if (!body) return;
- const menu = body;
- let row = menu.querySelector('.ytmls-quick-row');
- if (!row) {
-  row = document.createElement('div');
-  row.className = 'ytmls-quick-row';
-  row.setAttribute('role', 'group');
-  row.setAttribute('aria-label', 'よく使う操作');
-  // 小窓 presses the tools row (it also says 小窓を閉じる while open).
-  quickMenuButton(row, 'mini', '小窓', 'pip', () => menu.querySelector('#ytmls-mini-player')?.click());
-  quickMenuButton(row, 'fullscreen', '全画面', 'expand', () => closeMenuThen(openPracticeFullscreen));
-  quickMenuButton(row, 'search', '検索', 'search', () => closeMenuThen(() => togglePhraseSearch()));
-  quickMenuButton(row, 'loop', '1行リピート', 'repeat', () => menu.querySelector('#ytmls-line-loop')?.click());
-  menu.prepend(row);
- }
- // The rows these stand for: hidden further down (a class, so their own code can still use hidden).
- const fullscreenRow = menu.querySelector('#ytmls-practice-controls > button[data-icon="expand"]');
- for (const el of [menu.querySelector('#ytmls-mini-player'), menu.querySelector('#ytmls-line-loop'), fullscreenRow]) el?.classList.add('ytmls-quick-dup');
- const mini = menu.querySelector('#ytmls-mini-player'), loop = menu.querySelector('#ytmls-line-loop');
- const set = (name, {hidden = false, disabled = false, pressed = null, label = null} = {}) => {
-  const button = row.querySelector(`[data-quick="${name}"]`);
-  if (!button) return;
-  if (button.hidden !== hidden) button.hidden = hidden;
-  if (button.disabled !== disabled) button.disabled = disabled;
-  if (pressed == null) button.removeAttribute('aria-pressed'); else setAttrIfChanged(button, 'aria-pressed', String(pressed));
-  if (label) setAttrIfChanged(button, 'aria-description', label);
- };
- const lyricsShown = Boolean(STATE.enabled && STATE.lines.length);
- set('mini', {hidden: !mini || mini.hidden, pressed: typeof miniPlayerWindow !== 'undefined' && Boolean(miniPlayerWindow), label: mini?.textContent || ''});
- set('fullscreen', {disabled: !fullscreenRow || fullscreenRow.disabled, label: '全画面歌詞ビュー'});
- set('search', {disabled: !lyricsShown, pressed: typeof phraseSearchOpened !== 'undefined' && (phraseSearchOpened || (!STATE.trackingEnabled && lyricsShown)), label: 'この曲の歌詞から探す'});
- set('loop', {hidden: !loop, disabled: !loop || loop.disabled, pressed: loop?.getAttribute('aria-pressed') === 'true', label: loop?.textContent || '今の行をくり返す'});
-}
-
 // Feature: enhancements.js
 // Convenience controls reuse the existing playback and settings paths.
 function ensureEnhancementControls(){
@@ -12502,15 +10247,12 @@ function ensureEnhancementControls(){
     })
     .finally(()=>{delete button.dataset.saving;});
   });button.setAttribute('aria-label','文字サイズ '+name);button.dataset.size=String(size);}
-  const sizeLabel=display.querySelector('.ytmls-menu-label');if(sizeLabel)sizeLabel.after(sizes);else display.prepend(sizes);
+  display.querySelector('.ytmls-menu-label').after(sizes);
   if(typeof attachGlassSegment==='function')attachGlassSegment(sizes);
   const mode=practiceButton(playback,'読むモード',()=>{chrome.storage.sync.set({trackingEnabled:!STATE.trackingEnabled},()=>{if(chrome.runtime.lastError)mode.setAttribute('aria-description', '設定を保存できませんでした');});});mode.id='ytmls-reading-mode';mode.dataset.icon='book';
   // Timing is adjusted from the player bar's 歌詞 0.0秒 button (inside this menu on narrow windows), so no second entry here.
  }
- // The menu may have been partly drawn again: the button is made again on its own if missing.
- let mode=playback.querySelector('#ytmls-reading-mode');
- if(!mode&&typeof practiceButton==='function'){mode=practiceButton(playback,'読むモード',()=>{chrome.storage.sync.set({trackingEnabled:!STATE.trackingEnabled},()=>{if(chrome.runtime.lastError)mode.setAttribute('aria-description', '設定を保存できませんでした');});});mode.id='ytmls-reading-mode';mode.dataset.icon='book';}
- const modeLabel=STATE.trackingEnabled?'読むモードに切り替え':'追跡モードに切り替え';if(mode){if(mode.textContent!==modeLabel)mode.textContent=modeLabel;mode.removeAttribute('aria-pressed');}
+ const mode=playback.querySelector('#ytmls-reading-mode'),modeLabel=STATE.trackingEnabled?'読むモードに切り替え':'追跡モードに切り替え';if(mode.textContent!==modeLabel)mode.textContent=modeLabel;mode.removeAttribute('aria-pressed');
  const available=practiceCurrent(STATE.displayedVideoId)&&STATE.lines.length>0;
  display.querySelectorAll('.ytmls-size-presets button').forEach(b=>{if(!b.dataset.saving)b.disabled=!available||!practiceLocalReady||!practiceSyncReady;const current=String(Number(b.dataset.size)===Number(STATE.fontSize));if(b.getAttribute('aria-pressed')!==current)b.setAttribute('aria-pressed',current);});
  const empty = panelEl.querySelector('#ytmls-empty');
@@ -12530,21 +10272,9 @@ function ensureEnhancementControls(){
    try { return tickMeasured(...args); } finally { if (started) globalThis.ytmlsPerfAdd?.('content tick (300ms)', performance.now() - started); }
   }
   // Each step of the regular tick is timed for the diagnostics (Perf: own=[tick:…]).
-  // One part of the tick failing (or an async part rejecting) must not stop the others: the error
-  // is kept for the diagnostics (STATE.lastTickError) and the next tick runs normally.
-  function noteTickError(name, error) {
-    STATE.lastTickError = `${name}: ${String(error?.message || error).slice(0, 120)}`;
-  }
   function tickPart(name, fn) {
     const started = globalThis.ytmlsPerfOn ? performance.now() : 0;
-    try {
-      const result = fn();
-      if (result && typeof result.then === "function") result.then(null, error => noteTickError(name, error));
-      return result;
-    } catch (error) {
-      noteTickError(name, error);
-      return undefined;
-    } finally { if (started) globalThis.ytmlsPerfAdd?.(`tick:${name}`, performance.now() - started); }
+    try { return fn(); } finally { if (started) globalThis.ytmlsPerfAdd?.(`tick:${name}`, performance.now() - started); }
   }
   function tickMeasured() {
     if (document.hidden || !runtimeAvailable()) return;
@@ -12598,13 +10328,9 @@ function ensureEnhancementControls(){
       attributeFilter: ["page-type", "aria-selected", "selected", "aria-hidden"],
     });
     bindAutoLyricsIdleInteractionWatch();
-    if (typeof bindQueueDrag === 'function') bindQueueDrag();
     bindProviderTestListener();
     loadSettings();
     initPracticeStorage();
-    if (typeof initEnglishReadingOverrides === "function") initEnglishReadingOverrides();
-    if (typeof initFadeOnPause === "function") initFadeOnPause();
-    if (typeof initListeningHistory === "function") initListeningHistory();
     loadTrackTimingOffsets();
     loadLyricsCacheFromStorage();
     loadManualSearchOverrides();

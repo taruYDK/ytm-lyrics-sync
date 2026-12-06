@@ -10,7 +10,6 @@
   let generation = 0;
   let artworkRevision = 0;
   let lastArt = '';
-  const artFailures = new Map();
   let artworkReady = false;
   const surfaces = new Map();
   let surfaceFrame = 0;
@@ -204,12 +203,8 @@
         function loadArtwork(cors) {
         const image = new Image();
         if (cors) image.crossOrigin = "anonymous";
-        // Failed with CORS: once more without; failed both ways: forget it, so the next update
-        // (every few seconds) tries the picture again instead of leaving the glass colourless.
-        // A few tries in all (not every few seconds for ever for a picture that never loads).
-        image.onerror = () => { if (token !== generation || backdrop !== canvas) return; root.style.removeProperty("--ytmls-art-accent"); if (cors) loadArtwork(false); else if (lastArt === art && (artFailures.get(art) || 0) < 3) { artFailures.set(art, (artFailures.get(art) || 0) + 1); if (artFailures.size > 50) artFailures.delete(artFailures.keys().next().value); lastArt = ''; } };
+        image.onerror = () => { if (token !== generation || backdrop !== canvas) return; root.style.removeProperty("--ytmls-art-accent"); if (cors) loadArtwork(false); };
         image.onload = () => {
-          artFailures.delete(art); // loaded after all: its tries start over another time
           if (token !== generation || backdrop !== canvas) return;
           // Bake blur into a tiny bitmap once per cover, not a viewport filter.
           const side = Math.min(image.naturalWidth, image.naturalHeight);
@@ -241,16 +236,6 @@
         image.src = art;
         }
         loadArtwork(true);
-      } else {
-        // No artwork for longer than a moment between songs (3 s): the last cover's colours go, back
-        // to the plain glass, instead of staying for good.
-        setTimeout(() => {
-          if (token !== generation || backdrop !== canvas || lastArt) return;
-          clearAuroraPalette();
-          artworkReady = false;
-          try { context.clearRect(0, 0, canvas.width, canvas.height); } catch (_) {}
-          for (const surface of surfaces.values()) { try { surface.getContext('2d')?.clearRect(0, 0, surface.width, surface.height); } catch (_) {} }
-        }, 3000);
       }
     }
   }
@@ -316,8 +301,8 @@
     else paintSurfaces();
     ensureAurora();
   }
-  chrome.storage.sync?.get({enabled:true}, stored => { extensionEnabled = (chrome.runtime?.lastError ? {} : stored || {}).enabled !== false; apply(); });
-  chrome.storage.local.get(defaults, stored => { settings = { ...defaults, ...(chrome.runtime?.lastError ? {} : stored || {}) }; apply(); });
+  chrome.storage.sync?.get({enabled:true}, stored => { extensionEnabled = stored.enabled !== false; apply(); });
+  chrome.storage.local.get(defaults, stored => { settings = { ...defaults, ...stored }; apply(); });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'sync' && changes.enabled) { extensionEnabled = changes.enabled.newValue !== false; apply(); return; }
     if (area !== 'local' || !Object.keys(defaults).some(key => changes[key])) return;

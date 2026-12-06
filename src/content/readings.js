@@ -15,25 +15,19 @@
 
   function getJapaneseReadingTokenizer() {
     return Promise.resolve({tokenize:async text=>{
-      const message={type:'YTMLS_JAPANESE_TOKENS',text};
-      const response=await (typeof sendRuntimeMessage==='function'?sendRuntimeMessage(message,130000):chrome.runtime.sendMessage(message));
+      const response=await chrome.runtime.sendMessage({type:'YTMLS_JAPANESE_TOKENS',text});
       if (!response?.ok) throw new Error(response?.error || '日本語辞書を読み込めません');
       return response.tokens;
     }});
   }
 
-  // The dictionary's readings, with your own (english-readings.js) in their place unless raw.
-  async function getEnglishReadings(texts = [], { raw = false } = {}) {
+  function getEnglishReadings(texts = []) {
     const words = [...new Set(texts.flatMap(text => Array.from(String(text).matchAll(/[A-Za-z]+(?:['’][A-Za-z]+)*/g), match => match[0].toLowerCase().replaceAll('’', "'"))))].filter(word => word.length <= 128).slice(0, 10000);
-    if (!words.length) return {};
-    const own = !raw && typeof loadEnglishReadingOverrides === 'function' ? await loadEnglishReadingOverrides() : {};
-    const message = {type:'YTMLS_ENGLISH_READINGS', words};
-    const response = await (typeof sendRuntimeMessage === 'function' ? sendRuntimeMessage(message, 30000) : chrome.runtime.sendMessage(message));
-    if (!response?.ok || !response.dictionary) throw new Error(response?.error || '英語辞書を読み込めません');
-    if (raw) return response.dictionary;
-    const merged = { ...response.dictionary };
-    for (const word of words) if (Object.prototype.hasOwnProperty.call(own, word)) merged[word] = own[word];
-    return merged;
+    if (!words.length) return Promise.resolve({});
+    return chrome.runtime.sendMessage({type:'YTMLS_ENGLISH_READINGS', words}).then(response => {
+      if (!response?.ok || !response.dictionary) throw new Error(response?.error || '英語辞書を読み込めません');
+      return response.dictionary;
+    });
   }
 
   function showLyricsReadingStatus(message) {
@@ -107,7 +101,7 @@
       const line = lines[index], row = rows[index], text = texts[index];
       if (!row || row.parentElement !== list) continue;
       if (text.length > 4000) { skipped = true; continue; }
-      const key = `${Boolean(tokenizer)}:${Boolean(dictionary)}:${typeof englishReadingOverridesRevision === 'number' ? englishReadingOverridesRevision : 0}:${text}`;
+      const key = `${Boolean(tokenizer)}:${Boolean(dictionary)}:${text}`;
       let ranges = lyricsReadingCache.get(key);
       if (!ranges) {
         try {
@@ -203,7 +197,6 @@
     const close = document.createElement('button'); close.type = 'button'; close.textContent = '閉じる'; close.addEventListener('click', closeLyricsToolsPane);
     reset.className = close.className = 'ytmls-tool-button';
     const actions = document.createElement('div'); actions.className = 'ytmls-reading-actions'; actions.append(save, reset, close);
-    if (typeof englishReadingsButton === 'function') close.before(englishReadingsButton());
     const lineField = document.createElement('div');
     lineField.className = 'ytmls-reading-field';
     lineField.append(lineLabel, select);

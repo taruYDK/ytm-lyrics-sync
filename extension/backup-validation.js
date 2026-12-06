@@ -28,16 +28,13 @@ globalThis.YTMLSBackupValidation = (() => {
         (point.position ?? point.progress ?? point.ratio) >= 0 && (point.position ?? point.progress ?? point.ratio) <= 1 && offset(point.offsetMs),path+'.points');
     } else requireValue('offsetMs' in value,path+'.offsetMs');
   }
-  // Upper limits far above any real song, so a huge or hostile file cannot make the restore (or the
-  // panel afterwards) work through millions of entries.
-  const LIMITS = {lines: 10000, words: 1000, text: 4000, replacements: 10000, candidates: 100, tracksPerKey: 50000};
   function result(value, path) {
-    requireValue(map(value) && Array.isArray(value.lines) && value.lines.length > 0 && value.lines.length <= LIMITS.lines,path);
+    requireValue(map(value) && Array.isArray(value.lines) && value.lines.length > 0,path);
     const time = v => v == null || (finite(v) && v >= 0);
     for (const line of value.lines) {
-      requireValue(map(line) && time(line.time) && time(line.end) && typeof line.text === 'string' && line.text.length <= LIMITS.text,path+'.lines');
+      requireValue(map(line) && time(line.time) && time(line.end) && typeof line.text === 'string',path+'.lines');
       if ('words' in line) {
-        requireValue(Array.isArray(line.words) && line.words.length <= LIMITS.words,path+'.words');
+        requireValue(Array.isArray(line.words),path+'.words');
         for (const word of line.words) requireValue(map(word) && typeof word.text === 'string' && finite(word.time) && word.time >= 0 && time(word.end),path+'.words');
       }
     }
@@ -47,7 +44,7 @@ globalThis.YTMLSBackupValidation = (() => {
   function local(data) {
     requireValue(map(data),'local');safeTree(data,'local');
     for (const [key, tracks] of Object.entries(data)) {
-      requireValue(map(tracks) && Object.keys(tracks).length <= LIMITS.tracksPerKey,key);
+      requireValue(map(tracks),key);
       for (const [id, entry] of Object.entries(tracks)) {
         const path=key+'.'+id; requireValue(id.length > 0,path);
         if (key === 'ytmlsTrackTimingOffsetsV174') { timing(entry,path); continue; }
@@ -82,10 +79,9 @@ globalThis.YTMLSBackupValidation = (() => {
         else if (key === 'ytmlsPinnedLyricsV200') {
           requireValue(typeof entry.candidateId === 'string' && entry.candidateId.length > 0,path+'.candidateId');result(entry.result,path+'.result');
         } else if (key === 'ytmlsLyricsEditsV199') {
-          requireValue(map(entry.candidates) && Object.keys(entry.candidates).length <= LIMITS.candidates,path+'.candidates');
+          requireValue(map(entry.candidates),path+'.candidates');
           for (const [id, edit] of Object.entries(entry.candidates)) {
-            requireValue(id.length > 0 && map(edit) && map(edit.replacements) && Object.keys(edit.replacements).length <= LIMITS.replacements &&
-              Number.isInteger(edit.originalLineCount) && edit.originalLineCount >= 0 && edit.originalLineCount <= LIMITS.lines,path+'.candidates');
+            requireValue(id.length > 0 && map(edit) && map(edit.replacements) && Number.isInteger(edit.originalLineCount) && edit.originalLineCount >= 0,path+'.candidates');
             metadata(edit,path+'.candidates.'+id);
             for (const [index, text] of Object.entries(edit.replacements)) requireValue(/^(0|[1-9]\d*)$/.test(index) && Number(index) < edit.originalLineCount && typeof text === 'string',path+'.replacements');
           }
@@ -101,10 +97,6 @@ globalThis.YTMLSBackupValidation = (() => {
     if ('backupReminderThreshold' in data) requireValue(Number.isInteger(data.backupReminderThreshold) && data.backupReminderThreshold>=1 && data.backupReminderThreshold<=1000,'backupReminderThreshold');
     if ('wordTrackingStyle' in data) requireValue(['smooth','silky'].includes(data.wordTrackingStyle),'wordTrackingStyle');
     if ('fullscreenAlign' in data) requireValue(['left','center'].includes(data.fullscreenAlign),'fullscreenAlign');
-    // Your own English readings: {word: katakana} (english-readings.js).
-    if ('englishReadingOverrides' in data) requireValue(map(data.englishReadingOverrides) && Object.keys(data.englishReadingOverrides).length <= 200 &&
-      Object.entries(data.englishReadingOverrides).every(([word, reading]) => /^[a-z]+(?:'[a-z]+)*$/.test(word) && word.length <= 40 &&
-        typeof reading === 'string' && reading.length > 0 && reading.length <= 40 && /^[\u30a1-\u30fa\u30fc\u30fb\u30fd\u30fe]+$/.test(reading)), 'englishReadingOverrides');
     const providers=['youtubeMusic','betterLyrics','lrclib','unison','binilyrics','karalyr'];
     if ('providerOrder' in data) requireValue(Array.isArray(data.providerOrder) && data.providerOrder.every(key=>providers.includes(key)),'providerOrder');
     if ('providerEnabled' in data) requireValue(map(data.providerEnabled) && Object.entries(data.providerEnabled).every(([key,value])=>providers.includes(key) && typeof value==='boolean'),'providerEnabled');
@@ -113,7 +105,7 @@ globalThis.YTMLSBackupValidation = (() => {
     requireValue(map(data),'local');
     const clean = {}, skipped = [];
     for (const [key,tracks] of Object.entries(data)) {
-      if (!map(tracks) || ['__proto__','constructor','prototype'].includes(key) || Object.keys(tracks).length > LIMITS.tracksPerKey) { skipped.push(key); continue; }
+      if (!map(tracks) || ['__proto__','constructor','prototype'].includes(key)) { skipped.push(key); continue; }
       const accepted = {};
       for (const [id,entry] of Object.entries(tracks)) {
         try { local({[key]:{[id]:entry}}); Object.defineProperty(accepted,id,{value:entry,enumerable:true}); }

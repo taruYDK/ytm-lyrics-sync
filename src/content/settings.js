@@ -3,8 +3,6 @@
     const number = typeof value === "number" ? value : NaN;
     return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
   }
-  let syncSettingsLoaded = false;
-  const syncChangesBeforeLoad = {};
   function loadSettings() {
     try {
       chrome.storage.sync.get(
@@ -27,12 +25,6 @@
           trackingMode: null, scrollReturnDelay: null, sourcePreference: null, timingOffsetMs: null,
         },
         (data) => {
-          // A storage error: the defaults below, and nothing is written back (no migration).
-          const storageFailed = Boolean(chrome.runtime?.lastError || !data);
-          if (storageFailed) data = {uiVersion: 9};
-          // Settings changed (in another tab or the popup) while this read was on its way are newer.
-          else data = {...data, ...syncChangesBeforeLoad};
-          syncSettingsLoaded = true;
           STATE.trackingPosition = boundedTrackingSetting(data.trackingPosition, 42, 25, 65);
           STATE.manualScrollReturnMs = boundedTrackingSetting(data.manualScrollReturnMs, 3500, 1000, 10000);
           STATE.readingJapanese = data.readingJapanese !== false;
@@ -73,7 +65,6 @@
       );
 
       chrome.storage.onChanged.addListener((changes, areaName) => {
-        if (areaName === "sync" && !syncSettingsLoaded) for (const [k, change] of Object.entries(changes)) syncChangesBeforeLoad[k] = change.newValue;
         if (!areaName || areaName === "local") {
           // Edits saved in another tab for the song shown here are applied right away.
           const editsChange = changes[LYRICS_EDITS_STORAGE_KEY];
@@ -85,14 +76,12 @@
             [LYRICS_EDITS_STORAGE_KEY, "lyricsEdits"],
             [MANUAL_SEARCH_STORAGE_KEY, "manualSearchOverrides"],
           ]) {
-            // Noted, so the first read (if it arrives later with older data) does not overwrite it.
-            if (changes[key]) { STATE[field] = changes[key].newValue || {}; (STATE.storageChangedFields ||= new Set()).add(field); }
+            if (changes[key]) STATE[field] = changes[key].newValue || {};
           }
           if (editsForShownChanged && lyricsToolsPaneMode !== "edit" && typeof activeOriginalLyricsCandidate === "function") {
             const candidate = activeOriginalLyricsCandidate();
             const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
-            // Only for the song on screen (activeSearchInfo can already be the next song's).
-            if (candidate && info && STATE.lastTrackKey && String(info.videoId || "") === String(STATE.displayedVideoId || "")) applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
+            if (candidate && info && STATE.lastTrackKey) applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
           }
           if (typeof LYRICS_CACHE_STORAGE_KEY !== "undefined" && changes[LYRICS_CACHE_STORAGE_KEY]) mergeLyricsCacheChange(changes[LYRICS_CACHE_STORAGE_KEY]);
           if (changes[TRACK_TIMING_OFFSETS_STORAGE_KEY]) {

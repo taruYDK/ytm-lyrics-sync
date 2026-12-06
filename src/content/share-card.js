@@ -19,10 +19,8 @@ function loadShareArtwork(url) {
   if (!url) { resolve(null); return; }
   const image = new Image();
   image.crossOrigin = 'anonymous';
-  // At most 6 seconds: a stalled image server draws the card without the cover.
-  const timer = setTimeout(() => resolve(null), 6000);
-  image.onload = () => { clearTimeout(timer); resolve(image); };
-  image.onerror = () => { clearTimeout(timer); resolve(null); };
+  image.onload = () => resolve(image);
+  image.onerror = () => resolve(null);
   image.src = url;
  });
 }
@@ -125,11 +123,11 @@ function closeShareCard() {
  setTimeout(() => el.remove(), 220);
 }
 
-async function openShareCard(startIndex) {
+async function openShareCard() {
  if (shareCardEl || !STATE.lines.length) return;
  const title = STATE.lastDisplayedTitle || '', artist = STATE.lastDisplayedArtist || '';
  const texts = STATE.lines.map(line => String(line.text || '').trim());
- const current = Number.isInteger(startIndex) ? startIndex : typeof liveLyricsIndex === 'function' ? liveLyricsIndex() : -1;
+ const current = typeof liveLyricsIndex === 'function' ? liveLyricsIndex() : -1;
  const selected = new Set();
  // Start with the line being sung and the next one (or the first lines that have words).
  const first = current >= 0 && texts[current] ? current : texts.findIndex(Boolean);
@@ -151,13 +149,7 @@ async function openShareCard(startIndex) {
  const canvas = el.querySelector('canvas');
  const status = el.querySelector('.ytmls-share-status');
  const list = el.querySelector('.ytmls-share-lines');
- // Closing works while the cover loads.
- el.querySelector('.ytmls-share-close').addEventListener('click', closeShareCard);
- el.addEventListener('click', event => { if (event.target === el) closeShareCard(); });
- el.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeShareCard(); } });
- el.querySelector('.ytmls-share-close').focus();
- // Lines, buttons and a first picture right away; the cover is drawn in when it arrives.
- let artwork = null;
+ const artwork = await loadShareArtwork(shareArtworkUrl());
  let exportable = true;
  const redraw = () => {
   const lines = [...selected].sort((a, b) => a - b).map(i => texts[i]);
@@ -206,7 +198,8 @@ async function openShareCard(startIndex) {
    status.textContent = '保存しました';
   } catch (_) { status.textContent = '保存できませんでした'; }
  });
- artwork = await loadShareArtwork(shareArtworkUrl());
- if (shareCardEl !== el || !artwork) return; // closed meanwhile, or no cover
- redraw();
+ el.querySelector('.ytmls-share-close').addEventListener('click', closeShareCard);
+ el.addEventListener('click', event => { if (event.target === el) closeShareCard(); });
+ el.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeShareCard(); } });
+ el.querySelector('.ytmls-share-close').focus();
 }

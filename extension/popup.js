@@ -63,14 +63,11 @@ trackingPosition.addEventListener("change", () => saveTrackingSetting("trackingP
 manualScrollReturnMs.addEventListener("change", () => saveTrackingSetting("manualScrollReturnMs", Number(manualScrollReturnMs.value)));
 const readingJapaneseToggle = document.getElementById('readingJapaneseToggle');
 const readingEnglishToggle = document.getElementById('readingEnglishToggle');
-// Only the latest of the two switches' saves reports (an older answer arriving later must not win).
-let readingSaveRevision = 0;
 for (const [control, key] of [[readingJapaneseToggle, 'readingJapanese'], [readingEnglishToggle, 'readingEnglish']]) {
-  control.addEventListener('change', () => { const revision = ++readingSaveRevision; chrome.storage.sync.set({[key]:control.checked}, () => {
+  control.addEventListener('change', () => chrome.storage.sync.set({[key]:control.checked}, () => {
     const error = chrome.runtime.lastError;
-    if (revision !== readingSaveRevision) return;
     showPopupNotice(document.getElementById('readingSettingsStatus'), error ? '保存できませんでした。もう一度お試しください。' : '保存しました', !error);
-  }); });
+  }));
 }
 const providerList = document.getElementById("providerList");
 const providerNote = document.getElementById("providerNote");
@@ -101,17 +98,13 @@ function normalizeEnabled(value) {
   return enabled;
 }
 
-// Only the latest save's result is shown (an older one finishing later must not override it).
-let providerSaveRevision = 0;
 function saveProviderConfig(message = "設定を保存しました") {
-  const revision = ++providerSaveRevision;
   chrome.storage.sync.set({
     providerOrder: currentProviderOrder,
     providerEnabled: currentProviderEnabled,
     uiVersion: 9,
   }, () => {
     const error = chrome.runtime.lastError;
-    if (revision !== providerSaveRevision) return;
     showPopupNotice(providerNote, error ? "保存できませんでした。もう一度お試しください。" : message, !error);
   });
 }
@@ -231,8 +224,6 @@ chrome.storage.sync.get(
     uiVersion: 9,
   },
   (data) => {
-    // A storage error gives no data: show the standard values rather than stopping here.
-    if (chrome.runtime.lastError || !data) data = {};
     trackingPosition.value = Number.isFinite(data.trackingPosition) ? Math.max(25, Math.min(65, data.trackingPosition)) : 42;
     selectRestoredValue(manualScrollReturnMs, data.manualScrollReturnMs, 3500, 1000, 10000, value => `${value / 1000}秒`);
     showTrackingPosition();
@@ -268,21 +259,14 @@ wordTrackingStyleSelect.addEventListener("change", () => chrome.storage.sync.set
 wordGlowToggle.addEventListener("change", () => chrome.storage.sync.set({ wordGlow: wordGlowToggle.checked }));
 prefetchNextLyricsToggle.addEventListener("change", () => chrome.storage.sync.set({ prefetchNextLyrics: prefetchNextLyricsToggle.checked }));
 
-const STORAGE_WARN_BYTES = 200 * 1024 * 1024;
 const userDataKeys = ["ytmlsTrackTimingOffsetsV174", "ytmlsManualSearchOverridesV190", "ytmlsLyricsEditsV199", "ytmlsPinnedLyricsV200", "ytmlsLocalLyricsV200", "ytmlsManualReadingsV256", "ytmlsTrackDisplayV280", "ytmlsBookmarksV310"];
 chrome.storage.local.get(userDataKeys, data => {
   const summary = document.getElementById("savedDataSummary");
   if (chrome.runtime.lastError) { summary.textContent = "保存件数を取得できませんでした。"; return; }
   const ids = new Set(userDataKeys.flatMap(key => Object.keys(data[key] || {})));
-  // Saved lyrics are never deleted by count (unlimitedStorage), so a large total is pointed out:
-  // the backup page lists the songs and can delete them.
-  chrome.storage.local.getBytesInUse(null, total => {
-    chrome.storage.local.getBytesInUse(userDataKeys, bytes => {
-      if (chrome.runtime.lastError) { summary.textContent = `保存済み ${ids.size}曲（使用量取得失敗）`; return; }
-      const mb = value => (value / 1024 / 1024).toFixed(value >= 10 * 1024 * 1024 ? 0 : 2);
-      summary.textContent = `保存済み ${ids.size}曲 / ${mb(bytes)} MB（キャッシュ・聴いた記録を含む全体 ${mb(total || bytes)} MB）`;
-      if ((total || 0) > STORAGE_WARN_BYTES) summary.textContent += `。保存データが${mb(STORAGE_WARN_BYTES)} MBを超えています。不要な曲は「バックアップと保存データ」から削除できます。`;
-    });
+  chrome.storage.local.getBytesInUse(userDataKeys, bytes => {
+    summary.textContent = chrome.runtime.lastError ? `保存済み ${ids.size}曲（使用量取得失敗）`
+      : `保存済み ${ids.size}曲 / ${(bytes / 1024 / 1024).toFixed(2)} MB`;
   });
 });
 document.getElementById("extensionVersion").textContent = `v${chrome.runtime.getManifest().version_name || chrome.runtime.getManifest().version}`;

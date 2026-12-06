@@ -4,22 +4,6 @@
   // v1.9.8: 同名別アーティストを採用していた旧キャッシュを引き継がない。
   const LYRICS_CACHE_STORAGE_KEY = "ytmlsLyricsCacheV232";
   const LYRICS_CACHE_MAX_ENTRIES = 150;
-  // And about 5 MB in all (word-synced lyrics are large): the oldest go first.
-  const LYRICS_CACHE_MAX_CHARS = 5 * 1024 * 1024;
-  function trimLyricsCache() {
-    while (STATE.lyricsCache.size > LYRICS_CACHE_MAX_ENTRIES) STATE.lyricsCache.delete(STATE.lyricsCache.keys().next().value);
-    let total = 0;
-    const sizes = [];
-    for (const [key, value] of STATE.lyricsCache) {
-      let size = 0;
-      try { size = JSON.stringify(value).length; } catch (_) { size = LYRICS_CACHE_MAX_CHARS; }
-      sizes.push([key, size]); total += size;
-    }
-    for (const [key, size] of sizes) {
-      if (total <= LYRICS_CACHE_MAX_CHARS || STATE.lyricsCache.size <= 1) break;
-      STATE.lyricsCache.delete(key); total -= size;
-    }
-  }
   const MANUAL_SEARCH_STORAGE_KEY = "ytmlsManualSearchOverridesV190";
   const LYRICS_EDITS_STORAGE_KEY = "ytmlsLyricsEditsV199";
   // 固定・ローカル歌詞はユーザーデータなので、キャッシュのように件数で自動削除しない。
@@ -105,8 +89,7 @@
     try {
       chrome.storage.local.get({ [PINNED_LYRICS_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[PINNED_LYRICS_STORAGE_KEY];
-        // A change that arrived meanwhile (storage.onChanged, the whole new map) is newer: kept.
-        if (!STATE.pinnedLyricsLoaded) STATE.pinnedLyrics = stored && typeof stored === "object" ? stored : {};
+        STATE.pinnedLyrics = stored && typeof stored === "object" ? stored : {};
         STATE.pinnedLyricsLoaded = true;
         tick();
       });
@@ -185,7 +168,7 @@
     try {
       chrome.storage.local.get({ [LOCAL_LYRICS_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[LOCAL_LYRICS_STORAGE_KEY];
-        if (!STATE.localLyricsLoaded) STATE.localLyrics = stored && typeof stored === "object" ? stored : {};
+        STATE.localLyrics = stored && typeof stored === "object" ? stored : {};
         STATE.localLyricsLoaded = true;
         tick();
       });
@@ -198,9 +181,7 @@
     try {
       chrome.storage.local.get({ [MANUAL_SEARCH_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[MANUAL_SEARCH_STORAGE_KEY];
-        // Search terms set in this tab before the stored ones arrived stay on top.
-        // (A change from another tab that arrived first is the newer whole map: kept as it is.)
-        if (!STATE.storageChangedFields?.has("manualSearchOverrides")) STATE.manualSearchOverrides = {...(stored && typeof stored === "object" ? stored : {}), ...(STATE.manualSearchOverrides || {})};
+        STATE.manualSearchOverrides = stored && typeof stored === "object" ? stored : {};
         STATE.manualSearchOverridesLoaded = true;
         tick();
       });
@@ -273,11 +254,11 @@
     try {
       chrome.storage.local.get({ [LYRICS_EDITS_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[LYRICS_EDITS_STORAGE_KEY];
-        if (!STATE.storageChangedFields?.has("lyricsEdits")) STATE.lyricsEdits = stored && typeof stored === "object" ? stored : {};
+        STATE.lyricsEdits = stored && typeof stored === "object" ? stored : {};
         STATE.lyricsEditsLoaded = true;
         const candidate = activeOriginalLyricsCandidate();
         const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
-        if (candidate && info && STATE.lastTrackKey && String(info.videoId || "") === String(STATE.displayedVideoId || "")) {
+        if (candidate && info && STATE.lastTrackKey) {
           applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
         }
         updateLyricsToolsUi();
@@ -336,13 +317,8 @@
         const stored = data && data[LYRICS_CACHE_STORAGE_KEY];
         if (!stored || typeof stored !== "object") return;
         for (const [k, v] of Object.entries(stored)) {
-          if (!v || !Array.isArray(v.lines) || !v.lines.length) continue;
-          // A song saved here before the stored list arrived keeps the newer entry.
-          const mine = STATE.lyricsCache.get(k);
-          if (!mine || Number(v.ts || 0) >= Number(mine.ts || 0)) STATE.lyricsCache.set(k, v);
+          if (v && Array.isArray(v.lines) && v.lines.length) STATE.lyricsCache.set(k, v);
         }
-        // The same limits as when adding (a cache written by an older version could be bigger).
-        trimLyricsCache();
       });
     } catch (_) {
       // ストレージ利用不可時は無視。キャッシュ無しで通常通り検索する。
@@ -355,11 +331,7 @@
     const before = change && change.oldValue && typeof change.oldValue === "object" ? change.oldValue : {};
     const after = change && change.newValue && typeof change.newValue === "object" ? change.newValue : {};
     for (const key of Object.keys(before)) {
-      if (Object.prototype.hasOwnProperty.call(after, key)) continue;
-      // Removed in another tab: only if this tab has nothing newer under that song.
-      const mine = STATE.lyricsCache.get(key);
-      const theirs = Number(before[key]?.ts);
-      if (!mine || !Number.isFinite(theirs) || Number(mine.ts || 0) <= theirs) STATE.lyricsCache.delete(key);
+      if (!Object.prototype.hasOwnProperty.call(after, key)) STATE.lyricsCache.delete(key);
     }
     for (const [key, value] of Object.entries(after)) {
       if (!value || !Array.isArray(value.lines) || !value.lines.length) continue;
@@ -386,12 +358,8 @@
     } catch (_) {}
   }
 
-  function rememberLyricsInCache(cacheKey, result, info = null) {
+  function rememberLyricsInCache(cacheKey, result) {
     if (!cacheKey || !result || !Array.isArray(result.lines) || !result.lines.length) return;
-    // The song's name as shown, for finding it again by its words (lyrics-finder.js).
-    const before = STATE.lyricsCache.get(cacheKey);
-    const title = String((info && info.title) || (before && before.title) || "").slice(0, 300);
-    const artist = String((info && info.artist) || (before && before.artist) || "").slice(0, 300);
     STATE.lyricsCache.delete(cacheKey); // 挿入順を更新して簡易LRUとして扱う
     STATE.lyricsCache.set(cacheKey, {
       lines: result.lines,
@@ -402,35 +370,16 @@
       _candidateId: result._candidateId || lyricCandidateIdentity(result),
       _providerSignature: providerConfigSignature(),
       ts: Date.now(),
-      ...(title ? { title } : {}),
-      ...(artist ? { artist } : {}),
     });
-    trimLyricsCache();
-    saveLyricsCacheToStorage();
-  }
-
-  // Lines as the panel draws them: objects with a text, a finite time (or none) and, when there
-  // are words, words with finite times. Lyrics come from providers, the cache, saved lyrics and
-  // other tabs' edits; one broken line (null, a string, a NaN time) used to throw on every tick.
-  function normalizeLyricsLines(lines) {
-    if (!Array.isArray(lines)) return [];
-    const finite = value => (value != null && value !== "" && Number.isFinite(Number(value)) ? Number(value) : null);
-    const out = [];
-    for (const line of lines) {
-      if (!line || typeof line !== "object") continue;
-      const words = Array.isArray(line.words)
-        ? line.words.filter(word => word && typeof word === "object" && Number.isFinite(Number(word.time)))
-          .map(word => ({...word, text: String(word.text ?? ""), time: Number(word.time), end: finite(word.end)}))
-        : [];
-      out.push({...line, text: String(line.text ?? ""), time: finite(line.time), end: finite(line.end), words});
+    while (STATE.lyricsCache.size > LYRICS_CACHE_MAX_ENTRIES) {
+      const oldestKey = STATE.lyricsCache.keys().next().value;
+      STATE.lyricsCache.delete(oldestKey);
     }
-    return out;
+    saveLyricsCacheToStorage();
   }
 
   function applyLyricsResult(result, info, trackKey, searchGeneration) {
     if (!result || !Array.isArray(result.lines) || !result.lines.length) return false;
-    result.lines = normalizeLyricsLines(result.lines);
-    if (!result.lines.length) return false;
     // v1.8.1: 同期情報のない通常歌詞は表示しない。追跡できる歌詞だけを採用する。
     if (String(result.syncLevel || "none") === "none" || !result.lines.some((line) => line && line.time != null)) return false;
     if (trackKey !== STATE.lastTrackKey || searchGeneration !== STATE.searchGeneration) return false;
@@ -457,7 +406,7 @@
     const firstResultForTrack = !STATE.hasLyricsResult || STATE.lastDisplayedTrackKey !== trackKey;
     const edited = applySavedLyricsEdits(result, info);
     const displayResult = edited.result;
-    STATE.lines = normalizeLyricsLines(displayResult.lines);
+    STATE.lines = displayResult.lines;
     STATE.syncLevel = displayResult.syncLevel || "none";
     STATE.hasSync = STATE.syncLevel !== "none" && STATE.lines.some((line) => line.time != null);
     STATE.hasLyricsResult = true;
@@ -505,7 +454,6 @@
     STATE.activeCandidateId = "";
     STATE.manualSelectedCandidateId = "";
     STATE.isCollectingCandidates = false;
-    STATE.candidateCollectToken = (STATE.candidateCollectToken || 0) + 1; // a running collection stops adding
     STATE.candidateSearchKey = "";
     STATE.lyricsAppliedAt = 0;
     STATE.displayedVideoId = "";

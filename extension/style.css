@@ -702,7 +702,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 
 #ytmls-track-offset-popover {
   position: fixed;
-  z-index: var(--ytmls-z-dialog, 2147483646);
+  z-index: 2147483646;
   box-sizing: border-box;
   width: 330px;
   max-height: calc(100vh - 24px);
@@ -931,7 +931,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   .ytmls-track-health { animation: none !important; }
 }
 #ytmls-reload-notice {
-  position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:var(--ytmls-z-notice, 2147483647);
+  position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:2147483647;
   width:min(650px,90vw); padding:16px; border:1px solid #ffad55; border-radius:12px;
   background:var(--ytmls-bg); color:var(--ytmls-text); font:14px/1.6 sans-serif; box-shadow:0 4px 24px #0009;
 }
@@ -947,7 +947,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 #ytmls-more > summary::after { content:"⌄"; margin-left:7px; opacity:.65; }
 #ytmls-more[open] > summary::after { content:"⌃"; }
 .ytmls-more-menu {
-  position:absolute; right:0; top:calc(100% + 8px); z-index:var(--ytmls-z-menu, 30);
+  position:absolute; right:0; top:calc(100% + 8px); z-index:30;
   width:min(288px,calc(100vw - 32px)); padding:8px; border-radius:14px;
   background:var(--ytmls-bg); border:1px solid rgba(var(--ytmls-ink), .14);
   box-shadow:0 10px 30px #0006; color:var(--ytmls-text);
@@ -982,10 +982,10 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 .ytmls-diagnostic-details .ytmls-diagnostics-summary { white-space:normal; overflow-wrap:anywhere; }
 /* A recycled renderer must never expose the lyrics UI on another page. */
 [page-type]:not([page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"]) > #ytmls-panel { display:none !important; }
-#ytmls-external-tab { position: fixed; z-index: calc(var(--ytmls-z-external, 99) + 1); border: 0; padding: 0; background: transparent; color: rgba(var(--ytmls-ink), .7); font: inherit; font-weight: 600; cursor: pointer; }
+#ytmls-external-tab { position: fixed; z-index: 100; border: 0; padding: 0; background: transparent; color: rgba(var(--ytmls-ink), .7); font: inherit; font-weight: 600; cursor: pointer; }
 #ytmls-external-tab[aria-expanded="true"] { border-bottom: 2px solid var(--ytmls-text); color: var(--ytmls-text); }
 #ytmls-external-tab:focus-visible { outline: 2px solid var(--ytmls-text); outline-offset: -4px; }
-#ytmls-external-view { position: fixed; z-index: var(--ytmls-z-external, 99); background: transparent; overflow: hidden; }
+#ytmls-external-view { position: fixed; z-index: 99; background: transparent; overflow: hidden; }
 .ytmls-external-obscured { visibility: hidden !important; pointer-events: none !important; }
 .ytmls-external-native-label, .ytmls-external-native-label * { color: transparent !important; text-shadow: none !important; }
 #ytmls-external-tab[hidden], #ytmls-external-view[hidden] { display: none !important; }
@@ -1179,7 +1179,7 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 .ytmls-extra { display:block; font-size:.48em; line-height:1.6; font-weight:400; margin-top:8px; opacity:.85; -webkit-text-fill-color:currentColor; background:none; }
 .ytmls-rich-line { flex-wrap:wrap; }
 .ytmls-rich-line > .ytmls-extra { flex-basis:100%; }
-#ytmls-fullscreen { position:fixed; inset:0; z-index:var(--ytmls-z-fullscreen, 2147483640); isolation:isolate; background:#221e29; color:white; --ytmls-ink:255,255,255; --ytmls-text:#fff; display:flex; flex-direction:column; padding:24px max(24px,8vw); box-sizing:border-box; font-family:"Roboto","YouTube Sans","Noto Sans JP",sans-serif; }
+#ytmls-fullscreen { position:fixed; inset:0; z-index:2147483640; isolation:isolate; background:#221e29; color:white; --ytmls-ink:255,255,255; --ytmls-text:#fff; display:flex; flex-direction:column; padding:24px max(24px,8vw); box-sizing:border-box; font-family:"Roboto","YouTube Sans","Noto Sans JP",sans-serif; }
 .ytmls-full-backdrop { position:absolute; inset:0; width:100%; height:100%; opacity:.65; filter:blur(12px); z-index:-1; pointer-events:none; }
 .ytmls-full-close { position:absolute; z-index:1; top:18px; right:18px; padding:10px 14px; border:1px solid #ffffff40; border-radius:10px; background:#221e29; color:white; cursor:pointer; }
 .ytmls-full-list { flex:1; min-height:0; overflow:auto; padding:20vh 0; overscroll-behavior:contain; }
@@ -1523,20 +1523,11 @@ html:not(.ytmls-lyrics-motion-lightweight) #ytmls-panel[data-tracking-mode="auto
 html:not(.ytmls-lyrics-motion-lightweight) #ytmls-fullscreen[data-tracking-mode="auto"][data-word-glow="on"] .ytmls-full-line.active .ytmls-word.ytmls-word-current {
   filter: drop-shadow(0 0 6px rgba(255, 255, 255, .55)) drop-shadow(0 0 14px rgba(255, 255, 255, .25)) !important;
 }
-html:not(.ytmls-lyrics-motion-lightweight) :is(#ytmls-panel .ytmls-line.ytmls-active, #ytmls-fullscreen .ytmls-full-line.active) .ytmls-word { transition: filter 160ms ease, color 90ms linear, top 450ms cubic-bezier(.2, .8, .3, 1); }
-
-/* Word-synced lyrics: the word being sung rises a little and stays up once sung, like Apple Music;
-   the line's words settle back when the next line starts. Words are inline (transforms do not
-   apply), so they move with relative positioning, which does not move the words around them. */
-html:not(.ytmls-lyrics-motion-lightweight):not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto"] .ytmls-line, #ytmls-fullscreen[data-tracking-mode="auto"] .ytmls-full-line) .ytmls-word { position: relative; top: 0; }
-html:not(.ytmls-lyrics-motion-lightweight):not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto"] .ytmls-line.ytmls-active, #ytmls-fullscreen[data-tracking-mode="auto"] .ytmls-full-line.active) .ytmls-word:is(.ytmls-word-current, .ytmls-word-sung) { top: -.06em; }
-@media (prefers-reduced-motion: reduce) {
-  html :is(#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line) .ytmls-word { top: 0 !important; }
-}
+html:not(.ytmls-lyrics-motion-lightweight) :is(#ytmls-panel .ytmls-line.ytmls-active, #ytmls-fullscreen .ytmls-full-line.active) .ytmls-word { transition: filter 160ms ease, color 90ms linear; }
 
 /* ---------- Lyrics share card (share-card.js) ---------- */
 #ytmls-share {
-  position: fixed; inset: 0; z-index: var(--ytmls-z-dialog, 2147483646); display: grid; place-items: center; padding: 24px;
+  position: fixed; inset: 0; z-index: 2147483646; display: grid; place-items: center; padding: 24px;
   background: rgb(0 0 0 / .45); opacity: 0; transition: opacity .2s ease;
   font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Segoe UI", sans-serif; color: #fff;
 }
@@ -1574,160 +1565,3 @@ html:not(.ytmls-lyrics-motion-lightweight):not(.ytmls-extra-motion-disabled) :is
 .ytmls-share-actions button:hover { filter: brightness(1.1); }
 @media (max-width: 720px) { .ytmls-share-body { grid-template-columns: 1fr; } .ytmls-share-preview { display: none; } }
 @media (prefers-reduced-motion: reduce) { #ytmls-share, .ytmls-share-sheet { transition: none; } }
-
-/* Sleep timer (sleep-timer.js): the choices in a grid; the notice when it stopped the music. */
-.ytmls-sleep-choices { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 10px 0 6px; }
-#ytmls-tools-pane .ytmls-sleep-status { margin: 2px 0 0; font-size: 15px; font-weight: 600; }
-#ytmls-tools-pane .ytmls-sleep-note { margin: 4px 0 10px; font-size: 12px; opacity: .7; }
-.ytmls-sleep-choices > .ytmls-tool-button { margin: 0; padding-inline: 4px; }
-/* The chosen time: a clear, bright capsule. */
-/* (Stronger than the glass chips' rule in liquid-glass.css.) */
-html #ytmls-tools-pane .ytmls-sleep-choices > .ytmls-tool-button.ytmls-tool-button.ytmls-tool-button[aria-pressed="true"][data-sleep] {
-  background: linear-gradient(rgb(255 255 255 / .9), rgb(255 255 255 / .9)) padding-box, linear-gradient(rgb(255 255 255 / .9), rgb(255 255 255 / .9)) border-box !important;
-  color: #1d1d1f !important;
-}
-#ytmls-tools-pane .ytmls-reading-actions > .ytmls-tools-close { margin-top: 0; }
-.ytmls-sleep-choices > [data-sleep="track"] { grid-column: 1 / -1; }
-#ytmls-sleep-notice { margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; background: rgba(var(--ytmls-ink), .1); font-size: 13px; text-align: center; }
-
-/* Line repeat (line-loop.js): a thin accent bar beside the repeated lines. */
-html :is(#ytmls-list, .ytmls-full-list) > .ytmls-loop-line { position: relative; padding-left: 14px !important; }
-html :is(#ytmls-list, .ytmls-full-list) > .ytmls-loop-line::before {
-  content: ""; position: absolute; left: 0; top: 18%; bottom: 18%; width: 3px; border-radius: 3px;
-  background: rgb(var(--ytmls-art-accent, 255 78 106)); pointer-events: none;
-}
-
-/* Find a song by its words (lyrics-finder.js). */
-.ytmls-finder-form input { width: 100%; box-sizing: border-box; margin: 8px 0 4px; }
-#ytmls-tools-pane .ytmls-finder-status { margin: 4px 0 8px; font-size: 12px; opacity: .75; }
-.ytmls-finder-results { display: grid; gap: 4px; max-height: 360px; overflow: auto; margin-bottom: 10px; }
-.ytmls-finder-item { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); column-gap: 8px; align-items: baseline; text-align: start; padding: 8px 12px; border: 0; border-radius: 12px; background: rgba(var(--ytmls-ink), .06); color: inherit; font: inherit; cursor: pointer; }
-.ytmls-finder-item:is(:hover, :focus-visible):not(:disabled) { background: rgba(var(--ytmls-ink), .14); }
-.ytmls-finder-item:disabled { opacity: .55; cursor: default; }
-.ytmls-finder-name { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ytmls-finder-artist { font-size: 12px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ytmls-finder-line { grid-column: 1 / -1; font-size: 13px; opacity: .85; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* Your own English readings (english-readings.js). */
-#ytmls-tools-pane .ytmls-english-note { margin: 4px 0 6px; font-size: 12px; line-height: 1.5; opacity: .75; }
-#ytmls-tools-pane .ytmls-english-status { margin: 0 0 6px; font-size: 12px; }
-#ytmls-tools-pane .ytmls-english-status:empty { display: none; }
-.ytmls-english-list { max-height: min(170px, 22vh); overflow: auto; margin: 0 -4px 10px; padding: 0 4px; }
-.ytmls-english-section + .ytmls-english-section { margin-top: 10px; }
-.ytmls-english-section-title { margin: 0 0 4px; font-size: 11px; font-weight: 700; opacity: .6; }
-.ytmls-english-row { display: grid; grid-template-columns: minmax(80px, 34%) minmax(0, 1fr); align-items: center; gap: 8px; padding: 2px 0; }
-.ytmls-english-word { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#ytmls-tools-pane .ytmls-english-row input, #ytmls-tools-pane .ytmls-english-add input { width: 100%; min-width: 0; box-sizing: border-box; margin: 0; padding-block: 5px; font-size: 13px; }
-.ytmls-english-add { display: grid; grid-template-columns: minmax(80px, 34%) minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 10px; }
-.ytmls-english-add > .ytmls-tool-button { margin: 0; }
-
-/* Listening history (listening-history.js). */
-.ytmls-listening-tabs { display: flex; gap: 6px; margin: 8px 0 6px; }
-.ytmls-listening-tabs > .ytmls-tool-button { margin: 0; flex: 1; }
-html #ytmls-tools-pane .ytmls-listening-tabs > .ytmls-tool-button.ytmls-tool-button.ytmls-tool-button[aria-selected="true"][data-period] {
-  background: linear-gradient(rgb(255 255 255 / .9), rgb(255 255 255 / .9)) padding-box, linear-gradient(rgb(255 255 255 / .9), rgb(255 255 255 / .9)) border-box !important; color: #1d1d1f !important;
-}
-.ytmls-listening-body { max-height: min(240px, 32vh); overflow: auto; margin-bottom: 6px; }
-.ytmls-listening-total { font-size: 20px; font-weight: 800; margin: 4px 0 8px; }
-.ytmls-listening-label { margin: 8px 0 4px; font-size: 11px; font-weight: 700; opacity: .6; }
-.ytmls-listening-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; counter-reset: rank; }
-.ytmls-listening-list > li { counter-increment: rank; }
-.ytmls-listening-song, .ytmls-listening-artist-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline; width: 100%; padding: 6px 10px; border: 0; border-radius: 10px; background: rgba(var(--ytmls-ink), .06); color: inherit; font: inherit; text-align: start; box-sizing: border-box; }
-.ytmls-listening-song { cursor: pointer; grid-template-rows: auto auto; }
-.ytmls-listening-song:is(:hover, :focus-visible) { background: rgba(var(--ytmls-ink), .14); }
-.ytmls-listening-song::before, .ytmls-listening-artist-row::before { content: counter(rank); font-size: 12px; font-weight: 800; opacity: .55; }
-.ytmls-listening-song::before { grid-row: 1 / 3; align-self: center; }
-.ytmls-listening-name { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ytmls-listening-artist { grid-column: 2; font-size: 11px; opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ytmls-listening-count { grid-column: 3; grid-row: 1; font-size: 11px; opacity: .7; white-space: nowrap; }
-#ytmls-tools-pane .ytmls-listening-note { margin: 4px 0; font-size: 11px; opacity: .6; }
-.ytmls-listening-options { margin-bottom: 6px; }
-
-/* 曲の中のフレーズ検索（読むモード, phrase-search.js） */
-#ytmls-phrase-search { display:flex; align-items:center; gap:6px; flex:0 0 auto; margin:6px var(--ytmls-tools-inset, 24px) 0; padding:4px 6px 4px 12px; border-radius:999px; background:rgba(var(--ytmls-ink, 255,255,255), .08); box-shadow:inset 0 0 0 1px rgba(var(--ytmls-ink, 255,255,255), .1); }
-#ytmls-phrase-search[hidden] { display:none; }
-#ytmls-phrase-search input { flex:1 1 auto; min-width:0; border:0; outline:none; background:none; color:inherit; font:inherit; font-size:14px; padding:4px 0; }
-#ytmls-phrase-search input::placeholder { color:rgba(var(--ytmls-ink, 255,255,255), .45); }
-#ytmls-phrase-search .ytmls-phrase-count { flex:0 0 auto; font-size:12px; color:rgba(var(--ytmls-ink, 255,255,255), .6); font-variant-numeric:tabular-nums; }
-#ytmls-phrase-search button { flex:0 0 auto; border:0; border-radius:999px; padding:4px 10px; background:rgba(var(--ytmls-ink, 255,255,255), .1); color:inherit; font:inherit; font-size:12.5px; cursor:pointer; }
-#ytmls-phrase-search button:disabled { opacity:.35; cursor:default; }
-#ytmls-phrase-search button:not(:disabled):hover { background:rgba(var(--ytmls-ink, 255,255,255), .18); }
-#ytmls-list .ytmls-line.ytmls-phrase-hit { text-decoration:underline; text-decoration-color:rgb(var(--ytmls-art-accent, 255 78 106) / .55); text-underline-offset:.18em; text-decoration-thickness:2px; }
-#ytmls-list .ytmls-line.ytmls-phrase-current { text-decoration-color:rgb(var(--ytmls-art-accent, 255 78 106)); opacity:1 !important; filter:none !important; }
-/* The small numbers at the top of 聴いた記録. */
-.ytmls-listening-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 4px 0 6px; }
-.ytmls-listening-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 7px 8px; border-radius: 10px; background: rgba(var(--ytmls-ink), .06); }
-.ytmls-listening-tile dd { margin: 0; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ytmls-listening-tile dt { order: 2; font-size: 10.5px; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 420px) { .ytmls-listening-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-
-/* Narrow windows (640px and less): the tools pane takes the panel's width, its button rows wrap,
-   and nothing in it scrolls sideways. */
-@media (max-width: 640px) {
-  #ytmls-tools-pane { margin-inline: 8px; padding: 12px; max-height: min(460px, 62vh); overflow-x: hidden; }
-  #ytmls-tools-pane :is(.ytmls-edit-actions, .ytmls-reading-actions, .ytmls-sleep-choices, .ytmls-listening-tabs) { flex-wrap: wrap; }
-  #ytmls-tools-pane :is(textarea, input, select) { max-width: 100%; box-sizing: border-box; }
-  #ytmls-phrase-search { margin-inline: 8px; }
-}
-/* No ring around the text field itself (YouTube Music's own focus ring showed as a blue box):
-   the whole pill brightens a little instead, so where you are typing still shows. */
-#ytmls-panel #ytmls-phrase-search input:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; border: 0 !important; }
-#ytmls-phrase-search:focus-within { background: rgba(var(--ytmls-ink, 255,255,255), .12); box-shadow: inset 0 0 0 1px rgba(var(--ytmls-ink, 255,255,255), .28); }
-
-/* ---------- 次のコンテンツ: the drag handle and a held row (queue-drag.js) ----------
-   YouTube Music shows a ≡ handle left of the artwork on hover, which pushed the artwork aside. The
-   handle (found by its place, queue-drag.js → .ytmls-queue-handle) now lies, unseen, over the left edge of the row: the artwork stays put, and the row is still
-   held from its left edge (the cursor turns into a hand there). */
-ytmusic-player-queue-item { position: relative; }
-ytmusic-player-queue-item .ytmls-queue-handle {
-  position: absolute !important; left: 0 !important; top: 0 !important; bottom: 0 !important;
-  width: 22px !important; height: auto !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important;
-  opacity: 0 !important; z-index: 2; cursor: grab; user-select: none; -webkit-user-select: none;
-}
-ytmusic-player-queue-item .ytmls-queue-handle:active { cursor: grabbing; }
-/* Held: the real row stays in its place, faded (YouTube Music must find the other rows under the
-   pointer to know where it goes), and a copy lifts above the page and follows the pointer. The copy
-   takes no clicks. Its shadow reaches only 8px sideways. */
-ytmusic-player-queue-item.ytmls-queue-held { opacity: .35; transition: opacity .16s ease !important; }
-.ytmls-queue-ghost {
-  position: fixed; z-index: var(--ytmls-z-drag, 2147483600); pointer-events: none; box-sizing: border-box;
-  display: flex; align-items: center; gap: 14px; padding: 0 14px 0 16px; border-radius: 12px;
-  color: #fff; font: 500 14px/1.3 "YouTube Sans", Roboto, "Hiragino Sans", sans-serif;
-  background: rgb(58 38 68 / .82);
-  -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16), 0 12px 22px -10px rgb(0 0 0 / .6);
-  will-change: transform; transition: opacity .2s ease, scale .2s cubic-bezier(.2, .8, .2, 1);
-  scale: 1; opacity: .96;
-}
-.ytmls-queue-ghost.is-lifted { scale: 1.02; opacity: 1; }
-.ytmls-queue-ghost-art { flex: none; width: 40px; height: 40px; border-radius: 6px; background: rgb(255 255 255 / .12) center / cover no-repeat; }
-.ytmls-queue-ghost-text { display: flex; flex-direction: column; min-width: 0; }
-.ytmls-queue-ghost-title, .ytmls-queue-ghost-byline { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.ytmls-queue-ghost-byline { font-size: 13px; color: rgb(255 255 255 / .65); }
-:root[data-ytmls-theme="light"] .ytmls-queue-ghost { color: #111; background: rgb(255 255 255 / .82); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .06), 0 12px 22px -10px rgb(0 0 0 / .3); }
-:root[data-ytmls-theme="light"] .ytmls-queue-ghost-byline { color: rgb(0 0 0 / .55); }
-/* Where the row will go. */
-.ytmls-queue-drop-line {
-  position: fixed; z-index: calc(var(--ytmls-z-drag, 2147483600) - 1); pointer-events: none; height: 2px; border-radius: 2px;
-  background: rgb(255 255 255 / .9); box-shadow: 0 0 8px rgb(255 255 255 / .55);
-}
-.ytmls-queue-drop-line[hidden] { display: none; }
-:root[data-ytmls-theme="light"] .ytmls-queue-drop-line { background: rgb(0 0 0 / .7); box-shadow: none; }
-
-/* Dropped and really moved: the row flashes once as it lands (queue-drag.js). An overlay, because
-   YouTube Music's hover colour is set with !important and would hide a background animation. */
-ytmusic-player-queue-item.ytmls-queue-landed::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: rgb(255 255 255 / .14); animation: ytmls-queue-land .38s ease-out forwards;
-}
-:root[data-ytmls-theme="light"] ytmusic-player-queue-item.ytmls-queue-landed::after { background: rgb(0 0 0 / .08); }
-@keyframes ytmls-queue-land { from { opacity: 1; } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  ytmusic-player-queue-item.ytmls-queue-landed::after { display: none; }
-}
-
-/* Shuffle on (the extension's own, apple-shell controls.js): 次のコンテンツ shows the shuffled order.
-   The rows keep their place in the page (so YouTube Music still plays them when pressed); their
-   list is laid out as a column and each row gets its place with `order`. */
-html.ytmls-shuffle-on .ytmls-shuffle-list { display: flex !important; flex-direction: column !important; }
-html.ytmls-shuffle-on .ytmls-shuffle-list > .ytmls-shuffle-row, html.ytmls-shuffle-on .ytmls-shuffle-list > .ytmls-shuffle-other { flex: none !important; }

@@ -413,6 +413,7 @@
   }
 
   function resetLyricsAutoOpenIdle() {
+    STATE.lyricsAutoOpenToken += 1;
     STATE.lyricsAutoOpenExpectedVideoId = '';
     STATE.lyricsAutoOpenUntil = 0;
     STATE.lyricsAutoOpenSelectedSince = 0;
@@ -443,37 +444,7 @@
     }
   }
 
-  // A button or row held down (for example a queue row's drag handle, held still) is not "idle":
-  // 歌詞 does not open under the person's finger. pointercancel alone is not an end here: the browser sends
-  // it when a held row turns into a native drag, which ends with dragend.
-  function notePointerHeld(event) {
-    if (!event || event.isTrusted !== true) return;
-    if (event.type === 'pointerdown' || event.type === 'dragstart') STATE.pointerHeldAt = performance.now();
-    else STATE.pointerHeldAt = 0;
-    STATE.pointerNativeDrag = event.type === 'dragstart';
-  }
-  function pointerHeldNow() {
-    // A release the page swallowed must not block the auto-open for ever: one minute at most.
-    return !!STATE.pointerHeldAt && performance.now() - STATE.pointerHeldAt < 60000;
-  }
-
   function bindAutoLyricsIdleInteractionWatch() {
-    for (const type of ['pointerdown', 'dragstart', 'pointerup', 'dragend', 'drop']) document.addEventListener(type, notePointerHeld, true);
-    window.addEventListener('blur', () => { STATE.pointerHeldAt = 0; });
-    // A press whose pointerup never reached the page (a scrollbar, a native control): the first
-    // move with no button down, or the mouseup, ends it.
-    document.addEventListener('mouseup', event => { if (event.isTrusted && !STATE.pointerNativeDrag) STATE.pointerHeldAt = 0; }, true);
-    document.addEventListener('pointermove', event => {
-      if (STATE.pointerHeldAt && event.isTrusted && event.pointerType === 'mouse' && event.buttons === 0 && !STATE.pointerNativeDrag) STATE.pointerHeldAt = 0;
-    }, { capture: true, passive: true });
-    // A touch that turned into a scroll ends with pointercancel and no pointerup: let go after a
-    // moment, unless it became a native drag (which ends with dragend).
-    document.addEventListener('pointercancel', event => {
-      if (!event.isTrusted) return;
-      const at = STATE.pointerHeldAt;
-      // Chrome sends pointercancel just after dragstart too: a running native drag stays held.
-      setTimeout(() => { if (STATE.pointerHeldAt === at && !STATE.pointerNativeDrag) STATE.pointerHeldAt = 0; }, 150);
-    }, true);
     document.addEventListener('pointerdown', noteUserInteraction, true);
     document.addEventListener('keydown', noteUserInteraction, true);
     document.addEventListener('wheel', noteUserInteraction, { capture: true, passive: true });
@@ -500,8 +471,7 @@
       STATE.lyricsAutoOpenArmedAt = now;
       STATE.lyricsAutoOpenExpectedVideoId = activeVideoId;
       STATE.lyricsAutoOpenLastClickAt = 0;
-    } else if (activeVideoId && activeVideoId !== STATE.lyricsAutoOpenExpectedVideoId) {
-      // (Also when armed before the song was known: the 2 seconds count from when it is.)
+    } else if (activeVideoId && STATE.lyricsAutoOpenExpectedVideoId && activeVideoId !== STATE.lyricsAutoOpenExpectedVideoId) {
       // 曲が変わったら新しい曲として2秒を数え直す。
       STATE.lyricsAutoOpenArmedAt = now;
       STATE.lyricsAutoOpenExpectedVideoId = activeVideoId;
@@ -517,9 +487,9 @@
     }
 
     const now = performance.now();
-    // While the glass bead on the tabs, a queue row or anything else is held, the person is doing
-    // something: wait, and count the idle time from the release.
-    if (pointerHeldNow() || document.querySelector('.ytmls-tabs-segment[data-dragging]')) {
+    // While the glass bead on the tabs is held, the person is choosing: wait, and count the
+    // idle time from the release.
+    if (document.querySelector('.ytmls-tabs-segment[data-dragging]')) {
       STATE.lastUserInteractionAt = now;
       return;
     }

@@ -10,10 +10,6 @@
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
-    // Candidate collections running ("collect::<song key>"): their providers keep going while the
-    // song is the one playing, without lifting the main search's time limit (searchCutoffKey).
-    collectKeys: new Set(),
-    searchCutoffKey: "", // この曲の検索は時間切れ（プロバイダは次の確認で止まる）
     focusFade: true,
     autoLyricsOnIdle: true, // 「次のコンテンツ」表示後、無操作なら歌詞タブへ移動
     lines: [],
@@ -79,14 +75,13 @@
     lastKnownVideoId: "",
     lyricsCache: new Map(), // 曲(タイトル+アーティスト)ごとの取得済み歌詞キャッシュ
     playerSnapshot: null, // MAIN world の YouTube Player API から取得した実再生状態
+    lyricsAutoOpenToken: 0, // 曲切替時に「歌詞」タブを優先して開く再試行世代
     lyricsAutoOpenExpectedVideoId: "",
     lyricsAutoOpenUntil: 0,
     lyricsAutoOpenSelectedSince: 0,
     lyricsAutoOpenArmedAt: 0,
     lyricsAutoOpenLastClickAt: 0,
     lastUserInteractionAt: 0,
-    pointerHeldAt: 0,
-    pointerNativeDrag: false,
     trackTimingOffsets: {}, // videoIdごとの曲別歌詞補正
     trackTimingOffsetsLoaded: false,
     // v1.8.2: 取得/追跡状態と自己復旧。便利機能ではなく、曲切替時の
@@ -160,7 +155,6 @@
   let exportLyricsButtonEl = null;
   let candidateSaveBusy = false;
   let candidatePointerDown = false; // a press inside the candidate list is in progress
-  let candidatePointerDownAt = 0;
   let candidateRefreshPending = false;
   let lyricsToolsPaneEl = null;
   let lyricsToolsPaneMode = "";
@@ -232,14 +226,8 @@
 
   // A provider search goes on while its song is the one shown, or the one being looked up ahead
   // (lyrics-prefetch.js); either way it stops once neither wants it.
-  // The time limit of one song's lyrics search (track-search.js): nothing shown yet / lyrics shown.
-  const SEARCH_DEADLINE_MS = 20000, SEARCH_DEADLINE_SHOWN_MS = 30000;
   function trackKeyWanted(trackKey) {
-    if (!trackKey) return false;
-    if (STATE.prefetchKeys.has(trackKey)) return true;
-    if (STATE.collectKeys?.has(trackKey)) return trackKey.replace(/^collect\d+::/, '') === STATE.lastTrackKey;
-    // A search past its time limit (track-search.js): its providers stop at their next check.
-    return trackKey === STATE.lastTrackKey && trackKey !== STATE.searchCutoffKey;
+    return Boolean(trackKey) && (trackKey === STATE.lastTrackKey || STATE.prefetchKeys.has(trackKey));
   }
   // Provider progress shows in the lyrics panel only for the song on screen, never for a look-ahead.
   function providerStatus(trackKey, text) {

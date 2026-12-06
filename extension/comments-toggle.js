@@ -55,7 +55,7 @@
     applyPanels();
   }
 
-  chrome.storage.local.get({hideYtmComments: true}, data => { hide = chrome.runtime?.lastError ? true : data?.hideYtmComments !== false; loaded = true; apply(); });
+  chrome.storage.local.get({hideYtmComments: true}, data => { hide = data.hideYtmComments !== false; loaded = true; apply(); });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.hideYtmComments) { hide = changes.hideYtmComments.newValue !== false; lastWalk = 0; apply(); }
   });

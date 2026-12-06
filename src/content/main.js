@@ -4,21 +4,9 @@
    try { return tickMeasured(...args); } finally { if (started) globalThis.ytmlsPerfAdd?.('content tick (300ms)', performance.now() - started); }
   }
   // Each step of the regular tick is timed for the diagnostics (Perf: own=[tick:…]).
-  // One part of the tick failing (or an async part rejecting) must not stop the others: the error
-  // is kept for the diagnostics (STATE.lastTickError) and the next tick runs normally.
-  function noteTickError(name, error) {
-    STATE.lastTickError = `${name}: ${String(error?.message || error).slice(0, 120)}`;
-  }
   function tickPart(name, fn) {
     const started = globalThis.ytmlsPerfOn ? performance.now() : 0;
-    try {
-      const result = fn();
-      if (result && typeof result.then === "function") result.then(null, error => noteTickError(name, error));
-      return result;
-    } catch (error) {
-      noteTickError(name, error);
-      return undefined;
-    } finally { if (started) globalThis.ytmlsPerfAdd?.(`tick:${name}`, performance.now() - started); }
+    try { return fn(); } finally { if (started) globalThis.ytmlsPerfAdd?.(`tick:${name}`, performance.now() - started); }
   }
   function tickMeasured() {
     if (document.hidden || !runtimeAvailable()) return;
@@ -72,13 +60,9 @@
       attributeFilter: ["page-type", "aria-selected", "selected", "aria-hidden"],
     });
     bindAutoLyricsIdleInteractionWatch();
-    if (typeof bindQueueDrag === 'function') bindQueueDrag();
     bindProviderTestListener();
     loadSettings();
     initPracticeStorage();
-    if (typeof initEnglishReadingOverrides === "function") initEnglishReadingOverrides();
-    if (typeof initFadeOnPause === "function") initFadeOnPause();
-    if (typeof initListeningHistory === "function") initListeningHistory();
     loadTrackTimingOffsets();
     loadLyricsCacheFromStorage();
     loadManualSearchOverrides();

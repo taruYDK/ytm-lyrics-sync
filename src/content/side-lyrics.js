@@ -152,9 +152,7 @@ function renderSideLyrics() {
  if (title.textContent !== titleText) title.textContent = titleText;
  // The message is part of it: rows are built only without one, so they are built again when it goes.
  const signature = [STATE.displayedVideoId, STATE.activeCandidateId, STATE.lines.length, listEl?.children.length || 0,
-  typeof practiceExtrasGeneration === 'undefined' ? 0 : practiceExtrasGeneration,
-  // Readings put into the rows in place (furigana arriving) count too.
-  typeof lyricsReadingGeneration === 'undefined' ? 0 : lyricsReadingGeneration, message].join(':');
+  typeof practiceExtrasGeneration === 'undefined' ? 0 : practiceExtrasGeneration, message].join(':');
  if (signature !== sideLyricsSignature) {
   sideLyricsSignature = signature;
   sideLyricsIndex = -2;
@@ -323,29 +321,7 @@ body:not(.show-lyrics) .artist { font-size: clamp(12px, 3.6vw, 15px); margin-top
 @media (max-height: 195px) { .next { display: none; } }
 @media (max-height: 130px) { .time { display: none; } }
 @media (max-width: 300px) { .art { display: none; } .app { grid-template-columns: minmax(0, 1fr); } }
-/* The size switch at the top right (shown under the pointer): 2行 (the line and the next one only,
-   for a corner of the screen while working) ⇔ the usual view. */
-button.size { position: fixed; top: 6px; right: 6px; z-index: 2; width: 26px; height: 26px; background: #0000004d; opacity: 0; transition: opacity .2s; }
-button.size svg { width: 15px; height: 15px; }
-body:hover button.size, button.size:focus-visible { opacity: 1; }
-body.compact .art, body.compact .meta, body.compact .bottom { display: none; }
-body.compact .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 8px 14px; }
-body.compact .info { gap: 2px; }
-body.compact .line { font-size: clamp(15px, 5.4vw, 24px); -webkit-line-clamp: 2; }
-body.compact .next { display: block; font-size: clamp(12px, 3.8vw, 16px); }
-body.compact:not(.show-lyrics) .meta { display: block; }
-body.compact:not(.show-lyrics) .line, body.compact:not(.show-lyrics) .next { display: none; }
-/* In 2行 the play button floats in at the bottom right under the pointer. */
-body.compact .bottom.peek { display: flex; position: fixed; right: 4px; bottom: 2px; opacity: 0; transition: opacity .2s; }
-body.compact .bottom.peek .seek, body.compact .bottom.peek .controls-end { display: none; }
-body.compact:hover .bottom.peek { opacity: 1; }
 `;
-const MINI_PLAYER_SIZES = {usual: [420, 210], compact: [380, 104]};
-let miniPlayerCompact = false;
-const MINI_SIZE_ICONS = {
- compact: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>',
- usual: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>',
-};
 function miniPlayerSupported() {
  return typeof window.documentPictureInPicture?.requestWindow === 'function';
 }
@@ -354,25 +330,13 @@ function miniPlayerIcon(name) {
  if (icons?.[name]) return icons[name];
  return typeof fullscreenNowIcon === 'function' ? fullscreenNowIcon(name) : '';
 }
-// While a window is being asked for: a second press (toolbar and menu, a double click) waits for
-// the same one instead of opening another that nothing would manage.
-let miniPlayerOpening = null;
-let miniPlayerWantOpen = false;
 async function toggleMiniPlayer(force) {
- // While a window is being asked for, the last request wins: a close (or a second toggle) closes it
- // as soon as it arrives.
- if (miniPlayerOpening) { miniPlayerWantOpen = typeof force === 'boolean' ? force : !miniPlayerWantOpen; return miniPlayerOpening.then(() => Boolean(miniPlayerWindow)); }
- miniPlayerWantOpen = true;
  const open = typeof force === 'boolean' ? force : !miniPlayerWindow;
  if (!open) { miniPlayerWindow?.close(); miniPlayerWindow = null; return false; }
  if (miniPlayerWindow) { miniPlayerWindow.focus(); return true; }
  if (!miniPlayerSupported()) return false;
  let win;
- const [width, height] = MINI_PLAYER_SIZES[miniPlayerCompact ? 'compact' : 'usual'];
- miniPlayerOpening = window.documentPictureInPicture.requestWindow({width, height}).then(w => w, () => null);
- try { win = await miniPlayerOpening; } finally { miniPlayerOpening = null; }
- if (!win) return false;
- if (!miniPlayerWantOpen) { try { win.close(); } catch (_) {} return false; }
+ try { win = await window.documentPictureInPicture.requestWindow({width: 420, height: 210}); } catch (_) { return false; }
  miniPlayerWindow = win;
  const doc = win.document;
  doc.title = 'ミニプレーヤー';
@@ -407,27 +371,9 @@ async function toggleMiniPlayer(force) {
   doc.body.classList.toggle('show-lyrics', on);
   lyricsButton.setAttribute('aria-pressed', String(on));
   lyricsButton.setAttribute('aria-label', on ? '歌詞を隠す' : '歌詞を表示');
+  lyricsButton.setAttribute('aria-label', lyricsButton.title);
  });
  lyricsButton.setAttribute('aria-pressed', 'true');
- // 2行 ⇔ the usual view: the window takes the matching size (the browser may keep the user's own).
- const sizeButton = doc.createElement('button');
- sizeButton.type = 'button';
- sizeButton.className = 'size';
- const showSize = () => {
-  doc.body.classList.toggle('compact', miniPlayerCompact);
-  doc.querySelector('.bottom').classList.toggle('peek', miniPlayerCompact);
-  sizeButton.innerHTML = MINI_SIZE_ICONS[miniPlayerCompact ? 'usual' : 'compact'];
-  sizeButton.setAttribute('aria-label', miniPlayerCompact ? 'いつもの表示' : '2行だけの小さな表示');
-  sizeButton.title = sizeButton.getAttribute('aria-label');
- };
- sizeButton.addEventListener('click', () => {
-  miniPlayerCompact = !miniPlayerCompact;
-  showSize();
-  const [w, h] = MINI_PLAYER_SIZES[miniPlayerCompact ? 'compact' : 'usual'];
-  try { win.resizeTo(w, h); } catch (_) {}
- });
- doc.body.append(sizeButton);
- showSize();
  doc.querySelector('.progress').addEventListener('click', event => {
   const rect = event.currentTarget.getBoundingClientRect();
   const media = getVideoElement(), duration = getAuthoritativeDuration(media), id = getAuthoritativeVideoId();
@@ -436,7 +382,7 @@ async function toggleMiniPlayer(force) {
  win.addEventListener('keydown', event => {
   if (event.code === 'Space') { event.preventDefault(); transport('play')(); }
  });
- win.addEventListener('pagehide', () => { if (miniPlayerWindow === win) miniPlayerWindow = null; if (typeof updateMiniPlayerControl === 'function') updateMiniPlayerControl(); });
+ win.addEventListener('pagehide', () => { if (miniPlayerWindow === win) miniPlayerWindow = null; });
  let shown = {};
  const set = (selector, value, prop = 'textContent') => {
   if (shown[selector] === value) return;
@@ -470,6 +416,7 @@ async function toggleMiniPlayer(force) {
    shown.playing = playing;
    play.innerHTML = miniPlayerIcon(playing ? 'pause' : 'play');
    play.setAttribute('aria-label', playing ? '一時停止' : '再生');
+   play.setAttribute('aria-label', play.title);
   }
   win.requestAnimationFrame(frame);
  };
@@ -479,32 +426,3 @@ async function toggleMiniPlayer(force) {
 
 globalThis.ytmlsSideLyrics = Object.freeze({toggle: toggleSideLyrics, isOpen: sideLyricsOpen});
 globalThis.ytmlsMiniPlayer = Object.freeze({toggle: toggleMiniPlayer, isOpen: () => Boolean(miniPlayerWindow), supported: miniPlayerSupported});
-
-// The mini player from the usual screen too (the Mac-like look has its own toolbar button): ツール →
-// 「小窓で歌詞を表示」. It floats above other windows, so the synced lyrics can be followed while
-// YouTube Music's tab is behind other work. Hidden where the browser has no Document
-// Picture-in-Picture (before Chrome 116).
-function ensureMiniPlayerControl() {
- const group = lyricsToolsEl?.querySelector('#ytmls-storage-menu');
- if (!group) return;
- let button = group.querySelector('#ytmls-mini-player');
- if (!button) {
-  button = practiceButton(group, '小窓で歌詞を表示', () => {
-   const more = lyricsToolsEl.querySelector('#ytmls-more'); if (more) closeMoreMenu(more);
-   void toggleMiniPlayer().then(updateMiniPlayerControl);
-  });
-  button.id = 'ytmls-mini-player'; button.dataset.icon = 'pip';
-  button.setAttribute('aria-description', 'ほかのウィンドウの手前に、同期歌詞の小さなウィンドウを出します');
-  const sleep = group.querySelector('#ytmls-sleep-timer');
-  if (sleep) sleep.after(button); else group.prepend(button);
- }
- updateMiniPlayerControl();
-}
-function updateMiniPlayerControl() {
- const button = lyricsToolsEl?.querySelector('#ytmls-mini-player');
- if (!button) return;
- const hidden = !miniPlayerSupported();
- if (button.hidden !== hidden) button.hidden = hidden;
- const label = miniPlayerWindow ? '小窓を閉じる' : '小窓で歌詞を表示';
- if (button.textContent !== label) button.textContent = label;
-}

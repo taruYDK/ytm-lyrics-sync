@@ -58,7 +58,6 @@ function reportPracticeLoadError() {
  if(notice.textContent!==message)notice.textContent=message;
  notice.hidden=!message;
 }
-const practiceChangedFirst={local:false,sync:false};
 function loadPracticeSettings(area) {
  if(practiceSettingsLoads[area])return practiceSettingsLoads[area];
  const operation=new Promise(resolve=>{
@@ -71,9 +70,8 @@ function loadPracticeSettings(area) {
      return;
     }
     delete practiceLoadErrors[area];
-    // (A change that arrived first through onChanged is newer: kept.)
-    if(area==='local'){if(!practiceChangedFirst.local)practiceData=data[PRACTICE_KEY]||{};practiceLocalReady=true;}
-    else {if(!practiceChangedFirst.sync)practiceGlobal={fontSize:Number(data.fontSize)||32,readingJapanese:data.readingJapanese!==false,readingEnglish:data.readingEnglish!==false};practiceSyncReady=true;}
+    if(area==='local'){practiceData=data[PRACTICE_KEY]||{};practiceLocalReady=true;}
+    else {practiceGlobal={fontSize:Number(data.fontSize)||32,readingJapanese:data.readingJapanese!==false,readingEnglish:data.readingEnglish!==false};practiceSyncReady=true;}
     reportPracticeLoadError();applyPracticePrefs();void refreshPracticeExtras();resolve(true);
    };
    try {chrome.storage[area].get(area==='local'?{[PRACTICE_KEY]:{}}:practiceGlobal,data=>{
@@ -90,8 +88,8 @@ function initPracticeStorage() {
  document.addEventListener('fullscreenchange',()=>{if(practiceFullscreen?.dataset.native==='true'&&document.fullscreenElement!==practiceFullscreen)closePracticeFullscreen(false);});
  void loadPracticeSettings('local');void loadPracticeSettings('sync');
  chrome.storage.onChanged.addListener((changes,area)=>{
-  if(area==='local'&&changes[PRACTICE_KEY]){if(!practiceLocalReady)practiceChangedFirst.local=true;practiceData=changes[PRACTICE_KEY].newValue||{};applyPracticePrefs();void refreshPracticeExtras();}
-  if(area==='sync'){let any=false;for(const k of Object.keys(practiceGlobal))if(changes[k]){any=true;practiceGlobal[k]=changes[k].newValue??(k==='fontSize'?32:true);}if(any&&!practiceSyncReady)practiceChangedFirst.sync=true;applyPracticePrefs();}
+  if(area==='local'&&changes[PRACTICE_KEY]){practiceData=changes[PRACTICE_KEY].newValue||{};applyPracticePrefs();void refreshPracticeExtras();}
+  if(area==='sync'){for(const k of Object.keys(practiceGlobal))if(changes[k])practiceGlobal[k]=changes[k].newValue??(k==='fontSize'?32:true);applyPracticePrefs();}
  });
 }
 function practicePane(title) {
@@ -143,7 +141,6 @@ function showTrackDisplay() {
  const size=practiceField(p.body,'文字サイズ（10〜100px）','number',prefs.fontSize);size.min='10';size.max='100';
  const ja=practiceField(p.body,'日本語ふりがな','checkbox',prefs.readingJapanese),en=practiceField(p.body,'英語カタカナ読み','checkbox',prefs.readingEnglish);
  const ro=practiceField(p.body,'ローマ字を表示','checkbox',prefs.showRomaji);
- const tr=practiceField(p.body,'和訳を表示（外国語の歌詞）','checkbox',prefs.showTranslation);
  const metadata={title:STATE.lastDisplayedTitle||'',artist:STATE.lastDisplayedArtist||''};let revision=0;
  const report=(version,text)=>{if(version===revision&&p.body.isConnected&&practiceCurrent(p.id,p.lines))p.status.textContent=text;};
  const save=(key,value)=>{
@@ -163,14 +160,12 @@ function showTrackDisplay() {
  for(const [field,key] of [[ja,'readingJapanese'],[en,'readingEnglish'],[ro,'showRomaji']]){
   field.addEventListener('change',()=>save(key,field.checked));
  }
- // Turning it on may need the language downloaded first; that starts here, from the click.
- tr.addEventListener('change',()=>{save('showTranslation',tr.checked);if(tr.checked)void startLyricsTranslationFromClick(p.lines,text=>{if(p.body.isConnected)p.status.textContent=text;});});
  practiceButton(p.body,'共通設定に戻す',()=>{
   if(!practiceGuard(p))return;
   const version=++revision;p.status.textContent='保存中…';
   void queuePracticeSettingsSave(()=>{const entry={...practiceEntry(p.id),...metadata};delete entry.settings;return savePracticeEntry(p.id,entry);}).then(()=>{
    if(version!==revision||!p.body.isConnected||!practiceCurrent(p.id,p.lines))return;
-   const restored=editingPrefs();size.value=String(restored.fontSize);ja.checked=restored.readingJapanese;en.checked=restored.readingEnglish;ro.checked=Boolean(restored.showRomaji);tr.checked=Boolean(restored.showTranslation);report(version,'共通の表示設定に戻しました');
+   const restored=editingPrefs();size.value=String(restored.fontSize);ja.checked=restored.readingJapanese;en.checked=restored.readingEnglish;ro.checked=Boolean(restored.showRomaji);report(version,'共通の表示設定に戻しました');
   },e=>report(version,'保存できませんでした：'+e.message));
  });
 }
@@ -212,52 +207,7 @@ async function refreshPracticeExtras() {
    try{let romaji=practiceRomajiCache.get(line.text);if(romaji===undefined){const tokens=await tokenizer.tokenize(line.text);romaji=readingTokensToRomaji(tokens);practiceRomajiCache.set(line.text,romaji);if(practiceRomajiCache.size>300)practiceRomajiCache.delete(practiceRomajiCache.keys().next().value);}if(token!==practiceExtrasGeneration||!practiceCurrent(id,lines))return;add('romaji',romaji);}catch(_){showLyricsReadingStatus('一部のローマ字を生成できませんでした');}
   }
  }
- if(prefs.showTranslation&&typeof prepareLyricsTranslation==='function'){
-  const prep=await prepareLyricsTranslation(lines);
-  if(token!==practiceExtrasGeneration||!practiceCurrent(id,lines)||list!==listEl)return;
-  if(prep.error)showTranslationNotice(prep.error);
-  else{
-   let failed=false;
-   for(let i=0;i<lines.length;i++){
-    const row=list.children[i],text=lines[i]?.text||'';if(!row||!lyricsLineNeedsTranslation(text))continue;
-    let translated='';
-    try{translated=await translateLyricsLine(prep.source,text);}
-    catch(_){failed=true;break;}
-    if(token!==practiceExtrasGeneration||!practiceCurrent(id,lines)||list!==listEl)return;
-    if(translated&&translated!==text){const el=document.createElement('span');el.className='ytmls-extra ytmls-translation';el.lang='ja';el.textContent=translated;row.append(el);}
-   }
-   // Usually the language is not downloaded yet: that needs a click (the browser asks for one).
-   if(failed)showTranslationNotice(prep.availability==='available'?'和訳の一部を作れませんでした':'「この曲の表示設定」で「和訳を表示」を入れ直すと、翻訳の準備（言語データのダウンロード）を始めます');
-  }
- }
  practiceFullSignature='';scheduleTrackingRealignment();
-}
-// From a click (the browser lets a page download a translation language only then): checks the
-// lyrics' language and gets its translator ready, then shows the translations.
-// A translation notice above the lyrics goes away by itself after a few seconds (unless it is a
-// progress line that the next one replaces). It is not cleared if something else was said since.
-let translationNoticeTimer=0;
-function showTranslationNotice(text,keep=false) {
- showLyricsReadingStatus(text);
- clearTimeout(translationNoticeTimer);
- if(keep)return;
- translationNoticeTimer=setTimeout(()=>{
-  const status=lyricsToolsEl?.querySelector('#ytmls-reading-status');
-  if(status&&status.textContent===text)showLyricsReadingStatus('');
- },5000);
-}
-async function startLyricsTranslationFromClick(lines,paneReport=null) {
- if(typeof prepareLyricsTranslation!=='function')return;
- // Said above the lyrics, and in the display settings pane when it is the one open.
- const report=(text,keep=false)=>{showTranslationNotice(text,keep);paneReport?.(text);};
- const prep=await prepareLyricsTranslation(lines);
- if(prep.error){report(prep.error);return;}
- const downloading=prep.availability!=='available';
- if(downloading){report('和訳の準備をしています（初回は言語データのダウンロードに少し時間がかかります）…',true);lyricsTranslationProgress=loaded=>report(`和訳の言語データをダウンロード中… ${Math.round(loaded*100)}%`,true);}
- try{await lyricsTranslator(prep.source);}catch(_){report('和訳の準備ができませんでした。もう一度お試しください');return;}
- finally{lyricsTranslationProgress=null;}
- if(downloading)report('和訳の準備ができました');
- void refreshPracticeExtras();
 }
 function closePracticeFullscreen(animate = true) {
  const box = practiceFullscreen;
@@ -275,8 +225,6 @@ function closePracticeFullscreen(animate = true) {
   void exiting.catch(() => {}).finally(() => {
    if (!practiceFullscreen && box.returnFocus?.isConnected) box.returnFocus.focus();
   });
-  // Asked to open again while it was fading out: opened now.
-  if (practiceFullscreenReopen) { practiceFullscreenReopen = false; openPracticeFullscreen(); }
  };
  if (animate === false || !playerFeedbackEnabled()) { finish(); return; }
  // Fades out with a slight step back: only opacity and transform change, which the graphics card
@@ -295,11 +243,7 @@ function paintPracticeBackground(box) {
  ctx.clearRect(0,0,96,96);ctx.filter='blur(5px) saturate(1.2) brightness(.55)';
  ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,-12,-12,120,120);ctx.filter='none';
 }
-let practiceFullscreenReopen = false;
 function openPracticeFullscreen() {
- // Still fading out (about 0.2 s): opened again as soon as that ends, not ignored.
- if (practiceFullscreen?.inert) { practiceFullscreenReopen = true; return; }
- practiceFullscreenReopen = false;
  if (!STATE.enabled || !STATE.lines.length || practiceFullscreen) return;
  const box=document.createElement('div');box.id='ytmls-fullscreen';box.setAttribute('role','dialog');box.setAttribute('aria-label','全画面歌詞');box.setAttribute('aria-modal','true');
  const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;canvas.className='ytmls-full-backdrop';box.append(canvas);
@@ -390,8 +334,7 @@ function syncPracticeFullscreenTracking() {
  }
  if(tracking&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
   const rect=list.getBoundingClientRect(),lineRect=row.getBoundingClientRect();
-  const lineTop=lineRect.top-(typeof lyricsRowWaveOffset==='function'?lyricsRowWaveOffset(row):0);
-  const top=Math.max(0,list.scrollTop+lineTop-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||42)/100);
+  const top=Math.max(0,list.scrollTop+lineRect.top-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||42)/100);
   const smooth=changed&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight');
   cancelAnimationFrame(box.scrollFrame||0);box.scrollFrame=0;
   delete box.dataset.browsing;
@@ -405,8 +348,6 @@ function animateFullscreenScroll(box,list,target) {
  const start=list.scrollTop,startedAt=performance.now();
  const bounce=!document.documentElement.classList.contains('ytmls-extra-motion-disabled');
  const duration=bounce?Math.min(560,Math.max(400,360+Math.abs(target-start)*.3)):260;
- // The same wave as the lyrics panel (tracking.js) when motion is on.
- if(bounce&&typeof waveLyricsScroll==='function'){waveLyricsScroll(list,target,duration);return;}
  const step=now=>{
   box.scrollFrame=0;
   if(practiceFullscreen!==box||performance.now()<(box.manualUntil||0))return;
@@ -427,5 +368,5 @@ function ensurePracticeControls() {
  for(const button of group.querySelectorAll(':scope > button'))button.disabled=!available;
 }
 function practiceTick() {
- reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();if(typeof ensureSleepTimerControl==="function")ensureSleepTimerControl();if(typeof ensureLineLoopControl==="function")ensureLineLoopControl();if(typeof ensureLyricsFinderControl==="function")ensureLyricsFinderControl();if(typeof ensureListeningControl==="function")ensureListeningControl();if(typeof ensureMiniPlayerControl==="function")ensureMiniPlayerControl();if(typeof ensureSyncStarter==="function")ensureSyncStarter();if(typeof ensurePhraseSearch==="function")ensurePhraseSearch();if(typeof ensureMenuQuickRow==="function")ensureMenuQuickRow();refreshPracticeFullscreen();
+ reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();refreshPracticeFullscreen();
 }

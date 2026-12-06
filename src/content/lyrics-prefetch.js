@@ -4,10 +4,7 @@
 // them in the cache and shows them at once, without waiting for the providers.
 // One look-ahead at a time, once per song, after the song on screen has its lyrics. Searches run
 // under their own key (STATE.prefetchKeys), so the providers keep going for it and never write
-// progress into the lyrics panel (providerStatus). Only the quick, one-request providers are asked
-// (providerTasksFor's light ones: YouTube Music, Better Lyrics V2, LRCLIB's quick search), so a
-// look-ahead costs a few requests, not the whole search again; the full search still runs if the
-// song starts without lyrics.
+// progress into the lyrics panel (providerStatus).
 const PREFETCH_START_AFTER_MS = 6000; // after the song on screen started (its own search first)
 // The song on screen shows lyrics, but a slow provider can keep its search open for a long time
 // (or, on a bad network, not end at all): look ahead anyway after this long.
@@ -23,7 +20,6 @@ const prefetchState = {
 // Lyrics found ahead, by video id (a few songs): checkTrackChange takes them when the song starts
 // and its own cache key (from the title and artist the player reports) has nothing.
 const prefetchedLyrics = new Map();
-let prefetchCancel = null; // ends the running look-ahead at once (cancelLyricsPrefetch)
 function keepPrefetchedLyrics(videoId, result, title = '') {
  if (!videoId || !result) return;
  prefetchedLyrics.delete(videoId);
@@ -52,19 +48,16 @@ function prefetchDuration(text) {
 }
 // The video ids of the queue's songs, in the queue's order, from the player bridge (the page's own
 // item data; the content script cannot read it).
-let queueRequestSerial = 0;
 function requestQueueIds(timeoutMs = 1500) {
  return new Promise(resolve => {
   if (typeof ytmlsBridge === 'undefined') { resolve(null); return; }
   let off = null;
-  const id = `q${++queueRequestSerial}`;
   const timer = setTimeout(() => { off?.(); resolve(null); }, timeoutMs);
   off = ytmlsBridge.listen(message => {
-   // Our own answer (an answer without an id is from an older bridge: taken too).
-   if (message?.type !== 'queue-info' || !Array.isArray(message.payload) || (message.id && message.id !== id)) return;
+   if (message?.type !== 'queue-info' || !Array.isArray(message.payload)) return;
    clearTimeout(timer); off?.(); resolve(message.payload);
   });
-  ytmlsBridge.send({type: 'queue-info', id});
+  ytmlsBridge.send({type: 'queue-info'});
  });
 }
 // The song after the one playing: the next queue item with a different video id (the autoplay
@@ -77,15 +70,6 @@ function nextQueueSong(ids, currentId = getAuthoritativeVideoId()) {
  // can hold a second marked item, so with an id that is not in the queue it is not guessed).
  let at = currentId ? ids.findIndex(item => item?.videoId === currentId) : items.findIndex(el => el.hasAttribute('selected'));
  if (at < 0) return null;
- // Shuffle on (the extension's): the song that really comes next is the next in its order.
- const shuffleIndex = globalThis.ytmlsAppleControls?.shuffleOn?.() ? globalThis.ytmlsAppleControls.shuffleNextIndex?.() : -1;
- if (Number.isInteger(shuffleIndex) && shuffleIndex >= 0 && shuffleIndex < items.length) {
-  const videoId = String(ids[shuffleIndex]?.videoId || '');
-  const title = text(items[shuffleIndex], '.song-title');
-  if (/^[A-Za-z0-9_-]{11}$/.test(videoId) && videoId !== currentId && title) {
-   return {videoId, title, artist: text(items[shuffleIndex], '.byline').split(/[•·]/)[0].trim(), duration: prefetchDuration(text(items[shuffleIndex], '.duration'))};
-  }
- }
  for (let i = at + 1; i < items.length; i++) {
   const videoId = String(ids[i]?.videoId || '');
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId) || videoId === currentId) continue;
@@ -124,10 +108,9 @@ async function prefetchLyricsFor(song) {
  if (cached && cached._providerSignature === providerConfigSignature()) { keepPrefetchedLyrics(info.videoId, cached, info.title); return 'cached'; }
  const key = `prefetch::${info.videoId}::${info.title}::${info.artist}`;
  STATE.prefetchKeys.add(key);
- let myCancel = null;
  try {
   const results = [];
-  const tasks = providerTasksFor(info, song.duration, key).filter(provider => provider.light).map(async provider => {
+  const tasks = providerTasksFor(info, song.duration, key).map(async provider => {
    let result = null;
    try { result = await provider.run(); } catch (_) { result = null; }
    if (!STATE.prefetchKeys.has(key) || !result || !Array.isArray(result.lines) || !result.lines.length) return;
@@ -136,29 +119,22 @@ async function prefetchLyricsFor(song) {
    result._candidateId = lyricCandidateIdentity(result);
    if (!results.some(other => other._candidateId === result._candidateId)) results.push(result);
   });
-  const cancelled = new Promise(resolve => { prefetchCancel = myCancel = resolve; });
-  await Promise.race([Promise.allSettled(tasks), sleep(PREFETCH_TIMEOUT_MS), cancelled]);
+  await Promise.race([Promise.allSettled(tasks), sleep(PREFETCH_TIMEOUT_MS)]);
   if (!STATE.prefetchKeys.has(key)) return 'cancelled';
   // The song may have started meanwhile and found (or been given) its lyrics: keep those.
   const now = STATE.lyricsCache.get(cacheKey);
   if (now && now._providerSignature === providerConfigSignature()) { keepPrefetchedLyrics(info.videoId, now, info.title); return 'cached'; }
   const best = pickPrefetchedLyrics(results, info);
   if (!best) return 'none';
-  rememberLyricsInCache(cacheKey, best, info);
+  rememberLyricsInCache(cacheKey, best);
   keepPrefetchedLyrics(info.videoId, best, info.title);
   return `found:${best._source || best._providerKey || '?'}`;
  } finally {
   STATE.prefetchKeys.delete(key);
-  // Only its own: a newer look-ahead may have set one meanwhile.
-  if (prefetchCancel === myCancel) prefetchCancel = null;
  }
 }
-// Stops a running look-ahead now: its providers stop at their next check, and the wait for them
-// ends at once (running goes back to false, so the next look-ahead is not held back).
 function cancelLyricsPrefetch() {
  STATE.prefetchKeys.clear();
- prefetchCancel?.();
- if (typeof cancelUnwantedRemoteFetches === 'function') cancelUnwantedRemoteFetches();
 }
 async function maybePrefetchNextLyrics() {
  if (!STATE.enabled || STATE.prefetchNextLyrics === false || STATE.contextInvalidated) { if (STATE.prefetchKeys.size) cancelLyricsPrefetch(); return; }

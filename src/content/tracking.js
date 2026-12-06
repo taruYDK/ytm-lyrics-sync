@@ -44,45 +44,6 @@
     return 1 + c3 * Math.pow(progress - 1, 3) + c1 * Math.pow(progress - 1, 2);
   }
 
-  // Apple Music's wave: the list moves to its new place at once, and the rows on screen start from
-  // where they were and glide into place, each a little after the one above (translate only: the
-  // current line's size uses transform). Rows just off screen take part too, so none jumps in.
-  const LYRICS_WAVE_STAGGER_MS = 32;
-  function waveLyricsScroll(scroller, target, duration) {
-    const start = scroller.scrollTop;
-    scroller.scrollTo({left:0, top:target, behavior:"instant"});
-    const delta = scroller.scrollTop - start;
-    if (Math.abs(delta) < 1 || typeof Element === "undefined" || typeof Element.prototype.animate !== "function") return;
-    // Further than most of a view (a seek far away): straight there. Waving from that far left the
-    // view empty for a moment while every row came in from off screen.
-    if (Math.abs(delta) > (scroller.clientHeight || 0) * .8) return;
-    // Rows just outside the view take part (none jumps in), but never more than a view's height
-    // beyond it: a long jump would otherwise animate every row of the song at once.
-    const view = scroller.getBoundingClientRect(), reach = Math.min(Math.abs(delta), view.height || 0);
-    let order = 0;
-    for (const row of scroller.children) {
-      const rect = row.getBoundingClientRect();
-      if (rect.bottom < view.top - reach || rect.top > view.bottom + reach) continue;
-      for (const old of row.getAnimations?.() || []) if (old.id === "ytmls-wave") old.cancel();
-      const anim = row.animate([{translate: `0 ${delta}px`}, {translate: "0 0"}], {
-        duration, delay: Math.min(order, 10) * LYRICS_WAVE_STAGGER_MS, easing: "cubic-bezier(.22, .9, .3, 1.08)", fill: "backwards",
-      });
-      anim.id = "ytmls-wave";
-      order++;
-    }
-  }
-
-  // How far a row is drawn from its place by a wave still running (0 when none): the centring is
-  // measured from where the row really is, not where it is seen gliding (that put the current line
-  // off the centre: a realignment during a wave scrolled by the glide's offset too).
-  function lyricsRowWaveOffset(row) {
-    if (!row?.getAnimations || !row.getAnimations().some(anim => anim.id === "ytmls-wave")) return 0;
-    const value = String(getComputedStyle(row).translate || "");
-    const parts = value.split(/\s+/);
-    const y = parseFloat(parts[1] ?? "0");
-    return Number.isFinite(y) ? y : 0;
-  }
-
   let lyricScrollFrame = 0;
   function cancelLyricsFollowScroll() {
     if (lyricScrollFrame) cancelAnimationFrame(lyricScrollFrame);
@@ -99,8 +60,7 @@
     const listRect = scroller.getBoundingClientRect();
     const lineRect = lineEl.getBoundingClientRect();
     const start = scroller.scrollTop;
-    const lineTop = lineRect.top - lyricsRowWaveOffset(lineEl);
-    const desired = Math.max(0, start + lineTop - listRect.top + lineRect.height / 2 - focusHeight);
+    const desired = Math.max(0, start + lineRect.top - listRect.top + lineRect.height / 2 - focusHeight);
     const tail = Math.max(0, height - focusHeight - 180) + "px";
     if (scroller.style.getPropertyValue("--ytmls-trailing-space") !== tail) {
       scroller.style.setProperty("--ytmls-trailing-space", tail);
@@ -120,11 +80,6 @@
     const duration = bounce ? Math.min(520, Math.max(380, 340 + distance * .4)) : Math.min(190, Math.max(110, 95 + distance * .10));
     const startedAt = performance.now();
     autoScrollUntil = startedAt + duration + 150;
-    if (bounce) {
-      autoScrollUntil = startedAt + duration + 10 * LYRICS_WAVE_STAGGER_MS + 150;
-      waveLyricsScroll(scroller, target, duration);
-      return true;
-    }
     function step(now) {
       lyricScrollFrame = 0;
       if (listEl !== scroller || !scroller.isConnected || !lineEl.isConnected ||
@@ -173,28 +128,12 @@
       if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) {
         pauseAutoScrollFromUser();
       }
-      // From a lyrics row, ↑ / ↓ go to the previous / next row (Enter seeks there, Space plays/pauses).
-      const row = event.target.closest?.('.ytmls-line[role="button"]');
-      if (!row || !["ArrowUp", "ArrowDown"].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      let next = event.key === "ArrowDown" ? row.nextElementSibling : row.previousElementSibling;
-      while (next && next.getAttribute("role") !== "button") next = event.key === "ArrowDown" ? next.nextElementSibling : next.previousElementSibling;
-      if (!next) return;
-      event.preventDefault();
-      setRovingLyricsRow(next);
-      next.focus({ preventScroll: false });
     });
 
     // スクロールバーをドラッグした場合も拾う。自動scrollIntoView中のscrollは除外。
     listEl.addEventListener("scroll", () => {
       if (performance.now() > autoScrollUntil) pauseAutoScrollFromUser();
     }, { passive: true });
-  }
-
-  // The one lyrics row in the Tab order.
-  function setRovingLyricsRow(row) {
-    if (!listEl?.querySelectorAll || !row) return;
-    for (const other of listEl.querySelectorAll('.ytmls-line[tabindex="0"]')) if (other !== row) other.tabIndex = -1;
-    if (row.getAttribute("role") === "button") row.tabIndex = 0;
   }
 
   // ---------- 同期ハイライト ----------
@@ -205,8 +144,8 @@
     let ans = -1;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
-      const t = STATE.lines[mid]?.time;
-      if (t == null || !Number.isFinite(t) || t > currentTime) {
+      const t = STATE.lines[mid].time;
+      if (t == null || t > currentTime) {
         hi = mid - 1;
       } else {
         ans = mid;
@@ -300,19 +239,8 @@
     // A completed seek on the current media can precede the next bridge sample.
     // Use the media's new time for this event only, after the track identity check.
     // During the track-start guard a seeked event may still carry the previous track's time.
-    let seekTime = seekedMedia && seekedMedia === media && !media.seeking && !STATE.trackStartGuardActive
+    const seekTime = seekedMedia && seekedMedia === media && !media.seeking && !STATE.trackStartGuardActive
       ? media.currentTime : null;
-    // YouTube Music can play songs on in one media element whose clock then counts the songs before
-    // too: right after a click on a line, that clock put the current line far ahead (the chorus or
-    // the end) for a moment, and the lyrics jumped there and back. Just after our own seek, the place
-    // asked for is used; otherwise the media clock only when the player's time comes from it.
-    if (Number.isFinite(seekTime)) {
-      const asked = STATE.lastRequestedSeek;
-      const snap = STATE.playerSnapshot;
-      if (asked && performance.now() - asked.at < 4000 && asked.videoId === String(getAuthoritativeVideoId() || "")) {
-        if (Math.abs(seekTime - asked.time) > 1.5) seekTime = asked.time;
-      } else if (snap && snap.timeSource === "player-api") seekTime = null;
-    }
     const safeCurrentTime = Number.isFinite(seekTime) && seekTime >= 0
       ? seekTime
       : getGuardedPlaybackTime(media);
@@ -333,18 +261,10 @@
     const children = listEl.children;
 
     if (changedLine || force) {
-      const previousIndex = STATE.currentIndex;
       STATE.currentIndex = idx;
       STATE.currentWordIndex = -1;
 
-      // Only the rows whose classes can change: around the old and the new line and between them
-      // (all rows when drawn fresh or forced). A 200-line song no longer touches every row per line.
-      const dataset = listEl.dataset || {};
-      const full = force || previousIndex < 0 || idx < 0 || dataset.highlightRows !== String(children.length);
-      dataset.highlightRows = String(children.length);
-      const from = full ? 0 : Math.max(0, Math.min(previousIndex, idx) - 3);
-      const to = full ? children.length - 1 : Math.min(children.length - 1, Math.max(previousIndex, idx) + 3);
-      for (let i = from; i <= to; i++) {
+      for (let i = 0; i < children.length; i++) {
         const isActive = i === idx;
         const distance = idx >= 0 ? Math.abs(i - idx) : 999;
         children[i].classList.toggle("ytmls-active", isActive);
@@ -353,9 +273,6 @@
         children[i].classList.toggle("ytmls-upcoming", idx >= 0 && i > idx);
         children[i].classList.toggle("ytmls-far", !isActive && distance > 2);
       }
-
-      // Tab into the lyrics lands on the line being sung (unless the user is moving through them).
-      if (idx >= 0 && children[idx] && listEl.contains && !listEl.contains(document.activeElement)) setRovingLyricsRow(children[idx]);
 
       if (idx >= 0 && children[idx] && trackingAllowsAutoScroll()) {
         if (isManualScrollPaused()) {

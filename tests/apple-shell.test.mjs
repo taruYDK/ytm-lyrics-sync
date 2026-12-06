@@ -25,7 +25,6 @@ test('YouTube Music chrome keeps its space and is hidden only while the screen i
 function runShell({nav = null, bar = null, stored = {}} = {}) {
   const classes = new Set();
   const props = {};
-  let built = false;
   const root = {
     classList: {add: (...c) => c.forEach(x => classes.add(x)), remove: (...c) => c.forEach(x => classes.delete(x)), toggle: (c, on) => on ? classes.add(c) : classes.delete(c), contains: c => classes.has(c)},
     style: {setProperty: (k, v) => { props[k] = v; }},
@@ -34,16 +33,17 @@ function runShell({nav = null, bar = null, stored = {}} = {}) {
     readyState: 'complete', documentElement: root, hidden: false, fullscreenElement: null,
     querySelector: selector => selector === 'ytmusic-nav-bar' ? nav : selector === 'ytmusic-player-bar' ? bar : null,
     querySelectorAll: () => [], addEventListener() {},
-    createElement: () => { built = true; throw new Error('built'); },
+    createElement: () => { throw new Error('built'); },
   };
   const chrome = {storage: {
     sync: {get: (d, cb) => cb({enabled: true})},
     local: {get: (d, cb) => cb({...d, ...stored})},
     onChanged: {addListener() {}},
   }};
+  let built = false;
   try {
     vm.runInNewContext(read('apple-shell.js'), {document, chrome, performance: {now: () => 0}, navigator: {platform: 'Win32'}, location: {pathname: '/'}, setInterval() {}, setTimeout() {}, requestAnimationFrame: fn => fn(), addEventListener() {}, window: {addEventListener() {}}});
-  } catch (error) { if (error.message !== 'built') throw error; }
+  } catch (error) { if (error.message === 'built') built = true; else throw error; }
   return {classes, props, built};
 }
 
@@ -78,10 +78,7 @@ test('settings page has the switch, saved as appleShellEnabled', () => {
 
 test('with YouTube Music\'s top bar and player bar present, the screen is built', () => {
   const rect = {width: 1000, height: 64, right: 1000, left: 0, bottom: 64};
-  const result = runShell({nav: {getBoundingClientRect: () => rect}, bar: {}});
-  assert.equal(result.built, true);
-  // The build failed here (no DOM): YouTube Music's own bars are not hidden.
-  assert.equal(result.classes.has('ytmls-am'), false);
+  assert.equal(runShell({nav: {getBoundingClientRect: () => rect}, bar: {}}).built, true);
 });
 
 test('the lyrics timing buttons move into the menu while YouTube Music\'s player bar is hidden', () => {
@@ -257,7 +254,7 @@ test('song artwork: the play button shows only under the pointer (or while that 
 
 test('leaving the Now Playing page: sidebar items, the now-playing display (again) and Esc close it', () => {
   const shell = read('apple-shell.js');
-  assert.match(shell, /closePlayerPage\(\);[\s\S]{0,400}?let entry = item\.entry;[\s\S]{0,700}?press\(entry\.querySelector/);
+  assert.match(shell, /closePlayerPage\(\);\s*press\(item\.entry/);
   assert.match(shell, /info\.addEventListener\('click', togglePlayerPage\)/);
   assert.match(shell, /if \(event\.key !== 'Escape'\) return;[\s\S]*?closePlayerPage\(\);/);
 });

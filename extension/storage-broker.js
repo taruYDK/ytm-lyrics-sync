@@ -22,58 +22,20 @@ function readingSnapshot(entries) {
     ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
     : value);
 }
-const UNDO_SESSION_PREFIX = 'ytmlsUndo:';
-function sessionArea() { try { return chrome.storage.session || null; } catch (_) { return null; } }
-// Written before the answer goes back (the token is then really kept), and the old ones cleared.
-function rememberUndoInSession(token, item) {
-  const area = sessionArea();
-  if (!area) return Promise.resolve();
-  return new Promise(resolve => {
-    try {
-      area.get(null, all => {
-        if (chrome.runtime.lastError) { resolve(); return; }
-        // Expired ones go; at most 30 kept, like the ones in memory: the ones ending soonest go first.
-        const entries = Object.entries(all || {}).filter(([k]) => k.startsWith(UNDO_SESSION_PREFIX));
-        const stale = entries.filter(([, v]) => !v || Date.now() > v.expires).map(([k]) => k);
-        const live = entries.filter(([k]) => !stale.includes(k)).sort((a, b) => (a[1].expires || 0) - (b[1].expires || 0)).map(([k]) => k);
-        if (live.length >= 30) stale.push(...live.slice(0, live.length - 29));
-        if (stale.length) area.remove(stale, () => void chrome.runtime.lastError);
-        area.set({[UNDO_SESSION_PREFIX + token]: item}, () => { void chrome.runtime.lastError; resolve(); });
-      });
-    } catch (_) { resolve(); }
-  });
-}
-function readUndoFromSession(token) {
-  const area = sessionArea();
-  if (!area || typeof token !== 'string') return Promise.resolve(null);
-  return new Promise(resolve => {
-    try { area.get(UNDO_SESSION_PREFIX + token, data => resolve(chrome.runtime.lastError ? null : data?.[UNDO_SESSION_PREFIX + token] || null)); }
-    catch (_) { resolve(null); }
-  });
-}
-function forgetUndoInSession(token) {
-  const area = sessionArea();
-  if (!area || typeof token !== 'string') return;
-  try { area.remove(UNDO_SESSION_PREFIX + token, () => void chrome.runtime.lastError); } catch (_) {}
-}
 async function mutateUserData(message) {
   if (message.action === 'undo') {
-    // The service worker may have been restarted since (it stops when idle): the token is kept in
-    // session storage too, so the 60 seconds shown are the real limit.
-    const item = userUndo.get(message.token) || await readUndoFromSession(message.token);
+    const item = userUndo.get(message.token);
     if (!item || Date.now() > item.expires) throw new Error('取り消しの有効期限が切れました。');
     const data = await localDataCall('get', [item.key]);
     const map = {...(data[item.key] || {})};
-    // Compared with the fields in a fixed order (storage can return them in another order).
-    if (readingSnapshot(map[item.id] ?? null) !== readingSnapshot(JSON.parse(item.after))) throw new Error('保存後に変更されています。上書きを防ぐため取り消せません。');
+    if (JSON.stringify(map[item.id] ?? null) !== item.after) throw new Error('保存後に変更されています。上書きを防ぐため取り消せません。');
     if (item.before == null) delete map[item.id]; else map[item.id] = item.before;
     await localDataCall('set', {[item.key]:map});
     userUndo.delete(message.token);
-    forgetUndoInSession(message.token);
     return {ok:true,data:{[item.key]:map}};
   }
   if (message.action === 'readReadings') {
-    try { await mutateUserData({action:'migrateReadings'}); } catch (_) {} // (readings are still read if the move fails)
+    await mutateUserData({action:'migrateReadings'});
     const data = await localDataCall('get', ['ytmlsManualReadingsV256']);
     return {ok:true,data:{entries:data.ytmlsManualReadingsV256?.[String(message.videoId || '')]?.entries || []}};
   }
@@ -101,13 +63,7 @@ async function mutateUserData(message) {
       if (!rejected && JSON.stringify(map[id]?.entries || []) === JSON.stringify(all[old])) migratedKeys.push(old);
     }
     if (oldKeys.length) {
-      // Each song checked on its own: one bad stored entry (of another song) used to fail the whole
-      // move, every time. A song whose readings do not pass is left out of the new map (its old key
-      // is kept).
-      for (const id of Object.keys(map)) {
-        try { YTMLSBackupValidation.local({[key]:{[id]:map[id]}}); }
-        catch { delete map[id]; const old = 'ytmls_manual_readings_' + id; const at = migratedKeys.indexOf(old); if (at >= 0) migratedKeys.splice(at, 1); }
-      }
+      YTMLSBackupValidation.local({[key]:map});
       await localDataCall('set', {[key]:map});
       if (migratedKeys.length) await localDataCall('remove', migratedKeys);
     }
@@ -162,16 +118,14 @@ async function mutateUserData(message) {
     for (const key of USER_DATA_KEYS) {
       if (Object.prototype.hasOwnProperty.call(message.data || {}, key)) {
         if (!isMap(message.data[key])) throw new Error('保存データの形式が不正です。');
-        // Merging: a stored value that is not a map is not spread in (it would add index keys).
-        const stored = message.merge === true ? (await localDataCall('get', [key]))[key] : null;
-        changed[key] = message.merge === true ? {...(isMap(stored) ? stored : {}), ...message.data[key]} : message.data[key];
+        changed[key] = message.merge === true ? {...(await localDataCall('get', [key]))[key], ...message.data[key]} : message.data[key];
       } else if (message.merge !== true) {
         // A full restore replaces everything: a category the backup does not have becomes empty.
         changed[key] = {};
       }
     }
   } else if (message.action === 'deleteTracks') {
-    if (!Array.isArray(message.videoIds) || !message.videoIds.every(v => typeof v === 'string' && v && !['__proto__', 'prototype', 'constructor'].includes(v))) throw new Error('曲IDが不正です。');
+    if (!Array.isArray(message.videoIds) || !message.videoIds.every(v => typeof v === 'string')) throw new Error('曲IDが不正です。');
     for (const key of USER_DATA_KEYS) {
       for (const trackId of message.videoIds) delete next[key][trackId];
       changed[key] = next[key];
@@ -224,9 +178,7 @@ async function mutateUserData(message) {
     for (const [token,item] of userUndo) if (Date.now() > item.expires) userUndo.delete(token);
     while (userUndo.size >= 30) userUndo.delete(userUndo.keys().next().value);
     undoToken = String(++undoSequence) + ':' + Date.now();
-    const undoItem = {key:undoKey,id,before,after:JSON.stringify(changed[undoKey]?.[id] ?? null),expires:Date.now()+60000};
-    userUndo.set(undoToken, undoItem);
-    await rememberUndoInSession(undoToken, undoItem);
+    userUndo.set(undoToken, {key:undoKey,id,before,after:JSON.stringify(changed[undoKey]?.[id] ?? null),expires:Date.now()+60000});
   }
   return { ok: true, data: changed, undoToken };
 }

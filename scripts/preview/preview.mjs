@@ -3,7 +3,6 @@
 // Scenes: panel, menu, morph, fold, drag, wall, tap, candidates, readings, timing, fullscreen, popup, backup, light
 // PREVIEW_EVAL='<js>' runs in the page before the scenes and prints the result.
 // PREVIEW_SEED='<json>' adds entries to chrome.storage.local before the page opens.
-// PREVIEW_POPUP_SCROLL='<section id>' opens that tab of the settings popup (scene popup).
 import {createRequire} from 'node:module';
 let chromium;
 try { ({chromium} = createRequire(import.meta.url)('playwright')); } catch (_) {
@@ -121,13 +120,11 @@ ${FULL ? FULL_GUIDE : MINI_GUIDE}
  <div id="right-controls"><tp-yt-paper-icon-button class="shuffle" title="シャッフル"></tp-yt-paper-icon-button><tp-yt-paper-icon-button class="repeat" title="リピートオフ"></tp-yt-paper-icon-button><tp-yt-paper-icon-button class="toggle-player-page-button"></tp-yt-paper-icon-button></div></ytmusic-player-bar>
 </ytmusic-app>
 <script>
- let start = performance.now() - ${'${START}'} * 1000;
+ const start = performance.now() - ${'${START}'} * 1000;
  const p = document.getElementById('movie_player');
  p.getVideoData = () => ({video_id: '${VIDEO_ID}', title: '夜明けのうた', author: 'Preview Artist'});
  p.getCurrentTime = () => (performance.now() - start) / 1000;
  p.getDuration = () => 200; p.getPlayerState = () => 1; p.getPlaybackRate = () => 1;
- // Seeking moves the stand-in clock (and the media element) like the real player.
- p.seekTo = t => { start = performance.now() - t * 1000; const m = document.querySelector('video'); try { m.currentTime = t; } catch (_) {} };
  // Tabs select on click or tap, like YouTube Music's paper-tabs.
  for (const t of document.querySelectorAll('tp-yt-paper-tab')) for (const type of ['click', 'tap']) t.addEventListener(type, () => {
   for (const o of document.querySelectorAll('tp-yt-paper-tab')) o.setAttribute('aria-selected', String(o === t));
@@ -139,12 +136,6 @@ ${FULL ? FULL_GUIDE : MINI_GUIDE}
  document.querySelector('.song-button').addEventListener('click', () => document.querySelector('ytmusic-av-toggle').setAttribute('playback-mode', 'ATV_PREFERRED'));
  document.querySelector('.video-button').addEventListener('click', () => document.querySelector('ytmusic-av-toggle').setAttribute('playback-mode', 'OMV_PREFERRED'));
  p.pauseVideo = () => v.pause(); p.playVideo = () => v.play(); p.getPlayerState = () => v.paused ? 2 : 1;
- // Volume like YouTube Music: starts at its own saved volume (PREVIEW_YTM_VOLUME, default 16), ignores
- // setVolume for the first second, and applies its own volume again 2 seconds in.
- { let vol = Number('${Number(process.env.PREVIEW_YTM_VOLUME) || 16}'), muted = false; const born = performance.now();
-   p.getVolume = () => vol; p.isMuted = () => muted; p.mute = () => { muted = true; }; p.unMute = () => { muted = false; };
-   p.setVolume = x => { if (performance.now() - born > 1000) vol = x; };
-   setTimeout(() => { vol = Number('${Number(process.env.PREVIEW_YTM_VOLUME) || 16}'); }, 2000); }
  document.getElementById('play-pause-button').addEventListener('click', () => v.paused ? v.play() : v.pause());
  document.querySelector('.toggle-player-page-button').addEventListener('click', () => { const pg = document.querySelector('ytmusic-player-page'); pg.hidden = !pg.hidden; });
  navigator.mediaSession.metadata = new MediaMetadata({title: '夜明けのうた', artist: 'Preview Artist'});
@@ -182,11 +173,6 @@ await worker.evaluate(async ({id, lrc, seed}) => {
 const shots = [];
 async function open() {
   const tab = await context.newPage();
-  // PREVIEW_ERRORS=1 prints the page's errors (the extension's included).
-  if (process.env.PREVIEW_ERRORS) {
-    tab.on('pageerror', e => console.log('pageerror:', e.message));
-    tab.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log(`console ${m.type()}:`, m.text()); });
-  }
   await tab.goto(`https://music.youtube.com/watch?v=${VIDEO_ID}`);
   if (process.env.PREVIEW_TAB === 'queue') await tab.waitForTimeout(4000);
   else await tab.waitForSelector('#ytmls-panel .ytmls-line.ytmls-active', {timeout: 20000});
@@ -330,8 +316,6 @@ for (const scheme of ['light', 'dark']) {
   if (want('popup')) {
     const p = await context.newPage(); await p.emulateMedia({colorScheme: scheme}); await p.setViewportSize({width: 640, height: 600});
     await p.goto(`chrome-extension://${extId}/popup.html`); await p.waitForTimeout(800);
-    // PREVIEW_POPUP_SCROLL='<section id>' opens that tab of the settings page (e.g. settings-playback).
-    if (process.env.PREVIEW_POPUP_SCROLL) { await p.evaluate(id => document.querySelector(`.settings-nav a[href="#${id}"]`)?.click(), process.env.PREVIEW_POPUP_SCROLL); await p.waitForTimeout(300); }
     await shot(p, `popup-${scheme}`); await p.close();
   }
   if (want('fold') && scheme === 'dark') {

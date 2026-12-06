@@ -14,7 +14,7 @@
   function cleanTitle(value) {
     let s = (value || "").normalize("NFKC").trim();
     s = s.replace(
-      /[\s　]*[\(\[【（][^\)\]】）]*(official|music\s*video|mv|pv|audio|visualizer|lyric|lyrics|歌詞|full|short|remaster(?:ed)?|live|字幕|和訳|teaser|trailer|behind\s+the\s+scenes)[^\)\]】）]*[\)\]】）]/gi,
+      /[\s　]*[\(\[【（][^\)\]】）]*(official|music\s*video|mv|pv|audio|visualizer|lyric|lyrics|歌詞|full|short|remaster(?:ed)?|live|字幕|和訳)[^\)\]】）]*[\)\]】）]/gi,
       ""
     );
     s = s.replace(/[\s　]+(?:official\s*)?(?:music\s*)?(?:video|mv|pv|audio|visualizer|lyrics?)\s*$/gi, "");
@@ -50,9 +50,7 @@
     const noFeat = stripFeaturing(cleaned);
     const noBrackets = stripAllBrackets(noFeat);
     const beforeSlash = noBrackets.split(/\s+[\/｜|]\s+/)[0]?.trim();
-    // The cleaned title first: the raw one often carries "(Official Music Video)" and the like,
-    // which almost never matches, and every provider tries these in order.
-    return uniq([cleaned, title, noFeat, noBrackets, beforeSlash]);
+    return uniq([title, cleaned, noFeat, noBrackets, beforeSlash]);
   }
 
   function artistVariants(artist) {

@@ -1,17 +1,5 @@
   // ---------- 曲切り替え / マルチプロバイダ ----------
-  // A failure part way (outside the providers, which catch their own) must not leave the search
-  // marked as running: the look-ahead and the candidate list wait for it to end.
   async function checkTrackChange() {
-    const generationBefore = Number(STATE.searchGeneration) || 0;
-    try {
-      return await checkTrackChangeInner();
-    } catch (error) {
-      // Only this search's flag: a newer search started meanwhile (two generations on) keeps its own.
-      if ((Number(STATE.searchGeneration) || 0) <= generationBefore + 1) STATE.isSearching = false;
-      throw error; // reported by the tick (tickPart), not left unhandled
-    }
-  }
-  async function checkTrackChangeInner() {
     // ended直後はURL/MediaSessionが前曲のまま残るため、旧曲を再検索しない。
     const playback = getVideoElement();
     const liveSnap = getFreshPlayerSnapshot();
@@ -107,7 +95,6 @@
     STATE.lyricCandidates = [];
     STATE.candidateSearchKey = "";
     STATE.isCollectingCandidates = false;
-    STATE.candidateCollectToken = (STATE.candidateCollectToken || 0) + 1;
     STATE.activeCandidateId = "";
     STATE.manualSelectedCandidateId = "";
     updateLyricsToolsUi();
@@ -183,7 +170,7 @@
           // Under this song's own key from now on (look-ahead lyrics came by video id).
           if (cacheSource === "look-ahead") {
             takePrefetchedLyrics(info.videoId);
-            if (cacheKey) rememberLyricsInCache(cacheKey, cachedToApply, info);
+            if (cacheKey) rememberLyricsInCache(cacheKey, cachedToApply);
           }
           return;
         }
@@ -191,15 +178,12 @@
         // 曲IDの更新途中などでキャッシュを適用できなかった場合は、ここで検索を
         // 打ち切らず通常検索へ続ける。以前は空表示のまま永久に止まることがあった。
       }
-      // Only lyrics that cannot be used go; good ones that could not be shown yet (the song's id
-      // still switching) stay for the next try.
-      if (cacheSource === "cache" && !cachedToApply) { STATE.lyricsCache.delete(cacheKey); saveLyricsCacheToStorage(); }
+      if (cacheSource === "cache") STATE.lyricsCache.delete(cacheKey);
+      saveLyricsCacheToStorage();
       if (!/:not-applied$/.test(STATE.lastCacheLookup)) STATE.lastCacheLookup = `${cacheSource}:unusable`;
     }
 
     clearLyricsForNewTrack("歌詞を探し中…");
-    STATE.searchCutoffKey = "";
-    cancelUnwantedRemoteFetches();
 
     const duration = await getTrackDuration(key);
     if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
@@ -283,15 +267,12 @@
         foundAny = true;
         appliedCandidate = best.result;
         // Preserve the usable result even if a slower provider is still searching.
-        if (cacheKey) rememberLyricsInCache(cacheKey, best.result, info);
+        if (cacheKey) rememberLyricsInCache(cacheKey, best.result);
       }
     };
 
     const acceptResult = (result) => {
       if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
-      // Past the time limit the search has ended with what it had ("見つかりませんでした" may be on
-      // screen): a provider that was still on the wire is not taken in afterwards.
-      if (STATE.searchCutoffKey === key) return;
       if (!result || !Array.isArray(result.lines) || !result.lines.length) return;
       if (String(result.syncLevel || "none") === "none" || !result.lines.some((line) => line && line.time != null)) return;
 
@@ -336,21 +317,10 @@
       }
     })());
 
-    // A time limit for the whole search: 20 seconds while nothing is shown, 30 once lyrics are on
-    // screen (slower providers may still bring better ones). Past it the providers stop at their
-    // next check (trackKeyWanted) and the search ends with what it has.
-    const settled = Promise.allSettled(tasks);
-    let timedOut = !(await raceSearchDeadline(settled, SEARCH_DEADLINE_MS));
-    if (timedOut && foundAny) timedOut = !(await raceSearchDeadline(settled, SEARCH_DEADLINE_SHOWN_MS - SEARCH_DEADLINE_MS));
-    if (timedOut && key === STATE.lastTrackKey && myGeneration === STATE.searchGeneration) {
-      STATE.searchCutoffKey = key;
-      STATE.lastSearchTimedOut = key;
-      cancelUnwantedRemoteFetches();
-    }
+    await Promise.allSettled(tasks);
     clearTimeout(ambiguousGateTimer);
     if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
-    // The list of candidates is complete only when every provider finished.
-    STATE.candidateSearchKey = timedOut ? "" : key;
+    STATE.candidateSearchKey = key;
     reevaluateCandidates(true);
 
     STATE.isSearching = false;
@@ -364,37 +334,28 @@
           lines: STATE.lines,
           syncLevel: STATE.syncLevel,
           _source: STATE.source,
-        }, info);
+        });
       }
       return;
     }
 
     STATE.hasLyricsResult = false;
-    setStatus((resolvedTrackLanguage() === "ja" ? "日本語の同期歌詞が見つかりませんでした" : "同期歌詞が見つかりませんでした") +
-      (timedOut ? "（時間内に見つからなかったため検索を終えました。「歌詞を再取得」でもう一度探せます）" : ""));
+    setStatus(resolvedTrackLanguage() === "ja" ? "日本語の同期歌詞が見つかりませんでした" : "同期歌詞が見つかりませんでした");
     ensureLyricsMount();
     renderLines();
     applySettings();
   }
 
-  // Whether the promise settled within ms (true) or the time ran out first (false).
-  function raceSearchDeadline(promise, ms) {
-    let timer = 0;
-    const limit = new Promise(resolve => { timer = setTimeout(() => resolve(false), Math.max(0, ms)); });
-    return Promise.race([promise.then(() => true), limit]).finally(() => clearTimeout(timer));
-  }
-
-  // light: quick, one-request providers (the look-ahead for the next song uses only these).
   function providerTasksFor(info, duration, key) {
     return [
-      { key: "youtubeMusic", light: true, run: () => fetchFromYouTubeMusic(info, duration, key) },
-      { key: "betterLyrics", light: true, run: () => fetchFromBetterLyricsV2(info, duration, key) },
+      { key: "youtubeMusic", run: () => fetchFromYouTubeMusic(info, duration, key) },
+      { key: "betterLyrics", run: () => fetchFromBetterLyricsV2(info, duration, key) },
       { key: "betterLyrics", run: () => fetchFromBetterLyricsJson(info, duration, key) },
       { key: "betterLyrics", run: () => fetchFromBetterLyrics(info, duration, key) },
       { key: "betterLyrics", run: () => fetchFromBoiduProvider(info, duration, key, "qq") },
       { key: "betterLyrics", run: () => fetchFromBoiduProvider(info, duration, key, "kugou") },
       { key: "lrclib", run: () => fetchFromLrclib(info, duration, key) },
-      { key: "lrclib", light: true, run: () => fetchFromLrclibQuick(info, duration, key) },
+      { key: "lrclib", run: () => fetchFromLrclibQuick(info, duration, key) },
       { key: "unison", run: () => fetchFromUnison(info, duration, key) },
       { key: "binilyrics", run: () => fetchFromBiniLyrics(info, duration, key) },
       { key: "karalyr", run: () => fetchFromKaralyr(info, duration, key) },
@@ -414,16 +375,9 @@
     if (`${info.videoId || ""}::${info.title}::${info.artist}` !== key) return;
     STATE.candidateSearchKey = key;
     STATE.isCollectingCandidates = true;
-    // Its own key: a main search that hit its time limit stays stopped (its late results are not taken
-    // in), while this collection runs the providers under "collect::<key>".
     const token = ++STATE.candidateCollectToken;
-    // One key per collection: an older collection ending must not take away a newer one's key.
-    const collectKey = `collect${token}::${key}`;
-    STATE.collectKeys?.add(collectKey);
     refreshCandidatePane();
-    // A newer collection (or a new song clearing the list) owns the candidates from then on.
-    let timedOut = false;
-    const current = () => !timedOut && key === STATE.lastTrackKey && generation === STATE.searchGeneration && token === STATE.candidateCollectToken;
+    const current = () => key === STATE.lastTrackKey && generation === STATE.searchGeneration;
     let finished = false;
     const expected = inferTrackLanguage(info);
     const sameText = (a, b) => a._providerKey === b._providerKey &&
@@ -431,7 +385,7 @@
     try {
       const duration = await getTrackDuration(key);
       if (!current()) return;
-      const collecting = Promise.allSettled(providerTasksFor(info, duration, STATE.collectKeys ? collectKey : key).map(async (provider) => {
+      await Promise.allSettled(providerTasksFor(info, duration, key).map(async (provider) => {
         let result = null;
         try { result = await provider.run(); } catch (_) { result = null; }
         if (!current() || !result || !Array.isArray(result.lines) || !result.lines.length) return;
@@ -444,16 +398,8 @@
         upsertLyricsCandidate(candidate);
         refreshCandidatePane();
       }));
-      // The same time limit as the search once lyrics are shown (30 seconds): past it the list ends
-      // with what it has, the providers stop at their next check, and opening the list again retries.
-      if (!(await raceSearchDeadline(collecting, typeof SEARCH_DEADLINE_SHOWN_MS === 'number' ? SEARCH_DEADLINE_SHOWN_MS : 30000))) {
-        timedOut = true;
-        STATE.collectKeys?.delete(collectKey);
-        cancelUnwantedRemoteFetches();
-      }
       finished = current();
     } finally {
-      STATE.collectKeys?.delete(collectKey);
       // A newer collection owns the flag; otherwise always clear it, even when a new search
       // (saved local lyrics, manual search) replaced this one on the same track.
       if (token === STATE.candidateCollectToken) {

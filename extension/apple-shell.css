@@ -40,7 +40,7 @@ html.ytmls-am #ytmls-am {
   display: block;
   position: fixed;
   inset: 0;
-  z-index: var(--ytmls-z-shell, 60);
+  z-index: 60;
   pointer-events: none;
   color: rgb(var(--am-ink));
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", Roboto, sans-serif;
@@ -373,7 +373,7 @@ html.ytmls-am-no-side .ytmls-am-menu { display: grid; }
    showTip): the volume while it changes, the time at the pointer. */
 .ytmls-am-tip {
   position: fixed;
-  z-index: var(--ytmls-z-fullscreen-tip, 2147483641);
+  z-index: 2147483641;
   padding: 3px 7px;
   border-radius: 7px;
   background: rgb(30 30 34 / .92);
@@ -388,11 +388,6 @@ html.ytmls-am-no-side .ytmls-am-menu { display: grid; }
   transition: opacity .12s, transform .12s;
 }
 .ytmls-am-tip.is-on { opacity: 1; transform: translateX(-50%); }
-/* Beside the pointer (the progress bar's time and lyrics): its left edge at the given place. */
-.ytmls-am-tip.is-beside { transform: translateY(-2px); }
-.ytmls-am-tip.is-beside.is-on { transform: none; }
-/* With a lyrics line after the time (「1:52　君の声が…」): cut short with … when long. */
-.ytmls-am-tip { max-width: min(440px, 70vw); overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .ytmls-am-tip { transition: none; } }
 
 /* Favourite (like) star at the right end of the LCD: shown on hover, or always when on. */
@@ -662,7 +657,7 @@ html:not(.ytmls-extra-motion-disabled):not(.ytmls-lyrics-motion-lightweight) #yt
 #ytmls-side-lyrics, #ytmls-side-queue { display: none; }
 html.ytmls-am :is(#ytmls-side-lyrics, #ytmls-side-queue):not([hidden]) {
   position: fixed;
-  z-index: var(--ytmls-z-shell-panel, 61);
+  z-index: 61;
   top: calc(var(--ytmls-am-top, 64px) + 2px);
   right: 8px;
   bottom: 8px;
@@ -748,8 +743,7 @@ html.ytmls-am :is(#ytmls-side-lyrics, #ytmls-side-queue):not([hidden]) {
 #ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word.is-now[data-reading-parts="true"] :is(rb, rt, .ytmls-reading-plain) { --p: var(--ytmls-part-progress, 0%); }
 .ytmls-am-btn.is-on { background: rgb(255 255 255 / .16); }
 @media (prefers-reduced-motion: reduce) {
-  html.ytmls-am #ytmls-side-lyrics:not([hidden]),
-  html.ytmls-am #ytmls-side-queue:not([hidden]) { animation: none; }
+  html.ytmls-am #ytmls-side-lyrics:not([hidden]) { animation: none; }
   .ytmls-side-line { transition: none; }
 }
 html.ytmls-lyrics-motion-lightweight #ytmls-side-lyrics { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: #232327 !important; animation: none !important; }
@@ -1116,13 +1110,12 @@ html.ytmls-am.ytmls-am.ytmls-am ytmusic-app-layout[no-animation] > ytmusic-playe
 /* While it opens or closes, nothing inside the page is blurred: not the frosted glass (tabs,
    buttons) and not the lyrics lines around the current one. The page is fading and scaling, and
    each blur had to be worked out again for every frame of the motion. They come back when it has
-   settled (ytmls-am-moving on the page goes 0.7 s after the change; keyed to the page, not to <html>,
-   so switching it restyles the page only, not the whole document). */
-html.ytmls-am ytmusic-player-page.ytmls-am-moving[slot="player-page"] * {
+   settled (ytmls-am-page-moving goes 0.7 s after the change). */
+html.ytmls-am.ytmls-am-page-moving ytmusic-player-page[slot="player-page"] * {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
-html.ytmls-am ytmusic-player-page.ytmls-am-moving[slot="player-page"] #ytmls-panel .ytmls-line { filter: none !important; }
+html.ytmls-am.ytmls-am-page-moving ytmusic-player-page[slot="player-page"] #ytmls-panel .ytmls-line { filter: none !important; }
 /* While it opens or closes (apple-shell.js, markPageMoving): the background's drift rests for that
    moment, and picks up again once the page has settled. The page
    itself is only scaled and faded (no blur over the whole page, which had to be redrawn each frame). */
@@ -1217,7 +1210,7 @@ html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page) ytmusic-responsi
 html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page) ytmusic-responsive-list-item-renderer ytmusic-item-thumbnail-overlay-renderer:has(ytmusic-play-button-renderer[play-button-state="playing"]):not(:hover)::before {
   content: ""; position: absolute; inset: 0; border-radius: 6px; background: rgb(0 0 0 / .5); pointer-events: none;
 }
-/* The whole window: behind every page (home, albums, search …), as light as on the Now Playing page. */
+/* The whole window: behind every page (home, albums, search …), a little darker so lists stay readable. */
 body > .ytmls-am-ambient { position: fixed; inset: 0; z-index: -1; }
 /* Music Glass's drifting haze (.music-glass-aurora) sits in the Now Playing page over this moving
    background and animated every frame (60 times a second): each of those frames made every glass
@@ -1469,19 +1462,3 @@ html.ytmls-am ytmusic-player-page[style*="--ytmls-am-video-max"] #main-panel > y
 .ytmls-full-return:hover { background: rgb(255 255 255 / .26); }
 #ytmls-fullscreen[data-browsing="true"][data-tracking-mode="auto"] .ytmls-full-return { opacity: 1; translate: none; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { .ytmls-full-return { transition: opacity .2s ease; translate: none !important; } }
-
-/* Paused: the Now Playing page's artwork steps back a little and comes forward again when it plays,
-   like Apple Music (the fullscreen lyrics do the same). ytmusic-player keeps its own opening motion. */
-html.ytmls-am ytmusic-player #song-image { transform-origin: 50% 50%; }
-html.ytmls-am:not(.ytmls-extra-motion-disabled):not(.ytmls-lyrics-motion-lightweight) ytmusic-player #song-image { transition: transform .5s cubic-bezier(.2, .9, .3, 1.15); }
-html.ytmls-am.ytmls-am-paused ytmusic-player:not([video-mode]) #song-image { transform: scale(.92); }
-/* The artwork's dark shadow (liquid-glass.css) read as a frame around the smaller artwork: it fades
-   away while paused and comes back when it plays. */
-html.music-glass.ytmls-am ytmusic-player #song-image img { transition: box-shadow .5s ease; }
-html.music-glass.ytmls-am.ytmls-am-paused ytmusic-player:not([video-mode]) #song-image img { box-shadow: none !important; }
-@media (prefers-reduced-motion: reduce) { html.ytmls-am ytmusic-player #song-image { transition: none !important; } }
-
-/* The right lyrics panel: the word being sung rises a little too (style.css has the main panel's). */
-html:not(.ytmls-lyrics-motion-lightweight):not(.ytmls-extra-motion-disabled) #ytmls-side-lyrics .ytmls-side-line.has-words .ytmls-word { position: relative; top: 0; transition: top 450ms cubic-bezier(.2, .8, .3, 1); }
-html:not(.ytmls-lyrics-motion-lightweight):not(.ytmls-extra-motion-disabled) #ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word:is(.is-now, .is-sung) { top: -.06em; }
-@media (prefers-reduced-motion: reduce) { #ytmls-side-lyrics .ytmls-word { top: 0 !important; transition: none !important; } }

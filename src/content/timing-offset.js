@@ -87,8 +87,7 @@
     try {
       chrome.storage.local.get({ [TRACK_TIMING_OFFSETS_STORAGE_KEY]: {} }, (data) => {
         const stored = data && data[TRACK_TIMING_OFFSETS_STORAGE_KEY];
-        if (chrome.runtime?.lastError) { STATE.trackTimingOffsetsLoaded = true; return; }
-        if (!STATE.storageChangedFields?.has('trackTimingOffsets')) STATE.trackTimingOffsets = stored && typeof stored === 'object' ? stored : {};
+        STATE.trackTimingOffsets = stored && typeof stored === 'object' ? stored : {};
         STATE.trackTimingOffsetsLoaded = true;
         updateTrackTimingControl();
         const media = getVideoElement();
@@ -386,13 +385,9 @@
     if (renderPoints) positionTrackTimingPopover();
   }
 
-  let trackTimingPopoverListeners = false;
   function closeTrackTimingPopover() {
     if (trackTimingPopoverEl?.dataset.morphing === 'closing') return;
     if (trackTimingPreview?.videoId === getTrackOffsetVideoId(false)) saveCurrentTrackTimingPoints(trackTimingPreview.points, false);
-    // A preview for another song (it changed while the popover was open) is dropped: it used to come
-    // back when that song played again, and was saved at the next close.
-    else if (trackTimingPreview) trackTimingPreview = null;
     const popover = trackTimingPopoverEl, anchor = visibleTrackTimingAnchor()?.target;
     if (trackTimingButtonEl) trackTimingButtonEl.setAttribute('aria-expanded', 'false');
     trackTimingAnchor = null;
@@ -548,9 +543,6 @@
     }
     renderTrackTimingPoints();
 
-    // Once per page, not once per popover made (it can be made again).
-    if (trackTimingPopoverListeners) return;
-    trackTimingPopoverListeners = true;
     document.addEventListener('click', (event) => {
       if (!trackTimingPopoverOpen()) return;
       if (trackTimingPopoverEl.contains(event.target) || (trackTimingButtonEl && trackTimingButtonEl.contains(event.target))) return;
@@ -588,7 +580,6 @@
   function renderLines(options = {}) {
     STATE.pendingInitialHighlight = STATE.hasSync;
     if (!listEl) return;
-    if (listEl.dataset) delete listEl.dataset.highlightRows; // new rows: the next highlight goes over all of them
 
     const resetScroll = Boolean(options.resetScroll);
     if (resetScroll) {
@@ -597,15 +588,11 @@
 
     const motionTrack = String(STATE.lastDisplayedTrackKey || STATE.displayedVideoId || '');
     const motionAllowed = !document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight') && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-    // The fading copy of the old lyrics only for a list of ordinary size (a clone of hundreds of
-    // word-synced rows costs more than the fade is worth).
-    if (motionAllowed && motionTrack && lyricsMotionTrack && motionTrack !== lyricsMotionTrack && listEl.querySelector('.ytmls-line') && listEl.children.length <= 150) {
+    if (motionAllowed && motionTrack && lyricsMotionTrack && motionTrack !== lyricsMotionTrack && listEl.querySelector('.ytmls-line')) {
       const rect = listEl.getBoundingClientRect();
       if (rect.width && rect.height) {
         const ghost = listEl.cloneNode(true);
         ghost.removeAttribute('id'); ghost.classList.add('ytmls-crossfade-old'); ghost.setAttribute('aria-hidden','true');
-        // A picture only: nothing in it can take focus.
-        ghost.inert = true; ghost.querySelectorAll('[tabindex]').forEach(el => el.setAttribute('tabindex', '-1'));
         Object.assign(ghost.style, {position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',overflow:'hidden',pointerEvents:'none',zIndex:'95',boxSizing:'border-box'});
         document.body.appendChild(ghost); ghost.scrollTop = listEl.scrollTop;
         ghost.addEventListener('animationend',()=>ghost.remove(),{once:true}); setTimeout(()=>ghost.remove(),400);
@@ -664,7 +651,6 @@
       return;
     }
 
-    let tabStopGiven = false; // (a flag, not a search of the list for every row)
     STATE.lines.forEach((line, i) => {
       const div = document.createElement("div");
       div.className = "ytmls-line";
@@ -690,10 +676,7 @@
       }
 
       if (line.time != null) {
-        // One row is in the Tab order (the current line once there is one); the arrow keys move
-        // between rows (bindScrollInteraction), so the lyrics are one Tab stop, not a hundred.
-        div.tabIndex = tabStopGiven ? -1 : 0;
-        tabStopGiven = true;
+        div.tabIndex = 0;
         div.setAttribute('role', 'button');
         div.setAttribute('aria-label', (line.text || editableLineText(line) || '間奏') + '：この位置へ移動');
         div.addEventListener('keydown', event => {

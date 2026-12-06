@@ -54,9 +54,9 @@ test('look-ahead: the best lyrics go into the cache, and the panel shows no prog
     providerTasksFor: (info, duration, key) => {
       keySeen = key;
       return [
-        {key: 'lrclib', light: true, run: async () => { c.providerStatus(keySeen, '検索中…'); return {_source: 'LRCLIB', syncLevel: 'line', score: 50, lines: [{time: 1, text: 'a'}]}; }},
-        {key: 'betterLyrics', light: true, run: async () => ({_source: 'Better Lyrics', syncLevel: 'word', score: 90, lines: [{time: 1, text: 'a'}]})},
-        {key: 'unison', light: true, run: async () => ({_source: 'plain', syncLevel: 'none', score: 99, lines: [{time: null, text: 'a'}]})},
+        {key: 'lrclib', run: async () => { c.providerStatus(keySeen, '検索中…'); return {_source: 'LRCLIB', syncLevel: 'line', score: 50, lines: [{time: 1, text: 'a'}]}; }},
+        {key: 'betterLyrics', run: async () => ({_source: 'Better Lyrics', syncLevel: 'word', score: 90, lines: [{time: 1, text: 'a'}]})},
+        {key: 'unison', run: async () => ({_source: 'plain', syncLevel: 'none', score: 99, lines: [{time: null, text: 'a'}]})},
       ];
     },
   });
@@ -82,21 +82,6 @@ test('look-ahead: nothing to do for songs with saved, pinned or cached lyrics', 
   c.cache.set('次の曲::C::BBBBBBBBBBB', {_providerSignature: 'sig'});
   assert.equal(await c.prefetchLyricsFor(song), 'cached');
   assert.equal(searched, 0);
-});
-
-test('look-ahead asks only the quick providers, and can be cancelled at once', async () => {
-  let asked = [];
-  let release;
-  const c = context({sleep: () => new Promise(() => {}), providerTasksFor: () => [
-    {key: 'lrclib', light: true, run: async () => { asked.push('quick'); await new Promise(r => { release = r; }); return null; }},
-    {key: 'lrclib', run: async () => { asked.push('full'); return null; }},
-  ]});
-  const running = c.prefetchLyricsFor({videoId: 'CCCCCCCCCCC', title: '遅い曲', artist: 'D', duration: 200});
-  await new Promise(r => setTimeout(r, 0));
-  assert.deepEqual(asked, ['quick'], 'the full LRCLIB search is not run ahead');
-  c.cancelLyricsPrefetch();
-  assert.equal(await running, 'cancelled', 'ends without waiting for the provider');
-  release();
 });
 
 test('providers: progress only for the song on screen, and searches continue for a look-ahead key', () => {
@@ -134,7 +119,7 @@ test('look-ahead starts while a slow provider still searches, once the song on s
 });
 
 test('lyrics found ahead are also kept by video id, for a song that starts with another title or artist', async () => {
-  const c = context({providerTasksFor: () => [{key: 'lrclib', light: true, run: async () => ({_source: 'LRCLIB', syncLevel: 'line', score: 50, lines: [{time: 1, text: 'a'}]})}]});
+  const c = context({providerTasksFor: () => [{key: 'lrclib', run: async () => ({_source: 'LRCLIB', syncLevel: 'line', score: 50, lines: [{time: 1, text: 'a'}]})}]});
   await c.prefetchLyricsFor({videoId: 'BBBBBBBBBBB', title: '次の曲', artist: 'C', duration: 200});
   const taken = c.takePrefetchedLyrics('BBBBBBBBBBB');
   assert.equal(taken._source, 'LRCLIB');
@@ -147,7 +132,7 @@ test('lyrics found ahead are also kept by video id, for a song that starts with 
 });
 
 test('song start: lyrics at hand skip the waits; look-ahead lyrics only with the title the queue showed', async () => {
-  const c = context({providerTasksFor: () => [{key: 'lrclib', light: true, run: async () => ({_source: 'LRCLIB', syncLevel: 'line', score: 50, lines: [{time: 1, text: 'a'}]})}], titlesLikelySame: (a, b) => a === b});
+  const c = context({providerTasksFor: () => [{key: 'lrclib', run: async () => ({_source: 'LRCLIB', syncLevel: 'line', score: 50, lines: [{time: 1, text: 'a'}]})}], titlesLikelySame: (a, b) => a === b});
   await c.prefetchLyricsFor({videoId: 'BBBBBBBBBBB', title: '次の曲', artist: 'C', duration: 200});
   assert.equal(c.peekPrefetchedLyrics('BBBBBBBBBBB', '次の曲'), true);
   assert.equal(c.peekPrefetchedLyrics('BBBBBBBBBBB', '前の曲'), false, 'a new id with the previous title waits as before');
@@ -183,5 +168,5 @@ test('right lyrics panel: lyrics already shown are not hidden by a search still 
   assert.equal(ctx.globalThis.msg(), '歌詞を探しています…');
   ctx.STATE.isSearching = false;
   assert.equal(ctx.globalThis.msg(), '歌詞はありません');
-  assert.match(src, /lyricsReadingGeneration, message\]\.join\(':'\)/, 'the message is part of the signature');
+  assert.match(src, /practiceExtrasGeneration, message\]\.join\(':'\)/, 'the message is part of the signature');
 });

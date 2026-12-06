@@ -21,7 +21,7 @@ test('provider test classifies answers, missing lyrics, outages and HTTP errors'
     tabs: {query: async () => [], sendMessage: async () => ({state: 'found'})},
   };
   vm.runInNewContext(fs.readFileSync(new URL('../extension/provider-check.js', import.meta.url), 'utf8'),
-    {chrome, performance: {now: () => 0}, URL, setTimeout, clearTimeout, document: {getElementById: id => ({providerTestButton: button, providerTestResults: list})[id], createElement: el}});
+    {chrome, performance: {now: () => 0}, URL, document: {getElementById: id => ({providerTestButton: button, providerTestResults: list})[id], createElement: el}});
   await handler();
   const states = Object.fromEntries(rendered.map(row => [row.children[0].textContent, [row.dataset.state, row.children[1].textContent]]));
   assert.deepEqual(states['YouTube Music（再生中の曲）'], ['notab', 'YouTube Musicを開いてください']);
@@ -42,7 +42,7 @@ function ytmProbe(tabs, answers) {
     tabs: {query: async () => tabs, sendMessage: async id => { asked.push(id); const a = answers[id]; if (a instanceof Error) throw a; return a; }},
   };
   vm.runInNewContext(fs.readFileSync(new URL('../extension/provider-check.js', import.meta.url), 'utf8'),
-    {chrome, performance: {now: () => 0}, URL, setTimeout, clearTimeout, document: {getElementById: id => ({providerTestButton: {addEventListener: (t, fn) => { handler = fn; }}, providerTestResults: {replaceChildren: (...rows) => { rendered = rows; }}})[id], createElement: el}});
+    {chrome, performance: {now: () => 0}, URL, document: {getElementById: id => ({providerTestButton: {addEventListener: (t, fn) => { handler = fn; }}, providerTestResults: {replaceChildren: (...rows) => { rendered = rows; }}})[id], createElement: el}});
   return {asked, run: async () => { await handler(); return [rendered[0].dataset.state, rendered[0].children[1].textContent]; }};
 }
 

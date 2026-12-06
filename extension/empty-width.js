@@ -35,20 +35,10 @@
     const searching = source.id === 'ytmls-searching';
     const main = source.querySelector(searching ? '.ytmls-searching-main' : '.ytmls-empty-main');
     const sub = source.querySelector(searching ? '.ytmls-searching-sub' : '.ytmls-empty-sub');
-    if (!main || !sub) { overlay.style.display = 'none'; source.style.removeProperty('opacity'); if (statusOverlay) statusOverlay.style.display = 'none'; if (statusSource) statusSource.style.removeProperty('opacity'); return; }
-    // The text and the shape (children and their classes): a change of buttons or spinner with the
-    // same text makes the copy again too.
-    const key = main.textContent + '\n' + sub.textContent + '\n' + Array.from(source.querySelectorAll('*'), el => el.localName + '.' + el.className).join('|');
+    if (!main || !sub) { overlay.style.display = 'none'; source.style.removeProperty('opacity'); return; }
+    const key = main.textContent + '\n' + sub.textContent;
     if (overlay.dataset.text !== key) {
-      // A picture of the text only: copies take no focus and carry no ids (no duplicate ids, nothing
-      // to tab to in the hidden overlay).
-      const copies = Array.from(source.children, child => child.cloneNode(true));
-      for (const copy of copies) for (const el of [copy, ...copy.querySelectorAll('*')]) {
-        el.removeAttribute('id');
-        if (el.matches('a, button, input, select, textarea, [tabindex]')) el.setAttribute('tabindex', '-1');
-      }
-      overlay.inert = true;
-      overlay.replaceChildren(...copies);
+      overlay.replaceChildren(...Array.from(source.children, child => child.cloneNode(true)));
       overlay.dataset.text = key;
     }
     const mainStyle = getComputedStyle(main), subStyle = getComputedStyle(sub);

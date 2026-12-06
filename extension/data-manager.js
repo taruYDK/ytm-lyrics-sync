@@ -11,15 +11,9 @@ async function mutateData(payload) {
 function formatBytes(bytes) {
   return bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 }
-// Only the latest refresh shows: an older one finishing later (it read before a delete) must not
-// bring a removed song back into the list.
-let savedTracksRevision = 0;
 async function refreshSavedTracks() {
-  const revision = ++savedTracksRevision;
-  // A move of old readings that fails must not stop the list (it is tried again next time).
-  try { await mutateData({action:"migrateReadings"}); } catch (_) {}
+  await mutateData({action:"migrateReadings"});
   const data = await storageGet(chrome.storage.local, LOCAL_KEYS);
-  if (revision !== savedTracksRevision) return;
   const tracks = new Map();
   LOCAL_KEYS.forEach((key, index) => {
     const map = data[key];
@@ -28,10 +22,9 @@ async function refreshSavedTracks() {
       if (!entry) continue;
       const record = tracks.get(id) || { id, title: "", artist: "", types: [], bytes: 0, updatedAt: 0, pinned: false };
       const metadata = entry.title ? entry : Object.values(entry.candidates || {}).find(value => value?.title) || entry;
-      // Old or damaged entries: only text for names, only numbers for times.
-      record.title ||= typeof metadata.title === "string" ? metadata.title : "";
-      record.artist ||= typeof metadata.artist === "string" ? metadata.artist : "";
-      record.updatedAt = Math.max(record.updatedAt, Number(entry.updatedAt || metadata.updatedAt || 0) || 0);
+      record.title ||= metadata.title || "";
+      record.artist ||= metadata.artist || "";
+      record.updatedAt = Math.max(record.updatedAt, Number(entry.updatedAt || metadata.updatedAt || 0));
       record.pinned ||= key === "ytmlsPinnedLyricsV200";
       record.types.push(TYPE_LABELS[index]);
       record.bytes += new Blob([JSON.stringify({ [id]: entry })]).size;
@@ -46,7 +39,6 @@ async function refreshSavedTracks() {
       else resolve(bytes);
     });
   })));
-  if (revision !== savedTracksRevision) return;
   document.getElementById("storageUsage").textContent = `保存済み ${savedTracks.length}曲 / ユーザーデータ ${formatBytes(sizes[0])} / ローカル保存全体 ${formatBytes(sizes[1])}（キャッシュ等を含む）`;
   // Summary at the top: the number of songs, their data, and how much of all local storage it is.
   const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };

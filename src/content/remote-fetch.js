@@ -24,19 +24,11 @@
     return false;
   }
 
-  // A message to the service worker with a time limit: a worker that stopped answering must not
-  // leave a 保存中… or 準備中… on screen for good.
-  function sendRuntimeMessage(message, timeoutMs = 20000) {
-    let timer = 0;
-    const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), timeoutMs); });
-    return Promise.race([chrome.runtime.sendMessage(message), limit]).finally(() => clearTimeout(timer));
-  }
-
   async function sendUserDataMutation(payload) {
     if (!runtimeAvailable()) throw new Error(CONTEXT_RELOAD_MESSAGE);
     let response;
     try {
-      response = await sendRuntimeMessage({ type: "YTMLS_USER_DATA", captureUndo: false, ...payload });
+      response = await chrome.runtime.sendMessage({ type: "YTMLS_USER_DATA", captureUndo: false, ...payload });
     } catch (error) {
       // Runtime messaging errors are English; show a Japanese message instead.
       throw new Error(runtimeAvailable(error) ? "保存できませんでした。もう一度お試しください。" : CONTEXT_RELOAD_MESSAGE);
@@ -49,39 +41,23 @@
     setStatus(STATE.contextInvalidated ? CONTEXT_RELOAD_MESSAGE : `保存に失敗しました: ${error.message}`);
   }
 
-  // options.trackKey: the song this request is for; a retry is not made once that song is no
-  // longer wanted (another song, or its search hit the time limit). A timeout is not retried (the
-  // background answers it as ok:false); only a lost message (the service worker restarting) and
-  // 429 (after Retry-After, up to 8 seconds) are, at most 3 tries in all.
-  // Requests for a song, by request id (the background can abort them: cancelUnwantedRemoteFetches).
-  const pendingRemoteFetches = new Map();
-  let remoteFetchSerial = 0;
   async function fetchRemote(url, responseType = "json", options = {}) {
     for (let attempt = 0; attempt < 3; attempt++) {
       if (!runtimeAvailable()) return { ok: false, status: 0, data: null, contextInvalidated: true };
-      if (attempt > 0 && options.trackKey && !trackKeyWanted(options.trackKey)) return { ok: false, status: 0, data: null, cancelled: true };
-      const requestId = options.trackKey ? `r${++remoteFetchSerial}` : "";
-      if (requestId) pendingRemoteFetches.set(requestId, options.trackKey);
       try {
-        // The background answers within its own time limit; if it stops answering at all, the wait
-        // ends 5 seconds after that limit (no retry: the request may still be running there).
-        const fetchTimeoutMs = (options.timeoutMs || REMOTE_FETCH_TIMEOUT_MS) + 5000;
-        const result = await sendRuntimeMessage({
+        const result = await chrome.runtime.sendMessage({
           type: "YTMLS_FETCH",
-          requestId,
           url,
           responseType,
           method: options.method || "GET",
           body: options.body ?? null,
           headers: options.headers || null,
           credentials: options.credentials || "omit",
-          timeoutMs: options.timeoutMs || REMOTE_FETCH_TIMEOUT_MS,
-        }, fetchTimeoutMs);
+          timeoutMs: options.timeoutMs || 25000,
+        });
         if (!result) return { ok: false, status: 0, data: null };
 
         if (result.status === 429) {
-          // The last try, or the song no longer wanted: no wait (it only made the search longer).
-          if (attempt >= 2 || (options.trackKey && !trackKeyWanted(options.trackKey))) return result;
           const retrySeconds = Math.max(1, Number(result.retryAfter) || 1);
           await sleep(Math.min(retrySeconds * 1000, 8000));
           continue;
@@ -89,30 +65,15 @@
         return result;
       } catch (error) {
         if (!runtimeAvailable(error)) return { ok: false, status: 0, data: null, contextInvalidated: true };
-        if (error?.message === "timeout") return { ok: false, status: 0, data: null, timedOut: true };
         if (attempt < 2) {
           await sleep(350 * (attempt + 1));
           continue;
         }
         return { ok: false, status: 0, data: null };
-      } finally {
-        if (requestId) pendingRemoteFetches.delete(requestId);
       }
     }
     return { ok: false, status: 429, data: null };
   }
-
-  // Aborts the requests still running for songs no longer wanted (another song started, the
-  // search hit its time limit, a look-ahead was cancelled), instead of letting them run out.
-  function cancelUnwantedRemoteFetches() {
-    const ids = [];
-    for (const [id, trackKey] of pendingRemoteFetches) if (!trackKeyWanted(trackKey)) { ids.push(id); pendingRemoteFetches.delete(id); }
-    if (!ids.length || !runtimeAvailable()) return;
-    try { chrome.runtime.sendMessage({ type: "YTMLS_FETCH_CANCEL", ids }).catch(() => {}); } catch (_) {}
-  }
-
-  // Search requests: 12 seconds unless a provider asks for another (a lyrics file: 15).
-  const REMOTE_FETCH_TIMEOUT_MS = 12000;
 
   async function fetchJson(url, options = {}) {
     return fetchRemote(url, "json", options);

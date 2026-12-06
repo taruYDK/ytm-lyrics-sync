@@ -19,19 +19,8 @@ async function readLimitedResponse(response, controller) {
   } finally { reader.releaseLock(); }
 }
 importScripts('backup-validation.js', 'storage-broker.js', 'readings-service.js');
-const MAX_REQUEST_BODY_CHARS = 64 * 1024;
 // Cross-origin fetch helper for Manifest V3.
 // Provider-specific headers are isolated here to avoid CORS/preflight mistakes.
-// Requests that can be aborted from the content script (a song no longer wanted), by tab and id.
-const cancellableFetches = new Map();
-chrome.runtime.onMessage.addListener((message, sender) => {
-  if (message?.type !== "YTMLS_FETCH_CANCEL" || sender.id !== chrome.runtime.id || !Array.isArray(message.ids)) return;
-  for (const id of message.ids.slice(0, 200)) {
-    const key = `${sender.tab?.id ?? "-"}:${String(id)}`;
-    cancellableFetches.get(key)?.abort();
-    cancellableFetches.delete(key);
-  }
-});
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || !message.url) return;
   if (message.type !== "YTMLS_FETCH" && message.type !== "YTMLS_FETCH_JSON") return;
@@ -42,6 +31,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   const allowedHosts = new Set([
     "lrclib.net",
+    "www.lrclib.net",
+    "karalyr.com",
     "www.karalyr.com",
     "lyrics-api.boidu.dev",
     "lyrics.api.dacubeking.com",
@@ -50,24 +41,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   ]);
 
   (async () => {
-    let timeoutId = null, cancelKey = "";
+    let timeoutId = null;
     try {
-      if (typeof message.url !== "string" || message.url.length > 4096) {
-        sendResponse({ ok: false, status: 0, data: null, error: "blocked url" });
-        return;
-      }
       const url = new URL(message.url);
-      // https to the providers only, never with a user name or password in the address.
-      // The standard port only (an address with another port reached other services on that host).
-      if (url.protocol !== "https:" || !allowedHosts.has(url.hostname) || url.port || url.username || url.password) {
+      if (url.protocol !== "https:" || !allowedHosts.has(url.hostname)) {
         sendResponse({ ok: false, status: 0, data: null, error: "blocked host" });
-        return;
-      }
-      // Only the methods the providers use, and a small request body.
-      const method = String(message.method || "GET").toUpperCase();
-      const body = message.body == null ? null : String(message.body);
-      if (!["GET", "POST", "HEAD"].includes(method) || (body && body.length > MAX_REQUEST_BODY_CHARS)) {
-        sendResponse({ ok: false, status: 0, data: null, error: "blocked request" });
         return;
       }
 
@@ -76,11 +54,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const timeoutMs = Number.isFinite(requestedTimeout) && requestedTimeout > 0
         ? Math.max(1000, Math.min(60000, requestedTimeout)) : 25000;
       timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-      if (typeof message.requestId === "string" && /^r\d{1,12}$/.test(message.requestId)) {
-        cancelKey = `${sender.tab?.id ?? "-"}:${message.requestId}`;
-        cancellableFetches.set(cancelKey, controller);
-      }
 
+      const method = String(message.method || "GET").toUpperCase();
       const headers = {
         "Accept": message.responseType === "text"
           ? "text/event-stream,text/plain,application/xml,text/xml,*/*"
@@ -88,7 +63,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       };
 
       // LRCLIB専用。別Providerには絶対に送らない。
-      if (url.hostname === "lrclib.net") {
+      if (url.hostname === "lrclib.net" || url.hostname === "www.lrclib.net") {
         headers["Lrclib-Client"] = `YT-Music-Lyrics-Sync/${chrome.runtime.getManifest().version}`;
       }
 
@@ -112,7 +87,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         redirect: "error",
         credentials: url.hostname === "lyrics.api.dacubeking.com" && message.credentials === "include" ? "include" : "omit",
       };
-      if (method === "POST" && body != null) init.body = body;
+      if (method !== "GET" && method !== "HEAD" && message.body != null) {
+        init.body = String(message.body);
+      }
 
       const response = await fetch(url.toString(), init);
       const text = await readLimitedResponse(response, controller);
@@ -133,7 +110,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ ok: false, status: 0, data: null, error: String(e) });
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
-      if (cancelKey) cancellableFetches.delete(cancelKey);
     }
   })();
 

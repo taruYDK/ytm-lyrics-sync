@@ -7,16 +7,9 @@
     if (typeof ytmlsBridge !== "undefined") ytmlsBridge.send(message);
   }
 
-  function requestPlayerToggle(videoId, fade) {
+  function requestPlayerToggle(videoId) {
     if (!STATE.enabled || !videoId) return;
-    // The bridge silent (no player sample for 1.5s: not injected, or stopped): play / pause the
-    // media element directly, so Space and the buttons still work (without the fade).
-    if (typeof ytmlsBridge === "undefined" || !getFreshPlayerSnapshot(1500)) {
-      const media = getVideoElement();
-      if (media) { try { if (media.paused) void media.play()?.catch?.(() => {}); else media.pause(); } catch (_) {} }
-      return;
-    }
-    sendToPlayerBridge({ type: 'toggle-playback', payload: fade ? { videoId, fade } : { videoId } });
+    sendToPlayerBridge({ type: 'toggle-playback', payload: { videoId } });
   }
 
   if (typeof ytmlsBridge !== "undefined") ytmlsBridge.listen((data) => {
@@ -112,13 +105,7 @@
     const id = String(videoId || "");
     const time = Number(seconds);
     if (!id || !Number.isFinite(time)) return false;
-    // No seek without the bridge: the media element's own clock can count earlier songs, so it is
-    // never moved directly. Noted for the diagnostics.
-    if (typeof ytmlsBridge === "undefined" || !getFreshPlayerSnapshot(1500)) { STATE.lastBridgeSilentAt = performance.now(); return false; }
     sendToPlayerBridge({ type: "seek", payload: { videoId: id, time: Math.max(0, time) } });
-    // Where we asked to go: the media element's own clock right after the seek may count the songs
-    // played before in the same element too (see updateHighlight).
-    STATE.lastRequestedSeek = { videoId: id, time: Math.max(0, time), at: performance.now() };
     return true;
   }
 

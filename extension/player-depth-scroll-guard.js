@@ -15,7 +15,7 @@
   function canScroll(event) {
     const path=event.composedPath();
     const page=layout?.querySelector('ytmusic-player-page[slot="player-page"]');
-    return Boolean(page&&path.includes(page))||path.some(n=>n instanceof Element&&n.matches('ytmusic-popup-container,tp-yt-paper-dialog,tp-yt-iron-dropdown,ytmusic-menu-popup-renderer,[role="dialog"],[role="listbox"],[role="menu"],#ytmls-external-view #ytmls-list,#ytmls-external-view #ytmls-tools-pane'));
+    return Boolean(page&&path.includes(page))||path.some(n=>n instanceof Element&&n.matches('ytmusic-popup-container,tp-yt-paper-dialog,[role="dialog"],[role="listbox"],#ytmls-external-view #ytmls-list,#ytmls-external-view #ytmls-tools-pane'));
   }
   // Preserve browser zoom and native nested lyrics/queue scrolling. At an edge,
   // cancel only the default scroll; native controls still receive their events.

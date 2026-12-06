@@ -80,20 +80,10 @@
       <a href="#settings-acquisition"><span class="nav-icon" data-icon="source" aria-hidden="true"></span>歌詞取得</a>
       <a href="#settings-data"><span class="nav-icon" data-icon="data" aria-hidden="true"></span>データ管理</a>
     </nav>
-    <p class="sidebar-note">変更は自動で保存されます。<span class="changed-legend">赤い点は標準から変えた項目です。</span></p>
+    <p class="sidebar-note">変更は自動で保存されます。</p>
   </aside>
   <main class="settings-content" aria-label="設定の内容">
     <div id="settings-appearance">
-<section class="section" id="settings-presets" aria-label="おすすめの組み合わせ">
-    <h2 class="section-title">おすすめの組み合わせ</h2><p class="section-description">使い方に合わせて、文字の大きさ・読み・動き・背景をまとめて切り替えます。歌詞提供元や保存した歌詞は変わりません。</p>
-    <div class="preset-grid" id="settingsPresets" role="group" aria-label="おすすめの組み合わせ">
-      <button type="button" class="preset-card" data-preset="focus" aria-pressed="false"><strong>集中・作業用</strong><span>小さめの文字、ふりがな・動きなし</span></button>
-      <button type="button" class="preset-card" data-preset="karaoke" aria-pressed="false"><strong>カラオケ・練習用</strong><span>大きな文字、ふりがな・単語の光</span></button>
-      <button type="button" class="preset-card" data-preset="watch" aria-pressed="false"><strong>鑑賞用</strong><span>ジャケット背景と演出をすべてオン</span></button>
-    </div>
-    <p class="hint preset-note">「自動追跡」（カラオケ・練習用は追跡モードに戻します）、「再生バー・演出」（動きと効果を減らす・奥行き・演出）、「背景」の項目も合わせて変わります。あとから個別に変えても大丈夫です。</p>
-    <p id="settingsPresetsStatus" class="hint" role="status"></p>
-</section>
       <section class="section" id="settings-display" aria-label="歌詞表示">
         <h2 class="section-title">歌詞表示</h2>
         <p class="section-description">文字サイズと、再生中の行の見え方を調整します。</p>
@@ -159,7 +149,6 @@
     <h2 class="section-title">再生バー・演出</h2>
     <p class="section-description">再生バーの見た目と、画面や歌詞の動きを調整します。</p>
     <div class="settings-group">
-    <div class="setting-row"><div class="label-block"><label class="label" for="reduceEffectsToggle">動きと効果を減らす</label><div class="hint">ぼかし・動く背景・歌詞やメニューの動きをまとめて止めて、軽くします。動作が重いパソコン向けです。ONの間は、下のアニメーションの設定より優先されます</div></div><label class="switch glass-switch"><input type="checkbox" id="reduceEffectsToggle" aria-label="動きと効果を減らす" disabled><span class="slider"></span></label></div>
     <div class="setting-row">
       <div class="label-block"><label class="label" for="playerBarCustomToggle">再生バーの変更</label><div class="hint">ON：角丸・開閉位置の調整<br>OFF：元の再生バー<br>Music GlassがONのときに適用されます。</div></div>
       <div class="glass-toggle-control"><label class="switch glass-switch"><input type="checkbox" id="playerBarCustomToggle" aria-label="再生バーの変更を有効にする" disabled><span class="slider"></span></label>
@@ -169,14 +158,11 @@
 <div class="setting-row"><div class="label-block"><label class="label" for="depthAnimationToggle">開閉アニメーション</label><div class="hint">OFFにすると開閉が瞬時になります。再生バーの見た目はそのままです。</div></div>
 <label class="switch glass-switch"><input type="checkbox" id="depthAnimationToggle" aria-label="開閉アニメーション" disabled><span class="slider"></span></label>
 </div>
-<div class="setting-row"><div class="label-block"><label class="label" for="fadeOnPauseToggle">止めるときに音を小さく</label><div class="hint">一時停止では一瞬、スリープタイマーでは約1秒かけて、音を小さくしてから止めます</div></div><label class="switch glass-switch"><input type="checkbox" id="fadeOnPauseToggle" aria-label="止めるときに音を小さく" disabled><span class="slider"></span></label></div>
 <div class="setting-row"><div class="label-block"><label class="label" for="extraMotionToggle">操作アニメーション</label><div class="hint">歌詞行を押したときの光、ジャケットやメニューなどの動きを切り替えます。</div></div><label class="switch glass-switch"><input type="checkbox" id="extraMotionToggle" disabled><span class="slider"></span></label></div>
     </div>
     <p id="playerBarCustomStatus" class="hint" role="status"></p>
     <p id="depthAnimationStatus" class="hint" role="status"></p>
     <p id="extraMotionStatus" class="hint" role="status"></p>
-    <p id="reduceEffectsStatus" class="hint" role="status"></p>
-    <p id="fadeOnPauseStatus" class="hint" role="status"></p>
 </section>
 <section class="section" id="settings-theme" aria-label="Music Glass">
     <h2 class="section-title">背景</h2><p class="section-description">ジャケット背景と画面の見た目を設定します。</p>
@@ -207,8 +193,8 @@
     </details>
   </section>
 <div id="settings-acquisition"><section class="section" id="settings-providers" aria-label="歌詞提供元">
-    <h2 class="section-title">歌詞提供元</h2><p class="section-description">使う提供元と、候補が同じくらい良いときにどれを選ぶかの順番を設定します。</p>
-    <div class="hint" style="margin-bottom:9px;">ローカル歌詞は常に最優先です。有効な提供元はすべて同時に探し、歌詞の言語が曲に合っているか、同期の細かさ（音節・単語・行）を先に比べます。並び順は、そこまでが同じくらいの候補の中で上の提供元を選ぶための順番です（順番だけで、言語の合わない歌詞や行単位の歌詞が選ばれることはありません）。</div>
+    <h2 class="section-title">歌詞提供元</h2><p class="section-description">使用する提供元と検索の順番を設定します。</p>
+    <div class="hint" style="margin-bottom:9px;">ローカル歌詞は常に最優先です。その下の5つの取得元は、有効・無効と優先順位を変更できます。</div>
     <div class="setting-row">
       <div class="label-block"><label class="label" for="prefetchNextLyricsToggle">次の曲の歌詞を先に読み込む</label><div class="hint">再生中に、次に再生の次の曲の歌詞を探しておきます。曲が変わるとすぐに歌詞が表示されます</div></div>
       <label class="switch small"><input type="checkbox" id="prefetchNextLyricsToggle" aria-label="次の曲の歌詞を先に読み込む" /><span class="slider"></span></label>
@@ -246,10 +232,6 @@
 <script src="player-bar-toggle-popup.js"></script>
 <script src="depth-animation-popup.js"></script>
 <script src="extra-motion-popup.js"></script>
-<script src="reduce-effects-popup.js"></script>
-<script src="fade-pause-popup.js"></script>
-<script src="settings-presets.js"></script>
-<script src="settings-changed.js"></script>
 </body>
 </html>
 
