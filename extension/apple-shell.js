@@ -496,7 +496,7 @@
     for (const item of items) { const box = shuffleRowBox(item); const list = box.parentElement; lists.set(list, (lists.get(list) || 0) + 1); }
     const shown = items.map((item, index) => ({item, index, top: item.getBoundingClientRect().top})).sort((a, b) => a.top - b.top).slice(0, 6)
       .map(({item, index}) => `${index}:${shuffleRowBox(item).style.order || '-'}${item.hasAttribute('selected') ? '*' : ''}`).join(' ');
-    return `on=${shuffleMode} rows=${items.length} order=${shuffleOrder.length} played=${shufflePlayed.length} current=${shuffleCurrentIndex(items)}` +
+    return `on=${shuffleMode} repeat=${repeatMode()} rows=${items.length} order=${shuffleOrder.length} played=${shufflePlayed.length} current=${shuffleCurrentIndex(items)}` +
       ` box=${items[0] ? name(shuffleRowBox(items[0])) : '-'} lists=[${[...lists].map(([list, n]) => `${name(list)}(${n}, ${list ? getComputedStyle(list).display : '-'})`).join(', ')}] top=[${shown}]`;
   };
   // The queue's songs once each: a hidden row (the other version of a song in the same wrapper) is
@@ -553,7 +553,13 @@
     const played = new Set(shufflePlayed);
     // Every song but the one playing (also those above it in YouTube Music's list), not yet played
     // in this shuffle.
-    const after = new Set(ids.filter((id, index) => index !== current && !just.has(id) && !played.has(id)));
+    let after = new Set(ids.filter((id, index) => index !== current && !just.has(id) && !played.has(id)));
+    // Every song played and リピート：すべて: a new round, shuffled again (all songs but the one playing).
+    if (!after.size && ids.length > 1 && repeatMode() === 'all') {
+      shufflePlayed = [];
+      shuffleJustPlayed = [];
+      after = new Set(ids.filter((id, index) => index !== current));
+    }
     shuffleOrder = shuffleOrder.filter(id => id !== currentId && after.has(id));
     const known = new Set(shuffleOrder);
     for (const id of shuffled([...after].filter(id => !known.has(id) && id !== currentId))) {
@@ -730,7 +736,11 @@
       }, 700);
     },
     repeat: () => {
-      pressChanging(barButton('.repeat'), stateOf);
+      // The mode as the player bar has it too: YouTube Music may change only its repeat-mode (and the
+      // icon), not the button's labels. Read from the labels alone, the click looked untaken and a
+      // second press ("tap") followed, so オフ went straight on to 1曲 and すべて was never reached.
+      const el = barButton('.repeat');
+      pressChanging(el, button => `${repeatMode()}|${stateOf(button)}`);
       flashButton(ui.repeat);
       setTimeout(syncShuffleRepeat, 150); setTimeout(syncShuffleRepeat, 500); setTimeout(syncShuffleRepeat, 1000);
     },

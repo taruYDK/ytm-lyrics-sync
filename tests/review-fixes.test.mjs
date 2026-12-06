@@ -570,7 +570,7 @@ test('review round 4: shuffle and the other new findings stay fixed', () => {
 
 test('shuffle takes every song but the one playing (also those above it); played ones go on top', () => {
   const c = read('src/apple-shell/controls.js');
-  assert.match(c, /const after = new Set\(ids\.filter\(\(id, index\) => index !== current && !just\.has\(id\) && !played\.has\(id\)\)\);/);
+  assert.match(c, /let after = new Set\(ids\.filter\(\(id, index\) => index !== current && !just\.has\(id\) && !played\.has\(id\)\)\);/);
   assert.match(c, /const order = index === current \? '0' : String\(playedPlace\.get\(ids\[index\]\) \?\? place\.get\(ids\[index\]\) \?\? items\.length \+ 1\);/);
 });
 
@@ -609,4 +609,15 @@ test('shuffle only uses the person own list, never the 自動再生 suggestions 
   assert.match(c, /if \(suggestionsHeading && \(suggestionsHeading\.compareDocumentPosition\(item\) & Node\.DOCUMENT_POSITION_FOLLOWING\)\) return false;/);
   assert.match(c, /child\.classList\.add\('ytmls-shuffle-other'\);/);
   assert.match(read('extension/style.css'), /\.ytmls-shuffle-list > \.ytmls-shuffle-other \{ flex: none !important; \}/);
+});
+
+test('repeat is pressed once: the player bar mode counts as a change, so オフ → すべて is not doubled to 1曲', () => {
+  const c = read('src/apple-shell/controls.js');
+  assert.match(c, /pressChanging\(el, button => `\$\{repeatMode\(\)\}\|\$\{stateOf\(button\)\}`\);/);
+});
+
+test('shuffle with リピート：すべて starts a new shuffled round when every song has played', () => {
+  const c = read('src/apple-shell/controls.js');
+  assert.match(c, /if \(!after\.size && ids\.length > 1 && repeatMode\(\) === 'all'\) \{/);
+  assert.match(c, /repeat=\$\{repeatMode\(\)\}/);
 });
