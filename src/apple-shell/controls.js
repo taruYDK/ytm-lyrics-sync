@@ -185,6 +185,7 @@
   let shuffleJustPlayed = []; // [{id, until}]
   let shufflePlayed = [];     // songs played since shuffle was turned on (in order)
   let shuffleLastCurrent = '';
+  let shuffleRoundEndedOn = ''; // the song playing when a new shuffled round began (not "played" in it)
   function clearShuffleOrder() {
     root.classList.remove('ytmls-shuffle-on');
     for (const box of document.querySelectorAll('.ytmls-shuffle-row, .ytmls-shuffle-other')) { box.style.removeProperty('order'); box.classList.remove('ytmls-shuffle-row', 'ytmls-shuffle-other'); }
@@ -277,7 +278,8 @@
     shuffleJustPlayed = shuffleJustPlayed.filter(entry => performance.now() < entry.until);
     const just = new Set(shuffleJustPlayed.map(entry => entry.id));
     // The song that was playing before this one: played in this shuffle (it stays out of the order).
-    if (currentId && shuffleLastCurrent && shuffleLastCurrent !== currentId && !shufflePlayed.includes(shuffleLastCurrent)) shufflePlayed.push(shuffleLastCurrent);
+    if (currentId && shuffleLastCurrent && shuffleLastCurrent !== currentId && shuffleLastCurrent !== shuffleRoundEndedOn && !shufflePlayed.includes(shuffleLastCurrent)) shufflePlayed.push(shuffleLastCurrent);
+    if (currentId && currentId !== shuffleRoundEndedOn) shuffleRoundEndedOn = '';
     if (currentId) shuffleLastCurrent = currentId;
     const played = new Set(shufflePlayed);
     // Every song but the one playing (also those above it in YouTube Music's list), not yet played
@@ -287,6 +289,9 @@
     if (!after.size && ids.length > 1 && repeatMode() === 'all') {
       shufflePlayed = [];
       shuffleJustPlayed = [];
+      // The last song of the round is not counted as played in the next one: the new round starts on
+      // top of the list (and that song comes again later in it).
+      shuffleRoundEndedOn = currentId;
       after = new Set(ids.filter((id, index) => index !== current));
     }
     shuffleOrder = shuffleOrder.filter(id => id !== currentId && after.has(id));
@@ -363,7 +368,8 @@
     shuffleTimeBefore = lastSnapshot.time;
     // The same song started again in place (the id stays): its end may start the next one again.
     if (shuffleJumpedFor && shuffleJumpedFor === lastSnapshot.videoId && Number.isFinite(before) && before - lastSnapshot.time > 5 && lastSnapshot.time < 3) shuffleJumpedFor = '';
-    if (!shuffleMode || lastSnapshot.state !== 1 || !lastSnapshot.videoId || shuffleJumpedFor === lastSnapshot.videoId) return;
+    const repeatAll = !shuffleMode && repeatMode() === 'all';
+    if (!(shuffleMode || repeatAll) || lastSnapshot.state !== 1 || !lastSnapshot.videoId || shuffleJumpedFor === lastSnapshot.videoId) return;
     if (!Number.isFinite(lastSnapshot.duration) || lastSnapshot.duration < 5 || !Number.isFinite(lastSnapshot.time)) return;
     // A tab in the background gets its timers about once a second, so the window there is wider.
     const lead = document.hidden ? 1.6 : 0.7;
@@ -372,6 +378,16 @@
     // again) does not start the next song; the song then ends and YouTube Music's next plays.
     if (!(before >= lastSnapshot.duration - lead - (document.hidden ? 2.5 : 0.8) && before <= lastSnapshot.time)) return;
     if (repeatMode() === 'one') return;
+    if (repeatAll) {
+      // リピート：すべて without shuffle: after the last song of the person's own list, its first song
+      // (YouTube Music started the second time round part way down, or went on to the suggestions).
+      const items = shuffleQueueItems();
+      const current = shuffleCurrentIndex(items);
+      if (items.length < 2 || current !== items.length - 1) return;
+      shuffleJumpedFor = lastSnapshot.videoId;
+      playQueueItem(items[0]);
+      return;
+    }
     shuffleJumpedFor = lastSnapshot.videoId;
     playNextShuffled();
   }
@@ -438,6 +454,7 @@
       shuffleOrder = [];
       shufflePlayed = [];
       shuffleLastCurrent = '';
+      shuffleRoundEndedOn = '';
       try { chrome.storage.local.set({[SHUFFLE_MODE_KEY]: shuffleMode}); } catch (_) {}
       showShuffleOrder();
       flashButton(ui.shuffle);

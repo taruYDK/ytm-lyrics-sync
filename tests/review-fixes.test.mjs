@@ -621,3 +621,11 @@ test('shuffle with リピート：すべて starts a new shuffled round when eve
   assert.match(c, /if \(!after\.size && ids\.length > 1 && repeatMode\(\) === 'all'\) \{/);
   assert.match(c, /repeat=\$\{repeatMode\(\)\}/);
 });
+
+test('リピート：すべて starts the second time round from the first song of the person own list', () => {
+  const c = read('src/apple-shell/controls.js');
+  assert.match(c, /const repeatAll = !shuffleMode && repeatMode\(\) === 'all';/);
+  assert.match(c, /if \(items\.length < 2 \|\| current !== items\.length - 1\) return;\n\s+shuffleJumpedFor = lastSnapshot\.videoId;\n\s+playQueueItem\(items\[0\]\);/);
+  assert.match(c, /shuffleRoundEndedOn = currentId;/);
+  assert.match(c, /shuffleLastCurrent !== shuffleRoundEndedOn/);
+});
