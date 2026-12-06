@@ -1729,5 +1729,5 @@ ytmusic-player-queue-item.ytmls-queue-landed::after {
 /* Shuffle on (the extension's own, apple-shell controls.js): 次のコンテンツ shows the shuffled order.
    The rows keep their place in the page (so YouTube Music still plays them when pressed); their
    list is laid out as a column and each row gets its place with `order`. */
-html.ytmls-shuffle-on :has(> ytmusic-player-queue-item) { display: flex !important; flex-direction: column !important; }
-html.ytmls-shuffle-on :has(> ytmusic-player-queue-item) > ytmusic-player-queue-item { flex: none !important; }
+html.ytmls-shuffle-on .ytmls-shuffle-list { display: flex !important; flex-direction: column !important; }
+html.ytmls-shuffle-on .ytmls-shuffle-list > .ytmls-shuffle-row { flex: none !important; }

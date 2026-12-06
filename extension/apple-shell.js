@@ -458,7 +458,8 @@
   let shuffleLastCurrent = '';
   function clearShuffleOrder() {
     root.classList.remove('ytmls-shuffle-on');
-    for (const item of document.querySelectorAll('ytmusic-player-queue-item')) if (item.style.order) item.style.removeProperty('order');
+    for (const box of document.querySelectorAll('.ytmls-shuffle-row')) { box.style.removeProperty('order'); box.classList.remove('ytmls-shuffle-row'); }
+    for (const list of document.querySelectorAll('.ytmls-shuffle-list')) list.classList.remove('ytmls-shuffle-list');
   }
   try {
     // (Pressed before the saved value arrived: the press wins.)
@@ -477,6 +478,14 @@
     // No mark at all (YouTube Music between two songs): the row with the playing song's title.
     if (!marked.length) return items.findIndex((item, index) => byTitle(index));
     return marked.find(byTitle) ?? marked[0];
+  }
+  // The box of a row that sits directly in the queue's list: YouTube Music can wrap each row (for
+  // example in ytmusic-playlist-panel-video-wrapper-renderer), and only the list's own children
+  // can be reordered with CSS order.
+  function shuffleRowBox(item) {
+    let box = item;
+    while (box.parentElement && box.parentElement.querySelectorAll('ytmusic-player-queue-item').length === 1 && box.parentElement.localName !== 'ytmusic-player-queue') box = box.parentElement;
+    return box;
   }
   function shuffled(list) {
     const out = [...list];
@@ -511,7 +520,7 @@
     shuffleShownAt = performance.now();
     const items = typeof queueItems === 'function' ? queueItems() : [];
     root.classList.toggle('ytmls-shuffle-on', shuffleMode && items.length > 1);
-    if (!shuffleMode) { for (const item of items) if (item.style.order) item.style.removeProperty('order'); return; }
+    if (!shuffleMode) { clearShuffleOrder(); return; }
     const {ids, current} = updateShuffleOrder(items);
     // On top the songs played in this shuffle (in the order they played), then the one playing, then
     // the shuffled order of all the others.
@@ -519,7 +528,10 @@
     const playedPlace = new Map(shufflePlayed.map((id, index) => [id, index - shufflePlayed.length - 1]));
     items.forEach((item, index) => {
       const order = index === current ? '0' : String(playedPlace.get(ids[index]) ?? place.get(ids[index]) ?? items.length + 1);
-      if (item.style.order !== order) item.style.order = order;
+      const box = shuffleRowBox(item);
+      if (!box.classList.contains('ytmls-shuffle-row')) box.classList.add('ytmls-shuffle-row');
+      if (box.parentElement && !box.parentElement.classList.contains('ytmls-shuffle-list')) box.parentElement.classList.add('ytmls-shuffle-list');
+      if (box.style.order !== order) box.style.order = order;
     });
   }
   function nextShuffleItem() {
@@ -777,6 +789,7 @@
     // Shuffle and repeat as YouTube Music has them now (the fullscreen lyrics show them too).
     repeatMode: () => repeatMode(), shuffleOn: () => shuffleOn(), shuffleNext: () => shuffleNextLabel(),
     shuffleNextIndex: () => nextShuffleItem()?.index ?? -1,
+    shuffleRowOrder: item => Number(shuffleRowBox(item).style.order) || 0,
     // The extension's own shuffle needs only a queue to pick from.
     hasShuffle: () => true, hasRepeat: () => Boolean(barButton('.repeat')),
     createVolumeControl, syncVolumeControls,
@@ -1336,7 +1349,7 @@
     const listKey = infos.map(info => info.title).join('\n');
     if (listKey !== queueThumbsFor && bridge) { queueThumbsFor = listKey; bridge.send({type: 'queue-info'}); }
     const autoplay = autoplayToggle();
-    const signature = JSON.stringify([queueView, Boolean(autoplay), autoplayOn(autoplay), infos.map(info => [info.title, info.byline, info.duration, info.current, info.art]), items.map(item => item.style.order || '')]);
+    const signature = JSON.stringify([queueView, Boolean(autoplay), autoplayOn(autoplay), infos.map(info => [info.title, info.byline, info.duration, info.current, info.art]), items.map(item => shuffleRowBox(item).style.order || '')]);
     if (signature === queueSignature) return;
     queueSignature = signature;
     // Which songs this view shows: history is everything before the playing song.
@@ -1345,7 +1358,7 @@
       ? items.map((item, index) => index).filter(index => currentIndex >= 0 && index < currentIndex)
       : items.map((item, index) => index).filter(index => index >= start)
         // Shuffle on: in the shuffled order, as 次のコンテンツ shows it (the rows' CSS order).
-        .sort((a, b) => root.classList.contains('ytmls-shuffle-on') ? (Number(items[a].style.order) || 0) - (Number(items[b].style.order) || 0) : a - b);
+        .sort((a, b) => root.classList.contains('ytmls-shuffle-on') ? (Number(shuffleRowBox(items[a]).style.order) || 0) - (Number(shuffleRowBox(items[b]).style.order) || 0) : a - b);
     const message = queuePanel.querySelector('.ytmls-side-message');
     message.textContent = shown.length ? '' : queueView === 'history' ? 'このキューで、まだ前に再生した曲はありません。' : '再生待ちの曲はありません。曲を再生すると、ここに並びます。';
     message.hidden = Boolean(shown.length);

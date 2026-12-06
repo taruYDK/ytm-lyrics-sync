@@ -534,13 +534,14 @@ test('shuffle is a usual on / off: the song goes on, the rest is shown and playe
   assert.doesNotMatch(shuffle, /press\(|ytmShuffle\(/, 'YouTube Music own shuffle is not used');
   assert.match(shuffle, /chrome\.storage\.local\.set\(\{\[SHUFFLE_MODE_KEY\]: shuffleMode\}\)/);
   assert.match(c, /next: \(\) => \{ if \(shuffleMode && playNextShuffled\(\)\) return;/);
-  assert.match(c, /if \(item\.style\.order !== order\) item\.style\.order = order;/);
+  assert.match(c, /if \(box\.style\.order !== order\) box\.style\.order = order;/);
+  assert.match(c, /function shuffleRowBox\(item\)/);
   assert.match(c, /const lead = document\.hidden \? 1\.6 : 0\.7;/);
   assert.match(c, /before <= lastSnapshot\.time\)\) return;/, 'a seek to the end does not jump');
   assert.match(c, /return n > 1 \? `\$\{id\}\\n#\$\{n\}` : id;/, 'the same song twice is told apart');
   assert.match(read('src/apple-shell/album-buttons.js'), /if \(!shuffleMode && !ytmShuffleOn\(\)\)/);
-  assert.match(read('extension/style.css'), /> ytmusic-player-queue-item \{ flex: none !important; \}/);
-  assert.match(read('extension/style.css'), /html\.ytmls-shuffle-on :has\(> ytmusic-player-queue-item\) \{ display: flex !important; flex-direction: column !important; \}/);
+  assert.match(read('extension/style.css'), /\.ytmls-shuffle-list > \.ytmls-shuffle-row \{ flex: none !important; \}/);
+  assert.match(read('extension/style.css'), /html\.ytmls-shuffle-on \.ytmls-shuffle-list \{ display: flex !important; flex-direction: column !important; \}/);
   assert.match(read('src/apple-shell/building.js'), /button\('shuffle', 'シャッフル', 'shuffle', transport\.shuffle\)/);
 });
 
