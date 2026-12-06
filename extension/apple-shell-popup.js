@@ -27,6 +27,13 @@
     });
   }
   bind('appleShellToggle', 'appleShellEnabled');
+  // 背景・テーマ is always on under the Mac-style screen (music-glass.js), so its switch shows only without it.
+  const themeRow = document.getElementById('musicGlassQuickRow');
+  if (themeRow) {
+    const showThemeRow = macOn => { themeRow.hidden = macOn; };
+    chrome.storage.local.get({appleShellEnabled: true}, data => { if (!chrome.runtime.lastError) showThemeRow(data.appleShellEnabled !== false); });
+    chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.appleShellEnabled) showThemeRow(changes.appleShellEnabled.newValue !== false); });
+  }
   bind('appleSideAutohideToggle', 'appleSideAutohide');
   bind('appleAlbumButtonsToggle', 'appleAlbumButtons');
   bind('ytmCommentsToggle', 'hideYtmComments', true);

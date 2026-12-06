@@ -66,7 +66,7 @@ input:checked + .slider { background:#34c759; } /* green like the system switche
 input:checked + .slider::before, .switch.small input:checked + .slider::before { transform:translateX(18px); }
 
 /* Pop-up buttons and fields */
-.section select, #backupReminderThreshold {
+.section select {
   border:0; border-radius:7px; background:var(--control); color:var(--text);
   box-shadow:0 0.5px 1px rgba(0,0,0,.25);
 }
@@ -140,3 +140,6 @@ input[type=range]:disabled { opacity:.5; cursor:wait; }
 @keyframes provider-test-pulse { from { opacity:.3; } to { opacity:1; } }
 .provider-test-name { font-weight:600; }
 .provider-test-status { color:var(--sub); text-align:right; }
+
+/* A row hidden by a setting (for example 背景・テーマ under the Mac-style screen). */
+.setting-row[hidden] { display:none !important; }

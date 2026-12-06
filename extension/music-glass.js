@@ -4,7 +4,10 @@
   const root = document.documentElement;
   let settings = { ...defaults };
   let extensionEnabled = true;
-  const themeEnabled = () => extensionEnabled && settings.musicGlassEnabled;
+  // The Mac-style screen is built on this theme (without it the window turned black and its parts
+  // lost their look), so the theme stays on while that screen is on; its switch shows only without it.
+  let macShell = true;
+  const themeEnabled = () => extensionEnabled && (settings.musicGlassEnabled || macShell);
   let backdrop;
   let timer;
   let generation = 0;
@@ -303,8 +306,10 @@
   }
   chrome.storage.sync?.get({enabled:true}, stored => { extensionEnabled = stored.enabled !== false; apply(); });
   chrome.storage.local.get(defaults, stored => { settings = { ...defaults, ...stored }; apply(); });
+  chrome.storage.local.get({appleShellEnabled: true}, stored => { macShell = stored.appleShellEnabled !== false; apply(); });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'sync' && changes.enabled) { extensionEnabled = changes.enabled.newValue !== false; apply(); return; }
+    if (area === 'local' && changes.appleShellEnabled) { macShell = changes.appleShellEnabled.newValue !== false; if (!Object.keys(defaults).some(key => changes[key])) { apply(); return; } }
     if (area !== 'local' || !Object.keys(defaults).some(key => changes[key])) return;
     for (const key of Object.keys(defaults)) if (changes[key]) settings[key] = changes[key].newValue ?? defaults[key];
     apply();

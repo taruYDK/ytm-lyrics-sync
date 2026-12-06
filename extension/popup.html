@@ -54,7 +54,6 @@
   .glass-details summary .hint { display:block; padding-left:16px; font-weight:400; }
   .glass-details-body { padding-top:14px; font-size:12px; }
   .threshold-control { display:flex; align-items:center; gap:5px; flex-shrink:0; font-size:12px; }
-  #backupReminderThreshold { width:75px; border:1px solid var(--border); border-radius:9px; padding:8px; background:var(--card2); color:var(--text); }
 </style>
 <style>
   #backupReminder { padding:10px; border:1px solid #c6a65f; border-radius:8px; color:#ffe6a1; font-size:12px; }
@@ -110,7 +109,7 @@
 <label class="switch small"><input type="checkbox" id="readingEnglishToggle" aria-label="英語のカタカナ読み" /><span class="slider"></span></label>
 </div>
     </div>
-    <div class="hint" style="margin-top:10px">端末内の辞書で自動生成します。固有名詞・同じ綴りの別の読み・歌詞独自の読みは誤る場合があります。辞書にない語は読みを表示しません。初回の日本語辞書読み込みには少し時間がかかります。</div>
+    <div class="hint" style="margin-top:10px">読みは自動で付けるので、間違えることがあります。</div>
     <p id="readingSettingsStatus" class="hint" role="status"></p>
   </section>
     </div>
@@ -152,24 +151,17 @@
 <section class="section" id="settings-theme" aria-label="Music Glass">
     <h2 class="section-title">背景</h2><p class="section-description">ジャケット背景と画面の見た目を設定します。</p>
     <div class="settings-group">
-    <div class="setting-row"><div class="label-block"><label class="label" for="musicGlassQuickToggle">背景・テーマ</label><div class="hint">ジャケットの色に合わせて、画面全体の背景を変えます</div></div><div class="glass-toggle-control"><label class="switch glass-switch"><input type="checkbox" id="musicGlassQuickToggle" aria-label="Music Glassの背景・テーマを有効にする" disabled><span class="slider"></span></label>
+    <div class="setting-row" id="musicGlassQuickRow"><div class="label-block"><label class="label" for="musicGlassQuickToggle">背景・テーマ</label><div class="hint">ジャケットの色に合わせて、画面全体の背景を変えます</div></div><div class="glass-toggle-control"><label class="switch glass-switch"><input type="checkbox" id="musicGlassQuickToggle" aria-label="Music Glassの背景・テーマを有効にする" disabled><span class="slider"></span></label>
 </div></div>
     <div class="setting-row"><div class="label-block"><label class="label" for="appleShellToggle">Mac 版ミュージック風の画面</label><div class="hint">YouTube Music の上のバー・左のメニュー・再生バーを、Mac のミュージックのようなサイドバーと上部の再生コントロールに置き換えます</div></div><label class="switch glass-switch"><input type="checkbox" id="appleShellToggle" aria-label="Mac 版ミュージック風の画面" disabled><span class="slider"></span></label></div>
     <div class="setting-row"><div class="label-block"><label class="label" for="jacketBackground">ジャケット背景</label><div class="hint">曲のジャケットをぼかして画面の奥に敷きます。「止まった」は少し軽くなります</div></div><select id="jacketBackground" disabled><option value="move">動く（標準）</option><option value="still">止まった</option><option value="off">使わない</option></select></div>
     <div class="setting-row"><div class="label-block"><label class="label" for="appleSideAutohideToggle">サイドバーを自動で隠す</label><div class="hint">オンだと、サイドバーはふだん隠れていて、マウスを窓の左端に寄せると出ます。オフだと、いつも表示します</div></div><label class="switch glass-switch"><input type="checkbox" id="appleSideAutohideToggle" aria-label="サイドバーを自動で隠す" disabled><span class="slider"></span></label></div>
     <div class="setting-row"><div class="label-block"><label class="label" for="appleAlbumButtonsToggle">アルバムの「再生」「シャッフル」ボタン</label><div class="hint">アルバム・プレイリストの上に、Mac と同じ赤い横長のボタンを出します。オフにすると YouTube Music の丸い再生ボタンに戻ります</div></div><label class="switch glass-switch"><input type="checkbox" id="appleAlbumButtonsToggle" aria-label="アルバムの再生・シャッフルボタン" disabled><span class="slider"></span></label></div>
     <div class="setting-row"><div class="label-block"><label class="label" for="ytmCommentsToggle">コメント欄を表示</label><div class="hint">再生中の画面にある YouTube Music のコメント欄を出します。オフにすると消えて、歌詞の周りがすっきりします</div></div><label class="switch glass-switch"><input type="checkbox" id="ytmCommentsToggle" aria-label="コメント欄を表示" disabled><span class="slider"></span></label></div>
+    <div class="setting-row"><div class="label-block"><label class="label" for="musicGlassScrollbarToggle">再生画面のスクロールバーを隠す</label><div class="hint">歌詞や次に再生の横に出るスクロールバーを消します</div></div><label class="switch glass-switch"><input id="musicGlassScrollbarToggle" type="checkbox" disabled><span class="slider"></span></label></div>
     </div>
     <p id="musicGlassQuickStatus" role="status" class="hint"></p>
-    <details class="glass-details">
-      <summary>表示の詳細設定<span class="hint">スクロールバーなど</span></summary>
-      <div class="glass-details-body">
-        <div class="setting-row"><label for="musicGlassScrollbarToggle">再生画面のスクロールバーを隠す</label><label class="switch small glass-switch"><input id="musicGlassScrollbarToggle" type="checkbox" disabled><span class="slider"></span></label>
-</div>
-        <button id="musicGlassReset" type="button" class="data-button" disabled>テーマ設定を初期値に戻す</button>
-        <p class="hint">自動保存されます。リセットはテーマ設定だけに適用します。</p>
-      </div>
-    </details>
+    <button id="musicGlassReset" type="button" class="data-button" style="margin-top:12px" disabled>背景の設定を初期値に戻す</button>
   </section>
 <div id="settings-acquisition"><section class="section" id="settings-providers" aria-label="歌詞提供元">
     <h2 class="section-title">歌詞提供元</h2><p class="section-description">使用する提供元と検索の順番を設定します。</p>
@@ -184,17 +176,12 @@
       <div class="provider-test-head"><div><div class="label">提供元をテスト</div><div class="hint">各提供元に、どの歌詞サイトにもある曲（Shape of You / Ed Sheeran）を問い合わせます。</div></div><button type="button" id="providerTestButton" class="data-button">テスト</button></div>
       <ul id="providerTestResults" class="provider-test-results" aria-live="polite"></ul>
     </div>
-    <details class="help-details"><summary>歌詞の取得について</summary><div class="info">追跡できる同期歌詞だけを使用します。歌詞タブ上部の「歌詞候補」でおすすめ度を見ながら歌詞を選択でき、「手動検索」で曲名と歌手を修正できます。</div></details>
+
   </section>
 </div><section class="section" id="settings-data" aria-label="データ保護">
     <h2 class="section-title">データ管理</h2><p class="section-description">保存した歌詞や編集内容を管理します。</p>
     <div class="hint" style="margin-bottom:9px;">曲ごとの補正値、固定した歌詞、追加・編集した歌詞、表示設定をファイルに保存して復元できます。</div>
     <p id="savedDataSummary">保存データを確認中…</p>
-    <div class="settings-group">
-    <div class="setting-row"><div class="label-block"><label class="label" for="backupReminderThreshold">バックアップ通知の曲数</label><div class="hint">書き出し後に保存・更新した曲が、この数に達すると通知（標準20曲）</div></div>
-<div class="threshold-control"><input id="backupReminderThreshold" type="number" min="1" max="1000" step="1" value="20" disabled><span>曲</span></div></div>
-    </div>
-    <p id="backupReminderSettingsStatus" class="hint" role="status"></p>
     <p id="backupReminder" role="status" hidden></p>
     <a class="data-button" href="backup.html#dataManager" target="_blank" rel="noopener">お気に入り・編集履歴を開く</a>
     <a class="data-button" href="backup.html" target="_blank" rel="noopener">バックアップ・復元・管理を開く</a>
