@@ -8757,7 +8757,7 @@ function openPracticeFullscreen() {
  if(typeof buildFullscreenNowPlaying==='function')buildFullscreenNowPlaying(box);
  box.returnFocus=document.activeElement;document.body.append(box);practiceFullscreen=box;trackingDisplayResumedAt=performance.now();document.addEventListener('keydown',handlePracticeFullscreenSpace,true);document.addEventListener('keyup',handlePracticeFullscreenSpace,true);practiceFullSignature='';practiceFullIndex=-1;refreshPracticeFullscreen();box.tabIndex=-1;box.focus();
  box.resizeObserver=new ResizeObserver(()=>{if(practiceFullscreen===box){box.pendingFollow=true;syncPracticeFullscreenTracking();}});box.resizeObserver.observe(list);
- const pause=()=>{if(typeof cancelLyricsWave==='function')cancelLyricsWave(list,true);box.manualUntil=performance.now()+(STATE.manualScrollReturnMs||3500);box.pendingFollow=true;box.dataset.browsing='true';};
+ const pause=()=>{if(typeof cancelLyricsWave==='function')cancelLyricsWave(list,true);box.manualUntil=performance.now()+(STATE.manualScrollReturnMs||3500);box.pendingFollow=true;box.dataset.browsing='true';placeReturn();};
  // Scrolled away from the current line: a button back to it, at once (it also comes back by itself
  // after the set time, as before).
  const back=document.createElement('button');back.type='button';back.className='ytmls-full-return';back.textContent='今の歌詞に戻る';
@@ -8765,6 +8765,12 @@ function openPracticeFullscreen() {
   // Before the first line (no current line to go to): back to the top.
   if(box.dataset.browsing==='true'){delete box.dataset.browsing;list.scrollTo({top:0,behavior:'smooth'});}
   box.focus({preventScroll:true});});
+ // Placed in line with the lyrics (same left edge) and, beside the player column, level with the
+ // volume bar, so it sits with the rest of the screen instead of alone in the corner.
+ const placeReturn=()=>{const b=box.getBoundingClientRect(),l=list.getBoundingClientRect(),vol=box.querySelector('.ytmls-full-volume');
+  back.style.left=Math.round(l.left-b.left)+'px';back.style.right='auto';
+  const v=vol?.getBoundingClientRect?.(),beside=v&&v.height>0&&v.right<=l.left;
+  back.style.bottom=beside?Math.max(16,Math.round(b.bottom-(v.top+v.height/2)-back.offsetHeight/2))+'px':'';};
  box.append(back);list.addEventListener('wheel',pause,{passive:true});list.addEventListener('touchmove',pause,{passive:true});list.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))pause();});
  box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closePracticeFullscreen();}else if(e.key==='Tab'){const buttons=[...box.querySelectorAll('button:not(:disabled)')];const first=buttons[0],last=buttons.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});
 

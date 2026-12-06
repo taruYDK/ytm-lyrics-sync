@@ -1461,8 +1461,8 @@ html.ytmls-am ytmusic-player-page[style*="--ytmls-am-video-max"] #main-panel > y
 .ytmls-full-next { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: rgb(255 255 255 / .55); }
 .ytmls-full-next[hidden] { display: none; }
 
-/* Back to the current line, while the lyrics were scrolled away from it (practice.js): at the bottom
-   of the lyrics column. */
+/* Back to the current line, while the lyrics were scrolled away from it. practice.js places it at the
+   lyrics' left edge, level with the volume bar (these are the fallback values). */
 .ytmls-full-return {
   position: absolute;
   z-index: 3;
