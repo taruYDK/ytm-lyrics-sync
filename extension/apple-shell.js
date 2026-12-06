@@ -469,10 +469,14 @@
   // The playing row: the one marked selected whose title is the song playing (YouTube Music can
   // mark more than one, e.g. with automix), else the first marked.
   function shuffleCurrentIndex(items) {
+    const norm = text => String(text || '').replace(/\s+/g, ' ').trim();
     const marked = items.map((item, index) => index).filter(index => items[index].hasAttribute('selected'));
-    if (marked.length < 2) return marked[0] ?? -1;
-    const playing = String(playerBar()?.querySelector('.title')?.textContent || '').trim();
-    return marked.find(index => queueItemInfo(items[index], index).title === playing) ?? marked[0];
+    if (marked.length === 1) return marked[0];
+    const playing = norm(playerBar()?.querySelector('.title')?.textContent);
+    const byTitle = index => playing && norm(queueItemInfo(items[index], index).title) === playing;
+    // No mark at all (YouTube Music between two songs): the row with the playing song's title.
+    if (!marked.length) return items.findIndex((item, index) => byTitle(index));
+    return marked.find(byTitle) ?? marked[0];
   }
   function shuffled(list) {
     const out = [...list];
@@ -548,6 +552,8 @@
   function shuffleAtSongEnd() {
     const before = shuffleTimeBefore;
     shuffleTimeBefore = lastSnapshot.time;
+    // The same song started again in place (the id stays): its end may start the next one again.
+    if (shuffleJumpedFor && shuffleJumpedFor === lastSnapshot.videoId && Number.isFinite(before) && before - lastSnapshot.time > 5 && lastSnapshot.time < 3) shuffleJumpedFor = '';
     if (!shuffleMode || lastSnapshot.state !== 1 || !lastSnapshot.videoId || shuffleJumpedFor === lastSnapshot.videoId) return;
     if (!Number.isFinite(lastSnapshot.duration) || lastSnapshot.duration < 5 || !Number.isFinite(lastSnapshot.time)) return;
     // A tab in the background gets its timers about once a second, so the window there is wider.

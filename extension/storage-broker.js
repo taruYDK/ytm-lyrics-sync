@@ -101,7 +101,13 @@ async function mutateUserData(message) {
       if (!rejected && JSON.stringify(map[id]?.entries || []) === JSON.stringify(all[old])) migratedKeys.push(old);
     }
     if (oldKeys.length) {
-      YTMLSBackupValidation.local({[key]:map});
+      // Each song checked on its own: one bad stored entry (of another song) used to fail the whole
+      // move, every time. A song whose readings do not pass is left out of the new map (its old key
+      // is kept).
+      for (const id of Object.keys(map)) {
+        try { YTMLSBackupValidation.local({[key]:{[id]:map[id]}}); }
+        catch { delete map[id]; const old = 'ytmls_manual_readings_' + id; const at = migratedKeys.indexOf(old); if (at >= 0) migratedKeys.splice(at, 1); }
+      }
       await localDataCall('set', {[key]:map});
       if (migratedKeys.length) await localDataCall('remove', migratedKeys);
     }

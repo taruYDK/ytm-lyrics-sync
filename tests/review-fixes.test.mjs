@@ -572,3 +572,11 @@ test('shuffle takes every song but the one playing (also those above it); played
   assert.match(c, /const after = new Set\(ids\.filter\(\(id, index\) => index !== current && !just\.has\(id\) && !played\.has\(id\)\)\);/);
   assert.match(c, /const order = index === current \? '0' : String\(playedPlace\.get\(ids\[index\]\) \?\? place\.get\(ids\[index\]\) \?\? items\.length \+ 1\);/);
 });
+
+test('review round 5: the narrow leftovers are closed', () => {
+  const c = read('src/apple-shell/controls.js');
+  assert.match(c, /before - lastSnapshot\.time > 5 && lastSnapshot\.time < 3\) shuffleJumpedFor = '';/);
+  assert.match(c, /if \(!marked\.length\) return items\.findIndex\(\(item, index\) => byTitle\(index\)\);/);
+  assert.match(read('src/content/settings.js'), /else data = \{\.\.\.data, \.\.\.syncChangesBeforeLoad\};/);
+  assert.match(read('extension/storage-broker.js'), /try \{ YTMLSBackupValidation\.local\(\{\[key\]:\{\[id\]:map\[id\]\}\}\); \}/);
+});

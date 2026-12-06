@@ -3,6 +3,8 @@
     const number = typeof value === "number" ? value : NaN;
     return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
   }
+  let syncSettingsLoaded = false;
+  const syncChangesBeforeLoad = {};
   function loadSettings() {
     try {
       chrome.storage.sync.get(
@@ -28,6 +30,9 @@
           // A storage error: the defaults below, and nothing is written back (no migration).
           const storageFailed = Boolean(chrome.runtime?.lastError || !data);
           if (storageFailed) data = {uiVersion: 9};
+          // Settings changed (in another tab or the popup) while this read was on its way are newer.
+          else data = {...data, ...syncChangesBeforeLoad};
+          syncSettingsLoaded = true;
           STATE.trackingPosition = boundedTrackingSetting(data.trackingPosition, 42, 25, 65);
           STATE.manualScrollReturnMs = boundedTrackingSetting(data.manualScrollReturnMs, 3500, 1000, 10000);
           STATE.readingJapanese = data.readingJapanese !== false;
@@ -68,6 +73,7 @@
       );
 
       chrome.storage.onChanged.addListener((changes, areaName) => {
+        if (areaName === "sync" && !syncSettingsLoaded) for (const [k, change] of Object.entries(changes)) syncChangesBeforeLoad[k] = change.newValue;
         if (!areaName || areaName === "local") {
           // Edits saved in another tab for the song shown here are applied right away.
           const editsChange = changes[LYRICS_EDITS_STORAGE_KEY];
