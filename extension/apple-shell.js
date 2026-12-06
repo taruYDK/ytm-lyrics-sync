@@ -637,6 +637,9 @@
       ui.play.setAttribute('aria-label', playing ? '一時停止' : '再生');
       ui.play.setAttribute('aria-label', playing ? '一時停止' : '再生');
     }
+    // The Now Playing page's artwork floats up while a song plays and settles back when paused
+    // (apple-shell.css). Only once something has been seen playing or paused (no media: unchanged).
+    if (video) root.classList.toggle('ytmls-am-paused', !playing);
     if (playing) startProgress(); else updateProgress();
   }
 
