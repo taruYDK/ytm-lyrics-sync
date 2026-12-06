@@ -1485,16 +1485,18 @@ html #ytmls-panel[data-tracking-mode="auto"][data-word-glow="on"] .ytmls-line.yt
 html #ytmls-fullscreen[data-tracking-mode="auto"][data-word-glow="on"] .ytmls-full-line.active .ytmls-word.ytmls-word-current {
   filter: drop-shadow(0 0 6px rgba(255, 255, 255, .55)) drop-shadow(0 0 14px rgba(255, 255, 255, .25)) !important;
 }
-html :is(#ytmls-panel .ytmls-line.ytmls-active, #ytmls-fullscreen .ytmls-full-line.active) .ytmls-word { transition: filter 160ms ease, color 90ms linear, top 450ms cubic-bezier(.2, .8, .3, 1); }
+html :is(#ytmls-panel .ytmls-line.ytmls-active, #ytmls-fullscreen .ytmls-full-line.active) .ytmls-word { transition: filter 160ms ease, color 90ms linear, transform 600ms cubic-bezier(.2, .8, .3, 1); }
 
 /* Word-synced lyrics: the word being sung rises a little and stays up once sung, like Apple Music;
-   the line's words settle back when the next line starts. Words are inline (transforms do not apply
-   to them), so they move by relative positioning, which leaves the words around them in place.
+   the line's words settle back when the next line starts. They move with a transform, which glides
+   by fractions of a pixel (moving them by `top` snapped the text to whole pixels, so the 2px rise
+   went in visible steps). A transform needs a box, so the words are inline blocks; pre-wrap keeps
+   each word's trailing space, so the line breaks and spacing stay exactly as before.
    The lines' own wave (tracking.js) moves whole lines with `translate`, so the two do not meet. */
-html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto"] .ytmls-line, #ytmls-fullscreen[data-tracking-mode="auto"] .ytmls-full-line) .ytmls-word { position: relative; top: 0; }
-html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto"] .ytmls-line.ytmls-active, #ytmls-fullscreen[data-tracking-mode="auto"] .ytmls-full-line.active) .ytmls-word:is(.ytmls-word-current, .ytmls-word-sung) { top: -.06em; }
+html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto"] .ytmls-line, #ytmls-fullscreen[data-tracking-mode="auto"] .ytmls-full-line) .ytmls-word { display: inline-block; white-space: pre-wrap; transform: translateY(0); transition: filter 160ms ease, color 90ms linear, transform 600ms cubic-bezier(.2, .8, .3, 1); }
+html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto"] .ytmls-line.ytmls-active, #ytmls-fullscreen[data-tracking-mode="auto"] .ytmls-full-line.active) .ytmls-word:is(.ytmls-word-current, .ytmls-word-sung) { transform: translateY(-.06em); }
 @media (prefers-reduced-motion: reduce) {
-  html :is(#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line) .ytmls-word { top: 0 !important; }
+  html :is(#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line) .ytmls-word { transform: none !important; }
 }
 
 /* ---------- Lyrics share card (share-card.js) ---------- */
