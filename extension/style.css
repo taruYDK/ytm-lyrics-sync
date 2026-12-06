@@ -1195,7 +1195,7 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 .ytmls-practice-switch input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; z-index:1; }
 .ytmls-practice-switch-track { position:absolute; inset:0; background:rgba(var(--ytmls-ink),.25); border-radius:999px; transition:background .18s ease; }
 .ytmls-practice-switch-track::before { content:""; position:absolute; width:18px; height:18px; top:3px; left:3px; background:#fff; border-radius:50%; transition:transform .18s ease; box-shadow:0 1px 5px #0005; }
-.ytmls-practice-switch input:checked + .ytmls-practice-switch-track { background:#ff3d4f; }
+.ytmls-practice-switch input:checked + .ytmls-practice-switch-track { background:#34c759; }
 .ytmls-practice-switch input:checked + .ytmls-practice-switch-track::before { transform:translateX(18px); }
 .ytmls-practice-switch input:focus-visible + .ytmls-practice-switch-track { outline:2px solid var(--ytmls-text); outline-offset:3px; }
 @media(prefers-reduced-motion:reduce) { .ytmls-practice-switch-track,.ytmls-practice-switch-track::before { transition:none; } }

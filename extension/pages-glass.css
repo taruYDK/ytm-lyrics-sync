@@ -94,7 +94,7 @@ body::before {
 }
 .switch:active .slider::before { width: 27px !important; }
 .switch:active input:checked + .slider::before { transform: translateX(13px) !important; }
-input:checked + .slider { background: var(--accent) !important; box-shadow: inset 0 1px 2px rgb(0 0 0 / .2), inset 0 0 0 1px rgb(255 255 255 / .12); }
+input:checked + .slider { background: #34c759 !important; box-shadow: inset 0 1px 2px rgb(0 0 0 / .2), inset 0 0 0 1px rgb(255 255 255 / .12); }
 input:disabled + .slider { opacity: .5; }
 
 /* Pop-up selects and fields: recessed glass. */

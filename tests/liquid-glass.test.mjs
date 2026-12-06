@@ -66,7 +66,7 @@ test('settings and backup pages use the shared glass and keep switches readable'
     assert.ok(html.indexOf('pages-glass.css') > html.indexOf(before), `${page} loads the glass after ${before}`);
   }
   const css = read('pages-glass.css');
-  assert.match(css, /input:checked \+ \.slider \{ background: var\(--accent\) !important;/);
+  assert.match(css, /input:checked \+ \.slider \{ background: #34c759 !important;/);
   assert.match(css, /@media \(prefers-reduced-transparency: reduce\)/);
   assert.match(css, /@media \(forced-colors: active\)/);
 });
