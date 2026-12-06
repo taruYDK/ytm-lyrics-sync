@@ -126,13 +126,7 @@
         const data = item && (item.data || (item.__data && item.__data.data));
         const endpoint = data && data.navigationEndpoint;
         if (endpoint && endpoint.watchEndpoint) {
-          // Without the row's position number: it counts the playlist's songs that are not shown
-          // (unavailable ones…), so the first row could start the third song. The song (videoId, and
-          // playlistSetVideoId when there is one) picks the row.
-          const watch = Object.assign({}, endpoint.watchEndpoint);
-          delete watch.index;
-          const target = Object.assign({}, endpoint, {watchEndpoint: watch});
-          dispatch.call(item, new CustomEventCtor('yt-navigate', {bubbles: true, composed: true, detail: {endpoint: target}}));
+          dispatch.call(item, new CustomEventCtor('yt-navigate', {bubbles: true, composed: true, detail: {endpoint}}));
           ok = true;
         }
       } catch (_) { ok = false; }
