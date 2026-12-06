@@ -143,7 +143,7 @@ test('combined display settings preserve defaults and newer changes',()=>{
  vm.runInContext(read('display-class-settings.js'),c);
  listener({ytmlsPlayerBarCustomEnabled:{newValue:false},musicGlassLightweight:{newValue:true}},'local');
  finish();
- assert.equal(classes.get('ytmls-custom-playerbar'),false);
+ assert.equal(classes.get('ytmls-custom-playerbar'),true);
  assert.equal(classes.get('ytmls-lyrics-motion-lightweight'),true);
  assert.equal(classes.get('ytmls-depth-animation-disabled'),false);
  listener({ytmlsDepthAnimationEnabled:{newValue:false}},'local');

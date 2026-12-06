@@ -75,7 +75,7 @@
     <nav class="settings-nav" aria-label="設定カテゴリ">
       <a href="#settings-appearance"><span class="nav-icon" data-icon="lyrics" aria-hidden="true"></span>歌詞表示</a>
       <a href="#settings-tracking"><span class="nav-icon" data-icon="tracking" aria-hidden="true"></span>自動追跡</a>
-      <a href="#settings-playback"><span class="nav-icon" data-icon="playback" aria-hidden="true"></span>再生バー・演出</a>
+      <a href="#settings-playback"><span class="nav-icon" data-icon="playback" aria-hidden="true"></span>再生・演出</a>
       <a href="#settings-theme"><span class="nav-icon" data-icon="theme" aria-hidden="true"></span>背景</a>
       <a href="#settings-acquisition"><span class="nav-icon" data-icon="source" aria-hidden="true"></span>歌詞取得</a>
       <a href="#settings-data"><span class="nav-icon" data-icon="data" aria-hidden="true"></span>データ管理</a>
@@ -141,28 +141,18 @@
     </div>
     <p id="trackingSettingsStatus" class="hint" role="status"></p>
   <details class="help-details"><summary>自動表示と追跡の動作について</summary><div class="footer-note">自動表示ONでは、「次のコンテンツ」表示中の最後のクリック・キー操作・スクロールから2秒間（Mac 風の画面では2.5秒間）何もしなければ歌詞へ移動します。手動スクロール後は設定した待ち時間で現在位置へ戻ります。追跡停止や曲ID不一致を検出した場合は自動復旧します。</div></details></section>
-<section class="section" id="settings-playback" aria-label="再生バー・演出">
-    <h2 class="section-title">再生バー・演出</h2>
-    <p class="section-description">再生バーの見た目と、画面や歌詞の動きを調整します。</p>
+<section class="section" id="settings-playback" aria-label="再生・演出">
+    <h2 class="section-title">再生・演出</h2>
+    <p class="section-description">一時停止のしかたと、画面の動きを調整します。</p>
     <div class="settings-group">
     <div class="setting-row">
       <div class="label-block"><label class="label" for="pauseFadeMs">一時停止のフェード</label><div class="hint">止めるときに音をすっと小さくし、再開するときはゆっくり戻します（拡張機能の再生ボタン・Space キー）</div></div>
       <select id="pauseFadeMs"><option value="0">オフ</option><option value="300" selected>短め（標準）</option><option value="700">長め</option></select>
     </div>
-    <div class="setting-row">
-      <div class="label-block"><label class="label" for="playerBarCustomToggle">再生バーの変更</label><div class="hint">ON：角丸・開閉位置の調整<br>OFF：元の再生バー<br>Music GlassがONのときに適用されます。</div></div>
-      <div class="glass-toggle-control"><label class="switch glass-switch"><input type="checkbox" id="playerBarCustomToggle" aria-label="再生バーの変更を有効にする" disabled><span class="slider"></span></label>
-</div>
+    <div class="setting-row"><div class="label-block"><label class="label" for="motionToggle">アニメーション</label><div class="hint">再生画面の開け閉め、歌詞行を押したときの光、ジャケットやメニューの動き。オフにすると切り替えが瞬時になり、少し軽くなります</div></div>
+<label class="switch glass-switch"><input type="checkbox" id="motionToggle" aria-label="アニメーション" disabled><span class="slider"></span></label></div>
     </div>
-    
-<div class="setting-row"><div class="label-block"><label class="label" for="depthAnimationToggle">開閉アニメーション</label><div class="hint">OFFにすると開閉が瞬時になります。再生バーの見た目はそのままです。</div></div>
-<label class="switch glass-switch"><input type="checkbox" id="depthAnimationToggle" aria-label="開閉アニメーション" disabled><span class="slider"></span></label>
-</div>
-<div class="setting-row"><div class="label-block"><label class="label" for="extraMotionToggle">操作アニメーション</label><div class="hint">歌詞行を押したときの光、ジャケットやメニューなどの動きを切り替えます。</div></div><label class="switch glass-switch"><input type="checkbox" id="extraMotionToggle" disabled><span class="slider"></span></label></div>
-    </div>
-    <p id="playerBarCustomStatus" class="hint" role="status"></p>
-    <p id="depthAnimationStatus" class="hint" role="status"></p>
-    <p id="extraMotionStatus" class="hint" role="status"></p>
+    <p id="motionStatus" class="hint" role="status"></p>
 </section>
 <section class="section" id="settings-theme" aria-label="Music Glass">
     <h2 class="section-title">背景</h2><p class="section-description">ジャケット背景と画面の見た目を設定します。</p>
@@ -229,9 +219,7 @@
 <script src="music-glass-popup-details.js"></script>
 <script src="popup-navigation.js"></script>
 <script src="provider-check.js"></script>
-<script src="player-bar-toggle-popup.js"></script>
-<script src="depth-animation-popup.js"></script>
-<script src="extra-motion-popup.js"></script>
+<script src="motion-popup.js"></script>
 </body>
 </html>
 
