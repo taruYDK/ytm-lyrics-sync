@@ -1565,3 +1565,26 @@ html:not(.ytmls-lyrics-motion-lightweight) :is(#ytmls-panel .ytmls-line.ytmls-ac
 .ytmls-share-actions button:hover { filter: brightness(1.1); }
 @media (max-width: 720px) { .ytmls-share-body { grid-template-columns: 1fr; } .ytmls-share-preview { display: none; } }
 @media (prefers-reduced-motion: reduce) { #ytmls-share, .ytmls-share-sheet { transition: none; } }
+
+/* ---------- その他メニュー：使いやすさの調整（2026-12） ---------- */
+/* The timing button's menu-only name and value stay hidden in the player bar. */
+#ytmls-track-offset-button :is(.ytmls-menu-name, .ytmls-menu-value) { display: none; }
+.ytmls-more-menu #ytmls-track-offset-button .ytmls-track-offset-label { display: none !important; }
+.ytmls-more-menu #ytmls-track-offset-button .ytmls-menu-name { display: inline; }
+.ytmls-more-menu #ytmls-track-offset-button .ytmls-menu-value,
+.ytmls-more-menu #ytmls-reading-mode .ytmls-menu-switch { display: inline-block; margin-left: auto; }
+.ytmls-more-menu #ytmls-track-offset-button .ytmls-menu-value { font-variant-numeric: tabular-nums; opacity: .62; font-weight: 500; }
+/* 読むモード: a small switch at the right end shows whether it is on. */
+.ytmls-more-menu .ytmls-menu-switch {
+  position: relative; flex: 0 0 auto; width: 34px; height: 20px; border-radius: 999px;
+  background: rgba(var(--ytmls-ink), .22); transition: background-color .2s ease;
+}
+.ytmls-more-menu .ytmls-menu-switch::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: transform .25s cubic-bezier(.3, 1.4, .5, 1);
+}
+.ytmls-more-menu #ytmls-reading-mode[aria-checked="true"] .ytmls-menu-switch { background: #34c759; }
+.ytmls-more-menu #ytmls-reading-mode[aria-checked="true"] .ytmls-menu-switch::after { transform: translateX(14px); }
+@media (prefers-reduced-motion: reduce) { .ytmls-more-menu .ytmls-menu-switch, .ytmls-more-menu .ytmls-menu-switch::after { transition: none; } }
+/* 診断情報: a quieter footer row. */
+.ytmls-more-menu .ytmls-menu-footer .ytmls-diagnostic-details > summary { font-size: 13px; opacity: .78; }

@@ -2957,7 +2957,7 @@ function perfProbeFramesText() {
     exportLyricsButtonEl = document.createElement("button");
     exportLyricsButtonEl.type = "button";
     exportLyricsButtonEl.className = "ytmls-tool-button";
-    exportLyricsButtonEl.textContent = "LRC保存";
+    exportLyricsButtonEl.textContent = "LRCファイルで保存";
     exportLyricsButtonEl.dataset.icon = "download";
     exportLyricsButtonEl.addEventListener("click", renderLrcExportPane);
     const more = document.createElement("details");
@@ -2996,7 +2996,7 @@ function perfProbeFramesText() {
     const playbackGroup = menuGroup('再生・同期', 'ytmls-playback-menu');
     const lyricsGroup = menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu');
     lyricsGroup.append(manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl);
-    const storageGroup = menuGroup('保存・診断', 'ytmls-storage-menu');
+    const storageGroup = menuGroup('共有・保存', 'ytmls-storage-menu');
     const shareLyricsButtonEl = document.createElement("button");
     shareLyricsButtonEl.type = "button";
     shareLyricsButtonEl.className = "ytmls-tool-button";
@@ -3056,7 +3056,12 @@ function perfProbeFramesText() {
     diagnosticToggle.textContent = "診断情報";
     diagnosticToggle.dataset.icon = "info";
     diagnosticDetails.append(diagnosticToggle, diagnosticsEl);
-    storageGroup.append(diagnosticDetails);
+    // Rarely needed: its own footer under the last group, without a heading.
+    const diagnosticsGroup = document.createElement("div");
+    diagnosticsGroup.id = "ytmls-diagnostics-menu";
+    diagnosticsGroup.className = "ytmls-menu-group ytmls-menu-footer";
+    diagnosticsGroup.append(diagnosticDetails);
+    menuBody.append(diagnosticsGroup);
     // The Perf: timings only run while someone is looking at the diagnostics.
     diagnosticDetails.addEventListener("toggle", () => { if (diagnosticDetails.open && typeof perfProbeStart === "function") perfProbeStart(); });
     more.addEventListener("toggle", () => {
@@ -3809,6 +3814,9 @@ function perfProbeFramesText() {
     const customPointCount = Math.max(0, points.length - 1);
     const offsetSummary = formatOffsetMs(currentMs);
     setTextIfChanged(trackTimingButtonLabelEl, `歌詞 ${offsetSummary}`);
+    // In the その他 menu the row reads "タイミング調整" with the current offset at its right end.
+    const menuValue = trackTimingButtonEl?.querySelector?.('.ytmls-menu-value');
+    if (menuValue) setTextIfChanged(menuValue, offsetSummary);
     const health = lyricsHealthState();
     setAttrIfChanged(trackTimingButtonEl, 'aria-description', enabled
       ? `歌詞状態: ${health.label}\n現在位置の補正: ${offsetSummary}（途中の補正ポイント ${customPointCount}個）`
@@ -3891,7 +3899,7 @@ function perfProbeFramesText() {
         if (button.disabled) return;
         performLyricsResync('手動で歌詞を再同期中…', false);
       });
-      const label = document.createElement('span'); label.className = 'ytmls-resync-label'; label.textContent = '歌詞を再取得・再同期'; button.appendChild(label);
+      const label = document.createElement('span'); label.className = 'ytmls-resync-label'; label.textContent = '歌詞を読み込み直す'; button.appendChild(label);
       host.appendChild(button);
       resyncButtonEl = button;
     } else if (resyncButtonEl.parentElement !== host) {
@@ -3912,7 +3920,9 @@ function perfProbeFramesText() {
         <svg class="ytmls-track-offset-icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 2a10 10 0 1 0 10 10A10.011 10.011 0 0 0 12 2Zm0 18a8 8 0 1 1 8-8 8.009 8.009 0 0 1-8 8Zm1-13h-2v6l5.2 3.1 1-1.7-4.2-2.5Z"/>
         </svg>
-        <span class="ytmls-track-offset-label">歌詞 0.0秒</span>`;
+        <span class="ytmls-track-offset-label">歌詞 0.0秒</span>
+        <span class="ytmls-menu-name">タイミング調整</span>
+        <span class="ytmls-menu-value">0.0秒</span>`;
       host.appendChild(button);
       trackTimingButtonEl = button;
       trackTimingButtonLabelEl = button.querySelector('.ytmls-track-offset-label');
@@ -8733,7 +8743,7 @@ function ensurePracticeControls() {
  const group = menu.querySelector('#ytmls-practice-controls');
  if (!group) return;
  if (!group.querySelector('button')) {
-  for(const [title,fn,icon] of [['この曲の表示設定',showTrackDisplay,'sliders'],['全画面歌詞ビュー',openPracticeFullscreen,'expand']])practiceButton(group,title,()=>{const details=menu.closest('details');if(details)closeMoreMenu(details);fn();}).dataset.icon=icon;
+  for(const [title,fn,icon] of [['全画面で表示',openPracticeFullscreen,'expand'],['この曲の表示設定',showTrackDisplay,'sliders']])practiceButton(group,title,()=>{const details=menu.closest('details');if(details)closeMoreMenu(details);fn();}).dataset.icon=icon;
  }
  const available=practiceCurrent(STATE.displayedVideoId)&&STATE.lines.length>0;
  for(const button of group.querySelectorAll(':scope > button'))button.disabled=!available;
@@ -10249,10 +10259,15 @@ function ensureEnhancementControls(){
   });button.setAttribute('aria-label','文字サイズ '+name);button.dataset.size=String(size);}
   display.querySelector('.ytmls-menu-label').after(sizes);
   if(typeof attachGlassSegment==='function')attachGlassSegment(sizes);
-  const mode=practiceButton(playback,'読むモード',()=>{chrome.storage.sync.set({trackingEnabled:!STATE.trackingEnabled},()=>{if(chrome.runtime.lastError)mode.setAttribute('aria-description', '設定を保存できませんでした');});});mode.id='ytmls-reading-mode';mode.dataset.icon='book';
+  // 読むモード is an on/off setting, so it is a row with a switch (not a "切り替え" action whose label flips).
+  const mode=practiceButton(playback,'',()=>{chrome.storage.sync.set({trackingEnabled:!STATE.trackingEnabled},()=>{if(chrome.runtime.lastError)mode.setAttribute('aria-description', '設定を保存できませんでした');});});mode.id='ytmls-reading-mode';mode.dataset.icon='book';mode.setAttribute('role','switch');
+  const modeName=document.createElement('span');modeName.className='ytmls-menu-name';modeName.textContent='読むモード';
+  const modeSwitch=document.createElement('span');modeSwitch.className='ytmls-menu-switch';modeSwitch.setAttribute('aria-hidden','true');
+  mode.append(modeName,modeSwitch);mode.setAttribute('aria-description','自動スクロールを止めて、歌詞を自由に読む');
+  playback.querySelector('.ytmls-menu-label').after(mode);
   // Timing is adjusted from the player bar's 歌詞 0.0秒 button (inside this menu on narrow windows), so no second entry here.
  }
- const mode=playback.querySelector('#ytmls-reading-mode'),modeLabel=STATE.trackingEnabled?'読むモードに切り替え':'追跡モードに切り替え';if(mode.textContent!==modeLabel)mode.textContent=modeLabel;mode.removeAttribute('aria-pressed');
+ const mode=playback.querySelector('#ytmls-reading-mode'),reading=String(!STATE.trackingEnabled);if(mode.getAttribute('aria-checked')!==reading)mode.setAttribute('aria-checked',reading);
  const available=practiceCurrent(STATE.displayedVideoId)&&STATE.lines.length>0;
  display.querySelectorAll('.ytmls-size-presets button').forEach(b=>{if(!b.dataset.saving)b.disabled=!available||!practiceLocalReady||!practiceSyncReady;const current=String(Number(b.dataset.size)===Number(STATE.fontSize));if(b.getAttribute('aria-pressed')!==current)b.setAttribute('aria-pressed',current);});
  const empty = panelEl.querySelector('#ytmls-empty');

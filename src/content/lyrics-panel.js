@@ -1308,7 +1308,7 @@
     exportLyricsButtonEl = document.createElement("button");
     exportLyricsButtonEl.type = "button";
     exportLyricsButtonEl.className = "ytmls-tool-button";
-    exportLyricsButtonEl.textContent = "LRC保存";
+    exportLyricsButtonEl.textContent = "LRCファイルで保存";
     exportLyricsButtonEl.dataset.icon = "download";
     exportLyricsButtonEl.addEventListener("click", renderLrcExportPane);
     const more = document.createElement("details");
@@ -1347,7 +1347,7 @@
     const playbackGroup = menuGroup('再生・同期', 'ytmls-playback-menu');
     const lyricsGroup = menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu');
     lyricsGroup.append(manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl);
-    const storageGroup = menuGroup('保存・診断', 'ytmls-storage-menu');
+    const storageGroup = menuGroup('共有・保存', 'ytmls-storage-menu');
     const shareLyricsButtonEl = document.createElement("button");
     shareLyricsButtonEl.type = "button";
     shareLyricsButtonEl.className = "ytmls-tool-button";
@@ -1407,7 +1407,12 @@
     diagnosticToggle.textContent = "診断情報";
     diagnosticToggle.dataset.icon = "info";
     diagnosticDetails.append(diagnosticToggle, diagnosticsEl);
-    storageGroup.append(diagnosticDetails);
+    // Rarely needed: its own footer under the last group, without a heading.
+    const diagnosticsGroup = document.createElement("div");
+    diagnosticsGroup.id = "ytmls-diagnostics-menu";
+    diagnosticsGroup.className = "ytmls-menu-group ytmls-menu-footer";
+    diagnosticsGroup.append(diagnosticDetails);
+    menuBody.append(diagnosticsGroup);
     // The Perf: timings only run while someone is looking at the diagnostics.
     diagnosticDetails.addEventListener("toggle", () => { if (diagnosticDetails.open && typeof perfProbeStart === "function") perfProbeStart(); });
     more.addEventListener("toggle", () => {

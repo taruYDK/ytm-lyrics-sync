@@ -366,6 +366,9 @@
     const customPointCount = Math.max(0, points.length - 1);
     const offsetSummary = formatOffsetMs(currentMs);
     setTextIfChanged(trackTimingButtonLabelEl, `歌詞 ${offsetSummary}`);
+    // In the その他 menu the row reads "タイミング調整" with the current offset at its right end.
+    const menuValue = trackTimingButtonEl?.querySelector?.('.ytmls-menu-value');
+    if (menuValue) setTextIfChanged(menuValue, offsetSummary);
     const health = lyricsHealthState();
     setAttrIfChanged(trackTimingButtonEl, 'aria-description', enabled
       ? `歌詞状態: ${health.label}\n現在位置の補正: ${offsetSummary}（途中の補正ポイント ${customPointCount}個）`
@@ -448,7 +451,7 @@
         if (button.disabled) return;
         performLyricsResync('手動で歌詞を再同期中…', false);
       });
-      const label = document.createElement('span'); label.className = 'ytmls-resync-label'; label.textContent = '歌詞を再取得・再同期'; button.appendChild(label);
+      const label = document.createElement('span'); label.className = 'ytmls-resync-label'; label.textContent = '歌詞を読み込み直す'; button.appendChild(label);
       host.appendChild(button);
       resyncButtonEl = button;
     } else if (resyncButtonEl.parentElement !== host) {
@@ -469,7 +472,9 @@
         <svg class="ytmls-track-offset-icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 2a10 10 0 1 0 10 10A10.011 10.011 0 0 0 12 2Zm0 18a8 8 0 1 1 8-8 8.009 8.009 0 0 1-8 8Zm1-13h-2v6l5.2 3.1 1-1.7-4.2-2.5Z"/>
         </svg>
-        <span class="ytmls-track-offset-label">歌詞 0.0秒</span>`;
+        <span class="ytmls-track-offset-label">歌詞 0.0秒</span>
+        <span class="ytmls-menu-name">タイミング調整</span>
+        <span class="ytmls-menu-value">0.0秒</span>`;
       host.appendChild(button);
       trackTimingButtonEl = button;
       trackTimingButtonLabelEl = button.querySelector('.ytmls-track-offset-label');
