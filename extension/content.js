@@ -8770,7 +8770,9 @@ function openPracticeFullscreen() {
  const placeReturn=()=>{const b=box.getBoundingClientRect(),l=list.getBoundingClientRect(),vol=box.querySelector('.ytmls-full-volume');
   back.style.left=Math.round(l.left-b.left)+'px';back.style.right='auto';
   const v=vol?.getBoundingClientRect?.(),beside=v&&v.height>0&&v.right<=l.left;
-  back.style.bottom=beside?Math.max(16,Math.round(b.bottom-(v.top+v.height/2)-back.offsetHeight/2))+'px':'';};
+  back.style.bottom=beside?Math.max(16,Math.round(b.bottom-(v.top+v.height/2)-back.offsetHeight/2))+'px':'';
+  // The lyrics fade out above it (apple-shell.css), so no line sits behind the button.
+  const bottom=parseFloat(getComputedStyle(back).bottom)||28;box.style.setProperty('--ytmls-return-zone',Math.round(l.bottom-b.bottom+bottom+back.offsetHeight+16)+'px');};
  box.append(back);list.addEventListener('wheel',pause,{passive:true});list.addEventListener('touchmove',pause,{passive:true});list.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))pause();});
  box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closePracticeFullscreen();}else if(e.key==='Tab'){const buttons=[...box.querySelectorAll('button:not(:disabled)')];const first=buttons[0],last=buttons.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});
 

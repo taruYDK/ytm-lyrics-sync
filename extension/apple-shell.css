@@ -1483,6 +1483,11 @@ html.ytmls-am ytmusic-player-page[style*="--ytmls-am-video-max"] #main-panel > y
 }
 .ytmls-full-return:hover { background: rgb(255 255 255 / .26); }
 #ytmls-fullscreen[data-browsing="true"][data-tracking-mode="auto"] .ytmls-full-return { opacity: 1; translate: none; pointer-events: auto; }
+/* While it shows, the lyrics fade out just above it instead of running behind it. */
+#ytmls-fullscreen[data-browsing="true"][data-tracking-mode="auto"] .ytmls-full-list {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--ytmls-return-zone, 90px) - 48px), transparent calc(100% - var(--ytmls-return-zone, 90px)));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--ytmls-return-zone, 90px) - 48px), transparent calc(100% - var(--ytmls-return-zone, 90px)));
+}
 @media (prefers-reduced-motion: reduce) { .ytmls-full-return { transition: opacity .2s ease; translate: none !important; } }
 
 /* ---------- Now Playing artwork: floats up while playing, settles back when paused ----------
