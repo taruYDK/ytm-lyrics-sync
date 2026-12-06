@@ -1730,4 +1730,4 @@ ytmusic-player-queue-item.ytmls-queue-landed::after {
    The rows keep their place in the page (so YouTube Music still plays them when pressed); their
    list is laid out as a column and each row gets its place with `order`. */
 html.ytmls-shuffle-on .ytmls-shuffle-list { display: flex !important; flex-direction: column !important; }
-html.ytmls-shuffle-on .ytmls-shuffle-list > .ytmls-shuffle-row { flex: none !important; }
+html.ytmls-shuffle-on .ytmls-shuffle-list > .ytmls-shuffle-row, html.ytmls-shuffle-on .ytmls-shuffle-list > .ytmls-shuffle-other { flex: none !important; }

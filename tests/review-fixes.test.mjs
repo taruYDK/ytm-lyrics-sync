@@ -540,7 +540,7 @@ test('shuffle is a usual on / off: the song goes on, the rest is shown and playe
   assert.match(c, /before <= lastSnapshot\.time\)\) return;/, 'a seek to the end does not jump');
   assert.match(c, /return n > 1 \? `\$\{id\}\\n#\$\{n\}` : id;/, 'the same song twice is told apart');
   assert.match(read('src/apple-shell/album-buttons.js'), /if \(!shuffleMode && !ytmShuffleOn\(\)\)/);
-  assert.match(read('extension/style.css'), /\.ytmls-shuffle-list > \.ytmls-shuffle-row \{ flex: none !important; \}/);
+  assert.match(read('extension/style.css'), /\.ytmls-shuffle-list > \.ytmls-shuffle-row, html\.ytmls-shuffle-on \.ytmls-shuffle-list > \.ytmls-shuffle-other \{ flex: none !important; \}/);
   assert.match(read('extension/style.css'), /html\.ytmls-shuffle-on \.ytmls-shuffle-list \{ display: flex !important; flex-direction: column !important; \}/);
   assert.match(read('src/apple-shell/building.js'), /button\('shuffle', 'シャッフル', 'shuffle', transport\.shuffle\)/);
 });
@@ -600,4 +600,13 @@ test('a queue row is played through the page with YouTube Music own endpoint for
   assert.match(b, /if \(message\.type === 'play-queue-item'\) \{/);
   assert.match(b, /dispatch\.call\(item, new CustomEventCtor\('yt-navigate', \{bubbles: true, composed: true, detail: \{endpoint\}\}\)\);/);
   assert.match(read('src/apple-shell/queue.js'), /bridge\.send\(\{type: 'play-queue-item', payload: \{index\}\}\);/);
+});
+
+test('shuffle only uses the person own list, never the 自動再生 suggestions under it', () => {
+  const c = read('src/apple-shell/controls.js');
+  assert.match(c, /if \(item\.closest\('#automix-contents, \[id\*="automix" i\], ytmusic-automix-section, \.automix'\)\) return false;/);
+  assert.match(c, /自動再生がオフ\|自動再生中/);
+  assert.match(c, /if \(suggestionsHeading && \(suggestionsHeading\.compareDocumentPosition\(item\) & Node\.DOCUMENT_POSITION_FOLLOWING\)\) return false;/);
+  assert.match(c, /child\.classList\.add\('ytmls-shuffle-other'\);/);
+  assert.match(read('extension/style.css'), /\.ytmls-shuffle-list > \.ytmls-shuffle-other \{ flex: none !important; \}/);
 });

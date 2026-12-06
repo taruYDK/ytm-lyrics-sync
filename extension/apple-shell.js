@@ -458,7 +458,7 @@
   let shuffleLastCurrent = '';
   function clearShuffleOrder() {
     root.classList.remove('ytmls-shuffle-on');
-    for (const box of document.querySelectorAll('.ytmls-shuffle-row')) { box.style.removeProperty('order'); box.classList.remove('ytmls-shuffle-row'); }
+    for (const box of document.querySelectorAll('.ytmls-shuffle-row, .ytmls-shuffle-other')) { box.style.removeProperty('order'); box.classList.remove('ytmls-shuffle-row', 'ytmls-shuffle-other'); }
     for (const list of document.querySelectorAll('.ytmls-shuffle-list')) list.classList.remove('ytmls-shuffle-list');
   }
   try {
@@ -514,8 +514,18 @@
       }
       return false;
     };
+    // The heading over YouTube Music's suggestions (「自動再生がオフになっています」, 「自動再生中」…): the rows after it
+    // are suggestions, not the person's list. (Not the 自動再生 switch at the top of the queue.)
+    const queueRoot = items[0]?.closest('ytmusic-player-queue, #contents') || null;
+    const suggestionsHeading = queueRoot ? [...queueRoot.querySelectorAll('div, span, yt-formatted-string, h2, h3')].find(el =>
+      el.children.length <= 2 && !el.closest('ytmusic-player-queue-item') && !el.querySelector('ytmusic-player-queue-item, tp-yt-paper-toggle-button, [role="switch"]') &&
+      /^(自動再生がオフ|自動再生中|自動再生の曲|Autoplay is off|Autoplaying|Up next from autoplay)/i.test(String(el.textContent || '').trim())) || null : null;
     return items.filter(item => {
       if (hiddenInWrapper(item)) return false;
+      // Not the suggestions YouTube Music lists under the queue (自動再生 / automix): only the
+      // songs of the person's own list are shuffled and played.
+      if (item.closest('#automix-contents, [id*="automix" i], ytmusic-automix-section, .automix')) return false;
+      if (suggestionsHeading && (suggestionsHeading.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
       const box = shuffleRowBox(item);
       if (seenBoxes.has(box)) return false;
       seenBoxes.add(box);
@@ -568,6 +578,19 @@
       if (box.parentElement && !box.parentElement.classList.contains('ytmls-shuffle-list')) box.parentElement.classList.add('ytmls-shuffle-list');
       if (box.style.order !== order) box.style.order = order;
     });
+    // Everything else in those lists (the suggestions under the person's songs, their heading, a row
+    // dropped from the shuffle) stays where it was: before or after the person's songs, never mixed in.
+    const boxes = new Set(items.map(shuffleRowBox));
+    for (const list of new Set([...boxes].map(box => box.parentElement).filter(Boolean))) {
+      let seenSong = false;
+      [...list.children].forEach((child, index) => {
+        if (boxes.has(child)) { seenSong = true; return; }
+        child.classList.remove('ytmls-shuffle-row');
+        child.classList.add('ytmls-shuffle-other');
+        const order = String(seenSong ? 100000 + index : index - 100000);
+        if (child.style.order !== order) child.style.order = order;
+      });
+    }
   }
   function nextShuffleItem() {
     const items = shuffleQueueItems();
