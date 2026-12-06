@@ -1507,14 +1507,15 @@ html.ytmls-am ytmusic-player-page[style*="--ytmls-am-video-max"] #main-panel > y
    so the short pause between songs does not make it bob. Song mode only (not over a video). */
 html.ytmls-am.music-glass ytmusic-player:not([video-mode]) #song-image img {
   transform-origin: 50% 50%;
-  /* Negative spread: the shadow sits inside the cover's edges, so below the rounded bottom corners it
-     does not fill the corner in (a dark patch there made the corners look square). */
-  box-shadow: 0 32px 56px -20px rgb(0 0 0 / .55), 0 14px 26px -14px rgb(0 0 0 / .3) !important;
+  /* Negative spread, and no tight layer: the shadow sits well inside the cover's edges, so it does not
+     darken the space just outside the rounded bottom corners (that made them look square, most of all
+     on a pale cover). */
+  box-shadow: 0 40px 70px -34px rgb(0 0 0 / .6), 0 18px 40px -24px rgb(0 0 0 / .25) !important;
   transition: transform .6s cubic-bezier(.3, 1.3, .5, 1), box-shadow .6s ease !important;
 }
 html.ytmls-am.music-glass.ytmls-am-paused ytmusic-player:not([video-mode]) #song-image img {
   transform: scale(.86);
-  box-shadow: 0 12px 24px -12px rgb(0 0 0 / .35), 0 3px 8px -4px rgb(0 0 0 / .14) !important;
+  box-shadow: 0 18px 34px -20px rgb(0 0 0 / .45) !important;
   transition: transform .5s cubic-bezier(.4, 0, .2, 1) .25s, box-shadow .5s ease .25s !important;
 }
 @media (prefers-reduced-motion: reduce) {
