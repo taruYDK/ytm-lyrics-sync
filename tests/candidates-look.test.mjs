@@ -21,9 +21,9 @@ test('candidates pane: a quieter list (score under the name, round pin button wi
   assert.match(css, /\.ytmls-candidate-pin \{\s*flex: 0 0 34px/);
 });
 
-test('word lift: the sung word rises a little, not in lightweight mode, without motion, or in reading mode', () => {
+test('word lift: the sung word rises a little, not with animations off, without motion, or in reading mode', () => {
   const css = src('extension/style.css');
-  assert.match(css, /html:not\(\.ytmls-lyrics-motion-lightweight\):not\(\.ytmls-extra-motion-disabled\) :is\(#ytmls-panel\[data-tracking-mode="auto"\] \.ytmls-line\.ytmls-active, #ytmls-fullscreen\[data-tracking-mode="auto"\] \.ytmls-full-line\.active\) \.ytmls-word:is\(\.ytmls-word-current, \.ytmls-word-sung\) \{ top: -\.06em; \}/);
+  assert.match(css, /html:not\(\.ytmls-extra-motion-disabled\) :is\(#ytmls-panel\[data-tracking-mode="auto"\] \.ytmls-line\.ytmls-active, #ytmls-fullscreen\[data-tracking-mode="auto"\] \.ytmls-full-line\.active\) \.ytmls-word:is\(\.ytmls-word-current, \.ytmls-word-sung\) \{ top: -\.06em; \}/);
   assert.match(css, /prefers-reduced-motion: reduce\)[^}]*\{\s*html :is\(#ytmls-panel \.ytmls-line, #ytmls-fullscreen \.ytmls-full-line\) \.ytmls-word \{ top: 0 !important; \}/);
 });
 

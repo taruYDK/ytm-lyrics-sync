@@ -1,7 +1,6 @@
   function playerFeedbackEnabled() {
     const root = document.documentElement;
     return STATE.enabled && !root.classList.contains('ytmls-extra-motion-disabled') &&
-      !root.classList.contains('ytmls-lyrics-motion-lightweight') &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 

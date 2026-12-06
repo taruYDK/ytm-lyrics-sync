@@ -10,7 +10,6 @@
 
   // ---------- 手動スクロール制御 ----------
   function pauseAutoScrollFromUser() {
-    if (!STATE.trackingEnabled) return;
     cancelLyricsFollowScroll(true);
     manualScrollUntil = performance.now() + STATE.manualScrollReturnMs;
     pendingReturnToCurrent = true;
@@ -19,22 +18,6 @@
 
   function isManualScrollPaused() {
     return performance.now() < manualScrollUntil;
-  }
-
-  function trackingAllowsAutoScroll() {
-    return Boolean(STATE.trackingEnabled);
-  }
-
-  function clearTrackingVisuals() {
-    cancelLyricsFollowScroll();
-    if (!listEl) return;
-    listEl.querySelectorAll(".ytmls-active, .ytmls-near, .ytmls-middle, .ytmls-far, .ytmls-upcoming").forEach((el) => el.classList.remove("ytmls-active", "ytmls-near", "ytmls-middle", "ytmls-far", "ytmls-upcoming"));
-    listEl.querySelectorAll(".ytmls-word").forEach((el) => {
-      el.classList.remove("ytmls-word-sung", "ytmls-word-current");
-      el.style.removeProperty("--ytmls-word-progress");
-    });
-    STATE.currentIndex = -1;
-    STATE.currentWordIndex = -1;
   }
 
   // easeOutBack with a gentle overshoot (about 6%) when bouncing; easeOutCubic otherwise.
@@ -72,7 +55,7 @@
   function lyricsWaveAllowed(scroller) {
     const root = document.documentElement.classList;
     return typeof scroller?.children?.[0]?.animate === "function" &&
-      !root.contains("ytmls-extra-motion-disabled") && !root.contains("ytmls-lyrics-motion-lightweight") &&
+      !root.contains("ytmls-extra-motion-disabled") &&
       !(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
   }
 
@@ -123,7 +106,7 @@
   }
 
   function scrollCurrentLineIntoView(lineEl, behavior = "smooth") {
-    if (!lineEl || !listEl || !trackingAllowsAutoScroll()) return false;
+    if (!lineEl || !listEl) return false;
     cancelLyricsFollowScroll();
     const scroller = listEl;
     const height = scroller.clientHeight;
@@ -141,7 +124,7 @@
     const reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     // A bounded animation follows promptly, independent of the browser's variable
     // native smooth-scroll duration. 'instant' bypasses CSS scroll-behavior:smooth.
-    if (behavior === "auto" || reducedMotion || document.documentElement.classList.contains("ytmls-lyrics-motion-lightweight") || Math.abs(target - start) < 1) {
+    if (behavior === "auto" || reducedMotion || Math.abs(target - start) < 1) {
       autoScrollUntil = performance.now() + 150;
       scroller.scrollTo({left:0,top:target, behavior:"instant"});
       return true;
@@ -158,7 +141,7 @@
     function step(now) {
       lyricScrollFrame = 0;
       if (listEl !== scroller || !scroller.isConnected || !lineEl.isConnected ||
-          !STATE.enabled || !STATE.trackingEnabled || !STATE.hasSync || isManualScrollPaused()) return;
+          !STATE.enabled || !STATE.hasSync || isManualScrollPaused()) return;
       const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
       const eased = lyricsScrollEase(progress, bounce);
       scroller.scrollTo({left:0,top:start + (target - start) * eased, behavior:"instant"});
@@ -176,7 +159,7 @@
     if (trackingLayoutFrame) return;
     trackingLayoutFrame = requestAnimationFrame(() => {
       trackingLayoutFrame = 0;
-      if (!STATE.enabled || !STATE.hasSync || !STATE.trackingEnabled || STATE.contextInvalidated || !listEl || !listEl.clientHeight) return;
+      if (!STATE.enabled || !STATE.hasSync || STATE.contextInvalidated || !listEl || !listEl.clientHeight) return;
       if (isManualScrollPaused()) { pendingReturnToCurrent = true; return; }
       if (!canTrackCurrentPlayback(getVideoElement())) return;
       const line = listEl.children[STATE.currentIndex];
@@ -245,7 +228,7 @@
       trackingWordElements.set(lineEl, wordEls);
       wordsRebuilt = true;
     }
-    const mode = STATE.wordTrackingStyle || "smooth";
+    const mode = STATE.wordTrackingStyle || "silky";
 
     let currentWord = -1;
     for (let wi = 0; wi < line.words.length; wi++) {
@@ -324,11 +307,6 @@
     STATE.pendingInitialHighlight = false;
     STATE.lastTrackingPulseAt = performance.now();
 
-    if (!STATE.trackingEnabled) {
-      if (STATE.currentIndex !== -1 || STATE.currentWordIndex !== -1) clearTrackingVisuals();
-      return;
-    }
-
     const adjustedTime = Math.max(0, safeCurrentTime + timingOffsetSeconds(safeCurrentTime, getAuthoritativeDuration(media)));
     const idx = findCurrentLineIndex(adjustedTime);
     const firstHighlight = STATE.currentIndex < 0;
@@ -349,7 +327,7 @@
         children[i].classList.toggle("ytmls-far", !isActive && distance > 2);
       }
 
-      if (idx >= 0 && children[idx] && trackingAllowsAutoScroll()) {
+      if (idx >= 0 && children[idx]) {
         if (isManualScrollPaused()) {
           // ハイライト追跡は続けるが、ユーザーが読んでいる位置は奪わない。
           pendingReturnToCurrent = true;
@@ -360,7 +338,7 @@
     }
 
     // 手動スクロールが止まって設定時間が経ったら現在位置へ戻す。
-    if (trackingAllowsAutoScroll() && pendingReturnToCurrent && !isManualScrollPaused() && idx >= 0 && children[idx]) {
+    if (pendingReturnToCurrent && !isManualScrollPaused() && idx >= 0 && children[idx]) {
       pendingReturnToCurrent = !scrollCurrentLineIntoView(children[idx], "auto");
     }
 

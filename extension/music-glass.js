@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const defaults = { musicGlassEnabled: true, musicGlassArtwork: true, musicGlassIntensity: 65, musicGlassHideScrollbar: false, musicGlassHideDislike: false, musicGlassLightweight: false };
+  const defaults = { musicGlassEnabled: true, musicGlassArtwork: true, musicGlassIntensity: 65, musicGlassHideScrollbar: false };
   const root = document.documentElement;
   let settings = { ...defaults };
   let extensionEnabled = true;
@@ -44,7 +44,7 @@
   }
   function fadeOldCanvas(canvas, host, backdropSurface = false) {
     if (!canvas?.cloneNode || !host?.appendChild || !canvas.width || !canvas.height || !canvas.dataset?.paint) return;
-    if (root.classList.contains('ytmls-extra-motion-disabled') || root.classList.contains('ytmls-lyrics-motion-lightweight') || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    if (root.classList.contains('ytmls-extra-motion-disabled') || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     const old = canvas.cloneNode(false); old.removeAttribute('id');old.setAttribute('aria-hidden','true');
     if (backdropSurface) Object.assign(old.style,{position:'fixed',inset:'0',width:'100%',height:'100%',zIndex:'-1',pointerEvents:'none'});
     const ctx=old.getContext('2d');if(!ctx||!old.animate)return;
@@ -152,7 +152,7 @@
   let aurora;
   function ensureAurora() {
     const page = document.querySelector?.('ytmusic-player-page');
-    if (!themeEnabled() || settings.musicGlassLightweight || !page?.prepend) { aurora?.remove(); aurora = null; return; }
+    if (!themeEnabled() || !page?.prepend) { aurora?.remove(); aurora = null; return; }
     if (!aurora) {
       aurora = document.createElement('div');
       aurora.className = 'music-glass-aurora';
@@ -175,7 +175,7 @@
     if (document.hidden) return;
     watchArtwork();
     paintSurfaces();
-    if (document.hidden || !themeEnabled() || !settings.musicGlassArtwork || settings.musicGlassLightweight) return;
+    if (document.hidden || !themeEnabled() || !settings.musicGlassArtwork) return;
     const page = document.body;
     if (!page) return;
     if (!backdrop || backdrop.parentNode !== page) {
@@ -243,7 +243,7 @@
     }
   }
   function schedule() {
-    if (!timer && themeEnabled() && settings.musicGlassArtwork && !settings.musicGlassLightweight) timer = setTimeout(() => { timer = null; update(); }, 0);
+    if (!timer && themeEnabled() && settings.musicGlassArtwork) timer = setTimeout(() => { timer = null; update(); }, 0);
   }
   function trimGuideAtPlayer() {
     if (document.hidden || !themeEnabled()) return;
@@ -296,9 +296,8 @@
     trimGuideAtPlayer();
     syncExpandedControls();
     root.classList.toggle('music-glass-hide-scrollbar', extensionEnabled && settings.musicGlassHideScrollbar === true);
-    root.classList.toggle('music-glass-hide-dislike', false); // its switch was removed
     root.style.setProperty('--mg-art-opacity', String(Math.max(0, Math.min(100, Number(settings.musicGlassIntensity) || 0)) / 100));
-    if (!themeEnabled() || !settings.musicGlassArtwork || settings.musicGlassLightweight) { root.style.removeProperty('--ytmls-art-accent'); clearAuroraPalette(); generation++; artworkReady = false; backdrop?.remove(); backdrop = null; lastArt = ''; }
+    if (!themeEnabled() || !settings.musicGlassArtwork) { root.style.removeProperty('--ytmls-art-accent'); clearAuroraPalette(); generation++; artworkReady = false; backdrop?.remove(); backdrop = null; lastArt = ''; }
     else update();
     if (!themeEnabled()) { surfaceResizeObserver?.disconnect(); for (const canvas of surfaces.values()) canvas.remove(); surfaces.clear(); }
     else paintSurfaces();

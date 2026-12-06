@@ -319,7 +319,7 @@ test('moving artwork background, Up Next history / autoplay, album capsules and 
   assert.match(css, /\.ytmls-am-ambient-canvas \{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; \}/);
   assert.doesNotMatch(css, /ytmls-am-ambient-blobs|\.ytmls-am-ambient::after/, 'no window-sized layer per shape, no separate veil layer');
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /\.ytmls-am-ambient[^{]*\{[^}]*filter:/, 'no live blur on the moving background');
-  assert.match(js, /function ambientStill\(\) \{\s*return root\.classList\.contains\('ytmls-lyrics-motion-lightweight'\) \|\| root\.classList\.contains\('ytmls-extra-motion-disabled'\)/);
+  assert.match(js, /function ambientStill\(\) \{\s*return root\.classList\.contains\('ytmls-extra-motion-disabled'\)/);
   assert.match(js, /data-view="history"/);
   assert.match(js, /function autoplayToggle\(\)/);
   assert.match(js, /index < currentIndex/, 'history is the songs before the playing one');
@@ -546,7 +546,7 @@ test('progress bar tip: the lyric at the pointer, ♪ in gaps, nothing before or
 });
 
 test('settings: ジャケット背景 shows and saves the two settings behind it', () => {
-  const store = {appleAmbientEnabled: false, musicGlassArtwork: true, musicGlassLightweight: true};
+  const store = {appleAmbientEnabled: false, musicGlassArtwork: true};
   const listeners = [], runtime = {};
   const chrome = {runtime, storage: {local: {
     get: (d, cb) => cb({...d, ...Object.fromEntries(Object.keys(d).filter(k => k in store).map(k => [k, store[k]]))}),
@@ -557,7 +557,7 @@ test('settings: ジャケット背景 shows and saves the two settings behind it
   const jacket = nodes.jacketBackground;
   assert.equal(jacket.value, 'still'); assert.equal(jacket.disabled, false);
   jacket.value = 'move'; jacket.change();
-  assert.equal(store.appleAmbientEnabled, true); assert.equal(store.musicGlassArtwork, true); assert.equal(store.musicGlassLightweight, false);
+  assert.equal(store.appleAmbientEnabled, true); assert.equal(store.musicGlassArtwork, true);
   jacket.value = 'off'; jacket.change();
   assert.equal(store.appleAmbientEnabled, false); assert.equal(store.musicGlassArtwork, false);
   listeners.forEach(f => f({musicGlassArtwork: {newValue: true}}, 'local'));

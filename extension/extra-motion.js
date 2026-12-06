@@ -1,7 +1,7 @@
 (() => {
  'use strict';
  const root=document.documentElement;
- const allowed=()=>!root.classList.contains('ytmls-extra-motion-disabled')&&!root.classList.contains('ytmls-lyrics-motion-lightweight')&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const allowed=()=>!root.classList.contains('ytmls-extra-motion-disabled')&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  const initial=document.querySelector('ytmusic-player #song-image img');
  let lastCover=initial?.currentSrc||initial?.src||'';
  let coverOverlay = null;

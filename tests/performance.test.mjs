@@ -139,12 +139,12 @@ test('empty state measurements ignore unrelated page and lyric-row updates',()=>
 
 test('combined display settings preserve defaults and newer changes',()=>{
  let listener,finish;const classes=new Map();
- const c=vm.createContext({document:{documentElement:{classList:{toggle:(name,value)=>classes.set(name,value)}}},chrome:{runtime:{},storage:{local:{get:(defaults,cb)=>{finish=()=>cb(defaults);}},onChanged:{addListener:fn=>listener=fn}}}});
+ const c=vm.createContext({document:{documentElement:{classList:{toggle:(name,value)=>classes.set(name,value)}}},chrome:{runtime:{},storage:{local:{get:(defaults,cb)=>{const prev=finish;finish=()=>{prev?.();cb(defaults);};}},onChanged:{addListener:fn=>listener=fn}}}});
  vm.runInContext(read('display-class-settings.js'),c);
- listener({ytmlsPlayerBarCustomEnabled:{newValue:false},musicGlassLightweight:{newValue:true}},'local');
+ listener({ytmlsPlayerBarCustomEnabled:{newValue:false}},'local');
  finish();
  assert.equal(classes.get('ytmls-custom-playerbar'),true);
- assert.equal(classes.get('ytmls-lyrics-motion-lightweight'),true);
+ assert.equal(classes.has('ytmls-lyrics-motion-lightweight'),false);
  assert.equal(classes.get('ytmls-depth-animation-disabled'),false);
  listener({ytmlsDepthAnimationEnabled:{newValue:false}},'local');
  assert.equal(classes.get('ytmls-depth-animation-disabled'),true);
@@ -243,4 +243,12 @@ test('red shuffle plays the header\'s シャッフル再生 from its menu data, 
  w.send({type:'play-header',payload:{id:3,shuffle:true}});
  assert.deepEqual(navigated,endpoint);
  assert.deepEqual(w.lastOut(),{type:'play-header-result',payload:{id:3,ok:true}});
+});
+
+test('軽量モード was removed: a saved "on" is cleared once, and no class is set',()=>{
+ const removed=[];const classes=new Map();
+ const c=vm.createContext({document:{documentElement:{classList:{toggle:(name,value)=>classes.set(name,value)}}},chrome:{runtime:{},storage:{local:{get:(d,cb)=>cb({...d,...('musicGlassLightweight' in d?{musicGlassLightweight:true}:{})}),remove:(key,cb)=>{removed.push(key);cb?.();}},onChanged:{addListener(){}}}}});
+ vm.runInContext(read('display-class-settings.js'),c);
+ assert.deepEqual(removed,['musicGlassLightweight']);
+ assert.equal(classes.has('ytmls-lyrics-motion-lightweight'),false);
 });

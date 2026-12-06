@@ -27,7 +27,7 @@
       status.append(statusText);
       const back = document.createElement('button'); back.type = 'button'; back.className = 'ytmls-tool-button'; back.textContent = '今の歌詞に戻る';
       back.addEventListener('click', () => {
-        if (!STATE.enabled || !STATE.trackingEnabled || !STATE.hasSync) return;
+        if (!STATE.enabled || !STATE.hasSync) return;
         resumeTrackingAfterLyricsSeek();
         updateHighlight(getAuthoritativePlaybackTime(getVideoElement()) || 0, true);
         updateHelpfulUi();
@@ -46,10 +46,10 @@
     const summary = (source ? text.replace(' · ' + source, '') : text).replace(/^ · /, '');
     const statusText = bar.querySelector('.ytmls-fetch-status-text');
     if (statusText.textContent !== summary) { statusText.textContent = summary; statusText.setAttribute('aria-description', summary); }
-    const browsing = Boolean(STATE.trackingEnabled && isManualScrollPaused());
+    const browsing = isManualScrollPaused();
     // Reading by manual scroll: other lines are shown unblurred.
     if (panelEl.dataset.browsing !== String(browsing)) panelEl.dataset.browsing = String(browsing);
-    const backHidden = !(STATE.enabled && STATE.trackingEnabled && STATE.hasSync && browsing);
+    const backHidden = !(STATE.enabled && STATE.hasSync && browsing);
     if (bar.lastChild.hidden !== backHidden) bar.lastChild.hidden = backHidden;
     const more = lyricsToolsEl.querySelector('#ytmls-more');
     const menu = more?.querySelector('.ytmls-more-menu');

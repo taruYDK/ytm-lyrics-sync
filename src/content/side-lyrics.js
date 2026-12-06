@@ -192,7 +192,7 @@ function sideLyricsCurrentIndex() {
  const own = liveLyricsIndex();
  sideLyricsDebug.own = own;
  if (own >= 0) return own;
- const shown = STATE.hasSync && liveLyricsCurrent() && STATE.trackingEnabled !== false ? STATE.currentIndex : -1;
+ const shown = STATE.hasSync && liveLyricsCurrent() ? STATE.currentIndex : -1;
  return Number.isInteger(shown) && shown >= 0 && shown < STATE.lines.length ? shown : -1;
 }
 function followSideLyricsMeasured() {
@@ -217,7 +217,7 @@ function followSideLyricsMeasured() {
   const row = list.children[index];
   if (row && performance.now() >= sideLyricsManualUntil) {
    const top = row.offsetTop - list.clientHeight * 0.32;
-   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight');
+   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
    list.scrollTo({top: Math.max(0, top), behavior: first || reduce ? 'instant' : 'smooth'});
   }
  }

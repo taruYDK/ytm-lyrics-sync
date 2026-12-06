@@ -627,7 +627,7 @@
     }
 
     const motionTrack = String(STATE.lastDisplayedTrackKey || STATE.displayedVideoId || '');
-    const motionAllowed = !document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight') && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const motionAllowed = !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
     if (motionAllowed && motionTrack && lyricsMotionTrack && motionTrack !== lyricsMotionTrack && listEl.querySelector('.ytmls-line')) {
       const rect = listEl.getBoundingClientRect();
       if (rect.width && rect.height) {

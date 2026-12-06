@@ -2,7 +2,6 @@
   'use strict';
   const settings = {
     ytmlsExtraMotionEnabled: { defaultValue: true, className: 'ytmls-extra-motion-disabled', enabled: value => value === false },
-    musicGlassLightweight: { defaultValue: false, className: 'ytmls-lyrics-motion-lightweight', enabled: value => value === true },
     ytmlsDepthAnimationEnabled: { defaultValue: true, className: 'ytmls-depth-animation-disabled', enabled: value => value === false },
     // The rounded player bar (when the Mac-style screen is off) is always on: its switch was removed.
     ytmlsPlayerBarCustomEnabled: { defaultValue: true, className: 'ytmls-custom-playerbar', enabled: () => true },
@@ -21,5 +20,10 @@
   chrome.storage.local.get(defaults, data => {
     if (chrome.runtime.lastError) return;
     for (const key of Object.keys(settings)) if (revisions[key] === initialRevisions[key]) apply(key, data[key]);
+  });
+  // 軽量モード was removed (it had no switch left, so anyone who had it on could not turn it off).
+  // A saved "on" is cleared once.
+  chrome.storage.local.get({musicGlassLightweight: false}, data => {
+    if (!chrome.runtime.lastError && data.musicGlassLightweight === true) chrome.storage.local.remove('musicGlassLightweight', () => void chrome.runtime.lastError);
   });
 })();

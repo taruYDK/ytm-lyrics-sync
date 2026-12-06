@@ -5,7 +5,6 @@
     readingEnglish: true,
     trackingPosition: 30,
     manualScrollReturnMs: 3500,
-    trackingEnabled: true, // 歌詞ハイライト + 中央自動スクロール
     wordTrackingStyle: "silky", // 単語ハイライト（いつも silky。設定は削除）
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む

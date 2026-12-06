@@ -40,14 +40,13 @@ test('tracking animation bounces slightly, settles on the line, cancels for manu
   h.c.manualScrollUntil=0;h.c.matchMedia=()=>({matches:true});
   h.c.scrollCurrentLineIntoView(h.line);assert.equal(h.frames.length,0);assert.equal(h.scrolls.at(-1).top,310);
 });
-test('resize: events coalesce and respect manual reading and tracking disabled',()=>{
+test('resize: events coalesce and respect manual reading',()=>{
   const h=tracking();h.c.bindScrollInteraction();h.c.pauseAutoScrollFromUser();
   assert.equal(h.c.manualScrollUntil,5100);
   h.resize();h.resize();assert.equal(h.frames.length,1);h.frames.shift()();
   assert.equal(h.scrolls.length,0);assert.equal(h.c.pendingReturnToCurrent,true);
   h.setNow(5200);h.list.clientHeight=600;h.resize();h.frames.shift()();
   assert.equal(h.scrolls.at(-1).top,268);
-  h.c.STATE.trackingEnabled=false;h.resize();h.frames.shift()();assert.equal(h.scrolls.length,1);
 });
 test('quick timing: dispatch captures track identity, rejects mismatch and reports errors',async()=>{
   const sent=[],errors=[];
@@ -253,7 +252,7 @@ test('wave follow: jumps at once, each line starts where it was and the lower on
   const points = h.anims[0].options.easing.slice(7, -1).split(', ').map(Number);
   assert(Math.max(...points) > 1.01 && Math.max(...points) < 1.08);
 });
-test('wave follow: a hand scroll keeps the lines where they are; no wave with reduced motion or lightweight mode', () => {
+test('wave follow: a hand scroll keeps the lines where they are; no wave with reduced motion or animations off', () => {
   const h = waveHarness();
   h.c.scrollCurrentLineIntoView(h.lines[10]);
   // Mid-wave the current line is still 100 px below its new place.
@@ -261,7 +260,7 @@ test('wave follow: a hand scroll keeps the lines where they are; no wave with re
   h.c.pauseAutoScrollFromUser();
   assert(h.anims.every(a => a.cancelled));
   assert.equal(h.top(), 270, 'scroll moves back by what was left, so nothing jumps');
-  for (const name of ['ytmls-lyrics-motion-lightweight', 'ytmls-extra-motion-disabled']) {
+  for (const name of ['ytmls-extra-motion-disabled']) {
     const g = waveHarness(); g.c.document.documentElement.classList.contains = n => n === name;
     g.c.scrollCurrentLineIntoView(g.lines[10]); assert.equal(g.anims.length, 0, name);
   }

@@ -52,8 +52,7 @@
     jacket.addEventListener('change', () => {
       const next = values[jacket.value] || values.move, before = choice();
       jacket.disabled = true; say('');
-      // The artwork is used again only as its own setting (lightweight mode is not left on).
-      chrome.storage.local.set(next.musicGlassArtwork ? {...next, musicGlassLightweight: false} : next, () => {
+      chrome.storage.local.set(next, () => {
         jacket.disabled = false;
         if (chrome.runtime.lastError) { jacket.value = before; say('保存できませんでした。もう一度お試しください。'); return; }
         Object.assign(current, next);

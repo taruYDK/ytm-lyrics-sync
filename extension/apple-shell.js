@@ -1381,7 +1381,7 @@
   // Paused and fully slowed down: nothing moves, so it is drawn like a still background.
   const ambientResting = () => ambientSpeed === 0 && root.classList.contains('ytmls-am-paused');
   function ambientStill() {
-    return root.classList.contains('ytmls-lyrics-motion-lightweight') || root.classList.contains('ytmls-extra-motion-disabled') ||
+    return root.classList.contains('ytmls-extra-motion-disabled') ||
       matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
   function drawAmbient(layer, seconds) {

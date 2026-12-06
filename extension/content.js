@@ -229,7 +229,6 @@ function readingTokensToRomaji(tokens) {
     readingEnglish: true,
     trackingPosition: 30,
     manualScrollReturnMs: 3500,
-    trackingEnabled: true, // 歌詞ハイライト + 中央自動スクロール
     wordTrackingStyle: "silky", // 単語ハイライト（いつも silky。設定は削除）
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
@@ -756,7 +755,7 @@ function perfProbeFramesText() {
           readingEnglish: true,
           trackingPosition: 30,
           manualScrollReturnMs: 3500,
-          trackingEnabled: true,
+          trackingEnabled: true, // read only to clear an old saved "off" (読むモード was removed)
           wordGlow: true,
           prefetchNextLyrics: true,
           focusFade: true,
@@ -773,7 +772,6 @@ function perfProbeFramesText() {
           STATE.readingEnglish = data.readingEnglish !== false;
           STATE.enabled = data.enabled !== false;
           // 読むモード was removed: lyrics always follow playback. A saved "off" from before is cleared.
-          STATE.trackingEnabled = true;
           if (data.trackingEnabled === false) chrome.storage.sync.remove('trackingEnabled', () => void chrome.runtime.lastError);
           STATE.autoLyricsOnIdle = data.autoLyricsOnIdle !== false;
           // The word fill is always the soft-edged one (ぬるぬる); its setting was removed.
@@ -1477,7 +1475,6 @@ function perfProbeFramesText() {
   function playerFeedbackEnabled() {
     const root = document.documentElement;
     return STATE.enabled && !root.classList.contains('ytmls-extra-motion-disabled') &&
-      !root.classList.contains('ytmls-lyrics-motion-lightweight') &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
@@ -3235,8 +3232,8 @@ function perfProbeFramesText() {
     setStyle(listEl, "fontSize", STATE.fontSize + "px");
     if (panelEl) {
       setData(panelEl, "sync", STATE.syncLevel || "none");
-      setData(panelEl, "trackingMode", STATE.trackingEnabled ? "auto" : "off");
-      setData(panelEl, "wordTracking", STATE.wordTrackingStyle || "smooth");
+      setData(panelEl, "trackingMode", "auto");
+      setData(panelEl, "wordTracking", STATE.wordTrackingStyle || "silky");
       setData(panelEl, "wordGlow", STATE.wordGlow === false ? "off" : "on");
       setData(panelEl, "focusFade", STATE.focusFade ? "on" : "off");
     }
@@ -3302,7 +3299,7 @@ function perfProbeFramesText() {
     if (STATE.isSearching) return { key: "searching", label: "取得中", title: STATE.statusText || "同期歌詞を探しています" };
     if (STATE.hasLyricsResult && STATE.hasSync) {
       const detail = STATE.source ? sourceLabel(STATE.source, STATE.syncLevel) : "同期歌詞";
-      return { key: STATE.trackingEnabled ? "synced" : "paused", label: STATE.trackingEnabled ? "同期済み" : "追跡OFF", title: detail };
+      return { key: "synced", label: "同期済み", title: detail };
     }
     if (/見つかりません|表示できません/.test(String(STATE.statusText || ""))) {
       return { key: "missing", label: "同期歌詞なし", title: STATE.statusText };
@@ -3410,7 +3407,7 @@ function perfProbeFramesText() {
       return;
     }
 
-    if (!STATE.hasSync || !STATE.trackingEnabled || !snap || snap.playerState !== 1 || !Number.isFinite(snap.currentTime)) return;
+    if (!STATE.hasSync || !snap || snap.playerState !== 1 || !Number.isFinite(snap.currentTime)) return;
 
     const t = Number(snap.currentTime);
     if (Number.isFinite(STATE.healthPlaybackTime)) {
@@ -4073,7 +4070,7 @@ function perfProbeFramesText() {
     }
 
     const motionTrack = String(STATE.lastDisplayedTrackKey || STATE.displayedVideoId || '');
-    const motionAllowed = !document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight') && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const motionAllowed = !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
     if (motionAllowed && motionTrack && lyricsMotionTrack && motionTrack !== lyricsMotionTrack && listEl.querySelector('.ytmls-line')) {
       const rect = listEl.getBoundingClientRect();
       if (rect.width && rect.height) {
@@ -7639,7 +7636,6 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
 
   // ---------- 手動スクロール制御 ----------
   function pauseAutoScrollFromUser() {
-    if (!STATE.trackingEnabled) return;
     cancelLyricsFollowScroll(true);
     manualScrollUntil = performance.now() + STATE.manualScrollReturnMs;
     pendingReturnToCurrent = true;
@@ -7648,22 +7644,6 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
 
   function isManualScrollPaused() {
     return performance.now() < manualScrollUntil;
-  }
-
-  function trackingAllowsAutoScroll() {
-    return Boolean(STATE.trackingEnabled);
-  }
-
-  function clearTrackingVisuals() {
-    cancelLyricsFollowScroll();
-    if (!listEl) return;
-    listEl.querySelectorAll(".ytmls-active, .ytmls-near, .ytmls-middle, .ytmls-far, .ytmls-upcoming").forEach((el) => el.classList.remove("ytmls-active", "ytmls-near", "ytmls-middle", "ytmls-far", "ytmls-upcoming"));
-    listEl.querySelectorAll(".ytmls-word").forEach((el) => {
-      el.classList.remove("ytmls-word-sung", "ytmls-word-current");
-      el.style.removeProperty("--ytmls-word-progress");
-    });
-    STATE.currentIndex = -1;
-    STATE.currentWordIndex = -1;
   }
 
   // easeOutBack with a gentle overshoot (about 6%) when bouncing; easeOutCubic otherwise.
@@ -7701,7 +7681,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
   function lyricsWaveAllowed(scroller) {
     const root = document.documentElement.classList;
     return typeof scroller?.children?.[0]?.animate === "function" &&
-      !root.contains("ytmls-extra-motion-disabled") && !root.contains("ytmls-lyrics-motion-lightweight") &&
+      !root.contains("ytmls-extra-motion-disabled") &&
       !(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
   }
 
@@ -7752,7 +7732,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
   }
 
   function scrollCurrentLineIntoView(lineEl, behavior = "smooth") {
-    if (!lineEl || !listEl || !trackingAllowsAutoScroll()) return false;
+    if (!lineEl || !listEl) return false;
     cancelLyricsFollowScroll();
     const scroller = listEl;
     const height = scroller.clientHeight;
@@ -7770,7 +7750,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     const reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     // A bounded animation follows promptly, independent of the browser's variable
     // native smooth-scroll duration. 'instant' bypasses CSS scroll-behavior:smooth.
-    if (behavior === "auto" || reducedMotion || document.documentElement.classList.contains("ytmls-lyrics-motion-lightweight") || Math.abs(target - start) < 1) {
+    if (behavior === "auto" || reducedMotion || Math.abs(target - start) < 1) {
       autoScrollUntil = performance.now() + 150;
       scroller.scrollTo({left:0,top:target, behavior:"instant"});
       return true;
@@ -7787,7 +7767,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     function step(now) {
       lyricScrollFrame = 0;
       if (listEl !== scroller || !scroller.isConnected || !lineEl.isConnected ||
-          !STATE.enabled || !STATE.trackingEnabled || !STATE.hasSync || isManualScrollPaused()) return;
+          !STATE.enabled || !STATE.hasSync || isManualScrollPaused()) return;
       const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
       const eased = lyricsScrollEase(progress, bounce);
       scroller.scrollTo({left:0,top:start + (target - start) * eased, behavior:"instant"});
@@ -7805,7 +7785,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     if (trackingLayoutFrame) return;
     trackingLayoutFrame = requestAnimationFrame(() => {
       trackingLayoutFrame = 0;
-      if (!STATE.enabled || !STATE.hasSync || !STATE.trackingEnabled || STATE.contextInvalidated || !listEl || !listEl.clientHeight) return;
+      if (!STATE.enabled || !STATE.hasSync || STATE.contextInvalidated || !listEl || !listEl.clientHeight) return;
       if (isManualScrollPaused()) { pendingReturnToCurrent = true; return; }
       if (!canTrackCurrentPlayback(getVideoElement())) return;
       const line = listEl.children[STATE.currentIndex];
@@ -7874,7 +7854,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
       trackingWordElements.set(lineEl, wordEls);
       wordsRebuilt = true;
     }
-    const mode = STATE.wordTrackingStyle || "smooth";
+    const mode = STATE.wordTrackingStyle || "silky";
 
     let currentWord = -1;
     for (let wi = 0; wi < line.words.length; wi++) {
@@ -7953,11 +7933,6 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     STATE.pendingInitialHighlight = false;
     STATE.lastTrackingPulseAt = performance.now();
 
-    if (!STATE.trackingEnabled) {
-      if (STATE.currentIndex !== -1 || STATE.currentWordIndex !== -1) clearTrackingVisuals();
-      return;
-    }
-
     const adjustedTime = Math.max(0, safeCurrentTime + timingOffsetSeconds(safeCurrentTime, getAuthoritativeDuration(media)));
     const idx = findCurrentLineIndex(adjustedTime);
     const firstHighlight = STATE.currentIndex < 0;
@@ -7978,7 +7953,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
         children[i].classList.toggle("ytmls-far", !isActive && distance > 2);
       }
 
-      if (idx >= 0 && children[idx] && trackingAllowsAutoScroll()) {
+      if (idx >= 0 && children[idx]) {
         if (isManualScrollPaused()) {
           // ハイライト追跡は続けるが、ユーザーが読んでいる位置は奪わない。
           pendingReturnToCurrent = true;
@@ -7989,7 +7964,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     }
 
     // 手動スクロールが止まって設定時間が経ったら現在位置へ戻す。
-    if (trackingAllowsAutoScroll() && pendingReturnToCurrent && !isManualScrollPaused() && idx >= 0 && children[idx]) {
+    if (pendingReturnToCurrent && !isManualScrollPaused() && idx >= 0 && children[idx]) {
       pendingReturnToCurrent = !scrollCurrentLineIntoView(children[idx], "auto");
     }
 
@@ -8443,7 +8418,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
       status.append(statusText);
       const back = document.createElement('button'); back.type = 'button'; back.className = 'ytmls-tool-button'; back.textContent = '今の歌詞に戻る';
       back.addEventListener('click', () => {
-        if (!STATE.enabled || !STATE.trackingEnabled || !STATE.hasSync) return;
+        if (!STATE.enabled || !STATE.hasSync) return;
         resumeTrackingAfterLyricsSeek();
         updateHighlight(getAuthoritativePlaybackTime(getVideoElement()) || 0, true);
         updateHelpfulUi();
@@ -8462,10 +8437,10 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     const summary = (source ? text.replace(' · ' + source, '') : text).replace(/^ · /, '');
     const statusText = bar.querySelector('.ytmls-fetch-status-text');
     if (statusText.textContent !== summary) { statusText.textContent = summary; statusText.setAttribute('aria-description', summary); }
-    const browsing = Boolean(STATE.trackingEnabled && isManualScrollPaused());
+    const browsing = isManualScrollPaused();
     // Reading by manual scroll: other lines are shown unblurred.
     if (panelEl.dataset.browsing !== String(browsing)) panelEl.dataset.browsing = String(browsing);
-    const backHidden = !(STATE.enabled && STATE.trackingEnabled && STATE.hasSync && browsing);
+    const backHidden = !(STATE.enabled && STATE.hasSync && browsing);
     if (bar.lastChild.hidden !== backHidden) bar.lastChild.hidden = backHidden;
     const more = lyricsToolsEl.querySelector('#ytmls-more');
     const menu = more?.querySelector('.ytmls-more-menu');
@@ -8815,8 +8790,8 @@ function refreshPracticeFullscreen() {
 function syncPracticeFullscreenTracking() {
  const box=practiceFullscreen;if(!box)return;
  const list=box.querySelector('.ytmls-full-list');
- const tracking=STATE.trackingEnabled!==false&&practiceCurrent(STATE.displayedVideoId);
- box.dataset.wordTracking=tracking?(STATE.wordTrackingStyle||'smooth'):'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
+ const tracking=practiceCurrent(STATE.displayedVideoId);
+ box.dataset.wordTracking=tracking?(STATE.wordTrackingStyle||'silky'):'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
  const index=tracking?STATE.currentIndex:-1,changed=index!==practiceFullIndex;
  box.dataset.focusFade=tracking&&index>=0&&STATE.focusFade!==false?'on':'off';
  if(changed){practiceFullIndex=index;for(let i=0;i<list.children.length;i++){list.children[i].classList.toggle('active',i===index);list.children[i].classList.toggle('ytmls-active',i===index);const distance=index>=0?Math.abs(i-index):999;list.children[i].classList.toggle('ytmls-near',distance===1);list.children[i].classList.toggle('ytmls-middle',distance===2);list.children[i].classList.toggle('ytmls-upcoming',index>=0&&i>index);}box.pendingFollow=true;}
@@ -8828,7 +8803,7 @@ function syncPracticeFullscreenTracking() {
  if(tracking&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
   const rect=list.getBoundingClientRect(),lineRect=row.getBoundingClientRect();
   const top=Math.max(0,list.scrollTop+lineRect.top-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||30)/100);
-  const smooth=changed&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight');
+  const smooth=changed&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   cancelAnimationFrame(box.scrollFrame||0);box.scrollFrame=0;
   delete box.dataset.browsing;
   // Apple Music-style wave (each line on its own spring); otherwise the older whole-list move.
@@ -9253,7 +9228,7 @@ function sideLyricsCurrentIndex() {
  const own = liveLyricsIndex();
  sideLyricsDebug.own = own;
  if (own >= 0) return own;
- const shown = STATE.hasSync && liveLyricsCurrent() && STATE.trackingEnabled !== false ? STATE.currentIndex : -1;
+ const shown = STATE.hasSync && liveLyricsCurrent() ? STATE.currentIndex : -1;
  return Number.isInteger(shown) && shown >= 0 && shown < STATE.lines.length ? shown : -1;
 }
 function followSideLyricsMeasured() {
@@ -9278,7 +9253,7 @@ function followSideLyricsMeasured() {
   const row = list.children[index];
   if (row && performance.now() >= sideLyricsManualUntil) {
    const top = row.offsetTop - list.clientHeight * 0.32;
-   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight');
+   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
    list.scrollTo({top: Math.max(0, top), behavior: first || reduce ? 'instant' : 'smooth'});
   }
  }
@@ -9736,7 +9711,7 @@ function glassLensDiagnostics() {
  try { supports = CSS.supports('backdrop-filter', 'url(#ytmls-lg-lens) blur(1px)'); } catch (_) {}
  try { reduced = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) {}
  return `lensClass=${root.classList.contains('ytmls-lg-lens')} supports=${supports} filters=${Boolean(document.getElementById('ytmls-lg-filters'))}` +
-  ` lightweight=${root.classList.contains('ytmls-lyrics-motion-lightweight')} reducedMotion=${reduced} lastDrag=${glassLensReport.lastDrag} lastEnd=${glassLensReport.lastEnd}`;
+  ` reducedMotion=${reduced} lastDrag=${glassLensReport.lastDrag} lastEnd=${glassLensReport.lastEnd}`;
 }
 
 function glassSegmentMotion() {
@@ -9794,7 +9769,6 @@ function attachGlassSegment(group, opts = {}) {
  // the labels, the track and the menu glass, with colors split at its rim like the iOS tab bar.
  let lens = null;
  const lensAllowed = () => Boolean(document.documentElement?.classList?.contains('ytmls-lg-lens')) &&
-  !document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight') &&
   typeof group.getBoundingClientRect === 'function' && Boolean(document.documentElement);
  // The drop covers the bead exactly as it is drawn: same anchor at a wall (it squashes against the
  // wall like the bead, instead of shrinking toward its own middle and leaving the wall).
@@ -10253,7 +10227,7 @@ function ensureYtmAvToggleGlass() {
 // Glass surfaces grow out of the button that opens them and shrink back into it when closed,
 // like Liquid Glass: the window starts as the button's capsule, then stretches to full size on
 // a spring while its contents fade in. Used by the "その他" menu, the timing popover and the
-// lyrics tool pane. Without motion (lightweight mode, reduced motion) they open as before.
+// lyrics tool pane. Without motion (animations off, reduced motion) they open as before.
 const GLASS_MORPH_OPEN_MS = 460;
 const GLASS_MORPH_CLOSE_MS = 300;
 // Room around the surface so the clip never cuts off its shadow.

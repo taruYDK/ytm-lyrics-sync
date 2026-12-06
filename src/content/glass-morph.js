@@ -1,7 +1,7 @@
 // Glass surfaces grow out of the button that opens them and shrink back into it when closed,
 // like Liquid Glass: the window starts as the button's capsule, then stretches to full size on
 // a spring while its contents fade in. Used by the "その他" menu, the timing popover and the
-// lyrics tool pane. Without motion (lightweight mode, reduced motion) they open as before.
+// lyrics tool pane. Without motion (animations off, reduced motion) they open as before.
 const GLASS_MORPH_OPEN_MS = 460;
 const GLASS_MORPH_CLOSE_MS = 300;
 // Room around the surface so the clip never cuts off its shadow.

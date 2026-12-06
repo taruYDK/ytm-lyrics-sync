@@ -6,6 +6,14 @@ YT Music 歌詞シンクロの開発内容をまとめた引き継ぎ用のメ�
 
 シャッフル・リピートの不具合が直らなかったため、要望で作業ブランチのコードを **v3.5.1（コミット 3e53c04）と同じ内容** に戻した（新しいコミットで戻したので、それまでの開発版の変更は履歴に残っている）。戻した中身：音量の保存、キューのドラッグ、拡張のシャッフル（並べ替え）・リピート「すべて」の修正、統合レビュー第1〜5回の修正など、v3.5.1 以後の約100件。必要になったら、戻す直前のコミット（`git log` の「v3.5.1 に戻す」の1つ前）から個別に取り出す。
 
+## 使っていない機能の掃除（2026-12-06）
+
+- **軽量モードを削除**：v2.7 ごろに設定画面からスイッチが消えていたのに、`musicGlassLightweight` と `html.ytmls-lyrics-motion-lightweight` の処理（約 60 か所）が残り、昔オンにした人は戻せなかった。CSS・JS から全部消し、保存値が true なら `display-class-settings.js` が一度だけ消す。軽くしたいときは「アニメーション」オフ／ジャケット背景「止まった」。
+- 読むモードの残り（`STATE.trackingEnabled` の分岐、`clearTrackingVisuals`、`trackingAllowsAutoScroll`、健康表示の「追跡OFF」）を削除。`settings.js` は古い `trackingEnabled: false` を消すためだけに読む。
+- 「なめらか」「step」の単語追跡 CSS と、低評価ボタンを隠す CSS／設定キーを削除。
+- バックアップの書き出しから `trackingEnabled`・`wordTrackingStyle`・`backupReminderThreshold` を外した（古いバックアップは読み込めて、その値は無視）。
+- README・PRACTICE.md のメニュー名を今の名前に（全画面で表示、タイミング調整）。
+
 ## 設定の仕上げ（2026-12-06）
 
 - 背景・テーマ（Music Glass）：Mac 風の画面はこのテーマの上に作られていて、オフにすると画面が真っ黒・部品の見た目が崩れたため、**Mac 風の画面がオンの間はいつもオン**（`music-glass.js` の `themeEnabled` が `appleShellEnabled` も見る）。スイッチの行（`#musicGlassQuickRow`）は Mac 風の画面がオフのときだけ表示（`apple-shell-popup.js`）。

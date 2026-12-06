@@ -3,7 +3,7 @@
   const reset = document.getElementById('musicGlassReset');
   const status = document.getElementById('musicGlassQuickStatus');
   if (!reset) return;
-  const defaults = {musicGlassEnabled:true,musicGlassArtwork:true,musicGlassIntensity:65,musicGlassHideScrollbar:false,musicGlassHideDislike:false,musicGlassLightweight:false};
+  const defaults = {musicGlassEnabled:true,musicGlassArtwork:true,musicGlassIntensity:65,musicGlassHideScrollbar:false};
   reset.disabled = false;
   reset.addEventListener('click', () => {
     reset.disabled = true;

@@ -13,7 +13,7 @@
           readingEnglish: true,
           trackingPosition: 30,
           manualScrollReturnMs: 3500,
-          trackingEnabled: true,
+          trackingEnabled: true, // read only to clear an old saved "off" (読むモード was removed)
           wordGlow: true,
           prefetchNextLyrics: true,
           focusFade: true,
@@ -30,7 +30,6 @@
           STATE.readingEnglish = data.readingEnglish !== false;
           STATE.enabled = data.enabled !== false;
           // 読むモード was removed: lyrics always follow playback. A saved "off" from before is cleared.
-          STATE.trackingEnabled = true;
           if (data.trackingEnabled === false) chrome.storage.sync.remove('trackingEnabled', () => void chrome.runtime.lastError);
           STATE.autoLyricsOnIdle = data.autoLyricsOnIdle !== false;
           // The word fill is always the soft-edged one (ぬるぬる); its setting was removed.

@@ -65,10 +65,9 @@ test('a click during the motion reverses it and the contents are not left hidden
   assert.equal(h.details.dataset.closing, undefined);
 });
 
-test('the その他 menu, reduced motion and lightweight mode keep the plain toggle', () => {
+test('the その他 menu and reduced motion keep the plain toggle', () => {
   assert.equal(page({protocol: 'https:', id: 'ytmls-more'}).press().prevented, false);
   assert.equal(page({reduced: true}).press().prevented, false);
-  assert.equal(page({protocol: 'https:', lightweight: true}).press().prevented, false);
 });
 
 test('loaded on YouTube Music and on both extension pages', () => {
