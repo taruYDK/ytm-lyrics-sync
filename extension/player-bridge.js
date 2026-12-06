@@ -114,6 +114,25 @@
     }
     // A song found by its lyrics (lyrics-finder.js): played through YouTube Music's own navigation,
     // so the page stays and the queue works as usual.
+    // Plays a song of the queue the way pressing its row does: YouTube Music's own endpoint for that
+    // row (it keeps the queue). The row is the one at payload.index among the queue's rows, in the
+    // same page order the asking side counts. (A script's click or tap on the row did nothing.)
+    if (message.type === 'play-queue-item') {
+      const p = message.payload || {};
+      let ok = false;
+      try {
+        const items = document.querySelectorAll('ytmusic-player-queue-item');
+        const item = items[Math.trunc(Number(p.index))];
+        const data = item && (item.data || (item.__data && item.__data.data));
+        const endpoint = data && data.navigationEndpoint;
+        if (endpoint && endpoint.watchEndpoint) {
+          dispatch.call(item, new CustomEventCtor('yt-navigate', {bubbles: true, composed: true, detail: {endpoint}}));
+          ok = true;
+        }
+      } catch (_) { ok = false; }
+      post({type: 'play-queue-item-result', payload: {id: typeof p.id === 'string' ? p.id.slice(0, 40) : '', ok}});
+      return;
+    }
     if (message.type === 'play-video') {
       const videoId = String((message.payload && message.payload.videoId) || '');
       let ok = false;

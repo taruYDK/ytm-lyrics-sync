@@ -1308,11 +1308,20 @@
   // later, so a first press of 次へ seemed to do nothing.)
   function playQueueItem(item) {
     const before = trackState();
-    try { item.dispatchEvent(new CustomEvent('tap', {bubbles: true, cancelable: true, composed: true})); } catch (_) {}
+    const index = queueItems().indexOf(item);
+    // Through the page: YouTube Music's own "play this row" (player-bridge.js, play-queue-item).
+    if (bridge && index >= 0) bridge.send({type: 'play-queue-item', payload: {index}});
+    else try { item.dispatchEvent(new CustomEvent('tap', {bubbles: true, cancelable: true, composed: true})); } catch (_) {}
+    // Not changed 1.5 s later: the row's own parts are pressed (its tap on the inner parts, then a click).
     setTimeout(() => {
       if (trackState() !== before) return;
+      for (const part of [item.querySelector('.song-info'), item.querySelector('ytmusic-play-button-renderer'), item]) {
+        if (!part) continue;
+        try { part.dispatchEvent(new CustomEvent('tap', {bubbles: true, cancelable: true, composed: true})); } catch (_) {}
+        if (trackState() !== before) return;
+      }
       (item.querySelector('.song-info, .left-items, .song-title') || item).click();
-    }, 1200);
+    }, 1500);
   }
   // 次に再生 (the playing song and what follows) or 履歴 (the songs before it, latest at the bottom).
   let queueView = 'next';
