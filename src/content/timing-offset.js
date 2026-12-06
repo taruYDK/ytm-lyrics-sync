@@ -310,6 +310,23 @@
 
   function positionTrackTimingPopover() {
     if (!trackTimingPopoverOpen()) return;
+    // Opened from the その他 menu: it takes the place of the panes under 歌詞候補 / その他 (from the
+    // source label's left edge to the buttons' right edge, under the row of buttons), like them.
+    if (trackTimingPopoverEl.dataset.docked === 'true') {
+      const panel = document.querySelector('#ytmls-panel')?.getBoundingClientRect();
+      const tools = document.querySelector('#ytmls-tools')?.getBoundingClientRect();
+      const more = document.querySelector('#ytmls-more > summary')?.getBoundingClientRect();
+      if (panel && tools && more && panel.width > 0) {
+        const top = tools.bottom + 8;
+        trackTimingPopoverEl.style.left = `${Math.round(panel.left)}px`;
+        trackTimingPopoverEl.style.top = `${Math.round(top)}px`;
+        trackTimingPopoverEl.style.width = `${Math.round(Math.max(280, more.right - panel.left))}px`;
+        trackTimingPopoverEl.style.maxHeight = `${Math.round(Math.max(200, Math.min(panel.bottom, window.innerHeight) - top - 12))}px`;
+        return;
+      }
+    }
+    trackTimingPopoverEl.style.removeProperty('width');
+    trackTimingPopoverEl.style.removeProperty('max-height');
     const rect = visibleTrackTimingAnchor()?.rect;
     const width = trackTimingPopoverEl.offsetWidth || 330;
     const height = trackTimingPopoverEl.offsetHeight || 230;
@@ -328,6 +345,15 @@
     if (!trackTimingButtonEl?.isConnected || trackTimingButtonEl.disabled) return;
     ensureTrackTimingPopover();
     if (trackTimingPopoverOpen()) { closeTrackTimingPopover(); return; }
+    // From the その他 menu: the menu closes and this opens docked in its place under the buttons,
+    // growing out of その他 (the menu's row is gone by then); any other pane there closes.
+    const more = anchor?.closest?.('#ytmls-more');
+    trackTimingPopoverEl.dataset.docked = String(Boolean(more));
+    if (more) {
+      if (typeof closeMoreMenu === 'function') closeMoreMenu(more);
+      if (typeof closeLyricsToolsPane === 'function' && lyricsToolsPaneEl && !lyricsToolsPaneEl.hidden) closeLyricsToolsPane();
+      anchor = more.querySelector(':scope > summary') || anchor;
+    }
     trackTimingAnchor = anchor;
     trackTimingPopoverEl.hidden = false;
     // Not shown until it is placed, so the first frame is not drawn at the old spot.
@@ -356,7 +382,7 @@
         const delta = Number(button.dataset.nudge);
         const atLimit = points.some(point => delta > 0 ? point.offsetMs >= TRACK_TIMING_OFFSET_LIMIT_MS : point.offsetMs <= -TRACK_TIMING_OFFSET_LIMIT_MS);
         setPropIfChanged(button, 'disabled', !enabled || !STATE.hasSync || videoId !== STATE.displayedVideoId || atLimit);
-        setTextIfChanged(button, delta > 0 ? (atLimit ? '早く：上限です' : '歌詞を0.1秒早く') : (atLimit ? '遅く：上限です' : '歌詞を0.1秒遅く'));
+        setTextIfChanged(button, delta > 0 ? (atLimit ? '早く：上限です' : '全体を0.1秒早く') : (atLimit ? '遅く：上限です' : '全体を0.1秒遅く'));
         setAttrIfChanged(button, 'aria-description', atLimit ? '補正の上限（±20秒）に達しています。反対方向には調整できます。' : 'この曲全体の歌詞タイミングを調整して保存');
       });
     }
@@ -383,7 +409,16 @@
     }
     if (renderPoints && trackTimingPopoverOpen()) renderTrackTimingPoints();
     if (trackTimingTotalEl) {
-      setTextIfChanged(trackTimingTotalEl, `現在位置の補正: ${formatOffsetMs(currentMs)} ・ 途中のポイント ${customPointCount}個 ・ この曲だけに保存`);
+      setTextIfChanged(trackTimingTotalEl, customPointCount ? `今の位置の補正: ${formatOffsetMs(currentMs)}（途中のポイント ${customPointCount}個）` : '');
+      setPropIfChanged(trackTimingTotalEl, 'hidden', !customPointCount);
+    }
+    if (typeof trackTimingPopoverEl?.querySelector === 'function') {
+      // Only what applies now: shifting the whole song is for when there are points along it (with
+      // one, its own buttons do the same), and 削除 only when there is something to delete.
+      const nudge = trackTimingPopoverEl.querySelector('.ytmls-track-nudge');
+      if (nudge) setPropIfChanged(nudge, 'hidden', !customPointCount);
+      const reset = trackTimingPopoverEl.querySelector('[data-reset]');
+      if (reset) setPropIfChanged(reset, 'hidden', !customPointCount && !points.some(point => point.offsetMs));
     }
     if (renderPoints) positionTrackTimingPopover();
   }
@@ -506,19 +541,19 @@
     pop.innerHTML = `
       <div class="ytmls-track-offset-head">
         <div>
-          <div class="ytmls-track-offset-heading">この曲の歌詞タイミング</div>
+          <div class="ytmls-track-offset-heading">歌詞のタイミング</div>
           <div class="ytmls-track-offset-track">現在の曲</div>
         </div>
         <button type="button" class="ytmls-track-offset-close" aria-label="閉じる">×</button>
       </div>
-      <div class="ytmls-track-offset-quick ytmls-track-nudge">
-        <button type="button" data-nudge="100">歌詞を0.1秒早く</button>
-        <button type="button" data-nudge="-100">歌詞を0.1秒遅く</button>
-      </div>
-      <div class="ytmls-track-offset-help">曲全体を調整して自動保存します。途中の補正ポイント同士の差は保ちます（上限±20秒）。</div>
-      <div class="ytmls-track-offset-help ytmls-track-offset-intro">最初は補正欄が1つだけです。合わせたい場所まで再生してポイントを追加すると、その位置以降の補正を変更できます。ポイントは何個でも追加できます。</div>
-      <button type="button" class="ytmls-track-offset-add">＋ 現在位置に補正ポイントを追加</button>
+      <div class="ytmls-track-offset-help">歌詞が早いときは「遅く」、遅いときは「早く」。この曲だけに自動で保存されます。</div>
       <div class="ytmls-track-offset-points"></div>
+      <div class="ytmls-track-offset-quick ytmls-track-nudge">
+        <button type="button" data-nudge="-100">全体を0.1秒遅く</button>
+        <button type="button" data-nudge="100">全体を0.1秒早く</button>
+      </div>
+      <button type="button" class="ytmls-track-offset-add">＋ 今の位置から別の補正にする</button>
+      <div class="ytmls-track-offset-help ytmls-track-offset-intro">曲の途中からずれるときは、その場所まで再生してから押します。</div>
       <button type="button" class="ytmls-track-offset-reset-all" data-reset="1">すべての補正を削除</button>
       <div class="ytmls-track-offset-total"></div>`;
     document.body.appendChild(pop);
