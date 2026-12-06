@@ -379,9 +379,12 @@ test('no banner when the song changes (only when the mini player cannot open)', 
   assert.equal((js.match(/showToast\(/g) || []).length, 2, 'the function and the mini player note');
 });
 
-test('settings: moving background, sidebar auto-hide and album buttons can each be switched off', () => {
+test('settings: jacket background choice, sidebar auto-hide and album buttons can each be switched off', () => {
   const html = read('popup.html'), popup = read('apple-shell-popup.js'), js = read('apple-shell.js');
-  for (const [id, key] of [['appleAmbientToggle', 'appleAmbientEnabled'], ['appleSideAutohideToggle', 'appleSideAutohide'], ['appleAlbumButtonsToggle', 'appleAlbumButtons']]) {
+  assert.match(html, /<select id="jacketBackground"[^>]*><option value="move">[^<]*<\/option><option value="still">[^<]*<\/option><option value="off">/);
+  assert.match(popup, /still: \{appleAmbientEnabled: false, musicGlassArtwork: true\}/);
+  assert.match(js, /appleAmbientEnabled/);
+  for (const [id, key] of [['appleSideAutohideToggle', 'appleSideAutohide'], ['appleAlbumButtonsToggle', 'appleAlbumButtons']]) {
     assert.match(html, new RegExp(`id="${id}"`));
     assert.match(popup, new RegExp(`bind\\('${id}', '${key}'\\)`));
     assert.match(js, new RegExp(`${key}: true`));
@@ -540,4 +543,23 @@ test('progress bar tip: the lyric at the pointer, ♪ in gaps, nothing before or
   assert.equal(c.ytmlsLyricAt(60, 100), '');
   c.timingOffsetSeconds = () => 1; assert.equal(c.ytmlsLyricAt(4.5, 100), 'いち', 'with the timing correction');
   c.getAuthoritativeVideoId = () => 'b'; assert.equal(c.ytmlsLyricAt(6, 100), '', 'not the playing song');
+});
+
+test('settings: ジャケット背景 shows and saves the two settings behind it', () => {
+  const store = {appleAmbientEnabled: false, musicGlassArtwork: true, musicGlassLightweight: true};
+  const listeners = [], runtime = {};
+  const chrome = {runtime, storage: {local: {
+    get: (d, cb) => cb({...d, ...Object.fromEntries(Object.keys(d).filter(k => k in store).map(k => [k, store[k]]))}),
+    set: (d, cb) => { Object.assign(store, d); cb(); },
+  }, onChanged: {addListener: f => listeners.push(f)}}};
+  const nodes = {jacketBackground: {value: '', disabled: true, addEventListener(name, fn) { this[name] = fn; }}, musicGlassQuickStatus: {textContent: ''}};
+  vm.runInNewContext(read('apple-shell-popup.js'), {chrome, document: {getElementById: id => nodes[id] || null}});
+  const jacket = nodes.jacketBackground;
+  assert.equal(jacket.value, 'still'); assert.equal(jacket.disabled, false);
+  jacket.value = 'move'; jacket.change();
+  assert.equal(store.appleAmbientEnabled, true); assert.equal(store.musicGlassArtwork, true); assert.equal(store.musicGlassLightweight, false);
+  jacket.value = 'off'; jacket.change();
+  assert.equal(store.appleAmbientEnabled, false); assert.equal(store.musicGlassArtwork, false);
+  listeners.forEach(f => f({musicGlassArtwork: {newValue: true}}, 'local'));
+  assert.equal(jacket.value, 'still');
 });

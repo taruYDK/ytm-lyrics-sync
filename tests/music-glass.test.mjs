@@ -51,13 +51,14 @@ test('Artwork activation is blocked only while theme is enabled; controls remain
  handlers.click({...event,composedPath:()=>[{matches:()=>false}]});assert.equal(stopped,2);
  changed({musicGlassEnabled:{newValue:false}},'local');handlers.click(event);assert.equal(stopped,2);
 });
-test('Inline theme intensity saves on change and reset touches only theme keys',()=>{
- const nodes={};for(const id of ['musicGlassIntensity','musicGlassIntensityValue','musicGlassReset','musicGlassQuickStatus','musicGlassQuickToggle','musicGlassArtworkToggle','musicGlassDislikeToggle','musicGlassScrollbarToggle'])nodes[id]={dataset:{},addEventListener(name,fn){this[name]=fn;}};
+test('theme reset writes only theme keys and shows the defaults',()=>{
+ const nodes={};for(const id of ['musicGlassReset','musicGlassQuickStatus','musicGlassQuickToggle','musicGlassScrollbarToggle'])nodes[id]={dataset:{},addEventListener(name,fn){this[name]=fn;}};
  const writes=[];let fail=false;const runtime={};
  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass-popup-details.js',import.meta.url),'utf8'),{document:{getElementById:id=>nodes[id]},chrome:{runtime,storage:{local:{get:(d,cb)=>cb(d),set:(d,cb)=>{writes.push(d);runtime.lastError=fail?{}:undefined;cb();runtime.lastError=undefined;}},onChanged:{addListener(){}}}}});
- const range=nodes.musicGlassIntensity;range.value='40';range.input();assert.equal(writes.length,0);range.change();assert.equal(writes[0].musicGlassIntensity,40);
- fail=true;range.value='90';range.change();assert.equal(range.value,40);
- fail=false;nodes.musicGlassReset.click();assert.ok(Object.keys(writes.at(-1)).every(k=>k.startsWith('musicGlass')));assert.equal(nodes.musicGlassQuickToggle.checked,true);assert.equal(range.value,65);
+ nodes.musicGlassScrollbarToggle.checked=true;nodes.musicGlassReset.click();
+ assert.ok(Object.keys(writes.at(-1)).every(k=>k.startsWith('musicGlass')));assert.equal(writes.at(-1).musicGlassIntensity,65);
+ assert.equal(nodes.musicGlassQuickToggle.checked,true);assert.equal(nodes.musicGlassScrollbarToggle.checked,false);
+ fail=true;nodes.musicGlassReset.click();assert.match(nodes.musicGlassQuickStatus.textContent,/リセットできません/);
 });
 test('Scrollbar setting saves and applies independently of the theme',()=>{
  const handlers={};const nodes={};let changed;
@@ -68,8 +69,6 @@ test('Scrollbar setting saves and applies independently of the theme',()=>{
  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass-quick.js',import.meta.url),'utf8'),{document:{getElementById:id=>nodes[id]},chrome});
  nodes.musicGlassScrollbarToggle.checked=true;nodes.musicGlassScrollbarToggle.change();assert.equal(handlers['music-glass-hide-scrollbar'],true);assert.equal(handlers['music-glass'],false);
  nodes.musicGlassScrollbarToggle.checked=false;nodes.musicGlassScrollbarToggle.change();assert.equal(handlers['music-glass-hide-scrollbar'],false);
- nodes.musicGlassDislikeToggle.checked=true;nodes.musicGlassDislikeToggle.change();assert.equal(handlers['music-glass-hide-dislike'],true);assert.equal(handlers['music-glass'],false);
- nodes.musicGlassDislikeToggle.checked=false;nodes.musicGlassDislikeToggle.change();assert.equal(handlers['music-glass-hide-dislike'],false);
 });
 test('Expanded controls follow rendered visibility rather than stale ARIA',()=>{
  const classes={};let observe;const style={display:'block',visibility:'visible',opacity:'1'};
@@ -104,9 +103,9 @@ test('master switch restores saved theme preferences and respects individual the
  const chrome={storage:{sync:{get:(d,f)=>f({enabled:false})},local:{get:(d,f)=>f({...d,musicGlassHideScrollbar:true,musicGlassHideDislike:true}),set(){writes++;}},onChanged:{addListener:f=>changed=f}}};
  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js',import.meta.url),'utf8'),{document:doc,chrome,setInterval(){},setTimeout(){},URL});
  assert.equal(classes['music-glass'],false);assert.equal(classes['music-glass-hide-scrollbar'],false);assert.equal(classes['music-glass-hide-dislike'],false);
- changed({enabled:{newValue:true}},'sync');assert.equal(classes['music-glass'],true);assert.equal(classes['music-glass-hide-scrollbar'],true);assert.equal(classes['music-glass-hide-dislike'],true);
+ changed({enabled:{newValue:true}},'sync');assert.equal(classes['music-glass'],true);assert.equal(classes['music-glass-hide-scrollbar'],true);assert.equal(classes['music-glass-hide-dislike'],false);
  changed({enabled:{newValue:false}},'sync');assert.equal(classes['music-glass'],false);assert.ok(removed>0);
- changed({musicGlassEnabled:{newValue:false}},'local');changed({enabled:{newValue:true}},'sync');assert.equal(classes['music-glass'],false);assert.equal(classes['music-glass-hide-dislike'],true);assert.equal(writes,0);
+ changed({musicGlassEnabled:{newValue:false}},'local');changed({enabled:{newValue:true}},'sync');assert.equal(classes['music-glass'],false);assert.equal(classes['music-glass-hide-dislike'],false);assert.equal(writes,0);
 });
 
 test('artwork requests CORS and retries without it; old accent clears on disable',()=>{

@@ -230,7 +230,7 @@ function readingTokensToRomaji(tokens) {
     trackingPosition: 30,
     manualScrollReturnMs: 3500,
     trackingEnabled: true, // 歌詞ハイライト + 中央自動スクロール
-    wordTrackingStyle: "smooth", // 単語ハイライト: smooth | silky
+    wordTrackingStyle: "silky", // 単語ハイライト（いつも silky。設定は削除）
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
@@ -757,7 +757,6 @@ function perfProbeFramesText() {
           trackingPosition: 30,
           manualScrollReturnMs: 3500,
           trackingEnabled: true,
-          wordTrackingStyle: "smooth",
           wordGlow: true,
           prefetchNextLyrics: true,
           focusFade: true,
@@ -777,9 +776,8 @@ function perfProbeFramesText() {
           STATE.trackingEnabled = true;
           if (data.trackingEnabled === false) chrome.storage.sync.remove('trackingEnabled', () => void chrome.runtime.lastError);
           STATE.autoLyricsOnIdle = data.autoLyricsOnIdle !== false;
-          STATE.wordTrackingStyle = ["smooth", "silky"].includes(String(data.wordTrackingStyle))
-            ? String(data.wordTrackingStyle)
-            : "smooth";
+          // The word fill is always the soft-edged one (ぬるぬる); its setting was removed.
+          STATE.wordTrackingStyle = "silky";
           STATE.focusFade = data.focusFade !== false;
           STATE.wordGlow = data.wordGlow !== false;
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
@@ -878,14 +876,6 @@ function perfProbeFramesText() {
           scheduleTrackingRealignment();
         }
 
-        if (changes.wordTrackingStyle) {
-          const next = String(changes.wordTrackingStyle.newValue || "smooth");
-          STATE.wordTrackingStyle = ["smooth", "silky"].includes(next) ? next : "smooth";
-          STATE.currentWordIndex = -1;
-          applySettings();
-          const media = getVideoElement();
-          if (media && STATE.hasSync && STATE.trackingEnabled) updateHighlight(getAuthoritativePlaybackTime(media) || 0, true);
-        }
 
         if (changes.wordGlow) {
           STATE.wordGlow = changes.wordGlow.newValue !== false;

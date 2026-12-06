@@ -2,7 +2,6 @@ const enabledToggle = document.getElementById("enabledToggle");
 const fontSizeSelect = document.getElementById("fontSizeSelect");
 const focusFadeToggle = document.getElementById("focusFadeToggle");
 const autoLyricsOnIdleToggle = document.getElementById("autoLyricsOnIdleToggle");
-const wordTrackingStyleSelect = document.getElementById("wordTrackingStyleSelect");
 const wordGlowToggle = document.getElementById("wordGlowToggle");
 const prefetchNextLyricsToggle = document.getElementById("prefetchNextLyricsToggle");
 const trackingPosition = document.getElementById("trackingPosition");
@@ -216,7 +215,6 @@ chrome.storage.sync.get(
     manualScrollReturnMs: 3500,
     pauseFadeMs: 300,
     autoLyricsOnIdle: true,
-    wordTrackingStyle: "smooth",
     wordGlow: true,
     prefetchNextLyrics: true,
     providerOrder: DEFAULT_PROVIDER_ORDER,
@@ -238,11 +236,6 @@ chrome.storage.sync.get(
 
     selectRestoredValue(fontSizeSelect, data.fontSize, 32, 10, 100, value => `${value}px`);
 
-    const wordAllowed = ["smooth", "silky"];
-    wordTrackingStyleSelect.value = wordAllowed.includes(String(data.wordTrackingStyle))
-      ? String(data.wordTrackingStyle)
-      : "smooth";
-
     currentProviderOrder = normalizeOrder(data.providerOrder);
     currentProviderEnabled = normalizeEnabled(data.providerEnabled);
     renderProviderList();
@@ -254,7 +247,6 @@ enabledToggle.addEventListener("change", () => chrome.storage.sync.set({ enabled
 fontSizeSelect.addEventListener("change", () => chrome.storage.sync.set({ fontSize: Number(fontSizeSelect.value), uiVersion: 9 }));
 focusFadeToggle.addEventListener("change", () => chrome.storage.sync.set({ focusFade: focusFadeToggle.checked }));
 autoLyricsOnIdleToggle.addEventListener("change", () => chrome.storage.sync.set({ autoLyricsOnIdle: autoLyricsOnIdleToggle.checked }));
-wordTrackingStyleSelect.addEventListener("change", () => chrome.storage.sync.set({ wordTrackingStyle: wordTrackingStyleSelect.value }));
 wordGlowToggle.addEventListener("change", () => chrome.storage.sync.set({ wordGlow: wordGlowToggle.checked }));
 prefetchNextLyricsToggle.addEventListener("change", () => chrome.storage.sync.set({ prefetchNextLyrics: prefetchNextLyricsToggle.checked }));
 pauseFadeMs?.addEventListener("change", () => chrome.storage.sync.set({ pauseFadeMs: Number(pauseFadeMs.value) }));

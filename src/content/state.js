@@ -6,7 +6,7 @@
     trackingPosition: 30,
     manualScrollReturnMs: 3500,
     trackingEnabled: true, // 歌詞ハイライト + 中央自動スクロール
-    wordTrackingStyle: "smooth", // 単語ハイライト: smooth | silky
+    wordTrackingStyle: "silky", // 単語ハイライト（いつも silky。設定は削除）
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）

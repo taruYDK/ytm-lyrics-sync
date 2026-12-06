@@ -27,8 +27,35 @@
     });
   }
   bind('appleShellToggle', 'appleShellEnabled');
-  bind('appleAmbientToggle', 'appleAmbientEnabled');
   bind('appleSideAutohideToggle', 'appleSideAutohide');
   bind('appleAlbumButtonsToggle', 'appleAlbumButtons');
   bind('ytmCommentsToggle', 'hideYtmComments', true);
+
+  // ジャケット背景: one choice over two saved settings. 動く = moving background (Mac-style screen),
+  // 止まった = the still artwork behind the page, 使わない = no artwork.
+  const jacket = document.getElementById('jacketBackground');
+  if (jacket) {
+    const current = {appleAmbientEnabled: true, musicGlassArtwork: true};
+    const choice = () => current.musicGlassArtwork === false ? 'off' : current.appleAmbientEnabled === false ? 'still' : 'move';
+    const values = {move: {appleAmbientEnabled: true, musicGlassArtwork: true}, still: {appleAmbientEnabled: false, musicGlassArtwork: true}, off: {appleAmbientEnabled: false, musicGlassArtwork: false}};
+    chrome.storage.local.get({...current}, data => {
+      if (chrome.runtime.lastError) { say('設定を読み込めませんでした。開き直してください。'); return; }
+      Object.assign(current, data); jacket.value = choice(); jacket.disabled = false;
+    });
+    jacket.addEventListener('change', () => {
+      const next = values[jacket.value] || values.move, before = choice();
+      jacket.disabled = true; say('');
+      // The artwork is used again only as its own setting (lightweight mode is not left on).
+      chrome.storage.local.set(next.musicGlassArtwork ? {...next, musicGlassLightweight: false} : next, () => {
+        jacket.disabled = false;
+        if (chrome.runtime.lastError) { jacket.value = before; say('保存できませんでした。もう一度お試しください。'); return; }
+        Object.assign(current, next);
+      });
+    });
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local') return;
+      for (const key of Object.keys(current)) if (changes[key]) current[key] = changes[key].newValue !== false;
+      jacket.value = choice();
+    });
+  }
 })();
