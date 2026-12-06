@@ -801,10 +801,29 @@
     // The pages behind are not drawn while it is open (content-visibility, apple-shell.css). Bring
     // them back first, while the page still covers them, and close two frames later: drawing a big
     // home page in the first frame of the closing motion made it stutter.
+    // The first closes were still heavy: the page behind had to be laid out again and its pictures
+    // decoded in the middle of the motion (nothing of it was ready yet). So that work is done first,
+    // while the Now Playing page still covers it: its layout at once, and the pictures in view decoded
+    // (at most a short wait), and only then does the page start to close.
     markPageMoving();
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (playerPageOpen()) press(barButton('.toggle-player-page-button')) || playerBar()?.click();
-    }));
+    requestAnimationFrame(() => {
+      const behind = layoutEl()?.querySelector(':scope > #content, :scope > [slot="content"]');
+      let pictures = [];
+      try {
+        void behind?.offsetHeight;
+        pictures = [...(behind?.querySelectorAll('img') || [])].filter(img => {
+          if (!(img.currentSrc || img.src) || img.complete === false) return false;
+          const r = img.getBoundingClientRect();
+          return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+        }).slice(0, 48);
+      } catch (_) {}
+      const ready = Promise.allSettled(pictures.map(img => img.decode?.()));
+      Promise.race([ready, new Promise(resolve => setTimeout(resolve, 200))]).then(() => requestAnimationFrame(() => {
+        // The motion's light styles last from here (the wait above came out of their 0.7 s).
+        markPageMoving();
+        if (playerPageOpen()) press(barButton('.toggle-player-page-button')) || playerBar()?.click();
+      }));
+    });
     return true;
   }
   // Opening and closing in other ways (YouTube Music's own buttons, Esc): mark the motion at once,
