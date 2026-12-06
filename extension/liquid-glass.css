@@ -795,3 +795,10 @@ html.music-glass.ytmls-external-lyrics-open ytmusic-player-page tp-yt-paper-tab.
 #ytmls-more .ytmls-menu-footer .ytmls-diagnostic-details > summary { min-height: 34px; font-size: 13px !important; color: rgb(var(--lg-ink) / .7) !important; }
 html.ytmls-lyrics-motion-lightweight #ytmls-more .ytmls-menu-switch,
 html.ytmls-lyrics-motion-lightweight #ytmls-more .ytmls-menu-switch::after { transition: none !important; }
+
+/* Song mode: the video player behind the artwork still draws its square dark gradients (and its
+   controls' backing) at the bottom/top, which showed in the artwork's rounded bottom corners as
+   dark patches. Nothing of the player is meant to show in song mode, so they are not drawn. */
+html.music-glass ytmusic-player-page ytmusic-player:not([video-mode]) :is(.ytp-gradient-bottom, .ytp-gradient-top, .ytp-chrome-bottom, .ytp-chrome-top, .ytp-cards-teaser, .ytp-pause-overlay) {
+  display: none !important;
+}
