@@ -233,8 +233,18 @@
   function shuffleQueueItems() {
     const items = typeof queueItems === 'function' ? queueItems() : [];
     const seenBoxes = new Set();
+    // Hidden inside its own wrapper (the other version's row: hidden itself or in a hidden part of
+    // the wrapper). Whether the whole list is hidden (another tab shown) does not count.
+    const hiddenInWrapper = item => {
+      const wrapper = item.closest('ytmusic-playlist-panel-video-wrapper-renderer');
+      for (let el = item; el && el !== wrapper?.parentElement; el = el.parentElement) {
+        if (el.hidden || el.hasAttribute('hidden') || getComputedStyle(el).display === 'none') return true;
+        if (!wrapper) break;
+      }
+      return false;
+    };
     return items.filter(item => {
-      if (item.hidden || getComputedStyle(item).display === 'none') return false;
+      if (hiddenInWrapper(item)) return false;
       const box = shuffleRowBox(item);
       if (seenBoxes.has(box)) return false;
       seenBoxes.add(box);
@@ -299,9 +309,13 @@
     const next = nextShuffleItem();
     if (!next) return false;
     shuffleJustPlayed.push({id: shuffleOrder.shift(), until: performance.now() + 4000});
-    shuffleJumpedFor = lastSnapshot.videoId;
+    const songBefore = lastSnapshot.videoId;
+    shuffleJumpedFor = songBefore;
     playQueueItem(next.item);
     setTimeout(showShuffleOrder, 600);
+    // The row's press did not take (the same song 3 s later): YouTube Music's own next instead, so
+    // 次へ always moves on.
+    setTimeout(() => { if (lastSnapshot.videoId === songBefore && shuffleMode) press(barButton('.next-button')); }, 3000);
     return true;
   }
   // "Title — artist" of the song that comes next with shuffle on ('' when off).

@@ -588,3 +588,9 @@ test('shuffle moves a song with a video version as one (its wrapper), and counts
   assert.match(c, /function shuffleQueueItems\(\)/);
   assert.match(c, /globalThis\.ytmlsShuffleDiagnostics = /);
 });
+
+test('shuffle next presses the visible version row, and falls back to YouTube Music next when nothing moved', () => {
+  const c = read('src/apple-shell/controls.js');
+  assert.match(c, /const hiddenInWrapper = item => \{/);
+  assert.match(c, /if \(lastSnapshot\.videoId === songBefore && shuffleMode\) press\(barButton\('\.next-button'\)\);/);
+});
