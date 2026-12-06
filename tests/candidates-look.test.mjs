@@ -32,3 +32,8 @@ test('Better Lyrics old door: after a 401/403 it is not asked again for 6 hours'
   assert.match(js, /if \(!trackKeyWanted\(trackKey\) \|\| Date\.now\(\) < betterLyricsLegacyBlockedUntil\) return null;/);
   assert.match(js, /if \(res\.status === 401 \|\| res\.status === 403\) \{ betterLyricsLegacyBlockedUntil = Date\.now\(\) \+ 6 \* 3600 \* 1000; return null; \}/);
 });
+
+test('今の歌詞に戻る: the glass pill style never keeps it shown once hidden', () => {
+  const css = fs.readFileSync(new URL('../extension/liquid-glass.css', import.meta.url), 'utf8');
+  assert.match(css, /#ytmls-helpful > button\.ytmls-tool-button\[hidden\] \{ display: none !important; \}/);
+});
