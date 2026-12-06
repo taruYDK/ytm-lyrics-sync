@@ -313,9 +313,9 @@
     shuffleJumpedFor = songBefore;
     playQueueItem(next.item);
     setTimeout(showShuffleOrder, 600);
-    // The row's press did not take (the same song 3 s later): YouTube Music's own next instead, so
+    // The row's press did not take (the same song 4.5 s later): YouTube Music's own next instead, so
     // 次へ always moves on.
-    setTimeout(() => { if (lastSnapshot.videoId === songBefore && shuffleMode) press(barButton('.next-button')); }, 3000);
+    setTimeout(() => { if (lastSnapshot.videoId === songBefore && shuffleMode) press(barButton('.next-button')); }, 4500);
     return true;
   }
   // "Title — artist" of the song that comes next with shuffle on ('' when off).

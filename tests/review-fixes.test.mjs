@@ -164,7 +164,7 @@ test('Mac-like screen: a tap is sent only if nothing changed for 1.5 seconds', (
   const src = read('src/apple-shell/setup.js');
   assert.match(src, /function tapIfUnchanged\(el, changed\)/);
   assert.match(src, /if \(waited < 1500\)/);
-  assert.match(read('src/apple-shell/queue.js'), /tapIfUnchanged\(item, \(\) => trackState\(\) !== before\)/);
+  assert.match(read('src/apple-shell/queue.js'), /item\.dispatchEvent\(new CustomEvent\('tap', \{bubbles: true, cancelable: true, composed: true\}\)\);[\s\S]*?if \(trackState\(\) !== before\) return;/);
 });
 
 test('translation through the bridge: a quick check first, 3 minutes at most to prepare', () => {

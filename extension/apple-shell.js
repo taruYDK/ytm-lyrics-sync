@@ -584,9 +584,9 @@
     shuffleJumpedFor = songBefore;
     playQueueItem(next.item);
     setTimeout(showShuffleOrder, 600);
-    // The row's press did not take (the same song 3 s later): YouTube Music's own next instead, so
+    // The row's press did not take (the same song 4.5 s later): YouTube Music's own next instead, so
     // 次へ always moves on.
-    setTimeout(() => { if (lastSnapshot.videoId === songBefore && shuffleMode) press(barButton('.next-button')); }, 3000);
+    setTimeout(() => { if (lastSnapshot.videoId === songBefore && shuffleMode) press(barButton('.next-button')); }, 4500);
     return true;
   }
   // "Title — artist" of the song that comes next with shuffle on ('' when off).
@@ -1302,11 +1302,17 @@
       current: false,
     };
   }
+  // A queue row plays on its own "tap" (YouTube Music's Polymer rows answer to that, not to a plain
+  // click from a script): sent at once. Only if the song has not changed 1.2 s later, a click.
+  // (It was the other way round: the click did nothing, and the song changed only with the tap 1.5 s
+  // later, so a first press of 次へ seemed to do nothing.)
   function playQueueItem(item) {
     const before = trackState();
-    const target = item.querySelector('.song-info, .left-items, .song-title') || item;
-    target.click();
-    tapIfUnchanged(item, () => trackState() !== before);
+    try { item.dispatchEvent(new CustomEvent('tap', {bubbles: true, cancelable: true, composed: true})); } catch (_) {}
+    setTimeout(() => {
+      if (trackState() !== before) return;
+      (item.querySelector('.song-info, .left-items, .song-title') || item).click();
+    }, 1200);
   }
   // 次に再生 (the playing song and what follows) or 履歴 (the songs before it, latest at the bottom).
   let queueView = 'next';
