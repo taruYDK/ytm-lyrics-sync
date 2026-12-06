@@ -1269,9 +1269,11 @@ html.ytmls-am ytmusic-app-layout[player-page-open]:not([player-fullscreened]) :i
 }
 /* Once it is open and still, the pages behind are not drawn at all (content-visibility): an album
    or home page there has thousands of parts whose styles and layout the browser otherwise kept
-   working out while the song played and the lyrics scrolled. Back the moment it starts to close. */
-html.ytmls-am.ytmls-am-page-open:not(.ytmls-am-page-moving) ytmusic-app-layout[player-page-open]:not([player-fullscreened]) > :is(#content, [slot="content"]):not(ytmusic-player-page):not(:has(ytmusic-player-page)),
-html.ytmls-am.ytmls-am-page-open:not(.ytmls-am-page-moving) ytmusic-app-layout[player-page-open]:not([player-fullscreened]) :is(ytmusic-browse-response, ytmusic-search-page):not(ytmusic-player-page *):not(:has(ytmusic-player-page)) {
+   working out while the song played and the lyrics scrolled. Back the moment it starts to close.
+   .ytmls-am-prewarm: let out for a moment once, while still invisible, so it is laid out and its
+   pictures decoded before the first close (apple-shell.js, prewarmBehind). */
+html.ytmls-am.ytmls-am-page-open:not(.ytmls-am-page-moving):not(.ytmls-am-prewarm) ytmusic-app-layout[player-page-open]:not([player-fullscreened]) > :is(#content, [slot="content"]):not(ytmusic-player-page):not(:has(ytmusic-player-page)),
+html.ytmls-am.ytmls-am-page-open:not(.ytmls-am-page-moving):not(.ytmls-am-prewarm) ytmusic-app-layout[player-page-open]:not([player-fullscreened]) :is(ytmusic-browse-response, ytmusic-search-page):not(ytmusic-player-page *):not(:has(ytmusic-player-page)) {
   content-visibility: hidden;
 }
 

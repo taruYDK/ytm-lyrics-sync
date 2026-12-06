@@ -1766,6 +1766,57 @@
    const started = globalThis.ytmlsPerfOn ? performance.now() : 0;
    try { return refreshMeasured(...args); } finally { if (started) globalThis.ytmlsPerfAdd?.('Mac screen refresh (700ms)', performance.now() - started); }
   }
+  // ---------- getting the page behind ready while the Now Playing page is open ----------
+  // After a reload with the Now Playing page open, the page behind (home, an album …) had never been
+  // drawn, so the first close did all of its layout and picture decoding in the middle of the motion
+  // (later closes were light: the browser keeps that work while the page is hidden by
+  // content-visibility). So once things are quiet, it is done once in advance: the page behind is let
+  // out of content-visibility for a moment (it stays invisible: visibility hidden), laid out, and the
+  // pictures in view are decoded. Again whenever a different page comes to be behind.
+  let prewarmedBehind = null, prewarmTimer = 0, prewarming = false;
+  function behindPage() {
+    return layoutEl()?.querySelector(':scope > #content, :scope > [slot="content"]') || null;
+  }
+  function behindKey(behind) {
+    return behind?.querySelector('ytmusic-browse-response, ytmusic-search-page') || behind?.firstElementChild || null;
+  }
+  function schedulePrewarm() {
+    if (prewarming || prewarmTimer || !root.classList.contains('ytmls-am-page-open')) return;
+    const behind = behindPage(), key = behindKey(behind);
+    if (!behind || !key || key === prewarmedBehind) return;
+    prewarmTimer = setTimeout(() => {
+      prewarmTimer = 0;
+      const idle = globalThis.requestIdleCallback || (fn => setTimeout(fn, 1));
+      idle(prewarmBehind, {timeout: 4000});
+    }, 3000);
+  }
+  function prewarmBehind() {
+    const behind = behindPage(), key = behindKey(behind);
+    // Only while it is open and still, and the person is not in the middle of something on it.
+    if (!behind || !key || key === prewarmedBehind || !root.classList.contains('ytmls-am-page-open') || root.classList.contains('ytmls-am-page-moving') || document.hidden) return;
+    prewarming = true;
+    root.classList.add('ytmls-am-prewarm');
+    requestAnimationFrame(() => {
+      let pictures = [];
+      try {
+        void behind.offsetHeight;
+        pictures = [...behind.querySelectorAll('img')].filter(img => {
+          if (!(img.currentSrc || img.src) || img.complete === false) return false;
+          const r = img.getBoundingClientRect();
+          return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+        }).slice(0, 60);
+      } catch (_) {}
+      Promise.race([Promise.allSettled(pictures.map(img => img.decode?.())), new Promise(resolve => setTimeout(resolve, 1500))]).then(() => {
+        // One painted frame with it laid out, then back out of the way.
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          root.classList.remove('ytmls-am-prewarm');
+          prewarmedBehind = key;
+          prewarming = false;
+        }));
+      });
+    });
+  }
+
   function refreshMeasured() {
     if (!active()) {
       root.classList.remove('ytmls-am', 'ytmls-am-ambient-on', 'ytmls-am-compact', 'ytmls-am-no-side', 'ytmls-am-autohide', 'ytmls-am-side-peek');
@@ -1788,6 +1839,7 @@
       if (now - sideGoneSince < 700) { layout.side = lastSide; setTimeout(queueRefresh, 120); }
     } else sideGoneSince = 0;
     lastSide = layout.side;
+    schedulePrewarm();
     build();
     // The sidebar is shown only over the page now, so YouTube Music's own side menu is kept narrow:
     // its column is then a small margin instead of a wide empty strip on the left of every page.
