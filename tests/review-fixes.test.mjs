@@ -549,7 +549,7 @@ test('review round 4: shuffle and the other new findings stay fixed', () => {
   const c = read('src/apple-shell/controls.js');
   assert.match(c, /if \(!extensionEnabled\) \{ if \(root\.classList\.contains\('ytmls-shuffle-on'\)\) clearShuffleOrder\(\); \}/);
   assert.match(read('src/apple-shell/page-layout.js'), /if \(!extensionEnabled\) \{ try \{ clearShuffleOrder\(\); \} catch \(_\) \{\} \}/);
-  assert.match(c, /shuffleJustPlayed\.push\(\{id: shuffleOrder\.shift\(\), until: performance\.now\(\) \+ 4000\}\);/);
+  assert.match(c, /shuffleJustPlayed\.push\(\{id: shuffleOrder\[0\], until: performance\.now\(\) \+ 4000\}\);/);
   assert.match(c, /if \(id && id !== lastSongId\) shuffleJumpedFor = '';/);
   assert.match(c, /function shuffleCurrentIndex\(items\)/);
   assert.match(c, /if \(!chrome\.runtime\?\.lastError && !shuffleToggledHere\)/);
@@ -568,10 +568,12 @@ test('review round 4: shuffle and the other new findings stay fixed', () => {
   assert.match(read('extension/player-bridge.js'), /if \(bridgeTranslators\.get\(source\) === made\) bridgeTranslators\.delete\(source\);/);
 });
 
-test('shuffle takes every song but the one playing (also those above it); played ones go on top', () => {
+test('shuffle: the song playing on top, all others shuffled under it; the list then stays as it is', () => {
   const c = read('src/apple-shell/controls.js');
-  assert.match(c, /let after = new Set\(ids\.filter\(\(id, index\) => index !== current && !just\.has\(id\) && !played\.has\(id\)\)\);/);
-  assert.match(c, /const order = index === current \? '0' : String\(playedPlace\.get\(ids\[index\]\) \?\? place\.get\(ids\[index\]\) \?\? items\.length \+ 1\);/);
+  assert.match(c, /shuffleList = \[\.\.\.\(currentId \? \[currentId\] : \[\]\), \.\.\.shuffled\(ids\.filter\(id => id !== currentId\)\)\];/);
+  assert.match(c, /const order = String\(place\.get\(ids\[index\]\) \?\? items\.length \+ 1\);/);
+  assert.doesNotMatch(c, /index === current \? '0'/);
+  assert.match(c, /shuffleOrder = shuffleList\.slice\(at \+ 1\);/);
 });
 
 test('review round 5: the narrow leftovers are closed', () => {
@@ -616,9 +618,9 @@ test('repeat is pressed once: the player bar mode counts as a change, so オフ 
   assert.match(c, /pressChanging\(el, button => `\$\{repeatMode\(\)\}\|\$\{stateOf\(button\)\}`\);/);
 });
 
-test('shuffle with リピート：すべて starts a new shuffled round when every song has played', () => {
+test('shuffle with リピート：すべて goes on from the top of the shuffled list after its last song', () => {
   const c = read('src/apple-shell/controls.js');
-  assert.match(c, /if \(!after\.size && ids\.length > 1 && repeatMode\(\) === 'all'\) \{/);
+  assert.match(c, /if \(repeatMode\(\) === 'all'\) shuffleOrder = shuffleOrder\.concat\(at > 0 \? shuffleList\.slice\(0, at\) : \[\]\);/);
   assert.match(c, /repeat=\$\{repeatMode\(\)\}/);
 });
 
@@ -626,6 +628,4 @@ test('リピート：すべて starts the second time round from the first song 
   const c = read('src/apple-shell/controls.js');
   assert.match(c, /const repeatAll = !shuffleMode && repeatMode\(\) === 'all';/);
   assert.match(c, /if \(items\.length < 2 \|\| current !== items\.length - 1\) return;\n\s+shuffleJumpedFor = lastSnapshot\.videoId;\n\s+playQueueItem\(items\[0\]\);/);
-  assert.match(c, /shuffleRoundEndedOn = currentId;/);
-  assert.match(c, /shuffleLastCurrent !== shuffleRoundEndedOn/);
 });

@@ -454,9 +454,10 @@
   // The song just started by shuffle, for a few seconds: YouTube Music may not have marked it as
   // playing yet, and it must not be put back into the order as "still to come".
   let shuffleJustPlayed = []; // [{id, until}]
-  let shufflePlayed = [];     // songs played since shuffle was turned on (in order)
-  let shuffleLastCurrent = '';
-  let shuffleRoundEndedOn = ''; // the song playing when a new shuffled round began (not "played" in it)
+  let shufflePlayed = [];     // the songs above the playing one in the shuffled list
+  // The shuffled list as shown (song ids, top to bottom). It stays as it is while songs play: a song
+  // pressed in the list plays where it is (nothing moves to the top), and the songs under it follow.
+  let shuffleList = [];
   function clearShuffleOrder() {
     root.classList.remove('ytmls-shuffle-on');
     for (const box of document.querySelectorAll('.ytmls-shuffle-row, .ytmls-shuffle-other')) { box.style.removeProperty('order'); box.classList.remove('ytmls-shuffle-row', 'ytmls-shuffle-other'); }
@@ -464,8 +465,8 @@
   }
   try {
     // (Pressed before the saved value arrived: the press wins.)
-    chrome.storage.local.get({[SHUFFLE_MODE_KEY]: false}, data => { if (!chrome.runtime?.lastError && !shuffleToggledHere) { shuffleMode = data?.[SHUFFLE_MODE_KEY] === true; shuffleOrder = []; shufflePlayed = []; showShuffleOrder(); syncShuffleRepeat(); } });
-    chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes[SHUFFLE_MODE_KEY]) { shuffleMode = changes[SHUFFLE_MODE_KEY].newValue === true; shuffleOrder = []; shufflePlayed = []; showShuffleOrder(); syncShuffleRepeat(); } });
+    chrome.storage.local.get({[SHUFFLE_MODE_KEY]: false}, data => { if (!chrome.runtime?.lastError && !shuffleToggledHere) { shuffleMode = data?.[SHUFFLE_MODE_KEY] === true; shuffleOrder = []; shufflePlayed = []; shuffleList = []; showShuffleOrder(); syncShuffleRepeat(); } });
+    chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes[SHUFFLE_MODE_KEY]) { shuffleMode = changes[SHUFFLE_MODE_KEY].newValue === true; shuffleOrder = []; shufflePlayed = []; shuffleList = []; showShuffleOrder(); syncShuffleRepeat(); } });
   } catch (_) {}
   const queueSongId = (item, index) => { const info = queueItemInfo(item, index); return `${info.title}\n${info.byline}`; };
   // The playing row: the one marked selected whose title is the song playing (YouTube Music can
@@ -538,38 +539,34 @@
     for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
     return out;
   }
-  // The order kept up to date with the queue: the song playing leaves it, songs gone from the queue
-  // leave it, songs added to the queue join it at random places.
+  // The shuffled list kept up to date with the queue: songs gone from the queue leave it, songs added
+  // join it at random places under the playing one. The songs to come are the ones under the playing
+  // song; with リピート：すべて the list then starts again from the top.
   function updateShuffleOrder(items) {
     // The same song twice in the queue: told apart by which time it appears (#2, #3 …).
     const seen = new Map();
     const ids = items.map((item, index) => { const id = queueSongId(item, index); const n = (seen.get(id) || 0) + 1; seen.set(id, n); return n > 1 ? `${id}\n#${n}` : id; });
     const current = shuffleCurrentIndex(items);
     const currentId = current >= 0 ? ids[current] : '';
-    shuffleJustPlayed = shuffleJustPlayed.filter(entry => performance.now() < entry.until);
-    const just = new Set(shuffleJustPlayed.map(entry => entry.id));
-    // The song that was playing before this one: played in this shuffle (it stays out of the order).
-    if (currentId && shuffleLastCurrent && shuffleLastCurrent !== currentId && shuffleLastCurrent !== shuffleRoundEndedOn && !shufflePlayed.includes(shuffleLastCurrent)) shufflePlayed.push(shuffleLastCurrent);
-    if (currentId && currentId !== shuffleRoundEndedOn) shuffleRoundEndedOn = '';
-    if (currentId) shuffleLastCurrent = currentId;
-    const played = new Set(shufflePlayed);
-    // Every song but the one playing (also those above it in YouTube Music's list), not yet played
-    // in this shuffle.
-    let after = new Set(ids.filter((id, index) => index !== current && !just.has(id) && !played.has(id)));
-    // Every song played and リピート：すべて: a new round, shuffled again (all songs but the one playing).
-    if (!after.size && ids.length > 1 && repeatMode() === 'all') {
-      shufflePlayed = [];
-      shuffleJustPlayed = [];
-      // The last song of the round is not counted as played in the next one: the new round starts on
-      // top of the list (and that song comes again later in it).
-      shuffleRoundEndedOn = currentId;
-      after = new Set(ids.filter((id, index) => index !== current));
+    const present = new Set(ids);
+    if (!shuffleList.length) {
+      // Turned on: the song playing on top, all the others (also those above it) shuffled under it.
+      shuffleList = [...(currentId ? [currentId] : []), ...shuffled(ids.filter(id => id !== currentId))];
+    } else {
+      shuffleList = shuffleList.filter(id => present.has(id));
+      const known = new Set(shuffleList);
+      const from = Math.max(0, shuffleList.indexOf(currentId) + 1);
+      for (const id of shuffled(ids.filter(id => !known.has(id)))) {
+        shuffleList.splice(from + Math.floor(Math.random() * (shuffleList.length - from + 1)), 0, id);
+      }
     }
-    shuffleOrder = shuffleOrder.filter(id => id !== currentId && after.has(id));
-    const known = new Set(shuffleOrder);
-    for (const id of shuffled([...after].filter(id => !known.has(id) && id !== currentId))) {
-      shuffleOrder.splice(Math.floor(Math.random() * (shuffleOrder.length + 1)), 0, id);
-    }
+    // The song just started by 次へ, for a few seconds: YouTube Music may not mark it as playing yet.
+    shuffleJustPlayed = shuffleJustPlayed.filter(entry => performance.now() < entry.until && present.has(entry.id) && entry.id !== currentId);
+    const anchorId = shuffleJustPlayed.length ? shuffleJustPlayed[shuffleJustPlayed.length - 1].id : currentId;
+    const at = shuffleList.indexOf(anchorId);
+    shufflePlayed = at > 0 ? shuffleList.slice(0, at) : [];
+    shuffleOrder = shuffleList.slice(at + 1);
+    if (repeatMode() === 'all') shuffleOrder = shuffleOrder.concat(at > 0 ? shuffleList.slice(0, at) : []);
     return {ids, current};
   }
   function showShuffleOrder() {
@@ -578,12 +575,10 @@
     root.classList.toggle('ytmls-shuffle-on', shuffleMode && items.length > 1);
     if (!shuffleMode) { clearShuffleOrder(); return; }
     const {ids, current} = updateShuffleOrder(items);
-    // On top the songs played in this shuffle (in the order they played), then the one playing, then
-    // the shuffled order of all the others.
-    const place = new Map(shuffleOrder.map((id, index) => [id, index + 1]));
-    const playedPlace = new Map(shufflePlayed.map((id, index) => [id, index - shufflePlayed.length - 1]));
+    // In the shuffled list's order; the playing song stays where it is in it.
+    const place = new Map(shuffleList.map((id, index) => [id, index + 1]));
     items.forEach((item, index) => {
-      const order = index === current ? '0' : String(playedPlace.get(ids[index]) ?? place.get(ids[index]) ?? items.length + 1);
+      const order = String(place.get(ids[index]) ?? items.length + 1);
       const box = shuffleRowBox(item);
       if (!box.classList.contains('ytmls-shuffle-row')) box.classList.add('ytmls-shuffle-row');
       if (box.parentElement && !box.parentElement.classList.contains('ytmls-shuffle-list')) box.parentElement.classList.add('ytmls-shuffle-list');
@@ -613,7 +608,7 @@
   function playNextShuffled() {
     const next = nextShuffleItem();
     if (!next) return false;
-    shuffleJustPlayed.push({id: shuffleOrder.shift(), until: performance.now() + 4000});
+    shuffleJustPlayed.push({id: shuffleOrder[0], until: performance.now() + 4000});
     const songBefore = lastSnapshot.videoId;
     shuffleJumpedFor = songBefore;
     playQueueItem(next.item);
@@ -724,8 +719,7 @@
       shuffleMode = !shuffleMode;
       shuffleOrder = [];
       shufflePlayed = [];
-      shuffleLastCurrent = '';
-      shuffleRoundEndedOn = '';
+      shuffleList = [];
       try { chrome.storage.local.set({[SHUFFLE_MODE_KEY]: shuffleMode}); } catch (_) {}
       showShuffleOrder();
       flashButton(ui.shuffle);
