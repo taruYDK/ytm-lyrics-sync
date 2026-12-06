@@ -77,7 +77,7 @@
   display: flex; flex-direction: column; overflow: hidden !important; padding: 0 !important;
   border-radius: 26px; transform-origin: top right;
   background: linear-gradient(var(--lg-fill), var(--lg-fill)) padding-box !important;
-  box-shadow: var(--lg-specular), 0 18px 48px rgb(0 0 0 / .28), 0 2px 6px rgb(0 0 0 / .12) !important;
+  box-shadow: var(--lg-specular), 0 22px 36px -14px rgb(0 0 0 / .4), 0 2px 6px rgb(0 0 0 / .12) !important;
   text-shadow: none !important;
 }
 #ytmls-more > .ytmls-more-menu::before {
@@ -500,7 +500,9 @@ html.ytmls-lyrics-motion-lightweight :is(#ytmls-tools > .ytmls-tool-button, #ytm
   --lg-edge-glow: inset 0 0 0 1px rgb(255 255 255 / .08), inset 0 0 14px rgb(255 255 255 / .1);
 }
 #ytmls-panel #ytmls-tools-pane, #ytmls-track-offset-popover { box-shadow: var(--lg-edge-glow), var(--lg-inner), var(--lg-shadow); }
-#ytmls-more > .ytmls-more-menu { box-shadow: var(--lg-edge-glow), var(--lg-specular), 0 18px 48px rgb(0 0 0 / .28), 0 2px 6px rgb(0 0 0 / .12) !important; }
+/* The drop shadow falls mostly downward: the lyrics panel clips at 24px right of the menu, and a wide
+   blur was cut off there as a dark band with a hard edge (blur 36 − spread 14 = 22px sideways). */
+#ytmls-more > .ytmls-more-menu { box-shadow: var(--lg-edge-glow), var(--lg-specular), 0 22px 36px -14px rgb(0 0 0 / .4), 0 2px 6px rgb(0 0 0 / .12) !important; }
 
 /* Narrow windows: the player bar's re-sync and timing buttons move into this menu. They look like the
    other rows there, not like the bar's pills. */
