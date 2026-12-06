@@ -1395,8 +1395,9 @@
       ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
       ctx.restore();
     });
-    // The veil that keeps lyrics and controls readable over bright covers.
-    ctx.fillStyle = `rgb(0 0 0 / ${layer.parentElement === document.body ? .4 : .28})`;
+    // The veil that keeps lyrics and controls readable over bright covers: the same everywhere, the
+    // fullscreen lyrics' lighter one (the window's own used to be darker, .4).
+    ctx.fillStyle = 'rgb(0 0 0 / .28)';
     ctx.fillRect(0, 0, width, height);
   }
   function ambientTick(...args) {
