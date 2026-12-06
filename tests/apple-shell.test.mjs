@@ -523,3 +523,21 @@ test('Now Playing cover: never larger than the room from its top to the bottom o
   assert.match(css, /#main-panel > ytmusic-player:not\(\[video-mode\]\)[^{]*\{\s*max-width: min\(100%, var\(--ytmls-am-art-max, 100vh\)\) !important;\s*max-height: var\(--ytmls-am-art-max, none\) !important;/);
   assert.match(js, /fitKey = `[^`]*innerWidth\}x\$\{innerHeight\}/, 'recalculated when the window size changes');
 });
+
+test('progress bar tip: the lyric at the pointer, ♪ in gaps, nothing before or after the lyrics', () => {
+  const src = fs.readFileSync(new URL('../src/content/side-lyrics.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('globalThis.ytmlsLyricAt'));
+  const lines = [{time: 5, end: 9, text: 'いち'}, {time: 10, end: 12, text: 'に'}, {time: 20, text: '  さん  '}];
+  const c = vm.createContext({globalThis: {}, STATE: {enabled: true, hasSync: true, lines, displayedVideoId: 'a'},
+    getAuthoritativeVideoId: () => 'a', getAuthoritativeDuration: () => 100, getVideoElement: () => ({}),
+    timingOffsetSeconds: () => 0, editableLineText: line => line.text,
+    findCurrentLineIndex: t => { let a = -1; lines.forEach((l, i) => { if (l.time <= t) a = i; }); return a; }});
+  c.globalThis = c; vm.runInContext(body, c);
+  assert.equal(c.ytmlsLyricAt(2, 100), '');
+  assert.equal(c.ytmlsLyricAt(6, 100), 'いち');
+  assert.equal(c.ytmlsLyricAt(9.8, 100), '♪');
+  assert.equal(c.ytmlsLyricAt(21, 100), 'さん');
+  assert.equal(c.ytmlsLyricAt(60, 100), '');
+  c.timingOffsetSeconds = () => 1; assert.equal(c.ytmlsLyricAt(4.5, 100), 'いち', 'with the timing correction');
+  c.getAuthoritativeVideoId = () => 'b'; assert.equal(c.ytmlsLyricAt(6, 100), '', 'not the playing song');
+});

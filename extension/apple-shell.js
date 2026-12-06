@@ -350,16 +350,30 @@
   // progress bar). One for the page, fixed over everything: the toolbar's capsules clip what sticks
   // out of them, and the fullscreen lyrics cover the page.
   let tipEl = null, tipTimer = 0, tipOwner = null;
-  function showTip(text, x, y, hideAfter = 0, owner = null) {
+  // lyric: a second line under the time (the progress bar's tip). beside: the tip starts just right of
+  // x instead of being centred on it, so the pointer does not cover it (left of x only when there is
+  // no room on the right).
+  function showTip(text, x, y, hideAfter = 0, owner = null, {lyric = '', beside = false} = {}) {
     tipOwner = owner;
     if (!tipEl || !tipEl.isConnected) {
       tipEl = document.createElement('div');
       tipEl.className = 'ytmls-am-tip';
       tipEl.setAttribute('aria-hidden', 'true');
+      tipEl.innerHTML = '<span class="ytmls-am-tip-time"></span><span class="ytmls-am-tip-lyric"></span>';
       document.body.append(tipEl);
     }
-    if (tipEl.textContent !== text) tipEl.textContent = text;
-    const left = `${Math.round(Math.min(innerWidth - 24, Math.max(24, x)))}px`, top = `${Math.round(y)}px`;
+    const [timeEl, lyricEl] = tipEl.children;
+    if (timeEl.textContent !== text) timeEl.textContent = text;
+    if (lyricEl.textContent !== lyric) lyricEl.textContent = lyric;
+    lyricEl.hidden = !lyric;
+    tipEl.classList.toggle('has-lyric', Boolean(lyric));
+    tipEl.classList.toggle('is-beside', beside);
+    let leftPx = Math.min(innerWidth - 24, Math.max(24, x));
+    if (beside) {
+      const gap = 16, width = tipEl.offsetWidth;
+      leftPx = x + gap + width <= innerWidth - 8 ? x + gap : Math.max(8, x - gap - width);
+    }
+    const left = `${Math.round(leftPx)}px`, top = `${Math.round(y)}px`;
     if (tipEl.style.left !== left) tipEl.style.left = left;
     if (tipEl.style.top !== top) tipEl.style.top = top;
     if (!tipEl.classList.contains('is-on')) tipEl.classList.add('is-on');
@@ -739,7 +753,10 @@
     const rect = ui.progress.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)));
     const lcd = ui.lcd.getBoundingClientRect();
-    showTip(formatTime(ratio * duration), rect.left + rect.width * ratio, lcd.bottom + 6, hideAfter, ui.progress);
+    // The lyric sung at that point (content.js), beside the pointer so the pointer does not hide it.
+    let lyric = '';
+    try { lyric = globalThis.ytmlsLyricAt?.(ratio * duration, duration) || ''; } catch (_) {}
+    showTip(formatTime(ratio * duration), rect.left + rect.width * ratio, lcd.bottom + 6, hideAfter, ui.progress, {lyric, beside: true});
   }
   function bindProgress() {
     ui.progress.addEventListener('pointerleave', () => { if (!seeking) hideTip(); });
