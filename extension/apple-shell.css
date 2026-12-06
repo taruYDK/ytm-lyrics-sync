@@ -1504,21 +1504,40 @@ html.ytmls-am ytmusic-player-page[style*="--ytmls-am-video-max"] #main-panel > y
 /* ---------- Now Playing artwork: floats up while playing, settles back when paused ----------
    Like Apple Music: playing, the cover is full size with a deep shadow; paused, it shrinks a little
    and sits closer to the page (shallow shadow). Growing has a slight spring; shrinking waits a moment
-   so the short pause between songs does not make it bob. Song mode only (not over a video). */
-html.ytmls-am.music-glass ytmusic-player:not([video-mode]) #song-image img {
+   so the short pause between songs does not make it bob. Song mode only (not over a video).
+   The shadow is its own blurred layer behind the cover (#song-image::before), not a box-shadow on the
+   picture: a box-shadow is drawn under the picture's anti-aliased rounded edge too, which left a thin
+   dark line along the bottom corners. The scale is on #song-image, so the cover and its shadow move
+   together (the transform also makes it the shadow layer's containing block). */
+html.ytmls-am.music-glass ytmusic-player:not([video-mode]) #song-image {
+  isolation: isolate;
+  transform: scale(1);
   transform-origin: 50% 50%;
-  /* Negative spread, and no tight layer: the shadow sits well inside the cover's edges, so it does not
-     darken the space just outside the rounded bottom corners (that made them look square, most of all
-     on a pale cover). */
-  box-shadow: 0 40px 70px -34px rgb(0 0 0 / .6), 0 18px 40px -24px rgb(0 0 0 / .25) !important;
-  transition: transform .6s cubic-bezier(.3, 1.3, .5, 1), box-shadow .6s ease !important;
+  transition: transform .6s cubic-bezier(.3, 1.3, .5, 1) !important;
 }
-html.ytmls-am.music-glass.ytmls-am-paused ytmusic-player:not([video-mode]) #song-image img {
+html.ytmls-am.music-glass ytmusic-player:not([video-mode]) #song-image img { box-shadow: none !important; }
+html.ytmls-am.music-glass ytmusic-player:not([video-mode]) #song-image::before {
+  display: block !important;
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 9%; right: 9%; top: 14%; bottom: 3%;
+  border-radius: 28px;
+  background: rgb(0 0 0 / .62) !important;
+  filter: blur(30px);
+  transform: translateY(26px);
+  pointer-events: none;
+  transition: transform .6s ease, opacity .6s ease, filter .6s ease;
+}
+html.ytmls-am.music-glass.ytmls-am-paused ytmusic-player:not([video-mode]) #song-image {
   transform: scale(.86);
-  box-shadow: 0 18px 34px -20px rgb(0 0 0 / .45) !important;
-  transition: transform .5s cubic-bezier(.4, 0, .2, 1) .25s, box-shadow .5s ease .25s !important;
+  transition: transform .5s cubic-bezier(.4, 0, .2, 1) .25s !important;
+}
+html.ytmls-am.music-glass.ytmls-am-paused ytmusic-player:not([video-mode]) #song-image::before {
+  opacity: .55; filter: blur(18px); transform: translateY(10px);
+  transition-delay: .25s;
 }
 @media (prefers-reduced-motion: reduce) {
-  html.ytmls-am.music-glass ytmusic-player #song-image img { transition: none !important; }
+  html.ytmls-am.music-glass ytmusic-player #song-image, html.ytmls-am.music-glass ytmusic-player #song-image::before { transition: none !important; }
 }
-html.ytmls-am.ytmls-lyrics-motion-lightweight.music-glass ytmusic-player #song-image img { transition: none !important; }
+html.ytmls-am.ytmls-lyrics-motion-lightweight.music-glass ytmusic-player :is(#song-image, #song-image::before) { transition: none !important; }
