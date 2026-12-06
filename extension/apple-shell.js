@@ -1643,10 +1643,11 @@
   // something outside the sidebar is clicked).
   // Also shown by moving the pointer to the window's left edge; one shown that way hides again when
   // the pointer leaves it. Always in its wide form (labels), whatever the sidebar's width otherwise.
-  // With two screens the pointer crosses this edge on its way to the other screen: so the pointer has
-  // to rest at the edge for a moment before it shows (passing through does nothing), and one shown by
-  // the edge hides when the pointer leaves the window.
-  const PEEK_DWELL_MS = 250;
+  // With two screens the pointer crosses this edge on its way to the other screen: so it shows once
+  // the pointer has stopped at the edge (a short moment with no real movement; passing through, the
+  // pointer is still moving and then leaves), and one shown by the edge hides when the pointer leaves
+  // the window.
+  const PEEK_STILL_MS = 100;
   let peekByHover = false, peekHideTimer = 0, peekShowTimer = 0;
   function cancelPeekShow() { clearTimeout(peekShowTimer); peekShowTimer = 0; }
   function toggleSidePeek(force, byHover = false) {
@@ -1664,7 +1665,9 @@
       peekHideTimer = 0;
       // At the very edge, below the toolbar, and still there a moment later.
       if (x <= 6 && event.clientY > (ui.lcd?.getBoundingClientRect().bottom || 64)) {
-        if (!peekShowTimer) peekShowTimer = setTimeout(() => { peekShowTimer = 0; toggleSidePeek(true, true); }, PEEK_DWELL_MS);
+        // Still moving (more than a couple of pixels since the last event): wait for it to stop.
+        if (Math.abs(event.movementX || 0) > 2 || Math.abs(event.movementY || 0) > 2) cancelPeekShow();
+        if (!peekShowTimer) peekShowTimer = setTimeout(() => { peekShowTimer = 0; toggleSidePeek(true, true); }, PEEK_STILL_MS);
       } else cancelPeekShow();
       return;
     }
