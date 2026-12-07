@@ -9,12 +9,6 @@
     return Math.max(-TRACK_TIMING_OFFSET_LIMIT_MS, Math.min(TRACK_TIMING_OFFSET_LIMIT_MS, Math.round((Number(value) || 0) / 100) * 100));
   }
 
-  // Which way the lyrics move, in words (shown beside the value in the timing pane).
-  function offsetDirectionLabel(value) {
-    const ms = Number(value) || 0;
-    return Math.abs(ms) < 50 ? '' : ms > 0 ? '歌詞を早く' : '歌詞を遅く';
-  }
-
   // The lyric at a correction's start, so it is clear which part of the song it moves: the line sung
   // there, or the next line when it falls before the lyrics or in a gap.
   function trackTimingLyricAt(position, duration) {
@@ -242,8 +236,6 @@
       paintTrackTimingRange(range);
       if (getTrackOffsetVideoId(false) !== videoId) return;
       group.querySelector('.ytmls-track-offset-value').textContent = formatOffsetMs(range.value);
-      const dir = group.querySelector('.ytmls-track-offset-dir');
-      if (dir) dir.textContent = offsetDirectionLabel(range.value);
       setCurrentTrackTimingPointOffset(point.position, range.value, false, false);
     });
     range.addEventListener('change', () => {
@@ -290,7 +282,6 @@
           <span class="ytmls-track-offset-point-label"></span>
           <span class="ytmls-track-offset-point-actions">
             <button type="button" class="ytmls-track-offset-delete" aria-label="この補正ポイントを削除" hidden>削除</button>
-            <span class="ytmls-track-offset-dir"></span>
             <strong class="ytmls-track-offset-value">0.0秒</strong>
           </span>
         </div>
@@ -304,7 +295,6 @@
         </div>`;
       group.querySelector('.ytmls-track-offset-point-label').textContent = formatTrackPosition(point.position, duration);
       group.querySelector('.ytmls-track-offset-value').textContent = formatOffsetMs(point.offsetMs);
-      group.querySelector('.ytmls-track-offset-dir').textContent = offsetDirectionLabel(point.offsetMs);
       const lyric = trackTimingLyricAt(point.position, duration);
       const lyricEl = group.querySelector('.ytmls-track-offset-lyric');
       lyricEl.textContent = lyric ? `♪ ${lyric}` : '';
