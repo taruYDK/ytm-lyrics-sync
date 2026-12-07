@@ -1143,7 +1143,10 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 .ytmls-rich-line { flex-wrap:wrap; }
 .ytmls-rich-line > .ytmls-extra { flex-basis:100%; }
 #ytmls-fullscreen { position:fixed; inset:0; z-index:2147483640; isolation:isolate; background:#221e29; color:white; --ytmls-ink:255,255,255; --ytmls-text:#fff; display:flex; flex-direction:column; padding:24px max(24px,8vw); box-sizing:border-box; font-family:"Roboto","YouTube Sans","Noto Sans JP",sans-serif; }
-.ytmls-full-backdrop { position:absolute; inset:0; width:100%; height:100%; opacity:.65; filter:blur(12px); z-index:-1; pointer-events:none; }
+/* No CSS blur: the picture is a 96px canvas stretched over the screen, already soft, and a 12px blur
+   on a screen-sized layer that drifts was worked out again for every frame (the fullscreen lyrics
+   kept the machine busy all the time). */
+.ytmls-full-backdrop { position:absolute; inset:0; width:100%; height:100%; opacity:.65; z-index:-1; pointer-events:none; }
 .ytmls-full-close { position:absolute; z-index:1; top:18px; right:18px; padding:10px 14px; border:1px solid #ffffff40; border-radius:10px; background:#221e29; color:white; cursor:pointer; }
 .ytmls-full-list { flex:1; min-height:0; overflow:auto; padding:20vh 0; overscroll-behavior:contain; }
 .ytmls-full-line { display:block; width:100%; border:0; background:transparent; color:#ffffff80; padding-inline:0; text-align:start; cursor:pointer; }

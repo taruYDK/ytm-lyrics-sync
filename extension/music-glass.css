@@ -527,6 +527,20 @@ html.music-glass #music-glass-backdrop {
   0% { transform: translate(4%, 3%) scale(1.05); }
   100% { transform: translate(-5%, -4%) rotate(10deg) scale(.95); }
 }
+/* While the fullscreen lyrics cover the window, the haze on the page underneath is not drawn (it
+   drifted on unseen, a window-sized layer redrawn for every frame). In the fullscreen lyrics the
+   haze has no faded edges: there are no bars there to blend into, and the mask was worked out again
+   for every frame of its drift. */
+html.ytmls-fullscreen-open ytmusic-player-page > .music-glass-aurora,
+html.ytmls-fullscreen-open body > .music-glass-aurora { display: none !important; }
+#ytmls-fullscreen > .ytmls-full-aurora { -webkit-mask-image: none; mask-image: none; }
+/* The haze (on the Now Playing page and in the fullscreen lyrics) and the fullscreen backdrop hold
+   still: any drift made the browser draw the whole window again for every frame, every lyric line
+   over it included (the screen fell behind while the lyrics moved). With the moving cover background on (the default) they are under it and
+   not drawn anyway; it moves, a couple of times a second. */
+#ytmls-fullscreen > .ytmls-full-backdrop,
+.music-glass-aurora::before,
+.music-glass-aurora::after { animation: none !important; }
 /* Fullscreen has its own backdrop, so the cover image itself may drift too. */
 #ytmls-fullscreen > .ytmls-full-backdrop { animation: ytmls-backdrop-drift 38s ease-in-out infinite alternate; transform-origin: 50% 50%; }
 @keyframes ytmls-backdrop-drift {

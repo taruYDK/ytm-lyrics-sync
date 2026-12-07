@@ -624,3 +624,11 @@ test('scrolling does not walk the page or fade row after row', () => {
   assert.match(read('extra-motion.js'), /if\(watchedLabel\?\.isConnected\)return;/);
   assert.match(fs.readFileSync(new URL('../src/content/track-info.js', import.meta.url), 'utf8'), /bar\.querySelector\("\.title"\)/);
 });
+
+test('fullscreen lyrics and the haze do not redraw the window every frame', () => {
+  const glass = read('music-glass.css'), style = read('style.css'), shell = read('apple-shell.css');
+  assert.doesNotMatch(style, /\.ytmls-full-backdrop \{[^}]*filter:blur/, 'no CSS blur on the screen-sized backdrop');
+  assert.match(glass, /#ytmls-fullscreen > \.ytmls-full-backdrop,\n\.music-glass-aurora::before,\n\.music-glass-aurora::after \{ animation: none !important; \}/);
+  assert.match(shell, /#ytmls-fullscreen:has\(> \.ytmls-am-ambient\.is-ready\) > :is\(\.ytmls-full-backdrop, \.ytmls-full-aurora\) \{ display: none !important; \}/);
+  assert.match(fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8'), /classList\.add\('ytmls-fullscreen-open'\)/);
+});
