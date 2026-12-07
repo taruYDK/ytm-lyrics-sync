@@ -141,7 +141,7 @@
     <div class="settings-group">
     <div class="setting-row">
       <div class="label-block"><label class="label" for="pauseFadeMs">一時停止のフェード</label><div class="hint">止めるときに音をすっと小さくし、再開するときはゆっくり戻します（拡張機能の再生ボタン・Space キー）</div></div>
-      <select id="pauseFadeMs"><option value="0">オフ</option><option value="300" selected>短め（標準）</option><option value="700">長め</option></select>
+      <select id="pauseFadeMs" data-segmented><option value="0">オフ</option><option value="300" selected>短め（標準）</option><option value="700">長め</option></select>
     </div>
     <div class="setting-row"><div class="label-block"><label class="label" for="motionToggle">アニメーション</label><div class="hint">再生画面の開け閉め、歌詞行を押したときの光、ジャケットやメニューの動き。オフにすると切り替えが瞬時になり、少し軽くなります</div></div>
 <label class="switch glass-switch"><input type="checkbox" id="motionToggle" aria-label="アニメーション" disabled><span class="slider"></span></label></div>
@@ -154,7 +154,7 @@
     <div class="setting-row" id="musicGlassQuickRow"><div class="label-block"><label class="label" for="musicGlassQuickToggle">背景・テーマ</label><div class="hint">ジャケットの色に合わせて、画面全体の背景を変えます</div></div><div class="glass-toggle-control"><label class="switch glass-switch"><input type="checkbox" id="musicGlassQuickToggle" aria-label="Music Glassの背景・テーマを有効にする" disabled><span class="slider"></span></label>
 </div></div>
     <div class="setting-row"><div class="label-block"><label class="label" for="appleShellToggle">Mac 版ミュージック風の画面</label><div class="hint">YouTube Music の上のバー・左のメニュー・再生バーを、Mac のミュージックのようなサイドバーと上部の再生コントロールに置き換えます</div></div><label class="switch glass-switch"><input type="checkbox" id="appleShellToggle" aria-label="Mac 版ミュージック風の画面" disabled><span class="slider"></span></label></div>
-    <div class="setting-row"><div class="label-block"><label class="label" for="jacketBackground">ジャケット背景</label><div class="hint">曲のジャケットをぼかして画面の奥に敷きます。「止まった」は少し軽くなります</div></div><select id="jacketBackground" disabled><option value="move">動く（標準）</option><option value="still">止まった</option><option value="off">使わない</option></select></div>
+    <div class="setting-row"><div class="label-block"><label class="label" for="jacketBackground">ジャケット背景</label><div class="hint">曲のジャケットをぼかして画面の奥に敷きます。「止まった」は少し軽くなります</div></div><select id="jacketBackground" data-segmented disabled><option value="move">動く（標準）</option><option value="still">止まった</option><option value="off">使わない</option></select></div>
     <div class="setting-row"><div class="label-block"><label class="label" for="appleSideAutohideToggle">サイドバーを自動で隠す</label><div class="hint">オンだと、サイドバーはふだん隠れていて、マウスを窓の左端に寄せると出ます。オフだと、いつも表示します</div></div><label class="switch glass-switch"><input type="checkbox" id="appleSideAutohideToggle" aria-label="サイドバーを自動で隠す" disabled><span class="slider"></span></label></div>
     <div class="setting-row"><div class="label-block"><label class="label" for="appleAlbumButtonsToggle">アルバムの「再生」「シャッフル」ボタン</label><div class="hint">アルバム・プレイリストの上に、Mac と同じ赤い横長のボタンを出します。オフにすると YouTube Music の丸い再生ボタンに戻ります</div></div><label class="switch glass-switch"><input type="checkbox" id="appleAlbumButtonsToggle" aria-label="アルバムの再生・シャッフルボタン" disabled><span class="slider"></span></label></div>
     <div class="setting-row"><div class="label-block"><label class="label" for="ytmCommentsToggle">コメント欄を表示</label><div class="hint">再生中の画面にある YouTube Music のコメント欄を出します。オフにすると消えて、歌詞の周りがすっきりします</div></div><label class="switch glass-switch"><input type="checkbox" id="ytmCommentsToggle" aria-label="コメント欄を表示" disabled><span class="slider"></span></label></div>
@@ -197,6 +197,7 @@
 <script src="provider-check.js"></script>
 <script src="motion-popup.js"></script>
 <script src="switch-drag.js"></script>
+<script src="segmented.js"></script>
 </body>
 </html>
 

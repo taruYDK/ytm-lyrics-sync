@@ -180,3 +180,14 @@ test('switch drag: sliding right turns it on and the click after the drag does n
   handlers.click[0]({preventDefault() { prevented = true; }, stopPropagation() {}});
   assert.equal(prevented, true);
 });
+
+test('small choices are Apple-style segmented controls that drive their hidden select', () => {
+  const html = read('popup.html'), js = read('segmented.js'), css = read('pages-glass.css');
+  assert.match(html, /<select id="pauseFadeMs" data-segmented>/);
+  assert.match(html, /<select id="jacketBackground" data-segmented disabled>/);
+  assert.match(html, /<script src="segmented\.js"><\/script>/);
+  assert.match(js, /select\.dispatchEvent\(new Event\('change', \{bubbles: true\}\)\);/);
+  assert.match(js, /Object\.defineProperty\(select, 'value',/);
+  assert.match(css, /select\.segmented-source \{ display: none !important; \}/);
+  assert.match(css, /button:not\(\.primary\):not\(\.danger\):not\(\.track-open\):not\(\[role="radio"\]\)/);
+});
