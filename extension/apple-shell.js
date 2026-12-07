@@ -1293,13 +1293,13 @@
   }
   // Which part of the cover each shape shows (x, y of the crop's centre, 0–1).
   const AMBIENT_CROPS = [[.5, .5], [.8, .2], [.2, .8], [.5, .5]];
-  function paintAmbientShape(canvas, image, [cx, cy]) {
+  function paintAmbientShape(canvas, image, [cx, cy], tone = AMBIENT_TONE) {
     const size = 208, radius = 64, side = Math.min(image.naturalWidth, image.naturalHeight) * .7;
     canvas.width = size; canvas.height = size;
     const ctx = canvas.getContext('2d');
     const sx = Math.max(0, Math.min(image.naturalWidth - side, image.naturalWidth * cx - side / 2));
     const sy = Math.max(0, Math.min(image.naturalHeight - side, image.naturalHeight * cy - side / 2));
-    ctx.filter = 'blur(10px) saturate(1.8) brightness(.9)';
+    ctx.filter = `blur(10px) saturate(${tone.saturate}) brightness(${tone.brightness})`;
     ctx.beginPath();
     ctx.arc(size / 2, size / 2, radius, 0, Math.PI * 2);
     ctx.save();
@@ -1332,6 +1332,38 @@
   // Twice a second: each new picture makes the browser draw the whole window again (everything over
   // the background with it), and the shapes move so slowly under their blur that a step is not seen.
   const AMBIENT_FPS = 2, AMBIENT_SCALE = .25;
+  // How the background is toned for this cover: the shapes' colour (saturation, brightness) and the
+  // dark veil over them. Most covers get the usual tone. A glaring one (red, orange, yellow, white:
+  // bright or vivid) is toned down by how far past "glaring" it is, so the window never dazzles:
+  // less saturated, darker shapes and a darker veil. Glare is taken from the cover itself, each
+  // pixel mostly by its strongest colour (a pure red glares like a light grey, though it is darker)
+  // and a little by its lightness. Without access to the picture's pixels (no CORS), the usual tone.
+  const AMBIENT_TONE = {saturate: 1.8, brightness: .9, veil: .28};
+  function ambientToneFor(image) {
+    try {
+      const size = 16, probe = document.createElement('canvas');
+      probe.width = size; probe.height = size;
+      const ctx = probe.getContext('2d', {willReadFrequently: true});
+      const side = Math.min(image.naturalWidth, image.naturalHeight);
+      if (!side) return AMBIENT_TONE;
+      ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+      const data = ctx.getImageData(0, 0, size, size).data;
+      let glare = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
+        glare += .65 * Math.max(r, g, b) + .35 * (.2126 * r + .7152 * g + .0722 * b);
+      }
+      const level = glare / (size * size), over = Math.max(0, level - .55);
+      const round = n => Math.round(n * 100) / 100;
+      if (!over) return {...AMBIENT_TONE, glare: round(level)};
+      return {
+        saturate: round(Math.max(1, 1.8 - over * 4)),
+        brightness: round(Math.max(.6, .9 - over * 1.5)),
+        veil: round(Math.min(.55, .28 + over * 2)),
+        glare: round(level),
+      };
+    } catch (_) { return AMBIENT_TONE; }
+  }
   // While the page or a list scrolls, the background holds still, so the scroll has the machine to
   // itself (a long playlist fell behind the wheel); it carries on a moment after.
   let ambientScrollUntil = 0;
@@ -1391,7 +1423,7 @@
     });
     // The veil that keeps lyrics and controls readable over bright covers: the same everywhere, the
     // fullscreen lyrics' lighter one (the window's own used to be darker, .4).
-    ctx.fillStyle = 'rgb(0 0 0 / .28)';
+    ctx.fillStyle = `rgb(0 0 0 / ${layer.ambientVeil || AMBIENT_TONE.veil})`;
     ctx.fillRect(0, 0, width, height);
   }
   function ambientTick(...args) {
@@ -1424,7 +1456,7 @@
     if (!ambientTimer) ambientTick();
   }
   addEventListener('resize', () => { for (const layer of ambientLayers) layer.ambientDrawn = false; });
-  globalThis.ytmlsAmbientStats = () => `ambientLayers=${ambientLayers.size}/${document.querySelectorAll('.ytmls-am-ambient').length}`;
+  globalThis.ytmlsAmbientStats = () => `ambientLayers=${ambientLayers.size}/${document.querySelectorAll('.ytmls-am-ambient').length} tone=${[...ambientLayers].map(layer => layer.dataset.tone || '-').join(' / ')}`;
   function placeAmbient(host, art) {
     const layers = [...host.querySelectorAll(':scope > .ytmls-am-ambient')];
     const top = layers.at(-1);
@@ -1445,7 +1477,10 @@
       if (!layer.isConnected) return;
       // Not in the middle of the page opening or closing: wait for it to settle.
       if (root.classList.contains('ytmls-am-page-moving')) { setTimeout(paint, 250); return; }
-      layer.ambientShapes = AMBIENT_CROPS.map(crop => { const sprite = document.createElement('canvas'); paintAmbientShape(sprite, image, crop); return sprite; });
+      const tone = ambientToneFor(image);
+      layer.ambientShapes = AMBIENT_CROPS.map(crop => { const sprite = document.createElement('canvas'); paintAmbientShape(sprite, image, crop, tone); return sprite; });
+      layer.ambientVeil = tone.veil;
+      layer.dataset.tone = `glare=${tone.glare ?? '-'} sat=${tone.saturate} bright=${tone.brightness} veil=${tone.veil}`;
       startAmbient(layer);
       drawAmbient(layer, ambientStill() ? 0 : ambientClock);
       requestAnimationFrame(() => layer.classList.add('is-ready'));
@@ -1467,7 +1502,13 @@
       decoded.then(() => whenIdle(paint));
     };
     // A picture that cannot load: drop the new layer and keep the one already showing.
-    image.onerror = () => { layer.remove(); ambientLayers.delete(layer); };
+    // Asked with CORS first, so its pixels can be read for the tone (ambientToneFor); a picture
+    // that will not come that way is loaded again without it (the usual veil then).
+    image.onerror = () => {
+      if (image.crossOrigin) { image.removeAttribute('crossorigin'); image.src = art; return; }
+      layer.remove(); ambientLayers.delete(layer);
+    };
+    image.crossOrigin = 'anonymous';
     image.src = art;
   }
   // ---------- The cover crossfades when the song changes, like Apple Music ----------

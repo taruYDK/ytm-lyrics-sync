@@ -480,7 +480,7 @@ test('song change: the old background stays until the new one has faded in, and 
   // The old layers are no longer faded the moment the song changes, only after the new one is in.
   assert.doesNotMatch(js, /image\.src = art;\s*for \(const old of layers\)/);
   assert.match(js, /requestAnimationFrame\(\(\) => layer\.classList\.add\('is-ready'\)\);[\s\S]{0,400}setTimeout\(\(\) => \{\s*for \(const old of host\.querySelectorAll/);
-  assert.match(js, /image\.onerror = \(\) => \{ layer\.remove\(\); ambientLayers\.delete\(layer\); \};/);
+  assert.match(js, /if \(image\.crossOrigin\) \{ image\.removeAttribute\('crossorigin'\); image\.src = art; return; \}\n      layer\.remove\(\); ambientLayers\.delete\(layer\);/);
   assert.match(js, /globalThis\.ytmlsCrossfadeImage = crossfadeImage;/);
   assert.match(js, /attributeFilter: \['src'\], attributeOldValue: true/);
   assert.match(css, /html\.music-glass ytmusic-player #song-image img\.ytmls-cover-ghost\.is-leaving \{ opacity: 0 !important; \}/);
@@ -550,4 +550,19 @@ test('the remaining hitch: warm-up only at quiet moments', () => {
   assert.match(js, /const prewarmQuiet = \(\) => document\.hidden \|\| root\.classList\.contains\('ytmls-am-paused'\);/);
   assert.match(js, /if \(!prewarmQuiet\(\)\) return;/);
   assert.doesNotMatch(css, /#ytmls-side-lyrics/, 'no right lyrics panel');
+});
+
+test('a glaring cover (red, yellow, white) tones the moving background down by itself', () => {
+  const js = read('apple-shell.js');
+  const body = js.slice(js.indexOf('  const AMBIENT_TONE ='), js.indexOf('  // While the page or a list scrolls'));
+  const pixels = rgb => ({getContext: () => ({drawImage() {}, getImageData: () => ({data: new Uint8ClampedArray(16 * 16 * 4).map((_, i) => i % 4 === 3 ? 255 : rgb[i % 4])})}), width: 0, height: 0});
+  const run = rgb => { const c = vm.createContext({document: {createElement: () => pixels(rgb)}}); vm.runInContext(body + ';globalThis.tone = ambientToneFor;', c); return c.tone({naturalWidth: 100, naturalHeight: 100}); };
+  const red = run([232, 16, 28]), dark = run([60, 50, 70]), white = run([250, 250, 250]);
+  assert.equal(dark.veil, .28, 'a dark cover keeps the usual tone');
+  assert.ok(red.veil > .45 && red.brightness < .8 && red.saturate < 1.8, 'red is toned down');
+  assert.equal(white.veil, .55, 'white gets the darkest veil');
+  const c = vm.createContext({document: {createElement: () => { throw new Error('no canvas'); }}}); vm.runInContext(body + ';globalThis.tone = ambientToneFor;', c);
+  assert.equal(c.tone({naturalWidth: 1, naturalHeight: 1}).veil, .28, 'without pixels (no CORS), the usual tone');
+  assert.match(js, /image\.crossOrigin = 'anonymous';/);
+  assert.match(js, /paintAmbientShape\(sprite, image, crop, tone\)/);
 });
