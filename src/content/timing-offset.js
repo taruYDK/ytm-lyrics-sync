@@ -617,6 +617,16 @@
   }
 
   let lyricsMotionTrack = '';
+  // Apple's activity indicator: eight short spokes around a centre, the lit one stepping round
+  // (style.css). small: the one beside the status text at the top of the panel.
+  function createActivitySpinner(small = false) {
+    const spinner = document.createElement("span");
+    spinner.className = small ? "ytmls-spinner ytmls-spinner-small" : "ytmls-spinner";
+    spinner.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 8; i++) spinner.appendChild(document.createElement("i"));
+    return spinner;
+  }
+
   function renderLines(options = {}) {
     STATE.pendingInitialHighlight = STATE.hasSync;
     if (!listEl) return;
@@ -653,9 +663,7 @@
         const searching = document.createElement("div");
         searching.id = "ytmls-searching";
 
-        const spinner = document.createElement("span");
-        spinner.className = "ytmls-spinner";
-        spinner.setAttribute("aria-hidden", "true");
+        const spinner = createActivitySpinner();
 
         const textWrap = document.createElement("div");
         textWrap.className = "ytmls-searching-text";

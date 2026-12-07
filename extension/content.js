@@ -4060,6 +4060,16 @@ function perfProbeFramesText() {
   }
 
   let lyricsMotionTrack = '';
+  // Apple's activity indicator: eight short spokes around a centre, the lit one stepping round
+  // (style.css). small: the one beside the status text at the top of the panel.
+  function createActivitySpinner(small = false) {
+    const spinner = document.createElement("span");
+    spinner.className = small ? "ytmls-spinner ytmls-spinner-small" : "ytmls-spinner";
+    spinner.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 8; i++) spinner.appendChild(document.createElement("i"));
+    return spinner;
+  }
+
   function renderLines(options = {}) {
     STATE.pendingInitialHighlight = STATE.hasSync;
     if (!listEl) return;
@@ -4096,9 +4106,7 @@ function perfProbeFramesText() {
         const searching = document.createElement("div");
         searching.id = "ytmls-searching";
 
-        const spinner = document.createElement("span");
-        spinner.className = "ytmls-spinner";
-        spinner.setAttribute("aria-hidden", "true");
+        const spinner = createActivitySpinner();
 
         const textWrap = document.createElement("div");
         textWrap.className = "ytmls-searching-text";
@@ -8415,7 +8423,10 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
       const status = document.createElement('span'); status.className = 'ytmls-fetch-status'; status.setAttribute('role','status');
       const statusText = document.createElement('span');
       statusText.className = 'ytmls-fetch-status-text';
-      status.append(statusText);
+      // While searching, a small activity indicator before the text, like Apple's.
+      const busy = createActivitySpinner(true);
+      busy.hidden = true;
+      status.append(busy, statusText);
       const back = document.createElement('button'); back.type = 'button'; back.className = 'ytmls-tool-button'; back.textContent = '今の歌詞に戻る';
       back.addEventListener('click', () => {
         if (!STATE.enabled || !STATE.hasSync) return;
@@ -8436,6 +8447,9 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     if (badge.getAttribute('aria-description') !== badgeTitle) badge.setAttribute('aria-description', badgeTitle);
     const summary = (source ? text.replace(' · ' + source, '') : text).replace(/^ · /, '');
     const statusText = bar.querySelector('.ytmls-fetch-status-text');
+    const busy = bar.querySelector('.ytmls-spinner-small');
+    const searching = Boolean(STATE.enabled && STATE.isSearching && !STATE.contextInvalidated && summary);
+    if (busy && busy.hidden !== !searching) busy.hidden = !searching;
     if (statusText.textContent !== summary) { statusText.textContent = summary; statusText.setAttribute('aria-description', summary); }
     const browsing = isManualScrollPaused();
     // Reading by manual scroll: other lines are shown unblurred.

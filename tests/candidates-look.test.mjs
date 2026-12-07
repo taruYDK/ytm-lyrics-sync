@@ -49,3 +49,12 @@ test('fullscreen: 閉じる and A−/A+ show only with the pointer near them (or
   assert.match(css, /#ytmls-fullscreen \.ytmls-full-corner \{ opacity:0;/);
   assert.match(css, /#ytmls-fullscreen:is\(\[data-near-close="true"\], :has\(\.ytmls-full-corner:focus-within\)\) \.ytmls-full-corner \{ opacity:1; \}/);
 });
+
+test('searching shows Apple\'s activity indicator (eight spokes stepping round), also small beside the status', () => {
+  const js = src('src/content/timing-offset.js'), ui = src('src/content/helpful-ui.js'), css = src('extension/style.css');
+  assert.match(js, /for \(let i = 0; i < 8; i\+\+\) spinner\.appendChild\(document\.createElement\("i"\)\);/);
+  assert.match(js, /const spinner = createActivitySpinner\(\);/);
+  assert.match(ui, /const busy = createActivitySpinner\(true\);/);
+  assert.match(css, /animation: ytmls-spin \.8s steps\(8, end\) infinite;/);
+  assert.doesNotMatch(css, /border-top-color: rgba\(var\(--ytmls-ink\), 0\.98\);/);
+});

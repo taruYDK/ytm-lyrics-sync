@@ -24,7 +24,10 @@
       const status = document.createElement('span'); status.className = 'ytmls-fetch-status'; status.setAttribute('role','status');
       const statusText = document.createElement('span');
       statusText.className = 'ytmls-fetch-status-text';
-      status.append(statusText);
+      // While searching, a small activity indicator before the text, like Apple's.
+      const busy = createActivitySpinner(true);
+      busy.hidden = true;
+      status.append(busy, statusText);
       const back = document.createElement('button'); back.type = 'button'; back.className = 'ytmls-tool-button'; back.textContent = '今の歌詞に戻る';
       back.addEventListener('click', () => {
         if (!STATE.enabled || !STATE.hasSync) return;
@@ -45,6 +48,9 @@
     if (badge.getAttribute('aria-description') !== badgeTitle) badge.setAttribute('aria-description', badgeTitle);
     const summary = (source ? text.replace(' · ' + source, '') : text).replace(/^ · /, '');
     const statusText = bar.querySelector('.ytmls-fetch-status-text');
+    const busy = bar.querySelector('.ytmls-spinner-small');
+    const searching = Boolean(STATE.enabled && STATE.isSearching && !STATE.contextInvalidated && summary);
+    if (busy && busy.hidden !== !searching) busy.hidden = !searching;
     if (statusText.textContent !== summary) { statusText.textContent = summary; statusText.setAttribute('aria-description', summary); }
     const browsing = isManualScrollPaused();
     // Reading by manual scroll: other lines are shown unblurred.
