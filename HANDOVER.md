@@ -13,6 +13,7 @@ YT Music 歌詞シンクロの開発内容をまとめた引き継ぎ用のメ�
 - 設定：「再生・演出」を「背景」にまとめて「見た目と動き」。
 - 「その他」ボタンを丸い「…」に（`aria-label`/`title` は「歌詞のメニュー」、`.ytmls-more-dots-button`）。中身は同じ `#ytmls-more`。
 - 設定画面を macOS の「システム設定」風に（`popup-macos.css`、最後に読み込む）：上のヘッダーをやめ、サイドバー上に検索欄（`settings-search.js`、全カテゴリから一致する行だけ表示）とアプリ名、右側に今のカテゴリ名のツールバー（全体の ON／OFF もここ）。各カテゴリの最初の見出しはツールバーと重なるので隠す（`is-panel-title`、検索中は表示）。
+- バックアップ画面も同じ見た目に（`backup-macos.css`、`popup-macos.css` も読み込む）：サイドバー（アプリ名、データ保護／保存した曲へ移動、`backup-layout.js`）、ツールバー、単色の角丸グループ。
 - 「…」メニューの一番下に「設定」：設定画面（popup.html）をページの真ん中に iframe で出す（`settings-overlay.js`、`popup-embed.js`）。Chrome のツールバーのポップアップは位置を変えられないため。`web_accessible_resources` は popup.html だけ、music.youtube.com だけ。× / Esc（枠の中からは postMessage）/ 外側クリックで閉じる。
 - 歌詞のツール画面はすべて右上の丸い × で閉じる（`.ytmls-pane-x`、内容を作り直すたびに付け直す）。下の「閉じる」は `data-pane-close` で非表示。
 

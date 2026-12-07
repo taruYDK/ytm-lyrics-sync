@@ -68,3 +68,12 @@ test('settings look like macOS System Settings: sidebar search and app card, a t
   assert.match(nav, /toolbarTitle\.textContent=links\[index\]\.textContent\.trim\(\);/);
   assert.match(search, /if \(title\) title\.textContent = '検索結果';/);
 });
+
+test('the backup page shares the System Settings look: sidebar with the app and its parts, a toolbar, plain groups', () => {
+  const html = readFileSync(new URL('../extension/backup.html', import.meta.url), 'utf8');
+  assert.match(html, /<div class="mac-layout">/);
+  assert.match(html, /<link rel="stylesheet" href="popup-macos\.css">\n<link rel="stylesheet" href="backup-macos\.css">/);
+  assert.match(html, /<a href="#dataManager">/);
+  assert.match(html, /<div class="content-toolbar"><h1>データ保護・管理<\/h1><\/div>/);
+  assert.match(html, /<script src="backup-layout\.js"><\/script>/);
+});
