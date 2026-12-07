@@ -204,7 +204,8 @@ html.ytmls-am-drawer-open .ytmls-am-scrim { display: block; position: fixed; ins
   mask-image: linear-gradient(#000 60%, transparent);
   pointer-events: none;
 }
-/* The toolbar's capsules, the display and the strip under them are tinted, not blurred. The strip
+/* The strip under the toolbar is tinted, not blurred, and so are the capsules and the display on
+   the Now Playing page (over a page they blur once, below). The strip
    blurred whatever scrolled under it and each capsule blurred that blur again (a blur inside a
    blur), redone for every frame of a scroll and every time the moving background changed: on a
    long playlist the page fell behind the wheel. The moving background is already a soft blur, so
@@ -218,15 +219,12 @@ html.ytmls-am.ytmls-am-autohide:not(.ytmls-am-side-peek) .ytmls-am-sidebar {
 }
 html.ytmls-am :is(.ytmls-am-capsule, .ytmls-am-menu, .ytmls-am-account) { background: rgb(255 255 255 / .1); }
 html.ytmls-am .ytmls-am-lcd { background: rgb(255 255 255 / .09); }
-/* Over a page (not the moving background alone), a little darker, so what scrolls under the
-   toolbar stays behind its controls without the blur. */
-html.ytmls-am:not(.ytmls-am-page-open) .ytmls-am-toolbar::before {
-  background: linear-gradient(rgb(22 20 26 / .9), rgb(22 20 26 / .72) 62%, transparent);
-}
-/* Over a page the capsules and the display are nearly solid: with no blur, a song row scrolling
-   under the display showed through its title. A solid fill costs nothing to draw. */
+/* Over a page, the capsules and the display blur what scrolls under them (glass like the Now
+   Playing page, and a row passing under the title does not show through). Only they blur, once
+   each, not the strip under them as well: no blur inside a blur. */
 html.ytmls-am:not(.ytmls-am-page-open) :is(.ytmls-am-capsule, .ytmls-am-menu, .ytmls-am-account, .ytmls-am-lcd) {
-  background: rgb(38 35 42 / .94);
+  -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+  backdrop-filter: blur(20px) saturate(160%) !important;
 }
 .ytmls-am-cluster { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ytmls-am-left { justify-self: start; }
