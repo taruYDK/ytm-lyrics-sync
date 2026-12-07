@@ -278,3 +278,15 @@ test('timing pane: one correction open at a time (the one in effect, or a new on
   assert.match(js, /data-reset-point="1">リセット</);
   assert.match(css, /\.ytmls-track-offset-group:not\(\.is-selected\) :is\(\.ytmls-track-offset-range, \.ytmls-track-offset-ends, \.ytmls-track-offset-quick\) \{ display: none !important; \}/);
 });
+
+test('timing pane: each correction shows the lyric at its start and which way it moves the lyrics', () => {
+  const c = vm.createContext({STATE: {lines: [{time: 5, text: 'first'}, {time: 20, text: 'second'}]}});
+  vm.runInContext(fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8'), c);
+  assert.equal(c.offsetDirectionLabel(500), '歌詞を早く');
+  assert.equal(c.offsetDirectionLabel(-300), '歌詞を遅く');
+  assert.equal(c.offsetDirectionLabel(0), '');
+  // Before the lyrics or in a gap: the next line.
+  assert.equal(c.trackTimingLyricAt(0, 100), 'first');
+  c.ytmlsLyricAt = () => 'second';
+  assert.equal(c.trackTimingLyricAt(0.21, 100), 'second');
+});

@@ -9,6 +9,26 @@
     return Math.max(-TRACK_TIMING_OFFSET_LIMIT_MS, Math.min(TRACK_TIMING_OFFSET_LIMIT_MS, Math.round((Number(value) || 0) / 100) * 100));
   }
 
+  // Which way the lyrics move, in words (shown beside the value in the timing pane).
+  function offsetDirectionLabel(value) {
+    const ms = Number(value) || 0;
+    return Math.abs(ms) < 50 ? '' : ms > 0 ? '歌詞を早く' : '歌詞を遅く';
+  }
+
+  // The lyric at a correction's start, so it is clear which part of the song it moves: the line sung
+  // there, or the next line when it falls before the lyrics or in a gap.
+  function trackTimingLyricAt(position, duration) {
+    if (!Number.isFinite(duration) || duration <= 0 || !STATE.lines?.length) return '';
+    const time = position * duration;
+    let text = '';
+    try { text = String(globalThis.ytmlsLyricAt?.(time + 0.05, duration) || ''); } catch (_) {}
+    if (!text || text === '♪') {
+      const next = STATE.lines.find((line) => Number(line.time) >= time - 0.05 && String(line.text || '').trim());
+      text = next ? String(next.text) : '';
+    }
+    return text.replace(/\s+/g, ' ').trim();
+  }
+
   function formatOffsetMs(value, withSign = true) {
     const ms = Number(value) || 0;
     const sec = ms / 1000;
@@ -222,6 +242,8 @@
       paintTrackTimingRange(range);
       if (getTrackOffsetVideoId(false) !== videoId) return;
       group.querySelector('.ytmls-track-offset-value').textContent = formatOffsetMs(range.value);
+      const dir = group.querySelector('.ytmls-track-offset-dir');
+      if (dir) dir.textContent = offsetDirectionLabel(range.value);
       setCurrentTrackTimingPointOffset(point.position, range.value, false, false);
     });
     range.addEventListener('change', () => {
@@ -253,7 +275,7 @@
     const inEffect = points.reduce((found, point) => point.position <= nowRatio + 0.000001 ? point : found, points[0]);
     const chosen = points.find((point) => trackTimingSelectedPosition !== null && Math.abs(point.position - trackTimingSelectedPosition) < 0.000001) || inEffect;
     const selectedPosition = chosen ? chosen.position : 0;
-    const signature = `${getTrackOffsetVideoId(false)}|${Math.round(Number(duration) || 0)}|${selectedPosition.toFixed(6)}|${points.map((point) => `${point.position.toFixed(6)}:${point.offsetMs}`).join(',')}`;
+    const signature = `${getTrackOffsetVideoId(false)}|${Math.round(Number(duration) || 0)}|${STATE.lines?.length || 0}|${selectedPosition.toFixed(6)}|${points.map((point) => `${point.position.toFixed(6)}:${point.offsetMs}`).join(',')}`;
     if (signature === trackTimingPointsSignature && trackTimingPointsEl.childElementCount === points.length) return;
     trackTimingPointsSignature = signature;
     trackTimingPointsEl.replaceChildren();
@@ -268,9 +290,11 @@
           <span class="ytmls-track-offset-point-label"></span>
           <span class="ytmls-track-offset-point-actions">
             <button type="button" class="ytmls-track-offset-delete" aria-label="この補正ポイントを削除" hidden>削除</button>
+            <span class="ytmls-track-offset-dir"></span>
             <strong class="ytmls-track-offset-value">0.0秒</strong>
           </span>
         </div>
+        <div class="ytmls-track-offset-lyric"></div>
         <input class="ytmls-track-offset-range" type="range" min="-${TRACK_TIMING_OFFSET_LIMIT_MS}" max="${TRACK_TIMING_OFFSET_LIMIT_MS}" step="100" value="0" aria-label="歌詞タイミング補正" />
         <div class="ytmls-track-offset-ends"><span>遅く（−）</span><span>早く（＋）</span></div>
         <div class="ytmls-track-offset-quick">
@@ -280,6 +304,11 @@
         </div>`;
       group.querySelector('.ytmls-track-offset-point-label').textContent = formatTrackPosition(point.position, duration);
       group.querySelector('.ytmls-track-offset-value').textContent = formatOffsetMs(point.offsetMs);
+      group.querySelector('.ytmls-track-offset-dir').textContent = offsetDirectionLabel(point.offsetMs);
+      const lyric = trackTimingLyricAt(point.position, duration);
+      const lyricEl = group.querySelector('.ytmls-track-offset-lyric');
+      lyricEl.textContent = lyric ? `♪ ${lyric}` : '';
+      lyricEl.hidden = !lyric;
       const range = group.querySelector('.ytmls-track-offset-range');
       range.value = String(point.offsetMs);
       paintTrackTimingRange(range);
@@ -300,7 +329,7 @@
         row.tabIndex = 0;
         row.setAttribute('aria-label', `${formatTrackPosition(point.position, duration)}の補正 ${formatOffsetMs(point.offsetMs)}を調整する`);
         const open = () => { trackTimingSelectedPosition = point.position; trackTimingPointsSignature = ''; renderTrackTimingPoints(); positionTrackTimingPopover(); };
-        row.addEventListener('click', open);
+        group.addEventListener('click', open);
         row.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
       }
       const deleteButton = group.querySelector('.ytmls-track-offset-delete');
