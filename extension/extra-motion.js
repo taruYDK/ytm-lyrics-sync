@@ -26,7 +26,8 @@
   const img=event.target;if(!img?.matches?.('ytmusic-player #song-image img'))return;
   const next=img.currentSrc||img.src||'';if(!next||next===lastCover)return;
   const previous=lastCover;lastCover=next;
-  if(!previous||!allowed()||!playerPageOpen())return;
+  // The Mac-style screen crossfades the cover itself (apple-shell.js, crossfadeImage): not twice.
+  if(!previous||!allowed()||!playerPageOpen()||root.classList.contains('ytmls-am'))return;
   const r=img.getBoundingClientRect();if(!r.width||!r.height)return;
   const old=document.createElement('img');old.src=previous;old.className='ytmls-cover-old';old.setAttribute('aria-hidden','true');
   Object.assign(old.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',objectFit:'cover',borderRadius:getComputedStyle(img).borderRadius,pointerEvents:'none',zIndex:'98'});

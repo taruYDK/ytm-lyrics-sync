@@ -53,7 +53,9 @@
         if (on) current = button;
       }
       seg.classList.toggle('is-disabled', select.disabled);
-      for (const button of buttons) button.disabled = select.disabled;
+      // aria-disabled, not disabled: the select is disabled for a moment while a choice saves, and a
+      // disabled button would lose keyboard focus between two arrow presses.
+      for (const button of buttons) button.setAttribute('aria-disabled', String(select.disabled));
       if (current && current.offsetWidth) {
         thumb.style.width = `${current.offsetWidth}px`;
         thumb.style.transform = `translateX(${current.offsetLeft - 2}px)`;

@@ -50,5 +50,6 @@
   }
   input.addEventListener('input', run);
   input.addEventListener('keydown', event => { if (event.key === 'Escape' && input.value) { event.preventDefault(); event.stopPropagation(); input.value = ''; clear(); } });
-  nav.addEventListener('click', () => { if (searching) { input.value = ''; searching = false; document.documentElement.classList.remove('is-searching'); for (const el of content.querySelectorAll('[data-search-hidden]')) { el.hidden = false; delete el.dataset.searchHidden; } if (empty) empty.hidden = true; } }, true);
+  // A click anywhere in the sidebar ends the search: back to one category (the one clicked, if any).
+  nav.addEventListener('click', () => { if (searching) { input.value = ''; clear(); } }, true);
 })();

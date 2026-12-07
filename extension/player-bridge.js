@@ -203,8 +203,9 @@
   const fadeMedia = player => player.querySelector?.('video') || document.querySelector('video.html5-main-video, video');
   function stopFade(restore) {
     if (!fade) return;
-    const {media, normal, frame, timer: wait} = fade;
+    const {media, normal, frame, timer: wait, onPlaying} = fade;
     cancelAnimationFrame(frame); clearTimeout(wait);
+    if (onPlaying && media) media.removeEventListener('playing', onPlaying);
     fade = null;
     if (restore && media) { try { media.volume = normal; } catch (_) {} }
   }
@@ -254,18 +255,32 @@
     fade = {kind: 'in', media, normal, frame: 0, timer: 0};
     try { media.volume = 0; } catch (_) {}
     try { player.playVideo(); } catch (_) {}
+    // Only once per fade: the 'playing' event and the timer below can both call it, and two ramps on
+    // the same media would each take the other's step for an outside change and stop near silence.
     const rise = () => {
-      if (fade?.kind !== 'in' || fade.media !== media) return;
+      if (fade?.kind !== 'in' || fade.media !== media || fade.rising) return;
+      fade.rising = true;
       clearTimeout(fade.timer);
+      media.removeEventListener('playing', rise);
       rampVolume(media, 0, normal, Math.round(fadeMs * .7), () => {});
     };
     // Rise once the sound really starts (or after a moment, if it never says so).
     if (!media.paused && media.readyState >= 3) rise();
     else {
+      fade.onPlaying = rise;
       media.addEventListener('playing', rise, {once: true});
       fade.timer = setTimeout(() => { if (fade?.kind === 'in' && fade.media === media) { if (media.paused) stopFade(true); else rise(); } }, 1500);
     }
   }
+
+  // The fades step on animation frames, which stop in a hidden tab: hidden mid-fade, finish it at once
+  // (a fade-out pauses and puts the volume back, a fade-in goes straight to the volume).
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || !fade) return;
+    const {kind} = fade;
+    stopFade(true);
+    if (kind === 'out') { try { document.getElementById('movie_player')?.pauseVideo?.(); } catch (_) {} }
+  });
 
   let timer = null;
   function schedule() {

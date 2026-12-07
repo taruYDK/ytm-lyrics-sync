@@ -17,8 +17,12 @@
     let text = '';
     try { text = String(globalThis.ytmlsLyricAt?.(time + 0.05, duration) || ''); } catch (_) {}
     if (!text || text === '♪') {
-      const next = STATE.lines.find((line) => Number(line.time) >= time - 0.05 && String(line.text || '').trim());
-      text = next ? String(next.text) : '';
+      // Lyric time, as the lines are timed (the correction in effect there applied).
+      let lyricTime = time;
+      try { if (typeof timingOffsetSeconds === 'function') lyricTime = time + (Number(timingOffsetSeconds(time, duration)) || 0); } catch (_) {}
+      const lineText = (line) => String((typeof editableLineText === 'function' ? editableLineText(line) : line.text) || '');
+      const next = STATE.lines.find((line) => Number(line.time) >= lyricTime - 0.05 && lineText(line).trim());
+      text = next ? lineText(next) : '';
     }
     return text.replace(/\s+/g, ' ').trim();
   }
@@ -231,6 +235,8 @@
   }
 
   function bindTrackTimingRange(range, group, point, videoId) {
+    range.addEventListener('pointerdown', () => { trackTimingSelectedPosition = point.position; });
+    range.addEventListener('keydown', () => { trackTimingSelectedPosition = point.position; });
     range.addEventListener('input', () => {
       paintTrackTimingRange(range);
       if (getTrackOffsetVideoId(false) !== videoId) return;
@@ -305,12 +311,14 @@
       bindTrackTimingRange(range, group, point, videoId);
       for (const button of group.querySelectorAll('[data-delta]')) {
         button.addEventListener('click', () => {
+          // The one being edited stays open, even if playback moves on into the next correction.
+          trackTimingSelectedPosition = point.position;
           const latest = getTrackTimingPoints(getTrackOffsetVideoId(false));
           const current = latest.find((candidate) => Math.abs(candidate.position - point.position) < 0.000001);
           setCurrentTrackTimingPointOffset(point.position, Number((current && current.offsetMs) || 0) + Number(button.dataset.delta || 0));
         });
       }
-      group.querySelector('[data-reset-point]').addEventListener('click', () => setCurrentTrackTimingPointOffset(point.position, 0));
+      group.querySelector('[data-reset-point]').addEventListener('click', () => { trackTimingSelectedPosition = point.position; setCurrentTrackTimingPointOffset(point.position, 0); });
       if (!selected) {
         // A closed row: pressing it opens it for editing.
         const row = group.querySelector('.ytmls-track-offset-row');
@@ -448,10 +456,6 @@
       setPropIfChanged(trackTimingAddPointEl, 'disabled', !enabled || !Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0);
     }
     if (renderPoints && trackTimingPopoverOpen()) renderTrackTimingPoints();
-    if (trackTimingTotalEl) {
-      setTextIfChanged(trackTimingTotalEl, customPointCount ? `今の位置の補正: ${formatOffsetMs(currentMs)}（途中のポイント ${customPointCount}個）` : '');
-      setPropIfChanged(trackTimingTotalEl, 'hidden', !customPointCount);
-    }
     if (typeof trackTimingPopoverEl?.querySelector === 'function') {
       // Only what applies now: shifting the whole song is for when there are points along it (with
       // one, its own buttons do the same), and 削除 only when there is something to delete.
@@ -589,7 +593,6 @@
     trackTimingPointsEl = pop.querySelector('.ytmls-track-offset-points');
     trackTimingAddPointEl = pop.querySelector('.ytmls-track-offset-add');
     trackTimingTitleEl = pop.querySelector('.ytmls-track-offset-track');
-    trackTimingTotalEl = null;
 
     pop.querySelectorAll('[data-nudge]').forEach(button => {
       button.addEventListener('click', () => nudgeCurrentTrackTiming(Number(button.dataset.nudge)));

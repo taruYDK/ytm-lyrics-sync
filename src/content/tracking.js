@@ -105,9 +105,21 @@
     return true;
   }
 
+  // How far a line is shifted by a wave still running (its translate), to find where it rests.
+  function lyricsWaveOffset(line) {
+    const value = typeof getComputedStyle === "function" ? getComputedStyle(line).translate : "";
+    const parts = String(value || "").split(/\s+/);
+    const y = parseFloat(parts[1]);
+    return Number.isFinite(y) ? y : 0;
+  }
+
   function scrollCurrentLineIntoView(lineEl, behavior = "smooth") {
     if (!lineEl || !listEl) return false;
-    cancelLyricsFollowScroll();
+    // A wave still running is left in place here: lyricsWaveScroll measures where its lines are on
+    // screen before replacing it, so a new line arriving mid-wave carries on smoothly. Every other
+    // way of moving cancels it first.
+    if (lyricScrollFrame) cancelAnimationFrame(lyricScrollFrame);
+    lyricScrollFrame = 0;
     const scroller = listEl;
     const height = scroller.clientHeight;
     if (!height) { pendingReturnToCurrent = true; return false; }
@@ -115,7 +127,7 @@
     const listRect = scroller.getBoundingClientRect();
     const lineRect = lineEl.getBoundingClientRect();
     const start = scroller.scrollTop;
-    const desired = Math.max(0, start + lineRect.top - listRect.top + lineRect.height / 2 - focusHeight);
+    const desired = Math.max(0, start + lineRect.top - lyricsWaveOffset(lineEl) - listRect.top + lineRect.height / 2 - focusHeight);
     const tail = Math.max(0, height - focusHeight - 180) + "px";
     if (scroller.style.getPropertyValue("--ytmls-trailing-space") !== tail) {
       scroller.style.setProperty("--ytmls-trailing-space", tail);
@@ -126,12 +138,14 @@
     // native smooth-scroll duration. 'instant' bypasses CSS scroll-behavior:smooth.
     if (behavior === "auto" || reducedMotion || Math.abs(target - start) < 1) {
       autoScrollUntil = performance.now() + 150;
+      cancelLyricsWave(scroller);
       scroller.scrollTo({left:0,top:target, behavior:"instant"});
       return true;
     }
     // Apple Music-style: each line on its own spring, the lower ones a little later.
     autoScrollUntil = performance.now() + 150;
     if (lyricsWaveScroll(scroller, lineEl, target)) return true;
+    cancelLyricsWave(scroller);
     // Without the Web Animations API: the whole list overshoots slightly and settles.
     const bounce = !document.documentElement.classList.contains("ytmls-extra-motion-disabled");
     const distance = Math.abs(target - start);

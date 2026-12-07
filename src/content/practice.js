@@ -276,7 +276,7 @@ function syncPracticeFullscreenTracking() {
  }
  if(tracking&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
   const rect=list.getBoundingClientRect(),lineRect=row.getBoundingClientRect();
-  const top=Math.max(0,list.scrollTop+lineRect.top-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||30)/100);
+  const top=Math.max(0,list.scrollTop+lineRect.top-(typeof lyricsWaveOffset==='function'?lyricsWaveOffset(row):0)-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||30)/100);
   const smooth=changed&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   cancelAnimationFrame(box.scrollFrame||0);box.scrollFrame=0;
   delete box.dataset.browsing;

@@ -369,7 +369,6 @@ function readingTokensToRomaji(tokens) {
   // The correction being edited in the timing pane (by its position); null: the one in effect now.
   let trackTimingSelectedPosition = null;
   let trackTimingTitleEl = null;
-  let trackTimingTotalEl = null;
   let lyricsHealthEl = null;
   let resyncButtonEl = null;
   let lyricsToolsEl = null;
@@ -3233,8 +3232,12 @@ addEventListener('message', (event) => {
     let text = '';
     try { text = String(globalThis.ytmlsLyricAt?.(time + 0.05, duration) || ''); } catch (_) {}
     if (!text || text === '♪') {
-      const next = STATE.lines.find((line) => Number(line.time) >= time - 0.05 && String(line.text || '').trim());
-      text = next ? String(next.text) : '';
+      // Lyric time, as the lines are timed (the correction in effect there applied).
+      let lyricTime = time;
+      try { if (typeof timingOffsetSeconds === 'function') lyricTime = time + (Number(timingOffsetSeconds(time, duration)) || 0); } catch (_) {}
+      const lineText = (line) => String((typeof editableLineText === 'function' ? editableLineText(line) : line.text) || '');
+      const next = STATE.lines.find((line) => Number(line.time) >= lyricTime - 0.05 && lineText(line).trim());
+      text = next ? lineText(next) : '';
     }
     return text.replace(/\s+/g, ' ').trim();
   }
@@ -3447,6 +3450,8 @@ addEventListener('message', (event) => {
   }
 
   function bindTrackTimingRange(range, group, point, videoId) {
+    range.addEventListener('pointerdown', () => { trackTimingSelectedPosition = point.position; });
+    range.addEventListener('keydown', () => { trackTimingSelectedPosition = point.position; });
     range.addEventListener('input', () => {
       paintTrackTimingRange(range);
       if (getTrackOffsetVideoId(false) !== videoId) return;
@@ -3521,12 +3526,14 @@ addEventListener('message', (event) => {
       bindTrackTimingRange(range, group, point, videoId);
       for (const button of group.querySelectorAll('[data-delta]')) {
         button.addEventListener('click', () => {
+          // The one being edited stays open, even if playback moves on into the next correction.
+          trackTimingSelectedPosition = point.position;
           const latest = getTrackTimingPoints(getTrackOffsetVideoId(false));
           const current = latest.find((candidate) => Math.abs(candidate.position - point.position) < 0.000001);
           setCurrentTrackTimingPointOffset(point.position, Number((current && current.offsetMs) || 0) + Number(button.dataset.delta || 0));
         });
       }
-      group.querySelector('[data-reset-point]').addEventListener('click', () => setCurrentTrackTimingPointOffset(point.position, 0));
+      group.querySelector('[data-reset-point]').addEventListener('click', () => { trackTimingSelectedPosition = point.position; setCurrentTrackTimingPointOffset(point.position, 0); });
       if (!selected) {
         // A closed row: pressing it opens it for editing.
         const row = group.querySelector('.ytmls-track-offset-row');
@@ -3664,10 +3671,6 @@ addEventListener('message', (event) => {
       setPropIfChanged(trackTimingAddPointEl, 'disabled', !enabled || !Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0);
     }
     if (renderPoints && trackTimingPopoverOpen()) renderTrackTimingPoints();
-    if (trackTimingTotalEl) {
-      setTextIfChanged(trackTimingTotalEl, customPointCount ? `今の位置の補正: ${formatOffsetMs(currentMs)}（途中のポイント ${customPointCount}個）` : '');
-      setPropIfChanged(trackTimingTotalEl, 'hidden', !customPointCount);
-    }
     if (typeof trackTimingPopoverEl?.querySelector === 'function') {
       // Only what applies now: shifting the whole song is for when there are points along it (with
       // one, its own buttons do the same), and 削除 only when there is something to delete.
@@ -3805,7 +3808,6 @@ addEventListener('message', (event) => {
     trackTimingPointsEl = pop.querySelector('.ytmls-track-offset-points');
     trackTimingAddPointEl = pop.querySelector('.ytmls-track-offset-add');
     trackTimingTitleEl = pop.querySelector('.ytmls-track-offset-track');
-    trackTimingTotalEl = null;
 
     pop.querySelectorAll('[data-nudge]').forEach(button => {
       button.addEventListener('click', () => nudgeCurrentTrackTiming(Number(button.dataset.nudge)));
@@ -7540,9 +7542,21 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     return true;
   }
 
+  // How far a line is shifted by a wave still running (its translate), to find where it rests.
+  function lyricsWaveOffset(line) {
+    const value = typeof getComputedStyle === "function" ? getComputedStyle(line).translate : "";
+    const parts = String(value || "").split(/\s+/);
+    const y = parseFloat(parts[1]);
+    return Number.isFinite(y) ? y : 0;
+  }
+
   function scrollCurrentLineIntoView(lineEl, behavior = "smooth") {
     if (!lineEl || !listEl) return false;
-    cancelLyricsFollowScroll();
+    // A wave still running is left in place here: lyricsWaveScroll measures where its lines are on
+    // screen before replacing it, so a new line arriving mid-wave carries on smoothly. Every other
+    // way of moving cancels it first.
+    if (lyricScrollFrame) cancelAnimationFrame(lyricScrollFrame);
+    lyricScrollFrame = 0;
     const scroller = listEl;
     const height = scroller.clientHeight;
     if (!height) { pendingReturnToCurrent = true; return false; }
@@ -7550,7 +7564,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     const listRect = scroller.getBoundingClientRect();
     const lineRect = lineEl.getBoundingClientRect();
     const start = scroller.scrollTop;
-    const desired = Math.max(0, start + lineRect.top - listRect.top + lineRect.height / 2 - focusHeight);
+    const desired = Math.max(0, start + lineRect.top - lyricsWaveOffset(lineEl) - listRect.top + lineRect.height / 2 - focusHeight);
     const tail = Math.max(0, height - focusHeight - 180) + "px";
     if (scroller.style.getPropertyValue("--ytmls-trailing-space") !== tail) {
       scroller.style.setProperty("--ytmls-trailing-space", tail);
@@ -7561,12 +7575,14 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     // native smooth-scroll duration. 'instant' bypasses CSS scroll-behavior:smooth.
     if (behavior === "auto" || reducedMotion || Math.abs(target - start) < 1) {
       autoScrollUntil = performance.now() + 150;
+      cancelLyricsWave(scroller);
       scroller.scrollTo({left:0,top:target, behavior:"instant"});
       return true;
     }
     // Apple Music-style: each line on its own spring, the lower ones a little later.
     autoScrollUntil = performance.now() + 150;
     if (lyricsWaveScroll(scroller, lineEl, target)) return true;
+    cancelLyricsWave(scroller);
     // Without the Web Animations API: the whole list overshoots slightly and settles.
     const bounce = !document.documentElement.classList.contains("ytmls-extra-motion-disabled");
     const distance = Math.abs(target - start);
@@ -8559,7 +8575,7 @@ function syncPracticeFullscreenTracking() {
  }
  if(tracking&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
   const rect=list.getBoundingClientRect(),lineRect=row.getBoundingClientRect();
-  const top=Math.max(0,list.scrollTop+lineRect.top-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||30)/100);
+  const top=Math.max(0,list.scrollTop+lineRect.top-(typeof lyricsWaveOffset==='function'?lyricsWaveOffset(row):0)-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||30)/100);
   const smooth=changed&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   cancelAnimationFrame(box.scrollFrame||0);box.scrollFrame=0;
   delete box.dataset.browsing;

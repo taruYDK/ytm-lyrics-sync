@@ -5,7 +5,7 @@ import vm from 'node:vm';
 test('Music Glass settings are isolated; disabling restores root and intensity is bounded',()=>{
  let listener,defaults;const toggles=[],opacity=[];
  const root={classList:{toggle:(name,on)=>{if(name === "music-glass") toggles.push(on);}},style:{setProperty:(key,value)=>opacity.push(value),removeProperty(){}}};
- const c=vm.createContext({document:{documentElement:root,body:null,addEventListener(){}},chrome:{storage:{local:{get:(d,cb)=>{if(!('appleShellEnabled' in d))defaults=d;cb({...d,appleShellEnabled:false});}},onChanged:{addListener:f=>listener=f}}},MutationObserver:class{observe(){}},setInterval(){},setTimeout,URL});
+ const c=vm.createContext({document:{documentElement:root,body:null,addEventListener(){}},chrome:{storage:{local:{get:(d,cb)=>{const {appleShellEnabled,...theme}=d;defaults=theme;cb({...d,appleShellEnabled:false});}},onChanged:{addListener:f=>listener=f}}},MutationObserver:class{observe(){}},setInterval(){},setTimeout,URL});
  vm.runInContext(fs.readFileSync(new URL('../extension/music-glass.js',import.meta.url),'utf8'),c);
  assert.deepEqual(Object.keys(defaults),['musicGlassEnabled','musicGlassArtwork','musicGlassIntensity','musicGlassHideScrollbar']);
  const count=toggles.length;listener({enabled:{newValue:false}},'local');assert.equal(toggles.length,count);

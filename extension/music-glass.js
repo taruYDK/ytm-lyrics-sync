@@ -304,8 +304,13 @@
     ensureAurora();
   }
   chrome.storage.sync?.get({enabled:true}, stored => { extensionEnabled = stored.enabled !== false; apply(); });
-  chrome.storage.local.get(defaults, stored => { settings = { ...defaults, ...stored }; apply(); });
-  chrome.storage.local.get({appleShellEnabled: true}, stored => { macShell = stored.appleShellEnabled !== false; apply(); });
+  // Read together, so the first paint already knows whether the Mac-style screen keeps the theme on.
+  chrome.storage.local.get({ ...defaults, appleShellEnabled: true }, stored => {
+    macShell = stored.appleShellEnabled !== false;
+    const { appleShellEnabled, ...theme } = stored;
+    settings = { ...defaults, ...theme };
+    apply();
+  });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'sync' && changes.enabled) { extensionEnabled = changes.enabled.newValue !== false; apply(); return; }
     if (area === 'local' && changes.appleShellEnabled) { macShell = changes.appleShellEnabled.newValue !== false; if (!Object.keys(defaults).some(key => changes[key])) { apply(); return; } }

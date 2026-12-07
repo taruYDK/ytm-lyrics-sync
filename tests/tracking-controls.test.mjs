@@ -287,3 +287,16 @@ test('timing pane: each correction shows the lyric at its start', () => {
   c.ytmlsLyricAt = () => 'second';
   assert.equal(c.trackTimingLyricAt(0.21, 100), 'second');
 });
+
+test('review fixes: one fade-in ramp, fades finish when the tab hides, a wave carries on mid-flight, the edited correction stays open', () => {
+  const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+  const bridge = read('extension/player-bridge.js'), tracking = read('src/content/tracking.js'), timing = read('src/content/timing-offset.js');
+  assert.match(bridge, /if \(fade\?\.kind !== 'in' \|\| fade\.media !== media \|\| fade\.rising\) return;\s*fade\.rising = true;/);
+  assert.match(bridge, /if \(onPlaying && media\) media\.removeEventListener\('playing', onPlaying\);/);
+  assert.match(bridge, /document\.addEventListener\('visibilitychange', \(\) => \{\s*if \(!document\.hidden \|\| !fade\) return;/);
+  // The running wave is not cancelled before lyricsWaveScroll measures it; the target ignores its offset.
+  const scrollFn = tracking.slice(tracking.indexOf('function scrollCurrentLineIntoView'), tracking.indexOf('if (lyricsWaveScroll(scroller, lineEl, target)) return true;'));
+  assert.doesNotMatch(scrollFn, /cancelLyricsFollowScroll\(\)/);
+  assert.match(scrollFn, /lineRect\.top - lyricsWaveOffset\(lineEl\)/);
+  assert.match(timing, /trackTimingSelectedPosition = point\.position;\s*const latest = getTrackTimingPoints/);
+});
