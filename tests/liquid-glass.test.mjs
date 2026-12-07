@@ -152,3 +152,31 @@ test('YouTube Music controls get the glass look only while the theme is on', () 
   // The lyrics source is a caption: no ring or glass layer.
   assert.match(css, /#ytmls-helpful > \.ytmls-source-badge::after \{ display: none !important; \}/);
 });
+
+test('switches look and move like Apple\'s: white knob, green when on, stretch while pressed, drag to switch', () => {
+  const read = name => fs.readFileSync(new URL('../extension/' + name, import.meta.url), 'utf8');
+  const glass = read('pages-glass.css'), style = read('style.css'), html = read('popup.html'), drag = read('switch-drag.js');
+  assert.match(glass, /\.switch, \.switch\.small \{ width: 51px !important; height: 31px !important;/);
+  assert.match(glass, /\.switch:active input:not\(:disabled\) \+ \.slider::before, \.switch\.is-dragging \.slider::before \{ width: 33px !important; \}/);
+  assert.match(glass, /input:checked \+ \.slider, \.switch\.small input:checked \+ \.slider \{ background: #34c759 !important;/);
+  assert.match(html, /<script src="switch-drag\.js"><\/script>/);
+  assert.match(drag, /input\.dispatchEvent\(new Event\('change', \{bubbles: true\}\)\);/);
+  assert.match(style, /\.ytmls-practice-switch:active input:not\(:disabled\) \+ \.ytmls-practice-switch-track::before, \.ytmls-practice-switch\.is-dragging \.ytmls-practice-switch-track::before \{ width:27px; \}/);
+  assert.match(read('../src/content/practice.js'), /practiceSwitchDrag\(control,input\);/);
+});
+
+test('switch drag: sliding right turns it on and the click after the drag does not undo it', () => {
+  const handlers = {}, winHandlers = {}, events = [];
+  const box = {dataset: {}, classList: {add() {}, remove() {}, toggle() {}}, addEventListener: (t, f) => { (handlers[t] ||= []).push(f); }};
+  const input = {checked: false, disabled: false, dispatchEvent: e => events.push(e.type)};
+  const c = vm.createContext({document: {readyState: 'complete', querySelectorAll: () => []}, addEventListener: (t, f) => { winHandlers[t] = f; }, setTimeout, Event: class { constructor(type) { this.type = type; } }});
+  vm.runInContext(fs.readFileSync(new URL('../extension/switch-drag.js', import.meta.url), 'utf8'), c);
+  c.ytmlsAttachSwitchDrag(box, input);
+  handlers.pointerdown[0]({button: 0, clientX: 10});
+  handlers.pointermove[0]({clientX: 30});
+  winHandlers.pointerup();
+  assert.equal(input.checked, true); assert.deepEqual(events, ['input', 'change']);
+  let prevented = false;
+  handlers.click[0]({preventDefault() { prevented = true; }, stopPropagation() {}});
+  assert.equal(prevented, true);
+});

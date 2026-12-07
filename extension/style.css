@@ -1172,12 +1172,20 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 #ytmls-fullscreen :focus-visible { outline:2px solid #ff8da5; outline-offset:3px; }
 @media(prefers-reduced-motion:reduce) { .ytmls-full-list { scroll-behavior:auto; } }
 
-.ytmls-practice-switch { position:relative; display:inline-block; width:42px; height:24px; flex:0 0 42px; }
+.ytmls-practice-switch { position:relative; display:inline-block; width:44px; height:26px; flex:0 0 44px; touch-action:pan-y; }
 .ytmls-practice-switch input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; z-index:1; }
-.ytmls-practice-switch-track { position:absolute; inset:0; background:rgba(var(--ytmls-ink),.25); border-radius:999px; transition:background .18s ease; }
-.ytmls-practice-switch-track::before { content:""; position:absolute; width:18px; height:18px; top:3px; left:3px; background:#fff; border-radius:50%; transition:transform .18s ease; box-shadow:0 1px 5px #0005; }
+/* Like Apple's switch (iOS proportions, a little smaller here): a plain white knob with a soft shadow
+   that stretches toward the middle while pressed, can be dragged across (practice.js), and settles
+   with a small spring. */
+.ytmls-practice-switch-track { position:absolute; inset:0; background:rgb(120 120 128 / .32); border-radius:999px; transition:background-color .25s ease; }
+.ytmls-practice-switch-track::before { content:""; position:absolute; width:22px; height:22px; top:2px; left:2px; background:#fff; border-radius:999px; box-shadow:0 3px 7px rgb(0 0 0 / .16), 0 2px 1px rgb(0 0 0 / .06), 0 0 0 .5px rgb(0 0 0 / .04); transition:transform .38s cubic-bezier(.3, 1.35, .5, 1), width .22s ease; }
 .ytmls-practice-switch input:checked + .ytmls-practice-switch-track { background:#34c759; }
 .ytmls-practice-switch input:checked + .ytmls-practice-switch-track::before { transform:translateX(18px); }
+.ytmls-practice-switch:active input:not(:disabled) + .ytmls-practice-switch-track::before, .ytmls-practice-switch.is-dragging .ytmls-practice-switch-track::before { width:27px; }
+.ytmls-practice-switch:active input:not(:disabled):checked + .ytmls-practice-switch-track::before, .ytmls-practice-switch.is-drag-on .ytmls-practice-switch-track::before { transform:translateX(13px); }
+.ytmls-practice-switch.is-drag-off .ytmls-practice-switch-track::before { transform:none; }
+.ytmls-practice-switch.is-drag-on .ytmls-practice-switch-track { background:#34c759; }
+.ytmls-practice-switch.is-drag-off .ytmls-practice-switch-track { background:rgb(120 120 128 / .32); }
 .ytmls-practice-switch input:focus-visible + .ytmls-practice-switch-track { outline:2px solid var(--ytmls-text); outline-offset:3px; }
 @media(prefers-reduced-motion:reduce) { .ytmls-practice-switch-track,.ytmls-practice-switch-track::before { transition:none; } }
 

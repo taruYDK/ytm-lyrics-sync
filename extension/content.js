@@ -8572,6 +8572,19 @@ function practicePane(title) {
  return {body,status,id:practiceVideoId(),lines:STATE.lines};
 }
 function practiceButton(body,label,fn) {const b=document.createElement('button');b.type='button';b.className='ytmls-tool-button';b.textContent=label;body.append(b);b.addEventListener('click',fn);return b;}
+// Drag the knob across to switch, like Apple's switches (a click still toggles). The classes show where
+// it will land while dragging (style.css).
+function practiceSwitchDrag(box,input){
+ let startX=null,moved=false,want=false,swallow=false;
+ const clear=()=>box.classList.remove('is-dragging','is-drag-on','is-drag-off');
+ box.addEventListener('pointerdown',e=>{if(input.disabled||e.button!==0)return;startX=e.clientX;moved=false;});
+ box.addEventListener('pointermove',e=>{if(startX===null)return;const dx=e.clientX-startX;if(!moved&&Math.abs(dx)<6)return;moved=true;want=dx>0;box.classList.add('is-dragging');box.classList.toggle('is-drag-on',want);box.classList.toggle('is-drag-off',!want);});
+ const end=commit=>{if(startX===null)return;startX=null;clear();if(!moved)return;swallow=true;setTimeout(()=>{swallow=false;},60);
+  if(commit&&want!==input.checked){input.checked=want;input.dispatchEvent(new Event('change',{bubbles:true}));}};
+ box.addEventListener('pointerup',()=>end(true));box.addEventListener('pointercancel',()=>end(false));box.addEventListener('lostpointercapture',()=>end(true));
+ box.addEventListener('pointerdown',e=>{if(startX!==null)box.setPointerCapture?.(e.pointerId);});
+ box.addEventListener('click',e=>{if(swallow){e.preventDefault();e.stopPropagation();swallow=false;}},true);
+}
 function practiceField(body,label,type,value) {
  const l=document.createElement('label');l.className='ytmls-practice-field';const t=document.createElement('span');t.textContent=label;const input=document.createElement(type==='textarea'?'textarea':'input');if(type!=='textarea')input.type=type;
  l.append(t);
@@ -8580,6 +8593,7 @@ function practiceField(body,label,type,value) {
   const control=document.createElement('span');control.className='ytmls-practice-switch';
   const visual=document.createElement('span');visual.className='ytmls-practice-switch-track';visual.setAttribute('aria-hidden','true');
   control.append(input,visual);l.append(control);
+  practiceSwitchDrag(control,input);
  }else{input.value=String(value??'');l.append(input);}
  body.append(l);return input;
 }
