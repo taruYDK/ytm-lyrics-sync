@@ -110,7 +110,7 @@
     Object.assign(externalLyricsButton.style, {fontFamily: type.fontFamily, fontSize: type.fontSize, fontWeight: type.fontWeight, letterSpacing: type.letterSpacing});
     if (externalLyricsOpen) hideExternalBackdrop(side, tab);
     Object.assign(externalLyricsButton.style, {left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px'});
-    const bottom = Math.min(sideRect.bottom, document.querySelector('ytmusic-player-bar')?.getBoundingClientRect().top || innerHeight, innerHeight);
+    const bottom = Math.min(sideRect.bottom, ytmPart('ytmusic-player-bar')?.getBoundingClientRect().top || innerHeight, innerHeight);
         // Align the external lyrics surface with the visible tabs, including the
     // widened left edge on wide screens. Native lyrics keep their own layout.
     const tabs = document.querySelector('ytmusic-player-page tp-yt-paper-tabs') || document.querySelector('ytmusic-player-page [role="tablist"]');

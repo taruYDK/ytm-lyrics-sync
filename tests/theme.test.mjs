@@ -5,7 +5,7 @@ import vm from 'node:vm';
 test('theme attribute and OS events bypass throttle and coalesce per frame',()=>{
  let callback,mediaCallback,reads=0;const frames=[],observed=[];
  const root={dataset:{},hasAttribute:()=>false,getAttribute:()=>null};let bg='rgb(0,0,0)';
- const context=vm.createContext({document:{documentElement:root,body:root,querySelector:()=>null},performance:{now:()=>100},
+ const context=vm.createContext({ytmPart:()=>null,document:{documentElement:root,body:root,querySelector:()=>null},performance:{now:()=>100},
  getComputedStyle:()=>{reads++;return {backgroundColor:bg}},
  MutationObserver:class{constructor(cb){callback=cb}observe(el,options){observed.push(options)}},
  matchMedia:()=>({matches:false,addEventListener:(_,cb)=>mediaCallback=cb}),requestAnimationFrame:cb=>frames.push(cb)});

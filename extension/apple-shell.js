@@ -70,7 +70,17 @@
     return sectionIndex > 0 ? 'playlist' : 'item';
   }
 
-  const q = selector => document.querySelector(selector);
+  // YouTube Music's own parts (one of each, for the life of the page), found once and kept while they
+  // are on the page: the player bar, for one, comes after the page's content, and every look for it
+  // walked past each row of a long playlist first.
+  const found = new Map();
+  const q = selector => {
+    const kept = found.get(selector);
+    if (kept?.isConnected) return kept;
+    const el = document.querySelector(selector);
+    if (el) found.set(selector, el); else found.delete(selector);
+    return el;
+  };
   const playerBar = () => q('ytmusic-player-bar');
   const layoutEl = () => q('ytmusic-app-layout');
   function barButton(selector) {
@@ -1900,6 +1910,26 @@
     });
   }
 
+  // What kind of page each browse page is, as attributes for apple-shell.css: an album or playlist
+  // (it has a header: striped rows) or a library page (filter chips and no carousels). The CSS used
+  // to ask this itself (ytmusic-browse-response:has(…) …), and then the browser restyled the whole
+  // page, every row of a long playlist, whenever anything in it changed (the playing song's mark, a
+  // hundred more songs loading in): some 16,000 parts at a time for 1,000 songs. Asked again every
+  // couple of seconds at most; a page keeps its kind while it is open.
+  const browseKindAt = new WeakMap();
+  function markBrowsePages() {
+    const now = performance.now();
+    for (const page of document.querySelectorAll('ytmusic-browse-response')) {
+      if (now - (browseKindAt.get(page) || -1e9) < 2000) continue;
+      browseKindAt.set(page, now);
+      const has = tag => page.getElementsByTagName(tag).length > 0;
+      const header = has('ytmusic-responsive-header-renderer') || has('ytmusic-detail-header-renderer');
+      const library = has('ytmusic-chip-cloud-renderer') && !has('ytmusic-carousel-shelf-renderer');
+      if (page.hasAttribute('data-ytmls-header') !== header) page.toggleAttribute('data-ytmls-header', header);
+      if (page.hasAttribute('data-ytmls-library') !== library) page.toggleAttribute('data-ytmls-library', library);
+    }
+  }
+
   function refreshMeasured() {
     if (!active()) {
       root.classList.remove('ytmls-am', 'ytmls-am-ambient-on', 'ytmls-am-compact', 'ytmls-am-no-side', 'ytmls-am-autohide', 'ytmls-am-side-peek');
@@ -1923,6 +1953,7 @@
     } else sideGoneSince = 0;
     lastSide = layout.side;
     schedulePrewarm();
+    markBrowsePages();
     build();
     // The sidebar is shown only over the page now, so YouTube Music's own side menu is kept narrow:
     // its column is then a small margin instead of a wide empty strip on the left of every page.

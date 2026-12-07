@@ -26,7 +26,7 @@
   const lyricsThemeMedia = matchMedia('(prefers-color-scheme: light)');
   lyricsThemeMedia.addEventListener('change', scheduleLyricsThemeRefresh);
   function updateLyricsTheme(force = false) {
-    const roots = [document.querySelector('ytmusic-player-page'), document.querySelector('ytmusic-app'), document.body, document.documentElement];
+    const roots = [ytmPart('ytmusic-player-page'), document.querySelector('ytmusic-app'), document.body, document.documentElement];
     for (const root of roots) {
       if (!root || observedThemeRoots.has(root)) continue;
       observedThemeRoots.add(root);

@@ -825,13 +825,13 @@ html.ytmls-am-compact:not(.ytmls-am-drawer-open):not(.ytmls-am-side-peek) .ytmls
 .ytmls-queue-row.is-current .ytmls-queue-title { color: var(--am-accent, #fa2d48); }
 .ytmls-queue-byline { font-size: 12px; color: rgb(255 255 255 / .55); }
 .ytmls-queue-duration { font-size: 11.5px; font-variant-numeric: tabular-nums; color: rgb(255 255 255 / .45); }
-/* The playing song: three small bars, like the Mac. */
+/* The playing song: three small bars, like the Mac. They hold still here: the panel blurs what is
+   behind it, and every movement inside it (even three tiny bars stepping) made the browser blur that
+   again, all the time the panel was open. */
 .ytmls-queue-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
-.ytmls-queue-bars i { width: 3px; height: 100%; border-radius: 1px; background: var(--am-accent, #fa2d48); animation: ytmls-queue-bar .9s ease-in-out infinite alternate; transform-origin: bottom; }
-.ytmls-queue-bars i:nth-child(2) { animation-delay: -.3s; }
-.ytmls-queue-bars i:nth-child(3) { animation-delay: -.6s; }
-@keyframes ytmls-queue-bar { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
-@media (prefers-reduced-motion: reduce) { .ytmls-queue-bars i { animation: none; } }
+.ytmls-queue-bars i { width: 3px; height: 100%; border-radius: 1px; background: var(--am-accent, #fa2d48); transform-origin: bottom; transform: scaleY(.55); }
+.ytmls-queue-bars i:nth-child(2) { transform: scaleY(1); }
+.ytmls-queue-bars i:nth-child(3) { transform: scaleY(.75); }
 
 /* ---------- Home and browse pages, Apple-style (Mac Music-style screen only) ----------
    Only looks: type, corners, shadows and colours; no sizes or layout of YouTube Music's own. */
@@ -950,9 +950,11 @@ html.ytmls-am ytmusic-menu-popup-renderer :is(tp-yt-paper-item, a, #navigation-e
 html.ytmls-am ytmusic-menu-popup-renderer tp-yt-paper-item::before { background: transparent !important; opacity: 0 !important; }
 html.ytmls-am ytmusic-menu-popup-renderer { box-shadow: 0 18px 48px rgb(0 0 0 / .42), 0 2px 8px rgb(0 0 0 / .2) !important; border: 0 !important; }
 /* No edge line at all: the dropdown and every wrapper between it and the menu draw no border, ring
-   or shadow of their own (only the menu's soft drop shadow stays). */
+   or shadow of their own (only the menu's soft drop shadow stays). The wrappers by name: "any
+   element that holds the menu" (*:has(…)) made the browser restyle a whole long playlist (some
+   16,000 parts for 1,000 songs) whenever anything in it changed, such as the playing song's mark. */
 html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-menu-popup-renderer),
-html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-menu-popup-renderer) *:has(ytmusic-menu-popup-renderer) {
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-menu-popup-renderer) :is(#contentWrapper, .dropdown-content, #contentWrapper > *, .dropdown-content > *):not(ytmusic-menu-popup-renderer) {
   border: 0 !important; outline: none !important; box-shadow: none !important; background: transparent !important;
 }
 html.ytmls-am ytmusic-menu-popup-renderer :is(tp-yt-paper-listbox, #items, [role="listbox"], [role="menu"]) { border: 0 !important; box-shadow: none !important; }
@@ -1046,7 +1048,7 @@ html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page) ytmusic-responsi
   border-bottom: 0 !important;
   border-radius: 8px !important;
 }
-html.ytmls-am ytmusic-browse-response:has(:is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)) :is(ytmusic-shelf-renderer, ytmusic-playlist-shelf-renderer) ytmusic-responsive-list-item-renderer:nth-of-type(even):not(:hover):not([is-selected]) {
+html.ytmls-am ytmusic-browse-response[data-ytmls-header] :is(ytmusic-shelf-renderer, ytmusic-playlist-shelf-renderer) ytmusic-responsive-list-item-renderer:nth-of-type(even):not(:hover):not([is-selected]) {
   background-color: rgb(255 255 255 / .035) !important;
 }
 html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page) ytmusic-responsive-list-item-renderer .title { font-weight: 600 !important; }
@@ -1231,7 +1233,10 @@ html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page) ytmusic-responsi
   background: linear-gradient(#fff, #fff) 0 100% / 3px 100% no-repeat,
               linear-gradient(#fff, #fff) 6px 100% / 3px 60% no-repeat,
               linear-gradient(#fff, #fff) 12px 100% / 3px 80% no-repeat;
-  animation: ytmls-am-list-bars .9s ease-in-out infinite alternate;
+  /* In steps, about seven times a second like a level meter, not on every frame: each step makes the
+     browser draw the list (and the glass over it) again, and at 60 a second the queue panel and long
+     playlists kept it busy all the time. */
+  animation: ytmls-am-list-bars .9s steps(6, jump-none) infinite alternate;
 }
 @keyframes ytmls-am-list-bars {
   0% { background-size: 3px 30%, 3px 100%, 3px 55%; }
@@ -1305,20 +1310,20 @@ html.ytmls-am.ytmls-am-side-peek .ytmls-am-sidebar { display: flex; width: 226px
    Library pages are the browse pages with a grid or a song list and filter chips but no carousels
    (the home page has carousels). Looks only; YouTube Music's own sizes stay. */
 /* The filter chips joined into one glass segmented bar, the chosen one a light bead. */
-html.ytmls-am ytmusic-browse-response:has(ytmusic-chip-cloud-renderer):not(:has(ytmusic-carousel-shelf-renderer)) ytmusic-chip-cloud-renderer #chips {
+html.ytmls-am ytmusic-browse-response[data-ytmls-library] ytmusic-chip-cloud-renderer #chips {
   border-radius: 12px;
   background: rgb(255 255 255 / .07);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   backdrop-filter: blur(20px) saturate(160%);
 }
-html.ytmls-am ytmusic-browse-response:has(ytmusic-chip-cloud-renderer):not(:has(ytmusic-carousel-shelf-renderer)) ytmusic-chip-cloud-chip-renderer :is(a, .gradient-box) {
+html.ytmls-am ytmusic-browse-response[data-ytmls-library] ytmusic-chip-cloud-chip-renderer :is(a, .gradient-box) {
   background: transparent !important;
   box-shadow: none !important;
   border-radius: 9px !important;
 }
-html.ytmls-am ytmusic-browse-response:has(ytmusic-chip-cloud-renderer):not(:has(ytmusic-carousel-shelf-renderer)) ytmusic-chip-cloud-chip-renderer:hover :is(a, .gradient-box) { background: rgb(255 255 255 / .08) !important; }
-html.ytmls-am ytmusic-browse-response:has(ytmusic-chip-cloud-renderer):not(:has(ytmusic-carousel-shelf-renderer)) ytmusic-chip-cloud-chip-renderer:is([is-selected], [chip-style="STYLE_PRIMARY"]) :is(a, .gradient-box) {
+html.ytmls-am ytmusic-browse-response[data-ytmls-library] ytmusic-chip-cloud-chip-renderer:hover :is(a, .gradient-box) { background: rgb(255 255 255 / .08) !important; }
+html.ytmls-am ytmusic-browse-response[data-ytmls-library] ytmusic-chip-cloud-chip-renderer:is([is-selected], [chip-style="STYLE_PRIMARY"]) :is(a, .gradient-box) {
   background: rgb(255 255 255 / .9) !important;
   box-shadow: 0 1px 4px rgb(0 0 0 / .25) !important;
 }
@@ -1331,7 +1336,7 @@ html.ytmls-am ytmusic-grid-renderer ytmusic-two-row-item-renderer:hover :is(ytmu
   box-shadow: 0 14px 30px rgb(0 0 0 / .4), 0 2px 6px rgb(0 0 0 / .22);
 }
 /* Song lists in the library: soft stripes, like the Mac's Songs view. */
-html.ytmls-am ytmusic-browse-response:has(ytmusic-chip-cloud-renderer):not(:has(ytmusic-carousel-shelf-renderer)) :is(ytmusic-shelf-renderer, ytmusic-playlist-shelf-renderer) ytmusic-responsive-list-item-renderer:nth-of-type(even):not(:hover):not([is-selected]) {
+html.ytmls-am ytmusic-browse-response[data-ytmls-library] :is(ytmusic-shelf-renderer, ytmusic-playlist-shelf-renderer) ytmusic-responsive-list-item-renderer:nth-of-type(even):not(:hover):not([is-selected]) {
   background-color: rgb(255 255 255 / .035) !important;
 }
 @media (prefers-reduced-motion: reduce) {

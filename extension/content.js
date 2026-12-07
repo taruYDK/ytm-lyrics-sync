@@ -222,6 +222,17 @@ function readingTokensToRomaji(tokens) {
 }
 
 // Feature: state.js
+// YouTube Music's own one-of-a-kind parts (the Now Playing page, the player bar), found once and kept
+// while they are on the page. They come after the page's content, so every document-wide look for
+// them first walked past each row of a long playlist (thousands of parts for 1,000 songs).
+const ytmKeptParts = new Map();
+function ytmPart(selector) {
+  const kept = ytmKeptParts.get(selector);
+  if (kept && kept.isConnected) return kept;
+  const el = document.querySelector(selector);
+  if (el) ytmKeptParts.set(selector, el); else ytmKeptParts.delete(selector);
+  return el;
+}
   const STATE = {
     enabled: true,
     fontSize: 32,
@@ -570,7 +581,7 @@ function perfProbeFramesText() {
   const lyricsThemeMedia = matchMedia('(prefers-color-scheme: light)');
   lyricsThemeMedia.addEventListener('change', scheduleLyricsThemeRefresh);
   function updateLyricsTheme(force = false) {
-    const roots = [document.querySelector('ytmusic-player-page'), document.querySelector('ytmusic-app'), document.body, document.documentElement];
+    const roots = [ytmPart('ytmusic-player-page'), document.querySelector('ytmusic-app'), document.body, document.documentElement];
     for (const root of roots) {
       if (!root || observedThemeRoots.has(root)) continue;
       observedThemeRoots.add(root);
@@ -957,14 +968,23 @@ function perfProbeFramesText() {
     if (playerPageTabsCache && now && now - playerPageTabsCache.at < 120 && playerPageTabsCache.tabs.every(el => el.isConnected)) return playerPageTabsCache.tabs.slice();
     const out = [];
     const seen = new Set();
-    for (const selector of selectors) {
-      for (const el of document.querySelectorAll(selector)) {
+    // Looked for inside the Now Playing page (its tab strip first), not the whole document: each
+    // selector made the browser walk every element of the page, a long playlist's rows included,
+    // a dozen times per look.
+    const page = ytmPart('ytmusic-player-page');
+    const strip = page && page.querySelector('#tabs, tp-yt-paper-tabs, paper-tabs');
+    const scopes = strip ? [strip, page] : [page || document];
+    for (const scope of scopes) {
+     if (out.length && scope !== scopes[0]) break;
+     for (const selector of (scope === strip ? ['tp-yt-paper-tab', 'paper-tab', '[role="tab"]'] : selectors)) {
+      for (const el of scope.querySelectorAll(selector)) {
         if (seen.has(el)) continue;
         seen.add(el);
         if (!isUsableTabElement(el)) continue;
         if (el.closest && el.closest('[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"]')) continue;
         out.push(el);
       }
+     }
     }
     if (now) playerPageTabsCache = {at: now, tabs: out.slice()};
     return out;
@@ -1240,7 +1260,7 @@ function perfProbeFramesText() {
     }
 
     // 2) 子要素の文字しか取れないUI。
-    const roots = [document.querySelector('ytmusic-player-page'), document.querySelector('#side-panel')].filter(Boolean);
+    const roots = [ytmPart('ytmusic-player-page'), document.querySelector('#side-panel')].filter(Boolean);
     const selectors = ['yt-formatted-string', '.tab-content', '[aria-label]', '[title]', 'span'];
     const seen = new Set();
     for (const root of roots) {
@@ -1612,7 +1632,7 @@ function perfProbeFramesText() {
     Object.assign(externalLyricsButton.style, {fontFamily: type.fontFamily, fontSize: type.fontSize, fontWeight: type.fontWeight, letterSpacing: type.letterSpacing});
     if (externalLyricsOpen) hideExternalBackdrop(side, tab);
     Object.assign(externalLyricsButton.style, {left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px'});
-    const bottom = Math.min(sideRect.bottom, document.querySelector('ytmusic-player-bar')?.getBoundingClientRect().top || innerHeight, innerHeight);
+    const bottom = Math.min(sideRect.bottom, ytmPart('ytmusic-player-bar')?.getBoundingClientRect().top || innerHeight, innerHeight);
         // Align the external lyrics surface with the visible tabs, including the
     // widened left edge on wide screens. Native lyrics keep their own layout.
     const tabs = document.querySelector('ytmusic-player-page tp-yt-paper-tabs') || document.querySelector('ytmusic-player-page [role="tablist"]');
@@ -2443,7 +2463,7 @@ addEventListener('message', (event) => {
   // from song to song). The player element and its frame, their own style attributes, YouTube
   // Music's attributes, and the size variables set on the page.
   function playerSizeDiagnostics() {
-    const page = document.querySelector("ytmusic-app-layout > ytmusic-player-page") || document.querySelector("ytmusic-player-page");
+    const page = document.querySelector("ytmusic-app-layout > ytmusic-player-page") || ytmPart('ytmusic-player-page');
     if (!page) return "none";
     const box = el => { if (!el) return "-"; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return `${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)} css:${cs.width}/${cs.height} max:${cs.maxWidth}/${cs.maxHeight} pad:${cs.padding} tf:${cs.transform === "none" ? "-" : cs.transform.slice(0, 40)}`; };
     const attrs = el => el ? [...el.attributes].filter(a => !/^(class|style|id|role|tabindex|aria-)/.test(a.name)).map(a => `${a.name}=${String(a.value).slice(0, 24)}`).join(",") : "-";
@@ -2508,7 +2528,7 @@ addEventListener('message', (event) => {
   function macToolbarDiagnostics() {
     try {
       if (!document.getElementById("ytmls-am")) return "off";
-      const bar = document.querySelector("ytmusic-player-bar");
+      const bar = ytmPart('ytmusic-player-bar');
       const describe = (el) => el ? `${el.localName}${el.id ? "#" + el.id : ""}${el.classList.length ? "." + [...el.classList].slice(0, 2).join(".") : ""}` : "none";
       return [["play", "#play-pause-button"], ["prev", ".previous-button"], ["next", ".next-button"], ["shuffle", ".shuffle"], ["repeat", ".repeat"]].map(([name, selector]) => {
         const ours = document.querySelector(`#ytmls-am .ytmls-am-${name}`);
@@ -2540,7 +2560,7 @@ addEventListener('message', (event) => {
   // anything whose tag or id says "comment". Element names, ids, classes and sizes only.
   function playerPageLayoutDiagnostics() {
     try {
-      const page = document.querySelector("ytmusic-player-page");
+      const page = ytmPart('ytmusic-player-page');
       if (!page) return "no player page";
       const box = (el) => { const r = el.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)}`; };
       const describe = (el) => `${el.localName}${el.id ? "#" + el.id : ""}${el.classList.length ? "." + [...el.classList].slice(0, 3).join(".") : ""}(${box(el)})`;
@@ -3708,7 +3728,7 @@ addEventListener('message', (event) => {
   }
 
   function ensurePlayerBarTimingControl() {
-    const playerBar = document.querySelector('ytmusic-player-bar');
+    const playerBar = ytmPart('ytmusic-player-bar');
     if (!playerBar) return;
     // In the Mac Music-style screen (apple-shell.js) YouTube Music's player bar is hidden, so use the menu.
     const useMenu = window.innerWidth <= 1100 || document.documentElement.classList.contains('ytmls-am');
@@ -9791,7 +9811,7 @@ function ensureYtmTabGlassSegment() {
  const root = document.documentElement;
  if (!root?.classList.contains('music-glass')) return null;
  // YouTube Music can leave an old tab bar in the page next to a new one: use the one that shows.
- const all = [...document.querySelectorAll('ytmusic-player-page tp-yt-paper-tabs')];
+ const all = [...(ytmPart('ytmusic-player-page')?.querySelectorAll('tp-yt-paper-tabs') || [])];
  // (Only asked when there are several: checkVisibility makes the browser work out the page's
  // styles, and this runs every 300ms.)
  const tabs = all.length === 1 ? all[0] : all.find(el => typeof el.checkVisibility !== 'function' || el.checkVisibility()) || all[0];
@@ -9801,7 +9821,7 @@ function ensureYtmTabGlassSegment() {
  const group = first?.parentElement;
  // A bead left from an earlier set of tabs (YouTube Music can rebuild them in place) stays where
  // it was and looks like a second chosen tab: only the current group keeps one.
- for (const stale of document.querySelectorAll('ytmusic-player-page .ytmls-seg-thumb')) {
+ for (const stale of (ytmPart('ytmusic-player-page')?.querySelectorAll('.ytmls-seg-thumb') || [])) {
   const owner = stale.parentElement;
   if (owner !== group && owner?.classList.contains('ytmls-tabs-segment')) stale.remove();
  }
@@ -9851,7 +9871,7 @@ function ytmAvDisabled(toggle, button) {
 }
 function ensureYtmAvToggleGlass() {
  if (!document.documentElement?.classList.contains('music-glass')) return null;
- const toggle = document.querySelector('ytmusic-player-page ytmusic-av-toggle');
+ const toggle = ytmPart('ytmusic-player-page')?.querySelector('ytmusic-av-toggle');
  const song = toggle?.querySelector('.song-button');
  const video = toggle?.querySelector('.video-button');
  const group = song?.parentElement;

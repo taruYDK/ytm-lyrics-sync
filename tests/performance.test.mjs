@@ -120,7 +120,7 @@ test('hidden main tick performs no DOM or playback work and resumes when visible
 
 test('empty state measurements ignore unrelated page and lyric-row updates',()=>{
  let frames=[];const observers=[];const panel={};
- const doc={documentElement:{classList:{contains:()=>false,toggle(){}}},querySelector:s=>s==='#ytmls-panel'?panel:null};
+ const doc={documentElement:{classList:{contains:()=>false,toggle(){}}},querySelector:s=>s==='#ytmls-panel'?panel:null,getElementById:()=>null};
  const c=vm.createContext({document:doc,setInterval(){},window:{addEventListener(){}},requestAnimationFrame:fn=>frames.push(fn),ResizeObserver:class{observe(){} disconnect(){}},MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this);}observe(target,opts){this.opts=opts;}disconnect(){}}});
  vm.runInContext(read('empty-width.js'),c);
  assert.equal(frames.length,1);frames.shift()();

@@ -27,7 +27,8 @@
       resize.observe(source); resize.observe(tabs);
     }
     const box = source.getBoundingClientRect(), tabBox = tabs.getBoundingClientRect();
-    const layout = document.querySelector('ytmusic-app-layout');
+    if (!appLayout?.isConnected) appLayout = document.querySelector('ytmusic-app-layout');
+    const layout = appLayout;
     const pageOpen = !layout || layout.hasAttribute('player-page-open') || layout.hasAttribute('player-fullscreened');
     const visible = pageOpen && box.width > 0 && box.height > 0 && tabBox.width > 0 && getComputedStyle(source).visibility !== 'hidden' && getComputedStyle(tabs).visibility !== 'hidden';
     if (!visible) { overlay.style.display = 'none'; source.style.removeProperty('opacity'); if(statusOverlay) statusOverlay.style.display='none'; if(statusSource) statusSource.style.removeProperty('opacity'); return; }
@@ -113,11 +114,15 @@
   // Marks on <html> for external-close.css and lyrics-motion.css, in place of html:has(...) rules
   // (those made Chrome recheck the whole page's styles on nearly every change).
   const root = document.documentElement;
+  let appLayout = null;
   function syncPageMarks() {
-    const layout = document.querySelector('ytmusic-app-layout');
+    if (!appLayout?.isConnected) appLayout = document.querySelector('ytmusic-app-layout');
+    const layout = appLayout;
     const closed = Boolean(layout && !layout.hasAttribute('player-page-open') && !layout.hasAttribute('player-fullscreened'));
     if (root.classList.contains('ytmls-player-page-closed') !== closed) root.classList.toggle('ytmls-player-page-closed', closed);
-    const menu = Boolean(document.querySelector('#ytmls-more[open], #ytmls-tools-pane:not([hidden])'));
+    // By id (a selector list walked the whole page, every row of a long playlist, on each change).
+    const more = document.getElementById('ytmls-more'), pane = document.getElementById('ytmls-tools-pane');
+    const menu = Boolean(more?.hasAttribute('open') || (pane && !pane.hasAttribute('hidden')));
     if (root.classList.contains('ytmls-lyrics-menu-open') !== menu) root.classList.toggle('ytmls-lyrics-menu-open', menu);
   }
   new MutationObserver(syncPageMarks).observe(root, {subtree: true, attributes: true, attributeFilter: ['player-page-open', 'player-fullscreened', 'open', 'hidden']});

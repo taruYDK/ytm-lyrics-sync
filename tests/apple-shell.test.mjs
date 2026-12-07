@@ -92,7 +92,7 @@ function classList() {
 }
 function runComments({tabs = [], panels = [], stored = {}} = {}) {
   let listener;
-  const page = {contains: () => true};
+  const page = {contains: () => true, querySelectorAll: selector => selector.includes('tp-yt-paper-tab') ? tabs : [], isConnected: true};
   const document = {
     hidden: false,
     querySelectorAll: selector => selector.includes('tp-yt-paper-tab') ? tabs : panels.filter(el => el.classList.contains('ytmls-comments-hidden')),
@@ -351,7 +351,11 @@ test('Now Playing page spans the window; the sidebar steps away and its button s
 test('popovers share the readable glass; library, lyrics and mini player get their Apple touches', () => {
   const lg = read('liquid-glass.css'), css = read('apple-shell.css');
   assert.match(lg, /:root:not\(\[data-ytmls-theme="light"\]\) :is\(#ytmls-panel #ytmls-tools-pane, #ytmls-more > \.ytmls-more-menu, #ytmls-track-offset-popover, #ytmls-reload-notice\) \{/);
-  assert.match(css, /ytmusic-browse-response:has\(ytmusic-chip-cloud-renderer\):not\(:has\(ytmusic-carousel-shelf-renderer\)\) ytmusic-chip-cloud-renderer #chips \{/, 'library chips as one segmented bar');
+  assert.match(css, /ytmusic-browse-response\[data-ytmls-library\] ytmusic-chip-cloud-renderer #chips \{/, 'library chips as one segmented bar');
+  assert.doesNotMatch(css, /ytmusic-browse-response:has\(/, 'no :has() on the browse page (a long playlist was restyled whole on every change)');
+  const shellJs = read('apple-shell.js');
+  assert.match(shellJs, /const library = has\('ytmusic-chip-cloud-renderer'\) && !has\('ytmusic-carousel-shelf-renderer'\);/, 'the page kind is marked by the script');
+  assert.doesNotMatch(css, /\*:has\(ytmusic-menu-popup-renderer\)/, 'no "any element holding the menu" selector');
   assert.match(css, /\.ytmls-line\.ytmls-aside-line \{ font-size: \.74em;/);
   const offset = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');
   assert.match(offset, /div\.classList\.add\("ytmls-aside-line"\)/);
@@ -582,4 +586,14 @@ test('playing again rises with an ease out, so the sound starts at once', () => 
   const bridge = fs.readFileSync(new URL('../extension/player-bridge.js', import.meta.url), 'utf8');
   assert.match(bridge, /const eased = rising \? 1 - \(1 - p\) \* \(1 - p\) : \.5 - Math\.cos\(Math\.PI \* p\) \/ 2;/);
   assert.match(bridge, /rampVolume\(media, 0, normal, Math\.round\(fadeMs \* \.7\), \(\) => \{\}, \(\) => \{\}, true\);/);
+});
+
+test('long lists stay light: no constant redraws or document-wide walks', () => {
+  const css = read('apple-shell.css');
+  assert.doesNotMatch(css, /animation: ytmls-queue-bar/, 'the queue panel bars hold still (the panel blur was redone every frame)');
+  assert.match(css, /animation: ytmls-am-list-bars \.9s steps\(6, jump-none\) infinite alternate;/, 'playlist bars step, not every frame');
+  assert.match(read('apple-shell.js'), /const found = new Map\(\);/, 'YouTube Music parts are kept once found');
+  assert.match(fs.readFileSync(new URL('../src/content/state.js', import.meta.url), 'utf8'), /function ytmPart\(selector\)/);
+  assert.match(fs.readFileSync(new URL('../src/content/auto-open.js', import.meta.url), 'utf8'), /const strip = page && page\.querySelector\('#tabs, tp-yt-paper-tabs, paper-tabs'\);/, 'tabs looked for in the tab strip');
+  assert.match(read('empty-width.js'), /document\.getElementById\('ytmls-more'\)/, 'menu marks by id');
 });

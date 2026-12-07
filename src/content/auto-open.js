@@ -41,14 +41,23 @@
     if (playerPageTabsCache && now && now - playerPageTabsCache.at < 120 && playerPageTabsCache.tabs.every(el => el.isConnected)) return playerPageTabsCache.tabs.slice();
     const out = [];
     const seen = new Set();
-    for (const selector of selectors) {
-      for (const el of document.querySelectorAll(selector)) {
+    // Looked for inside the Now Playing page (its tab strip first), not the whole document: each
+    // selector made the browser walk every element of the page, a long playlist's rows included,
+    // a dozen times per look.
+    const page = ytmPart('ytmusic-player-page');
+    const strip = page && page.querySelector('#tabs, tp-yt-paper-tabs, paper-tabs');
+    const scopes = strip ? [strip, page] : [page || document];
+    for (const scope of scopes) {
+     if (out.length && scope !== scopes[0]) break;
+     for (const selector of (scope === strip ? ['tp-yt-paper-tab', 'paper-tab', '[role="tab"]'] : selectors)) {
+      for (const el of scope.querySelectorAll(selector)) {
         if (seen.has(el)) continue;
         seen.add(el);
         if (!isUsableTabElement(el)) continue;
         if (el.closest && el.closest('[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"]')) continue;
         out.push(el);
       }
+     }
     }
     if (now) playerPageTabsCache = {at: now, tabs: out.slice()};
     return out;
@@ -324,7 +333,7 @@
     }
 
     // 2) 子要素の文字しか取れないUI。
-    const roots = [document.querySelector('ytmusic-player-page'), document.querySelector('#side-panel')].filter(Boolean);
+    const roots = [ytmPart('ytmusic-player-page'), document.querySelector('#side-panel')].filter(Boolean);
     const selectors = ['yt-formatted-string', '.tab-content', '[aria-label]', '[title]', 'span'];
     const seen = new Set();
     for (const root of roots) {

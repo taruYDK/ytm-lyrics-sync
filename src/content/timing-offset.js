@@ -493,7 +493,7 @@
   }
 
   function ensurePlayerBarTimingControl() {
-    const playerBar = document.querySelector('ytmusic-player-bar');
+    const playerBar = ytmPart('ytmusic-player-bar');
     if (!playerBar) return;
     // In the Mac Music-style screen (apple-shell.js) YouTube Music's player bar is hidden, so use the menu.
     const useMenu = window.innerWidth <= 1100 || document.documentElement.classList.contains('ytmls-am');

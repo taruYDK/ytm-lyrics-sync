@@ -761,7 +761,7 @@
   // from song to song). The player element and its frame, their own style attributes, YouTube
   // Music's attributes, and the size variables set on the page.
   function playerSizeDiagnostics() {
-    const page = document.querySelector("ytmusic-app-layout > ytmusic-player-page") || document.querySelector("ytmusic-player-page");
+    const page = document.querySelector("ytmusic-app-layout > ytmusic-player-page") || ytmPart('ytmusic-player-page');
     if (!page) return "none";
     const box = el => { if (!el) return "-"; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return `${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)} css:${cs.width}/${cs.height} max:${cs.maxWidth}/${cs.maxHeight} pad:${cs.padding} tf:${cs.transform === "none" ? "-" : cs.transform.slice(0, 40)}`; };
     const attrs = el => el ? [...el.attributes].filter(a => !/^(class|style|id|role|tabindex|aria-)/.test(a.name)).map(a => `${a.name}=${String(a.value).slice(0, 24)}`).join(",") : "-";
@@ -826,7 +826,7 @@
   function macToolbarDiagnostics() {
     try {
       if (!document.getElementById("ytmls-am")) return "off";
-      const bar = document.querySelector("ytmusic-player-bar");
+      const bar = ytmPart('ytmusic-player-bar');
       const describe = (el) => el ? `${el.localName}${el.id ? "#" + el.id : ""}${el.classList.length ? "." + [...el.classList].slice(0, 2).join(".") : ""}` : "none";
       return [["play", "#play-pause-button"], ["prev", ".previous-button"], ["next", ".next-button"], ["shuffle", ".shuffle"], ["repeat", ".repeat"]].map(([name, selector]) => {
         const ours = document.querySelector(`#ytmls-am .ytmls-am-${name}`);
@@ -858,7 +858,7 @@
   // anything whose tag or id says "comment". Element names, ids, classes and sizes only.
   function playerPageLayoutDiagnostics() {
     try {
-      const page = document.querySelector("ytmusic-player-page");
+      const page = ytmPart('ytmusic-player-page');
       if (!page) return "no player page";
       const box = (el) => { const r = el.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)}`; };
       const describe = (el) => `${el.localName}${el.id ? "#" + el.id : ""}${el.classList.length ? "." + [...el.classList].slice(0, 3).join(".") : ""}(${box(el)})`;
