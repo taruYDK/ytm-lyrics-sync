@@ -221,7 +221,12 @@ html.ytmls-am .ytmls-am-lcd { background: rgb(255 255 255 / .09); }
 /* Over a page (not the moving background alone), a little darker, so what scrolls under the
    toolbar stays behind its controls without the blur. */
 html.ytmls-am:not(.ytmls-am-page-open) .ytmls-am-toolbar::before {
-  background: linear-gradient(rgb(0 0 0 / .62), rgb(0 0 0 / .34) 62%, transparent);
+  background: linear-gradient(rgb(22 20 26 / .9), rgb(22 20 26 / .72) 62%, transparent);
+}
+/* Over a page the capsules and the display are nearly solid: with no blur, a song row scrolling
+   under the display showed through its title. A solid fill costs nothing to draw. */
+html.ytmls-am:not(.ytmls-am-page-open) :is(.ytmls-am-capsule, .ytmls-am-menu, .ytmls-am-account, .ytmls-am-lcd) {
+  background: rgb(38 35 42 / .94);
 }
 .ytmls-am-cluster { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ytmls-am-left { justify-self: start; }
