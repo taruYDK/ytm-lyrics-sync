@@ -9,8 +9,14 @@
     link.id='nav-'+panels[i].id;link.setAttribute('role','tab');link.setAttribute('aria-controls',panels[i].id);
     panels[i].setAttribute('role','tabpanel');panels[i].setAttribute('aria-labelledby',link.id);panels[i].tabIndex=0;
   });
+  // Each category's own heading is shown in the toolbar above the content (like System Settings), so
+  // its first heading in the page is marked and hidden there (settings-search.js shows it while searching).
+  panels.forEach(panel=>panel.querySelector('.section-title')?.classList.add('is-panel-title'));
+  const toolbarTitle=document.getElementById('contentTitle');
   function show(index,focus=false){
     links.forEach((link,i)=>{link.setAttribute('aria-selected',String(i===index));link.tabIndex=i===index?0:-1;panels[i].hidden=i!==index;});
+    if(toolbarTitle)toolbarTitle.textContent=links[index].textContent.trim();
+    document.dispatchEvent(new CustomEvent('ytmls-settings-shown'));
     document.querySelector('.settings-content').scrollTop=0;
     if(focus)links[index].focus();
   }

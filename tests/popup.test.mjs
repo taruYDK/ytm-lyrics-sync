@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 test('popup version follows manifest rather than a fixed release string',()=>{
   const html=readFileSync(new URL('../extension/popup.html',import.meta.url),'utf8');
-  assert.match(html,/id="extensionVersion"><\/div>/);
+  assert.match(html,/id="extensionVersion"><\/span>/);
   const source=readFileSync(new URL('../extension/popup.js',import.meta.url),'utf8');
   for(const version of ['2.2.0','9.8.7']){
     const elements=new Map();
@@ -56,3 +56,15 @@ test('popup: restored custom choices match runtime and notices expire or report 
  fail=true;c.saveProviderConfig();assert.match(note.textContent,/保存できません/);
 });
 
+
+test('settings look like macOS System Settings: sidebar search and app card, a toolbar with the category name', () => {
+  const html = readFileSync(new URL('../extension/popup.html', import.meta.url), 'utf8');
+  const nav = readFileSync(new URL('../extension/popup-navigation.js', import.meta.url), 'utf8');
+  const search = readFileSync(new URL('../extension/settings-search.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /<header class="header">/);
+  assert.match(html, /<input type="search" id="settingsSearch"/);
+  assert.match(html, /<div class="content-toolbar"><h1 id="contentTitle">/);
+  assert.match(html, /<link rel="stylesheet" href="popup-macos\.css">/);
+  assert.match(nav, /toolbarTitle\.textContent=links\[index\]\.textContent\.trim\(\);/);
+  assert.match(search, /if \(title\) title\.textContent = '検索結果';/);
+});

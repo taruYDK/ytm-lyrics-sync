@@ -64,13 +64,14 @@
 <link rel="stylesheet" href="popup-readable.css">
 <link rel="stylesheet" href="popup-apple.css">
 <link rel="stylesheet" href="pages-glass.css">
+<link rel="stylesheet" href="popup-macos.css">
 </head>
 <body>
-<header class="header"><div class="header-copy"><h1>YT Music 歌詞シンクロ</h1><div class="header-meta"><span>設定</span><div class="version" id="extensionVersion"></div></div></div>
-<div class="master-control"><span>全体のON／OFF</span><label class="switch" title="歌詞・背景テーマをまとめてON/OFF"><input type="checkbox" id="enabledToggle" aria-label="歌詞と背景テーマをまとめて有効にする"><span class="slider"></span></label>
-</div></header>
+
 <div class="popup-settings-layout">
   <aside class="settings-sidebar">
+    <div class="sidebar-search"><input type="search" id="settingsSearch" placeholder="検索" aria-label="設定を検索" autocomplete="off" spellcheck="false"></div>
+    <div class="app-card"><img src="icons/icon-48.png" alt="" width="32" height="32"><div class="app-card-text"><strong>YT Music 歌詞シンクロ</strong><span class="version" id="extensionVersion"></span></div></div>
     <nav class="settings-nav" aria-label="設定カテゴリ">
       <a href="#settings-appearance"><span class="nav-icon" data-icon="lyrics" aria-hidden="true"></span>歌詞表示</a>
       <a href="#settings-tracking"><span class="nav-icon" data-icon="tracking" aria-hidden="true"></span>自動追跡</a>
@@ -81,6 +82,9 @@
     <p class="sidebar-note">変更は自動で保存されます。</p>
   </aside>
   <main class="settings-content" aria-label="設定の内容">
+    <div class="content-toolbar"><h1 id="contentTitle">歌詞表示</h1><div class="master-control"><span>全体のON／OFF</span><label class="switch" title="歌詞・背景テーマをまとめてON/OFF"><input type="checkbox" id="enabledToggle" aria-label="歌詞と背景テーマをまとめて有効にする"><span class="slider"></span></label>
+</div></div>
+    <p class="search-empty" id="searchEmpty" hidden>見つかりませんでした</p>
     <div id="settings-appearance">
       <section class="section" id="settings-display" aria-label="歌詞表示">
         <h2 class="section-title">歌詞表示</h2>
@@ -195,6 +199,7 @@
 <script src="motion-popup.js"></script>
 <script src="switch-drag.js"></script>
 <script src="segmented.js"></script>
+<script src="settings-search.js"></script>
 </body>
 </html>
 
