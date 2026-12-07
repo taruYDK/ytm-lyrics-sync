@@ -154,7 +154,7 @@ html.music-glass-hide-scrollbar #ytmls-more .ytmls-more-body { scrollbar-width: 
 #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button,
 #ytmls-helpful > .ytmls-source-badge,
 ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button),
-#ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close) {
+#ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return) {
   border: 1px solid transparent !important;
   border-radius: 999px !important;
   background: var(--lg-pill-fill) padding-box !important;
@@ -173,7 +173,7 @@ ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button),
 /* The glass behind a pill's label: its own layer, so an SVG lens (which Chrome may draw at a lower
    resolution) never takes the label's sharpness with it. */
 :is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
-  ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close))::after {
+  ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return))::after {
   content: "" !important; position: absolute; inset: -1px; margin: 0 !important; opacity: 1 !important;
   border-radius: inherit; z-index: -1; pointer-events: none; background: none; transform: none;
   -webkit-backdrop-filter: var(--lg-backdrop-pill); backdrop-filter: var(--lg-backdrop-pill);
@@ -187,7 +187,7 @@ ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button),
 #ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
 ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen .ytmls-full-size button { position: relative; }
 :is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
-  ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close))::before {
+  ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return))::before {
   content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none;
   background: var(--lg-pill-rim);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
@@ -226,13 +226,13 @@ ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls
 }
 
 /* Hover swells the pill and lifts its light; pressing squeezes it. */
-:is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close)):not(:disabled):is(:hover, :focus-visible) {
+:is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return)):not(:disabled):is(:hover, :focus-visible) {
   transform: scale(1.05);
   color: rgb(var(--lg-ink)) !important;
   background: linear-gradient(rgb(255 255 255 / .1), rgb(255 255 255 / .1)) padding-box !important;
   box-shadow: var(--lg-pill-shadow), inset 0 0 14px rgb(255 255 255 / .1) !important;
 }
-:is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close)):not(:disabled):active {
+:is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return)):not(:disabled):active {
   transform: scale(.96); transition-duration: .1s !important;
 }
 /* Open or selected: the glass fills with light. */
@@ -412,13 +412,13 @@ html #ytmls-more .ytmls-glass-segment[data-lens="true"] > .ytmls-tool-button.ytm
 
 /* ---------- Fallbacks ---------- */
 @media (prefers-reduced-motion: reduce) {
-  :is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close)) { transition: none !important; transform: none !important; }
+  :is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return)) { transition: none !important; transform: none !important; }
 }
 /* "Reduce transparency": solid fills keep the rim but drop blur and lens. */
 @media (prefers-reduced-transparency: reduce) {
   :is(#ytmls-more > .ytmls-more-menu, #ytmls-panel #ytmls-tools-pane, #ytmls-track-offset-popover, #ytmls-reload-notice,
     #ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
-    ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close)) {
+    ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return)) {
     --lg-fill: var(--lg-fill-solid);
     --lg-fill-pill: var(--lg-fill-solid);
     --lg-pill-fill: linear-gradient(var(--lg-fill-solid), var(--lg-fill-solid));
@@ -476,7 +476,7 @@ details[data-closing="true"] > summary { list-style-type: disclosure-closed; }
 /* Reduced transparency: the glass layer behind pill labels goes too. */
 @media (prefers-reduced-transparency: reduce) {
   :is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
-  ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close))::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return))::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 }
 
 /* Small secondary text on glass (track name, help, status, candidate details): dimmer than this
@@ -861,3 +861,17 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-pin[data-pinned="true"] { c
 
 /* 今の歌詞に戻る hides once you are back at the current line (the pill's display must not keep it). */
 #ytmls-helpful > button.ytmls-tool-button[hidden] { display: none !important; }
+
+/* 今の歌詞に戻る in fullscreen wears the same glass as 閉じる beside it (the pill rules above), but keeps
+   its own showing: hidden until the lyrics are scrolled away, with its fade and small drop. */
+html #ytmls-fullscreen .ytmls-full-return {
+  opacity: 0 !important;
+  transition: opacity .2s ease, translate .25s cubic-bezier(.2, .9, .3, 1), box-shadow .2s ease, color .16s ease !important;
+}
+html #ytmls-fullscreen[data-browsing="true"][data-tracking-mode="auto"] .ytmls-full-return { opacity: 1 !important; }
+/* The two top-right buttons in fullscreen: the same type and size (閉じる had the browser's default
+   button font). */
+html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
+  padding: 10px 16px !important;
+  font: 600 13.5px/1.2 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Segoe UI", Roboto, sans-serif !important;
+}
