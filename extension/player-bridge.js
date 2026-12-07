@@ -210,7 +210,9 @@
     if (restore && media) { try { media.volume = normal; } catch (_) {} }
   }
   // aborted: something else moved the volume meanwhile (theirs is kept).
-  function rampVolume(media, from, to, ms, done, aborted = () => {}) {
+  // rising: ease out, so the sound is there at once and only its last part swells (an ease in and
+  // out kept the first tenth of a second nearly silent, and playing seemed to start late).
+  function rampVolume(media, from, to, ms, done, aborted = () => {}, rising = false) {
     const started = performance.now();
     let last = from;
     try { media.volume = from; last = media.volume; } catch (_) { fade = null; done(); return; }
@@ -218,7 +220,7 @@
       if (!fade || fade.media !== media) return;
       if (Math.abs(media.volume - last) > .002) { fade = null; aborted(); return; }
       const p = Math.min(1, (now - started) / ms);
-      const eased = .5 - Math.cos(Math.PI * p) / 2;
+      const eased = rising ? 1 - (1 - p) * (1 - p) : .5 - Math.cos(Math.PI * p) / 2;
       try { media.volume = Math.min(1, Math.max(0, from + (to - from) * eased)); last = media.volume; } catch (_) {}
       if (p < 1) fade.frame = requestAnimationFrame(step);
       else { fade = null; done(); }
@@ -262,7 +264,7 @@
       fade.rising = true;
       clearTimeout(fade.timer);
       media.removeEventListener('playing', rise);
-      rampVolume(media, 0, normal, Math.round(fadeMs * .7), () => {});
+      rampVolume(media, 0, normal, Math.round(fadeMs * .7), () => {}, () => {}, true);
     };
     // Rise once the sound really starts (or after a moment, if it never says so).
     if (!media.paused && media.readyState >= 3) rise();

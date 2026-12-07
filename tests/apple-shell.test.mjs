@@ -315,6 +315,9 @@ test('moving artwork background, Up Next history / autoplay, album capsules and 
   assert.match(js, /function updateAmbient\(\)/);
   assert.match(js, /function paintAmbientShape\(canvas, image/, 'each shape is blurred once per song into a canvas');
   assert.match(js, /const AMBIENT_FPS = 2, AMBIENT_SCALE = \.25;/, 'one small canvas, twice a second (each new picture redraws the whole window)');
+  assert.match(js, /if \(!open\) shownBehind = behindKey\(behindPage\(\)\);/, 'the page shown before Now Playing opened is remembered');
+  assert.match(js, /if \(key === shownBehind\) \{ prewarmedBehind = key; return; \}/, 'a page already shown is not warmed up again (a long playlist stopped the screen)');
+  assert.doesNotMatch(css, /transition: transform \.6s ease, opacity \.6s ease, filter \.6s ease;/, 'the cover shadow does not animate its blur');
   assert.match(js, /addEventListener\('wheel', holdAmbientForScroll, \{capture: true, passive: true\}\);/, 'the background holds still while something scrolls');
   const shellCss = fs.readFileSync(new URL('../extension/apple-shell.css', import.meta.url), 'utf8');
   assert.match(shellCss, /html\.ytmls-am :is\(\.ytmls-am-capsule, \.ytmls-am-menu, \.ytmls-am-account, \.ytmls-am-lcd, \.ytmls-am-volume, \.ytmls-am-btn\),\nhtml\.ytmls-am \.ytmls-am-toolbar::before,[^}]*backdrop-filter: none !important;/, 'the toolbar is tinted, not blurred, on every page (no blur inside a blur over a scrolling list)');
@@ -573,4 +576,10 @@ test('fullscreen progress bar: the time and the lyric at the pointer, beside it'
   assert.match(js, /tip\.className = 'ytmls-am-tip is-beside ytmls-full-tip';/);
   assert.match(js, /globalThis\.ytmlsLyricAt\?\.\(time, duration\)/);
   assert.match(js, /progress\.addEventListener\('pointerleave', \(\) => \{ if \(!seeking\) tip\.classList\.remove\('is-on'\); \}\);/);
+});
+
+test('playing again rises with an ease out, so the sound starts at once', () => {
+  const bridge = fs.readFileSync(new URL('../extension/player-bridge.js', import.meta.url), 'utf8');
+  assert.match(bridge, /const eased = rising \? 1 - \(1 - p\) \* \(1 - p\) : \.5 - Math\.cos\(Math\.PI \* p\) \/ 2;/);
+  assert.match(bridge, /rampVolume\(media, 0, normal, Math\.round\(fadeMs \* \.7\), \(\) => \{\}, \(\) => \{\}, true\);/);
 });

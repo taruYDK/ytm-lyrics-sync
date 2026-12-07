@@ -1518,14 +1518,16 @@ html.ytmls-am.music-glass ytmusic-player:not([video-mode]) #song-image::before {
   filter: blur(30px);
   transform: translateY(26px);
   pointer-events: none;
-  transition: transform .6s ease, opacity .6s ease, filter .6s ease;
+  /* Not the blur: a changing blur is worked out again for every frame, right when a song starts or
+     stops and the machine is busy with it. The shadow comes in and goes with its opacity and place. */
+  transition: transform .6s ease, opacity .6s ease;
 }
 html.ytmls-am.music-glass.ytmls-am-paused ytmusic-player:not([video-mode]) #song-image {
   transform: scale(.86);
   transition: transform .5s cubic-bezier(.4, 0, .2, 1) .25s !important;
 }
 html.ytmls-am.music-glass.ytmls-am-paused ytmusic-player:not([video-mode]) #song-image::before {
-  opacity: .55; filter: blur(18px); transform: translateY(10px);
+  opacity: .55; transform: translateY(10px);
   transition-delay: .25s;
 }
 @media (prefers-reduced-motion: reduce) {

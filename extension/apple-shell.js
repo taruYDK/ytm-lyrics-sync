@@ -1752,7 +1752,7 @@
     if (event.target?.closest?.('.ytmls-am-sidebar, ytmusic-menu-popup-renderer, tp-yt-iron-dropdown')) return;
     toggleSidePeek(false);
   }, true);
-  let pageFitTimer = 0, pageMovingTimer = 0;
+  let pageFitTimer = 0, pageMovingTimer = 0, shownBehind = null;
   // While the Now Playing page opens or closes, the moving background's drift rests (and a new
   // background waits to be drawn), so the motion has the machine to itself.
   function markPageMoving() {
@@ -1768,6 +1768,8 @@
     clearTimeout(pageFitTimer);
     if (open !== root.classList.contains('ytmls-am-page-open')) markPageMoving();
     root.classList.toggle('ytmls-am-page-open', open);
+    // The page behind, as it was on screen: already laid out, so it needs no warming up later.
+    if (!open) shownBehind = behindKey(behindPage());
     if (!open) {
       const clear = () => { page.style.removeProperty('--ytmls-am-page-shift'); page.style.removeProperty('--ytmls-am-page-width'); page.style.removeProperty('--ytmls-am-art-max'); };
       if (!active() || !root.classList.contains('ytmls-am')) { clear(); return; }
@@ -1848,6 +1850,11 @@
   // content-visibility). So once things are quiet, it is done once in advance: the page behind is let
   // out of content-visibility for a moment (it stays invisible: visibility hidden), laid out, and the
   // pictures in view are decoded. Again whenever a different page comes to be behind.
+  // shownBehind: the page that was on screen before the Now Playing page opened over it. The browser
+  // keeps its layout while it is hidden (content-visibility), so only a page never shown (YouTube
+  // Music opened straight on Now Playing) is warmed up. Warming up a long playlist (hundreds of
+  // songs) laid out the whole page at once and stopped the screen for a moment, often just as the
+  // song started.
   let prewarmedBehind = null, prewarmTimer = 0, prewarming = false;
   function behindPage() {
     return layoutEl()?.querySelector(':scope > #content, :scope > [slot="content"]') || null;
@@ -1859,6 +1866,7 @@
     if (prewarming || prewarmTimer || !root.classList.contains('ytmls-am-page-open')) return;
     const behind = behindPage(), key = behindKey(behind);
     if (!behind || !key || key === prewarmedBehind) return;
+    if (key === shownBehind) { prewarmedBehind = key; return; }
     prewarmTimer = setTimeout(() => {
       prewarmTimer = 0;
       const idle = globalThis.requestIdleCallback || (fn => setTimeout(fn, 1));
