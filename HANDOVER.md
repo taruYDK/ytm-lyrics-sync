@@ -12,6 +12,7 @@ YT Music 歌詞シンクロの開発内容をまとめた引き継ぎ用のメ�
 - その他 → 表示：「この曲の表示設定」の画面をやめ、ふりがな・カタカナ読み・ローマ字をメニュー内のスイッチ行に（`practice.js` の `PRACTICE_MENU_SWITCHES`）。この曲に独自設定があるときだけ「この曲の表示を共通設定に戻す」。
 - 設定：「再生・演出」を「背景」にまとめて「見た目と動き」。
 - 「その他」ボタンを丸い「…」に（`aria-label`/`title` は「歌詞のメニュー」、`.ytmls-more-dots-button`）。中身は同じ `#ytmls-more`。
+- 「…」メニューの一番下に「設定」：設定画面（popup.html）をページの真ん中に iframe で出す（`settings-overlay.js`、`popup-embed.js`）。Chrome のツールバーのポップアップは位置を変えられないため。`web_accessible_resources` は popup.html だけ、music.youtube.com だけ。× / Esc（枠の中からは postMessage）/ 外側クリックで閉じる。
 - 歌詞のツール画面はすべて右上の丸い × で閉じる（`.ytmls-pane-x`、内容を作り直すたびに付け直す）。下の「閉じる」は `data-pane-close` で非表示。
 
 ## 使わない機能を削除（2026-12-07）

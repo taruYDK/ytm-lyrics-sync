@@ -145,3 +145,15 @@ test('every tool pane closes from a round × at its top right; the bottom 閉じ
   assert.match(panel, /if \(lyricsToolsPaneEl\.firstElementChild && paneX\.parentNode !== lyricsToolsPaneEl\) lyricsToolsPaneEl\.prepend\(paneX\);/);
   assert.match(css, /#ytmls-tools-pane \[data-pane-close="true"\] \{ display: none !important; \}/);
 });
+
+test('設定 in the lyrics menu opens the settings page in the middle of YouTube Music', () => {
+  const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+  const overlay = read('src/content/settings-overlay.js'), panel = read('src/content/lyrics-panel.js');
+  const manifest = JSON.parse(read('extension/manifest.json'));
+  assert.match(panel, /settingsButton\.addEventListener\("click", \(\) => \{ closeMoreMenu\(more\); openSettingsOverlay\(\); \}\);/);
+  assert.match(overlay, /chrome\.runtime\.getURL\('popup\.html\?embedded=1'\)/);
+  assert.match(overlay, /event\.origin === origin && event\.data && event\.data\.type === 'ytmls-settings-close'/);
+  // Only the settings page, and only for YouTube Music.
+  assert.deepEqual(manifest.web_accessible_resources, [{resources: ['popup.html'], matches: ['https://music.youtube.com/*']}]);
+  assert.match(read('extension/popup.html'), /<script src="popup-embed\.js"><\/script>/);
+});

@@ -292,3 +292,7 @@ select.segmented-source { display: none !important; }
 .setting-row.is-stacked { flex-wrap: wrap; align-items: flex-start; row-gap: 10px; }
 .setting-row.is-stacked > .label-block { flex: 1 0 100%; }
 .setting-row.is-stacked > .segmented { align-self: flex-start; }
+
+/* Shown in the middle of YouTube Music (popup-embed.js): the page fills its frame. */
+html.ytmls-embedded body { width: 100vw !important; height: 100vh !important; max-height: none !important; }
+html.ytmls-embedded .header { padding-right: 56px !important; } /* room for the overlay's × */

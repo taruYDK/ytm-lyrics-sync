@@ -1121,7 +1121,15 @@
     const diagnosticsGroup = document.createElement("div");
     diagnosticsGroup.id = "ytmls-diagnostics-menu";
     diagnosticsGroup.className = "ytmls-menu-group ytmls-menu-footer";
-    diagnosticsGroup.append(diagnosticDetails);
+    // The extension's settings, in the middle of the page (settings-overlay.js).
+    const settingsButton = document.createElement("button");
+    settingsButton.type = "button";
+    settingsButton.className = "ytmls-tool-button";
+    settingsButton.id = "ytmls-open-settings";
+    settingsButton.dataset.icon = "gear";
+    settingsButton.textContent = "設定";
+    settingsButton.addEventListener("click", () => { closeMoreMenu(more); openSettingsOverlay(); });
+    diagnosticsGroup.append(settingsButton, diagnosticDetails);
     menuBody.append(diagnosticsGroup);
     // The Perf: timings only run while someone is looking at the diagnostics.
     diagnosticDetails.addEventListener("toggle", () => { if (diagnosticDetails.open && typeof perfProbeStart === "function") perfProbeStart(); });
