@@ -288,3 +288,7 @@ select.segmented-source { display: none !important; }
   .segmented > button + button::before { background: rgb(0 0 0 / .12); }
 }
 @media (prefers-reduced-motion: reduce) { .segmented-thumb { transition: none; } }
+/* A row whose control sits under its text (ジャケット背景: the three segments are wide). */
+.setting-row.is-stacked { flex-wrap: wrap; align-items: flex-start; row-gap: 10px; }
+.setting-row.is-stacked > .label-block { flex: 1 0 100%; }
+.setting-row.is-stacked > .segmented { align-self: flex-start; }
