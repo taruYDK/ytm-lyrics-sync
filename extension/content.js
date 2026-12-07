@@ -8918,6 +8918,37 @@ function buildFullscreenNowPlaying(box) {
   if (Number.isFinite(duration) && duration > 0 && Number.isFinite(time)) seekTo(Math.min(1, Math.max(0, (time + step) / duration)));
  });
  box.nowSeeking = () => seeking;
+ // Over the bar: the time and the lyric sung at that point, like the top bar's tip (apple-shell.js,
+ // same look), above the track and right of the pointer so the pointer does not cover it.
+ const tip = document.createElement('div');
+ tip.className = 'ytmls-am-tip is-beside ytmls-full-tip';
+ tip.setAttribute('aria-hidden', 'true');
+ tip.innerHTML = '<span class="ytmls-am-tip-time"></span><span class="ytmls-am-tip-lyric"></span>';
+ box.append(tip);
+ const showTip = event => {
+  const media = getVideoElement(), duration = getAuthoritativeDuration(media);
+  if (!Number.isFinite(duration) || duration <= 0) { tip.classList.remove('is-on'); return; }
+  const ratio = ratioAt(event), time = ratio * duration;
+  let lyric = '';
+  try { lyric = globalThis.ytmlsLyricAt?.(time, duration) || ''; } catch (_) {}
+  const [timeEl, lyricEl] = tip.children;
+  const text = fullscreenNowTime(time);
+  if (timeEl.textContent !== text) timeEl.textContent = text;
+  if (lyricEl.textContent !== lyric) lyricEl.textContent = lyric;
+  lyricEl.hidden = !lyric;
+  tip.classList.toggle('has-lyric', Boolean(lyric));
+  const track = progress.querySelector('.ytmls-full-progress-track').getBoundingClientRect();
+  const x = track.left + track.width * ratio, gap = 32, width = tip.offsetWidth;
+  tip.style.left = `${Math.round(x + gap + width <= innerWidth - 8 ? x + gap : Math.max(8, x - gap - width))}px`;
+  tip.style.top = `${Math.round(track.top - tip.offsetHeight - 10)}px`;
+  tip.classList.add('is-on');
+ };
+ progress.addEventListener('pointermove', showTip);
+ progress.addEventListener('pointerdown', showTip);
+ progress.addEventListener('pointerleave', () => { if (!seeking) tip.classList.remove('is-on'); });
+ const hideTipAfterSeek = event => { if (!progress.matches(':hover')) tip.classList.remove('is-on'); else showTip(event); };
+ progress.addEventListener('pointerup', hideTipAfterSeek);
+ progress.addEventListener('pointercancel', () => tip.classList.remove('is-on'));
 
  const transport = document.createElement('div');
  transport.className = 'ytmls-full-transport';
