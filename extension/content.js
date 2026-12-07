@@ -8792,7 +8792,7 @@ function updatePracticeFullscreenHeader(box) {
  if(artist.textContent!==artistText)artist.textContent=artistText;artist.hidden=!artistText;
  const image=document.querySelector('ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img');
  const src=image?.currentSrc||image?.src||'';const cover=box.querySelector('.ytmls-full-cover');
- if(cover.getAttribute('src')!==src){if(src)cover.src=src;else cover.removeAttribute('src');}
+ if(cover.getAttribute('src')!==src){const old=cover.getAttribute('src');if(src){cover.src=src;globalThis.ytmlsCrossfadeImage?.(cover,old);}else cover.removeAttribute('src');}
  if(cover.hidden!==!src)cover.hidden=!src;
 }
 function refreshPracticeFullscreen() {

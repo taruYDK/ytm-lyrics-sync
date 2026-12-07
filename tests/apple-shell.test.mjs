@@ -563,3 +563,22 @@ test('settings: ジャケット背景 shows and saves the two settings behind it
   listeners.forEach(f => f({musicGlassArtwork: {newValue: true}}, 'local'));
   assert.equal(jacket.value, 'still');
 });
+
+test('song change: the old background stays until the new one has faded in, and the cover crossfades', () => {
+  const js = read('apple-shell.js'), css = read('apple-shell.css'), practice = fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8');
+  // The old layers are no longer faded the moment the song changes, only after the new one is in.
+  assert.doesNotMatch(js, /image\.src = art;\s*for \(const old of layers\)/);
+  assert.match(js, /requestAnimationFrame\(\(\) => layer\.classList\.add\('is-ready'\)\);[\s\S]{0,400}setTimeout\(\(\) => \{\s*for \(const old of host\.querySelectorAll/);
+  assert.match(js, /image\.onerror = \(\) => \{ layer\.remove\(\); ambientLayers\.delete\(layer\); \};/);
+  assert.match(js, /globalThis\.ytmlsCrossfadeImage = crossfadeImage;/);
+  assert.match(js, /attributeFilter: \['src'\], attributeOldValue: true/);
+  assert.match(css, /html\.music-glass ytmusic-player #song-image img\.ytmls-cover-ghost\.is-leaving \{ opacity: 0 !important; \}/);
+  assert.match(practice, /globalThis\.ytmlsCrossfadeImage\?\.\(cover,old\)/);
+});
+
+test('fullscreen progress bar: the time and the lyric at the pointer, beside it', () => {
+  const js = fs.readFileSync(new URL('../src/content/fullscreen-now.js', import.meta.url), 'utf8');
+  assert.match(js, /tip\.className = 'ytmls-am-tip is-beside ytmls-full-tip';/);
+  assert.match(js, /globalThis\.ytmlsLyricAt\?\.\(time, duration\)/);
+  assert.match(js, /progress\.addEventListener\('pointerleave', \(\) => \{ if \(!seeking\) tip\.classList\.remove\('is-on'\); \}\);/);
+});

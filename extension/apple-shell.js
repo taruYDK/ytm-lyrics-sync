@@ -1474,6 +1474,16 @@
       startAmbient(layer);
       drawAmbient(layer, ambientStill() ? 0 : ambientClock);
       requestAnimationFrame(() => layer.classList.add('is-ready'));
+      // The old background stays underneath until this one has faded in (1.2s), then fades out:
+      // it never leaves before the new picture is there, so the window does not dim in between.
+      setTimeout(() => {
+        for (const old of host.querySelectorAll(':scope > .ytmls-am-ambient')) {
+          if (old === layer || old.classList.contains('is-leaving')) continue;
+          if (old.compareDocumentPosition(layer) & Node.DOCUMENT_POSITION_PRECEDING) continue; // a newer one
+          old.classList.add('is-leaving');
+          setTimeout(() => { old.remove(); ambientLayers.delete(old); }, 1400);
+        }
+      }, 1250);
     };
     const whenIdle = typeof requestIdleCallback === 'function' ? fn => requestIdleCallback(fn, {timeout: 600}) : fn => setTimeout(fn, 0);
     image.onload = () => {
@@ -1481,11 +1491,47 @@
       const decoded = typeof image.decode === 'function' ? image.decode().catch(() => {}) : Promise.resolve();
       decoded.then(() => whenIdle(paint));
     };
+    // A picture that cannot load: drop the new layer and keep the one already showing.
+    image.onerror = () => { layer.remove(); ambientLayers.delete(layer); };
     image.src = art;
-    for (const old of layers) {
-      old.classList.add('is-leaving');
-      setTimeout(() => { old.remove(); ambientLayers.delete(old); }, 1400);
-    }
+  }
+  // ---------- The cover crossfades when the song changes, like Apple Music ----------
+  // A copy of the old picture is laid over the cover and fades out once the new one has loaded
+  // (YouTube Music swaps the picture at once, and shows nothing while the new one loads).
+  function crossfadeImage(img, oldSrc) {
+    if (!img?.isConnected || !oldSrc || oldSrc === img.getAttribute('src') || ambientStill()) return;
+    const host = img.parentElement;
+    if (!host || !img.offsetWidth) return;
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    host.querySelectorAll(':scope > .ytmls-cover-ghost').forEach(old => old.remove());
+    const ghost = document.createElement('img');
+    ghost.className = 'ytmls-cover-ghost';
+    ghost.alt = ''; ghost.setAttribute('aria-hidden', 'true'); ghost.src = oldSrc;
+    const style = getComputedStyle(img);
+    Object.assign(ghost.style, {
+      left: `${img.offsetLeft}px`, top: `${img.offsetTop}px`, width: `${img.offsetWidth}px`, height: `${img.offsetHeight}px`,
+      borderRadius: style.borderRadius, objectFit: style.objectFit,
+    });
+    host.append(ghost);
+    let done = false;
+    const fade = () => {
+      if (done) return; done = true;
+      requestAnimationFrame(() => { ghost.classList.add('is-leaving'); setTimeout(() => ghost.remove(), 600); });
+    };
+    if (img.complete && img.naturalWidth) fade();
+    else { img.addEventListener('load', fade, {once: true}); img.addEventListener('error', fade, {once: true}); setTimeout(fade, 1500); }
+  }
+  globalThis.ytmlsCrossfadeImage = crossfadeImage;
+  let coverWatched = null, coverObserver = null;
+  function watchCover() {
+    const img = document.querySelector?.('ytmusic-player #song-image img');
+    if (!img || img === coverWatched || typeof MutationObserver !== 'function') return;
+    coverObserver ||= new MutationObserver(records => {
+      for (const record of records) if (record.attributeName === 'src' && record.oldValue) crossfadeImage(record.target, record.oldValue);
+    });
+    coverObserver.disconnect();
+    coverWatched = img;
+    coverObserver.observe(img, {attributes: true, attributeFilter: ['src'], attributeOldValue: true});
   }
   function updateAmbient() {
     if (!options.ambient) { document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove()); return; }
@@ -1901,6 +1947,7 @@
     try { bindVideo(); } catch (error) { toolbarError = `bindVideo: ${String(error?.message || error).slice(0, 80)}`; }
     try { updateNowPlaying(); } catch (error) { toolbarError = `updateNowPlaying: ${String(error?.message || error).slice(0, 80)}`; }
     updateAmbient();
+    watchCover();
     tidyToasts();
     ensureAlbumActions();
     watchPlayerPage();
