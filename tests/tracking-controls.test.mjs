@@ -40,14 +40,13 @@ test('tracking animation bounces slightly, settles on the line, cancels for manu
   h.c.manualScrollUntil=0;h.c.matchMedia=()=>({matches:true});
   h.c.scrollCurrentLineIntoView(h.line);assert.equal(h.frames.length,0);assert.equal(h.scrolls.at(-1).top,310);
 });
-test('resize: events coalesce and respect manual reading and tracking disabled',()=>{
+test('resize: events coalesce and respect manual reading',()=>{
   const h=tracking();h.c.bindScrollInteraction();h.c.pauseAutoScrollFromUser();
   assert.equal(h.c.manualScrollUntil,5100);
   h.resize();h.resize();assert.equal(h.frames.length,1);h.frames.shift()();
   assert.equal(h.scrolls.length,0);assert.equal(h.c.pendingReturnToCurrent,true);
   h.setNow(5200);h.list.clientHeight=600;h.resize();h.frames.shift()();
   assert.equal(h.scrolls.at(-1).top,268);
-  h.c.STATE.trackingEnabled=false;h.resize();h.frames.shift()();assert.equal(h.scrolls.length,1);
 });
 test('quick timing: dispatch captures track identity, rejects mismatch and reports errors',async()=>{
   const sent=[],errors=[];
@@ -212,4 +211,92 @@ test('a new search for a song resets its candidate collection so returning to it
   assert.match(start, /STATE\.candidateSearchKey = "";/);
   const clear = storage.slice(storage.indexOf('function clearLyricsForNewTrack'), storage.indexOf('STATE.isSearching = true;', storage.indexOf('function clearLyricsForNewTrack')));
   assert.match(clear, /STATE\.candidateSearchKey = "";/);
+});
+
+// Apple Music-style follow: each line rides its own spring, the lower ones a little later.
+function waveHarness() {
+  let scrollTop = 0; const anims = [];
+  const lines = Array.from({length: 30}, (_, i) => {
+    const line = {i, isConnected: true, offset: 0,
+      getBoundingClientRect() { const top = i * 50 - scrollTop + this.offset; return {top, bottom: top + 40, height: 40}; },
+      animate(frames, options) { const a = {frames, options, cancelled: false, cancel() { this.cancelled = true; line.offset = 0; }}; anims.push(a); return a; }};
+    return line;
+  });
+  const list = {isConnected: true, clientHeight: 500, scrollHeight: 1500, children: lines,
+    get scrollTop() { return scrollTop; }, set scrollTop(v) { scrollTop = v; },
+    style: {getPropertyValue() { return ''; }, setProperty() {}},
+    getBoundingClientRect: () => ({top: 0, bottom: 500}), scrollTo: arg => { scrollTop = arg.top; }, addEventListener() {}};
+  const c = vm.createContext({STATE: {enabled: true, hasSync: true, trackingEnabled: true, trackingPosition: 30, manualScrollReturnMs: 5000, currentIndex: 10},
+    listEl: list, manualScrollUntil: 0, pendingReturnToCurrent: false, autoScrollUntil: 0, scrollInteractionBound: false,
+    performance: {now: () => 0}, requestAnimationFrame: () => 1, cancelAnimationFrame() {},
+    document: {documentElement: {classList: {contains: () => false}}}, window: {addEventListener() {}}});
+  vm.runInContext(source('tracking.js'), c);
+  return {c, list, lines, anims, top: () => scrollTop};
+}
+test('wave follow: jumps at once, each line starts where it was and the lower ones start later', () => {
+  const h = waveHarness();
+  assert.equal(h.c.scrollCurrentLineIntoView(h.lines[10]), true);
+  // Line 10's centre (520) at 30% of 500 px: scrollTop 370, set at once.
+  assert.equal(h.top(), 370);
+  assert(h.anims.length > 5);
+  for (const a of h.anims) {
+    assert.equal(a.frames[0].translate, '0 370px', 'starts where it was on screen');
+    assert.equal(a.frames[1].translate, '0 0');
+    assert.match(a.options.easing, /^linear\(0, .*, 1\)$/);
+    assert.equal(a.options.fill, 'backwards');
+  }
+  const delays = h.anims.map(a => a.options.delay);
+  assert.equal(Math.min(...delays), 0);
+  assert(Math.max(...delays) > 0 && Math.max(...delays) <= 9 * 34, 'the wave is staggered and bounded');
+  // The spring overshoots a little and settles.
+  const points = h.anims[0].options.easing.slice(7, -1).split(', ').map(Number);
+  assert(Math.max(...points) > 1.01 && Math.max(...points) < 1.08);
+});
+test('wave follow: a hand scroll keeps the lines where they are; no wave with reduced motion or animations off', () => {
+  const h = waveHarness();
+  h.c.scrollCurrentLineIntoView(h.lines[10]);
+  // Mid-wave the current line is still 100 px below its new place.
+  h.lines[10].offset = 100;
+  h.c.pauseAutoScrollFromUser();
+  assert(h.anims.every(a => a.cancelled));
+  assert.equal(h.top(), 270, 'scroll moves back by what was left, so nothing jumps');
+  for (const name of ['ytmls-extra-motion-disabled']) {
+    const g = waveHarness(); g.c.document.documentElement.classList.contains = n => n === name;
+    g.c.scrollCurrentLineIntoView(g.lines[10]); assert.equal(g.anims.length, 0, name);
+  }
+  const r = waveHarness(); r.c.matchMedia = () => ({matches: true});
+  r.c.scrollCurrentLineIntoView(r.lines[10]); assert.equal(r.anims.length, 0); assert.equal(r.top(), 370);
+});
+
+test('timing pane: one correction open at a time (the one in effect, or a new one), the others one-line rows', () => {
+  const js = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/liquid-glass.css', import.meta.url), 'utf8');
+  assert.match(js, /const inEffect = points\.reduce\(/);
+  assert.match(js, /group\.className = selected \? 'ytmls-track-offset-group is-selected' : 'ytmls-track-offset-group';/);
+  assert.match(js, /trackTimingSelectedPosition = position;\s*saveCurrentTrackTimingPoints\(points\);/);
+  assert.match(js, /<button type="button" class="ytmls-track-offset-add">＋ 今の位置で区切る<\/button>/);
+  assert.match(js, /data-reset-point="1">リセット</);
+  assert.match(css, /\.ytmls-track-offset-group:not\(\.is-selected\) :is\(\.ytmls-track-offset-range, \.ytmls-track-offset-ends, \.ytmls-track-offset-quick\) \{ display: none !important; \}/);
+});
+
+test('timing pane: each correction shows the lyric at its start', () => {
+  const c = vm.createContext({STATE: {lines: [{time: 5, text: 'first'}, {time: 20, text: 'second'}]}});
+  vm.runInContext(fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8'), c);
+  // Before the lyrics or in a gap: the next line.
+  assert.equal(c.trackTimingLyricAt(0, 100), 'first');
+  c.ytmlsLyricAt = () => 'second';
+  assert.equal(c.trackTimingLyricAt(0.21, 100), 'second');
+});
+
+test('review fixes: one fade-in ramp, fades finish when the tab hides, a wave carries on mid-flight, the edited correction stays open', () => {
+  const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+  const bridge = read('extension/player-bridge.js'), tracking = read('src/content/tracking.js'), timing = read('src/content/timing-offset.js');
+  assert.match(bridge, /if \(fade\?\.kind !== 'in' \|\| fade\.media !== media \|\| fade\.rising\) return;\s*fade\.rising = true;/);
+  assert.match(bridge, /if \(onPlaying && media\) media\.removeEventListener\('playing', onPlaying\);/);
+  assert.match(bridge, /document\.addEventListener\('visibilitychange', \(\) => \{\s*if \(!document\.hidden \|\| !fade\) return;/);
+  // The running wave is not cancelled before lyricsWaveScroll measures it; the target ignores its offset.
+  const scrollFn = tracking.slice(tracking.indexOf('function scrollCurrentLineIntoView'), tracking.indexOf('if (lyricsWaveScroll(scroller, lineEl, target)) return true;'));
+  assert.doesNotMatch(scrollFn, /cancelLyricsFollowScroll\(\)/);
+  assert.match(scrollFn, /lineRect\.top - lyricsWaveOffset\(lineEl\)/);
+  assert.match(timing, /trackTimingSelectedPosition = point\.position;\s*const latest = getTrackTimingPoints/);
 });

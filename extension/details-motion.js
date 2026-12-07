@@ -1,7 +1,7 @@
 // Smooth disclosure: <details> sections grow open and fold shut instead of snapping.
 // Used on the settings and backup pages (every <details>) and on YouTube Music (the
 // extension's own sections, such as 診断情報; the その他 menu has its own motion).
-// Without motion (reduced motion, lightweight mode) they open and close as before.
+// Without motion (reduced motion, animations off) they open and close as before.
 (() => {
   'use strict';
   if (globalThis.__ytmlsDetailsMotion) return;
@@ -13,7 +13,7 @@
 
   function motionAllowed() {
     const root = document.documentElement;
-    if (root.classList.contains('ytmls-lyrics-motion-lightweight') || root.classList.contains('ytmls-extra-motion-disabled')) return false;
+    if (root.classList.contains('ytmls-extra-motion-disabled')) return false;
     try { return !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return true; }
   }
 

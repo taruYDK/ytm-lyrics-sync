@@ -1,10 +1,13 @@
 (() => {
   'use strict';
-  const defaults = { musicGlassEnabled: true, musicGlassArtwork: true, musicGlassIntensity: 65, musicGlassHideScrollbar: false, musicGlassHideDislike: false, musicGlassLightweight: false };
+  const defaults = { musicGlassEnabled: true, musicGlassArtwork: true, musicGlassIntensity: 65, musicGlassHideScrollbar: false };
   const root = document.documentElement;
   let settings = { ...defaults };
   let extensionEnabled = true;
-  const themeEnabled = () => extensionEnabled && settings.musicGlassEnabled;
+  // The Mac-style screen is built on this theme (without it the window turned black and its parts
+  // lost their look), so the theme stays on while that screen is on; its switch shows only without it.
+  let macShell = true;
+  const themeEnabled = () => extensionEnabled && (settings.musicGlassEnabled || macShell);
   let backdrop;
   let timer;
   let generation = 0;
@@ -41,7 +44,7 @@
   }
   function fadeOldCanvas(canvas, host, backdropSurface = false) {
     if (!canvas?.cloneNode || !host?.appendChild || !canvas.width || !canvas.height || !canvas.dataset?.paint) return;
-    if (root.classList.contains('ytmls-extra-motion-disabled') || root.classList.contains('ytmls-lyrics-motion-lightweight') || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    if (root.classList.contains('ytmls-extra-motion-disabled') || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     const old = canvas.cloneNode(false); old.removeAttribute('id');old.setAttribute('aria-hidden','true');
     if (backdropSurface) Object.assign(old.style,{position:'fixed',inset:'0',width:'100%',height:'100%',zIndex:'-1',pointerEvents:'none'});
     const ctx=old.getContext('2d');if(!ctx||!old.animate)return;
@@ -149,7 +152,7 @@
   let aurora;
   function ensureAurora() {
     const page = document.querySelector?.('ytmusic-player-page');
-    if (!themeEnabled() || settings.musicGlassLightweight || !page?.prepend) { aurora?.remove(); aurora = null; return; }
+    if (!themeEnabled() || !page?.prepend) { aurora?.remove(); aurora = null; return; }
     if (!aurora) {
       aurora = document.createElement('div');
       aurora.className = 'music-glass-aurora';
@@ -172,7 +175,7 @@
     if (document.hidden) return;
     watchArtwork();
     paintSurfaces();
-    if (document.hidden || !themeEnabled() || !settings.musicGlassArtwork || settings.musicGlassLightweight) return;
+    if (document.hidden || !themeEnabled() || !settings.musicGlassArtwork) return;
     const page = document.body;
     if (!page) return;
     if (!backdrop || backdrop.parentNode !== page) {
@@ -240,7 +243,7 @@
     }
   }
   function schedule() {
-    if (!timer && themeEnabled() && settings.musicGlassArtwork && !settings.musicGlassLightweight) timer = setTimeout(() => { timer = null; update(); }, 0);
+    if (!timer && themeEnabled() && settings.musicGlassArtwork) timer = setTimeout(() => { timer = null; update(); }, 0);
   }
   function trimGuideAtPlayer() {
     if (document.hidden || !themeEnabled()) return;
@@ -293,18 +296,24 @@
     trimGuideAtPlayer();
     syncExpandedControls();
     root.classList.toggle('music-glass-hide-scrollbar', extensionEnabled && settings.musicGlassHideScrollbar === true);
-    root.classList.toggle('music-glass-hide-dislike', extensionEnabled && settings.musicGlassHideDislike === true);
     root.style.setProperty('--mg-art-opacity', String(Math.max(0, Math.min(100, Number(settings.musicGlassIntensity) || 0)) / 100));
-    if (!themeEnabled() || !settings.musicGlassArtwork || settings.musicGlassLightweight) { root.style.removeProperty('--ytmls-art-accent'); clearAuroraPalette(); generation++; artworkReady = false; backdrop?.remove(); backdrop = null; lastArt = ''; }
+    if (!themeEnabled() || !settings.musicGlassArtwork) { root.style.removeProperty('--ytmls-art-accent'); clearAuroraPalette(); generation++; artworkReady = false; backdrop?.remove(); backdrop = null; lastArt = ''; }
     else update();
     if (!themeEnabled()) { surfaceResizeObserver?.disconnect(); for (const canvas of surfaces.values()) canvas.remove(); surfaces.clear(); }
     else paintSurfaces();
     ensureAurora();
   }
   chrome.storage.sync?.get({enabled:true}, stored => { extensionEnabled = stored.enabled !== false; apply(); });
-  chrome.storage.local.get(defaults, stored => { settings = { ...defaults, ...stored }; apply(); });
+  // Read together, so the first paint already knows whether the Mac-style screen keeps the theme on.
+  chrome.storage.local.get({ ...defaults, appleShellEnabled: true }, stored => {
+    macShell = stored.appleShellEnabled !== false;
+    const { appleShellEnabled, ...theme } = stored;
+    settings = { ...defaults, ...theme };
+    apply();
+  });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'sync' && changes.enabled) { extensionEnabled = changes.enabled.newValue !== false; apply(); return; }
+    if (area === 'local' && changes.appleShellEnabled) { macShell = changes.appleShellEnabled.newValue !== false; if (!Object.keys(defaults).some(key => changes[key])) { apply(); return; } }
     if (area !== 'local' || !Object.keys(defaults).some(key => changes[key])) return;
     for (const key of Object.keys(defaults)) if (changes[key]) settings[key] = changes[key].newValue ?? defaults[key];
     apply();

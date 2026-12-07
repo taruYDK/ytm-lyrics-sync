@@ -3,10 +3,9 @@
     fontSize: 32,
     readingJapanese: true,
     readingEnglish: true,
-    trackingPosition: 42,
+    trackingPosition: 30,
     manualScrollReturnMs: 3500,
-    trackingEnabled: true, // 歌詞ハイライト + 中央自動スクロール
-    wordTrackingStyle: "smooth", // 単語ハイライト: smooth | silky
+    wordTrackingStyle: "silky", // 単語ハイライト（いつも silky。設定は削除）
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
@@ -143,8 +142,9 @@
   let trackTimingPointsEl = null;
   let trackTimingAddPointEl = null;
   let trackTimingPointsSignature = '';
+  // The correction being edited in the timing pane (by its position); null: the one in effect now.
+  let trackTimingSelectedPosition = null;
   let trackTimingTitleEl = null;
-  let trackTimingTotalEl = null;
   let lyricsHealthEl = null;
   let resyncButtonEl = null;
   let lyricsToolsEl = null;
@@ -152,7 +152,6 @@
   let manualSearchButtonEl = null;
   let editLyricsButtonEl = null;
   let localLyricsButtonEl = null;
-  let exportLyricsButtonEl = null;
   let candidateSaveBusy = false;
   let candidatePointerDown = false; // a press inside the candidate list is in progress
   let candidateRefreshPending = false;
@@ -209,7 +208,6 @@
       .filter((key) => STATE.providerEnabled[key] !== false)
       .join(">");
   }
-  let authorShortcutController = null;
 
   // Write to the page only when the value differs. Code run by the 300ms tick used to write the
   // same text, titles and attributes each time; every write (even an equal one) makes the browser

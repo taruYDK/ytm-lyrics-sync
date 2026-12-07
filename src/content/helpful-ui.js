@@ -4,7 +4,7 @@
     if (!STATE.enabled) return '拡張機能はOFFです';
     if (STATE.isSearching) return STATE.hasLyricsResult ? '取得済み・ほかの候補を検索中' + (STATE.source ? ' · ' + STATE.source : '') : '歌詞を検索中…';
     // While lyrics play normally the source badge says enough; only exceptions get text.
-    if (STATE.hasLyricsResult) return (STATE.hasSync ? (STATE.trackingEnabled ? '' : '読むモード') : '同期時刻のない歌詞') + (STATE.source ? ' · ' + STATE.source : '');
+    if (STATE.hasLyricsResult) return (STATE.hasSync ? '' : '同期時刻のない歌詞') + (STATE.source ? ' · ' + STATE.source : '');
     return STATE.lastTrackKey ? '同期歌詞が見つかりません' : '曲の読み込み待ち';
   }
   function fitMoreMenu(more, menu) {
@@ -24,10 +24,13 @@
       const status = document.createElement('span'); status.className = 'ytmls-fetch-status'; status.setAttribute('role','status');
       const statusText = document.createElement('span');
       statusText.className = 'ytmls-fetch-status-text';
-      status.append(statusText);
+      // While searching, a small activity indicator before the text, like Apple's.
+      const busy = createActivitySpinner(true);
+      busy.hidden = true;
+      status.append(busy, statusText);
       const back = document.createElement('button'); back.type = 'button'; back.className = 'ytmls-tool-button'; back.textContent = '今の歌詞に戻る';
       back.addEventListener('click', () => {
-        if (!STATE.enabled || !STATE.trackingEnabled || !STATE.hasSync) return;
+        if (!STATE.enabled || !STATE.hasSync) return;
         resumeTrackingAfterLyricsSeek();
         updateHighlight(getAuthoritativePlaybackTime(getVideoElement()) || 0, true);
         updateHelpfulUi();
@@ -45,11 +48,14 @@
     if (badge.getAttribute('aria-description') !== badgeTitle) badge.setAttribute('aria-description', badgeTitle);
     const summary = (source ? text.replace(' · ' + source, '') : text).replace(/^ · /, '');
     const statusText = bar.querySelector('.ytmls-fetch-status-text');
+    const busy = bar.querySelector('.ytmls-spinner-small');
+    const searching = Boolean(STATE.enabled && STATE.isSearching && !STATE.contextInvalidated && summary);
+    if (busy && busy.hidden !== !searching) busy.hidden = !searching;
     if (statusText.textContent !== summary) { statusText.textContent = summary; statusText.setAttribute('aria-description', summary); }
-    const browsing = Boolean(STATE.trackingEnabled && isManualScrollPaused());
+    const browsing = isManualScrollPaused();
     // Reading by manual scroll: other lines are shown unblurred.
     if (panelEl.dataset.browsing !== String(browsing)) panelEl.dataset.browsing = String(browsing);
-    const backHidden = !(STATE.enabled && STATE.trackingEnabled && STATE.hasSync && browsing);
+    const backHidden = !(STATE.enabled && STATE.hasSync && browsing);
     if (bar.lastChild.hidden !== backHidden) bar.lastChild.hidden = backHidden;
     const more = lyricsToolsEl.querySelector('#ytmls-more');
     const menu = more?.querySelector('.ytmls-more-menu');

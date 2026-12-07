@@ -194,7 +194,7 @@
     const previewLabel = document.createElement('div'); previewLabel.className = 'ytmls-reading-field-label'; previewLabel.textContent = 'プレビュー';
     const saved = document.createElement('div');
     const status = document.createElement('div'); status.setAttribute('role', 'status'); status.textContent = '読み込み中…';
-    const close = document.createElement('button'); close.type = 'button'; close.textContent = '閉じる'; close.addEventListener('click', closeLyricsToolsPane);
+    const close = document.createElement('button'); close.type = 'button'; close.textContent = '閉じる'; close.dataset.paneClose = 'true'; close.addEventListener('click', closeLyricsToolsPane);
     reset.className = close.className = 'ytmls-tool-button';
     const actions = document.createElement('div'); actions.className = 'ytmls-reading-actions'; actions.append(save, reset, close);
     const lineField = document.createElement('div');

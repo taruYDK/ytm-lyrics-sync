@@ -387,12 +387,6 @@ html.music-glass-controls-open ytmusic-player-bar .right-controls-buttons > .exp
   opacity: 1 !important;
 }
 
-/* Hide only the dislike action in the playback bar, never the like button. */
-html.music-glass-hide-dislike ytmusic-player-bar button[aria-label="低評価"],
-html.music-glass-hide-dislike ytmusic-player-bar button[aria-label="Dislike"] {
-  display: none !important;
-}
-
 /* Scrolling content uses native overflow; a measured clip becomes stale on scroll. */
 /* Home's full-bleed header has a separate finite-height decorative background. */
 .music-glass ytmusic-fullbleed-renderer,
@@ -537,9 +531,9 @@ html.music-glass #music-glass-backdrop {
   0% { transform: scale(1.12) translate(-2%, -1.5%); }
   100% { transform: scale(1.2) translate(2%, 1.5%) rotate(2deg); }
 }
-html:is(.ytmls-extra-motion-disabled, .ytmls-lyrics-motion-lightweight) .music-glass-aurora::before,
-html:is(.ytmls-extra-motion-disabled, .ytmls-lyrics-motion-lightweight) .music-glass-aurora::after,
-html:is(.ytmls-extra-motion-disabled, .ytmls-lyrics-motion-lightweight) #ytmls-fullscreen > .ytmls-full-backdrop { animation: none; }
+html.ytmls-extra-motion-disabled .music-glass-aurora::before,
+html.ytmls-extra-motion-disabled .music-glass-aurora::after,
+html.ytmls-extra-motion-disabled #ytmls-fullscreen > .ytmls-full-backdrop { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .music-glass-aurora::before, .music-glass-aurora::after, #ytmls-fullscreen > .ytmls-full-backdrop { animation: none; }
 }

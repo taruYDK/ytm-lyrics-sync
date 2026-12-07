@@ -11,10 +11,9 @@
           fontSize: 32,
           readingJapanese: true,
           readingEnglish: true,
-          trackingPosition: 42,
+          trackingPosition: 30,
           manualScrollReturnMs: 3500,
-          trackingEnabled: true,
-          wordTrackingStyle: "smooth",
+          trackingEnabled: true, // read only to clear an old saved "off" (読むモード was removed)
           wordGlow: true,
           prefetchNextLyrics: true,
           focusFade: true,
@@ -25,16 +24,16 @@
           trackingMode: null, scrollReturnDelay: null, sourcePreference: null, timingOffsetMs: null,
         },
         (data) => {
-          STATE.trackingPosition = boundedTrackingSetting(data.trackingPosition, 42, 25, 65);
+          STATE.trackingPosition = boundedTrackingSetting(data.trackingPosition, 30, 25, 65);
           STATE.manualScrollReturnMs = boundedTrackingSetting(data.manualScrollReturnMs, 3500, 1000, 10000);
           STATE.readingJapanese = data.readingJapanese !== false;
           STATE.readingEnglish = data.readingEnglish !== false;
           STATE.enabled = data.enabled !== false;
-          STATE.trackingEnabled = data.trackingEnabled !== false;
+          // 読むモード was removed: lyrics always follow playback. A saved "off" from before is cleared.
+          if (data.trackingEnabled === false) chrome.storage.sync.remove('trackingEnabled', () => void chrome.runtime.lastError);
           STATE.autoLyricsOnIdle = data.autoLyricsOnIdle !== false;
-          STATE.wordTrackingStyle = ["smooth", "silky"].includes(String(data.wordTrackingStyle))
-            ? String(data.wordTrackingStyle)
-            : "smooth";
+          // The word fill is always the soft-edged one (ぬるぬる); its setting was removed.
+          STATE.wordTrackingStyle = "silky";
           STATE.focusFade = data.focusFade !== false;
           STATE.wordGlow = data.wordGlow !== false;
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
@@ -113,7 +112,7 @@
           void refreshLyricsReadings();
         }
         if (changes.trackingPosition) {
-          STATE.trackingPosition = boundedTrackingSetting(changes.trackingPosition.newValue, 42, 25, 65);
+          STATE.trackingPosition = boundedTrackingSetting(changes.trackingPosition.newValue, 30, 25, 65);
           scheduleTrackingRealignment();
         }
         if (changes.manualScrollReturnMs) {
@@ -133,24 +132,6 @@
           scheduleTrackingRealignment();
         }
 
-        if (changes.trackingEnabled) {
-          STATE.trackingEnabled = changes.trackingEnabled.newValue !== false;
-          manualScrollUntil = 0;
-          pendingReturnToCurrent = false;
-          applySettings();
-          const media = getVideoElement();
-          if (!STATE.trackingEnabled) clearTrackingVisuals();
-          else if (media && STATE.hasSync) updateHighlight(getAuthoritativePlaybackTime(media) || 0, true);
-        }
-
-        if (changes.wordTrackingStyle) {
-          const next = String(changes.wordTrackingStyle.newValue || "smooth");
-          STATE.wordTrackingStyle = ["smooth", "silky"].includes(next) ? next : "smooth";
-          STATE.currentWordIndex = -1;
-          applySettings();
-          const media = getVideoElement();
-          if (media && STATE.hasSync && STATE.trackingEnabled) updateHighlight(getAuthoritativePlaybackTime(media) || 0, true);
-        }
 
         if (changes.wordGlow) {
           STATE.wordGlow = changes.wordGlow.newValue !== false;

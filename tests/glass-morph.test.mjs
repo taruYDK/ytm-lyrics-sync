@@ -85,7 +85,7 @@ test('tool panes close by hand into their button, lifted over the lyrics; switch
   assert.match(close, /position: "absolute", top: `\$\{pane\.offsetTop\}px`/, 'out of the layout while it shrinks');
   assert.match(close, /closing: true/);
   assert.match(close, /if \(lyricsToolsPaneMode === mode\) closeLyricsToolsPane\(\);/, 'a pane opened meanwhile is kept');
-  assert.match(panel, /event\.target\.closest\?\.\("\.ytmls-tools-close"\)/, '閉じる buttons');
+  assert.match(panel, /event\.target\.closest\?\.\("\.ytmls-tools-close, \.ytmls-pane-x"\)/, '閉じる buttons and the ×');
   assert.match(panel, /#ytmls-tools > \.ytmls-tool-button\[aria-pressed='true'\]/, 'the same button again');
   assert.match(panel, /event\.key !== "Escape" \|\| event\.isComposing \|\| event\.keyCode === 229/, 'Escape, but not during IME conversion');
   assert.match(panel, /closest\?\.\("input, textarea, select, \[contenteditable='true'\]"\)\) return;/, 'nor from a field with unsaved text');
@@ -133,7 +133,27 @@ test('an interrupted morph runs its onCancel cleanup, measures without its offse
 test('the timing popover counts as closed while it shrinks', () => {
   const timing = read('timing-offset.js');
   assert.match(timing, /function trackTimingPopoverOpen\(\) \{\s*return Boolean\(trackTimingPopoverEl && !trackTimingPopoverEl\.hidden && trackTimingPopoverEl\.dataset\.morphing !== 'closing'\);/);
-  for (const where of ['function positionTrackTimingPopover() {\n    if (!trackTimingPopoverOpen()) return;', 'function updateOffsetPreview() {\n    if (!trackTimingPopoverOpen()) return;', "document.addEventListener('click', (event) => {\n      if (!trackTimingPopoverOpen()) return;"]) assert.ok(timing.includes(where), where);
+  for (const where of ['function positionTrackTimingPopover() {\n    if (!trackTimingPopoverOpen()) return;', "document.addEventListener('click', (event) => {\n      if (!trackTimingPopoverOpen()) return;"]) assert.ok(timing.includes(where), where);
   assert.match(timing, /function closeTrackTimingPopover\(\) \{\s*if \(trackTimingPopoverEl\?\.dataset\.morphing === 'closing'\) return;/, 'a second close does not restart the shrink');
   assert.match(timing, /onCancel: settle/, 'reopening during the shrink makes it clickable again');
+});
+
+test('every tool pane closes from a round × at its top right; the bottom 閉じる buttons are hidden', () => {
+  const panel = fs.readFileSync(new URL('../src/content/lyrics-panel.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/liquid-glass.css', import.meta.url), 'utf8');
+  assert.match(panel, /paneX\.className = "ytmls-pane-x";/);
+  assert.match(panel, /if \(lyricsToolsPaneEl\.firstElementChild && paneX\.parentNode !== lyricsToolsPaneEl\) lyricsToolsPaneEl\.prepend\(paneX\);/);
+  assert.match(css, /#ytmls-tools-pane \[data-pane-close="true"\] \{ display: none !important; \}/);
+});
+
+test('設定 in the lyrics menu opens the settings page in the middle of YouTube Music', () => {
+  const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+  const overlay = read('src/content/settings-overlay.js'), panel = read('src/content/lyrics-panel.js');
+  const manifest = JSON.parse(read('extension/manifest.json'));
+  assert.match(panel, /settingsButton\.addEventListener\("click", \(\) => \{ closeMoreMenu\(more\); openSettingsOverlay\(\); \}\);/);
+  assert.match(overlay, /chrome\.runtime\.getURL\('popup\.html\?embedded=1'\)/);
+  assert.match(overlay, /event\.origin === origin && event\.data && event\.data\.type === 'ytmls-settings-close'/);
+  // Only the settings page, and only for YouTube Music.
+  assert.deepEqual(manifest.web_accessible_resources, [{resources: ['popup.html'], matches: ['https://music.youtube.com/*']}]);
+  assert.match(read('extension/popup.html'), /<script src="popup-embed\.js"><\/script>/);
 });

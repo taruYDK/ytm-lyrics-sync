@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 test('popup version follows manifest rather than a fixed release string',()=>{
   const html=readFileSync(new URL('../extension/popup.html',import.meta.url),'utf8');
-  assert.match(html,/id="extensionVersion"><\/div>/);
+  assert.match(html,/id="extensionVersion"><\/span>/);
   const source=readFileSync(new URL('../extension/popup.js',import.meta.url),'utf8');
   for(const version of ['2.2.0','9.8.7']){
     const elements=new Map();
@@ -56,3 +56,41 @@ test('popup: restored custom choices match runtime and notices expire or report 
  fail=true;c.saveProviderConfig();assert.match(note.textContent,/保存できません/);
 });
 
+
+test('settings look like macOS System Settings: sidebar search and app card, a toolbar with the category name', () => {
+  const html = readFileSync(new URL('../extension/popup.html', import.meta.url), 'utf8');
+  const nav = readFileSync(new URL('../extension/popup-navigation.js', import.meta.url), 'utf8');
+  const search = readFileSync(new URL('../extension/settings-search.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /<header class="header">/);
+  assert.match(html, /<input type="search" id="settingsSearch"/);
+  assert.match(html, /<div class="content-toolbar"><h1 id="contentTitle">/);
+  assert.match(html, /<link rel="stylesheet" href="popup-macos\.css">/);
+  assert.match(nav, /toolbarTitle\.textContent=links\[index\]\.textContent\.trim\(\);/);
+  assert.match(search, /if \(title\) title\.textContent = '検索結果';/);
+});
+
+test('the backup page shares the System Settings look: sidebar with the app and its parts, a toolbar, plain groups', () => {
+  const html = readFileSync(new URL('../extension/backup.html', import.meta.url), 'utf8');
+  assert.match(html, /<div class="mac-layout">/);
+  assert.match(html, /<link rel="stylesheet" href="popup-macos\.css">\n<link rel="stylesheet" href="backup-macos\.css">/);
+  assert.match(html, /<a href="#dataManager">/);
+  assert.match(html, /<div class="content-toolbar"><h1>データ保護・管理<\/h1><\/div>/);
+  assert.match(html, /<script src="backup-layout\.js"><\/script>/);
+});
+
+test('update check: compares versions, asks GitHub at most every 12 hours, and can be switched off', () => {
+  const src = readFileSync(new URL('../extension/update-check.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../extension/popup.html', import.meta.url), 'utf8');
+  assert.match(src, /https:\/\/api\.github\.com\/repos\/\$\{REPO\}\/releases\/latest/);
+  assert.match(src, /const EVERY = 12 \* 3600 \* 1000;/);
+  assert.match(src, /if \(!enabled\) return;/);
+  assert.match(html, /id="updateCheckToggle"/);
+  assert.match(html, /<script src="update-check\.js"><\/script>/);
+  // isNewer, run on its own.
+  const body = src.slice(src.indexOf('const parts ='), src.indexOf('const say ='));
+  const isNewer = new Function(body + 'return isNewer;')();
+  assert.equal(isNewer('v3.6.0', '3.5.1'), true);
+  assert.equal(isNewer('3.5.1', '3.5.1'), false);
+  assert.equal(isNewer('v3.5.0', '3.5.1'), false);
+  assert.equal(isNewer('v3.10.0', '3.9.9'), true);
+});

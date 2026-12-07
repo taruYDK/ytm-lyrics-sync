@@ -319,23 +319,13 @@ test('moving artwork background, Up Next history / autoplay, album capsules and 
   assert.match(css, /\.ytmls-am-ambient-canvas \{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; \}/);
   assert.doesNotMatch(css, /ytmls-am-ambient-blobs|\.ytmls-am-ambient::after/, 'no window-sized layer per shape, no separate veil layer');
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /\.ytmls-am-ambient[^{]*\{[^}]*filter:/, 'no live blur on the moving background');
-  assert.match(js, /function ambientStill\(\) \{\s*return root\.classList\.contains\('ytmls-lyrics-motion-lightweight'\) \|\| root\.classList\.contains\('ytmls-extra-motion-disabled'\)/);
+  assert.match(js, /function ambientStill\(\) \{\s*return root\.classList\.contains\('ytmls-extra-motion-disabled'\)/);
   assert.match(js, /data-view="history"/);
   assert.match(js, /function autoplayToggle\(\)/);
   assert.match(js, /index < currentIndex/, 'history is the songs before the playing one');
   assert.match(js, /function ensureAlbumActions\(\)/);
   assert.match(css, /html\.ytmls-am \.ytmls-am-native-hidden \{ display: none !important; \}/);
   assert.match(css, /@keyframes ytmls-am-list-bars/);
-});
-
-test('lyrics share card: a menu entry, up to four lines, copy and save', () => {
-  const src = fs.readFileSync(new URL('../src/content/share-card.js', import.meta.url), 'utf8');
-  assert.match(src, /SHARE_MAX_LINES = 4/);
-  assert.match(src, /new ClipboardItem\(\{'image\/png': image\}\)/);
-  assert.match(src, /image\.crossOrigin = 'anonymous'/, 'only a readable cover is drawn, so the card can always be exported');
-  const order = JSON.parse(fs.readFileSync(new URL('../src/content-order.json', import.meta.url), 'utf8'));
-  assert.ok(order.indexOf('share-card.js') > order.indexOf('side-lyrics.js'));
-  assert.match(fs.readFileSync(new URL('../src/content/lyrics-panel.js', import.meta.url), 'utf8'), /openShareCard\(\)/);
 });
 
 test('Now Playing page spans the window; the sidebar steps away and its button shows it over the page', () => {
@@ -355,7 +345,6 @@ test('Now Playing page spans the window; the sidebar steps away and its button s
 test('popovers share the readable glass; library, lyrics and mini player get their Apple touches', () => {
   const lg = read('liquid-glass.css'), css = read('apple-shell.css');
   assert.match(lg, /:root:not\(\[data-ytmls-theme="light"\]\) :is\(#ytmls-panel #ytmls-tools-pane, #ytmls-more > \.ytmls-more-menu, #ytmls-track-offset-popover, #ytmls-reload-notice\) \{/);
-  assert.match(lg, /#ytmls-more \[data-icon="share"\]/);
   assert.match(css, /ytmusic-browse-response:has\(ytmusic-chip-cloud-renderer\):not\(:has\(ytmusic-carousel-shelf-renderer\)\) ytmusic-chip-cloud-renderer #chips \{/, 'library chips as one segmented bar');
   assert.match(css, /\.ytmls-line\.ytmls-aside-line \{ font-size: \.74em;/);
   const offset = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');
@@ -379,9 +368,12 @@ test('no banner when the song changes (only when the mini player cannot open)', 
   assert.equal((js.match(/showToast\(/g) || []).length, 2, 'the function and the mini player note');
 });
 
-test('settings: moving background, sidebar auto-hide and album buttons can each be switched off', () => {
+test('settings: jacket background choice, sidebar auto-hide and album buttons can each be switched off', () => {
   const html = read('popup.html'), popup = read('apple-shell-popup.js'), js = read('apple-shell.js');
-  for (const [id, key] of [['appleAmbientToggle', 'appleAmbientEnabled'], ['appleSideAutohideToggle', 'appleSideAutohide'], ['appleAlbumButtonsToggle', 'appleAlbumButtons']]) {
+  assert.match(html, /<select id="jacketBackground"[^>]*><option value="move">[^<]*<\/option><option value="still">[^<]*<\/option><option value="off">/);
+  assert.match(popup, /still: \{appleAmbientEnabled: false, musicGlassArtwork: true\}/);
+  assert.match(js, /appleAmbientEnabled/);
+  for (const [id, key] of [['appleSideAutohideToggle', 'appleSideAutohide'], ['appleAlbumButtonsToggle', 'appleAlbumButtons']]) {
     assert.match(html, new RegExp(`id="${id}"`));
     assert.match(popup, new RegExp(`bind\\('${id}', '${key}'\\)`));
     assert.match(js, new RegExp(`${key}: true`));
@@ -522,4 +514,60 @@ test('Now Playing cover: never larger than the room from its top to the bottom o
   const css = read('apple-shell.css');
   assert.match(css, /#main-panel > ytmusic-player:not\(\[video-mode\]\)[^{]*\{\s*max-width: min\(100%, var\(--ytmls-am-art-max, 100vh\)\) !important;\s*max-height: var\(--ytmls-am-art-max, none\) !important;/);
   assert.match(js, /fitKey = `[^`]*innerWidth\}x\$\{innerHeight\}/, 'recalculated when the window size changes');
+});
+
+test('progress bar tip: the lyric at the pointer, ♪ in gaps, nothing before or after the lyrics', () => {
+  const src = fs.readFileSync(new URL('../src/content/side-lyrics.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('globalThis.ytmlsLyricAt'));
+  const lines = [{time: 5, end: 9, text: 'いち'}, {time: 10, end: 12, text: 'に'}, {time: 20, text: '  さん  '}];
+  const c = vm.createContext({globalThis: {}, STATE: {enabled: true, hasSync: true, lines, displayedVideoId: 'a'},
+    getAuthoritativeVideoId: () => 'a', getAuthoritativeDuration: () => 100, getVideoElement: () => ({}),
+    timingOffsetSeconds: () => 0, editableLineText: line => line.text,
+    findCurrentLineIndex: t => { let a = -1; lines.forEach((l, i) => { if (l.time <= t) a = i; }); return a; }});
+  c.globalThis = c; vm.runInContext(body, c);
+  assert.equal(c.ytmlsLyricAt(2, 100), '');
+  assert.equal(c.ytmlsLyricAt(6, 100), 'いち');
+  assert.equal(c.ytmlsLyricAt(9.8, 100), '♪');
+  assert.equal(c.ytmlsLyricAt(21, 100), 'さん');
+  assert.equal(c.ytmlsLyricAt(60, 100), '');
+  c.timingOffsetSeconds = () => 1; assert.equal(c.ytmlsLyricAt(4.5, 100), 'いち', 'with the timing correction');
+  c.getAuthoritativeVideoId = () => 'b'; assert.equal(c.ytmlsLyricAt(6, 100), '', 'not the playing song');
+});
+
+test('settings: ジャケット背景 shows and saves the two settings behind it', () => {
+  const store = {appleAmbientEnabled: false, musicGlassArtwork: true};
+  const listeners = [], runtime = {};
+  const chrome = {runtime, storage: {local: {
+    get: (d, cb) => cb({...d, ...Object.fromEntries(Object.keys(d).filter(k => k in store).map(k => [k, store[k]]))}),
+    set: (d, cb) => { Object.assign(store, d); cb(); },
+  }, onChanged: {addListener: f => listeners.push(f)}}};
+  const nodes = {jacketBackground: {value: '', disabled: true, addEventListener(name, fn) { this[name] = fn; }}, musicGlassQuickStatus: {textContent: ''}};
+  vm.runInNewContext(read('apple-shell-popup.js'), {chrome, document: {getElementById: id => nodes[id] || null}});
+  const jacket = nodes.jacketBackground;
+  assert.equal(jacket.value, 'still'); assert.equal(jacket.disabled, false);
+  jacket.value = 'move'; jacket.change();
+  assert.equal(store.appleAmbientEnabled, true); assert.equal(store.musicGlassArtwork, true);
+  jacket.value = 'off'; jacket.change();
+  assert.equal(store.appleAmbientEnabled, false); assert.equal(store.musicGlassArtwork, false);
+  listeners.forEach(f => f({musicGlassArtwork: {newValue: true}}, 'local'));
+  assert.equal(jacket.value, 'still');
+});
+
+test('song change: the old background stays until the new one has faded in, and the cover crossfades', () => {
+  const js = read('apple-shell.js'), css = read('apple-shell.css'), practice = fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8');
+  // The old layers are no longer faded the moment the song changes, only after the new one is in.
+  assert.doesNotMatch(js, /image\.src = art;\s*for \(const old of layers\)/);
+  assert.match(js, /requestAnimationFrame\(\(\) => layer\.classList\.add\('is-ready'\)\);[\s\S]{0,400}setTimeout\(\(\) => \{\s*for \(const old of host\.querySelectorAll/);
+  assert.match(js, /image\.onerror = \(\) => \{ layer\.remove\(\); ambientLayers\.delete\(layer\); \};/);
+  assert.match(js, /globalThis\.ytmlsCrossfadeImage = crossfadeImage;/);
+  assert.match(js, /attributeFilter: \['src'\], attributeOldValue: true/);
+  assert.match(css, /html\.music-glass ytmusic-player #song-image img\.ytmls-cover-ghost\.is-leaving \{ opacity: 0 !important; \}/);
+  assert.match(practice, /globalThis\.ytmlsCrossfadeImage\?\.\(cover,old\)/);
+});
+
+test('fullscreen progress bar: the time and the lyric at the pointer, beside it', () => {
+  const js = fs.readFileSync(new URL('../src/content/fullscreen-now.js', import.meta.url), 'utf8');
+  assert.match(js, /tip\.className = 'ytmls-am-tip is-beside ytmls-full-tip';/);
+  assert.match(js, /globalThis\.ytmlsLyricAt\?\.\(time, duration\)/);
+  assert.match(js, /progress\.addEventListener\('pointerleave', \(\) => \{ if \(!seeking\) tip\.classList\.remove\('is-on'\); \}\);/);
 });

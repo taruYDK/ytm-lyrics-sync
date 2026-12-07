@@ -192,7 +192,7 @@ function sideLyricsCurrentIndex() {
  const own = liveLyricsIndex();
  sideLyricsDebug.own = own;
  if (own >= 0) return own;
- const shown = STATE.hasSync && liveLyricsCurrent() && STATE.trackingEnabled !== false ? STATE.currentIndex : -1;
+ const shown = STATE.hasSync && liveLyricsCurrent() ? STATE.currentIndex : -1;
  return Number.isInteger(shown) && shown >= 0 && shown < STATE.lines.length ? shown : -1;
 }
 function followSideLyricsMeasured() {
@@ -217,7 +217,7 @@ function followSideLyricsMeasured() {
   const row = list.children[index];
   if (row && performance.now() >= sideLyricsManualUntil) {
    const top = row.offsetTop - list.clientHeight * 0.32;
-   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight');
+   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
    list.scrollTo({top: Math.max(0, top), behavior: first || reduce ? 'instant' : 'smooth'});
   }
  }
@@ -426,3 +426,21 @@ async function toggleMiniPlayer(force) {
 
 globalThis.ytmlsSideLyrics = Object.freeze({toggle: toggleSideLyrics, isOpen: sideLyricsOpen});
 globalThis.ytmlsMiniPlayer = Object.freeze({toggle: toggleMiniPlayer, isOpen: () => Boolean(miniPlayerWindow), supported: miniPlayerSupported});
+// The lyric line sung at a time in the song (seconds), for the toolbar's progress bar tip
+// (apple-shell.js): with this song's timing correction, only while these lyrics are the playing
+// song's and timed. '' before the first line or when there is nothing to show; '♪' for an empty line.
+globalThis.ytmlsLyricAt = (seconds, duration) => {
+ if (!STATE.enabled || !STATE.hasSync || !STATE.lines.length || !Number.isFinite(seconds)) return '';
+ const id = getAuthoritativeVideoId();
+ if (STATE.displayedVideoId && id && String(STATE.displayedVideoId) !== String(id)) return '';
+ const total = Number.isFinite(duration) && duration > 0 ? duration : getAuthoritativeDuration(getVideoElement());
+ const time = Math.max(0, seconds + timingOffsetSeconds(seconds, total));
+ const index = findCurrentLineIndex(time);
+ if (index < 0) return '';
+ const line = STATE.lines[index], last = index === STATE.lines.length - 1;
+ // Past the line's end: an instrumental gap (♪) before the next line, nothing after the last one.
+ // Without an end time, the last line counts as over 15 s after it starts.
+ const over = Number.isFinite(line.end) && line.end > line.time ? time > line.end + .5 : last && time > line.time + 15;
+ if (over) return last ? '' : '♪';
+ return editableLineText(line).replace(/\s+/g, ' ').trim() || '♪';
+};

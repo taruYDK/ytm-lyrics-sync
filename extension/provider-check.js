@@ -7,7 +7,9 @@
   const PROBES = [
     {label: 'Better Lyrics', url: `https://lyrics-api.boidu.dev/getLyrics?s=${q(SONG.title)}&a=${q(SONG.artist)}&d=${SONG.duration}`,
       found: data => typeof data?.ttml === 'string' && data.ttml.includes('<p')},
-    {label: 'Better Lyrics（統合API）', url: `https://lyrics.api.dacubeking.com/lyrics?song=${q(SONG.title)}&artist=${q(SONG.artist)}&duration=${SONG.duration}`,
+    // The old sign-in-free door: it now answers 401/403 (sign-in needed). Searches use the v2 door,
+    // which signs in by itself, so a 401/403 here means "reachable", not "broken".
+    {label: 'Better Lyrics（統合API）', authOk: true, url: `https://lyrics.api.dacubeking.com/lyrics?song=${q(SONG.title)}&artist=${q(SONG.artist)}&duration=${SONG.duration}`,
       found: data => Boolean(data && ['musixmatchWordByWordLyrics','musixmatchSyncedLyrics','lrclibSyncedLyrics','goLyricsApiTtml','lyrics'].some(key => typeof data[key] === 'string' && data[key].trim()))},
     {label: 'LRCLIB', url: `https://lrclib.net/api/get?track_name=${q(SONG.title)}&artist_name=${q(SONG.artist)}&duration=${SONG.duration}`,
       found: data => typeof data?.syncedLyrics === 'string' && data.syncedLyrics.trim() !== ''},
@@ -22,12 +24,14 @@
     found: '歌詞あり', notfound: '応答あり・見つからず', offline: '接続できません', error: 'エラー',
     testing: '確認中…', nosong: '曲を再生するとテストできます', notab: 'YouTube Musicを開いてください',
     reload: 'YouTube Musicのページを再読み込みしてください',
+    auth: '接続は正常（認証が必要・検索では自動で認証）',
   };
 
   // Classifies one background fetch result.
   function classify(response, probe) {
     if (!response || response.status === 0) return {state: 'offline'};
     if (response.status === 404) return {state: 'notfound'};
+    if (probe.authOk && (response.status === 401 || response.status === 403)) return {state: 'auth'};
     if (!response.ok) return {state: 'error', status: response.status};
     return {state: probe.found(response.data) ? 'found' : 'notfound'};
   }

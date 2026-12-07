@@ -111,28 +111,20 @@ test('startup reads retry transient errors and allow manual recovery after bound
  }
 });
 
-test('editing only font size preserves the masked per-track reading preference',async()=>{
- const h=harness(),fields=[];
+test('その他 menu switch: saving romaji keeps the per-track reading preference under the global mask; reset clears it',async()=>{
+ const h=harness();
  h.run("practiceLocalReady=practiceSyncReady=true;practiceGlobal.readingJapanese=false;practiceData={one:{settings:{readingJapanese:true}}}");
- h.c.practicePane=()=>({body:{isConnected:true},status:{},id:'one',lines:h.lines});
- h.c.practiceButton=()=>{};
- h.c.practiceField=(body,label,type,value)=>{
-  const field={value,checked:value,addEventListener:(event,fn)=>{field.change=fn;}};
-  fields.push(field);return field;
- };
- h.c.sendUserDataMutation=async({entry})=>({ytmlsTrackDisplayV280:{one:entry}});
+ h.c.sendUserDataMutation=async({entry})=>({ytmlsTrackDisplayV280:entry?{one:entry}:{}});
  h.c.refreshPracticeExtras=async()=>{};
- h.run('showTrackDisplay()');
- assert.equal(fields[1].checked,true);
- fields[0].value='40';fields[0].change();
+ h.run("savePracticeMenuSetting('showRomaji',true)");
  await h.run('practiceSettingsSaveQueue');
- assert.equal(h.c.STATE.fontSize,40);
+ assert.equal(h.run('practiceData.one.settings.showRomaji'),true);
+ assert.equal(h.run('practiceData.one.settings.readingJapanese'),true);
  assert.equal(h.c.STATE.readingJapanese,false);
- h.run('practiceGlobal.readingJapanese=true;applyPracticePrefs()');
- assert.equal(h.c.STATE.readingJapanese,true);
- assert.equal(h.run('practiceData.one.settings.readingEnglish'),undefined);
+ h.run("savePracticeMenuSetting(null)");
+ await h.run('practiceSettingsSaveQueue');
+ assert.equal(Object.keys(h.run('practiceData.one?.settings||{}')).length,0);
 });
-
 test('Japanese songs keep their own English lines and drop only same-time translations',()=>{
  const c=vm.createContext({});vm.runInContext(read('src/content/language-filter.js'),c);
  const lines=[['静かな街に朝が来る',1],['Shizuka na machi ni asa ga kuru',1],['Hello my morning sky',5],['窓辺の光を数えてる',9],['I love you',13],['Mado no hikari',9.02]]

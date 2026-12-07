@@ -1,13 +1,12 @@
 const enabledToggle = document.getElementById("enabledToggle");
 const fontSizeSelect = document.getElementById("fontSizeSelect");
 const focusFadeToggle = document.getElementById("focusFadeToggle");
-const trackingToggle = document.getElementById("trackingToggle");
 const autoLyricsOnIdleToggle = document.getElementById("autoLyricsOnIdleToggle");
-const wordTrackingStyleSelect = document.getElementById("wordTrackingStyleSelect");
 const wordGlowToggle = document.getElementById("wordGlowToggle");
 const prefetchNextLyricsToggle = document.getElementById("prefetchNextLyricsToggle");
 const trackingPosition = document.getElementById("trackingPosition");
 const manualScrollReturnMs = document.getElementById("manualScrollReturnMs");
+const pauseFadeMs = document.getElementById("pauseFadeMs");
 const noticeTimers = new Map();
 function showPopupNotice(element, message, transient = true) {
   clearTimeout(noticeTimers.get(element));
@@ -212,11 +211,10 @@ chrome.storage.sync.get(
     readingJapanese: true,
     readingEnglish: true,
     focusFade: true,
-    trackingPosition: 42,
+    trackingPosition: 30,
     manualScrollReturnMs: 3500,
-    trackingEnabled: true,
+    pauseFadeMs: 300,
     autoLyricsOnIdle: true,
-    wordTrackingStyle: "smooth",
     wordGlow: true,
     prefetchNextLyrics: true,
     providerOrder: DEFAULT_PROVIDER_ORDER,
@@ -224,24 +222,19 @@ chrome.storage.sync.get(
     uiVersion: 9,
   },
   (data) => {
-    trackingPosition.value = Number.isFinite(data.trackingPosition) ? Math.max(25, Math.min(65, data.trackingPosition)) : 42;
+    trackingPosition.value = Number.isFinite(data.trackingPosition) ? Math.max(25, Math.min(65, data.trackingPosition)) : 30;
     selectRestoredValue(manualScrollReturnMs, data.manualScrollReturnMs, 3500, 1000, 10000, value => `${value / 1000}秒`);
+    if (pauseFadeMs) pauseFadeMs.value = [0, 300, 700].includes(data.pauseFadeMs) ? String(data.pauseFadeMs) : "300";
     showTrackingPosition();
     readingJapaneseToggle.checked = data.readingJapanese !== false;
     readingEnglishToggle.checked = data.readingEnglish !== false;
     enabledToggle.checked = data.enabled !== false;
     focusFadeToggle.checked = data.focusFade !== false;
-    trackingToggle.checked = data.trackingEnabled !== false;
     autoLyricsOnIdleToggle.checked = data.autoLyricsOnIdle !== false;
     wordGlowToggle.checked = data.wordGlow !== false;
     prefetchNextLyricsToggle.checked = data.prefetchNextLyrics !== false;
 
     selectRestoredValue(fontSizeSelect, data.fontSize, 32, 10, 100, value => `${value}px`);
-
-    const wordAllowed = ["smooth", "silky"];
-    wordTrackingStyleSelect.value = wordAllowed.includes(String(data.wordTrackingStyle))
-      ? String(data.wordTrackingStyle)
-      : "smooth";
 
     currentProviderOrder = normalizeOrder(data.providerOrder);
     currentProviderEnabled = normalizeEnabled(data.providerEnabled);
@@ -253,11 +246,10 @@ chrome.storage.sync.get(
 enabledToggle.addEventListener("change", () => chrome.storage.sync.set({ enabled: enabledToggle.checked }));
 fontSizeSelect.addEventListener("change", () => chrome.storage.sync.set({ fontSize: Number(fontSizeSelect.value), uiVersion: 9 }));
 focusFadeToggle.addEventListener("change", () => chrome.storage.sync.set({ focusFade: focusFadeToggle.checked }));
-trackingToggle.addEventListener("change", () => chrome.storage.sync.set({ trackingEnabled: trackingToggle.checked }));
 autoLyricsOnIdleToggle.addEventListener("change", () => chrome.storage.sync.set({ autoLyricsOnIdle: autoLyricsOnIdleToggle.checked }));
-wordTrackingStyleSelect.addEventListener("change", () => chrome.storage.sync.set({ wordTrackingStyle: wordTrackingStyleSelect.value }));
 wordGlowToggle.addEventListener("change", () => chrome.storage.sync.set({ wordGlow: wordGlowToggle.checked }));
 prefetchNextLyricsToggle.addEventListener("change", () => chrome.storage.sync.set({ prefetchNextLyrics: prefetchNextLyricsToggle.checked }));
+pauseFadeMs?.addEventListener("change", () => chrome.storage.sync.set({ pauseFadeMs: Number(pauseFadeMs.value) }));
 
 const userDataKeys = ["ytmlsTrackTimingOffsetsV174", "ytmlsManualSearchOverridesV190", "ytmlsLyricsEditsV199", "ytmlsPinnedLyricsV200", "ytmlsLocalLyricsV200", "ytmlsManualReadingsV256", "ytmlsTrackDisplayV280", "ytmlsBookmarksV310"];
 chrome.storage.local.get(userDataKeys, data => {

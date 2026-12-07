@@ -1,4 +1,5 @@
 // Per-track display and fullscreen controls. Original timed rows remain authoritative.
+const PRACTICE_NEAR_PX=120; // how close the pointer must come to show the fullscreen corner buttons
 const PRACTICE_KEY = 'ytmlsTrackDisplayV280';
 let practiceData = {}, practiceGlobal = {fontSize:32,readingJapanese:true,readingEnglish:true};
 let practiceLocalReady=false, practiceSyncReady=false;
@@ -92,82 +93,12 @@ function initPracticeStorage() {
   if(area==='sync'){for(const k of Object.keys(practiceGlobal))if(changes[k])practiceGlobal[k]=changes[k].newValue??(k==='fontSize'?32:true);applyPracticePrefs();}
  });
 }
-function practicePane(title) {
- closeLyricsToolsPane();lyricsToolsPaneMode='practice';lyricsToolsPaneEl.replaceChildren();lyricsToolsPaneEl.hidden=false;
- const h=document.createElement('div');h.className='ytmls-tools-heading';h.textContent=title;lyricsToolsPaneEl.append(h);
- const body=document.createElement('div');body.className='ytmls-practice-form';lyricsToolsPaneEl.append(body);
- const status=document.createElement('p');status.className='ytmls-practice-status';status.setAttribute('role','status');body.append(status);
- const close=document.createElement('button');close.textContent='閉じる';close.className='ytmls-tool-button';close.addEventListener('click',closeLyricsToolsPane);lyricsToolsPaneEl.append(close);
- lyricsToolsPaneEl.scrollTop=0;
- requestAnimationFrame(()=>{if(lyricsToolsPaneMode==='practice')lyricsToolsPaneEl.scrollTop=0;});
- return {body,status,id:practiceVideoId(),lines:STATE.lines};
-}
 function practiceButton(body,label,fn) {const b=document.createElement('button');b.type='button';b.className='ytmls-tool-button';b.textContent=label;body.append(b);b.addEventListener('click',fn);return b;}
-function practiceField(body,label,type,value) {
- const l=document.createElement('label');l.className='ytmls-practice-field';const t=document.createElement('span');t.textContent=label;const input=document.createElement(type==='textarea'?'textarea':'input');if(type!=='textarea')input.type=type;
- l.append(t);
- if(type==='checkbox'){
-  input.checked=Boolean(value);input.setAttribute('role','switch');
-  const control=document.createElement('span');control.className='ytmls-practice-switch';
-  const visual=document.createElement('span');visual.className='ytmls-practice-switch-track';visual.setAttribute('aria-hidden','true');
-  control.append(input,visual);l.append(control);
- }else{input.value=String(value??'');l.append(input);}
- body.append(l);return input;
-}
-function practiceGuard(pane) {if(!practiceCurrent(pane.id,pane.lines)){pane.status.textContent='曲が変わりました。開き直してください。';return false;}return true;}
 let practiceSettingsSaveQueue=Promise.resolve();
 function queuePracticeSettingsSave(operation) {
  const result=practiceSettingsSaveQueue.then(operation);
  practiceSettingsSaveQueue=result.catch(()=>{});
  return result;
-}
-function showTrackDisplay() {
- const p=practicePane('この曲の表示設定');
- const editingPrefs=()=>({...practiceGlobal,...(practiceEntry(p.id).settings||{})});
- if(!practiceLocalReady||!practiceSyncReady){
-  p.status.textContent=Object.values(practiceLoadErrors).join(' ')||'曲別設定を読み込んでいます。';
-  const retry=practiceButton(p.body,'設定の読み込みを再試行',async()=>{
-   retry.disabled=true;p.status.textContent='設定を読み込んでいます…';
-   await Promise.all([practiceLocalReady?true:loadPracticeSettings('local'),practiceSyncReady?true:loadPracticeSettings('sync')]);
-   if(!p.body.isConnected||!practiceCurrent(p.id,p.lines))return;
-   if(practiceLocalReady&&practiceSyncReady)showTrackDisplay();
-   else {retry.disabled=false;p.status.textContent=Object.values(practiceLoadErrors).join(' ');}
-  });
-  return;
- }
-
- const prefs=editingPrefs();
- p.status.textContent='変更すると、この曲だけに自動保存されます。共通設定がOFFの読み仮名は表示されません。';
- const size=practiceField(p.body,'文字サイズ（10〜100px）','number',prefs.fontSize);size.min='10';size.max='100';
- const ja=practiceField(p.body,'日本語ふりがな','checkbox',prefs.readingJapanese),en=practiceField(p.body,'英語カタカナ読み','checkbox',prefs.readingEnglish);
- const ro=practiceField(p.body,'ローマ字を表示','checkbox',prefs.showRomaji);
- const metadata={title:STATE.lastDisplayedTitle||'',artist:STATE.lastDisplayedArtist||''};let revision=0;
- const report=(version,text)=>{if(version===revision&&p.body.isConnected&&practiceCurrent(p.id,p.lines))p.status.textContent=text;};
- const save=(key,value)=>{
-  if(!practiceGuard(p))return;
-  const version=++revision;
-  p.status.textContent='保存中…';
-  void queuePracticeSettingsSave(()=>{
-   const entry=practiceEntry(p.id);
-   return savePracticeEntry(p.id,{...entry,...metadata,settings:{...entry.settings,[key]:value}});
-  }).then(()=>report(version,'自動保存しました'),e=>report(version,'保存できませんでした：'+e.message));
- };
- size.addEventListener('change',()=>{
-  const fontSize=Number(size.value);
-  if(!size.value||!Number.isFinite(fontSize)||fontSize<10||fontSize>100){p.status.textContent='文字サイズは10〜100です';return;}
-  save('fontSize',fontSize);
- });
- for(const [field,key] of [[ja,'readingJapanese'],[en,'readingEnglish'],[ro,'showRomaji']]){
-  field.addEventListener('change',()=>save(key,field.checked));
- }
- practiceButton(p.body,'共通設定に戻す',()=>{
-  if(!practiceGuard(p))return;
-  const version=++revision;p.status.textContent='保存中…';
-  void queuePracticeSettingsSave(()=>{const entry={...practiceEntry(p.id),...metadata};delete entry.settings;return savePracticeEntry(p.id,entry);}).then(()=>{
-   if(version!==revision||!p.body.isConnected||!practiceCurrent(p.id,p.lines))return;
-   const restored=editingPrefs();size.value=String(restored.fontSize);ja.checked=restored.readingJapanese;en.checked=restored.readingEnglish;ro.checked=Boolean(restored.showRomaji);report(version,'共通の表示設定に戻しました');
-  },e=>report(version,'保存できませんでした：'+e.message));
- });
 }
 function handlePracticeLineKey(event,id,lines,row) {
  if(!['Enter',' '].includes(event.key)||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||event.isComposing)return;
@@ -248,7 +179,7 @@ function openPracticeFullscreen() {
  const box=document.createElement('div');box.id='ytmls-fullscreen';box.setAttribute('role','dialog');box.setAttribute('aria-label','全画面歌詞');box.setAttribute('aria-modal','true');
  const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;canvas.className='ytmls-full-backdrop';box.append(canvas);
  const haze=document.createElement('div');haze.className='music-glass-aurora ytmls-full-aurora';haze.setAttribute('aria-hidden','true');box.append(haze);
- const corner=document.createElement('div');corner.className='ytmls-full-corner';box.append(corner);const close=practiceButton(corner,'閉じる',closePracticeFullscreen);close.className='ytmls-full-close';box.classList.add('ytmls-full-intro');box.closeTimer=setTimeout(()=>{if(practiceFullscreen===box)box.classList.remove('ytmls-full-intro');},3000);
+ const corner=document.createElement('div');corner.className='ytmls-full-corner';box.append(corner);const close=practiceButton(corner,'閉じる',closePracticeFullscreen);close.className='ytmls-full-close';
  const toolbar = document.createElement('div');
  toolbar.className = 'ytmls-full-size';
  const sizeControls = document.createElement('div');
@@ -257,6 +188,12 @@ function openPracticeFullscreen() {
  sizeControls.setAttribute('aria-label', '歌詞の文字サイズ');
  toolbar.append(sizeControls);
  box.append(toolbar);
+ // 閉じる and A−/A+ appear only when the pointer comes near them (or one has keyboard focus), not
+ // whenever the mouse moves somewhere on the screen.
+ const near=(el,x,y)=>{const r=el.getBoundingClientRect();return Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom))<=PRACTICE_NEAR_PX;};
+ const setNear=(key,value)=>{const v=String(value);if(box.dataset[key]!==v)box.dataset[key]=v;};
+ box.addEventListener('pointermove',e=>{setNear('nearSize',near(toolbar,e.clientX,e.clientY));setNear('nearClose',near(close,e.clientX,e.clientY));},{passive:true});
+ box.addEventListener('pointerleave',()=>{setNear('nearSize',false);setNear('nearClose',false);});
  let scale = 100;
  const resize = delta => {
   scale = Math.min(150, Math.max(70, scale + delta));
@@ -282,7 +219,7 @@ function openPracticeFullscreen() {
  if(typeof buildFullscreenNowPlaying==='function')buildFullscreenNowPlaying(box);
  box.returnFocus=document.activeElement;document.body.append(box);practiceFullscreen=box;trackingDisplayResumedAt=performance.now();document.addEventListener('keydown',handlePracticeFullscreenSpace,true);document.addEventListener('keyup',handlePracticeFullscreenSpace,true);practiceFullSignature='';practiceFullIndex=-1;refreshPracticeFullscreen();box.tabIndex=-1;box.focus();
  box.resizeObserver=new ResizeObserver(()=>{if(practiceFullscreen===box){box.pendingFollow=true;syncPracticeFullscreenTracking();}});box.resizeObserver.observe(list);
- const pause=()=>{box.manualUntil=performance.now()+(STATE.manualScrollReturnMs||3500);box.pendingFollow=true;box.dataset.browsing='true';};
+ const pause=()=>{if(typeof cancelLyricsWave==='function')cancelLyricsWave(list,true);box.manualUntil=performance.now()+(STATE.manualScrollReturnMs||3500);box.pendingFollow=true;box.dataset.browsing='true';placeReturn();};
  // Scrolled away from the current line: a button back to it, at once (it also comes back by itself
  // after the set time, as before).
  const back=document.createElement('button');back.type='button';back.className='ytmls-full-return';back.textContent='今の歌詞に戻る';
@@ -290,6 +227,11 @@ function openPracticeFullscreen() {
   // Before the first line (no current line to go to): back to the top.
   if(box.dataset.browsing==='true'){delete box.dataset.browsing;list.scrollTo({top:0,behavior:'smooth'});}
   box.focus({preventScroll:true});});
+ // Top right, just left of 閉じる (centred on the same line), clear of the lyrics. It stays shown while
+ // the lyrics are scrolled away; 閉じる itself shows only with the pointer near it.
+ const placeReturn=()=>{const b=box.getBoundingClientRect(),c=close.getBoundingClientRect();if(!c.width)return;
+  back.style.right=Math.round(b.right-c.left+10)+'px';back.style.left='auto';back.style.bottom='auto';
+  back.style.top=Math.round(c.top-b.top+(c.height-back.offsetHeight)/2)+'px';};
  box.append(back);list.addEventListener('wheel',pause,{passive:true});list.addEventListener('touchmove',pause,{passive:true});list.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))pause();});
  box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closePracticeFullscreen();}else if(e.key==='Tab'){const buttons=[...box.querySelectorAll('button:not(:disabled)')];const first=buttons[0],last=buttons.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});
 
@@ -309,7 +251,7 @@ function updatePracticeFullscreenHeader(box) {
  if(artist.textContent!==artistText)artist.textContent=artistText;artist.hidden=!artistText;
  const image=document.querySelector('ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img');
  const src=image?.currentSrc||image?.src||'';const cover=box.querySelector('.ytmls-full-cover');
- if(cover.getAttribute('src')!==src){if(src)cover.src=src;else cover.removeAttribute('src');}
+ if(cover.getAttribute('src')!==src){const old=cover.getAttribute('src');if(src){cover.src=src;globalThis.ytmlsCrossfadeImage?.(cover,old);}else cover.removeAttribute('src');}
  if(cover.hidden!==!src)cover.hidden=!src;
 }
 function refreshPracticeFullscreen() {
@@ -322,8 +264,8 @@ function refreshPracticeFullscreen() {
 function syncPracticeFullscreenTracking() {
  const box=practiceFullscreen;if(!box)return;
  const list=box.querySelector('.ytmls-full-list');
- const tracking=STATE.trackingEnabled!==false&&practiceCurrent(STATE.displayedVideoId);
- box.dataset.wordTracking=tracking?(STATE.wordTrackingStyle||'smooth'):'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
+ const tracking=practiceCurrent(STATE.displayedVideoId);
+ box.dataset.wordTracking=tracking?(STATE.wordTrackingStyle||'silky'):'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
  const index=tracking?STATE.currentIndex:-1,changed=index!==practiceFullIndex;
  box.dataset.focusFade=tracking&&index>=0&&STATE.focusFade!==false?'on':'off';
  if(changed){practiceFullIndex=index;for(let i=0;i<list.children.length;i++){list.children[i].classList.toggle('active',i===index);list.children[i].classList.toggle('ytmls-active',i===index);const distance=index>=0?Math.abs(i-index):999;list.children[i].classList.toggle('ytmls-near',distance===1);list.children[i].classList.toggle('ytmls-middle',distance===2);list.children[i].classList.toggle('ytmls-upcoming',index>=0&&i>index);}box.pendingFollow=true;}
@@ -334,12 +276,15 @@ function syncPracticeFullscreenTracking() {
  }
  if(tracking&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
   const rect=list.getBoundingClientRect(),lineRect=row.getBoundingClientRect();
-  const top=Math.max(0,list.scrollTop+lineRect.top-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||42)/100);
-  const smooth=changed&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight');
+  const top=Math.max(0,list.scrollTop+lineRect.top-(typeof lyricsWaveOffset==='function'?lyricsWaveOffset(row):0)-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||30)/100);
+  const smooth=changed&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   cancelAnimationFrame(box.scrollFrame||0);box.scrollFrame=0;
   delete box.dataset.browsing;
-  if(smooth&&typeof lyricsScrollEase==='function')animateFullscreenScroll(box,list,top);
-  else list.scrollTo({top,behavior:'instant'});
+  // Apple Music-style wave (each line on its own spring); otherwise the older whole-list move.
+  const waved=smooth&&typeof lyricsWaveScroll==='function'&&lyricsWaveScroll(list,row,Math.min(top,Math.max(0,list.scrollHeight-list.clientHeight)));
+  if(waved);
+  else if(smooth&&typeof lyricsScrollEase==='function')animateFullscreenScroll(box,list,top);
+  else{if(typeof cancelLyricsWave==='function')cancelLyricsWave(list);list.scrollTo({top,behavior:'instant'});}
   box.pendingFollow=false;
  }
 }
@@ -357,15 +302,52 @@ function animateFullscreenScroll(box,list,target) {
  };
  box.scrollFrame=requestAnimationFrame(step);
 }
+// This song's display, right in the その他 menu (it used to be a pane of its own): ふりがな, カタカナ
+// 読み and ローマ字 as switch rows, saved for this song only, and 共通設定に戻す while it has its own.
+const PRACTICE_MENU_SWITCHES=[['ふりがな','readingJapanese','kana'],['カタカナ読み','readingEnglish','katakana'],['ローマ字','showRomaji','romaji']];
+let practiceMenuRevision=0;
+function savePracticeMenuSetting(key,value){
+ const id=practiceVideoId();if(!practiceCurrent(id)||!practiceLocalReady||!practiceSyncReady)return;
+ const metadata={title:STATE.lastDisplayedTitle||'',artist:STATE.lastDisplayedArtist||''};
+ practiceMenuRevision++;
+ void queuePracticeSettingsSave(()=>{const entry=practiceEntry(id);
+  if(key===null){const next={...entry,...metadata};delete next.settings;return savePracticeEntry(id,next);}
+  return savePracticeEntry(id,{...entry,...metadata,settings:{...(entry.settings||{}),[key]:value}});
+ }).catch(e=>{if(typeof reportSaveError==='function')reportSaveError(e);});
+}
 function ensurePracticeControls() {
  const menu=lyricsToolsEl?.querySelector('.ytmls-more-menu');if(!menu)return;
  const group = menu.querySelector('#ytmls-practice-controls');
  if (!group) return;
  if (!group.querySelector('button')) {
-  for(const [title,fn,icon] of [['この曲の表示設定',showTrackDisplay,'sliders'],['全画面歌詞ビュー',openPracticeFullscreen,'expand']])practiceButton(group,title,()=>{const details=menu.closest('details');if(details)closeMoreMenu(details);fn();}).dataset.icon=icon;
+  practiceButton(group,'全画面で表示',()=>{const details=menu.closest('details');if(details)closeMoreMenu(details);openPracticeFullscreen();}).dataset.icon='expand';
+  for(const [label,key,icon] of PRACTICE_MENU_SWITCHES){
+   const row=practiceButton(group,'',()=>{if(row.disabled)return;savePracticeMenuSetting(key,row.getAttribute('aria-checked')!=='true');row.setAttribute('aria-checked',String(row.getAttribute('aria-checked')!=='true'));});
+   row.classList.add('ytmls-menu-switch-row');row.dataset.icon=icon;row.dataset.setting=key;row.setAttribute('role','switch');
+   const name=document.createElement('span');name.className='ytmls-menu-name';name.textContent=label;
+   const knob=document.createElement('span');knob.className='ytmls-menu-switch';knob.setAttribute('aria-hidden','true');
+   row.append(name,knob);
+  }
+  const reset=practiceButton(group,'この曲の表示を共通設定に戻す',()=>savePracticeMenuSetting(null));
+  reset.classList.add('ytmls-menu-reset');reset.dataset.icon='reset';
  }
  const available=practiceCurrent(STATE.displayedVideoId)&&STATE.lines.length>0;
- for(const button of group.querySelectorAll(':scope > button'))button.disabled=!available;
+ const ready=available&&practiceLocalReady&&practiceSyncReady;
+ const own=practiceEntry(practiceVideoId()).settings||{};
+ const prefs={...practiceGlobal,...own};
+ for(const button of group.querySelectorAll(':scope > button')){
+  const key=button.dataset.setting;
+  if(!key){button.disabled=button.classList.contains('ytmls-menu-reset')?!ready:!available;continue;}
+  // A reading switched off in the settings is off for every song.
+  const globallyOff=key!=='showRomaji'&&practiceGlobal[key]===false;
+  button.disabled=!ready||globallyOff;
+  const checked=String(!globallyOff&&Boolean(prefs[key]));
+  if(button.getAttribute('aria-checked')!==checked)button.setAttribute('aria-checked',checked);
+  const note=globallyOff?'設定画面でOFFになっています':'この曲だけに保存';
+  if(button.getAttribute('aria-description')!==note)button.setAttribute('aria-description',note);
+ }
+ const reset=group.querySelector('.ytmls-menu-reset');
+ if(reset){const hide=!Object.keys(own).length;if(reset.hidden!==hide)reset.hidden=hide;}
 }
 function practiceTick() {
  reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();refreshPracticeFullscreen();

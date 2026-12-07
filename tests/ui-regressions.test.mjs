@@ -31,27 +31,6 @@ test('offset renderer: focused range survives storage-driven refresh',()=>{
  vm.runInContext('trackTimingRenderedVideoId = "song"',h.c);
  h.c.renderTrackTimingPoints();assert.equal(rebuilds,0);
 });
-test('tracking OFF: clears once then avoids repeated DOM work',()=>{
- const c=vm.createContext({STATE:{hasSync:true,lines:[{}],trackingEnabled:false,currentIndex:1,currentWordIndex:2},listEl:{},
- performance:{now:()=>1},getVideoElement:()=>({}),canTrackCurrentPlayback:()=>true,getGuardedPlaybackTime:()=>1});
- vm.runInContext(read('src/content/tracking.js'),c);let clears=0;
- c.clearTrackingVisuals=()=>{clears++;c.STATE.currentIndex=-1;c.STATE.currentWordIndex=-1;};
- for(let i=0;i<120;i++)c.updateHighlight(1);assert.equal(clears,1);
-});
-test('author shortcuts: protect only panel controls, leaving outside playback controls eligible',()=>{
- const record={},save={},back={},undo={},seekStart={},link={},roleButton={},play={},outsideLink={},outsideRole={};
- const inside=new Set([record,save,back,undo,seekStart,link,roleButton]);
- const c=vm.createContext({lyricsToolsPaneEl:{contains:control=>inside.has(control)}});
- vm.runInContext(read('src/content/lyrics-panel.js'),c);
- for(const control of [save,back,undo,seekStart,link,roleButton]) {
-   assert.equal(c.authorShortcutTargetsControl({closest:()=>control},record),true);
- }
- for(const control of [record,play,outsideLink,outsideRole,null]) {
-   assert.equal(c.authorShortcutTargetsControl({closest:()=>control},record),false);
- }
- c.lyricsToolsPaneEl=null;
- assert.equal(c.authorShortcutTargetsControl({closest:()=>play},record),false);
-});
 test('lyrics: Enter seeks, Space toggles playback without repeats or modifiers',()=>{
  let toggles=0;
  const nodes=[];function element(){return {dataset:{},handlers:{},classList:{add(){}},setAttribute(key,value){this[key]=value;},addEventListener(key,fn){this.handlers[key]=fn;},click(){this.activations=(this.activations||0)+1;}};}

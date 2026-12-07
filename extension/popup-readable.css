@@ -61,7 +61,7 @@ h1 {font-size:19px;line-height:1.4;font-weight:650;letter-spacing:0;}
 .data-button {min-height:42px;padding:11px 12px;font-family:inherit;font-size:13px;font-weight:600;border-color:var(--border);border-radius:9px;}
 #settings-data .data-button {margin-top:10px;}
 #savedDataSummary {padding:12px 14px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--text);font-size:13px;line-height:1.6;}
-#backupReminderThreshold {width:66px;padding:9px;font-size:13px;border-color:var(--border);}
+
 .threshold-control {gap:5px;font-size:12px;}
 .section [hidden],[hidden] {display:none!important;}
 .settings-content::-webkit-scrollbar {width:7px;}

@@ -24,14 +24,8 @@
 #ytmls-panel .ytmls-recommendation-badge[data-level="low"] { color:var(--ytmls-muted); background:var(--ytmls-muted-bg); border-color:currentColor; }
 #ytmls-panel :is(.ytmls-local-message,.ytmls-edit-message) { color:var(--ytmls-success); }
 #ytmls-panel [data-error="true"] { color:var(--ytmls-error); }
-#ytmls-panel .ytmls-sync-recorded-time { color:var(--ytmls-focus); }
-.ytmls-author-progress { appearance:none; border:0; border-radius:6px; overflow:hidden; background:var(--ytmls-muted-bg); color:var(--ytmls-success); }
-.ytmls-author-progress::-webkit-progress-bar { background:var(--ytmls-muted-bg); border-radius:6px; }
-.ytmls-author-progress::-webkit-progress-value { background:var(--ytmls-success); border-radius:6px; transition:width 120ms ease; }
-.ytmls-author-progress::-moz-progress-bar { background:var(--ytmls-success); border-radius:6px; }
 #ytmls-tools-pane:not([hidden]), #ytmls-track-offset-popover:not([hidden]), #ytmls-more[open] > .ytmls-more-menu { animation:ytmls-enter 120ms ease-out; }
 @keyframes ytmls-enter { from { opacity:0; transform:translateY(3px); } to {opacity:1;transform:translateY(0);} }
 @media(prefers-reduced-motion:reduce) {
   #ytmls-panel *, #ytmls-track-offset-popover { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
-  .ytmls-author-progress::-webkit-progress-value { transition:none; }
 }

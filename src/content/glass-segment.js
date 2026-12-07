@@ -20,7 +20,7 @@ function glassLensDiagnostics() {
  try { supports = CSS.supports('backdrop-filter', 'url(#ytmls-lg-lens) blur(1px)'); } catch (_) {}
  try { reduced = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) {}
  return `lensClass=${root.classList.contains('ytmls-lg-lens')} supports=${supports} filters=${Boolean(document.getElementById('ytmls-lg-filters'))}` +
-  ` lightweight=${root.classList.contains('ytmls-lyrics-motion-lightweight')} reducedMotion=${reduced} lastDrag=${glassLensReport.lastDrag} lastEnd=${glassLensReport.lastEnd}`;
+  ` reducedMotion=${reduced} lastDrag=${glassLensReport.lastDrag} lastEnd=${glassLensReport.lastEnd}`;
 }
 
 function glassSegmentMotion() {
@@ -78,7 +78,6 @@ function attachGlassSegment(group, opts = {}) {
  // the labels, the track and the menu glass, with colors split at its rim like the iOS tab bar.
  let lens = null;
  const lensAllowed = () => Boolean(document.documentElement?.classList?.contains('ytmls-lg-lens')) &&
-  !document.documentElement.classList.contains('ytmls-lyrics-motion-lightweight') &&
   typeof group.getBoundingClientRect === 'function' && Boolean(document.documentElement);
  // The drop covers the bead exactly as it is drawn: same anchor at a wall (it squashes against the
  // wall like the bead, instead of shrinking toward its own middle and leaving the wall).

@@ -8,7 +8,7 @@
     if (STATE.isSearching) return { key: "searching", label: "取得中", title: STATE.statusText || "同期歌詞を探しています" };
     if (STATE.hasLyricsResult && STATE.hasSync) {
       const detail = STATE.source ? sourceLabel(STATE.source, STATE.syncLevel) : "同期歌詞";
-      return { key: STATE.trackingEnabled ? "synced" : "paused", label: STATE.trackingEnabled ? "同期済み" : "追跡OFF", title: detail };
+      return { key: "synced", label: "同期済み", title: detail };
     }
     if (/見つかりません|表示できません/.test(String(STATE.statusText || ""))) {
       return { key: "missing", label: "同期歌詞なし", title: STATE.statusText };
@@ -116,7 +116,7 @@
       return;
     }
 
-    if (!STATE.hasSync || !STATE.trackingEnabled || !snap || snap.playerState !== 1 || !Number.isFinite(snap.currentTime)) return;
+    if (!STATE.hasSync || !snap || snap.playerState !== 1 || !Number.isFinite(snap.currentTime)) return;
 
     const t = Number(snap.currentTime);
     if (Number.isFinite(STATE.healthPlaybackTime)) {

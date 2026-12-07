@@ -6,24 +6,24 @@ const statusEl = document.getElementById("status");
 const BACKUP_FORMAT = "ytm-lyrics-sync-backup";
 const BACKUP_VERSION = 1;
 const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
+// Settings that are saved and restored. Removed settings (読むモード, 追跡アニメーション, the backup
+// reminder count) are left out: an old backup that has them still imports, without them.
 const SYNC_KEYS = [
   "enabled",
   "fontSize",
   "readingJapanese",
   "readingEnglish",
   "focusFade",
-  "trackingEnabled",
   "trackingPosition",
   "manualScrollReturnMs",
   "autoLyricsOnIdle",
-  "wordTrackingStyle",
   "wordGlow",
   "prefetchNextLyrics",
   "providerOrder",
   "providerEnabled",
   "uiVersion",
-  "backupReminderThreshold",
   "fullscreenAlign",
+  "pauseFadeMs",
 ];
 const LOCAL_KEYS = [
   "ytmlsTrackTimingOffsetsV174",

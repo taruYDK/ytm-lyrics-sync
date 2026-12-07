@@ -5,9 +5,9 @@ import vm from 'node:vm';
 test('Music Glass settings are isolated; disabling restores root and intensity is bounded',()=>{
  let listener,defaults;const toggles=[],opacity=[];
  const root={classList:{toggle:(name,on)=>{if(name === "music-glass") toggles.push(on);}},style:{setProperty:(key,value)=>opacity.push(value),removeProperty(){}}};
- const c=vm.createContext({document:{documentElement:root,body:null,addEventListener(){}},chrome:{storage:{local:{get:(d,cb)=>{defaults=d;cb(d);}},onChanged:{addListener:f=>listener=f}}},MutationObserver:class{observe(){}},setInterval(){},setTimeout,URL});
+ const c=vm.createContext({document:{documentElement:root,body:null,addEventListener(){}},chrome:{storage:{local:{get:(d,cb)=>{const {appleShellEnabled,...theme}=d;defaults=theme;cb({...d,appleShellEnabled:false});}},onChanged:{addListener:f=>listener=f}}},MutationObserver:class{observe(){}},setInterval(){},setTimeout,URL});
  vm.runInContext(fs.readFileSync(new URL('../extension/music-glass.js',import.meta.url),'utf8'),c);
- assert.deepEqual(Object.keys(defaults),['musicGlassEnabled','musicGlassArtwork','musicGlassIntensity','musicGlassHideScrollbar','musicGlassHideDislike','musicGlassLightweight']);
+ assert.deepEqual(Object.keys(defaults),['musicGlassEnabled','musicGlassArtwork','musicGlassIntensity','musicGlassHideScrollbar']);
  const count=toggles.length;listener({enabled:{newValue:false}},'local');assert.equal(toggles.length,count);
  listener({musicGlassEnabled:{newValue:false},musicGlassIntensity:{newValue:999}},'local');assert.equal(toggles.at(-1),false);assert.equal(opacity.at(-1),'1');
  listener({musicGlassEnabled:{newValue:true}},'local');assert.equal(toggles.at(-1),true);
@@ -23,17 +23,6 @@ test('Quick toggle state follows saved settings, rollback, and external changes'
  fail=true;toggle.checked=false;toggle.change();assert.equal(toggle.checked,true);assert.ok(status.textContent);
  changed({musicGlassEnabled:{newValue:false}},'local');assert.equal(toggle.checked,false);
 });
-test('Lightweight mode removes artwork and restores it when disabled',()=>{
- let listener,created=0,removed=0;
- const body={prepend(el){el.parentNode=body;}};
- const document={body,documentElement:{classList:{toggle(){}},style:{setProperty(){},removeProperty(){}}},addEventListener(){},querySelector(){return null;},createElement(){created++;return {style:{},setAttribute(){},remove(){removed++;this.parentNode=null;}};}};
- vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js',import.meta.url),'utf8'),{document,chrome:{storage:{local:{get:(d,cb)=>cb({...d,musicGlassLightweight:true})},onChanged:{addListener:f=>listener=f}}},MutationObserver:class{observe(){}},setInterval(){},setTimeout,URL});
- assert.equal(created,0);
- listener({musicGlassLightweight:{newValue:false}},'local');assert.equal(created,1);
- listener({musicGlassLightweight:{newValue:true}},'local');assert.equal(removed,1);
- listener({musicGlassIntensity:{newValue:20}},'local');assert.equal(created,1);
- listener({musicGlassLightweight:{newValue:false}},'local');assert.equal(created,2);
-});
 test('Artwork is baked once per URL and stale image loads cannot redraw',()=>{
  let poll,listener,draws=0;const images=[];let url='https://i.ytimg.com/a.jpg';
  const body={prepend(el){el.parentNode=body;}};
@@ -41,35 +30,34 @@ test('Artwork is baked once per URL and stale image loads cannot redraw',()=>{
  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js',import.meta.url),'utf8'),{document,Image:class{constructor(){this.naturalWidth=400;this.naturalHeight=400;images.push(this);}},chrome:{storage:{local:{get:(d,cb)=>cb(d)},onChanged:{addListener:f=>listener=f}}},setInterval:f=>poll=f,setTimeout,URL});
  assert.equal(images.length,1);images[0].onload();poll();assert.equal(images.length,1);assert.equal(draws,1);
  url='https://i.ytimg.com/b.jpg';poll();assert.equal(images.length,2);
- listener({musicGlassLightweight:{newValue:true}},'local');images[1].onload();assert.equal(draws,1);
+ listener({musicGlassArtwork:{newValue:false}},'local');images[1].onload();assert.equal(draws,1);
 });
 test('Artwork activation is blocked only while theme is enabled; controls remain usable',()=>{
  const handlers={};let changed;
- vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js',import.meta.url),'utf8'),{document:{body:null,documentElement:{classList:{toggle(){}},style:{setProperty(){},removeProperty(){}}},addEventListener:(name,fn)=>handlers[name]=fn},chrome:{storage:{local:{get:(d,cb)=>cb(d)},onChanged:{addListener:f=>changed=f}}},setInterval(){},setTimeout,URL});
+ vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js',import.meta.url),'utf8'),{document:{body:null,documentElement:{classList:{toggle(){}},style:{setProperty(){},removeProperty(){}}},addEventListener:(name,fn)=>handlers[name]=fn},chrome:{storage:{local:{get:(d,cb)=>cb({...d,appleShellEnabled:false})},onChanged:{addListener:f=>changed=f}}},setInterval(){},setTimeout,URL});
  let stopped=0;const event={type:'click',composedPath:()=>[{matches:()=>true}],preventDefault(){stopped++;},stopImmediatePropagation(){stopped++;}};
  handlers.click(event);assert.equal(stopped,2);
  handlers.click({...event,composedPath:()=>[{matches:()=>false}]});assert.equal(stopped,2);
  changed({musicGlassEnabled:{newValue:false}},'local');handlers.click(event);assert.equal(stopped,2);
 });
-test('Inline theme intensity saves on change and reset touches only theme keys',()=>{
- const nodes={};for(const id of ['musicGlassIntensity','musicGlassIntensityValue','musicGlassReset','musicGlassQuickStatus','musicGlassQuickToggle','musicGlassArtworkToggle','musicGlassDislikeToggle','musicGlassScrollbarToggle'])nodes[id]={dataset:{},addEventListener(name,fn){this[name]=fn;}};
+test('theme reset writes only theme keys and shows the defaults',()=>{
+ const nodes={};for(const id of ['musicGlassReset','musicGlassQuickStatus','musicGlassQuickToggle','musicGlassScrollbarToggle'])nodes[id]={dataset:{},addEventListener(name,fn){this[name]=fn;}};
  const writes=[];let fail=false;const runtime={};
  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass-popup-details.js',import.meta.url),'utf8'),{document:{getElementById:id=>nodes[id]},chrome:{runtime,storage:{local:{get:(d,cb)=>cb(d),set:(d,cb)=>{writes.push(d);runtime.lastError=fail?{}:undefined;cb();runtime.lastError=undefined;}},onChanged:{addListener(){}}}}});
- const range=nodes.musicGlassIntensity;range.value='40';range.input();assert.equal(writes.length,0);range.change();assert.equal(writes[0].musicGlassIntensity,40);
- fail=true;range.value='90';range.change();assert.equal(range.value,40);
- fail=false;nodes.musicGlassReset.click();assert.ok(Object.keys(writes.at(-1)).every(k=>k.startsWith('musicGlass')));assert.equal(nodes.musicGlassQuickToggle.checked,true);assert.equal(range.value,65);
+ nodes.musicGlassScrollbarToggle.checked=true;nodes.musicGlassReset.click();
+ assert.ok(Object.keys(writes.at(-1)).every(k=>k.startsWith('musicGlass')));assert.equal(writes.at(-1).musicGlassIntensity,65);
+ assert.equal(nodes.musicGlassQuickToggle.checked,true);assert.equal(nodes.musicGlassScrollbarToggle.checked,false);
+ fail=true;nodes.musicGlassReset.click();assert.match(nodes.musicGlassQuickStatus.textContent,/リセットできません/);
 });
 test('Scrollbar setting saves and applies independently of the theme',()=>{
  const handlers={};const nodes={};let changed;
  for(const id of ['musicGlassQuickToggle','musicGlassQuickStatus','musicGlassScrollbarToggle','musicGlassDislikeToggle','musicGlassArtworkToggle'])nodes[id]={dataset:{},addEventListener(name,fn){this[name]=fn;}};
- const state={musicGlassEnabled:false};const listeners=[];
+ const state={musicGlassEnabled:false,appleShellEnabled:false};const listeners=[];
  const chrome={runtime:{},storage:{local:{get:(d,cb)=>cb({...d,...state}),set:(d,cb)=>{Object.assign(state,d);cb();for(const f of listeners)f(Object.fromEntries(Object.entries(d).map(([k,v])=>[k,{newValue:v}])),'local');}},onChanged:{addListener:f=>listeners.push(f)}}};
  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js',import.meta.url),'utf8'),{document:{body:null,documentElement:{classList:{toggle:(k,v)=>handlers[k]=v},style:{setProperty(){},removeProperty(){}}},addEventListener(){}},chrome,setInterval(){},setTimeout,URL});
  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass-quick.js',import.meta.url),'utf8'),{document:{getElementById:id=>nodes[id]},chrome});
  nodes.musicGlassScrollbarToggle.checked=true;nodes.musicGlassScrollbarToggle.change();assert.equal(handlers['music-glass-hide-scrollbar'],true);assert.equal(handlers['music-glass'],false);
  nodes.musicGlassScrollbarToggle.checked=false;nodes.musicGlassScrollbarToggle.change();assert.equal(handlers['music-glass-hide-scrollbar'],false);
- nodes.musicGlassDislikeToggle.checked=true;nodes.musicGlassDislikeToggle.change();assert.equal(handlers['music-glass-hide-dislike'],true);assert.equal(handlers['music-glass'],false);
- nodes.musicGlassDislikeToggle.checked=false;nodes.musicGlassDislikeToggle.change();assert.equal(handlers['music-glass-hide-dislike'],false);
 });
 test('Expanded controls follow rendered visibility rather than stale ARIA',()=>{
  const classes={};let observe;const style={display:'block',visibility:'visible',opacity:'1'};
@@ -101,12 +89,12 @@ test('hidden Music Glass intervals perform no DOM queries',()=>{
 test('master switch restores saved theme preferences and respects individual theme OFF',()=>{
  let changed,writes=0,removed=0;const classes={};
  const doc={body:{prepend(el){el.parentNode=this;}},documentElement:{classList:{toggle:(k,v)=>classes[k]=v},style:{setProperty(){},removeProperty(){}}},addEventListener(){},querySelector(){return null;},createElement(){return {setAttribute(){},remove(){removed++;}};}};
- const chrome={storage:{sync:{get:(d,f)=>f({enabled:false})},local:{get:(d,f)=>f({...d,musicGlassHideScrollbar:true,musicGlassHideDislike:true}),set(){writes++;}},onChanged:{addListener:f=>changed=f}}};
+ const chrome={storage:{sync:{get:(d,f)=>f({enabled:false})},local:{get:(d,f)=>f({...d,musicGlassHideScrollbar:true,appleShellEnabled:false}),set(){writes++;}},onChanged:{addListener:f=>changed=f}}};
  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js',import.meta.url),'utf8'),{document:doc,chrome,setInterval(){},setTimeout(){},URL});
- assert.equal(classes['music-glass'],false);assert.equal(classes['music-glass-hide-scrollbar'],false);assert.equal(classes['music-glass-hide-dislike'],false);
- changed({enabled:{newValue:true}},'sync');assert.equal(classes['music-glass'],true);assert.equal(classes['music-glass-hide-scrollbar'],true);assert.equal(classes['music-glass-hide-dislike'],true);
+ assert.equal(classes['music-glass'],false);assert.equal(classes['music-glass-hide-scrollbar'],false);
+ changed({enabled:{newValue:true}},'sync');assert.equal(classes['music-glass'],true);assert.equal(classes['music-glass-hide-scrollbar'],true);
  changed({enabled:{newValue:false}},'sync');assert.equal(classes['music-glass'],false);assert.ok(removed>0);
- changed({musicGlassEnabled:{newValue:false}},'local');changed({enabled:{newValue:true}},'sync');assert.equal(classes['music-glass'],false);assert.equal(classes['music-glass-hide-dislike'],true);assert.equal(writes,0);
+ changed({musicGlassEnabled:{newValue:false}},'local');changed({enabled:{newValue:true}},'sync');assert.equal(classes['music-glass'],false);assert.equal(writes,0);
 });
 
 test('artwork requests CORS and retries without it; old accent clears on disable',()=>{
@@ -141,7 +129,7 @@ test('cover colors feed the drifting haze, which is added to the player page and
  const document={hidden:false,body:{prepend(el){el.parentNode=this;}},documentElement:{classList:{toggle(){}},style:{setProperty:(k,v)=>{vars[k]=v;},removeProperty(){}}},addEventListener(){},
   querySelector:s=>s==='ytmusic-player-page'?page:(s.includes('img')?{src:'https://i.ytimg.com/a.jpg'}:null),createElement:make,dispatchEvent(){}};
  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js',import.meta.url),'utf8'),{document,Event:class{},Image:class{constructor(){this.naturalWidth=400;this.naturalHeight=400;images.push(this);}},globalThis:{innerWidth:1600,innerHeight:900},
-  chrome:{storage:{local:{get:(d,cb)=>cb(d)},onChanged:{addListener:f=>listener=f}}},setInterval(){},setTimeout,URL});
+  chrome:{storage:{local:{get:(d,cb)=>cb({...d,appleShellEnabled:false})},onChanged:{addListener:f=>listener=f}}},setInterval(){},setTimeout,URL});
  images[0].onload();
  for(const key of ['--mg-aurora-1','--mg-aurora-2','--mg-aurora-3'])assert.match(vars[key],/^\d+ \d+ \d+$/);
  assert.ok(page.children.some(el=>el.className==='music-glass-aurora'));
@@ -153,7 +141,17 @@ test('haze colors are cleared when the cover pixels cannot be read',()=>{
  const context={clearRect(){},drawImage(){},getImageData:()=>{throw new Error('tainted');},fillRect(){}};
  const document={hidden:false,body:{prepend(el){el.parentNode=this;}},documentElement:{classList:{toggle(){}},style:{setProperty(){},removeProperty:k=>removed.push(k)}},addEventListener(){},
   querySelector:s=>s.includes('img')?{src:'https://i.ytimg.com/a.jpg'}:null,createElement:()=>({style:{},dataset:{},setAttribute(){},remove(){},getContext:()=>context}),dispatchEvent(){}};
- vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js',import.meta.url),'utf8'),{document,Event:class{},Image:class{constructor(){this.naturalWidth=400;this.naturalHeight=400;images.push(this);}},chrome:{storage:{local:{get:(d,cb)=>cb(d)},onChanged:{addListener(){}}}},setInterval(){},setTimeout,URL});
+ vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js',import.meta.url),'utf8'),{document,Event:class{},Image:class{constructor(){this.naturalWidth=400;this.naturalHeight=400;images.push(this);}},chrome:{storage:{local:{get:(d,cb)=>cb({...d,appleShellEnabled:false})},onChanged:{addListener(){}}}},setInterval(){},setTimeout,URL});
  removed.length=0;images[0].onload();
  assert.ok(['--mg-aurora-1','--mg-aurora-2','--mg-aurora-3'].every(k=>removed.includes(k)));
+});
+
+test('the theme stays on under the Mac-style screen, even with its own switch off',()=>{
+ let changed;const classes={};const store={musicGlassEnabled:false,appleShellEnabled:true};
+ const doc={body:{prepend(el){el.parentNode=this;}},documentElement:{classList:{toggle:(k,v)=>classes[k]=v},style:{setProperty(){},removeProperty(){}}},addEventListener(){},querySelector(){return null;},createElement(){return {setAttribute(){},remove(){}};}};
+ const chrome={storage:{local:{get:(d,f)=>f({...d,...Object.fromEntries(Object.keys(d).filter(k=>k in store).map(k=>[k,store[k]]))})},onChanged:{addListener:f=>changed=f}}};
+ vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js',import.meta.url),'utf8'),{document:doc,chrome,setInterval(){},setTimeout(){},URL});
+ assert.equal(classes['music-glass'],true);
+ changed({appleShellEnabled:{newValue:false}},'local');assert.equal(classes['music-glass'],false);
+ changed({appleShellEnabled:{newValue:true}},'local');assert.equal(classes['music-glass'],true);
 });

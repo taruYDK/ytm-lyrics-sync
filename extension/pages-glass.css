@@ -85,33 +85,23 @@ body::before {
 .nav-icon { border-radius: 7px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), inset 0 0 0 .5px rgb(0 0 0 / .15), 0 1px 3px rgb(0 0 0 / .2); }
 
 /* ---------- Controls ---------- */
-/* Toggle: the knob is a glass bead that stretches while pressed. */
-.slider { background: var(--control) !important; box-shadow: inset 0 1px 2px rgb(0 0 0 / .18); transition: background-color .2s ease; }
-.slider::before, .switch.small .slider::before {
-  background: linear-gradient(180deg, #fff, #f0eef4) !important;
-  box-shadow: 0 2px 5px rgb(0 0 0 / .28), inset 0 -1px 1px rgb(0 0 0 / .06), 0 0 0 .5px rgb(0 0 0 / .08) !important;
-  transition: transform .34s var(--spring), width .2s ease !important;
-}
-.switch:active .slider::before { width: 27px !important; }
-.switch:active input:checked + .slider::before { transform: translateX(13px) !important; }
-input:checked + .slider { background: var(--accent) !important; box-shadow: inset 0 1px 2px rgb(0 0 0 / .2), inset 0 0 0 1px rgb(255 255 255 / .12); }
 input:disabled + .slider { opacity: .5; }
 
 /* Pop-up selects and fields: recessed glass. */
-.section select, #backupReminderThreshold, #trackFilter, #trackView, .provider-move, .track-open {
+.section select, #trackFilter, #trackView, .provider-move, .track-open {
   border: 0 !important; border-radius: 10px !important;
   background-color: var(--control) !important;
   box-shadow: inset 0 1px 2px rgb(0 0 0 / .16), inset 0 0 0 1px rgb(255 255 255 / .06) !important;
 }
 
 /* Buttons: glass pills that swell on hover and squeeze on press. */
-.data-button, button:not(.provider-move):not(.track-open):not([role="tab"]) {
+.data-button, button:not(.provider-move):not(.track-open):not([role="tab"]):not([role="radio"]) {
   border-radius: 999px !important;
   transition: transform .3s var(--spring), filter .16s ease, background-color .16s ease !important;
 }
-.data-button:not(:disabled):hover, button:not(.provider-move):not(.track-open):not(:disabled):hover { transform: scale(1.03); filter: brightness(1.1); }
-.data-button:not(:disabled):active, button:not(.provider-move):not(.track-open):not(:disabled):active { transform: scale(.97); transition-duration: .1s !important; }
-:is(.card, .settings-group, .tile, .library-head, .tools) button:not(.primary):not(.danger):not(.track-open) {
+.data-button:not(:disabled):hover, button:not(.provider-move):not(.track-open):not([role="radio"]):not(:disabled):hover { transform: scale(1.03); filter: brightness(1.1); }
+.data-button:not(:disabled):active, button:not(.provider-move):not(.track-open):not([role="radio"]):not(:disabled):active { transform: scale(.97); transition-duration: .1s !important; }
+:is(.card, .settings-group, .tile, .library-head, .tools) button:not(.primary):not(.danger):not(.track-open):not([role="radio"]) {
   border: 1px solid transparent !important;
   background: linear-gradient(var(--glass-chip), var(--glass-chip)) padding-box, var(--glass-rim) border-box !important;
   box-shadow: var(--glass-inner), 0 2px 6px rgb(0 0 0 / .12) !important;
@@ -193,13 +183,13 @@ body::before { display: none !important; }
   -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
 }
 /* Buttons: plain Apple pills, no glass rim. */
-:is(.card, .settings-group, .tile, .library-head, .tools) button:not(.primary):not(.danger):not(.track-open) {
+:is(.card, .settings-group, .tile, .library-head, .tools) button:not(.primary):not(.danger):not(.track-open):not([role="radio"]) {
   border: 0 !important;
   background: var(--control) !important;
   box-shadow: none !important;
 }
 button.primary { border: 0 !important; background: var(--accent) !important; box-shadow: none !important; }
-.data-button:not(:disabled):hover, button:not(.provider-move):not(.track-open):not(:disabled):hover { transform: none; filter: brightness(1.08); }
+.data-button:not(:disabled):hover, button:not(.provider-move):not(.track-open):not([role="radio"]):not(:disabled):hover { transform: none; filter: brightness(1.08); }
 .settings-nav a[aria-selected=true] {
   border: 0 !important; background: color-mix(in srgb, var(--text) 10%, transparent) !important; box-shadow: none !important;
 }
@@ -207,3 +197,102 @@ button.primary { border: 0 !important; background: var(--accent) !important; box
 @media (prefers-color-scheme: light) {
   :root { --control: #e8e8ed; }
 }
+
+/* The open list of a pop-up select: frosted but nearly opaque, so the rows behind it
+   (switches, text) do not show through (--card is see-through glass on these pages). */
+@supports (appearance:base-select) {
+  select::picker(select) {
+    background: rgb(40 38 46 / .94); border: 1px solid rgb(255 255 255 / .1);
+    -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
+    box-shadow: 0 16px 40px rgb(0 0 0 / .45), 0 2px 6px rgb(0 0 0 / .25);
+  }
+  select option:checked { background: rgb(255 255 255 / .08); }
+  select option:hover, select option:focus { background: rgb(255 255 255 / .12); }
+}
+@media (prefers-color-scheme: light) {
+  @supports (appearance:base-select) {
+    select::picker(select) { background: rgb(250 249 252 / .96); border-color: rgb(0 0 0 / .08); box-shadow: 0 16px 40px rgb(40 30 70 / .18), 0 2px 6px rgb(0 0 0 / .08); }
+    select option:checked { background: rgb(0 0 0 / .05); }
+    select option:hover, select option:focus { background: rgb(0 0 0 / .08); }
+  }
+}
+
+/* Buttons and fields take the page's type, never the browser's default control font (Arial, 13.33px):
+   the provider ↑↓ buttons, and the backup page's 書き出す… / 読み込む… / さらに50曲表示 read like the
+   other buttons (13px, semibold). Zero specificity, so a rule that sets a font still wins. */
+:where(button, input, select, textarea) { font-family: inherit; }
+:where(button:not(.provider-move):not(.track-open):not([role="tab"]):not([role="radio"]):not(.icon-button)) { font-size: 13px; font-weight: 600; }
+
+/* ---------- Switches, like Apple's (iOS Settings) ----------
+   51 × 31 track, a plain white 27 px knob with a soft shadow, #34c759 when on. While pressed the knob
+   stretches toward the middle; it can also be dragged across (switch-drag.js), and it settles with
+   a small spring. */
+.switch, .switch.small { width: 51px !important; height: 31px !important; flex: 0 0 51px; touch-action: pan-y; }
+.slider {
+  border-radius: 999px !important; background: rgb(120 120 128 / .32) !important; box-shadow: none !important;
+  transition: background-color .25s ease !important;
+}
+.slider::before, .switch.small .slider::before {
+  width: 27px !important; height: 27px !important; left: 2px !important; top: 2px !important; border-radius: 999px !important;
+  background: #fff !important;
+  box-shadow: 0 3px 8px rgb(0 0 0 / .15), 0 3px 1px rgb(0 0 0 / .06), 0 0 0 .5px rgb(0 0 0 / .04) !important;
+  transition: transform .38s cubic-bezier(.3, 1.35, .5, 1), width .22s ease !important;
+}
+input:checked + .slider, .switch.small input:checked + .slider { background: #34c759 !important; box-shadow: none !important; }
+input:checked + .slider::before, .switch.small input:checked + .slider::before { transform: translateX(20px) !important; }
+/* Pressed or dragged: the knob widens (toward the middle, so from the right edge when on). */
+.switch:active input:not(:disabled) + .slider::before, .switch.is-dragging .slider::before { width: 33px !important; }
+.switch:active input:not(:disabled):checked + .slider::before { transform: translateX(14px) !important; }
+.switch.is-drag-on .slider::before { transform: translateX(14px) !important; }
+.switch.is-drag-off .slider::before { transform: none !important; }
+.switch.is-drag-on .slider { background: #34c759 !important; }
+.switch.is-drag-off .slider { background: rgb(120 120 128 / .32) !important; }
+@media (prefers-color-scheme: light) {
+  .slider, .switch.is-drag-off .slider { background: rgb(120 120 128 / .16) !important; }
+}
+@media (prefers-reduced-motion: reduce) { .slider, .slider::before { transition: none !important; } }
+
+/* ---------- Segmented controls, like Apple's (segmented.js) ----------
+   A recessed track with a raised thumb that slides to the chosen segment. The select it mirrors stays
+   in the page, hidden. */
+select.segmented-source { display: none !important; }
+.segmented {
+  position: relative; display: inline-flex; flex: 0 0 auto; padding: 2px; border-radius: 9px;
+  background: rgb(118 118 128 / .24); isolation: isolate;
+}
+.segmented-thumb {
+  position: absolute; top: 2px; bottom: 2px; left: 2px; z-index: -1; border-radius: 7px;
+  background: #636366; box-shadow: 0 3px 8px rgb(0 0 0 / .12), 0 3px 1px rgb(0 0 0 / .04), 0 0 0 .5px rgb(0 0 0 / .04);
+  transition: transform .32s cubic-bezier(.3, 1.2, .5, 1), width .32s cubic-bezier(.3, 1.2, .5, 1);
+}
+.segmented-thumb[hidden] { display: none; }
+.segmented > button {
+  position: relative; min-width: 52px; padding: 5px 12px !important; border: 0 !important; border-radius: 7px !important;
+  background: transparent !important; box-shadow: none !important; color: var(--text) !important;
+  font: 500 12.5px/1.3 inherit !important; font-family: inherit !important; white-space: nowrap; cursor: pointer;
+  transform: none !important; filter: none !important; transition: opacity .15s ease !important;
+}
+.segmented > button[aria-checked="true"] { font-weight: 600 !important; }
+.segmented > button:not([aria-checked="true"]):not(:disabled):hover { opacity: .7; }
+.segmented > button:focus-visible { outline: 2px solid var(--settings-focus); outline-offset: 1px; }
+/* A thin divider between two unchosen neighbours, as on the Mac. */
+.segmented > button + button::before {
+  content: ""; position: absolute; left: 0; top: 25%; bottom: 25%; width: 1px; background: rgb(255 255 255 / .14);
+  transition: opacity .2s ease;
+}
+.segmented > button[aria-checked="true"]::before, .segmented > button[aria-checked="true"] + button::before { opacity: 0; }
+.segmented.is-disabled { opacity: .5; }
+@media (prefers-color-scheme: light) {
+  .segmented { background: rgb(118 118 128 / .12); }
+  .segmented-thumb { background: #fff; }
+  .segmented > button + button::before { background: rgb(0 0 0 / .12); }
+}
+@media (prefers-reduced-motion: reduce) { .segmented-thumb { transition: none; } }
+/* A row whose control sits under its text (ジャケット背景: the three segments are wide). */
+.setting-row.is-stacked { flex-wrap: wrap; align-items: flex-start; row-gap: 10px; }
+.setting-row.is-stacked > .label-block { flex: 1 0 100%; }
+.setting-row.is-stacked > .segmented { align-self: flex-start; }
+
+/* Shown in the middle of YouTube Music (popup-embed.js): the page fills its frame. */
+html.ytmls-embedded body { width: 100vw !important; height: 100vh !important; max-height: none !important; }
+html.ytmls-embedded .header { padding-right: 56px !important; } /* room for the overlay's × */
