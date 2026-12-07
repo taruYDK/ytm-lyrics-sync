@@ -171,14 +171,17 @@
     const duplicate = points.find((point) => Math.abs(point.position - position) <= Math.max(0.0005, 0.5 / duration));
     if (!duplicate) {
       points.push({ position, offsetMs: clampTrackOffsetMs(effectiveTimingOffsetMs(currentTime, duration)) });
+      // The new one is the one to adjust next.
+      trackTimingSelectedPosition = position;
       saveCurrentTrackTimingPoints(points);
-    }
+    } else trackTimingSelectedPosition = duplicate.position;
   }
 
   function removeCurrentTrackTimingPoint(position) {
     const target = Number(position);
     if (!Number.isFinite(target) || target <= 0) return;
     const points = getTrackTimingPoints(getTrackOffsetVideoId(false)).filter((point) => Math.abs(point.position - target) > 0.000001);
+    if (trackTimingSelectedPosition !== null && Math.abs(trackTimingSelectedPosition - target) <= 0.000001) trackTimingSelectedPosition = null;
     saveCurrentTrackTimingPoints(points);
   }
 
@@ -243,14 +246,22 @@
     trackTimingRenderedVideoId = videoId;
     const points = getTrackTimingPoints(getTrackOffsetVideoId(false));
     const duration = getAuthoritativeDuration(getVideoElement());
-    const signature = `${getTrackOffsetVideoId(false)}|${Math.round(Number(duration) || 0)}|${points.map((point) => `${point.position.toFixed(6)}:${point.offsetMs}`).join(',')}`;
+    // One correction is open for editing (its slider and buttons); the others are one-line rows that
+    // open when pressed. By default, the one in effect at the playing position.
+    const nowTime = getAuthoritativePlaybackTime(getVideoElement());
+    const nowRatio = Number.isFinite(nowTime) && Number.isFinite(duration) && duration > 0 ? nowTime / duration : 0;
+    const inEffect = points.reduce((found, point) => point.position <= nowRatio + 0.000001 ? point : found, points[0]);
+    const chosen = points.find((point) => trackTimingSelectedPosition !== null && Math.abs(point.position - trackTimingSelectedPosition) < 0.000001) || inEffect;
+    const selectedPosition = chosen ? chosen.position : 0;
+    const signature = `${getTrackOffsetVideoId(false)}|${Math.round(Number(duration) || 0)}|${selectedPosition.toFixed(6)}|${points.map((point) => `${point.position.toFixed(6)}:${point.offsetMs}`).join(',')}`;
     if (signature === trackTimingPointsSignature && trackTimingPointsEl.childElementCount === points.length) return;
     trackTimingPointsSignature = signature;
     trackTimingPointsEl.replaceChildren();
     const fragment = document.createDocumentFragment();
     for (const point of points) {
       const group = document.createElement('div');
-      group.className = 'ytmls-track-offset-group';
+      const selected = points.length === 1 || Math.abs(point.position - selectedPosition) < 0.000001;
+      group.className = selected ? 'ytmls-track-offset-group is-selected' : 'ytmls-track-offset-group';
       group.dataset.position = String(point.position);
       group.innerHTML = `
         <div class="ytmls-track-offset-row">
@@ -264,7 +275,7 @@
         <div class="ytmls-track-offset-ends"><span>遅く（−）</span><span>早く（＋）</span></div>
         <div class="ytmls-track-offset-quick">
           <button type="button" data-delta="-500">−0.5</button><button type="button" data-delta="-100">−0.1</button>
-          <button type="button" data-reset-point="1">0</button>
+          <button type="button" data-reset-point="1">リセット</button>
           <button type="button" data-delta="100">＋0.1</button><button type="button" data-delta="500">＋0.5</button>
         </div>`;
       group.querySelector('.ytmls-track-offset-point-label').textContent = formatTrackPosition(point.position, duration);
@@ -282,8 +293,18 @@
         });
       }
       group.querySelector('[data-reset-point]').addEventListener('click', () => setCurrentTrackTimingPointOffset(point.position, 0));
+      if (!selected) {
+        // A closed row: pressing it opens it for editing.
+        const row = group.querySelector('.ytmls-track-offset-row');
+        row.setAttribute('role', 'button');
+        row.tabIndex = 0;
+        row.setAttribute('aria-label', `${formatTrackPosition(point.position, duration)}の補正 ${formatOffsetMs(point.offsetMs)}を調整する`);
+        const open = () => { trackTimingSelectedPosition = point.position; trackTimingPointsSignature = ''; renderTrackTimingPoints(); positionTrackTimingPopover(); };
+        row.addEventListener('click', open);
+        row.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
+      }
       const deleteButton = group.querySelector('.ytmls-track-offset-delete');
-      if (point.position > 0) {
+      if (selected && point.position > 0) {
         deleteButton.hidden = false;
         deleteButton.addEventListener('click', () => removeCurrentTrackTimingPoint(point.position));
       }
@@ -345,6 +366,8 @@
     if (!trackTimingButtonEl?.isConnected || trackTimingButtonEl.disabled) return;
     ensureTrackTimingPopover();
     if (trackTimingPopoverOpen()) { closeTrackTimingPopover(); return; }
+    // Opens on the correction in effect at the playing position.
+    trackTimingSelectedPosition = null; trackTimingPointsSignature = '';
     // From the その他 menu: the menu closes and this opens docked in its place under the buttons,
     // growing out of その他 (the menu's row is gone by then); any other pane there closes.
     const more = anchor?.closest?.('#ytmls-more');
@@ -417,6 +440,8 @@
       // one, its own buttons do the same), and 削除 only when there is something to delete.
       const nudge = trackTimingPopoverEl.querySelector('.ytmls-track-nudge');
       if (nudge) setPropIfChanged(nudge, 'hidden', !customPointCount);
+      const intro = trackTimingPopoverEl.querySelector('.ytmls-track-offset-intro');
+      if (intro) setPropIfChanged(intro, 'hidden', Boolean(customPointCount));
       const reset = trackTimingPopoverEl.querySelector('[data-reset]');
       if (reset) setPropIfChanged(reset, 'hidden', !customPointCount && !points.some(point => point.offsetMs));
     }
@@ -548,20 +573,19 @@
       </div>
       <div class="ytmls-track-offset-help">歌詞が早いときは「遅く」、遅いときは「早く」。この曲だけに自動で保存されます。</div>
       <div class="ytmls-track-offset-points"></div>
+      <button type="button" class="ytmls-track-offset-add">＋ 今の位置で区切る</button>
+      <div class="ytmls-track-offset-help ytmls-track-offset-intro">曲の途中からずれ方が変わるときは、その場所まで再生してから押すと、そこから別の補正にできます。</div>
       <div class="ytmls-track-offset-quick ytmls-track-nudge">
         <button type="button" data-nudge="-100">全体を0.1秒遅く</button>
         <button type="button" data-nudge="100">全体を0.1秒早く</button>
       </div>
-      <button type="button" class="ytmls-track-offset-add">＋ 今の位置から別の補正にする</button>
-      <div class="ytmls-track-offset-help ytmls-track-offset-intro">曲の途中からずれるときは、その場所まで再生してから押します。</div>
-      <button type="button" class="ytmls-track-offset-reset-all" data-reset="1">すべての補正を削除</button>
-      <div class="ytmls-track-offset-total"></div>`;
+      <button type="button" class="ytmls-track-offset-reset-all" data-reset="1">すべての補正を削除</button>`;
     document.body.appendChild(pop);
     trackTimingPopoverEl = pop;
     trackTimingPointsEl = pop.querySelector('.ytmls-track-offset-points');
     trackTimingAddPointEl = pop.querySelector('.ytmls-track-offset-add');
     trackTimingTitleEl = pop.querySelector('.ytmls-track-offset-track');
-    trackTimingTotalEl = pop.querySelector('.ytmls-track-offset-total');
+    trackTimingTotalEl = null;
 
     pop.querySelectorAll('[data-nudge]').forEach(button => {
       button.addEventListener('click', () => nudgeCurrentTrackTiming(Number(button.dataset.nudge)));

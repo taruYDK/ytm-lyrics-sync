@@ -267,3 +267,14 @@ test('wave follow: a hand scroll keeps the lines where they are; no wave with re
   const r = waveHarness(); r.c.matchMedia = () => ({matches: true});
   r.c.scrollCurrentLineIntoView(r.lines[10]); assert.equal(r.anims.length, 0); assert.equal(r.top(), 370);
 });
+
+test('timing pane: one correction open at a time (the one in effect, or a new one), the others one-line rows', () => {
+  const js = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/liquid-glass.css', import.meta.url), 'utf8');
+  assert.match(js, /const inEffect = points\.reduce\(/);
+  assert.match(js, /group\.className = selected \? 'ytmls-track-offset-group is-selected' : 'ytmls-track-offset-group';/);
+  assert.match(js, /trackTimingSelectedPosition = position;\s*saveCurrentTrackTimingPoints\(points\);/);
+  assert.match(js, /<button type="button" class="ytmls-track-offset-add">＋ 今の位置で区切る<\/button>/);
+  assert.match(js, /data-reset-point="1">リセット</);
+  assert.match(css, /\.ytmls-track-offset-group:not\(\.is-selected\) :is\(\.ytmls-track-offset-range, \.ytmls-track-offset-ends, \.ytmls-track-offset-quick\) \{ display: none !important; \}/);
+});

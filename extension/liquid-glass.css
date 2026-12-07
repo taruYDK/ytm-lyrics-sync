@@ -884,3 +884,35 @@ html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
 :where(#ytmls-panel, #ytmls-tools-pane, #ytmls-track-offset-popover) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select) { font-size: 13px; }
 /* タイミング調整: the text button reads like the panes' buttons (it was smaller and heavier). */
 #ytmls-track-offset-popover .ytmls-track-offset-add { font-size: 12.5px !important; font-weight: 650 !important; }
+
+/* ---------- 歌詞のタイミング: one correction open at a time ----------
+   The open one (is-selected) shows its slider and buttons; the others are one-line rows (start, value,
+   a chevron) that open when pressed, like a list in Settings. */
+#ytmls-track-offset-popover .ytmls-track-offset-points { display: flex; flex-direction: column; gap: 6px; }
+#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) { padding: 0 !important; box-shadow: none !important; background: rgb(var(--lg-ink) / .04) !important; }
+#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) :is(.ytmls-track-offset-range, .ytmls-track-offset-ends, .ytmls-track-offset-quick) { display: none !important; }
+#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) .ytmls-track-offset-row {
+  min-height: 40px; margin: 0; padding: 0 12px; border-radius: 12px; align-items: center !important; cursor: pointer; transition: background-color .14s ease;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) .ytmls-track-offset-row:is(:hover, :focus-visible) { background: rgb(var(--lg-ink) / .08); outline: none; }
+#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) .ytmls-track-offset-value { font-size: 14px !important; opacity: .85; }
+#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) .ytmls-track-offset-point-actions::after {
+  content: ""; width: 7px; height: 7px; margin-left: 10px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor;
+  transform: rotate(-45deg); opacity: .5;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-group.is-selected {
+  border-color: rgb(var(--lg-ink) / .16) !important; background: rgb(var(--lg-ink) / .08) !important;
+}
+/* Below the list: 今の位置で区切る first and full width; the whole-song nudges only with several
+   corrections; すべての補正を削除 as a quiet text button. */
+#ytmls-track-offset-popover .ytmls-track-offset-add { width: 100%; margin-top: 12px !important; min-height: 38px; }
+#ytmls-track-offset-popover .ytmls-track-offset-intro { margin: 6px 4px 0 !important; font-size: 11.5px; line-height: 1.5; color: rgb(var(--lg-ink) / .58) !important; }
+#ytmls-track-offset-popover .ytmls-track-nudge { margin-top: 8px !important; }
+html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-track-offset-reset-all {
+  display: block; width: auto !important; min-height: 0 !important; margin: 10px auto 0 !important; padding: 4px 10px !important;
+  border: 0 !important; background: none !important; box-shadow: none !important;
+  color: rgb(255 120 120 / .9) !important; font-size: 12px !important; font-weight: 500 !important;
+}
+html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-track-offset-reset-all::before, html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-track-offset-reset-all::after { display: none !important; }
+#ytmls-track-offset-popover .ytmls-track-offset-reset-all:hover { text-decoration: underline; }
+#ytmls-track-offset-popover [hidden] { display: none !important; }

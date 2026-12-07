@@ -142,6 +142,8 @@
   let trackTimingPointsEl = null;
   let trackTimingAddPointEl = null;
   let trackTimingPointsSignature = '';
+  // The correction being edited in the timing pane (by its position); null: the one in effect now.
+  let trackTimingSelectedPosition = null;
   let trackTimingTitleEl = null;
   let trackTimingTotalEl = null;
   let lyricsHealthEl = null;
