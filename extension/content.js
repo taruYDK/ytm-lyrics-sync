@@ -2659,12 +2659,16 @@ function perfProbeFramesText() {
     more.id = "ytmls-more";
     const moreToggle = document.createElement("summary");
     moreToggle.className = "ytmls-tool-button";
-    moreToggle.textContent = "その他";
-    // The chevron is its own element (the summary's ::after holds the glass behind the label).
-    const moreChevron = document.createElement("span");
-    moreChevron.className = "ytmls-more-chevron";
-    moreChevron.setAttribute("aria-hidden", "true");
-    moreToggle.append(moreChevron);
+    // A round "…" button, like Apple Music's more-actions button (it read "その他" before). The dots are
+    // their own element (the summary's ::after holds the glass behind them).
+    moreToggle.classList.add("ytmls-more-dots-button");
+    moreToggle.setAttribute("aria-label", "歌詞のメニュー");
+    moreToggle.title = "歌詞のメニュー";
+    const moreDots = document.createElement("span");
+    moreDots.className = "ytmls-more-dots";
+    moreDots.setAttribute("aria-hidden", "true");
+    moreDots.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="4" cy="10" r="1.9"/><circle cx="10" cy="10" r="1.9"/><circle cx="16" cy="10" r="1.9"/></svg>';
+    moreToggle.append(moreDots);
     moreToggle.addEventListener('click',event=>{
       if(!more.open)return;
       event.preventDefault();

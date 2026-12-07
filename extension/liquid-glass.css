@@ -195,15 +195,7 @@ ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls
   display: inline-flex !important; align-items: center; justify-content: center; gap: 6px;
   min-height: 30px; padding: 0 13px !important; font-size: 12.5px !important; line-height: 1 !important;
 }
-/* その他: a drawn chevron instead of a text glyph; it turns over when the menu is open. */
-#ytmls-more > summary .ytmls-more-chevron {
-  display: inline-block; flex: 0 0 auto; width: 9px; height: 9px; margin: 1px 0 0; opacity: .75;
-  background: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 3.5 5 7l3.5-3.5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 3.5 5 7l3.5-3.5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
-  transition: transform .34s var(--lg-spring);
-}
-#ytmls-more[open]:not([data-closing="true"]) > summary .ytmls-more-chevron { transform: rotate(180deg); }
+
 /* The candidate count as a small badge. */
 #ytmls-tools .ytmls-count {
   display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
@@ -961,3 +953,10 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
 :root[data-ytmls-theme="light"] #ytmls-tools-pane > .ytmls-pane-x { border-color: rgb(0 0 0 / .12); background: rgb(0 0 0 / .05); color: #1c1c1e; }
 #ytmls-tools-pane > .ytmls-tools-heading, #ytmls-tools-pane > :first-child + .ytmls-tools-heading { padding-right: 40px; }
 #ytmls-tools-pane [data-pane-close="true"] { display: none !important; }
+
+/* The lyrics menu button: a round "…" (Apple Music's more-actions button), as tall as the pills beside it. */
+#ytmls-tools #ytmls-more > summary.ytmls-tool-button.ytmls-more-dots-button {
+  width: 30px !important; min-width: 30px !important; height: 30px !important; min-height: 30px !important; padding: 0 !important; justify-content: center; gap: 0 !important;
+}
+#ytmls-more > summary .ytmls-more-dots { display: grid; place-items: center; line-height: 0; }
+#ytmls-more > summary .ytmls-more-dots svg { display: block; }

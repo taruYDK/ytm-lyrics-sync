@@ -71,15 +71,14 @@ test('settings and backup pages use the shared glass and keep switches readable'
   assert.match(css, /@media \(forced-colors: active\)/);
 });
 
-test('header pills: one thin rim, a drawn chevron that turns over, and the count as a badge', () => {
+test('header pills: one thin rim, the menu as a round … button, and the count as a badge', () => {
   const css = read('liquid-glass.css');
   assert.match(css, /background: var\(--lg-pill-fill\) padding-box !important;/, 'clear fill only');
   assert.match(css, /::before \{\s*content: ""; position: absolute; inset: -1px; padding: 1px;[^}]*background: var\(--lg-pill-rim\);[^}]*mask:/, 'the rim is a masked ring, so glints never show through');
   assert.match(css, /--lg-pill-rim: var\(--lg-glint\);/);
   assert.match(css, /--lg-glint: linear-gradient\(rgb\(255 255 255 \/ \.16\), rgb\(255 255 255 \/ \.16\)\);/, 'an even, faint rim (no bright top-left glint)');
   assert.doesNotMatch(css, /url\(#ytmls-lg-lens-pill\)/, 'no lens on the pills');
-  assert.match(css, /#ytmls-more > summary \.ytmls-more-chevron \{[^}]*mask:/);
-  assert.match(css, /#ytmls-more\[open\]:not\(\[data-closing="true"\]\) > summary \.ytmls-more-chevron \{ transform: rotate\(180deg\); \}/);
+  assert.match(css, /#ytmls-tools #ytmls-more > summary\.ytmls-tool-button\.ytmls-more-dots-button \{\s*width: 30px !important;/);
   assert.match(css, /#ytmls-tools \.ytmls-count \{/);
   const panel = fs.readFileSync(new URL('../src/content/lyrics-panel.js', import.meta.url), 'utf8');
   assert.match(panel, /candidateButtonEl\.replaceChildren\("歌詞候補 ", badge\);/);
@@ -133,7 +132,7 @@ test('labels stay sharp: no SVG lens on an element that has text; pills carry it
   }
   assert.match(css, /backdrop-filter: none !important;\s*isolation: isolate;/, 'pills themselves have no backdrop filter');
   const panel = fs.readFileSync(new URL('../src/content/lyrics-panel.js', import.meta.url), 'utf8');
-  assert.match(panel, /moreChevron\.className = "ytmls-more-chevron";/);
+  assert.match(panel, /moreDots\.className = "ytmls-more-dots";/);
 });
 
 test('YouTube Music controls get the glass look only while the theme is on', () => {

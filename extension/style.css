@@ -924,7 +924,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 #ytmls-more { position:relative; }
 #ytmls-more > summary { list-style:none; cursor:pointer; display:flex; align-items:center; box-sizing:border-box; line-height:16px; }
 #ytmls-more > summary::-webkit-details-marker { display:none; }
-#ytmls-more > summary::after { content:"⌄"; margin-left:7px; opacity:.65; }
 #ytmls-more[open] > summary::after { content:"⌃"; }
 .ytmls-more-menu {
   position:absolute; right:0; top:calc(100% + 8px); z-index:30;
