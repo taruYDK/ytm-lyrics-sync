@@ -1,0 +1,76 @@
+// Tells you in the settings when a newer version is on GitHub (the extension is installed from its
+// Releases page, so the browser does not update it). When the settings open, the latest release is
+// asked for at most once every 12 hours (GitHub's public API, no account), and can be checked at
+// once with 今すぐ確認. It can be switched off; then nothing is sent.
+(() => {
+  'use strict';
+  const REPO = 'taruYDK/ytm-lyrics-sync';
+  const API = `https://api.github.com/repos/${REPO}/releases/latest`;
+  const RELEASES = `https://github.com/${REPO}/releases`;
+  const EVERY = 12 * 3600 * 1000;
+  const status = document.getElementById('updateStatus');
+  const checkNow = document.getElementById('updateCheckNow');
+  const toggle = document.getElementById('updateCheckToggle');
+  const pill = document.getElementById('updatePill');
+  const current = chrome.runtime.getManifest().version;
+
+  // "v3.6.0" / "3.6" → [3, 6, 0]; newer when the first differing number is larger.
+  const parts = v => String(v || '').replace(/^v/i, '').split(/[.\-+]/).slice(0, 4).map(n => parseInt(n, 10) || 0);
+  function isNewer(latest, installed) {
+    const a = parts(latest), b = parts(installed);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); }
+    return false;
+  }
+  const say = text => { if (status) status.textContent = text; };
+  function render(latest, enabled) {
+    const newer = Boolean(enabled && latest?.version && isNewer(latest.version, current));
+    if (pill) {
+      pill.hidden = !newer;
+      if (newer) { pill.href = latest.url || RELEASES; pill.textContent = 'アップデートあり'; pill.title = `v${String(latest.version).replace(/^v/i, '')} のダウンロードページを開く`; }
+    }
+    if (!enabled) { say('確認しない設定です。'); return; }
+    if (!latest?.version) { say(latest?.error ? '確認できませんでした。時間をおいてもう一度お試しください。' : 'まだ確認していません。'); return; }
+    const when = latest.checkedAt ? new Date(latest.checkedAt).toLocaleString('ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
+    if (newer) {
+      say('');
+      status.append(`新しいバージョン v${String(latest.version).replace(/^v/i, '')} があります（今は v${current}）。`);
+      const link = document.createElement('a');
+      link.href = latest.url || RELEASES; link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'ダウンロードページを開く';
+      status.append(' ', link);
+    } else say(`最新です（v${current}）${when ? `・${when} に確認` : ''}`);
+  }
+  async function fetchLatest() {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetch(API, {headers: {Accept: 'application/vnd.github+json'}, signal: controller.signal, cache: 'no-store', credentials: 'omit'});
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      return {version: String(data.tag_name || data.name || ''), url: String(data.html_url || RELEASES), checkedAt: Date.now()};
+    } finally { clearTimeout(timer); }
+  }
+  async function check(force) {
+    const stored = await chrome.storage.local.get({ytmlsUpdateCheckEnabled: true, ytmlsUpdateLatest: null});
+    const enabled = stored.ytmlsUpdateCheckEnabled !== false;
+    if (toggle) { toggle.checked = enabled; toggle.disabled = false; }
+    if (checkNow) checkNow.disabled = !enabled;
+    let latest = stored.ytmlsUpdateLatest;
+    render(latest, enabled);
+    if (!enabled) return;
+    if (!force && latest?.checkedAt && Date.now() - latest.checkedAt < EVERY && !latest.error) return;
+    if (checkNow) checkNow.disabled = true;
+    say('確認しています…');
+    try { latest = await fetchLatest(); }
+    catch (_) { latest = {...(latest || {}), error: true, checkedAt: Date.now()}; if (latest.version) delete latest.error; }
+    await chrome.storage.local.set({ytmlsUpdateLatest: latest});
+    if (checkNow) checkNow.disabled = false;
+    render(latest, true);
+  }
+  checkNow?.addEventListener('click', () => { void check(true); });
+  toggle?.addEventListener('change', async () => {
+    await chrome.storage.local.set({ytmlsUpdateCheckEnabled: toggle.checked});
+    void check(false);
+  });
+  globalThis.ytmlsUpdateCheck = {isNewer, check};
+  void check(false);
+})();

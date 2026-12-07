@@ -77,3 +77,20 @@ test('the backup page shares the System Settings look: sidebar with the app and 
   assert.match(html, /<div class="content-toolbar"><h1>データ保護・管理<\/h1><\/div>/);
   assert.match(html, /<script src="backup-layout\.js"><\/script>/);
 });
+
+test('update check: compares versions, asks GitHub at most every 12 hours, and can be switched off', () => {
+  const src = readFileSync(new URL('../extension/update-check.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../extension/popup.html', import.meta.url), 'utf8');
+  assert.match(src, /https:\/\/api\.github\.com\/repos\/\$\{REPO\}\/releases\/latest/);
+  assert.match(src, /const EVERY = 12 \* 3600 \* 1000;/);
+  assert.match(src, /if \(!enabled\) return;/);
+  assert.match(html, /id="updateCheckToggle"/);
+  assert.match(html, /<script src="update-check\.js"><\/script>/);
+  // isNewer, run on its own.
+  const body = src.slice(src.indexOf('const parts ='), src.indexOf('const say ='));
+  const isNewer = new Function(body + 'return isNewer;')();
+  assert.equal(isNewer('v3.6.0', '3.5.1'), true);
+  assert.equal(isNewer('3.5.1', '3.5.1'), false);
+  assert.equal(isNewer('v3.5.0', '3.5.1'), false);
+  assert.equal(isNewer('v3.10.0', '3.9.9'), true);
+});
