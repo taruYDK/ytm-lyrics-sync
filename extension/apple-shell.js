@@ -880,14 +880,12 @@
   }
   let lastTab = '';
 
-  // ---------- lyrics panel / mini player (content.js: side-lyrics.js) ----------
-  // While the Now Playing page is open it already shows the lyrics, so the button picks its tab;
-  // otherwise it opens the lyrics panel on the right, like the Mac.
+  // ---------- lyrics / mini player (content.js: side-lyrics.js) ----------
+  // The lyrics button opens the Now Playing page on its lyrics tab (the lyrics panel on the right
+  // was removed).
   function toggleLyricsView() {
-    const side = globalThis.ytmlsSideLyrics;
-    if (layoutEl()?.hasAttribute('player-page-open') || !side) { side?.toggle(false); openPlayerPage('lyrics'); return; }
-    if (side.toggle()) toggleQueuePanel(false);
-    syncViewButtons();
+    if (queuePanel && !queuePanel.hidden) toggleQueuePanel(false);
+    openPlayerPage('lyrics');
   }
 
   // ---------- "Up Next" panel on the right (the Mac's queue sidebar) ----------
@@ -1081,7 +1079,6 @@
     panel.hidden = !open;
     root.classList.toggle('ytmls-side-queue-open', open);
     if (open) {
-      globalThis.ytmlsSideLyrics?.toggle(false);
       queueSignature = '';
       delete panel.dataset.scrolled;
       renderQueuePanel();
@@ -1099,8 +1096,7 @@
     Promise.resolve(mini.toggle()).finally(syncViewButtons);
   }
   function syncViewButtons() {
-    const side = globalThis.ytmlsSideLyrics, mini = globalThis.ytmlsMiniPlayer;
-    if (ui.lyrics) ui.lyrics.classList.toggle('is-on', Boolean(side?.isOpen()));
+    const mini = globalThis.ytmlsMiniPlayer;
     if (ui.queue) ui.queue.classList.toggle('is-on', Boolean(queuePanel && !queuePanel.hidden));
     if (ui.miniplayer) {
       ui.miniplayer.classList.toggle('is-on', Boolean(mini?.isOpen()));
@@ -2005,7 +2001,6 @@
       if (ui.sideToggle.getAttribute('aria-label') !== label) { ui.sideToggle.setAttribute('aria-label', label); }
     }
     renderGuide();
-    if (layoutEl()?.hasAttribute('player-page-open') && globalThis.ytmlsSideLyrics?.isOpen()) globalThis.ytmlsSideLyrics.toggle(false);
     if (queuePanel && !queuePanel.hidden) {
       if (layoutEl()?.hasAttribute('player-page-open')) toggleQueuePanel(false);
       else renderQueuePanel();

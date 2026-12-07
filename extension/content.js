@@ -2448,7 +2448,6 @@ addEventListener('message', (event) => {
       `Guide layout: ${guideLayoutDiagnostics()}`,
       `Player page layout: ${playerPageLayoutDiagnostics()}`,
       `Mac toolbar: ${macToolbarDiagnostics()}`,
-      `Side lyrics: ${typeof sideLyricsDiagnostics === "function" ? sideLyricsDiagnostics() : "n/a"}`,
       `Next lyrics: ${typeof prefetchDiagnostics === "function" ? prefetchDiagnostics() : "n/a"}`,
       `Player size: ${playerSizeDiagnostics()}`,
       `Mac pages: ${macPagesDiagnostics()}`,
@@ -8916,11 +8915,12 @@ function updateFullscreenNowPlaying(box, now = false) {
 }
 
 // Feature: side-lyrics.js
-// ---------- Mac 風：右側の歌詞パネルとミニプレーヤー ----------
-// Both read the lyrics already loaded (STATE.lines) and work out the current line themselves, so
-// they keep going whether or not YouTube Music's Now Playing page (and its lyrics tab) is open.
-// apple-shell.js opens them (toolbar buttons and shortcuts) through globalThis.ytmlsSideLyrics /
-// globalThis.ytmlsMiniPlayer.
+// ---------- Mac 風：ミニプレーヤー ----------
+// It reads the lyrics already loaded (STATE.lines) and works out the current line itself, so it
+// keeps going whether or not YouTube Music's Now Playing page (and its lyrics tab) is open.
+// apple-shell.js opens it (toolbar button and shortcut) through globalThis.ytmlsMiniPlayer.
+// (The lyrics panel on the right was removed: its lyrics moved all the time over a frosted panel,
+// which was heavy, and the lyrics are on the Now Playing page anyway.)
 
 // The playback time on the lyrics' clock (with the timing offset), or NaN when it cannot be used.
 function liveLyricsTime() {
@@ -8936,255 +8936,12 @@ function liveLyricsIndex() {
  const time = liveLyricsTime();
  return Number.isFinite(time) ? findCurrentLineIndex(time) : -1;
 }
-// Word-by-word light in the current line, like the lyrics panel: words already sung are lit, the
-// word being sung fills from left to right (--ytmls-word-progress). Only the current line's words
-// are touched, and only when something changed.
-function sideLyricsWordProgress(row, line, time) {
- const words = Array.isArray(line?.words) ? line.words : null;
- const spans = row?.querySelectorAll('.ytmls-word');
- if (!words?.length || !spans?.length || spans.length !== words.length || !Number.isFinite(time)) return false;
- let current = -1;
- for (let i = 0; i < words.length; i++) {
-  const start = Number(words[i]?.time);
-  if (Number.isFinite(start) && start <= time) current = i;
-  else if (Number.isFinite(start) && start > time) break;
- }
- let progress = 0;
- if (current >= 0) {
-  const start = Number(words[current].time), next = Number(words[current + 1]?.time);
-  let end = Number(words[current].end);
-  if (!Number.isFinite(end) || end <= start) end = Number.isFinite(next) && next > start ? next : (Number.isFinite(line.end) && line.end > start ? Number(line.end) : start + .65);
-  progress = Math.max(0, Math.min(1, (time - start) / Math.max(.08, end - start)));
- }
- spans.forEach((span, i) => {
-  const sung = i < current || (i === current && progress >= .999), now = i === current && !sung;
-  if (span.classList.contains('is-sung') !== sung) span.classList.toggle('is-sung', sung);
-  if (span.classList.contains('is-now') !== now) span.classList.toggle('is-now', now);
-  if (now) {
-   // The same property as the lyrics panel: the reading pieces inside the word (rb / rt / plain
-   // text) work out their own share of it (--ytmls-part-progress, set when the readings were made).
-   const value = `${(progress * 100).toFixed(1)}%`;
-   if (span.style.getPropertyValue('--ytmls-word-progress') !== value) span.style.setProperty('--ytmls-word-progress', value);
-  }
- });
- return true;
-}
-function clearSideLyricsWords(row) {
- row?.querySelectorAll('.ytmls-word.is-sung, .ytmls-word.is-now').forEach(span => span.classList.remove('is-sung', 'is-now'));
- if (row?.classList.contains('has-words')) row.classList.remove('has-words');
-}
 function liveLyricsCurrent() {
  const id = getAuthoritativeVideoId();
  return Boolean(STATE.lines.length && (!STATE.displayedVideoId || !id || STATE.displayedVideoId === id));
 }
-function seekLyricsLine(index) {
- if (!liveLyricsCurrent()) return;
- // Straight to the player (not through the lyrics panel's row, whose own checks could drop the
- // click while its page is closed): the line's time on the playback clock, with the timing offset.
- const line = STATE.lines[index];
- const id = getAuthoritativeVideoId();
- if (!line || !Number.isFinite(Number(line.time)) || !id || !STATE.enabled) return;
- const duration = getAuthoritativeDuration(getVideoElement());
- let target = typeof playbackTimeForLyricsTime === 'function'
-  ? playbackTimeForLyricsTime(line.time, duration)
-  : Math.max(0, line.time - timingOffsetSeconds(line.time, duration));
- if (Number.isFinite(duration) && duration > 0) target = Math.min(target, Math.max(0, duration - .05));
- if (requestPlayerSeek(id, target) && typeof resumeTrackingAfterLyricsSeek === 'function') resumeTrackingAfterLyricsSeek();
-}
-// The lyrics panel's own word marks (sung / current, their progress) are a snapshot of that panel
-// at copy time: left on the copy they kept an old glow (a filter), which made Chrome sometimes draw
-// the word being sung as nothing. This panel lights its words itself.
-function cleanSideLyricsCopy(node) {
- if (node.nodeType !== 1) return node;
- for (const el of [node, ...node.querySelectorAll('.ytmls-word')]) {
-  if (!el.classList?.contains('ytmls-word')) continue;
-  el.classList.remove('ytmls-word-sung', 'ytmls-word-current');
-  el.style.removeProperty('--ytmls-word-progress');
-  el.style.removeProperty('--ytmls-part-progress');
- }
- return node;
-}
 function lyricsLineText(index) {
  return String(STATE.lines[index]?.text || '').replace(/\s+/g, ' ').trim();
-}
-function sideLyricsMessage() {
- if (!STATE.enabled) return '歌詞シンクロはオフです';
- // Lyrics already shown: a slower provider still searching does not hide them.
- if (STATE.lines.length) return '';
- if (STATE.isSearching) return '歌詞を探しています…';
- return '歌詞はありません';
-}
-
-// ---- right-hand lyrics panel ----
-let sideLyricsEl = null;
-let sideLyricsSignature = '';
-let sideLyricsIndex = -2;
-let sideLyricsFrame = 0;
-let sideLyricsManualUntil = 0;
-
-function sideLyricsOpen() {
- return Boolean(sideLyricsEl && !sideLyricsEl.hidden);
-}
-function buildSideLyrics() {
- if (sideLyricsEl) return sideLyricsEl;
- const pane = document.createElement('aside');
- pane.id = 'ytmls-side-lyrics';
- pane.setAttribute('aria-label', '歌詞');
- pane.hidden = true;
- const head = document.createElement('div');
- head.className = 'ytmls-side-head';
- const title = document.createElement('span');
- title.className = 'ytmls-side-title';
- title.textContent = '歌詞';
- const close = document.createElement('button');
- close.type = 'button';
- close.className = 'ytmls-side-close';
- close.setAttribute('aria-label', '歌詞を閉じる');
- close.setAttribute('aria-label', '歌詞を閉じる');
- close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg>';
- close.addEventListener('click', () => toggleSideLyrics(false));
- head.append(title, close);
- const list = document.createElement('div');
- list.className = 'ytmls-side-list';
- const pause = () => { sideLyricsManualUntil = performance.now() + (STATE.manualScrollReturnMs || 3500); };
- list.addEventListener('wheel', pause, {passive: true});
- list.addEventListener('touchmove', pause, {passive: true});
- const message = document.createElement('p');
- message.className = 'ytmls-side-message';
- pane.append(head, message, list);
- pane.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); toggleSideLyrics(false); } });
- document.body.append(pane);
- sideLyricsEl = pane;
- return pane;
-}
-function renderSideLyrics() {
- const pane = sideLyricsEl;
- if (!pane) return;
- const list = pane.querySelector('.ytmls-side-list');
- const message = sideLyricsMessage();
- const messageEl = pane.querySelector('.ytmls-side-message');
- if (messageEl.textContent !== message) messageEl.textContent = message;
- if (messageEl.hidden !== !message) messageEl.hidden = !message;
- const title = pane.querySelector('.ytmls-side-title');
- const titleText = STATE.lastDisplayedTitle || '歌詞';
- if (title.textContent !== titleText) title.textContent = titleText;
- // The message is part of it: rows are built only without one, so they are built again when it goes.
- const signature = [STATE.displayedVideoId, STATE.activeCandidateId, STATE.lines.length, listEl?.children.length || 0,
-  typeof practiceExtrasGeneration === 'undefined' ? 0 : practiceExtrasGeneration, message].join(':');
- if (signature !== sideLyricsSignature) {
-  sideLyricsSignature = signature;
-  sideLyricsIndex = -2;
-  list.replaceChildren();
-  if (!message) {
-   for (let i = 0; i < STATE.lines.length; i++) {
-    const row = document.createElement('button');
-    row.type = 'button';
-    row.className = 'ytmls-side-line';
-    // Same content as the lyrics panel (readings included) when it is there, else the plain text.
-    const source = listEl?.children[i];
-    if (source && listEl.children.length === STATE.lines.length) row.append(...[...source.childNodes].filter(node => !node.classList?.contains?.('ytmls-extra')).map(node => cleanSideLyricsCopy(node.cloneNode(true))));
-    if (!row.childNodes.length) row.textContent = STATE.lines[i].text || '♪';
-    row.addEventListener('click', () => { sideLyricsManualUntil = 0; sideLyricsIndex = -2; seekLyricsLine(i); });
-    list.append(row);
-   }
-  }
-  pane.dataset.synced = STATE.hasSync ? 'true' : 'false';
- }
-}
-// For the diagnostics: what the panel last saw, and the last error a frame hit.
-const sideLyricsDebug = {frames: 0, index: -2, own: -2, error: '', atOpen: ''};
-function followSideLyrics(...args) {
- const started = globalThis.ytmlsPerfOn ? performance.now() : 0;
- sideLyricsFrame = 0;
- try { return followSideLyricsMeasured(...args); }
- catch (error) { sideLyricsDebug.error = String(error?.message || error).slice(0, 160); }
- finally {
-  if (started) globalThis.ytmlsPerfAdd?.('right lyrics panel frames', performance.now() - started);
-  // One frame that throws (a song changing under it, say) must not stop the panel following for good.
-  if (sideLyricsOpen() && !sideLyricsFrame) sideLyricsFrame = requestAnimationFrame(followSideLyrics);
- }
-}
-// The current line: worked out from the playback time, or else the line the lyrics panel is showing
-// as current (its tracking checks the song more strictly, so its line is safe to follow).
-function sideLyricsCurrentIndex() {
- const own = liveLyricsIndex();
- sideLyricsDebug.own = own;
- if (own >= 0) return own;
- const shown = STATE.hasSync && liveLyricsCurrent() ? STATE.currentIndex : -1;
- return Number.isInteger(shown) && shown >= 0 && shown < STATE.lines.length ? shown : -1;
-}
-function followSideLyricsMeasured() {
- if (!sideLyricsOpen()) return;
- if (!document.documentElement.classList.contains('ytmls-am')) { toggleSideLyrics(false); return; }
- sideLyricsDebug.frames += 1;
- renderSideLyrics();
- const list = sideLyricsEl.querySelector('.ytmls-side-list');
- const index = sideLyricsCurrentIndex();
- sideLyricsDebug.index = index;
- const changed = index !== sideLyricsIndex;
- if (changed) {
-  const first = sideLyricsIndex === -2;
-  sideLyricsIndex = index;
-  [...list.children].forEach((row, i) => {
-   const distance = index >= 0 ? Math.abs(i - index) : 999;
-   row.classList.toggle('is-current', i === index);
-   row.classList.toggle('is-near', distance === 1);
-   row.classList.toggle('is-past', index >= 0 && i < index);
-   if (i !== index) clearSideLyricsWords(row);
-  });
-  const row = list.children[index];
-  if (row && performance.now() >= sideLyricsManualUntil) {
-   const top = row.offsetTop - list.clientHeight * 0.32;
-   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-   list.scrollTo({top: Math.max(0, top), behavior: first || reduce ? 'instant' : 'smooth'});
-  }
- }
- // The word light needs the time itself; when the line came from the lyrics panel instead, the line
- // is lit as a whole.
- const currentRow = list.children[index];
- if (currentRow) currentRow.classList.toggle('has-words', sideLyricsWordProgress(currentRow, STATE.lines[index], sideLyricsDebug.own >= 0 ? liveLyricsTime() : NaN));
- if (!changed && index >= 0 && sideLyricsManualUntil && performance.now() >= sideLyricsManualUntil) {
-  sideLyricsManualUntil = 0;
-  sideLyricsIndex = -3; // scroll back to the current line on the next frame
- }
-}
-function sideLyricsDiagnostics() {
- const pane = sideLyricsEl;
- if (!pane) return 'never opened';
- const id = getAuthoritativeVideoId();
- const media = getVideoElement();
- const time = getAuthoritativePlaybackTime(media);
- const first = STATE.lines.find(line => line.time != null);
- const list = pane.querySelector('.ytmls-side-list');
- return [`open=${!pane.hidden}`, `synced=${pane.dataset.synced || '-'}`, `rows=${pane.querySelectorAll('.ytmls-side-line').length}/${STATE.lines.length}`,
-  `index=${sideLyricsDebug.index}`, `own=${sideLyricsDebug.own}`, `panel=${STATE.currentIndex}`, `frames=${sideLyricsDebug.frames}`, `looping=${Boolean(sideLyricsFrame)}`,
-  `enabled=${STATE.enabled}`, `hasSync=${STATE.hasSync}`, `sync=${STATE.syncLevel}`, `idMatch=${!STATE.displayedVideoId || !id || STATE.displayedVideoId === id}`,
-  `time=${Number.isFinite(time) ? time.toFixed(1) : time}`, `firstLine=${first ? Number(first.time).toFixed(1) : '-'}`,
-  `error=${sideLyricsDebug.error || '-'}`, `scroll=${Math.round(list?.scrollTop || 0)}/${list?.clientHeight || 0}`,
-  `currentRow=${list ? [...list.children].findIndex(row => row.classList.contains('is-current')) : '-'}`,
-  `ids=${STATE.displayedVideoId || '-'}/${id || '-'}`, `tabSeen=${typeof lyricsWasVisible === 'undefined' ? '-' : lyricsWasVisible}`,
-  `pageOpen=${document.querySelector('ytmusic-app-layout')?.hasAttribute('player-page-open') ?? '-'}`].join(' ') +
-  (sideLyricsDebug.atOpen ? ` | 2s after the last open: ${sideLyricsDebug.atOpen}` : '');
-}
-let sideLyricsAtOpenTimer = 0;
-function toggleSideLyrics(force) {
- const pane = buildSideLyrics();
- const open = typeof force === 'boolean' ? force : pane.hidden;
- pane.hidden = !open;
- document.documentElement.classList.toggle('ytmls-side-lyrics-open', open);
- if (open) {
-  sideLyricsSignature = '';
-  sideLyricsManualUntil = 0;
-  if (!sideLyricsFrame) sideLyricsFrame = requestAnimationFrame(followSideLyrics);
-  // What the panel saw just after opening, kept for the diagnostics (they are copied from the lyrics
-  // tab, and going there can change what it sees).
-  clearTimeout(sideLyricsAtOpenTimer);
-  sideLyricsAtOpenTimer = setTimeout(() => { if (sideLyricsOpen()) sideLyricsDebug.atOpen = sideLyricsDiagnostics().replace(/ \| 2s after.*$/, ''); }, 2000);
- } else {
-  cancelAnimationFrame(sideLyricsFrame);
-  sideLyricsFrame = 0;
- }
- return open;
 }
 
 // ---- mini player (a small always-on-top window: Document Picture-in-Picture) ----
@@ -9342,7 +9099,6 @@ async function toggleMiniPlayer(force) {
  return true;
 }
 
-globalThis.ytmlsSideLyrics = Object.freeze({toggle: toggleSideLyrics, isOpen: sideLyricsOpen});
 globalThis.ytmlsMiniPlayer = Object.freeze({toggle: toggleMiniPlayer, isOpen: () => Boolean(miniPlayerWindow), supported: miniPlayerSupported});
 // The lyric line sung at a time in the song (seconds), for the toolbar's progress bar tip
 // (apple-shell.js): with this song's timing correction, only while these lyrics are the playing

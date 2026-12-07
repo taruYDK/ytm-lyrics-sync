@@ -168,7 +168,7 @@ test('fullscreen lyrics use the Mac Now Playing layout (artwork, position, butto
   assert.match(css, /#ytmls-fullscreen\.ytmls-full-mac \{[^}]*display: grid;/);
 });
 
-test('lyrics panel on the right and mini player follow the lyrics on their own', () => {
+test('mini player follows the lyrics on its own; the lyrics button opens the Now Playing lyrics', () => {
   const order = JSON.parse(fs.readFileSync(new URL('../src/content-order.json', import.meta.url), 'utf8'));
   assert.ok(order.includes('side-lyrics.js') && order.indexOf('side-lyrics.js') < order.indexOf('main.js'));
   const src = fs.readFileSync(new URL('../src/content/side-lyrics.js', import.meta.url), 'utf8');
@@ -176,10 +176,11 @@ test('lyrics panel on the right and mini player follow the lyrics on their own',
   assert.match(src, /findCurrentLineIndex\(time\)/, 'current line worked out from that time');
   assert.match(src, /documentPictureInPicture\.requestWindow/);
   assert.match(src, /win\.requestAnimationFrame\(frame\)/, 'the mini player animates in its own window (keeps going while YouTube Music is hidden)');
-  assert.match(src, /globalThis\.ytmlsSideLyrics = Object\.freeze/);
+  assert.doesNotMatch(src, /ytmlsSideLyrics/, 'the lyrics panel on the right is gone');
   assert.match(src, /globalThis\.ytmlsMiniPlayer = Object\.freeze/);
   const shell = read('apple-shell.js');
   assert.match(shell, /button\('lyrics', '歌詞', 'lyrics', toggleLyricsView\)/);
+  assert.match(shell, /function toggleLyricsView\(\) \{\n    if \(queuePanel && !queuePanel\.hidden\) toggleQueuePanel\(false\);\n    openPlayerPage\('lyrics'\);/);
   assert.match(shell, /button\('miniplayer', 'ミニプレーヤー', 'miniplayer', toggleMiniPlayer\)/);
 });
 
@@ -219,15 +220,13 @@ test('sidebar switch (wide / icons) presses YouTube Music\'s hidden ≡ button',
   assert.match(read('liquid-glass.css'), /\.ytmls-av-on \{ color: #fff !important; \}/);
 });
 
-test('Up Next panel reads YouTube Music\'s queue and plays an item by pressing it; it and the lyrics panel take turns', () => {
+test('Up Next panel reads YouTube Music\'s queue and plays an item by pressing it', () => {
   const shell = read('apple-shell.js');
   assert.match(shell, /querySelectorAll\('ytmusic-player-queue-item'\)/);
   assert.match(shell, /bridge\.send\(\{type: 'queue-info'\}\)/, 'pictures asked from the player (the hidden queue does not load them)');
   assert.match(read('player-bridge.js'), /message\.type === 'queue-info'/);
   assert.match(read('player-bridge.js'), /querySelectorAll\('ytmusic-player-queue-item'\)/);
   assert.match(shell, /button\('queue', '次に再生', 'queue', toggleQueueView\)/);
-  assert.match(shell, /globalThis\.ytmlsSideLyrics\?\.toggle\(false\);/);
-  assert.match(shell, /if \(side\.toggle\(\)\) toggleQueuePanel\(false\);/);
   assert.match(shell, /e\.shiftKey && e\.code === 'KeyU'/);
 });
 
@@ -400,83 +399,6 @@ test('the moving background replaces Music Glass\'s drifting haze, so scrolling 
   assert.match(js, /root\.classList\.remove\('ytmls-am', 'ytmls-am-ambient-on'/);
 });
 
-test('right lyrics panel: keeps following after a frame throws, and falls back to the lyrics panel\'s line', () => {
-  const src = fs.readFileSync(new URL('../src/content/side-lyrics.js', import.meta.url), 'utf8');
-  const frames = [];
-  let throwNext = true, videoId = 'a';
-  const ctx = {
-    STATE: {enabled: true, hasSync: true, lines: [{time: 1}, {time: 5}, {time: 9}], displayedVideoId: 'a', currentIndex: 2, trackingEnabled: true},
-    getAuthoritativeVideoId: () => { if (throwNext) { throwNext = false; throw new Error('song changing'); } return videoId; },
-    getVideoElement: () => null, getAuthoritativePlaybackTime: () => NaN, getAuthoritativeDuration: () => null,
-    timingOffsetSeconds: () => 0, findCurrentLineIndex: () => -1,
-    requestAnimationFrame: fn => { frames.push(fn); return frames.length; }, cancelAnimationFrame: () => {},
-    performance: {now: () => 0}, globalThis: {}, matchMedia: () => ({matches: true}),
-    document: {documentElement: {classList: {contains: () => true, toggle: () => {}}}},
-  };
-  vm.createContext(ctx);
-  vm.runInContext(`${src}\n;globalThis.api = {sideLyricsCurrentIndex, followSideLyrics, sideLyricsDebug, set: el => { sideLyricsEl = el; }};`, ctx);
-  const {api} = ctx.globalThis;
-  api.set({hidden: false, querySelector: () => { throw new Error('not reached'); }});
-  // renderSideLyrics needs a real pane: stub it so only the index logic and the loop run.
-  vm.runInContext('renderSideLyrics = () => {}; sideLyricsEl.querySelector = () => ({children: []});', ctx);
-  api.followSideLyrics();
-  assert.match(api.sideLyricsDebug.error, /song changing/);
-  assert.equal(frames.length, 1, 'the next frame is still requested after the error');
-  // No time from the player: the lyrics panel's current line is used.
-  assert.equal(api.sideLyricsCurrentIndex(), 2);
-  // Lyrics of another song: not followed.
-  videoId = 'b';
-  assert.equal(api.sideLyricsCurrentIndex(), -1);
-});
-
-test('right lyrics panel: words of the current line light up one by one', () => {
-  const src = fs.readFileSync(new URL('../src/content/side-lyrics.js', import.meta.url), 'utf8');
-  const ctx = {globalThis: {}};
-  vm.createContext(ctx);
-  vm.runInContext(`${src}\n;globalThis.wp = sideLyricsWordProgress;`, ctx);
-  const span = () => { const classes = new Set(), props = {}; return {classes, props, classList: {contains: c => classes.has(c), toggle: (c, on) => on ? classes.add(c) : classes.delete(c)}, style: {getPropertyValue: k => props[k] || '', setProperty: (k, v) => { props[k] = v; }}}; };
-  const spans = [span(), span(), span()];
-  const row = {querySelectorAll: () => spans};
-  const line = {time: 10, end: 13, words: [{time: 10}, {time: 11}, {time: 12}]};
-  assert.equal(ctx.globalThis.wp(row, line, 11.5), true);
-  assert.ok(spans[0].classes.has('is-sung'));
-  assert.ok(spans[1].classes.has('is-now'));
-  assert.equal(spans[1].props['--ytmls-word-progress'], '50.0%');
-  assert.ok(!spans[2].classes.has('is-sung') && !spans[2].classes.has('is-now'));
-  // Lines without word timing are lit as a whole.
-  assert.equal(ctx.globalThis.wp(row, {time: 10, words: []}, 11.5), false);
-  const css = read('apple-shell.css');
-  assert.match(css, /\.is-now\[data-reading-parts="true"\] :is\(rb, rt, \.ytmls-reading-plain\) \{ --p: var\(--ytmls-part-progress/, 'readings fill by their own share');
-});
-
-test('right lyrics panel: a click seeks the player itself, and copied lines drop the lyrics panel\'s word marks', () => {
-  const src = fs.readFileSync(new URL('../src/content/side-lyrics.js', import.meta.url), 'utf8');
-  const seeks = [];
-  let resumed = 0;
-  const ctx = {
-    globalThis: {},
-    STATE: {enabled: true, lines: [{time: 10}, {time: 20}], displayedVideoId: 'v'},
-    getAuthoritativeVideoId: () => 'v', getVideoElement: () => null, getAuthoritativeDuration: () => 200,
-    playbackTimeForLyricsTime: time => time - 0.5, timingOffsetSeconds: () => 0,
-    requestPlayerSeek: (id, time) => { seeks.push([id, time]); return true; },
-    resumeTrackingAfterLyricsSeek: () => { resumed += 1; },
-    // The lyrics panel's row must not be needed (its checks dropped clicks while its page was closed).
-    listEl: {children: [{click: () => { throw new Error('used the lyrics panel row'); }}]},
-    practiceSeek: () => { throw new Error('used practiceSeek'); },
-  };
-  vm.createContext(ctx);
-  vm.runInContext(`${src}\n;globalThis.api = {seekLyricsLine, cleanSideLyricsCopy};`, ctx);
-  ctx.globalThis.api.seekLyricsLine(1);
-  assert.deepEqual(seeks, [['v', 19.5]]);
-  assert.equal(resumed, 1);
-  const removed = [], props = [];
-  const word = {nodeType: 1, classList: {contains: c => c === 'ytmls-word', remove: (...c) => removed.push(...c)}, style: {removeProperty: p => props.push(p)}, querySelectorAll: () => []};
-  ctx.globalThis.api.cleanSideLyricsCopy(word);
-  assert.deepEqual(removed, ['ytmls-word-sung', 'ytmls-word-current']);
-  assert.ok(props.includes('--ytmls-word-progress'));
-  assert.match(read('apple-shell.css'), /#ytmls-side-lyrics \.ytmls-side-line \.ytmls-word \{[^}]*filter: none; transition: none;/);
-});
-
 test('the 300ms tick writes the timing button and health dot only when their values change', () => {
   const src = fs.readFileSync(new URL('../src/content/state.js', import.meta.url), 'utf8');
   const helpers = src.slice(src.indexOf('function setTextIfChanged'));
@@ -633,9 +555,9 @@ test('fullscreen lyrics and the haze do not redraw the window every frame', () =
   assert.match(fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8'), /classList\.add\('ytmls-fullscreen-open'\)/);
 });
 
-test('the remaining hitches: warm-up only at quiet moments, side lyrics panel without a live blur', () => {
+test('the remaining hitch: warm-up only at quiet moments', () => {
   const js = read('apple-shell.js'), css = read('apple-shell.css');
   assert.match(js, /const prewarmQuiet = \(\) => document\.hidden \|\| root\.classList\.contains\('ytmls-am-paused'\);/);
   assert.match(js, /if \(!prewarmQuiet\(\)\) return;/);
-  assert.match(css, /html\.ytmls-am #ytmls-side-lyrics:not\(\[hidden\]\) \{[^}]*backdrop-filter: none;/);
+  assert.doesNotMatch(css, /#ytmls-side-lyrics/, 'no right lyrics panel');
 });
