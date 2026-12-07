@@ -486,6 +486,9 @@ details[data-closing="true"] > summary { list-style-type: disclosure-closed; }
 /* The panes lie on the lyrics, so their shadow is small and drawn in under them (negative spread):
    the wide 36px shadow showed as a dark band below the pane over a light cover. */
 #ytmls-panel #ytmls-tools-pane, #ytmls-track-offset-popover { box-shadow: var(--lg-edge-glow), var(--lg-inner), 0 12px 22px -16px rgb(0 0 0 / .28), 0 1px 3px rgb(0 0 0 / .06); }
+/* In the panel's flow (above the lyrics, not floating over them) there is nothing to lift them off:
+   no drop shadow at all, only the glass edge (even the small one showed as a dark band below). */
+#ytmls-panel #ytmls-tools-pane, #ytmls-panel > #ytmls-track-offset-popover { box-shadow: var(--lg-edge-glow), var(--lg-inner) !important; }
 /* The drop shadow falls mostly downward: the lyrics panel clips at 24px right of the menu, and a wide
    blur was cut off there as a dark band with a hard edge (blur 36 − spread 14 = 22px sideways). */
 #ytmls-more > .ytmls-more-menu { box-shadow: var(--lg-edge-glow), var(--lg-specular), 0 22px 36px -14px rgb(0 0 0 / .4), 0 2px 6px rgb(0 0 0 / .12) !important; }
