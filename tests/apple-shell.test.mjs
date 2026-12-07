@@ -597,3 +597,9 @@ test('long lists stay light: no constant redraws or document-wide walks', () => 
   assert.match(fs.readFileSync(new URL('../src/content/auto-open.js', import.meta.url), 'utf8'), /const strip = page && page\.querySelector\('#tabs, tp-yt-paper-tabs, paper-tabs'\);/, 'tabs looked for in the tab strip');
   assert.match(read('empty-width.js'), /document\.getElementById\('ytmls-more'\)/, 'menu marks by id');
 });
+
+test('the timing pane from the menu sits above the lyrics, not over them', () => {
+  const src = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');
+  assert.match(src, /panelEl\.insertBefore\(trackTimingPopoverEl, lyricsList\)/);
+  assert.match(read('liquid-glass.css'), /#ytmls-panel > #ytmls-track-offset-popover \{\n  position: relative !important;/);
+});

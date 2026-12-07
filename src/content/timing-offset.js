@@ -359,18 +359,11 @@
     if (!trackTimingPopoverOpen()) return;
     // Opened from the その他 menu: it takes the place of the panes under 歌詞候補 / その他 (from the
     // source label's left edge to the buttons' right edge, under the row of buttons), like them.
-    if (trackTimingPopoverEl.dataset.docked === 'true') {
-      const panel = document.querySelector('#ytmls-panel')?.getBoundingClientRect();
-      const tools = document.querySelector('#ytmls-tools')?.getBoundingClientRect();
-      const more = document.querySelector('#ytmls-more > summary')?.getBoundingClientRect();
-      if (panel && tools && more && panel.width > 0) {
-        const top = tools.bottom + 8;
-        trackTimingPopoverEl.style.left = `${Math.round(panel.left)}px`;
-        trackTimingPopoverEl.style.top = `${Math.round(top)}px`;
-        trackTimingPopoverEl.style.width = `${Math.round(Math.max(280, more.right - panel.left))}px`;
-        trackTimingPopoverEl.style.maxHeight = `${Math.round(Math.max(200, Math.min(panel.bottom, window.innerHeight) - top - 12))}px`;
-        return;
-      }
+    // Docked, it sits in the panel's own flow above the lyrics (like the 歌詞候補 pane), so the lyrics
+    // move down under it instead of being covered: no coordinates of its own.
+    if (trackTimingPopoverEl.dataset.docked === 'true' && trackTimingPopoverEl.parentElement?.id === 'ytmls-panel') {
+      for (const prop of ['left', 'top', 'width', 'max-height']) trackTimingPopoverEl.style.removeProperty(prop);
+      return;
     }
     trackTimingPopoverEl.style.removeProperty('width');
     trackTimingPopoverEl.style.removeProperty('max-height');
@@ -403,6 +396,11 @@
       if (typeof closeLyricsToolsPane === 'function' && lyricsToolsPaneEl && !lyricsToolsPaneEl.hidden) closeLyricsToolsPane();
       anchor = more.querySelector(':scope > summary') || anchor;
     }
+    // Docked: into the lyrics panel, just above the lyrics; otherwise floating over the page.
+    const panelEl = more ? document.getElementById('ytmls-panel') : null;
+    const lyricsList = panelEl?.querySelector(':scope > #ytmls-list');
+    if (panelEl && lyricsList) { if (trackTimingPopoverEl.nextElementSibling !== lyricsList) panelEl.insertBefore(trackTimingPopoverEl, lyricsList); }
+    else { trackTimingPopoverEl.dataset.docked = 'false'; if (trackTimingPopoverEl.parentElement !== document.body) document.body.appendChild(trackTimingPopoverEl); }
     trackTimingAnchor = anchor;
     trackTimingPopoverEl.hidden = false;
     // Not shown until it is placed, so the first frame is not drawn at the old spot.
