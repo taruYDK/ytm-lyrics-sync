@@ -1886,19 +1886,29 @@
     const behind = behindPage(), key = behindKey(behind);
     if (!behind || !key || key === prewarmedBehind) return;
     if (key === shownBehind) { prewarmedBehind = key; return; }
+    // Only at a quiet moment (see prewarmQuiet); refresh asks again every 700ms until there is one.
+    if (!prewarmQuiet()) return;
     prewarmTimer = setTimeout(() => {
       prewarmTimer = 0;
       const idle = globalThis.requestIdleCallback || (fn => setTimeout(fn, 1));
       idle(prewarmBehind, {timeout: 4000});
-    }, 3000);
+    }, document.hidden ? 0 : 1500);
   }
+  // Laying out a long page takes the browser a moment (some 0.2s for 1,000 songs), and while the
+  // lyrics played that showed as a hitch. So it is done only when nobody is watching the motion: the
+  // tab in the background (the layout is worked out all the same) or the song paused. Otherwise the
+  // first close does it, as it would without the warm-up.
+  const prewarmQuiet = () => document.hidden || root.classList.contains('ytmls-am-paused');
+  document.addEventListener('visibilitychange', () => { if (document.hidden) schedulePrewarm(); });
+  // Frames do not come in a background tab: the steps go on timers there.
+  const prewarmStep = fn => document.hidden ? setTimeout(fn, 0) : requestAnimationFrame(fn);
   function prewarmBehind() {
     const behind = behindPage(), key = behindKey(behind);
     // Only while it is open and still, and the person is not in the middle of something on it.
-    if (!behind || !key || key === prewarmedBehind || !root.classList.contains('ytmls-am-page-open') || root.classList.contains('ytmls-am-page-moving') || document.hidden) return;
+    if (!behind || !key || key === prewarmedBehind || !root.classList.contains('ytmls-am-page-open') || root.classList.contains('ytmls-am-page-moving') || !prewarmQuiet()) return;
     prewarming = true;
     root.classList.add('ytmls-am-prewarm');
-    requestAnimationFrame(() => {
+    prewarmStep(() => {
       let pictures = [];
       try {
         void behind.offsetHeight;
@@ -1910,7 +1920,7 @@
       } catch (_) {}
       Promise.race([Promise.allSettled(pictures.map(img => img.decode?.())), new Promise(resolve => setTimeout(resolve, 1500))]).then(() => {
         // One painted frame with it laid out, then back out of the way.
-        requestAnimationFrame(() => requestAnimationFrame(() => {
+        prewarmStep(() => prewarmStep(() => {
           root.classList.remove('ytmls-am-prewarm');
           prewarmedBehind = key;
           prewarming = false;

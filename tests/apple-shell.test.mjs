@@ -632,3 +632,10 @@ test('fullscreen lyrics and the haze do not redraw the window every frame', () =
   assert.match(shell, /#ytmls-fullscreen:has\(> \.ytmls-am-ambient\.is-ready\) > :is\(\.ytmls-full-backdrop, \.ytmls-full-aurora\) \{ display: none !important; \}/);
   assert.match(fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8'), /classList\.add\('ytmls-fullscreen-open'\)/);
 });
+
+test('the remaining hitches: warm-up only at quiet moments, side lyrics panel without a live blur', () => {
+  const js = read('apple-shell.js'), css = read('apple-shell.css');
+  assert.match(js, /const prewarmQuiet = \(\) => document\.hidden \|\| root\.classList\.contains\('ytmls-am-paused'\);/);
+  assert.match(js, /if \(!prewarmQuiet\(\)\) return;/);
+  assert.match(css, /html\.ytmls-am #ytmls-side-lyrics:not\(\[hidden\]\) \{[^}]*backdrop-filter: none;/);
+});
