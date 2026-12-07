@@ -1518,3 +1518,6 @@ html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto
 }
 #ytmls-settings-overlay .ytmls-settings-close:hover { background: rgb(80 80 88 / .95); }
 @media (prefers-reduced-motion: reduce) { #ytmls-settings-overlay, #ytmls-settings-overlay .ytmls-settings-sheet { transition: none; } }
+
+/* Words kept together so a line does not start with ー、。っ」 or end with 「（ (timing-offset.js). */
+.ytmls-word-keep { white-space: nowrap; }

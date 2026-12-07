@@ -58,3 +58,10 @@ test('searching shows Apple\'s activity indicator (eight spokes stepping round),
   assert.match(css, /animation: ytmls-spin \.8s steps\(8, end\) infinite;/);
   assert.doesNotMatch(css, /border-top-color: rgba\(var\(--ytmls-ink\), 0\.98\);/);
 });
+
+test('word-synced lines keep Japanese line-breaking: a word starting with ー、。っ」 stays with the one before', () => {
+  const js = src('src/content/timing-offset.js'), css = src('extension/style.css');
+  assert.match(js, /const LYRIC_NO_LINE_START = \/\^\[ー/);
+  assert.match(js, /group\.className = "ytmls-word-keep";/);
+  assert.match(css, /\.ytmls-word-keep \{ white-space: nowrap; \}/);
+});

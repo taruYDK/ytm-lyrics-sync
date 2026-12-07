@@ -3873,6 +3873,9 @@ addEventListener('message', (event) => {
     return spinner;
   }
 
+  const LYRIC_NO_LINE_START = /^[ー～〜、。，．・：；？！?!,.)）\]］」』】〕〉》ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶゝゞヽヾ々’”%％…‥]/;
+  const LYRIC_NO_LINE_END = /[「『（(\[［【〔〈《“‘]\s*$/;
+
   function renderLines(options = {}) {
     STATE.pendingInitialHighlight = STATE.hasSync;
     if (!listEl) return;
@@ -3957,13 +3960,33 @@ addEventListener('message', (event) => {
 
       if (Array.isArray(line.words) && line.words.length) {
         div.classList.add("ytmls-rich-line");
+        // Words are small boxes (so the sung one can glide up, style.css), and a line never breaks
+        // inside a box but may between two. Japanese line-breaking rules (no ー、。っ」 at the start
+        // of a line, no 「（ at its end) do not reach across boxes, so a word that must not start a
+        // line is kept with the one before it (white-space: nowrap around both).
+        let group = null, previousText = "";
         line.words.forEach((word, wi) => {
           const span = document.createElement("span");
           span.className = "ytmls-word";
           if (word.background) span.classList.add("ytmls-background-word");
           span.dataset.wordIndex = String(wi);
           span.textContent = word.text || "";
-          div.appendChild(span);
+          const text = String(word.text || "");
+          const joins = wi > 0 && (LYRIC_NO_LINE_START.test(text) || LYRIC_NO_LINE_END.test(previousText));
+          if (joins) {
+            const before = div.lastChild;
+            if (!group) {
+              group = document.createElement("span");
+              group.className = "ytmls-word-keep";
+              if (before) div.replaceChild(group, before), group.appendChild(before);
+              else div.appendChild(group);
+            }
+            group.appendChild(span);
+          } else {
+            group = null;
+            div.appendChild(span);
+          }
+          previousText = text;
         });
       } else {
         div.textContent = line.text || "♪";
