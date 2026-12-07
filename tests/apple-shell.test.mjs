@@ -168,25 +168,20 @@ test('fullscreen lyrics use the Mac Now Playing layout (artwork, position, butto
   assert.match(css, /#ytmls-fullscreen\.ytmls-full-mac \{[^}]*display: grid;/);
 });
 
-test('mini player follows the lyrics on its own; the lyrics button opens the Now Playing lyrics', () => {
+test('the lyrics button opens the Now Playing lyrics; no lyrics panel on the right or mini player', () => {
   const order = JSON.parse(fs.readFileSync(new URL('../src/content-order.json', import.meta.url), 'utf8'));
   assert.ok(order.includes('side-lyrics.js') && order.indexOf('side-lyrics.js') < order.indexOf('main.js'));
   const src = fs.readFileSync(new URL('../src/content/side-lyrics.js', import.meta.url), 'utf8');
-  assert.match(src, /timingOffsetSeconds\(time, getAuthoritativeDuration\(media\)\)/, 'the playback time with the timing offset');
-  assert.match(src, /findCurrentLineIndex\(time\)/, 'current line worked out from that time');
-  assert.match(src, /documentPictureInPicture\.requestWindow/);
-  assert.match(src, /win\.requestAnimationFrame\(frame\)/, 'the mini player animates in its own window (keeps going while YouTube Music is hidden)');
-  assert.doesNotMatch(src, /ytmlsSideLyrics/, 'the lyrics panel on the right is gone');
-  assert.match(src, /globalThis\.ytmlsMiniPlayer = Object\.freeze/);
+  assert.doesNotMatch(src, /ytmlsSideLyrics|ytmlsMiniPlayer|documentPictureInPicture/, 'the lyrics panel and the mini player are gone');
+  assert.match(src, /globalThis\.ytmlsLyricAt = /);
   const shell = read('apple-shell.js');
   assert.match(shell, /button\('lyrics', '歌詞', 'lyrics', toggleLyricsView\)/);
   assert.match(shell, /function toggleLyricsView\(\) \{\n    if \(queuePanel && !queuePanel\.hidden\) toggleQueuePanel\(false\);\n    openPlayerPage\('lyrics'\);/);
-  assert.match(shell, /button\('miniplayer', 'ミニプレーヤー', 'miniplayer', toggleMiniPlayer\)/);
+  assert.doesNotMatch(shell, /miniplayer|toggleMiniPlayer|showToast/);
 });
-
-test('Mac-style shortcuts: Ctrl (⌘ on Mac) with arrows, F, Shift+L and Shift+P; arrows stay with text fields', () => {
+test('Mac-style shortcuts: Ctrl (⌘ on Mac) with arrows, F, Shift+L and Shift+U; arrows stay with text fields', () => {
   const shell = read('apple-shell.js');
-  for (const key of ["e.key === 'ArrowRight'", "e.key === 'ArrowLeft'", "e.key === 'ArrowUp'", "e.key === 'ArrowDown'", "e.code === 'KeyF'", "e.shiftKey && e.code === 'KeyL'", "e.shiftKey && e.code === 'KeyP'"]) assert.ok(shell.includes(key), key);
+  for (const key of ["e.key === 'ArrowRight'", "e.key === 'ArrowLeft'", "e.key === 'ArrowUp'", "e.key === 'ArrowDown'", "e.code === 'KeyF'", "e.shiftKey && e.code === 'KeyL'", "e.shiftKey && e.code === 'KeyU'"]) assert.ok(shell.includes(key), key);
   assert.match(shell, /if \(!shortcut\.text && editableTarget\(event\)\) return;/);
   assert.match(shell, /isMac \? event\.metaKey && !event\.ctrlKey : event\.ctrlKey && !event\.metaKey/);
 });
@@ -347,7 +342,7 @@ test('Now Playing page spans the window; the sidebar steps away and its button s
   assert.match(css, /html\.ytmls-am-compact:not\(\.ytmls-am-drawer-open\):not\(\.ytmls-am-side-peek\) \.ytmls-am-item-label/);
 });
 
-test('popovers share the readable glass; library, lyrics and mini player get their Apple touches', () => {
+test('popovers share the readable glass; library and lyrics get their Apple touches', () => {
   const lg = read('liquid-glass.css'), css = read('apple-shell.css');
   assert.match(lg, /:root:not\(\[data-ytmls-theme="light"\]\) :is\(#ytmls-panel #ytmls-tools-pane, #ytmls-more > \.ytmls-more-menu, #ytmls-track-offset-popover, #ytmls-reload-notice\) \{/);
   assert.match(css, /ytmusic-browse-response\[data-ytmls-library\] ytmusic-chip-cloud-renderer #chips \{/, 'library chips as one segmented bar');
@@ -358,10 +353,6 @@ test('popovers share the readable glass; library, lyrics and mini player get the
   assert.match(css, /\.ytmls-line\.ytmls-aside-line \{ font-size: \.74em;/);
   const offset = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');
   assert.match(offset, /div\.classList\.add\("ytmls-aside-line"\)/);
-  const side = fs.readFileSync(new URL('../src/content/side-lyrics.js', import.meta.url), 'utf8');
-  assert.match(side, /<div class="bg"><i><\/i><i><\/i><i><\/i><\/div>/, 'moving artwork background in the mini player');
-  assert.match(side, /add\('lyrics', '歌詞を隠す'/);
-  assert.match(side, /set\('\.remaining'/);
 });
 
 test('every page: the sidebar stays out of the way and comes over the page from the button or the left edge', () => {
@@ -371,12 +362,11 @@ test('every page: the sidebar stays out of the way and comes over the page from 
   assert.match(js, /options\.autohide && layout\.side >= 160 && !layoutEl\(\)\?\.hasAttribute\('player-page-open'\) && !root\.classList\.contains\('ytmls-am-page-moving'\) && now - lastGuideNarrowAt > 4000/, 'YouTube Music\'s side menu kept narrow, at most every 4 s');
 });
 
-test('no banner when the song changes (only when the mini player cannot open)', () => {
+test('no banner when the song changes', () => {
   const js = read('apple-shell.js');
-  assert.doesNotMatch(js, /lastToastTitle/);
-  assert.equal((js.match(/showToast\(/g) || []).length, 2, 'the function and the mini player note');
+  assert.doesNotMatch(js, /lastToastTitle|showToast|'ytmls-am-toast'/);
+  assert.doesNotMatch(read('apple-shell.css'), /\.ytmls-am-toast \{/);
 });
-
 test('settings: jacket background choice, sidebar auto-hide and album buttons can each be switched off', () => {
   const html = read('popup.html'), popup = read('apple-shell-popup.js'), js = read('apple-shell.js');
   assert.match(html, /<select id="jacketBackground"[^>]*><option value="move">[^<]*<\/option><option value="still">[^<]*<\/option><option value="off">/);

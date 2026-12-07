@@ -55,7 +55,6 @@
     speaker: svg('<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
     speakerLow: svg('<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M15.5 9a4 4 0 0 1 0 6"/>'),
     speakerMuted: svg('<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="m15.5 9.5 5 5M20.5 9.5l-5 5"/>'),
-    miniplayer: svg('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><rect x="11.5" y="11.5" width="7" height="5.5" rx="1.2" fill="currentColor" stroke="none"/>'),
     account: svg('<circle cx="12" cy="9" r="3.5"/><path d="M5.5 19.5c1.2-3 3.7-4.5 6.5-4.5s5.3 1.5 6.5 4.5"/>'),
   };
 
@@ -667,33 +666,6 @@
     else updateProgress();
   }
 
-  // A small "now playing" banner when the song changes (not on the first song after the page opens).
-  let toastTimer = 0;
-  function showToast(title, subtitle, art, label = '再生中') {
-    if (!shell || document.hidden) return;
-    let toast = ui.toast;
-    if (!toast) {
-      toast = ui.toast = document.createElement('div');
-      toast.className = 'ytmls-am-toast';
-      toast.setAttribute('role', 'status');
-      toast.innerHTML = '<img alt=""><span class="ytmls-am-toast-text"><span class="ytmls-am-toast-label">再生中</span><span class="ytmls-am-toast-title"></span><span class="ytmls-am-toast-sub"></span></span>';
-      shell.append(toast);
-    }
-    const img = toast.querySelector('img');
-    if (art) img.setAttribute('src', art); else img.removeAttribute('src');
-    img.hidden = !art;
-    toast.querySelector('.ytmls-am-toast-label').textContent = label;
-    toast.querySelector('.ytmls-am-toast-title').textContent = title;
-    toast.querySelector('.ytmls-am-toast-sub').textContent = subtitle;
-    toast.classList.remove('is-shown');
-    void toast.offsetWidth;
-    toast.classList.add('is-shown');
-    // While it shows, YouTube Music's own notifications go below it (apple-shell.css).
-    root.classList.add('ytmls-am-own-toast');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toast.classList.remove('is-shown'); root.classList.remove('ytmls-am-own-toast'); }, 3600);
-  }
-
   // Long titles and artist lines glide sideways under the pointer, like the Mac's now-playing
   // display (the full text, then back), instead of staying cut off with "…".
   let scrollTextGeneration = 0;
@@ -880,7 +852,7 @@
   }
   let lastTab = '';
 
-  // ---------- lyrics / mini player (content.js: side-lyrics.js) ----------
+  // ---------- lyrics ----------
   // The lyrics button opens the Now Playing page on its lyrics tab (the lyrics panel on the right
   // was removed).
   function toggleLyricsView() {
@@ -1090,18 +1062,8 @@
     if (layoutEl()?.hasAttribute('player-page-open')) { toggleQueuePanel(false); openPlayerPage('queue'); return; }
     toggleQueuePanel();
   }
-  function toggleMiniPlayer() {
-    const mini = globalThis.ytmlsMiniPlayer;
-    if (!mini?.supported()) { showToast('ミニプレーヤーを使えません', 'Chrome 116 以降で使えます', '', 'ミニプレーヤー'); return; }
-    Promise.resolve(mini.toggle()).finally(syncViewButtons);
-  }
   function syncViewButtons() {
-    const mini = globalThis.ytmlsMiniPlayer;
     if (ui.queue) ui.queue.classList.toggle('is-on', Boolean(queuePanel && !queuePanel.hidden));
-    if (ui.miniplayer) {
-      ui.miniplayer.classList.toggle('is-on', Boolean(mini?.isOpen()));
-      ui.miniplayer.hidden = mini ? !mini.supported() : true;
-    }
   }
 
   // ---------- Mac-style shortcuts (Ctrl on Windows, ⌘ on Mac) ----------
@@ -1116,7 +1078,6 @@
     {name: 'search', label: '検索', keys: `${MOD}F`, match: e => !e.shiftKey && e.code === 'KeyF', run: focusSearch, text: true},
     {name: 'lyrics', label: '歌詞', keys: `${SHIFT}${MOD}L`, match: e => e.shiftKey && e.code === 'KeyL', run: () => toggleLyricsView(), text: true},
     {name: 'queue', label: '次に再生', keys: `${SHIFT}${MOD}U`, match: e => e.shiftKey && e.code === 'KeyU', run: () => toggleQueueView(), text: true},
-    {name: 'miniplayer', label: 'ミニプレーヤー', keys: `${SHIFT}${MOD}P`, match: e => e.shiftKey && e.code === 'KeyP', run: () => toggleMiniPlayer(), text: true},
   ];
   function editableTarget(event) {
     return event.composedPath().some(el => el instanceof Element && (el.isContentEditable || el.matches('input, textarea, select, [role="textbox"], [contenteditable]:not([contenteditable="false"])')));
@@ -1276,7 +1237,6 @@
     views.append(
       button('lyrics', '歌詞', 'lyrics', toggleLyricsView),
       button('queue', '次に再生', 'queue', toggleQueueView),
-      button('miniplayer', 'ミニプレーヤー', 'miniplayer', toggleMiniPlayer),
     );
     ui.volume = createVolumeControl('ytmls-am-capsule');
     right.append(ui.volume, views, button('account', 'アカウント', 'account', () => {
