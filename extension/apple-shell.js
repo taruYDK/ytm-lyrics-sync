@@ -1333,11 +1333,12 @@
   // the background with it), and the shapes move so slowly under their blur that a step is not seen.
   const AMBIENT_FPS = 2, AMBIENT_SCALE = .25;
   // How the background is toned for this cover: the shapes' colour (saturation, brightness) and the
-  // dark veil over them. Most covers get the usual tone. A glaring one (red, orange, yellow, white:
-  // bright or vivid) is toned down by how far past "glaring" it is, so the window never dazzles:
-  // less saturated, darker shapes and a darker veil. Glare is taken from the cover itself, each
-  // pixel mostly by its strongest colour (a pure red glares like a light grey, though it is darker)
-  // and a little by its lightness. Without access to the picture's pixels (no CORS), the usual tone.
+  // dark veil over them. Most covers keep the usual tone, bright ones (yellow, light blue …)
+  // included. Only a strongly red cover is toned down: a vivid red over the whole window glares
+  // like nothing else. How red it is: each pixel's red above its green and blue (a pure red counts
+  // fully, orange and pink partly, yellow, white or grey not at all), averaged over the cover. Past a
+  // point, the shapes are less saturated and darker and the veil darker, the redder the more.
+  // Without access to the picture's pixels (no CORS), the usual tone.
   const AMBIENT_TONE = {saturate: 1.8, brightness: .9, veil: .28};
   function ambientToneFor(image) {
     try {
@@ -1348,18 +1349,15 @@
       if (!side) return AMBIENT_TONE;
       ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, size, size);
       const data = ctx.getImageData(0, 0, size, size).data;
-      let glare = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
-        glare += .65 * Math.max(r, g, b) + .35 * (.2126 * r + .7152 * g + .0722 * b);
-      }
-      const level = glare / (size * size), over = Math.max(0, level - .55);
+      let red = 0;
+      for (let i = 0; i < data.length; i += 4) red += Math.max(0, data[i] - Math.max(data[i + 1], data[i + 2])) / 255;
+      const level = red / (size * size), over = Math.max(0, level - .35);
       const round = n => Math.round(n * 100) / 100;
       if (!over) return {...AMBIENT_TONE, glare: round(level)};
       return {
-        saturate: round(Math.max(1, 1.8 - over * 4)),
-        brightness: round(Math.max(.6, .9 - over * 1.5)),
-        veil: round(Math.min(.55, .28 + over * 2)),
+        saturate: round(Math.max(1.1, 1.8 - over * 1.2)),
+        brightness: round(Math.max(.65, .9 - over * .45)),
+        veil: round(Math.min(.55, .28 + over * .6)),
         glare: round(level),
       };
     } catch (_) { return AMBIENT_TONE; }

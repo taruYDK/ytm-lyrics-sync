@@ -552,15 +552,17 @@ test('the remaining hitch: warm-up only at quiet moments', () => {
   assert.doesNotMatch(css, /#ytmls-side-lyrics/, 'no right lyrics panel');
 });
 
-test('a glaring cover (red, yellow, white) tones the moving background down by itself', () => {
+test('a strongly red cover tones the moving background down by itself; others keep it', () => {
   const js = read('apple-shell.js');
   const body = js.slice(js.indexOf('  const AMBIENT_TONE ='), js.indexOf('  // While the page or a list scrolls'));
   const pixels = rgb => ({getContext: () => ({drawImage() {}, getImageData: () => ({data: new Uint8ClampedArray(16 * 16 * 4).map((_, i) => i % 4 === 3 ? 255 : rgb[i % 4])})}), width: 0, height: 0});
   const run = rgb => { const c = vm.createContext({document: {createElement: () => pixels(rgb)}}); vm.runInContext(body + ';globalThis.tone = ambientToneFor;', c); return c.tone({naturalWidth: 100, naturalHeight: 100}); };
-  const red = run([232, 16, 28]), dark = run([60, 50, 70]), white = run([250, 250, 250]);
+  const red = run([232, 16, 28]), dark = run([60, 50, 70]), white = run([250, 250, 250]), yellow = run([240, 220, 40]), orange = run([255, 140, 0]);
   assert.equal(dark.veil, .28, 'a dark cover keeps the usual tone');
-  assert.ok(red.veil > .45 && red.brightness < .8 && red.saturate < 1.8, 'red is toned down');
-  assert.equal(white.veil, .55, 'white gets the darkest veil');
+  assert.ok(red.veil > .45 && red.brightness < .8 && red.saturate < 1.8, 'a vivid red is toned down');
+  assert.equal(yellow.veil, .28, 'yellow keeps the usual tone');
+  assert.equal(white.veil, .28, 'white keeps the usual tone');
+  assert.ok(orange.veil > .28 && orange.veil < red.veil, 'orange a little');
   const c = vm.createContext({document: {createElement: () => { throw new Error('no canvas'); }}}); vm.runInContext(body + ';globalThis.tone = ambientToneFor;', c);
   assert.equal(c.tone({naturalWidth: 1, naturalHeight: 1}).veil, .28, 'without pixels (no CORS), the usual tone');
   assert.match(js, /image\.crossOrigin = 'anonymous';/);
