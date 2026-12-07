@@ -1351,7 +1351,7 @@
     ctx.drawImage(soft, 0, 0);
   }
   // The four shapes are drawn together into ONE small canvas (about a quarter of the window's size,
-  // stretched to fill it), about 12 times a second, with the veil baked in. Before, each shape was
+  // stretched to fill it), twice a second, with the veil baked in. Before, each shape was
   // its own window-sized layer moved by CSS, and the four large layers plus the veil had to be
   // blended for every frame the page drew (scrolling, lyrics moving): the main cost on a big screen.
   // Shape: [left, top, size] in vw (from the window's left/top; W and H are the window's width and
@@ -1363,7 +1363,16 @@
     {at: (W, H) => [5, H - 55, 100], to: [16, -24, 120, .95, 1.2], period: 52, reverse: false, alpha: 1},
     {at: (W, H) => [W - 70, H - 50, 80], to: [24, 14, 140, 1, 1.25], period: 64, reverse: true, alpha: .8},
   ];
-  const AMBIENT_FPS = 4, AMBIENT_SCALE = .25;
+  // Twice a second: each new picture makes the browser draw the whole window again (everything over
+  // the background with it), and the shapes move so slowly under their blur that a step is not seen.
+  const AMBIENT_FPS = 2, AMBIENT_SCALE = .25;
+  // While the page or a list scrolls, the background holds still, so the scroll has the machine to
+  // itself (a long playlist fell behind the wheel); it carries on a moment after.
+  let ambientScrollUntil = 0;
+  const holdAmbientForScroll = () => { ambientScrollUntil = performance.now() + 800; };
+  addEventListener('wheel', holdAmbientForScroll, {capture: true, passive: true});
+  addEventListener('scroll', holdAmbientForScroll, {capture: true, passive: true});
+  addEventListener('touchmove', holdAmbientForScroll, {capture: true, passive: true});
   const ambientLayers = new Set();
   let ambientTimer = 0;
   // The drift's own clock: it runs at full speed while a song plays, slows to a stop over about two
@@ -1387,7 +1396,7 @@
   function drawAmbient(layer, seconds) {
     const canvas = layer.ambientCanvas, shapes = layer.ambientShapes;
     if (!canvas || !shapes) return;
-    // Both hosts cover the window: its size, without asking the page for a layout 12 times a second.
+    // Both hosts cover the window: its size, without asking the page for a layout every time.
     const rect = {width: innerWidth, height: innerHeight};
     if (!rect.width || !rect.height) return;
     const width = Math.max(64, Math.round(rect.width * AMBIENT_SCALE)), height = Math.max(36, Math.round(rect.height * AMBIENT_SCALE));
@@ -1428,7 +1437,7 @@
     for (const layer of ambientLayers) if (!layer.isConnected) ambientLayers.delete(layer);
     if (!ambientLayers.size) return;
     // Resting while the tab is hidden, and while the Now Playing page opens or closes.
-    const rest = document.hidden || root.classList.contains('ytmls-am-page-moving');
+    const rest = document.hidden || root.classList.contains('ytmls-am-page-moving') || performance.now() < ambientScrollUntil;
     const seconds = ambientSeconds();
     const reduced = ambientStill(), still = reduced || ambientResting();
     // Coming to rest or starting again: draw every frame until it is still.

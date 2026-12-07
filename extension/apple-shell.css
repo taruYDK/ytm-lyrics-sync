@@ -204,18 +204,25 @@ html.ytmls-am-drawer-open .ytmls-am-scrim { display: block; position: fixed; ins
   mask-image: linear-gradient(#000 60%, transparent);
   pointer-events: none;
 }
-/* While the Now Playing page is open the toolbar sits over the moving background, which is already
-   a soft blur: blurring it again made no visible difference but had to be redone for every frame
-   of a scroll or a slide (each capsule, the display and the strip). A touch more tint instead. The
-   sidebar, out of sight while it is hidden, does not blur either. */
-html.ytmls-am.ytmls-am-page-open :is(.ytmls-am-capsule, .ytmls-am-menu, .ytmls-am-account, .ytmls-am-lcd, .ytmls-am-volume, .ytmls-am-btn),
-html.ytmls-am.ytmls-am-page-open .ytmls-am-toolbar::before,
+/* The toolbar's capsules, the display and the strip under them are tinted, not blurred. The strip
+   blurred whatever scrolled under it and each capsule blurred that blur again (a blur inside a
+   blur), redone for every frame of a scroll and every time the moving background changed: on a
+   long playlist the page fell behind the wheel. The moving background is already a soft blur, so
+   on the Now Playing page it made no visible difference either. The sidebar, out of sight while it
+   is hidden, does not blur either. */
+html.ytmls-am :is(.ytmls-am-capsule, .ytmls-am-menu, .ytmls-am-account, .ytmls-am-lcd, .ytmls-am-volume, .ytmls-am-btn),
+html.ytmls-am .ytmls-am-toolbar::before,
 html.ytmls-am.ytmls-am-autohide:not(.ytmls-am-side-peek) .ytmls-am-sidebar {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
-html.ytmls-am.ytmls-am-page-open :is(.ytmls-am-capsule, .ytmls-am-menu, .ytmls-am-account) { background: rgb(255 255 255 / .1); }
-html.ytmls-am.ytmls-am-page-open .ytmls-am-lcd { background: rgb(255 255 255 / .09); }
+html.ytmls-am :is(.ytmls-am-capsule, .ytmls-am-menu, .ytmls-am-account) { background: rgb(255 255 255 / .1); }
+html.ytmls-am .ytmls-am-lcd { background: rgb(255 255 255 / .09); }
+/* Over a page (not the moving background alone), a little darker, so what scrolls under the
+   toolbar stays behind its controls without the blur. */
+html.ytmls-am:not(.ytmls-am-page-open) .ytmls-am-toolbar::before {
+  background: linear-gradient(rgb(0 0 0 / .62), rgb(0 0 0 / .34) 62%, transparent);
+}
 .ytmls-am-cluster { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ytmls-am-left { justify-self: start; }
 .ytmls-am-right { justify-self: end; }
@@ -1162,7 +1169,7 @@ html.ytmls-am ytmusic-player-page { isolation: isolate; }
 .ytmls-am-ambient.is-ready { opacity: 1; }
 .ytmls-am-ambient.is-leaving { opacity: 0; }
 /* One small canvas, stretched over the window (apple-shell.js draws the drifting shapes and the
-   veil into it about 12 times a second; still when motion is reduced or animations are off). */
+   veil into it twice a second, holding still while something scrolls; still when motion is reduced or animations are off). */
 .ytmls-am-ambient-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* Fullscreen lyrics: over its own still backdrop. */
 #ytmls-fullscreen > .ytmls-am-ambient { position: absolute; z-index: -1; }

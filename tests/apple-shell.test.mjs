@@ -290,7 +290,7 @@ test('album, playlist, artist and search pages get Apple-style looks only in the
   // Opening Now Playing: scale and fade only, the background's drift rests meanwhile.
   const shellCss = fs.readFileSync(new URL('../extension/apple-shell.css', import.meta.url), 'utf8');
   assert.doesNotMatch(shellCss, /filter: blur\(8px\)/);
-  assert.match(fs.readFileSync(new URL('../extension/apple-shell.js', import.meta.url), 'utf8'), /const rest = document\.hidden \|\| root\.classList\.contains\('ytmls-am-page-moving'\);/);
+  assert.match(fs.readFileSync(new URL('../extension/apple-shell.js', import.meta.url), 'utf8'), /const rest = document\.hidden \|\| root\.classList\.contains\('ytmls-am-page-moving'\) \|\| performance\.now\(\) < ambientScrollUntil;/);
   const shellJs = fs.readFileSync(new URL('../extension/apple-shell.js', import.meta.url), 'utf8');
   assert.match(shellJs, /if \(open !== root\.classList\.contains\('ytmls-am-page-open'\)\) markPageMoving\(\);/);
   assert.match(shellJs, /image\.decode\(\)/);
@@ -314,7 +314,10 @@ test('moving artwork background, Up Next history / autoplay, album capsules and 
   const js = read('apple-shell.js'), css = read('apple-shell.css');
   assert.match(js, /function updateAmbient\(\)/);
   assert.match(js, /function paintAmbientShape\(canvas, image/, 'each shape is blurred once per song into a canvas');
-  assert.match(js, /const AMBIENT_FPS = 4, AMBIENT_SCALE = \.25;/, 'one small canvas, 4 frames a second (glass above blurs its backdrop again on each)');
+  assert.match(js, /const AMBIENT_FPS = 2, AMBIENT_SCALE = \.25;/, 'one small canvas, twice a second (each new picture redraws the whole window)');
+  assert.match(js, /addEventListener\('wheel', holdAmbientForScroll, \{capture: true, passive: true\}\);/, 'the background holds still while something scrolls');
+  const shellCss = fs.readFileSync(new URL('../extension/apple-shell.css', import.meta.url), 'utf8');
+  assert.match(shellCss, /html\.ytmls-am :is\(\.ytmls-am-capsule, \.ytmls-am-menu, \.ytmls-am-account, \.ytmls-am-lcd, \.ytmls-am-volume, \.ytmls-am-btn\),\nhtml\.ytmls-am \.ytmls-am-toolbar::before,[^}]*backdrop-filter: none !important;/, 'the toolbar is tinted, not blurred, on every page (no blur inside a blur over a scrolling list)');
   assert.match(js, /ctx\.drawImage\(sprite, -size \/ 2, -size \/ 2, size, size\);/, 'the shapes are drawn together into it');
   assert.match(css, /\.ytmls-am-ambient-canvas \{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; \}/);
   assert.doesNotMatch(css, /ytmls-am-ambient-blobs|\.ytmls-am-ambient::after/, 'no window-sized layer per shape, no separate veil layer');
