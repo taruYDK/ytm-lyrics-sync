@@ -1899,6 +1899,7 @@ function perfProbeFramesText() {
     const close = document.createElement("button");
     close.type = "button";
     close.className = "ytmls-tools-close";
+    close.dataset.paneClose = "true";
     close.textContent = "閉じる";
     close.addEventListener("click", closeLyricsToolsPane);
     lyricsToolsPaneEl.appendChild(close);
@@ -2013,6 +2014,7 @@ function perfProbeFramesText() {
     const close = document.createElement("button");
     close.type = "button";
     close.className = "ytmls-tools-close";
+    close.dataset.paneClose = "true";
     close.textContent = "閉じる";
     close.addEventListener("click", closeLyricsToolsPane);
 
@@ -2307,6 +2309,7 @@ function perfProbeFramesText() {
     const close = document.createElement("button");
     close.type = "button";
     close.className = "ytmls-tools-secondary";
+    close.dataset.paneClose = "true";
     close.textContent = "閉じる";
     close.addEventListener("click", closeLyricsToolsPane);
 
@@ -2759,6 +2762,20 @@ function perfProbeFramesText() {
 
     lyricsToolsPaneEl = document.createElement("div");
     lyricsToolsPaneEl.id = "ytmls-tools-pane";
+    // Every pane closes from a round × at its top right, like the timing pane (each pane is built
+    // afresh, so the × is put back whenever its content is replaced). The panes' own 閉じる buttons
+    // stay in the page for focus and keyboard order, hidden (liquid-glass.css).
+    const paneX = document.createElement("button");
+    paneX.type = "button";
+    paneX.className = "ytmls-pane-x";
+    paneX.setAttribute("aria-label", "閉じる");
+    paneX.textContent = "×";
+    paneX.addEventListener("click", () => closeLyricsToolsPane());
+    if (typeof MutationObserver === "function") {
+      new MutationObserver(() => {
+        if (lyricsToolsPaneEl.firstElementChild && paneX.parentNode !== lyricsToolsPaneEl) lyricsToolsPaneEl.prepend(paneX);
+      }).observe(lyricsToolsPaneEl, {childList: true});
+    }
     lyricsToolsPaneEl.hidden = true;
     // Tool panes grow out of the button that opened them (a menu item counts as "その他").
     let toolPaneAnchor = null;
@@ -2788,7 +2805,7 @@ function perfProbeFramesText() {
       return true;
     };
     lyricsToolsPaneEl.addEventListener("click", event => {
-      if (!event.target.closest?.(".ytmls-tools-close")) return;
+      if (!event.target.closest?.(".ytmls-tools-close, .ytmls-pane-x")) return;
       if (closeToolPaneByHand()) { event.stopImmediatePropagation(); event.preventDefault(); }
     }, true);
     lyricsToolsEl.addEventListener("click", event => {
@@ -8020,7 +8037,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     const previewLabel = document.createElement('div'); previewLabel.className = 'ytmls-reading-field-label'; previewLabel.textContent = 'プレビュー';
     const saved = document.createElement('div');
     const status = document.createElement('div'); status.setAttribute('role', 'status'); status.textContent = '読み込み中…';
-    const close = document.createElement('button'); close.type = 'button'; close.textContent = '閉じる'; close.addEventListener('click', closeLyricsToolsPane);
+    const close = document.createElement('button'); close.type = 'button'; close.textContent = '閉じる'; close.dataset.paneClose = 'true'; close.addEventListener('click', closeLyricsToolsPane);
     reset.className = close.className = 'ytmls-tool-button';
     const actions = document.createElement('div'); actions.className = 'ytmls-reading-actions'; actions.append(save, reset, close);
     const lineField = document.createElement('div');

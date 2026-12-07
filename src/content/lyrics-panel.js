@@ -271,6 +271,7 @@
     const close = document.createElement("button");
     close.type = "button";
     close.className = "ytmls-tools-close";
+    close.dataset.paneClose = "true";
     close.textContent = "閉じる";
     close.addEventListener("click", closeLyricsToolsPane);
     lyricsToolsPaneEl.appendChild(close);
@@ -385,6 +386,7 @@
     const close = document.createElement("button");
     close.type = "button";
     close.className = "ytmls-tools-close";
+    close.dataset.paneClose = "true";
     close.textContent = "閉じる";
     close.addEventListener("click", closeLyricsToolsPane);
 
@@ -679,6 +681,7 @@
     const close = document.createElement("button");
     close.type = "button";
     close.className = "ytmls-tools-secondary";
+    close.dataset.paneClose = "true";
     close.textContent = "閉じる";
     close.addEventListener("click", closeLyricsToolsPane);
 
@@ -1131,6 +1134,20 @@
 
     lyricsToolsPaneEl = document.createElement("div");
     lyricsToolsPaneEl.id = "ytmls-tools-pane";
+    // Every pane closes from a round × at its top right, like the timing pane (each pane is built
+    // afresh, so the × is put back whenever its content is replaced). The panes' own 閉じる buttons
+    // stay in the page for focus and keyboard order, hidden (liquid-glass.css).
+    const paneX = document.createElement("button");
+    paneX.type = "button";
+    paneX.className = "ytmls-pane-x";
+    paneX.setAttribute("aria-label", "閉じる");
+    paneX.textContent = "×";
+    paneX.addEventListener("click", () => closeLyricsToolsPane());
+    if (typeof MutationObserver === "function") {
+      new MutationObserver(() => {
+        if (lyricsToolsPaneEl.firstElementChild && paneX.parentNode !== lyricsToolsPaneEl) lyricsToolsPaneEl.prepend(paneX);
+      }).observe(lyricsToolsPaneEl, {childList: true});
+    }
     lyricsToolsPaneEl.hidden = true;
     // Tool panes grow out of the button that opened them (a menu item counts as "その他").
     let toolPaneAnchor = null;
@@ -1160,7 +1177,7 @@
       return true;
     };
     lyricsToolsPaneEl.addEventListener("click", event => {
-      if (!event.target.closest?.(".ytmls-tools-close")) return;
+      if (!event.target.closest?.(".ytmls-tools-close, .ytmls-pane-x")) return;
       if (closeToolPaneByHand()) { event.stopImmediatePropagation(); event.preventDefault(); }
     }, true);
     lyricsToolsEl.addEventListener("click", event => {
