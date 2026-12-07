@@ -160,7 +160,6 @@
     if (media && STATE.hasSync && canTrackCurrentPlayback(media)) {
       updateHighlight(getAuthoritativePlaybackTime(media) || 0, true);
     }
-    updateOffsetPreview();
   }
 
   function setCurrentTrackTimingPointOffset(position, value, renderPoints = true, persist = true) {
@@ -413,7 +412,6 @@
   }
 
   function updateTrackTimingControl(renderPoints = true) {
-    updateOffsetPreview();
     if (!trackTimingButtonEl) return;
     const videoId = getTrackOffsetVideoId(false);
     const points = getTrackTimingPoints(videoId);
@@ -488,19 +486,6 @@
     const trigger = visibleTrackTimingAnchor()?.target;
     closeTrackTimingPopover();
     trigger?.focus();
-  }
-
-  function updateOffsetPreview() {
-    if (!trackTimingPopoverOpen()) return;
-    let preview = trackTimingPopoverEl.querySelector('.ytmls-offset-preview');
-    if (!preview) {
-      preview = document.createElement('div');
-      preview.className = 'ytmls-offset-preview';
-      trackTimingPopoverEl.append(preview);
-    }
-    const line = STATE.lines[STATE.currentIndex];
-    const text = STATE.hasSync && line ? editableLineText(line) : '';
-    setTextIfChanged(preview, text ? `調整中の歌詞：${text}` : '補正は歌詞へ即時反映されます。同期歌詞を表示して調整してください。');
   }
 
   function ensurePlayerBarTimingControl() {
@@ -590,7 +575,7 @@
         </div>
         <button type="button" class="ytmls-track-offset-close" aria-label="閉じる">×</button>
       </div>
-      <div class="ytmls-track-offset-help">歌詞が早いときは「遅く」、遅いときは「早く」。この曲だけに自動で保存されます。</div>
+      <div class="ytmls-track-offset-help">この曲だけに自動で保存されます。</div>
       <div class="ytmls-track-offset-points"></div>
       <button type="button" class="ytmls-track-offset-add">＋ 今の位置で区切る</button>
       <div class="ytmls-track-offset-help ytmls-track-offset-intro">曲の途中からずれ方が変わるときは、その場所まで再生してから押すと、そこから別の補正にできます。</div>

@@ -133,7 +133,7 @@ test('an interrupted morph runs its onCancel cleanup, measures without its offse
 test('the timing popover counts as closed while it shrinks', () => {
   const timing = read('timing-offset.js');
   assert.match(timing, /function trackTimingPopoverOpen\(\) \{\s*return Boolean\(trackTimingPopoverEl && !trackTimingPopoverEl\.hidden && trackTimingPopoverEl\.dataset\.morphing !== 'closing'\);/);
-  for (const where of ['function positionTrackTimingPopover() {\n    if (!trackTimingPopoverOpen()) return;', 'function updateOffsetPreview() {\n    if (!trackTimingPopoverOpen()) return;', "document.addEventListener('click', (event) => {\n      if (!trackTimingPopoverOpen()) return;"]) assert.ok(timing.includes(where), where);
+  for (const where of ['function positionTrackTimingPopover() {\n    if (!trackTimingPopoverOpen()) return;', "document.addEventListener('click', (event) => {\n      if (!trackTimingPopoverOpen()) return;"]) assert.ok(timing.includes(where), where);
   assert.match(timing, /function closeTrackTimingPopover\(\) \{\s*if \(trackTimingPopoverEl\?\.dataset\.morphing === 'closing'\) return;/, 'a second close does not restart the shrink');
   assert.match(timing, /onCancel: settle/, 'reopening during the shrink makes it clickable again');
 });

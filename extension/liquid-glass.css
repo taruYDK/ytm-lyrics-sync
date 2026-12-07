@@ -126,7 +126,6 @@ html.music-glass-hide-scrollbar #ytmls-more .ytmls-more-body { scrollbar-width: 
 }
 #ytmls-more .ytmls-diagnostic-details[open]:not([data-closing="true"]) > summary::after { transform: rotate(90deg); }
 #ytmls-more .ytmls-size-presets { margin: 2px 4px 6px !important; }
-#ytmls-more [data-icon="sliders"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h9M17 7h3M4 17h3M11 17h9'/%3E%3Ccircle cx='15' cy='7' r='2'/%3E%3Ccircle cx='9' cy='17' r='2'/%3E%3C/svg%3E"); }
 #ytmls-more [data-icon="expand"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5'/%3E%3C/svg%3E"); }
 #ytmls-more [data-icon="search"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.5 15.5 4.5 4.5'/%3E%3C/svg%3E"); }
 #ytmls-more [data-icon="plus"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 8v8M8 12h8'/%3E%3C/svg%3E"); }
@@ -851,10 +850,6 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-pin[data-pinned="true"] { c
 #ytmls-track-offset-popover .ytmls-track-nudge { margin-top: 10px; }
 #ytmls-track-offset-popover .ytmls-track-offset-add { margin-top: 10px; }
 #ytmls-track-offset-popover .ytmls-track-offset-reset-all { margin-top: 10px; }
-#ytmls-track-offset-popover .ytmls-offset-preview {
-  margin-top: 12px; padding: 8px 12px; border-radius: 12px; background: rgb(var(--lg-ink) / .05);
-  font-size: 12.5px; line-height: 1.45; color: rgb(var(--lg-ink) / .78);
-}
 
 /* 今の歌詞に戻る hides once you are back at the current line (the pill's display must not keep it). */
 #ytmls-helpful > button.ytmls-tool-button[hidden] { display: none !important; }
@@ -927,3 +922,26 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
 #ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) .ytmls-track-offset-lyric { margin: -4px 12px 0; padding-bottom: 8px; padding-right: 22px; }
 #ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected):hover { background: rgb(var(--lg-ink) / .08) !important; }
 #ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) .ytmls-track-offset-row:hover { background: none; }
+
+/* その他 → 表示: this song's ふりがな / カタカナ読み / ローマ字 as switch rows (practice.js), Apple-style
+   switches at the right end, and 共通設定に戻す while the song has its own settings. */
+#ytmls-more [data-icon="kana"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext x='12' y='17.5' text-anchor='middle' font-family='-apple-system,Hiragino Sans,Noto Sans JP,sans-serif' font-size='15' font-weight='700' fill='black'%3E%E3%81%82%3C/text%3E%3C/svg%3E"); }
+#ytmls-more [data-icon="katakana"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext x='12' y='17.5' text-anchor='middle' font-family='-apple-system,Hiragino Sans,Noto Sans JP,sans-serif' font-size='15' font-weight='700' fill='black'%3E%E3%82%A2%3C/text%3E%3C/svg%3E"); }
+#ytmls-more [data-icon="romaji"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext x='12' y='17.5' text-anchor='middle' font-family='-apple-system,Hiragino Sans,Noto Sans JP,sans-serif' font-size='13' font-weight='700' fill='black'%3EAb%3C/text%3E%3C/svg%3E"); }
+#ytmls-more [data-icon="reset"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12a8 8 0 1 0 2.4-5.7'/%3E%3Cpath d='M4 4v4.5h4.5'/%3E%3C/svg%3E"); }
+#ytmls-more .ytmls-menu-switch-row .ytmls-menu-name { flex: 1 1 auto; }
+#ytmls-more .ytmls-menu-switch {
+  position: relative; flex: 0 0 auto; width: 36px; height: 22px; margin-left: auto; border-radius: 999px;
+  background: rgb(120 120 128 / .32); transition: background-color .25s ease;
+}
+#ytmls-more .ytmls-menu-switch::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 999px; background: #fff;
+  box-shadow: 0 2px 5px rgb(0 0 0 / .18), 0 1px 1px rgb(0 0 0 / .06); transition: transform .34s cubic-bezier(.3, 1.35, .5, 1), width .2s ease;
+}
+#ytmls-more [aria-checked="true"] > .ytmls-menu-switch { background: #34c759; }
+#ytmls-more [aria-checked="true"] > .ytmls-menu-switch::after { transform: translateX(14px); }
+#ytmls-more .ytmls-menu-switch-row:not(:disabled):active > .ytmls-menu-switch::after { width: 22px; }
+#ytmls-more .ytmls-menu-switch-row[aria-checked="true"]:not(:disabled):active > .ytmls-menu-switch::after { transform: translateX(10px); }
+#ytmls-more .ytmls-menu-reset { color: rgb(var(--lg-ink) / .7) !important; font-size: 12.5px !important; }
+#ytmls-more .ytmls-menu-group > .ytmls-tool-button[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { #ytmls-more .ytmls-menu-switch, #ytmls-more .ytmls-menu-switch::after { transition: none; } }

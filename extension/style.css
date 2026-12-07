@@ -973,7 +973,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 #ytmls-panel .ytmls-recommendation-badge[data-level="high"] { color:#b2f3c7; background:#204331; border-color:#508761; }
 #ytmls-panel .ytmls-recommendation-badge[data-level="medium"] { color:#ffe6a1; background:#463d23; border-color:#8b7946; }
 #ytmls-panel .ytmls-recommendation-badge[data-level="low"] { color:#ddd; background:#373b40; border-color:#737980; }
-.ytmls-offset-preview { padding:10px; margin-top:8px; border-radius:8px; background:rgba(var(--ytmls-ink), .06); font-size:14px; line-height:1.5; max-height:90px; overflow:auto; }
 
 /* Extra scroll range lets the last lyric reach the center. */
 #ytmls-list::after {
@@ -1138,14 +1137,7 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 .ytmls-recommendation-badge { min-width:0; max-width:100%; box-sizing:border-box; white-space:normal; overflow-wrap:anywhere; }
 .ytmls-candidate-pin { flex:1 0 126px; max-width:100%; min-height:36px; box-sizing:border-box; }
 /* Practice tools follow the current theme and fit narrow lyrics panels. */
-.ytmls-practice-form { display:flex; flex-direction:column; gap:12px; font-size:13px; line-height:1.6; }
-.ytmls-practice-form p { margin:0; }
 .ytmls-practice-status { min-height:3.2em; }
-.ytmls-practice-form + button { margin-top:12px; }
-.ytmls-practice-field { display:flex; flex-direction:column; gap:6px; font-size:13px; }
-.ytmls-practice-field input:not([type=checkbox]),.ytmls-practice-field textarea,.ytmls-practice-form select { box-sizing:border-box; width:100%; min-width:0; padding:9px; font:inherit; color:var(--ytmls-text); background:rgba(var(--ytmls-ink),.08); border:1px solid rgba(var(--ytmls-ink),.2); border-radius:8px; }
-.ytmls-practice-field:has(input[type=checkbox]) { flex-direction:row; align-items:center; justify-content:space-between; }
-.ytmls-practice-form > button { align-self:flex-start; line-height:normal; } /* the form's 1.6 made it 2px taller than 閉じる */
 #ytmls-practice-controls { font-size:13px; }
 #ytmls-practice-controls button:disabled { opacity:.45; cursor:default; }
 .ytmls-extra { display:block; font-size:.48em; line-height:1.6; font-weight:400; margin-top:8px; opacity:.85; -webkit-text-fill-color:currentColor; background:none; }
@@ -1163,22 +1155,6 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 #ytmls-fullscreen :focus-visible { outline:2px solid #ff8da5; outline-offset:3px; }
 @media(prefers-reduced-motion:reduce) { .ytmls-full-list { scroll-behavior:auto; } }
 
-.ytmls-practice-switch { position:relative; display:inline-block; width:44px; height:26px; flex:0 0 44px; touch-action:pan-y; }
-.ytmls-practice-switch input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; z-index:1; }
-/* Like Apple's switch (iOS proportions, a little smaller here): a plain white knob with a soft shadow
-   that stretches toward the middle while pressed, can be dragged across (practice.js), and settles
-   with a small spring. */
-.ytmls-practice-switch-track { position:absolute; inset:0; background:rgb(120 120 128 / .32); border-radius:999px; transition:background-color .25s ease; }
-.ytmls-practice-switch-track::before { content:""; position:absolute; width:22px; height:22px; top:2px; left:2px; background:#fff; border-radius:999px; box-shadow:0 3px 7px rgb(0 0 0 / .16), 0 2px 1px rgb(0 0 0 / .06), 0 0 0 .5px rgb(0 0 0 / .04); transition:transform .38s cubic-bezier(.3, 1.35, .5, 1), width .22s ease; }
-.ytmls-practice-switch input:checked + .ytmls-practice-switch-track { background:#34c759; }
-.ytmls-practice-switch input:checked + .ytmls-practice-switch-track::before { transform:translateX(18px); }
-.ytmls-practice-switch:active input:not(:disabled) + .ytmls-practice-switch-track::before, .ytmls-practice-switch.is-dragging .ytmls-practice-switch-track::before { width:27px; }
-.ytmls-practice-switch:active input:not(:disabled):checked + .ytmls-practice-switch-track::before, .ytmls-practice-switch.is-drag-on .ytmls-practice-switch-track::before { transform:translateX(13px); }
-.ytmls-practice-switch.is-drag-off .ytmls-practice-switch-track::before { transform:none; }
-.ytmls-practice-switch.is-drag-on .ytmls-practice-switch-track { background:#34c759; }
-.ytmls-practice-switch.is-drag-off .ytmls-practice-switch-track { background:rgb(120 120 128 / .32); }
-.ytmls-practice-switch input:focus-visible + .ytmls-practice-switch-track { outline:2px solid var(--ytmls-text); outline-offset:3px; }
-@media(prefers-reduced-motion:reduce) { .ytmls-practice-switch-track,.ytmls-practice-switch-track::before { transition:none; } }
 
 /* 単語追跡アニメーション */
 

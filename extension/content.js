@@ -3292,7 +3292,6 @@ function perfProbeFramesText() {
     if (media && STATE.hasSync && canTrackCurrentPlayback(media)) {
       updateHighlight(getAuthoritativePlaybackTime(media) || 0, true);
     }
-    updateOffsetPreview();
   }
 
   function setCurrentTrackTimingPointOffset(position, value, renderPoints = true, persist = true) {
@@ -3545,7 +3544,6 @@ function perfProbeFramesText() {
   }
 
   function updateTrackTimingControl(renderPoints = true) {
-    updateOffsetPreview();
     if (!trackTimingButtonEl) return;
     const videoId = getTrackOffsetVideoId(false);
     const points = getTrackTimingPoints(videoId);
@@ -3620,19 +3618,6 @@ function perfProbeFramesText() {
     const trigger = visibleTrackTimingAnchor()?.target;
     closeTrackTimingPopover();
     trigger?.focus();
-  }
-
-  function updateOffsetPreview() {
-    if (!trackTimingPopoverOpen()) return;
-    let preview = trackTimingPopoverEl.querySelector('.ytmls-offset-preview');
-    if (!preview) {
-      preview = document.createElement('div');
-      preview.className = 'ytmls-offset-preview';
-      trackTimingPopoverEl.append(preview);
-    }
-    const line = STATE.lines[STATE.currentIndex];
-    const text = STATE.hasSync && line ? editableLineText(line) : '';
-    setTextIfChanged(preview, text ? `調整中の歌詞：${text}` : '補正は歌詞へ即時反映されます。同期歌詞を表示して調整してください。');
   }
 
   function ensurePlayerBarTimingControl() {
@@ -3722,7 +3707,7 @@ function perfProbeFramesText() {
         </div>
         <button type="button" class="ytmls-track-offset-close" aria-label="閉じる">×</button>
       </div>
-      <div class="ytmls-track-offset-help">歌詞が早いときは「遅く」、遅いときは「早く」。この曲だけに自動で保存されます。</div>
+      <div class="ytmls-track-offset-help">この曲だけに自動で保存されます。</div>
       <div class="ytmls-track-offset-points"></div>
       <button type="button" class="ytmls-track-offset-add">＋ 今の位置で区切る</button>
       <div class="ytmls-track-offset-help ytmls-track-offset-intro">曲の途中からずれ方が変わるときは、その場所まで再生してから押すと、そこから別の補正にできます。</div>
@@ -8307,90 +8292,12 @@ function initPracticeStorage() {
   if(area==='sync'){for(const k of Object.keys(practiceGlobal))if(changes[k])practiceGlobal[k]=changes[k].newValue??(k==='fontSize'?32:true);applyPracticePrefs();}
  });
 }
-function practicePane(title) {
- closeLyricsToolsPane();lyricsToolsPaneMode='practice';lyricsToolsPaneEl.replaceChildren();lyricsToolsPaneEl.hidden=false;
- const h=document.createElement('div');h.className='ytmls-tools-heading';h.textContent=title;lyricsToolsPaneEl.append(h);
- const body=document.createElement('div');body.className='ytmls-practice-form';lyricsToolsPaneEl.append(body);
- const status=document.createElement('p');status.className='ytmls-practice-status';status.setAttribute('role','status');body.append(status);
- const close=document.createElement('button');close.textContent='閉じる';close.className='ytmls-tool-button';close.addEventListener('click',closeLyricsToolsPane);lyricsToolsPaneEl.append(close);
- lyricsToolsPaneEl.scrollTop=0;
- requestAnimationFrame(()=>{if(lyricsToolsPaneMode==='practice')lyricsToolsPaneEl.scrollTop=0;});
- return {body,status,id:practiceVideoId(),lines:STATE.lines};
-}
 function practiceButton(body,label,fn) {const b=document.createElement('button');b.type='button';b.className='ytmls-tool-button';b.textContent=label;body.append(b);b.addEventListener('click',fn);return b;}
-// Drag the knob across to switch, like Apple's switches (a click still toggles). The classes show where
-// it will land while dragging (style.css).
-function practiceSwitchDrag(box,input){
- let startX=null,moved=false,want=false,swallow=false;
- const clear=()=>box.classList.remove('is-dragging','is-drag-on','is-drag-off');
- box.addEventListener('pointerdown',e=>{if(input.disabled||e.button!==0)return;startX=e.clientX;moved=false;});
- box.addEventListener('pointermove',e=>{if(startX===null)return;const dx=e.clientX-startX;if(!moved&&Math.abs(dx)<6)return;moved=true;want=dx>0;box.classList.add('is-dragging');box.classList.toggle('is-drag-on',want);box.classList.toggle('is-drag-off',!want);});
- const end=commit=>{if(startX===null)return;startX=null;clear();if(!moved)return;swallow=true;setTimeout(()=>{swallow=false;},60);
-  if(commit&&want!==input.checked){input.checked=want;input.dispatchEvent(new Event('change',{bubbles:true}));}};
- box.addEventListener('pointerup',()=>end(true));box.addEventListener('pointercancel',()=>end(false));box.addEventListener('lostpointercapture',()=>end(true));
- box.addEventListener('pointerdown',e=>{if(startX!==null)box.setPointerCapture?.(e.pointerId);});
- box.addEventListener('click',e=>{if(swallow){e.preventDefault();e.stopPropagation();swallow=false;}},true);
-}
-function practiceField(body,label,type,value) {
- const l=document.createElement('label');l.className='ytmls-practice-field';const t=document.createElement('span');t.textContent=label;const input=document.createElement(type==='textarea'?'textarea':'input');if(type!=='textarea')input.type=type;
- l.append(t);
- if(type==='checkbox'){
-  input.checked=Boolean(value);input.setAttribute('role','switch');
-  const control=document.createElement('span');control.className='ytmls-practice-switch';
-  const visual=document.createElement('span');visual.className='ytmls-practice-switch-track';visual.setAttribute('aria-hidden','true');
-  control.append(input,visual);l.append(control);
-  practiceSwitchDrag(control,input);
- }else{input.value=String(value??'');l.append(input);}
- body.append(l);return input;
-}
-function practiceGuard(pane) {if(!practiceCurrent(pane.id,pane.lines)){pane.status.textContent='曲が変わりました。開き直してください。';return false;}return true;}
 let practiceSettingsSaveQueue=Promise.resolve();
 function queuePracticeSettingsSave(operation) {
  const result=practiceSettingsSaveQueue.then(operation);
  practiceSettingsSaveQueue=result.catch(()=>{});
  return result;
-}
-function showTrackDisplay() {
- const p=practicePane('この曲の表示設定');
- const editingPrefs=()=>({...practiceGlobal,...(practiceEntry(p.id).settings||{})});
- if(!practiceLocalReady||!practiceSyncReady){
-  p.status.textContent=Object.values(practiceLoadErrors).join(' ')||'曲別設定を読み込んでいます。';
-  const retry=practiceButton(p.body,'設定の読み込みを再試行',async()=>{
-   retry.disabled=true;p.status.textContent='設定を読み込んでいます…';
-   await Promise.all([practiceLocalReady?true:loadPracticeSettings('local'),practiceSyncReady?true:loadPracticeSettings('sync')]);
-   if(!p.body.isConnected||!practiceCurrent(p.id,p.lines))return;
-   if(practiceLocalReady&&practiceSyncReady)showTrackDisplay();
-   else {retry.disabled=false;p.status.textContent=Object.values(practiceLoadErrors).join(' ');}
-  });
-  return;
- }
-
- const prefs=editingPrefs();
- p.status.textContent='変更すると、この曲だけに自動保存されます。文字サイズは「その他」の小・中・大で変えられます。共通設定がOFFの読み仮名は表示されません。';
- const ja=practiceField(p.body,'日本語ふりがな','checkbox',prefs.readingJapanese),en=practiceField(p.body,'英語カタカナ読み','checkbox',prefs.readingEnglish);
- const ro=practiceField(p.body,'ローマ字を表示','checkbox',prefs.showRomaji);
- const metadata={title:STATE.lastDisplayedTitle||'',artist:STATE.lastDisplayedArtist||''};let revision=0;
- const report=(version,text)=>{if(version===revision&&p.body.isConnected&&practiceCurrent(p.id,p.lines))p.status.textContent=text;};
- const save=(key,value)=>{
-  if(!practiceGuard(p))return;
-  const version=++revision;
-  p.status.textContent='保存中…';
-  void queuePracticeSettingsSave(()=>{
-   const entry=practiceEntry(p.id);
-   return savePracticeEntry(p.id,{...entry,...metadata,settings:{...entry.settings,[key]:value}});
-  }).then(()=>report(version,'自動保存しました'),e=>report(version,'保存できませんでした：'+e.message));
- };
- for(const [field,key] of [[ja,'readingJapanese'],[en,'readingEnglish'],[ro,'showRomaji']]){
-  field.addEventListener('change',()=>save(key,field.checked));
- }
- practiceButton(p.body,'共通設定に戻す',()=>{
-  if(!practiceGuard(p))return;
-  const version=++revision;p.status.textContent='保存中…';
-  void queuePracticeSettingsSave(()=>{const entry={...practiceEntry(p.id),...metadata};delete entry.settings;return savePracticeEntry(p.id,entry);}).then(()=>{
-   if(version!==revision||!p.body.isConnected||!practiceCurrent(p.id,p.lines))return;
-   const restored=editingPrefs();ja.checked=restored.readingJapanese;en.checked=restored.readingEnglish;ro.checked=Boolean(restored.showRomaji);report(version,'共通の表示設定に戻しました');
-  },e=>report(version,'保存できませんでした：'+e.message));
- });
 }
 function handlePracticeLineKey(event,id,lines,row) {
  if(!['Enter',' '].includes(event.key)||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||event.isComposing)return;
@@ -8594,15 +8501,52 @@ function animateFullscreenScroll(box,list,target) {
  };
  box.scrollFrame=requestAnimationFrame(step);
 }
+// This song's display, right in the その他 menu (it used to be a pane of its own): ふりがな, カタカナ
+// 読み and ローマ字 as switch rows, saved for this song only, and 共通設定に戻す while it has its own.
+const PRACTICE_MENU_SWITCHES=[['ふりがな','readingJapanese','kana'],['カタカナ読み','readingEnglish','katakana'],['ローマ字','showRomaji','romaji']];
+let practiceMenuRevision=0;
+function savePracticeMenuSetting(key,value){
+ const id=practiceVideoId();if(!practiceCurrent(id)||!practiceLocalReady||!practiceSyncReady)return;
+ const metadata={title:STATE.lastDisplayedTitle||'',artist:STATE.lastDisplayedArtist||''};
+ practiceMenuRevision++;
+ void queuePracticeSettingsSave(()=>{const entry=practiceEntry(id);
+  if(key===null){const next={...entry,...metadata};delete next.settings;return savePracticeEntry(id,next);}
+  return savePracticeEntry(id,{...entry,...metadata,settings:{...(entry.settings||{}),[key]:value}});
+ }).catch(e=>{if(typeof reportSaveError==='function')reportSaveError(e);});
+}
 function ensurePracticeControls() {
  const menu=lyricsToolsEl?.querySelector('.ytmls-more-menu');if(!menu)return;
  const group = menu.querySelector('#ytmls-practice-controls');
  if (!group) return;
  if (!group.querySelector('button')) {
-  for(const [title,fn,icon] of [['全画面で表示',openPracticeFullscreen,'expand'],['この曲の表示設定',showTrackDisplay,'sliders']])practiceButton(group,title,()=>{const details=menu.closest('details');if(details)closeMoreMenu(details);fn();}).dataset.icon=icon;
+  practiceButton(group,'全画面で表示',()=>{const details=menu.closest('details');if(details)closeMoreMenu(details);openPracticeFullscreen();}).dataset.icon='expand';
+  for(const [label,key,icon] of PRACTICE_MENU_SWITCHES){
+   const row=practiceButton(group,'',()=>{if(row.disabled)return;savePracticeMenuSetting(key,row.getAttribute('aria-checked')!=='true');row.setAttribute('aria-checked',String(row.getAttribute('aria-checked')!=='true'));});
+   row.classList.add('ytmls-menu-switch-row');row.dataset.icon=icon;row.dataset.setting=key;row.setAttribute('role','switch');
+   const name=document.createElement('span');name.className='ytmls-menu-name';name.textContent=label;
+   const knob=document.createElement('span');knob.className='ytmls-menu-switch';knob.setAttribute('aria-hidden','true');
+   row.append(name,knob);
+  }
+  const reset=practiceButton(group,'この曲の表示を共通設定に戻す',()=>savePracticeMenuSetting(null));
+  reset.classList.add('ytmls-menu-reset');reset.dataset.icon='reset';
  }
  const available=practiceCurrent(STATE.displayedVideoId)&&STATE.lines.length>0;
- for(const button of group.querySelectorAll(':scope > button'))button.disabled=!available;
+ const ready=available&&practiceLocalReady&&practiceSyncReady;
+ const own=practiceEntry(practiceVideoId()).settings||{};
+ const prefs={...practiceGlobal,...own};
+ for(const button of group.querySelectorAll(':scope > button')){
+  const key=button.dataset.setting;
+  if(!key){button.disabled=button.classList.contains('ytmls-menu-reset')?!ready:!available;continue;}
+  // A reading switched off in the settings is off for every song.
+  const globallyOff=key!=='showRomaji'&&practiceGlobal[key]===false;
+  button.disabled=!ready||globallyOff;
+  const checked=String(!globallyOff&&Boolean(prefs[key]));
+  if(button.getAttribute('aria-checked')!==checked)button.setAttribute('aria-checked',checked);
+  const note=globallyOff?'設定画面でOFFになっています':'この曲だけに保存';
+  if(button.getAttribute('aria-description')!==note)button.setAttribute('aria-description',note);
+ }
+ const reset=group.querySelector('.ytmls-menu-reset');
+ if(reset){const hide=!Object.keys(own).length;if(reset.hidden!==hide)reset.hidden=hide;}
 }
 function practiceTick() {
  reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();refreshPracticeFullscreen();

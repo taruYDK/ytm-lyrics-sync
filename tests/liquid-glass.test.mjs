@@ -100,7 +100,7 @@ test('その他 menu: rim on the menu, a scrolling body inside, regular rows wit
   assert.match(css, /#ytmls-more > \.ytmls-more-menu::before \{[^}]*background: var\(--lg-glint\);[^}]*mask:/);
   assert.match(css, /#ytmls-more \.ytmls-more-body \{[^}]*overflow-y: auto;/);
   assert.match(css, /font-weight: 500 !important;/);
-  for (const name of ['sliders', 'expand', 'search', 'plus', 'pencil', 'ruby', 'info']) assert.ok(css.includes(`[data-icon="${name}"]`), name);
+  for (const name of ['kana', 'katakana', 'romaji', 'reset', 'expand', 'search', 'plus', 'pencil', 'ruby', 'info']) assert.ok(css.includes(`[data-icon="${name}"]`), name);
   const panel = fs.readFileSync(new URL('../src/content/lyrics-panel.js', import.meta.url), 'utf8');
   assert.match(panel, /menuBody\.className = "ytmls-more-body";\s*menuBody\.append\(displayGroup, playbackGroup, lyricsGroup\);\s*menu\.append\(menuBody\);/);
 });
@@ -161,8 +161,8 @@ test('switches look and move like Apple\'s: white knob, green when on, stretch w
   assert.match(glass, /input:checked \+ \.slider, \.switch\.small input:checked \+ \.slider \{ background: #34c759 !important;/);
   assert.match(html, /<script src="switch-drag\.js"><\/script>/);
   assert.match(drag, /input\.dispatchEvent\(new Event\('change', \{bubbles: true\}\)\);/);
-  assert.match(style, /\.ytmls-practice-switch:active input:not\(:disabled\) \+ \.ytmls-practice-switch-track::before, \.ytmls-practice-switch\.is-dragging \.ytmls-practice-switch-track::before \{ width:27px; \}/);
-  assert.match(read('../src/content/practice.js'), /practiceSwitchDrag\(control,input\);/);
+  assert.match(read('liquid-glass.css'), /#ytmls-more \[aria-checked="true"\] > \.ytmls-menu-switch \{ background: #34c759; \}/);
+  assert.match(read('../src/content/practice.js'), /row\.setAttribute\('role','switch'\);/);
 });
 
 test('switch drag: sliding right turns it on and the click after the drag does not undo it', () => {
