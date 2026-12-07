@@ -1926,9 +1926,11 @@
   // hundred more songs loading in): some 16,000 parts at a time for 1,000 songs. Asked again every
   // couple of seconds at most; a page keeps its kind while it is open.
   const browseKindAt = new WeakMap();
+  // A live list the browser keeps up to date (no walk over the page on each look).
+  const browsePages = document.getElementsByTagName?.('ytmusic-browse-response') || [];
   function markBrowsePages() {
     const now = performance.now();
-    for (const page of document.querySelectorAll('ytmusic-browse-response')) {
+    for (const page of browsePages) {
       if (now - (browseKindAt.get(page) || -1e9) < 2000) continue;
       browseKindAt.set(page, now);
       const has = tag => page.getElementsByTagName(tag).length > 0;

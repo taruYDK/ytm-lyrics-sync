@@ -42,6 +42,7 @@
  },true);
  let previousText='',watchedLabel=null, labelObserver;
  function watchLabel(){
+  if(watchedLabel?.isConnected)return; // still the same one: no look over the whole page (a long playlist's every row) each second
   const label=document.querySelector('.ytmls-track-offset-label');if(!label||label===watchedLabel)return;
   labelObserver?.disconnect();watchedLabel=label;previousText=label.textContent;
   labelObserver=new MutationObserver(()=>{const text=label.textContent;if(text===previousText)return;previousText=text;if(allowed()&&label.animate)label.animate([{opacity:.6,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:180,easing:'ease-out'});});

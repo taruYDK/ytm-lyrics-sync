@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const root=document.documentElement;
-  let layout,active=false,discovery,lastTouch;
+  let layout,active=false,discovery,lastTouch,playerPage=null;
   const state=new MutationObserver(sync);
   function sync() {
     active=Boolean(layout?.isConnected&&root.classList.contains('music-glass')&&root.classList.contains('ytmls-custom-playerbar')&&layout.hasAttribute('player-page-open')&&!layout.hasAttribute('player-fullscreened')&&!layout.hasAttribute('is-mweb-modernization-enabled'));
@@ -14,7 +14,10 @@
   }
   function canScroll(event) {
     const path=event.composedPath();
-    const page=layout?.querySelector('ytmusic-player-page[slot="player-page"]');
+    // The Now Playing page, kept once found: looking it up on every wheel event walked past each row
+    // of the page behind (a long playlist) first.
+    if(!playerPage?.isConnected||!layout?.contains(playerPage)||playerPage.getAttribute("slot")!=="player-page")playerPage=layout?.querySelector(':scope > ytmusic-player-page[slot="player-page"]')||layout?.querySelector('ytmusic-player-page[slot="player-page"]')||null;
+    const page=playerPage;
     return Boolean(page&&path.includes(page))||path.some(n=>n instanceof Element&&n.matches('ytmusic-popup-container,tp-yt-paper-dialog,[role="dialog"],[role="listbox"],#ytmls-external-view #ytmls-list,#ytmls-external-view #ytmls-tools-pane'));
   }
   // Preserve browser zoom and native nested lyrics/queue scrolling. At an edge,

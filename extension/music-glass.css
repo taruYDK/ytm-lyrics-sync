@@ -186,10 +186,12 @@ html.music-glass {
   letter-spacing: -.035em;
   font-weight: 750;
 }
+/* The hover tint comes at once (no fade): while a list scrolls under the pointer, row after row
+   passed under it and each faded its tint in and out, dozens of small animations being drawn at a
+   time. */
 .music-glass ytmusic-responsive-list-item-renderer,
 .music-glass ytmusic-player-queue-item {
   border-radius: 10px;
-  transition: background-color .16s ease;
 }
 /* YouTube Music draws a 1px divider under each queue row; with the rounded
    rows it showed up as a faint, curled half-line. Rows already separate by

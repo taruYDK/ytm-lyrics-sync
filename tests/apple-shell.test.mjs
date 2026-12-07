@@ -614,3 +614,13 @@ test('opening and closing Now Playing does not restyle the page behind', () => {
   assert.doesNotMatch(css, /ytmls-am-page-moving ytmusic-player-page\[slot="player-page"\] \* \{/, 'no universal selector toggled with the slide');
   assert.match(read('apple-shell.js'), /root\.classList\.add\('ytmls-am-behind-off'\)/);
 });
+
+test('scrolling does not walk the page or fade row after row', () => {
+  const glass = read('music-glass.js');
+  assert.match(glass, /const host = keptQuery\(selector\);/, 'surfaces looked up once, not on every scroll frame');
+  assert.match(glass, /keptQuery\('ytmusic-app-layout'\)\?\.hasAttribute\('player-page-open'\)/);
+  assert.doesNotMatch(read('music-glass.css'), /ytmusic-player-queue-item \{\n  border-radius: 10px;\n  transition/, 'no hover fade on list rows');
+  assert.match(read('player-depth-scroll-guard.js'), /const page=playerPage;/, 'the wheel guard keeps the Now Playing page');
+  assert.match(read('extra-motion.js'), /if\(watchedLabel\?\.isConnected\)return;/);
+  assert.match(fs.readFileSync(new URL('../src/content/track-info.js', import.meta.url), 'utf8'), /bar\.querySelector\("\.title"\)/);
+});

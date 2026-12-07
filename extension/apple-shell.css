@@ -1332,7 +1332,9 @@ html.ytmls-am ytmusic-browse-response[data-ytmls-library] ytmusic-chip-cloud-chi
 }
 /* Grid: the artwork lifts a little under the pointer, like the Mac's library. */
 html.ytmls-am ytmusic-grid-renderer ytmusic-two-row-item-renderer :is(ytmusic-thumbnail-renderer, .image-wrapper) {
-  transition: transform .25s cubic-bezier(.2, .9, .3, 1.2), box-shadow .25s ease;
+  /* The shadow comes at once: a fading shadow is redrawn for every frame, card after card while the
+     grid scrolls under the pointer. The lift itself is cheap to move. */
+  transition: transform .25s cubic-bezier(.2, .9, .3, 1.2);
 }
 html.ytmls-am ytmusic-grid-renderer ytmusic-two-row-item-renderer:hover :is(ytmusic-thumbnail-renderer, .image-wrapper) {
   transform: translateY(-3px) scale(1.015);
