@@ -226,3 +226,9 @@ button.primary { border: 0 !important; background: var(--accent) !important; box
     select option:hover, select option:focus { background: rgb(0 0 0 / .08); }
   }
 }
+
+/* Buttons and fields take the page's type, never the browser's default control font (Arial, 13.33px):
+   the provider ↑↓ buttons, and the backup page's 書き出す… / 読み込む… / さらに50曲表示 read like the
+   other buttons (13px, semibold). Zero specificity, so a rule that sets a font still wins. */
+:where(button, input, select, textarea) { font-family: inherit; }
+:where(button:not(.provider-move):not(.track-open):not([role="tab"]):not(.icon-button)) { font-size: 13px; font-weight: 600; }

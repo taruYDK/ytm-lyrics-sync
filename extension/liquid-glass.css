@@ -875,3 +875,15 @@ html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
   padding: 10px 16px !important;
   font: 600 13.5px/1.2 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Segoe UI", Roboto, sans-serif !important;
 }
+
+/* その他 → 再生・同期: 歌詞を読み込み直す and タイミング調整 in the same compact rows as the other items
+   (they kept the older 14px / 38px rows and the browser's button font). */
+#ytmls-more #ytmls-playback-menu > :is(#ytmls-resync-button, #ytmls-track-offset-button) { min-height: 32px !important; font-size: 13.5px !important; gap: 10px !important; font-family: inherit !important; }
+
+/* Form controls and buttons on the extension's surfaces take the surrounding type, never the
+   browser's default control font (Arial). Zero specificity: any font a rule gives them still wins. */
+:where(#ytmls-panel, #ytmls-tools-pane, #ytmls-track-offset-popover, #ytmls-fullscreen, #ytmls-side-lyrics, #ytmls-side-queue, #ytmls-am) :where(button, input, select, textarea) { font-family: inherit; }
+/* Text fields take the size used on the other panes (the browser's default was 13.33px). */
+:where(#ytmls-panel, #ytmls-tools-pane, #ytmls-track-offset-popover) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select) { font-size: 13px; }
+/* タイミング調整: the text button reads like the panes' buttons (it was smaller and heavier). */
+#ytmls-track-offset-popover .ytmls-track-offset-add { font-size: 12.5px !important; font-weight: 650 !important; }

@@ -1154,7 +1154,7 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 .ytmls-practice-field { display:flex; flex-direction:column; gap:6px; font-size:13px; }
 .ytmls-practice-field input:not([type=checkbox]),.ytmls-practice-field textarea,.ytmls-practice-form select { box-sizing:border-box; width:100%; min-width:0; padding:9px; font:inherit; color:var(--ytmls-text); background:rgba(var(--ytmls-ink),.08); border:1px solid rgba(var(--ytmls-ink),.2); border-radius:8px; }
 .ytmls-practice-field:has(input[type=checkbox]) { flex-direction:row; align-items:center; justify-content:space-between; }
-.ytmls-practice-form > button { align-self:flex-start; }
+.ytmls-practice-form > button { align-self:flex-start; line-height:normal; } /* the form's 1.6 made it 2px taller than 閉じる */
 #ytmls-practice-controls { font-size:13px; }
 #ytmls-practice-controls button:disabled { opacity:.45; cursor:default; }
 .ytmls-extra { display:block; font-size:.48em; line-height:1.6; font-weight:400; margin-top:8px; opacity:.85; -webkit-text-fill-color:currentColor; background:none; }
