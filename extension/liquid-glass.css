@@ -254,7 +254,7 @@ ytmusic-player-bar #ytmls-track-offset-button[aria-expanded="true"],
 /* ---------- Controls inside glass surfaces: clear chips, no second blur ---------- */
 :is(#ytmls-more, #ytmls-tools-pane, #ytmls-track-offset-popover) :is(
   .ytmls-tools-secondary, .ytmls-tools-close, .ytmls-tool-button:not(.ytmls-menu-group > .ytmls-tool-button):not(.ytmls-reading-primary):not(.ytmls-size-presets > *):not(summary), .ytmls-candidate-pin, button:not([class]),
-  .ytmls-track-offset-quick button, .ytmls-track-offset-delete) {
+  .ytmls-track-offset-quick button, .ytmls-track-offset-add, .ytmls-track-offset-reset-all, .ytmls-track-offset-delete) {
   border: 1px solid transparent !important;
   border-radius: 999px !important;
   background: linear-gradient(rgb(var(--lg-ink) / .09), rgb(var(--lg-ink) / .09)) padding-box,
@@ -265,12 +265,12 @@ ytmusic-player-bar #ytmls-track-offset-button[aria-expanded="true"],
 }
 :is(#ytmls-more, #ytmls-tools-pane, #ytmls-track-offset-popover) :is(
   .ytmls-tools-secondary, .ytmls-tools-close, .ytmls-tool-button:not(.ytmls-menu-group > .ytmls-tool-button):not(.ytmls-reading-primary):not(.ytmls-size-presets > *):not(summary), .ytmls-candidate-pin, button:not([class]),
-  .ytmls-track-offset-quick button, .ytmls-track-offset-delete):not(:disabled):hover {
+  .ytmls-track-offset-quick button, .ytmls-track-offset-add, .ytmls-track-offset-reset-all, .ytmls-track-offset-delete):not(:disabled):hover {
   filter: brightness(1.25); transform: scale(1.03);
 }
 :is(#ytmls-more, #ytmls-tools-pane, #ytmls-track-offset-popover) :is(
   .ytmls-tools-secondary, .ytmls-tools-close, .ytmls-tool-button:not(summary), .ytmls-candidate-pin,
-  .ytmls-track-offset-quick button, .ytmls-track-offset-delete):not(:disabled):active {
+  .ytmls-track-offset-quick button, .ytmls-track-offset-add, .ytmls-track-offset-reset-all, .ytmls-track-offset-delete):not(:disabled):active {
   transform: scale(.96); transition-duration: .1s !important;
 }
 /* Small / Medium / Large: one recessed capsule; the chosen size is a clear glass bead. */
@@ -478,7 +478,7 @@ details[data-closing="true"] > summary { list-style-type: disclosure-closed; }
 
 /* Small secondary text on glass (track name, help, status, candidate details): dimmer than this
    was hard to read over a bright cover, even through the denser fill. */
-:is(#ytmls-tools-pane, #ytmls-track-offset-popover) :is(.ytmls-track-offset-track, .ytmls-track-offset-help,
+:is(#ytmls-tools-pane, #ytmls-track-offset-popover) :is(.ytmls-track-offset-track, .ytmls-track-offset-help, .ytmls-track-offset-total,
   .ytmls-candidate-meta, .ytmls-recommendation-note) { color: rgb(var(--lg-ink) / .74) !important; }
 
 /* Vibrancy, like Apple's secondary labels: section titles, icons and chevrons are lightened by the
@@ -846,7 +846,11 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-pin[data-pinned="true"] { c
    Parts that do not apply stay hidden ([hidden] beat the rows' own display), the note sits apart
    from the title, and the line being adjusted is a quiet small line, not a big box. */
 #ytmls-track-offset-popover [hidden] { display: none !important; }
-#ytmls-track-offset-popover > .ytmls-track-offset-help { margin: 4px 0 12px; font-size: 12px; line-height: 1.5; color: rgb(var(--lg-ink) / .66); }
+#ytmls-track-offset-popover > .ytmls-track-offset-help:not(.ytmls-track-offset-intro) { margin: 4px 0 12px; font-size: 12px; line-height: 1.5; color: rgb(var(--lg-ink) / .66); }
+#ytmls-track-offset-popover .ytmls-track-offset-intro { margin: 6px 2px 0; font-size: 11.5px; color: rgb(var(--lg-ink) / .55); }
+#ytmls-track-offset-popover .ytmls-track-nudge { margin-top: 10px; }
+#ytmls-track-offset-popover .ytmls-track-offset-add { margin-top: 10px; }
+#ytmls-track-offset-popover .ytmls-track-offset-reset-all { margin-top: 10px; }
 #ytmls-track-offset-popover .ytmls-offset-preview {
   margin-top: 12px; padding: 8px 12px; border-radius: 12px; background: rgb(var(--lg-ink) / .05);
   font-size: 12.5px; line-height: 1.45; color: rgb(var(--lg-ink) / .78);
@@ -879,3 +883,4 @@ html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
 /* Text fields take the size used on the other panes (the browser's default was 13.33px). */
 :where(#ytmls-panel, #ytmls-tools-pane, #ytmls-track-offset-popover) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select) { font-size: 13px; }
 /* タイミング調整: the text button reads like the panes' buttons (it was smaller and heavier). */
+#ytmls-track-offset-popover .ytmls-track-offset-add { font-size: 12.5px !important; font-weight: 650 !important; }

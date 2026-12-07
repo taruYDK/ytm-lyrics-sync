@@ -140,8 +140,10 @@
   let trackTimingButtonLabelEl = null;
   let trackTimingPopoverEl = null;
   let trackTimingPointsEl = null;
+  let trackTimingAddPointEl = null;
   let trackTimingPointsSignature = '';
   let trackTimingTitleEl = null;
+  let trackTimingTotalEl = null;
   let lyricsHealthEl = null;
   let resyncButtonEl = null;
   let lyricsToolsEl = null;

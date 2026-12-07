@@ -160,11 +160,43 @@
     saveCurrentTrackTimingPoints(points, renderPoints, persist);
   }
 
+  function addCurrentTrackTimingPoint() {
+    const videoId = getTrackOffsetVideoId(false);
+    const media = getVideoElement();
+    const currentTime = getAuthoritativePlaybackTime(media);
+    const duration = getAuthoritativeDuration(media);
+    if (!videoId || !Number.isFinite(currentTime) || !Number.isFinite(duration) || duration <= 0) return;
+    const position = Math.max(0, Math.min(0.999999, currentTime / duration));
+    const points = getTrackTimingPoints(videoId);
+    const duplicate = points.find((point) => Math.abs(point.position - position) <= Math.max(0.0005, 0.5 / duration));
+    if (!duplicate) {
+      points.push({ position, offsetMs: clampTrackOffsetMs(effectiveTimingOffsetMs(currentTime, duration)) });
+      saveCurrentTrackTimingPoints(points);
+    }
+  }
+
   function removeCurrentTrackTimingPoint(position) {
     const target = Number(position);
     if (!Number.isFinite(target) || target <= 0) return;
     const points = getTrackTimingPoints(getTrackOffsetVideoId(false)).filter((point) => Math.abs(point.position - target) > 0.000001);
     saveCurrentTrackTimingPoints(points);
+  }
+
+  async function nudgeCurrentTrackTiming(deltaMs) {
+    if (!STATE.enabled || !STATE.trackTimingOffsetsLoaded) return;
+    const id = getAuthoritativeVideoId();
+    if (!id || id !== STATE.displayedVideoId || !STATE.hasSync) return;
+    try {
+      // Increment the latest persisted value in the shared service-worker queue.
+      // onChanged applies the committed data, including updates from other tabs.
+      await sendUserDataMutation({ action: "nudgeTiming", videoId: id, deltaMs,
+        title: STATE.stablePlayerTitle || STATE.lastDisplayedTitle || "",
+        artist: STATE.stablePlayerArtist || STATE.lastDisplayedArtist || "" });
+    } catch (error) { reportSaveError(error); }
+  }
+
+  function resetCurrentTrackTimingPoints() {
+    saveCurrentTrackTimingPoints([{ position: 0, offsetMs: 0 }]);
   }
 
   function formatTrackPosition(position, duration) {
@@ -235,8 +267,7 @@
           <button type="button" data-reset-point="1">0</button>
           <button type="button" data-delta="100">＋0.1</button><button type="button" data-delta="500">＋0.5</button>
         </div>`;
-      // One correction for the whole song (adding points along it was removed); points saved before still show where they start.
-      group.querySelector('.ytmls-track-offset-point-label').textContent = points.length === 1 ? 'この曲全体' : formatTrackPosition(point.position, duration);
+      group.querySelector('.ytmls-track-offset-point-label').textContent = formatTrackPosition(point.position, duration);
       group.querySelector('.ytmls-track-offset-value').textContent = formatOffsetMs(point.offsetMs);
       const range = group.querySelector('.ytmls-track-offset-range');
       range.value = String(point.offsetMs);
@@ -346,6 +377,15 @@
     const points = getTrackTimingPoints(videoId);
     const enabled = Boolean(STATE.enabled && videoId && STATE.trackTimingOffsetsLoaded);
     setPropIfChanged(trackTimingButtonEl, 'disabled', !enabled);
+    if (trackTimingPopoverEl) {
+      trackTimingPopoverEl.querySelectorAll('[data-nudge]').forEach(button => {
+        const delta = Number(button.dataset.nudge);
+        const atLimit = points.some(point => delta > 0 ? point.offsetMs >= TRACK_TIMING_OFFSET_LIMIT_MS : point.offsetMs <= -TRACK_TIMING_OFFSET_LIMIT_MS);
+        setPropIfChanged(button, 'disabled', !enabled || !STATE.hasSync || videoId !== STATE.displayedVideoId || atLimit);
+        setTextIfChanged(button, delta > 0 ? (atLimit ? '早く：上限です' : '全体を0.1秒早く') : (atLimit ? '遅く：上限です' : '全体を0.1秒遅く'));
+        setAttrIfChanged(button, 'aria-description', atLimit ? '補正の上限（±20秒）に達しています。反対方向には調整できます。' : 'この曲全体の歌詞タイミングを調整して保存');
+      });
+    }
     setPropIfChanged(trackTimingButtonEl, 'hidden', !STATE.enabled);
     setAttrIfChanged(trackTimingButtonEl, 'aria-disabled', enabled ? 'false' : 'true');
     const currentMs = effectiveTimingOffsetMs();
@@ -357,11 +397,29 @@
     if (menuValue) setTextIfChanged(menuValue, offsetSummary);
     const health = lyricsHealthState();
     setAttrIfChanged(trackTimingButtonEl, 'aria-description', enabled
-      ? `歌詞状態: ${health.label}\n現在位置の補正: ${offsetSummary}${customPointCount ? `（途中の補正ポイント ${customPointCount}個）` : ''}`
+      ? `歌詞状態: ${health.label}\n現在位置の補正: ${offsetSummary}（途中の補正ポイント ${customPointCount}個）`
       : `歌詞状態: ${health.label}\n曲を検出すると歌詞タイミングを調整できます`);
 
     setTextIfChanged(trackTimingTitleEl, String(STATE.stablePlayerTitle || STATE.lastDisplayedTitle || '現在の曲'));
+    if (trackTimingAddPointEl) {
+      const media = getVideoElement();
+      const time = getAuthoritativePlaybackTime(media);
+      const duration = getAuthoritativeDuration(media);
+      setPropIfChanged(trackTimingAddPointEl, 'disabled', !enabled || !Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0);
+    }
     if (renderPoints && trackTimingPopoverOpen()) renderTrackTimingPoints();
+    if (trackTimingTotalEl) {
+      setTextIfChanged(trackTimingTotalEl, customPointCount ? `今の位置の補正: ${formatOffsetMs(currentMs)}（途中のポイント ${customPointCount}個）` : '');
+      setPropIfChanged(trackTimingTotalEl, 'hidden', !customPointCount);
+    }
+    if (typeof trackTimingPopoverEl?.querySelector === 'function') {
+      // Only what applies now: shifting the whole song is for when there are points along it (with
+      // one, its own buttons do the same), and 削除 only when there is something to delete.
+      const nudge = trackTimingPopoverEl.querySelector('.ytmls-track-nudge');
+      if (nudge) setPropIfChanged(nudge, 'hidden', !customPointCount);
+      const reset = trackTimingPopoverEl.querySelector('[data-reset]');
+      if (reset) setPropIfChanged(reset, 'hidden', !customPointCount && !points.some(point => point.offsetMs));
+    }
     if (renderPoints) positionTrackTimingPopover();
   }
 
@@ -489,12 +547,25 @@
         <button type="button" class="ytmls-track-offset-close" aria-label="閉じる">×</button>
       </div>
       <div class="ytmls-track-offset-help">歌詞が早いときは「遅く」、遅いときは「早く」。この曲だけに自動で保存されます。</div>
-      <div class="ytmls-track-offset-points"></div>`;
+      <div class="ytmls-track-offset-points"></div>
+      <div class="ytmls-track-offset-quick ytmls-track-nudge">
+        <button type="button" data-nudge="-100">全体を0.1秒遅く</button>
+        <button type="button" data-nudge="100">全体を0.1秒早く</button>
+      </div>
+      <button type="button" class="ytmls-track-offset-add">＋ 今の位置から別の補正にする</button>
+      <div class="ytmls-track-offset-help ytmls-track-offset-intro">曲の途中からずれるときは、その場所まで再生してから押します。</div>
+      <button type="button" class="ytmls-track-offset-reset-all" data-reset="1">すべての補正を削除</button>
+      <div class="ytmls-track-offset-total"></div>`;
     document.body.appendChild(pop);
     trackTimingPopoverEl = pop;
     trackTimingPointsEl = pop.querySelector('.ytmls-track-offset-points');
+    trackTimingAddPointEl = pop.querySelector('.ytmls-track-offset-add');
     trackTimingTitleEl = pop.querySelector('.ytmls-track-offset-track');
+    trackTimingTotalEl = pop.querySelector('.ytmls-track-offset-total');
 
+    pop.querySelectorAll('[data-nudge]').forEach(button => {
+      button.addEventListener('click', () => nudgeCurrentTrackTiming(Number(button.dataset.nudge)));
+    });
     pop.addEventListener('keydown', event => {
       if (event.key !== 'Escape') return;
       event.preventDefault(); event.stopPropagation();
@@ -502,6 +573,14 @@
     });
     pop.addEventListener('click', (event) => event.stopPropagation());
     pop.querySelector('.ytmls-track-offset-close').addEventListener('click', dismissTrackTimingPopover);
+    trackTimingAddPointEl.addEventListener('click', addCurrentTrackTimingPoint);
+    const resetButton = pop.querySelector('[data-reset]');
+    if (resetButton) {
+      resetButton.addEventListener('click', () => {
+        const confirmed = window.confirm('この曲の補正ポイントと補正値をすべて削除します。\n本当に削除しますか？');
+        if (confirmed) resetCurrentTrackTimingPoints();
+      });
+    }
     renderTrackTimingPoints();
 
     document.addEventListener('click', (event) => {

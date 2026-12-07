@@ -15,7 +15,7 @@ npm run check:build
 - `src/core/timing.mjs`：純粋なタイミング補間関数。単位はミリ秒、位置は0〜1。
 - `src/core/lrc.mjs`：LRC書き出しと補正時刻の逆算。入力の歌詞・補正データを変更しません。
 - `src/content/lyrics-panel.js`：歌詞候補、編集、ローカル歌詞作成、メニュー、診断表示。
-- `src/content/timing-offset.js`：曲別のタイミング補正と操作画面（以前保存された途中の補正ポイントも読み込む）。
+- `src/content/timing-offset.js`：曲別の補正ポイント管理と操作画面。
 - `src/content/auto-open.js`：歌詞タブ判定、自動表示、タブ操作。
 - `src/content/providers.js`：外部提供元への問い合わせ。
 - `src/content/lyrics-storage.js`：保存した歌詞、編集、キャッシュ、表示への適用。

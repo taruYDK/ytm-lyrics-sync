@@ -738,7 +738,8 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   letter-spacing: -0.02em;
 }
 
-.ytmls-track-offset-help{
+.ytmls-track-offset-help,
+.ytmls-track-offset-total {
   margin-top: 4px;
   color: rgba(var(--ytmls-ink), 0.58);
   font-size: 11px;
@@ -751,7 +752,23 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   accent-color: currentColor;
 }
 
+.ytmls-track-offset-intro { margin-top: 12px; }
 
+.ytmls-track-offset-add {
+  width: 100%;
+  min-height: 36px;
+  margin-top: 12px;
+  padding: 0 10px;
+  border: 1px solid rgba(var(--ytmls-ink), 0.22);
+  border-radius: 10px;
+  background: rgba(var(--ytmls-ink), 0.11);
+  color: var(--ytmls-text);
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.ytmls-track-offset-add:hover:not(:disabled) { background: rgba(var(--ytmls-ink), 0.18); }
+.ytmls-track-offset-add:disabled { opacity: 0.42; cursor: default; }
 
 .ytmls-track-offset-points {
   max-height: min(430px, calc(100vh - 300px));
@@ -816,6 +833,20 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 }
 .ytmls-track-offset-quick button:hover { background: rgba(var(--ytmls-ink), 0.14); }
 
+.ytmls-track-offset-reset-all {
+  width: 100%;
+  height: 32px;
+  margin-top: 12px;
+  border: 1px solid rgba(var(--ytmls-ink), 0.12);
+  border-radius: 9px;
+  background: transparent;
+  color: rgba(var(--ytmls-ink), 0.72);
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.ytmls-track-offset-reset-all:hover { background: rgba(var(--ytmls-ink), 0.10); color: var(--ytmls-text); }
+.ytmls-track-offset-total { margin-top: 10px; }
 
 @media (max-width: 1100px) {
   #ytmls-track-offset-button {
@@ -952,6 +983,8 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 }
 #ytmls-list::after { height: var(--ytmls-trailing-space, 0px); }
 
+.ytmls-track-nudge { grid-template-columns: 1fr 1fr; margin-top: 12px; }
+.ytmls-track-nudge button:disabled { opacity: .4; cursor: default; }
 
 .ytmls-track-offset-ends { display:flex; justify-content:space-between; font-size:11px; opacity:.75; margin:4px 0 8px; }
 .ytmls-line[role="button"]:focus-visible { outline:2px solid currentColor; outline-offset:2px; border-radius:6px; }
@@ -1383,12 +1416,12 @@ html #ytmls-fullscreen .ytmls-full-line:not(.active):hover { filter: none !impor
   background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4), 0 0 0 .5px rgba(0,0,0,.12); transition: transform .12s ease;
 }
 #ytmls-track-offset-popover .ytmls-track-offset-range:active::-webkit-slider-thumb { transform: scale(1.08); }
-#ytmls-track-offset-popover :is(.ytmls-track-offset-quick button, .ytmls-track-offset-close, .ytmls-track-offset-delete) {
+#ytmls-track-offset-popover :is(.ytmls-track-offset-quick button, .ytmls-track-offset-add, .ytmls-track-offset-reset-all, .ytmls-track-offset-close, .ytmls-track-offset-delete) {
   border: 1px solid rgba(var(--ytmls-ink), .16); border-radius: 999px;
   background: rgba(var(--ytmls-ink), .08); color: var(--ytmls-text);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
 }
-#ytmls-track-offset-popover :is(.ytmls-track-offset-quick button, .ytmls-track-offset-close, .ytmls-track-offset-delete):hover:not(:disabled) {
+#ytmls-track-offset-popover :is(.ytmls-track-offset-quick button, .ytmls-track-offset-add, .ytmls-track-offset-reset-all, .ytmls-track-offset-close, .ytmls-track-offset-delete):hover:not(:disabled) {
   background: rgba(var(--ytmls-ink), .16);
 }
 #ytmls-track-offset-popover .ytmls-track-offset-group {
