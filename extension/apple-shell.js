@@ -1762,7 +1762,7 @@
     if (event.target?.closest?.('.ytmls-am-sidebar, ytmusic-menu-popup-renderer, tp-yt-iron-dropdown')) return;
     toggleSidePeek(false);
   }, true);
-  let pageFitTimer = 0, pageMovingTimer = 0, shownBehind = null;
+  let pageFitTimer = 0, pageMovingTimer = 0, shownBehind = null, behindOffTimer = 0;
   // While the Now Playing page opens or closes, the moving background's drift rests (and a new
   // background waits to be drawn), so the motion has the machine to itself.
   function markPageMoving() {
@@ -1778,6 +1778,15 @@
     clearTimeout(pageFitTimer);
     if (open !== root.classList.contains('ytmls-am-page-open')) markPageMoving();
     root.classList.toggle('ytmls-am-page-open', open);
+    // The page behind is switched off (apple-shell.css, .ytmls-am-behind-off) once the opening slide is
+    // over, and back on the moment the page starts to close.
+    if (!open) { clearTimeout(behindOffTimer); behindOffTimer = 0; root.classList.remove('ytmls-am-behind-off'); }
+    else if (!root.classList.contains('ytmls-am-behind-off') && !behindOffTimer) {
+      behindOffTimer = setTimeout(() => {
+        behindOffTimer = 0;
+        if (root.classList.contains('ytmls-am-page-open')) root.classList.add('ytmls-am-behind-off');
+      }, 360);
+    }
     // The page behind, as it was on screen: already laid out, so it needs no warming up later.
     if (!open) shownBehind = behindKey(behindPage());
     if (!open) {

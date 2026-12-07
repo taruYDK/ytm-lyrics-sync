@@ -1147,8 +1147,11 @@ html.ytmls-am.ytmls-am.ytmls-am ytmusic-app-layout[no-animation] > ytmusic-playe
 /* While it opens or closes, nothing inside the page is blurred: not the frosted glass (tabs,
    buttons) and not the lyrics lines around the current one. The page is fading and scaling, and
    each blur had to be worked out again for every frame of the motion. They come back when it has
-   settled (ytmls-am-page-moving goes 0.7 s after the change). */
-html.ytmls-am.ytmls-am-page-moving ytmusic-player-page[slot="player-page"] * {
+   settled (ytmls-am-page-moving goes 0.7 s after the change). Only the parts that have glass, by
+   name: "everything in the page" (… *) made the browser restyle every element of the document, the
+   rows of a long playlist behind included, at the start and end of each slide. */
+html.ytmls-am.ytmls-am-page-moving ytmusic-player-page[slot="player-page"] :is(.ytmls-tool-button, .ytmls-source-badge, .ytmls-more-menu, #ytmls-tools-pane, #ytmls-track-offset-popover, .ytmls-seg-lens),
+html.ytmls-am.ytmls-am-page-moving ytmusic-player-page[slot="player-page"] :is(.ytmls-tool-button, .ytmls-source-badge)::after {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
@@ -1264,17 +1267,17 @@ html.ytmls-am.ytmls-am-ambient-on .music-glass-aurora { display: none !important
    so nothing shows through. */
 html.ytmls-am.ytmls-am ytmusic-player-page { background: transparent !important; }
 html.ytmls-am ytmusic-player-page > .music-glass-surface { visibility: hidden !important; }
-html.ytmls-am ytmusic-app-layout[player-page-open]:not([player-fullscreened]) :is(ytmusic-browse-response, ytmusic-search-page, ytmusic-app-layout > #content, ytmusic-app-layout > [slot="content"]):not(ytmusic-player-page *) {
-  visibility: hidden !important;
-  transition: visibility 0s linear 360ms;
-}
-/* Once it is open and still, the pages behind are not drawn at all (content-visibility): an album
-   or home page there has thousands of parts whose styles and layout the browser otherwise kept
-   working out while the song played and the lyrics scrolled. Back the moment it starts to close.
+/* Once it has slid open (apple-shell.js adds .ytmls-am-behind-off 360ms after it starts to open, and
+   takes it away the moment it starts to close), the pages behind are not drawn at all
+   (content-visibility): an album or home page there has thousands of parts whose styles and layout
+   the browser otherwise kept working out while the song played and the lyrics scrolled. Only that:
+   they used to be made invisible (visibility) as well, and since every part takes its visibility
+   from the page, opening and closing made the browser restyle all of them, every row of a long
+   playlist, right in the middle of the slide.
    .ytmls-am-prewarm: let out for a moment once, while still invisible, so it is laid out and its
    pictures decoded before the first close (apple-shell.js, prewarmBehind). */
-html.ytmls-am.ytmls-am-page-open:not(.ytmls-am-page-moving):not(.ytmls-am-prewarm) ytmusic-app-layout[player-page-open]:not([player-fullscreened]) > :is(#content, [slot="content"]):not(ytmusic-player-page):not(:has(ytmusic-player-page)),
-html.ytmls-am.ytmls-am-page-open:not(.ytmls-am-page-moving):not(.ytmls-am-prewarm) ytmusic-app-layout[player-page-open]:not([player-fullscreened]) :is(ytmusic-browse-response, ytmusic-search-page):not(ytmusic-player-page *):not(:has(ytmusic-player-page)) {
+html.ytmls-am.ytmls-am-page-open.ytmls-am-behind-off:not(.ytmls-am-prewarm) ytmusic-app-layout[player-page-open]:not([player-fullscreened]) > :is(#content, [slot="content"]):not(ytmusic-player-page):not(:has(ytmusic-player-page)),
+html.ytmls-am.ytmls-am-page-open.ytmls-am-behind-off:not(.ytmls-am-prewarm) ytmusic-app-layout[player-page-open]:not([player-fullscreened]) :is(ytmusic-browse-response, ytmusic-search-page):not(ytmusic-player-page *):not(:has(ytmusic-player-page)) {
   content-visibility: hidden;
 }
 

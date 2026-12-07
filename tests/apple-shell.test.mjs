@@ -603,3 +603,14 @@ test('the timing pane from the menu sits above the lyrics, not over them', () =>
   assert.match(src, /panelEl\.insertBefore\(trackTimingPopoverEl, lyricsList\)/);
   assert.match(read('liquid-glass.css'), /#ytmls-panel > #ytmls-track-offset-popover \{\n  position: relative !important;/);
 });
+
+test('opening and closing Now Playing does not restyle the page behind', () => {
+  const guard = read('player-depth-surface-guard.css'), css = read('apple-shell.css');
+  assert.doesNotMatch(guard, /\) \*[\s,{]/, 'no "every element of the page" selector (visibility on each made the browser restyle them all)');
+  assert.match(guard, /content-visibility:hidden!important;/);
+  assert.doesNotMatch(guard.split('ytmls-am-prewarm ytmusic-app-layout')[0], /pointer-events/, 'no inherited property on the hidden page');
+  assert.match(guard, /contain-intrinsic-size:auto 100vw auto 100vh;/, 'the page keeps its height and scroll position while hidden');
+  assert.doesNotMatch(css, /visibility: hidden !important;\n  transition: visibility 0s linear 360ms;/);
+  assert.doesNotMatch(css, /ytmls-am-page-moving ytmusic-player-page\[slot="player-page"\] \* \{/, 'no universal selector toggled with the slide');
+  assert.match(read('apple-shell.js'), /root\.classList\.add\('ytmls-am-behind-off'\)/);
+});
