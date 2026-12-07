@@ -140,10 +140,8 @@
   let trackTimingButtonLabelEl = null;
   let trackTimingPopoverEl = null;
   let trackTimingPointsEl = null;
-  let trackTimingAddPointEl = null;
   let trackTimingPointsSignature = '';
   let trackTimingTitleEl = null;
-  let trackTimingTotalEl = null;
   let lyricsHealthEl = null;
   let resyncButtonEl = null;
   let lyricsToolsEl = null;
@@ -151,7 +149,6 @@
   let manualSearchButtonEl = null;
   let editLyricsButtonEl = null;
   let localLyricsButtonEl = null;
-  let exportLyricsButtonEl = null;
   let candidateSaveBusy = false;
   let candidatePointerDown = false; // a press inside the candidate list is in progress
   let candidateRefreshPending = false;
@@ -208,7 +205,6 @@
       .filter((key) => STATE.providerEnabled[key] !== false)
       .join(">");
   }
-  let authorShortcutController = null;
 
   // Write to the page only when the value differs. Code run by the 300ms tick used to write the
   // same text, titles and attributes each time; every write (even an equal one) makes the browser

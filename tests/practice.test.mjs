@@ -111,7 +111,7 @@ test('startup reads retry transient errors and allow manual recovery after bound
  }
 });
 
-test('editing only font size preserves the masked per-track reading preference',async()=>{
+test('editing only romaji preserves the masked per-track reading preference',async()=>{
  const h=harness(),fields=[];
  h.run("practiceLocalReady=practiceSyncReady=true;practiceGlobal.readingJapanese=false;practiceData={one:{settings:{readingJapanese:true}}}");
  h.c.practicePane=()=>({body:{isConnected:true},status:{},id:'one',lines:h.lines});
@@ -123,10 +123,10 @@ test('editing only font size preserves the masked per-track reading preference',
  h.c.sendUserDataMutation=async({entry})=>({ytmlsTrackDisplayV280:{one:entry}});
  h.c.refreshPracticeExtras=async()=>{};
  h.run('showTrackDisplay()');
- assert.equal(fields[1].checked,true);
- fields[0].value='40';fields[0].change();
+ assert.equal(fields[0].checked,true);
+ fields[2].checked=true;fields[2].change();
  await h.run('practiceSettingsSaveQueue');
- assert.equal(h.c.STATE.fontSize,40);
+ assert.equal(h.run('practiceData.one.settings.showRomaji'),true);
  assert.equal(h.c.STATE.readingJapanese,false);
  h.run('practiceGlobal.readingJapanese=true;applyPracticePrefs()');
  assert.equal(h.c.STATE.readingJapanese,true);

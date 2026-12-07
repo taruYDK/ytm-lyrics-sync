@@ -328,16 +328,6 @@ test('moving artwork background, Up Next history / autoplay, album capsules and 
   assert.match(css, /@keyframes ytmls-am-list-bars/);
 });
 
-test('lyrics share card: a menu entry, up to four lines, copy and save', () => {
-  const src = fs.readFileSync(new URL('../src/content/share-card.js', import.meta.url), 'utf8');
-  assert.match(src, /SHARE_MAX_LINES = 4/);
-  assert.match(src, /new ClipboardItem\(\{'image\/png': image\}\)/);
-  assert.match(src, /image\.crossOrigin = 'anonymous'/, 'only a readable cover is drawn, so the card can always be exported');
-  const order = JSON.parse(fs.readFileSync(new URL('../src/content-order.json', import.meta.url), 'utf8'));
-  assert.ok(order.indexOf('share-card.js') > order.indexOf('side-lyrics.js'));
-  assert.match(fs.readFileSync(new URL('../src/content/lyrics-panel.js', import.meta.url), 'utf8'), /openShareCard\(\)/);
-});
-
 test('Now Playing page spans the window; the sidebar steps away and its button shows it over the page', () => {
   const js = read('apple-shell.js'), css = read('apple-shell.css');
   assert.match(js, /function fitPlayerPage\(\)/);
@@ -355,7 +345,6 @@ test('Now Playing page spans the window; the sidebar steps away and its button s
 test('popovers share the readable glass; library, lyrics and mini player get their Apple touches', () => {
   const lg = read('liquid-glass.css'), css = read('apple-shell.css');
   assert.match(lg, /:root:not\(\[data-ytmls-theme="light"\]\) :is\(#ytmls-panel #ytmls-tools-pane, #ytmls-more > \.ytmls-more-menu, #ytmls-track-offset-popover, #ytmls-reload-notice\) \{/);
-  assert.match(lg, /#ytmls-more \[data-icon="share"\]/);
   assert.match(css, /ytmusic-browse-response:has\(ytmusic-chip-cloud-renderer\):not\(:has\(ytmusic-carousel-shelf-renderer\)\) ytmusic-chip-cloud-renderer #chips \{/, 'library chips as one segmented bar');
   assert.match(css, /\.ytmls-line\.ytmls-aside-line \{ font-size: \.74em;/);
   const offset = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');

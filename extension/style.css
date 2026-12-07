@@ -324,45 +324,10 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced > 
 .ytmls-local-message:not(:empty) { min-height: 16px; }
 .ytmls-local-message[data-error="true"] { color: #ff9aa4; }
 
-.ytmls-sync-progress {
-  color: rgba(var(--ytmls-ink), 0.58);
-  font-size: 11px;
-  font-weight: 700;
-}
 
-.ytmls-sync-current-line {
-  min-height: 48px;
-  display: flex;
-  align-items: center;
-  padding: 10px 12px;
-  border: 1px solid rgba(255, 61, 79, 0.42);
-  border-radius: 10px;
-  color: var(--ytmls-text);
-  background: rgba(255, 61, 79, 0.11);
-  font-size: 16px;
-  font-weight: 750;
-}
 
-.ytmls-sync-timeline {
-  max-height: 170px;
-  margin: 9px 0;
-  overflow-y: auto;
-  border: 1px solid rgba(var(--ytmls-ink), 0.09);
-  border-radius: 9px;
-}
 
-.ytmls-sync-timeline-row {
-  display: grid;
-  grid-template-columns: 84px minmax(0, 1fr);
-  gap: 8px;
-  padding: 6px 9px;
-  color: rgba(var(--ytmls-ink), 0.56);
-  font-size: 11px;
-}
 
-.ytmls-sync-timeline-row + .ytmls-sync-timeline-row { border-top: 1px solid rgba(var(--ytmls-ink), 0.06); }
-.ytmls-sync-timeline-row[data-current="true"] { color: var(--ytmls-text); background: rgba(var(--ytmls-ink), 0.06); }
-.ytmls-sync-recorded-time { color: #9fc6ff; font-variant-numeric: tabular-nums; }
 
 .ytmls-edit-actions {
   display: flex;
@@ -773,8 +738,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   letter-spacing: -0.02em;
 }
 
-.ytmls-track-offset-help,
-.ytmls-track-offset-total {
+.ytmls-track-offset-help{
   margin-top: 4px;
   color: rgba(var(--ytmls-ink), 0.58);
   font-size: 11px;
@@ -787,23 +751,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   accent-color: currentColor;
 }
 
-.ytmls-track-offset-intro { margin-top: 12px; }
 
-.ytmls-track-offset-add {
-  width: 100%;
-  min-height: 36px;
-  margin-top: 12px;
-  padding: 0 10px;
-  border: 1px solid rgba(var(--ytmls-ink), 0.22);
-  border-radius: 10px;
-  background: rgba(var(--ytmls-ink), 0.11);
-  color: var(--ytmls-text);
-  font-size: 11px;
-  font-weight: 750;
-  cursor: pointer;
-}
-.ytmls-track-offset-add:hover:not(:disabled) { background: rgba(var(--ytmls-ink), 0.18); }
-.ytmls-track-offset-add:disabled { opacity: 0.42; cursor: default; }
 
 .ytmls-track-offset-points {
   max-height: min(430px, calc(100vh - 300px));
@@ -868,20 +816,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 }
 .ytmls-track-offset-quick button:hover { background: rgba(var(--ytmls-ink), 0.14); }
 
-.ytmls-track-offset-reset-all {
-  width: 100%;
-  height: 32px;
-  margin-top: 12px;
-  border: 1px solid rgba(var(--ytmls-ink), 0.12);
-  border-radius: 9px;
-  background: transparent;
-  color: rgba(var(--ytmls-ink), 0.72);
-  font-size: 11px;
-  font-weight: 650;
-  cursor: pointer;
-}
-.ytmls-track-offset-reset-all:hover { background: rgba(var(--ytmls-ink), 0.10); color: var(--ytmls-text); }
-.ytmls-track-offset-total { margin-top: 10px; }
 
 @media (max-width: 1100px) {
   #ytmls-track-offset-button {
@@ -1008,7 +942,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 #ytmls-panel .ytmls-recommendation-badge[data-level="high"] { color:#b2f3c7; background:#204331; border-color:#508761; }
 #ytmls-panel .ytmls-recommendation-badge[data-level="medium"] { color:#ffe6a1; background:#463d23; border-color:#8b7946; }
 #ytmls-panel .ytmls-recommendation-badge[data-level="low"] { color:#ddd; background:#373b40; border-color:#737980; }
-.ytmls-author-progress { display:block; width:100%; height:10px; margin:8px 0 16px; accent-color:#80dfaa; }
 .ytmls-offset-preview { padding:10px; margin-top:8px; border-radius:8px; background:rgba(var(--ytmls-ink), .06); font-size:14px; line-height:1.5; max-height:90px; overflow:auto; }
 
 /* Extra scroll range lets the last lyric reach the center. */
@@ -1019,8 +952,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 }
 #ytmls-list::after { height: var(--ytmls-trailing-space, 0px); }
 
-.ytmls-track-nudge { grid-template-columns: 1fr 1fr; margin-top: 12px; }
-.ytmls-track-nudge button:disabled { opacity: .4; cursor: default; }
 
 .ytmls-track-offset-ends { display:flex; justify-content:space-between; font-size:11px; opacity:.75; margin:4px 0 8px; }
 .ytmls-line[role="button"]:focus-visible { outline:2px solid currentColor; outline-offset:2px; border-radius:6px; }
@@ -1452,12 +1383,12 @@ html #ytmls-fullscreen .ytmls-full-line:not(.active):hover { filter: none !impor
   background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4), 0 0 0 .5px rgba(0,0,0,.12); transition: transform .12s ease;
 }
 #ytmls-track-offset-popover .ytmls-track-offset-range:active::-webkit-slider-thumb { transform: scale(1.08); }
-#ytmls-track-offset-popover :is(.ytmls-track-offset-quick button, .ytmls-track-offset-add, .ytmls-track-offset-reset-all, .ytmls-track-offset-close, .ytmls-track-offset-delete) {
+#ytmls-track-offset-popover :is(.ytmls-track-offset-quick button, .ytmls-track-offset-close, .ytmls-track-offset-delete) {
   border: 1px solid rgba(var(--ytmls-ink), .16); border-radius: 999px;
   background: rgba(var(--ytmls-ink), .08); color: var(--ytmls-text);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
 }
-#ytmls-track-offset-popover :is(.ytmls-track-offset-quick button, .ytmls-track-offset-add, .ytmls-track-offset-reset-all, .ytmls-track-offset-close, .ytmls-track-offset-delete):hover:not(:disabled) {
+#ytmls-track-offset-popover :is(.ytmls-track-offset-quick button, .ytmls-track-offset-close, .ytmls-track-offset-delete):hover:not(:disabled) {
   background: rgba(var(--ytmls-ink), .16);
 }
 #ytmls-track-offset-popover .ytmls-track-offset-group {
@@ -1534,46 +1465,6 @@ html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto
   html :is(#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line) .ytmls-word { transform: none !important; }
 }
 
-/* ---------- Lyrics share card (share-card.js) ---------- */
-#ytmls-share {
-  position: fixed; inset: 0; z-index: 2147483646; display: grid; place-items: center; padding: 24px;
-  background: rgb(0 0 0 / .45); opacity: 0; transition: opacity .2s ease;
-  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Segoe UI", sans-serif; color: #fff;
-}
-#ytmls-share.is-open { opacity: 1; }
-.ytmls-share-sheet {
-  display: flex; flex-direction: column; width: min(980px, 100%); max-height: min(720px, calc(100vh - 48px));
-  border-radius: 22px; background: rgb(36 36 40 / .92); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1), 0 30px 80px rgb(0 0 0 / .5);
-  -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%);
-  transform: scale(.96); transition: transform .28s cubic-bezier(.2, .9, .25, 1.1); overflow: hidden;
-}
-#ytmls-share.is-open .ytmls-share-sheet { transform: none; }
-.ytmls-share-head { display: flex; align-items: center; gap: 12px; padding: 16px 18px 12px 22px; }
-.ytmls-share-head strong { font-size: 17px; }
-.ytmls-share-hint { flex: 1; font-size: 12px; color: rgb(255 255 255 / .55); }
-.ytmls-share-close { width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgb(255 255 255 / .1); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
-.ytmls-share-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; padding: 0 22px; }
-.ytmls-share-lines { overflow-y: auto; padding: 4px 4px 12px 0; overscroll-behavior: contain; }
-.ytmls-share-line {
-  display: block; width: 100%; margin: 2px 0; padding: 9px 12px 9px 38px; position: relative; border: 0; border-radius: 10px;
-  background: transparent; color: rgb(255 255 255 / .82); font: 600 14px/1.45 inherit; font-family: inherit; text-align: left; cursor: pointer;
-}
-.ytmls-share-line::before {
-  content: ""; position: absolute; left: 11px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .4);
-}
-.ytmls-share-line:hover { background: rgb(255 255 255 / .06); }
-.ytmls-share-line[aria-selected="true"] { background: rgb(250 45 72 / .16); color: #fff; }
-.ytmls-share-line[aria-selected="true"]::before { box-shadow: none; background: #fa2d48 url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m2.8 6.2 2.2 2.1 4.3-4.6'/></svg>") center / 11px no-repeat; }
-.ytmls-share-preview { display: grid; place-items: center; min-height: 0; padding-bottom: 12px; }
-.ytmls-share-preview canvas { max-width: 100%; max-height: 100%; aspect-ratio: 1080 / 1350; height: min(520px, calc(100vh - 220px)); width: auto; border-radius: 16px; box-shadow: 0 16px 40px rgb(0 0 0 / .45); }
-.ytmls-share-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 22px 18px; border-top: 1px solid rgb(255 255 255 / .08); }
-.ytmls-share-status { flex: 1; font-size: 12.5px; color: rgb(255 255 255 / .7); }
-.ytmls-share-actions button { padding: 9px 18px; border: 0; border-radius: 999px; background: rgb(255 255 255 / .12); color: #fff; font: 650 13px/1.3 inherit; font-family: inherit; cursor: pointer; }
-.ytmls-share-actions .ytmls-share-copy { background: #fa2d48; }
-.ytmls-share-actions button:hover { filter: brightness(1.1); }
-@media (max-width: 720px) { .ytmls-share-body { grid-template-columns: 1fr; } .ytmls-share-preview { display: none; } }
-@media (prefers-reduced-motion: reduce) { #ytmls-share, .ytmls-share-sheet { transition: none; } }
 
 /* ---------- その他メニュー：使いやすさの調整（2026-12） ---------- */
 /* The timing button's menu-only name and value stay hidden in the player bar. */

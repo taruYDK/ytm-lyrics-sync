@@ -364,10 +364,8 @@ function readingTokensToRomaji(tokens) {
   let trackTimingButtonLabelEl = null;
   let trackTimingPopoverEl = null;
   let trackTimingPointsEl = null;
-  let trackTimingAddPointEl = null;
   let trackTimingPointsSignature = '';
   let trackTimingTitleEl = null;
-  let trackTimingTotalEl = null;
   let lyricsHealthEl = null;
   let resyncButtonEl = null;
   let lyricsToolsEl = null;
@@ -375,7 +373,6 @@ function readingTokensToRomaji(tokens) {
   let manualSearchButtonEl = null;
   let editLyricsButtonEl = null;
   let localLyricsButtonEl = null;
-  let exportLyricsButtonEl = null;
   let candidateSaveBusy = false;
   let candidatePointerDown = false; // a press inside the candidate list is in progress
   let candidateRefreshPending = false;
@@ -432,7 +429,6 @@ function readingTokensToRomaji(tokens) {
       .filter((key) => STATE.providerEnabled[key] !== false)
       .join(">");
   }
-  let authorShortcutController = null;
 
   // Write to the page only when the value differs. Code run by the 300ms tick used to write the
   // same text, titles and attributes each time; every write (even an equal one) makes the browser
@@ -1698,10 +1694,6 @@ function perfProbeFramesText() {
   }
   function updateLyricsToolsUi() {
     if (typeof ensureReadingEditButton === 'function') ensureReadingEditButton();
-    if (exportLyricsButtonEl) {
-      setIfChanged(exportLyricsButtonEl, 'disabled', !STATE.hasSync || !STATE.lines.length || STATE.contextInvalidated);
-      setAttrIfChanged(exportLyricsButtonEl, 'aria-description', exportLyricsButtonEl.disabled ? '同期歌詞が表示されると保存できます' : '表示中の歌詞を書き出す');
-    }
     if (candidateButtonEl) {
       const count = STATE.lyricCandidates.length;
       // The count is a small badge; rebuilt only when it changes.
@@ -1732,7 +1724,7 @@ function perfProbeFramesText() {
       const videoId = String((info && info.videoId) || getAuthoritativeVideoId() || "");
       const ready = Boolean(videoId && STATE.lastTrackKey);
       setIfChanged(localLyricsButtonEl, 'disabled', !ready);
-      setAttrIfChanged(localLyricsButtonEl, 'aria-description', ready ? "LRCの追加・読み込み・同期歌詞作成" : "曲の読み込みが完了すると使用できます");
+      setAttrIfChanged(localLyricsButtonEl, 'aria-description', ready ? "LRCの追加・読み込み" : "曲の読み込みが完了すると使用できます");
     }
     if (lyricsToolsEl) setIfChanged(lyricsToolsEl, 'hidden', !STATE.enabled);
     updateDiagnosticsSummary();
@@ -1740,8 +1732,6 @@ function perfProbeFramesText() {
   }
 
   function closeLyricsToolsPane() {
-    authorShortcutController?.abort();
-    authorShortcutController = null;
     if (!lyricsToolsPaneEl) return;
     lyricsToolsPaneEl.hidden = true;
     lyricsToolsPaneEl.replaceChildren();
@@ -2179,74 +2169,6 @@ function perfProbeFramesText() {
 
 
 
-  // Solve playback + correction(playback) = lyric time on each linear segment.
-  // Unlike iterative subtraction this also handles very steep correction changes.
-
-
-
-
-  function renderLrcExportPane() {
-    if (!lyricsToolsPaneEl || !STATE.hasSync || !STATE.lines.length) return;
-    if (!lyricsToolsPaneEl.hidden && lyricsToolsPaneMode === "export") { closeLyricsToolsPane(); return; }
-    closeLyricsToolsPane();
-    lyricsToolsPaneMode = "export";
-    lyricsToolsPaneEl.hidden = false;
-    const content = document.createElement("div");
-    content.className = "ytmls-export-content";
-    const heading = document.createElement("div");
-    heading.className = "ytmls-tools-heading";
-    heading.textContent = "現在の歌詞をLRCで保存";
-    const note = document.createElement("p");
-    note.textContent = "保存済みの編集・行削除を反映し、行同期LRCとして出力します。補正を反映したLRCを再登録する場合、曲の補正を0に戻してください。";
-    const label = document.createElement("label");
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    label.append(checkbox, " 曲ごとのタイミング補正を反映する");
-    const download = document.createElement("button");
-    download.className = "ytmls-tools-primary";
-    download.textContent = "LRCをダウンロード";
-    const message = document.createElement("div");
-    message.setAttribute("role", "status");
-    download.addEventListener("click", () => {
-      try {
-        const videoId = getAuthoritativeVideoId();
-        if (!STATE.hasSync || !videoId || videoId !== STATE.displayedVideoId) throw new Error("曲の歌詞が読み込まれるまでお待ちください。");
-        const info = STATE.activeSearchInfo || STATE.activeBaseInfo || {};
-        const lrc = buildExportLrc(STATE.lines, info, getTrackTimingPoints(videoId), getAuthoritativeDuration(getVideoElement()), checkbox.checked);
-        const blob = new Blob([lrc], { type: "text/plain;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = (String(info.title || videoId).replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").replace(/[. ]+$/g, "").slice(0, 100) || "lyrics") + ".lrc";
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
-        message.textContent = "LRCを書き出しました。公開・共有する場合は歌詞の権利にご注意ください。";
-      } catch (error) { message.textContent = error.message; }
-    });
-    const close = document.createElement("button");
-    close.textContent = "閉じる";
-    close.className = "ytmls-tools-close";
-    close.addEventListener("click", closeLyricsToolsPane);
-    content.append(heading, note, label, download, message, close);
-    lyricsToolsPaneEl.appendChild(content);
-  }
-
-  function roundLrcSeconds(seconds) {
-    return Math.max(0, Math.round((Number(seconds) || 0) * 100)) / 100;
-  }
-
-  function plainLyricsRows(value) {
-    return String(value || "")
-      .replace(/^\uFEFF/, "")
-      .split(/\r?\n/)
-      .map((line) => line
-        .replace(/^\s*(?:\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]\s*)+/, "")
-        .trim())
-      .filter((line) => line && !/^\[(?:ar|al|ti|by|offset|re|ve):/i.test(line));
-  }
-
   function applyLocalLyricsNow(info, result) {
     if (!info || !result || !STATE.lastTrackKey) return false;
     // 保存の完了待ち中に別曲へ移った場合、その曲の検索世代や候補を変更しない。
@@ -2259,212 +2181,6 @@ function perfProbeFramesText() {
     const applied = applyLyricsResult(result, info, STATE.lastTrackKey, generation);
     if (applied) STATE.isSearching = false;
     return applied;
-  }
-
-  function renderSyncLyricsAuthoring(info, rows) {
-    if (!lyricsToolsPaneEl || !info || !info.videoId || !rows.length) return;
-    const videoId = String(info.videoId);
-    lyricsToolsPaneMode = "sync-author";
-    lyricsToolsPaneEl.replaceChildren();
-    lyricsToolsPaneEl.hidden = false;
-
-    const heading = document.createElement("div");
-    heading.className = "ytmls-tools-heading";
-    heading.textContent = "♪ 同期歌詞作成モード";
-
-    const note = document.createElement("div");
-    note.className = "ytmls-edit-note";
-    note.textContent = "曲を再生し、表示中の行を歌い始めた瞬間に「この行を記録して次へ」を押してください。補正前の再生時刻を記録します。";
-
-    const progress = document.createElement("div");
-    progress.className = "ytmls-sync-progress";
-    const progressBar = document.createElement("progress");
-    progressBar.className = "ytmls-author-progress";
-    progressBar.max = rows.length;
-    progressBar.setAttribute("aria-label", "同期歌詞の記録進捗");
-    note.textContent += " Space：記録して次へ ／ Ctrl+Z：1行戻す（文字入力中は通常の入力操作を優先します）。";
-
-    const currentLine = document.createElement("div");
-    currentLine.className = "ytmls-sync-current-line";
-
-    const timeline = document.createElement("div");
-    timeline.className = "ytmls-sync-timeline";
-
-    const message = document.createElement("div");
-    message.className = "ytmls-local-message";
-    message.setAttribute("role", "status");
-
-    const actions = document.createElement("div");
-    actions.className = "ytmls-edit-actions";
-
-    const record = document.createElement("button");
-    record.type = "button";
-    record.className = "ytmls-tools-primary";
-    record.textContent = "この行を記録して次へ";
-
-    const undo = document.createElement("button");
-    undo.type = "button";
-    undo.className = "ytmls-tools-secondary";
-    undo.textContent = "1行戻す";
-
-    const seekStart = document.createElement("button");
-    seekStart.type = "button";
-    seekStart.className = "ytmls-tools-secondary";
-    seekStart.textContent = "曲の先頭へ";
-
-    const restart = document.createElement("button");
-    restart.type = "button";
-    restart.className = "ytmls-tools-secondary";
-    restart.textContent = "記録をやり直す";
-
-    const save = document.createElement("button");
-    save.type = "button";
-    save.className = "ytmls-tools-primary";
-    save.textContent = "同期歌詞を保存";
-
-    const times = new Array(rows.length).fill(null);
-    let nextIndex = 0;
-
-    const cancel = document.createElement("button");
-    cancel.type = "button";
-    cancel.className = "ytmls-tools-secondary";
-    cancel.textContent = "入力画面に戻る";
-    cancel.addEventListener("click", () => {
-      const draftText = rows.map((text, index) =>
-        Number.isFinite(times[index]) ? `${formatLrcTimestamp(times[index])}${text}` : text
-      ).join("\n");
-      STATE.localLyricsDrafts[videoId] = draftText;
-      renderLocalLyricsPane({ draftText });
-    });
-
-    const renderAuthorState = () => {
-      const completed = nextIndex >= rows.length;
-      progress.textContent = `${Math.min(nextIndex, rows.length)} / ${rows.length} 行を記録済み`;
-      progressBar.value = Math.min(nextIndex, rows.length);
-      currentLine.dataset.index = String(Math.min(nextIndex, rows.length - 1));
-      currentLine.textContent = completed ? "すべての行を記録しました。内容を保存できます。" : rows[nextIndex];
-      // 行DOMは初回だけ作成し、記録・取り消し時は表示値だけ更新する。
-      if (!timeline.children.length) rows.forEach((text, index) => {
-        const row = document.createElement("div");
-        row.className = "ytmls-sync-timeline-row";
-        if (index === nextIndex && !completed) row.dataset.current = "true";
-        const time = document.createElement("span");
-        time.className = "ytmls-sync-recorded-time";
-        time.textContent = Number.isFinite(times[index]) ? formatLrcTimestamp(times[index]) : "[--:--.--]";
-        const lyric = document.createElement("span");
-        lyric.textContent = text;
-        row.append(time, lyric);
-        timeline.appendChild(row);
-      });
-      Array.from(timeline.children).forEach((row, index) => {
-        const active = index === nextIndex && !completed;
-        if (active) row.dataset.current = "true";
-        else delete row.dataset.current;
-        const label = Number.isFinite(times[index]) ? formatLrcTimestamp(times[index]) : "[--:--.--]";
-        if (row.firstChild.textContent !== label) row.firstChild.textContent = label;
-      });
-      record.disabled = completed;
-      undo.disabled = nextIndex === 0;
-      save.disabled = !completed;
-    };
-
-    record.addEventListener("click", () => {
-      const currentVideoId = String(getAuthoritativeVideoId() || "");
-      if (!currentVideoId || currentVideoId !== videoId) {
-        // Keep the button usable: recording resumes once the original track plays again.
-        message.textContent = "別の曲が再生されているため記録できません。元の曲に戻してから記録してください。";
-        message.dataset.error = "true";
-        return;
-      }
-      const currentTime = getAuthoritativePlaybackTime(getVideoElement());
-      if (!Number.isFinite(currentTime)) {
-        message.textContent = "現在の再生時刻を取得できませんでした。";
-        message.dataset.error = "true";
-        return;
-      }
-      const roundedTime = roundLrcSeconds(currentTime);
-      if (nextIndex > 0 && roundedTime <= times[nextIndex - 1]) {
-        message.textContent = "前の行より前、または同じ時刻です。再生位置を進めてから記録してください。";
-        message.dataset.error = "true";
-        return;
-      }
-      times[nextIndex] = roundedTime;
-      nextIndex += 1;
-      message.textContent = nextIndex >= rows.length ? "全行を記録しました。「同期歌詞を保存」で確定してください。" : "";
-      delete message.dataset.error;
-      renderAuthorState();
-    });
-
-    undo.addEventListener("click", () => {
-      if (nextIndex <= 0) return;
-      nextIndex -= 1;
-      times[nextIndex] = null;
-      message.textContent = `${nextIndex + 1}行目を記録し直せます。`;
-      delete message.dataset.error;
-      renderAuthorState();
-    });
-
-    seekStart.addEventListener("click", () => {
-      requestPlayerSeek(videoId, 0);
-      message.textContent = "曲の先頭へ移動しました。再生して記録を始めてください。";
-      delete message.dataset.error;
-    });
-
-    restart.addEventListener("click", () => {
-      times.fill(null);
-      nextIndex = 0;
-      message.textContent = "記録を最初からやり直します。";
-      delete message.dataset.error;
-      renderAuthorState();
-    });
-
-    save.addEventListener("click", async () => {
-      if (times.some((time) => !Number.isFinite(time))) return;
-      if (String(getAuthoritativeVideoId() || "") !== videoId) {
-        message.textContent = "曲が切り替わっているため保存できません。";
-        message.dataset.error = "true";
-        return;
-      }
-      const lrc = rows.map((text, index) => `${formatLrcTimestamp(times[index])}${text}`).join("\n");
-      save.disabled = true;
-      const stored = await saveLocalLyricsEntry(videoId, lrc, info);
-      if (!stored.ok) {
-        message.textContent = stored.message;
-        message.dataset.error = "true";
-        save.disabled = false;
-        return;
-      }
-      delete STATE.localLyricsDrafts[videoId];
-      if (applyLocalLyricsNow(info, stored.result) && save.isConnected) closeLyricsToolsPane();
-    });
-
-    actions.append(record, undo, seekStart, restart, save, cancel);
-    lyricsToolsPaneEl.append(heading, note, progress, progressBar, currentLine, timeline, message, actions);
-    // One active handler only; never intercept typing or another track's controls.
-    if (authorShortcutController) authorShortcutController.abort();
-    authorShortcutController = new AbortController();
-    document.addEventListener("keydown", event => {
-      if (!record.isConnected || lyricsToolsPaneEl.hidden || !isLyricsPanelActive() || !STATE.enabled ||
-          String(getAuthoritativeVideoId() || "") !== videoId || event.isComposing ||
-          event.target.closest?.('input, textarea, select, [contenteditable="true"], [role="textbox"]')) return;
-      if (authorShortcutTargetsControl(event.target, record)) return;
-      const space = event.code === "Space" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
-      const back = event.key.toLowerCase() === "z" && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
-      if (!space && !back) return;
-      if ((space ? record : undo).disabled) {
-        // After every line is recorded, Space must not scroll the page or toggle playback.
-        if (space) { event.preventDefault(); event.stopImmediatePropagation(); }
-        return;
-      }
-      event.preventDefault(); event.stopImmediatePropagation();
-      if (!event.repeat) (space ? record : undo).click();
-    }, { capture: true, signal: authorShortcutController.signal });
-    renderAuthorState();
-  }
-
-  function authorShortcutTargetsControl(target, record) {
-    const control = target?.closest?.('button, a, [role="button"]');
-    return Boolean(control && control !== record && lyricsToolsPaneEl?.contains(control));
   }
 
   function renderLocalLyricsPane(options = {}) {
@@ -2563,21 +2279,6 @@ function perfProbeFramesText() {
       if (applyLocalLyricsNow(info, stored.result) && save.isConnected) closeLyricsToolsPane();
     });
 
-    const createSync = document.createElement("button");
-    createSync.type = "button";
-    createSync.className = "ytmls-tools-secondary ytmls-sync-create-button";
-    createSync.textContent = "♪ 同期歌詞作成モード";
-    createSync.addEventListener("click", () => {
-      const rows = plainLyricsRows(textarea.value);
-      if (!rows.length) {
-        message.textContent = "同期を付ける歌詞を1行ずつ入力してください。";
-        message.dataset.error = "true";
-        return;
-      }
-      STATE.localLyricsDrafts[videoId] = textarea.value;
-      renderSyncLyricsAuthoring(info, rows);
-    });
-
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "ytmls-tools-secondary";
@@ -2605,7 +2306,7 @@ function perfProbeFramesText() {
     close.textContent = "閉じる";
     close.addEventListener("click", closeLyricsToolsPane);
 
-    actions.append(save, createSync, remove, close);
+    actions.append(save, remove, close);
     lyricsToolsPaneEl.append(heading, note, textarea, fileRow, message, actions);
     requestAnimationFrame(() => textarea.focus());
   }
@@ -2947,12 +2648,6 @@ function perfProbeFramesText() {
     localLyricsButtonEl.setAttribute("aria-pressed", "false");
     localLyricsButtonEl.addEventListener("click", renderLocalLyricsPane);
 
-    exportLyricsButtonEl = document.createElement("button");
-    exportLyricsButtonEl.type = "button";
-    exportLyricsButtonEl.className = "ytmls-tool-button";
-    exportLyricsButtonEl.textContent = "LRCファイルで保存";
-    exportLyricsButtonEl.dataset.icon = "download";
-    exportLyricsButtonEl.addEventListener("click", renderLrcExportPane);
     const more = document.createElement("details");
     more.id = "ytmls-more";
     const moreToggle = document.createElement("summary");
@@ -2989,24 +2684,14 @@ function perfProbeFramesText() {
     const playbackGroup = menuGroup('再生・同期', 'ytmls-playback-menu');
     const lyricsGroup = menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu');
     lyricsGroup.append(manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl);
-    const storageGroup = menuGroup('共有・保存', 'ytmls-storage-menu');
-    const shareLyricsButtonEl = document.createElement("button");
-    shareLyricsButtonEl.type = "button";
-    shareLyricsButtonEl.className = "ytmls-tool-button";
-    shareLyricsButtonEl.id = "ytmls-share-lyrics";
-    shareLyricsButtonEl.dataset.icon = "share";
-    shareLyricsButtonEl.textContent = "歌詞を共有";
-    shareLyricsButtonEl.setAttribute('aria-description', "選んだ行を、ジャケットの色のカード画像にしてコピー・保存");
-    shareLyricsButtonEl.addEventListener("click", () => { closeMoreMenu(more); openShareCard(); });
-    storageGroup.append(shareLyricsButtonEl, exportLyricsButtonEl);
     // The menu draws the glass and its rim; the body inside scrolls (so the rim never scrolls away).
     const menuBody = document.createElement("div");
     menuBody.className = "ytmls-more-body";
-    menuBody.append(displayGroup, playbackGroup, lyricsGroup, storageGroup);
+    menuBody.append(displayGroup, playbackGroup, lyricsGroup);
     menu.append(menuBody);
     more.append(moreToggle, menu);
     lyricsToolsEl.append(candidateButtonEl, more);
-    for (const button of [candidateButtonEl, manualSearchButtonEl, editLyricsButtonEl, localLyricsButtonEl, exportLyricsButtonEl]) {
+    for (const button of [candidateButtonEl, manualSearchButtonEl, editLyricsButtonEl, localLyricsButtonEl]) {
       button.addEventListener("click", () => { closeMoreMenu(more); });
     }
     document.addEventListener("click", event => {
@@ -3603,43 +3288,11 @@ function perfProbeFramesText() {
     saveCurrentTrackTimingPoints(points, renderPoints, persist);
   }
 
-  function addCurrentTrackTimingPoint() {
-    const videoId = getTrackOffsetVideoId(false);
-    const media = getVideoElement();
-    const currentTime = getAuthoritativePlaybackTime(media);
-    const duration = getAuthoritativeDuration(media);
-    if (!videoId || !Number.isFinite(currentTime) || !Number.isFinite(duration) || duration <= 0) return;
-    const position = Math.max(0, Math.min(0.999999, currentTime / duration));
-    const points = getTrackTimingPoints(videoId);
-    const duplicate = points.find((point) => Math.abs(point.position - position) <= Math.max(0.0005, 0.5 / duration));
-    if (!duplicate) {
-      points.push({ position, offsetMs: clampTrackOffsetMs(effectiveTimingOffsetMs(currentTime, duration)) });
-      saveCurrentTrackTimingPoints(points);
-    }
-  }
-
   function removeCurrentTrackTimingPoint(position) {
     const target = Number(position);
     if (!Number.isFinite(target) || target <= 0) return;
     const points = getTrackTimingPoints(getTrackOffsetVideoId(false)).filter((point) => Math.abs(point.position - target) > 0.000001);
     saveCurrentTrackTimingPoints(points);
-  }
-
-  async function nudgeCurrentTrackTiming(deltaMs) {
-    if (!STATE.enabled || !STATE.trackTimingOffsetsLoaded) return;
-    const id = getAuthoritativeVideoId();
-    if (!id || id !== STATE.displayedVideoId || !STATE.hasSync) return;
-    try {
-      // Increment the latest persisted value in the shared service-worker queue.
-      // onChanged applies the committed data, including updates from other tabs.
-      await sendUserDataMutation({ action: "nudgeTiming", videoId: id, deltaMs,
-        title: STATE.stablePlayerTitle || STATE.lastDisplayedTitle || "",
-        artist: STATE.stablePlayerArtist || STATE.lastDisplayedArtist || "" });
-    } catch (error) { reportSaveError(error); }
-  }
-
-  function resetCurrentTrackTimingPoints() {
-    saveCurrentTrackTimingPoints([{ position: 0, offsetMs: 0 }]);
   }
 
   function formatTrackPosition(position, duration) {
@@ -3710,7 +3363,8 @@ function perfProbeFramesText() {
           <button type="button" data-reset-point="1">0</button>
           <button type="button" data-delta="100">＋0.1</button><button type="button" data-delta="500">＋0.5</button>
         </div>`;
-      group.querySelector('.ytmls-track-offset-point-label').textContent = formatTrackPosition(point.position, duration);
+      // One correction for the whole song (adding points along it was removed); points saved before still show where they start.
+      group.querySelector('.ytmls-track-offset-point-label').textContent = points.length === 1 ? 'この曲全体' : formatTrackPosition(point.position, duration);
       group.querySelector('.ytmls-track-offset-value').textContent = formatOffsetMs(point.offsetMs);
       const range = group.querySelector('.ytmls-track-offset-range');
       range.value = String(point.offsetMs);
@@ -3820,15 +3474,6 @@ function perfProbeFramesText() {
     const points = getTrackTimingPoints(videoId);
     const enabled = Boolean(STATE.enabled && videoId && STATE.trackTimingOffsetsLoaded);
     setPropIfChanged(trackTimingButtonEl, 'disabled', !enabled);
-    if (trackTimingPopoverEl) {
-      trackTimingPopoverEl.querySelectorAll('[data-nudge]').forEach(button => {
-        const delta = Number(button.dataset.nudge);
-        const atLimit = points.some(point => delta > 0 ? point.offsetMs >= TRACK_TIMING_OFFSET_LIMIT_MS : point.offsetMs <= -TRACK_TIMING_OFFSET_LIMIT_MS);
-        setPropIfChanged(button, 'disabled', !enabled || !STATE.hasSync || videoId !== STATE.displayedVideoId || atLimit);
-        setTextIfChanged(button, delta > 0 ? (atLimit ? '早く：上限です' : '全体を0.1秒早く') : (atLimit ? '遅く：上限です' : '全体を0.1秒遅く'));
-        setAttrIfChanged(button, 'aria-description', atLimit ? '補正の上限（±20秒）に達しています。反対方向には調整できます。' : 'この曲全体の歌詞タイミングを調整して保存');
-      });
-    }
     setPropIfChanged(trackTimingButtonEl, 'hidden', !STATE.enabled);
     setAttrIfChanged(trackTimingButtonEl, 'aria-disabled', enabled ? 'false' : 'true');
     const currentMs = effectiveTimingOffsetMs();
@@ -3840,29 +3485,11 @@ function perfProbeFramesText() {
     if (menuValue) setTextIfChanged(menuValue, offsetSummary);
     const health = lyricsHealthState();
     setAttrIfChanged(trackTimingButtonEl, 'aria-description', enabled
-      ? `歌詞状態: ${health.label}\n現在位置の補正: ${offsetSummary}（途中の補正ポイント ${customPointCount}個）`
+      ? `歌詞状態: ${health.label}\n現在位置の補正: ${offsetSummary}${customPointCount ? `（途中の補正ポイント ${customPointCount}個）` : ''}`
       : `歌詞状態: ${health.label}\n曲を検出すると歌詞タイミングを調整できます`);
 
     setTextIfChanged(trackTimingTitleEl, String(STATE.stablePlayerTitle || STATE.lastDisplayedTitle || '現在の曲'));
-    if (trackTimingAddPointEl) {
-      const media = getVideoElement();
-      const time = getAuthoritativePlaybackTime(media);
-      const duration = getAuthoritativeDuration(media);
-      setPropIfChanged(trackTimingAddPointEl, 'disabled', !enabled || !Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0);
-    }
     if (renderPoints && trackTimingPopoverOpen()) renderTrackTimingPoints();
-    if (trackTimingTotalEl) {
-      setTextIfChanged(trackTimingTotalEl, customPointCount ? `今の位置の補正: ${formatOffsetMs(currentMs)}（途中のポイント ${customPointCount}個）` : '');
-      setPropIfChanged(trackTimingTotalEl, 'hidden', !customPointCount);
-    }
-    if (typeof trackTimingPopoverEl?.querySelector === 'function') {
-      // Only what applies now: shifting the whole song is for when there are points along it (with
-      // one, its own buttons do the same), and 削除 only when there is something to delete.
-      const nudge = trackTimingPopoverEl.querySelector('.ytmls-track-nudge');
-      if (nudge) setPropIfChanged(nudge, 'hidden', !customPointCount);
-      const reset = trackTimingPopoverEl.querySelector('[data-reset]');
-      if (reset) setPropIfChanged(reset, 'hidden', !customPointCount && !points.some(point => point.offsetMs));
-    }
     if (renderPoints) positionTrackTimingPopover();
   }
 
@@ -3990,25 +3617,12 @@ function perfProbeFramesText() {
         <button type="button" class="ytmls-track-offset-close" aria-label="閉じる">×</button>
       </div>
       <div class="ytmls-track-offset-help">歌詞が早いときは「遅く」、遅いときは「早く」。この曲だけに自動で保存されます。</div>
-      <div class="ytmls-track-offset-points"></div>
-      <div class="ytmls-track-offset-quick ytmls-track-nudge">
-        <button type="button" data-nudge="-100">全体を0.1秒遅く</button>
-        <button type="button" data-nudge="100">全体を0.1秒早く</button>
-      </div>
-      <button type="button" class="ytmls-track-offset-add">＋ 今の位置から別の補正にする</button>
-      <div class="ytmls-track-offset-help ytmls-track-offset-intro">曲の途中からずれるときは、その場所まで再生してから押します。</div>
-      <button type="button" class="ytmls-track-offset-reset-all" data-reset="1">すべての補正を削除</button>
-      <div class="ytmls-track-offset-total"></div>`;
+      <div class="ytmls-track-offset-points"></div>`;
     document.body.appendChild(pop);
     trackTimingPopoverEl = pop;
     trackTimingPointsEl = pop.querySelector('.ytmls-track-offset-points');
-    trackTimingAddPointEl = pop.querySelector('.ytmls-track-offset-add');
     trackTimingTitleEl = pop.querySelector('.ytmls-track-offset-track');
-    trackTimingTotalEl = pop.querySelector('.ytmls-track-offset-total');
 
-    pop.querySelectorAll('[data-nudge]').forEach(button => {
-      button.addEventListener('click', () => nudgeCurrentTrackTiming(Number(button.dataset.nudge)));
-    });
     pop.addEventListener('keydown', event => {
       if (event.key !== 'Escape') return;
       event.preventDefault(); event.stopPropagation();
@@ -4016,14 +3630,6 @@ function perfProbeFramesText() {
     });
     pop.addEventListener('click', (event) => event.stopPropagation());
     pop.querySelector('.ytmls-track-offset-close').addEventListener('click', dismissTrackTimingPopover);
-    trackTimingAddPointEl.addEventListener('click', addCurrentTrackTimingPoint);
-    const resetButton = pop.querySelector('[data-reset]');
-    if (resetButton) {
-      resetButton.addEventListener('click', () => {
-        const confirmed = window.confirm('この曲の補正ポイントと補正値をすべて削除します。\n本当に削除しますか？');
-        if (confirmed) resetCurrentTrackTimingPoints();
-      });
-    }
     renderTrackTimingPoints();
 
     document.addEventListener('click', (event) => {
@@ -8634,8 +8240,7 @@ function showTrackDisplay() {
  }
 
  const prefs=editingPrefs();
- p.status.textContent='変更すると、この曲だけに自動保存されます。共通設定がOFFの読み仮名は表示されません。';
- const size=practiceField(p.body,'文字サイズ（10〜100px）','number',prefs.fontSize);size.min='10';size.max='100';
+ p.status.textContent='変更すると、この曲だけに自動保存されます。文字サイズは「その他」の小・中・大で変えられます。共通設定がOFFの読み仮名は表示されません。';
  const ja=practiceField(p.body,'日本語ふりがな','checkbox',prefs.readingJapanese),en=practiceField(p.body,'英語カタカナ読み','checkbox',prefs.readingEnglish);
  const ro=practiceField(p.body,'ローマ字を表示','checkbox',prefs.showRomaji);
  const metadata={title:STATE.lastDisplayedTitle||'',artist:STATE.lastDisplayedArtist||''};let revision=0;
@@ -8649,11 +8254,6 @@ function showTrackDisplay() {
    return savePracticeEntry(p.id,{...entry,...metadata,settings:{...entry.settings,[key]:value}});
   }).then(()=>report(version,'自動保存しました'),e=>report(version,'保存できませんでした：'+e.message));
  };
- size.addEventListener('change',()=>{
-  const fontSize=Number(size.value);
-  if(!size.value||!Number.isFinite(fontSize)||fontSize<10||fontSize>100){p.status.textContent='文字サイズは10〜100です';return;}
-  save('fontSize',fontSize);
- });
  for(const [field,key] of [[ja,'readingJapanese'],[en,'readingEnglish'],[ro,'showRomaji']]){
   field.addEventListener('change',()=>save(key,field.checked));
  }
@@ -8662,7 +8262,7 @@ function showTrackDisplay() {
   const version=++revision;p.status.textContent='保存中…';
   void queuePracticeSettingsSave(()=>{const entry={...practiceEntry(p.id),...metadata};delete entry.settings;return savePracticeEntry(p.id,entry);}).then(()=>{
    if(version!==revision||!p.body.isConnected||!practiceCurrent(p.id,p.lines))return;
-   const restored=editingPrefs();size.value=String(restored.fontSize);ja.checked=restored.readingJapanese;en.checked=restored.readingEnglish;ro.checked=Boolean(restored.showRomaji);report(version,'共通の表示設定に戻しました');
+   const restored=editingPrefs();ja.checked=restored.readingJapanese;en.checked=restored.readingEnglish;ro.checked=Boolean(restored.showRomaji);report(version,'共通の表示設定に戻しました');
   },e=>report(version,'保存できませんでした：'+e.message));
  });
 }
@@ -9551,213 +9151,6 @@ globalThis.ytmlsLyricAt = (seconds, duration) => {
  if (over) return last ? '' : '♪';
  return editableLineText(line).replace(/\s+/g, ' ').trim() || '♪';
 };
-
-// Feature: share-card.js
-// ---------- Lyrics share card (like Apple Music's lyrics sharing) ----------
-// Pick up to four lines; they are drawn on a card in the cover's colours with the song's artwork,
-// title and artist, to copy as an image or save as a PNG. Everything is drawn here, in the page.
-const SHARE_CARD_WIDTH = 1080, SHARE_CARD_HEIGHT = 1350, SHARE_MAX_LINES = 4;
-const SHARE_FONT = '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Segoe UI", Roboto, sans-serif';
-let shareCardEl = null;
-
-function shareArtworkUrl() {
- const img = document.querySelector('ytmusic-player-bar img.image, ytmusic-player-bar .thumbnail-image-wrapper img, ytmusic-player #song-image img');
- const url = img?.currentSrc || img?.src || '';
- if (!/^https:\/\/[^/]*(ytimg\.com|googleusercontent\.com|ggpht\.com)\//.test(url)) return '';
- return url.replace(/=w\d+-h\d+(-[^/?#]*)?$/, '=w720-h720-l90-rj').replace(/\/(?:default|mqdefault|sddefault)\.jpg/, '/hqdefault.jpg');
-}
-
-// The cover, readable for drawing if the image server allows it (else null: the card uses the
-// colours Music Glass took from it, or a plain dark gradient).
-function loadShareArtwork(url) {
- return new Promise(resolve => {
-  if (!url) { resolve(null); return; }
-  const image = new Image();
-  image.crossOrigin = 'anonymous';
-  image.onload = () => resolve(image);
-  image.onerror = () => resolve(null);
-  image.src = url;
- });
-}
-
-function shareWrap(ctx, text, maxWidth) {
- const rows = [];
- for (const paragraph of String(text).split('\n')) {
-  let row = '';
-  for (const char of paragraph) {
-   const next = row + char;
-   if (ctx.measureText(next).width <= maxWidth || !row) { row = next; continue; }
-   // Latin words break at the last space; Japanese breaks anywhere.
-   const space = row.lastIndexOf(' ');
-   if (space > 0 && /[A-Za-z0-9]/.test(char)) { rows.push(row.slice(0, space)); row = row.slice(space + 1) + char; }
-   else { rows.push(row); row = char.trim() ? char : ''; }
-  }
-  if (row) rows.push(row);
- }
- return rows;
-}
-
-function auroraColors() {
- const style = getComputedStyle(document.documentElement);
- return ['--mg-aurora-1', '--mg-aurora-2', '--mg-aurora-3'].map(key => style.getPropertyValue(key).trim()).filter(Boolean).map(value => `rgb(${value})`);
-}
-
-function drawShareCard(canvas, {lines, title, artist, artwork}) {
- const W = SHARE_CARD_WIDTH, H = SHARE_CARD_HEIGHT;
- canvas.width = W; canvas.height = H;
- const ctx = canvas.getContext('2d');
- // Background: the cover blown up, blurred and deepened; without it, its colours as a gradient.
- const colors = auroraColors();
- const base = ctx.createLinearGradient(0, 0, W, H);
- base.addColorStop(0, colors[0] || '#5a2a48');
- base.addColorStop(.55, colors[1] || '#2b2440');
- base.addColorStop(1, colors[2] || '#161520');
- ctx.fillStyle = base; ctx.fillRect(0, 0, W, H);
- if (artwork) {
-  const side = Math.min(artwork.naturalWidth, artwork.naturalHeight);
-  ctx.save();
-  ctx.filter = 'blur(70px) saturate(1.6) brightness(.72)';
-  ctx.drawImage(artwork, (artwork.naturalWidth - side) / 2, (artwork.naturalHeight - side) / 2, side, side, -260, -200, H + 300, H + 300);
-  ctx.restore();
- }
- const veil = ctx.createLinearGradient(0, 0, 0, H);
- veil.addColorStop(0, 'rgba(0,0,0,.12)'); veil.addColorStop(1, 'rgba(0,0,0,.42)');
- ctx.fillStyle = veil; ctx.fillRect(0, 0, W, H);
-
- const pad = 96;
- // Header: artwork with a soft shadow, then title and artist.
- const art = 168;
- ctx.save();
- ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 14;
- ctx.beginPath(); ctx.roundRect(pad, pad, art, art, 22); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fill();
- ctx.restore();
- if (artwork) {
-  const side = Math.min(artwork.naturalWidth, artwork.naturalHeight);
-  ctx.save(); ctx.beginPath(); ctx.roundRect(pad, pad, art, art, 22); ctx.clip();
-  ctx.drawImage(artwork, (artwork.naturalWidth - side) / 2, (artwork.naturalHeight - side) / 2, side, side, pad, pad, art, art);
-  ctx.restore();
- }
- const textX = pad + art + 36, textW = W - textX - pad;
- ctx.fillStyle = '#fff'; ctx.textBaseline = 'alphabetic';
- ctx.font = `700 44px ${SHARE_FONT}`;
- const titleRows = shareWrap(ctx, title || '', textW).slice(0, 2);
- let y = pad + 62;
- for (const row of titleRows) { ctx.fillText(row, textX, y); y += 54; }
- ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `500 34px ${SHARE_FONT}`;
- ctx.fillText(shareWrap(ctx, artist || '', textW)[0] || '', textX, y + 2);
-
- // The lines: large and heavy, fitted to the space between the header and the footer.
- const top = pad + art + 90, bottom = H - pad - 70, width = W - pad * 2;
- let size = 84, rows = [];
- for (; size >= 44; size -= 4) {
-  ctx.font = `800 ${size}px ${SHARE_FONT}`;
-  rows = lines.map(line => shareWrap(ctx, line, width));
-  const height = rows.reduce((sum, group) => sum + group.length * size * 1.22, 0) + (rows.length - 1) * size * .5;
-  if (height <= bottom - top) break;
- }
- const lineHeight = size * 1.22;
- const total = rows.reduce((sum, group) => sum + group.length * lineHeight, 0) + (rows.length - 1) * size * .5;
- y = top + Math.max(0, (bottom - top - total) / 2) + size;
- ctx.fillStyle = '#fff';
- ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 24;
- for (const group of rows) {
-  for (const row of group) { ctx.fillText(row, pad, y); y += lineHeight; }
-  y += size * .5;
- }
- ctx.shadowBlur = 0;
- // Footer.
- ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = `600 28px ${SHARE_FONT}`;
- ctx.fillText('YT Music 歌詞シンクロ', pad, H - pad);
-}
-
-function closeShareCard() {
- if (!shareCardEl) return;
- const el = shareCardEl;
- shareCardEl = null;
- el.classList.remove('is-open');
- setTimeout(() => el.remove(), 220);
-}
-
-async function openShareCard() {
- if (shareCardEl || !STATE.lines.length) return;
- const title = STATE.lastDisplayedTitle || '', artist = STATE.lastDisplayedArtist || '';
- const texts = STATE.lines.map(line => String(line.text || '').trim());
- const current = typeof liveLyricsIndex === 'function' ? liveLyricsIndex() : -1;
- const selected = new Set();
- // Start with the line being sung and the next one (or the first lines that have words).
- const first = current >= 0 && texts[current] ? current : texts.findIndex(Boolean);
- for (let i = first; i >= 0 && i < texts.length && selected.size < 2; i++) if (texts[i]) selected.add(i);
-
- const el = document.createElement('div');
- el.id = 'ytmls-share';
- el.setAttribute('role', 'dialog');
- el.setAttribute('aria-modal', 'true');
- el.setAttribute('aria-label', '歌詞を共有');
- el.innerHTML = `<div class="ytmls-share-sheet">
-  <div class="ytmls-share-head"><strong>歌詞を共有</strong><span class="ytmls-share-hint">行を選んでください（${SHARE_MAX_LINES}行まで）</span><button type="button" class="ytmls-share-close" aria-label="閉じる">×</button></div>
-  <div class="ytmls-share-body"><div class="ytmls-share-lines" role="listbox" aria-multiselectable="true"></div><div class="ytmls-share-preview"><canvas></canvas></div></div>
-  <div class="ytmls-share-actions"><span class="ytmls-share-status" role="status"></span><button type="button" class="ytmls-share-save">画像を保存</button><button type="button" class="ytmls-share-copy">画像をコピー</button></div>
- </div>`;
- document.body.append(el);
- shareCardEl = el;
- requestAnimationFrame(() => el.classList.add('is-open'));
- const canvas = el.querySelector('canvas');
- const status = el.querySelector('.ytmls-share-status');
- const list = el.querySelector('.ytmls-share-lines');
- const artwork = await loadShareArtwork(shareArtworkUrl());
- let exportable = true;
- const redraw = () => {
-  const lines = [...selected].sort((a, b) => a - b).map(i => texts[i]);
-  drawShareCard(canvas, {lines: lines.length ? lines : ['♪'], title, artist, artwork});
-  try { canvas.getContext('2d').getImageData(0, 0, 1, 1); exportable = true; } catch (_) { exportable = false; }
- };
- texts.forEach((text, index) => {
-  if (!text) return;
-  const row = document.createElement('button');
-  row.type = 'button';
-  row.className = 'ytmls-share-line';
-  row.setAttribute('role', 'option');
-  row.textContent = text;
-  const sync = () => row.setAttribute('aria-selected', String(selected.has(index)));
-  sync();
-  row.addEventListener('click', () => {
-   if (selected.has(index)) selected.delete(index);
-   else if (selected.size < SHARE_MAX_LINES) selected.add(index);
-   else { status.textContent = `${SHARE_MAX_LINES}行までです`; return; }
-   status.textContent = '';
-   sync(); redraw();
-  });
-  list.append(row);
-  if (index === first) requestAnimationFrame(() => { list.scrollTop = Math.max(0, row.offsetTop - 80); });
- });
- redraw();
- const blob = () => new Promise((resolve, reject) => {
-  if (!exportable) { reject(new Error('artwork')); return; }
-  canvas.toBlob(value => value ? resolve(value) : reject(new Error('blob')), 'image/png');
- });
- el.querySelector('.ytmls-share-copy').addEventListener('click', async () => {
-  try {
-   const image = await blob();
-   await navigator.clipboard.write([new ClipboardItem({'image/png': image})]);
-   status.textContent = 'コピーしました';
-  } catch (_) { status.textContent = 'コピーできませんでした。「画像を保存」を使ってください'; }
- });
- el.querySelector('.ytmls-share-save').addEventListener('click', async () => {
-  try {
-   const image = await blob();
-   const link = document.createElement('a');
-   link.href = URL.createObjectURL(image);
-   link.download = `${(title || 'lyrics').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 60)}.png`;
-   link.click();
-   setTimeout(() => URL.revokeObjectURL(link.href), 4000);
-   status.textContent = '保存しました';
-  } catch (_) { status.textContent = '保存できませんでした'; }
- });
- el.querySelector('.ytmls-share-close').addEventListener('click', closeShareCard);
- el.addEventListener('click', event => { if (event.target === el) closeShareCard(); });
- el.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeShareCard(); } });
- el.querySelector('.ytmls-share-close').focus();
-}
 
 // Feature: glass-segment.js
 let glassSegmentAttachCount = 0;

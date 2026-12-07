@@ -128,13 +128,10 @@ html.music-glass-hide-scrollbar #ytmls-more .ytmls-more-body { scrollbar-width: 
 #ytmls-more .ytmls-size-presets { margin: 2px 4px 6px !important; }
 #ytmls-more [data-icon="sliders"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h9M17 7h3M4 17h3M11 17h9'/%3E%3Ccircle cx='15' cy='7' r='2'/%3E%3Ccircle cx='9' cy='17' r='2'/%3E%3C/svg%3E"); }
 #ytmls-more [data-icon="expand"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5'/%3E%3C/svg%3E"); }
-#ytmls-more [data-icon="book"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5.5C5.6 4 9 4 12 6c3-2 6.4-2 9-.5V19c-2.6-1.5-6-1.5-9 .5-3-2-6.4-2-9-.5z'/%3E%3Cpath d='M12 6v13.5'/%3E%3C/svg%3E"); }
 #ytmls-more [data-icon="search"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.5 15.5 4.5 4.5'/%3E%3C/svg%3E"); }
 #ytmls-more [data-icon="plus"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 8v8M8 12h8'/%3E%3C/svg%3E"); }
 #ytmls-more [data-icon="pencil"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20l1.2-4.2L15.8 5.2a2 2 0 0 1 2.9 0l.1.1a2 2 0 0 1 0 2.9L8.2 18.8z'/%3E%3Cpath d='m14 7 3 3'/%3E%3C/svg%3E"); }
 #ytmls-more [data-icon="ruby"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 19l4.5-11L12 19M4.7 15h5.6'/%3E%3Cpath d='M14 19l3-7.5 3 7.5M15 16.8h4'/%3E%3C/svg%3E"); }
-#ytmls-more [data-icon="download"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14'/%3E%3C/svg%3E"); }
-#ytmls-more [data-icon="share"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V4M8 7.5 12 3.5l4 4M6 11v7.5A1.5 1.5 0 0 0 7.5 20h9a1.5 1.5 0 0 0 1.5-1.5V11'/%3E%3C/svg%3E"); }
 #ytmls-more [data-icon="info"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 11v5.5'/%3E%3Cpath d='M12 7.8v.1' stroke-width='2.4'/%3E%3C/svg%3E"); }
 
 /* They grow out of their button instead (glass-morph.js), so the older fade/scale-in animations are off. */
@@ -257,7 +254,7 @@ ytmusic-player-bar #ytmls-track-offset-button[aria-expanded="true"],
 /* ---------- Controls inside glass surfaces: clear chips, no second blur ---------- */
 :is(#ytmls-more, #ytmls-tools-pane, #ytmls-track-offset-popover) :is(
   .ytmls-tools-secondary, .ytmls-tools-close, .ytmls-tool-button:not(.ytmls-menu-group > .ytmls-tool-button):not(.ytmls-reading-primary):not(.ytmls-size-presets > *):not(summary), .ytmls-candidate-pin, button:not([class]),
-  .ytmls-track-offset-quick button, .ytmls-track-offset-add, .ytmls-track-offset-reset-all, .ytmls-track-offset-delete) {
+  .ytmls-track-offset-quick button, .ytmls-track-offset-delete) {
   border: 1px solid transparent !important;
   border-radius: 999px !important;
   background: linear-gradient(rgb(var(--lg-ink) / .09), rgb(var(--lg-ink) / .09)) padding-box,
@@ -268,12 +265,12 @@ ytmusic-player-bar #ytmls-track-offset-button[aria-expanded="true"],
 }
 :is(#ytmls-more, #ytmls-tools-pane, #ytmls-track-offset-popover) :is(
   .ytmls-tools-secondary, .ytmls-tools-close, .ytmls-tool-button:not(.ytmls-menu-group > .ytmls-tool-button):not(.ytmls-reading-primary):not(.ytmls-size-presets > *):not(summary), .ytmls-candidate-pin, button:not([class]),
-  .ytmls-track-offset-quick button, .ytmls-track-offset-add, .ytmls-track-offset-reset-all, .ytmls-track-offset-delete):not(:disabled):hover {
+  .ytmls-track-offset-quick button, .ytmls-track-offset-delete):not(:disabled):hover {
   filter: brightness(1.25); transform: scale(1.03);
 }
 :is(#ytmls-more, #ytmls-tools-pane, #ytmls-track-offset-popover) :is(
   .ytmls-tools-secondary, .ytmls-tools-close, .ytmls-tool-button:not(summary), .ytmls-candidate-pin,
-  .ytmls-track-offset-quick button, .ytmls-track-offset-add, .ytmls-track-offset-reset-all, .ytmls-track-offset-delete):not(:disabled):active {
+  .ytmls-track-offset-quick button, .ytmls-track-offset-delete):not(:disabled):active {
   transform: scale(.96); transition-duration: .1s !important;
 }
 /* Small / Medium / Large: one recessed capsule; the chosen size is a clear glass bead. */
@@ -481,8 +478,8 @@ details[data-closing="true"] > summary { list-style-type: disclosure-closed; }
 
 /* Small secondary text on glass (track name, help, status, candidate details): dimmer than this
    was hard to read over a bright cover, even through the denser fill. */
-:is(#ytmls-tools-pane, #ytmls-track-offset-popover) :is(.ytmls-track-offset-track, .ytmls-track-offset-help, .ytmls-track-offset-total,
-  .ytmls-candidate-meta, .ytmls-sync-progress, .ytmls-recommendation-note) { color: rgb(var(--lg-ink) / .74) !important; }
+:is(#ytmls-tools-pane, #ytmls-track-offset-popover) :is(.ytmls-track-offset-track, .ytmls-track-offset-help,
+  .ytmls-candidate-meta, .ytmls-recommendation-note) { color: rgb(var(--lg-ink) / .74) !important; }
 
 /* Vibrancy, like Apple's secondary labels: section titles, icons and chevrons are lightened by the
    color behind the glass instead of being a flat grey. Dark theme only (plus-lighter needs a dark base). */
@@ -849,11 +846,7 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-pin[data-pinned="true"] { c
    Parts that do not apply stay hidden ([hidden] beat the rows' own display), the note sits apart
    from the title, and the line being adjusted is a quiet small line, not a big box. */
 #ytmls-track-offset-popover [hidden] { display: none !important; }
-#ytmls-track-offset-popover > .ytmls-track-offset-help:not(.ytmls-track-offset-intro) { margin: 4px 0 12px; font-size: 12px; line-height: 1.5; color: rgb(var(--lg-ink) / .66); }
-#ytmls-track-offset-popover .ytmls-track-offset-intro { margin: 6px 2px 0; font-size: 11.5px; color: rgb(var(--lg-ink) / .55); }
-#ytmls-track-offset-popover .ytmls-track-nudge { margin-top: 10px; }
-#ytmls-track-offset-popover .ytmls-track-offset-add { margin-top: 10px; }
-#ytmls-track-offset-popover .ytmls-track-offset-reset-all { margin-top: 10px; }
+#ytmls-track-offset-popover > .ytmls-track-offset-help { margin: 4px 0 12px; font-size: 12px; line-height: 1.5; color: rgb(var(--lg-ink) / .66); }
 #ytmls-track-offset-popover .ytmls-offset-preview {
   margin-top: 12px; padding: 8px 12px; border-radius: 12px; background: rgb(var(--lg-ink) / .05);
   font-size: 12.5px; line-height: 1.45; color: rgb(var(--lg-ink) / .78);
@@ -886,4 +879,3 @@ html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
 /* Text fields take the size used on the other panes (the browser's default was 13.33px). */
 :where(#ytmls-panel, #ytmls-tools-pane, #ytmls-track-offset-popover) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select) { font-size: 13px; }
 /* タイミング調整: the text button reads like the panes' buttons (it was smaller and heavier). */
-#ytmls-track-offset-popover .ytmls-track-offset-add { font-size: 12.5px !important; font-weight: 650 !important; }
