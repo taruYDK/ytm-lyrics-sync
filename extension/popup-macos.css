@@ -47,7 +47,7 @@ html:not(.ytmls-embedded) .popup-settings-layout { height: 600px !important; max
 .settings-nav a:hover { background: var(--mac-select) !important; }
 .settings-nav a[aria-selected=true] { background: color-mix(in srgb, var(--mac-text) 14%, transparent) !important; font-weight: 500 !important; }
 .nav-icon { width: 20px !important; height: 20px !important; flex: 0 0 20px; border-radius: 5px !important; box-shadow: none !important; }
-.sidebar-note { margin-top: auto !important; padding: 0 6px; font-size: 11px !important; color: var(--mac-sub) !important; }
+.sidebar-note { margin-top: auto !important; margin-inline: 4px !important; padding: 0 2px; font-size: 11px !important; color: var(--mac-sub) !important; white-space: nowrap; letter-spacing: -.02em; } /* one line (with a wider Windows font it broke before 「す。」) */
 
 /* ---------- Content and toolbar ---------- */
 .settings-content { padding: 0 20px 20px !important; background: var(--mac-window) !important; overflow-y: auto; }

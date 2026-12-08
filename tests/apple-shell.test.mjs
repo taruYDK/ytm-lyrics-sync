@@ -592,3 +592,7 @@ test('settings: no scroll bar (it took width and pushed the switches), still scr
   assert.match(css, /\.settings-content[^{]*\{ scrollbar-width: none !important; \}/);
   assert.match(css, /\.settings-content::-webkit-scrollbar[^{]*\{ display: none !important;/);
 });
+
+test('settings: the "saved automatically" note stays on one line', () => {
+  assert.match(read('popup-macos.css'), /\.sidebar-note \{[^}]*white-space: nowrap;/);
+});
