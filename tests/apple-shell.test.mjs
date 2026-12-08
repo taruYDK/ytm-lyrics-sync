@@ -596,3 +596,13 @@ test('settings: no scroll bar (it took width and pushed the switches), still scr
 test('settings: the "saved automatically" note stays on one line', () => {
   assert.match(read('popup-macos.css'), /\.sidebar-note \{[^}]*white-space: nowrap;/);
 });
+
+test('settings overlay: drawn × centred on the title bar, gap after the switch, app name breaks at the space', () => {
+  const overlay = fs.readFileSync(new URL('../src/content/settings-overlay.js', import.meta.url), 'utf8');
+  assert.match(overlay, /close\.innerHTML = '<svg viewBox="0 0 12 12"/);
+  assert.doesNotMatch(overlay, /close\.textContent = '×'/);
+  assert.match(read('style.css'), /\.ytmls-settings-close \{\n\s*position: absolute; top: 12px; right: 12px;[^\n]*padding: 0;/);
+  const mac = read('popup-macos.css');
+  assert.match(mac, /html\.ytmls-embedded \.content-toolbar \{ padding-right: 64px; \}/);
+  assert.match(mac, /\.app-card-text strong \{[^}]*word-break: keep-all;/);
+});
