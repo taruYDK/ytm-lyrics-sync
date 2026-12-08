@@ -1126,7 +1126,9 @@
   // background for each of those kept it from moving at all in a fast song.
   const holdAmbientForScroll = event => {
     const target = event?.target?.nodeType === 1 ? event.target : null;
-    if (event?.type === 'scroll' && target?.closest?.('#ytmls-list, .ytmls-full-list, #ytmls-fullscreen')) return;
+    // Nor the scrolls the extension makes itself on a song change (the old list's crossfade copy,
+    // the lyrics tab put back to the top).
+    if (event?.type === 'scroll' && (target?.closest?.('#ytmls-list, .ytmls-full-list, #ytmls-fullscreen, .ytmls-crossfade-old') || target?.querySelector?.('#ytmls-panel'))) return;
     ambientScrollUntil = performance.now() + 800;
   };
   addEventListener('wheel', holdAmbientForScroll, {capture: true, passive: true});
@@ -1713,13 +1715,16 @@
   // couple of seconds at most; a page keeps its kind while it is open.
   let browseKindAt = new WeakMap();
   // A page element YouTube Music reuses for the next page is asked again at once.
-  addEventListener('yt-navigate-finish', () => { browseKindAt = new WeakMap(); }, true);
+  let navigatedAt = -1e9;
+  addEventListener('yt-navigate-finish', () => { browseKindAt = new WeakMap(); navigatedAt = performance.now(); }, true);
   // A live list the browser keeps up to date (no walk over the page on each look).
   const browsePages = document.getElementsByTagName?.('ytmusic-browse-response') || [];
   function markBrowsePages() {
     const now = performance.now();
     for (const page of browsePages) {
-      if (now - (browseKindAt.get(page) || -1e9) < 2000) continue;
+      // Just after a page change its parts are still arriving (Home's chips before its shelves):
+      // looked at on every refresh then, and kept for 2s once it has settled.
+      if (now - navigatedAt > 4000 && now - (browseKindAt.get(page) || -1e9) < 2000) continue;
       browseKindAt.set(page, now);
       // item(0): stops at the first one (length would count every one in a long page).
       const has = tag => page.getElementsByTagName(tag).item(0) !== null;

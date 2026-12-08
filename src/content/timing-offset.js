@@ -568,6 +568,8 @@
     // away and comes back): the same pane goes back to the page, closed, not a second one (its
     // listeners are already in place).
     if (trackTimingPopoverEl) {
+      // A slider moved but not let go yet: kept, as closing the pane would.
+      if (trackTimingPreview?.videoId === getTrackOffsetVideoId(false)) saveCurrentTrackTimingPoints(trackTimingPreview.points, false);
       trackTimingPopoverEl.hidden = true;
       trackTimingPopoverEl.dataset.docked = 'false';
       delete trackTimingPopoverEl.dataset.morphing;

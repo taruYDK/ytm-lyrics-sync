@@ -57,6 +57,8 @@
       for (const el of scope.querySelectorAll(selector)) {
         if (seen.has(el)) continue;
         seen.add(el);
+        // The page-wide look skips the tabs of a hidden old strip (pressing one opens nothing).
+        if (strip && scope !== strip && strips.length > 1 && el.closest?.('#tabs, tp-yt-paper-tabs, paper-tabs') !== strip && strips.includes(el.closest?.('#tabs, tp-yt-paper-tabs, paper-tabs'))) continue;
         if (!isUsableTabElement(el)) continue;
         if (el.closest && el.closest('[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"]')) continue;
         out.push(el);

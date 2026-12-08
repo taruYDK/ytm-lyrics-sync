@@ -556,7 +556,7 @@ test('a strongly red cover tones the moving background down by itself; others ke
 
 test('a song change does not walk the page: empty-state overlay and Music Glass parts are looked up in place', () => {
   const ew = read('empty-width.js'), glass = read('music-glass.js');
-  assert.match(ew, /document\.getElementById\('ytmls-empty'\) \|\| document\.getElementById\('ytmls-searching'\)/);
+  assert.match(ew, /document\.getElementById\('ytmls-panel'\)\?\.querySelector\('#ytmls-empty, #ytmls-searching'\)/, 'inside the panel, not the crossfade copy');
   assert.match(ew, /playerPage\.querySelector\('tp-yt-paper-tabs'\)/);
   assert.match(glass, /const host = keptQuery\('ytmusic-player-bar'\);/);
   assert.match(glass, /const page = keptQuery\('ytmusic-player-page'\);/);
@@ -566,10 +566,21 @@ test('skipping through songs quickly: background, cover fade and glass wait for 
   const js = read('apple-shell.js'), glass = read('music-glass.js');
   assert.match(js, /if \(now - ambientPendingSince < 400\) \{ clearTimeout\(ambientPendingTimer\); ambientPendingTimer = setTimeout\(updateAmbient, 420\); return; \}/);
   assert.match(js, /const now = performance\.now\(\), quick = now - \(lastCoverChangeAt\.get\(img\) \?\? -1e9\) < 500;/, 'per picture');
-  assert.match(js, /if \(event\?\.type === 'scroll' && target\?\.closest\?\.\('#ytmls-list, \.ytmls-full-list, #ytmls-fullscreen'\)\) return;/, 'the lyrics scrolling themselves do not hold the background');
+  assert.match(js, /if \(event\?\.type === 'scroll' && \(target\?\.closest\?\.\('#ytmls-list, \.ytmls-full-list, #ytmls-fullscreen, \.ytmls-crossfade-old'\) \|\| target\?\.querySelector\?\.\('#ytmls-panel'\)\)\) return;/, 'the lyrics scrolling themselves do not hold the background');
   assert.match(js, /page\.getElementsByTagName\(tag\)\.item\(0\) !== null/);
   assert.doesNotMatch(read('music-glass.css'), /animation: none !important; \}\n\}/, 'no stray brace');
   const offset = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');
-  assert.match(offset, /if \(trackTimingPopoverEl\) \{\n      trackTimingPopoverEl\.hidden = true;/, 'the timing pane is reused, not built twice');
+  assert.match(offset, /if \(trackTimingPopoverEl\) \{\n(?:\s*\/\/[^\n]*\n|\s*if \(trackTimingPreview[^\n]*\n)*\s*trackTimingPopoverEl\.hidden = true;/, 'the timing pane is reused, not built twice');
   assert.match(glass, /artworkTimer = setTimeout\(update, 300\);/);
+});
+
+test('review fixes: page kind re-checked while a page loads, update checks survive a clock jump, safe release link', () => {
+  const js = fs.readFileSync(new URL('../extension/apple-shell.js', import.meta.url), 'utf8');
+  assert.match(js, /if \(now - navigatedAt > 4000 && now - \(browseKindAt\.get\(page\) \|\| -1e9\) < 2000\) continue;/);
+  const svc = fs.readFileSync(new URL('../extension/update-service.js', import.meta.url), 'utf8');
+  assert.match(svc, /if \(age >= 0 && age </, 'a checkedAt in the future does not count as fresh');
+  const notice = fs.readFileSync(new URL('../extension/update-notice.js', import.meta.url), 'utf8');
+  assert.match(notice, /\/\^https:\\\/\\\/github\\\.com\\\/\/\.test\(/, 'only a GitHub https link');
+  const timing = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');
+  assert.match(timing, /if \(trackTimingPopoverEl\) \{\n\s*\/\/ [^\n]*\n\s*if \(trackTimingPreview\?\.videoId === getTrackOffsetVideoId\(false\)\) saveCurrentTrackTimingPoints/, 'a slider value is kept when the panel is rebuilt');
 });

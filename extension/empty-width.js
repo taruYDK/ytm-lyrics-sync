@@ -17,8 +17,9 @@
     scheduled = false;
     // By id and inside the Now Playing page (kept once found): document-wide looks walked past every
     // row of a long playlist first, and this runs on every song change.
-    const found = document.getElementById('ytmls-empty') || document.getElementById('ytmls-searching');
-    const next = found?.closest('#ytmls-panel') ? found : null;
+    // Inside the panel: the song-change crossfade copy of the old list, left in the page for a
+    // moment, still carries these ids.
+    const next = document.getElementById('ytmls-panel')?.querySelector('#ytmls-empty, #ytmls-searching') || null;
     if (!playerPage?.isConnected) playerPage = document.querySelector('ytmusic-player-page');
     const nextTabs = playerPage && (playerPage.querySelector('tp-yt-paper-tabs') || playerPage.querySelector('[role=tablist]') || playerPage.querySelector('#tabs') || playerPage.querySelector('paper-tabs'));
     if (!next || !nextTabs || !next.isConnected) { clear(); return; }

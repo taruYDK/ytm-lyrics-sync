@@ -11,7 +11,7 @@ async function ytmlsCheckForUpdate() {
   if (stored.ytmlsUpdateCheckEnabled === false) return stored.ytmlsUpdateLatest;
   const latest = stored.ytmlsUpdateLatest;
   const age = latest?.checkedAt ? Date.now() - latest.checkedAt : Infinity;
-  if (age < (latest?.error ? YTMLS_UPDATE_RETRY : YTMLS_UPDATE_EVERY)) return latest;
+  if (age >= 0 && age < (latest?.error ? YTMLS_UPDATE_RETRY : YTMLS_UPDATE_EVERY)) return latest;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   let next;
