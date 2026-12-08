@@ -1526,8 +1526,7 @@ html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto
 .ytmls-word-keep { white-space: nowrap; }
 
 /* ---------- "アップデートあり" on the page (update-notice.js) ----------
-   A small capsule in the toolbar (beside the account button), or at the top right without the
-   Mac-style screen: the accent dot, the words, and a × that hides it until the next version. */
+   A small capsule beside the account button (the Mac-style toolbar's, or YouTube Music's own): the accent dot, the words, and a × that hides it until the next version. */
 #ytmls-update-notice {
   display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 0 4px 0 12px;
   border-radius: 999px; box-sizing: border-box;
@@ -1535,7 +1534,8 @@ html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto
   color: #fff; font: 600 12.5px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
   white-space: nowrap;
 }
-#ytmls-update-notice:not(.in-toolbar) { position: fixed; z-index: 2147483000; top: 76px; right: 16px; background: rgb(60 20 30 / .9); }
+#ytmls-update-notice:not(.in-toolbar):not(.in-navbar) { position: fixed; z-index: 2147483000; top: 76px; right: 16px; background: rgb(60 20 30 / .9); }
+#ytmls-update-notice.in-navbar { flex: none; margin: 0 10px 0 auto; }
 #ytmls-update-notice.in-toolbar { margin-right: 4px; }
 #ytmls-update-notice .ytmls-update-link { display: inline-flex; align-items: center; gap: 7px; color: inherit; text-decoration: none; }
 #ytmls-update-notice .ytmls-update-link:hover .ytmls-update-text { text-decoration: underline; }

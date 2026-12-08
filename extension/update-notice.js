@@ -1,6 +1,7 @@
 // "アップデートあり" on YouTube Music itself (home, lyrics, any page), not only in the settings:
 // when GitHub has a newer version than the one installed, a small capsule sits in the toolbar
-// (beside the account button; at the top right without the Mac-style screen). It opens the
+// beside the account button (without the Mac-style screen, in YouTube Music's own top bar beside
+// its account button). It opens the
 // download page; its × hides it until the next version comes out. The check itself runs in the
 // background (update-service.js), at most every 12 hours, and not at all while
 // 新しいバージョンを確認 is off.
@@ -37,7 +38,7 @@
     });
     return pill;
   }
-  // In the Mac-style toolbar, before the account button; otherwise fixed at the top right.
+  // Beside the account button: the Mac-style toolbar's, else YouTube Music's own top bar's.
   function place() {
     if (!pill) return;
     // Only while the Mac-style screen is on: switched off (or inactive) its toolbar stays in the page,
@@ -49,9 +50,19 @@
         if (account) right.insertBefore(pill, account); else right.prepend(pill);
       }
       pill.classList.add('in-toolbar');
+      pill.classList.remove('in-navbar');
+      return;
+    }
+    pill.classList.remove('in-toolbar');
+    // Without it: in YouTube Music's own top bar, before the account button; failing that, fixed at
+    // the top right.
+    const settings = document.querySelector('ytmusic-nav-bar ytmusic-settings-button');
+    if (settings?.parentElement) {
+      if (pill.nextElementSibling !== settings) settings.parentElement.insertBefore(pill, settings);
+      pill.classList.add('in-navbar');
     } else {
       if (pill.parentElement !== document.body) document.body.append(pill);
-      pill.classList.remove('in-toolbar');
+      pill.classList.remove('in-navbar');
     }
   }
   function render() {
