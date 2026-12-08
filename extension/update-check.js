@@ -1,7 +1,8 @@
 // Tells you in the settings when a newer version is on GitHub (the extension is installed from its
-// Releases page, so the browser does not update it). When the settings open, the latest release is
-// asked for at most once every 12 hours (GitHub's public API, no account), and can be checked at
-// once with 今すぐ確認. It can be switched off; then nothing is sent.
+// Releases page, so the browser does not update it; YouTube Music shows it too: update-notice.js
+// and update-service.js). When the settings open, the latest release is asked for at most once
+// every 12 hours (GitHub's public API, no account), and can be checked at once with 今すぐ確認.
+// It can be switched off; then nothing is sent.
 (() => {
   'use strict';
   const REPO = 'taruYDK/ytm-lyrics-sync';

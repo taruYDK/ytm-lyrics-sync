@@ -1,0 +1,80 @@
+// "アップデートあり" on YouTube Music itself (home, lyrics, any page), not only in the settings:
+// when GitHub has a newer version than the one installed, a small capsule sits in the toolbar
+// (beside the account button; at the top right without the Mac-style screen). It opens the
+// download page; its × hides it until the next version comes out. The check itself runs in the
+// background (update-service.js), at most every 12 hours, and not at all while
+// 新しいバージョンを確認 is off.
+(() => {
+  'use strict';
+  if (window.top !== window) return;
+  const current = chrome.runtime.getManifest().version;
+  const RELEASES = 'https://github.com/taruYDK/ytm-lyrics-sync/releases';
+  const parts = v => String(v || '').replace(/^v/i, '').split(/[.\-+]/).slice(0, 4).map(n => parseInt(n, 10) || 0);
+  function isNewer(latest, installed) {
+    const a = parts(latest), b = parts(installed);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); }
+    return false;
+  }
+  const plain = v => String(v || '').replace(/^v/i, '');
+  let state = {enabled: true, latest: null, dismissed: '', extension: true};
+  let pill = null;
+
+  function wanted() {
+    const v = state.latest?.version;
+    return Boolean(state.extension && state.enabled && v && isNewer(v, current) && plain(state.dismissed) !== plain(v));
+  }
+  function build() {
+    pill = document.createElement('div');
+    pill.id = 'ytmls-update-notice';
+    pill.setAttribute('role', 'status');
+    pill.innerHTML = '<a class="ytmls-update-link" target="_blank" rel="noopener"><span class="ytmls-update-dot" aria-hidden="true"></span><span class="ytmls-update-text">アップデートあり</span></a><button type="button" class="ytmls-update-close" aria-label="このバージョンの通知を閉じる">×</button>';
+    pill.querySelector('.ytmls-update-close').addEventListener('click', event => {
+      event.preventDefault(); event.stopPropagation();
+      const version = plain(state.latest?.version);
+      state.dismissed = version;
+      chrome.storage.local.set({ytmlsUpdateDismissed: version});
+      render();
+    });
+    return pill;
+  }
+  // In the Mac-style toolbar, before the account button; otherwise fixed at the top right.
+  function place() {
+    if (!pill) return;
+    const right = document.querySelector('#ytmls-am .ytmls-am-right');
+    if (right) {
+      if (pill.parentElement !== right) right.prepend(pill);
+      pill.classList.add('in-toolbar');
+    } else {
+      if (pill.parentElement !== document.body) document.body.append(pill);
+      pill.classList.remove('in-toolbar');
+    }
+  }
+  function render() {
+    if (!wanted()) { pill?.remove(); return; }
+    if (!pill) build();
+    const v = plain(state.latest.version);
+    const link = pill.querySelector('.ytmls-update-link');
+    link.href = state.latest.url || RELEASES;
+    link.title = `新しいバージョン v${v} があります（今は v${current}）。押すとダウンロードページを開きます。`;
+    place();
+  }
+  chrome.storage.local.get({ytmlsUpdateCheckEnabled: true, ytmlsUpdateLatest: null, ytmlsUpdateDismissed: ''}, stored => {
+    state = {...state, enabled: stored.ytmlsUpdateCheckEnabled !== false, latest: stored.ytmlsUpdateLatest, dismissed: stored.ytmlsUpdateDismissed || ''};
+    render();
+    // Ask the background to check (it decides whether it is time to).
+    try { chrome.runtime.sendMessage({type: 'YTMLS_UPDATE_CHECK'}, () => void chrome.runtime.lastError); } catch (_) {}
+  });
+  chrome.storage.sync?.get({enabled: true}, stored => { state.extension = stored.enabled !== false; render(); });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'sync' && changes.enabled) state.extension = changes.enabled.newValue !== false;
+    if (area === 'local') {
+      if (changes.ytmlsUpdateCheckEnabled) state.enabled = changes.ytmlsUpdateCheckEnabled.newValue !== false;
+      if (changes.ytmlsUpdateLatest) state.latest = changes.ytmlsUpdateLatest.newValue;
+      if (changes.ytmlsUpdateDismissed) state.dismissed = changes.ytmlsUpdateDismissed.newValue || '';
+    }
+    render();
+  });
+  // The toolbar is built (and rebuilt) by apple-shell.js: keep the capsule in it. Only while shown.
+  setInterval(() => { if (pill?.isConnected && !document.hidden) place(); }, 2000);
+  globalThis.ytmlsUpdateNotice = {isNewer};
+})();

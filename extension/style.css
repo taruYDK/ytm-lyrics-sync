@@ -1524,3 +1524,24 @@ html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto
 
 /* Words kept together so a line does not start with ー、。っ」 or end with 「（ (timing-offset.js). */
 .ytmls-word-keep { white-space: nowrap; }
+
+/* ---------- "アップデートあり" on the page (update-notice.js) ----------
+   A small capsule in the toolbar (beside the account button), or at the top right without the
+   Mac-style screen: the accent dot, the words, and a × that hides it until the next version. */
+#ytmls-update-notice {
+  display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 0 4px 0 12px;
+  border-radius: 999px; box-sizing: border-box;
+  background: rgb(250 45 72 / .2); box-shadow: inset 0 0 0 1px rgb(250 45 72 / .45);
+  color: #fff; font: 600 12.5px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  white-space: nowrap;
+}
+#ytmls-update-notice:not(.in-toolbar) { position: fixed; z-index: 2147483000; top: 76px; right: 16px; background: rgb(60 20 30 / .9); }
+#ytmls-update-notice.in-toolbar { margin-right: 4px; }
+#ytmls-update-notice .ytmls-update-link { display: inline-flex; align-items: center; gap: 7px; color: inherit; text-decoration: none; }
+#ytmls-update-notice .ytmls-update-link:hover .ytmls-update-text { text-decoration: underline; }
+#ytmls-update-notice .ytmls-update-dot { width: 7px; height: 7px; border-radius: 50%; background: #fa2d48; box-shadow: 0 0 0 3px rgb(250 45 72 / .25); }
+#ytmls-update-notice .ytmls-update-close {
+  display: grid; place-items: center; width: 24px; height: 24px; margin-left: 4px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: rgb(255 255 255 / .7); font: 600 14px/1 inherit; cursor: pointer;
+}
+#ytmls-update-notice .ytmls-update-close:hover { background: rgb(255 255 255 / .14); color: #fff; }

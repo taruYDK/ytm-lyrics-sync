@@ -91,7 +91,8 @@
         "player-depth-scroll-guard.js",
         "liquid-glass.js",
         "apple-shell.js",
-        "comments-toggle.js"
+        "comments-toggle.js",
+        "update-notice.js"
       ],
       "run_at": "document_idle"
     }
