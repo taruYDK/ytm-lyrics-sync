@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  let scheduled = false, source = null, tabs = null, overlay = null, statusSource = null, statusOverlay = null;
+  let scheduled = false, source = null, tabs = null, overlay = null, statusSource = null, statusOverlay = null, playerPage = null;
   const resize = new ResizeObserver(schedule);
   function schedule() {
     if (!scheduled) { scheduled = true; requestAnimationFrame(update); }
@@ -15,8 +15,12 @@
   }
   function update() {
     scheduled = false;
-    const next = document.querySelector('#ytmls-panel #ytmls-empty, #ytmls-panel #ytmls-searching');
-    const nextTabs = document.querySelector('ytmusic-player-page tp-yt-paper-tabs') || document.querySelector('ytmusic-player-page [role=tablist]') || document.querySelector('ytmusic-player-page #tabs') || document.querySelector('ytmusic-player-page paper-tabs');
+    // By id and inside the Now Playing page (kept once found): document-wide looks walked past every
+    // row of a long playlist first, and this runs on every song change.
+    const found = document.getElementById('ytmls-empty') || document.getElementById('ytmls-searching');
+    const next = found?.closest('#ytmls-panel') ? found : null;
+    if (!playerPage?.isConnected) playerPage = document.querySelector('ytmusic-player-page');
+    const nextTabs = playerPage && (playerPage.querySelector('tp-yt-paper-tabs') || playerPage.querySelector('[role=tablist]') || playerPage.querySelector('#tabs') || playerPage.querySelector('paper-tabs'));
     if (!next || !nextTabs || !next.isConnected) { clear(); return; }
     if (source !== next || tabs !== nextTabs) {
       clear(); source = next; tabs = nextTabs;

@@ -553,3 +553,11 @@ test('a strongly red cover tones the moving background down by itself; others ke
   assert.match(js, /image\.crossOrigin = 'anonymous';/);
   assert.match(js, /paintAmbientShape\(sprite, image, crop, tone\)/);
 });
+
+test('a song change does not walk the page: empty-state overlay and Music Glass parts are looked up in place', () => {
+  const ew = read('empty-width.js'), glass = read('music-glass.js');
+  assert.match(ew, /document\.getElementById\('ytmls-empty'\) \|\| document\.getElementById\('ytmls-searching'\)/);
+  assert.match(ew, /playerPage\.querySelector\('tp-yt-paper-tabs'\)/);
+  assert.match(glass, /const host = keptQuery\('ytmusic-player-bar'\);/);
+  assert.match(glass, /const page = keptQuery\('ytmusic-player-page'\);/);
+});

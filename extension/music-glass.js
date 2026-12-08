@@ -23,13 +23,26 @@
   }
   const surfaceResizeObserver = typeof ResizeObserver === 'function'
     ? new ResizeObserver(scheduleSurfacePaint) : null;
+  // Parts looked for on every scroll frame (the tabs) and every repaint: kept once found while they
+  // are on the page, and a miss is trusted for a second. A page without tabs (a long playlist) was
+  // walked from top to bottom, each of its rows, on every frame of a scroll.
+  const kept = new Map();
+  function keptQuery(selector) {
+    const entry = kept.get(selector), now = typeof performance === 'object' ? performance.now() : Date.now();
+    if (entry?.el?.isConnected) return entry.el;
+    if (entry && !entry.el && now - entry.at < 1000) return null;
+    const el = document.querySelector?.(selector) ?? null;
+    kept.set(selector, {el, at: now});
+    return el;
+  }
+  document.addEventListener('yt-navigate-finish', () => kept.clear());
   let artworkHost;
   let artworkObserver;
   function artworkLoaded(event) {
     if (event.target?.tagName === 'IMG') update();
   }
   function watchArtwork() {
-    const host = document.querySelector?.('ytmusic-player-bar');
+    const host = keptQuery('ytmusic-player-bar');
     if (!host?.addEventListener || host === artworkHost || typeof MutationObserver === 'undefined') return;
     artworkObserver?.disconnect();
     artworkHost?.removeEventListener('load', artworkLoaded, true);
@@ -52,19 +65,6 @@
     const animation=old.animate([{opacity:Math.max(0,Math.min(100,Number(settings.musicGlassIntensity)||0))/100},{opacity:0}],{duration:260,easing:'ease-out'});
     animation.finished.catch(()=>{}).finally(()=>old.remove());
   }
-  // Parts looked for on every scroll frame (the tabs) and every repaint: kept once found while they
-  // are on the page, and a miss is trusted for a second. A page without tabs (a long playlist) was
-  // walked from top to bottom, each of its rows, on every frame of a scroll.
-  const kept = new Map();
-  function keptQuery(selector) {
-    const entry = kept.get(selector), now = typeof performance === 'object' ? performance.now() : Date.now();
-    if (entry?.el?.isConnected) return entry.el;
-    if (entry && !entry.el && now - entry.at < 1000) return null;
-    const el = document.querySelector(selector);
-    kept.set(selector, {el, at: now});
-    return el;
-  }
-  document.addEventListener('yt-navigate-finish', () => kept.clear());
   function paintSurfaces(tabsOnly = false) {
     if (!themeEnabled()) return;
     const width = globalThis.innerWidth, height = globalThis.innerHeight;
@@ -164,7 +164,7 @@
   // The haze lives in the player page, above its surface bitmap and below the content.
   let aurora;
   function ensureAurora() {
-    const page = document.querySelector?.('ytmusic-player-page');
+    const page = keptQuery('ytmusic-player-page');
     if (!themeEnabled() || !page?.prepend) { aurora?.remove(); aurora = null; return; }
     if (!aurora) {
       aurora = document.createElement('div');
