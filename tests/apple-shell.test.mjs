@@ -489,7 +489,7 @@ test('long lists stay light: no constant redraws or document-wide walks', () => 
   assert.match(css, /animation: ytmls-am-list-bars \.9s steps\(6, jump-none\) infinite alternate;/, 'playlist bars step, not every frame');
   assert.match(read('apple-shell.js'), /const found = new Map\(\);/, 'YouTube Music parts are kept once found');
   assert.match(fs.readFileSync(new URL('../src/content/state.js', import.meta.url), 'utf8'), /function ytmPart\(selector\)/);
-  assert.match(fs.readFileSync(new URL('../src/content/auto-open.js', import.meta.url), 'utf8'), /const strip = page && page\.querySelector\('#tabs, tp-yt-paper-tabs, paper-tabs'\);/, 'tabs looked for in the tab strip');
+  assert.match(fs.readFileSync(new URL('../src/content/auto-open.js', import.meta.url), 'utf8'), /const strips = page \? \[\.\.\.page\.querySelectorAll\('#tabs, tp-yt-paper-tabs, paper-tabs'\)\] : \[\];/, 'tabs looked for in the tab strip that shows');
   assert.match(read('empty-width.js'), /document\.getElementById\('ytmls-more'\)/, 'menu marks by id');
 });
 
@@ -523,7 +523,9 @@ test('scrolling does not walk the page or fade row after row', () => {
 test('fullscreen lyrics and the haze do not redraw the window every frame', () => {
   const glass = read('music-glass.css'), style = read('style.css'), shell = read('apple-shell.css');
   assert.doesNotMatch(style, /\.ytmls-full-backdrop \{[^}]*filter:blur/, 'no CSS blur on the screen-sized backdrop');
-  assert.match(glass, /#ytmls-fullscreen > \.ytmls-full-backdrop,\n\.music-glass-aurora::before,\n\.music-glass-aurora::after \{ animation: none !important; \}/);
+  assert.match(glass, /\n\.music-glass-aurora::before,\n\.music-glass-aurora::after \{ animation: none !important; \}/);
+  assert.doesNotMatch(glass, /ytmls-backdrop-drift/, 'the fullscreen backdrop does not drift');
+  assert.match(shell, /ytmls-am-prewarm ytmusic-app-layout\[player-page-open\][^{]*\{\n  opacity: 0 !important;/, 'the warm-up is not seen through the Now Playing page');
   assert.match(shell, /#ytmls-fullscreen:has\(> \.ytmls-am-ambient\.is-ready\) > :is\(\.ytmls-full-backdrop, \.ytmls-full-aurora\) \{ display: none !important; \}/);
   assert.match(fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8'), /classList\.add\('ytmls-fullscreen-open'\)/);
 });

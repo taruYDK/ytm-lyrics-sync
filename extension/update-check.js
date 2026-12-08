@@ -58,7 +58,8 @@
     let latest = stored.ytmlsUpdateLatest;
     render(latest, enabled);
     if (!enabled) return;
-    if (!force && latest?.checkedAt && Date.now() - latest.checkedAt < EVERY && !latest.error) return;
+    // After a failure, an hour before asking again (as the background does), not on every open.
+    if (!force && latest?.checkedAt && Date.now() - latest.checkedAt < (latest.error ? 3600 * 1000 : EVERY)) return;
     if (checkNow) checkNow.disabled = true;
     say('確認しています…');
     try { latest = await fetchLatest(); }

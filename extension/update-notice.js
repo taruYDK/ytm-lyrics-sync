@@ -40,7 +40,9 @@
   // In the Mac-style toolbar, before the account button; otherwise fixed at the top right.
   function place() {
     if (!pill) return;
-    const right = document.querySelector('#ytmls-am .ytmls-am-right');
+    // Only while the Mac-style screen is on: switched off (or inactive) its toolbar stays in the page,
+    // hidden, and the capsule would be hidden with it.
+    const right = document.documentElement?.classList.contains('ytmls-am') ? document.querySelector('#ytmls-am .ytmls-am-right') : null;
     if (right) {
       if (pill.parentElement !== right) right.prepend(pill);
       pill.classList.add('in-toolbar');
@@ -74,7 +76,12 @@
     }
     render();
   });
-  // The toolbar is built (and rebuilt) by apple-shell.js: keep the capsule in it. Only while shown.
-  setInterval(() => { if (pill?.isConnected && !document.hidden) place(); }, 2000);
+  // The toolbar is built (and rebuilt), shown and hidden by apple-shell.js: keep the capsule where
+  // it can be seen. Only while there is one to show.
+  setInterval(() => { if (pill && wanted() && !document.hidden) place(); }, 2000);
+  // A tab left open for days asks again now and then (the background checks at most every 12 h).
+  const askAgain = () => { try { chrome.runtime.sendMessage({type: 'YTMLS_UPDATE_CHECK'}, () => void chrome.runtime.lastError); } catch (_) {} };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) askAgain(); });
+  setInterval(askAgain, 3600 * 1000);
   globalThis.ytmlsUpdateNotice = {isNewer};
 })();

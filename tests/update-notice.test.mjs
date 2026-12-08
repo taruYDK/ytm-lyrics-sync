@@ -17,7 +17,7 @@ function el(tag) {
 function load({local = {}, sync = {}, version = '3.6.0', toolbar = true} = {}) {
   const body = el('body'), right = el('div');
   let sent = 0; const listeners = [];
-  const document = {body, hidden: false, createElement: el, querySelector: sel => (sel.includes('ytmls-am-right') && toolbar ? right : null)};
+  const document = {body, hidden: false, createElement: el, addEventListener() {}, documentElement: {classList: {contains: c => c === 'ytmls-am' && toolbar}}, querySelector: sel => (sel.includes('ytmls-am-right') ? right : null)};
   const store = {...local};
   const chrome = {
     runtime: {getManifest: () => ({version}), sendMessage: (m, cb) => { if (m.type === 'YTMLS_UPDATE_CHECK') sent++; cb?.(); }, lastError: null},

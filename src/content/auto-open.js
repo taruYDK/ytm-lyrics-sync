@@ -45,7 +45,11 @@
     // selector made the browser walk every element of the page, a long playlist's rows included,
     // a dozen times per look.
     const page = ytmPart('ytmusic-player-page');
-    const strip = page && page.querySelector('#tabs, tp-yt-paper-tabs, paper-tabs');
+    // YouTube Music can leave an old tab strip next to a new one: the one that shows (asked only
+    // when there are several, like glass-segment.js), and with none showing, the page-wide look.
+    const strips = page ? [...page.querySelectorAll('#tabs, tp-yt-paper-tabs, paper-tabs')] : [];
+    const strip = strips.length === 1 ? strips[0]
+      : strips.find(el => typeof el.checkVisibility === 'function' ? el.checkVisibility() : el.getClientRects?.().length > 0) || null;
     const scopes = strip ? [strip, page] : [page || document];
     for (const scope of scopes) {
      if (out.length && scope !== scopes[0]) break;

@@ -1114,6 +1114,11 @@ html.ytmls-am.ytmls-am-page-open.ytmls-am-behind-off:not(.ytmls-am-prewarm) ytmu
 html.ytmls-am.ytmls-am-page-open.ytmls-am-behind-off:not(.ytmls-am-prewarm) ytmusic-app-layout[player-page-open]:not([player-fullscreened]) :is(ytmusic-browse-response, ytmusic-search-page):not(ytmusic-player-page *):not(:has(ytmusic-player-page)) {
   content-visibility: hidden;
 }
+/* During the warm-up it is laid out but must not be seen through the see-through Now Playing page:
+   made transparent as a whole (opacity is not passed down, so its parts are not restyled). */
+html.ytmls-am.ytmls-am-page-open.ytmls-am-prewarm ytmusic-app-layout[player-page-open]:not([player-fullscreened]) > :is(#content, [slot="content"]):not(ytmusic-player-page):not(:has(ytmusic-player-page)) {
+  opacity: 0 !important;
+}
 
 /* ---------- Now Playing page across the whole window ----------
    The page is moved back to the window's left edge with the window's width while it is open

@@ -538,18 +538,11 @@ html.ytmls-fullscreen-open body > .music-glass-aurora { display: none !important
    still: any drift made the browser draw the whole window again for every frame, every lyric line
    over it included (the screen fell behind while the lyrics moved). With the moving cover background on (the default) they are under it and
    not drawn anyway; it moves, a couple of times a second. */
-#ytmls-fullscreen > .ytmls-full-backdrop,
 .music-glass-aurora::before,
 .music-glass-aurora::after { animation: none !important; }
-/* Fullscreen has its own backdrop, so the cover image itself may drift too. */
-#ytmls-fullscreen > .ytmls-full-backdrop { animation: ytmls-backdrop-drift 38s ease-in-out infinite alternate; transform-origin: 50% 50%; }
-@keyframes ytmls-backdrop-drift {
-  0% { transform: scale(1.12) translate(-2%, -1.5%); }
-  100% { transform: scale(1.2) translate(2%, 1.5%) rotate(2deg); }
 }
 html.ytmls-extra-motion-disabled .music-glass-aurora::before,
-html.ytmls-extra-motion-disabled .music-glass-aurora::after,
-html.ytmls-extra-motion-disabled #ytmls-fullscreen > .ytmls-full-backdrop { animation: none; }
+html.ytmls-extra-motion-disabled .music-glass-aurora::after { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .music-glass-aurora::before, .music-glass-aurora::after, #ytmls-fullscreen > .ytmls-full-backdrop { animation: none; }
+  .music-glass-aurora::before, .music-glass-aurora::after { animation: none; }
 }
