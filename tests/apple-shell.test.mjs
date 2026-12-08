@@ -168,7 +168,7 @@ test('fullscreen lyrics use the Mac Now Playing layout (artwork, position, butto
   assert.match(css, /#ytmls-fullscreen\.ytmls-full-mac \{[^}]*display: grid;/);
 });
 
-test('the lyrics button opens the Now Playing lyrics; no lyrics panel on the right or mini player', () => {
+test('the lyrics and Up Next buttons open the Now Playing tabs; no panels on the right or mini player', () => {
   const order = JSON.parse(fs.readFileSync(new URL('../src/content-order.json', import.meta.url), 'utf8'));
   assert.ok(order.includes('side-lyrics.js') && order.indexOf('side-lyrics.js') < order.indexOf('main.js'));
   const src = fs.readFileSync(new URL('../src/content/side-lyrics.js', import.meta.url), 'utf8');
@@ -176,7 +176,12 @@ test('the lyrics button opens the Now Playing lyrics; no lyrics panel on the rig
   assert.match(src, /globalThis\.ytmlsLyricAt = /);
   const shell = read('apple-shell.js');
   assert.match(shell, /button\('lyrics', '歌詞', 'lyrics', toggleLyricsView\)/);
-  assert.match(shell, /function toggleLyricsView\(\) \{\n    if \(queuePanel && !queuePanel\.hidden\) toggleQueuePanel\(false\);\n    openPlayerPage\('lyrics'\);/);
+  assert.match(shell, /function toggleLyricsView\(\) \{ openPlayerPage\('lyrics'\); \}/);
+  assert.match(shell, /function toggleQueueView\(\) \{ openPlayerPage\('queue'\); \}/);
+  assert.match(shell, /button\('queue', '次に再生', 'queue', toggleQueueView\)/);
+  assert.doesNotMatch(shell, /queuePanel|renderQueuePanel|ytmls-side-queue/, 'no Up Next panel on the right');
+  assert.doesNotMatch(read('apple-shell.css'), /#ytmls-side-queue|\.ytmls-queue-/);
+  assert.match(read('player-bridge.js'), /message\.type === 'queue-info'/, 'the queue ids stay for looking up the next song\'s lyrics');
   assert.doesNotMatch(shell, /miniplayer|toggleMiniPlayer|showToast/);
 });
 test('Mac-style shortcuts: Ctrl (⌘ on Mac) with arrows, F, Shift+L and Shift+U; arrows stay with text fields', () => {
@@ -215,16 +220,6 @@ test('sidebar switch (wide / icons) presses YouTube Music\'s hidden ≡ button',
   assert.match(read('liquid-glass.css'), /\.ytmls-av-on \{ color: #fff !important; \}/);
 });
 
-test('Up Next panel reads YouTube Music\'s queue and plays an item by pressing it', () => {
-  const shell = read('apple-shell.js');
-  assert.match(shell, /querySelectorAll\('ytmusic-player-queue-item'\)/);
-  assert.match(shell, /bridge\.send\(\{type: 'queue-info'\}\)/, 'pictures asked from the player (the hidden queue does not load them)');
-  assert.match(read('player-bridge.js'), /message\.type === 'queue-info'/);
-  assert.match(read('player-bridge.js'), /querySelectorAll\('ytmusic-player-queue-item'\)/);
-  assert.match(shell, /button\('queue', '次に再生', 'queue', toggleQueueView\)/);
-  assert.match(shell, /e\.shiftKey && e\.code === 'KeyU'/);
-});
-
 test('home shelves and song menus get Apple-style looks only in the Mac-style screen, without resizing YouTube Music\'s parts', () => {
   const css = read('apple-shell.css').replace(/\/\*[\s\S]*?\*\//g, '');
   for (const part of ['ytmusic-carousel-shelf-basic-header-renderer', 'ytmusic-two-row-item-renderer', 'ytmusic-chip-cloud-chip-renderer', 'ytmusic-menu-popup-renderer']) {
@@ -258,12 +253,6 @@ test('曲/動画 switch looks unavailable (darker, no bead) when YouTube Music d
   assert.match(src, /function ytmAvDisabled\(toggle, button\)/);
   assert.match(src, /toggle\.classList\.toggle\('ytmls-av-unavailable'/);
   assert.match(read('liquid-glass.css'), /\.ytmls-av-unavailable \.ytmls-av-segment \{[^}]*cursor: not-allowed;/);
-});
-
-test('Up Next panel marks exactly one song as playing: the one whose video id is playing', () => {
-  const shell = read('apple-shell.js');
-  assert.match(shell, /queueThumbs\.findIndex\(info => info\?\.videoId === playingId\)/);
-  assert.match(shell, /if \(currentIndex >= 0\) infos\[currentIndex\]\.current = true;/);
 });
 
 test('album, playlist, artist and search pages get Apple-style looks only in the Mac-style screen, without resizing', () => {
@@ -304,7 +293,7 @@ test('Now Playing page opens out of and closes back into the toolbar, without Yo
   assert.match(css, /ytmusic-app-layout\[no-animation\] > ytmusic-player-page/);
 });
 
-test('moving artwork background, Up Next history / autoplay, album capsules and playing-row bars are in place', () => {
+test('moving artwork background, album capsules and playing-row bars are in place', () => {
   const js = read('apple-shell.js'), css = read('apple-shell.css');
   assert.match(js, /function updateAmbient\(\)/);
   assert.match(js, /function paintAmbientShape\(canvas, image/, 'each shape is blurred once per song into a canvas');
@@ -320,9 +309,6 @@ test('moving artwork background, Up Next history / autoplay, album capsules and 
   assert.doesNotMatch(css, /ytmls-am-ambient-blobs|\.ytmls-am-ambient::after/, 'no window-sized layer per shape, no separate veil layer');
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /\.ytmls-am-ambient[^{]*\{[^}]*filter:/, 'no live blur on the moving background');
   assert.match(js, /function ambientStill\(\) \{\s*return root\.classList\.contains\('ytmls-extra-motion-disabled'\)/);
-  assert.match(js, /data-view="history"/);
-  assert.match(js, /function autoplayToggle\(\)/);
-  assert.match(js, /index < currentIndex/, 'history is the songs before the playing one');
   assert.match(js, /function ensureAlbumActions\(\)/);
   assert.match(css, /html\.ytmls-am \.ytmls-am-native-hidden \{ display: none !important; \}/);
   assert.match(css, /@keyframes ytmls-am-list-bars/);

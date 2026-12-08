@@ -107,7 +107,7 @@
   window.addEventListener('scroll',event=>{
     if(!source)return;
     const target=event.target&&event.target.nodeType===1?event.target:null;
-    if(target&&target.closest&&target.closest('#ytmls-list, .ytmls-side-list, #ytmls-fullscreen'))return;
+    if(target&&target.closest&&target.closest('#ytmls-list, #ytmls-fullscreen'))return;
     schedule();
   },{passive:true,capture:true});
   schedule();

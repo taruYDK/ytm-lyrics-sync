@@ -871,7 +871,7 @@ html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
 
 /* Form controls and buttons on the extension's surfaces take the surrounding type, never the
    browser's default control font (Arial). Zero specificity: any font a rule gives them still wins. */
-:where(#ytmls-panel, #ytmls-tools-pane, #ytmls-track-offset-popover, #ytmls-fullscreen, #ytmls-side-queue, #ytmls-am) :where(button, input, select, textarea) { font-family: inherit; }
+:where(#ytmls-panel, #ytmls-tools-pane, #ytmls-track-offset-popover, #ytmls-fullscreen, #ytmls-am) :where(button, input, select, textarea) { font-family: inherit; }
 /* Text fields take the size used on the other panes (the browser's default was 13.33px). */
 :where(#ytmls-panel, #ytmls-tools-pane, #ytmls-track-offset-popover) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select) { font-size: 13px; }
 /* タイミング調整: the text button reads like the panes' buttons (it was smaller and heavier). */
