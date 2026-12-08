@@ -1122,7 +1122,13 @@
   // While the page or a list scrolls, the background holds still, so the scroll has the machine to
   // itself (a long playlist fell behind the wheel); it carries on a moment after.
   let ambientScrollUntil = 0;
-  const holdAmbientForScroll = () => { ambientScrollUntil = performance.now() + 800; };
+  // Only the person's scrolling: the lyrics scroll themselves on every line, and holding the
+  // background for each of those kept it from moving at all in a fast song.
+  const holdAmbientForScroll = event => {
+    const target = event?.target?.nodeType === 1 ? event.target : null;
+    if (event?.type === 'scroll' && target?.closest?.('#ytmls-list, .ytmls-full-list, #ytmls-fullscreen')) return;
+    ambientScrollUntil = performance.now() + 800;
+  };
   addEventListener('wheel', holdAmbientForScroll, {capture: true, passive: true});
   addEventListener('scroll', holdAmbientForScroll, {capture: true, passive: true});
   addEventListener('touchmove', holdAmbientForScroll, {capture: true, passive: true});
@@ -1271,12 +1277,14 @@
   // (YouTube Music swaps the picture at once, and shows nothing while the new one loads).
   // Skipping through songs quickly (a change within 0.5s of the last): the cover just changes, no
   // fade for each one in turn.
-  let lastCoverChangeAt = -1e9;
+  // Per picture (the Now Playing cover and the fullscreen one change together), and the fade already
+  // running carries on over the newest picture.
+  const lastCoverChangeAt = new WeakMap();
   function crossfadeImage(img, oldSrc) {
-    const now = performance.now(), quick = now - lastCoverChangeAt < 500;
-    lastCoverChangeAt = now;
-    if (quick) { img?.parentElement?.querySelectorAll(':scope > .ytmls-cover-ghost').forEach(old => old.remove()); return; }
     if (!img?.isConnected || !oldSrc || oldSrc === img.getAttribute('src') || ambientStill()) return;
+    const now = performance.now(), quick = now - (lastCoverChangeAt.get(img) ?? -1e9) < 500;
+    lastCoverChangeAt.set(img, now);
+    if (quick) return;
     const host = img.parentElement;
     if (!host || !img.offsetWidth) return;
     if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
@@ -1703,7 +1711,9 @@
   // page, every row of a long playlist, whenever anything in it changed (the playing song's mark, a
   // hundred more songs loading in): some 16,000 parts at a time for 1,000 songs. Asked again every
   // couple of seconds at most; a page keeps its kind while it is open.
-  const browseKindAt = new WeakMap();
+  let browseKindAt = new WeakMap();
+  // A page element YouTube Music reuses for the next page is asked again at once.
+  addEventListener('yt-navigate-finish', () => { browseKindAt = new WeakMap(); }, true);
   // A live list the browser keeps up to date (no walk over the page on each look).
   const browsePages = document.getElementsByTagName?.('ytmusic-browse-response') || [];
   function markBrowsePages() {
@@ -1711,7 +1721,8 @@
     for (const page of browsePages) {
       if (now - (browseKindAt.get(page) || -1e9) < 2000) continue;
       browseKindAt.set(page, now);
-      const has = tag => page.getElementsByTagName(tag).length > 0;
+      // item(0): stops at the first one (length would count every one in a long page).
+      const has = tag => page.getElementsByTagName(tag).item(0) !== null;
       const header = has('ytmusic-responsive-header-renderer') || has('ytmusic-detail-header-renderer');
       const library = has('ytmusic-chip-cloud-renderer') && !has('ytmusic-carousel-shelf-renderer');
       if (page.hasAttribute('data-ytmls-header') !== header) page.toggleAttribute('data-ytmls-header', header);

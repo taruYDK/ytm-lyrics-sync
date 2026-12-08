@@ -565,6 +565,11 @@ test('a song change does not walk the page: empty-state overlay and Music Glass 
 test('skipping through songs quickly: background, cover fade and glass wait for a cover that stays', () => {
   const js = read('apple-shell.js'), glass = read('music-glass.js');
   assert.match(js, /if \(now - ambientPendingSince < 400\) \{ clearTimeout\(ambientPendingTimer\); ambientPendingTimer = setTimeout\(updateAmbient, 420\); return; \}/);
-  assert.match(js, /const now = performance\.now\(\), quick = now - lastCoverChangeAt < 500;/);
+  assert.match(js, /const now = performance\.now\(\), quick = now - \(lastCoverChangeAt\.get\(img\) \?\? -1e9\) < 500;/, 'per picture');
+  assert.match(js, /if \(event\?\.type === 'scroll' && target\?\.closest\?\.\('#ytmls-list, \.ytmls-full-list, #ytmls-fullscreen'\)\) return;/, 'the lyrics scrolling themselves do not hold the background');
+  assert.match(js, /page\.getElementsByTagName\(tag\)\.item\(0\) !== null/);
+  assert.doesNotMatch(read('music-glass.css'), /animation: none !important; \}\n\}/, 'no stray brace');
+  const offset = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');
+  assert.match(offset, /if \(trackTimingPopoverEl\) \{\n      trackTimingPopoverEl\.hidden = true;/, 'the timing pane is reused, not built twice');
   assert.match(glass, /artworkTimer = setTimeout\(update, 300\);/);
 });

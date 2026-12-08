@@ -3802,6 +3802,19 @@ addEventListener('message', (event) => {
 
   function ensureTrackTimingPopover() {
     if (trackTimingPopoverEl && trackTimingPopoverEl.isConnected) return;
+    // Taken out with the lyrics panel it was docked in (the panel is rebuilt when the lyrics tab goes
+    // away and comes back): the same pane goes back to the page, closed, not a second one (its
+    // listeners are already in place).
+    if (trackTimingPopoverEl) {
+      trackTimingPopoverEl.hidden = true;
+      trackTimingPopoverEl.dataset.docked = 'false';
+      delete trackTimingPopoverEl.dataset.morphing;
+      trackTimingPopoverEl.style.removeProperty('pointer-events');
+      trackTimingButtonEl?.setAttribute('aria-expanded', 'false');
+      trackTimingAnchor = null;
+      document.body.appendChild(trackTimingPopoverEl);
+      return;
+    }
     const pop = document.createElement('div');
     pop.id = 'ytmls-track-offset-popover';
     pop.hidden = true;

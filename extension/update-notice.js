@@ -44,7 +44,10 @@
     // hidden, and the capsule would be hidden with it.
     const right = document.documentElement?.classList.contains('ytmls-am') ? document.querySelector('#ytmls-am .ytmls-am-right') : null;
     if (right) {
-      if (pill.parentElement !== right) right.prepend(pill);
+      const account = right.querySelector(':scope > .ytmls-am-account');
+      if (pill.parentElement !== right || (account && pill.nextElementSibling !== account)) {
+        if (account) right.insertBefore(pill, account); else right.prepend(pill);
+      }
       pill.classList.add('in-toolbar');
     } else {
       if (pill.parentElement !== document.body) document.body.append(pill);

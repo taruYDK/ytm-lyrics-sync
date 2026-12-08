@@ -536,11 +536,11 @@ html.ytmls-fullscreen-open body > .music-glass-aurora { display: none !important
 #ytmls-fullscreen > .ytmls-full-aurora { -webkit-mask-image: none; mask-image: none; }
 /* The haze (on the Now Playing page and in the fullscreen lyrics) and the fullscreen backdrop hold
    still: any drift made the browser draw the whole window again for every frame, every lyric line
-   over it included (the screen fell behind while the lyrics moved). With the moving cover background on (the default) they are under it and
-   not drawn anyway; it moves, a couple of times a second. */
+   over it included (the screen fell behind while the lyrics moved). With the moving cover
+   background on (the default) they are under it and not drawn anyway; it moves, a couple of times
+   a second. */
 .music-glass-aurora::before,
 .music-glass-aurora::after { animation: none !important; }
-}
 html.ytmls-extra-motion-disabled .music-glass-aurora::before,
 html.ytmls-extra-motion-disabled .music-glass-aurora::after { animation: none; }
 @media (prefers-reduced-motion: reduce) {
