@@ -39,7 +39,14 @@
   let artworkHost;
   let artworkObserver;
   function artworkLoaded(event) {
-    if (event.target?.tagName === 'IMG') update();
+    if (event.target?.tagName === 'IMG') scheduleArtworkUpdate();
+  }
+  // A new cover is painted into the glass once it has stayed for a moment: skipping through songs
+  // quickly, each one was loaded and painted only to be replaced at once.
+  let artworkTimer = 0;
+  function scheduleArtworkUpdate() {
+    clearTimeout(artworkTimer);
+    artworkTimer = setTimeout(update, 300);
   }
   function watchArtwork() {
     const host = keptQuery('ytmusic-player-bar');
@@ -50,7 +57,7 @@
     host.addEventListener('load', artworkLoaded, true);
     artworkObserver = new MutationObserver(records => {
       if (records.some(record => record.type === 'attributes' && record.target.tagName === 'IMG' ||
-          record.type === 'childList' && [...record.addedNodes].some(node => node.tagName === 'IMG' || node.querySelector?.('img')))) update();
+          record.type === 'childList' && [...record.addedNodes].some(node => node.tagName === 'IMG' || node.querySelector?.('img')))) scheduleArtworkUpdate();
     });
     // Observe only the player bar, never the scrolling home or lyrics tree.
     artworkObserver.observe(host, {subtree:true, childList:true, attributes:true, attributeFilter:['src','srcset']});

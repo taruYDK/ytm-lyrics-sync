@@ -561,3 +561,10 @@ test('a song change does not walk the page: empty-state overlay and Music Glass 
   assert.match(glass, /const host = keptQuery\('ytmusic-player-bar'\);/);
   assert.match(glass, /const page = keptQuery\('ytmusic-player-page'\);/);
 });
+
+test('skipping through songs quickly: background, cover fade and glass wait for a cover that stays', () => {
+  const js = read('apple-shell.js'), glass = read('music-glass.js');
+  assert.match(js, /if \(now - ambientPendingSince < 400\) \{ clearTimeout\(ambientPendingTimer\); ambientPendingTimer = setTimeout\(updateAmbient, 420\); return; \}/);
+  assert.match(js, /const now = performance\.now\(\), quick = now - lastCoverChangeAt < 500;/);
+  assert.match(glass, /artworkTimer = setTimeout\(update, 300\);/);
+});

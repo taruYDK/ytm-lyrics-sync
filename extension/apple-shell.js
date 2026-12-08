@@ -1269,7 +1269,13 @@
   // ---------- The cover crossfades when the song changes, like Apple Music ----------
   // A copy of the old picture is laid over the cover and fades out once the new one has loaded
   // (YouTube Music swaps the picture at once, and shows nothing while the new one loads).
+  // Skipping through songs quickly (a change within 0.5s of the last): the cover just changes, no
+  // fade for each one in turn.
+  let lastCoverChangeAt = -1e9;
   function crossfadeImage(img, oldSrc) {
+    const now = performance.now(), quick = now - lastCoverChangeAt < 500;
+    lastCoverChangeAt = now;
+    if (quick) { img?.parentElement?.querySelectorAll(':scope > .ytmls-cover-ghost').forEach(old => old.remove()); return; }
     if (!img?.isConnected || !oldSrc || oldSrc === img.getAttribute('src') || ambientStill()) return;
     const host = img.parentElement;
     if (!host || !img.offsetWidth) return;
@@ -1310,8 +1316,18 @@
     const art = largeArtwork(img?.currentSrc || img?.src || '');
     // No picture for a moment (while the next song loads): keep the last one instead of flashing.
     if (!art) return;
+    // A new cover is drawn once it has stayed for a moment (0.4s): skipping through songs quickly,
+    // each one drew a new background (load, shapes, fade) only to be replaced at once. The first
+    // background, and a cover that stays, come as before.
+    const now = performance.now(), shown = [...(document.body?.querySelectorAll(':scope > .ytmls-am-ambient') || [])].at(-1)?.dataset.art;
+    if (shown && shown !== art) {
+      if (art !== ambientPendingArt) { ambientPendingArt = art; ambientPendingSince = now; }
+      if (now - ambientPendingSince < 400) { clearTimeout(ambientPendingTimer); ambientPendingTimer = setTimeout(updateAmbient, 420); return; }
+    }
+    ambientPendingArt = '';
     for (const host of ambientHosts()) placeAmbient(host, art);
   }
+  let ambientPendingArt = '', ambientPendingSince = 0, ambientPendingTimer = 0;
 
   // ---------- Album and playlist pages: red 再生 / シャッフル capsules, like the Mac ----------
   // In front of YouTube Music's round play button (which is then hidden); 再生 presses it.
