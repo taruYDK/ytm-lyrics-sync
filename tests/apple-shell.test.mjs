@@ -168,25 +168,22 @@ test('fullscreen lyrics use the Mac Now Playing layout (artwork, position, butto
   assert.match(css, /#ytmls-fullscreen\.ytmls-full-mac \{[^}]*display: grid;/);
 });
 
-test('the lyrics and Up Next buttons open the Now Playing tabs; no panels on the right or mini player', () => {
+test('no lyrics / Up Next buttons, panels on the right or mini player (the Now Playing page has them)', () => {
   const order = JSON.parse(fs.readFileSync(new URL('../src/content-order.json', import.meta.url), 'utf8'));
   assert.ok(order.includes('side-lyrics.js') && order.indexOf('side-lyrics.js') < order.indexOf('main.js'));
   const src = fs.readFileSync(new URL('../src/content/side-lyrics.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /ytmlsSideLyrics|ytmlsMiniPlayer|documentPictureInPicture/, 'the lyrics panel and the mini player are gone');
+  assert.doesNotMatch(src, /ytmlsSideLyrics|ytmlsMiniPlayer|documentPictureInPicture/);
   assert.match(src, /globalThis\.ytmlsLyricAt = /);
   const shell = read('apple-shell.js');
-  assert.match(shell, /button\('lyrics', '歌詞', 'lyrics', toggleLyricsView\)/);
-  assert.match(shell, /function toggleLyricsView\(\) \{ openPlayerPage\('lyrics'\); \}/);
-  assert.match(shell, /function toggleQueueView\(\) \{ openPlayerPage\('queue'\); \}/);
-  assert.match(shell, /button\('queue', '次に再生', 'queue', toggleQueueView\)/);
-  assert.doesNotMatch(shell, /queuePanel|renderQueuePanel|ytmls-side-queue/, 'no Up Next panel on the right');
+  assert.doesNotMatch(shell, /toggleLyricsView|toggleQueueView|button\('lyrics'|button\('queue'|e\.code === 'KeyL'|e\.code === 'KeyU'/, 'no buttons or shortcuts for them');
+  assert.doesNotMatch(shell, /miniplayer|toggleMiniPlayer|showToast|queuePanel|renderQueuePanel|ytmls-side-queue/);
+  assert.match(shell, /function openPlayerPage\(\) \{/);
   assert.doesNotMatch(read('apple-shell.css'), /#ytmls-side-queue|\.ytmls-queue-/);
   assert.match(read('player-bridge.js'), /message\.type === 'queue-info'/, 'the queue ids stay for looking up the next song\'s lyrics');
-  assert.doesNotMatch(shell, /miniplayer|toggleMiniPlayer|showToast/);
 });
-test('Mac-style shortcuts: Ctrl (⌘ on Mac) with arrows, F, Shift+L and Shift+U; arrows stay with text fields', () => {
+test('Mac-style shortcuts: Ctrl (⌘ on Mac) with arrows and F; arrows stay with text fields', () => {
   const shell = read('apple-shell.js');
-  for (const key of ["e.key === 'ArrowRight'", "e.key === 'ArrowLeft'", "e.key === 'ArrowUp'", "e.key === 'ArrowDown'", "e.code === 'KeyF'", "e.shiftKey && e.code === 'KeyL'", "e.shiftKey && e.code === 'KeyU'"]) assert.ok(shell.includes(key), key);
+  for (const key of ["e.key === 'ArrowRight'", "e.key === 'ArrowLeft'", "e.key === 'ArrowUp'", "e.key === 'ArrowDown'", "e.code === 'KeyF'"]) assert.ok(shell.includes(key), key);
   assert.match(shell, /if \(!shortcut\.text && editableTarget\(event\)\) return;/);
   assert.match(shell, /isMac \? event\.metaKey && !event\.ctrlKey : event\.ctrlKey && !event\.metaKey/);
 });

@@ -47,8 +47,6 @@
     repeat: svg('<path d="M4.5 11V9.5a2.5 2.5 0 0 1 2.5-2.5h12.5M17 4.5 19.5 7 17 9.5M19.5 13v1.5A2.5 2.5 0 0 1 17 17H4.5M7 19.5 4.5 17 7 14.5"/>'),
     // Repeat one: the same arrows with a small 1 in the middle, like Apple Music.
     repeatOne: svg('<path d="M4.5 11V9.5a2.5 2.5 0 0 1 2.5-2.5h12.5M17 4.5 19.5 7 17 9.5M19.5 13v1.5A2.5 2.5 0 0 1 17 17H4.5M7 19.5 4.5 17 7 14.5"/><path d="M10.9 10.5 12.5 9.3V14.7" stroke-width="1.8"/>'),
-    lyrics: svg('<path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8.5 10h1M8.5 12.8h1M12 10h3.5M12 12.8h3.5"/>'),
-    queue: svg('<path d="M4.5 6.5h15M4.5 11h15M4.5 15.5h8"/><path d="m15.5 14 4 2.5-4 2.5z"/>'),
     note: svg('<path d="M9 18V6.5l10-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'),
     star: svg('<path d="M12 3.8 14.5 9l5.7.6-4.3 3.9 1.2 5.7L12 16.3l-5.1 2.9 1.2-5.7-4.3-3.9L9.5 9z"/>'),
     starFilled: svg('<path d="M12 3.8 14.5 9l5.7.6-4.3 3.9 1.2 5.7L12 16.3l-5.1 2.9 1.2-5.7-4.3-3.9L9.5 9z"/>', true),
@@ -821,7 +819,7 @@
   function togglePlayerPage() {
     if (!closePlayerPage()) openPlayerPage();
   }
-  function openPlayerPage(tab) {
+  function openPlayerPage() {
     const layout = layoutEl();
     const open = layout?.hasAttribute('player-page-open');
     // As on closing: the "moving" styles (no blur while it moves) first, the press two frames later,
@@ -832,45 +830,17 @@
         if (!layoutEl()?.hasAttribute('player-page-open')) press(barButton('.toggle-player-page-button')) || playerBar()?.click();
       }));
     }
-    if (!tab) return;
-    let tries = 0;
-    const pick = () => {
-      const tabs = [...document.querySelectorAll('ytmusic-player-page tp-yt-paper-tab')];
-      const target = tab === 'lyrics'
-        ? tabs.find(el => /歌詞|lyrics/i.test(el.textContent))
-        : tabs[0];
-      if (target) {
-        if (target.getAttribute('aria-selected') === 'true' && open && tab === lastTab) {
-          press(barButton('.toggle-player-page-button')) || playerBar()?.click();
-        } else target.click();
-        lastTab = tab;
-        return;
-      }
-      if (++tries < 20) setTimeout(pick, 100);
-    };
-    pick();
   }
-  let lastTab = '';
-
-  // ---------- lyrics / Up Next ----------
-  // The two buttons open the Now Playing page on its lyrics or 次のコンテンツ tab. (The lyrics panel
-  // and the Up Next panel on the right were removed: the same is on the Now Playing page, and the
-  // Up Next panel rebuilt every song of a long queue itself.)
-  function toggleLyricsView() { openPlayerPage('lyrics'); }
-  function toggleQueueView() { openPlayerPage('queue'); }
 
   // ---------- Mac-style shortcuts (Ctrl on Windows, ⌘ on Mac) ----------
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
   const MOD = isMac ? '⌘' : 'Ctrl+';
-  const SHIFT = isMac ? '⇧' : 'Shift+';
   const SHORTCUTS = [
     {name: 'next', label: '次へ', keys: `${MOD}→`, match: e => !e.shiftKey && e.key === 'ArrowRight', run: () => transport.next(), text: false},
     {name: 'prev', label: '前へ', keys: `${MOD}←`, match: e => !e.shiftKey && e.key === 'ArrowLeft', run: () => transport.prev(), text: false},
     {name: 'volumeUp', label: '音量を上げる', keys: `${MOD}↑`, match: e => !e.shiftKey && e.key === 'ArrowUp', run: () => setVolume(getVolume().volume + 10), text: false},
     {name: 'volumeDown', label: '音量を下げる', keys: `${MOD}↓`, match: e => !e.shiftKey && e.key === 'ArrowDown', run: () => setVolume(getVolume().volume - 10), text: false},
     {name: 'search', label: '検索', keys: `${MOD}F`, match: e => !e.shiftKey && e.code === 'KeyF', run: focusSearch, text: true},
-    {name: 'lyrics', label: '歌詞', keys: `${SHIFT}${MOD}L`, match: e => e.shiftKey && e.code === 'KeyL', run: () => toggleLyricsView(), text: true},
-    {name: 'queue', label: '次に再生', keys: `${SHIFT}${MOD}U`, match: e => e.shiftKey && e.code === 'KeyU', run: () => toggleQueueView(), text: true},
   ];
   function editableTarget(event) {
     return event.composedPath().some(el => el instanceof Element && (el.isContentEditable || el.matches('input, textarea, select, [role="textbox"], [contenteditable]:not([contenteditable="false"])')));
@@ -1025,14 +995,8 @@
 
     const right = document.createElement('div');
     right.className = 'ytmls-am-cluster ytmls-am-right';
-    const views = document.createElement('div');
-    views.className = 'ytmls-am-capsule';
-    views.append(
-      button('lyrics', '歌詞', 'lyrics', toggleLyricsView),
-      button('queue', '次に再生', 'queue', toggleQueueView),
-    );
     ui.volume = createVolumeControl('ytmls-am-capsule');
-    right.append(ui.volume, views, button('account', 'アカウント', 'account', () => {
+    right.append(ui.volume, button('account', 'アカウント', 'account', () => {
       const native = q('ytmusic-nav-bar ytmusic-settings-button');
       press(native?.querySelector('button, tp-yt-paper-icon-button, #button, img') || native);
     }));
