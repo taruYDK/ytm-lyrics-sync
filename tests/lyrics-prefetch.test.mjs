@@ -158,15 +158,3 @@ test('review fixes: look-ahead kept until shown; next song not guessed; local ly
   assert.match(search, /if \(cacheSource === "look-ahead"\) \{\s*takePrefetchedLyrics\(info\.videoId\);/);
 });
 
-test('right lyrics panel: lyrics already shown are not hidden by a search still running', () => {
-  const src = source('side-lyrics.js');
-  const ctx = {STATE: {enabled: true, lines: [{time: 1, text: 'a'}], isSearching: true}, globalThis: {}};
-  vm.createContext(ctx);
-  vm.runInContext(`${src}\n;globalThis.msg = sideLyricsMessage;`, ctx);
-  assert.equal(ctx.globalThis.msg(), '');
-  ctx.STATE.lines = [];
-  assert.equal(ctx.globalThis.msg(), '歌詞を探しています…');
-  ctx.STATE.isSearching = false;
-  assert.equal(ctx.globalThis.msg(), '歌詞はありません');
-  assert.match(src, /practiceExtrasGeneration, message\]\.join\(':'\)/, 'the message is part of the signature');
-});

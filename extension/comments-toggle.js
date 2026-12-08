@@ -12,8 +12,15 @@
   const isCommentsLabel = text => /^(?:コメント|comments?)(?:[\s\d.,万千kKmM件]*)$/i.test(String(text || '').replace(/\s+/g, ' ').trim());
   const looksLikeComments = el => /comment/i.test(el.localName) || /comment/i.test(el.id || '');
 
+  // The Now Playing page, found once and kept while it is on the page (a document-wide look walked
+  // past every row of a long playlist first).
+  let playerPage = null;
+  function nowPlayingPage() {
+    if (!playerPage?.isConnected) playerPage = document.querySelector('ytmusic-player-page');
+    return playerPage;
+  }
   function tabs() {
-    return [...document.querySelectorAll('ytmusic-player-page tp-yt-paper-tab')];
+    return [...(nowPlayingPage()?.querySelectorAll('tp-yt-paper-tab') || [])];
   }
 
   function applyTabs() {
@@ -31,7 +38,7 @@
   // or at once when the page itself is replaced; the tabs are checked on every run (cheap).
   let lastWalk = 0, walkedPage = null;
   function applyPanels() {
-    const page = document.querySelector('ytmusic-player-page');
+    const page = nowPlayingPage();
     const now = Date.now();
     if (page === walkedPage && now - lastWalk < 6000) return;
     walkedPage = page; lastWalk = now;

@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  let scheduled = false, source = null, tabs = null, overlay = null, statusSource = null, statusOverlay = null;
+  let scheduled = false, source = null, tabs = null, overlay = null, statusSource = null, statusOverlay = null, playerPage = null;
   const resize = new ResizeObserver(schedule);
   function schedule() {
     if (!scheduled) { scheduled = true; requestAnimationFrame(update); }
@@ -15,8 +15,13 @@
   }
   function update() {
     scheduled = false;
-    const next = document.querySelector('#ytmls-panel #ytmls-empty, #ytmls-panel #ytmls-searching');
-    const nextTabs = document.querySelector('ytmusic-player-page tp-yt-paper-tabs') || document.querySelector('ytmusic-player-page [role=tablist]') || document.querySelector('ytmusic-player-page #tabs') || document.querySelector('ytmusic-player-page paper-tabs');
+    // By id and inside the Now Playing page (kept once found): document-wide looks walked past every
+    // row of a long playlist first, and this runs on every song change.
+    // Inside the panel: the song-change crossfade copy of the old list, left in the page for a
+    // moment, still carries these ids.
+    const next = document.getElementById('ytmls-panel')?.querySelector('#ytmls-empty, #ytmls-searching') || null;
+    if (!playerPage?.isConnected) playerPage = document.querySelector('ytmusic-player-page');
+    const nextTabs = playerPage && (playerPage.querySelector('tp-yt-paper-tabs') || playerPage.querySelector('[role=tablist]') || playerPage.querySelector('#tabs') || playerPage.querySelector('paper-tabs'));
     if (!next || !nextTabs || !next.isConnected) { clear(); return; }
     if (source !== next || tabs !== nextTabs) {
       clear(); source = next; tabs = nextTabs;
@@ -27,7 +32,8 @@
       resize.observe(source); resize.observe(tabs);
     }
     const box = source.getBoundingClientRect(), tabBox = tabs.getBoundingClientRect();
-    const layout = document.querySelector('ytmusic-app-layout');
+    if (!appLayout?.isConnected) appLayout = document.querySelector('ytmusic-app-layout');
+    const layout = appLayout;
     const pageOpen = !layout || layout.hasAttribute('player-page-open') || layout.hasAttribute('player-fullscreened');
     const visible = pageOpen && box.width > 0 && box.height > 0 && tabBox.width > 0 && getComputedStyle(source).visibility !== 'hidden' && getComputedStyle(tabs).visibility !== 'hidden';
     if (!visible) { overlay.style.display = 'none'; source.style.removeProperty('opacity'); if(statusOverlay) statusOverlay.style.display='none'; if(statusSource) statusSource.style.removeProperty('opacity'); return; }
@@ -106,18 +112,22 @@
   window.addEventListener('scroll',event=>{
     if(!source)return;
     const target=event.target&&event.target.nodeType===1?event.target:null;
-    if(target&&target.closest&&target.closest('#ytmls-list, .ytmls-side-list, #ytmls-fullscreen'))return;
+    if(target&&target.closest&&target.closest('#ytmls-list, #ytmls-fullscreen'))return;
     schedule();
   },{passive:true,capture:true});
   schedule();
   // Marks on <html> for external-close.css and lyrics-motion.css, in place of html:has(...) rules
   // (those made Chrome recheck the whole page's styles on nearly every change).
   const root = document.documentElement;
+  let appLayout = null;
   function syncPageMarks() {
-    const layout = document.querySelector('ytmusic-app-layout');
+    if (!appLayout?.isConnected) appLayout = document.querySelector('ytmusic-app-layout');
+    const layout = appLayout;
     const closed = Boolean(layout && !layout.hasAttribute('player-page-open') && !layout.hasAttribute('player-fullscreened'));
     if (root.classList.contains('ytmls-player-page-closed') !== closed) root.classList.toggle('ytmls-player-page-closed', closed);
-    const menu = Boolean(document.querySelector('#ytmls-more[open], #ytmls-tools-pane:not([hidden])'));
+    // By id (a selector list walked the whole page, every row of a long playlist, on each change).
+    const more = document.getElementById('ytmls-more'), pane = document.getElementById('ytmls-tools-pane');
+    const menu = Boolean(more?.hasAttribute('open') || (pane && !pane.hasAttribute('hidden')));
     if (root.classList.contains('ytmls-lyrics-menu-open') !== menu) root.classList.toggle('ytmls-lyrics-menu-open', menu);
   }
   new MutationObserver(syncPageMarks).observe(root, {subtree: true, attributes: true, attributeFilter: ['player-page-open', 'player-fullscreened', 'open', 'hidden']});

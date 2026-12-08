@@ -186,10 +186,12 @@ html.music-glass {
   letter-spacing: -.035em;
   font-weight: 750;
 }
+/* The hover tint comes at once (no fade): while a list scrolls under the pointer, row after row
+   passed under it and each faded its tint in and out, dozens of small animations being drawn at a
+   time. */
 .music-glass ytmusic-responsive-list-item-renderer,
 .music-glass ytmusic-player-queue-item {
   border-radius: 10px;
-  transition: background-color .16s ease;
 }
 /* YouTube Music draws a 1px divider under each queue row; with the rounded
    rows it showed up as a faint, curled half-line. Rows already separate by
@@ -525,15 +527,22 @@ html.music-glass #music-glass-backdrop {
   0% { transform: translate(4%, 3%) scale(1.05); }
   100% { transform: translate(-5%, -4%) rotate(10deg) scale(.95); }
 }
-/* Fullscreen has its own backdrop, so the cover image itself may drift too. */
-#ytmls-fullscreen > .ytmls-full-backdrop { animation: ytmls-backdrop-drift 38s ease-in-out infinite alternate; transform-origin: 50% 50%; }
-@keyframes ytmls-backdrop-drift {
-  0% { transform: scale(1.12) translate(-2%, -1.5%); }
-  100% { transform: scale(1.2) translate(2%, 1.5%) rotate(2deg); }
-}
+/* While the fullscreen lyrics cover the window, the haze on the page underneath is not drawn (it
+   drifted on unseen, a window-sized layer redrawn for every frame). In the fullscreen lyrics the
+   haze has no faded edges: there are no bars there to blend into, and the mask was worked out again
+   for every frame of its drift. */
+html.ytmls-fullscreen-open ytmusic-player-page > .music-glass-aurora,
+html.ytmls-fullscreen-open body > .music-glass-aurora { display: none !important; }
+#ytmls-fullscreen > .ytmls-full-aurora { -webkit-mask-image: none; mask-image: none; }
+/* The haze (on the Now Playing page and in the fullscreen lyrics) and the fullscreen backdrop hold
+   still: any drift made the browser draw the whole window again for every frame, every lyric line
+   over it included (the screen fell behind while the lyrics moved). With the moving cover
+   background on (the default) they are under it and not drawn anyway; it moves, a couple of times
+   a second. */
+.music-glass-aurora::before,
+.music-glass-aurora::after { animation: none !important; }
 html.ytmls-extra-motion-disabled .music-glass-aurora::before,
-html.ytmls-extra-motion-disabled .music-glass-aurora::after,
-html.ytmls-extra-motion-disabled #ytmls-fullscreen > .ytmls-full-backdrop { animation: none; }
+html.ytmls-extra-motion-disabled .music-glass-aurora::after { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .music-glass-aurora::before, .music-glass-aurora::after, #ytmls-fullscreen > .ytmls-full-backdrop { animation: none; }
+  .music-glass-aurora::before, .music-glass-aurora::after { animation: none; }
 }

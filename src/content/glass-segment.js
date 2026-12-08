@@ -443,7 +443,7 @@ function ensureYtmTabGlassSegment() {
  const root = document.documentElement;
  if (!root?.classList.contains('music-glass')) return null;
  // YouTube Music can leave an old tab bar in the page next to a new one: use the one that shows.
- const all = [...document.querySelectorAll('ytmusic-player-page tp-yt-paper-tabs')];
+ const all = [...(ytmPart('ytmusic-player-page')?.querySelectorAll('tp-yt-paper-tabs') || [])];
  // (Only asked when there are several: checkVisibility makes the browser work out the page's
  // styles, and this runs every 300ms.)
  const tabs = all.length === 1 ? all[0] : all.find(el => typeof el.checkVisibility !== 'function' || el.checkVisibility()) || all[0];
@@ -453,7 +453,7 @@ function ensureYtmTabGlassSegment() {
  const group = first?.parentElement;
  // A bead left from an earlier set of tabs (YouTube Music can rebuild them in place) stays where
  // it was and looks like a second chosen tab: only the current group keeps one.
- for (const stale of document.querySelectorAll('ytmusic-player-page .ytmls-seg-thumb')) {
+ for (const stale of (ytmPart('ytmusic-player-page')?.querySelectorAll('.ytmls-seg-thumb') || [])) {
   const owner = stale.parentElement;
   if (owner !== group && owner?.classList.contains('ytmls-tabs-segment')) stale.remove();
  }
@@ -503,7 +503,7 @@ function ytmAvDisabled(toggle, button) {
 }
 function ensureYtmAvToggleGlass() {
  if (!document.documentElement?.classList.contains('music-glass')) return null;
- const toggle = document.querySelector('ytmusic-player-page ytmusic-av-toggle');
+ const toggle = ytmPart('ytmusic-player-page')?.querySelector('ytmusic-av-toggle');
  const song = toggle?.querySelector('.song-button');
  const video = toggle?.querySelector('.video-button');
  const group = song?.parentElement;

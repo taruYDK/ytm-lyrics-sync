@@ -47,15 +47,12 @@
     repeat: svg('<path d="M4.5 11V9.5a2.5 2.5 0 0 1 2.5-2.5h12.5M17 4.5 19.5 7 17 9.5M19.5 13v1.5A2.5 2.5 0 0 1 17 17H4.5M7 19.5 4.5 17 7 14.5"/>'),
     // Repeat one: the same arrows with a small 1 in the middle, like Apple Music.
     repeatOne: svg('<path d="M4.5 11V9.5a2.5 2.5 0 0 1 2.5-2.5h12.5M17 4.5 19.5 7 17 9.5M19.5 13v1.5A2.5 2.5 0 0 1 17 17H4.5M7 19.5 4.5 17 7 14.5"/><path d="M10.9 10.5 12.5 9.3V14.7" stroke-width="1.8"/>'),
-    lyrics: svg('<path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8.5 10h1M8.5 12.8h1M12 10h3.5M12 12.8h3.5"/>'),
-    queue: svg('<path d="M4.5 6.5h15M4.5 11h15M4.5 15.5h8"/><path d="m15.5 14 4 2.5-4 2.5z"/>'),
     note: svg('<path d="M9 18V6.5l10-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'),
     star: svg('<path d="M12 3.8 14.5 9l5.7.6-4.3 3.9 1.2 5.7L12 16.3l-5.1 2.9 1.2-5.7-4.3-3.9L9.5 9z"/>'),
     starFilled: svg('<path d="M12 3.8 14.5 9l5.7.6-4.3 3.9 1.2 5.7L12 16.3l-5.1 2.9 1.2-5.7-4.3-3.9L9.5 9z"/>', true),
     speaker: svg('<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
     speakerLow: svg('<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M15.5 9a4 4 0 0 1 0 6"/>'),
     speakerMuted: svg('<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="m15.5 9.5 5 5M20.5 9.5l-5 5"/>'),
-    miniplayer: svg('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><rect x="11.5" y="11.5" width="7" height="5.5" rx="1.2" fill="currentColor" stroke="none"/>'),
     account: svg('<circle cx="12" cy="9" r="3.5"/><path d="M5.5 19.5c1.2-3 3.7-4.5 6.5-4.5s5.3 1.5 6.5 4.5"/>'),
   };
 
@@ -70,7 +67,17 @@
     return sectionIndex > 0 ? 'playlist' : 'item';
   }
 
-  const q = selector => document.querySelector(selector);
+  // YouTube Music's own parts (one of each, for the life of the page), found once and kept while they
+  // are on the page: the player bar, for one, comes after the page's content, and every look for it
+  // walked past each row of a long playlist first.
+  const found = new Map();
+  const q = selector => {
+    const kept = found.get(selector);
+    if (kept?.isConnected) return kept;
+    const el = document.querySelector(selector);
+    if (el) found.set(selector, el); else found.delete(selector);
+    return el;
+  };
   const playerBar = () => q('ytmusic-player-bar');
   const layoutEl = () => q('ytmusic-app-layout');
   function barButton(selector) {
@@ -657,33 +664,6 @@
     else updateProgress();
   }
 
-  // A small "now playing" banner when the song changes (not on the first song after the page opens).
-  let toastTimer = 0;
-  function showToast(title, subtitle, art, label = '再生中') {
-    if (!shell || document.hidden) return;
-    let toast = ui.toast;
-    if (!toast) {
-      toast = ui.toast = document.createElement('div');
-      toast.className = 'ytmls-am-toast';
-      toast.setAttribute('role', 'status');
-      toast.innerHTML = '<img alt=""><span class="ytmls-am-toast-text"><span class="ytmls-am-toast-label">再生中</span><span class="ytmls-am-toast-title"></span><span class="ytmls-am-toast-sub"></span></span>';
-      shell.append(toast);
-    }
-    const img = toast.querySelector('img');
-    if (art) img.setAttribute('src', art); else img.removeAttribute('src');
-    img.hidden = !art;
-    toast.querySelector('.ytmls-am-toast-label').textContent = label;
-    toast.querySelector('.ytmls-am-toast-title').textContent = title;
-    toast.querySelector('.ytmls-am-toast-sub').textContent = subtitle;
-    toast.classList.remove('is-shown');
-    void toast.offsetWidth;
-    toast.classList.add('is-shown');
-    // While it shows, YouTube Music's own notifications go below it (apple-shell.css).
-    root.classList.add('ytmls-am-own-toast');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toast.classList.remove('is-shown'); root.classList.remove('ytmls-am-own-toast'); }, 3600);
-  }
-
   // Long titles and artist lines glide sideways under the pointer, like the Mac's now-playing
   // display (the full text, then back), instead of staying cut off with "…".
   let scrollTextGeneration = 0;
@@ -839,7 +819,7 @@
   function togglePlayerPage() {
     if (!closePlayerPage()) openPlayerPage();
   }
-  function openPlayerPage(tab) {
+  function openPlayerPage() {
     const layout = layoutEl();
     const open = layout?.hasAttribute('player-page-open');
     // As on closing: the "moving" styles (no blur while it moves) first, the press two frames later,
@@ -850,267 +830,17 @@
         if (!layoutEl()?.hasAttribute('player-page-open')) press(barButton('.toggle-player-page-button')) || playerBar()?.click();
       }));
     }
-    if (!tab) return;
-    let tries = 0;
-    const pick = () => {
-      const tabs = [...document.querySelectorAll('ytmusic-player-page tp-yt-paper-tab')];
-      const target = tab === 'lyrics'
-        ? tabs.find(el => /歌詞|lyrics/i.test(el.textContent))
-        : tabs[0];
-      if (target) {
-        if (target.getAttribute('aria-selected') === 'true' && open && tab === lastTab) {
-          press(barButton('.toggle-player-page-button')) || playerBar()?.click();
-        } else target.click();
-        lastTab = tab;
-        return;
-      }
-      if (++tries < 20) setTimeout(pick, 100);
-    };
-    pick();
-  }
-  let lastTab = '';
-
-  // ---------- lyrics panel / mini player (content.js: side-lyrics.js) ----------
-  // While the Now Playing page is open it already shows the lyrics, so the button picks its tab;
-  // otherwise it opens the lyrics panel on the right, like the Mac.
-  function toggleLyricsView() {
-    const side = globalThis.ytmlsSideLyrics;
-    if (layoutEl()?.hasAttribute('player-page-open') || !side) { side?.toggle(false); openPlayerPage('lyrics'); return; }
-    if (side.toggle()) toggleQueuePanel(false);
-    syncViewButtons();
-  }
-
-  // ---------- "Up Next" panel on the right (the Mac's queue sidebar) ----------
-  // Reads YouTube Music's own queue (the 次のコンテンツ tab's items, there even while the Now Playing
-  // page is closed) and plays an item by pressing it.
-  let queuePanel = null;
-  let queueSignature = '';
-  function queueItems() {
-    // The same list, in the same order, as the bridge's queue-info.
-    return [...document.querySelectorAll('ytmusic-player-queue-item')];
-  }
-  // Pictures from the bridge (index → {videoId, thumb}); asked for again when the list changes.
-  let queueThumbs = [];
-  let queueThumbsFor = '';
-  bridge?.listen?.(message => {
-    if (message?.type !== 'queue-info' || !Array.isArray(message.payload)) return;
-    queueThumbs = message.payload;
-    queueSignature = '';
-    renderQueuePanel();
-  });
-  function queueThumbAt(index) {
-    const info = queueThumbs[index];
-    if (!info) return '';
-    if (/^https:\/\//.test(info.thumb)) return info.thumb;
-    return /^[\w-]{6,20}$/.test(info.videoId) ? `https://i.ytimg.com/vi/${info.videoId}/default.jpg` : '';
-  }
-  function queueItemInfo(item, index) {
-    const text = selector => item.querySelector(selector)?.textContent.replace(/\s+/g, ' ').trim() || '';
-    const img = item.querySelector('img');
-    const state = item.getAttribute('play-button-state') || '';
-    return {
-      title: text('.song-title') || text('.title'),
-      byline: text('.byline'),
-      duration: text('.duration'),
-      art: [img?.currentSrc, img?.src].find(src => /^https:\/\//.test(src || '')) || queueThumbAt(index),
-      selected: item.hasAttribute('selected'),
-      playingState: state === 'playing' || state === 'paused',
-      current: false,
-    };
-  }
-  function playQueueItem(item) {
-    const before = trackState();
-    const target = item.querySelector('.song-info, .left-items, .song-title') || item;
-    target.click();
-    setTimeout(() => {
-      if (trackState() !== before) return;
-      try { item.dispatchEvent(new CustomEvent('tap', {bubbles: true, cancelable: true, composed: true})); } catch (_) {}
-    }, 700);
-  }
-  // 次に再生 (the playing song and what follows) or 履歴 (the songs before it, latest at the bottom).
-  let queueView = 'next';
-  // YouTube Music's 自動再生 switch above its queue (adds similar songs at the end).
-  function autoplayToggle() {
-    const toggles = [...document.querySelectorAll('ytmusic-player-page tp-yt-paper-toggle-button, ytmusic-player-page [role="switch"]')];
-    return toggles.find(toggle => /自動再生|autoplay/i.test(toggle.closest('#automix-container, .autoplay, #autoplay, ytmusic-tab-renderer > *, div')?.textContent || '') || /自動再生|autoplay/i.test(toggle.getAttribute('aria-label') || '')) || null;
-  }
-  function autoplayOn(toggle = autoplayToggle()) {
-    if (!toggle) return false;
-    return toggle.hasAttribute('checked') || toggle.hasAttribute('active') || toggle.getAttribute('aria-pressed') === 'true' || toggle.getAttribute('aria-checked') === 'true';
-  }
-  function pressAutoplay() {
-    const toggle = autoplayToggle();
-    if (!toggle) return;
-    const before = autoplayOn(toggle);
-    toggle.click();
-    setTimeout(() => {
-      if (autoplayOn(toggle) === before) { try { toggle.dispatchEvent(new CustomEvent('tap', {bubbles: true, cancelable: true, composed: true})); } catch (_) {} }
-      queueSignature = '';
-      renderQueuePanel();
-    }, 400);
-  }
-  function queueSectionHead(text, withAutoplay) {
-    const head = document.createElement('div');
-    head.className = 'ytmls-queue-section';
-    const label = document.createElement('span');
-    label.textContent = text;
-    head.append(label);
-    const toggle = withAutoplay ? autoplayToggle() : null;
-    if (toggle) {
-      const on = autoplayOn(toggle);
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'ytmls-queue-autoplay';
-      button.classList.toggle('is-on', on);
-      button.setAttribute('aria-pressed', String(on));
-      button.setAttribute('aria-label', on ? '自動再生：オン（似た曲を最後に追加）' : '自動再生：オフ');
-      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12c-2-2.6-3.6-4-5.5-4a4 4 0 0 0 0 8c1.9 0 3.5-1.4 5.5-4Zm0 0c2 2.6 3.6 4 5.5 4a4 4 0 0 0 0-8c-1.9 0-3.5 1.4-5.5 4Z"/></svg><span>自動再生</span>';
-      button.addEventListener('click', event => { event.stopPropagation(); pressAutoplay(); });
-      head.append(button);
-    }
-    return head;
-  }
-  function buildQueuePanel() {
-    if (queuePanel) return queuePanel;
-    queuePanel = document.createElement('aside');
-    queuePanel.id = 'ytmls-side-queue';
-    queuePanel.className = 'ytmls-side-panel';
-    queuePanel.setAttribute('aria-label', '次に再生');
-    queuePanel.hidden = true;
-    queuePanel.innerHTML = '<div class="ytmls-side-head"><span class="ytmls-side-title">次に再生</span><button type="button" class="ytmls-side-close" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><div class="ytmls-queue-tabs" role="tablist" aria-label="表示"><button type="button" role="tab" data-view="next" aria-selected="true">次に再生</button><button type="button" role="tab" data-view="history" aria-selected="false">履歴</button></div><p class="ytmls-side-message"></p><div class="ytmls-queue-list" role="list"></div>';
-    queuePanel.querySelector('.ytmls-side-close').addEventListener('click', () => toggleQueuePanel(false));
-    for (const tab of queuePanel.querySelectorAll('.ytmls-queue-tabs [data-view]')) {
-      tab.addEventListener('click', () => {
-        if (queueView === tab.dataset.view) return;
-        queueView = tab.dataset.view;
-        for (const other of queuePanel.querySelectorAll('.ytmls-queue-tabs [data-view]')) other.setAttribute('aria-selected', String(other === tab));
-        queueSignature = '';
-        delete queuePanel.dataset.scrolled;
-        renderQueuePanel();
-      });
-    }
-    queuePanel.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); toggleQueuePanel(false); } });
-    document.body.append(queuePanel);
-    return queuePanel;
-  }
-  function renderQueuePanel() {
-    if (!queuePanel || queuePanel.hidden) return;
-    const items = queueItems();
-    const infos = items.map((item, index) => queueItemInfo(item, index));
-    // Exactly one song is the current one: the one whose video id is playing (the queue can hold a
-    // second marked item, e.g. in the automix part); without ids, the first marked item.
-    const playingId = lastSnapshot.videoId;
-    let currentIndex = playingId && queueThumbs.length === items.length ? queueThumbs.findIndex(info => info?.videoId === playingId) : -1;
-    if (currentIndex < 0) currentIndex = infos.findIndex(info => info.selected);
-    if (currentIndex < 0) currentIndex = infos.findIndex(info => info.playingState);
-    if (currentIndex >= 0) infos[currentIndex].current = true;
-    // A new or changed list: ask the player for its pictures.
-    const listKey = infos.map(info => info.title).join('\n');
-    if (listKey !== queueThumbsFor && bridge) { queueThumbsFor = listKey; bridge.send({type: 'queue-info'}); }
-    const autoplay = autoplayToggle();
-    const signature = JSON.stringify([queueView, Boolean(autoplay), autoplayOn(autoplay), infos.map(info => [info.title, info.byline, info.current, info.art])]);
-    if (signature === queueSignature) return;
-    queueSignature = signature;
-    // Which songs this view shows: history is everything before the playing song.
-    const start = currentIndex >= 0 ? currentIndex : 0;
-    const shown = queueView === 'history'
-      ? items.map((item, index) => index).filter(index => currentIndex >= 0 && index < currentIndex)
-      : items.map((item, index) => index).filter(index => index >= start);
-    const message = queuePanel.querySelector('.ytmls-side-message');
-    message.textContent = shown.length ? '' : queueView === 'history' ? 'このキューで、まだ前に再生した曲はありません。' : '再生待ちの曲はありません。曲を再生すると、ここに並びます。';
-    message.hidden = Boolean(shown.length);
-    const list = queuePanel.querySelector('.ytmls-queue-list');
-    const scroll = list.scrollTop;
-    list.replaceChildren();
-    if (queueView === 'next' && shown.length) {
-      if (currentIndex >= 0) list.append(queueSectionHead('再生中', false));
-    }
-    shown.forEach((index, position) => {
-      const item = items[index];
-      const info = infos[index];
-      if (queueView === 'next' && (currentIndex < 0 ? position === 0 : index === currentIndex + 1)) list.append(queueSectionHead('次に再生', true));
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = 'ytmls-queue-row';
-      row.setAttribute('role', 'listitem');
-      if (info.current) { row.classList.add('is-current'); row.setAttribute('aria-current', 'true'); }
-      const art = document.createElement('img');
-      art.className = 'ytmls-queue-art';
-      art.alt = '';
-      art.loading = 'lazy';
-      if (/^https:/.test(info.art)) art.src = info.art;
-      const textBox = document.createElement('span');
-      textBox.className = 'ytmls-queue-text';
-      const title = document.createElement('span');
-      title.className = 'ytmls-queue-title';
-      title.textContent = info.title || '—';
-      const byline = document.createElement('span');
-      byline.className = 'ytmls-queue-byline';
-      byline.textContent = info.byline;
-      textBox.append(title, byline);
-      const duration = document.createElement('span');
-      duration.className = 'ytmls-queue-duration';
-      duration.textContent = info.current ? '' : info.duration;
-      if (info.current) duration.innerHTML = '<span class="ytmls-queue-bars" aria-hidden="true"><i></i><i></i><i></i></span>';
-      row.append(art, textBox, duration);
-      row.setAttribute('aria-label', [info.title, info.byline].filter(Boolean).join(' — '));
-      row.addEventListener('click', () => playQueueItem(item));
-      list.append(row);
-    });
-    // The 次に再生 head (with 自動再生) even when nothing follows the playing song.
-    if (queueView === 'next' && currentIndex >= 0 && currentIndex === items.length - 1) list.append(queueSectionHead('次に再生', true));
-    list.scrollTop = scroll;
-    if (!queuePanel.dataset.scrolled) {
-      queuePanel.dataset.scrolled = '1';
-      list.scrollTop = queueView === 'history' ? list.scrollHeight : 0;
-    }
-  }
-  function toggleQueuePanel(force) {
-    const panel = buildQueuePanel();
-    const open = typeof force === 'boolean' ? force : panel.hidden;
-    panel.hidden = !open;
-    root.classList.toggle('ytmls-side-queue-open', open);
-    if (open) {
-      globalThis.ytmlsSideLyrics?.toggle(false);
-      queueSignature = '';
-      delete panel.dataset.scrolled;
-      renderQueuePanel();
-    }
-    syncViewButtons();
-    return open;
-  }
-  function toggleQueueView() {
-    if (layoutEl()?.hasAttribute('player-page-open')) { toggleQueuePanel(false); openPlayerPage('queue'); return; }
-    toggleQueuePanel();
-  }
-  function toggleMiniPlayer() {
-    const mini = globalThis.ytmlsMiniPlayer;
-    if (!mini?.supported()) { showToast('ミニプレーヤーを使えません', 'Chrome 116 以降で使えます', '', 'ミニプレーヤー'); return; }
-    Promise.resolve(mini.toggle()).finally(syncViewButtons);
-  }
-  function syncViewButtons() {
-    const side = globalThis.ytmlsSideLyrics, mini = globalThis.ytmlsMiniPlayer;
-    if (ui.lyrics) ui.lyrics.classList.toggle('is-on', Boolean(side?.isOpen()));
-    if (ui.queue) ui.queue.classList.toggle('is-on', Boolean(queuePanel && !queuePanel.hidden));
-    if (ui.miniplayer) {
-      ui.miniplayer.classList.toggle('is-on', Boolean(mini?.isOpen()));
-      ui.miniplayer.hidden = mini ? !mini.supported() : true;
-    }
   }
 
   // ---------- Mac-style shortcuts (Ctrl on Windows, ⌘ on Mac) ----------
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
   const MOD = isMac ? '⌘' : 'Ctrl+';
-  const SHIFT = isMac ? '⇧' : 'Shift+';
   const SHORTCUTS = [
     {name: 'next', label: '次へ', keys: `${MOD}→`, match: e => !e.shiftKey && e.key === 'ArrowRight', run: () => transport.next(), text: false},
     {name: 'prev', label: '前へ', keys: `${MOD}←`, match: e => !e.shiftKey && e.key === 'ArrowLeft', run: () => transport.prev(), text: false},
     {name: 'volumeUp', label: '音量を上げる', keys: `${MOD}↑`, match: e => !e.shiftKey && e.key === 'ArrowUp', run: () => setVolume(getVolume().volume + 10), text: false},
     {name: 'volumeDown', label: '音量を下げる', keys: `${MOD}↓`, match: e => !e.shiftKey && e.key === 'ArrowDown', run: () => setVolume(getVolume().volume - 10), text: false},
     {name: 'search', label: '検索', keys: `${MOD}F`, match: e => !e.shiftKey && e.code === 'KeyF', run: focusSearch, text: true},
-    {name: 'lyrics', label: '歌詞', keys: `${SHIFT}${MOD}L`, match: e => e.shiftKey && e.code === 'KeyL', run: () => toggleLyricsView(), text: true},
-    {name: 'queue', label: '次に再生', keys: `${SHIFT}${MOD}U`, match: e => e.shiftKey && e.code === 'KeyU', run: () => toggleQueueView(), text: true},
-    {name: 'miniplayer', label: 'ミニプレーヤー', keys: `${SHIFT}${MOD}P`, match: e => e.shiftKey && e.code === 'KeyP', run: () => toggleMiniPlayer(), text: true},
   ];
   function editableTarget(event) {
     return event.composedPath().some(el => el instanceof Element && (el.isContentEditable || el.matches('input, textarea, select, [role="textbox"], [contenteditable]:not([contenteditable="false"])')));
@@ -1265,15 +995,8 @@
 
     const right = document.createElement('div');
     right.className = 'ytmls-am-cluster ytmls-am-right';
-    const views = document.createElement('div');
-    views.className = 'ytmls-am-capsule';
-    views.append(
-      button('lyrics', '歌詞', 'lyrics', toggleLyricsView),
-      button('queue', '次に再生', 'queue', toggleQueueView),
-      button('miniplayer', 'ミニプレーヤー', 'miniplayer', toggleMiniPlayer),
-    );
     ui.volume = createVolumeControl('ytmls-am-capsule');
-    right.append(ui.volume, views, button('account', 'アカウント', 'account', () => {
+    right.append(ui.volume, button('account', 'アカウント', 'account', () => {
       const native = q('ytmusic-nav-bar ytmusic-settings-button');
       press(native?.querySelector('button, tp-yt-paper-icon-button, #button, img') || native);
     }));
@@ -1327,13 +1050,13 @@
   }
   // Which part of the cover each shape shows (x, y of the crop's centre, 0–1).
   const AMBIENT_CROPS = [[.5, .5], [.8, .2], [.2, .8], [.5, .5]];
-  function paintAmbientShape(canvas, image, [cx, cy]) {
+  function paintAmbientShape(canvas, image, [cx, cy], tone = AMBIENT_TONE) {
     const size = 208, radius = 64, side = Math.min(image.naturalWidth, image.naturalHeight) * .7;
     canvas.width = size; canvas.height = size;
     const ctx = canvas.getContext('2d');
     const sx = Math.max(0, Math.min(image.naturalWidth - side, image.naturalWidth * cx - side / 2));
     const sy = Math.max(0, Math.min(image.naturalHeight - side, image.naturalHeight * cy - side / 2));
-    ctx.filter = 'blur(10px) saturate(1.8) brightness(.9)';
+    ctx.filter = `blur(10px) saturate(${tone.saturate}) brightness(${tone.brightness})`;
     ctx.beginPath();
     ctx.arc(size / 2, size / 2, radius, 0, Math.PI * 2);
     ctx.save();
@@ -1351,7 +1074,7 @@
     ctx.drawImage(soft, 0, 0);
   }
   // The four shapes are drawn together into ONE small canvas (about a quarter of the window's size,
-  // stretched to fill it), about 12 times a second, with the veil baked in. Before, each shape was
+  // stretched to fill it), twice a second, with the veil baked in. Before, each shape was
   // its own window-sized layer moved by CSS, and the four large layers plus the veil had to be
   // blended for every frame the page drew (scrolling, lyrics moving): the main cost on a big screen.
   // Shape: [left, top, size] in vw (from the window's left/top; W and H are the window's width and
@@ -1363,7 +1086,54 @@
     {at: (W, H) => [5, H - 55, 100], to: [16, -24, 120, .95, 1.2], period: 52, reverse: false, alpha: 1},
     {at: (W, H) => [W - 70, H - 50, 80], to: [24, 14, 140, 1, 1.25], period: 64, reverse: true, alpha: .8},
   ];
-  const AMBIENT_FPS = 4, AMBIENT_SCALE = .25;
+  // Twice a second: each new picture makes the browser draw the whole window again (everything over
+  // the background with it), and the shapes move so slowly under their blur that a step is not seen.
+  const AMBIENT_FPS = 2, AMBIENT_SCALE = .25;
+  // How the background is toned for this cover: the shapes' colour (saturation, brightness) and the
+  // dark veil over them. Most covers keep the usual tone, bright ones (yellow, light blue …)
+  // included. Only a strongly red cover is toned down: a vivid red over the whole window glares
+  // like nothing else. How red it is: each pixel's red above its green and blue (a pure red counts
+  // fully, orange and pink partly, yellow, white or grey not at all), averaged over the cover. Past a
+  // point, the shapes are less saturated and darker and the veil darker, the redder the more.
+  // Without access to the picture's pixels (no CORS), the usual tone.
+  const AMBIENT_TONE = {saturate: 1.8, brightness: .9, veil: .28};
+  function ambientToneFor(image) {
+    try {
+      const size = 16, probe = document.createElement('canvas');
+      probe.width = size; probe.height = size;
+      const ctx = probe.getContext('2d', {willReadFrequently: true});
+      const side = Math.min(image.naturalWidth, image.naturalHeight);
+      if (!side) return AMBIENT_TONE;
+      ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+      const data = ctx.getImageData(0, 0, size, size).data;
+      let red = 0;
+      for (let i = 0; i < data.length; i += 4) red += Math.max(0, data[i] - Math.max(data[i + 1], data[i + 2])) / 255;
+      const level = red / (size * size), over = Math.max(0, level - .35);
+      const round = n => Math.round(n * 100) / 100;
+      if (!over) return {...AMBIENT_TONE, glare: round(level)};
+      return {
+        saturate: round(Math.max(1.1, 1.8 - over * 1.2)),
+        brightness: round(Math.max(.65, .9 - over * .45)),
+        veil: round(Math.min(.55, .28 + over * .6)),
+        glare: round(level),
+      };
+    } catch (_) { return AMBIENT_TONE; }
+  }
+  // While the page or a list scrolls, the background holds still, so the scroll has the machine to
+  // itself (a long playlist fell behind the wheel); it carries on a moment after.
+  let ambientScrollUntil = 0;
+  // Only the person's scrolling: the lyrics scroll themselves on every line, and holding the
+  // background for each of those kept it from moving at all in a fast song.
+  const holdAmbientForScroll = event => {
+    const target = event?.target?.nodeType === 1 ? event.target : null;
+    // Nor the scrolls the extension makes itself on a song change (the old list's crossfade copy,
+    // the lyrics tab put back to the top).
+    if (event?.type === 'scroll' && (target?.closest?.('#ytmls-list, .ytmls-full-list, #ytmls-fullscreen, .ytmls-crossfade-old') || target?.querySelector?.('#ytmls-panel'))) return;
+    ambientScrollUntil = performance.now() + 800;
+  };
+  addEventListener('wheel', holdAmbientForScroll, {capture: true, passive: true});
+  addEventListener('scroll', holdAmbientForScroll, {capture: true, passive: true});
+  addEventListener('touchmove', holdAmbientForScroll, {capture: true, passive: true});
   const ambientLayers = new Set();
   let ambientTimer = 0;
   // The drift's own clock: it runs at full speed while a song plays, slows to a stop over about two
@@ -1387,7 +1157,7 @@
   function drawAmbient(layer, seconds) {
     const canvas = layer.ambientCanvas, shapes = layer.ambientShapes;
     if (!canvas || !shapes) return;
-    // Both hosts cover the window: its size, without asking the page for a layout 12 times a second.
+    // Both hosts cover the window: its size, without asking the page for a layout every time.
     const rect = {width: innerWidth, height: innerHeight};
     if (!rect.width || !rect.height) return;
     const width = Math.max(64, Math.round(rect.width * AMBIENT_SCALE)), height = Math.max(36, Math.round(rect.height * AMBIENT_SCALE));
@@ -1416,7 +1186,7 @@
     });
     // The veil that keeps lyrics and controls readable over bright covers: the same everywhere, the
     // fullscreen lyrics' lighter one (the window's own used to be darker, .4).
-    ctx.fillStyle = 'rgb(0 0 0 / .28)';
+    ctx.fillStyle = `rgb(0 0 0 / ${layer.ambientVeil || AMBIENT_TONE.veil})`;
     ctx.fillRect(0, 0, width, height);
   }
   function ambientTick(...args) {
@@ -1428,7 +1198,7 @@
     for (const layer of ambientLayers) if (!layer.isConnected) ambientLayers.delete(layer);
     if (!ambientLayers.size) return;
     // Resting while the tab is hidden, and while the Now Playing page opens or closes.
-    const rest = document.hidden || root.classList.contains('ytmls-am-page-moving');
+    const rest = document.hidden || root.classList.contains('ytmls-am-page-moving') || performance.now() < ambientScrollUntil;
     const seconds = ambientSeconds();
     const reduced = ambientStill(), still = reduced || ambientResting();
     // Coming to rest or starting again: draw every frame until it is still.
@@ -1449,7 +1219,7 @@
     if (!ambientTimer) ambientTick();
   }
   addEventListener('resize', () => { for (const layer of ambientLayers) layer.ambientDrawn = false; });
-  globalThis.ytmlsAmbientStats = () => `ambientLayers=${ambientLayers.size}/${document.querySelectorAll('.ytmls-am-ambient').length}`;
+  globalThis.ytmlsAmbientStats = () => `ambientLayers=${ambientLayers.size}/${document.querySelectorAll('.ytmls-am-ambient').length} tone=${[...ambientLayers].map(layer => layer.dataset.tone || '-').join(' / ')}`;
   function placeAmbient(host, art) {
     const layers = [...host.querySelectorAll(':scope > .ytmls-am-ambient')];
     const top = layers.at(-1);
@@ -1470,7 +1240,10 @@
       if (!layer.isConnected) return;
       // Not in the middle of the page opening or closing: wait for it to settle.
       if (root.classList.contains('ytmls-am-page-moving')) { setTimeout(paint, 250); return; }
-      layer.ambientShapes = AMBIENT_CROPS.map(crop => { const sprite = document.createElement('canvas'); paintAmbientShape(sprite, image, crop); return sprite; });
+      const tone = ambientToneFor(image);
+      layer.ambientShapes = AMBIENT_CROPS.map(crop => { const sprite = document.createElement('canvas'); paintAmbientShape(sprite, image, crop, tone); return sprite; });
+      layer.ambientVeil = tone.veil;
+      layer.dataset.tone = `glare=${tone.glare ?? '-'} sat=${tone.saturate} bright=${tone.brightness} veil=${tone.veil}`;
       startAmbient(layer);
       drawAmbient(layer, ambientStill() ? 0 : ambientClock);
       requestAnimationFrame(() => layer.classList.add('is-ready'));
@@ -1492,14 +1265,28 @@
       decoded.then(() => whenIdle(paint));
     };
     // A picture that cannot load: drop the new layer and keep the one already showing.
-    image.onerror = () => { layer.remove(); ambientLayers.delete(layer); };
+    // Asked with CORS first, so its pixels can be read for the tone (ambientToneFor); a picture
+    // that will not come that way is loaded again without it (the usual veil then).
+    image.onerror = () => {
+      if (image.crossOrigin) { image.removeAttribute('crossorigin'); image.src = art; return; }
+      layer.remove(); ambientLayers.delete(layer);
+    };
+    image.crossOrigin = 'anonymous';
     image.src = art;
   }
   // ---------- The cover crossfades when the song changes, like Apple Music ----------
   // A copy of the old picture is laid over the cover and fades out once the new one has loaded
   // (YouTube Music swaps the picture at once, and shows nothing while the new one loads).
+  // Skipping through songs quickly (a change within 0.5s of the last): the cover just changes, no
+  // fade for each one in turn.
+  // Per picture (the Now Playing cover and the fullscreen one change together), and the fade already
+  // running carries on over the newest picture.
+  const lastCoverChangeAt = new WeakMap();
   function crossfadeImage(img, oldSrc) {
     if (!img?.isConnected || !oldSrc || oldSrc === img.getAttribute('src') || ambientStill()) return;
+    const now = performance.now(), quick = now - (lastCoverChangeAt.get(img) ?? -1e9) < 500;
+    lastCoverChangeAt.set(img, now);
+    if (quick) return;
     const host = img.parentElement;
     if (!host || !img.offsetWidth) return;
     if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
@@ -1539,8 +1326,18 @@
     const art = largeArtwork(img?.currentSrc || img?.src || '');
     // No picture for a moment (while the next song loads): keep the last one instead of flashing.
     if (!art) return;
+    // A new cover is drawn once it has stayed for a moment (0.4s): skipping through songs quickly,
+    // each one drew a new background (load, shapes, fade) only to be replaced at once. The first
+    // background, and a cover that stays, come as before.
+    const now = performance.now(), shown = [...(document.body?.querySelectorAll(':scope > .ytmls-am-ambient') || [])].at(-1)?.dataset.art;
+    if (shown && shown !== art) {
+      if (art !== ambientPendingArt) { ambientPendingArt = art; ambientPendingSince = now; }
+      if (now - ambientPendingSince < 400) { clearTimeout(ambientPendingTimer); ambientPendingTimer = setTimeout(updateAmbient, 420); return; }
+    }
+    ambientPendingArt = '';
     for (const host of ambientHosts()) placeAmbient(host, art);
   }
+  let ambientPendingArt = '', ambientPendingSince = 0, ambientPendingTimer = 0;
 
   // ---------- Album and playlist pages: red 再生 / シャッフル capsules, like the Mac ----------
   // In front of YouTube Music's round play button (which is then hidden); 再生 presses it.
@@ -1743,7 +1540,7 @@
     if (event.target?.closest?.('.ytmls-am-sidebar, ytmusic-menu-popup-renderer, tp-yt-iron-dropdown')) return;
     toggleSidePeek(false);
   }, true);
-  let pageFitTimer = 0, pageMovingTimer = 0;
+  let pageFitTimer = 0, pageMovingTimer = 0, shownBehind = null, behindOffTimer = 0;
   // While the Now Playing page opens or closes, the moving background's drift rests (and a new
   // background waits to be drawn), so the motion has the machine to itself.
   function markPageMoving() {
@@ -1759,6 +1556,17 @@
     clearTimeout(pageFitTimer);
     if (open !== root.classList.contains('ytmls-am-page-open')) markPageMoving();
     root.classList.toggle('ytmls-am-page-open', open);
+    // The page behind is switched off (apple-shell.css, .ytmls-am-behind-off) once the opening slide is
+    // over, and back on the moment the page starts to close.
+    if (!open) { clearTimeout(behindOffTimer); behindOffTimer = 0; root.classList.remove('ytmls-am-behind-off'); }
+    else if (!root.classList.contains('ytmls-am-behind-off') && !behindOffTimer) {
+      behindOffTimer = setTimeout(() => {
+        behindOffTimer = 0;
+        if (root.classList.contains('ytmls-am-page-open')) root.classList.add('ytmls-am-behind-off');
+      }, 360);
+    }
+    // The page behind, as it was on screen: already laid out, so it needs no warming up later.
+    if (!open) shownBehind = behindKey(behindPage());
     if (!open) {
       const clear = () => { page.style.removeProperty('--ytmls-am-page-shift'); page.style.removeProperty('--ytmls-am-page-width'); page.style.removeProperty('--ytmls-am-art-max'); };
       if (!active() || !root.classList.contains('ytmls-am')) { clear(); return; }
@@ -1839,6 +1647,11 @@
   // content-visibility). So once things are quiet, it is done once in advance: the page behind is let
   // out of content-visibility for a moment (it stays invisible: visibility hidden), laid out, and the
   // pictures in view are decoded. Again whenever a different page comes to be behind.
+  // shownBehind: the page that was on screen before the Now Playing page opened over it. The browser
+  // keeps its layout while it is hidden (content-visibility), so only a page never shown (YouTube
+  // Music opened straight on Now Playing) is warmed up. Warming up a long playlist (hundreds of
+  // songs) laid out the whole page at once and stopped the screen for a moment, often just as the
+  // song started.
   let prewarmedBehind = null, prewarmTimer = 0, prewarming = false;
   function behindPage() {
     return layoutEl()?.querySelector(':scope > #content, :scope > [slot="content"]') || null;
@@ -1850,19 +1663,30 @@
     if (prewarming || prewarmTimer || !root.classList.contains('ytmls-am-page-open')) return;
     const behind = behindPage(), key = behindKey(behind);
     if (!behind || !key || key === prewarmedBehind) return;
+    if (key === shownBehind) { prewarmedBehind = key; return; }
+    // Only at a quiet moment (see prewarmQuiet); refresh asks again every 700ms until there is one.
+    if (!prewarmQuiet()) return;
     prewarmTimer = setTimeout(() => {
       prewarmTimer = 0;
       const idle = globalThis.requestIdleCallback || (fn => setTimeout(fn, 1));
       idle(prewarmBehind, {timeout: 4000});
-    }, 3000);
+    }, document.hidden ? 0 : 1500);
   }
+  // Laying out a long page takes the browser a moment (some 0.2s for 1,000 songs), and while the
+  // lyrics played that showed as a hitch. So it is done only when nobody is watching the motion: the
+  // tab in the background (the layout is worked out all the same) or the song paused. Otherwise the
+  // first close does it, as it would without the warm-up.
+  const prewarmQuiet = () => document.hidden || root.classList.contains('ytmls-am-paused');
+  document.addEventListener('visibilitychange', () => { if (document.hidden) schedulePrewarm(); });
+  // Frames do not come in a background tab: the steps go on timers there.
+  const prewarmStep = fn => document.hidden ? setTimeout(fn, 0) : requestAnimationFrame(fn);
   function prewarmBehind() {
     const behind = behindPage(), key = behindKey(behind);
     // Only while it is open and still, and the person is not in the middle of something on it.
-    if (!behind || !key || key === prewarmedBehind || !root.classList.contains('ytmls-am-page-open') || root.classList.contains('ytmls-am-page-moving') || document.hidden) return;
+    if (!behind || !key || key === prewarmedBehind || !root.classList.contains('ytmls-am-page-open') || root.classList.contains('ytmls-am-page-moving') || !prewarmQuiet()) return;
     prewarming = true;
     root.classList.add('ytmls-am-prewarm');
-    requestAnimationFrame(() => {
+    prewarmStep(() => {
       let pictures = [];
       try {
         void behind.offsetHeight;
@@ -1874,13 +1698,41 @@
       } catch (_) {}
       Promise.race([Promise.allSettled(pictures.map(img => img.decode?.())), new Promise(resolve => setTimeout(resolve, 1500))]).then(() => {
         // One painted frame with it laid out, then back out of the way.
-        requestAnimationFrame(() => requestAnimationFrame(() => {
+        prewarmStep(() => prewarmStep(() => {
           root.classList.remove('ytmls-am-prewarm');
           prewarmedBehind = key;
           prewarming = false;
         }));
       });
     });
+  }
+
+  // What kind of page each browse page is, as attributes for apple-shell.css: an album or playlist
+  // (it has a header: striped rows) or a library page (filter chips and no carousels). The CSS used
+  // to ask this itself (ytmusic-browse-response:has(…) …), and then the browser restyled the whole
+  // page, every row of a long playlist, whenever anything in it changed (the playing song's mark, a
+  // hundred more songs loading in): some 16,000 parts at a time for 1,000 songs. Asked again every
+  // couple of seconds at most; a page keeps its kind while it is open.
+  let browseKindAt = new WeakMap();
+  // A page element YouTube Music reuses for the next page is asked again at once.
+  let navigatedAt = -1e9;
+  addEventListener('yt-navigate-finish', () => { browseKindAt = new WeakMap(); navigatedAt = performance.now(); }, true);
+  // A live list the browser keeps up to date (no walk over the page on each look).
+  const browsePages = document.getElementsByTagName?.('ytmusic-browse-response') || [];
+  function markBrowsePages() {
+    const now = performance.now();
+    for (const page of browsePages) {
+      // Just after a page change its parts are still arriving (Home's chips before its shelves):
+      // looked at on every refresh then, and kept for 2s once it has settled.
+      if (now - navigatedAt > 4000 && now - (browseKindAt.get(page) || -1e9) < 2000) continue;
+      browseKindAt.set(page, now);
+      // item(0): stops at the first one (length would count every one in a long page).
+      const has = tag => page.getElementsByTagName(tag).item(0) !== null;
+      const header = has('ytmusic-responsive-header-renderer') || has('ytmusic-detail-header-renderer');
+      const library = has('ytmusic-chip-cloud-renderer') && !has('ytmusic-carousel-shelf-renderer');
+      if (page.hasAttribute('data-ytmls-header') !== header) page.toggleAttribute('data-ytmls-header', header);
+      if (page.hasAttribute('data-ytmls-library') !== library) page.toggleAttribute('data-ytmls-library', library);
+    }
   }
 
   function refreshMeasured() {
@@ -1892,7 +1744,6 @@
       else document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove());
       fitPlayerPage();
       document.querySelectorAll('.ytmls-am-native-hidden').forEach(el => el.classList.remove('ytmls-am-native-hidden')); document.querySelectorAll('.ytmls-am-album-row').forEach(el => el.classList.remove('ytmls-am-album-row'));
-      if (queuePanel && !queuePanel.hidden) toggleQueuePanel(false);
       return;
     }
     const layout = measure();
@@ -1906,6 +1757,7 @@
     } else sideGoneSince = 0;
     lastSide = layout.side;
     schedulePrewarm();
+    markBrowsePages();
     build();
     // The sidebar is shown only over the page now, so YouTube Music's own side menu is kept narrow:
     // its column is then a small margin instead of a wide empty strip on the left of every page.
@@ -1936,12 +1788,6 @@
       if (ui.sideToggle.getAttribute('aria-label') !== label) { ui.sideToggle.setAttribute('aria-label', label); }
     }
     renderGuide();
-    if (layoutEl()?.hasAttribute('player-page-open') && globalThis.ytmlsSideLyrics?.isOpen()) globalThis.ytmlsSideLyrics.toggle(false);
-    if (queuePanel && !queuePanel.hidden) {
-      if (layoutEl()?.hasAttribute('player-page-open')) toggleQueuePanel(false);
-      else renderQueuePanel();
-    }
-    syncViewButtons();
     // The play state and the progress bar must not keep the song's title and artwork from showing
     // (a failure there left the display empty and unclickable): each part on its own.
     try { bindVideo(); } catch (error) { toolbarError = `bindVideo: ${String(error?.message || error).slice(0, 80)}`; }

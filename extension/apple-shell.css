@@ -204,18 +204,28 @@ html.ytmls-am-drawer-open .ytmls-am-scrim { display: block; position: fixed; ins
   mask-image: linear-gradient(#000 60%, transparent);
   pointer-events: none;
 }
-/* While the Now Playing page is open the toolbar sits over the moving background, which is already
-   a soft blur: blurring it again made no visible difference but had to be redone for every frame
-   of a scroll or a slide (each capsule, the display and the strip). A touch more tint instead. The
-   sidebar, out of sight while it is hidden, does not blur either. */
-html.ytmls-am.ytmls-am-page-open :is(.ytmls-am-capsule, .ytmls-am-menu, .ytmls-am-account, .ytmls-am-lcd, .ytmls-am-volume, .ytmls-am-btn),
-html.ytmls-am.ytmls-am-page-open .ytmls-am-toolbar::before,
+/* The strip under the toolbar is tinted, not blurred, and so are the capsules and the display on
+   the Now Playing page (over a page they blur once, below). The strip
+   blurred whatever scrolled under it and each capsule blurred that blur again (a blur inside a
+   blur), redone for every frame of a scroll and every time the moving background changed: on a
+   long playlist the page fell behind the wheel. The moving background is already a soft blur, so
+   on the Now Playing page it made no visible difference either. The sidebar, out of sight while it
+   is hidden, does not blur either. */
+html.ytmls-am :is(.ytmls-am-capsule, .ytmls-am-menu, .ytmls-am-account, .ytmls-am-lcd, .ytmls-am-volume, .ytmls-am-btn),
+html.ytmls-am .ytmls-am-toolbar::before,
 html.ytmls-am.ytmls-am-autohide:not(.ytmls-am-side-peek) .ytmls-am-sidebar {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
-html.ytmls-am.ytmls-am-page-open :is(.ytmls-am-capsule, .ytmls-am-menu, .ytmls-am-account) { background: rgb(255 255 255 / .1); }
-html.ytmls-am.ytmls-am-page-open .ytmls-am-lcd { background: rgb(255 255 255 / .09); }
+html.ytmls-am :is(.ytmls-am-capsule, .ytmls-am-menu, .ytmls-am-account) { background: rgb(255 255 255 / .1); }
+html.ytmls-am .ytmls-am-lcd { background: rgb(255 255 255 / .09); }
+/* Over a page, the capsules and the display blur what scrolls under them (glass like the Now
+   Playing page, and a row passing under the title does not show through). Only they blur, once
+   each, not the strip under them as well: no blur inside a blur. */
+html.ytmls-am:not(.ytmls-am-page-open) :is(.ytmls-am-capsule, .ytmls-am-menu, .ytmls-am-account, .ytmls-am-lcd) {
+  -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+  backdrop-filter: blur(20px) saturate(160%) !important;
+}
 .ytmls-am-cluster { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ytmls-am-left { justify-self: start; }
 .ytmls-am-right { justify-self: end; }
@@ -496,36 +506,6 @@ html.ytmls-am-no-side .ytmls-am-menu { display: grid; }
 @media (max-width: 1180px) { .ytmls-am-toolbar .ytmls-am-volume-slider { width: 56px; } }
 @media (max-width: 980px) { .ytmls-am-toolbar .ytmls-am-volume-slider { display: none; } .ytmls-am-volume.ytmls-am-capsule { padding: 0 4px; } }
 
-/* "Now playing" banner when the song changes. */
-.ytmls-am-toast {
-  position: fixed;
-  /* Centred under the toolbar's now-playing display, clear of the lyrics panel on the right. */
-  top: calc(var(--ytmls-am-top, 64px) + 6px);
-  left: calc(var(--ytmls-am-side, 0px) + (100vw - var(--ytmls-am-side, 0px)) / 2);
-  translate: -50% 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: 320px;
-  padding: 8px 14px 8px 8px;
-  border-radius: 16px;
-  background: rgb(40 40 44 / .72);
-  -webkit-backdrop-filter: var(--am-blur);
-  backdrop-filter: var(--am-blur);
-  box-shadow: var(--am-hairline), 0 12px 34px rgb(0 0 0 / .35);
-  clip-path: inset(0 round 16px);
-  opacity: 0;
-  transform: translateY(-8px) scale(.97);
-  transition: opacity .3s, transform .4s cubic-bezier(.2, .9, .3, 1.2);
-  pointer-events: none;
-}
-.ytmls-am-toast.is-shown { opacity: 1; transform: none; }
-.ytmls-am-toast img { width: 44px; height: 44px; flex: none; border-radius: 8px; object-fit: cover; }
-.ytmls-am-toast-text { display: flex; flex-direction: column; min-width: 0; }
-.ytmls-am-toast-label { font-size: 10.5px; font-weight: 600; color: var(--am-accent, #fa2d48); }
-.ytmls-am-toast-title, .ytmls-am-toast-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ytmls-am-toast-title { font-size: 13px; font-weight: 600; }
-.ytmls-am-toast-sub { font-size: 12px; color: rgb(var(--am-ink) / .6); }
 
 /* YouTube Music's own notifications ("オフラインに保存済み 表示 ×" and the like): the same dark glass
    as the extension's toast, the action in the accent colour, a quiet close button. Its element names
@@ -566,10 +546,8 @@ html.ytmls-am tp-yt-paper-toast {
   max-width: min(560px, calc(100vw - 48px)) !important;
 }
 /* Without the sidebar hiding itself the toolbar starts after the sidebar: centre on what is left
-   (as the now-playing display is). And below the extension's own toast while that one shows. */
-html.ytmls-am.ytmls-am-autohide .ytmls-am-toast { left: 50vw; } /* the toolbar starts at the window's edge then */
+   (as the now-playing display is). */
 html.ytmls-am:not(.ytmls-am-autohide) tp-yt-paper-toast { left: calc(var(--ytmls-am-side, 0px) + (100vw - var(--ytmls-am-side, 0px)) / 2) !important; }
-html.ytmls-am.ytmls-am-own-toast tp-yt-paper-toast { top: calc(var(--ytmls-am-top, 64px) + 82px) !important; }
 html.ytmls-am tp-yt-paper-toast.ytmls-am-toast-gone { opacity: 0 !important; pointer-events: none !important; transition: opacity .3s ease !important; }
 
 /* "Reduce transparency": solid surfaces, no blur. */
@@ -577,7 +555,7 @@ html.ytmls-am tp-yt-paper-toast.ytmls-am-toast-gone { opacity: 0 !important; poi
   html.ytmls-am .ytmls-am-sidebar { background: #232327; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ytmls-am-btn, .ytmls-am-progress-track, .ytmls-am-time, .ytmls-am-toast, .ytmls-am-volume-knob { transition: none; }
+  .ytmls-am-btn, .ytmls-am-progress-track, .ytmls-am-time, .ytmls-am-volume-knob { transition: none; }
 }
 
 /* comments-toggle.js: YouTube Music's comments, hidden by the setting. */
@@ -683,99 +661,7 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
   #ytmls-fullscreen.ytmls-full-mac .ytmls-full-line { font-size: calc(clamp(26px, 6vw, 48px) * var(--ytmls-full-font-scale, 1)); }
 }
 
-/* ---------- Lyrics panel on the right (side-lyrics.js), like the Mac's lyrics sidebar ---------- */
-#ytmls-side-lyrics, #ytmls-side-queue { display: none; }
-html.ytmls-am :is(#ytmls-side-lyrics, #ytmls-side-queue):not([hidden]) {
-  position: fixed;
-  z-index: 61;
-  top: calc(var(--ytmls-am-top, 64px) + 2px);
-  right: 8px;
-  bottom: 8px;
-  width: clamp(290px, 27vw, 420px);
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  border-radius: 18px;
-  background: rgb(36 36 40 / .62);
-  -webkit-backdrop-filter: blur(34px) saturate(170%);
-  backdrop-filter: blur(34px) saturate(170%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1), 0 14px 40px rgb(0 0 0 / .4);
-  clip-path: inset(0 round 18px);
-  color: #fff;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", Roboto, sans-serif;
-  animation: ytmls-side-in .32s cubic-bezier(.2, .9, .3, 1.1);
-}
-@keyframes ytmls-side-in { from { opacity: 0; transform: translateX(24px); } }
-.ytmls-side-head { display: flex; align-items: center; gap: 8px; padding: 12px 10px 4px 18px; }
-.ytmls-side-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: rgb(255 255 255 / .6); }
-.ytmls-side-close { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 999px; background: rgb(255 255 255 / .08); color: rgb(255 255 255 / .8); cursor: pointer; }
-.ytmls-side-close:hover { background: rgb(255 255 255 / .16); }
-.ytmls-side-close svg { width: 15px; height: 15px; display: block; }
-.ytmls-side-message { margin: 18px; font-size: 14px; color: rgb(255 255 255 / .6); }
-.ytmls-side-message[hidden] { display: none; }
-.ytmls-side-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 18vh 10px 40vh;
-  scrollbar-width: none;
-  overscroll-behavior: contain;
-  -webkit-mask-image: linear-gradient(transparent, #000 10%, #000 82%, transparent);
-  mask-image: linear-gradient(transparent, #000 10%, #000 82%, transparent);
-}
-.ytmls-side-list::-webkit-scrollbar { display: none; }
-.ytmls-side-line {
-  display: block;
-  width: 100%;
-  margin: 0;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: rgb(255 255 255 / .34);
-  font: inherit;
-  font-size: clamp(19px, 1.55vw, 26px);
-  font-weight: 800;
-  line-height: 1.6; /* room for readings above the words */
-  letter-spacing: -.01em;
-  text-align: left;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-  transform-origin: 0 50%;
-  transition: color .3s, transform .3s cubic-bezier(.2, .9, .3, 1.2), filter .3s;
-}
-.ytmls-side-line:hover { background: rgb(255 255 255 / .07); }
-#ytmls-side-lyrics[data-synced="true"] .ytmls-side-line:not(.is-current):not(.is-near) { filter: blur(.7px); }
-#ytmls-side-lyrics[data-synced="true"] .ytmls-side-list:hover .ytmls-side-line { filter: none; }
-.ytmls-side-line.is-past { color: rgb(255 255 255 / .42); }
-.ytmls-side-line.is-near { color: rgb(255 255 255 / .5); }
-.ytmls-side-line.is-current { color: #fff; transform: scale(1.03); }
-#ytmls-side-lyrics[data-synced="false"] .ytmls-side-line { color: rgb(255 255 255 / .86); cursor: default; }
-.ytmls-side-line rt { font-size: .38em; font-weight: 600; }
-#ytmls-side-lyrics .ytmls-side-line .ytmls-word { color: inherit; opacity: 1; background: none; -webkit-text-fill-color: currentColor; filter: none; transition: none; }
-/* Word-by-word light in the current line (side-lyrics.js, sideLyricsWordProgress): words still to
-   come are dim, sung words white, and the word being sung fills from the left. */
-#ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word { color: rgb(255 255 255 / .45); }
-#ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word.is-sung { color: #fff; }
-/* A word without readings fills as one piece. With readings, the word's own fill would not reach
-   the reading above the line (it vanished), so each piece (base, reading, plain text) fills by its
-   own share (--ytmls-part-progress, worked out from --ytmls-word-progress). */
-#ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word.is-now:not([data-reading-parts="true"]),
-#ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word.is-now[data-reading-parts="true"] :is(rb, rt, .ytmls-reading-plain) {
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  background: linear-gradient(90deg, #fff 0, #fff var(--p), rgb(255 255 255 / .45) calc(var(--p) + 6%), rgb(255 255 255 / .45) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  transition: none;
-}
-#ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word.is-now:not([data-reading-parts="true"]) { --p: var(--ytmls-word-progress, 0%); }
-#ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word.is-now[data-reading-parts="true"] :is(rb, rt, .ytmls-reading-plain) { --p: var(--ytmls-part-progress, 0%); }
 .ytmls-am-btn.is-on { background: rgb(255 255 255 / .16); }
-@media (prefers-reduced-motion: reduce) {
-  html.ytmls-am #ytmls-side-lyrics:not([hidden]) { animation: none; }
-  .ytmls-side-line { transition: none; }
-}
 
 /* Sidebar header: the wide / icon-only switch at its top right, like the Mac's sidebar button. */
 .ytmls-am-side-head { display: flex; justify-content: flex-end; margin: -6px 0 2px; }
@@ -798,30 +684,6 @@ html.ytmls-am-compact:not(.ytmls-am-drawer-open):not(.ytmls-am-side-peek) .ytmls
 @media (prefers-reduced-motion: reduce) {
   .ytmls-am-sidebar, .ytmls-am-toolbar, .ytmls-am-item, .ytmls-am-item-label, .ytmls-am-search, .ytmls-am-heading { transition: none !important; }
 }
-
-/* ---------- "Up Next" panel (the same glass panel as the lyrics) ---------- */
-.ytmls-queue-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 8px 14px; scrollbar-width: thin; overscroll-behavior: contain; }
-.ytmls-queue-row {
-  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px;
-  width: 100%; padding: 6px 8px; border: 0; border-radius: 10px; background: transparent;
-  color: #fff; font: inherit; text-align: left; cursor: pointer;
-}
-.ytmls-queue-row:hover { background: rgb(255 255 255 / .07); }
-.ytmls-queue-row.is-current { background: rgb(255 255 255 / .12); }
-.ytmls-queue-art { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; background: rgb(255 255 255 / .08); box-shadow: 0 2px 8px rgb(0 0 0 / .3); }
-.ytmls-queue-text { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
-.ytmls-queue-title, .ytmls-queue-byline { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ytmls-queue-title { font-size: 13px; font-weight: 600; }
-.ytmls-queue-row.is-current .ytmls-queue-title { color: var(--am-accent, #fa2d48); }
-.ytmls-queue-byline { font-size: 12px; color: rgb(255 255 255 / .55); }
-.ytmls-queue-duration { font-size: 11.5px; font-variant-numeric: tabular-nums; color: rgb(255 255 255 / .45); }
-/* The playing song: three small bars, like the Mac. */
-.ytmls-queue-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
-.ytmls-queue-bars i { width: 3px; height: 100%; border-radius: 1px; background: var(--am-accent, #fa2d48); animation: ytmls-queue-bar .9s ease-in-out infinite alternate; transform-origin: bottom; }
-.ytmls-queue-bars i:nth-child(2) { animation-delay: -.3s; }
-.ytmls-queue-bars i:nth-child(3) { animation-delay: -.6s; }
-@keyframes ytmls-queue-bar { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
-@media (prefers-reduced-motion: reduce) { .ytmls-queue-bars i { animation: none; } }
 
 /* ---------- Home and browse pages, Apple-style (Mac Music-style screen only) ----------
    Only looks: type, corners, shadows and colours; no sizes or layout of YouTube Music's own. */
@@ -940,9 +802,11 @@ html.ytmls-am ytmusic-menu-popup-renderer :is(tp-yt-paper-item, a, #navigation-e
 html.ytmls-am ytmusic-menu-popup-renderer tp-yt-paper-item::before { background: transparent !important; opacity: 0 !important; }
 html.ytmls-am ytmusic-menu-popup-renderer { box-shadow: 0 18px 48px rgb(0 0 0 / .42), 0 2px 8px rgb(0 0 0 / .2) !important; border: 0 !important; }
 /* No edge line at all: the dropdown and every wrapper between it and the menu draw no border, ring
-   or shadow of their own (only the menu's soft drop shadow stays). */
+   or shadow of their own (only the menu's soft drop shadow stays). The wrappers by name: "any
+   element that holds the menu" (*:has(…)) made the browser restyle a whole long playlist (some
+   16,000 parts for 1,000 songs) whenever anything in it changed, such as the playing song's mark. */
 html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-menu-popup-renderer),
-html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-menu-popup-renderer) *:has(ytmusic-menu-popup-renderer) {
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-menu-popup-renderer) :is(#contentWrapper, .dropdown-content, #contentWrapper > *, .dropdown-content > *):not(ytmusic-menu-popup-renderer) {
   border: 0 !important; outline: none !important; box-shadow: none !important; background: transparent !important;
 }
 html.ytmls-am ytmusic-menu-popup-renderer :is(tp-yt-paper-listbox, #items, [role="listbox"], [role="menu"]) { border: 0 !important; box-shadow: none !important; }
@@ -1036,7 +900,7 @@ html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page) ytmusic-responsi
   border-bottom: 0 !important;
   border-radius: 8px !important;
 }
-html.ytmls-am ytmusic-browse-response:has(:is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)) :is(ytmusic-shelf-renderer, ytmusic-playlist-shelf-renderer) ytmusic-responsive-list-item-renderer:nth-of-type(even):not(:hover):not([is-selected]) {
+html.ytmls-am ytmusic-browse-response[data-ytmls-header] :is(ytmusic-shelf-renderer, ytmusic-playlist-shelf-renderer) ytmusic-responsive-list-item-renderer:nth-of-type(even):not(:hover):not([is-selected]) {
   background-color: rgb(255 255 255 / .035) !important;
 }
 html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page) ytmusic-responsive-list-item-renderer .title { font-weight: 600 !important; }
@@ -1135,8 +999,11 @@ html.ytmls-am.ytmls-am.ytmls-am ytmusic-app-layout[no-animation] > ytmusic-playe
 /* While it opens or closes, nothing inside the page is blurred: not the frosted glass (tabs,
    buttons) and not the lyrics lines around the current one. The page is fading and scaling, and
    each blur had to be worked out again for every frame of the motion. They come back when it has
-   settled (ytmls-am-page-moving goes 0.7 s after the change). */
-html.ytmls-am.ytmls-am-page-moving ytmusic-player-page[slot="player-page"] * {
+   settled (ytmls-am-page-moving goes 0.7 s after the change). Only the parts that have glass, by
+   name: "everything in the page" (… *) made the browser restyle every element of the document, the
+   rows of a long playlist behind included, at the start and end of each slide. */
+html.ytmls-am.ytmls-am-page-moving ytmusic-player-page[slot="player-page"] :is(.ytmls-tool-button, .ytmls-source-badge, .ytmls-more-menu, #ytmls-tools-pane, #ytmls-track-offset-popover, .ytmls-seg-lens),
+html.ytmls-am.ytmls-am-page-moving ytmusic-player-page[slot="player-page"] :is(.ytmls-tool-button, .ytmls-source-badge)::after {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
@@ -1162,31 +1029,13 @@ html.ytmls-am ytmusic-player-page { isolation: isolate; }
 .ytmls-am-ambient.is-ready { opacity: 1; }
 .ytmls-am-ambient.is-leaving { opacity: 0; }
 /* One small canvas, stretched over the window (apple-shell.js draws the drifting shapes and the
-   veil into it about 12 times a second; still when motion is reduced or animations are off). */
+   veil into it twice a second, holding still while something scrolls; still when motion is reduced or animations are off). */
 .ytmls-am-ambient-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* Fullscreen lyrics: over its own still backdrop. */
 #ytmls-fullscreen > .ytmls-am-ambient { position: absolute; z-index: -1; }
-
-/* ---------- Up Next panel: 次に再生 / 履歴 and 自動再生 ---------- */
-.ytmls-queue-tabs { display: flex; margin: 2px 14px 6px; padding: 2px; border-radius: 9px; background: rgb(255 255 255 / .08); }
-.ytmls-queue-tabs button {
-  flex: 1; padding: 5px 0; border: 0; border-radius: 7px; background: transparent; color: rgb(255 255 255 / .75);
-  font: 600 12px/1.4 inherit; font-family: inherit; cursor: pointer; transition: background-color .18s, color .18s;
-}
-.ytmls-queue-tabs button[aria-selected="true"] { background: rgb(255 255 255 / .2); color: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
-.ytmls-queue-section {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 12px 8px 6px; font-size: 13px; font-weight: 700; color: #fff;
-}
-.ytmls-queue-section:first-child { padding-top: 4px; }
-.ytmls-queue-autoplay {
-  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 8px; border: 0; border-radius: 999px;
-  background: rgb(255 255 255 / .08); color: rgb(255 255 255 / .6); font: 600 11.5px/1.3 inherit; font-family: inherit; cursor: pointer;
-  transition: background-color .18s, color .18s;
-}
-.ytmls-queue-autoplay svg { width: 17px; height: 17px; }
-.ytmls-queue-autoplay:hover { background: rgb(255 255 255 / .14); }
-.ytmls-queue-autoplay.is-on { background: rgb(250 45 72 / .18); color: var(--am-accent, #fa2d48); }
+/* Once the moving background has come in, the fullscreen lyrics' own still backdrop under it is not
+   drawn: it was completely covered, and it drifted, so it was redrawn for every frame unseen. */
+#ytmls-fullscreen:has(> .ytmls-am-ambient.is-ready) > :is(.ytmls-full-backdrop, .ytmls-full-aurora) { display: none !important; }
 
 /* ---------- Album / playlist: red 再生 and シャッフル capsules (apple-shell.js, ensureAlbumActions) ---------- */
 html.ytmls-am .ytmls-am-native-hidden { display: none !important; }
@@ -1221,7 +1070,10 @@ html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page) ytmusic-responsi
   background: linear-gradient(#fff, #fff) 0 100% / 3px 100% no-repeat,
               linear-gradient(#fff, #fff) 6px 100% / 3px 60% no-repeat,
               linear-gradient(#fff, #fff) 12px 100% / 3px 80% no-repeat;
-  animation: ytmls-am-list-bars .9s ease-in-out infinite alternate;
+  /* In steps, about seven times a second like a level meter, not on every frame: each step makes the
+     browser draw the list (and the glass over it) again, and at 60 a second the queue panel and long
+     playlists kept it busy all the time. */
+  animation: ytmls-am-list-bars .9s steps(6, jump-none) infinite alternate;
 }
 @keyframes ytmls-am-list-bars {
   0% { background-size: 3px 30%, 3px 100%, 3px 55%; }
@@ -1249,18 +1101,23 @@ html.ytmls-am.ytmls-am-ambient-on .music-glass-aurora { display: none !important
    so nothing shows through. */
 html.ytmls-am.ytmls-am ytmusic-player-page { background: transparent !important; }
 html.ytmls-am ytmusic-player-page > .music-glass-surface { visibility: hidden !important; }
-html.ytmls-am ytmusic-app-layout[player-page-open]:not([player-fullscreened]) :is(ytmusic-browse-response, ytmusic-search-page, ytmusic-app-layout > #content, ytmusic-app-layout > [slot="content"]):not(ytmusic-player-page *) {
-  visibility: hidden !important;
-  transition: visibility 0s linear 360ms;
-}
-/* Once it is open and still, the pages behind are not drawn at all (content-visibility): an album
-   or home page there has thousands of parts whose styles and layout the browser otherwise kept
-   working out while the song played and the lyrics scrolled. Back the moment it starts to close.
+/* Once it has slid open (apple-shell.js adds .ytmls-am-behind-off 360ms after it starts to open, and
+   takes it away the moment it starts to close), the pages behind are not drawn at all
+   (content-visibility): an album or home page there has thousands of parts whose styles and layout
+   the browser otherwise kept working out while the song played and the lyrics scrolled. Only that:
+   they used to be made invisible (visibility) as well, and since every part takes its visibility
+   from the page, opening and closing made the browser restyle all of them, every row of a long
+   playlist, right in the middle of the slide.
    .ytmls-am-prewarm: let out for a moment once, while still invisible, so it is laid out and its
    pictures decoded before the first close (apple-shell.js, prewarmBehind). */
-html.ytmls-am.ytmls-am-page-open:not(.ytmls-am-page-moving):not(.ytmls-am-prewarm) ytmusic-app-layout[player-page-open]:not([player-fullscreened]) > :is(#content, [slot="content"]):not(ytmusic-player-page):not(:has(ytmusic-player-page)),
-html.ytmls-am.ytmls-am-page-open:not(.ytmls-am-page-moving):not(.ytmls-am-prewarm) ytmusic-app-layout[player-page-open]:not([player-fullscreened]) :is(ytmusic-browse-response, ytmusic-search-page):not(ytmusic-player-page *):not(:has(ytmusic-player-page)) {
+html.ytmls-am.ytmls-am-page-open.ytmls-am-behind-off:not(.ytmls-am-prewarm) ytmusic-app-layout[player-page-open]:not([player-fullscreened]) > :is(#content, [slot="content"]):not(ytmusic-player-page):not(:has(ytmusic-player-page)),
+html.ytmls-am.ytmls-am-page-open.ytmls-am-behind-off:not(.ytmls-am-prewarm) ytmusic-app-layout[player-page-open]:not([player-fullscreened]) :is(ytmusic-browse-response, ytmusic-search-page):not(ytmusic-player-page *):not(:has(ytmusic-player-page)) {
   content-visibility: hidden;
+}
+/* During the warm-up it is laid out but must not be seen through the see-through Now Playing page:
+   made transparent as a whole (opacity is not passed down, so its parts are not restyled). */
+html.ytmls-am.ytmls-am-page-open.ytmls-am-prewarm ytmusic-app-layout[player-page-open]:not([player-fullscreened]) > :is(#content, [slot="content"]):not(ytmusic-player-page):not(:has(ytmusic-player-page)) {
+  opacity: 0 !important;
 }
 
 /* ---------- Now Playing page across the whole window ----------
@@ -1295,33 +1152,35 @@ html.ytmls-am.ytmls-am-side-peek .ytmls-am-sidebar { display: flex; width: 226px
    Library pages are the browse pages with a grid or a song list and filter chips but no carousels
    (the home page has carousels). Looks only; YouTube Music's own sizes stay. */
 /* The filter chips joined into one glass segmented bar, the chosen one a light bead. */
-html.ytmls-am ytmusic-browse-response:has(ytmusic-chip-cloud-renderer):not(:has(ytmusic-carousel-shelf-renderer)) ytmusic-chip-cloud-renderer #chips {
+html.ytmls-am ytmusic-browse-response[data-ytmls-library] ytmusic-chip-cloud-renderer #chips {
   border-radius: 12px;
   background: rgb(255 255 255 / .07);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   backdrop-filter: blur(20px) saturate(160%);
 }
-html.ytmls-am ytmusic-browse-response:has(ytmusic-chip-cloud-renderer):not(:has(ytmusic-carousel-shelf-renderer)) ytmusic-chip-cloud-chip-renderer :is(a, .gradient-box) {
+html.ytmls-am ytmusic-browse-response[data-ytmls-library] ytmusic-chip-cloud-chip-renderer :is(a, .gradient-box) {
   background: transparent !important;
   box-shadow: none !important;
   border-radius: 9px !important;
 }
-html.ytmls-am ytmusic-browse-response:has(ytmusic-chip-cloud-renderer):not(:has(ytmusic-carousel-shelf-renderer)) ytmusic-chip-cloud-chip-renderer:hover :is(a, .gradient-box) { background: rgb(255 255 255 / .08) !important; }
-html.ytmls-am ytmusic-browse-response:has(ytmusic-chip-cloud-renderer):not(:has(ytmusic-carousel-shelf-renderer)) ytmusic-chip-cloud-chip-renderer:is([is-selected], [chip-style="STYLE_PRIMARY"]) :is(a, .gradient-box) {
+html.ytmls-am ytmusic-browse-response[data-ytmls-library] ytmusic-chip-cloud-chip-renderer:hover :is(a, .gradient-box) { background: rgb(255 255 255 / .08) !important; }
+html.ytmls-am ytmusic-browse-response[data-ytmls-library] ytmusic-chip-cloud-chip-renderer:is([is-selected], [chip-style="STYLE_PRIMARY"]) :is(a, .gradient-box) {
   background: rgb(255 255 255 / .9) !important;
   box-shadow: 0 1px 4px rgb(0 0 0 / .25) !important;
 }
 /* Grid: the artwork lifts a little under the pointer, like the Mac's library. */
 html.ytmls-am ytmusic-grid-renderer ytmusic-two-row-item-renderer :is(ytmusic-thumbnail-renderer, .image-wrapper) {
-  transition: transform .25s cubic-bezier(.2, .9, .3, 1.2), box-shadow .25s ease;
+  /* The shadow comes at once: a fading shadow is redrawn for every frame, card after card while the
+     grid scrolls under the pointer. The lift itself is cheap to move. */
+  transition: transform .25s cubic-bezier(.2, .9, .3, 1.2);
 }
 html.ytmls-am ytmusic-grid-renderer ytmusic-two-row-item-renderer:hover :is(ytmusic-thumbnail-renderer, .image-wrapper) {
   transform: translateY(-3px) scale(1.015);
   box-shadow: 0 14px 30px rgb(0 0 0 / .4), 0 2px 6px rgb(0 0 0 / .22);
 }
 /* Song lists in the library: soft stripes, like the Mac's Songs view. */
-html.ytmls-am ytmusic-browse-response:has(ytmusic-chip-cloud-renderer):not(:has(ytmusic-carousel-shelf-renderer)) :is(ytmusic-shelf-renderer, ytmusic-playlist-shelf-renderer) ytmusic-responsive-list-item-renderer:nth-of-type(even):not(:hover):not([is-selected]) {
+html.ytmls-am ytmusic-browse-response[data-ytmls-library] :is(ytmusic-shelf-renderer, ytmusic-playlist-shelf-renderer) ytmusic-responsive-list-item-renderer:nth-of-type(even):not(:hover):not([is-selected]) {
   background-color: rgb(255 255 255 / .035) !important;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1382,7 +1241,6 @@ html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page, ytmusic-tabbed-s
 /* The sidebar is shown only over the page, always wide: its own wide / icon switch is not needed. */
 html.ytmls-am.ytmls-am-autohide .ytmls-am-side-toggle { display: none !important; }
 /* The banner is centred in the window (no sidebar column any more). */
-html.ytmls-am.ytmls-am-autohide .ytmls-am-toast { left: 50vw; }
 
 /* ---------- Sort menu (並べ替え) and other choice menus: the same glass as the song menus ----------
    YouTube Music draws these with its multi-select menu (a title, then rows with a check). */
@@ -1511,14 +1369,16 @@ html.ytmls-am.music-glass ytmusic-player:not([video-mode]) #song-image::before {
   filter: blur(30px);
   transform: translateY(26px);
   pointer-events: none;
-  transition: transform .6s ease, opacity .6s ease, filter .6s ease;
+  /* Not the blur: a changing blur is worked out again for every frame, right when a song starts or
+     stops and the machine is busy with it. The shadow comes in and goes with its opacity and place. */
+  transition: transform .6s ease, opacity .6s ease;
 }
 html.ytmls-am.music-glass.ytmls-am-paused ytmusic-player:not([video-mode]) #song-image {
   transform: scale(.86);
   transition: transform .5s cubic-bezier(.4, 0, .2, 1) .25s !important;
 }
 html.ytmls-am.music-glass.ytmls-am-paused ytmusic-player:not([video-mode]) #song-image::before {
-  opacity: .55; filter: blur(18px); transform: translateY(10px);
+  opacity: .55; transform: translateY(10px);
   transition-delay: .25s;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1537,10 +1397,6 @@ html.ytmls-am #ytmls-fullscreen.ytmls-full-mac:has(.ytmls-full-transport-play[da
   html.ytmls-am #ytmls-panel #ytmls-list, #ytmls-fullscreen.ytmls-full-mac .ytmls-full-list { transition: none; }
 }
 
-/* The right lyrics panel: the word being sung rises a little too (style.css has the main panel's). */
-html:not(.ytmls-extra-motion-disabled) #ytmls-side-lyrics .ytmls-side-line.has-words .ytmls-word { display: inline-block; white-space: pre-wrap; transform: translateY(0); transition: transform 600ms cubic-bezier(.2, .8, .3, 1); }
-html:not(.ytmls-extra-motion-disabled) #ytmls-side-lyrics .ytmls-side-line.is-current.has-words .ytmls-word:is(.is-now, .is-sung) { transform: translateY(-.06em); }
-@media (prefers-reduced-motion: reduce) { #ytmls-side-lyrics .ytmls-word { transform: none !important; transition: none !important; } }
 
 /* The old cover over the new one while it fades out (apple-shell.js, crossfadeImage). */
 .ytmls-cover-ghost { position: absolute; z-index: 1; margin: 0; pointer-events: none; opacity: 1; transition: opacity .5s ease; }

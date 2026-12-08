@@ -222,6 +222,17 @@ function readingTokensToRomaji(tokens) {
 }
 
 // Feature: state.js
+// YouTube Music's own one-of-a-kind parts (the Now Playing page, the player bar), found once and kept
+// while they are on the page. They come after the page's content, so every document-wide look for
+// them first walked past each row of a long playlist (thousands of parts for 1,000 songs).
+const ytmKeptParts = new Map();
+function ytmPart(selector) {
+  const kept = ytmKeptParts.get(selector);
+  if (kept && kept.isConnected) return kept;
+  const el = document.querySelector(selector);
+  if (el) ytmKeptParts.set(selector, el); else ytmKeptParts.delete(selector);
+  return el;
+}
   const STATE = {
     enabled: true,
     fontSize: 32,
@@ -570,7 +581,7 @@ function perfProbeFramesText() {
   const lyricsThemeMedia = matchMedia('(prefers-color-scheme: light)');
   lyricsThemeMedia.addEventListener('change', scheduleLyricsThemeRefresh);
   function updateLyricsTheme(force = false) {
-    const roots = [document.querySelector('ytmusic-player-page'), document.querySelector('ytmusic-app'), document.body, document.documentElement];
+    const roots = [ytmPart('ytmusic-player-page'), document.querySelector('ytmusic-app'), document.body, document.documentElement];
     for (const root of roots) {
       if (!root || observedThemeRoots.has(root)) continue;
       observedThemeRoots.add(root);
@@ -957,14 +968,29 @@ function perfProbeFramesText() {
     if (playerPageTabsCache && now && now - playerPageTabsCache.at < 120 && playerPageTabsCache.tabs.every(el => el.isConnected)) return playerPageTabsCache.tabs.slice();
     const out = [];
     const seen = new Set();
-    for (const selector of selectors) {
-      for (const el of document.querySelectorAll(selector)) {
+    // Looked for inside the Now Playing page (its tab strip first), not the whole document: each
+    // selector made the browser walk every element of the page, a long playlist's rows included,
+    // a dozen times per look.
+    const page = ytmPart('ytmusic-player-page');
+    // YouTube Music can leave an old tab strip next to a new one: the one that shows (asked only
+    // when there are several, like glass-segment.js), and with none showing, the page-wide look.
+    const strips = page ? [...page.querySelectorAll('#tabs, tp-yt-paper-tabs, paper-tabs')] : [];
+    const strip = strips.length === 1 ? strips[0]
+      : strips.find(el => typeof el.checkVisibility === 'function' ? el.checkVisibility() : el.getClientRects?.().length > 0) || null;
+    const scopes = strip ? [strip, page] : [page || document];
+    for (const scope of scopes) {
+     if (out.length && scope !== scopes[0]) break;
+     for (const selector of (scope === strip ? ['tp-yt-paper-tab', 'paper-tab', '[role="tab"]'] : selectors)) {
+      for (const el of scope.querySelectorAll(selector)) {
         if (seen.has(el)) continue;
         seen.add(el);
+        // The page-wide look skips the tabs of a hidden old strip (pressing one opens nothing).
+        if (strip && scope !== strip && strips.length > 1 && el.closest?.('#tabs, tp-yt-paper-tabs, paper-tabs') !== strip && strips.includes(el.closest?.('#tabs, tp-yt-paper-tabs, paper-tabs'))) continue;
         if (!isUsableTabElement(el)) continue;
         if (el.closest && el.closest('[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"]')) continue;
         out.push(el);
       }
+     }
     }
     if (now) playerPageTabsCache = {at: now, tabs: out.slice()};
     return out;
@@ -1240,7 +1266,7 @@ function perfProbeFramesText() {
     }
 
     // 2) 子要素の文字しか取れないUI。
-    const roots = [document.querySelector('ytmusic-player-page'), document.querySelector('#side-panel')].filter(Boolean);
+    const roots = [ytmPart('ytmusic-player-page'), document.querySelector('#side-panel')].filter(Boolean);
     const selectors = ['yt-formatted-string', '.tab-content', '[aria-label]', '[title]', 'span'];
     const seen = new Set();
     for (const root of roots) {
@@ -1612,7 +1638,7 @@ function perfProbeFramesText() {
     Object.assign(externalLyricsButton.style, {fontFamily: type.fontFamily, fontSize: type.fontSize, fontWeight: type.fontWeight, letterSpacing: type.letterSpacing});
     if (externalLyricsOpen) hideExternalBackdrop(side, tab);
     Object.assign(externalLyricsButton.style, {left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px'});
-    const bottom = Math.min(sideRect.bottom, document.querySelector('ytmusic-player-bar')?.getBoundingClientRect().top || innerHeight, innerHeight);
+    const bottom = Math.min(sideRect.bottom, ytmPart('ytmusic-player-bar')?.getBoundingClientRect().top || innerHeight, innerHeight);
         // Align the external lyrics surface with the visible tabs, including the
     // widened left edge on wide screens. Native lyrics keep their own layout.
     const tabs = document.querySelector('ytmusic-player-page tp-yt-paper-tabs') || document.querySelector('ytmusic-player-page [role="tablist"]');
@@ -1661,7 +1687,9 @@ function openSettingsOverlay() {
   close.type = 'button';
   close.className = 'ytmls-settings-close';
   close.setAttribute('aria-label', '閉じる');
-  close.textContent = '×';
+  // Drawn, not the × character: the character sat off centre in the circle (its glyph box differs
+  // from font to font).
+  close.innerHTML = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
   close.addEventListener('click', closeSettingsOverlay);
   sheet.append(frame, close);
   el.append(sheet);
@@ -2428,7 +2456,6 @@ addEventListener('message', (event) => {
       `Guide layout: ${guideLayoutDiagnostics()}`,
       `Player page layout: ${playerPageLayoutDiagnostics()}`,
       `Mac toolbar: ${macToolbarDiagnostics()}`,
-      `Side lyrics: ${typeof sideLyricsDiagnostics === "function" ? sideLyricsDiagnostics() : "n/a"}`,
       `Next lyrics: ${typeof prefetchDiagnostics === "function" ? prefetchDiagnostics() : "n/a"}`,
       `Player size: ${playerSizeDiagnostics()}`,
       `Mac pages: ${macPagesDiagnostics()}`,
@@ -2443,7 +2470,7 @@ addEventListener('message', (event) => {
   // from song to song). The player element and its frame, their own style attributes, YouTube
   // Music's attributes, and the size variables set on the page.
   function playerSizeDiagnostics() {
-    const page = document.querySelector("ytmusic-app-layout > ytmusic-player-page") || document.querySelector("ytmusic-player-page");
+    const page = document.querySelector("ytmusic-app-layout > ytmusic-player-page") || ytmPart('ytmusic-player-page');
     if (!page) return "none";
     const box = el => { if (!el) return "-"; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return `${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)} css:${cs.width}/${cs.height} max:${cs.maxWidth}/${cs.maxHeight} pad:${cs.padding} tf:${cs.transform === "none" ? "-" : cs.transform.slice(0, 40)}`; };
     const attrs = el => el ? [...el.attributes].filter(a => !/^(class|style|id|role|tabindex|aria-)/.test(a.name)).map(a => `${a.name}=${String(a.value).slice(0, 24)}`).join(",") : "-";
@@ -2508,7 +2535,7 @@ addEventListener('message', (event) => {
   function macToolbarDiagnostics() {
     try {
       if (!document.getElementById("ytmls-am")) return "off";
-      const bar = document.querySelector("ytmusic-player-bar");
+      const bar = ytmPart('ytmusic-player-bar');
       const describe = (el) => el ? `${el.localName}${el.id ? "#" + el.id : ""}${el.classList.length ? "." + [...el.classList].slice(0, 2).join(".") : ""}` : "none";
       return [["play", "#play-pause-button"], ["prev", ".previous-button"], ["next", ".next-button"], ["shuffle", ".shuffle"], ["repeat", ".repeat"]].map(([name, selector]) => {
         const ours = document.querySelector(`#ytmls-am .ytmls-am-${name}`);
@@ -2540,7 +2567,7 @@ addEventListener('message', (event) => {
   // anything whose tag or id says "comment". Element names, ids, classes and sizes only.
   function playerPageLayoutDiagnostics() {
     try {
-      const page = document.querySelector("ytmusic-player-page");
+      const page = ytmPart('ytmusic-player-page');
       if (!page) return "no player page";
       const box = (el) => { const r = el.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)}`; };
       const describe = (el) => `${el.localName}${el.id ? "#" + el.id : ""}${el.classList.length ? "." + [...el.classList].slice(0, 3).join(".") : ""}(${box(el)})`;
@@ -3574,18 +3601,11 @@ addEventListener('message', (event) => {
     if (!trackTimingPopoverOpen()) return;
     // Opened from the その他 menu: it takes the place of the panes under 歌詞候補 / その他 (from the
     // source label's left edge to the buttons' right edge, under the row of buttons), like them.
-    if (trackTimingPopoverEl.dataset.docked === 'true') {
-      const panel = document.querySelector('#ytmls-panel')?.getBoundingClientRect();
-      const tools = document.querySelector('#ytmls-tools')?.getBoundingClientRect();
-      const more = document.querySelector('#ytmls-more > summary')?.getBoundingClientRect();
-      if (panel && tools && more && panel.width > 0) {
-        const top = tools.bottom + 8;
-        trackTimingPopoverEl.style.left = `${Math.round(panel.left)}px`;
-        trackTimingPopoverEl.style.top = `${Math.round(top)}px`;
-        trackTimingPopoverEl.style.width = `${Math.round(Math.max(280, more.right - panel.left))}px`;
-        trackTimingPopoverEl.style.maxHeight = `${Math.round(Math.max(200, Math.min(panel.bottom, window.innerHeight) - top - 12))}px`;
-        return;
-      }
+    // Docked, it sits in the panel's own flow above the lyrics (like the 歌詞候補 pane), so the lyrics
+    // move down under it instead of being covered: no coordinates of its own.
+    if (trackTimingPopoverEl.dataset.docked === 'true' && trackTimingPopoverEl.parentElement?.id === 'ytmls-panel') {
+      for (const prop of ['left', 'top', 'width', 'max-height']) trackTimingPopoverEl.style.removeProperty(prop);
+      return;
     }
     trackTimingPopoverEl.style.removeProperty('width');
     trackTimingPopoverEl.style.removeProperty('max-height');
@@ -3618,6 +3638,11 @@ addEventListener('message', (event) => {
       if (typeof closeLyricsToolsPane === 'function' && lyricsToolsPaneEl && !lyricsToolsPaneEl.hidden) closeLyricsToolsPane();
       anchor = more.querySelector(':scope > summary') || anchor;
     }
+    // Docked: into the lyrics panel, just above the lyrics; otherwise floating over the page.
+    const panelEl = more ? document.getElementById('ytmls-panel') : null;
+    const lyricsList = panelEl?.querySelector(':scope > #ytmls-list');
+    if (panelEl && lyricsList) { if (trackTimingPopoverEl.nextElementSibling !== lyricsList) panelEl.insertBefore(trackTimingPopoverEl, lyricsList); }
+    else { trackTimingPopoverEl.dataset.docked = 'false'; if (trackTimingPopoverEl.parentElement !== document.body) document.body.appendChild(trackTimingPopoverEl); }
     trackTimingAnchor = anchor;
     trackTimingPopoverEl.hidden = false;
     // Not shown until it is placed, so the first frame is not drawn at the old spot.
@@ -3708,7 +3733,7 @@ addEventListener('message', (event) => {
   }
 
   function ensurePlayerBarTimingControl() {
-    const playerBar = document.querySelector('ytmusic-player-bar');
+    const playerBar = ytmPart('ytmusic-player-bar');
     if (!playerBar) return;
     // In the Mac Music-style screen (apple-shell.js) YouTube Music's player bar is hidden, so use the menu.
     const useMenu = window.innerWidth <= 1100 || document.documentElement.classList.contains('ytmls-am');
@@ -3781,6 +3806,21 @@ addEventListener('message', (event) => {
 
   function ensureTrackTimingPopover() {
     if (trackTimingPopoverEl && trackTimingPopoverEl.isConnected) return;
+    // Taken out with the lyrics panel it was docked in (the panel is rebuilt when the lyrics tab goes
+    // away and comes back): the same pane goes back to the page, closed, not a second one (its
+    // listeners are already in place).
+    if (trackTimingPopoverEl) {
+      // A slider moved but not let go yet: kept, as closing the pane would.
+      if (trackTimingPreview?.videoId === getTrackOffsetVideoId(false)) saveCurrentTrackTimingPoints(trackTimingPreview.points, false);
+      trackTimingPopoverEl.hidden = true;
+      trackTimingPopoverEl.dataset.docked = 'false';
+      delete trackTimingPopoverEl.dataset.morphing;
+      trackTimingPopoverEl.style.removeProperty('pointer-events');
+      trackTimingButtonEl?.setAttribute('aria-expanded', 'false');
+      trackTimingAnchor = null;
+      document.body.appendChild(trackTimingPopoverEl);
+      return;
+    }
     const pop = document.createElement('div');
     pop.id = 'ytmls-track-offset-popover';
     pop.hidden = true;
@@ -4115,13 +4155,11 @@ addEventListener('message', (event) => {
       ? navigator.mediaSession.metadata
       : null;
 
-    const titleEl =
-      document.querySelector("ytmusic-player-bar .title") ||
-      document.querySelector(".title.ytmusic-player-bar");
-
-    const bylineEl =
-      document.querySelector("ytmusic-player-bar .byline") ||
-      document.querySelector(".byline.ytmusic-player-bar");
+    // Inside the player bar (kept once found): a document-wide look walked past every row of a long
+    // playlist first, several times a second.
+    const bar = typeof ytmPart === "function" ? ytmPart("ytmusic-player-bar") : document.querySelector("ytmusic-player-bar");
+    const titleEl = bar ? bar.querySelector(".title") : document.querySelector(".title.ytmusic-player-bar");
+    const bylineEl = bar ? bar.querySelector(".byline") : document.querySelector(".byline.ytmusic-player-bar");
 
     const domTitle = titleEl ? titleEl.textContent.trim() : "";
     const bylineText = bylineEl ? bylineEl.textContent.trim() : "";
@@ -8466,6 +8504,8 @@ function closePracticeFullscreen(animate = true) {
  const box = practiceFullscreen;
  if (!box || box.inert) return;
  box.inert = true;
+ // The page underneath moves again from the moment the lyrics start to fade away.
+ document.documentElement.classList.remove('ytmls-fullscreen-open');
  document.removeEventListener('keydown', handlePracticeFullscreenSpace, true);
  document.removeEventListener('keyup', handlePracticeFullscreenSpace, true);
  clearTimeout(box.closeTimer);
@@ -8539,7 +8579,7 @@ function openPracticeFullscreen() {
  const title=document.createElement('h1');const artist=document.createElement('p');artist.className='ytmls-full-artist';
  meta.append(title,artist);head.append(cover,meta);box.append(head);updatePracticeFullscreenHeader(box);const list=document.createElement('div');list.className='ytmls-full-list';box.append(list);
  if(typeof buildFullscreenNowPlaying==='function')buildFullscreenNowPlaying(box);
- box.returnFocus=document.activeElement;document.body.append(box);practiceFullscreen=box;trackingDisplayResumedAt=performance.now();document.addEventListener('keydown',handlePracticeFullscreenSpace,true);document.addEventListener('keyup',handlePracticeFullscreenSpace,true);practiceFullSignature='';practiceFullIndex=-1;refreshPracticeFullscreen();box.tabIndex=-1;box.focus();
+ box.returnFocus=document.activeElement;document.body.append(box);practiceFullscreen=box;document.documentElement.classList.add('ytmls-fullscreen-open');trackingDisplayResumedAt=performance.now();document.addEventListener('keydown',handlePracticeFullscreenSpace,true);document.addEventListener('keyup',handlePracticeFullscreenSpace,true);practiceFullSignature='';practiceFullIndex=-1;refreshPracticeFullscreen();box.tabIndex=-1;box.focus();
  box.resizeObserver=new ResizeObserver(()=>{if(practiceFullscreen===box){box.pendingFollow=true;syncPracticeFullscreenTracking();}});box.resizeObserver.observe(list);
  const pause=()=>{if(typeof cancelLyricsWave==='function')cancelLyricsWave(list,true);box.manualUntil=performance.now()+(STATE.manualScrollReturnMs||3500);box.pendingFollow=true;box.dataset.browsing='true';placeReturn();};
  // Scrolled away from the current line: a button back to it, at once (it also comes back by itself
@@ -8898,434 +8938,11 @@ function updateFullscreenNowPlaying(box, now = false) {
 }
 
 // Feature: side-lyrics.js
-// ---------- Mac 風：右側の歌詞パネルとミニプレーヤー ----------
-// Both read the lyrics already loaded (STATE.lines) and work out the current line themselves, so
-// they keep going whether or not YouTube Music's Now Playing page (and its lyrics tab) is open.
-// apple-shell.js opens them (toolbar buttons and shortcuts) through globalThis.ytmlsSideLyrics /
-// globalThis.ytmlsMiniPlayer.
+// ---------- 再生バーの歌詞ヒント ----------
+// The lyric line at a time in the song, for the toolbar's progress bar tip (apple-shell.js reads it
+// through ytmlsLyricAt below). (The lyrics panel on the right and the mini player were removed:
+// they were little used, and the lyrics panel was heavy.)
 
-// The playback time on the lyrics' clock (with the timing offset), or NaN when it cannot be used.
-function liveLyricsTime() {
- if (!STATE.enabled || !STATE.hasSync || !STATE.lines.length) return NaN;
- const id = getAuthoritativeVideoId();
- if (STATE.displayedVideoId && id && STATE.displayedVideoId !== id) return NaN;
- const media = getVideoElement();
- const time = getAuthoritativePlaybackTime(media);
- if (!Number.isFinite(time)) return NaN;
- return Math.max(0, time + timingOffsetSeconds(time, getAuthoritativeDuration(media)));
-}
-function liveLyricsIndex() {
- const time = liveLyricsTime();
- return Number.isFinite(time) ? findCurrentLineIndex(time) : -1;
-}
-// Word-by-word light in the current line, like the lyrics panel: words already sung are lit, the
-// word being sung fills from left to right (--ytmls-word-progress). Only the current line's words
-// are touched, and only when something changed.
-function sideLyricsWordProgress(row, line, time) {
- const words = Array.isArray(line?.words) ? line.words : null;
- const spans = row?.querySelectorAll('.ytmls-word');
- if (!words?.length || !spans?.length || spans.length !== words.length || !Number.isFinite(time)) return false;
- let current = -1;
- for (let i = 0; i < words.length; i++) {
-  const start = Number(words[i]?.time);
-  if (Number.isFinite(start) && start <= time) current = i;
-  else if (Number.isFinite(start) && start > time) break;
- }
- let progress = 0;
- if (current >= 0) {
-  const start = Number(words[current].time), next = Number(words[current + 1]?.time);
-  let end = Number(words[current].end);
-  if (!Number.isFinite(end) || end <= start) end = Number.isFinite(next) && next > start ? next : (Number.isFinite(line.end) && line.end > start ? Number(line.end) : start + .65);
-  progress = Math.max(0, Math.min(1, (time - start) / Math.max(.08, end - start)));
- }
- spans.forEach((span, i) => {
-  const sung = i < current || (i === current && progress >= .999), now = i === current && !sung;
-  if (span.classList.contains('is-sung') !== sung) span.classList.toggle('is-sung', sung);
-  if (span.classList.contains('is-now') !== now) span.classList.toggle('is-now', now);
-  if (now) {
-   // The same property as the lyrics panel: the reading pieces inside the word (rb / rt / plain
-   // text) work out their own share of it (--ytmls-part-progress, set when the readings were made).
-   const value = `${(progress * 100).toFixed(1)}%`;
-   if (span.style.getPropertyValue('--ytmls-word-progress') !== value) span.style.setProperty('--ytmls-word-progress', value);
-  }
- });
- return true;
-}
-function clearSideLyricsWords(row) {
- row?.querySelectorAll('.ytmls-word.is-sung, .ytmls-word.is-now').forEach(span => span.classList.remove('is-sung', 'is-now'));
- if (row?.classList.contains('has-words')) row.classList.remove('has-words');
-}
-function liveLyricsCurrent() {
- const id = getAuthoritativeVideoId();
- return Boolean(STATE.lines.length && (!STATE.displayedVideoId || !id || STATE.displayedVideoId === id));
-}
-function seekLyricsLine(index) {
- if (!liveLyricsCurrent()) return;
- // Straight to the player (not through the lyrics panel's row, whose own checks could drop the
- // click while its page is closed): the line's time on the playback clock, with the timing offset.
- const line = STATE.lines[index];
- const id = getAuthoritativeVideoId();
- if (!line || !Number.isFinite(Number(line.time)) || !id || !STATE.enabled) return;
- const duration = getAuthoritativeDuration(getVideoElement());
- let target = typeof playbackTimeForLyricsTime === 'function'
-  ? playbackTimeForLyricsTime(line.time, duration)
-  : Math.max(0, line.time - timingOffsetSeconds(line.time, duration));
- if (Number.isFinite(duration) && duration > 0) target = Math.min(target, Math.max(0, duration - .05));
- if (requestPlayerSeek(id, target) && typeof resumeTrackingAfterLyricsSeek === 'function') resumeTrackingAfterLyricsSeek();
-}
-// The lyrics panel's own word marks (sung / current, their progress) are a snapshot of that panel
-// at copy time: left on the copy they kept an old glow (a filter), which made Chrome sometimes draw
-// the word being sung as nothing. This panel lights its words itself.
-function cleanSideLyricsCopy(node) {
- if (node.nodeType !== 1) return node;
- for (const el of [node, ...node.querySelectorAll('.ytmls-word')]) {
-  if (!el.classList?.contains('ytmls-word')) continue;
-  el.classList.remove('ytmls-word-sung', 'ytmls-word-current');
-  el.style.removeProperty('--ytmls-word-progress');
-  el.style.removeProperty('--ytmls-part-progress');
- }
- return node;
-}
-function lyricsLineText(index) {
- return String(STATE.lines[index]?.text || '').replace(/\s+/g, ' ').trim();
-}
-function sideLyricsMessage() {
- if (!STATE.enabled) return '歌詞シンクロはオフです';
- // Lyrics already shown: a slower provider still searching does not hide them.
- if (STATE.lines.length) return '';
- if (STATE.isSearching) return '歌詞を探しています…';
- return '歌詞はありません';
-}
-
-// ---- right-hand lyrics panel ----
-let sideLyricsEl = null;
-let sideLyricsSignature = '';
-let sideLyricsIndex = -2;
-let sideLyricsFrame = 0;
-let sideLyricsManualUntil = 0;
-
-function sideLyricsOpen() {
- return Boolean(sideLyricsEl && !sideLyricsEl.hidden);
-}
-function buildSideLyrics() {
- if (sideLyricsEl) return sideLyricsEl;
- const pane = document.createElement('aside');
- pane.id = 'ytmls-side-lyrics';
- pane.setAttribute('aria-label', '歌詞');
- pane.hidden = true;
- const head = document.createElement('div');
- head.className = 'ytmls-side-head';
- const title = document.createElement('span');
- title.className = 'ytmls-side-title';
- title.textContent = '歌詞';
- const close = document.createElement('button');
- close.type = 'button';
- close.className = 'ytmls-side-close';
- close.setAttribute('aria-label', '歌詞を閉じる');
- close.setAttribute('aria-label', '歌詞を閉じる');
- close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg>';
- close.addEventListener('click', () => toggleSideLyrics(false));
- head.append(title, close);
- const list = document.createElement('div');
- list.className = 'ytmls-side-list';
- const pause = () => { sideLyricsManualUntil = performance.now() + (STATE.manualScrollReturnMs || 3500); };
- list.addEventListener('wheel', pause, {passive: true});
- list.addEventListener('touchmove', pause, {passive: true});
- const message = document.createElement('p');
- message.className = 'ytmls-side-message';
- pane.append(head, message, list);
- pane.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); toggleSideLyrics(false); } });
- document.body.append(pane);
- sideLyricsEl = pane;
- return pane;
-}
-function renderSideLyrics() {
- const pane = sideLyricsEl;
- if (!pane) return;
- const list = pane.querySelector('.ytmls-side-list');
- const message = sideLyricsMessage();
- const messageEl = pane.querySelector('.ytmls-side-message');
- if (messageEl.textContent !== message) messageEl.textContent = message;
- if (messageEl.hidden !== !message) messageEl.hidden = !message;
- const title = pane.querySelector('.ytmls-side-title');
- const titleText = STATE.lastDisplayedTitle || '歌詞';
- if (title.textContent !== titleText) title.textContent = titleText;
- // The message is part of it: rows are built only without one, so they are built again when it goes.
- const signature = [STATE.displayedVideoId, STATE.activeCandidateId, STATE.lines.length, listEl?.children.length || 0,
-  typeof practiceExtrasGeneration === 'undefined' ? 0 : practiceExtrasGeneration, message].join(':');
- if (signature !== sideLyricsSignature) {
-  sideLyricsSignature = signature;
-  sideLyricsIndex = -2;
-  list.replaceChildren();
-  if (!message) {
-   for (let i = 0; i < STATE.lines.length; i++) {
-    const row = document.createElement('button');
-    row.type = 'button';
-    row.className = 'ytmls-side-line';
-    // Same content as the lyrics panel (readings included) when it is there, else the plain text.
-    const source = listEl?.children[i];
-    if (source && listEl.children.length === STATE.lines.length) row.append(...[...source.childNodes].filter(node => !node.classList?.contains?.('ytmls-extra')).map(node => cleanSideLyricsCopy(node.cloneNode(true))));
-    if (!row.childNodes.length) row.textContent = STATE.lines[i].text || '♪';
-    row.addEventListener('click', () => { sideLyricsManualUntil = 0; sideLyricsIndex = -2; seekLyricsLine(i); });
-    list.append(row);
-   }
-  }
-  pane.dataset.synced = STATE.hasSync ? 'true' : 'false';
- }
-}
-// For the diagnostics: what the panel last saw, and the last error a frame hit.
-const sideLyricsDebug = {frames: 0, index: -2, own: -2, error: '', atOpen: ''};
-function followSideLyrics(...args) {
- const started = globalThis.ytmlsPerfOn ? performance.now() : 0;
- sideLyricsFrame = 0;
- try { return followSideLyricsMeasured(...args); }
- catch (error) { sideLyricsDebug.error = String(error?.message || error).slice(0, 160); }
- finally {
-  if (started) globalThis.ytmlsPerfAdd?.('right lyrics panel frames', performance.now() - started);
-  // One frame that throws (a song changing under it, say) must not stop the panel following for good.
-  if (sideLyricsOpen() && !sideLyricsFrame) sideLyricsFrame = requestAnimationFrame(followSideLyrics);
- }
-}
-// The current line: worked out from the playback time, or else the line the lyrics panel is showing
-// as current (its tracking checks the song more strictly, so its line is safe to follow).
-function sideLyricsCurrentIndex() {
- const own = liveLyricsIndex();
- sideLyricsDebug.own = own;
- if (own >= 0) return own;
- const shown = STATE.hasSync && liveLyricsCurrent() ? STATE.currentIndex : -1;
- return Number.isInteger(shown) && shown >= 0 && shown < STATE.lines.length ? shown : -1;
-}
-function followSideLyricsMeasured() {
- if (!sideLyricsOpen()) return;
- if (!document.documentElement.classList.contains('ytmls-am')) { toggleSideLyrics(false); return; }
- sideLyricsDebug.frames += 1;
- renderSideLyrics();
- const list = sideLyricsEl.querySelector('.ytmls-side-list');
- const index = sideLyricsCurrentIndex();
- sideLyricsDebug.index = index;
- const changed = index !== sideLyricsIndex;
- if (changed) {
-  const first = sideLyricsIndex === -2;
-  sideLyricsIndex = index;
-  [...list.children].forEach((row, i) => {
-   const distance = index >= 0 ? Math.abs(i - index) : 999;
-   row.classList.toggle('is-current', i === index);
-   row.classList.toggle('is-near', distance === 1);
-   row.classList.toggle('is-past', index >= 0 && i < index);
-   if (i !== index) clearSideLyricsWords(row);
-  });
-  const row = list.children[index];
-  if (row && performance.now() >= sideLyricsManualUntil) {
-   const top = row.offsetTop - list.clientHeight * 0.32;
-   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-   list.scrollTo({top: Math.max(0, top), behavior: first || reduce ? 'instant' : 'smooth'});
-  }
- }
- // The word light needs the time itself; when the line came from the lyrics panel instead, the line
- // is lit as a whole.
- const currentRow = list.children[index];
- if (currentRow) currentRow.classList.toggle('has-words', sideLyricsWordProgress(currentRow, STATE.lines[index], sideLyricsDebug.own >= 0 ? liveLyricsTime() : NaN));
- if (!changed && index >= 0 && sideLyricsManualUntil && performance.now() >= sideLyricsManualUntil) {
-  sideLyricsManualUntil = 0;
-  sideLyricsIndex = -3; // scroll back to the current line on the next frame
- }
-}
-function sideLyricsDiagnostics() {
- const pane = sideLyricsEl;
- if (!pane) return 'never opened';
- const id = getAuthoritativeVideoId();
- const media = getVideoElement();
- const time = getAuthoritativePlaybackTime(media);
- const first = STATE.lines.find(line => line.time != null);
- const list = pane.querySelector('.ytmls-side-list');
- return [`open=${!pane.hidden}`, `synced=${pane.dataset.synced || '-'}`, `rows=${pane.querySelectorAll('.ytmls-side-line').length}/${STATE.lines.length}`,
-  `index=${sideLyricsDebug.index}`, `own=${sideLyricsDebug.own}`, `panel=${STATE.currentIndex}`, `frames=${sideLyricsDebug.frames}`, `looping=${Boolean(sideLyricsFrame)}`,
-  `enabled=${STATE.enabled}`, `hasSync=${STATE.hasSync}`, `sync=${STATE.syncLevel}`, `idMatch=${!STATE.displayedVideoId || !id || STATE.displayedVideoId === id}`,
-  `time=${Number.isFinite(time) ? time.toFixed(1) : time}`, `firstLine=${first ? Number(first.time).toFixed(1) : '-'}`,
-  `error=${sideLyricsDebug.error || '-'}`, `scroll=${Math.round(list?.scrollTop || 0)}/${list?.clientHeight || 0}`,
-  `currentRow=${list ? [...list.children].findIndex(row => row.classList.contains('is-current')) : '-'}`,
-  `ids=${STATE.displayedVideoId || '-'}/${id || '-'}`, `tabSeen=${typeof lyricsWasVisible === 'undefined' ? '-' : lyricsWasVisible}`,
-  `pageOpen=${document.querySelector('ytmusic-app-layout')?.hasAttribute('player-page-open') ?? '-'}`].join(' ') +
-  (sideLyricsDebug.atOpen ? ` | 2s after the last open: ${sideLyricsDebug.atOpen}` : '');
-}
-let sideLyricsAtOpenTimer = 0;
-function toggleSideLyrics(force) {
- const pane = buildSideLyrics();
- const open = typeof force === 'boolean' ? force : pane.hidden;
- pane.hidden = !open;
- document.documentElement.classList.toggle('ytmls-side-lyrics-open', open);
- if (open) {
-  sideLyricsSignature = '';
-  sideLyricsManualUntil = 0;
-  if (!sideLyricsFrame) sideLyricsFrame = requestAnimationFrame(followSideLyrics);
-  // What the panel saw just after opening, kept for the diagnostics (they are copied from the lyrics
-  // tab, and going there can change what it sees).
-  clearTimeout(sideLyricsAtOpenTimer);
-  sideLyricsAtOpenTimer = setTimeout(() => { if (sideLyricsOpen()) sideLyricsDebug.atOpen = sideLyricsDiagnostics().replace(/ \| 2s after.*$/, ''); }, 2000);
- } else {
-  cancelAnimationFrame(sideLyricsFrame);
-  sideLyricsFrame = 0;
- }
- return open;
-}
-
-// ---- mini player (a small always-on-top window: Document Picture-in-Picture) ----
-let miniPlayerWindow = null;
-const MINI_PLAYER_CSS = `
-:root { color-scheme: dark; }
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #1c1c1f; color: #fff;
- font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; user-select: none; }
-/* Moving artwork background, like the big screens: three soft shapes of the cover drifting slowly
-   (a small window, so the live blur is cheap). */
-.bg { position: fixed; inset: -30px; overflow: hidden; filter: blur(26px) saturate(170%) brightness(.6); background: #1c1c1f; }
-.bg i { position: absolute; width: 90%; aspect-ratio: 1; border-radius: 50%; background: var(--art) center / cover no-repeat; animation: drift 40s steps(400) infinite alternate; }
-.bg i:nth-child(1) { left: -20%; top: -40%; }
-.bg i:nth-child(2) { right: -25%; top: -10%; background-position: 80% 20%; animation-duration: 52s; animation-direction: alternate-reverse; }
-.bg i:nth-child(3) { left: 20%; bottom: -60%; background-position: 20% 80%; animation-duration: 46s; }
-@keyframes drift { from { transform: translate(0, 0) rotate(0deg) scale(1); } to { transform: translate(18%, 14%) rotate(150deg) scale(1.2); } }
-@media (prefers-reduced-motion: reduce) { .bg i { animation: none; } }
-.bg::after { content: ""; position: absolute; inset: 0; background: rgb(0 0 0 / .18); }
-.app { position: relative; height: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 10px 14px; padding: 14px; }
-.art { grid-row: 1 / 3; height: 100%; max-height: calc(100vh - 28px); aspect-ratio: 1; border-radius: 10px; object-fit: cover; background: #ffffff14; box-shadow: 0 10px 26px #0007, inset 0 0 0 1px #ffffff22; }
-.info { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
-.meta { min-width: 0; }
-.title, .artist, .line, .next { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.title { font-size: 13px; font-weight: 650; }
-.artist { font-size: 12px; color: #ffffffa0; }
-.line { font-size: clamp(14px, 4.6vw, 21px); font-weight: 800; line-height: 1.25; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; transition: opacity .25s; }
-.next { font-size: clamp(12px, 3.6vw, 16px); font-weight: 700; color: #ffffff70; }
-.line:empty, .next:empty { display: none; }
-/* Buttons on one line (lyrics at the right end), the progress with its times on the next. */
-.bottom { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-width: 0; }
-.controls-end { margin-left: auto; }
-.seek { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; min-width: 0; }
-.controls { display: flex; align-items: center; gap: 2px; }
-button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: #fffe; cursor: pointer; }
-button:hover { background: #ffffff1c; }
-button:active { transform: scale(.9); }
-button svg { width: 20px; height: 20px; display: block; }
-button.play svg { width: 26px; height: 26px; }
-.progress { flex: 1; height: 4px; border-radius: 999px; background: #ffffff2e; overflow: hidden; cursor: pointer; transition: height .15s; }
-.progress:hover { height: 6px; }
-.time { font-size: 10.5px; font-variant-numeric: tabular-nums; color: #ffffff90; min-width: 32px; text-align: center; }
-.seek .elapsed { text-align: left; } .seek .remaining { text-align: right; }
-.controls-end { display: flex; align-items: center; gap: 2px; }
-button.lyrics[aria-pressed="true"] { color: #fff; background: #ffffff26; }
-button.lyrics svg { width: 18px; height: 18px; }
-/* Lyrics off: the title and artist take the space, larger. */
-body:not(.show-lyrics) .line, body:not(.show-lyrics) .next { display: none; }
-body:not(.show-lyrics) .title { font-size: clamp(14px, 5vw, 20px); font-weight: 750; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-body:not(.show-lyrics) .artist { font-size: clamp(12px, 3.6vw, 15px); margin-top: 3px; }
-.fill { height: 100%; background: #ffffffd0; transform-origin: left; transform: scaleX(var(--p, 0)); }
-@media (max-height: 195px) { .next { display: none; } }
-@media (max-height: 130px) { .time { display: none; } }
-@media (max-width: 300px) { .art { display: none; } .app { grid-template-columns: minmax(0, 1fr); } }
-`;
-function miniPlayerSupported() {
- return typeof window.documentPictureInPicture?.requestWindow === 'function';
-}
-function miniPlayerIcon(name) {
- const icons = globalThis.ytmlsAppleControls?.icons;
- if (icons?.[name]) return icons[name];
- return typeof fullscreenNowIcon === 'function' ? fullscreenNowIcon(name) : '';
-}
-async function toggleMiniPlayer(force) {
- const open = typeof force === 'boolean' ? force : !miniPlayerWindow;
- if (!open) { miniPlayerWindow?.close(); miniPlayerWindow = null; return false; }
- if (miniPlayerWindow) { miniPlayerWindow.focus(); return true; }
- if (!miniPlayerSupported()) return false;
- let win;
- try { win = await window.documentPictureInPicture.requestWindow({width: 420, height: 210}); } catch (_) { return false; }
- miniPlayerWindow = win;
- const doc = win.document;
- doc.title = 'ミニプレーヤー';
- const style = doc.createElement('style');
- style.textContent = MINI_PLAYER_CSS;
- doc.head.append(style);
- doc.body.innerHTML = '<div class="bg"><i></i><i></i><i></i></div><div class="app"><img class="art" alt=""><div class="info"><div class="meta"><div class="title"></div><div class="artist"></div></div><div class="line"></div><div class="next"></div></div><div class="bottom"><div class="controls"></div><div class="controls-end"></div><div class="seek"><span class="time elapsed"></span><div class="progress"><div class="fill"></div></div><span class="time remaining"></span></div></div></div>';
- doc.body.classList.add('show-lyrics');
- const controls = doc.querySelector('.controls');
- const add = (name, label, fn) => {
-  const button = doc.createElement('button');
-  button.type = 'button';
-  button.className = name;
-  button.setAttribute('aria-label', label);
-  button.setAttribute('aria-label', label);
-  button.innerHTML = miniPlayerIcon(name);
-  button.addEventListener('click', fn);
-  (name === 'lyrics' ? doc.querySelector('.controls-end') : controls).append(button);
-  return button;
- };
- const transport = name => () => {
-  const apple = globalThis.ytmlsAppleControls;
-  if (apple) apple.transport[name]();
-  else if (name === 'play') { const media = getVideoElement(); if (media) media.paused ? media.play() : media.pause(); }
- };
- add('prev', '前へ', transport('prev'));
- const play = add('play', '再生', transport('play'));
- add('next', '次へ', transport('next'));
- // Lyrics on / off, like the Mac mini player's lyrics button.
- const lyricsButton = add('lyrics', '歌詞を隠す', () => {
-  const on = !doc.body.classList.contains('show-lyrics');
-  doc.body.classList.toggle('show-lyrics', on);
-  lyricsButton.setAttribute('aria-pressed', String(on));
-  lyricsButton.setAttribute('aria-label', on ? '歌詞を隠す' : '歌詞を表示');
-  lyricsButton.setAttribute('aria-label', lyricsButton.title);
- });
- lyricsButton.setAttribute('aria-pressed', 'true');
- doc.querySelector('.progress').addEventListener('click', event => {
-  const rect = event.currentTarget.getBoundingClientRect();
-  const media = getVideoElement(), duration = getAuthoritativeDuration(media), id = getAuthoritativeVideoId();
-  if (id && Number.isFinite(duration) && duration > 0) requestPlayerSeek(id, Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)) * duration);
- });
- win.addEventListener('keydown', event => {
-  if (event.code === 'Space') { event.preventDefault(); transport('play')(); }
- });
- win.addEventListener('pagehide', () => { if (miniPlayerWindow === win) miniPlayerWindow = null; });
- let shown = {};
- const set = (selector, value, prop = 'textContent') => {
-  if (shown[selector] === value) return;
-  shown[selector] = value;
-  const el = doc.querySelector(selector);
-  if (prop === 'src') { if (value) el.src = value; else el.removeAttribute('src'); }
-  else if (prop === 'bg') el.style.setProperty('--art', value ? `url("${value.replace(/"/g, '%22')}")` : 'none');
-  else el.textContent = value;
- };
- const frame = () => {
-  if (miniPlayerWindow !== win || win.closed) return;
-  const image = document.querySelector('ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img');
-  const art = image?.currentSrc || image?.src || '';
-  set('.art', art, 'src');
-  set('.bg', art, 'bg');
-  set('.title', STATE.lastDisplayedTitle || document.querySelector('ytmusic-player-bar .title')?.textContent.trim() || '');
-  set('.artist', STATE.lastDisplayedArtist || '');
-  const index = liveLyricsIndex();
-  const current = liveLyricsCurrent();
-  set('.line', current ? (index >= 0 ? lyricsLineText(index) || '♪' : (STATE.hasSync ? '♪' : '')) : '');
-  set('.next', current && index + 1 < STATE.lines.length ? lyricsLineText(index + 1) : '');
-  const media = getVideoElement();
-  const duration = getAuthoritativeDuration(media), time = getAuthoritativePlaybackTime(media);
-  doc.querySelector('.fill').style.setProperty('--p', String(Number.isFinite(duration) && duration > 0 && Number.isFinite(time) ? Math.min(1, time / duration) : 0));
-  const clock = seconds => { const t = Math.max(0, Math.floor(seconds)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
-  const known = Number.isFinite(duration) && duration > 0 && Number.isFinite(time);
-  set('.elapsed', known ? clock(time) : '');
-  set('.remaining', known ? `-${clock(duration - time)}` : '');
-  const playing = Boolean(media && !media.paused);
-  if (shown.playing !== playing) {
-   shown.playing = playing;
-   play.innerHTML = miniPlayerIcon(playing ? 'pause' : 'play');
-   play.setAttribute('aria-label', playing ? '一時停止' : '再生');
-   play.setAttribute('aria-label', play.title);
-  }
-  win.requestAnimationFrame(frame);
- };
- win.requestAnimationFrame(frame);
- return true;
-}
-
-globalThis.ytmlsSideLyrics = Object.freeze({toggle: toggleSideLyrics, isOpen: sideLyricsOpen});
-globalThis.ytmlsMiniPlayer = Object.freeze({toggle: toggleMiniPlayer, isOpen: () => Boolean(miniPlayerWindow), supported: miniPlayerSupported});
 // The lyric line sung at a time in the song (seconds), for the toolbar's progress bar tip
 // (apple-shell.js): with this song's timing correction, only while these lyrics are the playing
 // song's and timed. '' before the first line or when there is nothing to show; '♪' for an empty line.
@@ -9791,7 +9408,7 @@ function ensureYtmTabGlassSegment() {
  const root = document.documentElement;
  if (!root?.classList.contains('music-glass')) return null;
  // YouTube Music can leave an old tab bar in the page next to a new one: use the one that shows.
- const all = [...document.querySelectorAll('ytmusic-player-page tp-yt-paper-tabs')];
+ const all = [...(ytmPart('ytmusic-player-page')?.querySelectorAll('tp-yt-paper-tabs') || [])];
  // (Only asked when there are several: checkVisibility makes the browser work out the page's
  // styles, and this runs every 300ms.)
  const tabs = all.length === 1 ? all[0] : all.find(el => typeof el.checkVisibility !== 'function' || el.checkVisibility()) || all[0];
@@ -9801,7 +9418,7 @@ function ensureYtmTabGlassSegment() {
  const group = first?.parentElement;
  // A bead left from an earlier set of tabs (YouTube Music can rebuild them in place) stays where
  // it was and looks like a second chosen tab: only the current group keeps one.
- for (const stale of document.querySelectorAll('ytmusic-player-page .ytmls-seg-thumb')) {
+ for (const stale of (ytmPart('ytmusic-player-page')?.querySelectorAll('.ytmls-seg-thumb') || [])) {
   const owner = stale.parentElement;
   if (owner !== group && owner?.classList.contains('ytmls-tabs-segment')) stale.remove();
  }
@@ -9851,7 +9468,7 @@ function ytmAvDisabled(toggle, button) {
 }
 function ensureYtmAvToggleGlass() {
  if (!document.documentElement?.classList.contains('music-glass')) return null;
- const toggle = document.querySelector('ytmusic-player-page ytmusic-av-toggle');
+ const toggle = ytmPart('ytmusic-player-page')?.querySelector('ytmusic-av-toggle');
  const song = toggle?.querySelector('.song-button');
  const video = toggle?.querySelector('.video-button');
  const group = song?.parentElement;

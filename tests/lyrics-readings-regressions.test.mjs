@@ -30,7 +30,7 @@ test('a transient tokenizer failure does not poison the reading cache',async()=>
  await c.refreshLyricsReadings();assert.equal(calls,2);
 });
 test('lyrics tab fallback never scans the document span/div tree on home',()=>{
- const scans=[];const c=vm.createContext({externalLyricsOpen:false,externalLyricsHost:null,document:{querySelector:()=>null,querySelectorAll:s=>{scans.push(s);return []}}});vm.runInContext(read('src/content/auto-open.js'),c);
+ const scans=[];const c=vm.createContext({externalLyricsOpen:false,externalLyricsHost:null,ytmPart:()=>null,document:{querySelector:()=>null,querySelectorAll:s=>{scans.push(s);return []}}});vm.runInContext(read('src/content/auto-open.js'),c);
  for(let i=0;i<50;i++){assert.equal(c.findLyricsTabButton(),null);assert.equal(c.findNextContentTabButton(),null);assert.equal(c.isNextContentViewActive(),false);}
  assert(!scans.some(s=>['yt-formatted-string','.tab-content','[aria-label]','[title]','span','div'].includes(s)));
 });

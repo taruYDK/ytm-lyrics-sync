@@ -1,10 +1,23 @@
 /* Keep the shared artwork visible below/around the floating bar by suppressing
-   the browse layer, without changing its layout, scroll position or colors. */
+   the browse layer, without changing its layout, scroll position or colors.
+   The browse layer is not drawn at all (content-visibility) rather than made invisible part by part
+   (visibility on every element): that made the browser restyle every element of the page behind,
+   each row of a long playlist, each time the Now Playing page opened and closed. It keeps its layout
+   and its last size while hidden, so it comes back as it was. Not during apple-shell.js's one-time warm-up
+   (.ytmls-am-prewarm), which lays it out once while it cannot be seen. */
 html.ytmls-depth-open,html.ytmls-depth-open body {overflow:hidden!important;overscroll-behavior:none;}
-html.ytmls-depth-open ytmusic-app-layout > [slot="browse-page"],
-html.ytmls-depth-open ytmusic-app-layout :is(ytmusic-browse-response,ytmusic-search-page),
-html.ytmls-depth-open ytmusic-app-layout > [slot="browse-page"] *,
-html.ytmls-depth-open ytmusic-app-layout :is(ytmusic-browse-response,ytmusic-search-page) * {
-  visibility:hidden!important;
+html.ytmls-depth-open:not(.ytmls-am-prewarm) ytmusic-app-layout > [slot="browse-page"],
+html.ytmls-depth-open:not(.ytmls-am-prewarm) ytmusic-app-layout :is(ytmusic-browse-response,ytmusic-search-page) {
+  content-visibility:hidden!important;
+}
+html.ytmls-depth-open.ytmls-am-prewarm ytmusic-app-layout > [slot="browse-page"],
+html.ytmls-depth-open.ytmls-am-prewarm ytmusic-app-layout :is(ytmusic-browse-response,ytmusic-search-page) {
+  opacity:0!important;
   pointer-events:none!important;
+}
+/* Its last size while it is not drawn (remembered while it is shown), so the page keeps its height
+   and its scroll position. Without size containment (while shown) this changes nothing. */
+ytmusic-app-layout > :is([slot="browse-page"], #content, [slot="content"]):not(ytmusic-player-page),
+ytmusic-app-layout :is(ytmusic-browse-response, ytmusic-search-page) {
+  contain-intrinsic-size:auto 100vw auto 100vh;
 }

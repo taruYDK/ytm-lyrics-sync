@@ -483,7 +483,12 @@ details[data-closing="true"] > summary { list-style-type: disclosure-closed; }
 #ytmls-more > .ytmls-more-menu, #ytmls-panel #ytmls-tools-pane, #ytmls-track-offset-popover {
   --lg-edge-glow: inset 0 0 0 1px rgb(255 255 255 / .08), inset 0 0 14px rgb(255 255 255 / .1);
 }
-#ytmls-panel #ytmls-tools-pane, #ytmls-track-offset-popover { box-shadow: var(--lg-edge-glow), var(--lg-inner), var(--lg-shadow); }
+/* The panes lie on the lyrics, so their shadow is small and drawn in under them (negative spread):
+   the wide 36px shadow showed as a dark band below the pane over a light cover. */
+#ytmls-panel #ytmls-tools-pane, #ytmls-track-offset-popover { box-shadow: var(--lg-edge-glow), var(--lg-inner), 0 12px 22px -16px rgb(0 0 0 / .28), 0 1px 3px rgb(0 0 0 / .06); }
+/* In the panel's flow (above the lyrics, not floating over them) there is nothing to lift them off:
+   no drop shadow at all, only the glass edge (even the small one showed as a dark band below). */
+#ytmls-panel #ytmls-tools-pane, #ytmls-panel > #ytmls-track-offset-popover { box-shadow: var(--lg-edge-glow), var(--lg-inner) !important; }
 /* The drop shadow falls mostly downward: the lyrics panel clips at 24px right of the menu, and a wide
    blur was cut off there as a dark band with a hard edge (blur 36 − spread 14 = 22px sideways). */
 #ytmls-more > .ytmls-more-menu { box-shadow: var(--lg-edge-glow), var(--lg-specular), 0 22px 36px -14px rgb(0 0 0 / .4), 0 2px 6px rgb(0 0 0 / .12) !important; }
@@ -866,7 +871,7 @@ html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
 
 /* Form controls and buttons on the extension's surfaces take the surrounding type, never the
    browser's default control font (Arial). Zero specificity: any font a rule gives them still wins. */
-:where(#ytmls-panel, #ytmls-tools-pane, #ytmls-track-offset-popover, #ytmls-fullscreen, #ytmls-side-lyrics, #ytmls-side-queue, #ytmls-am) :where(button, input, select, textarea) { font-family: inherit; }
+:where(#ytmls-panel, #ytmls-tools-pane, #ytmls-track-offset-popover, #ytmls-fullscreen, #ytmls-am) :where(button, input, select, textarea) { font-family: inherit; }
 /* Text fields take the size used on the other panes (the browser's default was 13.33px). */
 :where(#ytmls-panel, #ytmls-tools-pane, #ytmls-track-offset-popover) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select) { font-size: 13px; }
 /* タイミング調整: the text button reads like the panes' buttons (it was smaller and heavier). */
@@ -962,3 +967,15 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
 #ytmls-more > summary .ytmls-more-dots svg { display: block; }
 
 #ytmls-more [data-icon="gear"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/%3E%3C/svg%3E"); }
+
+/* The timing pane opened from the "…" menu: in the lyrics panel's flow above the lyrics, like the
+   歌詞候補 pane, so it pushes the lyrics down instead of covering them. */
+#ytmls-panel > #ytmls-track-offset-popover {
+  position: relative !important;
+  left: auto !important; top: auto !important; z-index: 3;
+  flex: 0 0 auto;
+  width: auto !important;
+  margin: 8px var(--ytmls-tools-inset, 0px) 0 0;
+  max-height: calc(100% - 60px);
+  overflow-y: auto;
+}

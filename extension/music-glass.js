@@ -23,13 +23,33 @@
   }
   const surfaceResizeObserver = typeof ResizeObserver === 'function'
     ? new ResizeObserver(scheduleSurfacePaint) : null;
+  // Parts looked for on every scroll frame (the tabs) and every repaint: kept once found while they
+  // are on the page, and a miss is trusted for a second. A page without tabs (a long playlist) was
+  // walked from top to bottom, each of its rows, on every frame of a scroll.
+  const kept = new Map();
+  function keptQuery(selector) {
+    const entry = kept.get(selector), now = typeof performance === 'object' ? performance.now() : Date.now();
+    if (entry?.el?.isConnected) return entry.el;
+    if (entry && !entry.el && now - entry.at < 1000) return null;
+    const el = document.querySelector?.(selector) ?? null;
+    kept.set(selector, {el, at: now});
+    return el;
+  }
+  document.addEventListener('yt-navigate-finish', () => kept.clear());
   let artworkHost;
   let artworkObserver;
   function artworkLoaded(event) {
-    if (event.target?.tagName === 'IMG') update();
+    if (event.target?.tagName === 'IMG') scheduleArtworkUpdate();
+  }
+  // A new cover is painted into the glass once it has stayed for a moment: skipping through songs
+  // quickly, each one was loaded and painted only to be replaced at once.
+  let artworkTimer = 0;
+  function scheduleArtworkUpdate() {
+    clearTimeout(artworkTimer);
+    artworkTimer = setTimeout(update, 300);
   }
   function watchArtwork() {
-    const host = document.querySelector?.('ytmusic-player-bar');
+    const host = keptQuery('ytmusic-player-bar');
     if (!host?.addEventListener || host === artworkHost || typeof MutationObserver === 'undefined') return;
     artworkObserver?.disconnect();
     artworkHost?.removeEventListener('load', artworkLoaded, true);
@@ -37,7 +57,7 @@
     host.addEventListener('load', artworkLoaded, true);
     artworkObserver = new MutationObserver(records => {
       if (records.some(record => record.type === 'attributes' && record.target.tagName === 'IMG' ||
-          record.type === 'childList' && [...record.addedNodes].some(node => node.tagName === 'IMG' || node.querySelector?.('img')))) update();
+          record.type === 'childList' && [...record.addedNodes].some(node => node.tagName === 'IMG' || node.querySelector?.('img')))) scheduleArtworkUpdate();
     });
     // Observe only the player bar, never the scrolling home or lyrics tree.
     artworkObserver.observe(host, {subtree:true, childList:true, attributes:true, attributeFilter:['src','srcset']});
@@ -58,7 +78,7 @@
     if (!width || !height) return;
     const selectors = ['ytmusic-nav-bar', 'ytmusic-player-bar', 'ytmusic-player-page', 'ytmusic-browse-response ytmusic-tabs', ':is(ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs'];
     for (const selector of tabsOnly === true ? selectors.slice(3) : selectors) {
-      const host = document.querySelector(selector);
+      const host = keptQuery(selector);
       if (!host?.prepend || !host.getBoundingClientRect) continue;
       let canvas = surfaces.get(host);
       if (!canvas) {
@@ -107,7 +127,7 @@
     // page out every frame (the main reason playing felt heavier than paused).
     const target = event.target?.nodeType === 1 ? event.target : null;
     if (target?.closest?.('ytmusic-player-page, [id^="ytmls-"], ytmusic-player-bar')) return;
-    if (document.querySelector('ytmusic-app-layout[player-page-open]')) return;
+    if (keptQuery('ytmusic-app-layout')?.hasAttribute('player-page-open')) return;
     tabsFrame = true;
     requestAnimationFrame(() => { tabsFrame = false; paintSurfaces(true); });
   }, {capture:true, passive:true});
@@ -151,7 +171,7 @@
   // The haze lives in the player page, above its surface bitmap and below the content.
   let aurora;
   function ensureAurora() {
-    const page = document.querySelector?.('ytmusic-player-page');
+    const page = keptQuery('ytmusic-player-page');
     if (!themeEnabled() || !page?.prepend) { aurora?.remove(); aurora = null; return; }
     if (!aurora) {
       aurora = document.createElement('div');

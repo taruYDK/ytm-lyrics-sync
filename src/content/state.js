@@ -1,3 +1,14 @@
+// YouTube Music's own one-of-a-kind parts (the Now Playing page, the player bar), found once and kept
+// while they are on the page. They come after the page's content, so every document-wide look for
+// them first walked past each row of a long playlist (thousands of parts for 1,000 songs).
+const ytmKeptParts = new Map();
+function ytmPart(selector) {
+  const kept = ytmKeptParts.get(selector);
+  if (kept && kept.isConnected) return kept;
+  const el = document.querySelector(selector);
+  if (el) ytmKeptParts.set(selector, el); else ytmKeptParts.delete(selector);
+  return el;
+}
   const STATE = {
     enabled: true,
     fontSize: 32,

@@ -41,6 +41,8 @@ const YELLOW_COVER = `<svg xmlns="http://www.w3.org/2000/svg" width="544" height
 <circle cx="270" cy="300" r="90" fill="#f6b73c"/><rect x="230" y="330" width="80" height="170" fill="#6b4a2a"/>
 <circle cx="120" cy="380" r="50" fill="#5a6ea8"/><circle cx="430" cy="420" r="40" fill="#222"/><text x="300" y="90" font-size="44" font-weight="900" fill="#7a2a14">NOTTEKE!</text></svg>`;
 if (process.env.PREVIEW_COVER === 'yellow') COVER = YELLOW_COVER;
+// PREVIEW_COVER=red: an almost all-red cover, to judge how the moving background tones down a glaring one.
+if (process.env.PREVIEW_COVER === 'red') COVER = `<svg xmlns="http://www.w3.org/2000/svg" width="544" height="544"><rect width="544" height="544" fill="#e8101c"/><circle cx="380" cy="160" r="90" fill="#ff3b30"/><rect x="60" y="360" width="200" height="120" fill="#b0000d"/><text x="40" y="300" font-size="64" font-weight="900" fill="#fff">RED</text></svg>`;
 const LIGHT_COVER = COVER.replace('#ff5e7e', '#fff3c4').replace('#7b3fe4', '#ffd9e6').replace('#1fb6c9', '#cdeffd');
 
 // PREVIEW_GUIDE=full: the wide side menu (≡) instead of the narrow one.

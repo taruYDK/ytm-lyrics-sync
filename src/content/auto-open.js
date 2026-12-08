@@ -41,14 +41,29 @@
     if (playerPageTabsCache && now && now - playerPageTabsCache.at < 120 && playerPageTabsCache.tabs.every(el => el.isConnected)) return playerPageTabsCache.tabs.slice();
     const out = [];
     const seen = new Set();
-    for (const selector of selectors) {
-      for (const el of document.querySelectorAll(selector)) {
+    // Looked for inside the Now Playing page (its tab strip first), not the whole document: each
+    // selector made the browser walk every element of the page, a long playlist's rows included,
+    // a dozen times per look.
+    const page = ytmPart('ytmusic-player-page');
+    // YouTube Music can leave an old tab strip next to a new one: the one that shows (asked only
+    // when there are several, like glass-segment.js), and with none showing, the page-wide look.
+    const strips = page ? [...page.querySelectorAll('#tabs, tp-yt-paper-tabs, paper-tabs')] : [];
+    const strip = strips.length === 1 ? strips[0]
+      : strips.find(el => typeof el.checkVisibility === 'function' ? el.checkVisibility() : el.getClientRects?.().length > 0) || null;
+    const scopes = strip ? [strip, page] : [page || document];
+    for (const scope of scopes) {
+     if (out.length && scope !== scopes[0]) break;
+     for (const selector of (scope === strip ? ['tp-yt-paper-tab', 'paper-tab', '[role="tab"]'] : selectors)) {
+      for (const el of scope.querySelectorAll(selector)) {
         if (seen.has(el)) continue;
         seen.add(el);
+        // The page-wide look skips the tabs of a hidden old strip (pressing one opens nothing).
+        if (strip && scope !== strip && strips.length > 1 && el.closest?.('#tabs, tp-yt-paper-tabs, paper-tabs') !== strip && strips.includes(el.closest?.('#tabs, tp-yt-paper-tabs, paper-tabs'))) continue;
         if (!isUsableTabElement(el)) continue;
         if (el.closest && el.closest('[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"]')) continue;
         out.push(el);
       }
+     }
     }
     if (now) playerPageTabsCache = {at: now, tabs: out.slice()};
     return out;
@@ -324,7 +339,7 @@
     }
 
     // 2) 子要素の文字しか取れないUI。
-    const roots = [document.querySelector('ytmusic-player-page'), document.querySelector('#side-panel')].filter(Boolean);
+    const roots = [ytmPart('ytmusic-player-page'), document.querySelector('#side-panel')].filter(Boolean);
     const selectors = ['yt-formatted-string', '.tab-content', '[aria-label]', '[title]', 'span'];
     const seen = new Set();
     for (const root of roots) {

@@ -1143,7 +1143,10 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 .ytmls-rich-line { flex-wrap:wrap; }
 .ytmls-rich-line > .ytmls-extra { flex-basis:100%; }
 #ytmls-fullscreen { position:fixed; inset:0; z-index:2147483640; isolation:isolate; background:#221e29; color:white; --ytmls-ink:255,255,255; --ytmls-text:#fff; display:flex; flex-direction:column; padding:24px max(24px,8vw); box-sizing:border-box; font-family:"Roboto","YouTube Sans","Noto Sans JP",sans-serif; }
-.ytmls-full-backdrop { position:absolute; inset:0; width:100%; height:100%; opacity:.65; filter:blur(12px); z-index:-1; pointer-events:none; }
+/* No CSS blur: the picture is a 96px canvas stretched over the screen, already soft, and a 12px blur
+   on a screen-sized layer that drifts was worked out again for every frame (the fullscreen lyrics
+   kept the machine busy all the time). */
+.ytmls-full-backdrop { position:absolute; inset:0; width:100%; height:100%; opacity:.65; z-index:-1; pointer-events:none; }
 .ytmls-full-close { position:absolute; z-index:1; top:18px; right:18px; padding:10px 14px; border:1px solid #ffffff40; border-radius:10px; background:#221e29; color:white; cursor:pointer; }
 .ytmls-full-list { flex:1; min-height:0; overflow:auto; padding:20vh 0; overscroll-behavior:contain; }
 .ytmls-full-line { display:block; width:100%; border:0; background:transparent; color:#ffffff80; padding-inline:0; text-align:start; cursor:pointer; }
@@ -1512,12 +1515,35 @@ html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto
 #ytmls-settings-overlay.is-open .ytmls-settings-sheet { transform: none; }
 #ytmls-settings-overlay iframe { display: block; width: 100%; height: 100%; border: 0; color-scheme: normal; }
 #ytmls-settings-overlay .ytmls-settings-close {
-  position: absolute; top: 10px; right: 10px; z-index: 1; width: 28px; height: 28px; padding: 0 0 2px; display: grid; place-items: center;
+  position: absolute; top: 12px; right: 12px; z-index: 1; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; /* centred on the 52px title bar */
   border: 1px solid rgb(255 255 255 / .16); border-radius: 999px; background: rgb(60 60 66 / .85); color: #f5f5f5;
   font: 400 20px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor: pointer;
 }
+#ytmls-settings-overlay .ytmls-settings-close svg { display: block; }
 #ytmls-settings-overlay .ytmls-settings-close:hover { background: rgb(80 80 88 / .95); }
 @media (prefers-reduced-motion: reduce) { #ytmls-settings-overlay, #ytmls-settings-overlay .ytmls-settings-sheet { transition: none; } }
 
 /* Words kept together so a line does not start with ー、。っ」 or end with 「（ (timing-offset.js). */
 .ytmls-word-keep { white-space: nowrap; }
+
+/* ---------- "アップデートあり" on the page (update-notice.js) ----------
+   A small capsule left of the volume in the Mac-style toolbar (beside the account button in
+   YouTube Music's own top bar): the accent dot, the words, and a × that hides it until the next version. */
+#ytmls-update-notice {
+  display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 0 4px 0 12px;
+  border-radius: 999px; box-sizing: border-box;
+  background: rgb(250 45 72 / .2); box-shadow: inset 0 0 0 1px rgb(250 45 72 / .45);
+  color: #fff; font: 600 12.5px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  white-space: nowrap;
+}
+#ytmls-update-notice:not(.in-toolbar):not(.in-navbar) { position: fixed; z-index: 2147483000; top: 76px; right: 16px; background: rgb(60 20 30 / .9); }
+#ytmls-update-notice.in-navbar { flex: none; margin: 0 10px 0 auto; }
+#ytmls-update-notice.in-toolbar { margin-right: 4px; }
+#ytmls-update-notice .ytmls-update-link { display: inline-flex; align-items: center; gap: 7px; color: inherit; text-decoration: none; }
+#ytmls-update-notice .ytmls-update-link:hover .ytmls-update-text { text-decoration: underline; }
+#ytmls-update-notice .ytmls-update-dot { width: 7px; height: 7px; border-radius: 50%; background: #fa2d48; box-shadow: 0 0 0 3px rgb(250 45 72 / .25); }
+#ytmls-update-notice .ytmls-update-close {
+  display: grid; place-items: center; width: 24px; height: 24px; margin-left: 4px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: rgb(255 255 255 / .7); font: inherit; font-size: 14px; font-weight: 600; line-height: 1; cursor: pointer;
+}
+#ytmls-update-notice .ytmls-update-close:hover { background: rgb(255 255 255 / .14); color: #fff; }
