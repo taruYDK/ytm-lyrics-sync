@@ -1526,7 +1526,8 @@ html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto
 .ytmls-word-keep { white-space: nowrap; }
 
 /* ---------- "アップデートあり" on the page (update-notice.js) ----------
-   A small capsule beside the account button (the Mac-style toolbar's, or YouTube Music's own): the accent dot, the words, and a × that hides it until the next version. */
+   A small capsule left of the volume in the Mac-style toolbar (beside the account button in
+   YouTube Music's own top bar): the accent dot, the words, and a × that hides it until the next version. */
 #ytmls-update-notice {
   display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 0 4px 0 12px;
   border-radius: 999px; box-sizing: border-box;

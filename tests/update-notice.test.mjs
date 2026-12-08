@@ -34,6 +34,7 @@ test('update notice: a newer version shows in the toolbar and asks the backgroun
   const t = load({local: {ytmlsUpdateLatest: {version: 'v3.7.0', url: 'https://github.com/x', checkedAt: 1}}});
   assert.ok(t.pill(), 'shown');
   assert.equal(t.pill().parentElement, t.right, 'in the toolbar');
+  assert.equal(t.right.children[0], t.pill(), 'first in the group, left of the volume');
   assert.equal(t.pill().link.href, 'https://github.com/x');
   assert.equal(t.sent(), 1);
 });

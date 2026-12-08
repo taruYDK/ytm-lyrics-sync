@@ -1,7 +1,7 @@
 // "アップデートあり" on YouTube Music itself (home, lyrics, any page), not only in the settings:
-// when GitHub has a newer version than the one installed, a small capsule sits in the toolbar
-// beside the account button (without the Mac-style screen, in YouTube Music's own top bar beside
-// its account button). It opens the
+// when GitHub has a newer version than the one installed, a small capsule sits in the toolbar,
+// left of the volume (without the Mac-style screen, in YouTube Music's own top bar beside its
+// account button). It opens the
 // download page; its × hides it until the next version comes out. The check itself runs in the
 // background (update-service.js), at most every 12 hours, and not at all while
 // 新しいバージョンを確認 is off.
@@ -38,17 +38,17 @@
     });
     return pill;
   }
-  // Beside the account button: the Mac-style toolbar's, else YouTube Music's own top bar's.
+  // In the Mac-style toolbar, left of the volume; else in YouTube Music's own top bar, beside its
+  // account button.
   function place() {
     if (!pill) return;
     // Only while the Mac-style screen is on: switched off (or inactive) its toolbar stays in the page,
     // hidden, and the capsule would be hidden with it.
     const right = document.documentElement?.classList.contains('ytmls-am') ? document.querySelector('#ytmls-am .ytmls-am-right') : null;
     if (right) {
-      const account = right.querySelector(':scope > .ytmls-am-account');
-      if (pill.parentElement !== right || (account && pill.nextElementSibling !== account)) {
-        if (account) right.insertBefore(pill, account); else right.prepend(pill);
-      }
+      // First in the group, left of the volume: appearing there moves nothing that is already in
+      // place (beside the account button it pushed the volume slider along each time).
+      if (right.firstElementChild !== pill) right.prepend(pill);
       pill.classList.add('in-toolbar');
       pill.classList.remove('in-navbar');
       return;
