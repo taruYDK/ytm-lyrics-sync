@@ -94,3 +94,9 @@ html.is-searching .section-title.is-panel-title { display: block; }
 .update-check-button { flex: 0 0 auto; padding: 5px 12px !important; border: 1px solid var(--mac-hair) !important; border-radius: 7px !important;
   background: var(--mac-field) !important; box-shadow: none !important; color: var(--mac-text) !important; font-size: 12px !important; font-weight: 500 !important; transform: none !important; }
 .update-check-button:disabled { opacity: .5; }
+
+/* No scroll bar in the settings (it still scrolls with the wheel, trackpad and keys): the bar took
+   width from the content when it appeared, so the switches on the right sat a little off. */
+html, body, .settings-content, .settings-sidebar, .settings-nav { scrollbar-width: none !important; }
+html::-webkit-scrollbar, body::-webkit-scrollbar, .settings-content::-webkit-scrollbar,
+.settings-sidebar::-webkit-scrollbar, .settings-nav::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }

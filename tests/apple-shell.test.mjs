@@ -586,3 +586,9 @@ test('review fixes: page kind re-checked while a page loads, update checks survi
   const timing = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');
   assert.match(timing, /if \(trackTimingPopoverEl\) \{\n\s*\/\/ [^\n]*\n\s*if \(trackTimingPreview\?\.videoId === getTrackOffsetVideoId\(false\)\) saveCurrentTrackTimingPoints/, 'a slider value is kept when the panel is rebuilt');
 });
+
+test('settings: no scroll bar (it took width and pushed the switches), still scrolls', () => {
+  const css = read('popup-macos.css');
+  assert.match(css, /\.settings-content[^{]*\{ scrollbar-width: none !important; \}/);
+  assert.match(css, /\.settings-content::-webkit-scrollbar[^{]*\{ display: none !important;/);
+});
