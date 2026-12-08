@@ -581,6 +581,8 @@ test('review fixes: page kind re-checked while a page loads, update checks survi
   assert.match(svc, /if \(age >= 0 && age </, 'a checkedAt in the future does not count as fresh');
   const notice = fs.readFileSync(new URL('../extension/update-notice.js', import.meta.url), 'utf8');
   assert.match(notice, /\/\^https:\\\/\\\/github\\\.com\\\/\/\.test\(/, 'only a GitHub https link');
+  for (const name of ['update-service.js', 'update-check.js']) assert.match(read(name), /github\\.com[^\n]*\.test\(String\(data\.html_url/, name + ' stores only a GitHub link');
+  assert.doesNotMatch(read('update-check.js'), /href = latest\.url \|\| RELEASES/, 'the settings page link is checked too');
   const timing = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');
   assert.match(timing, /if \(trackTimingPopoverEl\) \{\n\s*\/\/ [^\n]*\n\s*if \(trackTimingPreview\?\.videoId === getTrackOffsetVideoId\(false\)\) saveCurrentTrackTimingPoints/, 'a slider value is kept when the panel is rebuilt');
 });

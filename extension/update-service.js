@@ -19,7 +19,7 @@ async function ytmlsCheckForUpdate() {
     const res = await fetch(YTMLS_UPDATE_API, {headers: {Accept: 'application/vnd.github+json'}, signal: controller.signal, cache: 'no-store', credentials: 'omit'});
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    next = {version: String(data.tag_name || data.name || ''), url: String(data.html_url || YTMLS_UPDATE_RELEASES), checkedAt: Date.now()};
+    next = {version: String(data.tag_name || data.name || ''), url: /^https:\/\/github\.com\//.test(String(data.html_url || '')) ? String(data.html_url) : YTMLS_UPDATE_RELEASES, checkedAt: Date.now()};
   } catch (_) {
     // Keep the last answer (if any); only note when it was tried.
     next = {...(latest || {}), checkedAt: Date.now()};
