@@ -606,3 +606,13 @@ test('settings overlay: drawn × centred on the title bar, gap after the switch,
   assert.match(mac, /html\.ytmls-embedded \.content-toolbar \{ padding-right: 64px; \}/);
   assert.match(mac, /\.app-card-text strong \{[^}]*word-break: keep-all;/);
 });
+
+test('toolbar buttons on springs: separate width/height springs on hover, press spring on the way back', () => {
+  const css = read('apple-shell.css');
+  assert.match(css, /@property --ytmls-am-sx \{ syntax: '<number>'; inherits: false; initial-value: 1; \}/);
+  assert.match(css, /html\.ytmls-am \.ytmls-am-btn \{\n[^}]*scale: var\(--ytmls-am-sx\) var\(--ytmls-am-sy\);/);
+  assert.match(css, /\.ytmls-am-btn:hover \{\n\s*--ytmls-am-sx: 1\.06; --ytmls-am-sy: 1\.06;[^}]*--ytmls-am-sx \.71s linear\([^}]*--ytmls-am-sy 1\.23s linear\(/);
+  assert.match(css, /\.ytmls-am-btn:active \{\n\s*--ytmls-am-sx: \.86;/);
+  assert.doesNotMatch(css, /\.ytmls-am-btn:active \{ transform: scale\(\.92\); \}/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\n\s*html\.ytmls-am \.ytmls-am-btn, [^}]*scale: none;/);
+});
