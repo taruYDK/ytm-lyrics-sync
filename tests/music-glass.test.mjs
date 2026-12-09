@@ -45,7 +45,7 @@ test('theme reset writes only theme keys and shows the defaults',()=>{
  const writes=[];let fail=false;const runtime={};
  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass-popup-details.js',import.meta.url),'utf8'),{document:{getElementById:id=>nodes[id]},chrome:{runtime,storage:{local:{get:(d,cb)=>cb(d),set:(d,cb)=>{writes.push(d);runtime.lastError=fail?{}:undefined;cb();runtime.lastError=undefined;}},onChanged:{addListener(){}}}}});
  nodes.musicGlassScrollbarToggle.checked=true;nodes.musicGlassReset.click();
- assert.ok(Object.keys(writes.at(-1)).every(k=>k.startsWith('musicGlass')));assert.equal(writes.at(-1).musicGlassIntensity,65);
+ assert.ok(Object.keys(writes.at(-1)).every(k=>k.startsWith('musicGlass')||k==='appleAmbientEnabled'));assert.equal(writes.at(-1).appleAmbientEnabled,true,'ジャケット背景 back to 動く');assert.equal(writes.at(-1).musicGlassIntensity,65);
  assert.equal(nodes.musicGlassQuickToggle.checked,true);assert.equal(nodes.musicGlassScrollbarToggle.checked,false);
  fail=true;nodes.musicGlassReset.click();assert.match(nodes.musicGlassQuickStatus.textContent,/リセットできません/);
 });

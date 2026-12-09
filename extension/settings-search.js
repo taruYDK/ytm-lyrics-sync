@@ -15,13 +15,15 @@
   const items = () => content.querySelectorAll('.setting-row, .provider-test, #providerList, .data-button, .help-details');
   const norm = text => String(text || '').toLowerCase().replace(/\s+/g, '');
   let searching = false;
-  function clear() {
+  // restore: back to the category chosen before the search (not when a category was just clicked:
+  // that click picks it, and going to the old one first was a needless switch).
+  function clear(restore = true) {
     if (!searching) return;
     searching = false;
     document.documentElement.classList.remove('is-searching');
     for (const el of content.querySelectorAll('[data-search-hidden]')) { el.hidden = false; delete el.dataset.searchHidden; }
     if (empty) empty.hidden = true;
-    (links.find(link => link.getAttribute('aria-selected') === 'true') || links[0])?.click();
+    if (restore) (links.find(link => link.getAttribute('aria-selected') === 'true') || links[0])?.click();
   }
   function run() {
     const q = norm(input.value);
@@ -51,5 +53,5 @@
   input.addEventListener('input', run);
   input.addEventListener('keydown', event => { if (event.key === 'Escape' && input.value) { event.preventDefault(); event.stopPropagation(); input.value = ''; clear(); } });
   // A click anywhere in the sidebar ends the search: back to one category (the one clicked, if any).
-  nav.addEventListener('click', () => { if (searching) { input.value = ''; clear(); } }, true);
+  nav.addEventListener('click', event => { if (searching) { input.value = ''; clear(!event.target?.closest?.('a[href^="#settings-"]')); } }, true);
 })();

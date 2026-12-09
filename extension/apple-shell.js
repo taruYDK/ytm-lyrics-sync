@@ -642,7 +642,6 @@
       ui.play.dataset.playing = String(playing);
       ui.play.innerHTML = playing ? ICONS.pause : ICONS.play;
       ui.play.setAttribute('aria-label', playing ? '一時停止' : '再生');
-      ui.play.setAttribute('aria-label', playing ? '一時停止' : '再生');
     }
     // The Now Playing page's artwork floats up while a song plays and settles back when paused
     // (apple-shell.css). Only once something has been seen playing or paused (no media: unchanged).
@@ -881,7 +880,6 @@
     const el = document.createElement('button');
     el.type = 'button';
     el.className = `ytmls-am-btn ytmls-am-${name}`;
-    el.setAttribute('aria-label', label);
     el.setAttribute('aria-label', label);
     el.innerHTML = ICONS[icon];
     el.addEventListener('click', onClick);

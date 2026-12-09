@@ -1611,7 +1611,6 @@ function perfProbeFramesText() {
       externalLyricsButton = document.createElement('button');
       externalLyricsButton.id = 'ytmls-external-tab';
       externalLyricsButton.textContent = '歌詞';
-      externalLyricsButton.setAttribute('aria-description', '外部歌詞を表示・検索');
       externalLyricsButton.setAttribute('aria-description', '歌詞（外部歌詞を検索）');
       externalLyricsButton.addEventListener('click', openExternalLyrics);
       document.body.append(externalLyricsButton);
@@ -8814,7 +8813,6 @@ function buildFullscreenNowPlaying(box) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = `ytmls-full-transport-${name}`;
-  button.setAttribute('aria-label', label);
   button.setAttribute('aria-label', label);
   button.innerHTML = fullscreenNowIcon(name);
   button.addEventListener('click', fn);
