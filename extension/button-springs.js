@@ -76,8 +76,11 @@
     play(el, [{scale: `${fx} ${fy}`}, {scale: `${to} ${to}`}], 90, false);
   }
 
+  // Every button here is a <button> or a <summary>: anything else (list rows, lyrics, the page)
+  // is passed over before the long selector is tried, as the pointer crosses a long playlist.
   const target = event => {
-    const el = event.target?.nodeType === 1 ? event.target.closest(SELECTOR) : null;
+    const near = event.target?.nodeType === 1 ? event.target.closest('button, summary') : null;
+    const el = near?.matches(SELECTOR) ? near : null;
     return el && !el.disabled && el.getAttribute('aria-disabled') !== 'true' ? el : null;
   };
   let pressed = null;

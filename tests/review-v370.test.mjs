@@ -88,8 +88,8 @@ function springs({reduced = false, width = 34} = {}) {
   const animations = [];
   const button = {
     nodeType: 1, offsetWidth: width, disabled: false, isConnected: true, hovered: false, scale: 'none',
-    getAttribute: () => null, contains(node) { return node === this; }, closest(sel) { return sel.includes('.ytmls-am-btn') ? this : null; },
-    matches(sel) { return sel === ':hover' ? this.hovered : false; },
+    getAttribute: () => null, contains(node) { return node === this; }, closest(sel) { return sel === 'button, summary' ? this : null; },
+    matches(sel) { return sel === ':hover' ? this.hovered : sel.includes('.ytmls-am-btn'); },
     animate(frames, options) { const a = {frames, options, cancelled: false, cancel() { this.cancelled = true; }}; animations.push(a); button.scale = frames.at(-1).scale; return a; },
   };
   const context = {
