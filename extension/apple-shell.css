@@ -432,8 +432,7 @@ html.ytmls-am-no-side .ytmls-am-menu { display: grid; }
 .ytmls-am-star::before, .ytmls-am-star::after { display: none !important; }
 .ytmls-am-star svg { width: 15px; height: 15px; overflow: visible; transition: filter .2s; }
 .ytmls-am-star svg path { stroke-width: 1.5; stroke-linejoin: round; }
-.ytmls-am-star:hover { color: rgb(var(--am-ink) / .9); transform: scale(1.12); }
-.ytmls-am-star:active { transform: scale(.86); }
+.ytmls-am-star:hover { color: rgb(var(--am-ink) / .9); }
 .ytmls-am-lcd:hover .ytmls-am-star,
 .ytmls-am-star:focus-visible,
 .ytmls-am-star.is-on { opacity: 1; }
@@ -626,7 +625,6 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
   transition: background-color .15s, transform .12s;
 }
 .ytmls-full-transport button:hover { background: rgb(255 255 255 / .1); }
-.ytmls-full-transport button:active { transform: scale(.88); }
 .ytmls-full-transport svg { width: 34px; height: 34px; display: block; }
 .ytmls-full-transport .ytmls-full-transport-play { width: 66px; height: 66px; }
 .ytmls-full-transport .ytmls-full-transport-play svg { width: 46px; height: 46px; }
@@ -1054,7 +1052,6 @@ html.ytmls-am .ytmls-am-pill span { white-space: nowrap; }
 html.ytmls-am .ytmls-am-pill svg { width: 15px; height: 15px; }
 html.ytmls-am .ytmls-am-pill-shuffle svg { width: 17px; height: 17px; }
 html.ytmls-am .ytmls-am-pill:hover { filter: brightness(1.1); }
-html.ytmls-am .ytmls-am-pill:active { transform: scale(.97); }
 html.ytmls-am .ytmls-am-pill:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* ---------- Track lists: the playing song in red with small moving bars, like the Mac ---------- */
@@ -1405,30 +1402,3 @@ html.ytmls-am #ytmls-fullscreen.ytmls-full-mac:has(.ytmls-full-transport-play[da
 html.music-glass ytmusic-player #song-image img.ytmls-cover-ghost { pointer-events: none !important; transition: opacity .5s ease !important; }
 html.music-glass ytmusic-player #song-image img.ytmls-cover-ghost.is-leaving { opacity: 0 !important; }
 
-/* Toolbar buttons move on springs, the way iOS controls do (one action each: press in, settle back).
-   The two scale axes are separate registered properties so each can have its own spring: on hover
-   the width and the height settle at different rates (ω 17 / ζ .42 across, ω 12 / ζ .34 down), so
-   the button wobbles like a drop of liquid instead of bouncing like rubber. Letting go of the
-   pointer settles on the press spring (ω 16, ζ .6). Each linear() is that spring's curve, sampled.
-   Only `scale` changes (the click flash keeps `transform`), on buttons 34px wide. */
-@property --ytmls-am-sx { syntax: '<number>'; inherits: false; initial-value: 1; }
-@property --ytmls-am-sy { syntax: '<number>'; inherits: false; initial-value: 1; }
-html.ytmls-am .ytmls-am-btn {
-  --ytmls-am-spring-press: linear(0, 0.025, 0.091, 0.185, 0.295, 0.412, 0.528, 0.639, 0.739, 0.828, 0.903, 0.964, 1.012, 1.047, 1.072, 1.087, 1.094, 1.094, 1.091, 1.083, 1.074, 1.063, 1.052, 1.041, 1.031, 1.022, 1.014, 1.007, 1.002, 0.998, 0.995, 0.993, 0.991, 0.991, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 1);
-  scale: var(--ytmls-am-sx) var(--ytmls-am-sy);
-  transition: background-color .15s, --ytmls-am-sx .59s var(--ytmls-am-spring-press), --ytmls-am-sy .59s var(--ytmls-am-spring-press);
-}
-html.ytmls-am .ytmls-am-btn:hover {
-  --ytmls-am-sx: 1.06; --ytmls-am-sy: 1.06;
-  transition: background-color .15s,
-    --ytmls-am-sx .71s linear(0, 0.042, 0.15, 0.303, 0.476, 0.653, 0.818, 0.96, 1.074, 1.156, 1.208, 1.231, 1.231, 1.212, 1.181, 1.142, 1.1, 1.06, 1.024, 0.994, 0.972, 0.956, 0.948, 0.945, 0.948, 0.954, 0.962, 0.972, 0.982, 0.991, 0.998, 1.004, 1.009, 1.011, 1.013, 1.013, 1.011, 1.01, 1.008, 1.005, 1),
-    --ytmls-am-sy 1.23s linear(0, 0.062, 0.222, 0.439, 0.675, 0.897, 1.082, 1.216, 1.295, 1.321, 1.303, 1.253, 1.184, 1.108, 1.037, 0.976, 0.932, 0.906, 0.897, 0.902, 0.918, 0.94, 0.964, 0.987, 1.007, 1.021, 1.03, 1.033, 1.032, 1.027, 1.02, 1.012, 1.005, 0.998, 0.993, 0.991, 0.989, 0.99, 0.991, 0.994, 1);
-}
-/* Pressed in: quickly, no spring on the way down. */
-html.ytmls-am .ytmls-am-btn:active {
-  --ytmls-am-sx: .86; --ytmls-am-sy: .86;
-  transition: background-color .15s, --ytmls-am-sx .09s cubic-bezier(.3, 0, .5, 1), --ytmls-am-sy .09s cubic-bezier(.3, 0, .5, 1);
-}
-@media (prefers-reduced-motion: reduce) {
-  html.ytmls-am .ytmls-am-btn, html.ytmls-am .ytmls-am-btn:hover, html.ytmls-am .ytmls-am-btn:active { scale: none; transition: background-color .15s; }
-}

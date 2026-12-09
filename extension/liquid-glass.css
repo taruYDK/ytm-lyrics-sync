@@ -213,15 +213,11 @@ ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls
   background: rgb(215 55 45 / .12); color: #c4271d; box-shadow: inset 0 0 0 1px rgb(215 55 45 / .3);
 }
 
-/* Hover swells the pill and lifts its light; pressing squeezes it. */
+/* Hover lifts the pill's light. The swell and the press are springs on `scale` (button-springs.js). */
 :is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return)):not(:disabled):is(:hover, :focus-visible) {
-  transform: scale(1.05);
   color: rgb(var(--lg-ink)) !important;
   background: linear-gradient(rgb(255 255 255 / .1), rgb(255 255 255 / .1)) padding-box !important;
   box-shadow: var(--lg-pill-shadow), inset 0 0 14px rgb(255 255 255 / .1) !important;
-}
-:is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return)):not(:disabled):active {
-  transform: scale(.96); transition-duration: .1s !important;
 }
 /* Open or selected: the glass fills with light. */
 #ytmls-more[open] > summary.ytmls-tool-button,
@@ -257,12 +253,7 @@ ytmusic-player-bar #ytmls-track-offset-button[aria-expanded="true"],
 :is(#ytmls-more, #ytmls-tools-pane, #ytmls-track-offset-popover) :is(
   .ytmls-tools-secondary, .ytmls-tools-close, .ytmls-tool-button:not(.ytmls-menu-group > .ytmls-tool-button):not(.ytmls-reading-primary):not(.ytmls-size-presets > *):not(summary), .ytmls-candidate-pin, button:not([class]),
   .ytmls-track-offset-quick button, .ytmls-track-offset-add, .ytmls-track-offset-reset-all, .ytmls-track-offset-delete):not(:disabled):hover {
-  filter: brightness(1.25); transform: scale(1.03);
-}
-:is(#ytmls-more, #ytmls-tools-pane, #ytmls-track-offset-popover) :is(
-  .ytmls-tools-secondary, .ytmls-tools-close, .ytmls-tool-button:not(summary), .ytmls-candidate-pin,
-  .ytmls-track-offset-quick button, .ytmls-track-offset-add, .ytmls-track-offset-reset-all, .ytmls-track-offset-delete):not(:disabled):active {
-  transform: scale(.96); transition-duration: .1s !important;
+  filter: brightness(1.25);
 }
 /* Small / Medium / Large: one recessed capsule; the chosen size is a clear glass bead. */
 #ytmls-more .ytmls-size-presets {

@@ -92,7 +92,8 @@
         "liquid-glass.js",
         "apple-shell.js",
         "comments-toggle.js",
-        "update-notice.js"
+        "update-notice.js",
+        "button-springs.js"
       ],
       "run_at": "document_idle"
     }

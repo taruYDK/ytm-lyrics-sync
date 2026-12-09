@@ -82,3 +82,60 @@ test('every round × is a drawn icon, centred with no padding', () => {
   assert.match(read('update-notice.js'), /aria-label="このバージョンの通知を閉じる"><svg/);
   assert.match(read('style.css'), /\.ytmls-pane-x, \.ytmls-track-offset-close, #ytmls-update-notice \.ytmls-update-close, #ytmls-settings-overlay \.ytmls-settings-close\) \{\n\s*display: grid !important; place-items: center !important; padding: 0 !important;/);
 });
+
+function springs({reduced = false, width = 34} = {}) {
+  const listeners = {};
+  const animations = [];
+  const button = {
+    nodeType: 1, offsetWidth: width, disabled: false, isConnected: true, hovered: false, scale: 'none',
+    getAttribute: () => null, contains(node) { return node === this; }, closest(sel) { return sel.includes('.ytmls-am-btn') ? this : null; },
+    matches(sel) { return sel === ':hover' ? this.hovered : false; },
+    animate(frames, options) { const a = {frames, options, cancelled: false, cancel() { this.cancelled = true; }}; animations.push(a); button.scale = frames.at(-1).scale; return a; },
+  };
+  const context = {
+    document: {addEventListener: (type, fn) => { listeners[type] = fn; }},
+    addEventListener() {},
+    matchMedia: () => ({matches: reduced}),
+    getComputedStyle: el => ({scale: el.scale}),
+    globalThis: {},
+  };
+  context.globalThis = context;
+  vm.runInNewContext(read('button-springs.js'), context);
+  const fire = (type, extra = {}) => listeners[type]?.({target: button, relatedTarget: null, pointerType: 'mouse', button: 0, ...extra});
+  return {button, animations, fire};
+}
+
+test('button springs: hover wobbles width and height out of step and settles at a small swell', () => {
+  const t = springs();
+  t.fire('pointerover'); t.button.hovered = true;
+  const hover = t.animations.at(-1);
+  const pairs = hover.frames.map(f => f.scale.split(' ').map(Number));
+  assert.deepEqual(pairs.at(-1), [1.06, 1.06], 'ends 6% larger on a 34px button');
+  assert.ok(pairs.some(([x, y]) => Math.abs(x - y) > .01), 'the two axes are on different springs');
+  assert.ok(Math.max(...pairs.map(p => p[1])) > 1.06, 'it overshoots and comes back (a spring, not an ease)');
+  assert.equal(hover.options.fill, 'forwards');
+});
+
+test('button springs: press goes in fast, letting go springs back; leaving returns to rest and clears', () => {
+  const t = springs();
+  t.fire('pointerover'); t.button.hovered = true;
+  t.fire('pointerdown');
+  const press = t.animations.at(-1);
+  assert.equal(press.options.duration, 90);
+  assert.equal(press.frames.at(-1).scale, '0.86 0.86');
+  t.fire('pointerup');
+  assert.equal(t.animations.at(-1).frames.at(-1).scale, '1.0600 1.0600', 'still under the pointer: back to the hover swell');
+  t.button.hovered = false; t.fire('pointerout');
+  const rest = t.animations.at(-1);
+  assert.equal(rest.frames.at(-1).scale, '1.0000 1.0000');
+  rest.onfinish(); assert.equal(rest.cancelled, true, 'nothing left on the button at rest');
+});
+
+test('button springs: wide buttons move a few pixels, and nothing moves with reduced motion', () => {
+  const wide = springs({width: 160});
+  wide.fire('pointerover');
+  assert.equal(wide.animations.at(-1).frames.at(-1).scale, '1.0250 1.0250');
+  const still = springs({reduced: true});
+  still.fire('pointerover'); still.fire('pointerdown');
+  assert.equal(still.animations.length, 0);
+});

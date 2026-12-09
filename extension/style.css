@@ -670,7 +670,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   border-color: rgba(var(--ytmls-ink), 0.28);
 }
 
-#ytmls-track-offset-button:active:not(:disabled) { transform: scale(0.97); }
 #ytmls-track-offset-button:disabled { opacity: 0.42; cursor: default; }
 
 .ytmls-track-offset-icon {
@@ -903,7 +902,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   background: rgba(var(--ytmls-ink), 0.13);
   border-color: rgba(var(--ytmls-ink), 0.25);
 }
-#ytmls-resync-button:active:not(:disabled) { transform: scale(.94); }
 #ytmls-resync-button:disabled { opacity: .38; cursor: default; }
 .ytmls-resync-icon { width: 17px; height: 17px; fill: currentColor; }
 
