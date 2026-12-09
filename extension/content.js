@@ -2861,7 +2861,8 @@ addEventListener('message', (event) => {
     paneX.type = "button";
     paneX.className = "ytmls-pane-x";
     paneX.setAttribute("aria-label", "閉じる");
-    paneX.textContent = "×";
+    // Drawn, not the × character (it sat off centre in the circle; its glyph box differs by font).
+    paneX.innerHTML = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
     paneX.addEventListener("click", () => closeLyricsToolsPane());
     if (typeof MutationObserver === "function") {
       new MutationObserver(() => {
@@ -3831,7 +3832,7 @@ addEventListener('message', (event) => {
           <div class="ytmls-track-offset-heading">歌詞のタイミング</div>
           <div class="ytmls-track-offset-track">現在の曲</div>
         </div>
-        <button type="button" class="ytmls-track-offset-close" aria-label="閉じる">×</button>
+        <button type="button" class="ytmls-track-offset-close" aria-label="閉じる"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></button>
       </div>
       <div class="ytmls-track-offset-help">この曲だけに自動で保存されます。</div>
       <div class="ytmls-track-offset-points"></div>

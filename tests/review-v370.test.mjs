@@ -73,3 +73,12 @@ test('no duplicated aria attributes left', () => {
   assert.doesNotMatch(content, /(setAttribute\('aria-label', label\);)\n\s*\1/);
   assert.doesNotMatch(content, /'外部歌詞を表示・検索'/);
 });
+
+test('every round × is a drawn icon, centred with no padding', () => {
+  const src = name => fs.readFileSync(new URL(`../src/content/${name}`, import.meta.url), 'utf8');
+  assert.match(src('lyrics-panel.js'), /paneX\.innerHTML = '<svg viewBox="0 0 12 12"/);
+  assert.doesNotMatch(src('lyrics-panel.js'), /paneX\.textContent = "×"/);
+  assert.match(src('timing-offset.js'), /class="ytmls-track-offset-close" aria-label="閉じる"><svg/);
+  assert.match(read('update-notice.js'), /aria-label="このバージョンの通知を閉じる"><svg/);
+  assert.match(read('style.css'), /\.ytmls-pane-x, \.ytmls-track-offset-close, #ytmls-update-notice \.ytmls-update-close, #ytmls-settings-overlay \.ytmls-settings-close\) \{\n\s*display: grid !important; place-items: center !important; padding: 0 !important;/);
+});

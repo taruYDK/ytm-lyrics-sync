@@ -1547,3 +1547,10 @@ html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto
   background: transparent; color: rgb(255 255 255 / .7); font: inherit; font-size: 14px; font-weight: 600; line-height: 1; cursor: pointer;
 }
 #ytmls-update-notice .ytmls-update-close:hover { background: rgb(255 255 255 / .14); color: #fff; }
+
+/* Every round × is a drawn icon centred in its circle (the × character sat low or to one side,
+   depending on the font): no padding or line box to push it off centre. */
+:is(#ytmls-tools-pane > .ytmls-pane-x, .ytmls-track-offset-close, #ytmls-update-notice .ytmls-update-close, #ytmls-settings-overlay .ytmls-settings-close) {
+  display: grid !important; place-items: center !important; padding: 0 !important; line-height: 0 !important;
+}
+:is(#ytmls-tools-pane > .ytmls-pane-x, .ytmls-track-offset-close, #ytmls-update-notice .ytmls-update-close, #ytmls-settings-overlay .ytmls-settings-close) svg { display: block; flex: none; }
