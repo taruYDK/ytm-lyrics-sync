@@ -398,3 +398,13 @@ test('switch hold: the glass capsule and its wobble only with the glass setting 
   assert.match(menu, /html\.ytmls-switch-lens #ytmls-more \.ytmls-menu-switch-row\.is-lifted:not\(#_\) > \.ytmls-menu-switch::after \{\n\s*width: 34px/);
   assert.match(menu, /^#ytmls-more \.ytmls-menu-switch-row\.is-lifted:not\(#_\) > \.ytmls-menu-switch::after \{ width: 25px;/m);
 });
+
+test('scroll edge and adaptive contrast: a deeper shade under the top bar once scrolled, a darker capsule tint over a bright background', () => {
+  const js = read('apple-shell.js'), css = read('apple-shell.css');
+  assert.match(js, /if \(edgeQueued \|\| !target \|\| \(target !== document\.scrollingElement && target\.id !== 'content'\)\) return;/, 'only the page scroll, once a frame');
+  assert.match(css, /html\.ytmls-am\.ytmls-am-scrolled:not\(\.ytmls-am-page-open\) \.ytmls-am-toolbar::after \{ opacity: 1; \}/);
+  assert.doesNotMatch(css.slice(css.indexOf('/* Scroll edge')), /backdrop-filter/, 'no blur behind scrolling rows');
+  assert.match(js, /const bright = root\.classList\.contains\('ytmls-am-bright-backdrop'\) \? light > \.3 : light > \.36;/, 'on and off levels apart (no flicker)');
+  assert.match(js, /luma \+= \(\.2126 \* data\[i\] \+ \.7152 \* data\[i \+ 1\] \+ \.0722 \* data\[i \+ 2\]\) \/ 255;/);
+  assert.match(css, /html\.ytmls-am\.ytmls-am-bright-backdrop :is\(\.ytmls-am-capsule, \.ytmls-am-menu, \.ytmls-am-account\) \{ background: rgb\(0 0 0 \/ \.2\); \}/);
+});

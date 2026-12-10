@@ -1089,6 +1089,15 @@
   // point, the shapes are less saturated and darker and the veil darker, the redder the more.
   // Without access to the picture's pixels (no CORS), the usual tone.
   const AMBIENT_TONE = {saturate: 1.8, brightness: .9, veil: .28};
+  // Over a bright background (a light cover, even after the background's dimming), the top bar's
+  // white icons and text lose contrast: the capsules then take a darker tint under them, the least
+  // that keeps them readable. A gap between the on and off levels keeps it from flickering between
+  // covers of nearly the same brightness.
+  function markBrightBackdrop(light) {
+    if (typeof light !== 'number') return;
+    const bright = root.classList.contains('ytmls-am-bright-backdrop') ? light > .3 : light > .36;
+    root.classList.toggle('ytmls-am-bright-backdrop', bright);
+  }
   function ambientToneFor(image) {
     try {
       const size = 16, probe = document.createElement('canvas');
@@ -1098,17 +1107,24 @@
       if (!side) return AMBIENT_TONE;
       ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, size, size);
       const data = ctx.getImageData(0, 0, size, size).data;
-      let red = 0;
-      for (let i = 0; i < data.length; i += 4) red += Math.max(0, data[i] - Math.max(data[i + 1], data[i + 2])) / 255;
+      let red = 0, luma = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        red += Math.max(0, data[i] - Math.max(data[i + 1], data[i + 2])) / 255;
+        luma += (.2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2]) / 255;
+      }
       const level = red / (size * size), over = Math.max(0, level - .35);
       const round = n => Math.round(n * 100) / 100;
-      if (!over) return {...AMBIENT_TONE, glare: round(level)};
-      return {
+      // How bright the background ends up behind the top bar: the cover's brightness after the
+      // background's own dimming (brightness filter, then the dark veil over it).
+      const light = tone => round((luma / (size * size)) * tone.brightness * (1 - tone.veil));
+      if (!over) return {...AMBIENT_TONE, glare: round(level), light: light(AMBIENT_TONE)};
+      const tone = {
         saturate: round(Math.max(1.1, 1.8 - over * 1.2)),
         brightness: round(Math.max(.65, .9 - over * .45)),
         veil: round(Math.min(.55, .28 + over * .6)),
         glare: round(level),
       };
+      return {...tone, light: light(tone)};
     } catch (_) { return AMBIENT_TONE; }
   }
   // While the page or a list scrolls, the background holds still, so the scroll has the machine to
@@ -1116,6 +1132,21 @@
   let ambientScrollUntil = 0;
   // Only the person's scrolling: the lyrics scroll themselves on every line, and holding the
   // background for each of those kept it from moving at all in a fast song.
+  // Scroll edge: once the page is scrolled away from its top, rows sink into a deeper shade as they
+  // reach the top bar (apple-shell.css). Only the page's own scroll counts, looked at once a frame.
+  let edgeQueued = false;
+  const markScrolled = event => {
+    const target = event.target === document ? document.scrollingElement : event.target;
+    if (edgeQueued || !target || (target !== document.scrollingElement && target.id !== 'content')) return;
+    edgeQueued = true;
+    requestAnimationFrame(() => {
+      edgeQueued = false;
+      const scrolled = (target.scrollTop || 0) > 8;
+      if (root.classList.contains('ytmls-am-scrolled') !== scrolled) root.classList.toggle('ytmls-am-scrolled', scrolled);
+    });
+  };
+  addEventListener('scroll', markScrolled, {capture: true, passive: true});
+  addEventListener('yt-navigate-finish', () => root.classList.remove('ytmls-am-scrolled'), true);
   const holdAmbientForScroll = event => {
     const target = event?.target?.nodeType === 1 ? event.target : null;
     // Nor the scrolls the extension makes itself on a song change (the old list's crossfade copy,
@@ -1235,7 +1266,8 @@
       const tone = ambientToneFor(image);
       layer.ambientShapes = AMBIENT_CROPS.map(crop => { const sprite = document.createElement('canvas'); paintAmbientShape(sprite, image, crop, tone); return sprite; });
       layer.ambientVeil = tone.veil;
-      layer.dataset.tone = `glare=${tone.glare ?? '-'} sat=${tone.saturate} bright=${tone.brightness} veil=${tone.veil}`;
+      layer.dataset.tone = `glare=${tone.glare ?? '-'} light=${tone.light ?? '-'} sat=${tone.saturate} bright=${tone.brightness} veil=${tone.veil}`;
+      markBrightBackdrop(tone.light);
       startAmbient(layer);
       drawAmbient(layer, ambientStill() ? 0 : ambientClock);
       requestAnimationFrame(() => layer.classList.add('is-ready'));

@@ -1411,3 +1411,21 @@ html.ytmls-am #ytmls-fullscreen.ytmls-full-mac:has(.ytmls-full-transport-play[da
    is more specific, so it can fade and never takes a click. */
 html.music-glass ytmusic-player #song-image img.ytmls-cover-ghost { pointer-events: none !important; transition: opacity .5s ease !important; }
 html.music-glass ytmusic-player #song-image img.ytmls-cover-ghost.is-leaving { opacity: 0 !important; }
+
+/* Scroll edge (apple-shell.js markScrolled): with the page scrolled, a deeper and longer shade under
+   the top bar, so rows sink away as they reach it instead of sliding under it sharp. No blur (a blur
+   behind scrolling rows was heavy); one gradient, faded in and out with opacity. At the page's top it
+   is not there, so a page's header is not dimmed. */
+html.ytmls-am .ytmls-am-toolbar::after {
+  content: ""; position: absolute; inset: 0 0 -40px calc(-1 * var(--ytmls-am-side, 0px)); z-index: -1; pointer-events: none;
+  background: linear-gradient(rgb(0 0 0 / .5), rgb(0 0 0 / .38) 45%, rgb(0 0 0 / .14) 75%, transparent);
+  opacity: 0; transition: opacity .3s ease;
+}
+html.ytmls-am.ytmls-am-autohide .ytmls-am-toolbar::after { left: 0; }
+html.ytmls-am.ytmls-am-scrolled:not(.ytmls-am-page-open) .ytmls-am-toolbar::after { opacity: 1; }
+/* Adaptive contrast (apple-shell.js markBrightBackdrop): over a bright background the capsules take a
+   dark tint, so the white icons and text keep their contrast. */
+html.ytmls-am.ytmls-am-bright-backdrop :is(.ytmls-am-capsule, .ytmls-am-menu, .ytmls-am-account) { background: rgb(0 0 0 / .2); }
+html.ytmls-am.ytmls-am-bright-backdrop .ytmls-am-lcd { background: rgb(0 0 0 / .18); }
+html.ytmls-am.ytmls-am-bright-backdrop .ytmls-am-toolbar { text-shadow: 0 1px 2px rgb(0 0 0 / .25); }
+@media (prefers-reduced-motion: reduce) { html.ytmls-am .ytmls-am-toolbar::after { transition: none; } }
