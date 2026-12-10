@@ -190,7 +190,7 @@ function lensPage({stored = {}, reducedMotion = false} = {}) {
   vm.runInNewContext(read('switch-lens.js'), context);
   const box = {list: new Set(), classList: {add(k) { box.list.add(k); }, remove(k) { box.list.delete(k); }}};
   const input = {matches: sel => sel.includes('.switch input'), closest: () => box};
-  return {classes, toggle, changed, box, timers, flip: () => listeners.change({target: input}), context};
+  return {classes, toggle, changed, box, timers, flip: () => listeners.change({target: input}), context, listeners};
 }
 
 test('switch lens: on by default, a flip gives the switch the lens class for a moment', () => {
@@ -222,9 +222,33 @@ test('switch lens: styles only under html.ytmls-switch-lens, loaded in the setti
   assert.ok(JSON.parse(read('manifest.json')).content_scripts.some(c => c.js?.includes('switch-lens.js')));
 });
 
-test('slider lens: settings, timing and volume knobs are a lens only while held, under the same setting', () => {
-  assert.match(read('pages-glass.css'), /html\.ytmls-switch-lens input\[type=range\]:not\(:disabled\):active::-webkit-slider-thumb \{\n\s*transform: scale\(1\.5, 1\.35\) !important;/);
-  assert.match(read('liquid-glass.css'), /html\.ytmls-switch-lens #ytmls-track-offset-popover \.ytmls-track-offset-range:not\(:disabled\):active::-webkit-slider-thumb \{\n\s*transform: scale\(1\.5, 1\.35\);/);
-  assert.match(read('apple-shell.css'), /html\.ytmls-switch-lens \.ytmls-am-volume-slider\.is-dragging \.ytmls-am-volume-knob \{\n\s*transform: scale\(1\.9, 1\.7\);/);
+test('slider lens: settings, timing and volume knobs are a wide lens only while held, stretched by speed', () => {
+  const stretch = /scale\(calc\(2(\.1)? \* \(1 \+ var\(--ytmls-lens-stretch, 0\)\)\), calc\((1\.75|2\.1) \* \(1 - var\(--ytmls-lens-stretch, 0\) \* \.45\)\)\)/;
+  assert.match(read('pages-glass.css'), /html\.ytmls-switch-lens input\[type=range\]:not\(:disabled\):active::-webkit-slider-thumb \{\n\s*transform: scale\(calc\(2 \*/);
+  assert.match(read('liquid-glass.css'), /\.ytmls-track-offset-range:not\(:disabled\):active::-webkit-slider-thumb \{\n\s*transform: scale\(calc\(2 \*/);
+  assert.match(read('apple-shell.css'), /\.ytmls-am-volume-slider\.is-dragging \.ytmls-am-volume-knob \{[^}]*width: 16px;[^}]*transform: scale\(calc\(2\.1 \*/);
+  for (const name of ['pages-glass.css', 'liquid-glass.css', 'apple-shell.css']) assert.match(read(name), stretch, name);
   assert.match(read('popup.html'), /スイッチとスライダーのガラスの動き/);
+});
+
+test('slider lens: dragging fast stretches the lens, stopping or letting go fills it out again', () => {
+  const t = lensPage();
+  const props = new Map();
+  const slider = {style: {setProperty: (k, v) => props.set(k, v), removeProperty: k => props.delete(k)}};
+  const target = {closest: sel => sel.includes('input[type="range"]') ? slider : null};
+  t.listeners.pointerdown({button: 0, target, clientX: 100, timeStamp: 0});
+  t.listeners.pointermove({clientX: 140, timeStamp: 16});
+  t.listeners.pointermove({clientX: 180, timeStamp: 32});
+  const fast = Number(props.get('--ytmls-lens-stretch'));
+  assert.ok(fast > .2 && fast <= .35, `fast drag stretches (${fast})`);
+  t.listeners.pointermove({clientX: 181, timeStamp: 48});
+  assert.ok(Number(props.get('--ytmls-lens-stretch')) < fast, 'slowing down eases it');
+  t.timers.at(-1)();
+  assert.equal(props.get('--ytmls-lens-stretch'), '0.000', 'stopped: back to the round lens');
+  t.listeners.pointerup();
+  assert.equal(props.has('--ytmls-lens-stretch'), false, 'let go: nothing left on the slider');
+  const off = lensPage({stored: {ytmlsSwitchLens: false}});
+  off.listeners.pointerdown({button: 0, target, clientX: 0, timeStamp: 0});
+  off.listeners.pointermove({clientX: 80, timeStamp: 16});
+  assert.equal(props.has('--ytmls-lens-stretch'), false, 'setting off: no stretch');
 });

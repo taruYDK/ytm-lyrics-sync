@@ -51,6 +51,36 @@
     if (row && !row.disabled) lens(row);
   }, true);
 
+  // Sliders: while a knob is held, the lens stretches along the track and thins the faster it is
+  // dragged, and fills out again when the pointer slows or stops. Only a number on the slider
+  // (--ytmls-lens-stretch, 0 to .35), read by the held knob's transform; nothing while it rests.
+  const SLIDERS = 'input[type="range"], .ytmls-am-volume-slider';
+  let held = null, lastX = 0, lastT = 0, speed = 0, settleTimer = 0;
+  const stretchTo = value => held?.style.setProperty('--ytmls-lens-stretch', value.toFixed(3));
+  document.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || !root.classList.contains('ytmls-switch-lens')) return;
+    held = event.target?.closest?.(SLIDERS) || null;
+    lastX = event.clientX; lastT = event.timeStamp; speed = 0;
+  }, true);
+  document.addEventListener('pointermove', event => {
+    if (!held) return;
+    const dt = Math.max(1, event.timeStamp - lastT);
+    // Pixels per millisecond, smoothed a little so one jumpy event does not snap the lens.
+    speed = speed * .6 + Math.abs(event.clientX - lastX) / dt * .4;
+    lastX = event.clientX; lastT = event.timeStamp;
+    stretchTo(Math.min(.35, speed * .25));
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => { speed = 0; stretchTo(0); }, 80);
+  }, true);
+  const letGo = () => {
+    if (!held) return;
+    clearTimeout(settleTimer);
+    held.style.removeProperty('--ytmls-lens-stretch');
+    held = null;
+  };
+  document.addEventListener('pointerup', letGo, true);
+  document.addEventListener('pointercancel', letGo, true);
+
   // The setting itself, in 見た目と動き.
   document.getElementById('switchLensToggle')?.addEventListener('change', event => {
     const value = event.target.checked;

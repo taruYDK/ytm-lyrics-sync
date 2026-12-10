@@ -315,8 +315,11 @@ html.ytmls-switch-lens .switch.is-lens .slider::before {
 html.ytmls-switch-lens input[type=range]::-webkit-slider-thumb {
   transition: transform .3s var(--spring), box-shadow .16s ease !important;
 }
+/* Held: a wide lens (about twice the knob), stretched along the track and thinner the faster it is
+   dragged (--ytmls-lens-stretch, 0 to .35, set by switch-lens.js from the pointer's speed). */
 html.ytmls-switch-lens input[type=range]:not(:disabled):active::-webkit-slider-thumb {
-  transform: scale(1.5, 1.35) !important;
+  transform: scale(calc(2 * (1 + var(--ytmls-lens-stretch, 0))), calc(1.75 * (1 - var(--ytmls-lens-stretch, 0) * .45))) !important;
+  transition: transform .12s ease-out, box-shadow .16s ease !important;
   background: rgb(255 255 255 / .18) !important;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / .9), inset 0 2px 5px rgb(255 255 255 / .5),
     inset 0 -2px 4px rgb(0 0 0 / .08), 0 8px 18px rgb(0 0 0 / .18) !important;
