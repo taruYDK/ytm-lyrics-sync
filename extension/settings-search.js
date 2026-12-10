@@ -61,7 +61,11 @@
   clearButton.hidden = true;
   input.after(clearButton);
   let motion = true, leaving = null;
-  try { chrome.storage.local.get({ytmlsExtraMotionEnabled: true}, data => { motion = data?.ytmlsExtraMotionEnabled !== false; }); } catch (_) {}
+  try {
+    chrome.storage.local.get({ytmlsExtraMotionEnabled: true}, data => { motion = data?.ytmlsExtraMotionEnabled !== false; });
+    // アニメーション switched in this same page applies at once.
+    chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.ytmlsExtraMotionEnabled) motion = changes.ytmlsExtraMotionEnabled.newValue !== false; });
+  } catch (_) {}
   const moving = () => motion && !matchMedia('(prefers-reduced-motion: reduce)').matches && typeof clearButton.animate === 'function';
   function syncClear() {
     const want = input.value !== '';

@@ -217,8 +217,10 @@ test('switch lens: off in the settings, with アニメーション off or reduce
 });
 
 test('switch lens: styles only under html.ytmls-switch-lens, loaded in the settings and on YouTube Music', () => {
-  assert.match(read('pages-glass.css'), /html\.ytmls-switch-lens \.switch\.is-lens \.slider::before \{\n\s*scale: 1\.5 1\.3;/);
-  assert.match(read('liquid-glass.css'), /html\.ytmls-switch-lens #ytmls-more \.ytmls-menu-switch-row\.is-lens > \.ytmls-menu-switch::after \{\n\s*scale: 1\.5 1\.3;/);
+  // The swell sits in transform after the knob's own move, so the lens stays on its track.
+  assert.match(read('pages-glass.css'), /\.switch\.is-lens input:checked \+ \.slider::before \{ transform: translateX\(20px\) scale\(1\.5, 1\.3\) !important; \}/);
+  assert.match(read('liquid-glass.css'), /\.ytmls-menu-switch-row\.is-lens\[aria-checked="true"\] > \.ytmls-menu-switch::after \{ transform: translateX\(14px\) scale\(1\.5, 1\.3\); \}/);
+  assert.doesNotMatch(read('pages-glass.css'), /scale: 1\.5 1\.3/);
   assert.match(read('popup.html'), /id="switchLensToggle"/);
   assert.match(read('popup.html'), /<script src="switch-lens\.js"><\/script>/);
   assert.ok(JSON.parse(read('manifest.json')).content_scripts.some(c => c.js?.includes('switch-lens.js')));
@@ -294,15 +296,15 @@ test('readings: only the request the worker is on is timed, not the ones still w
 });
 
 test('readings page: an open one is found with getContexts (or uncontrolled clients) and never asked for twice', async () => {
-  const run = async ({contexts = null, clientsList = [], createError = null}) => {
-    let created = 0, matchArgs = null, handler;
-    const chrome = {runtime: {id: 'self', getURL: p => 'chrome-extension://self/' + p, onMessage: {addListener: f => { handler = f; }}, sendMessage: async () => ({ok: true})},
-      offscreen: {createDocument: async () => { created++; if (createError) throw new Error(createError); }}};
+  const run = async ({contexts = null, clientsList = [], createError = null, sendFailures = 0}) => {
+    let created = 0, matchArgs = null, handler, sends = 0;
+    const chrome = {runtime: {id: 'self', getURL: p => 'chrome-extension://self/' + p, onMessage: {addListener: f => { handler = f; }}, sendMessage: async () => { sends++; if (sendFailures-- > 0) throw new Error('Could not establish connection. Receiving end does not exist.'); return {ok: true}; }},
+      offscreen: {createDocument: async () => { created++; if (createError) { contexts = [{}]; throw new Error(createError); } }}};
     if (contexts) chrome.runtime.getContexts = async () => contexts;
-    const c = vm.createContext({chrome, clients: {matchAll: async args => { matchArgs = args; return clientsList; }}, fetch: async () => ({ok: true, json: async () => ({})})});
+    const c = vm.createContext({setTimeout: fn => setTimeout(fn, 0), chrome, clients: {matchAll: async args => { matchArgs = args; return clientsList; }}, fetch: async () => ({ok: true, json: async () => ({})})});
     vm.runInContext(read('readings-service.js'), c);
     const answer = await new Promise(r => handler({type: 'YTMLS_JAPANESE_TOKENS', text: 'あ'}, {id: 'self'}, r));
-    return {created, matchArgs, answer};
+    return {created, matchArgs, answer, sends};
   };
   assert.equal((await run({contexts: [{}]})).created, 0, 'getContexts sees the open page');
   assert.equal((await run({contexts: []})).created, 1);
@@ -310,6 +312,9 @@ test('readings page: an open one is found with getContexts (or uncontrolled clie
   assert.equal(old.created, 0); assert.equal(old.matchArgs.includeUncontrolled, true);
   const raced = await run({contexts: [], createError: 'Only a single offscreen document may be created.'});
   assert.equal(raced.answer.ok, true, 'opened meanwhile: carries on');
+  const slow = await run({contexts: [{}], sendFailures: 2});
+  assert.equal(slow.answer.ok, true, 'a page not listening yet is asked again');
+  assert.equal(slow.sends, 3);
 });
 
 test('one page observer each: the layout watcher marks the motion and fits the page; empty-width marks only on the attributes it reads', () => {
@@ -341,4 +346,21 @@ test('settings search: a clear drop buds off when typing, melts back when emptie
   const css = read('popup-macos.css');
   assert.match(css, /\.sidebar-search input::-webkit-search-cancel-button \{ -webkit-appearance: none; appearance: none; display: none; \}/);
   assert.match(css, /\.sidebar-search \.search-clear\[hidden\] \{ display: none; \}/);
+});
+
+test('review fixes: visible clear ×, live motion switch, lens setting save failure, ready only on a real answer', () => {
+  assert.match(read('popup-macos.css'), /\.search-clear \{[^}]*background: var\(--mac-sub\); color: var\(--mac-window\);/);
+  assert.match(read('settings-search.js'), /chrome\.storage\.onChanged\.addListener\(\(changes, area\) => \{ if \(area === 'local' && changes\.ytmlsExtraMotionEnabled\)/);
+  assert.match(read('switch-lens.js'), /chrome\.storage\.local\.set\(\{ytmlsSwitchLens: value\}, \(\) => \{ if \(chrome\.runtime\.lastError\) failed\(\); \}\);/);
+  assert.match(read('readings-offscreen.js'), /if \(event\.data\?\.ok !== false\) readingWorkerReady = true;/);
+});
+
+test('readings: a failed dictionary load does not count as ready, so a later timeout still fails everything together', () => {
+  const t = offscreen();
+  t.ask('〇'); t.workers[0].onmessage({data: {id: t.workers[0].sent[0].id, ok: false, error: 'dictionary'}});
+  t.replies.length = 0;
+  t.ask('一'); t.ask('二');
+  t.fire([...t.timers.keys()][0]);
+  assert.deepEqual(t.replies.map(r => r?.ok), [false, false]);
+  assert.equal(t.workers.length, 1, 'not restarted into another load');
 });

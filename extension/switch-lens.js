@@ -82,8 +82,16 @@
   document.addEventListener('pointercancel', letGo, true);
 
   // The setting itself, in 見た目と動き.
+  // A save that fails puts the switch back and says so (like the other settings switches).
   document.getElementById('switchLensToggle')?.addEventListener('change', event => {
-    const value = event.target.checked;
-    try { chrome.storage.local.set({ytmlsSwitchLens: value}); } catch (_) {}
+    const toggle = event.target, value = toggle.checked;
+    const failed = () => {
+      toggle.checked = !value;
+      const status = document.getElementById('motionStatus');
+      if (status) status.textContent = '保存できませんでした。もう一度お試しください。';
+    };
+    try {
+      chrome.storage.local.set({ytmlsSwitchLens: value}, () => { if (chrome.runtime.lastError) failed(); });
+    } catch (_) { failed(); }
   });
 })();

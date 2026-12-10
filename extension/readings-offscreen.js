@@ -23,7 +23,8 @@ function startReadingWorker() {
   readingWorker = new Worker('readings-worker.js');
   readingWorkerReady = false;
   readingWorker.onmessage = event => {
-    readingWorkerReady = true;
+    // Ready only once it has answered properly: a failed dictionary load answers ok:false.
+    if (event.data?.ok !== false) readingWorkerReady = true;
     const request = readingRequests.get(event.data.id);
     if (!request) return;
     readingRequests.delete(event.data.id); request.reply(event.data);

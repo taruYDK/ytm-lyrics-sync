@@ -108,7 +108,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .settings-content::-webkit-scr
 .sidebar-search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
 .sidebar-search .search-clear {
   position: absolute; top: 50%; right: 6px; width: 16px; height: 16px; margin-top: -8px; padding: 0; border: 0; border-radius: 999px;
-  display: grid; place-items: center; background: var(--mac-sub); color: var(--mac-field); cursor: pointer; transform-origin: 100% 50%;
+  display: grid; place-items: center; background: var(--mac-sub); color: var(--mac-window); cursor: pointer; transform-origin: 100% 50%;
 }
 .sidebar-search .search-clear[hidden] { display: none; }
 .sidebar-search .search-clear svg { display: block; }
