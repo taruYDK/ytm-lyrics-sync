@@ -499,11 +499,11 @@ html.ytmls-am-no-side .ytmls-am-menu { display: grid; }
   transform: scale(.6);
   transition: opacity .15s, transform .15s;
 }
-.ytmls-am-volume-slider:is(:hover, .is-dragging, :focus-visible) .ytmls-am-volume-knob { opacity: 1; transform: none; }
+.ytmls-am-volume-slider:is(:hover, .is-dragging, :focus-visible, .is-lens) .ytmls-am-volume-knob { opacity: 1; transform: none; }
 /* スイッチとスライダーのガラスの動き (switch-lens.js): while dragged, the knob swells into a clear lens
    over the track (the level shows through), and shrinks back when let go. */
 html.ytmls-switch-lens .ytmls-am-volume-knob { transition: opacity .15s, transform .26s cubic-bezier(.3, 1.4, .5, 1), background-color .16s, box-shadow .16s; }
-html.ytmls-switch-lens .ytmls-am-volume-slider.is-dragging .ytmls-am-volume-knob {
+html.ytmls-switch-lens .ytmls-am-volume-slider:is(.is-dragging, .is-lens) .ytmls-am-volume-knob {
   /* A pill, not a round dot, then about 3 times the knob: 34 × 25 px over the 4 px track. */
   width: 16px; margin-left: -8px; border-radius: 999px;
   transform: scale(calc(2.1 * (1 + var(--ytmls-lens-stretch, 0))), calc(2.1 * (1 - var(--ytmls-lens-stretch, 0) * .45)));

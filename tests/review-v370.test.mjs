@@ -180,7 +180,7 @@ function lensPage({stored = {}, reducedMotion = false} = {}) {
   const context = {
     document: {
       documentElement: {classList: {toggle: (k, v) => { v ? classes.add(k) : classes.delete(k); }, contains: k => classes.has(k)}},
-      addEventListener: (t, fn) => { listeners[t] = fn; },
+      addEventListener: (t, fn) => { const prev = listeners[t]; listeners[t] = prev ? e => { prev(e); fn(e); } : fn; },
       getElementById: id => id === 'switchLensToggle' ? toggle : null,
     },
     matchMedia: () => ({matches: reducedMotion, addEventListener() {}}),
@@ -228,9 +228,9 @@ test('switch lens: styles only under html.ytmls-switch-lens, loaded in the setti
 
 test('slider lens: settings, timing and volume knobs are a wide lens only while held, stretched by speed', () => {
   const stretch = /scale\(calc\(2(\.1)? \* \(1 \+ var\(--ytmls-lens-stretch, 0\)\)\), calc\((1\.75|2\.1) \* \(1 - var\(--ytmls-lens-stretch, 0\) \* \.45\)\)\)/;
-  assert.match(read('pages-glass.css'), /html\.ytmls-switch-lens input\[type=range\]:not\(:disabled\):active::-webkit-slider-thumb \{\n\s*transform: scale\(calc\(2 \*/);
-  assert.match(read('liquid-glass.css'), /\.ytmls-track-offset-range:not\(:disabled\):active::-webkit-slider-thumb \{\n\s*transform: scale\(calc\(2 \*/);
-  assert.match(read('apple-shell.css'), /\.ytmls-am-volume-slider\.is-dragging \.ytmls-am-volume-knob \{[^}]*width: 16px;[^}]*transform: scale\(calc\(2\.1 \*/);
+  assert.match(read('pages-glass.css'), /html\.ytmls-switch-lens input\[type=range\]:not\(:disabled\):is\(:active, \.is-lens\)::-webkit-slider-thumb \{\n\s*transform: scale\(calc\(2 \*/);
+  assert.match(read('liquid-glass.css'), /\.ytmls-track-offset-range:not\(:disabled\):is\(:active, \.is-lens\)::-webkit-slider-thumb \{\n\s*transform: scale\(calc\(2 \*/);
+  assert.match(read('apple-shell.css'), /\.ytmls-am-volume-slider:is\(\.is-dragging, \.is-lens\) \.ytmls-am-volume-knob \{[^}]*width: 16px;[^}]*transform: scale\(calc\(2\.1 \*/);
   for (const name of ['pages-glass.css', 'liquid-glass.css', 'apple-shell.css']) assert.match(read(name), stretch, name);
   assert.match(read('popup.html'), /スイッチとスライダーのガラスの動き/);
 });
@@ -238,7 +238,9 @@ test('slider lens: settings, timing and volume knobs are a wide lens only while 
 test('slider lens: dragging fast stretches the lens, stopping or letting go fills it out again', () => {
   const t = lensPage();
   const props = new Map();
-  const slider = {style: {setProperty: (k, v) => props.set(k, v), removeProperty: k => props.delete(k)}};
+  const cls = new Set();
+  const slider = {style: {setProperty: (k, v) => props.set(k, v), removeProperty: k => props.delete(k)}, disabled: false, querySelector: () => null,
+    classList: {add: k => cls.add(k), remove: k => cls.delete(k), contains: k => cls.has(k)}, matches: sel => sel.includes('input[type="range"]')};
   const target = {closest: sel => sel.includes('input[type="range"]') ? slider : null};
   t.listeners.pointerdown({button: 0, target, clientX: 100, timeStamp: 0});
   t.listeners.pointermove({clientX: 140, timeStamp: 16});
@@ -363,4 +365,19 @@ test('readings: a failed dictionary load does not count as ready, so a later tim
   t.fire([...t.timers.keys()][0]);
   assert.deepEqual(t.replies.map(r => r?.ok), [false, false]);
   assert.equal(t.workers.length, 1, 'not restarted into another load');
+});
+
+test('switch lens: glass from the press, held while pressed, and for 450 ms after the flip or let-go', () => {
+  const t = lensPage();
+  const el = {list: new Set(), disabled: false, classList: {add(k) { el.list.add(k); }, remove(k) { el.list.delete(k); }, contains: k => el.list.has(k)}, matches: () => false, querySelector: () => null};
+  const target = {closest: sel => sel.includes('.switch') ? el : null};
+  const before = t.timers.length;
+  t.listeners.pointerdown({button: 0, target});
+  assert.equal(el.list.has('is-lens'), true, 'glass as soon as it is pressed');
+  assert.equal(t.timers.length, before, 'no time limit while held');
+  t.listeners.pointerup({});
+  assert.equal(el.list.has('is-lens'), true, 'still glass right after the let-go');
+  t.timers.at(-1)();
+  assert.equal(el.list.has('is-lens'), false, 'then it settles');
+  assert.match(read('switch-lens.js'), /const LENS_MS = 450, SLIDER_LENS_MS = 300;/);
 });

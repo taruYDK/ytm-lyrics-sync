@@ -12,7 +12,8 @@
   globalThis.__ytmlsSwitchLens = true;
   const root = document.documentElement;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const LENS_MS = 200;
+  // How long the glass stays after a flip or a let-go: long enough to see it travel and land.
+  const LENS_MS = 450, SLIDER_LENS_MS = 300;
   let wanted = true, motion = true;
   const on = () => wanted && motion && !reduced.matches;
   const apply = () => root.classList.toggle('ytmls-switch-lens', on());
@@ -34,12 +35,29 @@
   reduced.addEventListener?.('change', apply);
 
   const timers = new WeakMap();
-  function lens(el) {
+  // ms = how long it stays glass from now; 0 = until let go (lens(el, ms) is called again then).
+  function lens(el, ms = LENS_MS) {
     if (!el || !root.classList.contains('ytmls-switch-lens')) return;
     clearTimeout(timers.get(el));
     el.classList.add('is-lens');
-    timers.set(el, setTimeout(() => el.classList.remove('is-lens'), LENS_MS));
+    if (ms) timers.set(el, setTimeout(() => el.classList.remove('is-lens'), ms));
   }
+  // Glass from the moment a switch or a slider is pressed, kept while it is held, and for a moment
+  // after it is let go (a switch also gets its full time again when it flips, below).
+  const PRESSABLE = '.switch, #ytmls-more .ytmls-menu-switch-row, input[type="range"], .ytmls-am-volume-slider';
+  let pressedLens = null;
+  document.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    const el = event.target?.closest?.(PRESSABLE);
+    if (!el || el.disabled || el.querySelector?.('input:disabled')) return;
+    pressedLens = el; lens(el, 0);
+  }, true);
+  const releaseLens = () => {
+    const el = pressedLens; pressedLens = null;
+    if (el?.classList.contains('is-lens')) lens(el, el.matches('input[type="range"], .ytmls-am-volume-slider') ? SLIDER_LENS_MS : LENS_MS);
+  };
+  document.addEventListener('pointerup', releaseLens, true);
+  document.addEventListener('pointercancel', releaseLens, true);
   // Settings switches: the checkbox changed (a click or the end of a drag).
   document.addEventListener('change', event => {
     const input = event.target;

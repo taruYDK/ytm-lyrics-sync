@@ -374,7 +374,7 @@ html #ytmls-more .ytmls-glass-segment[data-lens="true"] > .ytmls-tool-button.ytm
 }
 #ytmls-track-offset-popover .ytmls-track-offset-range:active::-webkit-slider-thumb { transform: scale(1.18); }
 /* スイッチとスライダーのガラスの動き (switch-lens.js): held, the knob is a clear lens over the track. */
-html.ytmls-switch-lens #ytmls-track-offset-popover .ytmls-track-offset-range:not(:disabled):active::-webkit-slider-thumb {
+html.ytmls-switch-lens #ytmls-track-offset-popover .ytmls-track-offset-range:not(:disabled):is(:active, .is-lens)::-webkit-slider-thumb {
   transform: scale(calc(2 * (1 + var(--ytmls-lens-stretch, 0))), calc(1.75 * (1 - var(--ytmls-lens-stretch, 0) * .45)));
   transition: transform .12s ease-out; background: rgb(255 255 255 / .18);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / .9), inset 0 2px 5px rgb(255 255 255 / .5), 0 6px 14px rgb(0 0 0 / .22);
@@ -945,6 +945,8 @@ html.ytmls-switch-lens #ytmls-more .ytmls-menu-switch::after {
 /* The swell in transform, after the knob's own move (a separate scale would multiply the move). */
 html.ytmls-switch-lens #ytmls-more .ytmls-menu-switch-row.is-lens > .ytmls-menu-switch::after { transform: scale(1.5, 1.3); }
 html.ytmls-switch-lens #ytmls-more .ytmls-menu-switch-row.is-lens[aria-checked="true"] > .ytmls-menu-switch::after { transform: translateX(14px) scale(1.5, 1.3); }
+html.ytmls-switch-lens #ytmls-more .ytmls-menu-switch-row.is-lens:not(:disabled):active > .ytmls-menu-switch::after { transform: scale(1.2, 1.3); }
+html.ytmls-switch-lens #ytmls-more .ytmls-menu-switch-row.is-lens[aria-checked="true"]:not(:disabled):active > .ytmls-menu-switch::after { transform: translateX(10px) scale(1.2, 1.3); }
 html.ytmls-switch-lens #ytmls-more .ytmls-menu-switch-row.is-lens > .ytmls-menu-switch::after {
   background-color: rgb(255 255 255 / .18);
   box-shadow: inset 0 0 0 .8px rgb(255 255 255 / .9), inset 0 1.5px 4px rgb(255 255 255 / .5), 0 6px 12px rgb(0 0 0 / .18);
