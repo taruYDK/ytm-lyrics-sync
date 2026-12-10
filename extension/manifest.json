@@ -63,9 +63,6 @@
         "style.css",
         "theme.css",
         "lyrics-position.css",
-        "empty-title-size.css",
-        "external-close.css",
-        "tab-focus.css",
         "lyrics-motion.css",
         "extra-motion.css"
       ],
@@ -80,7 +77,6 @@
         "player-bar-rounded.css",
         "player-header-hover.css",
         "header-divider.css",
-        "lyrics-panel-lift.css",
         "player-depth-clean.css",
         "player-depth-surface-guard.css",
         "apple-shell.css",

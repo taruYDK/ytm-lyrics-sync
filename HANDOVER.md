@@ -311,6 +311,9 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 
 - **2026-12-10 のレビューで直したこと**：ボタンのばねは指（ポインター）ごとに押した状態を覚える（2 本指で片方が縮んだまま残らない）、Enter／Space（Tab で移ったとき）でも押し込む、キーボードで選んだボタンはカーソルが通り過ぎても大きいまま、自分のクリックで隠れるボタン（画面の × など）は隠れたら元の大きさに戻す。読み仮名の 30 秒の時間切れは、いま処理中の一番古い依頼だけを測る（後ろで順番待ちの依頼は数えない）。メニューのぼかしは、自分の filter を持つ子には付けない（今は該当なし、念のため）。全画面歌詞の再生ボタンの使われていない transform の transition を削除。
 
+- **外部レビュー（2026-12-10）で直したこと**：読み仮名のオフスクリーン画面は `chrome.runtime.getContexts`（Chrome 116 未満は `clients.matchAll({includeUncontrolled: true})`）で開いているか確かめ、作成が「1つだけ」のエラーになっても続ける（readings-service.js）。使われていない LRC 書き出し（`buildExportLrc`・`formatLrcTimestamp`・`exportedPlaybackTime`、src/core/lrc.mjs）とそのテストを削除。apple-shell.js の `observePageOpen` を `watchPlayerPage` の監視に統合（同じ属性を 2 つで見ていた・前者は付け替えのたびに監視が増えていた）。empty-width.js のページ全体の監視 2 つを 1 つにし、html の印（`syncPageMarks`）は読む属性が変わったときだけ更新。小さな CSS 4 つ（empty-title-size・external-close・tab-focus → lyrics-position.css、lyrics-panel-lift → header-divider.css）を、読み込み順を変えずに直前のファイルの末尾へ統合。`hideYtmComments`（表示スイッチの逆）は保存値を変えずにコメントで説明。
+- **バージョン**：開発版 ZIP は `version` を公開中のまま（3.7.0）にし、`version_name` だけ 3.7.1-dev にしている（アップデートの比較は `version` を使うので、v3.7.1 を出したとき開発版の人にも「アップデートあり」が出る）。出すときは「大きなアップデートで出すとき」の手順どおり `version` も上げる。
+
 ## 残りのタスク
 
 ### 大きなアップデートで出すとき（必須）

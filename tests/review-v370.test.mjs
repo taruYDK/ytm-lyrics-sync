@@ -292,3 +292,35 @@ test('readings: only the request the worker is on is timed, not the ones still w
   assert.equal(t.replies[2], null, 'the third is still waiting, not failed');
   assert.equal(t.workers.length, 1, 'no restart');
 });
+
+test('readings page: an open one is found with getContexts (or uncontrolled clients) and never asked for twice', async () => {
+  const run = async ({contexts = null, clientsList = [], createError = null}) => {
+    let created = 0, matchArgs = null, handler;
+    const chrome = {runtime: {id: 'self', getURL: p => 'chrome-extension://self/' + p, onMessage: {addListener: f => { handler = f; }}, sendMessage: async () => ({ok: true})},
+      offscreen: {createDocument: async () => { created++; if (createError) throw new Error(createError); }}};
+    if (contexts) chrome.runtime.getContexts = async () => contexts;
+    const c = vm.createContext({chrome, clients: {matchAll: async args => { matchArgs = args; return clientsList; }}, fetch: async () => ({ok: true, json: async () => ({})})});
+    vm.runInContext(read('readings-service.js'), c);
+    const answer = await new Promise(r => handler({type: 'YTMLS_JAPANESE_TOKENS', text: 'あ'}, {id: 'self'}, r));
+    return {created, matchArgs, answer};
+  };
+  assert.equal((await run({contexts: [{}]})).created, 0, 'getContexts sees the open page');
+  assert.equal((await run({contexts: []})).created, 1);
+  const old = await run({clientsList: [{url: 'chrome-extension://self/readings-offscreen.html'}]});
+  assert.equal(old.created, 0); assert.equal(old.matchArgs.includeUncontrolled, true);
+  const raced = await run({contexts: [], createError: 'Only a single offscreen document may be created.'});
+  assert.equal(raced.answer.ok, true, 'opened meanwhile: carries on');
+});
+
+test('one page observer each: the layout watcher marks the motion and fits the page; empty-width marks only on the attributes it reads', () => {
+  const shell = read('apple-shell.js');
+  assert.doesNotMatch(shell, /function observePageOpen/);
+  assert.match(shell, /if \(records\.some\(record => record\.attributeName === 'player-page-open'\)\) markPageMoving\(\);\n\s*fitPlayerPage\(\);/);
+  const ew = read('empty-width.js');
+  assert.equal((ew.match(/new MutationObserver\(/g) || []).length, 2, 'the panel observer and one page observer');
+  assert.doesNotMatch(ew, /new MutationObserver\(syncPageMarks\)/);
+  const manifest = JSON.parse(read('manifest.json'));
+  const css = manifest.content_scripts.flatMap(c => c.css || []);
+  for (const gone of ['empty-title-size.css', 'external-close.css', 'tab-focus.css', 'lyrics-panel-lift.css']) assert.ok(!css.includes(gone), gone);
+  assert.match(read('lyrics-position.css'), /\(was tab-focus\.css\)/);
+});

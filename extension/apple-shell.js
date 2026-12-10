@@ -807,13 +807,7 @@
   }
   // Opening and closing in other ways (YouTube Music's own buttons, Esc): mark the motion at once,
   // not at the next refresh, so the moving background rests for all of it.
-  let pageObserved = null;
-  function observePageOpen() {
-    const layout = layoutEl();
-    if (!layout || layout === pageObserved) return;
-    pageObserved = layout;
-    new MutationObserver(() => markPageMoving()).observe(layout, {attributes: true, attributeFilter: ['player-page-open']});
-  }
+  // (watchPlayerPage's observer on the layout does it, along with fitting the page.)
   // The now-playing display opens the Now Playing page, and closes it again, like the Mac.
   function togglePlayerPage() {
     if (!closePlayerPage()) openPlayerPage();
@@ -1628,8 +1622,12 @@
     if (!layout || layout === observedLayout || typeof MutationObserver === 'undefined') return;
     pageObserver?.disconnect();
     observedLayout = layout;
-    // Before the page is drawn open (a mutation callback runs ahead of the next paint).
-    pageObserver = new MutationObserver(fitPlayerPage);
+    // Before the page is drawn open (a mutation callback runs ahead of the next paint). Opening or
+    // closing also marks the motion at once, so the moving background rests for all of it.
+    pageObserver = new MutationObserver(records => {
+      if (records.some(record => record.attributeName === 'player-page-open')) markPageMoving();
+      fitPlayerPage();
+    });
     pageObserver.observe(layout, {attributes: true, attributeFilter: ['player-page-open', 'player-fullscreened']});
   }
 
@@ -1760,7 +1758,6 @@
     // The sidebar is shown only over the page now, so YouTube Music's own side menu is kept narrow:
     // its column is then a small margin instead of a wide empty strip on the left of every page.
     root.classList.toggle('ytmls-am-autohide', options.autohide);
-    observePageOpen();
     // Not while the Now Playing page opens or closes: narrowing the side menu then changed the
     // page's layout in the middle of the motion.
     if (options.autohide && layout.side >= 160 && !layoutEl()?.hasAttribute('player-page-open') && !root.classList.contains('ytmls-am-page-moving') && now - lastGuideNarrowAt > 4000 && guideButton()) {
