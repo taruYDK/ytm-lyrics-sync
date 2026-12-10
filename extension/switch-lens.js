@@ -140,6 +140,7 @@
     const dx = event.clientX - p.x;
     // Sliding lifts it at once (no need to wait for the hold).
     if (!p.lifted) { if (Math.abs(dx) < 4) return; menuLift(p); }
+    if (Math.abs(dx) >= 4) p.moved = true;
     p.pos = Math.max(0, Math.min(MENU_TRAVEL, p.start + dx));
     menuX(p.row, p.pos); p.row.classList.toggle('is-drag-on', p.pos > MENU_TRAVEL / 2);
   }, true);
@@ -150,7 +151,8 @@
     clearTimeout(p.timer);
     try { p.row.releasePointerCapture(p.id); } catch (_) {}
     if (!p.lifted) return; // a plain click: the row handles it
-    const want = p.pos > MENU_TRAVEL / 2;
+    // Lifted by a slow press but not slid: still a click, so it flips.
+    const want = p.moved ? p.pos > MENU_TRAVEL / 2 : !p.on;
     menuLand(p.row, ok ? want : p.on);
     // The browser's own click after the gesture is dropped; the row is clicked only when it changes.
     swallowMenuClick = true; setTimeout(() => { swallowMenuClick = false; }, 80);

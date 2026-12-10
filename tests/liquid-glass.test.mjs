@@ -209,6 +209,10 @@ test('switch drag: hold to lift the bead, it follows the pointer, lands on the n
   assert.equal(now.props['--ytmls-knob-x'], '6.0px');
   now.fire('pointermove', {clientX: 25}); now.fire('pointerup');
   assert.equal(now.input.checked, true);
+  // A slow click (held past the lift, not slid) still flips it.
+  const slow = dragSwitch(true);
+  slow.fire('pointerdown', {clientX: 40}); slow.hold(); slow.fire('pointermove', {clientX: 41}); slow.fire('pointerup');
+  assert.equal(slow.input.checked, false, 'held a little long, not moved: still turns off');
   // A plain click is left to the browser.
   const click = dragSwitch(false);
   click.fire('pointerdown', {clientX: 10}); click.fire('pointerup');

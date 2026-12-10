@@ -51,6 +51,7 @@
       const dx = event.clientX - press.x;
       // Sliding lifts it at once (no need to wait for the hold).
       if (!press.lifted) { if (Math.abs(dx) < 4) return; lift(press); }
+      if (Math.abs(dx) >= 4) press.moved = true;
       press.pos = Math.max(0, Math.min(TRAVEL, press.start + dx));
       setX(press.pos); side(press.pos > TRAVEL / 2);
     });
@@ -61,7 +62,9 @@
       clearTimeout(p.timer);
       try { box.releasePointerCapture(p.id); } catch (_) {}
       if (p.lifted) {
-        const want = ok ? p.pos > TRAVEL / 2 : input.checked;
+        // Lifted by a slow press but not slid: still a click, so it flips (a press held a little
+        // long must not leave the switch as it was).
+        const want = !ok ? input.checked : p.moved ? p.pos > TRAVEL / 2 : !input.checked;
         land(want); swallow(); if (ok) commit(want);
       }
     };
