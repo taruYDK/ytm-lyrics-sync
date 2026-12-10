@@ -243,8 +243,10 @@ input:checked + .slider::before, .switch.small input:checked + .slider::before {
 /* Pressed: the knob widens (toward the middle, so from the right edge when on). */
 .switch:active input:not(:disabled) + .slider::before { width: 33px !important; }
 .switch:active input:not(:disabled):checked + .slider::before { transform: translateX(14px) !important; }
-.switch.is-drag-on .slider { background: #34c759 !important; }
-.switch.is-drag-off .slider { background: rgb(120 120 128 / .32) !important; }
+/* While slid, the track shows the side the knob would land on. :not(#_) puts this above the on
+   colour (.switch.small input:checked + .slider kept an on switch green while slid to off). */
+.switch.is-drag-on:not(#_) .slider { background: #34c759 !important; }
+.switch.is-drag-off:not(#_) .slider { background: rgb(120 120 128 / .32) !important; }
 /* Held and slid (switch-drag.js). Held a moment, the knob lifts into a large clear bead, wider than
    the track, and follows the pointer with no lag (--ytmls-knob-x, 0–20px, on `translate`, which the
    bead's `scale` does not multiply). Let go, it springs onto its side (position: ω 18 / ζ .55) while
@@ -264,7 +266,7 @@ input:checked + .slider::before, .switch.small input:checked + .slider::before {
 .switch.is-settling:not(#_) .slider::before { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .switch:is(.is-lifted, .is-landing):not(#_) .slider::before { transition: none !important; } }
 @media (prefers-color-scheme: light) {
-  .slider, .switch.is-drag-off .slider { background: rgb(120 120 128 / .16) !important; }
+  .slider, .switch.is-drag-off:not(#_) .slider { background: rgb(120 120 128 / .16) !important; }
 }
 @media (prefers-reduced-motion: reduce) { .slider, .slider::before { transition: none !important; } }
 

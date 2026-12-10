@@ -381,3 +381,10 @@ test('switch lens: glass from the press, held while pressed, and for 450 ms afte
   assert.equal(el.list.has('is-lens'), false, 'then it settles');
   assert.match(read('switch-lens.js'), /const LENS_MS = 450, SLIDER_LENS_MS = 300;/);
 });
+
+test('switch drag: the track colour follows the side the knob would land on, also for an on switch slid to off', () => {
+  const css = read('pages-glass.css');
+  assert.match(css, /\.switch\.is-drag-on:not\(#_\) \.slider \{ background: #34c759 !important; \}/);
+  assert.match(css, /\.switch\.is-drag-off:not\(#_\) \.slider \{ background: rgb\(120 120 128 \/ \.32\) !important; \}/);
+  assert.doesNotMatch(css, /^\.switch\.is-drag-off \.slider \{/m, 'the weaker old rule is gone');
+});
