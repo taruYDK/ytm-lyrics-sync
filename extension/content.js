@@ -9592,9 +9592,12 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
  const fades = [];
  const clear = 'blur(0px)', soft = `blur(${GLASS_MORPH_CONTENT_BLUR}px)`;
  for (const child of el.children) {
+  // A child with its own filter keeps it (the animated one would replace it): it only fades.
+  const blur = typeof getComputedStyle !== 'function' || getComputedStyle(child).filter === 'none' || !getComputedStyle(child).filter;
+  const at = filter => blur ? {filter} : {};
   fades.push(child.animate(closing
-   ? [{opacity: 1, filter: clear}, {opacity: 0, filter: soft}]
-   : [{opacity: 0, filter: soft}, {opacity: 0, filter: soft, offset: .25}, {opacity: 1, filter: clear}], {
+   ? [{opacity: 1, ...at(clear)}, {opacity: 0, ...at(soft)}]
+   : [{opacity: 0, ...at(soft)}, {opacity: 0, ...at(soft), offset: .25}, {opacity: 1, ...at(clear)}], {
    duration: closing ? GLASS_MORPH_CLOSE_MS * .4 : GLASS_MORPH_OPEN_MS * .7, easing: 'ease-out', fill: closing ? 'forwards' : 'none',
   }));
  }

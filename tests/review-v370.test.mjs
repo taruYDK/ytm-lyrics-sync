@@ -93,7 +93,8 @@ function springs({reduced = false, width = 34, motionOff = false} = {}) {
   const button = {
     nodeType: 1, offsetWidth: width, disabled: false, isConnected: true, hovered: false, scale: 'none',
     getAttribute: () => null, contains(node) { return node === this; }, closest(sel) { return sel === 'button, summary' ? this : null; },
-    matches(sel) { return sel === ':hover' ? this.hovered : sel.includes('.ytmls-am-btn'); },
+    matches(sel) { return sel === ':hover' ? this.hovered : sel === ':focus-visible' ? !!this.focused : sel.includes('.ytmls-am-btn'); },
+    visible: true, getClientRects() { return this.visible ? [1] : []; },
     animate(frames, options) { const a = {frames, options, cancelled: false, cancel() { this.cancelled = true; }}; animations.push(a); button.scale = frames.at(-1).scale; return a; },
   };
   const context = {
@@ -101,11 +102,12 @@ function springs({reduced = false, width = 34, motionOff = false} = {}) {
     addEventListener() {},
     matchMedia: () => ({matches: reduced}),
     getComputedStyle: el => ({scale: el.scale}),
+    requestAnimationFrame: fn => fn(),
     globalThis: {},
   };
   context.globalThis = context;
   vm.runInNewContext(read('button-springs.js'), context);
-  const fire = (type, extra = {}) => listeners[type]?.({target: button, relatedTarget: null, pointerType: 'mouse', button: 0, ...extra});
+  const fire = (type, extra = {}) => listeners[type]?.({target: button, relatedTarget: null, pointerType: 'mouse', button: 0, pointerId: 1, ...extra});
   return {button, animations, fire};
 }
 
@@ -251,4 +253,42 @@ test('slider lens: dragging fast stretches the lens, stopping or letting go fill
   off.listeners.pointerdown({button: 0, target, clientX: 0, timeStamp: 0});
   off.listeners.pointermove({clientX: 80, timeStamp: 16});
   assert.equal(props.has('--ytmls-lens-stretch'), false, 'setting off: no stretch');
+});
+
+test('button springs: two fingers, keyboard presses, focus, and a button its own click hides', () => {
+  const two = springs();
+  const other = Object.assign(Object.create(Object.getPrototypeOf(two.button)), two.button, {scale: 'none'});
+  // finger 1 on the button, finger 2 taps another; finger 1 lifting releases its own button
+  two.fire('pointerdown', {pointerType: 'touch', pointerId: 1});
+  two.fire('pointerdown', {pointerType: 'touch', pointerId: 2, target: other});
+  two.fire('pointerup', {pointerType: 'touch', pointerId: 2, target: other});
+  two.fire('pointerup', {pointerType: 'touch', pointerId: 1});
+  assert.equal(two.button.scale, '1.0000 1.0000', 'the first button is released too');
+  const key = springs();
+  key.fire('keydown', {key: ' '});
+  assert.equal(key.animations.at(-1).frames.at(-1).scale, '0.86 0.86', 'Space presses it in');
+  key.fire('keyup', {key: ' '});
+  assert.equal(key.animations.at(-1).frames.at(-1).scale, '1.0000 1.0000');
+  const focus = springs();
+  focus.button.focused = true;
+  focus.fire('pointerover'); focus.fire('pointerout');
+  assert.equal(focus.animations.at(-1).frames.at(-1).scale, '1.0600 1.0600', 'keyboard focus keeps the swell');
+  const hide = springs();
+  hide.fire('pointerover'); hide.button.hovered = true; hide.fire('pointerdown');
+  hide.button.visible = false; hide.fire('pointerup');
+  assert.equal(hide.animations.at(-1).cancelled, true, 'hidden by its own click: nothing left on it');
+});
+
+test('readings: only the request the worker is on is timed, not the ones still waiting their turn', () => {
+  const t = offscreen();
+  t.ask('〇'); t.workers[0].onmessage({data: {id: t.workers[0].sent[0].id, ok: true}});
+  t.replies.length = 0;
+  for (const text of ['一', '二', '三']) t.ask(text);
+  assert.equal(t.timers.size, 1, 'one timer, for the head of the queue');
+  // The first two are answered slowly but in time; the third has its own full limit from then on.
+  t.workers[0].onmessage({data: {id: t.workers[0].sent[1].id, ok: true}});
+  t.workers[0].onmessage({data: {id: t.workers[0].sent[2].id, ok: true}});
+  assert.equal(t.timers.size, 1);
+  assert.equal(t.replies[2], null, 'the third is still waiting, not failed');
+  assert.equal(t.workers.length, 1, 'no restart');
 });

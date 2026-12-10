@@ -632,7 +632,7 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
   background: transparent;
   color: rgb(255 255 255 / .92);
   cursor: pointer;
-  transition: background-color .15s, transform .12s;
+  transition: background-color .15s;
 }
 .ytmls-full-transport button:hover { background: rgb(255 255 255 / .1); }
 .ytmls-full-transport svg { width: 34px; height: 34px; display: block; }

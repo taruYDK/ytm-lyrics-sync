@@ -87,51 +87,76 @@
   const still = () => reduced.matches || document.documentElement.classList.contains('ytmls-extra-motion-disabled');
   // Straight back to rest, nothing kept on the button.
   const rest = el => { running.get(el)?.cancel(); running.delete(el); };
-  let pressed = null, pressedBy = '';
+  // One entry per pointer (a second finger presses another button while the first is still down).
+  const pressed = new Map();
+  const isPressed = el => [...pressed.values()].some(p => p.el === el);
+  // Swollen while under the mouse or keyboard-focused; at rest otherwise.
+  const settleBack = el => {
+    if (still()) { rest(el); return; }
+    if (usable(el) && (el.matches(':hover') || el.matches(':focus-visible'))) springTo(el, amounts(el).hover, ACROSS, DOWN);
+    else springTo(el, 1, PRESS);
+  };
+  // A button its own click hides (a pane's ×, a menu item) gets no pointerout to undo the swell:
+  // once the click has run, a hidden one goes straight back to rest.
+  const restIfHidden = el => requestAnimationFrame(() => { if (!el.isConnected || !el.getClientRects().length) rest(el); });
   document.addEventListener('pointerover', event => {
     if (event.pointerType !== 'mouse' || still()) return;
     const el = button(event);
-    if (!el || !usable(el) || el.contains(event.relatedTarget) || el === pressed) return;
+    if (!el || !usable(el) || el.contains(event.relatedTarget) || isPressed(el)) return;
     springTo(el, amounts(el).hover, ACROSS, DOWN);
   }, true);
   // Leaving always settles, also a button that turned disabled while under the pointer, or after
-  // motion was switched off.
+  // motion was switched off; a keyboard-focused one keeps its swell.
   document.addEventListener('pointerout', event => {
     if (event.pointerType !== 'mouse') return;
     const el = button(event);
-    if (!el || el.contains(event.relatedTarget) || el === pressed) return;
-    if (still()) rest(el); else springTo(el, 1, PRESS);
+    if (!el || el.contains(event.relatedTarget) || isPressed(el)) return;
+    if (still()) rest(el);
+    else if (usable(el) && el.matches(':focus-visible')) springTo(el, amounts(el).hover, ACROSS, DOWN);
+    else springTo(el, 1, PRESS);
   }, true);
   document.addEventListener('pointerdown', event => {
     if (event.button !== 0 || still()) return;
     const el = button(event);
     if (!el || !usable(el)) return;
-    pressed = el; pressedBy = event.pointerType; pressIn(el);
+    pressed.set(event.pointerId, {el, by: event.pointerType}); pressIn(el);
   }, true);
-  const release = () => {
-    const el = pressed;
-    if (!el) return;
-    pressed = null;
-    if (!el.isConnected) return;
-    if (still()) { rest(el); return; }
-    // Swells again only under a mouse: a finger or pen leaves no hover (and no pointerout to undo
-    // it), and a button that the press made disabled is not hovered for.
-    if (pressedBy === 'mouse' && usable(el) && el.matches(':hover')) springTo(el, amounts(el).hover, ACROSS, DOWN);
-    else springTo(el, 1, PRESS);
+  const release = event => {
+    const entry = pressed.get(event.pointerId);
+    if (!entry) return;
+    pressed.delete(event.pointerId);
+    const {el, by} = entry;
+    if (!el.isConnected || isPressed(el)) return;
+    // A finger or pen leaves no hover (and no pointerout to undo it): back to rest.
+    if (by !== 'mouse' && !still()) springTo(el, 1, PRESS); else settleBack(el);
+    restIfHidden(el);
   };
   document.addEventListener('pointerup', release, true);
   document.addEventListener('pointercancel', release, true);
-  addEventListener('blur', release);
+  addEventListener('blur', () => { for (const id of [...pressed.keys()]) release({pointerId: id}); });
+  // Keyboard: Space or Enter on the button presses it in the same way, and letting go settles it.
+  let keyPressed = null;
+  document.addEventListener('keydown', event => {
+    if (event.repeat || (event.key !== ' ' && event.key !== 'Enter') || still()) return;
+    const el = button(event);
+    if (!el || !usable(el)) return;
+    keyPressed = el; pressIn(el);
+  }, true);
+  document.addEventListener('keyup', event => {
+    if ((event.key !== ' ' && event.key !== 'Enter') || !keyPressed) return;
+    const el = keyPressed; keyPressed = null;
+    if (el.isConnected) { settleBack(el); restIfHidden(el); }
+  }, true);
   // Keyboard focus swells the button the way hovering does (the pills grew on :focus-visible
   // before the springs).
   document.addEventListener('focusin', event => {
     if (still()) return;
     const el = button(event);
-    if (el && usable(el) && el !== pressed && el.matches(':focus-visible')) springTo(el, amounts(el).hover, ACROSS, DOWN);
+    if (el && usable(el) && !isPressed(el) && el.matches(':focus-visible')) springTo(el, amounts(el).hover, ACROSS, DOWN);
   }, true);
   document.addEventListener('focusout', event => {
     const el = button(event);
-    if (!el || el === pressed || el.matches(':hover')) return;
+    if (!el || isPressed(el) || el.matches(':hover')) return;
     if (still()) rest(el); else springTo(el, 1, PRESS);
   }, true);
 })();
