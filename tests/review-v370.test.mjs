@@ -324,3 +324,21 @@ test('one page observer each: the layout watcher marks the motion and fits the p
   for (const gone of ['empty-title-size.css', 'external-close.css', 'tab-focus.css', 'lyrics-panel-lift.css']) assert.ok(!css.includes(gone), gone);
   assert.match(read('lyrics-position.css'), /\(was tab-focus\.css\)/);
 });
+
+test('button group: pointing at any button of the top-bar capsule swells the whole capsule a little', () => {
+  const src = read('button-springs.js');
+  assert.match(src, /const GROUPS = 'html\.ytmls-am \.ytmls-am-controls';/);
+  assert.match(src, /springTo\(body, 1 \+ Math\.min\(\.03, 3 \/ \(body\.offsetWidth \|\| 100\)\), ACROSS, DOWN\)/);
+  assert.match(src, /if \(!body \|\| body\.contains\(event\.relatedTarget\)\) return;\n\s*if \(still\(\)\) rest\(body\); else springTo\(body, 1, PRESS\);/, 'settles only when the pointer leaves the capsule');
+});
+
+test('settings search: a clear drop buds off when typing, melts back when emptied, and clears the search', () => {
+  const src = read('settings-search.js');
+  assert.match(src, /clearButton\.className = 'search-clear';/);
+  assert.match(src, /input\.addEventListener\('input', \(\) => \{ run\(\); syncClear\(\); \}\);/);
+  assert.match(src, /clearButton\.addEventListener\('click', \(\) => \{ input\.value = ''; clear\(\); syncClear\(\); input\.focus\(\); \}\);/);
+  assert.match(src, /prefers-reduced-motion: reduce/);
+  const css = read('popup-macos.css');
+  assert.match(css, /\.sidebar-search input::-webkit-search-cancel-button \{ -webkit-appearance: none; appearance: none; display: none; \}/);
+  assert.match(css, /\.sidebar-search \.search-clear\[hidden\] \{ display: none; \}/);
+});

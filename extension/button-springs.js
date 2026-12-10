@@ -99,6 +99,22 @@
   // A button its own click hides (a pane's ×, a menu item) gets no pointerout to undo the swell:
   // once the click has run, a hidden one goes straight back to rest.
   const restIfHidden = el => requestAnimationFrame(() => { if (!el.isConnected || !el.getClientRects().length) rest(el); });
+  // Button groups (the top bar's shuffle … repeat capsule): one body of glass, so pointing at any of
+  // its buttons swells the whole capsule a little, on the same two springs, and leaving it lets it
+  // settle. Only a few pixels (a capsule is wide).
+  const GROUPS = 'html.ytmls-am .ytmls-am-controls';
+  const group = event => event.target?.nodeType === 1 ? event.target.closest(GROUPS) : null;
+  document.addEventListener('pointerover', event => {
+    if (event.pointerType !== 'mouse' || still()) return;
+    const body = group(event);
+    if (body && !body.contains(event.relatedTarget)) springTo(body, 1 + Math.min(.03, 3 / (body.offsetWidth || 100)), ACROSS, DOWN);
+  }, true);
+  document.addEventListener('pointerout', event => {
+    if (event.pointerType !== 'mouse') return;
+    const body = group(event);
+    if (!body || body.contains(event.relatedTarget)) return;
+    if (still()) rest(body); else springTo(body, 1, PRESS);
+  }, true);
   document.addEventListener('pointerover', event => {
     if (event.pointerType !== 'mouse' || still()) return;
     const el = button(event);
