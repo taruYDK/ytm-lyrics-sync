@@ -8,7 +8,7 @@
 // the track for the side it would land on.
 (() => {
   'use strict';
-  const TRAVEL = 20;           // the 27px knob on its 51px track, 2px insets
+  const TRAVEL = 18;           // the 38px knob on its 60px track, 2px insets
   const HOLD_MS = 220;         // how long to hold before the knob lifts
   const LANDING_MS = 1100;     // the landing springs (pages-glass.css) settle within this
   function attach(box, input) {

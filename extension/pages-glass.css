@@ -223,54 +223,65 @@ button.primary { border: 0 !important; background: var(--accent) !important; box
 :where(button, input, select, textarea) { font-family: inherit; }
 :where(button:not(.provider-move):not(.track-open):not([role="tab"]):not([role="radio"]):not(.icon-button)) { font-size: 13px; font-weight: 600; }
 
-/* ---------- Switches, like Apple's (iOS Settings) ----------
-   51 × 31 track, a plain white 27 px knob with a soft shadow, #34c759 when on. While pressed the knob
-   stretches toward the middle; it can also be dragged across (switch-drag.js), and it settles with
-   a small spring. */
-.switch, .switch.small { width: 51px !important; height: 31px !important; flex: 0 0 51px; touch-action: pan-y; }
+/* ---------- Switches, like iOS 26's ----------
+   A 60 × 28 track inside a thin rim of clear glass, a white capsule knob (38 × 24) with a soft
+   shadow, #34c759 and an "I" on the left when on. While pressed the knob stretches toward the
+   middle; it can also be held and slid (switch-drag.js), and it settles with a small spring. */
+.switch, .switch.small { width: 60px !important; height: 28px !important; flex: 0 0 60px; touch-action: pan-y; }
 .slider {
-  border-radius: 999px !important; background: rgb(120 120 128 / .32) !important; box-shadow: none !important;
+  border-radius: 999px !important; background: rgb(120 120 128 / .32) !important;
+  box-shadow: 0 0 0 3px rgb(255 255 255 / .13), 0 0 0 3.5px rgb(255 255 255 / .05), 0 2px 6px 2px rgb(0 0 0 / .18) !important;
   transition: background-color .25s ease !important;
 }
 .slider::before, .switch.small .slider::before {
-  width: 27px !important; height: 27px !important; left: 2px !important; top: 2px !important; border-radius: 999px !important;
+  width: 38px !important; height: 24px !important; left: 2px !important; top: 2px !important; border-radius: 999px !important;
   background: #fff !important;
-  box-shadow: 0 3px 8px rgb(0 0 0 / .15), 0 3px 1px rgb(0 0 0 / .06), 0 0 0 .5px rgb(0 0 0 / .04) !important;
+  box-shadow: 0 2px 6px rgb(0 0 0 / .2), 0 1px 1px rgb(0 0 0 / .06), 0 0 0 .5px rgb(0 0 0 / .04) !important;
   transition: transform .38s cubic-bezier(.3, 1.35, .5, 1), width .22s ease !important;
 }
-input:checked + .slider, .switch.small input:checked + .slider { background: #34c759 !important; box-shadow: none !important; }
-input:checked + .slider::before, .switch.small input:checked + .slider::before { transform: translateX(20px) !important; }
+/* The "I" of an on switch, on the left of the track (the knob covers that side while off). */
+.slider::after {
+  content: ""; position: absolute; left: 13px; top: 50%; width: 2.5px; height: 10px; margin-top: -5px; border-radius: 2px;
+  background: rgb(255 255 255 / .85); opacity: 0; transition: opacity .2s ease; pointer-events: none;
+}
+input:checked + .slider::after { opacity: 1; }
+/* While slid, the "I" shows only on the side the knob would land on. */
+.switch.is-drag-on:not(#_) .slider::after { opacity: 1; }
+.switch.is-drag-off:not(#_) .slider::after { opacity: 0; }
+input:checked + .slider, .switch.small input:checked + .slider { background: #34c759 !important; }
+input:checked + .slider::before, .switch.small input:checked + .slider::before { transform: translateX(18px) !important; }
 /* Pressed: the knob widens (toward the middle, so from the right edge when on). */
-.switch:active input:not(:disabled) + .slider::before { width: 33px !important; }
-.switch:active input:not(:disabled):checked + .slider::before { transform: translateX(14px) !important; }
+.switch:active input:not(:disabled) + .slider::before { width: 44px !important; }
+.switch:active input:not(:disabled):checked + .slider::before { transform: translateX(12px) !important; }
 /* While slid, the track shows the side the knob would land on. :not(#_) puts this above the on
    colour (.switch.small input:checked + .slider kept an on switch green while slid to off). */
 .switch.is-drag-on:not(#_) .slider { background: #34c759 !important; }
 .switch.is-drag-off:not(#_) .slider { background: rgb(120 120 128 / .32) !important; }
 /* Held and slid (switch-drag.js). Held a moment (or slid), the knob lifts into a clear capsule of
-   glass, 44 × 36px over the 31px track, centred where the knob was: its width, height and margins
+   glass, 50 × 34px over the 28px track, centred where the knob was: its width, height and margins
    grow (not a stretched scale, which made it an egg with an uneven rim). It follows the pointer with
-   no lag on `translate` (--ytmls-knob-x, 0–20px). Let go, it springs onto its side (position:
+   no lag on `translate` (--ytmls-knob-x, 0–18px). Let go, it springs onto its side (position:
    ω 18 / ζ .55) while its size wobbles back into the knob (ω 16 / ζ .32). :not(#_) lifts these above
    the pressed, on and lens rules. */
 .switch:is(.is-lifted, .is-landing):not(#_) .slider::before { transform: none !important; scale: none; translate: var(--ytmls-knob-x, 0px) 0; }
 /* With スイッチとスライダーのガラスの動き off, the knob stays the plain white knob while it is slid,
    and settles with the usual small spring (no bead, no wobble). */
-.switch.is-lifted:not(#_) .slider::before { width: 27px !important; transition: translate 0s, width .22s ease, background-color .18s ease, box-shadow .18s ease !important; }
+.switch.is-lifted:not(#_) .slider::before { width: 38px !important; transition: translate 0s, width .22s ease, background-color .18s ease, box-shadow .18s ease !important; }
 .switch.is-landing:not(#_) .slider::before { transition: translate .38s cubic-bezier(.3, 1.35, .5, 1), width .22s ease !important; }
 html.ytmls-switch-lens .switch.is-lifted:not(#_) .slider::before {
-  width: 44px !important; height: 36px !important; margin: -4.5px 0 0 -8.5px;
+  width: 50px !important; height: 34px !important; margin: -5px 0 0 -6px;
   background-color: rgb(255 255 255 / .1) !important; background-image: linear-gradient(180deg, rgb(255 255 255 / .38), rgb(255 255 255 / .06) 42%, rgb(255 255 255 / 0) 60%, rgb(255 255 255 / .14)) !important;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / .85), inset 0 2px 4px rgb(255 255 255 / .35), inset 0 -3px 6px -2px rgb(0 0 0 / .12), 0 8px 20px rgb(0 0 0 / .26) !important;
   transition: width .47s linear(0, 0.025, 0.091, 0.184, 0.293, 0.409, 0.525, 0.636, 0.736, 0.825, 0.9, 0.961, 1.01, 1.046, 1.07, 1.086, 1.093, 1.095, 1.091, 1.084, 1.074, 1.064, 1.053, 1.042, 1.032, 1.022, 1.014, 1.008, 1.002, 0.998, 0.995, 0.993, 0.992, 0.991, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 1), height .47s linear(0, 0.025, 0.091, 0.184, 0.293, 0.409, 0.525, 0.636, 0.736, 0.825, 0.9, 0.961, 1.01, 1.046, 1.07, 1.086, 1.093, 1.095, 1.091, 1.084, 1.074, 1.064, 1.053, 1.042, 1.032, 1.022, 1.014, 1.008, 1.002, 0.998, 0.995, 0.993, 0.992, 0.991, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 1), margin .47s linear(0, 0.025, 0.091, 0.184, 0.293, 0.409, 0.525, 0.636, 0.736, 0.825, 0.9, 0.961, 1.01, 1.046, 1.07, 1.086, 1.093, 1.095, 1.091, 1.084, 1.074, 1.064, 1.053, 1.042, 1.032, 1.022, 1.014, 1.008, 1.002, 0.998, 0.995, 0.993, 0.992, 0.991, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 1), translate 0s, background-color .2s ease, box-shadow .2s ease !important;
 }
 html.ytmls-switch-lens .switch.is-landing:not(#_) .slider::before {
-  width: 27px !important; height: 27px !important; margin: 0;
+  width: 38px !important; height: 24px !important; margin: 0;
   transition: translate .53s linear(0, 0.026, 0.094, 0.192, 0.308, 0.431, 0.554, 0.671, 0.777, 0.87, 0.948, 1.011, 1.058, 1.092, 1.113, 1.124, 1.126, 1.121, 1.112, 1.099, 1.084, 1.068, 1.053, 1.038, 1.025, 1.014, 1.005, 0.997, 0.992, 0.988, 0.985, 0.984, 0.984, 0.985, 0.986, 0.988, 0.99, 0.992, 0.994, 0.996, 1), width 1.08s linear(0, 0.084, 0.295, 0.568, 0.844, 1.079, 1.244, 1.33, 1.343, 1.297, 1.215, 1.118, 1.025, 0.951, 0.903, 0.882, 0.885, 0.905, 0.936, 0.97, 1, 1.023, 1.037, 1.041, 1.038, 1.03, 1.018, 1.007, 0.997, 0.99, 0.986, 0.986, 0.988, 0.991, 0.995, 0.999, 1.002, 1.004, 1.005, 1.005, 1), height 1.08s linear(0, 0.084, 0.295, 0.568, 0.844, 1.079, 1.244, 1.33, 1.343, 1.297, 1.215, 1.118, 1.025, 0.951, 0.903, 0.882, 0.885, 0.905, 0.936, 0.97, 1, 1.023, 1.037, 1.041, 1.038, 1.03, 1.018, 1.007, 0.997, 0.99, 0.986, 0.986, 0.988, 0.991, 0.995, 0.999, 1.002, 1.004, 1.005, 1.005, 1), margin 1.08s linear(0, 0.084, 0.295, 0.568, 0.844, 1.079, 1.244, 1.33, 1.343, 1.297, 1.215, 1.118, 1.025, 0.951, 0.903, 0.882, 0.885, 0.905, 0.936, 0.97, 1, 1.023, 1.037, 1.041, 1.038, 1.03, 1.018, 1.007, 0.997, 0.99, 0.986, 0.986, 0.988, 0.991, 0.995, 0.999, 1.002, 1.004, 1.005, 1.005, 1), background-color .3s ease, box-shadow .3s ease !important;
 }
 .switch.is-settling:not(#_) .slider::before { transition: none !important; }
 @media (prefers-color-scheme: light) {
   .slider, .switch.is-drag-off:not(#_) .slider { background: rgb(120 120 128 / .16) !important; }
+  .slider { box-shadow: 0 0 0 3px rgb(0 0 0 / .06), 0 0 0 3.5px rgb(255 255 255 / .6), 0 2px 6px 2px rgb(0 0 0 / .08) !important; }
 }
 @media (prefers-reduced-motion: reduce) { .slider, .slider::before { transition: none !important; } }
 
@@ -328,11 +339,11 @@ html.ytmls-switch-lens .slider::before, html.ytmls-switch-lens .switch.small .sl
 }
 /* The swell is in transform, after the knob's own move: a separate `scale` would also multiply that
    move and carry the lens past the end of the track. */
-html.ytmls-switch-lens .switch.is-lens .slider::before { transform: scale(1.5, 1.3) !important; }
-html.ytmls-switch-lens .switch.is-lens input:checked + .slider::before { transform: translateX(20px) scale(1.5, 1.3) !important; }
-/* Held down, the knob is already stretched wide (33px, from the right when on): a smaller swell. */
-html.ytmls-switch-lens .switch.is-lens:active input:not(:disabled) + .slider::before { transform: scale(1.2, 1.3) !important; }
-html.ytmls-switch-lens .switch.is-lens:active input:not(:disabled):checked + .slider::before { transform: translateX(14px) scale(1.2, 1.3) !important; }
+html.ytmls-switch-lens .switch.is-lens .slider::before { transform: scale(1.3, 1.4) !important; }
+html.ytmls-switch-lens .switch.is-lens input:checked + .slider::before { transform: translateX(18px) scale(1.3, 1.4) !important; }
+/* Held down, the knob is already stretched wide (44px, from the right when on): a smaller swell. */
+html.ytmls-switch-lens .switch.is-lens:active input:not(:disabled) + .slider::before { transform: scale(1.12, 1.35) !important; }
+html.ytmls-switch-lens .switch.is-lens:active input:not(:disabled):checked + .slider::before { transform: translateX(12px) scale(1.12, 1.35) !important; }
 html.ytmls-switch-lens .switch.is-lens .slider::before {
   background-color: rgb(255 255 255 / .18) !important;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / .9), inset 0 2px 5px rgb(255 255 255 / .5),

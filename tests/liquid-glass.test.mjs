@@ -156,10 +156,10 @@ test('YouTube Music controls get the glass look only while the theme is on', () 
 test('switches look and move like Apple\'s: white knob, green when on, stretch while pressed, drag to switch', () => {
   const read = name => fs.readFileSync(new URL('../extension/' + name, import.meta.url), 'utf8');
   const glass = read('pages-glass.css'), style = read('style.css'), html = read('popup.html'), drag = read('switch-drag.js');
-  assert.match(glass, /\.switch, \.switch\.small \{ width: 51px !important; height: 31px !important;/);
-  assert.match(glass, /\.switch:active input:not\(:disabled\) \+ \.slider::before \{ width: 33px !important; \}/);
-  assert.match(glass, /\.switch\.is-lifted:not\(#_\) \.slider::before \{\n\s*width: 44px !important; height: 36px !important; margin: -4\.5px 0 0 -8\.5px;/, 'held: a clear glass capsule centred on the knob');
-  assert.match(glass, /\.switch\.is-landing:not\(#_\) \.slider::before \{\n\s*width: 27px !important; height: 27px !important; margin: 0;\n\s*transition: translate \.53s linear\(/, 'let go: springs onto its side');
+  assert.match(glass, /\.switch, \.switch\.small \{ width: 60px !important; height: 28px !important;/);
+  assert.match(glass, /\.switch:active input:not\(:disabled\) \+ \.slider::before \{ width: 44px !important; \}/);
+  assert.match(glass, /\.switch\.is-lifted:not\(#_\) \.slider::before \{\n\s*width: 50px !important; height: 34px !important; margin: -5px 0 0 -6px;/, 'held: a clear glass capsule centred on the knob');
+  assert.match(glass, /\.switch\.is-landing:not\(#_\) \.slider::before \{\n\s*width: 38px !important; height: 24px !important; margin: 0;\n\s*transition: translate \.53s linear\(/, 'let go: springs onto its side');
   assert.match(glass, /input:checked \+ \.slider, \.switch\.small input:checked \+ \.slider \{ background: #34c759 !important;/);
   assert.match(html, /<script src="switch-drag\.js"><\/script>/);
   assert.match(drag, /input\.dispatchEvent\(new Event\('change', \{bubbles: true\}\)\);/);
@@ -191,7 +191,7 @@ test('switch drag: hold to lift the bead, it follows the pointer, lands on the n
   t.fire('pointermove', {clientX: 18});
   assert.equal(t.props['--ytmls-knob-x'], '8.0px', 'the bead is under the pointer');
   t.fire('pointermove', {clientX: 60});
-  assert.equal(t.props['--ytmls-knob-x'], '20.0px', 'held at the end of the track');
+  assert.equal(t.props['--ytmls-knob-x'], '18.0px', 'held at the end of the track');
   t.fire('pointerup');
   assert.equal(t.input.checked, true); assert.deepEqual(t.events, ['input', 'change']);
   assert.ok(t.classes.has('is-landing') && !t.classes.has('is-lifted'), 'let go: springs into place');

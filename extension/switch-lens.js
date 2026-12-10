@@ -105,7 +105,7 @@
   // clear bead that follows the pointer; let go and it springs onto the nearer side, wobbling back
   // into the knob (the row is clicked for it when that changes it). A press anywhere else on the row
   // is a plain click. Not tied to the glass setting: holding and sliding always works.
-  const MENU_TRAVEL = 14, MENU_HOLD_MS = 220, MENU_LANDING_MS = 1100; // 18px knob, 36px track
+  const MENU_TRAVEL = 11, MENU_HOLD_MS = 220, MENU_LANDING_MS = 1100; // 25px knob, 40px track
   let menuPress = null, swallowMenuClick = false, menuClicking = false;
   const menuX = (row, x) => row.style.setProperty('--ytmls-knob-x', `${x.toFixed(1)}px`);
   const menuLift = p => {
