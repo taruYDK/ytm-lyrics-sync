@@ -388,3 +388,13 @@ test('switch drag: the track colour follows the side the knob would land on, als
   assert.match(css, /\.switch\.is-drag-off:not\(#_\) \.slider \{ background: rgb\(120 120 128 \/ \.32\) !important; \}/);
   assert.doesNotMatch(css, /^\.switch\.is-drag-off \.slider \{/m, 'the weaker old rule is gone');
 });
+
+test('switch hold: the glass capsule and its wobble only with the glass setting on; off, the plain knob slides', () => {
+  const css = read('pages-glass.css');
+  assert.match(css, /html\.ytmls-switch-lens \.switch\.is-lifted:not\(#_\) \.slider::before \{\n\s*width: 44px/);
+  assert.match(css, /html\.ytmls-switch-lens \.switch\.is-landing:not\(#_\) \.slider::before \{/);
+  assert.match(css, /^\.switch\.is-lifted:not\(#_\) \.slider::before \{ width: 27px !important; transition: translate 0s/m, 'off: the plain knob, following at once');
+  const menu = read('liquid-glass.css');
+  assert.match(menu, /html\.ytmls-switch-lens #ytmls-more \.ytmls-menu-switch-row\.is-lifted:not\(#_\) > \.ytmls-menu-switch::after \{\n\s*width: 30px/);
+  assert.match(menu, /^#ytmls-more \.ytmls-menu-switch-row\.is-lifted:not\(#_\) > \.ytmls-menu-switch::after \{ width: 18px;/m);
+});
