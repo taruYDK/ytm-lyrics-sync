@@ -1,7 +1,7 @@
-// Switches can be held and slid like Liquid Glass's: press and hold a moment, and the knob lifts into
-// a large clear bead of glass, wider than the track; slide it anywhere along the track; let go and it
-// springs onto the nearer side, wobbling as it shrinks back into the knob. A quick flick to one side
-// still turns it that way, and a plain click toggles as before.
+// Switches can be held and slid like Liquid Glass's: hold a moment, or just start sliding, and the
+// knob lifts into a large clear bead of glass, wider than the track, that follows the pointer freely;
+// let go and it springs onto the nearer side, wobbling as it shrinks back into the knob. A plain
+// click toggles as before.
 // Classes on the switch (pages-glass.css): .is-lifted while held (the bead, under the pointer at
 // --ytmls-knob-x), .is-landing while it springs into place, .is-settling for one frame after that
 // (so handing the knob back to the normal rules does not animate). .is-drag-on / .is-drag-off colour
@@ -15,6 +15,7 @@
     if (!box || !input || box.dataset.dragReady) return;
     box.dataset.dragReady = 'true';
     let press = null, swallowClick = false, landingTimer = 0;
+    const lift = p => { p.lifted = true; clearTimeout(p.timer); setX(p.pos); side(p.pos > TRAVEL / 2); box.classList.add('is-lifted'); };
     const setX = x => box.style.setProperty('--ytmls-knob-x', `${x.toFixed(1)}px`);
     const side = on => { box.classList.toggle('is-drag-on', on); box.classList.toggle('is-drag-off', !on); };
     const swallow = () => { swallowClick = true; setTimeout(() => { swallowClick = false; }, 60); };
@@ -41,23 +42,15 @@
       clearTimeout(landingTimer);
       box.classList.remove('is-landing', 'is-settling');
       const start = input.checked ? TRAVEL : 0;
-      press = {x: event.clientX, start, pos: start, lifted: false, flick: false, id: event.pointerId};
+      const p = press = {x: event.clientX, start, pos: start, lifted: false, id: event.pointerId};
       try { box.setPointerCapture(event.pointerId); } catch (_) {}
-      press.timer = setTimeout(() => {
-        if (!press || press.flick) return;
-        press.lifted = true;
-        setX(press.pos); side(press.pos > TRAVEL / 2);
-        box.classList.add('is-lifted');
-      }, HOLD_MS);
+      p.timer = setTimeout(() => { if (press === p && !p.lifted) lift(p); }, HOLD_MS);
     });
     box.addEventListener('pointermove', event => {
       if (!press) return;
       const dx = event.clientX - press.x;
-      if (!press.lifted) {
-        // Moved before the hold: a flick, decided by its direction on letting go.
-        if (Math.abs(dx) >= 6) { press.flick = true; press.dx = dx; clearTimeout(press.timer); }
-        return;
-      }
+      // Sliding lifts it at once (no need to wait for the hold).
+      if (!press.lifted) { if (Math.abs(dx) < 4) return; lift(press); }
       press.pos = Math.max(0, Math.min(TRAVEL, press.start + dx));
       setX(press.pos); side(press.pos > TRAVEL / 2);
     });
@@ -70,8 +63,6 @@
       if (p.lifted) {
         const want = ok ? p.pos > TRAVEL / 2 : input.checked;
         land(want); swallow(); if (ok) commit(want);
-      } else if (p.flick) {
-        swallow(); if (ok) commit(p.dx > 0);
       }
     };
     box.addEventListener('pointerup', () => end(true));

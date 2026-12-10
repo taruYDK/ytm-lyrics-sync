@@ -202,10 +202,13 @@ test('switch drag: hold to lift the bead, it follows the pointer, lands on the n
   const back = dragSwitch(true);
   back.fire('pointerdown', {clientX: 50}); back.hold(); back.fire('pointermove', {clientX: 44}); back.fire('pointerup');
   assert.equal(back.input.checked, true);
-  // A quick flick (moved before the hold) turns it that way, no bead.
-  const flick = dragSwitch(false);
-  flick.fire('pointerdown', {clientX: 10}); flick.fire('pointermove', {clientX: 20}); flick.fire('pointerup');
-  assert.equal(flick.input.checked, true); assert.equal(flick.classes.has('is-lifted'), false);
+  // Sliding straight away (no hold) lifts the bead at once and it follows the pointer.
+  const now = dragSwitch(false);
+  now.fire('pointerdown', {clientX: 10}); now.fire('pointermove', {clientX: 16});
+  assert.ok(now.classes.has('is-lifted'), 'lifted by the slide itself');
+  assert.equal(now.props['--ytmls-knob-x'], '6.0px');
+  now.fire('pointermove', {clientX: 25}); now.fire('pointerup');
+  assert.equal(now.input.checked, true);
   // A plain click is left to the browser.
   const click = dragSwitch(false);
   click.fire('pointerdown', {clientX: 10}); click.fire('pointerup');

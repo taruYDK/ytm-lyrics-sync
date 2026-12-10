@@ -100,13 +100,17 @@
   document.addEventListener('pointercancel', letGo, true);
 
   // The "…" menu's switches can be held and slid too (as the settings' switches, switch-drag.js):
-  // press on the switch and hold a moment, the knob lifts into a large clear bead and follows the
-  // pointer; let go and it springs onto the nearer side, wobbling back into the knob (the row is
-  // clicked for it when that changes it). A quick flick turns it that way; a press anywhere else on
-  // the row is a plain click. Not tied to the glass setting: holding and sliding always works.
+  // press on the switch and hold a moment, or just start sliding, and the knob lifts into a large
+  // clear bead that follows the pointer; let go and it springs onto the nearer side, wobbling back
+  // into the knob (the row is clicked for it when that changes it). A press anywhere else on the row
+  // is a plain click. Not tied to the glass setting: holding and sliding always works.
   const MENU_TRAVEL = 14, MENU_HOLD_MS = 220, MENU_LANDING_MS = 1100; // 18px knob, 36px track
   let menuPress = null, swallowMenuClick = false;
   const menuX = (row, x) => row.style.setProperty('--ytmls-knob-x', `${x.toFixed(1)}px`);
+  const menuLift = p => {
+    p.lifted = true; clearTimeout(p.timer);
+    menuX(p.row, p.pos); p.row.classList.toggle('is-drag-on', p.pos > MENU_TRAVEL / 2); p.row.classList.add('is-lifted');
+  };
   const menuLand = (row, want) => {
     menuX(row, want ? MENU_TRAVEL : 0);
     row.classList.remove('is-lifted', 'is-drag-on');
@@ -126,18 +130,16 @@
     if (event.clientX < r.left - 10 || event.clientX > r.right + 10) return;
     clearTimeout(row.ytmlsLandingTimer); row.classList.remove('is-landing', 'is-settling');
     const on = row.getAttribute('aria-checked') === 'true', start = on ? MENU_TRAVEL : 0;
-    const p = menuPress = {row, x: event.clientX, on, start, pos: start, lifted: false, flick: false, id: event.pointerId};
+    const p = menuPress = {row, x: event.clientX, on, start, pos: start, lifted: false, id: event.pointerId};
     try { row.setPointerCapture(event.pointerId); } catch (_) {}
-    p.timer = setTimeout(() => {
-      if (menuPress !== p || p.flick) return;
-      p.lifted = true; menuX(row, p.pos); row.classList.toggle('is-drag-on', p.pos > MENU_TRAVEL / 2); row.classList.add('is-lifted');
-    }, MENU_HOLD_MS);
+    p.timer = setTimeout(() => { if (menuPress === p && !p.lifted) menuLift(p); }, MENU_HOLD_MS);
   }, true);
   document.addEventListener('pointermove', event => {
     const p = menuPress;
     if (!p) return;
     const dx = event.clientX - p.x;
-    if (!p.lifted) { if (Math.abs(dx) >= 6) { p.flick = true; p.dx = dx; clearTimeout(p.timer); } return; }
+    // Sliding lifts it at once (no need to wait for the hold).
+    if (!p.lifted) { if (Math.abs(dx) < 4) return; menuLift(p); }
     p.pos = Math.max(0, Math.min(MENU_TRAVEL, p.start + dx));
     menuX(p.row, p.pos); p.row.classList.toggle('is-drag-on', p.pos > MENU_TRAVEL / 2);
   }, true);
@@ -147,9 +149,9 @@
     menuPress = null;
     clearTimeout(p.timer);
     try { p.row.releasePointerCapture(p.id); } catch (_) {}
-    if (!p.lifted && !p.flick) return; // a plain click: the row handles it
-    const want = p.lifted ? p.pos > MENU_TRAVEL / 2 : p.dx > 0;
-    if (p.lifted) menuLand(p.row, ok ? want : p.on);
+    if (!p.lifted) return; // a plain click: the row handles it
+    const want = p.pos > MENU_TRAVEL / 2;
+    menuLand(p.row, ok ? want : p.on);
     // The browser's own click after the gesture is dropped; the row is clicked only when it changes.
     swallowMenuClick = true; setTimeout(() => { swallowMenuClick = false; }, 80);
     if (ok && want !== p.on) p.row.click();
