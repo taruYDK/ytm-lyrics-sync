@@ -1,7 +1,9 @@
-// スイッチのガラスの動き: while a switch flips, its white knob swells into a clear glass lens for a
+// スイッチとスライダーのガラスの動き: while a switch flips, its white knob swells into a clear glass lens for a
 // moment (the track colour shows through, a bright rim and a soft shadow), then settles back into
 // the plain knob where it lands. CSS only (pages-glass.css for the settings, liquid-glass.css for
 // the "…" menu): one class on the switch for 200 ms, no blur and nothing drawn while it rests.
+// Sliders' knobs (the settings, the timing pane, the volume) are a lens while held: CSS only, under
+// the same html.ytmls-switch-lens.
 // Off in the settings (ytmlsSwitchLens: false), with アニメーション off, or with the system's
 // reduced motion: the switches move exactly as before. Runs in the settings page and on YouTube Music.
 (() => {

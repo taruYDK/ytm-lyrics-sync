@@ -500,6 +500,13 @@ html.ytmls-am-no-side .ytmls-am-menu { display: grid; }
   transition: opacity .15s, transform .15s;
 }
 .ytmls-am-volume-slider:is(:hover, .is-dragging, :focus-visible) .ytmls-am-volume-knob { opacity: 1; transform: none; }
+/* スイッチとスライダーのガラスの動き (switch-lens.js): while dragged, the knob swells into a clear lens
+   over the track (the level shows through), and shrinks back when let go. */
+html.ytmls-switch-lens .ytmls-am-volume-knob { transition: opacity .15s, transform .26s cubic-bezier(.3, 1.4, .5, 1), background-color .16s, box-shadow .16s; }
+html.ytmls-switch-lens .ytmls-am-volume-slider.is-dragging .ytmls-am-volume-knob {
+  transform: scale(1.9, 1.7); background: rgb(255 255 255 / .2);
+  box-shadow: inset 0 0 0 .7px rgb(255 255 255 / .95), inset 0 1px 2.5px rgb(255 255 255 / .55), 0 3px 8px rgb(0 0 0 / .3);
+}
 .ytmls-am-volume-slider:focus-visible .ytmls-am-volume-track { box-shadow: 0 0 0 2px rgb(250 45 72 / .6); }
 @media (max-width: 1180px) { .ytmls-am-toolbar .ytmls-am-volume-slider { width: 56px; } }
 @media (max-width: 980px) { .ytmls-am-toolbar .ytmls-am-volume-slider { display: none; } .ytmls-am-volume.ytmls-am-capsule { padding: 0 4px; } }

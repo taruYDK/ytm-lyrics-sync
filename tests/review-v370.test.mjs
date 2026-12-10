@@ -221,3 +221,10 @@ test('switch lens: styles only under html.ytmls-switch-lens, loaded in the setti
   assert.match(read('popup.html'), /<script src="switch-lens\.js"><\/script>/);
   assert.ok(JSON.parse(read('manifest.json')).content_scripts.some(c => c.js?.includes('switch-lens.js')));
 });
+
+test('slider lens: settings, timing and volume knobs are a lens only while held, under the same setting', () => {
+  assert.match(read('pages-glass.css'), /html\.ytmls-switch-lens input\[type=range\]:not\(:disabled\):active::-webkit-slider-thumb \{\n\s*transform: scale\(1\.5, 1\.35\) !important;/);
+  assert.match(read('liquid-glass.css'), /html\.ytmls-switch-lens #ytmls-track-offset-popover \.ytmls-track-offset-range:not\(:disabled\):active::-webkit-slider-thumb \{\n\s*transform: scale\(1\.5, 1\.35\);/);
+  assert.match(read('apple-shell.css'), /html\.ytmls-switch-lens \.ytmls-am-volume-slider\.is-dragging \.ytmls-am-volume-knob \{\n\s*transform: scale\(1\.9, 1\.7\);/);
+  assert.match(read('popup.html'), /スイッチとスライダーのガラスの動き/);
+});

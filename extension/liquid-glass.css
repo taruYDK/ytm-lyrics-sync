@@ -373,6 +373,11 @@ html #ytmls-more .ytmls-glass-segment[data-lens="true"] > .ytmls-tool-button.ytm
   transition: transform .3s var(--lg-spring);
 }
 #ytmls-track-offset-popover .ytmls-track-offset-range:active::-webkit-slider-thumb { transform: scale(1.18); }
+/* スイッチとスライダーのガラスの動き (switch-lens.js): held, the knob is a clear lens over the track. */
+html.ytmls-switch-lens #ytmls-track-offset-popover .ytmls-track-offset-range:not(:disabled):active::-webkit-slider-thumb {
+  transform: scale(1.5, 1.35); background: rgb(255 255 255 / .18);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .9), inset 0 2px 5px rgb(255 255 255 / .5), 0 6px 14px rgb(0 0 0 / .22);
+}
 
 /* ---------- Player bar: the floating bar gets the same rim ---------- */
 @media (min-width: 1101px) {

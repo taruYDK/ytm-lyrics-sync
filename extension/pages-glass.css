@@ -311,3 +311,13 @@ html.ytmls-switch-lens .switch.is-lens .slider::before {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / .9), inset 0 2px 5px rgb(255 255 255 / .5),
     inset 0 -2px 4px rgb(0 0 0 / .08), 0 8px 18px rgb(0 0 0 / .18) !important;
 }
+/* The same glass for the slider's knob while it is held (the settings' sliders). */
+html.ytmls-switch-lens input[type=range]::-webkit-slider-thumb {
+  transition: transform .3s var(--spring), box-shadow .16s ease !important;
+}
+html.ytmls-switch-lens input[type=range]:not(:disabled):active::-webkit-slider-thumb {
+  transform: scale(1.5, 1.35) !important;
+  background: rgb(255 255 255 / .18) !important;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .9), inset 0 2px 5px rgb(255 255 255 / .5),
+    inset 0 -2px 4px rgb(0 0 0 / .08), 0 8px 18px rgb(0 0 0 / .18) !important;
+}
