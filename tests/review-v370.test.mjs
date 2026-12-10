@@ -169,3 +169,55 @@ test('button springs: the extension motion switch stops them; touch, pen and dis
   away.fire('pointerover'); away.button.disabled = true; away.fire('pointerout');
   assert.equal(away.animations.at(-1).frames.at(-1).scale, '1.0000 1.0000', 'turned disabled under the pointer: leaving still settles');
 });
+
+function lensPage({stored = {}, reducedMotion = false} = {}) {
+  const listeners = {}, changed = [];
+  const classes = new Set();
+  const toggle = {checked: false, disabled: true, listeners: {}, addEventListener(t, fn) { this.listeners[t] = fn; }};
+  const timers = [];
+  const context = {
+    document: {
+      documentElement: {classList: {toggle: (k, v) => { v ? classes.add(k) : classes.delete(k); }, contains: k => classes.has(k)}},
+      addEventListener: (t, fn) => { listeners[t] = fn; },
+      getElementById: id => id === 'switchLensToggle' ? toggle : null,
+    },
+    matchMedia: () => ({matches: reducedMotion, addEventListener() {}}),
+    setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {},
+    chrome: {storage: {local: {get: (d, cb) => cb({...d, ...stored}), set: v => changed.push(v)}, onChanged: {addListener: fn => { context.onChanged = fn; }}}},
+    globalThis: {},
+  };
+  context.globalThis = context;
+  vm.runInNewContext(read('switch-lens.js'), context);
+  const box = {list: new Set(), classList: {add(k) { box.list.add(k); }, remove(k) { box.list.delete(k); }}};
+  const input = {matches: sel => sel.includes('.switch input'), closest: () => box};
+  return {classes, toggle, changed, box, timers, flip: () => listeners.change({target: input}), context};
+}
+
+test('switch lens: on by default, a flip gives the switch the lens class for a moment', () => {
+  const t = lensPage();
+  assert.equal(t.classes.has('ytmls-switch-lens'), true);
+  assert.equal(t.toggle.checked, true); assert.equal(t.toggle.disabled, false);
+  t.flip(); assert.equal(t.box.list.has('is-lens'), true);
+  t.timers.at(-1)(); assert.equal(t.box.list.has('is-lens'), false, 'gone after 200 ms');
+});
+
+test('switch lens: off in the settings, with アニメーション off or reduced motion, the switches stay as before', () => {
+  for (const options of [{stored: {ytmlsSwitchLens: false}}, {stored: {ytmlsExtraMotionEnabled: false}}, {reducedMotion: true}]) {
+    const t = lensPage(options);
+    assert.equal(t.classes.has('ytmls-switch-lens'), false);
+    t.flip(); assert.equal(t.box.list.has('is-lens'), false);
+  }
+  const t = lensPage();
+  t.toggle.listeners.change({target: {checked: false}});
+  assert.equal(JSON.stringify(t.changed.at(-1)), '{"ytmlsSwitchLens":false}', 'the setting saves');
+  t.context.onChanged({ytmlsSwitchLens: {newValue: false}}, 'local');
+  assert.equal(t.classes.has('ytmls-switch-lens'), false, 'turning it off takes effect at once');
+});
+
+test('switch lens: styles only under html.ytmls-switch-lens, loaded in the settings and on YouTube Music', () => {
+  assert.match(read('pages-glass.css'), /html\.ytmls-switch-lens \.switch\.is-lens \.slider::before \{\n\s*scale: 1\.5 1\.3;/);
+  assert.match(read('liquid-glass.css'), /html\.ytmls-switch-lens #ytmls-more \.ytmls-menu-switch-row\.is-lens > \.ytmls-menu-switch::after \{\n\s*scale: 1\.5 1\.3;/);
+  assert.match(read('popup.html'), /id="switchLensToggle"/);
+  assert.match(read('popup.html'), /<script src="switch-lens\.js"><\/script>/);
+  assert.ok(JSON.parse(read('manifest.json')).content_scripts.some(c => c.js?.includes('switch-lens.js')));
+});

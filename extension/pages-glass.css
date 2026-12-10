@@ -296,3 +296,18 @@ select.segmented-source { display: none !important; }
 /* Shown in the middle of YouTube Music (popup-embed.js): the page fills its frame. */
 html.ytmls-embedded body { width: 100vw !important; height: 100vh !important; max-height: none !important; }
 html.ytmls-embedded .header { padding-right: 56px !important; } /* room for the overlay's × */
+
+/* スイッチのガラスの動き (switch-lens.js): for 200 ms as it flips, the knob swells and turns into
+   clear glass (the track colour shows through, a bright rim, a deeper shadow), then shrinks back
+   into the white knob where it lands. Only with html.ytmls-switch-lens; without it the switches are
+   as above. */
+html.ytmls-switch-lens .slider::before, html.ytmls-switch-lens .switch.small .slider::before {
+  transition: transform .38s cubic-bezier(.3, 1.35, .5, 1), width .22s ease, scale .26s cubic-bezier(.3, 1.4, .5, 1),
+    background-color .18s ease, box-shadow .18s ease !important;
+}
+html.ytmls-switch-lens .switch.is-lens .slider::before {
+  scale: 1.5 1.3;
+  background-color: rgb(255 255 255 / .18) !important;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .9), inset 0 2px 5px rgb(255 255 255 / .5),
+    inset 0 -2px 4px rgb(0 0 0 / .08), 0 8px 18px rgb(0 0 0 / .18) !important;
+}

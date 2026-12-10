@@ -160,6 +160,8 @@
     </div>
     <div class="setting-row"><div class="label-block"><label class="label" for="motionToggle">アニメーション</label><div class="hint">再生画面の開け閉め、歌詞行を押したときの光、ジャケットやメニューの動き。オフにすると切り替えが瞬時になり、少し軽くなります</div></div>
 <label class="switch glass-switch"><input type="checkbox" id="motionToggle" aria-label="アニメーション" disabled><span class="slider"></span></label></div>
+    <div class="setting-row"><div class="label-block"><label class="label" for="switchLensToggle">スイッチのガラスの動き</label><div class="hint">スイッチを切り替えるとき、白い丸が一瞬ガラスのレンズのようにふくらみます。オフにすると今までの動きに戻ります</div></div>
+<label class="switch glass-switch"><input type="checkbox" id="switchLensToggle" aria-label="スイッチのガラスの動き" checked disabled><span class="slider"></span></label></div>
     </div>
     <p id="motionStatus" class="hint" role="status"></p>
   </section>
@@ -203,6 +205,7 @@
 <script src="provider-check.js"></script>
 <script src="motion-popup.js"></script>
 <script src="switch-drag.js"></script>
+<script src="switch-lens.js"></script>
 <script src="segmented.js"></script>
 <script src="settings-search.js"></script>
 <script src="update-check.js"></script>
