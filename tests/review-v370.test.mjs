@@ -28,6 +28,9 @@ function offscreen() {
 
 test('readings: a request that runs out of time fails alone; the others go to a fresh worker', () => {
   const t = offscreen();
+  t.ask('〇');
+  t.workers[0].onmessage({data: {id: t.workers[0].sent[0].id, ok: true, tokens: []}}); // the dictionary is loaded
+  t.replies.length = 0;
   t.ask('一'); t.ask('二'); t.ask('三');
   assert.equal(t.workers.length, 1);
   const firstTimer = [...t.timers.keys()][0];
@@ -63,7 +66,8 @@ test('settings search: clicking a category does not first switch back to the old
   const src = read('settings-search.js');
   assert.match(src, /function clear\(restore = true\)/);
   assert.match(src, /if \(restore\) \(links\.find/);
-  assert.match(src, /clear\(!event\.target\?\.closest\?\.\('a\[href\^="#settings-"\]'\)\)/);
+  assert.match(src, /const plain = event\.button === 0 && !event\.ctrlKey && !event\.metaKey && !event\.shiftKey && !event\.altKey;/);
+  assert.match(src, /clear\(!\(plain && event\.target\?\.closest\?\.\('a\[href\^="#settings-"\]'\)\)\)/, 'a ctrl/⌘ click goes back to the chosen category');
 });
 
 test('no duplicated aria attributes left', () => {
@@ -83,7 +87,7 @@ test('every round × is a drawn icon, centred with no padding', () => {
   assert.match(read('style.css'), /\.ytmls-pane-x, \.ytmls-track-offset-close, #ytmls-update-notice \.ytmls-update-close, #ytmls-settings-overlay \.ytmls-settings-close\) \{\n\s*display: grid !important; place-items: center !important; padding: 0 !important;/);
 });
 
-function springs({reduced = false, width = 34} = {}) {
+function springs({reduced = false, width = 34, motionOff = false} = {}) {
   const listeners = {};
   const animations = [];
   const button = {
@@ -93,7 +97,7 @@ function springs({reduced = false, width = 34} = {}) {
     animate(frames, options) { const a = {frames, options, cancelled: false, cancel() { this.cancelled = true; }}; animations.push(a); button.scale = frames.at(-1).scale; return a; },
   };
   const context = {
-    document: {addEventListener: (type, fn) => { listeners[type] = fn; }},
+    document: {addEventListener: (type, fn) => { listeners[type] = fn; }, documentElement: {classList: {contains: name => name === 'ytmls-extra-motion-disabled' && motionOff}}},
     addEventListener() {},
     matchMedia: () => ({matches: reduced}),
     getComputedStyle: el => ({scale: el.scale}),
@@ -138,4 +142,30 @@ test('button springs: wide buttons move a few pixels, and nothing moves with red
   const still = springs({reduced: true});
   still.fire('pointerover'); still.fire('pointerdown');
   assert.equal(still.animations.length, 0);
+});
+
+test('readings: a timeout while the dictionary is still loading fails every waiting request at once', () => {
+  const t = offscreen();
+  t.ask('一'); t.ask('二'); t.ask('三');
+  t.fire([...t.timers.keys()][0]);
+  assert.deepEqual(t.replies.map(r => r?.ok), [false, false, false]);
+  assert.equal(t.workers.length, 1, 'no restart that would load the dictionary again');
+  assert.equal(t.timers.size, 0);
+});
+
+test('button springs: the extension motion switch stops them; touch, pen and disabled buttons settle back', () => {
+  const off = springs({motionOff: true});
+  off.fire('pointerover'); off.fire('pointerdown');
+  assert.equal(off.animations.length, 0, '見た目と動き: motion off');
+  const touch = springs();
+  touch.button.hovered = true; // Chrome keeps :hover on a tapped element
+  touch.fire('pointerdown', {pointerType: 'touch'}); touch.fire('pointerup', {pointerType: 'touch'});
+  assert.equal(touch.animations.at(-1).frames.at(-1).scale, '1.0000 1.0000', 'a tap ends at rest, not swollen');
+  const dis = springs();
+  dis.fire('pointerover'); dis.button.hovered = true; dis.fire('pointerdown');
+  dis.button.disabled = true; dis.fire('pointerup');
+  assert.equal(dis.animations.at(-1).frames.at(-1).scale, '1.0000 1.0000', 'disabled by its own click: back to rest');
+  const away = springs();
+  away.fire('pointerover'); away.button.disabled = true; away.fire('pointerout');
+  assert.equal(away.animations.at(-1).frames.at(-1).scale, '1.0000 1.0000', 'turned disabled under the pointer: leaving still settles');
 });

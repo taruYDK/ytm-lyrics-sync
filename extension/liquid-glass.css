@@ -460,7 +460,7 @@ details[data-closing="true"] > summary { list-style-type: disclosure-closed; }
 
 /* Small secondary text on glass (track name, help, status, candidate details): dimmer than this
    was hard to read over a bright cover, even through the denser fill. */
-:is(#ytmls-tools-pane, #ytmls-track-offset-popover) :is(.ytmls-track-offset-track, .ytmls-track-offset-help, .ytmls-track-offset-total,
+:is(#ytmls-tools-pane, #ytmls-track-offset-popover) :is(.ytmls-track-offset-track, .ytmls-track-offset-help,
   .ytmls-candidate-meta, .ytmls-recommendation-note) { color: rgb(var(--lg-ink) / .74) !important; }
 
 /* Vibrancy, like Apple's secondary labels: section titles, icons and chevrons are lightened by the

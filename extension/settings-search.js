@@ -53,5 +53,11 @@
   input.addEventListener('input', run);
   input.addEventListener('keydown', event => { if (event.key === 'Escape' && input.value) { event.preventDefault(); event.stopPropagation(); input.value = ''; clear(); } });
   // A click anywhere in the sidebar ends the search: back to one category (the one clicked, if any).
-  nav.addEventListener('click', event => { if (searching) { input.value = ''; clear(!event.target?.closest?.('a[href^="#settings-"]')); } }, true);
+  // Only a plain click on a category opens it by itself (popup-navigation.js leaves ctrl/⌘/shift/alt
+  // clicks to the browser), so any other click goes back to the category chosen before.
+  nav.addEventListener('click', event => {
+    if (!searching) return;
+    const plain = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+    input.value = ''; clear(!(plain && event.target?.closest?.('a[href^="#settings-"]')));
+  }, true);
 })();

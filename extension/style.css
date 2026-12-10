@@ -737,8 +737,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   letter-spacing: -0.02em;
 }
 
-.ytmls-track-offset-help,
-.ytmls-track-offset-total {
+.ytmls-track-offset-help {
   margin-top: 4px;
   color: rgba(var(--ytmls-ink), 0.58);
   font-size: 11px;
@@ -845,7 +844,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   cursor: pointer;
 }
 .ytmls-track-offset-reset-all:hover { background: rgba(var(--ytmls-ink), 0.10); color: var(--ytmls-text); }
-.ytmls-track-offset-total { margin-top: 10px; }
 
 @media (max-width: 1100px) {
   #ytmls-track-offset-button {
@@ -917,8 +915,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   display:block; margin-top:10px; padding:8px 14px; border:1px solid #ffad55;
   border-radius:7px; color:var(--ytmls-text); background:#5a3820; cursor:pointer;
 }
-.ytmls-export-content { display:flex; flex-direction:column; align-items:flex-start; gap:12px; font-size:13px; line-height:1.7; }
-.ytmls-export-content p { margin:0; color:var(--ytmls-text); }
 #ytmls-more { position:relative; }
 #ytmls-more > summary { list-style:none; cursor:pointer; display:flex; align-items:center; box-sizing:border-box; line-height:16px; }
 #ytmls-more > summary::-webkit-details-marker { display:none; }
@@ -1134,7 +1130,6 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 .ytmls-recommendation-badge { min-width:0; max-width:100%; box-sizing:border-box; white-space:normal; overflow-wrap:anywhere; }
 .ytmls-candidate-pin { flex:1 0 126px; max-width:100%; min-height:36px; box-sizing:border-box; }
 /* Practice tools follow the current theme and fit narrow lyrics panels. */
-.ytmls-practice-status { min-height:3.2em; }
 #ytmls-practice-controls { font-size:13px; }
 #ytmls-practice-controls button:disabled { opacity:.45; cursor:default; }
 .ytmls-extra { display:block; font-size:.48em; line-height:1.6; font-weight:400; margin-top:8px; opacity:.85; -webkit-text-fill-color:currentColor; background:none; }

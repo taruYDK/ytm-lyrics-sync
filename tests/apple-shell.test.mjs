@@ -606,4 +606,3 @@ test('settings overlay: drawn × centred on the title bar, gap after the switch,
   assert.match(mac, /html\.ytmls-embedded \.content-toolbar \{ padding-right: 64px; \}/);
   assert.match(mac, /\.app-card-text strong \{[^}]*word-break: keep-all;/);
 });
-

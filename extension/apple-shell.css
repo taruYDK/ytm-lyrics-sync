@@ -1401,4 +1401,3 @@ html.ytmls-am #ytmls-fullscreen.ytmls-full-mac:has(.ytmls-full-transport-play[da
    is more specific, so it can fade and never takes a click. */
 html.music-glass ytmusic-player #song-image img.ytmls-cover-ghost { pointer-events: none !important; transition: opacity .5s ease !important; }
 html.music-glass ytmusic-player #song-image img.ytmls-cover-ghost.is-leaving { opacity: 0 !important; }
-

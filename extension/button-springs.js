@@ -78,39 +78,60 @@
 
   // Every button here is a <button> or a <summary>: anything else (list rows, lyrics, the page)
   // is passed over before the long selector is tried, as the pointer crosses a long playlist.
-  const target = event => {
+  const button = event => {
     const near = event.target?.nodeType === 1 ? event.target.closest('button, summary') : null;
-    const el = near?.matches(SELECTOR) ? near : null;
-    return el && !el.disabled && el.getAttribute('aria-disabled') !== 'true' ? el : null;
+    return near?.matches(SELECTOR) ? near : null;
   };
-  let pressed = null;
+  const usable = el => !el.disabled && el.getAttribute('aria-disabled') !== 'true';
+  // No springs with the system's reduced motion or the extension's own motion switch (見た目と動き).
+  const still = () => reduced.matches || document.documentElement.classList.contains('ytmls-extra-motion-disabled');
+  // Straight back to rest, nothing kept on the button.
+  const rest = el => { running.get(el)?.cancel(); running.delete(el); };
+  let pressed = null, pressedBy = '';
   document.addEventListener('pointerover', event => {
-    if (reduced.matches || event.pointerType !== 'mouse') return;
-    const el = target(event);
-    if (!el || el.contains(event.relatedTarget) || el === pressed) return;
+    if (event.pointerType !== 'mouse' || still()) return;
+    const el = button(event);
+    if (!el || !usable(el) || el.contains(event.relatedTarget) || el === pressed) return;
     springTo(el, amounts(el).hover, ACROSS, DOWN);
   }, true);
+  // Leaving always settles, also a button that turned disabled while under the pointer, or after
+  // motion was switched off.
   document.addEventListener('pointerout', event => {
-    if (reduced.matches || event.pointerType !== 'mouse') return;
-    const el = target(event);
+    if (event.pointerType !== 'mouse') return;
+    const el = button(event);
     if (!el || el.contains(event.relatedTarget) || el === pressed) return;
-    springTo(el, 1, PRESS);
+    if (still()) rest(el); else springTo(el, 1, PRESS);
   }, true);
   document.addEventListener('pointerdown', event => {
-    if (reduced.matches || event.button !== 0) return;
-    const el = target(event);
-    if (!el) return;
-    pressed = el; pressIn(el);
+    if (event.button !== 0 || still()) return;
+    const el = button(event);
+    if (!el || !usable(el)) return;
+    pressed = el; pressedBy = event.pointerType; pressIn(el);
   }, true);
   const release = () => {
     const el = pressed;
     if (!el) return;
     pressed = null;
     if (!el.isConnected) return;
-    if (el.matches(':hover')) springTo(el, amounts(el).hover, ACROSS, DOWN);
+    if (still()) { rest(el); return; }
+    // Swells again only under a mouse: a finger or pen leaves no hover (and no pointerout to undo
+    // it), and a button that the press made disabled is not hovered for.
+    if (pressedBy === 'mouse' && usable(el) && el.matches(':hover')) springTo(el, amounts(el).hover, ACROSS, DOWN);
     else springTo(el, 1, PRESS);
   };
   document.addEventListener('pointerup', release, true);
   document.addEventListener('pointercancel', release, true);
   addEventListener('blur', release);
+  // Keyboard focus swells the button the way hovering does (the pills grew on :focus-visible
+  // before the springs).
+  document.addEventListener('focusin', event => {
+    if (still()) return;
+    const el = button(event);
+    if (el && usable(el) && el !== pressed && el.matches(':focus-visible')) springTo(el, amounts(el).hover, ACROSS, DOWN);
+  }, true);
+  document.addEventListener('focusout', event => {
+    const el = button(event);
+    if (!el || el === pressed || el.matches(':hover')) return;
+    if (still()) rest(el); else springTo(el, 1, PRESS);
+  }, true);
 })();

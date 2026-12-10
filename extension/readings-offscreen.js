@@ -1,4 +1,6 @@
 let readingWorker = null, readingSerial = 0, readingIdleTimer;
+// Whether this worker has answered once (its dictionary is loaded).
+let readingWorkerReady = false;
 const readingRequests = new Map();
 const READING_TIMEOUT_MS = 30000;
 function stopReadingWorker() {
@@ -8,8 +10,10 @@ function stopReadingWorker() {
 }
 function startReadingWorker() {
   readingWorker = new Worker('readings-worker.js');
+  readingWorkerReady = false;
   readingWorker.onmessage = event => {
     const request = readingRequests.get(event.data.id);
+    readingWorkerReady = true;
     if (!request) return;
     clearTimeout(request.timer); readingRequests.delete(event.data.id); request.reply(event.data);
     if (!readingRequests.size) readingIdleTimer = setTimeout(stopReadingWorker, 300000);
@@ -25,9 +29,12 @@ function sendReading(id) {
 }
 // Only the request that ran out of time fails. The worker is stuck on it, so it is started again
 // and the requests that were waiting behind it are sent to the new one (each with a fresh limit).
+// Before the worker has answered anything it is still loading its dictionary, which every request
+// waits for: then they all fail together (a restart would only load it again from the start).
 function timeOutReading(id) {
   const request = readingRequests.get(id);
   if (!request) return;
+  if (!readingWorkerReady) { stopReadingWorker(); return; }
   readingRequests.delete(id);
   request.reply({ok:false,error:'読み仮名処理が時間内に終わりませんでした'});
   readingWorker?.terminate(); readingWorker = null;
