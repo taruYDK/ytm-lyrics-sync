@@ -247,6 +247,11 @@ input:checked + .slider::before, .switch.small input:checked + .slider::before {
 .switch.is-drag-off .slider::before { transform: none !important; }
 .switch.is-drag-on .slider { background: #34c759 !important; }
 .switch.is-drag-off .slider { background: rgb(120 120 128 / .32) !important; }
+/* Dragged freely (switch-drag.js): the knob sits under the pointer (--ytmls-knob-x, 0–14px) and
+   follows it with no easing. :not(#_) lifts these above the pressed/on/lens rules, whatever their
+   classes. Let go, the knob's own transition carries it to the side it lands on. */
+.switch.is-free:not(#_) .slider::before { transform: translateX(var(--ytmls-knob-x, 0px)) !important; transition: width .22s ease, background-color .18s ease, box-shadow .18s ease !important; }
+html.ytmls-switch-lens .switch.is-free.is-lens:not(#_) .slider::before { transform: translateX(var(--ytmls-knob-x, 0px)) scale(1.2, 1.3) !important; }
 @media (prefers-color-scheme: light) {
   .slider, .switch.is-drag-off .slider { background: rgb(120 120 128 / .16) !important; }
 }

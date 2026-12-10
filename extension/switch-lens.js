@@ -99,6 +99,52 @@
   document.addEventListener('pointerup', letGo, true);
   document.addEventListener('pointercancel', letGo, true);
 
+  // The "…" menu's switches can be dragged too: press on the switch, slide, and the knob follows the
+  // pointer along its track; let go and it lands on the nearer side (the row is clicked for it when
+  // that changes it). A press anywhere else on the row is a plain click, as before. Not tied to the
+  // glass setting: dragging always works.
+  const MENU_TRAVEL = 10; // 36px track, the 22px held knob, 2px insets
+  let menuDrag = null, swallowMenuClick = false;
+  document.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    const row = event.target?.closest?.('#ytmls-more .ytmls-menu-switch-row');
+    const knob = row?.querySelector('.ytmls-menu-switch');
+    if (!row || row.disabled || !knob) return;
+    const r = knob.getBoundingClientRect();
+    if (event.clientX < r.left - 10 || event.clientX > r.right + 10) return;
+    menuDrag = {row, startX: event.clientX, on: row.getAttribute('aria-checked') === 'true', moved: false, pos: 0, id: event.pointerId};
+    try { row.setPointerCapture(event.pointerId); } catch (_) {}
+  }, true);
+  document.addEventListener('pointermove', event => {
+    const d = menuDrag;
+    if (!d) return;
+    const dx = event.clientX - d.startX;
+    if (!d.moved && Math.abs(dx) < 4) return;
+    d.moved = true;
+    d.pos = Math.max(0, Math.min(MENU_TRAVEL, (d.on ? MENU_TRAVEL : 0) + dx));
+    d.row.classList.add('is-free');
+    d.row.classList.toggle('is-drag-on', d.pos > MENU_TRAVEL / 2);
+    d.row.style.setProperty('--ytmls-knob-x', `${d.pos.toFixed(1)}px`);
+  }, true);
+  const endMenuDrag = commit => {
+    const d = menuDrag;
+    if (!d) return;
+    menuDrag = null;
+    try { d.row.releasePointerCapture(d.id); } catch (_) {}
+    d.row.classList.remove('is-free', 'is-drag-on');
+    d.row.style.removeProperty('--ytmls-knob-x');
+    if (!d.moved) return;
+    // The browser's own click after the drag is dropped; the row is clicked only when it changes.
+    swallowMenuClick = true; setTimeout(() => { swallowMenuClick = false; }, 80);
+    if (commit && (d.pos > MENU_TRAVEL / 2) !== d.on) d.row.click();
+  };
+  document.addEventListener('pointerup', () => endMenuDrag(true), true);
+  document.addEventListener('pointercancel', () => endMenuDrag(false), true);
+  document.addEventListener('click', event => {
+    if (!swallowMenuClick || !event.isTrusted || !event.target?.closest?.('#ytmls-more .ytmls-menu-switch-row')) return;
+    swallowMenuClick = false; event.preventDefault(); event.stopImmediatePropagation();
+  }, true);
+
   // The setting itself, in 見た目と動き.
   // A save that fails puts the switch back and says so (like the other settings switches).
   document.getElementById('switchLensToggle')?.addEventListener('change', event => {

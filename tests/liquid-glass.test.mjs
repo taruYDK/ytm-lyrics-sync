@@ -165,20 +165,36 @@ test('switches look and move like Apple\'s: white knob, green when on, stretch w
   assert.match(read('../src/content/practice.js'), /row\.setAttribute\('role','switch'\);/);
 });
 
-test('switch drag: sliding right turns it on and the click after the drag does not undo it', () => {
-  const handlers = {}, winHandlers = {}, events = [];
-  const box = {dataset: {}, classList: {add() {}, remove() {}, toggle() {}}, addEventListener: (t, f) => { (handlers[t] ||= []).push(f); }};
-  const input = {checked: false, disabled: false, dispatchEvent: e => events.push(e.type)};
-  const c = vm.createContext({document: {readyState: 'complete', querySelectorAll: () => []}, addEventListener: (t, f) => { winHandlers[t] = f; }, setTimeout, Event: class { constructor(type) { this.type = type; } }});
+function dragSwitch(checked = false) {
+  const handlers = {}, events = [], props = {}, classes = new Set();
+  const box = {dataset: {}, style: {setProperty: (k, v) => { props[k] = v; }, removeProperty: k => { delete props[k]; }},
+    classList: {add: (...k) => k.forEach(x => classes.add(x)), remove: (...k) => k.forEach(x => classes.delete(x)), toggle: (k, on) => on ? classes.add(k) : classes.delete(k)},
+    setPointerCapture() {}, releasePointerCapture() {}, addEventListener: (t, f) => { (handlers[t] ||= []).push(f); }};
+  const input = {checked, disabled: false, dispatchEvent: e => events.push(e.type)};
+  const c = vm.createContext({document: {readyState: 'complete', querySelectorAll: () => []}, addEventListener() {}, setTimeout, Event: class { constructor(type) { this.type = type; } }});
   vm.runInContext(fs.readFileSync(new URL('../extension/switch-drag.js', import.meta.url), 'utf8'), c);
   c.ytmlsAttachSwitchDrag(box, input);
-  handlers.pointerdown[0]({button: 0, clientX: 10});
-  handlers.pointermove[0]({clientX: 30});
-  winHandlers.pointerup();
-  assert.equal(input.checked, true); assert.deepEqual(events, ['input', 'change']);
+  const fire = (t, e = {}) => handlers[t].forEach(f => f({button: 0, pointerId: 1, ...e}));
+  return {input, events, props, classes, fire, handlers};
+}
+test('switch drag: the knob follows the pointer, lands on the nearer side, and the click after does not undo it', () => {
+  const t = dragSwitch(false);
+  t.fire('pointerdown', {clientX: 10});
+  t.fire('pointermove', {clientX: 16});
+  assert.equal(t.props['--ytmls-knob-x'], '6.0px', 'the knob is under the pointer');
+  assert.ok(t.classes.has('is-free'));
+  t.fire('pointermove', {clientX: 40});
+  assert.equal(t.props['--ytmls-knob-x'], '14.0px', 'held at the end of the track');
+  t.fire('pointerup');
+  assert.equal(t.input.checked, true); assert.deepEqual(t.events, ['input', 'change']);
+  assert.equal(t.classes.has('is-free'), false);
   let prevented = false;
-  handlers.click[0]({preventDefault() { prevented = true; }, stopPropagation() {}});
+  t.handlers.click[0]({preventDefault() { prevented = true; }, stopPropagation() {}});
   assert.equal(prevented, true);
+  // Slid only a little past the start: it goes back.
+  const back = dragSwitch(true);
+  back.fire('pointerdown', {clientX: 50}); back.fire('pointermove', {clientX: 45}); back.fire('pointerup');
+  assert.equal(back.input.checked, true, 'not past the middle: stays on');
 });
 
 test('small choices are Apple-style segmented controls that drive their hidden select', () => {
