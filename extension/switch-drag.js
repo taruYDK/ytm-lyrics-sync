@@ -19,12 +19,24 @@
     const setX = x => box.style.setProperty('--ytmls-knob-x', `${x.toFixed(1)}px`);
     const side = on => { box.classList.toggle('is-drag-on', on); box.classList.toggle('is-drag-off', !on); };
     const swallow = () => { swallowClick = true; setTimeout(() => { swallowClick = false; }, 60); };
+    let committing = false;
     const commit = want => {
       if (want === input.checked) return;
       input.checked = want;
-      input.dispatchEvent(new Event('input', {bubbles: true}));
-      input.dispatchEvent(new Event('change', {bubbles: true}));
+      committing = true;
+      try {
+        input.dispatchEvent(new Event('input', {bubbles: true}));
+        input.dispatchEvent(new Event('change', {bubbles: true}));
+      } finally { committing = false; }
     };
+    // Changed some other way while it is still landing (Space on the switch, say): the landing would
+    // hold the knob on the old side, so it is handed back to the normal rules at once.
+    input.addEventListener('change', () => {
+      if (committing || !box.classList.contains('is-landing')) return;
+      clearTimeout(landingTimer);
+      box.classList.remove('is-landing');
+      box.style.removeProperty('--ytmls-knob-x');
+    });
     function land(want) {
       setX(want ? TRAVEL : 0);
       box.classList.remove('is-lifted', 'is-drag-on', 'is-drag-off');

@@ -1,7 +1,8 @@
 // スイッチとスライダーのガラスの動き: while a switch flips, its white knob swells into a clear glass lens for a
 // moment (the track colour shows through, a bright rim and a soft shadow), then settles back into
 // the plain knob where it lands. CSS only (pages-glass.css for the settings, liquid-glass.css for
-// the "…" menu): one class on the switch for 200 ms, no blur and nothing drawn while it rests.
+// the "…" menu): a class on the switch from the press, kept while it is held and for 450 ms after
+// the flip or let-go (300 ms for sliders); no blur and nothing drawn while it rests.
 // Sliders' knobs (the settings, the timing pane, the volume) are a lens while held: CSS only, under
 // the same html.ytmls-switch-lens.
 // Off in the settings (ytmlsSwitchLens: false), with アニメーション off, or with the system's
@@ -105,7 +106,7 @@
   // into the knob (the row is clicked for it when that changes it). A press anywhere else on the row
   // is a plain click. Not tied to the glass setting: holding and sliding always works.
   const MENU_TRAVEL = 14, MENU_HOLD_MS = 220, MENU_LANDING_MS = 1100; // 18px knob, 36px track
-  let menuPress = null, swallowMenuClick = false;
+  let menuPress = null, swallowMenuClick = false, menuClicking = false;
   const menuX = (row, x) => row.style.setProperty('--ytmls-knob-x', `${x.toFixed(1)}px`);
   const menuLift = p => {
     p.lifted = true; clearTimeout(p.timer);
@@ -156,13 +157,19 @@
     menuLand(p.row, ok ? want : p.on);
     // The browser's own click after the gesture is dropped; the row is clicked only when it changes.
     swallowMenuClick = true; setTimeout(() => { swallowMenuClick = false; }, 80);
-    if (ok && want !== p.on) p.row.click();
+    if (ok && want !== p.on) { menuClicking = true; try { p.row.click(); } finally { menuClicking = false; } }
   };
   document.addEventListener('pointerup', () => endMenuPress(true), true);
   document.addEventListener('pointercancel', () => endMenuPress(false), true);
   document.addEventListener('click', event => {
-    if (!swallowMenuClick || !event.isTrusted || !event.target?.closest?.('#ytmls-more .ytmls-menu-switch-row')) return;
-    swallowMenuClick = false; event.preventDefault(); event.stopImmediatePropagation();
+    const row = event.target?.closest?.('#ytmls-more .ytmls-menu-switch-row');
+    if (!row) return;
+    if (swallowMenuClick && event.isTrusted) { swallowMenuClick = false; event.preventDefault(); event.stopImmediatePropagation(); return; }
+    // Flipped some other way while still landing (a click, Enter): the landing would hold the knob
+    // on the old side, so it is handed back to the normal rules at once.
+    if (!menuClicking && row.classList.contains('is-landing')) {
+      clearTimeout(row.ytmlsLandingTimer); row.classList.remove('is-landing'); row.style.removeProperty('--ytmls-knob-x');
+    }
   }, true);
 
   // The setting itself, in 見た目と動き.

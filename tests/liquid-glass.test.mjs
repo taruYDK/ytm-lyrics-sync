@@ -170,16 +170,18 @@ test('switches look and move like Apple\'s: white knob, green when on, stretch w
 function dragSwitch(checked = false) {
   const handlers = {}, events = [], props = {}, classes = new Set(), timers = [];
   const box = {dataset: {}, style: {setProperty: (k, v) => { props[k] = v; }, removeProperty: k => { delete props[k]; }},
-    classList: {add: (...k) => k.forEach(x => classes.add(x)), remove: (...k) => k.forEach(x => classes.delete(x)), toggle: (k, on) => on ? classes.add(k) : classes.delete(k)},
+    classList: {add: (...k) => k.forEach(x => classes.add(x)), remove: (...k) => k.forEach(x => classes.delete(x)), toggle: (k, on) => on ? classes.add(k) : classes.delete(k), contains: k => classes.has(k)},
     setPointerCapture() {}, releasePointerCapture() {}, addEventListener: (t, f) => { (handlers[t] ||= []).push(f); }};
-  const input = {checked, disabled: false, dispatchEvent: e => events.push(e.type)};
+  const inputHandlers = {};
+  const input = {checked, disabled: false, dispatchEvent: e => { events.push(e.type); (inputHandlers[e.type] || []).forEach(f => f(e)); }, addEventListener: (t, f) => { (inputHandlers[t] ||= []).push(f); }};
   const c = vm.createContext({document: {readyState: 'complete', querySelectorAll: () => []}, addEventListener() {}, requestAnimationFrame: f => f(),
     setTimeout: (f, ms) => { timers.push({f, ms}); return timers.length; }, clearTimeout() {}, Event: class { constructor(type) { this.type = type; } }});
   vm.runInContext(fs.readFileSync(new URL('../extension/switch-drag.js', import.meta.url), 'utf8'), c);
   c.ytmlsAttachSwitchDrag(box, input);
   const fire = (t, e = {}) => handlers[t].forEach(f => f({button: 0, pointerId: 1, ...e}));
   const hold = () => timers.find(t => t.ms === 220).f();
-  return {input, events, props, classes, fire, handlers, hold, timers};
+  const changeFromOutside = () => (inputHandlers.change || []).forEach(f => f({type: 'change'}));
+  return {input, events, props, classes, fire, handlers, hold, timers, changeFromOutside};
 }
 test('switch drag: hold to lift the bead, it follows the pointer, lands on the nearer side and wobbles in', () => {
   const t = dragSwitch(false);
@@ -213,6 +215,12 @@ test('switch drag: hold to lift the bead, it follows the pointer, lands on the n
   const slow = dragSwitch(true);
   slow.fire('pointerdown', {clientX: 40}); slow.hold(); slow.fire('pointermove', {clientX: 41}); slow.fire('pointerup');
   assert.equal(slow.input.checked, false, 'held a little long, not moved: still turns off');
+  // Changed another way while still landing: the landing ends so the knob follows the new state.
+  const kb = dragSwitch(false);
+  kb.fire('pointerdown', {clientX: 10}); kb.hold(); kb.fire('pointermove', {clientX: 40}); kb.fire('pointerup');
+  assert.ok(kb.classes.has('is-landing'), 'its own change keeps the landing');
+  kb.input.checked = false; kb.changeFromOutside();
+  assert.equal(kb.classes.has('is-landing'), false); assert.equal(kb.props['--ytmls-knob-x'], undefined);
   // A plain click is left to the browser.
   const click = dragSwitch(false);
   click.fire('pointerdown', {clientX: 10}); click.fire('pointerup');
