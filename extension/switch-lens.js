@@ -99,12 +99,24 @@
   document.addEventListener('pointerup', letGo, true);
   document.addEventListener('pointercancel', letGo, true);
 
-  // The "…" menu's switches can be dragged too: press on the switch, slide, and the knob follows the
-  // pointer along its track; let go and it lands on the nearer side (the row is clicked for it when
-  // that changes it). A press anywhere else on the row is a plain click, as before. Not tied to the
-  // glass setting: dragging always works.
-  const MENU_TRAVEL = 10; // 36px track, the 22px held knob, 2px insets
-  let menuDrag = null, swallowMenuClick = false;
+  // The "…" menu's switches can be held and slid too (as the settings' switches, switch-drag.js):
+  // press on the switch and hold a moment, the knob lifts into a large clear bead and follows the
+  // pointer; let go and it springs onto the nearer side, wobbling back into the knob (the row is
+  // clicked for it when that changes it). A quick flick turns it that way; a press anywhere else on
+  // the row is a plain click. Not tied to the glass setting: holding and sliding always works.
+  const MENU_TRAVEL = 14, MENU_HOLD_MS = 220, MENU_LANDING_MS = 1100; // 18px knob, 36px track
+  let menuPress = null, swallowMenuClick = false;
+  const menuX = (row, x) => row.style.setProperty('--ytmls-knob-x', `${x.toFixed(1)}px`);
+  const menuLand = (row, want) => {
+    menuX(row, want ? MENU_TRAVEL : 0);
+    row.classList.remove('is-lifted', 'is-drag-on');
+    row.classList.add('is-landing');
+    clearTimeout(row.ytmlsLandingTimer);
+    row.ytmlsLandingTimer = setTimeout(() => {
+      row.classList.add('is-settling'); row.classList.remove('is-landing'); row.style.removeProperty('--ytmls-knob-x');
+      requestAnimationFrame(() => requestAnimationFrame(() => row.classList.remove('is-settling')));
+    }, MENU_LANDING_MS);
+  };
   document.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
     const row = event.target?.closest?.('#ytmls-more .ytmls-menu-switch-row');
@@ -112,34 +124,38 @@
     if (!row || row.disabled || !knob) return;
     const r = knob.getBoundingClientRect();
     if (event.clientX < r.left - 10 || event.clientX > r.right + 10) return;
-    menuDrag = {row, startX: event.clientX, on: row.getAttribute('aria-checked') === 'true', moved: false, pos: 0, id: event.pointerId};
+    clearTimeout(row.ytmlsLandingTimer); row.classList.remove('is-landing', 'is-settling');
+    const on = row.getAttribute('aria-checked') === 'true', start = on ? MENU_TRAVEL : 0;
+    const p = menuPress = {row, x: event.clientX, on, start, pos: start, lifted: false, flick: false, id: event.pointerId};
     try { row.setPointerCapture(event.pointerId); } catch (_) {}
+    p.timer = setTimeout(() => {
+      if (menuPress !== p || p.flick) return;
+      p.lifted = true; menuX(row, p.pos); row.classList.toggle('is-drag-on', p.pos > MENU_TRAVEL / 2); row.classList.add('is-lifted');
+    }, MENU_HOLD_MS);
   }, true);
   document.addEventListener('pointermove', event => {
-    const d = menuDrag;
-    if (!d) return;
-    const dx = event.clientX - d.startX;
-    if (!d.moved && Math.abs(dx) < 4) return;
-    d.moved = true;
-    d.pos = Math.max(0, Math.min(MENU_TRAVEL, (d.on ? MENU_TRAVEL : 0) + dx));
-    d.row.classList.add('is-free');
-    d.row.classList.toggle('is-drag-on', d.pos > MENU_TRAVEL / 2);
-    d.row.style.setProperty('--ytmls-knob-x', `${d.pos.toFixed(1)}px`);
+    const p = menuPress;
+    if (!p) return;
+    const dx = event.clientX - p.x;
+    if (!p.lifted) { if (Math.abs(dx) >= 6) { p.flick = true; p.dx = dx; clearTimeout(p.timer); } return; }
+    p.pos = Math.max(0, Math.min(MENU_TRAVEL, p.start + dx));
+    menuX(p.row, p.pos); p.row.classList.toggle('is-drag-on', p.pos > MENU_TRAVEL / 2);
   }, true);
-  const endMenuDrag = commit => {
-    const d = menuDrag;
-    if (!d) return;
-    menuDrag = null;
-    try { d.row.releasePointerCapture(d.id); } catch (_) {}
-    d.row.classList.remove('is-free', 'is-drag-on');
-    d.row.style.removeProperty('--ytmls-knob-x');
-    if (!d.moved) return;
-    // The browser's own click after the drag is dropped; the row is clicked only when it changes.
+  const endMenuPress = ok => {
+    const p = menuPress;
+    if (!p) return;
+    menuPress = null;
+    clearTimeout(p.timer);
+    try { p.row.releasePointerCapture(p.id); } catch (_) {}
+    if (!p.lifted && !p.flick) return; // a plain click: the row handles it
+    const want = p.lifted ? p.pos > MENU_TRAVEL / 2 : p.dx > 0;
+    if (p.lifted) menuLand(p.row, ok ? want : p.on);
+    // The browser's own click after the gesture is dropped; the row is clicked only when it changes.
     swallowMenuClick = true; setTimeout(() => { swallowMenuClick = false; }, 80);
-    if (commit && (d.pos > MENU_TRAVEL / 2) !== d.on) d.row.click();
+    if (ok && want !== p.on) p.row.click();
   };
-  document.addEventListener('pointerup', () => endMenuDrag(true), true);
-  document.addEventListener('pointercancel', () => endMenuDrag(false), true);
+  document.addEventListener('pointerup', () => endMenuPress(true), true);
+  document.addEventListener('pointercancel', () => endMenuPress(false), true);
   document.addEventListener('click', event => {
     if (!swallowMenuClick || !event.isTrusted || !event.target?.closest?.('#ytmls-more .ytmls-menu-switch-row')) return;
     swallowMenuClick = false; event.preventDefault(); event.stopImmediatePropagation();

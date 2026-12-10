@@ -240,18 +240,29 @@ button.primary { border: 0 !important; background: var(--accent) !important; box
 }
 input:checked + .slider, .switch.small input:checked + .slider { background: #34c759 !important; box-shadow: none !important; }
 input:checked + .slider::before, .switch.small input:checked + .slider::before { transform: translateX(20px) !important; }
-/* Pressed or dragged: the knob widens (toward the middle, so from the right edge when on). */
-.switch:active input:not(:disabled) + .slider::before, .switch.is-dragging .slider::before { width: 33px !important; }
+/* Pressed: the knob widens (toward the middle, so from the right edge when on). */
+.switch:active input:not(:disabled) + .slider::before { width: 33px !important; }
 .switch:active input:not(:disabled):checked + .slider::before { transform: translateX(14px) !important; }
-.switch.is-drag-on .slider::before { transform: translateX(14px) !important; }
-.switch.is-drag-off .slider::before { transform: none !important; }
 .switch.is-drag-on .slider { background: #34c759 !important; }
 .switch.is-drag-off .slider { background: rgb(120 120 128 / .32) !important; }
-/* Dragged freely (switch-drag.js): the knob sits under the pointer (--ytmls-knob-x, 0–14px) and
-   follows it with no easing. :not(#_) lifts these above the pressed/on/lens rules, whatever their
-   classes. Let go, the knob's own transition carries it to the side it lands on. */
-.switch.is-free:not(#_) .slider::before { transform: translateX(var(--ytmls-knob-x, 0px)) !important; transition: width .22s ease, background-color .18s ease, box-shadow .18s ease !important; }
-html.ytmls-switch-lens .switch.is-free.is-lens:not(#_) .slider::before { transform: translateX(var(--ytmls-knob-x, 0px)) scale(1.2, 1.3) !important; }
+/* Held and slid (switch-drag.js). Held a moment, the knob lifts into a large clear bead, wider than
+   the track, and follows the pointer with no lag (--ytmls-knob-x, 0–20px, on `translate`, which the
+   bead's `scale` does not multiply). Let go, it springs onto its side (position: ω 18 / ζ .55) while
+   its size wobbles back into the knob (ω 16 / ζ .32). :not(#_) lifts these above the pressed, on and
+   lens rules. */
+.switch:is(.is-lifted, .is-landing):not(#_) .slider::before { width: 27px !important; transform: none !important; translate: var(--ytmls-knob-x, 0px) 0; }
+.switch.is-lifted:not(#_) .slider::before {
+  scale: 1.85 1.5;
+  background-color: rgb(255 255 255 / .14) !important;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .9), inset 0 3px 7px rgb(255 255 255 / .45), inset 0 -3px 6px rgb(0 0 0 / .1), 0 10px 24px rgb(0 0 0 / .28) !important;
+  transition: scale .47s linear(0, 0.025, 0.091, 0.184, 0.293, 0.409, 0.525, 0.636, 0.736, 0.825, 0.9, 0.961, 1.01, 1.046, 1.07, 1.086, 1.093, 1.095, 1.091, 1.084, 1.074, 1.064, 1.053, 1.042, 1.032, 1.022, 1.014, 1.008, 1.002, 0.998, 0.995, 0.993, 0.992, 0.991, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 1), translate 0s, background-color .2s ease, box-shadow .2s ease !important;
+}
+.switch.is-landing:not(#_) .slider::before {
+  scale: 1;
+  transition: translate .53s linear(0, 0.026, 0.094, 0.192, 0.308, 0.431, 0.554, 0.671, 0.777, 0.87, 0.948, 1.011, 1.058, 1.092, 1.113, 1.124, 1.126, 1.121, 1.112, 1.099, 1.084, 1.068, 1.053, 1.038, 1.025, 1.014, 1.005, 0.997, 0.992, 0.988, 0.985, 0.984, 0.984, 0.985, 0.986, 0.988, 0.99, 0.992, 0.994, 0.996, 1), scale 1.08s linear(0, 0.084, 0.295, 0.568, 0.844, 1.079, 1.244, 1.33, 1.343, 1.297, 1.215, 1.118, 1.025, 0.951, 0.903, 0.882, 0.885, 0.905, 0.936, 0.97, 1, 1.023, 1.037, 1.041, 1.038, 1.03, 1.018, 1.007, 0.997, 0.99, 0.986, 0.986, 0.988, 0.991, 0.995, 0.999, 1.002, 1.004, 1.005, 1.005, 1), background-color .3s ease, box-shadow .3s ease !important;
+}
+.switch.is-settling:not(#_) .slider::before { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .switch:is(.is-lifted, .is-landing):not(#_) .slider::before { transition: none !important; } }
 @media (prefers-color-scheme: light) {
   .slider, .switch.is-drag-off .slider { background: rgb(120 120 128 / .16) !important; }
 }
