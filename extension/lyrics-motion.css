@@ -11,7 +11,7 @@
 }
 @keyframes ytmls-crossfade-out { from {opacity:1} to {opacity:0} }
 @keyframes ytmls-crossfade-in { from {opacity:0} to {opacity:1} }
-/* Now Playing page closed (mark from empty-width.js; see external-close.css for why not html:has). */
+/* Now Playing page closed (mark from empty-width.js; see lyrics-position.css (its former external-close.css part) for why not html:has). */
 html.ytmls-player-page-closed .ytmls-crossfade-old { display:none !important; }
 html.ytmls-player-page-closed .ytmls-cover-old { display:none !important; }
 html.music-glass #ytmls-panel[data-tracking-mode="auto"] .ytmls-active .ytmls-word:not([data-reading-parts="true"]) {

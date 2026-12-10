@@ -408,3 +408,12 @@ test('scroll edge and adaptive contrast: a deeper shade under the top bar once s
   assert.match(js, /luma \+= \(\.2126 \* data\[i\] \+ \.7152 \* data\[i \+ 1\] \+ \.0722 \* data\[i \+ 2\]\) \/ 255;/);
   assert.match(css, /html\.ytmls-am\.ytmls-am-bright-backdrop :is\(\.ytmls-am-capsule, \.ytmls-am-menu, \.ytmls-am-account\) \{ background: rgb\(0 0 0 \/ \.2\); \}/);
 });
+
+test('review fixes: the bright tint clears when the background is unknown or gone, scroll edge set from the page after navigating', () => {
+  const js = read('apple-shell.js');
+  assert.match(js, /if \(typeof light !== 'number'\) \{ root\.classList\.remove\('ytmls-am-bright-backdrop'\); return; \}/);
+  assert.match(js, /\.at\(-1\) === layer\) markBrightBackdrop\(tone\.light\);/, 'only the newest background decides');
+  assert.match(js, /const scrolled = Math\.max\(page\?\.scrollTop \|\| 0, content\?\.scrollTop \|\| 0\) > 8;/);
+  assert.doesNotMatch(read('lyrics-motion.css'), /see external-close\.css/);
+  assert.match(read('switch-drag.js'), /addEventListener\('pointerup', event => \{ if \(press && event\.pointerId === press\.id\) end\(true\); \}, true\);/);
+});

@@ -14,7 +14,7 @@
   function attach(box, input) {
     if (!box || !input || box.dataset.dragReady) return;
     box.dataset.dragReady = 'true';
-    let press = null, swallowClick = false, landingTimer = 0;
+    let press = null, swallowClick = false, landingTimer = 0, landingWatch = 0;
     const lift = p => { p.lifted = true; clearTimeout(p.timer); setX(p.pos); side(p.pos > TRAVEL / 2); box.classList.add('is-lifted'); };
     const setX = x => box.style.setProperty('--ytmls-knob-x', `${x.toFixed(1)}px`);
     const side = on => { box.classList.toggle('is-drag-on', on); box.classList.toggle('is-drag-off', !on); };
@@ -31,18 +31,23 @@
     };
     // Changed some other way while it is still landing (Space on the switch, say): the landing would
     // hold the knob on the old side, so it is handed back to the normal rules at once.
-    input.addEventListener('change', () => {
-      if (committing || !box.classList.contains('is-landing')) return;
-      clearTimeout(landingTimer);
+    function endLanding() {
+      clearTimeout(landingTimer); clearInterval(landingWatch);
       box.classList.remove('is-landing');
       box.style.removeProperty('--ytmls-knob-x');
-    });
+    }
+    input.addEventListener('change', () => { if (!committing && box.classList.contains('is-landing')) endLanding(); });
     function land(want) {
       setX(want ? TRAVEL : 0);
       box.classList.remove('is-lifted', 'is-drag-on', 'is-drag-off');
       box.classList.add('is-landing');
       clearTimeout(landingTimer);
+      // A failed save puts the switch back a moment later, with no event: while it lands, it is
+      // checked every 100 ms, and a switch that is no longer on the landing side is handed back.
+      clearInterval(landingWatch);
+      landingWatch = setInterval(() => { if (input.checked !== want) endLanding(); }, 100);
       landingTimer = setTimeout(() => {
+        clearInterval(landingWatch);
         box.classList.add('is-settling');
         box.classList.remove('is-landing');
         box.style.removeProperty('--ytmls-knob-x');
@@ -82,6 +87,9 @@
     };
     box.addEventListener('pointerup', () => end(true));
     box.addEventListener('pointercancel', () => end(false));
+    // Also on the window, in case the pointer could not be captured and is let go off the switch.
+    addEventListener('pointerup', event => { if (press && event.pointerId === press.id) end(true); }, true);
+    addEventListener('pointercancel', event => { if (press && event.pointerId === press.id) end(false); }, true);
     box.addEventListener('lostpointercapture', () => end(true));
     box.addEventListener('click', event => { if (swallowClick) { event.preventDefault(); event.stopPropagation(); swallowClick = false; } }, true);
   }

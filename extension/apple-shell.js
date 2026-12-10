@@ -1094,7 +1094,8 @@
   // that keeps them readable. A gap between the on and off levels keeps it from flickering between
   // covers of nearly the same brightness.
   function markBrightBackdrop(light) {
-    if (typeof light !== 'number') return;
+    // Unknown (a cover read without CORS, or no moving background): no tint rather than a stale one.
+    if (typeof light !== 'number') { root.classList.remove('ytmls-am-bright-backdrop'); return; }
     const bright = root.classList.contains('ytmls-am-bright-backdrop') ? light > .3 : light > .36;
     root.classList.toggle('ytmls-am-bright-backdrop', bright);
   }
@@ -1146,7 +1147,13 @@
     });
   };
   addEventListener('scroll', markScrolled, {capture: true, passive: true});
-  addEventListener('yt-navigate-finish', () => root.classList.remove('ytmls-am-scrolled'), true);
+  // After a page change the page may come back scrolled (Back to a playlist): checked on the next
+  // frame from where it actually is, not just cleared.
+  addEventListener('yt-navigate-finish', () => requestAnimationFrame(() => {
+    const page = document.scrollingElement, content = document.getElementById('content');
+    const scrolled = Math.max(page?.scrollTop || 0, content?.scrollTop || 0) > 8;
+    root.classList.toggle('ytmls-am-scrolled', scrolled);
+  }), true);
   const holdAmbientForScroll = event => {
     const target = event?.target?.nodeType === 1 ? event.target : null;
     // Nor the scrolls the extension makes itself on a song change (the old list's crossfade copy,
@@ -1267,7 +1274,8 @@
       layer.ambientShapes = AMBIENT_CROPS.map(crop => { const sprite = document.createElement('canvas'); paintAmbientShape(sprite, image, crop, tone); return sprite; });
       layer.ambientVeil = tone.veil;
       layer.dataset.tone = `glare=${tone.glare ?? '-'} light=${tone.light ?? '-'} sat=${tone.saturate} bright=${tone.brightness} veil=${tone.veil}`;
-      markBrightBackdrop(tone.light);
+      // Only the newest background decides (an older cover that finishes loading late does not).
+      if ([...host.querySelectorAll(':scope > .ytmls-am-ambient')].at(-1) === layer) markBrightBackdrop(tone.light);
       startAmbient(layer);
       drawAmbient(layer, ambientStill() ? 0 : ambientClock);
       requestAnimationFrame(() => layer.classList.add('is-ready'));
@@ -1345,7 +1353,7 @@
     coverObserver.observe(img, {attributes: true, attributeFilter: ['src'], attributeOldValue: true});
   }
   function updateAmbient() {
-    if (!options.ambient) { document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove()); return; }
+    if (!options.ambient) { document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove()); markBrightBackdrop(); return; }
     const img = playerBar()?.querySelector('img.image, .thumbnail-image-wrapper img, img');
     const art = largeArtwork(img?.currentSrc || img?.src || '');
     // No picture for a moment (while the next song loads): keep the last one instead of flashing.
@@ -1769,7 +1777,7 @@
       document.querySelectorAll('.ytmls-am-album-actions').forEach(box => box.remove());
       // Only the browser's fullscreen (the fullscreen lyrics): keep its moving background.
       if (settingsLoaded && wanted && extensionEnabled && document.fullscreenElement) updateAmbient();
-      else document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove());
+      else { document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove()); markBrightBackdrop(); }
       fitPlayerPage();
       document.querySelectorAll('.ytmls-am-native-hidden').forEach(el => el.classList.remove('ytmls-am-native-hidden')); document.querySelectorAll('.ytmls-am-album-row').forEach(el => el.classList.remove('ytmls-am-album-row'));
       return;

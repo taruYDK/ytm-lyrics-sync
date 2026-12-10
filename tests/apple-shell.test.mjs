@@ -360,7 +360,7 @@ test('settings: jacket background choice, sidebar auto-hide and album buttons ca
     assert.match(popup, new RegExp(`bind\\('${id}', '${key}'\\)`));
     assert.match(js, new RegExp(`${key}: true`));
   }
-  assert.match(js, /if \(!options\.ambient\) \{ document\.querySelectorAll\('\.ytmls-am-ambient'\)\.forEach\(layer => layer\.remove\(\)\); return; \}/);
+  assert.match(js, /if \(!options\.ambient\) \{ document\.querySelectorAll\('\.ytmls-am-ambient'\)\.forEach\(layer => layer\.remove\(\)\); markBrightBackdrop\(\); return; \}/);
   assert.match(js, /root\.classList\.toggle\('ytmls-am-autohide', options\.autohide\)/);
 });
 

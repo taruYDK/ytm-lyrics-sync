@@ -158,6 +158,10 @@
     // The browser's own click after the gesture is dropped; the row is clicked only when it changes.
     swallowMenuClick = true; setTimeout(() => { swallowMenuClick = false; }, 80);
     if (ok && want !== p.on) { menuClicking = true; try { p.row.click(); } finally { menuClicking = false; } }
+    // The row did not flip (a refused change): the knob goes back to the side it really is on.
+    if ((p.row.getAttribute('aria-checked') === 'true') !== (ok ? want : p.on)) {
+      clearTimeout(p.row.ytmlsLandingTimer); p.row.classList.remove('is-landing'); p.row.style.removeProperty('--ytmls-knob-x');
+    }
   };
   document.addEventListener('pointerup', () => endMenuPress(true), true);
   document.addEventListener('pointercancel', () => endMenuPress(false), true);
