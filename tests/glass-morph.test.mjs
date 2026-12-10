@@ -157,3 +157,20 @@ test('設定 in the lyrics menu opens the settings page in the middle of YouTube
   assert.deepEqual(manifest.web_accessible_resources, [{resources: ['popup.html'], matches: ['https://music.youtube.com/*']}]);
   assert.match(read('extension/popup.html'), /<script src="popup-embed\.js"><\/script>/);
 });
+
+test('contents come in out of a blur on opening, and blur away on closing', () => {
+  const anchor = {isConnected: true, getBoundingClientRect: () => rect(1290, 134, 78, 32)};
+  const open = morph();
+  open.c.glassMorph(open.el, anchor);
+  const fadeIn = open.animations.find(a => a.keyframes && a.keyframes[0].opacity === 0 && a !== open.el.last);
+  assert.equal(fadeIn.keyframes[0].filter, 'blur(8px)');
+  assert.equal(fadeIn.keyframes.at(-1).filter, 'blur(0px)', 'sharp once open');
+  assert.equal(fadeIn.options.fill, 'none', 'nothing left on the contents afterwards');
+  const close = morph();
+  close.c.glassMorph(close.el, anchor, {closing: true});
+  const fadeOut = close.animations.find(a => a.keyframes && a.keyframes[0].opacity === 1 && a !== close.el.last);
+  assert.equal(fadeOut.keyframes.at(-1).filter, 'blur(8px)');
+  const still = morph({motion: false});
+  still.c.glassMorph(still.el, anchor);
+  assert.equal(still.animations.length, 0, 'no blur without motion');
+});

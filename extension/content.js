@@ -9503,6 +9503,8 @@ function ensureYtmAvToggleGlass() {
 // lyrics tool pane. Without motion (animations off, reduced motion) they open as before.
 const GLASS_MORPH_OPEN_MS = 460;
 const GLASS_MORPH_CLOSE_MS = 300;
+// How soft the contents are as they come in (and go): px of blur at the start of the fade.
+const GLASS_MORPH_CONTENT_BLUR = 8;
 // Room around the surface so the clip never cuts off its shadow.
 const GLASS_MORPH_SHADOW_ROOM = 48;
 let glassMorphSpringEasing = null;
@@ -9585,10 +9587,14 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
   duration: closing ? GLASS_MORPH_CLOSE_MS : GLASS_MORPH_OPEN_MS,
   easing: closing ? 'cubic-bezier(.25, .8, .25, 1)' : glassMorphEasing(),
  });
- // Contents fade in once the glass has room, and out first when it shrinks back.
+ // Contents come in out of a blur once the glass has room (like Liquid Glass's menus), and blur
+ // away first when it shrinks back. The blur lasts only these few hundred milliseconds.
  const fades = [];
+ const clear = 'blur(0px)', soft = `blur(${GLASS_MORPH_CONTENT_BLUR}px)`;
  for (const child of el.children) {
-  fades.push(child.animate(closing ? [{opacity: 1}, {opacity: 0}] : [{opacity: 0}, {opacity: 0, offset: .25}, {opacity: 1}], {
+  fades.push(child.animate(closing
+   ? [{opacity: 1, filter: clear}, {opacity: 0, filter: soft}]
+   : [{opacity: 0, filter: soft}, {opacity: 0, filter: soft, offset: .25}, {opacity: 1, filter: clear}], {
    duration: closing ? GLASS_MORPH_CLOSE_MS * .4 : GLASS_MORPH_OPEN_MS * .7, easing: 'ease-out', fill: closing ? 'forwards' : 'none',
   }));
  }
