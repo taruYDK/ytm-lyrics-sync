@@ -158,8 +158,8 @@ test('switches look and move like Apple\'s: white knob, green when on, stretch w
   const glass = read('pages-glass.css'), style = read('style.css'), html = read('popup.html'), drag = read('switch-drag.js');
   assert.match(glass, /\.switch, \.switch\.small \{ width: 51px !important; height: 31px !important;/);
   assert.match(glass, /\.switch:active input:not\(:disabled\) \+ \.slider::before \{ width: 33px !important; \}/);
-  assert.match(glass, /\.switch\.is-lifted:not\(#_\) \.slider::before \{\n\s*scale: 1\.85 1\.5;/, 'held: a large clear bead');
-  assert.match(glass, /\.switch\.is-landing:not\(#_\) \.slider::before \{\n\s*scale: 1;\n\s*transition: translate \.53s linear\(/, 'let go: springs onto its side');
+  assert.match(glass, /\.switch\.is-lifted:not\(#_\) \.slider::before \{\n\s*width: 44px !important; height: 36px !important; margin: -4\.5px 0 0 -8\.5px;/, 'held: a clear glass capsule centred on the knob');
+  assert.match(glass, /\.switch\.is-landing:not\(#_\) \.slider::before \{\n\s*width: 27px !important; height: 27px !important; margin: 0;\n\s*transition: translate \.53s linear\(/, 'let go: springs onto its side');
   assert.match(glass, /input:checked \+ \.slider, \.switch\.small input:checked \+ \.slider \{ background: #34c759 !important;/);
   assert.match(html, /<script src="switch-drag\.js"><\/script>/);
   assert.match(drag, /input\.dispatchEvent\(new Event\('change', \{bubbles: true\}\)\);/);
