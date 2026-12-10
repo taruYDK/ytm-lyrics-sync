@@ -225,7 +225,7 @@ button.primary { border: 0 !important; background: var(--accent) !important; box
 
 /* ---------- Switches, like iOS 26's ----------
    A 60 × 28 track inside a thin rim of clear glass, a white capsule knob (38 × 24) with a soft
-   shadow, #34c759 and an "I" on the left when on. While pressed the knob stretches toward the
+   shadow, #34c759 when on. While pressed the knob stretches toward the
    middle; it can also be held and slid (switch-drag.js), and it settles with a small spring. */
 .switch, .switch.small { width: 60px !important; height: 28px !important; flex: 0 0 60px; touch-action: pan-y; }
 .slider {
@@ -239,15 +239,6 @@ button.primary { border: 0 !important; background: var(--accent) !important; box
   box-shadow: 0 2px 6px rgb(0 0 0 / .2), 0 1px 1px rgb(0 0 0 / .06), 0 0 0 .5px rgb(0 0 0 / .04) !important;
   transition: transform .38s cubic-bezier(.3, 1.35, .5, 1), width .22s ease !important;
 }
-/* The "I" of an on switch, on the left of the track (the knob covers that side while off). */
-.slider::after {
-  content: ""; position: absolute; left: 13px; top: 50%; width: 2.5px; height: 10px; margin-top: -5px; border-radius: 2px;
-  background: rgb(255 255 255 / .85); opacity: 0; transition: opacity .2s ease; pointer-events: none;
-}
-input:checked + .slider::after { opacity: 1; }
-/* While slid, the "I" shows only on the side the knob would land on. */
-.switch.is-drag-on:not(#_) .slider::after { opacity: 1; }
-.switch.is-drag-off:not(#_) .slider::after { opacity: 0; }
 input:checked + .slider, .switch.small input:checked + .slider { background: #34c759 !important; }
 input:checked + .slider::before, .switch.small input:checked + .slider::before { transform: translateX(18px) !important; }
 /* Pressed: the knob widens (toward the middle, so from the right edge when on). */
