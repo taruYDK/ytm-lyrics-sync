@@ -175,7 +175,7 @@ function dragSwitch(checked = false) {
   const inputHandlers = {};
   const input = {checked, disabled: false, dispatchEvent: e => { events.push(e.type); (inputHandlers[e.type] || []).forEach(f => f(e)); }, addEventListener: (t, f) => { (inputHandlers[t] ||= []).push(f); }};
   const c = vm.createContext({document: {readyState: 'complete', querySelectorAll: () => []}, addEventListener() {}, requestAnimationFrame: f => f(),
-    setTimeout: (f, ms) => { timers.push({f, ms}); return timers.length; }, clearTimeout() {}, setInterval: (f, ms) => { timers.push({f, ms, every: true}); return timers.length; }, clearInterval() {}, Event: class { constructor(type) { this.type = type; } }});
+    setTimeout: (f, ms) => { timers.push({f, ms}); return timers.length; }, clearTimeout() {}, setInterval: (f, ms) => { timers.push({f, ms, every: true}); return timers.length; }, clearInterval: id => { if (timers[id - 1]) timers[id - 1].cleared = true; }, Event: class { constructor(type) { this.type = type; } }});
   vm.runInContext(fs.readFileSync(new URL('../extension/switch-drag.js', import.meta.url), 'utf8'), c);
   c.ytmlsAttachSwitchDrag(box, input);
   const fire = (t, e = {}) => handlers[t].forEach(f => f({button: 0, pointerId: 1, ...e}));
@@ -226,6 +226,12 @@ test('switch drag: hold to lift the bead, it follows the pointer, lands on the n
   refused.fire('pointerdown', {clientX: 10}); refused.hold(); refused.fire('pointermove', {clientX: 40}); refused.fire('pointerup');
   refused.input.checked = false; refused.timers.find(x => x.every).f();
   assert.equal(refused.classes.has('is-landing'), false, 'back on the side it really is on');
+  // Pressed again while landing: the last landing's 100 ms check stops.
+  const again = dragSwitch(false);
+  again.fire('pointerdown', {clientX: 10}); again.hold(); again.fire('pointermove', {clientX: 40}); again.fire('pointerup');
+  const watch = again.timers.find(x => x.every);
+  again.fire('pointerdown', {clientX: 40});
+  assert.equal(watch.cleared, true);
   // A plain click is left to the browser.
   const click = dragSwitch(false);
   click.fire('pointerdown', {clientX: 10}); click.fire('pointerup');

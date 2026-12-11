@@ -56,7 +56,9 @@
     }
     box.addEventListener('pointerdown', event => {
       if (input.disabled || event.button !== 0) return;
-      clearTimeout(landingTimer);
+      // A new press ends the last landing, its 100 ms check included (left running, it could clear
+      // the knob's place in the middle of this press).
+      clearTimeout(landingTimer); clearInterval(landingWatch);
       box.classList.remove('is-landing', 'is-settling');
       const start = input.checked ? TRAVEL : 0;
       const p = press = {x: event.clientX, start, pos: start, lifted: false, id: event.pointerId};
