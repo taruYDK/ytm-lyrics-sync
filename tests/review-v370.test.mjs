@@ -446,6 +446,7 @@ test('account menu: closing shrinks it back toward the button over 200 ms instea
   assert.match(js, /const ACCOUNT_CLOSE_MS = 200;/);
   assert.match(js, /dropdown\.style\.setProperty\('display', 'block', 'important'\);\n\s*dropdown\.style\.pointerEvents = 'none';/, 'kept showing, not clickable, while it closes');
   assert.match(js, /\{opacity: 0, transform: 'scale\(\.9\) translateY\(-6px\)'\}/);
-  assert.match(js, /if \(!closing\.ours && !hidden\) \{ finish\(\); open = true; \}/, 'opened again meanwhile: the closing stops');
+  assert.match(js, /else if \(!held\(\)\) \{ finish\(\); open = true; \}/, 'opened again meanwhile (its own display over ours): the closing stops');
+  assert.match(js, /if \(hidden\) dropdown\.style\.setProperty\('display', 'block', 'important'\);/, 'hidden again meanwhile: still held for the closing');
   assert.match(js, /const still = root\.classList\.contains\('ytmls-extra-motion-disabled'\) \|\| matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches;/);
 });

@@ -837,12 +837,14 @@
       run?.animation.cancel();
       dropdown.style.removeProperty('pointer-events');
     };
+    // While it closes, our display (block, important) holds it: YouTube Music changing other styles
+    // keeps it, its own display over ours means it was opened again (or hidden again: held on).
+    const held = () => dropdown.style.display === 'block' && dropdown.style.getPropertyPriority('display') === 'important';
     new MutationObserver(() => {
       const hidden = dropdown.style.display === 'none';
       if (closing) {
-        // Opened again while closing (YouTube Music showed it): stop the closing as it is.
-        if (!closing.ours && !hidden) { finish(); open = true; }
-        closing && (closing.ours = false);
+        if (hidden) dropdown.style.setProperty('display', 'block', 'important');
+        else if (!held()) { finish(); open = true; }
         return;
       }
       if (!hidden) { open = true; return; }
@@ -851,8 +853,7 @@
       const menu = dropdown.querySelector('ytmusic-multi-page-menu-renderer');
       const still = root.classList.contains('ytmls-extra-motion-disabled') || matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (!menu || still || typeof menu.animate !== 'function') return;
-      // Our own showing again below changes the style too: that one change is not a reopening.
-      closing = {ours: true, animation: null};
+      closing = {animation: null};
       dropdown.style.setProperty('display', 'block', 'important');
       dropdown.style.pointerEvents = 'none';
       closing.animation = menu.animate([
@@ -862,9 +863,8 @@
       const run = closing;
       run.animation.onfinish = () => {
         if (closing !== run) return;
-        run.ours = true;
-        dropdown.style.display = 'none';
         finish();
+        dropdown.style.display = 'none';
       };
     }).observe(dropdown, {attributes: true, attributeFilter: ['style']});
   }
