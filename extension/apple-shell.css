@@ -1477,6 +1477,9 @@ html.ytmls-am ytmusic-multi-page-menu-renderer :is(#sections, #container, #items
 @keyframes ytmls-am-account-in { from { opacity: 0; transform: scale(.88) translateY(-6px); } to { opacity: 1; transform: none; } }
 /* The account at the top: a little more compact, the manage link in the system blue. */
 html.ytmls-am ytmusic-multi-page-menu-renderer #header { padding: 6px 8px 8px !important; border-bottom: 1px solid rgb(255 255 255 / .08) !important; margin-bottom: 4px; }
+/* YouTube Music's own account header draws a line of its own just above ours: only ours is kept. */
+html.ytmls-am ytmusic-multi-page-menu-renderer #header > *, html.ytmls-am ytmusic-multi-page-menu-renderer #header > * > * { border-bottom: 0 !important; box-shadow: none !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer #header :is(hr, #separator, .separator) { height: 0 !important; margin: 0 !important; border: 0 !important; background: transparent !important; }
 html.ytmls-am ytmusic-multi-page-menu-renderer #header :is(#account-name, .account-name) { font-size: 15px !important; font-weight: 700 !important; }
 html.ytmls-am ytmusic-multi-page-menu-renderer #header :is(#channel-handle, .channel-handle, #email) { color: rgb(255 255 255 / .6) !important; font-size: 12.5px !important; }
 html.ytmls-am ytmusic-multi-page-menu-renderer #header a { color: #4da3ff !important; font-size: 12.5px !important; }
