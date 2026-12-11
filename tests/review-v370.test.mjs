@@ -403,7 +403,7 @@ test('scroll edge and adaptive contrast: a deeper shade under the top bar once s
   const js = read('apple-shell.js'), css = read('apple-shell.css');
   assert.match(js, /if \(edgeQueued \|\| !target \|\| \(target !== document\.scrollingElement && target\.id !== 'content'\)\) return;/, 'only the page scroll, once a frame');
   assert.match(css, /html\.ytmls-am\.ytmls-am-scrolled:not\(\.ytmls-am-page-open\) \.ytmls-am-toolbar::after \{ opacity: 1; \}/);
-  assert.doesNotMatch(css.slice(css.indexOf('/* Scroll edge')), /backdrop-filter/, 'no blur behind scrolling rows');
+  assert.doesNotMatch(css.slice(css.indexOf('/* Scroll edge'), css.indexOf('/* Adaptive contrast')), /backdrop-filter/, 'no blur behind scrolling rows');
   assert.match(js, /const bright = root\.classList\.contains\('ytmls-am-bright-backdrop'\) \? light > \.3 : light > \.36;/, 'on and off levels apart (no flicker)');
   assert.match(js, /luma \+= \(\.2126 \* data\[i\] \+ \.7152 \* data\[i \+ 1\] \+ \.0722 \* data\[i \+ 2\]\) \/ 255;/);
   assert.match(css, /html\.ytmls-am\.ytmls-am-bright-backdrop :is\(\.ytmls-am-capsule, \.ytmls-am-menu, \.ytmls-am-account\) \{ background: rgb\(0 0 0 \/ \.2\); \}/);
@@ -416,4 +416,12 @@ test('review fixes: the bright tint clears when the background is unknown or gon
   assert.match(js, /const scrolled = Math\.max\(page\?\.scrollTop \|\| 0, content\?\.scrollTop \|\| 0\) > 8;/);
   assert.doesNotMatch(read('lyrics-motion.css'), /see external-close\.css/);
   assert.match(read('switch-drag.js'), /addEventListener\('pointerup', event => \{ if \(press && event\.pointerId === press\.id\) end\(true\); \}, true\);/);
+});
+
+test('account menu: under our account button, right edges lined up, in clear dark glass', () => {
+  const js = read('apple-shell.js'), css = read('apple-shell.css');
+  assert.match(js, /button\('account', 'アカウント', 'account', \(\) => \{\n\s*placeAccountMenu\(\);/);
+  assert.match(js, /root\.style\.setProperty\('--ytmls-am-account-right', `\$\{Math\.max\(8, Math\.round\(innerWidth - box\.right\)\)\}px`\);/);
+  assert.match(css, /tp-yt-iron-dropdown:has\(ytmusic-multi-page-menu-renderer\) \{\n\s*left: auto !important; right: var\(--ytmls-am-account-right, 12px\) !important; top: var\(--ytmls-am-account-top, 64px\) !important;/);
+  assert.match(css, /html\.ytmls-am ytmusic-multi-page-menu-renderer \{[^}]*backdrop-filter: blur\(30px\) saturate\(170%\);/);
 });

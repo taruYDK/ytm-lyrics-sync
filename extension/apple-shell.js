@@ -809,6 +809,16 @@
   // not at the next refresh, so the moving background rests for all of it.
   // (watchPlayerPage's observer on the layout does it, along with fitting the page.)
   // The now-playing display opens the Now Playing page, and closes it again, like the Mac.
+  // YouTube Music opens its account menu under its own (hidden) avatar, far from ours: the menu is
+  // placed under our account button instead, its right edge lined up with the button's
+  // (apple-shell.css reads these two numbers). Measured when the button is pressed and on resizing.
+  function placeAccountMenu() {
+    const box = document.querySelector('#ytmls-am .ytmls-am-account')?.getBoundingClientRect();
+    if (!box?.width) return;
+    root.style.setProperty('--ytmls-am-account-top', `${Math.round(box.bottom + 8)}px`);
+    root.style.setProperty('--ytmls-am-account-right', `${Math.max(8, Math.round(innerWidth - box.right))}px`);
+  }
+  addEventListener('resize', () => { if (root.style.getPropertyValue('--ytmls-am-account-top')) placeAccountMenu(); });
   function togglePlayerPage() {
     if (!closePlayerPage()) openPlayerPage();
   }
@@ -989,6 +999,7 @@
     right.className = 'ytmls-am-cluster ytmls-am-right';
     ui.volume = createVolumeControl('ytmls-am-capsule');
     right.append(ui.volume, button('account', 'アカウント', 'account', () => {
+      placeAccountMenu();
       const native = q('ytmusic-nav-bar ytmusic-settings-button');
       press(native?.querySelector('button, tp-yt-paper-icon-button, #button, img') || native);
     }));
