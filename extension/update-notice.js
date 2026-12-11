@@ -28,7 +28,7 @@
     pill = document.createElement('div');
     pill.id = 'ytmls-update-notice';
     pill.setAttribute('role', 'status');
-    pill.innerHTML = '<a class="ytmls-update-link" target="_blank" rel="noopener"><span class="ytmls-update-dot" aria-hidden="true"></span><span class="ytmls-update-text">アップデートあり</span></a><button type="button" class="ytmls-update-close" aria-label="このバージョンの通知を閉じる">×</button>';
+    pill.innerHTML = '<a class="ytmls-update-link" target="_blank" rel="noopener"><span class="ytmls-update-dot" aria-hidden="true"></span><span class="ytmls-update-text">アップデートあり</span></a><button type="button" class="ytmls-update-close" aria-label="このバージョンの通知を閉じる"><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button>';
     pill.querySelector('.ytmls-update-close').addEventListener('click', event => {
       event.preventDefault(); event.stopPropagation();
       const version = plain(state.latest?.version);

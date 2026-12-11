@@ -97,7 +97,6 @@ function buildFullscreenNowPlaying(box) {
   button.type = 'button';
   button.className = `ytmls-full-transport-${name}`;
   button.setAttribute('aria-label', label);
-  button.setAttribute('aria-label', label);
   button.innerHTML = fullscreenNowIcon(name);
   button.addEventListener('click', fn);
   transport.append(button);

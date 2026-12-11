@@ -6,7 +6,7 @@
 
 **YouTube Musicに、追いかけやすい歌詞と読み仮名を。**
 
-![Version 3.7.0](https://img.shields.io/badge/version-3.7.0-f59e0b?style=flat-square)
+![Version 3.8.0](https://img.shields.io/badge/version-3.8.0-f59e0b?style=flat-square)
 ![Edge / Chrome](https://img.shields.io/badge/browser-Edge%20%2F%20Chrome-3b82f6?style=flat-square)
 ![Manifest V3](https://img.shields.io/badge/extension-Manifest%20V3-8b5cf6?style=flat-square)
 [![MIT License](https://img.shields.io/badge/license-MIT-f59e0b?style=flat-square)](LICENSE)
@@ -17,7 +17,7 @@
 
 YouTube Musicで、再生に合わせて流れる同期歌詞と、漢字のふりがな・英語のカタカナ読みを表示するブラウザー拡張機能です。画面をMac版ミュージックのような見た目にすることもできます。
 
-> **最新版 v3.7.0** — 1000曲ほどの長いプレイリストでも軽く動くように全体を見直し、YouTube Musicの画面で「アップデートあり」を知らせるようにしました。右の歌詞パネルなど重なっていた画面は整理しました。→ [更新内容](docs/releases/v3.7.0.md) · [これまでの変更履歴](CHANGELOG.md)
+> **最新版 v3.8.0** — スイッチ・スライダー・ボタンを、iOS 26 の Liquid Glass のように手ざわりのある動きにしました（持って動かせるガラスのつまみ、ばねで戻るボタン）。アカウントメニューも上のバーのボタンの下に、ガラスの見た目で開きます。→ [更新内容](docs/releases/v3.8.0.md) · [これまでの変更履歴](CHANGELOG.md)
 
 ## できること
 

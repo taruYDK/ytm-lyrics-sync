@@ -62,6 +62,8 @@
     applyPanels();
   }
 
+  // hideYtmComments: true (the default) hides the comments; the settings switch コメント欄を表示 is its
+  // opposite (apple-shell-popup.js).
   chrome.storage.local.get({hideYtmComments: true}, data => { hide = data.hideYtmComments !== false; loaded = true; apply(); });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.hideYtmComments) { hide = changes.hideYtmComments.newValue !== false; lastWalk = 0; apply(); }

@@ -670,7 +670,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   border-color: rgba(var(--ytmls-ink), 0.28);
 }
 
-#ytmls-track-offset-button:active:not(:disabled) { transform: scale(0.97); }
 #ytmls-track-offset-button:disabled { opacity: 0.42; cursor: default; }
 
 .ytmls-track-offset-icon {
@@ -738,8 +737,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   letter-spacing: -0.02em;
 }
 
-.ytmls-track-offset-help,
-.ytmls-track-offset-total {
+.ytmls-track-offset-help {
   margin-top: 4px;
   color: rgba(var(--ytmls-ink), 0.58);
   font-size: 11px;
@@ -846,7 +844,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   cursor: pointer;
 }
 .ytmls-track-offset-reset-all:hover { background: rgba(var(--ytmls-ink), 0.10); color: var(--ytmls-text); }
-.ytmls-track-offset-total { margin-top: 10px; }
 
 @media (max-width: 1100px) {
   #ytmls-track-offset-button {
@@ -903,7 +900,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   background: rgba(var(--ytmls-ink), 0.13);
   border-color: rgba(var(--ytmls-ink), 0.25);
 }
-#ytmls-resync-button:active:not(:disabled) { transform: scale(.94); }
 #ytmls-resync-button:disabled { opacity: .38; cursor: default; }
 .ytmls-resync-icon { width: 17px; height: 17px; fill: currentColor; }
 
@@ -919,8 +915,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   display:block; margin-top:10px; padding:8px 14px; border:1px solid #ffad55;
   border-radius:7px; color:var(--ytmls-text); background:#5a3820; cursor:pointer;
 }
-.ytmls-export-content { display:flex; flex-direction:column; align-items:flex-start; gap:12px; font-size:13px; line-height:1.7; }
-.ytmls-export-content p { margin:0; color:var(--ytmls-text); }
 #ytmls-more { position:relative; }
 #ytmls-more > summary { list-style:none; cursor:pointer; display:flex; align-items:center; box-sizing:border-box; line-height:16px; }
 #ytmls-more > summary::-webkit-details-marker { display:none; }
@@ -1136,7 +1130,6 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 .ytmls-recommendation-badge { min-width:0; max-width:100%; box-sizing:border-box; white-space:normal; overflow-wrap:anywhere; }
 .ytmls-candidate-pin { flex:1 0 126px; max-width:100%; min-height:36px; box-sizing:border-box; }
 /* Practice tools follow the current theme and fit narrow lyrics panels. */
-.ytmls-practice-status { min-height:3.2em; }
 #ytmls-practice-controls { font-size:13px; }
 #ytmls-practice-controls button:disabled { opacity:.45; cursor:default; }
 .ytmls-extra { display:block; font-size:.48em; line-height:1.6; font-weight:400; margin-top:8px; opacity:.85; -webkit-text-fill-color:currentColor; background:none; }
@@ -1547,3 +1540,10 @@ html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto
   background: transparent; color: rgb(255 255 255 / .7); font: inherit; font-size: 14px; font-weight: 600; line-height: 1; cursor: pointer;
 }
 #ytmls-update-notice .ytmls-update-close:hover { background: rgb(255 255 255 / .14); color: #fff; }
+
+/* Every round × is a drawn icon centred in its circle (the × character sat low or to one side,
+   depending on the font): no padding or line box to push it off centre. */
+:is(#ytmls-tools-pane > .ytmls-pane-x, .ytmls-track-offset-close, #ytmls-update-notice .ytmls-update-close, #ytmls-settings-overlay .ytmls-settings-close) {
+  display: grid !important; place-items: center !important; padding: 0 !important; line-height: 0 !important;
+}
+:is(#ytmls-tools-pane > .ytmls-pane-x, .ytmls-track-offset-close, #ytmls-update-notice .ytmls-update-close, #ytmls-settings-overlay .ytmls-settings-close) svg { display: block; flex: none; }

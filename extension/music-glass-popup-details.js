@@ -3,7 +3,8 @@
   const reset = document.getElementById('musicGlassReset');
   const status = document.getElementById('musicGlassQuickStatus');
   if (!reset) return;
-  const defaults = {musicGlassEnabled:true,musicGlassArtwork:true,musicGlassIntensity:65,musicGlassHideScrollbar:false};
+  // appleAmbientEnabled too: ジャケット背景 is the two keys together, and its default 動く needs both on.
+  const defaults = {musicGlassEnabled:true,musicGlassArtwork:true,appleAmbientEnabled:true,musicGlassIntensity:65,musicGlassHideScrollbar:false};
   reset.disabled = false;
   reset.addEventListener('click', () => {
     reset.disabled = true;

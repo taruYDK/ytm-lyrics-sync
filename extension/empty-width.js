@@ -97,14 +97,21 @@
   const relevant = node => node.nodeType === 1 &&
     (node.matches?.('#ytmls-panel, ytmusic-player-page, tp-yt-paper-tabs, [role=tablist]') ||
      node.querySelector?.('#ytmls-panel, ytmusic-player-page, tp-yt-paper-tabs, [role=tablist]'));
+  // One observer for the page (it also feeds syncPageMarks below): the panel is looked for again
+  // when the Now Playing page opens or changes, and the marks on <html> are updated only for the
+  // attributes they read, not for every element's hidden on the page.
   new MutationObserver(records => {
-    if (records.some(record => record.type === 'attributes'
-      ? record.attributeName !== 'hidden' || record.target.closest?.('ytmusic-player-page')
-      : [...record.addedNodes, ...record.removedNodes].some(relevant))) {
-      attachPanel();
-      schedule();
+    let panel = false, marks = false;
+    for (const record of records) {
+      if (record.type !== 'attributes') { if (!panel && [...record.addedNodes, ...record.removedNodes].some(relevant)) panel = true; continue; }
+      const target = record.target, name = record.attributeName;
+      if (name === 'player-page-open' || name === 'player-fullscreened') { panel = true; marks = true; }
+      else if (name === 'hidden') { if (target.id === 'ytmls-tools-pane') marks = true; if (!panel && target.closest?.('ytmusic-player-page')) panel = true; }
+      else if (name === 'open' && target.id === 'ytmls-more') marks = true;
     }
-  }).observe(document.documentElement, {childList:true, subtree:true, attributes:true, attributeFilter:['player-page-open','player-fullscreened','hidden']});
+    if (panel) { attachPanel(); schedule(); }
+    if (marks) syncPageMarks();
+  }).observe(document.documentElement, {childList:true, subtree:true, attributes:true, attributeFilter:['player-page-open','player-fullscreened','hidden','open']});
   attachPanel();
   window.addEventListener('resize',schedule,{passive:true});
   // The lyrics list scrolls by itself on every line while a song plays: those scrolls do not move
@@ -116,7 +123,7 @@
     schedule();
   },{passive:true,capture:true});
   schedule();
-  // Marks on <html> for external-close.css and lyrics-motion.css, in place of html:has(...) rules
+  // Marks on <html> for lyrics-position.css (the old external-close.css part) and lyrics-motion.css, in place of html:has(...) rules
   // (those made Chrome recheck the whole page's styles on nearly every change).
   const root = document.documentElement;
   let appLayout = null;
@@ -130,7 +137,6 @@
     const menu = Boolean(more?.hasAttribute('open') || (pane && !pane.hasAttribute('hidden')));
     if (root.classList.contains('ytmls-lyrics-menu-open') !== menu) root.classList.toggle('ytmls-lyrics-menu-open', menu);
   }
-  new MutationObserver(syncPageMarks).observe(root, {subtree: true, attributes: true, attributeFilter: ['player-page-open', 'player-fullscreened', 'open', 'hidden']});
   // The layout appearing, or a pane being added already open: checked again now and then.
   setInterval(() => { if (!document.hidden) syncPageMarks(); }, 1000);
   syncPageMarks();

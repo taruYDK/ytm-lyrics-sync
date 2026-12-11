@@ -642,7 +642,6 @@
       ui.play.dataset.playing = String(playing);
       ui.play.innerHTML = playing ? ICONS.pause : ICONS.play;
       ui.play.setAttribute('aria-label', playing ? '一時停止' : '再生');
-      ui.play.setAttribute('aria-label', playing ? '一時停止' : '再生');
     }
     // The Now Playing page's artwork floats up while a song plays and settles back when paused
     // (apple-shell.css). Only once something has been seen playing or paused (no media: unchanged).
@@ -808,14 +807,67 @@
   }
   // Opening and closing in other ways (YouTube Music's own buttons, Esc): mark the motion at once,
   // not at the next refresh, so the moving background rests for all of it.
-  let pageObserved = null;
-  function observePageOpen() {
-    const layout = layoutEl();
-    if (!layout || layout === pageObserved) return;
-    pageObserved = layout;
-    new MutationObserver(() => markPageMoving()).observe(layout, {attributes: true, attributeFilter: ['player-page-open']});
-  }
+  // (watchPlayerPage's observer on the layout does it, along with fitting the page.)
   // The now-playing display opens the Now Playing page, and closes it again, like the Mac.
+  // YouTube Music opens its account menu under its own (hidden) avatar, far from ours: the menu is
+  // placed under our account button instead, its right edge lined up with the button's
+  // (apple-shell.css reads these two numbers). Measured when the button is pressed and on resizing.
+  function placeAccountMenu() {
+    const box = document.querySelector('#ytmls-am .ytmls-am-account')?.getBoundingClientRect();
+    if (!box?.width) return;
+    root.style.setProperty('--ytmls-am-account-top', `${Math.round(box.bottom + 8)}px`);
+    root.style.setProperty('--ytmls-am-account-right', `${Math.max(8, Math.round(innerWidth - box.right))}px`);
+  }
+  addEventListener('resize', () => { if (root.style.getPropertyValue('--ytmls-am-account-top')) placeAccountMenu(); });
+  // Closing: YouTube Music hides the account menu at once (display: none on its dropdown). The
+  // moment it does, the dropdown is kept showing for 200 ms (not clickable) while the menu shrinks
+  // back toward the account button and fades, the way it grew out of it; then it is let go. Opened
+  // again meanwhile, the closing is dropped. Watched from the first time the menu is opened.
+  const ACCOUNT_CLOSE_MS = 200;
+  let accountDropdown = null;
+  // tries: the first time, YouTube Music builds the menu a moment after the press (it loads it).
+  function watchAccountMenu(tries = 8) {
+    const dropdown = [...document.querySelectorAll('tp-yt-iron-dropdown')].find(d => d.querySelector('ytmusic-multi-page-menu-renderer'));
+    if (!dropdown) { if (tries > 0) setTimeout(() => watchAccountMenu(tries - 1), 150); return; }
+    if (dropdown === accountDropdown) return;
+    accountDropdown = dropdown;
+    let open = dropdown.style.display !== 'none', closing = null;
+    const finish = () => {
+      const run = closing; closing = null;
+      run?.animation.cancel();
+      dropdown.style.removeProperty('pointer-events');
+    };
+    // While it closes, our display (block, important) holds it: YouTube Music changing other styles
+    // keeps it, its own display over ours means it was opened again (or hidden again: held on).
+    const held = () => dropdown.style.display === 'block' && dropdown.style.getPropertyPriority('display') === 'important';
+    new MutationObserver(() => {
+      const hidden = dropdown.style.display === 'none';
+      if (closing) {
+        if (hidden) dropdown.style.setProperty('display', 'block', 'important');
+        else if (!held()) { finish(); open = true; }
+        return;
+      }
+      if (!hidden) { open = true; return; }
+      if (!open) return;
+      open = false;
+      const menu = dropdown.querySelector('ytmusic-multi-page-menu-renderer');
+      const still = root.classList.contains('ytmls-extra-motion-disabled') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!menu || still || typeof menu.animate !== 'function') return;
+      closing = {animation: null};
+      dropdown.style.setProperty('display', 'block', 'important');
+      dropdown.style.pointerEvents = 'none';
+      closing.animation = menu.animate([
+        {opacity: 1, transform: 'none'},
+        {opacity: 0, transform: 'scale(.9) translateY(-6px)'},
+      ], {duration: ACCOUNT_CLOSE_MS, easing: 'cubic-bezier(.4, 0, .7, .2)', fill: 'forwards'});
+      const run = closing;
+      run.animation.onfinish = () => {
+        if (closing !== run) return;
+        finish();
+        dropdown.style.display = 'none';
+      };
+    }).observe(dropdown, {attributes: true, attributeFilter: ['style']});
+  }
   function togglePlayerPage() {
     if (!closePlayerPage()) openPlayerPage();
   }
@@ -881,7 +933,6 @@
     const el = document.createElement('button');
     el.type = 'button';
     el.className = `ytmls-am-btn ytmls-am-${name}`;
-    el.setAttribute('aria-label', label);
     el.setAttribute('aria-label', label);
     el.innerHTML = ICONS[icon];
     el.addEventListener('click', onClick);
@@ -997,6 +1048,8 @@
     right.className = 'ytmls-am-cluster ytmls-am-right';
     ui.volume = createVolumeControl('ytmls-am-capsule');
     right.append(ui.volume, button('account', 'アカウント', 'account', () => {
+      placeAccountMenu();
+      requestAnimationFrame(() => requestAnimationFrame(() => watchAccountMenu()));
       const native = q('ytmusic-nav-bar ytmusic-settings-button');
       press(native?.querySelector('button, tp-yt-paper-icon-button, #button, img') || native);
     }));
@@ -1097,6 +1150,16 @@
   // point, the shapes are less saturated and darker and the veil darker, the redder the more.
   // Without access to the picture's pixels (no CORS), the usual tone.
   const AMBIENT_TONE = {saturate: 1.8, brightness: .9, veil: .28};
+  // Over a bright background (a light cover, even after the background's dimming), the top bar's
+  // white icons and text lose contrast: the capsules then take a darker tint under them, the least
+  // that keeps them readable. A gap between the on and off levels keeps it from flickering between
+  // covers of nearly the same brightness.
+  function markBrightBackdrop(light) {
+    // Unknown (a cover read without CORS, or no moving background): no tint rather than a stale one.
+    if (typeof light !== 'number') { root.classList.remove('ytmls-am-bright-backdrop'); return; }
+    const bright = root.classList.contains('ytmls-am-bright-backdrop') ? light > .3 : light > .36;
+    root.classList.toggle('ytmls-am-bright-backdrop', bright);
+  }
   function ambientToneFor(image) {
     try {
       const size = 16, probe = document.createElement('canvas');
@@ -1106,17 +1169,24 @@
       if (!side) return AMBIENT_TONE;
       ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, size, size);
       const data = ctx.getImageData(0, 0, size, size).data;
-      let red = 0;
-      for (let i = 0; i < data.length; i += 4) red += Math.max(0, data[i] - Math.max(data[i + 1], data[i + 2])) / 255;
+      let red = 0, luma = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        red += Math.max(0, data[i] - Math.max(data[i + 1], data[i + 2])) / 255;
+        luma += (.2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2]) / 255;
+      }
       const level = red / (size * size), over = Math.max(0, level - .35);
       const round = n => Math.round(n * 100) / 100;
-      if (!over) return {...AMBIENT_TONE, glare: round(level)};
-      return {
+      // How bright the background ends up behind the top bar: the cover's brightness after the
+      // background's own dimming (brightness filter, then the dark veil over it).
+      const light = tone => round((luma / (size * size)) * tone.brightness * (1 - tone.veil));
+      if (!over) return {...AMBIENT_TONE, glare: round(level), light: light(AMBIENT_TONE)};
+      const tone = {
         saturate: round(Math.max(1.1, 1.8 - over * 1.2)),
         brightness: round(Math.max(.65, .9 - over * .45)),
         veil: round(Math.min(.55, .28 + over * .6)),
         glare: round(level),
       };
+      return {...tone, light: light(tone)};
     } catch (_) { return AMBIENT_TONE; }
   }
   // While the page or a list scrolls, the background holds still, so the scroll has the machine to
@@ -1124,6 +1194,27 @@
   let ambientScrollUntil = 0;
   // Only the person's scrolling: the lyrics scroll themselves on every line, and holding the
   // background for each of those kept it from moving at all in a fast song.
+  // Scroll edge: once the page is scrolled away from its top, rows sink into a deeper shade as they
+  // reach the top bar (apple-shell.css). Only the page's own scroll counts, looked at once a frame.
+  let edgeQueued = false;
+  const markScrolled = event => {
+    const target = event.target === document ? document.scrollingElement : event.target;
+    if (edgeQueued || !target || (target !== document.scrollingElement && target.id !== 'content')) return;
+    edgeQueued = true;
+    requestAnimationFrame(() => {
+      edgeQueued = false;
+      const scrolled = (target.scrollTop || 0) > 8;
+      if (root.classList.contains('ytmls-am-scrolled') !== scrolled) root.classList.toggle('ytmls-am-scrolled', scrolled);
+    });
+  };
+  addEventListener('scroll', markScrolled, {capture: true, passive: true});
+  // After a page change the page may come back scrolled (Back to a playlist): checked on the next
+  // frame from where it actually is, not just cleared.
+  addEventListener('yt-navigate-finish', () => requestAnimationFrame(() => {
+    const page = document.scrollingElement, content = document.getElementById('content');
+    const scrolled = Math.max(page?.scrollTop || 0, content?.scrollTop || 0) > 8;
+    root.classList.toggle('ytmls-am-scrolled', scrolled);
+  }), true);
   const holdAmbientForScroll = event => {
     const target = event?.target?.nodeType === 1 ? event.target : null;
     // Nor the scrolls the extension makes itself on a song change (the old list's crossfade copy,
@@ -1243,7 +1334,9 @@
       const tone = ambientToneFor(image);
       layer.ambientShapes = AMBIENT_CROPS.map(crop => { const sprite = document.createElement('canvas'); paintAmbientShape(sprite, image, crop, tone); return sprite; });
       layer.ambientVeil = tone.veil;
-      layer.dataset.tone = `glare=${tone.glare ?? '-'} sat=${tone.saturate} bright=${tone.brightness} veil=${tone.veil}`;
+      layer.dataset.tone = `glare=${tone.glare ?? '-'} light=${tone.light ?? '-'} sat=${tone.saturate} bright=${tone.brightness} veil=${tone.veil}`;
+      // Only the newest background decides (an older cover that finishes loading late does not).
+      if ([...host.querySelectorAll(':scope > .ytmls-am-ambient')].at(-1) === layer) markBrightBackdrop(tone.light);
       startAmbient(layer);
       drawAmbient(layer, ambientStill() ? 0 : ambientClock);
       requestAnimationFrame(() => layer.classList.add('is-ready'));
@@ -1321,7 +1414,7 @@
     coverObserver.observe(img, {attributes: true, attributeFilter: ['src'], attributeOldValue: true});
   }
   function updateAmbient() {
-    if (!options.ambient) { document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove()); return; }
+    if (!options.ambient) { document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove()); markBrightBackdrop(); return; }
     const img = playerBar()?.querySelector('img.image, .thumbnail-image-wrapper img, img');
     const art = largeArtwork(img?.currentSrc || img?.src || '');
     // No picture for a moment (while the next song loads): keep the last one instead of flashing.
@@ -1630,8 +1723,12 @@
     if (!layout || layout === observedLayout || typeof MutationObserver === 'undefined') return;
     pageObserver?.disconnect();
     observedLayout = layout;
-    // Before the page is drawn open (a mutation callback runs ahead of the next paint).
-    pageObserver = new MutationObserver(fitPlayerPage);
+    // Before the page is drawn open (a mutation callback runs ahead of the next paint). Opening or
+    // closing also marks the motion at once, so the moving background rests for all of it.
+    pageObserver = new MutationObserver(records => {
+      if (records.some(record => record.attributeName === 'player-page-open')) markPageMoving();
+      fitPlayerPage();
+    });
     pageObserver.observe(layout, {attributes: true, attributeFilter: ['player-page-open', 'player-fullscreened']});
   }
 
@@ -1741,7 +1838,7 @@
       document.querySelectorAll('.ytmls-am-album-actions').forEach(box => box.remove());
       // Only the browser's fullscreen (the fullscreen lyrics): keep its moving background.
       if (settingsLoaded && wanted && extensionEnabled && document.fullscreenElement) updateAmbient();
-      else document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove());
+      else { document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove()); markBrightBackdrop(); }
       fitPlayerPage();
       document.querySelectorAll('.ytmls-am-native-hidden').forEach(el => el.classList.remove('ytmls-am-native-hidden')); document.querySelectorAll('.ytmls-am-album-row').forEach(el => el.classList.remove('ytmls-am-album-row'));
       return;
@@ -1762,7 +1859,6 @@
     // The sidebar is shown only over the page now, so YouTube Music's own side menu is kept narrow:
     // its column is then a small margin instead of a wide empty strip on the left of every page.
     root.classList.toggle('ytmls-am-autohide', options.autohide);
-    observePageOpen();
     // Not while the Now Playing page opens or closes: narrowing the side menu then changed the
     // page's layout in the middle of the motion.
     if (options.autohide && layout.side >= 160 && !layoutEl()?.hasAttribute('player-page-open') && !root.classList.contains('ytmls-am-page-moving') && now - lastGuideNarrowAt > 4000 && guideButton()) {

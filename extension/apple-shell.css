@@ -257,10 +257,9 @@ html.ytmls-am:not(.ytmls-am-page-open) :is(.ytmls-am-capsule, .ytmls-am-menu, .y
   background: transparent;
   color: rgb(var(--am-ink) / .88) !important;
   cursor: pointer;
-  transition: background-color .15s, transform .12s;
+  transition: background-color .15s;
 }
 .ytmls-am-btn:hover { background: rgb(255 255 255 / .1); }
-.ytmls-am-btn:active { transform: scale(.92); }
 .ytmls-am-btn[hidden] { display: none; }
 .ytmls-am-play svg { width: 22px; height: 22px; }
 .ytmls-am-prev svg, .ytmls-am-next svg { width: 21px; height: 21px; }
@@ -433,8 +432,7 @@ html.ytmls-am-no-side .ytmls-am-menu { display: grid; }
 .ytmls-am-star::before, .ytmls-am-star::after { display: none !important; }
 .ytmls-am-star svg { width: 15px; height: 15px; overflow: visible; transition: filter .2s; }
 .ytmls-am-star svg path { stroke-width: 1.5; stroke-linejoin: round; }
-.ytmls-am-star:hover { color: rgb(var(--am-ink) / .9); transform: scale(1.12); }
-.ytmls-am-star:active { transform: scale(.86); }
+.ytmls-am-star:hover { color: rgb(var(--am-ink) / .9); }
 .ytmls-am-lcd:hover .ytmls-am-star,
 .ytmls-am-star:focus-visible,
 .ytmls-am-star.is-on { opacity: 1; }
@@ -501,7 +499,17 @@ html.ytmls-am-no-side .ytmls-am-menu { display: grid; }
   transform: scale(.6);
   transition: opacity .15s, transform .15s;
 }
-.ytmls-am-volume-slider:is(:hover, .is-dragging, :focus-visible) .ytmls-am-volume-knob { opacity: 1; transform: none; }
+.ytmls-am-volume-slider:is(:hover, .is-dragging, :focus-visible, .is-lens) .ytmls-am-volume-knob { opacity: 1; transform: none; }
+/* スイッチとスライダーのガラスの動き (switch-lens.js): while dragged, the knob swells into a clear lens
+   over the track (the level shows through), and shrinks back when let go. */
+html.ytmls-switch-lens .ytmls-am-volume-knob { transition: opacity .15s, transform .26s cubic-bezier(.3, 1.4, .5, 1), background-color .16s, box-shadow .16s; }
+html.ytmls-switch-lens .ytmls-am-volume-slider:is(.is-dragging, .is-lens) .ytmls-am-volume-knob {
+  /* A pill, not a round dot, then about 3 times the knob: 34 × 25 px over the 4 px track. */
+  width: 16px; margin-left: -8px; border-radius: 999px;
+  transform: scale(calc(2.1 * (1 + var(--ytmls-lens-stretch, 0))), calc(2.1 * (1 - var(--ytmls-lens-stretch, 0) * .45)));
+  transition: opacity .15s, transform .12s ease-out, background-color .16s, box-shadow .16s; background: rgb(255 255 255 / .2);
+  box-shadow: inset 0 0 0 .7px rgb(255 255 255 / .95), inset 0 1px 2.5px rgb(255 255 255 / .55), 0 3px 8px rgb(0 0 0 / .3);
+}
 .ytmls-am-volume-slider:focus-visible .ytmls-am-volume-track { box-shadow: 0 0 0 2px rgb(250 45 72 / .6); }
 @media (max-width: 1180px) { .ytmls-am-toolbar .ytmls-am-volume-slider { width: 56px; } }
 @media (max-width: 980px) { .ytmls-am-toolbar .ytmls-am-volume-slider { display: none; } .ytmls-am-volume.ytmls-am-capsule { padding: 0 4px; } }
@@ -624,10 +632,9 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
   background: transparent;
   color: rgb(255 255 255 / .92);
   cursor: pointer;
-  transition: background-color .15s, transform .12s;
+  transition: background-color .15s;
 }
 .ytmls-full-transport button:hover { background: rgb(255 255 255 / .1); }
-.ytmls-full-transport button:active { transform: scale(.88); }
 .ytmls-full-transport svg { width: 34px; height: 34px; display: block; }
 .ytmls-full-transport .ytmls-full-transport-play { width: 66px; height: 66px; }
 .ytmls-full-transport .ytmls-full-transport-play svg { width: 46px; height: 46px; }
@@ -1055,7 +1062,6 @@ html.ytmls-am .ytmls-am-pill span { white-space: nowrap; }
 html.ytmls-am .ytmls-am-pill svg { width: 15px; height: 15px; }
 html.ytmls-am .ytmls-am-pill-shuffle svg { width: 17px; height: 17px; }
 html.ytmls-am .ytmls-am-pill:hover { filter: brightness(1.1); }
-html.ytmls-am .ytmls-am-pill:active { transform: scale(.97); }
 html.ytmls-am .ytmls-am-pill:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* ---------- Track lists: the playing song in red with small moving bars, like the Mac ---------- */
@@ -1405,3 +1411,97 @@ html.ytmls-am #ytmls-fullscreen.ytmls-full-mac:has(.ytmls-full-transport-play[da
    is more specific, so it can fade and never takes a click. */
 html.music-glass ytmusic-player #song-image img.ytmls-cover-ghost { pointer-events: none !important; transition: opacity .5s ease !important; }
 html.music-glass ytmusic-player #song-image img.ytmls-cover-ghost.is-leaving { opacity: 0 !important; }
+
+/* Scroll edge (apple-shell.js markScrolled): with the page scrolled, a deeper and longer shade under
+   the top bar, so rows sink away as they reach it instead of sliding under it sharp. No blur (a blur
+   behind scrolling rows was heavy); one gradient, faded in and out with opacity. At the page's top it
+   is not there, so a page's header is not dimmed. */
+html.ytmls-am .ytmls-am-toolbar::after {
+  content: ""; position: absolute; inset: 0 0 -40px calc(-1 * var(--ytmls-am-side, 0px)); z-index: -1; pointer-events: none;
+  background: linear-gradient(rgb(0 0 0 / .5), rgb(0 0 0 / .38) 45%, rgb(0 0 0 / .14) 75%, transparent);
+  opacity: 0; transition: opacity .3s ease;
+}
+html.ytmls-am.ytmls-am-autohide .ytmls-am-toolbar::after { left: 0; }
+html.ytmls-am.ytmls-am-scrolled:not(.ytmls-am-page-open) .ytmls-am-toolbar::after { opacity: 1; }
+/* Adaptive contrast (apple-shell.js markBrightBackdrop): over a bright background the capsules take a
+   dark tint, so the white icons and text keep their contrast. */
+html.ytmls-am.ytmls-am-bright-backdrop :is(.ytmls-am-capsule, .ytmls-am-menu, .ytmls-am-account) { background: rgb(0 0 0 / .2); }
+html.ytmls-am.ytmls-am-bright-backdrop .ytmls-am-lcd { background: rgb(0 0 0 / .18); }
+html.ytmls-am.ytmls-am-bright-backdrop .ytmls-am-toolbar { text-shadow: 0 1px 2px rgb(0 0 0 / .25); }
+@media (prefers-reduced-motion: reduce) { html.ytmls-am .ytmls-am-toolbar::after { transition: none; } }
+
+/* ---------- The account menu (YouTube Music's own, opened by our account button) ----------
+   Under our account button, right edges lined up (apple-shell.js placeAccountMenu sets the place),
+   instead of under YouTube Music's hidden avatar on the far left. Clear dark glass like the other
+   menus: rounded, snug rows, a lit row under the pointer, thin lines between the groups. It grows
+   from the account button's corner as it opens. */
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) {
+  left: auto !important; right: var(--ytmls-am-account-right, 12px) !important; top: var(--ytmls-am-account-top, 64px) !important;
+  max-height: calc(100vh - var(--ytmls-am-account-top, 64px) - 12px) !important;
+}
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) ytmusic-multi-page-menu-renderer { max-height: calc(100vh - var(--ytmls-am-account-top, 64px) - 12px) !important; }
+/* Every wrapper between the dropdown and the menu (YouTube Music's own, a few levels, by child steps
+   only: a descendant rule here would make the browser look up every part of a long page) draws
+   nothing (no square background or shadow peeking out past the menu's round corners) and does not
+   scroll (one of them showed a scroll bar as it opened): only the menu itself scrolls. */
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer),
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) > :not(ytmusic-multi-page-menu-renderer),
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) > * > :not(ytmusic-multi-page-menu-renderer),
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) > * > * > :not(ytmusic-multi-page-menu-renderer) {
+  background: transparent !important; border: 0 !important; box-shadow: none !important; outline: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  overflow: visible !important; scrollbar-width: none !important;
+}
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) > :not(ytmusic-multi-page-menu-renderer),
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) > * > :not(ytmusic-multi-page-menu-renderer),
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) > * > * > :not(ytmusic-multi-page-menu-renderer) { max-height: none !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer {
+  width: auto !important; min-width: 280px; max-width: calc(100vw - 24px) !important; padding: 6px !important; box-sizing: border-box;
+  overflow-x: hidden !important; overflow-y: auto !important;
+  border-radius: 16px !important; border: 1px solid rgb(255 255 255 / .12) !important;
+  background: rgb(30 28 34 / .72) !important; color: rgb(255 255 255 / .94) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 22px 56px rgb(0 0 0 / .45), 0 2px 10px rgb(0 0 0 / .2) !important;
+  transform-origin: calc(100% - 20px) 0; animation: ytmls-am-account-in .34s cubic-bezier(.3, 1.3, .5, 1) both;
+}
+/* No scroll bars (YouTube Music's inner parts are a little wider than the glass, which showed a
+   sideways bar, and a short window showed a tall one): nothing scrolls sideways, and in a short
+   window the menu still scrolls with the wheel, just without the bar. Only the parts of this menu. */
+html.ytmls-am ytmusic-multi-page-menu-renderer, html.ytmls-am ytmusic-multi-page-menu-renderer * {
+  scrollbar-width: none !important; overflow-x: hidden !important;
+}
+/* Its own inner lists do not scroll on their own either (the menu scrolls as a whole). */
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(#sections, #container, #items, #contents) { overflow-y: visible !important; max-height: none !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer::-webkit-scrollbar, html.ytmls-am ytmusic-multi-page-menu-renderer ::-webkit-scrollbar { width: 0 !important; height: 0 !important; background: transparent !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(#sections, #container, #items, ytmusic-multi-page-menu-section-renderer, ytmusic-compact-link-renderer) { width: auto !important; max-width: 100% !important; box-sizing: border-box; }
+@keyframes ytmls-am-account-in { from { opacity: 0; transform: scale(.88) translateY(-6px); } to { opacity: 1; transform: none; } }
+/* The account at the top: a little more compact, the manage link in the system blue. */
+html.ytmls-am ytmusic-multi-page-menu-renderer #header { padding: 6px 8px 8px !important; border-bottom: 1px solid rgb(255 255 255 / .08) !important; margin-bottom: 4px; }
+/* YouTube Music's own account header draws a line of its own just above ours: only ours is kept. */
+html.ytmls-am ytmusic-multi-page-menu-renderer #header > *, html.ytmls-am ytmusic-multi-page-menu-renderer #header > * > * { border-bottom: 0 !important; box-shadow: none !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer #header :is(hr, #separator, .separator) { height: 0 !important; margin: 0 !important; border: 0 !important; background: transparent !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer #header :is(#account-name, .account-name) { font-size: 15px !important; font-weight: 700 !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer #header :is(#channel-handle, .channel-handle, #email) { color: rgb(255 255 255 / .6) !important; font-size: 12.5px !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer #header a { color: #4da3ff !important; font-size: 12.5px !important; }
+/* Groups: no boxes of their own, a thin line between them. */
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(#sections, #container, #items) { background: transparent !important; padding: 0 !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-multi-page-menu-section-renderer, yt-multi-page-menu-section-renderer) { border: 0 !important; padding: 2px 0 !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-multi-page-menu-section-renderer, yt-multi-page-menu-section-renderer) + :is(ytmusic-multi-page-menu-section-renderer, yt-multi-page-menu-section-renderer) {
+  border-top: 1px solid rgb(255 255 255 / .08) !important; margin-top: 4px; padding-top: 6px !important;
+}
+/* Rows: 34px, rounded, small dim icons, regular text; the row under the pointer lights up. */
+/* The row's link wraps its item: only the item is shaped and lit (both lit showed two highlights). */
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer) :is(a, #endpoint) {
+  padding: 0 !important; background: transparent !important; border-radius: 8px !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer) tp-yt-paper-item {
+  min-height: 34px !important; height: auto !important; padding: 0 10px !important; border-radius: 8px !important; background: transparent !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer):hover tp-yt-paper-item { background: rgb(255 255 255 / .1) !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer) tp-yt-paper-item::before { opacity: 0 !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer yt-icon { width: 18px !important; height: 18px !important; color: rgb(255 255 255 / .72) !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer yt-icon :is(svg, .yt-icon-shape, span) { width: 100% !important; height: 100% !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(yt-formatted-string, .title) { font-size: 13.5px !important; font-weight: 500 !important; color: rgb(255 255 255 / .94) !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(tp-yt-paper-item, a):focus:not(:focus-visible) { outline: none !important; }
+@media (prefers-reduced-motion: reduce) { html.ytmls-am ytmusic-multi-page-menu-renderer { animation: none; } }
+@media (prefers-reduced-transparency: reduce) { html.ytmls-am ytmusic-multi-page-menu-renderer { background: #232127 !important; -webkit-backdrop-filter: none; backdrop-filter: none; } }

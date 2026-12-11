@@ -91,7 +91,8 @@ test('the その他 button is a header pill, not a chip inside the menu (same gl
   const chip = '.ytmls-tool-button:not(.ytmls-menu-group > .ytmls-tool-button):not(.ytmls-reading-primary):not(.ytmls-size-presets > *)';
   assert.equal(css.split(chip).length - 1, css.split(chip + ':not(summary)').length - 1);
   assert.equal(css.split(chip + ':not(summary)').length - 1, 2);
-  assert.ok(css.includes('.ytmls-tools-close, .ytmls-tool-button:not(summary), .ytmls-candidate-pin,'));
+  // Its press is a spring now (button-springs.js); the pane buttons it covers leave the その他 summary out too.
+  assert.ok(read('button-springs.js').includes('.ytmls-tools-close, .ytmls-tool-button:not(summary), .ytmls-track-offset-quick button'));
 });
 
 test('その他 menu: rim on the menu, a scrolling body inside, regular rows with line icons', () => {
@@ -155,8 +156,10 @@ test('YouTube Music controls get the glass look only while the theme is on', () 
 test('switches look and move like Apple\'s: white knob, green when on, stretch while pressed, drag to switch', () => {
   const read = name => fs.readFileSync(new URL('../extension/' + name, import.meta.url), 'utf8');
   const glass = read('pages-glass.css'), style = read('style.css'), html = read('popup.html'), drag = read('switch-drag.js');
-  assert.match(glass, /\.switch, \.switch\.small \{ width: 51px !important; height: 31px !important;/);
-  assert.match(glass, /\.switch:active input:not\(:disabled\) \+ \.slider::before, \.switch\.is-dragging \.slider::before \{ width: 33px !important; \}/);
+  assert.match(glass, /\.switch, \.switch\.small \{ width: 60px !important; height: 28px !important;/);
+  assert.match(glass, /\.switch:active input:not\(:disabled\) \+ \.slider::before \{ width: 44px !important; \}/);
+  assert.match(glass, /\.switch\.is-lifted:not\(#_\) \.slider::before \{\n\s*width: 50px !important; height: 34px !important; margin: -5px 0 0 -6px;/, 'held: a clear glass capsule centred on the knob');
+  assert.match(glass, /\.switch\.is-landing:not\(#_\) \.slider::before \{\n\s*width: 38px !important; height: 24px !important; margin: 0;\n\s*transition: translate \.53s linear\(/, 'let go: springs onto its side');
   assert.match(glass, /input:checked \+ \.slider, \.switch\.small input:checked \+ \.slider \{ background: #34c759 !important;/);
   assert.match(html, /<script src="switch-drag\.js"><\/script>/);
   assert.match(drag, /input\.dispatchEvent\(new Event\('change', \{bubbles: true\}\)\);/);
@@ -164,20 +167,75 @@ test('switches look and move like Apple\'s: white knob, green when on, stretch w
   assert.match(read('../src/content/practice.js'), /row\.setAttribute\('role','switch'\);/);
 });
 
-test('switch drag: sliding right turns it on and the click after the drag does not undo it', () => {
-  const handlers = {}, winHandlers = {}, events = [];
-  const box = {dataset: {}, classList: {add() {}, remove() {}, toggle() {}}, addEventListener: (t, f) => { (handlers[t] ||= []).push(f); }};
-  const input = {checked: false, disabled: false, dispatchEvent: e => events.push(e.type)};
-  const c = vm.createContext({document: {readyState: 'complete', querySelectorAll: () => []}, addEventListener: (t, f) => { winHandlers[t] = f; }, setTimeout, Event: class { constructor(type) { this.type = type; } }});
+function dragSwitch(checked = false) {
+  const handlers = {}, events = [], props = {}, classes = new Set(), timers = [];
+  const box = {dataset: {}, style: {setProperty: (k, v) => { props[k] = v; }, removeProperty: k => { delete props[k]; }},
+    classList: {add: (...k) => k.forEach(x => classes.add(x)), remove: (...k) => k.forEach(x => classes.delete(x)), toggle: (k, on) => on ? classes.add(k) : classes.delete(k), contains: k => classes.has(k)},
+    setPointerCapture() {}, releasePointerCapture() {}, addEventListener: (t, f) => { (handlers[t] ||= []).push(f); }};
+  const inputHandlers = {};
+  const input = {checked, disabled: false, dispatchEvent: e => { events.push(e.type); (inputHandlers[e.type] || []).forEach(f => f(e)); }, addEventListener: (t, f) => { (inputHandlers[t] ||= []).push(f); }};
+  const c = vm.createContext({document: {readyState: 'complete', querySelectorAll: () => []}, addEventListener() {}, requestAnimationFrame: f => f(),
+    setTimeout: (f, ms) => { timers.push({f, ms}); return timers.length; }, clearTimeout() {}, setInterval: (f, ms) => { timers.push({f, ms, every: true}); return timers.length; }, clearInterval: id => { if (timers[id - 1]) timers[id - 1].cleared = true; }, Event: class { constructor(type) { this.type = type; } }});
   vm.runInContext(fs.readFileSync(new URL('../extension/switch-drag.js', import.meta.url), 'utf8'), c);
   c.ytmlsAttachSwitchDrag(box, input);
-  handlers.pointerdown[0]({button: 0, clientX: 10});
-  handlers.pointermove[0]({clientX: 30});
-  winHandlers.pointerup();
-  assert.equal(input.checked, true); assert.deepEqual(events, ['input', 'change']);
+  const fire = (t, e = {}) => handlers[t].forEach(f => f({button: 0, pointerId: 1, ...e}));
+  const hold = () => timers.find(t => t.ms === 220).f();
+  const changeFromOutside = () => (inputHandlers.change || []).forEach(f => f({type: 'change'}));
+  return {input, events, props, classes, fire, handlers, hold, timers, changeFromOutside};
+}
+test('switch drag: hold to lift the bead, it follows the pointer, lands on the nearer side and wobbles in', () => {
+  const t = dragSwitch(false);
+  t.fire('pointerdown', {clientX: 10});
+  t.hold();
+  assert.ok(t.classes.has('is-lifted'), 'held: the knob lifts into the bead');
+  t.fire('pointermove', {clientX: 18});
+  assert.equal(t.props['--ytmls-knob-x'], '8.0px', 'the bead is under the pointer');
+  t.fire('pointermove', {clientX: 60});
+  assert.equal(t.props['--ytmls-knob-x'], '18.0px', 'held at the end of the track');
+  t.fire('pointerup');
+  assert.equal(t.input.checked, true); assert.deepEqual(t.events, ['input', 'change']);
+  assert.ok(t.classes.has('is-landing') && !t.classes.has('is-lifted'), 'let go: springs into place');
+  t.timers.find(x => x.ms === 1100).f();
+  assert.ok(!t.classes.has('is-landing') && !t.classes.has('is-settling'), 'then hands the knob back');
   let prevented = false;
-  handlers.click[0]({preventDefault() { prevented = true; }, stopPropagation() {}});
-  assert.equal(prevented, true);
+  t.handlers.click[0]({preventDefault() { prevented = true; }, stopPropagation() {}});
+  assert.equal(prevented, true, 'the click after does not undo it');
+  // Lifted, slid less than half way: stays as it was.
+  const back = dragSwitch(true);
+  back.fire('pointerdown', {clientX: 50}); back.hold(); back.fire('pointermove', {clientX: 44}); back.fire('pointerup');
+  assert.equal(back.input.checked, true);
+  // Sliding straight away (no hold) lifts the bead at once and it follows the pointer.
+  const now = dragSwitch(false);
+  now.fire('pointerdown', {clientX: 10}); now.fire('pointermove', {clientX: 16});
+  assert.ok(now.classes.has('is-lifted'), 'lifted by the slide itself');
+  assert.equal(now.props['--ytmls-knob-x'], '6.0px');
+  now.fire('pointermove', {clientX: 25}); now.fire('pointerup');
+  assert.equal(now.input.checked, true);
+  // A slow click (held past the lift, not slid) still flips it.
+  const slow = dragSwitch(true);
+  slow.fire('pointerdown', {clientX: 40}); slow.hold(); slow.fire('pointermove', {clientX: 41}); slow.fire('pointerup');
+  assert.equal(slow.input.checked, false, 'held a little long, not moved: still turns off');
+  // Changed another way while still landing: the landing ends so the knob follows the new state.
+  const kb = dragSwitch(false);
+  kb.fire('pointerdown', {clientX: 10}); kb.hold(); kb.fire('pointermove', {clientX: 40}); kb.fire('pointerup');
+  assert.ok(kb.classes.has('is-landing'), 'its own change keeps the landing');
+  kb.input.checked = false; kb.changeFromOutside();
+  assert.equal(kb.classes.has('is-landing'), false); assert.equal(kb.props['--ytmls-knob-x'], undefined);
+  // A save that fails puts the switch back a moment later with no event: the landing is cut short.
+  const refused = dragSwitch(false);
+  refused.fire('pointerdown', {clientX: 10}); refused.hold(); refused.fire('pointermove', {clientX: 40}); refused.fire('pointerup');
+  refused.input.checked = false; refused.timers.find(x => x.every).f();
+  assert.equal(refused.classes.has('is-landing'), false, 'back on the side it really is on');
+  // Pressed again while landing: the last landing's 100 ms check stops.
+  const again = dragSwitch(false);
+  again.fire('pointerdown', {clientX: 10}); again.hold(); again.fire('pointermove', {clientX: 40}); again.fire('pointerup');
+  const watch = again.timers.find(x => x.every);
+  again.fire('pointerdown', {clientX: 40});
+  assert.equal(watch.cleared, true);
+  // A plain click is left to the browser.
+  const click = dragSwitch(false);
+  click.fire('pointerdown', {clientX: 10}); click.fire('pointerup');
+  assert.equal(click.input.checked, false); assert.deepEqual(click.events, []);
 });
 
 test('small choices are Apple-style segmented controls that drive their hidden select', () => {

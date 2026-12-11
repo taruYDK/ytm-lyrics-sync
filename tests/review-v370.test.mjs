@@ -1,0 +1,452 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const read = name => fs.readFileSync(new URL(`../extension/${name}`, import.meta.url), 'utf8');
+
+function offscreen() {
+  const workers = [], timers = new Map();
+  let nextTimer = 0, listener = null;
+  class Worker {
+    constructor() { this.sent = []; this.terminated = false; workers.push(this); }
+    postMessage(message) { this.sent.push(message); }
+    terminate() { this.terminated = true; }
+  }
+  const context = {
+    Worker,
+    setTimeout: (fn, ms) => { const id = ++nextTimer; timers.set(id, {fn, ms}); return id; },
+    clearTimeout: id => timers.delete(id),
+    chrome: {runtime: {id: 'ext', onMessage: {addListener: fn => { listener = fn; }}}},
+  };
+  vm.runInNewContext(read('readings-offscreen.js'), context);
+  const replies = [];
+  const ask = text => { const i = replies.length; replies.push(null); listener({type: 'YTMLS_READING_WORKER', text}, {id: 'ext'}, answer => { replies[i] = answer; }); };
+  const fire = id => { const t = timers.get(id); timers.delete(id); t.fn(); };
+  return {workers, timers, replies, ask, fire};
+}
+
+test('readings: a request that runs out of time fails alone; the others go to a fresh worker', () => {
+  const t = offscreen();
+  t.ask('〇');
+  t.workers[0].onmessage({data: {id: t.workers[0].sent[0].id, ok: true, tokens: []}}); // the dictionary is loaded
+  t.replies.length = 0;
+  t.ask('一'); t.ask('二'); t.ask('三');
+  assert.equal(t.workers.length, 1);
+  const firstTimer = [...t.timers.keys()][0];
+  t.fire(firstTimer);
+  assert.equal(t.replies[0].ok, false, 'the late one fails');
+  assert.equal(t.replies[1], null, 'the second is still waiting');
+  assert.equal(t.replies[2], null, 'the third is still waiting');
+  assert.equal(t.workers[0].terminated, true, 'the stuck worker is stopped');
+  assert.equal(t.workers.length, 2, 'a new worker');
+  assert.deepEqual(t.workers[1].sent.map(m => m.text), ['二', '三'], 'the waiting ones are sent again');
+  t.workers[1].onmessage({data: {id: t.workers[1].sent[0].id, ok: true, tokens: []}});
+  assert.equal(t.replies[1].ok, true);
+  assert.equal(t.timers.size, 1, 'only the third still has a time limit');
+});
+
+test('readings: the worker crashing still fails every waiting request', () => {
+  const t = offscreen();
+  t.ask('一'); t.ask('二');
+  t.workers[0].onerror();
+  assert.equal(t.replies[0].ok, false);
+  assert.equal(t.replies[1].ok, false);
+  assert.equal(t.timers.size, 0);
+});
+
+test('背景の設定を初期値に戻す also brings ジャケット背景 back to 動く', () => {
+  const src = read('music-glass-popup-details.js');
+  const defaults = Function(`${src.match(/const defaults = (\{[^}]*\});/)[0]} return defaults;`)();
+  assert.equal(defaults.musicGlassArtwork, true);
+  assert.equal(defaults.appleAmbientEnabled, true);
+});
+
+test('settings search: clicking a category does not first switch back to the old one', () => {
+  const src = read('settings-search.js');
+  assert.match(src, /function clear\(restore = true\)/);
+  assert.match(src, /if \(restore\) \(links\.find/);
+  assert.match(src, /const plain = event\.button === 0 && !event\.ctrlKey && !event\.metaKey && !event\.shiftKey && !event\.altKey;/);
+  assert.match(src, /clear\(!\(plain && event\.target\?\.closest\?\.\('a\[href\^="#settings-"\]'\)\)\)/, 'a ctrl/⌘ click goes back to the chosen category');
+});
+
+test('no duplicated aria attributes left', () => {
+  const shell = read('apple-shell.js');
+  assert.doesNotMatch(shell, /(setAttribute\('aria-label', [^\n]*\);)\n\s*\1/);
+  const content = read('content.js');
+  assert.doesNotMatch(content, /(setAttribute\('aria-label', label\);)\n\s*\1/);
+  assert.doesNotMatch(content, /'外部歌詞を表示・検索'/);
+});
+
+test('every round × is a drawn icon, centred with no padding', () => {
+  const src = name => fs.readFileSync(new URL(`../src/content/${name}`, import.meta.url), 'utf8');
+  assert.match(src('lyrics-panel.js'), /paneX\.innerHTML = '<svg viewBox="0 0 12 12"/);
+  assert.doesNotMatch(src('lyrics-panel.js'), /paneX\.textContent = "×"/);
+  assert.match(src('timing-offset.js'), /class="ytmls-track-offset-close" aria-label="閉じる"><svg/);
+  assert.match(read('update-notice.js'), /aria-label="このバージョンの通知を閉じる"><svg/);
+  assert.match(read('style.css'), /\.ytmls-pane-x, \.ytmls-track-offset-close, #ytmls-update-notice \.ytmls-update-close, #ytmls-settings-overlay \.ytmls-settings-close\) \{\n\s*display: grid !important; place-items: center !important; padding: 0 !important;/);
+});
+
+function springs({reduced = false, width = 34, motionOff = false} = {}) {
+  const listeners = {};
+  const animations = [];
+  const button = {
+    nodeType: 1, offsetWidth: width, disabled: false, isConnected: true, hovered: false, scale: 'none',
+    getAttribute: () => null, contains(node) { return node === this; }, closest(sel) { return sel === 'button, summary' ? this : null; },
+    matches(sel) { return sel === ':hover' ? this.hovered : sel === ':focus-visible' ? !!this.focused : sel.includes('.ytmls-am-btn'); },
+    visible: true, getClientRects() { return this.visible ? [1] : []; },
+    animate(frames, options) { const a = {frames, options, cancelled: false, cancel() { this.cancelled = true; }}; animations.push(a); button.scale = frames.at(-1).scale; return a; },
+  };
+  const context = {
+    document: {addEventListener: (type, fn) => { listeners[type] = fn; }, documentElement: {classList: {contains: name => name === 'ytmls-extra-motion-disabled' && motionOff}}},
+    addEventListener() {},
+    matchMedia: () => ({matches: reduced}),
+    getComputedStyle: el => ({scale: el.scale}),
+    requestAnimationFrame: fn => fn(),
+    globalThis: {},
+  };
+  context.globalThis = context;
+  vm.runInNewContext(read('button-springs.js'), context);
+  const fire = (type, extra = {}) => listeners[type]?.({target: button, relatedTarget: null, pointerType: 'mouse', button: 0, pointerId: 1, ...extra});
+  return {button, animations, fire};
+}
+
+test('button springs: hover wobbles width and height out of step and settles at a small swell', () => {
+  const t = springs();
+  t.fire('pointerover'); t.button.hovered = true;
+  const hover = t.animations.at(-1);
+  const pairs = hover.frames.map(f => f.scale.split(' ').map(Number));
+  assert.deepEqual(pairs.at(-1), [1.06, 1.06], 'ends 6% larger on a 34px button');
+  assert.ok(pairs.some(([x, y]) => Math.abs(x - y) > .01), 'the two axes are on different springs');
+  assert.ok(Math.max(...pairs.map(p => p[1])) > 1.06, 'it overshoots and comes back (a spring, not an ease)');
+  assert.equal(hover.options.fill, 'forwards');
+});
+
+test('button springs: press goes in fast, letting go springs back; leaving returns to rest and clears', () => {
+  const t = springs();
+  t.fire('pointerover'); t.button.hovered = true;
+  t.fire('pointerdown');
+  const press = t.animations.at(-1);
+  assert.equal(press.options.duration, 90);
+  assert.equal(press.frames.at(-1).scale, '0.86 0.86');
+  t.fire('pointerup');
+  assert.equal(t.animations.at(-1).frames.at(-1).scale, '1.0600 1.0600', 'still under the pointer: back to the hover swell');
+  t.button.hovered = false; t.fire('pointerout');
+  const rest = t.animations.at(-1);
+  assert.equal(rest.frames.at(-1).scale, '1.0000 1.0000');
+  rest.onfinish(); assert.equal(rest.cancelled, true, 'nothing left on the button at rest');
+});
+
+test('button springs: wide buttons move a few pixels, and nothing moves with reduced motion', () => {
+  const wide = springs({width: 160});
+  wide.fire('pointerover');
+  assert.equal(wide.animations.at(-1).frames.at(-1).scale, '1.0250 1.0250');
+  const still = springs({reduced: true});
+  still.fire('pointerover'); still.fire('pointerdown');
+  assert.equal(still.animations.length, 0);
+});
+
+test('readings: a timeout while the dictionary is still loading fails every waiting request at once', () => {
+  const t = offscreen();
+  t.ask('一'); t.ask('二'); t.ask('三');
+  t.fire([...t.timers.keys()][0]);
+  assert.deepEqual(t.replies.map(r => r?.ok), [false, false, false]);
+  assert.equal(t.workers.length, 1, 'no restart that would load the dictionary again');
+  assert.equal(t.timers.size, 0);
+});
+
+test('button springs: the extension motion switch stops them; touch, pen and disabled buttons settle back', () => {
+  const off = springs({motionOff: true});
+  off.fire('pointerover'); off.fire('pointerdown');
+  assert.equal(off.animations.length, 0, '見た目と動き: motion off');
+  const touch = springs();
+  touch.button.hovered = true; // Chrome keeps :hover on a tapped element
+  touch.fire('pointerdown', {pointerType: 'touch'}); touch.fire('pointerup', {pointerType: 'touch'});
+  assert.equal(touch.animations.at(-1).frames.at(-1).scale, '1.0000 1.0000', 'a tap ends at rest, not swollen');
+  const dis = springs();
+  dis.fire('pointerover'); dis.button.hovered = true; dis.fire('pointerdown');
+  dis.button.disabled = true; dis.fire('pointerup');
+  assert.equal(dis.animations.at(-1).frames.at(-1).scale, '1.0000 1.0000', 'disabled by its own click: back to rest');
+  const away = springs();
+  away.fire('pointerover'); away.button.disabled = true; away.fire('pointerout');
+  assert.equal(away.animations.at(-1).frames.at(-1).scale, '1.0000 1.0000', 'turned disabled under the pointer: leaving still settles');
+});
+
+function lensPage({stored = {}, reducedMotion = false} = {}) {
+  const listeners = {}, changed = [];
+  const classes = new Set();
+  const toggle = {checked: false, disabled: true, listeners: {}, addEventListener(t, fn) { this.listeners[t] = fn; }};
+  const timers = [];
+  const context = {
+    document: {
+      documentElement: {classList: {toggle: (k, v) => { v ? classes.add(k) : classes.delete(k); }, contains: k => classes.has(k)}},
+      addEventListener: (t, fn) => { const prev = listeners[t]; listeners[t] = prev ? e => { prev(e); fn(e); } : fn; },
+      getElementById: id => id === 'switchLensToggle' ? toggle : null,
+    },
+    matchMedia: () => ({matches: reducedMotion, addEventListener() {}}),
+    setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {},
+    chrome: {storage: {local: {get: (d, cb) => cb({...d, ...stored}), set: v => changed.push(v)}, onChanged: {addListener: fn => { context.onChanged = fn; }}}},
+    globalThis: {},
+  };
+  context.globalThis = context;
+  vm.runInNewContext(read('switch-lens.js'), context);
+  const box = {list: new Set(), classList: {add(k) { box.list.add(k); }, remove(k) { box.list.delete(k); }}};
+  const input = {matches: sel => sel.includes('.switch input'), closest: () => box};
+  return {classes, toggle, changed, box, timers, flip: () => listeners.change({target: input}), context, listeners};
+}
+
+test('switch lens: on by default, a flip gives the switch the lens class for a moment', () => {
+  const t = lensPage();
+  assert.equal(t.classes.has('ytmls-switch-lens'), true);
+  assert.equal(t.toggle.checked, true); assert.equal(t.toggle.disabled, false);
+  t.flip(); assert.equal(t.box.list.has('is-lens'), true);
+  t.timers.at(-1)(); assert.equal(t.box.list.has('is-lens'), false, 'gone after 200 ms');
+});
+
+test('switch lens: off in the settings, with アニメーション off or reduced motion, the switches stay as before', () => {
+  for (const options of [{stored: {ytmlsSwitchLens: false}}, {stored: {ytmlsExtraMotionEnabled: false}}, {reducedMotion: true}]) {
+    const t = lensPage(options);
+    assert.equal(t.classes.has('ytmls-switch-lens'), false);
+    t.flip(); assert.equal(t.box.list.has('is-lens'), false);
+  }
+  const t = lensPage();
+  t.toggle.listeners.change({target: {checked: false}});
+  assert.equal(JSON.stringify(t.changed.at(-1)), '{"ytmlsSwitchLens":false}', 'the setting saves');
+  t.context.onChanged({ytmlsSwitchLens: {newValue: false}}, 'local');
+  assert.equal(t.classes.has('ytmls-switch-lens'), false, 'turning it off takes effect at once');
+});
+
+test('switch lens: styles only under html.ytmls-switch-lens, loaded in the settings and on YouTube Music', () => {
+  // The swell sits in transform after the knob's own move, so the lens stays on its track.
+  assert.match(read('pages-glass.css'), /\.switch\.is-lens input:checked \+ \.slider::before \{ transform: translateX\(18px\) scale\(1\.3, 1\.4\) !important; \}/);
+  assert.match(read('liquid-glass.css'), /\.ytmls-menu-switch-row\.is-lens\[aria-checked="true"\] > \.ytmls-menu-switch::after \{ transform: translateX\(11px\) scale\(1\.3, 1\.4\); \}/);
+  assert.doesNotMatch(read('pages-glass.css'), /scale: 1\.5 1\.3/);
+  assert.match(read('popup.html'), /id="switchLensToggle"/);
+  assert.match(read('popup.html'), /<script src="switch-lens\.js"><\/script>/);
+  assert.ok(JSON.parse(read('manifest.json')).content_scripts.some(c => c.js?.includes('switch-lens.js')));
+});
+
+test('slider lens: settings, timing and volume knobs are a wide lens only while held, stretched by speed', () => {
+  const stretch = /scale\(calc\(2(\.1)? \* \(1 \+ var\(--ytmls-lens-stretch, 0\)\)\), calc\((1\.75|2\.1) \* \(1 - var\(--ytmls-lens-stretch, 0\) \* \.45\)\)\)/;
+  assert.match(read('pages-glass.css'), /html\.ytmls-switch-lens input\[type=range\]:not\(:disabled\):is\(:active, \.is-lens\)::-webkit-slider-thumb \{\n\s*transform: scale\(calc\(2 \*/);
+  assert.match(read('liquid-glass.css'), /\.ytmls-track-offset-range:not\(:disabled\):is\(:active, \.is-lens\)::-webkit-slider-thumb \{\n\s*transform: scale\(calc\(2 \*/);
+  assert.match(read('apple-shell.css'), /\.ytmls-am-volume-slider:is\(\.is-dragging, \.is-lens\) \.ytmls-am-volume-knob \{[^}]*width: 16px;[^}]*transform: scale\(calc\(2\.1 \*/);
+  for (const name of ['pages-glass.css', 'liquid-glass.css', 'apple-shell.css']) assert.match(read(name), stretch, name);
+  assert.match(read('popup.html'), /スイッチとスライダーのガラスの動き/);
+});
+
+test('slider lens: dragging fast stretches the lens, stopping or letting go fills it out again', () => {
+  const t = lensPage();
+  const props = new Map();
+  const cls = new Set();
+  const slider = {style: {setProperty: (k, v) => props.set(k, v), removeProperty: k => props.delete(k)}, disabled: false, querySelector: () => null,
+    classList: {add: k => cls.add(k), remove: k => cls.delete(k), contains: k => cls.has(k)}, matches: sel => sel.includes('input[type="range"]')};
+  const target = {closest: sel => sel.includes('input[type="range"]') ? slider : null};
+  t.listeners.pointerdown({button: 0, target, clientX: 100, timeStamp: 0});
+  t.listeners.pointermove({clientX: 140, timeStamp: 16});
+  t.listeners.pointermove({clientX: 180, timeStamp: 32});
+  const fast = Number(props.get('--ytmls-lens-stretch'));
+  assert.ok(fast > .2 && fast <= .35, `fast drag stretches (${fast})`);
+  t.listeners.pointermove({clientX: 181, timeStamp: 48});
+  assert.ok(Number(props.get('--ytmls-lens-stretch')) < fast, 'slowing down eases it');
+  t.timers.at(-1)();
+  assert.equal(props.get('--ytmls-lens-stretch'), '0.000', 'stopped: back to the round lens');
+  t.listeners.pointerup();
+  assert.equal(props.has('--ytmls-lens-stretch'), false, 'let go: nothing left on the slider');
+  const off = lensPage({stored: {ytmlsSwitchLens: false}});
+  off.listeners.pointerdown({button: 0, target, clientX: 0, timeStamp: 0});
+  off.listeners.pointermove({clientX: 80, timeStamp: 16});
+  assert.equal(props.has('--ytmls-lens-stretch'), false, 'setting off: no stretch');
+});
+
+test('button springs: two fingers, keyboard presses, focus, and a button its own click hides', () => {
+  const two = springs();
+  const other = Object.assign(Object.create(Object.getPrototypeOf(two.button)), two.button, {scale: 'none'});
+  // finger 1 on the button, finger 2 taps another; finger 1 lifting releases its own button
+  two.fire('pointerdown', {pointerType: 'touch', pointerId: 1});
+  two.fire('pointerdown', {pointerType: 'touch', pointerId: 2, target: other});
+  two.fire('pointerup', {pointerType: 'touch', pointerId: 2, target: other});
+  two.fire('pointerup', {pointerType: 'touch', pointerId: 1});
+  assert.equal(two.button.scale, '1.0000 1.0000', 'the first button is released too');
+  const key = springs();
+  key.fire('keydown', {key: ' '});
+  assert.equal(key.animations.at(-1).frames.at(-1).scale, '0.86 0.86', 'Space presses it in');
+  key.fire('keyup', {key: ' '});
+  assert.equal(key.animations.at(-1).frames.at(-1).scale, '1.0000 1.0000');
+  const focus = springs();
+  focus.button.focused = true;
+  focus.fire('pointerover'); focus.fire('pointerout');
+  assert.equal(focus.animations.at(-1).frames.at(-1).scale, '1.0600 1.0600', 'keyboard focus keeps the swell');
+  const hide = springs();
+  hide.fire('pointerover'); hide.button.hovered = true; hide.fire('pointerdown');
+  hide.button.visible = false; hide.fire('pointerup');
+  assert.equal(hide.animations.at(-1).cancelled, true, 'hidden by its own click: nothing left on it');
+});
+
+test('readings: only the request the worker is on is timed, not the ones still waiting their turn', () => {
+  const t = offscreen();
+  t.ask('〇'); t.workers[0].onmessage({data: {id: t.workers[0].sent[0].id, ok: true}});
+  t.replies.length = 0;
+  for (const text of ['一', '二', '三']) t.ask(text);
+  assert.equal(t.timers.size, 1, 'one timer, for the head of the queue');
+  // The first two are answered slowly but in time; the third has its own full limit from then on.
+  t.workers[0].onmessage({data: {id: t.workers[0].sent[1].id, ok: true}});
+  t.workers[0].onmessage({data: {id: t.workers[0].sent[2].id, ok: true}});
+  assert.equal(t.timers.size, 1);
+  assert.equal(t.replies[2], null, 'the third is still waiting, not failed');
+  assert.equal(t.workers.length, 1, 'no restart');
+});
+
+test('readings page: an open one is found with getContexts (or uncontrolled clients) and never asked for twice', async () => {
+  const run = async ({contexts = null, clientsList = [], createError = null, sendFailures = 0}) => {
+    let created = 0, matchArgs = null, handler, sends = 0;
+    const chrome = {runtime: {id: 'self', getURL: p => 'chrome-extension://self/' + p, onMessage: {addListener: f => { handler = f; }}, sendMessage: async () => { sends++; if (sendFailures-- > 0) throw new Error('Could not establish connection. Receiving end does not exist.'); return {ok: true}; }},
+      offscreen: {createDocument: async () => { created++; if (createError) { contexts = [{}]; throw new Error(createError); } }}};
+    if (contexts) chrome.runtime.getContexts = async () => contexts;
+    const c = vm.createContext({setTimeout: fn => setTimeout(fn, 0), chrome, clients: {matchAll: async args => { matchArgs = args; return clientsList; }}, fetch: async () => ({ok: true, json: async () => ({})})});
+    vm.runInContext(read('readings-service.js'), c);
+    const answer = await new Promise(r => handler({type: 'YTMLS_JAPANESE_TOKENS', text: 'あ'}, {id: 'self'}, r));
+    return {created, matchArgs, answer, sends};
+  };
+  assert.equal((await run({contexts: [{}]})).created, 0, 'getContexts sees the open page');
+  assert.equal((await run({contexts: []})).created, 1);
+  const old = await run({clientsList: [{url: 'chrome-extension://self/readings-offscreen.html'}]});
+  assert.equal(old.created, 0); assert.equal(old.matchArgs.includeUncontrolled, true);
+  const raced = await run({contexts: [], createError: 'Only a single offscreen document may be created.'});
+  assert.equal(raced.answer.ok, true, 'opened meanwhile: carries on');
+  const slow = await run({contexts: [{}], sendFailures: 2});
+  assert.equal(slow.answer.ok, true, 'a page not listening yet is asked again');
+  assert.equal(slow.sends, 3);
+});
+
+test('one page observer each: the layout watcher marks the motion and fits the page; empty-width marks only on the attributes it reads', () => {
+  const shell = read('apple-shell.js');
+  assert.doesNotMatch(shell, /function observePageOpen/);
+  assert.match(shell, /if \(records\.some\(record => record\.attributeName === 'player-page-open'\)\) markPageMoving\(\);\n\s*fitPlayerPage\(\);/);
+  const ew = read('empty-width.js');
+  assert.equal((ew.match(/new MutationObserver\(/g) || []).length, 2, 'the panel observer and one page observer');
+  assert.doesNotMatch(ew, /new MutationObserver\(syncPageMarks\)/);
+  const manifest = JSON.parse(read('manifest.json'));
+  const css = manifest.content_scripts.flatMap(c => c.css || []);
+  for (const gone of ['empty-title-size.css', 'external-close.css', 'tab-focus.css', 'lyrics-panel-lift.css']) assert.ok(!css.includes(gone), gone);
+  assert.match(read('lyrics-position.css'), /\(was tab-focus\.css\)/);
+});
+
+test('button group: pointing at any button of the top-bar capsule swells the whole capsule a little', () => {
+  const src = read('button-springs.js');
+  assert.match(src, /const GROUPS = 'html\.ytmls-am \.ytmls-am-controls';/);
+  assert.match(src, /springTo\(body, 1 \+ Math\.min\(\.03, 3 \/ \(body\.offsetWidth \|\| 100\)\), ACROSS, DOWN\)/);
+  assert.match(src, /if \(!body \|\| body\.contains\(event\.relatedTarget\)\) return;\n\s*if \(still\(\)\) rest\(body\); else springTo\(body, 1, PRESS\);/, 'settles only when the pointer leaves the capsule');
+});
+
+test('settings search: a clear drop buds off when typing, melts back when emptied, and clears the search', () => {
+  const src = read('settings-search.js');
+  assert.match(src, /clearButton\.className = 'search-clear';/);
+  assert.match(src, /input\.addEventListener\('input', \(\) => \{ run\(\); syncClear\(\); \}\);/);
+  assert.match(src, /clearButton\.addEventListener\('click', \(\) => \{ input\.value = ''; clear\(\); syncClear\(\); input\.focus\(\); \}\);/);
+  assert.match(src, /prefers-reduced-motion: reduce/);
+  const css = read('popup-macos.css');
+  assert.match(css, /\.sidebar-search input::-webkit-search-cancel-button \{ -webkit-appearance: none; appearance: none; display: none; \}/);
+  assert.match(css, /\.sidebar-search \.search-clear\[hidden\] \{ display: none; \}/);
+});
+
+test('review fixes: visible clear ×, live motion switch, lens setting save failure, ready only on a real answer', () => {
+  assert.match(read('popup-macos.css'), /\.search-clear \{[^}]*background: var\(--mac-sub\); color: var\(--mac-window\);/);
+  assert.match(read('settings-search.js'), /chrome\.storage\.onChanged\.addListener\(\(changes, area\) => \{ if \(area === 'local' && changes\.ytmlsExtraMotionEnabled\)/);
+  assert.match(read('switch-lens.js'), /chrome\.storage\.local\.set\(\{ytmlsSwitchLens: value\}, \(\) => \{ if \(chrome\.runtime\.lastError\) failed\(\); \}\);/);
+  assert.match(read('readings-offscreen.js'), /if \(event\.data\?\.ok !== false\) readingWorkerReady = true;/);
+});
+
+test('readings: a failed dictionary load does not count as ready, so a later timeout still fails everything together', () => {
+  const t = offscreen();
+  t.ask('〇'); t.workers[0].onmessage({data: {id: t.workers[0].sent[0].id, ok: false, error: 'dictionary'}});
+  t.replies.length = 0;
+  t.ask('一'); t.ask('二');
+  t.fire([...t.timers.keys()][0]);
+  assert.deepEqual(t.replies.map(r => r?.ok), [false, false]);
+  assert.equal(t.workers.length, 1, 'not restarted into another load');
+});
+
+test('switch lens: glass from the press, held while pressed, and for 450 ms after the flip or let-go', () => {
+  const t = lensPage();
+  const el = {list: new Set(), disabled: false, classList: {add(k) { el.list.add(k); }, remove(k) { el.list.delete(k); }, contains: k => el.list.has(k)}, matches: () => false, querySelector: () => null};
+  const target = {closest: sel => sel.includes('.switch') ? el : null};
+  const before = t.timers.length;
+  t.listeners.pointerdown({button: 0, target});
+  assert.equal(el.list.has('is-lens'), true, 'glass as soon as it is pressed');
+  assert.equal(t.timers.length, before, 'no time limit while held');
+  t.listeners.pointerup({});
+  assert.equal(el.list.has('is-lens'), true, 'still glass right after the let-go');
+  t.timers.at(-1)();
+  assert.equal(el.list.has('is-lens'), false, 'then it settles');
+  assert.match(read('switch-lens.js'), /const LENS_MS = 450, SLIDER_LENS_MS = 300;/);
+});
+
+test('switch drag: the track colour follows the side the knob would land on, also for an on switch slid to off', () => {
+  const css = read('pages-glass.css');
+  assert.match(css, /\.switch\.is-drag-on:not\(#_\) \.slider \{ background: #34c759 !important; \}/);
+  assert.match(css, /\.switch\.is-drag-off:not\(#_\) \.slider \{ background: rgb\(120 120 128 \/ \.32\) !important; \}/);
+  assert.doesNotMatch(css, /^\.switch\.is-drag-off \.slider \{/m, 'the weaker old rule is gone');
+});
+
+test('switch hold: the glass capsule and its wobble only with the glass setting on; off, the plain knob slides', () => {
+  const css = read('pages-glass.css');
+  assert.match(css, /html\.ytmls-switch-lens \.switch\.is-lifted:not\(#_\) \.slider::before \{\n\s*width: 50px/);
+  assert.match(css, /html\.ytmls-switch-lens \.switch\.is-landing:not\(#_\) \.slider::before \{/);
+  assert.match(css, /^\.switch\.is-lifted:not\(#_\) \.slider::before \{ width: 38px !important; transition: translate 0s/m, 'off: the plain knob, following at once');
+  const menu = read('liquid-glass.css');
+  assert.match(menu, /html\.ytmls-switch-lens #ytmls-more \.ytmls-menu-switch-row\.is-lifted:not\(#_\) > \.ytmls-menu-switch::after \{\n\s*width: 34px/);
+  assert.match(menu, /^#ytmls-more \.ytmls-menu-switch-row\.is-lifted:not\(#_\) > \.ytmls-menu-switch::after \{ width: 25px;/m);
+});
+
+test('scroll edge and adaptive contrast: a deeper shade under the top bar once scrolled, a darker capsule tint over a bright background', () => {
+  const js = read('apple-shell.js'), css = read('apple-shell.css');
+  assert.match(js, /if \(edgeQueued \|\| !target \|\| \(target !== document\.scrollingElement && target\.id !== 'content'\)\) return;/, 'only the page scroll, once a frame');
+  assert.match(css, /html\.ytmls-am\.ytmls-am-scrolled:not\(\.ytmls-am-page-open\) \.ytmls-am-toolbar::after \{ opacity: 1; \}/);
+  assert.doesNotMatch(css.slice(css.indexOf('/* Scroll edge'), css.indexOf('/* Adaptive contrast')), /backdrop-filter/, 'no blur behind scrolling rows');
+  assert.match(js, /const bright = root\.classList\.contains\('ytmls-am-bright-backdrop'\) \? light > \.3 : light > \.36;/, 'on and off levels apart (no flicker)');
+  assert.match(js, /luma \+= \(\.2126 \* data\[i\] \+ \.7152 \* data\[i \+ 1\] \+ \.0722 \* data\[i \+ 2\]\) \/ 255;/);
+  assert.match(css, /html\.ytmls-am\.ytmls-am-bright-backdrop :is\(\.ytmls-am-capsule, \.ytmls-am-menu, \.ytmls-am-account\) \{ background: rgb\(0 0 0 \/ \.2\); \}/);
+});
+
+test('review fixes: the bright tint clears when the background is unknown or gone, scroll edge set from the page after navigating', () => {
+  const js = read('apple-shell.js');
+  assert.match(js, /if \(typeof light !== 'number'\) \{ root\.classList\.remove\('ytmls-am-bright-backdrop'\); return; \}/);
+  assert.match(js, /\.at\(-1\) === layer\) markBrightBackdrop\(tone\.light\);/, 'only the newest background decides');
+  assert.match(js, /const scrolled = Math\.max\(page\?\.scrollTop \|\| 0, content\?\.scrollTop \|\| 0\) > 8;/);
+  assert.doesNotMatch(read('lyrics-motion.css'), /see external-close\.css/);
+  assert.match(read('switch-drag.js'), /addEventListener\('pointerup', event => \{ if \(press && event\.pointerId === press\.id\) end\(true\); \}, true\);/);
+});
+
+test('account menu: under our account button, right edges lined up, in clear dark glass', () => {
+  const js = read('apple-shell.js'), css = read('apple-shell.css');
+  assert.match(js, /button\('account', 'アカウント', 'account', \(\) => \{\n\s*placeAccountMenu\(\);/);
+  assert.match(js, /root\.style\.setProperty\('--ytmls-am-account-right', `\$\{Math\.max\(8, Math\.round\(innerWidth - box\.right\)\)\}px`\);/);
+  assert.match(css, /tp-yt-iron-dropdown:has\(ytmusic-multi-page-menu-renderer\) \{\n\s*left: auto !important; right: var\(--ytmls-am-account-right, 12px\) !important; top: var\(--ytmls-am-account-top, 64px\) !important;/);
+  assert.match(css, /html\.ytmls-am ytmusic-multi-page-menu-renderer \{[^}]*backdrop-filter: blur\(30px\) saturate\(170%\);/);
+});
+
+test('account menu: no scroll bars, nothing sideways, still scrolls in a short window', () => {
+  const css = read('apple-shell.css');
+  assert.match(css, /html\.ytmls-am ytmusic-multi-page-menu-renderer, html\.ytmls-am ytmusic-multi-page-menu-renderer \* \{\n\s*scrollbar-width: none !important; overflow-x: hidden !important;/);
+  assert.match(css, /width: auto !important; min-width: 280px;/, 'its width follows the contents');
+  assert.match(css, /tp-yt-iron-dropdown:has\(ytmusic-multi-page-menu-renderer\) ytmusic-multi-page-menu-renderer \{ max-height: calc\(100vh - var\(--ytmls-am-account-top, 64px\) - 12px\) !important; \}/);
+});
+
+test('account menu: the wrappers around it draw nothing and do not scroll; one highlight per row', () => {
+  const css = read('apple-shell.css');
+  assert.match(css, /tp-yt-iron-dropdown:has\(ytmusic-multi-page-menu-renderer\) > \* > \* > :not\(ytmusic-multi-page-menu-renderer\) \{\n\s*background: transparent !important;[^}]*overflow: visible !important; scrollbar-width: none !important;/);
+  assert.doesNotMatch(css, /tp-yt-iron-dropdown:has\(ytmusic-multi-page-menu-renderer\) \*/, 'child steps only, no descendant rule across the page');
+  assert.match(css, /:hover tp-yt-paper-item \{ background: rgb\(255 255 255 \/ \.1\) !important; \}/);
+  assert.match(css, /ytmusic-toggle-menu-service-item-renderer\) :is\(a, #endpoint\) \{\n\s*padding: 0 !important; background: transparent !important;/);
+});
+
+test('account menu: closing shrinks it back toward the button over 200 ms instead of vanishing', () => {
+  const js = read('apple-shell.js');
+  assert.match(js, /const ACCOUNT_CLOSE_MS = 200;/);
+  assert.match(js, /dropdown\.style\.setProperty\('display', 'block', 'important'\);\n\s*dropdown\.style\.pointerEvents = 'none';/, 'kept showing, not clickable, while it closes');
+  assert.match(js, /\{opacity: 0, transform: 'scale\(\.9\) translateY\(-6px\)'\}/);
+  assert.match(js, /else if \(!held\(\)\) \{ finish\(\); open = true; \}/, 'opened again meanwhile (its own display over ours): the closing stops');
+  assert.match(js, /if \(hidden\) dropdown\.style\.setProperty\('display', 'block', 'important'\);/, 'hidden again meanwhile: still held for the closing');
+  assert.match(js, /const still = root\.classList\.contains\('ytmls-extra-motion-disabled'\) \|\| matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches;/);
+});

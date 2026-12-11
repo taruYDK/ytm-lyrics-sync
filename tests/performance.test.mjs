@@ -208,7 +208,7 @@ test('a seeked event during the track-start guard does not jump to the previous 
 });
 
 test('no html:has() rules: the page marks come from empty-width.js', () => {
- for (const name of ['external-close.css', 'lyrics-motion.css', 'apple-shell.css', 'liquid-glass.css', 'music-glass.css', 'style.css']) {
+ for (const name of ['lyrics-position.css', 'lyrics-motion.css', 'apple-shell.css', 'liquid-glass.css', 'music-glass.css', 'style.css']) {
   const css = read(name).replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(css, /(^|[\s,}])(html|:root|body)(\.[\w-]+|\[[^\]]*\]|:not\([^()]*\))*:has\(/m, `${name}: html:has() makes Chrome recheck the whole page on most changes`);
  }

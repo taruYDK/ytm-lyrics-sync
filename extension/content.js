@@ -28,46 +28,6 @@ function editableLineText(line) {
   return String((line && line.text) || "");
 }
 
-function formatLrcTimestamp(seconds) {
-  const centiseconds = Math.max(0, Math.round((Number(seconds) || 0) * 100));
-  const minutes = Math.floor(centiseconds / 6000);
-  const remainder = centiseconds - minutes * 6000;
-  const wholeSeconds = Math.floor(remainder / 100);
-  const fraction = remainder % 100;
-  return `[${String(minutes).padStart(2, "0")}:${String(wholeSeconds).padStart(2, "0")}.${String(fraction).padStart(2, "0")}]`;
-}
-
-function exportedPlaybackTime(lyricTime, points, duration) {
-  if (!(duration > 0)) return Math.max(0, lyricTime - (points[0]?.offsetMs || 0) / 1000);
-  const nodes = points.map(point => ({ t: point.position * duration, o: point.offsetMs / 1000 }));
-  if (!nodes.length) return lyricTime;
-  if (nodes[0].t > 0) nodes.unshift({ t: 0, o: nodes[0].o });
-  const last = nodes[nodes.length - 1];
-  nodes.push({ t: Math.max(duration, last.t, lyricTime + Math.abs(last.o)) + 1, o: last.o });
-  if (nodes[0].t + nodes[0].o >= lyricTime) return 0;
-  for (let i = 1; i < nodes.length; i++) {
-    const a = nodes[i - 1], b = nodes[i];
-    const ga = a.t + a.o, gb = b.t + b.o;
-    if (ga <= lyricTime && gb >= lyricTime && gb > ga) {
-      return Math.max(0, a.t + (lyricTime - ga) * (b.t - a.t) / (gb - ga));
-    }
-  }
-  return Math.max(0, lyricTime - last.o);
-}
-
-function buildExportLrc(lines, info, points, duration, applyOffsets) {
-  const clean = text => String(text || "").replace(/[\r\n\[\]]/g, " ").trim();
-  const rows = lines.filter(line => line && line.time != null &&
-    (typeof line.time === "number" || (typeof line.time === "string" && line.time.trim() !== "")) &&
-    Number.isFinite(Number(line.time)))
-    .map(line => ({ time: applyOffsets ? exportedPlaybackTime(Number(line.time), points, duration) : Math.max(0, Number(line.time)),
-      text: editableLineText(line).replace(/[\r\n]+/g, " ").trim() }))
-    .filter(line => line.text).sort((a, b) => a.time - b.time);
-  if (!rows.length) throw new Error("書き出せる同期歌詞がありません。");
-  return [`[ti:${clean(info.title)}]`, `[ar:${clean(info.artist)}]`, "[offset:0]", "",
-    ...rows.map(line => formatLrcTimestamp(line.time) + line.text)].join("\r\n") + "\r\n";
-}
-
 // Core: readings.mjs
 function toReadingHiragana(text) {
   return String(text || '').replace(/[ァ-ヶ]/g, char=>String.fromCharCode(char.charCodeAt(0)-0x60));
@@ -1611,7 +1571,6 @@ function perfProbeFramesText() {
       externalLyricsButton = document.createElement('button');
       externalLyricsButton.id = 'ytmls-external-tab';
       externalLyricsButton.textContent = '歌詞';
-      externalLyricsButton.setAttribute('aria-description', '外部歌詞を表示・検索');
       externalLyricsButton.setAttribute('aria-description', '歌詞（外部歌詞を検索）');
       externalLyricsButton.addEventListener('click', openExternalLyrics);
       document.body.append(externalLyricsButton);
@@ -2862,7 +2821,8 @@ addEventListener('message', (event) => {
     paneX.type = "button";
     paneX.className = "ytmls-pane-x";
     paneX.setAttribute("aria-label", "閉じる");
-    paneX.textContent = "×";
+    // Drawn, not the × character (it sat off centre in the circle; its glyph box differs by font).
+    paneX.innerHTML = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
     paneX.addEventListener("click", () => closeLyricsToolsPane());
     if (typeof MutationObserver === "function") {
       new MutationObserver(() => {
@@ -3832,7 +3792,7 @@ addEventListener('message', (event) => {
           <div class="ytmls-track-offset-heading">歌詞のタイミング</div>
           <div class="ytmls-track-offset-track">現在の曲</div>
         </div>
-        <button type="button" class="ytmls-track-offset-close" aria-label="閉じる">×</button>
+        <button type="button" class="ytmls-track-offset-close" aria-label="閉じる"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></button>
       </div>
       <div class="ytmls-track-offset-help">この曲だけに自動で保存されます。</div>
       <div class="ytmls-track-offset-points"></div>
@@ -8815,7 +8775,6 @@ function buildFullscreenNowPlaying(box) {
   button.type = 'button';
   button.className = `ytmls-full-transport-${name}`;
   button.setAttribute('aria-label', label);
-  button.setAttribute('aria-label', label);
   button.innerHTML = fullscreenNowIcon(name);
   button.addEventListener('click', fn);
   transport.append(button);
@@ -9504,6 +9463,8 @@ function ensureYtmAvToggleGlass() {
 // lyrics tool pane. Without motion (animations off, reduced motion) they open as before.
 const GLASS_MORPH_OPEN_MS = 460;
 const GLASS_MORPH_CLOSE_MS = 300;
+// How soft the contents are as they come in (and go): px of blur at the start of the fade.
+const GLASS_MORPH_CONTENT_BLUR = 8;
 // Room around the surface so the clip never cuts off its shadow.
 const GLASS_MORPH_SHADOW_ROOM = 48;
 let glassMorphSpringEasing = null;
@@ -9586,10 +9547,17 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
   duration: closing ? GLASS_MORPH_CLOSE_MS : GLASS_MORPH_OPEN_MS,
   easing: closing ? 'cubic-bezier(.25, .8, .25, 1)' : glassMorphEasing(),
  });
- // Contents fade in once the glass has room, and out first when it shrinks back.
+ // Contents come in out of a blur once the glass has room (like Liquid Glass's menus), and blur
+ // away first when it shrinks back. The blur lasts only these few hundred milliseconds.
  const fades = [];
+ const clear = 'blur(0px)', soft = `blur(${GLASS_MORPH_CONTENT_BLUR}px)`;
  for (const child of el.children) {
-  fades.push(child.animate(closing ? [{opacity: 1}, {opacity: 0}] : [{opacity: 0}, {opacity: 0, offset: .25}, {opacity: 1}], {
+  // A child with its own filter keeps it (the animated one would replace it): it only fades.
+  const blur = typeof getComputedStyle !== 'function' || getComputedStyle(child).filter === 'none' || !getComputedStyle(child).filter;
+  const at = filter => blur ? {filter} : {};
+  fades.push(child.animate(closing
+   ? [{opacity: 1, ...at(clear)}, {opacity: 0, ...at(soft)}]
+   : [{opacity: 0, ...at(soft)}, {opacity: 0, ...at(soft), offset: .25}, {opacity: 1, ...at(clear)}], {
    duration: closing ? GLASS_MORPH_CLOSE_MS * .4 : GLASS_MORPH_OPEN_MS * .7, easing: 'ease-out', fill: closing ? 'forwards' : 'none',
   }));
  }
