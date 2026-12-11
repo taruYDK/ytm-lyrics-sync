@@ -1439,18 +1439,29 @@ html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) {
   left: auto !important; right: var(--ytmls-am-account-right, 12px) !important; top: var(--ytmls-am-account-top, 64px) !important;
   max-height: calc(100vh - var(--ytmls-am-account-top, 64px) - 12px) !important;
 }
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) ytmusic-multi-page-menu-renderer { max-height: calc(100vh - var(--ytmls-am-account-top, 64px) - 12px) !important; }
 html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) :is(#contentWrapper, .dropdown-content) {
   background: transparent !important; border: 0 !important; box-shadow: none !important; outline: none !important; overflow: visible !important;
 }
 html.ytmls-am ytmusic-multi-page-menu-renderer {
-  width: 288px !important; max-width: calc(100vw - 24px); padding: 6px !important; box-sizing: border-box;
+  width: auto !important; min-width: 280px; max-width: calc(100vw - 24px) !important; padding: 6px !important; box-sizing: border-box;
+  overflow-x: hidden !important; overflow-y: auto !important;
   border-radius: 16px !important; border: 1px solid rgb(255 255 255 / .12) !important;
   background: rgb(30 28 34 / .72) !important; color: rgb(255 255 255 / .94) !important;
   -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 22px 56px rgb(0 0 0 / .45), 0 2px 10px rgb(0 0 0 / .2) !important;
   transform-origin: calc(100% - 20px) 0; animation: ytmls-am-account-in .34s cubic-bezier(.3, 1.3, .5, 1) both;
-  scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .25) transparent;
 }
+/* No scroll bars (YouTube Music's inner parts are a little wider than the glass, which showed a
+   sideways bar, and a short window showed a tall one): nothing scrolls sideways, and in a short
+   window the menu still scrolls with the wheel, just without the bar. Only the parts of this menu. */
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer),
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) :is(#contentWrapper, .dropdown-content),
+html.ytmls-am ytmusic-multi-page-menu-renderer, html.ytmls-am ytmusic-multi-page-menu-renderer * {
+  scrollbar-width: none !important; overflow-x: hidden !important;
+}
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) ::-webkit-scrollbar { width: 0 !important; height: 0 !important; background: transparent !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(#sections, #container, #items, ytmusic-multi-page-menu-section-renderer, ytmusic-compact-link-renderer) { width: auto !important; max-width: 100% !important; box-sizing: border-box; }
 @keyframes ytmls-am-account-in { from { opacity: 0; transform: scale(.88) translateY(-6px); } to { opacity: 1; transform: none; } }
 /* The account at the top: a little more compact, the manage link in the system blue. */
 html.ytmls-am ytmusic-multi-page-menu-renderer #header { padding: 6px 8px 8px !important; border-bottom: 1px solid rgb(255 255 255 / .08) !important; margin-bottom: 4px; }
@@ -1470,6 +1481,7 @@ html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-compact-link-renderer
 html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer):hover :is(tp-yt-paper-item, a, #endpoint) { background: rgb(255 255 255 / .1) !important; }
 html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer) tp-yt-paper-item::before { opacity: 0 !important; }
 html.ytmls-am ytmusic-multi-page-menu-renderer yt-icon { width: 18px !important; height: 18px !important; color: rgb(255 255 255 / .72) !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer yt-icon :is(svg, .yt-icon-shape, span) { width: 100% !important; height: 100% !important; }
 html.ytmls-am ytmusic-multi-page-menu-renderer :is(yt-formatted-string, .title) { font-size: 13.5px !important; font-weight: 500 !important; color: rgb(255 255 255 / .94) !important; }
 html.ytmls-am ytmusic-multi-page-menu-renderer :is(tp-yt-paper-item, a):focus:not(:focus-visible) { outline: none !important; }
 @media (prefers-reduced-motion: reduce) { html.ytmls-am ytmusic-multi-page-menu-renderer { animation: none; } }

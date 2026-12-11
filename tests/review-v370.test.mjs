@@ -425,3 +425,10 @@ test('account menu: under our account button, right edges lined up, in clear dar
   assert.match(css, /tp-yt-iron-dropdown:has\(ytmusic-multi-page-menu-renderer\) \{\n\s*left: auto !important; right: var\(--ytmls-am-account-right, 12px\) !important; top: var\(--ytmls-am-account-top, 64px\) !important;/);
   assert.match(css, /html\.ytmls-am ytmusic-multi-page-menu-renderer \{[^}]*backdrop-filter: blur\(30px\) saturate\(170%\);/);
 });
+
+test('account menu: no scroll bars, nothing sideways, still scrolls in a short window', () => {
+  const css = read('apple-shell.css');
+  assert.match(css, /html\.ytmls-am ytmusic-multi-page-menu-renderer, html\.ytmls-am ytmusic-multi-page-menu-renderer \* \{\n\s*scrollbar-width: none !important; overflow-x: hidden !important;/);
+  assert.match(css, /width: auto !important; min-width: 280px;/, 'its width follows the contents');
+  assert.match(css, /tp-yt-iron-dropdown:has\(ytmusic-multi-page-menu-renderer\) ytmusic-multi-page-menu-renderer \{ max-height: calc\(100vh - var\(--ytmls-am-account-top, 64px\) - 12px\) !important; \}/);
+});
