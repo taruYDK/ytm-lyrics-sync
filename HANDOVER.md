@@ -92,10 +92,10 @@ YT Music 歌詞シンクロの開発内容をまとめた引き継ぎ用のメ�
 
 | 項目 | 状態 |
 | --- | --- |
-| 公開中のバージョン | v3.6.0 正式版（GitHub Releases）。**v3.7.0 正式版を準備済み**（2026-12-08、題名「v3.7.0 正式版 — 長いプレイリストでも軽く」、リリース文 `docs/releases/v3.7.0.md`）。PR で `main` に取り込んだあと、利用者がタグ `v3.7.0` で公開する |
+| 公開中のバージョン | v3.7.0 正式版（GitHub Releases）。**v3.8.0 正式版を準備済み**（2026-12-11、題名「v3.8.0 正式版 — iOS 26 風のスイッチとガラスの動き」、リリース文 `docs/releases/v3.8.0.md`）。PR で `main` に取り込んだあと、利用者がタグ `v3.8.0` で公開する |
 | 作業ブランチ | `claude/github-content-review-ub7w55`（push 済み） |
-| `main` への取り込み | v3.7.0 の PR で取り込み予定。以後の開発版の修正は、次のアップデートでまとめて取り込む方針 |
-| テスト | `npm test` で 322 件すべて成功 |
+| `main` への取り込み | v3.8.0 の PR で取り込み予定。以後の開発版の修正は、次のアップデートでまとめて取り込む方針 |
+| テスト | `npm test` で 350 件すべて成功 |
 | 開発版 ZIP | `npm run package` で作成し、`manifest.json` の `version_name` を `3.5.2-dev` などに書き換えて配布（リポジトリのバージョンは公開中のまま） |
 
 ## 決定事項
@@ -312,7 +312,7 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 - **2026-12-10 のレビューで直したこと**：ボタンのばねは指（ポインター）ごとに押した状態を覚える（2 本指で片方が縮んだまま残らない）、Enter／Space（Tab で移ったとき）でも押し込む、キーボードで選んだボタンはカーソルが通り過ぎても大きいまま、自分のクリックで隠れるボタン（画面の × など）は隠れたら元の大きさに戻す。読み仮名の 30 秒の時間切れは、いま処理中の一番古い依頼だけを測る（後ろで順番待ちの依頼は数えない）。メニューのぼかしは、自分の filter を持つ子には付けない（今は該当なし、念のため）。全画面歌詞の再生ボタンの使われていない transform の transition を削除。
 
 - **外部レビュー（2026-12-10）で直したこと**：読み仮名のオフスクリーン画面は `chrome.runtime.getContexts`（Chrome 116 未満は `clients.matchAll({includeUncontrolled: true})`）で開いているか確かめ、作成が「1つだけ」のエラーになっても続ける（readings-service.js）。使われていない LRC 書き出し（`buildExportLrc`・`formatLrcTimestamp`・`exportedPlaybackTime`、src/core/lrc.mjs）とそのテストを削除。apple-shell.js の `observePageOpen` を `watchPlayerPage` の監視に統合（同じ属性を 2 つで見ていた・前者は付け替えのたびに監視が増えていた）。empty-width.js のページ全体の監視 2 つを 1 つにし、html の印（`syncPageMarks`）は読む属性が変わったときだけ更新。小さな CSS 4 つ（empty-title-size・external-close・tab-focus → lyrics-position.css、lyrics-panel-lift → header-divider.css）を、読み込み順を変えずに直前のファイルの末尾へ統合。`hideYtmComments`（表示スイッチの逆）は保存値を変えずにコメントで説明。
-- **バージョン**：リポジトリの manifest は公開中の 3.7.0 のまま。開発版 ZIP を作るときだけ、dist の manifest の `version_name` を 3.7.1-dev に書き換えている（`version` は 3.7.0 のまま）（アップデートの比較は `version` を使うので、v3.7.1 を出したとき開発版の人にも「アップデートあり」が出る）。出すときは「大きなアップデートで出すとき」の手順どおり `version` も上げる。
+- **バージョン**：3.7.1-dev として作っていた変更は v3.8.0 として出す（2026-12-11、新しい機能が多いため）。manifest・package.json・README は 3.8.0。以後の開発版 ZIP は dist の manifest の `version_name` を 3.8.1-dev に書き換える（`version` は 3.8.0 のまま）。
 
 - **ボタンのまとまり・検索欄の消去ボタン**（2026-12-10、Liquid Glass UI の Button Group・Search から）：上のバーのシャッフル〜リピートのカプセル（`.ytmls-am-controls`）は、どのボタンに乗せてもカプセル全体が約 1.7% ふくらみ、カプセルから出ると戻る（button-springs.js の `GROUPS`、同じばね）。設定の検索欄は文字を入れると端から灰色の × が水滴のように出て、空にすると溶けて戻る（settings-search.js の `syncClear`、押すと検索を消す）。ブラウザ標準の × は隠した。動きを減らす・「アニメーション」オフでは出入りの動きなし。
 
