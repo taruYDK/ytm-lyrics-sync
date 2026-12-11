@@ -440,3 +440,12 @@ test('account menu: the wrappers around it draw nothing and do not scroll; one h
   assert.match(css, /:hover tp-yt-paper-item \{ background: rgb\(255 255 255 \/ \.1\) !important; \}/);
   assert.match(css, /ytmusic-toggle-menu-service-item-renderer\) :is\(a, #endpoint\) \{\n\s*padding: 0 !important; background: transparent !important;/);
 });
+
+test('account menu: closing shrinks it back toward the button over 200 ms instead of vanishing', () => {
+  const js = read('apple-shell.js');
+  assert.match(js, /const ACCOUNT_CLOSE_MS = 200;/);
+  assert.match(js, /dropdown\.style\.setProperty\('display', 'block', 'important'\);\n\s*dropdown\.style\.pointerEvents = 'none';/, 'kept showing, not clickable, while it closes');
+  assert.match(js, /\{opacity: 0, transform: 'scale\(\.9\) translateY\(-6px\)'\}/);
+  assert.match(js, /if \(!closing\.ours && !hidden\) \{ finish\(\); open = true; \}/, 'opened again meanwhile: the closing stops');
+  assert.match(js, /const still = root\.classList\.contains\('ytmls-extra-motion-disabled'\) \|\| matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches;/);
+});

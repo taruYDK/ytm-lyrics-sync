@@ -819,6 +819,55 @@
     root.style.setProperty('--ytmls-am-account-right', `${Math.max(8, Math.round(innerWidth - box.right))}px`);
   }
   addEventListener('resize', () => { if (root.style.getPropertyValue('--ytmls-am-account-top')) placeAccountMenu(); });
+  // Closing: YouTube Music hides the account menu at once (display: none on its dropdown). The
+  // moment it does, the dropdown is kept showing for 200 ms (not clickable) while the menu shrinks
+  // back toward the account button and fades, the way it grew out of it; then it is let go. Opened
+  // again meanwhile, the closing is dropped. Watched from the first time the menu is opened.
+  const ACCOUNT_CLOSE_MS = 200;
+  let accountDropdown = null;
+  // tries: the first time, YouTube Music builds the menu a moment after the press (it loads it).
+  function watchAccountMenu(tries = 8) {
+    const dropdown = [...document.querySelectorAll('tp-yt-iron-dropdown')].find(d => d.querySelector('ytmusic-multi-page-menu-renderer'));
+    if (!dropdown) { if (tries > 0) setTimeout(() => watchAccountMenu(tries - 1), 150); return; }
+    if (dropdown === accountDropdown) return;
+    accountDropdown = dropdown;
+    let open = dropdown.style.display !== 'none', closing = null;
+    const finish = () => {
+      const run = closing; closing = null;
+      run?.animation.cancel();
+      dropdown.style.removeProperty('pointer-events');
+    };
+    new MutationObserver(() => {
+      const hidden = dropdown.style.display === 'none';
+      if (closing) {
+        // Opened again while closing (YouTube Music showed it): stop the closing as it is.
+        if (!closing.ours && !hidden) { finish(); open = true; }
+        closing && (closing.ours = false);
+        return;
+      }
+      if (!hidden) { open = true; return; }
+      if (!open) return;
+      open = false;
+      const menu = dropdown.querySelector('ytmusic-multi-page-menu-renderer');
+      const still = root.classList.contains('ytmls-extra-motion-disabled') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!menu || still || typeof menu.animate !== 'function') return;
+      // Our own showing again below changes the style too: that one change is not a reopening.
+      closing = {ours: true, animation: null};
+      dropdown.style.setProperty('display', 'block', 'important');
+      dropdown.style.pointerEvents = 'none';
+      closing.animation = menu.animate([
+        {opacity: 1, transform: 'none'},
+        {opacity: 0, transform: 'scale(.9) translateY(-6px)'},
+      ], {duration: ACCOUNT_CLOSE_MS, easing: 'cubic-bezier(.4, 0, .7, .2)', fill: 'forwards'});
+      const run = closing;
+      run.animation.onfinish = () => {
+        if (closing !== run) return;
+        run.ours = true;
+        dropdown.style.display = 'none';
+        finish();
+      };
+    }).observe(dropdown, {attributes: true, attributeFilter: ['style']});
+  }
   function togglePlayerPage() {
     if (!closePlayerPage()) openPlayerPage();
   }
@@ -1000,6 +1049,7 @@
     ui.volume = createVolumeControl('ytmls-am-capsule');
     right.append(ui.volume, button('account', 'アカウント', 'account', () => {
       placeAccountMenu();
+      requestAnimationFrame(() => requestAnimationFrame(() => watchAccountMenu()));
       const native = q('ytmusic-nav-bar ytmusic-settings-button');
       press(native?.querySelector('button, tp-yt-paper-icon-button, #button, img') || native);
     }));
