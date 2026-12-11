@@ -432,3 +432,11 @@ test('account menu: no scroll bars, nothing sideways, still scrolls in a short w
   assert.match(css, /width: auto !important; min-width: 280px;/, 'its width follows the contents');
   assert.match(css, /tp-yt-iron-dropdown:has\(ytmusic-multi-page-menu-renderer\) ytmusic-multi-page-menu-renderer \{ max-height: calc\(100vh - var\(--ytmls-am-account-top, 64px\) - 12px\) !important; \}/);
 });
+
+test('account menu: the wrappers around it draw nothing and do not scroll; one highlight per row', () => {
+  const css = read('apple-shell.css');
+  assert.match(css, /tp-yt-iron-dropdown:has\(ytmusic-multi-page-menu-renderer\) > \* > \* > :not\(ytmusic-multi-page-menu-renderer\) \{\n\s*background: transparent !important;[^}]*overflow: visible !important; scrollbar-width: none !important;/);
+  assert.doesNotMatch(css, /tp-yt-iron-dropdown:has\(ytmusic-multi-page-menu-renderer\) \*/, 'child steps only, no descendant rule across the page');
+  assert.match(css, /:hover tp-yt-paper-item \{ background: rgb\(255 255 255 \/ \.1\) !important; \}/);
+  assert.match(css, /ytmusic-toggle-menu-service-item-renderer\) :is\(a, #endpoint\) \{\n\s*padding: 0 !important; background: transparent !important;/);
+});

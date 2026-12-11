@@ -1440,9 +1440,21 @@ html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) {
   max-height: calc(100vh - var(--ytmls-am-account-top, 64px) - 12px) !important;
 }
 html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) ytmusic-multi-page-menu-renderer { max-height: calc(100vh - var(--ytmls-am-account-top, 64px) - 12px) !important; }
-html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) :is(#contentWrapper, .dropdown-content) {
-  background: transparent !important; border: 0 !important; box-shadow: none !important; outline: none !important; overflow: visible !important;
+/* Every wrapper between the dropdown and the menu (YouTube Music's own, a few levels, by child steps
+   only: a descendant rule here would make the browser look up every part of a long page) draws
+   nothing (no square background or shadow peeking out past the menu's round corners) and does not
+   scroll (one of them showed a scroll bar as it opened): only the menu itself scrolls. */
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer),
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) > :not(ytmusic-multi-page-menu-renderer),
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) > * > :not(ytmusic-multi-page-menu-renderer),
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) > * > * > :not(ytmusic-multi-page-menu-renderer) {
+  background: transparent !important; border: 0 !important; box-shadow: none !important; outline: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  overflow: visible !important; scrollbar-width: none !important;
 }
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) > :not(ytmusic-multi-page-menu-renderer),
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) > * > :not(ytmusic-multi-page-menu-renderer),
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) > * > * > :not(ytmusic-multi-page-menu-renderer) { max-height: none !important; }
 html.ytmls-am ytmusic-multi-page-menu-renderer {
   width: auto !important; min-width: 280px; max-width: calc(100vw - 24px) !important; padding: 6px !important; box-sizing: border-box;
   overflow-x: hidden !important; overflow-y: auto !important;
@@ -1455,12 +1467,12 @@ html.ytmls-am ytmusic-multi-page-menu-renderer {
 /* No scroll bars (YouTube Music's inner parts are a little wider than the glass, which showed a
    sideways bar, and a short window showed a tall one): nothing scrolls sideways, and in a short
    window the menu still scrolls with the wheel, just without the bar. Only the parts of this menu. */
-html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer),
-html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) :is(#contentWrapper, .dropdown-content),
 html.ytmls-am ytmusic-multi-page-menu-renderer, html.ytmls-am ytmusic-multi-page-menu-renderer * {
   scrollbar-width: none !important; overflow-x: hidden !important;
 }
-html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) ::-webkit-scrollbar { width: 0 !important; height: 0 !important; background: transparent !important; }
+/* Its own inner lists do not scroll on their own either (the menu scrolls as a whole). */
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(#sections, #container, #items, #contents) { overflow-y: visible !important; max-height: none !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer::-webkit-scrollbar, html.ytmls-am ytmusic-multi-page-menu-renderer ::-webkit-scrollbar { width: 0 !important; height: 0 !important; background: transparent !important; }
 html.ytmls-am ytmusic-multi-page-menu-renderer :is(#sections, #container, #items, ytmusic-multi-page-menu-section-renderer, ytmusic-compact-link-renderer) { width: auto !important; max-width: 100% !important; box-sizing: border-box; }
 @keyframes ytmls-am-account-in { from { opacity: 0; transform: scale(.88) translateY(-6px); } to { opacity: 1; transform: none; } }
 /* The account at the top: a little more compact, the manage link in the system blue. */
@@ -1475,10 +1487,14 @@ html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-multi-page-menu-secti
   border-top: 1px solid rgb(255 255 255 / .08) !important; margin-top: 4px; padding-top: 6px !important;
 }
 /* Rows: 34px, rounded, small dim icons, regular text; the row under the pointer lights up. */
-html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer) :is(tp-yt-paper-item, a, #endpoint) {
+/* The row's link wraps its item: only the item is shaped and lit (both lit showed two highlights). */
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer) :is(a, #endpoint) {
+  padding: 0 !important; background: transparent !important; border-radius: 8px !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer) tp-yt-paper-item {
   min-height: 34px !important; height: auto !important; padding: 0 10px !important; border-radius: 8px !important; background: transparent !important;
 }
-html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer):hover :is(tp-yt-paper-item, a, #endpoint) { background: rgb(255 255 255 / .1) !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer):hover tp-yt-paper-item { background: rgb(255 255 255 / .1) !important; }
 html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer) tp-yt-paper-item::before { opacity: 0 !important; }
 html.ytmls-am ytmusic-multi-page-menu-renderer yt-icon { width: 18px !important; height: 18px !important; color: rgb(255 255 255 / .72) !important; }
 html.ytmls-am ytmusic-multi-page-menu-renderer yt-icon :is(svg, .yt-icon-shape, span) { width: 100% !important; height: 100% !important; }

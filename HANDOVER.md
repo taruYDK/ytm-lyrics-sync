@@ -326,7 +326,7 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 
 - **スクロールの端・後ろの明るさで読みやすく**（2026-12-10、liquid-glass-web の Scroll Edge・Adaptive Contrast から）：①ページを 8px 以上スクロールしたら `html.ytmls-am-scrolled`（apple-shell.js `markScrolled`、ページ自身のスクロールだけ・1 フレームに 1 回）、上のバーの下に濃く長い影（`.ytmls-am-toolbar::after`、下へ 40px、opacity で出し入れ）。ぼかしは使わない（スクロール中のぼかしは重かったため）。ページの一番上では出ない。②背景の色を決めるときにジャケットの明るさも測り（`ambientToneFor` の `light` = 明るさ × 背景の明るさ補正 × (1 − 暗い膜)）、0.36 を超えたら `html.ytmls-am-bright-backdrop`（0.3 を下回るまで保つ）で上のバーのボタンの下地を黒 20% に。確認用ページ：普段のジャケット 0.32（変化なし）、黄色 0.47（暗く）、赤 0.08。タブの粒の追いつき・伸び縮みは前から入っていた（glass-segment.js）。
 
-- **アカウントメニューの位置と見た目**（2026-12-11、画像で報告：左に離れて出ていた）：上のバーのアカウントボタンを押すと、YouTube Music のアカウントメニュー（`ytmusic-multi-page-menu-renderer`、`tp-yt-iron-dropdown` の中）を、ボタンの下に右端をそろえて出す（apple-shell.js `placeAccountMenu` が `--ytmls-am-account-top`／`--ytmls-am-account-right` を付け、CSS で dropdown の left/top を上書き）。見た目は透明な暗いガラス（ぼかし 30px）、角 16px、行 34px、カーソルの行を明るく、区切りは細線、開くときボタンの角から広がる。中の部品名（`#header`、`ytmusic-multi-page-menu-section-renderer`、`ytmusic-compact-link-renderer`）は推測で、確認用ページの見本で確認。実機で一部が効かなければ、診断情報か画像で中身を確かめる。
+- **アカウントメニューの位置と見た目**（2026-12-11、画像で報告：左に離れて出ていた）：上のバーのアカウントボタンを押すと、YouTube Music のアカウントメニュー（`ytmusic-multi-page-menu-renderer`、`tp-yt-iron-dropdown` の中）を、ボタンの下に右端をそろえて出す（apple-shell.js `placeAccountMenu` が `--ytmls-am-account-top`／`--ytmls-am-account-right` を付け、CSS で dropdown の left/top を上書き）。見た目は透明な暗いガラス（ぼかし 30px）、角 16px、行 34px、カーソルの行を明るく、区切りは細線、開くときボタンの角から広がる。中の部品名（`#header`、`ytmusic-multi-page-menu-section-renderer`、`ytmusic-compact-link-renderer`）は推測で、確認用ページの見本で確認。2 回目の報告（開くと一度スクロールバー、下の角に四角い下地）→ dropdown とメニューの間の包み（子 3 段まで、子孫ルールは使わない）は下地・影・ぼかし・スクロールなし、スクロールはメニュー本体だけ（バーは非表示）、カーソルの行の明かりは中の tp-yt-paper-item だけ。実機で一部が効かなければ、診断情報か画像で中身を確かめる。
 
 ## 残りのタスク
 
