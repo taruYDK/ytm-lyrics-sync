@@ -882,7 +882,7 @@
   // text) and any part that takes room with no text in it (an empty gap was reported in the menu).
   function noteSongMenu(dropdown) {
     try {
-      const menu = dropdown.querySelector('ytmusic-menu-popup-renderer');
+      const menu = (dropdown || document).querySelector('ytmusic-menu-popup-renderer');
       if (!menu) return;
       const name = el => `${el.localName}${el.id ? `#${el.id}` : ''}${[...el.classList].slice(0, 2).map(c => `.${c}`).join('')}`;
       const tree = (el, depth) => name(el) + (depth && el.children.length ? `{${[...el.children].slice(0, 5).map(child => tree(child, depth - 1)).join(',')}}` : '');
@@ -892,21 +892,25 @@
       const empty = [...menu.querySelectorAll('*')].filter(el => el.localName !== 'yt-icon' && h(el) >= 12 && !(el.textContent || '').trim() && !el.querySelector('svg, img'))
         .filter((el, _, all) => !all.includes(el.parentElement)).slice(0, 4)
         .map(el => { const cs = getComputedStyle(el); return `${tree(el, 2)} h=${h(el)} disp=${cs.display} minh=${cs.minHeight} pad=${cs.padding} hidden=${el.hidden} style=${String(el.getAttribute('style') || '-').slice(0, 60)} parent=${name(el.parentElement)}`; });
-      globalThis.ytmlsSongMenuDebug = `rows=[${rows.join(' | ')}] empty=[${empty.join(' ; ') || 'none'}]`.slice(0, 2500);
-    } catch (error) { globalThis.ytmlsSongMenuDebug = `error ${String(error?.message || error).slice(0, 80)}`; }
+      return globalThis.ytmlsSongMenuDebug = `${dropdown ? 'opened' : 'now (not seen opening)'} in=${menu.parentElement ? name(menu.parentElement) : '-'}<${menu.closest('tp-yt-iron-dropdown') ? 'iron-dropdown' : 'no iron-dropdown'}> rows=[${rows.join(' | ')}] empty=[${empty.join(' ; ') || 'none'}]`.slice(0, 2500);
+    } catch (error) { return globalThis.ytmlsSongMenuDebug = `error ${String(error?.message || error).slice(0, 80)}`; }
   }
   // The song menus open from YouTube Music's own ⋮ buttons and right clicks: after a click, once,
   // until their dropdown is found (then nothing more is looked up).
+  // For the diagnostics when no opening was seen: the menu as it is in the page now.
+  globalThis.ytmlsNoteSongMenu = () => noteSongMenu(null);
+  // YouTube Music builds the menu a little after the press (the first time it loads it): looked for
+  // a few times after a click (a query of the page's few dropdowns each time); once found, its
+  // closing is watched, and each time it is seen open its rows are noted for the diagnostics.
   let songMenuDropdown = null;
   const findSongMenu = () => {
-    if (songMenuDropdown?.isConnected || !root.classList.contains('ytmls-am')) return;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (!root.classList.contains('ytmls-am')) return;
+    for (const wait of [60, 350, 900]) setTimeout(() => {
       const dropdown = [...document.querySelectorAll('tp-yt-iron-dropdown')].find(d => d.querySelector('ytmusic-menu-popup-renderer'));
       if (!dropdown) return;
-      songMenuDropdown = dropdown;
-      watchMenuClosing('ytmusic-menu-popup-renderer', 0);
-      if (dropdown.style.display !== 'none') noteSongMenu(dropdown);
-    }));
+      if (songMenuDropdown !== dropdown) { songMenuDropdown = dropdown; watchMenuClosing('ytmusic-menu-popup-renderer', 0); }
+      if (dropdown.style.display !== 'none' && dropdown.getClientRects().length) noteSongMenu(dropdown);
+    }, wait);
   };
   document.addEventListener('click', findSongMenu, true);
   document.addEventListener('contextmenu', findSongMenu, true);

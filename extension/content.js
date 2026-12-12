@@ -2421,7 +2421,7 @@ addEventListener('message', (event) => {
       `Volume: ${(() => { try { return globalThis.ytmlsVolumeMemory?.debugLine() || "n/a"; } catch (error) { return `error ${String(error?.message || error).slice(0, 80)}`; } })()}`,
       `Toolbar progress: ${(() => { try { return typeof globalThis.ytmlsToolbarProgressDebug === "function" ? globalThis.ytmlsToolbarProgressDebug() : "n/a"; } catch (error) { return `error ${String(error?.message || error).slice(0, 80)}`; } })()}`,
       `Toast: ${toastDiagnostics()}`,
-      `Song menu: ${globalThis.ytmlsSongMenuDebug || "n/a (open a song's ⋮ menu first)"}`,
+      `Song menu: ${globalThis.ytmlsSongMenuDebug || (() => { try { return globalThis.ytmlsNoteSongMenu?.() || "none in the page"; } catch (error) { return `error ${String(error?.message || error).slice(0, 80)}`; } })()}`,
       `Perf: ${typeof perfProbeDiagnostics === "function" ? perfProbeDiagnostics() : "n/a"}`,
     ].join("\n");
   }
