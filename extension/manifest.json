@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "minimum_chrome_version": "111",
-  "name": "YT Music 歌詞シンクロ",
+  "name": "歌詞シンクロ",
   "version": "3.8.0",
-  "description": "同期歌詞・ふりがな・曲別表示設定・ローマ字・全画面歌詞に対応。",
+  "description": "YouTube Music 向け。同期歌詞・ふりがな・曲別表示設定・ローマ字・全画面歌詞に対応。",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -98,7 +98,7 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "YT Music 歌詞シンクロ",
+    "default_title": "歌詞シンクロ",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"

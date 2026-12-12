@@ -1,8 +1,8 @@
-# YT Music 歌詞シンクロ
+# 歌詞シンクロ
 
 <div align="center">
 
-![YT Music 歌詞シンクロ — 歌詞も、読みも、音楽に合わせて。](docs/assets/readme-banner.svg)
+![歌詞シンクロ — 歌詞も、読みも、音楽に合わせて。](docs/assets/readme-banner.svg)
 
 **YouTube Musicに、追いかけやすい歌詞と読み仮名を。**
 
