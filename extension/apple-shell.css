@@ -1503,5 +1503,27 @@ html.ytmls-am ytmusic-multi-page-menu-renderer yt-icon { width: 18px !important;
 html.ytmls-am ytmusic-multi-page-menu-renderer yt-icon :is(svg, .yt-icon-shape, span) { width: 100% !important; height: 100% !important; }
 html.ytmls-am ytmusic-multi-page-menu-renderer :is(yt-formatted-string, .title) { font-size: 13.5px !important; font-weight: 500 !important; color: rgb(255 255 255 / .94) !important; }
 html.ytmls-am ytmusic-multi-page-menu-renderer :is(tp-yt-paper-item, a):focus:not(:focus-visible) { outline: none !important; }
+/* Its second page (アカウントを切り替える): YouTube Music shows it inside the menu, as a menu of its
+   own (drawn plain here, the outer glass is the one), with a "← アカウント" title bar and one row per
+   account. Those parts came in YouTube's own solid dark and square full-width highlights. */
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-multi-page-menu-renderer, ytd-multi-page-menu-renderer) {
+  background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 !important;
+  min-width: 0 !important; -webkit-backdrop-filter: none; backdrop-filter: none; animation: none;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(#submenu, ytd-simple-menu-header-renderer, ytmusic-simple-menu-header-renderer, ytd-account-section-list-renderer, ytmusic-account-section-list-renderer, ytd-account-item-section-renderer, ytmusic-account-item-section-renderer, ytd-account-item-section-header-renderer, ytmusic-account-item-section-header-renderer) {
+  background: transparent !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytd-simple-menu-header-renderer, ytmusic-simple-menu-header-renderer) {
+  display: block; border-bottom: 1px solid rgb(255 255 255 / .08) !important; margin-bottom: 4px; padding-bottom: 2px;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytd-simple-menu-header-renderer, ytmusic-simple-menu-header-renderer) > * { background: transparent !important; border: 0 !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytd-account-item-renderer, ytmusic-account-item-renderer) {
+  display: block; background: transparent !important; border-radius: 10px !important; overflow: hidden;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytd-account-item-renderer, ytmusic-account-item-renderer) :is(tp-yt-paper-icon-item, tp-yt-paper-item) {
+  background: transparent !important; border-radius: 10px !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytd-account-item-renderer, ytmusic-account-item-renderer) :is(tp-yt-paper-icon-item, tp-yt-paper-item)::before { opacity: 0 !important; }
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytd-account-item-renderer, ytmusic-account-item-renderer):hover { background: rgb(255 255 255 / .1) !important; }
 @media (prefers-reduced-motion: reduce) { html.ytmls-am ytmusic-multi-page-menu-renderer { animation: none; } }
 @media (prefers-reduced-transparency: reduce) { html.ytmls-am ytmusic-multi-page-menu-renderer { background: #232127 !important; -webkit-backdrop-filter: none; backdrop-filter: none; } }
