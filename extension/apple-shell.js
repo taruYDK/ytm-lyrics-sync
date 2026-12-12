@@ -839,6 +839,7 @@
     if (watchedDropdowns.has(dropdown)) return;
     watchedDropdowns.add(dropdown);
     let open = dropdown.style.display !== 'none', closing = null;
+    dropdown.ytmlsMenuClosing = () => Boolean(closing);
     const finish = () => {
       const run = closing; closing = null;
       run?.animation.cancel();
@@ -855,7 +856,11 @@
         return;
       }
       if (!hidden) {
-        if (!open && menuSelector === 'ytmusic-menu-popup-renderer') requestAnimationFrame(() => requestAnimationFrame(() => noteSongMenu(dropdown)));
+        if (!open && menuSelector === 'ytmusic-menu-popup-renderer') {
+          // The button that opened it (pressed just before), for closing it with a second press.
+          songMenuOpener = lastPress && performance.now() - lastPress.at < 1500 ? lastPress.el : null;
+          requestAnimationFrame(() => requestAnimationFrame(() => noteSongMenu(dropdown)));
+        }
         open = true; return;
       }
       if (!open) return;
@@ -902,18 +907,43 @@
   // YouTube Music builds the menu a little after the press (the first time it loads it): looked for
   // a few times after a click (a query of the page's few dropdowns each time); once found, its
   // closing is watched, and each time it is seen open its rows are noted for the diagnostics.
-  let songMenuDropdown = null;
-  const findSongMenu = () => {
+  let songMenuDropdown = null, songMenuOpener = null, lastPress = null, closeByToggle = false;
+  const findSongMenu = event => {
+    const el = event?.target?.closest?.('button, yt-icon-button, tp-yt-paper-icon-button, [role="button"]');
+    if (el) lastPress = {el, at: performance.now()};
     if (!root.classList.contains('ytmls-am')) return;
     for (const wait of [60, 350, 900]) setTimeout(() => {
       const dropdown = [...document.querySelectorAll('tp-yt-iron-dropdown')].find(d => d.querySelector('ytmusic-menu-popup-renderer'));
       if (!dropdown) return;
-      if (songMenuDropdown !== dropdown) { songMenuDropdown = dropdown; watchMenuClosing('ytmusic-menu-popup-renderer', 0); }
+      if (songMenuDropdown !== dropdown) {
+        songMenuDropdown = dropdown; watchMenuClosing('ytmusic-menu-popup-renderer', 0);
+        // Found already open (its first opening, before it was watched): opened by this press.
+        if (dropdown.style.display !== 'none') songMenuOpener = lastPress?.el || null;
+      }
       if (dropdown.style.display !== 'none' && dropdown.getClientRects().length) noteSongMenu(dropdown);
     }, wait);
   };
   document.addEventListener('click', findSongMenu, true);
   document.addEventListener('contextmenu', findSongMenu, true);
+  // A second press on the ⋮ button that opened a song menu closes it (it closed for a moment and then
+  // opened again). The press is kept from YouTube Music (it would open the menu again) and the menu
+  // is closed the way a press elsewhere closes it: YouTube Music's own "tap outside", sent to the page.
+  const songMenuShown = () => songMenuDropdown?.isConnected && songMenuDropdown.style.display !== 'none' && !songMenuDropdown.ytmlsMenuClosing?.();
+  addEventListener('pointerdown', event => {
+    closeByToggle = event.button === 0 && root.classList.contains('ytmls-am') && songMenuShown() && Boolean(songMenuOpener?.isConnected && songMenuOpener.contains(event.target));
+  }, true);
+  const swallow = event => { if (closeByToggle && event.isTrusted) { event.stopImmediatePropagation(); event.preventDefault(); } };
+  for (const type of ['mousedown', 'mouseup', 'touchstart', 'touchend']) addEventListener(type, swallow, true);
+  addEventListener('click', event => {
+    if (!closeByToggle || !event.isTrusted) return;
+    closeByToggle = false;
+    event.stopImmediatePropagation(); event.preventDefault();
+    const dropdown = songMenuDropdown;
+    try { document.body.dispatchEvent(new CustomEvent('tap', {bubbles: true, composed: true})); } catch (_) {}
+    try { document.body.dispatchEvent(new MouseEvent('click', {bubbles: true, composed: true})); } catch (_) {}
+    // Still open (the page did not take it): hidden here, the closing animation still plays.
+    setTimeout(() => { if (dropdown === songMenuDropdown && songMenuShown()) dropdown.style.display = 'none'; }, 120);
+  }, true);
   function togglePlayerPage() {
     if (!closePlayerPage()) openPlayerPage();
   }

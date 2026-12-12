@@ -847,6 +847,12 @@ html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-menu-popup-renderer) :is(#contentW
   border: 0 !important; outline: none !important; box-shadow: none !important; background: transparent !important;
 }
 html.ytmls-am ytmusic-menu-popup-renderer :is(tp-yt-paper-listbox, #items, [role="listbox"], [role="menu"]) { border: 0 !important; box-shadow: none !important; }
+/* YouTube Music fades its dropdowns in and out as a whole: a see-through parent cut the menu's glass
+   off from the page behind (its blur went, the menu showed washed-out and see-through while it opened
+   or closed). The dropdown and its wrappers stay opaque; the menu's own animations (growing in, and
+   shrinking back out in apple-shell.js watchMenuClosing) fade the menu itself, blur and all. */
+html.ytmls-am tp-yt-iron-dropdown:is(:has(ytmusic-menu-popup-renderer), :has(ytmusic-multi-page-menu-renderer)),
+html.ytmls-am tp-yt-iron-dropdown:is(:has(ytmusic-menu-popup-renderer), :has(ytmusic-multi-page-menu-renderer)) :is(#contentWrapper, .dropdown-content) { opacity: 1 !important; }
 
 /* Finished like the account menu: snug rows, small dim icons, regular-weight text, and the row under
    the pointer lit softly in its rounded shape (white text and icon). */
