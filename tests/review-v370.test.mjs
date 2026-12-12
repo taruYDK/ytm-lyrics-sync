@@ -509,8 +509,7 @@ test('song menus: the newer kind of row (yt-list-item-view-model) is drawn in wh
   assert.match(css, /yt-list-item-view-model :is\(span, a, button, yt-core-attributed-string, \.yt-core-attributed-string\) \{ color: rgb\(255 255 255 \/ \.92\) !important;/);
 });
 
-test('song menus: a row YouTube Music leaves empty takes no room (no empty gap)', () => {
+test('song menus: a row YouTube Music hides (its inner item hidden) takes no room (no empty gap)', () => {
   const css = read('apple-shell.css');
-  assert.match(css, /ytmusic-menu-service-item-download-renderer\):not\(#_\):not\(:has\(yt-formatted-string:not\(:empty\), \.text:not\(:empty\)\)\),/);
-  assert.match(css, /:not\(:has\(yt-formatted-string:not\(:empty\), \.text:not\(:empty\)\)\) yt-icon \{ width: 0 !important; height: 0 !important; margin: 0 !important; \}/);
+  assert.match(css, /ytmusic-menu-service-item-download-renderer\):not\(#_\) \{ min-height: 0 !important; \}/);
 });

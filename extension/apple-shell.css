@@ -871,13 +871,10 @@ html.ytmls-am ytmusic-menu-popup-renderer :is(ytmusic-menu-navigation-item-rende
 html.ytmls-am ytmusic-menu-popup-renderer :is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer, ytmusic-menu-service-item-download-renderer):is(:hover, :has(:focus-visible)) :is(.text, yt-formatted-string, yt-icon) {
   color: #fff !important;
 }
-/* A row YouTube Music leaves empty to keep it out of sight (no text in it, e.g. ダウンロード where it
-   is not offered) takes no room: the rows' minimum height made it an empty gap in the menu. */
-html.ytmls-am ytmusic-menu-popup-renderer :is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer, ytmusic-menu-service-item-download-renderer):not(#_):not(:has(yt-formatted-string:not(:empty), .text:not(:empty))),
-html.ytmls-am ytmusic-menu-popup-renderer :is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer, ytmusic-menu-service-item-download-renderer):not(#_):not(:has(yt-formatted-string:not(:empty), .text:not(:empty))) :is(a, tp-yt-paper-item, #navigation-endpoint, .yt-simple-endpoint) {
-  min-height: 0 !important;
-}
-html.ytmls-am ytmusic-menu-popup-renderer :is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer, ytmusic-menu-service-item-download-renderer):not(#_):not(:has(yt-formatted-string:not(:empty), .text:not(:empty))) yt-icon { width: 0 !important; height: 0 !important; margin: 0 !important; }
+/* The minimum row height is on the row's inner item only, never on the row itself: YouTube Music
+   hides a row it does not offer for this song (オフラインから削除 for a song not saved offline) by
+   hiding its inner item, and the row kept the minimum height as an empty gap in the menu. */
+html.ytmls-am ytmusic-menu-popup-renderer :is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer, ytmusic-menu-service-item-download-renderer):not(#_) { min-height: 0 !important; }
 /* YouTube Music's newer kind of menu row (yt-list-item-view-model, e.g. ダウンロード): it is drawn
    in YouTube's own colours, dark text and icon, which vanished on the dark glass (an empty row). The
    same white text, dim icon, rounded rows and soft highlight as the others. */
