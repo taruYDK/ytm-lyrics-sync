@@ -32,11 +32,13 @@
   #ytmls-panel > #ytmls-list { padding-inline:22px; }
 }
 
-/* Align lyrics with the left edge of the tab strip on desktop. */
-@media (min-width:1101px) { #ytmls-panel > #ytmls-list { padding-left:0; } }
+/* Lyrics near the left edge of the tab strip on desktop: a small margin (12px) is kept so the glass
+   plate behind the line under the pointer (style.css) fits; with none it was cut off on the left by
+   the panel. */
+@media (min-width:1101px) { #ytmls-panel > #ytmls-list { padding-left:12px; } }
 
 /* Keep the status aligned with the lyric text at desktop widths. */
-@media (min-width:1101px) { #ytmls-panel > #ytmls-tools { padding-left:0; } }
+@media (min-width:1101px) { #ytmls-panel > #ytmls-tools { padding-left:12px; } }
 
 /* ---------- (was empty-title-size.css) ---------- */
 /* Only the no-lyrics headline follows the selected lyric text size. */

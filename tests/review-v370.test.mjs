@@ -513,3 +513,8 @@ test('song menus: a row YouTube Music hides (its inner item hidden) takes no roo
   const css = read('apple-shell.css');
   assert.match(css, /ytmusic-menu-service-item-download-renderer\):not\(#_\) \{ min-height: 0 !important; \}/);
 });
+
+test('lyric hover plate fits: desktop lyrics keep a 12px left margin, the plate reaches 10px into it', () => {
+  assert.match(read('lyrics-position.css'), /@media \(min-width:1101px\) \{ #ytmls-panel > #ytmls-list \{ padding-left:12px; \} \}/);
+  assert.match(read('style.css'), /inset: 4px -14px 4px -10px;/);
+});
