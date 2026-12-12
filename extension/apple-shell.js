@@ -854,7 +854,10 @@
         else if (!held()) { finish(); open = true; }
         return;
       }
-      if (!hidden) { open = true; return; }
+      if (!hidden) {
+        if (!open && menuSelector === 'ytmusic-menu-popup-renderer') requestAnimationFrame(() => requestAnimationFrame(() => noteSongMenu(dropdown)));
+        open = true; return;
+      }
       if (!open) return;
       open = false;
       const menu = dropdown.querySelector(menuSelector);
@@ -875,6 +878,23 @@
       };
     }).observe(dropdown, {attributes: true, attributeFilter: ['style']});
   }
+  // For 診断情報 (Song menu:): what the last song menu held when it opened, its rows (name, height,
+  // text) and any part that takes room with no text in it (an empty gap was reported in the menu).
+  function noteSongMenu(dropdown) {
+    try {
+      const menu = dropdown.querySelector('ytmusic-menu-popup-renderer');
+      if (!menu) return;
+      const name = el => `${el.localName}${el.id ? `#${el.id}` : ''}${[...el.classList].slice(0, 2).map(c => `.${c}`).join('')}`;
+      const tree = (el, depth) => name(el) + (depth && el.children.length ? `{${[...el.children].slice(0, 5).map(child => tree(child, depth - 1)).join(',')}}` : '');
+      const h = el => Math.round(el.getBoundingClientRect().height);
+      const list = menu.querySelector('tp-yt-paper-listbox, #items, [role="menu"], [role="listbox"]') || menu;
+      const rows = [...list.children].map(el => `${name(el)}:${h(el)}:${(el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 8) || '∅'}`);
+      const empty = [...menu.querySelectorAll('*')].filter(el => el.localName !== 'yt-icon' && h(el) >= 12 && !(el.textContent || '').trim() && !el.querySelector('svg, img'))
+        .filter((el, _, all) => !all.includes(el.parentElement)).slice(0, 4)
+        .map(el => { const cs = getComputedStyle(el); return `${tree(el, 2)} h=${h(el)} disp=${cs.display} minh=${cs.minHeight} pad=${cs.padding} hidden=${el.hidden} style=${String(el.getAttribute('style') || '-').slice(0, 60)} parent=${name(el.parentElement)}`; });
+      globalThis.ytmlsSongMenuDebug = `rows=[${rows.join(' | ')}] empty=[${empty.join(' ; ') || 'none'}]`.slice(0, 2500);
+    } catch (error) { globalThis.ytmlsSongMenuDebug = `error ${String(error?.message || error).slice(0, 80)}`; }
+  }
   // The song menus open from YouTube Music's own ⋮ buttons and right clicks: after a click, once,
   // until their dropdown is found (then nothing more is looked up).
   let songMenuDropdown = null;
@@ -885,6 +905,7 @@
       if (!dropdown) return;
       songMenuDropdown = dropdown;
       watchMenuClosing('ytmusic-menu-popup-renderer', 0);
+      if (dropdown.style.display !== 'none') noteSongMenu(dropdown);
     }));
   };
   document.addEventListener('click', findSongMenu, true);
