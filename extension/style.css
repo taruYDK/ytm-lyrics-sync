@@ -494,6 +494,21 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced > 
   opacity: 0.93;
 }
 
+/* The line under the pointer gets a faint glass plate behind it (a little wider than the text, rounded),
+   so it shows the line can be pressed to jump there. Drawn behind the text in the line itself; only
+   with a mouse (no plate left behind after a tap). */
+@media (hover: hover) {
+  .ytmls-line[role="button"] { position: relative; isolation: isolate; }
+  .ytmls-line[role="button"]::before {
+    content: ""; position: absolute; inset: 4px -14px; z-index: -1; border-radius: 14px; pointer-events: none;
+    background: rgba(var(--ytmls-ink), 0.07); box-shadow: inset 0 0 0 0.5px rgba(var(--ytmls-ink), 0.12), inset 0 1px 0 rgba(var(--ytmls-ink), 0.08);
+    opacity: 0; transform: scale(0.97);
+    transition: opacity 0.18s ease, transform 0.32s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  .ytmls-line[role="button"]:hover::before { opacity: 1; transform: none; }
+}
+@media (hover: hover) and (prefers-reduced-motion: reduce) { .ytmls-line[role="button"]::before { transition: none; transform: none; } }
+
 .ytmls-line.ytmls-active {
   color: var(--ytmusic-text-primary, var(--ytmls-text));
   opacity: 1;

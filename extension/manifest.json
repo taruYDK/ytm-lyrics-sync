@@ -86,6 +86,7 @@
         "music-glass.js",
         "player-depth-scroll-guard.js",
         "liquid-glass.js",
+        "selection-glide.js",
         "apple-shell.js",
         "comments-toggle.js",
         "update-notice.js",

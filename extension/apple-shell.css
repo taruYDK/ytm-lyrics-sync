@@ -370,6 +370,23 @@ html.ytmls-am-no-side .ytmls-am-menu { display: grid; }
 }
 .ytmls-am-progress:hover .ytmls-am-progress-track,
 .ytmls-am-progress.is-seeking .ytmls-am-progress-track { height: 5px; }
+.ytmls-am-progress-knob { display: none; }
+/* スイッチとスライダーのガラスの動き (switch-lens.js): while the bar is held, a clear glass pill sits on it
+   where the pointer is (the bar shows through), stretched the faster it is dragged, and goes when
+   let go. Its lower part is cut by the LCD's edge, so it reads as a drop resting on the bar. */
+html.ytmls-switch-lens .ytmls-am-progress-knob {
+  display: block; position: absolute; bottom: -4px; left: calc(var(--ytmls-seek, 0) * 100%);
+  width: 26px; height: 14px; margin-left: -13px; border-radius: 999px; pointer-events: none;
+  background: rgb(255 255 255 / .18);
+  box-shadow: inset 0 0 0 .7px rgb(255 255 255 / .95), inset 0 1px 2.5px rgb(255 255 255 / .55), 0 2px 7px rgb(0 0 0 / .3);
+  transform-origin: 50% 100%; opacity: 0; transform: scale(.4);
+  transition: opacity .15s, transform .22s cubic-bezier(.3, 1.4, .5, 1);
+}
+html.ytmls-switch-lens .ytmls-am-progress:is(.is-seeking, .is-lens) .ytmls-am-progress-knob {
+  opacity: 1;
+  transform: scale(calc(1 + var(--ytmls-lens-stretch, 0)), calc(1 - var(--ytmls-lens-stretch, 0) * .45));
+  transition: opacity .15s, transform .12s ease-out;
+}
 .ytmls-am-progress-fill {
   position: absolute;
   inset: 0;
@@ -557,6 +574,19 @@ html.ytmls-am tp-yt-paper-toast {
    (as the now-playing display is). */
 html.ytmls-am:not(.ytmls-am-autohide) tp-yt-paper-toast { left: calc(var(--ytmls-am-side, 0px) + (100vw - var(--ytmls-am-side, 0px)) / 2) !important; }
 html.ytmls-am tp-yt-paper-toast.ytmls-am-toast-gone { opacity: 0 !important; pointer-events: none !important; transition: opacity .3s ease !important; }
+/* A glass capsule that drops out from under the now-playing display as it appears (squeezed thin at
+   first, then filling out with a little overshoot), instead of sliding up from 100px below; closing
+   it fades. Its slide's own transform is left out (`scale`/`translate` here, `translate` keeps it
+   centred). Only when YouTube Music marks it open; otherwise it simply shows as before. */
+html.ytmls-am tp-yt-paper-toast { border-radius: 999px !important; transform: none !important; transform-origin: 50% 0; padding-left: 20px !important; padding-right: 20px !important; }
+html.ytmls-am tp-yt-paper-toast.paper-toast-open { animation: ytmls-am-toast-drop .55s cubic-bezier(.3, 1.3, .5, 1) both; }
+@keyframes ytmls-am-toast-drop {
+  0% { scale: .4 .25; translate: -50% -16px; opacity: 0; }
+  45% { opacity: 1; }
+  100% { scale: 1; translate: -50% 0; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { html.ytmls-am tp-yt-paper-toast.paper-toast-open { animation: none; } }
+html.ytmls-am tp-yt-paper-toast.paper-toast-open:where(.ytmls-extra-motion-disabled *) { animation: none; }
 
 /* "Reduce transparency": solid surfaces, no blur. */
 @media (prefers-reduced-transparency: reduce) {
@@ -761,8 +791,8 @@ html.ytmls-am ytmusic-menu-popup-renderer {
   border: 0 !important;
   border-radius: 14px !important;
   padding: 6px !important;
-  /* Nearly solid: the dropdown fades in with opacity, which would cut a blur off from the page. */
-  background: rgb(38 38 42 / .9) !important;
+  /* The same clear dark glass as the account menu. */
+  background: rgb(30 28 34 / .72) !important;
   -webkit-backdrop-filter: blur(30px) saturate(170%);
   backdrop-filter: blur(30px) saturate(170%);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1), 0 18px 48px rgb(0 0 0 / .42), 0 2px 8px rgb(0 0 0 / .2) !important;
@@ -807,7 +837,7 @@ html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-menu-popup-renderer) :is(#contentW
 html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-menu-popup-renderer) :is(#contentWrapper, .dropdown-content) { border: 0 !important; box-shadow: none !important; }
 html.ytmls-am ytmusic-menu-popup-renderer :is(tp-yt-paper-item, a, #navigation-endpoint):focus:not(:focus-visible) { background: transparent !important; }
 html.ytmls-am ytmusic-menu-popup-renderer tp-yt-paper-item::before { background: transparent !important; opacity: 0 !important; }
-html.ytmls-am ytmusic-menu-popup-renderer { box-shadow: 0 18px 48px rgb(0 0 0 / .42), 0 2px 8px rgb(0 0 0 / .2) !important; border: 0 !important; }
+html.ytmls-am ytmusic-menu-popup-renderer { box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 22px 56px rgb(0 0 0 / .45), 0 2px 10px rgb(0 0 0 / .2) !important; border: 1px solid rgb(255 255 255 / .12) !important; }
 /* No edge line at all: the dropdown and every wrapper between it and the menu draw no border, ring
    or shadow of their own (only the menu's soft drop shadow stays). The wrappers by name: "any
    element that holds the menu" (*:has(…)) made the browser restyle a whole long playlist (some
@@ -818,9 +848,14 @@ html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-menu-popup-renderer) :is(#contentW
 }
 html.ytmls-am ytmusic-menu-popup-renderer :is(tp-yt-paper-listbox, #items, [role="listbox"], [role="menu"]) { border: 0 !important; box-shadow: none !important; }
 
-/* Finished like a Mac menu: snug rows, small dim icons, regular-weight text, and the row under the
-   pointer filled with the accent colour (white text and icon), as the Mac highlights menu items. */
-html.ytmls-am ytmusic-menu-popup-renderer { padding: 5px !important; border-radius: 12px !important; --paper-item-min-height: 30px; }
+/* Finished like the account menu: snug rows, small dim icons, regular-weight text, and the row under
+   the pointer lit softly in its rounded shape (white text and icon). */
+html.ytmls-am ytmusic-menu-popup-renderer { padding: 6px !important; border-radius: 16px !important; --paper-item-min-height: 30px; }
+/* Like the account menu, it grows out of where it was opened (the top), and shrinks back into it when
+   it closes (apple-shell.js watchMenuClosing). */
+html.ytmls-am ytmusic-menu-popup-renderer { transform-origin: 50% 0; animation: ytmls-am-account-in .34s cubic-bezier(.3, 1.3, .5, 1) both; }
+@media (prefers-reduced-motion: reduce) { html.ytmls-am ytmusic-menu-popup-renderer { animation: none; } }
+html.ytmls-am ytmusic-menu-popup-renderer:where(.ytmls-extra-motion-disabled *) { animation: none; }
 html.ytmls-am ytmusic-menu-popup-renderer :is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer, ytmusic-menu-service-item-download-renderer),
 html.ytmls-am ytmusic-menu-popup-renderer :is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer, ytmusic-menu-service-item-download-renderer) :is(a, tp-yt-paper-item, #navigation-endpoint, .yt-simple-endpoint) {
   min-height: 30px !important; border-radius: 7px !important;
@@ -831,7 +866,7 @@ html.ytmls-am ytmusic-menu-popup-renderer :is(ytmusic-menu-navigation-item-rende
 html.ytmls-am ytmusic-menu-popup-renderer yt-icon { width: 16px !important; height: 16px !important; margin-right: 12px !important; color: rgb(255 255 255 / .62) !important; }
 html.ytmls-am ytmusic-menu-popup-renderer :is(.text, yt-formatted-string) { font-size: 13px !important; font-weight: 400 !important; letter-spacing: .01em; color: rgb(255 255 255 / .92) !important; }
 html.ytmls-am ytmusic-menu-popup-renderer :is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer, ytmusic-menu-service-item-download-renderer):is(:hover, :has(:focus-visible)) {
-  background: var(--am-accent, #fa2d48) !important;
+  background: rgb(255 255 255 / .1) !important;
 }
 html.ytmls-am ytmusic-menu-popup-renderer :is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer, ytmusic-menu-service-item-download-renderer):is(:hover, :has(:focus-visible)) :is(.text, yt-formatted-string, yt-icon) {
   color: #fff !important;
@@ -1527,3 +1562,7 @@ html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytd-account-item-renderer, yt
 html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytd-account-item-renderer, ytmusic-account-item-renderer):hover { background: rgb(255 255 255 / .1) !important; }
 @media (prefers-reduced-motion: reduce) { html.ytmls-am ytmusic-multi-page-menu-renderer { animation: none; } }
 @media (prefers-reduced-transparency: reduce) { html.ytmls-am ytmusic-multi-page-menu-renderer { background: #232127 !important; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* Selection glide (selection-glide.js): while the highlight slides over, the new item's own one is
+   hidden (the sliding copy is drawn under it instead). */
+.ytmls-glide-to:not(#_):not(#_) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }

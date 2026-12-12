@@ -3,7 +3,7 @@
 // the plain knob where it lands. CSS only (pages-glass.css for the settings, liquid-glass.css for
 // the "…" menu): a class on the switch from the press, kept while it is held and for 450 ms after
 // the flip or let-go (300 ms for sliders); no blur and nothing drawn while it rests.
-// Sliders' knobs (the settings, the timing pane, the volume) are a lens while held: CSS only, under
+// Sliders' knobs (the settings, the timing pane, the volume, the song position) are a lens while held: CSS only, under
 // the same html.ytmls-switch-lens.
 // Off in the settings (ytmlsSwitchLens: false), with アニメーション off, or with the system's
 // reduced motion: the switches move exactly as before. Runs in the settings page and on YouTube Music.
@@ -36,6 +36,9 @@
   reduced.addEventListener?.('change', apply);
 
   const timers = new WeakMap();
+  // Sliders (the lens stays a shorter moment after the let-go and stretches with the drag, below):
+  // range inputs, the toolbar's volume and its song position bar.
+  const SLIDERS = 'input[type="range"], .ytmls-am-volume-slider, .ytmls-am-progress';
   // ms = how long it stays glass from now; 0 = until let go (lens(el, ms) is called again then).
   function lens(el, ms = LENS_MS) {
     if (!el || !root.classList.contains('ytmls-switch-lens')) return;
@@ -45,7 +48,7 @@
   }
   // Glass from the moment a switch or a slider is pressed, kept while it is held, and for a moment
   // after it is let go (a switch also gets its full time again when it flips, below).
-  const PRESSABLE = '.switch, #ytmls-more .ytmls-menu-switch-row, input[type="range"], .ytmls-am-volume-slider';
+  const PRESSABLE = '.switch, #ytmls-more .ytmls-menu-switch-row, input[type="range"], .ytmls-am-volume-slider, .ytmls-am-progress';
   let pressedLens = null;
   document.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
@@ -55,7 +58,7 @@
   }, true);
   const releaseLens = () => {
     const el = pressedLens; pressedLens = null;
-    if (el?.classList.contains('is-lens')) lens(el, el.matches('input[type="range"], .ytmls-am-volume-slider') ? SLIDER_LENS_MS : LENS_MS);
+    if (el?.classList.contains('is-lens')) lens(el, el.matches(SLIDERS) ? SLIDER_LENS_MS : LENS_MS);
   };
   document.addEventListener('pointerup', releaseLens, true);
   document.addEventListener('pointercancel', releaseLens, true);
@@ -73,7 +76,6 @@
   // Sliders: while a knob is held, the lens stretches along the track and thins the faster it is
   // dragged, and fills out again when the pointer slows or stops. Only a number on the slider
   // (--ytmls-lens-stretch, 0 to .35), read by the held knob's transform; nothing while it rests.
-  const SLIDERS = 'input[type="range"], .ytmls-am-volume-slider';
   let held = null, lastX = 0, lastT = 0, speed = 0, settleTimer = 0;
   const stretchTo = value => held?.style.setProperty('--ytmls-lens-stretch', value.toFixed(3));
   document.addEventListener('pointerdown', event => {

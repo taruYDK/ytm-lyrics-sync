@@ -537,6 +537,8 @@
     const signature = JSON.stringify(sections.map(items => items.map(item => [item.title, item.active])));
     if (signature === guideSignature) return;
     guideSignature = signature;
+    // The highlight slides from the page that was selected to the new one (selection-glide.js).
+    const was = ui.nav.querySelector('.ytmls-am-item.is-active')?.getBoundingClientRect();
     ui.nav.replaceChildren();
     sections.forEach((items, index) => {
       const group = document.createElement('div');
@@ -568,6 +570,8 @@
       }
       ui.nav.append(group);
     });
+    const now = ui.nav.querySelector('.ytmls-am-item.is-active');
+    if (was && now) globalThis.ytmlsGlide?.(ui.nav, was, now);
   }
 
   function runSearch(query) {
@@ -726,6 +730,8 @@
     const rect = ui.progress.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)));
     ui.progressFill.style.transform = `scaleX(${ratio})`;
+    // Where the glass knob sits while the bar is held (apple-shell.css, スイッチとスライダーのガラスの動き).
+    ui.progress.style.setProperty('--ytmls-seek', ratio.toFixed(4));
     return ratio;
   }
   // The time at the pointer, under the LCD: while the pointer is over the progress bar or drags it.
@@ -819,18 +825,19 @@
     root.style.setProperty('--ytmls-am-account-right', `${Math.max(8, Math.round(innerWidth - box.right))}px`);
   }
   addEventListener('resize', () => { if (root.style.getPropertyValue('--ytmls-am-account-top')) placeAccountMenu(); });
-  // Closing: YouTube Music hides the account menu at once (display: none on its dropdown). The
-  // moment it does, the dropdown is kept showing for 200 ms (not clickable) while the menu shrinks
-  // back toward the account button and fades, the way it grew out of it; then it is let go. Opened
-  // again meanwhile, the closing is dropped. Watched from the first time the menu is opened.
-  const ACCOUNT_CLOSE_MS = 200;
-  let accountDropdown = null;
+  // Closing: YouTube Music hides its menus at once (display: none on their dropdown). The moment it
+  // does, the dropdown is kept showing for 200 ms (not clickable) while the menu shrinks back the way
+  // it grew and fades; then it is let go. Opened again meanwhile, the closing is dropped. For the
+  // account menu (watched from the first time our account button opens it) and the song menus (⋮ and
+  // right click; watched from the first click that opens one).
+  const MENU_CLOSE_MS = 200;
+  const watchedDropdowns = new WeakSet();
   // tries: the first time, YouTube Music builds the menu a moment after the press (it loads it).
-  function watchAccountMenu(tries = 8) {
-    const dropdown = [...document.querySelectorAll('tp-yt-iron-dropdown')].find(d => d.querySelector('ytmusic-multi-page-menu-renderer'));
-    if (!dropdown) { if (tries > 0) setTimeout(() => watchAccountMenu(tries - 1), 150); return; }
-    if (dropdown === accountDropdown) return;
-    accountDropdown = dropdown;
+  function watchMenuClosing(menuSelector, tries = 8) {
+    const dropdown = [...document.querySelectorAll('tp-yt-iron-dropdown')].find(d => d.querySelector(menuSelector));
+    if (!dropdown) { if (tries > 0) setTimeout(() => watchMenuClosing(menuSelector, tries - 1), 150); return; }
+    if (watchedDropdowns.has(dropdown)) return;
+    watchedDropdowns.add(dropdown);
     let open = dropdown.style.display !== 'none', closing = null;
     const finish = () => {
       const run = closing; closing = null;
@@ -850,7 +857,7 @@
       if (!hidden) { open = true; return; }
       if (!open) return;
       open = false;
-      const menu = dropdown.querySelector('ytmusic-multi-page-menu-renderer');
+      const menu = dropdown.querySelector(menuSelector);
       const still = root.classList.contains('ytmls-extra-motion-disabled') || matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (!menu || still || typeof menu.animate !== 'function') return;
       closing = {animation: null};
@@ -859,7 +866,7 @@
       closing.animation = menu.animate([
         {opacity: 1, transform: 'none'},
         {opacity: 0, transform: 'scale(.9) translateY(-6px)'},
-      ], {duration: ACCOUNT_CLOSE_MS, easing: 'cubic-bezier(.4, 0, .7, .2)', fill: 'forwards'});
+      ], {duration: MENU_CLOSE_MS, easing: 'cubic-bezier(.4, 0, .7, .2)', fill: 'forwards'});
       const run = closing;
       run.animation.onfinish = () => {
         if (closing !== run) return;
@@ -868,6 +875,20 @@
       };
     }).observe(dropdown, {attributes: true, attributeFilter: ['style']});
   }
+  // The song menus open from YouTube Music's own ⋮ buttons and right clicks: after a click, once,
+  // until their dropdown is found (then nothing more is looked up).
+  let songMenuDropdown = null;
+  const findSongMenu = () => {
+    if (songMenuDropdown?.isConnected || !root.classList.contains('ytmls-am')) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const dropdown = [...document.querySelectorAll('tp-yt-iron-dropdown')].find(d => d.querySelector('ytmusic-menu-popup-renderer'));
+      if (!dropdown) return;
+      songMenuDropdown = dropdown;
+      watchMenuClosing('ytmusic-menu-popup-renderer', 0);
+    }));
+  };
+  document.addEventListener('click', findSongMenu, true);
+  document.addEventListener('contextmenu', findSongMenu, true);
   function togglePlayerPage() {
     if (!closePlayerPage()) openPlayerPage();
   }
@@ -1033,7 +1054,7 @@
     ui.progress = document.createElement('div');
     ui.progress.className = 'ytmls-am-progress';
     ui.progress.setAttribute('aria-label', '再生位置');
-    ui.progress.innerHTML = '<span class="ytmls-am-progress-track"><span class="ytmls-am-progress-fill"></span></span>';
+    ui.progress.innerHTML = '<span class="ytmls-am-progress-track"><span class="ytmls-am-progress-fill"></span></span><span class="ytmls-am-progress-knob"></span>';
     ui.progressFill = ui.progress.querySelector('.ytmls-am-progress-fill');
     ui.elapsed = document.createElement('span');
     ui.elapsed.className = 'ytmls-am-time ytmls-am-elapsed';
@@ -1049,7 +1070,7 @@
     ui.volume = createVolumeControl('ytmls-am-capsule');
     right.append(ui.volume, button('account', 'アカウント', 'account', () => {
       placeAccountMenu();
-      requestAnimationFrame(() => requestAnimationFrame(() => watchAccountMenu()));
+      requestAnimationFrame(() => requestAnimationFrame(() => watchMenuClosing('ytmusic-multi-page-menu-renderer')));
       const native = q('ytmusic-nav-bar ytmusic-settings-button');
       press(native?.querySelector('button, tp-yt-paper-icon-button, #button, img') || native);
     }));
