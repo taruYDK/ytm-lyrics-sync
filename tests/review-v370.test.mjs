@@ -502,3 +502,9 @@ test('player-page tabs: a press anywhere on the bar is taken (its ends, padding 
   assert.match(src, /pressArea: \(\) => tabs,/);
   assert.match(read('liquid-glass.css'), /tp-yt-paper-tabs > :is\(tp-yt-paper-icon-button, paper-icon-button, #left, #right\) \{ display: none !important; \}/);
 });
+
+test('song menus: the newer kind of row (yt-list-item-view-model) is drawn in white, not left dark on the glass', () => {
+  const css = read('apple-shell.css');
+  assert.match(css, /ytmusic-menu-popup-renderer yt-list-item-view-model \{ border-radius: 7px !important;[^}]*color: rgb\(255 255 255 \/ \.92\) !important; \}/);
+  assert.match(css, /yt-list-item-view-model :is\(span, a, button, yt-core-attributed-string, \.yt-core-attributed-string\) \{ color: rgb\(255 255 255 \/ \.92\) !important;/);
+});

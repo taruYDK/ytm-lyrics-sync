@@ -871,6 +871,13 @@ html.ytmls-am ytmusic-menu-popup-renderer :is(ytmusic-menu-navigation-item-rende
 html.ytmls-am ytmusic-menu-popup-renderer :is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer, ytmusic-menu-service-item-download-renderer):is(:hover, :has(:focus-visible)) :is(.text, yt-formatted-string, yt-icon) {
   color: #fff !important;
 }
+/* YouTube Music's newer kind of menu row (yt-list-item-view-model, e.g. ダウンロード): it is drawn
+   in YouTube's own colours, dark text and icon, which vanished on the dark glass (an empty row). The
+   same white text, dim icon, rounded rows and soft highlight as the others. */
+html.ytmls-am ytmusic-menu-popup-renderer yt-list-item-view-model { border-radius: 7px !important; overflow: hidden; background: transparent !important; color: rgb(255 255 255 / .92) !important; }
+html.ytmls-am ytmusic-menu-popup-renderer yt-list-item-view-model:is(:hover, :has(:focus-visible)) { background: rgb(255 255 255 / .1) !important; }
+html.ytmls-am ytmusic-menu-popup-renderer yt-list-item-view-model :is(span, a, button, yt-core-attributed-string, .yt-core-attributed-string) { color: rgb(255 255 255 / .92) !important; background-color: transparent !important; font-size: 13px !important; font-weight: 400 !important; }
+html.ytmls-am ytmusic-menu-popup-renderer yt-list-item-view-model :is(yt-icon, .yt-icon-shape, svg) { color: rgb(255 255 255 / .62) !important; fill: currentColor !important; }
 /* The play button on song artwork shows only under the pointer (or while that song plays), like the
    Mac; YouTube Music keeps it on songs all the time. */
 html.ytmls-am :is(ytmusic-two-row-item-renderer, ytmusic-responsive-list-item-renderer) ytmusic-item-thumbnail-overlay-renderer ytmusic-play-button-renderer:not([play-button-state="playing"]):not([play-button-state="paused"]):not([play-button-state="loading"]) {
