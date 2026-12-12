@@ -494,3 +494,11 @@ test('YouTube Music notifications: a glass capsule that drops out from under the
   assert.match(css, /html\.ytmls-am tp-yt-paper-toast\.paper-toast-open \{ animation: ytmls-am-toast-drop/);
   assert.match(css, /@keyframes ytmls-am-toast-drop \{\n  0% \{ scale: \.4 \.25; translate: -50% -16px; opacity: 0; \}/);
 });
+
+test('player-page tabs: a press anywhere on the bar is taken (its ends, padding and hidden scroll buttons too)', () => {
+  const src = fs.readFileSync(new URL('../src/content/glass-segment.js', import.meta.url), 'utf8');
+  assert.match(src, /const area = opts\.pressArea\?\.\(\) \|\| group;/);
+  assert.match(src, /area\.addEventListener\('pointerdown', event => \{/);
+  assert.match(src, /pressArea: \(\) => tabs,/);
+  assert.match(read('liquid-glass.css'), /tp-yt-paper-tabs > :is\(tp-yt-paper-icon-button, paper-icon-button, #left, #right\) \{ display: none !important; \}/);
+});
