@@ -693,9 +693,11 @@
   let lcdTitle = '';
   const motionStill = () => root.classList.contains('ytmls-extra-motion-disabled') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   function slideNowPlaying(title) {
+    // (A moment with no title between two songs is not a song: the slide goes from the last one.)
+    if (!title) return;
     const was = lcdTitle; lcdTitle = title;
     const info = ui.title?.parentElement;
-    if (!was || !title || was === title || !info || motionStill() || typeof info.animate !== 'function') return;
+    if (!was || was === title || !info || motionStill() || typeof info.animate !== 'function') return;
     info.parentElement.querySelectorAll(':scope > .ytmls-am-info-old').forEach(old => old.remove());
     const old = info.cloneNode(true);
     old.classList.add('ytmls-am-info-old');
@@ -751,7 +753,7 @@
   // 次の曲をのぞく: resting the mouse on the toolbar's 次へ shows the next song (artwork, title, artist)
   // on a small glass card under it. Read from the queue (the song after the one playing) only when it
   // shows; nothing when the queue has no next song.
-  let peekEl = null, peekTimer = 0;
+  let peekEl = null, peekTimer = 0, peekAnchor = null;
   function nextInQueue() {
     const queue = document.querySelector('ytmusic-player-queue') || document;
     // The video version of each song sits next to it, hidden (#counterpart-renderer): not a next song.
@@ -787,6 +789,7 @@
     const rect = anchor.getBoundingClientRect(), width = peekEl.offsetWidth;
     peekEl.style.left = `${Math.round(Math.min(innerWidth - width - 8, Math.max(8, rect.left + rect.width / 2 - width / 2)))}px`;
     peekEl.style.top = `${Math.round(rect.bottom + 8)}px`;
+    peekAnchor = anchor;
     peekEl.classList.add('is-on');
   }
   function bindNextPeek(el) {
@@ -1652,6 +1655,8 @@
     // A label left by a control that went away under the pointer (the fullscreen lyrics' volume,
     // closed with Esc while the mouse was on it: no pointerleave comes).
     if (tipEl?.classList.contains('is-on') && tipOwner && (!tipOwner.isConnected || !tipOwner.getClientRects().length)) hideTip();
+    // The next-song card, when its 次へ went away under the pointer (the toolbar rebuilt: no pointerleave).
+    if (peekEl?.classList.contains('is-on') && (!peekAnchor?.isConnected || !peekAnchor.matches(':hover'))) hidePeek();
     for (const toast of document.querySelectorAll('tp-yt-paper-toast')) {
       const style = getComputedStyle(toast);
       const gone = toast.classList.contains('ytmls-am-toast-gone');

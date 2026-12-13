@@ -538,7 +538,9 @@ test('playing song: three bars bounce on its artwork in the queue and lists, sti
 test('now-playing display: a new song slides the old title up and away and the new one up in', () => {
   const js = read('apple-shell.js');
   assert.match(js, /slideNowPlaying\(title\);\n\s*setScrollingText\(ui\.title, title\);/);
-  assert.match(js, /if \(!was \|\| !title \|\| was === title \|\| !info \|\| motionStill\(\)/);
+  assert.match(js, /if \(!title\) return;\n\s*const was = lcdTitle; lcdTitle = title;/, 'a moment with no title does not break the slide');
+  assert.match(js, /if \(!was \|\| was === title \|\| !info \|\| motionStill\(\)/);
+  assert.match(js, /if \(peekEl\?\.classList\.contains\('is-on'\) && \(!peekAnchor\?\.isConnected \|\| !peekAnchor\.matches\(':hover'\)\)\) hidePeek\(\);/);
 });
 
 test('next song peek: resting on 次へ shows the next queue song on a glass card', () => {
