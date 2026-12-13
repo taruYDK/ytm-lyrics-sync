@@ -13,6 +13,7 @@ const SYNC_KEYS = [
   "fontSize",
   "readingJapanese",
   "readingEnglish",
+  "showTranslation",
   "focusFade",
   "trackingPosition",
   "manualScrollReturnMs",

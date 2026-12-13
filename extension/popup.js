@@ -62,10 +62,11 @@ trackingPosition.addEventListener("change", () => saveTrackingSetting("trackingP
 manualScrollReturnMs.addEventListener("change", () => saveTrackingSetting("manualScrollReturnMs", Number(manualScrollReturnMs.value)));
 const readingJapaneseToggle = document.getElementById('readingJapaneseToggle');
 const readingEnglishToggle = document.getElementById('readingEnglishToggle');
-for (const [control, key] of [[readingJapaneseToggle, 'readingJapanese'], [readingEnglishToggle, 'readingEnglish']]) {
+const showTranslationToggle = document.getElementById('showTranslationToggle');
+for (const [control, key, statusId] of [[readingJapaneseToggle, 'readingJapanese', 'readingSettingsStatus'], [readingEnglishToggle, 'readingEnglish', 'readingSettingsStatus'], [showTranslationToggle, 'showTranslation', 'translationSettingsStatus']]) {
   control.addEventListener('change', () => chrome.storage.sync.set({[key]:control.checked}, () => {
     const error = chrome.runtime.lastError;
-    showPopupNotice(document.getElementById('readingSettingsStatus'), error ? '保存できませんでした。もう一度お試しください。' : '保存しました', !error);
+    showPopupNotice(document.getElementById(statusId), error ? '保存できませんでした。もう一度お試しください。' : '保存しました', !error);
   }));
 }
 const providerList = document.getElementById("providerList");
@@ -210,6 +211,7 @@ chrome.storage.sync.get(
     fontSize: 32,
     readingJapanese: true,
     readingEnglish: true,
+    showTranslation: false,
     focusFade: true,
     trackingPosition: 30,
     manualScrollReturnMs: 3500,
@@ -228,6 +230,7 @@ chrome.storage.sync.get(
     showTrackingPosition();
     readingJapaneseToggle.checked = data.readingJapanese !== false;
     readingEnglishToggle.checked = data.readingEnglish !== false;
+    showTranslationToggle.checked = data.showTranslation === true;
     enabledToggle.checked = data.enabled !== false;
     focusFadeToggle.checked = data.focusFade !== false;
     autoLyricsOnIdleToggle.checked = data.autoLyricsOnIdle !== false;

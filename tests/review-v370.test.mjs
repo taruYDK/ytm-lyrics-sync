@@ -550,3 +550,20 @@ test('next song peek: resting on 次へ shows the next queue song on a glass car
   assert.match(js, /peekTimer = setTimeout\(\(\) => showPeek\(el\), 450\);/);
   assert.match(css, /\.ytmls-am-peek\.is-on \{ opacity: 1; transform: none; visibility: visible;/);
 });
+
+test('和訳: a Japanese translation under each line of foreign lyrics, from the browser\'s own translator (menu switch per song, setting for all songs)', () => {
+  const src = name => fs.readFileSync(new URL(`../src/content/${name}`, import.meta.url), 'utf8');
+  const lt = src('lyrics-translation.js'), practice = src('practice.js');
+  assert.match(JSON.parse(fs.readFileSync(new URL('../src/content-order.json', import.meta.url), 'utf8')).join(','), /lyrics-translation\.js,practice\.js/);
+  assert.match(lt, /api\.Translator\.create\(\{sourceLanguage: source, targetLanguage: 'ja', monitor\}\)/);
+  assert.match(lt, /if \(count\(\/\[\\p\{Script=Hiragana\}\\p\{Script=Katakana\}\]\/gu\)\) return 'ja';/, 'Japanese lyrics are not translated');
+  assert.match(practice, /\['和訳','showTranslation','translate'\]\];/);
+  assert.match(practice, /if\(key==='showTranslation'&&on\)void startLyricsTranslationFromClick\(STATE\.lines\);/, 'the download starts from the click');
+  assert.match(practice, /if\(prep\.error\)\{if\(own\)showTranslationNotice\(prep\.error\);\}/, 'quiet when on only by the setting for all songs');
+  assert.match(practice, /showTranslation:data\.showTranslation===true/);
+  assert.match(read('popup.html'), /id="showTranslationToggle"/);
+  assert.match(read('popup.js'), /\[showTranslationToggle, 'showTranslation', 'translationSettingsStatus'\]/);
+  assert.match(read('backup.js'), /"showTranslation",/);
+  assert.match(read('player-bridge.js'), /if \(message\.type === 'translation'\) \{/);
+  assert.match(read('liquid-glass.css'), /#ytmls-more \[data-icon="translate"\]/);
+});

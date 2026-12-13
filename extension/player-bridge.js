@@ -25,6 +25,8 @@
   }
 
   let enabled = true, metadataAt = -Infinity, metadata = null, metadataPlayer = null;
+  const bridgeTranslators = new Map();
+  const bridgeTranslatorsInUse = new Map(); // source → translations running
   function publish(forceMetadata = false) {
     if (!enabled) return;
     const sampledAt = performance.now();
@@ -146,6 +148,57 @@
       return;
     }
     // How long the sound fades on pause / resume (pause-fade.js, the 一時停止のフェード setting).
+    // Japanese translations of the lyrics (lyrics-translation.js), when the extension's own world
+    // cannot reach the browser's built-in translator. Only text goes back and forth.
+    if (message.type === 'translation') {
+      const p = message.payload || {};
+      const reply = (result, error) => post({type: 'translation-result', payload: {id: p.id, result, error}});
+      const api = globalThis.Translator;
+      if (!api) { reply(null, 'unavailable'); return; }
+      // A language code only (en, pt-BR …); at most a few translators kept.
+      const source = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(String(p.source || '')) ? String(p.source) : '';
+      if (p.op !== 'detect' && !source) { reply(null, 'unavailable'); return; }
+      const translatorFor = () => {
+        if (!bridgeTranslators.has(source) && bridgeTranslators.size >= 4) {
+          // The oldest one not translating right now (one in use is never ended under its request).
+          const idle = [...bridgeTranslators.keys()].find(key => !bridgeTranslatorsInUse.get(key));
+          if (idle !== undefined) {
+            const made = bridgeTranslators.get(idle);
+            bridgeTranslators.delete(idle);
+            Promise.resolve(made).then(t => t?.destroy?.(), () => {});
+          }
+        }
+        if (!bridgeTranslators.has(source)) {
+          const made = api.create({sourceLanguage: source, targetLanguage: 'ja'});
+          bridgeTranslators.set(source, made);
+          // Only this attempt's entry (a newer one made after it stays).
+          made.catch(() => { if (bridgeTranslators.get(source) === made) bridgeTranslators.delete(source); });
+        }
+        return bridgeTranslators.get(source);
+      };
+      // Lyrics text only: a bounded length.
+      if (String(p.text || '').length > 6000) { reply(null, 'too long'); return; }
+      (async () => {
+        if (p.op === 'detect') {
+          if (!globalThis.LanguageDetector) return '';
+          const detector = await globalThis.LanguageDetector.create();
+          let results;
+          try { results = await detector.detect(String(p.text || '')); }
+          finally { try { if (detector.destroy) detector.destroy(); } catch (_) {} }
+          const best = results && results[0];
+          return best && best.confidence > 0.4 && best.detectedLanguage !== 'und' ? String(best.detectedLanguage).split('-')[0] : '';
+        }
+        if (p.op === 'availability') return String(await api.availability({sourceLanguage: source, targetLanguage: 'ja'}));
+        if (p.op === 'prepare') { await translatorFor(); return true; }
+        if (p.op === 'translate') {
+          bridgeTranslatorsInUse.set(source, (bridgeTranslatorsInUse.get(source) || 0) + 1);
+          try { return String(await (await translatorFor()).translate(String(p.text || ''))); }
+          finally { bridgeTranslatorsInUse.set(source, Math.max(0, (bridgeTranslatorsInUse.get(source) || 1) - 1)); }
+        }
+        throw Error('unknown');
+      })().then(result => reply(result, null), error => reply(null, String(error && error.message || error)));
+      return;
+    }
     if (message.type === 'fade-config') {
       const ms = Number(message.payload?.ms);
       fadeMs = Number.isFinite(ms) ? Math.min(1500, Math.max(0, ms)) : 300;
