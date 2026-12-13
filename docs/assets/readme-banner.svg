@@ -9,9 +9,8 @@
 <radialGradient id="iglow" cx=".3" cy=".2" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient>
 <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient>
 <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".5" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity=".45"/></linearGradient>
-<linearGradient id="sung" x1="690" y1="0" x2="978" y2="0" gradientUnits="userSpaceOnUse"><stop offset=".62" stop-color="#fff"/><stop offset=".62" stop-color="#fff" stop-opacity=".5"/></linearGradient>
+<clipPath id="sungPart"><rect x="670" y="140" width="199" height="60"/></clipPath>
 <filter id="sh" x="-20%" y="-30%" width="140%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#2a0640" flood-opacity=".35"/></filter>
-<filter id="ish" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#2a0640" flood-opacity=".35"/></filter>
 <clipPath id="round"><rect width="1200" height="330" rx="24"/></clipPath>
 </defs>
 <g clip-path="url(#round)">
@@ -20,7 +19,7 @@
 <circle cx="560" cy="330" r="240" fill="url(#blob2)"/>
 <rect width="1200" height="330" fill="url(#glow)"/>
 </g>
-<g transform="translate(64 62) scale(.1484)" filter="url(#ish)"><rect width="512" height="512" rx="114" fill="url(#ibg)"/>
+<g transform="translate(64 62) scale(.1484)"><rect width="512" height="512" rx="114" fill="url(#ibg)"/>
 <rect width="512" height="512" rx="114" fill="url(#iglow)"/>
 <rect x="76" y="104" width="360" height="304" rx="64" fill="url(#glass)" stroke="url(#rim)" stroke-width="7"/>
 <rect x="124" y="160" width="190" height="26" rx="13" fill="#fff" opacity=".45"/>
@@ -35,7 +34,8 @@
 <g filter="url(#sh)"><rect x="650" y="46" width="500" height="238" rx="36" fill="url(#glass)" stroke="url(#rim)" stroke-width="2"/></g>
 <text x="690" y="104" fill="#fff" fill-opacity=".5" font-size="22" font-weight="700">静かな夜に 灯りがともる</text>
 <g fill="#fff" font-size="13" font-weight="700"><text x="708" y="146" text-anchor="middle">きみ</text><text x="780" y="146" text-anchor="middle">こえ</text><text x="852" y="146" text-anchor="middle">き</text></g>
-<text x="708 744 780 816 852 888 924 960" y="186" text-anchor="middle" fill="url(#sung)" font-size="34" font-weight="800">君の声が聞こえる</text>
+<text x="708 744 780 816 852 888 924 960" y="186" text-anchor="middle" fill="#fff" fill-opacity=".5" font-size="34" font-weight="800">君の声が聞こえる</text>
+<text x="708 744 780 816 852 888 924 960" y="186" text-anchor="middle" fill="#fff" font-size="34" font-weight="800" clip-path="url(#sungPart)">君の声が聞こえる</text>
 <text x="690" y="246" fill="#fff" fill-opacity=".5" font-size="22" font-weight="700">ふたりで歩く 帰り道</text>
 </g>
 </svg>
