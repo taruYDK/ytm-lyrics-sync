@@ -686,6 +686,27 @@
       holder.style.setProperty('--ytmls-am-scroll-time', `${Math.min(14, Math.max(4, over / 28 + 3)).toFixed(1)}s`);
     });
   }
+  // A new song in the now-playing display: the old title and artist slide up and away while the new
+  // ones come up from below, instead of the text simply changing. A copy of the old text is laid over
+  // the same place for the slide (the LCD clips it) and removed after. Not for the first song, nor
+  // with アニメーション off or reduced motion.
+  let lcdTitle = '';
+  const motionStill = () => root.classList.contains('ytmls-extra-motion-disabled') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function slideNowPlaying(title) {
+    const was = lcdTitle; lcdTitle = title;
+    const info = ui.title?.parentElement;
+    if (!was || !title || was === title || !info || motionStill() || typeof info.animate !== 'function') return;
+    info.parentElement.querySelectorAll(':scope > .ytmls-am-info-old').forEach(old => old.remove());
+    const old = info.cloneNode(true);
+    old.classList.add('ytmls-am-info-old');
+    old.removeAttribute('id');
+    old.setAttribute('aria-hidden', 'true');
+    old.inert = true;
+    info.after(old);
+    old.animate([{transform: 'none', opacity: 1}, {transform: 'translateY(-14px)', opacity: 0}], {duration: 260, easing: 'cubic-bezier(.4, 0, .9, .4)', fill: 'forwards'})
+      .onfinish = () => old.remove();
+    info.animate([{transform: 'translateY(14px)', opacity: 0}, {transform: 'none', opacity: 1}], {duration: 460, delay: 60, easing: 'cubic-bezier(.3, 1.3, .5, 1)', fill: 'backwards'});
+  }
   function updateNowPlaying() {
     if (!ui.lcd) return;
     const bar = playerBar();
@@ -707,6 +728,7 @@
       ui.star.setAttribute('aria-pressed', String(liked));
     }
     syncVolumeControls();
+    slideNowPlaying(title);
     setScrollingText(ui.title, title);
     setScrollingText(ui.subtitle, subtitle);
     if (art && ui.art.getAttribute('src') !== art) ui.art.setAttribute('src', art);
@@ -726,6 +748,56 @@
     ui.account.hidden = !q('ytmusic-nav-bar ytmusic-settings-button');
   }
 
+  // 次の曲をのぞく: resting the mouse on the toolbar's 次へ shows the next song (artwork, title, artist)
+  // on a small glass card under it. Read from the queue (the song after the one playing) only when it
+  // shows; nothing when the queue has no next song.
+  let peekEl = null, peekTimer = 0;
+  function nextInQueue() {
+    const queue = document.querySelector('ytmusic-player-queue') || document;
+    // The video version of each song sits next to it, hidden (#counterpart-renderer): not a next song.
+    const items = [...queue.querySelectorAll('ytmusic-player-queue-item')].filter(item => !item.closest('#counterpart-renderer'));
+    const at = items.findIndex(item => item.hasAttribute('selected'));
+    const next = at >= 0 ? items[at + 1] : null;
+    const title = next?.querySelector('.song-title')?.textContent.trim();
+    if (!title) return null;
+    const artist = (next.querySelector('.byline')?.textContent || '').split(/[•·]/)[0].trim();
+    const img = next.querySelector('img');
+    return {title, artist, art: img?.currentSrc || img?.src || ''};
+  }
+  function hidePeek() {
+    clearTimeout(peekTimer);
+    peekEl?.classList.remove('is-on');
+  }
+  function showPeek(anchor) {
+    const next = nextInQueue();
+    if (!next || !anchor.isConnected) return;
+    if (!peekEl || !peekEl.isConnected) {
+      peekEl = document.createElement('div');
+      peekEl.className = 'ytmls-am-peek';
+      peekEl.setAttribute('aria-hidden', 'true');
+      peekEl.innerHTML = '<img alt=""><div><div class="ytmls-am-peek-label">次に再生</div><div class="ytmls-am-peek-title"></div><div class="ytmls-am-peek-artist"></div></div>';
+      document.body.append(peekEl);
+    }
+    const [img, text] = peekEl.children;
+    img.hidden = !/^https:/.test(next.art);
+    if (!img.hidden && img.getAttribute('src') !== next.art) img.setAttribute('src', next.art);
+    text.children[1].textContent = next.title;
+    text.children[2].textContent = next.artist;
+    text.children[2].hidden = !next.artist;
+    const rect = anchor.getBoundingClientRect(), width = peekEl.offsetWidth;
+    peekEl.style.left = `${Math.round(Math.min(innerWidth - width - 8, Math.max(8, rect.left + rect.width / 2 - width / 2)))}px`;
+    peekEl.style.top = `${Math.round(rect.bottom + 8)}px`;
+    peekEl.classList.add('is-on');
+  }
+  function bindNextPeek(el) {
+    el.addEventListener('pointerenter', event => {
+      if (event.pointerType !== 'mouse') return;
+      clearTimeout(peekTimer);
+      peekTimer = setTimeout(() => showPeek(el), 450);
+    });
+    for (const type of ['pointerleave', 'pointerdown']) el.addEventListener(type, hidePeek);
+    return el;
+  }
   function seekFromPointer(event) {
     const rect = ui.progress.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)));
@@ -1084,7 +1156,7 @@
       button('shuffle', 'シャッフル', 'shuffle', transport.shuffle),
       button('prev', '前へ', 'prev', transport.prev),
       button('play', '再生', 'play', transport.play),
-      button('next', '次へ', 'next', transport.next),
+      bindNextPeek(button('next', '次へ', 'next', transport.next)),
       button('repeat', 'リピート', 'repeat', transport.repeat),
     );
     // The sidebar stays out of the way (like the Mac's full screen player); the pointer at the

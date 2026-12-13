@@ -593,3 +593,8 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 - **README の帯**（2026-12-13）：新しいアイコンに合わせて作り直し（docs/assets/readme-banner.svg）。赤〜紫のグラデーション、左にアイコンと名前・キャッチコピー、右にガラスの板の歌詞の見本（今の行は途中まで白く光り、読み仮名つき。歌詞の文は自作）。読み仮名は 1 文字ずつ位置を指定してずれないようにした。
 - **2026-12-13 の確認で直したこと**：曲メニューの「2回目で閉じる」の印（`closeByToggle`）が、ボタンの上で押して外で離したとき（click が来ないとき）に残り、あとのキーボードのクリックまで「2回目」と扱うおそれ → pointerup/pointercancel のあと消す。タッチの touchstart/touchend は止めるだけ（window のタッチの受け取りは passive なので preventDefault は警告になるだけ）。
 - **v3.8.1 として出す**（2026-12-13）：manifest・package.json・README は 3.8.1。以後の開発版 ZIP は dist の manifest の `version_name` を 3.8.2-dev に書き換える（`version` は 3.8.1 のまま）。
+
+## 3.8.2-dev で足した見た目（2026-12-13、5 案から 3 つ選択）
+- **再生中の曲に動くバー**：キュー（`ytmusic-player-queue-item[play-button-state=playing|paused]`）とリスト（`ytmusic-responsive-list-item-renderer` の再生ボタンの `play-button-state`）で、再生中の曲のジャケット（`ytmusic-item-thumbnail-overlay-renderer::after`）に白い 3 本のバー。background-size のアニメーション（1.1 秒）、一時停止で止まる、マウスを乗せると YouTube Music のボタン。CSS だけ。1000 曲のキュー・プレイリストのスクロールで引っかかりなし。
+- **曲が変わるときの上のバー**：`slideNowPlaying`。前の曲名と歌手の写し（`.ytmls-am-info-old`、同じ枠に重ねる）が上へ抜け（0.26 秒）、新しい曲名が下から入る（0.46 秒、ばね）。最初の曲・アニメーションオフ・動きを減らすでは無し。
+- **次の曲をのぞく**：上のバーの「次へ」にマウスを 0.45 秒乗せると、キューの次の曲（選ばれた曲の次、動画版 `#counterpart-renderer` は除く）のジャケット・曲名・歌手をガラスのカード（`.ytmls-am-peek`）で下に出す。押す・離れると消える。次の曲がなければ出さない。

@@ -526,3 +526,25 @@ test('song menus: a second press on the ⋮ that opened one closes it; the dropd
   assert.match(js, /document\.body\.dispatchEvent\(new CustomEvent\('tap', \{bubbles: true, composed: true\}\)\);/);
   assert.match(css, /:is\(#contentWrapper, \.dropdown-content\) \{ opacity: 1 !important; \}/);
 });
+
+test('playing song: three bars bounce on its artwork in the queue and lists, still while paused, YouTube Music button under the pointer', () => {
+  const css = read('apple-shell.css');
+  assert.match(css, /ytmusic-player-queue-item:is\(\[play-button-state="playing"\], \[play-button-state="paused"\]\) ytmusic-item-thumbnail-overlay-renderer/);
+  assert.match(css, /animation: ytmls-am-eq 1\.1s linear infinite;/);
+  assert.match(css, /\[play-button-state="paused"\]\)\)::after \{ animation-play-state: paused; \}/);
+  assert.doesNotMatch(css, /:has\([^)]*\)\s+\*/, 'no descendant rules under :has');
+});
+
+test('now-playing display: a new song slides the old title up and away and the new one up in', () => {
+  const js = read('apple-shell.js');
+  assert.match(js, /slideNowPlaying\(title\);\n\s*setScrollingText\(ui\.title, title\);/);
+  assert.match(js, /if \(!was \|\| !title \|\| was === title \|\| !info \|\| motionStill\(\)/);
+});
+
+test('next song peek: resting on 次へ shows the next queue song on a glass card', () => {
+  const js = read('apple-shell.js'), css = read('apple-shell.css');
+  assert.match(js, /bindNextPeek\(button\('next', '次へ', 'next', transport\.next\)\),/);
+  assert.match(js, /filter\(item => !item\.closest\('#counterpart-renderer'\)\)/);
+  assert.match(js, /peekTimer = setTimeout\(\(\) => showPeek\(el\), 450\);/);
+  assert.match(css, /\.ytmls-am-peek\.is-on \{ opacity: 1; transform: none; visibility: visible;/);
+});
