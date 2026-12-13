@@ -443,10 +443,86 @@ test('account menu: the wrappers around it draw nothing and do not scroll; one h
 
 test('account menu: closing shrinks it back toward the button over 200 ms instead of vanishing', () => {
   const js = read('apple-shell.js');
-  assert.match(js, /const ACCOUNT_CLOSE_MS = 200;/);
+  assert.match(js, /const MENU_CLOSE_MS = 200;/);
+  assert.match(js, /watchMenuClosing\('ytmusic-multi-page-menu-renderer'\)/);
   assert.match(js, /dropdown\.style\.setProperty\('display', 'block', 'important'\);\n\s*dropdown\.style\.pointerEvents = 'none';/, 'kept showing, not clickable, while it closes');
   assert.match(js, /\{opacity: 0, transform: 'scale\(\.9\) translateY\(-6px\)'\}/);
   assert.match(js, /else if \(!held\(\)\) \{ finish\(\); open = true; \}/, 'opened again meanwhile (its own display over ours): the closing stops');
   assert.match(js, /if \(hidden\) dropdown\.style\.setProperty\('display', 'block', 'important'\);/, 'hidden again meanwhile: still held for the closing');
   assert.match(js, /const still = root\.classList\.contains\('ytmls-extra-motion-disabled'\) \|\| matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches;/);
+});
+
+test('selection glide: the sidebar and the settings categories slide their highlight from the old item, loaded where they are used', () => {
+  const glide = read('selection-glide.js');
+  assert.match(glide, /globalThis\.ytmlsGlide = \(list, fromRect, toItem\) =>/);
+  assert.match(glide, /toItem\.style\.transition = 'none';[\s\S]*const to = toItem\.getBoundingClientRect\(\)/, 'transition off before reading the highlight');
+  assert.match(glide, /still\(\) \|\| typeof toItem\.animate/, 'off with motion off or reduced motion');
+  assert.match(read('apple-shell.js'), /globalThis\.ytmlsGlide\?\.\(ui\.nav, was, now\)/);
+  assert.match(read('popup-navigation.js'), /globalThis\.ytmlsGlide\?\.\(nav,wasRect,links\[index\]\)/);
+  assert.match(read('popup.html'), /<script src="selection-glide\.js"><\/script>\n<script src="popup-navigation\.js"><\/script>/);
+  const manifest = JSON.parse(read('manifest.json'));
+  const js = manifest.content_scripts.flatMap(c => c.js || []);
+  assert.ok(js.indexOf('selection-glide.js') >= 0 && js.indexOf('selection-glide.js') < js.indexOf('apple-shell.js'));
+  for (const css of ['apple-shell.css', 'pages-glass.css']) assert.match(read(css), /\.ytmls-glide-to:not\(#_\):not\(#_\) \{ background: transparent !important;/);
+});
+
+test('song position bar: a glass knob while held, under the glass setting', () => {
+  assert.match(read('apple-shell.js'), /<span class="ytmls-am-progress-knob"><\/span>/);
+  assert.match(read('apple-shell.js'), /ui\.progress\.style\.setProperty\('--ytmls-seek', ratio\.toFixed\(4\)\);/);
+  assert.match(read('apple-shell.css'), /html\.ytmls-switch-lens \.ytmls-am-progress:is\(\.is-seeking, \.is-lens\) \.ytmls-am-progress-knob \{/);
+  assert.match(read('switch-lens.js'), /const SLIDERS = 'input\[type="range"\], \.ytmls-am-volume-slider, \.ytmls-am-progress';/);
+});
+
+test('song menus: account-menu glass, soft rounded highlight, grow in and shrink back out', () => {
+  const css = read('apple-shell.css'), js = read('apple-shell.js');
+  assert.match(css, /background: rgb\(30 28 34 \/ \.72\) !important;/);
+  assert.match(css, /ytmusic-menu-popup-renderer \{ transform-origin: 50% 0; animation: ytmls-am-account-in/);
+  assert.match(css, /download-renderer\):is\(:hover, :has\(:focus-visible\)\) \{\n  background: rgb\(255 255 255 \/ \.1\) !important;/, 'soft row highlight, not the red one');
+  assert.match(js, /watchMenuClosing\('ytmusic-menu-popup-renderer', 0\)/);
+  assert.match(js, /document\.addEventListener\('contextmenu', findSongMenu, true\);/);
+});
+
+test('lyric lines: a faint glass plate under the pointer, mouse only', () => {
+  const css = read('style.css');
+  assert.match(css, /@media \(hover: hover\) \{\n  \.ytmls-line\[role="button"\] \{ position: relative; isolation: isolate; \}/);
+  assert.match(css, /\.ytmls-line\[role="button"\]:hover::before \{ opacity: 1; transform: none; \}/);
+});
+
+test('YouTube Music notifications: a glass capsule that drops out from under the now-playing display', () => {
+  const css = read('apple-shell.css');
+  assert.match(css, /html\.ytmls-am tp-yt-paper-toast \{ border-radius: 999px !important; transform: none !important;/);
+  assert.match(css, /html\.ytmls-am tp-yt-paper-toast\.paper-toast-open \{ animation: ytmls-am-toast-drop/);
+  assert.match(css, /@keyframes ytmls-am-toast-drop \{\n  0% \{ scale: \.4 \.25; translate: -50% -16px; opacity: 0; \}/);
+});
+
+test('player-page tabs: a press anywhere on the bar is taken (its ends, padding and hidden scroll buttons too)', () => {
+  const src = fs.readFileSync(new URL('../src/content/glass-segment.js', import.meta.url), 'utf8');
+  assert.match(src, /const area = opts\.pressArea\?\.\(\) \|\| group;/);
+  assert.match(src, /area\.addEventListener\('pointerdown', event => \{/);
+  assert.match(src, /pressArea: \(\) => tabs,/);
+  assert.match(read('liquid-glass.css'), /tp-yt-paper-tabs > :is\(tp-yt-paper-icon-button, paper-icon-button, #left, #right\) \{ display: none !important; \}/);
+});
+
+test('song menus: the newer kind of row (yt-list-item-view-model) is drawn in white, not left dark on the glass', () => {
+  const css = read('apple-shell.css');
+  assert.match(css, /ytmusic-menu-popup-renderer yt-list-item-view-model \{ border-radius: 7px !important;[^}]*color: rgb\(255 255 255 \/ \.92\) !important; \}/);
+  assert.match(css, /yt-list-item-view-model :is\(span, a, button, yt-core-attributed-string, \.yt-core-attributed-string\) \{ color: rgb\(255 255 255 \/ \.92\) !important;/);
+});
+
+test('song menus: a row YouTube Music hides (its inner item hidden) takes no room (no empty gap)', () => {
+  const css = read('apple-shell.css');
+  assert.match(css, /ytmusic-menu-service-item-download-renderer\):not\(#_\) \{ min-height: 0 !important; \}/);
+});
+
+test('lyric hover plate fits: desktop lyrics keep a 12px left margin, the plate reaches 10px into it', () => {
+  assert.match(read('lyrics-position.css'), /@media \(min-width:1101px\) \{ #ytmls-panel > #ytmls-list \{ padding-left:12px; \} \}/);
+  assert.match(read('style.css'), /inset: 4px -14px 4px -10px;/);
+});
+
+test('song menus: a second press on the ⋮ that opened one closes it; the dropdown is not faded as a whole (the glass keeps its blur)', () => {
+  const js = read('apple-shell.js'), css = read('apple-shell.css');
+  assert.match(js, /songMenuOpener = lastPress && performance\.now\(\) - lastPress\.at < 1500 \? lastPress\.el : null;/);
+  assert.match(js, /closeByToggle = event\.button === 0 && root\.classList\.contains\('ytmls-am'\) && songMenuShown\(\) && Boolean\(songMenuOpener\?\.isConnected && songMenuOpener\.contains\(event\.target\)\);/);
+  assert.match(js, /document\.body\.dispatchEvent\(new CustomEvent\('tap', \{bubbles: true, composed: true\}\)\);/);
+  assert.match(css, /:is\(#contentWrapper, \.dropdown-content\) \{ opacity: 1 !important; \}/);
 });

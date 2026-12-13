@@ -41,6 +41,10 @@ function attachGlassSegment(group, opts = {}) {
  // Now Playing page is closed; a press there must not lift a drop over the home page).
  const canPress = opts.canPress || (() => true);
  const settleMs = opts.settleMs || 0;
+ // Where a press is taken: the control itself, or a larger frame drawn as the control (YouTube
+ // Music's tab bar: its capsule is the whole bar, and a press on the bar beside the tabs, on its
+ // padding or its hidden scroll buttons, did nothing).
+ const area = opts.pressArea?.() || group;
  const thumb = document.createElement('span');
  thumb.className = 'ytmls-seg-thumb';
  thumb.setAttribute('aria-hidden', 'true');
@@ -346,7 +350,7 @@ function attachGlassSegment(group, opts = {}) {
   const from = press ? Math.round(press.startX) : '?', to = press ? Math.round(press.lastX) : '?';
   glassLensReport.lastEnd = `${how} ${from}->${to}`;
  }
- group.addEventListener('pointerdown', event => {
+ area.addEventListener('pointerdown', event => {
   // Only a real press lifts the drop: the automatic switch to 歌詞 sends made-up pointer events.
   if (event.isTrusted === false) return;
   if (event.button !== 0 || !enabled() || !canPress() || buttons().every(isDisabled)) return;
@@ -358,10 +362,10 @@ function attachGlassSegment(group, opts = {}) {
  // Losing the capture does not end the drag (the window still reports the pointer).
  group.addEventListener('lostpointercapture', () => { if (state.dragging && press) glassLensReport.lastEnd = 'capture lost (still following)'; });
  // Keep the browser from starting its own selection or drag from the labels.
- group.addEventListener('dragstart', event => event.preventDefault());
- group.addEventListener('selectstart', event => event.preventDefault());
+ area.addEventListener('dragstart', event => event.preventDefault());
+ area.addEventListener('selectstart', event => event.preventDefault());
  // Pointer clicks were handled above; keyboard clicks (Enter, Space) still move the bead.
- group.addEventListener('click', event => {
+ area.addEventListener('click', event => {
   if (event.isTrusted && suppressClick) { event.stopPropagation(); event.preventDefault(); return; }
   const button = itemOf(event.target);
   if (button && !isDisabled(button) && !state.dragging) { const s = slot(button); if (s.w) moveTo(s.x, s.w); }
@@ -369,9 +373,9 @@ function attachGlassSegment(group, opts = {}) {
  // The page's own press handling (YouTube Music selects a tab on its own tap) must not also act on
  // a press this control is handling: the release already chose.
  for (const type of ['mousedown', 'mouseup', 'touchstart', 'touchend']) {
-  group.addEventListener(type, event => { if ((press || state.dragging || suppressClick) && event.isTrusted) event.stopPropagation(); }, true);
+  area.addEventListener(type, event => { if ((press || state.dragging || suppressClick) && event.isTrusted) event.stopPropagation(); }, true);
  }
- group.addEventListener('contextmenu', event => { if (press || state.dragging) event.preventDefault(); });
+ area.addEventListener('contextmenu', event => { if (press || state.dragging) event.preventDefault(); });
 
  // A scroll or resize during a drag moves the control: measure it again.
  const remeasure = () => { if (state.dragging) measure(); };
@@ -478,6 +482,7 @@ function ensureYtmTabGlassSegment() {
   isSelected: ytmTabSelected,
   isDisabled: ytmTabDisabled,
   activate: activateYtmTab,
+  pressArea: () => tabs,
   watch: ['aria-selected', 'class'],
   settleMs: 300,
   enabled: () => document.documentElement.classList.contains('music-glass'),

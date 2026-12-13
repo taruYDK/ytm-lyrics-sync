@@ -537,6 +537,8 @@
     const signature = JSON.stringify(sections.map(items => items.map(item => [item.title, item.active])));
     if (signature === guideSignature) return;
     guideSignature = signature;
+    // The highlight slides from the page that was selected to the new one (selection-glide.js).
+    const was = ui.nav.querySelector('.ytmls-am-item.is-active')?.getBoundingClientRect();
     ui.nav.replaceChildren();
     sections.forEach((items, index) => {
       const group = document.createElement('div');
@@ -568,6 +570,8 @@
       }
       ui.nav.append(group);
     });
+    const now = ui.nav.querySelector('.ytmls-am-item.is-active');
+    if (was && now) globalThis.ytmlsGlide?.(ui.nav, was, now);
   }
 
   function runSearch(query) {
@@ -726,6 +730,8 @@
     const rect = ui.progress.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)));
     ui.progressFill.style.transform = `scaleX(${ratio})`;
+    // Where the glass knob sits while the bar is held (apple-shell.css, スイッチとスライダーのガラスの動き).
+    ui.progress.style.setProperty('--ytmls-seek', ratio.toFixed(4));
     return ratio;
   }
   // The time at the pointer, under the LCD: while the pointer is over the progress bar or drags it.
@@ -819,19 +825,21 @@
     root.style.setProperty('--ytmls-am-account-right', `${Math.max(8, Math.round(innerWidth - box.right))}px`);
   }
   addEventListener('resize', () => { if (root.style.getPropertyValue('--ytmls-am-account-top')) placeAccountMenu(); });
-  // Closing: YouTube Music hides the account menu at once (display: none on its dropdown). The
-  // moment it does, the dropdown is kept showing for 200 ms (not clickable) while the menu shrinks
-  // back toward the account button and fades, the way it grew out of it; then it is let go. Opened
-  // again meanwhile, the closing is dropped. Watched from the first time the menu is opened.
-  const ACCOUNT_CLOSE_MS = 200;
-  let accountDropdown = null;
+  // Closing: YouTube Music hides its menus at once (display: none on their dropdown). The moment it
+  // does, the dropdown is kept showing for 200 ms (not clickable) while the menu shrinks back the way
+  // it grew and fades; then it is let go. Opened again meanwhile, the closing is dropped. For the
+  // account menu (watched from the first time our account button opens it) and the song menus (⋮ and
+  // right click; watched from the first click that opens one).
+  const MENU_CLOSE_MS = 200;
+  const watchedDropdowns = new WeakSet();
   // tries: the first time, YouTube Music builds the menu a moment after the press (it loads it).
-  function watchAccountMenu(tries = 8) {
-    const dropdown = [...document.querySelectorAll('tp-yt-iron-dropdown')].find(d => d.querySelector('ytmusic-multi-page-menu-renderer'));
-    if (!dropdown) { if (tries > 0) setTimeout(() => watchAccountMenu(tries - 1), 150); return; }
-    if (dropdown === accountDropdown) return;
-    accountDropdown = dropdown;
+  function watchMenuClosing(menuSelector, tries = 8) {
+    const dropdown = [...document.querySelectorAll('tp-yt-iron-dropdown')].find(d => d.querySelector(menuSelector));
+    if (!dropdown) { if (tries > 0) setTimeout(() => watchMenuClosing(menuSelector, tries - 1), 150); return; }
+    if (watchedDropdowns.has(dropdown)) return;
+    watchedDropdowns.add(dropdown);
     let open = dropdown.style.display !== 'none', closing = null;
+    dropdown.ytmlsMenuClosing = () => Boolean(closing);
     const finish = () => {
       const run = closing; closing = null;
       run?.animation.cancel();
@@ -847,10 +855,17 @@
         else if (!held()) { finish(); open = true; }
         return;
       }
-      if (!hidden) { open = true; return; }
+      if (!hidden) {
+        if (!open && menuSelector === 'ytmusic-menu-popup-renderer') {
+          // The button that opened it (pressed just before), for closing it with a second press.
+          songMenuOpener = lastPress && performance.now() - lastPress.at < 1500 ? lastPress.el : null;
+          requestAnimationFrame(() => requestAnimationFrame(() => noteSongMenu(dropdown)));
+        }
+        open = true; return;
+      }
       if (!open) return;
       open = false;
-      const menu = dropdown.querySelector('ytmusic-multi-page-menu-renderer');
+      const menu = dropdown.querySelector(menuSelector);
       const still = root.classList.contains('ytmls-extra-motion-disabled') || matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (!menu || still || typeof menu.animate !== 'function') return;
       closing = {animation: null};
@@ -859,7 +874,7 @@
       closing.animation = menu.animate([
         {opacity: 1, transform: 'none'},
         {opacity: 0, transform: 'scale(.9) translateY(-6px)'},
-      ], {duration: ACCOUNT_CLOSE_MS, easing: 'cubic-bezier(.4, 0, .7, .2)', fill: 'forwards'});
+      ], {duration: MENU_CLOSE_MS, easing: 'cubic-bezier(.4, 0, .7, .2)', fill: 'forwards'});
       const run = closing;
       run.animation.onfinish = () => {
         if (closing !== run) return;
@@ -868,6 +883,74 @@
       };
     }).observe(dropdown, {attributes: true, attributeFilter: ['style']});
   }
+  // For 診断情報 (Song menu:): what the last song menu held when it opened, its rows (name, height,
+  // text) and any part that takes room with no text in it (an empty gap was reported in the menu).
+  function noteSongMenu(dropdown) {
+    try {
+      const menu = (dropdown || document).querySelector('ytmusic-menu-popup-renderer');
+      if (!menu) return;
+      const name = el => `${el.localName}${el.id ? `#${el.id}` : ''}${[...el.classList].slice(0, 2).map(c => `.${c}`).join('')}`;
+      const tree = (el, depth) => name(el) + (depth && el.children.length ? `{${[...el.children].slice(0, 5).map(child => tree(child, depth - 1)).join(',')}}` : '');
+      const h = el => Math.round(el.getBoundingClientRect().height);
+      const list = menu.querySelector('tp-yt-paper-listbox, #items, [role="menu"], [role="listbox"]') || menu;
+      const rows = [...list.children].map(el => `${name(el)}:${h(el)}:${(el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 8) || '∅'}`);
+      const empty = [...menu.querySelectorAll('*')].filter(el => el.localName !== 'yt-icon' && h(el) >= 12 && !(el.textContent || '').trim() && !el.querySelector('svg, img'))
+        .filter((el, _, all) => !all.includes(el.parentElement)).slice(0, 4)
+        .map(el => { const cs = getComputedStyle(el); return `${tree(el, 2)} h=${h(el)} disp=${cs.display} minh=${cs.minHeight} pad=${cs.padding} hidden=${el.hidden} style=${String(el.getAttribute('style') || '-').slice(0, 60)} parent=${name(el.parentElement)}`; });
+      return globalThis.ytmlsSongMenuDebug = `${dropdown ? 'opened' : 'now (not seen opening)'} in=${menu.parentElement ? name(menu.parentElement) : '-'}<${menu.closest('tp-yt-iron-dropdown') ? 'iron-dropdown' : 'no iron-dropdown'}> rows=[${rows.join(' | ')}] empty=[${empty.join(' ; ') || 'none'}]`.slice(0, 2500);
+    } catch (error) { return globalThis.ytmlsSongMenuDebug = `error ${String(error?.message || error).slice(0, 80)}`; }
+  }
+  // The song menus open from YouTube Music's own ⋮ buttons and right clicks: after a click, once,
+  // until their dropdown is found (then nothing more is looked up).
+  // For the diagnostics when no opening was seen: the menu as it is in the page now.
+  globalThis.ytmlsNoteSongMenu = () => noteSongMenu(null);
+  // YouTube Music builds the menu a little after the press (the first time it loads it): looked for
+  // a few times after a click (a query of the page's few dropdowns each time); once found, its
+  // closing is watched, and each time it is seen open its rows are noted for the diagnostics.
+  let songMenuDropdown = null, songMenuOpener = null, lastPress = null, closeByToggle = false;
+  const findSongMenu = event => {
+    const el = event?.target?.closest?.('button, yt-icon-button, tp-yt-paper-icon-button, [role="button"]');
+    if (el) lastPress = {el, at: performance.now()};
+    if (!root.classList.contains('ytmls-am')) return;
+    for (const wait of [60, 350, 900]) setTimeout(() => {
+      const dropdown = [...document.querySelectorAll('tp-yt-iron-dropdown')].find(d => d.querySelector('ytmusic-menu-popup-renderer'));
+      if (!dropdown) return;
+      if (songMenuDropdown !== dropdown) {
+        songMenuDropdown = dropdown; watchMenuClosing('ytmusic-menu-popup-renderer', 0);
+        // Found already open (its first opening, before it was watched): opened by this press.
+        if (dropdown.style.display !== 'none') songMenuOpener = lastPress?.el || null;
+      }
+      if (dropdown.style.display !== 'none' && dropdown.getClientRects().length) noteSongMenu(dropdown);
+    }, wait);
+  };
+  document.addEventListener('click', findSongMenu, true);
+  document.addEventListener('contextmenu', findSongMenu, true);
+  // A second press on the ⋮ button that opened a song menu closes it (it closed for a moment and then
+  // opened again). The press is kept from YouTube Music (it would open the menu again) and the menu
+  // is closed the way a press elsewhere closes it: YouTube Music's own "tap outside", sent to the page.
+  const songMenuShown = () => songMenuDropdown?.isConnected && songMenuDropdown.style.display !== 'none' && !songMenuDropdown.ytmlsMenuClosing?.();
+  addEventListener('pointerdown', event => {
+    closeByToggle = event.button === 0 && root.classList.contains('ytmls-am') && songMenuShown() && Boolean(songMenuOpener?.isConnected && songMenuOpener.contains(event.target));
+  }, true);
+  // (Touch events only stopped: their listeners on the window are passive, a preventDefault there
+  // only warns.)
+  const swallow = event => { if (closeByToggle && event.isTrusted) { event.stopImmediatePropagation(); if (event.type.startsWith('mouse')) event.preventDefault(); } };
+  for (const type of ['mousedown', 'mouseup', 'touchstart', 'touchend']) addEventListener(type, swallow, true);
+  // A press let go off the button gives no click: the mark goes with that press (else a later click,
+  // even from the keyboard, would have been taken as the second press).
+  const dropToggle = () => { if (closeByToggle) setTimeout(() => { closeByToggle = false; }, 0); };
+  addEventListener('pointerup', dropToggle, true);
+  addEventListener('pointercancel', dropToggle, true);
+  addEventListener('click', event => {
+    if (!closeByToggle || !event.isTrusted) return;
+    closeByToggle = false;
+    event.stopImmediatePropagation(); event.preventDefault();
+    const dropdown = songMenuDropdown;
+    try { document.body.dispatchEvent(new CustomEvent('tap', {bubbles: true, composed: true})); } catch (_) {}
+    try { document.body.dispatchEvent(new MouseEvent('click', {bubbles: true, composed: true})); } catch (_) {}
+    // Still open (the page did not take it): hidden here, the closing animation still plays.
+    setTimeout(() => { if (dropdown === songMenuDropdown && songMenuShown()) dropdown.style.display = 'none'; }, 120);
+  }, true);
   function togglePlayerPage() {
     if (!closePlayerPage()) openPlayerPage();
   }
@@ -1033,7 +1116,7 @@
     ui.progress = document.createElement('div');
     ui.progress.className = 'ytmls-am-progress';
     ui.progress.setAttribute('aria-label', '再生位置');
-    ui.progress.innerHTML = '<span class="ytmls-am-progress-track"><span class="ytmls-am-progress-fill"></span></span>';
+    ui.progress.innerHTML = '<span class="ytmls-am-progress-track"><span class="ytmls-am-progress-fill"></span></span><span class="ytmls-am-progress-knob"></span>';
     ui.progressFill = ui.progress.querySelector('.ytmls-am-progress-fill');
     ui.elapsed = document.createElement('span');
     ui.elapsed.className = 'ytmls-am-time ytmls-am-elapsed';
@@ -1049,7 +1132,7 @@
     ui.volume = createVolumeControl('ytmls-am-capsule');
     right.append(ui.volume, button('account', 'アカウント', 'account', () => {
       placeAccountMenu();
-      requestAnimationFrame(() => requestAnimationFrame(() => watchAccountMenu()));
+      requestAnimationFrame(() => requestAnimationFrame(() => watchMenuClosing('ytmusic-multi-page-menu-renderer')));
       const native = q('ytmusic-nav-bar ytmusic-settings-button');
       press(native?.querySelector('button, tp-yt-paper-icon-button, #button, img') || native);
     }));

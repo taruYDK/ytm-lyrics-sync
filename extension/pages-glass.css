@@ -354,3 +354,7 @@ html.ytmls-switch-lens input[type=range]:not(:disabled):is(:active, .is-lens)::-
     inset 0 -2px 4px rgb(0 0 0 / .08), 0 8px 18px rgb(0 0 0 / .18) !important;
 }
 @media (prefers-reduced-motion: reduce) { .switch:is(.is-lifted, .is-landing):not(#_) .slider::before { transition: none !important; } }
+
+/* Selection glide (selection-glide.js): while the highlight slides over, the new item's own one is
+   hidden (the sliding copy is drawn under it instead). */
+.ytmls-glide-to:not(#_):not(#_) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }

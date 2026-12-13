@@ -524,6 +524,9 @@ html.music-glass ytmusic-player-page tp-yt-paper-tabs {
   box-shadow: inset 0 1px 2px rgb(0 0 0 / .22), inset 0 0 0 .5px rgb(255 255 255 / .07) !important;
 }
 html.music-glass ytmusic-player-page tp-yt-paper-tabs #selectionBar { display: none !important; }
+/* Its scroll buttons (YouTube Music's tab bar can keep them, invisible, at its ends) are not drawn
+   and take no room: a press at the bar's end went to them and did nothing. */
+html.music-glass ytmusic-player-page tp-yt-paper-tabs > :is(tp-yt-paper-icon-button, paper-icon-button, #left, #right) { display: none !important; }
 html.music-glass ytmusic-player-page tp-yt-paper-tabs tp-yt-paper-tab {
   display: inline-flex !important; align-items: center !important; justify-content: center !important;
   height: 100% !important; min-height: 0 !important; padding: 0 10px !important; box-sizing: border-box;

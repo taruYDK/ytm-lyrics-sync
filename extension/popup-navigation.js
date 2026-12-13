@@ -14,8 +14,12 @@
   panels.forEach(panel=>panel.querySelector('.section-title')?.classList.add('is-panel-title'));
   const toolbarTitle=document.getElementById('contentTitle');
   function show(index,focus=false){
+    // The highlight slides from the category that was selected to the new one (selection-glide.js).
+    const was=links.find(link=>link.getAttribute('aria-selected')==='true');
+    const wasRect=was&&was!==links[index]?was.getBoundingClientRect():null;
     links.forEach((link,i)=>{link.setAttribute('aria-selected',String(i===index));link.tabIndex=i===index?0:-1;panels[i].hidden=i!==index;});
     if(toolbarTitle)toolbarTitle.textContent=links[index].textContent.trim();
+    if(wasRect)globalThis.ytmlsGlide?.(nav,wasRect,links[index]);
     document.dispatchEvent(new CustomEvent('ytmls-settings-shown'));
     document.querySelector('.settings-content').scrollTop=0;
     if(focus)links[index].focus();
