@@ -932,8 +932,15 @@
   addEventListener('pointerdown', event => {
     closeByToggle = event.button === 0 && root.classList.contains('ytmls-am') && songMenuShown() && Boolean(songMenuOpener?.isConnected && songMenuOpener.contains(event.target));
   }, true);
-  const swallow = event => { if (closeByToggle && event.isTrusted) { event.stopImmediatePropagation(); event.preventDefault(); } };
+  // (Touch events only stopped: their listeners on the window are passive, a preventDefault there
+  // only warns.)
+  const swallow = event => { if (closeByToggle && event.isTrusted) { event.stopImmediatePropagation(); if (event.type.startsWith('mouse')) event.preventDefault(); } };
   for (const type of ['mousedown', 'mouseup', 'touchstart', 'touchend']) addEventListener(type, swallow, true);
+  // A press let go off the button gives no click: the mark goes with that press (else a later click,
+  // even from the keyboard, would have been taken as the second press).
+  const dropToggle = () => { if (closeByToggle) setTimeout(() => { closeByToggle = false; }, 0); };
+  addEventListener('pointerup', dropToggle, true);
+  addEventListener('pointercancel', dropToggle, true);
   addEventListener('click', event => {
     if (!closeByToggle || !event.isTrusted) return;
     closeByToggle = false;
