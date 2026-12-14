@@ -37,7 +37,7 @@
       status = document.createElement('span'); status.id = 'ytmls-reading-status';
       status.setAttribute('role', 'status'); lyricsToolsEl.appendChild(status);
     }
-    status.textContent = message; status.hidden = !message;
+    status.textContent = message; status.title = message; status.hidden = !message;
   }
 
   function putReadingParts(node, text, offset, ranges) {

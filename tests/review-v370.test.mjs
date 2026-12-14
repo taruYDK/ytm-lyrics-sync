@@ -609,3 +609,8 @@ test('文字サイズを曲ごとに覚える: a settings switch (off at first),
   assert.match(read('backup-validation.js'), /'fontSizePerSong'/);
   assert.match(fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8'), /if\(!practiceGlobal\.fontSizePerSong\)prefs\.fontSize=practiceGlobal\.fontSize;/);
 });
+
+test('reading/translation note does not push the lyric tool buttons', () => {
+  const css = fs.readFileSync(new URL('../extension/style.css', import.meta.url), 'utf8');
+  assert.match(css, /#ytmls-reading-status \{ order: -1; flex: 1 1 auto; min-width: 0;[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis; \}/);
+});

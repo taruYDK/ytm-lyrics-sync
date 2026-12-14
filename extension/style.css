@@ -1019,7 +1019,8 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   -webkit-text-fill-color: currentColor;
   letter-spacing: .02em;
 }
-#ytmls-reading-status { font-size: 11px; opacity: .75; }
+/* The note fills the free space left of the buttons, so showing or hiding it never moves them. */
+#ytmls-reading-status { order: -1; flex: 1 1 auto; min-width: 0; font-size: 11px; opacity: .75; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Ruby shares its timed word's inherited progress; no extra per-frame DOM work. */
 #ytmls-panel[data-tracking-mode="auto"] .ytmls-line.ytmls-active .ytmls-ruby rt {
