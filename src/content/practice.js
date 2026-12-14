@@ -16,6 +16,9 @@ const practicePendingSettings={};
 function practicePrefs() {
  const id=practiceVideoId();
  const prefs={...practiceGlobal,...(practiceEntry(id).settings||{}),...(practicePendingSettings[id]||{})};
+ // The text size is one for every song (小・中・大 in the menu and the settings page set it): a size
+ // saved for one song by older versions is left unused.
+ prefs.fontSize=practiceGlobal.fontSize;
  // Global OFF suppresses readings without discarding the per-track preference.
  for(const key of ['readingJapanese','readingEnglish'])prefs[key]=practiceGlobal[key]!==false&&prefs[key]!==false;
  return prefs;
@@ -416,7 +419,8 @@ function ensurePracticeControls() {
   if(button.getAttribute('aria-description')!==note)button.setAttribute('aria-description',note);
  }
  const reset=group.querySelector('.ytmls-menu-reset');
- if(reset){const hide=!Object.keys(own).length;if(reset.hidden!==hide)reset.hidden=hide;}
+ // (Only for what this song still has of its own: an old saved size is not used any more.)
+ if(reset){const hide=!Object.keys(own).some(key=>key!=='fontSize');if(reset.hidden!==hide)reset.hidden=hide;}
 }
 function practiceTick() {
  reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();refreshPracticeFullscreen();
