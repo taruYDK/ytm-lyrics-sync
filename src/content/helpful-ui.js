@@ -72,7 +72,8 @@
       if (hint?.classList.contains('ytmls-menu-hint')) hint.remove();
       return;
     }
-    if (!hint?.classList.contains('ytmls-menu-hint')) {
+    // (The 和訳 note, practice.js, also uses the hint look but is not this button's hint.)
+    if (!hint?.classList.contains('ytmls-menu-hint') || hint.id === 'ytmls-translation-note') {
       hint = document.createElement('small'); hint.className = 'ytmls-menu-hint'; button.after(hint);
     }
     if (hint.hidden !== !button.disabled) hint.hidden = !button.disabled;

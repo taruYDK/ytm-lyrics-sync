@@ -181,13 +181,24 @@ async function refreshPracticeExtras() {
 let translationNoticeTimer=0;
 const translationAskedFor=new Set(); // languages already told about (on for every song)
 function showTranslationNotice(text,keep=false) {
- showLyricsReadingStatus(text);
+ showLyricsReadingStatus(text);showTranslationMenuNote(text);
  clearTimeout(translationNoticeTimer);
  if(keep)return;
  translationNoticeTimer=setTimeout(()=>{
   const status=lyricsToolsEl?.querySelector('#ytmls-reading-status');
   if(status&&status.textContent===text)showLyricsReadingStatus('');
+  const note=lyricsToolsEl?.querySelector('#ytmls-translation-note');
+  if(note&&note.textContent===text)showTranslationMenuNote('');
  },5000);
+}
+// The same note under the 和訳 switch, for when the "…" menu is open and covers the one under the buttons.
+function showTranslationMenuNote(text) {
+ const row=lyricsToolsEl?.querySelector('#ytmls-practice-controls > button[data-setting="showTranslation"]');if(!row)return;
+ let note=row.parentNode.querySelector('#ytmls-translation-note');
+ if(!note){if(!text)return;note=document.createElement('span');note.id='ytmls-translation-note';note.className='ytmls-menu-hint';note.setAttribute('role','status');}
+ const hint=row.nextElementSibling,after=hint?.classList.contains('ytmls-menu-hint')&&hint!==note?hint:row; // below its "after loading" hint, if any
+ if(note.previousElementSibling!==after)after.after(note);
+ note.textContent=text;note.hidden=!text;
 }
 // From a click (the browser lets a page download a translation language only then): checks the
 // lyrics' language and gets its translator ready, then shows the translations.
