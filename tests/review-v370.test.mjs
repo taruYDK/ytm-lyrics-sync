@@ -612,5 +612,6 @@ test('文字サイズを曲ごとに覚える: a settings switch (off at first),
 
 test('reading/translation note does not push the lyric tool buttons', () => {
   const css = fs.readFileSync(new URL('../extension/style.css', import.meta.url), 'utf8');
-  assert.match(css, /#ytmls-reading-status \{ order: -1; flex: 1 1 auto; min-width: 0;[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis; \}/);
+  assert.match(css, /#ytmls-reading-status \{\n  position: absolute; top: calc\(100% \+ 4px\);/);
+  assert.match(css, /#ytmls-tools \{ position: relative; \}/);
 });
