@@ -654,8 +654,8 @@ test('moving background: the cover average colour under the shapes (no dark gaps
 
 test('全画面で表示 opens without lyrics too, with a note and the playing song name', () => {
   const practice = fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8');
-  assert.match(practice, /if \(!STATE\.enabled \|\| practiceFullscreen\) return;/);
-  assert.match(practice, /button\.classList\.contains\('ytmls-menu-reset'\)\?!ready:!STATE\.enabled/);
+  assert.match(practice, /if \(!STATE\.enabled \|\| practiceFullscreen \|\| !practiceHasSong\(\)\) return;/);
+  assert.match(practice, /button\.classList\.contains\('ytmls-menu-reset'\)\?!ready:!\(STATE\.enabled&&practiceHasSong\(\)\)/);
   assert.match(practice, /main\.textContent='この曲の歌詞はありません'/);
   assert.match(practice, /navigator\.mediaSession\?\.metadata/);
 });

@@ -8701,8 +8701,9 @@ function paintPracticeBackground(box) {
  ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,-12,-12,120,120);ctx.filter='none';
 }
 function openPracticeFullscreen() {
- // Also without lyrics (the cover, the song and its controls; a note where the lyrics would be).
- if (!STATE.enabled || practiceFullscreen) return;
+ // Also without lyrics (the cover, the song and its controls; a note where the lyrics would be),
+ // but not with no song at all.
+ if (!STATE.enabled || practiceFullscreen || !practiceHasSong()) return;
  const box=document.createElement('div');box.id='ytmls-fullscreen';box.setAttribute('role','dialog');box.setAttribute('aria-label','全画面歌詞');box.setAttribute('aria-modal','true');
  const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;canvas.className='ytmls-full-backdrop';box.append(canvas);
  const haze=document.createElement('div');haze.className='music-glass-aurora ytmls-full-aurora';haze.setAttribute('aria-hidden','true');box.append(haze);
@@ -8769,6 +8770,10 @@ function openPracticeFullscreen() {
  // before, by animating the clip of a window-sized layer and the background's blur, both drawn
  // again for every frame).
  if(playerFeedbackEnabled())box.animate([{opacity:0,transform:'scale(.985)'},{opacity:1,transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.3,1)'});
+}
+// A song is loaded in the player (playing or paused), with lyrics or not.
+function practiceHasSong() {
+ return STATE.lines.length>0||Boolean(String(navigator.mediaSession?.metadata?.title||document.querySelector('ytmusic-player-bar .title')?.textContent||'').trim());
 }
 function updatePracticeFullscreenHeader(box) {
  // Runs on every refresh: YouTube Music often swaps the cover after the new lyrics are shown.
@@ -8883,7 +8888,7 @@ function ensurePracticeControls() {
  for(const button of group.querySelectorAll(':scope > button')){
   const key=button.dataset.setting;
   // 全画面で表示 also without lyrics (only the reset needs this song's lyrics and settings loaded).
-  if(!key){button.disabled=button.classList.contains('ytmls-menu-reset')?!ready:!STATE.enabled;continue;}
+  if(!key){button.disabled=button.classList.contains('ytmls-menu-reset')?!ready:!(STATE.enabled&&practiceHasSong());continue;}
   // A reading switched off in the settings is off for every song.
   const globallyOff=!PRACTICE_SONG_ONLY.includes(key)&&practiceGlobal[key]===false;
   button.disabled=!ready||globallyOff;
