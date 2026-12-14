@@ -8320,7 +8320,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
 
 // Feature: lyrics-translation.js
 // ---------- Japanese translation under each line (the lyrics "…" menu → 和訳, this song only) ----------
-// Uses the browser's own translator (Chrome's built-in Translator and LanguageDetector, Chrome 138
+// Uses the browser's own translator (the built-in Translator and LanguageDetector: Chrome 138 and Edge 148
 // and later): the lyrics are translated on this computer and are not sent to any server. If the
 // content script cannot reach those APIs, the same calls go through the player bridge (page world,
 // player-bridge.js 'translation'). Lines already in Japanese are left alone.
@@ -8433,13 +8433,13 @@ async function prepareLyricsTranslation(lines) {
  return result;
 }
 async function prepareLyricsTranslationNow(lines) {
- if (!lyricsTranslationLocal() && typeof ytmlsBridge === 'undefined') return {error: 'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。今はパソコン版の Chrome 138 以降で使えます）'};
+ if (!lyricsTranslationLocal() && typeof ytmlsBridge === 'undefined') return {error: 'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。パソコン版の Chrome 138 以降、Edge 148 以降で使えます）'};
  const source = await detectLyricsLanguage(lines.map(line => line.text || '').join('\n'));
  if (source === 'ja') return {error: '日本語の歌詞なので、和訳はありません'};
  if (!source) return {error: '歌詞の言語が分からなかったため、和訳できませんでした'};
  let availability = '';
  try { availability = await lyricsTranslationAvailability(source); }
- catch (_) { return {error: 'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。今はパソコン版の Chrome 138 以降で使えます）'}; }
+ catch (_) { return {error: 'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。パソコン版の Chrome 138 以降、Edge 148 以降で使えます）'}; }
  if (availability === 'unavailable') return {error: `この言語（${source}）からの和訳には、このブラウザーが対応していません`};
  return {source, availability};
 }
