@@ -114,7 +114,7 @@ async function prepareLyricsTranslation(lines) {
 async function prepareLyricsTranslationNow(lines) {
  if (!lyricsTranslationLocal() && typeof ytmlsBridge === 'undefined') return {error: 'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。パソコン版の Chrome 138 以降、Edge 148 以降で使えます）'};
  const source = await detectLyricsLanguage(lines.map(line => line.text || '').join('\n'));
- if (source === 'ja') return {error: '日本語の歌詞なので、和訳はありません'};
+ if (source === 'ja') return {error: '日本語の歌詞のため、和訳なし'};
  if (!source) return {error: '歌詞の言語が分からなかったため、和訳できませんでした'};
  let availability = '';
  try { availability = await lyricsTranslationAvailability(source); }

@@ -616,10 +616,9 @@ test('reading/translation note does not push the lyric tool buttons', () => {
   assert.match(css, /#ytmls-tools \{ position: relative; \}/);
 });
 
-test('translation note also shows under the 和訳 switch, apart from the menu hints', () => {
+test('translation note also shows under the 和訳 switch, as the second line of its row', () => {
   const practice = fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8');
-  const helpful = fs.readFileSync(new URL('../src/content/helpful-ui.js', import.meta.url), 'utf8');
   assert.match(practice, /showLyricsReadingStatus\(text\);showTranslationMenuNote\(text\);/);
-  assert.match(practice, /button\[data-setting="showTranslation"\]/);
-  assert.match(helpful, /hint\.id === 'ytmls-translation-note'/);
+  assert.match(practice, /button\[data-setting="showTranslation"\] \.ytmls-menu-name/);
+  assert.match(practice, /note\.className='ytmls-menu-sub'/);
 });

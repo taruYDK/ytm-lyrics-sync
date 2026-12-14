@@ -8305,8 +8305,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
       if (hint?.classList.contains('ytmls-menu-hint')) hint.remove();
       return;
     }
-    // (The 和訳 note, practice.js, also uses the hint look but is not this button's hint.)
-    if (!hint?.classList.contains('ytmls-menu-hint') || hint.id === 'ytmls-translation-note') {
+    if (!hint?.classList.contains('ytmls-menu-hint')) {
       hint = document.createElement('small'); hint.className = 'ytmls-menu-hint'; button.after(hint);
     }
     if (hint.hidden !== !button.disabled) hint.hidden = !button.disabled;
@@ -8431,7 +8430,7 @@ async function prepareLyricsTranslation(lines) {
 async function prepareLyricsTranslationNow(lines) {
  if (!lyricsTranslationLocal() && typeof ytmlsBridge === 'undefined') return {error: 'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。パソコン版の Chrome 138 以降、Edge 148 以降で使えます）'};
  const source = await detectLyricsLanguage(lines.map(line => line.text || '').join('\n'));
- if (source === 'ja') return {error: '日本語の歌詞なので、和訳はありません'};
+ if (source === 'ja') return {error: '日本語の歌詞のため、和訳なし'};
  if (!source) return {error: '歌詞の言語が分からなかったため、和訳できませんでした'};
  let availability = '';
  try { availability = await lyricsTranslationAvailability(source); }
@@ -8634,13 +8633,12 @@ function showTranslationNotice(text,keep=false) {
   if(note&&note.textContent===text)showTranslationMenuNote('');
  },5000);
 }
-// The same note under the 和訳 switch, for when the "…" menu is open and covers the one under the buttons.
+// The same note as a second line in the 和訳 row, for when the "…" menu is open and covers the one
+// under the buttons.
 function showTranslationMenuNote(text) {
- const row=lyricsToolsEl?.querySelector('#ytmls-practice-controls > button[data-setting="showTranslation"]');if(!row)return;
- let note=row.parentNode.querySelector('#ytmls-translation-note');
- if(!note){if(!text)return;note=document.createElement('span');note.id='ytmls-translation-note';note.className='ytmls-menu-hint';note.setAttribute('role','status');}
- const hint=row.nextElementSibling,after=hint?.classList.contains('ytmls-menu-hint')&&hint!==note?hint:row; // below its "after loading" hint, if any
- if(note.previousElementSibling!==after)after.after(note);
+ const name=lyricsToolsEl?.querySelector('#ytmls-practice-controls > button[data-setting="showTranslation"] .ytmls-menu-name');if(!name)return;
+ let note=name.querySelector('#ytmls-translation-note');
+ if(!note){if(!text)return;note=document.createElement('span');note.id='ytmls-translation-note';note.className='ytmls-menu-sub';note.setAttribute('role','status');name.append(note);}
  note.textContent=text;note.hidden=!text;
 }
 // From a click (the browser lets a page download a translation language only then): checks the
