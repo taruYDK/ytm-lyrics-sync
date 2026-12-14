@@ -8444,7 +8444,8 @@ async function prepareLyricsTranslationNow(lines) {
 const PRACTICE_NEAR_PX=120; // how close the pointer must come to show the fullscreen corner buttons
 const PRACTICE_KEY = 'ytmlsTrackDisplayV280';
 // showTranslation: 和訳 for every song (the settings page); each song can still turn it on or off.
-const PRACTICE_GLOBAL_DEFAULTS={fontSize:32,readingJapanese:true,readingEnglish:true,showTranslation:false};
+// fontSizePerSong: 文字サイズを曲ごとに覚える (the settings page): 小・中・大 then save for the song only.
+const PRACTICE_GLOBAL_DEFAULTS={fontSize:32,readingJapanese:true,readingEnglish:true,showTranslation:false,fontSizePerSong:false};
 let practiceData = {}, practiceGlobal = {...PRACTICE_GLOBAL_DEFAULTS};
 let practiceLocalReady=false, practiceSyncReady=false;
 const practiceLoadErrors={}, practiceSettingsLoads={};
@@ -8458,9 +8459,9 @@ const practicePendingSettings={};
 function practicePrefs() {
  const id=practiceVideoId();
  const prefs={...practiceGlobal,...(practiceEntry(id).settings||{}),...(practicePendingSettings[id]||{})};
- // The text size is one for every song (小・中・大 in the menu and the settings page set it): a size
- // saved for one song by older versions is left unused.
- prefs.fontSize=practiceGlobal.fontSize;
+ // The text size is one for every song (小・中・大 in the menu and the settings page set it), unless
+ // 文字サイズを曲ごとに覚える is on: then a song's own size (saved by 小・中・大) wins.
+ if(!practiceGlobal.fontSizePerSong)prefs.fontSize=practiceGlobal.fontSize;
  // Global OFF suppresses readings without discarding the per-track preference.
  for(const key of ['readingJapanese','readingEnglish'])prefs[key]=practiceGlobal[key]!==false&&prefs[key]!==false;
  return prefs;
@@ -8519,7 +8520,7 @@ function loadPracticeSettings(area) {
     }
     delete practiceLoadErrors[area];
     if(area==='local'){practiceData=data[PRACTICE_KEY]||{};practiceLocalReady=true;}
-    else {practiceGlobal={fontSize:Number(data.fontSize)||32,readingJapanese:data.readingJapanese!==false,readingEnglish:data.readingEnglish!==false,showTranslation:data.showTranslation===true};practiceSyncReady=true;}
+    else {practiceGlobal={fontSize:Number(data.fontSize)||32,readingJapanese:data.readingJapanese!==false,readingEnglish:data.readingEnglish!==false,showTranslation:data.showTranslation===true,fontSizePerSong:data.fontSizePerSong===true};practiceSyncReady=true;}
     reportPracticeLoadError();applyPracticePrefs();void refreshPracticeExtras();resolve(true);
    };
    try {chrome.storage[area].get(area==='local'?{[PRACTICE_KEY]:{}}:practiceGlobal,data=>{
@@ -8541,6 +8542,7 @@ function initPracticeStorage() {
    for(const k of Object.keys(practiceGlobal))if(changes[k])practiceGlobal[k]=changes[k].newValue??PRACTICE_GLOBAL_DEFAULTS[k];
    applyPracticePrefs();
    if(changes.showTranslation)void refreshPracticeExtras();
+   if(changes.fontSizePerSong&&typeof ensurePracticeControls==='function')ensurePracticeControls();
   }
  });
 }
@@ -8861,8 +8863,8 @@ function ensurePracticeControls() {
   if(button.getAttribute('aria-description')!==note)button.setAttribute('aria-description',note);
  }
  const reset=group.querySelector('.ytmls-menu-reset');
- // (Only for what this song still has of its own: an old saved size is not used any more.)
- if(reset){const hide=!Object.keys(own).some(key=>key!=='fontSize');if(reset.hidden!==hide)reset.hidden=hide;}
+ // (Only for what this song has of its own that is in use: its size only while sizes are per song.)
+ if(reset){const hide=!Object.keys(own).some(key=>key!=='fontSize'||practiceGlobal.fontSizePerSong);if(reset.hidden!==hide)reset.hidden=hide;}
 }
 function practiceTick() {
  reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();refreshPracticeFullscreen();
@@ -9776,6 +9778,27 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
 
 // Feature: enhancements.js
 // Convenience controls reuse the existing playback and settings paths.
+// 小・中・大 with 文字サイズを曲ごとに覚える on: saved for this song only. Shown at once (the lyrics and
+// the chosen button); the save follows in order, and the button stays usable while saving.
+function saveSongFontSize(sizes,button,size){
+ const id=practiceVideoId();if(!practiceCurrent(id)||!practiceLocalReady)return;
+ practicePendingSettings[id]={...(practicePendingSettings[id]||{}),fontSize:size};
+ applyPracticePrefs();
+ for(const other of sizes.querySelectorAll(':scope > button'))other.setAttribute('aria-pressed',String(other===button));
+ button.dataset.saving='true';
+ void queuePracticeSettingsSave(()=>savePracticeEntry(id,{...practiceEntry(id),settings:{...(practiceEntry(id).settings||{}),fontSize:size}}))
+  .then(()=>{
+   button.removeAttribute('aria-description');
+   // The last choice wins: drop the pending value once its own save is done.
+   if(practicePendingSettings[id]?.fontSize===size){delete practicePendingSettings[id].fontSize;if(!Object.keys(practicePendingSettings[id]).length)delete practicePendingSettings[id];applyPracticePrefs();}
+  })
+  .catch(e=>{
+   // Keep the chosen size on screen for now (it stays pending) and say why it was not kept.
+   button.setAttribute('aria-description','保存できませんでした：'+e.message);
+   if(typeof reportSaveError==='function')reportSaveError(e);
+  })
+  .finally(()=>{delete button.dataset.saving;});
+}
 function ensureEnhancementControls(){
  const menu=lyricsToolsEl?.querySelector('.ytmls-more-menu');if(!menu||!panelEl)return;
  const display = menu.querySelector('#ytmls-practice-controls');
@@ -9783,9 +9806,11 @@ function ensureEnhancementControls(){
  if (!display || !playback) return;
  if (!display.querySelector('.ytmls-size-presets')) {
   const sizes=document.createElement('div');sizes.className='ytmls-size-presets';sizes.setAttribute('aria-label','歌詞の文字サイズ');
-  // The text size for every song (the same setting as 文字サイズ in the settings page).
+  // The text size for every song (the same setting as 文字サイズ in the settings page), or, with
+  // 文字サイズを曲ごとに覚える on, for this song only.
   for(const [name,size] of [['小',26],['中',32],['大',40]]){const button=practiceButton(sizes,name,()=>{
    if(!practiceSyncReady)return;
+   if(practiceGlobal.fontSizePerSong){saveSongFontSize(sizes,button,size);return;}
    // Shown at once (the lyrics and the chosen button); the save follows.
    const before=practiceGlobal.fontSize;
    practiceGlobal.fontSize=size;applyPracticePrefs();
@@ -9804,7 +9829,7 @@ function ensureEnhancementControls(){
   // Timing is adjusted from the player bar's 歌詞 0.0秒 button (inside this menu on narrow windows), so no second entry here.
  }
  const available=practiceCurrent(STATE.displayedVideoId)&&STATE.lines.length>0;
- display.querySelectorAll('.ytmls-size-presets button').forEach(b=>{b.disabled=!available||!practiceSyncReady;const current=String(Number(b.dataset.size)===Number(STATE.fontSize));if(b.getAttribute('aria-pressed')!==current)b.setAttribute('aria-pressed',current);});
+ display.querySelectorAll('.ytmls-size-presets button').forEach(b=>{if(!b.dataset.saving)b.disabled=!available||!practiceSyncReady||(practiceGlobal.fontSizePerSong&&!practiceLocalReady);const current=String(Number(b.dataset.size)===Number(STATE.fontSize));if(b.getAttribute('aria-pressed')!==current)b.setAttribute('aria-pressed',current);});
  const empty = panelEl.querySelector('#ytmls-empty');
  if (!empty) return;
  let emptyActions=empty.querySelector('#ytmls-empty-actions');

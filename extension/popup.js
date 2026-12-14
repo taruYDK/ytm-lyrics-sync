@@ -63,6 +63,8 @@ manualScrollReturnMs.addEventListener("change", () => saveTrackingSetting("manua
 const readingJapaneseToggle = document.getElementById('readingJapaneseToggle');
 const readingEnglishToggle = document.getElementById('readingEnglishToggle');
 const showTranslationToggle = document.getElementById('showTranslationToggle');
+const fontSizePerSongToggle = document.getElementById('fontSizePerSongToggle');
+fontSizePerSongToggle.addEventListener('change', () => chrome.storage.sync.set({fontSizePerSong: fontSizePerSongToggle.checked}));
 for (const [control, key, statusId] of [[readingJapaneseToggle, 'readingJapanese', 'readingSettingsStatus'], [readingEnglishToggle, 'readingEnglish', 'readingSettingsStatus'], [showTranslationToggle, 'showTranslation', 'translationSettingsStatus']]) {
   control.addEventListener('change', () => chrome.storage.sync.set({[key]:control.checked}, () => {
     const error = chrome.runtime.lastError;
@@ -212,6 +214,7 @@ chrome.storage.sync.get(
     readingJapanese: true,
     readingEnglish: true,
     showTranslation: false,
+    fontSizePerSong: false,
     focusFade: true,
     trackingPosition: 30,
     manualScrollReturnMs: 3500,
@@ -231,6 +234,7 @@ chrome.storage.sync.get(
     readingJapaneseToggle.checked = data.readingJapanese !== false;
     readingEnglishToggle.checked = data.readingEnglish !== false;
     showTranslationToggle.checked = data.showTranslation === true;
+    fontSizePerSongToggle.checked = data.fontSizePerSong === true;
     enabledToggle.checked = data.enabled !== false;
     focusFadeToggle.checked = data.focusFade !== false;
     autoLyricsOnIdleToggle.checked = data.autoLyricsOnIdle !== false;

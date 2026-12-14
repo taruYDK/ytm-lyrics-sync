@@ -14,6 +14,7 @@ const SYNC_KEYS = [
   "readingJapanese",
   "readingEnglish",
   "showTranslation",
+  "fontSizePerSong",
   "focusFade",
   "trackingPosition",
   "manualScrollReturnMs",

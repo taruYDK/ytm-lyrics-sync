@@ -157,10 +157,14 @@ test('小・中・大 in the menu set the text size for every song, shown at onc
   assert.match(source, /practiceGlobal\.fontSize=size;applyPracticePrefs\(\);/);
   assert.match(source, /chrome\.storage\.sync\.set\(\{fontSize:size,uiVersion:9\}/, 'the same setting as the settings page');
   assert.match(source, /if\(practiceGlobal\.fontSize===size\)\{practiceGlobal\.fontSize=before;applyPracticePrefs\(\);\}/);
-  assert.doesNotMatch(source, /practicePendingSettings\[id\]=\{\.\.\.\(practicePendingSettings\[id\]\|\|\{\}\),fontSize/, 'no per-song size any more');
+  assert.match(source, /if\(practiceGlobal\.fontSizePerSong\)\{saveSongFontSize\(sizes,button,size\);return;\}/, 'per song only with 文字サイズを曲ごとに覚える');
   const h = harness();
   h.run("practiceLocalReady=true;practiceSyncReady=true;practiceData.one={settings:{fontSize:26}};practiceGlobal.fontSize=40;applyPracticePrefs()");
-  assert.equal(h.c.STATE.fontSize, 40);
+  assert.equal(h.c.STATE.fontSize, 40, 'off: the common size');
+  h.run("practiceGlobal.fontSizePerSong=true;applyPracticePrefs()");
+  assert.equal(h.c.STATE.fontSize, 26, 'on: the song\'s own size');
+  h.run("practicePendingSettings.one={fontSize:32};applyPracticePrefs()");
+  assert.equal(h.c.STATE.fontSize, 32, 'on: a choice not saved yet shows at once');
 });
 
 test('saving a track display entry keeps only the fields in use, so an old entry cannot block the save', async () => {

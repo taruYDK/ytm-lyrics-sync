@@ -601,3 +601,11 @@ test('lighter: the bridge sends less while paused, the song id is parsed only wh
   assert.match(glass, /getComputedStyle\(host\)\.visibility === 'hidden'/, 'hidden bars are not painted');
   assert.match(shell, /requestAnimationFrame\(\(\) => setTimeout\(\(\) => \{\n\s*if \(!inner\.isConnected\) return;\n\s*const over = inner\.scrollWidth - holder\.clientWidth;/);
 });
+
+test('文字サイズを曲ごとに覚える: a settings switch (off at first), in the backup', () => {
+  assert.match(read('popup.html'), /id="fontSizePerSongToggle"/);
+  assert.match(read('popup.js'), /fontSizePerSong: false,/);
+  assert.match(read('backup.js'), /"fontSizePerSong",/);
+  assert.match(read('backup-validation.js'), /'fontSizePerSong'/);
+  assert.match(fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8'), /if\(!practiceGlobal\.fontSizePerSong\)prefs\.fontSize=practiceGlobal\.fontSize;/);
+});
