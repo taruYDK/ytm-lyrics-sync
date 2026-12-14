@@ -27,6 +27,8 @@
   let video = null;
 
   const svg = (body, filled = false) => `<svg viewBox="0 0 24 24" aria-hidden="true" ${filled ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"'}>${body}</svg>`;
+  // アニメーション off, or the system's reduced motion: the small motions of the toolbar are left out.
+  const motionStill = () => root.classList.contains('ytmls-extra-motion-disabled') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ICONS = {
     home: svg('<path d="M4 11 12 4.5 20 11v8a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>'),
     explore: svg('<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8z"/>'),
@@ -50,9 +52,9 @@
     note: svg('<path d="M9 18V6.5l10-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'),
     star: svg('<path d="M12 3.8 14.5 9l5.7.6-4.3 3.9 1.2 5.7L12 16.3l-5.1 2.9 1.2-5.7-4.3-3.9L9.5 9z"/>'),
     starFilled: svg('<path d="M12 3.8 14.5 9l5.7.6-4.3 3.9 1.2 5.7L12 16.3l-5.1 2.9 1.2-5.7-4.3-3.9L9.5 9z"/>', true),
-    speaker: svg('<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
-    speakerLow: svg('<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M15.5 9a4 4 0 0 1 0 6"/>'),
-    speakerMuted: svg('<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="m15.5 9.5 5 5M20.5 9.5l-5 5"/>'),
+    // The volume icon of the toolbar: the speaker, three waves and a slash, shown by the level
+    // (apple-shell.css: the waves come and go, the slash is drawn in when muted).
+    speakerWaves: svg('<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path class="ytmls-wave ytmls-wave-1" d="M15 10a2.8 2.8 0 0 1 0 4"/><path class="ytmls-wave ytmls-wave-2" d="M17.2 8a5.7 5.7 0 0 1 0 8"/><path class="ytmls-wave ytmls-wave-3" d="M19.4 6a8.6 8.6 0 0 1 0 12"/><path class="ytmls-slash" d="M3.5 4.5 20.5 19.5" pathLength="1"/>'),
     account: svg('<circle cx="12" cy="9" r="3.5"/><path d="M5.5 19.5c1.2-3 3.7-4.5 6.5-4.5s5.3 1.5 6.5 4.5"/>'),
   };
 
@@ -147,14 +149,20 @@
     if (!ui.repeat) return;
     const mode = repeatMode();
     if (ui.repeat.dataset.mode !== mode) {
+      const before = ui.repeat.dataset.mode;
       ui.repeat.dataset.mode = mode;
       ui.repeat.innerHTML = mode === 'one' ? ICONS.repeatOne : ICONS.repeat;
+      // Turned on (or to one song): the icon hops; the 1 of one song pops in (apple-shell.css).
+      if (before && mode !== 'off') hopIcon(ui.repeat);
+      ui.repeat.classList.toggle('is-one-new', Boolean(before) && mode === 'one');
       ui.repeat.classList.toggle('is-active', mode !== 'off');
       ui.repeat.setAttribute('aria-pressed', String(mode !== 'off'));
     }
     const repeatLabel = {off: 'リピート：オフ', all: 'リピート：すべて', one: 'リピート：1曲'}[mode];
     if (ui.repeat.getAttribute('aria-label') !== repeatLabel) { ui.repeat.setAttribute('aria-label', repeatLabel); }
     const shuffleIsOn = shuffleOn();
+    if (ui.shuffle.dataset.on === 'false' && shuffleIsOn) hopIcon(ui.shuffle);
+    if (ui.shuffle.dataset.on !== String(shuffleIsOn)) ui.shuffle.dataset.on = String(shuffleIsOn);
     ui.shuffle.classList.toggle('is-active', shuffleIsOn);
     if (ui.shuffle.getAttribute('aria-pressed') !== String(shuffleIsOn)) ui.shuffle.setAttribute('aria-pressed', String(shuffleIsOn));
     const shuffleLabel = `シャッフル：${shuffleIsOn ? 'オン' : 'オフ'}`;
@@ -391,9 +399,6 @@
     clearTimeout(tipTimer);
     tipEl?.classList.remove('is-on');
   }
-  function volumeIcon(volume, muted) {
-    return muted || volume === 0 ? ICONS.speakerMuted : volume < 50 ? ICONS.speakerLow : ICONS.speaker;
-  }
   function createVolumeControl(className = '') {
     const wrap = document.createElement('div');
     wrap.className = `ytmls-am-volume ${className}`.trim();
@@ -459,8 +464,11 @@
       if (control.slider.getAttribute('aria-valuetext') !== valueText) control.slider.setAttribute('aria-valuetext', valueText);
       const label = muted ? '消音を解除' : '消音';
       if (control.mute.getAttribute('aria-label') !== label) { control.mute.setAttribute('aria-label', label); }
-      const icon = volumeIcon(volume, muted);
-      if (control.mute.dataset.icon !== icon) { control.mute.dataset.icon = icon; control.mute.innerHTML = icon; }
+      // One icon, its waves shown by the level (0 to 3), and a slash when muted.
+      if (control.mute.dataset.icon !== 'waves') { control.mute.dataset.icon = 'waves'; control.mute.innerHTML = ICONS.speakerWaves; }
+      const level = String(muted || volume === 0 ? 0 : volume < 34 ? 1 : volume < 67 ? 2 : 3);
+      if (control.mute.dataset.level !== level) control.mute.dataset.level = level;
+      if (control.mute.dataset.muted !== String(muted)) control.mute.dataset.muted = String(muted);
     }
   }
 
@@ -637,14 +645,41 @@
     if (!progressFrame) progressFrame = requestAnimationFrame(progressLoop);
   }
 
+  // Icons that change shape the way Apple's do: the old one shrinks and blurs away while the new one
+  // grows in with a small overshoot (from = how it leaves: 'shrink', or a direction for 次へ/前へ).
+  // Both lie in the button's one grid cell for the moment; the old one is removed after.
+  function swapIcon(button, html, from = 'shrink') {
+    const old = button.querySelector(':scope > svg:not(.ytmls-icon-old)');
+    button.querySelectorAll(':scope > .ytmls-icon-old').forEach(el => el.remove());
+    if (!old || motionStill() || typeof old.animate !== 'function') { button.innerHTML = html; return; }
+    old.classList.add('ytmls-icon-old');
+    old.setAttribute('aria-hidden', 'true');
+    button.insertAdjacentHTML('beforeend', html);
+    const icon = button.lastElementChild;
+    const shift = from === 'next' ? 7 : from === 'prev' ? -7 : 0;
+    const out = shift ? [{transform: 'none', opacity: 1}, {transform: `translateX(${shift}px)`, opacity: 0}]
+      : [{transform: 'none', opacity: 1, filter: 'blur(0)'}, {transform: 'scale(.4)', opacity: 0, filter: 'blur(3px)'}];
+    const into = shift ? [{transform: `translateX(${-shift}px)`, opacity: 0}, {transform: 'none', opacity: 1}]
+      : [{transform: 'scale(.4)', opacity: 0, filter: 'blur(3px)'}, {transform: 'scale(1.12)', opacity: 1, filter: 'blur(0)', offset: .6}, {transform: 'none', opacity: 1, filter: 'blur(0)'}];
+    old.animate(out, {duration: shift ? 180 : 200, easing: 'cubic-bezier(.4, 0, .9, .5)', fill: 'forwards'}).onfinish = () => old.remove();
+    icon.animate(into, {duration: shift ? 300 : 340, delay: shift ? 60 : 40, easing: 'cubic-bezier(.2, .9, .3, 1)', fill: 'backwards'});
+  }
+  // A small hop of a button's icon (shuffle or repeat just turned on).
+  function hopIcon(button) {
+    const icon = button?.querySelector(':scope > svg:not(.ytmls-icon-old)');
+    if (!icon || motionStill() || typeof icon.animate !== 'function') return;
+    icon.animate([{transform: 'none'}, {transform: 'translateY(-4px) scale(1.12)', offset: .35}, {transform: 'translateY(1px) scale(.97)', offset: .7}, {transform: 'none'}], {duration: 420, easing: 'ease-out'});
+  }
   function updatePlayState() {
     if (!ui.play) return;
     const playing = Boolean(video && !video.paused);
     // Only when it changes: refresh() calls this every 700ms, and replacing the icon each time
     // rebuilt the SVG and made the browser recheck styles and layout of the toolbar.
     if (ui.play.dataset.playing !== String(playing)) {
+      const first = !ui.play.dataset.playing;
       ui.play.dataset.playing = String(playing);
-      ui.play.innerHTML = playing ? ICONS.pause : ICONS.play;
+      if (first) ui.play.innerHTML = playing ? ICONS.pause : ICONS.play;
+      else swapIcon(ui.play, playing ? ICONS.pause : ICONS.play);
       ui.play.setAttribute('aria-label', playing ? '一時停止' : '再生');
     }
     // The Now Playing page's artwork floats up while a song plays and settles back when paused
@@ -691,7 +726,6 @@
   // the same place for the slide (the LCD clips it) and removed after. Not for the first song, nor
   // with アニメーション off or reduced motion.
   let lcdTitle = '';
-  const motionStill = () => root.classList.contains('ytmls-extra-motion-disabled') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   function slideNowPlaying(title) {
     // (A moment with no title between two songs is not a song: the slide goes from the last one.)
     if (!title) return;
@@ -708,6 +742,27 @@
     old.animate([{transform: 'none', opacity: 1}, {transform: 'translateY(-14px)', opacity: 0}], {duration: 260, easing: 'cubic-bezier(.4, 0, .9, .4)', fill: 'forwards'})
       .onfinish = () => old.remove();
     info.animate([{transform: 'translateY(14px)', opacity: 0}, {transform: 'none', opacity: 1}], {duration: 460, delay: 60, easing: 'cubic-bezier(.3, 1.3, .5, 1)', fill: 'backwards'});
+  }
+  // A new song's artwork in the now-playing display: the old picture stays on top until the new one
+  // has loaded, then fades away while the new one settles in from a slight zoom.
+  function swapArtwork(art) {
+    const had = ui.art.getAttribute('src');
+    ui.art.parentElement?.querySelectorAll(':scope > .ytmls-am-art-old').forEach(el => el.remove());
+    if (!had || ui.art.hidden || motionStill() || typeof ui.art.animate !== 'function') { ui.art.setAttribute('src', art); return; }
+    const old = ui.art.cloneNode();
+    old.classList.add('ytmls-am-art-old');
+    old.removeAttribute('id');
+    old.alt = '';
+    old.setAttribute('aria-hidden', 'true');
+    ui.art.after(old);
+    ui.art.setAttribute('src', art);
+    const settle = () => {
+      if (!old.isConnected) return;
+      old.animate([{opacity: 1}, {opacity: 0}], {duration: 320, easing: 'ease-out', fill: 'forwards'}).onfinish = () => old.remove();
+      ui.art.animate([{transform: 'scale(1.12)', filter: 'blur(2px)'}, {transform: 'none', filter: 'blur(0)'}], {duration: 520, easing: 'cubic-bezier(.2, .8, .3, 1)'});
+    };
+    const loaded = typeof ui.art.decode === 'function' ? ui.art.decode() : Promise.resolve();
+    Promise.race([loaded, new Promise(resolve => setTimeout(resolve, 1500))]).then(settle, settle);
   }
   function updateNowPlaying() {
     if (!ui.lcd) return;
@@ -733,7 +788,7 @@
     slideNowPlaying(title);
     setScrollingText(ui.title, title);
     setScrollingText(ui.subtitle, subtitle);
-    if (art && ui.art.getAttribute('src') !== art) ui.art.setAttribute('src', art);
+    if (art && ui.art.getAttribute('src') !== art) swapArtwork(art);
     ui.art.hidden = !art || !title;
     for (const [name, selector] of [['shuffle', '.shuffle'], ['repeat', '.repeat']]) {
       const native = barButton(selector);
@@ -1157,9 +1212,9 @@
     controls.className = 'ytmls-am-capsule ytmls-am-controls';
     controls.append(
       button('shuffle', 'シャッフル', 'shuffle', transport.shuffle),
-      button('prev', '前へ', 'prev', transport.prev),
+      button('prev', '前へ', 'prev', () => { swapIcon(ui.prev, ICONS.prev, 'prev'); transport.prev(); }),
       button('play', '再生', 'play', transport.play),
-      bindNextPeek(button('next', '次へ', 'next', transport.next)),
+      bindNextPeek(button('next', '次へ', 'next', () => { swapIcon(ui.next, ICONS.next, 'next'); transport.next(); })),
       button('repeat', 'リピート', 'repeat', transport.repeat),
     );
     // The sidebar stays out of the way (like the Mac's full screen player); the pointer at the
@@ -1974,6 +2029,17 @@
   // A page element YouTube Music reuses for the next page is asked again at once.
   let navigatedAt = -1e9;
   addEventListener('yt-navigate-finish', () => { browseKindAt = new WeakMap(); navigatedAt = performance.now(); }, true);
+  // Moving to another page (home, an album, a search …): the new page rises a little into place and
+  // fades in, as Apple Music's pages do. Only the page shown is moved, once, for a third of a second;
+  // not while the Now Playing page covers it.
+  addEventListener('yt-navigate-finish', () => {
+    if (!root.classList.contains('ytmls-am') || motionStill() || layoutEl()?.hasAttribute('player-page-open')) return;
+    requestAnimationFrame(() => {
+      const page = [...document.querySelectorAll('ytmusic-browse-response, ytmusic-search-page, ytmusic-tabbed-search-results-renderer')].find(el => el.offsetParent !== null && el.getClientRects().length);
+      if (!page || typeof page.animate !== 'function') return;
+      page.animate([{opacity: 0, transform: 'translateY(14px)'}, {opacity: 1, transform: 'none'}], {duration: 340, easing: 'cubic-bezier(.2, .8, .3, 1)'});
+    });
+  }, true);
   // A live list the browser keeps up to date (no walk over the page on each look).
   const browsePages = document.getElementsByTagName?.('ytmusic-browse-response') || [];
   function markBrowsePages() {

@@ -545,7 +545,7 @@ test('now-playing display: a new song slides the old title up and away and the n
 
 test('next song peek: resting on 次へ shows the next queue song on a glass card', () => {
   const js = read('apple-shell.js'), css = read('apple-shell.css');
-  assert.match(js, /bindNextPeek\(button\('next', '次へ', 'next', transport\.next\)\),/);
+  assert.match(js, /bindNextPeek\(button\('next', '次へ', 'next', \(\) => \{ swapIcon\(ui\.next, ICONS\.next, 'next'\); transport\.next\(\); \}\)\),/);
   assert.match(js, /filter\(item => !item\.closest\('#counterpart-renderer'\)\)/);
   assert.match(js, /peekTimer = setTimeout\(\(\) => showPeek\(el\), 450\);/);
   assert.match(css, /\.ytmls-am-peek\.is-on \{ opacity: 1; transform: none; visibility: visible;/);
@@ -566,4 +566,18 @@ test('和訳: a Japanese translation under each line of foreign lyrics, from the
   assert.match(read('backup.js'), /"showTranslation",/);
   assert.match(read('player-bridge.js'), /if \(message\.type === 'translation'\) \{/);
   assert.match(read('liquid-glass.css'), /#ytmls-more \[data-icon="translate"\]/);
+});
+
+test('Apple-style toolbar motions: play/pause morph, 次へ/前へ slide, artwork crossfade, volume waves, page rise, shuffle/repeat hop', () => {
+  const js = read('apple-shell.js'), css = read('apple-shell.css');
+  assert.match(js, /else swapIcon\(ui\.play, playing \? ICONS\.pause : ICONS\.play\);/);
+  assert.match(js, /button\('prev', '前へ', 'prev', \(\) => \{ swapIcon\(ui\.prev, ICONS\.prev, 'prev'\); transport\.prev\(\); \}\),/);
+  assert.match(js, /if \(art && ui\.art\.getAttribute\('src'\) !== art\) swapArtwork\(art\);/);
+  assert.match(js, /const level = String\(muted \|\| volume === 0 \? 0 : volume < 34 \? 1 : volume < 67 \? 2 : 3\);/);
+  assert.match(js, /page\.animate\(\[\{opacity: 0, transform: 'translateY\(14px\)'\}, \{opacity: 1, transform: 'none'\}\]/);
+  assert.match(js, /if \(ui\.shuffle\.dataset\.on === 'false' && shuffleIsOn\) hopIcon\(ui\.shuffle\);/);
+  assert.match(js, /if \(!old \|\| motionStill\(\) \|\| typeof old\.animate !== 'function'\) \{ button\.innerHTML = html; return; \}/, 'no motion: the icon simply changes');
+  assert.match(css, /\.ytmls-am-volume-icon\[data-muted="true"\] \.ytmls-slash \{ stroke-dashoffset: 0; \}/);
+  assert.match(css, /\.ytmls-am-btn > svg \{ grid-area: 1 \/ 1; \}/);
+  assert.doesNotMatch(js, /function volumeIcon|speakerLow|speakerMuted/, 'the old volume icons are gone');
 });

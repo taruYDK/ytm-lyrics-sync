@@ -1633,3 +1633,30 @@ html.ytmls-am ytmusic-item-thumbnail-overlay-renderer:where(.ytmls-extra-motion-
 .ytmls-am-peek-artist { color: rgb(255 255 255 / .62); }
 .ytmls-am-peek-artist[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .ytmls-am-peek { transition: none; } }
+
+/* ---------- Apple-style motions of the toolbar (apple-shell.js swapIcon, hopIcon, swapArtwork) ----------
+   An icon changing shape: the old and the new one lie in the button's one grid cell for the moment. */
+.ytmls-am-btn > svg { grid-area: 1 / 1; }
+.ytmls-am-btn > .ytmls-icon-old { pointer-events: none; }
+/* The volume icon: its waves come and go with the level (0 to 3), and a slash is drawn across when
+   muted, as on the Mac. */
+.ytmls-am-volume-icon .ytmls-wave {
+  transform-box: fill-box; transform-origin: 0 50%;
+  transition: opacity .18s ease, transform .32s cubic-bezier(.3, 1.4, .5, 1);
+}
+.ytmls-am-volume-icon[data-level="0"] .ytmls-wave,
+.ytmls-am-volume-icon[data-level="1"] :is(.ytmls-wave-2, .ytmls-wave-3),
+.ytmls-am-volume-icon[data-level="2"] .ytmls-wave-3 { opacity: 0; transform: translateX(-2px) scale(.6); }
+.ytmls-am-volume-icon .ytmls-slash { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .26s ease; }
+.ytmls-am-volume-icon[data-muted="true"] .ytmls-slash { stroke-dashoffset: 0; }
+/* Repeat turned to one song: its 1 pops in. */
+.ytmls-am-repeat.is-one-new svg path:nth-of-type(2) { transform-box: fill-box; transform-origin: 50% 50%; animation: ytmls-am-one-pop .42s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes ytmls-am-one-pop { from { transform: scale(0); opacity: 0; } to { transform: none; opacity: 1; } }
+/* A new song's artwork: the old picture lies over the new one until it has loaded, then fades. */
+.ytmls-am-art-old { position: relative; z-index: 1; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ytmls-am-volume-icon :is(.ytmls-wave, .ytmls-slash) { transition: none; }
+  .ytmls-am-repeat.is-one-new svg path:nth-of-type(2) { animation: none; }
+}
+html.ytmls-extra-motion-disabled .ytmls-am-volume-icon :is(.ytmls-wave, .ytmls-slash) { transition: none; }
+html.ytmls-extra-motion-disabled .ytmls-am-repeat.is-one-new svg path:nth-of-type(2) { animation: none; }
