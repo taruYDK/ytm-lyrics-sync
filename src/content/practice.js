@@ -181,7 +181,9 @@ async function refreshPracticeExtras() {
 let translationNoticeTimer=0;
 const translationAskedFor=new Set(); // languages already told about (on for every song)
 function showTranslationNotice(text,keep=false) {
- showLyricsReadingStatus(text);showTranslationMenuNote(text);
+ // With the "…" menu open the 和訳 row says it, so no second copy under the buttons.
+ const menuOpen=Boolean(lyricsToolsEl?.querySelector('#ytmls-more')?.open);
+ showLyricsReadingStatus(menuOpen?'':text);showTranslationMenuNote(text);
  clearTimeout(translationNoticeTimer);
  if(keep)return;
  translationNoticeTimer=setTimeout(()=>{

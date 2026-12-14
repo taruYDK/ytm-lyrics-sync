@@ -618,7 +618,7 @@ test('reading/translation note does not push the lyric tool buttons', () => {
 
 test('translation note also shows under the 和訳 switch, as the second line of its row', () => {
   const practice = fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8');
-  assert.match(practice, /showLyricsReadingStatus\(text\);showTranslationMenuNote\(text\);/);
+  assert.match(practice, /showLyricsReadingStatus\(menuOpen\?'':text\);showTranslationMenuNote\(text\);/);
   assert.match(practice, /button\[data-setting="showTranslation"\] \.ytmls-menu-name/);
   assert.match(practice, /note\.className='ytmls-menu-sub'/);
 });
