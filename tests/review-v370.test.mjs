@@ -645,3 +645,9 @@ test('notes over the lyrics do not stay: reading steps wait, results go by thems
   assert.match(readings, /'長い行など、一部の読み仮名を省略しました。' : '', \{hideAfter: 8000\}\)/);
   assert.match(css, /html\.ytmls-am body \{ overflow-x: clip; \}/);
 });
+
+test('moving background: the cover average colour under the shapes (no dark gaps at the edges)', () => {
+  const shell = fs.readFileSync(new URL('../extension/apple-shell.js', import.meta.url), 'utf8');
+  assert.match(shell, /layer\.ambientBase = tone\.base \|\| '';/);
+  assert.match(shell, /if \(layer\.ambientBase\) \{ ctx\.fillStyle = layer\.ambientBase; ctx\.fillRect\(0, 0, width, height\); \}/);
+});

@@ -1411,8 +1411,9 @@
       if (!side) return AMBIENT_TONE;
       ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, size, size);
       const data = ctx.getImageData(0, 0, size, size).data;
-      let red = 0, luma = 0;
+      let red = 0, luma = 0, sr = 0, sg = 0, sb = 0;
       for (let i = 0; i < data.length; i += 4) {
+        sr += data[i]; sg += data[i + 1]; sb += data[i + 2];
         red += Math.max(0, data[i] - Math.max(data[i + 1], data[i + 2])) / 255;
         luma += (.2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2]) / 255;
       }
@@ -1421,14 +1422,17 @@
       // How bright the background ends up behind the top bar: the cover's brightness after the
       // background's own dimming (brightness filter, then the dark veil over it).
       const light = tone => round((luma / (size * size)) * tone.brightness * (1 - tone.veil));
-      if (!over) return {...AMBIENT_TONE, glare: round(level), light: light(AMBIENT_TONE)};
+      // The cover's average colour, darkened a little: laid under the shapes, so the gaps between
+      // them and the window's edges take the cover's colour instead of the dark backing.
+      const n = size * size, base = tone => `rgb(${[sr, sg, sb].map(c => Math.round(c / n * tone.brightness * .8)).join(' ')})`;
+      if (!over) return {...AMBIENT_TONE, glare: round(level), light: light(AMBIENT_TONE), base: base(AMBIENT_TONE)};
       const tone = {
         saturate: round(Math.max(1.1, 1.8 - over * 1.2)),
         brightness: round(Math.max(.65, .9 - over * .45)),
         veil: round(Math.min(.55, .28 + over * .6)),
         glare: round(level),
       };
-      return {...tone, light: light(tone)};
+      return {...tone, light: light(tone), base: base(tone)};
     } catch (_) { return AMBIENT_TONE; }
   }
   // While the page or a list scrolls, the background holds still, so the scroll has the machine to
@@ -1498,6 +1502,7 @@
     const ctx = canvas.getContext('2d');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, width, height);
+    if (layer.ambientBase) { ctx.fillStyle = layer.ambientBase; ctx.fillRect(0, 0, width, height); }
     const vw = width / 100, W = 100, H = height / vw;
     AMBIENT_SHAPES.forEach((shape, index) => {
       const sprite = shapes[index];
@@ -1576,6 +1581,7 @@
       const tone = ambientToneFor(image);
       layer.ambientShapes = AMBIENT_CROPS.map(crop => { const sprite = document.createElement('canvas'); paintAmbientShape(sprite, image, crop, tone); return sprite; });
       layer.ambientVeil = tone.veil;
+      layer.ambientBase = tone.base || '';
       layer.dataset.tone = `glare=${tone.glare ?? '-'} light=${tone.light ?? '-'} sat=${tone.saturate} bright=${tone.brightness} veil=${tone.veil}`;
       // Only the newest background decides (an older cover that finishes loading late does not).
       if ([...host.querySelectorAll(':scope > .ytmls-am-ambient')].at(-1) === layer) markBrightBackdrop(tone.light);
