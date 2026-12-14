@@ -85,11 +85,13 @@
     for (const selector of tabsOnly === true ? selectors.slice(3) : selectors) {
       const host = keptQuery(selector);
       if (!host?.prepend || !host.getBoundingClientRect) continue;
+      // (A part seen hidden is looked at again each time: it may show by now, with no resize to say so.)
       let geometry = reuse === true ? surfaceGeometry.get(host) : null;
+      if (geometry?.hidden) geometry = null;
       // Hidden (the Mac-style screen hides YouTube Music's own top bar and player bar): nothing is
       // painted into it, nor faded, on each song; it is painted when it shows again (below).
       const hidden = geometry ? geometry.hidden : typeof getComputedStyle === 'function' && getComputedStyle(host).visibility === 'hidden';
-      if (hidden) { if (!geometry) surfaceGeometry.set(host, {hidden: true}); continue; }
+      if (hidden) { surfaceGeometry.set(host, {hidden: true}); continue; }
       let canvas = surfaces.get(host);
       if (!canvas) {
         canvas = document.createElement('canvas');
@@ -102,7 +104,7 @@
       // Layout coordinates do not move with the native opening transform.
       // Sampling a transitioning rectangle can crop outside the bitmap and cache
       // transparent/black strips until the next poll.
-      if (!geometry || geometry.hidden) {
+      if (!geometry) {
         let left = 0, top = 0;
         for (let node = host; node; node = node.offsetParent) {
           left += node.offsetLeft || 0;
