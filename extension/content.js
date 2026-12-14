@@ -8807,7 +8807,8 @@ function animateFullscreenScroll(box,list,target) {
 // 読み, ローマ字 and 和訳 (a Japanese translation under each line of foreign lyrics) as switch rows,
 // saved for this song only, and 共通設定に戻す while it has its own.
 const PRACTICE_MENU_SWITCHES=[['ふりがな','readingJapanese','kana'],['カタカナ読み','readingEnglish','katakana'],['ローマ字','showRomaji','romaji'],['和訳','showTranslation','translate']];
-// Settings that only this menu sets (no switch for them in the settings page): never off for all songs.
+// Settings the settings page never turns off for every song (ローマ字 is set only here; 和訳 there is
+// an "on for every song", which each song can still turn off): their switches always work.
 const PRACTICE_SONG_ONLY=['showRomaji','showTranslation'];
 let practiceMenuRevision=0;
 function savePracticeMenuSetting(key,value){
