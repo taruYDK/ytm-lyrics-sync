@@ -25,6 +25,7 @@
   }
 
   let enabled = true, metadataAt = -Infinity, metadata = null, metadataPlayer = null;
+  let paused = false, watchedMedia = null;
   const bridgeTranslators = new Map();
   const bridgeTranslatorsInUse = new Map(); // source → translations running
   function publish(forceMetadata = false) {
@@ -67,6 +68,13 @@
 
     const currentTime = mediaUsable ? mediaCurrentTime : apiCurrentTime;
     const timeSource = mediaUsable ? 'media' : 'player-api';
+    // Paused: the time stands still, so it is sent less often (schedule below); the song starting
+    // again, a seek or a pause is sent at once (watched on the video).
+    paused = media ? Boolean(media.paused) : playerState === 2;
+    if (media && media !== watchedMedia) {
+      watchedMedia = media;
+      for (const type of ['play', 'playing', 'pause', 'seeked']) media.addEventListener(type, publishNow);
+    }
 
     if (!videoId && currentTime == null && duration == null) return;
 
@@ -337,10 +345,16 @@
     if (kind === 'out') { try { document.getElementById('movie_player')?.pauseVideo?.(); } catch (_) {} }
   });
 
+  // About 30 times a second while playing (the lyrics follow each word); 4 times a second while paused.
   let timer = null;
   function schedule() {
     if (!enabled || timer !== null) return;
-    timer=setTimeout(()=>{timer=null;publish();schedule();},34);
+    timer=setTimeout(()=>{timer=null;publish();schedule();},paused?250:34);
+  }
+  function publishNow() {
+    if (!enabled) return;
+    clearTimeout(timer); timer = null;
+    publish(); schedule();
   }
   publish(true);schedule();
   window.addEventListener('yt-navigate-finish', ()=>publish(true), true);

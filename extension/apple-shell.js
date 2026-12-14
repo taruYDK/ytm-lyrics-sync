@@ -714,12 +714,16 @@
     if (inner.textContent === text && holder.dataset.measuredFor === String(scrollTextGeneration)) return;
     if (inner.textContent !== text) inner.textContent = text;
     holder.dataset.measuredFor = String(scrollTextGeneration);
-    requestAnimationFrame(() => {
+    // Read just after the next frame is drawn, when the page's layout is already done: read inside the
+    // frame, it made the browser lay the page out early (on every song change, with the new song's
+    // parts all changing). Only the hover glide uses it, a moment later is fine.
+    requestAnimationFrame(() => setTimeout(() => {
+      if (!inner.isConnected) return;
       const over = inner.scrollWidth - holder.clientWidth;
       holder.classList.toggle('is-long', over > 2);
       holder.style.setProperty('--ytmls-am-scroll', `${-Math.ceil(Math.max(0, over))}px`);
       holder.style.setProperty('--ytmls-am-scroll-time', `${Math.min(14, Math.max(4, over / 28 + 3)).toFixed(1)}s`);
-    });
+    }, 0));
   }
   // A new song in the now-playing display: the old title and artist slide up and away while the new
   // ones come up from below, instead of the text simply changing. A copy of the old text is laid over

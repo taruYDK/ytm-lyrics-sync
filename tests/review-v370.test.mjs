@@ -590,3 +590,14 @@ test('old code gone: the word fill has only the soft-edged way (no step / smooth
   assert.doesNotMatch(fs.readFileSync(new URL('../src/content/state.js', import.meta.url), 'utf8'), /wordTrackingStyle/);
   assert.doesNotMatch(read('settings-theme.css'), /settingsPreview/);
 });
+
+test('lighter: the bridge sends less while paused, the song id is parsed only when the address changes, glass surfaces reuse their measured places for a new cover, the title is measured after the frame', () => {
+  const bridge = read('player-bridge.js'), glass = read('music-glass.js'), shell = read('apple-shell.js');
+  assert.match(bridge, /timer=setTimeout\(\(\)=>\{timer=null;publish\(\);schedule\(\);\},paused\?250:34\);/);
+  assert.match(bridge, /for \(const type of \['play', 'playing', 'pause', 'seeked'\]\) media\.addEventListener\(type, publishNow\);/, 'a play or seek is sent at once');
+  assert.match(fs.readFileSync(new URL('../src/content/track-info.js', import.meta.url), 'utf8'), /if \(href === videoIdHref\) return videoIdFromHref;/);
+  assert.match(glass, /let geometry = reuse === true \? surfaceGeometry\.get\(host\) : null;/);
+  assert.equal((glass.match(/paintSurfaces\(false, true\);/g) || []).length, 2, 'a new cover repaints at the measured places');
+  assert.match(glass, /getComputedStyle\(host\)\.visibility === 'hidden'/, 'hidden bars are not painted');
+  assert.match(shell, /requestAnimationFrame\(\(\) => setTimeout\(\(\) => \{\n\s*if \(!inner\.isConnected\) return;\n\s*const over = inner\.scrollWidth - holder\.clientWidth;/);
+});
