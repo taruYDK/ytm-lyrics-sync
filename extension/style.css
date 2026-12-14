@@ -1172,6 +1172,10 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 .ytmls-full-backdrop { position:absolute; inset:0; width:100%; height:100%; opacity:.65; z-index:-1; pointer-events:none; }
 .ytmls-full-close { position:absolute; z-index:1; top:18px; right:18px; padding:10px 14px; border:1px solid #ffffff40; border-radius:10px; background:#221e29; color:white; cursor:pointer; }
 .ytmls-full-list { flex:1; min-height:0; overflow:auto; padding:20vh 0; overscroll-behavior:contain; }
+/* No lyrics for this song: a quiet note where they would be (the cover and controls still work). */
+.ytmls-full-empty { padding-top:6vh; }
+.ytmls-full-empty-main { margin:0; font-size:calc(34px * var(--ytmls-full-font-scale, 1)); font-weight:700; opacity:.55; }
+.ytmls-full-empty-sub { margin:10px 0 0; font-size:15px; opacity:.45; }
 .ytmls-full-line { display:block; width:100%; border:0; background:transparent; color:#ffffff80; padding-inline:0; text-align:start; cursor:pointer; }
 .ytmls-full-line.active { color:#fff; }
 .ytmls-full-line .ytmls-word { color:inherit; opacity:1; filter:none; background:none; -webkit-text-fill-color:currentColor; }

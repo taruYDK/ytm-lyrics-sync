@@ -176,7 +176,8 @@ const shots = [];
 async function open() {
   const tab = await context.newPage();
   await tab.goto(`https://music.youtube.com/watch?v=${VIDEO_ID}`);
-  if (process.env.PREVIEW_TAB === 'queue') await tab.waitForTimeout(4000);
+  // PREVIEW_TAB=queue, or a song without lyrics (PREVIEW_LRC=' '): no lyric line to wait for.
+  if (process.env.PREVIEW_TAB === 'queue' || !PREVIEW_LRC.trim()) await tab.waitForTimeout(4000);
   else await tab.waitForSelector('#ytmls-panel .ytmls-line.ytmls-active', {timeout: 20000});
   await tab.waitForTimeout(1500);
   return tab;
