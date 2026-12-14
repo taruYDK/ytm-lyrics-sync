@@ -162,7 +162,11 @@ async function refreshPracticeExtras() {
     if(translated&&translated!==text){const el=document.createElement('span');el.className='ytmls-extra ytmls-translation';el.lang='ja';el.textContent=translated;row.append(el);}
    }
    // Usually the language is not downloaded yet: that needs a click (the browser asks for one).
-   if(failed)showTranslationNotice(prep.availability==='available'?'和訳の一部を作れませんでした':'「…」メニューの「和訳」を入れ直すと、翻訳の準備（言語データのダウンロード）を始めます');
+   // On for every song: said once per language (the lyrics are refreshed several times per song).
+   if(failed&&(own||!translationAskedFor.has(prep.source))){
+    translationAskedFor.add(prep.source);
+    showTranslationNotice(prep.availability==='available'?'和訳の一部を作れませんでした':'「…」メニューの「和訳」を入れ直すと、翻訳の準備（言語データのダウンロード）を始めます');
+   }
   }
  }
  practiceFullSignature='';scheduleTrackingRealignment();
@@ -170,6 +174,7 @@ async function refreshPracticeExtras() {
 // A translation notice above the lyrics goes away by itself after a few seconds (unless it is a
 // progress line that the next one replaces). It is not cleared if something else was said since.
 let translationNoticeTimer=0;
+const translationAskedFor=new Set(); // languages already told about (on for every song)
 function showTranslationNotice(text,keep=false) {
  showLyricsReadingStatus(text);
  clearTimeout(translationNoticeTimer);
