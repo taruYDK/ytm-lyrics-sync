@@ -30,14 +30,22 @@
     });
   }
 
-  function showLyricsReadingStatus(message) {
+  // The note floats over the top of the lyrics (a capsule under the buttons), so it does not stay:
+  // with hideAfter it goes by itself, and with delay a short step (readings ready in a moment on
+  // every song) shows only if it is still going on then.
+  let readingStatusTimer = 0;
+  function showLyricsReadingStatus(message, {delay = 0, hideAfter = 0} = {}) {
     if (!lyricsToolsEl) return;
+    clearTimeout(readingStatusTimer); readingStatusTimer = 0;
+    if (message && delay) { readingStatusTimer = setTimeout(() => showLyricsReadingStatus(message, {hideAfter}), delay); return; }
     let status = lyricsToolsEl.querySelector('#ytmls-reading-status');
     if (!status) {
+      if (!message) return;
       status = document.createElement('span'); status.id = 'ytmls-reading-status';
       status.setAttribute('role', 'status'); lyricsToolsEl.appendChild(status);
     }
     status.textContent = message; status.title = message; status.hidden = !message;
+    if (message && hideAfter) readingStatusTimer = setTimeout(() => { if (status.textContent === message) showLyricsReadingStatus(''); }, hideAfter);
   }
 
   function putReadingParts(node, text, offset, ranges) {
@@ -84,7 +92,7 @@
     const needsJapanese = ja && texts.some(text => /[\p{Script=Han}々〆ヶ]/u.test(text));
     const needsEnglish = en && texts.some(text => /[A-Za-z]/.test(text));
 
-    showLyricsReadingStatus('読み仮名を準備中…');
+    showLyricsReadingStatus('読み仮名を準備中…', {delay: 800});
     const videoId = typeof getAuthoritativeVideoId === 'function' ? String(getAuthoritativeVideoId() || '') : '';
     const [japanese, english, manual] = await Promise.allSettled([
       needsJapanese ? getJapaneseReadingTokenizer() : Promise.resolve(null),
@@ -134,7 +142,7 @@
     if (typeof refreshPracticeExtras === 'function') void refreshPracticeExtras();
     const failed = japanese.status === 'rejected' || english.status === 'rejected' || manual.status === 'rejected';
     showLyricsReadingStatus(failed ? '辞書または保存済みの読み仮名を読み込めませんでした。ページを再読み込みしてください。'
-      : skipped ? '長い行など、一部の読み仮名を省略しました。' : '');
+      : skipped ? '長い行など、一部の読み仮名を省略しました。' : '', {hideAfter: 8000});
     scheduleTrackingRealignment();
   }
 

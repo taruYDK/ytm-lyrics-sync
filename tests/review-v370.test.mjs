@@ -637,3 +637,11 @@ test('Mac-style search moves in the app through the bridge (no reload that asks 
   const run = shell.slice(shell.indexOf('function runSearch'), shell.indexOf('function guideButton'));
   assert.ok(run.indexOf("bridge.send") > run.indexOf('const byField'));
 });
+
+test('notes over the lyrics do not stay: reading steps wait, results go by themselves; no sideways page', () => {
+  const readings = fs.readFileSync(new URL('../src/content/readings.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/apple-shell.css', import.meta.url), 'utf8');
+  assert.match(readings, /showLyricsReadingStatus\('読み仮名を準備中…', \{delay: 800\}\)/);
+  assert.match(readings, /'長い行など、一部の読み仮名を省略しました。' : '', \{hideAfter: 8000\}\)/);
+  assert.match(css, /html\.ytmls-am body \{ overflow-x: clip; \}/);
+});

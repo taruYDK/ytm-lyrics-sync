@@ -1270,6 +1270,9 @@ html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page, ytmusic-tabbed-s
   --ytmusic-tabs-background: transparent;
   isolation: isolate;
 }
+/* The tabs' glass below reaches past the window's sides: clipped there, so the page does not become
+   wider than the window (sideways scrolling). clip, not hidden: no scroll box, so sticky still works. */
+html.ytmls-am body { overflow-x: clip; }
 html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs > :is(.music-glass-surface, .music-glass-aurora) { visibility: hidden !important; }
 html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
