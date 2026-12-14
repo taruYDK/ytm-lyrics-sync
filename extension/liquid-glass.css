@@ -925,8 +925,15 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
 #ytmls-more [data-icon="kana"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext x='12' y='17.5' text-anchor='middle' font-family='-apple-system,Hiragino Sans,Noto Sans JP,sans-serif' font-size='15' font-weight='700' fill='black'%3E%E3%81%82%3C/text%3E%3C/svg%3E"); }
 #ytmls-more [data-icon="katakana"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext x='12' y='17.5' text-anchor='middle' font-family='-apple-system,Hiragino Sans,Noto Sans JP,sans-serif' font-size='15' font-weight='700' fill='black'%3E%E3%82%A2%3C/text%3E%3C/svg%3E"); }
 #ytmls-more [data-icon="romaji"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext x='12' y='17.5' text-anchor='middle' font-family='-apple-system,Hiragino Sans,Noto Sans JP,sans-serif' font-size='13' font-weight='700' fill='black'%3EAb%3C/text%3E%3C/svg%3E"); }
+#ytmls-more [data-icon="translate"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext x='12' y='17.5' text-anchor='middle' font-family='-apple-system,Hiragino Sans,Noto Sans JP,sans-serif' font-size='14' font-weight='700' fill='black'%3E%E8%A8%B3%3C/text%3E%3C/svg%3E"); }
 #ytmls-more [data-icon="reset"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12a8 8 0 1 0 2.4-5.7'/%3E%3Cpath d='M4 4v4.5h4.5'/%3E%3C/svg%3E"); }
 #ytmls-more .ytmls-menu-switch-row .ytmls-menu-name { flex: 1 1 auto; }
+/* A short note as the row's second line (the 和訳 one), like a subtitle in iOS settings. */
+#ytmls-more .ytmls-menu-name > .ytmls-menu-sub { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; line-height: 1.3; white-space: normal; text-wrap: balance; color: rgb(var(--lg-ink) / .6); animation: ytmls-menu-sub-in .24s ease-out; }
+#ytmls-more .ytmls-menu-name > .ytmls-menu-sub[hidden] { display: none; }
+#ytmls-more .ytmls-menu-switch-row:has(> .ytmls-menu-name > .ytmls-menu-sub:not([hidden])) { padding-block: 5px !important; }
+@keyframes ytmls-menu-sub-in { from { opacity: 0; translate: 0 -3px; } }
+@media (prefers-reduced-motion: reduce) { #ytmls-more .ytmls-menu-name > .ytmls-menu-sub { animation: none; } }
 /* Like iOS 26's: a 40 × 20 track in a thin rim of clear glass, a white capsule knob (25 × 16). */
 #ytmls-more .ytmls-menu-switch {
   position: relative; flex: 0 0 auto; width: 40px; height: 20px; margin-left: auto; margin-right: 2px; border-radius: 999px;

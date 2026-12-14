@@ -72,7 +72,12 @@
     const animation=old.animate([{opacity:Math.max(0,Math.min(100,Number(settings.musicGlassIntensity)||0))/100},{opacity:0}],{duration:260,easing:'ease-out'});
     animation.finished.catch(()=>{}).finally(()=>old.remove());
   }
-  function paintSurfaces(tabsOnly = false) {
+  // Where each surface's part was last measured (and whether it was hidden): a new cover only repaints
+  // the surfaces at the same places (reuse), without measuring the page again (that made the browser
+  // lay the page out several times on every song change). Resizes, scrolls, page changes and the
+  // Mac-style screen turning on or off measure again.
+  const surfaceGeometry = new WeakMap();
+  function paintSurfaces(tabsOnly = false, reuse = false) {
     if (!themeEnabled()) return;
     const width = globalThis.innerWidth, height = globalThis.innerHeight;
     if (!width || !height) return;
@@ -80,6 +85,13 @@
     for (const selector of tabsOnly === true ? selectors.slice(3) : selectors) {
       const host = keptQuery(selector);
       if (!host?.prepend || !host.getBoundingClientRect) continue;
+      // (A part seen hidden is looked at again each time: it may show by now, with no resize to say so.)
+      let geometry = reuse === true ? surfaceGeometry.get(host) : null;
+      if (geometry?.hidden) geometry = null;
+      // Hidden (the Mac-style screen hides YouTube Music's own top bar and player bar): nothing is
+      // painted into it, nor faded, on each song; it is painted when it shows again (below).
+      const hidden = geometry ? geometry.hidden : typeof getComputedStyle === 'function' && getComputedStyle(host).visibility === 'hidden';
+      if (hidden) { surfaceGeometry.set(host, {hidden: true}); continue; }
       let canvas = surfaces.get(host);
       if (!canvas) {
         canvas = document.createElement('canvas');
@@ -92,14 +104,18 @@
       // Layout coordinates do not move with the native opening transform.
       // Sampling a transitioning rectangle can crop outside the bitmap and cache
       // transparent/black strips until the next poll.
-      let left = 0, top = 0;
-      for (let node = host; node; node = node.offsetParent) {
-        left += node.offsetLeft || 0;
-        top += node.offsetTop || 0;
+      if (!geometry) {
+        let left = 0, top = 0;
+        for (let node = host; node; node = node.offsetParent) {
+          left += node.offsetLeft || 0;
+          top += node.offsetTop || 0;
+        }
+        const isTabs = selector === 'ytmusic-browse-response ytmusic-tabs' || selector === ':is(ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs';
+        const measured = isTabs ? host.getBoundingClientRect() : {left, top, width:host.clientWidth, height:host.clientHeight};
+        geometry = {hidden: false, left: isTabs ? measured.left : left, top: isTabs ? measured.top : top, width: measured.width, height: measured.height};
+        surfaceGeometry.set(host, geometry);
       }
-      const isTabs = selector === 'ytmusic-browse-response ytmusic-tabs' || selector === ':is(ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs';
-      const bounds = isTabs ? host.getBoundingClientRect() : {left, top, width:host.clientWidth, height:host.clientHeight};
-      if (isTabs) { left = bounds.left; top = bounds.top; }
+      const {left, top} = geometry, bounds = {width: geometry.width, height: geometry.height};
       if (!bounds.width || !bounds.height) continue;
       const sx = Math.max(0, Math.min(95, left / width * 96));
       const sy = Math.max(0, Math.min(95, top / height * 96));
@@ -137,6 +153,12 @@
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleSurfacePaint(); });
   document.addEventListener('yt-navigate-finish', paintSurfaces);
+  // The Mac-style screen turned on or off: YouTube Music's bars hide or show again, painted then.
+  let macShown = Boolean(root.classList?.contains?.('ytmls-am'));
+  if (typeof MutationObserver === 'function') new MutationObserver(() => {
+    const now = Boolean(root.classList?.contains?.('ytmls-am'));
+    if (now !== macShown) { macShown = now; scheduleSurfacePaint(); }
+  }).observe(root, {attributes: true, attributeFilter: ['class']});
   const artSelectors = [
     'ytmusic-player-bar .thumbnail-image-wrapper img',
     'ytmusic-player-bar img.image',
@@ -194,7 +216,7 @@
   function update() {
     if (document.hidden) return;
     watchArtwork();
-    paintSurfaces();
+    paintSurfaces(false, true);
     if (document.hidden || !themeEnabled() || !settings.musicGlassArtwork) return;
     const page = document.body;
     if (!page) return;
@@ -253,7 +275,7 @@
           } catch (_) { document.documentElement.style.removeProperty('--ytmls-art-accent'); clearAuroraPalette(); }
           artworkReady = true;
           artworkRevision++;
-          paintSurfaces();
+          paintSurfaces(false, true);
           document.dispatchEvent?.(new Event("ytmls-glass-artwork-painted"));
         };
         image.src = art;

@@ -200,7 +200,6 @@ function ytmPart(selector) {
     readingEnglish: true,
     trackingPosition: 30,
     manualScrollReturnMs: 3500,
-    wordTrackingStyle: "silky", // 単語ハイライト（いつも silky。設定は削除）
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
@@ -744,8 +743,6 @@ function perfProbeFramesText() {
           // 読むモード was removed: lyrics always follow playback. A saved "off" from before is cleared.
           if (data.trackingEnabled === false) chrome.storage.sync.remove('trackingEnabled', () => void chrome.runtime.lastError);
           STATE.autoLyricsOnIdle = data.autoLyricsOnIdle !== false;
-          // The word fill is always the soft-edged one (ぬるぬる); its setting was removed.
-          STATE.wordTrackingStyle = "silky";
           STATE.focusFade = data.focusFade !== false;
           STATE.wordGlow = data.wordGlow !== false;
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
@@ -2993,7 +2990,7 @@ addEventListener('message', (event) => {
     if (panelEl) {
       setData(panelEl, "sync", STATE.syncLevel || "none");
       setData(panelEl, "trackingMode", "auto");
-      setData(panelEl, "wordTracking", STATE.wordTrackingStyle || "silky");
+      setData(panelEl, "wordTracking", "silky"); // the soft-edged word fill (the only one now)
       setData(panelEl, "wordGlow", STATE.wordGlow === false ? "off" : "on");
       setData(panelEl, "focusFade", STATE.focusFade ? "on" : "off");
     }
@@ -4075,12 +4072,18 @@ addEventListener('message', (event) => {
     );
   }
 
+  // Read on every frame while a song plays: the address is parsed again only when it changed.
+  let videoIdHref = null, videoIdFromHref = "";
   function getVideoId() {
+    const href = location.href;
+    if (href === videoIdHref) return videoIdFromHref;
+    videoIdHref = href;
     try {
-      return new URL(location.href).searchParams.get("v") || "";
+      videoIdFromHref = new URL(href).searchParams.get("v") || "";
     } catch (_) {
-      return "";
+      videoIdFromHref = "";
     }
+    return videoIdFromHref;
   }
 
   function getPlayerVideoIdFromDom() {
@@ -7701,7 +7704,6 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
       trackingWordElements.set(lineEl, wordEls);
       wordsRebuilt = true;
     }
-    const mode = STATE.wordTrackingStyle || "silky";
 
     let currentWord = -1;
     for (let wi = 0; wi < line.words.length; wi++) {
@@ -7714,9 +7716,9 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
 
     // 単語が変わった瞬間だけ、前後の単語の確定状態を更新。
     // 毎フレーム全単語を書き換えないので、DOM負荷を大幅に下げて滑らかにする。
-    if (wordChanged || mode === "step") {
+    if (wordChanged) {
       wordEls.forEach((el, wi) => {
-        const sung = wi < currentWord || (mode === "step" && wi === currentWord);
+        const sung = wi < currentWord;
         const current = wi === currentWord;
         el.classList.toggle("ytmls-word-sung", Boolean(sung));
         el.classList.toggle("ytmls-word-current", Boolean(current));
@@ -7727,12 +7729,6 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     }
 
     if (currentWord < 0 || !wordEls[currentWord]) return;
-    if (mode === "step") {
-      if (wordEls[currentWord].style.getPropertyValue("--ytmls-word-progress") !== "100%") {
-        wordEls[currentWord].style.setProperty("--ytmls-word-progress", "100%");
-      }
-      return;
-    }
 
     const word = line.words[currentWord] || {};
     const start = Number(word.time);
@@ -7744,11 +7740,10 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
       else end = start + 0.65;
     }
 
-    // smooth: 時刻通りに直線で進む
-    // silky: 少しだけ先読み + smoothstepで端を丸めて、よりぬるぬる見せる
-    const lookAhead = mode === "silky" ? 0.065 : 0;
+    // 少しだけ先読み + smoothstepで端を丸めて、ぬるぬる見せる（単語の光り方はこれだけ）
+    const lookAhead = 0.065;
     const raw = Math.max(0, Math.min(1, (currentTime + lookAhead - start) / Math.max(0.08, end - start)));
-    const progress = mode === "silky" ? raw * raw * (3 - 2 * raw) : raw;
+    const progress = raw * raw * (3 - 2 * raw);
     const currentEl = wordEls[currentWord];
     const progressValue =       (progress * 100).toFixed(3) + "%";
     if (currentEl.style.getPropertyValue("--ytmls-word-progress") !== progressValue) {
@@ -7978,14 +7973,22 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     });
   }
 
-  function showLyricsReadingStatus(message) {
+  // The note floats over the top of the lyrics (a capsule under the buttons), so it does not stay:
+  // with hideAfter it goes by itself, and with delay a short step (readings ready in a moment on
+  // every song) shows only if it is still going on then.
+  let readingStatusTimer = 0;
+  function showLyricsReadingStatus(message, {delay = 0, hideAfter = 0} = {}) {
     if (!lyricsToolsEl) return;
+    clearTimeout(readingStatusTimer); readingStatusTimer = 0;
+    if (message && delay) { readingStatusTimer = setTimeout(() => showLyricsReadingStatus(message, {hideAfter}), delay); return; }
     let status = lyricsToolsEl.querySelector('#ytmls-reading-status');
     if (!status) {
+      if (!message) return;
       status = document.createElement('span'); status.id = 'ytmls-reading-status';
       status.setAttribute('role', 'status'); lyricsToolsEl.appendChild(status);
     }
-    status.textContent = message; status.hidden = !message;
+    status.textContent = message; status.title = message; status.hidden = !message;
+    if (message && hideAfter) readingStatusTimer = setTimeout(() => { if (status.textContent === message) showLyricsReadingStatus(''); }, hideAfter);
   }
 
   function putReadingParts(node, text, offset, ranges) {
@@ -8032,7 +8035,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     const needsJapanese = ja && texts.some(text => /[\p{Script=Han}々〆ヶ]/u.test(text));
     const needsEnglish = en && texts.some(text => /[A-Za-z]/.test(text));
 
-    showLyricsReadingStatus('読み仮名を準備中…');
+    showLyricsReadingStatus('読み仮名を準備中…', {delay: 800});
     const videoId = typeof getAuthoritativeVideoId === 'function' ? String(getAuthoritativeVideoId() || '') : '';
     const [japanese, english, manual] = await Promise.allSettled([
       needsJapanese ? getJapaneseReadingTokenizer() : Promise.resolve(null),
@@ -8082,7 +8085,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     if (typeof refreshPracticeExtras === 'function') void refreshPracticeExtras();
     const failed = japanese.status === 'rejected' || english.status === 'rejected' || manual.status === 'rejected';
     showLyricsReadingStatus(failed ? '辞書または保存済みの読み仮名を読み込めませんでした。ページを再読み込みしてください。'
-      : skipped ? '長い行など、一部の読み仮名を省略しました。' : '');
+      : skipped ? '長い行など、一部の読み仮名を省略しました。' : '', {hideAfter: 8000});
     scheduleTrackingRealignment();
   }
 
@@ -8318,11 +8321,140 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     if (hint.textContent !== reason) hint.textContent = reason;
   }
 
+// Feature: lyrics-translation.js
+// ---------- Japanese translation under each line (the lyrics "…" menu → 和訳, this song only) ----------
+// Uses the browser's own translator (the built-in Translator and LanguageDetector: Chrome 138 and Edge 148
+// and later): the lyrics are translated on this computer and are not sent to any server. If the
+// content script cannot reach those APIs, the same calls go through the player bridge (page world,
+// player-bridge.js 'translation'). Lines already in Japanese are left alone.
+const lyricsTranslationCache = new Map(); // `${source}\n${text}` → translation
+let lyricsTranslationBridgeId = 0;
+const lyricsTranslationWaiting = new Map();
+
+function lyricsTranslationLocal() {
+ return typeof globalThis.Translator === 'function' || typeof globalThis.Translator === 'object' ? globalThis : null;
+}
+function lyricsTranslationViaBridge(op, payload) {
+ if (typeof ytmlsBridge === 'undefined') return Promise.reject(Error('unavailable'));
+ const id = ++lyricsTranslationBridgeId;
+ return new Promise((resolve, reject) => {
+  // prepare can download a language (minutes on a slow line); the rest answer quickly. A bridge
+  // that is not there at all is found by the short availability check made before prepare.
+  const timer = setTimeout(() => { lyricsTranslationWaiting.delete(id); reject(Error('timeout')); }, op === 'prepare' ? 180000 : 30000);
+  lyricsTranslationWaiting.set(id, {resolve, reject, timer});
+  sendToPlayerBridge({type: 'translation', payload: {id, op, ...payload}});
+ });
+}
+if (typeof ytmlsBridge !== 'undefined') ytmlsBridge.listen(message => {
+ if (message?.type !== 'translation-result') return;
+ const waiting = lyricsTranslationWaiting.get(message.payload?.id);
+ if (!waiting) return;
+ lyricsTranslationWaiting.delete(message.payload.id); clearTimeout(waiting.timer);
+ if (message.payload.error) waiting.reject(Error(String(message.payload.error))); else waiting.resolve(message.payload.result);
+});
+
+// The language of the lyrics as a whole ('en', 'ko', …), or '' when it cannot be told. The kind of
+// letters decides when it can (kana: Japanese, Hangul: Korean, Chinese characters only: Chinese);
+// Latin letters ask the browser's language detector, and are taken as English if it cannot answer
+// (its model may not be on this computer yet).
+function lyricsScriptLanguage(sample) {
+ const count = re => (sample.match(re) || []).length;
+ if (count(/[\p{Script=Hiragana}\p{Script=Katakana}]/gu)) return 'ja';
+ const hangul = count(/\p{Script=Hangul}/gu), han = count(/\p{Script=Han}/gu), latin = count(/\p{Script=Latin}/gu);
+ const cyrillic = count(/\p{Script=Cyrillic}/gu);
+ const most = Math.max(hangul, han, latin, cyrillic);
+ if (!most) return '';
+ if (most === hangul) return 'ko';
+ if (most === han) return 'zh';
+ if (most === cyrillic) return 'ru';
+ return 'latin';
+}
+async function detectLyricsLanguage(text) {
+ const sample = String(text || '').slice(0, 2000);
+ if (!sample.trim()) return '';
+ const script = lyricsScriptLanguage(sample);
+ if (script !== 'latin') return script;
+ try {
+  const api = lyricsTranslationLocal();
+  let detected = '';
+  if (api && api.LanguageDetector) {
+   const detector = await api.LanguageDetector.create();
+   const results = await detector.detect(sample);
+   detector.destroy?.();
+   const best = results?.[0];
+   if (best && best.confidence > 0.4 && best.detectedLanguage !== 'und') detected = String(best.detectedLanguage).split('-')[0];
+  } else detected = String(await lyricsTranslationViaBridge('detect', {text: sample}) || '');
+  if (detected && detected !== 'ja') return detected;
+ } catch (_) {}
+ return 'en';
+}
+// 'available' | 'downloadable' | 'downloading' | 'unavailable'
+async function lyricsTranslationAvailability(source) {
+ const api = lyricsTranslationLocal();
+ if (api) return String(await api.Translator.availability({sourceLanguage: source, targetLanguage: 'ja'}));
+ return String(await lyricsTranslationViaBridge('availability', {source}));
+}
+const lyricsTranslators = new Map();
+let lyricsTranslationProgress = null; // called with 0..1 while a language downloads
+// The translator for a language; creating one may download the language (call it from a click).
+function lyricsTranslator(source) {
+ if (!lyricsTranslators.has(source)) {
+  const api = lyricsTranslationLocal();
+  const monitor = m => m.addEventListener('downloadprogress', event => { try { lyricsTranslationProgress?.(Number(event.loaded) || 0); } catch (_) {} });
+  const made = api
+   ? api.Translator.create({sourceLanguage: source, targetLanguage: 'ja', monitor}).then(t => ({translate: text => t.translate(text)}))
+   : lyricsTranslationViaBridge('availability', {source})
+    .then(() => lyricsTranslationViaBridge('prepare', {source}))
+    .then(() => ({translate: text => lyricsTranslationViaBridge('translate', {source, text})}));
+  lyricsTranslators.set(source, made);
+  made.catch(() => lyricsTranslators.delete(source));
+ }
+ return lyricsTranslators.get(source);
+}
+async function translateLyricsLine(source, text) {
+ const key = `${source}\n${text}`;
+ if (lyricsTranslationCache.has(key)) return lyricsTranslationCache.get(key);
+ const translator = await lyricsTranslator(source);
+ const result = String(await translator.translate(text) || '').trim();
+ lyricsTranslationCache.set(key, result);
+ if (lyricsTranslationCache.size > 600) lyricsTranslationCache.delete(lyricsTranslationCache.keys().next().value);
+ return result;
+}
+function lyricsLineNeedsTranslation(text) {
+ const value = String(text || '').trim();
+ // Not Japanese already, and has some letters (not only "♪" or "(Ah)").
+ return value.length > 0 && !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value) && /\p{L}{2,}/u.test(value);
+}
+// A short reason why translations cannot be shown, or '' when they can. Kept per lyrics (the same
+// lyrics are refreshed several times as readings and settings arrive), until a language is ready.
+const lyricsTranslationPrepared = new WeakMap();
+async function prepareLyricsTranslation(lines) {
+ const known = lyricsTranslationPrepared.get(lines);
+ if (known && !(known.availability && known.availability !== 'available')) return known;
+ const result = await prepareLyricsTranslationNow(lines);
+ if (lines && typeof lines === 'object') lyricsTranslationPrepared.set(lines, result);
+ return result;
+}
+async function prepareLyricsTranslationNow(lines) {
+ if (!lyricsTranslationLocal() && typeof ytmlsBridge === 'undefined') return {error: 'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。パソコン版の Chrome 138 以降、Edge 148 以降で使えます）'};
+ const source = await detectLyricsLanguage(lines.map(line => line.text || '').join('\n'));
+ if (source === 'ja') return {error: '日本語の歌詞のため、和訳なし'};
+ if (!source) return {error: '歌詞の言語が分からなかったため、和訳できませんでした'};
+ let availability = '';
+ try { availability = await lyricsTranslationAvailability(source); }
+ catch (_) { return {error: 'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。パソコン版の Chrome 138 以降、Edge 148 以降で使えます）'}; }
+ if (availability === 'unavailable') return {error: `この言語（${source}）からの和訳には、このブラウザーが対応していません`};
+ return {source, availability};
+}
+
 // Feature: practice.js
 // Per-track display and fullscreen controls. Original timed rows remain authoritative.
 const PRACTICE_NEAR_PX=120; // how close the pointer must come to show the fullscreen corner buttons
 const PRACTICE_KEY = 'ytmlsTrackDisplayV280';
-let practiceData = {}, practiceGlobal = {fontSize:32,readingJapanese:true,readingEnglish:true};
+// showTranslation: 和訳 for every song (the settings page); each song can still turn it on or off.
+// fontSizePerSong: 文字サイズを曲ごとに覚える (the settings page): 小・中・大 then save for the song only.
+const PRACTICE_GLOBAL_DEFAULTS={fontSize:32,readingJapanese:true,readingEnglish:true,showTranslation:false,fontSizePerSong:false};
+let practiceData = {}, practiceGlobal = {...PRACTICE_GLOBAL_DEFAULTS};
 let practiceLocalReady=false, practiceSyncReady=false;
 const practiceLoadErrors={}, practiceSettingsLoads={};
 let practiceTrack = '', practiceExtrasGeneration = 0;
@@ -8335,6 +8467,9 @@ const practicePendingSettings={};
 function practicePrefs() {
  const id=practiceVideoId();
  const prefs={...practiceGlobal,...(practiceEntry(id).settings||{}),...(practicePendingSettings[id]||{})};
+ // The text size is one for every song (小・中・大 in the menu and the settings page set it), unless
+ // 文字サイズを曲ごとに覚える is on: then a song's own size (saved by 小・中・大) wins.
+ if(!practiceGlobal.fontSizePerSong)prefs.fontSize=practiceGlobal.fontSize;
  // Global OFF suppresses readings without discarding the per-track preference.
  for(const key of ['readingJapanese','readingEnglish'])prefs[key]=practiceGlobal[key]!==false&&prefs[key]!==false;
  return prefs;
@@ -8393,7 +8528,7 @@ function loadPracticeSettings(area) {
     }
     delete practiceLoadErrors[area];
     if(area==='local'){practiceData=data[PRACTICE_KEY]||{};practiceLocalReady=true;}
-    else {practiceGlobal={fontSize:Number(data.fontSize)||32,readingJapanese:data.readingJapanese!==false,readingEnglish:data.readingEnglish!==false};practiceSyncReady=true;}
+    else {practiceGlobal={fontSize:Number(data.fontSize)||32,readingJapanese:data.readingJapanese!==false,readingEnglish:data.readingEnglish!==false,showTranslation:data.showTranslation===true,fontSizePerSong:data.fontSizePerSong===true};practiceSyncReady=true;}
     reportPracticeLoadError();applyPracticePrefs();void refreshPracticeExtras();resolve(true);
    };
    try {chrome.storage[area].get(area==='local'?{[PRACTICE_KEY]:{}}:practiceGlobal,data=>{
@@ -8411,7 +8546,12 @@ function initPracticeStorage() {
  void loadPracticeSettings('local');void loadPracticeSettings('sync');
  chrome.storage.onChanged.addListener((changes,area)=>{
   if(area==='local'&&changes[PRACTICE_KEY]){practiceData=changes[PRACTICE_KEY].newValue||{};applyPracticePrefs();void refreshPracticeExtras();}
-  if(area==='sync'){for(const k of Object.keys(practiceGlobal))if(changes[k])practiceGlobal[k]=changes[k].newValue??(k==='fontSize'?32:true);applyPracticePrefs();}
+  if(area==='sync'){
+   for(const k of Object.keys(practiceGlobal))if(changes[k])practiceGlobal[k]=changes[k].newValue??PRACTICE_GLOBAL_DEFAULTS[k];
+   applyPracticePrefs();
+   if(changes.showTranslation)void refreshPracticeExtras();
+   if(changes.fontSizePerSong&&typeof ensurePracticeControls==='function')ensurePracticeControls();
+  }
  });
 }
 function practiceButton(body,label,fn) {const b=document.createElement('button');b.type='button';b.className='ytmls-tool-button';b.textContent=label;body.append(b);b.addEventListener('click',fn);return b;}
@@ -8450,16 +8590,79 @@ async function refreshPracticeExtras() {
  if(!practiceLocalReady||!practiceSyncReady)return;
  const prefs=practicePrefs();
  for(const row of list.children)for(const old of row.querySelectorAll('.ytmls-extra'))old.remove();
- let tokenizer=null;if(prefs.showRomaji){try{tokenizer=await getJapaneseReadingTokenizer();}catch(_){if(token===practiceExtrasGeneration&&practiceCurrent(id,lines))showLyricsReadingStatus('ローマ字辞書を読み込めませんでした。ページを再読み込みしてください。');}}
+ let tokenizer=null;if(prefs.showRomaji){try{tokenizer=await getJapaneseReadingTokenizer();}catch(_){if(token===practiceExtrasGeneration&&practiceCurrent(id,lines))showLyricsReadingStatus('ローマ字辞書を読み込めませんでした。ページを再読み込みしてください。',{hideAfter:8000});}}
  for(let i=0;i<lines.length;i++){
   if(token!==practiceExtrasGeneration||!practiceCurrent(id,lines)||list!==listEl)return;
   const row=list.children[i],line=lines[i];if(!row)continue;
   const add=(kind,text)=>{if(!text)return;const el=document.createElement('span');el.className=`ytmls-extra ytmls-${kind}`;el.textContent=text;row.append(el);};
   if(prefs.showRomaji&&tokenizer&&/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(line.text||'')){
-   try{let romaji=practiceRomajiCache.get(line.text);if(romaji===undefined){const tokens=await tokenizer.tokenize(line.text);romaji=readingTokensToRomaji(tokens);practiceRomajiCache.set(line.text,romaji);if(practiceRomajiCache.size>300)practiceRomajiCache.delete(practiceRomajiCache.keys().next().value);}if(token!==practiceExtrasGeneration||!practiceCurrent(id,lines))return;add('romaji',romaji);}catch(_){showLyricsReadingStatus('一部のローマ字を生成できませんでした');}
+   try{let romaji=practiceRomajiCache.get(line.text);if(romaji===undefined){const tokens=await tokenizer.tokenize(line.text);romaji=readingTokensToRomaji(tokens);practiceRomajiCache.set(line.text,romaji);if(practiceRomajiCache.size>300)practiceRomajiCache.delete(practiceRomajiCache.keys().next().value);}if(token!==practiceExtrasGeneration||!practiceCurrent(id,lines))return;add('romaji',romaji);}catch(_){showLyricsReadingStatus('一部のローマ字を生成できませんでした',{hideAfter:8000});}
+  }
+ }
+ if(prefs.showTranslation&&typeof prepareLyricsTranslation==='function'){
+  const prep=await prepareLyricsTranslation(lines);
+  if(token!==practiceExtrasGeneration||!practiceCurrent(id,lines)||list!==listEl)return;
+  // On for every song (not this one by its own switch): a Japanese song, or one the browser cannot
+  // translate, says nothing (that would show on every such song).
+  const own=(practiceEntry(id).settings||{}).showTranslation===true||practicePendingSettings[id]?.showTranslation===true;
+  if(prep.error){if(own)showTranslationNotice(prep.error);}
+  else{
+   let failed=false;
+   for(let i=0;i<lines.length;i++){
+    const row=list.children[i],text=lines[i]?.text||'';if(!row||!lyricsLineNeedsTranslation(text))continue;
+    let translated='';
+    try{translated=await translateLyricsLine(prep.source,text);}
+    catch(_){failed=true;break;}
+    if(token!==practiceExtrasGeneration||!practiceCurrent(id,lines)||list!==listEl)return;
+    if(translated&&translated!==text){const el=document.createElement('span');el.className='ytmls-extra ytmls-translation';el.lang='ja';el.textContent=translated;row.append(el);}
+   }
+   // Usually the language is not downloaded yet: that needs a click (the browser asks for one).
+   // On for every song: said once per language (the lyrics are refreshed several times per song).
+   if(failed&&(own||!translationAskedFor.has(prep.source))){
+    translationAskedFor.add(prep.source);
+    showTranslationNotice(prep.availability==='available'?'和訳の一部を作れませんでした':'「…」メニューの「和訳」を入れ直すと、翻訳の準備（言語データのダウンロード）を始めます');
+   }
   }
  }
  practiceFullSignature='';scheduleTrackingRealignment();
+}
+// A translation notice above the lyrics goes away by itself after a few seconds (unless it is a
+// progress line that the next one replaces). It is not cleared if something else was said since.
+let translationNoticeTimer=0;
+const translationAskedFor=new Set(); // languages already told about (on for every song)
+function showTranslationNotice(text,keep=false) {
+ // With the "…" menu open the 和訳 row says it, so no second copy under the buttons.
+ const menuOpen=Boolean(lyricsToolsEl?.querySelector('#ytmls-more')?.open);
+ showLyricsReadingStatus(menuOpen?'':text);showTranslationMenuNote(text);
+ clearTimeout(translationNoticeTimer);
+ if(keep)return;
+ translationNoticeTimer=setTimeout(()=>{
+  const status=lyricsToolsEl?.querySelector('#ytmls-reading-status');
+  if(status&&status.textContent===text)showLyricsReadingStatus('');
+  const note=lyricsToolsEl?.querySelector('#ytmls-translation-note');
+  if(note&&note.textContent===text)showTranslationMenuNote('');
+ },5000);
+}
+// The same note as a second line in the 和訳 row, for when the "…" menu is open and covers the one
+// under the buttons.
+function showTranslationMenuNote(text) {
+ const name=lyricsToolsEl?.querySelector('#ytmls-practice-controls > button[data-setting="showTranslation"] .ytmls-menu-name');if(!name)return;
+ let note=name.querySelector('#ytmls-translation-note');
+ if(!note){if(!text)return;note=document.createElement('span');note.id='ytmls-translation-note';note.className='ytmls-menu-sub';note.setAttribute('role','status');name.append(note);}
+ note.textContent=text;note.hidden=!text;
+}
+// From a click (the browser lets a page download a translation language only then): checks the
+// lyrics' language and gets its translator ready, then shows the translations.
+async function startLyricsTranslationFromClick(lines) {
+ if(typeof prepareLyricsTranslation!=='function')return;
+ const prep=await prepareLyricsTranslation(lines);
+ if(prep.error){showTranslationNotice(prep.error);return;}
+ const downloading=prep.availability!=='available';
+ if(downloading){showTranslationNotice('和訳の準備をしています（初回は言語データのダウンロードに少し時間がかかります）…',true);lyricsTranslationProgress=loaded=>showTranslationNotice(`和訳の言語データをダウンロード中… ${Math.round(loaded*100)}%`,true);}
+ try{await lyricsTranslator(prep.source);}catch(_){showTranslationNotice('和訳の準備ができませんでした。もう一度お試しください');return;}
+ finally{lyricsTranslationProgress=null;}
+ if(downloading)showTranslationNotice('和訳の準備ができました');
+ void refreshPracticeExtras();
 }
 function closePracticeFullscreen(animate = true) {
  const box = practiceFullscreen;
@@ -8498,7 +8701,9 @@ function paintPracticeBackground(box) {
  ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,-12,-12,120,120);ctx.filter='none';
 }
 function openPracticeFullscreen() {
- if (!STATE.enabled || !STATE.lines.length || practiceFullscreen) return;
+ // Also without lyrics (the cover, the song and its controls; a note where the lyrics would be),
+ // but not with no song at all.
+ if (!STATE.enabled || practiceFullscreen || !practiceHasSong()) return;
  const box=document.createElement('div');box.id='ytmls-fullscreen';box.setAttribute('role','dialog');box.setAttribute('aria-label','全画面歌詞');box.setAttribute('aria-modal','true');
  const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;canvas.className='ytmls-full-backdrop';box.append(canvas);
  const haze=document.createElement('div');haze.className='music-glass-aurora ytmls-full-aurora';haze.setAttribute('aria-hidden','true');box.append(haze);
@@ -8566,11 +8771,20 @@ function openPracticeFullscreen() {
  // again for every frame).
  if(playerFeedbackEnabled())box.animate([{opacity:0,transform:'scale(.985)'},{opacity:1,transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.3,1)'});
 }
+// A song is loaded in the player (playing or paused), with lyrics or not.
+function practiceHasSong() {
+ return STATE.lines.length>0||Boolean(String(navigator.mediaSession?.metadata?.title||document.querySelector('ytmusic-player-bar .title')?.textContent||'').trim());
+}
 function updatePracticeFullscreenHeader(box) {
  // Runs on every refresh: YouTube Music often swaps the cover after the new lyrics are shown.
- const heading=box.querySelector('.ytmls-full-head h1'),titleText=STATE.lastDisplayedTitle||'歌詞';
+ // Without lyrics nothing was recorded for this song (or the last song's is still there): the
+ // playing song's own, as the browser's media info or the player bar give it.
+ let titleText=STATE.lastDisplayedTitle||'',artistText=STATE.lastDisplayedArtist||'';
+ if(!STATE.lines.length){const media=navigator.mediaSession?.metadata;titleText=String(media?.title||document.querySelector('ytmusic-player-bar .title')?.textContent||'').trim();artistText=String(media?.artist||'').trim();}
+ titleText=titleText||'歌詞';
+ const heading=box.querySelector('.ytmls-full-head h1');
  if(heading.textContent!==titleText)heading.textContent=titleText;
- const artist=box.querySelector('.ytmls-full-artist'),artistText=STATE.lastDisplayedArtist||'';
+ const artist=box.querySelector('.ytmls-full-artist');
  if(artist.textContent!==artistText)artist.textContent=artistText;artist.hidden=!artistText;
  const image=document.querySelector('ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img');
  const src=image?.currentSrc||image?.src||'';const cover=box.querySelector('.ytmls-full-cover');
@@ -8580,15 +8794,18 @@ function updatePracticeFullscreenHeader(box) {
 function refreshPracticeFullscreen() {
  const box=practiceFullscreen;if(!box || box.inert)return;if(!STATE.enabled){closePracticeFullscreen(false);return;}
  paintPracticeBackground(box);updatePracticeFullscreenHeader(box);
- const sig=[STATE.displayedVideoId,STATE.activeCandidateId,practiceExtrasGeneration,STATE.lines.length].join(':');const list=box.querySelector('.ytmls-full-list');
- if(sig!==practiceFullSignature){practiceFullSignature=sig;practiceFullIndex=-1;const restoreFocus=list.contains(document.activeElement);list.replaceChildren();if(restoreFocus)box.focus({preventScroll:true});const renderedId=STATE.displayedVideoId,renderedLines=STATE.lines;for(let i=0;i<STATE.lines.length;i++){const b=document.createElement('button');b.className='ytmls-full-line ytmls-line';b.append(...[...(listEl?.children[i]?.childNodes||[])].map(x=>x.cloneNode(true)));if(!b.childNodes.length)b.textContent=STATE.lines[i].text;b.addEventListener('keydown',e=>handlePracticeLineKey(e,renderedId,renderedLines,b));b.addEventListener('click',()=>{if(practiceCurrent(renderedId,renderedLines)){box.manualUntil=0;box.pendingFollow=true;practiceSeek(i);}});list.append(b);}}
+ const sig=[STATE.displayedVideoId,STATE.activeCandidateId,practiceExtrasGeneration,STATE.lines.length,STATE.lines.length?'':(STATE.isSearching?'searching':STATE.statusText||'')].join(':');const list=box.querySelector('.ytmls-full-list');
+ if(sig!==practiceFullSignature){practiceFullSignature=sig;practiceFullIndex=-1;const restoreFocus=list.contains(document.activeElement);list.replaceChildren();if(restoreFocus)box.focus({preventScroll:true});const renderedId=STATE.displayedVideoId,renderedLines=STATE.lines;for(let i=0;i<STATE.lines.length;i++){const b=document.createElement('button');b.className='ytmls-full-line ytmls-line';b.append(...[...(listEl?.children[i]?.childNodes||[])].map(x=>x.cloneNode(true)));if(!b.childNodes.length)b.textContent=STATE.lines[i].text;b.addEventListener('keydown',e=>handlePracticeLineKey(e,renderedId,renderedLines,b));b.addEventListener('click',()=>{if(practiceCurrent(renderedId,renderedLines)){box.manualUntil=0;box.pendingFollow=true;practiceSeek(i);}});list.append(b);}
+  if(!STATE.lines.length){const empty=document.createElement('div');empty.className='ytmls-full-empty';const main=document.createElement('p');main.className='ytmls-full-empty-main';const sub=document.createElement('p');sub.className='ytmls-full-empty-sub';
+   if(STATE.isSearching){main.textContent='歌詞を探しています…';sub.textContent='';}else{main.textContent='この曲の歌詞はありません';sub.textContent=STATE.statusText||'同期歌詞が見つかりませんでした';}
+   sub.hidden=!sub.textContent;empty.append(main,sub);list.append(empty);}}
  syncPracticeFullscreenTracking();
 }
 function syncPracticeFullscreenTracking() {
  const box=practiceFullscreen;if(!box)return;
  const list=box.querySelector('.ytmls-full-list');
  const tracking=practiceCurrent(STATE.displayedVideoId);
- box.dataset.wordTracking=tracking?(STATE.wordTrackingStyle||'silky'):'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
+ box.dataset.wordTracking=tracking?'silky':'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
  const index=tracking?STATE.currentIndex:-1,changed=index!==practiceFullIndex;
  box.dataset.focusFade=tracking&&index>=0&&STATE.focusFade!==false?'on':'off';
  if(changed){practiceFullIndex=index;for(let i=0;i<list.children.length;i++){list.children[i].classList.toggle('active',i===index);list.children[i].classList.toggle('ytmls-active',i===index);const distance=index>=0?Math.abs(i-index):999;list.children[i].classList.toggle('ytmls-near',distance===1);list.children[i].classList.toggle('ytmls-middle',distance===2);list.children[i].classList.toggle('ytmls-upcoming',index>=0&&i>index);}box.pendingFollow=true;}
@@ -8626,8 +8843,12 @@ function animateFullscreenScroll(box,list,target) {
  box.scrollFrame=requestAnimationFrame(step);
 }
 // This song's display, right in the その他 menu (it used to be a pane of its own): ふりがな, カタカナ
-// 読み and ローマ字 as switch rows, saved for this song only, and 共通設定に戻す while it has its own.
-const PRACTICE_MENU_SWITCHES=[['ふりがな','readingJapanese','kana'],['カタカナ読み','readingEnglish','katakana'],['ローマ字','showRomaji','romaji']];
+// 読み, ローマ字 and 和訳 (a Japanese translation under each line of foreign lyrics) as switch rows,
+// saved for this song only, and 共通設定に戻す while it has its own.
+const PRACTICE_MENU_SWITCHES=[['ふりがな','readingJapanese','kana'],['カタカナ読み','readingEnglish','katakana'],['ローマ字','showRomaji','romaji'],['和訳','showTranslation','translate']];
+// Settings the settings page never turns off for every song (ローマ字 is set only here; 和訳 there is
+// an "on for every song", which each song can still turn off): their switches always work.
+const PRACTICE_SONG_ONLY=['showRomaji','showTranslation'];
 let practiceMenuRevision=0;
 function savePracticeMenuSetting(key,value){
  const id=practiceVideoId();if(!practiceCurrent(id)||!practiceLocalReady||!practiceSyncReady)return;
@@ -8645,7 +8866,13 @@ function ensurePracticeControls() {
  if (!group.querySelector('button')) {
   practiceButton(group,'全画面で表示',()=>{const details=menu.closest('details');if(details)closeMoreMenu(details);openPracticeFullscreen();}).dataset.icon='expand';
   for(const [label,key,icon] of PRACTICE_MENU_SWITCHES){
-   const row=practiceButton(group,'',()=>{if(row.disabled)return;savePracticeMenuSetting(key,row.getAttribute('aria-checked')!=='true');row.setAttribute('aria-checked',String(row.getAttribute('aria-checked')!=='true'));});
+   const row=practiceButton(group,'',()=>{
+    if(row.disabled)return;
+    const on=row.getAttribute('aria-checked')!=='true';
+    savePracticeMenuSetting(key,on);row.setAttribute('aria-checked',String(on));
+    // 和訳 on: from this click, the translator can get its language ready (a download the first time).
+    if(key==='showTranslation'&&on)void startLyricsTranslationFromClick(STATE.lines);
+   });
    row.classList.add('ytmls-menu-switch-row');row.dataset.icon=icon;row.dataset.setting=key;row.setAttribute('role','switch');
    const name=document.createElement('span');name.className='ytmls-menu-name';name.textContent=label;
    const knob=document.createElement('span');knob.className='ytmls-menu-switch';knob.setAttribute('aria-hidden','true');
@@ -8660,17 +8887,19 @@ function ensurePracticeControls() {
  const prefs={...practiceGlobal,...own};
  for(const button of group.querySelectorAll(':scope > button')){
   const key=button.dataset.setting;
-  if(!key){button.disabled=button.classList.contains('ytmls-menu-reset')?!ready:!available;continue;}
+  // 全画面で表示 also without lyrics (only the reset needs this song's lyrics and settings loaded).
+  if(!key){button.disabled=button.classList.contains('ytmls-menu-reset')?!ready:!(STATE.enabled&&practiceHasSong());continue;}
   // A reading switched off in the settings is off for every song.
-  const globallyOff=key!=='showRomaji'&&practiceGlobal[key]===false;
+  const globallyOff=!PRACTICE_SONG_ONLY.includes(key)&&practiceGlobal[key]===false;
   button.disabled=!ready||globallyOff;
   const checked=String(!globallyOff&&Boolean(prefs[key]));
   if(button.getAttribute('aria-checked')!==checked)button.setAttribute('aria-checked',checked);
-  const note=globallyOff?'設定画面でOFFになっています':'この曲だけに保存';
+  const note=globallyOff?'設定画面でOFFになっています':key==='showTranslation'?'外国語の歌詞の下に日本語訳（ブラウザー内蔵の翻訳。この曲だけに保存）':'この曲だけに保存';
   if(button.getAttribute('aria-description')!==note)button.setAttribute('aria-description',note);
  }
  const reset=group.querySelector('.ytmls-menu-reset');
- if(reset){const hide=!Object.keys(own).length;if(reset.hidden!==hide)reset.hidden=hide;}
+ // (Only for what this song has of its own that is in use: its size only while sizes are per song.)
+ if(reset){const hide=!Object.keys(own).some(key=>key!=='fontSize'||practiceGlobal.fontSizePerSong);if(reset.hidden!==hide)reset.hidden=hide;}
 }
 function practiceTick() {
  reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();refreshPracticeFullscreen();
@@ -9584,6 +9813,27 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
 
 // Feature: enhancements.js
 // Convenience controls reuse the existing playback and settings paths.
+// 小・中・大 with 文字サイズを曲ごとに覚える on: saved for this song only. Shown at once (the lyrics and
+// the chosen button); the save follows in order, and the button stays usable while saving.
+function saveSongFontSize(sizes,button,size){
+ const id=practiceVideoId();if(!practiceCurrent(id)||!practiceLocalReady)return;
+ practicePendingSettings[id]={...(practicePendingSettings[id]||{}),fontSize:size};
+ applyPracticePrefs();
+ for(const other of sizes.querySelectorAll(':scope > button'))other.setAttribute('aria-pressed',String(other===button));
+ button.dataset.saving='true';
+ void queuePracticeSettingsSave(()=>savePracticeEntry(id,{...practiceEntry(id),settings:{...(practiceEntry(id).settings||{}),fontSize:size}}))
+  .then(()=>{
+   button.removeAttribute('aria-description');
+   // The last choice wins: drop the pending value once its own save is done.
+   if(practicePendingSettings[id]?.fontSize===size){delete practicePendingSettings[id].fontSize;if(!Object.keys(practicePendingSettings[id]).length)delete practicePendingSettings[id];applyPracticePrefs();}
+  })
+  .catch(e=>{
+   // Keep the chosen size on screen for now (it stays pending) and say why it was not kept.
+   button.setAttribute('aria-description','保存できませんでした：'+e.message);
+   if(typeof reportSaveError==='function')reportSaveError(e);
+  })
+  .finally(()=>{delete button.dataset.saving;});
+}
 function ensureEnhancementControls(){
  const menu=lyricsToolsEl?.querySelector('.ytmls-more-menu');if(!menu||!panelEl)return;
  const display = menu.querySelector('#ytmls-practice-controls');
@@ -9591,33 +9841,30 @@ function ensureEnhancementControls(){
  if (!display || !playback) return;
  if (!display.querySelector('.ytmls-size-presets')) {
   const sizes=document.createElement('div');sizes.className='ytmls-size-presets';sizes.setAttribute('aria-label','歌詞の文字サイズ');
+  // The text size for every song (the same setting as 文字サイズ in the settings page), or, with
+  // 文字サイズを曲ごとに覚える on, for this song only.
   for(const [name,size] of [['小',26],['中',32],['大',40]]){const button=practiceButton(sizes,name,()=>{
-   const id=practiceVideoId();if(!practiceCurrent(id)||!practiceLocalReady||!practiceSyncReady)return;
-   // Shown at once (the lyrics and the chosen button); the save follows in order. The button
-   // stays usable while saving, so a quick change of mind is never ignored.
-   practicePendingSettings[id]={...(practicePendingSettings[id]||{}),fontSize:size};
-   applyPracticePrefs();
+   if(!practiceSyncReady)return;
+   if(practiceGlobal.fontSizePerSong){saveSongFontSize(sizes,button,size);return;}
+   // Shown at once (the lyrics and the chosen button); the save follows.
+   const before=practiceGlobal.fontSize;
+   practiceGlobal.fontSize=size;applyPracticePrefs();
    for(const other of sizes.querySelectorAll(':scope > button'))other.setAttribute('aria-pressed',String(other===button));
-   button.dataset.saving='true';
-   void queuePracticeSettingsSave(()=>savePracticeEntry(id,{...practiceEntry(id),settings:{...(practiceEntry(id).settings||{}),fontSize:size}}))
-    .then(()=>{
-     button.removeAttribute('aria-description');
-     // The last choice wins: drop the pending value once its own save is done.
-     if(practicePendingSettings[id]?.fontSize===size){delete practicePendingSettings[id];applyPracticePrefs();}
-    })
-    .catch(e=>{
-     // Keep the chosen size on screen for now (it stays pending) and say why it was not kept.
-     button.setAttribute('aria-description', '保存できませんでした：'+e.message);
-     if(typeof reportSaveError==='function')reportSaveError(e);
-    })
-    .finally(()=>{delete button.dataset.saving;});
+   try{chrome.storage.sync.set({fontSize:size,uiVersion:9},()=>{
+    const error=chrome.runtime.lastError;
+    if(!error){button.removeAttribute('aria-description');return;}
+    // Not kept: back to the size that is saved, and say why.
+    if(practiceGlobal.fontSize===size){practiceGlobal.fontSize=before;applyPracticePrefs();}
+    button.setAttribute('aria-description','保存できませんでした：'+(error.message||''));
+    if(typeof reportSaveError==='function')reportSaveError(Error(error.message||'保存できませんでした'));
+   });}catch(e){practiceGlobal.fontSize=before;applyPracticePrefs();if(typeof reportSaveError==='function')reportSaveError(e);}
   });button.setAttribute('aria-label','文字サイズ '+name);button.dataset.size=String(size);}
   display.querySelector('.ytmls-menu-label').after(sizes);
   if(typeof attachGlassSegment==='function')attachGlassSegment(sizes);
   // Timing is adjusted from the player bar's 歌詞 0.0秒 button (inside this menu on narrow windows), so no second entry here.
  }
  const available=practiceCurrent(STATE.displayedVideoId)&&STATE.lines.length>0;
- display.querySelectorAll('.ytmls-size-presets button').forEach(b=>{if(!b.dataset.saving)b.disabled=!available||!practiceLocalReady||!practiceSyncReady;const current=String(Number(b.dataset.size)===Number(STATE.fontSize));if(b.getAttribute('aria-pressed')!==current)b.setAttribute('aria-pressed',current);});
+ display.querySelectorAll('.ytmls-size-presets button').forEach(b=>{if(!b.dataset.saving)b.disabled=!available||!practiceSyncReady||(practiceGlobal.fontSizePerSong&&!practiceLocalReady);const current=String(Number(b.dataset.size)===Number(STATE.fontSize));if(b.getAttribute('aria-pressed')!==current)b.setAttribute('aria-pressed',current);});
  const empty = panelEl.querySelector('#ytmls-empty');
  if (!empty) return;
  let emptyActions=empty.querySelector('#ytmls-empty-actions');

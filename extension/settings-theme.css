@@ -8,7 +8,6 @@
   .section-title,.info,.footer-note { color:var(--sub); }
   .provider-row[data-fixed="true"] :is(.provider-rank,.provider-name,.provider-fixed-badge) { color:#624300; }
   #backupReminder { color:#624300; background:#fff0bf; }
-  #settingsPreview[data-tracking="true"] .preview-current span { background-image:linear-gradient(90deg,#191c20 50%,#727780 50%); }
   button { color:var(--text); background:var(--card2); }
   button.primary { color:#fff; background:var(--accent); }
   #savedTracks a { color:#005fcc !important; }

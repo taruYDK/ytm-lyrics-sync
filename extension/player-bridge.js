@@ -25,6 +25,9 @@
   }
 
   let enabled = true, metadataAt = -Infinity, metadata = null, metadataPlayer = null;
+  let paused = false, watchedMedia = null;
+  const bridgeTranslators = new Map();
+  const bridgeTranslatorsInUse = new Map(); // source → translations running
   function publish(forceMetadata = false) {
     if (!enabled) return;
     const sampledAt = performance.now();
@@ -65,6 +68,13 @@
 
     const currentTime = mediaUsable ? mediaCurrentTime : apiCurrentTime;
     const timeSource = mediaUsable ? 'media' : 'player-api';
+    // Paused: the time stands still, so it is sent less often (schedule below); the song starting
+    // again, a seek or a pause is sent at once (watched on the video).
+    paused = media ? Boolean(media.paused) : playerState === 2;
+    if (media && media !== watchedMedia) {
+      watchedMedia = media;
+      for (const type of ['play', 'playing', 'pause', 'seeked']) media.addEventListener(type, publishNow);
+    }
 
     if (!videoId && currentTime == null && duration == null) return;
 
@@ -145,7 +155,77 @@
       post({type: 'play-header-result', payload: {id: message.payload && message.payload.id, ok}});
       return;
     }
+    // A search from the Mac-style screen's search field: YouTube Music moves to its results page
+    // itself (no reload, so the music goes on and the page does not ask "サイトから移動しますか？").
+    if (message.type === 'search') {
+      let ok = false;
+      const query = message.payload && typeof message.payload.query === 'string' ? message.payload.query.slice(0, 500) : '';
+      try {
+        const app = document.querySelector('ytmusic-app');
+        if (app && query) {
+          const endpoint = {
+            commandMetadata: {webCommandMetadata: {url: `/search?q=${encodeURIComponent(query)}`, webPageType: 'WEB_PAGE_TYPE_SEARCH', rootVe: 4724}},
+            searchEndpoint: {query}
+          };
+          dispatch.call(app, new CustomEventCtor('yt-navigate', {bubbles: true, composed: true, detail: {endpoint}}));
+          ok = true;
+        }
+      } catch (_) { ok = false; }
+      post({type: 'search-result', payload: {id: message.payload && message.payload.id, ok}});
+      return;
+    }
     // How long the sound fades on pause / resume (pause-fade.js, the 一時停止のフェード setting).
+    // Japanese translations of the lyrics (lyrics-translation.js), when the extension's own world
+    // cannot reach the browser's built-in translator. Only text goes back and forth.
+    if (message.type === 'translation') {
+      const p = message.payload || {};
+      const reply = (result, error) => post({type: 'translation-result', payload: {id: p.id, result, error}});
+      const api = globalThis.Translator;
+      if (!api) { reply(null, 'unavailable'); return; }
+      // A language code only (en, pt-BR …); at most a few translators kept.
+      const source = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(String(p.source || '')) ? String(p.source) : '';
+      if (p.op !== 'detect' && !source) { reply(null, 'unavailable'); return; }
+      const translatorFor = () => {
+        if (!bridgeTranslators.has(source) && bridgeTranslators.size >= 4) {
+          // The oldest one not translating right now (one in use is never ended under its request).
+          const idle = [...bridgeTranslators.keys()].find(key => !bridgeTranslatorsInUse.get(key));
+          if (idle !== undefined) {
+            const made = bridgeTranslators.get(idle);
+            bridgeTranslators.delete(idle);
+            Promise.resolve(made).then(t => t?.destroy?.(), () => {});
+          }
+        }
+        if (!bridgeTranslators.has(source)) {
+          const made = api.create({sourceLanguage: source, targetLanguage: 'ja'});
+          bridgeTranslators.set(source, made);
+          // Only this attempt's entry (a newer one made after it stays).
+          made.catch(() => { if (bridgeTranslators.get(source) === made) bridgeTranslators.delete(source); });
+        }
+        return bridgeTranslators.get(source);
+      };
+      // Lyrics text only: a bounded length.
+      if (String(p.text || '').length > 6000) { reply(null, 'too long'); return; }
+      (async () => {
+        if (p.op === 'detect') {
+          if (!globalThis.LanguageDetector) return '';
+          const detector = await globalThis.LanguageDetector.create();
+          let results;
+          try { results = await detector.detect(String(p.text || '')); }
+          finally { try { if (detector.destroy) detector.destroy(); } catch (_) {} }
+          const best = results && results[0];
+          return best && best.confidence > 0.4 && best.detectedLanguage !== 'und' ? String(best.detectedLanguage).split('-')[0] : '';
+        }
+        if (p.op === 'availability') return String(await api.availability({sourceLanguage: source, targetLanguage: 'ja'}));
+        if (p.op === 'prepare') { await translatorFor(); return true; }
+        if (p.op === 'translate') {
+          bridgeTranslatorsInUse.set(source, (bridgeTranslatorsInUse.get(source) || 0) + 1);
+          try { return String(await (await translatorFor()).translate(String(p.text || ''))); }
+          finally { bridgeTranslatorsInUse.set(source, Math.max(0, (bridgeTranslatorsInUse.get(source) || 1) - 1)); }
+        }
+        throw Error('unknown');
+      })().then(result => reply(result, null), error => reply(null, String(error && error.message || error)));
+      return;
+    }
     if (message.type === 'fade-config') {
       const ms = Number(message.payload?.ms);
       fadeMs = Number.isFinite(ms) ? Math.min(1500, Math.max(0, ms)) : 300;
@@ -284,10 +364,16 @@
     if (kind === 'out') { try { document.getElementById('movie_player')?.pauseVideo?.(); } catch (_) {} }
   });
 
+  // About 30 times a second while playing (the lyrics follow each word); 4 times a second while paused.
   let timer = null;
   function schedule() {
     if (!enabled || timer !== null) return;
-    timer=setTimeout(()=>{timer=null;publish();schedule();},34);
+    timer=setTimeout(()=>{timer=null;publish();schedule();},paused?250:34);
+  }
+  function publishNow() {
+    if (!enabled) return;
+    clearTimeout(timer); timer = null;
+    publish(); schedule();
   }
   publish(true);schedule();
   window.addEventListener('yt-navigate-finish', ()=>publish(true), true);

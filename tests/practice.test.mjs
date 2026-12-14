@@ -17,16 +17,16 @@ function harness(){
  vm.runInContext(read('src/content/practice.js'),c);
  return {c,lines,seeks,run:s=>vm.runInContext(s,c),track:value=>id=value,time:value=>time=value,clock:value=>now=value};
 }
-test('per-track display: saved override and common settings on next song',()=>{
+test('per-track display: saved override and common settings on next song (the text size is one for every song)',()=>{
  const h=harness();h.run("practiceLocalReady=practiceSyncReady=true;practiceData={one:{settings:{fontSize:48,readingJapanese:false,readingEnglish:true}}};applyPracticePrefs()");
- assert.equal(h.c.STATE.fontSize,48);assert.equal(h.c.STATE.readingJapanese,false);
+ assert.equal(h.c.STATE.fontSize,32,'an old per-song size is not used');assert.equal(h.c.STATE.readingJapanese,false);
  h.track('two');h.run('applyPracticePrefs()');assert.equal(h.c.STATE.fontSize,32);assert.equal(h.c.STATE.readingJapanese,true);
 });
 
 test('global reading OFF overrides saved per-track ON without deleting the preference',()=>{
  const h=harness();
  h.run("practiceLocalReady=practiceSyncReady=true;practiceData={one:{settings:{fontSize:48,readingJapanese:true,readingEnglish:true}}};practiceGlobal={fontSize:32,readingJapanese:false,readingEnglish:true};applyPracticePrefs()");
- assert.equal(h.c.STATE.readingJapanese,false);assert.equal(h.c.STATE.readingEnglish,true);assert.equal(h.c.STATE.fontSize,48);
+ assert.equal(h.c.STATE.readingJapanese,false);assert.equal(h.c.STATE.readingEnglish,true);assert.equal(h.c.STATE.fontSize,32);
  assert.equal(h.run('practiceData.one.settings.readingJapanese'),true);
  h.run('practiceGlobal.readingEnglish=false;applyPracticePrefs()');assert.equal(h.c.STATE.readingEnglish,false);
  h.run('practiceGlobal.readingJapanese=true;applyPracticePrefs()');assert.equal(h.c.STATE.readingJapanese,true);assert.equal(h.c.STATE.readingEnglish,false);
@@ -78,7 +78,7 @@ test('startup preferences: wait for both storage callbacks in either order, do n
   const sync=()=>syncCallback({fontSize:40,readingJapanese:false,readingEnglish:false});
   if(order==='sync-first'){sync();assert.equal(h.c.STATE.fontSize,40);local();}
   else {local();assert.equal(h.c.STATE.fontSize,40);assert.equal(readings,0);if(order==='failed-sync')h.c.chrome.runtime.lastError={message:'storage unavailable'};sync();}
-  assert.equal(h.c.STATE.fontSize,order==='failed-sync'?40:48);
+  assert.equal(h.c.STATE.fontSize,40,'the common size, never the old per-song one');
   assert.equal(h.c.STATE.readingJapanese,false);
  }
 });
@@ -152,17 +152,19 @@ test('fullscreen header follows the cover on every refresh and the lyrics are le
  assert.doesNotMatch(text,/'中央'/,'no left / centre buttons');
 });
 
-test('a size chosen in the menu shows at once and is not undone before its save finishes', () => {
+test('小・中・大 in the menu set the text size for every song, shown at once, put back if the save fails', () => {
   const source = read('src/content/enhancements.js');
-  assert.match(source, /practicePendingSettings\[id\]=\{\.\.\.\(practicePendingSettings\[id\]\|\|\{\}\),fontSize:size\};\s*applyPracticePrefs\(\);/);
-  assert.doesNotMatch(source, /button\.disabled=true/, 'the button stays usable while saving');
-  assert.match(source, /if\(practicePendingSettings\[id\]\?\.fontSize===size\)\{delete practicePendingSettings\[id\];applyPracticePrefs\(\);\}/);
-  assert.match(source, /reportSaveError\(e\)/, 'a failed save says why, and the chosen size stays on screen');
+  assert.match(source, /practiceGlobal\.fontSize=size;applyPracticePrefs\(\);/);
+  assert.match(source, /chrome\.storage\.sync\.set\(\{fontSize:size,uiVersion:9\}/, 'the same setting as the settings page');
+  assert.match(source, /if\(practiceGlobal\.fontSize===size\)\{practiceGlobal\.fontSize=before;applyPracticePrefs\(\);\}/);
+  assert.match(source, /if\(practiceGlobal\.fontSizePerSong\)\{saveSongFontSize\(sizes,button,size\);return;\}/, 'per song only with 文字サイズを曲ごとに覚える');
   const h = harness();
-  h.run("practiceLocalReady=true;practiceSyncReady=true;practiceData.one={settings:{fontSize:26}};practicePendingSettings.one={fontSize:40};applyPracticePrefs()");
-  assert.equal(h.c.STATE.fontSize, 40, 'the pending choice wins over the saved one');
-  h.run("delete practicePendingSettings.one;applyPracticePrefs()");
-  assert.equal(h.c.STATE.fontSize, 26);
+  h.run("practiceLocalReady=true;practiceSyncReady=true;practiceData.one={settings:{fontSize:26}};practiceGlobal.fontSize=40;applyPracticePrefs()");
+  assert.equal(h.c.STATE.fontSize, 40, 'off: the common size');
+  h.run("practiceGlobal.fontSizePerSong=true;applyPracticePrefs()");
+  assert.equal(h.c.STATE.fontSize, 26, 'on: the song\'s own size');
+  h.run("practicePendingSettings.one={fontSize:32};applyPracticePrefs()");
+  assert.equal(h.c.STATE.fontSize, 32, 'on: a choice not saved yet shows at once');
 });
 
 test('saving a track display entry keeps only the fields in use, so an old entry cannot block the save', async () => {

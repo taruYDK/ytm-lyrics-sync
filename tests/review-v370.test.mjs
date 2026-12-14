@@ -484,8 +484,9 @@ test('song menus: account-menu glass, soft rounded highlight, grow in and shrink
 
 test('lyric lines: a faint glass plate under the pointer, mouse only', () => {
   const css = read('style.css');
-  assert.match(css, /@media \(hover: hover\) \{\n  \.ytmls-line\[role="button"\] \{ position: relative; isolation: isolate; \}/);
-  assert.match(css, /\.ytmls-line\[role="button"\]:hover::before \{ opacity: 1; transform: none; \}/);
+  assert.match(css, /@media \(hover: hover\) \{\n  \.ytmls-line\[role="button"\]:hover \{ position: relative; isolation: isolate; \}/);
+  assert.match(css, /\.ytmls-line\[role="button"\]:hover::before \{\n\s*content: "";/, 'made only for the line under the pointer');
+  assert.doesNotMatch(css, /\.ytmls-line\[role="button"\]::before/, 'not prepared on every line');
 });
 
 test('YouTube Music notifications: a glass capsule that drops out from under the now-playing display', () => {
@@ -525,4 +526,136 @@ test('song menus: a second press on the ⋮ that opened one closes it; the dropd
   assert.match(js, /closeByToggle = event\.button === 0 && root\.classList\.contains\('ytmls-am'\) && songMenuShown\(\) && Boolean\(songMenuOpener\?\.isConnected && songMenuOpener\.contains\(event\.target\)\);/);
   assert.match(js, /document\.body\.dispatchEvent\(new CustomEvent\('tap', \{bubbles: true, composed: true\}\)\);/);
   assert.match(css, /:is\(#contentWrapper, \.dropdown-content\) \{ opacity: 1 !important; \}/);
+});
+
+test('playing song in the queue: the stepped bars of the track lists on its artwork (not a second, every-frame copy over the lists), still while paused', () => {
+  const css = read('apple-shell.css');
+  assert.match(css, /html\.ytmls-am ytmusic-player-queue-item:is\(\[play-button-state="playing"\], \[play-button-state="paused"\]\):not\(:hover\):not\(:focus-within\) ytmusic-item-thumbnail-overlay-renderer::after \{/);
+  assert.equal((css.match(/animation: ytmls-am-list-bars \.9s steps\(6, jump-none\) infinite alternate;/g) || []).length, 2, 'lists and queue, both stepped');
+  assert.doesNotMatch(css, /ytmls-am-eq/, 'no every-frame bars');
+  assert.match(css, /ytmusic-player-queue-item\[play-button-state="paused"\]:not\(:hover\):not\(:focus-within\) ytmusic-item-thumbnail-overlay-renderer::after \{ animation-play-state: paused; \}/);
+});
+
+test('now-playing display: a new song slides the old title up and away and the new one up in', () => {
+  const js = read('apple-shell.js');
+  assert.match(js, /slideNowPlaying\(title\);\n\s*setScrollingText\(ui\.title, title\);/);
+  assert.match(js, /if \(!title\) return;\n\s*const was = lcdTitle; lcdTitle = title;/, 'a moment with no title does not break the slide');
+  assert.match(js, /if \(!was \|\| was === title \|\| !info \|\| motionStill\(\)/);
+  assert.match(js, /if \(peekEl\?\.classList\.contains\('is-on'\) && \(!peekAnchor\?\.isConnected \|\| !peekAnchor\.matches\(':hover'\)\)\) hidePeek\(\);/);
+});
+
+test('next song peek: resting on 次へ shows the next queue song on a glass card', () => {
+  const js = read('apple-shell.js'), css = read('apple-shell.css');
+  assert.match(js, /bindNextPeek\(button\('next', '次へ', 'next', \(\) => \{ swapIcon\(ui\.next, ICONS\.next, 'next'\); transport\.next\(\); \}\)\),/);
+  assert.match(js, /filter\(item => !item\.closest\('#counterpart-renderer'\)\)/);
+  assert.match(js, /peekTimer = setTimeout\(\(\) => showPeek\(el\), 450\);/);
+  assert.match(css, /\.ytmls-am-peek\.is-on \{ opacity: 1; transform: none; visibility: visible;/);
+});
+
+test('和訳: a Japanese translation under each line of foreign lyrics, from the browser\'s own translator (menu switch per song, setting for all songs)', () => {
+  const src = name => fs.readFileSync(new URL(`../src/content/${name}`, import.meta.url), 'utf8');
+  const lt = src('lyrics-translation.js'), practice = src('practice.js');
+  assert.match(JSON.parse(fs.readFileSync(new URL('../src/content-order.json', import.meta.url), 'utf8')).join(','), /lyrics-translation\.js,practice\.js/);
+  assert.match(lt, /api\.Translator\.create\(\{sourceLanguage: source, targetLanguage: 'ja', monitor\}\)/);
+  assert.match(lt, /if \(count\(\/\[\\p\{Script=Hiragana\}\\p\{Script=Katakana\}\]\/gu\)\) return 'ja';/, 'Japanese lyrics are not translated');
+  assert.match(practice, /\['和訳','showTranslation','translate'\]\];/);
+  assert.match(practice, /if\(key==='showTranslation'&&on\)void startLyricsTranslationFromClick\(STATE\.lines\);/, 'the download starts from the click');
+  assert.match(practice, /if\(prep\.error\)\{if\(own\)showTranslationNotice\(prep\.error\);\}/, 'quiet when on only by the setting for all songs');
+  assert.match(practice, /showTranslation:data\.showTranslation===true/);
+  assert.match(read('popup.html'), /id="showTranslationToggle"/);
+  assert.match(read('popup.js'), /\[showTranslationToggle, 'showTranslation', 'translationSettingsStatus'\]/);
+  assert.match(read('backup.js'), /"showTranslation",/);
+  assert.match(read('player-bridge.js'), /if \(message\.type === 'translation'\) \{/);
+  assert.match(read('liquid-glass.css'), /#ytmls-more \[data-icon="translate"\]/);
+});
+
+test('Apple-style toolbar motions: play/pause morph, 次へ/前へ slide, artwork crossfade, volume waves, page rise, shuffle/repeat hop', () => {
+  const js = read('apple-shell.js'), css = read('apple-shell.css');
+  assert.match(js, /else swapIcon\(ui\.play, playing \? ICONS\.pause : ICONS\.play\);/);
+  assert.match(js, /button\('prev', '前へ', 'prev', \(\) => \{ swapIcon\(ui\.prev, ICONS\.prev, 'prev'\); transport\.prev\(\); \}\),/);
+  assert.match(js, /if \(art && ui\.art\.getAttribute\('src'\) !== art\) swapArtwork\(art\);/);
+  assert.match(js, /const level = String\(muted \|\| volume === 0 \? 0 : volume < 34 \? 1 : volume < 67 \? 2 : 3\);/);
+  assert.match(js, /page\.animate\(\[\{opacity: 0, transform: 'translateY\(14px\)'\}, \{opacity: 1, transform: 'none'\}\]/);
+  assert.match(js, /if \(ui\.shuffle\.dataset\.on === 'false' && shuffleIsOn\) hopIcon\(ui\.shuffle\);/);
+  assert.match(js, /if \(!old \|\| motionStill\(\) \|\| typeof old\.animate !== 'function'\) \{ button\.innerHTML = html; return; \}/, 'no motion: the icon simply changes');
+  assert.match(css, /\.ytmls-am-volume-icon\[data-muted="true"\] \.ytmls-slash \{ stroke-dashoffset: 0; \}/);
+  assert.match(css, /\.ytmls-am-btn > svg \{ grid-area: 1 \/ 1; \}/);
+  assert.doesNotMatch(js, /function volumeIcon|speakerLow|speakerMuted/, 'the old volume icons are gone');
+});
+
+test('old code gone: the word fill has only the soft-edged way (no step / smooth branches), no settings preview rule', () => {
+  const tracking = fs.readFileSync(new URL('../src/content/tracking.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(tracking, /mode === "step"|mode === "silky"/);
+  assert.match(tracking, /const progress = raw \* raw \* \(3 - 2 \* raw\);/);
+  assert.doesNotMatch(fs.readFileSync(new URL('../src/content/state.js', import.meta.url), 'utf8'), /wordTrackingStyle/);
+  assert.doesNotMatch(read('settings-theme.css'), /settingsPreview/);
+});
+
+test('lighter: the bridge sends less while paused, the song id is parsed only when the address changes, glass surfaces reuse their measured places for a new cover, the title is measured after the frame', () => {
+  const bridge = read('player-bridge.js'), glass = read('music-glass.js'), shell = read('apple-shell.js');
+  assert.match(bridge, /timer=setTimeout\(\(\)=>\{timer=null;publish\(\);schedule\(\);\},paused\?250:34\);/);
+  assert.match(bridge, /for \(const type of \['play', 'playing', 'pause', 'seeked'\]\) media\.addEventListener\(type, publishNow\);/, 'a play or seek is sent at once');
+  assert.match(fs.readFileSync(new URL('../src/content/track-info.js', import.meta.url), 'utf8'), /if \(href === videoIdHref\) return videoIdFromHref;/);
+  assert.match(glass, /let geometry = reuse === true \? surfaceGeometry\.get\(host\) : null;/);
+  assert.equal((glass.match(/paintSurfaces\(false, true\);/g) || []).length, 2, 'a new cover repaints at the measured places');
+  assert.match(glass, /getComputedStyle\(host\)\.visibility === 'hidden'/, 'hidden bars are not painted');
+  assert.match(shell, /requestAnimationFrame\(\(\) => setTimeout\(\(\) => \{\n\s*if \(!inner\.isConnected\) return;\n\s*const over = inner\.scrollWidth - holder\.clientWidth;/);
+});
+
+test('文字サイズを曲ごとに覚える: a settings switch (off at first), in the backup', () => {
+  assert.match(read('popup.html'), /id="fontSizePerSongToggle"/);
+  assert.match(read('popup.js'), /fontSizePerSong: false,/);
+  assert.match(read('backup.js'), /"fontSizePerSong",/);
+  assert.match(read('backup-validation.js'), /'fontSizePerSong'/);
+  assert.match(fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8'), /if\(!practiceGlobal\.fontSizePerSong\)prefs\.fontSize=practiceGlobal\.fontSize;/);
+});
+
+test('reading/translation note does not push the lyric tool buttons', () => {
+  const css = fs.readFileSync(new URL('../extension/style.css', import.meta.url), 'utf8');
+  assert.match(css, /#ytmls-reading-status \{\n  position: absolute; top: calc\(100% \+ 4px\);/);
+  assert.match(css, /#ytmls-tools \{ position: relative; \}/);
+});
+
+test('translation note also shows under the 和訳 switch, as the second line of its row', () => {
+  const practice = fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8');
+  assert.match(practice, /showLyricsReadingStatus\(menuOpen\?'':text\);showTranslationMenuNote\(text\);/);
+  assert.match(practice, /button\[data-setting="showTranslation"\] \.ytmls-menu-name/);
+  assert.match(practice, /note\.className='ytmls-menu-sub'/);
+});
+
+test('page tabs glass covers up to the window top and across, so rows do not show through', () => {
+  const css = fs.readFileSync(new URL('../extension/apple-shell.css', import.meta.url), 'utf8');
+  assert.match(css, /inset: calc\(-1 \* var\(--ytmls-am-top, 64px\)\) -100vw -14px -100vw;/);
+});
+
+test('Mac-style search moves in the app through the bridge (no reload that asks to leave)', () => {
+  const shell = fs.readFileSync(new URL('../extension/apple-shell.js', import.meta.url), 'utf8');
+  const bridge = fs.readFileSync(new URL('../extension/player-bridge.js', import.meta.url), 'utf8');
+  assert.match(bridge, /message\.type === 'search'[\s\S]*?searchEndpoint: \{query\}[\s\S]*?'yt-navigate'/);
+  assert.match(shell, /bridge\.send\(\{type: 'search', payload: \{id, query: text\}\}\)/);
+  // The reload is the last way, after the bridge and the native field.
+  const run = shell.slice(shell.indexOf('function runSearch'), shell.indexOf('function guideButton'));
+  assert.ok(run.indexOf("bridge.send") > run.indexOf('const byField'));
+});
+
+test('notes over the lyrics do not stay: reading steps wait, results go by themselves; no sideways page', () => {
+  const readings = fs.readFileSync(new URL('../src/content/readings.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/apple-shell.css', import.meta.url), 'utf8');
+  assert.match(readings, /showLyricsReadingStatus\('読み仮名を準備中…', \{delay: 800\}\)/);
+  assert.match(readings, /'長い行など、一部の読み仮名を省略しました。' : '', \{hideAfter: 8000\}\)/);
+  assert.match(css, /html\.ytmls-am body \{ overflow-x: clip; \}/);
+});
+
+test('moving background: the cover average colour under the shapes (no dark gaps at the edges)', () => {
+  const shell = fs.readFileSync(new URL('../extension/apple-shell.js', import.meta.url), 'utf8');
+  assert.match(shell, /layer\.ambientBase = tone\.base \|\| '';/);
+  assert.match(shell, /if \(layer\.ambientBase\) \{ ctx\.fillStyle = layer\.ambientBase; ctx\.fillRect\(0, 0, width, height\); \}/);
+});
+
+test('全画面で表示 opens without lyrics too, with a note and the playing song name', () => {
+  const practice = fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8');
+  assert.match(practice, /if \(!STATE\.enabled \|\| practiceFullscreen \|\| !practiceHasSong\(\)\) return;/);
+  assert.match(practice, /button\.classList\.contains\('ytmls-menu-reset'\)\?!ready:!\(STATE\.enabled&&practiceHasSong\(\)\)/);
+  assert.match(practice, /main\.textContent='この曲の歌詞はありません'/);
+  assert.match(practice, /navigator\.mediaSession\?\.metadata/);
 });

@@ -496,18 +496,18 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced > 
 
 /* The line under the pointer gets a faint glass plate behind it (a little wider than the text, rounded),
    so it shows the line can be pressed to jump there. Drawn behind the text in the line itself; only
-   with a mouse (no plate left behind after a tap). */
+   with a mouse (no plate left behind after a tap). Made only for the line under the pointer: one
+   prepared on every line was rebuilt with the lyrics on every song change, and cost time there. */
 @media (hover: hover) {
-  .ytmls-line[role="button"] { position: relative; isolation: isolate; }
-  .ytmls-line[role="button"]::before {
+  .ytmls-line[role="button"]:hover { position: relative; isolation: isolate; }
+  .ytmls-line[role="button"]:hover::before {
     content: ""; position: absolute; inset: 4px -14px 4px -10px; z-index: -1; border-radius: 14px; pointer-events: none;
     background: rgba(var(--ytmls-ink), 0.07); box-shadow: inset 0 0 0 0.5px rgba(var(--ytmls-ink), 0.12), inset 0 1px 0 rgba(var(--ytmls-ink), 0.08);
-    opacity: 0; transform: scale(0.97);
-    transition: opacity 0.18s ease, transform 0.32s cubic-bezier(0.3, 1.4, 0.5, 1);
+    animation: ytmls-line-plate-in 0.32s cubic-bezier(0.3, 1.4, 0.5, 1) both;
   }
-  .ytmls-line[role="button"]:hover::before { opacity: 1; transform: none; }
 }
-@media (hover: hover) and (prefers-reduced-motion: reduce) { .ytmls-line[role="button"]::before { transition: none; transform: none; } }
+@keyframes ytmls-line-plate-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
+@media (hover: hover) and (prefers-reduced-motion: reduce) { .ytmls-line[role="button"]:hover::before { animation: none; } }
 
 .ytmls-line.ytmls-active {
   color: var(--ytmusic-text-primary, var(--ytmls-text));
@@ -1019,7 +1019,22 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   -webkit-text-fill-color: currentColor;
   letter-spacing: .02em;
 }
-#ytmls-reading-status { font-size: 11px; opacity: .75; }
+/* The note floats under the buttons as a small capsule, outside the row, so it never moves anything. */
+#ytmls-tools { position: relative; }
+#ytmls-reading-status {
+  position: absolute; top: calc(100% + 4px); right: var(--ytmls-tools-inset); z-index: 5;
+  max-width: calc(100% - 2 * var(--ytmls-tools-inset)); box-sizing: border-box;
+  padding: 6px 12px; border-radius: 999px; pointer-events: none;
+  font-size: 11px; line-height: 1.3; color: rgba(var(--ytmls-ink), .9);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: rgb(28 26 32 / .62); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .16), 0 6px 18px rgb(0 0 0 / .22);
+  animation: ytmls-reading-status-in .32s cubic-bezier(.3, 1.25, .5, 1) both;
+}
+#ytmls-reading-status[hidden] { display: none; }
+:root[data-ytmls-theme="light"] #ytmls-reading-status { background: rgb(255 255 255 / .7); color: rgb(0 0 0 / .78); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .08), 0 6px 18px rgb(0 0 0 / .12); }
+@keyframes ytmls-reading-status-in { from { opacity: 0; translate: 0 -6px; scale: .96; } }
+@media (prefers-reduced-motion: reduce) { #ytmls-reading-status { animation: none; } }
 
 /* Ruby shares its timed word's inherited progress; no extra per-frame DOM work. */
 #ytmls-panel[data-tracking-mode="auto"] .ytmls-line.ytmls-active .ytmls-ruby rt {
@@ -1157,6 +1172,10 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 .ytmls-full-backdrop { position:absolute; inset:0; width:100%; height:100%; opacity:.65; z-index:-1; pointer-events:none; }
 .ytmls-full-close { position:absolute; z-index:1; top:18px; right:18px; padding:10px 14px; border:1px solid #ffffff40; border-radius:10px; background:#221e29; color:white; cursor:pointer; }
 .ytmls-full-list { flex:1; min-height:0; overflow:auto; padding:20vh 0; overscroll-behavior:contain; }
+/* No lyrics for this song: a quiet note where they would be (the cover and controls still work). */
+.ytmls-full-empty { padding-top:6vh; }
+.ytmls-full-empty-main { margin:0; font-size:calc(34px * var(--ytmls-full-font-scale, 1)); font-weight:700; opacity:.55; }
+.ytmls-full-empty-sub { margin:10px 0 0; font-size:15px; opacity:.45; }
 .ytmls-full-line { display:block; width:100%; border:0; background:transparent; color:#ffffff80; padding-inline:0; text-align:start; cursor:pointer; }
 .ytmls-full-line.active { color:#fff; }
 .ytmls-full-line .ytmls-word { color:inherit; opacity:1; filter:none; background:none; -webkit-text-fill-color:currentColor; }

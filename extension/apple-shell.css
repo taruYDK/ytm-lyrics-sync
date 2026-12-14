@@ -1270,15 +1270,20 @@ html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page, ytmusic-tabbed-s
   --ytmusic-tabs-background: transparent;
   isolation: isolate;
 }
+/* The tabs' glass below reaches past the window's sides: clipped there, so the page does not become
+   wider than the window (sideways scrolling). clip, not hidden: no scroll box, so sticky still works. */
+html.ytmls-am body { overflow-x: clip; }
 html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs > :is(.music-glass-surface, .music-glass-aurora) { visibility: hidden !important; }
 html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
-  inset: 0 0 -14px calc(-1 * var(--ytmls-am-side, 0px));
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  backdrop-filter: blur(22px) saturate(160%);
-  background: linear-gradient(rgb(0 0 0 / .16), rgb(0 0 0 / .06));
-  -webkit-mask-image: linear-gradient(#000 70%, transparent);
-  mask-image: linear-gradient(#000 70%, transparent);
+  /* The window's whole width, up to its top (under the toolbar as well), so no row shows sharp
+     between the two once the tabs are stuck; solid down to the tabs' bottom, then a short fade. */
+  inset: calc(-1 * var(--ytmls-am-top, 64px)) -100vw -14px -100vw;
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  backdrop-filter: blur(28px) saturate(160%);
+  background: linear-gradient(rgb(0 0 0 / .3), rgb(0 0 0 / .2) calc(100% - 14px), rgb(0 0 0 / .08));
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
 }
 html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs tp-yt-paper-tabs {
   background: transparent !important;
@@ -1583,3 +1588,73 @@ html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytd-account-item-renderer, yt
 /* Selection glide (selection-glide.js): while the highlight slides over, the new item's own one is
    hidden (the sliding copy is drawn under it instead). */
 .ytmls-glide-to:not(#_):not(#_) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+
+/* ---------- The song playing in the queue: the same small bars as in the track lists (above) ----------
+   (YouTube Music marks it with play-button-state on the queue row.) Stepped like those, about seven
+   times a second, not on every frame; still while paused. Under the pointer, YouTube Music's own
+   pause / play button shows instead. */
+html.ytmls-am ytmusic-player-queue-item:is([play-button-state="playing"], [play-button-state="paused"]):not(:hover):not(:focus-within) ytmusic-item-thumbnail-overlay-renderer::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 15px; height: 13px; translate: -50% -50%; pointer-events: none;
+  background: linear-gradient(#fff, #fff) 0 100% / 3px 100% no-repeat,
+              linear-gradient(#fff, #fff) 6px 100% / 3px 60% no-repeat,
+              linear-gradient(#fff, #fff) 12px 100% / 3px 80% no-repeat;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / .6));
+  animation: ytmls-am-list-bars .9s steps(6, jump-none) infinite alternate;
+}
+html.ytmls-am ytmusic-player-queue-item[play-button-state="paused"]:not(:hover):not(:focus-within) ytmusic-item-thumbnail-overlay-renderer::after { animation-play-state: paused; }
+html.ytmls-am ytmusic-player-queue-item:is([play-button-state="playing"], [play-button-state="paused"]):not(:hover):not(:focus-within) ytmusic-play-button-renderer { opacity: 0 !important; }
+@media (prefers-reduced-motion: reduce) { html.ytmls-am ytmusic-player-queue-item ytmusic-item-thumbnail-overlay-renderer::after { animation: none !important; } }
+html.ytmls-am ytmusic-item-thumbnail-overlay-renderer:where(.ytmls-extra-motion-disabled *)::after { animation: none !important; }
+
+/* ---------- A new song in the now-playing display (apple-shell.js slideNowPlaying) ----------
+   The old title's copy lies over the same place while it slides away. */
+.ytmls-am-info-old { pointer-events: none; }
+
+/* ---------- 次の曲をのぞく (apple-shell.js showPeek): a small glass card under 次へ ---------- */
+.ytmls-am-peek {
+  position: fixed; z-index: 2147483641; display: flex; align-items: center; gap: 10px; max-width: 280px;
+  padding: 8px 14px 8px 8px; box-sizing: border-box; border-radius: 14px; pointer-events: none;
+  background: rgb(30 28 34 / .74); border: 1px solid rgb(255 255 255 / .12);
+  -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 14px 36px rgb(0 0 0 / .4);
+  color: rgb(255 255 255 / .94); font: 12px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", Roboto, sans-serif;
+  opacity: 0; transform: translateY(-4px) scale(.92); transform-origin: 50% 0; visibility: hidden;
+  transition: opacity .16s ease, transform .3s cubic-bezier(.3, 1.35, .5, 1), visibility 0s .3s;
+}
+.ytmls-am-peek.is-on { opacity: 1; transform: none; visibility: visible; transition: opacity .16s ease, transform .3s cubic-bezier(.3, 1.35, .5, 1); }
+.ytmls-am-peek img { flex: none; width: 40px; height: 40px; border-radius: 7px; object-fit: cover; }
+.ytmls-am-peek img[hidden] { display: none; }
+.ytmls-am-peek > div { min-width: 0; }
+.ytmls-am-peek-label { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; color: rgb(255 255 255 / .55); }
+.ytmls-am-peek :is(.ytmls-am-peek-title, .ytmls-am-peek-artist) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ytmls-am-peek-title { font-size: 13px; font-weight: 600; }
+.ytmls-am-peek-artist { color: rgb(255 255 255 / .62); }
+.ytmls-am-peek-artist[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .ytmls-am-peek { transition: none; } }
+
+/* ---------- Apple-style motions of the toolbar (apple-shell.js swapIcon, hopIcon, swapArtwork) ----------
+   An icon changing shape: the old and the new one lie in the button's one grid cell for the moment. */
+.ytmls-am-btn > svg { grid-area: 1 / 1; }
+.ytmls-am-btn > .ytmls-icon-old { pointer-events: none; }
+/* The volume icon: its waves come and go with the level (0 to 3), and a slash is drawn across when
+   muted, as on the Mac. */
+.ytmls-am-volume-icon .ytmls-wave {
+  transform-box: fill-box; transform-origin: 0 50%;
+  transition: opacity .18s ease, transform .32s cubic-bezier(.3, 1.4, .5, 1);
+}
+.ytmls-am-volume-icon[data-level="0"] .ytmls-wave,
+.ytmls-am-volume-icon[data-level="1"] :is(.ytmls-wave-2, .ytmls-wave-3),
+.ytmls-am-volume-icon[data-level="2"] .ytmls-wave-3 { opacity: 0; transform: translateX(-2px) scale(.6); }
+.ytmls-am-volume-icon .ytmls-slash { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .26s ease; }
+.ytmls-am-volume-icon[data-muted="true"] .ytmls-slash { stroke-dashoffset: 0; }
+/* Repeat turned to one song: its 1 pops in. */
+.ytmls-am-repeat.is-one-new svg path:nth-of-type(2) { transform-box: fill-box; transform-origin: 50% 50%; animation: ytmls-am-one-pop .42s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes ytmls-am-one-pop { from { transform: scale(0); opacity: 0; } to { transform: none; opacity: 1; } }
+/* A new song's artwork: the old picture lies over the new one until it has loaded, then fades. */
+.ytmls-am-art-old { position: relative; z-index: 1; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ytmls-am-volume-icon :is(.ytmls-wave, .ytmls-slash) { transition: none; }
+  .ytmls-am-repeat.is-one-new svg path:nth-of-type(2) { animation: none; }
+}
+html.ytmls-extra-motion-disabled .ytmls-am-volume-icon :is(.ytmls-wave, .ytmls-slash) { transition: none; }
+html.ytmls-extra-motion-disabled .ytmls-am-repeat.is-one-new svg path:nth-of-type(2) { animation: none; }

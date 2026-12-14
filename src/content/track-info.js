@@ -12,12 +12,18 @@
     );
   }
 
+  // Read on every frame while a song plays: the address is parsed again only when it changed.
+  let videoIdHref = null, videoIdFromHref = "";
   function getVideoId() {
+    const href = location.href;
+    if (href === videoIdHref) return videoIdFromHref;
+    videoIdHref = href;
     try {
-      return new URL(location.href).searchParams.get("v") || "";
+      videoIdFromHref = new URL(href).searchParams.get("v") || "";
     } catch (_) {
-      return "";
+      videoIdFromHref = "";
     }
+    return videoIdFromHref;
   }
 
   function getPlayerVideoIdFromDom() {

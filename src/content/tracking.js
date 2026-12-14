@@ -242,7 +242,6 @@
       trackingWordElements.set(lineEl, wordEls);
       wordsRebuilt = true;
     }
-    const mode = STATE.wordTrackingStyle || "silky";
 
     let currentWord = -1;
     for (let wi = 0; wi < line.words.length; wi++) {
@@ -255,9 +254,9 @@
 
     // 単語が変わった瞬間だけ、前後の単語の確定状態を更新。
     // 毎フレーム全単語を書き換えないので、DOM負荷を大幅に下げて滑らかにする。
-    if (wordChanged || mode === "step") {
+    if (wordChanged) {
       wordEls.forEach((el, wi) => {
-        const sung = wi < currentWord || (mode === "step" && wi === currentWord);
+        const sung = wi < currentWord;
         const current = wi === currentWord;
         el.classList.toggle("ytmls-word-sung", Boolean(sung));
         el.classList.toggle("ytmls-word-current", Boolean(current));
@@ -268,12 +267,6 @@
     }
 
     if (currentWord < 0 || !wordEls[currentWord]) return;
-    if (mode === "step") {
-      if (wordEls[currentWord].style.getPropertyValue("--ytmls-word-progress") !== "100%") {
-        wordEls[currentWord].style.setProperty("--ytmls-word-progress", "100%");
-      }
-      return;
-    }
 
     const word = line.words[currentWord] || {};
     const start = Number(word.time);
@@ -285,11 +278,10 @@
       else end = start + 0.65;
     }
 
-    // smooth: 時刻通りに直線で進む
-    // silky: 少しだけ先読み + smoothstepで端を丸めて、よりぬるぬる見せる
-    const lookAhead = mode === "silky" ? 0.065 : 0;
+    // 少しだけ先読み + smoothstepで端を丸めて、ぬるぬる見せる（単語の光り方はこれだけ）
+    const lookAhead = 0.065;
     const raw = Math.max(0, Math.min(1, (currentTime + lookAhead - start) / Math.max(0.08, end - start)));
-    const progress = mode === "silky" ? raw * raw * (3 - 2 * raw) : raw;
+    const progress = raw * raw * (3 - 2 * raw);
     const currentEl = wordEls[currentWord];
     const progressValue =       (progress * 100).toFixed(3) + "%";
     if (currentEl.style.getPropertyValue("--ytmls-word-progress") !== progressValue) {
