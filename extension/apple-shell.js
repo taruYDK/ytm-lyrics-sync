@@ -726,12 +726,20 @@
   // the same place for the slide (the LCD clips it) and removed after. Not for the first song, nor
   // with アニメーション off or reduced motion.
   let lcdTitle = '';
+  // Songs changing quickly one after another (skipping through a list): the text and artwork simply
+  // change, without their slide and crossfade each time (that was work on every skip for nothing seen).
+  // The new song's artwork is crossfaded only within a moment of a calm title change (songAnimUntil).
+  let lastTitleChangeAt = -Infinity, songAnimUntil = 0;
   function slideNowPlaying(title) {
     // (A moment with no title between two songs is not a song: the slide goes from the last one.)
     if (!title) return;
     const was = lcdTitle; lcdTitle = title;
     const info = ui.title?.parentElement;
     if (!was || was === title || !info || motionStill() || typeof info.animate !== 'function') return;
+    const now = performance.now(), calm = now - lastTitleChangeAt > 700;
+    lastTitleChangeAt = now;
+    songAnimUntil = calm ? now + 1500 : 0;
+    if (!calm) { info.parentElement.querySelectorAll(':scope > .ytmls-am-info-old').forEach(old => old.remove()); return; }
     info.parentElement.querySelectorAll(':scope > .ytmls-am-info-old').forEach(old => old.remove());
     const old = info.cloneNode(true);
     old.classList.add('ytmls-am-info-old');
@@ -748,7 +756,7 @@
   function swapArtwork(art) {
     const had = ui.art.getAttribute('src');
     ui.art.parentElement?.querySelectorAll(':scope > .ytmls-am-art-old').forEach(el => el.remove());
-    if (!had || ui.art.hidden || motionStill() || typeof ui.art.animate !== 'function') { ui.art.setAttribute('src', art); return; }
+    if (!had || ui.art.hidden || motionStill() || typeof ui.art.animate !== 'function' || performance.now() > songAnimUntil) { ui.art.setAttribute('src', art); return; }
     const old = ui.art.cloneNode();
     old.classList.add('ytmls-am-art-old');
     old.removeAttribute('id');
@@ -759,7 +767,7 @@
     const settle = () => {
       if (!old.isConnected) return;
       old.animate([{opacity: 1}, {opacity: 0}], {duration: 320, easing: 'ease-out', fill: 'forwards'}).onfinish = () => old.remove();
-      ui.art.animate([{transform: 'scale(1.12)', filter: 'blur(2px)'}, {transform: 'none', filter: 'blur(0)'}], {duration: 520, easing: 'cubic-bezier(.2, .8, .3, 1)'});
+      ui.art.animate([{transform: 'scale(1.12)'}, {transform: 'none'}], {duration: 520, easing: 'cubic-bezier(.2, .8, .3, 1)'});
     };
     const loaded = typeof ui.art.decode === 'function' ? ui.art.decode() : Promise.resolve();
     Promise.race([loaded, new Promise(resolve => setTimeout(resolve, 1500))]).then(settle, settle);

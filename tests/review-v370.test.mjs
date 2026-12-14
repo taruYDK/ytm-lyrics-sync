@@ -484,8 +484,9 @@ test('song menus: account-menu glass, soft rounded highlight, grow in and shrink
 
 test('lyric lines: a faint glass plate under the pointer, mouse only', () => {
   const css = read('style.css');
-  assert.match(css, /@media \(hover: hover\) \{\n  \.ytmls-line\[role="button"\] \{ position: relative; isolation: isolate; \}/);
-  assert.match(css, /\.ytmls-line\[role="button"\]:hover::before \{ opacity: 1; transform: none; \}/);
+  assert.match(css, /@media \(hover: hover\) \{\n  \.ytmls-line\[role="button"\]:hover \{ position: relative; isolation: isolate; \}/);
+  assert.match(css, /\.ytmls-line\[role="button"\]:hover::before \{\n\s*content: "";/, 'made only for the line under the pointer');
+  assert.doesNotMatch(css, /\.ytmls-line\[role="button"\]::before/, 'not prepared on every line');
 });
 
 test('YouTube Music notifications: a glass capsule that drops out from under the now-playing display', () => {
@@ -527,12 +528,12 @@ test('song menus: a second press on the ⋮ that opened one closes it; the dropd
   assert.match(css, /:is\(#contentWrapper, \.dropdown-content\) \{ opacity: 1 !important; \}/);
 });
 
-test('playing song: three bars bounce on its artwork in the queue and lists, still while paused, YouTube Music button under the pointer', () => {
+test('playing song in the queue: the stepped bars of the track lists on its artwork (not a second, every-frame copy over the lists), still while paused', () => {
   const css = read('apple-shell.css');
-  assert.match(css, /ytmusic-player-queue-item:is\(\[play-button-state="playing"\], \[play-button-state="paused"\]\) ytmusic-item-thumbnail-overlay-renderer/);
-  assert.match(css, /animation: ytmls-am-eq 1\.1s linear infinite;/);
-  assert.match(css, /\[play-button-state="paused"\]\)\)::after \{ animation-play-state: paused; \}/);
-  assert.doesNotMatch(css, /:has\([^)]*\)\s+\*/, 'no descendant rules under :has');
+  assert.match(css, /html\.ytmls-am ytmusic-player-queue-item:is\(\[play-button-state="playing"\], \[play-button-state="paused"\]\):not\(:hover\):not\(:focus-within\) ytmusic-item-thumbnail-overlay-renderer::after \{/);
+  assert.equal((css.match(/animation: ytmls-am-list-bars \.9s steps\(6, jump-none\) infinite alternate;/g) || []).length, 2, 'lists and queue, both stepped');
+  assert.doesNotMatch(css, /ytmls-am-eq/, 'no every-frame bars');
+  assert.match(css, /ytmusic-player-queue-item\[play-button-state="paused"\]:not\(:hover\):not\(:focus-within\) ytmusic-item-thumbnail-overlay-renderer::after \{ animation-play-state: paused; \}/);
 });
 
 test('now-playing display: a new song slides the old title up and away and the new one up in', () => {
