@@ -16,7 +16,6 @@ function ytmPart(selector) {
     readingEnglish: true,
     trackingPosition: 30,
     manualScrollReturnMs: 3500,
-    wordTrackingStyle: "silky", // 単語ハイライト（いつも silky。設定は削除）
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）

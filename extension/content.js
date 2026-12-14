@@ -200,7 +200,6 @@ function ytmPart(selector) {
     readingEnglish: true,
     trackingPosition: 30,
     manualScrollReturnMs: 3500,
-    wordTrackingStyle: "silky", // 単語ハイライト（いつも silky。設定は削除）
     wordGlow: true, // 歌っている単語を光らせる
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
@@ -744,8 +743,6 @@ function perfProbeFramesText() {
           // 読むモード was removed: lyrics always follow playback. A saved "off" from before is cleared.
           if (data.trackingEnabled === false) chrome.storage.sync.remove('trackingEnabled', () => void chrome.runtime.lastError);
           STATE.autoLyricsOnIdle = data.autoLyricsOnIdle !== false;
-          // The word fill is always the soft-edged one (ぬるぬる); its setting was removed.
-          STATE.wordTrackingStyle = "silky";
           STATE.focusFade = data.focusFade !== false;
           STATE.wordGlow = data.wordGlow !== false;
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
@@ -2993,7 +2990,7 @@ addEventListener('message', (event) => {
     if (panelEl) {
       setData(panelEl, "sync", STATE.syncLevel || "none");
       setData(panelEl, "trackingMode", "auto");
-      setData(panelEl, "wordTracking", STATE.wordTrackingStyle || "silky");
+      setData(panelEl, "wordTracking", "silky"); // the soft-edged word fill (the only one now)
       setData(panelEl, "wordGlow", STATE.wordGlow === false ? "off" : "on");
       setData(panelEl, "focusFade", STATE.focusFade ? "on" : "off");
     }
@@ -7701,7 +7698,6 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
       trackingWordElements.set(lineEl, wordEls);
       wordsRebuilt = true;
     }
-    const mode = STATE.wordTrackingStyle || "silky";
 
     let currentWord = -1;
     for (let wi = 0; wi < line.words.length; wi++) {
@@ -7714,9 +7710,9 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
 
     // 単語が変わった瞬間だけ、前後の単語の確定状態を更新。
     // 毎フレーム全単語を書き換えないので、DOM負荷を大幅に下げて滑らかにする。
-    if (wordChanged || mode === "step") {
+    if (wordChanged) {
       wordEls.forEach((el, wi) => {
-        const sung = wi < currentWord || (mode === "step" && wi === currentWord);
+        const sung = wi < currentWord;
         const current = wi === currentWord;
         el.classList.toggle("ytmls-word-sung", Boolean(sung));
         el.classList.toggle("ytmls-word-current", Boolean(current));
@@ -7727,12 +7723,6 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     }
 
     if (currentWord < 0 || !wordEls[currentWord]) return;
-    if (mode === "step") {
-      if (wordEls[currentWord].style.getPropertyValue("--ytmls-word-progress") !== "100%") {
-        wordEls[currentWord].style.setProperty("--ytmls-word-progress", "100%");
-      }
-      return;
-    }
 
     const word = line.words[currentWord] || {};
     const start = Number(word.time);
@@ -7744,11 +7734,10 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
       else end = start + 0.65;
     }
 
-    // smooth: 時刻通りに直線で進む
-    // silky: 少しだけ先読み + smoothstepで端を丸めて、よりぬるぬる見せる
-    const lookAhead = mode === "silky" ? 0.065 : 0;
+    // 少しだけ先読み + smoothstepで端を丸めて、ぬるぬる見せる（単語の光り方はこれだけ）
+    const lookAhead = 0.065;
     const raw = Math.max(0, Math.min(1, (currentTime + lookAhead - start) / Math.max(0.08, end - start)));
-    const progress = mode === "silky" ? raw * raw * (3 - 2 * raw) : raw;
+    const progress = raw * raw * (3 - 2 * raw);
     const currentEl = wordEls[currentWord];
     const progressValue =       (progress * 100).toFixed(3) + "%";
     if (currentEl.style.getPropertyValue("--ytmls-word-progress") !== progressValue) {
@@ -8771,7 +8760,7 @@ function syncPracticeFullscreenTracking() {
  const box=practiceFullscreen;if(!box)return;
  const list=box.querySelector('.ytmls-full-list');
  const tracking=practiceCurrent(STATE.displayedVideoId);
- box.dataset.wordTracking=tracking?(STATE.wordTrackingStyle||'silky'):'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
+ box.dataset.wordTracking=tracking?'silky':'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
  const index=tracking?STATE.currentIndex:-1,changed=index!==practiceFullIndex;
  box.dataset.focusFade=tracking&&index>=0&&STATE.focusFade!==false?'on':'off';
  if(changed){practiceFullIndex=index;for(let i=0;i<list.children.length;i++){list.children[i].classList.toggle('active',i===index);list.children[i].classList.toggle('ytmls-active',i===index);const distance=index>=0?Math.abs(i-index):999;list.children[i].classList.toggle('ytmls-near',distance===1);list.children[i].classList.toggle('ytmls-middle',distance===2);list.children[i].classList.toggle('ytmls-upcoming',index>=0&&i>index);}box.pendingFollow=true;}

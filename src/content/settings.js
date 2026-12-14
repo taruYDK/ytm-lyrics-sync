@@ -32,8 +32,6 @@
           // 読むモード was removed: lyrics always follow playback. A saved "off" from before is cleared.
           if (data.trackingEnabled === false) chrome.storage.sync.remove('trackingEnabled', () => void chrome.runtime.lastError);
           STATE.autoLyricsOnIdle = data.autoLyricsOnIdle !== false;
-          // The word fill is always the soft-edged one (ぬるぬる); its setting was removed.
-          STATE.wordTrackingStyle = "silky";
           STATE.focusFade = data.focusFade !== false;
           STATE.wordGlow = data.wordGlow !== false;
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;

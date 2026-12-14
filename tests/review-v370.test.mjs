@@ -581,3 +581,11 @@ test('Apple-style toolbar motions: play/pause morph, 次へ/前へ slide, artwor
   assert.match(css, /\.ytmls-am-btn > svg \{ grid-area: 1 \/ 1; \}/);
   assert.doesNotMatch(js, /function volumeIcon|speakerLow|speakerMuted/, 'the old volume icons are gone');
 });
+
+test('old code gone: the word fill has only the soft-edged way (no step / smooth branches), no settings preview rule', () => {
+  const tracking = fs.readFileSync(new URL('../src/content/tracking.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(tracking, /mode === "step"|mode === "silky"/);
+  assert.match(tracking, /const progress = raw \* raw \* \(3 - 2 \* raw\);/);
+  assert.doesNotMatch(fs.readFileSync(new URL('../src/content/state.js', import.meta.url), 'utf8'), /wordTrackingStyle/);
+  assert.doesNotMatch(read('settings-theme.css'), /settingsPreview/);
+});

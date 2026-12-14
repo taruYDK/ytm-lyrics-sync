@@ -1324,7 +1324,7 @@
     if (panelEl) {
       setData(panelEl, "sync", STATE.syncLevel || "none");
       setData(panelEl, "trackingMode", "auto");
-      setData(panelEl, "wordTracking", STATE.wordTrackingStyle || "silky");
+      setData(panelEl, "wordTracking", "silky"); // the soft-edged word fill (the only one now)
       setData(panelEl, "wordGlow", STATE.wordGlow === false ? "off" : "on");
       setData(panelEl, "focusFade", STATE.focusFade ? "on" : "off");
     }
