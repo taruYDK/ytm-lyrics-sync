@@ -582,19 +582,36 @@
     if (was && now) globalThis.ytmlsGlide?.(ui.nav, was, now);
   }
 
+  // Through the bridge first (player-bridge.js 'search'): YouTube Music moves to its results page
+  // itself. Then its own search field (the text and Enter). Opening the results address is the last
+  // way only: it reloads the page, which stops the music and, while playing, makes the page ask
+  // "サイトから移動しますか？".
+  let searchId = 0;
   function runSearch(query) {
     const text = String(query || '').trim();
     if (!text) return;
-    const input = q('ytmusic-search-box input#input') || q('ytmusic-search-box input');
+    const id = ++searchId;
     closeDrawer();
-    if (!input) { location.assign(`/search?q=${encodeURIComponent(text)}`); return; }
-    input.value = text;
-    input.dispatchEvent(new Event('input', {bubbles: true, composed: true}));
-    input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, composed: true}));
-    // If YouTube Music did not take the search, open the results page directly.
-    setTimeout(() => {
-      if (!location.pathname.startsWith('/search')) location.assign(`/search?q=${encodeURIComponent(text)}`);
-    }, 1500);
+    const onResults = () => location.pathname.startsWith('/search') && new URLSearchParams(location.search).get('q') === text;
+    const byField = () => {
+      if (id !== searchId || onResults()) return;
+      const input = q('ytmusic-search-box input#input') || q('ytmusic-search-box input');
+      if (!input) { location.assign(`/search?q=${encodeURIComponent(text)}`); return; }
+      input.value = text;
+      input.dispatchEvent(new Event('input', {bubbles: true, composed: true}));
+      input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, composed: true}));
+      setTimeout(() => { if (id === searchId && !location.pathname.startsWith('/search')) location.assign(`/search?q=${encodeURIComponent(text)}`); }, 1500);
+    };
+    if (!bridge) { byField(); return; }
+    let answered = false;
+    const stop = bridge.listen(message => {
+      if (message?.type !== 'search-result' || message.payload?.id !== id) return;
+      answered = true; stop();
+      if (!message.payload.ok) { byField(); return; }
+      setTimeout(byField, 1500);
+    });
+    bridge.send({type: 'search', payload: {id, query: text}});
+    setTimeout(() => { if (!answered) { stop(); byField(); } }, 400);
   }
 
   function guideButton() {

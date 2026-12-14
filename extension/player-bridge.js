@@ -155,6 +155,25 @@
       post({type: 'play-header-result', payload: {id: message.payload && message.payload.id, ok}});
       return;
     }
+    // A search from the Mac-style screen's search field: YouTube Music moves to its results page
+    // itself (no reload, so the music goes on and the page does not ask "サイトから移動しますか？").
+    if (message.type === 'search') {
+      let ok = false;
+      const query = message.payload && typeof message.payload.query === 'string' ? message.payload.query.slice(0, 500) : '';
+      try {
+        const app = document.querySelector('ytmusic-app');
+        if (app && query) {
+          const endpoint = {
+            commandMetadata: {webCommandMetadata: {url: `/search?q=${encodeURIComponent(query)}`, webPageType: 'WEB_PAGE_TYPE_SEARCH', rootVe: 4724}},
+            searchEndpoint: {query}
+          };
+          dispatch.call(app, new CustomEventCtor('yt-navigate', {bubbles: true, composed: true, detail: {endpoint}}));
+          ok = true;
+        }
+      } catch (_) { ok = false; }
+      post({type: 'search-result', payload: {id: message.payload && message.payload.id, ok}});
+      return;
+    }
     // How long the sound fades on pause / resume (pause-fade.js, the 一時停止のフェード setting).
     // Japanese translations of the lyrics (lyrics-translation.js), when the extension's own world
     // cannot reach the browser's built-in translator. Only text goes back and forth.

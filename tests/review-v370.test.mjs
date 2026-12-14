@@ -627,3 +627,13 @@ test('page tabs glass covers up to the window top and across, so rows do not sho
   const css = fs.readFileSync(new URL('../extension/apple-shell.css', import.meta.url), 'utf8');
   assert.match(css, /inset: calc\(-1 \* var\(--ytmls-am-top, 64px\)\) -100vw -14px -100vw;/);
 });
+
+test('Mac-style search moves in the app through the bridge (no reload that asks to leave)', () => {
+  const shell = fs.readFileSync(new URL('../extension/apple-shell.js', import.meta.url), 'utf8');
+  const bridge = fs.readFileSync(new URL('../extension/player-bridge.js', import.meta.url), 'utf8');
+  assert.match(bridge, /message\.type === 'search'[\s\S]*?searchEndpoint: \{query\}[\s\S]*?'yt-navigate'/);
+  assert.match(shell, /bridge\.send\(\{type: 'search', payload: \{id, query: text\}\}\)/);
+  // The reload is the last way, after the bridge and the native field.
+  const run = shell.slice(shell.indexOf('function runSearch'), shell.indexOf('function guideButton'));
+  assert.ok(run.indexOf("bridge.send") > run.indexOf('const byField'));
+});
