@@ -1273,12 +1273,14 @@ html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page, ytmusic-tabbed-s
 html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs > :is(.music-glass-surface, .music-glass-aurora) { visibility: hidden !important; }
 html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
-  inset: 0 0 -14px calc(-1 * var(--ytmls-am-side, 0px));
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  backdrop-filter: blur(22px) saturate(160%);
-  background: linear-gradient(rgb(0 0 0 / .16), rgb(0 0 0 / .06));
-  -webkit-mask-image: linear-gradient(#000 70%, transparent);
-  mask-image: linear-gradient(#000 70%, transparent);
+  /* The window's whole width, up to its top (under the toolbar as well), so no row shows sharp
+     between the two once the tabs are stuck; solid down to the tabs' bottom, then a short fade. */
+  inset: calc(-1 * var(--ytmls-am-top, 64px)) -100vw -14px -100vw;
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  backdrop-filter: blur(28px) saturate(160%);
+  background: linear-gradient(rgb(0 0 0 / .3), rgb(0 0 0 / .2) calc(100% - 14px), rgb(0 0 0 / .08));
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
 }
 html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs tp-yt-paper-tabs {
   background: transparent !important;

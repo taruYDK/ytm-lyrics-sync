@@ -622,3 +622,8 @@ test('translation note also shows under the 和訳 switch, as the second line of
   assert.match(practice, /button\[data-setting="showTranslation"\] \.ytmls-menu-name/);
   assert.match(practice, /note\.className='ytmls-menu-sub'/);
 });
+
+test('page tabs glass covers up to the window top and across, so rows do not show through', () => {
+  const css = fs.readFileSync(new URL('../extension/apple-shell.css', import.meta.url), 'utf8');
+  assert.match(css, /inset: calc\(-1 \* var\(--ytmls-am-top, 64px\)\) -100vw -14px -100vw;/);
+});
