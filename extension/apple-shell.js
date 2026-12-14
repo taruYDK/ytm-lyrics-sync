@@ -1422,9 +1422,10 @@
       // How bright the background ends up behind the top bar: the cover's brightness after the
       // background's own dimming (brightness filter, then the dark veil over it).
       const light = tone => round((luma / (size * size)) * tone.brightness * (1 - tone.veil));
-      // The cover's average colour, darkened a little: laid under the shapes, so the gaps between
-      // them and the window's edges take the cover's colour instead of the dark backing.
-      const n = size * size, base = tone => `rgb(${[sr, sg, sb].map(c => Math.round(c / n * tone.brightness * .8)).join(' ')})`;
+      // The cover's average colour, darkened (white text stays readable over a white cover): laid
+      // under the shapes, so the gaps between them and the window's edges take the cover's colour
+      // instead of the dark backing.
+      const n = size * size, base = tone => `rgb(${[sr, sg, sb].map(c => Math.round(c / n * tone.brightness * .6)).join(' ')})`;
       if (!over) return {...AMBIENT_TONE, glare: round(level), light: light(AMBIENT_TONE), base: base(AMBIENT_TONE)};
       const tone = {
         saturate: round(Math.max(1.1, 1.8 - over * 1.2)),
