@@ -7912,11 +7912,15 @@ function hideOutroNextCards() {
       wordsRebuilt = true;
     }
 
+    // The fill runs a little ahead (lookAhead); the next word is taken at that same moment, so a word
+    // does not wait full for 65ms and the next one then start a third filled (a stop and a jump at
+    // each word: with lyrics timed by the character, the line went forward in steps).
+    const lookAhead = 0.065;
     let currentWord = -1;
     for (let wi = 0; wi < line.words.length; wi++) {
       const start = Number(line.words[wi] && line.words[wi].time);
-      if (Number.isFinite(start) && start <= currentTime) currentWord = wi;
-      else if (Number.isFinite(start) && start > currentTime) break;
+      if (Number.isFinite(start) && start <= currentTime + (wi ? lookAhead : 0)) currentWord = wi;
+      else if (Number.isFinite(start) && start > currentTime + lookAhead) break;
     }
 
     const wordChanged = wordsRebuilt || STATE.currentWordIndex !== currentWord;
@@ -7948,10 +7952,19 @@ function hideOutroNextCards() {
     }
     if (wordChanged) markLongWord(wordEls[currentWord], end - start);
 
-    // 少しだけ先読み + smoothstepで端を丸めて、ぬるぬる見せる（単語の光り方はこれだけ）
-    const lookAhead = 0.065;
+    // 少しだけ先読み + 端を丸めて、ぬるぬる見せる（単語の光り方はこれだけ）。
+    // Only the ends that stand alone are eased: where a word runs straight into the next one (lyrics
+    // timed by the character), the fill keeps going at the same pace across them instead of slowing
+    // down and starting up again at every character.
     const raw = Math.max(0, Math.min(1, (currentTime + lookAhead - start) / Math.max(0.08, end - start)));
-    const progress = raw * raw * (3 - 2 * raw);
+    const previous = currentWord > 0 ? line.words[currentWord - 1] : null;
+    const previousEnd = previous ? (Number.isFinite(Number(previous.end)) && Number(previous.end) > Number(previous.time) ? Number(previous.end) : start) : NaN;
+    const joinedIn = Number.isFinite(previousEnd) && start - previousEnd < 0.05;
+    const joinedOut = Number.isFinite(nextStart) && nextStart - end < 0.05;
+    const progress = joinedIn && joinedOut ? raw
+      : joinedIn ? 1 - (1 - raw) * (1 - raw)
+      : joinedOut ? raw * raw
+      : raw * raw * (3 - 2 * raw);
     const currentEl = wordEls[currentWord];
     const progressValue =       (progress * 100).toFixed(3) + "%";
     if (currentEl.style.getPropertyValue("--ytmls-word-progress") !== progressValue) {

@@ -1288,14 +1288,18 @@ html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar { display:no
 #ytmls-panel .ytmls-line.ytmls-active,
 #ytmls-fullscreen .ytmls-full-line.active { text-shadow: none; filter: none; }
 /* A soft outline keeps the white current line readable on bright covers.
-   drop-shadow (not text-shadow) works with the clipped word-progress text. */
+   drop-shadow (not text-shadow) works with the clipped word-progress text. It is on each word, not
+   on the line: on the line it was drawn again over the whole line at every frame while a word
+   filled (the heaviest part of playback); on the words only the word that changes is drawn again.
+   The two clear shadows in front are where the sung word's glow goes, so the glow still fades in
+   and out (a filter changes smoothly only between lists of the same kinds). */
 #ytmls-panel .ytmls-line.ytmls-active,
-#ytmls-fullscreen .ytmls-full-line.active { filter: brightness(.94) drop-shadow(0 1px 1.5px rgba(0,0,0,.32)); }
+#ytmls-fullscreen .ytmls-full-line.active { --ytmls-line-outline: brightness(.94) drop-shadow(0 1px 1.5px rgba(0,0,0,.32)); }
 #ytmls-panel .ytmls-line.ytmls-active .ytmls-word { opacity: 1; }
 #ytmls-panel .ytmls-line.ytmls-active .ytmls-word:is(.ytmls-word-sung,.ytmls-word-current) { color: rgb(var(--ytmls-ink)); }
 
 #ytmls-panel .ytmls-line.ytmls-active .ytmls-word,
-#ytmls-fullscreen .ytmls-full-line.active .ytmls-word { text-shadow: none !important; filter: none !important; }
+#ytmls-fullscreen .ytmls-full-line.active .ytmls-word { text-shadow: none !important; filter: drop-shadow(0 0 0 transparent) drop-shadow(0 0 0 transparent) var(--ytmls-line-outline) !important; }
 #ytmls-panel .ytmls-line.ytmls-active .ytmls-word:not(.ytmls-word-sung):not(.ytmls-word-current) { color: rgba(var(--ytmls-ink), .60); }
 
 /* Future rows remain visible, using the faint treatment of distant lyrics. */
@@ -1489,7 +1493,7 @@ ytmusic-player-bar #ytmls-track-offset-button[aria-expanded="true"] {
 /* Word-synced lyrics: the word being sung glows softly (overrides the per-word filter reset above). */
 html #ytmls-panel[data-tracking-mode="auto"][data-word-glow="on"] .ytmls-line.ytmls-active .ytmls-word.ytmls-word-current,
 html #ytmls-fullscreen[data-tracking-mode="auto"][data-word-glow="on"] .ytmls-full-line.active .ytmls-word.ytmls-word-current {
-  filter: drop-shadow(0 0 6px rgba(255, 255, 255, .55)) drop-shadow(0 0 14px rgba(255, 255, 255, .25)) !important;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, .55)) drop-shadow(0 0 14px rgba(255, 255, 255, .25)) var(--ytmls-line-outline) !important;
 }
 html :is(#ytmls-panel .ytmls-line.ytmls-active, #ytmls-fullscreen .ytmls-full-line.active) .ytmls-word { transition: filter 160ms ease, color 90ms linear, transform 600ms cubic-bezier(.2, .8, .3, 1); }
 

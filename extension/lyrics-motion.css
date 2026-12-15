@@ -33,7 +33,7 @@ html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto
 }
 html #ytmls-panel[data-tracking-mode="auto"][data-word-glow="on"] .ytmls-line.ytmls-active .ytmls-word.ytmls-word-long.ytmls-word-current:not(.ytmls-word-sung),
 html #ytmls-fullscreen[data-tracking-mode="auto"][data-word-glow="on"] .ytmls-full-line.active .ytmls-word.ytmls-word-long.ytmls-word-current:not(.ytmls-word-sung) {
-  filter: drop-shadow(0 0 7px rgba(255, 255, 255, .75)) drop-shadow(0 0 20px rgba(255, 255, 255, .38)) !important;
+  filter: drop-shadow(0 0 7px rgba(255, 255, 255, .75)) drop-shadow(0 0 20px rgba(255, 255, 255, .38)) var(--ytmls-line-outline) !important;
 }
 
 /* 2. 「今の歌詞に戻る」: a ring that empties over the time left before the lyrics follow by

@@ -273,3 +273,13 @@ test('a fade-out finished in a hidden tab puts the volume back once only (no lis
   const bridge = read('extension/player-bridge.js');
   assert.match(bridge, /if \(done\) return;\s*done = true;\s*media\?\.removeEventListener\('pause', putBack\);/);
 });
+
+test('word fill keeps going across words timed by the character; the outline is drawn per word, not over the whole line', () => {
+  const tracking = read('src/content/tracking.js');
+  assert.match(tracking, /if \(Number\.isFinite\(start\) && start <= currentTime \+ \(wi \? lookAhead : 0\)\) currentWord = wi;/, 'the next word taken as the fill reaches it');
+  assert.match(tracking, /const joinedIn = Number\.isFinite\(previousEnd\) && start - previousEnd < 0\.05;/);
+  const css = read('extension/style.css');
+  assert.doesNotMatch(css, /#ytmls-fullscreen \.ytmls-full-line\.active \{ filter: brightness\(\.94\) drop-shadow/, 'no filter over the whole current line');
+  assert.match(css, /\.ytmls-word \{ text-shadow: none !important; filter: drop-shadow\(0 0 0 transparent\) drop-shadow\(0 0 0 transparent\) var\(--ytmls-line-outline\) !important; \}/);
+  assert.match(read('extension/lyrics-motion.css'), /drop-shadow\(0 0 20px rgba\(255, 255, 255, \.38\)\) var\(--ytmls-line-outline\) !important;/);
+});
