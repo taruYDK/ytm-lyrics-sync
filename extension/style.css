@@ -1295,6 +1295,10 @@ html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar { display:no
    and out (a filter changes smoothly only between lists of the same kinds). */
 #ytmls-panel .ytmls-line.ytmls-active,
 #ytmls-fullscreen .ytmls-full-line.active { --ytmls-line-outline: brightness(.94) drop-shadow(0 1px 1.5px rgba(0,0,0,.32)); }
+/* Lyrics timed by the line have no words: the outline stays on the line (nothing in it changes
+   while it is sung, so it is not drawn again each frame). */
+#ytmls-panel .ytmls-line.ytmls-active:not(:has(.ytmls-word)),
+#ytmls-fullscreen .ytmls-full-line.active:not(:has(.ytmls-word)) { filter: var(--ytmls-line-outline); }
 #ytmls-panel .ytmls-line.ytmls-active .ytmls-word { opacity: 1; }
 #ytmls-panel .ytmls-line.ytmls-active .ytmls-word:is(.ytmls-word-sung,.ytmls-word-current) { color: rgb(var(--ytmls-ink)); }
 

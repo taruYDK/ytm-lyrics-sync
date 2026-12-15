@@ -7919,7 +7919,7 @@ function hideOutroNextCards() {
     let currentWord = -1;
     for (let wi = 0; wi < line.words.length; wi++) {
       const start = Number(line.words[wi] && line.words[wi].time);
-      if (Number.isFinite(start) && start <= currentTime + (wi ? lookAhead : 0)) currentWord = wi;
+      if (Number.isFinite(start) && start <= currentTime + lookAhead) currentWord = wi;
       else if (Number.isFinite(start) && start > currentTime + lookAhead) break;
     }
 

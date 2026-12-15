@@ -276,7 +276,8 @@ test('a fade-out finished in a hidden tab puts the volume back once only (no lis
 
 test('word fill keeps going across words timed by the character; the outline is drawn per word, not over the whole line', () => {
   const tracking = read('src/content/tracking.js');
-  assert.match(tracking, /if \(Number\.isFinite\(start\) && start <= currentTime \+ \(wi \? lookAhead : 0\)\) currentWord = wi;/, 'the next word taken as the fill reaches it');
+  assert.match(tracking, /if \(Number\.isFinite\(start\) && start <= currentTime \+ lookAhead\) currentWord = wi;/, 'the next word taken as the fill reaches it (the first one too: with it left out, a second word starting within the look-ahead was taken over a first one not started yet)');
+  assert.match(read('extension/style.css'), /#ytmls-panel \.ytmls-line\.ytmls-active:not\(:has\(\.ytmls-word\)\),\s*#ytmls-fullscreen \.ytmls-full-line\.active:not\(:has\(\.ytmls-word\)\) \{ filter: var\(--ytmls-line-outline\); \}/, 'lyrics timed by the line keep the outline');
   assert.match(tracking, /const joinedIn = Number\.isFinite\(previousEnd\) && start - previousEnd < 0\.05;/);
   const css = read('extension/style.css');
   assert.doesNotMatch(css, /#ytmls-fullscreen \.ytmls-full-line\.active \{ filter: brightness\(\.94\) drop-shadow/, 'no filter over the whole current line');
