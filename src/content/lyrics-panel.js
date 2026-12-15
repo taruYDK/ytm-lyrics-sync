@@ -38,14 +38,6 @@
     ));
   }
 
-  function recommendationLabel(score) {
-    if (score >= 85) return "最もおすすめ";
-    if (score >= 70) return "おすすめ";
-    if (score >= 55) return "良好";
-    if (score >= 40) return "候補";
-    return "要確認";
-  }
-
   function upsertLyricsCandidate(result) {
     if (!result || !Array.isArray(result.lines) || !result.lines.length) return;
     if (!Number.isFinite(Number(result._recommendationScore))) {
@@ -154,12 +146,13 @@
 
     const heading = document.createElement("div");
     heading.className = "ytmls-tools-heading";
-    heading.textContent = "同期歌詞を選択";
+    // Titled as the button that opens it.
+    heading.textContent = "歌詞候補";
     lyricsToolsPaneEl.appendChild(heading);
 
     const recommendationNote = document.createElement("div");
     recommendationNote.className = "ytmls-recommendation-note";
-    recommendationNote.textContent = "おすすめ度は、同期の細かさ・言語・提供元の順番・行数から計算した目安です。ピンでこの曲の歌詞を固定できます。";
+    recommendationNote.textContent = "使う歌詞を選びます。ピンを押すと、この曲ではその歌詞に固定されます。";
     lyricsToolsPaneEl.appendChild(recommendationNote);
     if (STATE.isCollectingCandidates) {
       const collecting = document.createElement("div");
@@ -177,6 +170,11 @@
     const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
     const videoId = String((info && info.videoId) || getAuthoritativeVideoId() || "");
     const pinned = getPinnedLyricsEntry(videoId);
+
+    // Only the best candidate is marked, with the word おすすめ (no score: Apple's lists do not show an
+    // internal number).
+    const scoreOf = (candidate) => Number(candidate.result._recommendationScore || candidateRecommendationScore(candidate.result));
+    const bestId = STATE.lyricCandidates.reduce((best, candidate) => !best || scoreOf(candidate) > scoreOf(best) ? candidate : best, null)?.id;
 
     for (const candidate of STATE.lyricCandidates) {
       const result = candidate.result;
@@ -202,17 +200,18 @@
       const lineCount = Array.isArray(result.lines) ? result.lines.length : 0;
       meta.textContent = `${syncLevelShortLabel(result.syncLevel)}同期 • ${lineCount}行`;
 
-      const score = Number(result._recommendationScore || candidateRecommendationScore(result));
-      const badge = document.createElement("span");
-      badge.className = "ytmls-recommendation-badge";
-      badge.dataset.level = score >= 85 ? "high" : score >= 70 ? "medium" : "low";
-      // Small, on the line under the name (not a pill floating in the middle of the row).
-      badge.textContent = `おすすめ ${score}`;
-      badge.setAttribute("aria-label", `おすすめ度 ${score}（${recommendationLabel(score)}）`);
-      badge.title = `おすすめ度 ${score}・${recommendationLabel(score)}`;
       const sub = document.createElement("span");
       sub.className = "ytmls-candidate-sub";
-      sub.append(meta, badge);
+      sub.append(meta);
+      if (candidate.id === bestId) {
+        // Small, on the line under the name (not a pill floating in the middle of the row).
+        const badge = document.createElement("span");
+        badge.className = "ytmls-recommendation-badge";
+        badge.dataset.level = "best";
+        badge.textContent = "おすすめ";
+        badge.title = "同期の細かさ・言語・提供元の順番・行数から選んだ、いちばん合いそうな歌詞";
+        sub.append(badge);
+      }
 
       textWrap.append(label, sub);
       button.append(textWrap);

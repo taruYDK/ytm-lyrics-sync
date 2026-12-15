@@ -596,7 +596,7 @@
       <div class="ytmls-track-offset-help">この曲だけに自動で保存されます。</div>
       <div class="ytmls-track-offset-points"></div>
       <button type="button" class="ytmls-track-offset-add">＋ 今の位置で区切る</button>
-      <div class="ytmls-track-offset-help ytmls-track-offset-intro">曲の途中からずれ方が変わるときは、その場所まで再生してから押すと、そこから別の補正にできます。</div>
+      <div class="ytmls-track-offset-help ytmls-track-offset-intro">途中からずれ方が変わるときは、その場所で押して区切ります。</div>
       <div class="ytmls-track-offset-quick ytmls-track-nudge">
         <button type="button" data-nudge="-100">全体を0.1秒遅く</button>
         <button type="button" data-nudge="100">全体を0.1秒早く</button>

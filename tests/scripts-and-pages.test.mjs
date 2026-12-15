@@ -155,3 +155,11 @@ test('Panes from the "…" menu: titled as the menu items, a form group for 歌�
   assert.match(css, /html\.ytmls-lyrics-menu-open #ytmls-reading-status \{ display: none !important; \}/);
   assert.match(css, /#ytmls-tools-pane \.ytmls-form-row \{ position: relative; display: flex;/);
 });
+
+test('歌詞候補 pane: titled as its button, only the best candidate says おすすめ; short timing note', () => {
+  const panel = read('src/content/lyrics-panel.js');
+  assert.match(panel, /heading\.textContent = "歌詞候補";/);
+  assert.match(panel, /if \(candidate\.id === bestId\) \{/);
+  assert.doesNotMatch(panel, /おすすめ \$\{score\}/);
+  assert.match(read('src/content/timing-offset.js'), /途中からずれ方が変わるときは、その場所で押して区切ります。/);
+});

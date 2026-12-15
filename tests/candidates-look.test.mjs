@@ -16,7 +16,7 @@ test('candidates button: the count stays a grey badge, also once the search ende
 
 test('candidates pane: a quieter list (score under the name, round pin button with a tooltip)', () => {
   const js = src('src/content/lyrics-panel.js'), css = src('extension/liquid-glass.css');
-  assert.match(js, /badge\.textContent = `おすすめ \$\{score\}`;/);
+  assert.match(js, /badge\.textContent = "おすすめ";/, 'only the word, on the best candidate (no score)');
   assert.match(js, /sub\.className = "ytmls-candidate-sub";/);
   assert.match(js, /pinButton\.textContent = "";\s*pinButton\.title = isPinned \? "固定を解除"/);
   assert.match(css, /\.ytmls-candidate-pin \{\s*flex: 0 0 34px/);

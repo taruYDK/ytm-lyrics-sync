@@ -1150,3 +1150,10 @@ html #ytmls-tools-pane .ytmls-form-row > input:not(#_):is(:focus, :focus-visible
    over the pane's ×. */
 html.ytmls-lyrics-menu-open #ytmls-reading-status { display: none !important; }
 #ytmls-tools:has(#ytmls-track-offset-button[aria-expanded="true"]) #ytmls-reading-status { display: none !important; }
+
+/* 歌詞候補: only the best candidate says おすすめ, as small accent-coloured text (no coloured dot, no score). */
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-sub .ytmls-recommendation-badge[data-level="best"]:not(#_) {
+  padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important;
+  color: var(--lg-accent) !important; font-weight: 600 !important;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge[data-level="best"]:not(#_)::before { display: none !important; }
