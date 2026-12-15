@@ -249,3 +249,16 @@ test('pane pop-up menus open as a Mac-style list (customizable select), solid so
   assert.match(css, /background: rgb\(38 36 44\) !important; color: #f2f2f4;/);
   assert.match(css, /html #ytmls-tools-pane select option:not\(#_\):is\(:hover, :focus-visible\) \{ background: var\(--lg-accent\); color: #fff;/);
 });
+
+test('labels centred by their ink (ink-center.js): loaded everywhere, measures the real baseline, quiet while nothing changes', () => {
+  const js = read('extension/ink-center.js');
+  const manifest = JSON.parse(read('extension/manifest.json'));
+  assert.ok(manifest.content_scripts.some(c => c.js?.includes('ink-center.js')), 'on YouTube Music');
+  assert.match(read('extension/popup.html'), /<script src="ink-center\.js"><\/script>/);
+  assert.match(read('extension/backup.html'), /<script src="ink-center\.js"><\/script>/);
+  assert.match(js, /const font = `\$\{style\.fontStyle\} \$\{style\.fontWeight\} 100px \$\{style\.fontFamily\}`;/, 'measured at 100px');
+  assert.match(js, /probe\.style\.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline;';/, 'the baseline read from the page');
+  assert.match(js, /let top = Math\.round\(\(now \+ \(boxRect\.top \+ boxRect\.bottom\) \/ 2 - inkMiddle\) \* 4\) \/ 4;/);
+  assert.match(js, /observer\.takeRecords\(\);/, 'its own probes do not call it again');
+  assert.match(js, /if \(!onYouTubeMusic\) \{ watch\(document\.body\); return; \}/, 'not the whole YouTube Music page');
+});
