@@ -20,3 +20,44 @@ html.music-glass #ytmls-panel[data-tracking-mode="auto"] .ytmls-active .ytmls-wo
 
 /* Reserve enough space for the active line scale. */
 @media (min-width:1101px) { #ytmls-panel > #ytmls-list { padding-right: calc(32px + 4%); } }
+
+/* ---------- 3.8.3-dev: five new motions ---------- */
+
+/* 1. A long, held word (tracking.js markLongWord) rises higher, grows a little and glows brighter
+   while it is sung, slowly over the time it is held (--ytmls-word-hold); once sung it settles back
+   to the ordinary sung height with the others. */
+html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto"] .ytmls-line.ytmls-active, #ytmls-fullscreen[data-tracking-mode="auto"] .ytmls-full-line.active) .ytmls-word.ytmls-word-long.ytmls-word-current:not(.ytmls-word-sung) {
+  transform: translateY(-.15em) scale(1.045);
+  transform-origin: 50% 85%;
+  transition: filter var(--ytmls-word-hold, .9s) ease-out, color 90ms linear, transform var(--ytmls-word-hold, .9s) cubic-bezier(.3, .5, .3, 1);
+}
+html #ytmls-panel[data-tracking-mode="auto"][data-word-glow="on"] .ytmls-line.ytmls-active .ytmls-word.ytmls-word-long.ytmls-word-current:not(.ytmls-word-sung),
+html #ytmls-fullscreen[data-tracking-mode="auto"][data-word-glow="on"] .ytmls-full-line.active .ytmls-word.ytmls-word-long.ytmls-word-current:not(.ytmls-word-sung) {
+  filter: drop-shadow(0 0 7px rgba(255, 255, 255, .75)) drop-shadow(0 0 20px rgba(255, 255, 255, .38)) !important;
+}
+
+/* 2. 「今の歌詞に戻る」: a ring that empties over the time left before the lyrics follow by
+   themselves (helpful-ui.js restartReturnCountdown). */
+.ytmls-return-ring { width: 1.05em; height: 1.05em; margin-right: .42em; vertical-align: -.17em; flex: none; transform: rotate(-90deg); overflow: visible; }
+.ytmls-return-ring circle { fill: none; stroke-width: 2.2; }
+.ytmls-return-ring-track { stroke: currentColor; opacity: .22; }
+.ytmls-return-ring-arc { stroke: currentColor; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 0; }
+html.ytmls-extra-motion-disabled .ytmls-return-ring { display: none; }
+@media (prefers-reduced-motion: reduce) { .ytmls-return-ring { display: none; } }
+
+/* 3. The artwork's copy that flies between the page and the fullscreen view (practice.js). */
+.ytmls-full-cover-flight {
+  position: fixed; z-index: 2147483641; margin: 0; padding: 0; box-sizing: border-box;
+  object-fit: cover; transform-origin: 0 0; pointer-events: none; will-change: transform;
+}
+
+/* 5. The outro: after the last sung line, the lyrics dim slowly (tracking.js lyricsOutroReached).
+   Not while reading by hand. It wins over the paused dim (apple-shell.css, loaded later): the
+   doubled id only raises the rule's weight. */
+html #ytmls-panel#ytmls-panel[data-outro="true"]:not([data-browsing="true"]) #ytmls-list,
+html #ytmls-fullscreen#ytmls-fullscreen[data-outro="true"][data-tracking-mode="auto"]:not([data-browsing="true"]) .ytmls-full-list {
+  opacity: .42; transition: opacity 2.6s ease .2s;
+}
+@media (prefers-reduced-motion: reduce) {
+  html #ytmls-panel[data-outro="true"] #ytmls-list, html #ytmls-fullscreen[data-outro="true"] .ytmls-full-list { transition: none; }
+}

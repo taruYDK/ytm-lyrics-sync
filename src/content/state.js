@@ -26,6 +26,7 @@ function ytmPart(selector) {
     hasSync: false,
     pendingInitialHighlight: false,
     currentIndex: -1,
+    lyricsOutro: false,
     currentWordIndex: -1,
     lastTrackKey: null,
     hasLyricsResult: false,

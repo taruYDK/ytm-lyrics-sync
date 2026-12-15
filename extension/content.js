@@ -210,6 +210,7 @@ function ytmPart(selector) {
     hasSync: false,
     pendingInitialHighlight: false,
     currentIndex: -1,
+    lyricsOutro: false,
     currentWordIndex: -1,
     lastTrackKey: null,
     hasLyricsResult: false,
@@ -1458,6 +1459,34 @@ function perfProbeFramesText() {
     const root = document.documentElement;
     return STATE.enabled && !root.classList.contains('ytmls-extra-motion-disabled') &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  // New lyrics come in line by line: the lines on screen rise into place one after another, each a
+  // little after the one above (on top of the crossfade). Measured two frames later, once the list
+  // has scrolled to the current line. Only translate and a filter opacity: the lines' own scale
+  // and the wave (which adds its translate) are left alone.
+  function staggerLyricsIn(scroller) {
+    if (!scroller || typeof requestAnimationFrame !== 'function' || !playerFeedbackEnabled()) return;
+    const token = (scroller.ytmlsStaggerToken || 0) + 1;
+    scroller.ytmlsStaggerToken = token;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (scroller.ytmlsStaggerToken !== token || !scroller.isConnected || !playerFeedbackEnabled()) return;
+      const box = scroller.getBoundingClientRect();
+      if (!box.height) return;
+      let step = 0;
+      for (const line of scroller.children) {
+        if (!line.classList.contains('ytmls-line') || typeof line.animate !== 'function') continue;
+        const r = line.getBoundingClientRect();
+        if (r.bottom < box.top) continue;
+        if (r.top > box.bottom || step >= 10) break;
+        // Both are added to what the line already has: the rise to any translate the wave gives
+        // it, the fade (a filter opacity) to its own blur. The lines' opacity itself is set with
+        // !important for the lines still to come, which an animation cannot change.
+        line.animate([{offset: 0, translate: '0 22px', filter: 'opacity(0)'}],
+          {duration: 560, delay: step * 42, easing: 'cubic-bezier(.2, .8, .3, 1)', fill: 'backwards', composite: 'add'});
+        step++;
+      }
+    }));
   }
 
   let seekFlash = null;
@@ -3861,6 +3890,7 @@ addEventListener('message', (event) => {
   }
 
   let lyricsMotionTrack = '';
+  let lyricsStaggerTrack = '';
   // Apple's activity indicator: eight short spokes around a centre, the lit one stepping round
   // (style.css). small: the one beside the status text at the top of the panel.
   function createActivitySpinner(small = false) {
@@ -3904,6 +3934,12 @@ addEventListener('message', (event) => {
     listEl.innerHTML = "";
     STATE.currentIndex = -1;
     STATE.currentWordIndex = -1;
+    if (STATE.lyricsOutro && typeof setLyricsOutro === 'function') setLyricsOutro(false);
+    // The first time this song's lines are shown (not when they are drawn again for the same song).
+    if (STATE.lines.length && motionTrack && motionTrack !== lyricsStaggerTrack) {
+      lyricsStaggerTrack = motionTrack;
+      if (typeof staggerLyricsIn === 'function') staggerLyricsIn(listEl);
+    }
 
     if (!STATE.lines.length) {
       if (STATE.isSearching) {
@@ -7476,6 +7512,9 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     manualScrollUntil = performance.now() + STATE.manualScrollReturnMs;
     pendingReturnToCurrent = true;
     if (typeof updateHelpfulUi === "function") updateHelpfulUi();
+    if (typeof restartReturnCountdown === "function" && typeof panelEl !== "undefined") {
+      restartReturnCountdown(panelEl?.querySelector("#ytmls-helpful .ytmls-return-ring"), STATE.manualScrollReturnMs);
+    }
   }
 
   function isManualScrollPaused() {
@@ -7739,6 +7778,7 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
       else if (Number.isFinite(line.end) && line.end > start) end = Number(line.end);
       else end = start + 0.65;
     }
+    if (wordChanged) markLongWord(wordEls[currentWord], end - start);
 
     // 少しだけ先読み + smoothstepで端を丸めて、ぬるぬる見せる（単語の光り方はこれだけ）
     const lookAhead = 0.065;
@@ -7751,6 +7791,45 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     }
     const sung = progress >= 0.999;
     if (currentEl.classList.contains("ytmls-word-sung") !== sung) currentEl.classList.toggle("ytmls-word-sung", sung);
+  }
+
+  // A word held for a long time (a sustained note) rises higher and glows brighter while it is
+  // sung, slowly over the time it is held, like Apple Music; it settles with the others when sung.
+  // Only when the word's own end is known or the next word is far enough away.
+  const LONG_WORD_SECONDS = 0.9;
+  function markLongWord(el, seconds) {
+    const long = Number.isFinite(seconds) && seconds >= LONG_WORD_SECONDS;
+    if (el.classList.contains("ytmls-word-long") !== long) el.classList.toggle("ytmls-word-long", long);
+    const hold = long ? Math.min(4, seconds).toFixed(2) + "s" : "";
+    if (el.style.getPropertyValue("--ytmls-word-hold") !== hold) {
+      if (hold) el.style.setProperty("--ytmls-word-hold", hold);
+      else el.style.removeProperty("--ytmls-word-hold");
+    }
+  }
+
+  // After the last sung line has ended (the outro), the lyrics dim slowly; back at once on a seek
+  // into the lyrics or with the next song. An empty last line (an end marker) does not count.
+  function lyricsOutroReached(idx, time) {
+    const lines = STATE.lines;
+    let last = lines.length - 1;
+    while (last >= 0 && !String(lines[last]?.text || "").trim()) last--;
+    if (last < 0 || idx < last) return false;
+    if (idx > last) return true;
+    const line = lines[last];
+    let end = Number(line.end);
+    if (!Number.isFinite(end) || end <= line.time) {
+      const words = Array.isArray(line.words) ? line.words : [];
+      const tail = words[words.length - 1];
+      end = Number(tail?.end);
+      if (!Number.isFinite(end) || end <= line.time) end = Number(line.time) + 5;
+    }
+    return time >= end + 0.4;
+  }
+  function setLyricsOutro(outro) {
+    STATE.lyricsOutro = outro;
+    const value = outro ? "true" : "false";
+    const panel = typeof panelEl !== "undefined" ? panelEl : null;
+    if (panel && panel.dataset.outro !== value) panel.dataset.outro = value;
   }
 
   function updateHighlight(currentTime, force = false, seekedMedia = null) {
@@ -7813,6 +7892,8 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
     if (idx >= 0 && (STATE.syncLevel === "word" || STATE.syncLevel === "syllable")) {
       updateWordHighlight(idx, adjustedTime);
     }
+    const outro = lyricsOutroReached(idx, adjustedTime);
+    if (STATE.lyricsOutro !== outro) setLyricsOutro(outro);
   }
   function trackingDisplayVisible() {
     // Fullscreen lyrics mirror the normal rows, even if the lyrics tab is hidden.
@@ -8240,6 +8321,30 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
 
 // Feature: helpful-ui.js
   let helpfulTimer = null;
+  // 「今の歌詞に戻る」: a small ring that empties over the time left before the lyrics follow the
+  // song again by themselves (it starts full again with every scroll).
+  function createReturnRing() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true');
+    svg.classList.add('ytmls-return-ring');
+    const track = document.createElementNS(ns, 'circle'), arc = document.createElementNS(ns, 'circle');
+    for (const circle of [track, arc]) { circle.setAttribute('cx', '8'); circle.setAttribute('cy', '8'); circle.setAttribute('r', '6'); }
+    track.setAttribute('class', 'ytmls-return-ring-track'); arc.setAttribute('class', 'ytmls-return-ring-arc');
+    arc.setAttribute('pathLength', '100');
+    svg.append(track, arc);
+    return svg;
+  }
+  function restartReturnCountdown(ring, ms) {
+    const arc = ring?.querySelector('.ytmls-return-ring-arc');
+    if (!arc || typeof arc.animate !== 'function') return;
+    const duration = Math.max(300, Number(ms) || 3500);
+    const running = ring.ytmlsCountdown;
+    // Scrolling fires many events: the running countdown is only wound back to the start.
+    if (running && running.effect?.getTiming().duration === duration && running.playState !== 'finished') { running.currentTime = 0; return; }
+    running?.cancel();
+    ring.ytmlsCountdown = arc.animate([{strokeDashoffset: 0}, {strokeDashoffset: 100}], {duration, easing: 'linear', fill: 'forwards'});
+  }
   function helpfulStatus() {
     if (STATE.contextInvalidated) return 'ページの再読み込みが必要です';
     if (!STATE.enabled) return '拡張機能はOFFです';
@@ -8269,7 +8374,8 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
       const busy = createActivitySpinner(true);
       busy.hidden = true;
       status.append(busy, statusText);
-      const back = document.createElement('button'); back.type = 'button'; back.className = 'ytmls-tool-button'; back.textContent = '今の歌詞に戻る';
+      const back = document.createElement('button'); back.type = 'button'; back.className = 'ytmls-tool-button ytmls-return-button';
+      back.append(createReturnRing(), '今の歌詞に戻る');
       back.addEventListener('click', () => {
         if (!STATE.enabled || !STATE.hasSync) return;
         resumeTrackingAfterLyricsSeek();
@@ -8687,6 +8793,7 @@ function closePracticeFullscreen(animate = true) {
  // Fades out with a slight step back: only opacity and transform change, which the graphics card
  // does on its own. (It shrank back into the "その他" button before, by animating the clip of a
  // window-sized layer and the background's blur: both were drawn again for every frame.)
+ flyPracticeCover(box,false);
  box.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.985)'}], {duration:180,easing:'ease-in',fill:'forwards'}).finished.then(finish,finish);
 }
 function paintPracticeBackground(box) {
@@ -8747,10 +8854,10 @@ function openPracticeFullscreen() {
  if(typeof buildFullscreenNowPlaying==='function')buildFullscreenNowPlaying(box);
  box.returnFocus=document.activeElement;document.body.append(box);practiceFullscreen=box;document.documentElement.classList.add('ytmls-fullscreen-open');trackingDisplayResumedAt=performance.now();document.addEventListener('keydown',handlePracticeFullscreenSpace,true);document.addEventListener('keyup',handlePracticeFullscreenSpace,true);practiceFullSignature='';practiceFullIndex=-1;refreshPracticeFullscreen();box.tabIndex=-1;box.focus();
  box.resizeObserver=new ResizeObserver(()=>{if(practiceFullscreen===box){box.pendingFollow=true;syncPracticeFullscreenTracking();}});box.resizeObserver.observe(list);
- const pause=()=>{if(typeof cancelLyricsWave==='function')cancelLyricsWave(list,true);box.manualUntil=performance.now()+(STATE.manualScrollReturnMs||3500);box.pendingFollow=true;box.dataset.browsing='true';placeReturn();};
+ const pause=()=>{if(typeof cancelLyricsWave==='function')cancelLyricsWave(list,true);box.manualUntil=performance.now()+(STATE.manualScrollReturnMs||3500);box.pendingFollow=true;box.dataset.browsing='true';placeReturn();if(typeof restartReturnCountdown==='function')restartReturnCountdown(back.querySelector('.ytmls-return-ring'),STATE.manualScrollReturnMs||3500);};
  // Scrolled away from the current line: a button back to it, at once (it also comes back by itself
  // after the set time, as before).
- const back=document.createElement('button');back.type='button';back.className='ytmls-full-return';back.textContent='今の歌詞に戻る';
+ const back=document.createElement('button');back.type='button';back.className='ytmls-full-return';if(typeof createReturnRing==='function')back.append(createReturnRing());back.append('今の歌詞に戻る');
  back.addEventListener('click',()=>{box.manualUntil=0;box.pendingFollow=true;syncPracticeFullscreenTracking();
   // Before the first line (no current line to go to): back to the top.
   if(box.dataset.browsing==='true'){delete box.dataset.browsing;list.scrollTo({top:0,behavior:'smooth'});}
@@ -8769,7 +8876,48 @@ function openPracticeFullscreen() {
  // transform change, which the graphics card does on its own (it grew out of the "その他" button
  // before, by animating the clip of a window-sized layer and the background's blur, both drawn
  // again for every frame).
- if(playerFeedbackEnabled())box.animate([{opacity:0,transform:'scale(.985)'},{opacity:1,transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.3,1)'});
+ if(playerFeedbackEnabled()){flyPracticeCover(box,true);box.animate([{opacity:0,transform:'scale(.985)'},{opacity:1,transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.3,1)'});}
+}
+// The song's artwork shown on the page now, to grow the fullscreen view's artwork out of (and to
+// shrink it back into): the Now Playing page's large one, else the top bar's, else the player bar's.
+function practiceCoverSource() {
+ const picks=['ytmusic-player-page ytmusic-player #song-image img','.ytmls-am-lcd img.ytmls-am-art','ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image'];
+ for(const selector of picks)for(const img of document.querySelectorAll(selector)){
+  if(img.closest('#ytmls-fullscreen')||img.hidden||!img.complete||!img.naturalWidth||!(img.currentSrc||img.src))continue;
+  const r=img.getBoundingClientRect();
+  if(r.width<16||r.height<16||r.right<=0||r.bottom<=0||r.left>=innerWidth||r.top>=innerHeight)continue;
+  const style=getComputedStyle(img);if(style.visibility==='hidden'||Number(style.opacity)===0)continue;
+  return {img,rect:r,radius:parseFloat(style.borderTopLeftRadius)||0};
+ }
+ return null;
+}
+// Opening: a copy of the artwork flies from where it is on the page to the fullscreen view's large
+// artwork and grows into it, while the view fades in around it. Closing: back the other way.
+// Only transform and the corners move; the view's own artwork is hidden while the copy flies.
+function flyPracticeCover(box,opening){
+ const cover=box.querySelector('.ytmls-full-now .ytmls-full-cover');
+ if(!cover||cover.hidden||typeof cover.animate!=='function')return;
+ const source=practiceCoverSource();if(!source)return;
+ const to=cover.getBoundingClientRect();if(to.width<32||to.height<32)return;
+ const from=source.rect,coverRadius=parseFloat(getComputedStyle(cover).borderTopLeftRadius)||14;
+ const ghost=document.createElement('img');ghost.className='ytmls-full-cover-flight';ghost.alt='';ghost.setAttribute('aria-hidden','true');
+ ghost.src=source.img.currentSrc||source.img.src;
+ Object.assign(ghost.style,{left:to.left+'px',top:to.top+'px',width:to.width+'px',height:to.height+'px'});
+ const sx=from.width/to.width,sy=from.height/to.height;
+ const small={transform:`translate(${from.left-to.left}px,${from.top-to.top}px) scale(${sx},${sy})`,borderRadius:`${source.radius/sx}px / ${source.radius/sy}px`,boxShadow:'0 0 0 rgb(0 0 0 / 0)'};
+ const large={transform:'none',borderRadius:coverRadius+'px',boxShadow:'0 24px 60px rgb(0 0 0 / .5)'};
+ document.body.append(ghost);
+ cover.style.visibility='hidden';
+ // Closing: the page's own artwork waits under the copy until it lands (else it shows twice).
+ const landing=opening?null:source.img,landingWas=landing?.style.getPropertyValue('visibility')||'';
+ if(landing)landing.style.visibility='hidden';
+ const flight=ghost.animate(opening?[small,large]:[large,small],
+  {duration:opening?560:420,easing:opening?'cubic-bezier(.2,.9,.25,1.03)':'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
+ const done=()=>{ghost.remove();if(opening)cover.style.removeProperty('visibility');
+  if(landing){if(landingWas)landing.style.visibility=landingWas;else landing.style.removeProperty('visibility');}};
+ flight.finished.then(done,done);
+ // Also gone if the view closes (or opens again) mid-flight.
+ box.coverFlight?.cancel();box.coverFlight=flight;
 }
 // A song is loaded in the player (playing or paused), with lyrics or not.
 function practiceHasSong() {
@@ -8798,7 +8946,9 @@ function refreshPracticeFullscreen() {
  if(sig!==practiceFullSignature){practiceFullSignature=sig;practiceFullIndex=-1;const restoreFocus=list.contains(document.activeElement);list.replaceChildren();if(restoreFocus)box.focus({preventScroll:true});const renderedId=STATE.displayedVideoId,renderedLines=STATE.lines;for(let i=0;i<STATE.lines.length;i++){const b=document.createElement('button');b.className='ytmls-full-line ytmls-line';b.append(...[...(listEl?.children[i]?.childNodes||[])].map(x=>x.cloneNode(true)));if(!b.childNodes.length)b.textContent=STATE.lines[i].text;b.addEventListener('keydown',e=>handlePracticeLineKey(e,renderedId,renderedLines,b));b.addEventListener('click',()=>{if(practiceCurrent(renderedId,renderedLines)){box.manualUntil=0;box.pendingFollow=true;practiceSeek(i);}});list.append(b);}
   if(!STATE.lines.length){const empty=document.createElement('div');empty.className='ytmls-full-empty';const main=document.createElement('p');main.className='ytmls-full-empty-main';const sub=document.createElement('p');sub.className='ytmls-full-empty-sub';
    if(STATE.isSearching){main.textContent='歌詞を探しています…';sub.textContent='';}else{main.textContent='この曲の歌詞はありません';sub.textContent=STATE.statusText||'同期歌詞が見つかりませんでした';}
-   sub.hidden=!sub.textContent;empty.append(main,sub);list.append(empty);}}
+   sub.hidden=!sub.textContent;empty.append(main,sub);list.append(empty);}
+  // On opening and with each new song's lyrics (not when the same lines are drawn again).
+  if(STATE.lines.length&&box.staggeredFor!==renderedId){box.staggeredFor=renderedId;if(typeof staggerLyricsIn==='function')staggerLyricsIn(list);}}
  syncPracticeFullscreenTracking();
 }
 function syncPracticeFullscreenTracking() {
@@ -8808,6 +8958,7 @@ function syncPracticeFullscreenTracking() {
  box.dataset.wordTracking=tracking?'silky':'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
  const index=tracking?STATE.currentIndex:-1,changed=index!==practiceFullIndex;
  box.dataset.focusFade=tracking&&index>=0&&STATE.focusFade!==false?'on':'off';
+ const outro=tracking&&STATE.lyricsOutro?'true':'false';if(box.dataset.outro!==outro)box.dataset.outro=outro;
  if(changed){practiceFullIndex=index;for(let i=0;i<list.children.length;i++){list.children[i].classList.toggle('active',i===index);list.children[i].classList.toggle('ytmls-active',i===index);const distance=index>=0?Math.abs(i-index):999;list.children[i].classList.toggle('ytmls-near',distance===1);list.children[i].classList.toggle('ytmls-middle',distance===2);list.children[i].classList.toggle('ytmls-upcoming',index>=0&&i>index);}box.pendingFollow=true;}
  const row=list.children[index],original=listEl?.children[index];
  if(row&&original){

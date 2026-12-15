@@ -14,6 +14,9 @@
     manualScrollUntil = performance.now() + STATE.manualScrollReturnMs;
     pendingReturnToCurrent = true;
     if (typeof updateHelpfulUi === "function") updateHelpfulUi();
+    if (typeof restartReturnCountdown === "function" && typeof panelEl !== "undefined") {
+      restartReturnCountdown(panelEl?.querySelector("#ytmls-helpful .ytmls-return-ring"), STATE.manualScrollReturnMs);
+    }
   }
 
   function isManualScrollPaused() {
@@ -277,6 +280,7 @@
       else if (Number.isFinite(line.end) && line.end > start) end = Number(line.end);
       else end = start + 0.65;
     }
+    if (wordChanged) markLongWord(wordEls[currentWord], end - start);
 
     // 少しだけ先読み + smoothstepで端を丸めて、ぬるぬる見せる（単語の光り方はこれだけ）
     const lookAhead = 0.065;
@@ -289,6 +293,45 @@
     }
     const sung = progress >= 0.999;
     if (currentEl.classList.contains("ytmls-word-sung") !== sung) currentEl.classList.toggle("ytmls-word-sung", sung);
+  }
+
+  // A word held for a long time (a sustained note) rises higher and glows brighter while it is
+  // sung, slowly over the time it is held, like Apple Music; it settles with the others when sung.
+  // Only when the word's own end is known or the next word is far enough away.
+  const LONG_WORD_SECONDS = 0.9;
+  function markLongWord(el, seconds) {
+    const long = Number.isFinite(seconds) && seconds >= LONG_WORD_SECONDS;
+    if (el.classList.contains("ytmls-word-long") !== long) el.classList.toggle("ytmls-word-long", long);
+    const hold = long ? Math.min(4, seconds).toFixed(2) + "s" : "";
+    if (el.style.getPropertyValue("--ytmls-word-hold") !== hold) {
+      if (hold) el.style.setProperty("--ytmls-word-hold", hold);
+      else el.style.removeProperty("--ytmls-word-hold");
+    }
+  }
+
+  // After the last sung line has ended (the outro), the lyrics dim slowly; back at once on a seek
+  // into the lyrics or with the next song. An empty last line (an end marker) does not count.
+  function lyricsOutroReached(idx, time) {
+    const lines = STATE.lines;
+    let last = lines.length - 1;
+    while (last >= 0 && !String(lines[last]?.text || "").trim()) last--;
+    if (last < 0 || idx < last) return false;
+    if (idx > last) return true;
+    const line = lines[last];
+    let end = Number(line.end);
+    if (!Number.isFinite(end) || end <= line.time) {
+      const words = Array.isArray(line.words) ? line.words : [];
+      const tail = words[words.length - 1];
+      end = Number(tail?.end);
+      if (!Number.isFinite(end) || end <= line.time) end = Number(line.time) + 5;
+    }
+    return time >= end + 0.4;
+  }
+  function setLyricsOutro(outro) {
+    STATE.lyricsOutro = outro;
+    const value = outro ? "true" : "false";
+    const panel = typeof panelEl !== "undefined" ? panelEl : null;
+    if (panel && panel.dataset.outro !== value) panel.dataset.outro = value;
   }
 
   function updateHighlight(currentTime, force = false, seekedMedia = null) {
@@ -351,6 +394,8 @@
     if (idx >= 0 && (STATE.syncLevel === "word" || STATE.syncLevel === "syllable")) {
       updateWordHighlight(idx, adjustedTime);
     }
+    const outro = lyricsOutroReached(idx, adjustedTime);
+    if (STATE.lyricsOutro !== outro) setLyricsOutro(outro);
   }
   function trackingDisplayVisible() {
     // Fullscreen lyrics mirror the normal rows, even if the lyrics tab is hidden.

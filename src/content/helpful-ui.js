@@ -1,4 +1,28 @@
   let helpfulTimer = null;
+  // 「今の歌詞に戻る」: a small ring that empties over the time left before the lyrics follow the
+  // song again by themselves (it starts full again with every scroll).
+  function createReturnRing() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true');
+    svg.classList.add('ytmls-return-ring');
+    const track = document.createElementNS(ns, 'circle'), arc = document.createElementNS(ns, 'circle');
+    for (const circle of [track, arc]) { circle.setAttribute('cx', '8'); circle.setAttribute('cy', '8'); circle.setAttribute('r', '6'); }
+    track.setAttribute('class', 'ytmls-return-ring-track'); arc.setAttribute('class', 'ytmls-return-ring-arc');
+    arc.setAttribute('pathLength', '100');
+    svg.append(track, arc);
+    return svg;
+  }
+  function restartReturnCountdown(ring, ms) {
+    const arc = ring?.querySelector('.ytmls-return-ring-arc');
+    if (!arc || typeof arc.animate !== 'function') return;
+    const duration = Math.max(300, Number(ms) || 3500);
+    const running = ring.ytmlsCountdown;
+    // Scrolling fires many events: the running countdown is only wound back to the start.
+    if (running && running.effect?.getTiming().duration === duration && running.playState !== 'finished') { running.currentTime = 0; return; }
+    running?.cancel();
+    ring.ytmlsCountdown = arc.animate([{strokeDashoffset: 0}, {strokeDashoffset: 100}], {duration, easing: 'linear', fill: 'forwards'});
+  }
   function helpfulStatus() {
     if (STATE.contextInvalidated) return 'ページの再読み込みが必要です';
     if (!STATE.enabled) return '拡張機能はOFFです';
@@ -28,7 +52,8 @@
       const busy = createActivitySpinner(true);
       busy.hidden = true;
       status.append(busy, statusText);
-      const back = document.createElement('button'); back.type = 'button'; back.className = 'ytmls-tool-button'; back.textContent = '今の歌詞に戻る';
+      const back = document.createElement('button'); back.type = 'button'; back.className = 'ytmls-tool-button ytmls-return-button';
+      back.append(createReturnRing(), '今の歌詞に戻る');
       back.addEventListener('click', () => {
         if (!STATE.enabled || !STATE.hasSync) return;
         resumeTrackingAfterLyricsSeek();

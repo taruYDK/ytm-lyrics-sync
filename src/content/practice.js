@@ -237,6 +237,7 @@ function closePracticeFullscreen(animate = true) {
  // Fades out with a slight step back: only opacity and transform change, which the graphics card
  // does on its own. (It shrank back into the "その他" button before, by animating the clip of a
  // window-sized layer and the background's blur: both were drawn again for every frame.)
+ flyPracticeCover(box,false);
  box.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.985)'}], {duration:180,easing:'ease-in',fill:'forwards'}).finished.then(finish,finish);
 }
 function paintPracticeBackground(box) {
@@ -297,10 +298,10 @@ function openPracticeFullscreen() {
  if(typeof buildFullscreenNowPlaying==='function')buildFullscreenNowPlaying(box);
  box.returnFocus=document.activeElement;document.body.append(box);practiceFullscreen=box;document.documentElement.classList.add('ytmls-fullscreen-open');trackingDisplayResumedAt=performance.now();document.addEventListener('keydown',handlePracticeFullscreenSpace,true);document.addEventListener('keyup',handlePracticeFullscreenSpace,true);practiceFullSignature='';practiceFullIndex=-1;refreshPracticeFullscreen();box.tabIndex=-1;box.focus();
  box.resizeObserver=new ResizeObserver(()=>{if(practiceFullscreen===box){box.pendingFollow=true;syncPracticeFullscreenTracking();}});box.resizeObserver.observe(list);
- const pause=()=>{if(typeof cancelLyricsWave==='function')cancelLyricsWave(list,true);box.manualUntil=performance.now()+(STATE.manualScrollReturnMs||3500);box.pendingFollow=true;box.dataset.browsing='true';placeReturn();};
+ const pause=()=>{if(typeof cancelLyricsWave==='function')cancelLyricsWave(list,true);box.manualUntil=performance.now()+(STATE.manualScrollReturnMs||3500);box.pendingFollow=true;box.dataset.browsing='true';placeReturn();if(typeof restartReturnCountdown==='function')restartReturnCountdown(back.querySelector('.ytmls-return-ring'),STATE.manualScrollReturnMs||3500);};
  // Scrolled away from the current line: a button back to it, at once (it also comes back by itself
  // after the set time, as before).
- const back=document.createElement('button');back.type='button';back.className='ytmls-full-return';back.textContent='今の歌詞に戻る';
+ const back=document.createElement('button');back.type='button';back.className='ytmls-full-return';if(typeof createReturnRing==='function')back.append(createReturnRing());back.append('今の歌詞に戻る');
  back.addEventListener('click',()=>{box.manualUntil=0;box.pendingFollow=true;syncPracticeFullscreenTracking();
   // Before the first line (no current line to go to): back to the top.
   if(box.dataset.browsing==='true'){delete box.dataset.browsing;list.scrollTo({top:0,behavior:'smooth'});}
@@ -319,7 +320,48 @@ function openPracticeFullscreen() {
  // transform change, which the graphics card does on its own (it grew out of the "その他" button
  // before, by animating the clip of a window-sized layer and the background's blur, both drawn
  // again for every frame).
- if(playerFeedbackEnabled())box.animate([{opacity:0,transform:'scale(.985)'},{opacity:1,transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.3,1)'});
+ if(playerFeedbackEnabled()){flyPracticeCover(box,true);box.animate([{opacity:0,transform:'scale(.985)'},{opacity:1,transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.3,1)'});}
+}
+// The song's artwork shown on the page now, to grow the fullscreen view's artwork out of (and to
+// shrink it back into): the Now Playing page's large one, else the top bar's, else the player bar's.
+function practiceCoverSource() {
+ const picks=['ytmusic-player-page ytmusic-player #song-image img','.ytmls-am-lcd img.ytmls-am-art','ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image'];
+ for(const selector of picks)for(const img of document.querySelectorAll(selector)){
+  if(img.closest('#ytmls-fullscreen')||img.hidden||!img.complete||!img.naturalWidth||!(img.currentSrc||img.src))continue;
+  const r=img.getBoundingClientRect();
+  if(r.width<16||r.height<16||r.right<=0||r.bottom<=0||r.left>=innerWidth||r.top>=innerHeight)continue;
+  const style=getComputedStyle(img);if(style.visibility==='hidden'||Number(style.opacity)===0)continue;
+  return {img,rect:r,radius:parseFloat(style.borderTopLeftRadius)||0};
+ }
+ return null;
+}
+// Opening: a copy of the artwork flies from where it is on the page to the fullscreen view's large
+// artwork and grows into it, while the view fades in around it. Closing: back the other way.
+// Only transform and the corners move; the view's own artwork is hidden while the copy flies.
+function flyPracticeCover(box,opening){
+ const cover=box.querySelector('.ytmls-full-now .ytmls-full-cover');
+ if(!cover||cover.hidden||typeof cover.animate!=='function')return;
+ const source=practiceCoverSource();if(!source)return;
+ const to=cover.getBoundingClientRect();if(to.width<32||to.height<32)return;
+ const from=source.rect,coverRadius=parseFloat(getComputedStyle(cover).borderTopLeftRadius)||14;
+ const ghost=document.createElement('img');ghost.className='ytmls-full-cover-flight';ghost.alt='';ghost.setAttribute('aria-hidden','true');
+ ghost.src=source.img.currentSrc||source.img.src;
+ Object.assign(ghost.style,{left:to.left+'px',top:to.top+'px',width:to.width+'px',height:to.height+'px'});
+ const sx=from.width/to.width,sy=from.height/to.height;
+ const small={transform:`translate(${from.left-to.left}px,${from.top-to.top}px) scale(${sx},${sy})`,borderRadius:`${source.radius/sx}px / ${source.radius/sy}px`,boxShadow:'0 0 0 rgb(0 0 0 / 0)'};
+ const large={transform:'none',borderRadius:coverRadius+'px',boxShadow:'0 24px 60px rgb(0 0 0 / .5)'};
+ document.body.append(ghost);
+ cover.style.visibility='hidden';
+ // Closing: the page's own artwork waits under the copy until it lands (else it shows twice).
+ const landing=opening?null:source.img,landingWas=landing?.style.getPropertyValue('visibility')||'';
+ if(landing)landing.style.visibility='hidden';
+ const flight=ghost.animate(opening?[small,large]:[large,small],
+  {duration:opening?560:420,easing:opening?'cubic-bezier(.2,.9,.25,1.03)':'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
+ const done=()=>{ghost.remove();if(opening)cover.style.removeProperty('visibility');
+  if(landing){if(landingWas)landing.style.visibility=landingWas;else landing.style.removeProperty('visibility');}};
+ flight.finished.then(done,done);
+ // Also gone if the view closes (or opens again) mid-flight.
+ box.coverFlight?.cancel();box.coverFlight=flight;
 }
 // A song is loaded in the player (playing or paused), with lyrics or not.
 function practiceHasSong() {
@@ -348,7 +390,9 @@ function refreshPracticeFullscreen() {
  if(sig!==practiceFullSignature){practiceFullSignature=sig;practiceFullIndex=-1;const restoreFocus=list.contains(document.activeElement);list.replaceChildren();if(restoreFocus)box.focus({preventScroll:true});const renderedId=STATE.displayedVideoId,renderedLines=STATE.lines;for(let i=0;i<STATE.lines.length;i++){const b=document.createElement('button');b.className='ytmls-full-line ytmls-line';b.append(...[...(listEl?.children[i]?.childNodes||[])].map(x=>x.cloneNode(true)));if(!b.childNodes.length)b.textContent=STATE.lines[i].text;b.addEventListener('keydown',e=>handlePracticeLineKey(e,renderedId,renderedLines,b));b.addEventListener('click',()=>{if(practiceCurrent(renderedId,renderedLines)){box.manualUntil=0;box.pendingFollow=true;practiceSeek(i);}});list.append(b);}
   if(!STATE.lines.length){const empty=document.createElement('div');empty.className='ytmls-full-empty';const main=document.createElement('p');main.className='ytmls-full-empty-main';const sub=document.createElement('p');sub.className='ytmls-full-empty-sub';
    if(STATE.isSearching){main.textContent='歌詞を探しています…';sub.textContent='';}else{main.textContent='この曲の歌詞はありません';sub.textContent=STATE.statusText||'同期歌詞が見つかりませんでした';}
-   sub.hidden=!sub.textContent;empty.append(main,sub);list.append(empty);}}
+   sub.hidden=!sub.textContent;empty.append(main,sub);list.append(empty);}
+  // On opening and with each new song's lyrics (not when the same lines are drawn again).
+  if(STATE.lines.length&&box.staggeredFor!==renderedId){box.staggeredFor=renderedId;if(typeof staggerLyricsIn==='function')staggerLyricsIn(list);}}
  syncPracticeFullscreenTracking();
 }
 function syncPracticeFullscreenTracking() {
@@ -358,6 +402,7 @@ function syncPracticeFullscreenTracking() {
  box.dataset.wordTracking=tracking?'silky':'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
  const index=tracking?STATE.currentIndex:-1,changed=index!==practiceFullIndex;
  box.dataset.focusFade=tracking&&index>=0&&STATE.focusFade!==false?'on':'off';
+ const outro=tracking&&STATE.lyricsOutro?'true':'false';if(box.dataset.outro!==outro)box.dataset.outro=outro;
  if(changed){practiceFullIndex=index;for(let i=0;i<list.children.length;i++){list.children[i].classList.toggle('active',i===index);list.children[i].classList.toggle('ytmls-active',i===index);const distance=index>=0?Math.abs(i-index):999;list.children[i].classList.toggle('ytmls-near',distance===1);list.children[i].classList.toggle('ytmls-middle',distance===2);list.children[i].classList.toggle('ytmls-upcoming',index>=0&&i>index);}box.pendingFollow=true;}
  const row=list.children[index],original=listEl?.children[index];
  if(row&&original){

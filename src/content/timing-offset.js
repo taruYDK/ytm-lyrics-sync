@@ -661,6 +661,7 @@
   }
 
   let lyricsMotionTrack = '';
+  let lyricsStaggerTrack = '';
   // Apple's activity indicator: eight short spokes around a centre, the lit one stepping round
   // (style.css). small: the one beside the status text at the top of the panel.
   function createActivitySpinner(small = false) {
@@ -704,6 +705,12 @@
     listEl.innerHTML = "";
     STATE.currentIndex = -1;
     STATE.currentWordIndex = -1;
+    if (STATE.lyricsOutro && typeof setLyricsOutro === 'function') setLyricsOutro(false);
+    // The first time this song's lines are shown (not when they are drawn again for the same song).
+    if (STATE.lines.length && motionTrack && motionTrack !== lyricsStaggerTrack) {
+      lyricsStaggerTrack = motionTrack;
+      if (typeof staggerLyricsIn === 'function') staggerLyricsIn(listEl);
+    }
 
     if (!STATE.lines.length) {
       if (STATE.isSearching) {
