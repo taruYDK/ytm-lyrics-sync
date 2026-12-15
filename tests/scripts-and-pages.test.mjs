@@ -84,3 +84,16 @@ test('Settings page in System Settings style: blue accent, drag handles, data ro
   assert.match(read('src/content/practice.js'), /close\.setAttribute\('aria-label','閉じる'\);close\.title='閉じる（Esc）';close\.innerHTML='<svg/);
   assert.match(read('extension/liquid-glass.css'), /html #ytmls-fullscreen \.ytmls-full-group:not\(#_\) \{/);
 });
+
+test('Lyrics panes: Mac dialog button order, red delete actions, a plain file button', () => {
+  const panel = read('src/content/lyrics-panel.js');
+  assert.match(panel, /actions\.append\(auto, submit\);/);
+  assert.match(panel, /actions\.append\(deleteSelectedLines, reset, close, save\);/);
+  assert.match(panel, /actions\.append\(remove, close, save\);/);
+  assert.equal((panel.match(/ytmls-tools-secondary ytmls-tools-destructive/g) || []).length, 2);
+  assert.match(panel, /fileButton\.textContent = "ファイルを選択…";/);
+  assert.match(panel, /fileInput\.hidden = true;/);
+  assert.match(panel, /fileButton\.addEventListener\("click", \(\) => fileInput\.click\(\)\);/);
+  assert.match(read('src/content/readings.js'), /save\.classList\.add\('ytmls-actions-end'\); actions\.append\(reset, close, save\);/);
+  assert.match(read('extension/liquid-glass.css'), /> \.ytmls-actions-end \{ margin-left: auto; \}/);
+});

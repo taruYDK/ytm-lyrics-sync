@@ -1110,3 +1110,19 @@ html #ytmls-fullscreen .ytmls-full-close:not(#_) {
   display: grid; place-items: center; width: 36px; height: 36px; padding: 0 !important; line-height: 0;
 }
 html #ytmls-fullscreen .ytmls-full-close:not(#_) svg { display: block; width: 11px; height: 11px; }
+
+/* ---------- Pane buttons laid out like a Mac dialog ----------
+   The main action sits at the right end (ytmls-actions-end pushes it, or キャンセル before it, to the
+   right), other actions stay on the left; actions that delete are red text (ytmls-tools-destructive).
+   The .lrc file row is a plain row: the file's name in grey and an ordinary ファイルを選択… button. */
+:is(.ytmls-manual-actions, .ytmls-edit-actions, .ytmls-reading-actions) { align-items: center; }
+:is(.ytmls-manual-actions, .ytmls-edit-actions, .ytmls-reading-actions) > .ytmls-actions-end { margin-left: auto; }
+:is(.ytmls-manual-actions, .ytmls-edit-actions, .ytmls-reading-actions) > .ytmls-actions-end ~ * { margin-left: 0; }
+html #ytmls-tools-pane .ytmls-tools-destructive:not(#_) { color: #ff6961 !important; }
+:root[data-ytmls-theme="light"] #ytmls-tools-pane .ytmls-tools-destructive:not(#_) { color: #d70015 !important; }
+html #ytmls-tools-pane .ytmls-tools-destructive:not(#_):disabled { color: rgb(var(--lg-ink) / .4) !important; }
+html #ytmls-tools-pane .ytmls-local-file-row:not(#_) {
+  border: 0; padding: 2px 2px; cursor: default; font-size: 12px; color: rgb(var(--lg-ink) / .6);
+}
+#ytmls-tools-pane .ytmls-local-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ytmls-tools-pane .ytmls-local-file-button { flex: 0 0 auto; }

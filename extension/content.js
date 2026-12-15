@@ -2071,7 +2071,9 @@ addEventListener('message', (event) => {
       restartLyricsSearch("自動検出の曲情報で再検索中…");
     });
 
-    actions.append(submit, auto);
+    // Like a Mac dialog: the main action at the right end, the others on the left.
+    submit.classList.add("ytmls-actions-end");
+    actions.append(auto, submit);
     form.append(titleInput, artistInput, actions);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -2166,7 +2168,7 @@ addEventListener('message', (event) => {
 
     const deleteSelectedLines = document.createElement("button");
     deleteSelectedLines.type = "button";
-    deleteSelectedLines.className = "ytmls-tools-secondary";
+    deleteSelectedLines.className = "ytmls-tools-secondary ytmls-tools-destructive";
     deleteSelectedLines.textContent = "選択行を削除";
     deleteSelectedLines.setAttribute('aria-description', "カーソルがある行、または選択範囲の行を空欄にします");
     deleteSelectedLines.addEventListener("click", () => {
@@ -2213,7 +2215,10 @@ addEventListener('message', (event) => {
     close.textContent = "キャンセル";
     close.addEventListener("click", closeLyricsToolsPane);
 
-    actions.append(save, deleteSelectedLines, reset, close);
+    // Like a Mac dialog: キャンセル and 変更を保存 at the right end (the main action last), the line and
+    // undo actions on the left.
+    close.classList.add("ytmls-actions-end");
+    actions.append(deleteSelectedLines, reset, close, save);
     form.append(textarea, message, actions);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -2307,15 +2312,25 @@ addEventListener('message', (event) => {
       STATE.localLyricsDrafts[videoId] = textarea.value;
     });
 
-    const fileRow = document.createElement("label");
+    // An ordinary button (ファイルを選択…) opens the file picker; the browser's own file control
+    // (Choose File / No file chosen, in English) stays hidden. The chosen file's name shows in grey.
+    const fileRow = document.createElement("div");
     fileRow.className = "ytmls-local-file-row";
     const fileLabel = document.createElement("span");
-    fileLabel.textContent = ".lrcファイルを読み込む";
+    fileLabel.className = "ytmls-local-file-name";
+    fileLabel.textContent = ".lrcファイルからも読み込めます";
     const fileInput = document.createElement("input");
     fileInput.type = "file";
     fileInput.accept = ".lrc,text/plain";
     fileInput.className = "ytmls-local-lrc-file";
-    fileRow.append(fileLabel, fileInput);
+    fileInput.hidden = true;
+    fileInput.tabIndex = -1;
+    const fileButton = document.createElement("button");
+    fileButton.type = "button";
+    fileButton.className = "ytmls-tools-secondary ytmls-local-file-button";
+    fileButton.textContent = "ファイルを選択…";
+    fileButton.addEventListener("click", () => fileInput.click());
+    fileRow.append(fileLabel, fileButton, fileInput);
 
     const message = document.createElement("div");
     message.className = "ytmls-local-message";
@@ -2333,6 +2348,7 @@ addEventListener('message', (event) => {
         textarea.value = (await file.text()).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
         STATE.localLyricsDrafts[videoId] = textarea.value;
         message.textContent = `${file.name} を読み込みました。`;
+        fileLabel.textContent = file.name;
         delete message.dataset.error;
       } catch (_) {
         message.textContent = "LRCファイルを読み込めませんでした。";
@@ -2362,7 +2378,7 @@ addEventListener('message', (event) => {
 
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.className = "ytmls-tools-secondary";
+    remove.className = "ytmls-tools-secondary ytmls-tools-destructive";
     remove.textContent = "ローカル歌詞を削除";
     remove.disabled = !getLocalLyricsEntry(videoId);
     remove.addEventListener("click", async () => {
@@ -2388,7 +2404,9 @@ addEventListener('message', (event) => {
     close.textContent = "閉じる";
     close.addEventListener("click", closeLyricsToolsPane);
 
-    actions.append(save, remove, close);
+    // The main action at the right end, 削除 on the left (閉じる stays hidden for the round ×).
+    save.classList.add("ytmls-actions-end");
+    actions.append(remove, close, save);
     lyricsToolsPaneEl.append(heading, note, textarea, fileRow, message, actions);
     requestAnimationFrame(() => textarea.focus());
   }
@@ -8341,7 +8359,7 @@ function hideOutroNextCards() {
     const status = document.createElement('div'); status.setAttribute('role', 'status'); status.textContent = '読み込み中…';
     const close = document.createElement('button'); close.type = 'button'; close.textContent = '閉じる'; close.dataset.paneClose = 'true'; close.addEventListener('click', closeLyricsToolsPane);
     reset.className = close.className = 'ytmls-tool-button';
-    const actions = document.createElement('div'); actions.className = 'ytmls-reading-actions'; actions.append(save, reset, close);
+    const actions = document.createElement('div'); actions.className = 'ytmls-reading-actions'; save.classList.add('ytmls-actions-end'); actions.append(reset, close, save);
     const lineField = document.createElement('div');
     lineField.className = 'ytmls-reading-field';
     lineField.append(lineLabel, select);
