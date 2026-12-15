@@ -38,14 +38,6 @@
     ));
   }
 
-  function recommendationLabel(score) {
-    if (score >= 85) return "最もおすすめ";
-    if (score >= 70) return "おすすめ";
-    if (score >= 55) return "良好";
-    if (score >= 40) return "候補";
-    return "要確認";
-  }
-
   function upsertLyricsCandidate(result) {
     if (!result || !Array.isArray(result.lines) || !result.lines.length) return;
     if (!Number.isFinite(Number(result._recommendationScore))) {
@@ -154,12 +146,13 @@
 
     const heading = document.createElement("div");
     heading.className = "ytmls-tools-heading";
-    heading.textContent = "同期歌詞を選択";
+    // Titled as the button that opens it.
+    heading.textContent = "歌詞候補";
     lyricsToolsPaneEl.appendChild(heading);
 
     const recommendationNote = document.createElement("div");
     recommendationNote.className = "ytmls-recommendation-note";
-    recommendationNote.textContent = "おすすめ度は、同期の細かさ・言語・提供元の順番・行数から計算した目安です。ピンでこの曲の歌詞を固定できます。";
+    recommendationNote.textContent = "使う歌詞を選びます。ピンを押すと、この曲ではその歌詞に固定されます。";
     lyricsToolsPaneEl.appendChild(recommendationNote);
     if (STATE.isCollectingCandidates) {
       const collecting = document.createElement("div");
@@ -177,6 +170,11 @@
     const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
     const videoId = String((info && info.videoId) || getAuthoritativeVideoId() || "");
     const pinned = getPinnedLyricsEntry(videoId);
+
+    // Only the best candidate is marked, with the word おすすめ (no score: Apple's lists do not show an
+    // internal number).
+    const scoreOf = (candidate) => Number(candidate.result._recommendationScore || candidateRecommendationScore(candidate.result));
+    const bestId = STATE.lyricCandidates.reduce((best, candidate) => !best || scoreOf(candidate) > scoreOf(best) ? candidate : best, null)?.id;
 
     for (const candidate of STATE.lyricCandidates) {
       const result = candidate.result;
@@ -202,17 +200,18 @@
       const lineCount = Array.isArray(result.lines) ? result.lines.length : 0;
       meta.textContent = `${syncLevelShortLabel(result.syncLevel)}同期 • ${lineCount}行`;
 
-      const score = Number(result._recommendationScore || candidateRecommendationScore(result));
-      const badge = document.createElement("span");
-      badge.className = "ytmls-recommendation-badge";
-      badge.dataset.level = score >= 85 ? "high" : score >= 70 ? "medium" : "low";
-      // Small, on the line under the name (not a pill floating in the middle of the row).
-      badge.textContent = `おすすめ ${score}`;
-      badge.setAttribute("aria-label", `おすすめ度 ${score}（${recommendationLabel(score)}）`);
-      badge.title = `おすすめ度 ${score}・${recommendationLabel(score)}`;
       const sub = document.createElement("span");
       sub.className = "ytmls-candidate-sub";
-      sub.append(meta, badge);
+      sub.append(meta);
+      if (candidate.id === bestId) {
+        // Small, on the line under the name (not a pill floating in the middle of the row).
+        const badge = document.createElement("span");
+        badge.className = "ytmls-recommendation-badge";
+        badge.dataset.level = "best";
+        badge.textContent = "おすすめ";
+        badge.title = "同期の細かさ・言語・提供元の順番・行数から選んだ、いちばん合いそうな歌詞";
+        sub.append(badge);
+      }
 
       textWrap.append(label, sub);
       button.append(textWrap);
@@ -326,7 +325,8 @@
 
     const heading = document.createElement("div");
     heading.className = "ytmls-tools-heading";
-    heading.textContent = "検索条件を修正";
+    // Each pane is titled as its item in the "…" menu (without the "…").
+    heading.textContent = "歌詞を検索";
 
     const form = document.createElement("form");
     form.className = "ytmls-manual-form";
@@ -334,14 +334,14 @@
     const titleInput = document.createElement("input");
     titleInput.type = "text";
     titleInput.required = true;
-    titleInput.placeholder = "曲名";
+    titleInput.placeholder = "曲名を入力";
     titleInput.value = effectiveInfo.title || "";
     titleInput.setAttribute("aria-label", "曲名");
 
     const artistInput = document.createElement("input");
     artistInput.type = "text";
     artistInput.required = true;
-    artistInput.placeholder = "アーティスト";
+    artistInput.placeholder = "アーティスト名を入力";
     artistInput.value = effectiveInfo.artist || "";
     artistInput.setAttribute("aria-label", "アーティスト");
 
@@ -351,7 +351,7 @@
     const submit = document.createElement("button");
     submit.type = "submit";
     submit.className = "ytmls-tools-primary";
-    submit.textContent = "この条件で検索";
+    submit.textContent = "検索";
 
     const auto = document.createElement("button");
     auto.type = "button";
@@ -368,8 +368,22 @@
       restartLyricsSearch("自動検出の曲情報で再検索中…");
     });
 
-    actions.append(submit, auto);
-    form.append(titleInput, artistInput, actions);
+    // Like a Mac dialog: the main action at the right end, the others on the left.
+    submit.classList.add("ytmls-actions-end");
+    actions.append(auto, submit);
+    // Like a form in Apple's settings: one rounded group, a label on the left of each row.
+    const fields = document.createElement("div");
+    fields.className = "ytmls-form-group";
+    for (const [text, input] of [["曲名", titleInput], ["アーティスト", artistInput]]) {
+      const row = document.createElement("label");
+      row.className = "ytmls-form-row";
+      const name = document.createElement("span");
+      name.className = "ytmls-form-label";
+      name.textContent = text;
+      row.append(name, input);
+      fields.append(row);
+    }
+    form.append(fields, actions);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const videoId = String((baseInfo && baseInfo.videoId) || getAuthoritativeVideoId() || "");
@@ -429,11 +443,11 @@
 
     const heading = document.createElement("div");
     heading.className = "ytmls-tools-heading";
-    heading.textContent = "歌詞を書き換え・削除";
+    heading.textContent = "歌詞を編集";
 
     const note = document.createElement("div");
     note.className = "ytmls-edit-note";
-    note.textContent = "1行が1つのタイミングです。不要な行は空欄にして保存すると表示から削除されます。改行の数は変えないでください。";
+    note.textContent = "1行が1つのタイミングです。行を消すときは、文字だけを消して改行は残してください。";
 
     const form = document.createElement("form");
     form.className = "ytmls-edit-form";
@@ -459,11 +473,11 @@
     const save = document.createElement("button");
     save.type = "submit";
     save.className = "ytmls-tools-primary";
-    save.textContent = "変更を保存";
+    save.textContent = "保存";
 
     const deleteSelectedLines = document.createElement("button");
     deleteSelectedLines.type = "button";
-    deleteSelectedLines.className = "ytmls-tools-secondary";
+    deleteSelectedLines.className = "ytmls-tools-secondary ytmls-tools-destructive";
     deleteSelectedLines.textContent = "選択行を削除";
     deleteSelectedLines.setAttribute('aria-description', "カーソルがある行、または選択範囲の行を空欄にします");
     deleteSelectedLines.addEventListener("click", () => {
@@ -482,8 +496,8 @@
       textarea.focus();
       textarea.setSelectionRange(caret, caret);
       message.textContent = startLine === endLine
-        ? `${startLine + 1}行目を削除対象にしました。「変更を保存」で確定します。`
-        : `${startLine + 1}〜${endLine + 1}行目を削除対象にしました。「変更を保存」で確定します。`;
+        ? `${startLine + 1}行目を削除対象にしました。「保存」で確定します。`
+        : `${startLine + 1}〜${endLine + 1}行目を削除対象にしました。「保存」で確定します。`;
       delete message.dataset.error;
     });
 
@@ -500,7 +514,7 @@
         if (videoId !== getAuthoritativeVideoId()) return;
         applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
         closeLyricsToolsPane();
-      } catch (error) { message.textContent = `保存できませんでした: ${error.message}`; }
+      } catch (error) { message.textContent = `保存できませんでした: ${error.message}`; message.dataset.error = "true"; }
       finally { reset.disabled = save.disabled = false; }
     });
 
@@ -510,7 +524,10 @@
     close.textContent = "キャンセル";
     close.addEventListener("click", closeLyricsToolsPane);
 
-    actions.append(save, deleteSelectedLines, reset, close);
+    // Like a Mac dialog: キャンセル and 保存 at the right end (the main action last), the line and
+    // undo actions on the left.
+    close.classList.add("ytmls-actions-end");
+    actions.append(deleteSelectedLines, reset, close, save);
     form.append(textarea, message, actions);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -582,11 +599,11 @@
 
     const heading = document.createElement("div");
     heading.className = "ytmls-tools-heading";
-    heading.textContent = "ローカル歌詞を追加";
+    heading.textContent = "歌詞を追加";
 
     const note = document.createElement("div");
     note.className = "ytmls-edit-note";
-    note.textContent = "[00:14.32]歌詞 の形式で貼り付けるか、.lrcファイルを読み込んでください。この曲だけに保存され、常に最優先で表示されます。";
+    note.textContent = "LRC形式（[00:14.32]歌詞）で貼り付けるか、ファイルから読み込みます。保存した歌詞は、この曲でいちばん優先して表示されます。";
 
     const textarea = document.createElement("textarea");
     textarea.className = "ytmls-local-lrc-textarea";
@@ -604,15 +621,25 @@
       STATE.localLyricsDrafts[videoId] = textarea.value;
     });
 
-    const fileRow = document.createElement("label");
+    // An ordinary button (ファイルを選択…) opens the file picker; the browser's own file control
+    // (Choose File / No file chosen, in English) stays hidden. The chosen file's name shows in grey.
+    const fileRow = document.createElement("div");
     fileRow.className = "ytmls-local-file-row";
     const fileLabel = document.createElement("span");
-    fileLabel.textContent = ".lrcファイルを読み込む";
+    fileLabel.className = "ytmls-local-file-name";
+    fileLabel.textContent = ".lrcファイルからも読み込めます";
     const fileInput = document.createElement("input");
     fileInput.type = "file";
     fileInput.accept = ".lrc,text/plain";
     fileInput.className = "ytmls-local-lrc-file";
-    fileRow.append(fileLabel, fileInput);
+    fileInput.hidden = true;
+    fileInput.tabIndex = -1;
+    const fileButton = document.createElement("button");
+    fileButton.type = "button";
+    fileButton.className = "ytmls-tools-secondary ytmls-local-file-button";
+    fileButton.textContent = "ファイルを選択…";
+    fileButton.addEventListener("click", () => fileInput.click());
+    fileRow.append(fileLabel, fileButton, fileInput);
 
     const message = document.createElement("div");
     message.className = "ytmls-local-message";
@@ -630,6 +657,7 @@
         textarea.value = (await file.text()).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
         STATE.localLyricsDrafts[videoId] = textarea.value;
         message.textContent = `${file.name} を読み込みました。`;
+        fileLabel.textContent = file.name;
         delete message.dataset.error;
       } catch (_) {
         message.textContent = "LRCファイルを読み込めませんでした。";
@@ -643,7 +671,7 @@
     const save = document.createElement("button");
     save.type = "button";
     save.className = "ytmls-tools-primary";
-    save.textContent = "ローカル歌詞を保存";
+    save.textContent = "保存";
     save.addEventListener("click", async () => {
       save.disabled = true;
       const stored = await saveLocalLyricsEntry(videoId, textarea.value, info);
@@ -659,8 +687,8 @@
 
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.className = "ytmls-tools-secondary";
-    remove.textContent = "ローカル歌詞を削除";
+    remove.className = "ytmls-tools-secondary ytmls-tools-destructive";
+    remove.textContent = "歌詞を削除…";
     remove.disabled = !getLocalLyricsEntry(videoId);
     remove.addEventListener("click", async () => {
       if (!window.confirm("この曲に保存したローカル歌詞を本当に削除しますか？")) return;
@@ -685,7 +713,9 @@
     close.textContent = "閉じる";
     close.addEventListener("click", closeLyricsToolsPane);
 
-    actions.append(save, remove, close);
+    // The main action at the right end, 削除 on the left (閉じる stays hidden for the round ×).
+    save.classList.add("ytmls-actions-end");
+    actions.append(remove, close, save);
     lyricsToolsPaneEl.append(heading, note, textarea, fileRow, message, actions);
     requestAnimationFrame(() => textarea.focus());
   }
@@ -1006,7 +1036,8 @@
     manualSearchButtonEl = document.createElement("button");
     manualSearchButtonEl.type = "button";
     manualSearchButtonEl.className = "ytmls-tool-button";
-    manualSearchButtonEl.textContent = "手動検索";
+    // Items that open a pane end in "…", as in Apple's menus.
+    manualSearchButtonEl.textContent = "歌詞を検索…";
     manualSearchButtonEl.dataset.icon = "search";
     manualSearchButtonEl.setAttribute("aria-pressed", "false");
     manualSearchButtonEl.addEventListener("click", renderManualSearchPane);
@@ -1014,7 +1045,7 @@
     editLyricsButtonEl = document.createElement("button");
     editLyricsButtonEl.type = "button";
     editLyricsButtonEl.className = "ytmls-tool-button";
-    editLyricsButtonEl.textContent = "歌詞編集";
+    editLyricsButtonEl.textContent = "歌詞を編集…";
     editLyricsButtonEl.dataset.icon = "pencil";
     editLyricsButtonEl.setAttribute("aria-pressed", "false");
     editLyricsButtonEl.addEventListener("click", renderLyricsEditPane);
@@ -1022,7 +1053,7 @@
     localLyricsButtonEl = document.createElement("button");
     localLyricsButtonEl.type = "button";
     localLyricsButtonEl.className = "ytmls-tool-button ytmls-local-lyrics-button";
-    localLyricsButtonEl.textContent = "歌詞を追加";
+    localLyricsButtonEl.textContent = "歌詞を追加…";
     localLyricsButtonEl.dataset.icon = "plus";
     localLyricsButtonEl.setAttribute("aria-pressed", "false");
     localLyricsButtonEl.addEventListener("click", renderLocalLyricsPane);
@@ -1099,12 +1130,14 @@
     diagnosticsCopyButtonEl = document.createElement("button");
     diagnosticsCopyButtonEl.type = "button";
     diagnosticsCopyButtonEl.className = "ytmls-diagnostics-button";
+    diagnosticsCopyButtonEl.dataset.icon = "copy";
     diagnosticsCopyButtonEl.textContent = "診断情報をコピー";
     diagnosticsCopyButtonEl.addEventListener("click", () => copyDiagnostics(false));
     // Everything, with the long lines about YouTube Music's page layout.
     diagnosticsDetailButtonEl = document.createElement("button");
     diagnosticsDetailButtonEl.type = "button";
     diagnosticsDetailButtonEl.className = "ytmls-diagnostics-button";
+    diagnosticsDetailButtonEl.dataset.icon = "copy";
     diagnosticsDetailButtonEl.textContent = "詳しい情報をコピー";
     diagnosticsDetailButtonEl.addEventListener("click", () => copyDiagnostics(true));
     const diagnosticsButtons = document.createElement("div");
@@ -1127,7 +1160,7 @@
     settingsButton.className = "ytmls-tool-button";
     settingsButton.id = "ytmls-open-settings";
     settingsButton.dataset.icon = "gear";
-    settingsButton.textContent = "設定";
+    settingsButton.textContent = "設定…";
     settingsButton.addEventListener("click", () => { closeMoreMenu(more); openSettingsOverlay(); });
     diagnosticsGroup.append(settingsButton, diagnosticDetails);
     menuBody.append(diagnosticsGroup);

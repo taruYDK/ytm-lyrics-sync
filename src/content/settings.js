@@ -16,6 +16,7 @@
           trackingEnabled: true, // read only to clear an old saved "off" (読むモード was removed)
           wordGlow: true,
           prefetchNextLyrics: true,
+          outroNextSong: true,
           focusFade: true,
           autoLyricsOnIdle: true,
           providerOrder: DEFAULT_PROVIDER_ORDER,
@@ -35,6 +36,7 @@
           STATE.focusFade = data.focusFade !== false;
           STATE.wordGlow = data.wordGlow !== false;
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
+          STATE.outroNextSong = data.outroNextSong !== false;
           STATE.providerOrder = normalizedProviderOrder(data.providerOrder);
           STATE.providerEnabled = normalizedProviderEnabled(data.providerEnabled);
 
@@ -137,6 +139,11 @@
         }
 
         if (changes.prefetchNextLyrics) STATE.prefetchNextLyrics = changes.prefetchNextLyrics.newValue !== false;
+        if (changes.outroNextSong) {
+          STATE.outroNextSong = changes.outroNextSong.newValue !== false;
+          // Turned on in the outro: the card comes now; turned off: it goes.
+          if (typeof showOutroNext === "function") void showOutroNext(STATE.outroNextSong && STATE.lyricsOutro);
+        }
 
         if (changes.focusFade) {
           STATE.focusFade = changes.focusFade.newValue !== false;

@@ -3,19 +3,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const src = name => fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 
-test('candidates button: a soft red badge once the search ended with nothing; grey while searching', () => {
+test('candidates button: the count stays a grey badge, also once the search ended with nothing', () => {
   const js = src('src/content/lyrics-panel.js'), css = src('extension/liquid-glass.css');
   assert.match(js, /const none = count === 0 && !STATE\.isSearching && !STATE\.hasLyricsResult && !!STATE\.lastTrackKey;/);
   assert.match(js, /'data-state', none \? "none" : \(count === 0 \? "searching" : "found"\)/);
   assert.match(js, /歌詞が見つかりませんでした/);
   // The search's end (setStatus) refreshes the badge.
   assert.match(js, /if \(statusEl\) statusEl\.textContent = text;\s*\/\/[^\n]*\n\s*if \(typeof candidateButtonEl !== "undefined" && candidateButtonEl\) updateLyricsToolsUi\(\);/);
-  assert.match(css, /\[data-state="none"\] \.ytmls-count \{\s*background: rgb\(255 100 90 \/ \.42\)/);
+  // A red 0 read as an error: no colour of its own for "none" any more.
+  assert.doesNotMatch(css, /\[data-state="none"\] \.ytmls-count \{/);
 });
 
 test('candidates pane: a quieter list (score under the name, round pin button with a tooltip)', () => {
   const js = src('src/content/lyrics-panel.js'), css = src('extension/liquid-glass.css');
-  assert.match(js, /badge\.textContent = `おすすめ \$\{score\}`;/);
+  assert.match(js, /badge\.textContent = "おすすめ";/, 'only the word, on the best candidate (no score)');
   assert.match(js, /sub\.className = "ytmls-candidate-sub";/);
   assert.match(js, /pinButton\.textContent = "";\s*pinButton\.title = isPinned \? "固定を解除"/);
   assert.match(css, /\.ytmls-candidate-pin \{\s*flex: 0 0 34px/);

@@ -20,3 +20,82 @@ html.music-glass #ytmls-panel[data-tracking-mode="auto"] .ytmls-active .ytmls-wo
 
 /* Reserve enough space for the active line scale. */
 @media (min-width:1101px) { #ytmls-panel > #ytmls-list { padding-right: calc(32px + 4%); } }
+
+/* ---------- 3.8.3-dev: five new motions ---------- */
+
+/* 1. A long, held word (tracking.js markLongWord) rises higher, grows a little and glows brighter
+   while it is sung, slowly over the time it is held (--ytmls-word-hold); once sung it settles back
+   to the ordinary sung height with the others. */
+html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto"] .ytmls-line.ytmls-active, #ytmls-fullscreen[data-tracking-mode="auto"] .ytmls-full-line.active) .ytmls-word.ytmls-word-long.ytmls-word-current:not(.ytmls-word-sung) {
+  transform: translateY(-.15em) scale(1.045);
+  transform-origin: 50% 85%;
+  transition: filter var(--ytmls-word-hold, .9s) ease-out, color 90ms linear, transform var(--ytmls-word-hold, .9s) cubic-bezier(.3, .5, .3, 1);
+}
+html #ytmls-panel[data-tracking-mode="auto"][data-word-glow="on"] .ytmls-line.ytmls-active .ytmls-word.ytmls-word-long.ytmls-word-current:not(.ytmls-word-sung),
+html #ytmls-fullscreen[data-tracking-mode="auto"][data-word-glow="on"] .ytmls-full-line.active .ytmls-word.ytmls-word-long.ytmls-word-current:not(.ytmls-word-sung) {
+  filter: drop-shadow(0 0 7px rgba(255, 255, 255, .75)) drop-shadow(0 0 20px rgba(255, 255, 255, .38)) var(--ytmls-line-outline) !important;
+}
+
+/* 2. 「今の歌詞に戻る」: a ring that empties over the time left before the lyrics follow by
+   themselves (helpful-ui.js restartReturnCountdown). */
+.ytmls-return-ring { width: 1.05em; height: 1.05em; margin-right: .42em; vertical-align: -.17em; flex: none; transform: rotate(-90deg); overflow: visible; }
+.ytmls-return-ring circle { fill: none; stroke-width: 2.2; }
+.ytmls-return-ring-track { stroke: currentColor; opacity: .22; }
+.ytmls-return-ring-arc { stroke: currentColor; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 0; }
+html.ytmls-extra-motion-disabled .ytmls-return-ring { display: none; }
+@media (prefers-reduced-motion: reduce) { .ytmls-return-ring { display: none; } }
+
+/* 3. The artwork's copy that flies between the page and the fullscreen view (practice.js). */
+.ytmls-full-cover-flight {
+  position: fixed; z-index: 2147483641; margin: 0; padding: 0; box-sizing: border-box;
+  object-fit: cover; transform-origin: 0 0; pointer-events: none; will-change: transform;
+}
+
+/* 5. The outro: after the last sung line, the lyrics dim slowly (tracking.js lyricsOutroReached).
+   Not while reading by hand, nor with アニメーション off or reduced motion. It wins over the paused dim (apple-shell.css, loaded later): the
+   doubled id only raises the rule's weight. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.ytmls-extra-motion-disabled) #ytmls-panel#ytmls-panel[data-outro="true"]:not([data-browsing="true"]) #ytmls-list,
+  html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen#ytmls-fullscreen[data-outro="true"][data-tracking-mode="auto"]:not([data-browsing="true"]) .ytmls-full-list {
+    opacity: .42; transition: opacity 2.6s ease .2s;
+  }
+}
+
+/* 6. The next song, shown under the dimmed lyrics in the outro (outro-next.js). In the panel it
+   follows the lyrics in the column with a negative top margin as tall as itself, so the lyrics keep
+   their full height (no re-alignment) and the card lies over their bottom. In the fullscreen view
+   it shares the lyrics' grid cell, at its bottom. It rises and fades in a moment after the lyrics
+   start to dim. */
+.ytmls-outro-next {
+  --ytmls-outro-card: 72px;
+  position: relative; z-index: 3; box-sizing: border-box;
+  display: flex; align-items: center; gap: 12px;
+  height: var(--ytmls-outro-card); max-width: min(420px, calc(100% - 32px));
+  margin: calc(-1 * var(--ytmls-outro-card) - 18px) 16px 18px;
+  padding: 10px 16px 10px 10px; border-radius: 16px;
+  color: #fff; background: rgb(30 28 34 / .62);
+  /* A light, close shadow (a wide dark one, 30px with a 10px drop, read as a dirty halo round the card
+     over a bright cover) and a hairline edge. */
+  box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .16), 0 1px 2px rgb(0 0 0 / .1), 0 4px 12px rgb(0 0 0 / .12);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  pointer-events: none; opacity: 0; transform: translateY(14px) scale(.98);
+  transition: opacity .3s ease, transform .3s ease;
+}
+.ytmls-outro-next.is-on { opacity: 1; transform: none; transition: opacity .6s ease .9s, transform .7s cubic-bezier(.2, .9, .3, 1.08) .9s; }
+.ytmls-outro-next img { flex: none; width: 52px; height: 52px; border-radius: 9px; object-fit: cover; box-shadow: 0 2px 8px rgb(0 0 0 / .3); }
+.ytmls-outro-next img[hidden] { display: none; }
+.ytmls-outro-next-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ytmls-outro-next-text > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ytmls-outro-next-label { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; color: rgb(255 255 255 / .55); }
+.ytmls-outro-next-title { font-size: 13.5px; font-weight: 600; }
+.ytmls-outro-next-line { font-size: 12.5px; color: rgb(255 255 255 / .62); }
+.ytmls-outro-next-line[hidden] { display: none; }
+#ytmls-fullscreen > .ytmls-outro-next { grid-column: 2; grid-row: 1; align-self: end; justify-self: start; margin: 0 0 9vh; --ytmls-outro-card: 84px; max-width: min(480px, 100%); }
+#ytmls-fullscreen > .ytmls-outro-next img { width: 62px; height: 62px; }
+#ytmls-fullscreen > .ytmls-outro-next .ytmls-outro-next-title { font-size: 16px; }
+#ytmls-fullscreen > .ytmls-outro-next .ytmls-outro-next-line { font-size: 14px; }
+@media (max-width: 860px), (max-height: 520px) {
+  #ytmls-fullscreen > .ytmls-outro-next { grid-column: 1; grid-row: 2; margin-bottom: 4vh; }
+}
+html.ytmls-extra-motion-disabled .ytmls-outro-next { transform: none; transition: opacity .2s ease; }
+@media (prefers-reduced-motion: reduce) { .ytmls-outro-next, .ytmls-outro-next.is-on { transform: none; transition: none; } }

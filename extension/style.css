@@ -378,8 +378,9 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced > 
 }
 
 .ytmls-empty-main {
-  font-size: 26px;
-  font-weight: 750;
+  font-size: 20px;
+  font-weight: 650;
+  color: var(--ytmusic-text-secondary, rgba(var(--ytmls-ink), 0.7));
 }
 
 .ytmls-empty-sub {
@@ -406,7 +407,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced > 
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 20px;
+  gap: 12px;
   color: var(--ytmusic-text-primary, var(--ytmls-text));
 }
 
@@ -417,10 +418,12 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced > 
 }
 
 .ytmls-searching-main {
-  font-size: 38px;
-  line-height: 1.15;
-  font-weight: 800;
+  font-size: 17px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--ytmusic-text-secondary, rgba(var(--ytmls-ink), 0.7));
 }
+.ytmls-searching-sub:empty { display: none; }
 
 .ytmls-searching-sub {
   max-width: 520px;
@@ -598,7 +601,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
     padding-right: 22px;
   }
   .ytmls-manual-form { grid-template-columns: 1fr; }
-  .ytmls-searching-main { font-size: 32px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1286,14 +1288,22 @@ html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar { display:no
 #ytmls-panel .ytmls-line.ytmls-active,
 #ytmls-fullscreen .ytmls-full-line.active { text-shadow: none; filter: none; }
 /* A soft outline keeps the white current line readable on bright covers.
-   drop-shadow (not text-shadow) works with the clipped word-progress text. */
+   drop-shadow (not text-shadow) works with the clipped word-progress text. It is on each word, not
+   on the line: on the line it was drawn again over the whole line at every frame while a word
+   filled (the heaviest part of playback); on the words only the word that changes is drawn again.
+   The two clear shadows in front are where the sung word's glow goes, so the glow still fades in
+   and out (a filter changes smoothly only between lists of the same kinds). */
 #ytmls-panel .ytmls-line.ytmls-active,
-#ytmls-fullscreen .ytmls-full-line.active { filter: brightness(.94) drop-shadow(0 1px 1.5px rgba(0,0,0,.32)); }
+#ytmls-fullscreen .ytmls-full-line.active { --ytmls-line-outline: brightness(.94) drop-shadow(0 1px 1.5px rgba(0,0,0,.32)); }
+/* Lyrics timed by the line have no words: the outline stays on the line (nothing in it changes
+   while it is sung, so it is not drawn again each frame). */
+#ytmls-panel .ytmls-line.ytmls-active:not(:has(.ytmls-word)),
+#ytmls-fullscreen .ytmls-full-line.active:not(:has(.ytmls-word)) { filter: var(--ytmls-line-outline); }
 #ytmls-panel .ytmls-line.ytmls-active .ytmls-word { opacity: 1; }
 #ytmls-panel .ytmls-line.ytmls-active .ytmls-word:is(.ytmls-word-sung,.ytmls-word-current) { color: rgb(var(--ytmls-ink)); }
 
 #ytmls-panel .ytmls-line.ytmls-active .ytmls-word,
-#ytmls-fullscreen .ytmls-full-line.active .ytmls-word { text-shadow: none !important; filter: none !important; }
+#ytmls-fullscreen .ytmls-full-line.active .ytmls-word { text-shadow: none !important; filter: drop-shadow(0 0 0 transparent) drop-shadow(0 0 0 transparent) var(--ytmls-line-outline) !important; }
 #ytmls-panel .ytmls-line.ytmls-active .ytmls-word:not(.ytmls-word-sung):not(.ytmls-word-current) { color: rgba(var(--ytmls-ink), .60); }
 
 /* Future rows remain visible, using the faint treatment of distant lyrics. */
@@ -1487,7 +1497,7 @@ ytmusic-player-bar #ytmls-track-offset-button[aria-expanded="true"] {
 /* Word-synced lyrics: the word being sung glows softly (overrides the per-word filter reset above). */
 html #ytmls-panel[data-tracking-mode="auto"][data-word-glow="on"] .ytmls-line.ytmls-active .ytmls-word.ytmls-word-current,
 html #ytmls-fullscreen[data-tracking-mode="auto"][data-word-glow="on"] .ytmls-full-line.active .ytmls-word.ytmls-word-current {
-  filter: drop-shadow(0 0 6px rgba(255, 255, 255, .55)) drop-shadow(0 0 14px rgba(255, 255, 255, .25)) !important;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, .55)) drop-shadow(0 0 14px rgba(255, 255, 255, .25)) var(--ytmls-line-outline) !important;
 }
 html :is(#ytmls-panel .ytmls-line.ytmls-active, #ytmls-fullscreen .ytmls-full-line.active) .ytmls-word { transition: filter 160ms ease, color 90ms linear, transform 600ms cubic-bezier(.2, .8, .3, 1); }
 
@@ -1543,11 +1553,18 @@ html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto
 #ytmls-settings-overlay iframe { display: block; width: 100%; height: 100%; border: 0; color-scheme: normal; }
 #ytmls-settings-overlay .ytmls-settings-close {
   position: absolute; top: 12px; right: 12px; z-index: 1; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; /* centred on the 52px title bar */
-  border: 1px solid rgb(255 255 255 / .16); border-radius: 999px; background: rgb(60 60 66 / .85); color: #f5f5f5;
+  /* The quiet × of Apple's sheets, as on the lyrics panes: a grey circle with a small grey ×, no rim.
+     It sits over the settings page, so it follows the page's light or dark look. */
+  border: 0; border-radius: 999px; background: rgb(118 118 128 / .24); color: rgb(235 235 245 / .6);
   font: 400 20px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor: pointer;
 }
-#ytmls-settings-overlay .ytmls-settings-close svg { display: block; }
-#ytmls-settings-overlay .ytmls-settings-close:hover { background: rgb(80 80 88 / .95); }
+#ytmls-settings-overlay .ytmls-settings-close svg { display: block; width: 9px; height: 9px; }
+#ytmls-settings-overlay .ytmls-settings-close svg path { stroke-width: 2.2; }
+#ytmls-settings-overlay .ytmls-settings-close:hover { background: rgb(118 118 128 / .34); color: rgb(235 235 245 / .8); }
+@media (prefers-color-scheme: light) {
+  #ytmls-settings-overlay .ytmls-settings-close { background: rgb(118 118 128 / .14); color: rgb(60 60 67 / .6); }
+  #ytmls-settings-overlay .ytmls-settings-close:hover { background: rgb(118 118 128 / .22); color: rgb(60 60 67 / .85); }
+}
 @media (prefers-reduced-motion: reduce) { #ytmls-settings-overlay, #ytmls-settings-overlay .ytmls-settings-sheet { transition: none; } }
 
 /* Words kept together so a line does not start with ー、。っ」 or end with 「（ (timing-offset.js). */
@@ -1559,21 +1576,23 @@ html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto
 #ytmls-update-notice {
   display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 0 4px 0 12px;
   border-radius: 999px; box-sizing: border-box;
-  background: rgb(250 45 72 / .2); box-shadow: inset 0 0 0 1px rgb(250 45 72 / .45);
-  color: #fff; font: 600 12.5px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  /* A quiet capsule like the toolbar's other controls (it was red-edged): only the dot is red. */
+  background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .18);
+  color: rgb(255 255 255 / .92); font: 600 12.5px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
   white-space: nowrap;
 }
-#ytmls-update-notice:not(.in-toolbar):not(.in-navbar) { position: fixed; z-index: 2147483000; top: 76px; right: 16px; background: rgb(60 20 30 / .9); }
+#ytmls-update-notice:not(.in-toolbar):not(.in-navbar) { position: fixed; z-index: 2147483000; top: 76px; right: 16px; background: rgb(44 44 48 / .92); }
 #ytmls-update-notice.in-navbar { flex: none; margin: 0 10px 0 auto; }
 #ytmls-update-notice.in-toolbar { margin-right: 4px; }
 #ytmls-update-notice .ytmls-update-link { display: inline-flex; align-items: center; gap: 7px; color: inherit; text-decoration: none; }
 #ytmls-update-notice .ytmls-update-link:hover .ytmls-update-text { text-decoration: underline; }
-#ytmls-update-notice .ytmls-update-dot { width: 7px; height: 7px; border-radius: 50%; background: #fa2d48; box-shadow: 0 0 0 3px rgb(250 45 72 / .25); }
+#ytmls-update-notice .ytmls-update-dot { width: 7px; height: 7px; border-radius: 50%; background: #fa2d48; }
 #ytmls-update-notice .ytmls-update-close {
   display: grid; place-items: center; width: 24px; height: 24px; margin-left: 4px; padding: 0; border: 0; border-radius: 50%;
-  background: transparent; color: rgb(255 255 255 / .7); font: inherit; font-size: 14px; font-weight: 600; line-height: 1; cursor: pointer;
+  background: transparent; color: rgb(255 255 255 / .5); font: inherit; font-size: 14px; font-weight: 600; line-height: 1; cursor: pointer;
 }
 #ytmls-update-notice .ytmls-update-close:hover { background: rgb(255 255 255 / .14); color: #fff; }
+#ytmls-update-notice .ytmls-update-close svg { width: 8px; height: 8px; }
 
 /* Every round × is a drawn icon centred in its circle (the × character sat low or to one side,
    depending on the font): no padding or line box to push it off centre. */

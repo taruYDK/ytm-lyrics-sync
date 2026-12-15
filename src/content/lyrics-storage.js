@@ -358,6 +358,11 @@
     } catch (_) {}
   }
 
+  // Leaving the page or hiding the tab within that second: saved at once (it was lost before).
+  const flushPendingLyricsCache = () => { if (lyricsCacheSaveTimer) flushLyricsCacheToStorage(); };
+  globalThis.addEventListener?.("pagehide", flushPendingLyricsCache);
+  globalThis.document?.addEventListener?.("visibilitychange", () => { if (document.hidden) flushPendingLyricsCache(); });
+
   function rememberLyricsInCache(cacheKey, result) {
     if (!cacheKey || !result || !Array.isArray(result.lines) || !result.lines.length) return;
     STATE.lyricsCache.delete(cacheKey); // 挿入順を更新して簡易LRUとして扱う

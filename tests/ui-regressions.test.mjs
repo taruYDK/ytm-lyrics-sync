@@ -91,7 +91,8 @@ test('CSS: one place controls the current-line filter and the blur of other line
 
 test('CSS: the current word glow outranks the per-word filter reset',()=>{
  const style=read('style.css');
- assert.match(style,/\.ytmls-line\.ytmls-active \.ytmls-word \{ text-shadow: none !important; filter: none !important; \}|ytmls-full-line\.active \.ytmls-word \{ text-shadow: none !important; filter: none !important; \}/);
+ // The words carry only the line's outline (and room for the glow), which the glow rule replaces.
+ assert.match(style,/ytmls-full-line\.active \.ytmls-word \{ text-shadow: none !important; filter: drop-shadow\(0 0 0 transparent\) drop-shadow\(0 0 0 transparent\) var\(--ytmls-line-outline\) !important; \}/);
  assert.match(style,/\.ytmls-word\.ytmls-word-current \{\s*filter: drop-shadow\([^}]*!important;/);
 });
 

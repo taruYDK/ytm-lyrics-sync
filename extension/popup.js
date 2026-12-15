@@ -4,6 +4,7 @@ const focusFadeToggle = document.getElementById("focusFadeToggle");
 const autoLyricsOnIdleToggle = document.getElementById("autoLyricsOnIdleToggle");
 const wordGlowToggle = document.getElementById("wordGlowToggle");
 const prefetchNextLyricsToggle = document.getElementById("prefetchNextLyricsToggle");
+const outroNextSongToggle = document.getElementById("outroNextSongToggle");
 const trackingPosition = document.getElementById("trackingPosition");
 const manualScrollReturnMs = document.getElementById("manualScrollReturnMs");
 const pauseFadeMs = document.getElementById("pauseFadeMs");
@@ -111,6 +112,55 @@ function saveProviderConfig(message = "設定を保存しました") {
   });
 }
 
+function moveProvider(from, to) {
+  if (from === to) return;
+  const [key] = currentProviderOrder.splice(from, 1);
+  currentProviderOrder.splice(to, 0, key);
+  renderProviderList();
+  saveProviderConfig();
+}
+
+// Dragging a provider row by its handle: the row follows the pointer, the rows it passes slide out
+// of its way, and on release the order is saved (a release where it started changes nothing).
+function startProviderDrag(event, row, from) {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  const handle = event.currentTarget;
+  const rows = [...providerList.querySelectorAll(".provider-row:not([data-fixed])")];
+  const step = row.getBoundingClientRect().height;
+  const startY = event.clientY;
+  let to = from;
+  handle.setPointerCapture?.(event.pointerId);
+  row.classList.add("is-dragging");
+  providerList.classList.add("is-sorting");
+  const move = (e) => {
+    const dy = Math.max(-from * step, Math.min((rows.length - 1 - from) * step, e.clientY - startY));
+    row.style.transform = `translateY(${dy}px)`;
+    to = Math.max(0, Math.min(rows.length - 1, from + Math.round(dy / step)));
+    rows.forEach((other, i) => {
+      if (other === row) return;
+      const shift = i > from && i <= to ? -step : i < from && i >= to ? step : 0;
+      other.style.transform = shift ? `translateY(${shift}px)` : "";
+    });
+  };
+  const end = () => {
+    handle.removeEventListener("pointermove", move);
+    handle.removeEventListener("pointerup", end);
+    handle.removeEventListener("pointercancel", end);
+    providerList.classList.remove("is-sorting");
+    if (to === from) {
+      row.classList.remove("is-dragging");
+      rows.forEach((other) => { other.style.transform = ""; });
+      return;
+    }
+    moveProvider(from, to);
+    providerList.querySelector(`.provider-handle[data-index="${to}"]`)?.focus({ preventScroll: true });
+  };
+  handle.addEventListener("pointermove", move);
+  handle.addEventListener("pointerup", end);
+  handle.addEventListener("pointercancel", end);
+}
+
 function renderProviderList() {
   providerList.replaceChildren();
 
@@ -128,7 +178,7 @@ function renderProviderList() {
 
   const localRank = document.createElement("span");
   localRank.className = "provider-rank";
-  localRank.textContent = "★";
+  localRank.textContent = "1";
 
   const localName = document.createElement("span");
   localName.className = "provider-name";
@@ -172,37 +222,25 @@ function renderProviderList() {
     name.className = "provider-name";
     name.textContent = provider.label;
 
-    const controls = document.createElement("div");
-    controls.className = "provider-controls";
-
-    const up = document.createElement("button");
-    up.type = "button";
-    up.className = "provider-move";
-    up.textContent = "↑";
-    up.title = "優先順位を上げる";
-    up.disabled = index === 0;
-    up.addEventListener("click", () => {
-      [currentProviderOrder[index - 1], currentProviderOrder[index]] =
-        [currentProviderOrder[index], currentProviderOrder[index - 1]];
-      renderProviderList();
-      saveProviderConfig();
+    // Like the lists in System Settings: the order changes by dragging the ≡ handle at the right end
+    // of the row (or, with the handle focused, by the up and down arrow keys).
+    const handle = document.createElement("button");
+    handle.type = "button";
+    handle.className = "provider-handle";
+    handle.dataset.index = String(index);
+    handle.title = "ドラッグして順番を変える";
+    handle.setAttribute("aria-label", `${provider.label}の順番（${index + 2}番目）。上下の矢印キーで動かせます`);
+    handle.innerHTML = '<svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true"><path d="M1 1.5h14M1 6h14M1 10.5h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+    handle.addEventListener("keydown", (event) => {
+      const to = event.key === "ArrowUp" ? index - 1 : event.key === "ArrowDown" ? index + 1 : -1;
+      if (to < 0 || to >= currentProviderOrder.length) return;
+      event.preventDefault();
+      moveProvider(index, to);
+      providerList.querySelector(`.provider-handle[data-index="${to}"]`)?.focus();
     });
+    handle.addEventListener("pointerdown", (event) => startProviderDrag(event, row, index));
 
-    const down = document.createElement("button");
-    down.type = "button";
-    down.className = "provider-move";
-    down.textContent = "↓";
-    down.title = "優先順位を下げる";
-    down.disabled = index === currentProviderOrder.length - 1;
-    down.addEventListener("click", () => {
-      [currentProviderOrder[index + 1], currentProviderOrder[index]] =
-        [currentProviderOrder[index], currentProviderOrder[index + 1]];
-      renderProviderList();
-      saveProviderConfig();
-    });
-
-    controls.append(up, down);
-    row.append(checkbox, rank, name, controls);
+    row.append(checkbox, rank, name, handle);
     providerList.appendChild(row);
   });
 }
@@ -222,6 +260,7 @@ chrome.storage.sync.get(
     autoLyricsOnIdle: true,
     wordGlow: true,
     prefetchNextLyrics: true,
+    outroNextSong: true,
     providerOrder: DEFAULT_PROVIDER_ORDER,
     providerEnabled: currentProviderEnabled,
     uiVersion: 9,
@@ -240,6 +279,7 @@ chrome.storage.sync.get(
     autoLyricsOnIdleToggle.checked = data.autoLyricsOnIdle !== false;
     wordGlowToggle.checked = data.wordGlow !== false;
     prefetchNextLyricsToggle.checked = data.prefetchNextLyrics !== false;
+    if (outroNextSongToggle) outroNextSongToggle.checked = data.outroNextSong !== false;
 
     selectRestoredValue(fontSizeSelect, data.fontSize, 32, 10, 100, value => `${value}px`);
 
@@ -256,16 +296,17 @@ focusFadeToggle.addEventListener("change", () => chrome.storage.sync.set({ focus
 autoLyricsOnIdleToggle.addEventListener("change", () => chrome.storage.sync.set({ autoLyricsOnIdle: autoLyricsOnIdleToggle.checked }));
 wordGlowToggle.addEventListener("change", () => chrome.storage.sync.set({ wordGlow: wordGlowToggle.checked }));
 prefetchNextLyricsToggle.addEventListener("change", () => chrome.storage.sync.set({ prefetchNextLyrics: prefetchNextLyricsToggle.checked }));
+outroNextSongToggle?.addEventListener("change", () => chrome.storage.sync.set({ outroNextSong: outroNextSongToggle.checked }));
 pauseFadeMs?.addEventListener("change", () => chrome.storage.sync.set({ pauseFadeMs: Number(pauseFadeMs.value) }));
 
 const userDataKeys = ["ytmlsTrackTimingOffsetsV174", "ytmlsManualSearchOverridesV190", "ytmlsLyricsEditsV199", "ytmlsPinnedLyricsV200", "ytmlsLocalLyricsV200", "ytmlsManualReadingsV256", "ytmlsTrackDisplayV280", "ytmlsBookmarksV310"];
 chrome.storage.local.get(userDataKeys, data => {
   const summary = document.getElementById("savedDataSummary");
-  if (chrome.runtime.lastError) { summary.textContent = "保存件数を取得できませんでした。"; return; }
+  if (chrome.runtime.lastError) { summary.textContent = "取得できませんでした"; return; }
   const ids = new Set(userDataKeys.flatMap(key => Object.keys(data[key] || {})));
   chrome.storage.local.getBytesInUse(userDataKeys, bytes => {
-    summary.textContent = chrome.runtime.lastError ? `保存済み ${ids.size}曲（使用量取得失敗）`
-      : `保存済み ${ids.size}曲 / ${(bytes / 1024 / 1024).toFixed(2)} MB`;
+    summary.textContent = chrome.runtime.lastError ? `${ids.size}曲`
+      : `${ids.size}曲・${(bytes / 1024 / 1024).toFixed(2)} MB`;
   });
 });
 document.getElementById("extensionVersion").textContent = `v${chrome.runtime.getManifest().version_name || chrome.runtime.getManifest().version}`;

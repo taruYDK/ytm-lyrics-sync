@@ -14,6 +14,9 @@
     manualScrollUntil = performance.now() + STATE.manualScrollReturnMs;
     pendingReturnToCurrent = true;
     if (typeof updateHelpfulUi === "function") updateHelpfulUi();
+    if (typeof restartReturnCountdown === "function" && typeof panelEl !== "undefined") {
+      restartReturnCountdown(panelEl?.querySelector("#ytmls-helpful .ytmls-return-ring"), STATE.manualScrollReturnMs);
+    }
   }
 
   function isManualScrollPaused() {
@@ -243,11 +246,15 @@
       wordsRebuilt = true;
     }
 
+    // The fill runs a little ahead (lookAhead); the next word is taken at that same moment, so a word
+    // does not wait full for 65ms and the next one then start a third filled (a stop and a jump at
+    // each word: with lyrics timed by the character, the line went forward in steps).
+    const lookAhead = 0.065;
     let currentWord = -1;
     for (let wi = 0; wi < line.words.length; wi++) {
       const start = Number(line.words[wi] && line.words[wi].time);
-      if (Number.isFinite(start) && start <= currentTime) currentWord = wi;
-      else if (Number.isFinite(start) && start > currentTime) break;
+      if (Number.isFinite(start) && start <= currentTime + lookAhead) currentWord = wi;
+      else if (Number.isFinite(start) && start > currentTime + lookAhead) break;
     }
 
     const wordChanged = wordsRebuilt || STATE.currentWordIndex !== currentWord;
@@ -277,11 +284,21 @@
       else if (Number.isFinite(line.end) && line.end > start) end = Number(line.end);
       else end = start + 0.65;
     }
+    if (wordChanged) markLongWord(wordEls[currentWord], end - start);
 
-    // 少しだけ先読み + smoothstepで端を丸めて、ぬるぬる見せる（単語の光り方はこれだけ）
-    const lookAhead = 0.065;
+    // 少しだけ先読み + 端を丸めて、ぬるぬる見せる（単語の光り方はこれだけ）。
+    // Only the ends that stand alone are eased: where a word runs straight into the next one (lyrics
+    // timed by the character), the fill keeps going at the same pace across them instead of slowing
+    // down and starting up again at every character.
     const raw = Math.max(0, Math.min(1, (currentTime + lookAhead - start) / Math.max(0.08, end - start)));
-    const progress = raw * raw * (3 - 2 * raw);
+    const previous = currentWord > 0 ? line.words[currentWord - 1] : null;
+    const previousEnd = previous ? (Number.isFinite(Number(previous.end)) && Number(previous.end) > Number(previous.time) ? Number(previous.end) : start) : NaN;
+    const joinedIn = Number.isFinite(previousEnd) && start - previousEnd < 0.05;
+    const joinedOut = Number.isFinite(nextStart) && nextStart - end < 0.05;
+    const progress = joinedIn && joinedOut ? raw
+      : joinedIn ? 1 - (1 - raw) * (1 - raw)
+      : joinedOut ? raw * raw
+      : raw * raw * (3 - 2 * raw);
     const currentEl = wordEls[currentWord];
     const progressValue =       (progress * 100).toFixed(3) + "%";
     if (currentEl.style.getPropertyValue("--ytmls-word-progress") !== progressValue) {
@@ -289,6 +306,64 @@
     }
     const sung = progress >= 0.999;
     if (currentEl.classList.contains("ytmls-word-sung") !== sung) currentEl.classList.toggle("ytmls-word-sung", sung);
+  }
+
+  // A word held for a long time (a sustained note) rises higher and glows brighter while it is
+  // sung, slowly over the time it is held, like Apple Music; it settles with the others when sung.
+  // Only when the word's own end is known or the next word is far enough away.
+  const LONG_WORD_SECONDS = 0.9;
+  function markLongWord(el, seconds) {
+    const long = Number.isFinite(seconds) && seconds >= LONG_WORD_SECONDS;
+    if (el.classList.contains("ytmls-word-long") !== long) el.classList.toggle("ytmls-word-long", long);
+    const hold = long ? Math.min(4, seconds).toFixed(2) + "s" : "";
+    if (el.style.getPropertyValue("--ytmls-word-hold") !== hold) {
+      if (hold) el.style.setProperty("--ytmls-word-hold", hold);
+      else el.style.removeProperty("--ytmls-word-hold");
+    }
+  }
+
+  // After the last sung line has ended (the outro), the lyrics dim slowly; back at once on a seek
+  // into the lyrics or with the next song. An empty last line (an end marker) does not count.
+  function lyricsOutroReached(idx, time) {
+    const lines = STATE.lines;
+    let last = lines.length - 1;
+    while (last >= 0 && !String(lines[last]?.text || "").trim()) last--;
+    if (last < 0 || idx < last) return false;
+    if (idx > last) return true;
+    const line = lines[last];
+    let end = Number(line.end);
+    if (!Number.isFinite(end) || end <= line.time) {
+      const words = Array.isArray(line.words) ? line.words : [];
+      const tail = words[words.length - 1];
+      end = Number(tail?.end);
+      if (!Number.isFinite(end) || end <= line.time) end = Number(line.time) + 5;
+    }
+    return time >= end + 0.4;
+  }
+  function setLyricsOutro(outro) {
+    STATE.lyricsOutro = outro;
+    const value = outro ? "true" : "false";
+    const panel = typeof panelEl !== "undefined" ? panelEl : null;
+    if (panel && panel.dataset.outro !== value) panel.dataset.outro = value;
+    if (typeof showOutroNext === "function") void showOutroNext(outro);
+  }
+
+  // Leaving a line: its last word no longer counts as the one being sung (it kept the current word's
+  // glow and colour, from rules that are not limited to the active line). Jumping back: the lines
+  // between are not sung yet, so their words lose the sung state as well (they showed as sung when
+  // they came round again, until their first word started).
+  function clearWordStates(children, previous, idx) {
+    if (!Number.isInteger(previous) || previous < 0) return;
+    const reset = (lineEl, unsing) => {
+      if (!lineEl) return;
+      for (const word of lineEl.querySelectorAll(".ytmls-word-current, .ytmls-word-long" + (unsing ? ", .ytmls-word-sung" : ""))) {
+        word.classList.remove("ytmls-word-current", "ytmls-word-long");
+        word.style.removeProperty("--ytmls-word-hold");
+        if (unsing) { word.classList.remove("ytmls-word-sung"); word.style.setProperty("--ytmls-word-progress", "0%"); }
+      }
+    };
+    reset(children[previous], previous > idx);
+    for (let i = Math.max(0, idx + 1); i < previous && i < children.length; i++) reset(children[i], true);
   }
 
   function updateHighlight(currentTime, force = false, seekedMedia = null) {
@@ -320,8 +395,10 @@
     const children = listEl.children;
 
     if (changedLine || force) {
+      const previous = STATE.currentIndex;
       STATE.currentIndex = idx;
       STATE.currentWordIndex = -1;
+      if (changedLine && (STATE.syncLevel === "word" || STATE.syncLevel === "syllable")) clearWordStates(children, previous, idx);
 
       for (let i = 0; i < children.length; i++) {
         const isActive = i === idx;
@@ -351,6 +428,8 @@
     if (idx >= 0 && (STATE.syncLevel === "word" || STATE.syncLevel === "syllable")) {
       updateWordHighlight(idx, adjustedTime);
     }
+    const outro = lyricsOutroReached(idx, adjustedTime);
+    if (STATE.lyricsOutro !== outro) setLyricsOutro(outro);
   }
   function trackingDisplayVisible() {
     // Fullscreen lyrics mirror the normal rows, even if the lyrics tab is hidden.

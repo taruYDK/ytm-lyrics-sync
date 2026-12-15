@@ -44,7 +44,7 @@ async function refreshSavedTracks() {
   const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
   setText("savedCount", String(savedTracks.length));
   setText("savedBytes", formatBytes(sizes[0]));
-  setText("storageUsage", `曲のデータ ${formatBytes(sizes[0])} ／ 拡張の保存全体 ${formatBytes(sizes[1])}（歌詞のキャッシュなどを含む）`);
+  setText("storageUsage", `青い部分が曲のデータです。拡張機能が使っている量は全体で ${formatBytes(sizes[1])}（歌詞のキャッシュなどを含む）。`);
   document.getElementById("storageMeter")?.style.setProperty("--fill", `${sizes[1] ? Math.max(2, Math.min(100, sizes[0] / sizes[1] * 100)) : 0}%`);
   renderSavedTracks();
 }
@@ -127,7 +127,7 @@ function renderSavedTracks() {
     const open = document.createElement('a');
     open.className = 'track-open';
     open.href = `https://music.youtube.com/watch?v=${encodeURIComponent(track.id)}`;
-    open.target = '_blank'; open.rel = 'noopener'; open.textContent = '開く ↗';
+    open.target = '_blank'; open.rel = 'noopener'; open.textContent = '開く';
     open.setAttribute('aria-label', `${track.title || track.id}をYouTube Musicで開く`);
     side.appendChild(open);
     row.append(checkbox, main, side);
@@ -141,7 +141,10 @@ function renderSavedTracks() {
   }
   document.getElementById("savedTracks").replaceChildren(fragment);
   document.getElementById("visibleTrackCount").textContent = visible.length > shown.length ? `${shown.length} / ${visible.length}曲を表示` : `${visible.length}曲`;
-  document.getElementById("loadMoreTracks").hidden = visible.length <= displayedLimit;
+  // The last row of the list, saying how many more it brings (up to 50).
+  const more = document.getElementById("loadMoreTracks");
+  more.hidden = visible.length <= displayedLimit;
+  if (!more.hidden) more.textContent = `さらに${Math.min(50, visible.length - displayedLimit)}曲を表示`;
   updateSelectionCount();
 }
 document.getElementById("selectAllTracks").addEventListener("change", event => {

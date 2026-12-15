@@ -21,6 +21,7 @@ const SYNC_KEYS = [
   "autoLyricsOnIdle",
   "wordGlow",
   "prefetchNextLyrics",
+  "outroNextSong",
   "providerOrder",
   "providerEnabled",
   "uiVersion",
@@ -128,9 +129,11 @@ exportButton.addEventListener("click", async () => {
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    const day = new Date().toISOString().slice(0, 10);
+    // A short name with the local date (toISOString gave the UTC date: the day before, in Japan, until 9am).
+    // The content still carries its format name, so any file name restores.
+    const now = new Date(), two = n => String(n).padStart(2, "0");
     link.href = url;
-    link.download = `ytm-lyrics-sync-backup-${day}.json`;
+    link.download = `歌詞シンクロ-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.json`;
     document.body.appendChild(link);
     link.click();
     link.remove();

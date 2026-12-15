@@ -294,9 +294,10 @@
         <input class="ytmls-track-offset-range" type="range" min="-${TRACK_TIMING_OFFSET_LIMIT_MS}" max="${TRACK_TIMING_OFFSET_LIMIT_MS}" step="100" value="0" aria-label="歌詞タイミング補正" />
         <div class="ytmls-track-offset-ends"><span>遅く（−）</span><span>早く（＋）</span></div>
         <div class="ytmls-track-offset-quick">
-          <button type="button" data-delta="-500">−0.5</button><button type="button" data-delta="-100">−0.1</button>
-          <button type="button" data-reset-point="1">リセット</button>
-          <button type="button" data-delta="100">＋0.1</button><button type="button" data-delta="500">＋0.5</button>
+          <button type="button" class="ytmls-track-offset-reset-point" data-reset-point="1">リセット</button>
+          <span class="ytmls-stepper" role="group" aria-label="タイミングを少しずつ動かす">
+            <button type="button" data-delta="-500" aria-label="0.5秒遅く">−0.5</button><button type="button" data-delta="-100" aria-label="0.1秒遅く">−0.1</button><button type="button" data-delta="100" aria-label="0.1秒早く">＋0.1</button><button type="button" data-delta="500" aria-label="0.5秒早く">＋0.5</button>
+          </span>
         </div>`;
       group.querySelector('.ytmls-track-offset-point-label').textContent = formatTrackPosition(point.position, duration);
       group.querySelector('.ytmls-track-offset-value').textContent = formatOffsetMs(point.offsetMs);
@@ -587,7 +588,7 @@
     pop.innerHTML = `
       <div class="ytmls-track-offset-head">
         <div>
-          <div class="ytmls-track-offset-heading">歌詞のタイミング</div>
+          <div class="ytmls-track-offset-heading">タイミング調整</div>
           <div class="ytmls-track-offset-track">現在の曲</div>
         </div>
         <button type="button" class="ytmls-track-offset-close" aria-label="閉じる"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></button>
@@ -595,7 +596,7 @@
       <div class="ytmls-track-offset-help">この曲だけに自動で保存されます。</div>
       <div class="ytmls-track-offset-points"></div>
       <button type="button" class="ytmls-track-offset-add">＋ 今の位置で区切る</button>
-      <div class="ytmls-track-offset-help ytmls-track-offset-intro">曲の途中からずれ方が変わるときは、その場所まで再生してから押すと、そこから別の補正にできます。</div>
+      <div class="ytmls-track-offset-help ytmls-track-offset-intro">途中からずれ方が変わるときは、その場所で押して区切ります。</div>
       <div class="ytmls-track-offset-quick ytmls-track-nudge">
         <button type="button" data-nudge="-100">全体を0.1秒遅く</button>
         <button type="button" data-nudge="100">全体を0.1秒早く</button>
@@ -661,6 +662,7 @@
   }
 
   let lyricsMotionTrack = '';
+  let lyricsStaggerTrack = '';
   // Apple's activity indicator: eight short spokes around a centre, the lit one stepping round
   // (style.css). small: the one beside the status text at the top of the panel.
   function createActivitySpinner(small = false) {
@@ -704,6 +706,12 @@
     listEl.innerHTML = "";
     STATE.currentIndex = -1;
     STATE.currentWordIndex = -1;
+    if (STATE.lyricsOutro && typeof setLyricsOutro === 'function') setLyricsOutro(false);
+    // The first time this song's lines are shown (not when they are drawn again for the same song).
+    if (STATE.lines.length && motionTrack && motionTrack !== lyricsStaggerTrack) {
+      lyricsStaggerTrack = motionTrack;
+      if (typeof staggerLyricsIn === 'function') staggerLyricsIn(listEl);
+    }
 
     if (!STATE.lines.length) {
       if (STATE.isSearching) {
@@ -717,11 +725,13 @@
 
         const main = document.createElement("div");
         main.className = "ytmls-searching-main";
-        main.textContent = "歌詞を探し中…";
+        // Like Apple Music: a short line and a small spinner, without which provider is being asked
+        // (the status at the top left still says what is happening), as in fullscreen.
+        main.textContent = "歌詞を探しています…";
 
         const sub = document.createElement("div");
         sub.className = "ytmls-searching-sub";
-        sub.textContent = STATE.statusText;
+        sub.textContent = "";
 
         textWrap.appendChild(main);
         textWrap.appendChild(sub);
@@ -733,7 +743,7 @@
         empty.id = "ytmls-empty";
         const main = document.createElement("div");
         main.className = "ytmls-empty-main";
-        main.textContent = "カスタム歌詞を表示できませんでした";
+        main.textContent = "この曲の歌詞はありません";
         const sub = document.createElement("div");
         sub.className = "ytmls-empty-sub";
         sub.textContent = STATE.statusText || "追跡できる同期歌詞が見つかりませんでした";
@@ -851,8 +861,6 @@
     if (typeof scheduleTrackingRealignment === "function") scheduleTrackingRealignment();
   }
 
-  function refreshSearchingSubtext() {
-    if (!listEl || !STATE.isSearching) return;
-    const sub = listEl.querySelector(".ytmls-searching-sub");
-    if (sub) sub.textContent = STATE.statusText;
-  }
+  // The centre of the searching view no longer repeats which provider is being asked (the status at
+  // the top left shows it), so there is nothing to refresh there; the providers still call this.
+  function refreshSearchingSubtext() {}

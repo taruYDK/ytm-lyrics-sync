@@ -150,7 +150,8 @@ function buildFullscreenNowPlaying(box) {
 // The next song of the queue (次に再生): the item after the playing one.
 function fullscreenNextSong() {
  const text = (el, selector) => String(el?.querySelector(selector)?.textContent || '').replace(/\s+/g, ' ').trim();
- const items = [...document.querySelectorAll('ytmusic-player-queue-item')];
+ // Not the hidden video version that follows each song (#counterpart-renderer): the same song.
+ const items = [...document.querySelectorAll('ytmusic-player-queue-item')].filter(item => !item.closest('#counterpart-renderer'));
  const title = STATE.lastDisplayedTitle || '';
  const marked = items.filter(item => item.hasAttribute('selected'));
  const current = marked.find(item => title && text(item, '.song-title') === title) || marked[0];

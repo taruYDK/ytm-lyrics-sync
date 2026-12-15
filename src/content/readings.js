@@ -168,7 +168,7 @@
     }
     const button = document.createElement('button');
     button.className = 'ytmls-tool-button';
-    button.id = 'ytmls-reading-edit'; button.type = 'button'; button.textContent = 'ふりがな編集'; button.dataset.icon = 'ruby';
+    button.id = 'ytmls-reading-edit'; button.type = 'button'; button.textContent = 'ふりがなを編集…'; button.dataset.icon = 'ruby';
     button.disabled = !canEditLyricsReadings();
     button.setAttribute('aria-description', button.disabled ? '曲と歌詞の読み込みが完了すると編集できます' : '行ごとのふりがなを編集');
     button.addEventListener('click', () => { const more = lyricsToolsEl.querySelector('#ytmls-more'); if (more) closeMoreMenu(more); openManualReadingEditor(); });
@@ -184,9 +184,9 @@
     lyricsToolsPaneMode = 'readings'; pane.hidden = false;
     const editor = document.createElement('div');
     editor.className = 'ytmls-reading-editor';
-    const heading = document.createElement('div'); heading.className = 'ytmls-tools-heading'; heading.textContent = 'ふりがな編集';
+    const heading = document.createElement('div'); heading.className = 'ytmls-tools-heading'; heading.textContent = 'ふりがなを編集';
     const note = document.createElement('p');
-    note.textContent = '行を選んで、読みを書き直すだけ。空にして保存すると、その行のふりがなを非表示にできます。';
+    note.textContent = '行を選んで、読みを書き直します。空にして保存すると、その行のふりがなを消せます。';
     const form = document.createElement('form'); form.id = 'ytmls-reading-form';
     const select = document.createElement('select'); select.id = 'ytmls-reading-line';
     const lineLabel = document.createElement('label');
@@ -195,8 +195,8 @@
     lines.forEach((line, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = `${index + 1}. ${editableLineText(line)}`; select.appendChild(option); });
     const reading = document.createElement('textarea'); reading.id = 'ytmls-reading-text'; reading.rows = 2; reading.placeholder = 'この行の読みを入力'; reading.maxLength = 1000;
     const label = document.createElement('label'); label.htmlFor = reading.id; label.textContent = 'この行のふりがな';
-    const save = document.createElement('button'); save.type = 'submit'; save.textContent = 'この行を保存'; save.className = 'ytmls-tool-button ytmls-reading-primary';
-    const reset = document.createElement('button'); reset.type = 'button'; reset.textContent = 'この行を自動読みに戻す';
+    const save = document.createElement('button'); save.type = 'submit'; save.textContent = '保存'; save.className = 'ytmls-tool-button ytmls-reading-primary';
+    const reset = document.createElement('button'); reset.type = 'button'; reset.textContent = '自動の読みに戻す';
     const preview = document.createElement('div'); preview.className = 'ytmls-reading-preview';
     preview.setAttribute('aria-label', '保存後のふりがなプレビュー');
     const previewLabel = document.createElement('div'); previewLabel.className = 'ytmls-reading-field-label'; previewLabel.textContent = 'プレビュー';
@@ -204,7 +204,7 @@
     const status = document.createElement('div'); status.setAttribute('role', 'status'); status.textContent = '読み込み中…';
     const close = document.createElement('button'); close.type = 'button'; close.textContent = '閉じる'; close.dataset.paneClose = 'true'; close.addEventListener('click', closeLyricsToolsPane);
     reset.className = close.className = 'ytmls-tool-button';
-    const actions = document.createElement('div'); actions.className = 'ytmls-reading-actions'; actions.append(save, reset, close);
+    const actions = document.createElement('div'); actions.className = 'ytmls-reading-actions'; save.classList.add('ytmls-actions-end'); actions.append(reset, close, save);
     const lineField = document.createElement('div');
     lineField.className = 'ytmls-reading-field';
     lineField.append(lineLabel, select);

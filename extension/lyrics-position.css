@@ -41,8 +41,8 @@
 @media (min-width:1101px) { #ytmls-panel > #ytmls-tools { padding-left:12px; } }
 
 /* ---------- (was empty-title-size.css) ---------- */
-/* Only the no-lyrics headline follows the selected lyric text size. */
-#ytmls-empty > .ytmls-empty-main {font-size:inherit;}
+/* The no-lyrics line keeps its own quiet size (style.css): it followed the lyric text size before,
+   which made it a large bold headline that wrapped. */
 
 /* ---------- (was external-close.css) ---------- */
 /* The external lyrics view is mounted on body, outside the player page.

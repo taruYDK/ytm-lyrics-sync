@@ -21,9 +21,9 @@ async function ytmlsCheckForUpdate() {
     const data = await res.json();
     next = {version: String(data.tag_name || data.name || ''), url: /^https:\/\/github\.com\//.test(String(data.html_url || '')) ? String(data.html_url) : YTMLS_UPDATE_RELEASES, checkedAt: Date.now()};
   } catch (_) {
-    // Keep the last answer (if any); only note when it was tried.
-    next = {...(latest || {}), checkedAt: Date.now()};
-    if (!next.version) next.error = true;
+    // Keep the last answer (if any) and mark the failure: the settings page then says it could not
+    // check (not 最新です with the time of the failure), and it is tried again after an hour.
+    next = {...(latest || {}), checkedAt: Date.now(), error: true};
   } finally { clearTimeout(timer); }
   await chrome.storage.local.set({ytmlsUpdateLatest: next});
   return next;

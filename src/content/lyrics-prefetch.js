@@ -71,12 +71,18 @@ function nextQueueSong(ids, currentId = getAuthoritativeVideoId()) {
  let at = currentId ? ids.findIndex(item => item?.videoId === currentId) : items.findIndex(el => el.hasAttribute('selected'));
  if (at < 0) return null;
  for (let i = at + 1; i < items.length; i++) {
+  // The video version of a song sits right after it in the queue, hidden (#counterpart-renderer,
+  // like apple-shell.js's 次の曲をのぞく): the same song, not the next one.
+  if (items[i].closest?.('#counterpart-renderer')) continue;
   const videoId = String(ids[i]?.videoId || '');
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId) || videoId === currentId) continue;
   const title = text(items[i], '.song-title');
   const artist = text(items[i], '.byline').split(/[•·]/)[0].trim();
   if (!title) continue;
-  return {videoId, title, artist, duration: prefetchDuration(text(items[i], '.duration'))};
+  // The picture from the item's own data (the queue loads its pictures only when on screen).
+  const img = items[i].querySelector('img');
+  const art = String(ids[i]?.thumb || img?.currentSrc || img?.src || '');
+  return {videoId, title, artist, duration: prefetchDuration(text(items[i], '.duration')), art};
  }
  return null;
 }
@@ -146,6 +152,8 @@ async function maybePrefetchNextLyrics() {
  const searchHolds = STATE.isSearching && !(STATE.hasLyricsResult && playing >= PREFETCH_START_WHILE_SEARCHING_MS);
  prefetchState.waiting = prefetchState.running ? '' : playing < PREFETCH_START_AFTER_MS ? 'song-just-started' : searchHolds ? (STATE.hasLyricsResult ? 'current-search-still-running' : 'current-lyrics-not-found-yet') : '';
  if (prefetchState.running || playing < PREFETCH_START_AFTER_MS || searchHolds) return;
+ // Repeating this one song: the next song in the queue does not come, so it is not looked up.
+ if (typeof outroRepeatsOne === 'function' && outroRepeatsOne()) { prefetchState.waiting = 'repeat-one'; return; }
  if (prefetchState.forKey === trackKey && (prefetchState.tries >= PREFETCH_MAX_TRIES || now - prefetchState.lastTryAt < PREFETCH_RETRY_MS)) return;
  if (prefetchState.forKey !== trackKey) { prefetchState.forKey = trackKey; prefetchState.tries = 0; }
  prefetchState.tries += 1;

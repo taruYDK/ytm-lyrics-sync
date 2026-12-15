@@ -5,8 +5,13 @@
   function schedule() {
     if (!scheduled) { scheduled = true; requestAnimationFrame(update); }
   }
+  // The source's text (and spinner) is drawn again by the overlay, so only that is made see-through:
+  // the 歌詞を追加 / 別の条件で探す buttons below it stay visible and clickable (the whole source was
+  // see-through before, so they could be pressed without being seen).
+  const textParts = el => [...el.children].filter(child => child.id !== 'ytmls-empty-actions');
+  const showText = el => { for (const child of textParts(el)) child.style.removeProperty('opacity'); };
   function clear() {
-    if (source) source.style.removeProperty('opacity');
+    if (source) showText(source);
     if (statusSource) statusSource.style.removeProperty('opacity');
     if (statusOverlay) statusOverlay.remove();
     statusSource = null; statusOverlay = null;
@@ -36,22 +41,25 @@
     const layout = appLayout;
     const pageOpen = !layout || layout.hasAttribute('player-page-open') || layout.hasAttribute('player-fullscreened');
     const visible = pageOpen && box.width > 0 && box.height > 0 && tabBox.width > 0 && getComputedStyle(source).visibility !== 'hidden' && getComputedStyle(tabs).visibility !== 'hidden';
-    if (!visible) { overlay.style.display = 'none'; source.style.removeProperty('opacity'); if(statusOverlay) statusOverlay.style.display='none'; if(statusSource) statusSource.style.removeProperty('opacity'); return; }
+    if (!visible) { overlay.style.display = 'none'; showText(source); if(statusOverlay) statusOverlay.style.display='none'; if(statusSource) statusSource.style.removeProperty('opacity'); return; }
     const sourceStyle = getComputedStyle(source);
     const searching = source.id === 'ytmls-searching';
     const main = source.querySelector(searching ? '.ytmls-searching-main' : '.ytmls-empty-main');
     const sub = source.querySelector(searching ? '.ytmls-searching-sub' : '.ytmls-empty-sub');
-    if (!main || !sub) { overlay.style.display = 'none'; source.style.removeProperty('opacity'); return; }
+    if (!main || !sub) { overlay.style.display = 'none'; showText(source); return; }
     const key = main.textContent + '\n' + sub.textContent;
     if (overlay.dataset.text !== key) {
-      overlay.replaceChildren(...Array.from(source.children, child => child.cloneNode(true)));
+      overlay.replaceChildren(...textParts(source).map(child => { const copy = child.cloneNode(true); copy.style.removeProperty('opacity'); return copy; }));
       overlay.dataset.text = key;
     }
+    // With the buttons showing below the text, the text sits higher in the box by their height.
+    const actions = source.querySelector('#ytmls-empty-actions');
+    const below = actions && !actions.hidden && actions.offsetHeight ? actions.offsetHeight + (parseFloat(sourceStyle.rowGap) || parseFloat(sourceStyle.gap) || 0) : 0;
     const mainStyle = getComputedStyle(main), subStyle = getComputedStyle(sub);
-    Object.assign(overlay.style, {position:'fixed', boxSizing:'border-box', left:tabBox.left+'px', top:box.top+'px', width:tabBox.width+'px', height:box.height+'px', display:'flex', flexDirection:searching ? 'row' : 'column', alignItems:'center', justifyContent:'center', gap:sourceStyle.gap, padding:'32px', textAlign:searching ? 'left' : 'center', color:sourceStyle.color, pointerEvents:'none', zIndex:'99', fontFamily:sourceStyle.fontFamily, letterSpacing:sourceStyle.letterSpacing});
+    Object.assign(overlay.style, {position:'fixed', boxSizing:'border-box', left:tabBox.left+'px', top:box.top+'px', width:tabBox.width+'px', height:box.height+'px', display:'flex', flexDirection:searching ? 'row' : 'column', alignItems:'center', justifyContent:'center', gap:sourceStyle.gap, padding:`32px 32px ${32 + below}px`, textAlign:searching ? 'left' : 'center', color:sourceStyle.color, pointerEvents:'none', zIndex:'99', fontFamily:sourceStyle.fontFamily, letterSpacing:sourceStyle.letterSpacing});
     Object.assign(overlay.querySelector(searching ? '.ytmls-searching-main' : '.ytmls-empty-main').style, {fontSize:mainStyle.fontSize,fontWeight:mainStyle.fontWeight,lineHeight:mainStyle.lineHeight,color:mainStyle.color,maxWidth:'100%',overflowWrap:'anywhere'});
     Object.assign(overlay.querySelector(searching ? '.ytmls-searching-sub' : '.ytmls-empty-sub').style, {fontSize:subStyle.fontSize,fontWeight:subStyle.fontWeight,lineHeight:subStyle.lineHeight,color:subStyle.color,maxWidth:'100%',overflowWrap:'anywhere'});
-    source.style.opacity = '0';
+    for (const child of textParts(source)) child.style.opacity = '0';
     const status = document.querySelector('#ytmls-panel #ytmls-helpful .ytmls-fetch-status');
     if (status !== statusSource) {
       if (statusSource) statusSource.style.removeProperty('opacity');

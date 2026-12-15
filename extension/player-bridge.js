@@ -357,11 +357,25 @@
 
   // The fades step on animation frames, which stop in a hidden tab: hidden mid-fade, finish it at once
   // (a fade-out pauses and puts the volume back, a fade-in goes straight to the volume).
+  // A fade-out pauses first and puts the volume back after (the other way round, the sound came back
+  // at full volume for a moment before the pause took).
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden || !fade) return;
-    const {kind} = fade;
-    stopFade(true);
-    if (kind === 'out') { try { document.getElementById('movie_player')?.pauseVideo?.(); } catch (_) {} }
+    const {kind, media, normal} = fade;
+    if (kind !== 'out') { stopFade(true); return; }
+    stopFade(false);
+    try { document.getElementById('movie_player')?.pauseVideo?.(); } catch (_) {}
+    // Once only, by the pause or after 400ms, whichever comes first (a listener left waiting would set
+    // the old volume again at some later pause).
+    let done = false;
+    const putBack = () => {
+      if (done) return;
+      done = true;
+      media?.removeEventListener('pause', putBack);
+      try { if (media && media.volume !== normal) media.volume = normal; } catch (_) {}
+    };
+    if (!media || media.paused) putBack();
+    else { media.addEventListener('pause', putBack, {once: true}); setTimeout(putBack, 400); }
   });
 
   // About 30 times a second while playing (the lyrics follow each word); 4 times a second while paused.

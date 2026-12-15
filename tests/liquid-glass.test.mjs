@@ -61,7 +61,7 @@ test('Liquid Glass styles load last and fall back to solid surfaces', () => {
 });
 
 test('settings and backup pages use the shared glass and keep switches readable', () => {
-  for (const [page, before] of [['popup.html', 'popup-apple.css'], ['backup.html', 'backup-apple.css']]) {
+  for (const [page, before] of [['popup.html', 'popup-apple.css']]) {
     const html = read(page);
     assert.ok(html.indexOf('pages-glass.css') > html.indexOf(before), `${page} loads the glass after ${before}`);
   }
@@ -92,7 +92,7 @@ test('the その他 button is a header pill, not a chip inside the menu (same gl
   assert.equal(css.split(chip).length - 1, css.split(chip + ':not(summary)').length - 1);
   assert.equal(css.split(chip + ':not(summary)').length - 1, 2);
   // Its press is a spring now (button-springs.js); the pane buttons it covers leave the その他 summary out too.
-  assert.ok(read('button-springs.js').includes('.ytmls-tools-close, .ytmls-tool-button:not(summary), .ytmls-track-offset-quick button'));
+  assert.ok(read('button-springs.js').includes('.ytmls-tools-primary, .ytmls-tools-secondary, .ytmls-tools-close, .ytmls-tool-button:not(summary), .ytmls-track-offset-quick > button'));
 });
 
 test('その他 menu: rim on the menu, a scrolling body inside, regular rows with line icons', () => {
@@ -163,8 +163,9 @@ test('switches look and move like Apple\'s: white knob, green when on, stretch w
   assert.match(glass, /input:checked \+ \.slider, \.switch\.small input:checked \+ \.slider \{ background: #34c759 !important;/);
   assert.match(html, /<script src="switch-drag\.js"><\/script>/);
   assert.match(drag, /input\.dispatchEvent\(new Event\('change', \{bubbles: true\}\)\);/);
-  assert.match(read('liquid-glass.css'), /#ytmls-more \[aria-checked="true"\] > \.ytmls-menu-switch \{ background: #34c759; \}/);
-  assert.match(read('../src/content/practice.js'), /row\.setAttribute\('role','switch'\);/);
+  // The "…" menu's on/off items are ✓ items (like Apple's menus), not switches.
+  assert.match(read('liquid-glass.css'), /#ytmls-more \[aria-checked="true"\] > \.ytmls-menu-check \{ opacity: 1; transform: none; \}/);
+  assert.match(read('../src/content/practice.js'), /row\.setAttribute\('role','checkbox'\);/);
 });
 
 function dragSwitch(checked = false) {

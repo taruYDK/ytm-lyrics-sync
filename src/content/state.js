@@ -17,6 +17,7 @@ function ytmPart(selector) {
     trackingPosition: 30,
     manualScrollReturnMs: 3500,
     wordGlow: true, // 歌っている単語を光らせる
+    outroNextSong: true, // 曲の終わりに次の曲を表示
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
     focusFade: true,
@@ -26,6 +27,7 @@ function ytmPart(selector) {
     hasSync: false,
     pendingInitialHighlight: false,
     currentIndex: -1,
+    lyricsOutro: false,
     currentWordIndex: -1,
     lastTrackKey: null,
     hasLyricsResult: false,

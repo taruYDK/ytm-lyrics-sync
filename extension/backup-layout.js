@@ -1,5 +1,5 @@
-// The backup page's sidebar (backup-macos.css): the version under the app's name, and the two links
-// jump to their part of the page and show which part is in view.
+// The backup page: the version under the title. (The section links below are for a page with a
+// sidebar; the plain page has none, so they find nothing and do nothing.)
 (() => {
   'use strict';
   const version = document.getElementById('backupVersion');
