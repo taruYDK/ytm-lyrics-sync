@@ -637,3 +637,7 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
   5. 歌詞編集の「元の歌詞に戻す」が失敗したとき、メッセージがエラーの見た目になっていなかった。
   （このほか、同じ日に全画面を開いてすぐ閉じたときのジャケットの二重表示も直している。上の記録を参照）
   確認用ページで、メニューのスイッチが押した直後から戻らないこと・エラーが出ないことを確認。テストは `tests/new-motions.test.mjs` の review の 4 件。
+- **2026-12-15 の CSS の 1 行ずつの確認**（extension の CSS 21 ファイルすべて。css-tree での文法チェックも）で直したこと：
+  1. **書き方の誤りで無視されていた文字の指定が 4 か所**：`font: 600 13px/1.4 inherit` のように、`font` のまとめ書きで書体に `inherit` を使うと、ブラウザはその行を丸ごと捨てる（太さ・大きさ・行の高さも効かない）。→ 一つずつの指定（`font-family: inherit; font-size: …; font-weight: …; line-height: …`）に直した。場所：backup-apple.css の `button`、liquid-glass.css の歌詞候補の「ファイルを選択」ボタン、pages-glass.css の設定画面の切り替えボタン（`.segmented > button`、選ばれていない側が 13.33px の太字になっていた → 意図どおり 12.5px・普通の太さ）、popup-macos.css の設定の検索欄（13.33px → 13px）。確認用ページで設定画面・バックアップ画面の前後を測り、ボタンの高さがほぼ変わらない（バックアップの切り替えが 27→26px）ことを確認。
+  2. music-glass.css の動く霞（`.music-glass-aurora`）の `will-change: transform` を外した：動きはもう止めてある（`animation: none !important`）のに、画面の 1.5 倍の大きさの層を 2 枚、ずっと別に確保していた。
+  バグではないが使われていないもの（害はないので残した）：style.css の候補バッジ `data-level="top"/"mid"`（実際は high/medium/low）、`#ytmls-more[open] > summary::after` の「⌃」（後のルールで消える）、apple-shell.css の `.ytmls-am-shuffle.is-recent`（付けるコードがない）。liquid-glass.css の `#ytmls-track-offset-popover [hidden]` などの同じルールの重複。「アニメーション」オフでも、歌詞候補・…メニューを開くときの 0.12 秒のフェード（theme.css の `ytmls-enter`）は前から残っている（動きを減らす設定では止まる）。

@@ -52,7 +52,7 @@ h1, h2, p { margin:0; }
 .tile-icon[data-icon="import"] { background:linear-gradient(160deg, #5ee38a, #28c76f); --icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3v12m-4.5-4.5L12 15l4.5-4.5'/><path d='M5 12v6.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V12'/></svg>"); }
 
 /* ---------- Buttons ---------- */
-button { min-width:0; padding:7px 18px; border:0; border-radius:999px; background:var(--control); color:var(--text); font:600 13px/1.4 inherit; font-family:inherit; cursor:pointer; }
+button { min-width:0; padding:7px 18px; border:0; border-radius:999px; background:var(--control); color:var(--text); font-family:inherit; font-size:13px; font-weight:600; line-height:1.4; cursor:pointer; }
 button.primary { background:var(--accent); color:#fff; }
 button.danger { background:var(--danger); color:#fff; }
 button:disabled { opacity:.45; cursor:default; }
