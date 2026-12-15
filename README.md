@@ -6,7 +6,7 @@
 
 **YouTube Musicに、追いかけやすい歌詞と読み仮名を。**
 
-![Version 3.8.2](https://img.shields.io/badge/version-3.8.2-f59e0b?style=flat-square)
+![Version 3.8.3](https://img.shields.io/badge/version-3.8.3-f59e0b?style=flat-square)
 ![Edge / Chrome](https://img.shields.io/badge/browser-Edge%20%2F%20Chrome-3b82f6?style=flat-square)
 ![Manifest V3](https://img.shields.io/badge/extension-Manifest%20V3-8b5cf6?style=flat-square)
 [![MIT License](https://img.shields.io/badge/license-MIT-f59e0b?style=flat-square)](LICENSE)
@@ -17,7 +17,7 @@
 
 YouTube Musicで、再生に合わせて流れる同期歌詞と、漢字のふりがな・英語のカタカナ読みを表示するブラウザー拡張機能です。画面をMac版ミュージックのような見た目にすることもできます。
 
-> **最新版 v3.8.2** — 外国語の歌詞の下に日本語訳を出す「和訳」が戻り、上のバーに Apple 風の動きを足しました。歌詞がない曲でも全画面を開けます。→ [更新内容](docs/releases/v3.8.2.md) · [これまでの変更履歴](CHANGELOG.md)
+> **最新版 v3.8.3** — 設定画面・バックアップ画面・歌詞の「…」メニューを Apple のアプリのような見た目に。曲の終わりに次の曲が出て、1 文字ずつ光る歌詞もなめらかに流れます。→ [更新内容](docs/releases/v3.8.3.md) · [これまでの変更履歴](CHANGELOG.md)
 
 ## できること
 
