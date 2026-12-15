@@ -22,7 +22,8 @@ test('CSS: no font shorthand with inherit as the family (the whole declaration w
 
 test('package: the files copied next to the extension exist, and the versions agree', () => {
   const pack = read('scripts/package.cjs');
-  for (const match of pack.matchAll(/path\.join\(root, '([^']+)'\)/g)) assert.ok(fs.existsSync(new URL(match[1], root)), match[1]);
+  // dist is where the package is written (made by npm run package, not in the repository).
+  for (const match of pack.matchAll(/path\.join\(root, '([^']+)'\)/g)) if (match[1] !== 'dist') assert.ok(fs.existsSync(new URL(match[1], root)), match[1]);
   const version = JSON.parse(read('extension/manifest.json')).version;
   assert.equal(JSON.parse(read('package.json')).version, version);
   assert.match(read('README.md'), new RegExp(`badge/version-${version.replaceAll('.', '\\.')}-`), 'the README badge');
