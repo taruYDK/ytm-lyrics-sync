@@ -204,14 +204,8 @@ ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls
 }
 :root[data-ytmls-theme="light"] #ytmls-tools .ytmls-count { background: rgb(0 0 0 / .08); box-shadow: none; }
 #ytmls-tools > .ytmls-tool-button:disabled .ytmls-count { opacity: .7; }
-/* No lyrics found for this song: the badge takes a soft, see-through coral tint, like the glass around
-   it (a solid red stood out too much). Searching stays grey. */
-#ytmls-tools > .ytmls-tool-button[data-state="none"] .ytmls-count {
-  background: rgb(255 100 90 / .42); color: rgb(255 228 224); box-shadow: inset 0 0 0 1px rgb(255 150 140 / .55); opacity: 1;
-}
-:root[data-ytmls-theme="light"] #ytmls-tools > .ytmls-tool-button[data-state="none"] .ytmls-count {
-  background: rgb(215 55 45 / .12); color: #c4271d; box-shadow: inset 0 0 0 1px rgb(215 55 45 / .3);
-}
+/* No lyrics found for this song: the badge stays grey like any other count (a red 0 read as an
+   error). */
 
 /* Hover lifts the pill's light. The swell and the press are springs on `scale` (button-springs.js). */
 :is(#ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return)):not(:disabled):is(:hover, :focus-visible) {

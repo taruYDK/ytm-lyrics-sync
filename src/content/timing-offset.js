@@ -725,11 +725,13 @@
 
         const main = document.createElement("div");
         main.className = "ytmls-searching-main";
-        main.textContent = "歌詞を探し中…";
+        // Like Apple Music: a short line and a small spinner, without which provider is being asked
+        // (the status at the top left still says what is happening), as in fullscreen.
+        main.textContent = "歌詞を探しています…";
 
         const sub = document.createElement("div");
         sub.className = "ytmls-searching-sub";
-        sub.textContent = STATE.statusText;
+        sub.textContent = "";
 
         textWrap.appendChild(main);
         textWrap.appendChild(sub);
@@ -741,7 +743,7 @@
         empty.id = "ytmls-empty";
         const main = document.createElement("div");
         main.className = "ytmls-empty-main";
-        main.textContent = "カスタム歌詞を表示できませんでした";
+        main.textContent = "この曲の歌詞はありません";
         const sub = document.createElement("div");
         sub.className = "ytmls-empty-sub";
         sub.textContent = STATE.statusText || "追跡できる同期歌詞が見つかりませんでした";
@@ -859,8 +861,6 @@
     if (typeof scheduleTrackingRealignment === "function") scheduleTrackingRealignment();
   }
 
-  function refreshSearchingSubtext() {
-    if (!listEl || !STATE.isSearching) return;
-    const sub = listEl.querySelector(".ytmls-searching-sub");
-    if (sub) sub.textContent = STATE.statusText;
-  }
+  // The centre of the searching view no longer repeats which provider is being asked (the status at
+  // the top left shows it), so there is nothing to refresh there; the providers still call this.
+  function refreshSearchingSubtext() {}

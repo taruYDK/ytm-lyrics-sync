@@ -108,3 +108,20 @@ test('Last Apple touches: quiet settings ×, plain backup reminder, small reset 
   assert.match(mac, /#backupReminder::before \{/);
   assert.match(read('extension/settings-search.js'), /\.reset-row, \.help-details/);
 });
+
+test('No-lyrics view: buttons stay visible, quiet wording; update notice and settings notes', () => {
+  const ew = read('extension/empty-width.js');
+  assert.match(ew, /const textParts = el => \[\.\.\.el\.children\]\.filter\(child => child\.id !== 'ytmls-empty-actions'\);/);
+  assert.doesNotMatch(ew, /source\.style\.opacity = '0'/);
+  assert.match(ew, /copy\.style\.removeProperty\('opacity'\)/);
+  const t = read('src/content/timing-offset.js');
+  assert.match(t, /main\.textContent = "歌詞を探しています…";/);
+  assert.match(t, /main\.textContent = "この曲の歌詞はありません";/);
+  assert.match(t, /function refreshSearchingSubtext\(\) \{\}/);
+  assert.doesNotMatch(read('extension/lyrics-position.css'), /\.ytmls-empty-main \{font-size:inherit;\}/);
+  assert.match(read('extension/style.css'), /background: rgb\(255 255 255 \/ \.1\); box-shadow: inset 0 0 0 \.5px rgb\(255 255 255 \/ \.18\);/);
+  const html = read('extension/popup.html');
+  assert.doesNotMatch(html, /style="margin-bottom:9px;"/);
+  assert.equal((html.match(/class="hint group-note"/g) || []).length, 2);
+  assert.match(html, /<div class="settings-group prefetch-group">/);
+});
