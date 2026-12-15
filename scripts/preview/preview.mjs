@@ -187,18 +187,27 @@ async function shot(tab, name, clip) {
   await tab.screenshot({path: file, clip}); shots.push(file);
 }
 
+// Opens or closes the lyrics "…" menu, clicking only when it is not already in that state (a
+// click on an open menu closes it, so blind toggling left later scenes with the menu shut).
+async function menu(tab, open) {
+  // A closing menu keeps `open` until its fold has finished: wait for that first.
+  await tab.waitForFunction(() => !document.querySelector('#ytmls-more')?.dataset.closing, null, {timeout: 3000}).catch(() => {});
+  if (await tab.evaluate(() => Boolean(document.querySelector('#ytmls-more')?.open)) !== open) await tab.click('#ytmls-more summary').catch(() => {});
+  await tab.waitForFunction(want => Boolean(document.querySelector('#ytmls-more')?.open) === want && !document.querySelector('#ytmls-more')?.dataset.closing, open, {timeout: 3000}).catch(() => {});
+  await tab.waitForTimeout(open ? 500 : 200);
+}
+
 const tab = await open();
 if (process.env.PREVIEW_SCRIPT) await (await import(path.resolve(process.env.PREVIEW_SCRIPT))).run(tab, (...a) => console.log(...a.map(x => typeof x === 'string' ? x : JSON.stringify(x))));
 if (process.env.PREVIEW_EVAL) console.log(JSON.stringify(await tab.evaluate(process.env.PREVIEW_EVAL), null, 1));
 if (want('panel')) await shot(tab, 'panel');
 if (want('menu')) {
-  await tab.click('#ytmls-more summary').catch(() => {});
-  await tab.waitForTimeout(400); await shot(tab, 'menu');
-  await tab.keyboard.press('Escape'); await tab.click('#ytmls-more summary').catch(() => {});
+  await menu(tab, true); await shot(tab, 'menu');
+  await menu(tab, false);
 }
 if (want('drag')) {
   // Hold Medium, slide to Large, release: the bead follows and the size changes.
-  await tab.click('#ytmls-more summary'); await tab.waitForTimeout(800);
+  await menu(tab, true);
   const box = async label => (await tab.locator('.ytmls-size-presets button', {hasText: label}).boundingBox());
   const mid = await box('中'), big = await box('大');
   const y = mid.y + mid.height / 2;
@@ -211,11 +220,11 @@ if (want('drag')) {
   await tab.mouse.up(); await tab.waitForTimeout(700);
   await shot(tab, 'drag-released', {x: mid.x - 140, y: mid.y - 30, width: 340, height: 90});
   console.log('pressed after drag:', await tab.evaluate(() => document.querySelector('.ytmls-size-presets button[aria-pressed="true"]')?.textContent));
-  await tab.click('#ytmls-more summary');
+  await menu(tab, false);
 }
 if (want('wall')) {
   // Quick slide (no hold) from Medium past the right end: rubber band and squash, then the bounce back.
-  await tab.click('#ytmls-more summary'); await tab.waitForTimeout(800);
+  await menu(tab, true);
   const mid = await tab.locator('.ytmls-size-presets button', {hasText: '中'}).boundingBox();
   const y = mid.y + mid.height / 2, x0 = mid.x + mid.width / 2;
   const clip = {x: mid.x - 140, y: mid.y - 30, width: 380, height: 90};
@@ -225,11 +234,11 @@ if (want('wall')) {
   await tab.mouse.up();
   for (const t of [60, 140, 600]) { await tab.waitForTimeout(t); await shot(tab, `wall-release-${t}`, clip); }
   console.log('pressed after wall:', await tab.evaluate(() => document.querySelector('.ytmls-size-presets button[aria-pressed="true"]')?.textContent));
-  await tab.click('#ytmls-more summary');
+  await menu(tab, false);
 }
 if (want('tap')) {
   // A light tap (quick press, no movement) selects a size and slides the bead there.
-  await tab.click('#ytmls-more summary'); await tab.waitForTimeout(800);
+  await menu(tab, true);
   const small = await tab.locator('.ytmls-size-presets button', {hasText: '小'}).boundingBox();
   await tab.mouse.click(small.x + small.width / 2, small.y + small.height / 2, {delay: 40});
   await tab.waitForTimeout(800);
@@ -237,7 +246,7 @@ if (want('tap')) {
     pressed: document.querySelector('.ytmls-size-presets button[aria-pressed="true"]')?.textContent,
     bead: document.querySelector('.ytmls-seg-thumb')?.style.transform,
     target: document.querySelector('.ytmls-size-presets button[aria-pressed="true"]')?.offsetLeft}))));
-  await tab.click('#ytmls-more summary');
+  await menu(tab, false);
 }
 if (want('morph')) {
   // Frames of the menu growing out of "その他", the timing popover out of its button, and shrinking back.
@@ -275,7 +284,7 @@ if (want('morph')) {
   await tab.keyboard.press('Escape'); await tab.waitForTimeout(400);
   await tab.waitForTimeout(300);
   const whole = {x: 0, y: 0, width: 1440, height: 900};
-  await tab.click('#ytmls-more summary'); await tab.waitForTimeout(600);
+  await menu(tab, true);
   await frames('morph-full-open', whole, () => tab.evaluate(() => [...document.querySelectorAll('#ytmls-practice-controls button')].find(b => b.textContent.includes('全画面'))?.click()));
   await tab.waitForTimeout(600);
   await frames('morph-full-close', whole, () => tab.evaluate(() => document.querySelector('.ytmls-full-close')?.click()));
@@ -288,14 +297,8 @@ if (want('candidates')) {
 if (want('readings')) {
   await tab.evaluate(() => document.getElementById('ytmls-reading-edit')?.click());
   await tab.waitForTimeout(500); await shot(tab, 'readings');
+  await tab.evaluate(() => document.querySelector('#ytmls-tools-pane > .ytmls-pane-x')?.click());
   await tab.waitForTimeout(300);
-  await frames('morph-pane-close', {x: 840, y: 120, width: 560, height: 360}, () => tab.evaluate(() => [...document.querySelectorAll('#ytmls-tools-pane button')].find(b => b.textContent.trim() === '閉じる')?.click()));
-  await tab.waitForTimeout(300);
-  const whole = {x: 0, y: 0, width: 1440, height: 900};
-  await tab.click('#ytmls-more summary'); await tab.waitForTimeout(600);
-  await frames('morph-full-open', whole, () => tab.evaluate(() => [...document.querySelectorAll('#ytmls-practice-controls button')].find(b => b.textContent.includes('全画面'))?.click()));
-  await tab.waitForTimeout(600);
-  await frames('morph-full-close', whole, () => tab.evaluate(() => document.querySelector('.ytmls-full-close')?.click()));
 }
 if (want('timing')) {
   await tab.evaluate(() => document.querySelector('#ytmls-track-offset-button')?.click());

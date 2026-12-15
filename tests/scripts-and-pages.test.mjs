@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+
+const root = new URL('../', import.meta.url);
+const read = name => fs.readFileSync(new URL(name, root), 'utf8');
+
+// `font: 600 13px/1.4 inherit` is not valid CSS (a font shorthand cannot take `inherit` as its family):
+// the browser drops the whole declaration, so the size, weight and line height did not apply.
+test('CSS: no font shorthand with inherit as the family (the whole declaration would be dropped)', () => {
+  const sheets = fs.readdirSync(new URL('extension/', root)).filter(name => /\.(css|html)$/.test(name));
+  for (const name of sheets) {
+    const text = read('extension/' + name).replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const match of text.matchAll(/(?:^|[;{\s])font\s*:\s*([^;}]*)/g)) {
+      const value = match[1].replace(/!important/, '').trim();
+      assert.ok(!/\s(inherit|initial|unset)$/.test(value), `${name}: font: ${value}`);
+    }
+  }
+});
+
+test('package: the files copied next to the extension exist, and the versions agree', () => {
+  const pack = read('scripts/package.cjs');
+  for (const match of pack.matchAll(/path\.join\(root, '([^']+)'\)/g)) assert.ok(fs.existsSync(new URL(match[1], root)), match[1]);
+  const version = JSON.parse(read('extension/manifest.json')).version;
+  assert.equal(JSON.parse(read('package.json')).version, version);
+  assert.match(read('README.md'), new RegExp(`badge/version-${version.replaceAll('.', '\\.')}-`), 'the README badge');
+});
+
+test('settings page: the provider count in the text matches the providers in the list', () => {
+  const providers = (read('extension/popup.js').match(/const PROVIDERS = \[([\s\S]*?)\];/)[1].match(/key:/g) || []).length;
+  const words = ['', '1つ', '2つ', '3つ', '4つ', '5つ', '6つ', '7つ', '8つ', '9つ'];
+  assert.match(read('extension/popup.html'), new RegExp(`その下の${words[providers]}の取得元`));
+});
+
+test('preview tool: the script parses, and every scene only uses helpers it can reach', () => {
+  const file = fileURLToPath(new URL('scripts/preview/preview.mjs', root));
+  const result = spawnSync(process.execPath, ['--check', file], {encoding: 'utf8'});
+  assert.equal(result.status, 0, result.stderr);
+  const src = read('scripts/preview/preview.mjs');
+  // `frames` is defined inside the morph scene; no other scene may call it.
+  const morph = src.indexOf("if (want('morph'))"), after = src.indexOf("if (want('candidates'))");
+  assert.ok(morph > 0 && after > morph);
+  assert.doesNotMatch(src.slice(after), /\bframes\(/, 'a scene after morph calls frames() (ReferenceError)');
+});
