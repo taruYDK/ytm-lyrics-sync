@@ -971,7 +971,7 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
 
 /* ---------- Apple-style controls in the lyrics panes ----------
    The round × is the quiet one from Apple's sheets: a filled grey circle with a small grey ×, no rim.
-   The main button (この行を保存) is one flat accent colour, without the gloss and glow. In 歌詞のタイミング
+   The main button (保存, 検索) is one flat accent colour, without the gloss and glow. In タイミング調整
    the four step buttons are one joined stepper (like UIStepper), with リセット as a tinted text button
    beside it, and 今の位置で区切る is a tinted "＋ add" row rather than a wide filled bar.
    :not(#_) lifts these above the glass chip rules earlier in this file and in style.css. */
@@ -1019,7 +1019,7 @@ html #ytmls-track-offset-popover button.ytmls-track-offset-add:not(#_) {
 }
 html #ytmls-track-offset-popover button.ytmls-track-offset-add:not(#_):hover:not(:disabled) { filter: none; opacity: .75; }
 
-/* Pop-up menus in the panes (ふりがな編集's 編集する行, and the others) end in the small up-and-down
+/* Pop-up menus in the panes (ふりがなを編集's 編集する行, and the others) end in the small up-and-down
    chevrons of a Mac pop-up button, not the browser's own ⌄. */
 html #ytmls-tools-pane select:not(#_) {
   -webkit-appearance: none; appearance: none; padding-right: 30px !important;
