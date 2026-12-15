@@ -60,7 +60,7 @@ test('new motions are wired in and stay still without animations', () => {
   assert.match(practice, /if\(playerFeedbackEnabled\(\)\)\{flyPracticeCover\(box,true\);/);
   assert.match(practice, / flyPracticeCover\(box,false\);\n box\.animate/);
   // The close path without animation returns before the flight.
-  assert.ok(practice.indexOf("if (animate === false || !playerFeedbackEnabled()) { finish(); return; }") < practice.indexOf(' flyPracticeCover(box,false);'));
+  assert.ok(practice.indexOf("if (animate === false || !playerFeedbackEnabled()) { box.coverFlight?.cancel(); finish(); return; }") < practice.indexOf(' flyPracticeCover(box,false);'));
   assert.match(read('src/content/helpful-ui.js'), /function restartReturnCountdown\(ring, ms\)/);
 });
 

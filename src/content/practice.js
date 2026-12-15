@@ -233,7 +233,7 @@ function closePracticeFullscreen(animate = true) {
    if (!practiceFullscreen && box.returnFocus?.isConnected) box.returnFocus.focus();
   });
  };
- if (animate === false || !playerFeedbackEnabled()) { finish(); return; }
+ if (animate === false || !playerFeedbackEnabled()) { box.coverFlight?.cancel(); finish(); return; }
  // Fades out with a slight step back: only opacity and transform change, which the graphics card
  // does on its own. (It shrank back into the "その他" button before, by animating the clip of a
  // window-sized layer and the background's blur: both were drawn again for every frame.)
@@ -339,6 +339,8 @@ function practiceCoverSource() {
 // artwork and grows into it, while the view fades in around it. Closing: back the other way.
 // Only transform and the corners move; the view's own artwork is hidden while the copy flies.
 function flyPracticeCover(box,opening){
+ // A flight still running (closed right after opening) stops first.
+ box.coverFlight?.cancel();box.coverFlight=null;
  const cover=box.querySelector('.ytmls-full-now .ytmls-full-cover');
  if(!cover||cover.hidden||typeof cover.animate!=='function')return;
  const source=practiceCoverSource();if(!source)return;
@@ -357,11 +359,12 @@ function flyPracticeCover(box,opening){
  if(landing)landing.style.visibility='hidden';
  const flight=ghost.animate(opening?[small,large]:[large,small],
   {duration:opening?560:420,easing:opening?'cubic-bezier(.2,.9,.25,1.03)':'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
- const done=()=>{ghost.remove();if(opening)cover.style.removeProperty('visibility');
+ // The view's artwork comes back only when this flight is still the current one: one cancelled for
+ // the closing flight settles a moment later and must not show it again under the closing copy.
+ const done=()=>{ghost.remove();if(opening&&box.coverFlight===flight)cover.style.removeProperty('visibility');
   if(landing){if(landingWas)landing.style.visibility=landingWas;else landing.style.removeProperty('visibility');}};
+ box.coverFlight=flight;
  flight.finished.then(done,done);
- // Also gone if the view closes (or opens again) mid-flight.
- box.coverFlight?.cancel();box.coverFlight=flight;
 }
 // A song is loaded in the player (playing or paused), with lyrics or not.
 function practiceHasSong() {
