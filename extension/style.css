@@ -1543,11 +1543,18 @@ html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto
 #ytmls-settings-overlay iframe { display: block; width: 100%; height: 100%; border: 0; color-scheme: normal; }
 #ytmls-settings-overlay .ytmls-settings-close {
   position: absolute; top: 12px; right: 12px; z-index: 1; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; /* centred on the 52px title bar */
-  border: 1px solid rgb(255 255 255 / .16); border-radius: 999px; background: rgb(60 60 66 / .85); color: #f5f5f5;
+  /* The quiet × of Apple's sheets, as on the lyrics panes: a grey circle with a small grey ×, no rim.
+     It sits over the settings page, so it follows the page's light or dark look. */
+  border: 0; border-radius: 999px; background: rgb(118 118 128 / .24); color: rgb(235 235 245 / .6);
   font: 400 20px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor: pointer;
 }
-#ytmls-settings-overlay .ytmls-settings-close svg { display: block; }
-#ytmls-settings-overlay .ytmls-settings-close:hover { background: rgb(80 80 88 / .95); }
+#ytmls-settings-overlay .ytmls-settings-close svg { display: block; width: 9px; height: 9px; }
+#ytmls-settings-overlay .ytmls-settings-close svg path { stroke-width: 2.2; }
+#ytmls-settings-overlay .ytmls-settings-close:hover { background: rgb(118 118 128 / .34); color: rgb(235 235 245 / .8); }
+@media (prefers-color-scheme: light) {
+  #ytmls-settings-overlay .ytmls-settings-close { background: rgb(118 118 128 / .14); color: rgb(60 60 67 / .6); }
+  #ytmls-settings-overlay .ytmls-settings-close:hover { background: rgb(118 118 128 / .22); color: rgb(60 60 67 / .85); }
+}
 @media (prefers-reduced-motion: reduce) { #ytmls-settings-overlay, #ytmls-settings-overlay .ytmls-settings-sheet { transition: none; } }
 
 /* Words kept together so a line does not start with ー、。っ」 or end with 「（ (timing-offset.js). */

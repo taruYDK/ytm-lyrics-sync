@@ -97,3 +97,14 @@ test('Lyrics panes: Mac dialog button order, red delete actions, a plain file bu
   assert.match(read('src/content/readings.js'), /save\.classList\.add\('ytmls-actions-end'\); actions\.append\(reset, close, save\);/);
   assert.match(read('extension/liquid-glass.css'), /> \.ytmls-actions-end \{ margin-left: auto; \}/);
 });
+
+test('Last Apple touches: quiet settings ×, plain backup reminder, small reset and test buttons', () => {
+  assert.match(read('extension/style.css'), /border: 0; border-radius: 999px; background: rgb\(118 118 128 \/ \.24\); color: rgb\(235 235 245 \/ \.6\);/);
+  const html = read('extension/popup.html');
+  assert.match(html, /<div class="reset-row"><button id="musicGlassReset" type="button" class="update-check-button" disabled>/);
+  assert.match(html, /id="providerTestButton" class="update-check-button"/);
+  const mac = read('extension/popup-macos.css');
+  assert.match(mac, /#backupReminder:not\(\[hidden\]\) \{/);
+  assert.match(mac, /#backupReminder::before \{/);
+  assert.match(read('extension/settings-search.js'), /\.reset-row, \.help-details/);
+});

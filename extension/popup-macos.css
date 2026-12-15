@@ -171,3 +171,19 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .settings-content::-webkit-scr
 .range-row .label-block > .label { grid-column: 1; grid-row: 1; }
 .range-row .label-block > .hint { grid-column: 1 / -1; grid-row: 2; }
 #trackingPositionValue { grid-column: 2; grid-row: 1; margin: 0 !important; color: var(--mac-sub) !important; font-size: 13px !important; font-weight: 400 !important; font-variant-numeric: tabular-nums; }
+
+/* 背景の設定を初期値に戻す: an ordinary small push button at the right, under the group (it was a
+   full-width capsule). 提供元をテスト's テスト is the same grey button as 今すぐ確認 (.update-check-button). */
+.reset-row { display: flex; justify-content: flex-end; margin-top: 10px; }
+
+/* The backup reminder: a plain box like the groups, a small yellow warning sign and ordinary text
+   (it was a gold-edged box with yellow text). */
+#backupReminder:not([hidden]) {
+  display: flex; align-items: flex-start; gap: 9px; margin: 0 0 12px; padding: 10px 12px !important;
+  border: 1px solid var(--mac-hair) !important; border-radius: 10px !important; background: var(--mac-group) !important;
+  color: var(--mac-text) !important; font-size: 12.5px !important; line-height: 1.45;
+}
+#backupReminder::before {
+  content: ""; flex: 0 0 auto; width: 15px; height: 15px; margin-top: 1px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.2c.5 0 .9.3 1.2.7l6.1 10.9c.5.9-.1 2-1.2 2H1.9c-1 0-1.7-1.1-1.2-2L6.8 1.9c.3-.4.7-.7 1.2-.7z' fill='%23ffcc00'/%3E%3Cpath d='M8 5.4v4' stroke='%231d1d1f' stroke-width='1.6' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='12' r='.95' fill='%231d1d1f'/%3E%3C/svg%3E") center / contain no-repeat;
+}
