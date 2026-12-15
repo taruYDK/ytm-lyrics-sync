@@ -44,3 +44,10 @@ test('preview tool: the script parses, and every scene only uses helpers it can 
   assert.ok(morph > 0 && after > morph);
   assert.doesNotMatch(src.slice(after), /\bframes\(/, 'a scene after morph calls frames() (ReferenceError)');
 });
+
+test('backup file: a short name with the local date; the format name inside stays', () => {
+  const src = read('extension/backup.js');
+  assert.match(src, /link\.download = `歌詞シンクロ-\$\{now\.getFullYear\(\)\}-\$\{two\(now\.getMonth\(\) \+ 1\)\}-\$\{two\(now\.getDate\(\)\)\}\.json`;/);
+  assert.doesNotMatch(src, /toISOString\(\)\.slice\(0, 10\)/, 'not the UTC date');
+  assert.match(src, /const BACKUP_FORMAT = "ytm-lyrics-sync-backup";/);
+});
