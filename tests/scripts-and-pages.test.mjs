@@ -236,3 +236,9 @@ test('backup page: さらに表示 is the last row of the song list and looks pr
   assert.match(css, /\.more:hover \{/);
   assert.match(css, /\.link-button \{[^}]*cursor: pointer;/);
 });
+
+test('pane buttons: labels centred both ways; the main button as wide as キャンセル, with a Mac default button finish', () => {
+  const css = read('extension/liquid-glass.css');
+  assert.match(css, /> button:not\(#_\) \{\n\s*display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;\n\s*height: 32px;/);
+  assert.match(css, /:is\(\.ytmls-tools-primary, \.ytmls-reading-primary\):not\(#_\) \{\n\s*min-width: 84px;/);
+});
