@@ -332,6 +332,7 @@
     const value = outro ? "true" : "false";
     const panel = typeof panelEl !== "undefined" ? panelEl : null;
     if (panel && panel.dataset.outro !== value) panel.dataset.outro = value;
+    if (typeof showOutroNext === "function") void showOutroNext(outro);
   }
 
   function updateHighlight(currentTime, force = false, seekedMedia = null) {

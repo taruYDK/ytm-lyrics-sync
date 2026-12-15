@@ -76,7 +76,10 @@ function nextQueueSong(ids, currentId = getAuthoritativeVideoId()) {
   const title = text(items[i], '.song-title');
   const artist = text(items[i], '.byline').split(/[•·]/)[0].trim();
   if (!title) continue;
-  return {videoId, title, artist, duration: prefetchDuration(text(items[i], '.duration'))};
+  // The picture from the item's own data (the queue loads its pictures only when on screen).
+  const img = items[i].querySelector('img');
+  const art = String(ids[i]?.thumb || img?.currentSrc || img?.src || '');
+  return {videoId, title, artist, duration: prefetchDuration(text(items[i], '.duration')), art};
  }
  return null;
 }

@@ -63,3 +63,46 @@ test('new motions are wired in and stay still without animations', () => {
   assert.ok(practice.indexOf("if (animate === false || !playerFeedbackEnabled()) { finish(); return; }") < practice.indexOf(' flyPracticeCover(box,false);'));
   assert.match(read('src/content/helpful-ui.js'), /function restartReturnCountdown\(ring, ms\)/);
 });
+
+function outroContext({repeat = 'NONE', prefetched = null, next = {videoId: 'NEXTNEXT001', title: '次の曲', artist: 'B', art: 'https://i.ytimg.com/x.jpg'}} = {}) {
+  const appended = [];
+  const el = () => {
+    const node = {children: [], classList: new Set(), dataset: {}, hidden: false, textContent: '', isConnected: true,
+      setAttribute() {}, append(...kids) { node.children.push(...kids); }, get firstChild() { return node.children[0]; }};
+    node.classList.add = node.classList.add.bind(node.classList);
+    node.classList.contains = node.classList.has.bind(node.classList);
+    return node;
+  };
+  const host = {isConnected: true, querySelector: () => null, append: card => appended.push(card)};
+  const context = {
+    STATE: {enabled: true, lyricsOutro: true, lastTrackKey: 'k'},
+    document: {createElement: el, querySelector: s => s === 'ytmusic-player-bar' ? {getAttribute: n => n === 'repeat-mode' ? repeat : null, querySelector: () => null} : null, querySelectorAll: () => []},
+    panelEl: host, practiceFullscreen: null, requestAnimationFrame() {}, setTimeout,
+    nextQueueSong: () => next, requestQueueIds: async () => [], readPrefetchedLyrics: id => id === next?.videoId ? prefetched : null,
+  };
+  vm.runInNewContext(read('src/content/outro-next.js'), context);
+  return {context, appended};
+}
+
+test('outro next: a card with the next song and the first line of its looked-up-ahead lyrics', async () => {
+  const {context, appended} = outroContext({prefetched: {lines: [{text: ' '}, {text: 'はじまりの  歌'}]}});
+  await context.showOutroNext(true);
+  assert.equal(appended.length, 1);
+  const text = appended[0].children[1];
+  assert.equal(text.children[1].textContent, '次の曲 — B');
+  assert.equal(text.children[2].textContent, '「はじまりの 歌」');
+  assert.equal(appended[0].children[0].src, 'https://i.ytimg.com/x.jpg');
+});
+
+test('outro next: nothing with 1 曲リピート, no next song, or once the outro has ended', async () => {
+  assert.equal((await (async () => { const o = outroContext({repeat: 'ONE'}); await o.context.showOutroNext(true); return o.appended.length; })()), 0);
+  assert.equal((await (async () => { const o = outroContext({next: null}); await o.context.showOutroNext(true); return o.appended.length; })()), 0);
+  const o = outroContext();
+  o.context.STATE.lyricsOutro = false;
+  await o.context.showOutroNext(true);
+  assert.equal(o.appended.length, 0);
+  // Without lyrics looked up ahead: the title only, no empty quote line.
+  const plain = outroContext();
+  await plain.context.showOutroNext(true);
+  assert.equal(plain.appended[0].children[1].children[2].hidden, true);
+});
