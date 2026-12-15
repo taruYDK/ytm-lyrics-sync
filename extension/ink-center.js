@@ -58,7 +58,9 @@
     const text = el.textContent.trim();
     if (!text || el.childElementCount || !box) return null;
     const rects = el.getClientRects();
-    if (rects.length !== 1 || !rects[0].height) return null;
+    if (!rects.length || !rects[0].height) return null;
+    // Over two lines (a narrow window): not moved, and an earlier move is taken back.
+    if (rects.length > 1) return 0;
     const style = getComputedStyle(el);
     if (parseFloat(style.fontSize) < 1) return null;
     const ink = inkFor(style, text);
@@ -121,7 +123,8 @@
   };
   const observer = new MutationObserver(records => {
     for (const record of records) {
-      if (record.type === 'attributes' ? record.target.querySelector?.(ANY) : (touches(record.target) || [...record.addedNodes].some(touches))) { schedule(); return; }
+      // A button shown by losing its own hidden attribute counts too (not only the ones inside).
+      if (record.type === 'attributes' ? (record.target.matches?.(ANY) || record.target.querySelector?.(ANY)) : (touches(record.target) || [...record.addedNodes].some(touches))) { schedule(); return; }
     }
   });
   const watched = new WeakSet();
@@ -139,8 +142,14 @@
   function start() {
     findRoots();
     run();
-    // The panel, fullscreen and the timing pane are added to the body later: its own children only.
-    if (onYouTubeMusic) new MutationObserver(schedule).observe(document.body, {childList: true});
+    // The panel, fullscreen and the timing pane are added later, and the lyrics panel goes inside
+    // YouTube Music's own lyrics tab (not into the body): any added element that is one of them is
+    // watched from then on (only a cheap check per added element, the page changes all the time).
+    if (onYouTubeMusic) new MutationObserver(records => {
+      for (const record of records) for (const node of record.addedNodes) {
+        if (node.nodeType === 1 && node.matches(ROOTS) && !watched.has(node)) { schedule(); return; }
+      }
+    }).observe(document.body, {childList: true, subtree: true});
     // Fonts arriving later (a web font, a slow system font) change the measure.
     document.fonts?.ready?.then(() => { inks.clear(); run(); });
     document.fonts?.addEventListener?.('loadingdone', () => { inks.clear(); schedule(); });

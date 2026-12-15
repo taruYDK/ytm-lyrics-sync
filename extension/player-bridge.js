@@ -365,7 +365,15 @@
     if (kind !== 'out') { stopFade(true); return; }
     stopFade(false);
     try { document.getElementById('movie_player')?.pauseVideo?.(); } catch (_) {}
-    const putBack = () => { try { if (media && media.volume !== normal) media.volume = normal; } catch (_) {} };
+    // Once only, by the pause or after 400ms, whichever comes first (a listener left waiting would set
+    // the old volume again at some later pause).
+    let done = false;
+    const putBack = () => {
+      if (done) return;
+      done = true;
+      media?.removeEventListener('pause', putBack);
+      try { if (media && media.volume !== normal) media.volume = normal; } catch (_) {}
+    };
     if (!media || media.paused) putBack();
     else { media.addEventListener('pause', putBack, {once: true}); setTimeout(putBack, 400); }
   });

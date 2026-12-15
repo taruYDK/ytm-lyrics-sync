@@ -203,7 +203,7 @@ test('outside review fixes: a failed update check says so; one Better Lyrics sig
   assert.match(providers, /let betterLyricsJwtPending = null;/);
   assert.match(providers, /if \(\(res\.status === 401 \|\| res\.status === 403\) && authAttempt === 0\) continue;/);
   const bridge = read('extension/player-bridge.js');
-  assert.match(bridge, /stopFade\(false\);\s*try \{ document\.getElementById\('movie_player'\)\?\.pauseVideo\?\.\(\); \} catch \(_\) \{\}\s*const putBack/);
+  assert.match(bridge, /stopFade\(false\);\s*try \{ document\.getElementById\('movie_player'\)\?\.pauseVideo\?\.\(\); \} catch \(_\) \{\}\s*(?:\/\/[^\n]*\n\s*)*let done = false;\s*const putBack/);
   assert.match(read('src/content/lyrics-prefetch.js'), /if \(typeof outroRepeatsOne === 'function' && outroRepeatsOne\(\)\) \{ prefetchState\.waiting = 'repeat-one'; return; \}/);
   assert.match(read('src/content/lyrics-storage.js'), /globalThis\.addEventListener\?\.\("pagehide", flushPendingLyricsCache\);/);
   // Fullscreen mirrors only the current row's words from the panel, so it clears its own rows too.
@@ -261,4 +261,15 @@ test('labels centred by their ink (ink-center.js): loaded everywhere, measures t
   assert.match(js, /let top = Math\.round\(\(now \+ \(boxRect\.top \+ boxRect\.bottom\) \/ 2 - inkMiddle\) \* 4\) \/ 4;/);
   assert.match(js, /observer\.takeRecords\(\);/, 'its own probes do not call it again');
   assert.match(js, /if \(!onYouTubeMusic\) \{ watch\(document\.body\); return; \}/, 'not the whole YouTube Music page');
+  // Whole-code check: the panel goes inside YouTube Music's lyrics tab (not the body), a button shown
+  // by its own hidden attribute counts, and a label over two lines loses an earlier move.
+  assert.match(js, /if \(node\.nodeType === 1 && node\.matches\(ROOTS\) && !watched\.has\(node\)\) \{ schedule\(\); return; \}/);
+  assert.match(js, /\}\)\.observe\(document\.body, \{childList: true, subtree: true\}\);/);
+  assert.match(js, /record\.target\.matches\?\.\(ANY\) \|\| record\.target\.querySelector\?\.\(ANY\)/);
+  assert.match(js, /if \(rects\.length > 1\) return 0;/);
+});
+
+test('a fade-out finished in a hidden tab puts the volume back once only (no listener left for a later pause)', () => {
+  const bridge = read('extension/player-bridge.js');
+  assert.match(bridge, /if \(done\) return;\s*done = true;\s*media\?\.removeEventListener\('pause', putBack\);/);
 });
