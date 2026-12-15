@@ -21,6 +21,7 @@ const SYNC_KEYS = [
   "autoLyricsOnIdle",
   "wordGlow",
   "prefetchNextLyrics",
+  "outroNextSong",
   "providerOrder",
   "providerEnabled",
   "uiVersion",

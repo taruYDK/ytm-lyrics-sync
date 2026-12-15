@@ -106,3 +106,24 @@ test('outro next: nothing with 1 曲リピート, no next song, or once the outr
   await plain.context.showOutroNext(true);
   assert.equal(plain.appended[0].children[1].children[2].hidden, true);
 });
+
+test('outro next: its own setting (on at first, kept in backups); off shows no card', async () => {
+  const ext = file => read('extension/' + file);
+  assert.match(ext('popup.html'), /id="outroNextSongToggle"[^>]*checked/);
+  assert.match(ext('popup.js'), /outroNextSong: outroNextSongToggle\.checked/);
+  assert.match(ext('backup.js'), /"outroNextSong"/);
+  assert.match(ext('backup-validation.js'), /'outroNextSong'/);
+  assert.match(read('src/content/settings.js'), /STATE\.outroNextSong = data\.outroNextSong !== false/);
+  const o = outroContext();
+  o.context.STATE.outroNextSong = false;
+  await o.context.showOutroNext(true);
+  assert.equal(o.appended.length, 0);
+});
+
+test('outro dim: only with animations on and no reduced motion', () => {
+  const css = read('extension/lyrics-motion.css');
+  const at = css.indexOf('/* 5. The outro');
+  const block = css.slice(at, css.indexOf('/* 6. ', at));
+  assert.match(block, /@media \(prefers-reduced-motion: no-preference\) \{\n  html:not\(\.ytmls-extra-motion-disabled\) #ytmls-panel/);
+  assert.doesNotMatch(block.replace(/html:not\(\.ytmls-extra-motion-disabled\) #ytmls-(panel|fullscreen)/g, ''), /#ytmls-(panel|fullscreen)#/);
+});

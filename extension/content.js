@@ -201,6 +201,7 @@ function ytmPart(selector) {
     trackingPosition: 30,
     manualScrollReturnMs: 3500,
     wordGlow: true, // 歌っている単語を光らせる
+    outroNextSong: true, // 曲の終わりに次の曲を表示
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
     focusFade: true,
@@ -728,6 +729,7 @@ function perfProbeFramesText() {
           trackingEnabled: true, // read only to clear an old saved "off" (読むモード was removed)
           wordGlow: true,
           prefetchNextLyrics: true,
+          outroNextSong: true,
           focusFade: true,
           autoLyricsOnIdle: true,
           providerOrder: DEFAULT_PROVIDER_ORDER,
@@ -747,6 +749,7 @@ function perfProbeFramesText() {
           STATE.focusFade = data.focusFade !== false;
           STATE.wordGlow = data.wordGlow !== false;
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
+          STATE.outroNextSong = data.outroNextSong !== false;
           STATE.providerOrder = normalizedProviderOrder(data.providerOrder);
           STATE.providerEnabled = normalizedProviderEnabled(data.providerEnabled);
 
@@ -849,6 +852,11 @@ function perfProbeFramesText() {
         }
 
         if (changes.prefetchNextLyrics) STATE.prefetchNextLyrics = changes.prefetchNextLyrics.newValue !== false;
+        if (changes.outroNextSong) {
+          STATE.outroNextSong = changes.outroNextSong.newValue !== false;
+          // Turned on in the outro: the card comes now; turned off: it goes.
+          if (typeof showOutroNext === "function") void showOutroNext(STATE.outroNextSong && STATE.lyricsOutro);
+        }
 
         if (changes.focusFade) {
           STATE.focusFade = changes.focusFade.newValue !== false;
@@ -7503,7 +7511,8 @@ setInterval(() => { void maybePrefetchNextLyrics(); }, 2000);
 // When the lyrics dim after the last sung line (tracking.js setLyricsOutro), a small glass card
 // under them shows the next song in the queue: its artwork, title and artist, and the first line
 // of its lyrics when they were already looked up ahead (lyrics-prefetch.js; no new requests).
-// Nothing with 1 曲リピート (the same song comes again) or when the queue has no next song.
+// Nothing with 1 曲リピート (the same song comes again), when the queue has no next song, or with
+// the setting 曲の終わりに次の曲を表示 off (sync outroNextSong).
 let outroNextToken = 0;
 let outroNextSong = null;
 
@@ -7525,7 +7534,7 @@ function outroFirstLine(videoId) {
 async function showOutroNext(on) {
  const token = ++outroNextToken;
  if (!on) { outroNextSong = null; hideOutroNextCards(); return; }
- if (!STATE.enabled || outroRepeatsOne() || typeof nextQueueSong !== 'function' || typeof requestQueueIds !== 'function') return;
+ if (!STATE.enabled || STATE.outroNextSong === false || outroRepeatsOne() || typeof nextQueueSong !== 'function' || typeof requestQueueIds !== 'function') return;
  const trackKey = STATE.lastTrackKey;
  let song = null;
  try { song = nextQueueSong(await requestQueueIds()); } catch (_) { song = null; }

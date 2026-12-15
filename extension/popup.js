@@ -4,6 +4,7 @@ const focusFadeToggle = document.getElementById("focusFadeToggle");
 const autoLyricsOnIdleToggle = document.getElementById("autoLyricsOnIdleToggle");
 const wordGlowToggle = document.getElementById("wordGlowToggle");
 const prefetchNextLyricsToggle = document.getElementById("prefetchNextLyricsToggle");
+const outroNextSongToggle = document.getElementById("outroNextSongToggle");
 const trackingPosition = document.getElementById("trackingPosition");
 const manualScrollReturnMs = document.getElementById("manualScrollReturnMs");
 const pauseFadeMs = document.getElementById("pauseFadeMs");
@@ -222,6 +223,7 @@ chrome.storage.sync.get(
     autoLyricsOnIdle: true,
     wordGlow: true,
     prefetchNextLyrics: true,
+    outroNextSong: true,
     providerOrder: DEFAULT_PROVIDER_ORDER,
     providerEnabled: currentProviderEnabled,
     uiVersion: 9,
@@ -240,6 +242,7 @@ chrome.storage.sync.get(
     autoLyricsOnIdleToggle.checked = data.autoLyricsOnIdle !== false;
     wordGlowToggle.checked = data.wordGlow !== false;
     prefetchNextLyricsToggle.checked = data.prefetchNextLyrics !== false;
+    if (outroNextSongToggle) outroNextSongToggle.checked = data.outroNextSong !== false;
 
     selectRestoredValue(fontSizeSelect, data.fontSize, 32, 10, 100, value => `${value}px`);
 
@@ -256,6 +259,7 @@ focusFadeToggle.addEventListener("change", () => chrome.storage.sync.set({ focus
 autoLyricsOnIdleToggle.addEventListener("change", () => chrome.storage.sync.set({ autoLyricsOnIdle: autoLyricsOnIdleToggle.checked }));
 wordGlowToggle.addEventListener("change", () => chrome.storage.sync.set({ wordGlow: wordGlowToggle.checked }));
 prefetchNextLyricsToggle.addEventListener("change", () => chrome.storage.sync.set({ prefetchNextLyrics: prefetchNextLyricsToggle.checked }));
+outroNextSongToggle?.addEventListener("change", () => chrome.storage.sync.set({ outroNextSong: outroNextSongToggle.checked }));
 pauseFadeMs?.addEventListener("change", () => chrome.storage.sync.set({ pauseFadeMs: Number(pauseFadeMs.value) }));
 
 const userDataKeys = ["ytmlsTrackTimingOffsetsV174", "ytmlsManualSearchOverridesV190", "ytmlsLyricsEditsV199", "ytmlsPinnedLyricsV200", "ytmlsLocalLyricsV200", "ytmlsManualReadingsV256", "ytmlsTrackDisplayV280", "ytmlsBookmarksV310"];

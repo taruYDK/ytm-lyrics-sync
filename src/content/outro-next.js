@@ -2,7 +2,8 @@
 // When the lyrics dim after the last sung line (tracking.js setLyricsOutro), a small glass card
 // under them shows the next song in the queue: its artwork, title and artist, and the first line
 // of its lyrics when they were already looked up ahead (lyrics-prefetch.js; no new requests).
-// Nothing with 1 曲リピート (the same song comes again) or when the queue has no next song.
+// Nothing with 1 曲リピート (the same song comes again), when the queue has no next song, or with
+// the setting 曲の終わりに次の曲を表示 off (sync outroNextSong).
 let outroNextToken = 0;
 let outroNextSong = null;
 
@@ -24,7 +25,7 @@ function outroFirstLine(videoId) {
 async function showOutroNext(on) {
  const token = ++outroNextToken;
  if (!on) { outroNextSong = null; hideOutroNextCards(); return; }
- if (!STATE.enabled || outroRepeatsOne() || typeof nextQueueSong !== 'function' || typeof requestQueueIds !== 'function') return;
+ if (!STATE.enabled || STATE.outroNextSong === false || outroRepeatsOne() || typeof nextQueueSong !== 'function' || typeof requestQueueIds !== 'function') return;
  const trackKey = STATE.lastTrackKey;
  let song = null;
  try { song = nextQueueSong(await requestQueueIds()); } catch (_) { song = null; }

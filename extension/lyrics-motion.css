@@ -52,14 +52,13 @@ html.ytmls-extra-motion-disabled .ytmls-return-ring { display: none; }
 }
 
 /* 5. The outro: after the last sung line, the lyrics dim slowly (tracking.js lyricsOutroReached).
-   Not while reading by hand. It wins over the paused dim (apple-shell.css, loaded later): the
+   Not while reading by hand, nor with アニメーション off or reduced motion. It wins over the paused dim (apple-shell.css, loaded later): the
    doubled id only raises the rule's weight. */
-html #ytmls-panel#ytmls-panel[data-outro="true"]:not([data-browsing="true"]) #ytmls-list,
-html #ytmls-fullscreen#ytmls-fullscreen[data-outro="true"][data-tracking-mode="auto"]:not([data-browsing="true"]) .ytmls-full-list {
-  opacity: .42; transition: opacity 2.6s ease .2s;
-}
-@media (prefers-reduced-motion: reduce) {
-  html #ytmls-panel[data-outro="true"] #ytmls-list, html #ytmls-fullscreen[data-outro="true"] .ytmls-full-list { transition: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.ytmls-extra-motion-disabled) #ytmls-panel#ytmls-panel[data-outro="true"]:not([data-browsing="true"]) #ytmls-list,
+  html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen#ytmls-fullscreen[data-outro="true"][data-tracking-mode="auto"]:not([data-browsing="true"]) .ytmls-full-list {
+    opacity: .42; transition: opacity 2.6s ease .2s;
+  }
 }
 
 /* 6. The next song, shown under the dimmed lyrics in the outro (outro-next.js). In the panel it
