@@ -226,3 +226,13 @@ test('Better Lyrics: three searches at once share one sign-in', async () => {
   assert.equal(challenges, 1);
   assert.equal(verifies, 1);
 });
+
+test('backup page: さらに表示 is the last row of the song list and looks pressable', () => {
+  const html = read('extension/backup.html');
+  assert.match(html, /<div id="savedTracks"><\/div>\s*<button type="button" id="loadMoreTracks" class="row more" hidden>/, 'inside the list group');
+  assert.match(read('extension/data-manager.js'), /more\.textContent = `さらに\$\{Math\.min\(50, visible\.length - displayedLimit\)\}曲を表示`;/);
+  const css = read('extension/backup-page.css');
+  assert.match(css, /\.more \{[^}]*cursor: pointer;/);
+  assert.match(css, /\.more:hover \{/);
+  assert.match(css, /\.link-button \{[^}]*cursor: pointer;/);
+});

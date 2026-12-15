@@ -141,7 +141,10 @@ function renderSavedTracks() {
   }
   document.getElementById("savedTracks").replaceChildren(fragment);
   document.getElementById("visibleTrackCount").textContent = visible.length > shown.length ? `${shown.length} / ${visible.length}曲を表示` : `${visible.length}曲`;
-  document.getElementById("loadMoreTracks").hidden = visible.length <= displayedLimit;
+  // The last row of the list, saying how many more it brings (up to 50).
+  const more = document.getElementById("loadMoreTracks");
+  more.hidden = visible.length <= displayedLimit;
+  if (!more.hidden) more.textContent = `さらに${Math.min(50, visible.length - displayedLimit)}曲を表示`;
   updateSelectionCount();
 }
 document.getElementById("selectAllTracks").addEventListener("change", event => {
