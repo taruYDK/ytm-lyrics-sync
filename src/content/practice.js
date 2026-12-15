@@ -478,10 +478,11 @@ function ensurePracticeControls() {
     // 和訳 on: from this click, the translator can get its language ready (a download the first time).
     if(key==='showTranslation'&&on)void startLyricsTranslationFromClick(STATE.lines);
    });
-   row.classList.add('ytmls-menu-switch-row');row.dataset.icon=icon;row.dataset.setting=key;row.setAttribute('role','switch');
+   // Like the items in Apple's menus: a ✓ at the right end while it is on (no switch).
+   row.classList.add('ytmls-menu-switch-row');row.dataset.icon=icon;row.dataset.setting=key;row.setAttribute('role','checkbox');
    const name=document.createElement('span');name.className='ytmls-menu-name';name.textContent=label;
-   const knob=document.createElement('span');knob.className='ytmls-menu-switch';knob.setAttribute('aria-hidden','true');
-   row.append(name,knob);
+   const check=document.createElement('span');check.className='ytmls-menu-check';check.setAttribute('aria-hidden','true');
+   row.append(name,check);
   }
   const reset=practiceButton(group,'この曲の表示を共通設定に戻す',()=>savePracticeMenuSetting(null));
   reset.classList.add('ytmls-menu-reset');reset.dataset.icon='reset';

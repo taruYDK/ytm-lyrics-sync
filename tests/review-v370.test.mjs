@@ -219,7 +219,7 @@ test('switch lens: off in the settings, with アニメーション off or reduce
 test('switch lens: styles only under html.ytmls-switch-lens, loaded in the settings and on YouTube Music', () => {
   // The swell sits in transform after the knob's own move, so the lens stays on its track.
   assert.match(read('pages-glass.css'), /\.switch\.is-lens input:checked \+ \.slider::before \{ transform: translateX\(18px\) scale\(1\.3, 1\.4\) !important; \}/);
-  assert.match(read('liquid-glass.css'), /\.ytmls-menu-switch-row\.is-lens\[aria-checked="true"\] > \.ytmls-menu-switch::after \{ transform: translateX\(11px\) scale\(1\.3, 1\.4\); \}/);
+  assert.doesNotMatch(read('liquid-glass.css'), /\.ytmls-menu-switch::after/, 'the menu has ✓ items, no switch knobs');
   assert.doesNotMatch(read('pages-glass.css'), /scale: 1\.5 1\.3/);
   assert.match(read('popup.html'), /id="switchLensToggle"/);
   assert.match(read('popup.html'), /<script src="switch-lens\.js"><\/script>/);
@@ -394,9 +394,6 @@ test('switch hold: the glass capsule and its wobble only with the glass setting 
   assert.match(css, /html\.ytmls-switch-lens \.switch\.is-lifted:not\(#_\) \.slider::before \{\n\s*width: 50px/);
   assert.match(css, /html\.ytmls-switch-lens \.switch\.is-landing:not\(#_\) \.slider::before \{/);
   assert.match(css, /^\.switch\.is-lifted:not\(#_\) \.slider::before \{ width: 38px !important; transition: translate 0s/m, 'off: the plain knob, following at once');
-  const menu = read('liquid-glass.css');
-  assert.match(menu, /html\.ytmls-switch-lens #ytmls-more \.ytmls-menu-switch-row\.is-lifted:not\(#_\) > \.ytmls-menu-switch::after \{\n\s*width: 34px/);
-  assert.match(menu, /^#ytmls-more \.ytmls-menu-switch-row\.is-lifted:not\(#_\) > \.ytmls-menu-switch::after \{ width: 25px;/m);
 });
 
 test('scroll edge and adaptive contrast: a deeper shade under the top bar once scrolled, a darker capsule tint over a bright background', () => {

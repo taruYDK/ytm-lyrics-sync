@@ -125,3 +125,17 @@ test('No-lyrics view: buttons stay visible, quiet wording; update notice and set
   assert.equal((html.match(/class="hint group-note"/g) || []).length, 2);
   assert.match(html, /<div class="settings-group prefetch-group">/);
 });
+
+test('The "…" menu like Apple\'s menus: ✓ items, an A A A size palette, "…" on items that open a pane', () => {
+  const practice = read('src/content/practice.js');
+  assert.match(practice, /check\.className='ytmls-menu-check';/);
+  assert.doesNotMatch(practice, /ytmls-menu-switch'/, 'no switch knob in the menu');
+  const lens = read('extension/switch-lens.js');
+  assert.doesNotMatch(lens, /ytmls-menu-switch-row/, 'nothing to hold or slide in the menu');
+  const css = read('extension/liquid-glass.css');
+  assert.match(css, /html #ytmls-more \.ytmls-size-presets > button\[data-size="40"\]:not\(#_\)::after \{ font-size: 19px; \}/);
+  assert.match(css, /#ytmls-more \.ytmls-track-health \{ display: none !important; \}/);
+  const panel = read('src/content/lyrics-panel.js');
+  for (const label of ['歌詞を検索…', '歌詞を編集…', '歌詞を追加…', '設定…']) assert.ok(panel.includes(`"${label}"`), label);
+  assert.match(read('src/content/readings.js'), /button\.textContent = 'ふりがなを編集…';/);
+});

@@ -2727,7 +2727,8 @@ addEventListener('message', (event) => {
     manualSearchButtonEl = document.createElement("button");
     manualSearchButtonEl.type = "button";
     manualSearchButtonEl.className = "ytmls-tool-button";
-    manualSearchButtonEl.textContent = "手動検索";
+    // Items that open a pane end in "…", as in Apple's menus.
+    manualSearchButtonEl.textContent = "歌詞を検索…";
     manualSearchButtonEl.dataset.icon = "search";
     manualSearchButtonEl.setAttribute("aria-pressed", "false");
     manualSearchButtonEl.addEventListener("click", renderManualSearchPane);
@@ -2735,7 +2736,7 @@ addEventListener('message', (event) => {
     editLyricsButtonEl = document.createElement("button");
     editLyricsButtonEl.type = "button";
     editLyricsButtonEl.className = "ytmls-tool-button";
-    editLyricsButtonEl.textContent = "歌詞編集";
+    editLyricsButtonEl.textContent = "歌詞を編集…";
     editLyricsButtonEl.dataset.icon = "pencil";
     editLyricsButtonEl.setAttribute("aria-pressed", "false");
     editLyricsButtonEl.addEventListener("click", renderLyricsEditPane);
@@ -2743,7 +2744,7 @@ addEventListener('message', (event) => {
     localLyricsButtonEl = document.createElement("button");
     localLyricsButtonEl.type = "button";
     localLyricsButtonEl.className = "ytmls-tool-button ytmls-local-lyrics-button";
-    localLyricsButtonEl.textContent = "歌詞を追加";
+    localLyricsButtonEl.textContent = "歌詞を追加…";
     localLyricsButtonEl.dataset.icon = "plus";
     localLyricsButtonEl.setAttribute("aria-pressed", "false");
     localLyricsButtonEl.addEventListener("click", renderLocalLyricsPane);
@@ -2820,12 +2821,14 @@ addEventListener('message', (event) => {
     diagnosticsCopyButtonEl = document.createElement("button");
     diagnosticsCopyButtonEl.type = "button";
     diagnosticsCopyButtonEl.className = "ytmls-diagnostics-button";
+    diagnosticsCopyButtonEl.dataset.icon = "copy";
     diagnosticsCopyButtonEl.textContent = "診断情報をコピー";
     diagnosticsCopyButtonEl.addEventListener("click", () => copyDiagnostics(false));
     // Everything, with the long lines about YouTube Music's page layout.
     diagnosticsDetailButtonEl = document.createElement("button");
     diagnosticsDetailButtonEl.type = "button";
     diagnosticsDetailButtonEl.className = "ytmls-diagnostics-button";
+    diagnosticsDetailButtonEl.dataset.icon = "copy";
     diagnosticsDetailButtonEl.textContent = "詳しい情報をコピー";
     diagnosticsDetailButtonEl.addEventListener("click", () => copyDiagnostics(true));
     const diagnosticsButtons = document.createElement("div");
@@ -2848,7 +2851,7 @@ addEventListener('message', (event) => {
     settingsButton.className = "ytmls-tool-button";
     settingsButton.id = "ytmls-open-settings";
     settingsButton.dataset.icon = "gear";
-    settingsButton.textContent = "設定";
+    settingsButton.textContent = "設定…";
     settingsButton.addEventListener("click", () => { closeMoreMenu(more); openSettingsOverlay(); });
     diagnosticsGroup.append(settingsButton, diagnosticDetails);
     menuBody.append(diagnosticsGroup);
@@ -8323,7 +8326,7 @@ function hideOutroNextCards() {
     }
     const button = document.createElement('button');
     button.className = 'ytmls-tool-button';
-    button.id = 'ytmls-reading-edit'; button.type = 'button'; button.textContent = 'ふりがな編集'; button.dataset.icon = 'ruby';
+    button.id = 'ytmls-reading-edit'; button.type = 'button'; button.textContent = 'ふりがなを編集…'; button.dataset.icon = 'ruby';
     button.disabled = !canEditLyricsReadings();
     button.setAttribute('aria-description', button.disabled ? '曲と歌詞の読み込みが完了すると編集できます' : '行ごとのふりがなを編集');
     button.addEventListener('click', () => { const more = lyricsToolsEl.querySelector('#ytmls-more'); if (more) closeMoreMenu(more); openManualReadingEditor(); });
@@ -9165,10 +9168,11 @@ function ensurePracticeControls() {
     // 和訳 on: from this click, the translator can get its language ready (a download the first time).
     if(key==='showTranslation'&&on)void startLyricsTranslationFromClick(STATE.lines);
    });
-   row.classList.add('ytmls-menu-switch-row');row.dataset.icon=icon;row.dataset.setting=key;row.setAttribute('role','switch');
+   // Like the items in Apple's menus: a ✓ at the right end while it is on (no switch).
+   row.classList.add('ytmls-menu-switch-row');row.dataset.icon=icon;row.dataset.setting=key;row.setAttribute('role','checkbox');
    const name=document.createElement('span');name.className='ytmls-menu-name';name.textContent=label;
-   const knob=document.createElement('span');knob.className='ytmls-menu-switch';knob.setAttribute('aria-hidden','true');
-   row.append(name,knob);
+   const check=document.createElement('span');check.className='ytmls-menu-check';check.setAttribute('aria-hidden','true');
+   row.append(name,check);
   }
   const reset=practiceButton(group,'この曲の表示を共通設定に戻す',()=>savePracticeMenuSetting(null));
   reset.classList.add('ytmls-menu-reset');reset.dataset.icon='reset';

@@ -163,8 +163,9 @@ test('switches look and move like Apple\'s: white knob, green when on, stretch w
   assert.match(glass, /input:checked \+ \.slider, \.switch\.small input:checked \+ \.slider \{ background: #34c759 !important;/);
   assert.match(html, /<script src="switch-drag\.js"><\/script>/);
   assert.match(drag, /input\.dispatchEvent\(new Event\('change', \{bubbles: true\}\)\);/);
-  assert.match(read('liquid-glass.css'), /#ytmls-more \[aria-checked="true"\] > \.ytmls-menu-switch \{ background: #34c759; \}/);
-  assert.match(read('../src/content/practice.js'), /row\.setAttribute\('role','switch'\);/);
+  // The "…" menu's on/off items are ✓ items (like Apple's menus), not switches.
+  assert.match(read('liquid-glass.css'), /#ytmls-more \[aria-checked="true"\] > \.ytmls-menu-check \{ opacity: 1; transform: none; \}/);
+  assert.match(read('../src/content/practice.js'), /row\.setAttribute\('role','checkbox'\);/);
 });
 
 function dragSwitch(checked = false) {

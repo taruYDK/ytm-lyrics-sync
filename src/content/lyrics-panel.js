@@ -1024,7 +1024,8 @@
     manualSearchButtonEl = document.createElement("button");
     manualSearchButtonEl.type = "button";
     manualSearchButtonEl.className = "ytmls-tool-button";
-    manualSearchButtonEl.textContent = "手動検索";
+    // Items that open a pane end in "…", as in Apple's menus.
+    manualSearchButtonEl.textContent = "歌詞を検索…";
     manualSearchButtonEl.dataset.icon = "search";
     manualSearchButtonEl.setAttribute("aria-pressed", "false");
     manualSearchButtonEl.addEventListener("click", renderManualSearchPane);
@@ -1032,7 +1033,7 @@
     editLyricsButtonEl = document.createElement("button");
     editLyricsButtonEl.type = "button";
     editLyricsButtonEl.className = "ytmls-tool-button";
-    editLyricsButtonEl.textContent = "歌詞編集";
+    editLyricsButtonEl.textContent = "歌詞を編集…";
     editLyricsButtonEl.dataset.icon = "pencil";
     editLyricsButtonEl.setAttribute("aria-pressed", "false");
     editLyricsButtonEl.addEventListener("click", renderLyricsEditPane);
@@ -1040,7 +1041,7 @@
     localLyricsButtonEl = document.createElement("button");
     localLyricsButtonEl.type = "button";
     localLyricsButtonEl.className = "ytmls-tool-button ytmls-local-lyrics-button";
-    localLyricsButtonEl.textContent = "歌詞を追加";
+    localLyricsButtonEl.textContent = "歌詞を追加…";
     localLyricsButtonEl.dataset.icon = "plus";
     localLyricsButtonEl.setAttribute("aria-pressed", "false");
     localLyricsButtonEl.addEventListener("click", renderLocalLyricsPane);
@@ -1117,12 +1118,14 @@
     diagnosticsCopyButtonEl = document.createElement("button");
     diagnosticsCopyButtonEl.type = "button";
     diagnosticsCopyButtonEl.className = "ytmls-diagnostics-button";
+    diagnosticsCopyButtonEl.dataset.icon = "copy";
     diagnosticsCopyButtonEl.textContent = "診断情報をコピー";
     diagnosticsCopyButtonEl.addEventListener("click", () => copyDiagnostics(false));
     // Everything, with the long lines about YouTube Music's page layout.
     diagnosticsDetailButtonEl = document.createElement("button");
     diagnosticsDetailButtonEl.type = "button";
     diagnosticsDetailButtonEl.className = "ytmls-diagnostics-button";
+    diagnosticsDetailButtonEl.dataset.icon = "copy";
     diagnosticsDetailButtonEl.textContent = "詳しい情報をコピー";
     diagnosticsDetailButtonEl.addEventListener("click", () => copyDiagnostics(true));
     const diagnosticsButtons = document.createElement("div");
@@ -1145,7 +1148,7 @@
     settingsButton.className = "ytmls-tool-button";
     settingsButton.id = "ytmls-open-settings";
     settingsButton.dataset.icon = "gear";
-    settingsButton.textContent = "設定";
+    settingsButton.textContent = "設定…";
     settingsButton.addEventListener("click", () => { closeMoreMenu(more); openSettingsOverlay(); });
     diagnosticsGroup.append(settingsButton, diagnosticDetails);
     menuBody.append(diagnosticsGroup);
