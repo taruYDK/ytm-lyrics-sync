@@ -9154,6 +9154,8 @@ function syncPracticeFullscreenTracking() {
  box.dataset.focusFade=tracking&&index>=0&&STATE.focusFade!==false?'on':'off';
  const outro=tracking&&STATE.lyricsOutro?'true':'false';if(box.dataset.outro!==outro)box.dataset.outro=outro;
  if(outro==='true'&&typeof placeOutroNextCards==='function')placeOutroNextCards();
+ // Leaving a line (or jumping back): its word glow and the in-between lines' sung words cleared, as in the panel.
+ if(changed&&(STATE.syncLevel==='word'||STATE.syncLevel==='syllable')&&typeof clearWordStates==='function')clearWordStates(list.children,practiceFullIndex,index);
  if(changed){practiceFullIndex=index;for(let i=0;i<list.children.length;i++){list.children[i].classList.toggle('active',i===index);list.children[i].classList.toggle('ytmls-active',i===index);const distance=index>=0?Math.abs(i-index):999;list.children[i].classList.toggle('ytmls-near',distance===1);list.children[i].classList.toggle('ytmls-middle',distance===2);list.children[i].classList.toggle('ytmls-upcoming',index>=0&&i>index);}box.pendingFollow=true;}
  const row=list.children[index],original=listEl?.children[index];
  if(row&&original){

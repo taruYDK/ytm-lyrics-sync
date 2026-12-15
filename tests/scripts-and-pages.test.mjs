@@ -206,6 +206,8 @@ test('outside review fixes: a failed update check says so; one Better Lyrics sig
   assert.match(bridge, /stopFade\(false\);\s*try \{ document\.getElementById\('movie_player'\)\?\.pauseVideo\?\.\(\); \} catch \(_\) \{\}\s*const putBack/);
   assert.match(read('src/content/lyrics-prefetch.js'), /if \(typeof outroRepeatsOne === 'function' && outroRepeatsOne\(\)\) \{ prefetchState\.waiting = 'repeat-one'; return; \}/);
   assert.match(read('src/content/lyrics-storage.js'), /globalThis\.addEventListener\?\.\("pagehide", flushPendingLyricsCache\);/);
+  // Fullscreen mirrors only the current row's words from the panel, so it clears its own rows too.
+  assert.match(read('src/content/practice.js'), /typeof clearWordStates==='function'\)clearWordStates\(list\.children,practiceFullIndex,index\);/);
 });
 
 test('Better Lyrics: three searches at once share one sign-in', async () => {
