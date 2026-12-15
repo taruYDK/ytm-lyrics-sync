@@ -242,3 +242,10 @@ test('pane buttons: labels centred both ways; the main button as wide as キャ�
   assert.match(css, /> button:not\(#_\) \{\n\s*display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;\n\s*height: 32px;/);
   assert.match(css, /:is\(\.ytmls-tools-primary, \.ytmls-reading-primary\):not\(#_\) \{\n\s*min-width: 84px;/);
 });
+
+test('pane pop-up menus open as a Mac-style list (customizable select), solid so the lyric glow does not show through', () => {
+  const css = read('extension/liquid-glass.css');
+  assert.match(css, /@supports \(appearance: base-select\) \{\n\s*html #ytmls-tools-pane select:not\(#_\), html #ytmls-tools-pane select:not\(#_\)::picker\(select\) \{ appearance: base-select; \}/);
+  assert.match(css, /background: rgb\(38 36 44\) !important; color: #f2f2f4;/);
+  assert.match(css, /html #ytmls-tools-pane select option:not\(#_\):is\(:hover, :focus-visible\) \{ background: var\(--lg-accent\); color: #fff;/);
+});
