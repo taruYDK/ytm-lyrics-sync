@@ -163,3 +163,64 @@ test('歌詞候補 pane: titled as its button, only the best candidate says お�
   assert.doesNotMatch(panel, /おすすめ \$\{score\}/);
   assert.match(read('src/content/timing-offset.js'), /途中からずれ方が変わるときは、その場所で押して区切ります。/);
 });
+
+// Outside review (2026-12-15): the word glow left on a line after moving on, and sung words left on
+// lines that come round again after a jump back.
+test('leaving a line clears its current word; jumping back un-sings the lines in between', async () => {
+  const vm = await import('node:vm');
+  const word = (...classes) => {
+    const set = new Set(classes), style = new Map();
+    return {classList: {remove: (...n) => n.forEach(x => set.delete(x)), contains: n => set.has(n)}, has: n => set.has(n),
+      style: {removeProperty: n => style.delete(n), setProperty: (n, v) => style.set(n, v), get: n => style.get(n)}};
+  };
+  const line = words => ({querySelectorAll: sel => words.filter(w => sel.split(',').some(s => w.has(s.trim().slice(1))))});
+  const l0 = [word('ytmls-word-sung'), word('ytmls-word-sung')];
+  const l1 = [word('ytmls-word-sung'), word('ytmls-word-current', 'ytmls-word-long')];
+  const l2 = [word('ytmls-word-sung'), word('ytmls-word-current')];
+  const c = vm.createContext({STATE: {}});
+  vm.runInContext(read('src/content/tracking.js'), c);
+  // Moving on from line 1 to line 2: line 1 keeps its sung words, loses the current word's glow.
+  c.clearWordStates([line(l0), line(l1), line(l2)], 1, 2);
+  assert.equal(l1[1].has('ytmls-word-current'), false);
+  assert.equal(l1[1].has('ytmls-word-long'), false);
+  assert.equal(l1[0].has('ytmls-word-sung'), true);
+  // Jumping back from line 2 to line 0: lines 1 and 2 are not sung any more.
+  l1[0] = word('ytmls-word-sung');
+  c.clearWordStates([line(l0), line(l1), line(l2)], 2, 0);
+  assert.equal(l2[0].has('ytmls-word-sung'), false);
+  assert.equal(l2[1].has('ytmls-word-current'), false);
+  assert.equal(l1[0].has('ytmls-word-sung'), false);
+  assert.equal(l2[0].style.get('--ytmls-word-progress'), '0%');
+  assert.equal(l0[0].has('ytmls-word-sung'), true, 'the line jumped to is left to the normal update');
+});
+
+test('outside review fixes: a failed update check says so; one Better Lyrics sign-in at a time; fade-out pauses first; no look-ahead on repeat-one', () => {
+  const check = read('extension/update-check.js');
+  assert.doesNotMatch(check, /if \(latest\.version\) delete latest\.error;/);
+  assert.match(check, /\} else if \(latest\.error\) say\('確認できませんでした。時間をおいてもう一度お試しください。'\);/);
+  assert.match(read('extension/update-service.js'), /next = \{\.\.\.\(latest \|\| \{\}\), checkedAt: Date\.now\(\), error: true\};/);
+  const providers = read('src/content/providers.js');
+  assert.match(providers, /let betterLyricsJwtPending = null;/);
+  assert.match(providers, /if \(\(res\.status === 401 \|\| res\.status === 403\) && authAttempt === 0\) continue;/);
+  const bridge = read('extension/player-bridge.js');
+  assert.match(bridge, /stopFade\(false\);\s*try \{ document\.getElementById\('movie_player'\)\?\.pauseVideo\?\.\(\); \} catch \(_\) \{\}\s*const putBack/);
+  assert.match(read('src/content/lyrics-prefetch.js'), /if \(typeof outroRepeatsOne === 'function' && outroRepeatsOne\(\)\) \{ prefetchState\.waiting = 'repeat-one'; return; \}/);
+  assert.match(read('src/content/lyrics-storage.js'), /globalThis\.addEventListener\?\.\("pagehide", flushPendingLyricsCache\);/);
+});
+
+test('Better Lyrics: three searches at once share one sign-in', async () => {
+  const vm = await import('node:vm');
+  let challenges = 0, verifies = 0;
+  const c = vm.createContext({STATE: {}, console, URLSearchParams, setTimeout, clearTimeout,
+    chrome: {storage: {local: {get: (k, cb) => cb({}), set: (o, cb) => cb && cb()}}}});
+  vm.runInContext(read('src/content/providers.js'), c);
+  Object.assign(c, {
+    trackKeyWanted: () => true, providerStatus() {}, refreshSearchingSubtext() {},
+    getTurnstileToken: async () => { challenges++; await new Promise(r => setTimeout(r, 20)); return 'challenge'; },
+    fetchJson: async () => { verifies++; return {ok: true, data: {jwt: 'a.eyJleHAiOjk5OTk5OTk5OTl9.b'}}; },
+  });
+  const jwts = await Promise.all([c.getBetterLyricsJwt('song'), c.getBetterLyricsJwt('song'), c.getBetterLyricsJwt('next')]);
+  assert.deepEqual(jwts, Array(3).fill('a.eyJleHAiOjk5OTk5OTk5OTl9.b'));
+  assert.equal(challenges, 1);
+  assert.equal(verifies, 1);
+});

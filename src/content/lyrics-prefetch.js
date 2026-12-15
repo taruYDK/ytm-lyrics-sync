@@ -152,6 +152,8 @@ async function maybePrefetchNextLyrics() {
  const searchHolds = STATE.isSearching && !(STATE.hasLyricsResult && playing >= PREFETCH_START_WHILE_SEARCHING_MS);
  prefetchState.waiting = prefetchState.running ? '' : playing < PREFETCH_START_AFTER_MS ? 'song-just-started' : searchHolds ? (STATE.hasLyricsResult ? 'current-search-still-running' : 'current-lyrics-not-found-yet') : '';
  if (prefetchState.running || playing < PREFETCH_START_AFTER_MS || searchHolds) return;
+ // Repeating this one song: the next song in the queue does not come, so it is not looked up.
+ if (typeof outroRepeatsOne === 'function' && outroRepeatsOne()) { prefetchState.waiting = 'repeat-one'; return; }
  if (prefetchState.forKey === trackKey && (prefetchState.tries >= PREFETCH_MAX_TRIES || now - prefetchState.lastTryAt < PREFETCH_RETRY_MS)) return;
  if (prefetchState.forKey !== trackKey) { prefetchState.forKey = trackKey; prefetchState.tries = 0; }
  prefetchState.tries += 1;

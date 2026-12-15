@@ -4959,7 +4959,14 @@ addEventListener('message', (event) => {
     });
   }
 
+  // One sign-in at a time: the song's search, the extra candidates and the next song's look-ahead can
+  // all ask at once, and each would open its own hidden challenge page and verify request.
+  let betterLyricsJwtPending = null;
   async function getBetterLyricsJwt(trackKey, forceNew = false) {
+    if (betterLyricsJwtPending) {
+      const shared = await betterLyricsJwtPending;
+      if (shared || !trackKeyWanted(trackKey)) return shared;
+    }
     if (!forceNew) {
       const saved = await storageLocalGet(BETTER_LYRICS_JWT_KEY);
       if (typeof saved === "string" && saved) {
@@ -4968,6 +4975,14 @@ addEventListener('message', (event) => {
       }
     }
 
+    if (betterLyricsJwtPending) return getBetterLyricsJwt(trackKey, false);
+    const pending = requestBetterLyricsJwt(trackKey);
+    betterLyricsJwtPending = pending;
+    try { return await pending; }
+    finally { if (betterLyricsJwtPending === pending) betterLyricsJwtPending = null; }
+  }
+
+  async function requestBetterLyricsJwt(trackKey) {
     providerStatus(trackKey, "Better Lyrics本体と同じ認証を準備中…");
     refreshSearchingSubtext();
     const challengeToken = await getTurnstileToken(trackKey);
@@ -5179,7 +5194,8 @@ addEventListener('message', (event) => {
         credentials: "include",
         timeoutMs: 22000,
       });
-      if (res.status === 403 && authAttempt === 0) continue;
+      // A sign-in that is no longer accepted (403, or 401): sign in again once.
+      if ((res.status === 401 || res.status === 403) && authAttempt === 0) continue;
       if (!res.ok || typeof res.data !== "string") return null;
       return parseBetterLyricsSse(res.data, duration, info);
     }
@@ -6402,6 +6418,11 @@ addEventListener('message', (event) => {
     } catch (_) {}
   }
 
+  // Leaving the page or hiding the tab within that second: saved at once (it was lost before).
+  const flushPendingLyricsCache = () => { if (lyricsCacheSaveTimer) flushLyricsCacheToStorage(); };
+  globalThis.addEventListener?.("pagehide", flushPendingLyricsCache);
+  globalThis.document?.addEventListener?.("visibilitychange", () => { if (document.hidden) flushPendingLyricsCache(); });
+
   function rememberLyricsInCache(cacheKey, result) {
     if (!cacheKey || !result || !Array.isArray(result.lines) || !result.lines.length) return;
     STATE.lyricsCache.delete(cacheKey); // 挿入順を更新して簡易LRUとして扱う
@@ -7520,6 +7541,8 @@ async function maybePrefetchNextLyrics() {
  const searchHolds = STATE.isSearching && !(STATE.hasLyricsResult && playing >= PREFETCH_START_WHILE_SEARCHING_MS);
  prefetchState.waiting = prefetchState.running ? '' : playing < PREFETCH_START_AFTER_MS ? 'song-just-started' : searchHolds ? (STATE.hasLyricsResult ? 'current-search-still-running' : 'current-lyrics-not-found-yet') : '';
  if (prefetchState.running || playing < PREFETCH_START_AFTER_MS || searchHolds) return;
+ // Repeating this one song: the next song in the queue does not come, so it is not looked up.
+ if (typeof outroRepeatsOne === 'function' && outroRepeatsOne()) { prefetchState.waiting = 'repeat-one'; return; }
  if (prefetchState.forKey === trackKey && (prefetchState.tries >= PREFETCH_MAX_TRIES || now - prefetchState.lastTryAt < PREFETCH_RETRY_MS)) return;
  if (prefetchState.forKey !== trackKey) { prefetchState.forKey = trackKey; prefetchState.tries = 0; }
  prefetchState.tries += 1;
@@ -7978,6 +8001,24 @@ function hideOutroNextCards() {
     if (typeof showOutroNext === "function") void showOutroNext(outro);
   }
 
+  // Leaving a line: its last word no longer counts as the one being sung (it kept the current word's
+  // glow and colour, from rules that are not limited to the active line). Jumping back: the lines
+  // between are not sung yet, so their words lose the sung state as well (they showed as sung when
+  // they came round again, until their first word started).
+  function clearWordStates(children, previous, idx) {
+    if (!Number.isInteger(previous) || previous < 0) return;
+    const reset = (lineEl, unsing) => {
+      if (!lineEl) return;
+      for (const word of lineEl.querySelectorAll(".ytmls-word-current, .ytmls-word-long" + (unsing ? ", .ytmls-word-sung" : ""))) {
+        word.classList.remove("ytmls-word-current", "ytmls-word-long");
+        word.style.removeProperty("--ytmls-word-hold");
+        if (unsing) { word.classList.remove("ytmls-word-sung"); word.style.setProperty("--ytmls-word-progress", "0%"); }
+      }
+    };
+    reset(children[previous], previous > idx);
+    for (let i = Math.max(0, idx + 1); i < previous && i < children.length; i++) reset(children[i], true);
+  }
+
   function updateHighlight(currentTime, force = false, seekedMedia = null) {
     if (!STATE.hasSync || !STATE.lines.length || !listEl) return false;
 
@@ -8007,8 +8048,10 @@ function hideOutroNextCards() {
     const children = listEl.children;
 
     if (changedLine || force) {
+      const previous = STATE.currentIndex;
       STATE.currentIndex = idx;
       STATE.currentWordIndex = -1;
+      if (changedLine && (STATE.syncLevel === "word" || STATE.syncLevel === "syllable")) clearWordStates(children, previous, idx);
 
       for (let i = 0; i < children.length; i++) {
         const isActive = i === idx;

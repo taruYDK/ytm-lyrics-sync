@@ -335,6 +335,24 @@
     if (typeof showOutroNext === "function") void showOutroNext(outro);
   }
 
+  // Leaving a line: its last word no longer counts as the one being sung (it kept the current word's
+  // glow and colour, from rules that are not limited to the active line). Jumping back: the lines
+  // between are not sung yet, so their words lose the sung state as well (they showed as sung when
+  // they came round again, until their first word started).
+  function clearWordStates(children, previous, idx) {
+    if (!Number.isInteger(previous) || previous < 0) return;
+    const reset = (lineEl, unsing) => {
+      if (!lineEl) return;
+      for (const word of lineEl.querySelectorAll(".ytmls-word-current, .ytmls-word-long" + (unsing ? ", .ytmls-word-sung" : ""))) {
+        word.classList.remove("ytmls-word-current", "ytmls-word-long");
+        word.style.removeProperty("--ytmls-word-hold");
+        if (unsing) { word.classList.remove("ytmls-word-sung"); word.style.setProperty("--ytmls-word-progress", "0%"); }
+      }
+    };
+    reset(children[previous], previous > idx);
+    for (let i = Math.max(0, idx + 1); i < previous && i < children.length; i++) reset(children[i], true);
+  }
+
   function updateHighlight(currentTime, force = false, seekedMedia = null) {
     if (!STATE.hasSync || !STATE.lines.length || !listEl) return false;
 
@@ -364,8 +382,10 @@
     const children = listEl.children;
 
     if (changedLine || force) {
+      const previous = STATE.currentIndex;
       STATE.currentIndex = idx;
       STATE.currentWordIndex = -1;
+      if (changedLine && (STATE.syncLevel === "word" || STATE.syncLevel === "syllable")) clearWordStates(children, previous, idx);
 
       for (let i = 0; i < children.length; i++) {
         const isActive = i === idx;

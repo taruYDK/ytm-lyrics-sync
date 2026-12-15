@@ -58,7 +58,14 @@
     });
   }
 
+  // One sign-in at a time: the song's search, the extra candidates and the next song's look-ahead can
+  // all ask at once, and each would open its own hidden challenge page and verify request.
+  let betterLyricsJwtPending = null;
   async function getBetterLyricsJwt(trackKey, forceNew = false) {
+    if (betterLyricsJwtPending) {
+      const shared = await betterLyricsJwtPending;
+      if (shared || !trackKeyWanted(trackKey)) return shared;
+    }
     if (!forceNew) {
       const saved = await storageLocalGet(BETTER_LYRICS_JWT_KEY);
       if (typeof saved === "string" && saved) {
@@ -67,6 +74,14 @@
       }
     }
 
+    if (betterLyricsJwtPending) return getBetterLyricsJwt(trackKey, false);
+    const pending = requestBetterLyricsJwt(trackKey);
+    betterLyricsJwtPending = pending;
+    try { return await pending; }
+    finally { if (betterLyricsJwtPending === pending) betterLyricsJwtPending = null; }
+  }
+
+  async function requestBetterLyricsJwt(trackKey) {
     providerStatus(trackKey, "Better Lyrics本体と同じ認証を準備中…");
     refreshSearchingSubtext();
     const challengeToken = await getTurnstileToken(trackKey);
@@ -278,7 +293,8 @@
         credentials: "include",
         timeoutMs: 22000,
       });
-      if (res.status === 403 && authAttempt === 0) continue;
+      // A sign-in that is no longer accepted (403, or 401): sign in again once.
+      if ((res.status === 401 || res.status === 403) && authAttempt === 0) continue;
       if (!res.ok || typeof res.data !== "string") return null;
       return parseBetterLyricsSse(res.data, duration, info);
     }

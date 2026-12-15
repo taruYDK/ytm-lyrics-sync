@@ -38,7 +38,8 @@
       const link = document.createElement('a');
       link.href = (/^https:\/\/github\.com\//.test(String(latest.url || '')) ? latest.url : RELEASES); link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'ダウンロードページを開く';
       status.append(' ', link);
-    } else say(`最新です（v${current}）${when ? `・${when} に確認` : ''}`);
+    } else if (latest.error) say('確認できませんでした。時間をおいてもう一度お試しください。');
+    else say(`最新です（v${current}）${when ? `・${when} に確認` : ''}`);
   }
   async function fetchLatest() {
     const controller = new AbortController();
@@ -63,7 +64,9 @@
     if (checkNow) checkNow.disabled = true;
     say('確認しています…');
     try { latest = await fetchLatest(); }
-    catch (_) { latest = {...(latest || {}), error: true, checkedAt: Date.now()}; if (latest.version) delete latest.error; }
+    // A failed check says so (it showed 最新です with the time of the failure when an earlier check had
+    // worked); the version from that earlier check is kept, so アップデートあり still shows if it was newer.
+    catch (_) { latest = {...(latest || {}), error: true, checkedAt: Date.now()}; }
     await chrome.storage.local.set({ytmlsUpdateLatest: latest});
     if (checkNow) checkNow.disabled = false;
     render(latest, true);
