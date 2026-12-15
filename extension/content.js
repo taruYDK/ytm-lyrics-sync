@@ -8928,6 +8928,8 @@ function openPracticeFullscreen() {
  const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;canvas.className='ytmls-full-backdrop';box.append(canvas);
  const haze=document.createElement('div');haze.className='music-glass-aurora ytmls-full-aurora';haze.setAttribute('aria-hidden','true');box.append(haze);
  const corner=document.createElement('div');corner.className='ytmls-full-corner';box.append(corner);const close=practiceButton(corner,'閉じる',closePracticeFullscreen);close.className='ytmls-full-close';
+ // A round × like Apple's (the word 閉じる stays as its name for screen readers and as its tooltip).
+ close.setAttribute('aria-label','閉じる');close.title='閉じる（Esc）';close.innerHTML='<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
  const toolbar = document.createElement('div');
  toolbar.className = 'ytmls-full-size';
  const sizeControls = document.createElement('div');

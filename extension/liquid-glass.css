@@ -1083,3 +1083,30 @@ html #ytmls-tools-pane select:not(#_) {
 html:root[data-ytmls-theme="light"] #ytmls-tools-pane select:not(#_) {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14' fill='none' stroke='%23000000' stroke-opacity='.55' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5l3-3 3 3M2 9l3 3 3-3'/%3E%3C/svg%3E") !important;
 }
+
+/* ---------- Fullscreen: A− / A+ as one capsule, 閉じる as a round × ----------
+   The two size buttons share one glass capsule with a hairline between them (like a segmented pair
+   in Apple's apps), instead of two separate round chips; 閉じる is a round glass button with a ×
+   (practice.js), the same height as the capsule. */
+html #ytmls-fullscreen .ytmls-full-group:not(#_) {
+  position: relative; gap: 0; border-radius: 999px; isolation: isolate;
+  background: var(--lg-pill-fill); box-shadow: var(--lg-pill-shadow);
+}
+html #ytmls-fullscreen .ytmls-full-group:not(#_)::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  -webkit-backdrop-filter: var(--lg-backdrop-pill); backdrop-filter: var(--lg-backdrop-pill);
+}
+html #ytmls-fullscreen .ytmls-full-group > button:not(#_) {
+  min-width: 46px; min-height: 36px; padding: 0 12px !important; border: 0 !important; border-radius: 999px !important;
+  background: none !important; box-shadow: none !important; transform: none !important;
+}
+html #ytmls-fullscreen .ytmls-full-group > button:not(#_)::before, html #ytmls-fullscreen .ytmls-full-group > button:not(#_)::after { display: none !important; }
+html #ytmls-fullscreen .ytmls-full-group > button + button:not(#_) {
+  background: linear-gradient(rgb(var(--lg-ink) / .22), rgb(var(--lg-ink) / .22)) left center / 1px 18px no-repeat !important;
+}
+html #ytmls-fullscreen .ytmls-full-group > button:not(#_):hover:not(:disabled) { filter: none; color: rgb(var(--lg-ink)) !important; }
+html #ytmls-fullscreen .ytmls-full-group > button:not(#_):disabled { opacity: .4 !important; }
+html #ytmls-fullscreen .ytmls-full-close:not(#_) {
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0 !important; line-height: 0;
+}
+html #ytmls-fullscreen .ytmls-full-close:not(#_) svg { display: block; width: 11px; height: 11px; }

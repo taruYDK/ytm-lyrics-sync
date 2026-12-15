@@ -6,11 +6,14 @@
   --mac-window: #1e1e1e; --mac-sidebar: #262628; --mac-group: #2a2a2c; --mac-hair: rgb(255 255 255 / .08);
   --mac-text: #e8e8ea; --mac-sub: #98989f; --mac-field: rgb(118 118 128 / .24); --mac-select: rgb(255 255 255 / .1);
   --text: var(--mac-text); --sub: var(--mac-sub);
+  /* System blue, as in System Settings and the backup page (it was Apple Music's red). */
+  --accent: #0a84ff; --settings-focus: #0a84ff;
 }
 @media (prefers-color-scheme: light) {
   :root {
     --mac-window: #ececec; --mac-sidebar: #e3e3e5; --mac-group: #f6f6f6; --mac-hair: rgb(0 0 0 / .08);
     --mac-text: #1d1d1f; --mac-sub: #6e6e73; --mac-field: rgb(0 0 0 / .06); --mac-select: rgb(0 0 0 / .08);
+    --accent: #007aff; --settings-focus: #007aff;
   }
 }
 html, body { background: var(--mac-window) !important; }
@@ -67,7 +70,7 @@ html.is-searching .section-title.is-panel-title { display: block; }
 .search-empty { padding: 40px 0; text-align: center; color: var(--mac-sub); font-size: 13px; }
 
 /* ---------- Groups and rows ---------- */
-.settings-group, .help-details, .provider-list, .provider-test, #savedDataSummary {
+.settings-group, .help-details, .provider-list, .provider-test {
   border: 1px solid var(--mac-hair) !important; border-radius: 10px !important; background: var(--mac-group) !important;
   box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
 }
@@ -124,3 +127,47 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .settings-content::-webkit-scr
 .sidebar-search .search-clear[hidden] { display: none; }
 .sidebar-search .search-clear svg { display: block; }
 .sidebar-search .search-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- 歌詞取得: the provider list as a System Settings list ----------
+   Square system-blue checkboxes, plain numbers, no gold for ローカル歌詞 (its note is grey text), and a
+   ≡ handle at the right end of each row to drag it into place (popup.js). */
+.provider-enabled, .provider-row[data-fixed="true"] .provider-enabled { accent-color: var(--accent) !important; }
+.provider-row[data-fixed="true"] { background: none !important; }
+.provider-row[data-fixed="true"] .provider-enabled { opacity: .45; }
+.provider-row[data-fixed="true"] :is(.provider-rank, .provider-name) { color: inherit !important; }
+.provider-rank { color: var(--mac-sub) !important; font-weight: 400 !important; }
+.provider-name { color: var(--mac-text) !important; font-weight: 500 !important; }
+.provider-fixed-badge { padding: 0 !important; border: 0 !important; background: none !important; color: var(--mac-sub) !important; font-size: 12px !important; font-weight: 400 !important; }
+.provider-handle {
+  display: grid; place-items: center; flex: 0 0 auto; width: 30px; height: 28px; margin-right: -6px; padding: 0 !important;
+  border: 0 !important; border-radius: 6px !important; background: none !important; box-shadow: none !important;
+  color: var(--mac-sub) !important; cursor: grab; touch-action: none; transform: none !important; filter: none !important;
+}
+.provider-handle:hover { color: var(--mac-text) !important; }
+.provider-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.provider-list.is-sorting, .provider-list.is-sorting .provider-handle { cursor: grabbing; }
+.provider-list.is-sorting .provider-row:not(.is-dragging) { transition: transform .18s ease; }
+.provider-row.is-dragging { z-index: 2; background: var(--mac-group) !important; box-shadow: 0 6px 18px rgb(0 0 0 / .28); border-radius: 8px; }
+.provider-row.is-dragging::before { display: none; }
+@media (prefers-reduced-motion: reduce) { .provider-list.is-sorting .provider-row:not(.is-dragging) { transition: none; } }
+
+/* ---------- データ管理: one group of rows ----------
+   保存済み with its count as a grey value on the right, then the two pages as rows that end in a
+   grey chevron (they open in a tab). */
+#savedDataSummary {
+  padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important;
+  color: var(--mac-sub) !important; font-size: 13px !important; white-space: nowrap;
+}
+.data-group > .link-row { display: flex; align-items: center; justify-content: space-between; color: var(--mac-text); text-decoration: none; cursor: pointer; }
+.data-group > .link-row::after {
+  content: ""; flex: 0 0 auto; width: 6px; height: 6px; margin-right: 4px;
+  border-right: 1.6px solid var(--mac-sub); border-bottom: 1.6px solid var(--mac-sub); transform: rotate(-45deg);
+}
+.data-group > .link-row:hover { background: var(--mac-select) !important; }
+.data-group > .link-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* ---------- 自動追跡 → 追跡位置: the value is grey text at the right of the name ---------- */
+.range-row .label-block { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; }
+.range-row .label-block > .label { grid-column: 1; grid-row: 1; }
+.range-row .label-block > .hint { grid-column: 1 / -1; grid-row: 2; }
+#trackingPositionValue { grid-column: 2; grid-row: 1; margin: 0 !important; color: var(--mac-sub) !important; font-size: 13px !important; font-weight: 400 !important; font-variant-numeric: tabular-nums; }

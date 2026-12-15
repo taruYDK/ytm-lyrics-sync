@@ -66,3 +66,21 @@ test('Apple-style controls: switch without a rim, chevron disclosure, timing ste
   assert.match(glass, /:is\(\.ytmls-tools-primary, \.ytmls-reading-primary\):not\(#_\) \{\n\s*border: 0 !important; background: var\(--lg-accent\) !important; box-shadow: none !important;/);
   assert.match(glass, /html #ytmls-tools-pane select:not\(#_\) \{\n\s*-webkit-appearance: none; appearance: none;/);
 });
+
+test('Settings page in System Settings style: blue accent, drag handles, data rows, grey value; fullscreen × and size capsule', () => {
+  const mac = read('extension/popup-macos.css');
+  assert.match(mac, /--accent: #0a84ff;/);
+  assert.match(mac, /--accent: #007aff;/);
+  const popup = read('extension/popup.js');
+  assert.match(popup, /handle\.className = "provider-handle";/);
+  assert.doesNotMatch(popup, /provider-move/);
+  assert.match(popup, /function startProviderDrag\(event, row, from\)/);
+  assert.match(popup, /event\.key === "ArrowUp" \? index - 1 : event\.key === "ArrowDown" \? index \+ 1/);
+  const html = read('extension/popup.html');
+  assert.match(html, /<div class="settings-group data-group">/);
+  assert.match(html, /<span id="savedDataSummary" class="row-value">/);
+  assert.equal((html.match(/class="setting-row link-row" href="backup\.html/g) || []).length, 2);
+  assert.match(mac, /#trackingPositionValue \{ grid-column: 2; grid-row: 1;[^}]*color: var\(--mac-sub\)/);
+  assert.match(read('src/content/practice.js'), /close\.setAttribute\('aria-label','閉じる'\);close\.title='閉じる（Esc）';close\.innerHTML='<svg/);
+  assert.match(read('extension/liquid-glass.css'), /html #ytmls-fullscreen \.ytmls-full-group:not\(#_\) \{/);
+});

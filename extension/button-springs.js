@@ -23,7 +23,7 @@
     '#ytmls-tools-pane > .ytmls-pane-x', '.ytmls-track-offset-close', '.ytmls-candidate-pin',
     ':is(#ytmls-tools-pane, #ytmls-track-offset-popover) :is(.ytmls-tools-secondary, .ytmls-tools-close, .ytmls-tool-button:not(summary), .ytmls-track-offset-quick > button, .ytmls-track-offset-add, .ytmls-track-offset-reset-all, .ytmls-track-offset-delete)',
     // Fullscreen lyrics.
-    '#ytmls-fullscreen :is(.ytmls-full-transport button, .ytmls-full-size button, .ytmls-full-close, .ytmls-full-return)',
+    '#ytmls-fullscreen :is(.ytmls-full-transport button, .ytmls-full-close, .ytmls-full-return)',
     // アップデートあり's ×, the settings sheet's ×.
     '#ytmls-update-notice .ytmls-update-close', '#ytmls-settings-overlay .ytmls-settings-close',
   ].join(', ');
