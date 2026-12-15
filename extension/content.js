@@ -2203,7 +2203,7 @@ addEventListener('message', (event) => {
         if (videoId !== getAuthoritativeVideoId()) return;
         applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
         closeLyricsToolsPane();
-      } catch (error) { message.textContent = `保存できませんでした: ${error.message}`; }
+      } catch (error) { message.textContent = `保存できませんでした: ${error.message}`; message.dataset.error = "true"; }
       finally { reset.disabled = save.disabled = false; }
     });
 
@@ -5947,14 +5947,17 @@ addEventListener('message', (event) => {
     // Translation and romaji rows share the timestamp of the Japanese row they translate
     // (some sources shift them slightly). A kanji-only row such as 「運命」 counts as Japanese too.
     // English rows with their own timestamp are part of the song and must stay.
-    const japaneseTimes = expected === "ja"
-      ? sourceLines.filter((line) => {
-        if (!Number.isFinite(line?.time)) return false;
-        const stats = getScriptStats(lineTextForLanguage(line));
-        return stats.kana + stats.han >= 1;
-      }).map((line) => line.time)
+    // The same holds for the other languages: an English row in a Korean or Chinese song (common in
+    // K-pop) is part of the song unless it sits on the time of a row in the song's own script.
+    const ownScript = {
+      ja: (stats) => stats.kana + stats.han, ko: (stats) => stats.hangul, zh: (stats) => stats.han,
+      th: (stats) => stats.thai, ar: (stats) => stats.arabic, he: (stats) => stats.hebrew, ru: (stats) => stats.cyrillic,
+    }[expected];
+    const originalTimes = ownScript
+      ? sourceLines.filter((line) => Number.isFinite(line?.time) && ownScript(getScriptStats(lineTextForLanguage(line))) >= 1)
+        .map((line) => line.time)
       : [];
-    const sharesJapaneseTime = (line) => Number.isFinite(line?.time) && japaneseTimes.some((time) => Math.abs(time - line.time) < 0.3);
+    const sharesOriginalTime = (line) => Number.isFinite(line?.time) && originalTimes.some((time) => Math.abs(time - line.time) < 0.3);
 
     for (const line of sourceLines) {
       const text = lineTextForLanguage(line);
@@ -5971,8 +5974,10 @@ addEventListener('message', (event) => {
           // 明確な別スクリプトは行判定がunknownでも落とす。
           if (stats.hangul || stats.thai || stats.arabic || stats.hebrew || stats.cyrillic) foreign = true;
           // 英字だけの行は、日本語の行と同じ時刻に並ぶ訳・ローマ字だけを除外する。
-          if (stats.latin >= 2 && stats.han + stats.kana + stats.hangul === 0 && sharesJapaneseTime(line)) foreign = true;
+          if (stats.latin >= 2 && stats.han + stats.kana + stats.hangul === 0 && sharesOriginalTime(line)) foreign = true;
         }
+      } else if (language === "en") {
+        foreign = sharesOriginalTime(line);
       } else if (language !== "unknown" && language !== expected) {
         foreign = true;
       }
@@ -7400,6 +7405,9 @@ function nextQueueSong(ids, currentId = getAuthoritativeVideoId()) {
  let at = currentId ? ids.findIndex(item => item?.videoId === currentId) : items.findIndex(el => el.hasAttribute('selected'));
  if (at < 0) return null;
  for (let i = at + 1; i < items.length; i++) {
+  // The video version of a song sits right after it in the queue, hidden (#counterpart-renderer,
+  // like apple-shell.js's 次の曲をのぞく): the same song, not the next one.
+  if (items[i].closest?.('#counterpart-renderer')) continue;
   const videoId = String(ids[i]?.videoId || '');
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId) || videoId === currentId) continue;
   const title = text(items[i], '.song-title');
@@ -7526,7 +7534,10 @@ function outroRepeatsOne() {
 }
 
 function outroFirstLine(videoId) {
- const result = typeof readPrefetchedLyrics === 'function' ? readPrefetchedLyrics(videoId) : null;
+ // Looked up ahead, or (not looked up: they win anyway) the song's own saved or pinned lyrics.
+ const result = (typeof readPrefetchedLyrics === 'function' ? readPrefetchedLyrics(videoId) : null) ||
+  (typeof localLyricsResult === 'function' ? localLyricsResult(videoId) : null) ||
+  (typeof getPinnedLyricsEntry === 'function' ? getPinnedLyricsEntry(videoId)?.result : null);
  const line = (Array.isArray(result?.lines) ? result.lines : []).find(item => String(item?.text || '').trim());
  return line ? String(line.text).replace(/\s+/g, ' ').trim() : '';
 }
@@ -9110,10 +9121,14 @@ function savePracticeMenuSetting(key,value){
  const id=practiceVideoId();if(!practiceCurrent(id)||!practiceLocalReady||!practiceSyncReady)return;
  const metadata={title:STATE.lastDisplayedTitle||'',artist:STATE.lastDisplayedArtist||''};
  practiceMenuRevision++;
+ // Shown at once and kept until its save is done (the menu is redrawn from the saved settings every
+ // 300ms: in between, the switch went back to the old side for a moment).
+ if(key!==null)practicePendingSettings[id]={...(practicePendingSettings[id]||{}),[key]:value};
+ const settle=()=>{const pending=practicePendingSettings[id];if(key===null||!pending||pending[key]!==value)return;delete pending[key];if(!Object.keys(pending).length)delete practicePendingSettings[id];};
  void queuePracticeSettingsSave(()=>{const entry=practiceEntry(id);
   if(key===null){const next={...entry,...metadata};delete next.settings;return savePracticeEntry(id,next);}
   return savePracticeEntry(id,{...entry,...metadata,settings:{...(entry.settings||{}),[key]:value}});
- }).catch(e=>{if(typeof reportSaveError==='function')reportSaveError(e);});
+ }).catch(e=>{if(typeof reportSaveError==='function')reportSaveError(e);}).finally(()=>{settle();if(typeof lyricsToolsEl!=='undefined')ensurePracticeControls();});
 }
 function ensurePracticeControls() {
  const menu=lyricsToolsEl?.querySelector('.ytmls-more-menu');if(!menu)return;
@@ -9140,7 +9155,7 @@ function ensurePracticeControls() {
  const available=practiceCurrent(STATE.displayedVideoId)&&STATE.lines.length>0;
  const ready=available&&practiceLocalReady&&practiceSyncReady;
  const own=practiceEntry(practiceVideoId()).settings||{};
- const prefs={...practiceGlobal,...own};
+ const prefs={...practiceGlobal,...own,...(practicePendingSettings[practiceVideoId()]||{})};
  for(const button of group.querySelectorAll(':scope > button')){
   const key=button.dataset.setting;
   // 全画面で表示 also without lyrics (only the reset needs this song's lyrics and settings loaded).
@@ -9314,7 +9329,8 @@ function buildFullscreenNowPlaying(box) {
 // The next song of the queue (次に再生): the item after the playing one.
 function fullscreenNextSong() {
  const text = (el, selector) => String(el?.querySelector(selector)?.textContent || '').replace(/\s+/g, ' ').trim();
- const items = [...document.querySelectorAll('ytmusic-player-queue-item')];
+ // Not the hidden video version that follows each song (#counterpart-renderer): the same song.
+ const items = [...document.querySelectorAll('ytmusic-player-queue-item')].filter(item => !item.closest('#counterpart-renderer'));
  const title = STATE.lastDisplayedTitle || '';
  const marked = items.filter(item => item.hasAttribute('selected'));
  const current = marked.find(item => title && text(item, '.song-title') === title) || marked[0];

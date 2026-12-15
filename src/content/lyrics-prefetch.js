@@ -71,6 +71,9 @@ function nextQueueSong(ids, currentId = getAuthoritativeVideoId()) {
  let at = currentId ? ids.findIndex(item => item?.videoId === currentId) : items.findIndex(el => el.hasAttribute('selected'));
  if (at < 0) return null;
  for (let i = at + 1; i < items.length; i++) {
+  // The video version of a song sits right after it in the queue, hidden (#counterpart-renderer,
+  // like apple-shell.js's 次の曲をのぞく): the same song, not the next one.
+  if (items[i].closest?.('#counterpart-renderer')) continue;
   const videoId = String(ids[i]?.videoId || '');
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId) || videoId === currentId) continue;
   const title = text(items[i], '.song-title');

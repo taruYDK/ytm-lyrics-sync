@@ -453,10 +453,14 @@ function savePracticeMenuSetting(key,value){
  const id=practiceVideoId();if(!practiceCurrent(id)||!practiceLocalReady||!practiceSyncReady)return;
  const metadata={title:STATE.lastDisplayedTitle||'',artist:STATE.lastDisplayedArtist||''};
  practiceMenuRevision++;
+ // Shown at once and kept until its save is done (the menu is redrawn from the saved settings every
+ // 300ms: in between, the switch went back to the old side for a moment).
+ if(key!==null)practicePendingSettings[id]={...(practicePendingSettings[id]||{}),[key]:value};
+ const settle=()=>{const pending=practicePendingSettings[id];if(key===null||!pending||pending[key]!==value)return;delete pending[key];if(!Object.keys(pending).length)delete practicePendingSettings[id];};
  void queuePracticeSettingsSave(()=>{const entry=practiceEntry(id);
   if(key===null){const next={...entry,...metadata};delete next.settings;return savePracticeEntry(id,next);}
   return savePracticeEntry(id,{...entry,...metadata,settings:{...(entry.settings||{}),[key]:value}});
- }).catch(e=>{if(typeof reportSaveError==='function')reportSaveError(e);});
+ }).catch(e=>{if(typeof reportSaveError==='function')reportSaveError(e);}).finally(()=>{settle();if(typeof lyricsToolsEl!=='undefined')ensurePracticeControls();});
 }
 function ensurePracticeControls() {
  const menu=lyricsToolsEl?.querySelector('.ytmls-more-menu');if(!menu)return;
@@ -483,7 +487,7 @@ function ensurePracticeControls() {
  const available=practiceCurrent(STATE.displayedVideoId)&&STATE.lines.length>0;
  const ready=available&&practiceLocalReady&&practiceSyncReady;
  const own=practiceEntry(practiceVideoId()).settings||{};
- const prefs={...practiceGlobal,...own};
+ const prefs={...practiceGlobal,...own,...(practicePendingSettings[practiceVideoId()]||{})};
  for(const button of group.querySelectorAll(':scope > button')){
   const key=button.dataset.setting;
   // 全画面で表示 also without lyrics (only the reset needs this song's lyrics and settings loaded).

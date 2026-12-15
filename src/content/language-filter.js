@@ -382,14 +382,17 @@
     // Translation and romaji rows share the timestamp of the Japanese row they translate
     // (some sources shift them slightly). A kanji-only row such as 「運命」 counts as Japanese too.
     // English rows with their own timestamp are part of the song and must stay.
-    const japaneseTimes = expected === "ja"
-      ? sourceLines.filter((line) => {
-        if (!Number.isFinite(line?.time)) return false;
-        const stats = getScriptStats(lineTextForLanguage(line));
-        return stats.kana + stats.han >= 1;
-      }).map((line) => line.time)
+    // The same holds for the other languages: an English row in a Korean or Chinese song (common in
+    // K-pop) is part of the song unless it sits on the time of a row in the song's own script.
+    const ownScript = {
+      ja: (stats) => stats.kana + stats.han, ko: (stats) => stats.hangul, zh: (stats) => stats.han,
+      th: (stats) => stats.thai, ar: (stats) => stats.arabic, he: (stats) => stats.hebrew, ru: (stats) => stats.cyrillic,
+    }[expected];
+    const originalTimes = ownScript
+      ? sourceLines.filter((line) => Number.isFinite(line?.time) && ownScript(getScriptStats(lineTextForLanguage(line))) >= 1)
+        .map((line) => line.time)
       : [];
-    const sharesJapaneseTime = (line) => Number.isFinite(line?.time) && japaneseTimes.some((time) => Math.abs(time - line.time) < 0.3);
+    const sharesOriginalTime = (line) => Number.isFinite(line?.time) && originalTimes.some((time) => Math.abs(time - line.time) < 0.3);
 
     for (const line of sourceLines) {
       const text = lineTextForLanguage(line);
@@ -406,8 +409,10 @@
           // 明確な別スクリプトは行判定がunknownでも落とす。
           if (stats.hangul || stats.thai || stats.arabic || stats.hebrew || stats.cyrillic) foreign = true;
           // 英字だけの行は、日本語の行と同じ時刻に並ぶ訳・ローマ字だけを除外する。
-          if (stats.latin >= 2 && stats.han + stats.kana + stats.hangul === 0 && sharesJapaneseTime(line)) foreign = true;
+          if (stats.latin >= 2 && stats.han + stats.kana + stats.hangul === 0 && sharesOriginalTime(line)) foreign = true;
         }
+      } else if (language === "en") {
+        foreign = sharesOriginalTime(line);
       } else if (language !== "unknown" && language !== expected) {
         foreign = true;
       }

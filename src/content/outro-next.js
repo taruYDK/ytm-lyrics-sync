@@ -17,7 +17,10 @@ function outroRepeatsOne() {
 }
 
 function outroFirstLine(videoId) {
- const result = typeof readPrefetchedLyrics === 'function' ? readPrefetchedLyrics(videoId) : null;
+ // Looked up ahead, or (not looked up: they win anyway) the song's own saved or pinned lyrics.
+ const result = (typeof readPrefetchedLyrics === 'function' ? readPrefetchedLyrics(videoId) : null) ||
+  (typeof localLyricsResult === 'function' ? localLyricsResult(videoId) : null) ||
+  (typeof getPinnedLyricsEntry === 'function' ? getPinnedLyricsEntry(videoId)?.result : null);
  const line = (Array.isArray(result?.lines) ? result.lines : []).find(item => String(item?.text || '').trim());
  return line ? String(line.text).replace(/\s+/g, ' ').trim() : '';
 }
