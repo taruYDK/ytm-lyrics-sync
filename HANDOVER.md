@@ -768,3 +768,7 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
   - ink-center.js：ボタン自身の hidden が外れて出てきたときも測り直す（中の要素しか見ていなかった）。2 行に折り返したラベルは前の位置合わせを取り消す。
   - player-bridge.js：隠れたタブでフェードアウトが終わったとき、音量を戻す処理が 1 回だけ動くように（一時停止が来ないと待ちが残り、後で自分で止めたときに前の音量に戻されることがあった）。
 - 確認：テスト 407 件、確認用ページで 11 秒後に奥の要素として足した部品の文字が包まれること・後から表示したボタンが測り直されることを確認。エラーは既知の「next invalid-json」のみ。
+
+## 開発版ZIPの作り方（2026-12-15、「zipの中身、解凍したらすぐにものがあるように」）
+- ZIP の直下に `manifest.json` などが並ぶように作る（フォルダーを 1 つ挟まない。README の「ZIPの直下に manifest.json」とそろえる）。
+- 手順：`npm run package` → `dist/ytm-lyrics-sync-v3_8_2/manifest.json` の `version_name` を `3.8.3-dev`、README の 1 行目を `# 歌詞シンクロ v3.8.3-dev（開発版）` に → `(cd dist/ytm-lyrics-sync-v3_8_2 && zip -qr ../../out/ytm-lyrics-sync-v3.8.3-dev.zip .)`。
