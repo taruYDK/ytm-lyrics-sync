@@ -1444,6 +1444,9 @@ html.ytmls-am.music-glass.ytmls-am-paused ytmusic-player:not([video-mode]) #song
   opacity: .55; transform: translateY(10px);
   transition-delay: .25s;
 }
+/* Closing fullscreen: while the artwork flies back (practice.js flyPracticeCover), the shadow waits
+   unseen, then fades in under the landed cover (it showed at the landing place before the cover). */
+html.ytmls-am.music-glass ytmusic-player:not([video-mode]) #song-image[data-ytmls-landing]::before { opacity: 0 !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   html.ytmls-am.music-glass ytmusic-player #song-image, html.ytmls-am.music-glass ytmusic-player #song-image::before { transition: none !important; }
 }

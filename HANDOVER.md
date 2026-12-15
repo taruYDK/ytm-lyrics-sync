@@ -791,3 +791,8 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 - 版を 3.8.3 に（manifest の version・version_name、package.json、README のバッジと「最新版」）。リリースノート `docs/releases/v3.8.3.md`、CHANGELOG の一覧と本文に追加。
 - 配布 ZIP は `npm run package` で `dist/ytm-lyrics-sync-v3_8_3` を作り、その中身を直下に入れて `out/ytm-lyrics-sync-v3.8.3.zip`（フォルダーを挟まない）。
 - main への取り込み依頼（PR）を作成。取り込み後、タグ `v3.8.3` でリリースを公開し ZIP を添付する（リリース文は docs/releases/v3.8.3.md）。
+
+## 全画面を閉じるときのジャケットの影（2026-12-15、「戻る時に戻る前から影があって違和感」）
+- 全画面を閉じると、ジャケットの写しが再生中の画面のジャケットの場所へ飛んで戻る（practice.js flyPracticeCover）。着く先のジャケット（img）は隠していたが、影は `#song-image::before`（apple-shell.css、ジャケットとは別の層）なので先に見えていた。
+- 飛んでいる間は `#song-image` に `data-ytmls-landing` を付けて影を透明に（transition なし）。着いたら外し、影はいつもの opacity の transition（.6s）でふわっと出る。確認用ページで、飛んでいる間は影 0、着いてから 0→1。
+- 開発版 ZIP：v3.8.3 を出したあとの開発版は `3.8.4-dev`（version_name と README 1 行目）、`out/ytm-lyrics-sync-v3.8.4-dev.zip`。

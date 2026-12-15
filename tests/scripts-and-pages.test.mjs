@@ -285,3 +285,10 @@ test('word fill keeps going across words timed by the character; the outline is 
   assert.match(css, /\.ytmls-word \{ text-shadow: none !important; filter: drop-shadow\(0 0 0 transparent\) drop-shadow\(0 0 0 transparent\) var\(--ytmls-line-outline\) !important; \}/);
   assert.match(read('extension/lyrics-motion.css'), /drop-shadow\(0 0 20px rgba\(255, 255, 255, \.38\)\) var\(--ytmls-line-outline\) !important;/);
 });
+
+test('closing fullscreen: the page cover\'s shadow waits until the flying cover has landed', () => {
+  const practice = read('src/content/practice.js');
+  assert.match(practice, /const landingBox=landing\?\.closest\('#song-image'\);landingBox\?\.setAttribute\('data-ytmls-landing',''\);/);
+  assert.match(practice, /landingBox\?\.removeAttribute\('data-ytmls-landing'\);\};/);
+  assert.match(read('extension/apple-shell.css'), /#song-image\[data-ytmls-landing\]::before \{ opacity: 0 !important; transition: none !important; \}/);
+});

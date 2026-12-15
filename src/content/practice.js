@@ -359,12 +359,16 @@ function flyPracticeCover(box,opening){
  // Closing: the page's own artwork waits under the copy until it lands (else it shows twice).
  const landing=opening?null:source.img,landingWas=landing?.style.getPropertyValue('visibility')||'';
  if(landing)landing.style.visibility='hidden';
+ // Its shadow too (a layer of its own behind the cover, apple-shell.css): it showed at the landing
+ // place before the copy got there. It fades in once the copy has landed.
+ const landingBox=landing?.closest('#song-image');landingBox?.setAttribute('data-ytmls-landing','');
  const flight=ghost.animate(opening?[small,large]:[large,small],
   {duration:opening?560:420,easing:opening?'cubic-bezier(.2,.9,.25,1.03)':'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
  // The view's artwork comes back only when this flight is still the current one: one cancelled for
  // the closing flight settles a moment later and must not show it again under the closing copy.
  const done=()=>{ghost.remove();if(opening&&box.coverFlight===flight)cover.style.removeProperty('visibility');
-  if(landing){if(landingWas)landing.style.visibility=landingWas;else landing.style.removeProperty('visibility');}};
+  if(landing){if(landingWas)landing.style.visibility=landingWas;else landing.style.removeProperty('visibility');}
+  landingBox?.removeAttribute('data-ytmls-landing');};
  box.coverFlight=flight;
  flight.finished.then(done,done);
 }
