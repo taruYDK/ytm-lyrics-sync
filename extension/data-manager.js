@@ -127,7 +127,7 @@ function renderSavedTracks() {
     const open = document.createElement('a');
     open.className = 'track-open';
     open.href = `https://music.youtube.com/watch?v=${encodeURIComponent(track.id)}`;
-    open.target = '_blank'; open.rel = 'noopener'; open.textContent = '開く ↗';
+    open.target = '_blank'; open.rel = 'noopener'; open.textContent = '開く';
     open.setAttribute('aria-label', `${track.title || track.id}をYouTube Musicで開く`);
     side.appendChild(open);
     row.append(checkbox, main, side);

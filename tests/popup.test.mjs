@@ -69,12 +69,13 @@ test('settings look like macOS System Settings: sidebar search and app card, a t
   assert.match(search, /if \(title\) title\.textContent = '検索結果';/);
 });
 
-test('the backup page shares the System Settings look: sidebar with the app and its parts, a toolbar, plain groups', () => {
+test('the backup page is a plain page: one stylesheet, no icons or glass, the parts the scripts use', () => {
   const html = readFileSync(new URL('../extension/backup.html', import.meta.url), 'utf8');
-  assert.match(html, /<div class="mac-layout">/);
-  assert.match(html, /<link rel="stylesheet" href="popup-macos\.css">\n<link rel="stylesheet" href="backup-macos\.css">/);
-  assert.match(html, /<a href="#dataManager">/);
-  assert.match(html, /<div class="content-toolbar"><h1>データ保護・管理<\/h1><\/div>/);
+  const css = readFileSync(new URL('../extension/backup-page.css', import.meta.url), 'utf8');
+  assert.deepEqual([...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m => m[1]), ['backup-page.css']);
+  assert.doesNotMatch(html, /<style>|hero-icon|tile-icon|nav-icon/);
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /gradient|backdrop-filter|box-shadow/);
+  for (const id of ['exportButton', 'importButton', 'importFile', 'status', 'storageUsage', 'trackFilter', 'trackView', 'selectAllTracks', 'listSelectionCount', 'visibleTrackCount', 'savedTracks', 'loadMoreTracks', 'refreshTracks', 'selectionCount', 'deleteTracks', 'backupReminder', 'backupVersion', 'dataManager']) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.match(html, /<script src="backup-layout\.js"><\/script>/);
 });
 

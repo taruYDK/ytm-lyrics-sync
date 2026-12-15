@@ -61,7 +61,7 @@ test('Liquid Glass styles load last and fall back to solid surfaces', () => {
 });
 
 test('settings and backup pages use the shared glass and keep switches readable', () => {
-  for (const [page, before] of [['popup.html', 'popup-apple.css'], ['backup.html', 'backup-apple.css']]) {
+  for (const [page, before] of [['popup.html', 'popup-apple.css']]) {
     const html = read(page);
     assert.ok(html.indexOf('pages-glass.css') > html.indexOf(before), `${page} loads the glass after ${before}`);
   }

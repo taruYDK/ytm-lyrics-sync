@@ -1,0 +1,125 @@
+/* The backup page: a plain page. One column of text, hairline rules between the parts, ordinary
+   buttons, and the saved songs as a list. No icons, glass or gradients. Follows the OS light / dark. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --text: #1d1d1f; --sub: #6e6e73; --rule: #e3e3e6; --row: #f5f5f7; --field: #ffffff; --field-edge: #c9c9ce;
+  --button: #f2f2f4; --button-edge: #c9c9ce; --primary: #1d1d1f; --primary-text: #ffffff;
+  --danger: #c4122f; --ok: #1d7a3a; --focus: #0a66d8; --selected: #eef3fc; --note: #fbf6e6; --note-edge: #e6d9a8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1c1e; --text: #ececee; --sub: #98989f; --rule: #333336; --row: #252528; --field: #252528; --field-edge: #48484c;
+    --button: #2c2c2f; --button-edge: #48484c; --primary: #ececee; --primary-text: #1c1c1e;
+    --danger: #ff6b7d; --ok: #6fcf8f; --focus: #5aa2ff; --selected: #232d3d; --note: #2e2a1d; --note-edge: #5a4f2c;
+  }
+}
+
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-size: 14px; line-height: 1.6; -webkit-font-smoothing: antialiased;
+}
+h1, h2, p { margin: 0; }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.page { width: min(720px, 100%); margin: 0 auto; padding: 48px 28px 0; }
+
+.page-head { padding-bottom: 20px; border-bottom: 1px solid var(--rule); }
+.page-head h1 { font-size: 24px; font-weight: 700; line-height: 1.3; }
+.page-meta { margin-top: 2px; font-size: 12.5px; color: var(--sub); }
+
+.reminder { margin-top: 20px; padding: 10px 14px; border: 1px solid var(--note-edge); border-radius: 6px; background: var(--note); font-size: 13px; }
+
+/* 書き出す / 読み込む: the text on the left, its button on the right. */
+.block { display: flex; align-items: flex-start; gap: 32px; padding: 22px 0; border-bottom: 1px solid var(--rule); }
+.block-text { flex: 1; min-width: 0; }
+.block h2 { font-size: 15px; font-weight: 600; }
+.block p { margin-top: 4px; font-size: 13px; color: var(--sub); }
+.block .button { flex: 0 0 auto; margin-top: 2px; min-width: 128px; }
+
+.status { min-height: 0; font-size: 13px; }
+.status:not(:empty) { margin-top: 14px; }
+.status.success { color: var(--ok); }
+.status.error { color: var(--danger); }
+
+/* Buttons: ordinary rounded rectangles. */
+.button {
+  appearance: none; padding: 6px 14px; border: 1px solid var(--button-edge); border-radius: 6px;
+  background: var(--button); color: var(--text); font: inherit; font-size: 13px; font-weight: 500; line-height: 1.5; cursor: pointer;
+}
+.button:hover:not(:disabled) { filter: brightness(.97); }
+@media (prefers-color-scheme: dark) { .button:hover:not(:disabled) { filter: brightness(1.15); } }
+.button.primary { border-color: var(--primary); background: var(--primary); color: var(--primary-text); }
+.button.danger { border-color: var(--danger); background: transparent; color: var(--danger); }
+.button:disabled { opacity: .45; cursor: default; }
+.link-button { appearance: none; padding: 0; border: 0; background: none; color: var(--focus); font: inherit; font-size: 13px; cursor: pointer; }
+.link-button:hover:not(:disabled) { text-decoration: underline; }
+.link-button:disabled { color: var(--sub); cursor: default; }
+
+/* 保存した曲 */
+.songs { padding-top: 32px; }
+.songs-head { display: flex; align-items: baseline; gap: 10px; }
+.songs-head h2 { font-size: 17px; font-weight: 700; }
+.songs-count { font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.songs-head .link-button { margin-left: auto; }
+.usage { margin-top: 2px; font-size: 12.5px; color: var(--sub); }
+
+.songs-tools { display: flex; gap: 8px; margin-top: 16px; }
+.field { display: block; }
+.field:first-child { flex: 1; min-width: 0; }
+.field input, .field select {
+  width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--field-edge); border-radius: 6px;
+  background: var(--field); color: var(--text); font: inherit; font-size: 13px;
+}
+.field select { padding-right: 6px; }
+
+.songs-table { margin-top: 12px; border-top: 1px solid var(--rule); }
+.songs-row, .saved-track { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 9px 4px; border-bottom: 1px solid var(--rule); }
+.songs-header { grid-template-columns: 1fr auto; font-size: 12.5px; color: var(--sub); }
+.select-all { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+#listSelectionCount { font-variant-numeric: tabular-nums; }
+input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--text); cursor: pointer; }
+input[type="checkbox"]:disabled { cursor: default; }
+
+.saved-track { cursor: pointer; }
+.saved-track:hover { background: var(--row); }
+.saved-track[data-selected="true"] { background: var(--selected); }
+.track-main { display: flex; flex-direction: column; min-width: 0; }
+.track-title { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track-artist { font-size: 12.5px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* What is saved for the song: plain words, separated by a middle dot. */
+.track-tags { font-size: 12px; color: var(--sub); }
+.track-tags:empty { display: none; }
+.track-tag + .track-tag::before { content: "・"; }
+.track-tag.favorite { color: var(--text); }
+.track-side { display: flex; align-items: baseline; gap: 14px; font-size: 12.5px; white-space: nowrap; }
+.track-date { color: var(--sub); font-variant-numeric: tabular-nums; }
+.track-open { color: var(--focus); text-decoration: none; }
+.track-open:hover { text-decoration: underline; }
+.saved-empty { padding: 28px 4px; color: var(--sub); font-size: 13px; border-bottom: 1px solid var(--rule); }
+.more { display: block; margin: 12px auto 0; }
+
+/* Delete: stays at the bottom of the window while the list scrolls. */
+.delete-bar {
+  position: sticky; bottom: 0; display: flex; align-items: center; gap: 24px; margin-top: 24px; padding: 14px 0 16px;
+  border-top: 1px solid var(--rule); background: var(--bg);
+}
+.delete-bar p { flex: 1; min-width: 0; font-size: 12.5px; color: var(--sub); }
+.delete-bar strong { display: block; color: var(--text); font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.delete-bar:has(#deleteTracks:not(:disabled)) strong { color: var(--danger); }
+.delete-bar .button { flex: 0 0 auto; min-width: 96px; }
+
+.foot { padding: 8px 0 40px; font-size: 12px; color: var(--sub); }
+
+@media (max-width: 560px) {
+  .page { padding: 28px 16px 0; }
+  .block { flex-direction: column; gap: 12px; }
+  .track-side { flex-direction: column; align-items: flex-end; gap: 0; }
+}
+@media (forced-colors: active) {
+  .button, .field input, .field select { border-color: ButtonText; }
+  .saved-track[data-selected="true"] { outline: 1px solid Highlight; }
+}
