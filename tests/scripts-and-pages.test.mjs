@@ -139,3 +139,19 @@ test('The "…" menu like Apple\'s menus: ✓ items, an A A A size palette, "…
   for (const label of ['歌詞を検索…', '歌詞を編集…', '歌詞を追加…', '設定…']) assert.ok(panel.includes(`"${label}"`), label);
   assert.match(read('src/content/readings.js'), /button\.textContent = 'ふりがなを編集…';/);
 });
+
+test('Panes from the "…" menu: titled as the menu items, a form group for 歌詞を検索, short button names', () => {
+  const panel = read('src/content/lyrics-panel.js');
+  for (const title of ['歌詞を検索', '歌詞を編集', '歌詞を追加']) assert.ok(panel.includes(`heading.textContent = "${title}";`), title);
+  assert.match(panel, /fields\.className = "ytmls-form-group";/);
+  assert.match(panel, /for \(const \[text, input\] of \[\["曲名", titleInput\], \["アーティスト", artistInput\]\]\)/);
+  assert.match(panel, /submit\.textContent = "検索";/);
+  assert.match(panel, /remove\.textContent = "歌詞を削除…";/);
+  const readings = read('src/content/readings.js');
+  assert.match(readings, /heading\.textContent = 'ふりがなを編集';/);
+  assert.match(readings, /reset\.textContent = '自動の読みに戻す';/);
+  assert.match(read('src/content/timing-offset.js'), /<div class="ytmls-track-offset-heading">タイミング調整<\/div>/);
+  const css = read('extension/liquid-glass.css');
+  assert.match(css, /html\.ytmls-lyrics-menu-open #ytmls-reading-status \{ display: none !important; \}/);
+  assert.match(css, /#ytmls-tools-pane \.ytmls-form-row \{ position: relative; display: flex;/);
+});

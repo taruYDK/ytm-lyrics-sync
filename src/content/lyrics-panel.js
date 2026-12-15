@@ -326,7 +326,8 @@
 
     const heading = document.createElement("div");
     heading.className = "ytmls-tools-heading";
-    heading.textContent = "検索条件を修正";
+    // Each pane is titled as its item in the "…" menu (without the "…").
+    heading.textContent = "歌詞を検索";
 
     const form = document.createElement("form");
     form.className = "ytmls-manual-form";
@@ -334,14 +335,14 @@
     const titleInput = document.createElement("input");
     titleInput.type = "text";
     titleInput.required = true;
-    titleInput.placeholder = "曲名";
+    titleInput.placeholder = "曲名を入力";
     titleInput.value = effectiveInfo.title || "";
     titleInput.setAttribute("aria-label", "曲名");
 
     const artistInput = document.createElement("input");
     artistInput.type = "text";
     artistInput.required = true;
-    artistInput.placeholder = "アーティスト";
+    artistInput.placeholder = "アーティスト名を入力";
     artistInput.value = effectiveInfo.artist || "";
     artistInput.setAttribute("aria-label", "アーティスト");
 
@@ -351,7 +352,7 @@
     const submit = document.createElement("button");
     submit.type = "submit";
     submit.className = "ytmls-tools-primary";
-    submit.textContent = "この条件で検索";
+    submit.textContent = "検索";
 
     const auto = document.createElement("button");
     auto.type = "button";
@@ -371,7 +372,19 @@
     // Like a Mac dialog: the main action at the right end, the others on the left.
     submit.classList.add("ytmls-actions-end");
     actions.append(auto, submit);
-    form.append(titleInput, artistInput, actions);
+    // Like a form in Apple's settings: one rounded group, a label on the left of each row.
+    const fields = document.createElement("div");
+    fields.className = "ytmls-form-group";
+    for (const [text, input] of [["曲名", titleInput], ["アーティスト", artistInput]]) {
+      const row = document.createElement("label");
+      row.className = "ytmls-form-row";
+      const name = document.createElement("span");
+      name.className = "ytmls-form-label";
+      name.textContent = text;
+      row.append(name, input);
+      fields.append(row);
+    }
+    form.append(fields, actions);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const videoId = String((baseInfo && baseInfo.videoId) || getAuthoritativeVideoId() || "");
@@ -431,11 +444,11 @@
 
     const heading = document.createElement("div");
     heading.className = "ytmls-tools-heading";
-    heading.textContent = "歌詞を書き換え・削除";
+    heading.textContent = "歌詞を編集";
 
     const note = document.createElement("div");
     note.className = "ytmls-edit-note";
-    note.textContent = "1行が1つのタイミングです。不要な行は空欄にして保存すると表示から削除されます。改行の数は変えないでください。";
+    note.textContent = "1行が1つのタイミングです。行を消すときは、文字だけを消して改行は残してください。";
 
     const form = document.createElement("form");
     form.className = "ytmls-edit-form";
@@ -461,7 +474,7 @@
     const save = document.createElement("button");
     save.type = "submit";
     save.className = "ytmls-tools-primary";
-    save.textContent = "変更を保存";
+    save.textContent = "保存";
 
     const deleteSelectedLines = document.createElement("button");
     deleteSelectedLines.type = "button";
@@ -484,8 +497,8 @@
       textarea.focus();
       textarea.setSelectionRange(caret, caret);
       message.textContent = startLine === endLine
-        ? `${startLine + 1}行目を削除対象にしました。「変更を保存」で確定します。`
-        : `${startLine + 1}〜${endLine + 1}行目を削除対象にしました。「変更を保存」で確定します。`;
+        ? `${startLine + 1}行目を削除対象にしました。「保存」で確定します。`
+        : `${startLine + 1}〜${endLine + 1}行目を削除対象にしました。「保存」で確定します。`;
       delete message.dataset.error;
     });
 
@@ -512,7 +525,7 @@
     close.textContent = "キャンセル";
     close.addEventListener("click", closeLyricsToolsPane);
 
-    // Like a Mac dialog: キャンセル and 変更を保存 at the right end (the main action last), the line and
+    // Like a Mac dialog: キャンセル and 保存 at the right end (the main action last), the line and
     // undo actions on the left.
     close.classList.add("ytmls-actions-end");
     actions.append(deleteSelectedLines, reset, close, save);
@@ -587,11 +600,11 @@
 
     const heading = document.createElement("div");
     heading.className = "ytmls-tools-heading";
-    heading.textContent = "ローカル歌詞を追加";
+    heading.textContent = "歌詞を追加";
 
     const note = document.createElement("div");
     note.className = "ytmls-edit-note";
-    note.textContent = "[00:14.32]歌詞 の形式で貼り付けるか、.lrcファイルを読み込んでください。この曲だけに保存され、常に最優先で表示されます。";
+    note.textContent = "LRC形式（[00:14.32]歌詞）で貼り付けるか、ファイルから読み込みます。保存した歌詞は、この曲でいちばん優先して表示されます。";
 
     const textarea = document.createElement("textarea");
     textarea.className = "ytmls-local-lrc-textarea";
@@ -659,7 +672,7 @@
     const save = document.createElement("button");
     save.type = "button";
     save.className = "ytmls-tools-primary";
-    save.textContent = "ローカル歌詞を保存";
+    save.textContent = "保存";
     save.addEventListener("click", async () => {
       save.disabled = true;
       const stored = await saveLocalLyricsEntry(videoId, textarea.value, info);
@@ -676,7 +689,7 @@
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "ytmls-tools-secondary ytmls-tools-destructive";
-    remove.textContent = "ローカル歌詞を削除";
+    remove.textContent = "歌詞を削除…";
     remove.disabled = !getLocalLyricsEntry(videoId);
     remove.addEventListener("click", async () => {
       if (!window.confirm("この曲に保存したローカル歌詞を本当に削除しますか？")) return;

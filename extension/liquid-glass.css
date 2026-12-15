@@ -1112,3 +1112,41 @@ html #ytmls-more .ytmls-diagnostics-button[data-icon]:not(#_)::before {
   -webkit-mask: var(--lg-icon) center / contain no-repeat; mask: var(--lg-icon) center / contain no-repeat;
 }
 #ytmls-more [data-icon="copy"] { --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='12' height='12' rx='2.5'/%3E%3Cpath d='M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8'/%3E%3C/svg%3E"); }
+
+/* ---------- The panes opened from the "…" menu, like Apple's sheets ----------
+   Text fields are plain filled rounded fields (no inner shadow, no rim); the one being typed in gets
+   the soft accent ring of a Mac focus ring instead of a bright glow. 歌詞を検索's two fields are one
+   rounded group with a label on the left of each row (a form in Apple's settings). Field titles above
+   a field (編集する行 and the others) are small grey text, not bold headings; LRC times line up. */
+html #ytmls-tools-pane :is(input[type="text"], input[type="number"], input:not([type]), textarea, select):not(#_) {
+  border: 0 !important; border-radius: 8px !important; background-color: rgb(var(--lg-ink) / .08) !important; box-shadow: none !important;
+  outline: none !important; transition: box-shadow .15s ease;
+}
+html #ytmls-tools-pane :is(input[type="text"], input[type="number"], input:not([type]), textarea, select):not(#_):focus-visible,
+html #ytmls-tools-pane :is(textarea, input[type="text"]):not(#_):focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lg-accent) 45%, transparent) !important;
+}
+#ytmls-tools-pane :is(.ytmls-edit-textarea, .ytmls-local-lrc-textarea) { font-variant-numeric: tabular-nums; line-height: 1.55; }
+
+#ytmls-tools-pane .ytmls-manual-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+#ytmls-tools-pane .ytmls-form-group { border-radius: 10px; background: rgb(var(--lg-ink) / .08); overflow: hidden; }
+#ytmls-tools-pane .ytmls-form-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; cursor: text; }
+#ytmls-tools-pane .ytmls-form-row + .ytmls-form-row::before { content: ""; position: absolute; top: 0; left: 12px; right: 0; height: .5px; background: rgb(var(--lg-ink) / .18); }
+#ytmls-tools-pane .ytmls-form-label { flex: 0 0 6.5em; font-size: 13px; color: rgb(var(--lg-ink) / .62); }
+html #ytmls-tools-pane .ytmls-form-row > input:not(#_) {
+  flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 0 !important; border-radius: 0 !important;
+  background: transparent !important; box-shadow: none !important; font-size: 13.5px;
+}
+#ytmls-tools-pane .ytmls-form-row:focus-within { background: rgb(var(--lg-ink) / .05); }
+#ytmls-tools-pane .ytmls-form-row > input:focus-visible { outline: none; }
+
+html #ytmls-tools-pane .ytmls-reading-field :is(label, .ytmls-reading-field-label):not(#_),
+html #ytmls-tools-pane .ytmls-reading-editor #ytmls-reading-form > .ytmls-reading-field > label:not(#_) {
+  font-size: 12px !important; font-weight: 500 !important; color: rgb(var(--lg-ink) / .62) !important;
+}
+/* The rows of 歌詞を検索 show no ring of their own (the row's tint marks the field being typed in). */
+html #ytmls-tools-pane .ytmls-form-row > input:not(#_):is(:focus, :focus-visible) { box-shadow: none !important; }
+/* 読み仮名を準備中… sits under the "…" button: hidden while the menu or a pane is open, where it lay
+   over the pane's ×. */
+html.ytmls-lyrics-menu-open #ytmls-reading-status { display: none !important; }
+#ytmls-tools:has(#ytmls-track-offset-button[aria-expanded="true"]) #ytmls-reading-status { display: none !important; }
