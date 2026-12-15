@@ -641,3 +641,13 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
   1. **書き方の誤りで無視されていた文字の指定が 4 か所**：`font: 600 13px/1.4 inherit` のように、`font` のまとめ書きで書体に `inherit` を使うと、ブラウザはその行を丸ごと捨てる（太さ・大きさ・行の高さも効かない）。→ 一つずつの指定（`font-family: inherit; font-size: …; font-weight: …; line-height: …`）に直した。場所：backup-apple.css の `button`、liquid-glass.css の歌詞候補の「ファイルを選択」ボタン、pages-glass.css の設定画面の切り替えボタン（`.segmented > button`、選ばれていない側が 13.33px の太字になっていた → 意図どおり 12.5px・普通の太さ）、popup-macos.css の設定の検索欄（13.33px → 13px）。確認用ページで設定画面・バックアップ画面の前後を測り、ボタンの高さがほぼ変わらない（バックアップの切り替えが 27→26px）ことを確認。
   2. music-glass.css の動く霞（`.music-glass-aurora`）の `will-change: transform` を外した：動きはもう止めてある（`animation: none !important`）のに、画面の 1.5 倍の大きさの層を 2 枚、ずっと別に確保していた。
   バグではないが使われていないもの（害はないので残した）：style.css の候補バッジ `data-level="top"/"mid"`（実際は high/medium/low）、`#ytmls-more[open] > summary::after` の「⌃」（後のルールで消える）、apple-shell.css の `.ytmls-am-shuffle.is-recent`（付けるコードがない）。liquid-glass.css の `#ytmls-track-offset-popover [hidden]` などの同じルールの重複。「アニメーション」オフでも、歌詞候補・…メニューを開くときの 0.12 秒のフェード（theme.css の `ytmls-enter`）は前から残っている（動きを減らす設定では止まる）。
+- **2026-12-15 の HTML・説明文書の 1 行ずつの確認**（popup.html・backup.html・readings-offscreen.html・manifest.json・README・docs・.github）で直したこと：
+  1. 設定画面の「歌詞提供元」の説明が「その下の5つの取得元」→ 実際は 6 つ（YouTube Music・Better Lyrics・LRCLIB・Unison・BiniLyrics・Karalyr）。区画の読み上げ名（aria-label）を見出しにそろえた（歌詞追跡→自動追跡、データ保護→データ管理）。
+  2. backup.html の中の `<style>` にも `font: 700 13px inherit` の誤り（後の CSS で上書きされるので見た目は変わらないが直した）。
+  3. README：「できること」に和訳がなかった、「小・中・大」「曲ごとの表示」が文字サイズを曲ごとに保存すると書いたまま（3.8.2 からすべての曲に共通）、設定の一覧の抜け、バックアップに含まないものが「Music Glassの背景設定」だけ（実際は見た目の設定のほとんどが端末だけの保存）。
+  4. docs/PRIVACY.md：和訳（ブラウザー内蔵の翻訳）の節がなく、逆に「翻訳の表示機能は提供していません」と古いまま → 和訳の節を足し、古い文を消した。次の曲の先読みでも曲名などを送ること、診断情報の中身（次の曲の先読みの状況・動作の計測、「詳しい情報をコピー」）を足した。「お問い合わせ」を最後へ。日付を更新。
+  5. docs/PRACTICE.md：「この曲の表示設定」「ローマ字を表示」など今はない名前、「追跡をOFFにすると」（その設定はもうない）、「閉じるボタンは最初の3秒だけ」（今はマウスを近づけたとき）、「ブラウザーが全画面を許可しない場合」（ブラウザーの全画面は使っていない）を今の動きに直した。
+  6. docs/MUSIC-GLASS.md：「表示 → 再生バーの変更」という設定はもうない → 今の設定の説明に書き直した。
+  7. バグ報告のひな形に「診断情報」の欄。DEVELOPMENT.md に確認用ページ（scripts/preview）の使い方。
+  見たが直さなかったもの：DEVELOPMENT.md の古い版ごとの記録と CHANGELOG・リリースノートは当時の記録なのでそのまま。manifest の `minimum_chrome_version: 111` はそのまま（`linear()` の動きなど一部の見た目は 113 以降でないと付かないが、動作には影響しない）。
+  **3.8.3 を出すときは**、README の設定の一覧に「曲の終わりに次の曲を表示」を足すこと（開発版の機能なので今は README に書いていない）。
