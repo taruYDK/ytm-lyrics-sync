@@ -15,52 +15,68 @@
 
   <p id="backupReminder" class="reminder" role="status" hidden></p>
 
-  <section class="block" aria-labelledby="exportHeading">
-    <div class="block-text">
-      <h2 id="exportHeading">書き出す</h2>
-      <p>設定と、曲ごとに保存したもの（タイミングの補正、固定した歌詞、自分で入れた歌詞、歌詞の修正、ふりがな、曲ごとの表示）を、1つのファイルにまとめて保存します。歌詞のキャッシュは入りません。</p>
+  <section class="section" aria-labelledby="backupHeading">
+    <h2 class="section-title" id="backupHeading">バックアップと復元</h2>
+    <div class="group">
+      <div class="row">
+        <div class="row-text">
+          <span class="row-title">バックアップを書き出す</span>
+          <span class="row-sub">設定と曲ごとのデータを、1つのファイルに保存します。</span>
+        </div>
+        <button type="button" id="exportButton" class="button default">書き出す…</button>
+      </div>
+      <div class="row">
+        <div class="row-text">
+          <span class="row-title">バックアップから復元</span>
+          <span class="row-sub">書き出したファイルを選ぶと、今のデータと置き換わります。</span>
+        </div>
+        <button type="button" id="importButton" class="button">ファイルを選択…</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden />
+      </div>
     </div>
-    <button type="button" id="exportButton" class="button primary">書き出す…</button>
+    <p class="section-foot">曲ごとのデータは、タイミングの補正、固定した歌詞、自分で入れた歌詞、歌詞の修正、ふりがな、曲ごとの表示です。歌詞のキャッシュは含まれません。</p>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
   </section>
 
-  <section class="block" aria-labelledby="importHeading">
-    <div class="block-text">
-      <h2 id="importHeading">読み込む</h2>
-      <p>書き出したファイルから元に戻します。今のデータは、ファイルの内容で置き換わります。</p>
+  <section class="section" aria-labelledby="usageHeading">
+    <h2 class="section-title" id="usageHeading">使用状況</h2>
+    <div class="group">
+      <div class="row">
+        <span class="row-title">保存した曲</span>
+        <span class="row-value"><span id="savedCount">–</span> 曲</span>
+      </div>
+      <div class="row">
+        <span class="row-title">曲のデータ</span>
+        <span class="row-value" id="savedBytes">–</span>
+      </div>
+      <div class="row meter-row" aria-hidden="true"><span class="meter"><span class="meter-fill" id="storageMeter"></span></span></div>
     </div>
-    <button type="button" id="importButton" class="button">ファイルを選ぶ…</button>
-    <input type="file" id="importFile" accept="application/json,.json" hidden />
+    <p class="section-foot" id="storageUsage">使用量を確認中…</p>
   </section>
 
-  <div id="status" class="status" role="status" aria-live="polite"></div>
-
-  <section class="songs" id="dataManager" aria-labelledby="savedHeading">
-    <div class="songs-head">
-      <h2 id="savedHeading">保存した曲</h2>
-      <span class="songs-count" id="visibleTrackCount"></span>
-      <button type="button" id="refreshTracks" class="link-button">一覧を更新</button>
+  <section class="section" id="dataManager" aria-labelledby="savedHeading">
+    <div class="section-title-row">
+      <h2 class="section-title" id="savedHeading">保存した曲</h2>
+      <button type="button" id="refreshTracks" class="link-button">更新</button>
     </div>
-    <p class="usage" id="storageUsage" role="status">使用量を確認中…</p>
-
     <div class="songs-tools">
-      <label class="field">
-        <span class="visually-hidden">曲名・アーティスト・曲IDで絞り込む</span>
-        <input type="search" id="trackFilter" placeholder="曲名・アーティストで絞り込む" autocomplete="off" />
+      <label class="search">
+        <span class="visually-hidden">曲名・アーティスト・曲IDで検索</span>
+        <input type="search" id="trackFilter" placeholder="検索" autocomplete="off" />
       </label>
-      <label class="field">
-        <span class="visually-hidden">並び順</span>
-        <select id="trackView">
-          <option value="recent">保存した順</option>
-          <option value="pinned">お気に入り（固定した曲）</option>
-          <option value="name">曲名順</option>
-        </select>
-      </label>
+      <div class="segmented" role="radiogroup" aria-label="表示する曲">
+        <button type="button" role="radio" data-view="recent" aria-checked="true">最近</button>
+        <button type="button" role="radio" data-view="pinned" aria-checked="false">お気に入り</button>
+        <button type="button" role="radio" data-view="name" aria-checked="false">名前順</button>
+      </div>
+      <select id="trackView" class="visually-hidden" tabindex="-1" aria-hidden="true">
+        <option value="recent">最近</option><option value="pinned">お気に入り</option><option value="name">名前順</option>
+      </select>
     </div>
-
-    <div class="songs-table">
-      <div class="songs-row songs-header">
-        <label class="select-all"><input type="checkbox" id="selectAllTracks"> すべて選ぶ</label>
-        <span id="listSelectionCount"></span>
+    <div class="group songs">
+      <div class="row songs-header">
+        <label class="select-all"><input type="checkbox" id="selectAllTracks"> すべて選択</label>
+        <span class="songs-meta"><span id="listSelectionCount"></span><span id="visibleTrackCount"></span></span>
       </div>
       <div id="savedTracks"></div>
     </div>
@@ -68,11 +84,11 @@
   </section>
 
   <div class="delete-bar">
-    <p><strong id="selectionCount">0曲選択</strong><span>選んだ曲について保存したもの（補正・歌詞・ふりがな・表示など）をすべて消します。元に戻すにはバックアップが必要です。</span></p>
-    <button type="button" id="deleteTracks" class="button danger" disabled>削除…</button>
+    <p><strong id="selectionCount">0曲選択</strong><span>選んだ曲について保存したものをすべて削除します。元に戻すにはバックアップが必要です。</span></p>
+    <button type="button" id="deleteTracks" class="button destructive" disabled>削除…</button>
   </div>
 
-  <p class="foot">削除や読み込みのあとは、開いている YouTube Music のタブを再読み込みしてください。</p>
+  <p class="foot">削除や復元のあとは、開いている YouTube Music のタブを再読み込みしてください。</p>
 </main>
 <script src="details-motion.js"></script>
 <script src="backup-reminder.js"></script>

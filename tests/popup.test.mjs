@@ -69,13 +69,13 @@ test('settings look like macOS System Settings: sidebar search and app card, a t
   assert.match(search, /if \(title\) title\.textContent = '検索結果';/);
 });
 
-test('the backup page is a plain page: one stylesheet, no icons or glass, the parts the scripts use', () => {
+test('the backup page is in Apple\'s own style: one stylesheet, no icons or glass, the parts the scripts use', () => {
   const html = readFileSync(new URL('../extension/backup.html', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../extension/backup-page.css', import.meta.url), 'utf8');
   assert.deepEqual([...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m => m[1]), ['backup-page.css']);
   assert.doesNotMatch(html, /<style>|hero-icon|tile-icon|nav-icon/);
-  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /gradient|backdrop-filter|box-shadow/);
-  for (const id of ['exportButton', 'importButton', 'importFile', 'status', 'storageUsage', 'trackFilter', 'trackView', 'selectAllTracks', 'listSelectionCount', 'visibleTrackCount', 'savedTracks', 'loadMoreTracks', 'refreshTracks', 'selectionCount', 'deleteTracks', 'backupReminder', 'backupVersion', 'dataManager']) assert.match(html, new RegExp(`id="${id}"`), id);
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /backdrop-filter|linear-gradient\((?!#000, #000)/, 'no glass and no gradients (the one plain fill is the dash in a half-checked circle)');
+  for (const id of ['exportButton', 'importButton', 'importFile', 'status', 'storageUsage', 'trackFilter', 'trackView', 'selectAllTracks', 'listSelectionCount', 'visibleTrackCount', 'savedTracks', 'loadMoreTracks', 'refreshTracks', 'selectionCount', 'deleteTracks', 'backupReminder', 'backupVersion', 'dataManager', 'savedCount', 'savedBytes', 'storageMeter']) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.match(html, /<script src="backup-layout\.js"><\/script>/);
 });
 
