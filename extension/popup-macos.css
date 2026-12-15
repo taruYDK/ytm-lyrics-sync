@@ -78,6 +78,17 @@ html.is-searching .section-title.is-panel-title { display: block; }
 .label, .setting-row > label:first-child { font-size: 13px !important; font-weight: 400 !important; color: var(--mac-text) !important; }
 .hint { font-size: 11px !important; line-height: 1.4 !important; color: var(--mac-sub) !important; }
 .help-details > summary { font-size: 12.5px !important; font-weight: 500 !important; }
+/* Like System Settings: no browser triangle on the left, a small grey chevron on the right that
+   turns down when open (and back while folding shut, details-motion.js). */
+.help-details > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none !important; }
+.help-details > summary::-webkit-details-marker { display: none; }
+.help-details > summary::after {
+  content: ""; flex: 0 0 auto; width: 6px; height: 6px; margin-right: 4px;
+  border-right: 1.6px solid var(--mac-sub); border-bottom: 1.6px solid var(--mac-sub);
+  transform: rotate(-45deg); transition: transform .2s ease;
+}
+.help-details[open]:not([data-closing="true"]) > summary::after { transform: translateY(-2px) rotate(45deg); }
+@media (prefers-reduced-motion: reduce) { .help-details > summary::after { transition: none; } }
 .data-button {
   border: 1px solid var(--mac-hair) !important; border-radius: 8px !important; background: var(--mac-group) !important;
   box-shadow: none !important; color: var(--accent) !important; font-weight: 500 !important; transform: none !important; filter: none !important;

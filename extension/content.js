@@ -3531,9 +3531,10 @@ addEventListener('message', (event) => {
         <input class="ytmls-track-offset-range" type="range" min="-${TRACK_TIMING_OFFSET_LIMIT_MS}" max="${TRACK_TIMING_OFFSET_LIMIT_MS}" step="100" value="0" aria-label="歌詞タイミング補正" />
         <div class="ytmls-track-offset-ends"><span>遅く（−）</span><span>早く（＋）</span></div>
         <div class="ytmls-track-offset-quick">
-          <button type="button" data-delta="-500">−0.5</button><button type="button" data-delta="-100">−0.1</button>
-          <button type="button" data-reset-point="1">リセット</button>
-          <button type="button" data-delta="100">＋0.1</button><button type="button" data-delta="500">＋0.5</button>
+          <button type="button" class="ytmls-track-offset-reset-point" data-reset-point="1">リセット</button>
+          <span class="ytmls-stepper" role="group" aria-label="タイミングを少しずつ動かす">
+            <button type="button" data-delta="-500" aria-label="0.5秒遅く">−0.5</button><button type="button" data-delta="-100" aria-label="0.1秒遅く">−0.1</button><button type="button" data-delta="100" aria-label="0.1秒早く">＋0.1</button><button type="button" data-delta="500" aria-label="0.5秒早く">＋0.5</button>
+          </span>
         </div>`;
       group.querySelector('.ytmls-track-offset-point-label').textContent = formatTrackPosition(point.position, duration);
       group.querySelector('.ytmls-track-offset-value').textContent = formatOffsetMs(point.offsetMs);

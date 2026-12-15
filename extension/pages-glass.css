@@ -224,13 +224,13 @@ button.primary { border: 0 !important; background: var(--accent) !important; box
 :where(button:not(.provider-move):not(.track-open):not([role="tab"]):not([role="radio"]):not(.icon-button)) { font-size: 13px; font-weight: 600; }
 
 /* ---------- Switches, like iOS 26's ----------
-   A 60 × 28 track inside a thin rim of clear glass, a white capsule knob (38 × 24) with a soft
-   shadow, #34c759 when on. While pressed the knob stretches toward the
+   A 60 × 28 track with no rim around it (a ring of glass read as a thick dark edge in dark mode),
+   a white capsule knob (38 × 24) with a soft shadow, #34c759 when on. While pressed the knob stretches toward the
    middle; it can also be held and slid (switch-drag.js), and it settles with a small spring. */
 .switch, .switch.small { width: 60px !important; height: 28px !important; flex: 0 0 60px; touch-action: pan-y; }
 .slider {
   border-radius: 999px !important; background: rgb(120 120 128 / .32) !important;
-  box-shadow: 0 0 0 3px rgb(255 255 255 / .13), 0 0 0 3.5px rgb(255 255 255 / .05), 0 2px 6px 2px rgb(0 0 0 / .18) !important;
+  box-shadow: none !important;
   transition: background-color .25s ease !important;
 }
 .slider::before, .switch.small .slider::before {
@@ -272,7 +272,6 @@ html.ytmls-switch-lens .switch.is-landing:not(#_) .slider::before {
 .switch.is-settling:not(#_) .slider::before { transition: none !important; }
 @media (prefers-color-scheme: light) {
   .slider, .switch.is-drag-off:not(#_) .slider { background: rgb(120 120 128 / .16) !important; }
-  .slider { box-shadow: 0 0 0 3px rgb(0 0 0 / .06), 0 0 0 3.5px rgb(255 255 255 / .6), 0 2px 6px 2px rgb(0 0 0 / .08) !important; }
 }
 @media (prefers-reduced-motion: reduce) { .slider, .slider::before { transition: none !important; } }
 

@@ -92,7 +92,7 @@ test('the その他 button is a header pill, not a chip inside the menu (same gl
   assert.equal(css.split(chip).length - 1, css.split(chip + ':not(summary)').length - 1);
   assert.equal(css.split(chip + ':not(summary)').length - 1, 2);
   // Its press is a spring now (button-springs.js); the pane buttons it covers leave the その他 summary out too.
-  assert.ok(read('button-springs.js').includes('.ytmls-tools-close, .ytmls-tool-button:not(summary), .ytmls-track-offset-quick button'));
+  assert.ok(read('button-springs.js').includes('.ytmls-tools-close, .ytmls-tool-button:not(summary), .ytmls-track-offset-quick > button'));
 });
 
 test('その他 menu: rim on the menu, a scrolling body inside, regular rows with line icons', () => {

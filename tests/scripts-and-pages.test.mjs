@@ -51,3 +51,18 @@ test('backup file: a short name with the local date; the format name inside stay
   assert.doesNotMatch(src, /toISOString\(\)\.slice\(0, 10\)/, 'not the UTC date');
   assert.match(src, /const BACKUP_FORMAT = "ytm-lyrics-sync-backup";/);
 });
+
+test('Apple-style controls: switch without a rim, chevron disclosure, timing stepper, flat main button', () => {
+  const pages = read('extension/pages-glass.css');
+  assert.doesNotMatch(pages, /0 0 0 3px rgb\(255 255 255 \/ \.13\)/, 'the switch track has no glass rim');
+  const mac = read('extension/popup-macos.css');
+  assert.match(mac, /\.help-details > summary::-webkit-details-marker \{ display: none; \}/);
+  assert.match(mac, /\.help-details > summary::after \{/);
+  const timing = read('src/content/timing-offset.js');
+  assert.match(timing, /<span class="ytmls-stepper" role="group"/);
+  for (const delta of ['-500', '-100', '100', '500']) assert.ok(timing.includes(`data-delta="${delta}"`), delta);
+  assert.match(timing, /class="ytmls-track-offset-reset-point" data-reset-point="1"/);
+  const glass = read('extension/liquid-glass.css');
+  assert.match(glass, /:is\(\.ytmls-tools-primary, \.ytmls-reading-primary\):not\(#_\) \{\n\s*border: 0 !important; background: var\(--lg-accent\) !important; box-shadow: none !important;/);
+  assert.match(glass, /html #ytmls-tools-pane select:not\(#_\) \{\n\s*-webkit-appearance: none; appearance: none;/);
+});

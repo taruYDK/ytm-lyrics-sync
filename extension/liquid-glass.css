@@ -1022,3 +1022,64 @@ html.ytmls-switch-lens #ytmls-more .ytmls-menu-switch-row.is-landing:not(#_) > .
   max-height: calc(100% - 60px);
   overflow-y: auto;
 }
+
+/* ---------- Apple-style controls in the lyrics panes ----------
+   The round × is the quiet one from Apple's sheets: a filled grey circle with a small grey ×, no rim.
+   The main button (この行を保存) is one flat accent colour, without the gloss and glow. In 歌詞のタイミング
+   the four step buttons are one joined stepper (like UIStepper), with リセット as a tinted text button
+   beside it, and 今の位置で区切る is a tinted "＋ add" row rather than a wide filled bar.
+   :not(#_) lifts these above the glass chip rules earlier in this file and in style.css. */
+html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_) {
+  width: 26px !important; height: 26px !important; border: 0 !important; border-radius: 999px !important;
+  background: rgb(var(--lg-ink) / .12) !important; box-shadow: none !important; color: rgb(var(--lg-ink) / .62) !important;
+}
+html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_) svg { width: 9px; height: 9px; }
+html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_) svg path { stroke-width: 2.2; }
+html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_):hover { background: rgb(var(--lg-ink) / .18) !important; color: rgb(var(--lg-ink) / .78) !important; }
+
+html #ytmls-tools-pane :is(.ytmls-tools-primary, .ytmls-reading-primary):not(#_) {
+  border: 0 !important; background: var(--lg-accent) !important; box-shadow: none !important; color: #fff !important;
+}
+html #ytmls-tools-pane :is(.ytmls-tools-primary, .ytmls-reading-primary):not(#_):hover:not(:disabled) { filter: brightness(1.08); }
+
+#ytmls-track-offset-popover .ytmls-track-offset-quick:not(.ytmls-track-nudge) { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; }
+html #ytmls-track-offset-popover .ytmls-track-offset-quick > button.ytmls-track-offset-reset-point:not(#_) {
+  height: auto !important; padding: 4px 2px !important; border: 0 !important; background: none !important; box-shadow: none !important;
+  color: var(--lg-accent) !important; font-size: 12.5px !important; font-weight: 500 !important;
+}
+html #ytmls-track-offset-popover .ytmls-track-offset-quick > button.ytmls-track-offset-reset-point:not(#_):hover { filter: none; opacity: .75; }
+#ytmls-track-offset-popover .ytmls-stepper {
+  display: inline-flex; flex: 0 0 auto; overflow: hidden; border-radius: 9px; background: rgb(var(--lg-ink) / .1);
+}
+html #ytmls-track-offset-popover .ytmls-stepper > button:not(#_) {
+  position: relative; width: 50px !important; height: 30px !important; padding: 0 !important;
+  border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important;
+  color: rgb(var(--lg-ink) / .92) !important; font-size: 12px !important; font-weight: 500 !important; font-variant-numeric: tabular-nums;
+  transition: background-color .12s ease !important;
+}
+/* A hairline between the segments; the middle one (between − and ＋) a little stronger. */
+#ytmls-track-offset-popover .ytmls-stepper > button + button::before {
+  content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 1px; background: rgb(var(--lg-ink) / .16);
+}
+#ytmls-track-offset-popover .ytmls-stepper > button:nth-child(3)::before { top: 4px; bottom: 4px; background: rgb(var(--lg-ink) / .26); }
+html #ytmls-track-offset-popover .ytmls-stepper > button:not(#_):hover { filter: none; background: rgb(var(--lg-ink) / .08) !important; }
+html #ytmls-track-offset-popover .ytmls-stepper > button:not(#_):active { background: rgb(var(--lg-ink) / .18) !important; }
+#ytmls-track-offset-popover .ytmls-stepper > button:focus-visible { outline: 2px solid var(--lg-accent); outline-offset: -2px; }
+
+html #ytmls-track-offset-popover button.ytmls-track-offset-add:not(#_) {
+  width: auto !important; min-height: 0 !important; margin: 12px 0 0 !important; padding: 4px 2px !important;
+  border: 0 !important; background: none !important; box-shadow: none !important;
+  color: var(--lg-accent) !important; font-size: 13px !important; font-weight: 500 !important; text-align: left;
+}
+html #ytmls-track-offset-popover button.ytmls-track-offset-add:not(#_):hover:not(:disabled) { filter: none; opacity: .75; }
+
+/* Pop-up menus in the panes (ふりがな編集's 編集する行, and the others) end in the small up-and-down
+   chevrons of a Mac pop-up button, not the browser's own ⌄. */
+html #ytmls-tools-pane select:not(#_) {
+  -webkit-appearance: none; appearance: none; padding-right: 30px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14' fill='none' stroke='%23ffffff' stroke-opacity='.7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5l3-3 3 3M2 9l3 3 3-3'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important; background-position: right 11px center !important; background-size: 8px 12px !important;
+}
+html:root[data-ytmls-theme="light"] #ytmls-tools-pane select:not(#_) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14' fill='none' stroke='%23000000' stroke-opacity='.55' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5l3-3 3 3M2 9l3 3 3-3'/%3E%3C/svg%3E") !important;
+}
