@@ -335,3 +335,13 @@ test('the lyrics tool pane grows and shrinks on a spring, with a setting to turn
   assert.match(read('extension/backup.js'), /"paneResizeMotion"/);
   assert.match(read('extension/backup-validation.js'), /'paneResizeMotion'\]/);
 });
+
+test('opening and closing the lyrics tool pane: the lyrics slide with the glass, the follow-up scroll done inside the slide', () => {
+  const js = read('src/content/pane-resize.js');
+  assert.match(read('src/content/lyrics-panel.js'), /if \(typeof watchPaneMorph === "function"\) watchPaneMorph\(lyricsToolsPaneEl\);/);
+  assert.match(js, /observe\(pane, \{attributes: true, attributeFilter: \['data-morphing'\]\}\)/);
+  assert.match(js, /pane\.style\.setProperty\('display', 'none'\);\s*before = mark\.getBoundingClientRect\(\)\.top;/, 'opening: measured as if the pane were not there');
+  assert.match(js, /scrollCurrentLineIntoView\(line, 'auto'\);\s*const now = mark\.getBoundingClientRect\(\)\.top;/, 'the realignment counted before the slide starts');
+  assert.match(js, /\{duration: GLASS_MORPH_OPEN_MS, easing: paneResizeEasing\(\)\}/);
+  assert.match(js, /if \(!state \|\| !paneResizeAllowed\(\) \|\| !pane\.parentElement\) return;/, 'off with the same setting');
+});

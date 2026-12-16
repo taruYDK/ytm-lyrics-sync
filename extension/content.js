@@ -2888,6 +2888,8 @@ addEventListener('message', (event) => {
     lyricsToolsPaneEl.id = "ytmls-tools-pane";
     // Its height moves on a spring when its content changes (pane-resize.js).
     if (typeof watchPaneResize === "function") watchPaneResize(lyricsToolsPaneEl);
+    // The lyrics slide with it as it opens and closes from the "…" menu (pane-resize.js).
+    if (typeof watchPaneMorph === "function") watchPaneMorph(lyricsToolsPaneEl);
     // Every pane closes from a round × at its top right, like the timing pane (each pane is built
     // afresh, so the × is put back whenever its content is replaced). The panes' own 閉じる buttons
     // stay in the page for focus and keyboard order, hidden (liquid-glass.css).
@@ -10234,6 +10236,54 @@ function watchPaneResize(pane) {
   const settle = () => { if (running === animation) { running = null; last = pane.hidden ? 0 : pane.offsetHeight; } };
   animation.onfinish = settle; animation.oncancel = settle;
  }).observe(pane, {childList: true, subtree: true});
+}
+// Opening and closing from the "…" menu (glass-morph.js): the glass grows out of the button over
+// half a second, but the lyrics below jumped down to make room at once (and, closing, jumped back
+// up at once). They now slide with the glass: from where they were to where they go, with the same
+// spring (opening) or ease (closing) as the glass.
+function slidePaneFollowers(pane) {
+ const state = pane.dataset.morphing;
+ if (!state || !paneResizeAllowed() || !pane.parentElement) return;
+ const followers = [];
+ for (let el = pane.nextElementSibling; el; el = el.nextElementSibling) if (!el.hidden && typeof el.animate === 'function') followers.push(el);
+ if (!followers.length) return;
+ // The current lyric line (else the first thing below) is what the eye follows: it starts where it
+ // was and slides to where it goes, so the follow-up scroll that keeps it at its place in the list
+ // (tracking.js) is done now, inside the slide (left to the next frame, it made a jump in the middle).
+ const line = typeof listEl !== 'undefined' && listEl && followers.includes(listEl) && STATE.currentIndex >= 0 ? listEl.children[STATE.currentIndex] : null;
+ const mark = line || followers[0];
+ // Where it sat without the pane taking room (opening: the pane not there; closing: the pane,
+ // lifted out of the layout for its shrink, still in it), then where it goes. Measured in this same
+ // task, so nothing of the in-between shows.
+ let before;
+ if (state === 'opening') {
+  const was = pane.style.getPropertyValue('display');
+  pane.style.setProperty('display', 'none');
+  before = mark.getBoundingClientRect().top;
+  if (was) pane.style.setProperty('display', was); else pane.style.removeProperty('display');
+ } else {
+  if (pane.style.getPropertyValue('position') !== 'absolute') return;
+  pane.style.setProperty('position', 'static');
+  before = mark.getBoundingClientRect().top;
+  pane.style.setProperty('position', 'absolute');
+ }
+ if (line && STATE.hasSync && typeof scrollCurrentLineIntoView === 'function' && !(typeof isManualScrollPaused === 'function' && isManualScrollPaused())) scrollCurrentLineIntoView(line, 'auto');
+ const now = mark.getBoundingClientRect().top;
+ const shift = before - now;
+ if (!Number.isFinite(shift) || Math.abs(shift) < 2) return;
+ const timing = state === 'opening'
+  ? {duration: GLASS_MORPH_OPEN_MS, easing: paneResizeEasing()}
+  : {duration: GLASS_MORPH_CLOSE_MS, easing: 'cubic-bezier(.25, .8, .25, 1)'};
+ for (const el of followers) {
+  try { el.animate([{transform: `translateY(${shift}px)`}, {transform: 'translateY(0px)'}], timing); } catch (_) {}
+ }
+}
+function watchPaneMorph(pane) {
+ if (!pane || pane.dataset.morphWatched || typeof MutationObserver !== 'function') return;
+ pane.dataset.morphWatched = 'true';
+ new MutationObserver(records => {
+  if (records.some(record => record.attributeName === 'data-morphing') && pane.dataset.morphing) slidePaneFollowers(pane);
+ }).observe(pane, {attributes: true, attributeFilter: ['data-morphing']});
 }
 
 // Feature: enhancements.js

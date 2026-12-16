@@ -1181,6 +1181,8 @@
     lyricsToolsPaneEl.id = "ytmls-tools-pane";
     // Its height moves on a spring when its content changes (pane-resize.js).
     if (typeof watchPaneResize === "function") watchPaneResize(lyricsToolsPaneEl);
+    // The lyrics slide with it as it opens and closes from the "…" menu (pane-resize.js).
+    if (typeof watchPaneMorph === "function") watchPaneMorph(lyricsToolsPaneEl);
     // Every pane closes from a round × at its top right, like the timing pane (each pane is built
     // afresh, so the × is put back whenever its content is replaced). The panes' own 閉じる buttons
     // stay in the page for focus and keyboard order, hidden (liquid-glass.css).
