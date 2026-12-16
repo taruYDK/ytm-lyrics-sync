@@ -350,3 +350,12 @@ test('lyrics timed by the character: only the word being sung fades its filter (
   const css = read('extension/style.css');
   assert.match(css, /\.ytmls-word:not\(\.ytmls-word-current\):not\(\.ytmls-word-sung\),\s*html:not\(\.ytmls-extra-motion-disabled\) :is\(#ytmls-panel\[data-tracking-mode\] \.ytmls-line:not\(\.ytmls-active\), #ytmls-fullscreen\[data-tracking-mode\] \.ytmls-full-line:not\(\.active\)\) \.ytmls-word \{ transition-property: color, transform; \}/);
 });
+
+test('fullscreen lyrics: once open, YouTube Music underneath is not drawn; drawn again before the artwork flies back', () => {
+  const practice = read('src/content/practice.js');
+  assert.match(practice, /box\.stillTimer=setTimeout\(\(\)=>\{if\(practiceFullscreen===box&&!box\.inert\)document\.documentElement\.classList\.add\('ytmls-fullscreen-still'\);\},700\);/, 'after the opening flight');
+  assert.match(practice, /clearTimeout\(box\.stillTimer\); document\.documentElement\.classList\.remove\('ytmls-fullscreen-still'\);/, 'at the start of closing');
+  const close = practice.slice(practice.indexOf('function closePracticeFullscreen'), practice.indexOf('flyPracticeCover(box,false)'));
+  assert.match(close, /ytmls-fullscreen-still/, 'before the artwork measures where to land');
+  assert.match(read('extension/style.css'), /html\.ytmls-fullscreen-still body > ytmusic-app \{ content-visibility: hidden; \}/);
+});
