@@ -6,9 +6,9 @@ const PROVIDER_HELPERS = "function trackKeyWanted(k){return Boolean(k)&&(k===STA
 const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
 function requestHarness(response) {
  let handler,last,canceled=false;
- const c=vm.createContext({chrome:{runtime:{id:'self',getManifest:()=>({version:'2.8.0'}),onMessage:{addListener:f=>handler=f}}},importScripts(){},URL,AbortController,TextEncoder,TextDecoder,setTimeout,clearTimeout,fetch:async(url,init)=>{last={url,init};return response?.(()=>canceled=true)||new Response('{}');}});
+ const c=vm.createContext({chrome:{runtime:{id:'self',getURL:p=>'chrome-extension://self/'+p,getManifest:()=>({version:'2.8.0'}),onMessage:{addListener:f=>handler=f}}},importScripts(){},URL,AbortController,TextEncoder,TextDecoder,setTimeout,clearTimeout,fetch:async(url,init)=>{last={url,init};return response?.(()=>canceled=true)||new Response('{}');}});
  vm.runInContext(read('extension/background.js'),c);
- return {send:message=>new Promise(r=>handler({type:'YTMLS_FETCH',url:'https://lrclib.net/api/search',...message},{id:'self'},r)),last:()=>last,canceled:()=>canceled};
+ return {send:message=>new Promise(r=>handler({type:'YTMLS_FETCH',url:'https://lrclib.net/api/search',...message},{id:'self',url:'https://music.youtube.com/watch?v=x'},r)),last:()=>last,canceled:()=>canceled};
 }
 test('fetch rejects redirects and restricts credential inclusion to Better Lyrics',async()=>{
  const h=requestHarness();for(const url of ['https://lrclib.net/api/search','https://lyrics.api.dacubeking.com/v2/lyrics']){

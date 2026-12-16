@@ -1,6 +1,8 @@
 (() => {
   'use strict';
   let scheduled = false, source = null, tabs = null, overlay = null, statusSource = null, statusOverlay = null, playerPage = null;
+  // Declared before anything that reads it (update and syncPageMarks), not halfway down the file.
+  let appLayout = null;
   const resize = new ResizeObserver(schedule);
   function schedule() {
     if (!scheduled) { scheduled = true; requestAnimationFrame(update); }
@@ -134,7 +136,6 @@
   // Marks on <html> for lyrics-position.css (the old external-close.css part) and lyrics-motion.css, in place of html:has(...) rules
   // (those made Chrome recheck the whole page's styles on nearly every change).
   const root = document.documentElement;
-  let appLayout = null;
   function syncPageMarks() {
     if (!appLayout?.isConnected) appLayout = document.querySelector('ytmusic-app-layout');
     const layout = appLayout;

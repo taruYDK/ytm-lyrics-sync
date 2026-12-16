@@ -24,7 +24,9 @@ importScripts('backup-validation.js', 'storage-broker.js', 'readings-service.js'
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || !message.url) return;
   if (message.type !== "YTMLS_FETCH" && message.type !== "YTMLS_FETCH_JSON") return;
-  if (sender.id !== chrome.runtime.id) {
+  // Only this extension's own pages and its scripts on YouTube Music (nothing else should ask).
+  const senderUrl = String(sender.url || "");
+  if (sender.id !== chrome.runtime.id || !(senderUrl.startsWith("https://music.youtube.com/") || senderUrl.startsWith(chrome.runtime.getURL("")))) {
     sendResponse({ ok: false, status: 0, data: null, error: "blocked sender" });
     return;
   }
@@ -56,6 +58,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
       const method = String(message.method || "GET").toUpperCase();
+      // The providers only read (GET) and sign in or search with POST.
+      if (!["GET", "HEAD", "POST"].includes(method)) {
+        sendResponse({ ok: false, status: 0, data: null, error: "blocked method" });
+        return;
+      }
       const headers = {
         "Accept": message.responseType === "text"
           ? "text/event-stream,text/plain,application/xml,text/xml,*/*"

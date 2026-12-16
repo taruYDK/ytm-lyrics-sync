@@ -796,3 +796,21 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 - 全画面を閉じると、ジャケットの写しが再生中の画面のジャケットの場所へ飛んで戻る（practice.js flyPracticeCover）。着く先のジャケット（img）は隠していたが、影は `#song-image::before`（apple-shell.css、ジャケットとは別の層）なので先に見えていた。
 - 飛んでいる間は `#song-image` に `data-ytmls-landing` を付けて影を透明に（transition なし）。着いたら外し、影はいつもの opacity の transition（.6s）でふわっと出る。確認用ページで、飛んでいる間は影 0、着いてから 0→1。
 - 開発版 ZIP：v3.8.3 を出したあとの開発版は `3.8.4-dev`（version_name と README 1 行目）、`out/ytm-lyrics-sync-v3.8.4-dev.zip`。
+
+## 外部レビュー（v3.8.4-dev、2026-12-16）への対応
+- 直したもの：
+  - BUG-03 popup.js：スイッチ・選択の保存（chrome.storage.sync.set）に失敗したら、保存されている値に戻す（`saveSyncSetting`。前は変わったまま見え、次に開くと元に戻っていた）。
+  - BUG-04 backup.js：書き出し直後の `window.confirm` をやめ、状態欄に「保存できました」ボタン（押すとお知らせの件数を 0 に）。ダイアログがブラウザーの「名前を付けて保存」をふさいでいた。
+  - BUG-05 empty-width.js：`appLayout` の宣言を先頭へ（実害はないが読み順どおりに）。
+  - BUG-06 player-bridge.js：video 要素が替わったら古い要素のリスナーを外す。
+  - SEC-01 background.js：YTMLS_FETCH は送信元 URL（music.youtube.com か拡張機能のページ）と方法（GET・HEAD・POST）を確認。
+  - PERF-02 apple-shell.js：Mac 風の画面がオフのとき、片付けを 1 回だけして 0.7 秒ごとの確認を休む（ブラウザーの全画面で動く背景を出している間は続ける）。
+  - QUAL-02：data-manager.js の上書きされるだけの 1 行を削除、backup-validation.js の defineProperty を writable・configurable に。
+- 直していないもの（理由）：
+  - BUG-01 undo：呼び出し元がない（使われていない）。消すとテストで使っている保存の流れまで触るので、そのまま。
+  - BUG-02 次の曲：画面のキューの項目と曲 ID を同じ順番で対応させているので、数が違うときに推測すると別の曲の歌詞を先読みする。数が合うまで待つ今の方が安全（後で再試行される）。
+  - BUG-07・SEC-03：YouTube Music のページでは document_start で documentElement は必ずあり、鍵は相手側がすぐ消す。
+  - SEC-02：GitHub の API は CORS で読めるので権限を増やさない（増やすと権限の確認が増える）。
+  - PERF-01 歌詞キャッシュの分割：書き込みは曲ごとに 1 回（1 秒まとめ）。保存形式の移行を伴う大きな変更なので、実機で重さが出たら検討。
+  - PERF-03・04・05、QUAL-01：大きな作り替えで、効果は実機で測ってから。music-glass.js の 8 秒ごとの確認はほぼ負担なし。
+- 確認：テスト 410 件、設定画面・バックアップ画面の操作（書き出し→「保存できました」で記録されること）、Mac 風オフで片付けが済むこと、YouTube Music の確認用ページでエラーなし（既知の警告のみ）。

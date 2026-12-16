@@ -109,7 +109,7 @@ globalThis.YTMLSBackupValidation = (() => {
       if (!map(tracks) || ['__proto__','constructor','prototype'].includes(key)) { skipped.push(key); continue; }
       const accepted = {};
       for (const [id,entry] of Object.entries(tracks)) {
-        try { local({[key]:{[id]:entry}}); Object.defineProperty(accepted,id,{value:entry,enumerable:true}); }
+        try { local({[key]:{[id]:entry}}); Object.defineProperty(accepted,id,{value:entry,enumerable:true,writable:true,configurable:true}); }
         catch { skipped.push(key+'.'+id); }
       }
       // Keep explicitly empty valid maps for the usual complete restore.

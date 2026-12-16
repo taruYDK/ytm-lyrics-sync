@@ -22,6 +22,7 @@
   let guideSignature = '';
   let lastLayout = '';
   let progressFrame = 0;
+  let inactiveCleaned = false;
   let toolbarError = '';
   let seeking = false;
   let video = null;
@@ -2096,15 +2097,21 @@
 
   function refreshMeasured() {
     if (!active()) {
+      // Only the browser's fullscreen (the fullscreen lyrics): keep its moving background.
+      const fullscreenAmbient = Boolean(settingsLoaded && wanted && extensionEnabled && document.fullscreenElement);
+      // Switched off: everything is put back once, then the regular check rests (it searched the
+      // page every 0.7 seconds for as long as the Mac-style screen was off).
+      if (inactiveCleaned && !fullscreenAmbient) return;
       root.classList.remove('ytmls-am', 'ytmls-am-ambient-on', 'ytmls-am-compact', 'ytmls-am-no-side', 'ytmls-am-autohide', 'ytmls-am-side-peek');
       document.querySelectorAll('.ytmls-am-album-actions').forEach(box => box.remove());
-      // Only the browser's fullscreen (the fullscreen lyrics): keep its moving background.
-      if (settingsLoaded && wanted && extensionEnabled && document.fullscreenElement) updateAmbient();
+      if (fullscreenAmbient) updateAmbient();
       else { document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove()); markBrightBackdrop(); }
       fitPlayerPage();
       document.querySelectorAll('.ytmls-am-native-hidden').forEach(el => el.classList.remove('ytmls-am-native-hidden')); document.querySelectorAll('.ytmls-am-album-row').forEach(el => el.classList.remove('ytmls-am-album-row'));
+      inactiveCleaned = !fullscreenAmbient;
       return;
     }
+    inactiveCleaned = false;
     const layout = measure();
     if (!layout) { root.classList.remove('ytmls-am'); return; }
     // While YouTube Music switches its side menu, for a moment neither the wide nor the narrow one

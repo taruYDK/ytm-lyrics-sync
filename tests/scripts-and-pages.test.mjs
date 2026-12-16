@@ -292,3 +292,17 @@ test('closing fullscreen: the page cover\'s shadow waits until the flying cover 
   assert.match(practice, /landingBox\?\.removeAttribute\('data-ytmls-landing'\);\};/);
   assert.match(read('extension/apple-shell.css'), /#song-image\[data-ytmls-landing\]::before \{ opacity: 0 !important; transition: none !important; \}/);
 });
+
+test('outside review v3.8.4-dev: failed setting saves go back, backup asks in the page, inactive Mac screen rests, small fixes', () => {
+  const popup = read('extension/popup.js');
+  assert.match(popup, /function saveSyncSetting\(control, values, defaults\) \{/);
+  assert.doesNotMatch(popup, /addEventListener\("change", \(\) => chrome\.storage\.sync\.set\(/, 'every switch goes through saveSyncSetting');
+  const backup = read('extension/backup.js');
+  assert.doesNotMatch(backup, /バックアップファイルが保存されたことを確認できましたか/, 'no dialog right after the download');
+  assert.match(backup, /saved\.textContent = "保存できました";/);
+  assert.match(read('extension/apple-shell.js'), /if \(inactiveCleaned && !fullscreenAmbient\) return;/);
+  assert.match(read('extension/player-bridge.js'), /watchedMedia\?\.removeEventListener\(type, publishNow\);/);
+  const bg = read('extension/background.js');
+  assert.match(bg, /if \(!\["GET", "HEAD", "POST"\]\.includes\(method\)\)/);
+  assert.match(read('extension/empty-width.js'), /^\s{2}let appLayout = null;$/m);
+});
