@@ -10196,9 +10196,13 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
 // to the new one on a small spring, and the lyrics follow. Off with the setting 画面の伸び縮み
 // (sync paneResizeMotion), animations off or reduced motion. Only while the pane is shown: opening
 // and closing are glass-morph.js's.
-const PANE_RESIZE_MS = 470;
-// The spring the settings page's highlight uses (pages-glass.css), so both move alike.
-const PANE_RESIZE_EASING = 'linear(0, 0.025, 0.091, 0.184, 0.293, 0.409, 0.525, 0.636, 0.736, 0.825, 0.9, 0.961, 1.01, 1.046, 1.07, 1.086, 1.093, 1.095, 1.091, 1.084, 1.074, 1.064, 1.053, 1.042, 1.032, 1.022, 1.014, 1.008, 1.002, 0.998, 0.995, 0.993, 0.992, 0.991, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 1)';
+// The same spring as the glass surfaces (glass-morph.js): one curve to tune, and its cubic-bezier
+// stand-in where linear() is not understood (Chrome 111–112 allowed by the manifest), where a
+// linear() string made animate() throw.
+const PANE_RESIZE_MS = GLASS_MORPH_OPEN_MS;
+function paneResizeEasing() {
+ return typeof glassMorphEasing === 'function' ? glassMorphEasing() : 'cubic-bezier(.34, 1.4, .64, 1)';
+}
 function paneResizeAllowed() {
  if (STATE.paneResizeMotion === false || !STATE.enabled) return false;
  if (document.documentElement.classList.contains('ytmls-extra-motion-disabled')) return false;
@@ -10214,13 +10218,18 @@ function watchPaneResize(pane) {
  new ResizeObserver(() => { if (!running) last = pane.hidden ? 0 : pane.offsetHeight; }).observe(pane);
  new MutationObserver(() => {
   if (pane.hidden) { running?.cancel(); last = 0; return; }
+  // Opening or closing (glass-morph.js moves it then, with a fixed height while it closes): not
+  // resized on top of that; the height it settles at is taken as the start for the next change.
+  if (pane.dataset.morphing) { running?.cancel(); last = pane.dataset.morphing === 'closing' ? 0 : pane.offsetHeight; return; }
   // A change while it still moves starts from where it is now.
   const from = running ? pane.getBoundingClientRect().height : last;
   running?.cancel();
   const to = pane.offsetHeight;
   last = to;
   if (!from || Math.abs(to - from) < 2 || !paneResizeAllowed()) return;
-  const animation = pane.animate([{height: `${from}px`, overflow: 'hidden'}, {height: `${to}px`, overflow: 'hidden'}], {duration: PANE_RESIZE_MS, easing: PANE_RESIZE_EASING});
+  let animation;
+  try { animation = pane.animate([{height: `${from}px`, overflow: 'hidden'}, {height: `${to}px`, overflow: 'hidden'}], {duration: PANE_RESIZE_MS, easing: paneResizeEasing()}); }
+  catch (_) { return; }
   running = animation;
   const settle = () => { if (running === animation) { running = null; last = pane.hidden ? 0 : pane.offsetHeight; } };
   animation.onfinish = settle; animation.oncancel = settle;

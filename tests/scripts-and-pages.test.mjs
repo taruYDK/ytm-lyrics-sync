@@ -323,6 +323,12 @@ test('the lyrics tool pane grows and shrinks on a spring, with a setting to turn
   assert.match(js, /ytmls-extra-motion-disabled/, 'animations off');
   assert.match(js, /prefers-reduced-motion: reduce/);
   assert.match(js, /if \(!from \|\| Math\.abs\(to - from\) < 2 \|\| !paneResizeAllowed\(\)\) return;/, 'not on opening (from 0), not for tiny changes');
+  // Review v5: the glass surfaces' spring with its cubic-bezier stand-in (Chrome 111–112), animate()
+  // guarded, and nothing while it opens or closes.
+  assert.match(js, /return typeof glassMorphEasing === 'function' \? glassMorphEasing\(\) : 'cubic-bezier\(\.34, 1\.4, \.64, 1\)';/);
+  assert.doesNotMatch(js, /easing: ['"`]linear\(/);
+  assert.match(js, /try \{ animation = pane\.animate\(/);
+  assert.match(js, /if \(pane\.dataset\.morphing\) \{ running\?\.cancel\(\);/);
   assert.match(read('extension/popup.html'), /id="paneResizeMotionToggle"[^>]*checked/);
   assert.match(read('extension/popup.js'), /paneResizeMotion: paneResizeMotionToggle\.checked/);
   assert.match(read('src/content/settings.js'), /STATE\.paneResizeMotion = data\.paneResizeMotion !== false;/);
