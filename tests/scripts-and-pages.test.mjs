@@ -271,6 +271,7 @@ test('labels centred by their ink (ink-center.js): loaded everywhere, measures t
   // All probes in at once, read, out (one layout), and a label measured before is not measured again.
   assert.match(js, /const probes = jobs\.map\(\(job, i\) => job && job\.ink \? pairs\[i\]\[0\]\.appendChild\(makeProbe\(\)\) : null\);\s*const baselines = probes\.map/);
   assert.match(js, /if \(known && known\.key === key\) return \{top: known\.top\};/);
+  assert.match(js, /addEventListener\?\.\('loadingdone', \(\) => \{ inks\.clear\(\); measured = new WeakMap\(\); schedule\(\); \}\);/, 'a font arriving measures again');
 });
 
 test('a fade-out finished in a hidden tab puts the volume back once only (no listener left for a later pause)', () => {

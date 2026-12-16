@@ -54,7 +54,8 @@
   }
   // What a label's move depends on: its text, its font and the size of it and its box. The same
   // again (a menu opened a second time) is not measured again.
-  const measured = new WeakMap();
+  // (Started again when a font arrives: the same font name then draws other letters.)
+  let measured = new WeakMap();
   // First pass (reads only): the labels to measure, with what is needed for the move.
   function prepare(el, box) {
     const text = el.textContent.trim();
@@ -169,8 +170,8 @@
       }
     }).observe(document.body, {childList: true, subtree: true});
     // Fonts arriving later (a web font, a slow system font) change the measure.
-    document.fonts?.ready?.then(() => { inks.clear(); run(); });
-    document.fonts?.addEventListener?.('loadingdone', () => { inks.clear(); schedule(); });
+    document.fonts?.ready?.then(() => { inks.clear(); measured = new WeakMap(); run(); });
+    document.fonts?.addEventListener?.('loadingdone', () => { inks.clear(); measured = new WeakMap(); schedule(); });
     // The update notice can go into YouTube Music's own top bar, which is not watched.
     for (const ms of [3000, 10000]) setTimeout(schedule, ms);
   }
