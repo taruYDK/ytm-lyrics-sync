@@ -1500,6 +1500,10 @@ html #ytmls-fullscreen[data-tracking-mode="auto"][data-word-glow="on"] .ytmls-fu
   filter: drop-shadow(0 0 6px rgba(255, 255, 255, .55)) drop-shadow(0 0 14px rgba(255, 255, 255, .25)) var(--ytmls-line-outline) !important;
 }
 html :is(#ytmls-panel .ytmls-line.ytmls-active, #ytmls-fullscreen .ytmls-full-line.active) .ytmls-word { transition: filter 160ms ease, color 90ms linear, transform 600ms cubic-bezier(.2, .8, .3, 1); }
+/* Words not sung yet take the line's outline at once when their line starts: a filter that fades in
+   is drawn again at every frame, on every word of the line at the same moment (with lyrics timed by
+   the character, some 15 to 25 at each new line). Only the word being sung fades its glow. */
+
 
 /* Word-synced lyrics: the word being sung rises a little and stays up once sung, like Apple Music;
    the line's words settle back when the next line starts. They move with a transform, which glides
@@ -1600,3 +1604,11 @@ html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto
   display: grid !important; place-items: center !important; padding: 0 !important; line-height: 0 !important;
 }
 :is(#ytmls-tools-pane > .ytmls-pane-x, .ytmls-track-offset-close, #ytmls-update-notice .ytmls-update-close, #ytmls-settings-overlay .ytmls-settings-close) svg { display: block; flex: none; }
+
+/* Filters change at once except on the word being sung (its glow fades in and out). A filter that
+   fades is drawn again at every frame, and when a line starts or ends that was every word of two
+   lines at the same moment (with lyrics timed by the character, some 15 to 25 each): the words not
+   sung yet take the line's outline at once, and the words of the line that ends drop it at once.
+   (After the rules that give the words their transitions, and as specific.) */
+html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel .ytmls-line.ytmls-active, #ytmls-fullscreen .ytmls-full-line.active) .ytmls-word:not(.ytmls-word-current):not(.ytmls-word-sung),
+html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode] .ytmls-line:not(.ytmls-active), #ytmls-fullscreen[data-tracking-mode] .ytmls-full-line:not(.active)) .ytmls-word { transition-property: color, transform; }

@@ -345,3 +345,8 @@ test('opening and closing the lyrics tool pane: the lyrics slide with the glass,
   assert.match(js, /\{duration: GLASS_MORPH_OPEN_MS, easing: paneResizeEasing\(\)\}/);
   assert.match(js, /if \(!state \|\| !paneResizeAllowed\(\) \|\| !pane\.parentElement\) return;/, 'off with the same setting');
 });
+
+test('lyrics timed by the character: only the word being sung fades its filter (not every word of the line at each new line)', () => {
+  const css = read('extension/style.css');
+  assert.match(css, /\.ytmls-word:not\(\.ytmls-word-current\):not\(\.ytmls-word-sung\),\s*html:not\(\.ytmls-extra-motion-disabled\) :is\(#ytmls-panel\[data-tracking-mode\] \.ytmls-line:not\(\.ytmls-active\), #ytmls-fullscreen\[data-tracking-mode\] \.ytmls-full-line:not\(\.active\)\) \.ytmls-word \{ transition-property: color, transform; \}/);
+});
