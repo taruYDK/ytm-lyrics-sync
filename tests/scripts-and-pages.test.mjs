@@ -314,3 +314,18 @@ test('outside review v2: the progress loop keeps its timer and frame ids apart; 
   assert.match(read('extension/music-glass.js'), /settings\.musicGlassArtwork && themeEnabled\(\)\) update\(\); \}, 8000\);/);
   assert.match(read('extension/storage-broker.js'), /const UNDO_KEY = 'ytmlsUndoV1';/);
 });
+
+test('the lyrics tool pane grows and shrinks on a spring, with a setting to turn it off', () => {
+  const js = read('src/content/pane-resize.js');
+  assert.ok(JSON.parse(read('src/content-order.json')).includes('pane-resize.js'));
+  assert.match(read('src/content/lyrics-panel.js'), /if \(typeof watchPaneResize === "function"\) watchPaneResize\(lyricsToolsPaneEl\);/);
+  assert.match(js, /if \(STATE\.paneResizeMotion === false \|\| !STATE\.enabled\) return false;/);
+  assert.match(js, /ytmls-extra-motion-disabled/, 'animations off');
+  assert.match(js, /prefers-reduced-motion: reduce/);
+  assert.match(js, /if \(!from \|\| Math\.abs\(to - from\) < 2 \|\| !paneResizeAllowed\(\)\) return;/, 'not on opening (from 0), not for tiny changes');
+  assert.match(read('extension/popup.html'), /id="paneResizeMotionToggle"[^>]*checked/);
+  assert.match(read('extension/popup.js'), /paneResizeMotion: paneResizeMotionToggle\.checked/);
+  assert.match(read('src/content/settings.js'), /STATE\.paneResizeMotion = data\.paneResizeMotion !== false;/);
+  assert.match(read('extension/backup.js'), /"paneResizeMotion"/);
+  assert.match(read('extension/backup-validation.js'), /'paneResizeMotion'\]/);
+});

@@ -5,6 +5,7 @@ const autoLyricsOnIdleToggle = document.getElementById("autoLyricsOnIdleToggle")
 const wordGlowToggle = document.getElementById("wordGlowToggle");
 const prefetchNextLyricsToggle = document.getElementById("prefetchNextLyricsToggle");
 const outroNextSongToggle = document.getElementById("outroNextSongToggle");
+const paneResizeMotionToggle = document.getElementById("paneResizeMotionToggle");
 const trackingPosition = document.getElementById("trackingPosition");
 const manualScrollReturnMs = document.getElementById("manualScrollReturnMs");
 const pauseFadeMs = document.getElementById("pauseFadeMs");
@@ -261,6 +262,7 @@ chrome.storage.sync.get(
     wordGlow: true,
     prefetchNextLyrics: true,
     outroNextSong: true,
+    paneResizeMotion: true,
     providerOrder: DEFAULT_PROVIDER_ORDER,
     providerEnabled: currentProviderEnabled,
     uiVersion: 9,
@@ -280,6 +282,7 @@ chrome.storage.sync.get(
     wordGlowToggle.checked = data.wordGlow !== false;
     prefetchNextLyricsToggle.checked = data.prefetchNextLyrics !== false;
     if (outroNextSongToggle) outroNextSongToggle.checked = data.outroNextSong !== false;
+    if (paneResizeMotionToggle) paneResizeMotionToggle.checked = data.paneResizeMotion !== false;
 
     selectRestoredValue(fontSizeSelect, data.fontSize, 32, 10, 100, value => `${value}px`);
 
@@ -312,6 +315,7 @@ autoLyricsOnIdleToggle.addEventListener("change", () => saveSyncSetting(autoLyri
 wordGlowToggle.addEventListener("change", () => saveSyncSetting(wordGlowToggle, { wordGlow: wordGlowToggle.checked }, { wordGlow: true }));
 prefetchNextLyricsToggle.addEventListener("change", () => saveSyncSetting(prefetchNextLyricsToggle, { prefetchNextLyrics: prefetchNextLyricsToggle.checked }, { prefetchNextLyrics: true }));
 outroNextSongToggle?.addEventListener("change", () => saveSyncSetting(outroNextSongToggle, { outroNextSong: outroNextSongToggle.checked }, { outroNextSong: true }));
+paneResizeMotionToggle?.addEventListener("change", () => saveSyncSetting(paneResizeMotionToggle, { paneResizeMotion: paneResizeMotionToggle.checked }, { paneResizeMotion: true }));
 pauseFadeMs?.addEventListener("change", () => saveSyncSetting(pauseFadeMs, { pauseFadeMs: Number(pauseFadeMs.value) }, { pauseFadeMs: 300 }));
 
 const userDataKeys = ["ytmlsTrackTimingOffsetsV174", "ytmlsManualSearchOverridesV190", "ytmlsLyricsEditsV199", "ytmlsPinnedLyricsV200", "ytmlsLocalLyricsV200", "ytmlsManualReadingsV256", "ytmlsTrackDisplayV280", "ytmlsBookmarksV310"];

@@ -202,6 +202,7 @@ function ytmPart(selector) {
     manualScrollReturnMs: 3500,
     wordGlow: true, // 歌っている単語を光らせる
     outroNextSong: true, // 曲の終わりに次の曲を表示
+    paneResizeMotion: true, // 画面の伸び縮み（歌詞の「…」メニューから開く画面）
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
     focusFade: true,
@@ -730,6 +731,7 @@ function perfProbeFramesText() {
           wordGlow: true,
           prefetchNextLyrics: true,
           outroNextSong: true,
+          paneResizeMotion: true,
           focusFade: true,
           autoLyricsOnIdle: true,
           providerOrder: DEFAULT_PROVIDER_ORDER,
@@ -750,6 +752,7 @@ function perfProbeFramesText() {
           STATE.wordGlow = data.wordGlow !== false;
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
           STATE.outroNextSong = data.outroNextSong !== false;
+          STATE.paneResizeMotion = data.paneResizeMotion !== false;
           STATE.providerOrder = normalizedProviderOrder(data.providerOrder);
           STATE.providerEnabled = normalizedProviderEnabled(data.providerEnabled);
 
@@ -851,6 +854,7 @@ function perfProbeFramesText() {
           applySettings();
         }
 
+        if (changes.paneResizeMotion) STATE.paneResizeMotion = changes.paneResizeMotion.newValue !== false;
         if (changes.prefetchNextLyrics) STATE.prefetchNextLyrics = changes.prefetchNextLyrics.newValue !== false;
         if (changes.outroNextSong) {
           STATE.outroNextSong = changes.outroNextSong.newValue !== false;
@@ -2882,6 +2886,8 @@ addEventListener('message', (event) => {
 
     lyricsToolsPaneEl = document.createElement("div");
     lyricsToolsPaneEl.id = "ytmls-tools-pane";
+    // Its height moves on a spring when its content changes (pane-resize.js).
+    if (typeof watchPaneResize === "function") watchPaneResize(lyricsToolsPaneEl);
     // Every pane closes from a round × at its top right, like the timing pane (each pane is built
     // afresh, so the × is put back whenever its content is replaced). The panes' own 閉じる buttons
     // stay in the page for focus and keyboard order, hidden (liquid-glass.css).
@@ -10180,6 +10186,45 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
   done();
  }, () => {});
  return animation;
+}
+
+// Feature: pane-resize.js
+// ---------- The lyrics tool pane grows and shrinks on a spring ----------
+// When the pane's content changes (歌詞を検索 → 歌詞を編集, a message appearing, the candidates
+// coming in), its height moved at once and the lyrics below jumped (and, with the tracking
+// realigning, went too far and came back). Like a Mac sheet, the height now moves from the old size
+// to the new one on a small spring, and the lyrics follow. Off with the setting 画面の伸び縮み
+// (sync paneResizeMotion), animations off or reduced motion. Only while the pane is shown: opening
+// and closing are glass-morph.js's.
+const PANE_RESIZE_MS = 470;
+// The spring the settings page's highlight uses (pages-glass.css), so both move alike.
+const PANE_RESIZE_EASING = 'linear(0, 0.025, 0.091, 0.184, 0.293, 0.409, 0.525, 0.636, 0.736, 0.825, 0.9, 0.961, 1.01, 1.046, 1.07, 1.086, 1.093, 1.095, 1.091, 1.084, 1.074, 1.064, 1.053, 1.042, 1.032, 1.022, 1.014, 1.008, 1.002, 0.998, 0.995, 0.993, 0.992, 0.991, 0.991, 0.992, 0.992, 0.993, 0.994, 0.995, 1)';
+function paneResizeAllowed() {
+ if (STATE.paneResizeMotion === false || !STATE.enabled) return false;
+ if (document.documentElement.classList.contains('ytmls-extra-motion-disabled')) return false;
+ try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false; } catch (_) {}
+ return true;
+}
+function watchPaneResize(pane) {
+ if (!pane || pane.dataset.resizeWatched || typeof pane.animate !== 'function' || typeof MutationObserver !== 'function' || typeof ResizeObserver !== 'function') return;
+ pane.dataset.resizeWatched = 'true';
+ // The height it was last seen at, settled (0 while hidden: opening is not a resize).
+ let last = pane.hidden ? 0 : pane.offsetHeight;
+ let running = null;
+ new ResizeObserver(() => { if (!running) last = pane.hidden ? 0 : pane.offsetHeight; }).observe(pane);
+ new MutationObserver(() => {
+  if (pane.hidden) { running?.cancel(); last = 0; return; }
+  // A change while it still moves starts from where it is now.
+  const from = running ? pane.getBoundingClientRect().height : last;
+  running?.cancel();
+  const to = pane.offsetHeight;
+  last = to;
+  if (!from || Math.abs(to - from) < 2 || !paneResizeAllowed()) return;
+  const animation = pane.animate([{height: `${from}px`, overflow: 'hidden'}, {height: `${to}px`, overflow: 'hidden'}], {duration: PANE_RESIZE_MS, easing: PANE_RESIZE_EASING});
+  running = animation;
+  const settle = () => { if (running === animation) { running = null; last = pane.hidden ? 0 : pane.offsetHeight; } };
+  animation.onfinish = settle; animation.oncancel = settle;
+ }).observe(pane, {childList: true, subtree: true});
 }
 
 // Feature: enhancements.js

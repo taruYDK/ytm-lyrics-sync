@@ -22,6 +22,7 @@ const SYNC_KEYS = [
   "wordGlow",
   "prefetchNextLyrics",
   "outroNextSong",
+  "paneResizeMotion",
   "providerOrder",
   "providerEnabled",
   "uiVersion",
