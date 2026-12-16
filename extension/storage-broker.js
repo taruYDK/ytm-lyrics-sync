@@ -38,14 +38,16 @@ function readingSnapshot(entries) {
 async function mutateUserData(message) {
   if (message.action === 'undo') {
     const records = await undoRead();
-    const item = records[String(message.token)];
+    // Only a record of its own (a name such as "constructor" must not find the object's built-ins).
+    const token = String(message.token || '');
+    const item = Object.hasOwn(records, token) ? records[token] : null;
     if (!item || Date.now() > item.expires) throw new Error('取り消しの有効期限が切れました。');
     const data = await localDataCall('get', [item.key]);
     const map = {...(data[item.key] || {})};
     if (JSON.stringify(map[item.id] ?? null) !== item.after) throw new Error('保存後に変更されています。上書きを防ぐため取り消せません。');
     if (item.before == null) delete map[item.id]; else map[item.id] = item.before;
     await localDataCall('set', {[item.key]:map});
-    delete records[String(message.token)];
+    delete records[token];
     await undoWrite(records);
     return {ok:true,data:{[item.key]:map}};
   }

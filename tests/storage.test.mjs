@@ -225,3 +225,7 @@ test('undo: a record kept in session storage still undoes after the service work
  assert.equal((await boot()({action:'undo',token:saved.undoToken})).ok,true);
  assert.equal(store[key].song,undefined);
 });
+test('undo: a token named like a built-in (constructor, toString) finds nothing',async()=>{
+ const h=harness();
+ for(const token of ['constructor','toString','__proto__']) assert.equal((await h.send({action:'undo',token})).ok,false);
+});
