@@ -306,3 +306,11 @@ test('outside review v3.8.4-dev: failed setting saves go back, backup asks in th
   assert.match(bg, /if \(!\["GET", "HEAD", "POST"\]\.includes\(method\)\)/);
   assert.match(read('extension/empty-width.js'), /^\s{2}let appLayout = null;$/m);
 });
+
+test('outside review v2: the progress loop keeps its timer and frame ids apart; music glass rests while the theme is off', () => {
+  const shell = read('extension/apple-shell.js');
+  assert.match(shell, /progressTimer = setTimeout\(\(\) => \{ progressTimer = 0; progressFrame = requestAnimationFrame\(progressLoop\); \}, 200\);/);
+  assert.match(shell, /if \(!progressFrame && !progressTimer\) progressFrame = requestAnimationFrame\(progressLoop\);/);
+  assert.match(read('extension/music-glass.js'), /settings\.musicGlassArtwork && themeEnabled\(\)\) update\(\); \}, 8000\);/);
+  assert.match(read('extension/storage-broker.js'), /const UNDO_KEY = 'ytmlsUndoV1';/);
+});

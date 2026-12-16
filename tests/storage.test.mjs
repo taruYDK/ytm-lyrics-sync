@@ -10,7 +10,7 @@ function harness(){
   remove(keys,cb){removals.push([...keys]);for(const key of keys) delete store[key];cb();},
   set(data,cb){setTimeout(()=>{if(fail){fail=false;chrome.runtime.lastError={message:'quota'};cb();delete chrome.runtime.lastError;}else{Object.assign(store,structuredClone(data));cb();}},1);},
  }}};
- const context=vm.createContext({chrome});
+ const context=vm.createContext({chrome,crypto});
  vm.runInContext(readFileSync(new URL('../extension/backup-validation.js',import.meta.url),'utf8'),context);
  vm.runInContext(readFileSync(new URL('../extension/storage-broker.js',import.meta.url),'utf8'),context);
  return {store,removals,failNext:()=>{fail=true;},send:payload=>new Promise(resolve=>handler({type:'YTMLS_USER_DATA',...payload},{id:'self'},resolve))};
@@ -213,4 +213,15 @@ test('stale reading editor cannot overwrite a concurrent save', async () => {
   assert.equal((await h.send({...payload, entry})).ok, true);
   assert.equal((await h.send({...payload, entry:null})).ok, false);
   assert.deepEqual(h.store[key].song, entry);
+});
+test('undo: a record kept in session storage still undoes after the service worker restarts',async()=>{
+ const store={},session={};
+ const area=bag=>({get(keys,cb){const list=typeof keys==='string'?[keys]:(keys||Object.keys(bag));setTimeout(()=>cb(Object.fromEntries(list.filter(k=>k in bag).map(k=>[k,structuredClone(bag[k])]))),1);},set(data,cb){setTimeout(()=>{Object.assign(bag,structuredClone(data));cb();},1);},getBytesInUse(k,cb){cb(0);},remove(keys,cb){for(const key of keys)delete bag[key];cb();}});
+ const boot=()=>{let handler;const chrome={runtime:{id:'self',onMessage:{addListener:fn=>{handler=fn;}}},storage:{local:area(store),session:area(session)}};const c=vm.createContext({chrome,crypto});vm.runInContext(readFileSync(new URL('../extension/backup-validation.js',import.meta.url),'utf8'),c);vm.runInContext(readFileSync(new URL('../extension/storage-broker.js',import.meta.url),'utf8'),c);return payload=>new Promise(r=>handler({type:'YTMLS_USER_DATA',...payload},{id:'self'},r));};
+ const key='ytmlsTrackTimingOffsetsV174';
+ const saved=await boot()({action:'entry',key,videoId:'song',entry:{offsetMs:100},captureUndo:true});
+ assert(saved.undoToken);
+ // A fresh worker (the old one was stopped): the record is read back from session storage.
+ assert.equal((await boot()({action:'undo',token:saved.undoToken})).ok,true);
+ assert.equal(store[key].song,undefined);
 });

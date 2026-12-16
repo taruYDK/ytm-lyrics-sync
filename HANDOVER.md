@@ -814,3 +814,11 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
   - PERF-01 歌詞キャッシュの分割：書き込みは曲ごとに 1 回（1 秒まとめ）。保存形式の移行を伴う大きな変更なので、実機で重さが出たら検討。
   - PERF-03・04・05、QUAL-01：大きな作り替えで、効果は実機で測ってから。music-glass.js の 8 秒ごとの確認はほぼ負担なし。
 - 確認：テスト 410 件、設定画面・バックアップ画面の操作（書き出し→「保存できました」で記録されること）、Mac 風オフで片付けが済むこと、YouTube Music の確認用ページでエラーなし（既知の警告のみ）。
+
+## 外部レビュー 2 回目（v3.8.4-dev、2026-12-16）への対応
+- 直したもの：
+  - BUG-01 storage-broker.js：取り消しの記録を `chrome.storage.session`（`ytmlsUndoV1`）に。サービスワーカーは約 30 秒で止まるので、メモリの Map では 60 秒の期限より先に消えていた。番号も `Date.now()` と randomUUID（メモリの連番は再起動で戻るため）。session がない所ではメモリ。テスト：作り直したワーカーでも取り消せる。
+  - BUG-02 apple-shell.js：進行バーのループの setTimeout の ID と requestAnimationFrame の ID を別の変数（progressTimer・progressFrame）に。
+  - PERF-02 music-glass.js：8 秒ごとの確認をテーマがオフの間は行わない。
+- 直していないもの：BUG-03（YouTube Music のページでは document_start に documentElement が必ずある。止めると歌詞の位置の連携ごと止まる）、SEC-01・SEC-02・PERF-01・03・04・05・QUAL-01（1 回目と同じ理由）。
+- 確認：テスト 412 件、確認用ページでエラーなし・上のバーの時間が進むこと。

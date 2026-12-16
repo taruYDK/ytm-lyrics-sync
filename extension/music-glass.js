@@ -376,7 +376,8 @@
   // A bounded check avoids observing every lyrics/list DOM mutation.
   // The player bar's picture is watched (load events, src changes); this is only a fallback, and each
   // run measures where the glass surfaces sit.
-  setInterval(() => { if (!document.hidden && settings.musicGlassArtwork) update(); }, 8000);
+  // Not while the theme is off (nothing to paint then).
+  setInterval(() => { if (!document.hidden && settings.musicGlassArtwork && themeEnabled()) update(); }, 8000);
   document.addEventListener('visibilitychange', schedule);
   document.addEventListener('yt-navigate-finish', schedule);
 

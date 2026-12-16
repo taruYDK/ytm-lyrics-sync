@@ -21,7 +21,9 @@
   const ui = {};
   let guideSignature = '';
   let lastLayout = '';
-  let progressFrame = 0;
+  // The progress loop waits on a timer (progressTimer), then a frame (progressFrame): two ids of two
+  // kinds, kept apart so each could be cancelled with its own call.
+  let progressFrame = 0, progressTimer = 0;
   let inactiveCleaned = false;
   let toolbarError = '';
   let seeking = false;
@@ -244,7 +246,7 @@
     return `bar=${fill} shown=${ui.elapsed?.textContent || '-'}/${ui.remaining?.textContent || '-'} used=${fmt(pos.time)}/${fmt(pos.duration)} ` +
       `player=${fmt(lastSnapshot.time)}/${fmt(lastSnapshot.duration)} age=${Math.round(performance.now() - lastSnapshot.at)}ms state=${lastSnapshot.state} ` +
       `media=${fmt(Number(media?.currentTime))}/${fmt(Number(media?.duration))} mediaSame=${media === currentVideo()} ` +
-      `ytm=${(playerBar()?.querySelector('.time-info')?.textContent || '-').replace(/\s+/g, ' ').trim()} looping=${Boolean(progressFrame)} seeking=${seeking} error=${toolbarError || '-'}`;
+      `ytm=${(playerBar()?.querySelector('.time-info')?.textContent || '-').replace(/\s+/g, ' ').trim()} looping=${Boolean(progressFrame || progressTimer)} seeking=${seeking} error=${toolbarError || '-'}`;
   };
   function seekPlayback(time) {
     if (bridge && lastSnapshot.videoId && performance.now() - lastSnapshot.at < 1500) {
@@ -651,16 +653,16 @@
    try { return progressLoopMeasured(...args); } finally { if (started) globalThis.ytmlsPerfAdd?.('toolbar progress frames', performance.now() - started); }
   }
   function progressLoopMeasured() {
-    progressFrame = 0;
+    progressFrame = 0; progressTimer = 0;
     updateProgress();
     // Five times a second is enough: the bar moves about a pixel a second and the times change once a
     // second. Every frame (60 times a second) was work that happened only while a song played.
     if (video && !video.paused && !document.hidden && root.classList.contains('ytmls-am')) {
-      progressFrame = setTimeout(() => requestAnimationFrame(progressLoop), 200);
+      progressTimer = setTimeout(() => { progressTimer = 0; progressFrame = requestAnimationFrame(progressLoop); }, 200);
     }
   }
   function startProgress() {
-    if (!progressFrame) progressFrame = requestAnimationFrame(progressLoop);
+    if (!progressFrame && !progressTimer) progressFrame = requestAnimationFrame(progressLoop);
   }
 
   // Icons that change shape the way Apple's do: the old one shrinks and blurs away while the new one
