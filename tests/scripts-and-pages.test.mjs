@@ -259,7 +259,7 @@ test('labels centred by their ink (ink-center.js): loaded everywhere, measures t
   assert.match(read('extension/backup.html'), /<script src="ink-center\.js"><\/script>/);
   assert.match(js, /const font = `\$\{style\.fontStyle\} \$\{style\.fontWeight\} 100px \$\{style\.fontFamily\}`;/, 'measured at 100px');
   assert.match(js, /probe\.style\.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline;';/, 'the baseline read from the page');
-  assert.match(js, /let top = Math\.round\(\(now \+ \(boxRect\.top \+ boxRect\.bottom\) \/ 2 - inkMiddle\) \* 4\) \/ 4;/);
+  assert.match(js, /let top = Math\.round\(\(job\.now \+ \(job\.boxRect\.top \+ job\.boxRect\.bottom\) \/ 2 - inkMiddle\) \* 4\) \/ 4;/);
   assert.match(js, /observer\.takeRecords\(\);/, 'its own probes do not call it again');
   assert.match(js, /if \(!onYouTubeMusic\) \{ watch\(document\.body\); return; \}/, 'not the whole YouTube Music page');
   // Whole-code check: the panel goes inside YouTube Music's lyrics tab (not the body), a button shown
@@ -267,7 +267,10 @@ test('labels centred by their ink (ink-center.js): loaded everywhere, measures t
   assert.match(js, /if \(node\.nodeType === 1 && node\.matches\(ROOTS\) && !watched\.has\(node\)\) \{ schedule\(\); return; \}/);
   assert.match(js, /\}\)\.observe\(document\.body, \{childList: true, subtree: true\}\);/);
   assert.match(js, /record\.target\.matches\?\.\(ANY\) \|\| record\.target\.querySelector\?\.\(ANY\)/);
-  assert.match(js, /if \(rects\.length > 1\) return 0;/);
+  assert.match(js, /if \(rects\.length > 1\) return \{top: 0\};/);
+  // All probes in at once, read, out (one layout), and a label measured before is not measured again.
+  assert.match(js, /const probes = jobs\.map\(\(job, i\) => job && job\.ink \? pairs\[i\]\[0\]\.appendChild\(makeProbe\(\)\) : null\);\s*const baselines = probes\.map/);
+  assert.match(js, /if \(known && known\.key === key\) return \{top: known\.top\};/);
 });
 
 test('a fade-out finished in a hidden tab puts the volume back once only (no listener left for a later pause)', () => {
