@@ -359,3 +359,10 @@ test('fullscreen lyrics: once open, YouTube Music underneath is not drawn; drawn
   assert.match(close, /ytmls-fullscreen-still/, 'before the artwork measures where to land');
   assert.match(read('extension/style.css'), /html\.ytmls-fullscreen-still body > ytmusic-app \{ content-visibility: hidden; \}/);
 });
+
+test('behind the fullscreen lyrics the panel rests: no measuring of its lines, no transitions; put back in place on closing; diagnostics name the build', () => {
+  assert.match(read('src/content/tracking.js'), /if \(document\.documentElement\.classList\.contains\("ytmls-fullscreen-still"\)\) \{ pendingReturnToCurrent = true; return false; \}/);
+  assert.match(read('src/content/practice.js'), /if \(typeof scheduleTrackingRealignment === 'function'\) scheduleTrackingRealignment\(\);/);
+  assert.match(read('extension/style.css'), /html\.ytmls-fullscreen-still #ytmls-panel :is\(\.ytmls-line, \.ytmls-word\) \{ transition: none !important; animation: none !important; \}/);
+  assert.match(read('src/content/lyrics-panel.js'), /getManifest\(\)\.version_name \|\| chrome\.runtime\.getManifest\(\)\.version/);
+});

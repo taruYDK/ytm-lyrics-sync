@@ -222,6 +222,8 @@ function closePracticeFullscreen(animate = true) {
  document.documentElement.classList.remove('ytmls-fullscreen-open');
  // The page is drawn again before the artwork flies back into it (it measures where to land).
  clearTimeout(box.stillTimer); document.documentElement.classList.remove('ytmls-fullscreen-still');
+ // The panel's lyrics did not follow while hidden: back to the current line.
+ if (typeof scheduleTrackingRealignment === 'function') scheduleTrackingRealignment();
  document.removeEventListener('keydown', handlePracticeFullscreenSpace, true);
  document.removeEventListener('keyup', handlePracticeFullscreenSpace, true);
  clearTimeout(box.closeTimer);

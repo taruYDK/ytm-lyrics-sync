@@ -118,6 +118,10 @@
 
   function scrollCurrentLineIntoView(lineEl, behavior = "smooth") {
     if (!lineEl || !listEl) return false;
+    // Behind the fullscreen lyrics (the page is not drawn then, practice.js): measuring the panel's
+    // lines would make the browser lay out the hidden page at once, at every line. It is put back in
+    // place when the view closes.
+    if (document.documentElement.classList.contains("ytmls-fullscreen-still")) { pendingReturnToCurrent = true; return false; }
     // A wave still running is left in place here: lyricsWaveScroll measures where its lines are on
     // screen before replacing it, so a new line arriving mid-wave carries on smoothly. Every other
     // way of moving cancels it first.

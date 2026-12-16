@@ -2430,7 +2430,8 @@ addEventListener('message', (event) => {
   function diagnosticSnapshot() {
     let version = "unknown";
     try {
-      version = chrome.runtime.getManifest().version || version;
+      // The name shown (3.8.4-dev for a development build), else the number.
+      version = chrome.runtime.getManifest().version_name || chrome.runtime.getManifest().version || version;
     } catch (_) {}
     const videoId = String(getAuthoritativeVideoId() || STATE.displayedVideoId || "");
     const player = getFreshPlayerSnapshot();
@@ -7792,6 +7793,10 @@ function hideOutroNextCards() {
 
   function scrollCurrentLineIntoView(lineEl, behavior = "smooth") {
     if (!lineEl || !listEl) return false;
+    // Behind the fullscreen lyrics (the page is not drawn then, practice.js): measuring the panel's
+    // lines would make the browser lay out the hidden page at once, at every line. It is put back in
+    // place when the view closes.
+    if (document.documentElement.classList.contains("ytmls-fullscreen-still")) { pendingReturnToCurrent = true; return false; }
     // A wave still running is left in place here: lyricsWaveScroll measures where its lines are on
     // screen before replacing it, so a new line arriving mid-wave carries on smoothly. Every other
     // way of moving cancels it first.
@@ -8988,6 +8993,8 @@ function closePracticeFullscreen(animate = true) {
  document.documentElement.classList.remove('ytmls-fullscreen-open');
  // The page is drawn again before the artwork flies back into it (it measures where to land).
  clearTimeout(box.stillTimer); document.documentElement.classList.remove('ytmls-fullscreen-still');
+ // The panel's lyrics did not follow while hidden: back to the current line.
+ if (typeof scheduleTrackingRealignment === 'function') scheduleTrackingRealignment();
  document.removeEventListener('keydown', handlePracticeFullscreenSpace, true);
  document.removeEventListener('keyup', handlePracticeFullscreenSpace, true);
  clearTimeout(box.closeTimer);

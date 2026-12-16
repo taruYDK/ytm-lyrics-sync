@@ -1618,3 +1618,6 @@ html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode] .ytm
    the lyrics panel following the song too, and scrolling the lyrics stalled). It plays on; it is
    drawn again the moment the view starts to close. */
 html.ytmls-fullscreen-still body > ytmusic-app { content-visibility: hidden; }
+/* The lyrics panel under it follows the song (the view copies its words): without its own motion
+   there (up to some 140 transitions at once on its words and lines, for nothing on screen). */
+html.ytmls-fullscreen-still #ytmls-panel :is(.ytmls-line, .ytmls-word) { transition: none !important; animation: none !important; }

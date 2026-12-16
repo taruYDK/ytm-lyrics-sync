@@ -723,7 +723,8 @@
   function diagnosticSnapshot() {
     let version = "unknown";
     try {
-      version = chrome.runtime.getManifest().version || version;
+      // The name shown (3.8.4-dev for a development build), else the number.
+      version = chrome.runtime.getManifest().version_name || chrome.runtime.getManifest().version || version;
     } catch (_) {}
     const videoId = String(getAuthoritativeVideoId() || STATE.displayedVideoId || "");
     const player = getFreshPlayerSnapshot();
