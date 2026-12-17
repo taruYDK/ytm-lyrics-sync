@@ -23,6 +23,7 @@ const SYNC_KEYS = [
   "prefetchNextLyrics",
   "outroNextSong",
   "paneResizeMotion",
+  "fullscreenProgressLine",
   "providerOrder",
   "providerEnabled",
   "uiVersion",

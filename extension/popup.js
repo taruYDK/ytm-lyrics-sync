@@ -6,6 +6,7 @@ const wordGlowToggle = document.getElementById("wordGlowToggle");
 const prefetchNextLyricsToggle = document.getElementById("prefetchNextLyricsToggle");
 const outroNextSongToggle = document.getElementById("outroNextSongToggle");
 const paneResizeMotionToggle = document.getElementById("paneResizeMotionToggle");
+const fullscreenProgressLineToggle = document.getElementById("fullscreenProgressLineToggle");
 const trackingPosition = document.getElementById("trackingPosition");
 const manualScrollReturnMs = document.getElementById("manualScrollReturnMs");
 const pauseFadeMs = document.getElementById("pauseFadeMs");
@@ -263,6 +264,7 @@ chrome.storage.sync.get(
     prefetchNextLyrics: true,
     outroNextSong: true,
     paneResizeMotion: true,
+    fullscreenProgressLine: true,
     providerOrder: DEFAULT_PROVIDER_ORDER,
     providerEnabled: currentProviderEnabled,
     uiVersion: 9,
@@ -283,6 +285,7 @@ chrome.storage.sync.get(
     prefetchNextLyricsToggle.checked = data.prefetchNextLyrics !== false;
     if (outroNextSongToggle) outroNextSongToggle.checked = data.outroNextSong !== false;
     if (paneResizeMotionToggle) paneResizeMotionToggle.checked = data.paneResizeMotion !== false;
+    if (fullscreenProgressLineToggle) fullscreenProgressLineToggle.checked = data.fullscreenProgressLine !== false;
 
     selectRestoredValue(fontSizeSelect, data.fontSize, 32, 10, 100, value => `${value}px`);
 
@@ -316,6 +319,7 @@ wordGlowToggle.addEventListener("change", () => saveSyncSetting(wordGlowToggle, 
 prefetchNextLyricsToggle.addEventListener("change", () => saveSyncSetting(prefetchNextLyricsToggle, { prefetchNextLyrics: prefetchNextLyricsToggle.checked }, { prefetchNextLyrics: true }));
 outroNextSongToggle?.addEventListener("change", () => saveSyncSetting(outroNextSongToggle, { outroNextSong: outroNextSongToggle.checked }, { outroNextSong: true }));
 paneResizeMotionToggle?.addEventListener("change", () => saveSyncSetting(paneResizeMotionToggle, { paneResizeMotion: paneResizeMotionToggle.checked }, { paneResizeMotion: true }));
+fullscreenProgressLineToggle?.addEventListener("change", () => saveSyncSetting(fullscreenProgressLineToggle, { fullscreenProgressLine: fullscreenProgressLineToggle.checked }, { fullscreenProgressLine: true }));
 pauseFadeMs?.addEventListener("change", () => saveSyncSetting(pauseFadeMs, { pauseFadeMs: Number(pauseFadeMs.value) }, { pauseFadeMs: 300 }));
 
 const userDataKeys = ["ytmlsTrackTimingOffsetsV174", "ytmlsManualSearchOverridesV190", "ytmlsLyricsEditsV199", "ytmlsPinnedLyricsV200", "ytmlsLocalLyricsV200", "ytmlsManualReadingsV256", "ytmlsTrackDisplayV280", "ytmlsBookmarksV310"];

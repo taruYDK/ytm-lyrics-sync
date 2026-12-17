@@ -202,7 +202,8 @@ function ytmPart(selector) {
     manualScrollReturnMs: 3500,
     wordGlow: true, // 歌っている単語を光らせる
     outroNextSong: true, // 曲の終わりに次の曲を表示
-    paneResizeMotion: true, // 画面の伸び縮み（歌詞の「…」メニューから開く画面）
+    paneResizeMotion: true,
+    fullscreenProgressLine: true, // 全画面の進み具合の線（操作が消えている間、画面の下に細い線） // 画面の伸び縮み（歌詞の「…」メニューから開く画面）
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
     focusFade: true,
@@ -731,6 +732,7 @@ function perfProbeFramesText() {
           prefetchNextLyrics: true,
           outroNextSong: true,
           paneResizeMotion: true,
+          fullscreenProgressLine: true,
           focusFade: true,
           autoLyricsOnIdle: true,
           providerOrder: DEFAULT_PROVIDER_ORDER,
@@ -752,6 +754,7 @@ function perfProbeFramesText() {
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
           STATE.outroNextSong = data.outroNextSong !== false;
           STATE.paneResizeMotion = data.paneResizeMotion !== false;
+          STATE.fullscreenProgressLine = data.fullscreenProgressLine !== false;
           STATE.providerOrder = normalizedProviderOrder(data.providerOrder);
           STATE.providerEnabled = normalizedProviderEnabled(data.providerEnabled);
 
@@ -854,6 +857,7 @@ function perfProbeFramesText() {
         }
 
         if (changes.paneResizeMotion) STATE.paneResizeMotion = changes.paneResizeMotion.newValue !== false;
+        if (changes.fullscreenProgressLine) STATE.fullscreenProgressLine = changes.fullscreenProgressLine.newValue !== false;
         if (changes.prefetchNextLyrics) STATE.prefetchNextLyrics = changes.prefetchNextLyrics.newValue !== false;
         if (changes.outroNextSong) {
           STATE.outroNextSong = changes.outroNextSong.newValue !== false;
@@ -9053,7 +9057,7 @@ function closePracticeFullscreen(animate = true) {
  clearTimeout(box.closeTimer);
  box.resizeObserver?.disconnect();
  cancelAnimationFrame(box.nowFrame||0); clearTimeout(box.nowTimer||0);
- clearTimeout(box.idleTimer||0); box.idleTimer=0; cancelAnimationFrame(box.scrollFrame||0); box.scrollFrame=0;
+ clearTimeout(box.idleTimer||0); box.idleTimer=0; clearTimeout(box.hintTimer||0); delete box.dataset.hint; cancelAnimationFrame(box.scrollFrame||0); box.scrollFrame=0;
  const finish = () => {
   practiceFullscreen = null;
   const exiting = document.fullscreenElement === box ? document.exitFullscreen() : Promise.resolve();
@@ -9104,6 +9108,10 @@ function openPracticeFullscreen() {
  const setNear=(key,value)=>{const v=String(value);if(box.dataset[key]!==v)box.dataset[key]=v;};
  box.addEventListener('pointermove',e=>{setNear('nearSize',near(toolbar,e.clientX,e.clientY));setNear('nearClose',near(close,e.clientX,e.clientY));},{passive:true});
  box.addEventListener('pointerleave',()=>{setNear('nearSize',false);setNear('nearClose',false);});
+ // Shown faintly for a few seconds once the view has opened, so they are found the first time
+ // (style.css data-hint), then they fade away.
+ box.hintTimer=setTimeout(()=>{if(practiceFullscreen!==box||box.inert)return;box.dataset.hint='true';
+  box.hintTimer=setTimeout(()=>{delete box.dataset.hint;},2600);},600);
  let scale = 100;
  const resize = delta => {
   scale = Math.min(150, Math.max(70, scale + delta));
@@ -9428,6 +9436,27 @@ function ensurePracticeControls() {
 function practiceTick() {
  reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();refreshPracticeFullscreen();
 }
+// ---------- 歌詞の行の時刻 ----------
+// With the mouse resting on a lyric line (the panel or fullscreen), the time it jumps to shows small
+// and faint at its top left (style.css: shown after a moment, so moving across the lines stays
+// quiet). Worked out when the pointer arrives, with the timing adjustment, as a click would seek.
+function lyricLineTimeLabel(seconds){const s=Math.max(0,Math.floor(seconds));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
+document.addEventListener?.('pointerover',event=>{
+ if(event.pointerType&&event.pointerType!=='mouse')return;
+ const row=event.target?.closest?.('#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line');
+ if(!row||row.contains(event.relatedTarget))return;
+ const full=row.classList.contains('ytmls-full-line');
+ const index=full?Array.prototype.indexOf.call(row.parentElement?.children||[],row):Number(row.dataset.index);
+ const line=STATE.enabled&&STATE.hasSync&&(!full||row.parentElement?.classList.contains('ytmls-full-list'))?STATE.lines[index]:null;
+ let label='';
+ if(line&&Number.isFinite(Number(line.time))){
+  let time=Number(line.time);
+  try{const duration=getAuthoritativeDuration(getVideoElement());time=playbackTimeForLyricsTime(time,duration);if(Number.isFinite(duration)&&duration>0)time=Math.min(time,duration);}catch(_){}
+  if(Number.isFinite(time))label=lyricLineTimeLabel(time);
+ }
+ if(label){if(row.dataset.time!==label)row.dataset.time=label;}
+ else if(row.dataset.time)delete row.dataset.time;
+},true);
 
 // Feature: fullscreen-now.js
 // ---------- 全画面歌詞ビュー：Mac の「再生中」画面 ----------
@@ -9557,6 +9586,14 @@ function buildFullscreenNowPlaying(box) {
  upNext.className = 'ytmls-full-next';
  upNext.hidden = true;
  now.append(upNext);
+ // A hairline along the bottom of the screen showing how far the song has got. It shows only while
+ // the controls have faded away (ytmls-full-idle), so the end of the song can still be seen from
+ // the corner of the eye. Off with the setting 全画面の進み具合の線 (sync fullscreenProgressLine).
+ const timeline = document.createElement('div');
+ timeline.className = 'ytmls-full-timeline';
+ timeline.setAttribute('aria-hidden', 'true');
+ box.append(timeline);
+ box.nowTimeline = timeline;
  // Like the Mac's full screen player: the controls (and the pointer) fade away after a few still
  // seconds and come back as soon as the mouse moves or a key is pressed. Not while one is in use.
  // The timer lives on the box so closing can stop it (it kept itself going after the close and
@@ -9564,9 +9601,11 @@ function buildFullscreenNowPlaying(box) {
  const wake = () => {
   if (box.classList.contains('ytmls-full-idle')) box.classList.remove('ytmls-full-idle');
   clearTimeout(box.idleTimer);
-  if (practiceFullscreen !== box) return;
+  // Closing makes the view inert first (practice.js closePracticeFullscreen, which also stops this
+  // timer). Not "is it the open view": the first call comes while it is being built, before it is.
+  if (box.inert) return;
   box.idleTimer = setTimeout(() => {
-   if (practiceFullscreen !== box) return;
+   if (box.inert || !box.isConnected) return;
    // Looked for inside, not matched with a :has() on the view: matching a :has() there marks it for the
    // browser to check again at every change inside, which restyled all of its lyrics each time.
    if (seeking || box.querySelector('.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible')) { wake(); return; }
@@ -9638,7 +9677,12 @@ function updateFullscreenNowPlaying(box, now = false) {
  if (!box.nowSeeking?.()) {
   const ratio = (known ? Math.min(1, Math.max(0, time / duration)) : 0).toFixed(4);
   if (progress.style.getPropertyValue('--progress') !== ratio) progress.style.setProperty('--progress', ratio);
+  // Moved by the compositor (a transform), five times a second with a short linear glide between.
+  const line = box.nowTimeline, scale = `scaleX(${ratio})`;
+  if (line && line.style.transform !== scale) line.style.transform = scale;
  }
+ const timelineOn = STATE.fullscreenProgressLine === false ? 'off' : 'on';
+ if (box.dataset.timeline !== timelineOn) box.dataset.timeline = timelineOn;
  const elapsed = known ? fullscreenNowTime(time) : '0:00';
  const remaining = known ? `-${fullscreenNowTime(duration - time)}` : '';
  const elapsedEl = progress.querySelector('.ytmls-full-elapsed'), remainingEl = progress.querySelector('.ytmls-full-remaining');

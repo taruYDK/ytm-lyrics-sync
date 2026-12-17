@@ -63,11 +63,11 @@ test('lyric edits from another tab apply to the song shown here', () => {
 
 test('full screen: closing stops the idle timer and the scroll frame', () => {
   const now = read('src/content/fullscreen-now.js');
-  assert.match(now, /clearTimeout\(box\.idleTimer\);\n  if \(practiceFullscreen !== box\) return;/);
-  assert.match(now, /box\.idleTimer = setTimeout\(\(\) => \{\n   if \(practiceFullscreen !== box\) return;/);
+  assert.match(now, /clearTimeout\(box\.idleTimer\);\n[\s\S]{0,240}if \(box\.inert\) return;/);
+  assert.match(now, /box\.idleTimer = setTimeout\(\(\) => \{\n   if \(box\.inert \|\| !box\.isConnected\) return;/);
   assert.doesNotMatch(now, /practiceFullscreen !== box \|\| seeking/);
   const practice = read('src/content/practice.js');
-  assert.match(practice, /clearTimeout\(box\.idleTimer\|\|0\); box\.idleTimer=0; cancelAnimationFrame\(box\.scrollFrame\|\|0\); box\.scrollFrame=0;/);
+  assert.match(practice, /clearTimeout\(box\.idleTimer\|\|0\); box\.idleTimer=0; clearTimeout\(box\.hintTimer\|\|0\); delete box\.dataset\.hint; cancelAnimationFrame\(box\.scrollFrame\|\|0\); box\.scrollFrame=0;/);
   // The romaji cache already has a limit like the other caches.
   assert.match(practice, /practiceRomajiCache\.size>300\)practiceRomajiCache\.delete/);
 });
@@ -157,4 +157,28 @@ test('この曲の表示を共通設定に戻す: gone once every switch is back
   assert.equal(c.practiceSettingDiffers('readingJapanese', false), false, 'off for every song in the settings');
   assert.match(src, /if\(!practiceSettingDiffers\(key,value\)\)delete settings\[key\];/);
   assert.match(src, /const hide=!Object\.entries\(mine\)\.some\(\(\[key,value\]\)=>practiceSettingDiffers\(key,value\)\);/);
+});
+
+test('fullscreen: 閉じる and A−/A+ show faintly just after opening, then fade', () => {
+  const practice = read('src/content/practice.js'), css = read('extension/style.css');
+  assert.match(practice, /box\.hintTimer=setTimeout\(\(\)=>\{if\(practiceFullscreen!==box\|\|box\.inert\)return;box\.dataset\.hint='true';\n  box\.hintTimer=setTimeout\(\(\)=>\{delete box\.dataset\.hint;\},2600\);\},600\);/);
+  assert.match(css, /#ytmls-fullscreen\[data-hint="true"\] :is\(\.ytmls-full-corner, \.ytmls-full-size\) \{ opacity:\.5;/);
+});
+
+test('fullscreen idle: the controls fade, a hairline shows the progress (setting), and idle starts without moving the mouse', () => {
+  const now = read('src/content/fullscreen-now.js'), shell = read('extension/apple-shell.css');
+  assert.match(now, /timeline\.className = 'ytmls-full-timeline';/);
+  assert.match(now, /const timelineOn = STATE\.fullscreenProgressLine === false \? 'off' : 'on';/);
+  assert.match(shell, /#ytmls-fullscreen\.ytmls-full-mac\.ytmls-full-idle :is\(\.ytmls-full-progress, \.ytmls-full-transport, \.ytmls-full-volume, \.ytmls-full-next\) \{ opacity: 0; pointer-events: none;/);
+  assert.match(shell, /#ytmls-fullscreen\.ytmls-full-idle:not\(\[data-timeline="off"\]\) > \.ytmls-full-timeline \{ opacity: 1;/);
+  // The first wake() runs while the view is built, before it is the open view: it must still start the timer.
+  assert.doesNotMatch(now, /if \(practiceFullscreen !== box\) return;/);
+  for (const file of ['src/content/state.js', 'src/content/settings.js', 'extension/popup.js', 'extension/popup.html', 'extension/backup.js', 'extension/backup-validation.js']) assert.match(read(file), /fullscreenProgressLine/, file);
+});
+
+test('lyric lines: resting the mouse on one shows the time it jumps to', () => {
+  const practice = read('src/content/practice.js'), css = read('extension/style.css');
+  assert.match(practice, /time=playbackTimeForLyricsTime\(time,duration\)/);
+  assert.match(practice, /function lyricLineTimeLabel\(seconds\)/);
+  assert.match(css, /\[data-time\]:hover::after \{\n    content: attr\(data-time\);/);
 });

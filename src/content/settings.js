@@ -18,6 +18,7 @@
           prefetchNextLyrics: true,
           outroNextSong: true,
           paneResizeMotion: true,
+          fullscreenProgressLine: true,
           focusFade: true,
           autoLyricsOnIdle: true,
           providerOrder: DEFAULT_PROVIDER_ORDER,
@@ -39,6 +40,7 @@
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
           STATE.outroNextSong = data.outroNextSong !== false;
           STATE.paneResizeMotion = data.paneResizeMotion !== false;
+          STATE.fullscreenProgressLine = data.fullscreenProgressLine !== false;
           STATE.providerOrder = normalizedProviderOrder(data.providerOrder);
           STATE.providerEnabled = normalizedProviderEnabled(data.providerEnabled);
 
@@ -141,6 +143,7 @@
         }
 
         if (changes.paneResizeMotion) STATE.paneResizeMotion = changes.paneResizeMotion.newValue !== false;
+        if (changes.fullscreenProgressLine) STATE.fullscreenProgressLine = changes.fullscreenProgressLine.newValue !== false;
         if (changes.prefetchNextLyrics) STATE.prefetchNextLyrics = changes.prefetchNextLyrics.newValue !== false;
         if (changes.outroNextSong) {
           STATE.outroNextSong = changes.outroNextSong.newValue !== false;

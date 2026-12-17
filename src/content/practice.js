@@ -231,7 +231,7 @@ function closePracticeFullscreen(animate = true) {
  clearTimeout(box.closeTimer);
  box.resizeObserver?.disconnect();
  cancelAnimationFrame(box.nowFrame||0); clearTimeout(box.nowTimer||0);
- clearTimeout(box.idleTimer||0); box.idleTimer=0; cancelAnimationFrame(box.scrollFrame||0); box.scrollFrame=0;
+ clearTimeout(box.idleTimer||0); box.idleTimer=0; clearTimeout(box.hintTimer||0); delete box.dataset.hint; cancelAnimationFrame(box.scrollFrame||0); box.scrollFrame=0;
  const finish = () => {
   practiceFullscreen = null;
   const exiting = document.fullscreenElement === box ? document.exitFullscreen() : Promise.resolve();
@@ -282,6 +282,10 @@ function openPracticeFullscreen() {
  const setNear=(key,value)=>{const v=String(value);if(box.dataset[key]!==v)box.dataset[key]=v;};
  box.addEventListener('pointermove',e=>{setNear('nearSize',near(toolbar,e.clientX,e.clientY));setNear('nearClose',near(close,e.clientX,e.clientY));},{passive:true});
  box.addEventListener('pointerleave',()=>{setNear('nearSize',false);setNear('nearClose',false);});
+ // Shown faintly for a few seconds once the view has opened, so they are found the first time
+ // (style.css data-hint), then they fade away.
+ box.hintTimer=setTimeout(()=>{if(practiceFullscreen!==box||box.inert)return;box.dataset.hint='true';
+  box.hintTimer=setTimeout(()=>{delete box.dataset.hint;},2600);},600);
  let scale = 100;
  const resize = delta => {
   scale = Math.min(150, Math.max(70, scale + delta));
@@ -606,3 +610,24 @@ function ensurePracticeControls() {
 function practiceTick() {
  reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();refreshPracticeFullscreen();
 }
+// ---------- 歌詞の行の時刻 ----------
+// With the mouse resting on a lyric line (the panel or fullscreen), the time it jumps to shows small
+// and faint at its top left (style.css: shown after a moment, so moving across the lines stays
+// quiet). Worked out when the pointer arrives, with the timing adjustment, as a click would seek.
+function lyricLineTimeLabel(seconds){const s=Math.max(0,Math.floor(seconds));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
+document.addEventListener?.('pointerover',event=>{
+ if(event.pointerType&&event.pointerType!=='mouse')return;
+ const row=event.target?.closest?.('#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line');
+ if(!row||row.contains(event.relatedTarget))return;
+ const full=row.classList.contains('ytmls-full-line');
+ const index=full?Array.prototype.indexOf.call(row.parentElement?.children||[],row):Number(row.dataset.index);
+ const line=STATE.enabled&&STATE.hasSync&&(!full||row.parentElement?.classList.contains('ytmls-full-list'))?STATE.lines[index]:null;
+ let label='';
+ if(line&&Number.isFinite(Number(line.time))){
+  let time=Number(line.time);
+  try{const duration=getAuthoritativeDuration(getVideoElement());time=playbackTimeForLyricsTime(time,duration);if(Number.isFinite(duration)&&duration>0)time=Math.min(time,duration);}catch(_){}
+  if(Number.isFinite(time))label=lyricLineTimeLabel(time);
+ }
+ if(label){if(row.dataset.time!==label)row.dataset.time=label;}
+ else if(row.dataset.time)delete row.dataset.time;
+},true);

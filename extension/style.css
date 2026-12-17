@@ -1237,15 +1237,18 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 .ytmls-full-close { opacity:0; pointer-events:none; transition:opacity .15s ease; }
 /* 閉じる shows only with the pointer near it (practice.js) or keyboard focus. Faded on its corner, since
    the glass pill style keeps the button itself fully opaque. */
-#ytmls-fullscreen .ytmls-full-corner { opacity:0; transition:opacity .2s ease; }
+#ytmls-fullscreen .ytmls-full-corner { opacity:0; transition:opacity .8s ease; }
 /* (Keyboard focus is read on the corner itself, not with :has() on the whole view: a :has() there made
    the browser work out the styles of every lyric again whenever anything inside changed, such as the
    time shown each second, which made scrolling the lyrics stall.) */
-#ytmls-fullscreen[data-near-close="true"] .ytmls-full-corner, #ytmls-fullscreen .ytmls-full-corner:focus-within { opacity:1; }
+/* Just after opening (practice.js data-hint, about 3 seconds): 閉じる and A−/A+ show faintly, so they
+   are found the first time, then fade away slowly. Coming near shows them fully and quickly. */
+#ytmls-fullscreen[data-hint="true"] :is(.ytmls-full-corner, .ytmls-full-size) { opacity:.5; transition:opacity .5s ease; }
+#ytmls-fullscreen[data-near-close="true"] .ytmls-full-corner, #ytmls-fullscreen .ytmls-full-corner:focus-within { opacity:1; transition-duration:.2s; }
 #ytmls-fullscreen[data-near-close="true"] .ytmls-full-close, #ytmls-fullscreen .ytmls-full-corner:focus-within .ytmls-full-close { pointer-events:auto; }
 /* The text size buttons too: shown only with the pointer near them (practice.js) or keyboard focus. */
-#ytmls-fullscreen .ytmls-full-size { opacity:0; pointer-events:none; transition:opacity .2s ease; }
-#ytmls-fullscreen[data-near-size="true"] .ytmls-full-size, #ytmls-fullscreen .ytmls-full-size:focus-within { opacity:1; pointer-events:auto; }
+#ytmls-fullscreen .ytmls-full-size { opacity:0; pointer-events:none; transition:opacity .8s ease; }
+#ytmls-fullscreen[data-near-size="true"] .ytmls-full-size, #ytmls-fullscreen .ytmls-full-size:focus-within { opacity:1; pointer-events:auto; transition-duration:.2s; }
 html.music-glass-hide-scrollbar .ytmls-full-list { scrollbar-width:none; }
 html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar { display:none; width:0; height:0; }
 @media(prefers-reduced-motion:reduce) { .ytmls-full-close { transition:none; } }
@@ -1633,3 +1636,20 @@ html.ytmls-fullscreen-still body > ytmusic-app { content-visibility: hidden; }
 /* The lyrics panel under it follows the song (the view copies its words): without its own motion
    there (up to some 140 transitions at once on its words and lines, for nothing on screen). */
 html.ytmls-fullscreen-still #ytmls-panel :is(.ytmls-line, .ytmls-word) { transition: none !important; animation: none !important; }
+
+/* The time a lyric line jumps to, small and faint at its top left (in the line's own top padding, so
+   nothing moves), while the mouse rests on it (practice.js sets data-time). After a short moment:
+   moving across the lines stays quiet. It follows the line's alignment. */
+@media (hover: hover) {
+  :is(#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line)[data-time]:hover { position: relative; }
+  :is(#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line)[data-time]:hover::after {
+    content: attr(data-time); position: absolute; top: 0; left: 0; right: 0; height: 12px; pointer-events: none;
+    font: 600 10.5px/12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; letter-spacing: .03em;
+    font-variant-numeric: tabular-nums; text-align: inherit; white-space: nowrap; text-shadow: none;
+    color: rgba(var(--ytmls-ink, 255, 255, 255), .55);
+    animation: ytmls-line-time-in .25s ease .35s both;
+  }
+  #ytmls-fullscreen .ytmls-full-line[data-time]:hover::after { font-size: 12px; color: rgb(255 255 255 / .6); }
+}
+@keyframes ytmls-line-time-in { from { opacity: 0; } to { opacity: 1; } }
+@media (hover: hover) and (prefers-reduced-motion: reduce) { :is(#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line)[data-time]:hover::after { animation-duration: .01s; } }

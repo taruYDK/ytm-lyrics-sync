@@ -1666,3 +1666,16 @@ html.ytmls-am ytmusic-item-thumbnail-overlay-renderer:where(.ytmls-extra-motion-
 }
 html.ytmls-extra-motion-disabled .ytmls-am-volume-icon :is(.ytmls-wave, .ytmls-slash) { transition: none; }
 html.ytmls-extra-motion-disabled .ytmls-am-repeat.is-one-new svg path:nth-of-type(2) { animation: none; }
+
+/* Fullscreen lyrics, a few still seconds (fullscreen-now.js ytmls-full-idle): the progress bar, the
+   buttons, the volume and the next song fade away like the pointer, leaving the artwork, the title
+   and the lyrics; a hairline along the bottom of the screen still shows how far the song has got.
+   Moving the mouse or pressing a key brings them back at once. */
+#ytmls-fullscreen.ytmls-full-mac :is(.ytmls-full-progress, .ytmls-full-transport, .ytmls-full-volume, .ytmls-full-next) { transition: opacity .25s ease; }
+#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle :is(.ytmls-full-progress, .ytmls-full-transport, .ytmls-full-volume, .ytmls-full-next) { opacity: 0; pointer-events: none; transition-duration: .9s; }
+#ytmls-fullscreen > .ytmls-full-timeline {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 2px; pointer-events: none;
+  background: rgb(255 255 255 / .4); transform-origin: left center; transform: scaleX(0);
+  opacity: 0; transition: transform .25s linear, opacity .4s ease;
+}
+#ytmls-fullscreen.ytmls-full-idle:not([data-timeline="off"]) > .ytmls-full-timeline { opacity: 1; transition: transform .25s linear, opacity .9s ease .3s; }
