@@ -475,11 +475,9 @@ const PRACTICE_MENU_SWITCHES=[['ふりがな','readingJapanese','kana'],['カタ
 // Settings the settings page never turns off for every song (ローマ字 is set only here; 和訳 there is
 // an "on for every song", which each song can still turn off): their switches always work.
 const PRACTICE_SONG_ONLY=['showRomaji','showTranslation'];
-let practiceMenuRevision=0;
 function savePracticeMenuSetting(key,value){
  const id=practiceVideoId();if(!practiceCurrent(id)||!practiceLocalReady||!practiceSyncReady)return;
  const metadata={title:STATE.lastDisplayedTitle||'',artist:STATE.lastDisplayedArtist||''};
- practiceMenuRevision++;
  // Shown at once and kept until its save is done (the menu is redrawn from the saved settings every
  // 300ms: in between, the switch went back to the old side for a moment).
  if(key!==null)practicePendingSettings[id]={...(practicePendingSettings[id]||{}),[key]:value};

@@ -180,7 +180,6 @@ function ytmPart(selector) {
   let manualScrollUntil = 0;
   let pendingReturnToCurrent = false;
   let autoScrollUntil = 0;
-  let scrollInteractionBound = false;
   let lyricsWasVisible = false;
   let trackingDisplayResumedAt = 0;
 

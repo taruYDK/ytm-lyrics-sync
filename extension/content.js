@@ -364,7 +364,6 @@ function ytmPart(selector) {
   let manualScrollUntil = 0;
   let pendingReturnToCurrent = false;
   let autoScrollUntil = 0;
-  let scrollInteractionBound = false;
   let lyricsWasVisible = false;
   let trackingDisplayResumedAt = 0;
 
@@ -7866,7 +7865,6 @@ function hideOutroNextCards() {
   function bindScrollInteraction() {
     if (!listEl || trackingBoundList === listEl) return;
     trackingBoundList = listEl;
-    scrollInteractionBound = true;
     if (trackingResizeObserver) trackingResizeObserver.disconnect();
     if (typeof ResizeObserver !== "undefined") {
       trackingResizeObserver = new ResizeObserver(scheduleTrackingRealignment);
@@ -8123,15 +8121,18 @@ function hideOutroNextCards() {
         const started = globalThis.ytmlsPerfOn ? performance.now() : 0;
         try { trackingFrame(); } finally { if (started) globalThis.ytmlsPerfAdd?.('lyrics tracking frames', performance.now() - started); }
       };
+      // With nothing to follow (off, no timed lyrics, not shown, paused) the loop stops instead of
+      // waking at every frame: the tick (every 300ms) starts it again, and so do play and seeked.
       const trackingFrame = () => {
-        if (STATE.contextInvalidated) { trackingRaf = 0; return; }
-        trackingRaf = requestAnimationFrame(frame);
+        trackingRaf = 0;
+        if (STATE.contextInvalidated) return;
       if (!STATE.enabled || !STATE.hasSync) return;
       if (!trackingDisplayVisible()) return;
       const video = videoEl && videoEl.isConnected ? videoEl : getVideoElement();
       // A paused seek is updated by seeked. A pending manual-scroll return
-      // still needs one update when its timeout has elapsed.
+      // still needs one update when its timeout has elapsed (the tick looks again).
       if (video?.paused === true && !(pendingReturnToCurrent && !isManualScrollPaused())) return;
+        trackingRaf = requestAnimationFrame(frame);
       // updateHighlight performs the playback guard once for this frame.
       if (updateHighlight(getAuthoritativePlaybackTime(video) || 0) === false) return;
       if (typeof syncPracticeFullscreenTracking === "function") syncPracticeFullscreenTracking();
@@ -8193,6 +8194,7 @@ function hideOutroNextCards() {
       };
       videoForceUpdateHandler = (event) => {
         if (!STATE.enabled || !video.isConnected || video !== getVideoElement() || video.ended) return;
+        startTrackingLoop();
         const seekedMedia = event?.type === "seeked" ? video : null;
         if (updateHighlight(getAuthoritativePlaybackTime(video) || 0, true, seekedMedia) === false) return;
         if (typeof syncPracticeFullscreenTracking === "function") syncPracticeFullscreenTracking();
@@ -9246,11 +9248,9 @@ const PRACTICE_MENU_SWITCHES=[['ふりがな','readingJapanese','kana'],['カタ
 // Settings the settings page never turns off for every song (ローマ字 is set only here; 和訳 there is
 // an "on for every song", which each song can still turn off): their switches always work.
 const PRACTICE_SONG_ONLY=['showRomaji','showTranslation'];
-let practiceMenuRevision=0;
 function savePracticeMenuSetting(key,value){
  const id=practiceVideoId();if(!practiceCurrent(id)||!practiceLocalReady||!practiceSyncReady)return;
  const metadata={title:STATE.lastDisplayedTitle||'',artist:STATE.lastDisplayedArtist||''};
- practiceMenuRevision++;
  // Shown at once and kept until its save is done (the menu is redrawn from the saved settings every
  // 300ms: in between, the switch went back to the old side for a moment).
  if(key!==null)practicePendingSettings[id]={...(practicePendingSettings[id]||{}),[key]:value};

@@ -158,11 +158,17 @@ test('tracking skips paused or hidden frames while seek and play force updates',
  const c=vm.createContext({STATE:{enabled:true,hasSync:true,contextInvalidated:false},videoEl:null,videoTimeUpdateHandler:null,videoForceUpdateHandler:null,videoEndedHandler:null,videoMetadataHandler:null,trackingRaf:0,lyricsWasVisible:true,practiceFullscreen:null,pendingReturnToCurrent:false,manualScrollUntil:0,performance:{now:()=>10},getVideoElement:()=>video,getAuthoritativePlaybackTime:()=>17,canTrackCurrentPlayback:()=>true,requestAnimationFrame:fn=>{frames.push(fn);return frames.length;},syncPracticeFullscreenTracking:()=>fullscreenUpdates++});
  vm.runInContext(read('src/content/tracking.js'),c);c.updateHighlight=(time,force)=>{updates.push([time,force]);};
  c.ensureVideoListener();frames.shift()();assert.equal(updates.length,0);
+ // Paused: the loop stops instead of waking at every frame.
+ assert.equal(frames.length,0);
  events.seeked();assert.deepEqual(updates.at(-1),[17,true]);assert.equal(fullscreenUpdates,1);
+ assert.equal(frames.length,1,'a seek starts the loop again');
  video.paused=false;events.play();assert.deepEqual(updates.at(-1),[17,true]);
- frames.shift()();assert.equal(updates.length,3);
+ assert.equal(frames.length,1,'only one loop');
+ frames.shift()();assert.equal(updates.length,3);assert.equal(frames.length,1);
  c.lyricsWasVisible=false;frames.shift()();assert.equal(updates.length,3);
- c.practiceFullscreen={};frames.shift()();assert.equal(updates.length,4);
+ assert.equal(frames.length,0,'not shown: the loop stops');
+ // The tick (every 300ms) starts it again.
+ c.practiceFullscreen={};c.ensureVideoListener();frames.shift()();assert.equal(updates.length,4);
 });
 
 test('watchdog allows resumed display a fresh tracking grace period',()=>{

@@ -886,3 +886,11 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 - **`practiceRomajiCache` に上限がない**: 誤り。すでに 300 件で古いものから消している（テストで確認するようにした）。
 - **ink-center の body 全体の監視**: 前回の確認どおり、追加された要素が対象かを見るだけの軽い処理なので、そのまま。
 - **`practiceRowWords` が単語のない行を覚えたまま**: 歌詞は描き直すと行ごと作り直すので問題にならない。そのまま。
+
+## 全体の確認・4 回目（2026-12-17、品質・動作・重さ）
+- **機械の確認**: ESLint（recommended と未使用変数）を全 JS にかけた。残ったのは、ページ間で共有する名前（backup.js ↔ data-manager.js、storage-broker.js ↔ backup-validation.js、bridge-channel.js の `ytmlsBridge`）と、正規表現の全角スペース（わざと）だけ。使われていなかった変数 `scrollInteractionBound`（state.js / tracking.js）と `practiceMenuRevision`（practice.js）を消した。popup / backup の HTML で、JS が探す id はすべてある。manifest の参照ファイルもすべてある。
+- **動き**: プレビュー 61 枚とエラー監視で、エラーは既知の「next invalid-json」だけ。
+- **重さ（10 秒間の CPU プロファイル）**: 再生中の拡張機能のスクリプトは約 0.12 秒（1% ほど）、全画面で約 0.17 秒、一時停止中で約 0.07 秒。YouTube Music 並みに大きいページで CPU を 1/4 にしても、スクリプトは約 0.8 秒。いちばん多いのは player-bridge の 1 秒 30 回の読み取りで、そのままでよい。
+- **使い続けたときの増え方**: 全画面の開閉 16 回、メニュー 15 回、シーク 30 回のあとも、DOM ノード・イベントリスナー・メモリはほぼ横ばい（増え続けない）。「Frames/Documents」の数が最初に増えるのは、プレビューのジャケットが SVG 画像だから（実際のジャケットは JPEG）。ゴミ集めで消えるので問題なし。
+- **直したこと**: 歌詞を追う毎フレームのループ（tracking.js `startTrackingLoop`）が、一時停止中・歌詞を表示していないとき・同期歌詞がないときも、何もしないまま 1 秒 60 回起きていた。これらのときはループを止め、300ms ごとの tick（`ensureVideoListener`）と、再生（play）・シーク（seeked）でまた動かす。手でスクロールしたあとに現在の行へ戻るのも、一時停止中は tick が見て行う（最大 300ms 遅れるだけ）。テスト（performance.test.mjs）もこれに合わせた。
+- プレビューの仮プレイヤーは、動画とは別に自分で時間を進めるので、「一時停止中のシーク」は v3.8.3 でも再現しない（どちらも「現在の行なし」）。この場合は単体テスト「a paused seek highlights the new row」で確かめている。
