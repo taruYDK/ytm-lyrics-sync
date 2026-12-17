@@ -100,3 +100,11 @@ test('fullscreen: a song without lyrics after an outro does not keep the outro d
 test('outro card: hiding the overflow for the bar does not let the panel squash the card', () => {
   assert.match(read('extension/lyrics-motion.css'), /\.ytmls-outro-next \{ overflow: hidden; flex: none; \}/);
 });
+
+test('close crosses leave whole pixels on each side (an odd gap drew them half a pixel off centre)', () => {
+  const glass = read('extension/liquid-glass.css'), style = read('extension/style.css');
+  assert.match(glass, /\.ytmls-full-close:not\(#_\) \{\n  display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px;/);
+  assert.match(glass, /\.ytmls-full-close:not\(#_\) svg \{ display: block; width: 12px; height: 12px; \}/);
+  assert.match(glass, /\.ytmls-track-offset-close\):not\(#_\) svg \{ width: 10px; height: 10px; \}/);
+  assert.match(style, /\.ytmls-settings-close svg \{ display: block; width: 10px; height: 10px; \}/);
+});
