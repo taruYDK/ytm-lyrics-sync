@@ -129,3 +129,13 @@ test('fullscreen: no :has() on the view (any change inside made the browser rest
   // The panel's list scrolling by itself behind the view is not taken for someone scrolling.
   assert.match(read('src/content/tracking.js'), /if \(document\.documentElement\.classList\.contains\("ytmls-fullscreen-still"\)\) return;\n      if \(performance\.now\(\) > autoScrollUntil\) pauseAutoScrollFromUser\(\);/);
 });
+
+test('buttons: a press near the edge still clicks though the button shrinks (pointer capture), dragging well off cancels', () => {
+  const springs = read('extension/button-springs.js');
+  assert.match(springs, /try \{ el\.setPointerCapture\(event\.pointerId\); entry\.held = true; \} catch \(_\) \{\}/);
+  assert.match(springs, /try \{ el\.releasePointerCapture\(event\.pointerId\); \} catch \(_\) \{\}/);
+  // Measured at rest size, before the press shrinks it.
+  assert.match(springs, /const w = r\.width \/ \(sx \|\| 1\), h = r\.height \/ \(sy \|\| 1\)/);
+  // YouTube Music's play button: the icon shrinks, not the button.
+  assert.match(read('extension/extra-motion.css'), /#play-pause-button:active yt-icon \{ transform:scale\(\.91\); \}/);
+});
