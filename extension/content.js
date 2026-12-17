@@ -9000,6 +9000,7 @@ function closePracticeFullscreen(animate = true) {
  clearTimeout(box.closeTimer);
  box.resizeObserver?.disconnect();
  cancelAnimationFrame(box.nowFrame||0); clearTimeout(box.nowTimer||0);
+ clearTimeout(box.idleTimer||0); box.idleTimer=0; cancelAnimationFrame(box.scrollFrame||0); box.scrollFrame=0;
  const finish = () => {
   practiceFullscreen = null;
   const exiting = document.fullscreenElement === box ? document.exitFullscreen() : Promise.resolve();
@@ -9436,12 +9437,15 @@ function buildFullscreenNowPlaying(box) {
  now.append(upNext);
  // Like the Mac's full screen player: the controls (and the pointer) fade away after a few still
  // seconds and come back as soon as the mouse moves or a key is pressed. Not while one is in use.
- let idleTimer = 0;
+ // The timer lives on the box so closing can stop it (it kept itself going after the close and
+ // held the closed full screen in memory).
  const wake = () => {
   box.classList.remove('ytmls-full-idle');
-  clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => {
-   if (practiceFullscreen !== box || seeking || box.matches(':has(.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible)')) { wake(); return; }
+  clearTimeout(box.idleTimer);
+  if (practiceFullscreen !== box) return;
+  box.idleTimer = setTimeout(() => {
+   if (practiceFullscreen !== box) return;
+   if (seeking || box.matches(':has(.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible)')) { wake(); return; }
    box.classList.add('ytmls-full-idle');
   }, 3000);
  };

@@ -60,3 +60,14 @@ test('lyric edits from another tab apply to the song shown here', () => {
   assert.match(source, /applyLyricsResult\(candidate\.result, info, STATE\.lastTrackKey, STATE\.searchGeneration\)/);
   assert.match(source, /mergeLyricsCacheChange\(changes\[LYRICS_CACHE_STORAGE_KEY\]\)/);
 });
+
+test('full screen: closing stops the idle timer and the scroll frame', () => {
+  const now = read('src/content/fullscreen-now.js');
+  assert.match(now, /clearTimeout\(box\.idleTimer\);\n  if \(practiceFullscreen !== box\) return;/);
+  assert.match(now, /box\.idleTimer = setTimeout\(\(\) => \{\n   if \(practiceFullscreen !== box\) return;/);
+  assert.doesNotMatch(now, /practiceFullscreen !== box \|\| seeking/);
+  const practice = read('src/content/practice.js');
+  assert.match(practice, /clearTimeout\(box\.idleTimer\|\|0\); box\.idleTimer=0; cancelAnimationFrame\(box\.scrollFrame\|\|0\); box\.scrollFrame=0;/);
+  // The romaji cache already has a limit like the other caches.
+  assert.match(practice, /practiceRomajiCache\.size>300\)practiceRomajiCache\.delete/);
+});
