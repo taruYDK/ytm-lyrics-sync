@@ -9235,6 +9235,8 @@ function leavePracticeLyrics(box,list){
  const boxRect=box.getBoundingClientRect(),rect=list.getBoundingClientRect();
  if(!rect.height)return false;
  const style=getComputedStyle(list),ghost=document.createElement('div');
+ // As faint as the list was (the outro dims the list itself, which the copy is not).
+ const from=Number.parseFloat(style.opacity);const opacity=Number.isFinite(from)?from:1;
  ghost.className='ytmls-full-list-leaving';ghost.setAttribute('aria-hidden','true');ghost.inert=true;
  Object.assign(ghost.style,{left:(rect.left-boxRect.left)+'px',top:(rect.top-boxRect.top)+'px',width:rect.width+'px',height:rect.height+'px',
   padding:style.padding,textAlign:style.textAlign,maskImage:style.maskImage,webkitMaskImage:style.webkitMaskImage});
@@ -9243,7 +9245,7 @@ function leavePracticeLyrics(box,list){
  if(!list.querySelector(':scope > .active'))markPracticeShownLine(box,list);
  ghost.append(...list.childNodes);
  box.append(ghost);ghost.scrollTop=top;
- const leave=ghost.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(-12px)',opacity:0}],{duration:PRACTICE_LEAVE_MS,easing:'cubic-bezier(.4,0,.6,1)',fill:'forwards'});
+ const leave=ghost.animate([{transform:'translateY(0)',opacity},{transform:'translateY(-12px)',opacity:0}],{duration:PRACTICE_LEAVE_MS,easing:'cubic-bezier(.4,0,.6,1)',fill:'forwards'});
  const done=()=>ghost.remove();leave.finished.then(done,done);
  return true;
 }
@@ -9287,7 +9289,10 @@ function syncPracticeFullscreenTracking() {
  // had (the blur, the current line) until they leave, instead of all lighting up for a moment.
  // Without lyrics there is nothing to follow, and the view keeps its look too: the old lines, moved
  // out to leave, take theirs from it (the blur and dimming are set on the view).
- if(STATE.enabled&&(!STATE.lines.length||box.renderedLines===STATE.lines&&box.renderedVideoId&&practiceVideoId()!==box.renderedVideoId))return;
+ // The outro dimming is the one exception: it is set on the list, which now holds the note for the
+ // next song (この曲の歌詞はありません showed faint when the last song ended in its outro).
+ if(STATE.enabled&&!STATE.lines.length){if(box.dataset.outro!=='false')box.dataset.outro='false';return;}
+ if(STATE.enabled&&box.renderedLines===STATE.lines&&box.renderedVideoId&&practiceVideoId()!==box.renderedVideoId)return;
  const tracking=practiceCurrent(STATE.displayedVideoId);
  box.dataset.wordTracking=tracking?'silky':'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
  const index=tracking?STATE.currentIndex:-1,changed=index!==practiceFullIndex;
