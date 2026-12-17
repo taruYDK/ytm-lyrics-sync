@@ -4,8 +4,21 @@ const USER_DATA_KEYS = [
   'ytmlsLyricsEditsV199', 'ytmlsPinnedLyricsV200', 'ytmlsLocalLyricsV200', 'ytmlsManualReadingsV256', 'ytmlsTrackDisplayV280', 'ytmlsBookmarksV310',
 ];
 let userDataQueue = Promise.resolve();
-const userUndo = new Map();
-let undoSequence = 0;
+// Undo records live in chrome.storage.session: the service worker is stopped after about 30 seconds
+// idle, and a Map in memory lost them before their 60 seconds were up. (In memory only where there
+// is no session storage.)
+const UNDO_KEY = 'ytmlsUndoV1';
+const undoMemory = {};
+function undoRead() {
+  const area = chrome.storage?.session;
+  if (!area) return Promise.resolve({...undoMemory});
+  return new Promise(resolve => area.get(UNDO_KEY, data => resolve(chrome.runtime.lastError ? {} : {...(data?.[UNDO_KEY] || {})})));
+}
+function undoWrite(records) {
+  const area = chrome.storage?.session;
+  if (!area) { for (const key of Object.keys(undoMemory)) delete undoMemory[key]; Object.assign(undoMemory, records); return Promise.resolve(); }
+  return new Promise(resolve => area.set({[UNDO_KEY]: records}, () => { void chrome.runtime.lastError; resolve(); }));
+}
 const isMap = value => value && typeof value === 'object' && !Array.isArray(value);
 function localDataCall(method, value) {
   return new Promise((resolve, reject) => {
@@ -24,14 +37,18 @@ function readingSnapshot(entries) {
 }
 async function mutateUserData(message) {
   if (message.action === 'undo') {
-    const item = userUndo.get(message.token);
+    const records = await undoRead();
+    // Only a record of its own (a name such as "constructor" must not find the object's built-ins).
+    const token = String(message.token || '');
+    const item = Object.hasOwn(records, token) ? records[token] : null;
     if (!item || Date.now() > item.expires) throw new Error('取り消しの有効期限が切れました。');
     const data = await localDataCall('get', [item.key]);
     const map = {...(data[item.key] || {})};
     if (JSON.stringify(map[item.id] ?? null) !== item.after) throw new Error('保存後に変更されています。上書きを防ぐため取り消せません。');
     if (item.before == null) delete map[item.id]; else map[item.id] = item.before;
     await localDataCall('set', {[item.key]:map});
-    userUndo.delete(message.token);
+    delete records[token];
+    await undoWrite(records);
     return {ok:true,data:{[item.key]:map}};
   }
   if (message.action === 'readReadings') {
@@ -175,10 +192,14 @@ async function mutateUserData(message) {
   await localDataCall('set', changed);
   let undoToken;
   if (undoKey && message.captureUndo && JSON.stringify(before) !== JSON.stringify(changed[undoKey]?.[id] ?? null)) {
-    for (const [token,item] of userUndo) if (Date.now() > item.expires) userUndo.delete(token);
-    while (userUndo.size >= 30) userUndo.delete(userUndo.keys().next().value);
-    undoToken = String(++undoSequence) + ':' + Date.now();
-    userUndo.set(undoToken, {key:undoKey,id,before,after:JSON.stringify(changed[undoKey]?.[id] ?? null),expires:Date.now()+60000});
+    const records = await undoRead();
+    for (const [token,item] of Object.entries(records)) if (Date.now() > item.expires) delete records[token];
+    const tokens = Object.keys(records).sort((a, b) => records[a].expires - records[b].expires);
+    while (tokens.length >= 30) delete records[tokens.shift()];
+    // Unique without a counter (a counter in memory restarts with the service worker).
+    undoToken = `${Date.now()}:${crypto.randomUUID()}`;
+    records[undoToken] = {key:undoKey,id,before,after:JSON.stringify(changed[undoKey]?.[id] ?? null),expires:Date.now()+60000};
+    await undoWrite(records);
   }
   return { ok: true, data: changed, undoToken };
 }

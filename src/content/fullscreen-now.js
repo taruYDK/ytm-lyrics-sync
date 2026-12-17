@@ -127,12 +127,17 @@ function buildFullscreenNowPlaying(box) {
  now.append(upNext);
  // Like the Mac's full screen player: the controls (and the pointer) fade away after a few still
  // seconds and come back as soon as the mouse moves or a key is pressed. Not while one is in use.
- let idleTimer = 0;
+ // The timer lives on the box so closing can stop it (it kept itself going after the close and
+ // held the closed full screen in memory).
  const wake = () => {
-  box.classList.remove('ytmls-full-idle');
-  clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => {
-   if (practiceFullscreen !== box || seeking || box.matches(':has(.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible)')) { wake(); return; }
+  if (box.classList.contains('ytmls-full-idle')) box.classList.remove('ytmls-full-idle');
+  clearTimeout(box.idleTimer);
+  if (practiceFullscreen !== box) return;
+  box.idleTimer = setTimeout(() => {
+   if (practiceFullscreen !== box) return;
+   // Looked for inside, not matched with a :has() on the view: matching a :has() there marks it for the
+   // browser to check again at every change inside, which restyled all of its lyrics each time.
+   if (seeking || box.querySelector('.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible')) { wake(); return; }
    box.classList.add('ytmls-full-idle');
   }, 3000);
  };
@@ -211,6 +216,8 @@ function updateFullscreenNowPlaying(box, now = false) {
  if (progress.getAttribute('aria-valuetext') !== valueText) progress.setAttribute('aria-valuetext', valueText);
  const playing = Boolean(media && !media.paused);
  const button = box.nowPlayButton;
+ // On the view too, for the styles of the paused look (without :has(), which restyled every lyric).
+ if (box.dataset.playing !== String(playing)) box.dataset.playing = String(playing);
  if (button && button.dataset.playing !== String(playing)) {
   button.dataset.playing = String(playing);
   button.innerHTML = fullscreenNowIcon(playing ? 'pause' : 'play');

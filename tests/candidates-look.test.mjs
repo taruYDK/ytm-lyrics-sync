@@ -25,7 +25,7 @@ test('candidates pane: a quieter list (score under the name, round pin button wi
 test('word lift: the sung word glides up a little (transform, not top), not with animations off or without motion', () => {
   const css = src('extension/style.css');
   assert.match(css, /html:not\(\.ytmls-extra-motion-disabled\) :is\(#ytmls-panel\[data-tracking-mode="auto"\] \.ytmls-line\.ytmls-active, #ytmls-fullscreen\[data-tracking-mode="auto"\] \.ytmls-full-line\.active\) \.ytmls-word:is\(\.ytmls-word-current, \.ytmls-word-sung\) \{ transform: translateY\(-\.06em\); \}/);
-  assert.match(css, /\.ytmls-word \{ display: inline-block; white-space: pre-wrap; transform: translateY\(0\);/);
+  assert.match(css, /\.ytmls-word \{ display: inline-block; white-space: pre-wrap; transform: none;/);
   assert.doesNotMatch(css, /\.ytmls-word[^{]*\{[^}]*\btop: -\.06em/);
   assert.match(css, /prefers-reduced-motion: reduce\)[^}]*\{\s*html :is\(#ytmls-panel \.ytmls-line, #ytmls-fullscreen \.ytmls-full-line\) \.ytmls-word \{ transform: none !important; \}/);
 });
@@ -48,7 +48,7 @@ test('fullscreen: 閉じる and A−/A+ show only with the pointer near them (or
   assert.match(js, /addEventListener\('pointerleave',\(\)=>\{setNear\('nearSize',false\);setNear\('nearClose',false\);\}\)/);
   assert.match(css, /#ytmls-fullscreen \.ytmls-full-size \{ opacity:0; pointer-events:none;/);
   assert.match(css, /#ytmls-fullscreen \.ytmls-full-corner \{ opacity:0;/);
-  assert.match(css, /#ytmls-fullscreen:is\(\[data-near-close="true"\], :has\(\.ytmls-full-corner:focus-within\)\) \.ytmls-full-corner \{ opacity:1; \}/);
+  assert.match(css, /#ytmls-fullscreen\[data-near-close="true"\] \.ytmls-full-corner, #ytmls-fullscreen \.ytmls-full-corner:focus-within \{ opacity:1; \}/);
 });
 
 test('searching shows Apple\'s activity indicator (eight spokes stepping round), also small beside the status', () => {

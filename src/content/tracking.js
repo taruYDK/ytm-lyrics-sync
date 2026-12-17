@@ -118,6 +118,10 @@
 
   function scrollCurrentLineIntoView(lineEl, behavior = "smooth") {
     if (!lineEl || !listEl) return false;
+    // Behind the fullscreen lyrics (the page is not drawn then, practice.js): measuring the panel's
+    // lines would make the browser lay out the hidden page at once, at every line. It is put back in
+    // place when the view closes.
+    if (document.documentElement.classList.contains("ytmls-fullscreen-still")) { pendingReturnToCurrent = true; return false; }
     // A wave still running is left in place here: lyricsWaveScroll measures where its lines are on
     // screen before replacing it, so a new line arriving mid-wave carries on smoothly. Every other
     // way of moving cancels it first.
@@ -187,7 +191,6 @@
   function bindScrollInteraction() {
     if (!listEl || trackingBoundList === listEl) return;
     trackingBoundList = listEl;
-    scrollInteractionBound = true;
     if (trackingResizeObserver) trackingResizeObserver.disconnect();
     if (typeof ResizeObserver !== "undefined") {
       trackingResizeObserver = new ResizeObserver(scheduleTrackingRealignment);
@@ -207,6 +210,9 @@
 
     // スクロールバーをドラッグした場合も拾う。自動scrollIntoView中のscrollは除外。
     listEl.addEventListener("scroll", () => {
+      // Behind the fullscreen lyrics the page is not drawn (practice.js) and the list can scroll by
+      // itself: that is not someone scrolling.
+      if (document.documentElement.classList.contains("ytmls-fullscreen-still")) return;
       if (performance.now() > autoScrollUntil) pauseAutoScrollFromUser();
     }, { passive: true });
   }
@@ -444,15 +450,18 @@
         const started = globalThis.ytmlsPerfOn ? performance.now() : 0;
         try { trackingFrame(); } finally { if (started) globalThis.ytmlsPerfAdd?.('lyrics tracking frames', performance.now() - started); }
       };
+      // With nothing to follow (off, no timed lyrics, not shown, paused) the loop stops instead of
+      // waking at every frame: the tick (every 300ms) starts it again, and so do play and seeked.
       const trackingFrame = () => {
-        if (STATE.contextInvalidated) { trackingRaf = 0; return; }
-        trackingRaf = requestAnimationFrame(frame);
+        trackingRaf = 0;
+        if (STATE.contextInvalidated) return;
       if (!STATE.enabled || !STATE.hasSync) return;
       if (!trackingDisplayVisible()) return;
       const video = videoEl && videoEl.isConnected ? videoEl : getVideoElement();
       // A paused seek is updated by seeked. A pending manual-scroll return
-      // still needs one update when its timeout has elapsed.
+      // still needs one update when its timeout has elapsed (the tick looks again).
       if (video?.paused === true && !(pendingReturnToCurrent && !isManualScrollPaused())) return;
+        trackingRaf = requestAnimationFrame(frame);
       // updateHighlight performs the playback guard once for this frame.
       if (updateHighlight(getAuthoritativePlaybackTime(video) || 0) === false) return;
       if (typeof syncPracticeFullscreenTracking === "function") syncPracticeFullscreenTracking();
@@ -514,6 +523,7 @@
       };
       videoForceUpdateHandler = (event) => {
         if (!STATE.enabled || !video.isConnected || video !== getVideoElement() || video.ended) return;
+        startTrackingLoop();
         const seekedMedia = event?.type === "seeked" ? video : null;
         if (updateHighlight(getAuthoritativePlaybackTime(video) || 0, true, seekedMedia) === false) return;
         if (typeof syncPracticeFullscreenTracking === "function") syncPracticeFullscreenTracking();

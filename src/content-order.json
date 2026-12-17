@@ -30,6 +30,7 @@
   "side-lyrics.js",
   "glass-segment.js",
   "glass-morph.js",
+  "pane-resize.js",
   "enhancements.js",
   "main.js"
 ]

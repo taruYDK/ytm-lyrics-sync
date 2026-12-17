@@ -14,3 +14,4 @@ dist/
 Thumbs.db
 .vscode/
 .idea/
+out/

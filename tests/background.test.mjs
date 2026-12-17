@@ -7,12 +7,12 @@ const manifest=JSON.parse(readFileSync(new URL('../extension/manifest.json',impo
 function harness() {
   let handler;
   const requests=[],timeouts=[];
-  const chrome={runtime:{id:'self',getManifest:()=>manifest,onMessage:{addListener:fn=>{handler=fn;}}}};
+  const chrome={runtime:{id:'self',getURL:p=>'chrome-extension://self/'+p,getManifest:()=>manifest,onMessage:{addListener:fn=>{handler=fn;}}}};
   vm.runInNewContext(readFileSync(new URL('../extension/background.js',import.meta.url),'utf8'),{
     chrome, importScripts(){}, URL, AbortController, TextEncoder, TextDecoder, setTimeout:(fn,ms)=>{timeouts.push(ms);return setTimeout(fn,ms);}, clearTimeout,
     fetch:async(url,init)=>{requests.push({url,init});return {ok:true,status:200,text:async()=>'{}',headers:{get:()=>null}};},
   });
-  return {requests,timeouts,send:(message,sender={id:'self'})=>new Promise(resolve=>handler({type:'YTMLS_FETCH',...message},sender,resolve))};
+  return {requests,timeouts,send:(message,sender={id:'self',url:'https://music.youtube.com/watch?v=x'})=>new Promise(resolve=>handler({type:'YTMLS_FETCH',...message},sender,resolve))};
 }
 test('only approved Content-Type passes; security and internal headers cannot be overridden',async()=>{
   const h=harness();
@@ -42,10 +42,15 @@ test('unknown content types and CRLF cannot inject headers',async()=>{
 test('untrusted sender, HTTP and unapproved hostname never reach fetch',async()=>{
   const h=harness();
   assert.equal((await h.send({url:'https://lrclib.net/api/search'},{id:'other'})).ok,false);
+  // Only this extension's pages and its scripts on YouTube Music; only GET, HEAD and POST.
+  assert.equal((await h.send({url:'https://lrclib.net/api/search'},{id:'self',url:'https://example.com/'})).error,'blocked sender');
+  assert.equal((await h.send({url:'https://lrclib.net/api/search',method:'DELETE'})).error,'blocked method');
   for(const url of ['http://lrclib.net/api/search','https://lrclib.net.evil.example/','https://example.com/','https://lyrics-api.binimum.org/','https://lyrics-storage.binimum.org/']){
     assert.equal((await h.send({url})).ok,false);
   }
   assert.equal(h.requests.length,0);
+  // The settings page (the provider test) still may.
+  assert.equal((await h.send({url:'https://lrclib.net/api/search'},{id:'self',url:'chrome-extension://self/popup.html'})).ok,true);
 });
 
 test('fetch timeout: finite bounds and safe defaults',async()=>{

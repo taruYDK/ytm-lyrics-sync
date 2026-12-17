@@ -60,3 +60,101 @@ test('lyric edits from another tab apply to the song shown here', () => {
   assert.match(source, /applyLyricsResult\(candidate\.result, info, STATE\.lastTrackKey, STATE\.searchGeneration\)/);
   assert.match(source, /mergeLyricsCacheChange\(changes\[LYRICS_CACHE_STORAGE_KEY\]\)/);
 });
+
+test('full screen: closing stops the idle timer and the scroll frame', () => {
+  const now = read('src/content/fullscreen-now.js');
+  assert.match(now, /clearTimeout\(box\.idleTimer\);\n  if \(practiceFullscreen !== box\) return;/);
+  assert.match(now, /box\.idleTimer = setTimeout\(\(\) => \{\n   if \(practiceFullscreen !== box\) return;/);
+  assert.doesNotMatch(now, /practiceFullscreen !== box \|\| seeking/);
+  const practice = read('src/content/practice.js');
+  assert.match(practice, /clearTimeout\(box\.idleTimer\|\|0\); box\.idleTimer=0; cancelAnimationFrame\(box\.scrollFrame\|\|0\); box\.scrollFrame=0;/);
+  // The romaji cache already has a limit like the other caches.
+  assert.match(practice, /practiceRomajiCache\.size>300\)practiceRomajiCache\.delete/);
+});
+
+test('outro card: a countdown bar fills up to the end of the song with one transform animation', () => {
+  const outro = read('src/content/outro-next.js');
+  assert.match(outro, /bar\.className = 'ytmls-outro-next-bar'/);
+  assert.match(outro, /\[\{transform: 'scaleX\(0\)'\}, \{transform: 'scaleX\(1\)'\}\], \{duration: total \* 1000, easing: 'linear', fill: 'both'\}/);
+  assert.match(outro, /\['play', 'pause', 'seeked', 'ratechange'\]/);
+  assert.match(outro, /if \(!on\) \{ outroNextSong = null; watchOutroCountdown\(null\);/);
+  const css = read('extension/lyrics-motion.css');
+  assert.match(css, /\.ytmls-outro-next-bar \{[^}]*transform-origin: left center; transform: scaleX\(0\);/);
+});
+
+test('fullscreen: a new song\'s lyrics replace the old ones, which drift up and fade', () => {
+  const practice = read('src/content/practice.js');
+  assert.match(practice, /\{transform:'translateY\(-12px\)',opacity:0\}\],\{duration:PRACTICE_LEAVE_MS/);
+  assert.match(practice, /const songChanged=box\.renderedLines\?\.length>0&&STATE\.lines!==box\.renderedLines&&\(!STATE\.lines\.length\|\|STATE\.displayedVideoId!==box\.renderedVideoId\);/);
+  assert.match(practice, /if\(left\)box\.staggeredFor=null;/);
+  assert.match(read('extension/lyrics-motion.css'), /\.ytmls-full-list-leaving \{[^}]*position: absolute;[^}]*pointer-events: none;/);
+});
+
+test('fullscreen: a song without lyrics after an outro does not keep the outro dimming', () => {
+  const practice = read('src/content/practice.js');
+  assert.match(practice, /if\(STATE\.enabled&&!STATE\.lines\.length\)\{if\(box\.dataset\.outro!=='false'\)box\.dataset\.outro='false';return;\}/);
+  // The leaving copy starts as faint as the list was.
+  assert.match(practice, /ghost\.animate\(\[\{transform:'translateY\(0\)',opacity\},/);
+});
+
+test('outro card: hiding the overflow for the bar does not let the panel squash the card', () => {
+  assert.match(read('extension/lyrics-motion.css'), /\.ytmls-outro-next \{ overflow: hidden; flex: none; \}/);
+});
+
+test('close crosses leave whole pixels on each side (an odd gap drew them half a pixel off centre)', () => {
+  const glass = read('extension/liquid-glass.css'), style = read('extension/style.css');
+  assert.match(glass, /\.ytmls-full-close:not\(#_\) \{\n  display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px;/);
+  assert.match(glass, /\.ytmls-full-close:not\(#_\) svg \{ display: block; width: 12px; height: 12px; \}/);
+  assert.match(glass, /\.ytmls-track-offset-close\):not\(#_\) svg \{ width: 10px; height: 10px; \}/);
+  assert.match(style, /\.ytmls-settings-close svg \{ display: block; width: 10px; height: 10px; \}/);
+});
+
+test('words at rest have no transform (a zero one gave each of a thousand words a layer of its own)', () => {
+  const style = read('extension/style.css');
+  assert.match(style, /\.ytmls-word \{ display: inline-block; white-space: pre-wrap; transform: none; transition:/);
+  assert.doesNotMatch(style, /\.ytmls-word \{[^}]*transform: translateY\(0\)/);
+});
+
+test('fullscreen: no :has() on the view (any change inside made the browser restyle every lyric)', () => {
+  const css = ['extension/style.css', 'extension/apple-shell.css', 'extension/liquid-glass.css', 'extension/lyrics-motion.css', 'extension/music-glass.css'].map(read).join('\n');
+  // (A :has() on one line, such as .ytmls-full-line:not(:has(.ytmls-word)), only checks that line.)
+  assert.doesNotMatch(css, /#ytmls-fullscreen(?:[.#[][^\s{,>]*)?:has\(/);
+  assert.doesNotMatch(css, /#ytmls-fullscreen:is\([^)]*:has\(/);
+  assert.doesNotMatch(read('src/content/fullscreen-now.js'), /box\.matches\(':has\(/);
+  assert.match(read('src/content/fullscreen-now.js'), /if \(box\.dataset\.playing !== String\(playing\)\) box\.dataset\.playing = String\(playing\);/);
+  // The marks on the view are written only when they change; the return button is placed once.
+  const practice = read('src/content/practice.js');
+  assert.match(practice, /const mark=\(name,value\)=>\{if\(box\.dataset\[name\]!==value\)box\.dataset\[name\]=value;\};/);
+  assert.match(practice, /if\(box\.dataset\.browsing!=='true'\)\{box\.dataset\.browsing='true';placeReturn\(\);\}/);
+  // The panel's list scrolling by itself behind the view is not taken for someone scrolling.
+  assert.match(read('src/content/tracking.js'), /if \(document\.documentElement\.classList\.contains\("ytmls-fullscreen-still"\)\) return;\n      if \(performance\.now\(\) > autoScrollUntil\) pauseAutoScrollFromUser\(\);/);
+});
+
+test('buttons: a press near the edge still clicks though the button shrinks (pointer capture), dragging well off cancels', () => {
+  const springs = read('extension/button-springs.js');
+  assert.match(springs, /try \{ el\.setPointerCapture\(event\.pointerId\); entry\.held = true; \} catch \(_\) \{\}/);
+  assert.match(springs, /try \{ el\.releasePointerCapture\(event\.pointerId\); \} catch \(_\) \{\}/);
+  // Measured at rest size, before the press shrinks it.
+  assert.match(springs, /const w = r\.width \/ \(sx \|\| 1\), h = r\.height \/ \(sy \|\| 1\)/);
+  // YouTube Music's play button: the icon shrinks, not the button.
+  assert.match(read('extension/extra-motion.css'), /#play-pause-button:active yt-icon \{ transform:scale\(\.91\); \}/);
+});
+
+test('この曲の表示を共通設定に戻す: gone once every switch is back to the common settings', () => {
+  const c = vm.createContext({});
+  const src = read('src/content/practice.js');
+  const start = src.indexOf('function practiceSettingDiffers'), end = src.indexOf('function savePracticeMenuSetting');
+  vm.runInContext('var practiceGlobal = {fontSize: 32, readingJapanese: true, readingEnglish: true, showTranslation: false, fontSizePerSong: false};' + src.slice(start, end), c);
+  assert.equal(c.practiceSettingDiffers('showRomaji', false), false);
+  assert.equal(c.practiceSettingDiffers('showRomaji', true), true);
+  assert.equal(c.practiceSettingDiffers('readingJapanese', true), false);
+  assert.equal(c.practiceSettingDiffers('readingJapanese', false), true);
+  assert.equal(c.practiceSettingDiffers('showTranslation', false), false);
+  assert.equal(c.practiceSettingDiffers('fontSize', 40), false, 'sizes count only while they are per song');
+  c.practiceGlobal.fontSizePerSong = true;
+  assert.equal(c.practiceSettingDiffers('fontSize', 40), true);
+  c.practiceGlobal.readingJapanese = false;
+  assert.equal(c.practiceSettingDiffers('readingJapanese', false), false, 'off for every song in the settings');
+  assert.match(src, /if\(!practiceSettingDiffers\(key,value\)\)delete settings\[key\];/);
+  assert.match(src, /const hide=!Object\.entries\(mine\)\.some\(\(\[key,value\]\)=>practiceSettingDiffers\(key,value\)\);/);
+});

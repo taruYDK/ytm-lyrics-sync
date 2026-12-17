@@ -99,3 +99,24 @@ html.ytmls-extra-motion-disabled .ytmls-return-ring { display: none; }
 }
 html.ytmls-extra-motion-disabled .ytmls-outro-next { transform: none; transition: opacity .2s ease; }
 @media (prefers-reduced-motion: reduce) { .ytmls-outro-next, .ytmls-outro-next.is-on { transform: none; transition: none; } }
+
+/* The time left until the next song: a thin bar along the card's bottom edge, filled from the left
+   by one linear transform animation (outro-next.js syncOutroCountdown). */
+/* overflow: hidden keeps the bar inside the rounded corners. It also lets the card shrink as an item
+   of the panel's column (min-height: auto becomes 0 then): squashed to a thin strip in a panel with
+   a long song, its text cut. flex: none keeps it at its own height. */
+.ytmls-outro-next { overflow: hidden; flex: none; }
+.ytmls-outro-next-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px;
+  background: rgb(255 255 255 / .78); transform-origin: left center; transform: scaleX(0);
+  pointer-events: none;
+}
+.ytmls-outro-next-bar[hidden] { display: none; }
+#ytmls-fullscreen > .ytmls-outro-next .ytmls-outro-next-bar { height: 3px; }
+
+/* Fullscreen, a new song: the last song's lyrics, moved into this copy laid over the list, drift up
+   and fade (practice.js leavePracticeLyrics). */
+.ytmls-full-list-leaving {
+  position: absolute; z-index: 0; box-sizing: border-box; margin: 0;
+  overflow: hidden; pointer-events: none;
+}

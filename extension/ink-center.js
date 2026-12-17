@@ -44,34 +44,53 @@
   }
   // Where the baseline really is on the page: a font in front of a Japanese one can put it somewhere
   // the font's own numbers do not say. An empty inline-block's bottom edge sits on the baseline.
-  function baselineOf(el) {
+  // One probe per label, all put in at once, all read, all taken out: one layout for all of them
+  // (one at a time, each made the browser work out the lyrics area's styles again, some 35 times
+  // when the "…" menu opened, and the menu came late).
+  function makeProbe() {
     const probe = document.createElement('span');
     probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline;';
-    el.append(probe);
-    const y = probe.getBoundingClientRect().bottom;
-    probe.remove();
-    return y;
+    return probe;
   }
-  // Moves one label so the middle of its ink meets the middle of its box (in quarter pixels; nothing
-  // for a label that is not shown, that runs over more than one line, or holds other elements).
-  function measure(el, box) {
+  // What a label's move depends on: its text, its font and the size of it and its box. The same
+  // again (a menu opened a second time) is not measured again.
+  // (Started again when a font arrives: the same font name then draws other letters.)
+  let measured = new WeakMap();
+  // First pass (reads only): the labels to measure, with what is needed for the move.
+  function prepare(el, box) {
     const text = el.textContent.trim();
     if (!text || el.childElementCount || !box) return null;
     const rects = el.getClientRects();
     if (!rects.length || !rects[0].height) return null;
     // Over two lines (a narrow window): not moved, and an earlier move is taken back.
-    if (rects.length > 1) return 0;
+    if (rects.length > 1) return {top: 0};
     const style = getComputedStyle(el);
     if (parseFloat(style.fontSize) < 1) return null;
     const ink = inkFor(style, text);
     if (!ink.up && !ink.down) return null;
     const boxRect = box.getBoundingClientRect();
-    const inkMiddle = baselineOf(el) - (ink.up - ink.down) / 2;
-    const now = parseFloat(el.style.top) || 0;
-    let top = Math.round((now + (boxRect.top + boxRect.bottom) / 2 - inkMiddle) * 4) / 4;
-    // Only a nudge: anything larger means the measure went wrong.
-    if (Math.abs(top) > 4) top = 0;
-    return top;
+    const key = `${text}|${style.font}|${Math.round(rects[0].width)}x${Math.round(rects[0].height)}|${Math.round(boxRect.width)}x${Math.round(boxRect.height)}`;
+    const known = measured.get(el);
+    if (known && known.key === key) return {top: known.top};
+    return {ink, boxRect, key, now: parseFloat(el.style.top) || 0};
+  }
+  // Moves for the labels: the middle of the ink meets the middle of the box (in quarter pixels;
+  // nothing for a label that is not shown or holds other elements).
+  function measureAll(pairs) {
+    const jobs = pairs.map(([label, box]) => prepare(label, box));
+    const probes = jobs.map((job, i) => job && job.ink ? pairs[i][0].appendChild(makeProbe()) : null);
+    const baselines = probes.map(probe => probe ? probe.getBoundingClientRect().bottom : 0);
+    for (const probe of probes) probe?.remove();
+    return jobs.map((job, i) => {
+      if (!job) return null;
+      if (!job.ink) return job.top;
+      const inkMiddle = baselines[i] - (job.ink.up - job.ink.down) / 2;
+      let top = Math.round((job.now + (job.boxRect.top + job.boxRect.bottom) / 2 - inkMiddle) * 4) / 4;
+      // Only a nudge: anything larger means the measure went wrong.
+      if (Math.abs(top) > 4) top = 0;
+      measured.set(pairs[i][0], {key: job.key, top});
+      return top;
+    });
   }
   function apply(el, top) {
     const value = top ? `${top}px` : '';
@@ -98,7 +117,7 @@
     for (const button of root.querySelectorAll(BUTTONS)) { const label = wrap(button); if (label) pairs.push([label, button]); }
     for (const label of root.querySelectorAll(LABELS)) pairs.push([label, label.closest('button, a, summary, #ytmls-update-notice') || label]);
     // All measures first, then all moves (no layout between each).
-    const tops = pairs.map(([label, box]) => measure(label, box));
+    const tops = measureAll(pairs);
     pairs.forEach(([label], i) => { if (tops[i] !== null) apply(label, tops[i]); });
     // Its own changes (the wrapping spans, the baseline probes) do not call it again.
     observer.takeRecords();
@@ -151,8 +170,8 @@
       }
     }).observe(document.body, {childList: true, subtree: true});
     // Fonts arriving later (a web font, a slow system font) change the measure.
-    document.fonts?.ready?.then(() => { inks.clear(); run(); });
-    document.fonts?.addEventListener?.('loadingdone', () => { inks.clear(); schedule(); });
+    document.fonts?.ready?.then(() => { inks.clear(); measured = new WeakMap(); run(); });
+    document.fonts?.addEventListener?.('loadingdone', () => { inks.clear(); measured = new WeakMap(); schedule(); });
     // The update notice can go into YouTube Music's own top bar, which is not watched.
     for (const ms of [3000, 10000]) setTimeout(schedule, ms);
   }

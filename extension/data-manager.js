@@ -39,7 +39,6 @@ async function refreshSavedTracks() {
       else resolve(bytes);
     });
   })));
-  document.getElementById("storageUsage").textContent = `保存済み ${savedTracks.length}曲 / ユーザーデータ ${formatBytes(sizes[0])} / ローカル保存全体 ${formatBytes(sizes[1])}（キャッシュ等を含む）`;
   // Summary at the top: the number of songs, their data, and how much of all local storage it is.
   const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
   setText("savedCount", String(savedTracks.length));

@@ -979,7 +979,8 @@ html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-t
   width: 26px !important; height: 26px !important; border: 0 !important; border-radius: 999px !important;
   background: rgb(var(--lg-ink) / .12) !important; box-shadow: none !important; color: rgb(var(--lg-ink) / .62) !important;
 }
-html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_) svg { width: 9px; height: 9px; }
+/* 10px in 26px: 8px on each side (a 9px cross left 8.5px and was drawn half a pixel off centre). */
+html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_) svg { width: 10px; height: 10px; }
 html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_) svg path { stroke-width: 2.2; }
 html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_):hover { background: rgb(var(--lg-ink) / .18) !important; color: rgb(var(--lg-ink) / .78) !important; }
 
@@ -1052,10 +1053,12 @@ html #ytmls-fullscreen .ytmls-full-group > button + button:not(#_) {
 }
 html #ytmls-fullscreen .ytmls-full-group > button:not(#_):hover:not(:disabled) { filter: none; color: rgb(var(--lg-ink)) !important; }
 html #ytmls-fullscreen .ytmls-full-group > button:not(#_):disabled { opacity: .4 !important; }
+/* 36px with its border, 34px inside: the 12px cross leaves 11px on each side. An 11px cross left
+   11.5px, and the browser drew it half a pixel to the right and down (it looked off centre). */
 html #ytmls-fullscreen .ytmls-full-close:not(#_) {
-  display: grid; place-items: center; width: 36px; height: 36px; padding: 0 !important; line-height: 0;
+  display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px; padding: 0 !important; line-height: 0;
 }
-html #ytmls-fullscreen .ytmls-full-close:not(#_) svg { display: block; width: 11px; height: 11px; }
+html #ytmls-fullscreen .ytmls-full-close:not(#_) svg { display: block; width: 12px; height: 12px; }
 
 /* ---------- Pane buttons laid out like a Mac dialog ----------
    The main action sits at the right end (ytmls-actions-end pushes it, or キャンセル before it, to the

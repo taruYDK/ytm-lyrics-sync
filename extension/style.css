@@ -1238,11 +1238,14 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 /* 閉じる shows only with the pointer near it (practice.js) or keyboard focus. Faded on its corner, since
    the glass pill style keeps the button itself fully opaque. */
 #ytmls-fullscreen .ytmls-full-corner { opacity:0; transition:opacity .2s ease; }
-#ytmls-fullscreen:is([data-near-close="true"], :has(.ytmls-full-corner:focus-within)) .ytmls-full-corner { opacity:1; }
-#ytmls-fullscreen:is([data-near-close="true"], :has(.ytmls-full-corner:focus-within)) .ytmls-full-close { pointer-events:auto; }
+/* (Keyboard focus is read on the corner itself, not with :has() on the whole view: a :has() there made
+   the browser work out the styles of every lyric again whenever anything inside changed, such as the
+   time shown each second, which made scrolling the lyrics stall.) */
+#ytmls-fullscreen[data-near-close="true"] .ytmls-full-corner, #ytmls-fullscreen .ytmls-full-corner:focus-within { opacity:1; }
+#ytmls-fullscreen[data-near-close="true"] .ytmls-full-close, #ytmls-fullscreen .ytmls-full-corner:focus-within .ytmls-full-close { pointer-events:auto; }
 /* The text size buttons too: shown only with the pointer near them (practice.js) or keyboard focus. */
 #ytmls-fullscreen .ytmls-full-size { opacity:0; pointer-events:none; transition:opacity .2s ease; }
-#ytmls-fullscreen:is([data-near-size="true"], :has(.ytmls-full-size:focus-within)) .ytmls-full-size { opacity:1; pointer-events:auto; }
+#ytmls-fullscreen[data-near-size="true"] .ytmls-full-size, #ytmls-fullscreen .ytmls-full-size:focus-within { opacity:1; pointer-events:auto; }
 html.music-glass-hide-scrollbar .ytmls-full-list { scrollbar-width:none; }
 html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar { display:none; width:0; height:0; }
 @media(prefers-reduced-motion:reduce) { .ytmls-full-close { transition:none; } }
@@ -1405,6 +1408,10 @@ html #ytmls-fullscreen[data-focus-fade="on"][data-tracking-mode="auto"]:not([dat
 html #ytmls-panel .ytmls-line:not(.ytmls-active):hover,
 html #ytmls-fullscreen .ytmls-full-line:not(.active):hover { filter: none !important; }
 #ytmls-fullscreen .ytmls-full-line { transition: transform 180ms ease, filter 260ms ease, opacity 220ms ease; }
+/* Only the lines around the current one fade their blur: the rest take theirs at once (starting or
+   stopping to scroll by hand changed the blur of every line of the song at the same moment, each
+   fading on its own, on lines with very large letters). */
+#ytmls-fullscreen .ytmls-full-line:not(.active):not(.ytmls-near):not(.ytmls-middle) { transition-property: transform, opacity; }
 
 /* Fullscreen: large, heavy, tightly set lyrics (A-/A+ still scale them). */
 #ytmls-fullscreen .ytmls-full-line {
@@ -1500,14 +1507,22 @@ html #ytmls-fullscreen[data-tracking-mode="auto"][data-word-glow="on"] .ytmls-fu
   filter: drop-shadow(0 0 6px rgba(255, 255, 255, .55)) drop-shadow(0 0 14px rgba(255, 255, 255, .25)) var(--ytmls-line-outline) !important;
 }
 html :is(#ytmls-panel .ytmls-line.ytmls-active, #ytmls-fullscreen .ytmls-full-line.active) .ytmls-word { transition: filter 160ms ease, color 90ms linear, transform 600ms cubic-bezier(.2, .8, .3, 1); }
+/* Words not sung yet take the line's outline at once when their line starts: a filter that fades in
+   is drawn again at every frame, on every word of the line at the same moment (with lyrics timed by
+   the character, some 15 to 25 at each new line). Only the word being sung fades its glow. */
+
 
 /* Word-synced lyrics: the word being sung rises a little and stays up once sung, like Apple Music;
    the line's words settle back when the next line starts. They move with a transform, which glides
    by fractions of a pixel (moving them by `top` snapped the text to whole pixels, so the 2px rise
    went in visible steps). A transform needs a box, so the words are inline blocks; pre-wrap keeps
    each word's trailing space, so the line breaks and spacing stay exactly as before.
-   The lines' own wave (tracking.js) moves whole lines with `translate`, so the two do not meet. */
-html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto"] .ytmls-line, #ytmls-fullscreen[data-tracking-mode="auto"] .ytmls-full-line) .ytmls-word { display: inline-block; white-space: pre-wrap; transform: translateY(0); transition: filter 160ms ease, color 90ms linear, transform 600ms cubic-bezier(.2, .8, .3, 1); }
+   The lines' own wave (tracking.js) moves whole lines with `translate`, so the two do not meet.
+   At rest a word has no transform at all (none, not translateY(0)): any transform, even a zero one,
+   gives the word a layer of its own for the browser to sort at every frame, and a song timed by
+   the character has over a thousand of them (one song stalled again and again). It still glides
+   up from none and back to it. */
+html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto"] .ytmls-line, #ytmls-fullscreen[data-tracking-mode="auto"] .ytmls-full-line) .ytmls-word { display: inline-block; white-space: pre-wrap; transform: none; transition: filter 160ms ease, color 90ms linear, transform 600ms cubic-bezier(.2, .8, .3, 1); }
 html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto"] .ytmls-line.ytmls-active, #ytmls-fullscreen[data-tracking-mode="auto"] .ytmls-full-line.active) .ytmls-word:is(.ytmls-word-current, .ytmls-word-sung) { transform: translateY(-.06em); }
 @media (prefers-reduced-motion: reduce) {
   html :is(#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line) .ytmls-word { transform: none !important; }
@@ -1558,7 +1573,8 @@ html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto
   border: 0; border-radius: 999px; background: rgb(118 118 128 / .24); color: rgb(235 235 245 / .6);
   font: 400 20px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor: pointer;
 }
-#ytmls-settings-overlay .ytmls-settings-close svg { display: block; width: 9px; height: 9px; }
+/* 10px in 28px: 9px on each side (a 9px cross left 9.5px and was drawn half a pixel off centre). */
+#ytmls-settings-overlay .ytmls-settings-close svg { display: block; width: 10px; height: 10px; }
 #ytmls-settings-overlay .ytmls-settings-close svg path { stroke-width: 2.2; }
 #ytmls-settings-overlay .ytmls-settings-close:hover { background: rgb(118 118 128 / .34); color: rgb(235 235 245 / .8); }
 @media (prefers-color-scheme: light) {
@@ -1600,3 +1616,20 @@ html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode="auto
   display: grid !important; place-items: center !important; padding: 0 !important; line-height: 0 !important;
 }
 :is(#ytmls-tools-pane > .ytmls-pane-x, .ytmls-track-offset-close, #ytmls-update-notice .ytmls-update-close, #ytmls-settings-overlay .ytmls-settings-close) svg { display: block; flex: none; }
+
+/* Filters change at once except on the word being sung (its glow fades in and out). A filter that
+   fades is drawn again at every frame, and when a line starts or ends that was every word of two
+   lines at the same moment (with lyrics timed by the character, some 15 to 25 each): the words not
+   sung yet take the line's outline at once, and the words of the line that ends drop it at once.
+   (After the rules that give the words their transitions, and as specific.) */
+html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel .ytmls-line.ytmls-active, #ytmls-fullscreen .ytmls-full-line.active) .ytmls-word:not(.ytmls-word-current):not(.ytmls-word-sung),
+html:not(.ytmls-extra-motion-disabled) :is(#ytmls-panel[data-tracking-mode] .ytmls-line:not(.ytmls-active), #ytmls-fullscreen[data-tracking-mode] .ytmls-full-line:not(.active)) .ytmls-word { transition-property: color, transform; }
+
+/* Fullscreen lyrics open (practice.js, after the artwork has flown in): YouTube Music underneath is
+   covered, so it is not drawn and its styles are not worked out (it kept doing both behind the view,
+   the lyrics panel following the song too, and scrolling the lyrics stalled). It plays on; it is
+   drawn again the moment the view starts to close. */
+html.ytmls-fullscreen-still body > ytmusic-app { content-visibility: hidden; }
+/* The lyrics panel under it follows the song (the view copies its words): without its own motion
+   there (up to some 140 transitions at once on its words and lines, for nothing on screen). */
+html.ytmls-fullscreen-still #ytmls-panel :is(.ytmls-line, .ytmls-word) { transition: none !important; animation: none !important; }

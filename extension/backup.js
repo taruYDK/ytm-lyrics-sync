@@ -22,6 +22,7 @@ const SYNC_KEYS = [
   "wordGlow",
   "prefetchNextLyrics",
   "outroNextSong",
+  "paneResizeMotion",
   "providerOrder",
   "providerEnabled",
   "uiVersion",
@@ -138,11 +139,25 @@ exportButton.addEventListener("click", async () => {
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    // Download initiation is not proof that the user retained the file.
-    if (window.confirm("バックアップファイルが保存されたことを確認できましたか？\n確認できた場合、バックアップ通知の件数をリセットします。")) {
-      await storageSet(chrome.storage.local, { ytmlsBackupExportStartedAt: exportStartedAt });
-    }
-    showStatus("バックアップのダウンロードを開始しました。保存先をご確認ください。", "success");
+    // Download initiation is not proof that the user retained the file. Asked in the page, not with a
+    // dialog: a dialog right after the download blocked the browser's own "save as" window, so it asked
+    // whether the file was saved before it could be.
+    showStatus("バックアップのダウンロードを開始しました。保存できたら「保存できました」を押してください（お知らせの件数が0に戻ります）。", "success");
+    const saved = document.createElement("button");
+    saved.type = "button";
+    saved.className = "link-button";
+    saved.textContent = "保存できました";
+    saved.addEventListener("click", async () => {
+      saved.disabled = true;
+      try {
+        await storageSet(chrome.storage.local, { ytmlsBackupExportStartedAt: exportStartedAt });
+        showStatus("保存を確認しました。お知らせの件数を0に戻しました。", "success");
+      } catch (error) {
+        saved.disabled = false;
+        showStatus(`記録できませんでした: ${error.message}`, "error");
+      }
+    });
+    statusEl.append(" ", saved);
   } catch (error) {
     showStatus(`書き出しに失敗しました: ${error.message}`, "error");
   } finally {

@@ -72,6 +72,8 @@
     // again, a seek or a pause is sent at once (watched on the video).
     paused = media ? Boolean(media.paused) : playerState === 2;
     if (media && media !== watchedMedia) {
+      // A new video element (YouTube Music replaced it): the old one is no longer listened to.
+      for (const type of ['play', 'playing', 'pause', 'seeked']) watchedMedia?.removeEventListener(type, publishNow);
       watchedMedia = media;
       for (const type of ['play', 'playing', 'pause', 'seeked']) media.addEventListener(type, publishNow);
     }

@@ -21,7 +21,10 @@
   const ui = {};
   let guideSignature = '';
   let lastLayout = '';
-  let progressFrame = 0;
+  // The progress loop waits on a timer (progressTimer), then a frame (progressFrame): two ids of two
+  // kinds, kept apart so each could be cancelled with its own call.
+  let progressFrame = 0, progressTimer = 0;
+  let inactiveCleaned = false;
   let toolbarError = '';
   let seeking = false;
   let video = null;
@@ -243,7 +246,7 @@
     return `bar=${fill} shown=${ui.elapsed?.textContent || '-'}/${ui.remaining?.textContent || '-'} used=${fmt(pos.time)}/${fmt(pos.duration)} ` +
       `player=${fmt(lastSnapshot.time)}/${fmt(lastSnapshot.duration)} age=${Math.round(performance.now() - lastSnapshot.at)}ms state=${lastSnapshot.state} ` +
       `media=${fmt(Number(media?.currentTime))}/${fmt(Number(media?.duration))} mediaSame=${media === currentVideo()} ` +
-      `ytm=${(playerBar()?.querySelector('.time-info')?.textContent || '-').replace(/\s+/g, ' ').trim()} looping=${Boolean(progressFrame)} seeking=${seeking} error=${toolbarError || '-'}`;
+      `ytm=${(playerBar()?.querySelector('.time-info')?.textContent || '-').replace(/\s+/g, ' ').trim()} looping=${Boolean(progressFrame || progressTimer)} seeking=${seeking} error=${toolbarError || '-'}`;
   };
   function seekPlayback(time) {
     if (bridge && lastSnapshot.videoId && performance.now() - lastSnapshot.at < 1500) {
@@ -650,16 +653,16 @@
    try { return progressLoopMeasured(...args); } finally { if (started) globalThis.ytmlsPerfAdd?.('toolbar progress frames', performance.now() - started); }
   }
   function progressLoopMeasured() {
-    progressFrame = 0;
+    progressFrame = 0; progressTimer = 0;
     updateProgress();
     // Five times a second is enough: the bar moves about a pixel a second and the times change once a
     // second. Every frame (60 times a second) was work that happened only while a song played.
     if (video && !video.paused && !document.hidden && root.classList.contains('ytmls-am')) {
-      progressFrame = setTimeout(() => requestAnimationFrame(progressLoop), 200);
+      progressTimer = setTimeout(() => { progressTimer = 0; progressFrame = requestAnimationFrame(progressLoop); }, 200);
     }
   }
   function startProgress() {
-    if (!progressFrame) progressFrame = requestAnimationFrame(progressLoop);
+    if (!progressFrame && !progressTimer) progressFrame = requestAnimationFrame(progressLoop);
   }
 
   // Icons that change shape the way Apple's do: the old one shrinks and blurs away while the new one
@@ -1588,7 +1591,9 @@
       if ([...host.querySelectorAll(':scope > .ytmls-am-ambient')].at(-1) === layer) markBrightBackdrop(tone.light);
       startAmbient(layer);
       drawAmbient(layer, ambientStill() ? 0 : ambientClock);
-      requestAnimationFrame(() => layer.classList.add('is-ready'));
+      // The fullscreen lyrics get a mark of their own (apple-shell.css hides their still backdrop
+      // with it): a :has() on the view made the browser style every lyric again at each change in it.
+      requestAnimationFrame(() => { layer.classList.add('is-ready'); if (host.id === 'ytmls-fullscreen' && layer.isConnected) host.dataset.ambientReady = 'true'; });
       // The old background stays underneath until this one has faded in (1.2s), then fades out:
       // it never leaves before the new picture is there, so the window does not dim in between.
       setTimeout(() => {
@@ -1663,7 +1668,7 @@
     coverObserver.observe(img, {attributes: true, attributeFilter: ['src'], attributeOldValue: true});
   }
   function updateAmbient() {
-    if (!options.ambient) { document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove()); markBrightBackdrop(); return; }
+    if (!options.ambient) { document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove()); document.getElementById?.('ytmls-fullscreen')?.removeAttribute('data-ambient-ready'); markBrightBackdrop(); return; }
     const img = playerBar()?.querySelector('img.image, .thumbnail-image-wrapper img, img');
     const art = largeArtwork(img?.currentSrc || img?.src || '');
     // No picture for a moment (while the next song loads): keep the last one instead of flashing.
@@ -2096,15 +2101,21 @@
 
   function refreshMeasured() {
     if (!active()) {
+      // Only the browser's fullscreen (the fullscreen lyrics): keep its moving background.
+      const fullscreenAmbient = Boolean(settingsLoaded && wanted && extensionEnabled && document.fullscreenElement);
+      // Switched off: everything is put back once, then the regular check rests (it searched the
+      // page every 0.7 seconds for as long as the Mac-style screen was off).
+      if (inactiveCleaned && !fullscreenAmbient) return;
       root.classList.remove('ytmls-am', 'ytmls-am-ambient-on', 'ytmls-am-compact', 'ytmls-am-no-side', 'ytmls-am-autohide', 'ytmls-am-side-peek');
       document.querySelectorAll('.ytmls-am-album-actions').forEach(box => box.remove());
-      // Only the browser's fullscreen (the fullscreen lyrics): keep its moving background.
-      if (settingsLoaded && wanted && extensionEnabled && document.fullscreenElement) updateAmbient();
-      else { document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove()); markBrightBackdrop(); }
+      if (fullscreenAmbient) updateAmbient();
+      else { document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove()); document.getElementById?.('ytmls-fullscreen')?.removeAttribute('data-ambient-ready'); markBrightBackdrop(); }
       fitPlayerPage();
       document.querySelectorAll('.ytmls-am-native-hidden').forEach(el => el.classList.remove('ytmls-am-native-hidden')); document.querySelectorAll('.ytmls-am-album-row').forEach(el => el.classList.remove('ytmls-am-album-row'));
+      inactiveCleaned = !fullscreenAmbient;
       return;
     }
+    inactiveCleaned = false;
     const layout = measure();
     if (!layout) { root.classList.remove('ytmls-am'); return; }
     // While YouTube Music switches its side menu, for a moment neither the wide nor the narrow one

@@ -132,11 +132,38 @@
     else if (usable(el) && el.matches(':focus-visible')) springTo(el, amounts(el).hover, ACROSS, DOWN);
     else springTo(el, 1, PRESS);
   }, true);
+  // The press shrinks the button (and hovering had swollen it): pressed near its edge, the pointer
+  // was outside the shrunk button when let go, and the browser counted no click (the button moved
+  // but did nothing). While pressed, the pointer is held by the button (pointer capture), so letting
+  // go anywhere over its resting size clicks it; moved well off that, it is let go again and the
+  // press is cancelled as usual.
+  const restingBox = el => {
+    if (typeof el.getBoundingClientRect !== 'function') return null;
+    const r = el.getBoundingClientRect(), [sx, sy] = currentScale(el);
+    const w = r.width / (sx || 1), h = r.height / (sy || 1), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    return {left: cx - w / 2, right: cx + w / 2, top: cy - h / 2, bottom: cy + h / 2};
+  };
   document.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || still()) return;
+    if (event.button !== 0) return;
     const el = button(event);
     if (!el || !usable(el)) return;
-    pressed.set(event.pointerId, {el, by: event.pointerType}); pressIn(el);
+    // Measured before it moves (also with motion off: the swell is gone then, nothing to hold).
+    const box = restingBox(el);
+    if (still()) return;
+    const entry = {el, by: event.pointerType, box, held: false};
+    if (box && (event.pointerType === 'mouse' || event.pointerType === 'pen')) {
+      try { el.setPointerCapture(event.pointerId); entry.held = true; } catch (_) {}
+    }
+    pressed.set(event.pointerId, entry); pressIn(el);
+  }, true);
+  document.addEventListener('pointermove', event => {
+    const entry = pressed.get(event.pointerId);
+    if (!entry?.held) return;
+    const {box, el} = entry, margin = 6;
+    if (event.clientX < box.left - margin || event.clientX > box.right + margin || event.clientY < box.top - margin || event.clientY > box.bottom + margin) {
+      entry.held = false;
+      try { el.releasePointerCapture(event.pointerId); } catch (_) {}
+    }
   }, true);
   const release = event => {
     const entry = pressed.get(event.pointerId);

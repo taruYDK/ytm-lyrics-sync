@@ -360,7 +360,7 @@ test('settings: jacket background choice, sidebar auto-hide and album buttons ca
     assert.match(popup, new RegExp(`bind\\('${id}', '${key}'\\)`));
     assert.match(js, new RegExp(`${key}: true`));
   }
-  assert.match(js, /if \(!options\.ambient\) \{ document\.querySelectorAll\('\.ytmls-am-ambient'\)\.forEach\(layer => layer\.remove\(\)\); markBrightBackdrop\(\); return; \}/);
+  assert.match(js, /if \(!options\.ambient\) \{ document\.querySelectorAll\('\.ytmls-am-ambient'\)\.forEach\(layer => layer\.remove\(\)\); document\.getElementById\?\.\('ytmls-fullscreen'\)\?\.removeAttribute\('data-ambient-ready'\); markBrightBackdrop\(\); return; \}/);
   assert.match(js, /root\.classList\.toggle\('ytmls-am-autohide', options\.autohide\)/);
 });
 
@@ -462,7 +462,7 @@ test('song change: the old background stays until the new one has faded in, and 
   const js = read('apple-shell.js'), css = read('apple-shell.css'), practice = fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8');
   // The old layers are no longer faded the moment the song changes, only after the new one is in.
   assert.doesNotMatch(js, /image\.src = art;\s*for \(const old of layers\)/);
-  assert.match(js, /requestAnimationFrame\(\(\) => layer\.classList\.add\('is-ready'\)\);[\s\S]{0,400}setTimeout\(\(\) => \{\s*for \(const old of host\.querySelectorAll/);
+  assert.match(js, /requestAnimationFrame\(\(\) => \{ layer\.classList\.add\('is-ready'\); if \(host\.id === 'ytmls-fullscreen' && layer\.isConnected\) host\.dataset\.ambientReady = 'true'; \}\);[\s\S]{0,400}setTimeout\(\(\) => \{\s*for \(const old of host\.querySelectorAll/);
   assert.match(js, /if \(image\.crossOrigin\) \{ image\.removeAttribute\('crossorigin'\); image\.src = art; return; \}\n      layer\.remove\(\); ambientLayers\.delete\(layer\);/);
   assert.match(js, /globalThis\.ytmlsCrossfadeImage = crossfadeImage;/);
   assert.match(js, /attributeFilter: \['src'\], attributeOldValue: true/);
@@ -526,7 +526,7 @@ test('fullscreen lyrics and the haze do not redraw the window every frame', () =
   assert.match(glass, /\n\.music-glass-aurora::before,\n\.music-glass-aurora::after \{ animation: none !important; \}/);
   assert.doesNotMatch(glass, /ytmls-backdrop-drift/, 'the fullscreen backdrop does not drift');
   assert.match(shell, /ytmls-am-prewarm ytmusic-app-layout\[player-page-open\][^{]*\{\n  opacity: 0 !important;/, 'the warm-up is not seen through the Now Playing page');
-  assert.match(shell, /#ytmls-fullscreen:has\(> \.ytmls-am-ambient\.is-ready\) > :is\(\.ytmls-full-backdrop, \.ytmls-full-aurora\) \{ display: none !important; \}/);
+  assert.match(shell, /#ytmls-fullscreen\[data-ambient-ready="true"\] > :is\(\.ytmls-full-backdrop, \.ytmls-full-aurora\) \{ display: none !important; \}/);
   assert.match(fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8'), /classList\.add\('ytmls-fullscreen-open'\)/);
 });
 

@@ -5,6 +5,7 @@ const autoLyricsOnIdleToggle = document.getElementById("autoLyricsOnIdleToggle")
 const wordGlowToggle = document.getElementById("wordGlowToggle");
 const prefetchNextLyricsToggle = document.getElementById("prefetchNextLyricsToggle");
 const outroNextSongToggle = document.getElementById("outroNextSongToggle");
+const paneResizeMotionToggle = document.getElementById("paneResizeMotionToggle");
 const trackingPosition = document.getElementById("trackingPosition");
 const manualScrollReturnMs = document.getElementById("manualScrollReturnMs");
 const pauseFadeMs = document.getElementById("pauseFadeMs");
@@ -65,7 +66,7 @@ const readingJapaneseToggle = document.getElementById('readingJapaneseToggle');
 const readingEnglishToggle = document.getElementById('readingEnglishToggle');
 const showTranslationToggle = document.getElementById('showTranslationToggle');
 const fontSizePerSongToggle = document.getElementById('fontSizePerSongToggle');
-fontSizePerSongToggle.addEventListener('change', () => chrome.storage.sync.set({fontSizePerSong: fontSizePerSongToggle.checked}));
+fontSizePerSongToggle.addEventListener('change', () => saveSyncSetting(fontSizePerSongToggle, {fontSizePerSong: fontSizePerSongToggle.checked}, {fontSizePerSong: false}));
 for (const [control, key, statusId] of [[readingJapaneseToggle, 'readingJapanese', 'readingSettingsStatus'], [readingEnglishToggle, 'readingEnglish', 'readingSettingsStatus'], [showTranslationToggle, 'showTranslation', 'translationSettingsStatus']]) {
   control.addEventListener('change', () => chrome.storage.sync.set({[key]:control.checked}, () => {
     const error = chrome.runtime.lastError;
@@ -261,6 +262,7 @@ chrome.storage.sync.get(
     wordGlow: true,
     prefetchNextLyrics: true,
     outroNextSong: true,
+    paneResizeMotion: true,
     providerOrder: DEFAULT_PROVIDER_ORDER,
     providerEnabled: currentProviderEnabled,
     uiVersion: 9,
@@ -280,6 +282,7 @@ chrome.storage.sync.get(
     wordGlowToggle.checked = data.wordGlow !== false;
     prefetchNextLyricsToggle.checked = data.prefetchNextLyrics !== false;
     if (outroNextSongToggle) outroNextSongToggle.checked = data.outroNextSong !== false;
+    if (paneResizeMotionToggle) paneResizeMotionToggle.checked = data.paneResizeMotion !== false;
 
     selectRestoredValue(fontSizeSelect, data.fontSize, 32, 10, 100, value => `${value}px`);
 
@@ -290,14 +293,30 @@ chrome.storage.sync.get(
   }
 );
 
-enabledToggle.addEventListener("change", () => chrome.storage.sync.set({ enabled: enabledToggle.checked }));
-fontSizeSelect.addEventListener("change", () => chrome.storage.sync.set({ fontSize: Number(fontSizeSelect.value), uiVersion: 9 }));
-focusFadeToggle.addEventListener("change", () => chrome.storage.sync.set({ focusFade: focusFadeToggle.checked }));
-autoLyricsOnIdleToggle.addEventListener("change", () => chrome.storage.sync.set({ autoLyricsOnIdle: autoLyricsOnIdleToggle.checked }));
-wordGlowToggle.addEventListener("change", () => chrome.storage.sync.set({ wordGlow: wordGlowToggle.checked }));
-prefetchNextLyricsToggle.addEventListener("change", () => chrome.storage.sync.set({ prefetchNextLyrics: prefetchNextLyricsToggle.checked }));
-outroNextSongToggle?.addEventListener("change", () => chrome.storage.sync.set({ outroNextSong: outroNextSongToggle.checked }));
-pauseFadeMs?.addEventListener("change", () => chrome.storage.sync.set({ pauseFadeMs: Number(pauseFadeMs.value) }));
+// A switch or choice whose save fails goes back to what is saved (it stayed as changed, and the
+// setting came back the old way the next time, with nothing said).
+function saveSyncSetting(control, values, defaults) {
+  chrome.storage.sync.set(values, () => {
+    if (!chrome.runtime.lastError) return;
+    const key = Object.keys(defaults)[0];
+    chrome.storage.sync.get(defaults, data => {
+      if (chrome.runtime.lastError) return;
+      if (control.type === "checkbox") control.checked = Boolean(data[key]);
+      else control.value = String(data[key]);
+    });
+    control.title = "保存できませんでした。もう一度お試しください。";
+    setTimeout(() => control.removeAttribute("title"), 5000);
+  });
+}
+enabledToggle.addEventListener("change", () => saveSyncSetting(enabledToggle, { enabled: enabledToggle.checked }, { enabled: true }));
+fontSizeSelect.addEventListener("change", () => saveSyncSetting(fontSizeSelect, { fontSize: Number(fontSizeSelect.value), uiVersion: 9 }, { fontSize: 32 }));
+focusFadeToggle.addEventListener("change", () => saveSyncSetting(focusFadeToggle, { focusFade: focusFadeToggle.checked }, { focusFade: true }));
+autoLyricsOnIdleToggle.addEventListener("change", () => saveSyncSetting(autoLyricsOnIdleToggle, { autoLyricsOnIdle: autoLyricsOnIdleToggle.checked }, { autoLyricsOnIdle: true }));
+wordGlowToggle.addEventListener("change", () => saveSyncSetting(wordGlowToggle, { wordGlow: wordGlowToggle.checked }, { wordGlow: true }));
+prefetchNextLyricsToggle.addEventListener("change", () => saveSyncSetting(prefetchNextLyricsToggle, { prefetchNextLyrics: prefetchNextLyricsToggle.checked }, { prefetchNextLyrics: true }));
+outroNextSongToggle?.addEventListener("change", () => saveSyncSetting(outroNextSongToggle, { outroNextSong: outroNextSongToggle.checked }, { outroNextSong: true }));
+paneResizeMotionToggle?.addEventListener("change", () => saveSyncSetting(paneResizeMotionToggle, { paneResizeMotion: paneResizeMotionToggle.checked }, { paneResizeMotion: true }));
+pauseFadeMs?.addEventListener("change", () => saveSyncSetting(pauseFadeMs, { pauseFadeMs: Number(pauseFadeMs.value) }, { pauseFadeMs: 300 }));
 
 const userDataKeys = ["ytmlsTrackTimingOffsetsV174", "ytmlsManualSearchOverridesV190", "ytmlsLyricsEditsV199", "ytmlsPinnedLyricsV200", "ytmlsLocalLyricsV200", "ytmlsManualReadingsV256", "ytmlsTrackDisplayV280", "ytmlsBookmarksV310"];
 chrome.storage.local.get(userDataKeys, data => {

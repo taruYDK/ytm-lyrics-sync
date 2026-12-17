@@ -220,11 +220,18 @@ function closePracticeFullscreen(animate = true) {
  box.inert = true;
  // The page underneath moves again from the moment the lyrics start to fade away.
  document.documentElement.classList.remove('ytmls-fullscreen-open');
+ // The page is drawn again before the artwork flies back into it (it measures where to land).
+ clearTimeout(box.stillTimer); document.documentElement.classList.remove('ytmls-fullscreen-still');
+ // The panel's list scrolls by itself when the page is drawn again (or set aside): not by hand.
+ autoScrollUntil=performance.now()+400;
+ // The panel's lyrics did not follow while hidden: back to the current line.
+ if (typeof scheduleTrackingRealignment === 'function') scheduleTrackingRealignment();
  document.removeEventListener('keydown', handlePracticeFullscreenSpace, true);
  document.removeEventListener('keyup', handlePracticeFullscreenSpace, true);
  clearTimeout(box.closeTimer);
  box.resizeObserver?.disconnect();
  cancelAnimationFrame(box.nowFrame||0); clearTimeout(box.nowTimer||0);
+ clearTimeout(box.idleTimer||0); box.idleTimer=0; cancelAnimationFrame(box.scrollFrame||0); box.scrollFrame=0;
  const finish = () => {
   practiceFullscreen = null;
   const exiting = document.fullscreenElement === box ? document.exitFullscreen() : Promise.resolve();
@@ -298,9 +305,15 @@ function openPracticeFullscreen() {
  const title=document.createElement('h1');const artist=document.createElement('p');artist.className='ytmls-full-artist';
  meta.append(title,artist);head.append(cover,meta);box.append(head);updatePracticeFullscreenHeader(box);const list=document.createElement('div');list.className='ytmls-full-list';box.append(list);
  if(typeof buildFullscreenNowPlaying==='function')buildFullscreenNowPlaying(box);
- box.returnFocus=document.activeElement;document.body.append(box);practiceFullscreen=box;document.documentElement.classList.add('ytmls-fullscreen-open');trackingDisplayResumedAt=performance.now();document.addEventListener('keydown',handlePracticeFullscreenSpace,true);document.addEventListener('keyup',handlePracticeFullscreenSpace,true);practiceFullSignature='';practiceFullIndex=-1;refreshPracticeFullscreen();box.tabIndex=-1;box.focus();
+ box.returnFocus=document.activeElement;document.body.append(box);practiceFullscreen=box;document.documentElement.classList.add('ytmls-fullscreen-open');
+ // Once it has opened (the artwork has flown in from the page), the page underneath, covered by it,
+ // is not drawn (style.css, content-visibility): its styles were worked out again and again behind
+ // the view (the lyrics panel follows the song there too), and scrolling the lyrics here stalled.
+ box.stillTimer=setTimeout(()=>{if(practiceFullscreen===box&&!box.inert)document.documentElement.classList.add('ytmls-fullscreen-still');autoScrollUntil=performance.now()+400;},700);trackingDisplayResumedAt=performance.now();document.addEventListener('keydown',handlePracticeFullscreenSpace,true);document.addEventListener('keyup',handlePracticeFullscreenSpace,true);practiceFullSignature='';practiceFullIndex=-1;refreshPracticeFullscreen();box.tabIndex=-1;box.focus();
  box.resizeObserver=new ResizeObserver(()=>{if(practiceFullscreen===box){box.pendingFollow=true;syncPracticeFullscreenTracking();}});box.resizeObserver.observe(list);
- const pause=()=>{if(typeof cancelLyricsWave==='function')cancelLyricsWave(list,true);box.manualUntil=performance.now()+(STATE.manualScrollReturnMs||3500);box.pendingFollow=true;box.dataset.browsing='true';placeReturn();if(typeof restartReturnCountdown==='function')restartReturnCountdown(back.querySelector('.ytmls-return-ring'),STATE.manualScrollReturnMs||3500);};
+ const pause=()=>{if(typeof cancelLyricsWave==='function')cancelLyricsWave(list,true);box.manualUntil=performance.now()+(STATE.manualScrollReturnMs||3500);box.pendingFollow=true;
+  // Placed when browsing starts, not at each turn of the wheel (it measured the view every time).
+  if(box.dataset.browsing!=='true'){box.dataset.browsing='true';placeReturn();}if(typeof restartReturnCountdown==='function')restartReturnCountdown(back.querySelector('.ytmls-return-ring'),STATE.manualScrollReturnMs||3500);};
  // Scrolled away from the current line: a button back to it, at once (it also comes back by itself
  // after the set time, as before).
  const back=document.createElement('button');back.type='button';back.className='ytmls-full-return';if(typeof createReturnRing==='function')back.append(createReturnRing());back.append('今の歌詞に戻る');
@@ -359,12 +372,16 @@ function flyPracticeCover(box,opening){
  // Closing: the page's own artwork waits under the copy until it lands (else it shows twice).
  const landing=opening?null:source.img,landingWas=landing?.style.getPropertyValue('visibility')||'';
  if(landing)landing.style.visibility='hidden';
+ // Its shadow too (a layer of its own behind the cover, apple-shell.css): it showed at the landing
+ // place before the copy got there. It fades in once the copy has landed.
+ const landingBox=landing?.closest('#song-image');landingBox?.setAttribute('data-ytmls-landing','');
  const flight=ghost.animate(opening?[small,large]:[large,small],
   {duration:opening?560:420,easing:opening?'cubic-bezier(.2,.9,.25,1.03)':'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
  // The view's artwork comes back only when this flight is still the current one: one cancelled for
  // the closing flight settles a moment later and must not show it again under the closing copy.
  const done=()=>{ghost.remove();if(opening&&box.coverFlight===flight)cover.style.removeProperty('visibility');
-  if(landing){if(landingWas)landing.style.visibility=landingWas;else landing.style.removeProperty('visibility');}};
+  if(landing){if(landingWas)landing.style.visibility=landingWas;else landing.style.removeProperty('visibility');}
+  landingBox?.removeAttribute('data-ytmls-landing');};
  box.coverFlight=flight;
  flight.finished.then(done,done);
 }
@@ -388,25 +405,87 @@ function updatePracticeFullscreenHeader(box) {
  if(cover.getAttribute('src')!==src){const old=cover.getAttribute('src');if(src){cover.src=src;globalThis.ytmlsCrossfadeImage?.(cover,old);}else cover.removeAttribute('src');}
  if(cover.hidden!==!src)cover.hidden=!src;
 }
+// A new song: the last song's lyrics drift up a little and fade (as the artwork crossfades, about
+// the same time), while the new ones rise in from below (staggerLyricsIn). The old lines are moved
+// into a copy of the list laid exactly over it, so the list itself is free for the new song at once.
+const PRACTICE_LEAVE_MS=420;
+function markPracticeShownLine(box,list){
+ const shown=box.shownIndex;
+ if(!Number.isInteger(shown)||shown<0||!list.children[shown])return;
+ for(let i=0;i<list.children.length;i++){const row=list.children[i],distance=Math.abs(i-shown);row.classList.toggle('active',i===shown);row.classList.toggle('ytmls-active',i===shown);row.classList.toggle('ytmls-near',distance===1);row.classList.toggle('ytmls-middle',distance===2);row.classList.toggle('ytmls-upcoming',i>shown);}
+}
+function leavePracticeLyrics(box,list){
+ if(!list.querySelector(':scope > .ytmls-full-line')||typeof list.animate!=='function'||typeof playerFeedbackEnabled!=='function'||!playerFeedbackEnabled())return false;
+ box.querySelectorAll(':scope > .ytmls-full-list-leaving').forEach(old=>old.remove());
+ const boxRect=box.getBoundingClientRect(),rect=list.getBoundingClientRect();
+ if(!rect.height)return false;
+ const style=getComputedStyle(list),ghost=document.createElement('div');
+ // As faint as the list was (the outro dims the list itself, which the copy is not).
+ const from=Number.parseFloat(style.opacity);const opacity=Number.isFinite(from)?from:1;
+ ghost.className='ytmls-full-list-leaving';ghost.setAttribute('aria-hidden','true');ghost.inert=true;
+ Object.assign(ghost.style,{left:(rect.left-boxRect.left)+'px',top:(rect.top-boxRect.top)+'px',width:rect.width+'px',height:rect.height+'px',
+  padding:style.padding,textAlign:style.textAlign,maskImage:style.maskImage,webkitMaskImage:style.webkitMaskImage});
+ const top=list.scrollTop;
+ // The current line as last shown (the song change can clear it a moment before the lines leave).
+ if(!list.querySelector(':scope > .active'))markPracticeShownLine(box,list);
+ ghost.append(...list.childNodes);
+ box.append(ghost);ghost.scrollTop=top;
+ const leave=ghost.animate([{transform:'translateY(0)',opacity},{transform:'translateY(-12px)',opacity:0}],{duration:PRACTICE_LEAVE_MS,easing:'cubic-bezier(.4,0,.6,1)',fill:'forwards'});
+ const done=()=>ghost.remove();leave.finished.then(done,done);
+ return true;
+}
 function refreshPracticeFullscreen() {
  const box=practiceFullscreen;if(!box || box.inert)return;if(!STATE.enabled){closePracticeFullscreen(false);return;}
  paintPracticeBackground(box);updatePracticeFullscreenHeader(box);
  const sig=[STATE.displayedVideoId,STATE.activeCandidateId,practiceExtrasGeneration,STATE.lines.length,STATE.lines.length?'':(STATE.isSearching?'searching':STATE.statusText||'')].join(':');const list=box.querySelector('.ytmls-full-list');
- if(sig!==practiceFullSignature){practiceFullSignature=sig;practiceFullIndex=-1;const restoreFocus=list.contains(document.activeElement);list.replaceChildren();if(restoreFocus)box.focus({preventScroll:true});const renderedId=STATE.displayedVideoId,renderedLines=STATE.lines;for(let i=0;i<STATE.lines.length;i++){const b=document.createElement('button');b.className='ytmls-full-line ytmls-line';b.append(...[...(listEl?.children[i]?.childNodes||[])].map(x=>x.cloneNode(true)));if(!b.childNodes.length)b.textContent=STATE.lines[i].text;b.addEventListener('keydown',e=>handlePracticeLineKey(e,renderedId,renderedLines,b));b.addEventListener('click',()=>{if(practiceCurrent(renderedId,renderedLines)){box.manualUntil=0;box.pendingFollow=true;practiceSeek(i);}});list.append(b);}
+ if(sig!==practiceFullSignature){practiceFullSignature=sig;practiceFullIndex=-1;const restoreFocus=list.contains(document.activeElement);
+  // The song changed (another song, or its lyrics cleared while the next ones are looked for): the
+  // old lines leave with a drift up. Not for other lyrics of the same song or a translation added.
+  const songChanged=box.renderedLines?.length>0&&STATE.lines!==box.renderedLines&&(!STATE.lines.length||STATE.displayedVideoId!==box.renderedVideoId);
+  const left=songChanged&&!restoreFocus&&leavePracticeLyrics(box,list);
+  if(STATE.lines!==box.renderedLines)box.shownIndex=-1;box.renderedLines=STATE.lines;box.renderedVideoId=STATE.displayedVideoId;
+  // Lyrics that come back after leaving (looked for again) rise in too.
+  if(left)box.staggeredFor=null;
+  list.replaceChildren();if(restoreFocus)box.focus({preventScroll:true});const renderedId=STATE.displayedVideoId,renderedLines=STATE.lines;for(let i=0;i<STATE.lines.length;i++){const b=document.createElement('button');b.className='ytmls-full-line ytmls-line';b.append(...[...(listEl?.children[i]?.childNodes||[])].map(x=>x.cloneNode(true)));if(!b.childNodes.length)b.textContent=STATE.lines[i].text;b.addEventListener('keydown',e=>handlePracticeLineKey(e,renderedId,renderedLines,b));b.addEventListener('click',()=>{if(practiceCurrent(renderedId,renderedLines)){box.manualUntil=0;box.pendingFollow=true;practiceSeek(i);}});list.append(b);}
   if(!STATE.lines.length){const empty=document.createElement('div');empty.className='ytmls-full-empty';const main=document.createElement('p');main.className='ytmls-full-empty-main';const sub=document.createElement('p');sub.className='ytmls-full-empty-sub';
    if(STATE.isSearching){main.textContent='歌詞を探しています…';sub.textContent='';}else{main.textContent='この曲の歌詞はありません';sub.textContent=STATE.statusText||'同期歌詞が見つかりませんでした';}
-   sub.hidden=!sub.textContent;empty.append(main,sub);list.append(empty);}
+   sub.hidden=!sub.textContent;empty.append(main,sub);list.append(empty);
+   // After the old lyrics left: the note rises in from below as the new lyrics would.
+   if(left&&typeof empty.animate==='function')empty.animate([{transform:'translateY(16px)',opacity:0},{transform:'none',opacity:1}],{duration:520,delay:PRACTICE_LEAVE_MS*.5,easing:'cubic-bezier(.2,.8,.3,1)',fill:'backwards'});}
+  // The same lines drawn again after the next song started (their look is kept until they leave).
+  if(STATE.lines.length&&STATE.lines===box.renderedLines&&practiceVideoId()!==box.renderedVideoId)markPracticeShownLine(box,list);
   // On opening and with each new song's lyrics (not when the same lines are drawn again).
   if(STATE.lines.length&&box.staggeredFor!==renderedId){box.staggeredFor=renderedId;if(typeof staggerLyricsIn==='function')staggerLyricsIn(list);}}
  syncPracticeFullscreenTracking();
 }
+// A row's words, kept until the row is drawn again (its words are then new elements).
+const practiceWordCache=new WeakMap();
+function practiceRowWords(row){
+ let words=practiceWordCache.get(row);
+ if(!words||(words.length&&(!words[0].isConnected||words[0].parentNode&&!row.contains(words[0])))){words=row.querySelectorAll('.ytmls-word');practiceWordCache.set(row,words);}
+ return words;
+}
 function syncPracticeFullscreenTracking() {
  const box=practiceFullscreen;if(!box)return;
- const list=box.querySelector('.ytmls-full-list');
+ // Looked up once (it was searched for at every frame).
+ if(!box.fullList?.isConnected)box.fullList=box.querySelector('.ytmls-full-list');
+ const list=box.fullList;
+ // The next song has started but its lyrics have not replaced these yet: they keep the look they
+ // had (the blur, the current line) until they leave, instead of all lighting up for a moment.
+ // Without lyrics there is nothing to follow, and the view keeps its look too: the old lines, moved
+ // out to leave, take theirs from it (the blur and dimming are set on the view).
+ // The outro dimming is the one exception: it is set on the list, which now holds the note for the
+ // next song (この曲の歌詞はありません showed faint when the last song ended in its outro).
+ if(STATE.enabled&&!STATE.lines.length){if(box.dataset.outro!=='false')box.dataset.outro='false';return;}
+ if(STATE.enabled&&box.renderedLines===STATE.lines&&box.renderedVideoId&&practiceVideoId()!==box.renderedVideoId)return;
  const tracking=practiceCurrent(STATE.displayedVideoId);
- box.dataset.wordTracking=tracking?'silky':'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
+ // Written only when they change (an attribute written at every frame, even unchanged, is work for
+ // the browser's style checks).
+ const mark=(name,value)=>{if(box.dataset[name]!==value)box.dataset[name]=value;};
+ mark('wordTracking',tracking?'silky':'off');mark('wordGlow',STATE.wordGlow===false?'off':'on');mark('trackingMode',tracking?'auto':'off');
  const index=tracking?STATE.currentIndex:-1,changed=index!==practiceFullIndex;
- box.dataset.focusFade=tracking&&index>=0&&STATE.focusFade!==false?'on':'off';
+ if(index>=0)box.shownIndex=index;
+ mark('focusFade',tracking&&index>=0&&STATE.focusFade!==false?'on':'off');
  const outro=tracking&&STATE.lyricsOutro?'true':'false';if(box.dataset.outro!==outro)box.dataset.outro=outro;
  if(outro==='true'&&typeof placeOutroNextCards==='function')placeOutroNextCards();
  // Leaving a line (or jumping back): its word glow and the in-between lines' sung words cleared, as in the panel.
@@ -414,8 +493,9 @@ function syncPracticeFullscreenTracking() {
  if(changed){practiceFullIndex=index;for(let i=0;i<list.children.length;i++){list.children[i].classList.toggle('active',i===index);list.children[i].classList.toggle('ytmls-active',i===index);const distance=index>=0?Math.abs(i-index):999;list.children[i].classList.toggle('ytmls-near',distance===1);list.children[i].classList.toggle('ytmls-middle',distance===2);list.children[i].classList.toggle('ytmls-upcoming',index>=0&&i>index);}box.pendingFollow=true;}
  const row=list.children[index],original=listEl?.children[index];
  if(row&&original){
-  const source=original.querySelectorAll('.ytmls-word'),target=row.querySelectorAll('.ytmls-word');
-  source.forEach((word,i)=>{if(!target[i])return;if(target[i].className!==word.className)target[i].className=word.className;if(target[i].style.cssText!==word.style.cssText)target[i].style.cssText=word.style.cssText;});
+  // The words of both rows, looked up once per row (it searched both rows at every frame).
+  const source=practiceRowWords(original),target=practiceRowWords(row);
+  for(let i=0;i<source.length&&i<target.length;i++){const word=source[i],copy=target[i];if(copy.className!==word.className)copy.className=word.className;const css=word.style.cssText;if(copy.style.cssText!==css)copy.style.cssText=css;}
  }
  if(tracking&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
   const rect=list.getBoundingClientRect(),lineRect=row.getBoundingClientRect();
@@ -452,18 +532,30 @@ const PRACTICE_MENU_SWITCHES=[['ふりがな','readingJapanese','kana'],['カタ
 // Settings the settings page never turns off for every song (ローマ字 is set only here; 和訳 there is
 // an "on for every song", which each song can still turn off): their switches always work.
 const PRACTICE_SONG_ONLY=['showRomaji','showTranslation'];
-let practiceMenuRevision=0;
+// Whether this song's own value shows anything other than the common settings would. A switch put
+// back to the common value is no longer this song's own: it is not saved, and the reset row goes.
+function practiceSettingDiffers(key,value){
+ if(key==='fontSize')return Boolean(practiceGlobal.fontSizePerSong)&&Number(value)!==Number(practiceGlobal.fontSize);
+ // A reading switched off in the settings is off for every song whatever the song says.
+ if(key==='readingJapanese'||key==='readingEnglish')return practiceGlobal[key]!==false&&value===false;
+ if(key==='showRomaji')return value===true;
+ if(key==='showTranslation')return Boolean(value)!==(practiceGlobal.showTranslation===true);
+ return true;
+}
 function savePracticeMenuSetting(key,value){
  const id=practiceVideoId();if(!practiceCurrent(id)||!practiceLocalReady||!practiceSyncReady)return;
  const metadata={title:STATE.lastDisplayedTitle||'',artist:STATE.lastDisplayedArtist||''};
- practiceMenuRevision++;
  // Shown at once and kept until its save is done (the menu is redrawn from the saved settings every
  // 300ms: in between, the switch went back to the old side for a moment).
  if(key!==null)practicePendingSettings[id]={...(practicePendingSettings[id]||{}),[key]:value};
  const settle=()=>{const pending=practicePendingSettings[id];if(key===null||!pending||pending[key]!==value)return;delete pending[key];if(!Object.keys(pending).length)delete practicePendingSettings[id];};
  void queuePracticeSettingsSave(()=>{const entry=practiceEntry(id);
   if(key===null){const next={...entry,...metadata};delete next.settings;return savePracticeEntry(id,next);}
-  return savePracticeEntry(id,{...entry,...metadata,settings:{...(entry.settings||{}),[key]:value}});
+  const settings={...(entry.settings||{}),[key]:value};
+  if(!practiceSettingDiffers(key,value))delete settings[key];
+  const next={...entry,...metadata,settings};
+  if(!Object.keys(settings).length)delete next.settings;
+  return savePracticeEntry(id,next);
  }).catch(e=>{if(typeof reportSaveError==='function')reportSaveError(e);}).finally(()=>{settle();if(typeof lyricsToolsEl!=='undefined')ensurePracticeControls();});
 }
 function ensurePracticeControls() {
@@ -507,7 +599,9 @@ function ensurePracticeControls() {
  }
  const reset=group.querySelector('.ytmls-menu-reset');
  // (Only for what this song has of its own that is in use: its size only while sizes are per song.)
- if(reset){const hide=!Object.keys(own).some(key=>key!=='fontSize'||practiceGlobal.fontSizePerSong);if(reset.hidden!==hide)reset.hidden=hide;}
+ // Shown only while something of this song's own differs from the common settings (a switch turned
+ // on and off again left it there, with nothing to put back).
+ if(reset){const mine={...own,...(practicePendingSettings[practiceVideoId()]||{})};const hide=!Object.entries(mine).some(([key,value])=>practiceSettingDiffers(key,value));if(reset.hidden!==hide)reset.hidden=hide;}
 }
 function practiceTick() {
  reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();refreshPracticeFullscreen();
