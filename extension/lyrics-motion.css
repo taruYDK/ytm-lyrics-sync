@@ -102,7 +102,10 @@ html.ytmls-extra-motion-disabled .ytmls-outro-next { transform: none; transition
 
 /* The time left until the next song: a thin bar along the card's bottom edge, filled from the left
    by one linear transform animation (outro-next.js syncOutroCountdown). */
-.ytmls-outro-next { overflow: hidden; }
+/* overflow: hidden keeps the bar inside the rounded corners. It also lets the card shrink as an item
+   of the panel's column (min-height: auto becomes 0 then): squashed to a thin strip in a panel with
+   a long song, its text cut. flex: none keeps it at its own height. */
+.ytmls-outro-next { overflow: hidden; flex: none; }
 .ytmls-outro-next-bar {
   position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px;
   background: rgb(255 255 255 / .78); transform-origin: left center; transform: scaleX(0);

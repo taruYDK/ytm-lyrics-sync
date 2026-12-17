@@ -96,3 +96,7 @@ test('fullscreen: a song without lyrics after an outro does not keep the outro d
   // The leaving copy starts as faint as the list was.
   assert.match(practice, /ghost\.animate\(\[\{transform:'translateY\(0\)',opacity\},/);
 });
+
+test('outro card: hiding the overflow for the bar does not let the panel squash the card', () => {
+  assert.match(read('extension/lyrics-motion.css'), /\.ytmls-outro-next \{ overflow: hidden; flex: none; \}/);
+});
