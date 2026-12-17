@@ -71,3 +71,21 @@ test('full screen: closing stops the idle timer and the scroll frame', () => {
   // The romaji cache already has a limit like the other caches.
   assert.match(practice, /practiceRomajiCache\.size>300\)practiceRomajiCache\.delete/);
 });
+
+test('outro card: a countdown bar fills up to the end of the song with one transform animation', () => {
+  const outro = read('src/content/outro-next.js');
+  assert.match(outro, /bar\.className = 'ytmls-outro-next-bar'/);
+  assert.match(outro, /\[\{transform: 'scaleX\(0\)'\}, \{transform: 'scaleX\(1\)'\}\], \{duration: total \* 1000, easing: 'linear', fill: 'both'\}/);
+  assert.match(outro, /\['play', 'pause', 'seeked', 'ratechange'\]/);
+  assert.match(outro, /if \(!on\) \{ outroNextSong = null; watchOutroCountdown\(null\);/);
+  const css = read('extension/lyrics-motion.css');
+  assert.match(css, /\.ytmls-outro-next-bar \{[^}]*transform-origin: left center; transform: scaleX\(0\);/);
+});
+
+test('fullscreen: a new song\'s lyrics replace the old ones, which drift up and fade', () => {
+  const practice = read('src/content/practice.js');
+  assert.match(practice, /\{transform:'translateY\(-12px\)',opacity:0\}\],\{duration:PRACTICE_LEAVE_MS/);
+  assert.match(practice, /const songChanged=box\.renderedLines\?\.length>0&&STATE\.lines!==box\.renderedLines&&\(!STATE\.lines\.length\|\|STATE\.displayedVideoId!==box\.renderedVideoId\);/);
+  assert.match(practice, /if\(left\)box\.staggeredFor=null;/);
+  assert.match(read('extension/lyrics-motion.css'), /\.ytmls-full-list-leaving \{[^}]*position: absolute;[^}]*pointer-events: none;/);
+});

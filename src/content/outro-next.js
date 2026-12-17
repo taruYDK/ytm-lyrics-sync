@@ -27,14 +27,55 @@ function outroFirstLine(videoId) {
 
 async function showOutroNext(on) {
  const token = ++outroNextToken;
- if (!on) { outroNextSong = null; hideOutroNextCards(); return; }
+ if (!on) { outroNextSong = null; watchOutroCountdown(null); hideOutroNextCards(); return; }
  if (!STATE.enabled || STATE.outroNextSong === false || outroRepeatsOne() || typeof nextQueueSong !== 'function' || typeof requestQueueIds !== 'function') return;
  const trackKey = STATE.lastTrackKey;
  let song = null;
  try { song = nextQueueSong(await requestQueueIds()); } catch (_) { song = null; }
  if (token !== outroNextToken || !STATE.lyricsOutro || STATE.lastTrackKey !== trackKey || !song) return;
- outroNextSong = {...song, line: outroFirstLine(song.videoId)};
+ // Where the countdown bar starts: the moment the outro began (it fills up to the song's end).
+ const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
+ const from = typeof getAuthoritativePlaybackTime === 'function' ? Number(getAuthoritativePlaybackTime(media)) : NaN;
+ outroNextSong = {...song, line: outroFirstLine(song.videoId), from};
+ watchOutroCountdown(media);
  placeOutroNextCards();
+}
+
+// ---------- 次の曲までのカウントダウンバー ----------
+// A thin bar along the card's bottom fills up until the song ends and the next one starts. One
+// linear animation of transform: scaleX per card, run by the browser; it is only lined up again
+// when the playback changes (play, pause, seek, speed), not at every frame.
+let outroCountdownMedia = null;
+const OUTRO_COUNTDOWN_EVENTS = ['play', 'pause', 'seeked', 'ratechange'];
+function watchOutroCountdown(media) {
+ if (media === outroCountdownMedia) return;
+ for (const type of OUTRO_COUNTDOWN_EVENTS) outroCountdownMedia?.removeEventListener(type, syncOutroCountdown);
+ outroCountdownMedia = media || null;
+ for (const type of OUTRO_COUNTDOWN_EVENTS) outroCountdownMedia?.addEventListener(type, syncOutroCountdown);
+}
+function syncOutroCountdown() {
+ const song = outroNextSong;
+ const bars = document.querySelectorAll('.ytmls-outro-next:not(.is-leaving) .ytmls-outro-next-bar');
+ if (!bars.length) return;
+ const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
+ const duration = typeof getAuthoritativeDuration === 'function' ? Number(getAuthoritativeDuration(media)) : NaN;
+ const time = typeof getAuthoritativePlaybackTime === 'function' ? Number(getAuthoritativePlaybackTime(media)) : NaN;
+ const total = duration - Number(song?.from);
+ const usable = song && Number.isFinite(total) && total >= 1 && Number.isFinite(time);
+ for (const bar of bars) {
+  bar.hidden = !usable;
+  if (!usable || typeof bar.animate !== 'function') continue;
+  if (!bar.ytmlsCountdown || bar.ytmlsCountdownTotal !== total) {
+   bar.ytmlsCountdown?.cancel();
+   bar.ytmlsCountdown = bar.animate([{transform: 'scaleX(0)'}, {transform: 'scaleX(1)'}], {duration: total * 1000, easing: 'linear', fill: 'both'});
+   bar.ytmlsCountdownTotal = total;
+  }
+  const animation = bar.ytmlsCountdown;
+  animation.currentTime = Math.max(0, Math.min(total, time - song.from)) * 1000;
+  const rate = Number(media?.playbackRate);
+  animation.playbackRate = Number.isFinite(rate) && rate > 0 ? rate : 1;
+  if (media?.paused) animation.pause(); else animation.play();
+ }
 }
 
 function buildOutroNextCard() {
@@ -51,7 +92,9 @@ function buildOutroNextCard() {
   text.append(row);
  }
  text.firstChild.textContent = '次の曲';
- card.append(img, text);
+ const bar = document.createElement('div');
+ bar.className = 'ytmls-outro-next-bar';
+ card.append(img, text, bar);
  return card;
 }
 
@@ -60,6 +103,7 @@ function buildOutroNextCard() {
 function placeOutroNextCards() {
  const song = outroNextSong;
  if (!song) return;
+ let placed = false;
  const hosts = [typeof panelEl !== 'undefined' ? panelEl : null, typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null];
  for (const host of hosts) {
   if (!host?.isConnected) continue;
@@ -77,7 +121,9 @@ function placeOutroNextCards() {
   host.append(card);
   // On the next frame, so the rise and fade-in run from the hidden state.
   requestAnimationFrame(() => { if (card.isConnected) card.classList.add('is-on'); });
+  placed = true;
  }
+ if (placed) syncOutroCountdown();
 }
 
 function hideOutroNextCards() {

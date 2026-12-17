@@ -7609,14 +7609,55 @@ function outroFirstLine(videoId) {
 
 async function showOutroNext(on) {
  const token = ++outroNextToken;
- if (!on) { outroNextSong = null; hideOutroNextCards(); return; }
+ if (!on) { outroNextSong = null; watchOutroCountdown(null); hideOutroNextCards(); return; }
  if (!STATE.enabled || STATE.outroNextSong === false || outroRepeatsOne() || typeof nextQueueSong !== 'function' || typeof requestQueueIds !== 'function') return;
  const trackKey = STATE.lastTrackKey;
  let song = null;
  try { song = nextQueueSong(await requestQueueIds()); } catch (_) { song = null; }
  if (token !== outroNextToken || !STATE.lyricsOutro || STATE.lastTrackKey !== trackKey || !song) return;
- outroNextSong = {...song, line: outroFirstLine(song.videoId)};
+ // Where the countdown bar starts: the moment the outro began (it fills up to the song's end).
+ const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
+ const from = typeof getAuthoritativePlaybackTime === 'function' ? Number(getAuthoritativePlaybackTime(media)) : NaN;
+ outroNextSong = {...song, line: outroFirstLine(song.videoId), from};
+ watchOutroCountdown(media);
  placeOutroNextCards();
+}
+
+// ---------- 次の曲までのカウントダウンバー ----------
+// A thin bar along the card's bottom fills up until the song ends and the next one starts. One
+// linear animation of transform: scaleX per card, run by the browser; it is only lined up again
+// when the playback changes (play, pause, seek, speed), not at every frame.
+let outroCountdownMedia = null;
+const OUTRO_COUNTDOWN_EVENTS = ['play', 'pause', 'seeked', 'ratechange'];
+function watchOutroCountdown(media) {
+ if (media === outroCountdownMedia) return;
+ for (const type of OUTRO_COUNTDOWN_EVENTS) outroCountdownMedia?.removeEventListener(type, syncOutroCountdown);
+ outroCountdownMedia = media || null;
+ for (const type of OUTRO_COUNTDOWN_EVENTS) outroCountdownMedia?.addEventListener(type, syncOutroCountdown);
+}
+function syncOutroCountdown() {
+ const song = outroNextSong;
+ const bars = document.querySelectorAll('.ytmls-outro-next:not(.is-leaving) .ytmls-outro-next-bar');
+ if (!bars.length) return;
+ const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
+ const duration = typeof getAuthoritativeDuration === 'function' ? Number(getAuthoritativeDuration(media)) : NaN;
+ const time = typeof getAuthoritativePlaybackTime === 'function' ? Number(getAuthoritativePlaybackTime(media)) : NaN;
+ const total = duration - Number(song?.from);
+ const usable = song && Number.isFinite(total) && total >= 1 && Number.isFinite(time);
+ for (const bar of bars) {
+  bar.hidden = !usable;
+  if (!usable || typeof bar.animate !== 'function') continue;
+  if (!bar.ytmlsCountdown || bar.ytmlsCountdownTotal !== total) {
+   bar.ytmlsCountdown?.cancel();
+   bar.ytmlsCountdown = bar.animate([{transform: 'scaleX(0)'}, {transform: 'scaleX(1)'}], {duration: total * 1000, easing: 'linear', fill: 'both'});
+   bar.ytmlsCountdownTotal = total;
+  }
+  const animation = bar.ytmlsCountdown;
+  animation.currentTime = Math.max(0, Math.min(total, time - song.from)) * 1000;
+  const rate = Number(media?.playbackRate);
+  animation.playbackRate = Number.isFinite(rate) && rate > 0 ? rate : 1;
+  if (media?.paused) animation.pause(); else animation.play();
+ }
 }
 
 function buildOutroNextCard() {
@@ -7633,7 +7674,9 @@ function buildOutroNextCard() {
   text.append(row);
  }
  text.firstChild.textContent = '次の曲';
- card.append(img, text);
+ const bar = document.createElement('div');
+ bar.className = 'ytmls-outro-next-bar';
+ card.append(img, text, bar);
  return card;
 }
 
@@ -7642,6 +7685,7 @@ function buildOutroNextCard() {
 function placeOutroNextCards() {
  const song = outroNextSong;
  if (!song) return;
+ let placed = false;
  const hosts = [typeof panelEl !== 'undefined' ? panelEl : null, typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null];
  for (const host of hosts) {
   if (!host?.isConnected) continue;
@@ -7659,7 +7703,9 @@ function placeOutroNextCards() {
   host.append(card);
   // On the next frame, so the rise and fade-in run from the hidden state.
   requestAnimationFrame(() => { if (card.isConnected) card.classList.add('is-on'); });
+  placed = true;
  }
+ if (placed) syncOutroCountdown();
 }
 
 function hideOutroNextCards() {
@@ -9174,14 +9220,53 @@ function updatePracticeFullscreenHeader(box) {
  if(cover.getAttribute('src')!==src){const old=cover.getAttribute('src');if(src){cover.src=src;globalThis.ytmlsCrossfadeImage?.(cover,old);}else cover.removeAttribute('src');}
  if(cover.hidden!==!src)cover.hidden=!src;
 }
+// A new song: the last song's lyrics drift up a little and fade (as the artwork crossfades, about
+// the same time), while the new ones rise in from below (staggerLyricsIn). The old lines are moved
+// into a copy of the list laid exactly over it, so the list itself is free for the new song at once.
+const PRACTICE_LEAVE_MS=420;
+function markPracticeShownLine(box,list){
+ const shown=box.shownIndex;
+ if(!Number.isInteger(shown)||shown<0||!list.children[shown])return;
+ for(let i=0;i<list.children.length;i++){const row=list.children[i],distance=Math.abs(i-shown);row.classList.toggle('active',i===shown);row.classList.toggle('ytmls-active',i===shown);row.classList.toggle('ytmls-near',distance===1);row.classList.toggle('ytmls-middle',distance===2);row.classList.toggle('ytmls-upcoming',i>shown);}
+}
+function leavePracticeLyrics(box,list){
+ if(!list.querySelector(':scope > .ytmls-full-line')||typeof list.animate!=='function'||typeof playerFeedbackEnabled!=='function'||!playerFeedbackEnabled())return false;
+ box.querySelectorAll(':scope > .ytmls-full-list-leaving').forEach(old=>old.remove());
+ const boxRect=box.getBoundingClientRect(),rect=list.getBoundingClientRect();
+ if(!rect.height)return false;
+ const style=getComputedStyle(list),ghost=document.createElement('div');
+ ghost.className='ytmls-full-list-leaving';ghost.setAttribute('aria-hidden','true');ghost.inert=true;
+ Object.assign(ghost.style,{left:(rect.left-boxRect.left)+'px',top:(rect.top-boxRect.top)+'px',width:rect.width+'px',height:rect.height+'px',
+  padding:style.padding,textAlign:style.textAlign,maskImage:style.maskImage,webkitMaskImage:style.webkitMaskImage});
+ const top=list.scrollTop;
+ // The current line as last shown (the song change can clear it a moment before the lines leave).
+ if(!list.querySelector(':scope > .active'))markPracticeShownLine(box,list);
+ ghost.append(...list.childNodes);
+ box.append(ghost);ghost.scrollTop=top;
+ const leave=ghost.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(-12px)',opacity:0}],{duration:PRACTICE_LEAVE_MS,easing:'cubic-bezier(.4,0,.6,1)',fill:'forwards'});
+ const done=()=>ghost.remove();leave.finished.then(done,done);
+ return true;
+}
 function refreshPracticeFullscreen() {
  const box=practiceFullscreen;if(!box || box.inert)return;if(!STATE.enabled){closePracticeFullscreen(false);return;}
  paintPracticeBackground(box);updatePracticeFullscreenHeader(box);
  const sig=[STATE.displayedVideoId,STATE.activeCandidateId,practiceExtrasGeneration,STATE.lines.length,STATE.lines.length?'':(STATE.isSearching?'searching':STATE.statusText||'')].join(':');const list=box.querySelector('.ytmls-full-list');
- if(sig!==practiceFullSignature){practiceFullSignature=sig;practiceFullIndex=-1;const restoreFocus=list.contains(document.activeElement);list.replaceChildren();if(restoreFocus)box.focus({preventScroll:true});const renderedId=STATE.displayedVideoId,renderedLines=STATE.lines;for(let i=0;i<STATE.lines.length;i++){const b=document.createElement('button');b.className='ytmls-full-line ytmls-line';b.append(...[...(listEl?.children[i]?.childNodes||[])].map(x=>x.cloneNode(true)));if(!b.childNodes.length)b.textContent=STATE.lines[i].text;b.addEventListener('keydown',e=>handlePracticeLineKey(e,renderedId,renderedLines,b));b.addEventListener('click',()=>{if(practiceCurrent(renderedId,renderedLines)){box.manualUntil=0;box.pendingFollow=true;practiceSeek(i);}});list.append(b);}
+ if(sig!==practiceFullSignature){practiceFullSignature=sig;practiceFullIndex=-1;const restoreFocus=list.contains(document.activeElement);
+  // The song changed (another song, or its lyrics cleared while the next ones are looked for): the
+  // old lines leave with a drift up. Not for other lyrics of the same song or a translation added.
+  const songChanged=box.renderedLines?.length>0&&STATE.lines!==box.renderedLines&&(!STATE.lines.length||STATE.displayedVideoId!==box.renderedVideoId);
+  const left=songChanged&&!restoreFocus&&leavePracticeLyrics(box,list);
+  if(STATE.lines!==box.renderedLines)box.shownIndex=-1;box.renderedLines=STATE.lines;box.renderedVideoId=STATE.displayedVideoId;
+  // Lyrics that come back after leaving (looked for again) rise in too.
+  if(left)box.staggeredFor=null;
+  list.replaceChildren();if(restoreFocus)box.focus({preventScroll:true});const renderedId=STATE.displayedVideoId,renderedLines=STATE.lines;for(let i=0;i<STATE.lines.length;i++){const b=document.createElement('button');b.className='ytmls-full-line ytmls-line';b.append(...[...(listEl?.children[i]?.childNodes||[])].map(x=>x.cloneNode(true)));if(!b.childNodes.length)b.textContent=STATE.lines[i].text;b.addEventListener('keydown',e=>handlePracticeLineKey(e,renderedId,renderedLines,b));b.addEventListener('click',()=>{if(practiceCurrent(renderedId,renderedLines)){box.manualUntil=0;box.pendingFollow=true;practiceSeek(i);}});list.append(b);}
   if(!STATE.lines.length){const empty=document.createElement('div');empty.className='ytmls-full-empty';const main=document.createElement('p');main.className='ytmls-full-empty-main';const sub=document.createElement('p');sub.className='ytmls-full-empty-sub';
    if(STATE.isSearching){main.textContent='歌詞を探しています…';sub.textContent='';}else{main.textContent='この曲の歌詞はありません';sub.textContent=STATE.statusText||'同期歌詞が見つかりませんでした';}
-   sub.hidden=!sub.textContent;empty.append(main,sub);list.append(empty);}
+   sub.hidden=!sub.textContent;empty.append(main,sub);list.append(empty);
+   // After the old lyrics left: the note rises in from below as the new lyrics would.
+   if(left&&typeof empty.animate==='function')empty.animate([{transform:'translateY(16px)',opacity:0},{transform:'none',opacity:1}],{duration:520,delay:PRACTICE_LEAVE_MS*.5,easing:'cubic-bezier(.2,.8,.3,1)',fill:'backwards'});}
+  // The same lines drawn again after the next song started (their look is kept until they leave).
+  if(STATE.lines.length&&STATE.lines===box.renderedLines&&practiceVideoId()!==box.renderedVideoId)markPracticeShownLine(box,list);
   // On opening and with each new song's lyrics (not when the same lines are drawn again).
   if(STATE.lines.length&&box.staggeredFor!==renderedId){box.staggeredFor=renderedId;if(typeof staggerLyricsIn==='function')staggerLyricsIn(list);}}
  syncPracticeFullscreenTracking();
@@ -9198,9 +9283,15 @@ function syncPracticeFullscreenTracking() {
  // Looked up once (it was searched for at every frame).
  if(!box.fullList?.isConnected)box.fullList=box.querySelector('.ytmls-full-list');
  const list=box.fullList;
+ // The next song has started but its lyrics have not replaced these yet: they keep the look they
+ // had (the blur, the current line) until they leave, instead of all lighting up for a moment.
+ // Without lyrics there is nothing to follow, and the view keeps its look too: the old lines, moved
+ // out to leave, take theirs from it (the blur and dimming are set on the view).
+ if(STATE.enabled&&(!STATE.lines.length||box.renderedLines===STATE.lines&&box.renderedVideoId&&practiceVideoId()!==box.renderedVideoId))return;
  const tracking=practiceCurrent(STATE.displayedVideoId);
  box.dataset.wordTracking=tracking?'silky':'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
  const index=tracking?STATE.currentIndex:-1,changed=index!==practiceFullIndex;
+ if(index>=0)box.shownIndex=index;
  box.dataset.focusFade=tracking&&index>=0&&STATE.focusFade!==false?'on':'off';
  const outro=tracking&&STATE.lyricsOutro?'true':'false';if(box.dataset.outro!==outro)box.dataset.outro=outro;
  if(outro==='true'&&typeof placeOutroNextCards==='function')placeOutroNextCards();
