@@ -1405,6 +1405,10 @@ html #ytmls-fullscreen[data-focus-fade="on"][data-tracking-mode="auto"]:not([dat
 html #ytmls-panel .ytmls-line:not(.ytmls-active):hover,
 html #ytmls-fullscreen .ytmls-full-line:not(.active):hover { filter: none !important; }
 #ytmls-fullscreen .ytmls-full-line { transition: transform 180ms ease, filter 260ms ease, opacity 220ms ease; }
+/* Only the lines around the current one fade their blur: the rest take theirs at once (starting or
+   stopping to scroll by hand changed the blur of every line of the song at the same moment, each
+   fading on its own, on lines with very large letters). */
+#ytmls-fullscreen .ytmls-full-line:not(.active):not(.ytmls-near):not(.ytmls-middle) { transition-property: transform, opacity; }
 
 /* Fullscreen: large, heavy, tightly set lyrics (A-/A+ still scale them). */
 #ytmls-fullscreen .ytmls-full-line {

@@ -412,9 +412,18 @@ function refreshPracticeFullscreen() {
   if(STATE.lines.length&&box.staggeredFor!==renderedId){box.staggeredFor=renderedId;if(typeof staggerLyricsIn==='function')staggerLyricsIn(list);}}
  syncPracticeFullscreenTracking();
 }
+// A row's words, kept until the row is drawn again (its words are then new elements).
+const practiceWordCache=new WeakMap();
+function practiceRowWords(row){
+ let words=practiceWordCache.get(row);
+ if(!words||(words.length&&(!words[0].isConnected||words[0].parentNode&&!row.contains(words[0])))){words=row.querySelectorAll('.ytmls-word');practiceWordCache.set(row,words);}
+ return words;
+}
 function syncPracticeFullscreenTracking() {
  const box=practiceFullscreen;if(!box)return;
- const list=box.querySelector('.ytmls-full-list');
+ // Looked up once (it was searched for at every frame).
+ if(!box.fullList?.isConnected)box.fullList=box.querySelector('.ytmls-full-list');
+ const list=box.fullList;
  const tracking=practiceCurrent(STATE.displayedVideoId);
  box.dataset.wordTracking=tracking?'silky':'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
  const index=tracking?STATE.currentIndex:-1,changed=index!==practiceFullIndex;
@@ -426,8 +435,9 @@ function syncPracticeFullscreenTracking() {
  if(changed){practiceFullIndex=index;for(let i=0;i<list.children.length;i++){list.children[i].classList.toggle('active',i===index);list.children[i].classList.toggle('ytmls-active',i===index);const distance=index>=0?Math.abs(i-index):999;list.children[i].classList.toggle('ytmls-near',distance===1);list.children[i].classList.toggle('ytmls-middle',distance===2);list.children[i].classList.toggle('ytmls-upcoming',index>=0&&i>index);}box.pendingFollow=true;}
  const row=list.children[index],original=listEl?.children[index];
  if(row&&original){
-  const source=original.querySelectorAll('.ytmls-word'),target=row.querySelectorAll('.ytmls-word');
-  source.forEach((word,i)=>{if(!target[i])return;if(target[i].className!==word.className)target[i].className=word.className;if(target[i].style.cssText!==word.style.cssText)target[i].style.cssText=word.style.cssText;});
+  // The words of both rows, looked up once per row (it searched both rows at every frame).
+  const source=practiceRowWords(original),target=practiceRowWords(row);
+  for(let i=0;i<source.length&&i<target.length;i++){const word=source[i],copy=target[i];if(copy.className!==word.className)copy.className=word.className;const css=word.style.cssText;if(copy.style.cssText!==css)copy.style.cssText=css;}
  }
  if(tracking&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
   const rect=list.getBoundingClientRect(),lineRect=row.getBoundingClientRect();

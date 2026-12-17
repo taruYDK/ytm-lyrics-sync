@@ -370,3 +370,10 @@ test('behind the fullscreen lyrics the panel rests: no measuring of its lines, n
   assert.match(read('extension/style.css'), /html\.ytmls-fullscreen-still #ytmls-panel :is\(\.ytmls-line, \.ytmls-word\) \{ transition: none !important; animation: none !important; \}/);
   assert.match(read('src/content/lyrics-panel.js'), /getManifest\(\)\.version_name \|\| chrome\.runtime\.getManifest\(\)\.version/);
 });
+
+test('fullscreen mirror: the list and each row\'s words looked up once, not at every frame; only lines around the current one fade their blur', () => {
+  const practice = read('src/content/practice.js');
+  assert.match(practice, /if\(!box\.fullList\?\.isConnected\)box\.fullList=box\.querySelector\('\.ytmls-full-list'\);/);
+  assert.match(practice, /const source=practiceRowWords\(original\),target=practiceRowWords\(row\);/);
+  assert.match(read('extension/style.css'), /#ytmls-fullscreen \.ytmls-full-line:not\(\.active\):not\(\.ytmls-near\):not\(\.ytmls-middle\) \{ transition-property: transform, opacity; \}/);
+});
