@@ -951,3 +951,7 @@ v3.2.1 より前からある部分も含めて全体を確認し、見つかっ�
 - 版を 3.8.4 に（manifest の version・version_name、package.json、README のバッジと「最新版」）。リリースノート `docs/releases/v3.8.4.md`、CHANGELOG の一覧と本文に追加。
 - 配布 ZIP：`npm run package` で `dist/ytm-lyrics-sync-v3_8_4`、中身を直下に入れて `out/ytm-lyrics-sync-v3.8.4.zip`。
 - main への取り込み依頼（PR）を作成。取り込み後、タグ `v3.8.4` でリリースを公開し ZIP を添付する（リリース文は docs/releases/v3.8.4.md）。
+
+## v3.8.4 公開済み（2026-12-17）
+- PR #20 を main に取り込み、リリース「v3.8.4 — 全画面と歌詞を軽く、曲の切り替えをなめらかに」（タグ v3.8.4、ZIP 添付）を公開済み。リリースのタイトルは「v○○ — 主な変更、もう 1 つの変更」の形（v3.8.3 からは「正式版」を入れない）。
+- 作業ブランチは main（v3.8.4）から始め直した。次の開発版の ZIP は version_name を「3.8.5-dev」、README の 1 行目を「# 歌詞シンクロ v3.8.5-dev（開発版）」にして `out/ytm-lyrics-sync-v3.8.5-dev.zip` を作る（`npm run package` の出力は `dist/ytm-lyrics-sync-v3_8_4`）。
