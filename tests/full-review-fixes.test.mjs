@@ -108,3 +108,9 @@ test('close crosses leave whole pixels on each side (an odd gap drew them half a
   assert.match(glass, /\.ytmls-track-offset-close\):not\(#_\) svg \{ width: 10px; height: 10px; \}/);
   assert.match(style, /\.ytmls-settings-close svg \{ display: block; width: 10px; height: 10px; \}/);
 });
+
+test('words at rest have no transform (a zero one gave each of a thousand words a layer of its own)', () => {
+  const style = read('extension/style.css');
+  assert.match(style, /\.ytmls-word \{ display: inline-block; white-space: pre-wrap; transform: none; transition:/);
+  assert.doesNotMatch(style, /\.ytmls-word \{[^}]*transform: translateY\(0\)/);
+});
