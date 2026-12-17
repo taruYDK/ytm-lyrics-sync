@@ -210,6 +210,9 @@
 
     // スクロールバーをドラッグした場合も拾う。自動scrollIntoView中のscrollは除外。
     listEl.addEventListener("scroll", () => {
+      // Behind the fullscreen lyrics the page is not drawn (practice.js) and the list can scroll by
+      // itself: that is not someone scrolling.
+      if (document.documentElement.classList.contains("ytmls-fullscreen-still")) return;
       if (performance.now() > autoScrollUntil) pauseAutoScrollFromUser();
     }, { passive: true });
   }

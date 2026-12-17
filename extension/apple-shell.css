@@ -639,7 +639,9 @@ ytmusic-player-page .ytmls-comments-hidden { display: none !important; }
 }
 html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-full-cover { transition: transform .5s cubic-bezier(.2, .9, .3, 1.15); }
 /* Paused: the artwork steps back a little, like the Mac and iPhone. */
-#ytmls-fullscreen.ytmls-full-mac:has(.ytmls-full-transport-play[data-playing="false"]) .ytmls-full-now .ytmls-full-cover { transform: scale(.92); }
+/* (data-playing is copied onto the view by fullscreen-now.js: a :has() on the whole view here made
+   every lyric be styled again whenever anything inside it changed.) */
+#ytmls-fullscreen.ytmls-full-mac[data-playing="false"] .ytmls-full-now .ytmls-full-cover { transform: scale(.92); }
 #ytmls-fullscreen .ytmls-full-now .ytmls-full-head h1 { font-size: clamp(18px, 1.6vw, 24px); font-weight: 700; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 #ytmls-fullscreen .ytmls-full-now .ytmls-full-artist { margin-top: 4px; font-size: clamp(15px, 1.3vw, 19px); color: rgb(255 255 255 / .62); }
 
@@ -1093,8 +1095,11 @@ html.ytmls-am ytmusic-player-page { isolation: isolate; }
 /* Fullscreen lyrics: over its own still backdrop. */
 #ytmls-fullscreen > .ytmls-am-ambient { position: absolute; z-index: -1; }
 /* Once the moving background has come in, the fullscreen lyrics' own still backdrop under it is not
-   drawn: it was completely covered, and it drifted, so it was redrawn for every frame unseen. */
-#ytmls-fullscreen:has(> .ytmls-am-ambient.is-ready) > :is(.ytmls-full-backdrop, .ytmls-full-aurora) { display: none !important; }
+   drawn: it was completely covered, and it drifted, so it was redrawn for every frame unseen.
+   (A mark set by apple-shell.js, not :has(> .ytmls-am-ambient.is-ready): any :has() on the view made
+   the browser work out the styles of all of its lyrics again whenever something inside it changed,
+   so opening the view and scrolling its lyrics stalled on a song with many words.) */
+#ytmls-fullscreen[data-ambient-ready="true"] > :is(.ytmls-full-backdrop, .ytmls-full-aurora) { display: none !important; }
 
 /* ---------- Album / playlist: red 再生 and シャッフル capsules (apple-shell.js, ensureAlbumActions) ---------- */
 html.ytmls-am .ytmls-am-native-hidden { display: none !important; }
@@ -1456,7 +1461,7 @@ html.ytmls-am.music-glass ytmusic-player:not([video-mode]) #song-image[data-ytml
 html.ytmls-am #ytmls-panel #ytmls-list,
 #ytmls-fullscreen.ytmls-full-mac .ytmls-full-list { transition: opacity .35s ease; }
 html.ytmls-am.ytmls-am-paused #ytmls-panel #ytmls-list,
-html.ytmls-am #ytmls-fullscreen.ytmls-full-mac:has(.ytmls-full-transport-play[data-playing="false"]) .ytmls-full-list {
+html.ytmls-am #ytmls-fullscreen.ytmls-full-mac[data-playing="false"] .ytmls-full-list {
   opacity: .62; transition: opacity .8s ease .25s;
 }
 @media (prefers-reduced-motion: reduce) {

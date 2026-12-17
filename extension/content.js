@@ -7930,6 +7930,9 @@ function hideOutroNextCards() {
 
     // スクロールバーをドラッグした場合も拾う。自動scrollIntoView中のscrollは除外。
     listEl.addEventListener("scroll", () => {
+      // Behind the fullscreen lyrics the page is not drawn (practice.js) and the list can scroll by
+      // itself: that is not someone scrolling.
+      if (document.documentElement.classList.contains("ytmls-fullscreen-still")) return;
       if (performance.now() > autoScrollUntil) pauseAutoScrollFromUser();
     }, { passive: true });
   }
@@ -9041,6 +9044,8 @@ function closePracticeFullscreen(animate = true) {
  document.documentElement.classList.remove('ytmls-fullscreen-open');
  // The page is drawn again before the artwork flies back into it (it measures where to land).
  clearTimeout(box.stillTimer); document.documentElement.classList.remove('ytmls-fullscreen-still');
+ // The panel's list scrolls by itself when the page is drawn again (or set aside): not by hand.
+ autoScrollUntil=performance.now()+400;
  // The panel's lyrics did not follow while hidden: back to the current line.
  if (typeof scheduleTrackingRealignment === 'function') scheduleTrackingRealignment();
  document.removeEventListener('keydown', handlePracticeFullscreenSpace, true);
@@ -9126,9 +9131,11 @@ function openPracticeFullscreen() {
  // Once it has opened (the artwork has flown in from the page), the page underneath, covered by it,
  // is not drawn (style.css, content-visibility): its styles were worked out again and again behind
  // the view (the lyrics panel follows the song there too), and scrolling the lyrics here stalled.
- box.stillTimer=setTimeout(()=>{if(practiceFullscreen===box&&!box.inert)document.documentElement.classList.add('ytmls-fullscreen-still');},700);trackingDisplayResumedAt=performance.now();document.addEventListener('keydown',handlePracticeFullscreenSpace,true);document.addEventListener('keyup',handlePracticeFullscreenSpace,true);practiceFullSignature='';practiceFullIndex=-1;refreshPracticeFullscreen();box.tabIndex=-1;box.focus();
+ box.stillTimer=setTimeout(()=>{if(practiceFullscreen===box&&!box.inert)document.documentElement.classList.add('ytmls-fullscreen-still');autoScrollUntil=performance.now()+400;},700);trackingDisplayResumedAt=performance.now();document.addEventListener('keydown',handlePracticeFullscreenSpace,true);document.addEventListener('keyup',handlePracticeFullscreenSpace,true);practiceFullSignature='';practiceFullIndex=-1;refreshPracticeFullscreen();box.tabIndex=-1;box.focus();
  box.resizeObserver=new ResizeObserver(()=>{if(practiceFullscreen===box){box.pendingFollow=true;syncPracticeFullscreenTracking();}});box.resizeObserver.observe(list);
- const pause=()=>{if(typeof cancelLyricsWave==='function')cancelLyricsWave(list,true);box.manualUntil=performance.now()+(STATE.manualScrollReturnMs||3500);box.pendingFollow=true;box.dataset.browsing='true';placeReturn();if(typeof restartReturnCountdown==='function')restartReturnCountdown(back.querySelector('.ytmls-return-ring'),STATE.manualScrollReturnMs||3500);};
+ const pause=()=>{if(typeof cancelLyricsWave==='function')cancelLyricsWave(list,true);box.manualUntil=performance.now()+(STATE.manualScrollReturnMs||3500);box.pendingFollow=true;
+  // Placed when browsing starts, not at each turn of the wheel (it measured the view every time).
+  if(box.dataset.browsing!=='true'){box.dataset.browsing='true';placeReturn();}if(typeof restartReturnCountdown==='function')restartReturnCountdown(back.querySelector('.ytmls-return-ring'),STATE.manualScrollReturnMs||3500);};
  // Scrolled away from the current line: a button back to it, at once (it also comes back by itself
  // after the set time, as before).
  const back=document.createElement('button');back.type='button';back.className='ytmls-full-return';if(typeof createReturnRing==='function')back.append(createReturnRing());back.append('今の歌詞に戻る');
@@ -9294,10 +9301,13 @@ function syncPracticeFullscreenTracking() {
  if(STATE.enabled&&!STATE.lines.length){if(box.dataset.outro!=='false')box.dataset.outro='false';return;}
  if(STATE.enabled&&box.renderedLines===STATE.lines&&box.renderedVideoId&&practiceVideoId()!==box.renderedVideoId)return;
  const tracking=practiceCurrent(STATE.displayedVideoId);
- box.dataset.wordTracking=tracking?'silky':'off';box.dataset.wordGlow=STATE.wordGlow===false?'off':'on';box.dataset.trackingMode=tracking?'auto':'off';
+ // Written only when they change (an attribute written at every frame, even unchanged, is work for
+ // the browser's style checks).
+ const mark=(name,value)=>{if(box.dataset[name]!==value)box.dataset[name]=value;};
+ mark('wordTracking',tracking?'silky':'off');mark('wordGlow',STATE.wordGlow===false?'off':'on');mark('trackingMode',tracking?'auto':'off');
  const index=tracking?STATE.currentIndex:-1,changed=index!==practiceFullIndex;
  if(index>=0)box.shownIndex=index;
- box.dataset.focusFade=tracking&&index>=0&&STATE.focusFade!==false?'on':'off';
+ mark('focusFade',tracking&&index>=0&&STATE.focusFade!==false?'on':'off');
  const outro=tracking&&STATE.lyricsOutro?'true':'false';if(box.dataset.outro!==outro)box.dataset.outro=outro;
  if(outro==='true'&&typeof placeOutroNextCards==='function')placeOutroNextCards();
  // Leaving a line (or jumping back): its word glow and the in-between lines' sung words cleared, as in the panel.
@@ -9536,12 +9546,14 @@ function buildFullscreenNowPlaying(box) {
  // The timer lives on the box so closing can stop it (it kept itself going after the close and
  // held the closed full screen in memory).
  const wake = () => {
-  box.classList.remove('ytmls-full-idle');
+  if (box.classList.contains('ytmls-full-idle')) box.classList.remove('ytmls-full-idle');
   clearTimeout(box.idleTimer);
   if (practiceFullscreen !== box) return;
   box.idleTimer = setTimeout(() => {
    if (practiceFullscreen !== box) return;
-   if (seeking || box.matches(':has(.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible)')) { wake(); return; }
+   // Looked for inside, not matched with a :has() on the view: matching a :has() there marks it for the
+   // browser to check again at every change inside, which restyled all of its lyrics each time.
+   if (seeking || box.querySelector('.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible')) { wake(); return; }
    box.classList.add('ytmls-full-idle');
   }, 3000);
  };
@@ -9620,6 +9632,8 @@ function updateFullscreenNowPlaying(box, now = false) {
  if (progress.getAttribute('aria-valuetext') !== valueText) progress.setAttribute('aria-valuetext', valueText);
  const playing = Boolean(media && !media.paused);
  const button = box.nowPlayButton;
+ // On the view too, for the styles of the paused look (without :has(), which restyled every lyric).
+ if (box.dataset.playing !== String(playing)) box.dataset.playing = String(playing);
  if (button && button.dataset.playing !== String(playing)) {
   button.dataset.playing = String(playing);
   button.innerHTML = fullscreenNowIcon(playing ? 'pause' : 'play');

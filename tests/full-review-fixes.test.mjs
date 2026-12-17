@@ -114,3 +114,18 @@ test('words at rest have no transform (a zero one gave each of a thousand words 
   assert.match(style, /\.ytmls-word \{ display: inline-block; white-space: pre-wrap; transform: none; transition:/);
   assert.doesNotMatch(style, /\.ytmls-word \{[^}]*transform: translateY\(0\)/);
 });
+
+test('fullscreen: no :has() on the view (any change inside made the browser restyle every lyric)', () => {
+  const css = ['extension/style.css', 'extension/apple-shell.css', 'extension/liquid-glass.css', 'extension/lyrics-motion.css', 'extension/music-glass.css'].map(read).join('\n');
+  // (A :has() on one line, such as .ytmls-full-line:not(:has(.ytmls-word)), only checks that line.)
+  assert.doesNotMatch(css, /#ytmls-fullscreen(?:[.#[][^\s{,>]*)?:has\(/);
+  assert.doesNotMatch(css, /#ytmls-fullscreen:is\([^)]*:has\(/);
+  assert.doesNotMatch(read('src/content/fullscreen-now.js'), /box\.matches\(':has\(/);
+  assert.match(read('src/content/fullscreen-now.js'), /if \(box\.dataset\.playing !== String\(playing\)\) box\.dataset\.playing = String\(playing\);/);
+  // The marks on the view are written only when they change; the return button is placed once.
+  const practice = read('src/content/practice.js');
+  assert.match(practice, /const mark=\(name,value\)=>\{if\(box\.dataset\[name\]!==value\)box\.dataset\[name\]=value;\};/);
+  assert.match(practice, /if\(box\.dataset\.browsing!=='true'\)\{box\.dataset\.browsing='true';placeReturn\(\);\}/);
+  // The panel's list scrolling by itself behind the view is not taken for someone scrolling.
+  assert.match(read('src/content/tracking.js'), /if \(document\.documentElement\.classList\.contains\("ytmls-fullscreen-still"\)\) return;\n      if \(performance\.now\(\) > autoScrollUntil\) pauseAutoScrollFromUser\(\);/);
+});
