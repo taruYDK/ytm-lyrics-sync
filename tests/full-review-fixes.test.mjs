@@ -139,3 +139,22 @@ test('buttons: a press near the edge still clicks though the button shrinks (poi
   // YouTube Music's play button: the icon shrinks, not the button.
   assert.match(read('extension/extra-motion.css'), /#play-pause-button:active yt-icon \{ transform:scale\(\.91\); \}/);
 });
+
+test('この曲の表示を共通設定に戻す: gone once every switch is back to the common settings', () => {
+  const c = vm.createContext({});
+  const src = read('src/content/practice.js');
+  const start = src.indexOf('function practiceSettingDiffers'), end = src.indexOf('function savePracticeMenuSetting');
+  vm.runInContext('var practiceGlobal = {fontSize: 32, readingJapanese: true, readingEnglish: true, showTranslation: false, fontSizePerSong: false};' + src.slice(start, end), c);
+  assert.equal(c.practiceSettingDiffers('showRomaji', false), false);
+  assert.equal(c.practiceSettingDiffers('showRomaji', true), true);
+  assert.equal(c.practiceSettingDiffers('readingJapanese', true), false);
+  assert.equal(c.practiceSettingDiffers('readingJapanese', false), true);
+  assert.equal(c.practiceSettingDiffers('showTranslation', false), false);
+  assert.equal(c.practiceSettingDiffers('fontSize', 40), false, 'sizes count only while they are per song');
+  c.practiceGlobal.fontSizePerSong = true;
+  assert.equal(c.practiceSettingDiffers('fontSize', 40), true);
+  c.practiceGlobal.readingJapanese = false;
+  assert.equal(c.practiceSettingDiffers('readingJapanese', false), false, 'off for every song in the settings');
+  assert.match(src, /if\(!practiceSettingDiffers\(key,value\)\)delete settings\[key\];/);
+  assert.match(src, /const hide=!Object\.entries\(mine\)\.some\(\(\[key,value\]\)=>practiceSettingDiffers\(key,value\)\);/);
+});

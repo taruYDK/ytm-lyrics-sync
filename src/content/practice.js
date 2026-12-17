@@ -532,6 +532,16 @@ const PRACTICE_MENU_SWITCHES=[['ふりがな','readingJapanese','kana'],['カタ
 // Settings the settings page never turns off for every song (ローマ字 is set only here; 和訳 there is
 // an "on for every song", which each song can still turn off): their switches always work.
 const PRACTICE_SONG_ONLY=['showRomaji','showTranslation'];
+// Whether this song's own value shows anything other than the common settings would. A switch put
+// back to the common value is no longer this song's own: it is not saved, and the reset row goes.
+function practiceSettingDiffers(key,value){
+ if(key==='fontSize')return Boolean(practiceGlobal.fontSizePerSong)&&Number(value)!==Number(practiceGlobal.fontSize);
+ // A reading switched off in the settings is off for every song whatever the song says.
+ if(key==='readingJapanese'||key==='readingEnglish')return practiceGlobal[key]!==false&&value===false;
+ if(key==='showRomaji')return value===true;
+ if(key==='showTranslation')return Boolean(value)!==(practiceGlobal.showTranslation===true);
+ return true;
+}
 function savePracticeMenuSetting(key,value){
  const id=practiceVideoId();if(!practiceCurrent(id)||!practiceLocalReady||!practiceSyncReady)return;
  const metadata={title:STATE.lastDisplayedTitle||'',artist:STATE.lastDisplayedArtist||''};
@@ -541,7 +551,11 @@ function savePracticeMenuSetting(key,value){
  const settle=()=>{const pending=practicePendingSettings[id];if(key===null||!pending||pending[key]!==value)return;delete pending[key];if(!Object.keys(pending).length)delete practicePendingSettings[id];};
  void queuePracticeSettingsSave(()=>{const entry=practiceEntry(id);
   if(key===null){const next={...entry,...metadata};delete next.settings;return savePracticeEntry(id,next);}
-  return savePracticeEntry(id,{...entry,...metadata,settings:{...(entry.settings||{}),[key]:value}});
+  const settings={...(entry.settings||{}),[key]:value};
+  if(!practiceSettingDiffers(key,value))delete settings[key];
+  const next={...entry,...metadata,settings};
+  if(!Object.keys(settings).length)delete next.settings;
+  return savePracticeEntry(id,next);
  }).catch(e=>{if(typeof reportSaveError==='function')reportSaveError(e);}).finally(()=>{settle();if(typeof lyricsToolsEl!=='undefined')ensurePracticeControls();});
 }
 function ensurePracticeControls() {
@@ -585,7 +599,9 @@ function ensurePracticeControls() {
  }
  const reset=group.querySelector('.ytmls-menu-reset');
  // (Only for what this song has of its own that is in use: its size only while sizes are per song.)
- if(reset){const hide=!Object.keys(own).some(key=>key!=='fontSize'||practiceGlobal.fontSizePerSong);if(reset.hidden!==hide)reset.hidden=hide;}
+ // Shown only while something of this song's own differs from the common settings (a switch turned
+ // on and off again left it there, with nothing to put back).
+ if(reset){const mine={...own,...(practicePendingSettings[practiceVideoId()]||{})};const hide=!Object.entries(mine).some(([key,value])=>practiceSettingDiffers(key,value));if(reset.hidden!==hide)reset.hidden=hide;}
 }
 function practiceTick() {
  reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();refreshPracticeFullscreen();
