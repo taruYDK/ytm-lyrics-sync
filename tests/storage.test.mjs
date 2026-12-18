@@ -229,3 +229,13 @@ test('undo: a token named like a built-in (constructor, toString) finds nothing'
  const h=harness();
  for(const token of ['constructor','toString','__proto__']) assert.equal((await h.send({action:'undo',token})).ok,false);
 });
+test('undo: works when storage gives the fields back in another order',async()=>{
+ const h=harness(),key='ytmlsTrackTimingOffsetsV174';
+ const first=await h.send({action:'entry',key,videoId:'song',entry:{offsetMs:100,points:[{position:0,offsetMs:100}]},captureUndo:true});
+ assert.equal(first.ok,true);
+ // The same data with its fields in reverse order, as storage may return it.
+ const saved=h.store[key].song;h.store[key].song=Object.fromEntries(Object.entries(saved).reverse());
+ assert.notEqual(JSON.stringify(h.store[key].song),JSON.stringify(saved));
+ const undone=await h.send({action:'undo',token:first.undoToken});
+ assert.equal(undone.ok,true,undone.error);assert.equal(h.store[key].song,undefined);
+});
