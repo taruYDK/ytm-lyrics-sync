@@ -245,3 +245,19 @@ test('文字の太さ・行の間隔: a setting each, on the page, ふつう unc
     assert.match(read(file), /lyricsSpacing/, file);
   }
 });
+
+test('button springs: with motion off, a press measures nothing (still() is checked first)', () => {
+  const springs = read('extension/button-springs.js');
+  const handler = springs.slice(springs.indexOf("document.addEventListener('pointerdown'"));
+  assert.ok(handler.indexOf('if (still()) return;') < handler.indexOf('const box = restingBox(el);'));
+});
+
+test('pane followers: opened and closed quickly, the slide before is stopped (it showed again after the new one)', () => {
+  const pane = read('src/content/pane-resize.js');
+  assert.match(pane, /const paneFollowerSlides = new WeakMap\(\);/);
+  // Stopped after "before" was measured (where it shows now), before "now" (where it goes).
+  const body = pane.slice(pane.indexOf('function slidePaneFollowers'), pane.indexOf('function watchPaneMorph'));
+  const before = body.indexOf('before = mark.getBoundingClientRect().top;'), cancel = body.indexOf('paneFollowerSlides.get(el)?.cancel();'), now = body.indexOf('const now = mark.getBoundingClientRect().top;');
+  assert.ok(before > 0 && before < cancel && cancel < now);
+  assert.match(body, /pane\.style\.setProperty\('display', was, priority\)/);
+});

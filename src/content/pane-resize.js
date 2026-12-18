@@ -48,6 +48,8 @@ function watchPaneResize(pane) {
 // half a second, but the lyrics below jumped down to make room at once (and, closing, jumped back
 // up at once). They now slide with the glass: from where they were to where they go, with the same
 // spring (opening) or ease (closing) as the glass.
+// The slide each follower is in (opened and closed quickly, the one before is stopped where it is).
+const paneFollowerSlides = new WeakMap();
 function slidePaneFollowers(pane) {
  const state = pane.dataset.morphing;
  if (!state || !paneResizeAllowed() || !pane.parentElement) return;
@@ -64,16 +66,19 @@ function slidePaneFollowers(pane) {
  // task, so nothing of the in-between shows.
  let before;
  if (state === 'opening') {
-  const was = pane.style.getPropertyValue('display');
+  const was = pane.style.getPropertyValue('display'), priority = pane.style.getPropertyPriority('display');
   pane.style.setProperty('display', 'none');
   before = mark.getBoundingClientRect().top;
-  if (was) pane.style.setProperty('display', was); else pane.style.removeProperty('display');
+  if (was) pane.style.setProperty('display', was, priority); else pane.style.removeProperty('display');
  } else {
   if (pane.style.getPropertyValue('position') !== 'absolute') return;
   pane.style.setProperty('position', 'static');
   before = mark.getBoundingClientRect().top;
   pane.style.setProperty('position', 'absolute');
  }
+ // A slide still going (opened and closed quickly): measured above where it shows now, then
+ // stopped, so the new slide starts from there (left running, it showed again after the new one).
+ for (const el of followers) { paneFollowerSlides.get(el)?.cancel(); paneFollowerSlides.delete(el); }
  if (line && STATE.hasSync && typeof scrollCurrentLineIntoView === 'function' && !(typeof isManualScrollPaused === 'function' && isManualScrollPaused())) scrollCurrentLineIntoView(line, 'auto');
  const now = mark.getBoundingClientRect().top;
  const shift = before - now;
@@ -82,7 +87,11 @@ function slidePaneFollowers(pane) {
   ? {duration: GLASS_MORPH_OPEN_MS, easing: paneResizeEasing()}
   : {duration: GLASS_MORPH_CLOSE_MS, easing: 'cubic-bezier(.25, .8, .25, 1)'};
  for (const el of followers) {
-  try { el.animate([{transform: `translateY(${shift}px)`}, {transform: 'translateY(0px)'}], timing); } catch (_) {}
+  try {
+   const slide = el.animate([{transform: `translateY(${shift}px)`}, {transform: 'translateY(0px)'}], timing);
+   paneFollowerSlides.set(el, slide);
+   slide.onfinish = () => { if (paneFollowerSlides.get(el) === slide) paneFollowerSlides.delete(el); };
+  } catch (_) {}
  }
 }
 function watchPaneMorph(pane) {

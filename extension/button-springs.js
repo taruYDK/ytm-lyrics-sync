@@ -147,9 +147,10 @@
     if (event.button !== 0) return;
     const el = button(event);
     if (!el || !usable(el)) return;
-    // Measured before it moves (also with motion off: the swell is gone then, nothing to hold).
-    const box = restingBox(el);
+    // Motion off: nothing moves, so nothing to hold (and nothing to measure).
     if (still()) return;
+    // Measured before it moves.
+    const box = restingBox(el);
     const entry = {el, by: event.pointerType, box, held: false};
     if (box && (event.pointerType === 'mouse' || event.pointerType === 'pen')) {
       try { el.setPointerCapture(event.pointerId); entry.held = true; } catch (_) {}
