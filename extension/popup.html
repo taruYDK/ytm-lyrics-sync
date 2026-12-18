@@ -97,6 +97,14 @@
       <label class="switch small"><input type="checkbox" id="fontSizePerSongToggle" aria-label="文字サイズを曲ごとに覚える" /><span class="slider"></span></label>
     </div>
     <div class="setting-row">
+      <div class="label-block"><label class="label" for="lyricsWeight">文字の太さ</label><div class="hint">歌詞の文字の太さ（パネルと全画面）</div></div>
+      <select id="lyricsWeight" data-segmented><option value="light">細め</option><option value="normal" selected>ふつう</option><option value="heavy">太め</option></select>
+    </div>
+    <div class="setting-row">
+      <div class="label-block"><label class="label" for="lyricsSpacing">行の間隔</label><div class="hint">歌詞の行と行のあいだ（パネルと全画面）</div></div>
+      <select id="lyricsSpacing" data-segmented><option value="narrow">狭め</option><option value="normal" selected>ふつう</option><option value="wide">広め</option></select>
+    </div>
+    <div class="setting-row">
       <div class="label-block"><label class="label" for="focusFadeToggle">現在行フォーカス</label><div class="hint">現在行を目立たせ、離れた行を薄く表示</div></div>
       <label class="switch small"><input type="checkbox" id="focusFadeToggle" aria-label="現在行フォーカス" /><span class="slider"></span></label>
     </div>

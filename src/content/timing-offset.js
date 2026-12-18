@@ -186,7 +186,7 @@
     const media = getVideoElement();
     const duration = getAuthoritativeDuration(media);
     const now = Number(getAuthoritativePlaybackTime(media));
-    if (!STATE.lines?.length || !Number.isFinite(now)) return '曲を再生しながら押してください。';
+    if (!STATE.lines?.length || !Number.isFinite(now)) return { message: '曲を再生しながら押してください。' };
     const heard = Math.max(0, now - TAP_REACTION_SECONDS);
     const shown = heard + timingOffsetSeconds(heard, duration);
     let best = null;
@@ -196,7 +196,7 @@
       const distance = Math.abs(time - shown);
       if (!best || distance < best.distance) best = { line, time, distance };
     }
-    if (!best || best.distance > TAP_SEARCH_SECONDS) return '近くに歌詞の行が見つかりませんでした。歌い出しの瞬間に押してください。';
+    if (!best || best.distance > TAP_SEARCH_SECONDS) return { message: '近くに歌詞の行が見つかりませんでした。歌い出しの瞬間に押してください。' };
     const points = getTrackTimingPoints(getTrackOffsetVideoId(false));
     const ratio = Number.isFinite(duration) && duration > 0 ? heard / duration : 0;
     const point = points.reduce((found, candidate) => candidate.position <= ratio + 0.000001 ? candidate : found, points[0]);
@@ -206,8 +206,15 @@
     setCurrentTrackTimingPointOffset(point.position, next);
     const text = editableLineText(best.line).trim();
     const name = text.length > 14 ? text.slice(0, 14) + '…' : text;
-    if (next === point.offsetMs) return `「${name}」とはもう合っています（${formatOffsetMs(next)}）。`;
-    return `「${name}」の歌い出しに合わせました（${formatOffsetMs(next)}）。`;
+    if (next === point.offsetMs) return { message: `「${name}」とはもう合っています（${formatOffsetMs(next)}）。` };
+    const videoId = getTrackOffsetVideoId(false), before = point.offsetMs, position = point.position;
+    // Back to what it was, for the same song only (the pane may still be open on another song).
+    const undo = () => {
+      if (getTrackOffsetVideoId(false) !== videoId) return;
+      trackTimingSelectedPosition = position;
+      setCurrentTrackTimingPointOffset(position, before);
+    };
+    return { message: `「${name}」の歌い出しに合わせました（${formatOffsetMs(next)}）。`, undo, before };
   }
 
   function addCurrentTrackTimingPoint() {
@@ -642,7 +649,21 @@
     trackTimingPointsEl = pop.querySelector('.ytmls-track-offset-points');
     trackTimingAddPointEl = pop.querySelector('.ytmls-track-offset-add:not(.ytmls-track-offset-tap)');
     const tapNote = pop.querySelector('.ytmls-track-offset-tap-note');
-    pop.querySelector('.ytmls-track-offset-tap').addEventListener('click', () => { tapNote.textContent = tapTrackTimingToLine(); });
+    // The result, with 元に戻す (the correction as it was before this press) when something changed.
+    pop.querySelector('.ytmls-track-offset-tap').addEventListener('click', () => {
+      const result = tapTrackTimingToLine();
+      tapNote.replaceChildren(result.message);
+      if (!result.undo) return;
+      const undo = document.createElement('button');
+      undo.type = 'button';
+      undo.className = 'ytmls-track-offset-tap-undo';
+      undo.textContent = '元に戻す';
+      undo.addEventListener('click', () => {
+        result.undo();
+        tapNote.textContent = `元に戻しました（${formatOffsetMs(result.before)}）。`;
+      });
+      tapNote.append(' ', undo);
+    });
     trackTimingTitleEl = pop.querySelector('.ytmls-track-offset-track');
 
     pop.querySelectorAll('[data-nudge]').forEach(button => {

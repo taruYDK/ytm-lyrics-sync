@@ -1679,3 +1679,18 @@ html.ytmls-extra-motion-disabled .ytmls-am-repeat.is-one-new svg path:nth-of-typ
   opacity: 0; transition: transform .25s linear, opacity .4s ease;
 }
 #ytmls-fullscreen.ytmls-full-idle:not([data-timeline="off"]) > .ytmls-full-timeline { opacity: 1; transition: transform .25s linear, opacity .9s ease .3s; }
+
+/* Fullscreen, a song without lyrics (practice.js data-no-lyrics, once they were looked for): one column
+   in the middle of the screen, the artwork, title and controls, and under them a quiet note instead
+   of an empty half of the screen. */
+#ytmls-fullscreen.ytmls-full-mac[data-no-lyrics="true"] {
+  grid-template-columns: minmax(0, min(44vw, calc(100vh - 380px), 560px));
+  grid-template-rows: auto auto; justify-content: center; align-content: center; row-gap: 22px;
+}
+#ytmls-fullscreen.ytmls-full-mac[data-no-lyrics="true"] > .ytmls-full-list {
+  grid-column: 1; grid-row: 2; height: auto; padding: 0; overflow: visible; text-align: center;
+  -webkit-mask-image: none; mask-image: none;
+}
+#ytmls-fullscreen.ytmls-full-mac[data-no-lyrics="true"] .ytmls-full-empty { padding-top: 0; }
+#ytmls-fullscreen.ytmls-full-mac[data-no-lyrics="true"] .ytmls-full-empty-main { font-size: 14px; font-weight: 600; opacity: .5; }
+#ytmls-fullscreen.ytmls-full-mac[data-no-lyrics="true"] .ytmls-full-empty-sub { display: none; }

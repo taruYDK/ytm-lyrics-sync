@@ -19,7 +19,9 @@ function ytmPart(selector) {
     wordGlow: true, // 歌っている単語を光らせる
     outroNextSong: true, // 曲の終わりに次の曲を表示
     paneResizeMotion: true,
-    fullscreenProgressLine: true, // 全画面の進み具合の線（操作が消えている間、画面の下に細い線） // 画面の伸び縮み（歌詞の「…」メニューから開く画面）
+    fullscreenProgressLine: true,
+    lyricsWeight: "normal", // 文字の太さ（細め light・ふつう normal・太め heavy）
+    lyricsSpacing: "normal", // 行の間隔（狭め narrow・ふつう normal・広め wide） // 全画面の進み具合の線（操作が消えている間、画面の下に細い線） // 画面の伸び縮み（歌詞の「…」メニューから開く画面）
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
     focusFade: true,

@@ -202,3 +202,38 @@ test('timing: 歌い出しで押して合わせる moves the correction in effec
   assert.match(timing, /const heard = Math\.max\(0, now - TAP_REACTION_SECONDS\);/);
   assert.match(timing, /const deltaMs = Math\.round\(\(best\.time - shown\) \* 1000\);/);
 });
+
+test('timing: 歌い出しで押して合わせる offers 元に戻す (back to the correction before the press, same song only)', () => {
+  const timing = read('src/content/timing-offset.js');
+  assert.match(timing, /undo\.textContent = '元に戻す';/);
+  assert.match(timing, /if \(getTrackOffsetVideoId\(false\) !== videoId\) return;/);
+  assert.match(timing, /setCurrentTrackTimingPointOffset\(position, before\);/);
+});
+
+test('歌詞から言葉を探す: lines with the word, width/case/kana-insensitive, pressing one plays from it', () => {
+  const panel = read('src/content/lyrics-panel.js');
+  assert.match(panel, /lyricsFindButtonEl\.textContent = "歌詞から言葉を探す…";/);
+  assert.match(panel, /lyricsGroup\.append\(lyricsFindButtonEl, manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl\);/);
+  const start = panel.indexOf('function lyricsFindKey'), end = panel.indexOf('function renderLyricsFindResults');
+  const c = vm.createContext({});
+  vm.runInContext(panel.slice(start, end), c);
+  assert.equal(c.lyricsFindKey('ヒトツ'), c.lyricsFindKey('ひとつ'));
+  assert.equal(c.lyricsFindKey('ＡＢＣ'), 'abc');
+  assert.match(panel, /row\.addEventListener\("click", \(\) => \{ listEl\?\.children\[index\]\?\.click\(\); \}\);/);
+});
+
+test('fullscreen without lyrics: the artwork and controls in the middle, a quiet note under them', () => {
+  assert.match(read('src/content/practice.js'), /const noLyrics=String\(!STATE\.lines\.length&&!STATE\.isSearching\);/);
+  assert.match(read('extension/apple-shell.css'), /#ytmls-fullscreen\.ytmls-full-mac\[data-no-lyrics="true"\] \{\n  grid-template-columns:/);
+});
+
+test('文字の太さ・行の間隔: a setting each, on the page, ふつう unchanged', () => {
+  const settings = read('src/content/settings.js'), css = read('extension/style.css');
+  assert.match(settings, /function applyLyricsTypeSettings\(\)/);
+  assert.match(css, /html\[data-ytmls-lyrics-weight="light"\][^{]*\{ font-weight: 600 !important; \}/);
+  assert.match(css, /html\[data-ytmls-lyrics-spacing="wide"\][^{]*\{ --ytmls-line-pad: 18px;/);
+  for (const file of ['src/content/state.js', 'extension/popup.js', 'extension/popup.html', 'extension/backup.js', 'extension/backup-validation.js']) {
+    assert.match(read(file), /lyricsWeight/, file);
+    assert.match(read(file), /lyricsSpacing/, file);
+  }
+});

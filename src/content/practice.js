@@ -456,6 +456,9 @@ function refreshPracticeFullscreen() {
    sub.hidden=!sub.textContent;empty.append(main,sub);list.append(empty);
    // After the old lyrics left: the note rises in from below as the new lyrics would.
    if(left&&typeof empty.animate==='function')empty.animate([{transform:'translateY(16px)',opacity:0},{transform:'none',opacity:1}],{duration:520,delay:PRACTICE_LEAVE_MS*.5,easing:'cubic-bezier(.2,.8,.3,1)',fill:'backwards'});}
+  // No lyrics found for this song (not while they are looked for): the artwork, title and controls
+  // move to the middle of the screen, with a quiet note under them (apple-shell.css data-no-lyrics).
+  const noLyrics=String(!STATE.lines.length&&!STATE.isSearching);if(box.dataset.noLyrics!==noLyrics)box.dataset.noLyrics=noLyrics;
   // The same lines drawn again after the next song started (their look is kept until they leave).
   if(STATE.lines.length&&STATE.lines===box.renderedLines&&practiceVideoId()!==box.renderedVideoId)markPracticeShownLine(box,list);
   // On opening and with each new song's lyrics (not when the same lines are drawn again).

@@ -29,6 +29,8 @@ const SYNC_KEYS = [
   "uiVersion",
   "fullscreenAlign",
   "pauseFadeMs",
+  "lyricsWeight",
+  "lyricsSpacing",
 ];
 const LOCAL_KEYS = [
   "ytmlsTrackTimingOffsetsV174",

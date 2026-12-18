@@ -10,6 +10,8 @@ const fullscreenProgressLineToggle = document.getElementById("fullscreenProgress
 const trackingPosition = document.getElementById("trackingPosition");
 const manualScrollReturnMs = document.getElementById("manualScrollReturnMs");
 const pauseFadeMs = document.getElementById("pauseFadeMs");
+const lyricsWeight = document.getElementById("lyricsWeight");
+const lyricsSpacing = document.getElementById("lyricsSpacing");
 const noticeTimers = new Map();
 function showPopupNotice(element, message, transient = true) {
   clearTimeout(noticeTimers.get(element));
@@ -259,6 +261,8 @@ chrome.storage.sync.get(
     trackingPosition: 30,
     manualScrollReturnMs: 3500,
     pauseFadeMs: 300,
+    lyricsWeight: "normal",
+    lyricsSpacing: "normal",
     autoLyricsOnIdle: true,
     wordGlow: true,
     prefetchNextLyrics: true,
@@ -273,6 +277,8 @@ chrome.storage.sync.get(
     trackingPosition.value = Number.isFinite(data.trackingPosition) ? Math.max(25, Math.min(65, data.trackingPosition)) : 30;
     selectRestoredValue(manualScrollReturnMs, data.manualScrollReturnMs, 3500, 1000, 10000, value => `${value / 1000}秒`);
     if (pauseFadeMs) pauseFadeMs.value = [0, 300, 700].includes(data.pauseFadeMs) ? String(data.pauseFadeMs) : "300";
+    if (lyricsWeight) lyricsWeight.value = ["light", "normal", "heavy"].includes(data.lyricsWeight) ? data.lyricsWeight : "normal";
+    if (lyricsSpacing) lyricsSpacing.value = ["narrow", "normal", "wide"].includes(data.lyricsSpacing) ? data.lyricsSpacing : "normal";
     showTrackingPosition();
     readingJapaneseToggle.checked = data.readingJapanese !== false;
     readingEnglishToggle.checked = data.readingEnglish !== false;
@@ -321,6 +327,8 @@ outroNextSongToggle?.addEventListener("change", () => saveSyncSetting(outroNextS
 paneResizeMotionToggle?.addEventListener("change", () => saveSyncSetting(paneResizeMotionToggle, { paneResizeMotion: paneResizeMotionToggle.checked }, { paneResizeMotion: true }));
 fullscreenProgressLineToggle?.addEventListener("change", () => saveSyncSetting(fullscreenProgressLineToggle, { fullscreenProgressLine: fullscreenProgressLineToggle.checked }, { fullscreenProgressLine: true }));
 pauseFadeMs?.addEventListener("change", () => saveSyncSetting(pauseFadeMs, { pauseFadeMs: Number(pauseFadeMs.value) }, { pauseFadeMs: 300 }));
+lyricsWeight?.addEventListener("change", () => saveSyncSetting(lyricsWeight, { lyricsWeight: lyricsWeight.value }, { lyricsWeight: "normal" }));
+lyricsSpacing?.addEventListener("change", () => saveSyncSetting(lyricsSpacing, { lyricsSpacing: lyricsSpacing.value }, { lyricsSpacing: "normal" }));
 
 const userDataKeys = ["ytmlsTrackTimingOffsetsV174", "ytmlsManualSearchOverridesV190", "ytmlsLyricsEditsV199", "ytmlsPinnedLyricsV200", "ytmlsLocalLyricsV200", "ytmlsManualReadingsV256", "ytmlsTrackDisplayV280", "ytmlsBookmarksV310"];
 chrome.storage.local.get(userDataKeys, data => {

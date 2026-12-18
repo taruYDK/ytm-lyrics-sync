@@ -97,6 +97,8 @@ globalThis.YTMLSBackupValidation = (() => {
     if ('backupReminderThreshold' in data) requireValue(Number.isInteger(data.backupReminderThreshold) && data.backupReminderThreshold>=1 && data.backupReminderThreshold<=1000,'backupReminderThreshold');
     if ('wordTrackingStyle' in data) requireValue(['smooth','silky'].includes(data.wordTrackingStyle),'wordTrackingStyle');
     if ('pauseFadeMs' in data) requireValue([0,300,700].includes(data.pauseFadeMs),'pauseFadeMs');
+    if ('lyricsWeight' in data) requireValue(['light','normal','heavy'].includes(data.lyricsWeight),'lyricsWeight');
+    if ('lyricsSpacing' in data) requireValue(['narrow','normal','wide'].includes(data.lyricsSpacing),'lyricsSpacing');
     if ('fullscreenAlign' in data) requireValue(['left','center'].includes(data.fullscreenAlign),'fullscreenAlign');
     const providers=['youtubeMusic','betterLyrics','lrclib','unison','binilyrics','karalyr'];
     if ('providerOrder' in data) requireValue(Array.isArray(data.providerOrder) && data.providerOrder.every(key=>providers.includes(key)),'providerOrder');
