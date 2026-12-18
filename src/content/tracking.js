@@ -340,7 +340,10 @@
   function clearLineFill(children, idx) {
     if (typeof listEl?.querySelectorAll !== "function") return;
     for (const box of listEl.querySelectorAll(".ytmls-line-text[style]")) {
-      if (box.parentElement !== children[idx]) box.style.removeProperty("--ytmls-word-progress");
+      if (box.parentElement === children[idx]) continue;
+      box.style.removeProperty("--ytmls-word-progress");
+      // The empty style attribute goes too: lines filled once are not looked through again.
+      if (!box.style.length) box.removeAttribute("style");
     }
   }
 
