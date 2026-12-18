@@ -223,7 +223,10 @@ test('歌詞から言葉を探す: lines with the word, width/case/kana-insensit
 });
 
 test('fullscreen without lyrics: the artwork and controls in the middle, a quiet note under them', () => {
-  assert.match(read('src/content/practice.js'), /const noLyrics=String\(!STATE\.lines\.length&&!STATE\.isSearching\);/);
+  const practice = read('src/content/practice.js');
+  assert.match(practice, /setPracticeNoLyrics\(box,String\(!STATE\.lines\.length&&!STATE\.isSearching\),list\);/);
+  // Moving between the two layouts glides (measured before and after, then let go).
+  assert.match(practice, /now\.animate\(\[\{transformOrigin:'0 0',transform:`translate\(\$\{dx\}px,\$\{dy\}px\) scale\(\$\{scale\}\)`\}/);
   assert.match(read('extension/apple-shell.css'), /#ytmls-fullscreen\.ytmls-full-mac\[data-no-lyrics="true"\] \{\n  grid-template-columns:/);
 });
 

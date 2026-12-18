@@ -438,6 +438,26 @@ function leavePracticeLyrics(box,list){
  const done=()=>ghost.remove();leave.finished.then(done,done);
  return true;
 }
+// Moving between the two layouts (lyrics on the right / no lyrics, all in the middle): the artwork,
+// title and controls glide from where they were to where they go (measured before and after the
+// change, then moved back and let go), instead of jumping. Not when the view has just opened (the
+// first layout), nor with motion off.
+function setPracticeNoLyrics(box,value,list){
+ if(box.dataset.noLyrics===value)return;
+ const now=box.querySelector('.ytmls-full-now');
+ const glide=box.dataset.noLyrics!==undefined&&typeof now?.animate==='function'&&typeof playerFeedbackEnabled==='function'&&playerFeedbackEnabled();
+ const before=glide?now.getBoundingClientRect():null;
+ box.dataset.noLyrics=value;
+ if(!before?.width)return;
+ const after=now.getBoundingClientRect();
+ if(!after.width)return;
+ const dx=before.left-after.left,dy=before.top-after.top,scale=before.width/after.width;
+ if(Math.abs(dx)<1&&Math.abs(dy)<1&&Math.abs(scale-1)<.01)return;
+ const easing=typeof glassMorphEasing==='function'?glassMorphEasing():'cubic-bezier(.2,.9,.25,1.02)';
+ now.animate([{transformOrigin:'0 0',transform:`translate(${dx}px,${dy}px) scale(${scale})`},{transformOrigin:'0 0',transform:'none'}],{duration:640,easing});
+ // The note under it (no lyrics) comes in as the move ends.
+ if(value==='true'&&typeof list?.animate==='function')list.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:420,delay:360,easing:'ease-out',fill:'backwards'});
+}
 function refreshPracticeFullscreen() {
  const box=practiceFullscreen;if(!box || box.inert)return;if(!STATE.enabled){closePracticeFullscreen(false);return;}
  paintPracticeBackground(box);updatePracticeFullscreenHeader(box);
@@ -458,7 +478,7 @@ function refreshPracticeFullscreen() {
    if(left&&typeof empty.animate==='function')empty.animate([{transform:'translateY(16px)',opacity:0},{transform:'none',opacity:1}],{duration:520,delay:PRACTICE_LEAVE_MS*.5,easing:'cubic-bezier(.2,.8,.3,1)',fill:'backwards'});}
   // No lyrics found for this song (not while they are looked for): the artwork, title and controls
   // move to the middle of the screen, with a quiet note under them (apple-shell.css data-no-lyrics).
-  const noLyrics=String(!STATE.lines.length&&!STATE.isSearching);if(box.dataset.noLyrics!==noLyrics)box.dataset.noLyrics=noLyrics;
+  setPracticeNoLyrics(box,String(!STATE.lines.length&&!STATE.isSearching),list);
   // The same lines drawn again after the next song started (their look is kept until they leave).
   if(STATE.lines.length&&STATE.lines===box.renderedLines&&practiceVideoId()!==box.renderedVideoId)markPracticeShownLine(box,list);
   // On opening and with each new song's lyrics (not when the same lines are drawn again).
