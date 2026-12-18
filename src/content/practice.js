@@ -500,7 +500,12 @@ function syncPracticeFullscreenTracking() {
   // The words of both rows, looked up once per row (it searched both rows at every frame).
   const source=practiceRowWords(original),target=practiceRowWords(row);
   for(let i=0;i<source.length&&i<target.length;i++){const word=source[i],copy=target[i];if(copy.className!==word.className)copy.className=word.className;const css=word.style.cssText;if(copy.style.cssText!==css)copy.style.cssText=css;}
+  // A line timed by the line: how far its text has filled (tracking.js updateLineFill).
+  const fill=original.firstElementChild,fillCopy=row.firstElementChild;
+  if(fill?.classList.contains('ytmls-line-text')&&fillCopy?.classList.contains('ytmls-line-text')&&fillCopy.style.cssText!==fill.style.cssText)fillCopy.style.cssText=fill.style.cssText;
  }
+ // The lines left behind lose their fill (the copies were made while one was being sung).
+ if(changed)for(const box of list.querySelectorAll('.ytmls-line-text[style]'))if(box.parentElement!==list.children[index])box.removeAttribute('style');
  if(tracking&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
   const rect=list.getBoundingClientRect(),lineRect=row.getBoundingClientRect();
   const top=Math.max(0,list.scrollTop+lineRect.top-(typeof lyricsWaveOffset==='function'?lyricsWaveOffset(row):0)-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||30)/100);

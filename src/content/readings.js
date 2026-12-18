@@ -51,7 +51,9 @@
   function putReadingParts(node, text, offset, ranges) {
     const fragment = document.createDocumentFragment();
     let cursor = 0;
-    const timed = node.classList?.contains('ytmls-word');
+    // A timed word, or the text of a line timed by the line (it fills as one word): each piece gets
+    // its own share of the fill, so the furigana fill with their text (they sit outside the box).
+    const timed = node.classList?.contains('ytmls-word') || node.classList?.contains('ytmls-line-text');
     if (timed) node.dataset.readingParts = 'true';
     for (const part of readingPartsForFragment(text, offset, ranges)) {
       const start = cursor; cursor += part.text.length;
@@ -83,7 +85,8 @@
       if (line.words?.length) {
         const spans = row.querySelectorAll('.ytmls-word');
         spans.forEach((span, wordIndex) => { span.textContent = line.words[wordIndex]?.text || ''; delete span.dataset.readingParts; });
-      } else row.textContent = line.text || '♪';
+      } else if (typeof lyricLineTextBox === 'function' && typeof row.replaceChildren === 'function') row.replaceChildren(lyricLineTextBox(line.text));
+      else row.textContent = line.text || '♪';
     }
     ensureReadingEditButton();
     showLyricsReadingStatus('');
@@ -135,7 +138,7 @@
           if (spans[wi]) putReadingParts(spans[wi], wordText, offset, ranges);
           offset += wordText.length;
         });
-      } else putReadingParts(row, text, 0, ranges);
+      } else putReadingParts(row.querySelector?.(':scope > .ytmls-line-text') || row, text, 0, ranges);
       if (index % 8 === 7) await new Promise(resolve => setTimeout(resolve, 0));
     }
     if (!current()) return;

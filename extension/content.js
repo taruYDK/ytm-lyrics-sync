@@ -3459,6 +3459,39 @@ addEventListener('message', (event) => {
     saveCurrentTrackTimingPoints(points, renderPoints, persist);
   }
 
+  // 歌い出しで押して合わせる: pressed when a line is heard starting. The line whose start is nearest
+  // to where the lyrics are now (with the timing as it is) is taken as the one heard, and the
+  // correction in effect here is moved by the difference, so that line now starts with the singing.
+  // A press comes a little after the sound (TAP_REACTION_SECONDS is taken off). Says what it did.
+  const TAP_REACTION_SECONDS = 0.15, TAP_SEARCH_SECONDS = 8;
+  function tapTrackTimingToLine() {
+    const media = getVideoElement();
+    const duration = getAuthoritativeDuration(media);
+    const now = Number(getAuthoritativePlaybackTime(media));
+    if (!STATE.lines?.length || !Number.isFinite(now)) return '曲を再生しながら押してください。';
+    const heard = Math.max(0, now - TAP_REACTION_SECONDS);
+    const shown = heard + timingOffsetSeconds(heard, duration);
+    let best = null;
+    for (const line of STATE.lines) {
+      const time = Number(line?.time);
+      if (!Number.isFinite(time) || !editableLineText(line).trim()) continue;
+      const distance = Math.abs(time - shown);
+      if (!best || distance < best.distance) best = { line, time, distance };
+    }
+    if (!best || best.distance > TAP_SEARCH_SECONDS) return '近くに歌詞の行が見つかりませんでした。歌い出しの瞬間に押してください。';
+    const points = getTrackTimingPoints(getTrackOffsetVideoId(false));
+    const ratio = Number.isFinite(duration) && duration > 0 ? heard / duration : 0;
+    const point = points.reduce((found, candidate) => candidate.position <= ratio + 0.000001 ? candidate : found, points[0]);
+    const deltaMs = Math.round((best.time - shown) * 1000);
+    const next = clampTrackOffsetMs(point.offsetMs + deltaMs);
+    trackTimingSelectedPosition = point.position;
+    setCurrentTrackTimingPointOffset(point.position, next);
+    const text = editableLineText(best.line).trim();
+    const name = text.length > 14 ? text.slice(0, 14) + '…' : text;
+    if (next === point.offsetMs) return `「${name}」とはもう合っています（${formatOffsetMs(next)}）。`;
+    return `「${name}」の歌い出しに合わせました（${formatOffsetMs(next)}）。`;
+  }
+
   function addCurrentTrackTimingPoint() {
     const videoId = getTrackOffsetVideoId(false);
     const media = getVideoElement();
@@ -3876,6 +3909,8 @@ addEventListener('message', (event) => {
         <button type="button" class="ytmls-track-offset-close" aria-label="閉じる"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></button>
       </div>
       <div class="ytmls-track-offset-help">この曲だけに自動で保存されます。</div>
+      <button type="button" class="ytmls-track-offset-add ytmls-track-offset-tap">歌い出しで押して合わせる</button>
+      <div class="ytmls-track-offset-help ytmls-track-offset-tap-note" role="status">歌詞の行が歌い出した瞬間に押すと、ずれを自動で合わせます。</div>
       <div class="ytmls-track-offset-points"></div>
       <button type="button" class="ytmls-track-offset-add">＋ 今の位置で区切る</button>
       <div class="ytmls-track-offset-help ytmls-track-offset-intro">途中からずれ方が変わるときは、その場所で押して区切ります。</div>
@@ -3887,7 +3922,9 @@ addEventListener('message', (event) => {
     document.body.appendChild(pop);
     trackTimingPopoverEl = pop;
     trackTimingPointsEl = pop.querySelector('.ytmls-track-offset-points');
-    trackTimingAddPointEl = pop.querySelector('.ytmls-track-offset-add');
+    trackTimingAddPointEl = pop.querySelector('.ytmls-track-offset-add:not(.ytmls-track-offset-tap)');
+    const tapNote = pop.querySelector('.ytmls-track-offset-tap-note');
+    pop.querySelector('.ytmls-track-offset-tap').addEventListener('click', () => { tapNote.textContent = tapTrackTimingToLine(); });
     trackTimingTitleEl = pop.querySelector('.ytmls-track-offset-track');
 
     pop.querySelectorAll('[data-nudge]').forEach(button => {
@@ -3957,6 +3994,13 @@ addEventListener('message', (event) => {
 
   const LYRIC_NO_LINE_START = /^[ー～〜、。，．・：；？！?!,.)）\]］」』】〕〉》ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶゝゞヽヾ々’”%％…‥]/;
   const LYRIC_NO_LINE_END = /[「『（(\[［【〔〈《“‘]\s*$/;
+
+  function lyricLineTextBox(text) {
+    const box = document.createElement("span");
+    box.className = "ytmls-line-text";
+    box.textContent = text || "♪";
+    return box;
+  }
 
   function renderLines(options = {}) {
     STATE.pendingInitialHighlight = STATE.hasSync;
@@ -4079,7 +4123,10 @@ addEventListener('message', (event) => {
           previousText = text;
         });
       } else {
-        div.textContent = line.text || "♪";
+        // Lyrics timed by the line: the text in a box of its own, which fills from left to right while
+        // the line is sung (tracking.js), the furigana with it (readings.js puts them inside); the
+        // translation and romaji come after it, unfilled.
+        div.appendChild(lyricLineTextBox(line.text));
       }
 
       if (line.time != null) {
@@ -8038,6 +8085,36 @@ function hideOutroNextCards() {
     if (currentEl.classList.contains("ytmls-word-sung") !== sung) currentEl.classList.toggle("ytmls-word-sung", sung);
   }
 
+  // Lyrics timed by the line: the line being sung fills from left to right, from its start to the next
+  // line's (style.css .ytmls-line-text), so they move along like lyrics timed by the word. Only the
+  // line's own text box; a line that has words of its own is filled by the words.
+  const LINE_FILL_MAX_SECONDS = 12;
+  function updateLineFill(lineIndex, currentTime) {
+    const line = STATE.lines[lineIndex], row = listEl?.children[lineIndex];
+    const box = row?.firstElementChild;
+    if (!line || !box || !box.classList.contains("ytmls-line-text")) return;
+    const start = Number(line.time);
+    if (!Number.isFinite(start)) return;
+    let end = NaN;
+    for (let i = lineIndex + 1; i < STATE.lines.length; i++) {
+      const next = Number(STATE.lines[i]?.time);
+      if (Number.isFinite(next) && next > start) { end = next; break; }
+    }
+    if (Number.isFinite(Number(line.end)) && Number(line.end) > start) end = Number.isFinite(end) ? Math.min(end, Number(line.end)) : Number(line.end);
+    // A long gap after the line (an instrumental part): it fills over its singing, not over the gap.
+    if (!Number.isFinite(end) || end - start > LINE_FILL_MAX_SECONDS) end = start + Math.min(LINE_FILL_MAX_SECONDS, Math.max(2, String(line.text || "").length * 0.28));
+    const progress = Math.max(0, Math.min(1, (currentTime - start) / (end - start)));
+    const value = (progress * 100).toFixed(2) + "%";
+    if (box.style.getPropertyValue("--ytmls-word-progress") !== value) box.style.setProperty("--ytmls-word-progress", value);
+  }
+  // Other lines show no fill (a line left or jumped past).
+  function clearLineFill(children, idx) {
+    if (typeof listEl?.querySelectorAll !== "function") return;
+    for (const box of listEl.querySelectorAll(".ytmls-line-text[style]")) {
+      if (box.parentElement !== children[idx]) box.style.removeProperty("--ytmls-word-progress");
+    }
+  }
+
   // A word held for a long time (a sustained note) rises higher and glows brighter while it is
   // sung, slowly over the time it is held, like Apple Music; it settles with the others when sung.
   // Only when the word's own end is known or the next word is far enough away.
@@ -8158,6 +8235,8 @@ function hideOutroNextCards() {
     if (idx >= 0 && (STATE.syncLevel === "word" || STATE.syncLevel === "syllable")) {
       updateWordHighlight(idx, adjustedTime);
     }
+    if (changedLine || force) clearLineFill(children, idx);
+    if (idx >= 0) updateLineFill(idx, adjustedTime);
     const outro = lyricsOutroReached(idx, adjustedTime);
     if (STATE.lyricsOutro !== outro) setLyricsOutro(outro);
   }
@@ -8345,7 +8424,9 @@ function hideOutroNextCards() {
   function putReadingParts(node, text, offset, ranges) {
     const fragment = document.createDocumentFragment();
     let cursor = 0;
-    const timed = node.classList?.contains('ytmls-word');
+    // A timed word, or the text of a line timed by the line (it fills as one word): each piece gets
+    // its own share of the fill, so the furigana fill with their text (they sit outside the box).
+    const timed = node.classList?.contains('ytmls-word') || node.classList?.contains('ytmls-line-text');
     if (timed) node.dataset.readingParts = 'true';
     for (const part of readingPartsForFragment(text, offset, ranges)) {
       const start = cursor; cursor += part.text.length;
@@ -8377,7 +8458,8 @@ function hideOutroNextCards() {
       if (line.words?.length) {
         const spans = row.querySelectorAll('.ytmls-word');
         spans.forEach((span, wordIndex) => { span.textContent = line.words[wordIndex]?.text || ''; delete span.dataset.readingParts; });
-      } else row.textContent = line.text || '♪';
+      } else if (typeof lyricLineTextBox === 'function' && typeof row.replaceChildren === 'function') row.replaceChildren(lyricLineTextBox(line.text));
+      else row.textContent = line.text || '♪';
     }
     ensureReadingEditButton();
     showLyricsReadingStatus('');
@@ -8429,7 +8511,7 @@ function hideOutroNextCards() {
           if (spans[wi]) putReadingParts(spans[wi], wordText, offset, ranges);
           offset += wordText.length;
         });
-      } else putReadingParts(row, text, 0, ranges);
+      } else putReadingParts(row.querySelector?.(':scope > .ytmls-line-text') || row, text, 0, ranges);
       if (index % 8 === 7) await new Promise(resolve => setTimeout(resolve, 0));
     }
     if (!current()) return;
@@ -9326,7 +9408,12 @@ function syncPracticeFullscreenTracking() {
   // The words of both rows, looked up once per row (it searched both rows at every frame).
   const source=practiceRowWords(original),target=practiceRowWords(row);
   for(let i=0;i<source.length&&i<target.length;i++){const word=source[i],copy=target[i];if(copy.className!==word.className)copy.className=word.className;const css=word.style.cssText;if(copy.style.cssText!==css)copy.style.cssText=css;}
+  // A line timed by the line: how far its text has filled (tracking.js updateLineFill).
+  const fill=original.firstElementChild,fillCopy=row.firstElementChild;
+  if(fill?.classList.contains('ytmls-line-text')&&fillCopy?.classList.contains('ytmls-line-text')&&fillCopy.style.cssText!==fill.style.cssText)fillCopy.style.cssText=fill.style.cssText;
  }
+ // The lines left behind lose their fill (the copies were made while one was being sung).
+ if(changed)for(const box of list.querySelectorAll('.ytmls-line-text[style]'))if(box.parentElement!==list.children[index])box.removeAttribute('style');
  if(tracking&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
   const rect=list.getBoundingClientRect(),lineRect=row.getBoundingClientRect();
   const top=Math.max(0,list.scrollTop+lineRect.top-(typeof lyricsWaveOffset==='function'?lyricsWaveOffset(row):0)-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||30)/100);

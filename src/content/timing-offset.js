@@ -177,6 +177,39 @@
     saveCurrentTrackTimingPoints(points, renderPoints, persist);
   }
 
+  // 歌い出しで押して合わせる: pressed when a line is heard starting. The line whose start is nearest
+  // to where the lyrics are now (with the timing as it is) is taken as the one heard, and the
+  // correction in effect here is moved by the difference, so that line now starts with the singing.
+  // A press comes a little after the sound (TAP_REACTION_SECONDS is taken off). Says what it did.
+  const TAP_REACTION_SECONDS = 0.15, TAP_SEARCH_SECONDS = 8;
+  function tapTrackTimingToLine() {
+    const media = getVideoElement();
+    const duration = getAuthoritativeDuration(media);
+    const now = Number(getAuthoritativePlaybackTime(media));
+    if (!STATE.lines?.length || !Number.isFinite(now)) return '曲を再生しながら押してください。';
+    const heard = Math.max(0, now - TAP_REACTION_SECONDS);
+    const shown = heard + timingOffsetSeconds(heard, duration);
+    let best = null;
+    for (const line of STATE.lines) {
+      const time = Number(line?.time);
+      if (!Number.isFinite(time) || !editableLineText(line).trim()) continue;
+      const distance = Math.abs(time - shown);
+      if (!best || distance < best.distance) best = { line, time, distance };
+    }
+    if (!best || best.distance > TAP_SEARCH_SECONDS) return '近くに歌詞の行が見つかりませんでした。歌い出しの瞬間に押してください。';
+    const points = getTrackTimingPoints(getTrackOffsetVideoId(false));
+    const ratio = Number.isFinite(duration) && duration > 0 ? heard / duration : 0;
+    const point = points.reduce((found, candidate) => candidate.position <= ratio + 0.000001 ? candidate : found, points[0]);
+    const deltaMs = Math.round((best.time - shown) * 1000);
+    const next = clampTrackOffsetMs(point.offsetMs + deltaMs);
+    trackTimingSelectedPosition = point.position;
+    setCurrentTrackTimingPointOffset(point.position, next);
+    const text = editableLineText(best.line).trim();
+    const name = text.length > 14 ? text.slice(0, 14) + '…' : text;
+    if (next === point.offsetMs) return `「${name}」とはもう合っています（${formatOffsetMs(next)}）。`;
+    return `「${name}」の歌い出しに合わせました（${formatOffsetMs(next)}）。`;
+  }
+
   function addCurrentTrackTimingPoint() {
     const videoId = getTrackOffsetVideoId(false);
     const media = getVideoElement();
@@ -594,6 +627,8 @@
         <button type="button" class="ytmls-track-offset-close" aria-label="閉じる"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></button>
       </div>
       <div class="ytmls-track-offset-help">この曲だけに自動で保存されます。</div>
+      <button type="button" class="ytmls-track-offset-add ytmls-track-offset-tap">歌い出しで押して合わせる</button>
+      <div class="ytmls-track-offset-help ytmls-track-offset-tap-note" role="status">歌詞の行が歌い出した瞬間に押すと、ずれを自動で合わせます。</div>
       <div class="ytmls-track-offset-points"></div>
       <button type="button" class="ytmls-track-offset-add">＋ 今の位置で区切る</button>
       <div class="ytmls-track-offset-help ytmls-track-offset-intro">途中からずれ方が変わるときは、その場所で押して区切ります。</div>
@@ -605,7 +640,9 @@
     document.body.appendChild(pop);
     trackTimingPopoverEl = pop;
     trackTimingPointsEl = pop.querySelector('.ytmls-track-offset-points');
-    trackTimingAddPointEl = pop.querySelector('.ytmls-track-offset-add');
+    trackTimingAddPointEl = pop.querySelector('.ytmls-track-offset-add:not(.ytmls-track-offset-tap)');
+    const tapNote = pop.querySelector('.ytmls-track-offset-tap-note');
+    pop.querySelector('.ytmls-track-offset-tap').addEventListener('click', () => { tapNote.textContent = tapTrackTimingToLine(); });
     trackTimingTitleEl = pop.querySelector('.ytmls-track-offset-track');
 
     pop.querySelectorAll('[data-nudge]').forEach(button => {
@@ -675,6 +712,13 @@
 
   const LYRIC_NO_LINE_START = /^[ー～〜、。，．・：；？！?!,.)）\]］」』】〕〉》ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶゝゞヽヾ々’”%％…‥]/;
   const LYRIC_NO_LINE_END = /[「『（(\[［【〔〈《“‘]\s*$/;
+
+  function lyricLineTextBox(text) {
+    const box = document.createElement("span");
+    box.className = "ytmls-line-text";
+    box.textContent = text || "♪";
+    return box;
+  }
 
   function renderLines(options = {}) {
     STATE.pendingInitialHighlight = STATE.hasSync;
@@ -797,7 +841,10 @@
           previousText = text;
         });
       } else {
-        div.textContent = line.text || "♪";
+        // Lyrics timed by the line: the text in a box of its own, which fills from left to right while
+        // the line is sung (tracking.js), the furigana with it (readings.js puts them inside); the
+        // translation and romaji come after it, unfilled.
+        div.appendChild(lyricLineTextBox(line.text));
       }
 
       if (line.time != null) {

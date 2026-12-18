@@ -182,3 +182,23 @@ test('lyric lines: resting the mouse on one shows the time it jumps to', () => {
   assert.match(practice, /function lyricLineTimeLabel\(seconds\)/);
   assert.match(css, /\[data-time\]:hover::after \{\n    content: attr\(data-time\);/);
 });
+
+test('lyrics timed by the line: the line being sung fills from left to right, with its furigana', () => {
+  const timing = read('src/content/timing-offset.js'), tracking = read('src/content/tracking.js'), readings = read('src/content/readings.js'), css = read('extension/style.css');
+  assert.match(timing, /box\.className = "ytmls-line-text";/);
+  assert.match(timing, /div\.appendChild\(lyricLineTextBox\(line\.text\)\);/);
+  assert.match(tracking, /function updateLineFill\(lineIndex, currentTime\)/);
+  assert.match(tracking, /if \(idx >= 0\) updateLineFill\(idx, adjustedTime\);/);
+  assert.match(readings, /node\.classList\?\.contains\('ytmls-line-text'\)/);
+  assert.match(readings, /putReadingParts\(row\.querySelector\?\.\(':scope > \.ytmls-line-text'\) \|\| row, text, 0, ranges\)/);
+  assert.match(css, /box-decoration-break: slice;/);
+  assert.match(read('src/content/practice.js'), /fillCopy\.style\.cssText=fill\.style\.cssText/);
+});
+
+test('timing: 歌い出しで押して合わせる moves the correction in effect by the gap to the nearest line start', () => {
+  const timing = read('src/content/timing-offset.js');
+  assert.match(timing, /class="ytmls-track-offset-add ytmls-track-offset-tap">歌い出しで押して合わせる</);
+  assert.match(timing, /trackTimingAddPointEl = pop\.querySelector\('\.ytmls-track-offset-add:not\(\.ytmls-track-offset-tap\)'\);/);
+  assert.match(timing, /const heard = Math\.max\(0, now - TAP_REACTION_SECONDS\);/);
+  assert.match(timing, /const deltaMs = Math\.round\(\(best\.time - shown\) \* 1000\);/);
+});
