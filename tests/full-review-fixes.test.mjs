@@ -161,7 +161,7 @@ test('この曲の表示を共通設定に戻す: gone once every switch is back
 
 test('fullscreen: 閉じる and A−/A+ show faintly just after opening, then fade', () => {
   const practice = read('src/content/practice.js'), css = read('extension/style.css');
-  assert.match(practice, /box\.hintTimer=setTimeout\(\(\)=>\{if\(practiceFullscreen!==box\|\|box\.inert\)return;box\.dataset\.hint='true';\n  box\.hintTimer=setTimeout\(\(\)=>\{delete box\.dataset\.hint;\},2600\);\},600\);/);
+  assert.match(practice, /box\.hintTimer=setTimeout\(\(\)=>\{if\(practiceFullscreen!==box\|\|box\.inert\)return;box\.dataset\.hint='true';\n  box\.hintTimer=setTimeout\(\(\)=>\{delete box\.dataset\.hint;\},2400\);\},600\);/);
   assert.match(css, /#ytmls-fullscreen\[data-hint="true"\] :is\(\.ytmls-full-corner, \.ytmls-full-size\) \{ opacity:\.5;/);
 });
 

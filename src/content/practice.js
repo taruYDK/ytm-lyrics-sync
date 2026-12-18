@@ -285,7 +285,7 @@ function openPracticeFullscreen() {
  // Shown faintly for a few seconds once the view has opened, so they are found the first time
  // (style.css data-hint), then they fade away.
  box.hintTimer=setTimeout(()=>{if(practiceFullscreen!==box||box.inert)return;box.dataset.hint='true';
-  box.hintTimer=setTimeout(()=>{delete box.dataset.hint;},2600);},600);
+  box.hintTimer=setTimeout(()=>{delete box.dataset.hint;},2400);},600);
  let scale = 100;
  const resize = delta => {
   scale = Math.min(150, Math.max(70, scale + delta));
@@ -621,7 +621,10 @@ document.addEventListener?.('pointerover',event=>{
  if(!row||row.contains(event.relatedTarget))return;
  const full=row.classList.contains('ytmls-full-line');
  const index=full?Array.prototype.indexOf.call(row.parentElement?.children||[],row):Number(row.dataset.index);
- const line=STATE.enabled&&STATE.hasSync&&(!full||row.parentElement?.classList.contains('ytmls-full-list'))?STATE.lines[index]:null;
+ // Fullscreen: only while its lines are this song's (just after a song change the last song's can
+ // still be on screen, and a click on them does not seek).
+ const current=!full||(row.parentElement?.classList.contains('ytmls-full-list')&&typeof practiceFullscreen!=='undefined'&&practiceFullscreen?.renderedLines===STATE.lines&&practiceCurrent(STATE.displayedVideoId));
+ const line=STATE.enabled&&STATE.hasSync&&current?STATE.lines[index]:null;
  let label='';
  if(line&&Number.isFinite(Number(line.time))){
   let time=Number(line.time);
