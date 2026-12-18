@@ -206,8 +206,13 @@ test('timing: 歌い出しで押して合わせる moves the correction in effec
 test('timing: 歌い出しで押して合わせる offers 元に戻す (back to the correction before the press, same song only)', () => {
   const timing = read('src/content/timing-offset.js');
   assert.match(timing, /undo\.textContent = '元に戻す';/);
-  assert.match(timing, /if \(getTrackOffsetVideoId\(false\) !== videoId\) return;/);
-  assert.match(timing, /setCurrentTrackTimingPointOffset\(position, before\);/);
+  assert.match(timing, /if \(getTrackOffsetVideoId\(false\) !== videoId\) return false;/);
+  assert.match(timing, /setCurrentTrackTimingPointOffset\(position, before\);\n      return true;/);
+  // Pressed after the song changed: says it could not, instead of 元に戻しました.
+  assert.match(timing, /tapNote\.textContent = result\.undo\(\)\n\s+\? `元に戻しました/);
+  assert.match(timing, /'曲が変わったので、元に戻せませんでした。'/);
+  // Another song plays: the note (and its 元に戻す) goes back to the explanation.
+  assert.match(timing, /trackTimingTapVideoId !== getTrackOffsetVideoId\(false\)\) \{\n\s+trackTimingTapVideoId = "";\n\s+setTextIfChanged\(trackTimingTapNoteEl, TAP_NOTE_DEFAULT\);/);
 });
 
 test('歌詞から言葉を探す: lines with the word, width/case/kana-insensitive, pressing one plays from it', () => {

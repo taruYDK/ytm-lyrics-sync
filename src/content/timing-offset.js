@@ -4,6 +4,10 @@
 
   let trackTimingPreview = null;
   let trackTimingRenderedVideoId = "";
+  // 歌い出しで押して合わせる: its note, and the song its 元に戻す belongs to (the note goes back to
+  // the explanation when another song plays).
+  let trackTimingTapNoteEl = null, trackTimingTapVideoId = "";
+  const TAP_NOTE_DEFAULT = '歌詞の行が歌い出した瞬間に押すと、ずれを自動で合わせます。';
 
   function clampTrackOffsetMs(value) {
     return Math.max(-TRACK_TIMING_OFFSET_LIMIT_MS, Math.min(TRACK_TIMING_OFFSET_LIMIT_MS, Math.round((Number(value) || 0) / 100) * 100));
@@ -210,9 +214,10 @@
     const videoId = getTrackOffsetVideoId(false), before = point.offsetMs, position = point.position;
     // Back to what it was, for the same song only (the pane may still be open on another song).
     const undo = () => {
-      if (getTrackOffsetVideoId(false) !== videoId) return;
+      if (getTrackOffsetVideoId(false) !== videoId) return false;
       trackTimingSelectedPosition = position;
       setCurrentTrackTimingPointOffset(position, before);
+      return true;
     };
     return { message: `「${name}」の歌い出しに合わせました（${formatOffsetMs(next)}）。`, undo, before };
   }
@@ -488,6 +493,10 @@
       : `歌詞状態: ${health.label}\n曲を検出すると歌詞タイミングを調整できます`);
 
     setTextIfChanged(trackTimingTitleEl, String(STATE.stablePlayerTitle || STATE.lastDisplayedTitle || '現在の曲'));
+    if (trackTimingTapVideoId && trackTimingTapNoteEl && trackTimingTapVideoId !== getTrackOffsetVideoId(false)) {
+      trackTimingTapVideoId = "";
+      setTextIfChanged(trackTimingTapNoteEl, TAP_NOTE_DEFAULT);
+    }
     if (trackTimingAddPointEl) {
       const media = getVideoElement();
       const time = getAuthoritativePlaybackTime(media);
@@ -635,7 +644,7 @@
       </div>
       <div class="ytmls-track-offset-help">この曲だけに自動で保存されます。</div>
       <button type="button" class="ytmls-track-offset-add ytmls-track-offset-tap">歌い出しで押して合わせる</button>
-      <div class="ytmls-track-offset-help ytmls-track-offset-tap-note" role="status">歌詞の行が歌い出した瞬間に押すと、ずれを自動で合わせます。</div>
+      <div class="ytmls-track-offset-help ytmls-track-offset-tap-note" role="status">${TAP_NOTE_DEFAULT}</div>
       <div class="ytmls-track-offset-points"></div>
       <button type="button" class="ytmls-track-offset-add">＋ 今の位置で区切る</button>
       <div class="ytmls-track-offset-help ytmls-track-offset-intro">途中からずれ方が変わるときは、その場所で押して区切ります。</div>
@@ -648,19 +657,21 @@
     trackTimingPopoverEl = pop;
     trackTimingPointsEl = pop.querySelector('.ytmls-track-offset-points');
     trackTimingAddPointEl = pop.querySelector('.ytmls-track-offset-add:not(.ytmls-track-offset-tap)');
-    const tapNote = pop.querySelector('.ytmls-track-offset-tap-note');
+    const tapNote = trackTimingTapNoteEl = pop.querySelector('.ytmls-track-offset-tap-note');
     // The result, with 元に戻す (the correction as it was before this press) when something changed.
     pop.querySelector('.ytmls-track-offset-tap').addEventListener('click', () => {
       const result = tapTrackTimingToLine();
       tapNote.replaceChildren(result.message);
+      trackTimingTapVideoId = getTrackOffsetVideoId(false);
       if (!result.undo) return;
       const undo = document.createElement('button');
       undo.type = 'button';
       undo.className = 'ytmls-track-offset-tap-undo';
       undo.textContent = '元に戻す';
       undo.addEventListener('click', () => {
-        result.undo();
-        tapNote.textContent = `元に戻しました（${formatOffsetMs(result.before)}）。`;
+        tapNote.textContent = result.undo()
+          ? `元に戻しました（${formatOffsetMs(result.before)}）。`
+          : '曲が変わったので、元に戻せませんでした。';
       });
       tapNote.append(' ', undo);
     });
