@@ -328,3 +328,9 @@ test('candidate pins: the list stays open and shows the change in place; unpinni
   assert.match(panel, /if \(!best\) \{\n\s+closeLyricsToolsPane\(\);\n\s+restartLyricsSearch/);
   assert.match(panel, /\/\/ In finally: the unpinning branch returns from inside the try\.\n\s+if \(redraw\) refreshCandidatePane\(\);/);
 });
+
+test('candidate list: pressing another candidate keeps the list open (the ✓ moves there)', () => {
+  const panel = read('src/content/lyrics-panel.js');
+  assert.match(panel, /button\.addEventListener\("click", \(\) => \{\n\s+if \(candidateSaveBusy\) return;\n\s+selectLyricsCandidate\(candidate\.id, true\);\n\s+refreshCandidatePane\(\);/);
+  assert.doesNotMatch(panel, /selectLyricsCandidate\(candidate\.id\)\)/);
+});

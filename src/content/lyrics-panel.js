@@ -222,7 +222,12 @@
 
       textWrap.append(label, sub);
       button.append(textWrap);
-      button.addEventListener("click", () => selectLyricsCandidate(candidate.id));
+      // The list stays open: the ✓ (in use) moves to the one pressed, and the lyrics change behind it.
+      button.addEventListener("click", () => {
+        if (candidateSaveBusy) return;
+        selectLyricsCandidate(candidate.id, true);
+        refreshCandidatePane();
+      });
 
       const pinButton = document.createElement("button");
       pinButton.type = "button";
