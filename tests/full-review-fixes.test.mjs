@@ -266,7 +266,9 @@ test('full screen: with the controls faded, the artwork and title glide down to 
   const now = read('src/content/fullscreen-now.js');
   // Half of what faded under the artwork and title, measured only when the left side changes size.
   assert.match(now, /box\.nowCenterObserver = new ResizeObserver\(\(\) => \{/);
-  assert.match(now, /\(now\.getBoundingClientRect\(\)\.bottom - head\.getBoundingClientRect\(\)\.bottom\) \/ 2/);
+  // As laid out, not as shown (a change while already down measured too short).
+  assert.match(now, /\(now\.offsetHeight - head\.offsetHeight\) \/ 2/);
+  assert.doesNotMatch(now, /head\.getBoundingClientRect\(\)\.bottom/);
   assert.match(now, /const idleCenter = STATE\.fullscreenIdleCenter === false \? 'off' : 'on';/);
   const css = read('extension/apple-shell.css');
   assert.match(css, /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\):not\(\[data-no-lyrics="true"\]\) \.ytmls-full-now > \.ytmls-full-head \{\n  transform: translateY\(var\(--ytmls-idle-shift, 0px\)\)/);

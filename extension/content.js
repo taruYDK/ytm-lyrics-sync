@@ -9901,8 +9901,10 @@ function buildFullscreenNowPlaying(box) {
  // distance is measured only when the left side changes size (not on every idle).
  // Off with the setting 止まったらジャケットを真ん中へ (sync fullscreenIdleCenter).
  if (typeof ResizeObserver === 'function') {
+  // Sizes as laid out (offsetHeight), not as shown: measured on screen, the glide already down (a
+  // change while idle) or the no-lyrics glide's scale made the distance too short.
   box.nowCenterObserver = new ResizeObserver(() => {
-   const shift = `${Math.max(0, Math.round((now.getBoundingClientRect().bottom - head.getBoundingClientRect().bottom) / 2))}px`;
+   const shift = `${Math.max(0, Math.round((now.offsetHeight - head.offsetHeight) / 2))}px`;
    if (now.style.getPropertyValue('--ytmls-idle-shift') !== shift) now.style.setProperty('--ytmls-idle-shift', shift);
   });
   box.nowCenterObserver.observe(now);
