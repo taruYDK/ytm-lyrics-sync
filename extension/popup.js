@@ -172,7 +172,7 @@ function renderProviderList() {
   const localRow = document.createElement("div");
   localRow.className = "provider-row";
   localRow.dataset.fixed = "true";
-  localRow.title = "この曲に保存したローカル歌詞は、常にほかの提供元より先に使用されます";
+  localRow.title = "自分で追加した歌詞（ローカル歌詞）は、いつもほかの入手先より先に使います";
 
   const localCheckbox = document.createElement("input");
   localCheckbox.type = "checkbox";
@@ -212,7 +212,7 @@ function renderProviderList() {
       const next = { ...currentProviderEnabled, [key]: checkbox.checked };
       if (!Object.values(next).some(Boolean)) {
         checkbox.checked = true;
-        showPopupNotice(providerNote, "少なくとも1つの提供元を有効にしてください");
+        showPopupNotice(providerNote, "入手先は少なくとも1つオンにしてください");
         return;
       }
       currentProviderEnabled = next;

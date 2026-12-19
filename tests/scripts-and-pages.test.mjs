@@ -32,7 +32,7 @@ test('package: the files copied next to the extension exist, and the versions ag
 test('settings page: the provider count in the text matches the providers in the list', () => {
   const providers = (read('extension/popup.js').match(/const PROVIDERS = \[([\s\S]*?)\];/)[1].match(/key:/g) || []).length;
   const words = ['', '1つ', '2つ', '3つ', '4つ', '5つ', '6つ', '7つ', '8つ', '9つ'];
-  assert.match(read('extension/popup.html'), new RegExp(`その下の${words[providers]}の取得元`));
+  assert.match(read('extension/popup.html'), new RegExp(`その下の${words[providers]}の入手先`));
 });
 
 test('preview tool: the script parses, and every scene only uses helpers it can reach', () => {

@@ -272,3 +272,11 @@ test('full screen: with the controls faded, the artwork and title glide down to 
   assert.match(css, /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\):not\(\[data-no-lyrics="true"\]\) \.ytmls-full-now > \.ytmls-full-head \{\n  transform: translateY\(var\(--ytmls-idle-shift, 0px\)\)/);
   for (const file of ['src/content/state.js', 'src/content/settings.js', 'extension/popup.js', 'extension/popup.html', 'extension/backup.js', 'extension/backup-validation.js']) assert.match(read(file), /fullscreenIdleCenter/, file);
 });
+
+test('settings page: names say what they change, and the search also finds the old names (data-search)', () => {
+  const html = read('extension/popup.html');
+  for (const name of ['歌詞の見た目', '歌詞のスクロール', '画面・背景・動き', '歌詞の入手先', 'データ・更新', '歌っている行だけくっきり', '歌っている行を置く高さ', '全画面：止まったらジャケットを真ん中へ']) assert.ok(html.includes(name), name);
+  // The old names still find their setting.
+  for (const old of ['現在行フォーカス', '追跡位置', '追跡に戻るまで', 'ジャケット背景', '一時停止のフェード', '画面の伸び縮み']) assert.match(html, new RegExp(`data-search="[^"]*${old}`), old);
+  assert.match(read('extension/settings-search.js'), /norm\(el\.dataset\.search\)\.includes\(q\)/);
+});

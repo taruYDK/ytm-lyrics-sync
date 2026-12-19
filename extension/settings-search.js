@@ -37,7 +37,8 @@
     let found = 0;
     for (const el of items()) {
       if (el.closest('[data-search-hidden]')) continue;
-      const match = norm(el.textContent).includes(q) || norm(el.querySelector('[aria-label]')?.getAttribute('aria-label')).includes(q);
+      // data-search: other words people may look for it by (the old name, synonyms).
+      const match = norm(el.textContent).includes(q) || norm(el.querySelector('[aria-label]')?.getAttribute('aria-label')).includes(q) || norm(el.dataset.search).includes(q);
       if (match) found++; else hide(el);
     }
     // Groups, sections and categories left with nothing to show are hidden too.
