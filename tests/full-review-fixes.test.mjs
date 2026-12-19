@@ -349,7 +349,7 @@ test('sharper cover: the same picture at 1200px for YouTube Music\'s sized addre
   assert.equal(c.coverPixelWidth('https://lh3.googleusercontent.com/abc=w544-h544-l90-rj'), 544);
   // Offered only once loaded, with a density that keeps the shown size; taken off at once for a new song.
   assert.match(file, /probe\.onload = \(\) => \{\n\s+if \(img\.getAttribute\("src"\) !== src/);
-  assert.match(file, /img\.setAttribute\("srcset", `\$\{large\} \$\{\(SHARP_COVER_PX \/ base\)\.toFixed\(4\)\}x`\);/);
+  assert.match(file, /img\.setAttribute\("srcset", `\$\{large\} \$\{\(SHARP_COVER_PX \/ base\)\.toFixed\(6\)\}x`\);/);
   assert.match(file, /\/\/ Another song: the last large cover goes first[^\n]*\n\s+unsharpenCover\(img\);/);
   assert.doesNotMatch(file, /img\.src = /);
   assert.match(read('src/content/main.js'), /tickPart\("ensureSharpCover", ensureSharpCover\)/);

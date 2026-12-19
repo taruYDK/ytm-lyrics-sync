@@ -42,7 +42,8 @@
     const probe = new Image();
     probe.onload = () => {
       if (img.getAttribute("src") !== src || img.dataset.ytmlsSharpFor !== src || !STATE.enabled || img.hasAttribute("srcset")) return;
-      img.setAttribute("srcset", `${large} ${(SHARP_COVER_PX / base).toFixed(4)}x`);
+      // Six decimals: with four, 1200 / 2.2059 made its size 543.99 (read as 543), one short of 544.
+      img.setAttribute("srcset", `${large} ${(SHARP_COVER_PX / base).toFixed(6)}x`);
       img.dataset.ytmlsSharp = "true";
     };
     probe.src = large;
