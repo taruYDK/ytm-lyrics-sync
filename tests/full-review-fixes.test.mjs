@@ -356,3 +356,13 @@ test('sharper cover: the same picture at 1200px for YouTube Music\'s sized addre
   // The fullscreen cover: the large one, back to the picture as it is if it does not load.
   assert.match(read('src/content/practice.js'), /cover\.onerror=large\?\(\)=>\{cover\.onerror=null;if\(cover\.dataset\.base===base\)cover\.src=base;\}:null;cover\.src=large\|\|base;/);
 });
+
+test('cover crossfade (without the Mac-style screen): the same cover at another size is not crossfaded again', () => {
+  const motion = read('extension/extra-motion.js');
+  assert.match(motion, /const previous=lastCover;lastCover=next;\n\s+if\(coverKey\(previous\)===coverKey\(next\)\)return;/);
+  const start = motion.indexOf('const coverKey'), end = motion.indexOf('\n', start);
+  const c = vm.createContext({});
+  vm.runInContext(motion.slice(start, end).replace('const coverKey', 'var coverKey'), c);
+  assert.equal(c.coverKey('https://lh3.googleusercontent.com/a=w544-h544-l90-rj'), c.coverKey('https://lh3.googleusercontent.com/a=w1200-h1200-l90-rj'));
+  assert.notEqual(c.coverKey('https://lh3.googleusercontent.com/a=w544-h544-l90-rj'), c.coverKey('https://lh3.googleusercontent.com/b=w544-h544-l90-rj'));
+});

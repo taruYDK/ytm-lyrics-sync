@@ -4,6 +4,9 @@
  const allowed=()=>!root.classList.contains('ytmls-extra-motion-disabled')&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  const initial=document.querySelector('ytmusic-player #song-image img');
  let lastCover=initial?.currentSrc||initial?.src||'';
+ // The same cover at another size is the same cover: the sharper one (content.js, cover-sharpen) comes
+ // in after the first, and crossfaded again over the same picture (a soft one on top for a moment).
+ const coverKey=url=>String(url||'').replace(/=(?:w\d+-h\d+|s\d+)(?:-[^/?#=]*)?$/,'');
  let coverOverlay = null;
  let coverTimer = 0;
  function finishCoverTransition() {
@@ -26,6 +29,7 @@
   const img=event.target;if(!img?.matches?.('ytmusic-player #song-image img'))return;
   const next=img.currentSrc||img.src||'';if(!next||next===lastCover)return;
   const previous=lastCover;lastCover=next;
+  if(coverKey(previous)===coverKey(next))return;
   // The Mac-style screen crossfades the cover itself (apple-shell.js, crossfadeImage): not twice.
   if(!previous||!allowed()||!playerPageOpen()||root.classList.contains('ytmls-am'))return;
   const r=img.getBoundingClientRect();if(!r.width||!r.height)return;
