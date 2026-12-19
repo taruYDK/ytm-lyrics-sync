@@ -153,7 +153,7 @@
 
     const recommendationNote = document.createElement("div");
     recommendationNote.className = "ytmls-recommendation-note";
-    recommendationNote.textContent = "使う歌詞を選びます。ピンを押すと、この曲ではその歌詞に固定されます。";
+    recommendationNote.textContent = "使う歌詞を選びます。ピンを押すと、この曲ではその歌詞に固定されます（自分で追加した歌詞があっても、あとから固定したほうを使います）。";
     lyricsToolsPaneEl.appendChild(recommendationNote);
     if (STATE.isCollectingCandidates) {
       const collecting = document.createElement("div");
@@ -264,7 +264,10 @@
         }
       });
 
-      row.append(button, pinButton);
+      // The song's own lyrics (ローカル歌詞) have no pin: they are used without one, and a pinned copy
+      // brought them back after they were deleted.
+      if (result._providerKey === "local") row.append(button);
+      else row.append(button, pinButton);
       lyricsToolsPaneEl.appendChild(row);
     }
 

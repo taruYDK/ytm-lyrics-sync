@@ -173,7 +173,7 @@ function renderProviderList() {
   const localRow = document.createElement("div");
   localRow.className = "provider-row";
   localRow.dataset.fixed = "true";
-  localRow.title = "自分で追加した歌詞（ローカル歌詞）は、いつもほかの入手先より先に使います";
+  localRow.title = "自分で追加した歌詞（ローカル歌詞）は、ほかの入手先より先に使います（歌詞候補でほかの歌詞を固定したときは、あとから選んだほう）";
 
   const localCheckbox = document.createElement("input");
   localCheckbox.type = "checkbox";
@@ -192,7 +192,7 @@ function renderProviderList() {
 
   const fixedBadge = document.createElement("span");
   fixedBadge.className = "provider-fixed-badge";
-  fixedBadge.textContent = "常に最優先";
+  fixedBadge.textContent = "最優先";
 
   localRow.append(localCheckbox, localRank, localName, fixedBadge);
   providerList.appendChild(localRow);

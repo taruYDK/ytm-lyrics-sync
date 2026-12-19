@@ -1897,7 +1897,7 @@ addEventListener('message', (event) => {
 
     const recommendationNote = document.createElement("div");
     recommendationNote.className = "ytmls-recommendation-note";
-    recommendationNote.textContent = "使う歌詞を選びます。ピンを押すと、この曲ではその歌詞に固定されます。";
+    recommendationNote.textContent = "使う歌詞を選びます。ピンを押すと、この曲ではその歌詞に固定されます（自分で追加した歌詞があっても、あとから固定したほうを使います）。";
     lyricsToolsPaneEl.appendChild(recommendationNote);
     if (STATE.isCollectingCandidates) {
       const collecting = document.createElement("div");
@@ -2008,7 +2008,10 @@ addEventListener('message', (event) => {
         }
       });
 
-      row.append(button, pinButton);
+      // The song's own lyrics (ローカル歌詞) have no pin: they are used without one, and a pinned copy
+      // brought them back after they were deleted.
+      if (result._providerKey === "local") row.append(button);
+      else row.append(button, pinButton);
       lyricsToolsPaneEl.appendChild(row);
     }
 
@@ -6315,12 +6318,15 @@ addEventListener('message', (event) => {
 
   function getPinnedLyricsEntry(videoId) {
     const entry = STATE.pinnedLyrics && STATE.pinnedLyrics[String(videoId || "")];
+    // A pinned copy of the song's own lyrics (ローカル歌詞, pinnable before) is not used: those are
+    // used anyway while they exist, and the copy brought them back after they were deleted.
+    if (entry?.result?._providerKey === "local") return null;
     return entry && entry.result && Array.isArray(entry.result.lines) && entry.result.lines.length ? entry : null;
   }
 
   async function savePinnedLyricsCandidate(videoId, candidate, info) {
     const id = String(videoId || "");
-    if (!id || !candidate || !candidate.result || !Array.isArray(candidate.result.lines)) {
+    if (!id || !candidate || !candidate.result || !Array.isArray(candidate.result.lines) || candidate.result._providerKey === "local") {
       return { ok: false, message: "この歌詞候補を固定できませんでした。" };
     }
     const candidateId = String(candidate.id || lyricCandidateIdentity(candidate.result));
@@ -7298,23 +7304,20 @@ addEventListener('message', (event) => {
 
     // ローカル歌詞と固定候補は、通常キャッシュやネット検索より常に優先する。
     // 歌詞データ一式を保存しているため、提供サイト側で後から取得できなくても再表示できる。
+    // 両方あるときは、あとから選んだほう（保存した時刻が新しいほう）を使う。ローカル歌詞が
+    // いつも先だったため、ほかの候補を固定しても、開き直すとローカル歌詞に戻っていた。
+    // どちらも候補の一覧には入れる（使わないほうも選び直せるように）。
     const savedLocalResult = localLyricsResult(info.videoId);
-    if (savedLocalResult) {
-      upsertLyricsCandidate(savedLocalResult);
-      if (applyLyricsResult(savedLocalResult, info, key, myGeneration)) {
-        STATE.manualSelectedCandidateId = savedLocalResult._candidateId;
-        STATE.isSearching = false;
-        return;
-      }
-    }
-
     const pinnedEntry = getPinnedLyricsEntry(info.videoId);
-    if (pinnedEntry) {
-      const pinnedResult = pinnedEntry.result;
-      pinnedResult._candidateId = pinnedEntry.candidateId || pinnedResult._candidateId || lyricCandidateIdentity(pinnedResult);
-      upsertLyricsCandidate(pinnedResult);
-      if (applyLyricsResult(pinnedResult, info, key, myGeneration)) {
-        STATE.manualSelectedCandidateId = pinnedResult._candidateId;
+    const pinnedResult = pinnedEntry ? pinnedEntry.result : null;
+    if (pinnedResult) pinnedResult._candidateId = pinnedEntry.candidateId || pinnedResult._candidateId || lyricCandidateIdentity(pinnedResult);
+    const pinnedFirst = Boolean(pinnedResult && (!savedLocalResult ||
+      Number(pinnedEntry.updatedAt || 0) > Number(getLocalLyricsEntry(info.videoId)?.updatedAt || 0)));
+    const savedResults = (pinnedFirst ? [pinnedResult, savedLocalResult] : [savedLocalResult, pinnedResult]).filter(Boolean);
+    for (const saved of savedResults) upsertLyricsCandidate(saved);
+    for (const saved of savedResults) {
+      if (applyLyricsResult(saved, info, key, myGeneration)) {
+        STATE.manualSelectedCandidateId = saved._candidateId;
         STATE.isSearching = false;
         return;
       }

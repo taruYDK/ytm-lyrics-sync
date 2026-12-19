@@ -301,3 +301,19 @@ test('Mac-style screen: switched off and on again in the same place, the cover i
   // The cover image itself is not swapped (its quality stays YouTube Music's own).
   assert.doesNotMatch(shell, /#song-image img[^\n]*\.src =/);
 });
+
+test('pinned lyrics: with the song\'s own lyrics too, the later choice is used; own lyrics have no pin and an old pinned copy of them is not used', () => {
+  const search = read('src/content/track-search.js');
+  assert.match(search, /Number\(pinnedEntry\.updatedAt \|\| 0\) > Number\(getLocalLyricsEntry\(info\.videoId\)\?\.updatedAt \|\| 0\)/);
+  assert.match(search, /const savedResults = \(pinnedFirst \? \[pinnedResult, savedLocalResult\] : \[savedLocalResult, pinnedResult\]\)\.filter\(Boolean\);/);
+  const storage = read('src/content/lyrics-storage.js');
+  assert.match(storage, /if \(entry\?\.result\?\._providerKey === "local"\) return null;/);
+  assert.match(storage, /candidate\.result\._providerKey === "local"\) \{\n      return \{ ok: false/);
+  assert.match(read('src/content/lyrics-panel.js'), /if \(result\._providerKey === "local"\) row\.append\(button\);\n      else row\.append\(button, pinButton\);/);
+  // getPinnedLyricsEntry run on its own: a pinned copy of own lyrics reads as none.
+  const start = storage.indexOf('function getPinnedLyricsEntry'), end = storage.indexOf('async function savePinnedLyricsCandidate');
+  const c = vm.createContext({STATE: {pinnedLyrics: {a: {result: {lines: [{text: 'x'}], _providerKey: 'local'}}, b: {result: {lines: [{text: 'y'}], _providerKey: 'lrclib'}}}}});
+  vm.runInContext(storage.slice(start, end), c);
+  assert.equal(c.getPinnedLyricsEntry('a'), null);
+  assert.ok(c.getPinnedLyricsEntry('b'));
+});
