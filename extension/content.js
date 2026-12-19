@@ -204,6 +204,7 @@ function ytmPart(selector) {
     outroNextSong: true, // 曲の終わりに次の曲を表示
     paneResizeMotion: true, // 画面の伸び縮み（歌詞の「…」メニューから開く画面）
     fullscreenProgressLine: true, // 全画面の進み具合の線（操作が消えている間、画面の下に細い線）
+    fullscreenIdleCenter: true, // 止まったらジャケットを真ん中へ（全画面で操作が消えたとき、ジャケットと曲名を上下の真ん中へ）
     lyricsWeight: "normal", // 文字の太さ（細め light・ふつう normal・太め heavy）
     lyricsSpacing: "normal", // 行の間隔（狭め narrow・ふつう normal・広め wide）
     prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
@@ -748,6 +749,7 @@ function perfProbeFramesText() {
           outroNextSong: true,
           paneResizeMotion: true,
           fullscreenProgressLine: true,
+          fullscreenIdleCenter: true,
           lyricsWeight: "normal",
           lyricsSpacing: "normal",
           focusFade: true,
@@ -772,6 +774,7 @@ function perfProbeFramesText() {
           STATE.outroNextSong = data.outroNextSong !== false;
           STATE.paneResizeMotion = data.paneResizeMotion !== false;
           STATE.fullscreenProgressLine = data.fullscreenProgressLine !== false;
+          STATE.fullscreenIdleCenter = data.fullscreenIdleCenter !== false;
           STATE.lyricsWeight = data.lyricsWeight;
           STATE.lyricsSpacing = data.lyricsSpacing;
           applyLyricsTypeSettings();
@@ -878,6 +881,7 @@ function perfProbeFramesText() {
 
         if (changes.paneResizeMotion) STATE.paneResizeMotion = changes.paneResizeMotion.newValue !== false;
         if (changes.fullscreenProgressLine) STATE.fullscreenProgressLine = changes.fullscreenProgressLine.newValue !== false;
+        if (changes.fullscreenIdleCenter) STATE.fullscreenIdleCenter = changes.fullscreenIdleCenter.newValue !== false;
         if (changes.lyricsWeight || changes.lyricsSpacing) {
           if (changes.lyricsWeight) STATE.lyricsWeight = changes.lyricsWeight.newValue;
           if (changes.lyricsSpacing) STATE.lyricsSpacing = changes.lyricsSpacing.newValue;
@@ -9294,7 +9298,7 @@ function closePracticeFullscreen(animate = true) {
  clearTimeout(box.closeTimer);
  box.resizeObserver?.disconnect();
  cancelAnimationFrame(box.nowFrame||0); clearTimeout(box.nowTimer||0);
- clearTimeout(box.idleTimer||0); box.idleTimer=0; clearTimeout(box.hintTimer||0); delete box.dataset.hint; cancelAnimationFrame(box.scrollFrame||0); box.scrollFrame=0;
+ clearTimeout(box.idleTimer||0); box.idleTimer=0; box.nowCenterObserver?.disconnect(); box.nowCenterObserver=null; clearTimeout(box.hintTimer||0); delete box.dataset.hint; cancelAnimationFrame(box.scrollFrame||0); box.scrollFrame=0;
  const finish = () => {
   practiceFullscreen = null;
   const exiting = document.fullscreenElement === box ? document.exitFullscreen() : Promise.resolve();
@@ -9881,6 +9885,17 @@ function buildFullscreenNowPlaying(box) {
   }, 3000);
  };
  for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) box.addEventListener(type, wake, {passive: true});
+ // With the controls faded (ytmls-full-idle), the artwork and title glide down by half of what
+ // faded under them, so what is left sits in the middle of the screen (apple-shell.css). The
+ // distance is measured only when the left side changes size (not on every idle).
+ // Off with the setting 止まったらジャケットを真ん中へ (sync fullscreenIdleCenter).
+ if (typeof ResizeObserver === 'function') {
+  box.nowCenterObserver = new ResizeObserver(() => {
+   const shift = `${Math.max(0, Math.round((now.getBoundingClientRect().bottom - head.getBoundingClientRect().bottom) / 2))}px`;
+   if (now.style.getPropertyValue('--ytmls-idle-shift') !== shift) now.style.setProperty('--ytmls-idle-shift', shift);
+  });
+  box.nowCenterObserver.observe(now);
+ }
  wake();
  updateFullscreenNowPlaying(box);
  const loop = () => {
@@ -9951,6 +9966,8 @@ function updateFullscreenNowPlaying(box, now = false) {
  }
  const timelineOn = STATE.fullscreenProgressLine === false ? 'off' : 'on';
  if (box.dataset.timeline !== timelineOn) box.dataset.timeline = timelineOn;
+ const idleCenter = STATE.fullscreenIdleCenter === false ? 'off' : 'on';
+ if (box.dataset.idleCenter !== idleCenter) box.dataset.idleCenter = idleCenter;
  const elapsed = known ? fullscreenNowTime(time) : '0:00';
  const remaining = known ? `-${fullscreenNowTime(duration - time)}` : '';
  const elapsedEl = progress.querySelector('.ytmls-full-elapsed'), remainingEl = progress.querySelector('.ytmls-full-remaining');

@@ -231,7 +231,7 @@ function closePracticeFullscreen(animate = true) {
  clearTimeout(box.closeTimer);
  box.resizeObserver?.disconnect();
  cancelAnimationFrame(box.nowFrame||0); clearTimeout(box.nowTimer||0);
- clearTimeout(box.idleTimer||0); box.idleTimer=0; clearTimeout(box.hintTimer||0); delete box.dataset.hint; cancelAnimationFrame(box.scrollFrame||0); box.scrollFrame=0;
+ clearTimeout(box.idleTimer||0); box.idleTimer=0; box.nowCenterObserver?.disconnect(); box.nowCenterObserver=null; clearTimeout(box.hintTimer||0); delete box.dataset.hint; cancelAnimationFrame(box.scrollFrame||0); box.scrollFrame=0;
  const finish = () => {
   practiceFullscreen = null;
   const exiting = document.fullscreenElement === box ? document.exitFullscreen() : Promise.resolve();

@@ -7,6 +7,7 @@ const prefetchNextLyricsToggle = document.getElementById("prefetchNextLyricsTogg
 const outroNextSongToggle = document.getElementById("outroNextSongToggle");
 const paneResizeMotionToggle = document.getElementById("paneResizeMotionToggle");
 const fullscreenProgressLineToggle = document.getElementById("fullscreenProgressLineToggle");
+const fullscreenIdleCenterToggle = document.getElementById("fullscreenIdleCenterToggle");
 const trackingPosition = document.getElementById("trackingPosition");
 const manualScrollReturnMs = document.getElementById("manualScrollReturnMs");
 const pauseFadeMs = document.getElementById("pauseFadeMs");
@@ -269,6 +270,7 @@ chrome.storage.sync.get(
     outroNextSong: true,
     paneResizeMotion: true,
     fullscreenProgressLine: true,
+    fullscreenIdleCenter: true,
     providerOrder: DEFAULT_PROVIDER_ORDER,
     providerEnabled: currentProviderEnabled,
     uiVersion: 9,
@@ -292,6 +294,7 @@ chrome.storage.sync.get(
     if (outroNextSongToggle) outroNextSongToggle.checked = data.outroNextSong !== false;
     if (paneResizeMotionToggle) paneResizeMotionToggle.checked = data.paneResizeMotion !== false;
     if (fullscreenProgressLineToggle) fullscreenProgressLineToggle.checked = data.fullscreenProgressLine !== false;
+    if (fullscreenIdleCenterToggle) fullscreenIdleCenterToggle.checked = data.fullscreenIdleCenter !== false;
 
     selectRestoredValue(fontSizeSelect, data.fontSize, 32, 10, 100, value => `${value}px`);
 
@@ -326,6 +329,7 @@ prefetchNextLyricsToggle.addEventListener("change", () => saveSyncSetting(prefet
 outroNextSongToggle?.addEventListener("change", () => saveSyncSetting(outroNextSongToggle, { outroNextSong: outroNextSongToggle.checked }, { outroNextSong: true }));
 paneResizeMotionToggle?.addEventListener("change", () => saveSyncSetting(paneResizeMotionToggle, { paneResizeMotion: paneResizeMotionToggle.checked }, { paneResizeMotion: true }));
 fullscreenProgressLineToggle?.addEventListener("change", () => saveSyncSetting(fullscreenProgressLineToggle, { fullscreenProgressLine: fullscreenProgressLineToggle.checked }, { fullscreenProgressLine: true }));
+fullscreenIdleCenterToggle?.addEventListener("change", () => saveSyncSetting(fullscreenIdleCenterToggle, { fullscreenIdleCenter: fullscreenIdleCenterToggle.checked }, { fullscreenIdleCenter: true }));
 pauseFadeMs?.addEventListener("change", () => saveSyncSetting(pauseFadeMs, { pauseFadeMs: Number(pauseFadeMs.value) }, { pauseFadeMs: 300 }));
 lyricsWeight?.addEventListener("change", () => saveSyncSetting(lyricsWeight, { lyricsWeight: lyricsWeight.value }, { lyricsWeight: "normal" }));
 lyricsSpacing?.addEventListener("change", () => saveSyncSetting(lyricsSpacing, { lyricsSpacing: lyricsSpacing.value }, { lyricsSpacing: "normal" }));

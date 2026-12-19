@@ -152,6 +152,17 @@ function buildFullscreenNowPlaying(box) {
   }, 3000);
  };
  for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) box.addEventListener(type, wake, {passive: true});
+ // With the controls faded (ytmls-full-idle), the artwork and title glide down by half of what
+ // faded under them, so what is left sits in the middle of the screen (apple-shell.css). The
+ // distance is measured only when the left side changes size (not on every idle).
+ // Off with the setting 止まったらジャケットを真ん中へ (sync fullscreenIdleCenter).
+ if (typeof ResizeObserver === 'function') {
+  box.nowCenterObserver = new ResizeObserver(() => {
+   const shift = `${Math.max(0, Math.round((now.getBoundingClientRect().bottom - head.getBoundingClientRect().bottom) / 2))}px`;
+   if (now.style.getPropertyValue('--ytmls-idle-shift') !== shift) now.style.setProperty('--ytmls-idle-shift', shift);
+  });
+  box.nowCenterObserver.observe(now);
+ }
  wake();
  updateFullscreenNowPlaying(box);
  const loop = () => {
@@ -222,6 +233,8 @@ function updateFullscreenNowPlaying(box, now = false) {
  }
  const timelineOn = STATE.fullscreenProgressLine === false ? 'off' : 'on';
  if (box.dataset.timeline !== timelineOn) box.dataset.timeline = timelineOn;
+ const idleCenter = STATE.fullscreenIdleCenter === false ? 'off' : 'on';
+ if (box.dataset.idleCenter !== idleCenter) box.dataset.idleCenter = idleCenter;
  const elapsed = known ? fullscreenNowTime(time) : '0:00';
  const remaining = known ? `-${fullscreenNowTime(duration - time)}` : '';
  const elapsedEl = progress.querySelector('.ytmls-full-elapsed'), remainingEl = progress.querySelector('.ytmls-full-remaining');

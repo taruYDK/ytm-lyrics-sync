@@ -1694,3 +1694,19 @@ html.ytmls-extra-motion-disabled .ytmls-am-repeat.is-one-new svg path:nth-of-typ
 #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics="true"] .ytmls-full-empty { padding-top: 0; }
 #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics="true"] .ytmls-full-empty-main { font-size: 14px; font-weight: 600; opacity: .5; }
 #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics="true"] .ytmls-full-empty-sub { display: none; }
+
+/* Fullscreen, controls faded (ytmls-full-idle): the artwork and title glide down by half of what faded
+   under them (fullscreen-now.js --ytmls-idle-shift), so what is left sits in the middle of the screen;
+   back up at once when the controls return. Not with the setting off (data-idle-center), for a song
+   without lyrics (one column already in the middle), in the compact layout, or with motion off (no glide). */
+#ytmls-fullscreen.ytmls-full-mac .ytmls-full-now > .ytmls-full-head { transition: transform .35s cubic-bezier(.2, .8, .3, 1); }
+#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not([data-idle-center="off"]):not([data-no-lyrics="true"]) .ytmls-full-now > .ytmls-full-head {
+  transform: translateY(var(--ytmls-idle-shift, 0px)); transition: transform .9s cubic-bezier(.4, 0, .2, 1);
+}
+@media (max-width: 860px), (max-height: 520px) {
+  #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle .ytmls-full-now > .ytmls-full-head { transform: none; }
+}
+html.ytmls-extra-motion-disabled #ytmls-fullscreen.ytmls-full-mac .ytmls-full-now > .ytmls-full-head { transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  #ytmls-fullscreen.ytmls-full-mac .ytmls-full-now > .ytmls-full-head { transition: none !important; }
+}

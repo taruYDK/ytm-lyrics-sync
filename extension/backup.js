@@ -24,6 +24,7 @@ const SYNC_KEYS = [
   "outroNextSong",
   "paneResizeMotion",
   "fullscreenProgressLine",
+  "fullscreenIdleCenter",
   "providerOrder",
   "providerEnabled",
   "uiVersion",

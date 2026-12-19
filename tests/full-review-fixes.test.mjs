@@ -67,7 +67,7 @@ test('full screen: closing stops the idle timer and the scroll frame', () => {
   assert.match(now, /box\.idleTimer = setTimeout\(\(\) => \{\n   if \(box\.inert \|\| !box\.isConnected\) return;/);
   assert.doesNotMatch(now, /practiceFullscreen !== box \|\| seeking/);
   const practice = read('src/content/practice.js');
-  assert.match(practice, /clearTimeout\(box\.idleTimer\|\|0\); box\.idleTimer=0; clearTimeout\(box\.hintTimer\|\|0\); delete box\.dataset\.hint; cancelAnimationFrame\(box\.scrollFrame\|\|0\); box\.scrollFrame=0;/);
+  assert.match(practice, /clearTimeout\(box\.idleTimer\|\|0\); box\.idleTimer=0; box\.nowCenterObserver\?\.disconnect\(\); box\.nowCenterObserver=null; clearTimeout\(box\.hintTimer\|\|0\); delete box\.dataset\.hint; cancelAnimationFrame\(box\.scrollFrame\|\|0\); box\.scrollFrame=0;/);
   // The romaji cache already has a limit like the other caches.
   assert.match(practice, /practiceRomajiCache\.size>300\)practiceRomajiCache\.delete/);
 });
@@ -260,4 +260,15 @@ test('pane followers: opened and closed quickly, the slide before is stopped (it
   const before = body.indexOf('before = mark.getBoundingClientRect().top;'), cancel = body.indexOf('paneFollowerSlides.get(el)?.cancel();'), now = body.indexOf('const now = mark.getBoundingClientRect().top;');
   assert.ok(before > 0 && before < cancel && cancel < now);
   assert.match(body, /pane\.style\.setProperty\('display', was, priority\)/);
+});
+
+test('full screen: with the controls faded, the artwork and title glide down to the middle (setting 止まったらジャケットを真ん中へ)', () => {
+  const now = read('src/content/fullscreen-now.js');
+  // Half of what faded under the artwork and title, measured only when the left side changes size.
+  assert.match(now, /box\.nowCenterObserver = new ResizeObserver\(\(\) => \{/);
+  assert.match(now, /\(now\.getBoundingClientRect\(\)\.bottom - head\.getBoundingClientRect\(\)\.bottom\) \/ 2/);
+  assert.match(now, /const idleCenter = STATE\.fullscreenIdleCenter === false \? 'off' : 'on';/);
+  const css = read('extension/apple-shell.css');
+  assert.match(css, /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\):not\(\[data-no-lyrics="true"\]\) \.ytmls-full-now > \.ytmls-full-head \{\n  transform: translateY\(var\(--ytmls-idle-shift, 0px\)\)/);
+  for (const file of ['src/content/state.js', 'src/content/settings.js', 'extension/popup.js', 'extension/popup.html', 'extension/backup.js', 'extension/backup-validation.js']) assert.match(read(file), /fullscreenIdleCenter/, file);
 });
