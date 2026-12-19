@@ -33,7 +33,7 @@ test('offset renderer: focused range survives storage-driven refresh',()=>{
 });
 test('lyrics: Enter seeks, Space toggles playback without repeats or modifiers',()=>{
  let toggles=0;
- const nodes=[];function element(){return {dataset:{},handlers:{},classList:{add(){}},setAttribute(key,value){this[key]=value;},addEventListener(key,fn){this.handlers[key]=fn;},click(){this.activations=(this.activations||0)+1;}};}
+ const nodes=[];function element(){return {dataset:{},handlers:{},children:[],appendChild(node){this.children.push(node);},classList:{add(){}},setAttribute(key,value){this[key]=value;},addEventListener(key,fn){this.handlers[key]=fn;},click(){this.activations=(this.activations||0)+1;}};}
  const c=vm.createContext({STATE:{lines:[{time:1,text:'line',words:[]}],lastDisplayedTrackKey:'key',displayedVideoId:'song'},
  getVideoId:()=> 'song',
  refreshLyricsReadings(){},listEl:{appendChild:node=>nodes.push(node)},document:{createElement:element,documentElement:{classList:{contains:()=>false}}},getVideoElement:()=>null});

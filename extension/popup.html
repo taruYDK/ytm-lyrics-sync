@@ -70,46 +70,62 @@
     <div class="sidebar-search"><input type="search" id="settingsSearch" placeholder="検索" aria-label="設定を検索" autocomplete="off" spellcheck="false"></div>
     <div class="app-card"><img src="icons/icon-48.png" alt="" width="32" height="32"><div class="app-card-text"><strong>歌詞シンクロ</strong><span class="version" id="extensionVersion"></span><a class="update-pill" id="updatePill" target="_blank" rel="noopener" hidden></a></div></div>
     <nav class="settings-nav" aria-label="設定カテゴリ">
-      <a href="#settings-appearance"><span class="nav-icon" data-icon="lyrics" aria-hidden="true"></span>歌詞表示</a>
-      <a href="#settings-tracking"><span class="nav-icon" data-icon="tracking" aria-hidden="true"></span>自動追跡</a>
-      <a href="#settings-theme"><span class="nav-icon" data-icon="theme" aria-hidden="true"></span>見た目と動き</a>
-      <a href="#settings-acquisition"><span class="nav-icon" data-icon="source" aria-hidden="true"></span>歌詞取得</a>
-      <a href="#settings-data"><span class="nav-icon" data-icon="data" aria-hidden="true"></span>データ管理</a>
+      <a href="#settings-appearance"><span class="nav-icon" data-icon="lyrics" aria-hidden="true"></span>歌詞の見た目</a>
+      <a href="#settings-tracking"><span class="nav-icon" data-icon="tracking" aria-hidden="true"></span>歌詞のスクロール</a>
+      <a href="#settings-theme"><span class="nav-icon" data-icon="theme" aria-hidden="true"></span>画面・背景・動き</a>
+      <a href="#settings-acquisition"><span class="nav-icon" data-icon="source" aria-hidden="true"></span>歌詞の入手先</a>
+      <a href="#settings-data"><span class="nav-icon" data-icon="data" aria-hidden="true"></span>データ・更新</a>
     </nav>
     <p class="sidebar-note">変更は自動で保存されます。</p>
   </aside>
   <main class="settings-content" aria-label="設定の内容">
-    <div class="content-toolbar"><h1 id="contentTitle">歌詞表示</h1><div class="master-control"><span>全体のON／OFF</span><label class="switch" title="歌詞・背景テーマをまとめてON/OFF"><input type="checkbox" id="enabledToggle" aria-label="歌詞と背景テーマをまとめて有効にする"><span class="slider"></span></label>
+    <div class="content-toolbar"><h1 id="contentTitle">歌詞の見た目</h1><div class="master-control"><span>拡張機能のON／OFF</span><label class="switch" title="歌詞・背景など、この拡張機能のすべてをまとめてON／OFF"><input type="checkbox" id="enabledToggle" aria-label="歌詞と背景テーマをまとめて有効にする"><span class="slider"></span></label>
 </div></div>
     <p class="search-empty" id="searchEmpty" hidden>見つかりませんでした</p>
     <div id="settings-appearance">
-      <section class="section" id="settings-display" aria-label="歌詞表示">
-        <h2 class="section-title">歌詞表示</h2>
-        <p class="section-description">文字サイズと、再生中の行の見え方を調整します。</p>
+      <section class="section" id="settings-display" aria-label="歌詞の文字">
+        <h2 class="section-title">歌詞の文字</h2>
+        <p class="section-description">歌詞の文字の大きさ・太さ・行の間隔と、歌っている行の目立たせ方です。</p>
     <div class="settings-group">
-    <div class="setting-row">
-      <div class="label-block"><div class="label">文字サイズ</div>
-<div class="hint">歌詞本文の大きさ</div></div>
-      <select id="fontSizeSelect" aria-label="文字サイズ"><option value="26">26px 小さめ</option><option value="28">28px</option><option value="32">32px 標準</option><option value="36">36px</option><option value="40">40px 大きめ</option></select>
+    <div class="setting-row" data-search="フォント 大きさ 字の大きさ">
+      <div class="label-block"><div class="label">歌詞の文字の大きさ</div>
+<div class="hint">再生画面の歌詞の大きさ。全画面では、画面左上の A−／A+ で変えます</div></div>
+      <select id="fontSizeSelect" aria-label="歌詞の文字の大きさ"><option value="26">26px 小さめ</option><option value="28">28px</option><option value="32">32px 標準</option><option value="36">36px</option><option value="40">40px 大きめ</option></select>
     </div>
-    <div class="setting-row">
-      <div class="label-block"><label class="label" for="fontSizePerSongToggle">文字サイズを曲ごとに覚える</label><div class="hint">オンにすると、歌詞の「…」メニューの小・中・大がその曲だけに保存されます</div></div>
-      <label class="switch small"><input type="checkbox" id="fontSizePerSongToggle" aria-label="文字サイズを曲ごとに覚える" /><span class="slider"></span></label>
+    <div class="setting-row" data-search="フォント 大きさ 曲別">
+      <div class="label-block"><label class="label" for="fontSizePerSongToggle">文字の大きさを曲ごとに覚える</label><div class="hint">オンにすると、歌詞の「…」メニューで選んだ小・中・大を、その曲だけに覚えます</div></div>
+      <label class="switch small"><input type="checkbox" id="fontSizePerSongToggle" aria-label="文字の大きさを曲ごとに覚える" /><span class="slider"></span></label>
     </div>
-    <div class="setting-row">
-      <div class="label-block"><label class="label" for="focusFadeToggle">現在行フォーカス</label><div class="hint">現在行を目立たせ、離れた行を薄く表示</div></div>
-      <label class="switch small"><input type="checkbox" id="focusFadeToggle" aria-label="現在行フォーカス" /><span class="slider"></span></label>
+    <div class="setting-row" data-search="フォント 太字 細字 ウェイト">
+      <div class="label-block"><label class="label" for="lyricsWeight">歌詞の文字の太さ</label><div class="hint">再生画面の歌詞と全画面の歌詞の両方に効きます</div></div>
+      <select id="lyricsWeight" data-segmented><option value="light">細め</option><option value="normal" selected>ふつう</option><option value="heavy">太め</option></select>
+    </div>
+    <div class="setting-row" data-search="行間 すきま 詰める 広げる">
+      <div class="label-block"><label class="label" for="lyricsSpacing">歌詞の行の間隔</label><div class="hint">行と行のあいだの広さ。再生画面の歌詞と全画面の歌詞の両方に効きます</div></div>
+      <select id="lyricsSpacing" data-segmented><option value="narrow">狭め</option><option value="normal" selected>ふつう</option><option value="wide">広め</option></select>
+    </div>
+    <div class="setting-row" data-search="現在行フォーカス ぼかし ぼかす 薄く">
+      <div class="label-block"><label class="label" for="focusFadeToggle">歌っている行だけくっきり</label><div class="hint">歌っている行をはっきり見せ、離れた行ほど薄くぼかします</div></div>
+      <label class="switch small"><input type="checkbox" id="focusFadeToggle" aria-label="歌っている行だけくっきり" /><span class="slider"></span></label>
+    </div>
+    <div class="setting-row" data-search="光 グロー 単語">
+      <div class="label-block"><label class="label" for="wordGlowToggle">歌っている単語を光らせる</label><div class="hint">単語ごとに同期する歌詞で、今の単語をふわっと光らせます</div></div>
+      <label class="switch small"><input type="checkbox" id="wordGlowToggle" aria-label="歌っている単語を光らせる" /><span class="slider"></span></label>
+    </div>
+    <div class="setting-row" data-search="YouTube Music 塗る 塗り 進む 動く 行同期">
+      <div class="label-block"><label class="label" for="lineFillToggle">行ごとの歌詞を左から塗る</label><div class="hint">YouTube Music の歌詞など、行ごとにしか時間がない歌詞で、歌っている行を左から少しずつ白く塗ります。オフにすると、前のように行全体が光るだけになります</div></div>
+      <label class="switch small"><input type="checkbox" id="lineFillToggle" aria-label="行ごとの歌詞を左から塗る" /><span class="slider"></span></label>
     </div>
     </div>
-    <details class="help-details"><summary>共通設定と曲別設定について</summary><p class="info">ここでは共通設定を変更します。曲ごとの文字サイズ・読み・訳・ローマ字は、歌詞の上の「…」メニューの「表示」で、この曲だけ切り替えられます。</p></details>
+    <details class="help-details"><summary>すべての曲の設定と、1曲だけの設定について</summary><p class="info">ここで変えると、すべての曲に効きます。曲ごとの文字サイズ・読み・訳・ローマ字は、歌詞の上の「…」メニューの「表示」で、この曲だけ切り替えられます。</p></details>
       </section>
-<section class="section" id="settings-reading" aria-label="読み仮名">
-    <h2 class="section-title">読み仮名</h2><p class="section-description">日本語・英語の読みの表示を設定します。ここでOFFにすると、曲別設定より優先して非表示になります。</p>
+<section class="section" id="settings-reading" aria-label="ふりがな・読み">
+    <h2 class="section-title">ふりがな・読み</h2><p class="section-description">歌詞の上に小さく出す読みです。ここでオフにすると、1曲だけの設定でオンにしていても出ません。</p>
     <div class="settings-group">
-    <div class="setting-row"><div class="label-block"><label class="label" for="readingJapaneseToggle">漢字のふりがな</label><div class="hint">漢字の上にひらがなを表示</div></div>
+    <div class="setting-row" data-search="ルビ 読み仮名 よみがな"><div class="label-block"><label class="label" for="readingJapaneseToggle">漢字のふりがな</label><div class="hint">漢字の上にひらがなを表示</div></div>
 <label class="switch small"><input type="checkbox" id="readingJapaneseToggle" aria-label="漢字のふりがな" /><span class="slider"></span></label>
 </div>
-    <div class="setting-row"><div class="label-block"><label class="label" for="readingEnglishToggle">英語のカタカナ読み</label><div class="hint">英単語の上に発音の目安を表示</div></div>
+    <div class="setting-row" data-search="ルビ 読み仮名 発音 英語"><div class="label-block"><label class="label" for="readingEnglishToggle">英語のカタカナ読み</label><div class="hint">英単語の上に発音の目安を表示</div></div>
 <label class="switch small"><input type="checkbox" id="readingEnglishToggle" aria-label="英語のカタカナ読み" /><span class="slider"></span></label>
 </div>
     </div>
@@ -119,7 +135,7 @@
 <section class="section" id="settings-translation" aria-label="和訳">
     <h2 class="section-title">和訳</h2><p class="section-description">外国語の歌詞の下に、日本語訳を小さく表示します。ブラウザーに内蔵の翻訳を使うので、歌詞は外に送られません。</p>
     <div class="settings-group">
-    <div class="setting-row"><div class="label-block"><label class="label" for="showTranslationToggle">外国語の歌詞に和訳を表示</label><div class="hint">すべての曲で表示。曲ごとには歌詞の「…」メニューの「和訳」で変えられます</div></div>
+    <div class="setting-row" data-search="翻訳 日本語訳 英語 韓国語"><div class="label-block"><label class="label" for="showTranslationToggle">外国語の歌詞に和訳を表示</label><div class="hint">すべての曲で表示。曲ごとには歌詞の「…」メニューの「和訳」で変えられます</div></div>
 <label class="switch small"><input type="checkbox" id="showTranslationToggle" aria-label="外国語の歌詞に和訳を表示" /><span class="slider"></span></label>
 </div>
     </div>
@@ -127,87 +143,87 @@
     <p id="translationSettingsStatus" class="hint" role="status"></p>
   </section>
     </div>
-<section class="section" id="settings-tracking" aria-label="自動追跡">
-    <h2 class="section-title">自動追跡</h2><p class="section-description">歌詞の追従位置やスクロールの動きを調整します。</p>
+<section class="section" id="settings-tracking" aria-label="歌詞のスクロール">
+    <h2 class="section-title">歌詞のスクロール</h2><p class="section-description">歌に合わせて歌詞が自動で流れるときの動きです。</p>
     <div class="settings-group">
-    <div class="setting-row">
-      <div class="label-block"><label class="label" for="wordGlowToggle">歌っている単語を光らせる</label><div class="hint">単語ごとに同期する歌詞で、今の単語をふわっと光らせます</div></div>
-      <label class="switch small"><input type="checkbox" id="wordGlowToggle" aria-label="歌っている単語を光らせる" /><span class="slider"></span></label>
-    </div>
-    <div class="setting-row range-row">
-      <div class="label-block"><label class="label" for="trackingPosition">追跡位置</label><div class="hint">画面のどの高さに歌詞を合わせるか（標準30%）</div><output id="trackingPositionValue" for="trackingPosition">上から30%</output></div>
+    <div class="setting-row range-row" data-search="追跡位置 高さ 位置 上 下">
+      <div class="label-block"><label class="label" for="trackingPosition">歌っている行を置く高さ</label><div class="hint">歌詞が流れるとき、歌っている行を画面の上から何%の高さに置くか（標準30%）</div><output id="trackingPositionValue" for="trackingPosition">上から30%</output></div>
       <input id="trackingPosition" type="range" min="25" max="65" step="1" value="30" style="width:132px; accent-color:var(--accent)" />
     </div>
-    <div class="setting-row">
-      <div class="label-block"><label class="label" for="manualScrollReturnMs">追跡に戻るまで</label><div class="hint">手動スクロール後の待ち時間</div></div>
+    <div class="setting-row" data-search="追跡に戻るまで 手動 待ち時間 戻る">
+      <div class="label-block"><label class="label" for="manualScrollReturnMs">スクロールした後、自動に戻るまで</label><div class="hint">歌詞を自分で動かしたあと、歌っている行へ自動で戻るまでの時間</div></div>
       <select id="manualScrollReturnMs"><option value="1000">1秒</option><option value="2000">2秒</option><option value="3500" selected>3.5秒（標準）</option><option value="5000">5秒</option><option value="10000">10秒</option></select>
     </div>
-    <div class="setting-row">
-      <div class="label-block"><label class="label" for="autoLyricsOnIdleToggle">無操作時に歌詞を自動表示</label><div class="hint">「次のコンテンツ」で2秒間（Mac 風の画面では2.5秒間）操作しないと歌詞へ移動</div></div>
-      <label class="switch small"><input type="checkbox" id="autoLyricsOnIdleToggle" aria-label="無操作時に歌詞を自動表示" /><span class="slider"></span></label>
+    <div class="setting-row" data-search="無操作 自動表示 タブ 次のコンテンツ">
+      <div class="label-block"><label class="label" for="autoLyricsOnIdleToggle">しばらく触らないと歌詞のタブへ戻る</label><div class="hint">再生画面で「次のコンテンツ」などを見たまま2秒（Mac 版ミュージック風の画面では2.5秒）操作しないと、歌詞のタブに戻ります</div></div>
+      <label class="switch small"><input type="checkbox" id="autoLyricsOnIdleToggle" aria-label="しばらく触らないと歌詞のタブへ戻る" /><span class="slider"></span></label>
     </div>
     </div>
     <p id="trackingSettingsStatus" class="hint" role="status"></p>
 </section>
-<section class="section" id="settings-theme" aria-label="見た目と動き">
-    <h2 class="section-title">見た目と動き</h2><p class="section-description">画面の見た目と背景、動きを設定します。</p>
+<section class="section" id="settings-theme" aria-label="画面・背景・動き">
+    <h2 class="section-title">画面と背景</h2><p class="section-description">YouTube Music の画面の形と、背景の色・画像です。</p>
     <div class="settings-group">
-    <div class="setting-row" id="musicGlassQuickRow"><div class="label-block"><label class="label" for="musicGlassQuickToggle">背景・テーマ</label><div class="hint">ジャケットの色に合わせて、画面全体の背景を変えます</div></div><div class="glass-toggle-control"><label class="switch glass-switch"><input type="checkbox" id="musicGlassQuickToggle" aria-label="Music Glassの背景・テーマを有効にする" disabled><span class="slider"></span></label>
+    <div class="setting-row" id="musicGlassQuickRow" data-search="背景・テーマ Music Glass テーマ 色"><div class="label-block"><label class="label" for="musicGlassQuickToggle">画面の色をジャケットに合わせる</label><div class="hint">曲のジャケットの色に合わせて、画面全体の背景の色を変えます</div></div><div class="glass-toggle-control"><label class="switch glass-switch"><input type="checkbox" id="musicGlassQuickToggle" aria-label="Music Glassの背景・テーマを有効にする" disabled><span class="slider"></span></label>
 </div></div>
-    <div class="setting-row"><div class="label-block"><label class="label" for="appleShellToggle">Mac 版ミュージック風の画面</label><div class="hint">YouTube Music の上のバー・左のメニュー・再生バーを、Mac のミュージックのようなサイドバーと上部の再生コントロールに置き換えます</div></div><label class="switch glass-switch"><input type="checkbox" id="appleShellToggle" aria-label="Mac 版ミュージック風の画面" disabled><span class="slider"></span></label></div>
-    <div class="setting-row is-stacked"><div class="label-block"><label class="label" for="jacketBackground">ジャケット背景</label><div class="hint">曲のジャケットをぼかして画面の奥に敷きます。「止まった」は少し軽くなります</div></div><select id="jacketBackground" data-segmented disabled><option value="move">動く（標準）</option><option value="still">止まった</option><option value="off">使わない</option></select></div>
-    <div class="setting-row"><div class="label-block"><label class="label" for="appleSideAutohideToggle">サイドバーを自動で隠す</label><div class="hint">オンだと、サイドバーはふだん隠れていて、マウスを窓の左端に寄せると出ます。オフだと、いつも表示します</div></div><label class="switch glass-switch"><input type="checkbox" id="appleSideAutohideToggle" aria-label="サイドバーを自動で隠す" disabled><span class="slider"></span></label></div>
-    <div class="setting-row"><div class="label-block"><label class="label" for="appleAlbumButtonsToggle">アルバムの「再生」「シャッフル」ボタン</label><div class="hint">アルバム・プレイリストの上に、Mac と同じ赤い横長のボタンを出します。オフにすると YouTube Music の丸い再生ボタンに戻ります</div></div><label class="switch glass-switch"><input type="checkbox" id="appleAlbumButtonsToggle" aria-label="アルバムの再生・シャッフルボタン" disabled><span class="slider"></span></label></div>
-    <div class="setting-row"><div class="label-block"><label class="label" for="ytmCommentsToggle">コメント欄を表示</label><div class="hint">再生中の画面にある YouTube Music のコメント欄を出します。オフにすると消えて、歌詞の周りがすっきりします</div></div><label class="switch glass-switch"><input type="checkbox" id="ytmCommentsToggle" aria-label="コメント欄を表示" disabled><span class="slider"></span></label></div>
-    <div class="setting-row"><div class="label-block"><label class="label" for="musicGlassScrollbarToggle">再生画面のスクロールバーを隠す</label><div class="hint">歌詞や次に再生の横に出るスクロールバーを消します</div></div><label class="switch glass-switch"><input id="musicGlassScrollbarToggle" type="checkbox" disabled><span class="slider"></span></label></div>
+    <div class="setting-row" data-search="Apple Music アップル Mac 見た目 デザイン"><div class="label-block"><label class="label" for="appleShellToggle">Mac 版ミュージック風の画面</label><div class="hint">YouTube Music の上のバー・左のメニュー・再生バーを、Mac のミュージックのようなサイドバーと上部の再生コントロールに置き換えます</div></div><label class="switch glass-switch"><input type="checkbox" id="appleShellToggle" aria-label="Mac 版ミュージック風の画面" disabled><span class="slider"></span></label></div>
+    <div class="setting-row is-stacked" data-search="ジャケット背景 アートワーク 画像 ぼかし"><div class="label-block"><label class="label" for="jacketBackground">ぼかしたジャケットを背景に敷く</label><div class="hint">曲のジャケットをぼかして画面の奥に敷きます。「止まった」は少し軽くなります</div></div><select id="jacketBackground" data-segmented disabled><option value="move">動く（標準）</option><option value="still">止まった</option><option value="off">使わない</option></select></div>
+    <div class="setting-row" data-search="メニュー 左"><div class="label-block"><label class="label" for="appleSideAutohideToggle">左のサイドバーを自動で隠す</label><div class="hint">Mac 版ミュージック風の画面のとき。オンだと、サイドバーはふだん隠れていて、マウスを窓の左端に寄せると出ます。オフだと、いつも表示します</div></div><label class="switch glass-switch"><input type="checkbox" id="appleSideAutohideToggle" aria-label="左のサイドバーを自動で隠す" disabled><span class="slider"></span></label></div>
+    <div class="setting-row" data-search="プレイリスト 赤いボタン"><div class="label-block"><label class="label" for="appleAlbumButtonsToggle">アルバムの「再生」「シャッフル」ボタン</label><div class="hint">Mac 版ミュージック風の画面のとき。アルバム・プレイリストの上に、Mac と同じ赤い横長のボタンを出します。オフにすると YouTube Music の丸い再生ボタンに戻ります</div></div><label class="switch glass-switch"><input type="checkbox" id="appleAlbumButtonsToggle" aria-label="アルバムの再生・シャッフルボタン" disabled><span class="slider"></span></label></div>
+    <div class="setting-row" data-search="コメント"><div class="label-block"><label class="label" for="ytmCommentsToggle">再生画面のコメント欄を表示</label><div class="hint">再生中の画面にある YouTube Music のコメント欄を出します。オフにすると消えて、歌詞の周りがすっきりします</div></div><label class="switch glass-switch"><input type="checkbox" id="ytmCommentsToggle" aria-label="再生画面のコメント欄を表示" disabled><span class="slider"></span></label></div>
+    <div class="setting-row" data-search="スクロールバー バー"><div class="label-block"><label class="label" for="musicGlassScrollbarToggle">再生画面のスクロールバーを隠す</label><div class="hint">歌詞や次に再生の横に出るスクロールバーを消します</div></div><label class="switch glass-switch"><input id="musicGlassScrollbarToggle" type="checkbox" disabled><span class="slider"></span></label></div>
     </div>
     <p id="musicGlassQuickStatus" role="status" class="hint"></p>
-    <div class="reset-row"><button id="musicGlassReset" type="button" class="update-check-button" disabled>背景の設定を初期値に戻す</button></div>
-    <h2 class="section-title" style="margin-top:28px">動き</h2><p class="section-description">一時停止のしかたと、画面の動きを調整します。</p>
+    <div class="reset-row"><button id="musicGlassReset" type="button" class="update-check-button" disabled>画面と背景の設定を最初の状態に戻す</button></div>
+    <h2 class="section-title" style="margin-top:28px">動き</h2><p class="section-description">画面の動きと、一時停止したときの音の消え方です。</p>
     <div class="settings-group">
-    <div class="setting-row">
-      <div class="label-block"><label class="label" for="pauseFadeMs">一時停止のフェード</label><div class="hint">止めるときに音をすっと小さくし、再開するときはゆっくり戻します（拡張機能の再生ボタン・Space キー）</div></div>
+    <div class="setting-row" data-search="一時停止のフェード フェード 音量 ポーズ">
+      <div class="label-block"><label class="label" for="pauseFadeMs">一時停止で音をふわっと消す</label><div class="hint">止めるときに音をすっと小さくし、再開するときはゆっくり戻します（拡張機能の再生ボタン・Space キー）</div></div>
       <select id="pauseFadeMs" data-segmented><option value="0">オフ</option><option value="300" selected>短め（標準）</option><option value="700">長め</option></select>
     </div>
-    <div class="setting-row"><div class="label-block"><label class="label" for="motionToggle">アニメーション</label><div class="hint">再生画面の開け閉め、歌詞行を押したときの光、ジャケットやメニューの動き。オフにすると切り替えが瞬時になり、少し軽くなります</div></div>
-<label class="switch glass-switch"><input type="checkbox" id="motionToggle" aria-label="アニメーション" disabled><span class="slider"></span></label></div>
-    <div class="setting-row"><div class="label-block"><label class="label" for="outroNextSongToggle">曲の終わりに次の曲を表示</label><div class="hint">最後の歌詞が終わったら、歌詞の下に次の曲（ジャケット・曲名、先読みできていれば歌詞の最初の 1 行）を小さく出します</div></div>
+    <div class="setting-row" data-search="アニメーション 動き 軽く 重い"><div class="label-block"><label class="label" for="motionToggle">画面のアニメーション</label><div class="hint">再生画面の開け閉め、歌詞行を押したときの光、ジャケットやメニューの動き。オフにすると切り替えが瞬時になり、少し軽くなります</div></div>
+<label class="switch glass-switch"><input type="checkbox" id="motionToggle" aria-label="画面のアニメーション" disabled><span class="slider"></span></label></div>
+    <div class="setting-row" data-search="次の曲 次曲 アウトロ"><div class="label-block"><label class="label" for="outroNextSongToggle">曲の終わりに次の曲を表示</label><div class="hint">最後の歌詞が終わったら、歌詞の下に次の曲（ジャケット・曲名、先読みできていれば歌詞の最初の 1 行）を小さく出します</div></div>
 <label class="switch glass-switch"><input type="checkbox" id="outroNextSongToggle" aria-label="曲の終わりに次の曲を表示" checked><span class="slider"></span></label></div>
-    <div class="setting-row"><div class="label-block"><label class="label" for="paneResizeMotionToggle">画面の伸び縮み</label><div class="hint">歌詞の「…」メニューから開く画面（歌詞を検索・歌詞を編集など）の大きさが変わるとき、ばねのようにすっと伸び縮みします。開け閉めのときも、下の歌詞が画面と一緒になめらかに動きます。オフにすると、ぱっと変わります</div></div>
-<label class="switch glass-switch"><input type="checkbox" id="paneResizeMotionToggle" aria-label="画面の伸び縮み" checked><span class="slider"></span></label></div>
-    <div class="setting-row"><div class="label-block"><label class="label" for="switchLensToggle">スイッチとスライダーのガラスの動き</label><div class="hint">スイッチを切り替えるとき・長押しして動かすときと、スライダー（音量・タイミングなど）のつまみを動かしている間、白い丸がガラスのようにふくらみ、離すとぷるんと戻ります。オフにすると今までの動きに戻ります</div></div>
+    <div class="setting-row" data-search="画面の伸び縮み ばね メニュー"><div class="label-block"><label class="label" for="paneResizeMotionToggle">「…」メニューの画面の伸び縮み</label><div class="hint">歌詞の「…」メニューから開く画面（歌詞を検索・歌詞を編集など）の大きさが変わるとき、ばねのようにすっと伸び縮みします。開け閉めのときも、下の歌詞が画面と一緒になめらかに動きます。オフにすると、ぱっと変わります</div></div>
+<label class="switch glass-switch"><input type="checkbox" id="paneResizeMotionToggle" aria-label="「…」メニューの画面の伸び縮み" checked><span class="slider"></span></label></div>
+    <div class="setting-row" data-search="全画面 進み具合 線 プログレス"><div class="label-block"><label class="label" for="fullscreenProgressLineToggle">全画面：止まったら下に進み具合の線</label><div class="hint">全画面でマウスを止めて操作が消えている間、画面のいちばん下に曲の進み具合を細い線で出します</div></div>
+<label class="switch glass-switch"><input type="checkbox" id="fullscreenProgressLineToggle" aria-label="全画面：止まったら下に進み具合の線" checked><span class="slider"></span></label></div>
+    <div class="setting-row" data-search="全画面 ジャケット 真ん中 中央"><div class="label-block"><label class="label" for="fullscreenIdleCenterToggle">全画面：止まったらジャケットを真ん中へ</label><div class="hint">全画面でマウスを止めて操作が消えたとき、ジャケットと曲名をゆっくり下げて上下の真ん中にそろえます</div></div>
+<label class="switch glass-switch"><input type="checkbox" id="fullscreenIdleCenterToggle" aria-label="全画面：止まったらジャケットを真ん中へ" checked><span class="slider"></span></label></div>
+    <div class="setting-row" data-search="スイッチ スライダー ガラス"><div class="label-block"><label class="label" for="switchLensToggle">スイッチとスライダーのガラスの動き</label><div class="hint">スイッチを切り替えるとき・長押しして動かすときと、スライダー（音量・タイミングなど）のつまみを動かしている間、白い丸がガラスのようにふくらみ、離すとぷるんと戻ります。オフにすると今までの動きに戻ります</div></div>
 <label class="switch glass-switch"><input type="checkbox" id="switchLensToggle" aria-label="スイッチとスライダーのガラスの動き" checked disabled><span class="slider"></span></label></div>
     </div>
     <p id="motionStatus" class="hint" role="status"></p>
   </section>
-<div id="settings-acquisition"><section class="section" id="settings-providers" aria-label="歌詞提供元">
-    <h2 class="section-title">歌詞提供元</h2><p class="section-description">使用する提供元と検索の順番を設定します。</p>
-    <div class="settings-group prefetch-group"><div class="setting-row">
+<div id="settings-acquisition"><section class="section" id="settings-providers" aria-label="歌詞の入手先">
+    <h2 class="section-title">歌詞の入手先</h2><p class="section-description">歌詞をどのサイトから探すかと、探す順番です。</p>
+    <div class="settings-group prefetch-group"><div class="setting-row" data-search="先読み 次の曲">
       <div class="label-block"><label class="label" for="prefetchNextLyricsToggle">次の曲の歌詞を先に読み込む</label><div class="hint">次に流れる曲の歌詞を先に探しておきます。曲が変わるとすぐに歌詞が出ます</div></div>
       <label class="switch small"><input type="checkbox" id="prefetchNextLyricsToggle" aria-label="次の曲の歌詞を先に読み込む" /><span class="slider"></span></label>
     </div></div>
-    <div id="providerList" class="provider-list"></div>
-    <div class="hint group-note">ローカル歌詞は常に最優先です。その下の6つの取得元は、有効・無効を切り替えられ、右端の ≡ をドラッグして順番を変えられます。</div>
+    <div id="providerList" class="provider-list" data-search="YouTube Music ユーチューブ オフ 使わない 入手先 提供元"></div>
+    <div class="hint group-note">自分で追加した歌詞（ローカル歌詞）は、ほかの入手先より先に使います（歌詞候補でほかの歌詞を固定したときは、あとから選んだほうを使います）。その下の6つの入手先は、左のチェックを外すと使わなくなります（例：YouTube Music の歌詞を使いたくないときは「YouTube Music（行同期）」のチェックを外す）。右端の ≡ をドラッグすると、探す順番を変えられます。</div>
     <div id="providerNote" class="provider-note"></div>
     <div class="provider-test">
-      <div class="provider-test-head"><div><div class="label">提供元をテスト</div><div class="hint">各提供元に、どの歌詞サイトにもある曲（Shape of You / Ed Sheeran）を問い合わせます。</div></div><button type="button" id="providerTestButton" class="update-check-button">テスト</button></div>
+      <div class="provider-test-head"><div><div class="label">入手先をテスト</div><div class="hint">それぞれの入手先に、どの歌詞サイトにもある曲（Shape of You / Ed Sheeran）を問い合わせます。</div></div><button type="button" id="providerTestButton" class="update-check-button">テスト</button></div>
       <ul id="providerTestResults" class="provider-test-results" aria-live="polite"></ul>
     </div>
 
   </section>
 </div><section class="section" id="settings-data" aria-label="データ管理">
-    <h2 class="section-title">データ管理</h2><p class="section-description">保存した歌詞や編集内容を管理します。</p>
+    <h2 class="section-title">データ</h2><p class="section-description">保存した歌詞・編集・タイミングの補正などを、見る・バックアップする・元に戻すところです。</p>
     <p id="backupReminder" role="status" hidden></p>
     <div class="settings-group data-group">
-      <div class="setting-row"><div class="label-block"><div class="label">保存済み</div></div><span id="savedDataSummary" class="row-value">確認中…</span></div>
-      <a class="setting-row link-row" href="backup.html#dataManager" target="_blank" rel="noopener"><span class="label">お気に入り・編集履歴</span></a>
-      <a class="setting-row link-row" href="backup.html" target="_blank" rel="noopener"><span class="label">バックアップ・復元・管理</span></a>
+      <div class="setting-row"><div class="label-block"><div class="label">保存しているデータ</div></div><span id="savedDataSummary" class="row-value">確認中…</span></div>
+      <a class="setting-row link-row" href="backup.html#dataManager" target="_blank" rel="noopener" data-search="ブックマーク 履歴 編集"><span class="label">お気に入り・編集履歴を見る</span></a>
+      <a class="setting-row link-row" href="backup.html" target="_blank" rel="noopener" data-search="保存 書き出し 読み込み 引っ越し 復元"><span class="label">バックアップを作る・戻す</span></a>
     </div>
     <div class="hint group-note">バックアップには、曲ごとの補正値、固定した歌詞、追加・編集した歌詞、表示設定が入ります。</div>
     <h2 class="section-title" style="margin-top:28px">アップデート</h2>
     <div class="settings-group">
-      <div class="setting-row"><div class="label-block"><div class="label">新しいバージョン</div><div class="hint" id="updateStatus" role="status">確認中…</div></div><button type="button" id="updateCheckNow" class="update-check-button" disabled>今すぐ確認</button></div>
-      <div class="setting-row"><div class="label-block"><label class="label" for="updateCheckToggle">新しいバージョンを確認</label><div class="hint">YouTube Music や設定画面を開いたときに、GitHub に新しい版がないか確認します（12時間に1回まで）。新しい版があると、YouTube Music の上のバーにも「アップデートあり」が出ます</div></div><label class="switch glass-switch"><input type="checkbox" id="updateCheckToggle" disabled><span class="slider"></span></label></div>
+      <div class="setting-row" data-search="更新 アップデート バージョン"><div class="label-block"><div class="label">新しいバージョン</div><div class="hint" id="updateStatus" role="status">確認中…</div></div><button type="button" id="updateCheckNow" class="update-check-button" disabled>今すぐ確認</button></div>
+      <div class="setting-row" data-search="更新 アップデート 自動"><div class="label-block"><label class="label" for="updateCheckToggle">新しいバージョンを自動で確認</label><div class="hint">YouTube Music や設定画面を開いたときに、GitHub に新しい版がないか確認します（12時間に1回まで）。新しい版があると、YouTube Music の上のバーにも「アップデートあり」が出ます</div></div><label class="switch glass-switch"><input type="checkbox" id="updateCheckToggle" disabled><span class="slider"></span></label></div>
     </div>
   </section></main></div>
 <script src="popup-embed.js"></script>

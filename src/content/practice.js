@@ -231,7 +231,7 @@ function closePracticeFullscreen(animate = true) {
  clearTimeout(box.closeTimer);
  box.resizeObserver?.disconnect();
  cancelAnimationFrame(box.nowFrame||0); clearTimeout(box.nowTimer||0);
- clearTimeout(box.idleTimer||0); box.idleTimer=0; cancelAnimationFrame(box.scrollFrame||0); box.scrollFrame=0;
+ clearTimeout(box.idleTimer||0); box.idleTimer=0; box.nowCenterObserver?.disconnect(); box.nowCenterObserver=null; clearTimeout(box.hintTimer||0); delete box.dataset.hint; cancelAnimationFrame(box.scrollFrame||0); box.scrollFrame=0;
  const finish = () => {
   practiceFullscreen = null;
   const exiting = document.fullscreenElement === box ? document.exitFullscreen() : Promise.resolve();
@@ -282,6 +282,10 @@ function openPracticeFullscreen() {
  const setNear=(key,value)=>{const v=String(value);if(box.dataset[key]!==v)box.dataset[key]=v;};
  box.addEventListener('pointermove',e=>{setNear('nearSize',near(toolbar,e.clientX,e.clientY));setNear('nearClose',near(close,e.clientX,e.clientY));},{passive:true});
  box.addEventListener('pointerleave',()=>{setNear('nearSize',false);setNear('nearClose',false);});
+ // Shown faintly for a few seconds once the view has opened, so they are found the first time
+ // (style.css data-hint), then they fade away.
+ box.hintTimer=setTimeout(()=>{if(practiceFullscreen!==box||box.inert)return;box.dataset.hint='true';
+  box.hintTimer=setTimeout(()=>{delete box.dataset.hint;},2400);},600);
  let scale = 100;
  const resize = delta => {
   scale = Math.min(150, Math.max(70, scale + delta));
@@ -401,8 +405,12 @@ function updatePracticeFullscreenHeader(box) {
  const artist=box.querySelector('.ytmls-full-artist');
  if(artist.textContent!==artistText)artist.textContent=artistText;artist.hidden=!artistText;
  const image=document.querySelector('ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img');
- const src=image?.currentSrc||image?.src||'';const cover=box.querySelector('.ytmls-full-cover');
- if(cover.getAttribute('src')!==src){const old=cover.getAttribute('src');if(src){cover.src=src;globalThis.ytmlsCrossfadeImage?.(cover,old);}else cover.removeAttribute('src');}
+ const base=image?.getAttribute('src')||image?.currentSrc||image?.src||'';const cover=box.querySelector('.ytmls-full-cover');
+ // The same cover at 1200px (cover-sharpen.js; the player bar's is a small thumbnail shown large), or
+ // the picture as it is when there is no larger one or it does not load.
+ const large=typeof largeCoverUrl==='function'?largeCoverUrl(base):'';
+ if(cover.dataset.base!==base){cover.dataset.base=base;const old=cover.getAttribute('src');if(base){cover.onerror=large?()=>{cover.onerror=null;if(cover.dataset.base===base)cover.src=base;}:null;cover.src=large||base;globalThis.ytmlsCrossfadeImage?.(cover,old);}else cover.removeAttribute('src');}
+ const src=base;
  if(cover.hidden!==!src)cover.hidden=!src;
 }
 // A new song: the last song's lyrics drift up a little and fade (as the artwork crossfades, about
@@ -434,6 +442,26 @@ function leavePracticeLyrics(box,list){
  const done=()=>ghost.remove();leave.finished.then(done,done);
  return true;
 }
+// Moving between the two layouts (lyrics on the right / no lyrics, all in the middle): the artwork,
+// title and controls glide from where they were to where they go (measured before and after the
+// change, then moved back and let go), instead of jumping. Not when the view has just opened (the
+// first layout), nor with motion off.
+function setPracticeNoLyrics(box,value,list){
+ if(box.dataset.noLyrics===value)return;
+ const now=box.querySelector('.ytmls-full-now');
+ const glide=box.dataset.noLyrics!==undefined&&typeof now?.animate==='function'&&typeof playerFeedbackEnabled==='function'&&playerFeedbackEnabled();
+ const before=glide?now.getBoundingClientRect():null;
+ box.dataset.noLyrics=value;
+ if(!before?.width)return;
+ const after=now.getBoundingClientRect();
+ if(!after.width)return;
+ const dx=before.left-after.left,dy=before.top-after.top,scale=before.width/after.width;
+ if(Math.abs(dx)<1&&Math.abs(dy)<1&&Math.abs(scale-1)<.01)return;
+ const easing=typeof glassMorphEasing==='function'?glassMorphEasing():'cubic-bezier(.2,.9,.25,1.02)';
+ now.animate([{transformOrigin:'0 0',transform:`translate(${dx}px,${dy}px) scale(${scale})`},{transformOrigin:'0 0',transform:'none'}],{duration:640,easing});
+ // The note under it (no lyrics) comes in as the move ends.
+ if(value==='true'&&typeof list?.animate==='function')list.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:420,delay:360,easing:'ease-out',fill:'backwards'});
+}
 function refreshPracticeFullscreen() {
  const box=practiceFullscreen;if(!box || box.inert)return;if(!STATE.enabled){closePracticeFullscreen(false);return;}
  paintPracticeBackground(box);updatePracticeFullscreenHeader(box);
@@ -452,6 +480,9 @@ function refreshPracticeFullscreen() {
    sub.hidden=!sub.textContent;empty.append(main,sub);list.append(empty);
    // After the old lyrics left: the note rises in from below as the new lyrics would.
    if(left&&typeof empty.animate==='function')empty.animate([{transform:'translateY(16px)',opacity:0},{transform:'none',opacity:1}],{duration:520,delay:PRACTICE_LEAVE_MS*.5,easing:'cubic-bezier(.2,.8,.3,1)',fill:'backwards'});}
+  // No lyrics found for this song (not while they are looked for): the artwork, title and controls
+  // move to the middle of the screen, with a quiet note under them (apple-shell.css data-no-lyrics).
+  setPracticeNoLyrics(box,String(!STATE.lines.length&&!STATE.isSearching),list);
   // The same lines drawn again after the next song started (their look is kept until they leave).
   if(STATE.lines.length&&STATE.lines===box.renderedLines&&practiceVideoId()!==box.renderedVideoId)markPracticeShownLine(box,list);
   // On opening and with each new song's lyrics (not when the same lines are drawn again).
@@ -496,7 +527,12 @@ function syncPracticeFullscreenTracking() {
   // The words of both rows, looked up once per row (it searched both rows at every frame).
   const source=practiceRowWords(original),target=practiceRowWords(row);
   for(let i=0;i<source.length&&i<target.length;i++){const word=source[i],copy=target[i];if(copy.className!==word.className)copy.className=word.className;const css=word.style.cssText;if(copy.style.cssText!==css)copy.style.cssText=css;}
+  // A line timed by the line: how far its text has filled (tracking.js updateLineFill).
+  const fill=original.firstElementChild,fillCopy=row.firstElementChild;
+  if(fill?.classList.contains('ytmls-line-text')&&fillCopy?.classList.contains('ytmls-line-text')&&fillCopy.style.cssText!==fill.style.cssText)fillCopy.style.cssText=fill.style.cssText;
  }
+ // The lines left behind lose their fill (the copies were made while one was being sung).
+ if(changed)for(const box of list.querySelectorAll('.ytmls-line-text[style]'))if(box.parentElement!==list.children[index])box.removeAttribute('style');
  if(tracking&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
   const rect=list.getBoundingClientRect(),lineRect=row.getBoundingClientRect();
   const top=Math.max(0,list.scrollTop+lineRect.top-(typeof lyricsWaveOffset==='function'?lyricsWaveOffset(row):0)-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||30)/100);
@@ -606,3 +642,27 @@ function ensurePracticeControls() {
 function practiceTick() {
  reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();refreshPracticeFullscreen();
 }
+// ---------- 歌詞の行の時刻 ----------
+// With the mouse resting on a lyric line (the panel or fullscreen), the time it jumps to shows small
+// and faint at its top left (style.css: shown after a moment, so moving across the lines stays
+// quiet). Worked out when the pointer arrives, with the timing adjustment, as a click would seek.
+function lyricLineTimeLabel(seconds){const s=Math.max(0,Math.floor(seconds));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
+document.addEventListener?.('pointerover',event=>{
+ if(event.pointerType&&event.pointerType!=='mouse')return;
+ const row=event.target?.closest?.('#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line');
+ if(!row||row.contains(event.relatedTarget))return;
+ const full=row.classList.contains('ytmls-full-line');
+ const index=full?Array.prototype.indexOf.call(row.parentElement?.children||[],row):Number(row.dataset.index);
+ // Fullscreen: only while its lines are this song's (just after a song change the last song's can
+ // still be on screen, and a click on them does not seek).
+ const current=!full||(row.parentElement?.classList.contains('ytmls-full-list')&&typeof practiceFullscreen!=='undefined'&&practiceFullscreen?.renderedLines===STATE.lines&&practiceCurrent(STATE.displayedVideoId));
+ const line=STATE.enabled&&STATE.hasSync&&current?STATE.lines[index]:null;
+ let label='';
+ if(line&&Number.isFinite(Number(line.time))){
+  let time=Number(line.time);
+  try{const duration=getAuthoritativeDuration(getVideoElement());time=playbackTimeForLyricsTime(time,duration);if(Number.isFinite(duration)&&duration>0)time=Math.min(time,duration);}catch(_){}
+  if(Number.isFinite(time))label=lyricLineTimeLabel(time);
+ }
+ if(label){if(row.dataset.time!==label)row.dataset.time=label;}
+ else if(row.dataset.time)delete row.dataset.time;
+},true);

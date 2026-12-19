@@ -103,23 +103,20 @@
 
     // ローカル歌詞と固定候補は、通常キャッシュやネット検索より常に優先する。
     // 歌詞データ一式を保存しているため、提供サイト側で後から取得できなくても再表示できる。
+    // 両方あるときは、あとから選んだほう（保存した時刻が新しいほう）を使う。ローカル歌詞が
+    // いつも先だったため、ほかの候補を固定しても、開き直すとローカル歌詞に戻っていた。
+    // どちらも候補の一覧には入れる（使わないほうも選び直せるように）。
     const savedLocalResult = localLyricsResult(info.videoId);
-    if (savedLocalResult) {
-      upsertLyricsCandidate(savedLocalResult);
-      if (applyLyricsResult(savedLocalResult, info, key, myGeneration)) {
-        STATE.manualSelectedCandidateId = savedLocalResult._candidateId;
-        STATE.isSearching = false;
-        return;
-      }
-    }
-
     const pinnedEntry = getPinnedLyricsEntry(info.videoId);
-    if (pinnedEntry) {
-      const pinnedResult = pinnedEntry.result;
-      pinnedResult._candidateId = pinnedEntry.candidateId || pinnedResult._candidateId || lyricCandidateIdentity(pinnedResult);
-      upsertLyricsCandidate(pinnedResult);
-      if (applyLyricsResult(pinnedResult, info, key, myGeneration)) {
-        STATE.manualSelectedCandidateId = pinnedResult._candidateId;
+    const pinnedResult = pinnedEntry ? pinnedEntry.result : null;
+    if (pinnedResult) pinnedResult._candidateId = pinnedEntry.candidateId || pinnedResult._candidateId || lyricCandidateIdentity(pinnedResult);
+    const pinnedFirst = Boolean(pinnedResult && (!savedLocalResult ||
+      Number(pinnedEntry.updatedAt || 0) > Number(getLocalLyricsEntry(info.videoId)?.updatedAt || 0)));
+    const savedResults = (pinnedFirst ? [pinnedResult, savedLocalResult] : [savedLocalResult, pinnedResult]).filter(Boolean);
+    for (const saved of savedResults) upsertLyricsCandidate(saved);
+    for (const saved of savedResults) {
+      if (applyLyricsResult(saved, info, key, myGeneration)) {
+        STATE.manualSelectedCandidateId = saved._candidateId;
         STATE.isSearching = false;
         return;
       }

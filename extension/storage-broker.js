@@ -44,7 +44,9 @@ async function mutateUserData(message) {
     if (!item || Date.now() > item.expires) throw new Error('取り消しの有効期限が切れました。');
     const data = await localDataCall('get', [item.key]);
     const map = {...(data[item.key] || {})};
-    if (JSON.stringify(map[item.id] ?? null) !== item.after) throw new Error('保存後に変更されています。上書きを防ぐため取り消せません。');
+    // Compared field order aside (readingSnapshot): storage can give the fields back in another
+    // order, and the same data then read as "changed since", and the undo was refused.
+    if (readingSnapshot(map[item.id] ?? null) !== item.after) throw new Error('保存後に変更されています。上書きを防ぐため取り消せません。');
     if (item.before == null) delete map[item.id]; else map[item.id] = item.before;
     await localDataCall('set', {[item.key]:map});
     delete records[token];
@@ -198,7 +200,7 @@ async function mutateUserData(message) {
     while (tokens.length >= 30) delete records[tokens.shift()];
     // Unique without a counter (a counter in memory restarts with the service worker).
     undoToken = `${Date.now()}:${crypto.randomUUID()}`;
-    records[undoToken] = {key:undoKey,id,before,after:JSON.stringify(changed[undoKey]?.[id] ?? null),expires:Date.now()+60000};
+    records[undoToken] = {key:undoKey,id,before,after:readingSnapshot(changed[undoKey]?.[id] ?? null),expires:Date.now()+60000};
     await undoWrite(records);
   }
   return { ok: true, data: changed, undoToken };

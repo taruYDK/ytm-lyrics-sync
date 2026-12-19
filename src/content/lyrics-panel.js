@@ -108,9 +108,16 @@
     if (manualSearchButtonEl) manualSearchButtonEl.setAttribute("aria-pressed", "false");
     if (editLyricsButtonEl) editLyricsButtonEl.setAttribute("aria-pressed", "false");
     if (localLyricsButtonEl) localLyricsButtonEl.setAttribute("aria-pressed", "false");
+    if (lyricsFindButtonEl) lyricsFindButtonEl.setAttribute("aria-pressed", "false");
   }
 
-  function selectLyricsCandidate(candidateId) {
+  // How well a candidate fits (the おすすめ mark goes to the highest).
+  function candidateFitScore(candidate) {
+    return Number(candidate?.result?._recommendationScore || candidateRecommendationScore(candidate?.result));
+  }
+
+  // keepOpen: the list stays open and is drawn again (pinning and unpinning show the change in place).
+  function selectLyricsCandidate(candidateId, keepOpen = false) {
     const candidate = STATE.lyricCandidates.find((item) => item.id === candidateId);
     const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
     if (!candidate || !info || !STATE.lastTrackKey) return;
@@ -126,7 +133,7 @@
         if (searchCacheKey && searchCacheKey !== baseCacheKey) rememberLyricsInCache(searchCacheKey, candidate.result);
       }
     }
-    closeLyricsToolsPane();
+    if (!keepOpen) closeLyricsToolsPane();
   }
 
   function renderCandidatePane() {
@@ -152,7 +159,7 @@
 
     const recommendationNote = document.createElement("div");
     recommendationNote.className = "ytmls-recommendation-note";
-    recommendationNote.textContent = "使う歌詞を選びます。ピンを押すと、この曲ではその歌詞に固定されます。";
+    recommendationNote.textContent = "使う歌詞を選びます。ピンを押すと、この曲ではその歌詞に固定されます（自分で追加した歌詞があっても、あとから固定したほうを使います）。";
     lyricsToolsPaneEl.appendChild(recommendationNote);
     if (STATE.isCollectingCandidates) {
       const collecting = document.createElement("div");
@@ -173,7 +180,7 @@
 
     // Only the best candidate is marked, with the word おすすめ (no score: Apple's lists do not show an
     // internal number).
-    const scoreOf = (candidate) => Number(candidate.result._recommendationScore || candidateRecommendationScore(candidate.result));
+    const scoreOf = candidateFitScore;
     const bestId = STATE.lyricCandidates.reduce((best, candidate) => !best || scoreOf(candidate) > scoreOf(best) ? candidate : best, null)?.id;
 
     for (const candidate of STATE.lyricCandidates) {
@@ -215,7 +222,12 @@
 
       textWrap.append(label, sub);
       button.append(textWrap);
-      button.addEventListener("click", () => selectLyricsCandidate(candidate.id));
+      // The list stays open: the ✓ (in use) moves to the one pressed, and the lyrics change behind it.
+      button.addEventListener("click", () => {
+        if (candidateSaveBusy) return;
+        selectLyricsCandidate(candidate.id, true);
+        refreshCandidatePane();
+      });
 
       const pinButton = document.createElement("button");
       pinButton.type = "button";
@@ -231,6 +243,8 @@
       pinButton.addEventListener("click", async () => {
         if (!videoId || candidateSaveBusy) return;
         candidateSaveBusy = true;
+        // Drawn again once done, so the pin, the ✓ (in use) and the lyrics change where they are.
+        let redraw = false;
         const controls = Array.from(lyricsToolsPaneEl.querySelectorAll("button"));
         const disabledStates = controls.map(control => control.disabled);
         controls.forEach(control => { control.disabled = true; });
@@ -245,8 +259,18 @@
           }
           deleteLyricsCacheForVideoId(videoId);
           if (String(getAuthoritativeVideoId() || "") !== videoId) return;
-          closeLyricsToolsPane();
-          restartLyricsSearch("固定を解除し、歌詞候補を検索中…");
+          // Back to the best fitting of the candidates already found, at once: searching again
+          // emptied the lyrics for a moment, and usually brought back the same ones.
+          const best = STATE.lyricCandidates.reduce((top, item) => !top || candidateFitScore(item) > candidateFitScore(top) ? item : top, null);
+          if (!best) {
+            closeLyricsToolsPane();
+            restartLyricsSearch("固定を解除し、歌詞候補を検索中…");
+            return;
+          }
+          selectLyricsCandidate(best.id, true);
+          // Chosen for you again (not by hand): a better one found later may still take its place.
+          STATE.manualSelectedCandidateId = "";
+          redraw = true;
           return;
         }
         const saved = await savePinnedLyricsCandidate(videoId, candidate, info);
@@ -256,14 +280,19 @@
           pinButton.disabled = false;
           return;
         }
-        if (String(getAuthoritativeVideoId() || "") === videoId) selectLyricsCandidate(candidate.id);
+        if (String(getAuthoritativeVideoId() || "") === videoId) { selectLyricsCandidate(candidate.id, true); redraw = true; }
         } finally {
           candidateSaveBusy = false;
           controls.forEach((control, index) => { control.disabled = disabledStates[index]; });
+          // In finally: the unpinning branch returns from inside the try.
+          if (redraw) refreshCandidatePane();
         }
       });
 
-      row.append(button, pinButton);
+      // The song's own lyrics (ローカル歌詞) have no pin: they are used without one, and a pinned copy
+      // brought them back after they were deleted.
+      if (result._providerKey === "local") row.append(button);
+      else row.append(button, pinButton);
       lyricsToolsPaneEl.appendChild(row);
     }
 
@@ -304,6 +333,92 @@
       const target = scope && scope.querySelector(`.${focusedClass}`);
       if (target) target.focus({ preventScroll: true });
     }
+  }
+
+  // ---------- 歌詞から言葉を探す ----------
+  // A word typed in lists the lines that have it (with the time each jumps to); pressing one plays
+  // from that line, as pressing the line itself does. Width, case and katakana/hiragana do not matter.
+  let lyricsFindButtonEl = null;
+  const LYRICS_FIND_MAX = 40;
+  function lyricsFindKey(text) {
+    return String(text || "").normalize("NFKC").toLowerCase().replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+  }
+  function renderLyricsFindResults(list, query) {
+    list.replaceChildren();
+    const key = lyricsFindKey(query).trim();
+    const lines = STATE.lines || [];
+    const note = (text) => { const p = document.createElement("p"); p.className = "ytmls-find-note"; p.textContent = text; list.append(p); };
+    if (!lines.length) { note("この曲の歌詞がまだありません。"); return; }
+    if (!key) { note("探したい言葉を入れてください。"); return; }
+    let found = 0;
+    const duration = getAuthoritativeDuration(getVideoElement());
+    lines.forEach((line, index) => {
+      if (found >= LYRICS_FIND_MAX) return;
+      const text = editableLineText(line);
+      const lineKey = lyricsFindKey(text);
+      const at = lineKey.indexOf(key);
+      if (at < 0) return;
+      found++;
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "ytmls-find-result";
+      const time = document.createElement("span");
+      time.className = "ytmls-find-time";
+      const timed = line.time != null && Number.isFinite(Number(line.time));
+      time.textContent = timed && typeof lyricLineTimeLabel === "function" ? lyricLineTimeLabel(playbackTimeForLyricsTime(line.time, duration)) : "";
+      const body = document.createElement("span");
+      body.className = "ytmls-find-text";
+      // The matching part marked, when the text kept its length when it was compared.
+      if (lineKey.length === text.length) {
+        const mark = document.createElement("mark");
+        mark.textContent = text.slice(at, at + key.length);
+        body.append(text.slice(0, at), mark, text.slice(at + key.length));
+      } else body.textContent = text;
+      row.append(time, body);
+      row.disabled = !timed;
+      row.addEventListener("click", () => { listEl?.children[index]?.click(); });
+      list.append(row);
+    });
+    if (!found) note("見つかりませんでした。");
+    else if (found >= LYRICS_FIND_MAX) note(`最初の ${LYRICS_FIND_MAX} 行だけを出しています。`);
+  }
+  function renderLyricsFindPane() {
+    if (!lyricsToolsPaneEl) return;
+    if (!lyricsToolsPaneEl.hidden && lyricsToolsPaneMode === "find") {
+      closeLyricsToolsPane();
+      return;
+    }
+    lyricsToolsPaneMode = "find";
+    for (const button of [candidateButtonEl, manualSearchButtonEl, editLyricsButtonEl, localLyricsButtonEl]) button?.setAttribute("aria-pressed", "false");
+    lyricsFindButtonEl?.setAttribute("aria-pressed", "true");
+    lyricsToolsPaneEl.replaceChildren();
+    lyricsToolsPaneEl.hidden = false;
+    const heading = document.createElement("div");
+    heading.className = "ytmls-tools-heading";
+    heading.textContent = "歌詞から言葉を探す";
+    const input = document.createElement("input");
+    input.type = "search";
+    input.className = "ytmls-find-input";
+    input.placeholder = "探したい言葉";
+    input.setAttribute("aria-label", "歌詞から探す言葉");
+    input.autocomplete = "off";
+    const list = document.createElement("div");
+    list.className = "ytmls-find-results";
+    list.setAttribute("role", "list");
+    input.addEventListener("input", () => renderLyricsFindResults(list, input.value));
+    input.addEventListener("keydown", (event) => {
+      // Enter plays from the first line found.
+      if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); list.querySelector(".ytmls-find-result:not(:disabled)")?.click(); }
+    });
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "ytmls-tools-close";
+    close.dataset.paneClose = "true";
+    close.textContent = "閉じる";
+    close.addEventListener("click", closeLyricsToolsPane);
+    renderLyricsFindResults(list, "");
+    lyricsToolsPaneEl.append(heading, input, list, close);
+    requestAnimationFrame(() => input.focus());
   }
 
   function renderManualSearchPane() {
@@ -804,7 +919,7 @@
     // The lyrics column on the right and what it shows (the video is kept clear of it).
     const side = page.querySelector("#side-panel");
     const at = el => { if (!el) return "-"; const r = el.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)}`; };
-    return `window=${innerWidth}x${innerHeight} page=[${box(page)} attrs:${attrs(page)} vars:${vars(page)}] main=[${box(main)}] player=[${box(player)} attrs:${attrs(player)} style:${String(player?.getAttribute("style") || "-").slice(0, 120)}] art=[${box(art)} style:${String(art?.getAttribute("style") || "-").slice(0, 80)}] img=[${img ? `${Math.round(img.getBoundingClientRect().width)} natural:${img.naturalWidth}x${img.naturalHeight}` : "-"}] side=[${box(side)}] sideTabs=[${at(side?.querySelector("tp-yt-paper-tabs"))}] sideLyrics=[${at(side?.querySelector("#ytmls-panel"))}]`;
+    return `window=${innerWidth}x${innerHeight} page=[${box(page)} attrs:${attrs(page)} vars:${vars(page)}] main=[${box(main)}] player=[${box(player)} attrs:${attrs(player)} style:${String(player?.getAttribute("style") || "-").slice(0, 120)}] art=[${box(art)} style:${String(art?.getAttribute("style") || "-").slice(0, 80)}] img=[${img ? `${Math.round(img.getBoundingClientRect().width)} natural:${img.naturalWidth}x${img.naturalHeight} shown:${(String(img.currentSrc || img.src || "").match(/=(?:w|s)(\d+)/) || [])[1] || "?"}px sharp:${img.dataset.ytmlsSharp ? "yes" : "no"}` : "-"}] side=[${box(side)}] sideTabs=[${at(side?.querySelector("tp-yt-paper-tabs"))}] sideLyrics=[${at(side?.querySelector("#ytmls-panel"))}]`;
   }
 
   // Mac-style screen: how many of YouTube Music's parts that the Apple-style rules target are on the
@@ -1051,6 +1166,14 @@
     editLyricsButtonEl.setAttribute("aria-pressed", "false");
     editLyricsButtonEl.addEventListener("click", renderLyricsEditPane);
 
+    lyricsFindButtonEl = document.createElement("button");
+    lyricsFindButtonEl.type = "button";
+    lyricsFindButtonEl.className = "ytmls-tool-button";
+    lyricsFindButtonEl.textContent = "歌詞から言葉を探す…";
+    lyricsFindButtonEl.dataset.icon = "find";
+    lyricsFindButtonEl.setAttribute("aria-pressed", "false");
+    lyricsFindButtonEl.addEventListener("click", renderLyricsFindPane);
+
     localLyricsButtonEl = document.createElement("button");
     localLyricsButtonEl.type = "button";
     localLyricsButtonEl.className = "ytmls-tool-button ytmls-local-lyrics-button";
@@ -1098,7 +1221,7 @@
     const displayGroup = menuGroup('表示', 'ytmls-practice-controls');
     const playbackGroup = menuGroup('再生・同期', 'ytmls-playback-menu');
     const lyricsGroup = menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu');
-    lyricsGroup.append(manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl);
+    lyricsGroup.append(lyricsFindButtonEl, manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl);
     // The menu draws the glass and its rim; the body inside scrolls (so the rim never scrolls away).
     const menuBody = document.createElement("div");
     menuBody.className = "ytmls-more-body";
@@ -1106,7 +1229,7 @@
     menu.append(menuBody);
     more.append(moreToggle, menu);
     lyricsToolsEl.append(candidateButtonEl, more);
-    for (const button of [candidateButtonEl, manualSearchButtonEl, editLyricsButtonEl, localLyricsButtonEl]) {
+    for (const button of [candidateButtonEl, manualSearchButtonEl, editLyricsButtonEl, localLyricsButtonEl, lyricsFindButtonEl]) {
       button.addEventListener("click", () => { closeMoreMenu(more); });
     }
     document.addEventListener("click", event => {

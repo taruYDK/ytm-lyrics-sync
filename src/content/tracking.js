@@ -314,6 +314,43 @@
     if (currentEl.classList.contains("ytmls-word-sung") !== sung) currentEl.classList.toggle("ytmls-word-sung", sung);
   }
 
+  // Lyrics timed by the line: the line being sung fills from left to right, from its start to the next
+  // line's (style.css .ytmls-line-text), so they move along like lyrics timed by the word. Only the
+  // line's own text box; a line that has words of its own is filled by the words.
+  const LINE_FILL_MAX_SECONDS = 12;
+  // Off with the setting 行ごとの歌詞を左から塗る (sync lineFill): the line being sung lights up whole,
+  // as before. lineFillLeft: a fill was written since, to take off once when the setting goes off.
+  let lineFillLeft = false;
+  function updateLineFill(lineIndex, currentTime) {
+    const line = STATE.lines[lineIndex], row = listEl?.children[lineIndex];
+    const box = row?.firstElementChild;
+    if (!line || !box || !box.classList.contains("ytmls-line-text")) return;
+    const start = Number(line.time);
+    if (!Number.isFinite(start)) return;
+    let end = NaN;
+    for (let i = lineIndex + 1; i < STATE.lines.length; i++) {
+      const next = Number(STATE.lines[i]?.time);
+      if (Number.isFinite(next) && next > start) { end = next; break; }
+    }
+    if (Number.isFinite(Number(line.end)) && Number(line.end) > start) end = Number.isFinite(end) ? Math.min(end, Number(line.end)) : Number(line.end);
+    // A long gap after the line (an instrumental part): it fills over its singing, not over the gap.
+    if (!Number.isFinite(end) || end - start > LINE_FILL_MAX_SECONDS) end = start + Math.min(LINE_FILL_MAX_SECONDS, Math.max(2, String(line.text || "").length * 0.28));
+    const progress = Math.max(0, Math.min(1, (currentTime - start) / (end - start)));
+    const value = (progress * 100).toFixed(2) + "%";
+    if (box.style.getPropertyValue("--ytmls-word-progress") !== value) box.style.setProperty("--ytmls-word-progress", value);
+    lineFillLeft = true;
+  }
+  // Other lines show no fill (a line left or jumped past).
+  function clearLineFill(children, idx) {
+    if (typeof listEl?.querySelectorAll !== "function") return;
+    for (const box of listEl.querySelectorAll(".ytmls-line-text[style]")) {
+      if (box.parentElement === children[idx]) continue;
+      box.style.removeProperty("--ytmls-word-progress");
+      // The empty style attribute goes too: lines filled once are not looked through again.
+      if (!box.style.length) box.removeAttribute("style");
+    }
+  }
+
   // A word held for a long time (a sustained note) rises higher and glows brighter while it is
   // sung, slowly over the time it is held, like Apple Music; it settles with the others when sung.
   // Only when the word's own end is known or the next word is far enough away.
@@ -434,6 +471,10 @@
     if (idx >= 0 && (STATE.syncLevel === "word" || STATE.syncLevel === "syllable")) {
       updateWordHighlight(idx, adjustedTime);
     }
+    const lineFillOn = STATE.lineFill !== false;
+    if (changedLine || force) clearLineFill(children, idx);
+    if (!lineFillOn && lineFillLeft) { clearLineFill(children, -1); lineFillLeft = false; }
+    if (idx >= 0 && lineFillOn) updateLineFill(idx, adjustedTime);
     const outro = lyricsOutroReached(idx, adjustedTime);
     if (STATE.lyricsOutro !== outro) setLyricsOutro(outro);
   }

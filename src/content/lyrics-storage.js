@@ -35,12 +35,15 @@
 
   function getPinnedLyricsEntry(videoId) {
     const entry = STATE.pinnedLyrics && STATE.pinnedLyrics[String(videoId || "")];
+    // A pinned copy of the song's own lyrics (ローカル歌詞, pinnable before) is not used: those are
+    // used anyway while they exist, and the copy brought them back after they were deleted.
+    if (entry?.result?._providerKey === "local") return null;
     return entry && entry.result && Array.isArray(entry.result.lines) && entry.result.lines.length ? entry : null;
   }
 
   async function savePinnedLyricsCandidate(videoId, candidate, info) {
     const id = String(videoId || "");
-    if (!id || !candidate || !candidate.result || !Array.isArray(candidate.result.lines)) {
+    if (!id || !candidate || !candidate.result || !Array.isArray(candidate.result.lines) || candidate.result._providerKey === "local") {
       return { ok: false, message: "この歌詞候補を固定できませんでした。" };
     }
     const candidateId = String(candidate.id || lyricCandidateIdentity(candidate.result));

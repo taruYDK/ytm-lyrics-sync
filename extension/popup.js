@@ -3,12 +3,17 @@ const fontSizeSelect = document.getElementById("fontSizeSelect");
 const focusFadeToggle = document.getElementById("focusFadeToggle");
 const autoLyricsOnIdleToggle = document.getElementById("autoLyricsOnIdleToggle");
 const wordGlowToggle = document.getElementById("wordGlowToggle");
+const lineFillToggle = document.getElementById("lineFillToggle");
 const prefetchNextLyricsToggle = document.getElementById("prefetchNextLyricsToggle");
 const outroNextSongToggle = document.getElementById("outroNextSongToggle");
 const paneResizeMotionToggle = document.getElementById("paneResizeMotionToggle");
+const fullscreenProgressLineToggle = document.getElementById("fullscreenProgressLineToggle");
+const fullscreenIdleCenterToggle = document.getElementById("fullscreenIdleCenterToggle");
 const trackingPosition = document.getElementById("trackingPosition");
 const manualScrollReturnMs = document.getElementById("manualScrollReturnMs");
 const pauseFadeMs = document.getElementById("pauseFadeMs");
+const lyricsWeight = document.getElementById("lyricsWeight");
+const lyricsSpacing = document.getElementById("lyricsSpacing");
 const noticeTimers = new Map();
 function showPopupNotice(element, message, transient = true) {
   clearTimeout(noticeTimers.get(element));
@@ -168,7 +173,7 @@ function renderProviderList() {
   const localRow = document.createElement("div");
   localRow.className = "provider-row";
   localRow.dataset.fixed = "true";
-  localRow.title = "この曲に保存したローカル歌詞は、常にほかの提供元より先に使用されます";
+  localRow.title = "自分で追加した歌詞（ローカル歌詞）は、ほかの入手先より先に使います（歌詞候補でほかの歌詞を固定したときは、あとから選んだほう）";
 
   const localCheckbox = document.createElement("input");
   localCheckbox.type = "checkbox";
@@ -187,7 +192,7 @@ function renderProviderList() {
 
   const fixedBadge = document.createElement("span");
   fixedBadge.className = "provider-fixed-badge";
-  fixedBadge.textContent = "常に最優先";
+  fixedBadge.textContent = "最優先";
 
   localRow.append(localCheckbox, localRank, localName, fixedBadge);
   providerList.appendChild(localRow);
@@ -208,7 +213,7 @@ function renderProviderList() {
       const next = { ...currentProviderEnabled, [key]: checkbox.checked };
       if (!Object.values(next).some(Boolean)) {
         checkbox.checked = true;
-        showPopupNotice(providerNote, "少なくとも1つの提供元を有効にしてください");
+        showPopupNotice(providerNote, "入手先は少なくとも1つオンにしてください");
         return;
       }
       currentProviderEnabled = next;
@@ -258,11 +263,16 @@ chrome.storage.sync.get(
     trackingPosition: 30,
     manualScrollReturnMs: 3500,
     pauseFadeMs: 300,
+    lyricsWeight: "normal",
+    lyricsSpacing: "normal",
     autoLyricsOnIdle: true,
     wordGlow: true,
+    lineFill: true,
     prefetchNextLyrics: true,
     outroNextSong: true,
     paneResizeMotion: true,
+    fullscreenProgressLine: true,
+    fullscreenIdleCenter: true,
     providerOrder: DEFAULT_PROVIDER_ORDER,
     providerEnabled: currentProviderEnabled,
     uiVersion: 9,
@@ -271,6 +281,8 @@ chrome.storage.sync.get(
     trackingPosition.value = Number.isFinite(data.trackingPosition) ? Math.max(25, Math.min(65, data.trackingPosition)) : 30;
     selectRestoredValue(manualScrollReturnMs, data.manualScrollReturnMs, 3500, 1000, 10000, value => `${value / 1000}秒`);
     if (pauseFadeMs) pauseFadeMs.value = [0, 300, 700].includes(data.pauseFadeMs) ? String(data.pauseFadeMs) : "300";
+    if (lyricsWeight) lyricsWeight.value = ["light", "normal", "heavy"].includes(data.lyricsWeight) ? data.lyricsWeight : "normal";
+    if (lyricsSpacing) lyricsSpacing.value = ["narrow", "normal", "wide"].includes(data.lyricsSpacing) ? data.lyricsSpacing : "normal";
     showTrackingPosition();
     readingJapaneseToggle.checked = data.readingJapanese !== false;
     readingEnglishToggle.checked = data.readingEnglish !== false;
@@ -280,9 +292,12 @@ chrome.storage.sync.get(
     focusFadeToggle.checked = data.focusFade !== false;
     autoLyricsOnIdleToggle.checked = data.autoLyricsOnIdle !== false;
     wordGlowToggle.checked = data.wordGlow !== false;
+    if (lineFillToggle) lineFillToggle.checked = data.lineFill !== false;
     prefetchNextLyricsToggle.checked = data.prefetchNextLyrics !== false;
     if (outroNextSongToggle) outroNextSongToggle.checked = data.outroNextSong !== false;
     if (paneResizeMotionToggle) paneResizeMotionToggle.checked = data.paneResizeMotion !== false;
+    if (fullscreenProgressLineToggle) fullscreenProgressLineToggle.checked = data.fullscreenProgressLine !== false;
+    if (fullscreenIdleCenterToggle) fullscreenIdleCenterToggle.checked = data.fullscreenIdleCenter !== false;
 
     selectRestoredValue(fontSizeSelect, data.fontSize, 32, 10, 100, value => `${value}px`);
 
@@ -313,10 +328,15 @@ fontSizeSelect.addEventListener("change", () => saveSyncSetting(fontSizeSelect, 
 focusFadeToggle.addEventListener("change", () => saveSyncSetting(focusFadeToggle, { focusFade: focusFadeToggle.checked }, { focusFade: true }));
 autoLyricsOnIdleToggle.addEventListener("change", () => saveSyncSetting(autoLyricsOnIdleToggle, { autoLyricsOnIdle: autoLyricsOnIdleToggle.checked }, { autoLyricsOnIdle: true }));
 wordGlowToggle.addEventListener("change", () => saveSyncSetting(wordGlowToggle, { wordGlow: wordGlowToggle.checked }, { wordGlow: true }));
+lineFillToggle?.addEventListener("change", () => saveSyncSetting(lineFillToggle, { lineFill: lineFillToggle.checked }, { lineFill: true }));
 prefetchNextLyricsToggle.addEventListener("change", () => saveSyncSetting(prefetchNextLyricsToggle, { prefetchNextLyrics: prefetchNextLyricsToggle.checked }, { prefetchNextLyrics: true }));
 outroNextSongToggle?.addEventListener("change", () => saveSyncSetting(outroNextSongToggle, { outroNextSong: outroNextSongToggle.checked }, { outroNextSong: true }));
 paneResizeMotionToggle?.addEventListener("change", () => saveSyncSetting(paneResizeMotionToggle, { paneResizeMotion: paneResizeMotionToggle.checked }, { paneResizeMotion: true }));
+fullscreenProgressLineToggle?.addEventListener("change", () => saveSyncSetting(fullscreenProgressLineToggle, { fullscreenProgressLine: fullscreenProgressLineToggle.checked }, { fullscreenProgressLine: true }));
+fullscreenIdleCenterToggle?.addEventListener("change", () => saveSyncSetting(fullscreenIdleCenterToggle, { fullscreenIdleCenter: fullscreenIdleCenterToggle.checked }, { fullscreenIdleCenter: true }));
 pauseFadeMs?.addEventListener("change", () => saveSyncSetting(pauseFadeMs, { pauseFadeMs: Number(pauseFadeMs.value) }, { pauseFadeMs: 300 }));
+lyricsWeight?.addEventListener("change", () => saveSyncSetting(lyricsWeight, { lyricsWeight: lyricsWeight.value }, { lyricsWeight: "normal" }));
+lyricsSpacing?.addEventListener("change", () => saveSyncSetting(lyricsSpacing, { lyricsSpacing: lyricsSpacing.value }, { lyricsSpacing: "normal" }));
 
 const userDataKeys = ["ytmlsTrackTimingOffsetsV174", "ytmlsManualSearchOverridesV190", "ytmlsLyricsEditsV199", "ytmlsPinnedLyricsV200", "ytmlsLocalLyricsV200", "ytmlsManualReadingsV256", "ytmlsTrackDisplayV280", "ytmlsBookmarksV310"];
 chrome.storage.local.get(userDataKeys, data => {

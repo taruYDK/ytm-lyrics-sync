@@ -32,7 +32,7 @@ test('package: the files copied next to the extension exist, and the versions ag
 test('settings page: the provider count in the text matches the providers in the list', () => {
   const providers = (read('extension/popup.js').match(/const PROVIDERS = \[([\s\S]*?)\];/)[1].match(/key:/g) || []).length;
   const words = ['', '1つ', '2つ', '3つ', '4つ', '5つ', '6つ', '7つ', '8つ', '9つ'];
-  assert.match(read('extension/popup.html'), new RegExp(`その下の${words[providers]}の取得元`));
+  assert.match(read('extension/popup.html'), new RegExp(`その下の${words[providers]}の入手先`));
 });
 
 test('preview tool: the script parses, and every scene only uses helpers it can reach', () => {
@@ -337,7 +337,7 @@ test('the lyrics tool pane grows and shrinks on a spring, with a setting to turn
   assert.match(read('extension/popup.js'), /paneResizeMotion: paneResizeMotionToggle\.checked/);
   assert.match(read('src/content/settings.js'), /STATE\.paneResizeMotion = data\.paneResizeMotion !== false;/);
   assert.match(read('extension/backup.js'), /"paneResizeMotion"/);
-  assert.match(read('extension/backup-validation.js'), /'paneResizeMotion'\]/);
+  assert.match(read('extension/backup-validation.js'), /'paneResizeMotion','fullscreenProgressLine','fullscreenIdleCenter','lineFill'\]/);
 });
 
 test('opening and closing the lyrics tool pane: the lyrics slide with the glass, the follow-up scroll done inside the slide', () => {

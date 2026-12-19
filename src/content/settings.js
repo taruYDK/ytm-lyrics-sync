@@ -3,6 +3,19 @@
     const number = typeof value === "number" ? value : NaN;
     return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
   }
+  // 文字の太さ・行の間隔: marks on the page (style.css), written only when they change; the lyrics
+  // then line up again on the current line (the lines' height changed).
+  function applyLyricsTypeSettings() {
+    const root = typeof document === "undefined" ? null : document.documentElement;
+    if (!root?.dataset) return;
+    const weight = ["light", "heavy"].includes(STATE.lyricsWeight) ? STATE.lyricsWeight : "normal";
+    const spacing = ["narrow", "wide"].includes(STATE.lyricsSpacing) ? STATE.lyricsSpacing : "normal";
+    let changed = false;
+    if (root.dataset.ytmlsLyricsWeight !== weight) { root.dataset.ytmlsLyricsWeight = weight; changed = true; }
+    if (root.dataset.ytmlsLyricsSpacing !== spacing) { root.dataset.ytmlsLyricsSpacing = spacing; changed = true; }
+    if (changed && typeof scheduleTrackingRealignment === "function") scheduleTrackingRealignment();
+  }
+
   function loadSettings() {
     try {
       chrome.storage.sync.get(
@@ -15,9 +28,14 @@
           manualScrollReturnMs: 3500,
           trackingEnabled: true, // read only to clear an old saved "off" (読むモード was removed)
           wordGlow: true,
+          lineFill: true,
           prefetchNextLyrics: true,
           outroNextSong: true,
           paneResizeMotion: true,
+          fullscreenProgressLine: true,
+          fullscreenIdleCenter: true,
+          lyricsWeight: "normal",
+          lyricsSpacing: "normal",
           focusFade: true,
           autoLyricsOnIdle: true,
           providerOrder: DEFAULT_PROVIDER_ORDER,
@@ -36,9 +54,15 @@
           STATE.autoLyricsOnIdle = data.autoLyricsOnIdle !== false;
           STATE.focusFade = data.focusFade !== false;
           STATE.wordGlow = data.wordGlow !== false;
+          STATE.lineFill = data.lineFill !== false;
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
           STATE.outroNextSong = data.outroNextSong !== false;
           STATE.paneResizeMotion = data.paneResizeMotion !== false;
+          STATE.fullscreenProgressLine = data.fullscreenProgressLine !== false;
+          STATE.fullscreenIdleCenter = data.fullscreenIdleCenter !== false;
+          STATE.lyricsWeight = data.lyricsWeight;
+          STATE.lyricsSpacing = data.lyricsSpacing;
+          applyLyricsTypeSettings();
           STATE.providerOrder = normalizedProviderOrder(data.providerOrder);
           STATE.providerEnabled = normalizedProviderEnabled(data.providerEnabled);
 
@@ -139,8 +163,17 @@
           STATE.wordGlow = changes.wordGlow.newValue !== false;
           applySettings();
         }
+        // The next tick fills the line again, or takes the fill off (tracking.js lineFillLeft).
+        if (changes.lineFill) STATE.lineFill = changes.lineFill.newValue !== false;
 
         if (changes.paneResizeMotion) STATE.paneResizeMotion = changes.paneResizeMotion.newValue !== false;
+        if (changes.fullscreenProgressLine) STATE.fullscreenProgressLine = changes.fullscreenProgressLine.newValue !== false;
+        if (changes.fullscreenIdleCenter) STATE.fullscreenIdleCenter = changes.fullscreenIdleCenter.newValue !== false;
+        if (changes.lyricsWeight || changes.lyricsSpacing) {
+          if (changes.lyricsWeight) STATE.lyricsWeight = changes.lyricsWeight.newValue;
+          if (changes.lyricsSpacing) STATE.lyricsSpacing = changes.lyricsSpacing.newValue;
+          applyLyricsTypeSettings();
+        }
         if (changes.prefetchNextLyrics) STATE.prefetchNextLyrics = changes.prefetchNextLyrics.newValue !== false;
         if (changes.outroNextSong) {
           STATE.outroNextSong = changes.outroNextSong.newValue !== false;

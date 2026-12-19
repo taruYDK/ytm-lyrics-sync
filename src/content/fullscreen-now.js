@@ -125,6 +125,14 @@ function buildFullscreenNowPlaying(box) {
  upNext.className = 'ytmls-full-next';
  upNext.hidden = true;
  now.append(upNext);
+ // A hairline along the bottom of the screen showing how far the song has got. It shows only while
+ // the controls have faded away (ytmls-full-idle), so the end of the song can still be seen from
+ // the corner of the eye. Off with the setting 全画面の進み具合の線 (sync fullscreenProgressLine).
+ const timeline = document.createElement('div');
+ timeline.className = 'ytmls-full-timeline';
+ timeline.setAttribute('aria-hidden', 'true');
+ box.append(timeline);
+ box.nowTimeline = timeline;
  // Like the Mac's full screen player: the controls (and the pointer) fade away after a few still
  // seconds and come back as soon as the mouse moves or a key is pressed. Not while one is in use.
  // The timer lives on the box so closing can stop it (it kept itself going after the close and
@@ -132,9 +140,11 @@ function buildFullscreenNowPlaying(box) {
  const wake = () => {
   if (box.classList.contains('ytmls-full-idle')) box.classList.remove('ytmls-full-idle');
   clearTimeout(box.idleTimer);
-  if (practiceFullscreen !== box) return;
+  // Closing makes the view inert first (practice.js closePracticeFullscreen, which also stops this
+  // timer). Not "is it the open view": the first call comes while it is being built, before it is.
+  if (box.inert) return;
   box.idleTimer = setTimeout(() => {
-   if (practiceFullscreen !== box) return;
+   if (box.inert || !box.isConnected) return;
    // Looked for inside, not matched with a :has() on the view: matching a :has() there marks it for the
    // browser to check again at every change inside, which restyled all of its lyrics each time.
    if (seeking || box.querySelector('.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible')) { wake(); return; }
@@ -142,6 +152,19 @@ function buildFullscreenNowPlaying(box) {
   }, 3000);
  };
  for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) box.addEventListener(type, wake, {passive: true});
+ // With the controls faded (ytmls-full-idle), the artwork and title glide down by half of what
+ // faded under them, so what is left sits in the middle of the screen (apple-shell.css). The
+ // distance is measured only when the left side changes size (not on every idle).
+ // Off with the setting 止まったらジャケットを真ん中へ (sync fullscreenIdleCenter).
+ if (typeof ResizeObserver === 'function') {
+  // Sizes as laid out (offsetHeight), not as shown: measured on screen, the glide already down (a
+  // change while idle) or the no-lyrics glide's scale made the distance too short.
+  box.nowCenterObserver = new ResizeObserver(() => {
+   const shift = `${Math.max(0, Math.round((now.offsetHeight - head.offsetHeight) / 2))}px`;
+   if (now.style.getPropertyValue('--ytmls-idle-shift') !== shift) now.style.setProperty('--ytmls-idle-shift', shift);
+  });
+  box.nowCenterObserver.observe(now);
+ }
  wake();
  updateFullscreenNowPlaying(box);
  const loop = () => {
@@ -206,7 +229,14 @@ function updateFullscreenNowPlaying(box, now = false) {
  if (!box.nowSeeking?.()) {
   const ratio = (known ? Math.min(1, Math.max(0, time / duration)) : 0).toFixed(4);
   if (progress.style.getPropertyValue('--progress') !== ratio) progress.style.setProperty('--progress', ratio);
+  // Moved by the compositor (a transform), five times a second with a short linear glide between.
+  const line = box.nowTimeline, scale = `scaleX(${ratio})`;
+  if (line && line.style.transform !== scale) line.style.transform = scale;
  }
+ const timelineOn = STATE.fullscreenProgressLine === false ? 'off' : 'on';
+ if (box.dataset.timeline !== timelineOn) box.dataset.timeline = timelineOn;
+ const idleCenter = STATE.fullscreenIdleCenter === false ? 'off' : 'on';
+ if (box.dataset.idleCenter !== idleCenter) box.dataset.idleCenter = idleCenter;
  const elapsed = known ? fullscreenNowTime(time) : '0:00';
  const remaining = known ? `-${fullscreenNowTime(duration - time)}` : '';
  const elapsedEl = progress.querySelector('.ytmls-full-elapsed'), remainingEl = progress.querySelector('.ytmls-full-remaining');
