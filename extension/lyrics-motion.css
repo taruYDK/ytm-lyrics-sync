@@ -87,6 +87,9 @@ html.ytmls-extra-motion-disabled .ytmls-return-ring { display: none; }
 .ytmls-outro-next-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ytmls-outro-next-text > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ytmls-outro-next-label { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; color: rgb(255 255 255 / .55); }
+/* Whether the next song has lyrics (outro-next.js): a small quiet tag after 次の曲. */
+.ytmls-outro-next-lyrics { margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 9.5px; letter-spacing: .02em; line-height: 15px; display: inline-block; background: rgb(255 255 255 / .12); color: rgb(255 255 255 / .72); }
+.ytmls-outro-next-lyrics[data-has="no"] { background: rgb(255 255 255 / .06); color: rgb(255 255 255 / .45); }
 .ytmls-outro-next-title { font-size: 13.5px; font-weight: 600; }
 .ytmls-outro-next-line { font-size: 12.5px; color: rgb(255 255 255 / .62); }
 .ytmls-outro-next-line[hidden] { display: none; }

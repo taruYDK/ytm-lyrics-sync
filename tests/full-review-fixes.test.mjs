@@ -366,3 +366,26 @@ test('cover crossfade (without the Mac-style screen): the same cover at another 
   assert.equal(c.coverKey('https://lh3.googleusercontent.com/a=w544-h544-l90-rj'), c.coverKey('https://lh3.googleusercontent.com/a=w1200-h1200-l90-rj'));
   assert.notEqual(c.coverKey('https://lh3.googleusercontent.com/a=w544-h544-l90-rj'), c.coverKey('https://lh3.googleusercontent.com/b=w544-h544-l90-rj'));
 });
+
+test('the large cover opens the fullscreen lyrics (song mode, extension on), ahead of Music Glass\'s click guard', () => {
+  const practice = read('src/content/practice.js');
+  assert.match(practice, /window\.addEventListener\('click', event => \{\n if \(event\.button !== 0 \|\| !STATE\.enabled \|\| practiceFullscreen/);
+  assert.match(practice, /document\.querySelector\('ytmusic-player-page ytmusic-player:not\(\[video-mode\]\) #song-image'\)/);
+  assert.match(practice, /event\.preventDefault\(\);\n event\.stopPropagation\(\);\n openPracticeFullscreen\(\);/);
+  assert.match(read('extension/apple-shell.css'), /html\[data-ytmls-cover-lyrics="true"\] ytmusic-player-page ytmusic-player:not\(\[video-mode\]\) #song-image \* \{ cursor: zoom-in !important; \}/);
+});
+
+test('next-song card: 歌詞あり / 歌詞なし as far as the look-ahead knows, filled in when it ends after the card is up', () => {
+  const outro = read('src/content/outro-next.js');
+  assert.match(outro, /const lyrics = line \? 'yes' : \(typeof prefetchFoundNoLyrics === 'function' && prefetchFoundNoLyrics\(videoId\) \? 'no' : ''\);/);
+  assert.match(outro, /lyrics\.textContent = song\.lyrics === 'yes' \? '歌詞あり' : song\.lyrics === 'no' \? '歌詞なし' : '';/);
+  const prefetch = read('src/content/lyrics-prefetch.js');
+  assert.match(prefetch, /if \(!best\) \{ notePrefetchedNoLyrics\(info\.videoId, true\); return 'none'; \}/);
+  assert.match(prefetch, /if \(typeof refreshOutroNextLyrics === 'function'\) refreshOutroNextLyrics\(song\.videoId\);/);
+  // Run alone: found ahead clears an earlier "none".
+  const start = prefetch.indexOf('const prefetchedNoLyrics'), end = prefetch.indexOf('function readPrefetchedLyrics');
+  const c = vm.createContext({});
+  vm.runInContext(prefetch.slice(start, end).replace('const prefetchedNoLyrics', 'var prefetchedNoLyrics'), c);
+  c.notePrefetchedNoLyrics('abc', true); assert.equal(c.prefetchFoundNoLyrics('abc'), true);
+  c.notePrefetchedNoLyrics('abc', false); assert.equal(c.prefetchFoundNoLyrics('abc'), false);
+});

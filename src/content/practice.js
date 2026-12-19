@@ -639,7 +639,32 @@ function ensurePracticeControls() {
  // on and off again left it there, with nothing to put back).
  if(reset){const mine={...own,...(practicePendingSettings[practiceVideoId()]||{})};const hide=!Object.entries(mine).some(([key,value])=>practiceSettingDiffers(key,value));if(reset.hidden!==hide)reset.hidden=hide;}
 }
+// ---------- ジャケットを押すと全画面の歌詞 ----------
+// On the Now Playing page, pressing the large cover (song mode, not the video) opens the fullscreen
+// lyrics, growing out of the cover as from the menu. Judged by where it was pressed (inside the
+// cover's box), so a layer YouTube Music may lay over the cover does not stop it. The pointer shows
+// a magnifier there (apple-shell.css, data-ytmls-cover-lyrics).
+function practiceCoverAt(event) {
+ const art = document.querySelector('ytmusic-player-page ytmusic-player:not([video-mode]) #song-image');
+ if (!art || !event.target?.closest?.('ytmusic-player-page ytmusic-player')) return null;
+ const r = art.getBoundingClientRect();
+ return r.width > 40 && event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom ? art : null;
+}
+// On the window, ahead of everything on the document: Music Glass (music-glass.js) stops clicks on the
+// cover there so YouTube Music does not act on them, and which of the two came first depended on the
+// order the scripts loaded in.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('click', event => {
+ if (event.button !== 0 || !STATE.enabled || practiceFullscreen || event.defaultPrevented) return;
+ const layout = document.querySelector('ytmusic-app-layout');
+ if (layout && (!layout.hasAttribute('player-page-open') || layout.hasAttribute('player-fullscreened'))) return;
+ if (!practiceCoverAt(event)) return;
+ event.preventDefault();
+ event.stopPropagation();
+ openPracticeFullscreen();
+}, true);
 function practiceTick() {
+ const coverLyrics = String(Boolean(STATE.enabled)), rootData = document.documentElement?.dataset;
+ if (rootData && rootData.ytmlsCoverLyrics !== coverLyrics) rootData.ytmlsCoverLyrics = coverLyrics;
  reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();refreshPracticeFullscreen();
 }
 // ---------- 歌詞の行の時刻 ----------

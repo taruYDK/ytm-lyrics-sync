@@ -22,6 +22,7 @@ const prefetchState = {
 const prefetchedLyrics = new Map();
 function keepPrefetchedLyrics(videoId, result, title = '') {
  if (!videoId || !result) return;
+ notePrefetchedNoLyrics(videoId, false);
  prefetchedLyrics.delete(videoId);
  prefetchedLyrics.set(videoId, {...result, _providerSignature: providerConfigSignature(), _aheadTitle: String(title || '')});
  while (prefetchedLyrics.size > 6) prefetchedLyrics.delete(prefetchedLyrics.keys().next().value);
@@ -32,6 +33,18 @@ function peekPrefetchedLyrics(videoId, title) {
  const result = videoId ? prefetchedLyrics.get(String(videoId)) : null;
  if (!result) return false;
  return !result._aheadTitle || (typeof titlesLikelySame === 'function' ? titlesLikelySame(title, result._aheadTitle) : String(title) === result._aheadTitle);
+}
+// Songs looked up ahead that found no lyrics (a few): the next-song card says 歌詞なし for them.
+const prefetchedNoLyrics = new Set();
+function notePrefetchedNoLyrics(videoId, none) {
+ if (!videoId) return;
+ prefetchedNoLyrics.delete(String(videoId));
+ if (!none) return;
+ prefetchedNoLyrics.add(String(videoId));
+ while (prefetchedNoLyrics.size > 6) prefetchedNoLyrics.delete(prefetchedNoLyrics.values().next().value);
+}
+function prefetchFoundNoLyrics(videoId) {
+ return Boolean(videoId && prefetchedNoLyrics.has(String(videoId)));
 }
 function readPrefetchedLyrics(videoId) {
  return (videoId && prefetchedLyrics.get(String(videoId))) || null;
@@ -131,7 +144,7 @@ async function prefetchLyricsFor(song) {
   const now = STATE.lyricsCache.get(cacheKey);
   if (now && now._providerSignature === providerConfigSignature()) { keepPrefetchedLyrics(info.videoId, now, info.title); return 'cached'; }
   const best = pickPrefetchedLyrics(results, info);
-  if (!best) return 'none';
+  if (!best) { notePrefetchedNoLyrics(info.videoId, true); return 'none'; }
   rememberLyricsInCache(cacheKey, best);
   keepPrefetchedLyrics(info.videoId, best, info.title);
   return `found:${best._source || best._providerKey || '?'}`;
@@ -166,6 +179,8 @@ async function maybePrefetchNextLyrics() {
   prefetchState.next = `${song.title} / ${song.artist}`;
   prefetchState.result = 'searching';
   prefetchState.result = await prefetchLyricsFor(song);
+  // The next-song card may already be up for it (a short outro, slow providers): filled in now.
+  if (typeof refreshOutroNextLyrics === 'function') refreshOutroNextLyrics(song.videoId);
   // Done with this song (found, nothing found, or nothing to do): no more tries for it.
   if (prefetchState.result !== 'cancelled') prefetchState.tries = PREFETCH_MAX_TRIES;
  } catch (error) {

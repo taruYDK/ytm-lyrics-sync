@@ -1710,3 +1710,8 @@ html.ytmls-extra-motion-disabled #ytmls-fullscreen.ytmls-full-mac .ytmls-full-no
 @media (prefers-reduced-motion: reduce) {
   #ytmls-fullscreen.ytmls-full-mac .ytmls-full-now > .ytmls-full-head { transition: none !important; }
 }
+
+/* The large cover on the Now Playing page opens the fullscreen lyrics when pressed (practice.js). Over
+   Music Glass's plain pointer on the cover (music-glass.css, also !important). */
+html[data-ytmls-cover-lyrics="true"] ytmusic-player-page ytmusic-player:not([video-mode]) #song-image,
+html[data-ytmls-cover-lyrics="true"] ytmusic-player-page ytmusic-player:not([video-mode]) #song-image * { cursor: zoom-in !important; }

@@ -25,6 +25,34 @@ function outroFirstLine(videoId) {
  return line ? String(line.text).replace(/\s+/g, ' ').trim() : '';
 }
 
+// Whether the next song has lyrics, as far as is known now: found ahead (or saved) → あり, looked
+// up ahead and none found → なし, not looked up yet or still being looked up (or the look-ahead is
+// off) → nothing shown. With the first line of its lyrics when found.
+function outroLyricsKnown(videoId) {
+ const line = outroFirstLine(videoId);
+ const lyrics = line ? 'yes' : (typeof prefetchFoundNoLyrics === 'function' && prefetchFoundNoLyrics(videoId) ? 'no' : '');
+ return {line, lyrics};
+}
+// The look-ahead for the card's song ended while the card is shown (lyrics-prefetch.js): its first
+// line and あり / なし are filled in where they are.
+function refreshOutroNextLyrics(videoId) {
+ const song = outroNextSong;
+ if (!song || !videoId || song.videoId !== videoId) return;
+ Object.assign(song, outroLyricsKnown(videoId));
+ for (const card of document.querySelectorAll('.ytmls-outro-next:not(.is-leaving)')) {
+  if (card.dataset.song === videoId) fillOutroNextLyrics(card, song);
+ }
+}
+function fillOutroNextLyrics(card, song) {
+ const line = card.querySelector?.('.ytmls-outro-next-line');
+ if (line) { line.textContent = song.line ? `「${song.line}」` : ''; line.hidden = !song.line; }
+ const lyrics = card.lyricsTag;
+ if (!lyrics) return;
+ lyrics.hidden = !song.lyrics;
+ lyrics.dataset.has = song.lyrics || '';
+ lyrics.textContent = song.lyrics === 'yes' ? '歌詞あり' : song.lyrics === 'no' ? '歌詞なし' : '';
+}
+
 async function showOutroNext(on) {
  const token = ++outroNextToken;
  if (!on) { outroNextSong = null; watchOutroCountdown(null); hideOutroNextCards(); return; }
@@ -36,7 +64,7 @@ async function showOutroNext(on) {
  // Where the countdown bar starts: the moment the outro began (it fills up to the song's end).
  const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
  const from = typeof getAuthoritativePlaybackTime === 'function' ? Number(getAuthoritativePlaybackTime(media)) : NaN;
- outroNextSong = {...song, line: outroFirstLine(song.videoId), from};
+ outroNextSong = {...song, ...outroLyricsKnown(song.videoId), from};
  watchOutroCountdown(media);
  placeOutroNextCards();
 }
@@ -91,7 +119,13 @@ function buildOutroNextCard() {
   row.className = 'ytmls-outro-next-' + name;
   text.append(row);
  }
- text.firstChild.textContent = '次の曲';
+ const label = document.createElement('span');
+ label.textContent = '次の曲';
+ const lyrics = document.createElement('span');
+ lyrics.className = 'ytmls-outro-next-lyrics';
+ lyrics.hidden = true;
+ text.firstChild.append(label, lyrics);
+ card.lyricsTag = lyrics;
  const bar = document.createElement('div');
  bar.className = 'ytmls-outro-next-bar';
  card.append(img, text, bar);
@@ -118,6 +152,7 @@ function placeOutroNextCards() {
   text.children[1].textContent = song.artist ? `${song.title} — ${song.artist}` : song.title;
   text.children[2].textContent = song.line ? `「${song.line}」` : '';
   text.children[2].hidden = !song.line;
+  fillOutroNextLyrics(card, song);
   host.append(card);
   // On the next frame, so the rise and fade-in run from the hidden state.
   requestAnimationFrame(() => { if (card.isConnected) card.classList.add('is-on'); });

@@ -7659,6 +7659,7 @@ const prefetchState = {
 const prefetchedLyrics = new Map();
 function keepPrefetchedLyrics(videoId, result, title = '') {
  if (!videoId || !result) return;
+ notePrefetchedNoLyrics(videoId, false);
  prefetchedLyrics.delete(videoId);
  prefetchedLyrics.set(videoId, {...result, _providerSignature: providerConfigSignature(), _aheadTitle: String(title || '')});
  while (prefetchedLyrics.size > 6) prefetchedLyrics.delete(prefetchedLyrics.keys().next().value);
@@ -7669,6 +7670,18 @@ function peekPrefetchedLyrics(videoId, title) {
  const result = videoId ? prefetchedLyrics.get(String(videoId)) : null;
  if (!result) return false;
  return !result._aheadTitle || (typeof titlesLikelySame === 'function' ? titlesLikelySame(title, result._aheadTitle) : String(title) === result._aheadTitle);
+}
+// Songs looked up ahead that found no lyrics (a few): the next-song card says 歌詞なし for them.
+const prefetchedNoLyrics = new Set();
+function notePrefetchedNoLyrics(videoId, none) {
+ if (!videoId) return;
+ prefetchedNoLyrics.delete(String(videoId));
+ if (!none) return;
+ prefetchedNoLyrics.add(String(videoId));
+ while (prefetchedNoLyrics.size > 6) prefetchedNoLyrics.delete(prefetchedNoLyrics.values().next().value);
+}
+function prefetchFoundNoLyrics(videoId) {
+ return Boolean(videoId && prefetchedNoLyrics.has(String(videoId)));
 }
 function readPrefetchedLyrics(videoId) {
  return (videoId && prefetchedLyrics.get(String(videoId))) || null;
@@ -7768,7 +7781,7 @@ async function prefetchLyricsFor(song) {
   const now = STATE.lyricsCache.get(cacheKey);
   if (now && now._providerSignature === providerConfigSignature()) { keepPrefetchedLyrics(info.videoId, now, info.title); return 'cached'; }
   const best = pickPrefetchedLyrics(results, info);
-  if (!best) return 'none';
+  if (!best) { notePrefetchedNoLyrics(info.videoId, true); return 'none'; }
   rememberLyricsInCache(cacheKey, best);
   keepPrefetchedLyrics(info.videoId, best, info.title);
   return `found:${best._source || best._providerKey || '?'}`;
@@ -7803,6 +7816,8 @@ async function maybePrefetchNextLyrics() {
   prefetchState.next = `${song.title} / ${song.artist}`;
   prefetchState.result = 'searching';
   prefetchState.result = await prefetchLyricsFor(song);
+  // The next-song card may already be up for it (a short outro, slow providers): filled in now.
+  if (typeof refreshOutroNextLyrics === 'function') refreshOutroNextLyrics(song.videoId);
   // Done with this song (found, nothing found, or nothing to do): no more tries for it.
   if (prefetchState.result !== 'cancelled') prefetchState.tries = PREFETCH_MAX_TRIES;
  } catch (error) {
@@ -7847,6 +7862,34 @@ function outroFirstLine(videoId) {
  return line ? String(line.text).replace(/\s+/g, ' ').trim() : '';
 }
 
+// Whether the next song has lyrics, as far as is known now: found ahead (or saved) → あり, looked
+// up ahead and none found → なし, not looked up yet or still being looked up (or the look-ahead is
+// off) → nothing shown. With the first line of its lyrics when found.
+function outroLyricsKnown(videoId) {
+ const line = outroFirstLine(videoId);
+ const lyrics = line ? 'yes' : (typeof prefetchFoundNoLyrics === 'function' && prefetchFoundNoLyrics(videoId) ? 'no' : '');
+ return {line, lyrics};
+}
+// The look-ahead for the card's song ended while the card is shown (lyrics-prefetch.js): its first
+// line and あり / なし are filled in where they are.
+function refreshOutroNextLyrics(videoId) {
+ const song = outroNextSong;
+ if (!song || !videoId || song.videoId !== videoId) return;
+ Object.assign(song, outroLyricsKnown(videoId));
+ for (const card of document.querySelectorAll('.ytmls-outro-next:not(.is-leaving)')) {
+  if (card.dataset.song === videoId) fillOutroNextLyrics(card, song);
+ }
+}
+function fillOutroNextLyrics(card, song) {
+ const line = card.querySelector?.('.ytmls-outro-next-line');
+ if (line) { line.textContent = song.line ? `「${song.line}」` : ''; line.hidden = !song.line; }
+ const lyrics = card.lyricsTag;
+ if (!lyrics) return;
+ lyrics.hidden = !song.lyrics;
+ lyrics.dataset.has = song.lyrics || '';
+ lyrics.textContent = song.lyrics === 'yes' ? '歌詞あり' : song.lyrics === 'no' ? '歌詞なし' : '';
+}
+
 async function showOutroNext(on) {
  const token = ++outroNextToken;
  if (!on) { outroNextSong = null; watchOutroCountdown(null); hideOutroNextCards(); return; }
@@ -7858,7 +7901,7 @@ async function showOutroNext(on) {
  // Where the countdown bar starts: the moment the outro began (it fills up to the song's end).
  const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
  const from = typeof getAuthoritativePlaybackTime === 'function' ? Number(getAuthoritativePlaybackTime(media)) : NaN;
- outroNextSong = {...song, line: outroFirstLine(song.videoId), from};
+ outroNextSong = {...song, ...outroLyricsKnown(song.videoId), from};
  watchOutroCountdown(media);
  placeOutroNextCards();
 }
@@ -7913,7 +7956,13 @@ function buildOutroNextCard() {
   row.className = 'ytmls-outro-next-' + name;
   text.append(row);
  }
- text.firstChild.textContent = '次の曲';
+ const label = document.createElement('span');
+ label.textContent = '次の曲';
+ const lyrics = document.createElement('span');
+ lyrics.className = 'ytmls-outro-next-lyrics';
+ lyrics.hidden = true;
+ text.firstChild.append(label, lyrics);
+ card.lyricsTag = lyrics;
  const bar = document.createElement('div');
  bar.className = 'ytmls-outro-next-bar';
  card.append(img, text, bar);
@@ -7940,6 +7989,7 @@ function placeOutroNextCards() {
   text.children[1].textContent = song.artist ? `${song.title} — ${song.artist}` : song.title;
   text.children[2].textContent = song.line ? `「${song.line}」` : '';
   text.children[2].hidden = !song.line;
+  fillOutroNextLyrics(card, song);
   host.append(card);
   // On the next frame, so the rise and fade-in run from the hidden state.
   requestAnimationFrame(() => { if (card.isConnected) card.classList.add('is-on'); });
@@ -9812,7 +9862,32 @@ function ensurePracticeControls() {
  // on and off again left it there, with nothing to put back).
  if(reset){const mine={...own,...(practicePendingSettings[practiceVideoId()]||{})};const hide=!Object.entries(mine).some(([key,value])=>practiceSettingDiffers(key,value));if(reset.hidden!==hide)reset.hidden=hide;}
 }
+// ---------- ジャケットを押すと全画面の歌詞 ----------
+// On the Now Playing page, pressing the large cover (song mode, not the video) opens the fullscreen
+// lyrics, growing out of the cover as from the menu. Judged by where it was pressed (inside the
+// cover's box), so a layer YouTube Music may lay over the cover does not stop it. The pointer shows
+// a magnifier there (apple-shell.css, data-ytmls-cover-lyrics).
+function practiceCoverAt(event) {
+ const art = document.querySelector('ytmusic-player-page ytmusic-player:not([video-mode]) #song-image');
+ if (!art || !event.target?.closest?.('ytmusic-player-page ytmusic-player')) return null;
+ const r = art.getBoundingClientRect();
+ return r.width > 40 && event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom ? art : null;
+}
+// On the window, ahead of everything on the document: Music Glass (music-glass.js) stops clicks on the
+// cover there so YouTube Music does not act on them, and which of the two came first depended on the
+// order the scripts loaded in.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('click', event => {
+ if (event.button !== 0 || !STATE.enabled || practiceFullscreen || event.defaultPrevented) return;
+ const layout = document.querySelector('ytmusic-app-layout');
+ if (layout && (!layout.hasAttribute('player-page-open') || layout.hasAttribute('player-fullscreened'))) return;
+ if (!practiceCoverAt(event)) return;
+ event.preventDefault();
+ event.stopPropagation();
+ openPracticeFullscreen();
+}, true);
 function practiceTick() {
+ const coverLyrics = String(Boolean(STATE.enabled)), rootData = document.documentElement?.dataset;
+ if (rootData && rootData.ytmlsCoverLyrics !== coverLyrics) rootData.ytmlsCoverLyrics = coverLyrics;
  reportPracticeLoadError();applyPracticePrefs();ensurePracticeControls();if(typeof ensureEnhancementControls === "function")ensureEnhancementControls();refreshPracticeFullscreen();
 }
 // ---------- 歌詞の行の時刻 ----------
