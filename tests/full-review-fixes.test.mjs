@@ -290,3 +290,14 @@ test('setting 行ごとの歌詞を左から塗る: off, the line being sung lig
   assert.match(tracking, /if \(idx >= 0 && lineFillOn\) updateLineFill\(idx, adjustedTime\);/);
   for (const file of ['src/content/state.js', 'src/content/settings.js', 'extension/popup.js', 'extension/popup.html', 'extension/backup.js', 'extension/backup-validation.js']) assert.match(read(file), /lineFill/, file);
 });
+
+test('Mac-style screen: switched off and on again in the same place, the cover is fitted again (not left at YouTube Music\'s smaller size)', () => {
+  const shell = read('extension/apple-shell.js');
+  const body = shell.slice(shell.indexOf('function refreshMeasured'), shell.indexOf('function queueRefresh'));
+  // The off branch forgets the last fit, so the next on-tick fits the page again.
+  const off = body.slice(0, body.indexOf('inactiveCleaned = false;'));
+  assert.match(off, /lastFitKey = '';\n      return;/);
+  assert.match(body, /if \(fitKey !== lastFitKey\) \{ lastFitKey = fitKey; fitPlayerPage\(\); \}/);
+  // The cover image itself is not swapped (its quality stays YouTube Music's own).
+  assert.doesNotMatch(shell, /#song-image img[^\n]*\.src =/);
+});

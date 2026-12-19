@@ -2113,6 +2113,10 @@
       fitPlayerPage();
       document.querySelectorAll('.ytmls-am-native-hidden').forEach(el => el.classList.remove('ytmls-am-native-hidden')); document.querySelectorAll('.ytmls-am-album-row').forEach(el => el.classList.remove('ytmls-am-album-row'));
       inactiveCleaned = !fullscreenAmbient;
+      // Fitted again when it comes back on: the sizes were taken off above, and with the old key kept,
+      // switched back on in the same place (nothing else changed) left the cover at YouTube Music's
+      // own smaller size until the page was opened again.
+      lastFitKey = '';
       return;
     }
     inactiveCleaned = false;
