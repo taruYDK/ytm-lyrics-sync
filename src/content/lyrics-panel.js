@@ -111,7 +111,13 @@
     if (lyricsFindButtonEl) lyricsFindButtonEl.setAttribute("aria-pressed", "false");
   }
 
-  function selectLyricsCandidate(candidateId) {
+  // How well a candidate fits (the おすすめ mark goes to the highest).
+  function candidateFitScore(candidate) {
+    return Number(candidate?.result?._recommendationScore || candidateRecommendationScore(candidate?.result));
+  }
+
+  // keepOpen: the list stays open and is drawn again (pinning and unpinning show the change in place).
+  function selectLyricsCandidate(candidateId, keepOpen = false) {
     const candidate = STATE.lyricCandidates.find((item) => item.id === candidateId);
     const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
     if (!candidate || !info || !STATE.lastTrackKey) return;
@@ -127,7 +133,7 @@
         if (searchCacheKey && searchCacheKey !== baseCacheKey) rememberLyricsInCache(searchCacheKey, candidate.result);
       }
     }
-    closeLyricsToolsPane();
+    if (!keepOpen) closeLyricsToolsPane();
   }
 
   function renderCandidatePane() {
@@ -174,7 +180,7 @@
 
     // Only the best candidate is marked, with the word おすすめ (no score: Apple's lists do not show an
     // internal number).
-    const scoreOf = (candidate) => Number(candidate.result._recommendationScore || candidateRecommendationScore(candidate.result));
+    const scoreOf = candidateFitScore;
     const bestId = STATE.lyricCandidates.reduce((best, candidate) => !best || scoreOf(candidate) > scoreOf(best) ? candidate : best, null)?.id;
 
     for (const candidate of STATE.lyricCandidates) {
@@ -232,6 +238,8 @@
       pinButton.addEventListener("click", async () => {
         if (!videoId || candidateSaveBusy) return;
         candidateSaveBusy = true;
+        // Drawn again once done, so the pin, the ✓ (in use) and the lyrics change where they are.
+        let redraw = false;
         const controls = Array.from(lyricsToolsPaneEl.querySelectorAll("button"));
         const disabledStates = controls.map(control => control.disabled);
         controls.forEach(control => { control.disabled = true; });
@@ -246,8 +254,18 @@
           }
           deleteLyricsCacheForVideoId(videoId);
           if (String(getAuthoritativeVideoId() || "") !== videoId) return;
-          closeLyricsToolsPane();
-          restartLyricsSearch("固定を解除し、歌詞候補を検索中…");
+          // Back to the best fitting of the candidates already found, at once: searching again
+          // emptied the lyrics for a moment, and usually brought back the same ones.
+          const best = STATE.lyricCandidates.reduce((top, item) => !top || candidateFitScore(item) > candidateFitScore(top) ? item : top, null);
+          if (!best) {
+            closeLyricsToolsPane();
+            restartLyricsSearch("固定を解除し、歌詞候補を検索中…");
+            return;
+          }
+          selectLyricsCandidate(best.id, true);
+          // Chosen for you again (not by hand): a better one found later may still take its place.
+          STATE.manualSelectedCandidateId = "";
+          redraw = true;
           return;
         }
         const saved = await savePinnedLyricsCandidate(videoId, candidate, info);
@@ -257,10 +275,12 @@
           pinButton.disabled = false;
           return;
         }
-        if (String(getAuthoritativeVideoId() || "") === videoId) selectLyricsCandidate(candidate.id);
+        if (String(getAuthoritativeVideoId() || "") === videoId) { selectLyricsCandidate(candidate.id, true); redraw = true; }
         } finally {
           candidateSaveBusy = false;
           controls.forEach((control, index) => { control.disabled = disabledStates[index]; });
+          // In finally: the unpinning branch returns from inside the try.
+          if (redraw) refreshCandidatePane();
         }
       });
 

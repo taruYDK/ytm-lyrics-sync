@@ -317,3 +317,14 @@ test('pinned lyrics: with the song\'s own lyrics too, the later choice is used; 
   assert.equal(c.getPinnedLyricsEntry('a'), null);
   assert.ok(c.getPinnedLyricsEntry('b'));
 });
+
+test('candidate pins: the list stays open and shows the change in place; unpinning goes to the best candidate found, without searching again', () => {
+  const panel = read('src/content/lyrics-panel.js');
+  assert.match(panel, /function selectLyricsCandidate\(candidateId, keepOpen = false\)/);
+  assert.match(panel, /if \(!keepOpen\) closeLyricsToolsPane\(\);/);
+  assert.match(panel, /selectLyricsCandidate\(candidate\.id, true\); redraw = true;/);
+  assert.match(panel, /selectLyricsCandidate\(best\.id, true\);\n\s+\/\/ Chosen for you again[^\n]*\n\s+STATE\.manualSelectedCandidateId = "";/);
+  // Searching again only when nothing was found yet; drawn again from finally (the unpinning branch returns).
+  assert.match(panel, /if \(!best\) \{\n\s+closeLyricsToolsPane\(\);\n\s+restartLyricsSearch/);
+  assert.match(panel, /\/\/ In finally: the unpinning branch returns from inside the try\.\n\s+if \(redraw\) refreshCandidatePane\(\);/);
+});
