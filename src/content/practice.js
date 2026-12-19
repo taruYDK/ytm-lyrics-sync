@@ -405,8 +405,12 @@ function updatePracticeFullscreenHeader(box) {
  const artist=box.querySelector('.ytmls-full-artist');
  if(artist.textContent!==artistText)artist.textContent=artistText;artist.hidden=!artistText;
  const image=document.querySelector('ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img');
- const src=image?.currentSrc||image?.src||'';const cover=box.querySelector('.ytmls-full-cover');
- if(cover.getAttribute('src')!==src){const old=cover.getAttribute('src');if(src){cover.src=src;globalThis.ytmlsCrossfadeImage?.(cover,old);}else cover.removeAttribute('src');}
+ const base=image?.getAttribute('src')||image?.currentSrc||image?.src||'';const cover=box.querySelector('.ytmls-full-cover');
+ // The same cover at 1200px (cover-sharpen.js; the player bar's is a small thumbnail shown large), or
+ // the picture as it is when there is no larger one or it does not load.
+ const large=typeof largeCoverUrl==='function'?largeCoverUrl(base):'';
+ if(cover.dataset.base!==base){cover.dataset.base=base;const old=cover.getAttribute('src');if(base){cover.onerror=large?()=>{cover.onerror=null;if(cover.dataset.base===base)cover.src=base;}:null;cover.src=large||base;globalThis.ytmlsCrossfadeImage?.(cover,old);}else cover.removeAttribute('src');}
+ const src=base;
  if(cover.hidden!==!src)cover.hidden=!src;
 }
 // A new song: the last song's lyrics drift up a little and fade (as the artwork crossfades, about

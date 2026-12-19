@@ -18,6 +18,7 @@
     if (typeof ensureYtmTabGlassSegment === "function") tickPart("ensureYtmTabGlassSegment", ensureYtmTabGlassSegment);
     if (typeof ensureYtmAvToggleGlass === "function") tickPart("ensureYtmAvToggleGlass", ensureYtmAvToggleGlass);
     tickPart("maintainLyricsAutoOpen", maintainLyricsAutoOpen);
+    if (typeof ensureSharpCover === "function") tickPart("ensureSharpCover", ensureSharpCover);
 
     if (STATE.enabled) {
       tickPart("detectImmediateTrackTransition", detectImmediateTrackTransition);
