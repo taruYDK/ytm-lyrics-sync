@@ -3,6 +3,7 @@ const fontSizeSelect = document.getElementById("fontSizeSelect");
 const focusFadeToggle = document.getElementById("focusFadeToggle");
 const autoLyricsOnIdleToggle = document.getElementById("autoLyricsOnIdleToggle");
 const wordGlowToggle = document.getElementById("wordGlowToggle");
+const lineFillToggle = document.getElementById("lineFillToggle");
 const prefetchNextLyricsToggle = document.getElementById("prefetchNextLyricsToggle");
 const outroNextSongToggle = document.getElementById("outroNextSongToggle");
 const paneResizeMotionToggle = document.getElementById("paneResizeMotionToggle");
@@ -266,6 +267,7 @@ chrome.storage.sync.get(
     lyricsSpacing: "normal",
     autoLyricsOnIdle: true,
     wordGlow: true,
+    lineFill: true,
     prefetchNextLyrics: true,
     outroNextSong: true,
     paneResizeMotion: true,
@@ -290,6 +292,7 @@ chrome.storage.sync.get(
     focusFadeToggle.checked = data.focusFade !== false;
     autoLyricsOnIdleToggle.checked = data.autoLyricsOnIdle !== false;
     wordGlowToggle.checked = data.wordGlow !== false;
+    if (lineFillToggle) lineFillToggle.checked = data.lineFill !== false;
     prefetchNextLyricsToggle.checked = data.prefetchNextLyrics !== false;
     if (outroNextSongToggle) outroNextSongToggle.checked = data.outroNextSong !== false;
     if (paneResizeMotionToggle) paneResizeMotionToggle.checked = data.paneResizeMotion !== false;
@@ -325,6 +328,7 @@ fontSizeSelect.addEventListener("change", () => saveSyncSetting(fontSizeSelect, 
 focusFadeToggle.addEventListener("change", () => saveSyncSetting(focusFadeToggle, { focusFade: focusFadeToggle.checked }, { focusFade: true }));
 autoLyricsOnIdleToggle.addEventListener("change", () => saveSyncSetting(autoLyricsOnIdleToggle, { autoLyricsOnIdle: autoLyricsOnIdleToggle.checked }, { autoLyricsOnIdle: true }));
 wordGlowToggle.addEventListener("change", () => saveSyncSetting(wordGlowToggle, { wordGlow: wordGlowToggle.checked }, { wordGlow: true }));
+lineFillToggle?.addEventListener("change", () => saveSyncSetting(lineFillToggle, { lineFill: lineFillToggle.checked }, { lineFill: true }));
 prefetchNextLyricsToggle.addEventListener("change", () => saveSyncSetting(prefetchNextLyricsToggle, { prefetchNextLyrics: prefetchNextLyricsToggle.checked }, { prefetchNextLyrics: true }));
 outroNextSongToggle?.addEventListener("change", () => saveSyncSetting(outroNextSongToggle, { outroNextSong: outroNextSongToggle.checked }, { outroNextSong: true }));
 paneResizeMotionToggle?.addEventListener("change", () => saveSyncSetting(paneResizeMotionToggle, { paneResizeMotion: paneResizeMotionToggle.checked }, { paneResizeMotion: true }));

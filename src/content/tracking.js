@@ -318,6 +318,9 @@
   // line's (style.css .ytmls-line-text), so they move along like lyrics timed by the word. Only the
   // line's own text box; a line that has words of its own is filled by the words.
   const LINE_FILL_MAX_SECONDS = 12;
+  // Off with the setting 行ごとの歌詞を左から塗る (sync lineFill): the line being sung lights up whole,
+  // as before. lineFillLeft: a fill was written since, to take off once when the setting goes off.
+  let lineFillLeft = false;
   function updateLineFill(lineIndex, currentTime) {
     const line = STATE.lines[lineIndex], row = listEl?.children[lineIndex];
     const box = row?.firstElementChild;
@@ -335,6 +338,7 @@
     const progress = Math.max(0, Math.min(1, (currentTime - start) / (end - start)));
     const value = (progress * 100).toFixed(2) + "%";
     if (box.style.getPropertyValue("--ytmls-word-progress") !== value) box.style.setProperty("--ytmls-word-progress", value);
+    lineFillLeft = true;
   }
   // Other lines show no fill (a line left or jumped past).
   function clearLineFill(children, idx) {
@@ -467,8 +471,10 @@
     if (idx >= 0 && (STATE.syncLevel === "word" || STATE.syncLevel === "syllable")) {
       updateWordHighlight(idx, adjustedTime);
     }
+    const lineFillOn = STATE.lineFill !== false;
     if (changedLine || force) clearLineFill(children, idx);
-    if (idx >= 0) updateLineFill(idx, adjustedTime);
+    if (!lineFillOn && lineFillLeft) { clearLineFill(children, -1); lineFillLeft = false; }
+    if (idx >= 0 && lineFillOn) updateLineFill(idx, adjustedTime);
     const outro = lyricsOutroReached(idx, adjustedTime);
     if (STATE.lyricsOutro !== outro) setLyricsOutro(outro);
   }

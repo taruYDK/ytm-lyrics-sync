@@ -188,7 +188,7 @@ test('lyrics timed by the line: the line being sung fills from left to right, wi
   assert.match(timing, /box\.className = "ytmls-line-text";/);
   assert.match(timing, /div\.appendChild\(lyricLineTextBox\(line\.text\)\);/);
   assert.match(tracking, /function updateLineFill\(lineIndex, currentTime\)/);
-  assert.match(tracking, /if \(idx >= 0\) updateLineFill\(idx, adjustedTime\);/);
+  assert.match(tracking, /if \(idx >= 0 && lineFillOn\) updateLineFill\(idx, adjustedTime\);/);
   assert.match(readings, /node\.classList\?\.contains\('ytmls-line-text'\)/);
   assert.match(readings, /putReadingParts\(row\.querySelector\?\.\(':scope > \.ytmls-line-text'\) \|\| row, text, 0, ranges\)/);
   assert.match(css, /box-decoration-break: slice;/);
@@ -279,4 +279,12 @@ test('settings page: names say what they change, and the search also finds the o
   // The old names still find their setting.
   for (const old of ['現在行フォーカス', '追跡位置', '追跡に戻るまで', 'ジャケット背景', '一時停止のフェード', '画面の伸び縮み']) assert.match(html, new RegExp(`data-search="[^"]*${old}`), old);
   assert.match(read('extension/settings-search.js'), /norm\(el\.dataset\.search\)\.includes\(q\)/);
+});
+
+test('setting 行ごとの歌詞を左から塗る: off, the line being sung lights up whole (the fill written before is taken off once)', () => {
+  const tracking = read('src/content/tracking.js');
+  assert.match(tracking, /const lineFillOn = STATE\.lineFill !== false;/);
+  assert.match(tracking, /if \(!lineFillOn && lineFillLeft\) \{ clearLineFill\(children, -1\); lineFillLeft = false; \}/);
+  assert.match(tracking, /if \(idx >= 0 && lineFillOn\) updateLineFill\(idx, adjustedTime\);/);
+  for (const file of ['src/content/state.js', 'src/content/settings.js', 'extension/popup.js', 'extension/popup.html', 'extension/backup.js', 'extension/backup-validation.js']) assert.match(read(file), /lineFill/, file);
 });

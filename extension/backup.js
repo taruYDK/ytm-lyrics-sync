@@ -20,6 +20,7 @@ const SYNC_KEYS = [
   "manualScrollReturnMs",
   "autoLyricsOnIdle",
   "wordGlow",
+  "lineFill",
   "prefetchNextLyrics",
   "outroNextSong",
   "paneResizeMotion",

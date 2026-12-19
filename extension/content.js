@@ -201,6 +201,7 @@ function ytmPart(selector) {
     trackingPosition: 30,
     manualScrollReturnMs: 3500,
     wordGlow: true, // 歌っている単語を光らせる
+    lineFill: true, // 行ごとの歌詞を左から塗る（行ごとにしか時間がない歌詞で、歌っている行を左から塗る）
     outroNextSong: true, // 曲の終わりに次の曲を表示
     paneResizeMotion: true, // 画面の伸び縮み（歌詞の「…」メニューから開く画面）
     fullscreenProgressLine: true, // 全画面の進み具合の線（操作が消えている間、画面の下に細い線）
@@ -745,6 +746,7 @@ function perfProbeFramesText() {
           manualScrollReturnMs: 3500,
           trackingEnabled: true, // read only to clear an old saved "off" (読むモード was removed)
           wordGlow: true,
+          lineFill: true,
           prefetchNextLyrics: true,
           outroNextSong: true,
           paneResizeMotion: true,
@@ -770,6 +772,7 @@ function perfProbeFramesText() {
           STATE.autoLyricsOnIdle = data.autoLyricsOnIdle !== false;
           STATE.focusFade = data.focusFade !== false;
           STATE.wordGlow = data.wordGlow !== false;
+          STATE.lineFill = data.lineFill !== false;
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
           STATE.outroNextSong = data.outroNextSong !== false;
           STATE.paneResizeMotion = data.paneResizeMotion !== false;
@@ -878,6 +881,8 @@ function perfProbeFramesText() {
           STATE.wordGlow = changes.wordGlow.newValue !== false;
           applySettings();
         }
+        // The next tick fills the line again, or takes the fill off (tracking.js lineFillLeft).
+        if (changes.lineFill) STATE.lineFill = changes.lineFill.newValue !== false;
 
         if (changes.paneResizeMotion) STATE.paneResizeMotion = changes.paneResizeMotion.newValue !== false;
         if (changes.fullscreenProgressLine) STATE.fullscreenProgressLine = changes.fullscreenProgressLine.newValue !== false;
@@ -8245,6 +8250,9 @@ function hideOutroNextCards() {
   // line's (style.css .ytmls-line-text), so they move along like lyrics timed by the word. Only the
   // line's own text box; a line that has words of its own is filled by the words.
   const LINE_FILL_MAX_SECONDS = 12;
+  // Off with the setting 行ごとの歌詞を左から塗る (sync lineFill): the line being sung lights up whole,
+  // as before. lineFillLeft: a fill was written since, to take off once when the setting goes off.
+  let lineFillLeft = false;
   function updateLineFill(lineIndex, currentTime) {
     const line = STATE.lines[lineIndex], row = listEl?.children[lineIndex];
     const box = row?.firstElementChild;
@@ -8262,6 +8270,7 @@ function hideOutroNextCards() {
     const progress = Math.max(0, Math.min(1, (currentTime - start) / (end - start)));
     const value = (progress * 100).toFixed(2) + "%";
     if (box.style.getPropertyValue("--ytmls-word-progress") !== value) box.style.setProperty("--ytmls-word-progress", value);
+    lineFillLeft = true;
   }
   // Other lines show no fill (a line left or jumped past).
   function clearLineFill(children, idx) {
@@ -8394,8 +8403,10 @@ function hideOutroNextCards() {
     if (idx >= 0 && (STATE.syncLevel === "word" || STATE.syncLevel === "syllable")) {
       updateWordHighlight(idx, adjustedTime);
     }
+    const lineFillOn = STATE.lineFill !== false;
     if (changedLine || force) clearLineFill(children, idx);
-    if (idx >= 0) updateLineFill(idx, adjustedTime);
+    if (!lineFillOn && lineFillLeft) { clearLineFill(children, -1); lineFillLeft = false; }
+    if (idx >= 0 && lineFillOn) updateLineFill(idx, adjustedTime);
     const outro = lyricsOutroReached(idx, adjustedTime);
     if (STATE.lyricsOutro !== outro) setLyricsOutro(outro);
   }

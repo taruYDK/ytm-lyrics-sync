@@ -28,6 +28,7 @@
           manualScrollReturnMs: 3500,
           trackingEnabled: true, // read only to clear an old saved "off" (読むモード was removed)
           wordGlow: true,
+          lineFill: true,
           prefetchNextLyrics: true,
           outroNextSong: true,
           paneResizeMotion: true,
@@ -53,6 +54,7 @@
           STATE.autoLyricsOnIdle = data.autoLyricsOnIdle !== false;
           STATE.focusFade = data.focusFade !== false;
           STATE.wordGlow = data.wordGlow !== false;
+          STATE.lineFill = data.lineFill !== false;
           STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
           STATE.outroNextSong = data.outroNextSong !== false;
           STATE.paneResizeMotion = data.paneResizeMotion !== false;
@@ -161,6 +163,8 @@
           STATE.wordGlow = changes.wordGlow.newValue !== false;
           applySettings();
         }
+        // The next tick fills the line again, or takes the fill off (tracking.js lineFillLeft).
+        if (changes.lineFill) STATE.lineFill = changes.lineFill.newValue !== false;
 
         if (changes.paneResizeMotion) STATE.paneResizeMotion = changes.paneResizeMotion.newValue !== false;
         if (changes.fullscreenProgressLine) STATE.fullscreenProgressLine = changes.fullscreenProgressLine.newValue !== false;
