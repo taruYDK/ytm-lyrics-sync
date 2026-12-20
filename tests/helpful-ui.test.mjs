@@ -101,3 +101,16 @@ test('a hidden menu button keeps its hint hidden, and the copy rows line up with
   const lg = fs.readFileSync('extension/liquid-glass.css', 'utf8');
   assert.match(lg, /\.ytmls-diagnostics-button:not\(#_\) \{[\s\S]*?gap: 10px; width: 100%; min-height: 32px;[\s\S]*?font-size: 13\.5px;/);
 });
+
+test('the "…" menu fits without scrolling: one shared note, then lower rows; its scroll works beside the page', () => {
+  const src = fs.readFileSync('src/content/helpful-ui.js', 'utf8');
+  assert.match(src, /function packMoreMenu\(menu\)/);
+  assert.match(src, /const merge = waiting >= 2;/);
+  assert.match(src, /薄い字の項目は、曲と歌詞を読み込んだあとに使えます/);
+  assert.match(src, /menu\.classList\.remove\('ytmls-menu-compact'\);\s*if \(body\.scrollHeight > body\.clientHeight \+ 1\) menu\.classList\.add\('ytmls-menu-compact'\);/);
+  const lg = fs.readFileSync('extension/liquid-glass.css', 'utf8');
+  assert.match(lg, /\.ytmls-hints-merged \.ytmls-menu-hint\[data-common\] \{ display: none; \}/);
+  assert.match(lg, /\.ytmls-menu-compact #ytmls-playback-menu > :is\(#ytmls-resync-button, #ytmls-track-offset-button\) \{ min-height: 28px !important; \}/);
+  // The page scroll guard let the menu's own scrolling through (it stopped every wheel there).
+  assert.match(fs.readFileSync('extension/player-depth-scroll-guard.js', 'utf8'), /#ytmls-more \.ytmls-more-body'\)/);
+});

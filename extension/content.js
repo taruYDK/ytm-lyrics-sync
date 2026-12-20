@@ -9033,6 +9033,31 @@ function hideOutroNextCards() {
     const available = Math.max(0, Math.floor(Math.min(window.innerHeight, panelBottom) - menuTop - 8));
     const maxHeight = available + 'px';
     if (menu.style.maxHeight !== maxHeight) menu.style.maxHeight = maxHeight;
+    packMoreMenu(menu);
+  }
+
+  // The whole menu without scrolling (a scroll bar there was hard to use):
+  //   1. Two or more rows waiting for the lyrics: one note at the top instead of the same line under
+  //      each of them (those lines took the most room).
+  //   2. Still taller than the room: slightly lower rows (ytmls-menu-compact).
+  // The scroll bar stays only as a last resort on a very short window.
+  const COMMON_MENU_HINT = '曲と歌詞の読み込み後に使用できます';
+  function packMoreMenu(menu) {
+    const body = menu.querySelector?.('.ytmls-more-body');
+    if (!body) return;
+    const waiting = [...body.querySelectorAll('.ytmls-menu-hint[data-common]')].filter(hint => !hint.hidden).length;
+    const merge = waiting >= 2;
+    let note = body.querySelector(':scope > .ytmls-menu-note');
+    if (merge && !note) {
+      note = document.createElement('p'); note.className = 'ytmls-menu-note';
+      note.textContent = '薄い字の項目は、曲と歌詞を読み込んだあとに使えます';
+      body.prepend(note);
+    }
+    if (note && note.hidden !== !merge) note.hidden = !merge;
+    menu.classList.toggle('ytmls-hints-merged', merge);
+    // Measured without the compact rows first, so it goes back to normal rows when there is room.
+    menu.classList.remove('ytmls-menu-compact');
+    if (body.scrollHeight > body.clientHeight + 1) menu.classList.add('ytmls-menu-compact');
   }
 
   function updateHelpfulUi() {
@@ -9081,7 +9106,7 @@ function hideOutroNextCards() {
     const menu = more?.querySelector('.ytmls-more-menu');
     if (menu) fitMoreMenu(more, menu);
     // The hints matter only while the menu is open (it runs twice a second).
-    if (menu && more.open) for (const button of menu.querySelectorAll('button')) updateHelpfulMenuHint(button);
+    if (menu && more.open) { for (const button of menu.querySelectorAll('button')) updateHelpfulMenuHint(button); packMoreMenu(menu); }
     if (helpfulTimer === null) helpfulTimer = setTimeout(() => { helpfulTimer = null; updateHelpfulUi(); }, 500);
   }
 
@@ -9099,8 +9124,10 @@ function hideOutroNextCards() {
     // hidden too: it showed a second "曲と歌詞の読み込み後に使用できます" under 和訳.
     const show = button.disabled && !button.hidden;
     if (hint.hidden !== !show) hint.hidden = !show;
-    const reason = show ? button.title || '曲と歌詞の読み込み後に使用できます' : '';
+    const reason = show ? button.title || COMMON_MENU_HINT : '';
     if (hint.textContent !== reason) hint.textContent = reason;
+    const common = reason === COMMON_MENU_HINT;
+    if (typeof hint.toggleAttribute === 'function' && hint.hasAttribute('data-common') !== common) hint.toggleAttribute('data-common', common);
   }
 
 // Feature: cover-sharpen.js

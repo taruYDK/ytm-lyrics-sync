@@ -18,7 +18,9 @@
     // of the page behind (a long playlist) first.
     if(!playerPage?.isConnected||!layout?.contains(playerPage)||playerPage.getAttribute("slot")!=="player-page")playerPage=layout?.querySelector(':scope > ytmusic-player-page[slot="player-page"]')||layout?.querySelector('ytmusic-player-page[slot="player-page"]')||null;
     const page=playerPage;
-    return Boolean(page&&path.includes(page))||path.some(n=>n instanceof Element&&n.matches('ytmusic-popup-container,tp-yt-paper-dialog,[role="dialog"],[role="listbox"],#ytmls-external-view #ytmls-list,#ytmls-external-view #ytmls-tools-pane'));
+    // The lyrics "…" menu scrolls wherever it is (beside the page for a song without YouTube Music
+    // lyrics, or in the extension's fullscreen): its scroll bar did nothing there.
+    return Boolean(page&&path.includes(page))||path.some(n=>n instanceof Element&&n.matches('ytmusic-popup-container,tp-yt-paper-dialog,[role="dialog"],[role="listbox"],#ytmls-external-view #ytmls-list,#ytmls-external-view #ytmls-tools-pane,#ytmls-more .ytmls-more-body'));
   }
   // Preserve browser zoom and native nested lyrics/queue scrolling. At an edge,
   // cancel only the default scroll; native controls still receive their events.
