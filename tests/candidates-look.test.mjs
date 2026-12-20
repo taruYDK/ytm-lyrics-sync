@@ -44,7 +44,7 @@ test('今の歌詞に戻る: the glass pill style never keeps it shown once hidd
 test('fullscreen: 閉じる and A−/A+ show only with the pointer near them (or keyboard focus)', () => {
   const js = src('src/content/practice.js'), css = src('extension/style.css');
   assert.match(js, /const PRACTICE_NEAR_PX=120;/);
-  assert.match(js, /setNear\('nearSize',near\(toolbar,e\.clientX,e\.clientY\)\);setNear\('nearClose',near\(close,e\.clientX,e\.clientY\)\)/);
+  assert.match(js, /setNear\('nearSize',near\(toolbar,e\.clientX,e\.clientY\)\);setNear\('nearClose',near\(close,e\.clientX,e\.clientY\)\|\|Boolean\(box\.moreMenu&&near\(box\.moreMenu,e\.clientX,e\.clientY\)\)\)/);
   assert.match(js, /addEventListener\('pointerleave',\(\)=>\{setNear\('nearSize',false\);setNear\('nearClose',false\);\}\)/);
   assert.match(css, /#ytmls-fullscreen \.ytmls-full-size \{ opacity:0; pointer-events:none;/);
   assert.match(css, /#ytmls-fullscreen \.ytmls-full-corner \{ opacity:0;/);

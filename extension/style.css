@@ -1690,3 +1690,20 @@ html[data-ytmls-lyrics-weight="light"] :is(#ytmls-panel .ytmls-line, #ytmls-full
 html[data-ytmls-lyrics-weight="heavy"] :is(#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line):not(.ytmls-aside-line) { font-weight: 900 !important; }
 html[data-ytmls-lyrics-spacing="narrow"] :is(#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line) { --ytmls-line-pad: 9px; padding-top: 9px !important; padding-bottom: 9px !important; }
 html[data-ytmls-lyrics-spacing="wide"] :is(#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line) { --ytmls-line-pad: 18px; padding-top: 18px !important; padding-bottom: 18px !important; }
+
+/* The "…" menu in the fullscreen view (practice.js adoptPracticeMoreMenu): a round button left of 閉じる,
+   on the same line, shown with it (pointer near, keyboard focus) and while its menu is open. What does
+   not apply there is hidden: 全画面で表示, and A・A・A (the view has its own A−/A+). */
+#ytmls-fullscreen .ytmls-full-corner > #ytmls-more { position: absolute; z-index: 1; top: 21px; right: 64px; }
+#ytmls-fullscreen .ytmls-full-corner > #ytmls-more > summary { pointer-events: none; }
+#ytmls-fullscreen[data-near-close="true"] .ytmls-full-corner > #ytmls-more > summary,
+#ytmls-fullscreen .ytmls-full-corner:focus-within > #ytmls-more > summary,
+#ytmls-fullscreen .ytmls-full-corner > #ytmls-more[open] > summary { pointer-events: auto; }
+#ytmls-fullscreen .ytmls-full-corner:has(> #ytmls-more[open]) { opacity: 1; transition-duration: .2s; }
+#ytmls-fullscreen .ytmls-full-corner:has(> #ytmls-more[open]) .ytmls-full-close { pointer-events: auto; }
+#ytmls-fullscreen .ytmls-full-corner > #ytmls-more > summary.ytmls-tool-button.ytmls-more-dots-button {
+  width: 30px !important; min-width: 30px !important; height: 30px !important; min-height: 30px !important; padding: 0 !important; justify-content: center; gap: 0 !important;
+}
+#ytmls-fullscreen #ytmls-more :is(.ytmls-size-presets, [data-icon="expand"]) { display: none !important; }
+#ytmls-fullscreen #ytmls-more [data-icon="expand"] + .ytmls-menu-hint { display: none !important; }
+#ytmls-fullscreen #ytmls-more .ytmls-more-menu { right: 0; left: auto; text-align: left; }

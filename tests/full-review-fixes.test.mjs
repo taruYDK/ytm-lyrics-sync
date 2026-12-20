@@ -389,3 +389,15 @@ test('next-song card: 歌詞あり / 歌詞なし as far as the look-ahead knows
   c.notePrefetchedNoLyrics('abc', true); assert.equal(c.prefetchFoundNoLyrics('abc'), true);
   c.notePrefetchedNoLyrics('abc', false); assert.equal(c.prefetchFoundNoLyrics('abc'), false);
 });
+
+test('fullscreen "…" menu: the panel\'s own menu moves into the view and back; panes and windows close the view first', () => {
+  const practice = read('src/content/practice.js');
+  assert.match(practice, /adoptPracticeMoreMenu\(box,corner,close\);/);
+  assert.match(practice, /box\.inert = true;\n returnPracticeMoreMenu\(box\);/);
+  assert.match(practice, /if \(!button\.closest\('#ytmls-lyrics-menu'\) && button\.id !== 'ytmls-open-settings' && button !== timing\) return;/);
+  assert.match(practice, /closePracticeFullscreen\(false\);\n \/\/ Once the page is drawn again[^\n]*\n requestAnimationFrame\(\(\) => requestAnimationFrame\(\(\) => \{ if \(button\.isConnected\) button\.click\(\); \}\)\);/);
+  // Esc closes the open menu, not the view.
+  assert.match(practice, /if\(box\.moreMenu\?\.open\)\{if\(typeof closeMoreMenu==='function'\)closeMoreMenu\(box\.moreMenu\);/);
+  const css = read('extension/style.css');
+  assert.match(css, /#ytmls-fullscreen #ytmls-more :is\(\.ytmls-size-presets, \[data-icon="expand"\]\) \{ display: none !important; \}/);
+});

@@ -9441,6 +9441,7 @@ function closePracticeFullscreen(animate = true) {
  const box = practiceFullscreen;
  if (!box || box.inert) return;
  box.inert = true;
+ returnPracticeMoreMenu(box);
  // The page underneath moves again from the moment the lyrics start to fade away.
  document.documentElement.classList.remove('ytmls-fullscreen-open');
  // The page is drawn again before the artwork flies back into it (it measures where to land).
@@ -9490,6 +9491,7 @@ function openPracticeFullscreen() {
  const haze=document.createElement('div');haze.className='music-glass-aurora ytmls-full-aurora';haze.setAttribute('aria-hidden','true');box.append(haze);
  const corner=document.createElement('div');corner.className='ytmls-full-corner';box.append(corner);const close=practiceButton(corner,'閉じる',closePracticeFullscreen);close.className='ytmls-full-close';
  // A round × like Apple's (the word 閉じる stays as its name for screen readers and as its tooltip).
+ adoptPracticeMoreMenu(box,corner,close);
  close.setAttribute('aria-label','閉じる');close.title='閉じる（Esc）';close.innerHTML='<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
  const toolbar = document.createElement('div');
  toolbar.className = 'ytmls-full-size';
@@ -9503,7 +9505,7 @@ function openPracticeFullscreen() {
  // whenever the mouse moves somewhere on the screen.
  const near=(el,x,y)=>{const r=el.getBoundingClientRect();return Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom))<=PRACTICE_NEAR_PX;};
  const setNear=(key,value)=>{const v=String(value);if(box.dataset[key]!==v)box.dataset[key]=v;};
- box.addEventListener('pointermove',e=>{setNear('nearSize',near(toolbar,e.clientX,e.clientY));setNear('nearClose',near(close,e.clientX,e.clientY));},{passive:true});
+ box.addEventListener('pointermove',e=>{setNear('nearSize',near(toolbar,e.clientX,e.clientY));setNear('nearClose',near(close,e.clientX,e.clientY)||Boolean(box.moreMenu&&near(box.moreMenu,e.clientX,e.clientY)));},{passive:true});
  box.addEventListener('pointerleave',()=>{setNear('nearSize',false);setNear('nearClose',false);});
  // Shown faintly for a few seconds once the view has opened, so they are found the first time
  // (style.css data-hint), then they fade away.
@@ -9550,11 +9552,11 @@ function openPracticeFullscreen() {
   box.focus({preventScroll:true});});
  // Top right, just left of 閉じる (centred on the same line), clear of the lyrics. It stays shown while
  // the lyrics are scrolled away; 閉じる itself shows only with the pointer near it.
- const placeReturn=()=>{const b=box.getBoundingClientRect(),c=close.getBoundingClientRect();if(!c.width)return;
+ const placeReturn=()=>{const b=box.getBoundingClientRect(),dots=box.moreMenu?.querySelector(':scope > summary')?.getBoundingClientRect(),c=dots?.width?dots:close.getBoundingClientRect();if(!c.width)return;
   back.style.right=Math.round(b.right-c.left+10)+'px';back.style.left='auto';back.style.bottom='auto';
   back.style.top=Math.round(c.top-b.top+(c.height-back.offsetHeight)/2)+'px';};
  box.append(back);list.addEventListener('wheel',pause,{passive:true});list.addEventListener('touchmove',pause,{passive:true});list.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))pause();});
- box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closePracticeFullscreen();}else if(e.key==='Tab'){const buttons=[...box.querySelectorAll('button:not(:disabled)')];const first=buttons[0],last=buttons.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});
+ box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();if(box.moreMenu?.open){if(typeof closeMoreMenu==='function')closeMoreMenu(box.moreMenu);else box.moreMenu.open=false;box.moreMenu.querySelector(':scope > summary')?.focus();return;}closePracticeFullscreen();}else if(e.key==='Tab'){const buttons=[...box.querySelectorAll('button:not(:disabled)')];const first=buttons[0],last=buttons.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});
 
  // It fills the browser window, not the whole screen: in the browser's fullscreen, Chrome puts its
  // own "×" at the top whenever the mouse goes up there, and nothing in the page can hide it (F11
@@ -9862,6 +9864,52 @@ function ensurePracticeControls() {
  // on and off again left it there, with nothing to put back).
  if(reset){const mine={...own,...(practicePendingSettings[practiceVideoId()]||{})};const hide=!Object.entries(mine).some(([key,value])=>practiceSettingDiffers(key,value));if(reset.hidden!==hide)reset.hidden=hide;}
 }
+// ---------- 全画面の「…」メニュー ----------
+// The lyrics panel's own "…" menu, moved into the fullscreen view's top right (left of 閉じる) while it
+// is open and put back when it closes, so every switch in it works as it does by the panel. What
+// works in place stays (ふりがな, カタカナ読み, ローマ字, 和訳, 歌詞を読み込み直す, 診断情報); what opens a
+// pane or a window outside the view (the 歌詞の検索・編集 group, タイミング調整, 設定) closes the view
+// first and then opens it by the panel. 全画面で表示 and A・A・A (the view has its own A−/A+) are
+// hidden there (style.css).
+function adoptPracticeMoreMenu(box, corner, close) {
+ const more = typeof lyricsToolsEl !== 'undefined' && lyricsToolsEl ? lyricsToolsEl.querySelector?.('#ytmls-more') : null;
+ if (!more || !corner?.insertBefore) return;
+ more.open = false;
+ box.moreHome = {parent: more.parentNode, next: more.nextSibling};
+ box.moreMenu = more;
+ corner.insertBefore(more, close);
+ more.addEventListener('click', practiceMenuLeave, true);
+ more.addEventListener('toggle', fitPracticeMoreMenu);
+}
+function returnPracticeMoreMenu(box) {
+ const more = box?.moreMenu, home = box?.moreHome;
+ if (!more || !home) return;
+ box.moreMenu = null; box.moreHome = null;
+ more.open = false;
+ delete more.dataset.closing;
+ more.removeEventListener('click', practiceMenuLeave, true);
+ more.removeEventListener('toggle', fitPracticeMoreMenu);
+ more.querySelector('.ytmls-more-menu')?.style.removeProperty('max-height');
+ if (home.parent?.isConnected) home.parent.insertBefore(more, home.next?.parentNode === home.parent ? home.next : null);
+}
+// As tall as the screen leaves below the button (the panel it is measured by otherwise is not drawn).
+function fitPracticeMoreMenu(event) {
+ const more = event.currentTarget, menu = more?.querySelector('.ytmls-more-menu');
+ if (!more?.open || !menu) return;
+ menu.style.maxHeight = Math.max(160, Math.floor(innerHeight - more.getBoundingClientRect().bottom - 24)) + 'px';
+}
+function practiceMenuLeave(event) {
+ const button = event.target?.closest?.('button');
+ if (!button || button.disabled) return;
+ const timing = typeof trackTimingButtonEl !== 'undefined' ? trackTimingButtonEl : null;
+ if (!button.closest('#ytmls-lyrics-menu') && button.id !== 'ytmls-open-settings' && button !== timing) return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+ closePracticeFullscreen(false);
+ // Once the page is drawn again, the same button by the panel (its pane opens there).
+ requestAnimationFrame(() => requestAnimationFrame(() => { if (button.isConnected) button.click(); }));
+}
+
 // ---------- ジャケットを押すと全画面の歌詞 ----------
 // On the Now Playing page, pressing the large cover (song mode, not the video) opens the fullscreen
 // lyrics, growing out of the cover as from the menu. Judged by where it was pressed (inside the
