@@ -102,11 +102,11 @@ test('a hidden menu button keeps its hint hidden, and the copy rows line up with
   assert.match(lg, /\.ytmls-diagnostics-button:not\(#_\) \{[\s\S]*?gap: 10px; width: 100%; min-height: 32px;[\s\S]*?font-size: 13\.5px;/);
 });
 
-test('the "…" menu fits without scrolling: one shared note, then lower rows; its scroll works beside the page', () => {
+test('the "…" menu fits without scrolling: no line under each waiting row, then lower rows; its scroll works beside the page', () => {
   const src = fs.readFileSync('src/content/helpful-ui.js', 'utf8');
   assert.match(src, /function packMoreMenu\(menu\)/);
   assert.match(src, /const merge = waiting >= 2;/);
-  assert.match(src, /薄い字の項目は、歌詞を読み込むと使えます/);
+  assert.doesNotMatch(src, /薄い字の項目は/);
   assert.match(src, /menu\.classList\.remove\('ytmls-menu-compact'\);/);
   // Decided as if 診断情報 were fully open, so opening or closing it never switches every row's height.
   assert.match(src, /const extra = details \? diagnosticsExtraHeight - shownNow : 0;/);

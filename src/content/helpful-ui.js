@@ -42,8 +42,8 @@
   }
 
   // The whole menu without scrolling (a scroll bar there was hard to use):
-  //   1. Two or more rows waiting for the lyrics: one note at the top instead of the same line under
-  //      each of them (those lines took the most room).
+  //   1. Two or more rows waiting for the lyrics: no line under each of them (the faded rows say it;
+  //      the same line under each one took the most room).
   //   2. Still taller than the room: slightly lower rows (ytmls-menu-compact). Decided as if 診断情報
   //      were open (what it adds is counted while it is closed), so opening or closing it never
   //      changes every row's height: that made the whole menu jump up and down.
@@ -55,13 +55,6 @@
     if (!body) return;
     const waiting = [...body.querySelectorAll('.ytmls-menu-hint[data-common]')].filter(hint => !hint.hidden).length;
     const merge = waiting >= 2;
-    let note = body.querySelector(':scope > .ytmls-menu-note');
-    if (merge && !note) {
-      note = document.createElement('p'); note.className = 'ytmls-menu-note';
-      note.textContent = '薄い字の項目は、歌詞を読み込むと使えます';
-      body.prepend(note);
-    }
-    if (note && note.hidden !== !merge) note.hidden = !merge;
     menu.classList.toggle('ytmls-hints-merged', merge);
     // Measured without the compact rows first, so it goes back to normal rows when there is room.
     const details = body.querySelector('.ytmls-diagnostic-details');
