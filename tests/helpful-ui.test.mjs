@@ -107,7 +107,10 @@ test('the "…" menu fits without scrolling: one shared note, then lower rows; i
   assert.match(src, /function packMoreMenu\(menu\)/);
   assert.match(src, /const merge = waiting >= 2;/);
   assert.match(src, /薄い字の項目は、曲と歌詞を読み込んだあとに使えます/);
-  assert.match(src, /menu\.classList\.remove\('ytmls-menu-compact'\);\s*if \(body\.scrollHeight > body\.clientHeight \+ 1\) menu\.classList\.add\('ytmls-menu-compact'\);/);
+  assert.match(src, /menu\.classList\.remove\('ytmls-menu-compact'\);/);
+  // Decided as if 診断情報 were fully open, so opening or closing it never switches every row's height.
+  assert.match(src, /const extra = details \? diagnosticsExtraHeight - shownNow : 0;/);
+  assert.match(src, /const compact = body\.scrollHeight \+ Math\.max\(0, extra\) > room \+ 1;/);
   const lg = fs.readFileSync('extension/liquid-glass.css', 'utf8');
   assert.match(lg, /\.ytmls-hints-merged \.ytmls-menu-hint\[data-common\] \{ display: none; \}/);
   assert.match(lg, /\.ytmls-menu-compact #ytmls-playback-menu > :is\(#ytmls-resync-button, #ytmls-track-offset-button\) \{ min-height: 28px !important; \}/);

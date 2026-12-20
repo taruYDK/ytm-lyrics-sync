@@ -44,9 +44,12 @@
   // The whole menu without scrolling (a scroll bar there was hard to use):
   //   1. Two or more rows waiting for the lyrics: one note at the top instead of the same line under
   //      each of them (those lines took the most room).
-  //   2. Still taller than the room: slightly lower rows (ytmls-menu-compact).
+  //   2. Still taller than the room: slightly lower rows (ytmls-menu-compact). Decided as if 診断情報
+  //      were open (what it adds is counted while it is closed), so opening or closing it never
+  //      changes every row's height: that made the whole menu jump up and down.
   // The scroll bar stays only as a last resort on a very short window.
   const COMMON_MENU_HINT = '曲と歌詞の読み込み後に使用できます';
+  let diagnosticsExtraHeight = 104; // what an open 診断情報 adds (its contents, measured when shown)
   function packMoreMenu(menu) {
     const body = menu.querySelector?.('.ytmls-more-body');
     if (!body) return;
@@ -61,8 +64,25 @@
     if (note && note.hidden !== !merge) note.hidden = !merge;
     menu.classList.toggle('ytmls-hints-merged', merge);
     // Measured without the compact rows first, so it goes back to normal rows when there is room.
+    const details = body.querySelector('.ytmls-diagnostic-details');
     menu.classList.remove('ytmls-menu-compact');
-    if (body.scrollHeight > body.clientHeight + 1) menu.classList.add('ytmls-menu-compact');
+    // The height with 診断情報 fully open, whether it is closed, opening or closing (its open/close
+    // motion changes its height for a moment; measuring that made the rows switch back and forth).
+    const summary = details?.querySelector(':scope > summary');
+    const inner = details?.querySelector('#ytmls-diagnostics');
+    if (inner?.offsetHeight > 0) diagnosticsExtraHeight = inner.offsetHeight;
+    const shownNow = details && summary ? Math.max(0, details.offsetHeight - summary.offsetHeight) : 0;
+    const extra = details ? diagnosticsExtraHeight - shownNow : 0;
+    const max = parseFloat(menu.style.maxHeight);
+    const room = Number.isFinite(max) ? max - (menu.offsetHeight - body.clientHeight) : body.clientHeight;
+    const compact = body.scrollHeight + Math.max(0, extra) > room + 1;
+    if (compact) menu.classList.add('ytmls-menu-compact');
+    // Opened 診断情報 that still does not fit: bring its rows into view once.
+    if (details?.open && !details.dataset.ytmlsShown && body.scrollHeight > body.clientHeight + 1) {
+      details.dataset.ytmlsShown = '1';
+      body.scrollTo?.({top: body.scrollHeight, behavior: 'smooth'});
+    }
+    if (details && !details.open) delete details.dataset.ytmlsShown;
   }
 
   function updateHelpfulUi() {
