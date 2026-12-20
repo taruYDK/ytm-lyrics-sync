@@ -937,7 +937,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 @keyframes ytmlsReloadIn { from { opacity:0; transform:translate(-50%,-14px) scale(.96); } }
 #ytmls-reload-notice .ytmls-reload-icon {
   flex:none; width:30px; height:30px; padding:6px; box-sizing:border-box; border-radius:50%;
-  fill:#fff; background:var(--ytmls-accent,#ff4e6a);
+  fill:#fff; background:#ff4e6a;
 }
 #ytmls-reload-notice .ytmls-reload-text { display:flex; flex-direction:column; min-width:0; }
 #ytmls-reload-notice .ytmls-reload-text strong { font-size:14px; font-weight:700; }
