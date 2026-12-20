@@ -1568,24 +1568,34 @@ function perfProbeHint() {
     }));
   }
 
+  // The sheen is its own small element for the moment it runs, not the line's ::after: the time shown
+  // over a line under the pointer is its ::after (and the plate behind it its ::before), and pressing
+  // a line (the pointer on it) sent that time flying across the line.
   let seekFlash = null;
   function flashSeekLine(row) {
     if (!row || !playerFeedbackEnabled()) return;
     if (seekFlash) {
-      seekFlash.effect.target.classList.remove('ytmls-seek-flash');
-      seekFlash.cancel();
+      seekFlash.row.classList.remove('ytmls-seek-flash');
+      seekFlash.sheen.remove();
+      seekFlash.animation.cancel();
     }
+    if (typeof row.append !== 'function') return;
+    const sheen = document.createElement('span');
+    sheen.className = 'ytmls-seek-sheen';
+    sheen.setAttribute('aria-hidden', 'true');
     row.classList.add('ytmls-seek-flash');
-    const animation = row.animate([
+    row.append(sheen);
+    const animation = sheen.animate([
       { transform: 'translateX(0)', opacity: 0 },
       { opacity: 1, offset: 0.18 },
       { transform: 'translateX(250%)', opacity: 0 }
-    ], { pseudoElement: '::after', duration: 420, easing: 'ease-out' });
-    seekFlash = animation;
+    ], { duration: 420, easing: 'ease-out' });
+    seekFlash = { row, sheen, animation };
     // A small bounce of the line itself (scale: added to the wave's translate, nothing replaced).
     if (typeof row.animate === 'function') row.animate([{scale: '1'}, {scale: '1.025', offset: .35}, {scale: '1'}], {duration: 360, easing: 'cubic-bezier(.3, .7, .4, 1)'});
     const release = () => {
-      if (seekFlash !== animation) return;
+      sheen.remove();
+      if (seekFlash?.animation !== animation) return;
       row.classList.remove('ytmls-seek-flash');
       seekFlash = null;
     };

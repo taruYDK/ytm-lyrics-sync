@@ -443,3 +443,13 @@ test('fullscreen "…" menu goes back to the panel also when the panel is off th
   assert.doesNotMatch(body, /isConnected/);
   assert.match(body, /if \(parent\) parent\.insertBefore\(more, home\.next\?\.parentNode === parent \? home\.next : null\);/);
 });
+
+test('line press sheen: its own small element, not the line\'s ::after (the time shown over the line under the pointer)', () => {
+  const motion = read('src/content/player-motion.js');
+  assert.match(motion, /sheen\.className = 'ytmls-seek-sheen';/);
+  assert.match(motion, /const animation = sheen\.animate\(\[/);
+  assert.doesNotMatch(motion, /pseudoElement: '::after'/);
+  const css = read('extension/extra-motion.css');
+  assert.match(css, /\.ytmls-seek-flash > \.ytmls-seek-sheen \{/);
+  assert.doesNotMatch(css, /\.ytmls-seek-flash::after/);
+});
