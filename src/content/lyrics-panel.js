@@ -876,6 +876,7 @@
     if (!detailed) return [...basic,
       `Next lyrics: ${typeof prefetchDiagnostics === "function" ? prefetchDiagnostics() : "n/a"}`,
       `Perf: ${typeof perfProbeDiagnostics === "function" ? perfProbeDiagnostics() : "n/a"}`,
+      `Heavy hint: ${typeof perfProbeHint === "function" ? perfProbeHint() : "-"}`,
     ].join("\n");
     return [
       `Extension: ${snapshot.version}`,
@@ -900,6 +901,7 @@
       `Toast: ${toastDiagnostics()}`,
       `Song menu: ${globalThis.ytmlsSongMenuDebug || (() => { try { return globalThis.ytmlsNoteSongMenu?.() || "none in the page"; } catch (error) { return `error ${String(error?.message || error).slice(0, 80)}`; } })()}`,
       `Perf: ${typeof perfProbeDiagnostics === "function" ? perfProbeDiagnostics() : "n/a"}`,
+      `Heavy hint: ${typeof perfProbeHint === "function" ? perfProbeHint() : "-"}`,
     ].join("\n");
   }
 

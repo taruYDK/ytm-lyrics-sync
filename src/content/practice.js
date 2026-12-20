@@ -219,6 +219,7 @@ function closePracticeFullscreen(animate = true) {
  if (!box || box.inert) return;
  box.inert = true;
  returnPracticeMoreMenu(box);
+ if(box.glassPainted)document.removeEventListener('ytmls-glass-artwork-painted',box.glassPainted);
  // The page underneath moves again from the moment the lyrics start to fade away.
  document.documentElement.classList.remove('ytmls-fullscreen-open');
  // The page is drawn again before the artwork flies back into it (it measures where to land).
@@ -248,13 +249,24 @@ function closePracticeFullscreen(animate = true) {
  flyPracticeCover(box,false);
  box.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.985)'}], {duration:180,easing:'ease-in',fill:'forwards'}).finished.then(finish,finish);
 }
-function paintPracticeBackground(box) {
+// The background's colours change with the song: the last one stays on top as a copy and fades away
+// (instead of switching in one frame). Music Glass paints its new background at once when the cover
+// has loaded (ytmls-glass-artwork-painted); without it, when the picture drawn here changes.
+function fadePracticeBackdrop(box,canvas){
+ if(!canvas?.width||!playerFeedbackEnabled()||typeof canvas.animate!=='function')return;
+ const old=document.createElement('canvas');old.width=canvas.width;old.height=canvas.height;old.className=canvas.className;old.setAttribute('aria-hidden','true');
+ const ctx=old.getContext('2d');if(!ctx)return;ctx.drawImage(canvas,0,0);
+ canvas.after(old);
+ old.animate([{opacity:getComputedStyle(canvas).opacity},{opacity:0}],{duration:700,easing:'ease'}).finished.then(()=>old.remove(),()=>old.remove());
+}
+function paintPracticeBackground(box,fade=false) {
  const canvas=box.querySelector('canvas'),ctx=canvas.getContext('2d');
  const glass=document.getElementById('music-glass-backdrop');
- if(glass?.tagName==='CANVAS'){ctx.clearRect(0,0,96,96);ctx.drawImage(glass,0,0,96,96);canvas.dataset.art='';return;}
+ if(glass?.tagName==='CANVAS'){if(fade)fadePracticeBackdrop(box,canvas);ctx.clearRect(0,0,96,96);ctx.drawImage(glass,0,0,96,96);canvas.dataset.art='';return;}
  const image=document.querySelector('ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img');
  const art=image?.currentSrc||image?.src||'';
  if(!image?.complete||!image.naturalWidth||canvas.dataset.art===art)return;
+ if(canvas.dataset.art)fadePracticeBackdrop(box,canvas);
  canvas.dataset.art=art;const side=Math.min(image.naturalWidth,image.naturalHeight);
  ctx.clearRect(0,0,96,96);ctx.filter='blur(5px) saturate(1.2) brightness(.55)';
  ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,-12,-12,120,120);ctx.filter='none';
@@ -269,6 +281,8 @@ function openPracticeFullscreen() {
  const corner=document.createElement('div');corner.className='ytmls-full-corner';box.append(corner);const close=practiceButton(corner,'閉じる',closePracticeFullscreen);close.className='ytmls-full-close';
  // A round × like Apple's (the word 閉じる stays as its name for screen readers and as its tooltip).
  adoptPracticeMoreMenu(box,corner,close);
+ box.glassPainted=()=>{if(practiceFullscreen===box&&!box.inert)paintPracticeBackground(box,true);};
+ document.addEventListener('ytmls-glass-artwork-painted',box.glassPainted);
  close.setAttribute('aria-label','閉じる');close.title='閉じる（Esc）';close.innerHTML='<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
  const toolbar = document.createElement('div');
  toolbar.className = 'ytmls-full-size';
@@ -403,15 +417,21 @@ function updatePracticeFullscreenHeader(box) {
  if(!STATE.lines.length){const media=navigator.mediaSession?.metadata;titleText=String(media?.title||document.querySelector('ytmusic-player-bar .title')?.textContent||'').trim();artistText=String(media?.artist||'').trim();}
  titleText=titleText||'歌詞';
  const heading=box.querySelector('.ytmls-full-head h1');
+ // Another song (not the first fill): the title and artist come in from a little smaller, as the cover
+ // crossfades, instead of switching in one frame.
+ const titleChanged=heading.textContent!==titleText&&Boolean(heading.textContent);
  if(heading.textContent!==titleText)heading.textContent=titleText;
  const artist=box.querySelector('.ytmls-full-artist');
  if(artist.textContent!==artistText)artist.textContent=artistText;artist.hidden=!artistText;
+ if(titleChanged&&playerFeedbackEnabled())for(const el of [heading,artist])if(typeof el.animate==='function')el.animate([{opacity:0,scale:'.96'},{opacity:1,scale:'1'}],{duration:460,easing:'cubic-bezier(.2,.8,.3,1)'});
  const image=document.querySelector('ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img');
  const base=image?.getAttribute('src')||image?.currentSrc||image?.src||'';const cover=box.querySelector('.ytmls-full-cover');
  // The same cover at 1200px (cover-sharpen.js; the player bar's is a small thumbnail shown large), or
  // the picture as it is when there is no larger one or it does not load.
  const large=typeof largeCoverUrl==='function'?largeCoverUrl(base):'';
- if(cover.dataset.base!==base){cover.dataset.base=base;const old=cover.getAttribute('src');if(base){cover.onerror=large?()=>{cover.onerror=null;if(cover.dataset.base===base)cover.src=base;}:null;cover.src=large||base;globalThis.ytmlsCrossfadeImage?.(cover,old);}else cover.removeAttribute('src');}
+ if(cover.dataset.base!==base){cover.dataset.base=base;const old=cover.getAttribute('src');if(base){cover.onerror=large?()=>{cover.onerror=null;if(cover.dataset.base===base)cover.src=base;}:null;cover.src=large||base;globalThis.ytmlsCrossfadeImage?.(cover,old);
+  // With the crossfade, a short grow from 96% (scale: added to the pause's transform, not replacing it).
+  if(old&&playerFeedbackEnabled()&&typeof cover.animate==='function')cover.animate([{scale:'.96'},{scale:'1'}],{duration:520,easing:'cubic-bezier(.2,.8,.3,1)'});}else cover.removeAttribute('src');}
  const src=base;
  if(cover.hidden!==!src)cover.hidden=!src;
 }

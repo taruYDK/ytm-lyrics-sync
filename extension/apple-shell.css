@@ -1458,11 +1458,14 @@ html.ytmls-am.music-glass ytmusic-player:not([video-mode]) #song-image[data-ytml
 
 /* Paused: the lyrics settle back a little, with the cover and the drifting background (the sound
    fades out at the same time, player-bridge.js). Back at once on play. */
+/* Over the same time as the sound's fade (一時停止で音をふわっと消す: off, short, long; space-playback.js
+   --ytmls-pause-fade) plus a little, so the sound and the lyrics settle together. The fullscreen
+   lyrics do this with or without the Mac-style screen. */
 html.ytmls-am #ytmls-panel #ytmls-list,
 #ytmls-fullscreen.ytmls-full-mac .ytmls-full-list { transition: opacity .35s ease; }
 html.ytmls-am.ytmls-am-paused #ytmls-panel #ytmls-list,
-html.ytmls-am #ytmls-fullscreen.ytmls-full-mac[data-playing="false"] .ytmls-full-list {
-  opacity: .62; transition: opacity .8s ease .25s;
+#ytmls-fullscreen.ytmls-full-mac[data-playing="false"] .ytmls-full-list {
+  opacity: .62; transition: opacity calc(var(--ytmls-pause-fade, 300ms) + 450ms) ease;
 }
 @media (prefers-reduced-motion: reduce) {
   html.ytmls-am #ytmls-panel #ytmls-list, #ytmls-fullscreen.ytmls-full-mac .ytmls-full-list { transition: none; }

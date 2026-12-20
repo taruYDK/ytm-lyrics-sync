@@ -16,11 +16,16 @@
     position: absolute;
     pointer-events: none;
     left: 0;
+    top: 0;
     bottom: 2px;
     width: 28%;
-    height: 2px;
+    height: auto;
     opacity: 0;
-    background: linear-gradient(90deg, transparent, rgb(var(--ytmls-art-accent, 255 255 255)), transparent);
+    border-radius: 10px;
+    /* A soft glass sheen across the line, with the bright stroke along its foot as before. */
+    background:
+      linear-gradient(90deg, transparent, rgb(var(--ytmls-art-accent, 255 255 255)), transparent) bottom / 100% 2px no-repeat,
+      linear-gradient(90deg, transparent, rgb(255 255 255 / .16), transparent);
   }
 }
 @media (prefers-reduced-motion: no-preference) {

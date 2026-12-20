@@ -518,6 +518,36 @@ function perfProbeFramesText() {
  return `slowFrames20s=${frames.length} total=${Math.round(total)}ms worst=${Math.round(worst)}ms scripts=${Math.round(scriptTotal)}ms rafCallbacks=${Math.round(render)}ms styleLayout=${Math.round(layout)}ms top=[${top || 'none'}]`;
 }
 
+// A one-line hint for the diagnostics when frames kept coming late (5 or more in 20 seconds): what
+// most likely made them slow, and the setting that would make it lighter. Worked out from the same
+// numbers (YouTube Music's scripts or this extension's, the drawing, this extension's own loops).
+function perfProbeHint() {
+ if (!globalThis.ytmlsPerfOn) return '-';
+ const cutoff = performance.now() - 20000;
+ const frames = perfProbeFrames.filter(entry => entry.startTime >= cutoff);
+ if (frames.length < 5) return '重さは問題ありません';
+ let page = 0, ext = 0, layout = 0, total = 0;
+ for (const entry of frames) {
+  total += entry.duration;
+  if (entry.styleAndLayoutStart) layout += Math.max(0, entry.startTime + entry.duration - entry.styleAndLayoutStart);
+  for (const script of entry.scripts || []) {
+   if (/^chrome-extension:/.test(script.sourceURL || '')) ext += script.duration; else page += script.duration;
+  }
+ }
+ const slot = Math.floor(performance.now() / 1000);
+ const own = [...perfProbeOwn].map(([name, entry]) => {
+  let sum = 0;
+  for (const [key, ms] of entry.slots) if (key >= slot - 20) sum += ms;
+  return [name, sum];
+ }).sort((a, b) => b[1] - a[1])[0];
+ if (page > ext * 3 && page > layout) return 'YouTube Music 自身の処理が重い（拡張機能の設定では軽くなりにくい）';
+ if (layout > total * .4 && layout > page) return '画面の描き直しが多い → 設定の「画面のアニメーション」をオフ、または「ぼかしたジャケットを背景に敷く」を「止まった」に';
+ const name = own?.[0] || '';
+ if (/background|ambient/i.test(name)) return '動く背景が重い → 設定の「ぼかしたジャケットを背景に敷く」を「止まった」か「使わない」に';
+ if (/lyrics tracking|word/i.test(name)) return '歌詞を追う処理が重い → 設定の「歌っている単語を光らせる」か「行ごとの歌詞を左から塗る」をオフに';
+ return ext > page ? '拡張機能の処理が重い → 設定の「画面のアニメーション」をオフにすると軽くなります' : 'YouTube Music 自身の処理が重い（拡張機能の設定では軽くなりにくい）';
+}
+
 // Feature: theme.js
   let lastThemeCheck = 0;
   const observedThemeRoots = new WeakSet();
@@ -1552,6 +1582,8 @@ function perfProbeFramesText() {
       { transform: 'translateX(250%)', opacity: 0 }
     ], { pseudoElement: '::after', duration: 420, easing: 'ease-out' });
     seekFlash = animation;
+    // A small bounce of the line itself (scale: added to the wave's translate, nothing replaced).
+    if (typeof row.animate === 'function') row.animate([{scale: '1'}, {scale: '1.025', offset: .35}, {scale: '1'}], {duration: 360, easing: 'cubic-bezier(.3, .7, .4, 1)'});
     const release = () => {
       if (seekFlash !== animation) return;
       row.classList.remove('ytmls-seek-flash');
@@ -2620,6 +2652,7 @@ addEventListener('message', (event) => {
     if (!detailed) return [...basic,
       `Next lyrics: ${typeof prefetchDiagnostics === "function" ? prefetchDiagnostics() : "n/a"}`,
       `Perf: ${typeof perfProbeDiagnostics === "function" ? perfProbeDiagnostics() : "n/a"}`,
+      `Heavy hint: ${typeof perfProbeHint === "function" ? perfProbeHint() : "-"}`,
     ].join("\n");
     return [
       `Extension: ${snapshot.version}`,
@@ -2644,6 +2677,7 @@ addEventListener('message', (event) => {
       `Toast: ${toastDiagnostics()}`,
       `Song menu: ${globalThis.ytmlsSongMenuDebug || (() => { try { return globalThis.ytmlsNoteSongMenu?.() || "none in the page"; } catch (error) { return `error ${String(error?.message || error).slice(0, 80)}`; } })()}`,
       `Perf: ${typeof perfProbeDiagnostics === "function" ? perfProbeDiagnostics() : "n/a"}`,
+      `Heavy hint: ${typeof perfProbeHint === "function" ? perfProbeHint() : "-"}`,
     ].join("\n");
   }
 
@@ -9442,6 +9476,7 @@ function closePracticeFullscreen(animate = true) {
  if (!box || box.inert) return;
  box.inert = true;
  returnPracticeMoreMenu(box);
+ if(box.glassPainted)document.removeEventListener('ytmls-glass-artwork-painted',box.glassPainted);
  // The page underneath moves again from the moment the lyrics start to fade away.
  document.documentElement.classList.remove('ytmls-fullscreen-open');
  // The page is drawn again before the artwork flies back into it (it measures where to land).
@@ -9471,13 +9506,24 @@ function closePracticeFullscreen(animate = true) {
  flyPracticeCover(box,false);
  box.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.985)'}], {duration:180,easing:'ease-in',fill:'forwards'}).finished.then(finish,finish);
 }
-function paintPracticeBackground(box) {
+// The background's colours change with the song: the last one stays on top as a copy and fades away
+// (instead of switching in one frame). Music Glass paints its new background at once when the cover
+// has loaded (ytmls-glass-artwork-painted); without it, when the picture drawn here changes.
+function fadePracticeBackdrop(box,canvas){
+ if(!canvas?.width||!playerFeedbackEnabled()||typeof canvas.animate!=='function')return;
+ const old=document.createElement('canvas');old.width=canvas.width;old.height=canvas.height;old.className=canvas.className;old.setAttribute('aria-hidden','true');
+ const ctx=old.getContext('2d');if(!ctx)return;ctx.drawImage(canvas,0,0);
+ canvas.after(old);
+ old.animate([{opacity:getComputedStyle(canvas).opacity},{opacity:0}],{duration:700,easing:'ease'}).finished.then(()=>old.remove(),()=>old.remove());
+}
+function paintPracticeBackground(box,fade=false) {
  const canvas=box.querySelector('canvas'),ctx=canvas.getContext('2d');
  const glass=document.getElementById('music-glass-backdrop');
- if(glass?.tagName==='CANVAS'){ctx.clearRect(0,0,96,96);ctx.drawImage(glass,0,0,96,96);canvas.dataset.art='';return;}
+ if(glass?.tagName==='CANVAS'){if(fade)fadePracticeBackdrop(box,canvas);ctx.clearRect(0,0,96,96);ctx.drawImage(glass,0,0,96,96);canvas.dataset.art='';return;}
  const image=document.querySelector('ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img');
  const art=image?.currentSrc||image?.src||'';
  if(!image?.complete||!image.naturalWidth||canvas.dataset.art===art)return;
+ if(canvas.dataset.art)fadePracticeBackdrop(box,canvas);
  canvas.dataset.art=art;const side=Math.min(image.naturalWidth,image.naturalHeight);
  ctx.clearRect(0,0,96,96);ctx.filter='blur(5px) saturate(1.2) brightness(.55)';
  ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,-12,-12,120,120);ctx.filter='none';
@@ -9492,6 +9538,8 @@ function openPracticeFullscreen() {
  const corner=document.createElement('div');corner.className='ytmls-full-corner';box.append(corner);const close=practiceButton(corner,'閉じる',closePracticeFullscreen);close.className='ytmls-full-close';
  // A round × like Apple's (the word 閉じる stays as its name for screen readers and as its tooltip).
  adoptPracticeMoreMenu(box,corner,close);
+ box.glassPainted=()=>{if(practiceFullscreen===box&&!box.inert)paintPracticeBackground(box,true);};
+ document.addEventListener('ytmls-glass-artwork-painted',box.glassPainted);
  close.setAttribute('aria-label','閉じる');close.title='閉じる（Esc）';close.innerHTML='<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
  const toolbar = document.createElement('div');
  toolbar.className = 'ytmls-full-size';
@@ -9626,15 +9674,21 @@ function updatePracticeFullscreenHeader(box) {
  if(!STATE.lines.length){const media=navigator.mediaSession?.metadata;titleText=String(media?.title||document.querySelector('ytmusic-player-bar .title')?.textContent||'').trim();artistText=String(media?.artist||'').trim();}
  titleText=titleText||'歌詞';
  const heading=box.querySelector('.ytmls-full-head h1');
+ // Another song (not the first fill): the title and artist come in from a little smaller, as the cover
+ // crossfades, instead of switching in one frame.
+ const titleChanged=heading.textContent!==titleText&&Boolean(heading.textContent);
  if(heading.textContent!==titleText)heading.textContent=titleText;
  const artist=box.querySelector('.ytmls-full-artist');
  if(artist.textContent!==artistText)artist.textContent=artistText;artist.hidden=!artistText;
+ if(titleChanged&&playerFeedbackEnabled())for(const el of [heading,artist])if(typeof el.animate==='function')el.animate([{opacity:0,scale:'.96'},{opacity:1,scale:'1'}],{duration:460,easing:'cubic-bezier(.2,.8,.3,1)'});
  const image=document.querySelector('ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img');
  const base=image?.getAttribute('src')||image?.currentSrc||image?.src||'';const cover=box.querySelector('.ytmls-full-cover');
  // The same cover at 1200px (cover-sharpen.js; the player bar's is a small thumbnail shown large), or
  // the picture as it is when there is no larger one or it does not load.
  const large=typeof largeCoverUrl==='function'?largeCoverUrl(base):'';
- if(cover.dataset.base!==base){cover.dataset.base=base;const old=cover.getAttribute('src');if(base){cover.onerror=large?()=>{cover.onerror=null;if(cover.dataset.base===base)cover.src=base;}:null;cover.src=large||base;globalThis.ytmlsCrossfadeImage?.(cover,old);}else cover.removeAttribute('src');}
+ if(cover.dataset.base!==base){cover.dataset.base=base;const old=cover.getAttribute('src');if(base){cover.onerror=large?()=>{cover.onerror=null;if(cover.dataset.base===base)cover.src=base;}:null;cover.src=large||base;globalThis.ytmlsCrossfadeImage?.(cover,old);
+  // With the crossfade, a short grow from 96% (scale: added to the pause's transform, not replacing it).
+  if(old&&playerFeedbackEnabled()&&typeof cover.animate==='function')cover.animate([{scale:'.96'},{scale:'1'}],{duration:520,easing:'cubic-bezier(.2,.8,.3,1)'});}else cover.removeAttribute('src');}
  const src=base;
  if(cover.hidden!==!src)cover.hidden=!src;
 }

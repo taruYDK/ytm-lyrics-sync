@@ -46,6 +46,8 @@
       { transform: 'translateX(250%)', opacity: 0 }
     ], { pseudoElement: '::after', duration: 420, easing: 'ease-out' });
     seekFlash = animation;
+    // A small bounce of the line itself (scale: added to the wave's translate, nothing replaced).
+    if (typeof row.animate === 'function') row.animate([{scale: '1'}, {scale: '1.025', offset: .35}, {scale: '1'}], {duration: 360, easing: 'cubic-bezier(.3, .7, .4, 1)'});
     const release = () => {
       if (seekFlash !== animation) return;
       row.classList.remove('ytmls-seek-flash');

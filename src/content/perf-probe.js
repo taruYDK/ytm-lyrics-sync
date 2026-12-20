@@ -81,3 +81,33 @@ function perfProbeFramesText() {
  const worst = Math.max(...frames.map(entry => entry.duration));
  return `slowFrames20s=${frames.length} total=${Math.round(total)}ms worst=${Math.round(worst)}ms scripts=${Math.round(scriptTotal)}ms rafCallbacks=${Math.round(render)}ms styleLayout=${Math.round(layout)}ms top=[${top || 'none'}]`;
 }
+
+// A one-line hint for the diagnostics when frames kept coming late (5 or more in 20 seconds): what
+// most likely made them slow, and the setting that would make it lighter. Worked out from the same
+// numbers (YouTube Music's scripts or this extension's, the drawing, this extension's own loops).
+function perfProbeHint() {
+ if (!globalThis.ytmlsPerfOn) return '-';
+ const cutoff = performance.now() - 20000;
+ const frames = perfProbeFrames.filter(entry => entry.startTime >= cutoff);
+ if (frames.length < 5) return '重さは問題ありません';
+ let page = 0, ext = 0, layout = 0, total = 0;
+ for (const entry of frames) {
+  total += entry.duration;
+  if (entry.styleAndLayoutStart) layout += Math.max(0, entry.startTime + entry.duration - entry.styleAndLayoutStart);
+  for (const script of entry.scripts || []) {
+   if (/^chrome-extension:/.test(script.sourceURL || '')) ext += script.duration; else page += script.duration;
+  }
+ }
+ const slot = Math.floor(performance.now() / 1000);
+ const own = [...perfProbeOwn].map(([name, entry]) => {
+  let sum = 0;
+  for (const [key, ms] of entry.slots) if (key >= slot - 20) sum += ms;
+  return [name, sum];
+ }).sort((a, b) => b[1] - a[1])[0];
+ if (page > ext * 3 && page > layout) return 'YouTube Music 自身の処理が重い（拡張機能の設定では軽くなりにくい）';
+ if (layout > total * .4 && layout > page) return '画面の描き直しが多い → 設定の「画面のアニメーション」をオフ、または「ぼかしたジャケットを背景に敷く」を「止まった」に';
+ const name = own?.[0] || '';
+ if (/background|ambient/i.test(name)) return '動く背景が重い → 設定の「ぼかしたジャケットを背景に敷く」を「止まった」か「使わない」に';
+ if (/lyrics tracking|word/i.test(name)) return '歌詞を追う処理が重い → 設定の「歌っている単語を光らせる」か「行ごとの歌詞を左から塗る」をオフに';
+ return ext > page ? '拡張機能の処理が重い → 設定の「画面のアニメーション」をオフにすると軽くなります' : 'YouTube Music 自身の処理が重い（拡張機能の設定では軽くなりにくい）';
+}

@@ -401,3 +401,29 @@ test('fullscreen "…" menu: the panel\'s own menu moves into the view and back;
   const css = read('extension/style.css');
   assert.match(css, /#ytmls-fullscreen #ytmls-more :is\(\.ytmls-size-presets, \[data-icon="expand"\]\) \{ display: none !important; \}/);
 });
+
+test('fullscreen song change: title and artist come in from 96%, the cover grows from 96% with its crossfade, the old background fades away', () => {
+  const practice = read('src/content/practice.js');
+  assert.match(practice, /if\(titleChanged&&playerFeedbackEnabled\(\)\)for\(const el of \[heading,artist\]\)/);
+  assert.match(practice, /cover\.animate\(\[\{scale:'\.96'\},\{scale:'1'\}\]/);
+  assert.match(practice, /function fadePracticeBackdrop\(box,canvas\)\{/);
+  assert.match(practice, /document\.addEventListener\('ytmls-glass-artwork-painted',box\.glassPainted\);/);
+  assert.match(practice, /if\(box\.glassPainted\)document\.removeEventListener\('ytmls-glass-artwork-painted',box\.glassPainted\);/);
+});
+
+test('line press: a glass sheen across the line and a small bounce; pause: the lyrics settle over the sound\'s fade', () => {
+  assert.match(read('src/content/player-motion.js'), /row\.animate\(\[\{scale: '1'\}, \{scale: '1\.025', offset: \.35\}, \{scale: '1'\}\]/);
+  assert.match(read('extension/extra-motion.css'), /linear-gradient\(90deg, transparent, rgb\(255 255 255 \/ \.16\), transparent\);/);
+  assert.match(read('extension/space-playback.js'), /setProperty\('--ytmls-pause-fade', `\$\{fadeMs\}ms`\)/);
+  const css = read('extension/apple-shell.css');
+  assert.match(css, /#ytmls-fullscreen\.ytmls-full-mac\[data-playing="false"\] \.ytmls-full-list \{\n  opacity: \.62; transition: opacity calc\(var\(--ytmls-pause-fade, 300ms\) \+ 450ms\) ease;/);
+  assert.doesNotMatch(css, /html\.ytmls-am #ytmls-fullscreen\.ytmls-full-mac\[data-playing="false"\] \.ytmls-full-list/);
+});
+
+test('diagnostics: a heavy hint names the likely cause and the setting that lightens it', () => {
+  const probe = read('src/content/perf-probe.js');
+  assert.match(probe, /function perfProbeHint\(\) \{/);
+  assert.match(probe, /if \(frames\.length < 5\) return '重さは問題ありません';/);
+  assert.match(probe, /'動く背景が重い → 設定の「ぼかしたジャケットを背景に敷く」を「止まった」か「使わない」に'/);
+  assert.equal((read('src/content/lyrics-panel.js').match(/`Heavy hint: \$\{typeof perfProbeHint === "function" \? perfProbeHint\(\) : "-"\}`/g) || []).length, 2);
+});
