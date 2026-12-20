@@ -68,6 +68,8 @@
   -webkit-backdrop-filter: var(--lg-backdrop);
   backdrop-filter: var(--lg-backdrop);
 }
+#ytmls-reload-notice { border-radius: 999px; }
+@media (max-width:520px) { #ytmls-reload-notice { border-radius: 20px; } }
 /* No lens on surfaces with text: Chrome can draw an element with an SVG backdrop filter at a lower
    resolution, which blurred their labels on high-DPI screens. They keep the plain blur. */
 /* ---------- その他 menu, like an iPhone menu ----------

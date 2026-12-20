@@ -923,15 +923,43 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 @media (prefers-reduced-motion: reduce) {
   .ytmls-track-health { animation: none !important; }
 }
+/* Reload notice: a small glass card that slides down — icon, short title + one line, a capsule
+   button and a quiet close. */
 #ytmls-reload-notice {
-  position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:2147483647;
-  width:min(650px,90vw); padding:16px; border:1px solid #ffad55; border-radius:12px;
-  background:var(--ytmls-bg); color:var(--ytmls-text); font:14px/1.6 sans-serif; box-shadow:0 4px 24px #0009;
+  position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:2147483647;
+  display:flex; align-items:center; gap:12px; box-sizing:border-box;
+  width:max-content; max-width:min(560px,calc(100vw - 24px)); padding:10px 10px 10px 14px;
+  border:1px solid rgb(255 255 255 / .16); border-radius:999px;
+  background:var(--ytmls-bg); color:var(--ytmls-text); font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+  box-shadow:0 10px 32px rgb(0 0 0 / .35);
+  animation:ytmlsReloadIn .42s cubic-bezier(.2,.9,.25,1.15) both;
 }
+@keyframes ytmlsReloadIn { from { opacity:0; transform:translate(-50%,-14px) scale(.96); } }
+#ytmls-reload-notice .ytmls-reload-icon {
+  flex:none; width:30px; height:30px; padding:6px; box-sizing:border-box; border-radius:50%;
+  fill:#fff; background:var(--ytmls-accent,#ff4e6a);
+}
+#ytmls-reload-notice .ytmls-reload-text { display:flex; flex-direction:column; min-width:0; }
+#ytmls-reload-notice .ytmls-reload-text strong { font-size:14px; font-weight:700; }
+#ytmls-reload-notice .ytmls-reload-text span { opacity:.72; }
 #ytmls-reload-notice button {
-  display:block; margin-top:10px; padding:8px 14px; border:1px solid #ffad55;
-  border-radius:7px; color:var(--ytmls-text); background:#5a3820; cursor:pointer;
+  flex:none; border:0; cursor:pointer; font:inherit; color:inherit; background:none;
+  text-shadow:none !important;
 }
+#ytmls-reload-notice .ytmls-reload-go {
+  margin-left:4px; padding:7px 16px; border-radius:999px; font-weight:700;
+  color:#111; background:#fff; transition:transform .15s ease, background .15s ease;
+}
+#ytmls-reload-notice .ytmls-reload-go:hover { background:rgb(255 255 255 / .86); }
+#ytmls-reload-notice .ytmls-reload-go:active { transform:scale(.95); }
+#ytmls-reload-notice .ytmls-reload-close {
+  width:28px; height:28px; border-radius:50%; font-size:16px; line-height:1; opacity:.6;
+}
+#ytmls-reload-notice .ytmls-reload-close:hover { opacity:1; background:rgb(255 255 255 / .1); }
+@media (max-width:520px) { #ytmls-reload-notice { border-radius:20px; } }
+@media (prefers-reduced-motion: reduce) { #ytmls-reload-notice { animation:none; } }
+:root[data-ytmls-theme="light"] #ytmls-reload-notice .ytmls-reload-go { color:#fff; background:#111; }
+:root[data-ytmls-theme="light"] #ytmls-reload-notice .ytmls-reload-close:hover { background:rgb(0 0 0 / .06); }
 #ytmls-more { position:relative; }
 #ytmls-more > summary { list-style:none; cursor:pointer; display:flex; align-items:center; box-sizing:border-box; line-height:16px; }
 #ytmls-more > summary::-webkit-details-marker { display:none; }
