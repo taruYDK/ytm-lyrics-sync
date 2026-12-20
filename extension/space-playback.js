@@ -24,9 +24,16 @@
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'sync' && changes.pauseFadeMs) { fadeMs = [0, 300, 700].includes(changes.pauseFadeMs.newValue) ? changes.pauseFadeMs.newValue : 300; sendFade(); }
   });
+  // 曲ごとの音量をそろえる (player-bridge.js): sent with the fade, and again on change.
+  let levelOn = true;
+  const sendLevel = () => bridge.send({type: 'level-config', payload: {on: levelOn}});
+  chrome.storage.sync.get({levelSongs: true}, v => { levelOn = v.levelSongs !== false; if (fadeSent) sendLevel(); });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'sync' && changes.levelSongs) { levelOn = changes.levelSongs.newValue !== false; sendLevel(); }
+  });
   bridge.listen(message => {
     if (message?.type !== 'snapshot') return;
-    if (!fadeSent) sendFade();
+    if (!fadeSent) { sendFade(); sendLevel(); }
     currentId = String(message.payload?.videoId || '');
     snapshotAt = performance.now();
   });

@@ -33,6 +33,7 @@
       ? sampledAtRaw
       : now;
 
+    STATE.levelInfo = payload.level && typeof payload.level === "object" ? payload.level : null;
     STATE.playerSnapshot = {
       videoId,
       title: String(payload.title || ""),

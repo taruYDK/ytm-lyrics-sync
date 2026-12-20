@@ -337,7 +337,7 @@ test('the lyrics tool pane grows and shrinks on a spring, with a setting to turn
   assert.match(read('extension/popup.js'), /paneResizeMotion: paneResizeMotionToggle\.checked/);
   assert.match(read('src/content/settings.js'), /STATE\.paneResizeMotion = data\.paneResizeMotion !== false;/);
   assert.match(read('extension/backup.js'), /"paneResizeMotion"/);
-  assert.match(read('extension/backup-validation.js'), /'paneResizeMotion','fullscreenProgressLine','fullscreenIdleCenter','lineFill'\]/);
+  assert.match(read('extension/backup-validation.js'), /'paneResizeMotion','fullscreenProgressLine','fullscreenIdleCenter','lineFill','levelSongs'\]/);
 });
 
 test('opening and closing the lyrics tool pane: the lyrics slide with the glass, the follow-up scroll done inside the slide', () => {

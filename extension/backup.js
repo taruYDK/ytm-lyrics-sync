@@ -31,6 +31,7 @@ const SYNC_KEYS = [
   "uiVersion",
   "fullscreenAlign",
   "pauseFadeMs",
+  "levelSongs",
   "lyricsWeight",
   "lyricsSpacing",
 ];

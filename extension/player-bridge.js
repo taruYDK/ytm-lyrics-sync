@@ -28,6 +28,94 @@
   let paused = false, watchedMedia = null;
   const bridgeTranslators = new Map();
   const bridgeTranslatorsInUse = new Map(); // source → translations running
+  // ---------- 曲ごとの音量をそろえる ----------
+  // YouTube keeps a loudness for each song (playerConfig.audioConfig.loudnessDb: how many dB louder
+  // than its target). It turns loud songs down itself (the media element's volume ends up below the
+  // player's volume) but never turns quiet ones up, so a quietly mastered song stays quieter.
+  // Here the difference that is left is made up with Web Audio: media → gain → limiter → speakers.
+  //   - Only touched once a song needs it (more than 0.5 dB off) and the setting is on.
+  //   - The element is routed only while the audio context is running (a suspended context would be
+  //     silent) and only for blob: / same-site media (cross-site media without CORS would be silent).
+  //   - Up to +9 dB; the limiter keeps the raised song from clipping. Loud songs YouTube did not turn
+  //     down are turned down here instead.
+  // Once routed an element cannot be un-routed, so with the setting off the gain simply goes back to 1.
+  let levelOn = true, levelCtx = null, levelGain = null, levelSources = new WeakMap();
+  let levelDb = null, levelVideoId = '', levelYtFactor = 1, levelValue = 1, levelCheckedAt = -Infinity, levelResumeWaiting = false;
+  function readLoudnessDb(player, videoId) {
+    let response = null;
+    try { response = typeof player.getPlayerResponse === 'function' ? player.getPlayerResponse() : null; } catch (_) {}
+    // Right after a song change the player can still answer for the song before.
+    const owner = String(response?.videoDetails?.videoId || '');
+    if (owner && owner !== videoId) return null;
+    const db = Number(response?.playerConfig?.audioConfig?.loudnessDb);
+    return Number.isFinite(db) ? db : null;
+  }
+  function levelMediaUsable(media) {
+    const src = String(media?.currentSrc || media?.src || '');
+    if (src.startsWith('blob:')) return true;
+    try { return new URL(src, location.href).origin === location.origin; } catch (_) { return false; }
+  }
+  function levelResumeOnGesture() {
+    if (levelResumeWaiting) return;
+    levelResumeWaiting = true;
+    const resume = () => {
+      levelResumeWaiting = false;
+      for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, resume, true);
+      try { levelCtx?.resume?.(); } catch (_) {}
+    };
+    for (const type of ['pointerdown', 'keydown']) listen.call(window, type, resume, true);
+  }
+  function levelContext() {
+    if (levelCtx) return levelCtx;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    try {
+      levelCtx = new Ctx();
+      levelGain = levelCtx.createGain();
+      const limiter = levelCtx.createDynamicsCompressor();
+      limiter.threshold.value = -1.5; limiter.knee.value = 0; limiter.ratio.value = 20;
+      limiter.attack.value = .002; limiter.release.value = .12;
+      levelGain.connect(limiter); limiter.connect(levelCtx.destination);
+      // Something stopped the context (a device change, the system): start it again at once, or at
+      // the next press if the browser wants one. While it is stopped a routed element is silent.
+      levelCtx.addEventListener('statechange', () => {
+        if (levelCtx.state === 'running' || levelCtx.state === 'closed') return;
+        try { levelCtx.resume().catch(() => {}); } catch (_) {}
+        levelResumeOnGesture();
+      });
+    } catch (_) { levelCtx = null; levelGain = null; }
+    return levelCtx;
+  }
+  function levelRoute(media) {
+    if (levelSources.has(media)) return true;
+    const ctx = levelContext();
+    if (!ctx || !levelGain) return false;
+    if (ctx.state !== 'running') { try { ctx.resume().catch(() => {}); } catch (_) {} levelResumeOnGesture(); return false; }
+    try { const source = ctx.createMediaElementSource(media); source.connect(levelGain); levelSources.set(media, source); return true; }
+    catch (_) { return false; }
+  }
+  function updateLevel(player, media, videoId, now) {
+    if (now - levelCheckedAt < 500) return;
+    levelCheckedAt = now;
+    if (videoId !== levelVideoId) { levelVideoId = videoId; levelDb = null; levelYtFactor = 1; }
+    if (levelDb == null && videoId) levelDb = readLoudnessDb(player, videoId);
+    // How much YouTube Music already turned this song down: the element's volume against the
+    // player's (read only when nothing else is moving the element's volume).
+    try {
+      const playerVolume = Number(player.getVolume()) / 100;
+      if (!fade && media && !media.muted && !media.paused && playerVolume > .02 && media.volume > 0) {
+        levelYtFactor = Math.min(1, Math.max(.05, media.volume / playerVolume));
+      }
+    } catch (_) {}
+    let want = 1;
+    if (levelOn && levelDb != null) want = Math.min(2.818, Math.max(.25, Math.pow(10, -levelDb / 20) / levelYtFactor));
+    const routed = media && levelSources.has(media);
+    if (!routed && (Math.abs(20 * Math.log10(want)) < .5 || !media || !levelMediaUsable(media) || !levelRoute(media))) { levelValue = 1; return; }
+    if (Math.abs(want - levelValue) < .005) return;
+    levelValue = want;
+    try { levelGain.gain.setTargetAtTime(want, levelCtx.currentTime, .25); } catch (_) {}
+  }
+
   function publish(forceMetadata = false) {
     if (!enabled) return;
     const sampledAt = performance.now();
@@ -78,6 +166,8 @@
       for (const type of ['play', 'playing', 'pause', 'seeked']) media.addEventListener(type, publishNow);
     }
 
+    updateLevel(player, media, videoId, sampledAt);
+
     if (!videoId && currentTime == null && duration == null) return;
 
     post({
@@ -93,6 +183,7 @@
         volume,
         muted,
         timeSource,
+        level: {on: levelOn, db: levelDb, gain: Math.round(levelValue * 1000) / 1000, state: levelCtx ? levelCtx.state : 'none'},
         sampledAt,
         wallTime: Date.now()
       }
@@ -242,6 +333,11 @@
         }
         throw Error('unknown');
       })().then(result => reply(result, null), error => reply(null, String(error && error.message || error)));
+      return;
+    }
+    if (message.type === 'level-config') {
+      levelOn = message.payload?.on !== false;
+      levelCheckedAt = -Infinity;
       return;
     }
     if (message.type === 'fade-config') {

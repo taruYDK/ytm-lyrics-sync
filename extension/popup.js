@@ -12,6 +12,7 @@ const fullscreenIdleCenterToggle = document.getElementById("fullscreenIdleCenter
 const trackingPosition = document.getElementById("trackingPosition");
 const manualScrollReturnMs = document.getElementById("manualScrollReturnMs");
 const pauseFadeMs = document.getElementById("pauseFadeMs");
+const levelSongsToggle = document.getElementById("levelSongsToggle");
 const lyricsWeight = document.getElementById("lyricsWeight");
 const lyricsSpacing = document.getElementById("lyricsSpacing");
 const noticeTimers = new Map();
@@ -263,6 +264,7 @@ chrome.storage.sync.get(
     trackingPosition: 30,
     manualScrollReturnMs: 3500,
     pauseFadeMs: 300,
+    levelSongs: true,
     lyricsWeight: "normal",
     lyricsSpacing: "normal",
     autoLyricsOnIdle: true,
@@ -298,6 +300,7 @@ chrome.storage.sync.get(
     if (paneResizeMotionToggle) paneResizeMotionToggle.checked = data.paneResizeMotion !== false;
     if (fullscreenProgressLineToggle) fullscreenProgressLineToggle.checked = data.fullscreenProgressLine !== false;
     if (fullscreenIdleCenterToggle) fullscreenIdleCenterToggle.checked = data.fullscreenIdleCenter !== false;
+    if (levelSongsToggle) levelSongsToggle.checked = data.levelSongs !== false;
 
     selectRestoredValue(fontSizeSelect, data.fontSize, 32, 10, 100, value => `${value}px`);
 
@@ -334,6 +337,7 @@ outroNextSongToggle?.addEventListener("change", () => saveSyncSetting(outroNextS
 paneResizeMotionToggle?.addEventListener("change", () => saveSyncSetting(paneResizeMotionToggle, { paneResizeMotion: paneResizeMotionToggle.checked }, { paneResizeMotion: true }));
 fullscreenProgressLineToggle?.addEventListener("change", () => saveSyncSetting(fullscreenProgressLineToggle, { fullscreenProgressLine: fullscreenProgressLineToggle.checked }, { fullscreenProgressLine: true }));
 fullscreenIdleCenterToggle?.addEventListener("change", () => saveSyncSetting(fullscreenIdleCenterToggle, { fullscreenIdleCenter: fullscreenIdleCenterToggle.checked }, { fullscreenIdleCenter: true }));
+levelSongsToggle?.addEventListener("change", () => saveSyncSetting(levelSongsToggle, { levelSongs: levelSongsToggle.checked }, { levelSongs: true }));
 pauseFadeMs?.addEventListener("change", () => saveSyncSetting(pauseFadeMs, { pauseFadeMs: Number(pauseFadeMs.value) }, { pauseFadeMs: 300 }));
 lyricsWeight?.addEventListener("change", () => saveSyncSetting(lyricsWeight, { lyricsWeight: lyricsWeight.value }, { lyricsWeight: "normal" }));
 lyricsSpacing?.addEventListener("change", () => saveSyncSetting(lyricsSpacing, { lyricsSpacing: lyricsSpacing.value }, { lyricsSpacing: "normal" }));

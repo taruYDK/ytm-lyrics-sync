@@ -897,6 +897,7 @@
       `Player size: ${playerSizeDiagnostics()}`,
       `Mac pages: ${macPagesDiagnostics()}`,
       `Volume: ${(() => { try { return globalThis.ytmlsVolumeMemory?.debugLine() || "n/a"; } catch (error) { return `error ${String(error?.message || error).slice(0, 80)}`; } })()}`,
+      `Song level: ${(() => { const l = STATE.levelInfo; if (!l) return "n/a"; const db = Number.isFinite(l.db) ? `${l.db > 0 ? "+" : ""}${l.db.toFixed(1)}dB` : "unknown"; const gain = Number(l.gain) || 1; return `${l.on === false ? "off" : "on"} loudness=${db} gain=${gain.toFixed(2)} (${gain > 0 ? (20 * Math.log10(gain) >= 0 ? "+" : "") + (20 * Math.log10(gain)).toFixed(1) : "?"}dB) audio=${l.state}`; })()}`,
       `Toolbar progress: ${(() => { try { return typeof globalThis.ytmlsToolbarProgressDebug === "function" ? globalThis.ytmlsToolbarProgressDebug() : "n/a"; } catch (error) { return `error ${String(error?.message || error).slice(0, 80)}`; } })()}`,
       `Toast: ${toastDiagnostics()}`,
       `Song menu: ${globalThis.ytmlsSongMenuDebug || (() => { try { return globalThis.ytmlsNoteSongMenu?.() || "none in the page"; } catch (error) { return `error ${String(error?.message || error).slice(0, 80)}`; } })()}`,

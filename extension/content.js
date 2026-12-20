@@ -276,6 +276,7 @@ function ytmPart(selector) {
     lastKnownVideoId: "",
     lyricsCache: new Map(), // 曲(タイトル+アーティスト)ごとの取得済み歌詞キャッシュ
     playerSnapshot: null, // MAIN world の YouTube Player API から取得した実再生状態
+    levelInfo: null, // 曲ごとの音量をそろえる（player-bridge.js）の今の状態：on・loudness(db)・gain・音の部品の状態（診断用）
     lyricsAutoOpenToken: 0, // 曲切替時に「歌詞」タブを優先して開く再試行世代
     lyricsAutoOpenExpectedVideoId: "",
     lyricsAutoOpenUntil: 0,
@@ -643,6 +644,7 @@ function perfProbeHint() {
       ? sampledAtRaw
       : now;
 
+    STATE.levelInfo = payload.level && typeof payload.level === "object" ? payload.level : null;
     STATE.playerSnapshot = {
       videoId,
       title: String(payload.title || ""),
@@ -2683,6 +2685,7 @@ addEventListener('message', (event) => {
       `Player size: ${playerSizeDiagnostics()}`,
       `Mac pages: ${macPagesDiagnostics()}`,
       `Volume: ${(() => { try { return globalThis.ytmlsVolumeMemory?.debugLine() || "n/a"; } catch (error) { return `error ${String(error?.message || error).slice(0, 80)}`; } })()}`,
+      `Song level: ${(() => { const l = STATE.levelInfo; if (!l) return "n/a"; const db = Number.isFinite(l.db) ? `${l.db > 0 ? "+" : ""}${l.db.toFixed(1)}dB` : "unknown"; const gain = Number(l.gain) || 1; return `${l.on === false ? "off" : "on"} loudness=${db} gain=${gain.toFixed(2)} (${gain > 0 ? (20 * Math.log10(gain) >= 0 ? "+" : "") + (20 * Math.log10(gain)).toFixed(1) : "?"}dB) audio=${l.state}`; })()}`,
       `Toolbar progress: ${(() => { try { return typeof globalThis.ytmlsToolbarProgressDebug === "function" ? globalThis.ytmlsToolbarProgressDebug() : "n/a"; } catch (error) { return `error ${String(error?.message || error).slice(0, 80)}`; } })()}`,
       `Toast: ${toastDiagnostics()}`,
       `Song menu: ${globalThis.ytmlsSongMenuDebug || (() => { try { return globalThis.ytmlsNoteSongMenu?.() || "none in the page"; } catch (error) { return `error ${String(error?.message || error).slice(0, 80)}`; } })()}`,

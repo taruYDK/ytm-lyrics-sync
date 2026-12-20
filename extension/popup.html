@@ -175,12 +175,14 @@
     </div>
     <p id="musicGlassQuickStatus" role="status" class="hint"></p>
     <div class="reset-row"><button id="musicGlassReset" type="button" class="update-check-button" disabled>画面と背景の設定を最初の状態に戻す</button></div>
-    <h2 class="section-title" style="margin-top:28px">動き</h2><p class="section-description">画面の動きと、一時停止したときの音の消え方です。</p>
+    <h2 class="section-title" style="margin-top:28px">動き</h2><p class="section-description">画面の動きと、一時停止したときの音の消え方・曲ごとの音の大きさです。</p>
     <div class="settings-group">
     <div class="setting-row" data-search="一時停止のフェード フェード 音量 ポーズ">
       <div class="label-block"><label class="label" for="pauseFadeMs">一時停止で音をふわっと消す</label><div class="hint">止めるときに音をすっと小さくし、再開するときはゆっくり戻します（拡張機能の再生ボタン・Space キー）</div></div>
       <select id="pauseFadeMs" data-segmented><option value="0">オフ</option><option value="300" selected>短め（標準）</option><option value="700">長め</option></select>
     </div>
+    <div class="setting-row" data-search="音量 そろえる 大きさ 小さい 音が小さい ノーマライズ ラウドネス"><div class="label-block"><label class="label" for="levelSongsToggle">曲ごとの音量をそろえる</label><div class="hint">小さく録音された曲を、ほかの曲と同じくらいの大きさまで上げます（大きい曲は YouTube Music が下げています）。音が割れないように、いちばん大きいところだけ軽く抑えます</div></div>
+<label class="switch glass-switch"><input type="checkbox" id="levelSongsToggle" aria-label="曲ごとの音量をそろえる" checked><span class="slider"></span></label></div>
     <div class="setting-row" data-search="アニメーション 動き 軽く 重い"><div class="label-block"><label class="label" for="motionToggle">画面のアニメーション</label><div class="hint">再生画面の開け閉め、歌詞行を押したときの光、ジャケットやメニューの動き。オフにすると切り替えが瞬時になり、少し軽くなります</div></div>
 <label class="switch glass-switch"><input type="checkbox" id="motionToggle" aria-label="画面のアニメーション" disabled><span class="slider"></span></label></div>
     <div class="setting-row" data-search="次の曲 次曲 アウトロ"><div class="label-block"><label class="label" for="outroNextSongToggle">曲の終わりに次の曲を表示</label><div class="hint">最後の歌詞が終わったら、歌詞の下に次の曲（ジャケット・曲名、先読みできていれば歌詞の最初の 1 行）を小さく出します</div></div>
