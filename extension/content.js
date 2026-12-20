@@ -9053,7 +9053,7 @@ function hideOutroNextCards() {
     let note = body.querySelector(':scope > .ytmls-menu-note');
     if (merge && !note) {
       note = document.createElement('p'); note.className = 'ytmls-menu-note';
-      note.textContent = '薄い字の項目は、曲と歌詞を読み込んだあとに使えます';
+      note.textContent = '薄い字の項目は、歌詞を読み込むと使えます';
       body.prepend(note);
     }
     if (note && note.hidden !== !merge) note.hidden = !merge;

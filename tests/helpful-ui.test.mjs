@@ -106,7 +106,7 @@ test('the "…" menu fits without scrolling: one shared note, then lower rows; i
   const src = fs.readFileSync('src/content/helpful-ui.js', 'utf8');
   assert.match(src, /function packMoreMenu\(menu\)/);
   assert.match(src, /const merge = waiting >= 2;/);
-  assert.match(src, /薄い字の項目は、曲と歌詞を読み込んだあとに使えます/);
+  assert.match(src, /薄い字の項目は、歌詞を読み込むと使えます/);
   assert.match(src, /menu\.classList\.remove\('ytmls-menu-compact'\);/);
   // Decided as if 診断情報 were fully open, so opening or closing it never switches every row's height.
   assert.match(src, /const extra = details \? diagnosticsExtraHeight - shownNow : 0;/);

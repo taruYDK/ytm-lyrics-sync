@@ -758,7 +758,7 @@ html.music-glass.ytmls-external-lyrics-open ytmusic-player-page tp-yt-paper-tabs
 #ytmls-more .ytmls-size-presets { margin: 2px 4px 4px !important; }
 /* The whole menu without scrolling (helpful-ui.js packMoreMenu): rows waiting for the lyrics share one
    note at the top, and on a short window the rows get a little lower. */
-#ytmls-more .ytmls-menu-note { margin: 2px 0 4px; padding: 6px 12px; border-radius: 10px; background: rgb(var(--lg-ink) / .07); color: rgb(var(--lg-ink) / .7); font-size: 11px; line-height: 1.4; }
+#ytmls-more .ytmls-menu-note { margin: 2px 0 4px; padding: 6px 10px; border-radius: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgb(var(--lg-ink) / .07); color: rgb(var(--lg-ink) / .7); font-size: 11px; line-height: 1.4; }
 #ytmls-more .ytmls-menu-note[hidden] { display: none; }
 #ytmls-more .ytmls-hints-merged .ytmls-menu-hint[data-common] { display: none; }
 #ytmls-more .ytmls-menu-compact .ytmls-menu-group > button, #ytmls-more .ytmls-menu-compact .ytmls-diagnostic-details > summary, html #ytmls-more .ytmls-menu-compact .ytmls-diagnostics-button:not(#_) { min-height: 28px; }
