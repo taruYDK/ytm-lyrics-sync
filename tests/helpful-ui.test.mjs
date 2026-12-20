@@ -93,3 +93,11 @@ test('reload button skips YouTube Music\'s own "reload this site?" question only
   assert.match(bridge, /if \(!skipLeaveQuestion\) return;\s*event\.stopImmediatePropagation\(\);/);
   assert.match(bridge, /message\.type === 'reload-page'\) \{\s*skipLeaveQuestion = true;[\s\S]*?location\.reload\(\);/);
 });
+
+test('a hidden menu button keeps its hint hidden, and the copy rows line up with the rows above', () => {
+  const src = fs.readFileSync('src/content/helpful-ui.js', 'utf8');
+  assert.match(src, /const show = button\.disabled && !button\.hidden;/);
+  assert.match(src, /hint\.hidden = !show;/);
+  const lg = fs.readFileSync('extension/liquid-glass.css', 'utf8');
+  assert.match(lg, /\.ytmls-diagnostics-button:not\(#_\) \{[\s\S]*?gap: 10px; width: 100%; min-height: 32px;[\s\S]*?font-size: 13\.5px;/);
+});

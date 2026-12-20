@@ -1108,8 +1108,9 @@ html #ytmls-more .ytmls-diagnostic-details #ytmls-diagnostics:not(#_) {
 html #ytmls-more .ytmls-diagnostic-details .ytmls-diagnostics-summary:not(#_) { order: 2; padding: 4px 12px 2px 42px; white-space: normal; }
 html #ytmls-more .ytmls-diagnostics-buttons:not(#_) { display: flex; flex-direction: column; gap: 0; }
 html #ytmls-more .ytmls-diagnostics-button:not(#_) {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 30px; padding: 0 12px; box-sizing: border-box;
-  border: 0; border-radius: 10px; background: transparent; color: rgb(var(--lg-ink) / .94); font-size: 13px; font-weight: 500; text-align: left; cursor: pointer;
+  /* The same gap, height and size as the rows above (the icons and words line up with 設定…). */
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 0 12px; box-sizing: border-box;
+  border: 0; border-radius: 10px; background: transparent; color: rgb(var(--lg-ink) / .94); font-size: 13.5px; font-weight: 500; text-align: left; cursor: pointer;
 }
 html #ytmls-more .ytmls-diagnostics-button:not(#_):is(:hover, :focus-visible) { background: rgb(var(--lg-ink) / .12); outline: none; }
 html #ytmls-more .ytmls-diagnostics-button[data-icon]:not(#_)::before {

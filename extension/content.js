@@ -9095,8 +9095,11 @@ function hideOutroNextCards() {
     if (!hint?.classList.contains('ytmls-menu-hint')) {
       hint = document.createElement('small'); hint.className = 'ytmls-menu-hint'; button.after(hint);
     }
-    if (hint.hidden !== !button.disabled) hint.hidden = !button.disabled;
-    const reason = button.disabled ? button.title || '曲と歌詞の読み込み後に使用できます' : '';
+    // A hidden button (この曲の表示を共通設定に戻す while nothing is set for this song) keeps its hint
+    // hidden too: it showed a second "曲と歌詞の読み込み後に使用できます" under 和訳.
+    const show = button.disabled && !button.hidden;
+    if (hint.hidden !== !show) hint.hidden = !show;
+    const reason = show ? button.title || '曲と歌詞の読み込み後に使用できます' : '';
     if (hint.textContent !== reason) hint.textContent = reason;
   }
 
