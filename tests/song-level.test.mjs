@@ -34,3 +34,8 @@ test('song level setting is wired through the settings page, backup and the page
   assert.match(space, /type: 'level-config', payload: \{on: levelOn\}/);
   assert.match(fs.readFileSync('src/content/lyrics-panel.js', 'utf8'), /`Song level: /);
 });
+
+test('song level goes back to the song\'s own volume when the extension is turned off', () => {
+  assert.match(bridge, /else\{clearTimeout\(timer\);timer=null;resetLevel\(\);\}/);
+  assert.match(bridge, /function resetLevel\(\) \{[\s\S]*?levelValue = 1;[\s\S]*?setTargetAtTime\(1,/);
+});

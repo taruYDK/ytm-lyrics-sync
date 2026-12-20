@@ -141,8 +141,8 @@
   }).observe(document.documentElement, {childList:true, subtree:true, attributes:true, attributeFilter:['player-page-open','player-fullscreened','hidden','open']});
   attachPanel();
   window.addEventListener('resize',schedule,{passive:true});
-  // The "…" menu growing or shrinking (診断情報 opened or closed): its cut-out follows. toggle does not
-  // bubble, so it is caught on the way down.
+  // The "…" menu growing or shrinking (診断情報 opened or closed): measured again so the panel text
+  // stays on the copy's place. toggle does not bubble, so it is caught on the way down.
   document.addEventListener?.('toggle', event => { if (lastMenuOpen && event.target?.closest?.('#ytmls-more')) { schedule(); setTimeout(schedule, 450); } }, true);
   // The lyrics list scrolls by itself on every line while a song plays: those scrolls do not move
   // the empty/searching message, so they must not make it measure the page again each frame.
@@ -167,8 +167,8 @@
     const menuOpen = Boolean(more?.hasAttribute('open')), paneOpen = Boolean(pane && !pane.hasAttribute('hidden'));
     const menu = menuOpen || paneOpen;
     if (root.classList.contains('ytmls-lyrics-menu-open') !== menu) root.classList.toggle('ytmls-lyrics-menu-open', menu);
-    // A pane covers the lyrics area, so the empty-state copy hides under it (lyrics-position.css); the
-    // "…" menu only cuts its own box out of the copy (update above).
+    // A pane covers the lyrics area, so the empty-state copy hides under it (lyrics-position.css); with
+    // the "…" menu the panel text is shown in its place instead, under the menu (update above).
     if (root.classList.contains('ytmls-lyrics-pane-open') !== paneOpen) root.classList.toggle('ytmls-lyrics-pane-open', paneOpen);
     if (menuOpen !== lastMenuOpen) { lastMenuOpen = menuOpen; schedule(); setTimeout(schedule, 450); }
   }

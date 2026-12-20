@@ -94,6 +94,14 @@
     try { const source = ctx.createMediaElementSource(media); source.connect(levelGain); levelSources.set(media, source); return true; }
     catch (_) { return false; }
   }
+  // The extension turned off: its snapshots stop, and updateLevel with them, so a raised song would
+  // stay raised (also for the next, maybe loud, song). Back to the song's own volume at once.
+  function resetLevel() {
+    levelVideoId = ''; levelDb = null; levelYtFactor = 1; levelCheckedAt = -Infinity;
+    if (levelValue === 1) return;
+    levelValue = 1;
+    try { levelGain.gain.setTargetAtTime(1, levelCtx.currentTime, .1); } catch (_) {}
+  }
   function updateLevel(player, media, videoId, now) {
     if (now - levelCheckedAt < 500) return;
     levelCheckedAt = now;
@@ -210,7 +218,7 @@
       location.reload();
       return;
     }
-    if (message.type === 'tracking-config') {enabled=message.enabled===true;if(enabled){publish(true);schedule();}else{clearTimeout(timer);timer=null;}return;}
+    if (message.type === 'tracking-config') {enabled=message.enabled===true;if(enabled){publish(true);schedule();}else{clearTimeout(timer);timer=null;resetLevel();}return;}
     // The queue's songs (the Mac-style Up Next panel): YouTube Music loads their pictures only when
     // the queue is on screen, so the picture addresses and video ids come from its own item data.
     if (message.type === 'queue-info') {
