@@ -4892,7 +4892,12 @@ addEventListener('message', (event) => {
       button.type = "button";
       button.className = "ytmls-reload-go";
       button.textContent = "再読み込み";
-      button.addEventListener("click", () => location.reload());
+      // Reload through the player bridge (page side), which first drops YouTube Music's own
+      // "reload this site?" question; reload here if the bridge does not answer.
+      button.addEventListener("click", () => {
+        try { globalThis.ytmlsBridge?.send({type: "reload-page"}); } catch (_) {}
+        setTimeout(() => location.reload(), 600);
+      });
       const close = document.createElement("button");
       close.type = "button";
       close.className = "ytmls-reload-close";

@@ -78,10 +78,18 @@ test('reload notice is a compact card with a title, one line, a capsule button a
   const src = fs.readFileSync('src/content/remote-fetch.js', 'utf8');
   assert.match(src, /歌詞シンクロが新しくなりました/);
   assert.match(src, /ページを再読み込みすると、続けて使えます。/);
-  assert.match(src, /className = "ytmls-reload-go"[\s\S]*location\.reload\(\)/);
+  assert.match(src, /className = "ytmls-reload-go"[\s\S]*type: "reload-page"[\s\S]*location\.reload\(\)/);
   assert.match(src, /className = "ytmls-reload-close"[\s\S]*banner\.remove\(\)/);
   const css = fs.readFileSync('extension/style.css', 'utf8');
   assert.match(css, /#ytmls-reload-notice \{[^}]*display:flex[^}]*border-radius:999px/);
   assert.doesNotMatch(css, /#5a3820/);
   assert.match(fs.readFileSync('extension/liquid-glass.css', 'utf8'), /#ytmls-reload-notice \{ border-radius: 999px; \}/);
+});
+
+test('reload button skips YouTube Music\'s own "reload this site?" question only after it is pressed', () => {
+  const bridge = fs.readFileSync('extension/player-bridge.js', 'utf8');
+  const guard = bridge.indexOf("listen.call(window, 'beforeunload'");
+  assert.ok(guard > 0 && guard < bridge.indexOf('listen.call(document, `ytmls-bridge-in-${key}`'));
+  assert.match(bridge, /if \(!skipLeaveQuestion\) return;\s*event\.stopImmediatePropagation\(\);/);
+  assert.match(bridge, /message\.type === 'reload-page'\) \{\s*skipLeaveQuestion = true;[\s\S]*?location\.reload\(\);/);
 });

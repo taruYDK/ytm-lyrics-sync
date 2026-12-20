@@ -99,10 +99,26 @@
     });
   }
 
+  // Registered here, before the page's own scripts, so it runs before their "leave this site?"
+  // listeners; it only acts after the extension's reload button was pressed.
+  let skipLeaveQuestion = false;
+  listen.call(window, 'beforeunload', event => {
+    if (!skipLeaveQuestion) return;
+    event.stopImmediatePropagation();
+  }, true);
+
   listen.call(document, `ytmls-bridge-in-${key}`, (event) => {
     let message;
     try { message = parse(detailOf.call(event)); } catch (_) { return; }
     if (!message || typeof message !== 'object') return;
+    // The extension's reload notice: YouTube Music asks "reload this site?" while a song is loaded.
+    // The person already chose to reload, so skip that question (see skipLeaveQuestion) and reload.
+    if (message.type === 'reload-page') {
+      skipLeaveQuestion = true;
+      try { window.onbeforeunload = null; } catch (_) {}
+      location.reload();
+      return;
+    }
     if (message.type === 'tracking-config') {enabled=message.enabled===true;if(enabled){publish(true);schedule();}else{clearTimeout(timer);timer=null;}return;}
     // The queue's songs (the Mac-style Up Next panel): YouTube Music loads their pictures only when
     // the queue is on screen, so the picture addresses and video ids come from its own item data.
