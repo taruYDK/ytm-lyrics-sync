@@ -9532,6 +9532,14 @@ function openPracticeFullscreen() {
  // Also without lyrics (the cover, the song and its controls; a note where the lyrics would be),
  // but not with no song at all.
  if (!STATE.enabled || practiceFullscreen || !practiceHasSong()) return;
+ // The fullscreen lyrics follow the panel's rows (the current line, the sung words, the readings).
+ // Opened before the lyrics tab was ever shown (from 次のコンテンツ, by pressing the cover), there
+ // were no rows: the lines showed but never lit up or moved. The panel is made now, off the page,
+ // and the lyrics drawn into it (the lyrics tab puts it in place when it is opened).
+ if (typeof listEl !== 'undefined' && !listEl && typeof createPanel === 'function') {
+  createPanel();
+  if (listEl && typeof renderLines === 'function') renderLines();
+ }
  const box=document.createElement('div');box.id='ytmls-fullscreen';box.setAttribute('role','dialog');box.setAttribute('aria-label','全画面歌詞');box.setAttribute('aria-modal','true');
  const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;canvas.className='ytmls-full-backdrop';box.append(canvas);
  const haze=document.createElement('div');haze.className='music-glass-aurora ytmls-full-aurora';haze.setAttribute('aria-hidden','true');box.append(haze);

@@ -427,3 +427,9 @@ test('diagnostics: a heavy hint names the likely cause and the setting that ligh
   assert.match(probe, /'動く背景が重い → 設定の「ぼかしたジャケットを背景に敷く」を「止まった」か「使わない」に'/);
   assert.equal((read('src/content/lyrics-panel.js').match(/`Heavy hint: \$\{typeof perfProbeHint === "function" \? perfProbeHint\(\) : "-"\}`/g) || []).length, 2);
 });
+
+test('fullscreen opened before the lyrics tab was ever shown (from 次のコンテンツ): the panel is made off the page, so the lines light up and move', () => {
+  const practice = read('src/content/practice.js');
+  const open = practice.slice(practice.indexOf('function openPracticeFullscreen'), practice.indexOf("const box=document.createElement('div');box.id='ytmls-fullscreen';"));
+  assert.match(open, /if \(typeof listEl !== 'undefined' && !listEl && typeof createPanel === 'function'\) \{\n  createPanel\(\);\n  if \(listEl && typeof renderLines === 'function'\) renderLines\(\);/);
+});
