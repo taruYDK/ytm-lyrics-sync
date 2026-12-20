@@ -1244,11 +1244,14 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 /* Just after opening (practice.js data-hint, about 3 seconds): 閉じる and A−/A+ show faintly, so they
    are found the first time, then fade away slowly. Coming near shows them fully and quickly. */
 #ytmls-fullscreen[data-hint="true"] :is(.ytmls-full-corner, .ytmls-full-size) { opacity:.5; transition:opacity .5s ease; }
-#ytmls-fullscreen[data-near-close="true"] .ytmls-full-corner, #ytmls-fullscreen .ytmls-full-corner:focus-within { opacity:1; transition-duration:.2s; }
-#ytmls-fullscreen[data-near-close="true"] .ytmls-full-close, #ytmls-fullscreen .ytmls-full-corner:focus-within .ytmls-full-close { pointer-events:auto; }
+/* Keyboard focus only (:focus-visible): a button pressed with the mouse keeps focus, and with
+   :focus-within the corner (and A−/A+) stayed shown after the pointer left. :has() on these small
+   corners only, not on the whole view. */
+#ytmls-fullscreen[data-near-close="true"] .ytmls-full-corner, #ytmls-fullscreen .ytmls-full-corner:has(:focus-visible) { opacity:1; transition-duration:.2s; }
+#ytmls-fullscreen[data-near-close="true"] .ytmls-full-close, #ytmls-fullscreen .ytmls-full-corner:has(:focus-visible) .ytmls-full-close { pointer-events:auto; }
 /* The text size buttons too: shown only with the pointer near them (practice.js) or keyboard focus. */
 #ytmls-fullscreen .ytmls-full-size { opacity:0; pointer-events:none; transition:opacity .8s ease; }
-#ytmls-fullscreen[data-near-size="true"] .ytmls-full-size, #ytmls-fullscreen .ytmls-full-size:focus-within { opacity:1; pointer-events:auto; transition-duration:.2s; }
+#ytmls-fullscreen[data-near-size="true"] .ytmls-full-size, #ytmls-fullscreen .ytmls-full-size:has(:focus-visible) { opacity:1; pointer-events:auto; transition-duration:.2s; }
 html.music-glass-hide-scrollbar .ytmls-full-list { scrollbar-width:none; }
 html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar { display:none; width:0; height:0; }
 @media(prefers-reduced-motion:reduce) { .ytmls-full-close { transition:none; } }
@@ -1697,7 +1700,7 @@ html[data-ytmls-lyrics-spacing="wide"] :is(#ytmls-panel .ytmls-line, #ytmls-full
 #ytmls-fullscreen .ytmls-full-corner > #ytmls-more { position: absolute; z-index: 1; top: 21px; right: 64px; }
 #ytmls-fullscreen .ytmls-full-corner > #ytmls-more > summary { pointer-events: none; }
 #ytmls-fullscreen[data-near-close="true"] .ytmls-full-corner > #ytmls-more > summary,
-#ytmls-fullscreen .ytmls-full-corner:focus-within > #ytmls-more > summary,
+#ytmls-fullscreen .ytmls-full-corner:has(:focus-visible) > #ytmls-more > summary,
 #ytmls-fullscreen .ytmls-full-corner > #ytmls-more[open] > summary { pointer-events: auto; }
 #ytmls-fullscreen .ytmls-full-corner:has(> #ytmls-more[open]) { opacity: 1; transition-duration: .2s; }
 #ytmls-fullscreen .ytmls-full-corner:has(> #ytmls-more[open]) .ytmls-full-close { pointer-events: auto; }

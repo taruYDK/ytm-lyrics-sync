@@ -48,7 +48,9 @@ test('fullscreen: 閉じる and A−/A+ show only with the pointer near them (or
   assert.match(js, /addEventListener\('pointerleave',\(\)=>\{setNear\('nearSize',false\);setNear\('nearClose',false\);\}\)/);
   assert.match(css, /#ytmls-fullscreen \.ytmls-full-size \{ opacity:0; pointer-events:none;/);
   assert.match(css, /#ytmls-fullscreen \.ytmls-full-corner \{ opacity:0;/);
-  assert.match(css, /#ytmls-fullscreen\[data-near-close="true"\] \.ytmls-full-corner, #ytmls-fullscreen \.ytmls-full-corner:focus-within \{ opacity:1; transition-duration:\.2s; \}/);
+  assert.match(css, /#ytmls-fullscreen\[data-near-close="true"\] \.ytmls-full-corner, #ytmls-fullscreen \.ytmls-full-corner:has\(:focus-visible\) \{ opacity:1; transition-duration:\.2s; \}/);
+  // Not :focus-within: a button pressed with the mouse keeps focus, and the corner stayed shown.
+  assert.doesNotMatch(css, /\.ytmls-full-(?:corner|size):focus-within/);
 });
 
 test('searching shows Apple\'s activity indicator (eight spokes stepping round), also small beside the status', () => {
