@@ -117,3 +117,13 @@ test('the "…" menu fits without scrolling: no line under each waiting row, the
   // The page scroll guard let the menu's own scrolling through (it stopped every wheel there).
   assert.match(fs.readFileSync('extension/player-depth-scroll-guard.js', 'utf8'), /#ytmls-more \.ytmls-more-body'\)/);
 });
+
+test('the empty-state copy stays while the "…" menu is open (only the menu box is cut out); a pane still hides it', () => {
+  const js = fs.readFileSync('extension/empty-width.js', 'utf8');
+  assert.match(js, /overlay\.style\.clipPath = `path\(evenodd,/);
+  assert.match(js, /toggle\('ytmls-lyrics-pane-open', paneOpen\)/);
+  assert.match(js, /document\.addEventListener\?\.\('toggle',/);
+  const css = fs.readFileSync('extension/lyrics-position.css', 'utf8');
+  assert.match(css, /html\.ytmls-lyrics-pane-open #ytmls-empty-width-overlay \{/);
+  assert.doesNotMatch(css, /html\.ytmls-lyrics-menu-open #ytmls-empty-width-overlay/);
+});

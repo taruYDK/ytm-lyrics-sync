@@ -62,6 +62,18 @@
     Object.assign(overlay.querySelector(searching ? '.ytmls-searching-main' : '.ytmls-empty-main').style, {fontSize:mainStyle.fontSize,fontWeight:mainStyle.fontWeight,lineHeight:mainStyle.lineHeight,color:mainStyle.color,maxWidth:'100%',overflowWrap:'anywhere'});
     Object.assign(overlay.querySelector(searching ? '.ytmls-searching-sub' : '.ytmls-empty-sub').style, {fontSize:subStyle.fontSize,fontWeight:subStyle.fontWeight,lineHeight:subStyle.lineHeight,color:subStyle.color,maxWidth:'100%',overflowWrap:'anywhere'});
     for (const child of textParts(source)) child.style.opacity = '0';
+    // The lyrics "…" menu open: the text stays (hiding it made この曲の歌詞はありません vanish while the
+    // menu was open) and only the part under the menu is cut out, since this copy is drawn above the
+    // panel. The menu's own box (offsets, not its on-screen box, which is still growing out of the
+    // button for a moment after it opens), with a little room around it.
+    const more = document.getElementById('ytmls-more');
+    const menu = more?.hasAttribute('open') ? more.querySelector('.ytmls-more-menu') : null;
+    if (menu && menu.offsetWidth) {
+      const anchor = more.getBoundingClientRect(), room = 8;
+      const x = anchor.right - menu.offsetWidth - tabBox.left - room, y = anchor.top + menu.offsetTop - box.top - room;
+      const w = menu.offsetWidth + room * 2, h = menu.offsetHeight + room * 2;
+      overlay.style.clipPath = `path(evenodd, "M0 0H${tabBox.width}V${box.height}H0Z M${x} ${y}h${w}v${h}h${-w}Z")`;
+    } else overlay.style.removeProperty('clip-path');
     const status = document.querySelector('#ytmls-panel #ytmls-helpful .ytmls-fetch-status');
     if (status !== statusSource) {
       if (statusSource) statusSource.style.removeProperty('opacity');
@@ -124,6 +136,9 @@
   }).observe(document.documentElement, {childList:true, subtree:true, attributes:true, attributeFilter:['player-page-open','player-fullscreened','hidden','open']});
   attachPanel();
   window.addEventListener('resize',schedule,{passive:true});
+  // The "…" menu growing or shrinking (診断情報 opened or closed): its cut-out follows. toggle does not
+  // bubble, so it is caught on the way down.
+  document.addEventListener?.('toggle', event => { if (lastMenuOpen && event.target?.closest?.('#ytmls-more')) { schedule(); setTimeout(schedule, 450); } }, true);
   // The lyrics list scrolls by itself on every line while a song plays: those scrolls do not move
   // the empty/searching message, so they must not make it measure the page again each frame.
   window.addEventListener('scroll',event=>{
@@ -136,6 +151,7 @@
   // Marks on <html> for lyrics-position.css (the old external-close.css part) and lyrics-motion.css, in place of html:has(...) rules
   // (those made Chrome recheck the whole page's styles on nearly every change).
   const root = document.documentElement;
+  let lastMenuOpen = false;
   function syncPageMarks() {
     if (!appLayout?.isConnected) appLayout = document.querySelector('ytmusic-app-layout');
     const layout = appLayout;
@@ -143,8 +159,13 @@
     if (root.classList.contains('ytmls-player-page-closed') !== closed) root.classList.toggle('ytmls-player-page-closed', closed);
     // By id (a selector list walked the whole page, every row of a long playlist, on each change).
     const more = document.getElementById('ytmls-more'), pane = document.getElementById('ytmls-tools-pane');
-    const menu = Boolean(more?.hasAttribute('open') || (pane && !pane.hasAttribute('hidden')));
+    const menuOpen = Boolean(more?.hasAttribute('open')), paneOpen = Boolean(pane && !pane.hasAttribute('hidden'));
+    const menu = menuOpen || paneOpen;
     if (root.classList.contains('ytmls-lyrics-menu-open') !== menu) root.classList.toggle('ytmls-lyrics-menu-open', menu);
+    // A pane covers the lyrics area, so the empty-state copy hides under it (lyrics-position.css); the
+    // "…" menu only cuts its own box out of the copy (update above).
+    if (root.classList.contains('ytmls-lyrics-pane-open') !== paneOpen) root.classList.toggle('ytmls-lyrics-pane-open', paneOpen);
+    if (menuOpen !== lastMenuOpen) { lastMenuOpen = menuOpen; schedule(); setTimeout(schedule, 450); }
   }
   // The layout appearing, or a pane being added already open: checked again now and then.
   setInterval(() => { if (!document.hidden) syncPageMarks(); }, 1000);
