@@ -118,9 +118,10 @@ test('the "…" menu fits without scrolling: no line under each waiting row, the
   assert.match(fs.readFileSync('extension/player-depth-scroll-guard.js', 'utf8'), /#ytmls-more \.ytmls-more-body'\)/);
 });
 
-test('the empty-state copy stays while the "…" menu is open (only the menu box is cut out); a pane still hides it', () => {
+test('the empty-state text stays under the open "…" menu (the panel text, moved onto the copy); a pane still hides it', () => {
   const js = fs.readFileSync('extension/empty-width.js', 'utf8');
-  assert.match(js, /overlay\.style\.clipPath = `path\(evenodd,/);
+  assert.match(js, /part\.style\.translate = /);
+  assert.match(js, /overlay\.style\.visibility = .hidden.;/);
   assert.match(js, /toggle\('ytmls-lyrics-pane-open', paneOpen\)/);
   assert.match(js, /document\.addEventListener\?\.\('toggle',/);
   const css = fs.readFileSync('extension/lyrics-position.css', 'utf8');

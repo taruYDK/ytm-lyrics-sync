@@ -11,7 +11,7 @@
   // the 歌詞を追加 / 別の条件で探す buttons below it stay visible and clickable (the whole source was
   // see-through before, so they could be pressed without being seen).
   const textParts = el => [...el.children].filter(child => child.id !== 'ytmls-empty-actions');
-  const showText = el => { for (const child of textParts(el)) child.style.removeProperty('opacity'); };
+  const showText = el => { for (const child of textParts(el)) { child.style.removeProperty('opacity'); child.style.removeProperty('translate'); } };
   function clear() {
     if (source) showText(source);
     if (statusSource) statusSource.style.removeProperty('opacity');
@@ -61,19 +61,24 @@
     Object.assign(overlay.style, {position:'fixed', boxSizing:'border-box', left:tabBox.left+'px', top:box.top+'px', width:tabBox.width+'px', height:box.height+'px', display:'flex', flexDirection:searching ? 'row' : 'column', alignItems:'center', justifyContent:'center', gap:sourceStyle.gap, padding:`32px 32px ${32 + below}px`, textAlign:searching ? 'left' : 'center', color:sourceStyle.color, pointerEvents:'none', zIndex:'99', fontFamily:sourceStyle.fontFamily, letterSpacing:sourceStyle.letterSpacing});
     Object.assign(overlay.querySelector(searching ? '.ytmls-searching-main' : '.ytmls-empty-main').style, {fontSize:mainStyle.fontSize,fontWeight:mainStyle.fontWeight,lineHeight:mainStyle.lineHeight,color:mainStyle.color,maxWidth:'100%',overflowWrap:'anywhere'});
     Object.assign(overlay.querySelector(searching ? '.ytmls-searching-sub' : '.ytmls-empty-sub').style, {fontSize:subStyle.fontSize,fontWeight:subStyle.fontWeight,lineHeight:subStyle.lineHeight,color:subStyle.color,maxWidth:'100%',overflowWrap:'anywhere'});
-    for (const child of textParts(source)) child.style.opacity = '0';
-    // The lyrics "…" menu open: the text stays (hiding it made この曲の歌詞はありません vanish while the
-    // menu was open) and only the part under the menu is cut out, since this copy is drawn above the
-    // panel. The menu's own box (offsets, not its on-screen box, which is still growing out of the
-    // button for a moment after it opens), with a little room around it.
+    if (!document.getElementById('ytmls-more')?.hasAttribute('open')) for (const child of textParts(source)) child.style.opacity = '0';
+    // The lyrics "…" menu open: the menu should lie over the text, but this copy is drawn above the
+    // whole page (the menu cannot rise above it). So while it is open, the panel's own text is shown
+    // instead, moved onto exactly where the copy draws it (they were about 20px apart), and the copy is
+    // hidden: nothing moves, and the menu covers the text like any other page content.
     const more = document.getElementById('ytmls-more');
-    const menu = more?.hasAttribute('open') ? more.querySelector('.ytmls-more-menu') : null;
-    if (menu && menu.offsetWidth) {
-      const anchor = more.getBoundingClientRect(), room = 8;
-      const x = anchor.right - menu.offsetWidth - tabBox.left - room, y = anchor.top + menu.offsetTop - box.top - room;
-      const w = menu.offsetWidth + room * 2, h = menu.offsetHeight + room * 2;
-      overlay.style.clipPath = `path(evenodd, "M0 0H${tabBox.width}V${box.height}H0Z M${x} ${y}h${w}v${h}h${-w}Z")`;
-    } else overlay.style.removeProperty('clip-path');
+    const menuOpen = Boolean(more?.hasAttribute('open'));
+    const parts = textParts(source), copies = [...overlay.children];
+    for (const part of parts) part.style.removeProperty('translate');
+    if (menuOpen) {
+      overlay.style.visibility = 'visible';
+      parts.forEach((part, i) => {
+        const from = part.getBoundingClientRect(), to = copies[i]?.getBoundingClientRect();
+        if (to) part.style.translate = `${Math.round(to.left - from.left)}px ${Math.round(to.top - from.top)}px`;
+        part.style.removeProperty('opacity');
+      });
+      overlay.style.visibility = 'hidden';
+    } else overlay.style.removeProperty('visibility');
     const status = document.querySelector('#ytmls-panel #ytmls-helpful .ytmls-fetch-status');
     if (status !== statusSource) {
       if (statusSource) statusSource.style.removeProperty('opacity');
