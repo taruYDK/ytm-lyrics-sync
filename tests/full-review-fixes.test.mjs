@@ -395,7 +395,10 @@ test('fullscreen "…" menu: the panel\'s own menu moves into the view and back;
   assert.match(practice, /adoptPracticeMoreMenu\(box,corner,close\);/);
   assert.match(practice, /box\.inert = true;\n returnPracticeMoreMenu\(box\);/);
   assert.match(practice, /if \(!button\.closest\('#ytmls-lyrics-menu'\) && button\.id !== 'ytmls-open-settings' && button !== timing\) return;/);
-  assert.match(practice, /closePracticeFullscreen\(false\);\n \/\/ Once the page is drawn again[^\n]*\n requestAnimationFrame\(\(\) => requestAnimationFrame\(\(\) => \{ if \(button\.isConnected\) button\.click\(\); \}\)\);/);
+  assert.match(practice, /closePracticeFullscreen\(false\);/);
+  // From 次のコンテンツ (the panel off the page): the lyrics tab first, then the button once the panel is in place.
+  assert.match(practice, /if \(!panelShown\(\) && typeof clickLyricsTab === 'function' && typeof findLyricsTabButton === 'function'\) clickLyricsTab\(findLyricsTabButton\(\)\);/);
+  assert.match(practice, /if \(button\.isConnected && panelShown\(\)\) button\.click\(\);/);
   // Esc closes the open menu, not the view.
   assert.match(practice, /if\(box\.moreMenu\?\.open\)\{if\(typeof closeMoreMenu==='function'\)closeMoreMenu\(box\.moreMenu\);/);
   const css = read('extension/style.css');
@@ -432,4 +435,11 @@ test('fullscreen opened before the lyrics tab was ever shown (from 次のコン�
   const practice = read('src/content/practice.js');
   const open = practice.slice(practice.indexOf('function openPracticeFullscreen'), practice.indexOf("const box=document.createElement('div');box.id='ytmls-fullscreen';"));
   assert.match(open, /if \(typeof listEl !== 'undefined' && !listEl && typeof createPanel === 'function'\) \{\n  createPanel\(\);\n  if \(listEl && typeof renderLines === 'function'\) renderLines\(\);/);
+});
+
+test('fullscreen "…" menu goes back to the panel also when the panel is off the page (it was lost)', () => {
+  const practice = read('src/content/practice.js');
+  const body = practice.slice(practice.indexOf('function returnPracticeMoreMenu'), practice.indexOf('function fitPracticeMoreMenu'));
+  assert.doesNotMatch(body, /isConnected/);
+  assert.match(body, /if \(parent\) parent\.insertBefore\(more, home\.next\?\.parentNode === parent \? home\.next : null\);/);
 });

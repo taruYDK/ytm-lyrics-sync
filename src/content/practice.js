@@ -695,7 +695,10 @@ function returnPracticeMoreMenu(box) {
  more.removeEventListener('click', practiceMenuLeave, true);
  more.removeEventListener('toggle', fitPracticeMoreMenu);
  more.querySelector('.ytmls-more-menu')?.style.removeProperty('max-height');
- if (home.parent?.isConnected) home.parent.insertBefore(more, home.next?.parentNode === home.parent ? home.next : null);
+ // Back where it was, also while the panel is off the page (opened from 次のコンテンツ: the panel
+ // waits off the page then, and the menu was left in the closed view and lost).
+ const parent = home.parent || (typeof lyricsToolsEl !== 'undefined' ? lyricsToolsEl : null);
+ if (parent) parent.insertBefore(more, home.next?.parentNode === parent ? home.next : null);
 }
 // As tall as the screen leaves below the button (the panel it is measured by otherwise is not drawn).
 function fitPracticeMoreMenu(event) {
@@ -711,8 +714,17 @@ function practiceMenuLeave(event) {
  event.preventDefault();
  event.stopImmediatePropagation();
  closePracticeFullscreen(false);
- // Once the page is drawn again, the same button by the panel (its pane opens there).
- requestAnimationFrame(() => requestAnimationFrame(() => { if (button.isConnected) button.click(); }));
+ // Once the page is drawn again, the same button by the panel (its pane opens there). Opened from
+ // 次のコンテンツ, the panel is off the page: the lyrics tab is opened first, and the button pressed
+ // once the panel is in place (up to about 3 seconds).
+ const panelShown = () => typeof panelEl !== 'undefined' && panelEl?.isConnected;
+ if (!panelShown() && typeof clickLyricsTab === 'function' && typeof findLyricsTabButton === 'function') clickLyricsTab(findLyricsTabButton());
+ let tries = 0;
+ const press = () => {
+  if (panelShown() || tries++ > 20) { if (button.isConnected && panelShown()) button.click(); return; }
+  setTimeout(press, 150);
+ };
+ requestAnimationFrame(() => requestAnimationFrame(press));
 }
 
 // ---------- ジャケットを押すと全画面の歌詞 ----------
