@@ -1729,3 +1729,19 @@ html.ytmls-extra-motion-disabled #ytmls-fullscreen.ytmls-full-mac .ytmls-full-no
    Music Glass's plain pointer on the cover (music-glass.css, also !important). */
 html[data-ytmls-cover-lyrics="true"] ytmusic-player-page ytmusic-player:not([video-mode]) #song-image,
 html[data-ytmls-cover-lyrics="true"] ytmusic-player-page ytmusic-player:not([video-mode]) #song-image * { cursor: zoom-in !important; }
+
+/* The hairline was hard to see on a light cover's background and right at the window's edge (Edge's
+   frame covered part of it): 3px, nearly white with a thin dark shadow, 2px above the edge, over a
+   faint track for the part still to play (the track is .ytmls-full-timeline-hit, shown while idle). */
+#ytmls-fullscreen > .ytmls-full-timeline {
+  bottom: 2px; height: 3px; border-radius: 0 2px 2px 0;
+  background: rgb(255 255 255 / .9); box-shadow: 0 0 0 .5px rgb(0 0 0 / .18), 0 0 4px rgb(0 0 0 / .4);
+}
+#ytmls-fullscreen > .ytmls-full-timeline-hit {
+  background: linear-gradient(transparent calc(100% - 5px), rgb(255 255 255 / .22) 0 calc(100% - 2px), transparent 0);
+}
+#ytmls-fullscreen.ytmls-full-idle:not([data-timeline="off"]) > .ytmls-full-timeline-hit { opacity: 1; transition: opacity .9s ease .3s; }
+#ytmls-fullscreen.ytmls-full-near-bottom:not([data-timeline="off"]) > .ytmls-full-timeline-hit {
+  background: linear-gradient(transparent calc(100% - 7px), rgb(255 255 255 / .22) 0 calc(100% - 2px), transparent 0);
+}
+#ytmls-fullscreen.ytmls-full-near-bottom:not([data-timeline="off"]) > .ytmls-full-timeline { height: 5px; background: #fff; }
