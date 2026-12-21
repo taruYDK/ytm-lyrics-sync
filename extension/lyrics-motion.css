@@ -136,3 +136,8 @@ html.ytmls-extra-motion-disabled .ytmls-outro-next { transform: none; transition
 }
 .ytmls-next-tint.is-on { opacity: 1; transition: opacity 7s ease 1s; }
 html.ytmls-extra-motion-disabled .ytmls-next-tint { display: none; }
+/* The card is a button while it shows: pressing it plays the next song now (outro-next.js). */
+.ytmls-outro-next.is-on:not(.is-leaving) { pointer-events: auto; cursor: pointer; }
+.ytmls-outro-next.is-on:not(.is-leaving):hover { background: rgb(44 42 50 / .72); }
+.ytmls-outro-next.is-on:not(.is-leaving):active { transform: scale(.98); transition: transform .12s ease; }
+.ytmls-outro-next:focus-visible { outline: 2px solid rgb(255 255 255 / .8); outline-offset: 2px; }

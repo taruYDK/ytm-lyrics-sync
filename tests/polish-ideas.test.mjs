@@ -74,3 +74,13 @@ test('volume tip says what 曲ごとの音量をそろえる does to this song, 
   assert.match(js, /level = muted \? '' : String\(globalThis\.ytmlsSongLevelNote\?\.\(\) \|\| ''\);/);
   assert.match(js, /let leftPx = Math\.min\(innerWidth - 8 - half, Math\.max\(8 \+ half, x\)\);/);
 });
+
+test('the outro next-song card plays that song when pressed (or Enter / Space)', () => {
+  const js = read('src/content/outro-next.js');
+  assert.match(js, /function playOutroNextNow\(\)/);
+  assert.match(js, /if \(controls\?\.transport\?\.next\) \{ controls\.transport\.next\(\); return; \}/);
+  assert.match(js, /document\.querySelector\('ytmusic-player-bar \.next-button'\)\?\.click\(\);/);
+  assert.match(js, /card\.setAttribute\?\.\('role', 'button'\);/);
+  assert.match(js, /if \(event\.key !== 'Enter' && event\.key !== ' '\) return;/);
+  assert.match(read('extension/lyrics-motion.css'), /\.ytmls-outro-next\.is-on:not\(\.is-leaving\) \{ pointer-events: auto; cursor: pointer; \}/);
+});

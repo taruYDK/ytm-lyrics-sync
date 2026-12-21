@@ -106,10 +106,27 @@ function syncOutroCountdown() {
  }
 }
 
+// Pressing the card plays that song now: like the fullscreen ⏭ (apple-shell.js's controls), else
+// YouTube Music's own next button.
+function playOutroNextNow() {
+ try {
+  const controls = typeof fullscreenNowControls === 'function' ? fullscreenNowControls() : globalThis.ytmlsAppleControls;
+  if (controls?.transport?.next) { controls.transport.next(); return; }
+ } catch (_) {}
+ document.querySelector('ytmusic-player-bar .next-button')?.click();
+}
 function buildOutroNextCard() {
  const card = document.createElement('div');
  card.className = 'ytmls-outro-next';
- card.setAttribute('aria-hidden', 'true');
+ // A button: pressing it (or Enter / Space on it) goes to the next song at once.
+ card.setAttribute?.('role', 'button');
+ card.tabIndex = 0;
+ card.addEventListener?.('click', event => { event.stopPropagation(); if (card.classList.contains('is-on')) playOutroNextNow(); });
+ card.addEventListener?.('keydown', event => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  event.preventDefault(); event.stopPropagation();
+  if (card.classList.contains('is-on')) playOutroNextNow();
+ });
  const img = document.createElement('img');
  img.alt = ''; img.decoding = 'async';
  const text = document.createElement('div');
@@ -150,6 +167,7 @@ function placeOutroNextCards() {
   img.hidden = !/^https:/.test(song.art || '');
   if (!img.hidden) img.src = song.art;
   text.children[1].textContent = song.artist ? `${song.title} — ${song.artist}` : song.title;
+  card.setAttribute?.('aria-label', `次の曲を今すぐ再生：${text.children[1].textContent}`);
   text.children[2].textContent = song.line ? `「${song.line}」` : '';
   text.children[2].hidden = !song.line;
   fillOutroNextLyrics(card, song);
