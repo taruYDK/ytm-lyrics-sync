@@ -359,7 +359,7 @@ test('fullscreen lyrics: once open, YouTube Music underneath is not drawn; drawn
   const practice = featureSource('practice');
   matchCode(practice, /box\.stillTimer=setTimeout\(\(\)=>\{if\(practiceFullscreen===box&&!box\.inert\)document\.documentElement\.classList\.add\('ytmls-fullscreen-still'\);autoScrollUntil=performance\.now\(\)\+400;\},700\);/, 'after the opening flight');
   matchCode(practice, /clearTimeout\(box\.stillTimer\); document\.documentElement\.classList\.remove\('ytmls-fullscreen-still'\);/, 'at the start of closing');
-  const close = practice.slice(practice.indexOf('function closePracticeFullscreen'), practice.indexOf('flyPracticeCover(box,false)'));
+  const close = practice.slice(practice.indexOf('function closePracticeFullscreen'), practice.indexOf('flyPracticeCover(box, false)'));
   assert.match(close, /ytmls-fullscreen-still/, 'before the artwork measures where to land');
   assert.match(read('extension/style.css'), /html\.ytmls-fullscreen-still body > ytmusic-app \{ content-visibility: hidden; \}/);
 });

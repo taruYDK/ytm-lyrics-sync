@@ -435,7 +435,7 @@ test('diagnostics: a heavy hint names the likely cause and the setting that ligh
 
 test('fullscreen opened before the lyrics tab was ever shown (from 次のコンテンツ): the panel is made off the page, so the lines light up and move', () => {
   const practice = featureSource('practice');
-  const open = practice.slice(practice.indexOf('function openPracticeFullscreen'), practice.indexOf("box.id='ytmls-fullscreen'"));
+  const open = practice.slice(practice.indexOf('function openPracticeFullscreen'), practice.indexOf("box.id = 'ytmls-fullscreen'"));
   matchCode(open, /if \(typeof listEl !== 'undefined' && !listEl && typeof createPanel === 'function'\) \{\n  createPanel\(\);\n  if \(listEl && typeof renderLines === 'function'\) renderLines\(\);/);
 });
 

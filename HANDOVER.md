@@ -54,7 +54,7 @@
 ## 4. 作業の手順
 
 ### ビルドとテスト
-- `src/content/*.js` は 1 つの `extension/content.js` にまとめて使う（並び順は `src/content-order.json`）。**src を変えたら `npm run build`**、確認は `npm run check`（まとめた物が最新か＋`node --test`）。`extension/content.js` もコミットする。
+- `src/content/*.js` は 1 つの `extension/content.js` に、`src/apple-shell/*.js` は `extension/apple-shell.js` にまとめて使う（並び順は `src/content-order.json`・`src/apple-shell-order.json`）。**src を変えたら `npm run build`**、確認は `npm run check`（まとめた物が最新か＋`node --test`）。まとめた 2 つもコミットする（直接は編集しない）。
 - ファイルどうしは同じ入れ物の中なので、ほかのファイルの関数は `typeof X === 'function'` で確かめてから呼ぶ。
 - `extension/` に `*-test.js` / `*.test.js` という名前のファイルを置かない（テストとして実行されてしまう）。
 - テストは `tests/*.test.mjs`。新しい修正には、なるべくテストを 1 つ足す（ソースの形を確かめるものが多い。テスト用の偽のページには `getElementById` などが無いことがあるので、`?.` で守る）。
@@ -96,17 +96,19 @@
 | 場所 | 中身 |
 | --- | --- |
 | `src/content/state.js`・`settings.js` | 状態と設定の読み込み・変更の反映 |
-| `src/content/lyrics-panel.js` | 歌詞の欄、「…」メニュー、歌詞ツールの画面、診断情報 |
+| `src/content/lyrics-panel.js` | 歌詞の欄と「…」メニュー |
+| `src/content/lyrics-candidates.js`・`lyrics-panes.js`・`diagnostics.js` | 歌詞候補、言葉を探す・検索・編集・追加の画面、診断情報 |
 | `src/content/timing-offset.js` | 歌詞の行の描画（`renderLines`）、タイミング調整、行のクリックで移動 |
 | `src/content/tracking.js` | 今の行・今の語の追跡、行の波のスクロール、手のスクロール |
-| `src/content/practice.js` | 全画面歌詞、曲ごとの表示設定（ふりがな・ローマ字・和訳）、歌詞の行の時刻 |
+| `src/content/practice.js`・`practice-menu.js` | 曲ごとの表示設定（ふりがな・ローマ字・和訳）と「…」メニューの切り替え、ジャケットを押す動き、歌詞の行の時刻 |
+| `src/content/practice-fullscreen.js`・`practice-fullscreen-lyrics.js` | 全画面の開け閉め・背景・ジャケットが飛ぶ動き、全画面の歌詞 |
 | `src/content/fullscreen-now.js` | 全画面の左側（ジャケット・再生位置・ボタン・音量）、止まったときに隠す、下の細い線 |
 | `src/content/outro-next.js` | 曲の終わりの「次の曲」カードと残り時間のバー |
 | `src/content/cover-sharpen.js` | ジャケットを 1200px の画像でくっきり（再生画面は srcset、全画面は practice.js から） |
 | `src/content/track-search.js`・`providers.js`・`lyrics-storage.js`・`lyrics-prefetch.js` | 歌詞を探す・保存する・次の曲を先に探す |
 | `src/content/readings.js`・`lyrics-translation.js` | ふりがな・カタカナ読み・ローマ字、和訳 |
 | `src/content/glass-morph.js`・`pane-resize.js`・`glass-segment.js` | ガラスが伸びて開く動き、画面の伸び縮み、ガラスの粒の切り替え |
-| `extension/apple-shell.js`・`.css` | Mac 風の画面（上のバー、サイドバー、動くジャケット背景） |
+| `src/apple-shell/*.js`・`extension/apple-shell.css` | Mac 風の画面（上のバー、サイドバー、動くジャケット背景） |
 | `extension/player-bridge.js`・`bridge-channel.js` | YouTube Music 本体（ページ側）とのやり取り |
 | `extension/button-springs.js`・`ink-center.js` | ボタンのばね、ボタンの文字を見た目の真ん中に |
 | `extension/background.js`・`storage-broker.js` | 通信・保存の受け付け、元に戻す記録 |
