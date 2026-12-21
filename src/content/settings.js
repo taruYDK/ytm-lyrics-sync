@@ -34,6 +34,7 @@
           paneResizeMotion: true,
           fullscreenProgressLine: true,
           fullscreenIdleCenter: true,
+          outroCoverFlight: true,
           lyricsWeight: "normal",
           lyricsSpacing: "normal",
           focusFade: true,
@@ -60,6 +61,7 @@
           STATE.paneResizeMotion = data.paneResizeMotion !== false;
           STATE.fullscreenProgressLine = data.fullscreenProgressLine !== false;
           STATE.fullscreenIdleCenter = data.fullscreenIdleCenter !== false;
+          STATE.outroCoverFlight = data.outroCoverFlight !== false;
           STATE.lyricsWeight = data.lyricsWeight;
           STATE.lyricsSpacing = data.lyricsSpacing;
           applyLyricsTypeSettings();
@@ -169,6 +171,7 @@
         if (changes.paneResizeMotion) STATE.paneResizeMotion = changes.paneResizeMotion.newValue !== false;
         if (changes.fullscreenProgressLine) STATE.fullscreenProgressLine = changes.fullscreenProgressLine.newValue !== false;
         if (changes.fullscreenIdleCenter) STATE.fullscreenIdleCenter = changes.fullscreenIdleCenter.newValue !== false;
+        if (changes.outroCoverFlight) STATE.outroCoverFlight = changes.outroCoverFlight.newValue !== false;
         if (changes.lyricsWeight || changes.lyricsSpacing) {
           if (changes.lyricsWeight) STATE.lyricsWeight = changes.lyricsWeight.newValue;
           if (changes.lyricsSpacing) STATE.lyricsSpacing = changes.lyricsSpacing.newValue;

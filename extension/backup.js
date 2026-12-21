@@ -26,6 +26,7 @@ const SYNC_KEYS = [
   "paneResizeMotion",
   "fullscreenProgressLine",
   "fullscreenIdleCenter",
+  "outroCoverFlight",
   "providerOrder",
   "providerEnabled",
   "uiVersion",

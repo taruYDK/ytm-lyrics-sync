@@ -9,6 +9,7 @@ const outroNextSongToggle = document.getElementById("outroNextSongToggle");
 const paneResizeMotionToggle = document.getElementById("paneResizeMotionToggle");
 const fullscreenProgressLineToggle = document.getElementById("fullscreenProgressLineToggle");
 const fullscreenIdleCenterToggle = document.getElementById("fullscreenIdleCenterToggle");
+const outroCoverFlightToggle = document.getElementById("outroCoverFlightToggle");
 const trackingPosition = document.getElementById("trackingPosition");
 const manualScrollReturnMs = document.getElementById("manualScrollReturnMs");
 const pauseFadeMs = document.getElementById("pauseFadeMs");
@@ -279,6 +280,7 @@ chrome.storage.sync.get(
     paneResizeMotion: true,
     fullscreenProgressLine: true,
     fullscreenIdleCenter: true,
+    outroCoverFlight: true,
     providerOrder: DEFAULT_PROVIDER_ORDER,
     providerEnabled: currentProviderEnabled,
     uiVersion: 9,
@@ -304,6 +306,7 @@ chrome.storage.sync.get(
     if (paneResizeMotionToggle) paneResizeMotionToggle.checked = data.paneResizeMotion !== false;
     if (fullscreenProgressLineToggle) fullscreenProgressLineToggle.checked = data.fullscreenProgressLine !== false;
     if (fullscreenIdleCenterToggle) fullscreenIdleCenterToggle.checked = data.fullscreenIdleCenter !== false;
+    if (outroCoverFlightToggle) outroCoverFlightToggle.checked = data.outroCoverFlight !== false;
     if (levelSongsToggle) levelSongsToggle.checked = data.levelSongs !== false;
 
     selectRestoredValue(fontSizeSelect, data.fontSize, 32, 10, 100, value => `${value}px`);
@@ -340,6 +343,7 @@ prefetchNextLyricsToggle.addEventListener("change", () => saveSyncSetting(prefet
 outroNextSongToggle?.addEventListener("change", () => saveSyncSetting(outroNextSongToggle, { outroNextSong: outroNextSongToggle.checked }, { outroNextSong: true }));
 paneResizeMotionToggle?.addEventListener("change", () => saveSyncSetting(paneResizeMotionToggle, { paneResizeMotion: paneResizeMotionToggle.checked }, { paneResizeMotion: true }));
 fullscreenProgressLineToggle?.addEventListener("change", () => saveSyncSetting(fullscreenProgressLineToggle, { fullscreenProgressLine: fullscreenProgressLineToggle.checked }, { fullscreenProgressLine: true }));
+outroCoverFlightToggle?.addEventListener("change", () => saveSyncSetting(outroCoverFlightToggle, { outroCoverFlight: outroCoverFlightToggle.checked }, { outroCoverFlight: true }));
 fullscreenIdleCenterToggle?.addEventListener("change", () => saveSyncSetting(fullscreenIdleCenterToggle, { fullscreenIdleCenter: fullscreenIdleCenterToggle.checked }, { fullscreenIdleCenter: true }));
 levelSongsToggle?.addEventListener("change", () => saveSyncSetting(levelSongsToggle, { levelSongs: levelSongsToggle.checked }, { levelSongs: true }));
 pauseFadeMs?.addEventListener("change", () => saveSyncSetting(pauseFadeMs, { pauseFadeMs: Number(pauseFadeMs.value) }, { pauseFadeMs: 300 }));

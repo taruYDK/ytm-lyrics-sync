@@ -148,6 +148,8 @@ function startOutroCoverFlight(videoId) {
  outroCoverFlight = null;
  if (!from) return;
  outroFlownVideoId = videoId;
+ // Off with the setting 曲が変わるときジャケットを飛ばす (sync outroCoverFlight): the usual change.
+ if (STATE.outroCoverFlight === false) return;
  if (typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled()) return;
  const target = outroFlightTarget();
  const to = target?.img.getBoundingClientRect();

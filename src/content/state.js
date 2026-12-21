@@ -21,6 +21,7 @@ function ytmPart(selector) {
     outroNextSong: true, // 曲の終わりに次の曲を表示
     paneResizeMotion: true, // 画面の伸び縮み（歌詞の「…」メニューから開く画面）
     fullscreenProgressLine: true, // 全画面の進み具合の線（操作が消えている間、画面の下に細い線）
+    outroCoverFlight: true, // 曲が変わるとき、次の曲カードのジャケットを大きいジャケットへ飛ばす（オフでいつもの切り替え）
     fullscreenIdleCenter: true, // 止まったらジャケットを真ん中へ（全画面で操作が消えたとき、ジャケットと曲名を上下の真ん中へ）
     lyricsWeight: "normal", // 文字の太さ（細め light・ふつう normal・太め heavy）
     lyricsSpacing: "normal", // 行の間隔（狭め narrow・ふつう normal・広め wide）

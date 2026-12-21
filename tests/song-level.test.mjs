@@ -28,7 +28,7 @@ test('song level setting is wired through the settings page, backup and the page
   assert.match(popup, /levelSongs: true,/);
   assert.match(popup, /saveSyncSetting\(levelSongsToggle, \{ levelSongs: levelSongsToggle\.checked \}, \{ levelSongs: true \}\)/);
   assert.match(fs.readFileSync('extension/backup.js', 'utf8'), /"levelSongs",/);
-  assert.match(fs.readFileSync('extension/backup-validation.js', 'utf8'), /'levelSongs'\]/);
+  assert.match(fs.readFileSync('extension/backup-validation.js', 'utf8'), /'levelSongs'[,\]]/);
   const space = fs.readFileSync('extension/space-playback.js', 'utf8');
   assert.match(space, /chrome\.storage\.sync\.get\(\{levelSongs: true\}/);
   assert.match(space, /type: 'level-config', payload: \{on: levelOn\}/);

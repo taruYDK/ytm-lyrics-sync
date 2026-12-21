@@ -126,3 +126,12 @@ test('the outro cover flight moves only transform (smooth even while the page is
   assert.doesNotMatch(frames, /borderRadius|boxShadow/);
   assert.match(js, /image\.decode\?\.\(\)\.catch\(\(\) => \{\}\);/);
 });
+
+test('the outro cover flight can be turned off (setting outroCoverFlight, the usual change)', () => {
+  assert.match(read('src/content/outro-next.js'), /if \(STATE\.outroCoverFlight === false\) return;/);
+  assert.match(read('src/content/settings.js'), /STATE\.outroCoverFlight = data\.outroCoverFlight !== false;/);
+  assert.match(read('src/content/settings.js'), /if \(changes\.outroCoverFlight\) STATE\.outroCoverFlight = changes\.outroCoverFlight\.newValue !== false;/);
+  assert.match(read('extension/popup.html'), /id="outroCoverFlightToggle"[^>]*checked/);
+  assert.match(read('extension/popup.js'), /saveSyncSetting\(outroCoverFlightToggle, \{ outroCoverFlight: outroCoverFlightToggle\.checked \}, \{ outroCoverFlight: true \}\)/);
+  assert.match(read('extension/backup.js'), /"outroCoverFlight",/);
+});

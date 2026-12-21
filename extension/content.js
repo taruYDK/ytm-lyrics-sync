@@ -205,6 +205,7 @@ function ytmPart(selector) {
     outroNextSong: true, // 曲の終わりに次の曲を表示
     paneResizeMotion: true, // 画面の伸び縮み（歌詞の「…」メニューから開く画面）
     fullscreenProgressLine: true, // 全画面の進み具合の線（操作が消えている間、画面の下に細い線）
+    outroCoverFlight: true, // 曲が変わるとき、次の曲カードのジャケットを大きいジャケットへ飛ばす（オフでいつもの切り替え）
     fullscreenIdleCenter: true, // 止まったらジャケットを真ん中へ（全画面で操作が消えたとき、ジャケットと曲名を上下の真ん中へ）
     lyricsWeight: "normal", // 文字の太さ（細め light・ふつう normal・太め heavy）
     lyricsSpacing: "normal", // 行の間隔（狭め narrow・ふつう normal・広め wide）
@@ -799,6 +800,7 @@ function perfProbeHint() {
           paneResizeMotion: true,
           fullscreenProgressLine: true,
           fullscreenIdleCenter: true,
+          outroCoverFlight: true,
           lyricsWeight: "normal",
           lyricsSpacing: "normal",
           focusFade: true,
@@ -825,6 +827,7 @@ function perfProbeHint() {
           STATE.paneResizeMotion = data.paneResizeMotion !== false;
           STATE.fullscreenProgressLine = data.fullscreenProgressLine !== false;
           STATE.fullscreenIdleCenter = data.fullscreenIdleCenter !== false;
+          STATE.outroCoverFlight = data.outroCoverFlight !== false;
           STATE.lyricsWeight = data.lyricsWeight;
           STATE.lyricsSpacing = data.lyricsSpacing;
           applyLyricsTypeSettings();
@@ -934,6 +937,7 @@ function perfProbeHint() {
         if (changes.paneResizeMotion) STATE.paneResizeMotion = changes.paneResizeMotion.newValue !== false;
         if (changes.fullscreenProgressLine) STATE.fullscreenProgressLine = changes.fullscreenProgressLine.newValue !== false;
         if (changes.fullscreenIdleCenter) STATE.fullscreenIdleCenter = changes.fullscreenIdleCenter.newValue !== false;
+        if (changes.outroCoverFlight) STATE.outroCoverFlight = changes.outroCoverFlight.newValue !== false;
         if (changes.lyricsWeight || changes.lyricsSpacing) {
           if (changes.lyricsWeight) STATE.lyricsWeight = changes.lyricsWeight.newValue;
           if (changes.lyricsSpacing) STATE.lyricsSpacing = changes.lyricsSpacing.newValue;
@@ -8105,6 +8109,8 @@ function startOutroCoverFlight(videoId) {
  outroCoverFlight = null;
  if (!from) return;
  outroFlownVideoId = videoId;
+ // Off with the setting 曲が変わるときジャケットを飛ばす (sync outroCoverFlight): the usual change.
+ if (STATE.outroCoverFlight === false) return;
  if (typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled()) return;
  const target = outroFlightTarget();
  const to = target?.img.getBoundingClientRect();
