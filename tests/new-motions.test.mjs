@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {featureSource, matchCode} from './sources.mjs';
 
 const read = file => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 
@@ -56,11 +57,11 @@ test('new motions are wired in and stay still without animations', () => {
   assert.match(css, /\[data-outro="true"\]/);
   const motion = read('src/content/player-motion.js');
   assert.match(motion, /function staggerLyricsIn\(scroller\) \{\n    if \(!scroller \|\| typeof requestAnimationFrame !== 'function' \|\| !playerFeedbackEnabled\(\)\) return;/);
-  const practice = read('src/content/practice.js');
-  assert.match(practice, /if\(playerFeedbackEnabled\(\)\)\{flyPracticeCover\(box,true\);/);
-  assert.match(practice, / flyPracticeCover\(box,false\);\n box\.animate/);
+  const practice = featureSource('practice');
+  matchCode(practice, /if\(playerFeedbackEnabled\(\)\)\{flyPracticeCover\(box,true\);/);
+  matchCode(practice, / flyPracticeCover\(box,false\);\n box\.animate/);
   // The close path without animation returns before the flight.
-  assert.ok(practice.indexOf("if (animate === false || !playerFeedbackEnabled()) { box.coverFlight?.cancel(); finish(); return; }") < practice.indexOf(' flyPracticeCover(box,false);'));
+  matchCode(practice, /if \(animate === false \|\| !playerFeedbackEnabled\(\)\) \{ box\.coverFlight\?\.cancel\(\); finish\(\); return; \}[\s\S]*flyPracticeCover\(box,false\);/);
   assert.match(read('src/content/helpful-ui.js'), /function restartReturnCountdown\(ring, ms\)/);
 });
 
@@ -160,10 +161,10 @@ test('review: the hidden video version after a song in the queue is not its next
 });
 
 test('review: a menu switch keeps its new side until its save is done', () => {
-  const practice = read('src/content/practice.js');
-  assert.match(practice, /if\(key!==null\)practicePendingSettings\[id\]=\{\.\.\.\(practicePendingSettings\[id\]\|\|\{\}\),\[key\]:value\};/);
-  assert.match(practice, /const prefs=\{\.\.\.practiceGlobal,\.\.\.own,\.\.\.\(practicePendingSettings\[practiceVideoId\(\)\]\|\|\{\}\)\};/);
-  assert.match(practice, /\.finally\(\(\)=>\{settle\(\);if\(typeof lyricsToolsEl!=='undefined'\)ensurePracticeControls\(\);\}\)/);
+  const practice = featureSource('practice');
+  matchCode(practice, /if\(key!==null\)practicePendingSettings\[id\]=\{\.\.\.\(practicePendingSettings\[id\]\|\|\{\}\),\[key\]:value\};/);
+  matchCode(practice, /const prefs=\{\.\.\.practiceGlobal,\.\.\.own,\.\.\.\(practicePendingSettings\[practiceVideoId\(\)\]\|\|\{\}\)\};/);
+  matchCode(practice, /\.finally\(\(\)=>\{settle\(\);if\(typeof lyricsToolsEl!=='undefined'\)ensurePracticeControls\(\);\}\)/);
 });
 
 test('review: the outro card\'s first line also comes from the next song\'s own saved lyrics', async () => {

@@ -2,17 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {featureSource, matchCode, noMatchCode} from './sources.mjs';
 const source = fs.readFileSync(new URL('../src/content/glass-morph.js', import.meta.url), 'utf8');
 const rect = (left, top, width, height) => ({left, top, width, height, right: left + width, bottom: top + height});
 
-function morph({motion = true, linear = true} = {}) {
+function morph({motion = true} = {}) {
   const animations = [];
   const fakeAnimation = () => { let resolve; const a = {finished: new Promise(r => { resolve = r; }), cancel() { a.cancelled = true; resolve(); }, finish: () => resolve()}; animations.push(a); return a; };
   const child = () => ({animate: (k, o) => Object.assign(fakeAnimation(), {keyframes: k, options: o}), getAnimations: () => []});
   const el = {dataset: {}, children: [child(), child()], getBoundingClientRect: () => rect(1080, 175, 288, 520),
     animate(keyframes, options) { const a = fakeAnimation(); a.keyframes = keyframes; a.options = options; this.last = a; return a; }};
-  const c = vm.createContext({playerFeedbackEnabled: () => motion, getComputedStyle: () => ({borderTopLeftRadius: '22px'}),
-    CSS: {supports: (p, v) => linear || !String(v).startsWith('linear(')}});
+  const c = vm.createContext({playerFeedbackEnabled: () => motion, getComputedStyle: () => ({borderTopLeftRadius: '22px'})});
   vm.runInContext(source, c);
   return {c, el, animations};
 }
@@ -68,19 +68,18 @@ test('reopening during a close cancels the hide', async () => {
   assert.equal(hidden, false);
 });
 
-test('without motion it opens and closes at once; old browsers get a cubic-bezier spring', () => {
+test('without motion it opens and closes at once; the spring is a linear() curve', () => {
   const still = morph({motion: false});
   let hidden = false;
   assert.equal(still.c.glassMorph(still.el, {isConnected: true, getBoundingClientRect: () => rect(0, 0, 10, 10)}, {closing: true, onDone: () => { hidden = true; }}), null);
   assert.equal(hidden, true);
-  const old = morph({linear: false});
-  assert.match(old.c.glassMorphEasing(), /^cubic-bezier/);
+  assert.match(still.c.glassMorphEasing(), /^linear\(0, /);
 });
 
 const read = name => fs.readFileSync(new URL('../src/content/' + name, import.meta.url), 'utf8');
 
 test('tool panes close by hand into their button, lifted over the lyrics; switching panes stays instant', () => {
-  const panel = read('lyrics-panel.js');
+  const panel = featureSource('lyrics-panel');
   const close = panel.slice(panel.indexOf('const closeToolPaneByHand'), panel.indexOf('lyricsToolsPaneEl.addEventListener("click"'));
   assert.match(close, /position: "absolute", top: `\$\{pane\.offsetTop\}px`/, 'out of the layout while it shrinks');
   assert.match(close, /closing: true/);
@@ -94,12 +93,12 @@ test('tool panes close by hand into their button, lifted over the lyrics; switch
 });
 
 test('fullscreen lyrics fade in and out with opacity and transform only (no clip or blur animation)', () => {
-  const practice = read('practice.js');
+  const practice = featureSource('practice');
   const open = practice.slice(practice.indexOf('function openPracticeFullscreen'), practice.indexOf('function updatePracticeFullscreenHeader'));
   const close = practice.slice(practice.indexOf('function closePracticeFullscreen'), practice.indexOf('function paintPracticeBackground'));
   for (const part of [open, close]) {
-    assert.doesNotMatch(part, /glassMorph\(|filter:'blur|requestFullscreen/);
-    assert.match(part, /box\.animate\(\[\{opacity:[01],transform:/);
+    noMatchCode(part, /glassMorph\(|filter:'blur|requestFullscreen/);
+    matchCode(part, /box\.animate\(\[\{opacity:[01],transform:/);
   }
 });
 
@@ -139,7 +138,7 @@ test('the timing popover counts as closed while it shrinks', () => {
 });
 
 test('every tool pane closes from a round × at its top right; the bottom 閉じる buttons are hidden', () => {
-  const panel = fs.readFileSync(new URL('../src/content/lyrics-panel.js', import.meta.url), 'utf8');
+  const panel = featureSource('lyrics-panel');
   const css = fs.readFileSync(new URL('../extension/liquid-glass.css', import.meta.url), 'utf8');
   assert.match(panel, /paneX\.className = "ytmls-pane-x";/);
   assert.match(panel, /if \(lyricsToolsPaneEl\.firstElementChild && paneX\.parentNode !== lyricsToolsPaneEl\) lyricsToolsPaneEl\.prepend\(paneX\);/);
@@ -148,7 +147,7 @@ test('every tool pane closes from a round × at its top right; the bottom 閉じ
 
 test('設定 in the lyrics menu opens the settings page in the middle of YouTube Music', () => {
   const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-  const overlay = read('src/content/settings-overlay.js'), panel = read('src/content/lyrics-panel.js');
+  const overlay = read('src/content/settings-overlay.js'), panel = featureSource('lyrics-panel');
   const manifest = JSON.parse(read('extension/manifest.json'));
   assert.match(panel, /settingsButton\.addEventListener\("click", \(\) => \{ closeMoreMenu\(more\); openSettingsOverlay\(\); \}\);/);
   assert.match(overlay, /chrome\.runtime\.getURL\('popup\.html\?embedded=1'\)/);

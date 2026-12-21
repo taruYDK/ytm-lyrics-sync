@@ -34,9 +34,7 @@
     const videoId = String(payload.videoId || "");
     const rate = Number.isFinite(playbackRate) && playbackRate > 0 ? playbackRate : 1;
 
-    // v1.7.0: v1.6.9 の「実測値へ22%ずつ寄せる」平滑化は、
-    // Player API の値が少し揺れたり量子化される曲で位相遅れを作り、
-    // 見た目は滑らかでも歌詞が音より遅れる原因になっていた。
+    // 時刻はならさない（少しずつ寄せると、歌詞が音より遅れる）。
     // MAIN world 側で毎フレーム採った高精度時刻をそのまま基準にし、
     // message配送から描画までのごく短い経過時間だけ補う。
     const sampledAt = Number.isFinite(sampledAtRaw) && Math.abs(now - sampledAtRaw) < 2000
@@ -62,7 +60,7 @@
       receivedAt: now,
     };
 
-    // v1.7.2: 歌詞タブの開閉などで Player API の videoId が1〜数フレームだけ
+    // 歌詞タブの開閉などで Player API の videoId が1〜数フレームだけ
     // 前曲へ戻ることがある。単発のID変化を曲変更として採用すると、歌詞を開いた瞬間に
     // 前曲へ巻き戻って見えるため、同じIDが連続して安定した時だけ確定する。
     if (videoId) {

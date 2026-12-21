@@ -287,7 +287,7 @@ function ytmPart(selector) {
     lastUserInteractionAt: 0,
     trackTimingOffsets: {}, // videoIdごとの曲別歌詞補正
     trackTimingOffsetsLoaded: false,
-    // v1.8.2: 取得/追跡状態と自己復旧。便利機能ではなく、曲切替時の
+    // 取得/追跡状態と自己復旧。便利機能ではなく、曲切替時の
     // デッドロックや追跡停止からページ再読み込み無しで戻すための安全装置。
     recoveryActiveUntil: 0,
     recoveryReason: "",
@@ -646,9 +646,7 @@ function perfProbeHint() {
     const videoId = String(payload.videoId || "");
     const rate = Number.isFinite(playbackRate) && playbackRate > 0 ? playbackRate : 1;
 
-    // v1.7.0: v1.6.9 の「実測値へ22%ずつ寄せる」平滑化は、
-    // Player API の値が少し揺れたり量子化される曲で位相遅れを作り、
-    // 見た目は滑らかでも歌詞が音より遅れる原因になっていた。
+    // 時刻はならさない（少しずつ寄せると、歌詞が音より遅れる）。
     // MAIN world 側で毎フレーム採った高精度時刻をそのまま基準にし、
     // message配送から描画までのごく短い経過時間だけ補う。
     const sampledAt = Number.isFinite(sampledAtRaw) && Math.abs(now - sampledAtRaw) < 2000
@@ -674,7 +672,7 @@ function perfProbeHint() {
       receivedAt: now,
     };
 
-    // v1.7.2: 歌詞タブの開閉などで Player API の videoId が1〜数フレームだけ
+    // 歌詞タブの開閉などで Player API の videoId が1〜数フレームだけ
     // 前曲へ戻ることがある。単発のID変化を曲変更として採用すると、歌詞を開いた瞬間に
     // 前曲へ巻き戻って見えるため、同じIDが連続して安定した時だけ確定する。
     if (videoId) {
@@ -834,8 +832,7 @@ function perfProbeHint() {
           STATE.providerOrder = normalizedProviderOrder(data.providerOrder);
           STATE.providerEnabled = normalizedProviderEnabled(data.providerEnabled);
 
-          // 旧版の複雑な設定はv1.8.1では使用しない。
-          // 古い値がstorageに残っていても動作へ影響させない。
+          // もう使わない昔の設定が残っていれば消す。
           try {
             const oldKeys = ["trackingMode", "scrollReturnDelay", "sourcePreference", "timingOffsetMs"].filter(key => data[key] !== null && data[key] !== undefined);
             if (oldKeys.length) chrome.storage.sync.remove(oldKeys, () => { void chrome.runtime?.lastError; });
@@ -1222,7 +1219,7 @@ function perfProbeHint() {
     return attempted;
   }
 
-  // v1.8.5: 「次のコンテンツ」が選択されている間だけ無操作時間を測る。
+  // 「次のコンテンツ」が選択されている間だけ無操作時間を測る。
   // 操作したらその曲を永久キャンセルせず、最後の操作から2秒を数え直す。
   // YouTube MusicのタブDOM/selected属性の揺れに備えて、ラベル・paper-tabsのselected・
   // page-type renderer・タブ並びの4経路で現在タブを判定する。
@@ -3246,7 +3243,7 @@ addEventListener('message', (event) => {
     if (isVisible && !lyricsWasVisible) {
       // Give the next animation frame time to restart before the watchdog checks.
       trackingDisplayResumedAt = performance.now();
-      // v1.7.1: 「歌詞」タブを開いた瞬間にも実再生曲と表示歌詞を照合する。
+      // 「歌詞」タブを開いた瞬間にも実再生曲と表示歌詞を照合する。
       // 前曲DOM/歌詞が裏で残っていても、そのまま見せず次曲検索へ切り替える。
       const activeVideoId = getAuthoritativeVideoId();
       if (STATE.hasLyricsResult && STATE.displayedVideoId && activeVideoId && STATE.displayedVideoId !== activeVideoId) {
@@ -3307,7 +3304,7 @@ addEventListener('message', (event) => {
       setData(panelEl, "focusFade", STATE.focusFade ? "on" : "off");
     }
 
-    // v1.8.0: 拡張が有効な間はYouTube Music標準歌詞へフォールバックしない。
+    // 拡張が有効な間はYouTube Music標準歌詞へフォールバックしない。
     // 外部同期歌詞が見つからない場合も、標準歌詞を露出させず拡張パネルに状態を表示する。
     const shouldReplaceNative = STATE.enabled && isLyricsPanelActive();
 
@@ -3358,7 +3355,7 @@ addEventListener('message', (event) => {
   }
 
 // Feature: health.js
-  // ---------- v1.8.2 取得状態 / 再同期 / 自動復旧 ----------
+  // ---------- 取得状態 / 再同期 / 自動復旧 ----------
   function lyricsHealthState() {
     const now = performance.now();
     if (!STATE.enabled) return { key: "off", label: "OFF", title: "歌詞シンクロは無効です" };
@@ -3585,8 +3582,7 @@ addEventListener('message', (event) => {
           const rawPosition = Number(point && (point.position ?? point.progress ?? point.ratio));
           if (!Number.isFinite(rawPosition)) continue;
           const position = Math.max(0, Math.min(1, rawPosition));
-          // v1.9.3までは曲末の欄を必ず作っていた。v1.9.4では最初は1欄だけにし、
-          // 必要な再生位置へユーザーがポイントを足す方式なので、旧来の強制曲末点は移行しない。
+          // 昔の保存データには曲末の欄が必ずある。今は必要な位置に自分で足す方式なので、引き継がない。
           if (position >= 1) continue;
           byPosition.set(Math.round(position * 1000000), {
             position,
@@ -4452,7 +4448,7 @@ addEventListener('message', (event) => {
           if (Number.isFinite(duration) && duration > 0) {
             target = Math.min(target, Math.max(0, duration - 0.05));
           }
-          // v1.7.2: DOMのvideoが前曲要素でも、現在のYouTubeプレイヤー本体だけをseekする。
+          // DOMのvideoが前曲要素でも、現在のYouTubeプレイヤー本体だけをseekする。
           // bridge側でもvideoId一致を再確認するため、前曲へ誤シークできない。
           if (requestPlayerSeek(currentVideoId, target)) {
             resumeTrackingAfterLyricsSeek();
@@ -4568,7 +4564,7 @@ addEventListener('message', (event) => {
       (rawSnapMatchesStable && playerSnap && playerSnap.artist) || STATE.stablePlayerArtist || ""
     ).trim();
 
-    // v1.7.1: 自動次曲では「Player APIは次曲、DOM/MediaSessionは前曲」の期間がある。
+    // 自動次曲では「Player APIは次曲、DOM/MediaSessionは前曲」の期間がある。
     // これまでDOMとMediaSessionだけでタイトルを決めていたため、次曲videoId + 前曲タイトルで
     // 検索/キャッシュが走り、歌詞タブを開いた時に前曲歌詞へ戻ることがあった。
     // Player APIにタイトルがある時は、それを曲IDと同じ原子的なスナップショットとして最優先する。
@@ -6158,7 +6154,7 @@ addEventListener('message', (event) => {
   // ---------- 行単位の翻訳除去 ----------
   // 日本語原文 + 中国語訳 / ローマ字併記のような多言語LRC/TTMLを、
   // 曲の原言語に合わせて「行ごと + 前後関係」で整理する。
-  // v1.7.7: 漢字だけの中国語、短い中国語、カタカナ直後のローマ字併記も除去する。
+  // 漢字だけの中国語、短い中国語、カタカナ直後のローマ字併記も除去する。
   // 日本語側に旧字体（與/會/數など）が混ざる歌詞は実在するため、旧字体1文字だけでは中国語扱いしない。
   const CHINESE_DISTINCT_CHAR_RE = /[这這们們说說吗嗎么麼没沒还還时時发發见見听聽让讓从從对對边邊欢歡乐樂岁歲转轉睜睁双雙该該啰囉艳艷丰豐继繼续續尽盡]/gu;
   const CHINESE_STRONG_PHRASE_RE = /(等下|不行|太喜歡|太喜欢|喜歡|喜欢|一個人|一个人|期盼|給了|给了|讓我|让我|為了|为了|因為|因为|所以|但是|可是|沒有|没有|還是|还是|這樣|这样|那樣|那样|怎麼|怎么|什麼|什么|都該|都该|睜大|睁大|雙眼|双眼|仔細|仔细|看看|那個|那个|這個|这个|女孩|男孩|預備|预备|看情況|看情况|保持社交距離|保持社交距离|大家一起|一起來|一起来|幹杯|干杯|要上啰|要上囉|你看|開始豐富多彩|开始丰富多彩|豐富多彩|丰富多彩|照亮日常生活的|生活的|鮮艷|鲜艳|繼續支持|继续支持|支持你|感激不盡|感激不尽|來吧|来吧|真的非常|非常感謝|非常感谢)/gu;
@@ -6319,12 +6315,12 @@ addEventListener('message', (event) => {
       const item = classified[i];
       let drop = shouldDropTranslatedLine(item.language, expected);
 
-      // v1.7.7: 短い/漢字だけで unknown に落ちた中国語もスコアで再判定。
+      // 短い/漢字だけで unknown に落ちた中国語もスコアで再判定。
       if (!drop && expected === "ja" && item.language === "unknown") {
         drop = chineseLineScore(lineTextForLanguage(item.line)) >= 4;
       }
 
-      // v1.7.7: 日本語カタカナ行に併記されたローマ字/英字行を除去。
+      // 日本語カタカナ行に併記されたローマ字/英字行を除去。
       if (!drop && isLikelyRomanizedTranslationLine(classified, i, expected)) drop = true;
 
       if (drop) removed++;
@@ -6354,7 +6350,7 @@ addEventListener('message', (event) => {
     })[code] || "自動判定";
   }
 
-  // v1.8.0: 原曲言語以外の「独立した翻訳行」を表示候補から除外する。
+  // 原曲言語以外の「独立した翻訳行」を表示候補から除外する。
   // 候補そのものを捨てて同期情報を失うのではなく、原文行のタイムスタンプを維持する。
   // 日本語曲では、中国語/韓国語などに加えて、ローマ字・英訳だけの独立行も表示しない。
   function sanitizeCandidateForTrackLanguage(result, expectedLanguage) {
@@ -6431,9 +6427,8 @@ addEventListener('message', (event) => {
 
 // Feature: lyrics-storage.js
   // ---------- 歌詞キャッシュ（同じ曲は保存済みを使い回す） ----------
-  // v1.8.0: 言語処理と標準歌詞フォールバックを作り直したため旧キャッシュを引き継がない。
-  // 壊れた永続キャッシュを新コードへ持ち込まないため、保存キーを更新して完全に分離する。
-  // v1.9.8: 同名別アーティストを採用していた旧キャッシュを引き継がない。
+  // 名前の末尾の V… は保存の形の番号。キャッシュは中身の作りを変えたら番号を上げ、前のものを引き継がない。
+  // ほかはユーザーのデータなので、番号は変えない（変えると保存した補正や歌詞が読めなくなる）。
   const LYRICS_CACHE_STORAGE_KEY = "ytmlsLyricsCacheV232";
   const LYRICS_CACHE_MAX_ENTRIES = 150;
   const MANUAL_SEARCH_STORAGE_KEY = "ytmlsManualSearchOverridesV190";
@@ -6820,11 +6815,11 @@ addEventListener('message', (event) => {
 
   function applyLyricsResult(result, info, trackKey, searchGeneration) {
     if (!result || !Array.isArray(result.lines) || !result.lines.length) return false;
-    // v1.8.1: 同期情報のない通常歌詞は表示しない。追跡できる歌詞だけを採用する。
+    // 同期情報のない通常歌詞は表示しない。追跡できる歌詞だけを採用する。
     if (String(result.syncLevel || "none") === "none" || !result.lines.some((line) => line && line.time != null)) return false;
     if (trackKey !== STATE.lastTrackKey || searchGeneration !== STATE.searchGeneration) return false;
 
-    // v1.7.2: 検索開始後にプレイヤーが別曲へ進んだ/一瞬戻った場合、
+    // 検索開始後にプレイヤーが別曲へ進んだ/一瞬戻った場合、
     // 世代番号だけでは同じ検索の古い結果を防げないケースがあるため、表示直前にも
     // 安定確認済みの実再生videoIdと一致することを必須にする。
     const resultVideoId = String((info && info.videoId) || "");
@@ -7016,7 +7011,6 @@ addEventListener('message', (event) => {
     const now = performance.now();
     const guardAgeMs = Math.max(0, now - STATE.trackStartGuardWallAt);
 
-    // v1.6.6 の追跡停止原因:
     // YouTube Music の #movie_player 内タイトルリンクは次曲開始後もしばらく前曲IDを
     // 返すことがある。ここでID不一致を即returnすると、ガード解除処理まで到達できず
     // 正常な timeupdate まで永久に捨て続けてしまう。
@@ -7062,7 +7056,7 @@ addEventListener('message', (event) => {
     const currentVideoId = getVideoId();
     const playerVideoId = getPlayerVideoIdFromDom();
 
-    // v1.6.8: Player API の videoId と表示中歌詞が一致しているなら、これを最優先する。
+    // Player API の videoId と表示中歌詞が一致しているなら、これを最優先する。
     // 自動次曲時に古い <video> や title-link がDOMへ残っていても、その時刻を追跡へ使わない。
     if (playerSnap && playerSnap.videoId && STATE.displayedVideoId) {
       if (playerSnap.videoId !== STATE.displayedVideoId) {
@@ -7090,7 +7084,7 @@ addEventListener('message', (event) => {
 
     // 再生バーを末尾へ移動して ended -> 自動次曲になった場合は、
     // 旧曲の終端時刻が同じvideo要素に一瞬残ることがある。
-    // v1.6.4では「IDが変わったこと」だけに依存しない。YouTube Musicは
+    // 「IDが変わったこと」だけには頼らない。YouTube Musicは
     // ended発火より先に次曲IDだけ更新する場合があるため、IDを取り違えても
     // currentTimeの先頭復帰・タイトル・src/durationの変化から自己復旧する。
     if (STATE.endedTransitionPending) {
@@ -7135,7 +7129,6 @@ addEventListener('message', (event) => {
         Number.isFinite(duration) && duration > 0 && oldDuration > 0 && Math.abs(duration - oldDuration) > 0.75
       );
 
-      // v1.6.4 の本当の抜け:
       // YouTube Music の自動次曲では「次曲のID/src/duration」が先に更新され、
       // currentTimeだけ前曲の終端値を数百ms保持することがある。
       // その状態を srcChanged/durationChanged だけで許可すると、新曲歌詞に
@@ -7231,8 +7224,7 @@ addEventListener('message', (event) => {
     const lyricsMatchesUrl = Boolean(STATE.displayedVideoId && currentVideoId && STATE.displayedVideoId === currentVideoId);
     const lyricsMatchesPlayer = Boolean(STATE.displayedVideoId && playerVideoId && STATE.displayedVideoId === playerVideoId);
 
-    // v1.6.6では player 内タイトルリンクのIDを常に正しいものとして扱っていたため、
-    // URLと表示中歌詞がすでに次曲で一致していても、リンクだけ前曲のままだと毎フレーム停止した。
+    // player 内タイトルリンクのIDは、しばらく前曲のまま残ることがある（正しいものとして扱うと追跡が止まる）。
     // URL + 表示中歌詞が一致している場合は playerVideoId を「遅れている補助情報」として無視する。
     if (playerVsUrlMismatch) {
       if (!lyricsMatchesUrl) {
@@ -10190,7 +10182,7 @@ function leavePracticeLyrics(box,list){
  const from=Number.parseFloat(style.opacity);const opacity=Number.isFinite(from)?from:1;
  ghost.className='ytmls-full-list-leaving';ghost.setAttribute('aria-hidden','true');ghost.inert=true;
  Object.assign(ghost.style,{left:(rect.left-boxRect.left)+'px',top:(rect.top-boxRect.top)+'px',width:rect.width+'px',height:rect.height+'px',
-  padding:style.padding,textAlign:style.textAlign,maskImage:style.maskImage,webkitMaskImage:style.webkitMaskImage});
+  padding:style.padding,textAlign:style.textAlign,maskImage:style.maskImage});
  const top=list.scrollTop;
  // The current line as last shown (the song change can clear it a moment before the lines leave).
  if(!list.querySelector(':scope > .active'))markPracticeShownLine(box,list);
@@ -10952,7 +10944,7 @@ function attachGlassSegment(group, opts = {}) {
    if (!shown.isConnected) return;
    const style = getComputedStyle(shown), rect = shown.getBoundingClientRect();
    glassLensReport.lastDrag = `${kind}: drop ${Math.round(rect.width)}x${Math.round(rect.height)} at ${Math.round(rect.left)},${Math.round(rect.top)}` +
-    ` display=${style.display} opacity=${style.opacity} backdrop=${style.backdropFilter || style.webkitBackdropFilter || 'none'}`;
+    ` display=${style.display} opacity=${style.opacity} backdrop=${style.backdropFilter || 'none'}`;
   }, 150);
  }
  function hideLens() {
@@ -11376,7 +11368,7 @@ const GLASS_MORPH_CONTENT_BLUR = 8;
 const GLASS_MORPH_SHADOW_ROOM = 48;
 let glassMorphSpringEasing = null;
 
-// A soft spring (about 10% overshoot) as a CSS linear() curve; cubic-bezier where unsupported.
+// A soft spring (about 10% overshoot) as a CSS linear() curve.
 function glassMorphEasing() {
  if (glassMorphSpringEasing) return glassMorphSpringEasing;
  const points = [];
@@ -11389,10 +11381,7 @@ function glassMorphEasing() {
   v += ((1 - x) * stiffness - v * damping) * dt;
   x += v * dt;
  }
- const curve = `linear(${points.join(', ')})`;
- let supported = false;
- try { supported = typeof CSS !== 'undefined' && CSS.supports('animation-timing-function', curve); } catch (_) {}
- glassMorphSpringEasing = supported ? curve : 'cubic-bezier(.34, 1.4, .64, 1)';
+ glassMorphSpringEasing = `linear(${points.join(', ')})`;
  return glassMorphSpringEasing;
 }
 
@@ -11491,13 +11480,8 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
 // to the new one on a small spring, and the lyrics follow. Off with the setting 画面の伸び縮み
 // (sync paneResizeMotion), animations off or reduced motion. Only while the pane is shown: opening
 // and closing are glass-morph.js's.
-// The same spring as the glass surfaces (glass-morph.js): one curve to tune, and its cubic-bezier
-// stand-in where linear() is not understood (Chrome 111–112 allowed by the manifest), where a
-// linear() string made animate() throw.
+// The same spring as the glass surfaces (glass-morph.js): one curve to tune.
 const PANE_RESIZE_MS = GLASS_MORPH_OPEN_MS;
-function paneResizeEasing() {
- return typeof glassMorphEasing === 'function' ? glassMorphEasing() : 'cubic-bezier(.34, 1.4, .64, 1)';
-}
 function paneResizeAllowed() {
  if (STATE.paneResizeMotion === false || !STATE.enabled) return false;
  if (document.documentElement.classList.contains('ytmls-extra-motion-disabled')) return false;
@@ -11523,7 +11507,7 @@ function watchPaneResize(pane) {
   last = to;
   if (!from || Math.abs(to - from) < 2 || !paneResizeAllowed()) return;
   let animation;
-  try { animation = pane.animate([{height: `${from}px`, overflow: 'hidden'}, {height: `${to}px`, overflow: 'hidden'}], {duration: PANE_RESIZE_MS, easing: paneResizeEasing()}); }
+  try { animation = pane.animate([{height: `${from}px`, overflow: 'hidden'}, {height: `${to}px`, overflow: 'hidden'}], {duration: PANE_RESIZE_MS, easing: glassMorphEasing()}); }
   catch (_) { return; }
   running = animation;
   const settle = () => { if (running === animation) { running = null; last = pane.hidden ? 0 : pane.offsetHeight; } };
@@ -11570,7 +11554,7 @@ function slidePaneFollowers(pane) {
  const shift = before - now;
  if (!Number.isFinite(shift) || Math.abs(shift) < 2) return;
  const timing = state === 'opening'
-  ? {duration: GLASS_MORPH_OPEN_MS, easing: paneResizeEasing()}
+  ? {duration: GLASS_MORPH_OPEN_MS, easing: glassMorphEasing()}
   : {duration: GLASS_MORPH_CLOSE_MS, easing: 'cubic-bezier(.25, .8, .25, 1)'};
  for (const el of followers) {
   try {
@@ -11681,8 +11665,7 @@ function ensureEnhancementControls(){
       if (typeof checkOutroCoverFlight === "function") tickPart("checkOutroCoverFlight", checkOutroCoverFlight);
 
       // 歌詞取得前(hasSync=false)でも遷移ガードを必ず進める。
-      // v1.6.3はここがRAF側のhasSync判定に阻まれ、endedVideoIdを
-      // 取り違えた1回をきっかけに永久停止するデッドロックがあった。
+      // 進めないと、endedVideoIdを1回取り違えただけで追跡が止まったままになる。
       if (STATE.playbackTransitionPending || STATE.endedTransitionPending) {
         canTrackCurrentPlayback(getVideoElement());
       }

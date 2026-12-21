@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {featureSource, matchCode} from './sources.mjs';
 
 const read = name => fs.readFileSync(new URL(`../extension/${name}`, import.meta.url), 'utf8');
 
@@ -80,8 +81,8 @@ test('no duplicated aria attributes left', () => {
 
 test('every round × is a drawn icon, centred with no padding', () => {
   const src = name => fs.readFileSync(new URL(`../src/content/${name}`, import.meta.url), 'utf8');
-  assert.match(src('lyrics-panel.js'), /paneX\.innerHTML = '<svg viewBox="0 0 12 12"/);
-  assert.doesNotMatch(src('lyrics-panel.js'), /paneX\.textContent = "×"/);
+  assert.match(featureSource('lyrics-panel'), /paneX\.innerHTML = '<svg viewBox="0 0 12 12"/);
+  assert.doesNotMatch(featureSource('lyrics-panel'), /paneX\.textContent = "×"/);
   assert.match(src('timing-offset.js'), /class="ytmls-track-offset-close" aria-label="閉じる"><svg/);
   assert.match(read('update-notice.js'), /aria-label="このバージョンの通知を閉じる"><svg/);
   assert.match(read('style.css'), /\.ytmls-pane-x, \.ytmls-track-offset-close, #ytmls-update-notice \.ytmls-update-close, #ytmls-settings-overlay \.ytmls-settings-close\) \{\n\s*display: grid !important; place-items: center !important; padding: 0 !important;/);
@@ -473,7 +474,7 @@ test('song position bar: a glass knob while held, under the glass setting', () =
 test('song menus: account-menu glass, soft rounded highlight, grow in and shrink back out', () => {
   const css = read('apple-shell.css'), js = read('apple-shell.js');
   assert.match(css, /background: rgb\(30 28 34 \/ \.72\) !important;/);
-  assert.match(css, /ytmusic-menu-popup-renderer \{ transform-origin: 50% 0; animation: ytmls-am-account-in/);
+  assert.match(css, /ytmusic-menu-popup-renderer \{[^}]*transform-origin: 50% 0; animation: ytmls-am-account-in/);
   assert.match(css, /download-renderer\):is\(:hover, :has\(:focus-visible\)\) \{\n  background: rgb\(255 255 255 \/ \.1\) !important;/, 'soft row highlight, not the red one');
   assert.match(js, /watchMenuClosing\('ytmusic-menu-popup-renderer', 0\)/);
   assert.match(js, /document\.addEventListener\('contextmenu', findSongMenu, true\);/);
@@ -551,14 +552,14 @@ test('next song peek: resting on 次へ shows the next queue song on a glass car
 
 test('和訳: a Japanese translation under each line of foreign lyrics, from the browser\'s own translator (menu switch per song, setting for all songs)', () => {
   const src = name => fs.readFileSync(new URL(`../src/content/${name}`, import.meta.url), 'utf8');
-  const lt = src('lyrics-translation.js'), practice = src('practice.js');
+  const lt = src('lyrics-translation.js'), practice = featureSource('practice');
   assert.match(JSON.parse(fs.readFileSync(new URL('../src/content-order.json', import.meta.url), 'utf8')).join(','), /lyrics-translation\.js,practice\.js/);
   assert.match(lt, /api\.Translator\.create\(\{sourceLanguage: source, targetLanguage: 'ja', monitor\}\)/);
   assert.match(lt, /if \(count\(\/\[\\p\{Script=Hiragana\}\\p\{Script=Katakana\}\]\/gu\)\) return 'ja';/, 'Japanese lyrics are not translated');
-  assert.match(practice, /\['和訳','showTranslation','translate'\]\];/);
-  assert.match(practice, /if\(key==='showTranslation'&&on\)void startLyricsTranslationFromClick\(STATE\.lines\);/, 'the download starts from the click');
-  assert.match(practice, /if\(prep\.error\)\{if\(own\)showTranslationNotice\(prep\.error\);\}/, 'quiet when on only by the setting for all songs');
-  assert.match(practice, /showTranslation:data\.showTranslation===true/);
+  matchCode(practice, /\['和訳','showTranslation','translate'\]\];/);
+  matchCode(practice, /if\(key==='showTranslation'&&on\)void startLyricsTranslationFromClick\(STATE\.lines\);/, 'the download starts from the click');
+  matchCode(practice, /if\(prep\.error\)\{if\(own\)showTranslationNotice\(prep\.error\);\}/, 'quiet when on only by the setting for all songs');
+  matchCode(practice, /showTranslation:data\.showTranslation===true/);
   assert.match(read('popup.html'), /id="showTranslationToggle"/);
   assert.match(read('popup.js'), /\[showTranslationToggle, 'showTranslation', 'translationSettingsStatus'\]/);
   assert.match(read('backup.js'), /"showTranslation",/);
@@ -604,7 +605,7 @@ test('文字サイズを曲ごとに覚える: a settings switch (off at first),
   assert.match(read('popup.js'), /fontSizePerSong: false,/);
   assert.match(read('backup.js'), /"fontSizePerSong",/);
   assert.match(read('backup-validation.js'), /'fontSizePerSong'/);
-  assert.match(fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8'), /if\(!practiceGlobal\.fontSizePerSong\)prefs\.fontSize=practiceGlobal\.fontSize;/);
+  matchCode(featureSource('practice'), /if\(!practiceGlobal\.fontSizePerSong\)prefs\.fontSize=practiceGlobal\.fontSize;/);
 });
 
 test('reading/translation note does not push the lyric tool buttons', () => {
@@ -614,10 +615,10 @@ test('reading/translation note does not push the lyric tool buttons', () => {
 });
 
 test('translation note also shows under the 和訳 switch, as the second line of its row', () => {
-  const practice = fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8');
-  assert.match(practice, /showLyricsReadingStatus\(menuOpen\?'':text\);showTranslationMenuNote\(text\);/);
-  assert.match(practice, /button\[data-setting="showTranslation"\] \.ytmls-menu-name/);
-  assert.match(practice, /note\.className='ytmls-menu-sub'/);
+  const practice = featureSource('practice');
+  matchCode(practice, /showLyricsReadingStatus\(menuOpen\?'':text\);showTranslationMenuNote\(text\);/);
+  matchCode(practice, /button\[data-setting="showTranslation"\] \.ytmls-menu-name/);
+  matchCode(practice, /note\.className='ytmls-menu-sub'/);
 });
 
 test('page tabs glass covers up to the window top and across, so rows do not show through', () => {
@@ -650,9 +651,9 @@ test('moving background: the cover average colour under the shapes (no dark gaps
 });
 
 test('全画面で表示 opens without lyrics too, with a note and the playing song name', () => {
-  const practice = fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8');
-  assert.match(practice, /if \(!STATE\.enabled \|\| practiceFullscreen \|\| !practiceHasSong\(\)\) return;/);
-  assert.match(practice, /button\.classList\.contains\('ytmls-menu-reset'\)\?!ready:!\(STATE\.enabled&&practiceHasSong\(\)\)/);
-  assert.match(practice, /main\.textContent='この曲の歌詞はありません'/);
-  assert.match(practice, /navigator\.mediaSession\?\.metadata/);
+  const practice = featureSource('practice');
+  matchCode(practice, /if \(!STATE\.enabled \|\| practiceFullscreen \|\| !practiceHasSong\(\)\) return;/);
+  matchCode(practice, /button\.classList\.contains\('ytmls-menu-reset'\)\?!ready:!\(STATE\.enabled&&practiceHasSong\(\)\)/);
+  matchCode(practice, /main\.textContent='この曲の歌詞はありません'/);
+  matchCode(practice, /navigator\.mediaSession\?\.metadata/);
 });

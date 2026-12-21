@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {featureSource, matchCode} from './sources.mjs';
 const src = name => fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 
 test('candidates button: the count stays a grey badge, also once the search ended with nothing', () => {
-  const js = src('src/content/lyrics-panel.js'), css = src('extension/liquid-glass.css');
+  const js = featureSource('lyrics-panel'), css = src('extension/liquid-glass.css');
   assert.match(js, /const none = count === 0 && !STATE\.isSearching && !STATE\.hasLyricsResult && !!STATE\.lastTrackKey;/);
   assert.match(js, /'data-state', none \? "none" : \(count === 0 \? "searching" : "found"\)/);
   assert.match(js, /歌詞が見つかりませんでした/);
@@ -15,7 +16,7 @@ test('candidates button: the count stays a grey badge, also once the search ende
 });
 
 test('candidates pane: a quieter list (score under the name, round pin button with a tooltip)', () => {
-  const js = src('src/content/lyrics-panel.js'), css = src('extension/liquid-glass.css');
+  const js = featureSource('lyrics-panel'), css = src('extension/liquid-glass.css');
   assert.match(js, /badge\.textContent = "おすすめ";/, 'only the word, on the best candidate (no score)');
   assert.match(js, /sub\.className = "ytmls-candidate-sub";/);
   assert.match(js, /pinButton\.textContent = "";\s*pinButton\.title = isPinned \? "固定を解除"/);
@@ -42,10 +43,10 @@ test('今の歌詞に戻る: the glass pill style never keeps it shown once hidd
 });
 
 test('fullscreen: 閉じる and A−/A+ show only with the pointer near them (or keyboard focus)', () => {
-  const js = src('src/content/practice.js'), css = src('extension/style.css');
-  assert.match(js, /const PRACTICE_NEAR_PX=120;/);
-  assert.match(js, /setNear\('nearSize',near\(toolbar,e\.clientX,e\.clientY\)\);setNear\('nearClose',near\(close,e\.clientX,e\.clientY\)\|\|Boolean\(box\.moreMenu&&near\(box\.moreMenu,e\.clientX,e\.clientY\)\)\)/);
-  assert.match(js, /addEventListener\('pointerleave',\(\)=>\{setNear\('nearSize',false\);setNear\('nearClose',false\);\}\)/);
+  const js = featureSource('practice'), css = src('extension/style.css');
+  matchCode(js, /const PRACTICE_NEAR_PX=120;/);
+  matchCode(js, /setNear\('nearSize',near\(toolbar,e\.clientX,e\.clientY\)\);setNear\('nearClose',near\(close,e\.clientX,e\.clientY\)\|\|Boolean\(box\.moreMenu&&near\(box\.moreMenu,e\.clientX,e\.clientY\)\)\)/);
+  matchCode(js, /addEventListener\('pointerleave',\(\)=>\{setNear\('nearSize',false\);setNear\('nearClose',false\);\}\)/);
   assert.match(css, /#ytmls-fullscreen \.ytmls-full-size \{ opacity:0; pointer-events:none;/);
   assert.match(css, /#ytmls-fullscreen \.ytmls-full-corner \{ opacity:0;/);
   assert.match(css, /#ytmls-fullscreen\[data-near-close="true"\] \.ytmls-full-corner, #ytmls-fullscreen \.ytmls-full-corner:has\(:focus-visible\) \{ opacity:1; transition-duration:\.2s; \}/);

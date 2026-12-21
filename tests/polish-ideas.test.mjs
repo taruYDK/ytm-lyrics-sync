@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {featureSource} from './sources.mjs';
 const read = path => fs.readFileSync(path, 'utf8');
 
 test('lyrics panel fades at the bottom edge too', () => {
-  assert.match(read('extension/style.css'), /#ytmls-list \{\s*-webkit-mask-image: linear-gradient\(to bottom, transparent 0, transparent 4px, #000 56px, #000 calc\(100% - 44px\), transparent 100%\);/);
+  assert.match(read('extension/style.css'), /#ytmls-list \{[^}]*mask-image: linear-gradient\(to bottom, transparent 0, transparent 4px, #000 56px, #000 calc\(100% - 44px\), transparent 100%\);/);
 });
 
 test('fullscreen hairline: near the bottom it thickens and a press seeks there', () => {
@@ -13,7 +14,8 @@ test('fullscreen hairline: near the bottom it thickens and a press seeks there',
   assert.match(js, /seekTo\(Math\.min\(1, Math\.max\(0, \(event\.clientX - rect\.left\) \/ Math\.max\(1, rect\.width\)\)\)\);/);
   assert.match(js, /event\.clientY >= box\.getBoundingClientRect\(\)\.bottom - 48/);
   const css = read('extension/apple-shell.css');
-  assert.match(css, /\.ytmls-full-near-bottom:not\(\[data-timeline="off"\]\) > \.ytmls-full-timeline \{\s*opacity: 1; height: 5px;/);
+  assert.match(css, /\.ytmls-full-near-bottom:not\(\[data-timeline="off"\]\) > \.ytmls-full-timeline \{\s*opacity: 1;/);
+  assert.match(css, /\.ytmls-full-near-bottom:not\(\[data-timeline="off"\]\) > \.ytmls-full-timeline \{ height: 5px; background: #fff; \}/);
 });
 
 test('light follows the pointer on the glass, at most one write a frame, not on touch', () => {
@@ -54,7 +56,7 @@ test('outro: the next song colour seeps in from two corners and fades with the c
 test('saved: a check springs in after saving, and on a candidate just chosen by hand', () => {
   const ui = read('src/content/helpful-ui.js');
   assert.match(ui, /function showSavedPop\(text = '保存しました'\)/);
-  const panel = read('src/content/lyrics-panel.js');
+  const panel = featureSource('lyrics-panel');
   assert.ok((panel.match(/showSavedPop\(/g) || []).length >= 3);
   assert.match(panel, /if \(candidate\.id === justChosenCandidateId\) \{ button\.classList\.add\("ytmls-just-chosen"\); justChosenCandidateId = ""; \}/);
   assert.match(read('src/content/readings.js'), /showSavedPop\(\)/);

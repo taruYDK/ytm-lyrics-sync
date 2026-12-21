@@ -1,0 +1,16 @@
+// A feature split over several files in src/content/, read as the one text it was split from.
+// (The build puts the files together in this order: src/content-order.json.)
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const FEATURES = {
+  'lyrics-panel': ['lyrics-panel.js'],
+  practice: ['practice.js'],
+};
+export const featureSource = name => FEATURES[name].map(file => fs.readFileSync(new URL('../src/content/' + file, import.meta.url), 'utf8')).join('\n');
+
+// Checks what the code says, whatever its line breaks and spaces (and a last ; before a }): for the
+// features kept one statement a line, so that laying the code out again does not break a test.
+const compact = text => text.replace(/\s+/g, '').replaceAll(';}', '}');
+const compactRe = re => new RegExp(re.source.replace(/\\s[*+?]*|\\n|\s+/g, '').replaceAll(';\\}', '\\}').replace(/;$/, ''), re.flags);
+export const matchCode = (text, re, message) => assert.match(compact(text), compactRe(re), message);
+export const noMatchCode = (text, re, message) => assert.doesNotMatch(compact(text), compactRe(re), message);

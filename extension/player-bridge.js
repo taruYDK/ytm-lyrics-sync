@@ -1,4 +1,4 @@
-// 歌詞シンクロ - player bridge v2.0.0
+// 歌詞シンクロ - player bridge
 // MAIN world から YouTube Music プレイヤー本体の状態を毎フレーム取得する。
 (() => {
   'use strict';

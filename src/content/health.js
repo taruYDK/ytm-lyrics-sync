@@ -1,4 +1,4 @@
-  // ---------- v1.8.2 取得状態 / 再同期 / 自動復旧 ----------
+  // ---------- 取得状態 / 再同期 / 自動復旧 ----------
   function lyricsHealthState() {
     const now = performance.now();
     if (!STATE.enabled) return { key: "off", label: "OFF", title: "歌詞シンクロは無効です" };

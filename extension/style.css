@@ -27,7 +27,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced > 
 #ytmls-tools {
   flex: 0 0 auto;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
@@ -148,18 +147,15 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced > 
 
 .ytmls-candidate-item {
   min-width: 0;
-  flex: 1 1 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
   padding: 10px 12px;
   border-radius: 10px;
   text-align: left;
 }
 
 .ytmls-candidate-pin {
-  flex: 0 0 auto;
   min-width: 126px;
   padding: 7px 10px;
   border: 1px solid rgba(255, 202, 92, 0.28);
@@ -184,7 +180,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced > 
 .ytmls-candidate-text {
   min-width: 0;
   display: flex;
-  flex: 1 1 auto;
   flex-direction: column;
   gap: 3px;
 }
@@ -194,7 +189,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced > 
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 13px;
   font-weight: 750;
 }
@@ -207,7 +201,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced > 
 
 .ytmls-recommendation-badge {
   flex: 0 0 auto;
-  min-width: 138px;
   padding: 5px 8px;
   border: 1px solid rgba(var(--ytmls-ink), 0.13);
   border-radius: 999px;
@@ -396,7 +389,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced > 
   overflow-y: auto;
   box-sizing: border-box;
   padding: 24px 32px 180px;
-  line-height: 1.34;
   letter-spacing: -0.012em;
   scroll-behavior: smooth;
   overscroll-behavior: contain;
@@ -515,7 +507,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced > 
 .ytmls-line.ytmls-active {
   color: var(--ytmusic-text-primary, var(--ytmls-text));
   opacity: 1;
-  font-weight: 800;
   transform: scale(1);
   filter: drop-shadow(0 0 14px rgba(var(--ytmls-ink), 0.08));
 }
@@ -543,17 +534,8 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced > 
 
 
 /* 単語追跡アニメーション */
-
 #ytmls-panel[data-word-tracking="silky"] .ytmls-line.ytmls-active .ytmls-word {
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  -webkit-background-clip: text;
-  background-clip: text;
-  transition: filter 120ms ease, transform 120ms ease;
-}
-
-
-#ytmls-panel[data-word-tracking="silky"] .ytmls-line.ytmls-active .ytmls-word {
+  color: transparent; -webkit-text-fill-color: transparent; background-clip: text; transition: filter 120ms ease, transform 120ms ease;
   background-image: linear-gradient(
     90deg,
     rgba(var(--ytmls-ink), 1) 0%,
@@ -623,19 +605,16 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
     transform: translateX(calc(-1 * var(--ytmls-side-extension)));
   }
 }
-/* ---------- v1.5.7 現在行フォーカス ---------- */
+/* ---------- 現在行フォーカス ---------- */
 #ytmls-panel[data-focus-fade="on"]:not([data-sync="none"]) .ytmls-line {
-  opacity: 0.40;
   transform: scale(0.958);
 }
 
 #ytmls-panel[data-focus-fade="on"]:not([data-sync="none"]) .ytmls-line.ytmls-near {
-  opacity: 0.68;
   transform: scale(0.978);
 }
 
 #ytmls-panel[data-focus-fade="on"]:not([data-sync="none"]) .ytmls-line.ytmls-active {
-  opacity: 1;
   transform: scale(1);
 }
 
@@ -650,7 +629,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 }
 
 
-/* ---------- v1.9.3 プレイヤーバー: 複数ポイント歌詞タイミング ---------- */
+/* ---------- プレイヤーバー: 複数ポイント歌詞タイミング ---------- */
 #ytmls-track-offset-button {
   box-sizing: border-box;
   height: 36px;
@@ -709,7 +688,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   color: var(--ytmls-text);
   box-shadow: 0 14px 46px rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
   font-family: Roboto, Arial, sans-serif;
   overflow: hidden;
 }
@@ -872,7 +850,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   #ytmls-track-offset-button .ytmls-track-offset-label { display: none; }
 }
 
-/* ---------- v1.8.2 同期状態 / 再同期 ---------- */
+/* ---------- 同期状態 / 再同期 ---------- */
 .ytmls-track-health {
   width: 7px;
   height: 7px;
@@ -1014,12 +992,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 #ytmls-panel .ytmls-recommendation-badge[data-level="low"] { color:#ddd; background:#373b40; border-color:#737980; }
 
 /* Extra scroll range lets the last lyric reach the center. */
-#ytmls-list::after {
-  content: "";
-  display: block;
-  pointer-events: none;
-}
-#ytmls-list::after { height: var(--ytmls-trailing-space, 0px); }
+#ytmls-list::after { content: ""; display: block; pointer-events: none; height: var(--ytmls-trailing-space, 0px); }
 
 .ytmls-track-nudge { grid-template-columns: 1fr 1fr; margin-top: 12px; }
 .ytmls-track-nudge button:disabled { opacity: .4; cursor: default; }
@@ -1046,7 +1019,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   font-size: .38em;
   font-weight: 500;
   line-height: 1;
-  color: rgba(var(--ytmls-ink), .46);
   -webkit-text-fill-color: currentColor;
   letter-spacing: .02em;
 }
@@ -1058,7 +1030,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   padding: 6px 12px; border-radius: 999px; pointer-events: none;
   font-size: 11px; line-height: 1.3; color: rgba(var(--ytmls-ink), .9);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  background: rgb(28 26 32 / .62); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  background: rgb(28 26 32 / .62); backdrop-filter: blur(18px) saturate(1.4);
   box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .16), 0 6px 18px rgb(0 0 0 / .22);
   animation: ytmls-reading-status-in .32s cubic-bezier(.3, 1.25, .5, 1) both;
 }
@@ -1072,12 +1044,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
   color: rgba(var(--ytmls-ink), .98);
 }
 #ytmls-panel[data-tracking-mode="auto"][data-word-tracking="silky"] .ytmls-line.ytmls-active .ytmls-word :is(rb, rt, .ytmls-reading-plain) {
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-#ytmls-panel[data-tracking-mode="auto"][data-word-tracking="silky"] .ytmls-line.ytmls-active .ytmls-word :is(rb, rt, .ytmls-reading-plain) {
+  color: transparent; -webkit-text-fill-color: transparent; background-clip: text;
   background-image: linear-gradient(90deg,
     rgba(var(--ytmls-ink), 1) 0%,
     rgba(var(--ytmls-ink), 1) calc(var(--ytmls-part-progress, var(--ytmls-word-progress, 0%)) - 5%),
@@ -1131,7 +1098,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 #ytmls-helpful { display:flex; align-items:center; gap:8px; flex:1 1 0; min-width:0; margin-right:auto; }
 .ytmls-fetch-status { color:var(--ytmls-text); font-size:12px; min-width:0; }
 .ytmls-fetch-status-text { display:inline-block; vertical-align:middle; max-width:100%; opacity:.8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-#ytmls-helpful button { position:relative; }
 .ytmls-menu-hint { display:block; padding:0 12px 8px; max-width:230px; font-size:11px; opacity:.7; line-height:1.5; }
 .ytmls-menu-hint[hidden], #ytmls-helpful button[hidden] { display:none; }
 .ytmls-reading-preview { font-size:18px; line-height:1.75; white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -1140,13 +1106,6 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 /* Keep the acquisition status within the existing toolbar height. */
 #ytmls-tools { flex-wrap:nowrap; }
 #ytmls-tools > :not(#ytmls-helpful), #ytmls-helpful button { flex-shrink:0; }
-/* Fade clipped text at the top and bottom edges without changing lyric geometry: lines melt into the
-   background instead of being cut off (the bottom fade is shorter; the next-song card in the outro
-   lies outside the list, so it stays clear). */
-#ytmls-list {
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 4px, #000 56px, #000 calc(100% - 44px), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, transparent 4px, #000 56px, #000 calc(100% - 44px), transparent 100%);
-}
 
 /* Expanded volume slider keeps the native player bar to itself on narrow windows. */
 .ytmls-resync-label { display:none; }
@@ -1177,7 +1136,7 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu { scrollbar-width
 html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollbar { display:block !important; width:7px !important; }
 #ytmls-tools { container-type:inline-size; }
 #ytmls-helpful .ytmls-fetch-status { flex:1 1 0; }
-#ytmls-helpful button { white-space:nowrap; }
+#ytmls-helpful button { position:relative; white-space:nowrap; }
 @container(max-width:420px) {
   #ytmls-helpful .ytmls-fetch-status { display:none; }
   #ytmls-helpful { gap:0; }
@@ -1219,17 +1178,8 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 
 
 /* 単語追跡アニメーション */
-
 #ytmls-fullscreen[data-word-tracking="silky"] .ytmls-line.ytmls-active .ytmls-word {
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  -webkit-background-clip: text;
-  background-clip: text;
-  transition: filter 120ms ease, transform 120ms ease;
-}
-
-
-#ytmls-fullscreen[data-word-tracking="silky"] .ytmls-line.ytmls-active .ytmls-word {
+  color: transparent; -webkit-text-fill-color: transparent; background-clip: text; transition: filter 120ms ease, transform 120ms ease;
   background-image: linear-gradient(
     90deg,
     rgba(var(--ytmls-ink), 1) 0%,
@@ -1250,12 +1200,7 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
   color: rgba(var(--ytmls-ink), .98);
 }
 #ytmls-fullscreen[data-tracking-mode="auto"][data-word-tracking="silky"] .ytmls-line.ytmls-active .ytmls-word :is(rb, rt, .ytmls-reading-plain) {
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-#ytmls-fullscreen[data-tracking-mode="auto"][data-word-tracking="silky"] .ytmls-line.ytmls-active .ytmls-word :is(rb, rt, .ytmls-reading-plain) {
+  color: transparent; -webkit-text-fill-color: transparent; background-clip: text;
   background-image: linear-gradient(90deg,
     rgba(var(--ytmls-ink), 1) 0%,
     rgba(var(--ytmls-ink), 1) calc(var(--ytmls-part-progress, var(--ytmls-word-progress, 0%)) - 5%),
@@ -1305,7 +1250,10 @@ html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar { display:no
 
 /* Keep line metrics stable while improving wrapped phrases and local contrast. */
 .ytmls-line { text-wrap:balance; text-wrap:pretty; padding-top:12px; padding-bottom:12px; }
-#ytmls-list { line-height:1.45; }
+/* Fade clipped text at the top and bottom edges without changing lyric geometry: lines melt into the
+   background instead of being cut off (the bottom fade is shorter; the next-song card in the outro
+   lies outside the list, so it stays clear). */
+#ytmls-list { mask-image: linear-gradient(to bottom, transparent 0, transparent 4px, #000 56px, #000 calc(100% - 44px), transparent 100%); line-height:1.45; }
 .ytmls-line:not(.ytmls-active) { text-shadow:0 1px 2px rgba(0,0,0,.35); }
 #ytmls-panel[data-focus-fade="on"]:not([data-sync="none"]) .ytmls-line { color:rgba(var(--ytmls-ink),.88); opacity:.45; }
 #ytmls-panel[data-focus-fade="on"]:not([data-sync="none"]) .ytmls-line.ytmls-middle { opacity:.50; }
@@ -1325,8 +1273,6 @@ html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar { display:no
 
 /* Current lyrics stay crisp; upcoming word/row dimming is unchanged. */
 #ytmls-panel .ytmls-line.ytmls-active { color: rgb(var(--ytmls-ink)); }
-#ytmls-panel .ytmls-line.ytmls-active,
-#ytmls-fullscreen .ytmls-full-line.active { text-shadow: none; filter: none; }
 /* A soft outline keeps the white current line readable on bright covers.
    drop-shadow (not text-shadow) works with the clipped word-progress text. It is on each word, not
    on the line: on the line it was drawn again over the whole line at every frame while a word
@@ -1334,7 +1280,7 @@ html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar { display:no
    The two clear shadows in front are where the sung word's glow goes, so the glow still fades in
    and out (a filter changes smoothly only between lists of the same kinds). */
 #ytmls-panel .ytmls-line.ytmls-active,
-#ytmls-fullscreen .ytmls-full-line.active { --ytmls-line-outline: brightness(.94) drop-shadow(0 1px 1.5px rgba(0,0,0,.32)); }
+#ytmls-fullscreen .ytmls-full-line.active { text-shadow: none; filter: none; --ytmls-line-outline: brightness(.94) drop-shadow(0 1px 1.5px rgba(0,0,0,.32)); }
 /* Lyrics timed by the line have no words: the outline stays on the line (nothing in it changes
    while it is sung, so it is not drawn again each frame). */
 #ytmls-panel .ytmls-line.ytmls-active:not(:has(.ytmls-word)),
@@ -1390,7 +1336,6 @@ html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar { display:no
 /* Fullscreen: lyrics fade out at the top and bottom instead of running under the title. */
 #ytmls-fullscreen > .ytmls-full-head { margin-bottom: 8px; }
 #ytmls-fullscreen > .ytmls-full-list {
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 5%, #000 18%, #000 86%, transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0, transparent 5%, #000 18%, #000 86%, transparent 100%);
 }
 
@@ -1406,7 +1351,6 @@ html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar { display:no
 /* Room for that 4%: a line that fills the column wrapped at its full width, then grew past the
    column's edge and was cut off on the right. Every line wraps a little short of the edge (the same
    for all, so a line does not rewrap when it becomes the current one). */
-#ytmls-fullscreen .ytmls-full-line { padding-inline-end: 4%; }
 #ytmls-fullscreen .ytmls-full-line[dir="rtl"] { transform-origin: 100% 50%; }
 @media (prefers-reduced-motion: reduce) { #ytmls-fullscreen .ytmls-full-line { transition: none; } }
 
@@ -1415,7 +1359,6 @@ html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar { display:no
 #ytmls-tools-pane,
 #ytmls-track-offset-popover {
   background: color-mix(in srgb, var(--ytmls-bg) 55%, transparent);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
   backdrop-filter: blur(24px) saturate(170%);
   border: 1px solid rgba(var(--ytmls-ink), .16);
   border-radius: 18px;
@@ -1425,7 +1368,6 @@ html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar { display:no
 .ytmls-full-close {
   border: 1px solid rgba(255, 255, 255, .22);
   background: rgba(255, 255, 255, .1);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
   backdrop-filter: blur(16px) saturate(160%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 6px 18px rgba(0, 0, 0, .25);
   border-radius: 999px;
@@ -1444,7 +1386,7 @@ html #ytmls-fullscreen[data-focus-fade="on"][data-tracking-mode="auto"]:not([dat
 html #ytmls-fullscreen[data-focus-fade="on"][data-tracking-mode="auto"]:not([data-browsing="true"]) .ytmls-full-line.ytmls-near:not(.active) { filter: blur(1px); }
 html #ytmls-panel .ytmls-line:not(.ytmls-active):hover,
 html #ytmls-fullscreen .ytmls-full-line:not(.active):hover { filter: none !important; }
-#ytmls-fullscreen .ytmls-full-line { transition: transform 180ms ease, filter 260ms ease, opacity 220ms ease; }
+#ytmls-fullscreen .ytmls-full-line { padding-inline-end: 4%; transition: transform 180ms ease, filter 260ms ease, opacity 220ms ease; }
 /* Only the lines around the current one fade their blur: the rest take theirs at once (starting or
    stopping to scroll by hand changed the blur of every line of the song at the same moment, each
    fading on its own, on lines with very large letters). */
@@ -1521,7 +1463,6 @@ html #ytmls-fullscreen .ytmls-full-line:not(.active):hover { filter: none !impor
 ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button) {
   border: 1px solid rgba(var(--ytmls-ink), .18);
   background: rgba(var(--ytmls-ink), .08);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
   backdrop-filter: blur(14px) saturate(160%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 4px 12px rgba(0, 0, 0, .22);
 }
@@ -1703,7 +1644,7 @@ html.ytmls-fullscreen-still #ytmls-panel :is(.ytmls-line, .ytmls-word) { transit
   background-image: linear-gradient(90deg,
     var(--ytmls-line-fill) 0%, var(--ytmls-line-fill) var(--ytmls-word-progress, 0%),
     var(--ytmls-line-unfilled) calc(var(--ytmls-word-progress, 0%) + 3%), var(--ytmls-line-unfilled) 100%);
-  -webkit-background-clip: text; background-clip: text;
+  background-clip: text;
   -webkit-box-decoration-break: slice; box-decoration-break: slice;
   color: transparent; -webkit-text-fill-color: transparent;
 }
@@ -1712,7 +1653,7 @@ html.ytmls-fullscreen-still #ytmls-panel :is(.ytmls-line, .ytmls-word) { transit
   background-image: linear-gradient(90deg,
     var(--ytmls-line-fill) 0%, var(--ytmls-line-fill) var(--ytmls-part-progress, 0%),
     var(--ytmls-line-unfilled) calc(var(--ytmls-part-progress, 0%) + 6%), var(--ytmls-line-unfilled) 100%);
-  -webkit-background-clip: text; background-clip: text;
+  background-clip: text;
   color: transparent; -webkit-text-fill-color: transparent;
 }
 html.music-glass :is(#ytmls-panel .ytmls-line.ytmls-active, #ytmls-fullscreen .ytmls-full-line.active) > .ytmls-line-text { --ytmls-line-fill: rgb(var(--ytmls-art-accent, 255 255 255)); }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {featureSource, matchCode, noMatchCode} from './sources.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = name => fs.readFileSync(new URL(name, root), 'utf8');
@@ -64,7 +65,7 @@ test('Apple-style controls: switch without a rim, chevron disclosure, timing ste
   for (const delta of ['-500', '-100', '100', '500']) assert.ok(timing.includes(`data-delta="${delta}"`), delta);
   assert.match(timing, /class="ytmls-track-offset-reset-point" data-reset-point="1"/);
   const glass = read('extension/liquid-glass.css');
-  assert.match(glass, /:is\(\.ytmls-tools-primary, \.ytmls-reading-primary\):not\(#_\) \{\n\s*border: 0 !important; background: var\(--lg-accent\) !important; box-shadow: none !important;/);
+  assert.match(glass, /:is\(\.ytmls-tools-primary, \.ytmls-reading-primary\):not\(#_\) \{\n\s*border: 0 !important; color: #fff !important;/);
   assert.match(glass, /html #ytmls-tools-pane select:not\(#_\) \{\n\s*-webkit-appearance: none; appearance: none;/);
 });
 
@@ -82,12 +83,12 @@ test('Settings page in System Settings style: blue accent, drag handles, data ro
   assert.match(html, /<span id="savedDataSummary" class="row-value">/);
   assert.equal((html.match(/class="setting-row link-row" href="backup\.html/g) || []).length, 2);
   assert.match(mac, /#trackingPositionValue \{ grid-column: 2; grid-row: 1;[^}]*color: var\(--mac-sub\)/);
-  assert.match(read('src/content/practice.js'), /close\.setAttribute\('aria-label','閉じる'\);close\.title='閉じる（Esc）';close\.innerHTML='<svg/);
+  matchCode(featureSource('practice'), /close\.setAttribute\('aria-label','閉じる'\);close\.title='閉じる（Esc）';close\.innerHTML='<svg/);
   assert.match(read('extension/liquid-glass.css'), /html #ytmls-fullscreen \.ytmls-full-group:not\(#_\) \{/);
 });
 
 test('Lyrics panes: Mac dialog button order, red delete actions, a plain file button', () => {
-  const panel = read('src/content/lyrics-panel.js');
+  const panel = featureSource('lyrics-panel');
   assert.match(panel, /actions\.append\(auto, submit\);/);
   assert.match(panel, /actions\.append\(deleteSelectedLines, reset, close, save\);/);
   assert.match(panel, /actions\.append\(remove, close, save\);/);
@@ -128,21 +129,21 @@ test('No-lyrics view: buttons stay visible, quiet wording; update notice and set
 });
 
 test('The "…" menu like Apple\'s menus: ✓ items, an A A A size palette, "…" on items that open a pane', () => {
-  const practice = read('src/content/practice.js');
-  assert.match(practice, /check\.className='ytmls-menu-check';/);
-  assert.doesNotMatch(practice, /ytmls-menu-switch'/, 'no switch knob in the menu');
+  const practice = featureSource('practice');
+  matchCode(practice, /check\.className='ytmls-menu-check';/);
+  noMatchCode(practice, /ytmls-menu-switch'/, 'no switch knob in the menu');
   const lens = read('extension/switch-lens.js');
   assert.doesNotMatch(lens, /ytmls-menu-switch-row/, 'nothing to hold or slide in the menu');
   const css = read('extension/liquid-glass.css');
   assert.match(css, /html #ytmls-more \.ytmls-size-presets > button\[data-size="40"\]:not\(#_\)::after \{ font-size: 19px; \}/);
   assert.match(css, /#ytmls-more \.ytmls-track-health \{ display: none !important; \}/);
-  const panel = read('src/content/lyrics-panel.js');
+  const panel = featureSource('lyrics-panel');
   for (const label of ['歌詞を検索…', '歌詞を編集…', '歌詞を追加…', '設定…']) assert.ok(panel.includes(`"${label}"`), label);
   assert.match(read('src/content/readings.js'), /button\.textContent = 'ふりがなを編集…';/);
 });
 
 test('Panes from the "…" menu: titled as the menu items, a form group for 歌詞を検索, short button names', () => {
-  const panel = read('src/content/lyrics-panel.js');
+  const panel = featureSource('lyrics-panel');
   for (const title of ['歌詞を検索', '歌詞を編集', '歌詞を追加']) assert.ok(panel.includes(`heading.textContent = "${title}";`), title);
   assert.match(panel, /fields\.className = "ytmls-form-group";/);
   assert.match(panel, /for \(const \[text, input\] of \[\["曲名", titleInput\], \["アーティスト", artistInput\]\]\)/);
@@ -158,7 +159,7 @@ test('Panes from the "…" menu: titled as the menu items, a form group for 歌�
 });
 
 test('歌詞候補 pane: titled as its button, only the best candidate says おすすめ; short timing note', () => {
-  const panel = read('src/content/lyrics-panel.js');
+  const panel = featureSource('lyrics-panel');
   assert.match(panel, /heading\.textContent = "歌詞候補";/);
   assert.match(panel, /if \(candidate\.id === bestId\) \{/);
   assert.doesNotMatch(panel, /おすすめ \$\{score\}/);
@@ -208,7 +209,7 @@ test('outside review fixes: a failed update check says so; one Better Lyrics sig
   assert.match(read('src/content/lyrics-prefetch.js'), /if \(typeof outroRepeatsOne === 'function' && outroRepeatsOne\(\)\) \{ prefetchState\.waiting = 'repeat-one'; return; \}/);
   assert.match(read('src/content/lyrics-storage.js'), /globalThis\.addEventListener\?\.\("pagehide", flushPendingLyricsCache\);/);
   // Fullscreen mirrors only the current row's words from the panel, so it clears its own rows too.
-  assert.match(read('src/content/practice.js'), /typeof clearWordStates==='function'\)clearWordStates\(list\.children,practiceFullIndex,index\);/);
+  matchCode(featureSource('practice'), /typeof clearWordStates==='function'\)clearWordStates\(list\.children,practiceFullIndex,index\);/);
 });
 
 test('Better Lyrics: three searches at once share one sign-in', async () => {
@@ -291,9 +292,9 @@ test('word fill keeps going across words timed by the character; the outline is 
 });
 
 test('closing fullscreen: the page cover\'s shadow waits until the flying cover has landed', () => {
-  const practice = read('src/content/practice.js');
-  assert.match(practice, /const landingBox=landing\?\.closest\('#song-image'\);landingBox\?\.setAttribute\('data-ytmls-landing',''\);/);
-  assert.match(practice, /landingBox\?\.removeAttribute\('data-ytmls-landing'\);\};/);
+  const practice = featureSource('practice');
+  matchCode(practice, /const landingBox=landing\?\.closest\('#song-image'\);landingBox\?\.setAttribute\('data-ytmls-landing',''\);/);
+  matchCode(practice, /landingBox\?\.removeAttribute\('data-ytmls-landing'\);\};/);
   assert.match(read('extension/apple-shell.css'), /#song-image\[data-ytmls-landing\]::before \{ opacity: 0 !important; transition: none !important; \}/);
 });
 
@@ -322,14 +323,13 @@ test('outside review v2: the progress loop keeps its timer and frame ids apart; 
 test('the lyrics tool pane grows and shrinks on a spring, with a setting to turn it off', () => {
   const js = read('src/content/pane-resize.js');
   assert.ok(JSON.parse(read('src/content-order.json')).includes('pane-resize.js'));
-  assert.match(read('src/content/lyrics-panel.js'), /if \(typeof watchPaneResize === "function"\) watchPaneResize\(lyricsToolsPaneEl\);/);
+  assert.match(featureSource('lyrics-panel'), /if \(typeof watchPaneResize === "function"\) watchPaneResize\(lyricsToolsPaneEl\);/);
   assert.match(js, /if \(STATE\.paneResizeMotion === false \|\| !STATE\.enabled\) return false;/);
   assert.match(js, /ytmls-extra-motion-disabled/, 'animations off');
   assert.match(js, /prefers-reduced-motion: reduce/);
   assert.match(js, /if \(!from \|\| Math\.abs\(to - from\) < 2 \|\| !paneResizeAllowed\(\)\) return;/, 'not on opening (from 0), not for tiny changes');
-  // Review v5: the glass surfaces' spring with its cubic-bezier stand-in (Chrome 111–112), animate()
-  // guarded, and nothing while it opens or closes.
-  assert.match(js, /return typeof glassMorphEasing === 'function' \? glassMorphEasing\(\) : 'cubic-bezier\(\.34, 1\.4, \.64, 1\)';/);
+  // The glass surfaces' own spring, animate() guarded, and nothing while it opens or closes.
+  assert.match(js, /easing: glassMorphEasing\(\)/);
   assert.doesNotMatch(js, /easing: ['"`]linear\(/);
   assert.match(js, /try \{ animation = pane\.animate\(/);
   assert.match(js, /if \(pane\.dataset\.morphing\) \{ running\?\.cancel\(\);/);
@@ -342,11 +342,11 @@ test('the lyrics tool pane grows and shrinks on a spring, with a setting to turn
 
 test('opening and closing the lyrics tool pane: the lyrics slide with the glass, the follow-up scroll done inside the slide', () => {
   const js = read('src/content/pane-resize.js');
-  assert.match(read('src/content/lyrics-panel.js'), /if \(typeof watchPaneMorph === "function"\) watchPaneMorph\(lyricsToolsPaneEl\);/);
+  assert.match(featureSource('lyrics-panel'), /if \(typeof watchPaneMorph === "function"\) watchPaneMorph\(lyricsToolsPaneEl\);/);
   assert.match(js, /observe\(pane, \{attributes: true, attributeFilter: \['data-morphing'\]\}\)/);
   assert.match(js, /pane\.style\.setProperty\('display', 'none'\);\s*before = mark\.getBoundingClientRect\(\)\.top;/, 'opening: measured as if the pane were not there');
   assert.match(js, /scrollCurrentLineIntoView\(line, 'auto'\);\s*const now = mark\.getBoundingClientRect\(\)\.top;/, 'the realignment counted before the slide starts');
-  assert.match(js, /\{duration: GLASS_MORPH_OPEN_MS, easing: paneResizeEasing\(\)\}/);
+  assert.match(js, /\{duration: GLASS_MORPH_OPEN_MS, easing: glassMorphEasing\(\)\}/);
   assert.match(js, /if \(!state \|\| !paneResizeAllowed\(\) \|\| !pane\.parentElement\) return;/, 'off with the same setting');
 });
 
@@ -356,9 +356,9 @@ test('lyrics timed by the character: only the word being sung fades its filter (
 });
 
 test('fullscreen lyrics: once open, YouTube Music underneath is not drawn; drawn again before the artwork flies back', () => {
-  const practice = read('src/content/practice.js');
-  assert.match(practice, /box\.stillTimer=setTimeout\(\(\)=>\{if\(practiceFullscreen===box&&!box\.inert\)document\.documentElement\.classList\.add\('ytmls-fullscreen-still'\);autoScrollUntil=performance\.now\(\)\+400;\},700\);/, 'after the opening flight');
-  assert.match(practice, /clearTimeout\(box\.stillTimer\); document\.documentElement\.classList\.remove\('ytmls-fullscreen-still'\);/, 'at the start of closing');
+  const practice = featureSource('practice');
+  matchCode(practice, /box\.stillTimer=setTimeout\(\(\)=>\{if\(practiceFullscreen===box&&!box\.inert\)document\.documentElement\.classList\.add\('ytmls-fullscreen-still'\);autoScrollUntil=performance\.now\(\)\+400;\},700\);/, 'after the opening flight');
+  matchCode(practice, /clearTimeout\(box\.stillTimer\); document\.documentElement\.classList\.remove\('ytmls-fullscreen-still'\);/, 'at the start of closing');
   const close = practice.slice(practice.indexOf('function closePracticeFullscreen'), practice.indexOf('flyPracticeCover(box,false)'));
   assert.match(close, /ytmls-fullscreen-still/, 'before the artwork measures where to land');
   assert.match(read('extension/style.css'), /html\.ytmls-fullscreen-still body > ytmusic-app \{ content-visibility: hidden; \}/);
@@ -366,14 +366,14 @@ test('fullscreen lyrics: once open, YouTube Music underneath is not drawn; drawn
 
 test('behind the fullscreen lyrics the panel rests: no measuring of its lines, no transitions; put back in place on closing; diagnostics name the build', () => {
   assert.match(read('src/content/tracking.js'), /if \(document\.documentElement\.classList\.contains\("ytmls-fullscreen-still"\)\) \{ pendingReturnToCurrent = true; return false; \}/);
-  assert.match(read('src/content/practice.js'), /if \(typeof scheduleTrackingRealignment === 'function'\) scheduleTrackingRealignment\(\);/);
+  matchCode(featureSource('practice'), /if \(typeof scheduleTrackingRealignment === 'function'\) scheduleTrackingRealignment\(\);/);
   assert.match(read('extension/style.css'), /html\.ytmls-fullscreen-still #ytmls-panel :is\(\.ytmls-line, \.ytmls-word\) \{ transition: none !important; animation: none !important; \}/);
-  assert.match(read('src/content/lyrics-panel.js'), /getManifest\(\)\.version_name \|\| chrome\.runtime\.getManifest\(\)\.version/);
+  assert.match(featureSource('lyrics-panel'), /getManifest\(\)\.version_name \|\| chrome\.runtime\.getManifest\(\)\.version/);
 });
 
 test('fullscreen mirror: the list and each row\'s words looked up once, not at every frame; only lines around the current one fade their blur', () => {
-  const practice = read('src/content/practice.js');
-  assert.match(practice, /if\(!box\.fullList\?\.isConnected\)box\.fullList=box\.querySelector\('\.ytmls-full-list'\);/);
-  assert.match(practice, /const source=practiceRowWords\(original\),target=practiceRowWords\(row\);/);
+  const practice = featureSource('practice');
+  matchCode(practice, /if\(!box\.fullList\?\.isConnected\)box\.fullList=box\.querySelector\('\.ytmls-full-list'\);/);
+  matchCode(practice, /const source=practiceRowWords\(original\),target=practiceRowWords\(row\);/);
   assert.match(read('extension/style.css'), /#ytmls-fullscreen \.ytmls-full-line:not\(\.active\):not\(\.ytmls-near\):not\(\.ytmls-middle\) \{ transition-property: transform, opacity; \}/);
 });

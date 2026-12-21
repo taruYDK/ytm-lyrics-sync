@@ -10,7 +10,7 @@ const GLASS_MORPH_CONTENT_BLUR = 8;
 const GLASS_MORPH_SHADOW_ROOM = 48;
 let glassMorphSpringEasing = null;
 
-// A soft spring (about 10% overshoot) as a CSS linear() curve; cubic-bezier where unsupported.
+// A soft spring (about 10% overshoot) as a CSS linear() curve.
 function glassMorphEasing() {
  if (glassMorphSpringEasing) return glassMorphSpringEasing;
  const points = [];
@@ -23,10 +23,7 @@ function glassMorphEasing() {
   v += ((1 - x) * stiffness - v * damping) * dt;
   x += v * dt;
  }
- const curve = `linear(${points.join(', ')})`;
- let supported = false;
- try { supported = typeof CSS !== 'undefined' && CSS.supports('animation-timing-function', curve); } catch (_) {}
- glassMorphSpringEasing = supported ? curve : 'cubic-bezier(.34, 1.4, .64, 1)';
+ glassMorphSpringEasing = `linear(${points.join(', ')})`;
  return glassMorphSpringEasing;
 }
 

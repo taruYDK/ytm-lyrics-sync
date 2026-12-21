@@ -79,7 +79,6 @@ h1, h2, p { margin: 0; }
 .search { position: relative; flex: 1; min-width: 0; }
 .search::before {
   content: ""; position: absolute; left: 8px; top: 50%; width: 13px; height: 13px; margin-top: -6.5px; background: var(--secondary); pointer-events: none;
-  -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'><circle cx='7' cy='7' r='5'/><path d='m11 11 3.5 3.5'/></svg>") center/contain no-repeat;
   mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'><circle cx='7' cy='7' r='5'/><path d='m11 11 3.5 3.5'/></svg>") center/contain no-repeat;
 }
 .search input {
@@ -130,12 +129,11 @@ input[type="checkbox"] {
 }
 input[type="checkbox"]::before {
   content: ""; width: 10px; height: 10px; background: #fff; transform: scale(0);
-  -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='m2.5 6.3 2.3 2.2 4.7-5'/></svg>") center/contain no-repeat;
   mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='m2.5 6.3 2.3 2.2 4.7-5'/></svg>") center/contain no-repeat;
 }
 input[type="checkbox"]:is(:checked, :indeterminate) { background: var(--blue); box-shadow: none; }
 input[type="checkbox"]:checked::before { transform: scale(1); }
-input[type="checkbox"]:indeterminate::before { transform: scale(1); -webkit-mask: linear-gradient(#000, #000) center/9px 2px no-repeat; mask: linear-gradient(#000, #000) center/9px 2px no-repeat; }
+input[type="checkbox"]:indeterminate::before { transform: scale(1); mask: linear-gradient(#000, #000) center/9px 2px no-repeat; }
 input[type="checkbox"]:disabled { opacity: .4; }
 
 /* Delete: stays at the bottom of the window while the list scrolls. */

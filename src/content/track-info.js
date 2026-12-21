@@ -84,7 +84,7 @@
       (rawSnapMatchesStable && playerSnap && playerSnap.artist) || STATE.stablePlayerArtist || ""
     ).trim();
 
-    // v1.7.1: 自動次曲では「Player APIは次曲、DOM/MediaSessionは前曲」の期間がある。
+    // 自動次曲では「Player APIは次曲、DOM/MediaSessionは前曲」の期間がある。
     // これまでDOMとMediaSessionだけでタイトルを決めていたため、次曲videoId + 前曲タイトルで
     // 検索/キャッシュが走り、歌詞タブを開いた時に前曲歌詞へ戻ることがあった。
     // Player APIにタイトルがある時は、それを曲IDと同じ原子的なスナップショットとして最優先する。

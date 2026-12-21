@@ -26,8 +26,7 @@
       if (typeof checkOutroCoverFlight === "function") tickPart("checkOutroCoverFlight", checkOutroCoverFlight);
 
       // 歌詞取得前(hasSync=false)でも遷移ガードを必ず進める。
-      // v1.6.3はここがRAF側のhasSync判定に阻まれ、endedVideoIdを
-      // 取り違えた1回をきっかけに永久停止するデッドロックがあった。
+      // 進めないと、endedVideoIdを1回取り違えただけで追跡が止まったままになる。
       if (STATE.playbackTransitionPending || STATE.endedTransitionPending) {
         canTrackCurrentPlayback(getVideoElement());
       }

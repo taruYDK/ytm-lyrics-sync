@@ -1439,7 +1439,7 @@
     if (isVisible && !lyricsWasVisible) {
       // Give the next animation frame time to restart before the watchdog checks.
       trackingDisplayResumedAt = performance.now();
-      // v1.7.1: 「歌詞」タブを開いた瞬間にも実再生曲と表示歌詞を照合する。
+      // 「歌詞」タブを開いた瞬間にも実再生曲と表示歌詞を照合する。
       // 前曲DOM/歌詞が裏で残っていても、そのまま見せず次曲検索へ切り替える。
       const activeVideoId = getAuthoritativeVideoId();
       if (STATE.hasLyricsResult && STATE.displayedVideoId && activeVideoId && STATE.displayedVideoId !== activeVideoId) {
@@ -1500,7 +1500,7 @@
       setData(panelEl, "focusFade", STATE.focusFade ? "on" : "off");
     }
 
-    // v1.8.0: 拡張が有効な間はYouTube Music標準歌詞へフォールバックしない。
+    // 拡張が有効な間はYouTube Music標準歌詞へフォールバックしない。
     // 外部同期歌詞が見つからない場合も、標準歌詞を露出させず拡張パネルに状態を表示する。
     const shouldReplaceNative = STATE.enabled && isLyricsPanelActive();
 

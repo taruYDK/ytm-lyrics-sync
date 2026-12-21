@@ -126,7 +126,7 @@ function attachGlassSegment(group, opts = {}) {
    if (!shown.isConnected) return;
    const style = getComputedStyle(shown), rect = shown.getBoundingClientRect();
    glassLensReport.lastDrag = `${kind}: drop ${Math.round(rect.width)}x${Math.round(rect.height)} at ${Math.round(rect.left)},${Math.round(rect.top)}` +
-    ` display=${style.display} opacity=${style.opacity} backdrop=${style.backdropFilter || style.webkitBackdropFilter || 'none'}`;
+    ` display=${style.display} opacity=${style.opacity} backdrop=${style.backdropFilter || 'none'}`;
   }, 150);
  }
  function hideLens() {

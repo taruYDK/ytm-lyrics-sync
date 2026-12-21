@@ -73,8 +73,7 @@
           const rawPosition = Number(point && (point.position ?? point.progress ?? point.ratio));
           if (!Number.isFinite(rawPosition)) continue;
           const position = Math.max(0, Math.min(1, rawPosition));
-          // v1.9.3までは曲末の欄を必ず作っていた。v1.9.4では最初は1欄だけにし、
-          // 必要な再生位置へユーザーがポイントを足す方式なので、旧来の強制曲末点は移行しない。
+          // 昔の保存データには曲末の欄が必ずある。今は必要な位置に自分で足す方式なので、引き継がない。
           if (position >= 1) continue;
           byPosition.set(Math.round(position * 1000000), {
             position,
@@ -940,7 +939,7 @@
           if (Number.isFinite(duration) && duration > 0) {
             target = Math.min(target, Math.max(0, duration - 0.05));
           }
-          // v1.7.2: DOMのvideoが前曲要素でも、現在のYouTubeプレイヤー本体だけをseekする。
+          // DOMのvideoが前曲要素でも、現在のYouTubeプレイヤー本体だけをseekする。
           // bridge側でもvideoId一致を再確認するため、前曲へ誤シークできない。
           if (requestPlayerSeek(currentVideoId, target)) {
             resumeTrackingAfterLyricsSeek();

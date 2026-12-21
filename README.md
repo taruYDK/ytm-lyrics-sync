@@ -39,7 +39,7 @@ YouTube Musicで、再生に合わせて流れる同期歌詞と、漢字のふ�
 
 ## インストール
 
-**Edge / Chromeで使えます（Chromeは111以降）。** 使うだけならNode.jsやビルドは不要です。
+**Edge / Chromeで使えます（どちらも120以降）。** 使うだけならNode.jsやビルドは不要です。
 
 1. [Releases](https://github.com/taruYDK/ytm-lyrics-sync/releases/latest)から配布ZIPをダウンロードして展開します。
 2. Edgeは `edge://extensions`、Chromeは `chrome://extensions` を開きます。

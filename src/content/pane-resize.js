@@ -5,13 +5,8 @@
 // to the new one on a small spring, and the lyrics follow. Off with the setting 画面の伸び縮み
 // (sync paneResizeMotion), animations off or reduced motion. Only while the pane is shown: opening
 // and closing are glass-morph.js's.
-// The same spring as the glass surfaces (glass-morph.js): one curve to tune, and its cubic-bezier
-// stand-in where linear() is not understood (Chrome 111–112 allowed by the manifest), where a
-// linear() string made animate() throw.
+// The same spring as the glass surfaces (glass-morph.js): one curve to tune.
 const PANE_RESIZE_MS = GLASS_MORPH_OPEN_MS;
-function paneResizeEasing() {
- return typeof glassMorphEasing === 'function' ? glassMorphEasing() : 'cubic-bezier(.34, 1.4, .64, 1)';
-}
 function paneResizeAllowed() {
  if (STATE.paneResizeMotion === false || !STATE.enabled) return false;
  if (document.documentElement.classList.contains('ytmls-extra-motion-disabled')) return false;
@@ -37,7 +32,7 @@ function watchPaneResize(pane) {
   last = to;
   if (!from || Math.abs(to - from) < 2 || !paneResizeAllowed()) return;
   let animation;
-  try { animation = pane.animate([{height: `${from}px`, overflow: 'hidden'}, {height: `${to}px`, overflow: 'hidden'}], {duration: PANE_RESIZE_MS, easing: paneResizeEasing()}); }
+  try { animation = pane.animate([{height: `${from}px`, overflow: 'hidden'}, {height: `${to}px`, overflow: 'hidden'}], {duration: PANE_RESIZE_MS, easing: glassMorphEasing()}); }
   catch (_) { return; }
   running = animation;
   const settle = () => { if (running === animation) { running = null; last = pane.hidden ? 0 : pane.offsetHeight; } };
@@ -84,7 +79,7 @@ function slidePaneFollowers(pane) {
  const shift = before - now;
  if (!Number.isFinite(shift) || Math.abs(shift) < 2) return;
  const timing = state === 'opening'
-  ? {duration: GLASS_MORPH_OPEN_MS, easing: paneResizeEasing()}
+  ? {duration: GLASS_MORPH_OPEN_MS, easing: glassMorphEasing()}
   : {duration: GLASS_MORPH_CLOSE_MS, easing: 'cubic-bezier(.25, .8, .25, 1)'};
  for (const el of followers) {
   try {

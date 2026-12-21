@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {featureSource} from './sources.mjs';
 
 const bridge = fs.readFileSync('extension/player-bridge.js', 'utf8');
 
@@ -32,7 +33,7 @@ test('song level setting is wired through the settings page, backup and the page
   const space = fs.readFileSync('extension/space-playback.js', 'utf8');
   assert.match(space, /chrome\.storage\.sync\.get\(\{levelSongs: true\}/);
   assert.match(space, /type: 'level-config', payload: \{on: levelOn\}/);
-  assert.match(fs.readFileSync('src/content/lyrics-panel.js', 'utf8'), /`Song level: /);
+  assert.match(featureSource('lyrics-panel'), /`Song level: /);
 });
 
 test('song level goes back to the song\'s own volume when the extension is turned off', () => {

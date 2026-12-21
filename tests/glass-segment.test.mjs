@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {featureSource} from './sources.mjs';
 const source = fs.readFileSync(new URL('../src/content/glass-segment.js', import.meta.url), 'utf8');
 
 function segment({motion = true, refuse = false, lensOn = false, opts} = {}) {
@@ -188,7 +189,7 @@ test('診断情報 reports what the last drag did with the drop', () => {
   h.fire('pointerdown', {clientX: 93, pointerType: 'mouse'});
   const report = vm.runInContext('glassLensReport.lastDrag', h.context);
   assert.match(report, /^mouse: no drop \(not allowed here\)$/, report);
-  const panel = fs.readFileSync(new URL('../src/content/lyrics-panel.js', import.meta.url), 'utf8');
+  const panel = featureSource('lyrics-panel');
   assert.match(panel, /`Glass lens: \$\{typeof glassLensDiagnostics === "function" \? glassLensDiagnostics\(\) : "n\/a"\}`/);
 });
 

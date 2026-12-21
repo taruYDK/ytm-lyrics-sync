@@ -462,7 +462,7 @@ function leavePracticeLyrics(box,list){
  const from=Number.parseFloat(style.opacity);const opacity=Number.isFinite(from)?from:1;
  ghost.className='ytmls-full-list-leaving';ghost.setAttribute('aria-hidden','true');ghost.inert=true;
  Object.assign(ghost.style,{left:(rect.left-boxRect.left)+'px',top:(rect.top-boxRect.top)+'px',width:rect.width+'px',height:rect.height+'px',
-  padding:style.padding,textAlign:style.textAlign,maskImage:style.maskImage,webkitMaskImage:style.webkitMaskImage});
+  padding:style.padding,textAlign:style.textAlign,maskImage:style.maskImage});
  const top=list.scrollTop;
  // The current line as last shown (the song change can clear it a moment before the lines leave).
  if(!list.querySelector(':scope > .active'))markPracticeShownLine(box,list);

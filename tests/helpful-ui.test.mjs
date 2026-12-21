@@ -58,7 +58,7 @@ test('grouped lyrics menu initializes the reading editor and candidate toolbar t
   STATE: { enabled: true, lyricCandidates: [{}] }, lyricsToolsEl, candidateButtonEl,
   exportLyricsButtonEl: null, editLyricsButtonEl: null, localLyricsButtonEl: null,
   document: { createElement: () => ({ addEventListener() {}, setAttribute() {}, dataset: {} }) },
-  diagnosticsSummaryEl: null, updateHelpfulUi() { helpfulUpdates++; },
+  diagnosticsSummaryEl: null, updateDiagnosticsSummary() {}, updateHelpfulUi() { helpfulUpdates++; },
   setPropIfChanged(el, name, value) { if (el && el[name] !== value) el[name] = value; },
   setAttrIfChanged(el, name, value) { if (el && el.getAttribute?.(name) !== value) el.setAttribute?.(name, value); }
  });

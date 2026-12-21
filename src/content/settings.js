@@ -68,8 +68,7 @@
           STATE.providerOrder = normalizedProviderOrder(data.providerOrder);
           STATE.providerEnabled = normalizedProviderEnabled(data.providerEnabled);
 
-          // 旧版の複雑な設定はv1.8.1では使用しない。
-          // 古い値がstorageに残っていても動作へ影響させない。
+          // もう使わない昔の設定が残っていれば消す。
           try {
             const oldKeys = ["trackingMode", "scrollReturnDelay", "sourcePreference", "timingOffsetMs"].filter(key => data[key] !== null && data[key] !== undefined);
             if (oldKeys.length) chrome.storage.sync.remove(oldKeys, () => { void chrome.runtime?.lastError; });

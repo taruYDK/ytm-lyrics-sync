@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {featureSource, matchCode} from './sources.mjs';
 const read = name => fs.readFileSync(new URL('../extension/' + name, import.meta.url), 'utf8');
 
 function lensHarness(supported) {
@@ -54,7 +55,7 @@ test('Liquid Glass styles load last and fall back to solid surfaces', () => {
   const lensRules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , body]) => body.includes('url(#ytmls-lg-lens'));
   assert.ok(lensRules.length >= 1, "the drag drop keeps its lens");
   for (const [, selector] of lensRules) assert.match(selector.trim(), /^html\.ytmls-lg-lens /, 'lens only after the filters exist');
-  assert.match(css, /@media \(prefers-reduced-transparency: reduce\) \{\s*:is\([^{]+\{\s*--lg-fill: var\(--lg-fill-solid\);\s*--lg-pill-fill: linear-gradient\(var\(--lg-fill-solid\), var\(--lg-fill-solid\)\);\s*-webkit-backdrop-filter: none !important; backdrop-filter: none !important;/);
+  assert.match(css, /@media \(prefers-reduced-transparency: reduce\) \{\s*:is\([^{]+\{\s*--lg-fill: var\(--lg-fill-solid\);\s*--lg-pill-fill: linear-gradient\(var\(--lg-fill-solid\), var\(--lg-fill-solid\)\);\s*backdrop-filter: none !important;/);
   assert.match(css, /@media \(prefers-reduced-transparency: reduce\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.doesNotMatch(css, /#ytmls-reading-edit/, 'that id is the menu button, not a surface');
@@ -80,7 +81,7 @@ test('header pills: one thin rim, the menu as a round … button, and the count 
   assert.doesNotMatch(css, /url\(#ytmls-lg-lens-pill\)/, 'no lens on the pills');
   assert.match(css, /#ytmls-tools #ytmls-more > summary\.ytmls-tool-button\.ytmls-more-dots-button \{\s*width: 30px !important;/);
   assert.match(css, /#ytmls-tools \.ytmls-count \{/);
-  const panel = fs.readFileSync(new URL('../src/content/lyrics-panel.js', import.meta.url), 'utf8');
+  const panel = featureSource('lyrics-panel');
   assert.match(panel, /candidateButtonEl\.replaceChildren\("歌詞候補 ", badge\);/);
   assert.match(panel, /setAttribute\("aria-label", `歌詞候補 \$\{count\}件`\)/);
 });
@@ -97,11 +98,12 @@ test('the その他 button is a header pill, not a chip inside the menu (same gl
 
 test('その他 menu: rim on the menu, a scrolling body inside, regular rows with line icons', () => {
   const css = read('liquid-glass.css');
-  assert.match(css, /#ytmls-more > \.ytmls-more-menu::before \{[^}]*background: var\(--lg-glint\);[^}]*mask:/);
+  assert.match(css, /#ytmls-more > \.ytmls-more-menu::before \{[^}]*mask:/);
+  assert.match(css, /#ytmls-more > \.ytmls-more-menu::before \{\s*background: radial-gradient\([^;]*var\(--lg-glint\);/);
   assert.match(css, /#ytmls-more \.ytmls-more-body \{[^}]*overflow-y: auto;/);
   assert.match(css, /font-weight: 500 !important;/);
   for (const name of ['kana', 'katakana', 'romaji', 'reset', 'expand', 'search', 'plus', 'pencil', 'ruby', 'info']) assert.ok(css.includes(`[data-icon="${name}"]`), name);
-  const panel = fs.readFileSync(new URL('../src/content/lyrics-panel.js', import.meta.url), 'utf8');
+  const panel = featureSource('lyrics-panel');
   assert.match(panel, /menuBody\.className = "ytmls-more-body";\s*menuBody\.append\(displayGroup, playbackGroup, lyricsGroup\);\s*menu\.append\(menuBody\);/);
 });
 
@@ -119,7 +121,7 @@ test('candidate list: a drawn pin (filled when pinned), a check on the chosen on
   assert.match(css, /\.ytmls-candidate-pin\[data-pinned="true"\]::before/);
   assert.match(css, /\.ytmls-candidate-item\[data-active="true"\] \.ytmls-candidate-label::before \{[^}]*mask:/);
   assert.match(css, /\.ytmls-recommendation-badge\[data-level="high"\]::before \{ background: #30d158;/);
-  const panel = fs.readFileSync(new URL('../src/content/lyrics-panel.js', import.meta.url), 'utf8');
+  const panel = featureSource('lyrics-panel');
   assert.doesNotMatch(panel, /📌/, 'no emoji pin');
   assert.match(panel, /pinButton\.dataset\.pinned = String\(isPinned\);/);
 });
@@ -132,7 +134,7 @@ test('labels stay sharp: no SVG lens on an element that has text; pills carry it
     assert.ok(/::after$/.test(sel) || sel.endsWith('.ytmls-seg-lens'), `the lens is only on a layer without text: ${sel.slice(0, 90)}`);
   }
   assert.match(css, /backdrop-filter: none !important;\s*isolation: isolate;/, 'pills themselves have no backdrop filter');
-  const panel = fs.readFileSync(new URL('../src/content/lyrics-panel.js', import.meta.url), 'utf8');
+  const panel = featureSource('lyrics-panel');
   assert.match(panel, /moreDots\.className = "ytmls-more-dots";/);
 });
 
@@ -165,7 +167,7 @@ test('switches look and move like Apple\'s: white knob, green when on, stretch w
   assert.match(drag, /input\.dispatchEvent\(new Event\('change', \{bubbles: true\}\)\);/);
   // The "…" menu's on/off items are ✓ items (like Apple's menus), not switches.
   assert.match(read('liquid-glass.css'), /#ytmls-more \[aria-checked="true"\] > \.ytmls-menu-check \{ opacity: 1; transform: none; \}/);
-  assert.match(read('../src/content/practice.js'), /row\.setAttribute\('role','checkbox'\);/);
+  matchCode(featureSource('practice'), /row\.setAttribute\('role','checkbox'\);/);
 });
 
 function dragSwitch(checked = false) {

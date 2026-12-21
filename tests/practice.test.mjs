@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
 import {kanaToRomaji} from '../src/core/practice.mjs';
+import {featureSource, matchCode, noMatchCode} from './sources.mjs';
 const read=name=>fs.readFileSync(new URL('../'+name,import.meta.url),'utf8');
 test('romaji: digraphs, gemination, nasal boundary, long vowels and mixed text',()=>{
  for(const [input,expected] of [['キョウ','kyou'],['マッチ','matchi'],['しんよう','shin\'you'],['スーパー','suupaa'],['ﾌｧｲﾙ','fairu'],['歌 ABC','歌 ABC'],['ニッポン','nippon']])assert.equal(kanaToRomaji(input),expected);
@@ -14,7 +15,7 @@ function harness(){
  c.getVideoId=()=>id;
  c.document={documentElement:{classList:{contains:()=>false}}};
  vm.runInContext(read('src/content/player-bridge.js'),c);
- vm.runInContext(read('src/content/practice.js'),c);
+ vm.runInContext(featureSource('practice'),c);
  return {c,lines,seeks,run:s=>vm.runInContext(s,c),track:value=>id=value,time:value=>time=value,clock:value=>now=value};
 }
 test('per-track display: saved override and common settings on next song (the text size is one for every song)',()=>{
@@ -144,12 +145,12 @@ test('Japanese songs also drop translations of kanji-only lines and slightly shi
 });
 
 test('fullscreen header follows the cover on every refresh and the lyrics are left-aligned without align buttons',()=>{
- const text=read('src/content/practice.js');
+ const text=featureSource('practice');
  const refresh=text.slice(text.indexOf('function refreshPracticeFullscreen'),text.indexOf('function syncPracticeFullscreenTracking'));
- assert.match(refresh,/paintPracticeBackground\(box\);updatePracticeFullscreenHeader\(box\);/);
+ matchCode(refresh,/paintPracticeBackground\(box\);updatePracticeFullscreenHeader\(box\);/);
  assert.equal((refresh.match(/updatePracticeFullscreenHeader/g)||[]).length,1,'not only when the lyrics change');
- assert.match(text,/box\.dataset\.align = 'left';/);
- assert.doesNotMatch(text,/'中央'/,'no left / centre buttons');
+ matchCode(text,/box\.dataset\.align = 'left';/);
+ noMatchCode(text,/'中央'/,'no left / centre buttons');
 });
 
 test('小・中・大 in the menu set the text size for every song, shown at once, put back if the save fails', () => {

@@ -1,17 +1,7 @@
-html.music-glass {
-  --mg-accent: #fa5876;
-  --ytmusic-color-black1: #17151b;
-  --ytmusic-color-black2: #211e27;
-  --ytmusic-color-black3: #302c37;
-  --ytmusic-color-red1: #fa5876;
-  --ytmusic-color-red2: #fa5876;
-  --yt-spec-call-to-action: #fa5876;
-  --ytmusic-general-background-a: #17151b;
-  --ytmusic-general-background-b: #211e27;
-}
 /* YouTube Music can keep body shorter than its fixed-position app.
    Paint the fallback once on the viewport, not as repeated body-sized tiles. */
 html.music-glass {
+  --mg-accent: #fa5876; --ytmusic-color-black1: #17151b; --ytmusic-color-black2: #211e27; --ytmusic-color-black3: #302c37; --ytmusic-color-red1: #fa5876; --ytmusic-color-red2: #fa5876; --yt-spec-call-to-action: #fa5876; --ytmusic-general-background-a: #17151b; --ytmusic-general-background-b: #211e27;
   background: #221e29 !important;
   background-size: 100vw 100vh !important;
   background-repeat: no-repeat !important;
@@ -28,7 +18,6 @@ html.music-glass {
   inset: 0;
   z-index: -2;
   pointer-events: none;
-  background: radial-gradient(ellipse at 16% 28%, #654052 0, transparent 63%), radial-gradient(ellipse at 83% 72%, #383852 0, transparent 60%), #221e29;
   contain: strict;
   transform: translateZ(0);
 }
@@ -120,7 +109,6 @@ html.music-glass::-webkit-scrollbar,
 .music-glass ytmusic-player-bar {
   background: linear-gradient(110deg, #49343f, #302b38 55%, #363344) !important;
   backdrop-filter: none !important;
-  border-top: 1px solid #ffffff16;
   --paper-slider-active-color: #fa5876;
   --paper-slider-knob-color: #fa5876;
 }
@@ -500,32 +488,17 @@ html.music-glass #music-glass-backdrop {
    Edges fade out so the haze never forms a seam against the bars. */
 .music-glass-aurora {
   position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 15%, #000 85%, transparent), linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
-  -webkit-mask-composite: source-in;
   mask-image: linear-gradient(to bottom, transparent, #000 15%, #000 85%, transparent), linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
   mask-composite: intersect;
 }
 .music-glass .music-glass-aurora { opacity: var(--mg-art-opacity, .65); }
-.music-glass-aurora::before,
-.music-glass-aurora::after { content: ""; position: absolute; inset: -25%; }
 .music-glass-aurora::before {
   background:
     radial-gradient(38% 42% at 30% 35%, rgb(var(--mg-aurora-1, 90 90 110) / .55), transparent 70%),
     radial-gradient(42% 40% at 72% 68%, rgb(var(--mg-aurora-2, 70 70 90) / .45), transparent 70%);
-  animation: mg-aurora-a 26s ease-in-out infinite alternate;
 }
 .music-glass-aurora::after {
   background: radial-gradient(36% 38% at 60% 25%, rgb(var(--mg-aurora-3, 80 80 100) / .42), transparent 70%);
-  animation: mg-aurora-b 34s ease-in-out infinite alternate;
-}
-@keyframes mg-aurora-a {
-  0% { transform: translate(-4%, -3%) rotate(0deg) scale(1); }
-  50% { transform: translate(5%, 2%) rotate(8deg) scale(1.08); }
-  100% { transform: translate(-2%, 5%) rotate(-6deg) scale(1.03); }
-}
-@keyframes mg-aurora-b {
-  0% { transform: translate(4%, 3%) scale(1.05); }
-  100% { transform: translate(-5%, -4%) rotate(10deg) scale(.95); }
 }
 /* While the fullscreen lyrics cover the window, the haze on the page underneath is not drawn (it
    drifted on unseen, a window-sized layer redrawn for every frame). In the fullscreen lyrics the
@@ -533,16 +506,11 @@ html.music-glass #music-glass-backdrop {
    for every frame of its drift. */
 html.ytmls-fullscreen-open ytmusic-player-page > .music-glass-aurora,
 html.ytmls-fullscreen-open body > .music-glass-aurora { display: none !important; }
-#ytmls-fullscreen > .ytmls-full-aurora { -webkit-mask-image: none; mask-image: none; }
+#ytmls-fullscreen > .ytmls-full-aurora { mask-image: none; }
 /* The haze (on the Now Playing page and in the fullscreen lyrics) and the fullscreen backdrop hold
    still: any drift made the browser draw the whole window again for every frame, every lyric line
    over it included (the screen fell behind while the lyrics moved). With the moving cover
    background on (the default) they are under it and not drawn anyway; it moves, a couple of times
    a second. */
 .music-glass-aurora::before,
-.music-glass-aurora::after { animation: none !important; }
-html.ytmls-extra-motion-disabled .music-glass-aurora::before,
-html.ytmls-extra-motion-disabled .music-glass-aurora::after { animation: none; }
-@media (prefers-reduced-motion: reduce) {
-  .music-glass-aurora::before, .music-glass-aurora::after { animation: none; }
-}
+.music-glass-aurora::after { content: ""; position: absolute; inset: -25%; }

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {featureSource, matchCode} from './sources.mjs';
 const PROVIDER_HELPERS = "function trackKeyWanted(k){return Boolean(k)&&(k===STATE.lastTrackKey||Boolean(STATE.prefetchKeys&&STATE.prefetchKeys.has(k)));}function providerStatus(k,t){if(k===STATE.lastTrackKey&&typeof setStatus==='function')setStatus(t);}\n";
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
@@ -66,10 +67,10 @@ test('full screen: closing stops the idle timer and the scroll frame', () => {
   assert.match(now, /clearTimeout\(box\.idleTimer\);\n[\s\S]{0,240}if \(box\.inert\) return;/);
   assert.match(now, /box\.idleTimer = setTimeout\(\(\) => \{\n   if \(box\.inert \|\| !box\.isConnected\) return;/);
   assert.doesNotMatch(now, /practiceFullscreen !== box \|\| seeking/);
-  const practice = read('src/content/practice.js');
-  assert.match(practice, /clearTimeout\(box\.idleTimer\|\|0\); box\.idleTimer=0; box\.nowCenterObserver\?\.disconnect\(\); box\.nowCenterObserver=null; clearTimeout\(box\.hintTimer\|\|0\); delete box\.dataset\.hint; cancelAnimationFrame\(box\.scrollFrame\|\|0\); box\.scrollFrame=0;/);
+  const practice = featureSource('practice');
+  matchCode(practice, /clearTimeout\(box\.idleTimer\|\|0\); box\.idleTimer=0; box\.nowCenterObserver\?\.disconnect\(\); box\.nowCenterObserver=null; clearTimeout\(box\.hintTimer\|\|0\); delete box\.dataset\.hint; cancelAnimationFrame\(box\.scrollFrame\|\|0\); box\.scrollFrame=0;/);
   // The romaji cache already has a limit like the other caches.
-  assert.match(practice, /practiceRomajiCache\.size>300\)practiceRomajiCache\.delete/);
+  matchCode(practice, /practiceRomajiCache\.size>300\)practiceRomajiCache\.delete/);
 });
 
 test('outro card: a countdown bar fills up to the end of the song with one transform animation', () => {
@@ -83,18 +84,18 @@ test('outro card: a countdown bar fills up to the end of the song with one trans
 });
 
 test('fullscreen: a new song\'s lyrics replace the old ones, which drift up and fade', () => {
-  const practice = read('src/content/practice.js');
-  assert.match(practice, /\{transform:'translateY\(-12px\)',opacity:0\}\],\{duration:PRACTICE_LEAVE_MS/);
-  assert.match(practice, /const songChanged=box\.renderedLines\?\.length>0&&STATE\.lines!==box\.renderedLines&&\(!STATE\.lines\.length\|\|STATE\.displayedVideoId!==box\.renderedVideoId\);/);
-  assert.match(practice, /if\(left\)box\.staggeredFor=null;/);
+  const practice = featureSource('practice');
+  matchCode(practice, /\{transform:'translateY\(-12px\)',opacity:0\}\],\{duration:PRACTICE_LEAVE_MS/);
+  matchCode(practice, /const songChanged=box\.renderedLines\?\.length>0&&STATE\.lines!==box\.renderedLines&&\(!STATE\.lines\.length\|\|STATE\.displayedVideoId!==box\.renderedVideoId\);/);
+  matchCode(practice, /if\(left\)box\.staggeredFor=null;/);
   assert.match(read('extension/lyrics-motion.css'), /\.ytmls-full-list-leaving \{[^}]*position: absolute;[^}]*pointer-events: none;/);
 });
 
 test('fullscreen: a song without lyrics after an outro does not keep the outro dimming', () => {
-  const practice = read('src/content/practice.js');
-  assert.match(practice, /if\(STATE\.enabled&&!STATE\.lines\.length\)\{if\(box\.dataset\.outro!=='false'\)box\.dataset\.outro='false';if\(STATE\.lyricsOutro&&typeof placeOutroNextCards==='function'\)placeOutroNextCards\(\);return;\}/);
+  const practice = featureSource('practice');
+  matchCode(practice, /if\(STATE\.enabled&&!STATE\.lines\.length\)\{if\(box\.dataset\.outro!=='false'\)box\.dataset\.outro='false';if\(STATE\.lyricsOutro&&typeof placeOutroNextCards==='function'\)placeOutroNextCards\(\);return;\}/);
   // The leaving copy starts as faint as the list was.
-  assert.match(practice, /ghost\.animate\(\[\{transform:'translateY\(0\)',opacity\},/);
+  matchCode(practice, /ghost\.animate\(\[\{transform:'translateY\(0\)',opacity\},/);
 });
 
 test('outro card: hiding the overflow for the bar does not let the panel squash the card', () => {
@@ -123,9 +124,9 @@ test('fullscreen: no :has() on the view (any change inside made the browser rest
   assert.doesNotMatch(read('src/content/fullscreen-now.js'), /box\.matches\(':has\(/);
   assert.match(read('src/content/fullscreen-now.js'), /if \(box\.dataset\.playing !== String\(playing\)\) box\.dataset\.playing = String\(playing\);/);
   // The marks on the view are written only when they change; the return button is placed once.
-  const practice = read('src/content/practice.js');
-  assert.match(practice, /const mark=\(name,value\)=>\{if\(box\.dataset\[name\]!==value\)box\.dataset\[name\]=value;\};/);
-  assert.match(practice, /if\(box\.dataset\.browsing!=='true'\)\{box\.dataset\.browsing='true';placeReturn\(\);\}/);
+  const practice = featureSource('practice');
+  matchCode(practice, /const mark=\(name,value\)=>\{if\(box\.dataset\[name\]!==value\)box\.dataset\[name\]=value;\};/);
+  matchCode(practice, /if\(box\.dataset\.browsing!=='true'\)\{box\.dataset\.browsing='true';placeReturn\(\);\}/);
   // The panel's list scrolling by itself behind the view is not taken for someone scrolling.
   assert.match(read('src/content/tracking.js'), /if \(document\.documentElement\.classList\.contains\("ytmls-fullscreen-still"\)\) return;\n      if \(performance\.now\(\) > autoScrollUntil\) pauseAutoScrollFromUser\(\);/);
 });
@@ -142,7 +143,7 @@ test('buttons: a press near the edge still clicks though the button shrinks (poi
 
 test('この曲の表示を共通設定に戻す: always there (the menu keeps its size), not pressable once every switch is back to the common settings', () => {
   const c = vm.createContext({});
-  const src = read('src/content/practice.js');
+  const src = featureSource('practice');
   const start = src.indexOf('function practiceSettingDiffers'), end = src.indexOf('function savePracticeMenuSetting');
   vm.runInContext('var practiceGlobal = {fontSize: 32, readingJapanese: true, readingEnglish: true, showTranslation: false, fontSizePerSong: false};' + src.slice(start, end), c);
   assert.equal(c.practiceSettingDiffers('showRomaji', false), false);
@@ -155,14 +156,14 @@ test('この曲の表示を共通設定に戻す: always there (the menu keeps i
   assert.equal(c.practiceSettingDiffers('fontSize', 40), true);
   c.practiceGlobal.readingJapanese = false;
   assert.equal(c.practiceSettingDiffers('readingJapanese', false), false, 'off for every song in the settings');
-  assert.match(src, /if\(!practiceSettingDiffers\(key,value\)\)delete settings\[key\];/);
-  assert.match(src, /const nothing=!Object\.entries\(mine\)\.some\(\(\[key,value\]\)=>practiceSettingDiffers\(key,value\)\);if\(reset\.hidden\)reset\.hidden=false;const off=!ready\|\|nothing;/);
-  assert.match(src, /reset\.dataset\.noHint='true';/);
+  matchCode(src, /if\(!practiceSettingDiffers\(key,value\)\)delete settings\[key\];/);
+  matchCode(src, /const nothing=!Object\.entries\(mine\)\.some\(\(\[key,value\]\)=>practiceSettingDiffers\(key,value\)\);if\(reset\.hidden\)reset\.hidden=false;const off=!ready\|\|nothing;/);
+  matchCode(src, /reset\.dataset\.noHint='true';/);
 });
 
 test('fullscreen: 閉じる and A−/A+ show faintly just after opening, then fade', () => {
-  const practice = read('src/content/practice.js'), css = read('extension/style.css');
-  assert.match(practice, /box\.hintTimer=setTimeout\(\(\)=>\{if\(practiceFullscreen!==box\|\|box\.inert\)return;box\.dataset\.hint='true';\n  box\.hintTimer=setTimeout\(\(\)=>\{delete box\.dataset\.hint;\},2400\);\},600\);/);
+  const practice = featureSource('practice'), css = read('extension/style.css');
+  matchCode(practice, /box\.hintTimer=setTimeout\(\(\)=>\{if\(practiceFullscreen!==box\|\|box\.inert\)return;box\.dataset\.hint='true';\n  box\.hintTimer=setTimeout\(\(\)=>\{delete box\.dataset\.hint;\},2400\);\},600\);/);
   assert.match(css, /#ytmls-fullscreen\[data-hint="true"\] :is\(\.ytmls-full-corner, \.ytmls-full-size\) \{ opacity:\.5;/);
 });
 
@@ -178,9 +179,9 @@ test('fullscreen idle: the controls fade, a hairline shows the progress (setting
 });
 
 test('lyric lines: resting the mouse on one shows the time it jumps to', () => {
-  const practice = read('src/content/practice.js'), css = read('extension/style.css');
-  assert.match(practice, /time=playbackTimeForLyricsTime\(time,duration\)/);
-  assert.match(practice, /function lyricLineTimeLabel\(seconds\)/);
+  const practice = featureSource('practice'), css = read('extension/style.css');
+  matchCode(practice, /time=playbackTimeForLyricsTime\(time,duration\)/);
+  matchCode(practice, /function lyricLineTimeLabel\(seconds\)/);
   assert.match(css, /\[data-time\]:hover::after \{\n    content: attr\(data-time\);/);
 });
 
@@ -193,7 +194,7 @@ test('lyrics timed by the line: the line being sung fills from left to right, wi
   assert.match(readings, /node\.classList\?\.contains\('ytmls-line-text'\)/);
   assert.match(readings, /putReadingParts\(row\.querySelector\?\.\(':scope > \.ytmls-line-text'\) \|\| row, text, 0, ranges\)/);
   assert.match(css, /box-decoration-break: slice;/);
-  assert.match(read('src/content/practice.js'), /fillCopy\.style\.cssText=fill\.style\.cssText/);
+  matchCode(featureSource('practice'), /fillCopy\.style\.cssText=fill\.style\.cssText/);
 });
 
 test('timing: 歌い出しで押して合わせる moves the correction in effect by the gap to the nearest line start', () => {
@@ -217,7 +218,7 @@ test('timing: 歌い出しで押して合わせる offers 元に戻す (back to 
 });
 
 test('歌詞から言葉を探す: lines with the word, width/case/kana-insensitive, pressing one plays from it', () => {
-  const panel = read('src/content/lyrics-panel.js');
+  const panel = featureSource('lyrics-panel');
   assert.match(panel, /lyricsFindButtonEl\.textContent = "歌詞から言葉を探す…";/);
   assert.match(panel, /lyricsGroup\.append\(lyricsFindButtonEl, manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl\);/);
   const start = panel.indexOf('function lyricsFindKey'), end = panel.indexOf('function renderLyricsFindResults');
@@ -229,10 +230,10 @@ test('歌詞から言葉を探す: lines with the word, width/case/kana-insensit
 });
 
 test('fullscreen without lyrics: the artwork and controls in the middle, a quiet note under them', () => {
-  const practice = read('src/content/practice.js');
-  assert.match(practice, /setPracticeNoLyrics\(box,String\(!STATE\.lines\.length&&!STATE\.isSearching\),list\);/);
+  const practice = featureSource('practice');
+  matchCode(practice, /setPracticeNoLyrics\(box,String\(!STATE\.lines\.length&&!STATE\.isSearching\),list\);/);
   // Moving between the two layouts glides (measured before and after, then let go).
-  assert.match(practice, /now\.animate\(\[\{transformOrigin:'0 0',transform:`translate\(\$\{dx\}px,\$\{dy\}px\) scale\(\$\{scale\}\)`\}/);
+  matchCode(practice, /now\.animate\(\[\{transformOrigin:'0 0',transform:`translate\(\$\{dx\}px,\$\{dy\}px\) scale\(\$\{scale\}\)`\}/);
   assert.match(read('extension/apple-shell.css'), /#ytmls-fullscreen\.ytmls-full-mac\[data-no-lyrics="true"\] \{\n  grid-template-columns:/);
 });
 
@@ -310,7 +311,7 @@ test('pinned lyrics: with the song\'s own lyrics too, the later choice is used; 
   const storage = read('src/content/lyrics-storage.js');
   assert.match(storage, /if \(entry\?\.result\?\._providerKey === "local"\) return null;/);
   assert.match(storage, /candidate\.result\._providerKey === "local"\) \{\n      return \{ ok: false/);
-  assert.match(read('src/content/lyrics-panel.js'), /if \(result\._providerKey === "local"\) row\.append\(button\);\n      else row\.append\(button, pinButton\);/);
+  assert.match(featureSource('lyrics-panel'), /if \(result\._providerKey === "local"\) row\.append\(button\);\n      else row\.append\(button, pinButton\);/);
   // getPinnedLyricsEntry run on its own: a pinned copy of own lyrics reads as none.
   const start = storage.indexOf('function getPinnedLyricsEntry'), end = storage.indexOf('async function savePinnedLyricsCandidate');
   const c = vm.createContext({STATE: {pinnedLyrics: {a: {result: {lines: [{text: 'x'}], _providerKey: 'local'}}, b: {result: {lines: [{text: 'y'}], _providerKey: 'lrclib'}}}}});
@@ -320,7 +321,7 @@ test('pinned lyrics: with the song\'s own lyrics too, the later choice is used; 
 });
 
 test('candidate pins: the list stays open and shows the change in place; unpinning goes to the best candidate found, without searching again', () => {
-  const panel = read('src/content/lyrics-panel.js');
+  const panel = featureSource('lyrics-panel');
   assert.match(panel, /function selectLyricsCandidate\(candidateId, keepOpen = false\)/);
   assert.match(panel, /if \(!keepOpen\) closeLyricsToolsPane\(\);/);
   assert.match(panel, /selectLyricsCandidate\(candidate\.id, true\); redraw = true;/);
@@ -331,7 +332,7 @@ test('candidate pins: the list stays open and shows the change in place; unpinni
 });
 
 test('candidate list: pressing another candidate keeps the list open (the ✓ moves there)', () => {
-  const panel = read('src/content/lyrics-panel.js');
+  const panel = featureSource('lyrics-panel');
   assert.match(panel, /button\.addEventListener\("click", \(\) => \{\n\s+if \(candidateSaveBusy\) return;\n\s+selectLyricsCandidate\(candidate\.id, true\);\n\s+refreshCandidatePane\(\);/);
   assert.doesNotMatch(panel, /selectLyricsCandidate\(candidate\.id\)\)/);
 });
@@ -355,7 +356,7 @@ test('sharper cover: the same picture at 1200px for YouTube Music\'s sized addre
   assert.doesNotMatch(file, /img\.src = /);
   assert.match(read('src/content/main.js'), /tickPart\("ensureSharpCover", ensureSharpCover\)/);
   // The fullscreen cover: the large one, back to the picture as it is if it does not load.
-  assert.match(read('src/content/practice.js'), /cover\.onerror=large\?\(\)=>\{cover\.onerror=null;if\(cover\.dataset\.base===base\)cover\.src=base;\}:null;cover\.src=large\|\|base;/);
+  matchCode(featureSource('practice'), /cover\.onerror=large\?\(\)=>\{cover\.onerror=null;if\(cover\.dataset\.base===base\)cover\.src=base;\}:null;cover\.src=large\|\|base;/);
 });
 
 test('cover crossfade (without the Mac-style screen): the same cover at another size is not crossfaded again', () => {
@@ -369,10 +370,10 @@ test('cover crossfade (without the Mac-style screen): the same cover at another 
 });
 
 test('the large cover opens the fullscreen lyrics (song mode, extension on), ahead of Music Glass\'s click guard', () => {
-  const practice = read('src/content/practice.js');
-  assert.match(practice, /window\.addEventListener\('click', event => \{\n if \(event\.button !== 0 \|\| !STATE\.enabled \|\| practiceFullscreen/);
-  assert.match(practice, /document\.querySelector\('ytmusic-player-page ytmusic-player:not\(\[video-mode\]\) #song-image'\)/);
-  assert.match(practice, /event\.preventDefault\(\);\n event\.stopPropagation\(\);\n openPracticeFullscreen\(\);/);
+  const practice = featureSource('practice');
+  matchCode(practice, /window\.addEventListener\('click', event => \{\n if \(event\.button !== 0 \|\| !STATE\.enabled \|\| practiceFullscreen/);
+  matchCode(practice, /document\.querySelector\('ytmusic-player-page ytmusic-player:not\(\[video-mode\]\) #song-image'\)/);
+  matchCode(practice, /event\.preventDefault\(\);\n event\.stopPropagation\(\);\n openPracticeFullscreen\(\);/);
   assert.match(read('extension/apple-shell.css'), /html\[data-ytmls-cover-lyrics="true"\] ytmusic-player-page ytmusic-player:not\(\[video-mode\]\) #song-image \* \{ cursor: zoom-in !important; \}/);
 });
 
@@ -392,27 +393,27 @@ test('next-song card: 歌詞あり / 歌詞なし as far as the look-ahead knows
 });
 
 test('fullscreen "…" menu: the panel\'s own menu moves into the view and back; panes and windows close the view first', () => {
-  const practice = read('src/content/practice.js');
-  assert.match(practice, /adoptPracticeMoreMenu\(box,corner,close\);/);
-  assert.match(practice, /box\.inert = true;\n returnPracticeMoreMenu\(box\);/);
-  assert.match(practice, /if \(!button\.closest\('#ytmls-lyrics-menu'\) && button\.id !== 'ytmls-open-settings' && button !== timing\) return;/);
-  assert.match(practice, /closePracticeFullscreen\(false\);/);
+  const practice = featureSource('practice');
+  matchCode(practice, /adoptPracticeMoreMenu\(box,corner,close\);/);
+  matchCode(practice, /box\.inert = true;\n returnPracticeMoreMenu\(box\);/);
+  matchCode(practice, /if \(!button\.closest\('#ytmls-lyrics-menu'\) && button\.id !== 'ytmls-open-settings' && button !== timing\) return;/);
+  matchCode(practice, /closePracticeFullscreen\(false\);/);
   // From 次のコンテンツ (the panel off the page): the lyrics tab first, then the button once the panel is in place.
-  assert.match(practice, /if \(!panelShown\(\) && typeof clickLyricsTab === 'function' && typeof findLyricsTabButton === 'function'\) clickLyricsTab\(findLyricsTabButton\(\)\);/);
-  assert.match(practice, /if \(button\.isConnected && panelShown\(\)\) button\.click\(\);/);
+  matchCode(practice, /if \(!panelShown\(\) && typeof clickLyricsTab === 'function' && typeof findLyricsTabButton === 'function'\) clickLyricsTab\(findLyricsTabButton\(\)\);/);
+  matchCode(practice, /if \(button\.isConnected && panelShown\(\)\) button\.click\(\);/);
   // Esc closes the open menu, not the view.
-  assert.match(practice, /if\(box\.moreMenu\?\.open\)\{if\(typeof closeMoreMenu==='function'\)closeMoreMenu\(box\.moreMenu\);/);
+  matchCode(practice, /if\(box\.moreMenu\?\.open\)\{if\(typeof closeMoreMenu==='function'\)closeMoreMenu\(box\.moreMenu\);/);
   const css = read('extension/style.css');
   assert.match(css, /#ytmls-fullscreen #ytmls-more :is\(\.ytmls-size-presets, \[data-icon="expand"\]\) \{ display: none !important; \}/);
 });
 
 test('fullscreen song change: title and artist come in from 96%, the cover grows from 96% with its crossfade, the old background fades away', () => {
-  const practice = read('src/content/practice.js');
-  assert.match(practice, /if\(titleChanged&&playerFeedbackEnabled\(\)\)for\(const el of \[heading,artist\]\)/);
-  assert.match(practice, /cover\.animate\(\[\{scale:'\.96'\},\{scale:'1'\}\]/);
-  assert.match(practice, /function fadePracticeBackdrop\(box,canvas\)\{/);
-  assert.match(practice, /document\.addEventListener\('ytmls-glass-artwork-painted',box\.glassPainted\);/);
-  assert.match(practice, /if\(box\.glassPainted\)document\.removeEventListener\('ytmls-glass-artwork-painted',box\.glassPainted\);/);
+  const practice = featureSource('practice');
+  matchCode(practice, /if\(titleChanged&&playerFeedbackEnabled\(\)\)for\(const el of \[heading,artist\]\)/);
+  matchCode(practice, /cover\.animate\(\[\{scale:'\.96'\},\{scale:'1'\}\]/);
+  matchCode(practice, /function fadePracticeBackdrop\(box,canvas\)\{/);
+  matchCode(practice, /document\.addEventListener\('ytmls-glass-artwork-painted',box\.glassPainted\);/);
+  matchCode(practice, /if\(box\.glassPainted\)document\.removeEventListener\('ytmls-glass-artwork-painted',box\.glassPainted\);/);
 });
 
 test('line press: a glass sheen across the line and a small bounce; pause: the lyrics settle over the sound\'s fade', () => {
@@ -429,17 +430,17 @@ test('diagnostics: a heavy hint names the likely cause and the setting that ligh
   assert.match(probe, /function perfProbeHint\(\) \{/);
   assert.match(probe, /if \(frames\.length < 5\) return '重さは問題ありません';/);
   assert.match(probe, /'動く背景が重い → 設定の「ぼかしたジャケットを背景に敷く」を「止まった」か「使わない」に'/);
-  assert.equal((read('src/content/lyrics-panel.js').match(/`Heavy hint: \$\{typeof perfProbeHint === "function" \? perfProbeHint\(\) : "-"\}`/g) || []).length, 2);
+  assert.equal((featureSource('lyrics-panel').match(/`Heavy hint: \$\{typeof perfProbeHint === "function" \? perfProbeHint\(\) : "-"\}`/g) || []).length, 2);
 });
 
 test('fullscreen opened before the lyrics tab was ever shown (from 次のコンテンツ): the panel is made off the page, so the lines light up and move', () => {
-  const practice = read('src/content/practice.js');
-  const open = practice.slice(practice.indexOf('function openPracticeFullscreen'), practice.indexOf("const box=document.createElement('div');box.id='ytmls-fullscreen';"));
-  assert.match(open, /if \(typeof listEl !== 'undefined' && !listEl && typeof createPanel === 'function'\) \{\n  createPanel\(\);\n  if \(listEl && typeof renderLines === 'function'\) renderLines\(\);/);
+  const practice = featureSource('practice');
+  const open = practice.slice(practice.indexOf('function openPracticeFullscreen'), practice.indexOf("box.id='ytmls-fullscreen'"));
+  matchCode(open, /if \(typeof listEl !== 'undefined' && !listEl && typeof createPanel === 'function'\) \{\n  createPanel\(\);\n  if \(listEl && typeof renderLines === 'function'\) renderLines\(\);/);
 });
 
 test('fullscreen "…" menu goes back to the panel also when the panel is off the page (it was lost)', () => {
-  const practice = read('src/content/practice.js');
+  const practice = featureSource('practice');
   const body = practice.slice(practice.indexOf('function returnPracticeMoreMenu'), practice.indexOf('function fitPracticeMoreMenu'));
   assert.doesNotMatch(body, /isConnected/);
   assert.match(body, /if \(parent\) parent\.insertBefore\(more, home\.next\?\.parentNode === parent \? home\.next : null\);/);

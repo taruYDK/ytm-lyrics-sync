@@ -1,7 +1,6 @@
   // ---------- 歌詞キャッシュ（同じ曲は保存済みを使い回す） ----------
-  // v1.8.0: 言語処理と標準歌詞フォールバックを作り直したため旧キャッシュを引き継がない。
-  // 壊れた永続キャッシュを新コードへ持ち込まないため、保存キーを更新して完全に分離する。
-  // v1.9.8: 同名別アーティストを採用していた旧キャッシュを引き継がない。
+  // 名前の末尾の V… は保存の形の番号。キャッシュは中身の作りを変えたら番号を上げ、前のものを引き継がない。
+  // ほかはユーザーのデータなので、番号は変えない（変えると保存した補正や歌詞が読めなくなる）。
   const LYRICS_CACHE_STORAGE_KEY = "ytmlsLyricsCacheV232";
   const LYRICS_CACHE_MAX_ENTRIES = 150;
   const MANUAL_SEARCH_STORAGE_KEY = "ytmlsManualSearchOverridesV190";
@@ -388,11 +387,11 @@
 
   function applyLyricsResult(result, info, trackKey, searchGeneration) {
     if (!result || !Array.isArray(result.lines) || !result.lines.length) return false;
-    // v1.8.1: 同期情報のない通常歌詞は表示しない。追跡できる歌詞だけを採用する。
+    // 同期情報のない通常歌詞は表示しない。追跡できる歌詞だけを採用する。
     if (String(result.syncLevel || "none") === "none" || !result.lines.some((line) => line && line.time != null)) return false;
     if (trackKey !== STATE.lastTrackKey || searchGeneration !== STATE.searchGeneration) return false;
 
-    // v1.7.2: 検索開始後にプレイヤーが別曲へ進んだ/一瞬戻った場合、
+    // 検索開始後にプレイヤーが別曲へ進んだ/一瞬戻った場合、
     // 世代番号だけでは同じ検索の古い結果を防げないケースがあるため、表示直前にも
     // 安定確認済みの実再生videoIdと一致することを必須にする。
     const resultVideoId = String((info && info.videoId) || "");
@@ -584,7 +583,6 @@
     const now = performance.now();
     const guardAgeMs = Math.max(0, now - STATE.trackStartGuardWallAt);
 
-    // v1.6.6 の追跡停止原因:
     // YouTube Music の #movie_player 内タイトルリンクは次曲開始後もしばらく前曲IDを
     // 返すことがある。ここでID不一致を即returnすると、ガード解除処理まで到達できず
     // 正常な timeupdate まで永久に捨て続けてしまう。
@@ -630,7 +628,7 @@
     const currentVideoId = getVideoId();
     const playerVideoId = getPlayerVideoIdFromDom();
 
-    // v1.6.8: Player API の videoId と表示中歌詞が一致しているなら、これを最優先する。
+    // Player API の videoId と表示中歌詞が一致しているなら、これを最優先する。
     // 自動次曲時に古い <video> や title-link がDOMへ残っていても、その時刻を追跡へ使わない。
     if (playerSnap && playerSnap.videoId && STATE.displayedVideoId) {
       if (playerSnap.videoId !== STATE.displayedVideoId) {
@@ -658,7 +656,7 @@
 
     // 再生バーを末尾へ移動して ended -> 自動次曲になった場合は、
     // 旧曲の終端時刻が同じvideo要素に一瞬残ることがある。
-    // v1.6.4では「IDが変わったこと」だけに依存しない。YouTube Musicは
+    // 「IDが変わったこと」だけには頼らない。YouTube Musicは
     // ended発火より先に次曲IDだけ更新する場合があるため、IDを取り違えても
     // currentTimeの先頭復帰・タイトル・src/durationの変化から自己復旧する。
     if (STATE.endedTransitionPending) {
@@ -703,7 +701,6 @@
         Number.isFinite(duration) && duration > 0 && oldDuration > 0 && Math.abs(duration - oldDuration) > 0.75
       );
 
-      // v1.6.4 の本当の抜け:
       // YouTube Music の自動次曲では「次曲のID/src/duration」が先に更新され、
       // currentTimeだけ前曲の終端値を数百ms保持することがある。
       // その状態を srcChanged/durationChanged だけで許可すると、新曲歌詞に
@@ -799,8 +796,7 @@
     const lyricsMatchesUrl = Boolean(STATE.displayedVideoId && currentVideoId && STATE.displayedVideoId === currentVideoId);
     const lyricsMatchesPlayer = Boolean(STATE.displayedVideoId && playerVideoId && STATE.displayedVideoId === playerVideoId);
 
-    // v1.6.6では player 内タイトルリンクのIDを常に正しいものとして扱っていたため、
-    // URLと表示中歌詞がすでに次曲で一致していても、リンクだけ前曲のままだと毎フレーム停止した。
+    // player 内タイトルリンクのIDは、しばらく前曲のまま残ることがある（正しいものとして扱うと追跡が止まる）。
     // URL + 表示中歌詞が一致している場合は playerVideoId を「遅れている補助情報」として無視する。
     if (playerVsUrlMismatch) {
       if (!lyricsMatchesUrl) {

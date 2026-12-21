@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {featureSource, matchCode} from './sources.mjs';
 
 const read = name => fs.readFileSync(new URL(`../extension/${name}`, import.meta.url), 'utf8');
 
@@ -159,9 +160,9 @@ test('the favourite star follows YouTube Music\'s like state', () => {
 test('fullscreen lyrics use the Mac Now Playing layout (artwork, position, buttons and volume on the left)', () => {
   const order = JSON.parse(fs.readFileSync(new URL('../src/content-order.json', import.meta.url), 'utf8'));
   assert.ok(order.indexOf('fullscreen-now.js') > order.indexOf('practice.js'));
-  const practice = fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8');
-  assert.match(practice, /if\(typeof buildFullscreenNowPlaying==='function'\)buildFullscreenNowPlaying\(box\);/);
-  assert.match(practice, /cancelAnimationFrame\(box\.nowFrame\|\|0\)/);
+  const practice = featureSource('practice');
+  matchCode(practice, /if\(typeof buildFullscreenNowPlaying==='function'\)buildFullscreenNowPlaying\(box\);/);
+  matchCode(practice, /cancelAnimationFrame\(box\.nowFrame\|\|0\)/);
   const now = fs.readFileSync(new URL('../src/content/fullscreen-now.js', import.meta.url), 'utf8');
   for (const part of ['ytmls-full-now', 'ytmls-full-progress', 'ytmls-full-transport', "createVolumeControl?.('ytmls-full-volume')", 'requestPlayerSeek(id']) assert.ok(now.includes(part), part);
   const css = read('apple-shell.css');
@@ -195,7 +196,7 @@ test('toolbar playback buttons: nothing of YouTube Music\'s hidden chrome can ta
   const shell = read('apple-shell.js');
   assert.match(shell, /bridge\.send\(\{type: 'toggle-playback', payload: \{videoId: lastSnapshot\.videoId\}\}\)/);
   assert.match(shell, /new CustomEvent\('tap'/, 'falls back to the button\'s tap event when the click did nothing');
-  assert.match(fs.readFileSync(new URL('../src/content/lyrics-panel.js', import.meta.url), 'utf8'), /`Mac toolbar: \$\{macToolbarDiagnostics\(\)\}`/);
+  assert.match(featureSource('lyrics-panel'), /`Mac toolbar: \$\{macToolbarDiagnostics\(\)\}`/);
 });
 
 test('shuffle and repeat show what they did: repeat mode on the button, a pulse and the button colour for shuffle', () => {
@@ -229,7 +230,7 @@ test('home shelves and song menus get Apple-style looks only in the Mac-style sc
       else assert.doesNotMatch(rule, /(^|[;{\s])(width|height|display|position|margin)\s*:/, `${part} keeps YouTube Music's sizes`);
     }
   }
-  assert.match(fs.readFileSync(new URL('../src/content/lyrics-panel.js', import.meta.url), 'utf8'), /`Mac pages: \$\{macPagesDiagnostics\(\)\}`/);
+  assert.match(featureSource('lyrics-panel'), /`Mac pages: \$\{macPagesDiagnostics\(\)\}`/);
 });
 
 test('song artwork: the play button shows only under the pointer (or while that song plays)', () => {
@@ -276,7 +277,7 @@ test('album, playlist, artist and search pages get Apple-style looks only in the
   assert.match(shellJs, /image\.decode\(\)/);
   // Not while the glass bead on the tabs is held.
   assert.match(autoOpen, /querySelector\('\.ytmls-tabs-segment\[data-dragging\]'\)\) \{\s*STATE\.lastUserInteractionAt = now;\s*return;/);
-  assert.match(fs.readFileSync(new URL('../src/content/lyrics-panel.js', import.meta.url), 'utf8'), /`headers=\$\{/);
+  assert.match(featureSource('lyrics-panel'), /`headers=\$\{/);
 });
 
 test('Now Playing page opens out of and closes back into the toolbar, without YouTube Music\'s drop-down', () => {
@@ -321,7 +322,7 @@ test('Now Playing page spans the window; the sidebar steps away and its button s
   assert.match(js, /document\.addEventListener\('pointermove', sidePeekPointer, \{passive: true\}\)/, 'the window\'s left edge shows it, by position');
   assert.doesNotMatch(js, /sidebar\.addEventListener\('pointerleave'/, 'no enter / leave flicker');
   assert.doesNotMatch(js, /if \(!open && root\.classList\.contains\('ytmls-am-side-peek'\)\) toggleSidePeek\(false\)/, 'pages without the Now Playing page open do not hide it on every refresh');
-  assert.match(css, /html\.ytmls-am\.ytmls-am-side-peek \.ytmls-am-sidebar \{ display: flex; width: 226px; \}/, 'always the wide sidebar when shown over the page');
+  assert.match(css, /html\.ytmls-am\.ytmls-am-side-peek \.ytmls-am-sidebar \{[^}]*display: flex; width: 226px; \}/, 'always the wide sidebar when shown over the page');
   assert.match(css, /html\.ytmls-am-compact:not\(\.ytmls-am-drawer-open\):not\(\.ytmls-am-side-peek\) \.ytmls-am-item-label/);
 });
 
@@ -397,7 +398,7 @@ test('cover play buttons blur their backdrop only while they show', () => {
   const base = css.match(/html\.ytmls-am ytmusic-item-thumbnail-overlay-renderer ytmusic-play-button-renderer \{([^}]*)\}/);
   assert.ok(base, 'base rule present');
   assert.doesNotMatch(base[1], /backdrop-filter/, 'no blur on the hidden buttons');
-  assert.match(css, /:is\(:hover, :focus-within\) ytmusic-item-thumbnail-overlay-renderer ytmusic-play-button-renderer,\s*html\.ytmls-am ytmusic-item-thumbnail-overlay-renderer ytmusic-play-button-renderer:is\(\[play-button-state="playing"\][^{]*\{\s*-webkit-backdrop-filter: blur\(16px\)/);
+  assert.match(css, /:is\(:hover, :focus-within\) ytmusic-item-thumbnail-overlay-renderer ytmusic-play-button-renderer,\s*html\.ytmls-am ytmusic-item-thumbnail-overlay-renderer ytmusic-play-button-renderer:is\(\[play-button-state="playing"\][^{]*\{\s*backdrop-filter: blur\(16px\)/);
 });
 
 test('Now Playing cover: never larger than the room from its top to the bottom of the page', () => {
@@ -459,7 +460,7 @@ test('settings: ジャケット背景 shows and saves the two settings behind it
 });
 
 test('song change: the old background stays until the new one has faded in, and the cover crossfades', () => {
-  const js = read('apple-shell.js'), css = read('apple-shell.css'), practice = fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8');
+  const js = read('apple-shell.js'), css = read('apple-shell.css'), practice = featureSource('practice');
   // The old layers are no longer faded the moment the song changes, only after the new one is in.
   assert.doesNotMatch(js, /image\.src = art;\s*for \(const old of layers\)/);
   assert.match(js, /requestAnimationFrame\(\(\) => \{ layer\.classList\.add\('is-ready'\); if \(host\.id === 'ytmls-fullscreen' && layer\.isConnected\) host\.dataset\.ambientReady = 'true'; \}\);[\s\S]{0,400}setTimeout\(\(\) => \{\s*for \(const old of host\.querySelectorAll/);
@@ -467,7 +468,7 @@ test('song change: the old background stays until the new one has faded in, and 
   assert.match(js, /globalThis\.ytmlsCrossfadeImage = crossfadeImage;/);
   assert.match(js, /attributeFilter: \['src'\], attributeOldValue: true/);
   assert.match(css, /html\.music-glass ytmusic-player #song-image img\.ytmls-cover-ghost\.is-leaving \{ opacity: 0 !important; \}/);
-  assert.match(practice, /globalThis\.ytmlsCrossfadeImage\?\.\(cover,old\)/);
+  matchCode(practice, /globalThis\.ytmlsCrossfadeImage\?\.\(cover,old\)/);
 });
 
 test('fullscreen progress bar: the time and the lyric at the pointer, beside it', () => {
@@ -523,11 +524,12 @@ test('scrolling does not walk the page or fade row after row', () => {
 test('fullscreen lyrics and the haze do not redraw the window every frame', () => {
   const glass = read('music-glass.css'), style = read('style.css'), shell = read('apple-shell.css');
   assert.doesNotMatch(style, /\.ytmls-full-backdrop \{[^}]*filter:blur/, 'no CSS blur on the screen-sized backdrop');
-  assert.match(glass, /\n\.music-glass-aurora::before,\n\.music-glass-aurora::after \{ animation: none !important; \}/);
+  assert.match(glass, /\n\.music-glass-aurora::before,\n\.music-glass-aurora::after \{ content: ""; position: absolute; inset: -25%; \}/);
+  assert.doesNotMatch(glass, /mg-aurora-[ab]\b/, 'the haze holds still: no animation at all');
   assert.doesNotMatch(glass, /ytmls-backdrop-drift/, 'the fullscreen backdrop does not drift');
   assert.match(shell, /ytmls-am-prewarm ytmusic-app-layout\[player-page-open\][^{]*\{\n  opacity: 0 !important;/, 'the warm-up is not seen through the Now Playing page');
   assert.match(shell, /#ytmls-fullscreen\[data-ambient-ready="true"\] > :is\(\.ytmls-full-backdrop, \.ytmls-full-aurora\) \{ display: none !important; \}/);
-  assert.match(fs.readFileSync(new URL('../src/content/practice.js', import.meta.url), 'utf8'), /classList\.add\('ytmls-fullscreen-open'\)/);
+  matchCode(featureSource('practice'), /classList\.add\('ytmls-fullscreen-open'\)/);
 });
 
 test('the remaining hitch: warm-up only at quiet moments', () => {

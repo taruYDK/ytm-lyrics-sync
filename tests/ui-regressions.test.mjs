@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {featureSource, matchCode} from './sources.mjs';
 const read=name=>fs.readFileSync(new URL('../'+(name.startsWith('src/')?'':'extension/')+name,import.meta.url),'utf8');
 test('CSS: variable substitution must not corrupt property names',()=>{
  for(const name of ['style.css','theme.css','settings-theme.css'])assert.doesNotMatch(read(name),/var\(--[^)]+\)-/);
@@ -66,7 +67,7 @@ test('timing popover anchors to the visible menu summary when the compact button
 });
 
 test('a11y: only the status line is a live region, not the whole lyrics panel',()=>{
- const source=read('src/content/lyrics-panel.js');
+ const source=featureSource('lyrics-panel');
  assert.doesNotMatch(source,/panelEl\.setAttribute\("aria-live"/);
  assert.match(source,/statusEl\.setAttribute\("aria-live", "polite"\)/);
 });
@@ -97,11 +98,11 @@ test('CSS: the current word glow outranks the per-word filter reset',()=>{
 });
 
 test('word glow applies only while its setting is on (panel and fullscreen)',()=>{
- const style=read('style.css'),panel=read('src/content/lyrics-panel.js'),practice=read('src/content/practice.js');
+ const style=read('style.css'),panel=featureSource('lyrics-panel'),practice=featureSource('practice');
  assert.match(style,/#ytmls-panel\[data-tracking-mode="auto"\]\[data-word-glow="on"\][^{]*ytmls-word-current/);
  assert.match(style,/#ytmls-fullscreen\[data-tracking-mode="auto"\]\[data-word-glow="on"\][^{]*ytmls-word-current/);
  assert.match(panel,/setData\(panelEl, "wordGlow", STATE\.wordGlow === false \? "off" : "on"\)/);
- assert.match(practice,/mark\('wordGlow',STATE\.wordGlow===false\?'off':'on'\)/);
+ matchCode(practice,/mark\('wordGlow',STATE\.wordGlow===false\?'off':'on'\)/);
 });
 
 const extractFunction=(text,name)=>{const start=text.indexOf(`function ${name}(`);let depth=0,i=text.indexOf('{',start);for(;i<text.length;i++){if(text[i]==='{')depth++;else if(text[i]==='}'&&--depth===0)break;}return text.slice(start,i+1);};
@@ -109,7 +110,7 @@ const extractFunction=(text,name)=>{const start=text.indexOf(`function ${name}(`
 test('candidate collection never leaves provider progress in the panel header',()=>{
  const statusEl={textContent:'LRCLIB'};
  const c=vm.createContext({STATE:{hasLyricsResult:true,isSearching:false,isCollectingCandidates:true,statusText:'LRCLIB'},statusEl,updatePlayerBarHealth(){},updateDiagnosticsSummary(){}});
- vm.runInContext(extractFunction(read('src/content/lyrics-panel.js'),'setStatus'),c);
+ vm.runInContext(extractFunction(featureSource('lyrics-panel'),'setStatus'),c);
  c.setStatus('Better Lyricsで音節同期を探し中… 1/6');
  assert.equal(statusEl.textContent,'LRCLIB');
  c.STATE.isCollectingCandidates=false;c.setStatus('Better Lyricsで音節同期を探し中… 1/6');
@@ -123,7 +124,7 @@ test('refreshing the candidate list keeps focus on the same candidate and waits 
  const c=vm.createContext({lyricsToolsPaneEl:pane,lyricsToolsPaneMode:'candidates',candidateSaveBusy:false,candidatePointerDown:false,candidateRefreshPending:false,
   document:{activeElement:null},updateLyricsToolsUi(){},
   renderCandidatePane(){renders++;rows=['a','b'].map(id=>make(id,'ytmls-candidate-pin'));pane.scrollTop=0;c.lyricsToolsPaneMode='candidates';}});
- vm.runInContext(extractFunction(read('src/content/lyrics-panel.js'),'refreshCandidatePane'),c);
+ vm.runInContext(extractFunction(featureSource('lyrics-panel'),'refreshCandidatePane'),c);
  c.renderCandidatePane();pane.scrollTop=40;const old=rows[1];c.document.activeElement=old;
  c.refreshCandidatePane();
  assert.notEqual(c.document.activeElement,old);
@@ -132,7 +133,7 @@ test('refreshing the candidate list keeps focus on the same candidate and waits 
  assert.equal(pane.scrollTop,40);
  vm.runInContext('candidatePointerDown=true',c);const before=renders;c.refreshCandidatePane();
  assert.equal(renders,before,'no rebuild under a press');assert.equal(vm.runInContext('candidateRefreshPending',c),true);
- const panel=read('src/content/lyrics-panel.js');
+ const panel=featureSource('lyrics-panel');
  assert.match(panel,/addEventListener\("pointerdown", \(\) => \{ candidatePointerDown = true; \}\)/);
  assert.match(panel,/if \(candidateRefreshPending\) setTimeout\(refreshCandidatePane, 0\);/);
 });
