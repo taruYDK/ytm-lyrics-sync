@@ -40,7 +40,14 @@ test('outro: the next song colour seeps in from two corners and fades with the c
   assert.match(js, /image\.crossOrigin = 'anonymous';/);
   assert.match(js, /function hideOutroNextCards\(\) \{\s*hideOutroTint\(\);/);
   const css = read('extension/lyrics-motion.css');
-  assert.match(css, /\.ytmls-next-tint \{[\s\S]*?position: fixed; inset: 0; z-index: -1;/);
+  assert.match(css, /\.ytmls-next-tint \{[\s\S]*?position: absolute; inset: 0; z-index: -1;[\s\S]*?mask-composite: intersect;/);
+  // A colour that adds colour: a near-white or grey cover gives no tint (it washed the background out).
+  const start = js.indexOf('function outroTintTone'), end = js.indexOf('function hideOutroTint');
+  const tone = new Function(js.slice(start, end) + '; return outroTintTone;')();
+  assert.equal(tone(250, 250, 250), '');
+  assert.equal(tone(20, 20, 25), '');
+  assert.equal(tone(240, 200, 215), '206 75 124');
+  assert.equal(tone(232, 35, 28), '232 35 28');
   assert.match(css, /\.ytmls-next-tint\.is-on \{ opacity: 1; transition: opacity 7s ease 1s; \}/);
 });
 

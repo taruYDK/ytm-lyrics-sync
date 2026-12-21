@@ -127,12 +127,18 @@ html.ytmls-extra-motion-disabled .ytmls-outro-next { transform: none; transition
 /* 7. The outro: the next song's cover colour seeps into the background from two corners while its card
    shows (outro-next.js showOutroTint), slowly, and fades away when the card goes. */
 .ytmls-next-tint {
-  /* Fixed to the window (not the box it is in), so its strongest corner is never cut off with a hard
-     edge where the Now Playing page ends above the player bar. */
-  position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 1.2s ease;
+  /* In the box it is in (the Now Playing page or the fullscreen view), with every edge fading out: on
+     YouTube Music the page ends above the player bar, and the colour stopped there in a hard line
+     (fixed to the window did not help: the page is its own frame). The colour sits a little in from
+     the corners for the same reason. */
+  position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 1.2s ease;
   background:
-    radial-gradient(75% 65% at 0% 100%, rgb(var(--ytmls-next-tint) / .5), transparent 70%),
-    radial-gradient(60% 55% at 100% 0%, rgb(var(--ytmls-next-tint) / .34), transparent 70%);
+    radial-gradient(70% 60% at 10% 82%, rgb(var(--ytmls-next-tint) / .42), transparent 70%),
+    radial-gradient(55% 50% at 90% 16%, rgb(var(--ytmls-next-tint) / .3), transparent 70%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 80%, transparent), linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 80%, transparent), linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  mask-composite: intersect;
 }
 .ytmls-next-tint.is-on { opacity: 1; transition: opacity 7s ease 1s; }
 html.ytmls-extra-motion-disabled .ytmls-next-tint { display: none; }

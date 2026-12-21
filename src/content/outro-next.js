@@ -226,11 +226,29 @@ function showOutroTint(song) {
     r += data[i] * weight; g += data[i + 1] * weight; b += data[i + 2] * weight; w += weight;
    }
    if (!w) return;
-   outroTintColor = [r, g, b].map(value => Math.round(value / w)).join(' ');
+   outroTintColor = outroTintTone(r / w, g / w, b / w);
+   if (!outroTintColor) return;
    for (const host of outroTintHosts()) placeOutroTint(host, outroTintColor);
   } catch (_) { /* a picture without CORS cannot be read: no tint */ }
  };
  image.src = song.art;
+}
+// A colour that adds colour without washing the background out: a mostly white cover gave a near
+// white that turned the background milky. Its hue kept, saturation at least 45%, lightness 35-55%;
+// '' for a cover with hardly any colour.
+function outroTintTone(r, g, b) {
+ r /= 255; g /= 255; b /= 255;
+ const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+ let h = 0;
+ if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+ h = (h * 60 + 360) % 360;
+ const l0 = (max + min) / 2, s0 = d ? d / (1 - Math.abs(2 * l0 - 1)) : 0;
+ // Hardly any colour (a white, grey or black cover): no tint at all, rather than grey haze.
+ if (s0 < .15) return '';
+ const s = Math.max(.45, Math.min(1, s0)), l = Math.min(.55, Math.max(.35, l0));
+ const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+ const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+ return [r1, g1, b1].map(value => Math.round((value + m) * 255)).join(' ');
 }
 function hideOutroTint() {
  outroTintKey = ''; outroTintColor = '';
