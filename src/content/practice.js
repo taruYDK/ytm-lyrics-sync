@@ -537,7 +537,9 @@ function syncPracticeFullscreenTracking() {
  // out to leave, take theirs from it (the blur and dimming are set on the view).
  // The outro dimming is the one exception: it is set on the list, which now holds the note for the
  // next song (この曲の歌詞はありません showed faint when the last song ended in its outro).
- if(STATE.enabled&&!STATE.lines.length){if(box.dataset.outro!=='false')box.dataset.outro='false';return;}
+ // The next-song card still comes in (outro-next.js, the last 20 s of a song without lyrics): opened
+ // during it, the view got none.
+ if(STATE.enabled&&!STATE.lines.length){if(box.dataset.outro!=='false')box.dataset.outro='false';if(STATE.lyricsOutro&&typeof placeOutroNextCards==='function')placeOutroNextCards();return;}
  if(STATE.enabled&&box.renderedLines===STATE.lines&&box.renderedVideoId&&practiceVideoId()!==box.renderedVideoId)return;
  const tracking=practiceCurrent(STATE.displayedVideoId);
  // Written only when they change (an attribute written at every frame, even unchanged, is work for

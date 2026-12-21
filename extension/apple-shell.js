@@ -1936,6 +1936,8 @@
     clearTimeout(pageFitTimer);
     if (open !== root.classList.contains('ytmls-am-page-open')) markPageMoving();
     root.classList.toggle('ytmls-am-page-open', open);
+    // The lyric line in the toolbar follows at once (its update stops while paused).
+    try { updateProgress(); } catch (_) {}
     // The page behind is switched off (apple-shell.css, .ytmls-am-behind-off) once the opening slide is
     // over, and back on the moment the page starts to close.
     if (!open) { clearTimeout(behindOffTimer); behindOffTimer = 0; root.classList.remove('ytmls-am-behind-off'); }

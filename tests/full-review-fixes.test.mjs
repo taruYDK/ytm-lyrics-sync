@@ -92,7 +92,7 @@ test('fullscreen: a new song\'s lyrics replace the old ones, which drift up and 
 
 test('fullscreen: a song without lyrics after an outro does not keep the outro dimming', () => {
   const practice = read('src/content/practice.js');
-  assert.match(practice, /if\(STATE\.enabled&&!STATE\.lines\.length\)\{if\(box\.dataset\.outro!=='false'\)box\.dataset\.outro='false';return;\}/);
+  assert.match(practice, /if\(STATE\.enabled&&!STATE\.lines\.length\)\{if\(box\.dataset\.outro!=='false'\)box\.dataset\.outro='false';if\(STATE\.lyricsOutro&&typeof placeOutroNextCards==='function'\)placeOutroNextCards\(\);return;\}/);
   // The leaving copy starts as faint as the list was.
   assert.match(practice, /ghost\.animate\(\[\{transform:'translateY\(0\)',opacity\},/);
 });

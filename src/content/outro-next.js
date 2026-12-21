@@ -73,14 +73,21 @@ async function showOutroNext(on) {
 // its card never came. For it, the last 20 seconds count as the outro (songs over 40 s). Only the
 // card: the panel's dimming of the lyrics (data-outro) stays off, it would dim この曲の歌詞はありません.
 const NO_LYRICS_OUTRO_SECONDS = 20;
+let noLyricsOutroTriedAt = 0;
 function checkNoLyricsOutro() {
  if (STATE.lines?.length) return; // the lyrics' own outro (tracking.js) decides
  const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
  const duration = Number(typeof getAuthoritativeDuration === 'function' ? getAuthoritativeDuration(media) : NaN);
  const time = Number(typeof getAuthoritativePlaybackTime === 'function' ? getAuthoritativePlaybackTime(media) : NaN);
  const outro = Number.isFinite(duration) && duration > 40 && Number.isFinite(time) && time >= duration - NO_LYRICS_OUTRO_SECONDS && time < duration;
- if (STATE.lyricsOutro === outro) return;
+ if (STATE.lyricsOutro === outro) {
+  // Still in the outro and no card yet: the first try gave up (the song's details changed while its
+  // lyrics were still being looked for, or the queue did not answer). Try again every 2 s.
+  if (outro && !outroNextSong && performance.now() - noLyricsOutroTriedAt > 2000) { noLyricsOutroTriedAt = performance.now(); void showOutroNext(true); }
+  return;
+ }
  STATE.lyricsOutro = outro;
+ noLyricsOutroTriedAt = performance.now();
  void showOutroNext(outro);
 }
 
@@ -137,17 +144,19 @@ function checkOutroCoverFlight() {
  if (outroCoverFlight && performance.now() - outroCoverFlight.at > 3000) outroCoverFlight = null;
  if (outroCoverFlight && typeof getAuthoritativeVideoId === 'function' && String(getAuthoritativeVideoId() || '') === outroCoverFlight.videoId) startOutroCoverFlight(outroCoverFlight.videoId);
 }
-let outroFlownVideoId = '';
+let outroFlownVideoId = '', outroFlownAt = 0;
 function startOutroCoverFlight(videoId) {
- // Once per song: the card's place noted as it goes (after the flight began) must not start a second one.
- if (!videoId || outroFlightRunning?.videoId === videoId || outroFlownVideoId === videoId) return;
+ // Once per song change: the card's place noted as it goes (after the flight began) must not start a
+ // second one. Only for a few seconds: the same song coming round again later (a playlist on repeat)
+ // flies again.
+ if (!videoId || outroFlightRunning?.videoId === videoId || (outroFlownVideoId === videoId && performance.now() - outroFlownAt < 8000)) return;
  // The card still showing (the usual case): from where it is now. Else the place noted as it went.
  const box = typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected && !practiceFullscreen.inert ? practiceFullscreen : null;
  const card = (box || (typeof panelEl !== 'undefined' ? panelEl : null))?.querySelector?.(`:scope > .ytmls-outro-next[data-song="${CSS.escape(videoId)}"]`);
  const from = outroCardPlace(card) || (outroCoverFlight?.videoId === videoId && performance.now() - outroCoverFlight.at < 3000 ? outroCoverFlight : null);
  outroCoverFlight = null;
  if (!from) return;
- outroFlownVideoId = videoId;
+ outroFlownVideoId = videoId; outroFlownAt = performance.now();
  // Off with the setting 曲が変わるときジャケットを飛ばす (sync outroCoverFlight): the usual change.
  if (STATE.outroCoverFlight === false) return;
  if (typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled()) return;
@@ -333,7 +342,8 @@ function outroTintHosts() {
  return [page, typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null].filter(host => host?.isConnected);
 }
 function placeOutroTint(host, color) {
- let tint = host.querySelector(':scope > .ytmls-next-tint');
+ // Not one still fading away (re-entering the outro within its 1.4 s): that one is about to be removed.
+ let tint = host.querySelector(':scope > .ytmls-next-tint:not(.is-leaving)');
  if (!tint) {
   tint = document.createElement('div');
   tint.className = 'ytmls-next-tint';

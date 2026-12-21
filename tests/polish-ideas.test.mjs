@@ -104,7 +104,7 @@ test('a song without lyrics gets the next-song card in its last 20 seconds (with
 test('when the song changes to the outro card song, its cover takes off at once and grows into the big cover', () => {
   const js = read('src/content/outro-next.js');
   assert.match(js, /function startOutroCoverFlight\(videoId\)/);
-  assert.match(js, /outroFlownVideoId === videoId\) return;/);
+  assert.match(js, /outroFlownVideoId === videoId && performance\.now\(\) - outroFlownAt < 8000\)\) return;/);
   // From the card itself (its cover leaves it), or the place noted as it went (up to 3 s).
   assert.match(js, /if \(from\.img\?\.isConnected\) from\.img\.style\.visibility = 'hidden';/);
   assert.match(js, /performance\.now\(\) - outroCoverFlight\.at < 3000/);
@@ -134,4 +134,14 @@ test('the outro cover flight can be turned off (setting outroCoverFlight, the us
   assert.match(read('extension/popup.html'), /id="outroCoverFlightToggle"[^>]*checked/);
   assert.match(read('extension/popup.js'), /saveSyncSetting\(outroCoverFlightToggle, \{ outroCoverFlight: outroCoverFlightToggle\.checked \}, \{ outroCoverFlight: true \}\)/);
   assert.match(read('extension/backup.js'), /"outroCoverFlight",/);
+});
+
+test('review 16: a fading tint is not reused, the same song flies again later, the toolbar lyric follows the page at once', () => {
+  assert.match(read('src/content/outro-next.js'), /host\.querySelector\(':scope > \.ytmls-next-tint:not\(\.is-leaving\)'\)/);
+  assert.match(read('extension/apple-shell.js'), /root\.classList\.toggle\('ytmls-am-page-open', open\);\s*\/\/[^\n]*\n\s*try \{ updateProgress\(\); \} catch \(_\) \{\}/);
+  assert.match(read('docs/PRIVACY.md'), /次の曲のジャケットの大きいサイズ/);
+});
+
+test('review 16: a song without lyrics retries its card, and the fullscreen view opened in its outro gets one', () => {
+  assert.match(read('src/content/outro-next.js'), /if \(outro && !outroNextSong && performance\.now\(\) - noLyricsOutroTriedAt > 2000\)/);
 });
