@@ -140,7 +140,7 @@
     }
     // A hidden button (この曲の表示を共通設定に戻す while nothing is set for this song) keeps its hint
     // hidden too: it showed a second "曲と歌詞の読み込み後に使用できます" under 和訳.
-    const show = button.disabled && !button.hidden;
+    const show = button.disabled && !button.hidden && button.dataset?.noHint !== 'true';
     if (hint.hidden !== !show) hint.hidden = !show;
     const reason = show ? button.title || COMMON_MENU_HINT : '';
     if (hint.textContent !== reason) hint.textContent = reason;

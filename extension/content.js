@@ -9231,7 +9231,7 @@ function hideOutroNextCards() {
     }
     // A hidden button (この曲の表示を共通設定に戻す while nothing is set for this song) keeps its hint
     // hidden too: it showed a second "曲と歌詞の読み込み後に使用できます" under 和訳.
-    const show = button.disabled && !button.hidden;
+    const show = button.disabled && !button.hidden && button.dataset?.noHint !== 'true';
     if (hint.hidden !== !show) hint.hidden = !show;
     const reason = show ? button.title || COMMON_MENU_HINT : '';
     if (hint.textContent !== reason) hint.textContent = reason;
@@ -10131,6 +10131,8 @@ function ensurePracticeControls() {
   }
   const reset=practiceButton(group,'この曲の表示を共通設定に戻す',()=>savePracticeMenuSetting(null));
   reset.classList.add('ytmls-menu-reset');reset.dataset.icon='reset';
+  // No "only after loading" line under it (helpful-ui.js): that line coming and going changed the size too.
+  reset.dataset.noHint='true';
  }
  const available=practiceCurrent(STATE.displayedVideoId)&&STATE.lines.length>0;
  const ready=available&&practiceLocalReady&&practiceSyncReady;
@@ -10150,9 +10152,10 @@ function ensurePracticeControls() {
  }
  const reset=group.querySelector('.ytmls-menu-reset');
  // (Only for what this song has of its own that is in use: its size only while sizes are per song.)
- // Shown only while something of this song's own differs from the common settings (a switch turned
- // on and off again left it there, with nothing to put back).
- if(reset){const mine={...own,...(practicePendingSettings[practiceVideoId()]||{})};const hide=!Object.entries(mine).some(([key,value])=>practiceSettingDiffers(key,value));if(reset.hidden!==hide)reset.hidden=hide;}
+ // Always there, so turning a switch on or off never changes the menu's size (it came and went, and the
+ // menu grew and shrank by a row); faded and not pressable while nothing of this song's own differs
+ // from the common settings (a switch turned on and off again leaves nothing to put back).
+ if(reset){const mine={...own,...(practicePendingSettings[practiceVideoId()]||{})};const nothing=!Object.entries(mine).some(([key,value])=>practiceSettingDiffers(key,value));if(reset.hidden)reset.hidden=false;const off=!ready||nothing;if(reset.disabled!==off)reset.disabled=off;}
 }
 // ---------- 全画面の「…」メニュー ----------
 // The lyrics panel's own "…" menu, moved into the fullscreen view's top right (left of 閉じる) while it

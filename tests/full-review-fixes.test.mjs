@@ -140,7 +140,7 @@ test('buttons: a press near the edge still clicks though the button shrinks (poi
   assert.match(read('extension/extra-motion.css'), /#play-pause-button:active yt-icon \{ transform:scale\(\.91\); \}/);
 });
 
-test('この曲の表示を共通設定に戻す: gone once every switch is back to the common settings', () => {
+test('この曲の表示を共通設定に戻す: always there (the menu keeps its size), not pressable once every switch is back to the common settings', () => {
   const c = vm.createContext({});
   const src = read('src/content/practice.js');
   const start = src.indexOf('function practiceSettingDiffers'), end = src.indexOf('function savePracticeMenuSetting');
@@ -156,7 +156,8 @@ test('この曲の表示を共通設定に戻す: gone once every switch is back
   c.practiceGlobal.readingJapanese = false;
   assert.equal(c.practiceSettingDiffers('readingJapanese', false), false, 'off for every song in the settings');
   assert.match(src, /if\(!practiceSettingDiffers\(key,value\)\)delete settings\[key\];/);
-  assert.match(src, /const hide=!Object\.entries\(mine\)\.some\(\(\[key,value\]\)=>practiceSettingDiffers\(key,value\)\);/);
+  assert.match(src, /const nothing=!Object\.entries\(mine\)\.some\(\(\[key,value\]\)=>practiceSettingDiffers\(key,value\)\);if\(reset\.hidden\)reset\.hidden=false;const off=!ready\|\|nothing;/);
+  assert.match(src, /reset\.dataset\.noHint='true';/);
 });
 
 test('fullscreen: 閉じる and A−/A+ show faintly just after opening, then fade', () => {

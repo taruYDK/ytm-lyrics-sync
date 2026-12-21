@@ -96,7 +96,7 @@ test('reload button skips YouTube Music\'s own "reload this site?" question only
 
 test('a hidden menu button keeps its hint hidden, and the copy rows line up with the rows above', () => {
   const src = fs.readFileSync('src/content/helpful-ui.js', 'utf8');
-  assert.match(src, /const show = button\.disabled && !button\.hidden;/);
+  assert.match(src, /const show = button\.disabled && !button\.hidden && button\.dataset\?\.noHint !== 'true';/);
   assert.match(src, /hint\.hidden = !show;/);
   const lg = fs.readFileSync('extension/liquid-glass.css', 'utf8');
   assert.match(lg, /\.ytmls-diagnostics-button:not\(#_\) \{[\s\S]*?gap: 10px; width: 100%; min-height: 32px;[\s\S]*?font-size: 13\.5px;/);
