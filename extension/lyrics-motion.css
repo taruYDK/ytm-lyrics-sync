@@ -123,3 +123,16 @@ html.ytmls-extra-motion-disabled .ytmls-outro-next { transform: none; transition
   position: absolute; z-index: 0; box-sizing: border-box; margin: 0;
   overflow: hidden; pointer-events: none;
 }
+
+/* 7. The outro: the next song's cover colour seeps into the background from two corners while its card
+   shows (outro-next.js showOutroTint), slowly, and fades away when the card goes. */
+.ytmls-next-tint {
+  /* Fixed to the window (not the box it is in), so its strongest corner is never cut off with a hard
+     edge where the Now Playing page ends above the player bar. */
+  position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 1.2s ease;
+  background:
+    radial-gradient(75% 65% at 0% 100%, rgb(var(--ytmls-next-tint) / .5), transparent 70%),
+    radial-gradient(60% 55% at 100% 0%, rgb(var(--ytmls-next-tint) / .34), transparent 70%);
+}
+.ytmls-next-tint.is-on { opacity: 1; transition: opacity 7s ease 1s; }
+html.ytmls-extra-motion-disabled .ytmls-next-tint { display: none; }

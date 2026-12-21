@@ -31,6 +31,23 @@
     return text.replace(/\s+/g, ' ').trim();
   }
 
+  // A timing value changing (+0.2秒 → +0.3秒): the new number slides in from below when it grows and
+  // from above when it shrinks, instead of being swapped at once. Not with the animations setting off,
+  // with reduced motion, or for an element that is not on screen.
+  function rollOffsetText(el, text) {
+    if (!el || el.textContent === text) return;
+    const number = value => { const match = String(value).match(/[+-]?\d+(?:\.\d+)?/); return match ? Number(match[0]) : NaN; };
+    const before = number(el.textContent), after = number(text);
+    el.textContent = text;
+    if (typeof el.animate !== 'function' || !el.isConnected || !el.getClientRects?.().length) return;
+    if (document.documentElement?.classList.contains('ytmls-extra-motion-disabled')) return;
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!Number.isFinite(before) || !Number.isFinite(after) || before === after) return;
+    for (const running of el.getAnimations?.() || []) running.cancel();
+    const from = after > before ? '.6em' : '-.6em';
+    el.animate([{transform: `translateY(${from})`, opacity: 0}, {transform: 'none', opacity: 1}], {duration: 240, easing: 'cubic-bezier(.2, .9, .3, 1.15)'});
+  }
+
   function formatOffsetMs(value, withSign = true) {
     const ms = Number(value) || 0;
     const sec = ms / 1000;
@@ -285,7 +302,7 @@
     range.addEventListener('input', () => {
       paintTrackTimingRange(range);
       if (getTrackOffsetVideoId(false) !== videoId) return;
-      group.querySelector('.ytmls-track-offset-value').textContent = formatOffsetMs(range.value);
+      rollOffsetText(group.querySelector('.ytmls-track-offset-value'), formatOffsetMs(range.value));
       setCurrentTrackTimingPointOffset(point.position, range.value, false, false);
     });
     range.addEventListener('change', () => {
@@ -320,6 +337,10 @@
     const signature = `${getTrackOffsetVideoId(false)}|${Math.round(Number(duration) || 0)}|${STATE.lines?.length || 0}|${selectedPosition.toFixed(6)}|${points.map((point) => `${point.position.toFixed(6)}:${point.offsetMs}`).join(',')}`;
     if (signature === trackTimingPointsSignature && trackTimingPointsEl.childElementCount === points.length) return;
     trackTimingPointsSignature = signature;
+    // The values shown before the rows are built again (the ±0.1 buttons rebuild them), so a changed
+    // value rolls from its old number (rollOffsetText) instead of just appearing.
+    const shownBefore = new Map([...trackTimingPointsEl.querySelectorAll?.('.ytmls-track-offset-group') || []]
+      .map((group) => [group.dataset.position, group.querySelector('.ytmls-track-offset-value')?.textContent || '']));
     trackTimingPointsEl.replaceChildren();
     const fragment = document.createDocumentFragment();
     for (const point of points) {
@@ -383,6 +404,10 @@
       fragment.appendChild(group);
     }
     trackTimingPointsEl.appendChild(fragment);
+    for (const group of trackTimingPointsEl.querySelectorAll?.('.ytmls-track-offset-group') || []) {
+      const value = group.querySelector('.ytmls-track-offset-value'), before = shownBefore.get(group.dataset.position);
+      if (value && before && before !== value.textContent) { const now = value.textContent; value.textContent = before; rollOffsetText(value, now); }
+    }
   }
 
   let trackTimingAnchor = null;
@@ -486,7 +511,7 @@
     setTextIfChanged(trackTimingButtonLabelEl, `歌詞 ${offsetSummary}`);
     // In the その他 menu the row reads "タイミング調整" with the current offset at its right end.
     const menuValue = trackTimingButtonEl?.querySelector?.('.ytmls-menu-value');
-    if (menuValue) setTextIfChanged(menuValue, offsetSummary);
+    if (menuValue) rollOffsetText(menuValue, offsetSummary);
     const health = lyricsHealthState();
     setAttrIfChanged(trackTimingButtonEl, 'aria-description', enabled
       ? `歌詞状態: ${health.label}\n現在位置の補正: ${offsetSummary}（途中の補正ポイント ${customPointCount}個）`

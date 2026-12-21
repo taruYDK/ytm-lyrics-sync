@@ -133,6 +133,24 @@ function buildFullscreenNowPlaying(box) {
  timeline.setAttribute('aria-hidden', 'true');
  box.append(timeline);
  box.nowTimeline = timeline;
+ // The pointer near the bottom edge: the hairline stays, grows a little thicker over a faint full
+ // track, and a press there jumps to that point of the song (ytmls-full-near-bottom, apple-shell.css).
+ const timelineHit = document.createElement('div');
+ timelineHit.className = 'ytmls-full-timeline-hit';
+ timelineHit.setAttribute('aria-hidden', 'true');
+ timelineHit.addEventListener('pointerdown', event => {
+  if (box.dataset.timeline === 'off' || event.button !== 0) return;
+  event.preventDefault(); event.stopPropagation();
+  const rect = timelineHit.getBoundingClientRect();
+  seekTo(Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width))));
+ });
+ box.append(timelineHit);
+ const nearBottom = event => {
+  const near = event.type !== 'pointerleave' && event.clientY >= box.getBoundingClientRect().bottom - 48;
+  if (box.classList.contains('ytmls-full-near-bottom') !== near) box.classList.toggle('ytmls-full-near-bottom', near);
+ };
+ box.addEventListener('pointermove', nearBottom, {passive: true});
+ box.addEventListener('pointerleave', nearBottom, {passive: true});
  // Like the Mac's full screen player: the controls (and the pointer) fade away after a few still
  // seconds and come back as soon as the mouse moves or a key is pressed. Not while one is in use.
  // The timer lives on the box so closing can stop it (it kept itself going after the close and

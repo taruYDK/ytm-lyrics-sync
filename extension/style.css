@@ -749,6 +749,7 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 .ytmls-track-offset-close:hover { background: rgba(var(--ytmls-ink), 0.10); color: var(--ytmls-text); }
 
 .ytmls-track-offset-value {
+  display: inline-block; font-variant-numeric: tabular-nums; /* rolls when it changes (rollOffsetText) */
   font-size: 18px;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -1139,10 +1140,12 @@ ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"].ytmls-replaced {
 /* Keep the acquisition status within the existing toolbar height. */
 #ytmls-tools { flex-wrap:nowrap; }
 #ytmls-tools > :not(#ytmls-helpful), #ytmls-helpful button { flex-shrink:0; }
-/* Fade clipped text at the viewport edge without changing lyric geometry. */
+/* Fade clipped text at the top and bottom edges without changing lyric geometry: lines melt into the
+   background instead of being cut off (the bottom fade is shorter; the next-song card in the outro
+   lies outside the list, so it stays clear). */
 #ytmls-list {
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 4px, #000 56px);
-  mask-image: linear-gradient(to bottom, transparent 0, transparent 4px, #000 56px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 4px, #000 56px, #000 calc(100% - 44px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, transparent 4px, #000 56px, #000 calc(100% - 44px), transparent 100%);
 }
 
 /* Expanded volume slider keeps the native player bar to itself on narrow windows. */

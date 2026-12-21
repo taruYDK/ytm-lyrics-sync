@@ -282,7 +282,7 @@
         await sendUserDataMutation({action:'entry', key:'ytmlsManualReadingsV256', videoId, expectedEntries:loadedEntries,
           entry: next.length ? {entries:next,title:info.title || '',artist:info.artist || '',updatedAt:Date.now()} : null});
         loadedEntries = entries = next;
-        if (current()) { await update(); status.textContent = '保存しました。表示設定がONの読み仮名に反映します。'; refreshLyricsReadings(); }
+        if (current()) { await update(); status.textContent = '保存しました。表示設定がONの読み仮名に反映します。'; refreshLyricsReadings(); if (typeof showSavedPop === 'function') showSavedPop(); }
       } catch (error) { if (current()) status.textContent = error.message || '保存できませんでした。もう一度お試しください。'; }
       finally { save.disabled = reset.disabled = select.disabled = reading.disabled = false; }
     }

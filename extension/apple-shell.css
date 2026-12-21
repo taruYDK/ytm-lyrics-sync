@@ -1682,6 +1682,17 @@ html.ytmls-extra-motion-disabled .ytmls-am-repeat.is-one-new svg path:nth-of-typ
   opacity: 0; transition: transform .25s linear, opacity .4s ease;
 }
 #ytmls-fullscreen.ytmls-full-idle:not([data-timeline="off"]) > .ytmls-full-timeline { opacity: 1; transition: transform .25s linear, opacity .9s ease .3s; }
+/* The pointer near the bottom edge (fullscreen-now.js): the line stays, grows to 5px over a faint
+   full-width track, and a press anywhere along it jumps there. */
+#ytmls-fullscreen > .ytmls-full-timeline-hit {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; height: 14px; pointer-events: none; cursor: pointer;
+  background: linear-gradient(transparent calc(100% - 5px), rgb(255 255 255 / .14) 0); opacity: 0; transition: opacity .25s ease;
+}
+#ytmls-fullscreen.ytmls-full-near-bottom:not([data-timeline="off"]) > .ytmls-full-timeline-hit { pointer-events: auto; opacity: 1; }
+#ytmls-fullscreen > .ytmls-full-timeline { transition-property: transform, opacity, height, background-color; }
+#ytmls-fullscreen.ytmls-full-near-bottom:not([data-timeline="off"]) > .ytmls-full-timeline {
+  opacity: 1; height: 5px; background: rgb(255 255 255 / .85); transition: transform .25s linear, opacity .2s ease, height .22s cubic-bezier(.2, .9, .3, 1.2), background-color .2s ease;
+}
 
 /* Fullscreen, a song without lyrics (practice.js data-no-lyrics, once they were looked for): one column
    in the middle of the screen, the artwork, title and controls, and under them a quiet note instead

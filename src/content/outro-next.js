@@ -158,10 +158,74 @@ function placeOutroNextCards() {
   requestAnimationFrame(() => { if (card.isConnected) card.classList.add('is-on'); });
   placed = true;
  }
- if (placed) syncOutroCountdown();
+ if (placed) { syncOutroCountdown(); showOutroTint(song); }
+}
+
+// The outro, with the next song's card showing: that song's cover colour seeps faintly into the
+// background from two corners (bottom left, top right), over a few seconds, so the change to its own
+// background is already under way when the song changes. One colour from a tiny copy of the cover
+// (none if the picture cannot be read, e.g. no CORS); faded away when the card goes.
+let outroTintKey = '', outroTintColor = '';
+function outroTintHosts() {
+ const page = typeof document !== 'undefined' ? document.querySelector('ytmusic-player-page') : null;
+ return [page, typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null].filter(host => host?.isConnected);
+}
+function placeOutroTint(host, color) {
+ let tint = host.querySelector(':scope > .ytmls-next-tint');
+ if (!tint) {
+  tint = document.createElement('div');
+  tint.className = 'ytmls-next-tint';
+  tint.setAttribute('aria-hidden', 'true');
+  // Right after the background layers (z-index -1 at the back), so it lies over them and under the rest.
+  const after = [...host.children].slice(0, 8).filter(child => getComputedStyle(child).zIndex === '-1').at(-1);
+  if (after) after.after(tint); else host.prepend(tint);
+ }
+ tint.style.setProperty('--ytmls-next-tint', color);
+ requestAnimationFrame(() => { if (tint.isConnected) tint.classList.add('is-on'); });
+}
+function showOutroTint(song) {
+ if (typeof Image !== 'function' || typeof document === 'undefined') return;
+ if (document.documentElement?.classList.contains('ytmls-extra-motion-disabled')) return;
+ if (!/^https:/.test(song?.art || '')) return;
+ const key = `${song.videoId}|${song.art}`;
+ if (key === outroTintKey) { if (outroTintColor) for (const host of outroTintHosts()) placeOutroTint(host, outroTintColor); return; }
+ outroTintKey = key; outroTintColor = '';
+ const image = new Image();
+ image.crossOrigin = 'anonymous';
+ image.decoding = 'async';
+ image.onload = () => {
+  if (outroTintKey !== key || !STATE.lyricsOutro) return;
+  try {
+   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 12;
+   const ctx = canvas.getContext('2d', {willReadFrequently: true});
+   ctx.drawImage(image, 0, 0, 12, 12);
+   const data = ctx.getImageData(0, 0, 12, 12).data;
+   // Weighted toward the colourful pixels, so a mostly white or black cover still gives its colour.
+   let r = 0, g = 0, b = 0, w = 0;
+   for (let i = 0; i < data.length; i += 4) {
+    const max = Math.max(data[i], data[i + 1], data[i + 2]), min = Math.min(data[i], data[i + 1], data[i + 2]);
+    const weight = .15 + (max - min) / 255;
+    r += data[i] * weight; g += data[i + 1] * weight; b += data[i + 2] * weight; w += weight;
+   }
+   if (!w) return;
+   outroTintColor = [r, g, b].map(value => Math.round(value / w)).join(' ');
+   for (const host of outroTintHosts()) placeOutroTint(host, outroTintColor);
+  } catch (_) { /* a picture without CORS cannot be read: no tint */ }
+ };
+ image.src = song.art;
+}
+function hideOutroTint() {
+ outroTintKey = ''; outroTintColor = '';
+ if (typeof document?.querySelectorAll !== 'function') return;
+ for (const tint of document.querySelectorAll('.ytmls-next-tint')) {
+  if (tint.classList.contains('is-leaving')) continue;
+  tint.classList.add('is-leaving'); tint.classList.remove('is-on');
+  setTimeout(() => tint.remove(), 1400);
+ }
 }
 
 function hideOutroNextCards() {
+ hideOutroTint();
  for (const card of document.querySelectorAll('.ytmls-outro-next')) {
   if (card.classList.contains('is-leaving')) continue;
   card.classList.add('is-leaving');

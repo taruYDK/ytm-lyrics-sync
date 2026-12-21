@@ -147,3 +147,53 @@
     const common = reason === COMMON_MENU_HINT;
     if (typeof hint.toggleAttribute === 'function' && hint.hasAttribute('data-common') !== common) hint.toggleAttribute('data-common', common);
   }
+
+  // ---------- Light that follows the pointer on the glass (liquid-glass.css, ytmls-lg-follow) ----------
+  // One listener for the page; at most one style write a frame, and only over the "…" menu or a pane.
+  (() => {
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    const SURFACES = '#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane';
+    let lit = null, frame = 0, lastEvent = null;
+    const off = () => { lit?.classList.remove('ytmls-lg-follow'); lit = null; };
+    const paint = () => {
+      frame = 0;
+      const event = lastEvent;
+      const surface = event?.target?.closest?.(SURFACES) || null;
+      if (surface !== lit) { off(); if (surface) { lit = surface; surface.classList.add('ytmls-lg-follow'); } }
+      if (!surface) return;
+      const rect = surface.getBoundingClientRect();
+      surface.style.setProperty('--lg-mx', `${Math.round(event.clientX - rect.left)}px`);
+      surface.style.setProperty('--lg-my', `${Math.round(event.clientY - rect.top)}px`);
+    };
+    document.addEventListener('pointermove', event => {
+      if (event.pointerType === 'touch') return;
+      if (!lit && !event.target?.closest?.(SURFACES)) return;
+      lastEvent = event;
+      if (!frame) frame = requestAnimationFrame(paint);
+    }, {passive: true, capture: true});
+    document.addEventListener('pointerleave', off, {passive: true});
+    window.addEventListener('blur', off);
+  })();
+
+  // ---------- Saved: a check that springs in (ytmls-saved-pop, liquid-glass.css) ----------
+  // A small glass capsule "✓ 保存しました" at the top of the lyrics (or the screen), shown for a
+  // moment when a save has finished, so it is seen without looking for a status line (the pane that
+  // saved often closes at once).
+  let savedPopTimer = 0;
+  function showSavedPop(text = '保存しました') {
+    if (typeof document === 'undefined' || !document.body) return;
+    document.querySelector('.ytmls-saved-pop')?.remove();
+    clearTimeout(savedPopTimer);
+    const pop = document.createElement('div');
+    pop.className = 'ytmls-saved-pop';
+    pop.setAttribute('role', 'status');
+    const check = document.createElement('span');
+    check.className = 'ytmls-saved-check';
+    check.setAttribute('aria-hidden', 'true');
+    pop.append(check, text);
+    const host = typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected && !practiceFullscreen.inert ? practiceFullscreen : document.body;
+    const panel = host === document.body && typeof panelEl !== 'undefined' && panelEl?.isConnected ? panelEl.getBoundingClientRect() : null;
+    if (panel && panel.width > 0) { pop.style.left = `${Math.round(panel.left + panel.width / 2)}px`; pop.style.top = `${Math.round(panel.top + 56)}px`; }
+    host.append(pop);
+    savedPopTimer = setTimeout(() => { pop.classList.add('is-leaving'); setTimeout(() => pop.remove(), 320); }, 1500);
+  }

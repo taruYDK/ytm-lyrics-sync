@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const read = path => fs.readFileSync(path, 'utf8');
+
+test('lyrics panel fades at the bottom edge too', () => {
+  assert.match(read('extension/style.css'), /#ytmls-list \{\s*-webkit-mask-image: linear-gradient\(to bottom, transparent 0, transparent 4px, #000 56px, #000 calc\(100% - 44px\), transparent 100%\);/);
+});
+
+test('fullscreen hairline: near the bottom it thickens and a press seeks there', () => {
+  const js = read('src/content/fullscreen-now.js');
+  assert.match(js, /timelineHit\.className = 'ytmls-full-timeline-hit';/);
+  assert.match(js, /seekTo\(Math\.min\(1, Math\.max\(0, \(event\.clientX - rect\.left\) \/ Math\.max\(1, rect\.width\)\)\)\);/);
+  assert.match(js, /event\.clientY >= box\.getBoundingClientRect\(\)\.bottom - 48/);
+  const css = read('extension/apple-shell.css');
+  assert.match(css, /\.ytmls-full-near-bottom:not\(\[data-timeline="off"\]\) > \.ytmls-full-timeline \{\s*opacity: 1; height: 5px;/);
+});
+
+test('light follows the pointer on the glass, at most one write a frame, not on touch', () => {
+  const js = read('src/content/helpful-ui.js');
+  assert.match(js, /const SURFACES = '#ytmls-more > \.ytmls-more-menu, #ytmls-tools-pane';/);
+  assert.match(js, /if \(!frame\) frame = requestAnimationFrame\(paint\);/);
+  assert.match(js, /if \(event\.pointerType === 'touch'\) return;/);
+  const css = read('extension/liquid-glass.css');
+  assert.match(css, /@property --lg-hot \{ syntax: "<number>"; inherits: true; initial-value: 0; \}/);
+  assert.match(css, /html\.ytmls-extra-motion-disabled :is\(#ytmls-more > \.ytmls-more-menu, #ytmls-tools-pane\)::after \{ display: none; \}/);
+});
+
+test('timing values roll up or down when they change', () => {
+  const js = read('src/content/timing-offset.js');
+  assert.match(js, /function rollOffsetText\(el, text\)/);
+  assert.match(js, /const from = after > before \? '\.6em' : '-\.6em';/);
+  assert.match(js, /if \(menuValue\) rollOffsetText\(menuValue, offsetSummary\);/);
+  assert.match(js, /rollOffsetText\(value, now\);/);
+});
+
+test('outro: the next song colour seeps in from two corners and fades with the card', () => {
+  const js = read('src/content/outro-next.js');
+  assert.match(js, /function showOutroTint\(song\)/);
+  assert.match(js, /image\.crossOrigin = 'anonymous';/);
+  assert.match(js, /function hideOutroNextCards\(\) \{\s*hideOutroTint\(\);/);
+  const css = read('extension/lyrics-motion.css');
+  assert.match(css, /\.ytmls-next-tint \{[\s\S]*?position: fixed; inset: 0; z-index: -1;/);
+  assert.match(css, /\.ytmls-next-tint\.is-on \{ opacity: 1; transition: opacity 7s ease 1s; \}/);
+});
+
+test('saved: a check springs in after saving, and on a candidate just chosen by hand', () => {
+  const ui = read('src/content/helpful-ui.js');
+  assert.match(ui, /function showSavedPop\(text = '保存しました'\)/);
+  const panel = read('src/content/lyrics-panel.js');
+  assert.ok((panel.match(/showSavedPop\(/g) || []).length >= 3);
+  assert.match(panel, /if \(candidate\.id === justChosenCandidateId\) \{ button\.classList\.add\("ytmls-just-chosen"\); justChosenCandidateId = ""; \}/);
+  assert.match(read('src/content/readings.js'), /showSavedPop\(\)/);
+  assert.match(read('extension/popup.js'), /element\.classList\.add\("is-saved"\)/);
+  assert.match(read('extension/popup-apple.css'), /\.is-saved::before \{/);
+});

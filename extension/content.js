@@ -1905,11 +1905,13 @@ addEventListener('message', (event) => {
   }
 
   // keepOpen: the list stays open and is drawn again (pinning and unpinning show the change in place).
+  let justChosenCandidateId = "";
   function selectLyricsCandidate(candidateId, keepOpen = false) {
     const candidate = STATE.lyricCandidates.find((item) => item.id === candidateId);
     const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
     if (!candidate || !info || !STATE.lastTrackKey) return;
     STATE.manualSelectedCandidateId = candidateId;
+    if (STATE.activeCandidateId !== candidateId) justChosenCandidateId = candidateId;
     STATE.activeCandidateId = candidateId;
     if (applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration)) {
       // ローカル歌詞は専用ストレージが正本。通常キャッシュへ複製すると、
@@ -1982,6 +1984,8 @@ addEventListener('message', (event) => {
       button.type = "button";
       button.className = "ytmls-candidate-item ytmls-candidate-select";
       if (candidate.id === STATE.activeCandidateId) button.dataset.active = "true";
+      // Just switched to this one by hand: its check springs in once (liquid-glass.css), not on every redraw.
+      if (candidate.id === justChosenCandidateId) { button.classList.add("ytmls-just-chosen"); justChosenCandidateId = ""; }
 
       const textWrap = document.createElement("span");
       textWrap.className = "ytmls-candidate-text";
@@ -2069,6 +2073,7 @@ addEventListener('message', (event) => {
           return;
         }
         if (String(getAuthoritativeVideoId() || "") === videoId) { selectLyricsCandidate(candidate.id, true); redraw = true; }
+        if (typeof showSavedPop === "function") showSavedPop("この歌詞に固定しました");
         } finally {
           candidateSaveBusy = false;
           controls.forEach((control, index) => { control.disabled = disabledStates[index]; });
@@ -2417,6 +2422,7 @@ addEventListener('message', (event) => {
         if (videoId !== getAuthoritativeVideoId()) return;
         applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
         closeLyricsToolsPane();
+        if (typeof showSavedPop === "function") showSavedPop();
       } catch (error) { message.textContent = `保存できませんでした: ${error.message}`; message.dataset.error = "true"; }
       finally { reset.disabled = save.disabled = false; }
     });
@@ -2586,6 +2592,7 @@ addEventListener('message', (event) => {
       }
       delete STATE.localLyricsDrafts[videoId];
       if (applyLocalLyricsNow(info, stored.result) && save.isConnected) closeLyricsToolsPane();
+      if (typeof showSavedPop === "function") showSavedPop();
     });
 
     const remove = document.createElement("button");
@@ -3517,6 +3524,23 @@ addEventListener('message', (event) => {
     return text.replace(/\s+/g, ' ').trim();
   }
 
+  // A timing value changing (+0.2秒 → +0.3秒): the new number slides in from below when it grows and
+  // from above when it shrinks, instead of being swapped at once. Not with the animations setting off,
+  // with reduced motion, or for an element that is not on screen.
+  function rollOffsetText(el, text) {
+    if (!el || el.textContent === text) return;
+    const number = value => { const match = String(value).match(/[+-]?\d+(?:\.\d+)?/); return match ? Number(match[0]) : NaN; };
+    const before = number(el.textContent), after = number(text);
+    el.textContent = text;
+    if (typeof el.animate !== 'function' || !el.isConnected || !el.getClientRects?.().length) return;
+    if (document.documentElement?.classList.contains('ytmls-extra-motion-disabled')) return;
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!Number.isFinite(before) || !Number.isFinite(after) || before === after) return;
+    for (const running of el.getAnimations?.() || []) running.cancel();
+    const from = after > before ? '.6em' : '-.6em';
+    el.animate([{transform: `translateY(${from})`, opacity: 0}, {transform: 'none', opacity: 1}], {duration: 240, easing: 'cubic-bezier(.2, .9, .3, 1.15)'});
+  }
+
   function formatOffsetMs(value, withSign = true) {
     const ms = Number(value) || 0;
     const sec = ms / 1000;
@@ -3771,7 +3795,7 @@ addEventListener('message', (event) => {
     range.addEventListener('input', () => {
       paintTrackTimingRange(range);
       if (getTrackOffsetVideoId(false) !== videoId) return;
-      group.querySelector('.ytmls-track-offset-value').textContent = formatOffsetMs(range.value);
+      rollOffsetText(group.querySelector('.ytmls-track-offset-value'), formatOffsetMs(range.value));
       setCurrentTrackTimingPointOffset(point.position, range.value, false, false);
     });
     range.addEventListener('change', () => {
@@ -3806,6 +3830,10 @@ addEventListener('message', (event) => {
     const signature = `${getTrackOffsetVideoId(false)}|${Math.round(Number(duration) || 0)}|${STATE.lines?.length || 0}|${selectedPosition.toFixed(6)}|${points.map((point) => `${point.position.toFixed(6)}:${point.offsetMs}`).join(',')}`;
     if (signature === trackTimingPointsSignature && trackTimingPointsEl.childElementCount === points.length) return;
     trackTimingPointsSignature = signature;
+    // The values shown before the rows are built again (the ±0.1 buttons rebuild them), so a changed
+    // value rolls from its old number (rollOffsetText) instead of just appearing.
+    const shownBefore = new Map([...trackTimingPointsEl.querySelectorAll?.('.ytmls-track-offset-group') || []]
+      .map((group) => [group.dataset.position, group.querySelector('.ytmls-track-offset-value')?.textContent || '']));
     trackTimingPointsEl.replaceChildren();
     const fragment = document.createDocumentFragment();
     for (const point of points) {
@@ -3869,6 +3897,10 @@ addEventListener('message', (event) => {
       fragment.appendChild(group);
     }
     trackTimingPointsEl.appendChild(fragment);
+    for (const group of trackTimingPointsEl.querySelectorAll?.('.ytmls-track-offset-group') || []) {
+      const value = group.querySelector('.ytmls-track-offset-value'), before = shownBefore.get(group.dataset.position);
+      if (value && before && before !== value.textContent) { const now = value.textContent; value.textContent = before; rollOffsetText(value, now); }
+    }
   }
 
   let trackTimingAnchor = null;
@@ -3972,7 +4004,7 @@ addEventListener('message', (event) => {
     setTextIfChanged(trackTimingButtonLabelEl, `歌詞 ${offsetSummary}`);
     // In the その他 menu the row reads "タイミング調整" with the current offset at its right end.
     const menuValue = trackTimingButtonEl?.querySelector?.('.ytmls-menu-value');
-    if (menuValue) setTextIfChanged(menuValue, offsetSummary);
+    if (menuValue) rollOffsetText(menuValue, offsetSummary);
     const health = lyricsHealthState();
     setAttrIfChanged(trackTimingButtonEl, 'aria-description', enabled
       ? `歌詞状態: ${health.label}\n現在位置の補正: ${offsetSummary}（途中の補正ポイント ${customPointCount}個）`
@@ -8068,10 +8100,74 @@ function placeOutroNextCards() {
   requestAnimationFrame(() => { if (card.isConnected) card.classList.add('is-on'); });
   placed = true;
  }
- if (placed) syncOutroCountdown();
+ if (placed) { syncOutroCountdown(); showOutroTint(song); }
+}
+
+// The outro, with the next song's card showing: that song's cover colour seeps faintly into the
+// background from two corners (bottom left, top right), over a few seconds, so the change to its own
+// background is already under way when the song changes. One colour from a tiny copy of the cover
+// (none if the picture cannot be read, e.g. no CORS); faded away when the card goes.
+let outroTintKey = '', outroTintColor = '';
+function outroTintHosts() {
+ const page = typeof document !== 'undefined' ? document.querySelector('ytmusic-player-page') : null;
+ return [page, typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null].filter(host => host?.isConnected);
+}
+function placeOutroTint(host, color) {
+ let tint = host.querySelector(':scope > .ytmls-next-tint');
+ if (!tint) {
+  tint = document.createElement('div');
+  tint.className = 'ytmls-next-tint';
+  tint.setAttribute('aria-hidden', 'true');
+  // Right after the background layers (z-index -1 at the back), so it lies over them and under the rest.
+  const after = [...host.children].slice(0, 8).filter(child => getComputedStyle(child).zIndex === '-1').at(-1);
+  if (after) after.after(tint); else host.prepend(tint);
+ }
+ tint.style.setProperty('--ytmls-next-tint', color);
+ requestAnimationFrame(() => { if (tint.isConnected) tint.classList.add('is-on'); });
+}
+function showOutroTint(song) {
+ if (typeof Image !== 'function' || typeof document === 'undefined') return;
+ if (document.documentElement?.classList.contains('ytmls-extra-motion-disabled')) return;
+ if (!/^https:/.test(song?.art || '')) return;
+ const key = `${song.videoId}|${song.art}`;
+ if (key === outroTintKey) { if (outroTintColor) for (const host of outroTintHosts()) placeOutroTint(host, outroTintColor); return; }
+ outroTintKey = key; outroTintColor = '';
+ const image = new Image();
+ image.crossOrigin = 'anonymous';
+ image.decoding = 'async';
+ image.onload = () => {
+  if (outroTintKey !== key || !STATE.lyricsOutro) return;
+  try {
+   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 12;
+   const ctx = canvas.getContext('2d', {willReadFrequently: true});
+   ctx.drawImage(image, 0, 0, 12, 12);
+   const data = ctx.getImageData(0, 0, 12, 12).data;
+   // Weighted toward the colourful pixels, so a mostly white or black cover still gives its colour.
+   let r = 0, g = 0, b = 0, w = 0;
+   for (let i = 0; i < data.length; i += 4) {
+    const max = Math.max(data[i], data[i + 1], data[i + 2]), min = Math.min(data[i], data[i + 1], data[i + 2]);
+    const weight = .15 + (max - min) / 255;
+    r += data[i] * weight; g += data[i + 1] * weight; b += data[i + 2] * weight; w += weight;
+   }
+   if (!w) return;
+   outroTintColor = [r, g, b].map(value => Math.round(value / w)).join(' ');
+   for (const host of outroTintHosts()) placeOutroTint(host, outroTintColor);
+  } catch (_) { /* a picture without CORS cannot be read: no tint */ }
+ };
+ image.src = song.art;
+}
+function hideOutroTint() {
+ outroTintKey = ''; outroTintColor = '';
+ if (typeof document?.querySelectorAll !== 'function') return;
+ for (const tint of document.querySelectorAll('.ytmls-next-tint')) {
+  if (tint.classList.contains('is-leaving')) continue;
+  tint.classList.add('is-leaving'); tint.classList.remove('is-on');
+  setTimeout(() => tint.remove(), 1400);
+ }
 }
 
 function hideOutroNextCards() {
+ hideOutroTint();
  for (const card of document.querySelectorAll('.ytmls-outro-next')) {
   if (card.classList.contains('is-leaving')) continue;
   card.classList.add('is-leaving');
@@ -8976,7 +9072,7 @@ function hideOutroNextCards() {
         await sendUserDataMutation({action:'entry', key:'ytmlsManualReadingsV256', videoId, expectedEntries:loadedEntries,
           entry: next.length ? {entries:next,title:info.title || '',artist:info.artist || '',updatedAt:Date.now()} : null});
         loadedEntries = entries = next;
-        if (current()) { await update(); status.textContent = '保存しました。表示設定がONの読み仮名に反映します。'; refreshLyricsReadings(); }
+        if (current()) { await update(); status.textContent = '保存しました。表示設定がONの読み仮名に反映します。'; refreshLyricsReadings(); if (typeof showSavedPop === 'function') showSavedPop(); }
       } catch (error) { if (current()) status.textContent = error.message || '保存できませんでした。もう一度お試しください。'; }
       finally { save.disabled = reset.disabled = select.disabled = reading.disabled = false; }
     }
@@ -9141,6 +9237,56 @@ function hideOutroNextCards() {
     if (hint.textContent !== reason) hint.textContent = reason;
     const common = reason === COMMON_MENU_HINT;
     if (typeof hint.toggleAttribute === 'function' && hint.hasAttribute('data-common') !== common) hint.toggleAttribute('data-common', common);
+  }
+
+  // ---------- Light that follows the pointer on the glass (liquid-glass.css, ytmls-lg-follow) ----------
+  // One listener for the page; at most one style write a frame, and only over the "…" menu or a pane.
+  (() => {
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    const SURFACES = '#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane';
+    let lit = null, frame = 0, lastEvent = null;
+    const off = () => { lit?.classList.remove('ytmls-lg-follow'); lit = null; };
+    const paint = () => {
+      frame = 0;
+      const event = lastEvent;
+      const surface = event?.target?.closest?.(SURFACES) || null;
+      if (surface !== lit) { off(); if (surface) { lit = surface; surface.classList.add('ytmls-lg-follow'); } }
+      if (!surface) return;
+      const rect = surface.getBoundingClientRect();
+      surface.style.setProperty('--lg-mx', `${Math.round(event.clientX - rect.left)}px`);
+      surface.style.setProperty('--lg-my', `${Math.round(event.clientY - rect.top)}px`);
+    };
+    document.addEventListener('pointermove', event => {
+      if (event.pointerType === 'touch') return;
+      if (!lit && !event.target?.closest?.(SURFACES)) return;
+      lastEvent = event;
+      if (!frame) frame = requestAnimationFrame(paint);
+    }, {passive: true, capture: true});
+    document.addEventListener('pointerleave', off, {passive: true});
+    window.addEventListener('blur', off);
+  })();
+
+  // ---------- Saved: a check that springs in (ytmls-saved-pop, liquid-glass.css) ----------
+  // A small glass capsule "✓ 保存しました" at the top of the lyrics (or the screen), shown for a
+  // moment when a save has finished, so it is seen without looking for a status line (the pane that
+  // saved often closes at once).
+  let savedPopTimer = 0;
+  function showSavedPop(text = '保存しました') {
+    if (typeof document === 'undefined' || !document.body) return;
+    document.querySelector('.ytmls-saved-pop')?.remove();
+    clearTimeout(savedPopTimer);
+    const pop = document.createElement('div');
+    pop.className = 'ytmls-saved-pop';
+    pop.setAttribute('role', 'status');
+    const check = document.createElement('span');
+    check.className = 'ytmls-saved-check';
+    check.setAttribute('aria-hidden', 'true');
+    pop.append(check, text);
+    const host = typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected && !practiceFullscreen.inert ? practiceFullscreen : document.body;
+    const panel = host === document.body && typeof panelEl !== 'undefined' && panelEl?.isConnected ? panelEl.getBoundingClientRect() : null;
+    if (panel && panel.width > 0) { pop.style.left = `${Math.round(panel.left + panel.width / 2)}px`; pop.style.top = `${Math.round(panel.top + 56)}px`; }
+    host.append(pop);
+    savedPopTimer = setTimeout(() => { pop.classList.add('is-leaving'); setTimeout(() => pop.remove(), 320); }, 1500);
   }
 
 // Feature: cover-sharpen.js
@@ -10255,6 +10401,24 @@ function buildFullscreenNowPlaying(box) {
  timeline.setAttribute('aria-hidden', 'true');
  box.append(timeline);
  box.nowTimeline = timeline;
+ // The pointer near the bottom edge: the hairline stays, grows a little thicker over a faint full
+ // track, and a press there jumps to that point of the song (ytmls-full-near-bottom, apple-shell.css).
+ const timelineHit = document.createElement('div');
+ timelineHit.className = 'ytmls-full-timeline-hit';
+ timelineHit.setAttribute('aria-hidden', 'true');
+ timelineHit.addEventListener('pointerdown', event => {
+  if (box.dataset.timeline === 'off' || event.button !== 0) return;
+  event.preventDefault(); event.stopPropagation();
+  const rect = timelineHit.getBoundingClientRect();
+  seekTo(Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width))));
+ });
+ box.append(timelineHit);
+ const nearBottom = event => {
+  const near = event.type !== 'pointerleave' && event.clientY >= box.getBoundingClientRect().bottom - 48;
+  if (box.classList.contains('ytmls-full-near-bottom') !== near) box.classList.toggle('ytmls-full-near-bottom', near);
+ };
+ box.addEventListener('pointermove', nearBottom, {passive: true});
+ box.addEventListener('pointerleave', nearBottom, {passive: true});
  // Like the Mac's full screen player: the controls (and the pointer) fade away after a few still
  // seconds and come back as soon as the mouse moves or a key is pressed. Not while one is in use.
  // The timer lives on the box so closing can stop it (it kept itself going after the close and

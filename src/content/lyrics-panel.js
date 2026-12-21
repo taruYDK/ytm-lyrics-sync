@@ -117,11 +117,13 @@
   }
 
   // keepOpen: the list stays open and is drawn again (pinning and unpinning show the change in place).
+  let justChosenCandidateId = "";
   function selectLyricsCandidate(candidateId, keepOpen = false) {
     const candidate = STATE.lyricCandidates.find((item) => item.id === candidateId);
     const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
     if (!candidate || !info || !STATE.lastTrackKey) return;
     STATE.manualSelectedCandidateId = candidateId;
+    if (STATE.activeCandidateId !== candidateId) justChosenCandidateId = candidateId;
     STATE.activeCandidateId = candidateId;
     if (applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration)) {
       // ローカル歌詞は専用ストレージが正本。通常キャッシュへ複製すると、
@@ -194,6 +196,8 @@
       button.type = "button";
       button.className = "ytmls-candidate-item ytmls-candidate-select";
       if (candidate.id === STATE.activeCandidateId) button.dataset.active = "true";
+      // Just switched to this one by hand: its check springs in once (liquid-glass.css), not on every redraw.
+      if (candidate.id === justChosenCandidateId) { button.classList.add("ytmls-just-chosen"); justChosenCandidateId = ""; }
 
       const textWrap = document.createElement("span");
       textWrap.className = "ytmls-candidate-text";
@@ -281,6 +285,7 @@
           return;
         }
         if (String(getAuthoritativeVideoId() || "") === videoId) { selectLyricsCandidate(candidate.id, true); redraw = true; }
+        if (typeof showSavedPop === "function") showSavedPop("この歌詞に固定しました");
         } finally {
           candidateSaveBusy = false;
           controls.forEach((control, index) => { control.disabled = disabledStates[index]; });
@@ -629,6 +634,7 @@
         if (videoId !== getAuthoritativeVideoId()) return;
         applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
         closeLyricsToolsPane();
+        if (typeof showSavedPop === "function") showSavedPop();
       } catch (error) { message.textContent = `保存できませんでした: ${error.message}`; message.dataset.error = "true"; }
       finally { reset.disabled = save.disabled = false; }
     });
@@ -798,6 +804,7 @@
       }
       delete STATE.localLyricsDrafts[videoId];
       if (applyLocalLyricsNow(info, stored.result) && save.isConnected) closeLyricsToolsPane();
+      if (typeof showSavedPop === "function") showSavedPop();
     });
 
     const remove = document.createElement("button");

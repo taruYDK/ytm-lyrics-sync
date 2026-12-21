@@ -1247,3 +1247,51 @@ html #ytmls-tools-pane button.ytmls-find-result:not(#_):disabled { opacity: .5; 
 #ytmls-tools-pane .ytmls-find-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
 /* The compact menu also lowers 歌詞を読み込み直す and タイミング調整 (their own height above wins otherwise). */
 #ytmls-more .ytmls-menu-compact #ytmls-playback-menu > :is(#ytmls-resync-button, #ytmls-track-offset-button) { min-height: 28px !important; }
+
+/* ---------- Light that follows the pointer on the glass (helpful-ui.js, ytmls-lg-follow) ----------
+   While the pointer moves over the "…" menu or a pane, a soft light rests under it on the surface,
+   and on the menu its rim glints a little brighter near it; it fades away when the pointer leaves.
+   --lg-hot is a registered number so the light can fade in and out. */
+@property --lg-hot { syntax: "<number>"; inherits: true; initial-value: 0; }
+:is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane) { --lg-mx: 50%; --lg-my: 0px; --lg-hot: 0; transition: --lg-hot .45s ease; }
+:is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane).ytmls-lg-follow { --lg-hot: 1; transition-duration: .2s; }
+:is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane)::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;
+  background: radial-gradient(220px circle at var(--lg-mx) var(--lg-my), rgb(255 255 255 / calc(.1 * var(--lg-hot))), transparent 65%);
+  mix-blend-mode: plus-lighter;
+}
+#ytmls-more > .ytmls-more-menu::before {
+  background: radial-gradient(130px circle at var(--lg-mx) var(--lg-my), rgb(255 255 255 / calc(.9 * var(--lg-hot))), transparent 70%), var(--lg-glint);
+}
+:root[data-ytmls-theme="light"] :is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane)::after { mix-blend-mode: normal; background: radial-gradient(220px circle at var(--lg-mx) var(--lg-my), rgb(255 255 255 / calc(.35 * var(--lg-hot))), transparent 65%); }
+html.ytmls-extra-motion-disabled :is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane)::after { display: none; }
+@media (prefers-reduced-motion: reduce) { :is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane)::after { display: none; } }
+
+/* ---------- Saved: a check that springs in (helpful-ui.js showSavedPop) ---------- */
+.ytmls-saved-pop {
+  position: fixed; left: 50%; top: 84px; z-index: 2147483600; translate: -50% 0; pointer-events: none;
+  display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 7px 9px; border-radius: 999px;
+  background: rgb(22 20 26 / .72); color: #fff; font: 600 13px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+  border: 1px solid rgb(255 255 255 / .16); box-shadow: 0 8px 24px rgb(0 0 0 / .3);
+  -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%);
+  animation: ytmlsSavedIn .32s cubic-bezier(.2, .9, .3, 1.2) both;
+}
+#ytmls-fullscreen > .ytmls-saved-pop { position: absolute; top: 72px; }
+.ytmls-saved-pop.is-leaving { animation: ytmlsSavedOut .3s ease both; }
+.ytmls-saved-check {
+  flex: none; width: 20px; height: 20px; border-radius: 50%; background: #34c759; position: relative;
+  animation: ytmlsSavedCheck .5s cubic-bezier(.2, 1.6, .4, 1) .05s both;
+}
+.ytmls-saved-check::after {
+  content: ""; position: absolute; inset: 4px; background: #fff;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-7' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-7' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+@keyframes ytmlsSavedIn { from { opacity: 0; transform: translateY(-6px) scale(.92); } }
+@keyframes ytmlsSavedOut { to { opacity: 0; transform: translateY(-4px) scale(.96); } }
+@keyframes ytmlsSavedCheck { 0% { transform: scale(0); } 60% { transform: scale(1.22); } 100% { transform: scale(1); } }
+/* A lyrics candidate just chosen by hand: its check springs in once. */
+#ytmls-tools-pane .ytmls-candidate-item.ytmls-just-chosen[data-active="true"] .ytmls-candidate-label::before { animation: ytmlsSavedCheck .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+:root[data-ytmls-theme="light"] .ytmls-saved-pop { background: rgb(255 255 255 / .82); color: #111; border-color: rgb(0 0 0 / .08); }
+html.ytmls-extra-motion-disabled :is(.ytmls-saved-pop, .ytmls-saved-check, .ytmls-candidate-label::before) { animation-duration: 1ms !important; }
+@media (prefers-reduced-motion: reduce) { :is(.ytmls-saved-pop, .ytmls-saved-check) { animation-duration: 1ms !important; } }
