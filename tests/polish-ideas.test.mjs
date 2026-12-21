@@ -101,12 +101,19 @@ test('a song without lyrics gets the next-song card in its last 20 seconds (with
   assert.match(read('src/content/main.js'), /tickPart\("checkNoLyricsOutro", checkNoLyricsOutro\)/);
 });
 
-test('when the song changes to the outro card song, its cover flies to the big cover', () => {
+test('when the song changes to the outro card song, its cover takes off at once and grows into the big cover', () => {
   const js = read('src/content/outro-next.js');
-  assert.match(js, /function hideOutroNextCards\(\) \{\s*hideOutroTint\(\);\s*for \(const card of document\.querySelectorAll\('\.ytmls-outro-next'\)\) \{\s*if \(card\.classList\.contains\('is-leaving'\)\) continue;\s*noteOutroCardForFlight\(card\);/);
-  assert.match(js, /if \(performance\.now\(\) - note\.at > 3000\) \{ outroCoverFlight = null; return; \}/);
-  assert.match(js, /String\(getAuthoritativeVideoId\(\) \|\| ''\) !== note\.videoId\) return;/);
+  assert.match(js, /function startOutroCoverFlight\(videoId\)/);
+  assert.match(js, /outroFlownVideoId === videoId\) return;/);
+  // From the card itself (its cover leaves it), or the place noted as it went (up to 3 s).
+  assert.match(js, /if \(from\.img\?\.isConnected\) from\.img\.style\.visibility = 'hidden';/);
+  assert.match(js, /performance\.now\(\) - outroCoverFlight\.at < 3000/);
+  // The big cover fades out under the copy; the copy gives way once the new picture is there.
+  assert.match(js, /host\.style\.setProperty\('opacity', '0', 'important'\);/);
+  assert.match(js, /now !== startSrc && img\.complete && img\.naturalWidth\) \|\| performance\.now\(\) - started > 1200/);
+  assert.match(js, /preloadOutroLargeCover\(song\.art\)/);
   assert.match(js, /if \(typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled\(\)\) return;/);
   assert.match(js, /if \(!player \|\| player\.hasAttribute\('video-mode'\)\) return null;/);
-  assert.match(read('src/content/main.js'), /tickPart\("checkOutroCoverFlight", checkOutroCoverFlight\)/);
+  // Started from the player snapshots the moment the song changes (not the 0.3 s tick only).
+  assert.match(read('src/content/player-bridge.js'), /if \(videoId && previousId && videoId !== previousId && typeof startOutroCoverFlight === "function"\)/);
 });

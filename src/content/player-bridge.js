@@ -44,6 +44,11 @@
       : now;
 
     STATE.levelInfo = payload.level && typeof payload.level === "object" ? payload.level : null;
+    // The song changed: the next-song card's cover flies to the big cover at once (outro-next.js).
+    const previousId = STATE.playerSnapshot?.videoId || "";
+    if (videoId && previousId && videoId !== previousId && typeof startOutroCoverFlight === "function") {
+      try { startOutroCoverFlight(videoId); } catch (_) {}
+    }
     STATE.playerSnapshot = {
       videoId,
       title: String(payload.title || ""),

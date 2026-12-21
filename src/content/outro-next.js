@@ -85,55 +85,124 @@ function checkNoLyricsOutro() {
 }
 
 // ---------- 次の曲カードのジャケットが、大きいジャケットへ飛んでいく ----------
-// When the song changes to the card's song, a copy of the card's small cover flies to the big cover
-// (the fullscreen view's when it is open, else the Now Playing page's) growing as it goes, and fades
-// into it on landing: "next is this song" runs straight into "this song has started". The card's
-// place is noted as it goes away; the flight waits up to 3 s for that song to start (a seek back,
-// which also ends the outro, starts nothing and the note runs out).
-let outroCoverFlight = null;
-function noteOutroCardForFlight(card) {
- const img = card.querySelector('img');
- if (!img || img.hidden || !img.complete || !img.naturalWidth || !card.dataset.song) return;
+// The moment the song changes to the card's song (startOutroCoverFlight, called from the player
+// snapshots in player-bridge.js, about 30 times a second), the card's cover itself takes off (it
+// leaves the card) and grows into the big cover: the fullscreen view's when it is open, else the
+// Now Playing page's. Meanwhile the big cover fades out, so its own switch to the new picture (and
+// its crossfade copies) is not seen under it; once that picture is there the flying copy simply
+// gives way to it. The copy uses a large version of the cover, loaded while the card shows.
+// The card already gone (the outro ended a moment before the change): its place, noted as it went,
+// is used for up to 3 s (a seek back starts no other song and the note runs out).
+let outroCoverFlight = null, outroFlightRunning = null;
+const outroLargeCovers = new Map(); // small cover address → a loaded Image of its large version
+function preloadOutroLargeCover(src) {
+ if (!src || outroLargeCovers.has(src) || typeof Image !== 'function' || typeof largeCoverUrl !== 'function') return;
+ const large = largeCoverUrl(src);
+ if (!large) return;
+ const image = new Image();
+ image.decoding = 'async';
+ image.src = large;
+ outroLargeCovers.set(src, image);
+ if (outroLargeCovers.size > 6) outroLargeCovers.delete(outroLargeCovers.keys().next().value);
+}
+function outroCardPlace(card) {
+ const img = card?.querySelector('img');
+ if (!img || img.hidden || img.style.visibility === 'hidden' || !img.complete || !img.naturalWidth || !card.dataset.song) return null;
  const rect = img.getBoundingClientRect();
- if (rect.width < 16 || !card.classList.contains('is-on') || getComputedStyle(card).opacity === '0') return;
- // The fullscreen view's card wins over the hidden panel's (the one that can be seen).
- if (outroCoverFlight && outroCoverFlight.at > performance.now() - 50 && outroCoverFlight.fullscreen) return;
- outroCoverFlight = {videoId: card.dataset.song, rect, src: img.currentSrc || img.src, radius: parseFloat(getComputedStyle(img).borderTopLeftRadius) || 9,
+ if (rect.width < 16 || !card.classList.contains('is-on')) return null;
+ return {videoId: card.dataset.song, rect, img, src: img.currentSrc || img.src, radius: parseFloat(getComputedStyle(img).borderTopLeftRadius) || 9,
   fullscreen: Boolean(card.closest('#ytmls-fullscreen')), at: performance.now()};
- checkOutroCoverFlight();
+}
+function noteOutroCardForFlight(card) {
+ const place = outroCardPlace(card);
+ if (!place) return;
+ // The fullscreen view's card wins over the hidden panel's (the one that can be seen).
+ if (outroCoverFlight && performance.now() - outroCoverFlight.at < 50 && outroCoverFlight.fullscreen && !place.fullscreen) return;
+ outroCoverFlight = place;
 }
 function outroFlightTarget() {
  const box = typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null;
- if (box?.isConnected && !box.inert) return box.querySelector('.ytmls-full-now .ytmls-full-cover');
+ if (box?.isConnected && !box.inert) {
+  const cover = box.querySelector('.ytmls-full-now .ytmls-full-cover');
+  return cover ? {img: cover, host: cover} : null;
+ }
  const player = document.querySelector('ytmusic-player-page ytmusic-player');
  if (!player || player.hasAttribute('video-mode')) return null;
- return player.querySelector('#song-image img');
+ const img = player.querySelector('#song-image img');
+ return img ? {img, host: player.querySelector('#song-image') || img} : null;
 }
 function checkOutroCoverFlight() {
- const note = outroCoverFlight;
- if (!note) return;
- if (performance.now() - note.at > 3000) { outroCoverFlight = null; return; }
- if (typeof getAuthoritativeVideoId !== 'function' || String(getAuthoritativeVideoId() || '') !== note.videoId) return;
+ if (outroCoverFlight && performance.now() - outroCoverFlight.at > 3000) outroCoverFlight = null;
+ if (outroCoverFlight && typeof getAuthoritativeVideoId === 'function' && String(getAuthoritativeVideoId() || '') === outroCoverFlight.videoId) startOutroCoverFlight(outroCoverFlight.videoId);
+}
+let outroFlownVideoId = '';
+function startOutroCoverFlight(videoId) {
+ // Once per song: the card's place noted as it goes (after the flight began) must not start a second one.
+ if (!videoId || outroFlightRunning?.videoId === videoId || outroFlownVideoId === videoId) return;
+ // The card still showing (the usual case): from where it is now. Else the place noted as it went.
+ const box = typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected && !practiceFullscreen.inert ? practiceFullscreen : null;
+ const card = (box || (typeof panelEl !== 'undefined' ? panelEl : null))?.querySelector?.(`:scope > .ytmls-outro-next[data-song="${CSS.escape(videoId)}"]`);
+ const from = outroCardPlace(card) || (outroCoverFlight?.videoId === videoId && performance.now() - outroCoverFlight.at < 3000 ? outroCoverFlight : null);
  outroCoverFlight = null;
+ if (!from) return;
+ outroFlownVideoId = videoId;
  if (typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled()) return;
  const target = outroFlightTarget();
- const to = target?.getBoundingClientRect();
- if (!to || to.width < 48 || to.bottom <= 0 || to.top >= innerHeight || getComputedStyle(target).visibility === 'hidden') return;
- const from = note.rect, radius = parseFloat(getComputedStyle(target).borderTopLeftRadius) || 12;
+ const to = target?.img.getBoundingClientRect();
+ if (!to || to.width < 48 || to.bottom <= 0 || to.top >= innerHeight || getComputedStyle(target.img).visibility === 'hidden') return;
+ const radius = parseFloat(getComputedStyle(target.img).borderTopLeftRadius) || 12;
+ const large = outroLargeCovers.get(from.src);
  const ghost = document.createElement('img');
  ghost.className = 'ytmls-full-cover-flight';
  ghost.alt = ''; ghost.setAttribute('aria-hidden', 'true');
- ghost.src = note.src;
+ ghost.src = large?.complete && large.naturalWidth ? large.src : from.src;
  Object.assign(ghost.style, {left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px'});
- const sx = from.width / to.width, sy = from.height / to.height;
  document.body.append(ghost);
+ // The card's cover leaves the card (it is the one flying).
+ if (from.img?.isConnected) from.img.style.visibility = 'hidden';
+ const sx = from.rect.width / to.width, sy = from.rect.height / to.height;
+ const startSrc = target.img.currentSrc || target.img.src || '';
+ const run = {videoId};
+ outroFlightRunning = run;
+ // The big cover fades out under the copy (its own change of picture is not seen). Set on the
+ // element with !important: music-glass.css keeps the page's cover at opacity 1 !important, which an
+ // animation cannot change.
+ const host = target.host, was = {opacity: host.style.getPropertyValue('opacity'), transition: host.style.getPropertyValue('transition')};
+ host.style.setProperty('transition', 'opacity .26s ease', 'important');
+ host.style.setProperty('opacity', '0', 'important');
+ const hide = {cancel() {
+  host.style.setProperty('transition', 'none', 'important');
+  if (was.opacity) host.style.setProperty('opacity', was.opacity); else host.style.removeProperty('opacity');
+  void host.offsetWidth;
+  if (was.transition) host.style.setProperty('transition', was.transition); else host.style.removeProperty('transition');
+ }};
  const flight = ghost.animate([
-  {transform: `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${sx},${sy})`, borderRadius: `${note.radius / sx}px / ${note.radius / sy}px`, boxShadow: '0 2px 8px rgb(0 0 0 / .3)'},
+  {transform: `translate(${from.rect.left - to.left}px,${from.rect.top - to.top}px) scale(${sx},${sy})`, borderRadius: `${from.radius / sx}px / ${from.radius / sy}px`, boxShadow: '0 2px 8px rgb(0 0 0 / .3)'},
   {transform: 'none', borderRadius: radius + 'px', boxShadow: '0 24px 60px rgb(0 0 0 / .45)'},
- ], {duration: 620, easing: 'cubic-bezier(.2, .9, .25, 1.03)', fill: 'forwards'});
- // Landed: the copy fades into the big cover (which shows the new song by then, or a moment later).
- const land = () => ghost.animate([{opacity: 1}, {opacity: 0}], {duration: 320, easing: 'ease', fill: 'forwards'}).finished.then(() => ghost.remove(), () => ghost.remove());
- flight.finished.then(land, () => ghost.remove());
+ ], {duration: 640, easing: 'cubic-bezier(.22, .9, .25, 1.02)', fill: 'forwards'});
+ let ended = false;
+ const finish = () => {
+  if (ended) return; ended = true;
+  hide.cancel();
+  ghost.remove();
+  if (outroFlightRunning === run) outroFlightRunning = null;
+ };
+ // Landed: wait until the big cover shows the new picture (up to 1.2 s), then the copy gives way.
+ const land = () => {
+  const started = performance.now();
+  const ready = () => {
+   if (ended) return;
+   const img = target.img, now = img.currentSrc || img.src || '';
+   if ((now && now !== startSrc && img.complete && img.naturalWidth) || performance.now() - started > 1200) {
+    hide.cancel();
+    ghost.animate([{opacity: 1}, {opacity: 0}], {duration: 180, easing: 'ease', fill: 'forwards'}).finished.then(finish, finish);
+    return;
+   }
+   requestAnimationFrame(ready);
+  };
+  ready();
+ };
+ flight.finished.then(land, finish);
 }
 
 // ---------- 次の曲までのカウントダウンバー ----------
@@ -232,7 +301,7 @@ function placeOutroNextCards() {
   card.dataset.song = song.videoId;
   const [img, text] = card.children;
   img.hidden = !/^https:/.test(song.art || '');
-  if (!img.hidden) img.src = song.art;
+  if (!img.hidden) { img.src = song.art; preloadOutroLargeCover(song.art); }
   text.children[1].textContent = song.artist ? `${song.title} — ${song.artist}` : song.title;
   card.setAttribute?.('aria-label', `次の曲を今すぐ再生：${text.children[1].textContent}`);
   text.children[2].textContent = song.line ? `「${song.line}」` : '';
