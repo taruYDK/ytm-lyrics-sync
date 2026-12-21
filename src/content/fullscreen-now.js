@@ -180,6 +180,8 @@ function buildFullscreenNowPlaying(box) {
   box.nowCenterObserver = new ResizeObserver(() => {
    const shift = `${Math.max(0, Math.round((now.offsetHeight - head.offsetHeight) / 2))}px`;
    if (now.style.getPropertyValue('--ytmls-idle-shift') !== shift) now.style.setProperty('--ytmls-idle-shift', shift);
+   // On the view too: a song without lyrics moves its note (in the list, beside this column) up by it.
+   if (box.style.getPropertyValue('--ytmls-idle-shift') !== shift) box.style.setProperty('--ytmls-idle-shift', shift);
   });
   box.nowCenterObserver.observe(now);
  }

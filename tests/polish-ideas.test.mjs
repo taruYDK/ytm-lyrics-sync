@@ -145,3 +145,10 @@ test('review 16: a fading tint is not reused, the same song flies again later, t
 test('review 16: a song without lyrics retries its card, and the fullscreen view opened in its outro gets one', () => {
   assert.match(read('src/content/outro-next.js'), /if \(outro && !outroNextSong && performance\.now\(\) - noLyricsOutroTriedAt > 2000\)/);
 });
+
+test('fullscreen, a song without lyrics: with the controls faded, the artwork comes down and the note comes up to meet in the middle', () => {
+  const css = read('extension/apple-shell.css');
+  assert.match(css, /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\)\[data-no-lyrics="true"\] \.ytmls-full-now > \.ytmls-full-head \{\s*transform: translateY\(var\(--ytmls-idle-shift, 0px\)\);/);
+  assert.match(css, /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\)\[data-no-lyrics="true"\] > \.ytmls-full-list \{\s*transform: translateY\(calc\(-1 \* var\(--ytmls-idle-shift, 0px\)\)\);/);
+  assert.match(read('src/content/fullscreen-now.js'), /box\.style\.setProperty\('--ytmls-idle-shift', shift\);/);
+});

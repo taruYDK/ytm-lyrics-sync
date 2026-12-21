@@ -1711,16 +1711,29 @@ html.ytmls-extra-motion-disabled .ytmls-am-repeat.is-one-new svg path:nth-of-typ
 
 /* Fullscreen, controls faded (ytmls-full-idle): the artwork and title glide down by half of what faded
    under them (fullscreen-now.js --ytmls-idle-shift), so what is left sits in the middle of the screen;
-   back up at once when the controls return. Not with the setting off (data-idle-center), for a song
-   without lyrics (one column already in the middle), in the compact layout, or with motion off (no glide). */
+   back up at once when the controls return. Not with the setting off (data-idle-center), in the compact
+   layout, or with motion off (no glide). A song without lyrics: below. */
 #ytmls-fullscreen.ytmls-full-mac .ytmls-full-now > .ytmls-full-head { transition: transform .35s cubic-bezier(.2, .8, .3, 1); }
 #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not([data-idle-center="off"]):not([data-no-lyrics="true"]) .ytmls-full-now > .ytmls-full-head {
   transform: translateY(var(--ytmls-idle-shift, 0px)); transition: transform .9s cubic-bezier(.4, 0, .2, 1);
 }
+/* A song without lyrics (one column: artwork and title, the controls, then the note この曲の歌詞はありません
+   under them): with the controls faded, the artwork and title come down and the note comes up by the
+   same amount, so the two meet in the middle of the screen (the artwork stayed at the top and the note
+   at the bottom, with the empty place of the controls between them). */
+#ytmls-fullscreen.ytmls-full-mac[data-no-lyrics="true"] > .ytmls-full-list { transition: transform .35s cubic-bezier(.2, .8, .3, 1); }
+#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not([data-idle-center="off"])[data-no-lyrics="true"] .ytmls-full-now > .ytmls-full-head {
+  transform: translateY(var(--ytmls-idle-shift, 0px)); transition: transform .9s cubic-bezier(.4, 0, .2, 1);
+}
+#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not([data-idle-center="off"])[data-no-lyrics="true"] > .ytmls-full-list {
+  transform: translateY(calc(-1 * var(--ytmls-idle-shift, 0px))); transition: transform .9s cubic-bezier(.4, 0, .2, 1);
+}
 @media (max-width: 860px), (max-height: 520px) {
   #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle .ytmls-full-now > .ytmls-full-head { transform: none; }
+  #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle[data-no-lyrics="true"] > .ytmls-full-list { transform: none; }
 }
-html.ytmls-extra-motion-disabled #ytmls-fullscreen.ytmls-full-mac .ytmls-full-now > .ytmls-full-head { transition: none !important; }
+html.ytmls-extra-motion-disabled #ytmls-fullscreen.ytmls-full-mac .ytmls-full-now > .ytmls-full-head,
+html.ytmls-extra-motion-disabled #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics="true"] > .ytmls-full-list { transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   #ytmls-fullscreen.ytmls-full-mac .ytmls-full-now > .ytmls-full-head { transition: none !important; }
 }
