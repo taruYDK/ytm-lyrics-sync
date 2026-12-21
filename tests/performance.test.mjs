@@ -258,3 +258,15 @@ test('軽量モード was removed: a saved "on" is cleared once, and no class is
  assert.deepEqual(removed,['musicGlassLightweight']);
  assert.equal(classes.has('ytmls-lyrics-motion-lightweight'),false);
 });
+
+test('light: the menu is measured only on change, the pointer light is not inherited, the line fill writes only the piece it passes', () => {
+  const read = p => fs.readFileSync(p, 'utf8');
+  const ui = read('src/content/helpful-ui.js'), css = read('extension/liquid-glass.css'), style = read('extension/style.css'), tracking = read('src/content/tracking.js');
+  assert.match(ui, /if \(key !== packedMenuFor\) \{ packedMenuFor = key; measureMoreMenu\(menu, body, details, merge\); \}/);
+  assert.match(ui, /more\.closest\?\.\('#ytmls-fullscreen'\) \? Infinity/);
+  for (const name of ['hot', 'mx', 'my']) assert.match(css, new RegExp(`@property --lg-${name} \\{[^}]*inherits: false;`));
+  assert.doesNotMatch(style, /\[style\*="--ytmls-word-progress"\]/);
+  assert.match(tracking, /if \(part\.ytmlsFill !== own\) \{ part\.ytmlsFill = own; part\.style\.setProperty\("--ytmls-word-progress", own\); \}/);
+  // Leaving an element unrouted puts the shared gain back as well.
+  assert.match(read('extension/player-bridge.js'), /if \(levelValue !== 1\) \{ levelValue = 1; try \{ levelGain\.gain\.setTargetAtTime\(1,/);
+});

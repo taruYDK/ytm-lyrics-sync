@@ -118,7 +118,12 @@
     let want = 1;
     if (levelOn && levelDb != null) want = Math.min(2.818, Math.max(.25, Math.pow(10, -levelDb / 20) / levelYtFactor));
     const routed = media && levelSources.has(media);
-    if (!routed && (Math.abs(20 * Math.log10(want)) < .5 || !media || !levelMediaUsable(media) || !levelRoute(media))) { levelValue = 1; return; }
+    if (!routed && (Math.abs(20 * Math.log10(want)) < .5 || !media || !levelMediaUsable(media) || !levelRoute(media))) {
+      // Not routed (a new element, nothing to change): the gain node goes back to 1 too. Left where the
+      // last song had it, an element routed earlier and used again would play at that song's gain.
+      if (levelValue !== 1) { levelValue = 1; try { levelGain.gain.setTargetAtTime(1, levelCtx.currentTime, .1); } catch (_) {} }
+      return;
+    }
     if (Math.abs(want - levelValue) < .005) return;
     levelValue = want;
     try { levelGain.gain.setTargetAtTime(want, levelCtx.currentTime, .25); } catch (_) {}

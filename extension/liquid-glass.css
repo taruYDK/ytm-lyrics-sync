@@ -12,7 +12,6 @@
      cover tint (a dark tinted fill turned muddy brown over yellow artwork). The darkening keeps small
      text readable over bright covers. */
   --lg-fill: rgb(255 255 255 / .08);
-  --lg-fill-pill: rgb(255 255 255 / .07);
   /* Glass pills: lighter at the top, one thin rim that is brightest along the top edge. */
   /* Clear glass like iOS: almost no fill (the backdrop is only brightened), no outline. Light catches
      the rim in two glints, strong at the top-left and softer at the bottom-right, and glows faintly
@@ -43,7 +42,6 @@
   --lg-ink: 25 28 32;
   --lg-fill: rgb(250 250 252 / .66);
   --lg-backdrop: blur(40px) saturate(150%) brightness(1.04);
-  --lg-fill-pill: rgb(255 255 255 / .4);
   --lg-glint: linear-gradient(rgb(255 255 255 / .7), rgb(255 255 255 / .7));
   --lg-pill-fill: linear-gradient(rgb(255 255 255 / .32), rgb(255 255 255 / .32));
   --lg-pill-rim: var(--lg-glint);
@@ -401,7 +399,6 @@ html.ytmls-switch-lens #ytmls-track-offset-popover .ytmls-track-offset-range:not
     #ytmls-tools > .ytmls-tool-button, #ytmls-more > summary.ytmls-tool-button, #ytmls-helpful > button.ytmls-tool-button, #ytmls-helpful > .ytmls-source-badge,
     ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button), #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return)) {
     --lg-fill: var(--lg-fill-solid);
-    --lg-fill-pill: var(--lg-fill-solid);
     --lg-pill-fill: linear-gradient(var(--lg-fill-solid), var(--lg-fill-solid));
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   }
@@ -1251,9 +1248,14 @@ html #ytmls-tools-pane button.ytmls-find-result:not(#_):disabled { opacity: .5; 
 /* ---------- Light that follows the pointer on the glass (helpful-ui.js, ytmls-lg-follow) ----------
    While the pointer moves over the "…" menu or a pane, a soft light rests under it on the surface,
    and on the menu its rim glints a little brighter near it; it fades away when the pointer leaves.
-   --lg-hot is a registered number so the light can fade in and out. */
-@property --lg-hot { syntax: "<number>"; inherits: true; initial-value: 0; }
-:is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane) { --lg-mx: 50%; --lg-my: 0px; --lg-hot: 0; transition: --lg-hot .45s ease; }
+   --lg-hot is a registered number so the light can fade in and out. None of the three is inherited:
+   only the two pseudo-elements that draw the light take them, else every row of the menu was styled
+   again at each move of the pointer. */
+@property --lg-hot { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --lg-mx { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --lg-my { syntax: "<length>"; inherits: false; initial-value: 0px; }
+:is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane)::after, #ytmls-more > .ytmls-more-menu::before { --lg-hot: inherit; --lg-mx: inherit; --lg-my: inherit; }
+:is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane) { --lg-hot: 0; transition: --lg-hot .45s ease; }
 :is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane).ytmls-lg-follow { --lg-hot: 1; transition-duration: .2s; }
 :is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane)::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;

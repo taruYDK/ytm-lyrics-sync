@@ -1697,7 +1697,7 @@ html.ytmls-fullscreen-still #ytmls-panel :is(.ytmls-line, .ytmls-word) { transit
    - with furigana (readings.js data-reading-parts): each piece, text and furigana, fills its own share
      (--ytmls-part-progress), the way a word with furigana does (the furigana sit outside the box's
      text, and a fill on the box left them blank). */
-:is(#ytmls-panel[data-word-tracking="silky"] .ytmls-line.ytmls-active, #ytmls-fullscreen[data-word-tracking="silky"] .ytmls-full-line.active) > .ytmls-line-text[style*="--ytmls-word-progress"] {
+:is(#ytmls-panel[data-word-tracking="silky"] .ytmls-line.ytmls-active, #ytmls-fullscreen[data-word-tracking="silky"] .ytmls-full-line.active) > .ytmls-line-text.ytmls-filling {
   --ytmls-line-fill: rgba(var(--ytmls-ink), 1);
   --ytmls-line-unfilled: rgba(var(--ytmls-ink), .5);
   background-image: linear-gradient(90deg,
@@ -1707,8 +1707,8 @@ html.ytmls-fullscreen-still #ytmls-panel :is(.ytmls-line, .ytmls-word) { transit
   -webkit-box-decoration-break: slice; box-decoration-break: slice;
   color: transparent; -webkit-text-fill-color: transparent;
 }
-:is(#ytmls-panel[data-word-tracking="silky"] .ytmls-line.ytmls-active, #ytmls-fullscreen[data-word-tracking="silky"] .ytmls-full-line.active) > .ytmls-line-text[style*="--ytmls-word-progress"][data-reading-parts="true"] { background-image: none; }
-:is(#ytmls-panel[data-word-tracking="silky"] .ytmls-line.ytmls-active, #ytmls-fullscreen[data-word-tracking="silky"] .ytmls-full-line.active) > .ytmls-line-text[style*="--ytmls-word-progress"][data-reading-parts="true"] :is(rb, rt, .ytmls-reading-plain) {
+:is(#ytmls-panel[data-word-tracking="silky"] .ytmls-line.ytmls-active, #ytmls-fullscreen[data-word-tracking="silky"] .ytmls-full-line.active) > .ytmls-line-text.ytmls-filling[data-reading-parts="true"] { background-image: none; }
+:is(#ytmls-panel[data-word-tracking="silky"] .ytmls-line.ytmls-active, #ytmls-fullscreen[data-word-tracking="silky"] .ytmls-full-line.active) > .ytmls-line-text.ytmls-filling[data-reading-parts="true"] :is(rb, rt, .ytmls-reading-plain) {
   background-image: linear-gradient(90deg,
     var(--ytmls-line-fill) 0%, var(--ytmls-line-fill) var(--ytmls-part-progress, 0%),
     var(--ytmls-line-unfilled) calc(var(--ytmls-part-progress, 0%) + 6%), var(--ytmls-line-unfilled) 100%);

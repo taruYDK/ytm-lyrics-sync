@@ -8726,15 +8726,36 @@ function hideOutroNextCards() {
     if (!Number.isFinite(end) || end - start > LINE_FILL_MAX_SECONDS) end = start + Math.min(LINE_FILL_MAX_SECONDS, Math.max(2, String(line.text || "").length * 0.28));
     const progress = Math.max(0, Math.min(1, (currentTime - start) / (end - start)));
     const value = (progress * 100).toFixed(2) + "%";
-    if (box.style.getPropertyValue("--ytmls-word-progress") !== value) box.style.setProperty("--ytmls-word-progress", value);
+    // With furigana, each piece fills its own share of the line. The progress is written on the pieces,
+    // held within each one's share, so only the piece the fill is passing changes: written on the line
+    // it is inherited, and every piece (text and furigana) was styled again at every frame.
+    if (box.dataset.readingParts === "true") {
+      if (box.style.getPropertyValue("--ytmls-word-progress")) { box.style.removeProperty("--ytmls-word-progress"); if (!box.style.length) box.removeAttribute("style"); }
+      for (const part of box.children) {
+        const share = part.ytmlsShare;
+        const own = share ? (Math.max(share[0], Math.min(share[1], progress)) * 100).toFixed(2) + "%" : value;
+        if (part.ytmlsFill !== own) { part.ytmlsFill = own; part.style.setProperty("--ytmls-word-progress", own); }
+      }
+      if (!box.classList.contains("ytmls-filling")) box.classList.add("ytmls-filling");
+      lineFillLeft = true;
+      return;
+    }
+    if (box.style.getPropertyValue("--ytmls-word-progress") !== value) {
+      box.style.setProperty("--ytmls-word-progress", value);
+      // The rules look for this class, not for the style attribute: a [style*=…] rule is matched again
+      // for every piece of the line each time the value is written (at every frame).
+      if (!box.classList.contains("ytmls-filling")) box.classList.add("ytmls-filling");
+    }
     lineFillLeft = true;
   }
   // Other lines show no fill (a line left or jumped past).
   function clearLineFill(children, idx) {
     if (typeof listEl?.querySelectorAll !== "function") return;
-    for (const box of listEl.querySelectorAll(".ytmls-line-text[style]")) {
+    for (const box of listEl.querySelectorAll(".ytmls-line-text.ytmls-filling")) {
       if (box.parentElement === children[idx]) continue;
       box.style.removeProperty("--ytmls-word-progress");
+      box.classList?.remove("ytmls-filling");
+      if (box.dataset?.readingParts === "true") for (const part of box.children) { part.ytmlsFill = ""; part.style.removeProperty("--ytmls-word-progress"); }
       // The empty style attribute goes too: lines filled once are not looked through again.
       if (!box.style.length) box.removeAttribute("style");
     }
@@ -9061,10 +9082,11 @@ function hideOutroNextCards() {
       if (!part.reading) {
         if (!timed) { fragment.appendChild(document.createTextNode(part.text)); continue; }
         const plain = document.createElement('span'); plain.className = 'ytmls-reading-plain'; plain.textContent = part.text;
-        plain.style.setProperty('--ytmls-part-progress', progress); fragment.appendChild(plain); continue;
+        plain.style.setProperty('--ytmls-part-progress', progress); plain.ytmlsShare = [start / text.length, cursor / text.length];
+        fragment.appendChild(plain); continue;
       }
       const ruby = document.createElement('ruby'); ruby.className = 'ytmls-ruby';
-      if (timed) ruby.style.setProperty('--ytmls-part-progress', progress);
+      if (timed) { ruby.style.setProperty('--ytmls-part-progress', progress); ruby.ytmlsShare = [start / text.length, cursor / text.length]; }
       const base = document.createElement('rb'); base.textContent = part.text;
       const reading = document.createElement('rt'); reading.textContent = part.reading;
       reading.setAttribute('aria-hidden', 'true');
@@ -9333,8 +9355,10 @@ function hideOutroNextCards() {
     return STATE.lastTrackKey ? '同期歌詞が見つかりません' : '曲の読み込み待ち';
   }
   function fitMoreMenu(more, menu) {
-    if (!more.open || !panelEl) return;
-    const panelBottom = panelEl.getBoundingClientRect().bottom;
+    if (!more.open || !panelEl) { packedMenuFor = ''; return; }
+    // In the fullscreen view the menu is not in the panel: only the window limits it (the hidden
+    // panel's height made its rows compact there with room to spare).
+    const panelBottom = more.closest?.('#ytmls-fullscreen') ? Infinity : panelEl.getBoundingClientRect().bottom;
     const menuTop = more.getBoundingClientRect().top + menu.offsetTop;
     const available = Math.max(0, Math.floor(Math.min(window.innerHeight, panelBottom) - menuTop - 8));
     const maxHeight = available + 'px';
@@ -9350,15 +9374,30 @@ function hideOutroNextCards() {
   //      changes every row's height: that made the whole menu jump up and down.
   // The scroll bar stays only as a last resort on a very short window.
   const COMMON_MENU_HINT = '曲と歌詞の読み込み後に使用できます';
+  // What the last measurement was made for: measuring lays the menu out twice, and it ran several
+  // times a second while the menu was open (over half of the extension's work then).
+  let packedMenuFor = '';
   let diagnosticsExtraHeight = 104; // what an open 診断情報 adds (its contents, measured when shown)
   function packMoreMenu(menu) {
     const body = menu.querySelector?.('.ytmls-more-body');
     if (!body) return;
     const waiting = [...body.querySelectorAll('.ytmls-menu-hint[data-common]')].filter(hint => !hint.hidden).length;
     const merge = waiting >= 2;
+    const details = body.querySelector('.ytmls-diagnostic-details');
+    // Measured again only when something that changes the height did.
+    const rows = [...body.querySelectorAll('button, .ytmls-menu-hint')].filter(row => !row.hidden).map(row => row.textContent.length).join();
+    const key = [menu.style.maxHeight, window.innerWidth, merge, Boolean(details?.open), rows].join('|');
+    if (key !== packedMenuFor) { packedMenuFor = key; measureMoreMenu(menu, body, details, merge); }
+    // Opened 診断情報 that still does not fit: bring its rows into view once.
+    if (details?.open && !details.dataset.ytmlsShown && body.scrollHeight > body.clientHeight + 1) {
+      details.dataset.ytmlsShown = '1';
+      body.scrollTo?.({top: body.scrollHeight, behavior: 'smooth'});
+    }
+    if (details && !details.open) delete details.dataset.ytmlsShown;
+  }
+  function measureMoreMenu(menu, body, details, merge) {
     menu.classList.toggle('ytmls-hints-merged', merge);
     // Measured without the compact rows first, so it goes back to normal rows when there is room.
-    const details = body.querySelector('.ytmls-diagnostic-details');
     menu.classList.remove('ytmls-menu-compact');
     // The height with 診断情報 fully open, whether it is closed, opening or closing (its open/close
     // motion changes its height for a moment; measuring that made the rows switch back and forth).
@@ -9371,12 +9410,6 @@ function hideOutroNextCards() {
     const room = Number.isFinite(max) ? max - (menu.offsetHeight - body.clientHeight) : body.clientHeight;
     const compact = body.scrollHeight + Math.max(0, extra) > room + 1;
     if (compact) menu.classList.add('ytmls-menu-compact');
-    // Opened 診断情報 that still does not fit: bring its rows into view once.
-    if (details?.open && !details.dataset.ytmlsShown && body.scrollHeight > body.clientHeight + 1) {
-      details.dataset.ytmlsShown = '1';
-      body.scrollTo?.({top: body.scrollHeight, behavior: 'smooth'});
-    }
-    if (details && !details.open) delete details.dataset.ytmlsShown;
   }
 
   function updateHelpfulUi() {
@@ -10256,10 +10289,15 @@ function syncPracticeFullscreenTracking() {
   for(let i=0;i<source.length&&i<target.length;i++){const word=source[i],copy=target[i];if(copy.className!==word.className)copy.className=word.className;const css=word.style.cssText;if(copy.style.cssText!==css)copy.style.cssText=css;}
   // A line timed by the line: how far its text has filled (tracking.js updateLineFill).
   const fill=original.firstElementChild,fillCopy=row.firstElementChild;
-  if(fill?.classList.contains('ytmls-line-text')&&fillCopy?.classList.contains('ytmls-line-text')&&fillCopy.style.cssText!==fill.style.cssText)fillCopy.style.cssText=fill.style.cssText;
+  if(fill?.classList.contains('ytmls-line-text')&&fillCopy?.classList.contains('ytmls-line-text')){
+   if(fillCopy.style.cssText!==fill.style.cssText)fillCopy.style.cssText=fill.style.cssText;
+   const filling=fill.classList.contains('ytmls-filling');if(fillCopy.classList.contains('ytmls-filling')!==filling)fillCopy.classList.toggle('ytmls-filling',filling);
+   // With furigana the fill is on the pieces (only the one it is passing changes).
+   if(fill.dataset.readingParts==='true')for(let i=0;i<fill.children.length&&i<fillCopy.children.length;i++){const value=fill.children[i].ytmlsFill,copy=fillCopy.children[i];if(value&&copy.ytmlsFill!==value){copy.ytmlsFill=value;copy.style.setProperty('--ytmls-word-progress',value);}}
+  }
  }
  // The lines left behind lose their fill (the copies were made while one was being sung).
- if(changed)for(const box of list.querySelectorAll('.ytmls-line-text[style]'))if(box.parentElement!==list.children[index])box.removeAttribute('style');
+ if(changed)for(const box of list.querySelectorAll('.ytmls-line-text.ytmls-filling'))if(box.parentElement!==list.children[index]){box.removeAttribute('style');box.classList.remove('ytmls-filling');for(const part of box.children){part.ytmlsFill='';part.style?.removeProperty('--ytmls-word-progress');}}
  if(tracking&&row&&box.pendingFollow&&performance.now()>=(box.manualUntil||0)){
   const rect=list.getBoundingClientRect(),lineRect=row.getBoundingClientRect();
   const top=Math.max(0,list.scrollTop+lineRect.top-(typeof lyricsWaveOffset==='function'?lyricsWaveOffset(row):0)-rect.top+lineRect.height/2-list.clientHeight*(STATE.trackingPosition||30)/100);
@@ -10405,6 +10443,7 @@ function fitPracticeMoreMenu(event) {
  const more = event.currentTarget, menu = more?.querySelector('.ytmls-more-menu');
  if (!more?.open || !menu) return;
  menu.style.maxHeight = Math.max(160, Math.floor(innerHeight - more.getBoundingClientRect().bottom - 24)) + 'px';
+ if (typeof packMoreMenu === 'function') packMoreMenu(menu);
 }
 function practiceMenuLeave(event) {
  const button = event.target?.closest?.('button');

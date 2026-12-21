@@ -32,8 +32,10 @@
     return STATE.lastTrackKey ? '同期歌詞が見つかりません' : '曲の読み込み待ち';
   }
   function fitMoreMenu(more, menu) {
-    if (!more.open || !panelEl) return;
-    const panelBottom = panelEl.getBoundingClientRect().bottom;
+    if (!more.open || !panelEl) { packedMenuFor = ''; return; }
+    // In the fullscreen view the menu is not in the panel: only the window limits it (the hidden
+    // panel's height made its rows compact there with room to spare).
+    const panelBottom = more.closest?.('#ytmls-fullscreen') ? Infinity : panelEl.getBoundingClientRect().bottom;
     const menuTop = more.getBoundingClientRect().top + menu.offsetTop;
     const available = Math.max(0, Math.floor(Math.min(window.innerHeight, panelBottom) - menuTop - 8));
     const maxHeight = available + 'px';
@@ -49,15 +51,30 @@
   //      changes every row's height: that made the whole menu jump up and down.
   // The scroll bar stays only as a last resort on a very short window.
   const COMMON_MENU_HINT = '曲と歌詞の読み込み後に使用できます';
+  // What the last measurement was made for: measuring lays the menu out twice, and it ran several
+  // times a second while the menu was open (over half of the extension's work then).
+  let packedMenuFor = '';
   let diagnosticsExtraHeight = 104; // what an open 診断情報 adds (its contents, measured when shown)
   function packMoreMenu(menu) {
     const body = menu.querySelector?.('.ytmls-more-body');
     if (!body) return;
     const waiting = [...body.querySelectorAll('.ytmls-menu-hint[data-common]')].filter(hint => !hint.hidden).length;
     const merge = waiting >= 2;
+    const details = body.querySelector('.ytmls-diagnostic-details');
+    // Measured again only when something that changes the height did.
+    const rows = [...body.querySelectorAll('button, .ytmls-menu-hint')].filter(row => !row.hidden).map(row => row.textContent.length).join();
+    const key = [menu.style.maxHeight, window.innerWidth, merge, Boolean(details?.open), rows].join('|');
+    if (key !== packedMenuFor) { packedMenuFor = key; measureMoreMenu(menu, body, details, merge); }
+    // Opened 診断情報 that still does not fit: bring its rows into view once.
+    if (details?.open && !details.dataset.ytmlsShown && body.scrollHeight > body.clientHeight + 1) {
+      details.dataset.ytmlsShown = '1';
+      body.scrollTo?.({top: body.scrollHeight, behavior: 'smooth'});
+    }
+    if (details && !details.open) delete details.dataset.ytmlsShown;
+  }
+  function measureMoreMenu(menu, body, details, merge) {
     menu.classList.toggle('ytmls-hints-merged', merge);
     // Measured without the compact rows first, so it goes back to normal rows when there is room.
-    const details = body.querySelector('.ytmls-diagnostic-details');
     menu.classList.remove('ytmls-menu-compact');
     // The height with 診断情報 fully open, whether it is closed, opening or closing (its open/close
     // motion changes its height for a moment; measuring that made the rows switch back and forth).
@@ -70,12 +87,6 @@
     const room = Number.isFinite(max) ? max - (menu.offsetHeight - body.clientHeight) : body.clientHeight;
     const compact = body.scrollHeight + Math.max(0, extra) > room + 1;
     if (compact) menu.classList.add('ytmls-menu-compact');
-    // Opened 診断情報 that still does not fit: bring its rows into view once.
-    if (details?.open && !details.dataset.ytmlsShown && body.scrollHeight > body.clientHeight + 1) {
-      details.dataset.ytmlsShown = '1';
-      body.scrollTo?.({top: body.scrollHeight, behavior: 'smooth'});
-    }
-    if (details && !details.open) delete details.dataset.ytmlsShown;
   }
 
   function updateHelpfulUi() {

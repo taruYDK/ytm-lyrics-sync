@@ -22,7 +22,7 @@ test('light follows the pointer on the glass, at most one write a frame, not on 
   assert.match(js, /if \(!frame\) frame = requestAnimationFrame\(paint\);/);
   assert.match(js, /if \(event\.pointerType === 'touch'\) return;/);
   const css = read('extension/liquid-glass.css');
-  assert.match(css, /@property --lg-hot \{ syntax: "<number>"; inherits: true; initial-value: 0; \}/);
+  assert.match(css, /@property --lg-hot \{ syntax: "<number>"; inherits: false; initial-value: 0; \}/);
   assert.match(css, /html\.ytmls-extra-motion-disabled :is\(#ytmls-more > \.ytmls-more-menu, #ytmls-tools-pane\)::after \{ display: none; \}/);
 });
 

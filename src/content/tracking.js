@@ -337,15 +337,36 @@
     if (!Number.isFinite(end) || end - start > LINE_FILL_MAX_SECONDS) end = start + Math.min(LINE_FILL_MAX_SECONDS, Math.max(2, String(line.text || "").length * 0.28));
     const progress = Math.max(0, Math.min(1, (currentTime - start) / (end - start)));
     const value = (progress * 100).toFixed(2) + "%";
-    if (box.style.getPropertyValue("--ytmls-word-progress") !== value) box.style.setProperty("--ytmls-word-progress", value);
+    // With furigana, each piece fills its own share of the line. The progress is written on the pieces,
+    // held within each one's share, so only the piece the fill is passing changes: written on the line
+    // it is inherited, and every piece (text and furigana) was styled again at every frame.
+    if (box.dataset.readingParts === "true") {
+      if (box.style.getPropertyValue("--ytmls-word-progress")) { box.style.removeProperty("--ytmls-word-progress"); if (!box.style.length) box.removeAttribute("style"); }
+      for (const part of box.children) {
+        const share = part.ytmlsShare;
+        const own = share ? (Math.max(share[0], Math.min(share[1], progress)) * 100).toFixed(2) + "%" : value;
+        if (part.ytmlsFill !== own) { part.ytmlsFill = own; part.style.setProperty("--ytmls-word-progress", own); }
+      }
+      if (!box.classList.contains("ytmls-filling")) box.classList.add("ytmls-filling");
+      lineFillLeft = true;
+      return;
+    }
+    if (box.style.getPropertyValue("--ytmls-word-progress") !== value) {
+      box.style.setProperty("--ytmls-word-progress", value);
+      // The rules look for this class, not for the style attribute: a [style*=…] rule is matched again
+      // for every piece of the line each time the value is written (at every frame).
+      if (!box.classList.contains("ytmls-filling")) box.classList.add("ytmls-filling");
+    }
     lineFillLeft = true;
   }
   // Other lines show no fill (a line left or jumped past).
   function clearLineFill(children, idx) {
     if (typeof listEl?.querySelectorAll !== "function") return;
-    for (const box of listEl.querySelectorAll(".ytmls-line-text[style]")) {
+    for (const box of listEl.querySelectorAll(".ytmls-line-text.ytmls-filling")) {
       if (box.parentElement === children[idx]) continue;
       box.style.removeProperty("--ytmls-word-progress");
+      box.classList?.remove("ytmls-filling");
+      if (box.dataset?.readingParts === "true") for (const part of box.children) { part.ytmlsFill = ""; part.style.removeProperty("--ytmls-word-progress"); }
       // The empty style attribute goes too: lines filled once are not looked through again.
       if (!box.style.length) box.removeAttribute("style");
     }

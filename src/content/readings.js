@@ -61,10 +61,11 @@
       if (!part.reading) {
         if (!timed) { fragment.appendChild(document.createTextNode(part.text)); continue; }
         const plain = document.createElement('span'); plain.className = 'ytmls-reading-plain'; plain.textContent = part.text;
-        plain.style.setProperty('--ytmls-part-progress', progress); fragment.appendChild(plain); continue;
+        plain.style.setProperty('--ytmls-part-progress', progress); plain.ytmlsShare = [start / text.length, cursor / text.length];
+        fragment.appendChild(plain); continue;
       }
       const ruby = document.createElement('ruby'); ruby.className = 'ytmls-ruby';
-      if (timed) ruby.style.setProperty('--ytmls-part-progress', progress);
+      if (timed) { ruby.style.setProperty('--ytmls-part-progress', progress); ruby.ytmlsShare = [start / text.length, cursor / text.length]; }
       const base = document.createElement('rb'); base.textContent = part.text;
       const reading = document.createElement('rt'); reading.textContent = part.reading;
       reading.setAttribute('aria-hidden', 'true');
