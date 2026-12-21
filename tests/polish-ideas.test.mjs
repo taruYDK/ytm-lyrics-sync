@@ -91,3 +91,12 @@ test('the outro next-song card plays that song when pressed (or Enter / Space)',
   assert.match(js, /if \(event\.key !== 'Enter' && event\.key !== ' '\) return;/);
   assert.match(read('extension/lyrics-motion.css'), /\.ytmls-outro-next\.is-on:not\(\.is-leaving\) \{ pointer-events: auto; cursor: pointer; \}/);
 });
+
+test('a song without lyrics gets the next-song card in its last 20 seconds (without dimming the panel)', () => {
+  const js = read('src/content/outro-next.js');
+  assert.match(js, /const NO_LYRICS_OUTRO_SECONDS = 20;/);
+  assert.match(js, /if \(STATE\.lines\?\.length\) return;/);
+  assert.match(js, /duration > 40 && Number\.isFinite\(time\) && time >= duration - NO_LYRICS_OUTRO_SECONDS && time < duration/);
+  assert.doesNotMatch(js.slice(js.indexOf('function checkNoLyricsOutro'), js.indexOf('// ---------- 次の曲までのカウントダウンバー')), /setLyricsOutro|dataset\.outro/);
+  assert.match(read('src/content/main.js'), /tickPart\("checkNoLyricsOutro", checkNoLyricsOutro\)/);
+});

@@ -22,6 +22,7 @@
 
     if (STATE.enabled) {
       tickPart("detectImmediateTrackTransition", detectImmediateTrackTransition);
+      if (typeof checkNoLyricsOutro === "function") tickPart("checkNoLyricsOutro", checkNoLyricsOutro);
 
       // 歌詞取得前(hasSync=false)でも遷移ガードを必ず進める。
       // v1.6.3はここがRAF側のhasSync判定に阻まれ、endedVideoIdを

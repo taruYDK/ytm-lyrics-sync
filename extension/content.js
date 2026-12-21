@@ -8021,6 +8021,21 @@ async function showOutroNext(on) {
  placeOutroNextCards();
 }
 
+// A song without lyrics has no "after the last line" (tracking.js lyricsOutroReached never runs), so
+// its card never came. For it, the last 20 seconds count as the outro (songs over 40 s). Only the
+// card: the panel's dimming of the lyrics (data-outro) stays off, it would dim この曲の歌詞はありません.
+const NO_LYRICS_OUTRO_SECONDS = 20;
+function checkNoLyricsOutro() {
+ if (STATE.lines?.length) return; // the lyrics' own outro (tracking.js) decides
+ const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
+ const duration = Number(typeof getAuthoritativeDuration === 'function' ? getAuthoritativeDuration(media) : NaN);
+ const time = Number(typeof getAuthoritativePlaybackTime === 'function' ? getAuthoritativePlaybackTime(media) : NaN);
+ const outro = Number.isFinite(duration) && duration > 40 && Number.isFinite(time) && time >= duration - NO_LYRICS_OUTRO_SECONDS && time < duration;
+ if (STATE.lyricsOutro === outro) return;
+ STATE.lyricsOutro = outro;
+ void showOutroNext(outro);
+}
+
 // ---------- 次の曲までのカウントダウンバー ----------
 // A thin bar along the card's bottom fills up until the song ends and the next one starts. One
 // linear animation of transform: scaleX per card, run by the browser; it is only lined up again
@@ -11470,6 +11485,7 @@ function ensureEnhancementControls(){
 
     if (STATE.enabled) {
       tickPart("detectImmediateTrackTransition", detectImmediateTrackTransition);
+      if (typeof checkNoLyricsOutro === "function") tickPart("checkNoLyricsOutro", checkNoLyricsOutro);
 
       // 歌詞取得前(hasSync=false)でも遷移ガードを必ず進める。
       // v1.6.3はここがRAF側のhasSync判定に阻まれ、endedVideoIdを
