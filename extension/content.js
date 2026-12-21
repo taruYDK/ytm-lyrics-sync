@@ -8059,6 +8059,8 @@ function preloadOutroLargeCover(src) {
  const image = new Image();
  image.decoding = 'async';
  image.src = large;
+ // Decoded now, so the flying copy can be drawn at once when the song changes.
+ image.decode?.().catch(() => {});
  outroLargeCovers.set(src, image);
  if (outroLargeCovers.size > 6) outroLargeCovers.delete(outroLargeCovers.keys().next().value);
 }
@@ -8113,7 +8115,11 @@ function startOutroCoverFlight(videoId) {
  ghost.className = 'ytmls-full-cover-flight';
  ghost.alt = ''; ghost.setAttribute('aria-hidden', 'true');
  ghost.src = large?.complete && large.naturalWidth ? large.src : from.src;
- Object.assign(ghost.style, {left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px'});
+ // Only transform (and opacity) move: the graphics card runs those even while the page is busy with
+ // the new song. Its corners and shadow animated too before, which only the page itself can draw:
+ // with the page busy at the song change, the flight stopped for a moment and jumped ("かくっ").
+ Object.assign(ghost.style, {left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px',
+  borderRadius: radius + 'px', boxShadow: '0 18px 44px rgb(0 0 0 / .4)'});
  document.body.append(ghost);
  // The card's cover leaves the card (it is the one flying).
  if (from.img?.isConnected) from.img.style.visibility = 'hidden';
@@ -8134,8 +8140,8 @@ function startOutroCoverFlight(videoId) {
   if (was.transition) host.style.setProperty('transition', was.transition); else host.style.removeProperty('transition');
  }};
  const flight = ghost.animate([
-  {transform: `translate(${from.rect.left - to.left}px,${from.rect.top - to.top}px) scale(${sx},${sy})`, borderRadius: `${from.radius / sx}px / ${from.radius / sy}px`, boxShadow: '0 2px 8px rgb(0 0 0 / .3)'},
-  {transform: 'none', borderRadius: radius + 'px', boxShadow: '0 24px 60px rgb(0 0 0 / .45)'},
+  {transform: `translate(${from.rect.left - to.left}px,${from.rect.top - to.top}px) scale(${sx},${sy})`},
+  {transform: 'none'},
  ], {duration: 640, easing: 'cubic-bezier(.22, .9, .25, 1.02)', fill: 'forwards'});
  let ended = false;
  const finish = () => {

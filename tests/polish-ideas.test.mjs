@@ -117,3 +117,12 @@ test('when the song changes to the outro card song, its cover takes off at once 
   // Started from the player snapshots the moment the song changes (not the 0.3 s tick only).
   assert.match(read('src/content/player-bridge.js'), /if \(videoId && previousId && videoId !== previousId && typeof startOutroCoverFlight === "function"\)/);
 });
+
+test('the outro cover flight moves only transform (smooth even while the page is busy with the new song)', () => {
+  const js = read('src/content/outro-next.js');
+  const start = js.indexOf('const flight = ghost.animate(['), end = js.indexOf('], {duration: 640', start);
+  const frames = js.slice(start, end);
+  assert.match(frames, /transform:/);
+  assert.doesNotMatch(frames, /borderRadius|boxShadow/);
+  assert.match(js, /image\.decode\?\.\(\)\.catch\(\(\) => \{\}\);/);
+});
