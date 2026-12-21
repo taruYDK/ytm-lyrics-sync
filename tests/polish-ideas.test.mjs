@@ -100,3 +100,13 @@ test('a song without lyrics gets the next-song card in its last 20 seconds (with
   assert.doesNotMatch(js.slice(js.indexOf('function checkNoLyricsOutro'), js.indexOf('// ---------- 次の曲までのカウントダウンバー')), /setLyricsOutro|dataset\.outro/);
   assert.match(read('src/content/main.js'), /tickPart\("checkNoLyricsOutro", checkNoLyricsOutro\)/);
 });
+
+test('when the song changes to the outro card song, its cover flies to the big cover', () => {
+  const js = read('src/content/outro-next.js');
+  assert.match(js, /function hideOutroNextCards\(\) \{\s*hideOutroTint\(\);\s*for \(const card of document\.querySelectorAll\('\.ytmls-outro-next'\)\) \{\s*if \(card\.classList\.contains\('is-leaving'\)\) continue;\s*noteOutroCardForFlight\(card\);/);
+  assert.match(js, /if \(performance\.now\(\) - note\.at > 3000\) \{ outroCoverFlight = null; return; \}/);
+  assert.match(js, /String\(getAuthoritativeVideoId\(\) \|\| ''\) !== note\.videoId\) return;/);
+  assert.match(js, /if \(typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled\(\)\) return;/);
+  assert.match(js, /if \(!player \|\| player\.hasAttribute\('video-mode'\)\) return null;/);
+  assert.match(read('src/content/main.js'), /tickPart\("checkOutroCoverFlight", checkOutroCoverFlight\)/);
+});

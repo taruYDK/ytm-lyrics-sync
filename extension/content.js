@@ -8036,6 +8036,58 @@ function checkNoLyricsOutro() {
  void showOutroNext(outro);
 }
 
+// ---------- 次の曲カードのジャケットが、大きいジャケットへ飛んでいく ----------
+// When the song changes to the card's song, a copy of the card's small cover flies to the big cover
+// (the fullscreen view's when it is open, else the Now Playing page's) growing as it goes, and fades
+// into it on landing: "next is this song" runs straight into "this song has started". The card's
+// place is noted as it goes away; the flight waits up to 3 s for that song to start (a seek back,
+// which also ends the outro, starts nothing and the note runs out).
+let outroCoverFlight = null;
+function noteOutroCardForFlight(card) {
+ const img = card.querySelector('img');
+ if (!img || img.hidden || !img.complete || !img.naturalWidth || !card.dataset.song) return;
+ const rect = img.getBoundingClientRect();
+ if (rect.width < 16 || !card.classList.contains('is-on') || getComputedStyle(card).opacity === '0') return;
+ // The fullscreen view's card wins over the hidden panel's (the one that can be seen).
+ if (outroCoverFlight && outroCoverFlight.at > performance.now() - 50 && outroCoverFlight.fullscreen) return;
+ outroCoverFlight = {videoId: card.dataset.song, rect, src: img.currentSrc || img.src, radius: parseFloat(getComputedStyle(img).borderTopLeftRadius) || 9,
+  fullscreen: Boolean(card.closest('#ytmls-fullscreen')), at: performance.now()};
+ checkOutroCoverFlight();
+}
+function outroFlightTarget() {
+ const box = typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null;
+ if (box?.isConnected && !box.inert) return box.querySelector('.ytmls-full-now .ytmls-full-cover');
+ const player = document.querySelector('ytmusic-player-page ytmusic-player');
+ if (!player || player.hasAttribute('video-mode')) return null;
+ return player.querySelector('#song-image img');
+}
+function checkOutroCoverFlight() {
+ const note = outroCoverFlight;
+ if (!note) return;
+ if (performance.now() - note.at > 3000) { outroCoverFlight = null; return; }
+ if (typeof getAuthoritativeVideoId !== 'function' || String(getAuthoritativeVideoId() || '') !== note.videoId) return;
+ outroCoverFlight = null;
+ if (typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled()) return;
+ const target = outroFlightTarget();
+ const to = target?.getBoundingClientRect();
+ if (!to || to.width < 48 || to.bottom <= 0 || to.top >= innerHeight || getComputedStyle(target).visibility === 'hidden') return;
+ const from = note.rect, radius = parseFloat(getComputedStyle(target).borderTopLeftRadius) || 12;
+ const ghost = document.createElement('img');
+ ghost.className = 'ytmls-full-cover-flight';
+ ghost.alt = ''; ghost.setAttribute('aria-hidden', 'true');
+ ghost.src = note.src;
+ Object.assign(ghost.style, {left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px'});
+ const sx = from.width / to.width, sy = from.height / to.height;
+ document.body.append(ghost);
+ const flight = ghost.animate([
+  {transform: `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${sx},${sy})`, borderRadius: `${note.radius / sx}px / ${note.radius / sy}px`, boxShadow: '0 2px 8px rgb(0 0 0 / .3)'},
+  {transform: 'none', borderRadius: radius + 'px', boxShadow: '0 24px 60px rgb(0 0 0 / .45)'},
+ ], {duration: 620, easing: 'cubic-bezier(.2, .9, .25, 1.03)', fill: 'forwards'});
+ // Landed: the copy fades into the big cover (which shows the new song by then, or a moment later).
+ const land = () => ghost.animate([{opacity: 1}, {opacity: 0}], {duration: 320, easing: 'ease', fill: 'forwards'}).finished.then(() => ghost.remove(), () => ghost.remove());
+ flight.finished.then(land, () => ghost.remove());
+}
+
 // ---------- 次の曲までのカウントダウンバー ----------
 // A thin bar along the card's bottom fills up until the song ends and the next one starts. One
 // linear animation of transform: scaleX per card, run by the browser; it is only lined up again
@@ -8231,6 +8283,7 @@ function hideOutroNextCards() {
  hideOutroTint();
  for (const card of document.querySelectorAll('.ytmls-outro-next')) {
   if (card.classList.contains('is-leaving')) continue;
+  noteOutroCardForFlight(card);
   card.classList.add('is-leaving');
   card.classList.remove('is-on');
   setTimeout(() => card.remove(), 400);
@@ -11486,6 +11539,7 @@ function ensureEnhancementControls(){
     if (STATE.enabled) {
       tickPart("detectImmediateTrackTransition", detectImmediateTrackTransition);
       if (typeof checkNoLyricsOutro === "function") tickPart("checkNoLyricsOutro", checkNoLyricsOutro);
+      if (typeof checkOutroCoverFlight === "function") tickPart("checkOutroCoverFlight", checkOutroCoverFlight);
 
       // 歌詞取得前(hasSync=false)でも遷移ガードを必ず進める。
       // v1.6.3はここがRAF側のhasSync判定に阻まれ、endedVideoIdを
