@@ -386,7 +386,10 @@
     lyricEl.hidden = !lyric;
     tipEl.classList.toggle('has-lyric', Boolean(lyric));
     tipEl.classList.toggle('is-beside', beside);
-    let leftPx = Math.min(innerWidth - 24, Math.max(24, x));
+    // Centred on the point, kept inside the window by its own width (a longer tip, such as the volume
+    // with what 曲ごとの音量をそろえる does, ran off the right edge by the volume slider).
+    const half = (tipEl.offsetWidth || 48) / 2;
+    let leftPx = Math.min(innerWidth - 8 - half, Math.max(8 + half, x));
     if (beside) {
       const gap = 32, width = tipEl.offsetWidth; // clear of the pointer (a hand reaches ~20-30 px right of its point)
       leftPx = x + gap + width <= innerWidth - 8 ? x + gap : Math.max(8, x - gap - width);
@@ -424,7 +427,10 @@
       const rect = slider.getBoundingClientRect();
       if (!rect.width) return;
       const {volume, muted} = getVolume();
-      showTip(muted ? '消音' : `${volume}%`, rect.left + rect.width * (muted ? 0 : volume / 100), rect.bottom + 6, hideAfter, slider);
+      // Under the number, what 曲ごとの音量をそろえる does to this song (content.js), if anything.
+      let level = '';
+      try { level = muted ? '' : String(globalThis.ytmlsSongLevelNote?.() || ''); } catch (_) {}
+      showTip(muted ? '消音' : `${volume}%`, rect.left + rect.width * (muted ? 0 : volume / 100), rect.bottom + 6, hideAfter, slider, {lyric: level});
     };
     const fromPointer = event => {
       const rect = slider.getBoundingClientRect();
@@ -646,6 +652,26 @@
     if (ui.elapsed.textContent !== elapsed) ui.elapsed.textContent = elapsed;
     const remaining = Number.isFinite(duration) && duration > 0 ? `-${formatTime(duration - time)}` : '';
     if (ui.remaining.textContent !== remaining) ui.remaining.textContent = remaining;
+    updateLcdLyric(time, duration);
+  }
+
+  // The lyric being sung, one line under the title, while the Now Playing page (and so the lyrics)
+  // is closed: browsing the home page or a playlist, the words can still be followed. A new line
+  // slides up into place. Only with timed lyrics of the playing song (ytmlsLyricAt, content.js).
+  function updateLcdLyric(time, duration) {
+    if (!ui.lyric || !ui.lcd) return;
+    let text = '';
+    if (!root.classList.contains('ytmls-am-page-open') && !root.classList.contains('ytmls-fullscreen-open')) {
+      try { text = String(globalThis.ytmlsLyricAt?.(time, duration) || ''); } catch (_) {}
+    }
+    const on = Boolean(text);
+    if (ui.lcd.classList.contains('has-lyric') !== on) ui.lcd.classList.toggle('has-lyric', on);
+    if (!on || ui.lyric.textContent === text) return;
+    const first = !ui.lyric.textContent;
+    ui.lyric.textContent = text;
+    ui.lyric.title = text;
+    if (first || typeof ui.lyric.animate !== 'function' || root.classList.contains('ytmls-extra-motion-disabled') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    ui.lyric.animate([{transform: 'translateY(70%)', opacity: 0}, {transform: 'none', opacity: 1}], {duration: 320, easing: 'cubic-bezier(.2, .9, .3, 1)'});
   }
 
   function progressLoop(...args) {
@@ -1272,7 +1298,12 @@
     ui.title.className = 'ytmls-am-title';
     ui.subtitle = document.createElement('span');
     ui.subtitle.className = 'ytmls-am-subtitle';
-    info.append(ui.title, ui.subtitle);
+    // The lyric being sung, in place of the artist line while the Now Playing page is closed
+    // (updateLcdLyric). Under the pointer the artist line comes back.
+    ui.lyric = document.createElement('span');
+    ui.lyric.className = 'ytmls-am-lyric';
+    ui.lyric.setAttribute('aria-hidden', 'true');
+    info.append(ui.title, ui.subtitle, ui.lyric);
     info.addEventListener('click', togglePlayerPage);
     ui.art.addEventListener('click', togglePlayerPage);
     ui.progress = document.createElement('div');

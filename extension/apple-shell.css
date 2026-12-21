@@ -1744,3 +1744,9 @@ html[data-ytmls-cover-lyrics="true"] ytmusic-player-page ytmusic-player:not([vid
   background: linear-gradient(transparent calc(100% - 7px), rgb(255 255 255 / .22) 0 calc(100% - 2px), transparent 0);
 }
 #ytmls-fullscreen.ytmls-full-near-bottom:not([data-timeline="off"]) > .ytmls-full-timeline { height: 5px; background: #fff; }
+
+/* The lyric being sung, in place of the artist line, while the Now Playing page is closed
+   (apple-shell.js updateLcdLyric); under the pointer the artist line comes back. */
+.ytmls-am-lyric { display: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; font-size: 12px; font-weight: 500; color: rgb(var(--am-ink) / .86); }
+.ytmls-am-lcd.has-lyric:not(:hover) .ytmls-am-subtitle { display: none; }
+.ytmls-am-lcd.has-lyric:not(:hover) .ytmls-am-lyric { display: block; }

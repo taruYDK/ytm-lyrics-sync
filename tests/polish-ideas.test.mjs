@@ -54,3 +54,23 @@ test('saved: a check springs in after saving, and on a candidate just chosen by 
   assert.match(read('extension/popup.js'), /element\.classList\.add\("is-saved"\)/);
   assert.match(read('extension/popup-apple.css'), /\.is-saved::before \{/);
 });
+
+test('top bar: the lyric being sung in place of the artist while the Now Playing page is closed', () => {
+  const js = read('extension/apple-shell.js');
+  assert.match(js, /ui\.lyric\.className = 'ytmls-am-lyric';/);
+  assert.match(js, /function updateLcdLyric\(time, duration\)/);
+  assert.match(js, /if \(!root\.classList\.contains\('ytmls-am-page-open'\) && !root\.classList\.contains\('ytmls-fullscreen-open'\)\)/);
+  assert.match(js, /updateLcdLyric\(time, duration\);/);
+  const css = read('extension/apple-shell.css');
+  assert.match(css, /\.ytmls-am-lcd\.has-lyric:not\(:hover\) \.ytmls-am-subtitle \{ display: none; \}/);
+  assert.match(css, /\.ytmls-am-lcd\.has-lyric:not\(:hover\) \.ytmls-am-lyric \{ display: block; \}/);
+});
+
+test('volume tip says what 曲ごとの音量をそろえる does to this song, and stays inside the window', () => {
+  const bridge = read('src/content/player-bridge.js');
+  assert.match(bridge, /globalThis\.ytmlsSongLevelNote = \(\) => \{/);
+  assert.match(bridge, /`この曲は \+\$\{db\.toFixed\(1\)\}dB 上げています`/);
+  const js = read('extension/apple-shell.js');
+  assert.match(js, /level = muted \? '' : String\(globalThis\.ytmlsSongLevelNote\?\.\(\) \|\| ''\);/);
+  assert.match(js, /let leftPx = Math\.min\(innerWidth - 8 - half, Math\.max\(8 \+ half, x\)\);/);
+});

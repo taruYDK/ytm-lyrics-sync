@@ -623,6 +623,16 @@ function perfProbeHint() {
     sendToPlayerBridge({ type: 'toggle-playback', payload: { videoId } });
   }
 
+  // 曲ごとの音量をそろえる, in words for the volume tip (apple-shell.js): how much this song is raised or
+  // lowered now ('' when it is off or the song needs nothing).
+  globalThis.ytmlsSongLevelNote = () => {
+    const level = STATE.levelInfo;
+    if (!STATE.enabled || !level || level.on === false || level.state !== "running") return "";
+    const db = 20 * Math.log10(Number(level.gain) || 1);
+    if (!Number.isFinite(db) || Math.abs(db) < 0.5) return "";
+    return db > 0 ? `この曲は +${db.toFixed(1)}dB 上げています` : `この曲は ${Math.abs(db).toFixed(1)}dB 下げています`;
+  };
+
   if (typeof ytmlsBridge !== "undefined") ytmlsBridge.listen((data) => {
     if (!data || data.type !== "snapshot") return;
     const payload = data.payload || {};
