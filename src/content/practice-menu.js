@@ -13,7 +13,8 @@ const PRACTICE_SONG_ONLY = ['showRomaji', 'showTranslation'];
 // Whether this song's own value shows anything other than the common settings would. A switch put
 // back to the common value is no longer this song's own: it is not saved, and the reset row goes.
 function practiceSettingDiffers(key, value) {
-  if (key === 'fontSize') return Boolean(practiceGlobal.fontSizePerSong) && Number(value) !== Number(practiceGlobal.fontSize);
+  if (key === 'fontSize')
+    return Boolean(practiceGlobal.fontSizePerSong) && Number(value) !== Number(practiceGlobal.fontSize);
   // A reading switched off in the settings is off for every song whatever the song says.
   if (key === 'readingJapanese' || key === 'readingEnglish') return practiceGlobal[key] !== false && value === false;
   if (key === 'showRomaji') return value === true;
@@ -137,7 +138,8 @@ function ensurePracticeControls() {
 // first and then opens it by the panel. 全画面で表示 and A・A・A (the view has its own A−/A+) are
 // hidden there (style.css).
 function adoptPracticeMoreMenu(box, corner, close) {
-  const more = typeof lyricsToolsEl !== 'undefined' && lyricsToolsEl ? lyricsToolsEl.querySelector?.('#ytmls-more') : null;
+  const more =
+    typeof lyricsToolsEl !== 'undefined' && lyricsToolsEl ? lyricsToolsEl.querySelector?.('#ytmls-more') : null;
   if (!more || !corner?.insertBefore) return;
   more.open = false;
   box.moreHome = {parent: more.parentNode, next: more.nextSibling};
@@ -254,7 +256,9 @@ document.addEventListener?.(
     const row = event.target?.closest?.('#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line');
     if (!row || row.contains(event.relatedTarget)) return;
     const full = row.classList.contains('ytmls-full-line');
-    const index = full ? Array.prototype.indexOf.call(row.parentElement?.children || [], row) : Number(row.dataset.index);
+    const index = full
+      ? Array.prototype.indexOf.call(row.parentElement?.children || [], row)
+      : Number(row.dataset.index);
     // Fullscreen: only while its lines are this song's (just after a song change the last song's can
     // still be on screen, and a click on them does not seek).
     const current =

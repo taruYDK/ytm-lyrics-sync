@@ -8,19 +8,29 @@
   globalThis.__ytmlsDetailsMotion = true;
 
   const onExtensionPage = location.protocol === 'chrome-extension:';
-  const SCOPE = onExtensionPage ? 'details' : '#ytmls-panel details, #ytmls-fullscreen details, #ytmls-track-offset-popover details';
+  const SCOPE = onExtensionPage
+    ? 'details'
+    : '#ytmls-panel details, #ytmls-fullscreen details, #ytmls-track-offset-popover details';
   const EXCLUDE = '#ytmls-more';
 
   function motionAllowed() {
     const root = document.documentElement;
     if (root.classList.contains('ytmls-extra-motion-disabled')) return false;
-    try { return !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return true; }
+    try {
+      return !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (_) {
+      return true;
+    }
   }
 
   // Height of the section with only its summary showing.
   function closedHeight(details, summary) {
-    const style = getComputedStyle(details), own = getComputedStyle(summary);
-    const edges = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((sum, key) => sum + (parseFloat(style[key]) || 0), 0);
+    const style = getComputedStyle(details),
+      own = getComputedStyle(summary);
+    const edges = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce(
+      (sum, key) => sum + (parseFloat(style[key]) || 0),
+      0
+    );
     const margins = (parseFloat(own.marginTop) || 0) + (parseFloat(own.marginBottom) || 0);
     return summary.getBoundingClientRect().height + edges + margins;
   }
@@ -36,22 +46,40 @@
     for (const fade of details.ytmlsFades || []) fade.cancel();
     details.ytmlsFades = [];
     details.ytmlsOpening = opening;
-    if (opening) { details.open = true; delete details.dataset.closing; } else details.dataset.closing = 'true';
+    if (opening) {
+      details.open = true;
+      delete details.dataset.closing;
+    } else details.dataset.closing = 'true';
     details.style.height = '';
     const to = opening ? details.getBoundingClientRect().height : closedHeight(details, summary);
     const distance = Math.abs(to - from);
-    const duration = Math.round(Math.min(420, 220 + distance * .5));
+    const duration = Math.round(Math.min(420, 220 + distance * 0.5));
     details.style.overflow = 'hidden';
-    const fold = details.animate({height: [`${from}px`, `${to}px`]}, {
-      duration,
-      // Opening settles with a hint of give; closing folds in and stops softly.
-      easing: opening ? 'cubic-bezier(.25, 1.12, .4, 1)' : 'cubic-bezier(.3, .7, .25, 1)',
-    });
+    const fold = details.animate(
+      {height: [`${from}px`, `${to}px`]},
+      {
+        duration,
+        // Opening settles with a hint of give; closing folds in and stops softly.
+        easing: opening ? 'cubic-bezier(.25, 1.12, .4, 1)' : 'cubic-bezier(.3, .7, .25, 1)'
+      }
+    );
     for (const child of details.children) {
       if (child === summary) continue;
-      details.ytmlsFades.push(child.animate(opening ? [{opacity: 0, transform: 'translateY(-4px)'}, {opacity: 1, transform: 'none'}] : [{opacity: 1}, {opacity: 0}], {
-        duration: opening ? duration : duration * .6, easing: 'ease-out', fill: opening ? 'none' : 'forwards',
-      }));
+      details.ytmlsFades.push(
+        child.animate(
+          opening
+            ? [
+                {opacity: 0, transform: 'translateY(-4px)'},
+                {opacity: 1, transform: 'none'}
+              ]
+            : [{opacity: 1}, {opacity: 0}],
+          {
+            duration: opening ? duration : duration * 0.6,
+            easing: 'ease-out',
+            fill: opening ? 'none' : 'forwards'
+          }
+        )
+      );
     }
     details.ytmlsFold = fold;
     const finish = () => {
@@ -66,12 +94,16 @@
     fold.finished.then(finish, () => {});
   }
 
-  document.addEventListener('click', event => {
-    const summary = event.target.closest?.('summary');
-    const details = summary?.parentElement;
-    if (!details || details.tagName !== 'DETAILS' || details.querySelector(':scope > summary') !== summary) return;
-    if (!details.matches(SCOPE) || details.matches(EXCLUDE) || !details.animate || !motionAllowed()) return;
-    event.preventDefault();
-    toggle(details, summary);
-  }, true);
+  document.addEventListener(
+    'click',
+    event => {
+      const summary = event.target.closest?.('summary');
+      const details = summary?.parentElement;
+      if (!details || details.tagName !== 'DETAILS' || details.querySelector(':scope > summary') !== summary) return;
+      if (!details.matches(SCOPE) || details.matches(EXCLUDE) || !details.animate || !motionAllowed()) return;
+      event.preventDefault();
+      toggle(details, summary);
+    },
+    true
+  );
 })();

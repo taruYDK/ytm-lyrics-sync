@@ -3,7 +3,13 @@ const PRACTICE_NEAR_PX = 120; // how close the pointer must come to show the ful
 const PRACTICE_KEY = 'ytmlsTrackDisplayV280';
 // showTranslation: 和訳 for every song (the settings page); each song can still turn it on or off.
 // fontSizePerSong: 文字サイズを曲ごとに覚える (the settings page): 小・中・大 then save for the song only.
-const PRACTICE_GLOBAL_DEFAULTS = YTMLSSettings.defaults('fontSize', 'readingJapanese', 'readingEnglish', 'showTranslation', 'fontSizePerSong');
+const PRACTICE_GLOBAL_DEFAULTS = YTMLSSettings.defaults(
+  'fontSize',
+  'readingJapanese',
+  'readingEnglish',
+  'showTranslation',
+  'fontSizePerSong'
+);
 let practiceData = {},
   practiceGlobal = {...PRACTICE_GLOBAL_DEFAULTS};
 let practiceLocalReady = false,
@@ -31,11 +37,14 @@ function practicePrefs() {
   // 文字サイズを曲ごとに覚える is on: then a song's own size (saved by 小・中・大) wins.
   if (!practiceGlobal.fontSizePerSong) prefs.fontSize = practiceGlobal.fontSize;
   // Global OFF suppresses readings without discarding the per-track preference.
-  for (const key of ['readingJapanese', 'readingEnglish']) prefs[key] = practiceGlobal[key] !== false && prefs[key] !== false;
+  for (const key of ['readingJapanese', 'readingEnglish'])
+    prefs[key] = practiceGlobal[key] !== false && prefs[key] !== false;
   return prefs;
 }
 function practiceCurrent(id, lines = STATE.lines) {
-  return Boolean(id && id === practiceVideoId() && id === STATE.displayedVideoId && lines === STATE.lines && STATE.enabled);
+  return Boolean(
+    id && id === practiceVideoId() && id === STATE.displayedVideoId && lines === STATE.lines && STATE.enabled
+  );
 }
 // Only the fields this version uses, in the shape the storage check accepts. Entries saved by older
 // versions can hold other fields; writing them back made the whole save fail for that song.
@@ -62,7 +71,12 @@ function cleanPracticeEntry(entry) {
 }
 async function savePracticeEntry(id, entry) {
   if (!id) throw Error('曲を読み込んでください');
-  const data = await sendUserDataMutation({action: 'entry', key: PRACTICE_KEY, videoId: id, entry: cleanPracticeEntry(entry)});
+  const data = await sendUserDataMutation({
+    action: 'entry',
+    key: PRACTICE_KEY,
+    videoId: id,
+    entry: cleanPracticeEntry(entry)
+  });
   practiceData = data[PRACTICE_KEY] || practiceData;
   if (id === practiceVideoId()) {
     applyPracticePrefs();
@@ -255,7 +269,9 @@ async function refreshPracticeExtras() {
       tokenizer = await getJapaneseReadingTokenizer();
     } catch (_) {
       if (token === practiceExtrasGeneration && practiceCurrent(id, lines))
-        showLyricsReadingStatus('ローマ字辞書を読み込めませんでした。ページを再読み込みしてください。', {hideAfter: 8000});
+        showLyricsReadingStatus('ローマ字辞書を読み込めませんでした。ページを再読み込みしてください。', {
+          hideAfter: 8000
+        });
     }
   }
   for (let i = 0; i < lines.length; i++) {
@@ -270,7 +286,11 @@ async function refreshPracticeExtras() {
       el.textContent = text;
       row.append(el);
     };
-    if (prefs.showRomaji && tokenizer && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(line.text || '')) {
+    if (
+      prefs.showRomaji &&
+      tokenizer &&
+      /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(line.text || '')
+    ) {
       try {
         let romaji = practiceRomajiCache.get(line.text);
         if (romaji === undefined) {
@@ -292,7 +312,8 @@ async function refreshPracticeExtras() {
     // On for every song (not this one by its own switch): a Japanese song, or one the browser cannot
     // translate, says nothing (that would show on every such song).
     const own =
-      (practiceEntry(id).settings || {}).showTranslation === true || practicePendingSettings[id]?.showTranslation === true;
+      (practiceEntry(id).settings || {}).showTranslation === true ||
+      practicePendingSettings[id]?.showTranslation === true;
     if (prep.error) {
       if (own) showTranslationNotice(prep.error);
     } else {
@@ -353,7 +374,9 @@ function showTranslationNotice(text, keep = false) {
 // The same note as a second line in the 和訳 row, for when the "…" menu is open and covers the one
 // under the buttons.
 function showTranslationMenuNote(text) {
-  const name = lyricsToolsEl?.querySelector('#ytmls-practice-controls > button[data-setting="showTranslation"] .ytmls-menu-name');
+  const name = lyricsToolsEl?.querySelector(
+    '#ytmls-practice-controls > button[data-setting="showTranslation"] .ytmls-menu-name'
+  );
   if (!name) return;
   let note = name.querySelector('#ytmls-translation-note');
   if (!note) {

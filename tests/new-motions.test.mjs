@@ -1,5 +1,5 @@
 import test from 'node:test';
-import assert from 'node:assert/strict';
+import assert from './assert.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {featureSource, matchCode, SETTINGS} from './sources.mjs';
@@ -8,7 +8,13 @@ const read = file => fs.readFileSync(new URL('../' + file, import.meta.url), 'ut
 
 function trackingContext(lines) {
   const panelEl = {dataset: {}};
-  const context = {STATE: {lines, lyricsOutro: false}, panelEl, performance, requestAnimationFrame() {}, cancelAnimationFrame() {}};
+  const context = {
+    STATE: {lines, lyricsOutro: false},
+    panelEl,
+    performance,
+    requestAnimationFrame() {},
+    cancelAnimationFrame() {}
+  };
   vm.runInNewContext(read('src/content/tracking.js'), context);
   return context;
 }
@@ -17,7 +23,7 @@ test('outro: dims only after the last sung line has ended; an empty end marker d
   const lines = [
     {time: 10, end: 14, text: 'first'},
     {time: 14, end: 20, text: 'last'},
-    {time: 20, end: null, text: ''},
+    {time: 20, end: null, text: ''}
   ];
   const c = trackingContext(lines);
   assert.equal(c.lyricsOutroReached(0, 12), false);
@@ -35,17 +41,32 @@ test('outro: dims only after the last sung line has ended; an empty end marker d
 
 test('long word: marked with its hold time from 0.9 seconds, unmarked otherwise', () => {
   const c = trackingContext([]);
-  const props = {}, classes = new Set();
+  const props = {},
+    classes = new Set();
   const el = {
-    classList: {contains: n => classes.has(n), toggle: (n, on) => { if (on) classes.add(n); else classes.delete(n); }},
-    style: {getPropertyValue: n => props[n] || '', setProperty: (n, v) => { props[n] = v; }, removeProperty: n => { delete props[n]; }},
+    classList: {
+      contains: n => classes.has(n),
+      toggle: (n, on) => {
+        if (on) classes.add(n);
+        else classes.delete(n);
+      }
+    },
+    style: {
+      getPropertyValue: n => props[n] || '',
+      setProperty: (n, v) => {
+        props[n] = v;
+      },
+      removeProperty: n => {
+        delete props[n];
+      }
+    }
   };
   c.markLongWord(el, 2.6);
   assert.ok(classes.has('ytmls-word-long'));
   assert.equal(props['--ytmls-word-hold'], '2.60s');
   c.markLongWord(el, 9);
   assert.equal(props['--ytmls-word-hold'], '4.00s');
-  c.markLongWord(el, .4);
+  c.markLongWord(el, 0.4);
   assert.ok(!classes.has('ytmls-word-long'));
   assert.equal(props['--ytmls-word-hold'], undefined);
 });
@@ -56,20 +77,43 @@ test('new motions are wired in and stay still without animations', () => {
   assert.match(css, /html\.ytmls-extra-motion-disabled \.ytmls-return-ring \{ display: none; \}/);
   assert.match(css, /\[data-outro="true"\]/);
   const motion = read('src/content/player-motion.js');
-  assert.match(motion, /function staggerLyricsIn\(scroller\) \{\n    if \(!scroller \|\| typeof requestAnimationFrame !== 'function' \|\| !playerFeedbackEnabled\(\)\) return;/);
+  assert.match(
+    motion,
+    /function staggerLyricsIn\(scroller\) \{\n    if \(!scroller \|\| typeof requestAnimationFrame !== 'function' \|\| !playerFeedbackEnabled\(\)\) return;/
+  );
   const practice = featureSource('practice');
   matchCode(practice, /if\(playerFeedbackEnabled\(\)\)\{flyPracticeCover\(box,true\);/);
   matchCode(practice, / flyPracticeCover\(box,false\);\n box\.animate/);
   // The close path without animation returns before the flight.
-  matchCode(practice, /if \(animate === false \|\| !playerFeedbackEnabled\(\)\) \{ box\.coverFlight\?\.cancel\(\); finish\(\); return; \}[\s\S]*flyPracticeCover\(box,false\);/);
+  matchCode(
+    practice,
+    /if \(animate === false \|\| !playerFeedbackEnabled\(\)\) \{ box\.coverFlight\?\.cancel\(\); finish\(\); return; \}[\s\S]*flyPracticeCover\(box,false\);/
+  );
   assert.match(read('src/content/helpful-ui.js'), /function restartReturnCountdown\(ring, ms\)/);
 });
 
-function outroContext({repeat = 'NONE', prefetched = null, next = {videoId: 'NEXTNEXT001', title: '次の曲', artist: 'B', art: 'https://i.ytimg.com/x.jpg'}} = {}) {
+function outroContext({
+  repeat = 'NONE',
+  prefetched = null,
+  next = {videoId: 'NEXTNEXT001', title: '次の曲', artist: 'B', art: 'https://i.ytimg.com/x.jpg'}
+} = {}) {
   const appended = [];
   const el = () => {
-    const node = {children: [], classList: new Set(), dataset: {}, hidden: false, textContent: '', isConnected: true,
-      setAttribute() {}, append(...kids) { node.children.push(...kids); }, get firstChild() { return node.children[0]; }};
+    const node = {
+      children: [],
+      classList: new Set(),
+      dataset: {},
+      hidden: false,
+      textContent: '',
+      isConnected: true,
+      setAttribute() {},
+      append(...kids) {
+        node.children.push(...kids);
+      },
+      get firstChild() {
+        return node.children[0];
+      }
+    };
     node.classList.add = node.classList.add.bind(node.classList);
     node.classList.contains = node.classList.has.bind(node.classList);
     return node;
@@ -77,9 +121,21 @@ function outroContext({repeat = 'NONE', prefetched = null, next = {videoId: 'NEX
   const host = {isConnected: true, querySelector: () => null, append: card => appended.push(card)};
   const context = {
     STATE: {enabled: true, lyricsOutro: true, lastTrackKey: 'k'},
-    document: {createElement: el, querySelector: s => s === 'ytmusic-player-bar' ? {getAttribute: n => n === 'repeat-mode' ? repeat : null, querySelector: () => null} : null, querySelectorAll: () => []},
-    panelEl: host, practiceFullscreen: null, requestAnimationFrame() {}, setTimeout,
-    nextQueueSong: () => next, requestQueueIds: async () => [], readPrefetchedLyrics: id => id === next?.videoId ? prefetched : null,
+    document: {
+      createElement: el,
+      querySelector: s =>
+        s === 'ytmusic-player-bar'
+          ? {getAttribute: n => (n === 'repeat-mode' ? repeat : null), querySelector: () => null}
+          : null,
+      querySelectorAll: () => []
+    },
+    panelEl: host,
+    practiceFullscreen: null,
+    requestAnimationFrame() {},
+    setTimeout,
+    nextQueueSong: () => next,
+    requestQueueIds: async () => [],
+    readPrefetchedLyrics: id => (id === next?.videoId ? prefetched : null)
   };
   vm.runInNewContext(read('src/content/outro-next.js'), context);
   return {context, appended};
@@ -96,8 +152,22 @@ test('outro next: a card with the next song and the first line of its looked-up-
 });
 
 test('outro next: nothing with 1 曲リピート, no next song, or once the outro has ended', async () => {
-  assert.equal((await (async () => { const o = outroContext({repeat: 'ONE'}); await o.context.showOutroNext(true); return o.appended.length; })()), 0);
-  assert.equal((await (async () => { const o = outroContext({next: null}); await o.context.showOutroNext(true); return o.appended.length; })()), 0);
+  assert.equal(
+    await (async () => {
+      const o = outroContext({repeat: 'ONE'});
+      await o.context.showOutroNext(true);
+      return o.appended.length;
+    })(),
+    0
+  );
+  assert.equal(
+    await (async () => {
+      const o = outroContext({next: null});
+      await o.context.showOutroNext(true);
+      return o.appended.length;
+    })(),
+    0
+  );
   const o = outroContext();
   o.context.STATE.lyricsOutro = false;
   await o.context.showOutroNext(true);
@@ -122,24 +192,50 @@ test('outro dim: only with animations on and no reduced motion', () => {
   const css = read('extension/lyrics-motion.css');
   const at = css.indexOf('/* 5. The outro');
   const block = css.slice(at, css.indexOf('/* 6. ', at));
-  assert.match(block, /@media \(prefers-reduced-motion: no-preference\) \{\n  html:not\(\.ytmls-extra-motion-disabled\) #ytmls-panel/);
-  assert.doesNotMatch(block.replace(/html:not\(\.ytmls-extra-motion-disabled\) #ytmls-(panel|fullscreen)/g, ''), /#ytmls-(panel|fullscreen)#/);
+  assert.match(
+    block,
+    /@media \(prefers-reduced-motion: no-preference\) \{\n  html:not\(\.ytmls-extra-motion-disabled\) #ytmls-panel/
+  );
+  assert.doesNotMatch(
+    block.replace(/html:not\(\.ytmls-extra-motion-disabled\)\s+#ytmls-(panel|fullscreen)/g, ''),
+    /#ytmls-(panel|fullscreen)#/
+  );
 });
 
 // ---------- 2026-12-15 full review ----------
-test('review: English lines stay in Korean and Chinese lyrics; only rows on an original line\'s time go', () => {
+test("review: English lines stay in Korean and Chinese lyrics; only rows on an original line's time go", () => {
   const c = {};
   vm.createContext(c);
   vm.runInContext(read('src/content/language-filter.js'), c);
-  c.ko = {syncLevel: 'line', lines: [
-    {time: 1, text: '사랑해 너를 정말로'}, {time: 1.1, text: 'saranghae neoreul jeongmallo'},
-    {time: 5, text: 'Hey, I am so into you'}, {time: 9, text: '오늘 밤 함께해'}, {time: 13, text: "Baby baby don't stop"},
-  ]};
-  assert.deepEqual([...vm.runInContext("sanitizeCandidateForTrackLanguage(ko, 'ko')", c).lines.map(l => l.text)],
-    ['사랑해 너를 정말로', 'Hey, I am so into you', '오늘 밤 함께해', "Baby baby don't stop"]);
-  c.zh = {syncLevel: 'line', lines: [{time: 1, text: '我爱你 这是我们的歌'}, {time: 5, text: 'Hey, I am so into you tonight'}]};
+  c.ko = {
+    syncLevel: 'line',
+    lines: [
+      {time: 1, text: '사랑해 너를 정말로'},
+      {time: 1.1, text: 'saranghae neoreul jeongmallo'},
+      {time: 5, text: 'Hey, I am so into you'},
+      {time: 9, text: '오늘 밤 함께해'},
+      {time: 13, text: "Baby baby don't stop"}
+    ]
+  };
+  assert.deepEqual(
+    [...vm.runInContext("sanitizeCandidateForTrackLanguage(ko, 'ko')", c).lines.map(l => l.text)],
+    ['사랑해 너를 정말로', 'Hey, I am so into you', '오늘 밤 함께해', "Baby baby don't stop"]
+  );
+  c.zh = {
+    syncLevel: 'line',
+    lines: [
+      {time: 1, text: '我爱你 这是我们的歌'},
+      {time: 5, text: 'Hey, I am so into you tonight'}
+    ]
+  };
   assert.equal(vm.runInContext("sanitizeCandidateForTrackLanguage(zh, 'zh')", c).lines.length, 2);
-  c.en = {syncLevel: 'line', lines: [{time: 1, text: 'Hello my friend'}, {time: 3, text: 'Another english line'}]};
+  c.en = {
+    syncLevel: 'line',
+    lines: [
+      {time: 1, text: 'Hello my friend'},
+      {time: 3, text: 'Another english line'}
+    ]
+  };
   assert.equal(vm.runInContext("sanitizeCandidateForTrackLanguage(en, 'en')", c).lines.length, 2);
 });
 
@@ -147,26 +243,44 @@ test('review: the hidden video version after a song in the queue is not its next
   const item = (title, counterpart = false) => ({
     hasAttribute: () => false,
     closest: selector => (counterpart && selector === '#counterpart-renderer' ? {} : null),
-    querySelector: selector => (selector === '.song-title' ? {textContent: title} : selector === '.byline' ? {textContent: 'A'} : null),
+    querySelector: selector =>
+      selector === '.song-title' ? {textContent: title} : selector === '.byline' ? {textContent: 'A'} : null
   });
   const items = [item('今の曲'), item('今の曲', true), item('次の曲'), item('次の曲', true)];
-  const c = {document: {querySelectorAll: () => items}, getAuthoritativeVideoId: () => 'NOWNOWNOW01', setInterval() {}, STATE: {}};
+  const c = {
+    document: {querySelectorAll: () => items},
+    getAuthoritativeVideoId: () => 'NOWNOWNOW01',
+    setInterval() {},
+    STATE: {}
+  };
   vm.runInNewContext(read('src/content/lyrics-prefetch.js'), c);
   const ids = [{videoId: 'NOWNOWNOW01'}, {videoId: 'NOWVIDEO001'}, {videoId: 'NEXTNEXT001'}, {videoId: 'NEXTVIDEO01'}];
   assert.equal(c.nextQueueSong(ids).videoId, 'NEXTNEXT001');
-  assert.match(read('src/content/fullscreen-now.js'), /querySelectorAll\('ytmusic-player-queue-item'\)\]\.filter\(item => !item\.closest\('#counterpart-renderer'\)\)/);
+  assert.match(
+    read('src/content/fullscreen-now.js'),
+    /querySelectorAll\('ytmusic-player-queue-item'\)\]\.filter\(item => !item\.closest\('#counterpart-renderer'\)\)/
+  );
 });
 
 test('review: a menu switch keeps its new side until its save is done', () => {
   const practice = featureSource('practice');
-  matchCode(practice, /if\(key!==null\)practicePendingSettings\[id\]=\{\.\.\.\(practicePendingSettings\[id\]\|\|\{\}\),\[key\]:value\};/);
-  matchCode(practice, /const prefs=\{\.\.\.practiceGlobal,\.\.\.own,\.\.\.\(practicePendingSettings\[practiceVideoId\(\)\]\|\|\{\}\)\};/);
-  matchCode(practice, /\.finally\(\(\)=>\{settle\(\);if\(typeof lyricsToolsEl!=='undefined'\)ensurePracticeControls\(\);\}\)/);
+  matchCode(
+    practice,
+    /if\(key!==null\)practicePendingSettings\[id\]=\{\.\.\.\(practicePendingSettings\[id\]\|\|\{\}\),\[key\]:value\};/
+  );
+  matchCode(
+    practice,
+    /const prefs=\{\.\.\.practiceGlobal,\.\.\.own,\.\.\.\(practicePendingSettings\[practiceVideoId\(\)\]\|\|\{\}\)\};/
+  );
+  matchCode(
+    practice,
+    /\.finally\(\(\)=>\{settle\(\);if\(typeof lyricsToolsEl!=='undefined'\)ensurePracticeControls\(\);\}\)/
+  );
 });
 
-test('review: the outro card\'s first line also comes from the next song\'s own saved lyrics', async () => {
+test("review: the outro card's first line also comes from the next song's own saved lyrics", async () => {
   const o = outroContext();
-  o.context.localLyricsResult = id => id === 'NEXTNEXT001' ? {lines: [{text: '保存した最初の行'}]} : null;
+  o.context.localLyricsResult = id => (id === 'NEXTNEXT001' ? {lines: [{text: '保存した最初の行'}]} : null);
   await o.context.showOutroNext(true);
   assert.equal(o.appended[0].children[1].children[2].textContent, '「保存した最初の行」');
 });

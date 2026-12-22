@@ -16,27 +16,57 @@
   const current = chrome.runtime.getManifest().version;
 
   // "v3.6.0" / "3.6" → [3, 6, 0]; newer when the first differing number is larger.
-  const parts = v => String(v || '').replace(/^v/i, '').split(/[.\-+]/).slice(0, 4).map(n => parseInt(n, 10) || 0);
+  const parts = v =>
+    String(v || '')
+      .replace(/^v/i, '')
+      .split(/[.\-+]/)
+      .slice(0, 4)
+      .map(n => parseInt(n, 10) || 0);
   function isNewer(latest, installed) {
-    const a = parts(latest), b = parts(installed);
-    for (let i = 0; i < Math.max(a.length, b.length); i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); }
+    const a = parts(latest),
+      b = parts(installed);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+    }
     return false;
   }
-  const say = text => { if (status) status.textContent = text; };
+  const say = text => {
+    if (status) status.textContent = text;
+  };
   function render(latest, enabled) {
     const newer = Boolean(enabled && latest?.version && isNewer(latest.version, current));
     if (pill) {
       pill.hidden = !newer;
-      if (newer) { pill.href = (/^https:\/\/github\.com\//.test(String(latest.url || '')) ? latest.url : RELEASES); pill.textContent = 'アップデートあり'; pill.title = `v${String(latest.version).replace(/^v/i, '')} のダウンロードページを開く`; }
+      if (newer) {
+        pill.href = /^https:\/\/github\.com\//.test(String(latest.url || '')) ? latest.url : RELEASES;
+        pill.textContent = 'アップデートあり';
+        pill.title = `v${String(latest.version).replace(/^v/i, '')} のダウンロードページを開く`;
+      }
     }
-    if (!enabled) { say('確認しない設定です。'); return; }
-    if (!latest?.version) { say(latest?.error ? '確認できませんでした。時間をおいてもう一度お試しください。' : 'まだ確認していません。'); return; }
-    const when = latest.checkedAt ? new Date(latest.checkedAt).toLocaleString('ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
+    if (!enabled) {
+      say('確認しない設定です。');
+      return;
+    }
+    if (!latest?.version) {
+      say(latest?.error ? '確認できませんでした。時間をおいてもう一度お試しください。' : 'まだ確認していません。');
+      return;
+    }
+    const when = latest.checkedAt
+      ? new Date(latest.checkedAt).toLocaleString('ja-JP', {
+          month: 'numeric',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        })
+      : '';
     if (newer) {
       say('');
       status.append(`新しいバージョン v${String(latest.version).replace(/^v/i, '')} があります（今は v${current}）。`);
       const link = document.createElement('a');
-      link.href = (/^https:\/\/github\.com\//.test(String(latest.url || '')) ? latest.url : RELEASES); link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'ダウンロードページを開く';
+      link.href = /^https:\/\/github\.com\//.test(String(latest.url || '')) ? latest.url : RELEASES;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = 'ダウンロードページを開く';
       status.append(' ', link);
     } else if (latest.error) say('確認できませんでした。時間をおいてもう一度お試しください。');
     else say(`最新です（v${current}）${when ? `・${when} に確認` : ''}`);
@@ -45,33 +75,58 @@
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch(API, {headers: {Accept: 'application/vnd.github+json'}, signal: controller.signal, cache: 'no-store', credentials: 'omit'});
+      const res = await fetch(API, {
+        headers: {Accept: 'application/vnd.github+json'},
+        signal: controller.signal,
+        cache: 'no-store',
+        credentials: 'omit'
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      return {version: String(data.tag_name || data.name || ''), url: /^https:\/\/github\.com\//.test(String(data.html_url || '')) ? String(data.html_url) : RELEASES, checkedAt: Date.now()};
-    } finally { clearTimeout(timer); }
+      return {
+        version: String(data.tag_name || data.name || ''),
+        url: /^https:\/\/github\.com\//.test(String(data.html_url || '')) ? String(data.html_url) : RELEASES,
+        checkedAt: Date.now()
+      };
+    } finally {
+      clearTimeout(timer);
+    }
   }
   async function check(force) {
     const stored = await chrome.storage.local.get({ytmlsUpdateCheckEnabled: true, ytmlsUpdateLatest: null});
     const enabled = stored.ytmlsUpdateCheckEnabled !== false;
-    if (toggle) { toggle.checked = enabled; toggle.disabled = false; }
+    if (toggle) {
+      toggle.checked = enabled;
+      toggle.disabled = false;
+    }
     if (checkNow) checkNow.disabled = !enabled;
     let latest = stored.ytmlsUpdateLatest;
     render(latest, enabled);
     if (!enabled) return;
     // After a failure, an hour before asking again (as the background does), not on every open.
-    if (!force && latest?.checkedAt && Date.now() >= latest.checkedAt && Date.now() - latest.checkedAt < (latest.error ? 3600 * 1000 : EVERY)) return;
+    if (
+      !force &&
+      latest?.checkedAt &&
+      Date.now() >= latest.checkedAt &&
+      Date.now() - latest.checkedAt < (latest.error ? 3600 * 1000 : EVERY)
+    )
+      return;
     if (checkNow) checkNow.disabled = true;
     say('確認しています…');
-    try { latest = await fetchLatest(); }
-    // A failed check says so (it showed 最新です with the time of the failure when an earlier check had
-    // worked); the version from that earlier check is kept, so アップデートあり still shows if it was newer.
-    catch (_) { latest = {...(latest || {}), error: true, checkedAt: Date.now()}; }
+    try {
+      latest = await fetchLatest();
+    } catch (_) {
+      // A failed check says so (it showed 最新です with the time of the failure when an earlier check had
+      // worked); the version from that earlier check is kept, so アップデートあり still shows if it was newer.
+      latest = {...(latest || {}), error: true, checkedAt: Date.now()};
+    }
     await chrome.storage.local.set({ytmlsUpdateLatest: latest});
     if (checkNow) checkNow.disabled = false;
     render(latest, true);
   }
-  checkNow?.addEventListener('click', () => { void check(true); });
+  checkNow?.addEventListener('click', () => {
+    void check(true);
+  });
   toggle?.addEventListener('change', async () => {
     await chrome.storage.local.set({ytmlsUpdateCheckEnabled: toggle.checked});
     void check(false);

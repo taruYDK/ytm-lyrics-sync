@@ -39,9 +39,13 @@
       const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[event.key];
       if (!step) return;
       event.preventDefault();
-      const index = Math.max(0, buttons.findIndex(b => b.dataset.value === valueDesc.get.call(select)));
+      const index = Math.max(
+        0,
+        buttons.findIndex(b => b.dataset.value === valueDesc.get.call(select))
+      );
       const next = buttons[(index + step + buttons.length) % buttons.length];
-      choose(next.dataset.value); next.focus();
+      choose(next.dataset.value);
+      next.focus();
     });
     function sync() {
       const value = valueDesc.get.call(select);
@@ -65,8 +69,13 @@
     // Code that sets the select's value (loading the saved setting) moves the control too.
     Object.defineProperty(select, 'value', {
       configurable: true,
-      get() { return valueDesc.get.call(this); },
-      set(value) { valueDesc.set.call(this, value); sync(); },
+      get() {
+        return valueDesc.get.call(this);
+      },
+      set(value) {
+        valueDesc.set.call(this, value);
+        sync();
+      }
     });
     new MutationObserver(sync).observe(select, {attributes: true, attributeFilter: ['disabled']});
     select.classList.add('segmented-source');
@@ -76,5 +85,6 @@
     new ResizeObserver(sync).observe(seg);
   }
   const all = () => document.querySelectorAll('select[data-segmented]').forEach(build);
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', all); else all();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', all);
+  else all();
 })();

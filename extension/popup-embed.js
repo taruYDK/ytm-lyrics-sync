@@ -4,10 +4,12 @@
   'use strict';
   if (!new URLSearchParams(location.search).has('embedded') || window.top === window) return;
   document.documentElement.classList.add('ytmls-embedded');
-  addEventListener('keydown', (event) => {
+  addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     // An open pop-up list closes first, as usual.
-    try { if (document.querySelector('select:open')) return; } catch (_) {}
+    try {
+      if (document.querySelector('select:open')) return;
+    } catch (_) {}
     window.parent.postMessage({type: 'ytmls-settings-close'}, 'https://music.youtube.com');
   });
 })();

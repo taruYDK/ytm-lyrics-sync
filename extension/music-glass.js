@@ -1,8 +1,13 @@
 (() => {
   'use strict';
-  const defaults = { musicGlassEnabled: true, musicGlassArtwork: true, musicGlassIntensity: 65, musicGlassHideScrollbar: false };
+  const defaults = {
+    musicGlassEnabled: true,
+    musicGlassArtwork: true,
+    musicGlassIntensity: 65,
+    musicGlassHideScrollbar: false
+  };
   const root = document.documentElement;
-  let settings = { ...defaults };
+  let settings = {...defaults};
   let extensionEnabled = true;
   // The Mac-style screen is built on this theme (without it the window turned black and its parts
   // lost their look), so the theme stays on while that screen is on; its switch shows only without it.
@@ -18,17 +23,23 @@
   let surfaceFrame = 0;
   function scheduleSurfacePaint() {
     if (!themeEnabled() || document.hidden || surfaceFrame) return;
-    if (typeof requestAnimationFrame !== 'function') { paintSurfaces(); return; }
-    surfaceFrame = requestAnimationFrame(() => { surfaceFrame = 0; paintSurfaces(); });
+    if (typeof requestAnimationFrame !== 'function') {
+      paintSurfaces();
+      return;
+    }
+    surfaceFrame = requestAnimationFrame(() => {
+      surfaceFrame = 0;
+      paintSurfaces();
+    });
   }
-  const surfaceResizeObserver = typeof ResizeObserver === 'function'
-    ? new ResizeObserver(scheduleSurfacePaint) : null;
+  const surfaceResizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(scheduleSurfacePaint) : null;
   // Parts looked for on every scroll frame (the tabs) and every repaint: kept once found while they
   // are on the page, and a miss is trusted for a second. A page without tabs (a long playlist) was
   // walked from top to bottom, each of its rows, on every frame of a scroll.
   const kept = new Map();
   function keptQuery(selector) {
-    const entry = kept.get(selector), now = typeof performance === 'object' ? performance.now() : Date.now();
+    const entry = kept.get(selector),
+      now = typeof performance === 'object' ? performance.now() : Date.now();
     if (entry?.el?.isConnected) return entry.el;
     if (entry && !entry.el && now - entry.at < 1000) return null;
     const el = document.querySelector?.(selector) ?? null;
@@ -56,21 +67,52 @@
     artworkHost = host;
     host.addEventListener('load', artworkLoaded, true);
     artworkObserver = new MutationObserver(records => {
-      if (records.some(record => record.type === 'attributes' && record.target.tagName === 'IMG' ||
-          record.type === 'childList' && [...record.addedNodes].some(node => node.tagName === 'IMG' || node.querySelector?.('img')))) scheduleArtworkUpdate();
+      if (
+        records.some(
+          record =>
+            (record.type === 'attributes' && record.target.tagName === 'IMG') ||
+            (record.type === 'childList' &&
+              [...record.addedNodes].some(node => node.tagName === 'IMG' || node.querySelector?.('img')))
+        )
+      )
+        scheduleArtworkUpdate();
     });
     // Observe only the player bar, never the scrolling home or lyrics tree.
-    artworkObserver.observe(host, {subtree:true, childList:true, attributes:true, attributeFilter:['src','srcset']});
+    artworkObserver.observe(host, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['src', 'srcset']
+    });
   }
   function fadeOldCanvas(canvas, host, backdropSurface = false) {
     if (!canvas?.cloneNode || !host?.appendChild || !canvas.width || !canvas.height || !canvas.dataset?.paint) return;
-    if (root.classList.contains('ytmls-extra-motion-disabled') || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-    const old = canvas.cloneNode(false); old.removeAttribute('id');old.setAttribute('aria-hidden','true');
-    if (backdropSurface) Object.assign(old.style,{position:'fixed',inset:'0',width:'100%',height:'100%',zIndex:'-1',pointerEvents:'none'});
-    const ctx=old.getContext('2d');if(!ctx||!old.animate)return;
-    ctx.drawImage(canvas,0,0);host.appendChild(old);
-    const animation=old.animate([{opacity:Math.max(0,Math.min(100,Number(settings.musicGlassIntensity)||0))/100},{opacity:0}],{duration:260,easing:'ease-out'});
-    animation.finished.catch(()=>{}).finally(()=>old.remove());
+    if (
+      root.classList.contains('ytmls-extra-motion-disabled') ||
+      (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
+    )
+      return;
+    const old = canvas.cloneNode(false);
+    old.removeAttribute('id');
+    old.setAttribute('aria-hidden', 'true');
+    if (backdropSurface)
+      Object.assign(old.style, {
+        position: 'fixed',
+        inset: '0',
+        width: '100%',
+        height: '100%',
+        zIndex: '-1',
+        pointerEvents: 'none'
+      });
+    const ctx = old.getContext('2d');
+    if (!ctx || !old.animate) return;
+    ctx.drawImage(canvas, 0, 0);
+    host.appendChild(old);
+    const animation = old.animate(
+      [{opacity: Math.max(0, Math.min(100, Number(settings.musicGlassIntensity) || 0)) / 100}, {opacity: 0}],
+      {duration: 260, easing: 'ease-out'}
+    );
+    animation.finished.catch(() => {}).finally(() => old.remove());
   }
   // Where each surface's part was last measured (and whether it was hidden): a new cover only repaints
   // the surfaces at the same places (reuse), without measuring the page again (that made the browser
@@ -79,9 +121,16 @@
   const surfaceGeometry = new WeakMap();
   function paintSurfaces(tabsOnly = false, reuse = false) {
     if (!themeEnabled()) return;
-    const width = globalThis.innerWidth, height = globalThis.innerHeight;
+    const width = globalThis.innerWidth,
+      height = globalThis.innerHeight;
     if (!width || !height) return;
-    const selectors = ['ytmusic-nav-bar', 'ytmusic-player-bar', 'ytmusic-player-page', 'ytmusic-browse-response ytmusic-tabs', ':is(ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs'];
+    const selectors = [
+      'ytmusic-nav-bar',
+      'ytmusic-player-bar',
+      'ytmusic-player-page',
+      'ytmusic-browse-response ytmusic-tabs',
+      ':is(ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs'
+    ];
     for (const selector of tabsOnly === true ? selectors.slice(3) : selectors) {
       const host = keptQuery(selector);
       if (!host?.prepend || !host.getBoundingClientRect) continue;
@@ -90,40 +139,60 @@
       if (geometry?.hidden) geometry = null;
       // Hidden (the Mac-style screen hides YouTube Music's own top bar and player bar): nothing is
       // painted into it, nor faded, on each song; it is painted when it shows again (below).
-      const hidden = geometry ? geometry.hidden : typeof getComputedStyle === 'function' && getComputedStyle(host).visibility === 'hidden';
-      if (hidden) { surfaceGeometry.set(host, {hidden: true}); continue; }
+      const hidden = geometry
+        ? geometry.hidden
+        : typeof getComputedStyle === 'function' && getComputedStyle(host).visibility === 'hidden';
+      if (hidden) {
+        surfaceGeometry.set(host, {hidden: true});
+        continue;
+      }
       let canvas = surfaces.get(host);
       if (!canvas) {
         canvas = document.createElement('canvas');
         canvas.className = 'music-glass-surface';
-        canvas.width = 192; canvas.height = 192;
+        canvas.width = 192;
+        canvas.height = 192;
         canvas.setAttribute('aria-hidden', 'true');
-        host.prepend(canvas); surfaces.set(host, canvas);
+        host.prepend(canvas);
+        surfaces.set(host, canvas);
         surfaceResizeObserver?.observe(host);
       }
       // Layout coordinates do not move with the native opening transform.
       // Sampling a transitioning rectangle can crop outside the bitmap and cache
       // transparent/black strips until the next poll.
       if (!geometry) {
-        let left = 0, top = 0;
+        let left = 0,
+          top = 0;
         for (let node = host; node; node = node.offsetParent) {
           left += node.offsetLeft || 0;
           top += node.offsetTop || 0;
         }
-        const isTabs = selector === 'ytmusic-browse-response ytmusic-tabs' || selector === ':is(ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs';
-        const measured = isTabs ? host.getBoundingClientRect() : {left, top, width:host.clientWidth, height:host.clientHeight};
-        geometry = {hidden: false, left: isTabs ? measured.left : left, top: isTabs ? measured.top : top, width: measured.width, height: measured.height};
+        const isTabs =
+          selector === 'ytmusic-browse-response ytmusic-tabs' ||
+          selector === ':is(ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs';
+        const measured = isTabs
+          ? host.getBoundingClientRect()
+          : {left, top, width: host.clientWidth, height: host.clientHeight};
+        geometry = {
+          hidden: false,
+          left: isTabs ? measured.left : left,
+          top: isTabs ? measured.top : top,
+          width: measured.width,
+          height: measured.height
+        };
         surfaceGeometry.set(host, geometry);
       }
-      const {left, top} = geometry, bounds = {width: geometry.width, height: geometry.height};
+      const {left, top} = geometry,
+        bounds = {width: geometry.width, height: geometry.height};
       if (!bounds.width || !bounds.height) continue;
-      const sx = Math.max(0, Math.min(95, left / width * 96));
-      const sy = Math.max(0, Math.min(95, top / height * 96));
-      const sw = Math.max(1, Math.min(96 - sx, bounds.width / width * 96));
-      const sh = Math.max(1, Math.min(96 - sy, bounds.height / height * 96));
+      const sx = Math.max(0, Math.min(95, (left / width) * 96));
+      const sy = Math.max(0, Math.min(95, (top / height) * 96));
+      const sw = Math.max(1, Math.min(96 - sx, (bounds.width / width) * 96));
+      const sh = Math.max(1, Math.min(96 - sy, (bounds.height / height) * 96));
       const signature = [artworkRevision, artworkReady, width, height, sx, sy, sw, sh].join(':');
       if (canvas.dataset.paint === signature) continue;
-      if (canvas.dataset.artworkRevision && canvas.dataset.artworkRevision !== String(artworkRevision)) fadeOldCanvas(canvas, host);
+      if (canvas.dataset.artworkRevision && canvas.dataset.artworkRevision !== String(artworkRevision))
+        fadeOldCanvas(canvas, host);
       canvas.dataset.paint = signature;
       canvas.dataset.artworkRevision = String(artworkRevision);
       const context = canvas.getContext('2d');
@@ -132,33 +201,56 @@
         context.drawImage(backdrop, sx, sy, sw, sh, 0, 0, 192, 192);
       }
     }
-    for (const [host, canvas] of surfaces) if (!host.isConnected) { surfaceResizeObserver?.unobserve(host); canvas.remove(); surfaces.delete(host); }
+    for (const [host, canvas] of surfaces)
+      if (!host.isConnected) {
+        surfaceResizeObserver?.unobserve(host);
+        canvas.remove();
+        surfaces.delete(host);
+      }
     if (tabsOnly !== true) ensureAurora();
   }
   let tabsFrame = false;
-  document.addEventListener('scroll', event => {
-    if (tabsFrame || !themeEnabled() || document.hidden || typeof requestAnimationFrame !== 'function') return;
-    // Only scrolling of a page that has these tabs matters. The lyrics scroll by themselves on every
-    // line while a song plays: measuring the tabs on each of those frames made the browser lay the
-    // page out every frame (the main reason playing felt heavier than paused).
-    const target = event.target?.nodeType === 1 ? event.target : null;
-    if (target?.closest?.('ytmusic-player-page, [id^="ytmls-"], ytmusic-player-bar')) return;
-    if (keptQuery('ytmusic-app-layout')?.hasAttribute('player-page-open')) return;
-    tabsFrame = true;
-    requestAnimationFrame(() => { tabsFrame = false; paintSurfaces(true); });
-  }, {capture:true, passive:true});
+  document.addEventListener(
+    'scroll',
+    event => {
+      if (tabsFrame || !themeEnabled() || document.hidden || typeof requestAnimationFrame !== 'function') return;
+      // Only scrolling of a page that has these tabs matters. The lyrics scroll by themselves on every
+      // line while a song plays: measuring the tabs on each of those frames made the browser lay the
+      // page out every frame (the main reason playing felt heavier than paused).
+      const target = event.target?.nodeType === 1 ? event.target : null;
+      if (target?.closest?.('ytmusic-player-page, [id^="ytmls-"], ytmusic-player-bar')) return;
+      if (keptQuery('ytmusic-app-layout')?.hasAttribute('player-page-open')) return;
+      tabsFrame = true;
+      requestAnimationFrame(() => {
+        tabsFrame = false;
+        paintSurfaces(true);
+      });
+    },
+    {capture: true, passive: true}
+  );
   globalThis.addEventListener?.('resize', scheduleSurfacePaint);
   document.addEventListener('transitionend', event => {
-    if (event.target?.matches?.('ytmusic-app-layout, ytmusic-player-page, ytmusic-nav-bar, #guide-wrapper, #mini-guide-background')) scheduleSurfacePaint();
+    if (
+      event.target?.matches?.(
+        'ytmusic-app-layout, ytmusic-player-page, ytmusic-nav-bar, #guide-wrapper, #mini-guide-background'
+      )
+    )
+      scheduleSurfacePaint();
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleSurfacePaint(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) scheduleSurfacePaint();
+  });
   document.addEventListener('yt-navigate-finish', paintSurfaces);
   // The Mac-style screen turned on or off: YouTube Music's bars hide or show again, painted then.
   let macShown = Boolean(root.classList?.contains?.('ytmls-am'));
-  if (typeof MutationObserver === 'function') new MutationObserver(() => {
-    const now = Boolean(root.classList?.contains?.('ytmls-am'));
-    if (now !== macShown) { macShown = now; scheduleSurfacePaint(); }
-  }).observe(root, {attributes: true, attributeFilter: ['class']});
+  if (typeof MutationObserver === 'function')
+    new MutationObserver(() => {
+      const now = Boolean(root.classList?.contains?.('ytmls-am'));
+      if (now !== macShown) {
+        macShown = now;
+        scheduleSurfacePaint();
+      }
+    }).observe(root, {attributes: true, attributeFilter: ['class']});
   const artSelectors = [
     'ytmusic-player-bar .thumbnail-image-wrapper img',
     'ytmusic-player-bar img.image',
@@ -168,17 +260,30 @@
   function safeImage(value) {
     try {
       const url = new URL(value);
-      return url.protocol === 'https:' && /(^|\.)(ytimg\.com|googleusercontent\.com|ggpht\.com)$/.test(url.hostname) ? url.href : '';
-    } catch { return ''; }
+      return url.protocol === 'https:' && /(^|\.)(ytimg\.com|googleusercontent\.com|ggpht\.com)$/.test(url.hostname)
+        ? url.href
+        : '';
+    } catch {
+      return '';
+    }
   }
   // Three soft colors (top-left, center, bottom-right of the cover) for the drifting haze.
   function setAuroraPalette(pixels) {
     const region = (x0, y0, x1, y1) => {
-      let r = 0, g = 0, b = 0, n = 0;
-      for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
-        const i = (y * 96 + x) * 4; r += pixels[i]; g += pixels[i+1]; b += pixels[i+2]; n++;
-      }
-      const avg = [r / n, g / n, b / n], mean = (avg[0] + avg[1] + avg[2]) / 3;
+      let r = 0,
+        g = 0,
+        b = 0,
+        n = 0;
+      for (let y = y0; y < y1; y += 2)
+        for (let x = x0; x < x1; x += 2) {
+          const i = (y * 96 + x) * 4;
+          r += pixels[i];
+          g += pixels[i + 1];
+          b += pixels[i + 2];
+          n++;
+        }
+      const avg = [r / n, g / n, b / n],
+        mean = (avg[0] + avg[1] + avg[2]) / 3;
       // Slightly more saturated and a little darker, so the haze tints rather than brightens.
       return avg.map(v => Math.max(0, Math.min(255, Math.round((mean + (v - mean) * 1.5) * 0.8)))).join(' ');
     };
@@ -194,7 +299,11 @@
   let aurora;
   function ensureAurora() {
     const page = keptQuery('ytmusic-player-page');
-    if (!themeEnabled() || !page?.prepend) { aurora?.remove(); aurora = null; return; }
+    if (!themeEnabled() || !page?.prepend) {
+      aurora?.remove();
+      aurora = null;
+      return;
+    }
     if (!aurora) {
       aurora = document.createElement('div');
       aurora.className = 'music-glass-aurora';
@@ -202,13 +311,18 @@
     }
     if (aurora.parentNode !== page) {
       const surface = surfaces.get(page);
-      if (surface?.after) surface.after(aurora); else page.prepend(aurora);
+      if (surface?.after) surface.after(aurora);
+      else page.prepend(aurora);
     }
   }
   // Mean luminance above the target is reduced with a light black layer (at most 25%).
   function backdropShadeAlpha(pixels) {
-    let sum = 0, count = 0;
-    for (let i = 0; i < pixels.length; i += 16) { sum += (0.2126*pixels[i] + 0.7152*pixels[i+1] + 0.0722*pixels[i+2]) / 255; count++; }
+    let sum = 0,
+      count = 0;
+    for (let i = 0; i < pixels.length; i += 16) {
+      sum += (0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2]) / 255;
+      count++;
+    }
     const luma = count ? sum / count : 0;
     const target = 0.4;
     return luma > target ? Math.min(0.25, 1 - target / luma) : 0;
@@ -223,7 +337,8 @@
     if (!backdrop || backdrop.parentNode !== page) {
       backdrop?.remove();
       backdrop = document.createElement('canvas');
-      backdrop.width = 96; backdrop.height = 96;
+      backdrop.width = 96;
+      backdrop.height = 96;
       backdrop.id = 'music-glass-backdrop';
       backdrop.setAttribute('aria-hidden', 'true');
       page.prepend(backdrop);
@@ -239,53 +354,95 @@
     }
     if (art !== lastArt) {
       lastArt = art;
-      root.style.removeProperty("--ytmls-art-accent");
+      root.style.removeProperty('--ytmls-art-accent');
       // Keep the previous frame until the replacement image has decoded.
       const token = ++generation;
       const canvas = backdrop;
-      const context = canvas.getContext('2d', { willReadFrequently: true });
+      const context = canvas.getContext('2d', {willReadFrequently: true});
       if (art) {
         function loadArtwork(cors) {
-        const image = new Image();
-        if (cors) image.crossOrigin = "anonymous";
-        image.onerror = () => { if (token !== generation || backdrop !== canvas) return; root.style.removeProperty("--ytmls-art-accent"); if (cors) loadArtwork(false); };
-        image.onload = () => {
-          if (token !== generation || backdrop !== canvas) return;
-          // Bake blur into a tiny bitmap once per cover, not a viewport filter.
-          const side = Math.min(image.naturalWidth, image.naturalHeight);
-          if (!side) return;
-          if (artworkReady) { canvas.dataset.paint = '1'; fadeOldCanvas(canvas, page, true); }
-          canvas.width = 96; canvas.height = 96;
-          context.clearRect(0, 0, 96, 96);
-          context.filter = 'blur(5px) saturate(1.55) brightness(.62)';
-          context.drawImage(image, (image.naturalWidth-side)/2, (image.naturalHeight-side)/2, side, side, -12, -12, 120, 120);
-          try {
-            const pixels = context.getImageData(0, 0, 96, 96).data;
-            let best = null, score = 0;
-            for (let i=0; i<pixels.length; i+=64) {
-              const r=pixels[i], g=pixels[i+1], b=pixels[i+2], hi=Math.max(r,g,b), lo=Math.min(r,g,b);
-              const weight=(hi-lo)*Math.min(hi,180); if (weight>score) {score=weight;best=[r,g,b];}
+          const image = new Image();
+          if (cors) image.crossOrigin = 'anonymous';
+          image.onerror = () => {
+            if (token !== generation || backdrop !== canvas) return;
+            root.style.removeProperty('--ytmls-art-accent');
+            if (cors) loadArtwork(false);
+          };
+          image.onload = () => {
+            if (token !== generation || backdrop !== canvas) return;
+            // Bake blur into a tiny bitmap once per cover, not a viewport filter.
+            const side = Math.min(image.naturalWidth, image.naturalHeight);
+            if (!side) return;
+            if (artworkReady) {
+              canvas.dataset.paint = '1';
+              fadeOldCanvas(canvas, page, true);
             }
-            if (!best) root.style.removeProperty("--ytmls-art-accent");
-            if (best) document.documentElement.style.setProperty('--ytmls-art-accent', best.map(n=>Math.min(255,Math.round(n*.55+140))).join(' '));
-            setAuroraPalette(pixels);
-            // Bright covers make white lyrics hard to read: darken only those, toward a fixed brightness.
-            const shade = backdropShadeAlpha(pixels);
-            if (shade > 0) { context.filter = 'none'; context.fillStyle = `rgba(0,0,0,${shade})`; context.fillRect(0, 0, 96, 96); }
-          } catch (_) { document.documentElement.style.removeProperty('--ytmls-art-accent'); clearAuroraPalette(); }
-          artworkReady = true;
-          artworkRevision++;
-          paintSurfaces(false, true);
-          document.dispatchEvent?.(new Event("ytmls-glass-artwork-painted"));
-        };
-        image.src = art;
+            canvas.width = 96;
+            canvas.height = 96;
+            context.clearRect(0, 0, 96, 96);
+            context.filter = 'blur(5px) saturate(1.55) brightness(.62)';
+            context.drawImage(
+              image,
+              (image.naturalWidth - side) / 2,
+              (image.naturalHeight - side) / 2,
+              side,
+              side,
+              -12,
+              -12,
+              120,
+              120
+            );
+            try {
+              const pixels = context.getImageData(0, 0, 96, 96).data;
+              let best = null,
+                score = 0;
+              for (let i = 0; i < pixels.length; i += 64) {
+                const r = pixels[i],
+                  g = pixels[i + 1],
+                  b = pixels[i + 2],
+                  hi = Math.max(r, g, b),
+                  lo = Math.min(r, g, b);
+                const weight = (hi - lo) * Math.min(hi, 180);
+                if (weight > score) {
+                  score = weight;
+                  best = [r, g, b];
+                }
+              }
+              if (!best) root.style.removeProperty('--ytmls-art-accent');
+              if (best)
+                document.documentElement.style.setProperty(
+                  '--ytmls-art-accent',
+                  best.map(n => Math.min(255, Math.round(n * 0.55 + 140))).join(' ')
+                );
+              setAuroraPalette(pixels);
+              // Bright covers make white lyrics hard to read: darken only those, toward a fixed brightness.
+              const shade = backdropShadeAlpha(pixels);
+              if (shade > 0) {
+                context.filter = 'none';
+                context.fillStyle = `rgba(0,0,0,${shade})`;
+                context.fillRect(0, 0, 96, 96);
+              }
+            } catch (_) {
+              document.documentElement.style.removeProperty('--ytmls-art-accent');
+              clearAuroraPalette();
+            }
+            artworkReady = true;
+            artworkRevision++;
+            paintSurfaces(false, true);
+            document.dispatchEvent?.(new Event('ytmls-glass-artwork-painted'));
+          };
+          image.src = art;
         }
         loadArtwork(true);
       }
     }
   }
   function schedule() {
-    if (!timer && themeEnabled() && settings.musicGlassArtwork) timer = setTimeout(() => { timer = null; update(); }, 0);
+    if (!timer && themeEnabled() && settings.musicGlassArtwork)
+      timer = setTimeout(() => {
+        timer = null;
+        update();
+      }, 0);
   }
   function trimGuideAtPlayer() {
     if (document.hidden || !themeEnabled()) return;
@@ -295,15 +452,23 @@
     const nav = document.querySelector('ytmusic-nav-bar');
     const navBounds = nav?.getBoundingClientRect?.();
     // Only trim the stationary guide. The scrolling content must use native clipping.
-    for (const selector of ['ytmusic-app-layout #guide-wrapper', 'ytmusic-app-layout #mini-guide-background', 'ytmusic-mini-guide-renderer']) {
+    for (const selector of [
+      'ytmusic-app-layout #guide-wrapper',
+      'ytmusic-app-layout #mini-guide-background',
+      'ytmusic-mini-guide-renderer'
+    ]) {
       const guide = document.querySelector(selector);
       if (!guide?.getBoundingClientRect) continue;
       const bounds = guide.getBoundingClientRect();
       const overlap = edge.height > 0 ? Math.max(0, Math.min(bounds.height, bounds.bottom - edge.top)) : 0;
-      const top = navBounds?.height > 0 ? Math.max(0, Math.min(bounds.height - overlap, navBounds.bottom - bounds.top)) : 0;
-      const topValue = top + 'px', bottomValue = overlap + 'px';
-      if (guide.style.getPropertyValue('--mg-guide-top-clip') !== topValue) guide.style.setProperty('--mg-guide-top-clip', topValue);
-      if (guide.style.getPropertyValue('--mg-guide-bottom-clip') !== bottomValue) guide.style.setProperty('--mg-guide-bottom-clip', bottomValue);
+      const top =
+        navBounds?.height > 0 ? Math.max(0, Math.min(bounds.height - overlap, navBounds.bottom - bounds.top)) : 0;
+      const topValue = top + 'px',
+        bottomValue = overlap + 'px';
+      if (guide.style.getPropertyValue('--mg-guide-top-clip') !== topValue)
+        guide.style.setProperty('--mg-guide-top-clip', topValue);
+      if (guide.style.getPropertyValue('--mg-guide-bottom-clip') !== bottomValue)
+        guide.style.setProperty('--mg-guide-bottom-clip', bottomValue);
     }
   }
   document.addEventListener('yt-navigate-finish', trimGuideAtPlayer);
@@ -320,7 +485,10 @@
       watchedMenu = menu;
       if (menu && typeof MutationObserver !== 'undefined') {
         menuObserver = new MutationObserver(syncExpandedControls);
-        menuObserver.observe(menu, {attributes:true, attributeFilter:['style','class','aria-hidden','hidden','opened']});
+        menuObserver.observe(menu, {
+          attributes: true,
+          attributeFilter: ['style', 'class', 'aria-hidden', 'hidden', 'opened']
+        });
       }
     }
     let open = false;
@@ -338,24 +506,50 @@
     trimGuideAtPlayer();
     syncExpandedControls();
     root.classList.toggle('music-glass-hide-scrollbar', extensionEnabled && settings.musicGlassHideScrollbar === true);
-    root.style.setProperty('--mg-art-opacity', String(Math.max(0, Math.min(100, Number(settings.musicGlassIntensity) || 0)) / 100));
-    if (!themeEnabled() || !settings.musicGlassArtwork) { root.style.removeProperty('--ytmls-art-accent'); clearAuroraPalette(); generation++; artworkReady = false; backdrop?.remove(); backdrop = null; lastArt = ''; }
-    else update();
-    if (!themeEnabled()) { surfaceResizeObserver?.disconnect(); for (const canvas of surfaces.values()) canvas.remove(); surfaces.clear(); }
-    else paintSurfaces();
+    root.style.setProperty(
+      '--mg-art-opacity',
+      String(Math.max(0, Math.min(100, Number(settings.musicGlassIntensity) || 0)) / 100)
+    );
+    if (!themeEnabled() || !settings.musicGlassArtwork) {
+      root.style.removeProperty('--ytmls-art-accent');
+      clearAuroraPalette();
+      generation++;
+      artworkReady = false;
+      backdrop?.remove();
+      backdrop = null;
+      lastArt = '';
+    } else update();
+    if (!themeEnabled()) {
+      surfaceResizeObserver?.disconnect();
+      for (const canvas of surfaces.values()) canvas.remove();
+      surfaces.clear();
+    } else paintSurfaces();
     ensureAurora();
   }
-  chrome.storage.sync?.get({enabled:true}, stored => { extensionEnabled = stored.enabled !== false; apply(); });
+  chrome.storage.sync?.get({enabled: true}, stored => {
+    extensionEnabled = stored.enabled !== false;
+    apply();
+  });
   // Read together, so the first paint already knows whether the Mac-style screen keeps the theme on.
-  chrome.storage.local.get({ ...defaults, appleShellEnabled: true }, stored => {
+  chrome.storage.local.get({...defaults, appleShellEnabled: true}, stored => {
     macShell = stored.appleShellEnabled !== false;
-    const { appleShellEnabled, ...theme } = stored;
-    settings = { ...defaults, ...theme };
+    const {appleShellEnabled, ...theme} = stored;
+    settings = {...defaults, ...theme};
     apply();
   });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'sync' && changes.enabled) { extensionEnabled = changes.enabled.newValue !== false; apply(); return; }
-    if (area === 'local' && changes.appleShellEnabled) { macShell = changes.appleShellEnabled.newValue !== false; if (!Object.keys(defaults).some(key => changes[key])) { apply(); return; } }
+    if (area === 'sync' && changes.enabled) {
+      extensionEnabled = changes.enabled.newValue !== false;
+      apply();
+      return;
+    }
+    if (area === 'local' && changes.appleShellEnabled) {
+      macShell = changes.appleShellEnabled.newValue !== false;
+      if (!Object.keys(defaults).some(key => changes[key])) {
+        apply();
+        return;
+      }
+    }
     if (area !== 'local' || !Object.keys(defaults).some(key => changes[key])) return;
     for (const key of Object.keys(defaults)) if (changes[key]) settings[key] = changes[key].newValue ?? defaults[key];
     apply();
@@ -377,13 +571,9 @@
   // The player bar's picture is watched (load events, src changes); this is only a fallback, and each
   // run measures where the glass surfaces sit.
   // Not while the theme is off (nothing to paint then).
-  setInterval(() => { if (!document.hidden && settings.musicGlassArtwork && themeEnabled()) update(); }, 8000);
+  setInterval(() => {
+    if (!document.hidden && settings.musicGlassArtwork && themeEnabled()) update();
+  }, 8000);
   document.addEventListener('visibilitychange', schedule);
   document.addEventListener('yt-navigate-finish', schedule);
-
 })();
-
-
-
-
-

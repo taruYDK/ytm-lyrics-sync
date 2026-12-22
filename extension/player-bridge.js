@@ -6,14 +6,21 @@
   // scripts run (see bridge-channel.js). Built-ins are captured now, so later page scripts
   // cannot patch them to read or fake the messages.
   const ATTR = 'data-ytmls-bridge-key';
-  const dispatch = EventTarget.prototype.dispatchEvent, listen = EventTarget.prototype.addEventListener;
-  const CustomEventCtor = CustomEvent, stringify = JSON.stringify, parse = JSON.parse;
+  const dispatch = EventTarget.prototype.dispatchEvent,
+    listen = EventTarget.prototype.addEventListener;
+  const CustomEventCtor = CustomEvent,
+    stringify = JSON.stringify,
+    parse = JSON.parse;
   const detailOf = Object.getOwnPropertyDescriptor(CustomEvent.prototype, 'detail').get;
   const root = document.documentElement;
   let key = root.getAttribute(ATTR);
   if (key) root.removeAttribute(ATTR);
-  else { key = crypto.randomUUID(); root.setAttribute(ATTR, key); }
-  const post = message => dispatch.call(document, new CustomEventCtor(`ytmls-bridge-out-${key}`, {detail: stringify(message)}));
+  else {
+    key = crypto.randomUUID();
+    root.setAttribute(ATTR, key);
+  }
+  const post = message =>
+    dispatch.call(document, new CustomEventCtor(`ytmls-bridge-out-${key}`, {detail: stringify(message)}));
 
   function readNumber(fn) {
     try {
@@ -24,8 +31,12 @@
     }
   }
 
-  let enabled = true, metadataAt = -Infinity, metadata = null, metadataPlayer = null;
-  let paused = false, watchedMedia = null;
+  let enabled = true,
+    metadataAt = -Infinity,
+    metadata = null,
+    metadataPlayer = null;
+  let paused = false,
+    watchedMedia = null;
   const bridgeTranslators = new Map();
   const bridgeTranslatorsInUse = new Map(); // source → translations running
   // ---------- 曲ごとの音量をそろえる ----------
@@ -39,11 +50,21 @@
   //   - Up to +9 dB; the limiter keeps the raised song from clipping. Loud songs YouTube did not turn
   //     down are turned down here instead.
   // Once routed an element cannot be un-routed, so with the setting off the gain simply goes back to 1.
-  let levelOn = true, levelCtx = null, levelGain = null, levelSources = new WeakMap();
-  let levelDb = null, levelVideoId = '', levelYtFactor = 1, levelValue = 1, levelCheckedAt = -Infinity, levelResumeWaiting = false;
+  let levelOn = true,
+    levelCtx = null,
+    levelGain = null,
+    levelSources = new WeakMap();
+  let levelDb = null,
+    levelVideoId = '',
+    levelYtFactor = 1,
+    levelValue = 1,
+    levelCheckedAt = -Infinity,
+    levelResumeWaiting = false;
   function readLoudnessDb(player, videoId) {
     let response = null;
-    try { response = typeof player.getPlayerResponse === 'function' ? player.getPlayerResponse() : null; } catch (_) {}
+    try {
+      response = typeof player.getPlayerResponse === 'function' ? player.getPlayerResponse() : null;
+    } catch (_) {}
     // Right after a song change the player can still answer for the song before.
     const owner = String(response?.videoDetails?.videoId || '');
     if (owner && owner !== videoId) return null;
@@ -53,7 +74,11 @@
   function levelMediaUsable(media) {
     const src = String(media?.currentSrc || media?.src || '');
     if (src.startsWith('blob:')) return true;
-    try { return new URL(src, location.href).origin === location.origin; } catch (_) { return false; }
+    try {
+      return new URL(src, location.href).origin === location.origin;
+    } catch (_) {
+      return false;
+    }
   }
   function levelResumeOnGesture() {
     if (levelResumeWaiting) return;
@@ -61,7 +86,9 @@
     const resume = () => {
       levelResumeWaiting = false;
       for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, resume, true);
-      try { levelCtx?.resume?.()?.catch?.(() => {}); } catch (_) {}
+      try {
+        levelCtx?.resume?.()?.catch?.(() => {});
+      } catch (_) {}
     };
     for (const type of ['pointerdown', 'keydown']) listen.call(window, type, resume, true);
   }
@@ -73,60 +100,100 @@
       levelCtx = new Ctx();
       levelGain = levelCtx.createGain();
       const limiter = levelCtx.createDynamicsCompressor();
-      limiter.threshold.value = -1.5; limiter.knee.value = 0; limiter.ratio.value = 20;
-      limiter.attack.value = .002; limiter.release.value = .12;
-      levelGain.connect(limiter); limiter.connect(levelCtx.destination);
+      limiter.threshold.value = -1.5;
+      limiter.knee.value = 0;
+      limiter.ratio.value = 20;
+      limiter.attack.value = 0.002;
+      limiter.release.value = 0.12;
+      levelGain.connect(limiter);
+      limiter.connect(levelCtx.destination);
       // Something stopped the context (a device change, the system): start it again at once, or at
       // the next press if the browser wants one. While it is stopped a routed element is silent.
       levelCtx.addEventListener('statechange', () => {
         if (levelCtx.state === 'running' || levelCtx.state === 'closed') return;
-        try { levelCtx.resume().catch(() => {}); } catch (_) {}
+        try {
+          levelCtx.resume().catch(() => {});
+        } catch (_) {}
         levelResumeOnGesture();
       });
-    } catch (_) { levelCtx = null; levelGain = null; }
+    } catch (_) {
+      levelCtx = null;
+      levelGain = null;
+    }
     return levelCtx;
   }
   function levelRoute(media) {
     if (levelSources.has(media)) return true;
     const ctx = levelContext();
     if (!ctx || !levelGain) return false;
-    if (ctx.state !== 'running') { try { ctx.resume().catch(() => {}); } catch (_) {} levelResumeOnGesture(); return false; }
-    try { const source = ctx.createMediaElementSource(media); source.connect(levelGain); levelSources.set(media, source); return true; }
-    catch (_) { return false; }
+    if (ctx.state !== 'running') {
+      try {
+        ctx.resume().catch(() => {});
+      } catch (_) {}
+      levelResumeOnGesture();
+      return false;
+    }
+    try {
+      const source = ctx.createMediaElementSource(media);
+      source.connect(levelGain);
+      levelSources.set(media, source);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
   // The extension turned off: its snapshots stop, and updateLevel with them, so a raised song would
   // stay raised (also for the next, maybe loud, song). Back to the song's own volume at once.
   function resetLevel() {
-    levelVideoId = ''; levelDb = null; levelYtFactor = 1; levelCheckedAt = -Infinity;
+    levelVideoId = '';
+    levelDb = null;
+    levelYtFactor = 1;
+    levelCheckedAt = -Infinity;
     if (levelValue === 1) return;
     levelValue = 1;
-    try { levelGain.gain.setTargetAtTime(1, levelCtx.currentTime, .1); } catch (_) {}
+    try {
+      levelGain.gain.setTargetAtTime(1, levelCtx.currentTime, 0.1);
+    } catch (_) {}
   }
   function updateLevel(player, media, videoId, now) {
     if (now - levelCheckedAt < 500) return;
     levelCheckedAt = now;
-    if (videoId !== levelVideoId) { levelVideoId = videoId; levelDb = null; levelYtFactor = 1; }
+    if (videoId !== levelVideoId) {
+      levelVideoId = videoId;
+      levelDb = null;
+      levelYtFactor = 1;
+    }
     if (levelDb == null && videoId) levelDb = readLoudnessDb(player, videoId);
     // How much YouTube Music already turned this song down: the element's volume against the
     // player's (read only when nothing else is moving the element's volume).
     try {
       const playerVolume = Number(player.getVolume()) / 100;
-      if (!fade && media && !media.muted && !media.paused && playerVolume > .02 && media.volume > 0) {
-        levelYtFactor = Math.min(1, Math.max(.05, media.volume / playerVolume));
+      if (!fade && media && !media.muted && !media.paused && playerVolume > 0.02 && media.volume > 0) {
+        levelYtFactor = Math.min(1, Math.max(0.05, media.volume / playerVolume));
       }
     } catch (_) {}
     let want = 1;
-    if (levelOn && levelDb != null) want = Math.min(2.818, Math.max(.25, Math.pow(10, -levelDb / 20) / levelYtFactor));
+    if (levelOn && levelDb != null) want = Math.min(2.818, Math.max(0.25, Math.pow(10, -levelDb / 20) / levelYtFactor));
     const routed = media && levelSources.has(media);
-    if (!routed && (Math.abs(20 * Math.log10(want)) < .5 || !media || !levelMediaUsable(media) || !levelRoute(media))) {
+    if (
+      !routed &&
+      (Math.abs(20 * Math.log10(want)) < 0.5 || !media || !levelMediaUsable(media) || !levelRoute(media))
+    ) {
       // Not routed (a new element, nothing to change): the gain node goes back to 1 too. Left where the
       // last song had it, an element routed earlier and used again would play at that song's gain.
-      if (levelValue !== 1) { levelValue = 1; try { levelGain.gain.setTargetAtTime(1, levelCtx.currentTime, .1); } catch (_) {} }
+      if (levelValue !== 1) {
+        levelValue = 1;
+        try {
+          levelGain.gain.setTargetAtTime(1, levelCtx.currentTime, 0.1);
+        } catch (_) {}
+      }
       return;
     }
-    if (Math.abs(want - levelValue) < .005) return;
+    if (Math.abs(want - levelValue) < 0.005) return;
     levelValue = want;
-    try { levelGain.gain.setTargetAtTime(want, levelCtx.currentTime, .25); } catch (_) {}
+    try {
+      levelGain.gain.setTargetAtTime(want, levelCtx.currentTime, 0.25);
+    } catch (_) {}
   }
 
   function publish(forceMetadata = false) {
@@ -136,21 +203,30 @@
     if (!player) return;
 
     if (forceMetadata || player !== metadataPlayer || sampledAt - metadataAt >= 250) {
-      try { metadata = typeof player.getVideoData === 'function' ? player.getVideoData() : null; } catch (_) { metadata=null; }
-      metadataAt=sampledAt;metadataPlayer=player;
+      try {
+        metadata = typeof player.getVideoData === 'function' ? player.getVideoData() : null;
+      } catch (_) {
+        metadata = null;
+      }
+      metadataAt = sampledAt;
+      metadataPlayer = player;
     }
     const data = metadata;
 
     const apiCurrentTime = readNumber(() => player.getCurrentTime());
     const duration = readNumber(() => player.getDuration());
     const playerState = readNumber(() => player.getPlayerState());
-    const playbackRate = readNumber(() => typeof player.getPlaybackRate === 'function' ? player.getPlaybackRate() : 1);
+    const playbackRate = readNumber(() =>
+      typeof player.getPlaybackRate === 'function' ? player.getPlaybackRate() : 1
+    );
     const videoId = data && data.video_id ? String(data.video_id) : '';
     const title = data && data.title ? String(data.title) : '';
     const artist = data && (data.author || data.artist) ? String(data.author || data.artist) : '';
     const volume = readNumber(() => player.getVolume());
     let muted = null;
-    try { muted = typeof player.isMuted === 'function' ? Boolean(player.isMuted()) : null; } catch (_) {}
+    try {
+      muted = typeof player.isMuted === 'function' ? Boolean(player.isMuted()) : null;
+    } catch (_) {}
 
     // 通常再生中は実videoの currentTime が最も高精度で、毎フレーム滑らかに進む。
     // ただし自動次曲では前曲videoが一瞬残るため、Player API と0.75秒以上食い違う
@@ -196,7 +272,12 @@
         volume,
         muted,
         timeSource,
-        level: {on: levelOn, db: levelDb, gain: Math.round(levelValue * 1000) / 1000, state: levelCtx ? levelCtx.state : 'none'},
+        level: {
+          on: levelOn,
+          db: levelDb,
+          gain: Math.round(levelValue * 1000) / 1000,
+          state: levelCtx ? levelCtx.state : 'none'
+        },
         sampledAt,
         wallTime: Date.now()
       }
@@ -206,54 +287,97 @@
   // Registered here, before the page's own scripts, so it runs before their "leave this site?"
   // listeners; it only acts after the extension's reload button was pressed.
   let skipLeaveQuestion = false;
-  listen.call(window, 'beforeunload', event => {
-    if (!skipLeaveQuestion) return;
-    event.stopImmediatePropagation();
-  }, true);
+  listen.call(
+    window,
+    'beforeunload',
+    event => {
+      if (!skipLeaveQuestion) return;
+      event.stopImmediatePropagation();
+    },
+    true
+  );
 
   // ---------- 拡張機能からの頼みごと ----------
   // What the extension can ask for, by the message's type; each gets the message's payload.
-  const REQUESTS = new Map(Object.entries({
-    'reload-page': reloadPage, 'queue-info': sendQueueInfo, 'play-header': playHeader, search: openSearch, translation: translate,
-    'level-config': payload => { levelOn = payload?.on !== false; levelCheckedAt = -Infinity; },
-    'fade-config': payload => { const ms = Number(payload?.ms); fadeMs = Number.isFinite(ms) ? Math.min(1500, Math.max(0, ms)) : 300; },
-    'set-volume': payload => changeVolume(player => {
-      const value = Math.round(Math.min(100, Math.max(0, Number(payload?.volume))));
-      if (!Number.isFinite(value)) return false;
-      player.setVolume(value);
-      if (value > 0 && player.isMuted()) player.unMute();
-    }),
-    'toggle-mute': () => changeVolume(player => { if (player.isMuted()) player.unMute(); else player.mute(); }),
-    seek: payload => {
-      const time = Number(payload?.time);
-      if (Number.isFinite(time)) withPlayerOf(payload, player => { if (typeof player.seekTo === 'function') player.seekTo(Math.max(0, time), true); });
+  const REQUESTS = new Map(
+    Object.entries({
+      'reload-page': reloadPage,
+      'queue-info': sendQueueInfo,
+      'play-header': playHeader,
+      search: openSearch,
+      translation: translate,
+      'level-config': payload => {
+        levelOn = payload?.on !== false;
+        levelCheckedAt = -Infinity;
+      },
+      'fade-config': payload => {
+        const ms = Number(payload?.ms);
+        fadeMs = Number.isFinite(ms) ? Math.min(1500, Math.max(0, ms)) : 300;
+      },
+      'set-volume': payload =>
+        changeVolume(player => {
+          const value = Math.round(Math.min(100, Math.max(0, Number(payload?.volume))));
+          if (!Number.isFinite(value)) return false;
+          player.setVolume(value);
+          if (value > 0 && player.isMuted()) player.unMute();
+        }),
+      'toggle-mute': () =>
+        changeVolume(player => {
+          if (player.isMuted()) player.unMute();
+          else player.mute();
+        }),
+      seek: payload => {
+        const time = Number(payload?.time);
+        if (Number.isFinite(time))
+          withPlayerOf(payload, player => {
+            if (typeof player.seekTo === 'function') player.seekTo(Math.max(0, time), true);
+          });
+      },
+      'toggle-playback': payload =>
+        withPlayerOf(payload, player => {
+          const state = readNumber(() => player.getPlayerState());
+          if (state === null) return;
+          if (state === 1 || state === 3) fadePause(player);
+          else fadePlay(player);
+        })
+    })
+  );
+  listen.call(
+    document,
+    `ytmls-bridge-in-${key}`,
+    event => {
+      let message;
+      try {
+        message = parse(detailOf.call(event));
+      } catch (_) {
+        return;
+      }
+      if (!message || typeof message !== 'object') return;
+      if (message.type === 'tracking-config') setEnabled(message.enabled === true);
+      else REQUESTS.get(message.type)?.(message.payload);
     },
-    'toggle-playback': payload => withPlayerOf(payload, player => {
-      const state = readNumber(() => player.getPlayerState());
-      if (state === null) return;
-      if (state === 1 || state === 3) fadePause(player);
-      else fadePlay(player);
-    }),
-  }));
-  listen.call(document, `ytmls-bridge-in-${key}`, (event) => {
-    let message;
-    try { message = parse(detailOf.call(event)); } catch (_) { return; }
-    if (!message || typeof message !== 'object') return;
-    if (message.type === 'tracking-config') setEnabled(message.enabled === true);
-    else REQUESTS.get(message.type)?.(message.payload);
-  }, false);
+    false
+  );
 
   function setEnabled(on) {
     enabled = on;
-    if (enabled) { publish(true); schedule(); }
-    else { clearTimeout(timer); timer = null; resetLevel(); }
+    if (enabled) {
+      publish(true);
+      schedule();
+    } else {
+      clearTimeout(timer);
+      timer = null;
+      resetLevel();
+    }
   }
 
   // The extension's reload notice: YouTube Music asks "reload this site?" while a song is loaded.
   // The person already chose to reload, so skip that question (see skipLeaveQuestion) and reload.
   function reloadPage() {
     skipLeaveQuestion = true;
-    try { window.onbeforeunload = null; } catch (_) {}
+    try {
+      window.onbeforeunload = null;
+    } catch (_) {}
     location.reload();
   }
 
@@ -272,7 +396,11 @@
 
   // The data YouTube Music keeps on one of its elements.
   function rendererData(el) {
-    try { return el?.data || el?.__data?.data || null; } catch (_) { return null; }
+    try {
+      return el?.data || el?.__data?.data || null;
+    } catch (_) {
+      return null;
+    }
   }
   // YouTube Music goes to an endpoint of its own (no reload, so the music goes on). answer: the type
   // of the reply, which says whether there was anywhere to go.
@@ -284,7 +412,9 @@
         dispatch.call(target, new CustomEventCtor('yt-navigate', {bubbles: true, composed: true, detail: {endpoint}}));
         ok = true;
       }
-    } catch (_) { ok = false; }
+    } catch (_) {
+      ok = false;
+    }
     post({type: answer, payload: {id: payload?.id, ok}});
   }
 
@@ -295,7 +425,9 @@
   // opened: pressing a menu item from outside did not take, and the menu stayed open).
   function playHeader(payload) {
     navigate('play-header-result', payload, () => {
-      const header = document.querySelector('ytmusic-browse-response:not([hidden]) :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)');
+      const header = document.querySelector(
+        'ytmusic-browse-response:not([hidden]) :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)'
+      );
       if (!header) return null;
       if (!payload?.shuffle) {
         const target = header.querySelector('ytmusic-play-button-renderer');
@@ -311,11 +443,25 @@
   // The endpoint of a renderer marked with the shuffle icon, or named シャッフル, anywhere in this data.
   function findShuffle(node, depth = 0) {
     if (!node || typeof node !== 'object' || depth > 10) return null;
-    const icon = node.icon?.iconType, text = node.text;
-    const name = typeof text?.simpleText === 'string' ? text.simpleText : Array.isArray(text?.runs) ? text.runs.map(r => r?.text || '').join('') : '';
+    const icon = node.icon?.iconType,
+      text = node.text;
+    const name =
+      typeof text?.simpleText === 'string'
+        ? text.simpleText
+        : Array.isArray(text?.runs)
+          ? text.runs.map(r => r?.text || '').join('')
+          : '';
     const endpoint = node.navigationEndpoint || node.serviceEndpoint || node.command;
-    if (endpoint && typeof endpoint === 'object' && (icon === 'MUSIC_SHUFFLE' || icon === 'SHUFFLE' || /シャッフル|shuffle/i.test(name))) return endpoint;
-    for (const key of Object.keys(node)) { const found = findShuffle(node[key], depth + 1); if (found) return found; }
+    if (
+      endpoint &&
+      typeof endpoint === 'object' &&
+      (icon === 'MUSIC_SHUFFLE' || icon === 'SHUFFLE' || /シャッフル|shuffle/i.test(name))
+    )
+      return endpoint;
+    for (const key of Object.keys(node)) {
+      const found = findShuffle(node[key], depth + 1);
+      if (found) return found;
+    }
     return null;
   }
 
@@ -323,45 +469,80 @@
   // itself (the page does not ask "サイトから移動しますか？").
   function openSearch(payload) {
     const query = typeof payload?.query === 'string' ? payload.query.slice(0, 500) : '';
-    navigate('search-result', payload, () => query && {
-      target: document.querySelector('ytmusic-app'),
-      endpoint: {
-        commandMetadata: {webCommandMetadata: {url: `/search?q=${encodeURIComponent(query)}`, webPageType: 'WEB_PAGE_TYPE_SEARCH', rootVe: 4724}},
-        searchEndpoint: {query}
-      },
-    });
+    navigate(
+      'search-result',
+      payload,
+      () =>
+        query && {
+          target: document.querySelector('ytmusic-app'),
+          endpoint: {
+            commandMetadata: {
+              webCommandMetadata: {
+                url: `/search?q=${encodeURIComponent(query)}`,
+                webPageType: 'WEB_PAGE_TYPE_SEARCH',
+                rootVe: 4724
+              }
+            },
+            searchEndpoint: {query}
+          }
+        }
+    );
   }
 
   // Japanese translations of the lyrics (lyrics-translation.js), when the extension's own world
   // cannot reach the browser's built-in translator. Only text goes back and forth.
   function translate(payload) {
-    const {id, op} = payload || {}, text = String(payload?.text || '');
+    const {id, op} = payload || {},
+      text = String(payload?.text || '');
     const reply = (result, error) => post({type: 'translation-result', payload: {id, result, error}});
     // A language code only (en, pt-BR …).
     const source = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(String(payload?.source || '')) ? String(payload.source) : '';
-    if (!globalThis.Translator || (op !== 'detect' && !source)) { reply(null, 'unavailable'); return; }
+    if (!globalThis.Translator || (op !== 'detect' && !source)) {
+      reply(null, 'unavailable');
+      return;
+    }
     // Lyrics text only: a bounded length.
-    if (text.length > 6000) { reply(null, 'too long'); return; }
+    if (text.length > 6000) {
+      reply(null, 'too long');
+      return;
+    }
     (async () => {
       if (op === 'detect') return detectLanguage(text);
-      if (op === 'availability') return String(await globalThis.Translator.availability({sourceLanguage: source, targetLanguage: 'ja'}));
-      if (op === 'prepare') { await translatorFrom(source); return true; }
+      if (op === 'availability')
+        return String(await globalThis.Translator.availability({sourceLanguage: source, targetLanguage: 'ja'}));
+      if (op === 'prepare') {
+        await translatorFrom(source);
+        return true;
+      }
       if (op === 'translate') {
         bridgeTranslatorsInUse.set(source, (bridgeTranslatorsInUse.get(source) || 0) + 1);
-        try { return String(await (await translatorFrom(source)).translate(text)); }
-        finally { bridgeTranslatorsInUse.set(source, Math.max(0, (bridgeTranslatorsInUse.get(source) || 1) - 1)); }
+        try {
+          return String(await (await translatorFrom(source)).translate(text));
+        } finally {
+          bridgeTranslatorsInUse.set(source, Math.max(0, (bridgeTranslatorsInUse.get(source) || 1) - 1));
+        }
       }
       throw Error('unknown');
-    })().then(result => reply(result, null), error => reply(null, String(error && error.message || error)));
+    })().then(
+      result => reply(result, null),
+      error => reply(null, String((error && error.message) || error))
+    );
   }
   async function detectLanguage(text) {
     if (!globalThis.LanguageDetector) return '';
     const detector = await globalThis.LanguageDetector.create();
     let results;
-    try { results = await detector.detect(text); }
-    finally { try { detector.destroy?.(); } catch (_) {} }
+    try {
+      results = await detector.detect(text);
+    } finally {
+      try {
+        detector.destroy?.();
+      } catch (_) {}
+    }
     const best = results && results[0];
-    return best && best.confidence > 0.4 && best.detectedLanguage !== 'und' ? String(best.detectedLanguage).split('-')[0] : '';
+    return best && best.confidence > 0.4 && best.detectedLanguage !== 'und'
+      ? String(best.detectedLanguage).split('-')[0]
+      : '';
   }
   // The translator from this language into Japanese; at most a few are kept.
   function translatorFrom(source) {
@@ -371,14 +552,19 @@
       // The oldest one not translating right now (one in use is never ended under its request).
       const idle = [...bridgeTranslators.keys()].find(key => !bridgeTranslatorsInUse.get(key));
       if (idle !== undefined) {
-        bridgeTranslators.get(idle).then(t => t?.destroy?.(), () => {});
+        bridgeTranslators.get(idle).then(
+          t => t?.destroy?.(),
+          () => {}
+        );
         bridgeTranslators.delete(idle);
       }
     }
     const made = Promise.resolve(globalThis.Translator.create({sourceLanguage: source, targetLanguage: 'ja'}));
     bridgeTranslators.set(source, made);
     // Only this attempt's entry (a newer one made after it stays).
-    made.catch(() => { if (bridgeTranslators.get(source) === made) bridgeTranslators.delete(source); });
+    made.catch(() => {
+      if (bridgeTranslators.get(source) === made) bridgeTranslators.delete(source);
+    });
     return made;
   }
 
@@ -387,7 +573,9 @@
   function changeVolume(change) {
     const player = document.getElementById('movie_player');
     if (!player) return;
-    try { if (change(player) === false) return; } catch (_) {}
+    try {
+      if (change(player) === false) return;
+    } catch (_) {}
     publish(true);
   }
 
@@ -396,7 +584,9 @@
     const videoId = String(payload?.videoId || '');
     const player = enabled && videoId ? document.getElementById('movie_player') : null;
     if (!player) return;
-    try { if (String(player.getVideoData()?.video_id || '') === videoId) act(player); } catch (_) {}
+    try {
+      if (String(player.getVideoData()?.video_id || '') === videoId) act(player);
+    } catch (_) {}
   }
 
   // ---------- Pause / resume with a short fade (like Apple Music) ----------
@@ -405,15 +595,22 @@
   // moved (not the player's setting, so YouTube Music's volume and our slider do not change), and the
   // exact value from before is put back. If something else changes the volume meanwhile (the person,
   // YouTube Music, a new song), the fade stops and leaves it alone.
-  let fadeMs = 300, fade = null;
-  const fadeMedia = player => player.querySelector?.('video') || document.querySelector('video.html5-main-video, video');
+  let fadeMs = 300,
+    fade = null;
+  const fadeMedia = player =>
+    player.querySelector?.('video') || document.querySelector('video.html5-main-video, video');
   function stopFade(restore) {
     if (!fade) return;
     const {media, normal, frame, timer: wait, onPlaying} = fade;
-    cancelAnimationFrame(frame); clearTimeout(wait);
+    cancelAnimationFrame(frame);
+    clearTimeout(wait);
     if (onPlaying && media) media.removeEventListener('playing', onPlaying);
     fade = null;
-    if (restore && media) { try { media.volume = normal; } catch (_) {} }
+    if (restore && media) {
+      try {
+        media.volume = normal;
+      } catch (_) {}
+    }
   }
   // aborted: something else moved the volume meanwhile (theirs is kept).
   // rising: ease out, so the sound is there at once and only its last part swells (an ease in and
@@ -421,48 +618,101 @@
   function rampVolume(media, from, to, ms, done, aborted = () => {}, rising = false) {
     const started = performance.now();
     let last = from;
-    try { media.volume = from; last = media.volume; } catch (_) { fade = null; done(); return; }
+    try {
+      media.volume = from;
+      last = media.volume;
+    } catch (_) {
+      fade = null;
+      done();
+      return;
+    }
     const step = now => {
       if (!fade || fade.media !== media) return;
-      if (Math.abs(media.volume - last) > .002) { fade = null; aborted(); return; }
+      if (Math.abs(media.volume - last) > 0.002) {
+        fade = null;
+        aborted();
+        return;
+      }
       const p = Math.min(1, (now - started) / ms);
-      const eased = rising ? 1 - (1 - p) * (1 - p) : .5 - Math.cos(Math.PI * p) / 2;
-      try { media.volume = Math.min(1, Math.max(0, from + (to - from) * eased)); last = media.volume; } catch (_) {}
+      const eased = rising ? 1 - (1 - p) * (1 - p) : 0.5 - Math.cos(Math.PI * p) / 2;
+      try {
+        media.volume = Math.min(1, Math.max(0, from + (to - from) * eased));
+        last = media.volume;
+      } catch (_) {}
       if (p < 1) fade.frame = requestAnimationFrame(step);
-      else { fade = null; done(); }
+      else {
+        fade = null;
+        done();
+      }
     };
     fade.frame = requestAnimationFrame(step);
   }
   function fadePause(player) {
     const media = fadeMedia(player);
     // Pressed again while it fades out: the person changed their mind, keep playing.
-    if (fade?.kind === 'out') { stopFade(true); return; }
+    if (fade?.kind === 'out') {
+      stopFade(true);
+      return;
+    }
     // From where a fade-in has got to (no jump up first); the volume to put back stays the same.
     const normal = fade ? fade.normal : media?.volume;
     stopFade(false);
     if (!fadeMs || !media || media.muted || !(normal > 0) || !(media.volume > 0) || document.hidden) {
-      try { player.pauseVideo(); } catch (_) {}
-      if (media && normal > 0 && media.volume !== normal) { try { media.volume = normal; } catch (_) {} }
+      try {
+        player.pauseVideo();
+      } catch (_) {}
+      if (media && normal > 0 && media.volume !== normal) {
+        try {
+          media.volume = normal;
+        } catch (_) {}
+      }
       return;
     }
     fade = {kind: 'out', media, normal, frame: 0, timer: 0};
-    const pauseNow = () => { try { player.pauseVideo(); } catch (_) {} };
-    rampVolume(media, media.volume, 0, fadeMs, () => {
-      pauseNow();
-      // Back to the volume once the pause has taken (not heard: the sound has stopped by then).
-      const putBack = () => { try { if (media.volume === 0) media.volume = normal; } catch (_) {} };
-      if (media.paused) putBack();
-      else { media.addEventListener('pause', putBack, {once: true}); setTimeout(putBack, 400); }
-    }, pauseNow);
+    const pauseNow = () => {
+      try {
+        player.pauseVideo();
+      } catch (_) {}
+    };
+    rampVolume(
+      media,
+      media.volume,
+      0,
+      fadeMs,
+      () => {
+        pauseNow();
+        // Back to the volume once the pause has taken (not heard: the sound has stopped by then).
+        const putBack = () => {
+          try {
+            if (media.volume === 0) media.volume = normal;
+          } catch (_) {}
+        };
+        if (media.paused) putBack();
+        else {
+          media.addEventListener('pause', putBack, {once: true});
+          setTimeout(putBack, 400);
+        }
+      },
+      pauseNow
+    );
   }
   function fadePlay(player) {
     const media = fadeMedia(player);
     const normal = fade ? fade.normal : media?.volume;
     stopFade(true);
-    if (!fadeMs || !media || media.muted || !(normal > 0) || document.hidden) { try { player.playVideo(); } catch (_) {} return; }
+    if (!fadeMs || !media || media.muted || !(normal > 0) || document.hidden) {
+      try {
+        player.playVideo();
+      } catch (_) {}
+      return;
+    }
     fade = {kind: 'in', media, normal, frame: 0, timer: 0};
-    try { media.volume = 0; } catch (_) {}
-    try { player.playVideo(); } catch (_) {}
+    try {
+      media.volume = 0;
+    } catch (_) {}
+    try {
+      player.playVideo();
+    } catch (_) {}
     // Only once per fade: the 'playing' event and the timer below can both call it, and two ramps on
     // the same media would each take the other's step for an outside change and stop near silence.
     const rise = () => {
@@ -470,14 +720,27 @@
       fade.rising = true;
       clearTimeout(fade.timer);
       media.removeEventListener('playing', rise);
-      rampVolume(media, 0, normal, Math.round(fadeMs * .7), () => {}, () => {}, true);
+      rampVolume(
+        media,
+        0,
+        normal,
+        Math.round(fadeMs * 0.7),
+        () => {},
+        () => {},
+        true
+      );
     };
     // Rise once the sound really starts (or after a moment, if it never says so).
     if (!media.paused && media.readyState >= 3) rise();
     else {
       fade.onPlaying = rise;
       media.addEventListener('playing', rise, {once: true});
-      fade.timer = setTimeout(() => { if (fade?.kind === 'in' && fade.media === media) { if (media.paused) stopFade(true); else rise(); } }, 1500);
+      fade.timer = setTimeout(() => {
+        if (fade?.kind === 'in' && fade.media === media) {
+          if (media.paused) stopFade(true);
+          else rise();
+        }
+      }, 1500);
     }
   }
 
@@ -488,9 +751,14 @@
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden || !fade) return;
     const {kind, media, normal} = fade;
-    if (kind !== 'out') { stopFade(true); return; }
+    if (kind !== 'out') {
+      stopFade(true);
+      return;
+    }
     stopFade(false);
-    try { document.getElementById('movie_player')?.pauseVideo?.(); } catch (_) {}
+    try {
+      document.getElementById('movie_player')?.pauseVideo?.();
+    } catch (_) {}
     // Once only, by the pause or after 400ms, whichever comes first (a listener left waiting would set
     // the old volume again at some later pause).
     let done = false;
@@ -498,24 +766,39 @@
       if (done) return;
       done = true;
       media?.removeEventListener('pause', putBack);
-      try { if (media && media.volume !== normal) media.volume = normal; } catch (_) {}
+      try {
+        if (media && media.volume !== normal) media.volume = normal;
+      } catch (_) {}
     };
     if (!media || media.paused) putBack();
-    else { media.addEventListener('pause', putBack, {once: true}); setTimeout(putBack, 400); }
+    else {
+      media.addEventListener('pause', putBack, {once: true});
+      setTimeout(putBack, 400);
+    }
   });
 
   // About 30 times a second while playing (the lyrics follow each word); 4 times a second while paused.
   let timer = null;
   function schedule() {
     if (!enabled || timer !== null) return;
-    timer=setTimeout(()=>{timer=null;publish();schedule();},paused?250:34);
+    timer = setTimeout(
+      () => {
+        timer = null;
+        publish();
+        schedule();
+      },
+      paused ? 250 : 34
+    );
   }
   function publishNow() {
     if (!enabled) return;
-    clearTimeout(timer); timer = null;
-    publish(); schedule();
+    clearTimeout(timer);
+    timer = null;
+    publish();
+    schedule();
   }
-  publish(true);schedule();
-  window.addEventListener('yt-navigate-finish', ()=>publish(true), true);
-  document.addEventListener('ytmd-player-state-change', ()=>publish(true), true);
+  publish(true);
+  schedule();
+  window.addEventListener('yt-navigate-finish', () => publish(true), true);
+  document.addEventListener('ytmd-player-state-change', () => publish(true), true);
 })();

@@ -1,77 +1,128 @@
 import test from 'node:test';
-import assert from 'node:assert/strict';
+import assert, {withoutSpaces} from './assert.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
 test('More menu uses available panel height instead of clipping at 480px', () => {
- const c = vm.createContext({
-  window: { innerHeight: 900 },
-  panelEl: { getBoundingClientRect: () => ({ bottom: 780 }) }
- });
- vm.runInContext(fs.readFileSync(new URL('../src/content/helpful-ui.js', import.meta.url), 'utf8'), c);
- const more = { open: true, getBoundingClientRect: () => ({ top: 120 }) };
- const menu = { offsetTop: 40, style: {} };
- c.fitMoreMenu(more, menu);
- assert.equal(menu.style.maxHeight, '612px');
- c.window.innerHeight = 550;
- c.fitMoreMenu(more, menu);
- assert.equal(menu.style.maxHeight, '382px');
+  const c = vm.createContext({
+    window: {innerHeight: 900},
+    panelEl: {getBoundingClientRect: () => ({bottom: 780})}
+  });
+  vm.runInContext(fs.readFileSync(new URL('../src/content/helpful-ui.js', import.meta.url), 'utf8'), c);
+  const more = {open: true, getBoundingClientRect: () => ({top: 120})};
+  const menu = {offsetTop: 40, style: {}};
+  c.fitMoreMenu(more, menu);
+  assert.equal(menu.style.maxHeight, '612px');
+  c.window.innerHeight = 550;
+  c.fitMoreMenu(more, menu);
+  assert.equal(menu.style.maxHeight, '382px');
 });
 
-test('helpful UI status distinguishes searching, source, unavailable and disabled',()=>{
- const STATE={enabled:true,lastTrackKey:'song',isSearching:true};const c=vm.createContext({STATE,syncLevelShortLabel:level=>({line:'行',word:'単語'})[level]});
- vm.runInContext(fs.readFileSync(new URL('../src/content/helpful-ui.js',import.meta.url),'utf8'),c);
- assert.equal(c.helpfulStatus(),'歌詞を検索中…');STATE.isSearching=false;assert.equal(c.helpfulStatus(),'同期歌詞が見つかりません');
- STATE.hasLyricsResult=true;STATE.hasSync=true;STATE.syncLevel='line';STATE.trackingEnabled=true;STATE.source='YouTube Music';assert.equal(c.helpfulStatus(),' · YouTube Music');
- 
- STATE.enabled=false;assert.equal(c.helpfulStatus(),'拡張機能はOFFです');
+test('helpful UI status distinguishes searching, source, unavailable and disabled', () => {
+  const STATE = {enabled: true, lastTrackKey: 'song', isSearching: true};
+  const c = vm.createContext({STATE, syncLevelShortLabel: level => ({line: '行', word: '単語'})[level]});
+  vm.runInContext(fs.readFileSync(new URL('../src/content/helpful-ui.js', import.meta.url), 'utf8'), c);
+  assert.equal(c.helpfulStatus(), '歌詞を検索中…');
+  STATE.isSearching = false;
+  assert.equal(c.helpfulStatus(), '同期歌詞が見つかりません');
+  STATE.hasLyricsResult = true;
+  STATE.hasSync = true;
+  STATE.syncLevel = 'line';
+  STATE.trackingEnabled = true;
+  STATE.source = 'YouTube Music';
+  assert.equal(c.helpfulStatus(), ' · YouTube Music');
+
+  STATE.enabled = false;
+  assert.equal(c.helpfulStatus(), '拡張機能はOFFです');
 });
 
-test('size presets do not receive inline menu hints that distort the row',()=>{
- let removed=0,inserted=0;
- const c=vm.createContext({document:{createElement:()=>{inserted++;return {};}}});
- vm.runInContext(fs.readFileSync(new URL('../src/content/helpful-ui.js',import.meta.url),'utf8'),c);
- const existing={classList:{contains:name=>name==='ytmls-menu-hint'},remove:()=>removed++};
- c.updateHelpfulMenuHint({disabled:true,closest:selector=>selector==='.ytmls-size-presets',nextElementSibling:existing,after:()=>inserted++});
- assert.equal(removed,1);assert.equal(inserted,0);
- const regular={nextElementSibling:null,disabled:true,title:'使えません',after:hint=>{regular.hint=hint;}};
- c.updateHelpfulMenuHint(regular);assert.equal(regular.hint.textContent,'使えません');assert.equal(regular.hint.hidden,false);
+test('size presets do not receive inline menu hints that distort the row', () => {
+  let removed = 0,
+    inserted = 0;
+  const c = vm.createContext({
+    document: {
+      createElement: () => {
+        inserted++;
+        return {};
+      }
+    }
+  });
+  vm.runInContext(fs.readFileSync(new URL('../src/content/helpful-ui.js', import.meta.url), 'utf8'), c);
+  const existing = {classList: {contains: name => name === 'ytmls-menu-hint'}, remove: () => removed++};
+  c.updateHelpfulMenuHint({
+    disabled: true,
+    closest: selector => selector === '.ytmls-size-presets',
+    nextElementSibling: existing,
+    after: () => inserted++
+  });
+  assert.equal(removed, 1);
+  assert.equal(inserted, 0);
+  const regular = {
+    nextElementSibling: null,
+    disabled: true,
+    title: '使えません',
+    after: hint => {
+      regular.hint = hint;
+    }
+  };
+  c.updateHelpfulMenuHint(regular);
+  assert.equal(regular.hint.textContent, '使えません');
+  assert.equal(regular.hint.hidden, false);
 });
 
 test('grouped lyrics menu initializes the reading editor and candidate toolbar together', () => {
- const group = { buttons: [], append(button) { this.buttons.push(button); } };
- const addLyrics = { nextSibling: {} };
- const menu = {
-  querySelector: () => addLyrics,
-  insertBefore() { throw new Error('Reference belongs to the nested lyrics group'); }
- };
- const lyricsToolsEl = {
-  querySelector(selector) {
-   if (selector === '#ytmls-lyrics-menu') return group;
-   if (selector === '.ytmls-more-menu') return menu;
-   if (selector === '#ytmls-reading-edit') return group.buttons[0];
-   return null;
+  const group = {
+    buttons: [],
+    append(button) {
+      this.buttons.push(button);
+    }
+  };
+  const addLyrics = {nextSibling: {}};
+  const menu = {
+    querySelector: () => addLyrics,
+    insertBefore() {
+      throw new Error('Reference belongs to the nested lyrics group');
+    }
+  };
+  const lyricsToolsEl = {
+    querySelector(selector) {
+      if (selector === '#ytmls-lyrics-menu') return group;
+      if (selector === '.ytmls-more-menu') return menu;
+      if (selector === '#ytmls-reading-edit') return group.buttons[0];
+      return null;
+    }
+  };
+  let helpfulUpdates = 0;
+  const candidateButtonEl = {};
+  const c = vm.createContext({
+    STATE: {enabled: true, lyricCandidates: [{}]},
+    lyricsToolsEl,
+    candidateButtonEl,
+    exportLyricsButtonEl: null,
+    editLyricsButtonEl: null,
+    localLyricsButtonEl: null,
+    document: {createElement: () => ({addEventListener() {}, setAttribute() {}, dataset: {}})},
+    diagnosticsSummaryEl: null,
+    updateDiagnosticsSummary() {},
+    updateHelpfulUi() {
+      helpfulUpdates++;
+    },
+    setPropIfChanged(el, name, value) {
+      if (el && el[name] !== value) el[name] = value;
+    },
+    setAttrIfChanged(el, name, value) {
+      if (el && el.getAttribute?.(name) !== value) el.setAttribute?.(name, value);
+    }
+  });
+  for (const file of ['readings.js', 'lyrics-candidates.js', 'lyrics-panel.js']) {
+    vm.runInContext(fs.readFileSync(new URL('../src/content/' + file, import.meta.url), 'utf8'), c);
   }
- };
- let helpfulUpdates = 0;
- const candidateButtonEl = {};
- const c = vm.createContext({
-  STATE: { enabled: true, lyricCandidates: [{}] }, lyricsToolsEl, candidateButtonEl,
-  exportLyricsButtonEl: null, editLyricsButtonEl: null, localLyricsButtonEl: null,
-  document: { createElement: () => ({ addEventListener() {}, setAttribute() {}, dataset: {} }) },
-  diagnosticsSummaryEl: null, updateDiagnosticsSummary() {}, updateHelpfulUi() { helpfulUpdates++; },
-  setPropIfChanged(el, name, value) { if (el && el[name] !== value) el[name] = value; },
-  setAttrIfChanged(el, name, value) { if (el && el.getAttribute?.(name) !== value) el.setAttribute?.(name, value); }
- });
- for (const file of ['readings.js', 'lyrics-candidates.js', 'lyrics-panel.js']) {
-  vm.runInContext(fs.readFileSync(new URL('../src/content/' + file, import.meta.url), 'utf8'), c);
- }
- c.canEditLyricsReadings = () => true;
- c.updateLyricsToolsUi();
- c.updateLyricsToolsUi();
- assert.equal(group.buttons.length, 1);
- assert.equal(group.buttons[0].id, 'ytmls-reading-edit');
- assert.equal(candidateButtonEl.textContent, '歌詞候補 1');
- assert.equal(helpfulUpdates, 2);
+  c.canEditLyricsReadings = () => true;
+  c.updateLyricsToolsUi();
+  c.updateLyricsToolsUi();
+  assert.equal(group.buttons.length, 1);
+  assert.equal(group.buttons[0].id, 'ytmls-reading-edit');
+  assert.equal(candidateButtonEl.textContent, '歌詞候補 1');
+  assert.equal(helpfulUpdates, 2);
 });
 
 test('reload notice is a compact card with a title, one line, a capsule button and a close button', () => {
@@ -83,13 +134,17 @@ test('reload notice is a compact card with a title, one line, a capsule button a
   const css = fs.readFileSync('extension/style.css', 'utf8');
   assert.match(css, /#ytmls-reload-notice \{[^}]*display:flex[^}]*border-radius:999px/);
   assert.doesNotMatch(css, /#5a3820/);
-  assert.match(fs.readFileSync('extension/liquid-glass.css', 'utf8'), /#ytmls-reload-notice \{ border-radius: 999px; \}/);
+  assert.match(
+    fs.readFileSync('extension/liquid-glass.css', 'utf8'),
+    /#ytmls-reload-notice \{ border-radius: 999px; \}/
+  );
 });
 
 test('reload button skips YouTube Music\'s own "reload this site?" question only after it is pressed', () => {
   const bridge = fs.readFileSync('extension/player-bridge.js', 'utf8');
-  const guard = bridge.indexOf("listen.call(window, 'beforeunload'");
-  assert.ok(guard > 0 && guard < bridge.indexOf('listen.call(document, `ytmls-bridge-in-${key}`'));
+  const code = withoutSpaces(bridge),
+    guard = code.indexOf("listen.call(window,'beforeunload'");
+  assert.ok(guard > 0 && guard < code.indexOf('listen.call(document,`ytmls-bridge-in-${key}`'));
   assert.match(bridge, /if \(!skipLeaveQuestion\) return;\s*event\.stopImmediatePropagation\(\);/);
   assert.match(bridge, /function reloadPage\(\) \{\s*skipLeaveQuestion = true;[\s\S]*?location\.reload\(\);/);
 });
@@ -99,7 +154,10 @@ test('a hidden menu button keeps its hint hidden, and the copy rows line up with
   assert.match(src, /const show = button\.disabled && !button\.hidden && button\.dataset\?\.noHint !== 'true';/);
   assert.match(src, /hint\.hidden = !show;/);
   const lg = fs.readFileSync('extension/liquid-glass.css', 'utf8');
-  assert.match(lg, /\.ytmls-diagnostics-button:not\(#_\) \{[\s\S]*?gap: 10px; width: 100%; min-height: 32px;[\s\S]*?font-size: 13\.5px;/);
+  assert.match(
+    lg,
+    /\.ytmls-diagnostics-button:not\(#_\) \{[\s\S]*?gap: 10px; width: 100%; min-height: 32px;[\s\S]*?font-size: 13\.5px;/
+  );
 });
 
 test('the "…" menu fits without scrolling: no line under each waiting row, then lower rows; its scroll works beside the page', () => {
@@ -113,7 +171,10 @@ test('the "…" menu fits without scrolling: no line under each waiting row, the
   assert.match(src, /const compact = body\.scrollHeight \+ Math\.max\(0, extra\) > room \+ 1;/);
   const lg = fs.readFileSync('extension/liquid-glass.css', 'utf8');
   assert.match(lg, /\.ytmls-hints-merged \.ytmls-menu-hint\[data-common\] \{ display: none; \}/);
-  assert.match(lg, /\.ytmls-menu-compact #ytmls-playback-menu > :is\(#ytmls-resync-button, #ytmls-track-offset-button\) \{ min-height: 28px !important; \}/);
+  assert.match(
+    lg,
+    /\.ytmls-menu-compact #ytmls-playback-menu > :is\(#ytmls-resync-button, #ytmls-track-offset-button\) \{ min-height: 28px !important; \}/
+  );
   // The page scroll guard let the menu's own scrolling through (it stopped every wheel there).
   assert.match(fs.readFileSync('extension/player-depth-scroll-guard.js', 'utf8'), /#ytmls-more \.ytmls-more-body'\)/);
 });

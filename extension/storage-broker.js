@@ -1,7 +1,13 @@
 // All user-data mutations run in one service-worker queue, including other tabs.
 const USER_DATA_KEYS = [
-  'ytmlsTrackTimingOffsetsV174', 'ytmlsManualSearchOverridesV190',
-  'ytmlsLyricsEditsV199', 'ytmlsPinnedLyricsV200', 'ytmlsLocalLyricsV200', 'ytmlsManualReadingsV256', 'ytmlsTrackDisplayV280', 'ytmlsBookmarksV310',
+  'ytmlsTrackTimingOffsetsV174',
+  'ytmlsManualSearchOverridesV190',
+  'ytmlsLyricsEditsV199',
+  'ytmlsPinnedLyricsV200',
+  'ytmlsLocalLyricsV200',
+  'ytmlsManualReadingsV256',
+  'ytmlsTrackDisplayV280',
+  'ytmlsBookmarksV310'
 ];
 let userDataQueue = Promise.resolve();
 // Undo records live in chrome.storage.session: the service worker is stopped after about 30 seconds
@@ -12,12 +18,23 @@ const undoMemory = {};
 function undoRead() {
   const area = chrome.storage?.session;
   if (!area) return Promise.resolve({...undoMemory});
-  return new Promise(resolve => area.get(UNDO_KEY, data => resolve(chrome.runtime.lastError ? {} : {...(data?.[UNDO_KEY] || {})})));
+  return new Promise(resolve =>
+    area.get(UNDO_KEY, data => resolve(chrome.runtime.lastError ? {} : {...(data?.[UNDO_KEY] || {})}))
+  );
 }
 function undoWrite(records) {
   const area = chrome.storage?.session;
-  if (!area) { for (const key of Object.keys(undoMemory)) delete undoMemory[key]; Object.assign(undoMemory, records); return Promise.resolve(); }
-  return new Promise(resolve => area.set({[UNDO_KEY]: records}, () => { void chrome.runtime.lastError; resolve(); }));
+  if (!area) {
+    for (const key of Object.keys(undoMemory)) delete undoMemory[key];
+    Object.assign(undoMemory, records);
+    return Promise.resolve();
+  }
+  return new Promise(resolve =>
+    area.set({[UNDO_KEY]: records}, () => {
+      void chrome.runtime.lastError;
+      resolve();
+    })
+  );
 }
 const isMap = value => value && typeof value === 'object' && !Array.isArray(value);
 function localDataCall(method, value) {
@@ -31,16 +48,29 @@ function localDataCall(method, value) {
 }
 // Storage can return an object's fields in a different order after a write.
 function readingSnapshot(entries) {
-  return JSON.stringify(entries, (_, value) => isMap(value)
-    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
-    : value);
+  return JSON.stringify(entries, (_, value) =>
+    isMap(value)
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort()
+            .map(key => [key, value[key]])
+        )
+      : value
+  );
 }
-const TIMING_KEY = 'ytmlsTrackTimingOffsetsV174', EDITS_KEY = 'ytmlsLyricsEditsV199', PINNED_KEY = 'ytmlsPinnedLyricsV200',
-  LOCAL_KEY = 'ytmlsLocalLyricsV200', READINGS_KEY = 'ytmlsManualReadingsV256', READINGS_MIGRATED_KEY = 'ytmlsReadingsMigratedV262';
+const TIMING_KEY = 'ytmlsTrackTimingOffsetsV174',
+  EDITS_KEY = 'ytmlsLyricsEditsV199',
+  PINNED_KEY = 'ytmlsPinnedLyricsV200',
+  LOCAL_KEY = 'ytmlsLocalLyricsV200',
+  READINGS_KEY = 'ytmlsManualReadingsV256',
+  READINGS_MIGRATED_KEY = 'ytmlsReadingsMigratedV262';
 const UNSAFE_NAMES = ['__proto__', 'prototype', 'constructor'];
 const hasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 // The song a message is about, or null (a name that would reach an object's built-ins is no song).
-const songId = message => { const id = String(message.videoId || ''); return id && !UNSAFE_NAMES.includes(id) ? id : null; };
+const songId = message => {
+  const id = String(message.videoId || '');
+  return id && !UNSAFE_NAMES.includes(id) ? id : null;
+};
 const badAction = () => new Error('未対応の保存操作です。');
 // The saved maps by key, copied one level deep so a song can be put in or taken out; a map that is
 // missing or damaged counts as empty.
@@ -52,7 +82,11 @@ async function readMaps(keys) {
 // that puts it back within a minute, if anything really changed.
 async function saveMaps(changed, undo = null) {
   await localDataCall('set', changed);
-  return {ok: true, data: changed, undoToken: undo ? await rememberUndo({...undo, after: changed[undo.key]?.[undo.id] ?? null}) : undefined};
+  return {
+    ok: true,
+    data: changed,
+    undoToken: undo ? await rememberUndo({...undo, after: changed[undo.key]?.[undo.id] ?? null}) : undefined
+  };
 }
 const songCopy = (map, id) => JSON.parse(JSON.stringify(map[id] ?? null));
 async function rememberUndo({key, id, before, after}) {
@@ -78,8 +112,10 @@ async function undoChange(message) {
   const map = {...(data[item.key] || {})};
   // Compared field order aside (readingSnapshot): storage can give the fields back in another
   // order, and the same data then read as "changed since", and the undo was refused.
-  if (readingSnapshot(map[item.id] ?? null) !== item.after) throw new Error('保存後に変更されています。上書きを防ぐため取り消せません。');
-  if (item.before == null) delete map[item.id]; else map[item.id] = item.before;
+  if (readingSnapshot(map[item.id] ?? null) !== item.after)
+    throw new Error('保存後に変更されています。上書きを防ぐため取り消せません。');
+  if (item.before == null) delete map[item.id];
+  else map[item.id] = item.before;
   await localDataCall('set', {[item.key]: map});
   delete records[token];
   await undoWrite(records);
@@ -123,8 +159,11 @@ function usableReadings(id, saved) {
   for (const entry of saved) {
     try {
       YTMLSBackupValidation.local({[READINGS_KEY]: {[id]: {entries: [entry]}}});
-      if (entries.length >= 2000) rejected = true; else entries.push(entry);
-    } catch { rejected = true; }
+      if (entries.length >= 2000) rejected = true;
+      else entries.push(entry);
+    } catch {
+      rejected = true;
+    }
   }
   return {entries, rejected};
 }
@@ -135,7 +174,8 @@ async function nudgeTiming(message) {
   if (!id) throw badAction();
   if (![100, -100].includes(message.deltaMs)) throw new Error('補正量が不正です。');
   const {[TIMING_KEY]: map} = await readMaps([TIMING_KEY]);
-  const entry = map[id], before = songCopy(map, id);
+  const entry = map[id],
+    before = songCopy(map, id);
   const points = timingPoints(entry);
   const offsets = points.map(point => point.offsetMs);
   const delta = Math.max(-20000 - Math.min(...offsets), Math.min(20000 - Math.max(...offsets), message.deltaMs));
@@ -144,9 +184,13 @@ async function nudgeTiming(message) {
   if (points.length === 1 && points[0].offsetMs === 0) delete map[id];
   else {
     map[id] = {
-      ...(isMap(entry) ? entry : {}), points, offsetMs: points[0].offsetMs,
+      ...(isMap(entry) ? entry : {}),
+      points,
+      offsetMs: points[0].offsetMs,
       endOffsetMs: points[points.length - 1].offsetMs,
-      title: String(message.title || entry?.title || ''), artist: String(message.artist || entry?.artist || ''), updatedAt: Date.now(),
+      title: String(message.title || entry?.title || ''),
+      artist: String(message.artist || entry?.artist || ''),
+      updatedAt: Date.now()
     };
     YTMLSBackupValidation.local({[TIMING_KEY]: {[id]: map[id]}});
   }
@@ -156,7 +200,7 @@ async function nudgeTiming(message) {
 function timingPoints(entry) {
   const clamp = value => Math.max(-20000, Math.min(20000, Math.round((Number(value) || 0) / 100) * 100));
   const byPosition = new Map();
-  for (const point of (Array.isArray(entry?.points) ? entry.points : [])) {
+  for (const point of Array.isArray(entry?.points) ? entry.points : []) {
     const raw = Number(point && (point.position ?? point.progress ?? point.ratio));
     if (!Number.isFinite(raw)) continue;
     const position = Math.max(0, Math.min(1, raw));
@@ -174,7 +218,10 @@ async function restoreBackup(message) {
   for (const key of USER_DATA_KEYS) {
     if (hasOwn(message.data || {}, key)) {
       if (!isMap(message.data[key])) throw new Error('保存データの形式が不正です。');
-      changed[key] = message.merge === true ? {...(await localDataCall('get', [key]))[key], ...message.data[key]} : message.data[key];
+      changed[key] =
+        message.merge === true
+          ? {...(await localDataCall('get', [key]))[key], ...message.data[key]}
+          : message.data[key];
     } else if (message.merge !== true) {
       // A full restore replaces everything: a category the backup does not have becomes empty.
       changed[key] = {};
@@ -184,7 +231,8 @@ async function restoreBackup(message) {
 }
 
 async function deleteTracks(message) {
-  if (!Array.isArray(message.videoIds) || !message.videoIds.every(id => typeof id === 'string')) throw new Error('曲IDが不正です。');
+  if (!Array.isArray(message.videoIds) || !message.videoIds.every(id => typeof id === 'string'))
+    throw new Error('曲IDが不正です。');
   const maps = await readMaps(USER_DATA_KEYS);
   for (const map of Object.values(maps)) for (const id of message.videoIds) delete map[id];
   return saveMaps(maps);
@@ -211,11 +259,17 @@ async function deleteLocalLyrics(message) {
 
 // One song's data under one key: put in its place, or taken away (entry null).
 async function saveEntry(message) {
-  const {key, entry} = message, id = songId(message);
+  const {key, entry} = message,
+    id = songId(message);
   if (!id || !USER_DATA_KEYS.includes(key)) throw badAction();
   const maps = await readMaps(key === LOCAL_KEY ? [key, EDITS_KEY] : [key]);
-  const map = maps[key], before = songCopy(map, id);
-  if (key === READINGS_KEY && 'expectedEntries' in message && readingSnapshot(map[id]?.entries || []) !== readingSnapshot(message.expectedEntries)) {
+  const map = maps[key],
+    before = songCopy(map, id);
+  if (
+    key === READINGS_KEY &&
+    'expectedEntries' in message &&
+    readingSnapshot(map[id]?.entries || []) !== readingSnapshot(message.expectedEntries)
+  ) {
     throw new Error('ほかの画面で読み仮名が更新されました。編集画面を開き直してください。');
   }
   if (entry == null) delete map[id];
@@ -232,7 +286,8 @@ async function saveEntry(message) {
 
 // The user's changes to one candidate's lines (entry null: back to the lyrics as they came).
 async function saveLyricsEdit(message) {
-  const id = songId(message), candidateId = String(message.candidateId || '');
+  const id = songId(message),
+    candidateId = String(message.candidateId || '');
   if (!id) throw badAction();
   if (!candidateId || UNSAFE_NAMES.includes(candidateId)) throw new Error('候補IDが不正です。');
   const {[EDITS_KEY]: map} = await readMaps([EDITS_KEY]);
@@ -248,10 +303,19 @@ async function saveLyricsEdit(message) {
   return saveMaps({[EDITS_KEY]: map}, message.captureUndo ? {key: EDITS_KEY, id, before} : null);
 }
 
-const USER_DATA_ACTIONS = new Map(Object.entries({
-  undo: undoChange, readReadings, migrateReadings, nudgeTiming, restore: restoreBackup, deleteTracks,
-  deleteLocal: deleteLocalLyrics, entry: saveEntry, edit: saveLyricsEdit,
-}));
+const USER_DATA_ACTIONS = new Map(
+  Object.entries({
+    undo: undoChange,
+    readReadings,
+    migrateReadings,
+    nudgeTiming,
+    restore: restoreBackup,
+    deleteTracks,
+    deleteLocal: deleteLocalLyrics,
+    entry: saveEntry,
+    edit: saveLyricsEdit
+  })
+);
 async function mutateUserData(message) {
   const action = USER_DATA_ACTIONS.get(message.action);
   if (!action) throw badAction();
@@ -259,16 +323,29 @@ async function mutateUserData(message) {
 }
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (message?.type !== 'YTMLS_USER_DATA') return;
-  if (sender.id !== chrome.runtime.id) { respond({ ok: false, error: '許可されていない送信元です。' }); return; }
+  if (sender.id !== chrome.runtime.id) {
+    respond({ok: false, error: '許可されていない送信元です。'});
+    return;
+  }
   const operation = userDataQueue.then(() => mutateUserData(message));
   // One failed operation must not poison subsequent saves.
   userDataQueue = operation.catch(() => {});
-  operation.then(respond, error => respond({ ok: false, error: message.action === 'restore' ? error.message : String(error.message).replace('バックアップの形式が不正です:', '保存する曲データの形式が不正です:') }));
+  operation.then(respond, error =>
+    respond({
+      ok: false,
+      error:
+        message.action === 'restore'
+          ? error.message
+          : String(error.message).replace('バックアップの形式が不正です:', '保存する曲データの形式が不正です:')
+    })
+  );
   return true;
 });
 
 // Run once per worker startup; after removal, later startups only read this key.
-userDataQueue = userDataQueue.then(async () => {
-  const bytes = await localDataCall('getBytesInUse', ['ytmlsLyricsCacheV198']);
-  if (bytes > 0) await localDataCall('remove', ['ytmlsLyricsCacheV198']);
-}).catch(() => {});
+userDataQueue = userDataQueue
+  .then(async () => {
+    const bytes = await localDataCall('getBytesInUse', ['ytmlsLyricsCacheV198']);
+    if (bytes > 0) await localDataCall('remove', ['ytmlsLyricsCacheV198']);
+  })
+  .catch(() => {});

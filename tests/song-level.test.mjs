@@ -1,5 +1,5 @@
 import test from 'node:test';
-import assert from 'node:assert/strict';
+import assert from './assert.mjs';
 import fs from 'node:fs';
 import {featureSource, SETTINGS} from './sources.mjs';
 
@@ -12,7 +12,10 @@ test('song level: only quiet or un-lowered songs are changed, with a limiter and
   // Up to +9 dB, down to -12 dB, and what YouTube Music already lowered is taken off.
   assert.match(bridge, /Math\.min\(2\.818, Math\.max\(\.25, Math\.pow\(10, -levelDb \/ 20\) \/ levelYtFactor\)\)/);
   // Routed only when needed, only for blob: or same-site media, only with a running context.
-  assert.match(bridge, /Math\.abs\(20 \* Math\.log10\(want\)\) < \.5 \|\| !media \|\| !levelMediaUsable\(media\) \|\| !levelRoute\(media\)/);
+  assert.match(
+    bridge,
+    /Math\.abs\(20 \* Math\.log10\(want\)\) < \.5 \|\| !media \|\| !levelMediaUsable\(media\) \|\| !levelRoute\(media\)/
+  );
   assert.match(bridge, /src\.startsWith\('blob:'\)/);
   assert.match(bridge, /if \(ctx\.state !== 'running'\) \{/);
   assert.match(bridge, /createDynamicsCompressor\(\)[\s\S]*threshold\.value = -1\.5/);
@@ -32,7 +35,7 @@ test('song level setting is wired through the settings page, backup and the page
   assert.match(featureSource('lyrics-panel'), /`Song level: /);
 });
 
-test('song level goes back to the song\'s own volume when the extension is turned off', () => {
+test("song level goes back to the song's own volume when the extension is turned off", () => {
   assert.match(bridge, /else \{ clearTimeout\(timer\); timer = null; resetLevel\(\); \}/);
   assert.match(bridge, /function resetLevel\(\) \{[\s\S]*?levelValue = 1;[\s\S]*?setTargetAtTime\(1,/);
 });

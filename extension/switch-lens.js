@@ -14,15 +14,22 @@
   const root = document.documentElement;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   // How long the glass stays after a flip or a let-go: long enough to see it travel and land.
-  const LENS_MS = 450, SLIDER_LENS_MS = 300;
-  let wanted = true, motion = true;
+  const LENS_MS = 450,
+    SLIDER_LENS_MS = 300;
+  let wanted = true,
+    motion = true;
   const on = () => wanted && motion && !reduced.matches;
   const apply = () => root.classList.toggle('ytmls-switch-lens', on());
   try {
     chrome.storage.local.get({ytmlsSwitchLens: true, ytmlsExtraMotionEnabled: true}, data => {
-      wanted = data?.ytmlsSwitchLens !== false; motion = data?.ytmlsExtraMotionEnabled !== false; apply();
+      wanted = data?.ytmlsSwitchLens !== false;
+      motion = data?.ytmlsExtraMotionEnabled !== false;
+      apply();
       const toggle = document.getElementById('switchLensToggle');
-      if (toggle) { toggle.checked = wanted; toggle.disabled = false; }
+      if (toggle) {
+        toggle.checked = wanted;
+        toggle.disabled = false;
+      }
     });
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'local') return;
@@ -32,7 +39,9 @@
       if (toggle) toggle.checked = wanted;
       apply();
     });
-  } catch (_) { /* the extension was reloaded under this page */ }
+  } catch (_) {
+    /* the extension was reloaded under this page */
+  }
   reduced.addEventListener?.('change', apply);
 
   const timers = new WeakMap();
@@ -44,49 +53,81 @@
     if (!el || !root.classList.contains('ytmls-switch-lens')) return;
     clearTimeout(timers.get(el));
     el.classList.add('is-lens');
-    if (ms) timers.set(el, setTimeout(() => el.classList.remove('is-lens'), ms));
+    if (ms)
+      timers.set(
+        el,
+        setTimeout(() => el.classList.remove('is-lens'), ms)
+      );
   }
   // Glass from the moment a switch or a slider is pressed, kept while it is held, and for a moment
   // after it is let go (a switch also gets its full time again when it flips, below).
   const PRESSABLE = '.switch, input[type="range"], .ytmls-am-volume-slider, .ytmls-am-progress';
   let pressedLens = null;
-  document.addEventListener('pointerdown', event => {
-    if (event.button !== 0) return;
-    const el = event.target?.closest?.(PRESSABLE);
-    if (!el || el.disabled || el.querySelector?.('input:disabled')) return;
-    pressedLens = el; lens(el, 0);
-  }, true);
+  document.addEventListener(
+    'pointerdown',
+    event => {
+      if (event.button !== 0) return;
+      const el = event.target?.closest?.(PRESSABLE);
+      if (!el || el.disabled || el.querySelector?.('input:disabled')) return;
+      pressedLens = el;
+      lens(el, 0);
+    },
+    true
+  );
   const releaseLens = () => {
-    const el = pressedLens; pressedLens = null;
+    const el = pressedLens;
+    pressedLens = null;
     if (el?.classList.contains('is-lens')) lens(el, el.matches(SLIDERS) ? SLIDER_LENS_MS : LENS_MS);
   };
   document.addEventListener('pointerup', releaseLens, true);
   document.addEventListener('pointercancel', releaseLens, true);
   // Settings switches: the checkbox changed (a click or the end of a drag).
-  document.addEventListener('change', event => {
-    const input = event.target;
-    if (input?.matches?.('.switch input[type="checkbox"]')) lens(input.closest('.switch'));
-  }, true);
+  document.addEventListener(
+    'change',
+    event => {
+      const input = event.target;
+      if (input?.matches?.('.switch input[type="checkbox"]')) lens(input.closest('.switch'));
+    },
+    true
+  );
   // Sliders: while a knob is held, the lens stretches along the track and thins the faster it is
   // dragged, and fills out again when the pointer slows or stops. Only a number on the slider
   // (--ytmls-lens-stretch, 0 to .35), read by the held knob's transform; nothing while it rests.
-  let held = null, lastX = 0, lastT = 0, speed = 0, settleTimer = 0;
+  let held = null,
+    lastX = 0,
+    lastT = 0,
+    speed = 0,
+    settleTimer = 0;
   const stretchTo = value => held?.style.setProperty('--ytmls-lens-stretch', value.toFixed(3));
-  document.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || !root.classList.contains('ytmls-switch-lens')) return;
-    held = event.target?.closest?.(SLIDERS) || null;
-    lastX = event.clientX; lastT = event.timeStamp; speed = 0;
-  }, true);
-  document.addEventListener('pointermove', event => {
-    if (!held) return;
-    const dt = Math.max(1, event.timeStamp - lastT);
-    // Pixels per millisecond, smoothed a little so one jumpy event does not snap the lens.
-    speed = speed * .6 + Math.abs(event.clientX - lastX) / dt * .4;
-    lastX = event.clientX; lastT = event.timeStamp;
-    stretchTo(Math.min(.35, speed * .25));
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(() => { speed = 0; stretchTo(0); }, 80);
-  }, true);
+  document.addEventListener(
+    'pointerdown',
+    event => {
+      if (event.button !== 0 || !root.classList.contains('ytmls-switch-lens')) return;
+      held = event.target?.closest?.(SLIDERS) || null;
+      lastX = event.clientX;
+      lastT = event.timeStamp;
+      speed = 0;
+    },
+    true
+  );
+  document.addEventListener(
+    'pointermove',
+    event => {
+      if (!held) return;
+      const dt = Math.max(1, event.timeStamp - lastT);
+      // Pixels per millisecond, smoothed a little so one jumpy event does not snap the lens.
+      speed = speed * 0.6 + (Math.abs(event.clientX - lastX) / dt) * 0.4;
+      lastX = event.clientX;
+      lastT = event.timeStamp;
+      stretchTo(Math.min(0.35, speed * 0.25));
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
+        speed = 0;
+        stretchTo(0);
+      }, 80);
+    },
+    true
+  );
   const letGo = () => {
     if (!held) return;
     clearTimeout(settleTimer);
@@ -101,14 +142,19 @@
   // The setting itself, in 見た目と動き.
   // A save that fails puts the switch back and says so (like the other settings switches).
   document.getElementById('switchLensToggle')?.addEventListener('change', event => {
-    const toggle = event.target, value = toggle.checked;
+    const toggle = event.target,
+      value = toggle.checked;
     const failed = () => {
       toggle.checked = !value;
       const status = document.getElementById('motionStatus');
       if (status) status.textContent = '保存できませんでした。もう一度お試しください。';
     };
     try {
-      chrome.storage.local.set({ytmlsSwitchLens: value}, () => { if (chrome.runtime.lastError) failed(); });
-    } catch (_) { failed(); }
+      chrome.storage.local.set({ytmlsSwitchLens: value}, () => {
+        if (chrome.runtime.lastError) failed();
+      });
+    } catch (_) {
+      failed();
+    }
   });
 })();

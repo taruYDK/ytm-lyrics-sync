@@ -4,7 +4,9 @@ function practiceHasSong() {
     STATE.lines.length > 0 ||
     Boolean(
       String(
-        navigator.mediaSession?.metadata?.title || document.querySelector('ytmusic-player-bar .title')?.textContent || ''
+        navigator.mediaSession?.metadata?.title ||
+          document.querySelector('ytmusic-player-bar .title')?.textContent ||
+          ''
       ).trim()
     )
   );
@@ -406,7 +408,11 @@ function scrollFullscreenTo(box, list, row, changed) {
   box.scrollFrame = 0;
   delete box.dataset.browsing;
   // Apple Music-style wave (each line on its own spring); otherwise the older whole-list move.
-  if (smooth && typeof lyricsWaveScroll === 'function' && lyricsWaveScroll(list, row, Math.min(top, Math.max(0, list.scrollHeight - list.clientHeight))))
+  if (
+    smooth &&
+    typeof lyricsWaveScroll === 'function' &&
+    lyricsWaveScroll(list, row, Math.min(top, Math.max(0, list.scrollHeight - list.clientHeight)))
+  )
     return;
   if (smooth && typeof lyricsScrollEase === 'function') animateFullscreenScroll(box, list, top);
   else {

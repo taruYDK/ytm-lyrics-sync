@@ -13,12 +13,18 @@
   // Buttons and pills whose text is centred in them. Their own text is wrapped in a span to move it.
   const BUTTONS = [
     '#ytmls-tools-pane :is(.ytmls-edit-actions, .ytmls-manual-actions, .ytmls-reading-actions, .ytmls-local-file-row) > button',
-    '#ytmls-tools > .ytmls-tool-button', '#ytmls-helpful > button', '#ytmls-empty-actions > button',
+    '#ytmls-tools > .ytmls-tool-button',
+    '#ytmls-helpful > button',
+    '#ytmls-empty-actions > button',
     '#ytmls-more :is(.ytmls-menu-group > .ytmls-tool-button, .ytmls-diagnostic-details > summary, .ytmls-diagnostics-button)',
     '#ytmls-track-offset-popover :is(.ytmls-stepper > button, .ytmls-track-nudge > button, .ytmls-track-offset-reset-point, .ytmls-track-offset-add, .ytmls-track-offset-reset-all)',
     '#ytmls-fullscreen :is(.ytmls-full-group > button, .ytmls-full-return)',
     // Settings and backup pages.
-    '.update-check-button', '.segmented > button', 'button.button', '.link-button', 'button.more',
+    '.update-check-button',
+    '.segmented > button',
+    'button.button',
+    '.link-button',
+    'button.more'
   ].join(', ');
   // Text elements that are moved themselves.
   const LABELS = '#ytmls-more .ytmls-menu-name, #ytmls-update-notice .ytmls-update-text';
@@ -35,8 +41,13 @@
     const key = font + '\n' + text;
     let ink = inks.get(key);
     if (!ink) {
-      try { context.font = font; const m = context.measureText(text); ink = {up: m.actualBoundingBoxAscent / 100, down: m.actualBoundingBoxDescent / 100}; }
-      catch (_) { ink = {up: 0, down: 0}; }
+      try {
+        context.font = font;
+        const m = context.measureText(text);
+        ink = {up: m.actualBoundingBoxAscent / 100, down: m.actualBoundingBoxDescent / 100};
+      } catch (_) {
+        ink = {up: 0, down: 0};
+      }
       if (inks.size > 400) inks.clear();
       inks.set(key, ink);
     }
@@ -78,8 +89,8 @@
   // nothing for a label that is not shown or holds other elements).
   function measureAll(pairs) {
     const jobs = pairs.map(([label, box]) => prepare(label, box));
-    const probes = jobs.map((job, i) => job && job.ink ? pairs[i][0].appendChild(makeProbe()) : null);
-    const baselines = probes.map(probe => probe ? probe.getBoundingClientRect().bottom : 0);
+    const probes = jobs.map((job, i) => (job && job.ink ? pairs[i][0].appendChild(makeProbe()) : null));
+    const baselines = probes.map(probe => (probe ? probe.getBoundingClientRect().bottom : 0));
     for (const probe of probes) probe?.remove();
     return jobs.map((job, i) => {
       if (!job) return null;
@@ -95,8 +106,13 @@
   function apply(el, top) {
     const value = top ? `${top}px` : '';
     if (el.style.top === value) return;
-    if (value) { el.style.position = 'relative'; el.style.top = value; }
-    else { el.style.removeProperty('top'); el.style.removeProperty('position'); }
+    if (value) {
+      el.style.position = 'relative';
+      el.style.top = value;
+    } else {
+      el.style.removeProperty('top');
+      el.style.removeProperty('position');
+    }
   }
   function wrap(button) {
     // Hidden text (the A A A size buttons show their letter with CSS) is left alone.
@@ -105,7 +121,10 @@
     const loose = [...button.childNodes].filter(node => node.nodeType === 3 && node.data.trim());
     if (loose.length) {
       // Text set again (textContent) replaced the span: wrap the new text.
-      if (!label) { label = document.createElement('span'); label.className = WRAP; }
+      if (!label) {
+        label = document.createElement('span');
+        label.className = WRAP;
+      }
       loose[0].before(label);
       for (const node of loose) label.append(node);
     }
@@ -114,11 +133,17 @@
   function run(root = document) {
     if (!root.querySelectorAll) return;
     const pairs = [];
-    for (const button of root.querySelectorAll(BUTTONS)) { const label = wrap(button); if (label) pairs.push([label, button]); }
-    for (const label of root.querySelectorAll(LABELS)) pairs.push([label, label.closest('button, a, summary, #ytmls-update-notice') || label]);
+    for (const button of root.querySelectorAll(BUTTONS)) {
+      const label = wrap(button);
+      if (label) pairs.push([label, button]);
+    }
+    for (const label of root.querySelectorAll(LABELS))
+      pairs.push([label, label.closest('button, a, summary, #ytmls-update-notice') || label]);
     // All measures first, then all moves (no layout between each).
     const tops = measureAll(pairs);
-    pairs.forEach(([label], i) => { if (tops[i] !== null) apply(label, tops[i]); });
+    pairs.forEach(([label], i) => {
+      if (tops[i] !== null) apply(label, tops[i]);
+    });
     // Its own changes (the wrapping spans, the baseline probes) do not call it again.
     observer.takeRecords();
   }
@@ -127,7 +152,11 @@
   const schedule = () => {
     if (queued) return;
     queued = true;
-    requestAnimationFrame(() => { queued = false; findRoots(); run(); });
+    requestAnimationFrame(() => {
+      queued = false;
+      findRoots();
+      run();
+    });
   };
   // Only where these buttons live: on YouTube Music the lyrics panel, the timing pane, fullscreen and
   // the Mac-style toolbar (not the whole page, which YouTube Music changes all the time); on the
@@ -143,7 +172,14 @@
   const observer = new MutationObserver(records => {
     for (const record of records) {
       // A button shown by losing its own hidden attribute counts too (not only the ones inside).
-      if (record.type === 'attributes' ? (record.target.matches?.(ANY) || record.target.querySelector?.(ANY)) : (touches(record.target) || [...record.addedNodes].some(touches))) { schedule(); return; }
+      if (
+        record.type === 'attributes'
+          ? record.target.matches?.(ANY) || record.target.querySelector?.(ANY)
+          : touches(record.target) || [...record.addedNodes].some(touches)
+      ) {
+        schedule();
+        return;
+      }
     }
   });
   const watched = new WeakSet();
@@ -155,7 +191,10 @@
   const onYouTubeMusic = location.hostname === 'music.youtube.com';
   const ROOTS = '#ytmls-panel, #ytmls-track-offset-popover, #ytmls-fullscreen, #ytmls-am, #ytmls-update-notice';
   function findRoots() {
-    if (!onYouTubeMusic) { watch(document.body); return; }
+    if (!onYouTubeMusic) {
+      watch(document.body);
+      return;
+    }
     for (const root of document.querySelectorAll(ROOTS)) watch(root);
   }
   function start() {
@@ -164,14 +203,27 @@
     // The panel, fullscreen and the timing pane are added later, and the lyrics panel goes inside
     // YouTube Music's own lyrics tab (not into the body): any added element that is one of them is
     // watched from then on (only a cheap check per added element, the page changes all the time).
-    if (onYouTubeMusic) new MutationObserver(records => {
-      for (const record of records) for (const node of record.addedNodes) {
-        if (node.nodeType === 1 && node.matches(ROOTS) && !watched.has(node)) { schedule(); return; }
-      }
-    }).observe(document.body, {childList: true, subtree: true});
+    if (onYouTubeMusic)
+      new MutationObserver(records => {
+        for (const record of records)
+          for (const node of record.addedNodes) {
+            if (node.nodeType === 1 && node.matches(ROOTS) && !watched.has(node)) {
+              schedule();
+              return;
+            }
+          }
+      }).observe(document.body, {childList: true, subtree: true});
     // Fonts arriving later (a web font, a slow system font) change the measure.
-    document.fonts?.ready?.then(() => { inks.clear(); measured = new WeakMap(); run(); });
-    document.fonts?.addEventListener?.('loadingdone', () => { inks.clear(); measured = new WeakMap(); schedule(); });
+    document.fonts?.ready?.then(() => {
+      inks.clear();
+      measured = new WeakMap();
+      run();
+    });
+    document.fonts?.addEventListener?.('loadingdone', () => {
+      inks.clear();
+      measured = new WeakMap();
+      schedule();
+    });
     // The update notice can go into YouTube Music's own top bar, which is not watched.
     for (const ms of [3000, 10000]) setTimeout(schedule, ms);
   }

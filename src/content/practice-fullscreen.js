@@ -71,10 +71,12 @@ function fadePracticeBackdrop(box, canvas) {
   if (!ctx) return;
   ctx.drawImage(canvas, 0, 0);
   canvas.after(old);
-  old.animate([{opacity: getComputedStyle(canvas).opacity}, {opacity: 0}], {duration: 700, easing: 'ease'}).finished.then(
-    () => old.remove(),
-    () => old.remove()
-  );
+  old
+    .animate([{opacity: getComputedStyle(canvas).opacity}, {opacity: 0}], {duration: 700, easing: 'ease'})
+    .finished.then(
+      () => old.remove(),
+      () => old.remove()
+    );
 }
 function paintPracticeBackground(box, fade = false) {
   const canvas = box.querySelector('canvas'),
@@ -97,7 +99,17 @@ function paintPracticeBackground(box, fade = false) {
   const side = Math.min(image.naturalWidth, image.naturalHeight);
   ctx.clearRect(0, 0, 96, 96);
   ctx.filter = 'blur(5px) saturate(1.2) brightness(.55)';
-  ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, -12, -12, 120, 120);
+  ctx.drawImage(
+    image,
+    (image.naturalWidth - side) / 2,
+    (image.naturalHeight - side) / 2,
+    side,
+    side,
+    -12,
+    -12,
+    120,
+    120
+  );
   ctx.filter = 'none';
 }
 function openPracticeFullscreen() {
@@ -378,10 +390,23 @@ function practiceCoverSource() {
   ];
   for (const selector of picks)
     for (const img of document.querySelectorAll(selector)) {
-      if (img.closest('#ytmls-fullscreen') || img.hidden || !img.complete || !img.naturalWidth || !(img.currentSrc || img.src))
+      if (
+        img.closest('#ytmls-fullscreen') ||
+        img.hidden ||
+        !img.complete ||
+        !img.naturalWidth ||
+        !(img.currentSrc || img.src)
+      )
         continue;
       const r = img.getBoundingClientRect();
-      if (r.width < 16 || r.height < 16 || r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight)
+      if (
+        r.width < 16 ||
+        r.height < 16 ||
+        r.right <= 0 ||
+        r.bottom <= 0 ||
+        r.left >= innerWidth ||
+        r.top >= innerHeight
+      )
         continue;
       const style = getComputedStyle(img);
       if (style.visibility === 'hidden' || Number(style.opacity) === 0) continue;
@@ -409,7 +434,12 @@ function flyPracticeCover(box, opening) {
   ghost.alt = '';
   ghost.setAttribute('aria-hidden', 'true');
   ghost.src = source.img.currentSrc || source.img.src;
-  Object.assign(ghost.style, {left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px'});
+  Object.assign(ghost.style, {
+    left: to.left + 'px',
+    top: to.top + 'px',
+    width: to.width + 'px',
+    height: to.height + 'px'
+  });
   const sx = from.width / to.width,
     sy = from.height / to.height;
   // Only transform and opacity move: the graphics card runs those by itself. The corners and the

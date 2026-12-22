@@ -5,11 +5,28 @@
 // "Toggle", or the name for a choice), and what it does on the page.
 globalThis.YTMLSSettings = (() => {
   'use strict';
-  const flag = fallback => ({kind: 'flag', fallback, valid: value => typeof value === 'boolean', read: value => fallback ? value !== false : value === true});
-  const choice = (options, fallback) => ({kind: 'choice', options, fallback, valid: value => options.includes(value), read: value => options.includes(value) ? value : fallback});
+  const flag = fallback => ({
+    kind: 'flag',
+    fallback,
+    valid: value => typeof value === 'boolean',
+    read: value => (fallback ? value !== false : value === true)
+  });
+  const choice = (options, fallback) => ({
+    kind: 'choice',
+    options,
+    fallback,
+    valid: value => options.includes(value),
+    read: value => (options.includes(value) ? value : fallback)
+  });
   const isNumber = value => typeof value === 'number' && Number.isFinite(value);
-  const range = (min, max, fallback) => ({kind: 'range', min, max, fallback, valid: value => isNumber(value) && value >= min && value <= max,
-    read: value => isNumber(value) ? Math.max(min, Math.min(max, value)) : fallback});
+  const range = (min, max, fallback) => ({
+    kind: 'range',
+    min,
+    max,
+    fallback,
+    valid: value => isNumber(value) && value >= min && value <= max,
+    read: value => (isNumber(value) ? Math.max(min, Math.min(max, value)) : fallback)
+  });
   // Accepted in an old backup, never written into a new one.
   const old = valid => ({kind: 'old', valid});
   const isMap = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -21,11 +38,14 @@ globalThis.YTMLSSettings = (() => {
     {key: 'lrclib', label: 'LRCLIB'},
     {key: 'unison', label: 'Unison'},
     {key: 'binilyrics', label: 'BiniLyrics'},
-    {key: 'karalyr', label: 'Karalyr'},
+    {key: 'karalyr', label: 'Karalyr'}
   ];
   const providerKeys = PROVIDERS.map(provider => provider.key);
   // Names this version does not know are dropped, missing ones are added at the end.
-  const providerOrder = value => [...new Set([...(Array.isArray(value) ? value.map(String) : []), ...providerKeys])].filter(key => providerKeys.includes(key));
+  const providerOrder = value =>
+    [...new Set([...(Array.isArray(value) ? value.map(String) : []), ...providerKeys])].filter(key =>
+      providerKeys.includes(key)
+    );
   // At least one stays on.
   const providerEnabled = value => {
     const raw = value && typeof value === 'object' ? value : {};
@@ -57,27 +77,42 @@ globalThis.YTMLSSettings = (() => {
     levelSongs: flag(true), // 曲ごとの音量をそろえる
     lyricsWeight: choice(['light', 'normal', 'heavy'], 'normal'), // 文字の太さ
     lyricsSpacing: choice(['narrow', 'normal', 'wide'], 'normal'), // 行の間隔
-    providerOrder: {kind: 'providers', fallback: [...providerKeys], valid: value => Array.isArray(value) && value.every(key => providerKeys.includes(key)), read: providerOrder},
-    providerEnabled: {kind: 'providers', fallback: providerEnabled({}),
-      valid: value => isMap(value) && Object.entries(value).every(([key, on]) => providerKeys.includes(key) && typeof on === 'boolean'), read: providerEnabled},
+    providerOrder: {
+      kind: 'providers',
+      fallback: [...providerKeys],
+      valid: value => Array.isArray(value) && value.every(key => providerKeys.includes(key)),
+      read: providerOrder
+    },
+    providerEnabled: {
+      kind: 'providers',
+      fallback: providerEnabled({}),
+      valid: value =>
+        isMap(value) &&
+        Object.entries(value).every(([key, on]) => providerKeys.includes(key) && typeof on === 'boolean'),
+      read: providerEnabled
+    },
     uiVersion: {...range(0, 100000, 0), kind: 'internal'},
     fullscreenAlign: {...choice(['left', 'center'], 'left'), kind: 'internal'}, // no longer used; kept for older backups
     trackingEnabled: old(value => typeof value === 'boolean'),
     backupReminderThreshold: old(value => Number.isInteger(value) && value >= 1 && value <= 1000),
-    wordTrackingStyle: old(value => ['smooth', 'silky'].includes(value)),
+    wordTrackingStyle: old(value => ['smooth', 'silky'].includes(value))
   };
-  const known = key => Object.hasOwn(settings, key) ? settings[key] : null;
-  const copy = value => Array.isArray(value) ? [...value] : isMap(value) ? {...value} : value;
+  const known = key => (Object.hasOwn(settings, key) ? settings[key] : null);
+  const copy = value => (Array.isArray(value) ? [...value] : isMap(value) ? {...value} : value);
   // The named settings' starting values, as chrome.storage.sync.get takes them (new objects each time).
   const defaults = (...keys) => Object.fromEntries(keys.map(key => [key, copy(settings[key].fallback)]));
   const names = kind => Object.keys(settings).filter(key => settings[key].kind === kind);
   return {
-    PROVIDERS, providerOrder, providerEnabled, defaults, names,
+    PROVIDERS,
+    providerOrder,
+    providerEnabled,
+    defaults,
+    names,
     spec: known,
     // A saved value as this version uses it: the starting value when missing or unusable.
     read: (key, value) => settings[key].read(value),
     // null: not a setting this knows.
-    valid: (key, value) => known(key) ? settings[key].valid(value) : null,
-    backupKeys: Object.keys(settings).filter(key => settings[key].kind !== 'old'),
+    valid: (key, value) => (known(key) ? settings[key].valid(value) : null),
+    backupKeys: Object.keys(settings).filter(key => settings[key].kind !== 'old')
   };
 })();

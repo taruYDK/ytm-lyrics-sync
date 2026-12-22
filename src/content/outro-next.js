@@ -8,92 +8,130 @@ let outroNextToken = 0;
 let outroNextSong = null;
 
 function outroRepeatsOne() {
- const bar = document.querySelector('ytmusic-player-bar');
- const attr = String(bar?.getAttribute('repeat-mode') || '').toUpperCase();
- if (attr) return attr === 'ONE';
- const button = bar?.querySelector('.repeat');
- const label = button?.getAttribute('title') || button?.getAttribute('aria-label') || '';
- return /1|one|１/i.test(label);
+  const bar = document.querySelector('ytmusic-player-bar');
+  const attr = String(bar?.getAttribute('repeat-mode') || '').toUpperCase();
+  if (attr) return attr === 'ONE';
+  const button = bar?.querySelector('.repeat');
+  const label = button?.getAttribute('title') || button?.getAttribute('aria-label') || '';
+  return /1|one|１/i.test(label);
 }
 
 function outroFirstLine(videoId) {
- // Looked up ahead, or (not looked up: they win anyway) the song's own saved or pinned lyrics.
- const result = (typeof readPrefetchedLyrics === 'function' ? readPrefetchedLyrics(videoId) : null) ||
-  (typeof localLyricsResult === 'function' ? localLyricsResult(videoId) : null) ||
-  (typeof getPinnedLyricsEntry === 'function' ? getPinnedLyricsEntry(videoId)?.result : null);
- const line = (Array.isArray(result?.lines) ? result.lines : []).find(item => String(item?.text || '').trim());
- return line ? String(line.text).replace(/\s+/g, ' ').trim() : '';
+  // Looked up ahead, or (not looked up: they win anyway) the song's own saved or pinned lyrics.
+  const result =
+    (typeof readPrefetchedLyrics === 'function' ? readPrefetchedLyrics(videoId) : null) ||
+    (typeof localLyricsResult === 'function' ? localLyricsResult(videoId) : null) ||
+    (typeof getPinnedLyricsEntry === 'function' ? getPinnedLyricsEntry(videoId)?.result : null);
+  const line = (Array.isArray(result?.lines) ? result.lines : []).find(item => String(item?.text || '').trim());
+  return line ? String(line.text).replace(/\s+/g, ' ').trim() : '';
 }
 
 // Whether the next song has lyrics, as far as is known now: found ahead (or saved) → あり, looked
 // up ahead and none found → なし, not looked up yet or still being looked up (or the look-ahead is
 // off) → nothing shown. With the first line of its lyrics when found.
 function outroLyricsKnown(videoId) {
- const line = outroFirstLine(videoId);
- const lyrics = line ? 'yes' : (typeof prefetchFoundNoLyrics === 'function' && prefetchFoundNoLyrics(videoId) ? 'no' : '');
- return {line, lyrics};
+  const line = outroFirstLine(videoId);
+  const lyrics = line
+    ? 'yes'
+    : typeof prefetchFoundNoLyrics === 'function' && prefetchFoundNoLyrics(videoId)
+      ? 'no'
+      : '';
+  return {line, lyrics};
 }
 // The look-ahead for the card's song ended while the card is shown (lyrics-prefetch.js): its first
 // line and あり / なし are filled in where they are.
 function refreshOutroNextLyrics(videoId) {
- const song = outroNextSong;
- if (!song || !videoId || song.videoId !== videoId) return;
- Object.assign(song, outroLyricsKnown(videoId));
- for (const card of document.querySelectorAll('.ytmls-outro-next:not(.is-leaving)')) {
-  if (card.dataset.song === videoId) fillOutroNextLyrics(card, song);
- }
+  const song = outroNextSong;
+  if (!song || !videoId || song.videoId !== videoId) return;
+  Object.assign(song, outroLyricsKnown(videoId));
+  for (const card of document.querySelectorAll('.ytmls-outro-next:not(.is-leaving)')) {
+    if (card.dataset.song === videoId) fillOutroNextLyrics(card, song);
+  }
 }
 function fillOutroNextLyrics(card, song) {
- const line = card.querySelector?.('.ytmls-outro-next-line');
- if (line) { line.textContent = song.line ? `「${song.line}」` : ''; line.hidden = !song.line; }
- const lyrics = card.lyricsTag;
- if (!lyrics) return;
- lyrics.hidden = !song.lyrics;
- lyrics.dataset.has = song.lyrics || '';
- lyrics.textContent = song.lyrics === 'yes' ? '歌詞あり' : song.lyrics === 'no' ? '歌詞なし' : '';
+  const line = card.querySelector?.('.ytmls-outro-next-line');
+  if (line) {
+    line.textContent = song.line ? `「${song.line}」` : '';
+    line.hidden = !song.line;
+  }
+  const lyrics = card.lyricsTag;
+  if (!lyrics) return;
+  lyrics.hidden = !song.lyrics;
+  lyrics.dataset.has = song.lyrics || '';
+  lyrics.textContent = song.lyrics === 'yes' ? '歌詞あり' : song.lyrics === 'no' ? '歌詞なし' : '';
 }
 
 async function showOutroNext(on) {
- const token = ++outroNextToken;
- if (!on) { outroNextSong = null; watchOutroCountdown(null); hideOutroNextCards(); return; }
- if (!STATE.enabled || STATE.outroNextSong === false || outroRepeatsOne() || typeof nextQueueSong !== 'function' || typeof requestQueueIds !== 'function') return;
- const trackKey = STATE.lastTrackKey;
- let song = null;
- try { song = nextQueueSong(await requestQueueIds()); } catch (_) { song = null; }
- if (token !== outroNextToken || !STATE.lyricsOutro || STATE.lastTrackKey !== trackKey || !song) return;
- // Where the countdown bar starts: the moment the outro began (it fills up to the song's end).
- const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
- const from = typeof getAuthoritativePlaybackTime === 'function' ? Number(getAuthoritativePlaybackTime(media)) : NaN;
- outroNextSong = {...song, ...outroLyricsKnown(song.videoId), from};
- watchOutroCountdown(media);
- placeOutroNextCards();
+  const token = ++outroNextToken;
+  if (!on) {
+    outroNextSong = null;
+    watchOutroCountdown(null);
+    hideOutroNextCards();
+    return;
+  }
+  if (
+    !STATE.enabled ||
+    STATE.outroNextSong === false ||
+    outroRepeatsOne() ||
+    typeof nextQueueSong !== 'function' ||
+    typeof requestQueueIds !== 'function'
+  )
+    return;
+  const trackKey = STATE.lastTrackKey;
+  let song = null;
+  try {
+    song = nextQueueSong(await requestQueueIds());
+  } catch (_) {
+    song = null;
+  }
+  if (token !== outroNextToken || !STATE.lyricsOutro || STATE.lastTrackKey !== trackKey || !song) return;
+  // Where the countdown bar starts: the moment the outro began (it fills up to the song's end).
+  const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
+  const from = typeof getAuthoritativePlaybackTime === 'function' ? Number(getAuthoritativePlaybackTime(media)) : NaN;
+  outroNextSong = {...song, ...outroLyricsKnown(song.videoId), from};
+  watchOutroCountdown(media);
+  placeOutroNextCards();
 }
 
 // A song without lyrics has no "after the last line" (tracking.js lyricsOutroReached never runs), so
 // its card never came. For it, the last 20 seconds count as the outro (songs over 40 s). Only the
 // card: the panel's dimming of the lyrics (data-outro) stays off, it would dim この曲の歌詞はありません.
 const NO_LYRICS_OUTRO_SECONDS = 20;
-let noLyricsOutroTriedAt = 0, noLyricsSongId = '', noLyricsSongSince = 0;
+let noLyricsOutroTriedAt = 0,
+  noLyricsSongId = '',
+  noLyricsSongSince = 0;
 function checkNoLyricsOutro() {
- if (STATE.lines?.length) return; // the lyrics' own outro (tracking.js) decides
- const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
- const duration = Number(typeof getAuthoritativeDuration === 'function' ? getAuthoritativeDuration(media) : NaN);
- const time = Number(typeof getAuthoritativePlaybackTime === 'function' ? getAuthoritativePlaybackTime(media) : NaN);
- // Just after the song changes, the player can keep the last song's end time for a moment: that is not
- // this song's end (a card for the song after next came up and went).
- const id = typeof getAuthoritativeVideoId === 'function' ? String(getAuthoritativeVideoId() || '') : '';
- if (id !== noLyricsSongId) { noLyricsSongId = id; noLyricsSongSince = performance.now(); }
- const settled = performance.now() - noLyricsSongSince > 3000;
- const outro = settled && Number.isFinite(duration) && duration > 40 && Number.isFinite(time) && time >= duration - NO_LYRICS_OUTRO_SECONDS && time < duration;
- if (STATE.lyricsOutro === outro) {
-  // Still in the outro and no card yet: the first try gave up (the song's details changed while its
-  // lyrics were still being looked for, or the queue did not answer). Try again every 2 s.
-  if (outro && !outroNextSong && performance.now() - noLyricsOutroTriedAt > 2000) { noLyricsOutroTriedAt = performance.now(); void showOutroNext(true); }
-  return;
- }
- STATE.lyricsOutro = outro;
- noLyricsOutroTriedAt = performance.now();
- void showOutroNext(outro);
+  if (STATE.lines?.length) return; // the lyrics' own outro (tracking.js) decides
+  const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
+  const duration = Number(typeof getAuthoritativeDuration === 'function' ? getAuthoritativeDuration(media) : NaN);
+  const time = Number(typeof getAuthoritativePlaybackTime === 'function' ? getAuthoritativePlaybackTime(media) : NaN);
+  // Just after the song changes, the player can keep the last song's end time for a moment: that is not
+  // this song's end (a card for the song after next came up and went).
+  const id = typeof getAuthoritativeVideoId === 'function' ? String(getAuthoritativeVideoId() || '') : '';
+  if (id !== noLyricsSongId) {
+    noLyricsSongId = id;
+    noLyricsSongSince = performance.now();
+  }
+  const settled = performance.now() - noLyricsSongSince > 3000;
+  const outro =
+    settled &&
+    Number.isFinite(duration) &&
+    duration > 40 &&
+    Number.isFinite(time) &&
+    time >= duration - NO_LYRICS_OUTRO_SECONDS &&
+    time < duration;
+  if (STATE.lyricsOutro === outro) {
+    // Still in the outro and no card yet: the first try gave up (the song's details changed while its
+    // lyrics were still being looked for, or the queue did not answer). Try again every 2 s.
+    if (outro && !outroNextSong && performance.now() - noLyricsOutroTriedAt > 2000) {
+      noLyricsOutroTriedAt = performance.now();
+      void showOutroNext(true);
+    }
+    return;
+  }
+  STATE.lyricsOutro = outro;
+  noLyricsOutroTriedAt = performance.now();
+  void showOutroNext(outro);
 }
 
 // ---------- 次の曲カードのジャケットが、大きいジャケットへ飛んでいく ----------
@@ -105,126 +143,194 @@ function checkNoLyricsOutro() {
 // gives way to it. The copy uses a large version of the cover, loaded while the card shows.
 // The card already gone (the outro ended a moment before the change): its place, noted as it went,
 // is used for up to 3 s (a seek back starts no other song and the note runs out).
-let outroCoverFlight = null, outroFlightRunning = null;
+let outroCoverFlight = null,
+  outroFlightRunning = null;
 const outroLargeCovers = new Map(); // small cover address → a loaded Image of its large version
 function preloadOutroLargeCover(src) {
- if (!src || outroLargeCovers.has(src) || typeof Image !== 'function' || typeof largeCoverUrl !== 'function') return;
- const large = largeCoverUrl(src);
- if (!large) return;
- const image = new Image();
- image.decoding = 'async';
- image.src = large;
- // Decoded now, so the flying copy can be drawn at once when the song changes.
- image.decode?.().catch(() => {});
- outroLargeCovers.set(src, image);
- if (outroLargeCovers.size > 6) outroLargeCovers.delete(outroLargeCovers.keys().next().value);
+  if (!src || outroLargeCovers.has(src) || typeof Image !== 'function' || typeof largeCoverUrl !== 'function') return;
+  const large = largeCoverUrl(src);
+  if (!large) return;
+  const image = new Image();
+  image.decoding = 'async';
+  image.src = large;
+  // Decoded now, so the flying copy can be drawn at once when the song changes.
+  image.decode?.().catch(() => {});
+  outroLargeCovers.set(src, image);
+  if (outroLargeCovers.size > 6) outroLargeCovers.delete(outroLargeCovers.keys().next().value);
 }
 function outroCardPlace(card) {
- const img = card?.querySelector('img');
- if (!img || img.hidden || img.style.visibility === 'hidden' || !img.complete || !img.naturalWidth || !card.dataset.song) return null;
- const rect = img.getBoundingClientRect();
- if (rect.width < 16 || !card.classList.contains('is-on')) return null;
- return {videoId: card.dataset.song, rect, img, src: img.currentSrc || img.src, radius: parseFloat(getComputedStyle(img).borderTopLeftRadius) || 9,
-  fullscreen: Boolean(card.closest('#ytmls-fullscreen')), at: performance.now()};
+  const img = card?.querySelector('img');
+  if (
+    !img ||
+    img.hidden ||
+    img.style.visibility === 'hidden' ||
+    !img.complete ||
+    !img.naturalWidth ||
+    !card.dataset.song
+  )
+    return null;
+  const rect = img.getBoundingClientRect();
+  if (rect.width < 16 || !card.classList.contains('is-on')) return null;
+  return {
+    videoId: card.dataset.song,
+    rect,
+    img,
+    src: img.currentSrc || img.src,
+    radius: parseFloat(getComputedStyle(img).borderTopLeftRadius) || 9,
+    fullscreen: Boolean(card.closest('#ytmls-fullscreen')),
+    at: performance.now()
+  };
 }
 function noteOutroCardForFlight(card) {
- const place = outroCardPlace(card);
- if (!place) return;
- // The fullscreen view's card wins over the hidden panel's (the one that can be seen).
- if (outroCoverFlight && performance.now() - outroCoverFlight.at < 50 && outroCoverFlight.fullscreen && !place.fullscreen) return;
- outroCoverFlight = place;
+  const place = outroCardPlace(card);
+  if (!place) return;
+  // The fullscreen view's card wins over the hidden panel's (the one that can be seen).
+  if (
+    outroCoverFlight &&
+    performance.now() - outroCoverFlight.at < 50 &&
+    outroCoverFlight.fullscreen &&
+    !place.fullscreen
+  )
+    return;
+  outroCoverFlight = place;
 }
 function outroFlightTarget() {
- const box = typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null;
- if (box?.isConnected && !box.inert) {
-  const cover = box.querySelector('.ytmls-full-now .ytmls-full-cover');
-  return cover ? {img: cover, host: cover} : null;
- }
- const player = document.querySelector('ytmusic-player-page ytmusic-player');
- if (!player || player.hasAttribute('video-mode')) return null;
- const img = player.querySelector('#song-image img');
- return img ? {img, host: player.querySelector('#song-image') || img} : null;
+  const box = typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null;
+  if (box?.isConnected && !box.inert) {
+    const cover = box.querySelector('.ytmls-full-now .ytmls-full-cover');
+    return cover ? {img: cover, host: cover} : null;
+  }
+  const player = document.querySelector('ytmusic-player-page ytmusic-player');
+  if (!player || player.hasAttribute('video-mode')) return null;
+  const img = player.querySelector('#song-image img');
+  return img ? {img, host: player.querySelector('#song-image') || img} : null;
 }
 function checkOutroCoverFlight() {
- if (outroCoverFlight && performance.now() - outroCoverFlight.at > 3000) outroCoverFlight = null;
- if (outroCoverFlight && typeof getAuthoritativeVideoId === 'function' && String(getAuthoritativeVideoId() || '') === outroCoverFlight.videoId) startOutroCoverFlight(outroCoverFlight.videoId);
+  if (outroCoverFlight && performance.now() - outroCoverFlight.at > 3000) outroCoverFlight = null;
+  if (
+    outroCoverFlight &&
+    typeof getAuthoritativeVideoId === 'function' &&
+    String(getAuthoritativeVideoId() || '') === outroCoverFlight.videoId
+  )
+    startOutroCoverFlight(outroCoverFlight.videoId);
 }
-let outroFlownVideoId = '', outroFlownAt = 0;
+let outroFlownVideoId = '',
+  outroFlownAt = 0;
 function startOutroCoverFlight(videoId) {
- // Once per song change: the card's place noted as it goes (after the flight began) must not start a
- // second one. Only for a few seconds: the same song coming round again later (a playlist on repeat)
- // flies again.
- if (!videoId || outroFlightRunning?.videoId === videoId || (outroFlownVideoId === videoId && performance.now() - outroFlownAt < 8000)) return;
- // The card still showing (the usual case): from where it is now. Else the place noted as it went.
- const box = typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected && !practiceFullscreen.inert ? practiceFullscreen : null;
- const card = (box || (typeof panelEl !== 'undefined' ? panelEl : null))?.querySelector?.(`:scope > .ytmls-outro-next[data-song="${CSS.escape(videoId)}"]`);
- const from = outroCardPlace(card) || (outroCoverFlight?.videoId === videoId && performance.now() - outroCoverFlight.at < 3000 ? outroCoverFlight : null);
- outroCoverFlight = null;
- if (!from) return;
- outroFlownVideoId = videoId; outroFlownAt = performance.now();
- // Off with the setting 曲が変わるときジャケットを飛ばす (sync outroCoverFlight): the usual change.
- if (STATE.outroCoverFlight === false) return;
- if (typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled()) return;
- const target = outroFlightTarget();
- const to = target?.img.getBoundingClientRect();
- if (!to || to.width < 48 || to.bottom <= 0 || to.top >= innerHeight || getComputedStyle(target.img).visibility === 'hidden') return;
- const radius = parseFloat(getComputedStyle(target.img).borderTopLeftRadius) || 12;
- const large = outroLargeCovers.get(from.src);
- const ghost = document.createElement('img');
- ghost.className = 'ytmls-full-cover-flight';
- ghost.alt = ''; ghost.setAttribute('aria-hidden', 'true');
- ghost.src = large?.complete && large.naturalWidth ? large.src : from.src;
- // Only transform (and opacity) move: the graphics card runs those even while the page is busy with
- // the new song. Its corners and shadow animated too before, which only the page itself can draw:
- // with the page busy at the song change, the flight stopped for a moment and jumped ("かくっ").
- Object.assign(ghost.style, {left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px',
-  borderRadius: radius + 'px', boxShadow: '0 18px 44px rgb(0 0 0 / .4)'});
- document.body.append(ghost);
- // The card's cover leaves the card (it is the one flying).
- if (from.img?.isConnected) from.img.style.visibility = 'hidden';
- const sx = from.rect.width / to.width, sy = from.rect.height / to.height;
- const startSrc = target.img.currentSrc || target.img.src || '';
- const run = {videoId};
- outroFlightRunning = run;
- // The big cover fades out under the copy (its own change of picture is not seen). Set on the
- // element with !important: music-glass.css keeps the page's cover at opacity 1 !important, which an
- // animation cannot change.
- const host = target.host, was = {opacity: host.style.getPropertyValue('opacity'), transition: host.style.getPropertyValue('transition')};
- host.style.setProperty('transition', 'opacity .26s ease', 'important');
- host.style.setProperty('opacity', '0', 'important');
- const hide = {cancel() {
-  host.style.setProperty('transition', 'none', 'important');
-  if (was.opacity) host.style.setProperty('opacity', was.opacity); else host.style.removeProperty('opacity');
-  void host.offsetWidth;
-  if (was.transition) host.style.setProperty('transition', was.transition); else host.style.removeProperty('transition');
- }};
- const flight = ghost.animate([
-  {transform: `translate(${from.rect.left - to.left}px,${from.rect.top - to.top}px) scale(${sx},${sy})`},
-  {transform: 'none'},
- ], {duration: 640, easing: 'cubic-bezier(.22, .9, .25, 1.02)', fill: 'forwards'});
- let ended = false;
- const finish = () => {
-  if (ended) return; ended = true;
-  hide.cancel();
-  ghost.remove();
-  if (outroFlightRunning === run) outroFlightRunning = null;
- };
- // Landed: wait until the big cover shows the new picture (up to 1.2 s), then the copy gives way.
- const land = () => {
-  const started = performance.now();
-  const ready = () => {
-   if (ended) return;
-   const img = target.img, now = img.currentSrc || img.src || '';
-   if ((now && now !== startSrc && img.complete && img.naturalWidth) || performance.now() - started > 1200) {
-    hide.cancel();
-    ghost.animate([{opacity: 1}, {opacity: 0}], {duration: 180, easing: 'ease', fill: 'forwards'}).finished.then(finish, finish);
+  // Once per song change: the card's place noted as it goes (after the flight began) must not start a
+  // second one. Only for a few seconds: the same song coming round again later (a playlist on repeat)
+  // flies again.
+  if (
+    !videoId ||
+    outroFlightRunning?.videoId === videoId ||
+    (outroFlownVideoId === videoId && performance.now() - outroFlownAt < 8000)
+  )
     return;
-   }
-   requestAnimationFrame(ready);
+  // The card still showing (the usual case): from where it is now. Else the place noted as it went.
+  const box =
+    typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected && !practiceFullscreen.inert
+      ? practiceFullscreen
+      : null;
+  const card = (box || (typeof panelEl !== 'undefined' ? panelEl : null))?.querySelector?.(
+    `:scope > .ytmls-outro-next[data-song="${CSS.escape(videoId)}"]`
+  );
+  const from =
+    outroCardPlace(card) ||
+    (outroCoverFlight?.videoId === videoId && performance.now() - outroCoverFlight.at < 3000 ? outroCoverFlight : null);
+  outroCoverFlight = null;
+  if (!from) return;
+  outroFlownVideoId = videoId;
+  outroFlownAt = performance.now();
+  // Off with the setting 曲が変わるときジャケットを飛ばす (sync outroCoverFlight): the usual change.
+  if (STATE.outroCoverFlight === false) return;
+  if (typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled()) return;
+  const target = outroFlightTarget();
+  const to = target?.img.getBoundingClientRect();
+  if (
+    !to ||
+    to.width < 48 ||
+    to.bottom <= 0 ||
+    to.top >= innerHeight ||
+    getComputedStyle(target.img).visibility === 'hidden'
+  )
+    return;
+  const radius = parseFloat(getComputedStyle(target.img).borderTopLeftRadius) || 12;
+  const large = outroLargeCovers.get(from.src);
+  const ghost = document.createElement('img');
+  ghost.className = 'ytmls-full-cover-flight';
+  ghost.alt = '';
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.src = large?.complete && large.naturalWidth ? large.src : from.src;
+  // Only transform (and opacity) move: the graphics card runs those even while the page is busy with
+  // the new song. Its corners and shadow animated too before, which only the page itself can draw:
+  // with the page busy at the song change, the flight stopped for a moment and jumped ("かくっ").
+  Object.assign(ghost.style, {
+    left: to.left + 'px',
+    top: to.top + 'px',
+    width: to.width + 'px',
+    height: to.height + 'px',
+    borderRadius: radius + 'px',
+    boxShadow: '0 18px 44px rgb(0 0 0 / .4)'
+  });
+  document.body.append(ghost);
+  // The card's cover leaves the card (it is the one flying).
+  if (from.img?.isConnected) from.img.style.visibility = 'hidden';
+  const sx = from.rect.width / to.width,
+    sy = from.rect.height / to.height;
+  const startSrc = target.img.currentSrc || target.img.src || '';
+  const run = {videoId};
+  outroFlightRunning = run;
+  // The big cover fades out under the copy (its own change of picture is not seen). Set on the
+  // element with !important: music-glass.css keeps the page's cover at opacity 1 !important, which an
+  // animation cannot change.
+  const host = target.host,
+    was = {opacity: host.style.getPropertyValue('opacity'), transition: host.style.getPropertyValue('transition')};
+  host.style.setProperty('transition', 'opacity .26s ease', 'important');
+  host.style.setProperty('opacity', '0', 'important');
+  const hide = {
+    cancel() {
+      host.style.setProperty('transition', 'none', 'important');
+      if (was.opacity) host.style.setProperty('opacity', was.opacity);
+      else host.style.removeProperty('opacity');
+      void host.offsetWidth;
+      if (was.transition) host.style.setProperty('transition', was.transition);
+      else host.style.removeProperty('transition');
+    }
   };
-  ready();
- };
- flight.finished.then(land, finish);
+  const flight = ghost.animate(
+    [
+      {transform: `translate(${from.rect.left - to.left}px,${from.rect.top - to.top}px) scale(${sx},${sy})`},
+      {transform: 'none'}
+    ],
+    {duration: 640, easing: 'cubic-bezier(.22, .9, .25, 1.02)', fill: 'forwards'}
+  );
+  let ended = false;
+  const finish = () => {
+    if (ended) return;
+    ended = true;
+    hide.cancel();
+    ghost.remove();
+    if (outroFlightRunning === run) outroFlightRunning = null;
+  };
+  // Landed: wait until the big cover shows the new picture (up to 1.2 s), then the copy gives way.
+  const land = () => {
+    const started = performance.now();
+    const ready = () => {
+      if (ended) return;
+      const img = target.img,
+        now = img.currentSrc || img.src || '';
+      if ((now && now !== startSrc && img.complete && img.naturalWidth) || performance.now() - started > 1200) {
+        hide.cancel();
+        ghost
+          .animate([{opacity: 1}, {opacity: 0}], {duration: 180, easing: 'ease', fill: 'forwards'})
+          .finished.then(finish, finish);
+        return;
+      }
+      requestAnimationFrame(ready);
+    };
+    ready();
+  };
+  flight.finished.then(land, finish);
 }
 
 // ---------- 次の曲までのカウントダウンバー ----------
@@ -234,198 +340,267 @@ function startOutroCoverFlight(videoId) {
 let outroCountdownMedia = null;
 const OUTRO_COUNTDOWN_EVENTS = ['play', 'pause', 'seeked', 'ratechange'];
 function watchOutroCountdown(media) {
- if (media === outroCountdownMedia) return;
- for (const type of OUTRO_COUNTDOWN_EVENTS) outroCountdownMedia?.removeEventListener(type, syncOutroCountdown);
- outroCountdownMedia = media || null;
- for (const type of OUTRO_COUNTDOWN_EVENTS) outroCountdownMedia?.addEventListener(type, syncOutroCountdown);
+  if (media === outroCountdownMedia) return;
+  for (const type of OUTRO_COUNTDOWN_EVENTS) outroCountdownMedia?.removeEventListener(type, syncOutroCountdown);
+  outroCountdownMedia = media || null;
+  for (const type of OUTRO_COUNTDOWN_EVENTS) outroCountdownMedia?.addEventListener(type, syncOutroCountdown);
 }
 function syncOutroCountdown() {
- const song = outroNextSong;
- const bars = document.querySelectorAll('.ytmls-outro-next:not(.is-leaving) .ytmls-outro-next-bar');
- if (!bars.length) return;
- const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
- const duration = typeof getAuthoritativeDuration === 'function' ? Number(getAuthoritativeDuration(media)) : NaN;
- const time = typeof getAuthoritativePlaybackTime === 'function' ? Number(getAuthoritativePlaybackTime(media)) : NaN;
- const total = duration - Number(song?.from);
- const usable = song && Number.isFinite(total) && total >= 1 && Number.isFinite(time);
- for (const bar of bars) {
-  bar.hidden = !usable;
-  if (!usable || typeof bar.animate !== 'function') continue;
-  if (!bar.ytmlsCountdown || bar.ytmlsCountdownTotal !== total) {
-   bar.ytmlsCountdown?.cancel();
-   bar.ytmlsCountdown = bar.animate([{transform: 'scaleX(0)'}, {transform: 'scaleX(1)'}], {duration: total * 1000, easing: 'linear', fill: 'both'});
-   bar.ytmlsCountdownTotal = total;
+  const song = outroNextSong;
+  const bars = document.querySelectorAll('.ytmls-outro-next:not(.is-leaving) .ytmls-outro-next-bar');
+  if (!bars.length) return;
+  const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
+  const duration = typeof getAuthoritativeDuration === 'function' ? Number(getAuthoritativeDuration(media)) : NaN;
+  const time = typeof getAuthoritativePlaybackTime === 'function' ? Number(getAuthoritativePlaybackTime(media)) : NaN;
+  const total = duration - Number(song?.from);
+  const usable = song && Number.isFinite(total) && total >= 1 && Number.isFinite(time);
+  for (const bar of bars) {
+    bar.hidden = !usable;
+    if (!usable || typeof bar.animate !== 'function') continue;
+    if (!bar.ytmlsCountdown || bar.ytmlsCountdownTotal !== total) {
+      bar.ytmlsCountdown?.cancel();
+      bar.ytmlsCountdown = bar.animate([{transform: 'scaleX(0)'}, {transform: 'scaleX(1)'}], {
+        duration: total * 1000,
+        easing: 'linear',
+        fill: 'both'
+      });
+      bar.ytmlsCountdownTotal = total;
+    }
+    const animation = bar.ytmlsCountdown;
+    animation.currentTime = Math.max(0, Math.min(total, time - song.from)) * 1000;
+    const rate = Number(media?.playbackRate);
+    animation.playbackRate = Number.isFinite(rate) && rate > 0 ? rate : 1;
+    if (media?.paused) animation.pause();
+    else animation.play();
   }
-  const animation = bar.ytmlsCountdown;
-  animation.currentTime = Math.max(0, Math.min(total, time - song.from)) * 1000;
-  const rate = Number(media?.playbackRate);
-  animation.playbackRate = Number.isFinite(rate) && rate > 0 ? rate : 1;
-  if (media?.paused) animation.pause(); else animation.play();
- }
 }
 
 // Pressing the card plays that song now: like the fullscreen ⏭ (apple-shell.js's controls), else
 // YouTube Music's own next button.
 function playOutroNextNow() {
- try {
-  const controls = typeof fullscreenNowControls === 'function' ? fullscreenNowControls() : globalThis.ytmlsAppleControls;
-  if (controls?.transport?.next) { controls.transport.next(); return; }
- } catch (_) {}
- document.querySelector('ytmusic-player-bar .next-button')?.click();
+  try {
+    const controls =
+      typeof fullscreenNowControls === 'function' ? fullscreenNowControls() : globalThis.ytmlsAppleControls;
+    if (controls?.transport?.next) {
+      controls.transport.next();
+      return;
+    }
+  } catch (_) {}
+  document.querySelector('ytmusic-player-bar .next-button')?.click();
 }
 function buildOutroNextCard() {
- const card = document.createElement('div');
- card.className = 'ytmls-outro-next';
- // A button: pressing it (or Enter / Space on it) goes to the next song at once.
- card.setAttribute?.('role', 'button');
- card.tabIndex = 0;
- card.addEventListener?.('click', event => { event.stopPropagation(); if (card.classList.contains('is-on')) playOutroNextNow(); });
- card.addEventListener?.('keydown', event => {
-  if (event.key !== 'Enter' && event.key !== ' ') return;
-  event.preventDefault(); event.stopPropagation();
-  if (card.classList.contains('is-on')) playOutroNextNow();
- });
- const img = document.createElement('img');
- img.alt = ''; img.decoding = 'async';
- const text = document.createElement('div');
- text.className = 'ytmls-outro-next-text';
- for (const name of ['label', 'title', 'line']) {
-  const row = document.createElement('div');
-  row.className = 'ytmls-outro-next-' + name;
-  text.append(row);
- }
- const label = document.createElement('span');
- label.textContent = '次の曲';
- const lyrics = document.createElement('span');
- lyrics.className = 'ytmls-outro-next-lyrics';
- lyrics.hidden = true;
- text.firstChild.append(label, lyrics);
- card.lyricsTag = lyrics;
- const bar = document.createElement('div');
- bar.className = 'ytmls-outro-next-bar';
- card.append(img, text, bar);
- return card;
+  const card = document.createElement('div');
+  card.className = 'ytmls-outro-next';
+  // A button: pressing it (or Enter / Space on it) goes to the next song at once.
+  card.setAttribute?.('role', 'button');
+  card.tabIndex = 0;
+  card.addEventListener?.('click', event => {
+    event.stopPropagation();
+    if (card.classList.contains('is-on')) playOutroNextNow();
+  });
+  card.addEventListener?.('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (card.classList.contains('is-on')) playOutroNextNow();
+  });
+  const img = document.createElement('img');
+  img.alt = '';
+  img.decoding = 'async';
+  const text = document.createElement('div');
+  text.className = 'ytmls-outro-next-text';
+  for (const name of ['label', 'title', 'line']) {
+    const row = document.createElement('div');
+    row.className = 'ytmls-outro-next-' + name;
+    text.append(row);
+  }
+  const label = document.createElement('span');
+  label.textContent = '次の曲';
+  const lyrics = document.createElement('span');
+  lyrics.className = 'ytmls-outro-next-lyrics';
+  lyrics.hidden = true;
+  text.firstChild.append(label, lyrics);
+  card.lyricsTag = lyrics;
+  const bar = document.createElement('div');
+  bar.className = 'ytmls-outro-next-bar';
+  card.append(img, text, bar);
+  return card;
 }
 
 // Puts the card in the lyrics panel and, when open, the fullscreen view (it runs every frame from
 // the fullscreen view's tracking: it does nothing once the card is there).
 function placeOutroNextCards() {
- const song = outroNextSong;
- if (!song) return;
- let placed = false;
- const hosts = [typeof panelEl !== 'undefined' ? panelEl : null, typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null];
- for (const host of hosts) {
-  if (!host?.isConnected) continue;
-  let card = host.querySelector(':scope > .ytmls-outro-next');
-  if (card?.dataset.song === song.videoId && !card.classList.contains('is-leaving')) continue;
-  card?.remove();
-  card = buildOutroNextCard();
-  card.dataset.song = song.videoId;
-  const [img, text] = card.children;
-  img.hidden = !/^https:/.test(song.art || '');
-  if (!img.hidden) { img.src = song.art; preloadOutroLargeCover(song.art); }
-  text.children[1].textContent = song.artist ? `${song.title} — ${song.artist}` : song.title;
-  card.setAttribute?.('aria-label', `次の曲を今すぐ再生：${text.children[1].textContent}`);
-  text.children[2].textContent = song.line ? `「${song.line}」` : '';
-  text.children[2].hidden = !song.line;
-  fillOutroNextLyrics(card, song);
-  host.append(card);
-  // On the next frame, so the rise and fade-in run from the hidden state.
-  requestAnimationFrame(() => { if (card.isConnected) card.classList.add('is-on'); });
-  placed = true;
- }
- if (placed) { syncOutroCountdown(); showOutroTint(song); }
+  const song = outroNextSong;
+  if (!song) return;
+  let placed = false;
+  const hosts = [
+    typeof panelEl !== 'undefined' ? panelEl : null,
+    typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null
+  ];
+  for (const host of hosts) {
+    if (!host?.isConnected) continue;
+    let card = host.querySelector(':scope > .ytmls-outro-next');
+    if (card?.dataset.song === song.videoId && !card.classList.contains('is-leaving')) continue;
+    card?.remove();
+    card = buildOutroNextCard();
+    card.dataset.song = song.videoId;
+    const [img, text] = card.children;
+    img.hidden = !/^https:/.test(song.art || '');
+    if (!img.hidden) {
+      img.src = song.art;
+      preloadOutroLargeCover(song.art);
+    }
+    text.children[1].textContent = song.artist ? `${song.title} — ${song.artist}` : song.title;
+    card.setAttribute?.('aria-label', `次の曲を今すぐ再生：${text.children[1].textContent}`);
+    text.children[2].textContent = song.line ? `「${song.line}」` : '';
+    text.children[2].hidden = !song.line;
+    fillOutroNextLyrics(card, song);
+    host.append(card);
+    // On the next frame, so the rise and fade-in run from the hidden state.
+    requestAnimationFrame(() => {
+      if (card.isConnected) card.classList.add('is-on');
+    });
+    placed = true;
+  }
+  if (placed) {
+    syncOutroCountdown();
+    showOutroTint(song);
+  }
 }
 
 // The outro, with the next song's card showing: that song's cover colour seeps faintly into the
 // background from two corners (bottom left, top right), over a few seconds, so the change to its own
 // background is already under way when the song changes. One colour from a tiny copy of the cover
 // (none if the picture cannot be read, e.g. no CORS); faded away when the card goes.
-let outroTintKey = '', outroTintColor = '';
+let outroTintKey = '',
+  outroTintColor = '';
 function outroTintHosts() {
- const page = typeof document !== 'undefined' ? document.querySelector('ytmusic-player-page') : null;
- return [page, typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null].filter(host => host?.isConnected);
+  const page = typeof document !== 'undefined' ? document.querySelector('ytmusic-player-page') : null;
+  return [page, typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null].filter(
+    host => host?.isConnected
+  );
 }
 function placeOutroTint(host, color) {
- // Not one still fading away (re-entering the outro within its 1.4 s): that one is about to be removed.
- let tint = host.querySelector(':scope > .ytmls-next-tint:not(.is-leaving)');
- if (!tint) {
-  tint = document.createElement('div');
-  tint.className = 'ytmls-next-tint';
-  tint.setAttribute('aria-hidden', 'true');
-  // Right after the background layers (z-index -1 at the back), so it lies over them and under the rest.
-  const after = [...host.children].slice(0, 8).filter(child => getComputedStyle(child).zIndex === '-1').at(-1);
-  if (after) after.after(tint); else host.prepend(tint);
- }
- tint.style.setProperty('--ytmls-next-tint', color);
- requestAnimationFrame(() => { if (tint.isConnected) tint.classList.add('is-on'); });
+  // Not one still fading away (re-entering the outro within its 1.4 s): that one is about to be removed.
+  let tint = host.querySelector(':scope > .ytmls-next-tint:not(.is-leaving)');
+  if (!tint) {
+    tint = document.createElement('div');
+    tint.className = 'ytmls-next-tint';
+    tint.setAttribute('aria-hidden', 'true');
+    // Right after the background layers (z-index -1 at the back), so it lies over them and under the rest.
+    const after = [...host.children]
+      .slice(0, 8)
+      .filter(child => getComputedStyle(child).zIndex === '-1')
+      .at(-1);
+    if (after) after.after(tint);
+    else host.prepend(tint);
+  }
+  tint.style.setProperty('--ytmls-next-tint', color);
+  requestAnimationFrame(() => {
+    if (tint.isConnected) tint.classList.add('is-on');
+  });
 }
 function showOutroTint(song) {
- if (typeof Image !== 'function' || typeof document === 'undefined') return;
- if (document.documentElement?.classList.contains('ytmls-extra-motion-disabled')) return;
- if (!/^https:/.test(song?.art || '')) return;
- const key = `${song.videoId}|${song.art}`;
- if (key === outroTintKey) { if (outroTintColor) for (const host of outroTintHosts()) placeOutroTint(host, outroTintColor); return; }
- outroTintKey = key; outroTintColor = '';
- const image = new Image();
- image.crossOrigin = 'anonymous';
- image.decoding = 'async';
- image.onload = () => {
-  if (outroTintKey !== key || !STATE.lyricsOutro) return;
-  try {
-   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 12;
-   const ctx = canvas.getContext('2d', {willReadFrequently: true});
-   ctx.drawImage(image, 0, 0, 12, 12);
-   const data = ctx.getImageData(0, 0, 12, 12).data;
-   // Weighted toward the colourful pixels, so a mostly white or black cover still gives its colour.
-   let r = 0, g = 0, b = 0, w = 0;
-   for (let i = 0; i < data.length; i += 4) {
-    const max = Math.max(data[i], data[i + 1], data[i + 2]), min = Math.min(data[i], data[i + 1], data[i + 2]);
-    const weight = .15 + (max - min) / 255;
-    r += data[i] * weight; g += data[i + 1] * weight; b += data[i + 2] * weight; w += weight;
-   }
-   if (!w) return;
-   outroTintColor = outroTintTone(r / w, g / w, b / w);
-   if (!outroTintColor) return;
-   for (const host of outroTintHosts()) placeOutroTint(host, outroTintColor);
-  } catch (_) { /* a picture without CORS cannot be read: no tint */ }
- };
- image.src = song.art;
+  if (typeof Image !== 'function' || typeof document === 'undefined') return;
+  if (document.documentElement?.classList.contains('ytmls-extra-motion-disabled')) return;
+  if (!/^https:/.test(song?.art || '')) return;
+  const key = `${song.videoId}|${song.art}`;
+  if (key === outroTintKey) {
+    if (outroTintColor) for (const host of outroTintHosts()) placeOutroTint(host, outroTintColor);
+    return;
+  }
+  outroTintKey = key;
+  outroTintColor = '';
+  const image = new Image();
+  image.crossOrigin = 'anonymous';
+  image.decoding = 'async';
+  image.onload = () => {
+    if (outroTintKey !== key || !STATE.lyricsOutro) return;
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 12;
+      const ctx = canvas.getContext('2d', {willReadFrequently: true});
+      ctx.drawImage(image, 0, 0, 12, 12);
+      const data = ctx.getImageData(0, 0, 12, 12).data;
+      // Weighted toward the colourful pixels, so a mostly white or black cover still gives its colour.
+      let r = 0,
+        g = 0,
+        b = 0,
+        w = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const max = Math.max(data[i], data[i + 1], data[i + 2]),
+          min = Math.min(data[i], data[i + 1], data[i + 2]);
+        const weight = 0.15 + (max - min) / 255;
+        r += data[i] * weight;
+        g += data[i + 1] * weight;
+        b += data[i + 2] * weight;
+        w += weight;
+      }
+      if (!w) return;
+      outroTintColor = outroTintTone(r / w, g / w, b / w);
+      if (!outroTintColor) return;
+      for (const host of outroTintHosts()) placeOutroTint(host, outroTintColor);
+    } catch (_) {
+      /* a picture without CORS cannot be read: no tint */
+    }
+  };
+  image.src = song.art;
 }
 // A colour that adds colour without washing the background out: a mostly white cover gave a near
 // white that turned the background milky. Its hue kept, saturation at least 45%, lightness 35-55%;
 // '' for a cover with hardly any colour.
 function outroTintTone(r, g, b) {
- r /= 255; g /= 255; b /= 255;
- const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
- let h = 0;
- if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
- h = (h * 60 + 360) % 360;
- const l0 = (max + min) / 2, s0 = d ? d / (1 - Math.abs(2 * l0 - 1)) : 0;
- // Hardly any colour (a white, grey or black cover): no tint at all, rather than grey haze.
- if (s0 < .15) return '';
- const s = Math.max(.45, Math.min(1, s0)), l = Math.min(.55, Math.max(.35, l0));
- const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
- const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
- return [r1, g1, b1].map(value => Math.round((value + m) * 255)).join(' ');
+  r /= 255;
+  g /= 255;
+  b /= 255;
+  const max = Math.max(r, g, b),
+    min = Math.min(r, g, b),
+    d = max - min;
+  let h = 0;
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  const l0 = (max + min) / 2,
+    s0 = d ? d / (1 - Math.abs(2 * l0 - 1)) : 0;
+  // Hardly any colour (a white, grey or black cover): no tint at all, rather than grey haze.
+  if (s0 < 0.15) return '';
+  const s = Math.max(0.45, Math.min(1, s0)),
+    l = Math.min(0.55, Math.max(0.35, l0));
+  const c = (1 - Math.abs(2 * l - 1)) * s,
+    x = c * (1 - Math.abs(((h / 60) % 2) - 1)),
+    m = l - c / 2;
+  const [r1, g1, b1] =
+    h < 60
+      ? [c, x, 0]
+      : h < 120
+        ? [x, c, 0]
+        : h < 180
+          ? [0, c, x]
+          : h < 240
+            ? [0, x, c]
+            : h < 300
+              ? [x, 0, c]
+              : [c, 0, x];
+  return [r1, g1, b1].map(value => Math.round((value + m) * 255)).join(' ');
 }
 function hideOutroTint() {
- outroTintKey = ''; outroTintColor = '';
- if (typeof document?.querySelectorAll !== 'function') return;
- for (const tint of document.querySelectorAll('.ytmls-next-tint')) {
-  if (tint.classList.contains('is-leaving')) continue;
-  tint.classList.add('is-leaving'); tint.classList.remove('is-on');
-  setTimeout(() => tint.remove(), 1400);
- }
+  outroTintKey = '';
+  outroTintColor = '';
+  if (typeof document?.querySelectorAll !== 'function') return;
+  for (const tint of document.querySelectorAll('.ytmls-next-tint')) {
+    if (tint.classList.contains('is-leaving')) continue;
+    tint.classList.add('is-leaving');
+    tint.classList.remove('is-on');
+    setTimeout(() => tint.remove(), 1400);
+  }
 }
 
 function hideOutroNextCards() {
- hideOutroTint();
- for (const card of document.querySelectorAll('.ytmls-outro-next')) {
-  if (card.classList.contains('is-leaving')) continue;
-  noteOutroCardForFlight(card);
-  card.classList.add('is-leaving');
-  card.classList.remove('is-on');
-  setTimeout(() => card.remove(), 400);
- }
+  hideOutroTint();
+  for (const card of document.querySelectorAll('.ytmls-outro-next')) {
+    if (card.classList.contains('is-leaving')) continue;
+    noteOutroCardForFlight(card);
+    card.classList.add('is-leaving');
+    card.classList.remove('is-on');
+    setTimeout(() => card.remove(), 400);
+  }
 }

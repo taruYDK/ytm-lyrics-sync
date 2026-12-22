@@ -1,18 +1,48 @@
-.ytmls-size-presets { display:flex; gap:6px; padding:4px 10px; }
-.ytmls-size-presets button { flex:1; }
-#ytmls-empty-actions:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:6px; }
-@media (prefers-reduced-motion: no-preference) {
- /* The icon shrinks, not the button: a shrinking button left a press near its edge outside it when
-    let go, and the browser counted no click. */
- html:not(.ytmls-extra-motion-disabled) ytmusic-player-bar #play-pause-button yt-icon { transition:transform 120ms ease; }
- html:not(.ytmls-extra-motion-disabled) ytmusic-player-bar #play-pause-button:active yt-icon { transform:scale(.91); }
- html:not(.ytmls-extra-motion-disabled) #ytmls-more[open] > .ytmls-more-menu { animation:ytmls-menu-enter 160ms ease-out both; transform-origin:top right; }
+.ytmls-size-presets {
+  display: flex;
+  gap: 6px;
+  padding: 4px 10px;
 }
-@keyframes ytmls-menu-enter { from { opacity:0; transform:translateY(-5px) scale(.98); } to { opacity:1; transform:none; } }
+.ytmls-size-presets button {
+  flex: 1;
+}
+#ytmls-empty-actions:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 6px;
+}
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.ytmls-extra-motion-disabled) .ytmls-seek-flash { position: relative; }
+  /* The icon shrinks, not the button: a shrinking button left a press near its edge outside it when
+    let go, and the browser counted no click. */
+  html:not(.ytmls-extra-motion-disabled) ytmusic-player-bar #play-pause-button yt-icon {
+    transition: transform 120ms ease;
+  }
+  html:not(.ytmls-extra-motion-disabled) ytmusic-player-bar #play-pause-button:active yt-icon {
+    transform: scale(0.91);
+  }
+  html:not(.ytmls-extra-motion-disabled) #ytmls-more[open] > .ytmls-more-menu {
+    animation: ytmls-menu-enter 160ms ease-out both;
+    transform-origin: top right;
+  }
+}
+@keyframes ytmls-menu-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.ytmls-extra-motion-disabled) .ytmls-seek-flash {
+    position: relative;
+  }
   html:not(.ytmls-extra-motion-disabled) .ytmls-seek-flash > .ytmls-seek-sheen {
-    content: "";
+    content: '';
     position: absolute;
     pointer-events: none;
     left: 0;
@@ -24,10 +54,14 @@
     border-radius: 10px;
     /* A soft glass sheen across the line, with the bright stroke along its foot as before. */
     background:
-      linear-gradient(90deg, transparent, rgb(var(--ytmls-art-accent, 255 255 255)), transparent) bottom / 100% 2px no-repeat,
-      linear-gradient(90deg, transparent, rgb(255 255 255 / .16), transparent);
+      linear-gradient(90deg, transparent, rgb(var(--ytmls-art-accent, 255 255 255)), transparent) bottom / 100% 2px
+        no-repeat,
+      linear-gradient(90deg, transparent, rgb(255 255 255 / 0.16), transparent);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
- html:not(.ytmls-extra-motion-disabled) #ytmls-tools-pane:not([hidden]) { animation:ytmls-menu-enter 160ms ease-out; transform-origin:top right; }
+  html:not(.ytmls-extra-motion-disabled) #ytmls-tools-pane:not([hidden]) {
+    animation: ytmls-menu-enter 160ms ease-out;
+    transform-origin: top right;
+  }
 }

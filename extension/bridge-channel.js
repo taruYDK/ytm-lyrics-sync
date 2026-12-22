@@ -12,20 +12,42 @@
   // Whichever side runs second takes the key the first one left and removes it.
   let key = root.getAttribute(ATTR);
   if (key) root.removeAttribute(ATTR);
-  else { key = crypto.randomUUID(); root.setAttribute(ATTR, key); }
-  const incoming = new Set(), outgoing = new Set();
+  else {
+    key = crypto.randomUUID();
+    root.setAttribute(ATTR, key);
+  }
+  const incoming = new Set(),
+    outgoing = new Set();
   document.addEventListener(`ytmls-bridge-out-${key}`, event => {
     let message;
-    try { message = JSON.parse(event.detail); } catch (_) { return; }
+    try {
+      message = JSON.parse(event.detail);
+    } catch (_) {
+      return;
+    }
     if (!message || typeof message !== 'object') return;
-    for (const fn of incoming) { try { fn(message); } catch (_) {} }
+    for (const fn of incoming) {
+      try {
+        fn(message);
+      } catch (_) {}
+    }
   });
   globalThis.ytmlsBridge = Object.freeze({
     send(message) {
       document.dispatchEvent(new CustomEvent(`ytmls-bridge-in-${key}`, {detail: JSON.stringify(message)}));
-      for (const fn of outgoing) { try { fn(message); } catch (_) {} }
+      for (const fn of outgoing) {
+        try {
+          fn(message);
+        } catch (_) {}
+      }
     },
-    listen(fn) { incoming.add(fn); return () => incoming.delete(fn); },
-    onSend(fn) { outgoing.add(fn); return () => outgoing.delete(fn); },
+    listen(fn) {
+      incoming.add(fn);
+      return () => incoming.delete(fn);
+    },
+    onSend(fn) {
+      outgoing.add(fn);
+      return () => outgoing.delete(fn);
+    }
   });
 })();

@@ -18,31 +18,55 @@
   const OWN_KEY = 'ytmlsVolumeMemoryV1';
   const YTM_KEY = 'yt-player-volume';
   const DAY = 24 * 3600 * 1000;
-  const SAVE_DELAY = 500, CHECK_DELAY = 600, WATCH_MS = 5000;
+  const SAVE_DELAY = 500,
+    CHECK_DELAY = 600,
+    WATCH_MS = 5000;
 
   const valid = v => v && Number.isFinite(v.volume) && v.volume >= 0 && v.volume <= 100 && typeof v.muted === 'boolean';
   function readOwn() {
-    try { const v = JSON.parse(localStorage.getItem(OWN_KEY) || 'null'); return valid(v) ? {volume: Math.round(v.volume), muted: v.muted} : null; } catch (_) { return null; }
+    try {
+      const v = JSON.parse(localStorage.getItem(OWN_KEY) || 'null');
+      return valid(v) ? {volume: Math.round(v.volume), muted: v.muted} : null;
+    } catch (_) {
+      return null;
+    }
   }
   function writeOwn(v) {
-    try { localStorage.setItem(OWN_KEY, JSON.stringify({volume: v.volume, muted: v.muted, at: Date.now()})); return true; } catch (_) { return false; }
+    try {
+      localStorage.setItem(OWN_KEY, JSON.stringify({volume: v.volume, muted: v.muted, at: Date.now()}));
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
   function readYtm(area) {
     try {
       const entry = JSON.parse(area.getItem(YTM_KEY) || 'null');
       const data = entry && typeof entry.data === 'string' ? JSON.parse(entry.data) : null;
-      return data && Number.isFinite(data.volume) ? {volume: Math.round(data.volume), muted: Boolean(data.muted)} : null;
-    } catch (_) { return null; }
+      return data && Number.isFinite(data.volume)
+        ? {volume: Math.round(data.volume), muted: Boolean(data.muted)}
+        : null;
+    } catch (_) {
+      return null;
+    }
   }
   // In YouTube Music's own shape: {data: '{"volume":N,"muted":B}', creation, expiration} (the session
   // copy has no expiration). Fields it keeps there besides these two are left as they are.
   function writeYtm(v) {
     const now = Date.now();
-    for (const [area, lasting] of [[localStorage, true], [sessionStorage, false]]) {
+    for (const [area, lasting] of [
+      [localStorage, true],
+      [sessionStorage, false]
+    ]) {
       try {
-        let entry = null, data = {};
-        try { entry = JSON.parse(area.getItem(YTM_KEY) || 'null'); } catch (_) {}
-        try { data = entry && typeof entry.data === 'string' ? JSON.parse(entry.data) || {} : {}; } catch (_) {}
+        let entry = null,
+          data = {};
+        try {
+          entry = JSON.parse(area.getItem(YTM_KEY) || 'null');
+        } catch (_) {}
+        try {
+          data = entry && typeof entry.data === 'string' ? JSON.parse(entry.data) || {} : {};
+        } catch (_) {}
         const next = entry && typeof entry === 'object' ? entry : {};
         next.data = JSON.stringify({...data, volume: v.volume, muted: v.muted});
         next.creation = now;
@@ -54,13 +78,30 @@
 
   // ---------- 2. before YouTube Music starts ----------
   const remembered = readOwn();
-  const debug = {remembered, ytmBefore: readYtm(localStorage), primed: false, startedAt: null, fixes: 0, saves: 0, last: null, ended: ''};
-  if (remembered) { writeYtm(remembered); debug.primed = true; }
+  const debug = {
+    remembered,
+    ytmBefore: readYtm(localStorage),
+    primed: false,
+    startedAt: null,
+    fixes: 0,
+    saves: 0,
+    last: null,
+    ended: ''
+  };
+  if (remembered) {
+    writeYtm(remembered);
+    debug.primed = true;
+  }
 
   const bridge = globalThis.ytmlsBridge;
-  let saved = remembered, seen = null, saveTimer = 0;
+  let saved = remembered,
+    seen = null,
+    saveTimer = 0;
   // 'check': waiting for the first song to play, then the safety net. 'live': remembering changes.
-  let phase = remembered ? 'check' : 'live', watchUntil = 0, fixedOnce = false, lastFixAt = -Infinity;
+  let phase = remembered ? 'check' : 'live',
+    watchUntil = 0,
+    fixedOnce = false,
+    lastFixAt = -Infinity;
   const same = (a, b) => a && b && a.volume === b.volume && a.muted === b.muted;
 
   function endCheck(reason) {
@@ -82,16 +123,23 @@
   // Save at once when the page goes away (a change in its last half second is not lost).
   function flushSave() {
     if (!saveTimer) return;
-    clearTimeout(saveTimer); saveTimer = 0;
-    if (phase === 'live' && seen && !same(seen, saved)) { saved = {...seen}; if (writeOwn(saved)) debug.saves++; }
+    clearTimeout(saveTimer);
+    saveTimer = 0;
+    if (phase === 'live' && seen && !same(seen, saved)) {
+      saved = {...seen};
+      if (writeOwn(saved)) debug.saves++;
+    }
   }
   addEventListener('pagehide', flushSave);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flushSave();
+  });
 
   // ---------- 3. the safety net ----------
   function fix(now) {
     if (!bridge || !saved || !seen) return;
-    debug.fixes++; lastFixAt = now;
+    debug.fixes++;
+    lastFixAt = now;
     // Marked, so these are not taken for the person's own change (onSend below).
     // Setting a volume above 0 also unmutes (player-bridge.js), so mute is checked after it.
     let muted = seen.muted;
@@ -106,7 +154,10 @@
     const now = performance.now();
     seen = {volume: Math.round(p.volume), muted: p.muted};
     debug.last = seen;
-    if (phase === 'live') { if (!same(seen, saved)) scheduleSave(); return; }
+    if (phase === 'live') {
+      if (!same(seen, saved)) scheduleSave();
+      return;
+    }
     // Waiting for a song to play (YouTube Music applies its own starting volume around then).
     if (debug.startedAt === null) {
       if (p.playerState !== 1) return;
@@ -115,30 +166,48 @@
       return;
     }
     if (now < debug.startedAt + CHECK_DELAY) return;
-    if (same(seen, saved)) { if (now >= watchUntil) endCheck(fixedOnce ? 'fixed' : 'already right'); return; }
-    if (now >= watchUntil) { endCheck('watch over'); return; }
+    if (same(seen, saved)) {
+      if (now >= watchUntil) endCheck(fixedOnce ? 'fixed' : 'already right');
+      return;
+    }
+    if (now >= watchUntil) {
+      endCheck('watch over');
+      return;
+    }
     // Not right: set it (twice at most, at least a second apart, so the setting has time to show).
-    if (debug.fixes < 2 && now - lastFixAt > 1000) { fixedOnce = true; fix(now); }
+    if (debug.fixes < 2 && now - lastFixAt > 1000) {
+      fixedOnce = true;
+      fix(now);
+    }
   }
-  bridge?.listen(message => { if (message?.type === 'snapshot') onSnapshot(message.payload); });
+  bridge?.listen(message => {
+    if (message?.type === 'snapshot') onSnapshot(message.payload);
+  });
 
   // The person's own volume controls end the safety net at once: this extension's slider and mute
   // button (they also go through set-volume / toggle-mute below), and YouTube Music's volume control.
   bridge?.onSend(message => {
-    if ((message?.type === 'set-volume' || message?.type === 'toggle-mute') && !message.fromVolumeMemory) endCheck('person (extension control)');
+    if ((message?.type === 'set-volume' || message?.type === 'toggle-mute') && !message.fromVolumeMemory)
+      endCheck('person (extension control)');
   });
-  const volumeControl = '.ytmls-am-volume, ytmusic-player-bar :is(#volume-slider, #expand-volume-slider, .volume, #expand-volume), tp-yt-paper-slider#volume-slider';
+  const volumeControl =
+    '.ytmls-am-volume, ytmusic-player-bar :is(#volume-slider, #expand-volume-slider, .volume, #expand-volume), tp-yt-paper-slider#volume-slider';
   for (const type of ['pointerdown', 'wheel', 'keydown']) {
-    addEventListener(type, event => {
-      if (phase !== 'check') return;
-      if (event.composedPath?.().some(el => el instanceof Element && el.matches(volumeControl))) endCheck('person (volume control)');
-    }, {capture: true, passive: true});
+    addEventListener(
+      type,
+      event => {
+        if (phase !== 'check') return;
+        if (event.composedPath?.().some(el => el instanceof Element && el.matches(volumeControl)))
+          endCheck('person (volume control)');
+      },
+      {capture: true, passive: true}
+    );
   }
 
   globalThis.ytmlsVolumeMemory = Object.freeze({
     debugLine() {
-      const v = x => x ? `${x.volume}${x.muted ? ' muted' : ''}` : '-';
+      const v = x => (x ? `${x.volume}${x.muted ? ' muted' : ''}` : '-');
       return `remembered=${v(debug.remembered)} ytmBefore=${v(debug.ytmBefore)} primed=${debug.primed} now=${v(debug.last)} saved=${v(saved)} phase=${phase}${debug.ended ? `(${debug.ended})` : ''} fixes=${debug.fixes} saves=${debug.saves}`;
-    },
+    }
   });
 })();
