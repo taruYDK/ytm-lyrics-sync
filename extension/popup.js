@@ -46,7 +46,16 @@ function flushTrackingSettings() {
     if (revision !== trackingSaveRevision) return;
     showPopupNotice(document.getElementById("trackingSettingsStatus"), error
       ? SAVE_FAILED : "保存しました", !error);
+    // Not saved: back to what is.
+    if (error) chrome.storage.sync.get(YTMLSSettings.defaults("trackingPosition", "manualScrollReturnMs"), (data) => {
+      if (!chrome.runtime.lastError && revision === trackingSaveRevision) showTrackingSettings(data);
+    });
   });
+}
+function showTrackingSettings(data) {
+  trackingPosition.value = YTMLSSettings.read("trackingPosition", data.trackingPosition);
+  showTrackingPosition();
+  selectRestoredValue(manualScrollReturnMs, data.manualScrollReturnMs, 3500, 1000, 10000, (value) => `${value / 1000}秒`);
 }
 function saveTrackingSetting(key, value) {
   pendingTrackingSettings[key] = value;
@@ -108,9 +117,7 @@ chrome.storage.sync.get(
   YTMLSSettings.defaults("fontSize", "trackingPosition", "manualScrollReturnMs", ...settingControls.map(({ key }) => key)),
   (data) => {
     for (const { key, control } of settingControls) showSetting(control, key, data[key]);
-    trackingPosition.value = YTMLSSettings.read("trackingPosition", data.trackingPosition);
-    showTrackingPosition();
-    selectRestoredValue(manualScrollReturnMs, data.manualScrollReturnMs, 3500, 1000, 10000, (value) => `${value / 1000}秒`);
+    showTrackingSettings(data);
     showFontSize(data.fontSize);
   }
 );

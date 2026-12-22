@@ -12,6 +12,7 @@ function saveProviderConfig(message = "設定を保存しました") {
   }, () => {
     const error = chrome.runtime.lastError;
     showPopupNotice(providerNote, error ? SAVE_FAILED : message, !error);
+    if (error) showSavedProviders(); // not saved: the list goes back to what is
   });
 }
 
@@ -134,8 +135,12 @@ function renderProviderList() {
     ...currentProviderOrder.map((key, index) => providerRow(PROVIDERS.find((provider) => provider.key === key), index)));
 }
 
-chrome.storage.sync.get(YTMLSSettings.defaults("providerOrder", "providerEnabled"), (data) => {
-  currentProviderOrder = YTMLSSettings.providerOrder(data.providerOrder);
-  currentProviderEnabled = YTMLSSettings.providerEnabled(data.providerEnabled);
-  renderProviderList();
-});
+function showSavedProviders() {
+  chrome.storage.sync.get(YTMLSSettings.defaults("providerOrder", "providerEnabled"), (data) => {
+    if (chrome.runtime.lastError) return;
+    currentProviderOrder = YTMLSSettings.providerOrder(data.providerOrder);
+    currentProviderEnabled = YTMLSSettings.providerEnabled(data.providerEnabled);
+    renderProviderList();
+  });
+}
+showSavedProviders();

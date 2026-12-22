@@ -116,3 +116,10 @@ test('the settings list is loaded before everything that uses it', () => {
   for (const file of ['src/content/settings.js', 'src/content/state.js', 'extension/popup.js', 'extension/backup.js', 'extension/space-playback.js'])
     assert.doesNotMatch(read(file), /(wordGlow|outroNextSong|levelSongs|pauseFadeMs): (true|false|300)/, file);
 });
+
+test('settings screen: a failed save of the scroll settings or the lyrics sources puts them back too', () => {
+  const popupJs = read('extension/popup.js'), list = read('extension/provider-list.js');
+  assert.match(popupJs, /if \(error\) chrome\.storage\.sync\.get\(YTMLSSettings\.defaults\("trackingPosition", "manualScrollReturnMs"\)[\s\S]*?revision === trackingSaveRevision\) showTrackingSettings\(data\);/);
+  assert.match(list, /if \(error\) showSavedProviders\(\);/);
+  assert.match(list, /function showSavedProviders\(\) \{[\s\S]*?if \(chrome\.runtime\.lastError\) return;[\s\S]*?renderProviderList\(\);/);
+});
