@@ -913,6 +913,9 @@ function perfProbeHint() {
         if (changes.enabled) {
           STATE.enabled = changes.enabled.newValue !== false;
           if (STATE.enabled) STATE.lastTrackKey = null;
+          // Turned off in an outro: the next-song card and its colour in the background go too (the
+          // tick that would take them away stops with the extension).
+          else if (STATE.lyricsOutro && typeof setLyricsOutro === "function") setLyricsOutro(false);
           applySettings();
           tick();
         }
@@ -8029,13 +8032,18 @@ async function showOutroNext(on) {
 // its card never came. For it, the last 20 seconds count as the outro (songs over 40 s). Only the
 // card: the panel's dimming of the lyrics (data-outro) stays off, it would dim この曲の歌詞はありません.
 const NO_LYRICS_OUTRO_SECONDS = 20;
-let noLyricsOutroTriedAt = 0;
+let noLyricsOutroTriedAt = 0, noLyricsSongId = '', noLyricsSongSince = 0;
 function checkNoLyricsOutro() {
  if (STATE.lines?.length) return; // the lyrics' own outro (tracking.js) decides
  const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
  const duration = Number(typeof getAuthoritativeDuration === 'function' ? getAuthoritativeDuration(media) : NaN);
  const time = Number(typeof getAuthoritativePlaybackTime === 'function' ? getAuthoritativePlaybackTime(media) : NaN);
- const outro = Number.isFinite(duration) && duration > 40 && Number.isFinite(time) && time >= duration - NO_LYRICS_OUTRO_SECONDS && time < duration;
+ // Just after the song changes, the player can keep the last song's end time for a moment: that is not
+ // this song's end (a card for the song after next came up and went).
+ const id = typeof getAuthoritativeVideoId === 'function' ? String(getAuthoritativeVideoId() || '') : '';
+ if (id !== noLyricsSongId) { noLyricsSongId = id; noLyricsSongSince = performance.now(); }
+ const settled = performance.now() - noLyricsSongSince > 3000;
+ const outro = settled && Number.isFinite(duration) && duration > 40 && Number.isFinite(time) && time >= duration - NO_LYRICS_OUTRO_SECONDS && time < duration;
  if (STATE.lyricsOutro === outro) {
   // Still in the outro and no card yet: the first try gave up (the song's details changed while its
   // lyrics were still being looked for, or the queue did not answer). Try again every 2 s.
@@ -9955,6 +9963,9 @@ function handlePracticeFullscreenSpace(event) {
     target?.closest?.('input,textarea,select,[role="textbox"],.ytmls-full-close,.ytmls-full-size button')
   )
     return;
+  // Reached with the keyboard: Space presses the "…" menu's rows and the next-song card. After a click
+  // on them it still plays and pauses.
+  if (target?.matches?.(':focus-visible') && target.closest('#ytmls-more, .ytmls-outro-next')) return;
   box.spaceHandled = true;
   event.preventDefault();
   event.stopImmediatePropagation();

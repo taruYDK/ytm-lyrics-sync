@@ -149,6 +149,9 @@
         if (changes.enabled) {
           STATE.enabled = changes.enabled.newValue !== false;
           if (STATE.enabled) STATE.lastTrackKey = null;
+          // Turned off in an outro: the next-song card and its colour in the background go too (the
+          // tick that would take them away stops with the extension).
+          else if (STATE.lyricsOutro && typeof setLyricsOutro === "function") setLyricsOutro(false);
           applySettings();
           tick();
         }

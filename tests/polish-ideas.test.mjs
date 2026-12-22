@@ -154,3 +154,12 @@ test('fullscreen, a song without lyrics: with the controls faded, the artwork co
   assert.match(css, /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\)\[data-no-lyrics="true"\] > \.ytmls-full-list \{\s*transform: translateY\(calc\(-1 \* var\(--ytmls-idle-shift, 0px\)\)\);/);
   assert.match(read('src/content/fullscreen-now.js'), /box\.style\.setProperty\('--ytmls-idle-shift', shift\);/);
 });
+
+test('review 19: turning the extension off in an outro takes the card and its colour away; no card from the last song\'s leftover time', () => {
+  assert.match(read('src/content/settings.js'), /else if \(STATE\.lyricsOutro && typeof setLyricsOutro === "function"\) setLyricsOutro\(false\);/);
+  assert.match(read('src/content/outro-next.js'), /const settled = performance\.now\(\) - noLyricsSongSince > 3000;\s*const outro = settled &&/);
+});
+
+test('fullscreen: Space presses the menu rows and the next-song card when reached with the keyboard', () => {
+  assert.match(read('src/content/practice.js'), /if \(target\?\.matches\?\.\(':focus-visible'\) && target\.closest\('#ytmls-more, \.ytmls-outro-next'\)\) return;/);
+});

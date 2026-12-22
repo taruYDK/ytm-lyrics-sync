@@ -61,7 +61,7 @@
     const resume = () => {
       levelResumeWaiting = false;
       for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, resume, true);
-      try { levelCtx?.resume?.(); } catch (_) {}
+      try { levelCtx?.resume?.()?.catch?.(() => {}); } catch (_) {}
     };
     for (const type of ['pointerdown', 'keydown']) listen.call(window, type, resume, true);
   }

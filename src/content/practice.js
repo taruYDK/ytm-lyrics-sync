@@ -232,6 +232,9 @@ function handlePracticeFullscreenSpace(event) {
     target?.closest?.('input,textarea,select,[role="textbox"],.ytmls-full-close,.ytmls-full-size button')
   )
     return;
+  // Reached with the keyboard: Space presses the "…" menu's rows and the next-song card. After a click
+  // on them it still plays and pauses.
+  if (target?.matches?.(':focus-visible') && target.closest('#ytmls-more, .ytmls-outro-next')) return;
   box.spaceHandled = true;
   event.preventDefault();
   event.stopImmediatePropagation();
