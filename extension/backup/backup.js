@@ -115,6 +115,7 @@ function setBusy(busy) {
     input.disabled = busy;
   });
   document.getElementById('selectAllTracks').disabled = busy;
+  if (!busy) globalThis.dispatchEvent?.(new Event('ytmls-backup-idle')); // for backup-view.js
 }
 
 exportButton.addEventListener('click', async () => {

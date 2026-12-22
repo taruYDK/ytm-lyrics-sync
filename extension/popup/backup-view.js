@@ -49,20 +49,33 @@
       if (inToolbarPopup()) url.searchParams.set('popup', '1');
       frame.src = url.href;
       view.append(frame);
+      // A restore that ended after this page was left.
+      frame.addEventListener('load', event => {
+        event.target.contentWindow.addEventListener('ytmls-backup-idle', () => {
+          if (content.inert) return;
+          if (page()?.restored()) readAgain();
+          else globalThis.ytmlsRefreshSavedData?.();
+        });
+      });
     }
     view.hidden = false;
     content.inert = true;
     back.focus({preventScroll: true});
     void slide(36, 0);
   }
+  // The settings were read when this page opened: after a restore they are read again, at the category
+  // that is chosen now.
+  function readAgain() {
+    const chosen = document.querySelector('.settings-nav a[aria-selected="true"]')?.hash.slice(1);
+    history.replaceState(null, '', `#open-${chosen || 'settings-data'}`);
+    location.reload();
+  }
   // Saving goes on in the hidden frame, so leaving in the middle of a restore does not cut it short.
   async function close(focus = true) {
     if (view.hidden || !content.inert) return;
     content.inert = false;
-    // The settings were read when this page opened: after a restore they are read again.
     if (page()?.restored()) {
-      history.replaceState(null, '', '#open-settings-data');
-      location.reload();
+      readAgain();
       return;
     }
     globalThis.ytmlsRefreshSavedData?.();

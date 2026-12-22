@@ -123,6 +123,13 @@ test('the backup page opens inside the settings, and asks its own questions', ()
   // Leaving in the middle of a restore keeps the frame, and with it the restore.
   assert.match(view, /if \(!page\(\)\?\.busy\(\)\) \{\s*frame\?\.remove\(\);/);
   assert.match(view, /page\(\)\?\.restored\(\)/);
+  // …and when it ends after that, the settings are read again, at the category chosen by then.
+  assert.match(view, /'ytmls-backup-idle'/);
+  assert.match(
+    read('backup/backup.js'),
+    /if \(!busy\) globalThis\.dispatchEvent\?\.\(new Event\('ytmls-backup-idle'\)\)/
+  );
+  assert.match(view, /`#open-\$\{chosen \|\| 'settings-data'\}`/);
   const page = read('backup/backup.html');
   assert.ok(page.indexOf('confirm.js') < page.indexOf('"backup.js"'), 'the question is there before it is asked');
   // The browser's own confirm() is not reliable in a frame of another site.
