@@ -1010,7 +1010,7 @@ html.ytmls-am ytmusic-app-layout:not([player-fullscreened]) > ytmusic-player-pag
    YouTube Music drops the page down and away, with the home page showing through it. Here the page
    grows out of the now-playing display in the toolbar and, on closing, shrinks back up into it
    while fading, so it reads as one motion. Video fullscreen and YouTube Music's own "no animation"
-   moments are left alone. (Three classes: wins over the player-bar animation in player-depth-clean.css.) */
+   moments are left alone. (Three classes: wins over the player-bar animation in playing-screen.css.) */
 html.ytmls-am.ytmls-am.ytmls-am ytmusic-app-layout:not([is-mweb-modernization-enabled]):not([player-fullscreened]) > ytmusic-player-page[slot="player-page"] {
   transform-origin: 50% 0 !important;
   transform: translateY(-18px) scale(.93) !important;

@@ -186,7 +186,7 @@ test('lyric lines: resting the mouse on one shows the time it jumps to', () => {
 });
 
 test('lyrics timed by the line: the line being sung fills from left to right, with its furigana', () => {
-  const timing = read('src/content/timing-offset.js'), tracking = read('src/content/tracking.js'), readings = read('src/content/readings.js'), css = read('extension/style.css');
+  const timing = featureSource('timing'), tracking = read('src/content/tracking.js'), readings = read('src/content/readings.js'), css = read('extension/style.css');
   assert.match(timing, /box\.className = "ytmls-line-text";/);
   assert.match(timing, /div\.appendChild\(lyricLineTextBox\(line\.text\)\);/);
   assert.match(tracking, /function updateLineFill\(lineIndex, currentTime\)/);
@@ -198,7 +198,7 @@ test('lyrics timed by the line: the line being sung fills from left to right, wi
 });
 
 test('timing: 歌い出しで押して合わせる moves the correction in effect by the gap to the nearest line start', () => {
-  const timing = read('src/content/timing-offset.js');
+  const timing = featureSource('timing');
   assert.match(timing, /class="ytmls-track-offset-add ytmls-track-offset-tap">歌い出しで押して合わせる</);
   assert.match(timing, /trackTimingAddPointEl = pop\.querySelector\('\.ytmls-track-offset-add:not\(\.ytmls-track-offset-tap\)'\);/);
   assert.match(timing, /const heard = Math\.max\(0, now - TAP_REACTION_SECONDS\);/);
@@ -206,7 +206,7 @@ test('timing: 歌い出しで押して合わせる moves the correction in effec
 });
 
 test('timing: 歌い出しで押して合わせる offers 元に戻す (back to the correction before the press, same song only)', () => {
-  const timing = read('src/content/timing-offset.js');
+  const timing = featureSource('timing');
   assert.match(timing, /undo\.textContent = '元に戻す';/);
   assert.match(timing, /if \(getTrackOffsetVideoId\(false\) !== videoId\) return false;/);
   assert.match(timing, /setCurrentTrackTimingPointOffset\(position, before\);\n      return true;/);

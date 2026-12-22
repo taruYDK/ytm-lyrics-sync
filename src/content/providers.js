@@ -83,7 +83,6 @@
 
   async function requestBetterLyricsJwt(trackKey) {
     providerStatus(trackKey, "Better Lyrics本体と同じ認証を準備中…");
-    refreshSearchingSubtext();
     const challengeToken = await getTurnstileToken(trackKey);
     if (!challengeToken || !trackKeyWanted(trackKey)) return null;
 
@@ -273,7 +272,6 @@
     for (let authAttempt = 0; authAttempt < 2; authAttempt++) {
       if (!trackKeyWanted(trackKey)) return null;
       providerStatus(trackKey, "Better Lyrics 2.3.3と同じ同期ソースを検索中…");
-      refreshSearchingSubtext();
       const jwt = await getBetterLyricsJwt(trackKey, authAttempt > 0);
       if (!jwt || !trackKeyWanted(trackKey)) return null;
 
@@ -308,7 +306,6 @@
   async function fetchFromBetterLyricsJson(info, duration, trackKey) {
     if (!trackKeyWanted(trackKey) || Date.now() < betterLyricsLegacyBlockedUntil) return null;
     providerStatus(trackKey, "Better Lyricsの同期歌詞を追加確認中…");
-    refreshSearchingSubtext();
 
     const p = new URLSearchParams();
     if (info.videoId) p.set("videoId", info.videoId);
@@ -370,7 +367,6 @@
       if (!trackKeyWanted(trackKey)) return null;
       const x = attempts[i];
       providerStatus(trackKey, `Better Lyricsで音節同期を探し中… ${i + 1}/${attempts.length}`);
-      refreshSearchingSubtext();
 
       const p = new URLSearchParams({ s: x.title, a: x.artist });
       if (info.album) p.set("al", info.album);
@@ -444,7 +440,6 @@
     for (let i = 0; i < urls.length; i++) {
       if (!trackKeyWanted(trackKey)) return null;
       providerStatus(trackKey, `Unisonでも同期歌詞を探し中… ${i + 1}/${urls.length}`);
-      refreshSearchingSubtext();
       const res = await fetchJson(urls[i]);
       if (res.ok) {
         const parsed = parseUnisonData(res.data);
@@ -468,7 +463,6 @@
       if (!trackKeyWanted(trackKey)) return null;
       const x = attempts[i];
       providerStatus(trackKey, `BiniLyricsでワード同期を探し中… ${i + 1}/${attempts.length}`);
-      refreshSearchingSubtext();
 
       const p = new URLSearchParams({ track: x.title, artist: x.artist });
       if (info.album) p.set("album", info.album);
@@ -539,7 +533,6 @@
     for (let i = 0; i < fastQueries.length; i++) {
       if (!trackKeyWanted(trackKey)) return null;
       providerStatus(trackKey, `LRCLIBで同期歌詞を高速検索中… ${i + 1}/${fastQueries.length}`);
-      refreshSearchingSubtext();
       const p = new URLSearchParams({ q: fastQueries[i] });
       const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
       if (res.ok && Array.isArray(res.data)) {
@@ -565,7 +558,6 @@
       if (!trackKeyWanted(trackKey)) return null;
       const x = getAttempts[i];
       providerStatus(trackKey, `LRCLIBで同期歌詞を探し中… ${i + 1}/${getAttempts.length}`);
-      refreshSearchingSubtext();
       const p = new URLSearchParams({ track_name: x.t, artist_name: x.a });
       if (x.album) p.set("album_name", x.album);
       if (x.duration) p.set("duration", String(Math.round(x.duration)));
@@ -591,7 +583,6 @@
       if (!trackKeyWanted(trackKey)) return null;
       const x = structuredAttempts[i];
       providerStatus(trackKey, `LRCLIBで表記を変えて探し中… ${i + 1}/${structuredAttempts.length}`);
-      refreshSearchingSubtext();
       const p = new URLSearchParams({ track_name: x.t, artist_name: x.a });
       const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
       if (res.ok && Array.isArray(res.data)) {
@@ -618,7 +609,6 @@
     for (let i = 0; i < queries.length; i++) {
       if (!trackKeyWanted(trackKey)) return null;
       providerStatus(trackKey, `LRCLIBの広い検索で探し中… ${i + 1}/${queries.length}`);
-      refreshSearchingSubtext();
       const p = new URLSearchParams({ q: queries[i] });
       const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
       if (res.ok && Array.isArray(res.data)) {
@@ -644,7 +634,6 @@
     if (!trackKeyWanted(trackKey)) return null;
     const label = provider === "kugou" ? "Better Lyrics / Kugou" : "Better Lyrics / QQ";
     providerStatus(trackKey, `${label}でも同期歌詞を探し中…`);
-    refreshSearchingSubtext();
 
     const p = buildBoiduParams(info, duration);
     const res = await fetchJson(`https://lyrics-api.boidu.dev/${provider}/getLyrics?${p.toString()}`);
@@ -684,7 +673,6 @@
         if (!trackKeyWanted(trackKey)) return null;
         attempt++;
         providerStatus(trackKey, `別の同期歌詞DBも検索中… ${attempt}/${total}`);
-        refreshSearchingSubtext();
         const p = new URLSearchParams({ track_name: t, artist_name: a });
         if (info.album) p.set("album_name", info.album);
         if (duration) p.set("duration", String(Math.round(duration)));

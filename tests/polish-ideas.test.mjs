@@ -29,7 +29,7 @@ test('light follows the pointer on the glass, at most one write a frame, not on 
 });
 
 test('timing values roll up or down when they change', () => {
-  const js = read('src/content/timing-offset.js');
+  const js = featureSource('timing');
   assert.match(js, /function rollOffsetText\(el, text\)/);
   assert.match(js, /const from = after > before \? '\.6em' : '-\.6em';/);
   assert.match(js, /if \(menuValue\) rollOffsetText\(menuValue, offsetSummary\);/);

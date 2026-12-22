@@ -513,7 +513,7 @@ html.music-glass ytmusic-player-page tp-yt-paper-tabs tp-yt-paper-tab {
   display: inline-flex !important; align-items: center !important; justify-content: center !important;
   height: 100% !important; min-height: 0 !important; padding: 0 10px !important; box-sizing: border-box;
   border: 0 !important; border-radius: 999px !important; background: transparent;
-  /* Dimmed by color, not opacity (player-header-hover.css), so the chosen bead stays clear glass. */
+  /* Dimmed by color, not opacity (playing-screen.css), so the chosen bead stays clear glass. */
   opacity: 1 !important; color: rgb(255 255 255 / .62) !important; font-size: 13px !important;
   transition: background-color .28s ease, box-shadow .28s ease, color .2s ease !important;
 }

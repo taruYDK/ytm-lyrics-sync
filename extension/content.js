@@ -3760,6 +3760,8 @@ addEventListener('message', (event) => {
     }
   }
 
+// Feature: timing-popover.js
+  // ---------- タイミング調整の小さな画面 ----------
   let trackTimingAnchor = null;
 
   function visibleTrackTimingAnchor() {
@@ -4080,6 +4082,8 @@ addEventListener('message', (event) => {
     window.addEventListener('resize', positionTrackTimingPopover, { passive: true });
   }
 
+// Feature: lyrics-lines.js
+  // ---------- 歌詞の行を描く ----------
   function resetLyricsScrollPosition() {
     cancelLyricsFollowScroll();
     if (!listEl) return;
@@ -4130,30 +4134,10 @@ addEventListener('message', (event) => {
   function renderLines(options = {}) {
     STATE.pendingInitialHighlight = STATE.hasSync;
     if (!listEl) return;
-
-    const resetScroll = Boolean(options.resetScroll);
-    if (resetScroll) {
-      resetLyricsScrollPosition();
-    }
+    if (options.resetScroll) resetLyricsScrollPosition();
 
     const motionTrack = String(STATE.lastDisplayedTrackKey || STATE.displayedVideoId || '');
-    const motionAllowed = !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-    if (motionAllowed && motionTrack && lyricsMotionTrack && motionTrack !== lyricsMotionTrack && listEl.querySelector('.ytmls-line')) {
-      const rect = listEl.getBoundingClientRect();
-      if (rect.width && rect.height) {
-        const ghost = listEl.cloneNode(true);
-        ghost.removeAttribute('id'); ghost.classList.add('ytmls-crossfade-old'); ghost.setAttribute('aria-hidden','true');
-        Object.assign(ghost.style, {position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',overflow:'hidden',pointerEvents:'none',zIndex:'95',boxSizing:'border-box'});
-        document.body.appendChild(ghost); ghost.scrollTop = listEl.scrollTop;
-        ghost.addEventListener('animationend',()=>ghost.remove(),{once:true}); setTimeout(()=>ghost.remove(),400);
-      }
-      listEl.classList.remove('ytmls-crossfade-new'); void listEl.offsetWidth; listEl.classList.add('ytmls-crossfade-new');
-      const fadingList = listEl;
-      const clearFade = event => { if (event.target === fadingList && event.animationName === 'ytmls-crossfade-in') { fadingList.classList.remove('ytmls-crossfade-new'); fadingList.removeEventListener('animationend', clearFade); } };
-      fadingList.addEventListener('animationend', clearFade);
-      setTimeout(() => { fadingList.classList.remove('ytmls-crossfade-new'); fadingList.removeEventListener('animationend', clearFade); }, 400);
-    }
-    if (motionTrack) lyricsMotionTrack = motionTrack;
+    crossfadeToNewSong(motionTrack);
     listEl.innerHTML = "";
     STATE.currentIndex = -1;
     STATE.currentWordIndex = -1;
@@ -4165,146 +4149,12 @@ addEventListener('message', (event) => {
     }
 
     if (!STATE.lines.length) {
-      if (STATE.isSearching) {
-        const searching = document.createElement("div");
-        searching.id = "ytmls-searching";
-
-        const spinner = createActivitySpinner();
-
-        const textWrap = document.createElement("div");
-        textWrap.className = "ytmls-searching-text";
-
-        const main = document.createElement("div");
-        main.className = "ytmls-searching-main";
-        // Like Apple Music: a short line and a small spinner, without which provider is being asked
-        // (the status at the top left still says what is happening), as in fullscreen.
-        main.textContent = "歌詞を探しています…";
-
-        const sub = document.createElement("div");
-        sub.className = "ytmls-searching-sub";
-        sub.textContent = "";
-
-        textWrap.appendChild(main);
-        textWrap.appendChild(sub);
-        searching.appendChild(spinner);
-        searching.appendChild(textWrap);
-        listEl.appendChild(searching);
-      } else {
-        const empty = document.createElement("div");
-        empty.id = "ytmls-empty";
-        const main = document.createElement("div");
-        main.className = "ytmls-empty-main";
-        main.textContent = "この曲の歌詞はありません";
-        const sub = document.createElement("div");
-        sub.className = "ytmls-empty-sub";
-        sub.textContent = STATE.statusText || "追跡できる同期歌詞が見つかりませんでした";
-        empty.appendChild(main);
-        empty.appendChild(sub);
-        listEl.appendChild(empty);
-      }
+      listEl.appendChild(STATE.isSearching ? searchingNote() : noLyricsNote());
       // Cancels a reading refresh still running for the previous song and clears its status.
       void refreshLyricsReadings();
       return;
     }
-
-    STATE.lines.forEach((line, i) => {
-      const div = document.createElement("div");
-      div.className = "ytmls-line";
-      div.dataset.index = String(i);
-      if (line.agent) div.dataset.agent = line.agent;
-      if (line.dir) div.dir = line.dir;
-      // A line that is all in brackets (a chorus or an aside, e.g. "（いえーい）") is shown smaller
-      // and quieter in the Mac-style screen, like Apple Music's background vocals.
-      if (/^\s*[（(][^（()）]*[)）]\s*$/.test(String(line.text || ''))) div.classList.add("ytmls-aside-line");
-
-      if (Array.isArray(line.words) && line.words.length) {
-        div.classList.add("ytmls-rich-line");
-        // Words are small boxes (so the sung one can glide up, style.css), and a line never breaks
-        // inside a box but may between two. Japanese line-breaking rules (no ー、。っ」 at the start
-        // of a line, no 「（ at its end) do not reach across boxes, so a word that must not start a
-        // line is kept with the one before it (white-space: nowrap around both).
-        let group = null, previousText = "";
-        line.words.forEach((word, wi) => {
-          const span = document.createElement("span");
-          span.className = "ytmls-word";
-          if (word.background) span.classList.add("ytmls-background-word");
-          span.dataset.wordIndex = String(wi);
-          span.textContent = word.text || "";
-          const text = String(word.text || "");
-          const joins = wi > 0 && (LYRIC_NO_LINE_START.test(text) || LYRIC_NO_LINE_END.test(previousText));
-          if (joins) {
-            const before = div.lastChild;
-            if (!group) {
-              group = document.createElement("span");
-              group.className = "ytmls-word-keep";
-              if (before) div.replaceChild(group, before), group.appendChild(before);
-              else div.appendChild(group);
-            }
-            group.appendChild(span);
-          } else {
-            group = null;
-            div.appendChild(span);
-          }
-          previousText = text;
-        });
-      } else {
-        // Lyrics timed by the line: the text in a box of its own, which fills from left to right while
-        // the line is sung (tracking.js), the furigana with it (readings.js puts them inside); the
-        // translation and romaji come after it, unfilled.
-        div.appendChild(lyricLineTextBox(line.text));
-      }
-
-      if (line.time != null) {
-        div.tabIndex = 0;
-        div.setAttribute('role', 'button');
-        div.setAttribute('aria-label', (line.text || editableLineText(line) || '間奏') + '：この位置へ移動');
-        div.addEventListener('keydown', event => {
-          if ((event.key === 'Enter' || event.key === ' ') && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.isComposing) {
-            event.preventDefault(); event.stopPropagation();
-            if (!event.repeat) {
-              if (event.key === 'Enter') div.click();
-              else requestPlayerToggle(getAuthoritativeVideoId());
-            }
-          }
-        });
-        const renderedTrackKey = STATE.lastDisplayedTrackKey;
-        const renderedVideoId = STATE.displayedVideoId;
-        div.addEventListener("click", (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          // 古い曲の歌詞DOMが一瞬残っていても、前曲へ誤シークしない。
-          const currentVideoId = getAuthoritativeVideoId();
-          if (!STATE.enabled || renderedTrackKey !== STATE.lastDisplayedTrackKey) return;
-          if (!renderedVideoId || !currentVideoId || renderedVideoId !== currentVideoId) {
-            detectImmediateTrackTransition();
-            tick();
-            return;
-          }
-
-          const video = getVideoElement();
-          // 曲切り替え中は旧media要素のcurrentTimeを直接触らない。
-          if (!Number.isFinite(line.time) || !canTrackCurrentPlayback(video)) return;
-          // 表示側は currentTime + offset で追跡するため、クリック時は逆算して実再生位置へシーク。
-          const duration = getAuthoritativeDuration(video);
-          let target = playbackTimeForLyricsTime(line.time, duration);
-          if (Number.isFinite(duration) && duration > 0) {
-            target = Math.min(target, Math.max(0, duration - 0.05));
-          }
-          // DOMのvideoが前曲要素でも、現在のYouTubeプレイヤー本体だけをseekする。
-          // bridge側でもvideoId一致を再確認するため、前曲へ誤シークできない。
-          if (requestPlayerSeek(currentVideoId, target)) {
-            resumeTrackingAfterLyricsSeek();
-            updateHighlight(target, true);
-            const visibleRow = practiceFullscreen
-              ? practiceFullscreen.querySelector('.ytmls-full-list')?.children[i]
-              : div;
-            flashSeekLine(visibleRow);
-          }
-        });
-      }
-
-      listEl.appendChild(div);
-    });
+    STATE.lines.forEach((line, i) => listEl.appendChild(createLyricLine(line, i)));
 
     const video = getVideoElement();
     if (STATE.hasSync && canTrackCurrentPlayback(video)) {
@@ -4315,9 +4165,153 @@ addEventListener('message', (event) => {
     if (typeof scheduleTrackingRealignment === "function") scheduleTrackingRealignment();
   }
 
-  // The centre of the searching view no longer repeats which provider is being asked (the status at
-  // the top left shows it), so there is nothing to refresh there; the providers still call this.
-  function refreshSearchingSubtext() {}
+  // The song changed: the old lines fade out in a copy laid over the list, the new ones fade in.
+  function crossfadeToNewSong(motionTrack) {
+    const before = lyricsMotionTrack;
+    if (motionTrack) lyricsMotionTrack = motionTrack;
+    const motionAllowed = !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (!motionAllowed || !motionTrack || !before || motionTrack === before || !listEl.querySelector('.ytmls-line')) return;
+    const rect = listEl.getBoundingClientRect();
+    if (rect.width && rect.height) {
+      const ghost = listEl.cloneNode(true);
+      ghost.removeAttribute('id'); ghost.classList.add('ytmls-crossfade-old'); ghost.setAttribute('aria-hidden','true');
+      Object.assign(ghost.style, {position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',overflow:'hidden',pointerEvents:'none',zIndex:'95',boxSizing:'border-box'});
+      document.body.appendChild(ghost); ghost.scrollTop = listEl.scrollTop;
+      ghost.addEventListener('animationend',()=>ghost.remove(),{once:true}); setTimeout(()=>ghost.remove(),400);
+    }
+    listEl.classList.remove('ytmls-crossfade-new'); void listEl.offsetWidth; listEl.classList.add('ytmls-crossfade-new');
+    const fadingList = listEl;
+    const clearFade = event => { if (event.target === fadingList && event.animationName === 'ytmls-crossfade-in') { fadingList.classList.remove('ytmls-crossfade-new'); fadingList.removeEventListener('animationend', clearFade); } };
+    fadingList.addEventListener('animationend', clearFade);
+    setTimeout(() => { fadingList.classList.remove('ytmls-crossfade-new'); fadingList.removeEventListener('animationend', clearFade); }, 400);
+  }
+
+  // In place of lyrics: a line of text and a smaller one under it.
+  function listNote(name, main, sub) {
+    const note = document.createElement("div");
+    for (const [part, text] of [["main", main], ["sub", sub]]) {
+      const row = document.createElement("div");
+      row.className = `ytmls-${name}-${part}`;
+      row.textContent = text;
+      note.appendChild(row);
+    }
+    return note;
+  }
+  function noLyricsNote() {
+    const empty = listNote("empty", "この曲の歌詞はありません", STATE.statusText || "追跡できる同期歌詞が見つかりませんでした");
+    empty.id = "ytmls-empty";
+    return empty;
+  }
+  // Like Apple Music: a short line and a small spinner, without which provider is being asked
+  // (the status at the top left still says what is happening), as in fullscreen.
+  function searchingNote() {
+    const searching = document.createElement("div");
+    searching.id = "ytmls-searching";
+    const text = listNote("searching", "歌詞を探しています…", "");
+    text.className = "ytmls-searching-text";
+    searching.append(createActivitySpinner(), text);
+    return searching;
+  }
+
+  function createLyricLine(line, i) {
+    const div = document.createElement("div");
+    div.className = "ytmls-line";
+    div.dataset.index = String(i);
+    if (line.agent) div.dataset.agent = line.agent;
+    if (line.dir) div.dir = line.dir;
+    // A line that is all in brackets (a chorus or an aside, e.g. "（いえーい）") is shown smaller
+    // and quieter in the Mac-style screen, like Apple Music's background vocals.
+    if (/^\s*[（(][^（()）]*[)）]\s*$/.test(String(line.text || ''))) div.classList.add("ytmls-aside-line");
+    if (Array.isArray(line.words) && line.words.length) fillLyricWords(div, line);
+    // Lyrics timed by the line: the text in a box of its own, which fills from left to right while
+    // the line is sung (tracking.js), the furigana with it (readings.js puts them inside); the
+    // translation and romaji come after it, unfilled.
+    else div.appendChild(lyricLineTextBox(line.text));
+    if (line.time != null) makeLineSeekable(div, line, i);
+    return div;
+  }
+
+  function fillLyricWords(div, line) {
+    div.classList.add("ytmls-rich-line");
+    // Words are small boxes (so the sung one can glide up, style.css), and a line never breaks
+    // inside a box but may between two. Japanese line-breaking rules (no ー、。っ」 at the start
+    // of a line, no 「（ at its end) do not reach across boxes, so a word that must not start a
+    // line is kept with the one before it (white-space: nowrap around both).
+    let group = null, previousText = "";
+    line.words.forEach((word, wi) => {
+      const span = document.createElement("span");
+      span.className = "ytmls-word";
+      if (word.background) span.classList.add("ytmls-background-word");
+      span.dataset.wordIndex = String(wi);
+      span.textContent = word.text || "";
+      const text = String(word.text || "");
+      const joins = wi > 0 && (LYRIC_NO_LINE_START.test(text) || LYRIC_NO_LINE_END.test(previousText));
+      if (joins) {
+        const before = div.lastChild;
+        if (!group) {
+          group = document.createElement("span");
+          group.className = "ytmls-word-keep";
+          if (before) div.replaceChild(group, before), group.appendChild(before);
+          else div.appendChild(group);
+        }
+        group.appendChild(span);
+      } else {
+        group = null;
+        div.appendChild(span);
+      }
+      previousText = text;
+    });
+  }
+
+  // Pressing a line plays from it (Enter too; Space pauses and plays).
+  function makeLineSeekable(div, line, i) {
+    div.tabIndex = 0;
+    div.setAttribute('role', 'button');
+    div.setAttribute('aria-label', (line.text || editableLineText(line) || '間奏') + '：この位置へ移動');
+    div.addEventListener('keydown', event => {
+      if ((event.key === 'Enter' || event.key === ' ') && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.isComposing) {
+        event.preventDefault(); event.stopPropagation();
+        if (!event.repeat) {
+          if (event.key === 'Enter') div.click();
+          else requestPlayerToggle(getAuthoritativeVideoId());
+        }
+      }
+    });
+    const renderedTrackKey = STATE.lastDisplayedTrackKey;
+    const renderedVideoId = STATE.displayedVideoId;
+    div.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      // 古い曲の歌詞DOMが一瞬残っていても、前曲へ誤シークしない。
+      const currentVideoId = getAuthoritativeVideoId();
+      if (!STATE.enabled || renderedTrackKey !== STATE.lastDisplayedTrackKey) return;
+      if (!renderedVideoId || !currentVideoId || renderedVideoId !== currentVideoId) {
+        detectImmediateTrackTransition();
+        tick();
+        return;
+      }
+
+      const video = getVideoElement();
+      // 曲切り替え中は旧media要素のcurrentTimeを直接触らない。
+      if (!Number.isFinite(line.time) || !canTrackCurrentPlayback(video)) return;
+      // 表示側は currentTime + offset で追跡するため、クリック時は逆算して実再生位置へシーク。
+      const duration = getAuthoritativeDuration(video);
+      let target = playbackTimeForLyricsTime(line.time, duration);
+      if (Number.isFinite(duration) && duration > 0) {
+        target = Math.min(target, Math.max(0, duration - 0.05));
+      }
+      // DOMのvideoが前曲要素でも、現在のYouTubeプレイヤー本体だけをseekする。
+      // bridge側でもvideoId一致を再確認するため、前曲へ誤シークできない。
+      if (requestPlayerSeek(currentVideoId, target)) {
+        resumeTrackingAfterLyricsSeek();
+        updateHighlight(target, true);
+        const visibleRow = practiceFullscreen
+          ? practiceFullscreen.querySelector('.ytmls-full-list')?.children[i]
+          : div;
+        flashSeekLine(visibleRow);
+      }
+    });
+  }
 
 // Feature: track-info.js
   // ---------- 再生中の曲情報 ----------
@@ -5194,7 +5188,6 @@ addEventListener('message', (event) => {
 
   async function requestBetterLyricsJwt(trackKey) {
     providerStatus(trackKey, "Better Lyrics本体と同じ認証を準備中…");
-    refreshSearchingSubtext();
     const challengeToken = await getTurnstileToken(trackKey);
     if (!challengeToken || !trackKeyWanted(trackKey)) return null;
 
@@ -5384,7 +5377,6 @@ addEventListener('message', (event) => {
     for (let authAttempt = 0; authAttempt < 2; authAttempt++) {
       if (!trackKeyWanted(trackKey)) return null;
       providerStatus(trackKey, "Better Lyrics 2.3.3と同じ同期ソースを検索中…");
-      refreshSearchingSubtext();
       const jwt = await getBetterLyricsJwt(trackKey, authAttempt > 0);
       if (!jwt || !trackKeyWanted(trackKey)) return null;
 
@@ -5419,7 +5411,6 @@ addEventListener('message', (event) => {
   async function fetchFromBetterLyricsJson(info, duration, trackKey) {
     if (!trackKeyWanted(trackKey) || Date.now() < betterLyricsLegacyBlockedUntil) return null;
     providerStatus(trackKey, "Better Lyricsの同期歌詞を追加確認中…");
-    refreshSearchingSubtext();
 
     const p = new URLSearchParams();
     if (info.videoId) p.set("videoId", info.videoId);
@@ -5481,7 +5472,6 @@ addEventListener('message', (event) => {
       if (!trackKeyWanted(trackKey)) return null;
       const x = attempts[i];
       providerStatus(trackKey, `Better Lyricsで音節同期を探し中… ${i + 1}/${attempts.length}`);
-      refreshSearchingSubtext();
 
       const p = new URLSearchParams({ s: x.title, a: x.artist });
       if (info.album) p.set("al", info.album);
@@ -5555,7 +5545,6 @@ addEventListener('message', (event) => {
     for (let i = 0; i < urls.length; i++) {
       if (!trackKeyWanted(trackKey)) return null;
       providerStatus(trackKey, `Unisonでも同期歌詞を探し中… ${i + 1}/${urls.length}`);
-      refreshSearchingSubtext();
       const res = await fetchJson(urls[i]);
       if (res.ok) {
         const parsed = parseUnisonData(res.data);
@@ -5579,7 +5568,6 @@ addEventListener('message', (event) => {
       if (!trackKeyWanted(trackKey)) return null;
       const x = attempts[i];
       providerStatus(trackKey, `BiniLyricsでワード同期を探し中… ${i + 1}/${attempts.length}`);
-      refreshSearchingSubtext();
 
       const p = new URLSearchParams({ track: x.title, artist: x.artist });
       if (info.album) p.set("album", info.album);
@@ -5650,7 +5638,6 @@ addEventListener('message', (event) => {
     for (let i = 0; i < fastQueries.length; i++) {
       if (!trackKeyWanted(trackKey)) return null;
       providerStatus(trackKey, `LRCLIBで同期歌詞を高速検索中… ${i + 1}/${fastQueries.length}`);
-      refreshSearchingSubtext();
       const p = new URLSearchParams({ q: fastQueries[i] });
       const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
       if (res.ok && Array.isArray(res.data)) {
@@ -5676,7 +5663,6 @@ addEventListener('message', (event) => {
       if (!trackKeyWanted(trackKey)) return null;
       const x = getAttempts[i];
       providerStatus(trackKey, `LRCLIBで同期歌詞を探し中… ${i + 1}/${getAttempts.length}`);
-      refreshSearchingSubtext();
       const p = new URLSearchParams({ track_name: x.t, artist_name: x.a });
       if (x.album) p.set("album_name", x.album);
       if (x.duration) p.set("duration", String(Math.round(x.duration)));
@@ -5702,7 +5688,6 @@ addEventListener('message', (event) => {
       if (!trackKeyWanted(trackKey)) return null;
       const x = structuredAttempts[i];
       providerStatus(trackKey, `LRCLIBで表記を変えて探し中… ${i + 1}/${structuredAttempts.length}`);
-      refreshSearchingSubtext();
       const p = new URLSearchParams({ track_name: x.t, artist_name: x.a });
       const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
       if (res.ok && Array.isArray(res.data)) {
@@ -5729,7 +5714,6 @@ addEventListener('message', (event) => {
     for (let i = 0; i < queries.length; i++) {
       if (!trackKeyWanted(trackKey)) return null;
       providerStatus(trackKey, `LRCLIBの広い検索で探し中… ${i + 1}/${queries.length}`);
-      refreshSearchingSubtext();
       const p = new URLSearchParams({ q: queries[i] });
       const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
       if (res.ok && Array.isArray(res.data)) {
@@ -5755,7 +5739,6 @@ addEventListener('message', (event) => {
     if (!trackKeyWanted(trackKey)) return null;
     const label = provider === "kugou" ? "Better Lyrics / Kugou" : "Better Lyrics / QQ";
     providerStatus(trackKey, `${label}でも同期歌詞を探し中…`);
-    refreshSearchingSubtext();
 
     const p = buildBoiduParams(info, duration);
     const res = await fetchJson(`https://lyrics-api.boidu.dev/${provider}/getLyrics?${p.toString()}`);
@@ -5795,7 +5778,6 @@ addEventListener('message', (event) => {
         if (!trackKeyWanted(trackKey)) return null;
         attempt++;
         providerStatus(trackKey, `別の同期歌詞DBも検索中… ${attempt}/${total}`);
-        refreshSearchingSubtext();
         const p = new URLSearchParams({ track_name: t, artist_name: a });
         if (info.album) p.set("album_name", info.album);
         if (duration) p.set("duration", String(Math.round(duration)));

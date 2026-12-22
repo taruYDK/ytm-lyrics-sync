@@ -83,7 +83,7 @@ test('with YouTube Music\'s top bar and player bar present, the screen is built'
 });
 
 test('the lyrics timing buttons move into the menu while YouTube Music\'s player bar is hidden', () => {
-  const src = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');
+  const src = featureSource('timing');
   assert.match(src, /classList\.contains\('ytmls-am'\)/);
 });
 
@@ -335,7 +335,7 @@ test('popovers share the readable glass; library and lyrics get their Apple touc
   assert.match(shellJs, /const library = has\('ytmusic-chip-cloud-renderer'\) && !has\('ytmusic-carousel-shelf-renderer'\);/, 'the page kind is marked by the script');
   assert.doesNotMatch(css, /\*:has\(ytmusic-menu-popup-renderer\)/, 'no "any element holding the menu" selector');
   assert.match(css, /\.ytmls-line\.ytmls-aside-line \{ font-size: \.74em;/);
-  const offset = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');
+  const offset = featureSource('timing');
   assert.match(offset, /div\.classList\.add\("ytmls-aside-line"\)/);
 });
 
@@ -495,13 +495,13 @@ test('long lists stay light: no constant redraws or document-wide walks', () => 
 });
 
 test('the timing pane from the menu sits above the lyrics, not over them', () => {
-  const src = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');
+  const src = featureSource('timing');
   assert.match(src, /panelEl\.insertBefore\(trackTimingPopoverEl, lyricsList\)/);
   assert.match(read('liquid-glass.css'), /#ytmls-panel > #ytmls-track-offset-popover \{\n  position: relative !important;/);
 });
 
 test('opening and closing Now Playing does not restyle the page behind', () => {
-  const guard = read('player-depth-surface-guard.css'), css = read('apple-shell.css');
+  const guard = read('playing-screen.css').split('後ろの一覧を描かない')[1], css = read('apple-shell.css');
   assert.doesNotMatch(guard, /\) \*[\s,{]/, 'no "every element of the page" selector (visibility on each made the browser restyle them all)');
   assert.match(guard, /content-visibility:hidden!important;/);
   assert.doesNotMatch(guard.split('ytmls-am-prewarm ytmusic-app-layout')[0], /pointer-events/, 'no inherited property on the hidden page');
@@ -571,7 +571,7 @@ test('skipping through songs quickly: background, cover fade and glass wait for 
   assert.match(js, /if \(event\?\.type === 'scroll' && \(target\?\.closest\?\.\('#ytmls-list, \.ytmls-full-list, #ytmls-fullscreen, \.ytmls-crossfade-old'\) \|\| target\?\.querySelector\?\.\('#ytmls-panel'\)\)\) return;/, 'the lyrics scrolling themselves do not hold the background');
   assert.match(js, /page\.getElementsByTagName\(tag\)\.item\(0\) !== null/);
   assert.doesNotMatch(read('music-glass.css'), /animation: none !important; \}\n\}/, 'no stray brace');
-  const offset = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');
+  const offset = featureSource('timing');
   assert.match(offset, /if \(trackTimingPopoverEl\) \{\n(?:\s*\/\/[^\n]*\n|\s*if \(trackTimingPreview[^\n]*\n)*\s*trackTimingPopoverEl\.hidden = true;/, 'the timing pane is reused, not built twice');
   assert.match(glass, /artworkTimer = setTimeout\(update, 300\);/);
 });
@@ -585,7 +585,7 @@ test('review fixes: page kind re-checked while a page loads, update checks survi
   assert.match(notice, /\/\^https:\\\/\\\/github\\\.com\\\/\/\.test\(/, 'only a GitHub https link');
   for (const name of ['update-service.js', 'update-check.js']) assert.match(read(name), /github\\.com[^\n]*\.test\(String\(data\.html_url/, name + ' stores only a GitHub link');
   assert.doesNotMatch(read('update-check.js'), /href = latest\.url \|\| RELEASES/, 'the settings page link is checked too');
-  const timing = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');
+  const timing = featureSource('timing');
   assert.match(timing, /if \(trackTimingPopoverEl\) \{\n\s*\/\/ [^\n]*\n\s*if \(trackTimingPreview\?\.videoId === getTrackOffsetVideoId\(false\)\) saveCurrentTrackTimingPoints/, 'a slider value is kept when the panel is rebuilt');
 });
 

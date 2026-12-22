@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {settingsContext, SETTINGS} from './sources.mjs';
+import {settingsContext, SETTINGS, featureSource} from './sources.mjs';
 const source = name => fs.readFileSync(new URL('../src/content/' + name, import.meta.url),'utf8');
 function tracking() {
   let now=100, resize; const frames=[], scrolls=[];
@@ -53,7 +53,7 @@ test('quick timing: dispatch captures track identity, rejects mismatch and repor
   const sent=[],errors=[];
   const c=vm.createContext({STATE:{enabled:true,trackTimingOffsetsLoaded:true,hasSync:true,displayedVideoId:'a'},getAuthoritativeVideoId:()=> 'a',
     sendUserDataMutation:async p=>{sent.push(p);},reportSaveError:e=>errors.push(e)});
-  vm.runInContext(source('timing-offset.js'),c);
+  vm.runInContext(featureSource('timing'),c);
   await c.nudgeCurrentTrackTiming(100);assert.equal(sent[0].videoId,'a');assert.equal(sent[0].deltaMs,100);assert.equal(sent[0].action,'nudgeTiming');
   c.STATE.displayedVideoId='b';await c.nudgeCurrentTrackTiming(-100);assert.equal(sent.length,1);
   c.STATE.displayedVideoId='a';c.sendUserDataMutation=async()=>{throw Error('quota');};await c.nudgeCurrentTrackTiming(100);assert.equal(errors[0].message,'quota');
@@ -87,7 +87,7 @@ test('quick timing UI: only the direction at its limit is disabled and explained
  trackTimingButtonEl:{setAttribute(){}},trackTimingPopoverEl:{hidden:true,querySelectorAll:()=>buttons},trackTimingButtonLabelEl:null,trackTimingTitleEl:null,trackTimingAddPointEl:null,trackTimingTotalEl:null,
  lyricsHealthState:()=>({label:'ok'}),
  setTextIfChanged:(el,v)=>{if(el&&el.textContent!==v)el.textContent=v;},setAttrIfChanged:(el,k,v)=>{if(el)el.setAttribute(k,v);},setPropIfChanged:(el,k,v)=>{if(el&&el[k]!==v)el[k]=v;}});
- vm.runInContext(source('timing-offset.js'),c);
+ vm.runInContext(featureSource('timing'),c);
  c.updateOffsetPreview=()=>{};c.getTrackOffsetVideoId=()=> 'a';c.effectiveTimingOffsetMs=()=>0;
  c.getTrackTimingPoints=()=>[{position:0,offsetMs:20000}];c.updateTrackTimingControl(false);
  assert.equal(buttons[0].disabled,true);assert.match(buttons[0].textContent,/上限/);assert.equal(buttons[1].disabled,false);
@@ -269,7 +269,7 @@ test('wave follow: a hand scroll keeps the lines where they are; no wave with re
 });
 
 test('timing pane: one correction open at a time (the one in effect, or a new one), the others one-line rows', () => {
-  const js = fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8');
+  const js = featureSource('timing');
   const css = fs.readFileSync(new URL('../extension/liquid-glass.css', import.meta.url), 'utf8');
   assert.match(js, /const inEffect = points\.reduce\(/);
   assert.match(js, /group\.className = selected \? 'ytmls-track-offset-group is-selected' : 'ytmls-track-offset-group';/);
@@ -281,7 +281,7 @@ test('timing pane: one correction open at a time (the one in effect, or a new on
 
 test('timing pane: each correction shows the lyric at its start', () => {
   const c = vm.createContext({STATE: {lines: [{time: 5, text: 'first'}, {time: 20, text: 'second'}]}});
-  vm.runInContext(fs.readFileSync(new URL('../src/content/timing-offset.js', import.meta.url), 'utf8'), c);
+  vm.runInContext(featureSource('timing'), c);
   // Before the lyrics or in a gap: the next line.
   assert.equal(c.trackTimingLyricAt(0, 100), 'first');
   c.ytmlsLyricAt = () => 'second';
@@ -290,7 +290,7 @@ test('timing pane: each correction shows the lyric at its start', () => {
 
 test('review fixes: one fade-in ramp, fades finish when the tab hides, a wave carries on mid-flight, the edited correction stays open', () => {
   const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-  const bridge = read('extension/player-bridge.js'), tracking = read('src/content/tracking.js'), timing = read('src/content/timing-offset.js');
+  const bridge = read('extension/player-bridge.js'), tracking = read('src/content/tracking.js'), timing = featureSource('timing');
   assert.match(bridge, /if \(fade\?\.kind !== 'in' \|\| fade\.media !== media \|\| fade\.rising\) return;\s*fade\.rising = true;/);
   assert.match(bridge, /if \(onPlaying && media\) media\.removeEventListener\('playing', onPlaying\);/);
   assert.match(bridge, /document\.addEventListener\('visibilitychange', \(\) => \{\s*if \(!document\.hidden \|\| !fade\) return;/);

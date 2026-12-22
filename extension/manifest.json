@@ -75,11 +75,7 @@
       ],
       "css": [
         "music-glass.css",
-        "player-bar-rounded.css",
-        "player-header-hover.css",
-        "header-divider.css",
-        "player-depth-clean.css",
-        "player-depth-surface-guard.css",
+        "playing-screen.css",
         "apple-shell.css",
         "liquid-glass.css"
       ],

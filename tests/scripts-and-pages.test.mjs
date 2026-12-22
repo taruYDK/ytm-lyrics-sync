@@ -60,7 +60,7 @@ test('Apple-style controls: switch without a rim, chevron disclosure, timing ste
   const mac = read('extension/popup.css');
   assert.match(mac, /\.help-details > summary::-webkit-details-marker \{ display: none; \}/);
   assert.match(mac, /\.help-details > summary::after \{/);
-  const timing = read('src/content/timing-offset.js');
+  const timing = featureSource('timing');
   assert.match(timing, /<span class="ytmls-stepper" role="group"/);
   for (const delta of ['-500', '-100', '100', '500']) assert.ok(timing.includes(`data-delta="${delta}"`), delta);
   assert.match(timing, /class="ytmls-track-offset-reset-point" data-reset-point="1"/);
@@ -116,8 +116,8 @@ test('No-lyrics view: buttons stay visible, quiet wording; update notice and set
   assert.match(ew, /const textParts = el => \[\.\.\.el\.children\]\.filter\(child => child\.id !== 'ytmls-empty-actions'\);/);
   assert.doesNotMatch(ew, /source\.style\.opacity = '0'/);
   assert.match(ew, /copy\.style\.removeProperty\('opacity'\)/);
-  const t = read('src/content/timing-offset.js');
-  assert.match(t, /main\.textContent = "歌詞を探しています…";/);
+  const t = featureSource('timing');
+  assert.match(t, /listNote\("searching", "歌詞を探しています…", ""\)/);
   assert.match(t, /main\.textContent = "この曲の歌詞はありません";/);
   assert.match(t, /function refreshSearchingSubtext\(\) \{\}/);
   assert.doesNotMatch(read('extension/lyrics-position.css'), /\.ytmls-empty-main \{font-size:inherit;\}/);
@@ -152,7 +152,7 @@ test('Panes from the "…" menu: titled as the menu items, a form group for 歌�
   const readings = read('src/content/readings.js');
   assert.match(readings, /heading\.textContent = 'ふりがなを編集';/);
   assert.match(readings, /reset\.textContent = '自動の読みに戻す';/);
-  assert.match(read('src/content/timing-offset.js'), /<div class="ytmls-track-offset-heading">タイミング調整<\/div>/);
+  assert.match(featureSource('timing'), /<div class="ytmls-track-offset-heading">タイミング調整<\/div>/);
   const css = read('extension/liquid-glass.css');
   assert.match(css, /html\.ytmls-lyrics-menu-open #ytmls-reading-status \{ display: none !important; \}/);
   assert.match(css, /#ytmls-tools-pane \.ytmls-form-row \{ position: relative; display: flex;/);
@@ -163,7 +163,7 @@ test('歌詞候補 pane: titled as its button, only the best candidate says お�
   assert.match(panel, /heading\.textContent = "歌詞候補";/);
   assert.match(panel, /if \(candidate\.id === bestId\) \{/);
   assert.doesNotMatch(panel, /おすすめ \$\{score\}/);
-  assert.match(read('src/content/timing-offset.js'), /途中からずれ方が変わるときは、その場所で押して区切ります。/);
+  assert.match(featureSource('timing'), /途中からずれ方が変わるときは、その場所で押して区切ります。/);
 });
 
 // Outside review (2026-12-15): the word glow left on a line after moving on, and sung words left on

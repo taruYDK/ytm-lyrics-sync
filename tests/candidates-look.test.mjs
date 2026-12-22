@@ -55,16 +55,16 @@ test('fullscreen: 閉じる and A−/A+ show only with the pointer near them (or
 });
 
 test('searching shows Apple\'s activity indicator (eight spokes stepping round), also small beside the status', () => {
-  const js = src('src/content/timing-offset.js'), ui = src('src/content/helpful-ui.js'), css = src('extension/style.css');
+  const js = featureSource('timing'), ui = src('src/content/helpful-ui.js'), css = src('extension/style.css');
   assert.match(js, /for \(let i = 0; i < 8; i\+\+\) spinner\.appendChild\(document\.createElement\("i"\)\);/);
-  assert.match(js, /const spinner = createActivitySpinner\(\);/);
+  assert.match(js, /searching\.append\(createActivitySpinner\(\), text\);/);
   assert.match(ui, /const busy = createActivitySpinner\(true\);/);
   assert.match(css, /animation: ytmls-spin \.8s steps\(8, end\) infinite;/);
   assert.doesNotMatch(css, /border-top-color: rgba\(var\(--ytmls-ink\), 0\.98\);/);
 });
 
 test('word-synced lines keep Japanese line-breaking: a word starting with ー、。っ」 stays with the one before', () => {
-  const js = src('src/content/timing-offset.js'), css = src('extension/style.css');
+  const js = featureSource('timing'), css = src('extension/style.css');
   assert.match(js, /const LYRIC_NO_LINE_START = \/\^\[ー/);
   assert.match(js, /group\.className = "ytmls-word-keep";/);
   assert.match(css, /\.ytmls-word-keep \{ white-space: nowrap; \}/);

@@ -11,7 +11,7 @@ test('CSS: variable substitution must not corrupt property names',()=>{
 function timing(){
  let id='song',writes=0;const c=vm.createContext({STATE:{trackTimingOffsets:{},hasSync:false},getAuthoritativeVideoId:()=>id,
  getVideoElement:()=>null,trackTimingButtonEl:null,trackTimingPopoverEl:null,requestAnimationFrame(){}});
- vm.runInContext(read('src/content/timing-offset.js'),c);
+ vm.runInContext(featureSource('timing'),c);
  c.updateTrackTimingControl=()=>{};c.updateOffsetPreview=()=>{};c.saveTrackTimingOffsets=()=>writes++;
  return {c,writes:()=>writes,setId:value=>id=value};
 }
@@ -41,7 +41,7 @@ test('lyrics: Enter seeks, Space toggles playback without repeats or modifiers',
  c.window={addEventListener(){}};
  vm.runInContext(read('src/content/player-bridge.js'),c);
  c.requestPlayerToggle=id=>{assert.equal(id,'song');toggles++;};
- vm.runInContext(read('src/content/timing-offset.js'),c);c.renderLines();
+ vm.runInContext(featureSource('timing'),c);c.renderLines();
  const line=nodes[0];assert.equal(line.tabIndex,0);assert.equal(line.role,'button');
  for(const key of ['Enter',' '])line.handlers.keydown({key,preventDefault(){},stopPropagation(){}});
  line.handlers.keydown({key:' ',repeat:true,preventDefault(){},stopPropagation(){}});
@@ -58,7 +58,7 @@ test('timing popover anchors to the visible menu summary when the compact button
  const popover={hidden:true,offsetHeight:200,offsetWidth:320,dataset:{},style:{removeProperty(k){delete this[k];}},querySelector:()=>null};
  const c=vm.createContext({document:{querySelector:()=>summary},window:{innerWidth:900,innerHeight:620},
   trackTimingPopoverEl:popover,trackTimingButtonEl:compactButton,trackTimingPreview:null,requestAnimationFrame:fn=>fn()});
- vm.runInContext(read('src/content/timing-offset.js'),c);
+ vm.runInContext(featureSource('timing'),c);
  c.ensureTrackTimingPopover=()=>{};c.updateTrackTimingControl=()=>{};c.getTrackOffsetVideoId=()=> 'song';
  c.toggleTrackTimingPopover(summary);
  assert.equal(popover.hidden,false);assert.equal(popover.style.left,'568px');assert.equal(popover.style.top,'108px');assert.equal(popover.style.visibility,undefined,'shown once placed');
@@ -78,7 +78,7 @@ test('an empty lyrics result still cancels the previous song reading refresh',()
  const listEl={innerHTML:'',classList:{remove(){},add(){}},appendChild:c=>children.push(c),querySelector:()=>null,getBoundingClientRect:()=>({width:0,height:0}),style:{removeProperty(){}}};
  const c=vm.createContext({STATE:{lines:[],isSearching:false,hasSync:false,statusText:'見つかりませんでした'},listEl,document:{createElement:el,documentElement:{classList:{contains:()=>false}}},matchMedia:()=>({matches:false}),
   resetLyricsScrollPosition(){},refreshLyricsReadings:()=>{refreshes++;}});
- vm.runInContext(read('src/content/timing-offset.js'),c);
+ vm.runInContext(featureSource('timing'),c);
  c.renderLines();
  assert.equal(children.length,1);assert.equal(refreshes,1);
 });
