@@ -165,6 +165,7 @@ function scrollCurrentLineIntoView(lineEl, behavior = 'smooth') {
   // way of moving cancels it first.
   if (lyricScrollFrame) cancelAnimationFrame(lyricScrollFrame);
   lyricScrollFrame = 0;
+  lyricsAtTop = null; // it moves from here (lyrics-lines.js)
   const scroller = listEl;
   const height = scroller.clientHeight;
   if (!height) {

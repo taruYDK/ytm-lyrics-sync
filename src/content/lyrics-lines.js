@@ -1,7 +1,11 @@
 // ---------- 歌詞の行を描く ----------
+// A change of songs asks for this several times in one go (the change is noticed, the old lines go, the
+// new ones come, the guard ends). Each scroll makes the browser work out the whole page's styles and layout
+// at once, so only the first one does it: the list stays at the top until something scrolls it.
+let lyricsAtTop = null;
 function resetLyricsScrollPosition() {
   cancelLyricsFollowScroll();
-  if (!listEl) return;
+  if (!listEl || lyricsAtTop === listEl) return;
 
   // 旧曲で開始済みの smooth scroll を確実に打ち切る。
   // CSS の scroll-behavior:smooth が有効なまま scrollTop=0 だけを行うと、
@@ -15,6 +19,11 @@ function resetLyricsScrollPosition() {
   }
   listEl.scrollTop = 0;
   if (lyricsRendererEl) lyricsRendererEl.scrollTop = 0;
+  // Until this piece of work is over (a scroll by hand can only come after it).
+  lyricsAtTop = listEl;
+  Promise.resolve().then(() => {
+    lyricsAtTop = null;
+  });
 
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
@@ -90,6 +99,7 @@ function crossfadeToNewSong(motionTrack) {
     return;
   }
   const rect = listEl.getBoundingClientRect();
+  const scrolled = listEl.scrollTop;
   if (rect.width && rect.height) {
     const ghost = listEl.cloneNode(true);
     ghost.removeAttribute('id');
@@ -107,12 +117,16 @@ function crossfadeToNewSong(motionTrack) {
       boxSizing: 'border-box'
     });
     document.body.appendChild(ghost);
-    ghost.scrollTop = listEl.scrollTop;
+    // At the top already, like a new element: setting it would lay out the page once more.
+    if (scrolled) ghost.scrollTop = scrolled;
     ghost.addEventListener('animationend', () => ghost.remove(), {once: true});
     setTimeout(() => ghost.remove(), 400);
   }
-  listEl.classList.remove('ytmls-crossfade-new');
-  void listEl.offsetWidth;
+  // Still fading in from the song before: start over (reading the width makes the browser notice).
+  if (listEl.classList.contains('ytmls-crossfade-new')) {
+    listEl.classList.remove('ytmls-crossfade-new');
+    void listEl.offsetWidth;
+  }
   listEl.classList.add('ytmls-crossfade-new');
   const fadingList = listEl;
   const clearFade = event => {

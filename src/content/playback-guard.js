@@ -342,18 +342,17 @@ function detectImmediateTrackTransition() {
   }
 
   // 安定済み実再生IDが変わった時だけ本当の曲変更として確定する。
-  const oldNative = extractNativeLyrics();
-  STATE.previousNativeSignature = oldNative && oldNative.length ? oldNative.join('\n').trim() : '';
+  STATE.previousNativeSignature = tickPart('song change: old lyrics text', nativeLyricsSignature);
 
-  markPlaybackTransition(activeVideoId);
+  tickPart('song change: list to the top', () => markPlaybackTransition(activeVideoId));
   STATE.lastKnownVideoId = activeVideoId;
   if (urlVideoId) STATE.observedVideoId = urlVideoId;
-  updateTrackTimingControl();
+  tickPart('song change: timing control', updateTrackTimingControl);
   STATE.videoIdChangedAt = performance.now();
   STATE.searchGeneration += 1;
   STATE.lastTrackKey = null;
   STATE.trackCandidateKey = '';
   STATE.trackCandidateSince = 0;
-  clearLyricsForNewTrack('歌詞を探し中…');
+  tickPart('song change: old lyrics away', () => clearLyricsForNewTrack('歌詞を探し中…'));
   openLyricsTabForTrack(activeVideoId);
 }

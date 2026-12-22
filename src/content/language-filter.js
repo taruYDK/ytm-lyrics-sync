@@ -33,6 +33,21 @@ function extractNativeLyrics() {
   return best ? best.lines : null;
 }
 
+// The text now in YouTube Music's own lyrics tab, only to tell the last song's from the new one's. Its
+// textContent, not innerText as above: innerText makes the browser lay out the whole page, and this is
+// read at the very moment YouTube Music has just redrawn it for the next song.
+function nativeLyricsSignature() {
+  const renderer = findLyricsRenderer();
+  if (!renderer) return '';
+  let longest = '';
+  for (const el of renderer.querySelectorAll('yt-formatted-string, #description')) {
+    if (panelEl && panelEl.contains(el)) continue;
+    const text = String(el.textContent || '').replace(/\s+/g, '');
+    if (text.length > longest.length) longest = text;
+  }
+  return longest;
+}
+
 async function waitForNativeLyrics(trackKey, searchGeneration, ignoreSignature = '') {
   // YouTube Music標準歌詞は曲切り替え直後に前曲DOMが少し残るため、少し待ってから読む。
   await sleep(650);
@@ -41,8 +56,7 @@ async function waitForNativeLyrics(trackKey, searchGeneration, ignoreSignature =
     ensureLyricsMount();
     const nativeLines = extractNativeLyrics();
     if (nativeLines && nativeLines.length) {
-      const signature = nativeLines.join('\n').trim();
-      if (!ignoreSignature || signature !== ignoreSignature) return nativeLines;
+      if (!ignoreSignature || nativeLyricsSignature() !== ignoreSignature) return nativeLines;
     }
     await sleep(250);
   }

@@ -736,3 +736,73 @@ test("line press sheen: its own small element, not the line's ::after (the time 
   assert.match(css, /\.ytmls-seek-flash > \.ytmls-seek-sheen \{/);
   assert.doesNotMatch(css, /\.ytmls-seek-flash::after/);
 });
+
+test('song change: going to the top is done once per piece of work, and again after the lyrics have moved', async () => {
+  let scrolls = 0;
+  const listEl = {
+    style: {removeProperty() {}},
+    scrollTo: () => scrolls++,
+    set scrollTop(value) {
+      this.top = value;
+    }
+  };
+  const c = vm.createContext({
+    listEl,
+    lyricsRendererEl: null,
+    autoScrollUntil: 0,
+    performance: {now: () => 0},
+    requestAnimationFrame() {},
+    cancelLyricsFollowScroll() {}
+  });
+  vm.runInContext(read('src/content/lyrics-lines.js'), c);
+  c.resetLyricsScrollPosition();
+  c.resetLyricsScrollPosition();
+  c.resetLyricsScrollPosition();
+  assert.equal(scrolls, 1, 'each one lays out the whole page');
+  vm.runInContext('lyricsAtTop = null', c); // scrollCurrentLineIntoView does this when it moves the list
+  c.resetLyricsScrollPosition();
+  assert.equal(scrolls, 2);
+  await Promise.resolve();
+  c.resetLyricsScrollPosition();
+  assert.equal(scrolls, 3, 'later on it is done again');
+  const tracking = read('src/content/tracking.js');
+  const into = tracking.slice(tracking.indexOf('function scrollCurrentLineIntoView'));
+  assert.ok(into.indexOf('lyricsAtTop = null') > 0 && into.indexOf('lyricsAtTop = null') < into.indexOf('scrollTo('));
+});
+
+test('song change: the old native lyrics are remembered without laying out the page (no innerText)', () => {
+  const text = value => ({
+    textContent: value,
+    get innerText() {
+      throw new Error('laid out the page');
+    }
+  });
+  let parts = [text('歌詞'), text('一行目\n二行目  三行目')];
+  const c = vm.createContext({panelEl: null, findLyricsRenderer: () => ({querySelectorAll: () => parts})});
+  vm.runInContext(read('src/content/language-filter.js'), c);
+  c.findLyricsRenderer = () => ({querySelectorAll: () => parts});
+  assert.equal(c.nativeLyricsSignature(), '一行目二行目三行目');
+  parts = [];
+  assert.equal(c.nativeLyricsSignature(), '');
+  assert.match(
+    read('src/content/playback-guard.js'),
+    /tickPart\('song change: old lyrics text', nativeLyricsSignature\)/
+  );
+});
+
+test("diagnostics: this extension's own song-change work is not blamed on YouTube Music", () => {
+  const c = vm.createContext({performance: {now: () => 30000}, setInterval() {}, document: {}});
+  vm.runInContext(read('src/content/perf-probe.js'), c);
+  const page = {
+    startTime: 29000,
+    duration: 100,
+    scripts: [{sourceURL: 'https://music.youtube.com/a.js', duration: 40}]
+  };
+  vm.runInContext('globalThis.ytmlsPerfOn = true;', c);
+  c.add = page;
+  vm.runInContext('for (let i = 0; i < 11; i++) perfProbeFrames.push(add);', c); // 440ms of the page's scripts
+  assert.match(c.perfProbeHint(), /YouTube Music 自身の処理が重い/);
+  c.ytmlsPerfAdd('content tick (300ms)', 708);
+  c.ytmlsPerfAdd('tick:detectImmediateTrackTransition', 700);
+  assert.match(c.perfProbeHint(), /曲が替わるときの拡張機能の処理が重い/);
+});

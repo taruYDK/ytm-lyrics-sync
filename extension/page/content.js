@@ -712,13 +712,27 @@ function perfProbeHint() {
     }
   }
   const slot = Math.floor(performance.now() / 1000);
-  const own = [...perfProbeOwn]
+  const rows = [...perfProbeOwn]
     .map(([name, entry]) => {
       let sum = 0;
       for (const [key, ms] of entry.slots) if (key >= slot - 20) sum += ms;
       return [name, sum];
     })
-    .sort((a, b) => b[1] - a[1])[0];
+    .sort((a, b) => b[1] - a[1]);
+  const own = rows[0];
+  // Chrome does not name an extension's own scripts in its slow frames, so they looked like no work at
+  // all and YouTube Music got the blame: count what this extension measured itself. (tick:… are parts of
+  // the content tick, already in it.)
+  ext = Math.max(
+    ext,
+    rows.filter(([name]) => !name.startsWith('tick:')).reduce((sum, row) => sum + row[1], 0)
+  );
+  const songChange = rows
+    .filter(([name]) => name === 'tick:detectImmediateTrackTransition' || name === 'tick:checkTrackChange')
+    .reduce((sum, row) => sum + row[1], 0);
+  if (songChange > page && songChange > layout) {
+    return '曲が替わるときの拡張機能の処理が重い → この診断情報を開発者へ送ってください';
+  }
   if (page > ext * 3 && page > layout) return 'YouTube Music 自身の処理が重い（拡張機能の設定では軽くなりにくい）';
   if (layout > total * 0.4 && layout > page) {
     return '画面の描き直しが多い → 設定の「画面のアニメーション」をオフ、または「ぼかしたジャケットを背景に敷く」を「止まった」に';
@@ -5080,9 +5094,13 @@ function ensureTrackTimingPopover() {
 
 // Feature: lyrics-lines.js
 // ---------- 歌詞の行を描く ----------
+// A change of songs asks for this several times in one go (the change is noticed, the old lines go, the
+// new ones come, the guard ends). Each scroll makes the browser work out the whole page's styles and layout
+// at once, so only the first one does it: the list stays at the top until something scrolls it.
+let lyricsAtTop = null;
 function resetLyricsScrollPosition() {
   cancelLyricsFollowScroll();
-  if (!listEl) return;
+  if (!listEl || lyricsAtTop === listEl) return;
 
   // 旧曲で開始済みの smooth scroll を確実に打ち切る。
   // CSS の scroll-behavior:smooth が有効なまま scrollTop=0 だけを行うと、
@@ -5096,6 +5114,11 @@ function resetLyricsScrollPosition() {
   }
   listEl.scrollTop = 0;
   if (lyricsRendererEl) lyricsRendererEl.scrollTop = 0;
+  // Until this piece of work is over (a scroll by hand can only come after it).
+  lyricsAtTop = listEl;
+  Promise.resolve().then(() => {
+    lyricsAtTop = null;
+  });
 
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
@@ -5171,6 +5194,7 @@ function crossfadeToNewSong(motionTrack) {
     return;
   }
   const rect = listEl.getBoundingClientRect();
+  const scrolled = listEl.scrollTop;
   if (rect.width && rect.height) {
     const ghost = listEl.cloneNode(true);
     ghost.removeAttribute('id');
@@ -5188,12 +5212,16 @@ function crossfadeToNewSong(motionTrack) {
       boxSizing: 'border-box'
     });
     document.body.appendChild(ghost);
-    ghost.scrollTop = listEl.scrollTop;
+    // At the top already, like a new element: setting it would lay out the page once more.
+    if (scrolled) ghost.scrollTop = scrolled;
     ghost.addEventListener('animationend', () => ghost.remove(), {once: true});
     setTimeout(() => ghost.remove(), 400);
   }
-  listEl.classList.remove('ytmls-crossfade-new');
-  void listEl.offsetWidth;
+  // Still fading in from the song before: start over (reading the width makes the browser notice).
+  if (listEl.classList.contains('ytmls-crossfade-new')) {
+    listEl.classList.remove('ytmls-crossfade-new');
+    void listEl.offsetWidth;
+  }
   listEl.classList.add('ytmls-crossfade-new');
   const fadingList = listEl;
   const clearFade = event => {
@@ -6979,6 +7007,21 @@ function extractNativeLyrics() {
   return best ? best.lines : null;
 }
 
+// The text now in YouTube Music's own lyrics tab, only to tell the last song's from the new one's. Its
+// textContent, not innerText as above: innerText makes the browser lay out the whole page, and this is
+// read at the very moment YouTube Music has just redrawn it for the next song.
+function nativeLyricsSignature() {
+  const renderer = findLyricsRenderer();
+  if (!renderer) return '';
+  let longest = '';
+  for (const el of renderer.querySelectorAll('yt-formatted-string, #description')) {
+    if (panelEl && panelEl.contains(el)) continue;
+    const text = String(el.textContent || '').replace(/\s+/g, '');
+    if (text.length > longest.length) longest = text;
+  }
+  return longest;
+}
+
 async function waitForNativeLyrics(trackKey, searchGeneration, ignoreSignature = '') {
   // YouTube Music標準歌詞は曲切り替え直後に前曲DOMが少し残るため、少し待ってから読む。
   await sleep(650);
@@ -6987,8 +7030,7 @@ async function waitForNativeLyrics(trackKey, searchGeneration, ignoreSignature =
     ensureLyricsMount();
     const nativeLines = extractNativeLyrics();
     if (nativeLines && nativeLines.length) {
-      const signature = nativeLines.join('\n').trim();
-      if (!ignoreSignature || signature !== ignoreSignature) return nativeLines;
+      if (!ignoreSignature || nativeLyricsSignature() !== ignoreSignature) return nativeLines;
     }
     await sleep(250);
   }
@@ -8262,19 +8304,18 @@ function detectImmediateTrackTransition() {
   }
 
   // 安定済み実再生IDが変わった時だけ本当の曲変更として確定する。
-  const oldNative = extractNativeLyrics();
-  STATE.previousNativeSignature = oldNative && oldNative.length ? oldNative.join('\n').trim() : '';
+  STATE.previousNativeSignature = tickPart('song change: old lyrics text', nativeLyricsSignature);
 
-  markPlaybackTransition(activeVideoId);
+  tickPart('song change: list to the top', () => markPlaybackTransition(activeVideoId));
   STATE.lastKnownVideoId = activeVideoId;
   if (urlVideoId) STATE.observedVideoId = urlVideoId;
-  updateTrackTimingControl();
+  tickPart('song change: timing control', updateTrackTimingControl);
   STATE.videoIdChangedAt = performance.now();
   STATE.searchGeneration += 1;
   STATE.lastTrackKey = null;
   STATE.trackCandidateKey = '';
   STATE.trackCandidateSince = 0;
-  clearLyricsForNewTrack('歌詞を探し中…');
+  tickPart('song change: old lyrics away', () => clearLyricsForNewTrack('歌詞を探し中…'));
   openLyricsTabForTrack(activeVideoId);
 }
 
@@ -9806,6 +9847,7 @@ function scrollCurrentLineIntoView(lineEl, behavior = 'smooth') {
   // way of moving cancels it first.
   if (lyricScrollFrame) cancelAnimationFrame(lyricScrollFrame);
   lyricScrollFrame = 0;
+  lyricsAtTop = null; // it moves from here (lyrics-lines.js)
   const scroller = listEl;
   const height = scroller.clientHeight;
   if (!height) {

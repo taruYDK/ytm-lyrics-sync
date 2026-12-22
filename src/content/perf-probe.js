@@ -141,13 +141,27 @@ function perfProbeHint() {
     }
   }
   const slot = Math.floor(performance.now() / 1000);
-  const own = [...perfProbeOwn]
+  const rows = [...perfProbeOwn]
     .map(([name, entry]) => {
       let sum = 0;
       for (const [key, ms] of entry.slots) if (key >= slot - 20) sum += ms;
       return [name, sum];
     })
-    .sort((a, b) => b[1] - a[1])[0];
+    .sort((a, b) => b[1] - a[1]);
+  const own = rows[0];
+  // Chrome does not name an extension's own scripts in its slow frames, so they looked like no work at
+  // all and YouTube Music got the blame: count what this extension measured itself. (tick:… are parts of
+  // the content tick, already in it.)
+  ext = Math.max(
+    ext,
+    rows.filter(([name]) => !name.startsWith('tick:')).reduce((sum, row) => sum + row[1], 0)
+  );
+  const songChange = rows
+    .filter(([name]) => name === 'tick:detectImmediateTrackTransition' || name === 'tick:checkTrackChange')
+    .reduce((sum, row) => sum + row[1], 0);
+  if (songChange > page && songChange > layout) {
+    return '曲が替わるときの拡張機能の処理が重い → この診断情報を開発者へ送ってください';
+  }
   if (page > ext * 3 && page > layout) return 'YouTube Music 自身の処理が重い（拡張機能の設定では軽くなりにくい）';
   if (layout > total * 0.4 && layout > page) {
     return '画面の描き直しが多い → 設定の「画面のアニメーション」をオフ、または「ぼかしたジャケットを背景に敷く」を「止まった」に';
