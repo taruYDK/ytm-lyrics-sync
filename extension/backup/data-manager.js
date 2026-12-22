@@ -1,6 +1,9 @@
 let managerBusy = false;
 let savedTracks = [];
-let displayedLimit = 50;
+// The list starts short; each press of the button under it brings 50 more.
+const FIRST_TRACKS = 10;
+const MORE_TRACKS = 50;
+let displayedLimit = FIRST_TRACKS;
 const selectedTracks = new Set();
 const TYPE_LABELS = [
   '補正',
@@ -74,13 +77,24 @@ function updateSelectionCount() {
   document.getElementById('selectionCount').textContent = text;
   document.getElementById('listSelectionCount').textContent = selectedTracks.size ? `${text}中` : '';
   document.getElementById('deleteTracks').disabled = managerBusy || selectedTracks.size === 0;
+  // The bar comes with the first song chosen, and stays for the list's messages (without its button).
+  const chosen = selectedTracks.size > 0;
+  document.getElementById('deleteBar').hidden = !chosen && !listStatusEl.textContent;
+  document.getElementById('deleteText').hidden = !chosen;
+  document.getElementById('deleteTracks').hidden = !chosen;
   const all = document.getElementById('selectAllTracks');
-  const selectedVisible = visibleTrackIds.filter(id => selectedTracks.has(id)).length;
-  all.checked = visibleTrackIds.length > 0 && selectedVisible === visibleTrackIds.length;
-  all.indeterminate = selectedVisible > 0 && selectedVisible < visibleTrackIds.length;
-  all.disabled = managerBusy || visibleTrackIds.length === 0;
+  const selected = matchingTrackIds.filter(id => selectedTracks.has(id)).length;
+  all.checked = matchingTrackIds.length > 0 && selected === matchingTrackIds.length;
+  all.indeterminate = selected > 0 && selected < matchingTrackIds.length;
+  all.disabled = managerBusy || matchingTrackIds.length === 0;
 }
-let visibleTrackIds = [];
+// Every song of the view and search, also those still behind さらに表示: すべて選択 means all of them.
+let matchingTrackIds = [];
+// The list's messages, in the bar at the bottom.
+function showListStatus(message, type = '') {
+  showStatus(message, type, listStatusEl);
+  updateSelectionCount();
+}
 function shortDate(time) {
   const date = new Date(time);
   return date.getFullYear() === new Date().getFullYear()
@@ -164,7 +178,7 @@ function renderSavedTracks() {
   );
   if (mode !== 'name') visible.sort((a, b) => b.updatedAt - a.updatedAt);
   const shown = visible.slice(0, displayedLimit);
-  visibleTrackIds = shown.map(track => track.id);
+  matchingTrackIds = visible.map(track => track.id);
   const rows = shown.map(savedTrackRow);
   if (!visible.length) {
     const textContent = query
@@ -177,14 +191,16 @@ function renderSavedTracks() {
   document.getElementById('savedTracks').replaceChildren(...rows);
   document.getElementById('visibleTrackCount').textContent =
     visible.length > shown.length ? `${shown.length} / ${visible.length}曲を表示` : `${visible.length}曲`;
-  // The last row of the list, saying how many more it brings (up to 50).
+  // The last row of the list, saying how many more it brings and how many are left.
   const more = document.getElementById('loadMoreTracks');
-  more.hidden = visible.length <= displayedLimit;
-  if (!more.hidden) more.textContent = `さらに${Math.min(50, visible.length - displayedLimit)}曲を表示`;
+  const left = visible.length - shown.length;
+  more.hidden = left === 0;
+  more.textContent = left > MORE_TRACKS ? `さらに${MORE_TRACKS}曲を表示（残り${left}曲）` : `残りの${left}曲を表示`;
   updateSelectionCount();
 }
 document.getElementById('selectAllTracks').addEventListener('change', event => {
-  for (const id of visibleTrackIds) {
+  showStatus('', '', listStatusEl);
+  for (const id of matchingTrackIds) {
     if (event.target.checked) selectedTracks.add(id);
     else selectedTracks.delete(id);
   }
@@ -192,12 +208,14 @@ document.getElementById('selectAllTracks').addEventListener('change', event => {
 });
 document.getElementById('trackFilter').addEventListener('input', () => {
   selectedTracks.clear();
-  displayedLimit = 50;
+  showStatus('', '', listStatusEl);
+  displayedLimit = FIRST_TRACKS;
   renderSavedTracks();
 });
 document.getElementById('trackView').addEventListener('change', () => {
   selectedTracks.clear();
-  displayedLimit = 50;
+  showStatus('', '', listStatusEl);
+  displayedLimit = FIRST_TRACKS;
   renderSavedTracks();
 });
 // 最近 / お気に入り / 曲名順: a segmented control in front of the (hidden) select.
@@ -223,7 +241,7 @@ for (const button of document.querySelectorAll('.segmented [data-view]')) {
   });
 }
 document.getElementById('loadMoreTracks').addEventListener('click', () => {
-  displayedLimit += 50;
+  displayedLimit += MORE_TRACKS;
   renderSavedTracks();
 });
 document.getElementById('refreshTracks').addEventListener('click', async () => {
@@ -231,7 +249,7 @@ document.getElementById('refreshTracks').addEventListener('click', async () => {
   try {
     await refreshSavedTracks();
   } catch (error) {
-    showStatus(error.message, 'error', listStatusEl);
+    showListStatus(error.message, 'error');
   } finally {
     setBusy(false);
   }
@@ -256,19 +274,14 @@ document.getElementById('deleteTracks').addEventListener('click', async () => {
     await mutateData({action: 'deleteTracks', videoIds: ids});
     selectedTracks.clear();
     await refreshSavedTracks();
-    showStatus(
+    showListStatus(
       `${ids.length}曲の保存データを削除しました。YouTube Musicを再読み込みしてください。バックアップがあれば復元できます。`,
-      'success',
-      listStatusEl
+      'success'
     );
   } catch (error) {
-    showStatus(
-      `削除処理を確認できませんでした: ${error.message} 一覧を更新して確認してください。`,
-      'error',
-      listStatusEl
-    );
+    showListStatus(`削除処理を確認できませんでした: ${error.message} 一覧を更新して確認してください。`, 'error');
   } finally {
     setBusy(false);
   }
 });
-refreshSavedTracks().catch(error => showStatus(`一覧を取得できませんでした: ${error.message}`, 'error', listStatusEl));
+refreshSavedTracks().catch(error => showListStatus(`一覧を取得できませんでした: ${error.message}`, 'error'));

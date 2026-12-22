@@ -327,7 +327,7 @@ test('backup page: さらに表示 is the last row of the song list and looks pr
   );
   assert.match(
     read('extension/backup/data-manager.js'),
-    /more\.textContent = `さらに\$\{Math\.min\(50, visible\.length - displayedLimit\)\}曲を表示`;/
+    /left > MORE_TRACKS \? `さらに\$\{MORE_TRACKS\}曲を表示（残り\$\{left\}曲）` : `残りの\$\{left\}曲を表示`;/
   );
   const css = read('extension/backup/backup-page.css');
   assert.match(css, /\.more \{[^}]*cursor: pointer;/);

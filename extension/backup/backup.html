@@ -89,10 +89,12 @@
         </div>
       </section>
 
-      <div class="delete-bar">
+      <div class="delete-bar" id="deleteBar" hidden>
         <div id="listStatus" class="status" role="status" aria-live="polite"></div>
-        <p><strong id="selectionCount">0曲選択</strong><span>選んだ曲について保存したものをすべて削除します。元に戻すにはバックアップが必要です。</span></p>
-        <button type="button" id="deleteTracks" class="button destructive" disabled>削除…</button>
+        <p id="deleteText" hidden>
+          <strong id="selectionCount">0曲選択</strong><span>選んだ曲について保存したものをすべて削除します。元に戻すにはバックアップが必要です。</span>
+        </p>
+        <button type="button" id="deleteTracks" class="button destructive" disabled hidden>削除…</button>
       </div>
 
       <p class="foot">削除や復元のあとは、開いている YouTube Music のタブを再読み込みしてください。</p>

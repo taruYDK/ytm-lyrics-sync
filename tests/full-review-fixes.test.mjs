@@ -897,5 +897,46 @@ test('backup page: messages keep their look, hidden parts stay hidden, the list 
   assert.equal(list.className, 'status');
   // .row and .more set a display, which showed さらに表示 with nothing more to show.
   assert.match(read('extension/backup/backup-page.css'), /\[hidden\] \{\s*display: none !important;/);
-  assert.match(read('extension/backup/backup.html'), /class="delete-bar">\s*<div id="listStatus"/);
+  assert.match(
+    read('extension/backup/backup.html'),
+    /class="delete-bar" id="deleteBar" hidden>\s*<div id="listStatus"/
+  );
+});
+
+test('backup page: the list starts with 10 songs, すべて選択 takes the ones not shown too, the bar only comes when needed', () => {
+  const src = read('extension/backup/data-manager.js');
+  assert.match(src, /const FIRST_TRACKS = 10;/);
+  // Chosen from the whole result, not from the rows on screen: "all" of 120 songs is 120.
+  assert.match(
+    src,
+    /const shown = visible\.slice\(0, displayedLimit\);\s*matchingTrackIds = visible\.map\(track => track\.id\);/
+  );
+  assert.match(src, /for \(const id of matchingTrackIds\) \{/);
+  const start = src.indexOf('function updateSelectionCount');
+  const els = {};
+  const listStatusEl = {textContent: ''};
+  const c = vm.createContext({
+    listStatusEl,
+    managerBusy: false,
+    selectedTracks: new Set(),
+    matchingTrackIds: ['a', 'b', 'c'],
+    document: {getElementById: id => (els[id] ||= {})}
+  });
+  vm.runInContext(src.slice(start, src.indexOf('\n}\n', start) + 3), c);
+  c.updateSelectionCount();
+  assert.equal(els.deleteBar.hidden, true, 'nothing chosen: no bar');
+  c.selectedTracks.add('a');
+  c.updateSelectionCount();
+  assert.deepEqual(
+    [els.deleteBar.hidden, els.deleteTracks.hidden, els.selectAllTracks.indeterminate],
+    [false, false, true]
+  );
+  c.selectedTracks.clear();
+  listStatusEl.textContent = '削除しました';
+  c.updateSelectionCount();
+  assert.deepEqual(
+    [els.deleteBar.hidden, els.deleteTracks.hidden],
+    [false, true],
+    'a message: the bar without its button'
+  );
 });
