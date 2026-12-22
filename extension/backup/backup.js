@@ -163,31 +163,13 @@ exportButton.addEventListener('click', async () => {
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    // Download initiation is not proof that the user retained the file. Asked in the page, not with a
-    // dialog: a dialog right after the download blocked the browser's own "save as" window, so it asked
-    // whether the file was saved before it could be.
+    // Counted as backed up from here, without asking whether the file was kept (it was a button, one more
+    // press each time). A page cannot see a download being cancelled; the reminder then only comes later.
+    await storageSet(chrome.storage.local, {ytmlsBackupExportStartedAt: exportStartedAt}).catch(() => {});
     showStatus(
-      'バックアップのダウンロードを開始しました。保存できたら「保存できました」を押してください（お知らせの件数が0に戻ります）。',
+      `「${link.download}」を書き出しました。ブラウザーのダウンロード先（ふつうは「ダウンロード」フォルダー）に入ります。`,
       'success'
     );
-    const saved = document.createElement('button');
-    saved.type = 'button';
-    saved.className = 'button';
-    saved.textContent = '保存できました';
-    saved.addEventListener('click', async () => {
-      saved.disabled = true;
-      try {
-        await storageSet(chrome.storage.local, {ytmlsBackupExportStartedAt: exportStartedAt});
-        showStatus('保存を確認しました。お知らせの件数を0に戻しました。', 'success');
-      } catch (error) {
-        saved.disabled = false;
-        showStatus(`記録できませんでした: ${error.message}`, 'error');
-      }
-    });
-    const actions = document.createElement('span');
-    actions.className = 'status-actions';
-    actions.append(saved);
-    statusEl.append(actions);
   } catch (error) {
     showStatus(`書き出しに失敗しました: ${error.message}`, 'error');
   } finally {

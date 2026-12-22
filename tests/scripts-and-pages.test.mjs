@@ -472,7 +472,12 @@ test('outside review v3.8.4-dev: failed setting saves go back, backup asks in th
     /バックアップファイルが保存されたことを確認できましたか/,
     'no dialog right after the download'
   );
-  assert.match(backup, /saved\.textContent = "保存できました";/);
+  // Written out: the reminder starts from 0 again by itself, with no button to press.
+  assert.match(
+    backup,
+    /link\.click\(\);[\s\S]*await storageSet\(chrome\.storage\.local, \{ ?ytmlsBackupExportStartedAt: exportStartedAt ?\}\)/
+  );
+  assert.doesNotMatch(backup, /保存できました/);
   assert.match(read('extension/page/apple-shell.js'), /if \(inactiveCleaned && !fullscreenAmbient\) return;/);
   assert.match(read('extension/page/player-bridge.js'), /watchedMedia\?\.removeEventListener\(type, publishNow\);/);
   const bg = read('extension/background/background.js');
