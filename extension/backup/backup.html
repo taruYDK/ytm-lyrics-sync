@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>バックアップ | 歌詞シンクロ</title>
     <link rel="stylesheet" href="backup-page.css" />
+    <script src="backup-embed.js"></script>
   </head>
   <body>
     <main class="page">
@@ -28,7 +29,7 @@
           <div class="row">
             <div class="row-text">
               <span class="row-title">バックアップから復元</span>
-              <span class="row-sub">書き出したファイルを選ぶと、今のデータと置き換わります。</span>
+              <span class="row-sub">書き出したファイルを選ぶと、今のデータと置き換わります。<span class="popup-only">別のタブで開きます。</span></span>
             </div>
             <button type="button" id="importButton" class="button">ファイルを選択…</button>
             <input type="file" id="importFile" accept="application/json,.json" hidden />
@@ -103,6 +104,7 @@
     <script src="../shared/backup-reminder.js"></script>
     <script src="../shared/settings-schema.js"></script>
     <script src="../shared/backup-validation.js"></script>
+    <script src="confirm.js"></script>
     <script src="backup.js"></script>
     <script src="data-manager.js"></script>
     <script src="backup-layout.js"></script>

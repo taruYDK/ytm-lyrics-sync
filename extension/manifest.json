@@ -108,7 +108,8 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "popup/popup.html"
+        "popup/popup.html",
+        "backup/backup.html"
       ],
       "matches": [
         "https://music.youtube.com/*"

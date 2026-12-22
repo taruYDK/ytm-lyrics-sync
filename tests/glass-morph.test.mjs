@@ -278,9 +278,9 @@ test('設定 in the lyrics menu opens the settings page in the middle of YouTube
   );
   assert.match(overlay, /chrome\.runtime\.getURL\('popup\/popup\.html\?embedded=1'\)/);
   assert.match(overlay, /event\.origin === origin && event\.data && event\.data\.type === 'ytmls-settings-close'/);
-  // Only the settings page, and only for YouTube Music.
+  // Only the settings page and the backup page inside it, and only for YouTube Music.
   assert.deepEqual(manifest.web_accessible_resources, [
-    {resources: ['popup/popup.html'], matches: ['https://music.youtube.com/*']}
+    {resources: ['popup/popup.html', 'backup/backup.html'], matches: ['https://music.youtube.com/*']}
   ]);
   assert.match(read('extension/popup/popup.html'), /<script src="popup-embed\.js"><\/script>/);
 });

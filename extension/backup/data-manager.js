@@ -260,15 +260,14 @@ document.getElementById('deleteTracks').addEventListener('click', async () => {
   const names = savedTracks
     .filter(track => selectedTracks.has(track.id))
     .slice(0, 5)
-    .map(track => track.title || track.id)
-    .join('\n');
-  if (
-    !window.confirm(
-      `${ids.length}曲の保存データを本当に削除しますか？\n${names}\n補正・編集・固定歌詞・ローカル歌詞・手動検索条件・手動ふりがな・曲別表示設定・旧版のしおりを削除します。元に戻すにはバックアップが必要です。`
-    )
-  ) {
-    return;
-  }
+    .map(track => track.title || track.id);
+  const agreed = await askConfirm({
+    title: `${ids.length}曲の保存データを削除しますか？`,
+    text: `${names.join('\n')}${ids.length > names.length ? `\nほか${ids.length - names.length}曲` : ''}\n\n補正・編集・固定した歌詞・自分で入れた歌詞・手動検索の条件・ふりがな・曲ごとの表示を、すべて削除します。元に戻すにはバックアップが必要です。`,
+    action: '削除',
+    destructive: true
+  });
+  if (!agreed || managerBusy) return;
   setBusy(true);
   try {
     await mutateData({action: 'deleteTracks', videoIds: ids});
@@ -284,4 +283,9 @@ document.getElementById('deleteTracks').addEventListener('click', async () => {
     setBusy(false);
   }
 });
-refreshSavedTracks().catch(error => showListStatus(`一覧を取得できませんでした: ${error.message}`, 'error'));
+refreshSavedTracks()
+  .then(() => {
+    // Opened at the list (お気に入り・編集履歴を見る): the list was still empty when the browser went there.
+    if (location.hash === '#dataManager') document.getElementById('dataManager').scrollIntoView();
+  })
+  .catch(error => showListStatus(`一覧を取得できませんでした: ${error.message}`, 'error'));

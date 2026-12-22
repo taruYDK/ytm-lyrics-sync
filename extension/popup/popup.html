@@ -436,14 +436,26 @@
               <div class="label-block"><div class="label">保存しているデータ</div></div>
               <span id="savedDataSummary" class="row-value">確認中…</span>
             </div>
-            <a class="setting-row link-row" href="../backup/backup.html#dataManager" target="_blank" rel="noopener" data-search="ブックマーク 履歴 編集"
+            <a
+              class="setting-row link-row"
+              href="../backup/backup.html#dataManager"
+              data-backup-view
+              target="_blank"
+              rel="noopener"
+              data-search="ブックマーク 履歴 編集"
               ><span class="label">お気に入り・編集履歴を見る</span></a
             >
-            <a class="setting-row link-row" href="../backup/backup.html" target="_blank" rel="noopener" data-search="保存 書き出し 読み込み 引っ越し 復元"
+            <a
+              class="setting-row link-row"
+              href="../backup/backup.html"
+              data-backup-view
+              target="_blank"
+              rel="noopener"
+              data-search="保存 書き出し 読み込み 引っ越し 復元"
               ><span class="label">バックアップを作る・戻す</span></a
             >
           </div>
-          <div class="hint group-note">バックアップには、曲ごとの補正値、固定した歌詞、追加・編集した歌詞、表示設定が入ります。</div>
+          <div class="hint group-note">バックアップには、設定と、曲ごとのデータ（補正、固定・追加・編集した歌詞、ふりがななど）が入ります。</div>
           <h2 class="section-title">アップデート</h2>
           <div class="settings-group">
             <div class="setting-row" data-search="更新 アップデート バージョン">
@@ -479,6 +491,7 @@
     <script src="music-glass-popup-details.js"></script>
     <script src="../shared/selection-glide.js"></script>
     <script src="popup-navigation.js"></script>
+    <script src="backup-view.js"></script>
     <script src="provider-check.js"></script>
     <script src="motion-popup.js"></script>
     <script src="switch-drag.js"></script>

@@ -157,18 +157,22 @@ const userDataKeys = [
   'ytmlsTrackDisplayV280',
   'ytmlsBookmarksV310'
 ];
-chrome.storage.local.get(userDataKeys, data => {
-  const summary = document.getElementById('savedDataSummary');
-  if (chrome.runtime.lastError) {
-    summary.textContent = '取得できませんでした';
-    return;
-  }
-  const ids = new Set(userDataKeys.flatMap(key => Object.keys(data[key] || {})));
-  chrome.storage.local.getBytesInUse(userDataKeys, bytes => {
-    summary.textContent = chrome.runtime.lastError
-      ? `${ids.size}曲`
-      : `${ids.size}曲・${(bytes / 1024 / 1024).toFixed(2)} MB`;
+function refreshSavedData() {
+  chrome.storage.local.get(userDataKeys, data => {
+    const summary = document.getElementById('savedDataSummary');
+    if (chrome.runtime.lastError) {
+      summary.textContent = '取得できませんでした';
+      return;
+    }
+    const ids = new Set(userDataKeys.flatMap(key => Object.keys(data[key] || {})));
+    chrome.storage.local.getBytesInUse(userDataKeys, bytes => {
+      summary.textContent = chrome.runtime.lastError
+        ? `${ids.size}曲`
+        : `${ids.size}曲・${(bytes / 1024 / 1024).toFixed(2)} MB`;
+    });
   });
-});
+}
+refreshSavedData();
+globalThis.ytmlsRefreshSavedData = refreshSavedData; // backup-view.js: after songs were deleted there
 document.getElementById('extensionVersion').textContent =
   `v${chrome.runtime.getManifest().version_name || chrome.runtime.getManifest().version}`;

@@ -88,6 +88,10 @@ function selectKeys(value, allowedKeys) {
   );
 }
 
+// For the settings around this page (popup/backup-view.js).
+let restoredHere = false;
+globalThis.ytmlsBackupPage = {busy: () => managerBusy, restored: () => restoredHere};
+
 function showStatus(message, type = '', el = statusEl) {
   el.textContent = message;
   el.className = `status ${type}`.trim();
@@ -174,6 +178,10 @@ exportButton.addEventListener('click', async () => {
 });
 
 importButton.addEventListener('click', () => {
+  if (document.documentElement.classList.contains('is-in-popup')) {
+    chrome.tabs.create({url: chrome.runtime.getURL('backup/backup.html')});
+    return;
+  }
   importFile.value = '';
   importFile.click();
 });
@@ -196,9 +204,7 @@ importFile.addEventListener('change', async () => {
     const syncData = selectKeys(backup.sync, SYNC_KEYS);
     const recovered = YTMLSBackupValidation.recoverLocal(selectKeys(backup.local, LOCAL_KEYS));
     const localData = recovered.data;
-    const warning = recovered.skipped.length
-      ? `不正な保存データ${recovered.skipped.length}件を除外します。既存の曲データは保持します。\n`
-      : '';
+    const warning = recovered.skipped.length ? `不正な保存データ${recovered.skipped.length}件を除外します。` : '';
     YTMLSBackupValidation.sync(syncData);
     YTMLSBackupValidation.local(localData);
     if (!Object.keys(syncData).length && !Object.keys(localData).length) {
@@ -208,13 +214,14 @@ importFile.addEventListener('change', async () => {
       );
     }
     const confirmation = recovered.skipped.length
-      ? '共通設定と正常な曲データを復元します。同じ曲の正常データは更新し、除外された曲やバックアップにない曲は残します。続けますか？'
-      : '現在の設定と保存済み歌詞データをバックアップの内容で上書きします。復元しますか？';
-    if (!window.confirm(warning + confirmation)) {
+      ? '設定と正常な曲のデータを復元します。除外した曲と、バックアップにない曲は、今のまま残します。'
+      : '今の設定と曲のデータを、バックアップの内容で置き換えます。';
+    if (!(await askConfirm({title: 'バックアップから復元しますか？', text: warning + confirmation, action: '復元'}))) {
       showStatus('復元をキャンセルしました。');
       return;
     }
     await restoreBackupData(syncData, localData, recovered.skipped.length > 0);
+    restoredHere = true;
     await refreshSavedTracks();
     showStatus(
       (recovered.skipped.length

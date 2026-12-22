@@ -576,3 +576,64 @@ input[type='checkbox']:disabled {
   transform: scaleY(0.5);
   transform-origin: top;
 }
+
+/* The question before a restore or a deletion (confirm.js). */
+.ask {
+  width: min(340px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 20px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--group);
+  color: var(--label);
+  box-shadow:
+    0 20px 60px rgb(0 0 0 / 0.35),
+    0 0 0 0.5px var(--separator);
+}
+.ask::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+.ask h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.ask p {
+  margin: 8px 0 18px;
+  color: var(--secondary);
+  font-size: 12px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.ask-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* Inside the settings (backup-embed.js): the settings' colours; the title is in the bar above. */
+.popup-only {
+  display: none;
+}
+.is-in-popup .popup-only {
+  display: inline;
+}
+html.is-embedded {
+  --bg: #ececec;
+  --group: #f6f6f6;
+  scrollbar-width: none;
+}
+@media (prefers-color-scheme: dark) {
+  html.is-embedded {
+    --bg: #1e1e1e;
+    --group: #2a2a2c;
+  }
+}
+.is-embedded .page-head {
+  display: none;
+}
+.is-embedded .page {
+  padding: 0 20px;
+}
+.is-embedded .section {
+  margin-top: 20px;
+}

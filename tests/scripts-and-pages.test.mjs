@@ -94,7 +94,14 @@ test('Settings page in System Settings style: blue accent, drag handles, data ro
   const html = read('extension/popup/popup.html');
   assert.match(html, /<div class="settings-group data-group">/);
   assert.match(html, /<span id="savedDataSummary" class="row-value">/);
-  assert.equal((html.match(/class="setting-row link-row" href="..\/backup\/backup\.html/g) || []).length, 2);
+  assert.equal(
+    (
+      html.match(
+        /class="setting-row link-row"\s+href="..\/backup\/backup\.html(?:#dataManager)?"\s+data-backup-view/g
+      ) || []
+    ).length,
+    2
+  );
   assert.match(mac, /#trackingPositionValue \{[^}]*grid-area: 1 \/ 2;[^}]*color: var\(--mac-sub\)/);
   assert.match(
     featureSource('practice'),
