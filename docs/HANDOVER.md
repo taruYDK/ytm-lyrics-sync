@@ -63,9 +63,9 @@
 - テストは `tests/*.test.mjs`。新しい修正には、なるべくテストを 1 つ足す（ソースの形を確かめるものが多い。テスト用の偽のページには `getElementById` などが無いことがあるので、`?.` で守る）。
 
 ### 開発版 ZIP（解凍するとすぐ manifest.json が出る形）
-1. `npm run package` → `dist/ytm-lyrics-sync-v3_8_5` ができる（フォルダー名は公開した版）。
-2. その中の `manifest.json` の `version_name` を `3.8.6-dev` に、`README.md` の 1 行目を `# 歌詞シンクロ v3.8.6-dev（開発版）` にする。
-3. `rm -f out/ytm-lyrics-sync-v3.8.6-dev.zip && (cd dist/ytm-lyrics-sync-v3_8_5 && zip -qr ../../out/ytm-lyrics-sync-v3.8.6-dev.zip .)`
+1. `npm run package` → `dist/ytm-lyrics-sync-v3_8_6` ができる（フォルダー名は公開した版）。
+2. その中の `manifest.json` の `version_name` を `3.8.7-dev` に、`README.md` の 1 行目を `# 歌詞シンクロ v3.8.7-dev（開発版）` にする。
+3. `rm -f out/ytm-lyrics-sync-v3.8.7-dev.zip && (cd dist/ytm-lyrics-sync-v3_8_6 && zip -qr ../../out/ytm-lyrics-sync-v3.8.7-dev.zip .)`
 4. チャットに添付して渡す（`out/` は .gitignore 済み）。
 - 正式版の ZIP は、版を上げてから同じ手順で `out/ytm-lyrics-sync-vX.Y.Z.zip`。
 
@@ -156,3 +156,4 @@
 - **2026-12-22 曲が替わるとき画面が約 0.7 秒止まる**：ユーザーが 3.8.6-dev を実機で確認中の診断情報で見つかった（`tick:detectImmediateTrackTransition` 最長 700ms、`checkTrackChange` 127ms。古くからある書き方で、今回の整理のせいではない）。1 回の曲替わりの間に、歌詞を一番上へ戻す・前の曲の歌詞を `innerText` で読む・重ねて消す写しの位置合わせで、画面全体の測り直しが何度も起きていた。→ 上へ戻すのは同じ処理の中では 1 回だけ、前の曲の歌詞は `textContent` で覚える（`nativeLyricsSignature`）、写しは要るときだけ測る。部品約 1 万 2 千個で「1 か所変わると全体を測り直す」見本ページで、替わり目のひとコマは約 690ms → 約 290〜410ms、中の大きい測り直しは 6 回 → 1〜3 回。残りは描くのに要る 1 回と、今の行へ動かす 1 回。診断：Chrome は拡張機能の処理を遅いコマの一覧に名前で出さないため、一言が YouTube Music のせいになっていた → 自分で測った時間で比べる。曲替わりの中身も `tick:song change: …` で分けて出す。35 操作だめ 0、「…」の画面の操作は前と違い 0。テスト 499 件。実機での効果はこれから確認。
 - **2026-12-22 停止中に全画面へ入り、再生してから戻ると、ジャケットが着いた瞬間に大きくなる**：ユーザーの動画で確認。停止中のジャケットは 86% で、全画面の間は後ろの画面を休ませているので、中で再生しても後ろは小さいまま。閉じた瞬間に大きくなり始め、その始めの大きさを戻り先として測っていた。→ 閉じるときは、測る前に大きさの変化を終わらせる（practice-fullscreen.js `settlePageCover`）。逆（再生で入り、停止で戻る）も同じだった。見本ページで飛び終わりと着いた直後の幅を測り、4 通りとも同じに（前は 412.8 → 480、480 → 412.8）。テスト 500 件。
 - **2026-12-22 曲替わりの停止を実機で確認**：ユーザーの診断情報（全画面、文字ごとの歌詞、曲を送った直後）で、`tick:detectImmediateTrackTransition` の最長が 700ms → 30ms、いちばん遅いコマが 734ms → 143ms。前回はふつうの再生画面、今回は全画面なので、同じ条件の比べ方ではない。診断の一言が、曲替わりの少しの遅れで「単語を光らせるのをオフに」と勧めていた → 最長 200ms 未満・合計 2 秒未満なら「問題ない範囲」と出す。
+- **2026-12-22 v3.8.6 の公開の準備**（ユーザーが実機で確かめて「問題なかったので出して」）：manifest（version・version_name）と package.json を 3.8.6、README のバッジと「最新版」、docs/releases/v3.8.6.md、CHANGELOG。使えるブラウザーが Chrome・Edge 120 以降に上がる（v3.8.5 は Chrome 111 以降）ことをリリースノートに書いた。説明のファイルも今と合わせた（PRACTICE.md に次の曲カードと下の線、CONTRIBUTING.md に apple-shell.js）。開発版 ZIP の手順は次の 3.8.7-dev 用に書き換えた。main への取り込みとリリースの公開はユーザーが行う。
