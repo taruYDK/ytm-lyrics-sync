@@ -172,7 +172,7 @@ exportButton.addEventListener('click', async () => {
     );
     const saved = document.createElement('button');
     saved.type = 'button';
-    saved.className = 'link-button';
+    saved.className = 'button';
     saved.textContent = '保存できました';
     saved.addEventListener('click', async () => {
       saved.disabled = true;
@@ -184,7 +184,10 @@ exportButton.addEventListener('click', async () => {
         showStatus(`記録できませんでした: ${error.message}`, 'error');
       }
     });
-    statusEl.append(' ', saved);
+    const actions = document.createElement('span');
+    actions.className = 'status-actions';
+    actions.append(saved);
+    statusEl.append(actions);
   } catch (error) {
     showStatus(`書き出しに失敗しました: ${error.message}`, 'error');
   } finally {

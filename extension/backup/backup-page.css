@@ -187,8 +187,8 @@ p {
 .status-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 18px;
-  margin-top: 6px;
+  gap: 8px;
+  margin-top: 8px;
 }
 .status.success {
   color: var(--good);

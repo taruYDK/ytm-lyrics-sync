@@ -8,13 +8,16 @@ async function musicTabs() {
   }
 }
 function actionButton(textContent, className, run) {
-  const button = element('button', {type: 'button', className: `link-button ${className}`, textContent});
+  const button = element('button', {type: 'button', className: `button ${className}`, textContent});
   button.addEventListener('click', () => run(button));
   return button;
 }
 async function showChanged(message, el, type = 'success') {
   // Only the last change can be undone: the message of an older one goes.
-  for (const old of document.querySelectorAll('.status-actions')) showStatus('', '', old.closest('.status'));
+  for (const old of document.querySelectorAll('.undo-change, .reload-music')) {
+    const status = old.closest('.status');
+    if (status) showStatus('', '', status);
+  }
   const [undo, tabs] = await Promise.all([mutateData({action: 'backupUndoInfo'}).catch(() => null), musicTabs()]);
   showStatus(message + (tabs.length ? 'YouTube Musicには、再読み込みすると反映されます。' : ''), type, el);
   const actions = element('span', {className: 'status-actions'});
