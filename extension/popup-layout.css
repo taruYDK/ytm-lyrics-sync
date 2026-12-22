@@ -6,7 +6,6 @@ h1 { font-size:19px; line-height:1.4; }
 .settings-nav { position:sticky; top:0; z-index:5; display:grid; grid-template-columns:repeat(6,1fr); gap:4px; padding:8px 0; background:var(--bg); border-bottom:1px solid var(--border); }
 .settings-nav a { display:flex; align-items:center; justify-content:center; min-height:36px; border-radius:8px; color:var(--text); background:var(--card2); font-size:12px; text-decoration:none; white-space:nowrap; }
 .settings-nav a:hover { background:var(--card); color:var(--accent); }
-.save-note { margin:10px 0 16px; font-size:12px; color:var(--sub); }
 .section { padding:16px; scroll-margin-top:66px; }
 .section-title { font-size:13px; color:var(--text); margin-bottom:14px; }
 .setting-row { gap:18px; min-height:42px; }
@@ -26,7 +25,6 @@ output { font-size:13px; font-variant-numeric:tabular-nums; color:var(--text); }
 .switch input:disabled { cursor:wait; }
 .switch input:disabled + .slider { opacity:.5; }
 .provider-name { font-size:13px; }
-.provider-move { width:32px; height:32px; }
 .data-button { min-height:42px; font-size:13px; font-family:inherit; }
 #settings-theme .setting-row { font-size:13px !important; }
 #settings-theme input[type=checkbox] { flex-shrink:0; }

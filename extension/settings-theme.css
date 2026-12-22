@@ -9,8 +9,6 @@
   .provider-row[data-fixed="true"] :is(.provider-rank,.provider-name,.provider-fixed-badge) { color:#624300; }
   #backupReminder { color:#624300; background:#fff0bf; }
   button { color:var(--text); background:var(--card2); }
-  button.primary { color:#fff; background:var(--accent); }
-  #savedTracks a { color:#005fcc !important; }
   #status { color:var(--text); }
   #status.success { color:#15552d; } #status.error { color:#aa182d; }
 }
@@ -36,8 +34,6 @@ select {
 select:hover { border-color:var(--sub); }
 select:disabled { opacity:.5; cursor:not-allowed; }
 select option { background:var(--card); color:var(--text); }
-.track-view-field { display:flex; flex-direction:column; align-items:flex-start; gap:8px; margin:18px 0 14px; color:var(--sub); font-size:12px; font-weight:600; }
-#trackView { width:100%; font-weight:500; }
 @supports (appearance:base-select) {
   select, select::picker(select) { appearance:base-select; }
   select { display:flex; align-items:center; gap:12px; }

@@ -13,7 +13,7 @@ body { font-family: system-ui, "Segoe UI Variable Text", "Segoe UI", "Hiragino S
 /* Header */
 .header { background:var(--bg); border-bottom:1px solid var(--separator); }
 h1 { font-size:18px; font-weight:700; letter-spacing:-.01em; }
-.header-meta > span, .version { color:var(--sub); }
+.version { color:var(--sub); }
 
 /* Sidebar with colored icons; the selected row is filled */
 .settings-sidebar { background:var(--sidebar); border-right:1px solid var(--separator); padding:14px 10px; }
@@ -80,7 +80,6 @@ input:checked + .slider::before, .switch.small input:checked + .slider::before {
 .provider-row { position:relative; border:0; border-radius:0; background:transparent; min-height:46px; padding:8px 12px; }
 .provider-row + .provider-row::before { content:""; position:absolute; top:0; left:44px; right:0; height:1px; background:var(--separator); }
 .provider-row[data-fixed="true"] { border:0; background:color-mix(in srgb, #ffca5c 9%, transparent); }
-.provider-move { border:0; border-radius:7px; background:var(--control); }
 
 /* Buttons and summaries */
 .data-button { border:0; border-radius:9px; background:var(--group); color:var(--accent); font-weight:600; box-shadow:0 0 0 1px var(--border); }

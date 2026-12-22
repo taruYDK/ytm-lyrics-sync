@@ -43,15 +43,13 @@ body::before {
 }
 
 /* ---------- Shared glass recipe ---------- */
-.settings-group, .help-details, .glass-details, .provider-list, .provider-test, #savedDataSummary, .data-button,
-.card, .note, .hero, .tile, .library, .action-bar {
+.settings-group, .help-details, .glass-details, .provider-list, .provider-test, #savedDataSummary, .data-button {
   border: 1px solid transparent !important;
   background: var(--glass-sheen) padding-box, linear-gradient(var(--glass-fill), var(--glass-fill)) padding-box, var(--glass-rim) border-box !important;
   box-shadow: var(--glass-inner), var(--glass-shadow) !important;
   backdrop-filter: var(--glass-blur);
 }
 .settings-group, .help-details, .glass-details, .provider-list, .provider-test, #savedDataSummary { border-radius: 18px !important; }
-.card { border-radius: 22px !important; }
 
 /* ---------- Popup: header and sidebar as glass bars ---------- */
 .header {
@@ -82,13 +80,14 @@ body::before {
 input:disabled + .slider { opacity: .5; }
 
 /* Pop-up selects and fields: recessed glass. */
-.section select, #trackFilter, #trackView, .provider-move, .track-open {
+.section select {
   border: 0 !important; border-radius: 10px !important;
   background-color: var(--control) !important;
   box-shadow: inset 0 1px 2px rgb(0 0 0 / .16), inset 0 0 0 1px rgb(255 255 255 / .06) !important;
 }
 
-/* Buttons: glass pills that swell on hover and squeeze on press. */
+/* Buttons: glass pills that swell on hover and squeeze on press. (.provider-move and .track-open are
+   gone; their :not() stays because it keeps these rules stronger than the ones in the other files.) */
 .data-button, button:not(.provider-move):not(.track-open):not([role="tab"]):not([role="radio"]) {
   border-radius: 999px !important;
   transition: transform .3s var(--spring), filter .16s ease, background-color .16s ease !important;
@@ -105,14 +104,7 @@ input[type=range]::-webkit-slider-thumb {
 input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15) !important; }
 
 /* Lists inside glass keep inset separators but no second fill. */
-.provider-row, .saved-track { background: transparent !important; }
-/* Saved-tracks list: one recessed block, header row on top. */
-.list-head { border: 1px solid rgb(255 255 255 / .08) !important; border-bottom: 0 !important; border-radius: 14px 14px 0 0 !important; background: rgb(0 0 0 / .14) !important; }
-#savedTracks { border: 1px solid rgb(255 255 255 / .08) !important; border-radius: 0 0 14px 14px !important; background: rgb(0 0 0 / .08) !important; }
-@media (prefers-color-scheme: light) {
-  .list-head { border-color: rgb(0 0 0 / .06) !important; background: rgb(255 255 255 / .5) !important; }
-  #savedTracks { border-color: rgb(0 0 0 / .06) !important; background: rgb(255 255 255 / .3) !important; }
-}
+.provider-row { background: transparent !important; }
 
 /* ---------- Fallbacks ---------- */
 @media (prefers-reduced-transparency: reduce) {
@@ -128,7 +120,7 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15) !importa
 }
 @media (forced-colors: active) {
   body::before { display: none; }
-  .settings-group, .card, .note, .provider-list, .provider-test { background: Canvas !important; border-color: CanvasText !important; }
+  .settings-group, .provider-list, .provider-test { background: Canvas !important; border-color: CanvasText !important; }
 }
 
 /* A section folding shut already shows the closed marker (details-motion.js). */
@@ -144,31 +136,21 @@ details[data-closing="true"] > summary { list-style-type: disclosure-closed; }
 }
 html { background: var(--window) !important; }
 body::before { display: none !important; }
-.settings-group, .help-details, .glass-details, .provider-list, .provider-test, #savedDataSummary, .data-button,
-.card, .note, .hero, .tile, .library {
+.settings-group, .help-details, .glass-details, .provider-list, .provider-test, #savedDataSummary, .data-button {
   border: 0 !important;
   background: var(--surface) !important;
   box-shadow: 0 0 0 1px var(--surface-edge), var(--surface-shadow) !important;
   backdrop-filter: none !important;
 }
-.hero, .tile, .library { border-radius: 18px !important; }
-.card.danger { background: var(--surface) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger, #ff6b81) 40%, transparent), var(--surface-shadow) !important; }
 /* Floating parts stay glass over the page. */
 .header, .settings-sidebar { background: color-mix(in srgb, var(--window) 72%, transparent) !important; }
 .settings-sidebar { background: color-mix(in srgb, var(--surface) 55%, var(--window)) !important; }
-.action-bar {
-  border: 0 !important;
-  background: color-mix(in srgb, var(--surface) 78%, transparent) !important;
-  box-shadow: 0 0 0 1px var(--surface-edge), 0 10px 30px rgb(0 0 0 / .22) !important;
-  backdrop-filter: blur(24px) saturate(180%);
-}
 /* Buttons: plain Apple pills, no glass rim. */
-:is(.card, .settings-group, .tile, .library-head, .tools) button:not(.primary):not(.danger):not(.track-open):not([role="radio"]) {
+.settings-group button:not(.primary):not(.danger):not(.track-open):not([role="radio"]) {
   border: 0 !important;
   background: var(--control) !important;
   box-shadow: none !important;
 }
-button.primary { border: 0 !important; background: var(--accent) !important; box-shadow: none !important; }
 .data-button:not(:disabled):hover, button:not(.provider-move):not(.track-open):not([role="radio"]):not(:disabled):hover { transform: none; filter: brightness(1.08); }
 .settings-nav a[aria-selected=true] {
   border: 0 !important; background: color-mix(in srgb, var(--text) 10%, transparent) !important; box-shadow: none !important;
@@ -201,7 +183,7 @@ button.primary { border: 0 !important; background: var(--accent) !important; box
    the provider ↑↓ buttons, and the backup page's 書き出す… / 読み込む… / さらに50曲表示 read like the
    other buttons (13px, semibold). Zero specificity, so a rule that sets a font still wins. */
 :where(button, input, select, textarea) { font-family: inherit; }
-:where(button:not(.provider-move):not(.track-open):not([role="tab"]):not([role="radio"]):not(.icon-button)) { font-size: 13px; font-weight: 600; }
+:where(button:not([role="tab"]):not([role="radio"])) { font-size: 13px; font-weight: 600; }
 
 /* ---------- Switches, like iOS 26's ----------
    A 60 × 28 track with no rim around it (a ring of glass read as a thick dark edge in dark mode),

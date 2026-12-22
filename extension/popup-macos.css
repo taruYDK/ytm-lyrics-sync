@@ -96,7 +96,7 @@ html.is-searching .section-title.is-panel-title { display: block; }
   box-shadow: none !important; color: var(--accent) !important; font-weight: 500 !important; transform: none !important; filter: none !important;
 }
 .data-button:hover { background: color-mix(in srgb, var(--mac-group) 85%, var(--mac-text)) !important; }
-.section select, #trackFilter { border-radius: 7px !important; box-shadow: inset 0 0 0 1px var(--mac-hair) !important; background-color: var(--mac-field) !important; }
+.section select { border-radius: 7px !important; box-shadow: inset 0 0 0 1px var(--mac-hair) !important; background-color: var(--mac-field) !important; }
 
 /* A newer version on GitHub (update-check.js): a small pill under the app's name, and the
    アップデート rows in データ管理. */

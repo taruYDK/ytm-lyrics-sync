@@ -1,10 +1,7 @@
 :root {--bg:#18181c;--card:#222227;--card2:#2c2d33;--border:#ffffff15;--text:#f3f3f5;--sub:#b7b9c3;--accent:#ef7486;--settings-focus:#ffafbb;}
 body {width:640px;height:600px;max-height:600px;margin:0;padding:0;overflow:hidden;background:var(--bg);color:var(--text);font-family:"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;}
 .header {height:82px;margin:0;padding:16px 22px;gap:20px;border-bottom:1px solid var(--border);background:var(--card);}
-.header-copy {min-width:0;}
 h1 {font-size:19px;line-height:1.4;font-weight:650;letter-spacing:0;}
-.header-meta {display:flex;align-items:center;gap:10px;margin-top:5px;}
-.header-meta > span {font-size:12px;color:var(--sub);}
 .version {font-size:10px;color:var(--sub);margin:0;}
 .master-control {display:flex;align-items:center;gap:10px;flex-shrink:0;}
 .master-control > span {font-size:12px;color:var(--sub);line-height:1.5;text-align:right;white-space:nowrap;}
@@ -55,7 +52,6 @@ h1 {font-size:19px;line-height:1.4;font-weight:650;letter-spacing:0;}
 .provider-row {min-height:52px;padding:9px 10px;gap:8px;background:var(--card);border-color:var(--border);border-radius:9px;}
 .provider-name {font-size:13px;font-weight:600;line-height:1.45;}
 .provider-controls {gap:5px;}
-.provider-move {width:30px;height:30px;border-radius:7px;border-color:var(--border);}
 .provider-rank {width:17px;flex:0 0 17px;font-size:11px;}
 .provider-fixed-badge {font-size:10px;font-weight:500;padding:3px 6px;}
 .data-button {min-height:42px;padding:11px 12px;font-family:inherit;font-size:13px;font-weight:600;border-color:var(--border);border-radius:9px;}
