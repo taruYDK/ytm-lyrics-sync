@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
+import {settingsContext} from './sources.mjs';
 const code=fs.readFileSync(new URL('../extension/backup.js',import.meta.url),'utf8').split('exportButton.addEventListener')[0];
 function harness({failSync=false,failLocal=false,failRollback=false}={}){
  const store={fontSize:40},events=[];let writes=0;
@@ -10,7 +11,7 @@ function harness({failSync=false,failLocal=false,failRollback=false}={}){
   set(data,cb){events.push('sync');writes++;if((failSync&&writes===1)||(failRollback&&writes===2)){chrome.runtime.lastError={message:'quota'};cb();delete chrome.runtime.lastError;}else {Object.assign(store,data);cb();}},
   remove(keys,cb){for(const k of keys)delete store[k];cb();}
  }}};
- const c=vm.createContext({chrome,document:{getElementById:()=>({})},mutateData:async()=>{events.push('local');if(failLocal)throw Error('local failure');}});
+ const c=settingsContext({chrome,document:{getElementById:()=>({})},mutateData:async()=>{events.push('local');if(failLocal)throw Error('local failure');}});
  vm.runInContext(code,c);
  return {store,events,run:()=>vm.runInContext('restoreBackupData({fontSize:64,readingJapanese:false},{ytmlsPinnedLyricsV200:{}})',c)};
 }

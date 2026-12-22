@@ -3,13 +3,7 @@ const PRACTICE_NEAR_PX = 120; // how close the pointer must come to show the ful
 const PRACTICE_KEY = 'ytmlsTrackDisplayV280';
 // showTranslation: 和訳 for every song (the settings page); each song can still turn it on or off.
 // fontSizePerSong: 文字サイズを曲ごとに覚える (the settings page): 小・中・大 then save for the song only.
-const PRACTICE_GLOBAL_DEFAULTS = {
-  fontSize: 32,
-  readingJapanese: true,
-  readingEnglish: true,
-  showTranslation: false,
-  fontSizePerSong: false
-};
+const PRACTICE_GLOBAL_DEFAULTS = YTMLSSettings.defaults('fontSize', 'readingJapanese', 'readingEnglish', 'showTranslation', 'fontSizePerSong');
 let practiceData = {},
   practiceGlobal = {...PRACTICE_GLOBAL_DEFAULTS};
 let practiceLocalReady = false,

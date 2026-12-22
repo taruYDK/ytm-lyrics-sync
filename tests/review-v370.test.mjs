@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {featureSource, matchCode} from './sources.mjs';
+import {featureSource, matchCode, SETTINGS} from './sources.mjs';
 
 const read = name => fs.readFileSync(new URL(`../extension/${name}`, import.meta.url), 'utf8');
 
@@ -561,8 +561,7 @@ test('和訳: a Japanese translation under each line of foreign lyrics, from the
   matchCode(practice, /if\(prep\.error\)\{if\(own\)showTranslationNotice\(prep\.error\);\}/, 'quiet when on only by the setting for all songs');
   matchCode(practice, /showTranslation:data\.showTranslation===true/);
   assert.match(read('popup.html'), /id="showTranslationToggle"/);
-  assert.match(read('popup.js'), /\[showTranslationToggle, 'showTranslation', 'translationSettingsStatus'\]/);
-  assert.match(read('backup.js'), /"showTranslation",/);
+  assert.ok(SETTINGS.spec('showTranslation'));
   assert.match(read('player-bridge.js'), /if \(message\.type === 'translation'\) \{/);
   assert.match(read('liquid-glass.css'), /#ytmls-more \[data-icon="translate"\]/);
 });
@@ -602,9 +601,6 @@ test('lighter: the bridge sends less while paused, the song id is parsed only wh
 
 test('文字サイズを曲ごとに覚える: a settings switch (off at first), in the backup', () => {
   assert.match(read('popup.html'), /id="fontSizePerSongToggle"/);
-  assert.match(read('popup.js'), /fontSizePerSong: false,/);
-  assert.match(read('backup.js'), /"fontSizePerSong",/);
-  assert.match(read('backup-validation.js'), /'fontSizePerSong'/);
   matchCode(featureSource('practice'), /if\(!practiceGlobal\.fontSizePerSong\)prefs\.fontSize=practiceGlobal\.fontSize;/);
 });
 

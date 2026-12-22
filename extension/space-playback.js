@@ -4,10 +4,14 @@
   let keyboardFocus = true;
   window.addEventListener('pointerdown', () => { keyboardFocus = false; document.documentElement.classList.add('ytmls-pointer-focus'); }, true);
   window.addEventListener('keydown', e => { if (e.key === 'Tab') { keyboardFocus = true; document.documentElement.classList.remove('ytmls-pointer-focus'); } }, true);
-  chrome.storage.sync.get({enabled:true}, v => { enabled = v.enabled !== false; });
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'sync' && changes.enabled) enabled = changes.enabled.newValue !== false;
-  });
+  // One setting (settings-schema.js): read now, and again on each change (changed: false the first time).
+  const watchSetting = (key, use) => {
+    chrome.storage.sync.get(YTMLSSettings.defaults(key), saved => use(YTMLSSettings.read(key, saved[key]), false));
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'sync' && changes[key]) use(YTMLSSettings.read(key, changes[key].newValue), true);
+    });
+  };
+  watchSetting('enabled', on => { enabled = on; });
   // Player snapshots and settings arrive over the private channel (bridge-channel.js).
   const bridge = globalThis.ytmlsBridge;
   if (!bridge) return;
@@ -20,17 +24,11 @@
   // (apple-shell.css, paused).
   const showFade = () => document.documentElement?.style.setProperty('--ytmls-pause-fade', `${fadeMs}ms`);
   const sendFade = () => { fadeSent = true; showFade(); bridge.send({type: 'fade-config', payload: {ms: fadeMs}}); };
-  chrome.storage.sync.get({pauseFadeMs: 300}, v => { fadeMs = [0, 300, 700].includes(v.pauseFadeMs) ? v.pauseFadeMs : 300; showFade(); if (fadeSent) sendFade(); });
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'sync' && changes.pauseFadeMs) { fadeMs = [0, 300, 700].includes(changes.pauseFadeMs.newValue) ? changes.pauseFadeMs.newValue : 300; sendFade(); }
-  });
+  watchSetting('pauseFadeMs', (ms, changed) => { fadeMs = ms; showFade(); if (changed || fadeSent) sendFade(); });
   // 曲ごとの音量をそろえる (player-bridge.js): sent with the fade, and again on change.
   let levelOn = true;
   const sendLevel = () => bridge.send({type: 'level-config', payload: {on: levelOn}});
-  chrome.storage.sync.get({levelSongs: true}, v => { levelOn = v.levelSongs !== false; if (fadeSent) sendLevel(); });
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'sync' && changes.levelSongs) { levelOn = changes.levelSongs.newValue !== false; sendLevel(); }
-  });
+  watchSetting('levelSongs', (on, changed) => { levelOn = on; if (changed || fadeSent) sendLevel(); });
   bridge.listen(message => {
     if (message?.type !== 'snapshot') return;
     if (!fadeSent) { sendFade(); sendLevel(); }

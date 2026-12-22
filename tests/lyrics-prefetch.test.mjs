@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {SETTINGS} from './sources.mjs';
 
 const source = name => fs.readFileSync(new URL(`../src/content/${name}`, import.meta.url), 'utf8');
 
@@ -95,10 +96,7 @@ test('providers: progress only for the song on screen, and searches continue for
 test('setting: 次の曲の歌詞を先に読み込む is in the settings screen, the backup and the content script', () => {
   const ext = name => fs.readFileSync(new URL(`../extension/${name}`, import.meta.url), 'utf8');
   assert.match(ext('popup.html'), /id="prefetchNextLyricsToggle"/);
-  assert.match(ext('popup.js'), /prefetchNextLyrics: prefetchNextLyricsToggle\.checked/);
-  assert.match(ext('backup.js'), /"prefetchNextLyrics"/);
-  assert.match(ext('backup-validation.js'), /'prefetchNextLyrics'/);
-  assert.match(source('settings.js'), /STATE\.prefetchNextLyrics = data\.prefetchNextLyrics !== false/);
+  assert.ok(SETTINGS.spec('prefetchNextLyrics'));
 });
 
 test('look-ahead starts while a slow provider still searches, once the song on screen shows lyrics', async () => {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {featureSource} from './sources.mjs';
+import {featureSource, SETTINGS} from './sources.mjs';
 
 const bridge = fs.readFileSync('extension/player-bridge.js', 'utf8');
 
@@ -25,13 +25,9 @@ test('song level setting is wired through the settings page, backup and the page
   const html = fs.readFileSync('extension/popup.html', 'utf8');
   assert.match(html, /id="levelSongsToggle"[^>]*checked/);
   assert.match(html, />曲ごとの音量をそろえる</);
-  const popup = fs.readFileSync('extension/popup.js', 'utf8');
-  assert.match(popup, /levelSongs: true,/);
-  assert.match(popup, /saveSyncSetting\(levelSongsToggle, \{ levelSongs: levelSongsToggle\.checked \}, \{ levelSongs: true \}\)/);
-  assert.match(fs.readFileSync('extension/backup.js', 'utf8'), /"levelSongs",/);
-  assert.match(fs.readFileSync('extension/backup-validation.js', 'utf8'), /'levelSongs'[,\]]/);
+  assert.ok(SETTINGS.spec('levelSongs'));
   const space = fs.readFileSync('extension/space-playback.js', 'utf8');
-  assert.match(space, /chrome\.storage\.sync\.get\(\{levelSongs: true\}/);
+  assert.match(space, /watchSetting\('levelSongs',/);
   assert.match(space, /type: 'level-config', payload: \{on: levelOn\}/);
   assert.match(featureSource('lyrics-panel'), /`Song level: /);
 });

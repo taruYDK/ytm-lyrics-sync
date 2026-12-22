@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {settingsContext, SETTINGS} from './sources.mjs';
 const source = name => fs.readFileSync(new URL('../src/content/' + name, import.meta.url),'utf8');
 function tracking() {
   let now=100, resize; const frames=[], scrolls=[];
@@ -58,16 +59,15 @@ test('quick timing: dispatch captures track identity, rejects mismatch and repor
   c.STATE.displayedVideoId='a';c.sendUserDataMutation=async()=>{throw Error('quota');};await c.nudgeCurrentTrackTiming(100);assert.equal(errors[0].message,'quota');
 });
 test('tracking settings: bounds and invalid backup values use defaults',()=>{
-  const c=vm.createContext({});vm.runInContext(source('settings.js'),c);
-  for(const invalid of [undefined,null,'42',NaN,Infinity,{}]) assert.equal(c.boundedTrackingSetting(invalid,42,25,65),42);
-  assert.equal(c.boundedTrackingSetting(0,42,25,65),25);
-  assert.equal(c.boundedTrackingSetting(90,42,25,65),65);
-  assert.equal(c.boundedTrackingSetting(5000,3500,1000,10000),5000);
+  for(const invalid of [undefined,null,'42',NaN,Infinity,{}]) assert.equal(SETTINGS.read('trackingPosition',invalid),30);
+  assert.equal(SETTINGS.read('trackingPosition',0),25);
+  assert.equal(SETTINGS.read('trackingPosition',90),65);
+  assert.equal(SETTINGS.read('manualScrollReturnMs',5000),5000);
 });
 
 test('settings: saved values load and sync updates apply without local-key interference',()=>{
  let loaded,changed,aligned=0,highlighted=0;
- const c=vm.createContext({STATE:{hasSync:true,enabled:true},DEFAULT_PROVIDER_ORDER:[],normalizedProviderEnabled:()=>({}),normalizedProviderOrder:()=>[],
+ const c=settingsContext({STATE:{hasSync:true,enabled:true},PAGE_SETTINGS:['enabled','trackingPosition','manualScrollReturnMs'],
  chrome:{storage:{sync:{get:(defaults,cb)=>loaded=()=>cb({...defaults,uiVersion:9,trackingPosition:35,manualScrollReturnMs:5000}),remove(){}},onChanged:{addListener:cb=>changed=cb}}},
  applySettings(){},tick(){},scheduleTrackingRealignment(){aligned++;},isManualScrollPaused:()=>false,
  TRACK_TIMING_OFFSETS_STORAGE_KEY:'timing',LYRICS_EDITS_STORAGE_KEY:'edits',MANUAL_SEARCH_STORAGE_KEY:'manual',PINNED_LYRICS_STORAGE_KEY:'pinned',LOCAL_LYRICS_STORAGE_KEY:'local',

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {featureSource, matchCode, noMatchCode} from './sources.mjs';
+import {featureSource, matchCode, noMatchCode, SETTINGS} from './sources.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = name => fs.readFileSync(new URL(name, root), 'utf8');
@@ -31,7 +31,7 @@ test('package: the files copied next to the extension exist, and the versions ag
 });
 
 test('settings page: the provider count in the text matches the providers in the list', () => {
-  const providers = (read('extension/popup.js').match(/const PROVIDERS = \[([\s\S]*?)\];/)[1].match(/key:/g) || []).length;
+  const providers = SETTINGS.PROVIDERS.length;
   const words = ['', '1つ', '2つ', '3つ', '4つ', '5つ', '6つ', '7つ', '8つ', '9つ'];
   assert.match(read('extension/popup.html'), new RegExp(`その下の${words[providers]}の入手先`));
 });
@@ -73,7 +73,7 @@ test('Settings page in System Settings style: blue accent, drag handles, data ro
   const mac = read('extension/popup.css');
   assert.match(mac, /--accent: #0a84ff;/);
   assert.match(mac, /--accent: #007aff;/);
-  const popup = read('extension/popup.js');
+  const popup = read('extension/provider-list.js');
   assert.match(popup, /handle\.className = "provider-handle";/);
   assert.doesNotMatch(popup, /provider-move/);
   assert.match(popup, /function startProviderDrag\(event, row, from\)/);
@@ -300,8 +300,8 @@ test('closing fullscreen: the page cover\'s shadow waits until the flying cover 
 
 test('outside review v3.8.4-dev: failed setting saves go back, backup asks in the page, inactive Mac screen rests, small fixes', () => {
   const popup = read('extension/popup.js');
-  assert.match(popup, /function saveSyncSetting\(control, values, defaults\) \{/);
-  assert.doesNotMatch(popup, /addEventListener\("change", \(\) => chrome\.storage\.sync\.set\(/, 'every switch goes through saveSyncSetting');
+  assert.match(popup, /function saveSetting\(control, key, values, show\) \{/);
+  assert.doesNotMatch(popup, /addEventListener\("change", \(\) => chrome\.storage\.sync\.set\(/, 'every switch goes through saveSetting');
   const backup = read('extension/backup.js');
   assert.doesNotMatch(backup, /バックアップファイルが保存されたことを確認できましたか/, 'no dialog right after the download');
   assert.match(backup, /saved\.textContent = "保存できました";/);
@@ -334,10 +334,7 @@ test('the lyrics tool pane grows and shrinks on a spring, with a setting to turn
   assert.match(js, /try \{ animation = pane\.animate\(/);
   assert.match(js, /if \(pane\.dataset\.morphing\) \{ running\?\.cancel\(\);/);
   assert.match(read('extension/popup.html'), /id="paneResizeMotionToggle"[^>]*checked/);
-  assert.match(read('extension/popup.js'), /paneResizeMotion: paneResizeMotionToggle\.checked/);
-  assert.match(read('src/content/settings.js'), /STATE\.paneResizeMotion = data\.paneResizeMotion !== false;/);
-  assert.match(read('extension/backup.js'), /"paneResizeMotion"/);
-  assert.match(read('extension/backup-validation.js'), /'paneResizeMotion','fullscreenProgressLine','fullscreenIdleCenter','lineFill','levelSongs','outroCoverFlight'\]/);
+  assert.ok(SETTINGS.spec('paneResizeMotion'));
 });
 
 test('opening and closing the lyrics tool pane: the lyrics slide with the glass, the follow-up scroll done inside the slide', () => {

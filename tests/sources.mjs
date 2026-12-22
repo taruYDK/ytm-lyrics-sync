@@ -2,6 +2,7 @@
 // (The build puts the files together in this order: src/content-order.json.)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 const FEATURES = {
   'lyrics-panel': ['lyrics-candidates.js', 'lyrics-panes.js', 'diagnostics.js', 'lyrics-panel.js'],
   practice: ['practice.js', 'practice-fullscreen.js', 'practice-fullscreen-lyrics.js', 'practice-menu.js'],
@@ -14,3 +15,8 @@ const compact = text => text.replace(/\s+/g, '').replaceAll(';}', '}');
 const compactRe = re => new RegExp(re.source.replace(/\\s[*+?]*|\\n|\s+/g, '').replaceAll(';\\}', '\\}').replace(/;$/, ''), re.flags);
 export const matchCode = (text, re, message) => assert.match(compact(text), compactRe(re), message);
 export const noMatchCode = (text, re, message) => assert.doesNotMatch(compact(text), compactRe(re), message);
+
+// A context with the settings list in it (extension/settings-schema.js), as every place that uses it loads it first.
+const schemaSource = fs.readFileSync(new URL('../extension/settings-schema.js', import.meta.url), 'utf8');
+export const settingsContext = globals => { const context = vm.createContext(globals); vm.runInContext(schemaSource, context); return context; };
+export const SETTINGS = settingsContext({}).YTMLSSettings;

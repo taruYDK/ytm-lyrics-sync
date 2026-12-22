@@ -9,26 +9,13 @@ function ytmPart(selector) {
   if (el) ytmKeptParts.set(selector, el); else ytmKeptParts.delete(selector);
   return el;
 }
+  // The saved settings the page uses (what each means and starts as: extension/settings-schema.js).
+  const PAGE_SETTINGS = ["enabled", "readingJapanese", "readingEnglish", "trackingPosition", "manualScrollReturnMs",
+    "autoLyricsOnIdle", "focusFade", "wordGlow", "lineFill", "prefetchNextLyrics", "outroNextSong", "paneResizeMotion",
+    "fullscreenProgressLine", "fullscreenIdleCenter", "outroCoverFlight", "lyricsWeight", "lyricsSpacing", "providerOrder", "providerEnabled"];
   const STATE = {
-    enabled: true,
-    fontSize: 32,
-    readingJapanese: true,
-    readingEnglish: true,
-    trackingPosition: 30,
-    manualScrollReturnMs: 3500,
-    wordGlow: true, // 歌っている単語を光らせる
-    lineFill: true, // 行ごとの歌詞を左から塗る（行ごとにしか時間がない歌詞で、歌っている行を左から塗る）
-    outroNextSong: true, // 曲の終わりに次の曲を表示
-    paneResizeMotion: true, // 画面の伸び縮み（歌詞の「…」メニューから開く画面）
-    fullscreenProgressLine: true, // 全画面の進み具合の線（操作が消えている間、画面の下に細い線）
-    outroCoverFlight: true, // 曲が変わるとき、次の曲カードのジャケットを大きいジャケットへ飛ばす（オフでいつもの切り替え）
-    fullscreenIdleCenter: true, // 止まったらジャケットを真ん中へ（全画面で操作が消えたとき、ジャケットと曲名を上下の真ん中へ）
-    lyricsWeight: "normal", // 文字の太さ（細め light・ふつう normal・太め heavy）
-    lyricsSpacing: "normal", // 行の間隔（狭め narrow・ふつう normal・広め wide）
-    prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
+    ...YTMLSSettings.defaults("fontSize", ...PAGE_SETTINGS),
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
-    focusFade: true,
-    autoLyricsOnIdle: true, // 「次のコンテンツ」表示後、無操作なら歌詞タブへ移動
     lines: [],
     syncLevel: "none", // none | line | word | syllable
     hasSync: false,
@@ -116,15 +103,6 @@ function ytmPart(selector) {
     healthPlaybackTime: null,
     healthPlaybackSampleAt: 0,
     healthLastAdvanceAt: 0,
-    providerOrder: ["youtubeMusic", "betterLyrics", "lrclib", "unison", "binilyrics", "karalyr"],
-    providerEnabled: {
-      youtubeMusic: true,
-      betterLyrics: true,
-      lrclib: true,
-      unison: true,
-      binilyrics: true,
-      karalyr: true,
-    },
     lyricCandidates: [],
     candidateSearchKey: "", // track whose providers have all been searched for candidates
     isCollectingCandidates: false,
@@ -191,30 +169,6 @@ function ytmPart(selector) {
   let trackingDisplayResumedAt = 0;
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-  const PROVIDERS = [
-    { key: "youtubeMusic", label: "YouTube Music（行同期）" },
-    { key: "betterLyrics", label: "Better Lyrics" },
-    { key: "lrclib", label: "LRCLIB" },
-    { key: "unison", label: "Unison" },
-    { key: "binilyrics", label: "BiniLyrics" },
-    { key: "karalyr", label: "Karalyr" },
-  ];
-  const DEFAULT_PROVIDER_ORDER = PROVIDERS.map((provider) => provider.key);
-
-  function normalizedProviderOrder(value) {
-    const incoming = Array.isArray(value) ? value.map(String) : [];
-    return [...new Set([...incoming, ...DEFAULT_PROVIDER_ORDER])]
-      .filter((key) => DEFAULT_PROVIDER_ORDER.includes(key));
-  }
-
-  function normalizedProviderEnabled(value) {
-    const raw = value && typeof value === "object" ? value : {};
-    const enabled = {};
-    for (const key of DEFAULT_PROVIDER_ORDER) enabled[key] = raw[key] !== false;
-    if (!Object.values(enabled).some(Boolean)) enabled.lrclib = true;
-    return enabled;
-  }
 
   function providerPriority(providerKey) {
     if (String(providerKey || "") === "local") return -1;

@@ -52,6 +52,7 @@
         "https://music.youtube.com/*"
       ],
       "js": [
+        "settings-schema.js",
         "space-playback.js",
         "details-motion.js",
         "content.js",

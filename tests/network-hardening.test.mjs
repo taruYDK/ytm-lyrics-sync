@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {settingsContext} from './sources.mjs';
 const PROVIDER_HELPERS = "function trackKeyWanted(k){return Boolean(k)&&(k===STATE.lastTrackKey||Boolean(STATE.prefetchKeys&&STATE.prefetchKeys.has(k)));}function providerStatus(k,t){if(k===STATE.lastTrackKey&&typeof setStatus==='function')setStatus(t);}\n";
 const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
 function requestHarness(response) {
@@ -32,5 +33,5 @@ test('English dictionary stays in service and only requested entries are returne
  let handler,loads=0;const c=vm.createContext({chrome:{runtime:{id:'self',getURL:path=>'chrome-extension://self/'+path,onMessage:{addListener:f=>handler=f}}},fetch:async url=>{loads++;return{ok:true,json:async()=>({hello:'ハロー',secret:'シークレット'})}}});vm.runInContext(read('extension/readings-service.js'),c);const request=(id,words=['hello'])=>new Promise(r=>handler({type:'YTMLS_ENGLISH_READINGS',words},{id},r));assert.equal((await request('other')).ok,false);assert.equal(loads,0);const result=await request('self');assert.equal(result.dictionary.hello,'ハロー');assert.equal(result.dictionary.secret,undefined);await request('self');assert.equal(loads,1);assert.equal((await request('self',['INVALID'])).ok,false);
 });
 test('legacy sync keys are removed only when a legacy value was loaded',()=>{
- for(const old of [false,true]){let removed=[];const c=vm.createContext({STATE:{},DEFAULT_PROVIDER_ORDER:[],normalizedProviderOrder:()=>[],normalizedProviderEnabled:()=>({}),applySettings(){},tick(){},chrome:{runtime:{},storage:{onChanged:{addListener(){}},sync:{get:(defaults,cb)=>cb({...defaults,enabled:false,uiVersion:6,...(old?{trackingMode:'old'}:{})}),remove:(keys,cb)=>{removed=Array.from(keys);cb();}}}}});vm.runInContext(read('src/content/settings.js'),c);c.loadSettings();assert.deepEqual(removed,old?['trackingMode']:[]);}
+ for(const old of [false,true]){let removed=[];const c=settingsContext({STATE:{},PAGE_SETTINGS:['enabled'],applySettings(){},tick(){},chrome:{runtime:{},storage:{onChanged:{addListener(){}},sync:{get:(defaults,cb)=>cb({...defaults,enabled:false,uiVersion:6,...(old?{trackingMode:'old'}:{})}),remove:(keys,cb)=>{removed=Array.from(keys);cb();}}}}});vm.runInContext(read('src/content/settings.js'),c);c.loadSettings();assert.deepEqual(removed,old?['trackingMode']:[]);}
 });

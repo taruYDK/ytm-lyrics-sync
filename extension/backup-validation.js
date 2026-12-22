@@ -91,18 +91,9 @@ globalThis.YTMLSBackupValidation = (() => {
   }
   function sync(data) {
     requireValue(map(data),'sync');safeTree(data,'sync');
-    for (const key of ['enabled','focusFade','trackingEnabled','autoLyricsOnIdle','readingJapanese','readingEnglish','showTranslation','fontSizePerSong','wordGlow','prefetchNextLyrics','outroNextSong','paneResizeMotion','fullscreenProgressLine','fullscreenIdleCenter','lineFill','levelSongs','outroCoverFlight']) if (key in data) requireValue(typeof data[key] === 'boolean',key);
-    const ranges={fontSize:[10,100],trackingPosition:[25,65],manualScrollReturnMs:[1000,10000],uiVersion:[0,100000]};
-    for (const [key,[min,max]] of Object.entries(ranges)) if (key in data) requireValue(finite(data[key]) && data[key]>=min && data[key]<=max,key);
-    if ('backupReminderThreshold' in data) requireValue(Number.isInteger(data.backupReminderThreshold) && data.backupReminderThreshold>=1 && data.backupReminderThreshold<=1000,'backupReminderThreshold');
-    if ('wordTrackingStyle' in data) requireValue(['smooth','silky'].includes(data.wordTrackingStyle),'wordTrackingStyle');
-    if ('pauseFadeMs' in data) requireValue([0,300,700].includes(data.pauseFadeMs),'pauseFadeMs');
-    if ('lyricsWeight' in data) requireValue(['light','normal','heavy'].includes(data.lyricsWeight),'lyricsWeight');
-    if ('lyricsSpacing' in data) requireValue(['narrow','normal','wide'].includes(data.lyricsSpacing),'lyricsSpacing');
-    if ('fullscreenAlign' in data) requireValue(['left','center'].includes(data.fullscreenAlign),'fullscreenAlign');
-    const providers=['youtubeMusic','betterLyrics','lrclib','unison','binilyrics','karalyr'];
-    if ('providerOrder' in data) requireValue(Array.isArray(data.providerOrder) && data.providerOrder.every(key=>providers.includes(key)),'providerOrder');
-    if ('providerEnabled' in data) requireValue(map(data.providerEnabled) && Object.entries(data.providerEnabled).every(([key,value])=>providers.includes(key) && typeof value==='boolean'),'providerEnabled');
+    // Every setting it holds must be a value this version could have saved (settings-schema.js); a name
+    // it does not know is left out by the restore.
+    for (const [key, value] of Object.entries(data)) requireValue(YTMLSSettings.valid(key, value) !== false, key);
   }
   function recoverLocal(data) {
     requireValue(map(data),'local');

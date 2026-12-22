@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
 import {kanaToRomaji} from '../src/core/practice.mjs';
-import {featureSource, matchCode, noMatchCode} from './sources.mjs';
+import {featureSource, matchCode, noMatchCode, settingsContext} from './sources.mjs';
 const read=name=>fs.readFileSync(new URL('../'+name,import.meta.url),'utf8');
 test('romaji: digraphs, gemination, nasal boundary, long vowels and mixed text',()=>{
  for(const [input,expected] of [['キョウ','kyou'],['マッチ','matchi'],['しんよう','shin\'you'],['スーパー','suupaa'],['ﾌｧｲﾙ','fairu'],['歌 ABC','歌 ABC'],['ニッポン','nippon']])assert.equal(kanaToRomaji(input),expected);
 });
 function harness(){
  const lines=[{text:'同じ',time:10},{text:'同じ',time:20}];const seeks=[];let id='one',time=0,now=2000;
- const c=vm.createContext({STATE:{enabled:true,displayedVideoId:'one',lines,fontSize:32,readingJapanese:true,readingEnglish:true},getAuthoritativeVideoId:()=>id,applySettings:()=>{},refreshLyricsReadings:()=>{},getVideoElement:()=>({}),getAuthoritativePlaybackTime:()=>time,getFreshPlayerSnapshot:()=>({playerState:1}),getAuthoritativeDuration:()=>100,playbackTimeForLyricsTime:t=>t-.5,requestPlayerSeek:(...args)=>seeks.push(args),performance:{now:()=>now}});
+ const c=settingsContext({STATE:{enabled:true,displayedVideoId:'one',lines,fontSize:32,readingJapanese:true,readingEnglish:true},getAuthoritativeVideoId:()=>id,applySettings:()=>{},refreshLyricsReadings:()=>{},getVideoElement:()=>({}),getAuthoritativePlaybackTime:()=>time,getFreshPlayerSnapshot:()=>({playerState:1}),getAuthoritativeDuration:()=>100,playbackTimeForLyricsTime:t=>t-.5,requestPlayerSeek:(...args)=>seeks.push(args),performance:{now:()=>now}});
  c.window={addEventListener(){}};
  c.getVideoId=()=>id;
  c.document={documentElement:{classList:{contains:()=>false}}};

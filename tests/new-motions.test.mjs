@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {featureSource, matchCode} from './sources.mjs';
+import {featureSource, matchCode, SETTINGS} from './sources.mjs';
 
 const read = file => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 
@@ -111,10 +111,7 @@ test('outro next: nothing with 1 曲リピート, no next song, or once the outr
 test('outro next: its own setting (on at first, kept in backups); off shows no card', async () => {
   const ext = file => read('extension/' + file);
   assert.match(ext('popup.html'), /id="outroNextSongToggle"[^>]*checked/);
-  assert.match(ext('popup.js'), /outroNextSong: outroNextSongToggle\.checked/);
-  assert.match(ext('backup.js'), /"outroNextSong"/);
-  assert.match(ext('backup-validation.js'), /'outroNextSong'/);
-  assert.match(read('src/content/settings.js'), /STATE\.outroNextSong = data\.outroNextSong !== false/);
+  assert.ok(SETTINGS.spec('outroNextSong'));
   const o = outroContext();
   o.context.STATE.outroNextSong = false;
   await o.context.showOutroNext(true);

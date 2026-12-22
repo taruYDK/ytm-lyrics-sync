@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {featureSource, matchCode} from './sources.mjs';
+import {featureSource, matchCode, SETTINGS} from './sources.mjs';
 const PROVIDER_HELPERS = "function trackKeyWanted(k){return Boolean(k)&&(k===STATE.lastTrackKey||Boolean(STATE.prefetchKeys&&STATE.prefetchKeys.has(k)));}function providerStatus(k,t){if(k===STATE.lastTrackKey&&typeof setStatus==='function')setStatus(t);}\n";
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
@@ -175,7 +175,7 @@ test('fullscreen idle: the controls fade, a hairline shows the progress (setting
   assert.match(shell, /#ytmls-fullscreen\.ytmls-full-idle:not\(\[data-timeline="off"\]\) > \.ytmls-full-timeline \{ opacity: 1;/);
   // The first wake() runs while the view is built, before it is the open view: it must still start the timer.
   assert.doesNotMatch(now, /if \(practiceFullscreen !== box\) return;/);
-  for (const file of ['src/content/state.js', 'src/content/settings.js', 'extension/popup.js', 'extension/popup.html', 'extension/backup.js', 'extension/backup-validation.js']) assert.match(read(file), /fullscreenProgressLine/, file);
+  assert.ok(SETTINGS.spec('fullscreenProgressLine'));
 });
 
 test('lyric lines: resting the mouse on one shows the time it jumps to', () => {
@@ -242,10 +242,7 @@ test('文字の太さ・行の間隔: a setting each, on the page, ふつう unc
   assert.match(settings, /function applyLyricsTypeSettings\(\)/);
   assert.match(css, /html\[data-ytmls-lyrics-weight="light"\][^{]*\{ font-weight: 600 !important; \}/);
   assert.match(css, /html\[data-ytmls-lyrics-spacing="wide"\][^{]*\{ --ytmls-line-pad: 18px;/);
-  for (const file of ['src/content/state.js', 'extension/popup.js', 'extension/popup.html', 'extension/backup.js', 'extension/backup-validation.js']) {
-    assert.match(read(file), /lyricsWeight/, file);
-    assert.match(read(file), /lyricsSpacing/, file);
-  }
+  assert.ok(SETTINGS.spec('lyricsWeight') && SETTINGS.spec('lyricsSpacing'));
 });
 
 test('button springs: with motion off, a press measures nothing (still() is checked first)', () => {
@@ -274,7 +271,7 @@ test('full screen: with the controls faded, the artwork and title glide down to 
   assert.match(now, /const idleCenter = STATE\.fullscreenIdleCenter === false \? 'off' : 'on';/);
   const css = read('extension/apple-shell.css');
   assert.match(css, /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\):not\(\[data-no-lyrics="true"\]\) \.ytmls-full-now > \.ytmls-full-head \{\n  transform: translateY\(var\(--ytmls-idle-shift, 0px\)\)/);
-  for (const file of ['src/content/state.js', 'src/content/settings.js', 'extension/popup.js', 'extension/popup.html', 'extension/backup.js', 'extension/backup-validation.js']) assert.match(read(file), /fullscreenIdleCenter/, file);
+  assert.ok(SETTINGS.spec('fullscreenIdleCenter'));
 });
 
 test('settings page: names say what they change, and the search also finds the old names (data-search)', () => {
@@ -290,7 +287,7 @@ test('setting 行ごとの歌詞を左から塗る: off, the line being sung lig
   assert.match(tracking, /const lineFillOn = STATE\.lineFill !== false;/);
   assert.match(tracking, /if \(!lineFillOn && lineFillLeft\) \{ clearLineFill\(children, -1\); lineFillLeft = false; \}/);
   assert.match(tracking, /if \(idx >= 0 && lineFillOn\) updateLineFill\(idx, adjustedTime\);/);
-  for (const file of ['src/content/state.js', 'src/content/settings.js', 'extension/popup.js', 'extension/popup.html', 'extension/backup.js', 'extension/backup-validation.js']) assert.match(read(file), /lineFill/, file);
+  assert.ok(SETTINGS.spec('lineFill'));
 });
 
 test('Mac-style screen: switched off and on again in the same place, the cover is fitted again (not left at YouTube Music\'s smaller size)', () => {

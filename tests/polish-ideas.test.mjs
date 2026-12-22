@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {featureSource} from './sources.mjs';
+import {featureSource, SETTINGS} from './sources.mjs';
 const read = path => fs.readFileSync(path, 'utf8');
 
 test('lyrics panel fades at the bottom edge too', () => {
@@ -131,11 +131,8 @@ test('the outro cover flight moves only transform (smooth even while the page is
 
 test('the outro cover flight can be turned off (setting outroCoverFlight, the usual change)', () => {
   assert.match(read('src/content/outro-next.js'), /if \(STATE\.outroCoverFlight === false\) return;/);
-  assert.match(read('src/content/settings.js'), /STATE\.outroCoverFlight = data\.outroCoverFlight !== false;/);
-  assert.match(read('src/content/settings.js'), /if \(changes\.outroCoverFlight\) STATE\.outroCoverFlight = changes\.outroCoverFlight\.newValue !== false;/);
+  assert.ok(SETTINGS.spec('outroCoverFlight'));
   assert.match(read('extension/popup.html'), /id="outroCoverFlightToggle"[^>]*checked/);
-  assert.match(read('extension/popup.js'), /saveSyncSetting\(outroCoverFlightToggle, \{ outroCoverFlight: outroCoverFlightToggle\.checked \}, \{ outroCoverFlight: true \}\)/);
-  assert.match(read('extension/backup.js'), /"outroCoverFlight",/);
 });
 
 test('review 16: a fading tint is not reused, the same song flies again later, the toolbar lyric follows the page at once', () => {

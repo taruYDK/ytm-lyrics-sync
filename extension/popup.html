@@ -22,7 +22,7 @@
     <p class="sidebar-note">変更は自動で保存されます。</p>
   </aside>
   <main class="settings-content" aria-label="設定の内容">
-    <div class="content-toolbar"><h1 id="contentTitle">歌詞の見た目</h1><div class="master-control"><span>拡張機能のON／OFF</span><label class="switch" title="歌詞・背景など、この拡張機能のすべてをまとめてON／OFF"><input type="checkbox" id="enabledToggle" aria-label="歌詞と背景テーマをまとめて有効にする"><span class="slider"></span></label>
+    <div class="content-toolbar"><h1 id="contentTitle">歌詞の見た目</h1><div class="master-control"><span>拡張機能のON／OFF</span><label class="switch" title="歌詞・背景など、この拡張機能のすべてをまとめてON／OFF"><input type="checkbox" id="enabledToggle" aria-label="歌詞と背景テーマをまとめて有効にする" checked><span class="slider"></span></label>
 </div></div>
     <p class="search-empty" id="searchEmpty" hidden>見つかりませんでした</p>
     <div id="settings-appearance">
@@ -49,15 +49,15 @@
     </div>
     <div class="setting-row" data-search="現在行フォーカス ぼかし ぼかす 薄く">
       <div class="label-block"><label class="label" for="focusFadeToggle">歌っている行だけくっきり</label><div class="hint">歌っている行をはっきり見せ、離れた行ほど薄くぼかします</div></div>
-      <label class="switch small"><input type="checkbox" id="focusFadeToggle" aria-label="歌っている行だけくっきり" /><span class="slider"></span></label>
+      <label class="switch small"><input type="checkbox" id="focusFadeToggle" aria-label="歌っている行だけくっきり" checked><span class="slider"></span></label>
     </div>
     <div class="setting-row" data-search="光 グロー 単語">
       <div class="label-block"><label class="label" for="wordGlowToggle">歌っている単語を光らせる</label><div class="hint">単語ごとに同期する歌詞で、今の単語をふわっと光らせます</div></div>
-      <label class="switch small"><input type="checkbox" id="wordGlowToggle" aria-label="歌っている単語を光らせる" /><span class="slider"></span></label>
+      <label class="switch small"><input type="checkbox" id="wordGlowToggle" aria-label="歌っている単語を光らせる" checked><span class="slider"></span></label>
     </div>
     <div class="setting-row" data-search="YouTube Music 塗る 塗り 進む 動く 行同期">
       <div class="label-block"><label class="label" for="lineFillToggle">行ごとの歌詞を左から塗る</label><div class="hint">YouTube Music の歌詞など、行ごとにしか時間がない歌詞で、歌っている行を左から少しずつ白く塗ります。オフにすると、前のように行全体が光るだけになります</div></div>
-      <label class="switch small"><input type="checkbox" id="lineFillToggle" aria-label="行ごとの歌詞を左から塗る" /><span class="slider"></span></label>
+      <label class="switch small"><input type="checkbox" id="lineFillToggle" aria-label="行ごとの歌詞を左から塗る" checked><span class="slider"></span></label>
     </div>
     </div>
     <details class="help-details"><summary>すべての曲の設定と、1曲だけの設定について</summary><p class="info">ここで変えると、すべての曲に効きます。曲ごとの文字サイズ・読み・訳・ローマ字は、歌詞の上の「…」メニューの「表示」で、この曲だけ切り替えられます。</p></details>
@@ -66,10 +66,10 @@
     <h2 class="section-title">ふりがな・読み</h2><p class="section-description">歌詞の上に小さく出す読みです。ここでオフにすると、1曲だけの設定でオンにしていても出ません。</p>
     <div class="settings-group">
     <div class="setting-row" data-search="ルビ 読み仮名 よみがな"><div class="label-block"><label class="label" for="readingJapaneseToggle">漢字のふりがな</label><div class="hint">漢字の上にひらがなを表示</div></div>
-<label class="switch small"><input type="checkbox" id="readingJapaneseToggle" aria-label="漢字のふりがな" /><span class="slider"></span></label>
+<label class="switch small"><input type="checkbox" id="readingJapaneseToggle" aria-label="漢字のふりがな" checked><span class="slider"></span></label>
 </div>
     <div class="setting-row" data-search="ルビ 読み仮名 発音 英語"><div class="label-block"><label class="label" for="readingEnglishToggle">英語のカタカナ読み</label><div class="hint">英単語の上に発音の目安を表示</div></div>
-<label class="switch small"><input type="checkbox" id="readingEnglishToggle" aria-label="英語のカタカナ読み" /><span class="slider"></span></label>
+<label class="switch small"><input type="checkbox" id="readingEnglishToggle" aria-label="英語のカタカナ読み" checked><span class="slider"></span></label>
 </div>
     </div>
     <div class="hint" style="margin-top:10px">読みは自動で付けるので、間違えることがあります。</div>
@@ -99,7 +99,7 @@
     </div>
     <div class="setting-row" data-search="無操作 自動表示 タブ 次のコンテンツ">
       <div class="label-block"><label class="label" for="autoLyricsOnIdleToggle">しばらく触らないと歌詞のタブへ戻る</label><div class="hint">再生画面で「次のコンテンツ」などを見たまま2秒（Mac 版ミュージック風の画面では2.5秒）操作しないと、歌詞のタブに戻ります</div></div>
-      <label class="switch small"><input type="checkbox" id="autoLyricsOnIdleToggle" aria-label="しばらく触らないと歌詞のタブへ戻る" /><span class="slider"></span></label>
+      <label class="switch small"><input type="checkbox" id="autoLyricsOnIdleToggle" aria-label="しばらく触らないと歌詞のタブへ戻る" checked><span class="slider"></span></label>
     </div>
     </div>
     <p id="trackingSettingsStatus" class="hint" role="status"></p>
@@ -147,7 +147,7 @@
     <h2 class="section-title">歌詞の入手先</h2><p class="section-description">歌詞をどのサイトから探すかと、探す順番です。</p>
     <div class="settings-group prefetch-group"><div class="setting-row" data-search="先読み 次の曲">
       <div class="label-block"><label class="label" for="prefetchNextLyricsToggle">次の曲の歌詞を先に読み込む</label><div class="hint">次に流れる曲の歌詞を先に探しておきます。曲が変わるとすぐに歌詞が出ます</div></div>
-      <label class="switch small"><input type="checkbox" id="prefetchNextLyricsToggle" aria-label="次の曲の歌詞を先に読み込む" /><span class="slider"></span></label>
+      <label class="switch small"><input type="checkbox" id="prefetchNextLyricsToggle" aria-label="次の曲の歌詞を先に読み込む" checked><span class="slider"></span></label>
     </div></div>
     <div id="providerList" class="provider-list" data-search="YouTube Music ユーチューブ オフ 使わない 入手先 提供元"></div>
     <div class="hint group-note">自分で追加した歌詞（ローカル歌詞）は、ほかの入手先より先に使います（歌詞候補でほかの歌詞を固定したときは、あとから選んだほうを使います）。その下の6つの入手先は、左のチェックを外すと使わなくなります（例：YouTube Music の歌詞を使いたくないときは「YouTube Music（行同期）」のチェックを外す）。右端の ≡ をドラッグすると、探す順番を変えられます。</div>
@@ -177,7 +177,9 @@
 <script src="details-motion.js"></script>
 <script src="popup-range.js"></script>
 <script src="backup-reminder.js"></script>
+<script src="settings-schema.js"></script>
 <script src="popup.js"></script>
+<script src="provider-list.js"></script>
 <script src="music-glass-quick.js"></script>
 <script src="apple-shell-popup.js"></script>
 <script src="music-glass-popup-details.js"></script>

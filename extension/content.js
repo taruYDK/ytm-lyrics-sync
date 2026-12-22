@@ -193,26 +193,13 @@ function ytmPart(selector) {
   if (el) ytmKeptParts.set(selector, el); else ytmKeptParts.delete(selector);
   return el;
 }
+  // The saved settings the page uses (what each means and starts as: extension/settings-schema.js).
+  const PAGE_SETTINGS = ["enabled", "readingJapanese", "readingEnglish", "trackingPosition", "manualScrollReturnMs",
+    "autoLyricsOnIdle", "focusFade", "wordGlow", "lineFill", "prefetchNextLyrics", "outroNextSong", "paneResizeMotion",
+    "fullscreenProgressLine", "fullscreenIdleCenter", "outroCoverFlight", "lyricsWeight", "lyricsSpacing", "providerOrder", "providerEnabled"];
   const STATE = {
-    enabled: true,
-    fontSize: 32,
-    readingJapanese: true,
-    readingEnglish: true,
-    trackingPosition: 30,
-    manualScrollReturnMs: 3500,
-    wordGlow: true, // 歌っている単語を光らせる
-    lineFill: true, // 行ごとの歌詞を左から塗る（行ごとにしか時間がない歌詞で、歌っている行を左から塗る）
-    outroNextSong: true, // 曲の終わりに次の曲を表示
-    paneResizeMotion: true, // 画面の伸び縮み（歌詞の「…」メニューから開く画面）
-    fullscreenProgressLine: true, // 全画面の進み具合の線（操作が消えている間、画面の下に細い線）
-    outroCoverFlight: true, // 曲が変わるとき、次の曲カードのジャケットを大きいジャケットへ飛ばす（オフでいつもの切り替え）
-    fullscreenIdleCenter: true, // 止まったらジャケットを真ん中へ（全画面で操作が消えたとき、ジャケットと曲名を上下の真ん中へ）
-    lyricsWeight: "normal", // 文字の太さ（細め light・ふつう normal・太め heavy）
-    lyricsSpacing: "normal", // 行の間隔（狭め narrow・ふつう normal・広め wide）
-    prefetchNextLyrics: true, // 次の曲の歌詞を先に読み込む
+    ...YTMLSSettings.defaults("fontSize", ...PAGE_SETTINGS),
     prefetchKeys: new Set(), // 先読み中の曲（プロバイダはこの曲の検索も続ける）
-    focusFade: true,
-    autoLyricsOnIdle: true, // 「次のコンテンツ」表示後、無操作なら歌詞タブへ移動
     lines: [],
     syncLevel: "none", // none | line | word | syllable
     hasSync: false,
@@ -300,15 +287,6 @@ function ytmPart(selector) {
     healthPlaybackTime: null,
     healthPlaybackSampleAt: 0,
     healthLastAdvanceAt: 0,
-    providerOrder: ["youtubeMusic", "betterLyrics", "lrclib", "unison", "binilyrics", "karalyr"],
-    providerEnabled: {
-      youtubeMusic: true,
-      betterLyrics: true,
-      lrclib: true,
-      unison: true,
-      binilyrics: true,
-      karalyr: true,
-    },
     lyricCandidates: [],
     candidateSearchKey: "", // track whose providers have all been searched for candidates
     isCollectingCandidates: false,
@@ -375,30 +353,6 @@ function ytmPart(selector) {
   let trackingDisplayResumedAt = 0;
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-  const PROVIDERS = [
-    { key: "youtubeMusic", label: "YouTube Music（行同期）" },
-    { key: "betterLyrics", label: "Better Lyrics" },
-    { key: "lrclib", label: "LRCLIB" },
-    { key: "unison", label: "Unison" },
-    { key: "binilyrics", label: "BiniLyrics" },
-    { key: "karalyr", label: "Karalyr" },
-  ];
-  const DEFAULT_PROVIDER_ORDER = PROVIDERS.map((provider) => provider.key);
-
-  function normalizedProviderOrder(value) {
-    const incoming = Array.isArray(value) ? value.map(String) : [];
-    return [...new Set([...incoming, ...DEFAULT_PROVIDER_ORDER])]
-      .filter((key) => DEFAULT_PROVIDER_ORDER.includes(key));
-  }
-
-  function normalizedProviderEnabled(value) {
-    const raw = value && typeof value === "object" ? value : {};
-    const enabled = {};
-    for (const key of DEFAULT_PROVIDER_ORDER) enabled[key] = raw[key] !== false;
-    if (!Object.values(enabled).some(Boolean)) enabled.lrclib = true;
-    return enabled;
-  }
 
   function providerPriority(providerKey) {
     if (String(providerKey || "") === "local") return -1;
@@ -763,222 +717,141 @@ function perfProbeHint() {
 
 // Feature: settings.js
   // ---------- 設定 ----------
-  function boundedTrackingSetting(value, fallback, min, max) {
-    const number = typeof value === "number" ? value : NaN;
-    return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
-  }
   // 文字の太さ・行の間隔: marks on the page (style.css), written only when they change; the lyrics
   // then line up again on the current line (the lines' height changed).
   function applyLyricsTypeSettings() {
     const root = typeof document === "undefined" ? null : document.documentElement;
     if (!root?.dataset) return;
-    const weight = ["light", "heavy"].includes(STATE.lyricsWeight) ? STATE.lyricsWeight : "normal";
-    const spacing = ["narrow", "wide"].includes(STATE.lyricsSpacing) ? STATE.lyricsSpacing : "normal";
+    const weight = STATE.lyricsWeight, spacing = STATE.lyricsSpacing;
     let changed = false;
     if (root.dataset.ytmlsLyricsWeight !== weight) { root.dataset.ytmlsLyricsWeight = weight; changed = true; }
     if (root.dataset.ytmlsLyricsSpacing !== spacing) { root.dataset.ytmlsLyricsSpacing = spacing; changed = true; }
     if (changed && typeof scheduleTrackingRealignment === "function") scheduleTrackingRealignment();
   }
 
+  // Saved by versions before this one and used by nothing now: cleared when found (trackingEnabled:
+  // the 読むモード switch; lyrics always follow playback).
+  const OLD_SETTINGS = ["trackingMode", "scrollReturnDelay", "sourcePreference", "timingOffsetMs"];
+  function clearOldSettings(data) {
+    const found = OLD_SETTINGS.filter((key) => data[key] !== null && data[key] !== undefined);
+    if (data.trackingEnabled === false) found.push("trackingEnabled");
+    if (!found.length) return;
+    try { chrome.storage.sync.remove(found, () => { void chrome.runtime?.lastError; }); } catch (_) {}
+  }
+
   function loadSettings() {
     try {
-      chrome.storage.sync.get(
-        {
-          enabled: true,
-          fontSize: 32,
-          readingJapanese: true,
-          readingEnglish: true,
-          trackingPosition: 30,
-          manualScrollReturnMs: 3500,
-          trackingEnabled: true, // read only to clear an old saved "off" (読むモード was removed)
-          wordGlow: true,
-          lineFill: true,
-          prefetchNextLyrics: true,
-          outroNextSong: true,
-          paneResizeMotion: true,
-          fullscreenProgressLine: true,
-          fullscreenIdleCenter: true,
-          outroCoverFlight: true,
-          lyricsWeight: "normal",
-          lyricsSpacing: "normal",
-          focusFade: true,
-          autoLyricsOnIdle: true,
-          providerOrder: DEFAULT_PROVIDER_ORDER,
-          providerEnabled: normalizedProviderEnabled({}),
-          uiVersion: 0,
-          trackingMode: null, scrollReturnDelay: null, sourcePreference: null, timingOffsetMs: null,
-        },
-        (data) => {
-          STATE.trackingPosition = boundedTrackingSetting(data.trackingPosition, 30, 25, 65);
-          STATE.manualScrollReturnMs = boundedTrackingSetting(data.manualScrollReturnMs, 3500, 1000, 10000);
-          STATE.readingJapanese = data.readingJapanese !== false;
-          STATE.readingEnglish = data.readingEnglish !== false;
-          STATE.enabled = data.enabled !== false;
-          // 読むモード was removed: lyrics always follow playback. A saved "off" from before is cleared.
-          if (data.trackingEnabled === false) chrome.storage.sync.remove('trackingEnabled', () => void chrome.runtime.lastError);
-          STATE.autoLyricsOnIdle = data.autoLyricsOnIdle !== false;
-          STATE.focusFade = data.focusFade !== false;
-          STATE.wordGlow = data.wordGlow !== false;
-          STATE.lineFill = data.lineFill !== false;
-          STATE.prefetchNextLyrics = data.prefetchNextLyrics !== false;
-          STATE.outroNextSong = data.outroNextSong !== false;
-          STATE.paneResizeMotion = data.paneResizeMotion !== false;
-          STATE.fullscreenProgressLine = data.fullscreenProgressLine !== false;
-          STATE.fullscreenIdleCenter = data.fullscreenIdleCenter !== false;
-          STATE.outroCoverFlight = data.outroCoverFlight !== false;
-          STATE.lyricsWeight = data.lyricsWeight;
-          STATE.lyricsSpacing = data.lyricsSpacing;
-          applyLyricsTypeSettings();
-          STATE.providerOrder = normalizedProviderOrder(data.providerOrder);
-          STATE.providerEnabled = normalizedProviderEnabled(data.providerEnabled);
-
-          // もう使わない昔の設定が残っていれば消す。
-          try {
-            const oldKeys = ["trackingMode", "scrollReturnDelay", "sourcePreference", "timingOffsetMs"].filter(key => data[key] !== null && data[key] !== undefined);
-            if (oldKeys.length) chrome.storage.sync.remove(oldKeys, () => { void chrome.runtime?.lastError; });
-          } catch (_) {}
-
-          if ((data.uiVersion || 0) < 6) {
-            STATE.fontSize = 32;
-            chrome.storage.sync.set({ fontSize: 32, uiVersion: 6 });
-          } else {
-            STATE.fontSize = Number(data.fontSize) || 32;
-          }
-
-          if (typeof applyPracticePrefs === "function") applyPracticePrefs();
-          applySettings();
-          if (STATE.enabled) {
-            STATE.lastTrackKey = null;
-            tick();
-          }
-        }
-      );
-
+      chrome.storage.sync.get({
+        ...YTMLSSettings.defaults("fontSize", "uiVersion", ...PAGE_SETTINGS),
+        trackingEnabled: true,
+        ...Object.fromEntries(OLD_SETTINGS.map((key) => [key, null])),
+      }, applyLoadedSettings);
       chrome.storage.onChanged.addListener((changes, areaName) => {
-        if (!areaName || areaName === "local") {
-          // Edits saved in another tab for the song shown here are applied right away.
-          const editsChange = changes[LYRICS_EDITS_STORAGE_KEY];
-          const shownId = String(STATE.displayedVideoId || "");
-          const editsForShownChanged = Boolean(editsChange && shownId &&
-            JSON.stringify((STATE.lyricsEdits || {})[shownId] || null) !== JSON.stringify((editsChange.newValue || {})[shownId] || null));
-          for (const [key, field] of [
-            [TRACK_TIMING_OFFSETS_STORAGE_KEY, "trackTimingOffsets"],
-            [LYRICS_EDITS_STORAGE_KEY, "lyricsEdits"],
-            [MANUAL_SEARCH_STORAGE_KEY, "manualSearchOverrides"],
-          ]) {
-            if (changes[key]) STATE[field] = changes[key].newValue || {};
-          }
-          if (editsForShownChanged && lyricsToolsPaneMode !== "edit" && typeof activeOriginalLyricsCandidate === "function") {
-            const candidate = activeOriginalLyricsCandidate();
-            const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
-            if (candidate && info && STATE.lastTrackKey) applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
-          }
-          if (typeof LYRICS_CACHE_STORAGE_KEY !== "undefined" && changes[LYRICS_CACHE_STORAGE_KEY]) mergeLyricsCacheChange(changes[LYRICS_CACHE_STORAGE_KEY]);
-          if (changes[TRACK_TIMING_OFFSETS_STORAGE_KEY]) {
-            updateTrackTimingControl();
-            const media = getVideoElement();
-            if (STATE.enabled && STATE.hasSync && canTrackCurrentPlayback(media)) {
-              updateHighlight(getAuthoritativePlaybackTime(media) || 0, true);
-            }
-          }
-          if (changes[PINNED_LYRICS_STORAGE_KEY]) {
-            const value = changes[PINNED_LYRICS_STORAGE_KEY].newValue;
-            STATE.pinnedLyrics = value && typeof value === "object" ? value : {};
-            STATE.pinnedLyricsLoaded = true;
-          }
-          if (changes[LOCAL_LYRICS_STORAGE_KEY]) {
-            const value = changes[LOCAL_LYRICS_STORAGE_KEY].newValue;
-            STATE.localLyrics = value && typeof value === "object" ? value : {};
-            STATE.localLyricsLoaded = true;
-          }
-          if (changes[PINNED_LYRICS_STORAGE_KEY] || changes[LOCAL_LYRICS_STORAGE_KEY]) {
-            updateLyricsToolsUi();
-          }
-        }
-
-        if (areaName && areaName !== "sync") return;
-        if (changes.readingJapanese || changes.readingEnglish) {
-          if (changes.readingJapanese) STATE.readingJapanese = changes.readingJapanese.newValue !== false;
-          if (changes.readingEnglish) STATE.readingEnglish = changes.readingEnglish.newValue !== false;
-          void refreshLyricsReadings();
-        }
-        if (changes.trackingPosition) {
-          STATE.trackingPosition = boundedTrackingSetting(changes.trackingPosition.newValue, 30, 25, 65);
-          scheduleTrackingRealignment();
-        }
-        if (changes.manualScrollReturnMs) {
-          STATE.manualScrollReturnMs = boundedTrackingSetting(changes.manualScrollReturnMs.newValue, 3500, 1000, 10000);
-          if (isManualScrollPaused()) pauseAutoScrollFromUser();
-        }
-        if (changes.enabled) {
-          STATE.enabled = changes.enabled.newValue !== false;
-          if (STATE.enabled) STATE.lastTrackKey = null;
-          // Turned off in an outro: the next-song card and its colour in the background go too (the
-          // tick that would take them away stops with the extension).
-          else if (STATE.lyricsOutro && typeof setLyricsOutro === "function") setLyricsOutro(false);
-          applySettings();
-          tick();
-        }
-
-        if (changes.fontSize) {
-          STATE.fontSize = Number(changes.fontSize.newValue) || 32;
-          applySettings();
-          scheduleTrackingRealignment();
-        }
-
-
-        if (changes.wordGlow) {
-          STATE.wordGlow = changes.wordGlow.newValue !== false;
-          applySettings();
-        }
-        // The next tick fills the line again, or takes the fill off (tracking.js lineFillLeft).
-        if (changes.lineFill) STATE.lineFill = changes.lineFill.newValue !== false;
-
-        if (changes.paneResizeMotion) STATE.paneResizeMotion = changes.paneResizeMotion.newValue !== false;
-        if (changes.fullscreenProgressLine) STATE.fullscreenProgressLine = changes.fullscreenProgressLine.newValue !== false;
-        if (changes.fullscreenIdleCenter) STATE.fullscreenIdleCenter = changes.fullscreenIdleCenter.newValue !== false;
-        if (changes.outroCoverFlight) STATE.outroCoverFlight = changes.outroCoverFlight.newValue !== false;
-        if (changes.lyricsWeight || changes.lyricsSpacing) {
-          if (changes.lyricsWeight) STATE.lyricsWeight = changes.lyricsWeight.newValue;
-          if (changes.lyricsSpacing) STATE.lyricsSpacing = changes.lyricsSpacing.newValue;
-          applyLyricsTypeSettings();
-        }
-        if (changes.prefetchNextLyrics) STATE.prefetchNextLyrics = changes.prefetchNextLyrics.newValue !== false;
-        if (changes.outroNextSong) {
-          STATE.outroNextSong = changes.outroNextSong.newValue !== false;
-          // Turned on in the outro: the card comes now; turned off: it goes.
-          if (typeof showOutroNext === "function") void showOutroNext(STATE.outroNextSong && STATE.lyricsOutro);
-        }
-
-        if (changes.focusFade) {
-          STATE.focusFade = changes.focusFade.newValue !== false;
-          applySettings();
-          const media = getVideoElement();
-          if (media && STATE.hasSync && canTrackCurrentPlayback(media)) updateHighlight(getAuthoritativePlaybackTime(media) || 0, true);
-        }
-
-        if (changes.autoLyricsOnIdle) {
-          STATE.autoLyricsOnIdle = changes.autoLyricsOnIdle.newValue !== false;
-          if (!STATE.autoLyricsOnIdle) {
-            cancelLyricsAutoOpen();
-          } else {
-              armLyricsAutoOpenIfNeeded(getAuthoritativeVideoId());
-          }
-        }
-
-        if (changes.providerOrder || changes.providerEnabled) {
-          STATE.providerOrder = normalizedProviderOrder(
-            changes.providerOrder ? changes.providerOrder.newValue : STATE.providerOrder
-          );
-          STATE.providerEnabled = normalizedProviderEnabled(
-            changes.providerEnabled ? changes.providerEnabled.newValue : STATE.providerEnabled
-          );
-          deleteLyricsCacheForVideoId(getAuthoritativeVideoId());
-          restartLyricsSearch("提供元設定を反映して再検索中…");
-        }
+        if (!areaName || areaName === "local") applyLocalDataChanges(changes);
+        if (!areaName || areaName === "sync") applySettingChanges(changes);
       });
     } catch (_) {
       // 拡張機能再読み込み直後などは無視
+    }
+  }
+
+  function applyLoadedSettings(data) {
+    for (const key of PAGE_SETTINGS) STATE[key] = YTMLSSettings.read(key, data[key]);
+    applyLyricsTypeSettings();
+    clearOldSettings(data);
+    if ((data.uiVersion || 0) < 6) {
+      STATE.fontSize = 32;
+      chrome.storage.sync.set({ fontSize: 32, uiVersion: 6 });
+    } else {
+      STATE.fontSize = Number(data.fontSize) || 32;
+    }
+
+    if (typeof applyPracticePrefs === "function") applyPracticePrefs();
+    applySettings();
+    if (STATE.enabled) {
+      STATE.lastTrackKey = null;
+      tick();
+    }
+  }
+
+  // The line being sung shown again where it is now (its timing or look changed).
+  function refreshCurrentLine() {
+    const media = getVideoElement();
+    if (media && STATE.hasSync && canTrackCurrentPlayback(media)) updateHighlight(getAuthoritativePlaybackTime(media) || 0, true);
+  }
+
+  // Song data (edits, timing, pinned and own lyrics) saved here or in another tab.
+  function applyLocalDataChanges(changes) {
+    // Edits saved in another tab for the song shown here are applied right away.
+    const editsChange = changes[LYRICS_EDITS_STORAGE_KEY];
+    const shownId = String(STATE.displayedVideoId || "");
+    const editsForShownChanged = Boolean(editsChange && shownId &&
+      JSON.stringify((STATE.lyricsEdits || {})[shownId] || null) !== JSON.stringify((editsChange.newValue || {})[shownId] || null));
+    for (const [key, field] of [
+      [TRACK_TIMING_OFFSETS_STORAGE_KEY, "trackTimingOffsets"],
+      [LYRICS_EDITS_STORAGE_KEY, "lyricsEdits"],
+      [MANUAL_SEARCH_STORAGE_KEY, "manualSearchOverrides"],
+    ]) {
+      if (changes[key]) STATE[field] = changes[key].newValue || {};
+    }
+    if (editsForShownChanged && lyricsToolsPaneMode !== "edit" && typeof activeOriginalLyricsCandidate === "function") {
+      const candidate = activeOriginalLyricsCandidate();
+      const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
+      if (candidate && info && STATE.lastTrackKey) applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
+    }
+    if (typeof LYRICS_CACHE_STORAGE_KEY !== "undefined" && changes[LYRICS_CACHE_STORAGE_KEY]) mergeLyricsCacheChange(changes[LYRICS_CACHE_STORAGE_KEY]);
+    if (changes[TRACK_TIMING_OFFSETS_STORAGE_KEY]) {
+      updateTrackTimingControl();
+      if (STATE.enabled) refreshCurrentLine();
+    }
+    for (const [key, field, loaded] of [
+      [PINNED_LYRICS_STORAGE_KEY, "pinnedLyrics", "pinnedLyricsLoaded"],
+      [LOCAL_LYRICS_STORAGE_KEY, "localLyrics", "localLyricsLoaded"],
+    ]) {
+      if (!changes[key]) continue;
+      const value = changes[key].newValue;
+      STATE[field] = value && typeof value === "object" ? value : {};
+      STATE[loaded] = true;
+    }
+    if (changes[PINNED_LYRICS_STORAGE_KEY] || changes[LOCAL_LYRICS_STORAGE_KEY]) updateLyricsToolsUi();
+  }
+
+  // Settings changed in the settings screen (or another tab): the new values first, then what has to
+  // happen at once. The rest (lineFill, paneResizeMotion …) is read each time it is used.
+  function applySettingChanges(changes) {
+    for (const key of PAGE_SETTINGS) if (changes[key]) STATE[key] = YTMLSSettings.read(key, changes[key].newValue);
+    if (changes.fontSize) STATE.fontSize = Number(changes.fontSize.newValue) || 32;
+
+    if (changes.readingJapanese || changes.readingEnglish) void refreshLyricsReadings();
+    if (changes.trackingPosition) scheduleTrackingRealignment();
+    if (changes.manualScrollReturnMs && isManualScrollPaused()) pauseAutoScrollFromUser();
+    if (changes.enabled) {
+      if (STATE.enabled) STATE.lastTrackKey = null;
+      // Turned off in an outro: the next-song card and its colour in the background go too (the
+      // tick that would take them away stops with the extension).
+      else if (STATE.lyricsOutro && typeof setLyricsOutro === "function") setLyricsOutro(false);
+      applySettings();
+      tick();
+    }
+    if (changes.fontSize) {
+      applySettings();
+      scheduleTrackingRealignment();
+    }
+    if (changes.wordGlow) applySettings();
+    if (changes.lyricsWeight || changes.lyricsSpacing) applyLyricsTypeSettings();
+    // Turned on in the outro: the card comes now; turned off: it goes.
+    if (changes.outroNextSong && typeof showOutroNext === "function") void showOutroNext(STATE.outroNextSong && STATE.lyricsOutro);
+    if (changes.focusFade) {
+      applySettings();
+      refreshCurrentLine();
+    }
+    if (changes.autoLyricsOnIdle) {
+      if (STATE.autoLyricsOnIdle) armLyricsAutoOpenIfNeeded(getAuthoritativeVideoId());
+      else cancelLyricsAutoOpen();
+    }
+    if (changes.providerOrder || changes.providerEnabled) {
+      deleteLyricsCacheForVideoId(getAuthoritativeVideoId());
+      restartLyricsSearch("提供元設定を反映して再検索中…");
     }
   }
 
@@ -9734,13 +9607,7 @@ const PRACTICE_NEAR_PX = 120; // how close the pointer must come to show the ful
 const PRACTICE_KEY = 'ytmlsTrackDisplayV280';
 // showTranslation: 和訳 for every song (the settings page); each song can still turn it on or off.
 // fontSizePerSong: 文字サイズを曲ごとに覚える (the settings page): 小・中・大 then save for the song only.
-const PRACTICE_GLOBAL_DEFAULTS = {
-  fontSize: 32,
-  readingJapanese: true,
-  readingEnglish: true,
-  showTranslation: false,
-  fontSizePerSong: false
-};
+const PRACTICE_GLOBAL_DEFAULTS = YTMLSSettings.defaults('fontSize', 'readingJapanese', 'readingEnglish', 'showTranslation', 'fontSizePerSong');
 let practiceData = {},
   practiceGlobal = {...PRACTICE_GLOBAL_DEFAULTS};
 let practiceLocalReady = false,
