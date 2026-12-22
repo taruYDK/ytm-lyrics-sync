@@ -148,6 +148,7 @@
     ui.lyric.setAttribute('aria-hidden', 'true');
     info.append(ui.title, ui.subtitle, ui.lyric);
     info.addEventListener('click', togglePlayerPage);
+    for (const el of [info, ui.art]) el.addEventListener('pointerenter', () => { if (playerPageOpen()) readyBehind(); });
     ui.art.addEventListener('click', togglePlayerPage);
     ui.progress = document.createElement('div');
     ui.progress.className = 'ytmls-am-progress';

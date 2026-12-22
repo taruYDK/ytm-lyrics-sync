@@ -72,7 +72,9 @@
   function markPageMoving() {
     root.classList.add('ytmls-am-page-moving');
     clearTimeout(pageMovingTimer);
-    pageMovingTimer = setTimeout(() => root.classList.remove('ytmls-am-page-moving'), 700);
+    // Closing is over sooner (0.3 s): the toolbar's glass comes back right after it.
+    const closing = !layoutEl()?.hasAttribute('player-page-open');
+    pageMovingTimer = setTimeout(() => root.classList.remove('ytmls-am-page-moving'), closing ? 420 : 700);
   }
   function fitPlayerPage() {
     const layout = layoutEl();

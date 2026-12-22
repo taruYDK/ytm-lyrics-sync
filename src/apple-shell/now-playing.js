@@ -335,6 +335,26 @@
   function playerPageOpen() {
     return Boolean(layoutEl()?.hasAttribute('player-page-open'));
   }
+  // The page behind, laid out and the pictures in view decoded, before the Now Playing page closes
+  // over it. Begun as soon as the pointer comes onto the now-playing display (toolbar.js): begun at
+  // the press, the page stood still for a moment before it moved. Kept for a few seconds.
+  let behindReady = null, behindReadyAt = -Infinity;
+  function readyBehind() {
+    if (behindReady && performance.now() - behindReadyAt < 4000) return behindReady;
+    let pictures = [];
+    try {
+      const behind = behindPage();
+      void behind?.offsetHeight;
+      pictures = [...(behind?.querySelectorAll('img') || [])].filter(img => {
+        if (!(img.currentSrc || img.src) || img.complete === false) return false;
+        const r = img.getBoundingClientRect();
+        return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+      }).slice(0, 48);
+    } catch (_) {}
+    behindReadyAt = performance.now();
+    behindReady = Promise.allSettled(pictures.map(img => img.decode?.()));
+    return behindReady;
+  }
   // Close the Now Playing page (YouTube Music's own ⌄ button sits in its hidden player bar).
   function closePlayerPage() {
     if (!playerPageOpen()) return false;
@@ -347,19 +367,8 @@
     // (at most a short wait), and only then does the page start to close.
     markPageMoving();
     requestAnimationFrame(() => {
-      const behind = layoutEl()?.querySelector(':scope > #content, :scope > [slot="content"]');
-      let pictures = [];
-      try {
-        void behind?.offsetHeight;
-        pictures = [...(behind?.querySelectorAll('img') || [])].filter(img => {
-          if (!(img.currentSrc || img.src) || img.complete === false) return false;
-          const r = img.getBoundingClientRect();
-          return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
-        }).slice(0, 48);
-      } catch (_) {}
-      const ready = Promise.allSettled(pictures.map(img => img.decode?.()));
-      Promise.race([ready, new Promise(resolve => setTimeout(resolve, 200))]).then(() => requestAnimationFrame(() => {
-        // The motion's light styles last from here (the wait above came out of their 0.7 s).
+      Promise.race([readyBehind(), new Promise(resolve => setTimeout(resolve, 100))]).then(() => requestAnimationFrame(() => {
+        // The motion's light styles last from here (the wait above came out of their time).
         markPageMoving();
         if (playerPageOpen()) press(barButton('.toggle-player-page-button')) || playerBar()?.click();
       }));

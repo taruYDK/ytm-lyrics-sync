@@ -169,3 +169,11 @@ test('the cover flight into and out of the fullscreen view moves only transform 
   assert.match(fly, /run\(shadow, \{transform: away, opacity: 0\}, \{transform: 'none', opacity: 1\}\);\s*const flight = run\(ghost, \{transform: away\}, \{transform: 'none'\}\);/);
   assert.match(fly, /ghost\.remove\(\);\s*shadow\.remove\(\);/);
 });
+
+test('closing the Now Playing page: ready before the press, no glass blur while it moves, moving at once', () => {
+  assert.match(read('src/apple-shell/toolbar.js'), /addEventListener\('pointerenter', \(\) => \{ if \(playerPageOpen\(\)\) readyBehind\(\); \}\)/);
+  assert.match(read('src/apple-shell/now-playing.js'), /Promise\.race\(\[readyBehind\(\), new Promise\(resolve => setTimeout\(resolve, 100\)\)\]\)/);
+  const css = read('extension/apple-shell.css');
+  assert.match(css, /html\.ytmls-am:not\(\.ytmls-am-page-open, \.ytmls-am-page-moving\) :is\(\.ytmls-am-capsule[^{]*\{\s*backdrop-filter: blur\(20px\)/);
+  assert.match(css, /opacity 190ms ease-out, visibility 0s linear 300ms !important/);
+});

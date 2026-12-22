@@ -217,7 +217,9 @@ html.ytmls-am .ytmls-am-lcd { background: rgb(255 255 255 / .09); }
 /* Over a page, the capsules and the display blur what scrolls under them (glass like the Now
    Playing page, and a row passing under the title does not show through). Only they blur, once
    each, not the strip under them as well: no blur inside a blur. */
-html.ytmls-am:not(.ytmls-am-page-open) :is(.ytmls-am-capsule, .ytmls-am-menu, .ytmls-am-account, .ytmls-am-lcd) {
+/* (Not while the Now Playing page opens or closes: with everything under them moving, each of them
+   had to be blurred again for every frame of it.) */
+html.ytmls-am:not(.ytmls-am-page-open, .ytmls-am-page-moving) :is(.ytmls-am-capsule, .ytmls-am-menu, .ytmls-am-account, .ytmls-am-lcd) {
   backdrop-filter: blur(20px) saturate(160%) !important;
 }
 .ytmls-am-cluster { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -1017,7 +1019,9 @@ html.ytmls-am.ytmls-am.ytmls-am ytmusic-app-layout:not([is-mweb-modernization-en
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
-  transition: transform 300ms cubic-bezier(.45, 0, .55, 1), opacity 170ms ease-in 120ms, visibility 0s linear 300ms !important;
+  /* It answers the press at once: with a slow start and the fade held back 120 ms, nothing seemed to
+     happen for 0.2 s, and the list behind showed through the page still in place. */
+  transition: transform 300ms cubic-bezier(.25, .6, .3, 1), opacity 190ms ease-out, visibility 0s linear 300ms !important;
 }
 html.ytmls-am.ytmls-am.ytmls-am ytmusic-app-layout:not([is-mweb-modernization-enabled]):not([player-fullscreened])[player-page-open] > ytmusic-player-page[slot="player-page"] {
   transform: none !important;
