@@ -8,7 +8,8 @@ function page({protocol = 'chrome-extension:', reduced = false, lightweight = fa
   let click;
   const animations = [];
   const anim = (target, keyframes, options) => {
-    let resolve, reject;
+    let resolve;
+    let reject;
     const a = {
       target,
       keyframes,
@@ -134,6 +135,7 @@ test('the その他 menu and reduced motion keep the plain toggle', () => {
 test('loaded on YouTube Music and on both extension pages', () => {
   const read = name => fs.readFileSync(new URL('../extension/' + name, import.meta.url), 'utf8');
   assert.ok(JSON.parse(read('manifest.json')).content_scripts.some(entry => entry.js?.includes('details-motion.js')));
-  for (const page of ['popup.html', 'backup.html'])
+  for (const page of ['popup.html', 'backup.html']) {
     assert.match(read(page), /<script src="details-motion\.js"><\/script>/);
+  }
 });

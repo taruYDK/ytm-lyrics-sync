@@ -7,9 +7,9 @@ function visibleRect(el) {
 // Where YouTube Music's bar and side menu are changes only when the window or the side menu
 // changes: measured again then (resize, the menu's attributes, a layout follow), otherwise reused
 // for a few seconds. Measuring every 700ms made the browser lay the (large) page out each time.
-let measured = null,
-  measuredAt = 0,
-  measureObserver = null;
+let measured = null;
+let measuredAt = 0;
+let measureObserver = null;
 function invalidateMeasure() {
   measured = null;
 }
@@ -156,8 +156,9 @@ function runSearch(query) {
       new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, composed: true})
     );
     setTimeout(() => {
-      if (id === searchId && !location.pathname.startsWith('/search'))
+      if (id === searchId && !location.pathname.startsWith('/search')) {
         location.assign(`/search?q=${encodeURIComponent(text)}`);
+      }
     }, 1500);
   };
   if (!bridge) {

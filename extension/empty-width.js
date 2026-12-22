@@ -1,12 +1,12 @@
 (() => {
   'use strict';
-  let scheduled = false,
-    source = null,
-    tabs = null,
-    overlay = null,
-    statusSource = null,
-    statusOverlay = null,
-    playerPage = null;
+  let scheduled = false;
+  let source = null;
+  let tabs = null;
+  let overlay = null;
+  let statusSource = null;
+  let statusOverlay = null;
+  let playerPage = null;
   // Declared before anything that reads it (update and syncPageMarks), not halfway down the file.
   let appLayout = null;
   const resize = new ResizeObserver(schedule);
@@ -67,8 +67,8 @@
       resize.observe(source);
       resize.observe(tabs);
     }
-    const box = source.getBoundingClientRect(),
-      tabBox = tabs.getBoundingClientRect();
+    const box = source.getBoundingClientRect();
+    const tabBox = tabs.getBoundingClientRect();
     if (!appLayout?.isConnected) appLayout = document.querySelector('ytmusic-app-layout');
     const layout = appLayout;
     const pageOpen = !layout || layout.hasAttribute('player-page-open') || layout.hasAttribute('player-fullscreened');
@@ -112,8 +112,8 @@
       actions && !actions.hidden && actions.offsetHeight
         ? actions.offsetHeight + (parseFloat(sourceStyle.rowGap) || parseFloat(sourceStyle.gap) || 0)
         : 0;
-    const mainStyle = getComputedStyle(main),
-      subStyle = getComputedStyle(sub);
+    const mainStyle = getComputedStyle(main);
+    const subStyle = getComputedStyle(sub);
     Object.assign(overlay.style, {
       position: 'fixed',
       boxSizing: 'border-box',
@@ -150,27 +150,30 @@
       maxWidth: '100%',
       overflowWrap: 'anywhere'
     });
-    if (!document.getElementById('ytmls-more')?.hasAttribute('open'))
+    if (!document.getElementById('ytmls-more')?.hasAttribute('open')) {
       for (const child of textParts(source)) child.style.opacity = '0';
+    }
     // The lyrics "…" menu open: the menu should lie over the text, but this copy is drawn above the
     // whole page (the menu cannot rise above it). So while it is open, the panel's own text is shown
     // instead, moved onto exactly where the copy draws it (they were about 20px apart), and the copy is
     // hidden: nothing moves, and the menu covers the text like any other page content.
     const more = document.getElementById('ytmls-more');
     const menuOpen = Boolean(more?.hasAttribute('open'));
-    const parts = textParts(source),
-      copies = [...overlay.children];
+    const parts = textParts(source);
+    const copies = [...overlay.children];
     for (const part of parts) part.style.removeProperty('translate');
     if (menuOpen) {
       overlay.style.visibility = 'visible';
       parts.forEach((part, i) => {
-        const from = part.getBoundingClientRect(),
-          to = copies[i]?.getBoundingClientRect();
+        const from = part.getBoundingClientRect();
+        const to = copies[i]?.getBoundingClientRect();
         if (to) part.style.translate = `${Math.round(to.left - from.left)}px ${Math.round(to.top - from.top)}px`;
         part.style.removeProperty('opacity');
       });
       overlay.style.visibility = 'hidden';
-    } else overlay.style.removeProperty('visibility');
+    } else {
+      overlay.style.removeProperty('visibility');
+    }
     const status = document.querySelector('#ytmls-panel #ytmls-helpful .ytmls-fetch-status');
     if (status !== statusSource) {
       if (statusSource) statusSource.style.removeProperty('opacity');
@@ -227,15 +230,16 @@
           [...record.addedNodes, ...record.removedNodes].some(interesting)
         );
       })
-    )
+    ) {
       schedule();
+    }
   });
   function attachPanel() {
     const panel = document.querySelector('#ytmls-panel');
     if (panel === watchedPanel) return;
     panelObserver.disconnect();
     watchedPanel = panel;
-    if (panel)
+    if (panel) {
       panelObserver.observe(panel, {
         childList: true,
         subtree: true,
@@ -243,6 +247,7 @@
         attributes: true,
         attributeFilter: ['hidden']
       });
+    }
     schedule();
   }
   const relevant = node =>
@@ -253,22 +258,24 @@
   // when the Now Playing page opens or changes, and the marks on <html> are updated only for the
   // attributes they read, not for every element's hidden on the page.
   new MutationObserver(records => {
-    let panel = false,
-      marks = false;
+    let panel = false;
+    let marks = false;
     for (const record of records) {
       if (record.type !== 'attributes') {
         if (!panel && [...record.addedNodes, ...record.removedNodes].some(relevant)) panel = true;
         continue;
       }
-      const target = record.target,
-        name = record.attributeName;
+      const target = record.target;
+      const name = record.attributeName;
       if (name === 'player-page-open' || name === 'player-fullscreened') {
         panel = true;
         marks = true;
       } else if (name === 'hidden') {
         if (target.id === 'ytmls-tools-pane') marks = true;
         if (!panel && target.closest?.('ytmusic-player-page')) panel = true;
-      } else if (name === 'open' && target.id === 'ytmls-more') marks = true;
+      } else if (name === 'open' && target.id === 'ytmls-more') {
+        marks = true;
+      }
     }
     if (panel) {
       attachPanel();
@@ -318,20 +325,23 @@
     const closed = Boolean(
       layout && !layout.hasAttribute('player-page-open') && !layout.hasAttribute('player-fullscreened')
     );
-    if (root.classList.contains('ytmls-player-page-closed') !== closed)
+    if (root.classList.contains('ytmls-player-page-closed') !== closed) {
       root.classList.toggle('ytmls-player-page-closed', closed);
+    }
     // By id (a selector list walked the whole page, every row of a long playlist, on each change).
-    const more = document.getElementById('ytmls-more'),
-      pane = document.getElementById('ytmls-tools-pane');
-    const menuOpen = Boolean(more?.hasAttribute('open')),
-      paneOpen = Boolean(pane && !pane.hasAttribute('hidden'));
+    const more = document.getElementById('ytmls-more');
+    const pane = document.getElementById('ytmls-tools-pane');
+    const menuOpen = Boolean(more?.hasAttribute('open'));
+    const paneOpen = Boolean(pane && !pane.hasAttribute('hidden'));
     const menu = menuOpen || paneOpen;
-    if (root.classList.contains('ytmls-lyrics-menu-open') !== menu)
+    if (root.classList.contains('ytmls-lyrics-menu-open') !== menu) {
       root.classList.toggle('ytmls-lyrics-menu-open', menu);
+    }
     // A pane covers the lyrics area, so the empty-state copy hides under it (lyrics-position.css); with
     // the "…" menu the panel text is shown in its place instead, under the menu (update above).
-    if (root.classList.contains('ytmls-lyrics-pane-open') !== paneOpen)
+    if (root.classList.contains('ytmls-lyrics-pane-open') !== paneOpen) {
       root.classList.toggle('ytmls-lyrics-pane-open', paneOpen);
+    }
     if (menuOpen !== lastMenuOpen) {
       lastMenuOpen = menuOpen;
       schedule();

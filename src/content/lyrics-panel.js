@@ -97,15 +97,17 @@ function isLyricsPanelActive() {
     STATE.enabled &&
     lyricsRendererEl === externalLyricsHost &&
     panelEl?.parentElement === externalLyricsHost
-  )
+  ) {
     return true;
+  }
   if (
     !lyricsRendererEl ||
     !lyricsRendererEl.isConnected ||
     lyricsRendererEl.getAttribute('page-type') !== 'MUSIC_PAGE_TYPE_TRACK_LYRICS' ||
     panelEl?.parentElement !== lyricsRendererEl
-  )
+  ) {
     return false;
+  }
   const selected = getSelectedPlayerTab();
   if (!selected) return true; // Older layouts expose only the renderer's page-type.
   return isLyricsLabelText(tabLabel(selected));

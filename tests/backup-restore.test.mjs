@@ -7,8 +7,8 @@ const code = fs
   .readFileSync(new URL('../extension/backup.js', import.meta.url), 'utf8')
   .split('exportButton.addEventListener')[0];
 function harness({failSync = false, failLocal = false, failRollback = false} = {}) {
-  const store = {fontSize: 40},
-    events = [];
+  const store = {fontSize: 40};
+  const events = [];
   let writes = 0;
   const chrome = {
     runtime: {},

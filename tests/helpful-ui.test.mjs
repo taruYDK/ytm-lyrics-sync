@@ -36,8 +36,8 @@ test('helpful UI status distinguishes searching, source, unavailable and disable
 });
 
 test('size presets do not receive inline menu hints that distort the row', () => {
-  let removed = 0,
-    inserted = 0;
+  let removed = 0;
+  let inserted = 0;
   const c = vm.createContext({
     document: {
       createElement: () => {
@@ -142,8 +142,8 @@ test('reload notice is a compact card with a title, one line, a capsule button a
 
 test('reload button skips YouTube Music\'s own "reload this site?" question only after it is pressed', () => {
   const bridge = fs.readFileSync('extension/player-bridge.js', 'utf8');
-  const code = withoutSpaces(bridge),
-    guard = code.indexOf("listen.call(window,'beforeunload'");
+  const code = withoutSpaces(bridge);
+  const guard = code.indexOf("listen.call(window,'beforeunload'");
   assert.ok(guard > 0 && guard < code.indexOf('listen.call(document,`ytmls-bridge-in-${key}`'));
   assert.match(bridge, /if \(!skipLeaveQuestion\) return;\s*event\.stopImmediatePropagation\(\);/);
   assert.match(bridge, /function reloadPage\(\) \{\s*skipLeaveQuestion = true;[\s\S]*?location\.reload\(\);/);

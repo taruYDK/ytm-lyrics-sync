@@ -38,8 +38,8 @@
   // walked from top to bottom, each of its rows, on every frame of a scroll.
   const kept = new Map();
   function keptQuery(selector) {
-    const entry = kept.get(selector),
-      now = typeof performance === 'object' ? performance.now() : Date.now();
+    const entry = kept.get(selector);
+    const now = typeof performance === 'object' ? performance.now() : Date.now();
     if (entry?.el?.isConnected) return entry.el;
     if (entry && !entry.el && now - entry.at < 1000) return null;
     const el = document.querySelector?.(selector) ?? null;
@@ -74,8 +74,9 @@
             (record.type === 'childList' &&
               [...record.addedNodes].some(node => node.tagName === 'IMG' || node.querySelector?.('img')))
         )
-      )
+      ) {
         scheduleArtworkUpdate();
+      }
     });
     // Observe only the player bar, never the scrolling home or lyrics tree.
     artworkObserver.observe(host, {
@@ -90,12 +91,13 @@
     if (
       root.classList.contains('ytmls-extra-motion-disabled') ||
       (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
-    )
+    ) {
       return;
+    }
     const old = canvas.cloneNode(false);
     old.removeAttribute('id');
     old.setAttribute('aria-hidden', 'true');
-    if (backdropSurface)
+    if (backdropSurface) {
       Object.assign(old.style, {
         position: 'fixed',
         inset: '0',
@@ -104,6 +106,7 @@
         zIndex: '-1',
         pointerEvents: 'none'
       });
+    }
     const ctx = old.getContext('2d');
     if (!ctx || !old.animate) return;
     ctx.drawImage(canvas, 0, 0);
@@ -121,8 +124,8 @@
   const surfaceGeometry = new WeakMap();
   function paintSurfaces(tabsOnly = false, reuse = false) {
     if (!themeEnabled()) return;
-    const width = globalThis.innerWidth,
-      height = globalThis.innerHeight;
+    const width = globalThis.innerWidth;
+    const height = globalThis.innerHeight;
     if (!width || !height) return;
     const selectors = [
       'ytmusic-nav-bar',
@@ -161,8 +164,8 @@
       // Sampling a transitioning rectangle can crop outside the bitmap and cache
       // transparent/black strips until the next poll.
       if (!geometry) {
-        let left = 0,
-          top = 0;
+        let left = 0;
+        let top = 0;
         for (let node = host; node; node = node.offsetParent) {
           left += node.offsetLeft || 0;
           top += node.offsetTop || 0;
@@ -182,8 +185,8 @@
         };
         surfaceGeometry.set(host, geometry);
       }
-      const {left, top} = geometry,
-        bounds = {width: geometry.width, height: geometry.height};
+      const {left, top} = geometry;
+      const bounds = {width: geometry.width, height: geometry.height};
       if (!bounds.width || !bounds.height) continue;
       const sx = Math.max(0, Math.min(95, (left / width) * 96));
       const sy = Math.max(0, Math.min(95, (top / height) * 96));
@@ -191,8 +194,9 @@
       const sh = Math.max(1, Math.min(96 - sy, (bounds.height / height) * 96));
       const signature = [artworkRevision, artworkReady, width, height, sx, sy, sw, sh].join(':');
       if (canvas.dataset.paint === signature) continue;
-      if (canvas.dataset.artworkRevision && canvas.dataset.artworkRevision !== String(artworkRevision))
+      if (canvas.dataset.artworkRevision && canvas.dataset.artworkRevision !== String(artworkRevision)) {
         fadeOldCanvas(canvas, host);
+      }
       canvas.dataset.paint = signature;
       canvas.dataset.artworkRevision = String(artworkRevision);
       const context = canvas.getContext('2d');
@@ -201,12 +205,13 @@
         context.drawImage(backdrop, sx, sy, sw, sh, 0, 0, 192, 192);
       }
     }
-    for (const [host, canvas] of surfaces)
+    for (const [host, canvas] of surfaces) {
       if (!host.isConnected) {
         surfaceResizeObserver?.unobserve(host);
         canvas.remove();
         surfaces.delete(host);
       }
+    }
     if (tabsOnly !== true) ensureAurora();
   }
   let tabsFrame = false;
@@ -234,8 +239,9 @@
       event.target?.matches?.(
         'ytmusic-app-layout, ytmusic-player-page, ytmusic-nav-bar, #guide-wrapper, #mini-guide-background'
       )
-    )
+    ) {
       scheduleSurfacePaint();
+    }
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) scheduleSurfacePaint();
@@ -243,7 +249,7 @@
   document.addEventListener('yt-navigate-finish', paintSurfaces);
   // The Mac-style screen turned on or off: YouTube Music's bars hide or show again, painted then.
   let macShown = Boolean(root.classList?.contains?.('ytmls-am'));
-  if (typeof MutationObserver === 'function')
+  if (typeof MutationObserver === 'function') {
     new MutationObserver(() => {
       const now = Boolean(root.classList?.contains?.('ytmls-am'));
       if (now !== macShown) {
@@ -251,6 +257,7 @@
         scheduleSurfacePaint();
       }
     }).observe(root, {attributes: true, attributeFilter: ['class']});
+  }
   const artSelectors = [
     'ytmusic-player-bar .thumbnail-image-wrapper img',
     'ytmusic-player-bar img.image',
@@ -270,11 +277,11 @@
   // Three soft colors (top-left, center, bottom-right of the cover) for the drifting haze.
   function setAuroraPalette(pixels) {
     const region = (x0, y0, x1, y1) => {
-      let r = 0,
-        g = 0,
-        b = 0,
-        n = 0;
-      for (let y = y0; y < y1; y += 2)
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let n = 0;
+      for (let y = y0; y < y1; y += 2) {
         for (let x = x0; x < x1; x += 2) {
           const i = (y * 96 + x) * 4;
           r += pixels[i];
@@ -282,8 +289,9 @@
           b += pixels[i + 2];
           n++;
         }
-      const avg = [r / n, g / n, b / n],
-        mean = (avg[0] + avg[1] + avg[2]) / 3;
+      }
+      const avg = [r / n, g / n, b / n];
+      const mean = (avg[0] + avg[1] + avg[2]) / 3;
       // Slightly more saturated and a little darker, so the haze tints rather than brightens.
       return avg.map(v => Math.max(0, Math.min(255, Math.round((mean + (v - mean) * 1.5) * 0.8)))).join(' ');
     };
@@ -317,8 +325,8 @@
   }
   // Mean luminance above the target is reduced with a light black layer (at most 25%).
   function backdropShadeAlpha(pixels) {
-    let sum = 0,
-      count = 0;
+    let sum = 0;
+    let count = 0;
     for (let i = 0; i < pixels.length; i += 16) {
       sum += (0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2]) / 255;
       count++;
@@ -394,14 +402,14 @@
             );
             try {
               const pixels = context.getImageData(0, 0, 96, 96).data;
-              let best = null,
-                score = 0;
+              let best = null;
+              let score = 0;
               for (let i = 0; i < pixels.length; i += 64) {
-                const r = pixels[i],
-                  g = pixels[i + 1],
-                  b = pixels[i + 2],
-                  hi = Math.max(r, g, b),
-                  lo = Math.min(r, g, b);
+                const r = pixels[i];
+                const g = pixels[i + 1];
+                const b = pixels[i + 2];
+                const hi = Math.max(r, g, b);
+                const lo = Math.min(r, g, b);
                 const weight = (hi - lo) * Math.min(hi, 180);
                 if (weight > score) {
                   score = weight;
@@ -409,11 +417,12 @@
                 }
               }
               if (!best) root.style.removeProperty('--ytmls-art-accent');
-              if (best)
+              if (best) {
                 document.documentElement.style.setProperty(
                   '--ytmls-art-accent',
                   best.map(n => Math.min(255, Math.round(n * 0.55 + 140))).join(' ')
                 );
+              }
               setAuroraPalette(pixels);
               // Bright covers make white lyrics hard to read: darken only those, toward a fixed brightness.
               const shade = backdropShadeAlpha(pixels);
@@ -438,11 +447,12 @@
     }
   }
   function schedule() {
-    if (!timer && themeEnabled() && settings.musicGlassArtwork)
+    if (!timer && themeEnabled() && settings.musicGlassArtwork) {
       timer = setTimeout(() => {
         timer = null;
         update();
       }, 0);
+    }
   }
   function trimGuideAtPlayer() {
     if (document.hidden || !themeEnabled()) return;
@@ -463,12 +473,14 @@
       const overlap = edge.height > 0 ? Math.max(0, Math.min(bounds.height, bounds.bottom - edge.top)) : 0;
       const top =
         navBounds?.height > 0 ? Math.max(0, Math.min(bounds.height - overlap, navBounds.bottom - bounds.top)) : 0;
-      const topValue = top + 'px',
-        bottomValue = overlap + 'px';
-      if (guide.style.getPropertyValue('--mg-guide-top-clip') !== topValue)
+      const topValue = top + 'px';
+      const bottomValue = overlap + 'px';
+      if (guide.style.getPropertyValue('--mg-guide-top-clip') !== topValue) {
         guide.style.setProperty('--mg-guide-top-clip', topValue);
-      if (guide.style.getPropertyValue('--mg-guide-bottom-clip') !== bottomValue)
+      }
+      if (guide.style.getPropertyValue('--mg-guide-bottom-clip') !== bottomValue) {
         guide.style.setProperty('--mg-guide-bottom-clip', bottomValue);
+      }
     }
   }
   document.addEventListener('yt-navigate-finish', trimGuideAtPlayer);
@@ -518,12 +530,16 @@
       backdrop?.remove();
       backdrop = null;
       lastArt = '';
-    } else update();
+    } else {
+      update();
+    }
     if (!themeEnabled()) {
       surfaceResizeObserver?.disconnect();
       for (const canvas of surfaces.values()) canvas.remove();
       surfaces.clear();
-    } else paintSurfaces();
+    } else {
+      paintSurfaces();
+    }
     ensureAurora();
   }
   chrome.storage.sync?.get({enabled: true}, stored => {

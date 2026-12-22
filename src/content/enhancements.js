@@ -6,8 +6,9 @@ function saveSongFontSize(sizes, button, size) {
   if (!practiceCurrent(id) || !practiceLocalReady) return;
   practicePendingSettings[id] = {...(practicePendingSettings[id] || {}), fontSize: size};
   applyPracticePrefs();
-  for (const other of sizes.querySelectorAll(':scope > button'))
+  for (const other of sizes.querySelectorAll(':scope > button')) {
     other.setAttribute('aria-pressed', String(other === button));
+  }
   button.dataset.saving = 'true';
   void queuePracticeSettingsSave(() =>
     savePracticeEntry(id, {...practiceEntry(id), settings: {...(practiceEntry(id).settings || {}), fontSize: size}})
@@ -57,8 +58,9 @@ function ensureEnhancementControls() {
         const before = practiceGlobal.fontSize;
         practiceGlobal.fontSize = size;
         applyPracticePrefs();
-        for (const other of sizes.querySelectorAll(':scope > button'))
+        for (const other of sizes.querySelectorAll(':scope > button')) {
           other.setAttribute('aria-pressed', String(other === button));
+        }
         try {
           chrome.storage.sync.set({fontSize: size, uiVersion: 9}, () => {
             const error = chrome.runtime.lastError;
@@ -89,8 +91,9 @@ function ensureEnhancementControls() {
   }
   const available = practiceCurrent(STATE.displayedVideoId) && STATE.lines.length > 0;
   display.querySelectorAll('.ytmls-size-presets button').forEach(b => {
-    if (!b.dataset.saving)
+    if (!b.dataset.saving) {
       b.disabled = !available || !practiceSyncReady || (practiceGlobal.fontSizePerSong && !practiceLocalReady);
+    }
     const current = String(Number(b.dataset.size) === Number(STATE.fontSize));
     if (b.getAttribute('aria-pressed') !== current) b.setAttribute('aria-pressed', current);
   });

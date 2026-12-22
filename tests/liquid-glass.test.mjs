@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert, {countCode, hasCode} from './assert.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {featureSource, matchCode} from './sources.mjs';
+import {featureSource} from './sources.mjs';
 const read = name => fs.readFileSync(new URL('../extension/' + name, import.meta.url), 'utf8');
 
 function lensHarness(supported) {
@@ -106,8 +106,9 @@ test('Liquid Glass styles load last and fall back to solid surfaces', () => {
     body.includes('url(#ytmls-lg-lens')
   );
   assert.ok(lensRules.length >= 1, 'the drag drop keeps its lens');
-  for (const [, selector] of lensRules)
+  for (const [, selector] of lensRules) {
     assert.match(selector.trim(), /^html\.ytmls-lg-lens /, 'lens only after the filters exist');
+  }
   assert.match(
     css,
     /@media \(prefers-reduced-transparency: reduce\) \{\s*:is\([^{]+\{\s*--lg-fill: var\(--lg-fill-solid\);\s*--lg-pill-fill: linear-gradient\(var\(--lg-fill-solid\), var\(--lg-fill-solid\)\);\s*backdrop-filter: none !important;/
@@ -118,8 +119,8 @@ test('Liquid Glass styles load last and fall back to solid surfaces', () => {
 });
 
 test('the settings page has one stylesheet: no layers undoing each other, no rules for parts that are gone', () => {
-  const html = read('popup.html'),
-    css = read('popup.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const html = read('popup.html');
+  const css = read('popup.css').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.deepEqual(
     [...html.matchAll(/<link rel="stylesheet" href="([^"]+)" ?\/?>/g)].map(m => m[1]),
     ['popup.css']
@@ -210,8 +211,9 @@ test('その他 menu: rim on the menu, a scrolling body inside, regular rows wit
   );
   assert.match(css, /#ytmls-more \.ytmls-more-body \{[^}]*overflow-y: auto;/);
   assert.match(css, /font-weight: 500 !important;/);
-  for (const name of ['kana', 'katakana', 'romaji', 'reset', 'expand', 'search', 'plus', 'pencil', 'ruby', 'info'])
+  for (const name of ['kana', 'katakana', 'romaji', 'reset', 'expand', 'search', 'plus', 'pencil', 'ruby', 'info']) {
     assert.ok(hasCode(css, `[data-icon="${name}"]`), name);
+  }
   const panel = featureSource('lyrics-panel');
   assert.match(
     panel,
@@ -265,8 +267,9 @@ test('YouTube Music controls get the glass look only while the theme is on', () 
     'html.music-glass ytmusic-search-box {',
     'html.music-glass :is(ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-renderer)[active] {',
     'html.music-glass ytmusic-player #song-image img {'
-  ])
+  ]) {
     assert.ok(hasCode(css, selector), selector);
+  }
   // The seek bar is white, not the accent pink.
   assert.match(css, /html\.music-glass ytmusic-player-bar \{\s*--paper-slider-active-color: rgb\(255 255 255/);
   // The tabs are dimmed by color: an opacity on them would fade the chosen glass bead too.
@@ -277,10 +280,10 @@ test('YouTube Music controls get the glass look only while the theme is on', () 
 
 test("switches look and move like Apple's: white knob, green when on, stretch while pressed, drag to switch", () => {
   const read = name => fs.readFileSync(new URL('../extension/' + name, import.meta.url), 'utf8');
-  const glass = read('popup.css'),
-    style = read('style.css'),
-    html = read('popup.html'),
-    drag = read('switch-drag.js');
+  const glass = read('popup.css');
+  const style = read('style.css');
+  const html = read('popup.html');
+  const drag = read('switch-drag.js');
   assert.match(glass, /\.switch \{[^}]*width: 60px; height: 28px;/);
   assert.match(glass, /\.switch:active input:not\(:disabled\) \+ \.slider::before \{ width: 44px; \}/);
   assert.match(
@@ -301,15 +304,15 @@ test("switches look and move like Apple's: white knob, green when on, stretch wh
     read('liquid-glass.css'),
     /#ytmls-more \[aria-checked="true"\] > \.ytmls-menu-check \{ opacity: 1; transform: none; \}/
   );
-  matchCode(featureSource('practice'), /row\.setAttribute\('role','checkbox'\);/);
+  assert.match(featureSource('practice'), /row\.setAttribute\('role','checkbox'\);/);
 });
 
 function dragSwitch(checked = false) {
-  const handlers = {},
-    events = [],
-    props = {},
-    classes = new Set(),
-    timers = [];
+  const handlers = {};
+  const events = [];
+  const props = {};
+  const classes = new Set();
+  const timers = [];
   const box = {
     dataset: {},
     style: {
@@ -457,9 +460,9 @@ test('switch drag: hold to lift the bead, it follows the pointer, lands on the n
 });
 
 test('small choices are Apple-style segmented controls that drive their hidden select', () => {
-  const html = read('popup.html'),
-    js = read('segmented.js'),
-    css = read('popup.css');
+  const html = read('popup.html');
+  const js = read('segmented.js');
+  const css = read('popup.css');
   assert.match(html, /<select id="pauseFadeMs" data-segmented>/);
   assert.match(html, /<select id="jacketBackground" data-segmented disabled>/);
   assert.match(html, /<script src="segmented\.js"><\/script>/);

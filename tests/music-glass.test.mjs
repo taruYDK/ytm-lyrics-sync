@@ -3,9 +3,10 @@ import assert from './assert.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
 test('Music Glass settings are isolated; disabling restores root and intensity is bounded', () => {
-  let listener, defaults;
-  const toggles = [],
-    opacity = [];
+  let listener;
+  let defaults;
+  const toggles = [];
+  const opacity = [];
   const root = {
     classList: {
       toggle: (name, on) => {
@@ -104,9 +105,9 @@ test('Quick toggle state follows saved settings, rollback, and external changes'
   assert.equal(toggle.checked, false);
 });
 test('Artwork is baked once per URL and stale image loads cannot redraw', () => {
-  let poll,
-    listener,
-    draws = 0;
+  let poll;
+  let listener;
+  let draws = 0;
   const images = [];
   let url = 'https://i.ytimg.com/a.jpg';
   const body = {
@@ -203,13 +204,14 @@ test('Artwork activation is blocked only while theme is enabled; controls remain
 });
 test('theme reset writes only theme keys and shows the defaults', () => {
   const nodes = {};
-  for (const id of ['musicGlassReset', 'musicGlassQuickStatus', 'musicGlassQuickToggle', 'musicGlassScrollbarToggle'])
+  for (const id of ['musicGlassReset', 'musicGlassQuickStatus', 'musicGlassQuickToggle', 'musicGlassScrollbarToggle']) {
     nodes[id] = {
       dataset: {},
       addEventListener(name, fn) {
         this[name] = fn;
       }
     };
+  }
   const writes = [];
   let fail = false;
   const runtime = {};
@@ -252,13 +254,14 @@ test('Scrollbar setting saves and applies independently of the theme', () => {
     'musicGlassScrollbarToggle',
     'musicGlassDislikeToggle',
     'musicGlassArtworkToggle'
-  ])
+  ]) {
     nodes[id] = {
       dataset: {},
       addEventListener(name, fn) {
         this[name] = fn;
       }
     };
+  }
   const state = {musicGlassEnabled: false, appleShellEnabled: false};
   const listeners = [];
   const chrome = {
@@ -269,8 +272,9 @@ test('Scrollbar setting saves and applies independently of the theme', () => {
         set: (d, cb) => {
           Object.assign(state, d);
           cb();
-          for (const f of listeners)
+          for (const f of listeners) {
             f(Object.fromEntries(Object.entries(d).map(([k, v]) => [k, {newValue: v}])), 'local');
+          }
         }
       },
       onChanged: {addListener: f => listeners.push(f)}
@@ -379,9 +383,9 @@ test('hidden Music Glass intervals perform no DOM queries', () => {
 });
 
 test('master switch restores saved theme preferences and respects individual theme OFF', () => {
-  let changed,
-    writes = 0,
-    removed = 0;
+  let changed;
+  let writes = 0;
+  let removed = 0;
   const classes = {};
   const doc = {
     body: {
@@ -437,10 +441,10 @@ test('master switch restores saved theme preferences and respects individual the
 });
 
 test('artwork requests CORS and retries without it; old accent clears on disable', () => {
-  const images = [],
-    removed = [],
-    props = {},
-    contexts = [];
+  const images = [];
+  const removed = [];
+  const props = {};
+  const contexts = [];
   let changed;
   const body = {
     prepend(el) {

@@ -58,9 +58,11 @@ function getTurnstileToken(trackKey) {
     const onMessage = event => {
       if (event.source !== iframe.contentWindow) return;
       if (event.origin !== 'https://lyrics.api.dacubeking.com') return;
-      if (event.data && event.data.type === 'turnstile-token') finish(String(event.data.token || ''));
-      else if (event.data && (event.data.type === 'turnstile-error' || event.data.type === 'turnstile-timeout'))
+      if (event.data && event.data.type === 'turnstile-token') {
+        finish(String(event.data.token || ''));
+      } else if (event.data && (event.data.type === 'turnstile-error' || event.data.type === 'turnstile-timeout')) {
         finish(null);
+      }
     };
     const timer = setTimeout(() => finish(null), 12000);
     window.addEventListener('message', onMessage);
@@ -375,8 +377,9 @@ async function fetchFromBetterLyricsJson(info, duration, trackKey) {
   const rich = data.musixmatchWordByWordLyrics;
   if (typeof rich === 'string' && rich.trim()) {
     const parsed = parseInlineTimedLrc(rich);
-    if (parsed.lines.length)
+    if (parsed.lines.length) {
       return {lines: parsed.lines, syncLevel: parsed.syncLevel, _source: 'Musixmatch (Better Lyrics経由)'};
+    }
   }
 
   const syncedCandidates = [
@@ -688,8 +691,9 @@ async function fetchFromBoiduProvider(info, duration, trackKey, provider) {
   const p = buildBoiduParams(info, duration);
   const res = await fetchJson(`https://lyrics-api.boidu.dev/${provider}/getLyrics?${p.toString()}`);
   if (!res.ok || !res.data) return null;
-  if (hasSearchResultMetadata(res.data) && !searchResultMatchesTrack(res.data, info.title, info.artist, duration))
+  if (hasSearchResultMetadata(res.data) && !searchResultMatchesTrack(res.data, info.title, info.artist, duration)) {
     return null;
+  }
 
   if (typeof res.data.ttml === 'string') {
     const parsed = parseTTML(res.data.ttml);

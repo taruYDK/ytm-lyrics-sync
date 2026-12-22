@@ -67,13 +67,15 @@
       if (document.getElementById('music-glass-backdrop')) {
         // Let the old cover stay visible until the matching glass frame is ready.
         coverTimer = setTimeout(finishCoverTransition, 450);
-      } else finishCoverTransition();
+      } else {
+        finishCoverTransition();
+      }
     },
     true
   );
-  let previousText = '',
-    watchedLabel = null,
-    labelObserver;
+  let previousText = '';
+  let watchedLabel = null;
+  let labelObserver;
   function watchLabel() {
     if (watchedLabel?.isConnected) return; // still the same one: no look over the whole page (a long playlist's every row) each second
     const label = document.querySelector('.ytmls-track-offset-label');
@@ -85,7 +87,7 @@
       const text = label.textContent;
       if (text === previousText) return;
       previousText = text;
-      if (allowed() && label.animate)
+      if (allowed() && label.animate) {
         label.animate(
           [
             {opacity: 0.6, transform: 'translateY(3px)'},
@@ -93,6 +95,7 @@
           ],
           {duration: 180, easing: 'ease-out'}
         );
+      }
     });
     labelObserver.observe(label, {childList: true, subtree: true, characterData: true});
   }

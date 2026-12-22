@@ -19,11 +19,12 @@
     document.documentElement.classList.toggle(settings[key].className, settings[key].enabled(value));
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
-    for (const key of Object.keys(settings))
+    for (const key of Object.keys(settings)) {
       if (changes[key]) {
         revisions[key]++;
         apply(key, changes[key].newValue);
       }
+    }
   });
   const initialRevisions = {...revisions};
   const defaults = Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, value.defaultValue]));
@@ -34,7 +35,8 @@
   // 軽量モード was removed (it had no switch left, so anyone who had it on could not turn it off).
   // A saved "on" is cleared once.
   chrome.storage.local.get({musicGlassLightweight: false}, data => {
-    if (!chrome.runtime.lastError && data.musicGlassLightweight === true)
+    if (!chrome.runtime.lastError && data.musicGlassLightweight === true) {
       chrome.storage.local.remove('musicGlassLightweight', () => void chrome.runtime.lastError);
+    }
   });
 })();

@@ -43,8 +43,9 @@ function getPlayerPageTabs() {
     now &&
     now - playerPageTabsCache.at < 120 &&
     playerPageTabsCache.tabs.every(el => el.isConnected)
-  )
+  ) {
     return playerPageTabsCache.tabs.slice();
+  }
   const out = [];
   const seen = new Set();
   // Looked for inside the Now Playing page (its tab strip first), not the whole document: each
@@ -74,8 +75,9 @@ function getPlayerPageTabs() {
           strips.length > 1 &&
           el.closest?.('#tabs, tp-yt-paper-tabs, paper-tabs') !== strip &&
           strips.includes(el.closest?.('#tabs, tp-yt-paper-tabs, paper-tabs'))
-        )
+        ) {
           continue;
+        }
         if (!isUsableTabElement(el)) continue;
         if (el.closest && el.closest('[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"]')) continue;
         out.push(el);
@@ -143,8 +145,9 @@ function findLyricsTabButton() {
         const selector = '[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"]';
         return panel?.matches(selector) || panel?.querySelector(selector);
       })
-    )
+    ) {
       return tab;
+    }
   }
 
   // 通常のタブ要素からラベルで特定。
@@ -234,16 +237,18 @@ function isLyricsViewVisibleNow() {
     !layout.hasAttribute('player-page-open') &&
     !layout.hasAttribute('player-fullscreened') &&
     !renderer.closest('#ytmls-fullscreen')
-  )
+  ) {
     return false;
+  }
   const tabs = getPlayerPageTabs();
   const chosen = tabs.find(tab => tab.getAttribute('aria-selected') === 'true');
-  if (chosen)
+  if (chosen) {
     return (
       isLyricsLabelText(normalizedTabText(chosen)) ||
       chosen.getAttribute('aria-controls')?.split(/\s+/).includes(renderer.id) ||
       false
     );
+  }
   try {
     const style = getComputedStyle(renderer);
     return (
@@ -268,7 +273,7 @@ function clickLyricsTab(tab) {
   let attempted = false;
   for (const target of targets) {
     try {
-      target.focus && target.focus({preventScroll: true});
+      target.focus?.({preventScroll: true});
     } catch (_) {}
     try {
       if (typeof PointerEvent === 'function') {
@@ -509,8 +514,9 @@ function isNextContentViewActive() {
       pageType.includes('UPNEXT') ||
       pageType.includes('QUEUE') ||
       pageType.includes('NEXT')
-    )
+    ) {
       return true;
+    }
   }
 
   // 最終fallback: Lyrics/Relatedのどちらも選択されておらず、Up nextタブが存在する場合。
@@ -547,8 +553,9 @@ function noteUserInteraction(event) {
   // 「次のコンテンツ」表示中の操作は永久キャンセルではなく、2秒タイマーをリセットするだけ。
   if (!STATE.enabled || !STATE.autoLyricsOnIdle) return;
   let nextView;
-  if (event.type === 'wheel' && now - lastWheelViewCheckAt < 80) nextView = lastWheelNextView;
-  else {
+  if (event.type === 'wheel' && now - lastWheelViewCheckAt < 80) {
+    nextView = lastWheelNextView;
+  } else {
     nextView = isNextContentViewActive();
     lastWheelNextView = nextView;
     lastWheelViewCheckAt = now;

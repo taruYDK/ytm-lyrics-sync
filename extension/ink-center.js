@@ -137,8 +137,9 @@
       const label = wrap(button);
       if (label) pairs.push([label, button]);
     }
-    for (const label of root.querySelectorAll(LABELS))
+    for (const label of root.querySelectorAll(LABELS)) {
       pairs.push([label, label.closest('button, a, summary, #ytmls-update-notice') || label]);
+    }
     // All measures first, then all moves (no layout between each).
     const tops = measureAll(pairs);
     pairs.forEach(([label], i) => {
@@ -203,16 +204,18 @@
     // The panel, fullscreen and the timing pane are added later, and the lyrics panel goes inside
     // YouTube Music's own lyrics tab (not into the body): any added element that is one of them is
     // watched from then on (only a cheap check per added element, the page changes all the time).
-    if (onYouTubeMusic)
+    if (onYouTubeMusic) {
       new MutationObserver(records => {
-        for (const record of records)
+        for (const record of records) {
           for (const node of record.addedNodes) {
             if (node.nodeType === 1 && node.matches(ROOTS) && !watched.has(node)) {
               schedule();
               return;
             }
           }
+        }
       }).observe(document.body, {childList: true, subtree: true});
+    }
     // Fonts arriving later (a web font, a slow system font) change the measure.
     document.fonts?.ready?.then(() => {
       inks.clear();

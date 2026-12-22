@@ -3,7 +3,7 @@ import assert from './assert.mjs';
 import vm from 'node:vm';
 import fs from 'node:fs';
 import {kanaToRomaji} from '../src/core/practice.mjs';
-import {featureSource, matchCode, noMatchCode, settingsContext} from './sources.mjs';
+import {featureSource, settingsContext} from './sources.mjs';
 const read = name => fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 test('romaji: digraphs, gemination, nasal boundary, long vowels and mixed text', () => {
   for (const [input, expected] of [
@@ -14,8 +14,9 @@ test('romaji: digraphs, gemination, nasal boundary, long vowels and mixed text',
     ['ﾌｧｲﾙ', 'fairu'],
     ['歌 ABC', '歌 ABC'],
     ['ニッポン', 'nippon']
-  ])
+  ]) {
     assert.equal(kanaToRomaji(input), expected);
+  }
 });
 function harness() {
   const lines = [
@@ -23,9 +24,9 @@ function harness() {
     {text: '同じ', time: 20}
   ];
   const seeks = [];
-  let id = 'one',
-    time = 0,
-    now = 2000;
+  let id = 'one';
+  let time = 0;
+  let now = 2000;
   const c = settingsContext({
     STATE: {enabled: true, displayedVideoId: 'one', lines, fontSize: 32, readingJapanese: true, readingEnglish: true},
     getAuthoritativeVideoId: () => id,
@@ -125,10 +126,10 @@ test('auto-save queue: order survives a failed write and reset follows pending s
 
 test('fullscreen keys: Space toggles once, Enter seeks; repeats and stale rows cannot act', () => {
   const h = harness();
-  let clicks = 0,
-    toggles = 0,
-    prevented = 0,
-    stopped = 0;
+  let clicks = 0;
+  let toggles = 0;
+  let prevented = 0;
+  let stopped = 0;
   h.c.requestPlayerToggle = id => {
     assert.equal(id, 'one');
     toggles++;
@@ -164,9 +165,9 @@ test('fullscreen keys: Space toggles once, Enter seeks; repeats and stale rows c
 test('startup preferences: wait for both storage callbacks in either order, do not apply defaults on failure', () => {
   for (const order of ['local-first', 'sync-first', 'failed-sync']) {
     const h = harness();
-    let localCallback,
-      syncCallback,
-      readings = 0;
+    let localCallback;
+    let syncCallback;
+    let readings = 0;
     h.c.document = {addEventListener: () => {}};
     h.c.setTimeout = () => 0;
     h.c.refreshLyricsReadings = () => readings++;
@@ -204,9 +205,9 @@ test('startup preferences: wait for both storage callbacks in either order, do n
 
 test('fullscreen Space works on root and after rows disappear, suppresses repeats and native keyup click', () => {
   const h = harness();
-  let toggles = 0,
-    prevented = 0,
-    stopped = 0;
+  let toggles = 0;
+  let prevented = 0;
+  let stopped = 0;
   h.c.requestPlayerToggle = id => {
     assert.equal(id, 'one');
     toggles++;
@@ -253,8 +254,8 @@ test('fullscreen Space works on root and after rows disappear, suppresses repeat
 test('startup reads retry transient errors and allow manual recovery after bounded failures', async () => {
   for (const area of ['local', 'sync']) {
     const h = harness();
-    let failures = 1,
-      calls = 0;
+    let failures = 1;
+    let calls = 0;
     const timers = [];
     h.c.setTimeout = fn => timers.push(fn);
     const get = (_, cb) => {
@@ -263,12 +264,13 @@ test('startup reads retry transient errors and allow manual recovery after bound
         h.c.chrome.runtime.lastError = {message: 'unavailable'};
         cb();
         delete h.c.chrome.runtime.lastError;
-      } else
+      } else {
         cb(
           area === 'local'
             ? {ytmlsTrackDisplayV280: {one: {settings: {fontSize: 48, readingJapanese: false}}}}
             : {fontSize: 40, readingJapanese: false}
         );
+      }
     };
     h.c.chrome = {runtime: {}, storage: {[area]: {get}}};
     h.run('refreshPracticeExtras=async()=>{}');
@@ -350,10 +352,10 @@ test('fullscreen header follows the cover on every refresh and the lyrics are le
     text.indexOf('function refreshPracticeFullscreen'),
     text.indexOf('function syncPracticeFullscreenTracking')
   );
-  matchCode(refresh, /paintPracticeBackground\(box\);updatePracticeFullscreenHeader\(box\);/);
+  assert.match(refresh, /paintPracticeBackground\(box\);updatePracticeFullscreenHeader\(box\);/);
   assert.equal((refresh.match(/updatePracticeFullscreenHeader/g) || []).length, 1, 'not only when the lyrics change');
-  matchCode(text, /box\.dataset\.align = 'left';/);
-  noMatchCode(text, /'中央'/, 'no left / centre buttons');
+  assert.match(text, /box\.dataset\.align = 'left';/);
+  assert.doesNotMatch(text, /'中央'/, 'no left / centre buttons');
 });
 
 test('小・中・大 in the menu set the text size for every song, shown at once, put back if the save fails', () => {

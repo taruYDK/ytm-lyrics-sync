@@ -22,8 +22,9 @@ function watchPaneResize(pane) {
     typeof pane.animate !== 'function' ||
     typeof MutationObserver !== 'function' ||
     typeof ResizeObserver !== 'function'
-  )
+  ) {
     return;
+  }
   pane.dataset.resizeWatched = 'true';
   // The height it was last seen at, settled (0 while hidden: opening is not a resize).
   let last = pane.hidden ? 0 : pane.offsetHeight;
@@ -83,8 +84,9 @@ function slidePaneFollowers(pane) {
   const state = pane.dataset.morphing;
   if (!state || !paneResizeAllowed() || !pane.parentElement) return;
   const followers = [];
-  for (let el = pane.nextElementSibling; el; el = el.nextElementSibling)
+  for (let el = pane.nextElementSibling; el; el = el.nextElementSibling) {
     if (!el.hidden && typeof el.animate === 'function') followers.push(el);
+  }
   if (!followers.length) return;
   // The current lyric line (else the first thing below) is what the eye follows: it starts where it
   // was and slides to where it goes, so the follow-up scroll that keeps it at its place in the list
@@ -99,8 +101,8 @@ function slidePaneFollowers(pane) {
   // task, so nothing of the in-between shows.
   let before;
   if (state === 'opening') {
-    const was = pane.style.getPropertyValue('display'),
-      priority = pane.style.getPropertyPriority('display');
+    const was = pane.style.getPropertyValue('display');
+    const priority = pane.style.getPropertyPriority('display');
     pane.style.setProperty('display', 'none');
     before = mark.getBoundingClientRect().top;
     if (was) pane.style.setProperty('display', was, priority);
@@ -122,8 +124,9 @@ function slidePaneFollowers(pane) {
     STATE.hasSync &&
     typeof scrollCurrentLineIntoView === 'function' &&
     !(typeof isManualScrollPaused === 'function' && isManualScrollPaused())
-  )
+  ) {
     scrollCurrentLineIntoView(line, 'auto');
+  }
   const now = mark.getBoundingClientRect().top;
   const shift = before - now;
   if (!Number.isFinite(shift) || Math.abs(shift) < 2) return;
@@ -145,7 +148,8 @@ function watchPaneMorph(pane) {
   if (!pane || pane.dataset.morphWatched || typeof MutationObserver !== 'function') return;
   pane.dataset.morphWatched = 'true';
   new MutationObserver(records => {
-    if (records.some(record => record.attributeName === 'data-morphing') && pane.dataset.morphing)
+    if (records.some(record => record.attributeName === 'data-morphing') && pane.dataset.morphing) {
       slidePaneFollowers(pane);
+    }
   }).observe(pane, {attributes: true, attributeFilter: ['data-morphing']});
 }

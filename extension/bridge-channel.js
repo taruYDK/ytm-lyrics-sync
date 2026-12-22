@@ -11,13 +11,14 @@
   const root = document.documentElement;
   // Whichever side runs second takes the key the first one left and removes it.
   let key = root.getAttribute(ATTR);
-  if (key) root.removeAttribute(ATTR);
-  else {
+  if (key) {
+    root.removeAttribute(ATTR);
+  } else {
     key = crypto.randomUUID();
     root.setAttribute(ATTR, key);
   }
-  const incoming = new Set(),
-    outgoing = new Set();
+  const incoming = new Set();
+  const outgoing = new Set();
   document.addEventListener(`ytmls-bridge-out-${key}`, event => {
     let message;
     try {

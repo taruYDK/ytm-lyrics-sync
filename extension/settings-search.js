@@ -64,21 +64,24 @@
       else hide(el);
     }
     // Groups, sections and categories left with nothing to show are hidden too.
-    for (const group of content.querySelectorAll('.settings-group'))
+    for (const group of content.querySelectorAll('.settings-group')) {
       if (![...group.children].some(child => !child.hidden)) hide(group);
+    }
     for (const section of content.querySelectorAll('.section')) {
       const shown = [
         ...section.querySelectorAll('.setting-row, .provider-test, #providerList, .reset-row, .help-details')
       ].some(el => !el.hidden && !el.closest('[data-search-hidden]'));
       if (!shown) hide(section);
     }
-    for (const panel of panels)
+    for (const panel of panels) {
       if (
         ![...panel.querySelectorAll('.section')]
           .concat(panel.matches('.section') ? [panel] : [])
           .some(s => !s.hidden && !s.closest('[data-search-hidden]'))
-      )
+      ) {
         hide(panel);
+      }
+    }
     if (empty) empty.hidden = found > 0;
     content.scrollTop = 0;
   }
@@ -93,16 +96,17 @@
     '<svg viewBox="0 0 12 12" width="8" height="8" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>';
   clearButton.hidden = true;
   input.after(clearButton);
-  let motion = true,
-    leaving = null;
+  let motion = true;
+  let leaving = null;
   try {
     chrome.storage.local.get({ytmlsExtraMotionEnabled: true}, data => {
       motion = data?.ytmlsExtraMotionEnabled !== false;
     });
     // アニメーション switched in this same page applies at once.
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === 'local' && changes.ytmlsExtraMotionEnabled)
+      if (area === 'local' && changes.ytmlsExtraMotionEnabled) {
         motion = changes.ytmlsExtraMotionEnabled.newValue !== false;
+      }
     });
   } catch (_) {}
   const moving = () =>
@@ -117,7 +121,7 @@
       if (!clearButton.hidden) return;
       clearButton.hidden = false;
       // Pinched off the field's edge: a small stretched bead at the end, a bulge, a wobble, round.
-      if (moving())
+      if (moving()) {
         clearButton.animate(
           [
             {transform: 'translateX(9px) scale(.25, .55)', borderRadius: '40% 999px 999px 40%', opacity: 0.5},
@@ -127,6 +131,7 @@
           ],
           {duration: 420, easing: 'cubic-bezier(.3, .8, .4, 1)'}
         );
+      }
     } else if (!clearButton.hidden && !leaving) {
       if (!moving()) {
         clearButton.hidden = true;

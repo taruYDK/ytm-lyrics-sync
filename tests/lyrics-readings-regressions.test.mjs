@@ -67,8 +67,8 @@ test('readings worker returns reading and pronunciation without changing ruby re
   assert.equal(posts[0].tokens[0].pronunciation, 'ワ');
 });
 test('a transient tokenizer failure does not poison the reading cache', async () => {
-  const row = {querySelectorAll: () => []},
-    list = {children: [row], dataset: {}};
+  const row = {querySelectorAll: () => []};
+  const list = {children: [row], dataset: {}};
   row.parentElement = list;
   const c = vm.createContext({
     STATE: {lines: [{text: '今日'}], readingJapanese: true, readingEnglish: false},
@@ -82,8 +82,8 @@ test('a transient tokenizer failure does not poison the reading cache', async ()
     scheduleTrackingRealignment() {}
   });
   vm.runInContext(read('src/content/readings.js'), c);
-  let calls = 0,
-    rendered = [];
+  let calls = 0;
+  let rendered = [];
   c.getJapaneseReadingTokenizer = async () => ({
     tokenize: async () => {
       if (++calls === 1) throw Error('worker timeout');
@@ -125,8 +125,8 @@ test('lyrics tab fallback never scans the document span/div tree on home', () =>
   );
 });
 test('wheel bursts reuse view checks while every event resets the idle timer', () => {
-  let now = 0,
-    calls = 0;
+  let now = 0;
+  let calls = 0;
   const c = vm.createContext({
     STATE: {enabled: true, autoLyricsOnIdle: true},
     performance: {now: () => now},
@@ -151,11 +151,11 @@ test('wheel bursts reuse view checks while every event resets the idle timer', (
   assert.equal(calls, 3);
 });
 test('animation frame checks playback once and skips fullscreen sync on a blocked transition', () => {
-  let guardCalls = 0,
-    fullCalls = 0,
-    allowed = true;
-  const frames = [],
-    video = {isConnected: true};
+  let guardCalls = 0;
+  let fullCalls = 0;
+  let allowed = true;
+  const frames = [];
+  const video = {isConnected: true};
   const c = vm.createContext({
     trackingRaf: 0,
     videoEl: video,
@@ -228,8 +228,8 @@ test('inline parser ignores malformed precision rows without consuming later val
 
 test('BiniLyrics requests the verified canonical API and accepts only canonical storage URLs', async () => {
   for (const storageUrl of ['https://lrc.red/s/example.ttml', 'https://lrc.red.evil.example/s/example.ttml']) {
-    const urls = [],
-      texts = [];
+    const urls = [];
+    const texts = [];
     const c = vm.createContext({
       STATE: {lastTrackKey: 'song'},
       URLSearchParams,

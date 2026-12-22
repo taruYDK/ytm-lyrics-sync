@@ -42,8 +42,8 @@
 
   // Walking the whole Now Playing page (thousands of parts) is done again only every few seconds,
   // or at once when the page itself is replaced; the tabs are checked on every run (cheap).
-  let lastWalk = 0,
-    walkedPage = null;
+  let lastWalk = 0;
+  let walkedPage = null;
   function applyPanels() {
     const page = nowPlayingPage();
     const now = Date.now();

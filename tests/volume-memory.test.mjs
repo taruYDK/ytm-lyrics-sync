@@ -10,11 +10,11 @@ function store(init = {}) {
 }
 function harness({own, ytm} = {}) {
   let now = 0;
-  const timers = [],
-    sent = [],
-    listeners = [],
-    senders = [],
-    events = {};
+  const timers = [];
+  const sent = [];
+  const listeners = [];
+  const senders = [];
+  const events = {};
   const local = store({
     ...(own ? {ytmlsVolumeMemoryV1: JSON.stringify(own)} : {}),
     ...(ytm

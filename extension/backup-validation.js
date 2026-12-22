@@ -18,8 +18,9 @@ globalThis.YTMLSBackupValidation = (() => {
     }
   }
   function metadata(entry, path) {
-    for (const key of ['title', 'artist', 'source'])
+    for (const key of ['title', 'artist', 'source']) {
       if (key in entry) requireValue(typeof entry[key] === 'string', path + '.' + key);
+    }
     if ('updatedAt' in entry) requireValue(finite(entry.updatedAt) && entry.updatedAt >= 0, path + '.updatedAt');
   }
   function timing(value, path) {
@@ -33,7 +34,7 @@ globalThis.YTMLSBackupValidation = (() => {
     for (const key of ['offsetMs', 'endOffsetMs']) if (key in value) requireValue(offset(value[key]), path + '.' + key);
     if ('points' in value) {
       requireValue(Array.isArray(value.points) && value.points.length > 0, path + '.points');
-      for (const point of value.points)
+      for (const point of value.points) {
         requireValue(
           map(point) &&
             finite(point.position ?? point.progress ?? point.ratio) &&
@@ -42,7 +43,10 @@ globalThis.YTMLSBackupValidation = (() => {
             offset(point.offsetMs),
           path + '.points'
         );
-    } else requireValue('offsetMs' in value, path + '.offsetMs');
+      }
+    } else {
+      requireValue('offsetMs' in value, path + '.offsetMs');
+    }
   }
   function result(value, path) {
     requireValue(map(value) && Array.isArray(value.lines) && value.lines.length > 0, path);
@@ -51,19 +55,21 @@ globalThis.YTMLSBackupValidation = (() => {
       requireValue(map(line) && time(line.time) && time(line.end) && typeof line.text === 'string', path + '.lines');
       if ('words' in line) {
         requireValue(Array.isArray(line.words), path + '.words');
-        for (const word of line.words)
+        for (const word of line.words) {
           requireValue(
             map(word) && typeof word.text === 'string' && finite(word.time) && word.time >= 0 && time(word.end),
             path + '.words'
           );
+        }
       }
     }
     requireValue(
       value.lines.some(line => finite(line.time)),
       path + '.lines.time'
     );
-    if ('syncLevel' in value)
+    if ('syncLevel' in value) {
       requireValue(['none', 'line', 'word', 'syllable'].includes(value.syncLevel), path + '.syncLevel');
+    }
   }
   const nonEmpty = value => typeof value === 'string' && value.length > 0;
   const textUpTo = (value, length) => typeof value === 'string' && value.length <= length;
@@ -109,8 +115,9 @@ globalThis.YTMLSBackupValidation = (() => {
           r.end <= r.text.length,
         path + '.entries'
       );
-      for (const field of ['lineIndex', 'occurrence'])
+      for (const field of ['lineIndex', 'occurrence']) {
         if (field in r) requireValue(count(r[field]), path + '.' + field);
+      }
     }
   }
   function edits(entry, path) {
@@ -131,11 +138,12 @@ globalThis.YTMLSBackupValidation = (() => {
   }
   function bookmarks(entry, path) {
     listUpTo(entry.entries, 500, path + '.entries');
-    for (const mark of entry.entries)
+    for (const mark of entry.entries) {
       requireValue(
         map(mark) && finite(mark.time) && mark.time >= 0 && mark.time <= 86400 && textUpTo(mark.text, 4000),
         path + '.entries'
       );
+    }
   }
   function pinned(entry, path) {
     requireValue(nonEmpty(entry.candidateId), path + '.candidateId');
@@ -185,8 +193,8 @@ globalThis.YTMLSBackupValidation = (() => {
   }
   function recoverLocal(data) {
     requireValue(map(data), 'local');
-    const clean = {},
-      skipped = [];
+    const clean = {};
+    const skipped = [];
     for (const [key, tracks] of Object.entries(data)) {
       if (!map(tracks) || ['__proto__', 'constructor', 'prototype'].includes(key)) {
         skipped.push(key);

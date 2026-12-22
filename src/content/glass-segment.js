@@ -16,8 +16,8 @@ function glassSegmentRubber(over, limit) {
 const glassLensReport = {lastDrag: 'none', lastEnd: 'none'};
 function glassLensDiagnostics() {
   const root = document.documentElement;
-  let supports = false,
-    reduced = false;
+  let supports = false;
+  let reduced = false;
   try {
     supports = CSS.supports('backdrop-filter', 'url(#ytmls-lg-lens) blur(1px)');
   } catch (_) {}
@@ -66,8 +66,8 @@ function attachGlassSegment(group, opts = {}) {
   // after writing styles would make the browser lay out the (large) page again on each frame.
   let layout = null;
   function measure() {
-    const list = buttons(),
-      rect = group.getBoundingClientRect();
+    const list = buttons();
+    const rect = group.getBoundingClientRect();
     layout = {
       left: rect.left,
       top: rect.top,
@@ -107,8 +107,8 @@ function attachGlassSegment(group, opts = {}) {
     vlift: 0,
     liftTarget: 0
   };
-  let drawnWidth = -1,
-    lensSize = '';
+  let drawnWidth = -1;
+  let lensSize = '';
 
   // ---------- The drop: a real lens while dragging ----------
   // Inside the glass menu a backdrop filter would only see the menu itself, so while dragging a
@@ -127,23 +127,23 @@ function attachGlassSegment(group, opts = {}) {
       hideLens();
       return;
     }
-    const rect = groupRect(),
-      track = Math.max(0, groupHeight() - 6);
+    const rect = groupRect();
+    const track = Math.max(0, groupHeight() - 6);
     const {min, max} = bounds();
-    const trackLeft = rect.left + min,
-      trackRight = rect.left + max + state.w;
-    const drawn = state.w * sx,
-      lift = state.lift;
+    const trackLeft = rect.left + min;
+    const trackRight = rect.left + max + state.w;
+    const drawn = state.w * sx;
+    const lift = state.lift;
     // Lifted it is a little bigger than the bead; landing (lift below 0) it is briefly wider and
     // flatter, then settles to exactly the bead. Never past the track's ends.
-    let wide = 1 + 0.05 * lift,
-      tall = 1 + 0.32 * lift;
+    let wide = 1 + 0.05 * lift;
+    let tall = 1 + 0.32 * lift;
     if (lift < 0) {
       wide = 1 - lift * 0.34;
       tall = 1 + lift * 0.26;
     }
-    const width = Math.min(trackRight - trackLeft, drawn * wide),
-      height = track * tall * sy;
+    const width = Math.min(trackRight - trackLeft, drawn * wide);
+    const height = track * tall * sy;
     lens.style.setProperty('--lift', Math.max(0, Math.min(1, lift)).toFixed(3));
     let left;
     if (side === 'left') left = rect.left + state.x;
@@ -178,8 +178,8 @@ function attachGlassSegment(group, opts = {}) {
     glassLensReport.lastDrag = `${kind}: drop created`;
     setTimeout(() => {
       if (!shown.isConnected) return;
-      const style = getComputedStyle(shown),
-        rect = shown.getBoundingClientRect();
+      const style = getComputedStyle(shown);
+      const rect = shown.getBoundingClientRect();
       glassLensReport.lastDrag =
         `${kind}: drop ${Math.round(rect.width)}x${Math.round(rect.height)} at ${Math.round(rect.left)},${Math.round(rect.top)}` +
         ` display=${style.display} opacity=${style.opacity} backdrop=${style.backdropFilter || 'none'}`;
@@ -196,9 +196,9 @@ function attachGlassSegment(group, opts = {}) {
 
   // The bead's travel inside the track for its current width.
   function bounds(width = state.w) {
-    const list = buttons(),
-      first = list[0],
-      last = list.at(-1);
+    const list = buttons();
+    const first = list[0];
+    const last = list.at(-1);
     if (!first || !last) return {min: 0, max: 0};
     return {min: slot(first).x, max: slot(last).x + slot(last).w - width};
   }
@@ -239,8 +239,8 @@ function attachGlassSegment(group, opts = {}) {
     // Integrated in small fixed steps: a stiff spring over a long frame (the lens is heavy, frames
     // can take 30 ms or more) would otherwise blow up and make the bead drift or shake.
     // Dragging: critically damped (right behind the finger, no overshoot, no wobble).
-    const stiffness = state.dragging ? 6000 : 420,
-      damping = state.dragging ? 155 : 17;
+    const stiffness = state.dragging ? 6000 : 420;
+    const damping = state.dragging ? 155 : 17;
     const {min, max} = bounds();
     for (let left = dt; left > 1e-6; left -= 0.004) {
       const h = Math.min(0.004, left);
@@ -302,9 +302,9 @@ function attachGlassSegment(group, opts = {}) {
       hideLens();
       layout = null; // measured again for the next drag
       return;
-    } else {
-      state.frame = requestAnimationFrame(step);
     }
+    state.frame = requestAnimationFrame(step);
+
     paint();
   }
   function moveTo(x, w, animate = true) {
@@ -346,11 +346,11 @@ function attachGlassSegment(group, opts = {}) {
     moveTo(target.x, target.w, animate);
   }
   function nearest(centerX) {
-    let best = null,
-      distance = Infinity;
+    let best = null;
+    let distance = Infinity;
     for (const button of buttons()) {
-      const s = slot(button),
-        d = Math.abs(s.x + s.w / 2 - centerX);
+      const s = slot(button);
+      const d = Math.abs(s.x + s.w / 2 - centerX);
       if (d < distance) {
         distance = d;
         best = button;
@@ -367,8 +367,8 @@ function attachGlassSegment(group, opts = {}) {
   // stays centered under the pointer; releasing picks the size under the pointer. A quick tap is
   // the same lift and release. The pointer is captured on press so every move reaches the control,
   // and the browser's own click is swallowed (the release has already chosen).
-  let press = null,
-    suppressClick = false;
+  let press = null;
+  let suppressClick = false;
   function swallowNextClick() {
     suppressClick = true;
     setTimeout(() => {
@@ -399,11 +399,11 @@ function attachGlassSegment(group, opts = {}) {
   }
   function follow(clientX) {
     const rect = groupRect();
-    const first = buttons()[0],
-      last = buttons().at(-1);
+    const first = buttons()[0];
+    const last = buttons().at(-1);
     if (!first || !last) return;
-    const min = slot(first).x,
-      max = slot(last).x + slot(last).w - state.tw;
+    const min = slot(first).x;
+    const max = slot(last).x + slot(last).w - state.tw;
     const raw = clientX - rect.left - state.grab;
     const x = Math.max(min, Math.min(max, raw));
     // Past an end the bead stays put and squashes harder the further it is pulled.
@@ -475,7 +475,9 @@ function attachGlassSegment(group, opts = {}) {
       stopWatching();
       press = null;
       return;
-    } else noteEnd('pointercancel');
+    } else {
+      noteEnd('pointercancel');
+    }
     // The browser taking a drag over (selection, native drag, touch scroll) still picks the size the
     // bead was slid to, instead of sending it back.
     stopWatching();
@@ -488,8 +490,8 @@ function attachGlassSegment(group, opts = {}) {
     for (const type of watched) window.removeEventListener(type, onWindowPointer, true);
   }
   function noteEnd(how) {
-    const from = press ? Math.round(press.startX) : '?',
-      to = press ? Math.round(press.lastX) : '?';
+    const from = press ? Math.round(press.startX) : '?';
+    const to = press ? Math.round(press.lastX) : '?';
     glassLensReport.lastEnd = `${how} ${from}->${to}`;
   }
   area.addEventListener('pointerdown', event => {
@@ -567,8 +569,9 @@ function attachGlassSegment(group, opts = {}) {
         .sort()
         .join(' ');
     new MutationObserver(records => {
-      if (records.every(r => r.attributeName === 'class' && own(r.oldValue) === own(r.target.getAttribute('class'))))
+      if (records.every(r => r.attributeName === 'class' && own(r.oldValue) === own(r.target.getAttribute('class')))) {
         return;
+      }
       sync();
     }).observe(group, {
       subtree: true,
@@ -588,12 +591,14 @@ function attachGlassSegment(group, opts = {}) {
 // The same draggable glass bead as the size control, on the tabs restyled as a segmented control
 // (liquid-glass.css). Only while the theme is on (html.music-glass); otherwise the tabs are untouched.
 function ytmTabSelected(tab) {
-  if (ytmExternalLyricsOpen() && tab.parentElement?.querySelector(':scope > .ytmls-external-native-label'))
+  if (ytmExternalLyricsOpen() && tab.parentElement?.querySelector(':scope > .ytmls-external-native-label')) {
     return ytmExternalLyricsTab(tab);
+  }
   // YouTube Music can leave iron-selected on the previous tab for a while; aria-selected is the one
   // it keeps right, so it decides whenever any tab has it.
-  if (tab.parentElement?.querySelector(':scope > tp-yt-paper-tab[aria-selected="true"]'))
+  if (tab.parentElement?.querySelector(':scope > tp-yt-paper-tab[aria-selected="true"]')) {
     return tab.getAttribute('aria-selected') === 'true';
+  }
   return tab.classList.contains('iron-selected');
 }
 function ytmTabDisabled(tab) {
@@ -635,8 +640,9 @@ function ytmPlayerControlShown(el) {
   if (
     typeof el?.checkVisibility === 'function' &&
     !el.checkVisibility({opacityProperty: true, visibilityProperty: true})
-  )
+  ) {
     return false;
+  }
   const rect = el?.getBoundingClientRect?.();
   return !rect || (rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < (window.innerHeight || Infinity));
 }
@@ -705,8 +711,9 @@ function ensureYtmTabGlassSegment() {
 function ytmAvSelected(button) {
   const toggle = button.closest('ytmusic-av-toggle');
   const mode = String(toggle?.getAttribute('playback-mode') || '').toUpperCase();
-  if (mode.startsWith('ATV') || mode.startsWith('OMV'))
+  if (mode.startsWith('ATV') || mode.startsWith('OMV')) {
     return button.classList.contains('song-button') ? mode.startsWith('ATV') : mode.startsWith('OMV');
+  }
   return (
     button.getAttribute('aria-pressed') === 'true' ||
     button.getAttribute('aria-selected') === 'true' ||

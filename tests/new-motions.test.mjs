@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from './assert.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {featureSource, matchCode, SETTINGS} from './sources.mjs';
+import {featureSource, SETTINGS} from './sources.mjs';
 
 const read = file => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 
@@ -41,8 +41,8 @@ test('outro: dims only after the last sung line has ended; an empty end marker d
 
 test('long word: marked with its hold time from 0.9 seconds, unmarked otherwise', () => {
   const c = trackingContext([]);
-  const props = {},
-    classes = new Set();
+  const props = {};
+  const classes = new Set();
   const el = {
     classList: {
       contains: n => classes.has(n),
@@ -82,10 +82,10 @@ test('new motions are wired in and stay still without animations', () => {
     /function staggerLyricsIn\(scroller\) \{\n    if \(!scroller \|\| typeof requestAnimationFrame !== 'function' \|\| !playerFeedbackEnabled\(\)\) return;/
   );
   const practice = featureSource('practice');
-  matchCode(practice, /if\(playerFeedbackEnabled\(\)\)\{flyPracticeCover\(box,true\);/);
-  matchCode(practice, / flyPracticeCover\(box,false\);\n box\.animate/);
+  assert.match(practice, /if\(playerFeedbackEnabled\(\)\)\{flyPracticeCover\(box,true\);/);
+  assert.match(practice, / flyPracticeCover\(box,false\);\n box\.animate/);
   // The close path without animation returns before the flight.
-  matchCode(
+  assert.match(
     practice,
     /if \(animate === false \|\| !playerFeedbackEnabled\(\)\) \{ box\.coverFlight\?\.cancel\(\); finish\(\); return; \}[\s\S]*flyPracticeCover\(box,false\);/
   );
@@ -264,15 +264,15 @@ test('review: the hidden video version after a song in the queue is not its next
 
 test('review: a menu switch keeps its new side until its save is done', () => {
   const practice = featureSource('practice');
-  matchCode(
+  assert.match(
     practice,
     /if\(key!==null\)practicePendingSettings\[id\]=\{\.\.\.\(practicePendingSettings\[id\]\|\|\{\}\),\[key\]:value\};/
   );
-  matchCode(
+  assert.match(
     practice,
     /const prefs=\{\.\.\.practiceGlobal,\.\.\.own,\.\.\.\(practicePendingSettings\[practiceVideoId\(\)\]\|\|\{\}\)\};/
   );
-  matchCode(
+  assert.match(
     practice,
     /\.finally\(\(\)=>\{settle\(\);if\(typeof lyricsToolsEl!=='undefined'\)ensurePracticeControls\(\);\}\)/
   );

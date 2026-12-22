@@ -13,8 +13,8 @@ function getVideoElement() {
 }
 
 // Read on every frame while a song plays: the address is parsed again only when it changed.
-let videoIdHref = null,
-  videoIdFromHref = '';
+let videoIdHref = null;
+let videoIdFromHref = '';
 function getVideoId() {
   const href = location.href;
   if (href === videoIdHref) return videoIdFromHref;

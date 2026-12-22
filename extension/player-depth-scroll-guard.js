@@ -1,11 +1,11 @@
 (() => {
   'use strict';
   const root = document.documentElement;
-  let layout,
-    active = false,
-    discovery,
-    lastTouch,
-    playerPage = null;
+  let layout;
+  let active = false;
+  let discovery;
+  let lastTouch;
+  let playerPage = null;
   const state = new MutationObserver(sync);
   function sync() {
     active = Boolean(
@@ -23,11 +23,12 @@
     if (next !== layout) {
       state.disconnect();
       layout = next;
-      if (layout)
+      if (layout) {
         state.observe(layout, {
           attributes: true,
           attributeFilter: ['player-page-open', 'player-fullscreened', 'is-mweb-modernization-enabled']
         });
+      }
     }
     sync();
     if (layout) discovery?.disconnect();
@@ -36,11 +37,16 @@
     const path = event.composedPath();
     // The Now Playing page, kept once found: looking it up on every wheel event walked past each row
     // of the page behind (a long playlist) first.
-    if (!playerPage?.isConnected || !layout?.contains(playerPage) || playerPage.getAttribute('slot') !== 'player-page')
+    if (
+      !playerPage?.isConnected ||
+      !layout?.contains(playerPage) ||
+      playerPage.getAttribute('slot') !== 'player-page'
+    ) {
       playerPage =
         layout?.querySelector(':scope > ytmusic-player-page[slot="player-page"]') ||
         layout?.querySelector('ytmusic-player-page[slot="player-page"]') ||
         null;
+    }
     const page = playerPage;
     // The lyrics "…" menu scrolls wherever it is (beside the page for a song without YouTube Music
     // lyrics, or in the extension's fullscreen): its scroll bar did nothing there.
@@ -76,9 +82,9 @@
     'touchmove',
     event => {
       if (!active || !lastTouch || event.touches.length !== 1) return;
-      const touch = event.touches[0],
-        dx = lastTouch.x - touch.clientX,
-        dy = lastTouch.y - touch.clientY;
+      const touch = event.touches[0];
+      const dx = lastTouch.x - touch.clientX;
+      const dy = lastTouch.y - touch.clientY;
       lastTouch = {x: touch.clientX, y: touch.clientY};
       if (event.cancelable && !canScroll(event, dx, dy)) event.preventDefault();
     },

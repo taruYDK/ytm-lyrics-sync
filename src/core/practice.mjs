@@ -51,13 +51,15 @@ export function kanaToRomaji(value) {
     じ: 'j',
     び: 'by',
     ぴ: 'py'
-  }))
+  })) {
     for (const [small, v] of [
       ['ゃ', 'a'],
       ['ゅ', 'u'],
       ['ょ', 'o']
-    ])
+    ]) {
       digraph[c + small] = stem + v;
+    }
+  }
   Object.assign(digraph, {
     ふぁ: 'fa',
     ふぃ: 'fi',
@@ -73,8 +75,8 @@ export function kanaToRomaji(value) {
     ゔぇ: 've',
     ゔぉ: 'vo'
   });
-  let out = '',
-    geminate = false;
+  let out = '';
+  let geminate = false;
   for (let i = 0; i < hira.length; i++) {
     const c = hira[i];
     if (c === 'っ') {

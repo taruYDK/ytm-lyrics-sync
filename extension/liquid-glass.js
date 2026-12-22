@@ -20,8 +20,8 @@
   // on both axes, so a wide, short lens needs about height / width here to magnify evenly.
   function lensMap(inset, radius, softness, hold = 1, yAmp = 1) {
     const hex = v => Math.round(v).toString(16).padStart(2, '0');
-    const yTop = `#00${hex(127.5 + 127.5 * yAmp)}00`,
-      yBottom = `#00${hex(127.5 - 127.5 * yAmp)}00`;
+    const yTop = `#00${hex(127.5 + 127.5 * yAmp)}00`;
+    const yBottom = `#00${hex(127.5 - 127.5 * yAmp)}00`;
     const size = 100 - inset * 2;
     const svg =
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none">` +
@@ -111,8 +111,10 @@
   // YouTube Music rebuilds parts of the page and may rewrite <html>'s classes: put the filters and
   // the class back if they are removed.
   new MutationObserver(() => {
-    if (!document.getElementById('ytmls-lg-filters')) install();
-    else if (!document.documentElement.classList.contains('ytmls-lg-lens'))
+    if (!document.getElementById('ytmls-lg-filters')) {
+      install();
+    } else if (!document.documentElement.classList.contains('ytmls-lg-lens')) {
       document.documentElement.classList.add('ytmls-lg-lens');
+    }
   }).observe(document.documentElement, {childList: true, attributes: true, attributeFilter: ['class']});
 })();

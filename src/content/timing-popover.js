@@ -59,8 +59,9 @@ function toggleTrackTimingPopover(anchor = trackTimingButtonEl) {
   trackTimingPopoverEl.dataset.docked = String(Boolean(more));
   if (more) {
     if (typeof closeMoreMenu === 'function') closeMoreMenu(more);
-    if (typeof closeLyricsToolsPane === 'function' && lyricsToolsPaneEl && !lyricsToolsPaneEl.hidden)
+    if (typeof closeLyricsToolsPane === 'function' && lyricsToolsPaneEl && !lyricsToolsPaneEl.hidden) {
       closeLyricsToolsPane();
+    }
     anchor = more.querySelector(':scope > summary') || anchor;
   }
   // Docked: into the lyrics panel, just above the lyrics; otherwise floating over the page.
@@ -163,10 +164,11 @@ function updateTrackTimingControl(renderPoints = true) {
 
 function closeTrackTimingPopover() {
   if (trackTimingPopoverEl?.dataset.morphing === 'closing') return;
-  if (trackTimingPreview?.videoId === getTrackOffsetVideoId(false))
+  if (trackTimingPreview?.videoId === getTrackOffsetVideoId(false)) {
     saveCurrentTrackTimingPoints(trackTimingPreview.points, false);
-  const popover = trackTimingPopoverEl,
-    anchor = visibleTrackTimingAnchor()?.target;
+  }
+  const popover = trackTimingPopoverEl;
+  const anchor = visibleTrackTimingAnchor()?.target;
   if (trackTimingButtonEl) trackTimingButtonEl.setAttribute('aria-expanded', 'false');
   trackTimingAnchor = null;
   if (!popover || popover.hidden) return;
@@ -280,8 +282,9 @@ function ensureTrackTimingPopover() {
   // listeners are already in place).
   if (trackTimingPopoverEl) {
     // A slider moved but not let go yet: kept, as closing the pane would.
-    if (trackTimingPreview?.videoId === getTrackOffsetVideoId(false))
+    if (trackTimingPreview?.videoId === getTrackOffsetVideoId(false)) {
       saveCurrentTrackTimingPoints(trackTimingPreview.points, false);
+    }
     trackTimingPopoverEl.hidden = true;
     trackTimingPopoverEl.dataset.docked = 'false';
     delete trackTimingPopoverEl.dataset.morphing;
@@ -365,8 +368,9 @@ function ensureTrackTimingPopover() {
     if (
       trackTimingPopoverEl.contains(event.target) ||
       (trackTimingButtonEl && trackTimingButtonEl.contains(event.target))
-    )
+    ) {
       return;
+    }
     closeTrackTimingPopover();
   });
   window.addEventListener('resize', positionTrackTimingPopover, {passive: true});

@@ -53,7 +53,9 @@ function renderLyricsFindResults(list, query) {
       const mark = document.createElement('mark');
       mark.textContent = text.slice(at, at + key.length);
       body.append(text.slice(0, at), mark, text.slice(at + key.length));
-    } else body.textContent = text;
+    } else {
+      body.textContent = text;
+    }
     row.append(time, body);
     row.disabled = !timed;
     row.addEventListener('click', () => {
@@ -71,8 +73,9 @@ function renderLyricsFindPane() {
     return;
   }
   lyricsToolsPaneMode = 'find';
-  for (const button of [candidateButtonEl, manualSearchButtonEl, editLyricsButtonEl, localLyricsButtonEl])
+  for (const button of [candidateButtonEl, manualSearchButtonEl, editLyricsButtonEl, localLyricsButtonEl]) {
     button?.setAttribute('aria-pressed', 'false');
+  }
   lyricsFindButtonEl?.setAttribute('aria-pressed', 'true');
   lyricsToolsPaneEl.replaceChildren();
   lyricsToolsPaneEl.hidden = false;

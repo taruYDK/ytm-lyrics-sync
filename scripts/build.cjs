@@ -55,9 +55,11 @@ for (const [name, built] of [
       console.error(name + ' is stale. Run npm run build.');
       process.exitCode = 1;
     }
-  } else fs.writeFileSync(path.join(root, 'extension', name), built);
+  } else {
+    fs.writeFileSync(path.join(root, 'extension', name), built);
+  }
 }
-if (!process.argv.includes('--check'))
+if (!process.argv.includes('--check')) {
   console.log(
     'Built content.js from ' +
       order.length +
@@ -65,3 +67,4 @@ if (!process.argv.includes('--check'))
       shellOrder.length +
       ' parts.'
   );
+}

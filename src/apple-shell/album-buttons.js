@@ -50,8 +50,8 @@ function playAlbum(nativePlay, shuffle = false, fallback = () => pressHeaderPlay
   }, 400);
 }
 function pressHeaderPlay(nativePlay) {
-  const before = trackState(),
-    paused = currentVideo()?.paused;
+  const before = trackState();
+  const paused = currentVideo()?.paused;
   press(nativePlay, () => trackState() !== before || currentVideo()?.paused !== paused);
 }
 // The red "シャッフル": the header's "シャッフル再生" through the bridge (playAlbum); if that cannot
@@ -94,8 +94,9 @@ function tidyToasts() {
   const now = performance.now();
   // A label left by a control that went away under the pointer (the fullscreen lyrics' volume,
   // closed with Esc while the mouse was on it: no pointerleave comes).
-  if (tipEl?.classList.contains('is-on') && tipOwner && (!tipOwner.isConnected || !tipOwner.getClientRects().length))
+  if (tipEl?.classList.contains('is-on') && tipOwner && (!tipOwner.isConnected || !tipOwner.getClientRects().length)) {
     hideTip();
+  }
   // The next-song card, when its 次へ went away under the pointer (the toolbar rebuilt: no pointerleave).
   if (peekEl?.classList.contains('is-on') && (!peekAnchor?.isConnected || !peekAnchor.matches(':hover'))) hidePeek();
   for (const toast of document.querySelectorAll('tp-yt-paper-toast')) {
@@ -137,7 +138,9 @@ function tidyToasts() {
       const close = host?.matches('button') ? host : host?.querySelector('button') || host;
       if (close) close.click();
       else toast.classList.add('ytmls-am-toast-gone');
-    } else if (seen.pressedAt && now - seen.pressedAt > 1000) toast.classList.add('ytmls-am-toast-gone');
+    } else if (seen.pressedAt && now - seen.pressedAt > 1000) {
+      toast.classList.add('ytmls-am-toast-gone');
+    }
   }
 }
 function ensureAlbumActions() {

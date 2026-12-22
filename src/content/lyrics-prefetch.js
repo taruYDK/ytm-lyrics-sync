@@ -189,8 +189,9 @@ async function prefetchLyricsFor(song) {
         result = null;
       }
       if (!STATE.prefetchKeys.has(key) || !result || !Array.isArray(result.lines) || !result.lines.length) return;
-      if (String(result.syncLevel || 'none') === 'none' || !result.lines.some(line => line && line.time != null))
+      if (String(result.syncLevel || 'none') === 'none' || !result.lines.some(line => line && line.time != null)) {
         return;
+      }
       result._providerKey = provider.key;
       result._candidateId = lyricCandidateIdentity(result);
       if (!results.some(other => other._candidateId === result._candidateId)) results.push(result);
@@ -250,8 +251,9 @@ async function maybePrefetchNextLyrics() {
   if (
     prefetchState.forKey === trackKey &&
     (prefetchState.tries >= PREFETCH_MAX_TRIES || now - prefetchState.lastTryAt < PREFETCH_RETRY_MS)
-  )
+  ) {
     return;
+  }
   if (prefetchState.forKey !== trackKey) {
     prefetchState.forKey = trackKey;
     prefetchState.tries = 0;

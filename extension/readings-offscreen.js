@@ -1,6 +1,6 @@
-let readingWorker = null,
-  readingSerial = 0,
-  readingIdleTimer;
+let readingWorker = null;
+let readingSerial = 0;
+let readingIdleTimer;
 // Whether this worker has answered once (its dictionary is loaded).
 let readingWorkerReady = false;
 // Requests in the order they were sent: the worker answers them one after another.
@@ -8,8 +8,8 @@ const readingRequests = new Map();
 const READING_TIMEOUT_MS = 30000;
 // Only the oldest waiting request is timed: it is the one the worker is on. The ones behind it
 // have not had their turn yet, so their wait is not counted against them.
-let readingHeadTimer = 0,
-  readingHeadId = 0;
+let readingHeadTimer = 0;
+let readingHeadId = 0;
 function timeReadingHead() {
   clearTimeout(readingHeadTimer);
   readingHeadTimer = 0;

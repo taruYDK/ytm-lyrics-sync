@@ -64,7 +64,9 @@
         thumb.style.width = `${current.offsetWidth}px`;
         thumb.style.transform = `translateX(${current.offsetLeft - 2}px)`;
         thumb.hidden = false;
-      } else if (!current) thumb.hidden = true;
+      } else if (!current) {
+        thumb.hidden = true;
+      }
     }
     // Code that sets the select's value (loading the saved setting) moves the control too.
     Object.defineProperty(select, 'value', {

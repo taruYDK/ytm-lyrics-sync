@@ -11,8 +11,9 @@ function runtimeAvailable(error = null) {
     available &&
     !/extension context invalidated/i.test(String(error?.message || error || '')) &&
     !STATE.contextInvalidated
-  )
+  ) {
     return true;
+  }
   if (!STATE.contextInvalidated) {
     STATE.contextInvalidated = true;
     STATE.searchGeneration += 1;
@@ -139,13 +140,15 @@ function scoreResult(item, title, artist, duration) {
   if (gotTitle === wantedTitle) score += 100;
   else if (gotTitle && (gotTitle.includes(wantedTitle) || wantedTitle.includes(gotTitle))) score += 55;
 
-  if (wantedArtist && gotArtist === wantedArtist) score += 60;
-  else if (
+  if (wantedArtist && gotArtist === wantedArtist) {
+    score += 60;
+  } else if (
     wantedArtist &&
     gotArtist &&
     artistsLikelySame(artist, item.artistName || item.artist_name || item.artist || '')
-  )
+  ) {
     score += 45;
+  }
 
   if (item.syncedLyrics || item.synced_lyrics || item.ttml) score += 35;
   else if (item.plainLyrics || item.plain_lyrics || item.lyrics) score += 10;

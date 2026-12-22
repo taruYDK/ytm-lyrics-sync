@@ -15,8 +15,8 @@ function updatePracticeFullscreenHeader(box) {
   // Runs on every refresh: YouTube Music often swaps the cover after the new lyrics are shown.
   // Without lyrics nothing was recorded for this song (or the last song's is still there): the
   // playing song's own, as the browser's media info or the player bar give it.
-  let titleText = STATE.lastDisplayedTitle || '',
-    artistText = STATE.lastDisplayedArtist || '';
+  let titleText = STATE.lastDisplayedTitle || '';
+  let artistText = STATE.lastDisplayedArtist || '';
   if (!STATE.lines.length) {
     const media = navigator.mediaSession?.metadata;
     titleText = String(media?.title || document.querySelector('ytmusic-player-bar .title')?.textContent || '').trim();
@@ -31,9 +31,9 @@ function updatePracticeFullscreenHeader(box) {
   const artist = box.querySelector('.ytmls-full-artist');
   if (artist.textContent !== artistText) artist.textContent = artistText;
   artist.hidden = !artistText;
-  if (titleChanged && playerFeedbackEnabled())
-    for (const el of [heading, artist])
-      if (typeof el.animate === 'function')
+  if (titleChanged && playerFeedbackEnabled()) {
+    for (const el of [heading, artist]) {
+      if (typeof el.animate === 'function') {
         el.animate(
           [
             {opacity: 0, scale: '.96'},
@@ -41,6 +41,9 @@ function updatePracticeFullscreenHeader(box) {
           ],
           {duration: 460, easing: 'cubic-bezier(.2,.8,.3,1)'}
         );
+      }
+    }
+  }
   const image = document.querySelector(
     'ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img'
   );
@@ -62,9 +65,12 @@ function updatePracticeFullscreenHeader(box) {
       cover.src = large || base;
       globalThis.ytmlsCrossfadeImage?.(cover, old);
       // With the crossfade, a short grow from 96% (scale: added to the pause's transform, not replacing it).
-      if (old && playerFeedbackEnabled() && typeof cover.animate === 'function')
+      if (old && playerFeedbackEnabled() && typeof cover.animate === 'function') {
         cover.animate([{scale: '.96'}, {scale: '1'}], {duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)'});
-    } else cover.removeAttribute('src');
+      }
+    } else {
+      cover.removeAttribute('src');
+    }
   }
   const src = base;
   if (cover.hidden !== !src) cover.hidden = !src;
@@ -77,8 +83,8 @@ function markPracticeShownLine(box, list) {
   const shown = box.shownIndex;
   if (!Number.isInteger(shown) || shown < 0 || !list.children[shown]) return;
   for (let i = 0; i < list.children.length; i++) {
-    const row = list.children[i],
-      distance = Math.abs(i - shown);
+    const row = list.children[i];
+    const distance = Math.abs(i - shown);
     row.classList.toggle('active', i === shown);
     row.classList.toggle('ytmls-active', i === shown);
     row.classList.toggle('ytmls-near', distance === 1);
@@ -92,14 +98,15 @@ function leavePracticeLyrics(box, list) {
     typeof list.animate !== 'function' ||
     typeof playerFeedbackEnabled !== 'function' ||
     !playerFeedbackEnabled()
-  )
+  ) {
     return false;
+  }
   box.querySelectorAll(':scope > .ytmls-full-list-leaving').forEach(old => old.remove());
-  const boxRect = box.getBoundingClientRect(),
-    rect = list.getBoundingClientRect();
+  const boxRect = box.getBoundingClientRect();
+  const rect = list.getBoundingClientRect();
   if (!rect.height) return false;
-  const style = getComputedStyle(list),
-    ghost = document.createElement('div');
+  const style = getComputedStyle(list);
+  const ghost = document.createElement('div');
   // As faint as the list was (the outro dims the list itself, which the copy is not).
   const from = Number.parseFloat(style.opacity);
   const opacity = Number.isFinite(from) ? from : 1;
@@ -149,9 +156,9 @@ function setPracticeNoLyrics(box, value, list) {
   if (!before?.width) return;
   const after = now.getBoundingClientRect();
   if (!after.width) return;
-  const dx = before.left - after.left,
-    dy = before.top - after.top,
-    scale = before.width / after.width;
+  const dx = before.left - after.left;
+  const dy = before.top - after.top;
+  const scale = before.width / after.width;
   if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(scale - 1) < 0.01) return;
   const easing = typeof glassMorphEasing === 'function' ? glassMorphEasing() : 'cubic-bezier(.2,.9,.25,1.02)';
   now.animate(
@@ -162,7 +169,7 @@ function setPracticeNoLyrics(box, value, list) {
     {duration: 640, easing}
   );
   // The note under it (no lyrics) comes in as the move ends.
-  if (value === 'true' && typeof list?.animate === 'function')
+  if (value === 'true' && typeof list?.animate === 'function') {
     list.animate(
       [
         {opacity: 0, transform: 'translateY(8px)'},
@@ -170,6 +177,7 @@ function setPracticeNoLyrics(box, value, list) {
       ],
       {duration: 420, delay: 360, easing: 'ease-out', fill: 'backwards'}
     );
+  }
 }
 function refreshPracticeFullscreen() {
   const box = practiceFullscreen;
@@ -206,8 +214,8 @@ function refreshPracticeFullscreen() {
     if (left) box.staggeredFor = null;
     list.replaceChildren();
     if (restoreFocus) box.focus({preventScroll: true});
-    const renderedId = STATE.displayedVideoId,
-      renderedLines = STATE.lines;
+    const renderedId = STATE.displayedVideoId;
+    const renderedLines = STATE.lines;
     for (let i = 0; i < STATE.lines.length; i++) {
       const b = document.createElement('button');
       b.className = 'ytmls-full-line ytmls-line';
@@ -241,7 +249,7 @@ function refreshPracticeFullscreen() {
       empty.append(main, sub);
       list.append(empty);
       // After the old lyrics left: the note rises in from below as the new lyrics would.
-      if (left && typeof empty.animate === 'function')
+      if (left && typeof empty.animate === 'function') {
         empty.animate(
           [
             {transform: 'translateY(16px)', opacity: 0},
@@ -249,13 +257,15 @@ function refreshPracticeFullscreen() {
           ],
           {duration: 520, delay: PRACTICE_LEAVE_MS * 0.5, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards'}
         );
+      }
     }
     // No lyrics found for this song (not while they are looked for): the artwork, title and controls
     // move to the middle of the screen, with a quiet note under them (apple-shell.css data-no-lyrics).
     setPracticeNoLyrics(box, String(!STATE.lines.length && !STATE.isSearching), list);
     // The same lines drawn again after the next song started (their look is kept until they leave).
-    if (STATE.lines.length && STATE.lines === box.renderedLines && practiceVideoId() !== box.renderedVideoId)
+    if (STATE.lines.length && STATE.lines === box.renderedLines && practiceVideoId() !== box.renderedVideoId) {
       markPracticeShownLine(box, list);
+    }
     // On opening and with each new song's lyrics (not when the same lines are drawn again).
     if (STATE.lines.length && box.staggeredFor !== renderedId) {
       box.staggeredFor = renderedId;
@@ -282,9 +292,9 @@ function syncPracticeFullscreenTracking() {
   if (!box.fullList?.isConnected) box.fullList = box.querySelector('.ytmls-full-list');
   const list = box.fullList;
   const tracking = practiceCurrent(STATE.displayedVideoId);
-  const index = tracking ? STATE.currentIndex : -1,
-    before = practiceFullIndex,
-    changed = index !== before;
+  const index = tracking ? STATE.currentIndex : -1;
+  const before = practiceFullIndex;
+  const changed = index !== before;
   if (index >= 0) box.shownIndex = index;
   markFullscreenView(box, tracking, index);
   if (changed) {
@@ -292,8 +302,8 @@ function syncPracticeFullscreenTracking() {
     practiceFullIndex = index;
     box.pendingFollow = true;
   }
-  const row = list.children[index],
-    original = listEl?.children[index];
+  const row = list.children[index];
+  const original = listEl?.children[index];
   if (row && original) {
     copyWordProgress(original, row);
     copyLineFill(original.firstElementChild, row.firstElementChild);
@@ -340,8 +350,9 @@ function markFullscreenView(box, tracking, index) {
 
 function markFullscreenLines(list, before, index) {
   // Leaving a line (or jumping back): its word glow and the in-between lines' sung words cleared, as in the panel.
-  if ((STATE.syncLevel === 'word' || STATE.syncLevel === 'syllable') && typeof clearWordStates === 'function')
+  if ((STATE.syncLevel === 'word' || STATE.syncLevel === 'syllable') && typeof clearWordStates === 'function') {
     clearWordStates(list.children, before, index);
+  }
   for (let i = 0; i < list.children.length; i++) {
     const classes = list.children[i].classList;
     const distance = index >= 0 ? Math.abs(i - index) : 999;
@@ -355,11 +366,11 @@ function markFullscreenLines(list, before, index) {
 
 // The words of both rows, looked up once per row (it searched both rows at every frame).
 function copyWordProgress(original, row) {
-  const source = practiceRowWords(original),
-    target = practiceRowWords(row);
+  const source = practiceRowWords(original);
+  const target = practiceRowWords(row);
   for (let i = 0; i < source.length && i < target.length; i++) {
-    const word = source[i],
-      copy = target[i];
+    const word = source[i];
+    const copy = target[i];
     if (copy.className !== word.className) copy.className = word.className;
     const css = word.style.cssText;
     if (copy.style.cssText !== css) copy.style.cssText = css;
@@ -375,8 +386,8 @@ function copyLineFill(fill, copy) {
   // With furigana the fill is on the pieces (only the one it is passing changes).
   if (fill.dataset.readingParts !== 'true') return;
   for (let i = 0; i < fill.children.length && i < copy.children.length; i++) {
-    const value = fill.children[i].ytmlsFill,
-      part = copy.children[i];
+    const value = fill.children[i].ytmlsFill;
+    const part = copy.children[i];
     if (!value || part.ytmlsFill === value) continue;
     part.ytmlsFill = value;
     part.style.setProperty('--ytmls-word-progress', value);
@@ -398,8 +409,8 @@ function clearLeftLineFills(list, row) {
 
 // Moves the list so this line stands at the chosen height (歌詞の止まる位置).
 function scrollFullscreenTo(box, list, row, changed) {
-  const rect = list.getBoundingClientRect(),
-    lineRect = row.getBoundingClientRect();
+  const rect = list.getBoundingClientRect();
+  const lineRect = row.getBoundingClientRect();
   const waveOffset = typeof lyricsWaveOffset === 'function' ? lyricsWaveOffset(row) : 0;
   const center = list.scrollTop + lineRect.top - waveOffset - rect.top + lineRect.height / 2;
   const top = Math.max(0, center - (list.clientHeight * (STATE.trackingPosition || 30)) / 100);
@@ -412,18 +423,20 @@ function scrollFullscreenTo(box, list, row, changed) {
     smooth &&
     typeof lyricsWaveScroll === 'function' &&
     lyricsWaveScroll(list, row, Math.min(top, Math.max(0, list.scrollHeight - list.clientHeight)))
-  )
+  ) {
     return;
-  if (smooth && typeof lyricsScrollEase === 'function') animateFullscreenScroll(box, list, top);
-  else {
+  }
+  if (smooth && typeof lyricsScrollEase === 'function') {
+    animateFullscreenScroll(box, list, top);
+  } else {
     if (typeof cancelLyricsWave === 'function') cancelLyricsWave(list);
     list.scrollTo({top, behavior: 'instant'});
   }
 }
 // Same gentle overshoot as the lyrics panel; manual scrolling stops it.
 function animateFullscreenScroll(box, list, target) {
-  const start = list.scrollTop,
-    startedAt = performance.now();
+  const start = list.scrollTop;
+  const startedAt = performance.now();
   const bounce = !document.documentElement.classList.contains('ytmls-extra-motion-disabled');
   const duration = bounce ? Math.min(560, Math.max(400, 360 + Math.abs(target - start) * 0.3)) : 260;
   const step = now => {

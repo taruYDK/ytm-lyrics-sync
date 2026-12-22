@@ -12,8 +12,8 @@ test('provider test classifies answers, missing lyrics, outages and HTTP errors'
     'lrc.red': {ok: false, status: 503, data: null},
     'www.karalyr.com': {ok: true, status: 200, data: {syncedLyrics: '[00:01.00]a'}}
   };
-  let handler,
-    rendered = [];
+  let handler;
+  let rendered = [];
   const el = () => ({
     textContent: '',
     dataset: {},
@@ -58,8 +58,8 @@ test('provider test classifies answers, missing lyrics, outages and HTTP errors'
 });
 
 function ytmProbe(tabs, answers) {
-  let handler,
-    rendered = [];
+  let handler;
+  let rendered = [];
   const asked = [];
   const el = () => ({
     textContent: '',
@@ -130,8 +130,8 @@ test('YouTube Music check asks the playing tab first and tells apart a tab that 
 });
 
 test('provider test: the Better Lyrics old door answering 403 (sign-in needed) is reachable, not an error', async () => {
-  let handler,
-    rendered = [];
+  let handler;
+  let rendered = [];
   const el = () => ({
     textContent: '',
     dataset: {},

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from './assert.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {featureSource, matchCode} from './sources.mjs';
+import {featureSource} from './sources.mjs';
 const read = name =>
   fs.readFileSync(new URL('../' + (name.startsWith('src/') ? '' : 'extension/') + name, import.meta.url), 'utf8');
 test('CSS: variable substitution must not corrupt property names', () => {
@@ -10,8 +10,8 @@ test('CSS: variable substitution must not corrupt property names', () => {
   assert.match(read('style.css'), /white-space:\s*pre-wrap/);
 });
 function timing() {
-  let id = 'song',
-    writes = 0;
+  let id = 'song';
+  let writes = 0;
   const c = vm.createContext({
     STATE: {trackTimingOffsets: {}, hasSync: false},
     getAuthoritativeVideoId: () => id,
@@ -27,14 +27,14 @@ function timing() {
   return {c, writes: () => writes, setId: value => (id = value)};
 }
 test('offset slider: repeated input previews without saves, change commits once and rejects old track', () => {
-  const h = timing(),
-    handlers = {},
-    fills = {},
-    range = {
-      value: '0',
-      style: {setProperty: (k, v) => (fills[k] = v)},
-      addEventListener: (name, fn) => (handlers[name] = fn)
-    };
+  const h = timing();
+  const handlers = {};
+  const fills = {};
+  const range = {
+    value: '0',
+    style: {setProperty: (k, v) => (fills[k] = v)},
+    addEventListener: (name, fn) => (handlers[name] = fn)
+  };
   h.c.bindTrackTimingRange(range, {querySelector: () => ({})}, {position: 0}, 'song');
   for (let i = 1; i <= 40; i++) {
     range.value = String(i * 100);
@@ -214,8 +214,8 @@ test('an empty lyrics result still cancels the previous song reading refresh', (
 });
 
 test('CSS: one place controls the current-line filter and the blur of other lines', () => {
-  const motion = read('lyrics-motion.css'),
-    style = read('style.css');
+  const motion = read('lyrics-motion.css');
+  const style = read('style.css');
   assert.doesNotMatch(motion, /ytmls-active\s*\{[^}]*filter:\s*none/);
   assert.match(style, /:not\(\[data-browsing="true"\]\) \.ytmls-line:not\(\.ytmls-active\) \{ filter: blur\(/);
   assert.match(
@@ -235,19 +235,19 @@ test('CSS: the current word glow outranks the per-word filter reset', () => {
 });
 
 test('word glow applies only while its setting is on (panel and fullscreen)', () => {
-  const style = read('style.css'),
-    panel = featureSource('lyrics-panel'),
-    practice = featureSource('practice');
+  const style = read('style.css');
+  const panel = featureSource('lyrics-panel');
+  const practice = featureSource('practice');
   assert.match(style, /#ytmls-panel\[data-tracking-mode="auto"\]\[data-word-glow="on"\][^{]*ytmls-word-current/);
   assert.match(style, /#ytmls-fullscreen\[data-tracking-mode="auto"\]\[data-word-glow="on"\][^{]*ytmls-word-current/);
   assert.match(panel, /setData\(panelEl, "wordGlow", STATE\.wordGlow === false \? "off" : "on"\)/);
-  matchCode(practice, /markFullscreen\(box,'wordGlow',STATE\.wordGlow===false\?'off':'on'\)/);
+  assert.match(practice, /markFullscreen\(box,'wordGlow',STATE\.wordGlow===false\?'off':'on'\)/);
 });
 
 const extractFunction = (text, name) => {
   const start = text.indexOf(`function ${name}(`);
-  let depth = 0,
-    i = text.indexOf('{', start);
+  let depth = 0;
+  let i = text.indexOf('{', start);
   for (; i < text.length; i++) {
     if (text[i] === '{') depth++;
     else if (text[i] === '}' && --depth === 0) break;
@@ -286,8 +286,8 @@ test('refreshing the candidate list keeps focus on the same candidate and waits 
     el.row = row;
     return el;
   };
-  let rows = [],
-    renders = 0;
+  let rows = [];
+  let renders = 0;
   const pane = {
     hidden: false,
     dataset: {},

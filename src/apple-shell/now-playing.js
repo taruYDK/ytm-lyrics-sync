@@ -1,4 +1,8 @@
 // ---------- now playing ----------
+// YouTube Music's own arrow opens and closes the playing screen; without it, its player bar does.
+function pressPageToggle() {
+  if (!press(barButton('.toggle-player-page-button'))) playerBar()?.click();
+}
 function formatTime(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
   const s = Math.floor(seconds);
@@ -44,8 +48,9 @@ function updateLcdLyric(time, duration) {
     typeof ui.lyric.animate !== 'function' ||
     root.classList.contains('ytmls-extra-motion-disabled') ||
     matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
+  ) {
     return;
+  }
   ui.lyric.animate(
     [
       {transform: 'translateY(70%)', opacity: 0},
@@ -159,13 +164,17 @@ function updatePlayState() {
 function bindVideo() {
   const media = currentVideo();
   if (media === video) return;
-  if (video)
-    for (const type of ['play', 'pause', 'timeupdate', 'durationchange', 'emptied'])
+  if (video) {
+    for (const type of ['play', 'pause', 'timeupdate', 'durationchange', 'emptied']) {
       video.removeEventListener(type, onMediaEvent);
+    }
+  }
   video = media;
-  if (video)
-    for (const type of ['play', 'pause', 'timeupdate', 'durationchange', 'emptied'])
+  if (video) {
+    for (const type of ['play', 'pause', 'timeupdate', 'durationchange', 'emptied']) {
       video.addEventListener(type, onMediaEvent);
+    }
+  }
   if (video && !video.ytmlsSeekWatch) {
     video.ytmlsSeekWatch = true;
     video.addEventListener('seeked', () => {
@@ -218,8 +227,8 @@ let lcdTitle = '';
 // Songs changing quickly one after another (skipping through a list): the text and artwork simply
 // change, without their slide and crossfade each time (that was work on every skip for nothing seen).
 // The new song's artwork is crossfaded only within a moment of a calm title change (songAnimUntil).
-let lastTitleChangeAt = -Infinity,
-  songAnimUntil = 0;
+let lastTitleChangeAt = -Infinity;
+let songAnimUntil = 0;
 function slideNowPlaying(title) {
   // (A moment with no title between two songs is not a song: the slide goes from the last one.)
   if (!title) return;
@@ -227,8 +236,8 @@ function slideNowPlaying(title) {
   lcdTitle = title;
   const info = ui.title?.parentElement;
   if (!was || was === title || !info || motionStill() || typeof info.animate !== 'function') return;
-  const now = performance.now(),
-    calm = now - lastTitleChangeAt > 700;
+  const now = performance.now();
+  const calm = now - lastTitleChangeAt > 700;
   lastTitleChangeAt = now;
   songAnimUntil = calm ? now + 1500 : 0;
   if (!calm) {
@@ -342,16 +351,18 @@ function updateNowPlaying() {
       ui.account.replaceChildren(img);
     }
     if (img.getAttribute('src') !== avatarSrc) img.setAttribute('src', avatarSrc);
-  } else if (!ui.account.firstElementChild) ui.account.innerHTML = ICONS.account;
+  } else if (!ui.account.firstElementChild) {
+    ui.account.innerHTML = ICONS.account;
+  }
   ui.account.hidden = !q('ytmusic-nav-bar ytmusic-settings-button');
 }
 
 // 次の曲をのぞく: resting the mouse on the toolbar's 次へ shows the next song (artwork, title, artist)
 // on a small glass card under it. Read from the queue (the song after the one playing) only when it
 // shows; nothing when the queue has no next song.
-let peekEl = null,
-  peekTimer = 0,
-  peekAnchor = null;
+let peekEl = null;
+let peekTimer = 0;
+let peekAnchor = null;
 function nextInQueue() {
   const queue = document.querySelector('ytmusic-player-queue') || document;
   // The video version of each song sits next to it, hidden (#counterpart-renderer): not a next song.
@@ -387,8 +398,8 @@ function showPeek(anchor) {
   text.children[1].textContent = next.title;
   text.children[2].textContent = next.artist;
   text.children[2].hidden = !next.artist;
-  const rect = anchor.getBoundingClientRect(),
-    width = peekEl.offsetWidth;
+  const rect = anchor.getBoundingClientRect();
+  const width = peekEl.offsetWidth;
   peekEl.style.left = `${Math.round(Math.min(innerWidth - width - 8, Math.max(8, rect.left + rect.width / 2 - width / 2)))}px`;
   peekEl.style.top = `${Math.round(rect.bottom + 8)}px`;
   peekAnchor = anchor;
@@ -457,8 +468,9 @@ function bindProgress() {
     const {duration} = playbackPosition();
     if (Number.isFinite(duration) && duration > 0) seekPlayback(ratio * duration);
     updateProgress();
-    if (event.type === 'pointercancel' || event.pointerType === 'touch' || !ui.progress.matches(':hover'))
+    if (event.type === 'pointercancel' || event.pointerType === 'touch' || !ui.progress.matches(':hover')) {
       progressTip(event, 600);
+    }
   };
   ui.progress.addEventListener('pointerup', finish);
   ui.progress.addEventListener('pointercancel', finish);
@@ -471,8 +483,8 @@ function playerPageOpen() {
 // The page behind, laid out and the pictures in view decoded, before the Now Playing page closes
 // over it. Begun as soon as the pointer comes onto the now-playing display (toolbar.js): begun at
 // the press, the page stood still for a moment before it moved. Kept for a few seconds.
-let behindReady = null,
-  behindReadyAt = -Infinity;
+let behindReady = null;
+let behindReadyAt = -Infinity;
 function readyBehind() {
   if (behindReady && performance.now() - behindReadyAt < 4000) return behindReady;
   let pictures = [];
@@ -507,7 +519,7 @@ function closePlayerPage() {
       requestAnimationFrame(() => {
         // The motion's light styles last from here (the wait above came out of their time).
         markPageMoving();
-        if (playerPageOpen()) press(barButton('.toggle-player-page-button')) || playerBar()?.click();
+        if (playerPageOpen()) pressPageToggle();
       })
     );
   });
@@ -545,8 +557,8 @@ function watchMenuClosing(menuSelector, tries = 8) {
   }
   if (watchedDropdowns.has(dropdown)) return;
   watchedDropdowns.add(dropdown);
-  let open = dropdown.style.display !== 'none',
-    closing = null;
+  let open = dropdown.style.display !== 'none';
+  let closing = null;
   dropdown.ytmlsMenuClosing = () => Boolean(closing);
   const finish = () => {
     const run = closing;
@@ -561,8 +573,9 @@ function watchMenuClosing(menuSelector, tries = 8) {
   new MutationObserver(() => {
     const hidden = dropdown.style.display === 'none';
     if (closing) {
-      if (hidden) dropdown.style.setProperty('display', 'block', 'important');
-      else if (!held()) {
+      if (hidden) {
+        dropdown.style.setProperty('display', 'block', 'important');
+      } else if (!held()) {
         finish();
         open = true;
       }
@@ -652,15 +665,15 @@ globalThis.ytmlsNoteSongMenu = () => noteSongMenu(null);
 // YouTube Music builds the menu a little after the press (the first time it loads it): looked for
 // a few times after a click (a query of the page's few dropdowns each time); once found, its
 // closing is watched, and each time it is seen open its rows are noted for the diagnostics.
-let songMenuDropdown = null,
-  songMenuOpener = null,
-  lastPress = null,
-  closeByToggle = false;
+let songMenuDropdown = null;
+let songMenuOpener = null;
+let lastPress = null;
+let closeByToggle = false;
 const findSongMenu = event => {
   const el = event?.target?.closest?.('button, yt-icon-button, tp-yt-paper-icon-button, [role="button"]');
   if (el) lastPress = {el, at: performance.now()};
   if (!root.classList.contains('ytmls-am')) return;
-  for (const wait of [60, 350, 900])
+  for (const wait of [60, 350, 900]) {
     setTimeout(() => {
       const dropdown = [...document.querySelectorAll('tp-yt-iron-dropdown')].find(d =>
         d.querySelector('ytmusic-menu-popup-renderer')
@@ -674,6 +687,7 @@ const findSongMenu = event => {
       }
       if (dropdown.style.display !== 'none' && dropdown.getClientRects().length) noteSongMenu(dropdown);
     }, wait);
+  }
 };
 document.addEventListener('click', findSongMenu, true);
 document.addEventListener('contextmenu', findSongMenu, true);
@@ -705,10 +719,11 @@ for (const type of ['mousedown', 'mouseup', 'touchstart', 'touchend']) addEventL
 // A press let go off the button gives no click: the mark goes with that press (else a later click,
 // even from the keyboard, would have been taken as the second press).
 const dropToggle = () => {
-  if (closeByToggle)
+  if (closeByToggle) {
     setTimeout(() => {
       closeByToggle = false;
     }, 0);
+  }
 };
 addEventListener('pointerup', dropToggle, true);
 addEventListener('pointercancel', dropToggle, true);
@@ -745,8 +760,9 @@ function openPlayerPage() {
     markPageMoving();
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        if (!layoutEl()?.hasAttribute('player-page-open'))
-          press(barButton('.toggle-player-page-button')) || playerBar()?.click();
+        if (!layoutEl()?.hasAttribute('player-page-open')) {
+          pressPageToggle();
+        }
       })
     );
   }

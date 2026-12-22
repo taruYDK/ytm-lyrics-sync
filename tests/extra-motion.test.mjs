@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 function harness(pageOpen) {
-  const handlers = {},
-    appended = [];
+  const handlers = {};
+  const appended = [];
   const layout = {hasAttribute: name => pageOpen && name === 'player-page-open'};
   const document = {
     documentElement: {classList: {contains: () => false}},

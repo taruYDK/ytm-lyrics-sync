@@ -6,8 +6,8 @@ import {readFileSync} from 'node:fs';
 const manifest = JSON.parse(readFileSync(new URL('../extension/manifest.json', import.meta.url), 'utf8'));
 function harness() {
   let handler;
-  const requests = [],
-    timeouts = [];
+  const requests = [];
+  const timeouts = [];
   const chrome = {
     runtime: {
       id: 'self',
@@ -128,8 +128,9 @@ test('fetch timeout: finite bounds and safe defaults', async () => {
 });
 
 test('only the canonical BiniLyrics host remains permitted', async () => {
-  for (const old of ['https://lyrics-api.binimum.org/*', 'https://lyrics-storage.binimum.org/*'])
+  for (const old of ['https://lyrics-api.binimum.org/*', 'https://lyrics-storage.binimum.org/*']) {
     assert(!manifest.host_permissions.includes(old));
+  }
   assert(manifest.host_permissions.includes('https://lrc.red/*'));
   const h = harness();
   assert.equal((await h.send({url: 'https://lrc.red/api/v1?track=test'})).ok, true);

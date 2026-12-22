@@ -23,9 +23,9 @@ const AMBIENT_CROPS = [
   [0.5, 0.5]
 ];
 function paintAmbientShape(canvas, image, [cx, cy], tone = AMBIENT_TONE) {
-  const size = 208,
-    radius = 64,
-    side = Math.min(image.naturalWidth, image.naturalHeight) * 0.7;
+  const size = 208;
+  const radius = 64;
+  const side = Math.min(image.naturalWidth, image.naturalHeight) * 0.7;
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
@@ -74,8 +74,8 @@ const AMBIENT_SHAPES = [
 ];
 // Twice a second: each new picture makes the browser draw the whole window again (everything over
 // the background with it), and the shapes move so slowly under their blur that a step is not seen.
-const AMBIENT_FPS = 2,
-  AMBIENT_SCALE = 0.25;
+const AMBIENT_FPS = 2;
+const AMBIENT_SCALE = 0.25;
 // How the background is toned for this cover: the shapes' colour (saturation, brightness) and the
 // dark veil over them. Most covers keep the usual tone, bright ones (yellow, light blue …)
 // included. Only a strongly red cover is toned down: a vivid red over the whole window glares
@@ -99,8 +99,8 @@ function markBrightBackdrop(light) {
 }
 function ambientToneFor(image) {
   try {
-    const size = 16,
-      probe = document.createElement('canvas');
+    const size = 16;
+    const probe = document.createElement('canvas');
     probe.width = size;
     probe.height = size;
     const ctx = probe.getContext('2d', {willReadFrequently: true});
@@ -118,11 +118,11 @@ function ambientToneFor(image) {
       size
     );
     const data = ctx.getImageData(0, 0, size, size).data;
-    let red = 0,
-      luma = 0,
-      sr = 0,
-      sg = 0,
-      sb = 0;
+    let red = 0;
+    let luma = 0;
+    let sr = 0;
+    let sg = 0;
+    let sb = 0;
     for (let i = 0; i < data.length; i += 4) {
       sr += data[i];
       sg += data[i + 1];
@@ -130,8 +130,8 @@ function ambientToneFor(image) {
       red += Math.max(0, data[i] - Math.max(data[i + 1], data[i + 2])) / 255;
       luma += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
     }
-    const level = red / (size * size),
-      over = Math.max(0, level - 0.35);
+    const level = red / (size * size);
+    const over = Math.max(0, level - 0.35);
     const round = n => Math.round(n * 100) / 100;
     // How bright the background ends up behind the top bar: the cover's brightness after the
     // background's own dimming (brightness filter, then the dark veil over it).
@@ -139,8 +139,8 @@ function ambientToneFor(image) {
     // The cover's average colour, darkened (white text stays readable over a white cover): laid
     // under the shapes, so the gaps between them and the window's edges take the cover's colour
     // instead of the dark backing.
-    const n = size * size,
-      base = tone => `rgb(${[sr, sg, sb].map(c => Math.round((c / n) * tone.brightness * 0.6)).join(' ')})`;
+    const n = size * size;
+    const base = tone => `rgb(${[sr, sg, sb].map(c => Math.round((c / n) * tone.brightness * 0.6)).join(' ')})`;
     if (!over) return {...AMBIENT_TONE, glare: round(level), light: light(AMBIENT_TONE), base: base(AMBIENT_TONE)};
     const tone = {
       saturate: round(Math.max(1.1, 1.8 - over * 1.2)),
@@ -178,8 +178,8 @@ addEventListener(
   'yt-navigate-finish',
   () =>
     requestAnimationFrame(() => {
-      const page = document.scrollingElement,
-        content = document.getElementById('content');
+      const page = document.scrollingElement;
+      const content = document.getElementById('content');
       const scrolled = Math.max(page?.scrollTop || 0, content?.scrollTop || 0) > 8;
       root.classList.toggle('ytmls-am-scrolled', scrolled);
     }),
@@ -193,8 +193,9 @@ const holdAmbientForScroll = event => {
     event?.type === 'scroll' &&
     (target?.closest?.('#ytmls-list, .ytmls-full-list, #ytmls-fullscreen, .ytmls-crossfade-old') ||
       target?.querySelector?.('#ytmls-panel'))
-  )
+  ) {
     return;
+  }
   ambientScrollUntil = performance.now() + 800;
 };
 addEventListener('wheel', holdAmbientForScroll, {capture: true, passive: true});
@@ -204,12 +205,12 @@ const ambientLayers = new Set();
 let ambientTimer = 0;
 // The drift's own clock: it runs at full speed while a song plays, slows to a stop over about two
 // seconds when it is paused (the screen settles with the sound), and picks up again on play.
-let ambientClock = performance.now() / 1000,
-  ambientClockAt = performance.now(),
-  ambientSpeed = 1;
+let ambientClock = performance.now() / 1000;
+let ambientClockAt = performance.now();
+let ambientSpeed = 1;
 function ambientSeconds() {
-  const now = performance.now(),
-    dt = Math.min(0.5, Math.max(0, (now - ambientClockAt) / 1000));
+  const now = performance.now();
+  const dt = Math.min(0.5, Math.max(0, (now - ambientClockAt) / 1000));
   ambientClockAt = now;
   const target = root.classList.contains('ytmls-am-paused') ? 0 : 1;
   ambientSpeed += (target - ambientSpeed) * Math.min(1, dt * 1.8);
@@ -225,14 +226,14 @@ function ambientStill() {
   );
 }
 function drawAmbient(layer, seconds) {
-  const canvas = layer.ambientCanvas,
-    shapes = layer.ambientShapes;
+  const canvas = layer.ambientCanvas;
+  const shapes = layer.ambientShapes;
   if (!canvas || !shapes) return;
   // Both hosts cover the window: its size, without asking the page for a layout every time.
   const rect = {width: innerWidth, height: innerHeight};
   if (!rect.width || !rect.height) return;
-  const width = Math.max(64, Math.round(rect.width * AMBIENT_SCALE)),
-    height = Math.max(36, Math.round(rect.height * AMBIENT_SCALE));
+  const width = Math.max(64, Math.round(rect.width * AMBIENT_SCALE));
+  const height = Math.max(36, Math.round(rect.height * AMBIENT_SCALE));
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;
@@ -244,9 +245,9 @@ function drawAmbient(layer, seconds) {
     ctx.fillStyle = layer.ambientBase;
     ctx.fillRect(0, 0, width, height);
   }
-  const vw = width / 100,
-    W = 100,
-    H = height / vw;
+  const vw = width / 100;
+  const W = 100;
+  const H = height / vw;
   AMBIENT_SHAPES.forEach((shape, index) => {
     const sprite = shapes[index];
     if (!sprite) return;
@@ -286,14 +287,14 @@ function ambientTickMeasured() {
   const rest =
     document.hidden || root.classList.contains('ytmls-am-page-moving') || performance.now() < ambientScrollUntil;
   const seconds = ambientSeconds();
-  const reduced = ambientStill(),
-    still = reduced || ambientResting();
+  const reduced = ambientStill();
+  const still = reduced || ambientResting();
   // Coming to rest or starting again: draw every frame until it is still.
   if (!still) for (const layer of ambientLayers) layer.ambientDrawn = false;
   if (!rest) {
     // The window's own background is not drawn while the fullscreen lyrics cover it.
-    const view = document.getElementById('ytmls-fullscreen'),
-      covered = Boolean(view && !view.inert);
+    const view = document.getElementById('ytmls-fullscreen');
+    const covered = Boolean(view && !view.inert);
     for (const layer of ambientLayers) {
       if (covered && layer.parentElement === document.body) continue;
       if (!still || !layer.ambientDrawn) {
@@ -357,8 +358,9 @@ globalThis.ytmlsAmbientOpen = box => {
 };
 // As they close: the window's background, not drawn while covered, catches up before it is seen.
 globalThis.ytmlsAmbientClose = () => {
-  for (const layer of ambientLayers)
+  for (const layer of ambientLayers) {
     if (layer.parentElement === document.body) drawAmbient(layer, ambientStill() ? 0 : ambientClock);
+  }
 };
 function placeAmbient(host, art) {
   const layers = [...host.querySelectorAll(':scope > .ytmls-am-ambient')];
@@ -375,8 +377,9 @@ function placeAmbient(host, art) {
     }
     // The window's and the fullscreen view's are the same picture: drawn for one, used by both.
     const twin = [...ambientLayers].find(other => other !== layer && other.dataset.art === art && other.ambientShapes);
-    if (twin) useAmbientPicture(layer, twin);
-    else {
+    if (twin) {
+      useAmbientPicture(layer, twin);
+    } else {
       const tone = ambientToneFor(image);
       layer.ambientShapes = AMBIENT_CROPS.map(crop => {
         const sprite = document.createElement('canvas');
@@ -389,18 +392,20 @@ function placeAmbient(host, art) {
       layer.dataset.tone = `glare=${tone.glare ?? '-'} light=${tone.light ?? '-'} sat=${tone.saturate} bright=${tone.brightness} veil=${tone.veil}`;
     }
     // Only the newest background decides (an older cover that finishes loading late does not).
-    if ([...host.querySelectorAll(':scope > .ytmls-am-ambient')].at(-1) === layer)
+    if ([...host.querySelectorAll(':scope > .ytmls-am-ambient')].at(-1) === layer) {
       markBrightBackdrop(layer.ambientLight);
+    }
     startAmbient(layer);
     drawAmbient(layer, ambientStill() ? 0 : ambientClock);
     // The fullscreen lyrics get a mark of their own (apple-shell.css hides their still backdrop
     // with it): a :has() on the view made the browser style every lyric again at each change in it.
     // Only once this one has faded in: marked at its start, the view went nearly black until then.
     requestAnimationFrame(() => layer.classList.add('is-ready'));
-    if (host.id === 'ytmls-fullscreen')
+    if (host.id === 'ytmls-fullscreen') {
       setTimeout(() => {
         if (layer.isConnected) host.dataset.ambientReady = 'true';
       }, 1250);
+    }
     // The old background stays underneath until this one has faded in (1.2s), then fades out:
     // it never leaves before the new picture is there, so the window does not dim in between.
     setTimeout(() => {
@@ -447,8 +452,8 @@ function placeAmbient(host, art) {
 const lastCoverChangeAt = new WeakMap();
 function crossfadeImage(img, oldSrc) {
   if (!img?.isConnected || !oldSrc || oldSrc === img.getAttribute('src') || ambientStill()) return;
-  const now = performance.now(),
-    quick = now - (lastCoverChangeAt.get(img) ?? -1e9) < 500;
+  const now = performance.now();
+  const quick = now - (lastCoverChangeAt.get(img) ?? -1e9) < 500;
   lastCoverChangeAt.set(img, now);
   if (quick) return;
   const host = img.parentElement;
@@ -479,22 +484,24 @@ function crossfadeImage(img, oldSrc) {
       setTimeout(() => ghost.remove(), 600);
     });
   };
-  if (img.complete && img.naturalWidth) fade();
-  else {
+  if (img.complete && img.naturalWidth) {
+    fade();
+  } else {
     img.addEventListener('load', fade, {once: true});
     img.addEventListener('error', fade, {once: true});
     setTimeout(fade, 1500);
   }
 }
 globalThis.ytmlsCrossfadeImage = crossfadeImage;
-let coverWatched = null,
-  coverObserver = null;
+let coverWatched = null;
+let coverObserver = null;
 function watchCover() {
   const img = document.querySelector?.('ytmusic-player #song-image img');
   if (!img || img === coverWatched || typeof MutationObserver !== 'function') return;
   coverObserver ||= new MutationObserver(records => {
-    for (const record of records)
+    for (const record of records) {
       if (record.attributeName === 'src' && record.oldValue) crossfadeImage(record.target, record.oldValue);
+    }
   });
   coverObserver.disconnect();
   coverWatched = img;
@@ -514,8 +521,8 @@ function updateAmbient() {
   // A new cover is drawn once it has stayed for a moment (0.4s): skipping through songs quickly,
   // each one drew a new background (load, shapes, fade) only to be replaced at once. The first
   // background, and a cover that stays, come as before.
-  const now = performance.now(),
-    shown = [...(document.body?.querySelectorAll(':scope > .ytmls-am-ambient') || [])].at(-1)?.dataset.art;
+  const now = performance.now();
+  const shown = [...(document.body?.querySelectorAll(':scope > .ytmls-am-ambient') || [])].at(-1)?.dataset.art;
   if (shown && shown !== art) {
     if (art !== ambientPendingArt) {
       ambientPendingArt = art;
@@ -530,6 +537,6 @@ function updateAmbient() {
   ambientPendingArt = '';
   for (const host of ambientHosts()) placeAmbient(host, art);
 }
-let ambientPendingArt = '',
-  ambientPendingSince = 0,
-  ambientPendingTimer = 0;
+let ambientPendingArt = '';
+let ambientPendingSince = 0;
+let ambientPendingTimer = 0;

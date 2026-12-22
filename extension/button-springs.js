@@ -44,9 +44,9 @@
   };
   // Seconds until it stays within .4% of the end.
   const settle = (w, z) => Math.min(1.6, -Math.log(0.004) / (z * w));
-  const PRESS = [16, 0.6],
-    ACROSS = [17, 0.42],
-    DOWN = [12, 0.34];
+  const PRESS = [16, 0.6];
+  const ACROSS = [17, 0.42];
+  const DOWN = [12, 0.34];
   const running = new WeakMap();
 
   function currentScale(el) {
@@ -64,13 +64,14 @@
     const animation = el.animate(frames, {duration, fill: 'forwards', easing: 'linear'});
     running.set(el, animation);
     // Back at rest: nothing kept on the button.
-    if (rest)
+    if (rest) {
       animation.onfinish = () => {
         if (running.get(el) === animation) {
           animation.cancel();
           running.delete(el);
         }
       };
+    }
   }
   // From where the button is now to `to`, each axis on its own spring.
   function springTo(el, to, springX, springY = springX) {
@@ -92,8 +93,8 @@
     play(el, frames, seconds * 1000, to === 1);
   }
   function pressIn(el) {
-    const [fx, fy] = currentScale(el),
-      to = amounts(el).press;
+    const [fx, fy] = currentScale(el);
+    const to = amounts(el).press;
     play(el, [{scale: `${fx} ${fy}`}, {scale: `${to} ${to}`}], 90, false);
   }
 
@@ -120,9 +121,11 @@
       rest(el);
       return;
     }
-    if (usable(el) && (el.matches(':hover') || el.matches(':focus-visible')))
+    if (usable(el) && (el.matches(':hover') || el.matches(':focus-visible'))) {
       springTo(el, amounts(el).hover, ACROSS, DOWN);
-    else springTo(el, 1, PRESS);
+    } else {
+      springTo(el, 1, PRESS);
+    }
   };
   // A button its own click hides (a pane's ×, a menu item) gets no pointerout to undo the swell:
   // once the click has run, a hidden one goes straight back to rest.
@@ -140,8 +143,9 @@
     event => {
       if (event.pointerType !== 'mouse' || still()) return;
       const body = group(event);
-      if (body && !body.contains(event.relatedTarget))
+      if (body && !body.contains(event.relatedTarget)) {
         springTo(body, 1 + Math.min(0.03, 3 / (body.offsetWidth || 100)), ACROSS, DOWN);
+      }
     },
     true
   );
@@ -187,12 +191,12 @@
   // press is cancelled as usual.
   const restingBox = el => {
     if (typeof el.getBoundingClientRect !== 'function') return null;
-    const r = el.getBoundingClientRect(),
-      [sx, sy] = currentScale(el);
-    const w = r.width / (sx || 1),
-      h = r.height / (sy || 1),
-      cx = r.left + r.width / 2,
-      cy = r.top + r.height / 2;
+    const r = el.getBoundingClientRect();
+    const [sx, sy] = currentScale(el);
+    const w = r.width / (sx || 1);
+    const h = r.height / (sy || 1);
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
     return {left: cx - w / 2, right: cx + w / 2, top: cy - h / 2, bottom: cy + h / 2};
   };
   document.addEventListener(
@@ -222,8 +226,8 @@
     event => {
       const entry = pressed.get(event.pointerId);
       if (!entry?.held) return;
-      const {box, el} = entry,
-        margin = 6;
+      const {box, el} = entry;
+      const margin = 6;
       if (
         event.clientX < box.left - margin ||
         event.clientX > box.right + margin ||
@@ -287,8 +291,9 @@
     event => {
       if (still()) return;
       const el = button(event);
-      if (el && usable(el) && !isPressed(el) && el.matches(':focus-visible'))
+      if (el && usable(el) && !isPressed(el) && el.matches(':focus-visible')) {
         springTo(el, amounts(el).hover, ACROSS, DOWN);
+      }
     },
     true
   );

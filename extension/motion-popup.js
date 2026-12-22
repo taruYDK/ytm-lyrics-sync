@@ -6,9 +6,9 @@
   const keys = ['ytmlsDepthAnimationEnabled', 'ytmlsExtraMotionEnabled'];
   const toggle = document.getElementById('motionToggle');
   const status = document.getElementById('motionStatus');
-  let saved = true,
-    rev = 0,
-    clearTimer = 0;
+  let saved = true;
+  let rev = 0;
+  let clearTimer = 0;
   const render = data => {
     saved = keys.every(key => data[key] !== false);
     toggle.checked = saved;
@@ -18,10 +18,11 @@
   function say(text, lasting) {
     clearTimeout(clearTimer);
     status.textContent = text;
-    if (!lasting)
+    if (!lasting) {
       clearTimer = setTimeout(() => {
         status.textContent = '';
       }, 3000);
+    }
   }
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !keys.some(key => changes[key])) return;

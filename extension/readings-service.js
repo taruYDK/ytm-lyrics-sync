@@ -12,7 +12,7 @@ async function readingDocumentOpen(url) {
   return existing.some(client => client.url === url);
 }
 async function ensureReadingDocument() {
-  if (!readingDocumentCreation)
+  if (!readingDocumentCreation) {
     readingDocumentCreation = (async () => {
       const url = chrome.runtime.getURL('readings-offscreen.html');
       if (await readingDocumentOpen(url)) return;
@@ -30,6 +30,7 @@ async function ensureReadingDocument() {
     })().finally(() => {
       readingDocumentCreation = null;
     });
+  }
   return readingDocumentCreation;
 }
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
@@ -43,7 +44,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       reply({ok: false, error: 'Invalid reading request'});
       return;
     }
-    if (!englishDictionaryPromise)
+    if (!englishDictionaryPromise) {
       englishDictionaryPromise = fetch(chrome.runtime.getURL('vendor/readings/english.json'))
         .then(response => {
           if (!response.ok) throw new Error('英語辞書を読み込めません');
@@ -53,11 +54,13 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
           englishDictionaryPromise = null;
           throw error;
         });
+    }
     englishDictionaryPromise.then(
       dictionary => {
         const readings = Object.create(null);
-        for (const word of message.words)
+        for (const word of message.words) {
           if (Object.prototype.hasOwnProperty.call(dictionary, word)) readings[word] = dictionary[word];
+        }
         reply({ok: true, dictionary: readings});
       },
       error => reply({ok: false, error: error.message})

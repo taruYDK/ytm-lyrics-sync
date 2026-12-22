@@ -101,8 +101,11 @@ export function englishPhonesToKana(phonemes) {
     if (vowels[phone]) {
       const [v, tail] = vowels[phone];
       out += rows['']['aiueo'.indexOf(v)] + tail;
-    } else if (Object.prototype.hasOwnProperty.call(codas, phone)) out += codas[phone];
-    else return ''; // Never guess unknown phone codes.
+    } else if (Object.prototype.hasOwnProperty.call(codas, phone)) {
+      out += codas[phone];
+    } else {
+      return '';
+    } // Never guess unknown phone codes.
   }
   return out.replace(/ーー+/g, 'ー');
 }
@@ -121,9 +124,9 @@ export function japaneseReadingRanges(text, tokens) {
     if (start < 0) continue;
     cursor = start + surface.length;
     if (!/[\p{Script=Han}々〆ヶ]/u.test(surface) || !token.reading || token.reading === '*') continue;
-    let base = surface,
-      reading = toReadingHiragana(token.reading),
-      offset = start;
+    let base = surface;
+    let reading = toReadingHiragana(token.reading);
+    let offset = start;
     // Keep matching kana outside ruby, e.g. 歩く -> 歩(ある)く.
     while (base && reading && /^[ぁ-ゖァ-ヶー]/u.test(base) && toReadingHiragana(base[0]) === reading[0]) {
       base = base.slice(1);
@@ -144,8 +147,9 @@ export function englishReadingRanges(text, dictionary) {
   for (const match of text.matchAll(/[A-Za-z]+(?:['’][A-Za-z]+)*/g)) {
     const key = match[0].toLowerCase().replaceAll('’', "'");
     const reading = Object.prototype.hasOwnProperty.call(dictionary, key) ? dictionary[key] : '';
-    if (typeof reading === 'string' && reading)
+    if (typeof reading === 'string' && reading) {
       ranges.push({start: match.index, end: match.index + match[0].length, reading});
+    }
   }
   return ranges;
 }
@@ -155,11 +159,11 @@ export function readingPartsForFragment(text, offset, ranges) {
   const parts = [];
   let cursor = 0;
   for (const range of ranges) {
-    const start = Math.max(offset, range.start),
-      end = Math.min(offset + text.length, range.end);
+    const start = Math.max(offset, range.start);
+    const end = Math.min(offset + text.length, range.end);
     if (start >= end) continue;
-    const localStart = start - offset,
-      localEnd = end - offset;
+    const localStart = start - offset;
+    const localEnd = end - offset;
     if (localStart > cursor) parts.push({text: text.slice(cursor, localStart), reading: ''});
     const mora = range.reading.match(/.[ぁぃぅぇぉゃゅょァィゥェォャュョ]?/gu) || [];
     const from = Math.floor(((start - range.start) * mora.length) / (range.end - range.start));
@@ -216,8 +220,9 @@ export function layoutManualLineReadings(text, ranges, ja = true, en = true, aut
   return (
     ranges
       .flatMap(range => {
-        if (range.lineIndex === undefined || range.start !== 0 || range.end !== text.length || !range.reading)
+        if (range.lineIndex === undefined || range.start !== 0 || range.end !== text.length || !range.reading) {
           return [range];
+        }
         const tokens = Array.from(
           text.matchAll(/[\p{Script=Han}々〆ヶ]+|[A-Za-z]+(?:['’][A-Za-z]+)*|[^\p{Script=Han}々〆ヶA-Za-z]+/gu),
           m => ({
@@ -248,17 +253,19 @@ export function layoutManualLineReadings(text, ranges, ja = true, en = true, aut
             const hints = [token.text, known].filter(Boolean);
             for (const hint of hints) {
               if (normalized.startsWith(toReadingHiragana(hint), offset)) {
-                const end = offset + hint.length,
-                  rest = align(index + 1, end);
-                if (rest)
+                const end = offset + hint.length;
+                const rest = align(index + 1, end);
+                if (rest) {
                   return [{start: token.start, end: token.end, reading: range.reading.slice(offset, end)}, ...rest];
+                }
               }
             }
             const last = index === tokens.length - 1;
             for (let end = last ? normalized.length : offset + 1; end <= normalized.length; end++) {
               const rest = align(index + 1, end);
-              if (rest)
+              if (rest) {
                 return [{start: token.start, end: token.end, reading: range.reading.slice(offset, end)}, ...rest];
+              }
             }
           }
           failed.add(key);
@@ -273,8 +280,8 @@ export function layoutManualLineReadings(text, ranges, ja = true, en = true, aut
         const carriers = tokens.filter(t => t.variable && (/[\p{Script=Han}々〆ヶ]/u.test(t.text) ? ja : en));
         if (!carriers.length) return [{start: 0, end: text.length, reading: range.reading, whole: true}];
         const total = carriers.reduce((n, t) => n + t.text.length, 0);
-        let used = 0,
-          from = 0;
+        let used = 0;
+        let from = 0;
         return carriers.map((t, i) => {
           used += t.text.length;
           const to = i === carriers.length - 1 ? mora.length : Math.round((used * mora.length) / total);

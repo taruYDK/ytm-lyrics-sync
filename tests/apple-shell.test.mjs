@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert, {withoutLayout} from './assert.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {featureSource, matchCode} from './sources.mjs';
+import {featureSource} from './sources.mjs';
 
 const read = name => fs.readFileSync(new URL(`../extension/${name}`, import.meta.url), 'utf8');
 
@@ -18,8 +18,9 @@ test('YouTube Music chrome keeps its space and is hidden only while the screen i
   const css = read('apple-shell.css').replace(/\/\*[\s\S]*?\*\//g, '');
   const hide = css.match(/([^{}]+)\{\s*visibility:\s*hidden !important;\s*\}/);
   assert.ok(hide, 'hidden with visibility (layout unchanged), not display:none');
-  for (const part of ['ytmusic-nav-bar', 'tp-yt-app-drawer#guide', 'ytmusic-player-bar'])
+  for (const part of ['ytmusic-nav-bar', 'tp-yt-app-drawer#guide', 'ytmusic-player-bar']) {
     assert.match(hide[1], new RegExp(`html\\.ytmls-am ${part.replace('#', '\\#')}`));
+  }
   assert.doesNotMatch(
     css.replace(/[^{}]*ytmls-(?:tab|comments)-hidden[^{}]*\{[^}]*\}/g, ''),
     /ytmusic-[a-z-]+[^{}]*\{[^}]*display:\s*none/
@@ -260,8 +261,8 @@ test('fullscreen lyrics use the Mac Now Playing layout (artwork, position, butto
   const order = JSON.parse(fs.readFileSync(new URL('../src/content-order.json', import.meta.url), 'utf8'));
   assert.ok(order.indexOf('fullscreen-now.js') > order.indexOf('practice.js'));
   const practice = featureSource('practice');
-  matchCode(practice, /if\(typeof buildFullscreenNowPlaying==='function'\)buildFullscreenNowPlaying\(box\);/);
-  matchCode(practice, /cancelAnimationFrame\(box\.nowFrame\|\|0\)/);
+  assert.match(practice, /if\(typeof buildFullscreenNowPlaying==='function'\)buildFullscreenNowPlaying\(box\);/);
+  assert.match(practice, /cancelAnimationFrame\(box\.nowFrame\|\|0\)/);
   const now = fs.readFileSync(new URL('../src/content/fullscreen-now.js', import.meta.url), 'utf8');
   for (const part of [
     'ytmls-full-now',
@@ -269,8 +270,9 @@ test('fullscreen lyrics use the Mac Now Playing layout (artwork, position, butto
     'ytmls-full-transport',
     "createVolumeControl?.('ytmls-full-volume')",
     'requestPlayerSeek(id'
-  ])
+  ]) {
     assert.ok(now.includes(part), part);
+  }
   const css = read('apple-shell.css');
   assert.match(css, /#ytmls-fullscreen\.ytmls-full-mac \{[^}]*display: grid;/);
 });
@@ -304,8 +306,9 @@ test('Mac-style shortcuts: Ctrl (⌘ on Mac) with arrows and F; arrows stay with
     "e.key === 'ArrowUp'",
     "e.key === 'ArrowDown'",
     "e.code === 'KeyF'"
-  ])
+  ]) {
     assert.ok(shell.includes(key), key);
+  }
   assert.match(shell, /if \(!shortcut\.text && editableTarget\(event\)\) return;/);
   assert.match(shell, /isMac \? event\.metaKey && !event\.ctrlKey : event\.ctrlKey && !event\.metaKey/);
 });
@@ -356,14 +359,15 @@ test("home shelves and song menus get Apple-style looks only in the Mac-style sc
         `${part} only in the Mac-style screen`
       );
       // The ⋮ menu's rows are made compact like the sort menu (asked for); still never shown, hidden or moved.
-      if (part === 'ytmusic-menu-popup-renderer')
+      if (part === 'ytmusic-menu-popup-renderer') {
         assert.doesNotMatch(rule, /(^|[;{\s])(display|position)\s*:/, `${part} keeps YouTube Music's layout`);
-      else
+      } else {
         assert.doesNotMatch(
           rule,
           /(^|[;{\s])(width|height|display|position|margin)\s*:/,
           `${part} keeps YouTube Music's sizes`
         );
+      }
     }
   }
   assert.match(featureSource('lyrics-panel'), /`Mac pages: \$\{macPagesDiagnostics\(\)\}`/);
@@ -407,8 +411,9 @@ test('album, playlist, artist and search pages get Apple-style looks only in the
     const rules = css.match(new RegExp(`[^{}]*${part}[^{}]*\\{[^}]*\\}`, 'g')) || [];
     assert.ok(rules.length, part);
     for (const rule of rules) {
-      for (const selector of rule.split('{')[0].split(/,(?![^()]*\))/))
+      for (const selector of rule.split('{')[0].split(/,(?![^()]*\))/)) {
         assert.match(selector.trim(), /^html\.ytmls-am /, `${part} only in the Mac-style screen`);
+      }
       assert.doesNotMatch(
         rule,
         /(^|[;{\s])(width|height|display|position|margin|padding)\s*:/,
@@ -463,8 +468,8 @@ test("Now Playing page opens out of and closes back into the toolbar, without Yo
 });
 
 test('moving artwork background, album capsules and playing-row bars are in place', () => {
-  const js = read('apple-shell.js'),
-    css = read('apple-shell.css');
+  const js = read('apple-shell.js');
+  const css = read('apple-shell.css');
   assert.match(js, /function updateAmbient\(\)/);
   assert.match(js, /function paintAmbientShape\(canvas, image/, 'each shape is blurred once per song into a canvas');
   assert.match(
@@ -527,8 +532,8 @@ test('moving artwork background, album capsules and playing-row bars are in plac
 });
 
 test('Now Playing page spans the window; the sidebar steps away and its button shows it over the page', () => {
-  const js = read('apple-shell.js'),
-    css = read('apple-shell.css');
+  const js = read('apple-shell.js');
+  const css = read('apple-shell.css');
   assert.match(js, /function fitPlayerPage\(\)/);
   assert.match(
     js,
@@ -568,8 +573,8 @@ test('Now Playing page spans the window; the sidebar steps away and its button s
 });
 
 test('popovers share the readable glass; library and lyrics get their Apple touches', () => {
-  const lg = read('liquid-glass.css'),
-    css = read('apple-shell.css');
+  const lg = read('liquid-glass.css');
+  const css = read('apple-shell.css');
   assert.match(
     lg,
     /:root:not\(\[data-ytmls-theme="light"\]\) :is\(#ytmls-panel #ytmls-tools-pane, #ytmls-more > \.ytmls-more-menu, #ytmls-track-offset-popover, #ytmls-reload-notice\) \{/
@@ -597,8 +602,8 @@ test('popovers share the readable glass; library and lyrics get their Apple touc
 });
 
 test('every page: the sidebar stays out of the way and comes over the page from the button or the left edge', () => {
-  const js = read('apple-shell.js'),
-    css = read('apple-shell.css');
+  const js = read('apple-shell.js');
+  const css = read('apple-shell.css');
   assert.match(css, /html\.ytmls-am\.ytmls-am-autohide:not\(\.ytmls-am-side-peek\) \.ytmls-am-sidebar \{/);
   assert.match(css, /html\.ytmls-am\.ytmls-am-autohide \.ytmls-am-toolbar \{ left: 0; \}/);
   assert.match(
@@ -614,9 +619,9 @@ test('no banner when the song changes', () => {
   assert.doesNotMatch(read('apple-shell.css'), /\.ytmls-am-toast \{/);
 });
 test('settings: jacket background choice, sidebar auto-hide and album buttons can each be switched off', () => {
-  const html = read('popup.html'),
-    popup = read('apple-shell-popup.js'),
-    js = read('apple-shell.js');
+  const html = read('popup.html');
+  const popup = read('apple-shell-popup.js');
+  const js = read('apple-shell.js');
   assert.match(
     html,
     /<select id="jacketBackground"[^>]*><option value="move">[^<]*<\/option><option value="still">[^<]*<\/option><option value="off">/
@@ -783,8 +788,8 @@ test('progress bar tip: the lyric at the pointer, ♪ in gaps, nothing before or
 
 test('settings: ジャケット背景 shows and saves the two settings behind it', () => {
   const store = {appleAmbientEnabled: false, musicGlassArtwork: true};
-  const listeners = [],
-    runtime = {};
+  const listeners = [];
+  const runtime = {};
   const chrome = {
     runtime,
     storage: {
@@ -833,9 +838,9 @@ test('settings: ジャケット背景 shows and saves the two settings behind it
 });
 
 test('song change: the old background stays until the new one has faded in, and the cover crossfades', () => {
-  const js = read('apple-shell.js'),
-    css = read('apple-shell.css'),
-    practice = featureSource('practice');
+  const js = read('apple-shell.js');
+  const css = read('apple-shell.css');
+  const practice = featureSource('practice');
   // The old layers are no longer faded the moment the song changes, only after the new one is in.
   assert.doesNotMatch(js, /image\.src = art;\s*for \(const old of layers\)/);
   assert.match(
@@ -852,7 +857,7 @@ test('song change: the old background stays until the new one has faded in, and 
     css,
     /html\.music-glass ytmusic-player #song-image img\.ytmls-cover-ghost\.is-leaving \{ opacity: 0 !important; \}/
   );
-  matchCode(practice, /globalThis\.ytmlsCrossfadeImage\?\.\(cover,old\)/);
+  assert.match(practice, /globalThis\.ytmlsCrossfadeImage\?\.\(cover,old\)/);
 });
 
 test('fullscreen progress bar: the time and the lyric at the pointer, beside it', () => {
@@ -909,8 +914,8 @@ test('the timing pane from the menu sits above the lyrics, not over them', () =>
 });
 
 test('opening and closing Now Playing does not restyle the page behind', () => {
-  const guard = read('playing-screen.css').split('後ろの一覧を描かない')[1],
-    css = read('apple-shell.css');
+  const guard = read('playing-screen.css').split('後ろの一覧を描かない')[1];
+  const css = read('apple-shell.css');
   assert.doesNotMatch(
     guard,
     /\) \*[\s,{]/,
@@ -958,9 +963,9 @@ test('scrolling does not walk the page or fade row after row', () => {
 });
 
 test('fullscreen lyrics and the haze do not redraw the window every frame', () => {
-  const glass = read('music-glass.css'),
-    style = read('style.css'),
-    shell = read('apple-shell.css');
+  const glass = read('music-glass.css');
+  const style = read('style.css');
+  const shell = read('apple-shell.css');
   assert.doesNotMatch(style, /\.ytmls-full-backdrop \{[^}]*filter:blur/, 'no CSS blur on the screen-sized backdrop');
   assert.match(
     glass,
@@ -977,12 +982,12 @@ test('fullscreen lyrics and the haze do not redraw the window every frame', () =
     shell,
     /#ytmls-fullscreen\[data-ambient-ready="true"\] > :is\(\.ytmls-full-backdrop, \.ytmls-full-aurora\) \{ display: none !important; \}/
   );
-  matchCode(featureSource('practice'), /classList\.add\('ytmls-fullscreen-open'\)/);
+  assert.match(featureSource('practice'), /classList\.add\('ytmls-fullscreen-open'\)/);
 });
 
 test('the remaining hitch: warm-up only at quiet moments', () => {
-  const js = read('apple-shell.js'),
-    css = read('apple-shell.css');
+  const js = read('apple-shell.js');
+  const css = read('apple-shell.css');
   assert.match(
     js,
     /const prewarmQuiet = \(\) => document\.hidden \|\| root\.classList\.contains\('ytmls-am-paused'\);/
@@ -1007,11 +1012,11 @@ test('a strongly red cover tones the moving background down by itself; others ke
     vm.runInContext(body + ';globalThis.tone = ambientToneFor;', c);
     return c.tone({naturalWidth: 100, naturalHeight: 100});
   };
-  const red = run([232, 16, 28]),
-    dark = run([60, 50, 70]),
-    white = run([250, 250, 250]),
-    yellow = run([240, 220, 40]),
-    orange = run([255, 140, 0]);
+  const red = run([232, 16, 28]);
+  const dark = run([60, 50, 70]);
+  const white = run([250, 250, 250]);
+  const yellow = run([240, 220, 40]);
+  const orange = run([255, 140, 0]);
   assert.equal(dark.veil, 0.28, 'a dark cover keeps the usual tone');
   assert.ok(red.veil > 0.45 && red.brightness < 0.8 && red.saturate < 1.8, 'a vivid red is toned down');
   assert.equal(yellow.veil, 0.28, 'yellow keeps the usual tone');
@@ -1031,8 +1036,8 @@ test('a strongly red cover tones the moving background down by itself; others ke
 });
 
 test('a song change does not walk the page: empty-state overlay and Music Glass parts are looked up in place', () => {
-  const ew = read('empty-width.js'),
-    glass = read('music-glass.js');
+  const ew = read('empty-width.js');
+  const glass = read('music-glass.js');
   assert.match(
     ew,
     /document\.getElementById\('ytmls-panel'\)\?\.querySelector\('#ytmls-empty, #ytmls-searching'\)/,
@@ -1044,8 +1049,8 @@ test('a song change does not walk the page: empty-state overlay and Music Glass 
 });
 
 test('skipping through songs quickly: background, cover fade and glass wait for a cover that stays', () => {
-  const js = read('apple-shell.js'),
-    glass = read('music-glass.js');
+  const js = read('apple-shell.js');
+  const glass = read('music-glass.js');
   assert.match(
     js,
     /if \(now - ambientPendingSince < 400\) \{ clearTimeout\(ambientPendingTimer\); ambientPendingTimer = setTimeout\(updateAmbient, 420\); return; \}/
@@ -1065,7 +1070,7 @@ test('skipping through songs quickly: background, cover fade and glass wait for 
   const offset = featureSource('timing');
   assert.match(
     offset,
-    /if \(trackTimingPopoverEl\) \{[^{}]*trackTimingPopoverEl\.hidden = true;[^{}]*return;\s*\}\s*const pop = document/,
+    /if \(trackTimingPopoverEl\) \{(?:[^{}]*\{[^{}]*\})?[^{}]*trackTimingPopoverEl\.hidden = true;[^{}]*return;\s*\}\s*const pop = document\.createElement/,
     'the timing pane is reused, not built twice'
   );
   assert.match(glass, /artworkTimer = setTimeout\(update, 300\);/);
@@ -1078,8 +1083,9 @@ test('review fixes: page kind re-checked while a page loads, update checks survi
   assert.match(svc, /if \(age >= 0 && age </, 'a checkedAt in the future does not count as fresh');
   const notice = fs.readFileSync(new URL('../extension/update-notice.js', import.meta.url), 'utf8');
   assert.match(notice, /\/\^https:\\\/\\\/github\\\.com\\\/\/\.test\(/, 'only a GitHub https link');
-  for (const name of ['update-service.js', 'update-check.js'])
+  for (const name of ['update-service.js', 'update-check.js']) {
     assert.match(read(name), /github\\.com[^\n]*\.test\(String\(data\.html_url/, name + ' stores only a GitHub link');
+  }
   assert.doesNotMatch(
     read('update-check.js'),
     /href = latest\.url \|\| RELEASES/,
@@ -1088,7 +1094,7 @@ test('review fixes: page kind re-checked while a page loads, update checks survi
   const timing = featureSource('timing');
   assert.match(
     timing,
-    /if \(trackTimingPopoverEl\) \{\n\s*\/\/ [^\n]*\n\s*if \(trackTimingPreview\?\.videoId === getTrackOffsetVideoId\(false\)\) saveCurrentTrackTimingPoints/,
+    /if \(trackTimingPopoverEl\) \{\s*if \(trackTimingPreview\?\.videoId === getTrackOffsetVideoId\(false\)\) saveCurrentTrackTimingPoints/,
     'a slider value is kept when the panel is rebuilt'
   );
 });

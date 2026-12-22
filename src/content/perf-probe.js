@@ -10,8 +10,8 @@ globalThis.ytmlsPerfOn = false;
 // around each loop: apple-shell.js and the content script add to it through ytmlsPerfAdd.
 const perfProbeOwn = new Map();
 globalThis.ytmlsPerfAdd = (name, ms) => {
-  const now = performance.now(),
-    slot = Math.floor(now / 1000);
+  const now = performance.now();
+  const slot = Math.floor(now / 1000);
   let entry = perfProbeOwn.get(name);
   if (!entry) {
     entry = {slots: new Map(), max: 0};
@@ -40,8 +40,9 @@ function perfProbeStart() {
   const keep = entry => {
     perfProbeFrames.push(entry);
     const cutoff = performance.now() - 20000;
-    while (perfProbeFrames.length && (perfProbeFrames[0].startTime < cutoff || perfProbeFrames.length > 400))
+    while (perfProbeFrames.length && (perfProbeFrames[0].startTime < cutoff || perfProbeFrames.length > 400)) {
       perfProbeFrames.shift();
+    }
   };
   try {
     new PerformanceObserver(list => list.getEntries().forEach(keep)).observe({
@@ -98,7 +99,7 @@ function perfProbeFramesText() {
   );
   const bySource = new Map();
   let scriptTotal = 0;
-  for (const entry of frames)
+  for (const entry of frames) {
     for (const script of entry.scripts || []) {
       const file =
         String(script.sourceURL || '')
@@ -109,6 +110,7 @@ function perfProbeFramesText() {
       bySource.set(key, (bySource.get(key) || 0) + script.duration);
       scriptTotal += script.duration;
     }
+  }
   const top = [...bySource]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6)
@@ -126,10 +128,10 @@ function perfProbeHint() {
   const cutoff = performance.now() - 20000;
   const frames = perfProbeFrames.filter(entry => entry.startTime >= cutoff);
   if (frames.length < 5) return '重さは問題ありません';
-  let page = 0,
-    ext = 0,
-    layout = 0,
-    total = 0;
+  let page = 0;
+  let ext = 0;
+  let layout = 0;
+  let total = 0;
   for (const entry of frames) {
     total += entry.duration;
     if (entry.styleAndLayoutStart) layout += Math.max(0, entry.startTime + entry.duration - entry.styleAndLayoutStart);
@@ -147,13 +149,16 @@ function perfProbeHint() {
     })
     .sort((a, b) => b[1] - a[1])[0];
   if (page > ext * 3 && page > layout) return 'YouTube Music 自身の処理が重い（拡張機能の設定では軽くなりにくい）';
-  if (layout > total * 0.4 && layout > page)
+  if (layout > total * 0.4 && layout > page) {
     return '画面の描き直しが多い → 設定の「画面のアニメーション」をオフ、または「ぼかしたジャケットを背景に敷く」を「止まった」に';
+  }
   const name = own?.[0] || '';
-  if (/background|ambient/i.test(name))
+  if (/background|ambient/i.test(name)) {
     return '動く背景が重い → 設定の「ぼかしたジャケットを背景に敷く」を「止まった」か「使わない」に';
-  if (/lyrics tracking|word/i.test(name))
+  }
+  if (/lyrics tracking|word/i.test(name)) {
     return '歌詞を追う処理が重い → 設定の「歌っている単語を光らせる」か「行ごとの歌詞を左から塗る」をオフに';
+  }
   return ext > page
     ? '拡張機能の処理が重い → 設定の「画面のアニメーション」をオフにすると軽くなります'
     : 'YouTube Music 自身の処理が重い（拡張機能の設定では軽くなりにくい）';

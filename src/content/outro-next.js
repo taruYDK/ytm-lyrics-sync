@@ -75,8 +75,9 @@ async function showOutroNext(on) {
     outroRepeatsOne() ||
     typeof nextQueueSong !== 'function' ||
     typeof requestQueueIds !== 'function'
-  )
+  ) {
     return;
+  }
   const trackKey = STATE.lastTrackKey;
   let song = null;
   try {
@@ -97,9 +98,9 @@ async function showOutroNext(on) {
 // its card never came. For it, the last 20 seconds count as the outro (songs over 40 s). Only the
 // card: the panel's dimming of the lyrics (data-outro) stays off, it would dim この曲の歌詞はありません.
 const NO_LYRICS_OUTRO_SECONDS = 20;
-let noLyricsOutroTriedAt = 0,
-  noLyricsSongId = '',
-  noLyricsSongSince = 0;
+let noLyricsOutroTriedAt = 0;
+let noLyricsSongId = '';
+let noLyricsSongSince = 0;
 function checkNoLyricsOutro() {
   if (STATE.lines?.length) return; // the lyrics' own outro (tracking.js) decides
   const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
@@ -143,8 +144,8 @@ function checkNoLyricsOutro() {
 // gives way to it. The copy uses a large version of the cover, loaded while the card shows.
 // The card already gone (the outro ended a moment before the change): its place, noted as it went,
 // is used for up to 3 s (a seek back starts no other song and the note runs out).
-let outroCoverFlight = null,
-  outroFlightRunning = null;
+let outroCoverFlight = null;
+let outroFlightRunning = null;
 const outroLargeCovers = new Map(); // small cover address → a loaded Image of its large version
 function preloadOutroLargeCover(src) {
   if (!src || outroLargeCovers.has(src) || typeof Image !== 'function' || typeof largeCoverUrl !== 'function') return;
@@ -167,8 +168,9 @@ function outroCardPlace(card) {
     !img.complete ||
     !img.naturalWidth ||
     !card.dataset.song
-  )
+  ) {
     return null;
+  }
   const rect = img.getBoundingClientRect();
   if (rect.width < 16 || !card.classList.contains('is-on')) return null;
   return {
@@ -190,8 +192,9 @@ function noteOutroCardForFlight(card) {
     performance.now() - outroCoverFlight.at < 50 &&
     outroCoverFlight.fullscreen &&
     !place.fullscreen
-  )
+  ) {
     return;
+  }
   outroCoverFlight = place;
 }
 function outroFlightTarget() {
@@ -211,11 +214,12 @@ function checkOutroCoverFlight() {
     outroCoverFlight &&
     typeof getAuthoritativeVideoId === 'function' &&
     String(getAuthoritativeVideoId() || '') === outroCoverFlight.videoId
-  )
+  ) {
     startOutroCoverFlight(outroCoverFlight.videoId);
+  }
 }
-let outroFlownVideoId = '',
-  outroFlownAt = 0;
+let outroFlownVideoId = '';
+let outroFlownAt = 0;
 function startOutroCoverFlight(videoId) {
   // Once per song change: the card's place noted as it goes (after the flight began) must not start a
   // second one. Only for a few seconds: the same song coming round again later (a playlist on repeat)
@@ -224,8 +228,9 @@ function startOutroCoverFlight(videoId) {
     !videoId ||
     outroFlightRunning?.videoId === videoId ||
     (outroFlownVideoId === videoId && performance.now() - outroFlownAt < 8000)
-  )
+  ) {
     return;
+  }
   // The card still showing (the usual case): from where it is now. Else the place noted as it went.
   const box =
     typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected && !practiceFullscreen.inert
@@ -252,8 +257,9 @@ function startOutroCoverFlight(videoId) {
     to.bottom <= 0 ||
     to.top >= innerHeight ||
     getComputedStyle(target.img).visibility === 'hidden'
-  )
+  ) {
     return;
+  }
   const radius = parseFloat(getComputedStyle(target.img).borderTopLeftRadius) || 12;
   const large = outroLargeCovers.get(from.src);
   const ghost = document.createElement('img');
@@ -275,16 +281,16 @@ function startOutroCoverFlight(videoId) {
   document.body.append(ghost);
   // The card's cover leaves the card (it is the one flying).
   if (from.img?.isConnected) from.img.style.visibility = 'hidden';
-  const sx = from.rect.width / to.width,
-    sy = from.rect.height / to.height;
+  const sx = from.rect.width / to.width;
+  const sy = from.rect.height / to.height;
   const startSrc = target.img.currentSrc || target.img.src || '';
   const run = {videoId};
   outroFlightRunning = run;
   // The big cover fades out under the copy (its own change of picture is not seen). Set on the
   // element with !important: music-glass.css keeps the page's cover at opacity 1 !important, which an
   // animation cannot change.
-  const host = target.host,
-    was = {opacity: host.style.getPropertyValue('opacity'), transition: host.style.getPropertyValue('transition')};
+  const host = target.host;
+  const was = {opacity: host.style.getPropertyValue('opacity'), transition: host.style.getPropertyValue('transition')};
   host.style.setProperty('transition', 'opacity .26s ease', 'important');
   host.style.setProperty('opacity', '0', 'important');
   const hide = {
@@ -317,8 +323,8 @@ function startOutroCoverFlight(videoId) {
     const started = performance.now();
     const ready = () => {
       if (ended) return;
-      const img = target.img,
-        now = img.currentSrc || img.src || '';
+      const img = target.img;
+      const now = img.currentSrc || img.src || '';
       if ((now && now !== startSrc && img.complete && img.naturalWidth) || performance.now() - started > 1200) {
         hide.cancel();
         ghost
@@ -472,8 +478,8 @@ function placeOutroNextCards() {
 // background from two corners (bottom left, top right), over a few seconds, so the change to its own
 // background is already under way when the song changes. One colour from a tiny copy of the cover
 // (none if the picture cannot be read, e.g. no CORS); faded away when the card goes.
-let outroTintKey = '',
-  outroTintColor = '';
+let outroTintKey = '';
+let outroTintColor = '';
 function outroTintHosts() {
   const page = typeof document !== 'undefined' ? document.querySelector('ytmusic-player-page') : null;
   return [page, typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null].filter(
@@ -523,13 +529,13 @@ function showOutroTint(song) {
       ctx.drawImage(image, 0, 0, 12, 12);
       const data = ctx.getImageData(0, 0, 12, 12).data;
       // Weighted toward the colourful pixels, so a mostly white or black cover still gives its colour.
-      let r = 0,
-        g = 0,
-        b = 0,
-        w = 0;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let w = 0;
       for (let i = 0; i < data.length; i += 4) {
-        const max = Math.max(data[i], data[i + 1], data[i + 2]),
-          min = Math.min(data[i], data[i + 1], data[i + 2]);
+        const max = Math.max(data[i], data[i + 1], data[i + 2]);
+        const min = Math.min(data[i], data[i + 1], data[i + 2]);
         const weight = 0.15 + (max - min) / 255;
         r += data[i] * weight;
         g += data[i + 1] * weight;
@@ -553,21 +559,21 @@ function outroTintTone(r, g, b) {
   r /= 255;
   g /= 255;
   b /= 255;
-  const max = Math.max(r, g, b),
-    min = Math.min(r, g, b),
-    d = max - min;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
   let h = 0;
   if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   h = (h * 60 + 360) % 360;
-  const l0 = (max + min) / 2,
-    s0 = d ? d / (1 - Math.abs(2 * l0 - 1)) : 0;
+  const l0 = (max + min) / 2;
+  const s0 = d ? d / (1 - Math.abs(2 * l0 - 1)) : 0;
   // Hardly any colour (a white, grey or black cover): no tint at all, rather than grey haze.
   if (s0 < 0.15) return '';
-  const s = Math.max(0.45, Math.min(1, s0)),
-    l = Math.min(0.55, Math.max(0.35, l0));
-  const c = (1 - Math.abs(2 * l - 1)) * s,
-    x = c * (1 - Math.abs(((h / 60) % 2) - 1)),
-    m = l - c / 2;
+  const s = Math.max(0.45, Math.min(1, s0));
+  const l = Math.min(0.55, Math.max(0.35, l0));
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
   const [r1, g1, b1] =
     h < 60
       ? [c, x, 0]

@@ -6,8 +6,8 @@ const PROVIDER_HELPERS =
   "function trackKeyWanted(k){return Boolean(k)&&(k===STATE.lastTrackKey||Boolean(STATE.prefetchKeys&&STATE.prefetchKeys.has(k)));}function providerStatus(k,t){if(k===STATE.lastTrackKey&&typeof setStatus==='function')setStatus(t);}\n";
 
 test('quick LRCLIB: one bounded request, validated synced candidate, stale response discarded', async () => {
-  let finish,
-    calls = 0;
+  let finish;
+  let calls = 0;
   const context = vm.createContext({
     STATE: {lastTrackKey: 'song'},
     URLSearchParams,

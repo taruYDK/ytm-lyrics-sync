@@ -10,17 +10,17 @@ const PRACTICE_GLOBAL_DEFAULTS = YTMLSSettings.defaults(
   'showTranslation',
   'fontSizePerSong'
 );
-let practiceData = {},
-  practiceGlobal = {...PRACTICE_GLOBAL_DEFAULTS};
-let practiceLocalReady = false,
-  practiceSyncReady = false;
-const practiceLoadErrors = {},
-  practiceSettingsLoads = {};
-let practiceTrack = '',
-  practiceExtrasGeneration = 0;
-let practiceFullscreen = null,
-  practiceFullSignature = '',
-  practiceFullIndex = -1;
+let practiceData = {};
+let practiceGlobal = {...PRACTICE_GLOBAL_DEFAULTS};
+let practiceLocalReady = false;
+let practiceSyncReady = false;
+const practiceLoadErrors = {};
+const practiceSettingsLoads = {};
+let practiceTrack = '';
+let practiceExtrasGeneration = 0;
+let practiceFullscreen = null;
+let practiceFullSignature = '';
+let practiceFullIndex = -1;
 const practiceRomajiCache = new Map();
 function practiceVideoId() {
   return String(getAuthoritativeVideoId() || '');
@@ -37,8 +37,9 @@ function practicePrefs() {
   // 文字サイズを曲ごとに覚える is on: then a song's own size (saved by 小・中・大) wins.
   if (!practiceGlobal.fontSizePerSong) prefs.fontSize = practiceGlobal.fontSize;
   // Global OFF suppresses readings without discarding the per-track preference.
-  for (const key of ['readingJapanese', 'readingEnglish'])
+  for (const key of ['readingJapanese', 'readingEnglish']) {
     prefs[key] = practiceGlobal[key] !== false && prefs[key] !== false;
+  }
   return prefs;
 }
 function practiceCurrent(id, lines = STATE.lines) {
@@ -92,14 +93,15 @@ function applyPracticePrefs() {
     practiceFullSignature = '';
   }
   const prefs = practicePrefs();
-  let changed = false,
-    readingsChanged = false;
-  for (const k of ['fontSize', 'readingJapanese', 'readingEnglish'])
+  let changed = false;
+  let readingsChanged = false;
+  for (const k of ['fontSize', 'readingJapanese', 'readingEnglish']) {
     if (STATE[k] !== prefs[k]) {
       changed = true;
       if (k !== 'fontSize') readingsChanged = true;
       STATE[k] = prefs[k];
     }
+  }
   if (changed) {
     applySettings();
     if (readingsChanged) void refreshLyricsReadings();
@@ -172,8 +174,9 @@ function loadPracticeSettings(area) {
 }
 function initPracticeStorage() {
   document.addEventListener('fullscreenchange', () => {
-    if (practiceFullscreen?.dataset.native === 'true' && document.fullscreenElement !== practiceFullscreen)
+    if (practiceFullscreen?.dataset.native === 'true' && document.fullscreenElement !== practiceFullscreen) {
       closePracticeFullscreen(false);
+    }
   });
   void loadPracticeSettings('local');
   void loadPracticeSettings('sync');
@@ -184,8 +187,9 @@ function initPracticeStorage() {
       void refreshPracticeExtras();
     }
     if (area === 'sync') {
-      for (const k of Object.keys(practiceGlobal))
+      for (const k of Object.keys(practiceGlobal)) {
         if (changes[k]) practiceGlobal[k] = changes[k].newValue ?? PRACTICE_GLOBAL_DEFAULTS[k];
+      }
       applyPracticePrefs();
       if (changes.showTranslation) void refreshPracticeExtras();
       if (changes.fontSizePerSong && typeof ensurePracticeControls === 'function') ensurePracticeControls();
@@ -215,8 +219,9 @@ function handlePracticeLineKey(event, id, lines, row) {
     event.altKey ||
     event.shiftKey ||
     event.isComposing
-  )
+  ) {
     return;
+  }
   event.preventDefault();
   event.stopPropagation();
   if (event.repeat || !practiceCurrent(id, lines)) return;
@@ -238,8 +243,9 @@ function handlePracticeFullscreenSpace(event) {
   if (
     target?.isContentEditable ||
     target?.closest?.('input,textarea,select,[role="textbox"],.ytmls-full-close,.ytmls-full-size button')
-  )
+  ) {
     return;
+  }
   // Reached with the keyboard: Space presses the "…" menu's rows and the next-song card. After a click
   // on them it still plays and pauses.
   if (target?.matches?.(':focus-visible') && target.closest('#ytmls-more, .ytmls-outro-next')) return;
@@ -256,9 +262,9 @@ function practiceSeek(index) {
 }
 async function refreshPracticeExtras() {
   const token = ++practiceExtrasGeneration;
-  const id = practiceVideoId(),
-    lines = STATE.lines,
-    list = listEl;
+  const id = practiceVideoId();
+  const lines = STATE.lines;
+  const list = listEl;
   if (!list || !practiceCurrent(id, lines)) return;
   if (!practiceLocalReady || !practiceSyncReady) return;
   const prefs = practicePrefs();
@@ -268,16 +274,17 @@ async function refreshPracticeExtras() {
     try {
       tokenizer = await getJapaneseReadingTokenizer();
     } catch (_) {
-      if (token === practiceExtrasGeneration && practiceCurrent(id, lines))
+      if (token === practiceExtrasGeneration && practiceCurrent(id, lines)) {
         showLyricsReadingStatus('ローマ字辞書を読み込めませんでした。ページを再読み込みしてください。', {
           hideAfter: 8000
         });
+      }
     }
   }
   for (let i = 0; i < lines.length; i++) {
     if (token !== practiceExtrasGeneration || !practiceCurrent(id, lines) || list !== listEl) return;
-    const row = list.children[i],
-      line = lines[i];
+    const row = list.children[i];
+    const line = lines[i];
     if (!row) continue;
     const add = (kind, text) => {
       if (!text) return;
@@ -319,8 +326,8 @@ async function refreshPracticeExtras() {
     } else {
       let failed = false;
       for (let i = 0; i < lines.length; i++) {
-        const row = list.children[i],
-          text = lines[i]?.text || '';
+        const row = list.children[i];
+        const text = lines[i]?.text || '';
         if (!row || !lyricsLineNeedsTranslation(text)) continue;
         let translated = '';
         try {

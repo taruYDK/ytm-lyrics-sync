@@ -131,8 +131,8 @@ test('YouTube Music: sanitized failures, warning throttling and stale-request si
 });
 
 test('YouTube Music: unavailable lyrics are informational while HTTP failures remain warnings', async () => {
-  const info = [],
-    warnings = [];
+  const info = [];
+  const warnings = [];
   let count = 0;
   const c = vm.createContext({
     STATE: {lastTrackKey: 'track', enabled: true, providerEnabled: {}},

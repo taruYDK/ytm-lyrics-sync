@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from './assert.mjs';
 import fs from 'node:fs';
-import {featureSource, matchCode} from './sources.mjs';
+import {featureSource} from './sources.mjs';
 const src = name => fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 
 test('candidates button: the count stays a grey badge, also once the search ended with nothing', () => {
-  const js = featureSource('lyrics-panel'),
-    css = src('extension/liquid-glass.css');
+  const js = featureSource('lyrics-panel');
+  const css = src('extension/liquid-glass.css');
   assert.match(
     js,
     /const none = count === 0 && !STATE\.isSearching && !STATE\.hasLyricsResult && !!STATE\.lastTrackKey;/
@@ -23,8 +23,8 @@ test('candidates button: the count stays a grey badge, also once the search ende
 });
 
 test('candidates pane: a quieter list (score under the name, round pin button with a tooltip)', () => {
-  const js = featureSource('lyrics-panel'),
-    css = src('extension/liquid-glass.css');
+  const js = featureSource('lyrics-panel');
+  const css = src('extension/liquid-glass.css');
   assert.match(js, /badge\.textContent = "おすすめ";/, 'only the word, on the best candidate (no score)');
   assert.match(js, /sub\.className = "ytmls-candidate-sub";/);
   assert.match(js, /pinButton\.textContent = "";\s*pinButton\.title = isPinned \? "固定を解除"/);
@@ -63,14 +63,14 @@ test('今の歌詞に戻る: the glass pill style never keeps it shown once hidd
 });
 
 test('fullscreen: 閉じる and A−/A+ show only with the pointer near them (or keyboard focus)', () => {
-  const js = featureSource('practice'),
-    css = src('extension/style.css');
-  matchCode(js, /const PRACTICE_NEAR_PX=120;/);
-  matchCode(
+  const js = featureSource('practice');
+  const css = src('extension/style.css');
+  assert.match(js, /const PRACTICE_NEAR_PX=120;/);
+  assert.match(
     js,
     /setNear\('nearSize',near\(toolbar,e\.clientX,e\.clientY\)\);setNear\('nearClose',near\(close,e\.clientX,e\.clientY\)\|\|Boolean\(box\.moreMenu&&near\(box\.moreMenu,e\.clientX,e\.clientY\)\)\)/
   );
-  matchCode(
+  assert.match(
     js,
     /addEventListener\('pointerleave',\(\)=>\{setNear\('nearSize',false\);setNear\('nearClose',false\);\}\)/
   );
@@ -85,9 +85,9 @@ test('fullscreen: 閉じる and A−/A+ show only with the pointer near them (or
 });
 
 test("searching shows Apple's activity indicator (eight spokes stepping round), also small beside the status", () => {
-  const js = featureSource('timing'),
-    ui = src('src/content/helpful-ui.js'),
-    css = src('extension/style.css');
+  const js = featureSource('timing');
+  const ui = src('src/content/helpful-ui.js');
+  const css = src('extension/style.css');
   assert.match(js, /for \(let i = 0; i < 8; i\+\+\) spinner\.appendChild\(document\.createElement\("i"\)\);/);
   assert.match(js, /searching\.append\(createActivitySpinner\(\), text\);/);
   assert.match(ui, /const busy = createActivitySpinner\(true\);/);
@@ -96,8 +96,8 @@ test("searching shows Apple's activity indicator (eight spokes stepping round), 
 });
 
 test('word-synced lines keep Japanese line-breaking: a word starting with ー、。っ」 stays with the one before', () => {
-  const js = featureSource('timing'),
-    css = src('extension/style.css');
+  const js = featureSource('timing');
+  const css = src('extension/style.css');
   assert.match(js, /const LYRIC_NO_LINE_START = \/\^\[ー/);
   assert.match(js, /group\.className = "ytmls-word-keep";/);
   assert.match(css, /\.ytmls-word-keep \{ white-space: nowrap; \}/);

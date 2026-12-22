@@ -13,8 +13,9 @@ const PRACTICE_SONG_ONLY = ['showRomaji', 'showTranslation'];
 // Whether this song's own value shows anything other than the common settings would. A switch put
 // back to the common value is no longer this song's own: it is not saved, and the reset row goes.
 function practiceSettingDiffers(key, value) {
-  if (key === 'fontSize')
+  if (key === 'fontSize') {
     return Boolean(practiceGlobal.fontSizePerSong) && Number(value) !== Number(practiceGlobal.fontSize);
+  }
   // A reading switched off in the settings is off for every song whatever the song says.
   if (key === 'readingJapanese' || key === 'readingEnglish') return practiceGlobal[key] !== false && value === false;
   if (key === 'showRomaji') return value === true;
@@ -149,8 +150,8 @@ function adoptPracticeMoreMenu(box, corner, close) {
   more.addEventListener('toggle', fitPracticeMoreMenu);
 }
 function returnPracticeMoreMenu(box) {
-  const more = box?.moreMenu,
-    home = box?.moreHome;
+  const more = box?.moreMenu;
+  const home = box?.moreHome;
   if (!more || !home) return;
   box.moreMenu = null;
   box.moreHome = null;
@@ -166,8 +167,8 @@ function returnPracticeMoreMenu(box) {
 }
 // As tall as the screen leaves below the button (the panel it is measured by otherwise is not drawn).
 function fitPracticeMoreMenu(event) {
-  const more = event.currentTarget,
-    menu = more?.querySelector('.ytmls-more-menu');
+  const more = event.currentTarget;
+  const menu = more?.querySelector('.ytmls-more-menu');
   if (!more?.open || !menu) return;
   menu.style.maxHeight = Math.max(160, Math.floor(innerHeight - more.getBoundingClientRect().bottom - 24)) + 'px';
   if (typeof packMoreMenu === 'function') packMoreMenu(menu);
@@ -184,8 +185,9 @@ function practiceMenuLeave(event) {
   // 次のコンテンツ, the panel is off the page: the lyrics tab is opened first, and the button pressed
   // once the panel is in place (up to about 3 seconds).
   const panelShown = () => typeof panelEl !== 'undefined' && panelEl?.isConnected;
-  if (!panelShown() && typeof clickLyricsTab === 'function' && typeof findLyricsTabButton === 'function')
+  if (!panelShown() && typeof clickLyricsTab === 'function' && typeof findLyricsTabButton === 'function') {
     clickLyricsTab(findLyricsTabButton());
+  }
   let tries = 0;
   const press = () => {
     if (panelShown() || tries++ > 20) {
@@ -217,7 +219,7 @@ function practiceCoverAt(event) {
 // On the window, ahead of everything on the document: Music Glass (music-glass.js) stops clicks on the
 // cover there so YouTube Music does not act on them, and which of the two came first depended on the
 // order the scripts loaded in.
-if (typeof window !== 'undefined' && typeof window.addEventListener === 'function')
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener(
     'click',
     event => {
@@ -231,9 +233,10 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
     },
     true
   );
+}
 function practiceTick() {
-  const coverLyrics = String(Boolean(STATE.enabled)),
-    rootData = document.documentElement?.dataset;
+  const coverLyrics = String(Boolean(STATE.enabled));
+  const rootData = document.documentElement?.dataset;
   if (rootData && rootData.ytmlsCoverLyrics !== coverLyrics) rootData.ytmlsCoverLyrics = coverLyrics;
   reportPracticeLoadError();
   applyPracticePrefs();
@@ -280,7 +283,9 @@ document.addEventListener?.(
     }
     if (label) {
       if (row.dataset.time !== label) row.dataset.time = label;
-    } else if (row.dataset.time) delete row.dataset.time;
+    } else if (row.dataset.time) {
+      delete row.dataset.time;
+    }
   },
   true
 );

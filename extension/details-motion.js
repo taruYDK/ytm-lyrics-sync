@@ -25,8 +25,8 @@
 
   // Height of the section with only its summary showing.
   function closedHeight(details, summary) {
-    const style = getComputedStyle(details),
-      own = getComputedStyle(summary);
+    const style = getComputedStyle(details);
+    const own = getComputedStyle(summary);
     const edges = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce(
       (sum, key) => sum + (parseFloat(style[key]) || 0),
       0
@@ -49,7 +49,9 @@
     if (opening) {
       details.open = true;
       delete details.dataset.closing;
-    } else details.dataset.closing = 'true';
+    } else {
+      details.dataset.closing = 'true';
+    }
     details.style.height = '';
     const to = opening ? details.getBoundingClientRect().height : closedHeight(details, summary);
     const distance = Math.abs(to - from);

@@ -5,8 +5,9 @@ function lyricsHealthState() {
   if (STATE.recoveryActiveUntil > now) {
     return {key: 'recovering', label: '再同期中', title: STATE.recoveryReason || '歌詞を再同期しています'};
   }
-  if (STATE.isSearching)
+  if (STATE.isSearching) {
     return {key: 'searching', label: '取得中', title: STATE.statusText || '同期歌詞を探しています'};
+  }
   if (STATE.hasLyricsResult && STATE.hasSync) {
     const detail = STATE.source ? sourceLabel(STATE.source, STATE.syncLevel) : '同期歌詞';
     return {key: 'synced', label: '同期済み', title: detail};

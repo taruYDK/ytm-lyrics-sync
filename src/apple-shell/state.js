@@ -17,8 +17,8 @@ let guideSignature = '';
 let lastLayout = '';
 // The progress loop waits on a timer (progressTimer), then a frame (progressFrame): two ids of two
 // kinds, kept apart so each could be cancelled with its own call.
-let progressFrame = 0,
-  progressTimer = 0;
+let progressFrame = 0;
+let progressTimer = 0;
 let inactiveCleaned = false;
 let toolbarError = '';
 let seeking = false;
@@ -203,8 +203,9 @@ function syncShuffleRepeat() {
   if (ui.shuffle.dataset.on === 'false' && shuffleIsOn) hopIcon(ui.shuffle);
   if (ui.shuffle.dataset.on !== String(shuffleIsOn)) ui.shuffle.dataset.on = String(shuffleIsOn);
   ui.shuffle.classList.toggle('is-active', shuffleIsOn);
-  if (ui.shuffle.getAttribute('aria-pressed') !== String(shuffleIsOn))
+  if (ui.shuffle.getAttribute('aria-pressed') !== String(shuffleIsOn)) {
     ui.shuffle.setAttribute('aria-pressed', String(shuffleIsOn));
+  }
   const shuffleLabel = `シャッフル：${shuffleIsOn ? 'オン' : 'オフ'}`;
   if (ui.shuffle.getAttribute('aria-label') !== shuffleLabel) {
     ui.shuffle.setAttribute('aria-label', shuffleLabel);
@@ -272,8 +273,8 @@ function playbackPosition() {
     lastSnapshot.duration > 0
   ) {
     const ahead = lastSnapshot.state === 1 ? (Math.min(age, 250) / 1000) * lastSnapshot.rate : 0;
-    let time = lastSnapshot.time + ahead,
-      duration = lastSnapshot.duration;
+    let time = lastSnapshot.time + ahead;
+    let duration = lastSnapshot.duration;
     const since = (now - songChange.at) / 1000;
     if (songChange.at && since < SONG_START_SECONDS) {
       const shown = ytmTimes();
@@ -283,8 +284,9 @@ function playbackPosition() {
         shown &&
         shown.duration > 0 &&
         Math.abs(shown.duration - duration) > 1.5
-      )
+      ) {
         duration = shown.duration;
+      }
       // Where the previous song was last seen, or where it would be now had its clock gone on (the
       // player may give it stopped or still running).
       const oldClock =
@@ -324,7 +326,9 @@ function seekPlayback(time) {
     // The next snapshot brings the new time; until then the bar stays where it was dropped.
     lastSnapshot.time = Math.max(0, time);
     lastSnapshot.at = performance.now();
-  } else if (video) video.currentTime = Math.max(0, time);
+  } else if (video) {
+    video.currentTime = Math.max(0, time);
+  }
 }
 function currentVideo() {
   return q('#movie_player video.html5-main-video') || q('ytmusic-player video') || q('video');

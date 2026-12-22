@@ -7,14 +7,14 @@ import fs from 'node:fs';
 import {SETTINGS, settingsContext} from './sources.mjs';
 const read = name => fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 const plain = value => JSON.parse(JSON.stringify(value));
-const flags = plain(SETTINGS.names('flag')),
-  choices = plain(SETTINGS.names('choice'));
+const flags = plain(SETTINGS.names('flag'));
+const choices = plain(SETTINGS.names('choice'));
 const html = read('extension/popup.html');
 
 function popup(saved = {}) {
-  const elements = new Map(),
-    writes = [],
-    state = {fail: false, saved};
+  const elements = new Map();
+  const writes = [];
+  const state = {fail: false, saved};
   const element = id => ({
     id,
     options: [],
@@ -100,15 +100,16 @@ test('settings screen: every switch and choice in the list is on the page and st
       key
     );
   }
-  for (const id of ['fontSizeSelect', 'trackingPosition', 'manualScrollReturnMs', 'providerList'])
+  for (const id of ['fontSizeSelect', 'trackingPosition', 'manualScrollReturnMs', 'providerList']) {
     assert.ok(html.includes(`id="${id}"`), id);
+  }
 });
 
 test('settings screen: each switch shows its saved value, saves its change, and goes back when the save fails', () => {
   for (const key of flags) {
     const start = SETTINGS.spec(key).fallback;
-    const p = popup({[key]: !start}),
-      box = p.el(key + 'Toggle');
+    const p = popup({[key]: !start});
+    const box = p.el(key + 'Toggle');
     assert.equal(box.checked, !start, key + ' shows what was saved');
     box.checked = start;
     box.handlers.change();
@@ -123,9 +124,9 @@ test('settings screen: each switch shows its saved value, saves its change, and 
 
 test('settings screen: each choice saves the value itself (a number as a number); an unknown saved value shows the usual one', () => {
   for (const key of choices) {
-    const {options, fallback} = SETTINGS.spec(key),
-      p = popup({[key]: 'なし'}),
-      select = p.el(key);
+    const {options, fallback} = SETTINGS.spec(key);
+    const p = popup({[key]: 'なし'});
+    const select = p.el(key);
     assert.equal(select.value, String(fallback), key);
     for (const option of options) {
       select.value = String(option);
@@ -133,8 +134,8 @@ test('settings screen: each choice saves the value itself (a number as a number)
       assert.strictEqual(p.writes.at(-1)[key], option);
     }
   }
-  const p = popup({fontSize: 40}),
-    size = p.el('fontSizeSelect');
+  const p = popup({fontSize: 40});
+  const size = p.el('fontSizeSelect');
   assert.equal(size.value, '40');
   size.value = '24';
   size.handlers.change();
@@ -210,8 +211,9 @@ test('backup: every setting is saved and checked; settings from older versions s
     'providerEnabled',
     'uiVersion',
     'fullscreenAlign'
-  ])
+  ]) {
     assert.ok(keys.includes(key), key);
+  }
   for (const key of plain(SETTINGS.names('old'))) assert.ok(!keys.includes(key), key + ' is not written any more');
   check(plain(SETTINGS.defaults(...keys)));
   for (const key of keys) assert.throws(() => check({[key]: {wrong: 1}}), new RegExp(key), key);
@@ -239,13 +241,14 @@ test('the settings list is loaded before everything that uses it', () => {
     'extension/popup.js',
     'extension/backup.js',
     'extension/space-playback.js'
-  ])
+  ]) {
     assert.doesNotMatch(read(file), /(wordGlow|outroNextSong|levelSongs|pauseFadeMs): (true|false|300)/, file);
+  }
 });
 
 test('settings screen: a failed save of the scroll settings or the lyrics sources puts them back too', () => {
-  const popupJs = read('extension/popup.js'),
-    list = read('extension/provider-list.js');
+  const popupJs = read('extension/popup.js');
+  const list = read('extension/provider-list.js');
   assert.match(
     popupJs,
     /if \(error\) chrome\.storage\.sync\.get\(YTMLSSettings\.defaults\("trackingPosition", "manualScrollReturnMs"\)[\s\S]*?revision === trackingSaveRevision\) showTrackingSettings\(data\);/

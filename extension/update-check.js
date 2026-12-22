@@ -23,8 +23,8 @@
       .slice(0, 4)
       .map(n => parseInt(n, 10) || 0);
   function isNewer(latest, installed) {
-    const a = parts(latest),
-      b = parts(installed);
+    const a = parts(latest);
+    const b = parts(installed);
     for (let i = 0; i < Math.max(a.length, b.length); i++) {
       if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
     }
@@ -68,8 +68,11 @@
       link.rel = 'noopener';
       link.textContent = 'ダウンロードページを開く';
       status.append(' ', link);
-    } else if (latest.error) say('確認できませんでした。時間をおいてもう一度お試しください。');
-    else say(`最新です（v${current}）${when ? `・${when} に確認` : ''}`);
+    } else if (latest.error) {
+      say('確認できませんでした。時間をおいてもう一度お試しください。');
+    } else {
+      say(`最新です（v${current}）${when ? `・${when} に確認` : ''}`);
+    }
   }
   async function fetchLatest() {
     const controller = new AbortController();
@@ -109,8 +112,9 @@
       latest?.checkedAt &&
       Date.now() >= latest.checkedAt &&
       Date.now() - latest.checkedAt < (latest.error ? 3600 * 1000 : EVERY)
-    )
+    ) {
       return;
+    }
     if (checkNow) checkNow.disabled = true;
     say('確認しています…');
     try {

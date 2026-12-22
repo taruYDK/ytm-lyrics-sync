@@ -84,8 +84,9 @@ function titleMayLagBehind(info) {
     STATE.lastDisplayedTitle &&
     titlesLikelySame(info.title, STATE.lastDisplayedTitle) &&
     sinceNewId < 1200
-  )
+  ) {
     return true;
+  }
   // URL(videoId)切り替え直後はメタデータ更新が追いつくまでごく短時間だけ待つ。
   return info.videoId === STATE.observedVideoId && sinceNewId < 300;
 }
@@ -140,9 +141,10 @@ function showSavedLyrics({info, show}) {
   const savedLocalResult = localLyricsResult(info.videoId);
   const pinnedEntry = getPinnedLyricsEntry(info.videoId);
   const pinnedResult = pinnedEntry ? pinnedEntry.result : null;
-  if (pinnedResult)
+  if (pinnedResult) {
     pinnedResult._candidateId =
       pinnedEntry.candidateId || pinnedResult._candidateId || lyricCandidateIdentity(pinnedResult);
+  }
   const pinnedFirst = Boolean(
     pinnedResult &&
     (!savedLocalResult ||
@@ -248,8 +250,9 @@ async function searchProviders(search) {
   // YouTube Music標準歌詞は表示には使わず、原曲言語の判定にのみ使う。
   tasks.push(
     waitForNativeLyrics(key, generation, search.oldNativeSignature).then(nativeLines => {
-      if (nativeLines && nativeLines.length)
+      if (nativeLines && nativeLines.length) {
         candidates.hearLanguage(detectLyricsLanguageFromText(nativeLines.join('\n')));
+      }
     })
   );
   await Promise.allSettled(tasks);
@@ -416,13 +419,17 @@ async function collectMoreCandidates() {
           result = null;
         }
         if (!current() || !result || !Array.isArray(result.lines) || !result.lines.length) return;
-        if (String(result.syncLevel || 'none') === 'none' || !result.lines.some(line => line && line.time != null))
+        if (String(result.syncLevel || 'none') === 'none' || !result.lines.some(line => line && line.time != null)) {
           return;
+        }
         result._providerKey = provider.key;
         result._candidateId = lyricCandidateIdentity(result);
         const candidate = sanitizeCandidateForTrackLanguage(result, expected) || result;
-        if (STATE.lyricCandidates.some(item => item.id === candidate._candidateId || sameText(item.result, candidate)))
+        if (
+          STATE.lyricCandidates.some(item => item.id === candidate._candidateId || sameText(item.result, candidate))
+        ) {
           return;
+        }
         candidate._recommendationScore = candidateRecommendationScore(candidate, info, expected);
         upsertLyricsCandidate(candidate);
         refreshCandidatePane();

@@ -11,10 +11,10 @@ async function readLimitedResponse(response, controller) {
   if (Number.isFinite(size) && size > MAX_FETCH_RESPONSE_BYTES) return tooLarge();
   if (!response.body) return '';
   if (typeof response.body.getReader !== 'function') throw new Error('Streaming response unavailable');
-  const reader = response.body.getReader(),
-    decoder = new TextDecoder();
-  let bytes = 0,
-    text = '';
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = '';
   try {
     while (true) {
       const {done, value} = await reader.read();

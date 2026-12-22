@@ -14,8 +14,8 @@ globalThis.ytmlsLyricAt = (seconds, duration) => {
   const time = Math.max(0, seconds + timingOffsetSeconds(seconds, total));
   const index = findCurrentLineIndex(time);
   if (index < 0) return '';
-  const line = STATE.lines[index],
-    last = index === STATE.lines.length - 1;
+  const line = STATE.lines[index];
+  const last = index === STATE.lines.length - 1;
   // Past the line's end: an instrumental gap (♪) before the next line, nothing after the last one.
   // Without an end time, the last line counts as over 15 s after it starts.
   const over =

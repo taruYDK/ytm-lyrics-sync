@@ -6,16 +6,17 @@
   // scripts run (see bridge-channel.js). Built-ins are captured now, so later page scripts
   // cannot patch them to read or fake the messages.
   const ATTR = 'data-ytmls-bridge-key';
-  const dispatch = EventTarget.prototype.dispatchEvent,
-    listen = EventTarget.prototype.addEventListener;
-  const CustomEventCtor = CustomEvent,
-    stringify = JSON.stringify,
-    parse = JSON.parse;
+  const dispatch = EventTarget.prototype.dispatchEvent;
+  const listen = EventTarget.prototype.addEventListener;
+  const CustomEventCtor = CustomEvent;
+  const stringify = JSON.stringify;
+  const parse = JSON.parse;
   const detailOf = Object.getOwnPropertyDescriptor(CustomEvent.prototype, 'detail').get;
   const root = document.documentElement;
   let key = root.getAttribute(ATTR);
-  if (key) root.removeAttribute(ATTR);
-  else {
+  if (key) {
+    root.removeAttribute(ATTR);
+  } else {
     key = crypto.randomUUID();
     root.setAttribute(ATTR, key);
   }
@@ -31,12 +32,12 @@
     }
   }
 
-  let enabled = true,
-    metadataAt = -Infinity,
-    metadata = null,
-    metadataPlayer = null;
-  let paused = false,
-    watchedMedia = null;
+  let enabled = true;
+  let metadataAt = -Infinity;
+  let metadata = null;
+  let metadataPlayer = null;
+  let paused = false;
+  let watchedMedia = null;
   const bridgeTranslators = new Map();
   const bridgeTranslatorsInUse = new Map(); // source → translations running
   // ---------- 曲ごとの音量をそろえる ----------
@@ -50,16 +51,16 @@
   //   - Up to +9 dB; the limiter keeps the raised song from clipping. Loud songs YouTube did not turn
   //     down are turned down here instead.
   // Once routed an element cannot be un-routed, so with the setting off the gain simply goes back to 1.
-  let levelOn = true,
-    levelCtx = null,
-    levelGain = null,
-    levelSources = new WeakMap();
-  let levelDb = null,
-    levelVideoId = '',
-    levelYtFactor = 1,
-    levelValue = 1,
-    levelCheckedAt = -Infinity,
-    levelResumeWaiting = false;
+  let levelOn = true;
+  let levelCtx = null;
+  let levelGain = null;
+  let levelSources = new WeakMap();
+  let levelDb = null;
+  let levelVideoId = '';
+  let levelYtFactor = 1;
+  let levelValue = 1;
+  let levelCheckedAt = -Infinity;
+  let levelResumeWaiting = false;
   function readLoudnessDb(player, videoId) {
     let response = null;
     try {
@@ -328,10 +329,11 @@
         }),
       seek: payload => {
         const time = Number(payload?.time);
-        if (Number.isFinite(time))
+        if (Number.isFinite(time)) {
           withPlayerOf(payload, player => {
             if (typeof player.seekTo === 'function') player.seekTo(Math.max(0, time), true);
           });
+        }
       },
       'toggle-playback': payload =>
         withPlayerOf(payload, player => {
@@ -443,8 +445,8 @@
   // The endpoint of a renderer marked with the shuffle icon, or named シャッフル, anywhere in this data.
   function findShuffle(node, depth = 0) {
     if (!node || typeof node !== 'object' || depth > 10) return null;
-    const icon = node.icon?.iconType,
-      text = node.text;
+    const icon = node.icon?.iconType;
+    const text = node.text;
     const name =
       typeof text?.simpleText === 'string'
         ? text.simpleText
@@ -456,8 +458,9 @@
       endpoint &&
       typeof endpoint === 'object' &&
       (icon === 'MUSIC_SHUFFLE' || icon === 'SHUFFLE' || /シャッフル|shuffle/i.test(name))
-    )
+    ) {
       return endpoint;
+    }
     for (const key of Object.keys(node)) {
       const found = findShuffle(node[key], depth + 1);
       if (found) return found;
@@ -492,8 +495,8 @@
   // Japanese translations of the lyrics (lyrics-translation.js), when the extension's own world
   // cannot reach the browser's built-in translator. Only text goes back and forth.
   function translate(payload) {
-    const {id, op} = payload || {},
-      text = String(payload?.text || '');
+    const {id, op} = payload || {};
+    const text = String(payload?.text || '');
     const reply = (result, error) => post({type: 'translation-result', payload: {id, result, error}});
     // A language code only (en, pt-BR …).
     const source = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(String(payload?.source || '')) ? String(payload.source) : '';
@@ -508,8 +511,9 @@
     }
     (async () => {
       if (op === 'detect') return detectLanguage(text);
-      if (op === 'availability')
+      if (op === 'availability') {
         return String(await globalThis.Translator.availability({sourceLanguage: source, targetLanguage: 'ja'}));
+      }
       if (op === 'prepare') {
         await translatorFrom(source);
         return true;
@@ -595,8 +599,8 @@
   // moved (not the player's setting, so YouTube Music's volume and our slider do not change), and the
   // exact value from before is put back. If something else changes the volume meanwhile (the person,
   // YouTube Music, a new song), the fade stops and leaves it alone.
-  let fadeMs = 300,
-    fade = null;
+  let fadeMs = 300;
+  let fade = null;
   const fadeMedia = player =>
     player.querySelector?.('video') || document.querySelector('video.html5-main-video, video');
   function stopFade(restore) {
@@ -639,8 +643,9 @@
         media.volume = Math.min(1, Math.max(0, from + (to - from) * eased));
         last = media.volume;
       } catch (_) {}
-      if (p < 1) fade.frame = requestAnimationFrame(step);
-      else {
+      if (p < 1) {
+        fade.frame = requestAnimationFrame(step);
+      } else {
         fade = null;
         done();
       }
@@ -687,8 +692,9 @@
             if (media.volume === 0) media.volume = normal;
           } catch (_) {}
         };
-        if (media.paused) putBack();
-        else {
+        if (media.paused) {
+          putBack();
+        } else {
           media.addEventListener('pause', putBack, {once: true});
           setTimeout(putBack, 400);
         }
@@ -731,8 +737,9 @@
       );
     };
     // Rise once the sound really starts (or after a moment, if it never says so).
-    if (!media.paused && media.readyState >= 3) rise();
-    else {
+    if (!media.paused && media.readyState >= 3) {
+      rise();
+    } else {
       fade.onPlaying = rise;
       media.addEventListener('playing', rise, {once: true});
       fade.timer = setTimeout(() => {
@@ -770,8 +777,9 @@
         if (media && media.volume !== normal) media.volume = normal;
       } catch (_) {}
     };
-    if (!media || media.paused) putBack();
-    else {
+    if (!media || media.paused) {
+      putBack();
+    } else {
       media.addEventListener('pause', putBack, {once: true});
       setTimeout(putBack, 400);
     }

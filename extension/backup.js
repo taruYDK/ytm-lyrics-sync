@@ -48,15 +48,16 @@ async function restoreBackupData(syncData, localData, partial = false) {
   if (keys.length) await storageSet(chrome.storage.sync, syncData);
   try {
     // A full restore always runs, so categories missing from the backup are cleared too.
-    if (Object.keys(localData).length || !partial)
+    if (Object.keys(localData).length || !partial) {
       await mutateData({action: 'restore', data: localData, merge: partial});
+    }
   } catch (error) {
     if (keys.length) {
       try {
         const saved = selectKeys(before, keys);
         if (Object.keys(saved).length) await storageSet(chrome.storage.sync, saved);
         const absent = keys.filter(key => !Object.prototype.hasOwnProperty.call(before, key));
-        if (absent.length)
+        if (absent.length) {
           await new Promise((resolve, reject) =>
             chrome.storage.sync.remove(absent, () => {
               const failure = chrome.runtime.lastError;
@@ -64,6 +65,7 @@ async function restoreBackupData(syncData, localData, partial = false) {
               else resolve();
             })
           );
+        }
       } catch (rollbackError) {
         throw new Error(
           error.message +
@@ -125,8 +127,8 @@ exportButton.addEventListener('click', async () => {
     const link = document.createElement('a');
     // A short name with the local date (toISOString gave the UTC date: the day before, in Japan, until 9am).
     // The content still carries its format name, so any file name restores.
-    const now = new Date(),
-      two = n => String(n).padStart(2, '0');
+    const now = new Date();
+    const two = n => String(n).padStart(2, '0');
     link.href = url;
     link.download = `歌詞シンクロ-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.json`;
     document.body.appendChild(link);

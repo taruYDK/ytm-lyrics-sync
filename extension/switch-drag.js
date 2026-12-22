@@ -14,10 +14,10 @@
   function attach(box, input) {
     if (!box || !input || box.dataset.dragReady) return;
     box.dataset.dragReady = 'true';
-    let press = null,
-      swallowClick = false,
-      landingTimer = 0,
-      landingWatch = 0;
+    let press = null;
+    let swallowClick = false;
+    let landingTimer = 0;
+    let landingWatch = 0;
     const lift = p => {
       p.lifted = true;
       clearTimeout(p.timer);

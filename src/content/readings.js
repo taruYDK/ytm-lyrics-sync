@@ -67,10 +67,11 @@ function showLyricsReadingStatus(message, {delay = 0, hideAfter = 0} = {}) {
   status.textContent = message;
   status.title = message;
   status.hidden = !message;
-  if (message && hideAfter)
+  if (message && hideAfter) {
     readingStatusTimer = setTimeout(() => {
       if (status.textContent === message) showLyricsReadingStatus('');
     }, hideAfter);
+  }
 }
 
 function putReadingParts(node, text, offset, ranges) {
@@ -117,16 +118,16 @@ function putReadingParts(node, text, offset, ranges) {
 async function refreshLyricsReadings() {
   const generation = ++lyricsReadingGeneration;
   if (!listEl) return;
-  const list = listEl,
-    lines = STATE.lines,
-    rows = Array.from(list.children);
-  const ja = STATE.readingJapanese === true,
-    en = STATE.readingEnglish === true;
+  const list = listEl;
+  const lines = STATE.lines;
+  const rows = Array.from(list.children);
+  const ja = STATE.readingJapanese === true;
+  const en = STATE.readingEnglish === true;
   list.dataset.readings = ja || en ? 'on' : 'off';
   // Restore the original text for toggles, keeping timed span elements and their classes.
   for (let index = 0; index < lines.length; index++) {
-    const row = rows[index],
-      line = lines[index];
+    const row = rows[index];
+    const line = lines[index];
     if (!row) continue;
     if (line.words?.length) {
       const spans = row.querySelectorAll('.ytmls-word');
@@ -134,9 +135,11 @@ async function refreshLyricsReadings() {
         span.textContent = line.words[wordIndex]?.text || '';
         delete span.dataset.readingParts;
       });
-    } else if (typeof lyricLineTextBox === 'function' && typeof row.replaceChildren === 'function')
+    } else if (typeof lyricLineTextBox === 'function' && typeof row.replaceChildren === 'function') {
       row.replaceChildren(lyricLineTextBox(line.text));
-    else row.textContent = line.text || '♪';
+    } else {
+      row.textContent = line.text || '♪';
+    }
   }
   ensureReadingEditButton();
   showLyricsReadingStatus('');
@@ -168,9 +171,9 @@ async function refreshLyricsReadings() {
   let skipped = false;
   for (let index = 0; index < lines.length; index++) {
     if (!current()) return;
-    const line = lines[index],
-      row = rows[index],
-      text = texts[index];
+    const line = lines[index];
+    const row = rows[index];
+    const text = texts[index];
     if (!row || row.parentElement !== list) continue;
     if (text.length > 4000) {
       skipped = true;
@@ -221,7 +224,9 @@ async function refreshLyricsReadings() {
         if (spans[wi]) putReadingParts(spans[wi], wordText, offset, ranges);
         offset += wordText.length;
       });
-    } else putReadingParts(row.querySelector?.(':scope > .ytmls-line-text') || row, text, 0, ranges);
+    } else {
+      putReadingParts(row.querySelector?.(':scope > .ytmls-line-text') || row, text, 0, ranges);
+    }
     if (index % 8 === 7) await new Promise(resolve => setTimeout(resolve, 0));
   }
   if (!current()) return;
@@ -292,8 +297,8 @@ async function openManualReadingEditor() {
   const videoId = String(getAuthoritativeVideoId() || '');
   if (!videoId || !STATE.lines.length || !lyricsToolsPaneEl) return;
   closeLyricsToolsPane();
-  const pane = lyricsToolsPaneEl,
-    lines = STATE.lines;
+  const pane = lyricsToolsPaneEl;
+  const lines = STATE.lines;
   lyricsToolsPaneMode = 'readings';
   pane.hidden = false;
   const editor = document.createElement('div');
@@ -377,10 +382,10 @@ async function openManualReadingEditor() {
   });
   const current = () =>
     form.isConnected && STATE.lines === lines && String(getAuthoritativeVideoId() || '') === videoId;
-  let loadedEntries,
-    entries,
-    tokenizer = null,
-    dictionary = null;
+  let loadedEntries;
+  let entries;
+  let tokenizer = null;
+  let dictionary = null;
   save.disabled = reset.disabled = select.disabled = reading.disabled = true;
   try {
     const results = await Promise.allSettled([

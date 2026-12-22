@@ -258,8 +258,9 @@ function parseRichLrcWithWordRows(lrcText) {
     const words = [];
     for (const piece of pieces) {
       const m = piece.match(/^(.*?):([0-9.]+):([0-9.]+)$/);
-      if (!m || !Number.isFinite(Number(m[2])) || !Number.isFinite(Number(m[3])) || Number(m[3]) < Number(m[2]))
+      if (!m || !Number.isFinite(Number(m[2])) || !Number.isFinite(Number(m[3])) || Number(m[3]) < Number(m[2])) {
         continue;
+      }
       words.push({
         text: m[1],
         time: Number(m[2]),

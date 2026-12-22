@@ -69,11 +69,12 @@ function flashSeekLine(row) {
   );
   seekFlash = {row, sheen, animation};
   // A small bounce of the line itself (scale: added to the wave's translate, nothing replaced).
-  if (typeof row.animate === 'function')
+  if (typeof row.animate === 'function') {
     row.animate([{scale: '1'}, {scale: '1.025', offset: 0.35}, {scale: '1'}], {
       duration: 360,
       easing: 'cubic-bezier(.3, .7, .4, 1)'
     });
+  }
   const release = () => {
     sheen.remove();
     if (seekFlash?.animation !== animation) return;

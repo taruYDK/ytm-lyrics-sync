@@ -4,8 +4,8 @@
 // answer is kept where the settings page (update-check.js) keeps it: ytmlsUpdateLatest.
 const YTMLS_UPDATE_API = 'https://api.github.com/repos/taruYDK/ytm-lyrics-sync/releases/latest';
 const YTMLS_UPDATE_RELEASES = 'https://github.com/taruYDK/ytm-lyrics-sync/releases';
-const YTMLS_UPDATE_EVERY = 12 * 3600 * 1000,
-  YTMLS_UPDATE_RETRY = 3600 * 1000;
+const YTMLS_UPDATE_EVERY = 12 * 3600 * 1000;
+const YTMLS_UPDATE_RETRY = 3600 * 1000;
 let ytmlsUpdateRunning = null;
 async function ytmlsCheckForUpdate() {
   const stored = await chrome.storage.local.get({ytmlsUpdateCheckEnabled: true, ytmlsUpdateLatest: null});

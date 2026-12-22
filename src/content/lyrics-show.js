@@ -2,8 +2,9 @@
 function applyLyricsResult(result, info, trackKey, searchGeneration) {
   if (!result || !Array.isArray(result.lines) || !result.lines.length) return false;
   // 同期情報のない通常歌詞は表示しない。追跡できる歌詞だけを採用する。
-  if (String(result.syncLevel || 'none') === 'none' || !result.lines.some(line => line && line.time != null))
+  if (String(result.syncLevel || 'none') === 'none' || !result.lines.some(line => line && line.time != null)) {
     return false;
+  }
   if (trackKey !== STATE.lastTrackKey || searchGeneration !== STATE.searchGeneration) return false;
 
   // 検索開始後にプレイヤーが別曲へ進んだ/一瞬戻った場合、

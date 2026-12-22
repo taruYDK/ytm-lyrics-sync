@@ -28,12 +28,14 @@ function hideExternalBackdrop(side, tab) {
       externalHiddenContent.add(el);
     }
   };
-  if (side.contains(tabs)) visit(side);
-  else
+  if (side.contains(tabs)) {
+    visit(side);
+  } else {
     for (const el of side.children) {
       el.classList.add('ytmls-external-obscured');
       externalHiddenContent.add(el);
     }
+  }
 }
 
 function nativeLyricsDisabled(tab) {

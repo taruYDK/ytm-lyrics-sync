@@ -4,8 +4,8 @@
 function applyLyricsTypeSettings() {
   const root = typeof document === 'undefined' ? null : document.documentElement;
   if (!root?.dataset) return;
-  const weight = STATE.lyricsWeight,
-    spacing = STATE.lyricsSpacing;
+  const weight = STATE.lyricsWeight;
+  const spacing = STATE.lyricsSpacing;
   let changed = false;
   if (root.dataset.ytmlsLyricsWeight !== weight) {
     root.dataset.ytmlsLyricsWeight = weight;
@@ -73,8 +73,9 @@ function applyLoadedSettings(data) {
 // The line being sung shown again where it is now (its timing or look changed).
 function refreshCurrentLine() {
   const media = getVideoElement();
-  if (media && STATE.hasSync && canTrackCurrentPlayback(media))
+  if (media && STATE.hasSync && canTrackCurrentPlayback(media)) {
     updateHighlight(getAuthoritativePlaybackTime(media) || 0, true);
+  }
 }
 
 // Song data (edits, timing, pinned and own lyrics) saved here or in another tab.
@@ -98,11 +99,13 @@ function applyLocalDataChanges(changes) {
   if (editsForShownChanged && lyricsToolsPaneMode !== 'edit' && typeof activeOriginalLyricsCandidate === 'function') {
     const candidate = activeOriginalLyricsCandidate();
     const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
-    if (candidate && info && STATE.lastTrackKey)
+    if (candidate && info && STATE.lastTrackKey) {
       applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
+    }
   }
-  if (typeof LYRICS_CACHE_STORAGE_KEY !== 'undefined' && changes[LYRICS_CACHE_STORAGE_KEY])
+  if (typeof LYRICS_CACHE_STORAGE_KEY !== 'undefined' && changes[LYRICS_CACHE_STORAGE_KEY]) {
     mergeLyricsCacheChange(changes[LYRICS_CACHE_STORAGE_KEY]);
+  }
   if (changes[TRACK_TIMING_OFFSETS_STORAGE_KEY]) {
     updateTrackTimingControl();
     if (STATE.enabled) refreshCurrentLine();
@@ -143,8 +146,9 @@ function applySettingChanges(changes) {
   if (changes.wordGlow) applySettings();
   if (changes.lyricsWeight || changes.lyricsSpacing) applyLyricsTypeSettings();
   // Turned on in the outro: the card comes now; turned off: it goes.
-  if (changes.outroNextSong && typeof showOutroNext === 'function')
+  if (changes.outroNextSong && typeof showOutroNext === 'function') {
     void showOutroNext(STATE.outroNextSong && STATE.lyricsOutro);
+  }
   if (changes.focusFade) {
     applySettings();
     refreshCurrentLine();

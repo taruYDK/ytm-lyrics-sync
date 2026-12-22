@@ -14,16 +14,17 @@ let glassMorphSpringEasing = null;
 function glassMorphEasing() {
   if (glassMorphSpringEasing) return glassMorphSpringEasing;
   const points = [];
-  const stiffness = 170,
-    damping = 17,
-    steps = 40;
-  let x = 0,
-    v = 0;
+  const stiffness = 170;
+  const damping = 17;
+  const steps = 40;
+  let x = 0;
+  let v = 0;
   const dt = 1 / 60;
   const frames = Math.round(GLASS_MORPH_OPEN_MS / 1000 / dt);
   for (let i = 0; i <= frames; i++) {
-    if (i % Math.max(1, Math.round(frames / steps)) === 0 || i === frames)
+    if (i % Math.max(1, Math.round(frames / steps)) === 0 || i === frames) {
       points.push(i === frames ? 1 : Number(x.toFixed(4)));
+    }
     v += ((1 - x) * stiffness - v * damping) * dt;
     x += v * dt;
   }
@@ -38,10 +39,10 @@ function glassMorphAllowed(el) {
 // The button's rectangle expressed on the surface: where on the surface the capsule starts
 // (the side nearest the button), and how far the surface must shift to sit on the button.
 function glassMorphStart(surface, anchor) {
-  const w = surface.width,
-    h = surface.height;
-  const aw = Math.min(anchor.width, w),
-    ah = Math.min(anchor.height, h);
+  const w = surface.width;
+  const h = surface.height;
+  const aw = Math.min(anchor.width, w);
+  const ah = Math.min(anchor.height, h);
   const cx = Math.max(0, Math.min(w - aw, anchor.left - surface.left));
   let cy;
   if (anchor.top + anchor.height / 2 <= surface.top) cy = 0;
@@ -81,8 +82,8 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
   }
   // Stop the previous morph before measuring: its transform would shift the rectangle.
   stopGlassMorph(el);
-  const surface = el.getBoundingClientRect(),
-    anchor = anchorEl.getBoundingClientRect();
+  const surface = el.getBoundingClientRect();
+  const anchor = anchorEl.getBoundingClientRect();
   if (!surface.width || !surface.height || !anchor.width || !anchor.height) {
     done();
     return null;
@@ -116,8 +117,8 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
   // Contents come in out of a blur once the glass has room (like Liquid Glass's menus), and blur
   // away first when it shrinks back. The blur lasts only these few hundred milliseconds.
   const fades = [];
-  const clear = 'blur(0px)',
-    soft = `blur(${GLASS_MORPH_CONTENT_BLUR}px)`;
+  const clear = 'blur(0px)';
+  const soft = `blur(${GLASS_MORPH_CONTENT_BLUR}px)`;
   for (const child of el.children) {
     // A child with its own filter keeps it (the animated one would replace it): it only fades.
     const blur =

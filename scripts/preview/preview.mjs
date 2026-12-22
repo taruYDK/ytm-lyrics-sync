@@ -55,8 +55,9 @@ const YELLOW_COVER = `<svg xmlns="http://www.w3.org/2000/svg" width="544" height
 <circle cx="120" cy="380" r="50" fill="#5a6ea8"/><circle cx="430" cy="420" r="40" fill="#222"/><text x="300" y="90" font-size="44" font-weight="900" fill="#7a2a14">NOTTEKE!</text></svg>`;
 if (process.env.PREVIEW_COVER === 'yellow') COVER = YELLOW_COVER;
 // PREVIEW_COVER=red: an almost all-red cover, to judge how the moving background tones down a glaring one.
-if (process.env.PREVIEW_COVER === 'red')
+if (process.env.PREVIEW_COVER === 'red') {
   COVER = `<svg xmlns="http://www.w3.org/2000/svg" width="544" height="544"><rect width="544" height="544" fill="#e8101c"/><circle cx="380" cy="160" r="90" fill="#ff3b30"/><rect x="60" y="360" width="200" height="120" fill="#b0000d"/><text x="40" y="300" font-size="64" font-weight="900" fill="#fff">RED</text></svg>`;
+}
 const LIGHT_COVER = COVER.replace('#ff5e7e', '#fff3c4').replace('#7b3fe4', '#ffd9e6').replace('#1fb6c9', '#cdeffd');
 
 // PREVIEW_GUIDE=full: the wide side menu (≡) instead of the narrow one.
@@ -172,8 +173,8 @@ const context = await chromium.launchPersistentContext(userData, {
 let light = false;
 // 200 seconds of silence, so the page has a real <video> clock (8 kHz, 8-bit mono WAV).
 const WAV = (() => {
-  const n = 8000 * 200,
-    b = Buffer.alloc(44 + n, 128);
+  const n = 8000 * 200;
+  const b = Buffer.alloc(44 + n, 128);
   b.write('RIFF', 0);
   b.writeUInt32LE(36 + n, 4);
   b.write('WAVEfmt ', 8);
@@ -267,8 +268,9 @@ async function menu(tab, open) {
   await tab
     .waitForFunction(() => !document.querySelector('#ytmls-more')?.dataset.closing, null, {timeout: 3000})
     .catch(() => {});
-  if ((await tab.evaluate(() => Boolean(document.querySelector('#ytmls-more')?.open))) !== open)
+  if ((await tab.evaluate(() => Boolean(document.querySelector('#ytmls-more')?.open))) !== open) {
     await tab.click('#ytmls-more summary').catch(() => {});
+  }
   await tab
     .waitForFunction(
       want =>
@@ -282,10 +284,11 @@ async function menu(tab, open) {
 }
 
 const tab = await open();
-if (process.env.PREVIEW_SCRIPT)
+if (process.env.PREVIEW_SCRIPT) {
   await (
     await import(path.resolve(process.env.PREVIEW_SCRIPT))
   ).run(tab, (...a) => console.log(...a.map(x => (typeof x === 'string' ? x : JSON.stringify(x)))));
+}
 if (process.env.PREVIEW_EVAL) console.log(JSON.stringify(await tab.evaluate(process.env.PREVIEW_EVAL), null, 1));
 if (want('panel')) await shot(tab, 'panel');
 if (want('menu')) {
@@ -297,8 +300,8 @@ if (want('drag')) {
   // Hold Medium, slide to Large, release: the bead follows and the size changes.
   await menu(tab, true);
   const box = async label => await tab.locator('.ytmls-size-presets button', {hasText: label}).boundingBox();
-  const mid = await box('中'),
-    big = await box('大');
+  const mid = await box('中');
+  const big = await box('大');
   const y = mid.y + mid.height / 2;
   await tab.mouse.move(mid.x + mid.width / 2, y);
   await tab.mouse.down();
@@ -327,8 +330,8 @@ if (want('wall')) {
   // Quick slide (no hold) from Medium past the right end: rubber band and squash, then the bounce back.
   await menu(tab, true);
   const mid = await tab.locator('.ytmls-size-presets button', {hasText: '中'}).boundingBox();
-  const y = mid.y + mid.height / 2,
-    x0 = mid.x + mid.width / 2;
+  const y = mid.y + mid.height / 2;
+  const x0 = mid.x + mid.width / 2;
   const clip = {x: mid.x - 140, y: mid.y - 30, width: 380, height: 90};
   await tab.mouse.move(x0, y);
   await tab.mouse.down();
@@ -379,11 +382,12 @@ if (want('morph')) {
       window.__t0 = performance.now();
       const loop = () => {
         if (!window.__ytmlsSlow) return;
-        for (const a of document.getAnimations())
+        for (const a of document.getAnimations()) {
           if (!seen.has(a)) {
             seen.add(a);
             a.playbackRate = 0.25;
           }
+        }
         requestAnimationFrame(loop);
       };
       loop();
@@ -392,7 +396,7 @@ if (want('morph')) {
     for (const t of [30, 90, 160, 260, 600]) {
       await tab.waitForFunction(ms => performance.now() - window.__t0 >= ms * 4, t, {polling: 16});
       await shot(tab, `${name}-${t}`, clip);
-      if (process.env.PREVIEW_DEBUG)
+      if (process.env.PREVIEW_DEBUG) {
         console.log(
           name,
           t,
@@ -407,6 +411,7 @@ if (want('morph')) {
             })
           )
         );
+      }
     }
     await tab.evaluate(() => {
       window.__ytmlsSlow = false;
@@ -519,11 +524,12 @@ for (const scheme of ['light', 'dark']) {
         window.__t0 = performance.now();
         const loop = () => {
           if (!window.__slow) return;
-          for (const a of document.getAnimations())
+          for (const a of document.getAnimations()) {
             if (!seen.has(a)) {
               seen.add(a);
               a.playbackRate = 0.25;
             }
+          }
           requestAnimationFrame(loop);
         };
         loop();

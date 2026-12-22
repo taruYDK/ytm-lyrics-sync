@@ -5,10 +5,10 @@ import vm from 'node:vm';
 import {settingsContext, SETTINGS, featureSource} from './sources.mjs';
 const source = name => fs.readFileSync(new URL('../src/content/' + name, import.meta.url), 'utf8');
 function tracking() {
-  let now = 100,
-    resize;
-  const frames = [],
-    scrolls = [];
+  let now = 100;
+  let resize;
+  const frames = [];
+  const scrolls = [];
   const line = {isConnected: true, getBoundingClientRect: () => ({top: 400, height: 40})};
   const list = {
     isConnected: true,
@@ -122,8 +122,8 @@ test('resize: events coalesce and respect manual reading', () => {
   assert.equal(h.scrolls.at(-1).top, 268);
 });
 test('quick timing: dispatch captures track identity, rejects mismatch and reports errors', async () => {
-  const sent = [],
-    errors = [];
+  const sent = [];
+  const errors = [];
   const c = vm.createContext({
     STATE: {enabled: true, trackTimingOffsetsLoaded: true, hasSync: true, displayedVideoId: 'a'},
     getAuthoritativeVideoId: () => 'a',
@@ -148,18 +148,19 @@ test('quick timing: dispatch captures track identity, rejects mismatch and repor
   assert.equal(errors[0].message, 'quota');
 });
 test('tracking settings: bounds and invalid backup values use defaults', () => {
-  for (const invalid of [undefined, null, '42', NaN, Infinity, {}])
+  for (const invalid of [undefined, null, '42', NaN, Infinity, {}]) {
     assert.equal(SETTINGS.read('trackingPosition', invalid), 30);
+  }
   assert.equal(SETTINGS.read('trackingPosition', 0), 25);
   assert.equal(SETTINGS.read('trackingPosition', 90), 65);
   assert.equal(SETTINGS.read('manualScrollReturnMs', 5000), 5000);
 });
 
 test('settings: saved values load and sync updates apply without local-key interference', () => {
-  let loaded,
-    changed,
-    aligned = 0,
-    highlighted = 0;
+  let loaded;
+  let changed;
+  let aligned = 0;
+  let highlighted = 0;
   const c = settingsContext({
     STATE: {hasSync: true, enabled: true},
     PAGE_SETTINGS: ['enabled', 'trackingPosition', 'manualScrollReturnMs'],
@@ -404,9 +405,9 @@ test('opening the candidate list collects other providers without switching the 
     },
     lyricCandidates: [{id: 'cached', result: {_providerKey: 'lrclib', lines: lines('A'), syncLevel: 'line'}}]
   };
-  let applied = 0,
-    calls = 0,
-    refreshes = 0;
+  let applied = 0;
+  let calls = 0;
+  let refreshes = 0;
   const c = vm.createContext({
     STATE,
     getTrackDuration: async () => 200,
@@ -681,9 +682,9 @@ test('timing pane: each correction shows the lyric at its start', () => {
 
 test('review fixes: one fade-in ramp, fades finish when the tab hides, a wave carries on mid-flight, the edited correction stays open', () => {
   const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-  const bridge = read('extension/player-bridge.js'),
-    tracking = read('src/content/tracking.js'),
-    timing = featureSource('timing');
+  const bridge = read('extension/player-bridge.js');
+  const tracking = read('src/content/tracking.js');
+  const timing = featureSource('timing');
   assert.match(
     bridge,
     /if \(fade\?\.kind !== 'in' \|\| fade\.media !== media \|\| fade\.rising\) return;\s*fade\.rising = true;/

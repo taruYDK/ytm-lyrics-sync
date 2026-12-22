@@ -195,8 +195,8 @@ test('readings: ruby preserves timed spans and source data; OFF restores plain l
       return n;
     }
   };
-  const list = new Node('list'),
-    row = new Node('row');
+  const list = new Node('list');
+  const row = new Node('row');
   list.appendChild(row);
   const words = [
     {text: 'lo', time: 1, end: 1.4},
@@ -208,8 +208,8 @@ test('readings: ruby preserves timed spans and source data; OFF restores plain l
     span.textContent = word.text;
     row.appendChild(span);
   });
-  const originalSpans = [...row.children],
-    lines = [{text: 'love', time: 1, end: 2, words}];
+  const originalSpans = [...row.children];
+  const lines = [{text: 'love', time: 1, end: 2, words}];
   const before = JSON.stringify(lines);
   const context = vm.createContext({
     STATE: {lines, readingEnglish: true, readingJapanese: false},
@@ -381,8 +381,8 @@ test('manual line layout: English words, unmatched spelling and timed fragments 
 });
 
 test('manual layout: unknown English, adjacent kanji, separate language toggles and shifted rows', () => {
-  const text = '君のYOLO夢',
-    entry = {text, lineIndex: 0, occurrence: 0, start: 0, end: text.length, reading: 'きみのYOLOゆめ'};
+  const text = '君のYOLO夢';
+  const entry = {text, lineIndex: 0, occurrence: 0, start: 0, end: text.length, reading: 'きみのYOLOゆめ'};
   const merged = mergeManualReadings(text, [], [entry], true, true, 7, 0);
   const result = layoutManualLineReadings(text, merged);
   assert.deepEqual(
@@ -393,8 +393,8 @@ test('manual layout: unknown English, adjacent kanji, separate language toggles 
       ['夢', 'ゆめ']
     ]
   );
-  const mixed = 'I love 君',
-    e = {text: mixed, lineIndex: 0, start: 0, end: mixed.length, reading: 'アイ ラブ きみ'};
+  const mixed = 'I love 君';
+  const e = {text: mixed, lineIndex: 0, start: 0, end: mixed.length, reading: 'アイ ラブ きみ'};
   const english = layoutManualLineReadings(mixed, mergeManualReadings(mixed, [], [e], false, true, 0), false, true);
   assert.deepEqual(
     english.map(r => r.reading),

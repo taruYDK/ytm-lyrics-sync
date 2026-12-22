@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert, {hasCode} from './assert.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {featureSource, matchCode, noMatchCode} from './sources.mjs';
+import {featureSource} from './sources.mjs';
 const source = fs.readFileSync(new URL('../src/content/glass-morph.js', import.meta.url), 'utf8');
 const rect = (left, top, width, height) => ({left, top, width, height, right: left + width, bottom: top + height});
 
@@ -186,8 +186,8 @@ test('fullscreen lyrics fade in and out with opacity and transform only (no clip
     practice.indexOf('function paintPracticeBackground')
   );
   for (const part of [open, close]) {
-    noMatchCode(part, /glassMorph\(|filter:'blur|requestFullscreen/);
-    matchCode(part, /box\.animate\(\[\{opacity:[01],transform:/);
+    assert.doesNotMatch(part, /glassMorph\(|filter:'blur|requestFullscreen/);
+    assert.match(part, /box\.animate\(\[\{opacity:[01],transform:/);
   }
 });
 
@@ -211,8 +211,8 @@ test('an interrupted morph runs its onCancel cleanup, measures without its offse
     }
   };
   h.el.children[0].getAnimations = () => [foreign];
-  let cancelled = 0,
-    hidden = false;
+  let cancelled = 0;
+  let hidden = false;
   h.c.glassMorph(h.el, anchor, {
     closing: true,
     onDone: () => {
@@ -245,8 +245,9 @@ test('the timing popover counts as closed while it shrinks', () => {
   for (const where of [
     'function positionTrackTimingPopover() {\n    if (!trackTimingPopoverOpen()) return;',
     "document.addEventListener('click', event => {\n      if (!trackTimingPopoverOpen()) return;"
-  ])
+  ]) {
     assert.ok(hasCode(timing, where), where);
+  }
   assert.match(
     timing,
     /function closeTrackTimingPopover\(\) \{\s*if \(trackTimingPopoverEl\?\.dataset\.morphing === 'closing'\) return;/,
@@ -268,8 +269,8 @@ test('every tool pane closes from a round × at its top right; the bottom 閉じ
 
 test('設定 in the lyrics menu opens the settings page in the middle of YouTube Music', () => {
   const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-  const overlay = read('src/content/settings-overlay.js'),
-    panel = featureSource('lyrics-panel');
+  const overlay = read('src/content/settings-overlay.js');
+  const panel = featureSource('lyrics-panel');
   const manifest = JSON.parse(read('extension/manifest.json'));
   assert.match(
     panel,

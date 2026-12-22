@@ -13,8 +13,9 @@ function largeCoverUrl(url, px = SHARP_COVER_PX) {
   if (
     !/^https:\/\/(?:lh\d+|yt\d+)\.googleusercontent\.com\//.test(text) &&
     !/^https:\/\/yt\d+\.ggpht\.com\//.test(text)
-  )
+  ) {
     return '';
+  }
   const sized = text.match(/=w(\d+)-h(\d+)((?:-[^/?#=]*)?)$/);
   if (sized) return Number(sized[1]) >= px ? '' : text.replace(/=w\d+-h\d+((?:-[^/?#=]*)?)$/, `=w${px}-h${px}$1`);
   const square = text.match(/=s(\d+)((?:-[^/?#=]*)?)$/);
@@ -25,8 +26,8 @@ function coverPixelWidth(url) {
   const match = String(url || '').match(/=(?:w|s)(\d+)/);
   return match ? Number(match[1]) : 0;
 }
-let sharpCoverImg = null,
-  sharpCoverObserver = null;
+let sharpCoverImg = null;
+let sharpCoverObserver = null;
 function unsharpenCover(img) {
   if (!img) return;
   if (img.dataset.ytmlsSharp) img.removeAttribute('srcset');
@@ -42,8 +43,8 @@ function sharpenCover(img) {
   img.dataset.ytmlsSharpFor = src;
   // YouTube Music's own srcset, if it ever has one, is left alone.
   if (img.hasAttribute('srcset')) return;
-  const large = largeCoverUrl(src),
-    base = coverPixelWidth(src);
+  const large = largeCoverUrl(src);
+  const base = coverPixelWidth(src);
   if (!large || !base) return;
   const probe = new Image();
   probe.onload = () => {
@@ -52,8 +53,9 @@ function sharpenCover(img) {
       img.dataset.ytmlsSharpFor !== src ||
       !STATE.enabled ||
       img.hasAttribute('srcset')
-    )
+    ) {
       return;
+    }
     // Six decimals: with four, 1200 / 2.2059 made its size 543.99 (read as 543), one short of 544.
     img.setAttribute('srcset', `${large} ${(SHARP_COVER_PX / base).toFixed(6)}x`);
     img.dataset.ytmlsSharp = 'true';

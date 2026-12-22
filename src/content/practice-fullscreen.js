@@ -79,8 +79,8 @@ function fadePracticeBackdrop(box, canvas) {
     );
 }
 function paintPracticeBackground(box, fade = false) {
-  const canvas = box.querySelector('canvas'),
-    ctx = canvas.getContext('2d');
+  const canvas = box.querySelector('canvas');
+  const ctx = canvas.getContext('2d');
   const glass = document.getElementById('music-glass-backdrop');
   if (glass?.tagName === 'CANVAS') {
     if (fade) fadePracticeBackdrop(box, canvas);
@@ -327,9 +327,9 @@ function addFullscreenReturn(box, list, close) {
   // Top right, just left of 閉じる (centred on the same line), clear of the lyrics. It stays shown while
   // the lyrics are scrolled away; 閉じる itself shows only with the pointer near it.
   const placeReturn = () => {
-    const b = box.getBoundingClientRect(),
-      dots = box.moreMenu?.querySelector(':scope > summary')?.getBoundingClientRect(),
-      c = dots?.width ? dots : close.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    const dots = box.moreMenu?.querySelector(':scope > summary')?.getBoundingClientRect();
+    const c = dots?.width ? dots : close.getBoundingClientRect();
     if (!c.width) return;
     back.style.right = Math.round(b.right - c.left + 10) + 'px';
     back.style.left = 'auto';
@@ -345,8 +345,9 @@ function addFullscreenReturn(box, list, close) {
       box.dataset.browsing = 'true';
       placeReturn();
     }
-    if (typeof restartReturnCountdown === 'function')
+    if (typeof restartReturnCountdown === 'function') {
       restartReturnCountdown(back.querySelector('.ytmls-return-ring'), STATE.manualScrollReturnMs || 3500);
+    }
   };
   list.addEventListener('wheel', pause, {passive: true});
   list.addEventListener('touchmove', pause, {passive: true});
@@ -368,8 +369,8 @@ function bindFullscreenKeys(box) {
       closePracticeFullscreen();
     } else if (e.key === 'Tab') {
       const buttons = [...box.querySelectorAll('button:not(:disabled)')];
-      const first = buttons[0],
-        last = buttons.at(-1);
+      const first = buttons[0];
+      const last = buttons.at(-1);
       if (e.shiftKey && document.activeElement === first) {
         e.preventDefault();
         last?.focus();
@@ -388,7 +389,7 @@ function practiceCoverSource() {
     '.ytmls-am-lcd img.ytmls-am-art',
     'ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image'
   ];
-  for (const selector of picks)
+  for (const selector of picks) {
     for (const img of document.querySelectorAll(selector)) {
       if (
         img.closest('#ytmls-fullscreen') ||
@@ -396,8 +397,9 @@ function practiceCoverSource() {
         !img.complete ||
         !img.naturalWidth ||
         !(img.currentSrc || img.src)
-      )
+      ) {
         continue;
+      }
       const r = img.getBoundingClientRect();
       if (
         r.width < 16 ||
@@ -406,12 +408,14 @@ function practiceCoverSource() {
         r.bottom <= 0 ||
         r.left >= innerWidth ||
         r.top >= innerHeight
-      )
+      ) {
         continue;
+      }
       const style = getComputedStyle(img);
       if (style.visibility === 'hidden' || Number(style.opacity) === 0) continue;
       return {img, rect: r};
     }
+  }
   return null;
 }
 // Opening: a copy of the artwork flies from where it is on the page to the fullscreen view's large
@@ -427,8 +431,8 @@ function flyPracticeCover(box, opening) {
   if (!source) return;
   const to = cover.getBoundingClientRect();
   if (to.width < 32 || to.height < 32) return;
-  const from = source.rect,
-    coverRadius = parseFloat(getComputedStyle(cover).borderTopLeftRadius) || 14;
+  const from = source.rect;
+  const coverRadius = parseFloat(getComputedStyle(cover).borderTopLeftRadius) || 14;
   const ghost = document.createElement('img');
   ghost.className = 'ytmls-full-cover-flight';
   ghost.alt = '';
@@ -440,8 +444,8 @@ function flyPracticeCover(box, opening) {
     width: to.width + 'px',
     height: to.height + 'px'
   });
-  const sx = from.width / to.width,
-    sy = from.height / to.height;
+  const sx = from.width / to.width;
+  const sy = from.height / to.height;
   // Only transform and opacity move: the graphics card runs those by itself. The corners and the
   // shadow changed along the way before, which made the page draw the cover again for every frame
   // just while it was busiest (the view being made): the flight stuttered. The shadow is an element
@@ -462,8 +466,8 @@ function flyPracticeCover(box, opening) {
   document.body.append(shadow, ghost);
   cover.style.visibility = 'hidden';
   // Closing: the page's own artwork waits under the copy until it lands (else it shows twice).
-  const landing = opening ? null : source.img,
-    landingWas = landing?.style.getPropertyValue('visibility') || '';
+  const landing = opening ? null : source.img;
+  const landingWas = landing?.style.getPropertyValue('visibility') || '';
   if (landing) landing.style.visibility = 'hidden';
   // Its shadow too (a layer of its own behind the cover, apple-shell.css): it showed at the landing
   // place before the copy got there. It fades in once the copy has landed.

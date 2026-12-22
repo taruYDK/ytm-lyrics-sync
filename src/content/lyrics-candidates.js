@@ -59,8 +59,9 @@ function updateLyricsToolsUi() {
   if (candidateButtonEl) {
     const count = STATE.lyricCandidates.length;
     // The count is a small badge; rebuilt only when it changes.
-    if (typeof candidateButtonEl.replaceChildren !== 'function') candidateButtonEl.textContent = `歌詞候補 ${count}`;
-    else if (candidateButtonEl.dataset.count !== String(count)) {
+    if (typeof candidateButtonEl.replaceChildren !== 'function') {
+      candidateButtonEl.textContent = `歌詞候補 ${count}`;
+    } else if (candidateButtonEl.dataset.count !== String(count)) {
       candidateButtonEl.dataset.count = String(count);
       const badge = document.createElement('span');
       badge.className = 'ytmls-count';
@@ -343,8 +344,9 @@ function renderCandidatePane() {
 function refreshCandidatePane() {
   updateLyricsToolsUi();
   candidateRefreshPending = false;
-  if (!lyricsToolsPaneEl || lyricsToolsPaneEl.hidden || lyricsToolsPaneMode !== 'candidates' || candidateSaveBusy)
+  if (!lyricsToolsPaneEl || lyricsToolsPaneEl.hidden || lyricsToolsPaneMode !== 'candidates' || candidateSaveBusy) {
     return;
+  }
   if (lyricsToolsPaneEl.dataset.morphing === 'closing') return;
   if (candidatePointerDown) {
     candidateRefreshPending = true;

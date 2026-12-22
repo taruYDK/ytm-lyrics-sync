@@ -15,8 +15,8 @@ function queueItem(title, byline, duration, selected = false) {
 }
 
 function context(extra = {}) {
-  const statuses = [],
-    cache = new Map();
+  const statuses = [];
+  const cache = new Map();
   const c = vm.createContext({
     STATE: {
       enabled: true,
@@ -154,8 +154,8 @@ test('setting: 次の曲の歌詞を先に読み込む is in the settings screen
 });
 
 test('look-ahead starts while a slow provider still searches, once the song on screen shows lyrics', async () => {
-  let now = 0,
-    asked = 0;
+  let now = 0;
+  let asked = 0;
   const c = context({
     performance: {now: () => now},
     providerTasksFor: () => [],
@@ -233,8 +233,9 @@ test('song start: lyrics at hand skip the waits; look-ahead lyrics only with the
   for (const gate of [
     /if \(!lyricsReady && titleMayLagBehind\(baseInfo\)\) return;/,
     /if \(!lyricsReady && !songHasSettled\(key\)\) return;/
-  ])
+  ]) {
     assert.match(search, gate);
+  }
   assert.match(
     search,
     /function titleMayLagBehind[\s\S]*?STATE\.endedTransitionPending &&[\s\S]*?info\.videoId === STATE\.observedVideoId && sinceNewId < 300/

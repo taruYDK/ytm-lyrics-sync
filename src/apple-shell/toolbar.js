@@ -206,10 +206,11 @@ function build() {
   ui.lyric.setAttribute('aria-hidden', 'true');
   info.append(ui.title, ui.subtitle, ui.lyric);
   info.addEventListener('click', togglePlayerPage);
-  for (const el of [info, ui.art])
+  for (const el of [info, ui.art]) {
     el.addEventListener('pointerenter', () => {
       if (playerPageOpen()) readyBehind();
     });
+  }
   ui.art.addEventListener('click', togglePlayerPage);
   ui.progress = document.createElement('div');
   ui.progress.className = 'ytmls-am-progress';
@@ -261,8 +262,9 @@ function build() {
       document.querySelector(
         'tp-yt-iron-dropdown:not([aria-hidden="true"]):not([style*="display: none"]) ytmusic-menu-popup-renderer, #ytmls-more[open], #ytmls-tools-pane:not([hidden]), #ytmls-track-offset-popover:not([hidden]), #ytmls-fullscreen, tp-yt-paper-dialog[opened]'
       )
-    )
+    ) {
       return;
+    }
     closePlayerPage();
   });
   addShortcutHints();

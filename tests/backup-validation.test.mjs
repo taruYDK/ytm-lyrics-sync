@@ -13,13 +13,14 @@ test('backup page: invalid sync settings are rejected before either storage area
     const elements = new Map();
     const document = {
       getElementById(id) {
-        if (!elements.has(id))
+        if (!elements.has(id)) {
           elements.set(id, {
             handlers: {},
             addEventListener(name, fn) {
               this.handlers[name] = fn;
             }
           });
+        }
         return elements.get(id);
       },
       querySelectorAll: () => []
@@ -44,18 +45,19 @@ test('backup page: invalid sync settings are rejected before either storage area
 });
 
 test('partial backup import reports rejected songs and requests a preserving merge', async () => {
-  const elements = new Map(),
-    operations = [],
-    prompts = [];
+  const elements = new Map();
+  const operations = [];
+  const prompts = [];
   const document = {
     getElementById(id) {
-      if (!elements.has(id))
+      if (!elements.has(id)) {
         elements.set(id, {
           handlers: {},
           addEventListener(name, fn) {
             this.handlers[name] = fn;
           }
         });
+      }
       return elements.get(id);
     },
     querySelectorAll: () => []

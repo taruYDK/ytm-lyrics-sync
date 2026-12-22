@@ -18,9 +18,9 @@
   const OWN_KEY = 'ytmlsVolumeMemoryV1';
   const YTM_KEY = 'yt-player-volume';
   const DAY = 24 * 3600 * 1000;
-  const SAVE_DELAY = 500,
-    CHECK_DELAY = 600,
-    WATCH_MS = 5000;
+  const SAVE_DELAY = 500;
+  const CHECK_DELAY = 600;
+  const WATCH_MS = 5000;
 
   const valid = v => v && Number.isFinite(v.volume) && v.volume >= 0 && v.volume <= 100 && typeof v.muted === 'boolean';
   function readOwn() {
@@ -59,8 +59,8 @@
       [sessionStorage, false]
     ]) {
       try {
-        let entry = null,
-          data = {};
+        let entry = null;
+        let data = {};
         try {
           entry = JSON.parse(area.getItem(YTM_KEY) || 'null');
         } catch (_) {}
@@ -94,14 +94,14 @@
   }
 
   const bridge = globalThis.ytmlsBridge;
-  let saved = remembered,
-    seen = null,
-    saveTimer = 0;
+  let saved = remembered;
+  let seen = null;
+  let saveTimer = 0;
   // 'check': waiting for the first song to play, then the safety net. 'live': remembering changes.
-  let phase = remembered ? 'check' : 'live',
-    watchUntil = 0,
-    fixedOnce = false,
-    lastFixAt = -Infinity;
+  let phase = remembered ? 'check' : 'live';
+  let watchUntil = 0;
+  let fixedOnce = false;
+  let lastFixAt = -Infinity;
   const same = (a, b) => a && b && a.volume === b.volume && a.muted === b.muted;
 
   function endCheck(reason) {
@@ -187,8 +187,9 @@
   // The person's own volume controls end the safety net at once: this extension's slider and mute
   // button (they also go through set-volume / toggle-mute below), and YouTube Music's volume control.
   bridge?.onSend(message => {
-    if ((message?.type === 'set-volume' || message?.type === 'toggle-mute') && !message.fromVolumeMemory)
+    if ((message?.type === 'set-volume' || message?.type === 'toggle-mute') && !message.fromVolumeMemory) {
       endCheck('person (extension control)');
+    }
   });
   const volumeControl =
     '.ytmls-am-volume, ytmusic-player-bar :is(#volume-slider, #expand-volume-slider, .volume, #expand-volume), tp-yt-paper-slider#volume-slider';
@@ -197,8 +198,9 @@
       type,
       event => {
         if (phase !== 'check') return;
-        if (event.composedPath?.().some(el => el instanceof Element && el.matches(volumeControl)))
+        if (event.composedPath?.().some(el => el instanceof Element && el.matches(volumeControl))) {
           endCheck('person (volume control)');
+        }
       },
       {capture: true, passive: true}
     );

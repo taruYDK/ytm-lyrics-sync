@@ -3,11 +3,11 @@ import assert from './assert.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
 test('theme attribute and OS events bypass throttle and coalesce per frame', () => {
-  let callback,
-    mediaCallback,
-    reads = 0;
-  const frames = [],
-    observed = [];
+  let callback;
+  let mediaCallback;
+  let reads = 0;
+  const frames = [];
+  const observed = [];
   const root = {dataset: {}, hasAttribute: () => false, getAttribute: () => null};
   let bg = 'rgb(0,0,0)';
   const context = vm.createContext({

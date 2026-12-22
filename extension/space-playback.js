@@ -1,10 +1,10 @@
 (() => {
   'use strict';
-  let enabled = true,
-    bridgeEnabled = true,
-    currentId = '',
-    snapshotAt = 0,
-    held = false;
+  let enabled = true;
+  let bridgeEnabled = true;
+  let currentId = '';
+  let snapshotAt = 0;
+  let held = false;
   let keyboardFocus = true;
   window.addEventListener(
     'pointerdown',
@@ -47,8 +47,8 @@
     }
   });
   // The pause / resume fade (player-bridge.js): sent once the player answers, and again on change.
-  let fadeMs = 300,
-    fadeSent = false;
+  let fadeMs = 300;
+  let fadeSent = false;
   // The same length on the page (--ytmls-pause-fade): the lyrics settle back as the sound fades out
   // (apple-shell.css, paused).
   const showFade = () => document.documentElement?.style.setProperty('--ytmls-pause-fade', `${fadeMs}ms`);
@@ -91,8 +91,9 @@
   window.addEventListener(
     'keydown',
     e => {
-      if (e.code !== 'Space' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing || editable(e))
+      if (e.code !== 'Space' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing || editable(e)) {
         return;
+      }
       if (!enabled || !bridgeEnabled || !currentId || performance.now() - snapshotAt > 1500) return;
       const author = document.querySelector('#ytmls-tools-pane:not([hidden]) .ytmls-sync-current-line');
       if (author && author.getClientRects().length && getComputedStyle(author).visibility === 'visible') return;
@@ -111,8 +112,9 @@
               'button, a[href], summary, [role="button"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="slider"], [role="switch"], [role="checkbox"], [role="tab"]'
             )
         )
-      )
+      ) {
         return;
+      }
       e.preventDefault();
       e.stopImmediatePropagation();
       held = true;

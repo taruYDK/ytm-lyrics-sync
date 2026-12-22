@@ -11,7 +11,7 @@ const BACKUP_REMINDER_KEYS = [
 ];
 function countUnbackedTracks(data, since) {
   const ids = new Set();
-  for (const key of BACKUP_REMINDER_KEYS)
+  for (const key of BACKUP_REMINDER_KEYS) {
     for (const [id, entry] of Object.entries(data[key] || {})) {
       const times = [
         entry?.updatedAt,
@@ -19,6 +19,7 @@ function countUnbackedTracks(data, since) {
       ];
       if (!since || times.some(time => Number(time) > since)) ids.add(id);
     }
+  }
   return ids.size;
 }
 // The reminder shows once this many tracks are saved or changed after the last export

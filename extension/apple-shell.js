@@ -25,8 +25,8 @@ let guideSignature = '';
 let lastLayout = '';
 // The progress loop waits on a timer (progressTimer), then a frame (progressFrame): two ids of two
 // kinds, kept apart so each could be cancelled with its own call.
-let progressFrame = 0,
-  progressTimer = 0;
+let progressFrame = 0;
+let progressTimer = 0;
 let inactiveCleaned = false;
 let toolbarError = '';
 let seeking = false;
@@ -211,8 +211,9 @@ function syncShuffleRepeat() {
   if (ui.shuffle.dataset.on === 'false' && shuffleIsOn) hopIcon(ui.shuffle);
   if (ui.shuffle.dataset.on !== String(shuffleIsOn)) ui.shuffle.dataset.on = String(shuffleIsOn);
   ui.shuffle.classList.toggle('is-active', shuffleIsOn);
-  if (ui.shuffle.getAttribute('aria-pressed') !== String(shuffleIsOn))
+  if (ui.shuffle.getAttribute('aria-pressed') !== String(shuffleIsOn)) {
     ui.shuffle.setAttribute('aria-pressed', String(shuffleIsOn));
+  }
   const shuffleLabel = `シャッフル：${shuffleIsOn ? 'オン' : 'オフ'}`;
   if (ui.shuffle.getAttribute('aria-label') !== shuffleLabel) {
     ui.shuffle.setAttribute('aria-label', shuffleLabel);
@@ -280,8 +281,8 @@ function playbackPosition() {
     lastSnapshot.duration > 0
   ) {
     const ahead = lastSnapshot.state === 1 ? (Math.min(age, 250) / 1000) * lastSnapshot.rate : 0;
-    let time = lastSnapshot.time + ahead,
-      duration = lastSnapshot.duration;
+    let time = lastSnapshot.time + ahead;
+    let duration = lastSnapshot.duration;
     const since = (now - songChange.at) / 1000;
     if (songChange.at && since < SONG_START_SECONDS) {
       const shown = ytmTimes();
@@ -291,8 +292,9 @@ function playbackPosition() {
         shown &&
         shown.duration > 0 &&
         Math.abs(shown.duration - duration) > 1.5
-      )
+      ) {
         duration = shown.duration;
+      }
       // Where the previous song was last seen, or where it would be now had its clock gone on (the
       // player may give it stopped or still running).
       const oldClock =
@@ -332,7 +334,9 @@ function seekPlayback(time) {
     // The next snapshot brings the new time; until then the bar stays where it was dropped.
     lastSnapshot.time = Math.max(0, time);
     lastSnapshot.at = performance.now();
-  } else if (video) video.currentTime = Math.max(0, time);
+  } else if (video) {
+    video.currentTime = Math.max(0, time);
+  }
 }
 function currentVideo() {
   return q('#movie_player video.html5-main-video') || q('ytmusic-player video') || q('video');
@@ -345,8 +349,8 @@ const volumeState = {volume: null, muted: false, holdUntil: 0};
 const lastSnapshot = {videoId: '', at: 0, time: NaN, duration: NaN, state: NaN, rate: 1};
 // When the song last changed (not the first song seen: that one may be resumed part way), and the
 // previous song's length (see playbackPosition).
-let songChange = {at: 0, prevDuration: NaN, prevTime: NaN, prevAt: 0, prevRate: 1, prevPlaying: false},
-  lastSongId = '';
+let songChange = {at: 0, prevDuration: NaN, prevTime: NaN, prevAt: 0, prevRate: 1, prevPlaying: false};
+let lastSongId = '';
 bridge?.listen?.(message => {
   if (message?.type !== 'snapshot') return;
   const payload = message.payload || {};
@@ -382,8 +386,9 @@ function setVolume(value) {
   volumeState.volume = volume;
   if (volume > 0) volumeState.muted = false;
   volumeState.holdUntil = performance.now() + 700;
-  if (bridge) bridge.send({type: 'set-volume', payload: {volume}});
-  else {
+  if (bridge) {
+    bridge.send({type: 'set-volume', payload: {volume}});
+  } else {
     const media = currentVideo();
     if (media) media.volume = volume / 100;
   }
@@ -393,8 +398,9 @@ function toggleMute() {
   volumeState.muted = !getVolume().muted;
   if (volumeState.volume === null) volumeState.volume = getVolume().volume;
   volumeState.holdUntil = performance.now() + 700;
-  if (bridge) bridge.send({type: 'toggle-mute'});
-  else {
+  if (bridge) {
+    bridge.send({type: 'toggle-mute'});
+  } else {
     const media = currentVideo();
     if (media) media.muted = !media.muted;
   }
@@ -429,8 +435,10 @@ const transport = {
       return;
     }
     const media = currentVideo();
-    if (media) media.paused ? media.play() : media.pause();
-    else press(barButton('#play-pause-button'));
+    if (media) {
+      if (media.paused) media.play();
+      else media.pause();
+    } else press(barButton('#play-pause-button'));
   },
   prev: () => pressChanging(barButton('.previous-button'), trackState),
   next: () => pressChanging(barButton('.next-button'), trackState),
@@ -439,8 +447,8 @@ const transport = {
   shuffle: () => {
     const el = barButton('.shuffle');
     if (!el) return;
-    const before = shuffleSignature(),
-      wasOn = shuffleOn();
+    const before = shuffleSignature();
+    const wasOn = shuffleOn();
     pressChanging(el, stateOf);
     shuffleLearned.local = !wasOn;
     flashButton(ui.shuffle);
@@ -468,9 +476,9 @@ const volumeControls = new Set();
 // A small label under a control (the volume while it changes, the time under the pointer on the
 // progress bar). One for the page, fixed over everything: the toolbar's capsules clip what sticks
 // out of them, and the fullscreen lyrics cover the page.
-let tipEl = null,
-  tipTimer = 0,
-  tipOwner = null;
+let tipEl = null;
+let tipTimer = 0;
+let tipOwner = null;
 // lyric: shown after the time (the progress bar's tip). beside: the tip starts just right of
 // x instead of being centred on it, so the pointer does not cover it (left of x only when there is
 // no room on the right).
@@ -494,12 +502,12 @@ function showTip(text, x, y, hideAfter = 0, owner = null, {lyric = '', beside = 
   const half = (tipEl.offsetWidth || 48) / 2;
   let leftPx = Math.min(innerWidth - 8 - half, Math.max(8 + half, x));
   if (beside) {
-    const gap = 32,
-      width = tipEl.offsetWidth; // clear of the pointer (a hand reaches ~20-30 px right of its point)
+    const gap = 32;
+    const width = tipEl.offsetWidth; // clear of the pointer (a hand reaches ~20-30 px right of its point)
     leftPx = x + gap + width <= innerWidth - 8 ? x + gap : Math.max(8, x - gap - width);
   }
-  const left = `${Math.round(leftPx)}px`,
-    top = `${Math.round(y)}px`;
+  const left = `${Math.round(leftPx)}px`;
+  const top = `${Math.round(y)}px`;
   if (tipEl.style.left !== left) tipEl.style.left = left;
   if (tipEl.style.top !== top) tipEl.style.top = top;
   if (!tipEl.classList.contains('is-on')) tipEl.classList.add('is-on');
@@ -526,8 +534,8 @@ function createVolumeControl(className = '') {
   slider.tabIndex = 0;
   slider.innerHTML =
     '<span class="ytmls-am-volume-track"><span class="ytmls-am-volume-fill"></span></span><span class="ytmls-am-volume-knob"></span>';
-  let dragging = false,
-    hovering = false;
+  let dragging = false;
+  let hovering = false;
   // The volume as a number under the knob: while the pointer is over the slider or it is dragged,
   // and for a moment after the wheel or a key changed it.
   const tip = (hideAfter = 0) => {
@@ -613,13 +621,16 @@ function syncVolumeControls() {
     }
     // Each write only when the value changed (this runs with every toolbar refresh).
     if (control.wrap.isConnected && control.wrap.dataset.mounted !== '1') control.wrap.dataset.mounted = '1';
-    if (control.slider.style.getPropertyValue('--level') !== String(shown / 100))
+    if (control.slider.style.getPropertyValue('--level') !== String(shown / 100)) {
       control.slider.style.setProperty('--level', String(shown / 100));
-    if (control.slider.getAttribute('aria-valuenow') !== String(shown))
+    }
+    if (control.slider.getAttribute('aria-valuenow') !== String(shown)) {
       control.slider.setAttribute('aria-valuenow', String(shown));
+    }
     const valueText = muted ? '消音' : `${volume}%`;
-    if (control.slider.getAttribute('aria-valuetext') !== valueText)
+    if (control.slider.getAttribute('aria-valuetext') !== valueText) {
       control.slider.setAttribute('aria-valuetext', valueText);
+    }
     const label = muted ? '消音を解除' : '消音';
     if (control.mute.getAttribute('aria-label') !== label) {
       control.mute.setAttribute('aria-label', label);
@@ -663,9 +674,9 @@ function visibleRect(el) {
 // Where YouTube Music's bar and side menu are changes only when the window or the side menu
 // changes: measured again then (resize, the menu's attributes, a layout follow), otherwise reused
 // for a few seconds. Measuring every 700ms made the browser lay the (large) page out each time.
-let measured = null,
-  measuredAt = 0,
-  measureObserver = null;
+let measured = null;
+let measuredAt = 0;
+let measureObserver = null;
 function invalidateMeasure() {
   measured = null;
 }
@@ -812,8 +823,9 @@ function runSearch(query) {
       new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, composed: true})
     );
     setTimeout(() => {
-      if (id === searchId && !location.pathname.startsWith('/search'))
+      if (id === searchId && !location.pathname.startsWith('/search')) {
         location.assign(`/search?q=${encodeURIComponent(text)}`);
+      }
     }, 1500);
   };
   if (!bridge) {
@@ -850,6 +862,10 @@ function closeDrawer() {
 
   // Part: now-playing.js
 // ---------- now playing ----------
+// YouTube Music's own arrow opens and closes the playing screen; without it, its player bar does.
+function pressPageToggle() {
+  if (!press(barButton('.toggle-player-page-button'))) playerBar()?.click();
+}
 function formatTime(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
   const s = Math.floor(seconds);
@@ -895,8 +911,9 @@ function updateLcdLyric(time, duration) {
     typeof ui.lyric.animate !== 'function' ||
     root.classList.contains('ytmls-extra-motion-disabled') ||
     matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
+  ) {
     return;
+  }
   ui.lyric.animate(
     [
       {transform: 'translateY(70%)', opacity: 0},
@@ -1010,13 +1027,17 @@ function updatePlayState() {
 function bindVideo() {
   const media = currentVideo();
   if (media === video) return;
-  if (video)
-    for (const type of ['play', 'pause', 'timeupdate', 'durationchange', 'emptied'])
+  if (video) {
+    for (const type of ['play', 'pause', 'timeupdate', 'durationchange', 'emptied']) {
       video.removeEventListener(type, onMediaEvent);
+    }
+  }
   video = media;
-  if (video)
-    for (const type of ['play', 'pause', 'timeupdate', 'durationchange', 'emptied'])
+  if (video) {
+    for (const type of ['play', 'pause', 'timeupdate', 'durationchange', 'emptied']) {
       video.addEventListener(type, onMediaEvent);
+    }
+  }
   if (video && !video.ytmlsSeekWatch) {
     video.ytmlsSeekWatch = true;
     video.addEventListener('seeked', () => {
@@ -1069,8 +1090,8 @@ let lcdTitle = '';
 // Songs changing quickly one after another (skipping through a list): the text and artwork simply
 // change, without their slide and crossfade each time (that was work on every skip for nothing seen).
 // The new song's artwork is crossfaded only within a moment of a calm title change (songAnimUntil).
-let lastTitleChangeAt = -Infinity,
-  songAnimUntil = 0;
+let lastTitleChangeAt = -Infinity;
+let songAnimUntil = 0;
 function slideNowPlaying(title) {
   // (A moment with no title between two songs is not a song: the slide goes from the last one.)
   if (!title) return;
@@ -1078,8 +1099,8 @@ function slideNowPlaying(title) {
   lcdTitle = title;
   const info = ui.title?.parentElement;
   if (!was || was === title || !info || motionStill() || typeof info.animate !== 'function') return;
-  const now = performance.now(),
-    calm = now - lastTitleChangeAt > 700;
+  const now = performance.now();
+  const calm = now - lastTitleChangeAt > 700;
   lastTitleChangeAt = now;
   songAnimUntil = calm ? now + 1500 : 0;
   if (!calm) {
@@ -1193,16 +1214,18 @@ function updateNowPlaying() {
       ui.account.replaceChildren(img);
     }
     if (img.getAttribute('src') !== avatarSrc) img.setAttribute('src', avatarSrc);
-  } else if (!ui.account.firstElementChild) ui.account.innerHTML = ICONS.account;
+  } else if (!ui.account.firstElementChild) {
+    ui.account.innerHTML = ICONS.account;
+  }
   ui.account.hidden = !q('ytmusic-nav-bar ytmusic-settings-button');
 }
 
 // 次の曲をのぞく: resting the mouse on the toolbar's 次へ shows the next song (artwork, title, artist)
 // on a small glass card under it. Read from the queue (the song after the one playing) only when it
 // shows; nothing when the queue has no next song.
-let peekEl = null,
-  peekTimer = 0,
-  peekAnchor = null;
+let peekEl = null;
+let peekTimer = 0;
+let peekAnchor = null;
 function nextInQueue() {
   const queue = document.querySelector('ytmusic-player-queue') || document;
   // The video version of each song sits next to it, hidden (#counterpart-renderer): not a next song.
@@ -1238,8 +1261,8 @@ function showPeek(anchor) {
   text.children[1].textContent = next.title;
   text.children[2].textContent = next.artist;
   text.children[2].hidden = !next.artist;
-  const rect = anchor.getBoundingClientRect(),
-    width = peekEl.offsetWidth;
+  const rect = anchor.getBoundingClientRect();
+  const width = peekEl.offsetWidth;
   peekEl.style.left = `${Math.round(Math.min(innerWidth - width - 8, Math.max(8, rect.left + rect.width / 2 - width / 2)))}px`;
   peekEl.style.top = `${Math.round(rect.bottom + 8)}px`;
   peekAnchor = anchor;
@@ -1308,8 +1331,9 @@ function bindProgress() {
     const {duration} = playbackPosition();
     if (Number.isFinite(duration) && duration > 0) seekPlayback(ratio * duration);
     updateProgress();
-    if (event.type === 'pointercancel' || event.pointerType === 'touch' || !ui.progress.matches(':hover'))
+    if (event.type === 'pointercancel' || event.pointerType === 'touch' || !ui.progress.matches(':hover')) {
       progressTip(event, 600);
+    }
   };
   ui.progress.addEventListener('pointerup', finish);
   ui.progress.addEventListener('pointercancel', finish);
@@ -1322,8 +1346,8 @@ function playerPageOpen() {
 // The page behind, laid out and the pictures in view decoded, before the Now Playing page closes
 // over it. Begun as soon as the pointer comes onto the now-playing display (toolbar.js): begun at
 // the press, the page stood still for a moment before it moved. Kept for a few seconds.
-let behindReady = null,
-  behindReadyAt = -Infinity;
+let behindReady = null;
+let behindReadyAt = -Infinity;
 function readyBehind() {
   if (behindReady && performance.now() - behindReadyAt < 4000) return behindReady;
   let pictures = [];
@@ -1358,7 +1382,7 @@ function closePlayerPage() {
       requestAnimationFrame(() => {
         // The motion's light styles last from here (the wait above came out of their time).
         markPageMoving();
-        if (playerPageOpen()) press(barButton('.toggle-player-page-button')) || playerBar()?.click();
+        if (playerPageOpen()) pressPageToggle();
       })
     );
   });
@@ -1396,8 +1420,8 @@ function watchMenuClosing(menuSelector, tries = 8) {
   }
   if (watchedDropdowns.has(dropdown)) return;
   watchedDropdowns.add(dropdown);
-  let open = dropdown.style.display !== 'none',
-    closing = null;
+  let open = dropdown.style.display !== 'none';
+  let closing = null;
   dropdown.ytmlsMenuClosing = () => Boolean(closing);
   const finish = () => {
     const run = closing;
@@ -1412,8 +1436,9 @@ function watchMenuClosing(menuSelector, tries = 8) {
   new MutationObserver(() => {
     const hidden = dropdown.style.display === 'none';
     if (closing) {
-      if (hidden) dropdown.style.setProperty('display', 'block', 'important');
-      else if (!held()) {
+      if (hidden) {
+        dropdown.style.setProperty('display', 'block', 'important');
+      } else if (!held()) {
         finish();
         open = true;
       }
@@ -1503,15 +1528,15 @@ globalThis.ytmlsNoteSongMenu = () => noteSongMenu(null);
 // YouTube Music builds the menu a little after the press (the first time it loads it): looked for
 // a few times after a click (a query of the page's few dropdowns each time); once found, its
 // closing is watched, and each time it is seen open its rows are noted for the diagnostics.
-let songMenuDropdown = null,
-  songMenuOpener = null,
-  lastPress = null,
-  closeByToggle = false;
+let songMenuDropdown = null;
+let songMenuOpener = null;
+let lastPress = null;
+let closeByToggle = false;
 const findSongMenu = event => {
   const el = event?.target?.closest?.('button, yt-icon-button, tp-yt-paper-icon-button, [role="button"]');
   if (el) lastPress = {el, at: performance.now()};
   if (!root.classList.contains('ytmls-am')) return;
-  for (const wait of [60, 350, 900])
+  for (const wait of [60, 350, 900]) {
     setTimeout(() => {
       const dropdown = [...document.querySelectorAll('tp-yt-iron-dropdown')].find(d =>
         d.querySelector('ytmusic-menu-popup-renderer')
@@ -1525,6 +1550,7 @@ const findSongMenu = event => {
       }
       if (dropdown.style.display !== 'none' && dropdown.getClientRects().length) noteSongMenu(dropdown);
     }, wait);
+  }
 };
 document.addEventListener('click', findSongMenu, true);
 document.addEventListener('contextmenu', findSongMenu, true);
@@ -1556,10 +1582,11 @@ for (const type of ['mousedown', 'mouseup', 'touchstart', 'touchend']) addEventL
 // A press let go off the button gives no click: the mark goes with that press (else a later click,
 // even from the keyboard, would have been taken as the second press).
 const dropToggle = () => {
-  if (closeByToggle)
+  if (closeByToggle) {
     setTimeout(() => {
       closeByToggle = false;
     }, 0);
+  }
 };
 addEventListener('pointerup', dropToggle, true);
 addEventListener('pointercancel', dropToggle, true);
@@ -1596,8 +1623,9 @@ function openPlayerPage() {
     markPageMoving();
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        if (!layoutEl()?.hasAttribute('player-page-open'))
-          press(barButton('.toggle-player-page-button')) || playerBar()?.click();
+        if (!layoutEl()?.hasAttribute('player-page-open')) {
+          pressPageToggle();
+        }
       })
     );
   }
@@ -1812,10 +1840,11 @@ function build() {
   ui.lyric.setAttribute('aria-hidden', 'true');
   info.append(ui.title, ui.subtitle, ui.lyric);
   info.addEventListener('click', togglePlayerPage);
-  for (const el of [info, ui.art])
+  for (const el of [info, ui.art]) {
     el.addEventListener('pointerenter', () => {
       if (playerPageOpen()) readyBehind();
     });
+  }
   ui.art.addEventListener('click', togglePlayerPage);
   ui.progress = document.createElement('div');
   ui.progress.className = 'ytmls-am-progress';
@@ -1867,8 +1896,9 @@ function build() {
       document.querySelector(
         'tp-yt-iron-dropdown:not([aria-hidden="true"]):not([style*="display: none"]) ytmusic-menu-popup-renderer, #ytmls-more[open], #ytmls-tools-pane:not([hidden]), #ytmls-track-offset-popover:not([hidden]), #ytmls-fullscreen, tp-yt-paper-dialog[opened]'
       )
-    )
+    ) {
       return;
+    }
     closePlayerPage();
   });
   addShortcutHints();
@@ -1924,9 +1954,9 @@ const AMBIENT_CROPS = [
   [0.5, 0.5]
 ];
 function paintAmbientShape(canvas, image, [cx, cy], tone = AMBIENT_TONE) {
-  const size = 208,
-    radius = 64,
-    side = Math.min(image.naturalWidth, image.naturalHeight) * 0.7;
+  const size = 208;
+  const radius = 64;
+  const side = Math.min(image.naturalWidth, image.naturalHeight) * 0.7;
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
@@ -1975,8 +2005,8 @@ const AMBIENT_SHAPES = [
 ];
 // Twice a second: each new picture makes the browser draw the whole window again (everything over
 // the background with it), and the shapes move so slowly under their blur that a step is not seen.
-const AMBIENT_FPS = 2,
-  AMBIENT_SCALE = 0.25;
+const AMBIENT_FPS = 2;
+const AMBIENT_SCALE = 0.25;
 // How the background is toned for this cover: the shapes' colour (saturation, brightness) and the
 // dark veil over them. Most covers keep the usual tone, bright ones (yellow, light blue …)
 // included. Only a strongly red cover is toned down: a vivid red over the whole window glares
@@ -2000,8 +2030,8 @@ function markBrightBackdrop(light) {
 }
 function ambientToneFor(image) {
   try {
-    const size = 16,
-      probe = document.createElement('canvas');
+    const size = 16;
+    const probe = document.createElement('canvas');
     probe.width = size;
     probe.height = size;
     const ctx = probe.getContext('2d', {willReadFrequently: true});
@@ -2019,11 +2049,11 @@ function ambientToneFor(image) {
       size
     );
     const data = ctx.getImageData(0, 0, size, size).data;
-    let red = 0,
-      luma = 0,
-      sr = 0,
-      sg = 0,
-      sb = 0;
+    let red = 0;
+    let luma = 0;
+    let sr = 0;
+    let sg = 0;
+    let sb = 0;
     for (let i = 0; i < data.length; i += 4) {
       sr += data[i];
       sg += data[i + 1];
@@ -2031,8 +2061,8 @@ function ambientToneFor(image) {
       red += Math.max(0, data[i] - Math.max(data[i + 1], data[i + 2])) / 255;
       luma += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
     }
-    const level = red / (size * size),
-      over = Math.max(0, level - 0.35);
+    const level = red / (size * size);
+    const over = Math.max(0, level - 0.35);
     const round = n => Math.round(n * 100) / 100;
     // How bright the background ends up behind the top bar: the cover's brightness after the
     // background's own dimming (brightness filter, then the dark veil over it).
@@ -2040,8 +2070,8 @@ function ambientToneFor(image) {
     // The cover's average colour, darkened (white text stays readable over a white cover): laid
     // under the shapes, so the gaps between them and the window's edges take the cover's colour
     // instead of the dark backing.
-    const n = size * size,
-      base = tone => `rgb(${[sr, sg, sb].map(c => Math.round((c / n) * tone.brightness * 0.6)).join(' ')})`;
+    const n = size * size;
+    const base = tone => `rgb(${[sr, sg, sb].map(c => Math.round((c / n) * tone.brightness * 0.6)).join(' ')})`;
     if (!over) return {...AMBIENT_TONE, glare: round(level), light: light(AMBIENT_TONE), base: base(AMBIENT_TONE)};
     const tone = {
       saturate: round(Math.max(1.1, 1.8 - over * 1.2)),
@@ -2079,8 +2109,8 @@ addEventListener(
   'yt-navigate-finish',
   () =>
     requestAnimationFrame(() => {
-      const page = document.scrollingElement,
-        content = document.getElementById('content');
+      const page = document.scrollingElement;
+      const content = document.getElementById('content');
       const scrolled = Math.max(page?.scrollTop || 0, content?.scrollTop || 0) > 8;
       root.classList.toggle('ytmls-am-scrolled', scrolled);
     }),
@@ -2094,8 +2124,9 @@ const holdAmbientForScroll = event => {
     event?.type === 'scroll' &&
     (target?.closest?.('#ytmls-list, .ytmls-full-list, #ytmls-fullscreen, .ytmls-crossfade-old') ||
       target?.querySelector?.('#ytmls-panel'))
-  )
+  ) {
     return;
+  }
   ambientScrollUntil = performance.now() + 800;
 };
 addEventListener('wheel', holdAmbientForScroll, {capture: true, passive: true});
@@ -2105,12 +2136,12 @@ const ambientLayers = new Set();
 let ambientTimer = 0;
 // The drift's own clock: it runs at full speed while a song plays, slows to a stop over about two
 // seconds when it is paused (the screen settles with the sound), and picks up again on play.
-let ambientClock = performance.now() / 1000,
-  ambientClockAt = performance.now(),
-  ambientSpeed = 1;
+let ambientClock = performance.now() / 1000;
+let ambientClockAt = performance.now();
+let ambientSpeed = 1;
 function ambientSeconds() {
-  const now = performance.now(),
-    dt = Math.min(0.5, Math.max(0, (now - ambientClockAt) / 1000));
+  const now = performance.now();
+  const dt = Math.min(0.5, Math.max(0, (now - ambientClockAt) / 1000));
   ambientClockAt = now;
   const target = root.classList.contains('ytmls-am-paused') ? 0 : 1;
   ambientSpeed += (target - ambientSpeed) * Math.min(1, dt * 1.8);
@@ -2126,14 +2157,14 @@ function ambientStill() {
   );
 }
 function drawAmbient(layer, seconds) {
-  const canvas = layer.ambientCanvas,
-    shapes = layer.ambientShapes;
+  const canvas = layer.ambientCanvas;
+  const shapes = layer.ambientShapes;
   if (!canvas || !shapes) return;
   // Both hosts cover the window: its size, without asking the page for a layout every time.
   const rect = {width: innerWidth, height: innerHeight};
   if (!rect.width || !rect.height) return;
-  const width = Math.max(64, Math.round(rect.width * AMBIENT_SCALE)),
-    height = Math.max(36, Math.round(rect.height * AMBIENT_SCALE));
+  const width = Math.max(64, Math.round(rect.width * AMBIENT_SCALE));
+  const height = Math.max(36, Math.round(rect.height * AMBIENT_SCALE));
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;
@@ -2145,9 +2176,9 @@ function drawAmbient(layer, seconds) {
     ctx.fillStyle = layer.ambientBase;
     ctx.fillRect(0, 0, width, height);
   }
-  const vw = width / 100,
-    W = 100,
-    H = height / vw;
+  const vw = width / 100;
+  const W = 100;
+  const H = height / vw;
   AMBIENT_SHAPES.forEach((shape, index) => {
     const sprite = shapes[index];
     if (!sprite) return;
@@ -2187,14 +2218,14 @@ function ambientTickMeasured() {
   const rest =
     document.hidden || root.classList.contains('ytmls-am-page-moving') || performance.now() < ambientScrollUntil;
   const seconds = ambientSeconds();
-  const reduced = ambientStill(),
-    still = reduced || ambientResting();
+  const reduced = ambientStill();
+  const still = reduced || ambientResting();
   // Coming to rest or starting again: draw every frame until it is still.
   if (!still) for (const layer of ambientLayers) layer.ambientDrawn = false;
   if (!rest) {
     // The window's own background is not drawn while the fullscreen lyrics cover it.
-    const view = document.getElementById('ytmls-fullscreen'),
-      covered = Boolean(view && !view.inert);
+    const view = document.getElementById('ytmls-fullscreen');
+    const covered = Boolean(view && !view.inert);
     for (const layer of ambientLayers) {
       if (covered && layer.parentElement === document.body) continue;
       if (!still || !layer.ambientDrawn) {
@@ -2258,8 +2289,9 @@ globalThis.ytmlsAmbientOpen = box => {
 };
 // As they close: the window's background, not drawn while covered, catches up before it is seen.
 globalThis.ytmlsAmbientClose = () => {
-  for (const layer of ambientLayers)
+  for (const layer of ambientLayers) {
     if (layer.parentElement === document.body) drawAmbient(layer, ambientStill() ? 0 : ambientClock);
+  }
 };
 function placeAmbient(host, art) {
   const layers = [...host.querySelectorAll(':scope > .ytmls-am-ambient')];
@@ -2276,8 +2308,9 @@ function placeAmbient(host, art) {
     }
     // The window's and the fullscreen view's are the same picture: drawn for one, used by both.
     const twin = [...ambientLayers].find(other => other !== layer && other.dataset.art === art && other.ambientShapes);
-    if (twin) useAmbientPicture(layer, twin);
-    else {
+    if (twin) {
+      useAmbientPicture(layer, twin);
+    } else {
       const tone = ambientToneFor(image);
       layer.ambientShapes = AMBIENT_CROPS.map(crop => {
         const sprite = document.createElement('canvas');
@@ -2290,18 +2323,20 @@ function placeAmbient(host, art) {
       layer.dataset.tone = `glare=${tone.glare ?? '-'} light=${tone.light ?? '-'} sat=${tone.saturate} bright=${tone.brightness} veil=${tone.veil}`;
     }
     // Only the newest background decides (an older cover that finishes loading late does not).
-    if ([...host.querySelectorAll(':scope > .ytmls-am-ambient')].at(-1) === layer)
+    if ([...host.querySelectorAll(':scope > .ytmls-am-ambient')].at(-1) === layer) {
       markBrightBackdrop(layer.ambientLight);
+    }
     startAmbient(layer);
     drawAmbient(layer, ambientStill() ? 0 : ambientClock);
     // The fullscreen lyrics get a mark of their own (apple-shell.css hides their still backdrop
     // with it): a :has() on the view made the browser style every lyric again at each change in it.
     // Only once this one has faded in: marked at its start, the view went nearly black until then.
     requestAnimationFrame(() => layer.classList.add('is-ready'));
-    if (host.id === 'ytmls-fullscreen')
+    if (host.id === 'ytmls-fullscreen') {
       setTimeout(() => {
         if (layer.isConnected) host.dataset.ambientReady = 'true';
       }, 1250);
+    }
     // The old background stays underneath until this one has faded in (1.2s), then fades out:
     // it never leaves before the new picture is there, so the window does not dim in between.
     setTimeout(() => {
@@ -2348,8 +2383,8 @@ function placeAmbient(host, art) {
 const lastCoverChangeAt = new WeakMap();
 function crossfadeImage(img, oldSrc) {
   if (!img?.isConnected || !oldSrc || oldSrc === img.getAttribute('src') || ambientStill()) return;
-  const now = performance.now(),
-    quick = now - (lastCoverChangeAt.get(img) ?? -1e9) < 500;
+  const now = performance.now();
+  const quick = now - (lastCoverChangeAt.get(img) ?? -1e9) < 500;
   lastCoverChangeAt.set(img, now);
   if (quick) return;
   const host = img.parentElement;
@@ -2380,22 +2415,24 @@ function crossfadeImage(img, oldSrc) {
       setTimeout(() => ghost.remove(), 600);
     });
   };
-  if (img.complete && img.naturalWidth) fade();
-  else {
+  if (img.complete && img.naturalWidth) {
+    fade();
+  } else {
     img.addEventListener('load', fade, {once: true});
     img.addEventListener('error', fade, {once: true});
     setTimeout(fade, 1500);
   }
 }
 globalThis.ytmlsCrossfadeImage = crossfadeImage;
-let coverWatched = null,
-  coverObserver = null;
+let coverWatched = null;
+let coverObserver = null;
 function watchCover() {
   const img = document.querySelector?.('ytmusic-player #song-image img');
   if (!img || img === coverWatched || typeof MutationObserver !== 'function') return;
   coverObserver ||= new MutationObserver(records => {
-    for (const record of records)
+    for (const record of records) {
       if (record.attributeName === 'src' && record.oldValue) crossfadeImage(record.target, record.oldValue);
+    }
   });
   coverObserver.disconnect();
   coverWatched = img;
@@ -2415,8 +2452,8 @@ function updateAmbient() {
   // A new cover is drawn once it has stayed for a moment (0.4s): skipping through songs quickly,
   // each one drew a new background (load, shapes, fade) only to be replaced at once. The first
   // background, and a cover that stays, come as before.
-  const now = performance.now(),
-    shown = [...(document.body?.querySelectorAll(':scope > .ytmls-am-ambient') || [])].at(-1)?.dataset.art;
+  const now = performance.now();
+  const shown = [...(document.body?.querySelectorAll(':scope > .ytmls-am-ambient') || [])].at(-1)?.dataset.art;
   if (shown && shown !== art) {
     if (art !== ambientPendingArt) {
       ambientPendingArt = art;
@@ -2431,9 +2468,9 @@ function updateAmbient() {
   ambientPendingArt = '';
   for (const host of ambientHosts()) placeAmbient(host, art);
 }
-let ambientPendingArt = '',
-  ambientPendingSince = 0,
-  ambientPendingTimer = 0;
+let ambientPendingArt = '';
+let ambientPendingSince = 0;
+let ambientPendingTimer = 0;
 
   // Part: album-buttons.js
 // ---------- Album and playlist pages: red 再生 / シャッフル capsules, like the Mac ----------
@@ -2488,8 +2525,8 @@ function playAlbum(nativePlay, shuffle = false, fallback = () => pressHeaderPlay
   }, 400);
 }
 function pressHeaderPlay(nativePlay) {
-  const before = trackState(),
-    paused = currentVideo()?.paused;
+  const before = trackState();
+  const paused = currentVideo()?.paused;
   press(nativePlay, () => trackState() !== before || currentVideo()?.paused !== paused);
 }
 // The red "シャッフル": the header's "シャッフル再生" through the bridge (playAlbum); if that cannot
@@ -2532,8 +2569,9 @@ function tidyToasts() {
   const now = performance.now();
   // A label left by a control that went away under the pointer (the fullscreen lyrics' volume,
   // closed with Esc while the mouse was on it: no pointerleave comes).
-  if (tipEl?.classList.contains('is-on') && tipOwner && (!tipOwner.isConnected || !tipOwner.getClientRects().length))
+  if (tipEl?.classList.contains('is-on') && tipOwner && (!tipOwner.isConnected || !tipOwner.getClientRects().length)) {
     hideTip();
+  }
   // The next-song card, when its 次へ went away under the pointer (the toolbar rebuilt: no pointerleave).
   if (peekEl?.classList.contains('is-on') && (!peekAnchor?.isConnected || !peekAnchor.matches(':hover'))) hidePeek();
   for (const toast of document.querySelectorAll('tp-yt-paper-toast')) {
@@ -2575,7 +2613,9 @@ function tidyToasts() {
       const close = host?.matches('button') ? host : host?.querySelector('button') || host;
       if (close) close.click();
       else toast.classList.add('ytmls-am-toast-gone');
-    } else if (seen.pressedAt && now - seen.pressedAt > 1000) toast.classList.add('ytmls-am-toast-gone');
+    } else if (seen.pressedAt && now - seen.pressedAt > 1000) {
+      toast.classList.add('ytmls-am-toast-gone');
+    }
   }
 }
 function ensureAlbumActions() {
@@ -2645,9 +2685,9 @@ function layoutLeft(el) {
 // pointer is still moving and then leaves), and one shown by the edge hides when the pointer leaves
 // the window.
 const PEEK_STILL_MS = 100;
-let peekByHover = false,
-  peekHideTimer = 0,
-  peekShowTimer = 0;
+let peekByHover = false;
+let peekHideTimer = 0;
+let peekShowTimer = 0;
 function cancelPeekShow() {
   clearTimeout(peekShowTimer);
   peekShowTimer = 0;
@@ -2665,10 +2705,11 @@ function sidePeekPointer(event) {
     !options.autohide ||
     !root.classList.contains('ytmls-am') ||
     document.fullscreenElement
-  )
+  ) {
     return;
-  const x = event.clientX,
-    shown = root.classList.contains('ytmls-am-side-peek');
+  }
+  const x = event.clientX;
+  const shown = root.classList.contains('ytmls-am-side-peek');
   if (!shown) {
     clearTimeout(peekHideTimer);
     peekHideTimer = 0;
@@ -2676,12 +2717,15 @@ function sidePeekPointer(event) {
     if (x <= 6 && event.clientY > (ui.lcd?.getBoundingClientRect().bottom || 64)) {
       // Still moving (more than a couple of pixels since the last event): wait for it to stop.
       if (Math.abs(event.movementX || 0) > 2 || Math.abs(event.movementY || 0) > 2) cancelPeekShow();
-      if (!peekShowTimer)
+      if (!peekShowTimer) {
         peekShowTimer = setTimeout(() => {
           peekShowTimer = 0;
           toggleSidePeek(true, true);
         }, PEEK_STILL_MS);
-    } else cancelPeekShow();
+      }
+    } else {
+      cancelPeekShow();
+    }
     return;
   }
   if (!peekByHover) return;
@@ -2706,8 +2750,9 @@ document.addEventListener('mouseout', event => {
   if (event.relatedTarget) return;
   cancelPeekShow();
   const sidebar = document.querySelector('#ytmls-am .ytmls-am-sidebar');
-  if (peekByHover && root.classList.contains('ytmls-am-side-peek') && !sidebar?.contains(document.activeElement))
+  if (peekByHover && root.classList.contains('ytmls-am-side-peek') && !sidebar?.contains(document.activeElement)) {
     toggleSidePeek(false);
+  }
 });
 addEventListener('blur', cancelPeekShow);
 document.addEventListener(
@@ -2719,10 +2764,10 @@ document.addEventListener(
   },
   true
 );
-let pageFitTimer = 0,
-  pageMovingTimer = 0,
-  shownBehind = null,
-  behindOffTimer = 0;
+let pageFitTimer = 0;
+let pageMovingTimer = 0;
+let shownBehind = null;
+let behindOffTimer = 0;
 // While the Now Playing page opens or closes, the moving background's drift rests (and a new
 // background waits to be drawn), so the motion has the machine to itself.
 function markPageMoving() {
@@ -2785,8 +2830,9 @@ function fitPlayerPage() {
   const next = Math.max(0, shift + layoutLeft(page));
   if (Math.abs(next - shift) > 0.5) page.style.setProperty('--ytmls-am-page-shift', `${Math.round(next)}px`);
   const width = `${document.documentElement.clientWidth}px`;
-  if (page.style.getPropertyValue('--ytmls-am-page-width') !== width)
+  if (page.style.getPropertyValue('--ytmls-am-page-width') !== width) {
     page.style.setProperty('--ytmls-am-page-width', width);
+  }
   fitArtwork(page);
 }
 // The cover on the Now Playing page: YouTube Music fits it to the page's height, but after the
@@ -2799,8 +2845,8 @@ function fitArtwork(page) {
     page.style.removeProperty('--ytmls-am-art-max');
     return;
   }
-  let top = 0,
-    el = player;
+  let top = 0;
+  let el = player;
   for (; el && el !== page; el = el.offsetParent) top += el.offsetTop;
   if (el !== page || !page.offsetHeight) return;
   const room = Math.floor(page.offsetHeight - top);
@@ -2846,8 +2892,8 @@ function fitVideo(page) {
   if (!Number.isFinite(next)) return;
   if (Math.abs(next - current) > 2) page.style.setProperty('--ytmls-am-video-max', `${Math.round(next)}px`);
 }
-let pageObserver = null,
-  observedLayout = null;
+let pageObserver = null;
+let observedLayout = null;
 function watchPlayerPage() {
   const layout = layoutEl();
   if (!layout || layout === observedLayout || typeof MutationObserver === 'undefined') return;
@@ -2883,9 +2929,9 @@ function refresh(...args) {
 // Music opened straight on Now Playing) is warmed up. Warming up a long playlist (hundreds of
 // songs) laid out the whole page at once and stopped the screen for a moment, often just as the
 // song started.
-let prewarmedBehind = null,
-  prewarmTimer = 0,
-  prewarming = false;
+let prewarmedBehind = null;
+let prewarmTimer = 0;
+let prewarming = false;
 function behindPage() {
   return layoutEl()?.querySelector(':scope > #content, :scope > [slot="content"]') || null;
 }
@@ -2894,8 +2940,8 @@ function behindKey(behind) {
 }
 function schedulePrewarm() {
   if (prewarming || prewarmTimer || !root.classList.contains('ytmls-am-page-open')) return;
-  const behind = behindPage(),
-    key = behindKey(behind);
+  const behind = behindPage();
+  const key = behindKey(behind);
   if (!behind || !key || key === prewarmedBehind) return;
   if (key === shownBehind) {
     prewarmedBehind = key;
@@ -2923,8 +2969,8 @@ document.addEventListener('visibilitychange', () => {
 // Frames do not come in a background tab: the steps go on timers there.
 const prewarmStep = fn => (document.hidden ? setTimeout(fn, 0) : requestAnimationFrame(fn));
 function prewarmBehind() {
-  const behind = behindPage(),
-    key = behindKey(behind);
+  const behind = behindPage();
+  const key = behindKey(behind);
   // Only while it is open and still, and the person is not in the middle of something on it.
   if (
     !behind ||
@@ -2933,8 +2979,9 @@ function prewarmBehind() {
     !root.classList.contains('ytmls-am-page-open') ||
     root.classList.contains('ytmls-am-page-moving') ||
     !prewarmQuiet()
-  )
+  ) {
     return;
+  }
   prewarming = true;
   root.classList.add('ytmls-am-prewarm');
   prewarmStep(() => {
@@ -3041,8 +3088,9 @@ function refreshMeasured() {
       'ytmls-am-side-peek'
     );
     document.querySelectorAll('.ytmls-am-album-actions').forEach(box => box.remove());
-    if (fullscreenAmbient) updateAmbient();
-    else {
+    if (fullscreenAmbient) {
+      updateAmbient();
+    } else {
       document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove());
       document.getElementById?.('ytmls-fullscreen')?.removeAttribute('data-ambient-ready');
       markBrightBackdrop();
@@ -3072,7 +3120,9 @@ function refreshMeasured() {
       layout.side = lastSide;
       setTimeout(queueRefresh, 120);
     }
-  } else sideGoneSince = 0;
+  } else {
+    sideGoneSince = 0;
+  }
   lastSide = layout.side;
   schedulePrewarm();
   markBrowsePages();
@@ -3105,8 +3155,9 @@ function refreshMeasured() {
   root.classList.toggle('ytmls-am-ambient-on', options.ambient);
   root.classList.toggle('ytmls-am-compact', layout.side > 0 && layout.side < 160);
   root.classList.toggle('ytmls-am-no-side', layout.side < 40);
-  if (layout.side >= 40 && root.classList.contains('ytmls-am-drawer-open'))
+  if (layout.side >= 40 && root.classList.contains('ytmls-am-drawer-open')) {
     root.classList.remove('ytmls-am-drawer-open');
+  }
   if (ui.sideToggle) {
     ui.sideToggle.hidden = !guideButton() || layout.side < 40;
     const label = layout.side >= 160 ? 'サイドバーを狭くする' : 'サイドバーを広げる';
@@ -3186,8 +3237,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes.appleShellEnabled) wanted = changes.appleShellEnabled.newValue !== false;
   if (area === 'local') {
     const changed = {};
-    for (const key of ['appleAmbientEnabled', 'appleSideAutohide', 'appleAlbumButtons'])
+    for (const key of ['appleAmbientEnabled', 'appleSideAutohide', 'appleAlbumButtons']) {
       if (changes[key]) changed[key] = changes[key].newValue;
+    }
     if (Object.keys(changed).length) {
       readOptions(changed);
       if (!options.autohide) toggleSidePeek(false);

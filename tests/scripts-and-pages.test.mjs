@@ -3,7 +3,7 @@ import assert, {hasCode} from './assert.mjs';
 import fs from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {featureSource, matchCode, noMatchCode, SETTINGS} from './sources.mjs';
+import {featureSource, SETTINGS} from './sources.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = name => fs.readFileSync(new URL(name, root), 'utf8');
@@ -24,8 +24,9 @@ test('CSS: no font shorthand with inherit as the family (the whole declaration w
 test('package: the files copied next to the extension exist, and the versions agree', () => {
   const pack = read('scripts/package.cjs');
   // dist is where the package is written (made by npm run package, not in the repository).
-  for (const match of pack.matchAll(/path\.join\(root, '([^']+)'\)/g))
+  for (const match of pack.matchAll(/path\.join\(root, '([^']+)'\)/g)) {
     if (match[1] !== 'dist') assert.ok(fs.existsSync(new URL(match[1], root)), match[1]);
+  }
   const version = JSON.parse(read('extension/manifest.json')).version;
   assert.equal(JSON.parse(read('package.json')).version, version);
   assert.match(read('README.md'), new RegExp(`badge/version-${version.replaceAll('.', '\\.')}-`), 'the README badge');
@@ -43,8 +44,8 @@ test('preview tool: the script parses, and every scene only uses helpers it can 
   assert.equal(result.status, 0, result.stderr);
   const src = read('scripts/preview/preview.mjs');
   // `frames` is defined inside the morph scene; no other scene may call it.
-  const morph = src.indexOf("if (want('morph'))"),
-    after = src.indexOf("if (want('candidates'))");
+  const morph = src.indexOf("if (want('morph'))");
+  const after = src.indexOf("if (want('candidates'))");
   assert.ok(morph > 0 && after > morph);
   assert.doesNotMatch(src.slice(after), /\bframes\(/, 'a scene after morph calls frames() (ReferenceError)');
 });
@@ -91,7 +92,7 @@ test('Settings page in System Settings style: blue accent, drag handles, data ro
   assert.match(html, /<span id="savedDataSummary" class="row-value">/);
   assert.equal((html.match(/class="setting-row link-row" href="backup\.html/g) || []).length, 2);
   assert.match(mac, /#trackingPositionValue \{[^}]*grid-area: 1 \/ 2;[^}]*color: var\(--mac-sub\)/);
-  matchCode(
+  assert.match(
     featureSource('practice'),
     /close\.setAttribute\('aria-label','閉じる'\);close\.title='閉じる（Esc）';close\.innerHTML='<svg/
   );
@@ -156,8 +157,8 @@ test('No-lyrics view: buttons stay visible, quiet wording; update notice and set
 
 test('The "…" menu like Apple\'s menus: ✓ items, an A A A size palette, "…" on items that open a pane', () => {
   const practice = featureSource('practice');
-  matchCode(practice, /check\.className='ytmls-menu-check';/);
-  noMatchCode(practice, /ytmls-menu-switch'/, 'no switch knob in the menu');
+  assert.match(practice, /check\.className='ytmls-menu-check';/);
+  assert.doesNotMatch(practice, /ytmls-menu-switch'/, 'no switch knob in the menu');
   const lens = read('extension/switch-lens.js');
   assert.doesNotMatch(lens, /ytmls-menu-switch-row/, 'nothing to hold or slide in the menu');
   const css = read('extension/liquid-glass.css');
@@ -167,15 +168,17 @@ test('The "…" menu like Apple\'s menus: ✓ items, an A A A size palette, "…
   );
   assert.match(css, /#ytmls-more \.ytmls-track-health \{ display: none !important; \}/);
   const panel = featureSource('lyrics-panel');
-  for (const label of ['歌詞を検索…', '歌詞を編集…', '歌詞を追加…', '設定…'])
+  for (const label of ['歌詞を検索…', '歌詞を編集…', '歌詞を追加…', '設定…']) {
     assert.ok(hasCode(panel, `"${label}"`), label);
+  }
   assert.match(read('src/content/readings.js'), /button\.textContent = 'ふりがなを編集…';/);
 });
 
 test('Panes from the "…" menu: titled as the menu items, a form group for 歌詞を検索, short button names', () => {
   const panel = featureSource('lyrics-panel');
-  for (const title of ['歌詞を検索', '歌詞を編集', '歌詞を追加'])
+  for (const title of ['歌詞を検索', '歌詞を編集', '歌詞を追加']) {
     assert.ok(hasCode(panel, `heading.textContent = "${title}";`), title);
+  }
   assert.match(panel, /fields\.className = "ytmls-form-group";/);
   assert.match(panel, /for \(const \[text, input\] of \[\["曲名", titleInput\], \["アーティスト", artistInput\]\]\)/);
   assert.match(panel, /submit\.textContent = "検索";/);
@@ -202,8 +205,8 @@ test('歌詞候補 pane: titled as its button, only the best candidate says お�
 test('leaving a line clears its current word; jumping back un-sings the lines in between', async () => {
   const vm = await import('node:vm');
   const word = (...classes) => {
-    const set = new Set(classes),
-      style = new Map();
+    const set = new Set(classes);
+    const style = new Map();
     return {
       classList: {remove: (...n) => n.forEach(x => set.delete(x)), contains: n => set.has(n)},
       has: n => set.has(n),
@@ -250,7 +253,7 @@ test('outside review fixes: a failed update check says so; one Better Lyrics sig
   const bridge = read('extension/player-bridge.js');
   assert.match(
     bridge,
-    /stopFade\(false\);\s*try \{ document\.getElementById\('movie_player'\)\?\.pauseVideo\?\.\(\); \} catch \(_\) \{\}[\s\S]{0,300}?let done = false;\s*const putBack/
+    /stopFade\(false\);\s*try \{ document\.getElementById\('movie_player'\)\?\.pauseVideo\?\.\(\); \} catch \(_\) \{\}[\s\S]{0,300}? done = false;\s*const putBack =/
   );
   assert.match(
     read('src/content/lyrics-prefetch.js'),
@@ -261,7 +264,7 @@ test('outside review fixes: a failed update check says so; one Better Lyrics sig
     /globalThis\.addEventListener\?\.\("pagehide", flushPendingLyricsCache\);/
   );
   // Fullscreen mirrors only the current row's words from the panel, so it clears its own rows too.
-  matchCode(
+  assert.match(
     featureSource('practice'),
     /typeof clearWordStates==='function'\)clearWordStates\(list\.children,before,index\);/
   );
@@ -269,8 +272,8 @@ test('outside review fixes: a failed update check says so; one Better Lyrics sig
 
 test('Better Lyrics: three searches at once share one sign-in', async () => {
   const vm = await import('node:vm');
-  let challenges = 0,
-    verifies = 0;
+  let challenges = 0;
+  let verifies = 0;
   const c = vm.createContext({
     STATE: {},
     console,
@@ -426,11 +429,11 @@ test('word fill keeps going across words timed by the character; the outline is 
 
 test("closing fullscreen: the page cover's shadow waits until the flying cover has landed", () => {
   const practice = featureSource('practice');
-  matchCode(
+  assert.match(
     practice,
     /const landingBox=landing\?\.closest\('#song-image'\);landingBox\?\.setAttribute\('data-ytmls-landing',''\);/
   );
-  matchCode(practice, /landingBox\?\.removeAttribute\('data-ytmls-landing'\);\};/);
+  assert.match(practice, /landingBox\?\.removeAttribute\('data-ytmls-landing'\);\};/);
   assert.match(
     read('extension/apple-shell.css'),
     /#song-image\[data-ytmls-landing\]::before \{ opacity: 0 !important; transition: none !important; \}/
@@ -532,12 +535,12 @@ test('lyrics timed by the character: only the word being sung fades its filter (
 
 test('fullscreen lyrics: once open, YouTube Music underneath is not drawn; drawn again before the artwork flies back', () => {
   const practice = featureSource('practice');
-  matchCode(
+  assert.match(
     practice,
     /box\.stillTimer=setTimeout\(\(\)=>\{if\(practiceFullscreen===box&&!box\.inert\)document\.documentElement\.classList\.add\('ytmls-fullscreen-still'\);autoScrollUntil=performance\.now\(\)\+400;\},700\);/,
     'after the opening flight'
   );
-  matchCode(
+  assert.match(
     practice,
     /clearTimeout\(box\.stillTimer\); document\.documentElement\.classList\.remove\('ytmls-fullscreen-still'\);/,
     'at the start of closing'
@@ -558,7 +561,7 @@ test('behind the fullscreen lyrics the panel rests: no measuring of its lines, n
     read('src/content/tracking.js'),
     /if \(document\.documentElement\.classList\.contains\("ytmls-fullscreen-still"\)\) \{ pendingReturnToCurrent = true; return false; \}/
   );
-  matchCode(
+  assert.match(
     featureSource('practice'),
     /if \(typeof scheduleTrackingRealignment === 'function'\) scheduleTrackingRealignment\(\);/
   );
@@ -574,8 +577,8 @@ test('behind the fullscreen lyrics the panel rests: no measuring of its lines, n
 
 test("fullscreen mirror: the list and each row's words looked up once, not at every frame; only lines around the current one fade their blur", () => {
   const practice = featureSource('practice');
-  matchCode(practice, /if\(!box\.fullList\?\.isConnected\)box\.fullList=box\.querySelector\('\.ytmls-full-list'\);/);
-  matchCode(practice, /const source=practiceRowWords\(original\),target=practiceRowWords\(row\);/);
+  assert.match(practice, /if\(!box\.fullList\?\.isConnected\)box\.fullList=box\.querySelector\('\.ytmls-full-list'\);/);
+  assert.match(practice, /const source=practiceRowWords\(original\),target=practiceRowWords\(row\);/);
   assert.match(
     read('extension/style.css'),
     /#ytmls-fullscreen \.ytmls-full-line:not\(\.active\):not\(\.ytmls-near\):not\(\.ytmls-middle\) \{ transition-property: transform, opacity; \}/

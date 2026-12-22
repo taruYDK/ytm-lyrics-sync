@@ -26,8 +26,8 @@ function isManualScrollPaused() {
 // easeOutBack with a gentle overshoot (about 6%) when bouncing; easeOutCubic otherwise.
 function lyricsScrollEase(progress, bounce) {
   if (!bounce) return 1 - Math.pow(1 - progress, 3);
-  const c1 = 1.25,
-    c3 = c1 + 1;
+  const c1 = 1.25;
+  const c3 = c1 + 1;
   return 1 + c3 * Math.pow(progress - 1, 3) + c1 * Math.pow(progress - 1, 2);
 }
 
@@ -41,21 +41,21 @@ function cancelLyricsFollowScroll(keepVisual = false) {
 // ---------- Apple Music のような追従：行ごとのばね、下の行ほど少し遅れて動く ----------
 // The list jumps to its new scroll position at once, then every line near the view starts where
 // it was on screen and rides its own spring home, each a little after the line above (a wave).
-const LYRICS_WAVE_MS = 760,
-  LYRICS_WAVE_STEP_MS = 34,
-  LYRICS_WAVE_MAX_STEPS = 9;
+const LYRICS_WAVE_MS = 760;
+const LYRICS_WAVE_STEP_MS = 34;
+const LYRICS_WAVE_MAX_STEPS = 9;
 let lyricsSpringCurve = '';
 // A damped spring (stiffness 140, damping 17: about 4% overshoot), sampled into CSS linear().
 function lyricsWaveEasing() {
   if (lyricsSpringCurve) return lyricsSpringCurve;
-  const k = 140,
-    c = 17,
-    dt = 1 / 2000,
-    points = [],
-    samples = 48;
-  let x = 1,
-    v = 0,
-    t = 0;
+  const k = 140;
+  const c = 17;
+  const dt = 1 / 2000;
+  const points = [];
+  const samples = 48;
+  let x = 1;
+  let v = 0;
+  let t = 0;
   for (let i = 0; i <= samples; i++) {
     const until = ((LYRICS_WAVE_MS / 1000) * i) / samples;
     while (t < until) {
@@ -95,15 +95,15 @@ function cancelLyricsWave(scroller, keepVisual = false) {
 // Moves scroller to target with the wave. Returns false when it cannot (the caller scrolls plainly).
 function lyricsWaveScroll(scroller, anchorLine, target) {
   if (!lyricsWaveAllowed(scroller)) return false;
-  const lines = scroller.children,
-    count = lines.length;
+  const lines = scroller.children;
+  const count = lines.length;
   const anchorIndex = Array.prototype.indexOf.call(lines, anchorLine);
   if (anchorIndex < 0) return false;
-  const box = scroller.getBoundingClientRect(),
-    delta = target - scroller.scrollTop;
-  const margin = scroller.clientHeight * 0.25,
-    low = box.top - margin,
-    high = box.bottom + margin;
+  const box = scroller.getBoundingClientRect();
+  const delta = target - scroller.scrollTop;
+  const margin = scroller.clientHeight * 0.25;
+  const low = box.top - margin;
+  const high = box.bottom + margin;
   // Lines on screen before or after the move (where they are now, with any wave still running).
   const near = top => (top < high && top > low) || (top - delta < high && top - delta > low);
   const picked = [];
@@ -119,11 +119,11 @@ function lyricsWaveScroll(scroller, anchorLine, target) {
   }
   cancelLyricsWave(scroller);
   scroller.scrollTo({left: 0, top: target, behavior: 'instant'});
-  const easing = lyricsWaveEasing(),
-    moves = [];
+  const easing = lyricsWaveEasing();
+  const moves = [];
   for (const [i, top] of picked) {
-    const line = lines[i],
-      dy = top - line.getBoundingClientRect().top;
+    const line = lines[i];
+    const dy = top - line.getBoundingClientRect().top;
     if (Math.abs(dy) < 0.5) continue;
     // The line that was singing and the new one go first; the rest follow one after another.
     const step = Math.min(LYRICS_WAVE_MAX_STEPS, Math.max(0, i - anchorIndex + 1));
@@ -214,8 +214,9 @@ function scrollCurrentLineIntoView(lineEl, behavior = 'smooth') {
       !STATE.enabled ||
       !STATE.hasSync ||
       isManualScrollPaused()
-    )
+    ) {
       return;
+    }
     const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
     const eased = lyricsScrollEase(progress, bounce);
     scroller.scrollTo({left: 0, top: start + (target - start) * eased, behavior: 'instant'});
@@ -390,8 +391,8 @@ const LINE_FILL_MAX_SECONDS = 12;
 // as before. lineFillLeft: a fill was written since, to take off once when the setting goes off.
 let lineFillLeft = false;
 function updateLineFill(lineIndex, currentTime) {
-  const line = STATE.lines[lineIndex],
-    row = listEl?.children[lineIndex];
+  const line = STATE.lines[lineIndex];
+  const row = listEl?.children[lineIndex];
   const box = row?.firstElementChild;
   if (!line || !box || !box.classList.contains('ytmls-line-text')) return;
   const start = Number(line.time);
@@ -404,11 +405,13 @@ function updateLineFill(lineIndex, currentTime) {
       break;
     }
   }
-  if (Number.isFinite(Number(line.end)) && Number(line.end) > start)
+  if (Number.isFinite(Number(line.end)) && Number(line.end) > start) {
     end = Number.isFinite(end) ? Math.min(end, Number(line.end)) : Number(line.end);
+  }
   // A long gap after the line (an instrumental part): it fills over its singing, not over the gap.
-  if (!Number.isFinite(end) || end - start > LINE_FILL_MAX_SECONDS)
+  if (!Number.isFinite(end) || end - start > LINE_FILL_MAX_SECONDS) {
     end = start + Math.min(LINE_FILL_MAX_SECONDS, Math.max(2, String(line.text || '').length * 0.28));
+  }
   const progress = Math.max(0, Math.min(1, (currentTime - start) / (end - start)));
   const value = (progress * 100).toFixed(2) + '%';
   // With furigana, each piece fills its own share of the line. The progress is written on the pieces,
@@ -446,11 +449,12 @@ function clearLineFill(children, idx) {
     if (box.parentElement === children[idx]) continue;
     box.style.removeProperty('--ytmls-word-progress');
     box.classList?.remove('ytmls-filling');
-    if (box.dataset?.readingParts === 'true')
+    if (box.dataset?.readingParts === 'true') {
       for (const part of box.children) {
         part.ytmlsFill = '';
         part.style.removeProperty('--ytmls-word-progress');
       }
+    }
     // The empty style attribute goes too: lines filled once are not looked through again.
     if (!box.style.length) box.removeAttribute('style');
   }
@@ -552,8 +556,9 @@ function updateHighlight(currentTime, force = false, seekedMedia = null) {
     const previous = STATE.currentIndex;
     STATE.currentIndex = idx;
     STATE.currentWordIndex = -1;
-    if (changedLine && (STATE.syncLevel === 'word' || STATE.syncLevel === 'syllable'))
+    if (changedLine && (STATE.syncLevel === 'word' || STATE.syncLevel === 'syllable')) {
       clearWordStates(children, previous, idx);
+    }
 
     for (let i = 0; i < children.length; i++) {
       const isActive = i === idx;
@@ -686,8 +691,9 @@ function ensureVideoListener() {
         !trackingDisplayVisible() ||
         videoEl.paused === true ||
         !canTrackCurrentPlayback(videoEl)
-      )
+      ) {
         return;
+      }
       // timeupdate は再生中に何度も来るため force=true にしない。
       // 同じ行への smooth scroll を連続発行すると、曲切替後まで旧スクロールが残る原因になる。
       updateHighlight(getAuthoritativePlaybackTime(videoEl) || 0, false);

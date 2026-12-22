@@ -6,9 +6,9 @@ import {featureSource} from './sources.mjs';
 const source = fs.readFileSync(new URL('../src/content/glass-segment.js', import.meta.url), 'utf8');
 
 function segment({motion = true, refuse = false, lensOn = false, opts} = {}) {
-  const listeners = {},
-    timers = [],
-    frames = [];
+  const listeners = {};
+  const timers = [];
+  const frames = [];
   let now = 0;
   const clicks = [];
   const classSet = () => {
@@ -50,8 +50,8 @@ function segment({motion = true, refuse = false, lensOn = false, opts} = {}) {
     offsetHeight: 38,
     getBoundingClientRect: () => ({left: 0, top: 0})
   };
-  const windowListeners = {},
-    lenses = [];
+  const windowListeners = {};
+  const lenses = [];
   const window = {
     addEventListener: (type, fn) => {
       (windowListeners[type] ||= new Set()).add(fn);
@@ -132,9 +132,11 @@ function segment({motion = true, refuse = false, lensOn = false, opts} = {}) {
       },
       ...extra
     };
-    if (['pointermove', 'pointerup', 'pointercancel'].includes(type))
+    if (['pointermove', 'pointerup', 'pointercancel'].includes(type)) {
       for (const fn of [...(windowListeners[type] || [])]) fn(e);
-    else listeners[type]?.(e);
+    } else {
+      listeners[type]?.(e);
+    }
     return e;
   };
   const step = () => {
@@ -247,8 +249,8 @@ test('pulled past an end, the bead stays inside the track and squashes against t
 
 test('a fast move into an end bounces off the wall inside the track', () => {
   const h = segment();
-  const xs = [],
-    squash = [];
+  const xs = [];
+  const squash = [];
   h.fire('pointerdown', {clientX: 93, target: h.buttons[1]});
   h.fire('pointerup', {clientX: 93, target: h.buttons[1]});
   h.buttons[2].click();
@@ -398,8 +400,8 @@ test('release: the drop glides to the chosen size, shrinks into the bead with a 
   h.fire('pointermove', {clientX: 140});
   h.fire('pointerup', {clientX: 140});
   assert.ok(!drop.out, 'not dropped on release');
-  const heights = [],
-    lefts = [];
+  const heights = [];
+  const lefts = [];
   for (let i = 0; i < 120 && !drop.out; i++) {
     h.step();
     heights.push(parseFloat(drop.style.height));

@@ -4,8 +4,8 @@ const volumeState = {volume: null, muted: false, holdUntil: 0};
 const lastSnapshot = {videoId: '', at: 0, time: NaN, duration: NaN, state: NaN, rate: 1};
 // When the song last changed (not the first song seen: that one may be resumed part way), and the
 // previous song's length (see playbackPosition).
-let songChange = {at: 0, prevDuration: NaN, prevTime: NaN, prevAt: 0, prevRate: 1, prevPlaying: false},
-  lastSongId = '';
+let songChange = {at: 0, prevDuration: NaN, prevTime: NaN, prevAt: 0, prevRate: 1, prevPlaying: false};
+let lastSongId = '';
 bridge?.listen?.(message => {
   if (message?.type !== 'snapshot') return;
   const payload = message.payload || {};
@@ -41,8 +41,9 @@ function setVolume(value) {
   volumeState.volume = volume;
   if (volume > 0) volumeState.muted = false;
   volumeState.holdUntil = performance.now() + 700;
-  if (bridge) bridge.send({type: 'set-volume', payload: {volume}});
-  else {
+  if (bridge) {
+    bridge.send({type: 'set-volume', payload: {volume}});
+  } else {
     const media = currentVideo();
     if (media) media.volume = volume / 100;
   }
@@ -52,8 +53,9 @@ function toggleMute() {
   volumeState.muted = !getVolume().muted;
   if (volumeState.volume === null) volumeState.volume = getVolume().volume;
   volumeState.holdUntil = performance.now() + 700;
-  if (bridge) bridge.send({type: 'toggle-mute'});
-  else {
+  if (bridge) {
+    bridge.send({type: 'toggle-mute'});
+  } else {
     const media = currentVideo();
     if (media) media.muted = !media.muted;
   }
@@ -88,8 +90,10 @@ const transport = {
       return;
     }
     const media = currentVideo();
-    if (media) media.paused ? media.play() : media.pause();
-    else press(barButton('#play-pause-button'));
+    if (media) {
+      if (media.paused) media.play();
+      else media.pause();
+    } else press(barButton('#play-pause-button'));
   },
   prev: () => pressChanging(barButton('.previous-button'), trackState),
   next: () => pressChanging(barButton('.next-button'), trackState),
@@ -98,8 +102,8 @@ const transport = {
   shuffle: () => {
     const el = barButton('.shuffle');
     if (!el) return;
-    const before = shuffleSignature(),
-      wasOn = shuffleOn();
+    const before = shuffleSignature();
+    const wasOn = shuffleOn();
     pressChanging(el, stateOf);
     shuffleLearned.local = !wasOn;
     flashButton(ui.shuffle);
@@ -127,9 +131,9 @@ const volumeControls = new Set();
 // A small label under a control (the volume while it changes, the time under the pointer on the
 // progress bar). One for the page, fixed over everything: the toolbar's capsules clip what sticks
 // out of them, and the fullscreen lyrics cover the page.
-let tipEl = null,
-  tipTimer = 0,
-  tipOwner = null;
+let tipEl = null;
+let tipTimer = 0;
+let tipOwner = null;
 // lyric: shown after the time (the progress bar's tip). beside: the tip starts just right of
 // x instead of being centred on it, so the pointer does not cover it (left of x only when there is
 // no room on the right).
@@ -153,12 +157,12 @@ function showTip(text, x, y, hideAfter = 0, owner = null, {lyric = '', beside = 
   const half = (tipEl.offsetWidth || 48) / 2;
   let leftPx = Math.min(innerWidth - 8 - half, Math.max(8 + half, x));
   if (beside) {
-    const gap = 32,
-      width = tipEl.offsetWidth; // clear of the pointer (a hand reaches ~20-30 px right of its point)
+    const gap = 32;
+    const width = tipEl.offsetWidth; // clear of the pointer (a hand reaches ~20-30 px right of its point)
     leftPx = x + gap + width <= innerWidth - 8 ? x + gap : Math.max(8, x - gap - width);
   }
-  const left = `${Math.round(leftPx)}px`,
-    top = `${Math.round(y)}px`;
+  const left = `${Math.round(leftPx)}px`;
+  const top = `${Math.round(y)}px`;
   if (tipEl.style.left !== left) tipEl.style.left = left;
   if (tipEl.style.top !== top) tipEl.style.top = top;
   if (!tipEl.classList.contains('is-on')) tipEl.classList.add('is-on');
@@ -185,8 +189,8 @@ function createVolumeControl(className = '') {
   slider.tabIndex = 0;
   slider.innerHTML =
     '<span class="ytmls-am-volume-track"><span class="ytmls-am-volume-fill"></span></span><span class="ytmls-am-volume-knob"></span>';
-  let dragging = false,
-    hovering = false;
+  let dragging = false;
+  let hovering = false;
   // The volume as a number under the knob: while the pointer is over the slider or it is dragged,
   // and for a moment after the wheel or a key changed it.
   const tip = (hideAfter = 0) => {
@@ -272,13 +276,16 @@ function syncVolumeControls() {
     }
     // Each write only when the value changed (this runs with every toolbar refresh).
     if (control.wrap.isConnected && control.wrap.dataset.mounted !== '1') control.wrap.dataset.mounted = '1';
-    if (control.slider.style.getPropertyValue('--level') !== String(shown / 100))
+    if (control.slider.style.getPropertyValue('--level') !== String(shown / 100)) {
       control.slider.style.setProperty('--level', String(shown / 100));
-    if (control.slider.getAttribute('aria-valuenow') !== String(shown))
+    }
+    if (control.slider.getAttribute('aria-valuenow') !== String(shown)) {
       control.slider.setAttribute('aria-valuenow', String(shown));
+    }
     const valueText = muted ? '消音' : `${volume}%`;
-    if (control.slider.getAttribute('aria-valuetext') !== valueText)
+    if (control.slider.getAttribute('aria-valuetext') !== valueText) {
       control.slider.setAttribute('aria-valuetext', valueText);
+    }
     const label = muted ? '消音を解除' : '消音';
     if (control.mute.getAttribute('aria-label') !== label) {
       control.mute.setAttribute('aria-label', label);

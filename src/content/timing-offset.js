@@ -6,8 +6,8 @@ let trackTimingPreview = null;
 let trackTimingRenderedVideoId = '';
 // 歌い出しで押して合わせる: its note, and the song its 元に戻す belongs to (the note goes back to
 // the explanation when another song plays).
-let trackTimingTapNoteEl = null,
-  trackTimingTapVideoId = '';
+let trackTimingTapNoteEl = null;
+let trackTimingTapVideoId = '';
 const TAP_NOTE_DEFAULT = '歌詞の行が歌い出した瞬間に押すと、ずれを自動で合わせます。';
 
 function clampTrackOffsetMs(value) {
@@ -30,8 +30,9 @@ function trackTimingLyricAt(position, duration) {
     // Lyric time, as the lines are timed (the correction in effect there applied).
     let lyricTime = time;
     try {
-      if (typeof timingOffsetSeconds === 'function')
+      if (typeof timingOffsetSeconds === 'function') {
         lyricTime = time + (Number(timingOffsetSeconds(time, duration)) || 0);
+      }
     } catch (_) {}
     const lineText = line =>
       String((typeof editableLineText === 'function' ? editableLineText(line) : line.text) || '');
@@ -50,8 +51,8 @@ function rollOffsetText(el, text) {
     const match = String(value).match(/[+-]?\d+(?:\.\d+)?/);
     return match ? Number(match[0]) : NaN;
   };
-  const before = number(el.textContent),
-    after = number(text);
+  const before = number(el.textContent);
+  const after = number(text);
   el.textContent = text;
   if (typeof el.animate !== 'function' || !el.isConnected || !el.getClientRects?.().length) return;
   if (document.documentElement?.classList.contains('ytmls-extra-motion-disabled')) return;
@@ -217,8 +218,9 @@ function setCurrentTrackTimingPointOffset(position, value, renderPoints = true, 
   const target = Math.max(0, Math.min(1, Number(position) || 0));
   let closestIndex = 0;
   for (let index = 1; index < points.length; index++) {
-    if (Math.abs(points[index].position - target) < Math.abs(points[closestIndex].position - target))
+    if (Math.abs(points[index].position - target) < Math.abs(points[closestIndex].position - target)) {
       closestIndex = index;
+    }
   }
   points[closestIndex] = {...points[closestIndex], offsetMs: clampTrackOffsetMs(value)};
   saveCurrentTrackTimingPoints(points, renderPoints, persist);
@@ -228,8 +230,8 @@ function setCurrentTrackTimingPointOffset(position, value, renderPoints = true, 
 // to where the lyrics are now (with the timing as it is) is taken as the one heard, and the
 // correction in effect here is moved by the difference, so that line now starts with the singing.
 // A press comes a little after the sound (TAP_REACTION_SECONDS is taken off). Says what it did.
-const TAP_REACTION_SECONDS = 0.15,
-  TAP_SEARCH_SECONDS = 8;
+const TAP_REACTION_SECONDS = 0.15;
+const TAP_SEARCH_SECONDS = 8;
 function tapTrackTimingToLine() {
   const media = getVideoElement();
   const duration = getAuthoritativeDuration(media);
@@ -244,8 +246,9 @@ function tapTrackTimingToLine() {
     const distance = Math.abs(time - shown);
     if (!best || distance < best.distance) best = {line, time, distance};
   }
-  if (!best || best.distance > TAP_SEARCH_SECONDS)
+  if (!best || best.distance > TAP_SEARCH_SECONDS) {
     return {message: '近くに歌詞の行が見つかりませんでした。歌い出しの瞬間に押してください。'};
+  }
   const points = getTrackTimingPoints(getTrackOffsetVideoId(false));
   const ratio = Number.isFinite(duration) && duration > 0 ? heard / duration : 0;
   const point = points.reduce(
@@ -259,9 +262,9 @@ function tapTrackTimingToLine() {
   const text = editableLineText(best.line).trim();
   const name = text.length > 14 ? text.slice(0, 14) + '…' : text;
   if (next === point.offsetMs) return {message: `「${name}」とはもう合っています（${formatOffsetMs(next)}）。`};
-  const videoId = getTrackOffsetVideoId(false),
-    before = point.offsetMs,
-    position = point.position;
+  const videoId = getTrackOffsetVideoId(false);
+  const before = point.offsetMs;
+  const position = point.position;
   // Back to what it was, for the same song only (the pane may still be open on another song).
   const undo = () => {
     if (getTrackOffsetVideoId(false) !== videoId) return false;
@@ -286,7 +289,9 @@ function addCurrentTrackTimingPoint() {
     // The new one is the one to adjust next.
     trackTimingSelectedPosition = position;
     saveCurrentTrackTimingPoints(points);
-  } else trackTimingSelectedPosition = duplicate.position;
+  } else {
+    trackTimingSelectedPosition = duplicate.position;
+  }
 }
 
 function removeCurrentTrackTimingPoint(position) {
@@ -295,8 +300,9 @@ function removeCurrentTrackTimingPoint(position) {
   const points = getTrackTimingPoints(getTrackOffsetVideoId(false)).filter(
     point => Math.abs(point.position - target) > 0.000001
   );
-  if (trackTimingSelectedPosition !== null && Math.abs(trackTimingSelectedPosition - target) <= 0.000001)
+  if (trackTimingSelectedPosition !== null && Math.abs(trackTimingSelectedPosition - target) <= 0.000001) {
     trackTimingSelectedPosition = null;
+  }
   saveCurrentTrackTimingPoints(points);
 }
 
@@ -373,8 +379,9 @@ function renderTrackTimingPoints() {
     trackTimingRenderedVideoId === videoId &&
     trackTimingPointsEl.contains(document.activeElement) &&
     document.activeElement?.classList.contains('ytmls-track-offset-range')
-  )
+  ) {
     return;
+  }
   trackTimingRenderedVideoId = videoId;
   const points = getTrackTimingPoints(getTrackOffsetVideoId(false));
   const duration = getAuthoritativeDuration(getVideoElement());
@@ -482,8 +489,8 @@ function renderTrackTimingPoints() {
   }
   trackTimingPointsEl.appendChild(fragment);
   for (const group of trackTimingPointsEl.querySelectorAll?.('.ytmls-track-offset-group') || []) {
-    const value = group.querySelector('.ytmls-track-offset-value'),
-      before = shownBefore.get(group.dataset.position);
+    const value = group.querySelector('.ytmls-track-offset-value');
+    const before = shownBefore.get(group.dataset.position);
     if (value && before && before !== value.textContent) {
       const now = value.textContent;
       value.textContent = before;

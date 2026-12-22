@@ -3,10 +3,10 @@ import assert from './assert.mjs';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 function harness() {
-  let handler,
-    fail = false;
-  const store = {},
-    removals = [];
+  let handler;
+  let fail = false;
+  const store = {};
+  const removals = [];
   const chrome = {
     runtime: {
       id: 'self',
@@ -61,8 +61,8 @@ function harness() {
   };
 }
 test('storage: concurrent requests preserve separate songs and last-request order', async () => {
-  const h = harness(),
-    key = 'ytmlsPinnedLyricsV200';
+  const h = harness();
+  const key = 'ytmlsPinnedLyricsV200';
   const results = await Promise.all(
     Array.from({length: 20}, (_, i) =>
       h.send({
@@ -83,8 +83,8 @@ test('storage: concurrent requests preserve separate songs and last-request orde
   assert.equal(h.store[key].same.candidateId, 'C');
 });
 test('storage: failed write does not poison queue; deleting one song does not remove others', async () => {
-  const h = harness(),
-    key = 'ytmlsLocalLyricsV200';
+  const h = harness();
+  const key = 'ytmlsLocalLyricsV200';
   h.failNext();
   assert.equal((await h.send({action: 'entry', key, videoId: 'fail', entry: {rawLrc: '[00:00]x'}})).ok, false);
   await h.send({action: 'entry', key, videoId: 'keep', entry: {rawLrc: '[00:00]x'}});
@@ -95,16 +95,16 @@ test('storage: failed write does not poison queue; deleting one song does not re
   assert(!h.store[key].fail);
 });
 test('storage: user corrections are not evicted by count', async () => {
-  const h = harness(),
-    key = 'ytmlsTrackTimingOffsetsV174';
+  const h = harness();
+  const key = 'ytmlsTrackTimingOffsetsV174';
   h.store[key] = Object.fromEntries(Array.from({length: 501}, (_, i) => ['song' + i, {offsetMs: i}]));
   await h.send({action: 'entry', key, videoId: 'new', entry: {offsetMs: 1}});
   assert.equal(Object.keys(h.store[key]).length, 502);
 });
 
 test('timing nudge: concurrent increments use committed values and preserve curve', async () => {
-  const h = harness(),
-    key = 'ytmlsTrackTimingOffsetsV174';
+  const h = harness();
+  const key = 'ytmlsTrackTimingOffsetsV174';
   h.store[key] = {
     song: {
       points: [
@@ -128,8 +128,8 @@ test('timing nudge: concurrent increments use committed values and preserve curv
   );
 });
 test('timing nudge: limits, failed saves, other songs and reset to zero', async () => {
-  const h = harness(),
-    key = 'ytmlsTrackTimingOffsetsV174';
+  const h = harness();
+  const key = 'ytmlsTrackTimingOffsetsV174';
   h.store[key] = {
     limit: {
       points: [
@@ -235,8 +235,8 @@ test('restore: malformed entries reject the whole operation and preserve existin
 });
 
 test('manual readings: migration, restore validation and track deletion include readings', async () => {
-  const h = harness(),
-    key = 'ytmlsManualReadingsV256';
+  const h = harness();
+  const key = 'ytmlsManualReadingsV256';
   const entries = [{text: '君', start: 0, end: 1, lineIndex: 0, reading: 'きみ'}];
   h.store.ytmls_manual_readings_song = entries;
   assert.equal((await h.send({action: 'migrateReadings'})).ok, true);
@@ -282,8 +282,8 @@ test('manual readings: migration marker prevents full reads and replies contain 
 });
 
 test('undo: lyrics edits restore prior values without affecting another song', async () => {
-  const h = harness(),
-    key = 'ytmlsLyricsEditsV199';
+  const h = harness();
+  const key = 'ytmlsLyricsEditsV199';
   const save = (id, text) =>
     h.send({
       action: 'edit',
@@ -302,8 +302,8 @@ test('undo: lyrics edits restore prior values without affecting another song', a
   assert.equal((await h.send({action: 'undo', token: result.undoToken})).ok, false);
 });
 test('undo: rejects later saves and retains token after storage failure', async () => {
-  const h = harness(),
-    key = 'ytmlsTrackTimingOffsetsV174';
+  const h = harness();
+  const key = 'ytmlsTrackTimingOffsetsV174';
   const first = await h.send({action: 'entry', key, videoId: 'song', entry: {offsetMs: 100}, captureUndo: true});
   h.failNext();
   assert.equal((await h.send({action: 'undo', token: first.undoToken})).ok, false);
@@ -315,9 +315,9 @@ test('undo: rejects later saves and retains token after storage failure', async 
   assert.equal(h.store[key].song.offsetMs, 200);
 });
 test('undo: manual readings can be restored after reset', async () => {
-  const h = harness(),
-    key = 'ytmlsManualReadingsV256',
-    entry = {entries: [{text: '今日', start: 0, end: 2, reading: 'きょう', lineIndex: 0}]};
+  const h = harness();
+  const key = 'ytmlsManualReadingsV256';
+  const entry = {entries: [{text: '今日', start: 0, end: 2, reading: 'きょう', lineIndex: 0}]};
   await h.send({action: 'entry', key, videoId: 'song', entry});
   const r = await h.send({action: 'entry', key, videoId: 'song', entry: null, captureUndo: true});
   assert.equal((await h.send({action: 'undo', token: r.undoToken})).ok, true);
@@ -340,12 +340,12 @@ test('manual readings: invalid legacy entries do not block valid songs or repeat
 });
 
 test('practice data: validation, restore and track deletion include display preferences and translations', async () => {
-  const h = harness(),
-    key = 'ytmlsTrackDisplayV280',
-    entry = {
-      settings: {fontSize: 48, readingJapanese: false, readingEnglish: true, showTranslation: true, showRomaji: false},
-      translations: [{text: '原文', translation: 'translation', occurrence: 0}]
-    };
+  const h = harness();
+  const key = 'ytmlsTrackDisplayV280';
+  const entry = {
+    settings: {fontSize: 48, readingJapanese: false, readingEnglish: true, showTranslation: true, showRomaji: false},
+    translations: [{text: '原文', translation: 'translation', occurrence: 0}]
+  };
   assert.equal((await h.send({action: 'entry', key, videoId: 'song', entry})).ok, true);
   assert.equal(
     (await h.send({action: 'entry', key, videoId: 'bad', entry: {settings: {fontSize: Infinity}}})).ok,
@@ -370,8 +370,8 @@ test('practice data: validation, restore and track deletion include display pref
 });
 
 test('normal saves reject unrestorable pins, local lyrics, edits and timings without altering storage', async () => {
-  const h = harness(),
-    before = structuredClone(h.store);
+  const h = harness();
+  const before = structuredClone(h.store);
   for (const [key, entry] of [
     [
       'ytmlsPinnedLyricsV200',
@@ -402,8 +402,8 @@ test('normal saves reject unrestorable pins, local lyrics, edits and timings wit
 });
 
 test('partial restore merges accepted songs and leaves skipped existing songs intact', async () => {
-  const h = harness(),
-    key = 'ytmlsLocalLyricsV200';
+  const h = harness();
+  const key = 'ytmlsLocalLyricsV200';
   h.store[key] = {bad: {rawLrc: '[00:00]old'}, keep: {rawLrc: '[00:00]keep'}};
   const r = await h.send({action: 'restore', merge: true, data: {[key]: {good: {rawLrc: '[00:00]good'}}}});
   assert.equal(r.ok, true);
@@ -443,9 +443,9 @@ test('normal-save validation uses save wording while restore keeps backup wordin
 });
 
 test('existing bookmark data remains restorable after feature removal', async () => {
-  const h = harness(),
-    key = 'ytmlsBookmarksV310',
-    data = {[key]: {abcdefghijk: {title: '曲', artist: '人', entries: [{time: 12, text: '歌詞'}]}}};
+  const h = harness();
+  const key = 'ytmlsBookmarksV310';
+  const data = {[key]: {abcdefghijk: {title: '曲', artist: '人', entries: [{time: 12, text: '歌詞'}]}}};
   assert.equal((await h.send({action: 'restore', data})).ok, true);
   assert.equal(h.store[key].abcdefghijk.entries[0].text, '歌詞');
 });
@@ -460,8 +460,8 @@ test('stale reading editor cannot overwrite a concurrent save', async () => {
   assert.deepEqual(h.store[key].song, entry);
 });
 test('undo: a record kept in session storage still undoes after the service worker restarts', async () => {
-  const store = {},
-    session = {};
+  const store = {};
+  const session = {};
   const area = bag => ({
     get(keys, cb) {
       const list = typeof keys === 'string' ? [keys] : keys || Object.keys(bag);
@@ -508,12 +508,13 @@ test('undo: a record kept in session storage still undoes after the service work
 });
 test('undo: a token named like a built-in (constructor, toString) finds nothing', async () => {
   const h = harness();
-  for (const token of ['constructor', 'toString', '__proto__'])
+  for (const token of ['constructor', 'toString', '__proto__']) {
     assert.equal((await h.send({action: 'undo', token})).ok, false);
+  }
 });
 test('undo: works when storage gives the fields back in another order', async () => {
-  const h = harness(),
-    key = 'ytmlsTrackTimingOffsetsV174';
+  const h = harness();
+  const key = 'ytmlsTrackTimingOffsetsV174';
   const first = await h.send({
     action: 'entry',
     key,

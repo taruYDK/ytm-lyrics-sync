@@ -84,8 +84,8 @@
       jacket.disabled = false;
     });
     jacket.addEventListener('change', () => {
-      const next = values[jacket.value] || values.move,
-        before = choice();
+      const next = values[jacket.value] || values.move;
+      const before = choice();
       jacket.disabled = true;
       say('');
       chrome.storage.local.set(next, () => {

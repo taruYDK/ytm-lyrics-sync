@@ -17,9 +17,9 @@ function layoutLeft(el) {
 // pointer is still moving and then leaves), and one shown by the edge hides when the pointer leaves
 // the window.
 const PEEK_STILL_MS = 100;
-let peekByHover = false,
-  peekHideTimer = 0,
-  peekShowTimer = 0;
+let peekByHover = false;
+let peekHideTimer = 0;
+let peekShowTimer = 0;
 function cancelPeekShow() {
   clearTimeout(peekShowTimer);
   peekShowTimer = 0;
@@ -37,10 +37,11 @@ function sidePeekPointer(event) {
     !options.autohide ||
     !root.classList.contains('ytmls-am') ||
     document.fullscreenElement
-  )
+  ) {
     return;
-  const x = event.clientX,
-    shown = root.classList.contains('ytmls-am-side-peek');
+  }
+  const x = event.clientX;
+  const shown = root.classList.contains('ytmls-am-side-peek');
   if (!shown) {
     clearTimeout(peekHideTimer);
     peekHideTimer = 0;
@@ -48,12 +49,15 @@ function sidePeekPointer(event) {
     if (x <= 6 && event.clientY > (ui.lcd?.getBoundingClientRect().bottom || 64)) {
       // Still moving (more than a couple of pixels since the last event): wait for it to stop.
       if (Math.abs(event.movementX || 0) > 2 || Math.abs(event.movementY || 0) > 2) cancelPeekShow();
-      if (!peekShowTimer)
+      if (!peekShowTimer) {
         peekShowTimer = setTimeout(() => {
           peekShowTimer = 0;
           toggleSidePeek(true, true);
         }, PEEK_STILL_MS);
-    } else cancelPeekShow();
+      }
+    } else {
+      cancelPeekShow();
+    }
     return;
   }
   if (!peekByHover) return;
@@ -78,8 +82,9 @@ document.addEventListener('mouseout', event => {
   if (event.relatedTarget) return;
   cancelPeekShow();
   const sidebar = document.querySelector('#ytmls-am .ytmls-am-sidebar');
-  if (peekByHover && root.classList.contains('ytmls-am-side-peek') && !sidebar?.contains(document.activeElement))
+  if (peekByHover && root.classList.contains('ytmls-am-side-peek') && !sidebar?.contains(document.activeElement)) {
     toggleSidePeek(false);
+  }
 });
 addEventListener('blur', cancelPeekShow);
 document.addEventListener(
@@ -91,10 +96,10 @@ document.addEventListener(
   },
   true
 );
-let pageFitTimer = 0,
-  pageMovingTimer = 0,
-  shownBehind = null,
-  behindOffTimer = 0;
+let pageFitTimer = 0;
+let pageMovingTimer = 0;
+let shownBehind = null;
+let behindOffTimer = 0;
 // While the Now Playing page opens or closes, the moving background's drift rests (and a new
 // background waits to be drawn), so the motion has the machine to itself.
 function markPageMoving() {
@@ -157,8 +162,9 @@ function fitPlayerPage() {
   const next = Math.max(0, shift + layoutLeft(page));
   if (Math.abs(next - shift) > 0.5) page.style.setProperty('--ytmls-am-page-shift', `${Math.round(next)}px`);
   const width = `${document.documentElement.clientWidth}px`;
-  if (page.style.getPropertyValue('--ytmls-am-page-width') !== width)
+  if (page.style.getPropertyValue('--ytmls-am-page-width') !== width) {
     page.style.setProperty('--ytmls-am-page-width', width);
+  }
   fitArtwork(page);
 }
 // The cover on the Now Playing page: YouTube Music fits it to the page's height, but after the
@@ -171,8 +177,8 @@ function fitArtwork(page) {
     page.style.removeProperty('--ytmls-am-art-max');
     return;
   }
-  let top = 0,
-    el = player;
+  let top = 0;
+  let el = player;
   for (; el && el !== page; el = el.offsetParent) top += el.offsetTop;
   if (el !== page || !page.offsetHeight) return;
   const room = Math.floor(page.offsetHeight - top);
@@ -218,8 +224,8 @@ function fitVideo(page) {
   if (!Number.isFinite(next)) return;
   if (Math.abs(next - current) > 2) page.style.setProperty('--ytmls-am-video-max', `${Math.round(next)}px`);
 }
-let pageObserver = null,
-  observedLayout = null;
+let pageObserver = null;
+let observedLayout = null;
 function watchPlayerPage() {
   const layout = layoutEl();
   if (!layout || layout === observedLayout || typeof MutationObserver === 'undefined') return;
@@ -255,9 +261,9 @@ function refresh(...args) {
 // Music opened straight on Now Playing) is warmed up. Warming up a long playlist (hundreds of
 // songs) laid out the whole page at once and stopped the screen for a moment, often just as the
 // song started.
-let prewarmedBehind = null,
-  prewarmTimer = 0,
-  prewarming = false;
+let prewarmedBehind = null;
+let prewarmTimer = 0;
+let prewarming = false;
 function behindPage() {
   return layoutEl()?.querySelector(':scope > #content, :scope > [slot="content"]') || null;
 }
@@ -266,8 +272,8 @@ function behindKey(behind) {
 }
 function schedulePrewarm() {
   if (prewarming || prewarmTimer || !root.classList.contains('ytmls-am-page-open')) return;
-  const behind = behindPage(),
-    key = behindKey(behind);
+  const behind = behindPage();
+  const key = behindKey(behind);
   if (!behind || !key || key === prewarmedBehind) return;
   if (key === shownBehind) {
     prewarmedBehind = key;
@@ -295,8 +301,8 @@ document.addEventListener('visibilitychange', () => {
 // Frames do not come in a background tab: the steps go on timers there.
 const prewarmStep = fn => (document.hidden ? setTimeout(fn, 0) : requestAnimationFrame(fn));
 function prewarmBehind() {
-  const behind = behindPage(),
-    key = behindKey(behind);
+  const behind = behindPage();
+  const key = behindKey(behind);
   // Only while it is open and still, and the person is not in the middle of something on it.
   if (
     !behind ||
@@ -305,8 +311,9 @@ function prewarmBehind() {
     !root.classList.contains('ytmls-am-page-open') ||
     root.classList.contains('ytmls-am-page-moving') ||
     !prewarmQuiet()
-  )
+  ) {
     return;
+  }
   prewarming = true;
   root.classList.add('ytmls-am-prewarm');
   prewarmStep(() => {
@@ -413,8 +420,9 @@ function refreshMeasured() {
       'ytmls-am-side-peek'
     );
     document.querySelectorAll('.ytmls-am-album-actions').forEach(box => box.remove());
-    if (fullscreenAmbient) updateAmbient();
-    else {
+    if (fullscreenAmbient) {
+      updateAmbient();
+    } else {
       document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove());
       document.getElementById?.('ytmls-fullscreen')?.removeAttribute('data-ambient-ready');
       markBrightBackdrop();
@@ -444,7 +452,9 @@ function refreshMeasured() {
       layout.side = lastSide;
       setTimeout(queueRefresh, 120);
     }
-  } else sideGoneSince = 0;
+  } else {
+    sideGoneSince = 0;
+  }
   lastSide = layout.side;
   schedulePrewarm();
   markBrowsePages();
@@ -477,8 +487,9 @@ function refreshMeasured() {
   root.classList.toggle('ytmls-am-ambient-on', options.ambient);
   root.classList.toggle('ytmls-am-compact', layout.side > 0 && layout.side < 160);
   root.classList.toggle('ytmls-am-no-side', layout.side < 40);
-  if (layout.side >= 40 && root.classList.contains('ytmls-am-drawer-open'))
+  if (layout.side >= 40 && root.classList.contains('ytmls-am-drawer-open')) {
     root.classList.remove('ytmls-am-drawer-open');
+  }
   if (ui.sideToggle) {
     ui.sideToggle.hidden = !guideButton() || layout.side < 40;
     const label = layout.side >= 160 ? 'サイドバーを狭くする' : 'サイドバーを広げる';
@@ -558,8 +569,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes.appleShellEnabled) wanted = changes.appleShellEnabled.newValue !== false;
   if (area === 'local') {
     const changed = {};
-    for (const key of ['appleAmbientEnabled', 'appleSideAutohide', 'appleAlbumButtons'])
+    for (const key of ['appleAmbientEnabled', 'appleSideAutohide', 'appleAlbumButtons']) {
       if (changes[key]) changed[key] = changes[key].newValue;
+    }
     if (Object.keys(changed).length) {
       readOptions(changed);
       if (!options.autohide) toggleSidePeek(false);

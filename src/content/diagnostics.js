@@ -36,13 +36,14 @@ function diagnosticText(snapshot = diagnosticSnapshot(), detailed = false) {
     `Pinned lyrics: ${snapshot.pinned ? 'yes' : 'no'}`,
     `Local lyrics: ${snapshot.local ? 'yes' : 'no'}`
   ];
-  if (!detailed)
+  if (!detailed) {
     return [
       ...basic,
       `Next lyrics: ${typeof prefetchDiagnostics === 'function' ? prefetchDiagnostics() : 'n/a'}`,
       `Perf: ${typeof perfProbeDiagnostics === 'function' ? perfProbeDiagnostics() : 'n/a'}`,
       `Heavy hint: ${typeof perfProbeHint === 'function' ? perfProbeHint() : '-'}`
     ].join('\n');
+  }
   return [
     `Extension: ${snapshot.version}`,
     `State: ${snapshot.health.label}`,
@@ -108,8 +109,8 @@ function playerSizeDiagnostics() {
   if (!page) return 'none';
   const box = el => {
     if (!el) return '-';
-    const r = el.getBoundingClientRect(),
-      cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
     return `${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)} css:${cs.width}/${cs.height} max:${cs.maxWidth}/${cs.maxHeight} pad:${cs.padding} tf:${cs.transform === 'none' ? '-' : cs.transform.slice(0, 40)}`;
   };
   const attrs = el =>
@@ -121,9 +122,11 @@ function playerSizeDiagnostics() {
       : '-';
   const vars = el => {
     const out = [];
-    for (const name of el?.style || [])
-      if (/player|width|height|size|video/i.test(name))
+    for (const name of el?.style || []) {
+      if (/player|width|height|size|video/i.test(name)) {
         out.push(`${name}:${el.style.getPropertyValue(name).trim().slice(0, 30)}`);
+      }
+    }
     return out.join(',') || '-';
   };
   const main = page.querySelector('#main-panel');
@@ -259,8 +262,8 @@ function macPagesDiagnostics() {
               .elementsFromPoint(Math.max(1, ir.left - 14), ir.top + ir.height / 2)
               .slice(0, 8)
               .map(el => {
-                const cs = getComputedStyle(el),
-                  r = el.getBoundingClientRect();
+                const cs = getComputedStyle(el);
+                const r = el.getBoundingClientRect();
                 const bits = [
                   cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ? 'bg:' + cs.backgroundColor : '',
                   cs.backgroundImage !== 'none' ? 'bgimg' : '',
@@ -274,15 +277,16 @@ function macPagesDiagnostics() {
                 return `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}(${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)})${bits ? '{' + bits + '}' : ''}`;
               })
           : [];
-        const px = ir ? Math.max(1, ir.left - 14) : 0,
-          py = ir ? ir.top + ir.height / 2 : 0;
+        const px = ir ? Math.max(1, ir.left - 14) : 0;
+        const py = ir ? ir.top + ir.height / 2 : 0;
         const covering = ir
           ? [...document.querySelectorAll('body *')]
               .filter(el => {
                 if (el === img) return false;
                 const r = el.getBoundingClientRect();
-                if (!(r.left <= px && r.right >= px && r.top <= py && r.bottom >= py) || r.width > innerWidth * 0.8)
+                if (!(r.left <= px && r.right >= px && r.top <= py && r.bottom >= py) || r.width > innerWidth * 0.8) {
                   return false;
+                }
                 const cs = getComputedStyle(el);
                 if (cs.visibility === 'hidden' || cs.display === 'none') return false;
                 return (
@@ -298,8 +302,8 @@ function macPagesDiagnostics() {
               })
               .slice(0, 8)
               .map(el => {
-                const cs = getComputedStyle(el),
-                  r = el.getBoundingClientRect();
+                const cs = getComputedStyle(el);
+                const r = el.getBoundingClientRect();
                 return `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}(${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)} pe:${cs.pointerEvents} op:${cs.opacity} bg:${cs.backgroundColor}${(cs.backdropFilter || 'none') !== 'none' ? ' backdrop' : ''}${cs.boxShadow !== 'none' ? ' shadow' : ''})`;
               })
           : [];
@@ -308,8 +312,8 @@ function macPagesDiagnostics() {
       `page=${(() => {
         const pg = document.querySelector('ytmusic-app-layout > ytmusic-player-page');
         if (!pg) return 'none';
-        const cs = getComputedStyle(pg),
-          r = pg.getBoundingClientRect();
+        const cs = getComputedStyle(pg);
+        const r = pg.getBoundingClientRect();
         return `[${cs.position} left:${cs.left} ml:${cs.marginLeft} pl:${cs.paddingLeft} x:${Math.round(r.left)} w:${Math.round(r.width)} shift:${pg.style.getPropertyValue('--ytmls-am-page-shift') || '-'}]`;
       })()}`,
       `dropdown=${(() => {
@@ -440,8 +444,9 @@ function playerPageLayoutDiagnostics() {
       if (el.closest('#ytmls-panel')) continue;
       if (/comment/i.test(el.localName) || /comment/i.test(el.id || '')) {
         const chain = [];
-        for (let p = el.parentElement; p && p !== page && chain.length < 4; p = p.parentElement)
+        for (let p = el.parentElement; p && p !== page && chain.length < 4; p = p.parentElement) {
           chain.push(describe(p));
+        }
         comments.push(`${describe(el)} < ${chain.join(' < ')}`);
       }
     }
@@ -462,12 +467,12 @@ function playerPageLayoutDiagnostics() {
       .filter(i => i >= 0);
     let beadAt = '-';
     if (thumb && !thumb.hidden) {
-      const t = thumb.getBoundingClientRect(),
-        mid = t.left + t.width / 2;
+      const t = thumb.getBoundingClientRect();
+      const mid = t.left + t.width / 2;
       let best = Infinity;
       tabEls.forEach((tab, i) => {
-        const r = tab.getBoundingClientRect(),
-          d = Math.abs(r.left + r.width / 2 - mid);
+        const r = tab.getBoundingClientRect();
+        const d = Math.abs(r.left + r.width / 2 - mid);
         if (d < best) {
           best = d;
           beadAt = i;

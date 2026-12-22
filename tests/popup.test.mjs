@@ -25,13 +25,13 @@ test('popup version follows manifest rather than a fixed release string', () => 
 
 test('popup: tracking settings restore, save numeric values and report failures', () => {
   let load;
-  const elements = new Map(),
-    writes = [];
+  const elements = new Map();
+  const writes = [];
   const document = {
     createElement: () => ({}),
     addEventListener() {},
     getElementById(id) {
-      if (!elements.has(id))
+      if (!elements.has(id)) {
         elements.set(id, {
           value: '',
           textContent: '',
@@ -46,6 +46,7 @@ test('popup: tracking settings restore, save numeric values and report failures'
             this.handlers[type] = fn;
           }
         });
+      }
       return elements.get(id);
     }
   };
@@ -92,10 +93,10 @@ test('popup: tracking settings restore, save numeric values and report failures'
 });
 
 test('popup: rapid changes are coalesced and closing flushes the latest values', () => {
-  const elements = new Map(),
-    timers = new Map(),
-    events = {},
-    writes = [];
+  const elements = new Map();
+  const timers = new Map();
+  const events = {};
+  const writes = [];
   let timerId = 0;
   const document = {
     createElement: () => ({}),
@@ -146,15 +147,15 @@ test('popup: rapid changes are coalesced and closing flushes the latest values',
 });
 
 test('popup: restored custom choices match runtime and notices expire or report failure', () => {
-  const elements = new Map(),
-    timers = new Map();
-  let count = 0,
-    fail = false;
+  const elements = new Map();
+  const timers = new Map();
+  let count = 0;
+  let fail = false;
   const document = {
     createElement: () => ({}),
     addEventListener() {},
     getElementById(id) {
-      if (!elements.has(id))
+      if (!elements.has(id)) {
         elements.set(id, {
           options: [],
           appendChild(o) {
@@ -162,6 +163,7 @@ test('popup: restored custom choices match runtime and notices expire or report 
           },
           addEventListener() {}
         });
+      }
       return elements.get(id);
     }
   };
@@ -191,8 +193,8 @@ test('popup: restored custom choices match runtime and notices expire or report 
   });
   vm.runInContext(readFileSync(new URL('../extension/popup.js', import.meta.url), 'utf8'), c);
   vm.runInContext(readFileSync(new URL('../extension/provider-list.js', import.meta.url), 'utf8'), c);
-  const font = document.getElementById('fontSizeSelect'),
-    delay = document.getElementById('manualScrollReturnMs');
+  const font = document.getElementById('fontSizeSelect');
+  const delay = document.getElementById('manualScrollReturnMs');
   c.selectRestoredValue(font, 30, 32, 10, 100, v => v + 'px');
   c.selectRestoredValue(delay, 4000, 3500, 1000, 10000, v => v / 1000 + '秒');
   assert.equal(font.value, '30');
@@ -256,8 +258,9 @@ test("the backup page is in Apple's own style: one stylesheet, no icons or glass
     'savedCount',
     'savedBytes',
     'storageMeter'
-  ])
+  ]) {
     assert.match(html, new RegExp(`id="${id}"`), id);
+  }
   assert.match(html, /<script src="backup-layout\.js"><\/script>/);
 });
 

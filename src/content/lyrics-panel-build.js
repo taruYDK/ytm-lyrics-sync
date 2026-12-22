@@ -245,8 +245,9 @@ function bindToolsPane(moreToggle) {
     if (pane.offsetParent) Object.assign(pane.style, lifted);
     pane.style.pointerEvents = 'none';
     const unlift = () => {
-      for (const key of ['position', 'top', 'left', 'width', 'height', 'margin', 'z-index', 'pointer-events'])
+      for (const key of ['position', 'top', 'left', 'width', 'height', 'margin', 'z-index', 'pointer-events']) {
         pane.style.removeProperty(key);
+      }
     };
     glassMorph(pane, anchor, {
       closing: true,
@@ -292,12 +293,14 @@ function bindToolsPane(moreToggle) {
     (toolPaneAnchor?.isConnected ? toolPaneAnchor : candidateButtonEl)?.focus();
   });
   // Another pane replacing the contents during a hand close takes over: stop the shrink.
-  if (typeof MutationObserver === 'function')
+  if (typeof MutationObserver === 'function') {
     new MutationObserver(() => {
-      if (lyricsToolsPaneEl.dataset.morphing === 'closing' && typeof stopGlassMorph === 'function')
+      if (lyricsToolsPaneEl.dataset.morphing === 'closing' && typeof stopGlassMorph === 'function') {
         stopGlassMorph(lyricsToolsPaneEl);
+      }
     }).observe(lyricsToolsPaneEl, {childList: true});
-  if (typeof MutationObserver === 'function')
+  }
+  if (typeof MutationObserver === 'function') {
     new MutationObserver(() => {
       if (lyricsToolsPaneEl.hidden) {
         lyricsToolsPaneEl.wasShown = false;
@@ -305,9 +308,11 @@ function bindToolsPane(moreToggle) {
       }
       if (lyricsToolsPaneEl.wasShown) return;
       lyricsToolsPaneEl.wasShown = true;
-      if (typeof glassMorph === 'function')
+      if (typeof glassMorph === 'function') {
         glassMorph(lyricsToolsPaneEl, toolPaneAnchor?.isConnected ? toolPaneAnchor : candidateButtonEl);
+      }
     }).observe(lyricsToolsPaneEl, {attributes: true, attributeFilter: ['hidden']});
+  }
 }
 
 // Rebuilding the candidate list under a press would swallow the click: wait until it ends.

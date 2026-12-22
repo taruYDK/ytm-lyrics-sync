@@ -360,8 +360,9 @@ function mergeLyricsCacheChange(change) {
     const mine = STATE.lyricsCache.get(key);
     if (!mine || Number(value.ts || 0) > Number(mine.ts || 0)) STATE.lyricsCache.set(key, value);
   }
-  while (STATE.lyricsCache.size > LYRICS_CACHE_MAX_ENTRIES)
+  while (STATE.lyricsCache.size > LYRICS_CACHE_MAX_ENTRIES) {
     STATE.lyricsCache.delete(STATE.lyricsCache.keys().next().value);
+  }
 }
 
 let lyricsCacheSaveTimer = null;

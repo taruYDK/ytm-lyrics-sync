@@ -42,8 +42,8 @@ function el(tag) {
   return node;
 }
 function load({local = {}, sync = {}, version = '3.6.0', toolbar = true} = {}) {
-  const body = el('body'),
-    right = el('div');
+  const body = el('body');
+  const right = el('div');
   let sent = 0;
   const listeners = [];
   const document = {

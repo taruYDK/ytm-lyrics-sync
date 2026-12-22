@@ -30,8 +30,9 @@ test('offset: empty, single point, unknown duration and no mutation', () => {
     [10, NaN],
     [NaN, 100],
     [10, 100]
-  ])
+  ]) {
     assert.equal(offset(points, time, total), 20000);
+  }
 });
 test('editable text: words joined, plain text otherwise', () => {
   assert.equal(editableLineText({words: [{text: 'hello '}, {text: 'world'}]}), 'hello world');

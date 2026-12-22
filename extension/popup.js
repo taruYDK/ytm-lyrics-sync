@@ -15,7 +15,7 @@ function showPopupNotice(element, message, transient = true) {
     void element.offsetWidth;
     element.classList.add('is-saved');
   }
-  if (transient)
+  if (transient) {
     noticeTimers.set(
       element,
       setTimeout(() => {
@@ -24,6 +24,7 @@ function showPopupNotice(element, message, transient = true) {
         noticeTimers.delete(element);
       }, 2200)
     );
+  }
 }
 // A choice restored from a backup that is not in the list is added to it.
 function selectRestoredValue(select, value, fallback, min, max, label) {
@@ -54,10 +55,11 @@ function flushTrackingSettings() {
     if (revision !== trackingSaveRevision) return;
     showPopupNotice(document.getElementById('trackingSettingsStatus'), error ? SAVE_FAILED : '保存しました', !error);
     // Not saved: back to what is.
-    if (error)
+    if (error) {
       chrome.storage.sync.get(YTMLSSettings.defaults('trackingPosition', 'manualScrollReturnMs'), data => {
         if (!chrome.runtime.lastError && revision === trackingSaveRevision) showTrackingSettings(data);
       });
+    }
   });
 }
 function showTrackingSettings(data) {

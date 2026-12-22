@@ -4,9 +4,9 @@
   'use strict';
   const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
   function paint(input) {
-    const min = Number(input.min || 0),
-      max = Number(input.max || 100),
-      value = Number(descriptor.get.call(input));
+    const min = Number(input.min || 0);
+    const max = Number(input.max || 100);
+    const value = Number(descriptor.get.call(input));
     const percent = max > min ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100)) : 0;
     input.style.setProperty('--fill', `${percent}%`);
   }

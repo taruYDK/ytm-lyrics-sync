@@ -2,15 +2,15 @@ import test from 'node:test';
 import assert, {countCode} from './assert.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {featureSource, matchCode, SETTINGS} from './sources.mjs';
+import {featureSource, SETTINGS} from './sources.mjs';
 
 const read = name => fs.readFileSync(new URL(`../extension/${name}`, import.meta.url), 'utf8');
 
 function offscreen() {
-  const workers = [],
-    timers = new Map();
-  let nextTimer = 0,
-    listener = null;
+  const workers = [];
+  const timers = new Map();
+  let nextTimer = 0;
+  let listener = null;
   class Worker {
     constructor() {
       this.sent = [];
@@ -290,8 +290,8 @@ test('button springs: the extension motion switch stops them; touch, pen and dis
 });
 
 function lensPage({stored = {}, reducedMotion = false} = {}) {
-  const listeners = {},
-    changed = [];
+  const listeners = {};
+  const changed = [];
   const classes = new Set();
   const toggle = {
     checked: false,
@@ -493,10 +493,10 @@ test('readings: only the request the worker is on is timed, not the ones still w
 
 test('readings page: an open one is found with getContexts (or uncontrolled clients) and never asked for twice', async () => {
   const run = async ({contexts = null, clientsList = [], createError = null, sendFailures = 0}) => {
-    let created = 0,
-      matchArgs = null,
-      handler,
-      sends = 0;
+    let created = 0;
+    let matchArgs = null;
+    let handler;
+    let sends = 0;
     const chrome = {
       runtime: {
         id: 'self',
@@ -562,8 +562,9 @@ test('one page observer each: the layout watcher marks the motion and fits the p
   assert.doesNotMatch(ew, /new MutationObserver\(syncPageMarks\)/);
   const manifest = JSON.parse(read('manifest.json'));
   const css = manifest.content_scripts.flatMap(c => c.css || []);
-  for (const gone of ['empty-title-size.css', 'external-close.css', 'tab-focus.css', 'lyrics-panel-lift.css'])
+  for (const gone of ['empty-title-size.css', 'external-close.css', 'tab-focus.css', 'lyrics-panel-lift.css']) {
     assert.ok(!css.includes(gone), gone);
+  }
   assert.match(read('lyrics-position.css'), /\(was tab-focus\.css\)/);
 });
 
@@ -672,8 +673,8 @@ test('switch hold: the glass capsule and its wobble only with the glass setting 
 });
 
 test('scroll edge and adaptive contrast: a deeper shade under the top bar once scrolled, a darker capsule tint over a bright background', () => {
-  const js = read('apple-shell.js'),
-    css = read('apple-shell.css');
+  const js = read('apple-shell.js');
+  const css = read('apple-shell.css');
   assert.match(
     js,
     /if \(edgeQueued \|\| !target \|\| \(target !== document\.scrollingElement && target\.id !== 'content'\)\) return;/,
@@ -720,8 +721,8 @@ test('review fixes: the bright tint clears when the background is unknown or gon
 });
 
 test('account menu: under our account button, right edges lined up, in clear dark glass', () => {
-  const js = read('apple-shell.js'),
-    css = read('apple-shell.css');
+  const js = read('apple-shell.js');
+  const css = read('apple-shell.css');
   assert.match(js, /button\('account', 'アカウント', 'account', \(\) => \{\n\s*placeAccountMenu\(\);/);
   assert.match(
     js,
@@ -812,8 +813,9 @@ test('selection glide: the sidebar and the settings categories slide their highl
   const manifest = JSON.parse(read('manifest.json'));
   const js = manifest.content_scripts.flatMap(c => c.js || []);
   assert.ok(js.indexOf('selection-glide.js') >= 0 && js.indexOf('selection-glide.js') < js.indexOf('apple-shell.js'));
-  for (const css of ['apple-shell.css', 'popup.css'])
+  for (const css of ['apple-shell.css', 'popup.css']) {
     assert.match(read(css), /\.ytmls-glide-to:not\(#_\):not\(#_\) \{ background: transparent !important;/);
+  }
 });
 
 test('song position bar: a glass knob while held, under the glass setting', () => {
@@ -830,8 +832,8 @@ test('song position bar: a glass knob while held, under the glass setting', () =
 });
 
 test('song menus: account-menu glass, soft rounded highlight, grow in and shrink back out', () => {
-  const css = read('apple-shell.css'),
-    js = read('apple-shell.js');
+  const css = read('apple-shell.css');
+  const js = read('apple-shell.js');
   assert.match(css, /background: rgb\(30 28 34 \/ \.72\) !important;/);
   assert.match(css, /ytmusic-menu-popup-renderer \{[^}]*transform-origin: 50% 0; animation: ytmls-am-account-in/);
   assert.match(
@@ -904,8 +906,8 @@ test('lyric hover plate fits: desktop lyrics keep a 12px left margin, the plate 
 });
 
 test('song menus: a second press on the ⋮ that opened one closes it; the dropdown is not faded as a whole (the glass keeps its blur)', () => {
-  const js = read('apple-shell.js'),
-    css = read('apple-shell.css');
+  const js = read('apple-shell.js');
+  const css = read('apple-shell.css');
   assert.match(
     js,
     /songMenuOpener = lastPress && performance\.now\(\) - lastPress\.at < 1500 \? lastPress\.el : null;/
@@ -952,8 +954,8 @@ test('now-playing display: a new song slides the old title up and away and the n
 });
 
 test('next song peek: resting on 次へ shows the next queue song on a glass card', () => {
-  const js = read('apple-shell.js'),
-    css = read('apple-shell.css');
+  const js = read('apple-shell.js');
+  const css = read('apple-shell.css');
   assert.match(
     js,
     /bindNextPeek\(button\('next', '次へ', 'next', \(\) => \{ swapIcon\(ui\.next, ICONS\.next, 'next'\); transport\.next\(\); \}\)\),/
@@ -965,8 +967,8 @@ test('next song peek: resting on 次へ shows the next queue song on a glass car
 
 test("和訳: a Japanese translation under each line of foreign lyrics, from the browser's own translator (menu switch per song, setting for all songs)", () => {
   const src = name => fs.readFileSync(new URL(`../src/content/${name}`, import.meta.url), 'utf8');
-  const lt = src('lyrics-translation.js'),
-    practice = featureSource('practice');
+  const lt = src('lyrics-translation.js');
+  const practice = featureSource('practice');
   assert.match(
     JSON.parse(fs.readFileSync(new URL('../src/content-order.json', import.meta.url), 'utf8')).join(','),
     /lyrics-translation\.js,practice\.js/
@@ -977,18 +979,18 @@ test("和訳: a Japanese translation under each line of foreign lyrics, from the
     /if \(count\(\/\[\\p\{Script=Hiragana\}\\p\{Script=Katakana\}\]\/gu\)\) return 'ja';/,
     'Japanese lyrics are not translated'
   );
-  matchCode(practice, /\['和訳','showTranslation','translate'\]\];/);
-  matchCode(
+  assert.match(practice, /\['和訳','showTranslation','translate'\]\];/);
+  assert.match(
     practice,
     /if\(key==='showTranslation'&&on\)void startLyricsTranslationFromClick\(STATE\.lines\);/,
     'the download starts from the click'
   );
-  matchCode(
+  assert.match(
     practice,
     /if\(prep\.error\)\{if\(own\)showTranslationNotice\(prep\.error\);\}/,
     'quiet when on only by the setting for all songs'
   );
-  matchCode(practice, /showTranslation:data\.showTranslation===true/);
+  assert.match(practice, /showTranslation:data\.showTranslation===true/);
   assert.match(read('popup.html'), /id="showTranslationToggle"/);
   assert.ok(SETTINGS.spec('showTranslation'));
   assert.match(read('player-bridge.js'), /translation: translate,/);
@@ -996,8 +998,8 @@ test("和訳: a Japanese translation under each line of foreign lyrics, from the
 });
 
 test('Apple-style toolbar motions: play/pause morph, 次へ/前へ slide, artwork crossfade, volume waves, page rise, shuffle/repeat hop', () => {
-  const js = read('apple-shell.js'),
-    css = read('apple-shell.css');
+  const js = read('apple-shell.js');
+  const css = read('apple-shell.css');
   assert.match(js, /else swapIcon\(ui\.play, playing \? ICONS\.pause : ICONS\.play\);/);
   assert.match(
     js,
@@ -1032,9 +1034,9 @@ test('old code gone: the word fill has only the soft-edged way (no step / smooth
 });
 
 test('lighter: the bridge sends less while paused, the song id is parsed only when the address changes, glass surfaces reuse their measured places for a new cover, the title is measured after the frame', () => {
-  const bridge = read('player-bridge.js'),
-    glass = read('music-glass.js'),
-    shell = read('apple-shell.js');
+  const bridge = read('player-bridge.js');
+  const glass = read('music-glass.js');
+  const shell = read('apple-shell.js');
   assert.match(bridge, /timer=setTimeout\(\(\)=>\{timer=null;publish\(\);schedule\(\);\},paused\?250:34\);/);
   assert.match(
     bridge,
@@ -1060,7 +1062,7 @@ test('lighter: the bridge sends less while paused, the song id is parsed only wh
 
 test('文字サイズを曲ごとに覚える: a settings switch (off at first), in the backup', () => {
   assert.match(read('popup.html'), /id="fontSizePerSongToggle"/);
-  matchCode(
+  assert.match(
     featureSource('practice'),
     /if\(!practiceGlobal\.fontSizePerSong\)prefs\.fontSize=practiceGlobal\.fontSize;/
   );
@@ -1074,9 +1076,9 @@ test('reading/translation note does not push the lyric tool buttons', () => {
 
 test('translation note also shows under the 和訳 switch, as the second line of its row', () => {
   const practice = featureSource('practice');
-  matchCode(practice, /showLyricsReadingStatus\(menuOpen\?'':text\);showTranslationMenuNote\(text\);/);
-  matchCode(practice, /button\[data-setting="showTranslation"\] \.ytmls-menu-name/);
-  matchCode(practice, /note\.className='ytmls-menu-sub'/);
+  assert.match(practice, /showLyricsReadingStatus\(menuOpen\?'':text\);showTranslationMenuNote\(text\);/);
+  assert.match(practice, /button\[data-setting="showTranslation"\] \.ytmls-menu-name/);
+  assert.match(practice, /note\.className='ytmls-menu-sub'/);
 });
 
 test('page tabs glass covers up to the window top and across, so rows do not show through', () => {
@@ -1113,11 +1115,11 @@ test('moving background: the cover average colour under the shapes (no dark gaps
 
 test('全画面で表示 opens without lyrics too, with a note and the playing song name', () => {
   const practice = featureSource('practice');
-  matchCode(practice, /if \(!STATE\.enabled \|\| practiceFullscreen \|\| !practiceHasSong\(\)\) return;/);
-  matchCode(
+  assert.match(practice, /if \(!STATE\.enabled \|\| practiceFullscreen \|\| !practiceHasSong\(\)\) return;/);
+  assert.match(
     practice,
     /button\.classList\.contains\('ytmls-menu-reset'\)\?!ready:!\(STATE\.enabled&&practiceHasSong\(\)\)/
   );
-  matchCode(practice, /main\.textContent='この曲の歌詞はありません'/);
-  matchCode(practice, /navigator\.mediaSession\?\.metadata/);
+  assert.match(practice, /main\.textContent='この曲の歌詞はありません'/);
+  assert.match(practice, /navigator\.mediaSession\?\.metadata/);
 });

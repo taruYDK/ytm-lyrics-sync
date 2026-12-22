@@ -5,7 +5,7 @@ const cache = new Map();
 self.onmessage = async event => {
   const {id, text} = event.data;
   try {
-    if (!tokenizerPromise)
+    if (!tokenizerPromise) {
       tokenizerPromise = new Promise((resolve, reject) => {
         self.kuromoji
           .builder({dicPath: new URL('vendor/kuromoji/dict/', self.location.href).href})
@@ -14,6 +14,7 @@ self.onmessage = async event => {
         tokenizerPromise = null;
         throw error;
       });
+    }
     const tokenizer = await tokenizerPromise;
     let tokens = cache.get(text);
     if (!tokens) {

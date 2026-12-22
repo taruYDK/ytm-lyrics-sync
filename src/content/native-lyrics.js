@@ -16,11 +16,12 @@ function nativeLyricsBrowseId(response) {
     response?.contents?.singleColumnMusicWatchNextResultsRenderer?.tabbedRenderer?.watchNextTabbedResultsRenderer?.tabs;
   if (!Array.isArray(tabs)) return null;
   for (const item of tabs) {
-    const tab = item?.tabRenderer,
-      endpoint = tab?.endpoint?.browseEndpoint;
+    const tab = item?.tabRenderer;
+    const endpoint = tab?.endpoint?.browseEndpoint;
     const kind = endpoint?.browseEndpointContextSupportedConfigs?.browseEndpointContextMusicConfig?.pageType;
-    if (!tab?.unselectable && kind === 'MUSIC_PAGE_TYPE_TRACK_LYRICS' && typeof endpoint.browseId === 'string')
+    if (!tab?.unselectable && kind === 'MUSIC_PAGE_TYPE_TRACK_LYRICS' && typeof endpoint.browseId === 'string') {
       return endpoint.browseId;
+    }
   }
   return null;
 }
@@ -32,11 +33,11 @@ function parseNativeTimedLyrics(response) {
   const lines = data.timedLyricsData
     .map(item => {
       const cue = item?.cueRange;
-      const start = cue?.startTimeMilliseconds,
-        end = cue?.endTimeMilliseconds;
+      const start = cue?.startTimeMilliseconds;
+      const end = cue?.endTimeMilliseconds;
       if (start == null || end == null || start === '' || end === '') return null;
-      const time = Number(start) / 1000,
-        finish = Number(end) / 1000;
+      const time = Number(start) / 1000;
+      const finish = Number(end) / 1000;
       if (
         typeof item.lyricLine !== 'string' ||
         !item.lyricLine.trim() ||
@@ -44,8 +45,9 @@ function parseNativeTimedLyrics(response) {
         !Number.isFinite(finish) ||
         time < 0 ||
         finish <= time
-      )
+      ) {
         return null;
+      }
       return {text: item.lyricLine, time, end: finish};
     })
     .filter(Boolean)

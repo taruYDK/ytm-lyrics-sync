@@ -86,8 +86,9 @@ function crossfadeToNewSong(motionTrack) {
   const before = lyricsMotionTrack;
   if (motionTrack) lyricsMotionTrack = motionTrack;
   const motionAllowed = !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  if (!motionAllowed || !motionTrack || !before || motionTrack === before || !listEl.querySelector('.ytmls-line'))
+  if (!motionAllowed || !motionTrack || !before || motionTrack === before || !listEl.querySelector('.ytmls-line')) {
     return;
+  }
   const rect = listEl.getBoundingClientRect();
   if (rect.width && rect.height) {
     const ghost = listEl.cloneNode(true);
@@ -185,8 +186,8 @@ function fillLyricWords(div, line) {
   // inside a box but may between two. Japanese line-breaking rules (no ー、。っ」 at the start
   // of a line, no 「（ at its end) do not reach across boxes, so a word that must not start a
   // line is kept with the one before it (white-space: nowrap around both).
-  let group = null,
-    previousText = '';
+  let group = null;
+  let previousText = '';
   line.words.forEach((word, wi) => {
     const span = document.createElement('span');
     span.className = 'ytmls-word';
@@ -200,8 +201,10 @@ function fillLyricWords(div, line) {
       if (!group) {
         group = document.createElement('span');
         group.className = 'ytmls-word-keep';
-        if (before) (div.replaceChild(group, before), group.appendChild(before));
-        else div.appendChild(group);
+        if (before) {
+          div.replaceChild(group, before);
+          group.appendChild(before);
+        } else div.appendChild(group);
       }
       group.appendChild(span);
     } else {

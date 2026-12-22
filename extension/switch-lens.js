@@ -14,10 +14,10 @@
   const root = document.documentElement;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   // How long the glass stays after a flip or a let-go: long enough to see it travel and land.
-  const LENS_MS = 450,
-    SLIDER_LENS_MS = 300;
-  let wanted = true,
-    motion = true;
+  const LENS_MS = 450;
+  const SLIDER_LENS_MS = 300;
+  let wanted = true;
+  let motion = true;
   const on = () => wanted && motion && !reduced.matches;
   const apply = () => root.classList.toggle('ytmls-switch-lens', on());
   try {
@@ -53,11 +53,12 @@
     if (!el || !root.classList.contains('ytmls-switch-lens')) return;
     clearTimeout(timers.get(el));
     el.classList.add('is-lens');
-    if (ms)
+    if (ms) {
       timers.set(
         el,
         setTimeout(() => el.classList.remove('is-lens'), ms)
       );
+    }
   }
   // Glass from the moment a switch or a slider is pressed, kept while it is held, and for a moment
   // after it is let go (a switch also gets its full time again when it flips, below).
@@ -93,11 +94,11 @@
   // Sliders: while a knob is held, the lens stretches along the track and thins the faster it is
   // dragged, and fills out again when the pointer slows or stops. Only a number on the slider
   // (--ytmls-lens-stretch, 0 to .35), read by the held knob's transform; nothing while it rests.
-  let held = null,
-    lastX = 0,
-    lastT = 0,
-    speed = 0,
-    settleTimer = 0;
+  let held = null;
+  let lastX = 0;
+  let lastT = 0;
+  let speed = 0;
+  let settleTimer = 0;
   const stretchTo = value => held?.style.setProperty('--ytmls-lens-stretch', value.toFixed(3));
   document.addEventListener(
     'pointerdown',
@@ -142,8 +143,8 @@
   // The setting itself, in 見た目と動き.
   // A save that fails puts the switch back and says so (like the other settings switches).
   document.getElementById('switchLensToggle')?.addEventListener('change', event => {
-    const toggle = event.target,
-      value = toggle.checked;
+    const toggle = event.target;
+    const value = toggle.checked;
     const failed = () => {
       toggle.checked = !value;
       const status = document.getElementById('motionStatus');

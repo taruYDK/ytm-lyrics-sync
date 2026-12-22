@@ -59,8 +59,8 @@ test('outro: the next song colour seeps in from two corners and fades with the c
     /\.ytmls-next-tint \{[\s\S]*?position: absolute; inset: 0; z-index: -1;[\s\S]*?mask-composite: intersect;/
   );
   // A colour that adds colour: a near-white or grey cover gives no tint (it washed the background out).
-  const start = js.indexOf('function outroTintTone'),
-    end = js.indexOf('function hideOutroTint');
+  const start = js.indexOf('function outroTintTone');
+  const end = js.indexOf('function hideOutroTint');
   const tone = new Function(js.slice(start, end) + '; return outroTintTone;')();
   assert.equal(tone(250, 250, 250), '');
   assert.equal(tone(20, 20, 25), '');
@@ -159,8 +159,8 @@ test('when the song changes to the outro card song, its cover takes off at once 
 
 test('the outro cover flight moves only transform (smooth even while the page is busy with the new song)', () => {
   const js = read('src/content/outro-next.js');
-  const start = js.indexOf('const flight = ghost.animate('),
-    end = js.indexOf('{duration: 640', start);
+  const start = js.indexOf('const flight = ghost.animate(');
+  const end = js.indexOf('{duration: 640', start);
   const frames = js.slice(start, end);
   assert.match(frames, /transform:/);
   assert.doesNotMatch(frames, /borderRadius|boxShadow/);
@@ -224,8 +224,8 @@ test('fullscreen: Space presses the menu rows and the next-song card when reache
 });
 
 test('the cover flight into and out of the fullscreen view moves only transform and opacity', () => {
-  const text = read('src/content/practice-fullscreen.js'),
-    fly = text.slice(text.indexOf('function flyPracticeCover'));
+  const text = read('src/content/practice-fullscreen.js');
+  const fly = text.slice(text.indexOf('function flyPracticeCover'));
   assert.match(
     fly,
     /run\(shadow, \{transform: away, opacity: 0\}, \{transform: 'none', opacity: 1\}\);\s*const flight = run\(ghost, \{transform: away\}, \{transform: 'none'\}\);/

@@ -7,8 +7,8 @@ const read = p =>
 
 test('cache writes coalesce and serialize the latest cache only once', () => {
   const timers = new Map();
-  let id = 0,
-    writes = [];
+  let id = 0;
+  let writes = [];
   const c = vm.createContext({
     STATE: {lyricsCache: new Map()},
     setTimeout: fn => {
@@ -36,8 +36,8 @@ function bridgeWorld(
   {now = () => 0, setTimeout = () => 1, clearTimeout = () => {}, querySelector = () => null} = {}
 ) {
   const listeners = {};
-  let posts = 0,
-    lastOut = null;
+  let posts = 0;
+  let lastOut = null;
   class EventTarget {
     addEventListener(type, fn) {
       (listeners[type] ||= []).push(fn);
@@ -95,8 +95,8 @@ function bridgeWorld(
 }
 
 test('bridge throttles metadata, stops while disabled and resumes', () => {
-  let now = 0,
-    reads = 0;
+  let now = 0;
+  let reads = 0;
   const timers = new Map();
   let id = 0;
   const player = {
@@ -135,8 +135,8 @@ test('bridge throttles metadata, stops while disabled and resumes', () => {
 });
 
 test('offscreen setup is shared and rejects invalid requests', async () => {
-  let handler,
-    created = 0;
+  let handler;
+  let created = 0;
   const c = vm.createContext({
     clients: {matchAll: async () => []},
     chrome: {
@@ -165,10 +165,10 @@ test('offscreen setup is shared and rejects invalid requests', async () => {
 });
 
 test('shared dictionary worker terminates after idle and is recreated on demand', () => {
-  let listener,
-    worker,
-    created = 0,
-    terminated = 0;
+  let listener;
+  let worker;
+  let created = 0;
+  let terminated = 0;
   const timers = new Map();
   let id = 0;
   const c = vm.createContext({
@@ -259,9 +259,9 @@ test('real dictionary initializes and tokenizes inside worker global without pag
 });
 
 test('bridge toggles current playback and rejects stale or disabled commands', () => {
-  let state = 1,
-    plays = 0,
-    pauses = 0;
+  let state = 1;
+  let plays = 0;
+  let pauses = 0;
   const player = {
     getVideoData: () => ({video_id: 'song'}),
     getCurrentTime: () => 0,
@@ -412,7 +412,8 @@ test('empty state measurements ignore unrelated page and lyric-row updates', () 
 });
 
 test('combined display settings preserve defaults and newer changes', () => {
-  let listener, finish;
+  let listener;
+  let finish;
   const classes = new Map();
   const c = vm.createContext({
     document: {documentElement: {classList: {toggle: (name, value) => classes.set(name, value)}}},
@@ -445,10 +446,10 @@ test('combined display settings preserve defaults and newer changes', () => {
 });
 
 test('tracking skips paused or hidden frames while seek and play force updates', () => {
-  const frames = [],
-    events = {};
-  let updates = [],
-    fullscreenUpdates = 0;
+  const frames = [];
+  const events = {};
+  let updates = [];
+  let fullscreenUpdates = 0;
   const video = {
     isConnected: true,
     paused: true,
@@ -510,8 +511,8 @@ test('tracking skips paused or hidden frames while seek and play force updates',
 });
 
 test('watchdog allows resumed display a fresh tracking grace period', () => {
-  let now = 10000,
-    recoveries = 0;
+  let now = 10000;
+  let recoveries = 0;
   const state = {
     enabled: true,
     hasSync: true,
@@ -546,8 +547,8 @@ test('watchdog allows resumed display a fresh tracking grace period', () => {
 });
 
 test('a paused seek highlights the new row even before the bridge publishes its updated time', () => {
-  const frames = [],
-    events = {};
+  const frames = [];
+  const events = {};
   const video = {
     isConnected: true,
     paused: true,
@@ -586,8 +587,9 @@ test('a paused seek highlights the new row even before the bridge publishes its 
     timingOffsetSeconds: () => 0,
     listEl: {children: STATE.lines.map(() => ({classList: {toggle() {}}}))}
   });
-  for (const name of ['player-bridge', 'lyrics-storage', 'playback-guard', 'tracking'])
+  for (const name of ['player-bridge', 'lyrics-storage', 'playback-guard', 'tracking']) {
     vm.runInContext(read('src/content/' + name + '.js'), c);
+  }
   c.scrollCurrentLineIntoView = () => true;
   c.ensureVideoListener();
   video.currentTime = 75;
@@ -603,8 +605,8 @@ test('a paused seek highlights the new row even before the bridge publishes its 
 });
 
 test('a seeked event during the track-start guard does not jump to the previous track time', () => {
-  const frames = [],
-    events = {};
+  const frames = [];
+  const events = {};
   const video = {
     isConnected: true,
     paused: false,
@@ -649,8 +651,9 @@ test('a seeked event during the track-start guard does not jump to the previous 
     timingOffsetSeconds: () => 0,
     listEl: {children: STATE.lines.map(() => ({classList: {toggle() {}}}))}
   });
-  for (const name of ['player-bridge', 'lyrics-storage', 'playback-guard', 'tracking'])
+  for (const name of ['player-bridge', 'lyrics-storage', 'playback-guard', 'tracking']) {
     vm.runInContext(read('src/content/' + name + '.js'), c);
+  }
   c.scrollCurrentLineIntoView = () => true;
   c.ensureVideoListener();
   video.currentTime = 75;
@@ -782,17 +785,18 @@ test('軽量モード was removed: a saved "on" is cleared once, and no class is
 
 test('light: the menu is measured only on change, the pointer light is not inherited, the line fill writes only the piece it passes', () => {
   const read = p => fs.readFileSync(p, 'utf8');
-  const ui = read('src/content/helpful-ui.js'),
-    css = read('extension/liquid-glass.css'),
-    style = read('extension/style.css'),
-    tracking = read('src/content/tracking.js');
+  const ui = read('src/content/helpful-ui.js');
+  const css = read('extension/liquid-glass.css');
+  const style = read('extension/style.css');
+  const tracking = read('src/content/tracking.js');
   assert.match(
     ui,
     /if \(key !== packedMenuFor\) \{ packedMenuFor = key; measureMoreMenu\(menu, body, details, merge\); \}/
   );
   assert.match(ui, /more\.closest\?\.\('#ytmls-fullscreen'\) \? Infinity/);
-  for (const name of ['hot', 'mx', 'my'])
+  for (const name of ['hot', 'mx', 'my']) {
     assert.match(css, new RegExp(`@property --lg-${name} \\{[^}]*inherits: false;`));
+  }
   assert.doesNotMatch(style, /\[style\*="--ytmls-word-progress"\]/);
   assert.match(
     tracking,

@@ -58,12 +58,12 @@ function readingSnapshot(entries) {
       : value
   );
 }
-const TIMING_KEY = 'ytmlsTrackTimingOffsetsV174',
-  EDITS_KEY = 'ytmlsLyricsEditsV199',
-  PINNED_KEY = 'ytmlsPinnedLyricsV200',
-  LOCAL_KEY = 'ytmlsLocalLyricsV200',
-  READINGS_KEY = 'ytmlsManualReadingsV256',
-  READINGS_MIGRATED_KEY = 'ytmlsReadingsMigratedV262';
+const TIMING_KEY = 'ytmlsTrackTimingOffsetsV174';
+const EDITS_KEY = 'ytmlsLyricsEditsV199';
+const PINNED_KEY = 'ytmlsPinnedLyricsV200';
+const LOCAL_KEY = 'ytmlsLocalLyricsV200';
+const READINGS_KEY = 'ytmlsManualReadingsV256';
+const READINGS_MIGRATED_KEY = 'ytmlsReadingsMigratedV262';
 const UNSAFE_NAMES = ['__proto__', 'prototype', 'constructor'];
 const hasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 // The song a message is about, or null (a name that would reach an object's built-ins is no song).
@@ -112,8 +112,9 @@ async function undoChange(message) {
   const map = {...(data[item.key] || {})};
   // Compared field order aside (readingSnapshot): storage can give the fields back in another
   // order, and the same data then read as "changed since", and the undo was refused.
-  if (readingSnapshot(map[item.id] ?? null) !== item.after)
+  if (readingSnapshot(map[item.id] ?? null) !== item.after) {
     throw new Error('保存後に変更されています。上書きを防ぐため取り消せません。');
+  }
   if (item.before == null) delete map[item.id];
   else map[item.id] = item.before;
   await localDataCall('set', {[item.key]: map});
@@ -174,15 +175,16 @@ async function nudgeTiming(message) {
   if (!id) throw badAction();
   if (![100, -100].includes(message.deltaMs)) throw new Error('補正量が不正です。');
   const {[TIMING_KEY]: map} = await readMaps([TIMING_KEY]);
-  const entry = map[id],
-    before = songCopy(map, id);
+  const entry = map[id];
+  const before = songCopy(map, id);
   const points = timingPoints(entry);
   const offsets = points.map(point => point.offsetMs);
   const delta = Math.max(-20000 - Math.min(...offsets), Math.min(20000 - Math.max(...offsets), message.deltaMs));
   if (!delta) return {ok: true, data: {[TIMING_KEY]: map}};
   for (const point of points) point.offsetMs += delta;
-  if (points.length === 1 && points[0].offsetMs === 0) delete map[id];
-  else {
+  if (points.length === 1 && points[0].offsetMs === 0) {
+    delete map[id];
+  } else {
     map[id] = {
       ...(isMap(entry) ? entry : {}),
       points,
@@ -231,8 +233,9 @@ async function restoreBackup(message) {
 }
 
 async function deleteTracks(message) {
-  if (!Array.isArray(message.videoIds) || !message.videoIds.every(id => typeof id === 'string'))
+  if (!Array.isArray(message.videoIds) || !message.videoIds.every(id => typeof id === 'string')) {
     throw new Error('曲IDが不正です。');
+  }
   const maps = await readMaps(USER_DATA_KEYS);
   for (const map of Object.values(maps)) for (const id of message.videoIds) delete map[id];
   return saveMaps(maps);
@@ -259,12 +262,12 @@ async function deleteLocalLyrics(message) {
 
 // One song's data under one key: put in its place, or taken away (entry null).
 async function saveEntry(message) {
-  const {key, entry} = message,
-    id = songId(message);
+  const {key, entry} = message;
+  const id = songId(message);
   if (!id || !USER_DATA_KEYS.includes(key)) throw badAction();
   const maps = await readMaps(key === LOCAL_KEY ? [key, EDITS_KEY] : [key]);
-  const map = maps[key],
-    before = songCopy(map, id);
+  const map = maps[key];
+  const before = songCopy(map, id);
   if (
     key === READINGS_KEY &&
     'expectedEntries' in message &&
@@ -272,8 +275,9 @@ async function saveEntry(message) {
   ) {
     throw new Error('ほかの画面で読み仮名が更新されました。編集画面を開き直してください。');
   }
-  if (entry == null) delete map[id];
-  else {
+  if (entry == null) {
+    delete map[id];
+  } else {
     YTMLSBackupValidation.local({[key]: {[id]: entry}});
     if (!isMap(entry)) throw new Error('保存データの形式が不正です。');
     map[id] = entry;
@@ -286,8 +290,8 @@ async function saveEntry(message) {
 
 // The user's changes to one candidate's lines (entry null: back to the lyrics as they came).
 async function saveLyricsEdit(message) {
-  const id = songId(message),
-    candidateId = String(message.candidateId || '');
+  const id = songId(message);
+  const candidateId = String(message.candidateId || '');
   if (!id) throw badAction();
   if (!candidateId || UNSAFE_NAMES.includes(candidateId)) throw new Error('候補IDが不正です。');
   const {[EDITS_KEY]: map} = await readMaps([EDITS_KEY]);

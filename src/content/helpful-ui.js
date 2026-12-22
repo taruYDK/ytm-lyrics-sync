@@ -7,8 +7,8 @@ function createReturnRing() {
   svg.setAttribute('viewBox', '0 0 16 16');
   svg.setAttribute('aria-hidden', 'true');
   svg.classList.add('ytmls-return-ring');
-  const track = document.createElementNS(ns, 'circle'),
-    arc = document.createElementNS(ns, 'circle');
+  const track = document.createElementNS(ns, 'circle');
+  const arc = document.createElementNS(ns, 'circle');
   for (const circle of [track, arc]) {
     circle.setAttribute('cx', '8');
     circle.setAttribute('cy', '8');
@@ -40,13 +40,15 @@ function restartReturnCountdown(ring, ms) {
 function helpfulStatus() {
   if (STATE.contextInvalidated) return 'ページの再読み込みが必要です';
   if (!STATE.enabled) return '拡張機能はOFFです';
-  if (STATE.isSearching)
+  if (STATE.isSearching) {
     return STATE.hasLyricsResult
       ? '取得済み・ほかの候補を検索中' + (STATE.source ? ' · ' + STATE.source : '')
       : '歌詞を検索中…';
+  }
   // While lyrics play normally the source badge says enough; only exceptions get text.
-  if (STATE.hasLyricsResult)
+  if (STATE.hasLyricsResult) {
     return (STATE.hasSync ? '' : '同期時刻のない歌詞') + (STATE.source ? ' · ' + STATE.source : '');
+  }
   return STATE.lastTrackKey ? '同期歌詞が見つかりません' : '曲の読み込み待ち';
 }
 function fitMoreMenu(more, menu) {
@@ -176,11 +178,12 @@ function updateHelpfulUi() {
     for (const button of menu.querySelectorAll('button')) updateHelpfulMenuHint(button);
     packMoreMenu(menu);
   }
-  if (helpfulTimer === null)
+  if (helpfulTimer === null) {
     helpfulTimer = setTimeout(() => {
       helpfulTimer = null;
       updateHelpfulUi();
     }, 500);
+  }
 }
 
 function updateHelpfulMenuHint(button) {
@@ -202,8 +205,9 @@ function updateHelpfulMenuHint(button) {
   const reason = show ? button.title || COMMON_MENU_HINT : '';
   if (hint.textContent !== reason) hint.textContent = reason;
   const common = reason === COMMON_MENU_HINT;
-  if (typeof hint.toggleAttribute === 'function' && hint.hasAttribute('data-common') !== common)
+  if (typeof hint.toggleAttribute === 'function' && hint.hasAttribute('data-common') !== common) {
     hint.toggleAttribute('data-common', common);
+  }
 }
 
 // ---------- Light that follows the pointer on the glass (liquid-glass.css, ytmls-lg-follow) ----------
@@ -211,9 +215,9 @@ function updateHelpfulMenuHint(button) {
 (() => {
   if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
   const SURFACES = '#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane';
-  let lit = null,
-    frame = 0,
-    lastEvent = null;
+  let lit = null;
+  let frame = 0;
+  let lastEvent = null;
   const off = () => {
     lit?.classList.remove('ytmls-lg-follow');
     lit = null;

@@ -74,11 +74,12 @@ function buildFullscreenNowPlaying(box) {
     if (step === undefined) return;
     event.preventDefault();
     event.stopPropagation();
-    const media = getVideoElement(),
-      duration = getAuthoritativeDuration(media),
-      time = getAuthoritativePlaybackTime(media);
-    if (Number.isFinite(duration) && duration > 0 && Number.isFinite(time))
+    const media = getVideoElement();
+    const duration = getAuthoritativeDuration(media);
+    const time = getAuthoritativePlaybackTime(media);
+    if (Number.isFinite(duration) && duration > 0 && Number.isFinite(time)) {
       seekTo(Math.min(1, Math.max(0, (time + step) / duration)));
+    }
   });
   box.nowSeeking = () => seeking;
   // Over the bar: the time and the lyric sung at that point, like the top bar's tip (apple-shell.js,
@@ -89,14 +90,14 @@ function buildFullscreenNowPlaying(box) {
   tip.innerHTML = '<span class="ytmls-am-tip-time"></span><span class="ytmls-am-tip-lyric"></span>';
   box.append(tip);
   const showTip = event => {
-    const media = getVideoElement(),
-      duration = getAuthoritativeDuration(media);
+    const media = getVideoElement();
+    const duration = getAuthoritativeDuration(media);
     if (!Number.isFinite(duration) || duration <= 0) {
       tip.classList.remove('is-on');
       return;
     }
-    const ratio = ratioAt(event),
-      time = ratio * duration;
+    const ratio = ratioAt(event);
+    const time = ratio * duration;
     let lyric = '';
     try {
       lyric = globalThis.ytmlsLyricAt?.(time, duration) || '';
@@ -108,9 +109,9 @@ function buildFullscreenNowPlaying(box) {
     lyricEl.hidden = !lyric;
     tip.classList.toggle('has-lyric', Boolean(lyric));
     const track = progress.querySelector('.ytmls-full-progress-track').getBoundingClientRect();
-    const x = track.left + track.width * ratio,
-      gap = 32,
-      width = tip.offsetWidth;
+    const x = track.left + track.width * ratio;
+    const gap = 32;
+    const width = tip.offsetWidth;
     tip.style.left = `${Math.round(x + gap + width <= innerWidth - 8 ? x + gap : Math.max(8, x - gap - width))}px`;
     tip.style.top = `${Math.round(track.top - tip.offsetHeight - 10)}px`;
     tip.classList.add('is-on');
@@ -146,7 +147,10 @@ function buildFullscreenNowPlaying(box) {
       return;
     }
     const media = getVideoElement();
-    if (name === 'play' && media) media.paused ? media.play() : media.pause();
+    if (name === 'play' && media) {
+      if (media.paused) media.play();
+      else media.pause();
+    }
   };
   // Shuffle and repeat at the two ends, like the Mac's full screen player (only with the Mac-style
   // screen's controls, which know how to press YouTube Music's own).
@@ -220,8 +224,9 @@ function buildFullscreenNowPlaying(box) {
       box.classList.add('ytmls-full-idle');
     }, 3000);
   };
-  for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel'])
+  for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) {
     box.addEventListener(type, wake, {passive: true});
+  }
   // With the controls faded (ytmls-full-idle), the artwork and title glide down by half of what
   // faded under them, so what is left sits in the middle of the screen (apple-shell.css). The
   // distance is measured only when the left side changes size (not on every idle).
@@ -231,11 +236,13 @@ function buildFullscreenNowPlaying(box) {
     // change while idle) or the no-lyrics glide's scale made the distance too short.
     box.nowCenterObserver = new ResizeObserver(() => {
       const shift = `${Math.max(0, Math.round((now.offsetHeight - head.offsetHeight) / 2))}px`;
-      if (now.style.getPropertyValue('--ytmls-idle-shift') !== shift)
+      if (now.style.getPropertyValue('--ytmls-idle-shift') !== shift) {
         now.style.setProperty('--ytmls-idle-shift', shift);
+      }
       // On the view too: a song without lyrics moves its note (in the list, beside this column) up by it.
-      if (box.style.getPropertyValue('--ytmls-idle-shift') !== shift)
+      if (box.style.getPropertyValue('--ytmls-idle-shift') !== shift) {
         box.style.setProperty('--ytmls-idle-shift', shift);
+      }
     });
     box.nowCenterObserver.observe(now);
   }
@@ -316,8 +323,8 @@ function updateFullscreenNowPlaying(box, now = false) {
     const ratio = (known ? Math.min(1, Math.max(0, time / duration)) : 0).toFixed(4);
     if (progress.style.getPropertyValue('--progress') !== ratio) progress.style.setProperty('--progress', ratio);
     // Moved by the compositor (a transform), five times a second with a short linear glide between.
-    const line = box.nowTimeline,
-      scale = `scaleX(${ratio})`;
+    const line = box.nowTimeline;
+    const scale = `scaleX(${ratio})`;
     if (line && line.style.transform !== scale) line.style.transform = scale;
   }
   const timelineOn = STATE.fullscreenProgressLine === false ? 'off' : 'on';
@@ -326,8 +333,8 @@ function updateFullscreenNowPlaying(box, now = false) {
   if (box.dataset.idleCenter !== idleCenter) box.dataset.idleCenter = idleCenter;
   const elapsed = known ? fullscreenNowTime(time) : '0:00';
   const remaining = known ? `-${fullscreenNowTime(duration - time)}` : '';
-  const elapsedEl = progress.querySelector('.ytmls-full-elapsed'),
-    remainingEl = progress.querySelector('.ytmls-full-remaining');
+  const elapsedEl = progress.querySelector('.ytmls-full-elapsed');
+  const remainingEl = progress.querySelector('.ytmls-full-remaining');
   if (elapsedEl.textContent !== elapsed) elapsedEl.textContent = elapsed;
   if (remainingEl.textContent !== remaining) remainingEl.textContent = remaining;
   const valueText = known ? `${elapsed} / ${fullscreenNowTime(duration)}` : '';

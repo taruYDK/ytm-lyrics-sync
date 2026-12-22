@@ -7,9 +7,9 @@ const PROVIDER_HELPERS =
   "function trackKeyWanted(k){return Boolean(k)&&(k===STATE.lastTrackKey||Boolean(STATE.prefetchKeys&&STATE.prefetchKeys.has(k)));}function providerStatus(k,t){if(k===STATE.lastTrackKey&&typeof setStatus==='function')setStatus(t);}\n";
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 function requestHarness(response) {
-  let handler,
-    last,
-    canceled = false;
+  let handler;
+  let last;
+  let canceled = false;
   const c = vm.createContext({
     chrome: {
       runtime: {
@@ -119,8 +119,8 @@ test('legacy Better Lyrics GET never reads or sends JWT in the URL', async () =>
   assert.equal(new URL(requested).searchParams.has('token'), false);
 });
 test('English lookup sends only required words and retries after failure', async () => {
-  let calls = 0,
-    requests = [];
+  let calls = 0;
+  let requests = [];
   const c = vm.createContext({
     chrome: {
       runtime: {
@@ -138,8 +138,8 @@ test('English lookup sends only required words and retries after failure', async
   assert.deepEqual(Array.from(requests[1].words), ['hello']);
 });
 test('English dictionary stays in service and only requested entries are returned', async () => {
-  let handler,
-    loads = 0;
+  let handler;
+  let loads = 0;
   const c = vm.createContext({
     chrome: {
       runtime: {

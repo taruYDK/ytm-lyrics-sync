@@ -27,7 +27,7 @@ function lyricsTranslationViaBridge(op, payload) {
     sendToPlayerBridge({type: 'translation', payload: {id, op, ...payload}});
   });
 }
-if (typeof ytmlsBridge !== 'undefined')
+if (typeof ytmlsBridge !== 'undefined') {
   ytmlsBridge.listen(message => {
     if (message?.type !== 'translation-result') return;
     const waiting = lyricsTranslationWaiting.get(message.payload?.id);
@@ -37,6 +37,7 @@ if (typeof ytmlsBridge !== 'undefined')
     if (message.payload.error) waiting.reject(Error(String(message.payload.error)));
     else waiting.resolve(message.payload.result);
   });
+}
 
 // The language of the lyrics as a whole ('en', 'ko', …), or '' when it cannot be told. The kind of
 // letters decides when it can (kana: Japanese, Hangul: Korean, Chinese characters only: Chinese);
@@ -45,9 +46,9 @@ if (typeof ytmlsBridge !== 'undefined')
 function lyricsScriptLanguage(sample) {
   const count = re => (sample.match(re) || []).length;
   if (count(/[\p{Script=Hiragana}\p{Script=Katakana}]/gu)) return 'ja';
-  const hangul = count(/\p{Script=Hangul}/gu),
-    han = count(/\p{Script=Han}/gu),
-    latin = count(/\p{Script=Latin}/gu);
+  const hangul = count(/\p{Script=Hangul}/gu);
+  const han = count(/\p{Script=Han}/gu);
+  const latin = count(/\p{Script=Latin}/gu);
   const cyrillic = count(/\p{Script=Cyrillic}/gu);
   const most = Math.max(hangul, han, latin, cyrillic);
   if (!most) return '';
@@ -69,9 +70,12 @@ async function detectLyricsLanguage(text) {
       const results = await detector.detect(sample);
       detector.destroy?.();
       const best = results?.[0];
-      if (best && best.confidence > 0.4 && best.detectedLanguage !== 'und')
+      if (best && best.confidence > 0.4 && best.detectedLanguage !== 'und') {
         detected = String(best.detectedLanguage).split('-')[0];
-    } else detected = String((await lyricsTranslationViaBridge('detect', {text: sample})) || '');
+      }
+    } else {
+      detected = String((await lyricsTranslationViaBridge('detect', {text: sample})) || '');
+    }
     if (detected && detected !== 'ja') return detected;
   } catch (_) {}
   return 'en';
@@ -131,11 +135,12 @@ async function prepareLyricsTranslation(lines) {
   return result;
 }
 async function prepareLyricsTranslationNow(lines) {
-  if (!lyricsTranslationLocal() && typeof ytmlsBridge === 'undefined')
+  if (!lyricsTranslationLocal() && typeof ytmlsBridge === 'undefined') {
     return {
       error:
         'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。パソコン版の Chrome 138 以降、Edge 148 以降で使えます）'
     };
+  }
   const source = await detectLyricsLanguage(lines.map(line => line.text || '').join('\n'));
   if (source === 'ja') return {error: '日本語の歌詞のため、和訳なし'};
   if (!source) return {error: '歌詞の言語が分からなかったため、和訳できませんでした'};
@@ -148,7 +153,8 @@ async function prepareLyricsTranslationNow(lines) {
         'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。パソコン版の Chrome 138 以降、Edge 148 以降で使えます）'
     };
   }
-  if (availability === 'unavailable')
+  if (availability === 'unavailable') {
     return {error: `この言語（${source}）からの和訳には、このブラウザーが対応していません`};
+  }
   return {source, availability};
 }

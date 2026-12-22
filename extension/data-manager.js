@@ -199,8 +199,9 @@ for (const button of document.querySelectorAll('.segmented [data-view]')) {
     const select = document.getElementById('trackView');
     if (select.value === button.dataset.view) return;
     select.value = button.dataset.view;
-    for (const other of document.querySelectorAll('.segmented [data-view]'))
+    for (const other of document.querySelectorAll('.segmented [data-view]')) {
       other.setAttribute('aria-checked', String(other === button));
+    }
     select.dispatchEvent(new Event('change'));
   });
 }
@@ -230,8 +231,9 @@ document.getElementById('deleteTracks').addEventListener('click', async () => {
     !window.confirm(
       `${ids.length}曲の保存データを本当に削除しますか？\n${names}\n補正・編集・固定歌詞・ローカル歌詞・手動検索条件・手動ふりがな・曲別表示設定・旧版のしおりを削除します。元に戻すにはバックアップが必要です。`
     )
-  )
+  ) {
     return;
+  }
   setBusy(true);
   try {
     await mutateData({action: 'deleteTracks', videoIds: ids});

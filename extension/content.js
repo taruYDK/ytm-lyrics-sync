@@ -43,9 +43,9 @@ function japaneseReadingRanges(text, tokens) {
     if (start < 0) continue;
     cursor = start + surface.length;
     if (!/[\p{Script=Han}々〆ヶ]/u.test(surface) || !token.reading || token.reading === '*') continue;
-    let base = surface,
-      reading = toReadingHiragana(token.reading),
-      offset = start;
+    let base = surface;
+    let reading = toReadingHiragana(token.reading);
+    let offset = start;
     // Keep matching kana outside ruby, e.g. 歩く -> 歩(ある)く.
     while (base && reading && /^[ぁ-ゖァ-ヶー]/u.test(base) && toReadingHiragana(base[0]) === reading[0]) {
       base = base.slice(1);
@@ -66,8 +66,9 @@ function englishReadingRanges(text, dictionary) {
   for (const match of text.matchAll(/[A-Za-z]+(?:['’][A-Za-z]+)*/g)) {
     const key = match[0].toLowerCase().replaceAll('’', "'");
     const reading = Object.prototype.hasOwnProperty.call(dictionary, key) ? dictionary[key] : '';
-    if (typeof reading === 'string' && reading)
+    if (typeof reading === 'string' && reading) {
       ranges.push({start: match.index, end: match.index + match[0].length, reading});
+    }
   }
   return ranges;
 }
@@ -77,11 +78,11 @@ function readingPartsForFragment(text, offset, ranges) {
   const parts = [];
   let cursor = 0;
   for (const range of ranges) {
-    const start = Math.max(offset, range.start),
-      end = Math.min(offset + text.length, range.end);
+    const start = Math.max(offset, range.start);
+    const end = Math.min(offset + text.length, range.end);
     if (start >= end) continue;
-    const localStart = start - offset,
-      localEnd = end - offset;
+    const localStart = start - offset;
+    const localEnd = end - offset;
     if (localStart > cursor) parts.push({text: text.slice(cursor, localStart), reading: ''});
     const mora = range.reading.match(/.[ぁぃぅぇぉゃゅょァィゥェォャュョ]?/gu) || [];
     const from = Math.floor(((start - range.start) * mora.length) / (range.end - range.start));
@@ -138,8 +139,9 @@ function layoutManualLineReadings(text, ranges, ja = true, en = true, automatic 
   return (
     ranges
       .flatMap(range => {
-        if (range.lineIndex === undefined || range.start !== 0 || range.end !== text.length || !range.reading)
+        if (range.lineIndex === undefined || range.start !== 0 || range.end !== text.length || !range.reading) {
           return [range];
+        }
         const tokens = Array.from(
           text.matchAll(/[\p{Script=Han}々〆ヶ]+|[A-Za-z]+(?:['’][A-Za-z]+)*|[^\p{Script=Han}々〆ヶA-Za-z]+/gu),
           m => ({
@@ -170,17 +172,19 @@ function layoutManualLineReadings(text, ranges, ja = true, en = true, automatic 
             const hints = [token.text, known].filter(Boolean);
             for (const hint of hints) {
               if (normalized.startsWith(toReadingHiragana(hint), offset)) {
-                const end = offset + hint.length,
-                  rest = align(index + 1, end);
-                if (rest)
+                const end = offset + hint.length;
+                const rest = align(index + 1, end);
+                if (rest) {
                   return [{start: token.start, end: token.end, reading: range.reading.slice(offset, end)}, ...rest];
+                }
               }
             }
             const last = index === tokens.length - 1;
             for (let end = last ? normalized.length : offset + 1; end <= normalized.length; end++) {
               const rest = align(index + 1, end);
-              if (rest)
+              if (rest) {
                 return [{start: token.start, end: token.end, reading: range.reading.slice(offset, end)}, ...rest];
+              }
             }
           }
           failed.add(key);
@@ -195,8 +199,8 @@ function layoutManualLineReadings(text, ranges, ja = true, en = true, automatic 
         const carriers = tokens.filter(t => t.variable && (/[\p{Script=Han}々〆ヶ]/u.test(t.text) ? ja : en));
         if (!carriers.length) return [{start: 0, end: text.length, reading: range.reading, whole: true}];
         const total = carriers.reduce((n, t) => n + t.text.length, 0);
-        let used = 0,
-          from = 0;
+        let used = 0;
+        let from = 0;
         return carriers.map((t, i) => {
           used += t.text.length;
           const to = i === carriers.length - 1 ? mora.length : Math.round((used * mora.length) / total);
@@ -276,13 +280,15 @@ function kanaToRomaji(value) {
     じ: 'j',
     び: 'by',
     ぴ: 'py'
-  }))
+  })) {
     for (const [small, v] of [
       ['ゃ', 'a'],
       ['ゅ', 'u'],
       ['ょ', 'o']
-    ])
+    ]) {
       digraph[c + small] = stem + v;
+    }
+  }
   Object.assign(digraph, {
     ふぁ: 'fa',
     ふぃ: 'fi',
@@ -298,8 +304,8 @@ function kanaToRomaji(value) {
     ゔぇ: 've',
     ゔぉ: 'vo'
   });
-  let out = '',
-    geminate = false;
+  let out = '';
+  let geminate = false;
   for (let i = 0; i < hira.length; i++) {
     const c = hira[i];
     if (c === 'っ') {
@@ -575,8 +581,8 @@ globalThis.ytmlsPerfOn = false;
 // around each loop: apple-shell.js and the content script add to it through ytmlsPerfAdd.
 const perfProbeOwn = new Map();
 globalThis.ytmlsPerfAdd = (name, ms) => {
-  const now = performance.now(),
-    slot = Math.floor(now / 1000);
+  const now = performance.now();
+  const slot = Math.floor(now / 1000);
   let entry = perfProbeOwn.get(name);
   if (!entry) {
     entry = {slots: new Map(), max: 0};
@@ -605,8 +611,9 @@ function perfProbeStart() {
   const keep = entry => {
     perfProbeFrames.push(entry);
     const cutoff = performance.now() - 20000;
-    while (perfProbeFrames.length && (perfProbeFrames[0].startTime < cutoff || perfProbeFrames.length > 400))
+    while (perfProbeFrames.length && (perfProbeFrames[0].startTime < cutoff || perfProbeFrames.length > 400)) {
       perfProbeFrames.shift();
+    }
   };
   try {
     new PerformanceObserver(list => list.getEntries().forEach(keep)).observe({
@@ -663,7 +670,7 @@ function perfProbeFramesText() {
   );
   const bySource = new Map();
   let scriptTotal = 0;
-  for (const entry of frames)
+  for (const entry of frames) {
     for (const script of entry.scripts || []) {
       const file =
         String(script.sourceURL || '')
@@ -674,6 +681,7 @@ function perfProbeFramesText() {
       bySource.set(key, (bySource.get(key) || 0) + script.duration);
       scriptTotal += script.duration;
     }
+  }
   const top = [...bySource]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6)
@@ -691,10 +699,10 @@ function perfProbeHint() {
   const cutoff = performance.now() - 20000;
   const frames = perfProbeFrames.filter(entry => entry.startTime >= cutoff);
   if (frames.length < 5) return '重さは問題ありません';
-  let page = 0,
-    ext = 0,
-    layout = 0,
-    total = 0;
+  let page = 0;
+  let ext = 0;
+  let layout = 0;
+  let total = 0;
   for (const entry of frames) {
     total += entry.duration;
     if (entry.styleAndLayoutStart) layout += Math.max(0, entry.startTime + entry.duration - entry.styleAndLayoutStart);
@@ -712,13 +720,16 @@ function perfProbeHint() {
     })
     .sort((a, b) => b[1] - a[1])[0];
   if (page > ext * 3 && page > layout) return 'YouTube Music 自身の処理が重い（拡張機能の設定では軽くなりにくい）';
-  if (layout > total * 0.4 && layout > page)
+  if (layout > total * 0.4 && layout > page) {
     return '画面の描き直しが多い → 設定の「画面のアニメーション」をオフ、または「ぼかしたジャケットを背景に敷く」を「止まった」に';
+  }
   const name = own?.[0] || '';
-  if (/background|ambient/i.test(name))
+  if (/background|ambient/i.test(name)) {
     return '動く背景が重い → 設定の「ぼかしたジャケットを背景に敷く」を「止まった」か「使わない」に';
-  if (/lyrics tracking|word/i.test(name))
+  }
+  if (/lyrics tracking|word/i.test(name)) {
     return '歌詞を追う処理が重い → 設定の「歌っている単語を光らせる」か「行ごとの歌詞を左から塗る」をオフに';
+  }
   return ext > page
     ? '拡張機能の処理が重い → 設定の「画面のアニメーション」をオフにすると軽くなります'
     : 'YouTube Music 自身の処理が重い（拡張機能の設定では軽くなりにくい）';
@@ -834,7 +845,7 @@ globalThis.ytmlsSongLevelNote = () => {
   return db > 0 ? `この曲は +${db.toFixed(1)}dB 上げています` : `この曲は ${Math.abs(db).toFixed(1)}dB 下げています`;
 };
 
-if (typeof ytmlsBridge !== 'undefined')
+if (typeof ytmlsBridge !== 'undefined') {
   ytmlsBridge.listen(data => {
     if (!data || data.type !== 'snapshot') return;
     const payload = data.payload || {};
@@ -908,6 +919,7 @@ if (typeof ytmlsBridge !== 'undefined')
       }
     }
   }, false);
+}
 
 function getFreshPlayerSnapshot(maxAgeMs = 900) {
   const snap = STATE.playerSnapshot;
@@ -969,8 +981,8 @@ function getAuthoritativeDuration(media = getVideoElement()) {
 function applyLyricsTypeSettings() {
   const root = typeof document === 'undefined' ? null : document.documentElement;
   if (!root?.dataset) return;
-  const weight = STATE.lyricsWeight,
-    spacing = STATE.lyricsSpacing;
+  const weight = STATE.lyricsWeight;
+  const spacing = STATE.lyricsSpacing;
   let changed = false;
   if (root.dataset.ytmlsLyricsWeight !== weight) {
     root.dataset.ytmlsLyricsWeight = weight;
@@ -1038,8 +1050,9 @@ function applyLoadedSettings(data) {
 // The line being sung shown again where it is now (its timing or look changed).
 function refreshCurrentLine() {
   const media = getVideoElement();
-  if (media && STATE.hasSync && canTrackCurrentPlayback(media))
+  if (media && STATE.hasSync && canTrackCurrentPlayback(media)) {
     updateHighlight(getAuthoritativePlaybackTime(media) || 0, true);
+  }
 }
 
 // Song data (edits, timing, pinned and own lyrics) saved here or in another tab.
@@ -1063,11 +1076,13 @@ function applyLocalDataChanges(changes) {
   if (editsForShownChanged && lyricsToolsPaneMode !== 'edit' && typeof activeOriginalLyricsCandidate === 'function') {
     const candidate = activeOriginalLyricsCandidate();
     const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
-    if (candidate && info && STATE.lastTrackKey)
+    if (candidate && info && STATE.lastTrackKey) {
       applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
+    }
   }
-  if (typeof LYRICS_CACHE_STORAGE_KEY !== 'undefined' && changes[LYRICS_CACHE_STORAGE_KEY])
+  if (typeof LYRICS_CACHE_STORAGE_KEY !== 'undefined' && changes[LYRICS_CACHE_STORAGE_KEY]) {
     mergeLyricsCacheChange(changes[LYRICS_CACHE_STORAGE_KEY]);
+  }
   if (changes[TRACK_TIMING_OFFSETS_STORAGE_KEY]) {
     updateTrackTimingControl();
     if (STATE.enabled) refreshCurrentLine();
@@ -1108,8 +1123,9 @@ function applySettingChanges(changes) {
   if (changes.wordGlow) applySettings();
   if (changes.lyricsWeight || changes.lyricsSpacing) applyLyricsTypeSettings();
   // Turned on in the outro: the card comes now; turned off: it goes.
-  if (changes.outroNextSong && typeof showOutroNext === 'function')
+  if (changes.outroNextSong && typeof showOutroNext === 'function') {
     void showOutroNext(STATE.outroNextSong && STATE.lyricsOutro);
+  }
   if (changes.focusFade) {
     applySettings();
     refreshCurrentLine();
@@ -1170,8 +1186,9 @@ function getPlayerPageTabs() {
     now &&
     now - playerPageTabsCache.at < 120 &&
     playerPageTabsCache.tabs.every(el => el.isConnected)
-  )
+  ) {
     return playerPageTabsCache.tabs.slice();
+  }
   const out = [];
   const seen = new Set();
   // Looked for inside the Now Playing page (its tab strip first), not the whole document: each
@@ -1201,8 +1218,9 @@ function getPlayerPageTabs() {
           strips.length > 1 &&
           el.closest?.('#tabs, tp-yt-paper-tabs, paper-tabs') !== strip &&
           strips.includes(el.closest?.('#tabs, tp-yt-paper-tabs, paper-tabs'))
-        )
+        ) {
           continue;
+        }
         if (!isUsableTabElement(el)) continue;
         if (el.closest && el.closest('[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"]')) continue;
         out.push(el);
@@ -1270,8 +1288,9 @@ function findLyricsTabButton() {
         const selector = '[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"]';
         return panel?.matches(selector) || panel?.querySelector(selector);
       })
-    )
+    ) {
       return tab;
+    }
   }
 
   // 通常のタブ要素からラベルで特定。
@@ -1361,16 +1380,18 @@ function isLyricsViewVisibleNow() {
     !layout.hasAttribute('player-page-open') &&
     !layout.hasAttribute('player-fullscreened') &&
     !renderer.closest('#ytmls-fullscreen')
-  )
+  ) {
     return false;
+  }
   const tabs = getPlayerPageTabs();
   const chosen = tabs.find(tab => tab.getAttribute('aria-selected') === 'true');
-  if (chosen)
+  if (chosen) {
     return (
       isLyricsLabelText(normalizedTabText(chosen)) ||
       chosen.getAttribute('aria-controls')?.split(/\s+/).includes(renderer.id) ||
       false
     );
+  }
   try {
     const style = getComputedStyle(renderer);
     return (
@@ -1395,7 +1416,7 @@ function clickLyricsTab(tab) {
   let attempted = false;
   for (const target of targets) {
     try {
-      target.focus && target.focus({preventScroll: true});
+      target.focus?.({preventScroll: true});
     } catch (_) {}
     try {
       if (typeof PointerEvent === 'function') {
@@ -1636,8 +1657,9 @@ function isNextContentViewActive() {
       pageType.includes('UPNEXT') ||
       pageType.includes('QUEUE') ||
       pageType.includes('NEXT')
-    )
+    ) {
       return true;
+    }
   }
 
   // 最終fallback: Lyrics/Relatedのどちらも選択されておらず、Up nextタブが存在する場合。
@@ -1674,8 +1696,9 @@ function noteUserInteraction(event) {
   // 「次のコンテンツ」表示中の操作は永久キャンセルではなく、2秒タイマーをリセットするだけ。
   if (!STATE.enabled || !STATE.autoLyricsOnIdle) return;
   let nextView;
-  if (event.type === 'wheel' && now - lastWheelViewCheckAt < 80) nextView = lastWheelNextView;
-  else {
+  if (event.type === 'wheel' && now - lastWheelViewCheckAt < 80) {
+    nextView = lastWheelNextView;
+  } else {
     nextView = isNextContentViewActive();
     lastWheelNextView = nextView;
     lastWheelViewCheckAt = now;
@@ -1879,11 +1902,12 @@ function flashSeekLine(row) {
   );
   seekFlash = {row, sheen, animation};
   // A small bounce of the line itself (scale: added to the wave's translate, nothing replaced).
-  if (typeof row.animate === 'function')
+  if (typeof row.animate === 'function') {
     row.animate([{scale: '1'}, {scale: '1.025', offset: 0.35}, {scale: '1'}], {
       duration: 360,
       easing: 'cubic-bezier(.3, .7, .4, 1)'
     });
+  }
   const release = () => {
     sheen.remove();
     if (seekFlash?.animation !== animation) return;
@@ -1924,12 +1948,14 @@ function hideExternalBackdrop(side, tab) {
       externalHiddenContent.add(el);
     }
   };
-  if (side.contains(tabs)) visit(side);
-  else
+  if (side.contains(tabs)) {
+    visit(side);
+  } else {
     for (const el of side.children) {
       el.classList.add('ytmls-external-obscured');
       externalHiddenContent.add(el);
     }
+  }
 }
 
 function nativeLyricsDisabled(tab) {
@@ -2200,8 +2226,9 @@ function updateLyricsToolsUi() {
   if (candidateButtonEl) {
     const count = STATE.lyricCandidates.length;
     // The count is a small badge; rebuilt only when it changes.
-    if (typeof candidateButtonEl.replaceChildren !== 'function') candidateButtonEl.textContent = `歌詞候補 ${count}`;
-    else if (candidateButtonEl.dataset.count !== String(count)) {
+    if (typeof candidateButtonEl.replaceChildren !== 'function') {
+      candidateButtonEl.textContent = `歌詞候補 ${count}`;
+    } else if (candidateButtonEl.dataset.count !== String(count)) {
       candidateButtonEl.dataset.count = String(count);
       const badge = document.createElement('span');
       badge.className = 'ytmls-count';
@@ -2484,8 +2511,9 @@ function renderCandidatePane() {
 function refreshCandidatePane() {
   updateLyricsToolsUi();
   candidateRefreshPending = false;
-  if (!lyricsToolsPaneEl || lyricsToolsPaneEl.hidden || lyricsToolsPaneMode !== 'candidates' || candidateSaveBusy)
+  if (!lyricsToolsPaneEl || lyricsToolsPaneEl.hidden || lyricsToolsPaneMode !== 'candidates' || candidateSaveBusy) {
     return;
+  }
   if (lyricsToolsPaneEl.dataset.morphing === 'closing') return;
   if (candidatePointerDown) {
     candidateRefreshPending = true;
@@ -2569,7 +2597,9 @@ function renderLyricsFindResults(list, query) {
       const mark = document.createElement('mark');
       mark.textContent = text.slice(at, at + key.length);
       body.append(text.slice(0, at), mark, text.slice(at + key.length));
-    } else body.textContent = text;
+    } else {
+      body.textContent = text;
+    }
     row.append(time, body);
     row.disabled = !timed;
     row.addEventListener('click', () => {
@@ -2587,8 +2617,9 @@ function renderLyricsFindPane() {
     return;
   }
   lyricsToolsPaneMode = 'find';
-  for (const button of [candidateButtonEl, manualSearchButtonEl, editLyricsButtonEl, localLyricsButtonEl])
+  for (const button of [candidateButtonEl, manualSearchButtonEl, editLyricsButtonEl, localLyricsButtonEl]) {
     button?.setAttribute('aria-pressed', 'false');
+  }
   lyricsFindButtonEl?.setAttribute('aria-pressed', 'true');
   lyricsToolsPaneEl.replaceChildren();
   lyricsToolsPaneEl.hidden = false;
@@ -3099,13 +3130,14 @@ function diagnosticText(snapshot = diagnosticSnapshot(), detailed = false) {
     `Pinned lyrics: ${snapshot.pinned ? 'yes' : 'no'}`,
     `Local lyrics: ${snapshot.local ? 'yes' : 'no'}`
   ];
-  if (!detailed)
+  if (!detailed) {
     return [
       ...basic,
       `Next lyrics: ${typeof prefetchDiagnostics === 'function' ? prefetchDiagnostics() : 'n/a'}`,
       `Perf: ${typeof perfProbeDiagnostics === 'function' ? perfProbeDiagnostics() : 'n/a'}`,
       `Heavy hint: ${typeof perfProbeHint === 'function' ? perfProbeHint() : '-'}`
     ].join('\n');
+  }
   return [
     `Extension: ${snapshot.version}`,
     `State: ${snapshot.health.label}`,
@@ -3171,8 +3203,8 @@ function playerSizeDiagnostics() {
   if (!page) return 'none';
   const box = el => {
     if (!el) return '-';
-    const r = el.getBoundingClientRect(),
-      cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
     return `${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)} css:${cs.width}/${cs.height} max:${cs.maxWidth}/${cs.maxHeight} pad:${cs.padding} tf:${cs.transform === 'none' ? '-' : cs.transform.slice(0, 40)}`;
   };
   const attrs = el =>
@@ -3184,9 +3216,11 @@ function playerSizeDiagnostics() {
       : '-';
   const vars = el => {
     const out = [];
-    for (const name of el?.style || [])
-      if (/player|width|height|size|video/i.test(name))
+    for (const name of el?.style || []) {
+      if (/player|width|height|size|video/i.test(name)) {
         out.push(`${name}:${el.style.getPropertyValue(name).trim().slice(0, 30)}`);
+      }
+    }
     return out.join(',') || '-';
   };
   const main = page.querySelector('#main-panel');
@@ -3322,8 +3356,8 @@ function macPagesDiagnostics() {
               .elementsFromPoint(Math.max(1, ir.left - 14), ir.top + ir.height / 2)
               .slice(0, 8)
               .map(el => {
-                const cs = getComputedStyle(el),
-                  r = el.getBoundingClientRect();
+                const cs = getComputedStyle(el);
+                const r = el.getBoundingClientRect();
                 const bits = [
                   cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ? 'bg:' + cs.backgroundColor : '',
                   cs.backgroundImage !== 'none' ? 'bgimg' : '',
@@ -3337,15 +3371,16 @@ function macPagesDiagnostics() {
                 return `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}(${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)})${bits ? '{' + bits + '}' : ''}`;
               })
           : [];
-        const px = ir ? Math.max(1, ir.left - 14) : 0,
-          py = ir ? ir.top + ir.height / 2 : 0;
+        const px = ir ? Math.max(1, ir.left - 14) : 0;
+        const py = ir ? ir.top + ir.height / 2 : 0;
         const covering = ir
           ? [...document.querySelectorAll('body *')]
               .filter(el => {
                 if (el === img) return false;
                 const r = el.getBoundingClientRect();
-                if (!(r.left <= px && r.right >= px && r.top <= py && r.bottom >= py) || r.width > innerWidth * 0.8)
+                if (!(r.left <= px && r.right >= px && r.top <= py && r.bottom >= py) || r.width > innerWidth * 0.8) {
                   return false;
+                }
                 const cs = getComputedStyle(el);
                 if (cs.visibility === 'hidden' || cs.display === 'none') return false;
                 return (
@@ -3361,8 +3396,8 @@ function macPagesDiagnostics() {
               })
               .slice(0, 8)
               .map(el => {
-                const cs = getComputedStyle(el),
-                  r = el.getBoundingClientRect();
+                const cs = getComputedStyle(el);
+                const r = el.getBoundingClientRect();
                 return `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}(${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)} pe:${cs.pointerEvents} op:${cs.opacity} bg:${cs.backgroundColor}${(cs.backdropFilter || 'none') !== 'none' ? ' backdrop' : ''}${cs.boxShadow !== 'none' ? ' shadow' : ''})`;
               })
           : [];
@@ -3371,8 +3406,8 @@ function macPagesDiagnostics() {
       `page=${(() => {
         const pg = document.querySelector('ytmusic-app-layout > ytmusic-player-page');
         if (!pg) return 'none';
-        const cs = getComputedStyle(pg),
-          r = pg.getBoundingClientRect();
+        const cs = getComputedStyle(pg);
+        const r = pg.getBoundingClientRect();
         return `[${cs.position} left:${cs.left} ml:${cs.marginLeft} pl:${cs.paddingLeft} x:${Math.round(r.left)} w:${Math.round(r.width)} shift:${pg.style.getPropertyValue('--ytmls-am-page-shift') || '-'}]`;
       })()}`,
       `dropdown=${(() => {
@@ -3503,8 +3538,9 @@ function playerPageLayoutDiagnostics() {
       if (el.closest('#ytmls-panel')) continue;
       if (/comment/i.test(el.localName) || /comment/i.test(el.id || '')) {
         const chain = [];
-        for (let p = el.parentElement; p && p !== page && chain.length < 4; p = p.parentElement)
+        for (let p = el.parentElement; p && p !== page && chain.length < 4; p = p.parentElement) {
           chain.push(describe(p));
+        }
         comments.push(`${describe(el)} < ${chain.join(' < ')}`);
       }
     }
@@ -3525,12 +3561,12 @@ function playerPageLayoutDiagnostics() {
       .filter(i => i >= 0);
     let beadAt = '-';
     if (thumb && !thumb.hidden) {
-      const t = thumb.getBoundingClientRect(),
-        mid = t.left + t.width / 2;
+      const t = thumb.getBoundingClientRect();
+      const mid = t.left + t.width / 2;
       let best = Infinity;
       tabEls.forEach((tab, i) => {
-        const r = tab.getBoundingClientRect(),
-          d = Math.abs(r.left + r.width / 2 - mid);
+        const r = tab.getBoundingClientRect();
+        const d = Math.abs(r.left + r.width / 2 - mid);
         if (d < best) {
           best = d;
           beadAt = i;
@@ -3742,15 +3778,17 @@ function isLyricsPanelActive() {
     STATE.enabled &&
     lyricsRendererEl === externalLyricsHost &&
     panelEl?.parentElement === externalLyricsHost
-  )
+  ) {
     return true;
+  }
   if (
     !lyricsRendererEl ||
     !lyricsRendererEl.isConnected ||
     lyricsRendererEl.getAttribute('page-type') !== 'MUSIC_PAGE_TYPE_TRACK_LYRICS' ||
     panelEl?.parentElement !== lyricsRendererEl
-  )
+  ) {
     return false;
+  }
   const selected = getSelectedPlayerTab();
   if (!selected) return true; // Older layouts expose only the renderer's page-type.
   return isLyricsLabelText(tabLabel(selected));
@@ -4081,8 +4119,9 @@ function bindToolsPane(moreToggle) {
     if (pane.offsetParent) Object.assign(pane.style, lifted);
     pane.style.pointerEvents = 'none';
     const unlift = () => {
-      for (const key of ['position', 'top', 'left', 'width', 'height', 'margin', 'z-index', 'pointer-events'])
+      for (const key of ['position', 'top', 'left', 'width', 'height', 'margin', 'z-index', 'pointer-events']) {
         pane.style.removeProperty(key);
+      }
     };
     glassMorph(pane, anchor, {
       closing: true,
@@ -4128,12 +4167,14 @@ function bindToolsPane(moreToggle) {
     (toolPaneAnchor?.isConnected ? toolPaneAnchor : candidateButtonEl)?.focus();
   });
   // Another pane replacing the contents during a hand close takes over: stop the shrink.
-  if (typeof MutationObserver === 'function')
+  if (typeof MutationObserver === 'function') {
     new MutationObserver(() => {
-      if (lyricsToolsPaneEl.dataset.morphing === 'closing' && typeof stopGlassMorph === 'function')
+      if (lyricsToolsPaneEl.dataset.morphing === 'closing' && typeof stopGlassMorph === 'function') {
         stopGlassMorph(lyricsToolsPaneEl);
+      }
     }).observe(lyricsToolsPaneEl, {childList: true});
-  if (typeof MutationObserver === 'function')
+  }
+  if (typeof MutationObserver === 'function') {
     new MutationObserver(() => {
       if (lyricsToolsPaneEl.hidden) {
         lyricsToolsPaneEl.wasShown = false;
@@ -4141,9 +4182,11 @@ function bindToolsPane(moreToggle) {
       }
       if (lyricsToolsPaneEl.wasShown) return;
       lyricsToolsPaneEl.wasShown = true;
-      if (typeof glassMorph === 'function')
+      if (typeof glassMorph === 'function') {
         glassMorph(lyricsToolsPaneEl, toolPaneAnchor?.isConnected ? toolPaneAnchor : candidateButtonEl);
+      }
     }).observe(lyricsToolsPaneEl, {attributes: true, attributeFilter: ['hidden']});
+  }
 }
 
 // Rebuilding the candidate list under a press would swallow the click: wait until it ends.
@@ -4168,8 +4211,9 @@ function lyricsHealthState() {
   if (STATE.recoveryActiveUntil > now) {
     return {key: 'recovering', label: '再同期中', title: STATE.recoveryReason || '歌詞を再同期しています'};
   }
-  if (STATE.isSearching)
+  if (STATE.isSearching) {
     return {key: 'searching', label: '取得中', title: STATE.statusText || '同期歌詞を探しています'};
+  }
   if (STATE.hasLyricsResult && STATE.hasSync) {
     const detail = STATE.source ? sourceLabel(STATE.source, STATE.syncLevel) : '同期歌詞';
     return {key: 'synced', label: '同期済み', title: detail};
@@ -4332,8 +4376,8 @@ let trackTimingPreview = null;
 let trackTimingRenderedVideoId = '';
 // 歌い出しで押して合わせる: its note, and the song its 元に戻す belongs to (the note goes back to
 // the explanation when another song plays).
-let trackTimingTapNoteEl = null,
-  trackTimingTapVideoId = '';
+let trackTimingTapNoteEl = null;
+let trackTimingTapVideoId = '';
 const TAP_NOTE_DEFAULT = '歌詞の行が歌い出した瞬間に押すと、ずれを自動で合わせます。';
 
 function clampTrackOffsetMs(value) {
@@ -4356,8 +4400,9 @@ function trackTimingLyricAt(position, duration) {
     // Lyric time, as the lines are timed (the correction in effect there applied).
     let lyricTime = time;
     try {
-      if (typeof timingOffsetSeconds === 'function')
+      if (typeof timingOffsetSeconds === 'function') {
         lyricTime = time + (Number(timingOffsetSeconds(time, duration)) || 0);
+      }
     } catch (_) {}
     const lineText = line =>
       String((typeof editableLineText === 'function' ? editableLineText(line) : line.text) || '');
@@ -4376,8 +4421,8 @@ function rollOffsetText(el, text) {
     const match = String(value).match(/[+-]?\d+(?:\.\d+)?/);
     return match ? Number(match[0]) : NaN;
   };
-  const before = number(el.textContent),
-    after = number(text);
+  const before = number(el.textContent);
+  const after = number(text);
   el.textContent = text;
   if (typeof el.animate !== 'function' || !el.isConnected || !el.getClientRects?.().length) return;
   if (document.documentElement?.classList.contains('ytmls-extra-motion-disabled')) return;
@@ -4543,8 +4588,9 @@ function setCurrentTrackTimingPointOffset(position, value, renderPoints = true, 
   const target = Math.max(0, Math.min(1, Number(position) || 0));
   let closestIndex = 0;
   for (let index = 1; index < points.length; index++) {
-    if (Math.abs(points[index].position - target) < Math.abs(points[closestIndex].position - target))
+    if (Math.abs(points[index].position - target) < Math.abs(points[closestIndex].position - target)) {
       closestIndex = index;
+    }
   }
   points[closestIndex] = {...points[closestIndex], offsetMs: clampTrackOffsetMs(value)};
   saveCurrentTrackTimingPoints(points, renderPoints, persist);
@@ -4554,8 +4600,8 @@ function setCurrentTrackTimingPointOffset(position, value, renderPoints = true, 
 // to where the lyrics are now (with the timing as it is) is taken as the one heard, and the
 // correction in effect here is moved by the difference, so that line now starts with the singing.
 // A press comes a little after the sound (TAP_REACTION_SECONDS is taken off). Says what it did.
-const TAP_REACTION_SECONDS = 0.15,
-  TAP_SEARCH_SECONDS = 8;
+const TAP_REACTION_SECONDS = 0.15;
+const TAP_SEARCH_SECONDS = 8;
 function tapTrackTimingToLine() {
   const media = getVideoElement();
   const duration = getAuthoritativeDuration(media);
@@ -4570,8 +4616,9 @@ function tapTrackTimingToLine() {
     const distance = Math.abs(time - shown);
     if (!best || distance < best.distance) best = {line, time, distance};
   }
-  if (!best || best.distance > TAP_SEARCH_SECONDS)
+  if (!best || best.distance > TAP_SEARCH_SECONDS) {
     return {message: '近くに歌詞の行が見つかりませんでした。歌い出しの瞬間に押してください。'};
+  }
   const points = getTrackTimingPoints(getTrackOffsetVideoId(false));
   const ratio = Number.isFinite(duration) && duration > 0 ? heard / duration : 0;
   const point = points.reduce(
@@ -4585,9 +4632,9 @@ function tapTrackTimingToLine() {
   const text = editableLineText(best.line).trim();
   const name = text.length > 14 ? text.slice(0, 14) + '…' : text;
   if (next === point.offsetMs) return {message: `「${name}」とはもう合っています（${formatOffsetMs(next)}）。`};
-  const videoId = getTrackOffsetVideoId(false),
-    before = point.offsetMs,
-    position = point.position;
+  const videoId = getTrackOffsetVideoId(false);
+  const before = point.offsetMs;
+  const position = point.position;
   // Back to what it was, for the same song only (the pane may still be open on another song).
   const undo = () => {
     if (getTrackOffsetVideoId(false) !== videoId) return false;
@@ -4612,7 +4659,9 @@ function addCurrentTrackTimingPoint() {
     // The new one is the one to adjust next.
     trackTimingSelectedPosition = position;
     saveCurrentTrackTimingPoints(points);
-  } else trackTimingSelectedPosition = duplicate.position;
+  } else {
+    trackTimingSelectedPosition = duplicate.position;
+  }
 }
 
 function removeCurrentTrackTimingPoint(position) {
@@ -4621,8 +4670,9 @@ function removeCurrentTrackTimingPoint(position) {
   const points = getTrackTimingPoints(getTrackOffsetVideoId(false)).filter(
     point => Math.abs(point.position - target) > 0.000001
   );
-  if (trackTimingSelectedPosition !== null && Math.abs(trackTimingSelectedPosition - target) <= 0.000001)
+  if (trackTimingSelectedPosition !== null && Math.abs(trackTimingSelectedPosition - target) <= 0.000001) {
     trackTimingSelectedPosition = null;
+  }
   saveCurrentTrackTimingPoints(points);
 }
 
@@ -4699,8 +4749,9 @@ function renderTrackTimingPoints() {
     trackTimingRenderedVideoId === videoId &&
     trackTimingPointsEl.contains(document.activeElement) &&
     document.activeElement?.classList.contains('ytmls-track-offset-range')
-  )
+  ) {
     return;
+  }
   trackTimingRenderedVideoId = videoId;
   const points = getTrackTimingPoints(getTrackOffsetVideoId(false));
   const duration = getAuthoritativeDuration(getVideoElement());
@@ -4808,8 +4859,8 @@ function renderTrackTimingPoints() {
   }
   trackTimingPointsEl.appendChild(fragment);
   for (const group of trackTimingPointsEl.querySelectorAll?.('.ytmls-track-offset-group') || []) {
-    const value = group.querySelector('.ytmls-track-offset-value'),
-      before = shownBefore.get(group.dataset.position);
+    const value = group.querySelector('.ytmls-track-offset-value');
+    const before = shownBefore.get(group.dataset.position);
     if (value && before && before !== value.textContent) {
       const now = value.textContent;
       value.textContent = before;
@@ -4880,8 +4931,9 @@ function toggleTrackTimingPopover(anchor = trackTimingButtonEl) {
   trackTimingPopoverEl.dataset.docked = String(Boolean(more));
   if (more) {
     if (typeof closeMoreMenu === 'function') closeMoreMenu(more);
-    if (typeof closeLyricsToolsPane === 'function' && lyricsToolsPaneEl && !lyricsToolsPaneEl.hidden)
+    if (typeof closeLyricsToolsPane === 'function' && lyricsToolsPaneEl && !lyricsToolsPaneEl.hidden) {
       closeLyricsToolsPane();
+    }
     anchor = more.querySelector(':scope > summary') || anchor;
   }
   // Docked: into the lyrics panel, just above the lyrics; otherwise floating over the page.
@@ -4984,10 +5036,11 @@ function updateTrackTimingControl(renderPoints = true) {
 
 function closeTrackTimingPopover() {
   if (trackTimingPopoverEl?.dataset.morphing === 'closing') return;
-  if (trackTimingPreview?.videoId === getTrackOffsetVideoId(false))
+  if (trackTimingPreview?.videoId === getTrackOffsetVideoId(false)) {
     saveCurrentTrackTimingPoints(trackTimingPreview.points, false);
-  const popover = trackTimingPopoverEl,
-    anchor = visibleTrackTimingAnchor()?.target;
+  }
+  const popover = trackTimingPopoverEl;
+  const anchor = visibleTrackTimingAnchor()?.target;
   if (trackTimingButtonEl) trackTimingButtonEl.setAttribute('aria-expanded', 'false');
   trackTimingAnchor = null;
   if (!popover || popover.hidden) return;
@@ -5101,8 +5154,9 @@ function ensureTrackTimingPopover() {
   // listeners are already in place).
   if (trackTimingPopoverEl) {
     // A slider moved but not let go yet: kept, as closing the pane would.
-    if (trackTimingPreview?.videoId === getTrackOffsetVideoId(false))
+    if (trackTimingPreview?.videoId === getTrackOffsetVideoId(false)) {
       saveCurrentTrackTimingPoints(trackTimingPreview.points, false);
+    }
     trackTimingPopoverEl.hidden = true;
     trackTimingPopoverEl.dataset.docked = 'false';
     delete trackTimingPopoverEl.dataset.morphing;
@@ -5186,8 +5240,9 @@ function ensureTrackTimingPopover() {
     if (
       trackTimingPopoverEl.contains(event.target) ||
       (trackTimingButtonEl && trackTimingButtonEl.contains(event.target))
-    )
+    ) {
       return;
+    }
     closeTrackTimingPopover();
   });
   window.addEventListener('resize', positionTrackTimingPopover, {passive: true});
@@ -5282,8 +5337,9 @@ function crossfadeToNewSong(motionTrack) {
   const before = lyricsMotionTrack;
   if (motionTrack) lyricsMotionTrack = motionTrack;
   const motionAllowed = !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  if (!motionAllowed || !motionTrack || !before || motionTrack === before || !listEl.querySelector('.ytmls-line'))
+  if (!motionAllowed || !motionTrack || !before || motionTrack === before || !listEl.querySelector('.ytmls-line')) {
     return;
+  }
   const rect = listEl.getBoundingClientRect();
   if (rect.width && rect.height) {
     const ghost = listEl.cloneNode(true);
@@ -5381,8 +5437,8 @@ function fillLyricWords(div, line) {
   // inside a box but may between two. Japanese line-breaking rules (no ー、。っ」 at the start
   // of a line, no 「（ at its end) do not reach across boxes, so a word that must not start a
   // line is kept with the one before it (white-space: nowrap around both).
-  let group = null,
-    previousText = '';
+  let group = null;
+  let previousText = '';
   line.words.forEach((word, wi) => {
     const span = document.createElement('span');
     span.className = 'ytmls-word';
@@ -5396,8 +5452,10 @@ function fillLyricWords(div, line) {
       if (!group) {
         group = document.createElement('span');
         group.className = 'ytmls-word-keep';
-        if (before) (div.replaceChild(group, before), group.appendChild(before));
-        else div.appendChild(group);
+        if (before) {
+          div.replaceChild(group, before);
+          group.appendChild(before);
+        } else div.appendChild(group);
       }
       group.appendChild(span);
     } else {
@@ -5480,8 +5538,8 @@ function getVideoElement() {
 }
 
 // Read on every frame while a song plays: the address is parsed again only when it changed.
-let videoIdHref = null,
-  videoIdFromHref = '';
+let videoIdHref = null;
+let videoIdFromHref = '';
 function getVideoId() {
   const href = location.href;
   if (href === videoIdHref) return videoIdFromHref;
@@ -5876,8 +5934,9 @@ function parseRichLrcWithWordRows(lrcText) {
     const words = [];
     for (const piece of pieces) {
       const m = piece.match(/^(.*?):([0-9.]+):([0-9.]+)$/);
-      if (!m || !Number.isFinite(Number(m[2])) || !Number.isFinite(Number(m[3])) || Number(m[3]) < Number(m[2]))
+      if (!m || !Number.isFinite(Number(m[2])) || !Number.isFinite(Number(m[3])) || Number(m[3]) < Number(m[2])) {
         continue;
+      }
       words.push({
         text: m[1],
         time: Number(m[2]),
@@ -5923,8 +5982,9 @@ function runtimeAvailable(error = null) {
     available &&
     !/extension context invalidated/i.test(String(error?.message || error || '')) &&
     !STATE.contextInvalidated
-  )
+  ) {
     return true;
+  }
   if (!STATE.contextInvalidated) {
     STATE.contextInvalidated = true;
     STATE.searchGeneration += 1;
@@ -6051,13 +6111,15 @@ function scoreResult(item, title, artist, duration) {
   if (gotTitle === wantedTitle) score += 100;
   else if (gotTitle && (gotTitle.includes(wantedTitle) || wantedTitle.includes(gotTitle))) score += 55;
 
-  if (wantedArtist && gotArtist === wantedArtist) score += 60;
-  else if (
+  if (wantedArtist && gotArtist === wantedArtist) {
+    score += 60;
+  } else if (
     wantedArtist &&
     gotArtist &&
     artistsLikelySame(artist, item.artistName || item.artist_name || item.artist || '')
-  )
+  ) {
     score += 45;
+  }
 
   if (item.syncedLyrics || item.synced_lyrics || item.ttml) score += 35;
   else if (item.plainLyrics || item.plain_lyrics || item.lyrics) score += 10;
@@ -6185,11 +6247,12 @@ function nativeLyricsBrowseId(response) {
     response?.contents?.singleColumnMusicWatchNextResultsRenderer?.tabbedRenderer?.watchNextTabbedResultsRenderer?.tabs;
   if (!Array.isArray(tabs)) return null;
   for (const item of tabs) {
-    const tab = item?.tabRenderer,
-      endpoint = tab?.endpoint?.browseEndpoint;
+    const tab = item?.tabRenderer;
+    const endpoint = tab?.endpoint?.browseEndpoint;
     const kind = endpoint?.browseEndpointContextSupportedConfigs?.browseEndpointContextMusicConfig?.pageType;
-    if (!tab?.unselectable && kind === 'MUSIC_PAGE_TYPE_TRACK_LYRICS' && typeof endpoint.browseId === 'string')
+    if (!tab?.unselectable && kind === 'MUSIC_PAGE_TYPE_TRACK_LYRICS' && typeof endpoint.browseId === 'string') {
       return endpoint.browseId;
+    }
   }
   return null;
 }
@@ -6201,11 +6264,11 @@ function parseNativeTimedLyrics(response) {
   const lines = data.timedLyricsData
     .map(item => {
       const cue = item?.cueRange;
-      const start = cue?.startTimeMilliseconds,
-        end = cue?.endTimeMilliseconds;
+      const start = cue?.startTimeMilliseconds;
+      const end = cue?.endTimeMilliseconds;
       if (start == null || end == null || start === '' || end === '') return null;
-      const time = Number(start) / 1000,
-        finish = Number(end) / 1000;
+      const time = Number(start) / 1000;
+      const finish = Number(end) / 1000;
       if (
         typeof item.lyricLine !== 'string' ||
         !item.lyricLine.trim() ||
@@ -6213,8 +6276,9 @@ function parseNativeTimedLyrics(response) {
         !Number.isFinite(finish) ||
         time < 0 ||
         finish <= time
-      )
+      ) {
         return null;
+      }
       return {text: item.lyricLine, time, end: finish};
     })
     .filter(Boolean)
@@ -6383,9 +6447,11 @@ function getTurnstileToken(trackKey) {
     const onMessage = event => {
       if (event.source !== iframe.contentWindow) return;
       if (event.origin !== 'https://lyrics.api.dacubeking.com') return;
-      if (event.data && event.data.type === 'turnstile-token') finish(String(event.data.token || ''));
-      else if (event.data && (event.data.type === 'turnstile-error' || event.data.type === 'turnstile-timeout'))
+      if (event.data && event.data.type === 'turnstile-token') {
+        finish(String(event.data.token || ''));
+      } else if (event.data && (event.data.type === 'turnstile-error' || event.data.type === 'turnstile-timeout')) {
         finish(null);
+      }
     };
     const timer = setTimeout(() => finish(null), 12000);
     window.addEventListener('message', onMessage);
@@ -6700,8 +6766,9 @@ async function fetchFromBetterLyricsJson(info, duration, trackKey) {
   const rich = data.musixmatchWordByWordLyrics;
   if (typeof rich === 'string' && rich.trim()) {
     const parsed = parseInlineTimedLrc(rich);
-    if (parsed.lines.length)
+    if (parsed.lines.length) {
       return {lines: parsed.lines, syncLevel: parsed.syncLevel, _source: 'Musixmatch (Better Lyrics経由)'};
+    }
   }
 
   const syncedCandidates = [
@@ -7013,8 +7080,9 @@ async function fetchFromBoiduProvider(info, duration, trackKey, provider) {
   const p = buildBoiduParams(info, duration);
   const res = await fetchJson(`https://lyrics-api.boidu.dev/${provider}/getLyrics?${p.toString()}`);
   if (!res.ok || !res.data) return null;
-  if (hasSearchResultMetadata(res.data) && !searchResultMatchesTrack(res.data, info.title, info.artist, duration))
+  if (hasSearchResultMetadata(res.data) && !searchResultMatchesTrack(res.data, info.title, info.artist, duration)) {
     return null;
+  }
 
   if (typeof res.data.ttml === 'string') {
     const parsed = parseTTML(res.data.ttml);
@@ -7908,8 +7976,9 @@ function mergeLyricsCacheChange(change) {
     const mine = STATE.lyricsCache.get(key);
     if (!mine || Number(value.ts || 0) > Number(mine.ts || 0)) STATE.lyricsCache.set(key, value);
   }
-  while (STATE.lyricsCache.size > LYRICS_CACHE_MAX_ENTRIES)
+  while (STATE.lyricsCache.size > LYRICS_CACHE_MAX_ENTRIES) {
     STATE.lyricsCache.delete(STATE.lyricsCache.keys().next().value);
+  }
 }
 
 let lyricsCacheSaveTimer = null;
@@ -7963,8 +8032,9 @@ function rememberLyricsInCache(cacheKey, result) {
 function applyLyricsResult(result, info, trackKey, searchGeneration) {
   if (!result || !Array.isArray(result.lines) || !result.lines.length) return false;
   // 同期情報のない通常歌詞は表示しない。追跡できる歌詞だけを採用する。
-  if (String(result.syncLevel || 'none') === 'none' || !result.lines.some(line => line && line.time != null))
+  if (String(result.syncLevel || 'none') === 'none' || !result.lines.some(line => line && line.time != null)) {
     return false;
+  }
   if (trackKey !== STATE.lastTrackKey || searchGeneration !== STATE.searchGeneration) return false;
 
   // 検索開始後にプレイヤーが別曲へ進んだ/一瞬戻った場合、
@@ -8503,8 +8573,9 @@ function titleMayLagBehind(info) {
     STATE.lastDisplayedTitle &&
     titlesLikelySame(info.title, STATE.lastDisplayedTitle) &&
     sinceNewId < 1200
-  )
+  ) {
     return true;
+  }
   // URL(videoId)切り替え直後はメタデータ更新が追いつくまでごく短時間だけ待つ。
   return info.videoId === STATE.observedVideoId && sinceNewId < 300;
 }
@@ -8559,9 +8630,10 @@ function showSavedLyrics({info, show}) {
   const savedLocalResult = localLyricsResult(info.videoId);
   const pinnedEntry = getPinnedLyricsEntry(info.videoId);
   const pinnedResult = pinnedEntry ? pinnedEntry.result : null;
-  if (pinnedResult)
+  if (pinnedResult) {
     pinnedResult._candidateId =
       pinnedEntry.candidateId || pinnedResult._candidateId || lyricCandidateIdentity(pinnedResult);
+  }
   const pinnedFirst = Boolean(
     pinnedResult &&
     (!savedLocalResult ||
@@ -8667,8 +8739,9 @@ async function searchProviders(search) {
   // YouTube Music標準歌詞は表示には使わず、原曲言語の判定にのみ使う。
   tasks.push(
     waitForNativeLyrics(key, generation, search.oldNativeSignature).then(nativeLines => {
-      if (nativeLines && nativeLines.length)
+      if (nativeLines && nativeLines.length) {
         candidates.hearLanguage(detectLyricsLanguageFromText(nativeLines.join('\n')));
+      }
     })
   );
   await Promise.allSettled(tasks);
@@ -8835,13 +8908,17 @@ async function collectMoreCandidates() {
           result = null;
         }
         if (!current() || !result || !Array.isArray(result.lines) || !result.lines.length) return;
-        if (String(result.syncLevel || 'none') === 'none' || !result.lines.some(line => line && line.time != null))
+        if (String(result.syncLevel || 'none') === 'none' || !result.lines.some(line => line && line.time != null)) {
           return;
+        }
         result._providerKey = provider.key;
         result._candidateId = lyricCandidateIdentity(result);
         const candidate = sanitizeCandidateForTrackLanguage(result, expected) || result;
-        if (STATE.lyricCandidates.some(item => item.id === candidate._candidateId || sameText(item.result, candidate)))
+        if (
+          STATE.lyricCandidates.some(item => item.id === candidate._candidateId || sameText(item.result, candidate))
+        ) {
           return;
+        }
         candidate._recommendationScore = candidateRecommendationScore(candidate, info, expected);
         upsertLyricsCandidate(candidate);
         refreshCandidatePane();
@@ -9052,8 +9129,9 @@ async function prefetchLyricsFor(song) {
         result = null;
       }
       if (!STATE.prefetchKeys.has(key) || !result || !Array.isArray(result.lines) || !result.lines.length) return;
-      if (String(result.syncLevel || 'none') === 'none' || !result.lines.some(line => line && line.time != null))
+      if (String(result.syncLevel || 'none') === 'none' || !result.lines.some(line => line && line.time != null)) {
         return;
+      }
       result._providerKey = provider.key;
       result._candidateId = lyricCandidateIdentity(result);
       if (!results.some(other => other._candidateId === result._candidateId)) results.push(result);
@@ -9113,8 +9191,9 @@ async function maybePrefetchNextLyrics() {
   if (
     prefetchState.forKey === trackKey &&
     (prefetchState.tries >= PREFETCH_MAX_TRIES || now - prefetchState.lastTryAt < PREFETCH_RETRY_MS)
-  )
+  ) {
     return;
+  }
   if (prefetchState.forKey !== trackKey) {
     prefetchState.forKey = trackKey;
     prefetchState.tries = 0;
@@ -9230,8 +9309,9 @@ async function showOutroNext(on) {
     outroRepeatsOne() ||
     typeof nextQueueSong !== 'function' ||
     typeof requestQueueIds !== 'function'
-  )
+  ) {
     return;
+  }
   const trackKey = STATE.lastTrackKey;
   let song = null;
   try {
@@ -9252,9 +9332,9 @@ async function showOutroNext(on) {
 // its card never came. For it, the last 20 seconds count as the outro (songs over 40 s). Only the
 // card: the panel's dimming of the lyrics (data-outro) stays off, it would dim この曲の歌詞はありません.
 const NO_LYRICS_OUTRO_SECONDS = 20;
-let noLyricsOutroTriedAt = 0,
-  noLyricsSongId = '',
-  noLyricsSongSince = 0;
+let noLyricsOutroTriedAt = 0;
+let noLyricsSongId = '';
+let noLyricsSongSince = 0;
 function checkNoLyricsOutro() {
   if (STATE.lines?.length) return; // the lyrics' own outro (tracking.js) decides
   const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
@@ -9298,8 +9378,8 @@ function checkNoLyricsOutro() {
 // gives way to it. The copy uses a large version of the cover, loaded while the card shows.
 // The card already gone (the outro ended a moment before the change): its place, noted as it went,
 // is used for up to 3 s (a seek back starts no other song and the note runs out).
-let outroCoverFlight = null,
-  outroFlightRunning = null;
+let outroCoverFlight = null;
+let outroFlightRunning = null;
 const outroLargeCovers = new Map(); // small cover address → a loaded Image of its large version
 function preloadOutroLargeCover(src) {
   if (!src || outroLargeCovers.has(src) || typeof Image !== 'function' || typeof largeCoverUrl !== 'function') return;
@@ -9322,8 +9402,9 @@ function outroCardPlace(card) {
     !img.complete ||
     !img.naturalWidth ||
     !card.dataset.song
-  )
+  ) {
     return null;
+  }
   const rect = img.getBoundingClientRect();
   if (rect.width < 16 || !card.classList.contains('is-on')) return null;
   return {
@@ -9345,8 +9426,9 @@ function noteOutroCardForFlight(card) {
     performance.now() - outroCoverFlight.at < 50 &&
     outroCoverFlight.fullscreen &&
     !place.fullscreen
-  )
+  ) {
     return;
+  }
   outroCoverFlight = place;
 }
 function outroFlightTarget() {
@@ -9366,11 +9448,12 @@ function checkOutroCoverFlight() {
     outroCoverFlight &&
     typeof getAuthoritativeVideoId === 'function' &&
     String(getAuthoritativeVideoId() || '') === outroCoverFlight.videoId
-  )
+  ) {
     startOutroCoverFlight(outroCoverFlight.videoId);
+  }
 }
-let outroFlownVideoId = '',
-  outroFlownAt = 0;
+let outroFlownVideoId = '';
+let outroFlownAt = 0;
 function startOutroCoverFlight(videoId) {
   // Once per song change: the card's place noted as it goes (after the flight began) must not start a
   // second one. Only for a few seconds: the same song coming round again later (a playlist on repeat)
@@ -9379,8 +9462,9 @@ function startOutroCoverFlight(videoId) {
     !videoId ||
     outroFlightRunning?.videoId === videoId ||
     (outroFlownVideoId === videoId && performance.now() - outroFlownAt < 8000)
-  )
+  ) {
     return;
+  }
   // The card still showing (the usual case): from where it is now. Else the place noted as it went.
   const box =
     typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected && !practiceFullscreen.inert
@@ -9407,8 +9491,9 @@ function startOutroCoverFlight(videoId) {
     to.bottom <= 0 ||
     to.top >= innerHeight ||
     getComputedStyle(target.img).visibility === 'hidden'
-  )
+  ) {
     return;
+  }
   const radius = parseFloat(getComputedStyle(target.img).borderTopLeftRadius) || 12;
   const large = outroLargeCovers.get(from.src);
   const ghost = document.createElement('img');
@@ -9430,16 +9515,16 @@ function startOutroCoverFlight(videoId) {
   document.body.append(ghost);
   // The card's cover leaves the card (it is the one flying).
   if (from.img?.isConnected) from.img.style.visibility = 'hidden';
-  const sx = from.rect.width / to.width,
-    sy = from.rect.height / to.height;
+  const sx = from.rect.width / to.width;
+  const sy = from.rect.height / to.height;
   const startSrc = target.img.currentSrc || target.img.src || '';
   const run = {videoId};
   outroFlightRunning = run;
   // The big cover fades out under the copy (its own change of picture is not seen). Set on the
   // element with !important: music-glass.css keeps the page's cover at opacity 1 !important, which an
   // animation cannot change.
-  const host = target.host,
-    was = {opacity: host.style.getPropertyValue('opacity'), transition: host.style.getPropertyValue('transition')};
+  const host = target.host;
+  const was = {opacity: host.style.getPropertyValue('opacity'), transition: host.style.getPropertyValue('transition')};
   host.style.setProperty('transition', 'opacity .26s ease', 'important');
   host.style.setProperty('opacity', '0', 'important');
   const hide = {
@@ -9472,8 +9557,8 @@ function startOutroCoverFlight(videoId) {
     const started = performance.now();
     const ready = () => {
       if (ended) return;
-      const img = target.img,
-        now = img.currentSrc || img.src || '';
+      const img = target.img;
+      const now = img.currentSrc || img.src || '';
       if ((now && now !== startSrc && img.complete && img.naturalWidth) || performance.now() - started > 1200) {
         hide.cancel();
         ghost
@@ -9627,8 +9712,8 @@ function placeOutroNextCards() {
 // background from two corners (bottom left, top right), over a few seconds, so the change to its own
 // background is already under way when the song changes. One colour from a tiny copy of the cover
 // (none if the picture cannot be read, e.g. no CORS); faded away when the card goes.
-let outroTintKey = '',
-  outroTintColor = '';
+let outroTintKey = '';
+let outroTintColor = '';
 function outroTintHosts() {
   const page = typeof document !== 'undefined' ? document.querySelector('ytmusic-player-page') : null;
   return [page, typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null].filter(
@@ -9678,13 +9763,13 @@ function showOutroTint(song) {
       ctx.drawImage(image, 0, 0, 12, 12);
       const data = ctx.getImageData(0, 0, 12, 12).data;
       // Weighted toward the colourful pixels, so a mostly white or black cover still gives its colour.
-      let r = 0,
-        g = 0,
-        b = 0,
-        w = 0;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let w = 0;
       for (let i = 0; i < data.length; i += 4) {
-        const max = Math.max(data[i], data[i + 1], data[i + 2]),
-          min = Math.min(data[i], data[i + 1], data[i + 2]);
+        const max = Math.max(data[i], data[i + 1], data[i + 2]);
+        const min = Math.min(data[i], data[i + 1], data[i + 2]);
         const weight = 0.15 + (max - min) / 255;
         r += data[i] * weight;
         g += data[i + 1] * weight;
@@ -9708,21 +9793,21 @@ function outroTintTone(r, g, b) {
   r /= 255;
   g /= 255;
   b /= 255;
-  const max = Math.max(r, g, b),
-    min = Math.min(r, g, b),
-    d = max - min;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
   let h = 0;
   if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   h = (h * 60 + 360) % 360;
-  const l0 = (max + min) / 2,
-    s0 = d ? d / (1 - Math.abs(2 * l0 - 1)) : 0;
+  const l0 = (max + min) / 2;
+  const s0 = d ? d / (1 - Math.abs(2 * l0 - 1)) : 0;
   // Hardly any colour (a white, grey or black cover): no tint at all, rather than grey haze.
   if (s0 < 0.15) return '';
-  const s = Math.max(0.45, Math.min(1, s0)),
-    l = Math.min(0.55, Math.max(0.35, l0));
-  const c = (1 - Math.abs(2 * l - 1)) * s,
-    x = c * (1 - Math.abs(((h / 60) % 2) - 1)),
-    m = l - c / 2;
+  const s = Math.max(0.45, Math.min(1, s0));
+  const l = Math.min(0.55, Math.max(0.35, l0));
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
   const [r1, g1, b1] =
     h < 60
       ? [c, x, 0]
@@ -9789,8 +9874,8 @@ function isManualScrollPaused() {
 // easeOutBack with a gentle overshoot (about 6%) when bouncing; easeOutCubic otherwise.
 function lyricsScrollEase(progress, bounce) {
   if (!bounce) return 1 - Math.pow(1 - progress, 3);
-  const c1 = 1.25,
-    c3 = c1 + 1;
+  const c1 = 1.25;
+  const c3 = c1 + 1;
   return 1 + c3 * Math.pow(progress - 1, 3) + c1 * Math.pow(progress - 1, 2);
 }
 
@@ -9804,21 +9889,21 @@ function cancelLyricsFollowScroll(keepVisual = false) {
 // ---------- Apple Music のような追従：行ごとのばね、下の行ほど少し遅れて動く ----------
 // The list jumps to its new scroll position at once, then every line near the view starts where
 // it was on screen and rides its own spring home, each a little after the line above (a wave).
-const LYRICS_WAVE_MS = 760,
-  LYRICS_WAVE_STEP_MS = 34,
-  LYRICS_WAVE_MAX_STEPS = 9;
+const LYRICS_WAVE_MS = 760;
+const LYRICS_WAVE_STEP_MS = 34;
+const LYRICS_WAVE_MAX_STEPS = 9;
 let lyricsSpringCurve = '';
 // A damped spring (stiffness 140, damping 17: about 4% overshoot), sampled into CSS linear().
 function lyricsWaveEasing() {
   if (lyricsSpringCurve) return lyricsSpringCurve;
-  const k = 140,
-    c = 17,
-    dt = 1 / 2000,
-    points = [],
-    samples = 48;
-  let x = 1,
-    v = 0,
-    t = 0;
+  const k = 140;
+  const c = 17;
+  const dt = 1 / 2000;
+  const points = [];
+  const samples = 48;
+  let x = 1;
+  let v = 0;
+  let t = 0;
   for (let i = 0; i <= samples; i++) {
     const until = ((LYRICS_WAVE_MS / 1000) * i) / samples;
     while (t < until) {
@@ -9858,15 +9943,15 @@ function cancelLyricsWave(scroller, keepVisual = false) {
 // Moves scroller to target with the wave. Returns false when it cannot (the caller scrolls plainly).
 function lyricsWaveScroll(scroller, anchorLine, target) {
   if (!lyricsWaveAllowed(scroller)) return false;
-  const lines = scroller.children,
-    count = lines.length;
+  const lines = scroller.children;
+  const count = lines.length;
   const anchorIndex = Array.prototype.indexOf.call(lines, anchorLine);
   if (anchorIndex < 0) return false;
-  const box = scroller.getBoundingClientRect(),
-    delta = target - scroller.scrollTop;
-  const margin = scroller.clientHeight * 0.25,
-    low = box.top - margin,
-    high = box.bottom + margin;
+  const box = scroller.getBoundingClientRect();
+  const delta = target - scroller.scrollTop;
+  const margin = scroller.clientHeight * 0.25;
+  const low = box.top - margin;
+  const high = box.bottom + margin;
   // Lines on screen before or after the move (where they are now, with any wave still running).
   const near = top => (top < high && top > low) || (top - delta < high && top - delta > low);
   const picked = [];
@@ -9882,11 +9967,11 @@ function lyricsWaveScroll(scroller, anchorLine, target) {
   }
   cancelLyricsWave(scroller);
   scroller.scrollTo({left: 0, top: target, behavior: 'instant'});
-  const easing = lyricsWaveEasing(),
-    moves = [];
+  const easing = lyricsWaveEasing();
+  const moves = [];
   for (const [i, top] of picked) {
-    const line = lines[i],
-      dy = top - line.getBoundingClientRect().top;
+    const line = lines[i];
+    const dy = top - line.getBoundingClientRect().top;
     if (Math.abs(dy) < 0.5) continue;
     // The line that was singing and the new one go first; the rest follow one after another.
     const step = Math.min(LYRICS_WAVE_MAX_STEPS, Math.max(0, i - anchorIndex + 1));
@@ -9977,8 +10062,9 @@ function scrollCurrentLineIntoView(lineEl, behavior = 'smooth') {
       !STATE.enabled ||
       !STATE.hasSync ||
       isManualScrollPaused()
-    )
+    ) {
       return;
+    }
     const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
     const eased = lyricsScrollEase(progress, bounce);
     scroller.scrollTo({left: 0, top: start + (target - start) * eased, behavior: 'instant'});
@@ -10153,8 +10239,8 @@ const LINE_FILL_MAX_SECONDS = 12;
 // as before. lineFillLeft: a fill was written since, to take off once when the setting goes off.
 let lineFillLeft = false;
 function updateLineFill(lineIndex, currentTime) {
-  const line = STATE.lines[lineIndex],
-    row = listEl?.children[lineIndex];
+  const line = STATE.lines[lineIndex];
+  const row = listEl?.children[lineIndex];
   const box = row?.firstElementChild;
   if (!line || !box || !box.classList.contains('ytmls-line-text')) return;
   const start = Number(line.time);
@@ -10167,11 +10253,13 @@ function updateLineFill(lineIndex, currentTime) {
       break;
     }
   }
-  if (Number.isFinite(Number(line.end)) && Number(line.end) > start)
+  if (Number.isFinite(Number(line.end)) && Number(line.end) > start) {
     end = Number.isFinite(end) ? Math.min(end, Number(line.end)) : Number(line.end);
+  }
   // A long gap after the line (an instrumental part): it fills over its singing, not over the gap.
-  if (!Number.isFinite(end) || end - start > LINE_FILL_MAX_SECONDS)
+  if (!Number.isFinite(end) || end - start > LINE_FILL_MAX_SECONDS) {
     end = start + Math.min(LINE_FILL_MAX_SECONDS, Math.max(2, String(line.text || '').length * 0.28));
+  }
   const progress = Math.max(0, Math.min(1, (currentTime - start) / (end - start)));
   const value = (progress * 100).toFixed(2) + '%';
   // With furigana, each piece fills its own share of the line. The progress is written on the pieces,
@@ -10209,11 +10297,12 @@ function clearLineFill(children, idx) {
     if (box.parentElement === children[idx]) continue;
     box.style.removeProperty('--ytmls-word-progress');
     box.classList?.remove('ytmls-filling');
-    if (box.dataset?.readingParts === 'true')
+    if (box.dataset?.readingParts === 'true') {
       for (const part of box.children) {
         part.ytmlsFill = '';
         part.style.removeProperty('--ytmls-word-progress');
       }
+    }
     // The empty style attribute goes too: lines filled once are not looked through again.
     if (!box.style.length) box.removeAttribute('style');
   }
@@ -10315,8 +10404,9 @@ function updateHighlight(currentTime, force = false, seekedMedia = null) {
     const previous = STATE.currentIndex;
     STATE.currentIndex = idx;
     STATE.currentWordIndex = -1;
-    if (changedLine && (STATE.syncLevel === 'word' || STATE.syncLevel === 'syllable'))
+    if (changedLine && (STATE.syncLevel === 'word' || STATE.syncLevel === 'syllable')) {
       clearWordStates(children, previous, idx);
+    }
 
     for (let i = 0; i < children.length; i++) {
       const isActive = i === idx;
@@ -10449,8 +10539,9 @@ function ensureVideoListener() {
         !trackingDisplayVisible() ||
         videoEl.paused === true ||
         !canTrackCurrentPlayback(videoEl)
-      )
+      ) {
         return;
+      }
       // timeupdate は再生中に何度も来るため force=true にしない。
       // 同じ行への smooth scroll を連続発行すると、曲切替後まで旧スクロールが残る原因になる。
       updateHighlight(getAuthoritativePlaybackTime(videoEl) || 0, false);
@@ -10570,10 +10661,11 @@ function showLyricsReadingStatus(message, {delay = 0, hideAfter = 0} = {}) {
   status.textContent = message;
   status.title = message;
   status.hidden = !message;
-  if (message && hideAfter)
+  if (message && hideAfter) {
     readingStatusTimer = setTimeout(() => {
       if (status.textContent === message) showLyricsReadingStatus('');
     }, hideAfter);
+  }
 }
 
 function putReadingParts(node, text, offset, ranges) {
@@ -10620,16 +10712,16 @@ function putReadingParts(node, text, offset, ranges) {
 async function refreshLyricsReadings() {
   const generation = ++lyricsReadingGeneration;
   if (!listEl) return;
-  const list = listEl,
-    lines = STATE.lines,
-    rows = Array.from(list.children);
-  const ja = STATE.readingJapanese === true,
-    en = STATE.readingEnglish === true;
+  const list = listEl;
+  const lines = STATE.lines;
+  const rows = Array.from(list.children);
+  const ja = STATE.readingJapanese === true;
+  const en = STATE.readingEnglish === true;
   list.dataset.readings = ja || en ? 'on' : 'off';
   // Restore the original text for toggles, keeping timed span elements and their classes.
   for (let index = 0; index < lines.length; index++) {
-    const row = rows[index],
-      line = lines[index];
+    const row = rows[index];
+    const line = lines[index];
     if (!row) continue;
     if (line.words?.length) {
       const spans = row.querySelectorAll('.ytmls-word');
@@ -10637,9 +10729,11 @@ async function refreshLyricsReadings() {
         span.textContent = line.words[wordIndex]?.text || '';
         delete span.dataset.readingParts;
       });
-    } else if (typeof lyricLineTextBox === 'function' && typeof row.replaceChildren === 'function')
+    } else if (typeof lyricLineTextBox === 'function' && typeof row.replaceChildren === 'function') {
       row.replaceChildren(lyricLineTextBox(line.text));
-    else row.textContent = line.text || '♪';
+    } else {
+      row.textContent = line.text || '♪';
+    }
   }
   ensureReadingEditButton();
   showLyricsReadingStatus('');
@@ -10671,9 +10765,9 @@ async function refreshLyricsReadings() {
   let skipped = false;
   for (let index = 0; index < lines.length; index++) {
     if (!current()) return;
-    const line = lines[index],
-      row = rows[index],
-      text = texts[index];
+    const line = lines[index];
+    const row = rows[index];
+    const text = texts[index];
     if (!row || row.parentElement !== list) continue;
     if (text.length > 4000) {
       skipped = true;
@@ -10724,7 +10818,9 @@ async function refreshLyricsReadings() {
         if (spans[wi]) putReadingParts(spans[wi], wordText, offset, ranges);
         offset += wordText.length;
       });
-    } else putReadingParts(row.querySelector?.(':scope > .ytmls-line-text') || row, text, 0, ranges);
+    } else {
+      putReadingParts(row.querySelector?.(':scope > .ytmls-line-text') || row, text, 0, ranges);
+    }
     if (index % 8 === 7) await new Promise(resolve => setTimeout(resolve, 0));
   }
   if (!current()) return;
@@ -10795,8 +10891,8 @@ async function openManualReadingEditor() {
   const videoId = String(getAuthoritativeVideoId() || '');
   if (!videoId || !STATE.lines.length || !lyricsToolsPaneEl) return;
   closeLyricsToolsPane();
-  const pane = lyricsToolsPaneEl,
-    lines = STATE.lines;
+  const pane = lyricsToolsPaneEl;
+  const lines = STATE.lines;
   lyricsToolsPaneMode = 'readings';
   pane.hidden = false;
   const editor = document.createElement('div');
@@ -10880,10 +10976,10 @@ async function openManualReadingEditor() {
   });
   const current = () =>
     form.isConnected && STATE.lines === lines && String(getAuthoritativeVideoId() || '') === videoId;
-  let loadedEntries,
-    entries,
-    tokenizer = null,
-    dictionary = null;
+  let loadedEntries;
+  let entries;
+  let tokenizer = null;
+  let dictionary = null;
   save.disabled = reset.disabled = select.disabled = reading.disabled = true;
   try {
     const results = await Promise.allSettled([
@@ -11043,8 +11139,8 @@ function createReturnRing() {
   svg.setAttribute('viewBox', '0 0 16 16');
   svg.setAttribute('aria-hidden', 'true');
   svg.classList.add('ytmls-return-ring');
-  const track = document.createElementNS(ns, 'circle'),
-    arc = document.createElementNS(ns, 'circle');
+  const track = document.createElementNS(ns, 'circle');
+  const arc = document.createElementNS(ns, 'circle');
   for (const circle of [track, arc]) {
     circle.setAttribute('cx', '8');
     circle.setAttribute('cy', '8');
@@ -11076,13 +11172,15 @@ function restartReturnCountdown(ring, ms) {
 function helpfulStatus() {
   if (STATE.contextInvalidated) return 'ページの再読み込みが必要です';
   if (!STATE.enabled) return '拡張機能はOFFです';
-  if (STATE.isSearching)
+  if (STATE.isSearching) {
     return STATE.hasLyricsResult
       ? '取得済み・ほかの候補を検索中' + (STATE.source ? ' · ' + STATE.source : '')
       : '歌詞を検索中…';
+  }
   // While lyrics play normally the source badge says enough; only exceptions get text.
-  if (STATE.hasLyricsResult)
+  if (STATE.hasLyricsResult) {
     return (STATE.hasSync ? '' : '同期時刻のない歌詞') + (STATE.source ? ' · ' + STATE.source : '');
+  }
   return STATE.lastTrackKey ? '同期歌詞が見つかりません' : '曲の読み込み待ち';
 }
 function fitMoreMenu(more, menu) {
@@ -11212,11 +11310,12 @@ function updateHelpfulUi() {
     for (const button of menu.querySelectorAll('button')) updateHelpfulMenuHint(button);
     packMoreMenu(menu);
   }
-  if (helpfulTimer === null)
+  if (helpfulTimer === null) {
     helpfulTimer = setTimeout(() => {
       helpfulTimer = null;
       updateHelpfulUi();
     }, 500);
+  }
 }
 
 function updateHelpfulMenuHint(button) {
@@ -11238,8 +11337,9 @@ function updateHelpfulMenuHint(button) {
   const reason = show ? button.title || COMMON_MENU_HINT : '';
   if (hint.textContent !== reason) hint.textContent = reason;
   const common = reason === COMMON_MENU_HINT;
-  if (typeof hint.toggleAttribute === 'function' && hint.hasAttribute('data-common') !== common)
+  if (typeof hint.toggleAttribute === 'function' && hint.hasAttribute('data-common') !== common) {
     hint.toggleAttribute('data-common', common);
+  }
 }
 
 // ---------- Light that follows the pointer on the glass (liquid-glass.css, ytmls-lg-follow) ----------
@@ -11247,9 +11347,9 @@ function updateHelpfulMenuHint(button) {
 (() => {
   if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
   const SURFACES = '#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane';
-  let lit = null,
-    frame = 0,
-    lastEvent = null;
+  let lit = null;
+  let frame = 0;
+  let lastEvent = null;
   const off = () => {
     lit?.classList.remove('ytmls-lg-follow');
     lit = null;
@@ -11335,8 +11435,9 @@ function largeCoverUrl(url, px = SHARP_COVER_PX) {
   if (
     !/^https:\/\/(?:lh\d+|yt\d+)\.googleusercontent\.com\//.test(text) &&
     !/^https:\/\/yt\d+\.ggpht\.com\//.test(text)
-  )
+  ) {
     return '';
+  }
   const sized = text.match(/=w(\d+)-h(\d+)((?:-[^/?#=]*)?)$/);
   if (sized) return Number(sized[1]) >= px ? '' : text.replace(/=w\d+-h\d+((?:-[^/?#=]*)?)$/, `=w${px}-h${px}$1`);
   const square = text.match(/=s(\d+)((?:-[^/?#=]*)?)$/);
@@ -11347,8 +11448,8 @@ function coverPixelWidth(url) {
   const match = String(url || '').match(/=(?:w|s)(\d+)/);
   return match ? Number(match[1]) : 0;
 }
-let sharpCoverImg = null,
-  sharpCoverObserver = null;
+let sharpCoverImg = null;
+let sharpCoverObserver = null;
 function unsharpenCover(img) {
   if (!img) return;
   if (img.dataset.ytmlsSharp) img.removeAttribute('srcset');
@@ -11364,8 +11465,8 @@ function sharpenCover(img) {
   img.dataset.ytmlsSharpFor = src;
   // YouTube Music's own srcset, if it ever has one, is left alone.
   if (img.hasAttribute('srcset')) return;
-  const large = largeCoverUrl(src),
-    base = coverPixelWidth(src);
+  const large = largeCoverUrl(src);
+  const base = coverPixelWidth(src);
   if (!large || !base) return;
   const probe = new Image();
   probe.onload = () => {
@@ -11374,8 +11475,9 @@ function sharpenCover(img) {
       img.dataset.ytmlsSharpFor !== src ||
       !STATE.enabled ||
       img.hasAttribute('srcset')
-    )
+    ) {
       return;
+    }
     // Six decimals: with four, 1200 / 2.2059 made its size 543.99 (read as 543), one short of 544.
     img.setAttribute('srcset', `${large} ${(SHARP_COVER_PX / base).toFixed(6)}x`);
     img.dataset.ytmlsSharp = 'true';
@@ -11431,7 +11533,7 @@ function lyricsTranslationViaBridge(op, payload) {
     sendToPlayerBridge({type: 'translation', payload: {id, op, ...payload}});
   });
 }
-if (typeof ytmlsBridge !== 'undefined')
+if (typeof ytmlsBridge !== 'undefined') {
   ytmlsBridge.listen(message => {
     if (message?.type !== 'translation-result') return;
     const waiting = lyricsTranslationWaiting.get(message.payload?.id);
@@ -11441,6 +11543,7 @@ if (typeof ytmlsBridge !== 'undefined')
     if (message.payload.error) waiting.reject(Error(String(message.payload.error)));
     else waiting.resolve(message.payload.result);
   });
+}
 
 // The language of the lyrics as a whole ('en', 'ko', …), or '' when it cannot be told. The kind of
 // letters decides when it can (kana: Japanese, Hangul: Korean, Chinese characters only: Chinese);
@@ -11449,9 +11552,9 @@ if (typeof ytmlsBridge !== 'undefined')
 function lyricsScriptLanguage(sample) {
   const count = re => (sample.match(re) || []).length;
   if (count(/[\p{Script=Hiragana}\p{Script=Katakana}]/gu)) return 'ja';
-  const hangul = count(/\p{Script=Hangul}/gu),
-    han = count(/\p{Script=Han}/gu),
-    latin = count(/\p{Script=Latin}/gu);
+  const hangul = count(/\p{Script=Hangul}/gu);
+  const han = count(/\p{Script=Han}/gu);
+  const latin = count(/\p{Script=Latin}/gu);
   const cyrillic = count(/\p{Script=Cyrillic}/gu);
   const most = Math.max(hangul, han, latin, cyrillic);
   if (!most) return '';
@@ -11473,9 +11576,12 @@ async function detectLyricsLanguage(text) {
       const results = await detector.detect(sample);
       detector.destroy?.();
       const best = results?.[0];
-      if (best && best.confidence > 0.4 && best.detectedLanguage !== 'und')
+      if (best && best.confidence > 0.4 && best.detectedLanguage !== 'und') {
         detected = String(best.detectedLanguage).split('-')[0];
-    } else detected = String((await lyricsTranslationViaBridge('detect', {text: sample})) || '');
+      }
+    } else {
+      detected = String((await lyricsTranslationViaBridge('detect', {text: sample})) || '');
+    }
     if (detected && detected !== 'ja') return detected;
   } catch (_) {}
   return 'en';
@@ -11535,11 +11641,12 @@ async function prepareLyricsTranslation(lines) {
   return result;
 }
 async function prepareLyricsTranslationNow(lines) {
-  if (!lyricsTranslationLocal() && typeof ytmlsBridge === 'undefined')
+  if (!lyricsTranslationLocal() && typeof ytmlsBridge === 'undefined') {
     return {
       error:
         'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。パソコン版の Chrome 138 以降、Edge 148 以降で使えます）'
     };
+  }
   const source = await detectLyricsLanguage(lines.map(line => line.text || '').join('\n'));
   if (source === 'ja') return {error: '日本語の歌詞のため、和訳なし'};
   if (!source) return {error: '歌詞の言語が分からなかったため、和訳できませんでした'};
@@ -11552,8 +11659,9 @@ async function prepareLyricsTranslationNow(lines) {
         'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。パソコン版の Chrome 138 以降、Edge 148 以降で使えます）'
     };
   }
-  if (availability === 'unavailable')
+  if (availability === 'unavailable') {
     return {error: `この言語（${source}）からの和訳には、このブラウザーが対応していません`};
+  }
   return {source, availability};
 }
 
@@ -11570,17 +11678,17 @@ const PRACTICE_GLOBAL_DEFAULTS = YTMLSSettings.defaults(
   'showTranslation',
   'fontSizePerSong'
 );
-let practiceData = {},
-  practiceGlobal = {...PRACTICE_GLOBAL_DEFAULTS};
-let practiceLocalReady = false,
-  practiceSyncReady = false;
-const practiceLoadErrors = {},
-  practiceSettingsLoads = {};
-let practiceTrack = '',
-  practiceExtrasGeneration = 0;
-let practiceFullscreen = null,
-  practiceFullSignature = '',
-  practiceFullIndex = -1;
+let practiceData = {};
+let practiceGlobal = {...PRACTICE_GLOBAL_DEFAULTS};
+let practiceLocalReady = false;
+let practiceSyncReady = false;
+const practiceLoadErrors = {};
+const practiceSettingsLoads = {};
+let practiceTrack = '';
+let practiceExtrasGeneration = 0;
+let practiceFullscreen = null;
+let practiceFullSignature = '';
+let practiceFullIndex = -1;
 const practiceRomajiCache = new Map();
 function practiceVideoId() {
   return String(getAuthoritativeVideoId() || '');
@@ -11597,8 +11705,9 @@ function practicePrefs() {
   // 文字サイズを曲ごとに覚える is on: then a song's own size (saved by 小・中・大) wins.
   if (!practiceGlobal.fontSizePerSong) prefs.fontSize = practiceGlobal.fontSize;
   // Global OFF suppresses readings without discarding the per-track preference.
-  for (const key of ['readingJapanese', 'readingEnglish'])
+  for (const key of ['readingJapanese', 'readingEnglish']) {
     prefs[key] = practiceGlobal[key] !== false && prefs[key] !== false;
+  }
   return prefs;
 }
 function practiceCurrent(id, lines = STATE.lines) {
@@ -11652,14 +11761,15 @@ function applyPracticePrefs() {
     practiceFullSignature = '';
   }
   const prefs = practicePrefs();
-  let changed = false,
-    readingsChanged = false;
-  for (const k of ['fontSize', 'readingJapanese', 'readingEnglish'])
+  let changed = false;
+  let readingsChanged = false;
+  for (const k of ['fontSize', 'readingJapanese', 'readingEnglish']) {
     if (STATE[k] !== prefs[k]) {
       changed = true;
       if (k !== 'fontSize') readingsChanged = true;
       STATE[k] = prefs[k];
     }
+  }
   if (changed) {
     applySettings();
     if (readingsChanged) void refreshLyricsReadings();
@@ -11732,8 +11842,9 @@ function loadPracticeSettings(area) {
 }
 function initPracticeStorage() {
   document.addEventListener('fullscreenchange', () => {
-    if (practiceFullscreen?.dataset.native === 'true' && document.fullscreenElement !== practiceFullscreen)
+    if (practiceFullscreen?.dataset.native === 'true' && document.fullscreenElement !== practiceFullscreen) {
       closePracticeFullscreen(false);
+    }
   });
   void loadPracticeSettings('local');
   void loadPracticeSettings('sync');
@@ -11744,8 +11855,9 @@ function initPracticeStorage() {
       void refreshPracticeExtras();
     }
     if (area === 'sync') {
-      for (const k of Object.keys(practiceGlobal))
+      for (const k of Object.keys(practiceGlobal)) {
         if (changes[k]) practiceGlobal[k] = changes[k].newValue ?? PRACTICE_GLOBAL_DEFAULTS[k];
+      }
       applyPracticePrefs();
       if (changes.showTranslation) void refreshPracticeExtras();
       if (changes.fontSizePerSong && typeof ensurePracticeControls === 'function') ensurePracticeControls();
@@ -11775,8 +11887,9 @@ function handlePracticeLineKey(event, id, lines, row) {
     event.altKey ||
     event.shiftKey ||
     event.isComposing
-  )
+  ) {
     return;
+  }
   event.preventDefault();
   event.stopPropagation();
   if (event.repeat || !practiceCurrent(id, lines)) return;
@@ -11798,8 +11911,9 @@ function handlePracticeFullscreenSpace(event) {
   if (
     target?.isContentEditable ||
     target?.closest?.('input,textarea,select,[role="textbox"],.ytmls-full-close,.ytmls-full-size button')
-  )
+  ) {
     return;
+  }
   // Reached with the keyboard: Space presses the "…" menu's rows and the next-song card. After a click
   // on them it still plays and pauses.
   if (target?.matches?.(':focus-visible') && target.closest('#ytmls-more, .ytmls-outro-next')) return;
@@ -11816,9 +11930,9 @@ function practiceSeek(index) {
 }
 async function refreshPracticeExtras() {
   const token = ++practiceExtrasGeneration;
-  const id = practiceVideoId(),
-    lines = STATE.lines,
-    list = listEl;
+  const id = practiceVideoId();
+  const lines = STATE.lines;
+  const list = listEl;
   if (!list || !practiceCurrent(id, lines)) return;
   if (!practiceLocalReady || !practiceSyncReady) return;
   const prefs = practicePrefs();
@@ -11828,16 +11942,17 @@ async function refreshPracticeExtras() {
     try {
       tokenizer = await getJapaneseReadingTokenizer();
     } catch (_) {
-      if (token === practiceExtrasGeneration && practiceCurrent(id, lines))
+      if (token === practiceExtrasGeneration && practiceCurrent(id, lines)) {
         showLyricsReadingStatus('ローマ字辞書を読み込めませんでした。ページを再読み込みしてください。', {
           hideAfter: 8000
         });
+      }
     }
   }
   for (let i = 0; i < lines.length; i++) {
     if (token !== practiceExtrasGeneration || !practiceCurrent(id, lines) || list !== listEl) return;
-    const row = list.children[i],
-      line = lines[i];
+    const row = list.children[i];
+    const line = lines[i];
     if (!row) continue;
     const add = (kind, text) => {
       if (!text) return;
@@ -11879,8 +11994,8 @@ async function refreshPracticeExtras() {
     } else {
       let failed = false;
       for (let i = 0; i < lines.length; i++) {
-        const row = list.children[i],
-          text = lines[i]?.text || '';
+        const row = list.children[i];
+        const text = lines[i]?.text || '';
         if (!row || !lyricsLineNeedsTranslation(text)) continue;
         let translated = '';
         try {
@@ -12059,8 +12174,8 @@ function fadePracticeBackdrop(box, canvas) {
     );
 }
 function paintPracticeBackground(box, fade = false) {
-  const canvas = box.querySelector('canvas'),
-    ctx = canvas.getContext('2d');
+  const canvas = box.querySelector('canvas');
+  const ctx = canvas.getContext('2d');
   const glass = document.getElementById('music-glass-backdrop');
   if (glass?.tagName === 'CANVAS') {
     if (fade) fadePracticeBackdrop(box, canvas);
@@ -12307,9 +12422,9 @@ function addFullscreenReturn(box, list, close) {
   // Top right, just left of 閉じる (centred on the same line), clear of the lyrics. It stays shown while
   // the lyrics are scrolled away; 閉じる itself shows only with the pointer near it.
   const placeReturn = () => {
-    const b = box.getBoundingClientRect(),
-      dots = box.moreMenu?.querySelector(':scope > summary')?.getBoundingClientRect(),
-      c = dots?.width ? dots : close.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    const dots = box.moreMenu?.querySelector(':scope > summary')?.getBoundingClientRect();
+    const c = dots?.width ? dots : close.getBoundingClientRect();
     if (!c.width) return;
     back.style.right = Math.round(b.right - c.left + 10) + 'px';
     back.style.left = 'auto';
@@ -12325,8 +12440,9 @@ function addFullscreenReturn(box, list, close) {
       box.dataset.browsing = 'true';
       placeReturn();
     }
-    if (typeof restartReturnCountdown === 'function')
+    if (typeof restartReturnCountdown === 'function') {
       restartReturnCountdown(back.querySelector('.ytmls-return-ring'), STATE.manualScrollReturnMs || 3500);
+    }
   };
   list.addEventListener('wheel', pause, {passive: true});
   list.addEventListener('touchmove', pause, {passive: true});
@@ -12348,8 +12464,8 @@ function bindFullscreenKeys(box) {
       closePracticeFullscreen();
     } else if (e.key === 'Tab') {
       const buttons = [...box.querySelectorAll('button:not(:disabled)')];
-      const first = buttons[0],
-        last = buttons.at(-1);
+      const first = buttons[0];
+      const last = buttons.at(-1);
       if (e.shiftKey && document.activeElement === first) {
         e.preventDefault();
         last?.focus();
@@ -12368,7 +12484,7 @@ function practiceCoverSource() {
     '.ytmls-am-lcd img.ytmls-am-art',
     'ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image'
   ];
-  for (const selector of picks)
+  for (const selector of picks) {
     for (const img of document.querySelectorAll(selector)) {
       if (
         img.closest('#ytmls-fullscreen') ||
@@ -12376,8 +12492,9 @@ function practiceCoverSource() {
         !img.complete ||
         !img.naturalWidth ||
         !(img.currentSrc || img.src)
-      )
+      ) {
         continue;
+      }
       const r = img.getBoundingClientRect();
       if (
         r.width < 16 ||
@@ -12386,12 +12503,14 @@ function practiceCoverSource() {
         r.bottom <= 0 ||
         r.left >= innerWidth ||
         r.top >= innerHeight
-      )
+      ) {
         continue;
+      }
       const style = getComputedStyle(img);
       if (style.visibility === 'hidden' || Number(style.opacity) === 0) continue;
       return {img, rect: r};
     }
+  }
   return null;
 }
 // Opening: a copy of the artwork flies from where it is on the page to the fullscreen view's large
@@ -12407,8 +12526,8 @@ function flyPracticeCover(box, opening) {
   if (!source) return;
   const to = cover.getBoundingClientRect();
   if (to.width < 32 || to.height < 32) return;
-  const from = source.rect,
-    coverRadius = parseFloat(getComputedStyle(cover).borderTopLeftRadius) || 14;
+  const from = source.rect;
+  const coverRadius = parseFloat(getComputedStyle(cover).borderTopLeftRadius) || 14;
   const ghost = document.createElement('img');
   ghost.className = 'ytmls-full-cover-flight';
   ghost.alt = '';
@@ -12420,8 +12539,8 @@ function flyPracticeCover(box, opening) {
     width: to.width + 'px',
     height: to.height + 'px'
   });
-  const sx = from.width / to.width,
-    sy = from.height / to.height;
+  const sx = from.width / to.width;
+  const sy = from.height / to.height;
   // Only transform and opacity move: the graphics card runs those by itself. The corners and the
   // shadow changed along the way before, which made the page draw the cover again for every frame
   // just while it was busiest (the view being made): the flight stuttered. The shadow is an element
@@ -12442,8 +12561,8 @@ function flyPracticeCover(box, opening) {
   document.body.append(shadow, ghost);
   cover.style.visibility = 'hidden';
   // Closing: the page's own artwork waits under the copy until it lands (else it shows twice).
-  const landing = opening ? null : source.img,
-    landingWas = landing?.style.getPropertyValue('visibility') || '';
+  const landing = opening ? null : source.img;
+  const landingWas = landing?.style.getPropertyValue('visibility') || '';
   if (landing) landing.style.visibility = 'hidden';
   // Its shadow too (a layer of its own behind the cover, apple-shell.css): it showed at the landing
   // place before the copy got there. It fades in once the copy has landed.
@@ -12491,8 +12610,8 @@ function updatePracticeFullscreenHeader(box) {
   // Runs on every refresh: YouTube Music often swaps the cover after the new lyrics are shown.
   // Without lyrics nothing was recorded for this song (or the last song's is still there): the
   // playing song's own, as the browser's media info or the player bar give it.
-  let titleText = STATE.lastDisplayedTitle || '',
-    artistText = STATE.lastDisplayedArtist || '';
+  let titleText = STATE.lastDisplayedTitle || '';
+  let artistText = STATE.lastDisplayedArtist || '';
   if (!STATE.lines.length) {
     const media = navigator.mediaSession?.metadata;
     titleText = String(media?.title || document.querySelector('ytmusic-player-bar .title')?.textContent || '').trim();
@@ -12507,9 +12626,9 @@ function updatePracticeFullscreenHeader(box) {
   const artist = box.querySelector('.ytmls-full-artist');
   if (artist.textContent !== artistText) artist.textContent = artistText;
   artist.hidden = !artistText;
-  if (titleChanged && playerFeedbackEnabled())
-    for (const el of [heading, artist])
-      if (typeof el.animate === 'function')
+  if (titleChanged && playerFeedbackEnabled()) {
+    for (const el of [heading, artist]) {
+      if (typeof el.animate === 'function') {
         el.animate(
           [
             {opacity: 0, scale: '.96'},
@@ -12517,6 +12636,9 @@ function updatePracticeFullscreenHeader(box) {
           ],
           {duration: 460, easing: 'cubic-bezier(.2,.8,.3,1)'}
         );
+      }
+    }
+  }
   const image = document.querySelector(
     'ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img'
   );
@@ -12538,9 +12660,12 @@ function updatePracticeFullscreenHeader(box) {
       cover.src = large || base;
       globalThis.ytmlsCrossfadeImage?.(cover, old);
       // With the crossfade, a short grow from 96% (scale: added to the pause's transform, not replacing it).
-      if (old && playerFeedbackEnabled() && typeof cover.animate === 'function')
+      if (old && playerFeedbackEnabled() && typeof cover.animate === 'function') {
         cover.animate([{scale: '.96'}, {scale: '1'}], {duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)'});
-    } else cover.removeAttribute('src');
+      }
+    } else {
+      cover.removeAttribute('src');
+    }
   }
   const src = base;
   if (cover.hidden !== !src) cover.hidden = !src;
@@ -12553,8 +12678,8 @@ function markPracticeShownLine(box, list) {
   const shown = box.shownIndex;
   if (!Number.isInteger(shown) || shown < 0 || !list.children[shown]) return;
   for (let i = 0; i < list.children.length; i++) {
-    const row = list.children[i],
-      distance = Math.abs(i - shown);
+    const row = list.children[i];
+    const distance = Math.abs(i - shown);
     row.classList.toggle('active', i === shown);
     row.classList.toggle('ytmls-active', i === shown);
     row.classList.toggle('ytmls-near', distance === 1);
@@ -12568,14 +12693,15 @@ function leavePracticeLyrics(box, list) {
     typeof list.animate !== 'function' ||
     typeof playerFeedbackEnabled !== 'function' ||
     !playerFeedbackEnabled()
-  )
+  ) {
     return false;
+  }
   box.querySelectorAll(':scope > .ytmls-full-list-leaving').forEach(old => old.remove());
-  const boxRect = box.getBoundingClientRect(),
-    rect = list.getBoundingClientRect();
+  const boxRect = box.getBoundingClientRect();
+  const rect = list.getBoundingClientRect();
   if (!rect.height) return false;
-  const style = getComputedStyle(list),
-    ghost = document.createElement('div');
+  const style = getComputedStyle(list);
+  const ghost = document.createElement('div');
   // As faint as the list was (the outro dims the list itself, which the copy is not).
   const from = Number.parseFloat(style.opacity);
   const opacity = Number.isFinite(from) ? from : 1;
@@ -12625,9 +12751,9 @@ function setPracticeNoLyrics(box, value, list) {
   if (!before?.width) return;
   const after = now.getBoundingClientRect();
   if (!after.width) return;
-  const dx = before.left - after.left,
-    dy = before.top - after.top,
-    scale = before.width / after.width;
+  const dx = before.left - after.left;
+  const dy = before.top - after.top;
+  const scale = before.width / after.width;
   if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(scale - 1) < 0.01) return;
   const easing = typeof glassMorphEasing === 'function' ? glassMorphEasing() : 'cubic-bezier(.2,.9,.25,1.02)';
   now.animate(
@@ -12638,7 +12764,7 @@ function setPracticeNoLyrics(box, value, list) {
     {duration: 640, easing}
   );
   // The note under it (no lyrics) comes in as the move ends.
-  if (value === 'true' && typeof list?.animate === 'function')
+  if (value === 'true' && typeof list?.animate === 'function') {
     list.animate(
       [
         {opacity: 0, transform: 'translateY(8px)'},
@@ -12646,6 +12772,7 @@ function setPracticeNoLyrics(box, value, list) {
       ],
       {duration: 420, delay: 360, easing: 'ease-out', fill: 'backwards'}
     );
+  }
 }
 function refreshPracticeFullscreen() {
   const box = practiceFullscreen;
@@ -12682,8 +12809,8 @@ function refreshPracticeFullscreen() {
     if (left) box.staggeredFor = null;
     list.replaceChildren();
     if (restoreFocus) box.focus({preventScroll: true});
-    const renderedId = STATE.displayedVideoId,
-      renderedLines = STATE.lines;
+    const renderedId = STATE.displayedVideoId;
+    const renderedLines = STATE.lines;
     for (let i = 0; i < STATE.lines.length; i++) {
       const b = document.createElement('button');
       b.className = 'ytmls-full-line ytmls-line';
@@ -12717,7 +12844,7 @@ function refreshPracticeFullscreen() {
       empty.append(main, sub);
       list.append(empty);
       // After the old lyrics left: the note rises in from below as the new lyrics would.
-      if (left && typeof empty.animate === 'function')
+      if (left && typeof empty.animate === 'function') {
         empty.animate(
           [
             {transform: 'translateY(16px)', opacity: 0},
@@ -12725,13 +12852,15 @@ function refreshPracticeFullscreen() {
           ],
           {duration: 520, delay: PRACTICE_LEAVE_MS * 0.5, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards'}
         );
+      }
     }
     // No lyrics found for this song (not while they are looked for): the artwork, title and controls
     // move to the middle of the screen, with a quiet note under them (apple-shell.css data-no-lyrics).
     setPracticeNoLyrics(box, String(!STATE.lines.length && !STATE.isSearching), list);
     // The same lines drawn again after the next song started (their look is kept until they leave).
-    if (STATE.lines.length && STATE.lines === box.renderedLines && practiceVideoId() !== box.renderedVideoId)
+    if (STATE.lines.length && STATE.lines === box.renderedLines && practiceVideoId() !== box.renderedVideoId) {
       markPracticeShownLine(box, list);
+    }
     // On opening and with each new song's lyrics (not when the same lines are drawn again).
     if (STATE.lines.length && box.staggeredFor !== renderedId) {
       box.staggeredFor = renderedId;
@@ -12758,9 +12887,9 @@ function syncPracticeFullscreenTracking() {
   if (!box.fullList?.isConnected) box.fullList = box.querySelector('.ytmls-full-list');
   const list = box.fullList;
   const tracking = practiceCurrent(STATE.displayedVideoId);
-  const index = tracking ? STATE.currentIndex : -1,
-    before = practiceFullIndex,
-    changed = index !== before;
+  const index = tracking ? STATE.currentIndex : -1;
+  const before = practiceFullIndex;
+  const changed = index !== before;
   if (index >= 0) box.shownIndex = index;
   markFullscreenView(box, tracking, index);
   if (changed) {
@@ -12768,8 +12897,8 @@ function syncPracticeFullscreenTracking() {
     practiceFullIndex = index;
     box.pendingFollow = true;
   }
-  const row = list.children[index],
-    original = listEl?.children[index];
+  const row = list.children[index];
+  const original = listEl?.children[index];
   if (row && original) {
     copyWordProgress(original, row);
     copyLineFill(original.firstElementChild, row.firstElementChild);
@@ -12816,8 +12945,9 @@ function markFullscreenView(box, tracking, index) {
 
 function markFullscreenLines(list, before, index) {
   // Leaving a line (or jumping back): its word glow and the in-between lines' sung words cleared, as in the panel.
-  if ((STATE.syncLevel === 'word' || STATE.syncLevel === 'syllable') && typeof clearWordStates === 'function')
+  if ((STATE.syncLevel === 'word' || STATE.syncLevel === 'syllable') && typeof clearWordStates === 'function') {
     clearWordStates(list.children, before, index);
+  }
   for (let i = 0; i < list.children.length; i++) {
     const classes = list.children[i].classList;
     const distance = index >= 0 ? Math.abs(i - index) : 999;
@@ -12831,11 +12961,11 @@ function markFullscreenLines(list, before, index) {
 
 // The words of both rows, looked up once per row (it searched both rows at every frame).
 function copyWordProgress(original, row) {
-  const source = practiceRowWords(original),
-    target = practiceRowWords(row);
+  const source = practiceRowWords(original);
+  const target = practiceRowWords(row);
   for (let i = 0; i < source.length && i < target.length; i++) {
-    const word = source[i],
-      copy = target[i];
+    const word = source[i];
+    const copy = target[i];
     if (copy.className !== word.className) copy.className = word.className;
     const css = word.style.cssText;
     if (copy.style.cssText !== css) copy.style.cssText = css;
@@ -12851,8 +12981,8 @@ function copyLineFill(fill, copy) {
   // With furigana the fill is on the pieces (only the one it is passing changes).
   if (fill.dataset.readingParts !== 'true') return;
   for (let i = 0; i < fill.children.length && i < copy.children.length; i++) {
-    const value = fill.children[i].ytmlsFill,
-      part = copy.children[i];
+    const value = fill.children[i].ytmlsFill;
+    const part = copy.children[i];
     if (!value || part.ytmlsFill === value) continue;
     part.ytmlsFill = value;
     part.style.setProperty('--ytmls-word-progress', value);
@@ -12874,8 +13004,8 @@ function clearLeftLineFills(list, row) {
 
 // Moves the list so this line stands at the chosen height (歌詞の止まる位置).
 function scrollFullscreenTo(box, list, row, changed) {
-  const rect = list.getBoundingClientRect(),
-    lineRect = row.getBoundingClientRect();
+  const rect = list.getBoundingClientRect();
+  const lineRect = row.getBoundingClientRect();
   const waveOffset = typeof lyricsWaveOffset === 'function' ? lyricsWaveOffset(row) : 0;
   const center = list.scrollTop + lineRect.top - waveOffset - rect.top + lineRect.height / 2;
   const top = Math.max(0, center - (list.clientHeight * (STATE.trackingPosition || 30)) / 100);
@@ -12888,18 +13018,20 @@ function scrollFullscreenTo(box, list, row, changed) {
     smooth &&
     typeof lyricsWaveScroll === 'function' &&
     lyricsWaveScroll(list, row, Math.min(top, Math.max(0, list.scrollHeight - list.clientHeight)))
-  )
+  ) {
     return;
-  if (smooth && typeof lyricsScrollEase === 'function') animateFullscreenScroll(box, list, top);
-  else {
+  }
+  if (smooth && typeof lyricsScrollEase === 'function') {
+    animateFullscreenScroll(box, list, top);
+  } else {
     if (typeof cancelLyricsWave === 'function') cancelLyricsWave(list);
     list.scrollTo({top, behavior: 'instant'});
   }
 }
 // Same gentle overshoot as the lyrics panel; manual scrolling stops it.
 function animateFullscreenScroll(box, list, target) {
-  const start = list.scrollTop,
-    startedAt = performance.now();
+  const start = list.scrollTop;
+  const startedAt = performance.now();
   const bounce = !document.documentElement.classList.contains('ytmls-extra-motion-disabled');
   const duration = bounce ? Math.min(560, Math.max(400, 360 + Math.abs(target - start) * 0.3)) : 260;
   const step = now => {
@@ -12928,8 +13060,9 @@ const PRACTICE_SONG_ONLY = ['showRomaji', 'showTranslation'];
 // Whether this song's own value shows anything other than the common settings would. A switch put
 // back to the common value is no longer this song's own: it is not saved, and the reset row goes.
 function practiceSettingDiffers(key, value) {
-  if (key === 'fontSize')
+  if (key === 'fontSize') {
     return Boolean(practiceGlobal.fontSizePerSong) && Number(value) !== Number(practiceGlobal.fontSize);
+  }
   // A reading switched off in the settings is off for every song whatever the song says.
   if (key === 'readingJapanese' || key === 'readingEnglish') return practiceGlobal[key] !== false && value === false;
   if (key === 'showRomaji') return value === true;
@@ -13064,8 +13197,8 @@ function adoptPracticeMoreMenu(box, corner, close) {
   more.addEventListener('toggle', fitPracticeMoreMenu);
 }
 function returnPracticeMoreMenu(box) {
-  const more = box?.moreMenu,
-    home = box?.moreHome;
+  const more = box?.moreMenu;
+  const home = box?.moreHome;
   if (!more || !home) return;
   box.moreMenu = null;
   box.moreHome = null;
@@ -13081,8 +13214,8 @@ function returnPracticeMoreMenu(box) {
 }
 // As tall as the screen leaves below the button (the panel it is measured by otherwise is not drawn).
 function fitPracticeMoreMenu(event) {
-  const more = event.currentTarget,
-    menu = more?.querySelector('.ytmls-more-menu');
+  const more = event.currentTarget;
+  const menu = more?.querySelector('.ytmls-more-menu');
   if (!more?.open || !menu) return;
   menu.style.maxHeight = Math.max(160, Math.floor(innerHeight - more.getBoundingClientRect().bottom - 24)) + 'px';
   if (typeof packMoreMenu === 'function') packMoreMenu(menu);
@@ -13099,8 +13232,9 @@ function practiceMenuLeave(event) {
   // 次のコンテンツ, the panel is off the page: the lyrics tab is opened first, and the button pressed
   // once the panel is in place (up to about 3 seconds).
   const panelShown = () => typeof panelEl !== 'undefined' && panelEl?.isConnected;
-  if (!panelShown() && typeof clickLyricsTab === 'function' && typeof findLyricsTabButton === 'function')
+  if (!panelShown() && typeof clickLyricsTab === 'function' && typeof findLyricsTabButton === 'function') {
     clickLyricsTab(findLyricsTabButton());
+  }
   let tries = 0;
   const press = () => {
     if (panelShown() || tries++ > 20) {
@@ -13132,7 +13266,7 @@ function practiceCoverAt(event) {
 // On the window, ahead of everything on the document: Music Glass (music-glass.js) stops clicks on the
 // cover there so YouTube Music does not act on them, and which of the two came first depended on the
 // order the scripts loaded in.
-if (typeof window !== 'undefined' && typeof window.addEventListener === 'function')
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener(
     'click',
     event => {
@@ -13146,9 +13280,10 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
     },
     true
   );
+}
 function practiceTick() {
-  const coverLyrics = String(Boolean(STATE.enabled)),
-    rootData = document.documentElement?.dataset;
+  const coverLyrics = String(Boolean(STATE.enabled));
+  const rootData = document.documentElement?.dataset;
   if (rootData && rootData.ytmlsCoverLyrics !== coverLyrics) rootData.ytmlsCoverLyrics = coverLyrics;
   reportPracticeLoadError();
   applyPracticePrefs();
@@ -13195,7 +13330,9 @@ document.addEventListener?.(
     }
     if (label) {
       if (row.dataset.time !== label) row.dataset.time = label;
-    } else if (row.dataset.time) delete row.dataset.time;
+    } else if (row.dataset.time) {
+      delete row.dataset.time;
+    }
   },
   true
 );
@@ -13277,11 +13414,12 @@ function buildFullscreenNowPlaying(box) {
     if (step === undefined) return;
     event.preventDefault();
     event.stopPropagation();
-    const media = getVideoElement(),
-      duration = getAuthoritativeDuration(media),
-      time = getAuthoritativePlaybackTime(media);
-    if (Number.isFinite(duration) && duration > 0 && Number.isFinite(time))
+    const media = getVideoElement();
+    const duration = getAuthoritativeDuration(media);
+    const time = getAuthoritativePlaybackTime(media);
+    if (Number.isFinite(duration) && duration > 0 && Number.isFinite(time)) {
       seekTo(Math.min(1, Math.max(0, (time + step) / duration)));
+    }
   });
   box.nowSeeking = () => seeking;
   // Over the bar: the time and the lyric sung at that point, like the top bar's tip (apple-shell.js,
@@ -13292,14 +13430,14 @@ function buildFullscreenNowPlaying(box) {
   tip.innerHTML = '<span class="ytmls-am-tip-time"></span><span class="ytmls-am-tip-lyric"></span>';
   box.append(tip);
   const showTip = event => {
-    const media = getVideoElement(),
-      duration = getAuthoritativeDuration(media);
+    const media = getVideoElement();
+    const duration = getAuthoritativeDuration(media);
     if (!Number.isFinite(duration) || duration <= 0) {
       tip.classList.remove('is-on');
       return;
     }
-    const ratio = ratioAt(event),
-      time = ratio * duration;
+    const ratio = ratioAt(event);
+    const time = ratio * duration;
     let lyric = '';
     try {
       lyric = globalThis.ytmlsLyricAt?.(time, duration) || '';
@@ -13311,9 +13449,9 @@ function buildFullscreenNowPlaying(box) {
     lyricEl.hidden = !lyric;
     tip.classList.toggle('has-lyric', Boolean(lyric));
     const track = progress.querySelector('.ytmls-full-progress-track').getBoundingClientRect();
-    const x = track.left + track.width * ratio,
-      gap = 32,
-      width = tip.offsetWidth;
+    const x = track.left + track.width * ratio;
+    const gap = 32;
+    const width = tip.offsetWidth;
     tip.style.left = `${Math.round(x + gap + width <= innerWidth - 8 ? x + gap : Math.max(8, x - gap - width))}px`;
     tip.style.top = `${Math.round(track.top - tip.offsetHeight - 10)}px`;
     tip.classList.add('is-on');
@@ -13349,7 +13487,10 @@ function buildFullscreenNowPlaying(box) {
       return;
     }
     const media = getVideoElement();
-    if (name === 'play' && media) media.paused ? media.play() : media.pause();
+    if (name === 'play' && media) {
+      if (media.paused) media.play();
+      else media.pause();
+    }
   };
   // Shuffle and repeat at the two ends, like the Mac's full screen player (only with the Mac-style
   // screen's controls, which know how to press YouTube Music's own).
@@ -13423,8 +13564,9 @@ function buildFullscreenNowPlaying(box) {
       box.classList.add('ytmls-full-idle');
     }, 3000);
   };
-  for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel'])
+  for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) {
     box.addEventListener(type, wake, {passive: true});
+  }
   // With the controls faded (ytmls-full-idle), the artwork and title glide down by half of what
   // faded under them, so what is left sits in the middle of the screen (apple-shell.css). The
   // distance is measured only when the left side changes size (not on every idle).
@@ -13434,11 +13576,13 @@ function buildFullscreenNowPlaying(box) {
     // change while idle) or the no-lyrics glide's scale made the distance too short.
     box.nowCenterObserver = new ResizeObserver(() => {
       const shift = `${Math.max(0, Math.round((now.offsetHeight - head.offsetHeight) / 2))}px`;
-      if (now.style.getPropertyValue('--ytmls-idle-shift') !== shift)
+      if (now.style.getPropertyValue('--ytmls-idle-shift') !== shift) {
         now.style.setProperty('--ytmls-idle-shift', shift);
+      }
       // On the view too: a song without lyrics moves its note (in the list, beside this column) up by it.
-      if (box.style.getPropertyValue('--ytmls-idle-shift') !== shift)
+      if (box.style.getPropertyValue('--ytmls-idle-shift') !== shift) {
         box.style.setProperty('--ytmls-idle-shift', shift);
+      }
     });
     box.nowCenterObserver.observe(now);
   }
@@ -13519,8 +13663,8 @@ function updateFullscreenNowPlaying(box, now = false) {
     const ratio = (known ? Math.min(1, Math.max(0, time / duration)) : 0).toFixed(4);
     if (progress.style.getPropertyValue('--progress') !== ratio) progress.style.setProperty('--progress', ratio);
     // Moved by the compositor (a transform), five times a second with a short linear glide between.
-    const line = box.nowTimeline,
-      scale = `scaleX(${ratio})`;
+    const line = box.nowTimeline;
+    const scale = `scaleX(${ratio})`;
     if (line && line.style.transform !== scale) line.style.transform = scale;
   }
   const timelineOn = STATE.fullscreenProgressLine === false ? 'off' : 'on';
@@ -13529,8 +13673,8 @@ function updateFullscreenNowPlaying(box, now = false) {
   if (box.dataset.idleCenter !== idleCenter) box.dataset.idleCenter = idleCenter;
   const elapsed = known ? fullscreenNowTime(time) : '0:00';
   const remaining = known ? `-${fullscreenNowTime(duration - time)}` : '';
-  const elapsedEl = progress.querySelector('.ytmls-full-elapsed'),
-    remainingEl = progress.querySelector('.ytmls-full-remaining');
+  const elapsedEl = progress.querySelector('.ytmls-full-elapsed');
+  const remainingEl = progress.querySelector('.ytmls-full-remaining');
   if (elapsedEl.textContent !== elapsed) elapsedEl.textContent = elapsed;
   if (remainingEl.textContent !== remaining) remainingEl.textContent = remaining;
   const valueText = known ? `${elapsed} / ${fullscreenNowTime(duration)}` : '';
@@ -13564,8 +13708,8 @@ globalThis.ytmlsLyricAt = (seconds, duration) => {
   const time = Math.max(0, seconds + timingOffsetSeconds(seconds, total));
   const index = findCurrentLineIndex(time);
   if (index < 0) return '';
-  const line = STATE.lines[index],
-    last = index === STATE.lines.length - 1;
+  const line = STATE.lines[index];
+  const last = index === STATE.lines.length - 1;
   // Past the line's end: an instrumental gap (♪) before the next line, nothing after the last one.
   // Without an end time, the last line counts as over 15 s after it starts.
   const over =
@@ -13593,8 +13737,8 @@ function glassSegmentRubber(over, limit) {
 const glassLensReport = {lastDrag: 'none', lastEnd: 'none'};
 function glassLensDiagnostics() {
   const root = document.documentElement;
-  let supports = false,
-    reduced = false;
+  let supports = false;
+  let reduced = false;
   try {
     supports = CSS.supports('backdrop-filter', 'url(#ytmls-lg-lens) blur(1px)');
   } catch (_) {}
@@ -13643,8 +13787,8 @@ function attachGlassSegment(group, opts = {}) {
   // after writing styles would make the browser lay out the (large) page again on each frame.
   let layout = null;
   function measure() {
-    const list = buttons(),
-      rect = group.getBoundingClientRect();
+    const list = buttons();
+    const rect = group.getBoundingClientRect();
     layout = {
       left: rect.left,
       top: rect.top,
@@ -13684,8 +13828,8 @@ function attachGlassSegment(group, opts = {}) {
     vlift: 0,
     liftTarget: 0
   };
-  let drawnWidth = -1,
-    lensSize = '';
+  let drawnWidth = -1;
+  let lensSize = '';
 
   // ---------- The drop: a real lens while dragging ----------
   // Inside the glass menu a backdrop filter would only see the menu itself, so while dragging a
@@ -13704,23 +13848,23 @@ function attachGlassSegment(group, opts = {}) {
       hideLens();
       return;
     }
-    const rect = groupRect(),
-      track = Math.max(0, groupHeight() - 6);
+    const rect = groupRect();
+    const track = Math.max(0, groupHeight() - 6);
     const {min, max} = bounds();
-    const trackLeft = rect.left + min,
-      trackRight = rect.left + max + state.w;
-    const drawn = state.w * sx,
-      lift = state.lift;
+    const trackLeft = rect.left + min;
+    const trackRight = rect.left + max + state.w;
+    const drawn = state.w * sx;
+    const lift = state.lift;
     // Lifted it is a little bigger than the bead; landing (lift below 0) it is briefly wider and
     // flatter, then settles to exactly the bead. Never past the track's ends.
-    let wide = 1 + 0.05 * lift,
-      tall = 1 + 0.32 * lift;
+    let wide = 1 + 0.05 * lift;
+    let tall = 1 + 0.32 * lift;
     if (lift < 0) {
       wide = 1 - lift * 0.34;
       tall = 1 + lift * 0.26;
     }
-    const width = Math.min(trackRight - trackLeft, drawn * wide),
-      height = track * tall * sy;
+    const width = Math.min(trackRight - trackLeft, drawn * wide);
+    const height = track * tall * sy;
     lens.style.setProperty('--lift', Math.max(0, Math.min(1, lift)).toFixed(3));
     let left;
     if (side === 'left') left = rect.left + state.x;
@@ -13755,8 +13899,8 @@ function attachGlassSegment(group, opts = {}) {
     glassLensReport.lastDrag = `${kind}: drop created`;
     setTimeout(() => {
       if (!shown.isConnected) return;
-      const style = getComputedStyle(shown),
-        rect = shown.getBoundingClientRect();
+      const style = getComputedStyle(shown);
+      const rect = shown.getBoundingClientRect();
       glassLensReport.lastDrag =
         `${kind}: drop ${Math.round(rect.width)}x${Math.round(rect.height)} at ${Math.round(rect.left)},${Math.round(rect.top)}` +
         ` display=${style.display} opacity=${style.opacity} backdrop=${style.backdropFilter || 'none'}`;
@@ -13773,9 +13917,9 @@ function attachGlassSegment(group, opts = {}) {
 
   // The bead's travel inside the track for its current width.
   function bounds(width = state.w) {
-    const list = buttons(),
-      first = list[0],
-      last = list.at(-1);
+    const list = buttons();
+    const first = list[0];
+    const last = list.at(-1);
     if (!first || !last) return {min: 0, max: 0};
     return {min: slot(first).x, max: slot(last).x + slot(last).w - width};
   }
@@ -13816,8 +13960,8 @@ function attachGlassSegment(group, opts = {}) {
     // Integrated in small fixed steps: a stiff spring over a long frame (the lens is heavy, frames
     // can take 30 ms or more) would otherwise blow up and make the bead drift or shake.
     // Dragging: critically damped (right behind the finger, no overshoot, no wobble).
-    const stiffness = state.dragging ? 6000 : 420,
-      damping = state.dragging ? 155 : 17;
+    const stiffness = state.dragging ? 6000 : 420;
+    const damping = state.dragging ? 155 : 17;
     const {min, max} = bounds();
     for (let left = dt; left > 1e-6; left -= 0.004) {
       const h = Math.min(0.004, left);
@@ -13879,9 +14023,9 @@ function attachGlassSegment(group, opts = {}) {
       hideLens();
       layout = null; // measured again for the next drag
       return;
-    } else {
-      state.frame = requestAnimationFrame(step);
     }
+    state.frame = requestAnimationFrame(step);
+
     paint();
   }
   function moveTo(x, w, animate = true) {
@@ -13923,11 +14067,11 @@ function attachGlassSegment(group, opts = {}) {
     moveTo(target.x, target.w, animate);
   }
   function nearest(centerX) {
-    let best = null,
-      distance = Infinity;
+    let best = null;
+    let distance = Infinity;
     for (const button of buttons()) {
-      const s = slot(button),
-        d = Math.abs(s.x + s.w / 2 - centerX);
+      const s = slot(button);
+      const d = Math.abs(s.x + s.w / 2 - centerX);
       if (d < distance) {
         distance = d;
         best = button;
@@ -13944,8 +14088,8 @@ function attachGlassSegment(group, opts = {}) {
   // stays centered under the pointer; releasing picks the size under the pointer. A quick tap is
   // the same lift and release. The pointer is captured on press so every move reaches the control,
   // and the browser's own click is swallowed (the release has already chosen).
-  let press = null,
-    suppressClick = false;
+  let press = null;
+  let suppressClick = false;
   function swallowNextClick() {
     suppressClick = true;
     setTimeout(() => {
@@ -13976,11 +14120,11 @@ function attachGlassSegment(group, opts = {}) {
   }
   function follow(clientX) {
     const rect = groupRect();
-    const first = buttons()[0],
-      last = buttons().at(-1);
+    const first = buttons()[0];
+    const last = buttons().at(-1);
     if (!first || !last) return;
-    const min = slot(first).x,
-      max = slot(last).x + slot(last).w - state.tw;
+    const min = slot(first).x;
+    const max = slot(last).x + slot(last).w - state.tw;
     const raw = clientX - rect.left - state.grab;
     const x = Math.max(min, Math.min(max, raw));
     // Past an end the bead stays put and squashes harder the further it is pulled.
@@ -14052,7 +14196,9 @@ function attachGlassSegment(group, opts = {}) {
       stopWatching();
       press = null;
       return;
-    } else noteEnd('pointercancel');
+    } else {
+      noteEnd('pointercancel');
+    }
     // The browser taking a drag over (selection, native drag, touch scroll) still picks the size the
     // bead was slid to, instead of sending it back.
     stopWatching();
@@ -14065,8 +14211,8 @@ function attachGlassSegment(group, opts = {}) {
     for (const type of watched) window.removeEventListener(type, onWindowPointer, true);
   }
   function noteEnd(how) {
-    const from = press ? Math.round(press.startX) : '?',
-      to = press ? Math.round(press.lastX) : '?';
+    const from = press ? Math.round(press.startX) : '?';
+    const to = press ? Math.round(press.lastX) : '?';
     glassLensReport.lastEnd = `${how} ${from}->${to}`;
   }
   area.addEventListener('pointerdown', event => {
@@ -14144,8 +14290,9 @@ function attachGlassSegment(group, opts = {}) {
         .sort()
         .join(' ');
     new MutationObserver(records => {
-      if (records.every(r => r.attributeName === 'class' && own(r.oldValue) === own(r.target.getAttribute('class'))))
+      if (records.every(r => r.attributeName === 'class' && own(r.oldValue) === own(r.target.getAttribute('class')))) {
         return;
+      }
       sync();
     }).observe(group, {
       subtree: true,
@@ -14165,12 +14312,14 @@ function attachGlassSegment(group, opts = {}) {
 // The same draggable glass bead as the size control, on the tabs restyled as a segmented control
 // (liquid-glass.css). Only while the theme is on (html.music-glass); otherwise the tabs are untouched.
 function ytmTabSelected(tab) {
-  if (ytmExternalLyricsOpen() && tab.parentElement?.querySelector(':scope > .ytmls-external-native-label'))
+  if (ytmExternalLyricsOpen() && tab.parentElement?.querySelector(':scope > .ytmls-external-native-label')) {
     return ytmExternalLyricsTab(tab);
+  }
   // YouTube Music can leave iron-selected on the previous tab for a while; aria-selected is the one
   // it keeps right, so it decides whenever any tab has it.
-  if (tab.parentElement?.querySelector(':scope > tp-yt-paper-tab[aria-selected="true"]'))
+  if (tab.parentElement?.querySelector(':scope > tp-yt-paper-tab[aria-selected="true"]')) {
     return tab.getAttribute('aria-selected') === 'true';
+  }
   return tab.classList.contains('iron-selected');
 }
 function ytmTabDisabled(tab) {
@@ -14212,8 +14361,9 @@ function ytmPlayerControlShown(el) {
   if (
     typeof el?.checkVisibility === 'function' &&
     !el.checkVisibility({opacityProperty: true, visibilityProperty: true})
-  )
+  ) {
     return false;
+  }
   const rect = el?.getBoundingClientRect?.();
   return !rect || (rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < (window.innerHeight || Infinity));
 }
@@ -14282,8 +14432,9 @@ function ensureYtmTabGlassSegment() {
 function ytmAvSelected(button) {
   const toggle = button.closest('ytmusic-av-toggle');
   const mode = String(toggle?.getAttribute('playback-mode') || '').toUpperCase();
-  if (mode.startsWith('ATV') || mode.startsWith('OMV'))
+  if (mode.startsWith('ATV') || mode.startsWith('OMV')) {
     return button.classList.contains('song-button') ? mode.startsWith('ATV') : mode.startsWith('OMV');
+  }
   return (
     button.getAttribute('aria-pressed') === 'true' ||
     button.getAttribute('aria-selected') === 'true' ||
@@ -14355,16 +14506,17 @@ let glassMorphSpringEasing = null;
 function glassMorphEasing() {
   if (glassMorphSpringEasing) return glassMorphSpringEasing;
   const points = [];
-  const stiffness = 170,
-    damping = 17,
-    steps = 40;
-  let x = 0,
-    v = 0;
+  const stiffness = 170;
+  const damping = 17;
+  const steps = 40;
+  let x = 0;
+  let v = 0;
   const dt = 1 / 60;
   const frames = Math.round(GLASS_MORPH_OPEN_MS / 1000 / dt);
   for (let i = 0; i <= frames; i++) {
-    if (i % Math.max(1, Math.round(frames / steps)) === 0 || i === frames)
+    if (i % Math.max(1, Math.round(frames / steps)) === 0 || i === frames) {
       points.push(i === frames ? 1 : Number(x.toFixed(4)));
+    }
     v += ((1 - x) * stiffness - v * damping) * dt;
     x += v * dt;
   }
@@ -14379,10 +14531,10 @@ function glassMorphAllowed(el) {
 // The button's rectangle expressed on the surface: where on the surface the capsule starts
 // (the side nearest the button), and how far the surface must shift to sit on the button.
 function glassMorphStart(surface, anchor) {
-  const w = surface.width,
-    h = surface.height;
-  const aw = Math.min(anchor.width, w),
-    ah = Math.min(anchor.height, h);
+  const w = surface.width;
+  const h = surface.height;
+  const aw = Math.min(anchor.width, w);
+  const ah = Math.min(anchor.height, h);
   const cx = Math.max(0, Math.min(w - aw, anchor.left - surface.left));
   let cy;
   if (anchor.top + anchor.height / 2 <= surface.top) cy = 0;
@@ -14422,8 +14574,8 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
   }
   // Stop the previous morph before measuring: its transform would shift the rectangle.
   stopGlassMorph(el);
-  const surface = el.getBoundingClientRect(),
-    anchor = anchorEl.getBoundingClientRect();
+  const surface = el.getBoundingClientRect();
+  const anchor = anchorEl.getBoundingClientRect();
   if (!surface.width || !surface.height || !anchor.width || !anchor.height) {
     done();
     return null;
@@ -14457,8 +14609,8 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
   // Contents come in out of a blur once the glass has room (like Liquid Glass's menus), and blur
   // away first when it shrinks back. The blur lasts only these few hundred milliseconds.
   const fades = [];
-  const clear = 'blur(0px)',
-    soft = `blur(${GLASS_MORPH_CONTENT_BLUR}px)`;
+  const clear = 'blur(0px)';
+  const soft = `blur(${GLASS_MORPH_CONTENT_BLUR}px)`;
   for (const child of el.children) {
     // A child with its own filter keeps it (the animated one would replace it): it only fades.
     const blur =
@@ -14529,8 +14681,9 @@ function watchPaneResize(pane) {
     typeof pane.animate !== 'function' ||
     typeof MutationObserver !== 'function' ||
     typeof ResizeObserver !== 'function'
-  )
+  ) {
     return;
+  }
   pane.dataset.resizeWatched = 'true';
   // The height it was last seen at, settled (0 while hidden: opening is not a resize).
   let last = pane.hidden ? 0 : pane.offsetHeight;
@@ -14590,8 +14743,9 @@ function slidePaneFollowers(pane) {
   const state = pane.dataset.morphing;
   if (!state || !paneResizeAllowed() || !pane.parentElement) return;
   const followers = [];
-  for (let el = pane.nextElementSibling; el; el = el.nextElementSibling)
+  for (let el = pane.nextElementSibling; el; el = el.nextElementSibling) {
     if (!el.hidden && typeof el.animate === 'function') followers.push(el);
+  }
   if (!followers.length) return;
   // The current lyric line (else the first thing below) is what the eye follows: it starts where it
   // was and slides to where it goes, so the follow-up scroll that keeps it at its place in the list
@@ -14606,8 +14760,8 @@ function slidePaneFollowers(pane) {
   // task, so nothing of the in-between shows.
   let before;
   if (state === 'opening') {
-    const was = pane.style.getPropertyValue('display'),
-      priority = pane.style.getPropertyPriority('display');
+    const was = pane.style.getPropertyValue('display');
+    const priority = pane.style.getPropertyPriority('display');
     pane.style.setProperty('display', 'none');
     before = mark.getBoundingClientRect().top;
     if (was) pane.style.setProperty('display', was, priority);
@@ -14629,8 +14783,9 @@ function slidePaneFollowers(pane) {
     STATE.hasSync &&
     typeof scrollCurrentLineIntoView === 'function' &&
     !(typeof isManualScrollPaused === 'function' && isManualScrollPaused())
-  )
+  ) {
     scrollCurrentLineIntoView(line, 'auto');
+  }
   const now = mark.getBoundingClientRect().top;
   const shift = before - now;
   if (!Number.isFinite(shift) || Math.abs(shift) < 2) return;
@@ -14652,8 +14807,9 @@ function watchPaneMorph(pane) {
   if (!pane || pane.dataset.morphWatched || typeof MutationObserver !== 'function') return;
   pane.dataset.morphWatched = 'true';
   new MutationObserver(records => {
-    if (records.some(record => record.attributeName === 'data-morphing') && pane.dataset.morphing)
+    if (records.some(record => record.attributeName === 'data-morphing') && pane.dataset.morphing) {
       slidePaneFollowers(pane);
+    }
   }).observe(pane, {attributes: true, attributeFilter: ['data-morphing']});
 }
 
@@ -14666,8 +14822,9 @@ function saveSongFontSize(sizes, button, size) {
   if (!practiceCurrent(id) || !practiceLocalReady) return;
   practicePendingSettings[id] = {...(practicePendingSettings[id] || {}), fontSize: size};
   applyPracticePrefs();
-  for (const other of sizes.querySelectorAll(':scope > button'))
+  for (const other of sizes.querySelectorAll(':scope > button')) {
     other.setAttribute('aria-pressed', String(other === button));
+  }
   button.dataset.saving = 'true';
   void queuePracticeSettingsSave(() =>
     savePracticeEntry(id, {...practiceEntry(id), settings: {...(practiceEntry(id).settings || {}), fontSize: size}})
@@ -14717,8 +14874,9 @@ function ensureEnhancementControls() {
         const before = practiceGlobal.fontSize;
         practiceGlobal.fontSize = size;
         applyPracticePrefs();
-        for (const other of sizes.querySelectorAll(':scope > button'))
+        for (const other of sizes.querySelectorAll(':scope > button')) {
           other.setAttribute('aria-pressed', String(other === button));
+        }
         try {
           chrome.storage.sync.set({fontSize: size, uiVersion: 9}, () => {
             const error = chrome.runtime.lastError;
@@ -14749,8 +14907,9 @@ function ensureEnhancementControls() {
   }
   const available = practiceCurrent(STATE.displayedVideoId) && STATE.lines.length > 0;
   display.querySelectorAll('.ytmls-size-presets button').forEach(b => {
-    if (!b.dataset.saving)
+    if (!b.dataset.saving) {
       b.disabled = !available || !practiceSyncReady || (practiceGlobal.fontSizePerSong && !practiceLocalReady);
+    }
     const current = String(Number(b.dataset.size) === Number(STATE.fontSize));
     if (b.getAttribute('aria-pressed') !== current) b.setAttribute('aria-pressed', current);
   });

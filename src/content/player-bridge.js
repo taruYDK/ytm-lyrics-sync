@@ -22,7 +22,7 @@ globalThis.ytmlsSongLevelNote = () => {
   return db > 0 ? `この曲は +${db.toFixed(1)}dB 上げています` : `この曲は ${Math.abs(db).toFixed(1)}dB 下げています`;
 };
 
-if (typeof ytmlsBridge !== 'undefined')
+if (typeof ytmlsBridge !== 'undefined') {
   ytmlsBridge.listen(data => {
     if (!data || data.type !== 'snapshot') return;
     const payload = data.payload || {};
@@ -96,6 +96,7 @@ if (typeof ytmlsBridge !== 'undefined')
       }
     }
   }, false);
+}
 
 function getFreshPlayerSnapshot(maxAgeMs = 900) {
   const snap = STATE.playerSnapshot;
