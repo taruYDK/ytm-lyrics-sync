@@ -795,7 +795,7 @@ test("diagnostics: this extension's own song-change work is not blamed on YouTub
   vm.runInContext(read('src/content/perf-probe.js'), c);
   const page = {
     startTime: 29000,
-    duration: 100,
+    duration: 250,
     scripts: [{sourceURL: 'https://music.youtube.com/a.js', duration: 40}]
   };
   vm.runInContext('globalThis.ytmlsPerfOn = true;', c);
@@ -805,6 +805,8 @@ test("diagnostics: this extension's own song-change work is not blamed on YouTub
   c.ytmlsPerfAdd('content tick (300ms)', 708);
   c.ytmlsPerfAdd('tick:detectImmediateTrackTransition', 700);
   assert.match(c.perfProbeHint(), /曲が替わるときの拡張機能の処理が重い/);
+  page.duration = 100; // a song change as measured on the real page: 14 late frames, 143ms at most
+  assert.match(c.perfProbeHint(), /問題ない範囲です/);
 });
 
 test('closing fullscreen after a play or pause in it: the page cover takes its size before the flight measures it', () => {

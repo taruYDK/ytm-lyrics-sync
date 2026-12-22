@@ -140,6 +140,10 @@ function perfProbeHint() {
       else page += script.duration;
     }
   }
+  // A song change always costs a few late frames. Short ones, a small part of the 20 seconds: no reason to
+  // send anyone to turn a setting off.
+  const worst = Math.max(...frames.map(entry => entry.duration));
+  if (worst < 200 && total < 2000) return '一時的に少し重くなりましたが、問題ない範囲です（曲の変わり目など）';
   const slot = Math.floor(performance.now() / 1000);
   const rows = [...perfProbeOwn]
     .map(([name, entry]) => {
