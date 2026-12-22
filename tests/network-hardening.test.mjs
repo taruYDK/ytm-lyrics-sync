@@ -135,6 +135,12 @@ test('English lookup sends only required words and retries after failure', async
   vm.runInContext(read('src/content/readings.js'), c);
   await assert.rejects(c.getEnglishReadings(['Hello hello']), /temporary/);
   assert.equal((await c.getEnglishReadings(['Hello hello'])).hello, 'ハロー');
+  // Once the extension was updated, sendMessage throws at once: still a rejected promise, so the reading
+  // editor (Promise.allSettled) says it could not load instead of staying at 読み込み中….
+  c.chrome.runtime.sendMessage = () => {
+    throw new Error('Extension context invalidated.');
+  };
+  await assert.rejects(c.getEnglishReadings(['Hello']), /invalidated/);
   assert.deepEqual(Array.from(requests[1].words), ['hello']);
 });
 test('English dictionary stays in service and only requested entries are returned', async () => {

@@ -25,7 +25,8 @@ function getJapaneseReadingTokenizer() {
   });
 }
 
-function getEnglishReadings(texts = []) {
+// async: once the extension was updated, sendMessage throws at once instead of giving a rejected promise.
+async function getEnglishReadings(texts = []) {
   const words = [
     ...new Set(
       texts.flatMap(text =>
@@ -37,11 +38,10 @@ function getEnglishReadings(texts = []) {
   ]
     .filter(word => word.length <= 128)
     .slice(0, 10000);
-  if (!words.length) return Promise.resolve({});
-  return chrome.runtime.sendMessage({type: 'YTMLS_ENGLISH_READINGS', words}).then(response => {
-    if (!response?.ok || !response.dictionary) throw new Error(response?.error || '英語辞書を読み込めません');
-    return response.dictionary;
-  });
+  if (!words.length) return {};
+  const response = await chrome.runtime.sendMessage({type: 'YTMLS_ENGLISH_READINGS', words});
+  if (!response?.ok || !response.dictionary) throw new Error(response?.error || '英語辞書を読み込めません');
+  return response.dictionary;
 }
 
 // The note floats over the top of the lyrics (a capsule under the buttons), so it does not stay:
