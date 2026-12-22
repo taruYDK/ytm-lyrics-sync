@@ -245,7 +245,7 @@ test('volume goes through the player itself (bridge set-volume / toggle-mute), s
   const bridge = read('player-bridge.js');
   assert.match(bridge, /'set-volume': payload => changeVolume\([\s\S]*?'toggle-mute': \(\) => changeVolume\(/);
   assert.match(bridge, /player\.setVolume\(value\)/);
-  assert.match(bridge, /volume,\s*\n\s*muted,/);
+  assert.match(bridge, /volume: readNumber\(\(\) => player\.getVolume\(\)\),\s*muted: readMuted\(player\),/);
   const shell = read('apple-shell.js');
   assert.match(shell, /bridge\.send\(\{type: 'set-volume', payload: \{volume\}\}\)/);
   assert.match(shell, /globalThis\.ytmlsAppleControls = Object\.freeze/);
@@ -608,7 +608,7 @@ test('every page: the sidebar stays out of the way and comes over the page from 
   assert.match(css, /html\.ytmls-am\.ytmls-am-autohide \.ytmls-am-toolbar \{ left: 0; \}/);
   assert.match(
     js,
-    /options\.autohide && layout\.side >= 160 && !layoutEl\(\)\?\.hasAttribute\('player-page-open'\) && !root\.classList\.contains\('ytmls-am-page-moving'\) && now - lastGuideNarrowAt > 4000/,
+    /if \(!options\.autohide \|\| layout\.side < 160 \|\| now - lastGuideNarrowAt <= 4000\) return;[\s\S]{0,220}if \(layoutEl\(\)\?\.hasAttribute\('player-page-open'\) \|\| root\.classList\.contains\('ytmls-am-page-moving'\)\) return;/,
     "YouTube Music's side menu kept narrow, at most every 4 s"
   );
 });
@@ -746,7 +746,7 @@ test('Now Playing cover: never larger than the room from its top to the bottom o
     css,
     /#main-panel > ytmusic-player:not\(\[video-mode\]\)[^{]*\{\s*max-width: min\(100%, var\(--ytmls-am-art-max, 100vh\)\) !important;\s*max-height: var\(--ytmls-am-art-max, none\) !important;/
   );
-  assert.match(js, /fitKey = `[^`]*innerWidth\}x\$\{innerHeight\}/, 'recalculated when the window size changes');
+  assert.match(js, /fitKey = \[[^;]*innerWidth\}x\$\{innerHeight\}/, 'recalculated when the window size changes');
 });
 
 test('progress bar tip: the lyric at the pointer, ♪ in gaps, nothing before or after the lyrics', () => {
@@ -862,11 +862,11 @@ test('song change: the old background stays until the new one has faded in, and 
 
 test('fullscreen progress bar: the time and the lyric at the pointer, beside it', () => {
   const js = fs.readFileSync(new URL('../src/content/fullscreen-now.js', import.meta.url), 'utf8');
-  assert.match(js, /tip\.className = 'ytmls-am-tip is-beside ytmls-full-tip';/);
+  assert.match(js, /const tip = fullscreenNowPart\(\s*'div',\s*'ytmls-am-tip is-beside ytmls-full-tip',/);
   assert.match(js, /globalThis\.ytmlsLyricAt\?\.\(time, duration\)/);
   assert.match(
     js,
-    /progress\.addEventListener\('pointerleave', \(\) => \{ if \(!seeking\) tip\.classList\.remove\('is-on'\); \}\);/
+    /const hide = \(\) => tip\.classList\.remove\('is-on'\);[\s\S]*progress\.addEventListener\('pointerleave', \(\) => \{\s*if \(!box\.nowSeeking\(\)\) hide\(\);\s*\}\);/
   );
 });
 

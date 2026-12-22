@@ -465,7 +465,10 @@ test('outside review v3.8.4-dev: failed setting saves go back, backup asks in th
   assert.match(read('extension/apple-shell.js'), /if \(inactiveCleaned && !fullscreenAmbient\) return;/);
   assert.match(read('extension/player-bridge.js'), /watchedMedia\?\.removeEventListener\(type, publishNow\);/);
   const bg = read('extension/background.js');
-  assert.match(bg, /if \(!\["GET", "HEAD", "POST"\]\.includes\(method\)\)/);
+  assert.match(
+    bg,
+    /const FETCH_METHODS = \['GET', 'HEAD', 'POST'\];[\s\S]*if \(!FETCH_METHODS\.includes\(method\)\) return fetchFailure\('blocked method'\);/
+  );
   assert.match(read('extension/empty-width.js'), /^\s{2}let appLayout = null;$/m);
 });
 

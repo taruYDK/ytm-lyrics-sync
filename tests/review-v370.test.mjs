@@ -1040,7 +1040,7 @@ test('lighter: the bridge sends less while paused, the song id is parsed only wh
   assert.match(bridge, /timer=setTimeout\(\(\)=>\{timer=null;publish\(\);schedule\(\);\},paused\?250:34\);/);
   assert.match(
     bridge,
-    /for \(const type of \['play', 'playing', 'pause', 'seeked'\]\) media\.addEventListener\(type, publishNow\);/,
+    /const types = \['play', 'playing', 'pause', 'seeked'\];[\s\S]{0,200}for \(const type of types\) media\.addEventListener\(type, publishNow\);/,
     'a play or seek is sent at once'
   );
   assert.match(

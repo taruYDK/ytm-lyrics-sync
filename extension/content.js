@@ -3105,6 +3105,93 @@ function toastDiagnostics() {
     return `error ${String(error?.message || error).slice(0, 80)}`;
   }
 }
+// ---- What paints around the Now Playing artwork ----
+const TRANSPARENT = 'rgba(0, 0, 0, 0)';
+const styleHasBackground = cs =>
+  cs.backgroundColor !== TRANSPARENT || cs.backgroundImage !== 'none' || (cs.backdropFilter || 'none') !== 'none';
+function paintingPseudos(el) {
+  return ['::before', '::after'].filter(name => {
+    const cs = getComputedStyle(el, name);
+    return cs && !['none', 'normal'].includes(cs.content) && cs.display !== 'none' && styleHasBackground(cs);
+  });
+}
+const elementTag = el => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}`;
+function elementName(el) {
+  const classes = typeof el.className === 'string' && el.className ? el.className.trim().split(/\s+/) : [];
+  return elementTag(el) + (classes.length ? `.${classes.slice(0, 2).join('.')}` : '');
+}
+const rectSize = r => `${Math.round(r.width)}x${Math.round(r.height)}`;
+const rectText = r => `${rectSize(r)}@${Math.round(r.left)},${Math.round(r.top)}`;
+
+function artBoxDiagnostics() {
+  const box = document.querySelector('ytmusic-player-page ytmusic-player #song-image');
+  if (!box) return 'none';
+  const img = box.querySelector('img');
+  const art = img?.getBoundingClientRect();
+  const around = [];
+  const end = box.closest('ytmusic-player')?.parentElement;
+  for (let el = box; el && el !== end; el = el.parentElement) around.push(el);
+  around.push(...box.querySelectorAll('*'));
+  const painted = [
+    ...around
+      .filter(el => {
+        const cs = getComputedStyle(el);
+        return el !== img && (styleHasBackground(cs) || cs.boxShadow !== 'none');
+      })
+      .map(el => {
+        const color = getComputedStyle(el).backgroundColor;
+        return `${elementTag(el)} ${rectSize(el.getBoundingClientRect())} bg:${color}`;
+      }),
+    ...around.flatMap(el => paintingPseudos(el).map(name => `${elementTag(el)}${name}`))
+  ].slice(0, 5);
+  // The point just left of the artwork, halfway down.
+  const x = art ? Math.max(1, art.left - 14) : 0;
+  const y = art ? art.top + art.height / 2 : 0;
+  const side = art ? document.elementsFromPoint(x, y).slice(0, 8).map(sideElementText) : [];
+  const covering = art
+    ? [...document.querySelectorAll('body *')]
+        .filter(el => el !== img && coversPoint(el, x, y))
+        .slice(0, 8)
+        .map(coveringElementText)
+    : [];
+  const list = (parts, separator) => parts.join(separator) || 'none';
+  return `[img ${art ? rectText(art) : '-'} painted: ${list(painted, ' ; ')} left-of-art: ${list(side, ' > ')} covering: ${list(covering, ' ; ')}]`;
+}
+
+function sideElementText(el) {
+  const cs = getComputedStyle(el);
+  const bits = [
+    cs.backgroundColor !== TRANSPARENT ? `bg:${cs.backgroundColor}` : '',
+    cs.backgroundImage !== 'none' ? 'bgimg' : '',
+    cs.backdropFilter && cs.backdropFilter !== 'none' ? 'backdrop' : '',
+    cs.boxShadow !== 'none' ? 'shadow' : '',
+    cs.filter !== 'none' ? `filter:${cs.filter.slice(0, 24)}` : '',
+    cs.opacity !== '1' ? `op:${cs.opacity}` : ''
+  ].filter(Boolean);
+  return `${elementName(el)}(${rectText(el.getBoundingClientRect())})${bits.length ? `{${bits.join(',')}}` : ''}`;
+}
+
+function coversPoint(el, x, y) {
+  const r = el.getBoundingClientRect();
+  if (!(r.left <= x && r.right >= x && r.top <= y && r.bottom >= y) || r.width > innerWidth * 0.8) return false;
+  const cs = getComputedStyle(el);
+  if (cs.visibility === 'hidden' || cs.display === 'none') return false;
+  return (
+    styleHasBackground(cs) ||
+    cs.boxShadow !== 'none' ||
+    ['VIDEO', 'CANVAS', 'IMG'].includes(el.tagName) ||
+    paintingPseudos(el).length > 0
+  );
+}
+
+function coveringElementText(el) {
+  const cs = getComputedStyle(el);
+  const backdrop = (cs.backdropFilter || 'none') !== 'none' ? ' backdrop' : '';
+  const shadow = cs.boxShadow !== 'none' ? ' shadow' : '';
+  const rect = rectText(el.getBoundingClientRect());
+  return `${elementName(el)}(${rect} pe:${cs.pointerEvents} op:${cs.opacity} bg:${cs.backgroundColor}${backdrop}${shadow})`;
+}
+
 function macPagesDiagnostics() {
   try {
     const count = selector => document.querySelectorAll(selector).length;
@@ -3135,106 +3222,7 @@ function macPagesDiagnostics() {
       })()}`,
       `albumPills=${document.querySelectorAll('.ytmls-am-album-actions').length}`,
       // What paints behind the Now Playing artwork (a pale box was reported around it).
-      `artBox=${(() => {
-        const box = document.querySelector('ytmusic-player-page ytmusic-player #song-image');
-        if (!box) return 'none';
-        const img = box.querySelector('img');
-        const ir = img?.getBoundingClientRect();
-        const player = box.closest('ytmusic-player');
-        const chain = [];
-        for (let el = box; el && el !== player?.parentElement; el = el.parentElement) chain.push(el);
-        const paints = cs =>
-          (cs &&
-            cs.content !== 'none' &&
-            cs.content !== 'normal' &&
-            cs.display !== 'none' &&
-            (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
-              cs.backgroundImage !== 'none' ||
-              (cs.backdropFilter || 'none') !== 'none')) ||
-          false;
-        const pseudo = [...chain, ...box.querySelectorAll('*')].flatMap(el =>
-          ['::before', '::after']
-            .filter(p => paints(getComputedStyle(el, p)))
-            .map(p => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${p}`)
-        );
-        const painted = [...chain, ...box.querySelectorAll('*')]
-          .filter(Boolean)
-          .filter(el => {
-            const cs = getComputedStyle(el);
-            return (
-              el !== img &&
-              ((cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') ||
-                cs.backgroundImage !== 'none' ||
-                cs.boxShadow !== 'none' ||
-                (cs.backdropFilter || 'none') !== 'none')
-            );
-          })
-          .concat(
-            pseudo.map(name => ({
-              tagName: name,
-              id: '',
-              getBoundingClientRect: () => ({width: 0, height: 0}),
-              pseudo: true
-            }))
-          )
-          .slice(0, 5)
-          .map(el => {
-            const r = el.getBoundingClientRect();
-            if (el.pseudo) return el.tagName;
-            return `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} ${Math.round(r.width)}x${Math.round(r.height)} bg:${getComputedStyle(el).backgroundColor}`;
-          });
-        const side = ir
-          ? document
-              .elementsFromPoint(Math.max(1, ir.left - 14), ir.top + ir.height / 2)
-              .slice(0, 8)
-              .map(el => {
-                const cs = getComputedStyle(el);
-                const r = el.getBoundingClientRect();
-                const bits = [
-                  cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ? 'bg:' + cs.backgroundColor : '',
-                  cs.backgroundImage !== 'none' ? 'bgimg' : '',
-                  cs.backdropFilter && cs.backdropFilter !== 'none' ? 'backdrop' : '',
-                  cs.boxShadow !== 'none' ? 'shadow' : '',
-                  cs.filter !== 'none' ? 'filter:' + cs.filter.slice(0, 24) : '',
-                  cs.opacity !== '1' ? 'op:' + cs.opacity : ''
-                ]
-                  .filter(Boolean)
-                  .join(',');
-                return `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}(${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)})${bits ? '{' + bits + '}' : ''}`;
-              })
-          : [];
-        const px = ir ? Math.max(1, ir.left - 14) : 0;
-        const py = ir ? ir.top + ir.height / 2 : 0;
-        const covering = ir
-          ? [...document.querySelectorAll('body *')]
-              .filter(el => {
-                if (el === img) return false;
-                const r = el.getBoundingClientRect();
-                if (!(r.left <= px && r.right >= px && r.top <= py && r.bottom >= py) || r.width > innerWidth * 0.8) {
-                  return false;
-                }
-                const cs = getComputedStyle(el);
-                if (cs.visibility === 'hidden' || cs.display === 'none') return false;
-                return (
-                  cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
-                  cs.backgroundImage !== 'none' ||
-                  (cs.backdropFilter || 'none') !== 'none' ||
-                  cs.boxShadow !== 'none' ||
-                  el.tagName === 'VIDEO' ||
-                  el.tagName === 'CANVAS' ||
-                  el.tagName === 'IMG' ||
-                  ['::before', '::after'].some(p => paints(getComputedStyle(el, p)))
-                );
-              })
-              .slice(0, 8)
-              .map(el => {
-                const cs = getComputedStyle(el);
-                const r = el.getBoundingClientRect();
-                return `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}(${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)} pe:${cs.pointerEvents} op:${cs.opacity} bg:${cs.backgroundColor}${(cs.backdropFilter || 'none') !== 'none' ? ' backdrop' : ''}${cs.boxShadow !== 'none' ? ' shadow' : ''})`;
-              })
-          : [];
-        return `[img ${ir ? Math.round(ir.width) + 'x' + Math.round(ir.height) + '@' + Math.round(ir.left) + ',' + Math.round(ir.top) : '-'} painted: ${painted.join(' ; ') || 'none'} left-of-art: ${side.join(' > ') || 'none'} covering: ${covering.join(' ; ') || 'none'}]`;
-      })()}`,
+      `artBox=${artBoxDiagnostics()}`,
       `page=${(() => {
         const pg = document.querySelector('ytmusic-app-layout > ytmusic-player-page');
         if (!pg) return 'none';
@@ -4573,49 +4561,67 @@ function bindTrackTimingRange(range, group, point, videoId) {
   });
 }
 
+const sameTimingPosition = (a, b) => Math.abs(a - b) < 0.000001;
+
+// One correction is open for editing (its slider and buttons); the others are one-line rows that
+// open when pressed. By default, the one in effect at the playing position.
+function openTrackTimingPoint(points, duration) {
+  const time = getAuthoritativePlaybackTime(getVideoElement());
+  const ratio = Number.isFinite(time) && Number.isFinite(duration) && duration > 0 ? time / duration : 0;
+  const inEffect = points.reduce((found, point) => (point.position <= ratio + 0.000001 ? point : found), points[0]);
+  if (trackTimingSelectedPosition === null) return inEffect;
+  return points.find(point => sameTimingPosition(point.position, trackTimingSelectedPosition)) || inEffect;
+}
+
 function renderTrackTimingPoints() {
   if (!trackTimingPointsEl) return;
   const videoId = getTrackOffsetVideoId(false);
   if (trackTimingPreview && trackTimingPreview.videoId !== videoId) trackTimingPreview = null;
-  if (
-    trackTimingRenderedVideoId === videoId &&
-    trackTimingPointsEl.contains(document.activeElement) &&
-    document.activeElement?.classList.contains('ytmls-track-offset-range')
-  ) {
-    return;
-  }
+  const focused = document.activeElement;
+  const sliding = trackTimingPointsEl.contains(focused) && focused?.classList.contains('ytmls-track-offset-range');
+  if (trackTimingRenderedVideoId === videoId && sliding) return;
   trackTimingRenderedVideoId = videoId;
-  const points = getTrackTimingPoints(getTrackOffsetVideoId(false));
+
+  const points = getTrackTimingPoints(videoId);
   const duration = getAuthoritativeDuration(getVideoElement());
-  // One correction is open for editing (its slider and buttons); the others are one-line rows that
-  // open when pressed. By default, the one in effect at the playing position.
-  const nowTime = getAuthoritativePlaybackTime(getVideoElement());
-  const nowRatio = Number.isFinite(nowTime) && Number.isFinite(duration) && duration > 0 ? nowTime / duration : 0;
-  const inEffect = points.reduce((found, point) => (point.position <= nowRatio + 0.000001 ? point : found), points[0]);
-  const chosen =
-    points.find(
-      point => trackTimingSelectedPosition !== null && Math.abs(point.position - trackTimingSelectedPosition) < 0.000001
-    ) || inEffect;
-  const selectedPosition = chosen ? chosen.position : 0;
-  const signature = `${getTrackOffsetVideoId(false)}|${Math.round(Number(duration) || 0)}|${STATE.lines?.length || 0}|${selectedPosition.toFixed(6)}|${points.map(point => `${point.position.toFixed(6)}:${point.offsetMs}`).join(',')}`;
+  const openPosition = openTrackTimingPoint(points, duration)?.position ?? 0;
+  const signature = [
+    videoId,
+    Math.round(Number(duration) || 0),
+    STATE.lines?.length || 0,
+    openPosition.toFixed(6),
+    points.map(point => `${point.position.toFixed(6)}:${point.offsetMs}`).join(',')
+  ].join('|');
   if (signature === trackTimingPointsSignature && trackTimingPointsEl.childElementCount === points.length) return;
   trackTimingPointsSignature = signature;
+
   // The values shown before the rows are built again (the ±0.1 buttons rebuild them), so a changed
   // value rolls from its old number (rollOffsetText) instead of just appearing.
-  const shownBefore = new Map(
-    [...(trackTimingPointsEl.querySelectorAll?.('.ytmls-track-offset-group') || [])].map(group => [
-      group.dataset.position,
-      group.querySelector('.ytmls-track-offset-value')?.textContent || ''
-    ])
+  const values = () =>
+    Array.from(trackTimingPointsEl.querySelectorAll?.('.ytmls-track-offset-group') || [], group => ({
+      position: group.dataset.position,
+      element: group.querySelector('.ytmls-track-offset-value')
+    }));
+  const shownBefore = new Map(values().map(({position, element}) => [position, element?.textContent || '']));
+  trackTimingPointsEl.replaceChildren(
+    ...points.map(point =>
+      trackTimingRow(point, {
+        videoId,
+        duration,
+        selected: points.length === 1 || sameTimingPosition(point.position, openPosition)
+      })
+    )
   );
-  trackTimingPointsEl.replaceChildren();
-  const fragment = document.createDocumentFragment();
-  for (const point of points) {
-    const group = document.createElement('div');
-    const selected = points.length === 1 || Math.abs(point.position - selectedPosition) < 0.000001;
-    group.className = selected ? 'ytmls-track-offset-group is-selected' : 'ytmls-track-offset-group';
-    group.dataset.position = String(point.position);
-    group.innerHTML = `
+  for (const {position, element} of values()) {
+    const before = shownBefore.get(position);
+    const now = element?.textContent;
+    if (!element || !before || before === now) continue;
+    element.textContent = before;
+    rollOffsetText(element, now);
+  }
+}
+
+const TRACK_TIMING_ROW_HTML = `
         <div class="ytmls-track-offset-row">
           <span class="ytmls-track-offset-point-label"></span>
           <span class="ytmls-track-offset-point-actions">
@@ -4632,73 +4638,65 @@ function renderTrackTimingPoints() {
             <button type="button" data-delta="-500" aria-label="0.5秒遅く">−0.5</button><button type="button" data-delta="-100" aria-label="0.1秒遅く">−0.1</button><button type="button" data-delta="100" aria-label="0.1秒早く">＋0.1</button><button type="button" data-delta="500" aria-label="0.5秒早く">＋0.5</button>
           </span>
         </div>`;
-    group.querySelector('.ytmls-track-offset-point-label').textContent = formatTrackPosition(point.position, duration);
-    group.querySelector('.ytmls-track-offset-value').textContent = formatOffsetMs(point.offsetMs);
-    const lyric = trackTimingLyricAt(point.position, duration);
-    const lyricEl = group.querySelector('.ytmls-track-offset-lyric');
-    lyricEl.textContent = lyric ? `♪ ${lyric}` : '';
-    lyricEl.hidden = !lyric;
-    const range = group.querySelector('.ytmls-track-offset-range');
-    range.value = String(point.offsetMs);
-    paintTrackTimingRange(range);
-    range.setAttribute('aria-label', `${formatTrackPosition(point.position, duration)}の歌詞タイミング補正`);
-    bindTrackTimingRange(range, group, point, videoId);
-    for (const button of group.querySelectorAll('[data-delta]')) {
-      button.addEventListener('click', () => {
-        // The one being edited stays open, even if playback moves on into the next correction.
-        trackTimingSelectedPosition = point.position;
-        const latest = getTrackTimingPoints(getTrackOffsetVideoId(false));
-        const current = latest.find(candidate => Math.abs(candidate.position - point.position) < 0.000001);
-        setCurrentTrackTimingPointOffset(
-          point.position,
-          Number((current && current.offsetMs) || 0) + Number(button.dataset.delta || 0)
-        );
-      });
-    }
-    group.querySelector('[data-reset-point]').addEventListener('click', () => {
+
+function trackTimingRow(point, {videoId, duration, selected}) {
+  const place = formatTrackPosition(point.position, duration);
+  const group = document.createElement('div');
+  const part = name => group.querySelector(`.ytmls-track-offset-${name}`);
+  group.className = selected ? 'ytmls-track-offset-group is-selected' : 'ytmls-track-offset-group';
+  group.dataset.position = String(point.position);
+  group.innerHTML = TRACK_TIMING_ROW_HTML;
+  part('point-label').textContent = place;
+  part('value').textContent = formatOffsetMs(point.offsetMs);
+  const lyric = trackTimingLyricAt(point.position, duration);
+  part('lyric').textContent = lyric ? `♪ ${lyric}` : '';
+  part('lyric').hidden = !lyric;
+
+  const range = part('range');
+  range.value = String(point.offsetMs);
+  paintTrackTimingRange(range);
+  range.setAttribute('aria-label', `${place}の歌詞タイミング補正`);
+  bindTrackTimingRange(range, group, point, videoId);
+  for (const button of group.querySelectorAll('[data-delta]')) {
+    button.addEventListener('click', () => {
+      // The one being edited stays open, even if playback moves on into the next correction.
       trackTimingSelectedPosition = point.position;
-      setCurrentTrackTimingPointOffset(point.position, 0);
+      const latest = getTrackTimingPoints(getTrackOffsetVideoId(false));
+      const now = latest.find(other => sameTimingPosition(other.position, point.position));
+      setCurrentTrackTimingPointOffset(point.position, Number(now?.offsetMs || 0) + Number(button.dataset.delta || 0));
     });
-    if (!selected) {
-      // A closed row: pressing it opens it for editing.
-      const row = group.querySelector('.ytmls-track-offset-row');
-      row.setAttribute('role', 'button');
-      row.tabIndex = 0;
-      row.setAttribute(
-        'aria-label',
-        `${formatTrackPosition(point.position, duration)}の補正 ${formatOffsetMs(point.offsetMs)}を調整する`
-      );
-      const open = () => {
-        trackTimingSelectedPosition = point.position;
-        trackTimingPointsSignature = '';
-        renderTrackTimingPoints();
-        positionTrackTimingPopover();
-      };
-      group.addEventListener('click', open);
-      row.addEventListener('keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          open();
-        }
-      });
-    }
-    const deleteButton = group.querySelector('.ytmls-track-offset-delete');
-    if (selected && point.position > 0) {
-      deleteButton.hidden = false;
-      deleteButton.addEventListener('click', () => removeCurrentTrackTimingPoint(point.position));
-    }
-    fragment.appendChild(group);
   }
-  trackTimingPointsEl.appendChild(fragment);
-  for (const group of trackTimingPointsEl.querySelectorAll?.('.ytmls-track-offset-group') || []) {
-    const value = group.querySelector('.ytmls-track-offset-value');
-    const before = shownBefore.get(group.dataset.position);
-    if (value && before && before !== value.textContent) {
-      const now = value.textContent;
-      value.textContent = before;
-      rollOffsetText(value, now);
-    }
+  group.querySelector('[data-reset-point]').addEventListener('click', () => {
+    trackTimingSelectedPosition = point.position;
+    setCurrentTrackTimingPointOffset(point.position, 0);
+  });
+  if (!selected) {
+    const label = `${place}の補正 ${formatOffsetMs(point.offsetMs)}を調整する`;
+    makeTrackTimingRowOpenable(group, part('row'), label, point.position);
+  } else if (point.position > 0) {
+    part('delete').hidden = false;
+    part('delete').addEventListener('click', () => removeCurrentTrackTimingPoint(point.position));
   }
+  return group;
+}
+
+// A closed row: pressing it opens it for editing.
+function makeTrackTimingRowOpenable(group, row, label, position) {
+  const open = () => {
+    trackTimingSelectedPosition = position;
+    trackTimingPointsSignature = '';
+    renderTrackTimingPoints();
+    positionTrackTimingPopover();
+  };
+  row.setAttribute('role', 'button');
+  row.tabIndex = 0;
+  row.setAttribute('aria-label', label);
+  group.addEventListener('click', open);
+  row.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    open();
+  });
 }
 
 // Feature: timing-popover.js
@@ -9248,29 +9246,69 @@ function checkOutroCoverFlight() {
 }
 let outroFlownVideoId = '';
 let outroFlownAt = 0;
+// Where the flight starts: from the card while it is still showing (the usual case), else the place noted
+// as it went (up to 3 seconds).
+function outroFlightStart(videoId) {
+  const fullscreen =
+    typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected && !practiceFullscreen.inert
+      ? practiceFullscreen
+      : null;
+  const view = fullscreen || (typeof panelEl !== 'undefined' ? panelEl : null);
+  const card = view?.querySelector?.(`:scope > .ytmls-outro-next[data-song="${CSS.escape(videoId)}"]`);
+  const noted = outroCoverFlight;
+  outroCoverFlight = null;
+  return outroCardPlace(card) || (noted?.videoId === videoId && performance.now() - noted.at < 3000 ? noted : null);
+}
+
+function outroCoverShows(img, rect) {
+  if (rect.width < 48 || rect.bottom <= 0 || rect.top >= innerHeight) return false;
+  return getComputedStyle(img).visibility !== 'hidden';
+}
+
+// The copy that flies: it lies over the big cover, and starts moved and scaled onto the card's.
+function createOutroGhost(from, target, to) {
+  const large = outroLargeCovers.get(from.src);
+  const ghost = document.createElement('img');
+  ghost.className = 'ytmls-full-cover-flight';
+  ghost.alt = '';
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.src = large?.complete && large.naturalWidth ? large.src : from.src;
+  Object.assign(ghost.style, {
+    left: `${to.left}px`,
+    top: `${to.top}px`,
+    width: `${to.width}px`,
+    height: `${to.height}px`,
+    borderRadius: `${parseFloat(getComputedStyle(target.img).borderTopLeftRadius) || 12}px`,
+    boxShadow: '0 18px 44px rgb(0 0 0 / .4)'
+  });
+  document.body.append(ghost);
+  return ghost;
+}
+
+// The big cover fades out under the copy (its own change of picture is not seen). Set on the
+// element with !important: music-glass.css keeps the page's cover at opacity 1 !important, which an
+// animation cannot change. Gives back what shows it again.
+function fadeOutUnderGhost({style}, relayout) {
+  const opacity = style.getPropertyValue('opacity');
+  const transition = style.getPropertyValue('transition');
+  const putBack = (name, value) => (value ? style.setProperty(name, value) : style.removeProperty(name));
+  style.setProperty('transition', 'opacity .26s ease', 'important');
+  style.setProperty('opacity', '0', 'important');
+  return () => {
+    style.setProperty('transition', 'none', 'important');
+    putBack('opacity', opacity);
+    relayout();
+    putBack('transition', transition);
+  };
+}
+
 function startOutroCoverFlight(videoId) {
   // Once per song change: the card's place noted as it goes (after the flight began) must not start a
   // second one. Only for a few seconds: the same song coming round again later (a playlist on repeat)
   // flies again.
-  if (
-    !videoId ||
-    outroFlightRunning?.videoId === videoId ||
-    (outroFlownVideoId === videoId && performance.now() - outroFlownAt < 8000)
-  ) {
-    return;
-  }
-  // The card still showing (the usual case): from where it is now. Else the place noted as it went.
-  const box =
-    typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected && !practiceFullscreen.inert
-      ? practiceFullscreen
-      : null;
-  const card = (box || (typeof panelEl !== 'undefined' ? panelEl : null))?.querySelector?.(
-    `:scope > .ytmls-outro-next[data-song="${CSS.escape(videoId)}"]`
-  );
-  const from =
-    outroCardPlace(card) ||
-    (outroCoverFlight?.videoId === videoId && performance.now() - outroCoverFlight.at < 3000 ? outroCoverFlight : null);
-  outroCoverFlight = null;
+  if (!videoId || outroFlightRunning?.videoId === videoId) return;
+  if (outroFlownVideoId === videoId && performance.now() - outroFlownAt < 8000) return;
+  const from = outroFlightStart(videoId);
   if (!from) return;
   outroFlownVideoId = videoId;
   outroFlownAt = performance.now();
@@ -9279,91 +9317,52 @@ function startOutroCoverFlight(videoId) {
   if (typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled()) return;
   const target = outroFlightTarget();
   const to = target?.img.getBoundingClientRect();
-  if (
-    !to ||
-    to.width < 48 ||
-    to.bottom <= 0 ||
-    to.top >= innerHeight ||
-    getComputedStyle(target.img).visibility === 'hidden'
-  ) {
-    return;
-  }
-  const radius = parseFloat(getComputedStyle(target.img).borderTopLeftRadius) || 12;
-  const large = outroLargeCovers.get(from.src);
-  const ghost = document.createElement('img');
-  ghost.className = 'ytmls-full-cover-flight';
-  ghost.alt = '';
-  ghost.setAttribute('aria-hidden', 'true');
-  ghost.src = large?.complete && large.naturalWidth ? large.src : from.src;
-  // Only transform (and opacity) move: the graphics card runs those even while the page is busy with
-  // the new song. Its corners and shadow animated too before, which only the page itself can draw:
-  // with the page busy at the song change, the flight stopped for a moment and jumped ("かくっ").
-  Object.assign(ghost.style, {
-    left: to.left + 'px',
-    top: to.top + 'px',
-    width: to.width + 'px',
-    height: to.height + 'px',
-    borderRadius: radius + 'px',
-    boxShadow: '0 18px 44px rgb(0 0 0 / .4)'
-  });
-  document.body.append(ghost);
+  if (!to || !outroCoverShows(target.img, to)) return;
+
+  const ghost = createOutroGhost(from, target, to);
   // The card's cover leaves the card (it is the one flying).
   if (from.img?.isConnected) from.img.style.visibility = 'hidden';
-  const sx = from.rect.width / to.width;
-  const sy = from.rect.height / to.height;
-  const startSrc = target.img.currentSrc || target.img.src || '';
+  const shownSrc = () => target.img.currentSrc || target.img.src || '';
+  const startSrc = shownSrc();
   const run = {videoId};
   outroFlightRunning = run;
-  // The big cover fades out under the copy (its own change of picture is not seen). Set on the
-  // element with !important: music-glass.css keeps the page's cover at opacity 1 !important, which an
-  // animation cannot change.
-  const host = target.host;
-  const was = {opacity: host.style.getPropertyValue('opacity'), transition: host.style.getPropertyValue('transition')};
-  host.style.setProperty('transition', 'opacity .26s ease', 'important');
-  host.style.setProperty('opacity', '0', 'important');
-  const hide = {
-    cancel() {
-      host.style.setProperty('transition', 'none', 'important');
-      if (was.opacity) host.style.setProperty('opacity', was.opacity);
-      else host.style.removeProperty('opacity');
-      void host.offsetWidth;
-      if (was.transition) host.style.setProperty('transition', was.transition);
-      else host.style.removeProperty('transition');
-    }
-  };
-  const flight = ghost.animate(
-    [
-      {transform: `translate(${from.rect.left - to.left}px,${from.rect.top - to.top}px) scale(${sx},${sy})`},
-      {transform: 'none'}
-    ],
-    {duration: 640, easing: 'cubic-bezier(.22, .9, .25, 1.02)', fill: 'forwards'}
-  );
+  const showCover = fadeOutUnderGhost(target.host, () => void target.host.offsetWidth);
   let ended = false;
   const finish = () => {
     if (ended) return;
     ended = true;
-    hide.cancel();
+    showCover();
     ghost.remove();
     if (outroFlightRunning === run) outroFlightRunning = null;
   };
   // Landed: wait until the big cover shows the new picture (up to 1.2 s), then the copy gives way.
   const land = () => {
-    const started = performance.now();
-    const ready = () => {
+    const landedAt = performance.now();
+    const check = () => {
       if (ended) return;
-      const img = target.img;
-      const now = img.currentSrc || img.src || '';
-      if ((now && now !== startSrc && img.complete && img.naturalWidth) || performance.now() - started > 1200) {
-        hide.cancel();
-        ghost
-          .animate([{opacity: 1}, {opacity: 0}], {duration: 180, easing: 'ease', fill: 'forwards'})
-          .finished.then(finish, finish);
+      const src = shownSrc();
+      const changed = src && src !== startSrc && target.img.complete && target.img.naturalWidth;
+      if (!changed && performance.now() - landedAt <= 1200) {
+        requestAnimationFrame(check);
         return;
       }
-      requestAnimationFrame(ready);
+      showCover();
+      ghost
+        .animate([{opacity: 1}, {opacity: 0}], {duration: 180, easing: 'ease', fill: 'forwards'})
+        .finished.then(finish, finish);
     };
-    ready();
+    check();
   };
+  // Only transform (and opacity) move: the graphics card runs those even while the page is busy with
+  // the new song. Its corners and shadow animated too before, which only the page itself can draw:
+  // with the page busy at the song change, the flight stopped for a moment and jumped ("かくっ").
+  const move = `translate(${from.rect.left - to.left}px,${from.rect.top - to.top}px)`;
+  const scale = `scale(${from.rect.width / to.width},${from.rect.height / to.height})`;
+  const flight = ghost.animate([{transform: `${move} ${scale}`}, {transform: 'none'}], {
+    duration: 640,
+    easing: 'cubic-bezier(.22, .9, .25, 1.02)',
+    fill: 'forwards'
+  });
   flight.finished.then(land, finish);
 }
 
@@ -11714,105 +11713,110 @@ function practiceSeek(index) {
   if (!practiceCurrent(STATE.displayedVideoId) || !listEl?.children[index]) return;
   listEl.children[index].click();
 }
+// The lines under each lyric: ローマ字 and 和訳. Each step stops as soon as the song, the lyrics or the list is
+// another one (stillWanted), or a newer refresh has begun.
 async function refreshPracticeExtras() {
   const token = ++practiceExtrasGeneration;
   const id = practiceVideoId();
   const lines = STATE.lines;
   const list = listEl;
-  if (!list || !practiceCurrent(id, lines)) return;
-  if (!practiceLocalReady || !practiceSyncReady) return;
+  if (!list || !practiceCurrent(id, lines) || !practiceLocalReady || !practiceSyncReady) return;
+  const stillWanted = () => token === practiceExtrasGeneration && practiceCurrent(id, lines) && list === listEl;
   const prefs = practicePrefs();
   for (const row of list.children) for (const old of row.querySelectorAll('.ytmls-extra')) old.remove();
-  let tokenizer = null;
-  if (prefs.showRomaji) {
-    try {
-      tokenizer = await getJapaneseReadingTokenizer();
-    } catch (_) {
-      if (token === practiceExtrasGeneration && practiceCurrent(id, lines)) {
-        showLyricsReadingStatus('ローマ字辞書を読み込めませんでした。ページを再読み込みしてください。', {
-          hideAfter: 8000
-        });
-      }
-    }
-  }
-  for (let i = 0; i < lines.length; i++) {
-    if (token !== practiceExtrasGeneration || !practiceCurrent(id, lines) || list !== listEl) return;
-    const row = list.children[i];
-    const line = lines[i];
-    if (!row) continue;
-    const add = (kind, text) => {
-      if (!text) return;
-      const el = document.createElement('span');
-      el.className = `ytmls-extra ytmls-${kind}`;
-      el.textContent = text;
-      row.append(el);
-    };
-    if (
-      prefs.showRomaji &&
-      tokenizer &&
-      /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(line.text || '')
-    ) {
-      try {
-        let romaji = practiceRomajiCache.get(line.text);
-        if (romaji === undefined) {
-          const tokens = await tokenizer.tokenize(line.text);
-          romaji = readingTokensToRomaji(tokens);
-          practiceRomajiCache.set(line.text, romaji);
-          if (practiceRomajiCache.size > 300) practiceRomajiCache.delete(practiceRomajiCache.keys().next().value);
-        }
-        if (token !== practiceExtrasGeneration || !practiceCurrent(id, lines)) return;
-        add('romaji', romaji);
-      } catch (_) {
-        showLyricsReadingStatus('一部のローマ字を生成できませんでした', {hideAfter: 8000});
-      }
-    }
-  }
+  if (prefs.showRomaji && !(await addRomajiLines(list, lines, stillWanted))) return;
   if (prefs.showTranslation && typeof prepareLyricsTranslation === 'function') {
-    const prep = await prepareLyricsTranslation(lines);
-    if (token !== practiceExtrasGeneration || !practiceCurrent(id, lines) || list !== listEl) return;
-    // On for every song (not this one by its own switch): a Japanese song, or one the browser cannot
-    // translate, says nothing (that would show on every such song).
-    const own =
-      (practiceEntry(id).settings || {}).showTranslation === true ||
-      practicePendingSettings[id]?.showTranslation === true;
-    if (prep.error) {
-      if (own) showTranslationNotice(prep.error);
-    } else {
-      let failed = false;
-      for (let i = 0; i < lines.length; i++) {
-        const row = list.children[i];
-        const text = lines[i]?.text || '';
-        if (!row || !lyricsLineNeedsTranslation(text)) continue;
-        let translated = '';
-        try {
-          translated = await translateLyricsLine(prep.source, text);
-        } catch (_) {
-          failed = true;
-          break;
-        }
-        if (token !== practiceExtrasGeneration || !practiceCurrent(id, lines) || list !== listEl) return;
-        if (translated && translated !== text) {
-          const el = document.createElement('span');
-          el.className = 'ytmls-extra ytmls-translation';
-          el.lang = 'ja';
-          el.textContent = translated;
-          row.append(el);
-        }
-      }
-      // Usually the language is not downloaded yet: that needs a click (the browser asks for one).
-      // On for every song: said once per language (the lyrics are refreshed several times per song).
-      if (failed && (own || !translationAskedFor.has(prep.source))) {
-        translationAskedFor.add(prep.source);
-        showTranslationNotice(
-          prep.availability === 'available'
-            ? '和訳の一部を作れませんでした'
-            : '「…」メニューの「和訳」を入れ直すと、翻訳の準備（言語データのダウンロード）を始めます'
-        );
-      }
-    }
+    if (!(await addTranslationLines(list, lines, id, stillWanted))) return;
   }
   practiceFullSignature = '';
   scheduleTrackingRealignment();
+}
+
+function addExtraLine(row, kind, text, lang = '') {
+  const el = document.createElement('span');
+  el.className = `ytmls-extra ytmls-${kind}`;
+  if (lang) el.lang = lang;
+  el.textContent = text;
+  row.append(el);
+}
+
+async function romajiFor(text, tokenizer) {
+  const known = practiceRomajiCache.get(text);
+  if (known !== undefined) return known;
+  const romaji = readingTokensToRomaji(await tokenizer.tokenize(text));
+  practiceRomajiCache.set(text, romaji);
+  if (practiceRomajiCache.size > 300) practiceRomajiCache.delete(practiceRomajiCache.keys().next().value);
+  return romaji;
+}
+
+// false: no longer wanted (the same for addTranslationLines).
+async function addRomajiLines(list, lines, stillWanted) {
+  let tokenizer;
+  try {
+    tokenizer = await getJapaneseReadingTokenizer();
+  } catch (_) {
+    if (stillWanted()) {
+      showLyricsReadingStatus('ローマ字辞書を読み込めませんでした。ページを再読み込みしてください。', {
+        hideAfter: 8000
+      });
+    }
+  }
+  if (!stillWanted()) return false;
+  if (!tokenizer) return true;
+  for (let i = 0; i < lines.length; i++) {
+    const row = list.children[i];
+    const text = lines[i].text || '';
+    if (!row || !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)) continue;
+    try {
+      const romaji = await romajiFor(text, tokenizer);
+      if (!stillWanted()) return false;
+      if (romaji) addExtraLine(row, 'romaji', romaji);
+    } catch (_) {
+      showLyricsReadingStatus('一部のローマ字を生成できませんでした', {hideAfter: 8000});
+      if (!stillWanted()) return false;
+    }
+  }
+  return true;
+}
+
+async function addTranslationLines(list, lines, id, stillWanted) {
+  const prep = await prepareLyricsTranslation(lines);
+  if (!stillWanted()) return false;
+  // On for every song (not this one by its own switch): a Japanese song, or one the browser cannot
+  // translate, says nothing (that would show on every such song).
+  const own =
+    practiceEntry(id).settings?.showTranslation === true || practicePendingSettings[id]?.showTranslation === true;
+  if (prep.error) {
+    if (own) showTranslationNotice(prep.error);
+    return true;
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const row = list.children[i];
+    const text = lines[i]?.text || '';
+    if (!row || !lyricsLineNeedsTranslation(text)) continue;
+    let translated;
+    try {
+      translated = await translateLyricsLine(prep.source, text);
+    } catch (_) {
+      sayTranslationFailed(prep, own);
+      return true;
+    }
+    if (!stillWanted()) return false;
+    if (translated && translated !== text) addExtraLine(row, 'translation', translated, 'ja');
+  }
+  return true;
+}
+
+// Usually the language is not downloaded yet: that needs a click (the browser asks for one).
+// On for every song: said once per language (the lyrics are refreshed several times per song).
+function sayTranslationFailed(prep, own) {
+  if (!own && translationAskedFor.has(prep.source)) return;
+  translationAskedFor.add(prep.source);
+  showTranslationNotice(
+    prep.availability === 'available'
+      ? '和訳の一部を作れませんでした'
+      : '「…」メニューの「和訳」を入れ直すと、翻訳の準備（言語データのダウンロード）を始めます'
+  );
 }
 // A translation notice above the lyrics goes away by itself after a few seconds (unless it is a
 // progress line that the next one replaces). It is not cleared if something else was said since.
@@ -13147,51 +13151,90 @@ function fullscreenNowTime(seconds) {
   const s = Math.floor(seconds);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+function fullscreenNowPart(tag, className, attributes = {}, html = '') {
+  const el = document.createElement(tag);
+  el.className = className;
+  for (const [name, value] of Object.entries(attributes)) el.setAttribute(name, value);
+  el.innerHTML = html;
+  return el;
+}
+
+// The parts hang on the view (box.now…), so updateFullscreenNowPlaying finds them and closing can stop them.
 function buildFullscreenNowPlaying(box) {
   const head = box.querySelector('.ytmls-full-head');
   if (!head) return;
   box.classList.add('ytmls-full-mac');
-  const now = document.createElement('section');
-  now.className = 'ytmls-full-now';
-  now.setAttribute('aria-label', '再生中');
+  const now = fullscreenNowPart('section', 'ytmls-full-now', {'aria-label': '再生中'});
   head.replaceWith(now);
   now.append(head);
+  const progress = createFullscreenProgress(box);
+  addFullscreenProgressTip(box, progress);
+  now.append(progress, createFullscreenTransport(box));
+  const volume = fullscreenNowControls()?.createVolumeControl?.('ytmls-full-volume');
+  if (volume) now.append(volume);
+  // The next song of the queue, one quiet line under the controls (hidden when there is none).
+  const upNext = fullscreenNowPart('p', 'ytmls-full-next');
+  upNext.hidden = true;
+  now.append(upNext);
+  addFullscreenTimeline(box);
+  fadeFullscreenControlsWhenStill(box);
+  measureFullscreenIdleShift(box, now, head);
+  box.wakeControls();
+  updateFullscreenNowPlaying(box);
+  const loop = () => {
+    if (practiceFullscreen !== box || box.inert) return;
+    updateFullscreenNowPlaying(box);
+    // Five times a second, not every frame: the bar and the times barely move between frames.
+    box.nowTimer = setTimeout(() => {
+      box.nowFrame = requestAnimationFrame(loop);
+    }, 200);
+  };
+  box.nowFrame = requestAnimationFrame(loop);
+}
 
-  const progress = document.createElement('div');
-  progress.className = 'ytmls-full-progress';
-  progress.setAttribute('role', 'slider');
-  progress.setAttribute('aria-label', '再生位置');
+// How far along an element the pointer is: 0 (left end) to 1.
+function pointerRatio(event, element) {
+  const rect = element.getBoundingClientRect();
+  return Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)));
+}
+
+function fullscreenSeekTo(ratio) {
+  const media = getVideoElement();
+  const duration = getAuthoritativeDuration(media);
+  if (!Number.isFinite(duration) || duration <= 0) return;
+  const id = getAuthoritativeVideoId();
+  if (id) requestPlayerSeek(id, ratio * duration);
+  else if (media) media.currentTime = ratio * duration;
+}
+
+// The song position: press or drag, or ← → for 5 seconds.
+function createFullscreenProgress(box) {
+  const progress = fullscreenNowPart(
+    'div',
+    'ytmls-full-progress',
+    {role: 'slider', 'aria-label': '再生位置'},
+    '<span class="ytmls-full-progress-track"><span class="ytmls-full-progress-fill"></span></span><span class="ytmls-full-progress-times"><span class="ytmls-full-elapsed">0:00</span><span class="ytmls-full-remaining"></span></span>'
+  );
   progress.tabIndex = 0;
-  progress.innerHTML =
-    '<span class="ytmls-full-progress-track"><span class="ytmls-full-progress-fill"></span></span><span class="ytmls-full-progress-times"><span class="ytmls-full-elapsed">0:00</span><span class="ytmls-full-remaining"></span></span>';
+  const track = progress.querySelector('.ytmls-full-progress-track');
   let seeking = false;
-  const ratioAt = event => {
-    const rect = progress.querySelector('.ytmls-full-progress-track').getBoundingClientRect();
-    return Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)));
-  };
-  const seekTo = ratio => {
-    const media = getVideoElement();
-    const duration = getAuthoritativeDuration(media);
-    if (!Number.isFinite(duration) || duration <= 0) return;
-    const id = getAuthoritativeVideoId();
-    if (id) requestPlayerSeek(id, ratio * duration);
-    else if (media) media.currentTime = ratio * duration;
-  };
+  box.nowSeeking = () => seeking;
+  const show = event => progress.style.setProperty('--progress', String(pointerRatio(event, track)));
   progress.addEventListener('pointerdown', event => {
     seeking = true;
     progress.setPointerCapture?.(event.pointerId);
     progress.classList.add('is-seeking');
-    progress.style.setProperty('--progress', String(ratioAt(event)));
+    show(event);
     event.preventDefault();
   });
   progress.addEventListener('pointermove', event => {
-    if (seeking) progress.style.setProperty('--progress', String(ratioAt(event)));
+    if (seeking) show(event);
   });
   const finish = event => {
     if (!seeking) return;
     seeking = false;
     progress.classList.remove('is-seeking');
-    seekTo(ratioAt(event));
+    fullscreenSeekTo(pointerRatio(event, track));
   };
   progress.addEventListener('pointerup', finish);
   progress.addEventListener('pointercancel', finish);
@@ -13204,132 +13247,133 @@ function buildFullscreenNowPlaying(box) {
     const duration = getAuthoritativeDuration(media);
     const time = getAuthoritativePlaybackTime(media);
     if (Number.isFinite(duration) && duration > 0 && Number.isFinite(time)) {
-      seekTo(Math.min(1, Math.max(0, (time + step) / duration)));
+      fullscreenSeekTo(Math.min(1, Math.max(0, (time + step) / duration)));
     }
   });
-  box.nowSeeking = () => seeking;
-  // Over the bar: the time and the lyric sung at that point, like the top bar's tip (apple-shell.js,
-  // same look), above the track and right of the pointer so the pointer does not cover it.
-  const tip = document.createElement('div');
-  tip.className = 'ytmls-am-tip is-beside ytmls-full-tip';
-  tip.setAttribute('aria-hidden', 'true');
-  tip.innerHTML = '<span class="ytmls-am-tip-time"></span><span class="ytmls-am-tip-lyric"></span>';
+  return progress;
+}
+
+// Over the bar: the time and the lyric sung at that point, like the top bar's tip (apple-shell.js,
+// same look), above the track and right of the pointer so the pointer does not cover it.
+function addFullscreenProgressTip(box, progress) {
+  const tip = fullscreenNowPart(
+    'div',
+    'ytmls-am-tip is-beside ytmls-full-tip',
+    {'aria-hidden': 'true'},
+    '<span class="ytmls-am-tip-time"></span><span class="ytmls-am-tip-lyric"></span>'
+  );
   box.append(tip);
-  const showTip = event => {
-    const media = getVideoElement();
-    const duration = getAuthoritativeDuration(media);
+  const track = progress.querySelector('.ytmls-full-progress-track');
+  const [timeEl, lyricEl] = tip.children;
+  const hide = () => tip.classList.remove('is-on');
+  const show = event => {
+    const duration = getAuthoritativeDuration(getVideoElement());
     if (!Number.isFinite(duration) || duration <= 0) {
-      tip.classList.remove('is-on');
+      hide();
       return;
     }
-    const ratio = ratioAt(event);
+    const ratio = pointerRatio(event, track);
     const time = ratio * duration;
     let lyric = '';
     try {
       lyric = globalThis.ytmlsLyricAt?.(time, duration) || '';
     } catch (_) {}
-    const [timeEl, lyricEl] = tip.children;
     const text = fullscreenNowTime(time);
     if (timeEl.textContent !== text) timeEl.textContent = text;
     if (lyricEl.textContent !== lyric) lyricEl.textContent = lyric;
     lyricEl.hidden = !lyric;
     tip.classList.toggle('has-lyric', Boolean(lyric));
-    const track = progress.querySelector('.ytmls-full-progress-track').getBoundingClientRect();
-    const x = track.left + track.width * ratio;
+    const rect = track.getBoundingClientRect();
+    const x = rect.left + rect.width * ratio;
     const gap = 32;
     const width = tip.offsetWidth;
     tip.style.left = `${Math.round(x + gap + width <= innerWidth - 8 ? x + gap : Math.max(8, x - gap - width))}px`;
-    tip.style.top = `${Math.round(track.top - tip.offsetHeight - 10)}px`;
+    tip.style.top = `${Math.round(rect.top - tip.offsetHeight - 10)}px`;
     tip.classList.add('is-on');
   };
-  progress.addEventListener('pointermove', showTip);
-  progress.addEventListener('pointerdown', showTip);
+  progress.addEventListener('pointermove', show);
+  progress.addEventListener('pointerdown', show);
   progress.addEventListener('pointerleave', () => {
-    if (!seeking) tip.classList.remove('is-on');
+    if (!box.nowSeeking()) hide();
   });
-  const hideTipAfterSeek = event => {
-    if (!progress.matches(':hover')) tip.classList.remove('is-on');
-    else showTip(event);
-  };
-  progress.addEventListener('pointerup', hideTipAfterSeek);
-  progress.addEventListener('pointercancel', () => tip.classList.remove('is-on'));
+  progress.addEventListener('pointerup', event => {
+    if (progress.matches(':hover')) show(event);
+    else hide();
+  });
+  progress.addEventListener('pointercancel', hide);
+}
 
-  const transport = document.createElement('div');
-  transport.className = 'ytmls-full-transport';
-  const control = (name, label, fn) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = `ytmls-full-transport-${name}`;
-    button.setAttribute('aria-label', label);
-    button.innerHTML = fullscreenNowIcon(name);
-    button.addEventListener('click', fn);
+function pressFullscreenTransport(name) {
+  const controls = fullscreenNowControls();
+  if (controls) {
+    controls.transport[name]();
+    return;
+  }
+  const media = getVideoElement();
+  if (name !== 'play' || !media) return;
+  if (media.paused) media.play();
+  else media.pause();
+}
+
+function createFullscreenTransport(box) {
+  const transport = fullscreenNowPart('div', 'ytmls-full-transport');
+  const add = (name, label, press = () => pressFullscreenTransport(name)) => {
+    const attributes = {type: 'button', 'aria-label': label};
+    const button = fullscreenNowPart('button', `ytmls-full-transport-${name}`, attributes, fullscreenNowIcon(name));
+    button.addEventListener('click', press);
     transport.append(button);
     return button;
   };
-  const run = name => () => {
-    const controls = fullscreenNowControls();
-    if (controls) {
-      controls.transport[name]();
-      return;
-    }
-    const media = getVideoElement();
-    if (name === 'play' && media) {
-      if (media.paused) media.play();
-      else media.pause();
-    }
-  };
   // Shuffle and repeat at the two ends, like the Mac's full screen player (only with the Mac-style
   // screen's controls, which know how to press YouTube Music's own).
-  const after = name => () => {
-    run(name)();
-    setTimeout(() => updateFullscreenNowPlaying(box, true), 250);
-    setTimeout(() => updateFullscreenNowPlaying(box, true), 900);
+  const addMode = (name, label) => {
+    if (!fullscreenNowControls()?.transport?.[name]) return undefined;
+    return add(name, label, () => {
+      pressFullscreenTransport(name);
+      for (const wait of [250, 900]) setTimeout(() => updateFullscreenNowPlaying(box, true), wait);
+    });
   };
-  if (fullscreenNowControls()?.transport?.shuffle) box.nowShuffle = control('shuffle', 'シャッフル', after('shuffle'));
-  control('prev', '前へ', run('prev'));
-  box.nowPlayButton = control('play', '再生', run('play'));
-  control('next', '次へ', run('next'));
-  if (fullscreenNowControls()?.transport?.repeat) box.nowRepeat = control('repeat', 'リピート', after('repeat'));
+  box.nowShuffle = addMode('shuffle', 'シャッフル');
+  add('prev', '前へ');
+  box.nowPlayButton = add('play', '再生');
+  add('next', '次へ');
+  box.nowRepeat = addMode('repeat', 'リピート');
+  return transport;
+}
 
-  now.append(progress, transport);
-  const volume = fullscreenNowControls()?.createVolumeControl?.('ytmls-full-volume');
-  if (volume) now.append(volume);
-  // The next song of the queue, one quiet line under the controls (hidden when there is none).
-  const upNext = document.createElement('p');
-  upNext.className = 'ytmls-full-next';
-  upNext.hidden = true;
-  now.append(upNext);
-  // A hairline along the bottom of the screen showing how far the song has got. It shows only while
-  // the controls have faded away (ytmls-full-idle), so the end of the song can still be seen from
-  // the corner of the eye. Off with the setting 全画面の進み具合の線 (sync fullscreenProgressLine).
-  const timeline = document.createElement('div');
-  timeline.className = 'ytmls-full-timeline';
-  timeline.setAttribute('aria-hidden', 'true');
-  box.append(timeline);
-  box.nowTimeline = timeline;
+// A hairline along the bottom of the screen showing how far the song has got. It shows only while
+// the controls have faded away (ytmls-full-idle), so the end of the song can still be seen from
+// the corner of the eye. Off with the setting 全画面の進み具合の線 (sync fullscreenProgressLine).
+function addFullscreenTimeline(box) {
+  box.nowTimeline = fullscreenNowPart('div', 'ytmls-full-timeline', {'aria-hidden': 'true'});
   // The pointer near the bottom edge: the hairline stays, grows a little thicker over a faint full
   // track, and a press there jumps to that point of the song (ytmls-full-near-bottom, apple-shell.css).
-  const timelineHit = document.createElement('div');
-  timelineHit.className = 'ytmls-full-timeline-hit';
-  timelineHit.setAttribute('aria-hidden', 'true');
-  timelineHit.addEventListener('pointerdown', event => {
+  const hit = fullscreenNowPart('div', 'ytmls-full-timeline-hit', {'aria-hidden': 'true'});
+  hit.addEventListener('pointerdown', event => {
     if (box.dataset.timeline === 'off' || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
-    const rect = timelineHit.getBoundingClientRect();
-    seekTo(Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width))));
+    fullscreenSeekTo(pointerRatio(event, hit));
   });
-  box.append(timelineHit);
+  box.append(box.nowTimeline, hit);
   const nearBottom = event => {
     const near = event.type !== 'pointerleave' && event.clientY >= box.getBoundingClientRect().bottom - 48;
     if (box.classList.contains('ytmls-full-near-bottom') !== near) box.classList.toggle('ytmls-full-near-bottom', near);
   };
   box.addEventListener('pointermove', nearBottom, {passive: true});
   box.addEventListener('pointerleave', nearBottom, {passive: true});
-  // Like the Mac's full screen player: the controls (and the pointer) fade away after a few still
-  // seconds and come back as soon as the mouse moves or a key is pressed. Not while one is in use.
-  // The timer lives on the box so closing can stop it (it kept itself going after the close and
-  // held the closed full screen in memory).
+}
+
+// Like the Mac's full screen player: the controls (and the pointer) fade away after a few still
+// seconds and come back as soon as the mouse moves or a key is pressed. Not while one is in use.
+// The timer lives on the box so closing can stop it (it kept itself going after the close and
+// held the closed full screen in memory).
+function fadeFullscreenControlsWhenStill(box) {
+  // Looked for inside, not matched with a :has() on the view: matching a :has() there marks it for the
+  // browser to check again at every change inside, which restyled all of its lyrics each time.
+  const inUse = () =>
+    box.nowSeeking() ||
+    box.querySelector('.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible');
   const wake = () => {
     if (box.classList.contains('ytmls-full-idle')) box.classList.remove('ytmls-full-idle');
     clearTimeout(box.idleTimer);
@@ -13338,52 +13382,34 @@ function buildFullscreenNowPlaying(box) {
     if (box.inert) return;
     box.idleTimer = setTimeout(() => {
       if (box.inert || !box.isConnected) return;
-      // Looked for inside, not matched with a :has() on the view: matching a :has() there marks it for the
-      // browser to check again at every change inside, which restyled all of its lyrics each time.
-      if (
-        seeking ||
-        box.querySelector('.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible')
-      ) {
-        wake();
-        return;
-      }
-      box.classList.add('ytmls-full-idle');
+      if (inUse()) wake();
+      else box.classList.add('ytmls-full-idle');
     }, 3000);
   };
+  box.wakeControls = wake;
   for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) {
     box.addEventListener(type, wake, {passive: true});
   }
-  // With the controls faded (ytmls-full-idle), the artwork and title glide down by half of what
-  // faded under them, so what is left sits in the middle of the screen (apple-shell.css). The
-  // distance is measured only when the left side changes size (not on every idle).
-  // Off with the setting 止まったらジャケットを真ん中へ (sync fullscreenIdleCenter).
-  if (typeof ResizeObserver === 'function') {
-    // Sizes as laid out (offsetHeight), not as shown: measured on screen, the glide already down (a
-    // change while idle) or the no-lyrics glide's scale made the distance too short.
-    box.nowCenterObserver = new ResizeObserver(() => {
-      const shift = `${Math.max(0, Math.round((now.offsetHeight - head.offsetHeight) / 2))}px`;
-      if (now.style.getPropertyValue('--ytmls-idle-shift') !== shift) {
-        now.style.setProperty('--ytmls-idle-shift', shift);
-      }
-      // On the view too: a song without lyrics moves its note (in the list, beside this column) up by it.
-      if (box.style.getPropertyValue('--ytmls-idle-shift') !== shift) {
-        box.style.setProperty('--ytmls-idle-shift', shift);
-      }
-    });
-    box.nowCenterObserver.observe(now);
-  }
-  wake();
-  updateFullscreenNowPlaying(box);
-  const loop = () => {
-    if (practiceFullscreen !== box || box.inert) return;
-    updateFullscreenNowPlaying(box);
-    // Five times a second, not every frame: the bar and the times barely move between frames.
-    box.nowTimer = setTimeout(() => {
-      box.nowFrame = requestAnimationFrame(loop);
-    }, 200);
-  };
-  box.nowFrame = requestAnimationFrame(loop);
 }
+
+// With the controls faded (ytmls-full-idle), the artwork and title glide down by half of what
+// faded under them, so what is left sits in the middle of the screen (apple-shell.css). The
+// distance is measured only when the left side changes size (not on every idle).
+// Off with the setting 止まったらジャケットを真ん中へ (sync fullscreenIdleCenter).
+function measureFullscreenIdleShift(box, now, head) {
+  if (typeof ResizeObserver !== 'function') return;
+  // Sizes as laid out (offsetHeight), not as shown: measured on screen, the glide already down (a
+  // change while idle) or the no-lyrics glide's scale made the distance too short.
+  box.nowCenterObserver = new ResizeObserver(() => {
+    const shift = `${Math.max(0, Math.round((now.offsetHeight - head.offsetHeight) / 2))}px`;
+    // On the view too: a song without lyrics moves its note (in the list, beside this column) up by it.
+    for (const {style} of [now, box]) {
+      if (style.getPropertyValue('--ytmls-idle-shift') !== shift) style.setProperty('--ytmls-idle-shift', shift);
+    }
+  });
+  box.nowCenterObserver.observe(now);
+}
+
 // The next song of the queue (次に再生): the item after the playing one.
 function fullscreenNextSong() {
   const text = (el, selector) =>
@@ -13402,46 +13428,46 @@ function fullscreenNextSong() {
   const artist = text(next, '.byline').split(/[•·]/)[0].trim();
   return `${text(next, '.song-title')}${artist ? ` — ${artist}` : ''}`;
 }
-function updateFullscreenNowPlaying(box, now = false) {
-  const progress = box.querySelector('.ytmls-full-progress');
-  if (!progress) return;
-  // Once a second or so (the loop runs five times a second): the next song, shuffle and repeat.
-  if (now || !(box.nowSlowAt > performance.now())) {
-    box.nowSlowAt = performance.now() + 1000;
-    const upNext = box.querySelector('.ytmls-full-next');
-    if (upNext) {
-      const next = fullscreenNextSong();
-      const label = next ? `次の曲：${next}` : '';
-      if (upNext.textContent !== label) upNext.textContent = label;
-      if (upNext.hidden !== !next) upNext.hidden = !next;
-    }
-    const controls = fullscreenNowControls();
-    if (box.nowShuffle && controls) {
-      const on = Boolean(controls.shuffleOn?.());
-      if (box.nowShuffle.hidden !== !controls.hasShuffle?.()) box.nowShuffle.hidden = !controls.hasShuffle?.();
-      if (box.nowShuffle.classList.contains('is-active') !== on) box.nowShuffle.classList.toggle('is-active', on);
-      const label = `シャッフル：${on ? 'オン' : 'オフ'}`;
-      if (box.nowShuffle.getAttribute('aria-label') !== label) {
-        box.nowShuffle.setAttribute('aria-label', label);
-        box.nowShuffle.setAttribute('aria-pressed', String(on));
-      }
-    }
-    if (box.nowRepeat && controls) {
-      const mode = controls.repeatMode?.() || 'off';
-      if (box.nowRepeat.hidden !== !controls.hasRepeat?.()) box.nowRepeat.hidden = !controls.hasRepeat?.();
-      if (box.nowRepeat.dataset.mode !== mode) {
-        box.nowRepeat.dataset.mode = mode;
-        box.nowRepeat.innerHTML = fullscreenNowIcon(mode === 'one' ? 'repeatOne' : 'repeat');
-        box.nowRepeat.classList.toggle('is-active', mode !== 'off');
-        box.nowRepeat.setAttribute('aria-pressed', String(mode !== 'off'));
-      }
-      const label = {off: 'リピート：オフ', all: 'リピート：すべて', one: 'リピート：1曲'}[mode];
-      if (box.nowRepeat.getAttribute('aria-label') !== label) {
-        box.nowRepeat.setAttribute('aria-label', label);
-      }
-    }
+// Everything below runs five times a second: a value is written only when it is another one.
+function setTextIfNew(el, text) {
+  if (el.textContent !== text) el.textContent = text;
+}
+function setAttributeIfNew(el, name, value) {
+  if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+}
+function setHiddenIfNew(el, hidden) {
+  if (el.hidden !== hidden) el.hidden = hidden;
+}
+function setDataIfNew(el, name, value) {
+  if (el.dataset[name] !== value) el.dataset[name] = value;
+}
+
+function updateFullscreenModes(box) {
+  const controls = fullscreenNowControls();
+  if (!controls) return;
+  const {nowShuffle: shuffle, nowRepeat: repeat} = box;
+  if (shuffle) {
+    const on = Boolean(controls.shuffleOn?.());
+    setHiddenIfNew(shuffle, !controls.hasShuffle?.());
+    if (shuffle.classList.contains('is-active') !== on) shuffle.classList.toggle('is-active', on);
+    setAttributeIfNew(shuffle, 'aria-label', `シャッフル：${on ? 'オン' : 'オフ'}`);
+    setAttributeIfNew(shuffle, 'aria-pressed', String(on));
   }
-  const media = getVideoElement();
+  if (repeat) {
+    const mode = controls.repeatMode?.() || 'off';
+    setHiddenIfNew(repeat, !controls.hasRepeat?.());
+    if (repeat.dataset.mode !== mode) {
+      repeat.dataset.mode = mode;
+      repeat.innerHTML = fullscreenNowIcon(mode === 'one' ? 'repeatOne' : 'repeat');
+      repeat.classList.toggle('is-active', mode !== 'off');
+      repeat.setAttribute('aria-pressed', String(mode !== 'off'));
+    }
+    const label = {off: 'リピート：オフ', all: 'リピート：すべて', one: 'リピート：1曲'}[mode];
+    setAttributeIfNew(repeat, 'aria-label', label);
+  }
+}
+
+function updateFullscreenTimes(box, progress, media) {
   const duration = getAuthoritativeDuration(media);
   const time = getAuthoritativePlaybackTime(media);
   const known = Number.isFinite(duration) && duration > 0 && Number.isFinite(time);
@@ -13453,27 +13479,38 @@ function updateFullscreenNowPlaying(box, now = false) {
     const scale = `scaleX(${ratio})`;
     if (line && line.style.transform !== scale) line.style.transform = scale;
   }
-  const timelineOn = STATE.fullscreenProgressLine === false ? 'off' : 'on';
-  if (box.dataset.timeline !== timelineOn) box.dataset.timeline = timelineOn;
-  const idleCenter = STATE.fullscreenIdleCenter === false ? 'off' : 'on';
-  if (box.dataset.idleCenter !== idleCenter) box.dataset.idleCenter = idleCenter;
   const elapsed = known ? fullscreenNowTime(time) : '0:00';
-  const remaining = known ? `-${fullscreenNowTime(duration - time)}` : '';
-  const elapsedEl = progress.querySelector('.ytmls-full-elapsed');
-  const remainingEl = progress.querySelector('.ytmls-full-remaining');
-  if (elapsedEl.textContent !== elapsed) elapsedEl.textContent = elapsed;
-  if (remainingEl.textContent !== remaining) remainingEl.textContent = remaining;
-  const valueText = known ? `${elapsed} / ${fullscreenNowTime(duration)}` : '';
-  if (progress.getAttribute('aria-valuetext') !== valueText) progress.setAttribute('aria-valuetext', valueText);
-  const playing = Boolean(media && !media.paused);
-  const button = box.nowPlayButton;
+  setTextIfNew(progress.querySelector('.ytmls-full-elapsed'), elapsed);
+  setTextIfNew(progress.querySelector('.ytmls-full-remaining'), known ? `-${fullscreenNowTime(duration - time)}` : '');
+  setAttributeIfNew(progress, 'aria-valuetext', known ? `${elapsed} / ${fullscreenNowTime(duration)}` : '');
+}
+
+function updateFullscreenNowPlaying(box, now = false) {
+  const progress = box.querySelector('.ytmls-full-progress');
+  if (!progress) return;
+  // Once a second or so (the loop runs five times a second): the next song, shuffle and repeat.
+  if (now || !(box.nowSlowAt > performance.now())) {
+    box.nowSlowAt = performance.now() + 1000;
+    const upNext = box.querySelector('.ytmls-full-next');
+    if (upNext) {
+      const next = fullscreenNextSong();
+      setTextIfNew(upNext, next ? `次の曲：${next}` : '');
+      setHiddenIfNew(upNext, !next);
+    }
+    updateFullscreenModes(box);
+  }
+  const media = getVideoElement();
+  updateFullscreenTimes(box, progress, media);
+  setDataIfNew(box, 'timeline', STATE.fullscreenProgressLine === false ? 'off' : 'on');
+  setDataIfNew(box, 'idleCenter', STATE.fullscreenIdleCenter === false ? 'off' : 'on');
   // On the view too, for the styles of the paused look (without :has(), which restyled every lyric).
-  if (box.dataset.playing !== String(playing)) box.dataset.playing = String(playing);
+  const playing = Boolean(media && !media.paused);
+  setDataIfNew(box, 'playing', String(playing));
+  const button = box.nowPlayButton;
   if (button && button.dataset.playing !== String(playing)) {
     button.dataset.playing = String(playing);
     button.innerHTML = fullscreenNowIcon(playing ? 'pause' : 'play');
-    const label = playing ? '一時停止' : '再生';
-    button.setAttribute('aria-label', label);
+    button.setAttribute('aria-label', playing ? '一時停止' : '再生');
   }
 }
 
@@ -13539,6 +13576,62 @@ function glassLensDiagnostics() {
 
 function glassSegmentMotion() {
   return typeof playerFeedbackEnabled !== 'function' || playerFeedbackEnabled();
+}
+
+// ---------- The bead's springs ----------
+// Close behind the pointer while dragging (critically damped: right behind the finger, no overshoot, no
+// wobble); springy (overshoots and wobbles) when settling.
+// Integrated in small fixed steps: a stiff spring over a long frame (the lens is heavy, frames
+// can take 30 ms or more) would otherwise blow up and make the bead drift or shake.
+function stepGlassSprings(state, dt, {min, max}) {
+  const stiffness = state.dragging ? 6000 : 420;
+  const damping = state.dragging ? 155 : 17;
+  for (let left = dt; left > 1e-6; left -= 0.004) {
+    const h = Math.min(0.004, left);
+    state.vx += ((state.tx - state.x) * stiffness - state.vx * damping) * h;
+    state.vw += ((state.tw - state.w) * stiffness - state.vw * damping) * h;
+    // The squash springs back on its own, so a release from the wall wobbles too.
+    state.vsq += ((state.squash - state.sq) * 700 - state.vsq * 16) * h;
+    state.x += state.vx * h;
+    state.w += state.vw * h;
+    state.sq += state.vsq * h;
+    state.vlift += ((state.liftTarget - state.lift) * 380 - state.vlift * 17) * h;
+    state.lift += state.vlift * h;
+    // Walls: the bead stays inside the track and bounces off, squashing with the hit.
+    if (max >= min && (state.x < min || state.x > max)) {
+      state.x = state.x < min ? min : max;
+      if (glassSegmentMotion()) state.vsq += Math.min(14, Math.abs(state.vx) / 90);
+      state.vx = -state.vx * 0.35;
+    }
+  }
+  if (state.sq < 0) {
+    state.sq = 0;
+    state.vsq = Math.abs(state.vsq) * 0.3;
+  }
+  // The stretch follows a smoothed speed, so uneven pointer events do not make it flicker.
+  state.vs += (state.vx - state.vs) * Math.min(1, dt * 14);
+}
+
+const springAtRest = (distance, speed, nearEnough, slowEnough) =>
+  Math.abs(distance) < nearEnough && Math.abs(speed) < slowEnough;
+
+function glassBeadLanded(state) {
+  return (
+    !state.dragging &&
+    state.liftTarget === 0 &&
+    springAtRest(state.lift, state.vlift, 0.03, 0.4) &&
+    springAtRest(state.tx - state.x, state.vx, 0.5, 15)
+  );
+}
+
+function glassBeadResting(state) {
+  return (
+    !state.dragging &&
+    springAtRest(state.tx - state.x, state.vx, 0.3, 8) &&
+    springAtRest(state.tw - state.w, state.vw, 0.3, 8) &&
+    springAtRest(state.squash - state.sq, state.vsq, 0.004, 0.05) &&
+    springAtRest(state.liftTarget - state.lift, state.vlift, 0.006, 0.06)
+  );
 }
 
 // opts (all optional) let it run on controls that are not buttons, such as YouTube Music's tabs:
@@ -13742,68 +13835,15 @@ function attachGlassSegment(group, opts = {}) {
     state.frame = 0;
     const dt = Math.min(0.05, Math.max(0.001, (now - (state.last || now)) / 1000 || 0.016));
     state.last = now;
-    // Close behind the pointer while dragging; springy (overshoots and wobbles) when settling.
-    // Integrated in small fixed steps: a stiff spring over a long frame (the lens is heavy, frames
-    // can take 30 ms or more) would otherwise blow up and make the bead drift or shake.
-    // Dragging: critically damped (right behind the finger, no overshoot, no wobble).
-    const stiffness = state.dragging ? 6000 : 420;
-    const damping = state.dragging ? 155 : 17;
-    const {min, max} = bounds();
-    for (let left = dt; left > 1e-6; left -= 0.004) {
-      const h = Math.min(0.004, left);
-      state.vx += ((state.tx - state.x) * stiffness - state.vx * damping) * h;
-      state.vw += ((state.tw - state.w) * stiffness - state.vw * damping) * h;
-      // The squash springs back on its own, so a release from the wall wobbles too.
-      state.vsq += ((state.squash - state.sq) * 700 - state.vsq * 16) * h;
-      state.x += state.vx * h;
-      state.w += state.vw * h;
-      state.sq += state.vsq * h;
-      state.vlift += ((state.liftTarget - state.lift) * 380 - state.vlift * 17) * h;
-      state.lift += state.vlift * h;
-      // Walls: the bead stays inside the track and bounces off, squashing with the hit.
-      if (max >= min && (state.x < min || state.x > max)) {
-        state.x = state.x < min ? min : max;
-        if (glassSegmentMotion()) state.vsq += Math.min(14, Math.abs(state.vx) / 90);
-        state.vx = -state.vx * 0.35;
-      }
-    }
-    if (state.sq < 0) {
-      state.sq = 0;
-      state.vsq = Math.abs(state.vsq) * 0.3;
-    }
-    // The stretch follows a smoothed speed, so uneven pointer events do not make it flicker.
-    state.vs += (state.vx - state.vs) * Math.min(1, dt * 14);
+    stepGlassSprings(state, dt, bounds());
     // Landed to the eye (the last wobble is below a pixel): swap the heavy drop for the bead now.
-    if (
-      lens &&
-      !state.dragging &&
-      state.liftTarget === 0 &&
-      Math.abs(state.lift) < 0.03 &&
-      Math.abs(state.vlift) < 0.4 &&
-      Math.abs(state.tx - state.x) < 0.5 &&
-      Math.abs(state.vx) < 15
-    ) {
+    if (lens && glassBeadLanded(state)) {
       paint();
       hideLens();
     }
-    const resting =
-      Math.abs(state.tx - state.x) < 0.3 &&
-      Math.abs(state.vx) < 8 &&
-      Math.abs(state.tw - state.w) < 0.3 &&
-      Math.abs(state.vw) < 8 &&
-      Math.abs(state.squash - state.sq) < 0.004 &&
-      Math.abs(state.vsq) < 0.05 &&
-      Math.abs(state.liftTarget - state.lift) < 0.006 &&
-      Math.abs(state.vlift) < 0.06;
-    if (resting && !state.dragging) {
-      state.x = state.tx;
-      state.w = state.tw;
-      state.vx = state.vw = state.vs = 0;
-      state.sq = state.squash;
-      state.vsq = 0;
-      state.last = 0;
-      state.lift = state.liftTarget;
-      state.vlift = 0;
+    if (glassBeadResting(state)) {
+      Object.assign(state, {x: state.tx, w: state.tw, vx: 0, vw: 0, vs: 0, last: 0});
+      Object.assign(state, {sq: state.squash, vsq: 0, lift: state.liftTarget, vlift: 0});
       paint();
       // Landed: the drop is now exactly the bead, so they swap with a short cross-fade.
       hideLens();

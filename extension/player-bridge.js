@@ -150,10 +150,13 @@
     levelDb = null;
     levelYtFactor = 1;
     levelCheckedAt = -Infinity;
-    if (levelValue === 1) return;
-    levelValue = 1;
+    if (levelValue !== 1) setLevel(1, 0.1);
+  }
+  // seconds: how softly it gets there.
+  function setLevel(value, seconds) {
+    levelValue = value;
     try {
-      levelGain.gain.setTargetAtTime(1, levelCtx.currentTime, 0.1);
+      levelGain.gain.setTargetAtTime(value, levelCtx.currentTime, seconds);
     } catch (_) {}
   }
   function updateLevel(player, media, videoId, now) {
@@ -165,36 +168,76 @@
       levelYtFactor = 1;
     }
     if (levelDb == null && videoId) levelDb = readLoudnessDb(player, videoId);
-    // How much YouTube Music already turned this song down: the element's volume against the
-    // player's (read only when nothing else is moving the element's volume).
-    try {
-      const playerVolume = Number(player.getVolume()) / 100;
-      if (!fade && media && !media.muted && !media.paused && playerVolume > 0.02 && media.volume > 0) {
-        levelYtFactor = Math.min(1, Math.max(0.05, media.volume / playerVolume));
-      }
-    } catch (_) {}
-    let want = 1;
-    if (levelOn && levelDb != null) want = Math.min(2.818, Math.max(0.25, Math.pow(10, -levelDb / 20) / levelYtFactor));
-    const routed = media && levelSources.has(media);
-    if (
-      !routed &&
-      (Math.abs(20 * Math.log10(want)) < 0.5 || !media || !levelMediaUsable(media) || !levelRoute(media))
-    ) {
+    readYtFactor(player, media);
+    const want =
+      levelOn && levelDb != null ? Math.min(2.818, Math.max(0.25, Math.pow(10, -levelDb / 20) / levelYtFactor)) : 1;
+    if (!media || !levelRouted(media, want)) {
       // Not routed (a new element, nothing to change): the gain node goes back to 1 too. Left where the
       // last song had it, an element routed earlier and used again would play at that song's gain.
-      if (levelValue !== 1) {
-        levelValue = 1;
-        try {
-          levelGain.gain.setTargetAtTime(1, levelCtx.currentTime, 0.1);
-        } catch (_) {}
-      }
+      if (levelValue !== 1) setLevel(1, 0.1);
       return;
     }
-    if (Math.abs(want - levelValue) < 0.005) return;
-    levelValue = want;
+    if (Math.abs(want - levelValue) >= 0.005) setLevel(want, 0.25);
+  }
+  // How much YouTube Music already turned this song down: the element's volume against the
+  // player's (read only when nothing else is moving the element's volume).
+  function readYtFactor(player, media) {
     try {
-      levelGain.gain.setTargetAtTime(want, levelCtx.currentTime, 0.25);
+      const playerVolume = Number(player.getVolume()) / 100;
+      if (fade || !media || media.muted || media.paused || playerVolume <= 0.02 || media.volume <= 0) return;
+      levelYtFactor = Math.min(1, Math.max(0.05, media.volume / playerVolume));
     } catch (_) {}
+  }
+  // Routed through the gain node already, or now, if the change is enough to hear (half a decibel).
+  function levelRouted(media, want) {
+    if (levelSources.has(media)) return true;
+    return Math.abs(20 * Math.log10(want)) >= 0.5 && levelMediaUsable(media) && levelRoute(media);
+  }
+
+  // Asked for four times a second, not on every frame.
+  function readMetadata(player, now, force) {
+    if (!force && player === metadataPlayer && now - metadataAt < 250) return;
+    try {
+      metadata = typeof player.getVideoData === 'function' ? player.getVideoData() : null;
+    } catch (_) {
+      metadata = null;
+    }
+    metadataAt = now;
+    metadataPlayer = player;
+  }
+  function findMedia(player) {
+    try {
+      return player.querySelector('video.html5-main-video') || player.querySelector('video');
+    } catch (_) {
+      return null;
+    }
+  }
+  // Playing again, a seek or a pause is sent at once. A new video element (YouTube Music replaced it):
+  // the old one is no longer listened to.
+  function watchMedia(media) {
+    if (!media || media === watchedMedia) return;
+    const types = ['play', 'playing', 'pause', 'seeked'];
+    for (const type of types) watchedMedia?.removeEventListener(type, publishNow);
+    watchedMedia = media;
+    for (const type of types) media.addEventListener(type, publishNow);
+  }
+  // 通常再生中は実videoの currentTime が最も高精度で、毎フレーム滑らかに進む。
+  // ただし自動次曲では前曲videoが一瞬残るため、Player API と0.75秒以上食い違う
+  // media時刻は旧曲とみなし、Player APIへフォールバックする。
+  function readTime(player, media) {
+    const apiTime = readNumber(() => player.getCurrentTime());
+    const mediaTime = media ? readNumber(() => media.currentTime) : null;
+    const agrees = mediaTime != null && (apiTime == null || Math.abs(mediaTime - apiTime) <= 0.75);
+    return agrees && !media.ended
+      ? {currentTime: mediaTime, timeSource: 'media'}
+      : {currentTime: apiTime, timeSource: 'player-api'};
+  }
+  function readMuted(player) {
+    try {
+      return typeof player.isMuted === 'function' ? Boolean(player.isMuted()) : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   function publish(forceMetadata = false) {
@@ -202,76 +245,30 @@
     const sampledAt = performance.now();
     const player = document.getElementById('movie_player');
     if (!player) return;
-
-    if (forceMetadata || player !== metadataPlayer || sampledAt - metadataAt >= 250) {
-      try {
-        metadata = typeof player.getVideoData === 'function' ? player.getVideoData() : null;
-      } catch (_) {
-        metadata = null;
-      }
-      metadataAt = sampledAt;
-      metadataPlayer = player;
-    }
-    const data = metadata;
-
-    const apiCurrentTime = readNumber(() => player.getCurrentTime());
+    readMetadata(player, sampledAt, forceMetadata);
+    const media = findMedia(player);
+    const videoId = String(metadata?.video_id || '');
+    const {currentTime, timeSource} = readTime(player, media);
     const duration = readNumber(() => player.getDuration());
     const playerState = readNumber(() => player.getPlayerState());
-    const playbackRate = readNumber(() =>
-      typeof player.getPlaybackRate === 'function' ? player.getPlaybackRate() : 1
-    );
-    const videoId = data && data.video_id ? String(data.video_id) : '';
-    const title = data && data.title ? String(data.title) : '';
-    const artist = data && (data.author || data.artist) ? String(data.author || data.artist) : '';
-    const volume = readNumber(() => player.getVolume());
-    let muted = null;
-    try {
-      muted = typeof player.isMuted === 'function' ? Boolean(player.isMuted()) : null;
-    } catch (_) {}
-
-    // 通常再生中は実videoの currentTime が最も高精度で、毎フレーム滑らかに進む。
-    // ただし自動次曲では前曲videoが一瞬残るため、Player API と0.75秒以上食い違う
-    // media時刻は旧曲とみなし、Player APIへフォールバックする。
-    let media = null;
-    try {
-      media = player.querySelector('video.html5-main-video') || player.querySelector('video');
-    } catch (_) {}
-    const mediaCurrentTime = media ? readNumber(() => media.currentTime) : null;
-    const mediaUsable = Boolean(
-      media &&
-      !media.ended &&
-      mediaCurrentTime != null &&
-      (apiCurrentTime == null || Math.abs(mediaCurrentTime - apiCurrentTime) <= 0.75)
-    );
-
-    const currentTime = mediaUsable ? mediaCurrentTime : apiCurrentTime;
-    const timeSource = mediaUsable ? 'media' : 'player-api';
-    // Paused: the time stands still, so it is sent less often (schedule below); the song starting
-    // again, a seek or a pause is sent at once (watched on the video).
+    // Paused: the time stands still, so it is sent less often (schedule below).
     paused = media ? Boolean(media.paused) : playerState === 2;
-    if (media && media !== watchedMedia) {
-      // A new video element (YouTube Music replaced it): the old one is no longer listened to.
-      for (const type of ['play', 'playing', 'pause', 'seeked']) watchedMedia?.removeEventListener(type, publishNow);
-      watchedMedia = media;
-      for (const type of ['play', 'playing', 'pause', 'seeked']) media.addEventListener(type, publishNow);
-    }
-
+    watchMedia(media);
     updateLevel(player, media, videoId, sampledAt);
-
     if (!videoId && currentTime == null && duration == null) return;
 
     post({
       type: 'snapshot',
       payload: {
         videoId,
-        title,
-        artist,
+        title: String(metadata?.title || ''),
+        artist: String(metadata?.author || metadata?.artist || ''),
         currentTime,
         duration,
         playerState,
-        playbackRate,
-        volume,
-        muted,
+        playbackRate: readNumber(() => (typeof player.getPlaybackRate === 'function' ? player.getPlaybackRate() : 1)),
+        volume: readNumber(() => player.getVolume()),
+        muted: readMuted(player),
         timeSource,
         level: {
           on: levelOn,

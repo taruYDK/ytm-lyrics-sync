@@ -220,29 +220,69 @@ function checkOutroCoverFlight() {
 }
 let outroFlownVideoId = '';
 let outroFlownAt = 0;
+// Where the flight starts: from the card while it is still showing (the usual case), else the place noted
+// as it went (up to 3 seconds).
+function outroFlightStart(videoId) {
+  const fullscreen =
+    typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected && !practiceFullscreen.inert
+      ? practiceFullscreen
+      : null;
+  const view = fullscreen || (typeof panelEl !== 'undefined' ? panelEl : null);
+  const card = view?.querySelector?.(`:scope > .ytmls-outro-next[data-song="${CSS.escape(videoId)}"]`);
+  const noted = outroCoverFlight;
+  outroCoverFlight = null;
+  return outroCardPlace(card) || (noted?.videoId === videoId && performance.now() - noted.at < 3000 ? noted : null);
+}
+
+function outroCoverShows(img, rect) {
+  if (rect.width < 48 || rect.bottom <= 0 || rect.top >= innerHeight) return false;
+  return getComputedStyle(img).visibility !== 'hidden';
+}
+
+// The copy that flies: it lies over the big cover, and starts moved and scaled onto the card's.
+function createOutroGhost(from, target, to) {
+  const large = outroLargeCovers.get(from.src);
+  const ghost = document.createElement('img');
+  ghost.className = 'ytmls-full-cover-flight';
+  ghost.alt = '';
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.src = large?.complete && large.naturalWidth ? large.src : from.src;
+  Object.assign(ghost.style, {
+    left: `${to.left}px`,
+    top: `${to.top}px`,
+    width: `${to.width}px`,
+    height: `${to.height}px`,
+    borderRadius: `${parseFloat(getComputedStyle(target.img).borderTopLeftRadius) || 12}px`,
+    boxShadow: '0 18px 44px rgb(0 0 0 / .4)'
+  });
+  document.body.append(ghost);
+  return ghost;
+}
+
+// The big cover fades out under the copy (its own change of picture is not seen). Set on the
+// element with !important: music-glass.css keeps the page's cover at opacity 1 !important, which an
+// animation cannot change. Gives back what shows it again.
+function fadeOutUnderGhost({style}, relayout) {
+  const opacity = style.getPropertyValue('opacity');
+  const transition = style.getPropertyValue('transition');
+  const putBack = (name, value) => (value ? style.setProperty(name, value) : style.removeProperty(name));
+  style.setProperty('transition', 'opacity .26s ease', 'important');
+  style.setProperty('opacity', '0', 'important');
+  return () => {
+    style.setProperty('transition', 'none', 'important');
+    putBack('opacity', opacity);
+    relayout();
+    putBack('transition', transition);
+  };
+}
+
 function startOutroCoverFlight(videoId) {
   // Once per song change: the card's place noted as it goes (after the flight began) must not start a
   // second one. Only for a few seconds: the same song coming round again later (a playlist on repeat)
   // flies again.
-  if (
-    !videoId ||
-    outroFlightRunning?.videoId === videoId ||
-    (outroFlownVideoId === videoId && performance.now() - outroFlownAt < 8000)
-  ) {
-    return;
-  }
-  // The card still showing (the usual case): from where it is now. Else the place noted as it went.
-  const box =
-    typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected && !practiceFullscreen.inert
-      ? practiceFullscreen
-      : null;
-  const card = (box || (typeof panelEl !== 'undefined' ? panelEl : null))?.querySelector?.(
-    `:scope > .ytmls-outro-next[data-song="${CSS.escape(videoId)}"]`
-  );
-  const from =
-    outroCardPlace(card) ||
-    (outroCoverFlight?.videoId === videoId && performance.now() - outroCoverFlight.at < 3000 ? outroCoverFlight : null);
-  outroCoverFlight = null;
+  if (!videoId || outroFlightRunning?.videoId === videoId) return;
+  if (outroFlownVideoId === videoId && performance.now() - outroFlownAt < 8000) return;
+  const from = outroFlightStart(videoId);
   if (!from) return;
   outroFlownVideoId = videoId;
   outroFlownAt = performance.now();
@@ -251,91 +291,52 @@ function startOutroCoverFlight(videoId) {
   if (typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled()) return;
   const target = outroFlightTarget();
   const to = target?.img.getBoundingClientRect();
-  if (
-    !to ||
-    to.width < 48 ||
-    to.bottom <= 0 ||
-    to.top >= innerHeight ||
-    getComputedStyle(target.img).visibility === 'hidden'
-  ) {
-    return;
-  }
-  const radius = parseFloat(getComputedStyle(target.img).borderTopLeftRadius) || 12;
-  const large = outroLargeCovers.get(from.src);
-  const ghost = document.createElement('img');
-  ghost.className = 'ytmls-full-cover-flight';
-  ghost.alt = '';
-  ghost.setAttribute('aria-hidden', 'true');
-  ghost.src = large?.complete && large.naturalWidth ? large.src : from.src;
-  // Only transform (and opacity) move: the graphics card runs those even while the page is busy with
-  // the new song. Its corners and shadow animated too before, which only the page itself can draw:
-  // with the page busy at the song change, the flight stopped for a moment and jumped ("かくっ").
-  Object.assign(ghost.style, {
-    left: to.left + 'px',
-    top: to.top + 'px',
-    width: to.width + 'px',
-    height: to.height + 'px',
-    borderRadius: radius + 'px',
-    boxShadow: '0 18px 44px rgb(0 0 0 / .4)'
-  });
-  document.body.append(ghost);
+  if (!to || !outroCoverShows(target.img, to)) return;
+
+  const ghost = createOutroGhost(from, target, to);
   // The card's cover leaves the card (it is the one flying).
   if (from.img?.isConnected) from.img.style.visibility = 'hidden';
-  const sx = from.rect.width / to.width;
-  const sy = from.rect.height / to.height;
-  const startSrc = target.img.currentSrc || target.img.src || '';
+  const shownSrc = () => target.img.currentSrc || target.img.src || '';
+  const startSrc = shownSrc();
   const run = {videoId};
   outroFlightRunning = run;
-  // The big cover fades out under the copy (its own change of picture is not seen). Set on the
-  // element with !important: music-glass.css keeps the page's cover at opacity 1 !important, which an
-  // animation cannot change.
-  const host = target.host;
-  const was = {opacity: host.style.getPropertyValue('opacity'), transition: host.style.getPropertyValue('transition')};
-  host.style.setProperty('transition', 'opacity .26s ease', 'important');
-  host.style.setProperty('opacity', '0', 'important');
-  const hide = {
-    cancel() {
-      host.style.setProperty('transition', 'none', 'important');
-      if (was.opacity) host.style.setProperty('opacity', was.opacity);
-      else host.style.removeProperty('opacity');
-      void host.offsetWidth;
-      if (was.transition) host.style.setProperty('transition', was.transition);
-      else host.style.removeProperty('transition');
-    }
-  };
-  const flight = ghost.animate(
-    [
-      {transform: `translate(${from.rect.left - to.left}px,${from.rect.top - to.top}px) scale(${sx},${sy})`},
-      {transform: 'none'}
-    ],
-    {duration: 640, easing: 'cubic-bezier(.22, .9, .25, 1.02)', fill: 'forwards'}
-  );
+  const showCover = fadeOutUnderGhost(target.host, () => void target.host.offsetWidth);
   let ended = false;
   const finish = () => {
     if (ended) return;
     ended = true;
-    hide.cancel();
+    showCover();
     ghost.remove();
     if (outroFlightRunning === run) outroFlightRunning = null;
   };
   // Landed: wait until the big cover shows the new picture (up to 1.2 s), then the copy gives way.
   const land = () => {
-    const started = performance.now();
-    const ready = () => {
+    const landedAt = performance.now();
+    const check = () => {
       if (ended) return;
-      const img = target.img;
-      const now = img.currentSrc || img.src || '';
-      if ((now && now !== startSrc && img.complete && img.naturalWidth) || performance.now() - started > 1200) {
-        hide.cancel();
-        ghost
-          .animate([{opacity: 1}, {opacity: 0}], {duration: 180, easing: 'ease', fill: 'forwards'})
-          .finished.then(finish, finish);
+      const src = shownSrc();
+      const changed = src && src !== startSrc && target.img.complete && target.img.naturalWidth;
+      if (!changed && performance.now() - landedAt <= 1200) {
+        requestAnimationFrame(check);
         return;
       }
-      requestAnimationFrame(ready);
+      showCover();
+      ghost
+        .animate([{opacity: 1}, {opacity: 0}], {duration: 180, easing: 'ease', fill: 'forwards'})
+        .finished.then(finish, finish);
     };
-    ready();
+    check();
   };
+  // Only transform (and opacity) move: the graphics card runs those even while the page is busy with
+  // the new song. Its corners and shadow animated too before, which only the page itself can draw:
+  // with the page busy at the song change, the flight stopped for a moment and jumped ("かくっ").
+  const move = `translate(${from.rect.left - to.left}px,${from.rect.top - to.top}px)`;
+  const scale = `scale(${from.rect.width / to.width},${from.rect.height / to.height})`;
+  const flight = ghost.animate([{transform: `${move} ${scale}`}, {transform: 'none'}], {
+    duration: 640,
+    easing: 'cubic-bezier(.22, .9, .25, 1.02)',
+    fill: 'forwards'
+  });
   flight.finished.then(land, finish);
 }
 

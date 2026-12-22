@@ -87,6 +87,72 @@ function shortDate(time) {
     ? `${date.getMonth() + 1}/${date.getDate()}`
     : date.toLocaleDateString('ja-JP');
 }
+function element(tag, props, ...children) {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...children);
+  return el;
+}
+
+// The whole row is the checkbox label, so clicking anywhere on it selects the track.
+function savedTrackRow(track) {
+  const name = track.title || track.id;
+  const checkbox = element('input', {
+    type: 'checkbox',
+    checked: selectedTracks.has(track.id),
+    disabled: managerBusy
+  });
+  checkbox.setAttribute('aria-label', `${name}を削除対象に選択`);
+  const tags = element('span', {className: 'track-tags'});
+  if (track.pinned) tags.append(element('span', {className: 'track-tag favorite', textContent: '★ お気に入り'}));
+  for (const type of track.types) {
+    if (type !== '固定歌詞') tags.append(element('span', {className: 'track-tag', textContent: type}));
+  }
+  const main = element(
+    'span',
+    {className: 'track-main'},
+    element('span', {className: 'track-title', textContent: track.title || '曲名未保存'}),
+    element('span', {className: 'track-artist', textContent: track.artist || track.id}),
+    tags
+  );
+  const side = element('span', {className: 'track-side'});
+  // A restored backup may hold a time outside the Date range; toISOString would throw.
+  const updated = new Date(track.updatedAt);
+  if (track.updatedAt && Number.isFinite(updated.getTime())) {
+    side.append(
+      element('time', {
+        className: 'track-date',
+        dateTime: updated.toISOString(),
+        textContent: shortDate(track.updatedAt),
+        title: `更新 ${updated.toLocaleString('ja-JP')}`
+      })
+    );
+  }
+  const open = element('a', {
+    className: 'track-open',
+    href: `https://music.youtube.com/watch?v=${encodeURIComponent(track.id)}`,
+    target: '_blank',
+    rel: 'noopener',
+    textContent: '開く'
+  });
+  open.setAttribute('aria-label', `${name}をYouTube Musicで開く`);
+  side.append(open);
+  const row = element(
+    'label',
+    {className: 'saved-track', title: `曲ID：${track.id}／約${formatBytes(track.bytes)}`},
+    checkbox,
+    main,
+    side
+  );
+  row.dataset.selected = String(checkbox.checked);
+  checkbox.addEventListener('change', () => {
+    if (checkbox.checked) selectedTracks.add(track.id);
+    else selectedTracks.delete(track.id);
+    row.dataset.selected = String(checkbox.checked);
+    updateSelectionCount();
+  });
+  return row;
+}
+
 function renderSavedTracks() {
   const query = document.getElementById('trackFilter').value.trim().toLocaleLowerCase();
   const mode = document.getElementById('trackView').value;
@@ -98,76 +164,12 @@ function renderSavedTracks() {
   if (mode !== 'name') visible.sort((a, b) => b.updatedAt - a.updatedAt);
   const shown = visible.slice(0, displayedLimit);
   visibleTrackIds = shown.map(track => track.id);
-  const fragment = document.createDocumentFragment();
-  for (const track of shown) {
-    // The whole row is the checkbox label, so clicking anywhere on it selects the track.
-    const row = document.createElement('label');
-    row.className = 'saved-track';
-    row.dataset.selected = String(selectedTracks.has(track.id));
-    row.title = `曲ID：${track.id}／約${formatBytes(track.bytes)}`;
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.setAttribute('aria-label', `${track.title || track.id}を削除対象に選択`);
-    checkbox.checked = selectedTracks.has(track.id);
-    checkbox.disabled = managerBusy;
-    checkbox.addEventListener('change', () => {
-      if (checkbox.checked) selectedTracks.add(track.id);
-      else selectedTracks.delete(track.id);
-      row.dataset.selected = String(checkbox.checked);
-      updateSelectionCount();
-    });
-    const main = document.createElement('span');
-    main.className = 'track-main';
-    const title = document.createElement('span');
-    title.className = 'track-title';
-    title.textContent = track.title || '曲名未保存';
-    const artist = document.createElement('span');
-    artist.className = 'track-artist';
-    artist.textContent = track.artist || track.id;
-    const tags = document.createElement('span');
-    tags.className = 'track-tags';
-    if (track.pinned) {
-      const favorite = document.createElement('span');
-      favorite.className = 'track-tag favorite';
-      favorite.textContent = '★ お気に入り';
-      tags.appendChild(favorite);
-    }
-    for (const type of track.types.filter(type => type !== '固定歌詞')) {
-      const tag = document.createElement('span');
-      tag.className = 'track-tag';
-      tag.textContent = type;
-      tags.appendChild(tag);
-    }
-    main.append(title, artist, tags);
-    const side = document.createElement('span');
-    side.className = 'track-side';
-    // A restored backup may hold a time outside the Date range; toISOString would throw.
-    if (track.updatedAt && Number.isFinite(new Date(track.updatedAt).getTime())) {
-      const date = document.createElement('time');
-      date.className = 'track-date';
-      date.dateTime = new Date(track.updatedAt).toISOString();
-      date.textContent = shortDate(track.updatedAt);
-      date.title = `更新 ${new Date(track.updatedAt).toLocaleString('ja-JP')}`;
-      side.appendChild(date);
-    }
-    const open = document.createElement('a');
-    open.className = 'track-open';
-    open.href = `https://music.youtube.com/watch?v=${encodeURIComponent(track.id)}`;
-    open.target = '_blank';
-    open.rel = 'noopener';
-    open.textContent = '開く';
-    open.setAttribute('aria-label', `${track.title || track.id}をYouTube Musicで開く`);
-    side.appendChild(open);
-    row.append(checkbox, main, side);
-    fragment.appendChild(row);
-  }
+  const rows = shown.map(savedTrackRow);
   if (!visible.length) {
-    const empty = document.createElement('p');
-    empty.className = 'saved-empty';
-    empty.textContent = query ? '検索に一致する曲はありません。' : '保存した曲はまだありません。';
-    fragment.appendChild(empty);
+    const textContent = query ? '検索に一致する曲はありません。' : '保存した曲はまだありません。';
+    rows.push(element('p', {className: 'saved-empty', textContent}));
   }
-  document.getElementById('savedTracks').replaceChildren(fragment);
+  document.getElementById('savedTracks').replaceChildren(...rows);
   document.getElementById('visibleTrackCount').textContent =
     visible.length > shown.length ? `${shown.length} / ${visible.length}曲を表示` : `${visible.length}曲`;
   // The last row of the list, saying how many more it brings (up to 50).

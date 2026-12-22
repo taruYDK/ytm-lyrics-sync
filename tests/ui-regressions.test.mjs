@@ -333,7 +333,7 @@ test('refreshing the candidate list keeps focus on the same candidate and waits 
 test('saved-tracks list skips a date outside the Date range instead of failing', () => {
   assert.match(
     read('data-manager.js'),
-    /track\.updatedAt && Number\.isFinite\(new Date\(track\.updatedAt\)\.getTime\(\)\)/
+    /const updated = new Date\(track\.updatedAt\);\s*if \(track\.updatedAt && Number\.isFinite\(updated\.getTime\(\)\)\)/
   );
   assert.doesNotMatch(read('style.css'), /--mg-accent-strong/);
 });

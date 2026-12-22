@@ -14,13 +14,13 @@ test('song level: only quiet or un-lowered songs are changed, with a limiter and
   // Routed only when needed, only for blob: or same-site media, only with a running context.
   assert.match(
     bridge,
-    /Math\.abs\(20 \* Math\.log10\(want\)\) < \.5 \|\| !media \|\| !levelMediaUsable\(media\) \|\| !levelRoute\(media\)/
+    /Math\.abs\(20 \* Math\.log10\(want\)\) >= 0\.5 && levelMediaUsable\(media\) && levelRoute\(media\)/
   );
   assert.match(bridge, /src\.startsWith\('blob:'\)/);
   assert.match(bridge, /if \(ctx\.state !== 'running'\) \{/);
   assert.match(bridge, /createDynamicsCompressor\(\)[\s\S]*threshold\.value = -1\.5/);
   // The element's volume is read only when no fade is moving it.
-  assert.match(bridge, /if \(!fade && media && !media\.muted && !media\.paused/);
+  assert.match(bridge, /if \(fade \|\| !media \|\| media\.muted \|\| media\.paused[^)]*\) return;/);
   assert.match(bridge, /'level-config': payload => \{ levelOn = payload\?\.on !== false;/);
 });
 
@@ -37,5 +37,8 @@ test('song level setting is wired through the settings page, backup and the page
 
 test("song level goes back to the song's own volume when the extension is turned off", () => {
   assert.match(bridge, /else \{ clearTimeout\(timer\); timer = null; resetLevel\(\); \}/);
-  assert.match(bridge, /function resetLevel\(\) \{[\s\S]*?levelValue = 1;[\s\S]*?setTargetAtTime\(1,/);
+  assert.match(
+    bridge,
+    /function resetLevel\(\) \{[^}]*if \(levelValue !== 1\) setLevel\(1, 0\.1\);\s*\}[\s\S]*?function setLevel\(value, seconds\) \{\s*levelValue = value;[\s\S]*?setTargetAtTime\(value,/
+  );
 });

@@ -179,6 +179,93 @@ function toastDiagnostics() {
     return `error ${String(error?.message || error).slice(0, 80)}`;
   }
 }
+// ---- What paints around the Now Playing artwork ----
+const TRANSPARENT = 'rgba(0, 0, 0, 0)';
+const styleHasBackground = cs =>
+  cs.backgroundColor !== TRANSPARENT || cs.backgroundImage !== 'none' || (cs.backdropFilter || 'none') !== 'none';
+function paintingPseudos(el) {
+  return ['::before', '::after'].filter(name => {
+    const cs = getComputedStyle(el, name);
+    return cs && !['none', 'normal'].includes(cs.content) && cs.display !== 'none' && styleHasBackground(cs);
+  });
+}
+const elementTag = el => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}`;
+function elementName(el) {
+  const classes = typeof el.className === 'string' && el.className ? el.className.trim().split(/\s+/) : [];
+  return elementTag(el) + (classes.length ? `.${classes.slice(0, 2).join('.')}` : '');
+}
+const rectSize = r => `${Math.round(r.width)}x${Math.round(r.height)}`;
+const rectText = r => `${rectSize(r)}@${Math.round(r.left)},${Math.round(r.top)}`;
+
+function artBoxDiagnostics() {
+  const box = document.querySelector('ytmusic-player-page ytmusic-player #song-image');
+  if (!box) return 'none';
+  const img = box.querySelector('img');
+  const art = img?.getBoundingClientRect();
+  const around = [];
+  const end = box.closest('ytmusic-player')?.parentElement;
+  for (let el = box; el && el !== end; el = el.parentElement) around.push(el);
+  around.push(...box.querySelectorAll('*'));
+  const painted = [
+    ...around
+      .filter(el => {
+        const cs = getComputedStyle(el);
+        return el !== img && (styleHasBackground(cs) || cs.boxShadow !== 'none');
+      })
+      .map(el => {
+        const color = getComputedStyle(el).backgroundColor;
+        return `${elementTag(el)} ${rectSize(el.getBoundingClientRect())} bg:${color}`;
+      }),
+    ...around.flatMap(el => paintingPseudos(el).map(name => `${elementTag(el)}${name}`))
+  ].slice(0, 5);
+  // The point just left of the artwork, halfway down.
+  const x = art ? Math.max(1, art.left - 14) : 0;
+  const y = art ? art.top + art.height / 2 : 0;
+  const side = art ? document.elementsFromPoint(x, y).slice(0, 8).map(sideElementText) : [];
+  const covering = art
+    ? [...document.querySelectorAll('body *')]
+        .filter(el => el !== img && coversPoint(el, x, y))
+        .slice(0, 8)
+        .map(coveringElementText)
+    : [];
+  const list = (parts, separator) => parts.join(separator) || 'none';
+  return `[img ${art ? rectText(art) : '-'} painted: ${list(painted, ' ; ')} left-of-art: ${list(side, ' > ')} covering: ${list(covering, ' ; ')}]`;
+}
+
+function sideElementText(el) {
+  const cs = getComputedStyle(el);
+  const bits = [
+    cs.backgroundColor !== TRANSPARENT ? `bg:${cs.backgroundColor}` : '',
+    cs.backgroundImage !== 'none' ? 'bgimg' : '',
+    cs.backdropFilter && cs.backdropFilter !== 'none' ? 'backdrop' : '',
+    cs.boxShadow !== 'none' ? 'shadow' : '',
+    cs.filter !== 'none' ? `filter:${cs.filter.slice(0, 24)}` : '',
+    cs.opacity !== '1' ? `op:${cs.opacity}` : ''
+  ].filter(Boolean);
+  return `${elementName(el)}(${rectText(el.getBoundingClientRect())})${bits.length ? `{${bits.join(',')}}` : ''}`;
+}
+
+function coversPoint(el, x, y) {
+  const r = el.getBoundingClientRect();
+  if (!(r.left <= x && r.right >= x && r.top <= y && r.bottom >= y) || r.width > innerWidth * 0.8) return false;
+  const cs = getComputedStyle(el);
+  if (cs.visibility === 'hidden' || cs.display === 'none') return false;
+  return (
+    styleHasBackground(cs) ||
+    cs.boxShadow !== 'none' ||
+    ['VIDEO', 'CANVAS', 'IMG'].includes(el.tagName) ||
+    paintingPseudos(el).length > 0
+  );
+}
+
+function coveringElementText(el) {
+  const cs = getComputedStyle(el);
+  const backdrop = (cs.backdropFilter || 'none') !== 'none' ? ' backdrop' : '';
+  const shadow = cs.boxShadow !== 'none' ? ' shadow' : '';
+  const rect = rectText(el.getBoundingClientRect());
+  return `${elementName(el)}(${rect} pe:${cs.pointerEvents} op:${cs.opacity} bg:${cs.backgroundColor}${backdrop}${shadow})`;
+}
+
 function macPagesDiagnostics() {
   try {
     const count = selector => document.querySelectorAll(selector).length;
@@ -209,106 +296,7 @@ function macPagesDiagnostics() {
       })()}`,
       `albumPills=${document.querySelectorAll('.ytmls-am-album-actions').length}`,
       // What paints behind the Now Playing artwork (a pale box was reported around it).
-      `artBox=${(() => {
-        const box = document.querySelector('ytmusic-player-page ytmusic-player #song-image');
-        if (!box) return 'none';
-        const img = box.querySelector('img');
-        const ir = img?.getBoundingClientRect();
-        const player = box.closest('ytmusic-player');
-        const chain = [];
-        for (let el = box; el && el !== player?.parentElement; el = el.parentElement) chain.push(el);
-        const paints = cs =>
-          (cs &&
-            cs.content !== 'none' &&
-            cs.content !== 'normal' &&
-            cs.display !== 'none' &&
-            (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
-              cs.backgroundImage !== 'none' ||
-              (cs.backdropFilter || 'none') !== 'none')) ||
-          false;
-        const pseudo = [...chain, ...box.querySelectorAll('*')].flatMap(el =>
-          ['::before', '::after']
-            .filter(p => paints(getComputedStyle(el, p)))
-            .map(p => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${p}`)
-        );
-        const painted = [...chain, ...box.querySelectorAll('*')]
-          .filter(Boolean)
-          .filter(el => {
-            const cs = getComputedStyle(el);
-            return (
-              el !== img &&
-              ((cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') ||
-                cs.backgroundImage !== 'none' ||
-                cs.boxShadow !== 'none' ||
-                (cs.backdropFilter || 'none') !== 'none')
-            );
-          })
-          .concat(
-            pseudo.map(name => ({
-              tagName: name,
-              id: '',
-              getBoundingClientRect: () => ({width: 0, height: 0}),
-              pseudo: true
-            }))
-          )
-          .slice(0, 5)
-          .map(el => {
-            const r = el.getBoundingClientRect();
-            if (el.pseudo) return el.tagName;
-            return `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} ${Math.round(r.width)}x${Math.round(r.height)} bg:${getComputedStyle(el).backgroundColor}`;
-          });
-        const side = ir
-          ? document
-              .elementsFromPoint(Math.max(1, ir.left - 14), ir.top + ir.height / 2)
-              .slice(0, 8)
-              .map(el => {
-                const cs = getComputedStyle(el);
-                const r = el.getBoundingClientRect();
-                const bits = [
-                  cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ? 'bg:' + cs.backgroundColor : '',
-                  cs.backgroundImage !== 'none' ? 'bgimg' : '',
-                  cs.backdropFilter && cs.backdropFilter !== 'none' ? 'backdrop' : '',
-                  cs.boxShadow !== 'none' ? 'shadow' : '',
-                  cs.filter !== 'none' ? 'filter:' + cs.filter.slice(0, 24) : '',
-                  cs.opacity !== '1' ? 'op:' + cs.opacity : ''
-                ]
-                  .filter(Boolean)
-                  .join(',');
-                return `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}(${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)})${bits ? '{' + bits + '}' : ''}`;
-              })
-          : [];
-        const px = ir ? Math.max(1, ir.left - 14) : 0;
-        const py = ir ? ir.top + ir.height / 2 : 0;
-        const covering = ir
-          ? [...document.querySelectorAll('body *')]
-              .filter(el => {
-                if (el === img) return false;
-                const r = el.getBoundingClientRect();
-                if (!(r.left <= px && r.right >= px && r.top <= py && r.bottom >= py) || r.width > innerWidth * 0.8) {
-                  return false;
-                }
-                const cs = getComputedStyle(el);
-                if (cs.visibility === 'hidden' || cs.display === 'none') return false;
-                return (
-                  cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
-                  cs.backgroundImage !== 'none' ||
-                  (cs.backdropFilter || 'none') !== 'none' ||
-                  cs.boxShadow !== 'none' ||
-                  el.tagName === 'VIDEO' ||
-                  el.tagName === 'CANVAS' ||
-                  el.tagName === 'IMG' ||
-                  ['::before', '::after'].some(p => paints(getComputedStyle(el, p)))
-                );
-              })
-              .slice(0, 8)
-              .map(el => {
-                const cs = getComputedStyle(el);
-                const r = el.getBoundingClientRect();
-                return `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}(${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)} pe:${cs.pointerEvents} op:${cs.opacity} bg:${cs.backgroundColor}${(cs.backdropFilter || 'none') !== 'none' ? ' backdrop' : ''}${cs.boxShadow !== 'none' ? ' shadow' : ''})`;
-              })
-          : [];
-        return `[img ${ir ? Math.round(ir.width) + 'x' + Math.round(ir.height) + '@' + Math.round(ir.left) + ',' + Math.round(ir.top) : '-'} painted: ${painted.join(' ; ') || 'none'} left-of-art: ${side.join(' > ') || 'none'} covering: ${covering.join(' ; ') || 'none'}]`;
-      })()}`,
+      `artBox=${artBoxDiagnostics()}`,
       `page=${(() => {
         const pg = document.querySelector('ytmusic-app-layout > ytmusic-player-page');
         if (!pg) return 'none';

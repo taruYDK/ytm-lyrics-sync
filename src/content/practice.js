@@ -260,105 +260,110 @@ function practiceSeek(index) {
   if (!practiceCurrent(STATE.displayedVideoId) || !listEl?.children[index]) return;
   listEl.children[index].click();
 }
+// The lines under each lyric: ローマ字 and 和訳. Each step stops as soon as the song, the lyrics or the list is
+// another one (stillWanted), or a newer refresh has begun.
 async function refreshPracticeExtras() {
   const token = ++practiceExtrasGeneration;
   const id = practiceVideoId();
   const lines = STATE.lines;
   const list = listEl;
-  if (!list || !practiceCurrent(id, lines)) return;
-  if (!practiceLocalReady || !practiceSyncReady) return;
+  if (!list || !practiceCurrent(id, lines) || !practiceLocalReady || !practiceSyncReady) return;
+  const stillWanted = () => token === practiceExtrasGeneration && practiceCurrent(id, lines) && list === listEl;
   const prefs = practicePrefs();
   for (const row of list.children) for (const old of row.querySelectorAll('.ytmls-extra')) old.remove();
-  let tokenizer = null;
-  if (prefs.showRomaji) {
-    try {
-      tokenizer = await getJapaneseReadingTokenizer();
-    } catch (_) {
-      if (token === practiceExtrasGeneration && practiceCurrent(id, lines)) {
-        showLyricsReadingStatus('ローマ字辞書を読み込めませんでした。ページを再読み込みしてください。', {
-          hideAfter: 8000
-        });
-      }
-    }
-  }
-  for (let i = 0; i < lines.length; i++) {
-    if (token !== practiceExtrasGeneration || !practiceCurrent(id, lines) || list !== listEl) return;
-    const row = list.children[i];
-    const line = lines[i];
-    if (!row) continue;
-    const add = (kind, text) => {
-      if (!text) return;
-      const el = document.createElement('span');
-      el.className = `ytmls-extra ytmls-${kind}`;
-      el.textContent = text;
-      row.append(el);
-    };
-    if (
-      prefs.showRomaji &&
-      tokenizer &&
-      /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(line.text || '')
-    ) {
-      try {
-        let romaji = practiceRomajiCache.get(line.text);
-        if (romaji === undefined) {
-          const tokens = await tokenizer.tokenize(line.text);
-          romaji = readingTokensToRomaji(tokens);
-          practiceRomajiCache.set(line.text, romaji);
-          if (practiceRomajiCache.size > 300) practiceRomajiCache.delete(practiceRomajiCache.keys().next().value);
-        }
-        if (token !== practiceExtrasGeneration || !practiceCurrent(id, lines)) return;
-        add('romaji', romaji);
-      } catch (_) {
-        showLyricsReadingStatus('一部のローマ字を生成できませんでした', {hideAfter: 8000});
-      }
-    }
-  }
+  if (prefs.showRomaji && !(await addRomajiLines(list, lines, stillWanted))) return;
   if (prefs.showTranslation && typeof prepareLyricsTranslation === 'function') {
-    const prep = await prepareLyricsTranslation(lines);
-    if (token !== practiceExtrasGeneration || !practiceCurrent(id, lines) || list !== listEl) return;
-    // On for every song (not this one by its own switch): a Japanese song, or one the browser cannot
-    // translate, says nothing (that would show on every such song).
-    const own =
-      (practiceEntry(id).settings || {}).showTranslation === true ||
-      practicePendingSettings[id]?.showTranslation === true;
-    if (prep.error) {
-      if (own) showTranslationNotice(prep.error);
-    } else {
-      let failed = false;
-      for (let i = 0; i < lines.length; i++) {
-        const row = list.children[i];
-        const text = lines[i]?.text || '';
-        if (!row || !lyricsLineNeedsTranslation(text)) continue;
-        let translated = '';
-        try {
-          translated = await translateLyricsLine(prep.source, text);
-        } catch (_) {
-          failed = true;
-          break;
-        }
-        if (token !== practiceExtrasGeneration || !practiceCurrent(id, lines) || list !== listEl) return;
-        if (translated && translated !== text) {
-          const el = document.createElement('span');
-          el.className = 'ytmls-extra ytmls-translation';
-          el.lang = 'ja';
-          el.textContent = translated;
-          row.append(el);
-        }
-      }
-      // Usually the language is not downloaded yet: that needs a click (the browser asks for one).
-      // On for every song: said once per language (the lyrics are refreshed several times per song).
-      if (failed && (own || !translationAskedFor.has(prep.source))) {
-        translationAskedFor.add(prep.source);
-        showTranslationNotice(
-          prep.availability === 'available'
-            ? '和訳の一部を作れませんでした'
-            : '「…」メニューの「和訳」を入れ直すと、翻訳の準備（言語データのダウンロード）を始めます'
-        );
-      }
-    }
+    if (!(await addTranslationLines(list, lines, id, stillWanted))) return;
   }
   practiceFullSignature = '';
   scheduleTrackingRealignment();
+}
+
+function addExtraLine(row, kind, text, lang = '') {
+  const el = document.createElement('span');
+  el.className = `ytmls-extra ytmls-${kind}`;
+  if (lang) el.lang = lang;
+  el.textContent = text;
+  row.append(el);
+}
+
+async function romajiFor(text, tokenizer) {
+  const known = practiceRomajiCache.get(text);
+  if (known !== undefined) return known;
+  const romaji = readingTokensToRomaji(await tokenizer.tokenize(text));
+  practiceRomajiCache.set(text, romaji);
+  if (practiceRomajiCache.size > 300) practiceRomajiCache.delete(practiceRomajiCache.keys().next().value);
+  return romaji;
+}
+
+// false: no longer wanted (the same for addTranslationLines).
+async function addRomajiLines(list, lines, stillWanted) {
+  let tokenizer;
+  try {
+    tokenizer = await getJapaneseReadingTokenizer();
+  } catch (_) {
+    if (stillWanted()) {
+      showLyricsReadingStatus('ローマ字辞書を読み込めませんでした。ページを再読み込みしてください。', {
+        hideAfter: 8000
+      });
+    }
+  }
+  if (!stillWanted()) return false;
+  if (!tokenizer) return true;
+  for (let i = 0; i < lines.length; i++) {
+    const row = list.children[i];
+    const text = lines[i].text || '';
+    if (!row || !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)) continue;
+    try {
+      const romaji = await romajiFor(text, tokenizer);
+      if (!stillWanted()) return false;
+      if (romaji) addExtraLine(row, 'romaji', romaji);
+    } catch (_) {
+      showLyricsReadingStatus('一部のローマ字を生成できませんでした', {hideAfter: 8000});
+      if (!stillWanted()) return false;
+    }
+  }
+  return true;
+}
+
+async function addTranslationLines(list, lines, id, stillWanted) {
+  const prep = await prepareLyricsTranslation(lines);
+  if (!stillWanted()) return false;
+  // On for every song (not this one by its own switch): a Japanese song, or one the browser cannot
+  // translate, says nothing (that would show on every such song).
+  const own =
+    practiceEntry(id).settings?.showTranslation === true || practicePendingSettings[id]?.showTranslation === true;
+  if (prep.error) {
+    if (own) showTranslationNotice(prep.error);
+    return true;
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const row = list.children[i];
+    const text = lines[i]?.text || '';
+    if (!row || !lyricsLineNeedsTranslation(text)) continue;
+    let translated;
+    try {
+      translated = await translateLyricsLine(prep.source, text);
+    } catch (_) {
+      sayTranslationFailed(prep, own);
+      return true;
+    }
+    if (!stillWanted()) return false;
+    if (translated && translated !== text) addExtraLine(row, 'translation', translated, 'ja');
+  }
+  return true;
+}
+
+// Usually the language is not downloaded yet: that needs a click (the browser asks for one).
+// On for every song: said once per language (the lyrics are refreshed several times per song).
+function sayTranslationFailed(prep, own) {
+  if (!own && translationAskedFor.has(prep.source)) return;
+  translationAskedFor.add(prep.source);
+  showTranslationNotice(
+    prep.availability === 'available'
+      ? '和訳の一部を作れませんでした'
+      : '「…」メニューの「和訳」を入れ直すと、翻訳の準備（言語データのダウンロード）を始めます'
+  );
 }
 // A translation notice above the lyrics goes away by itself after a few seconds (unless it is a
 // progress line that the next one replaces). It is not cleared if something else was said since.

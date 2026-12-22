@@ -34,6 +34,62 @@ function glassSegmentMotion() {
   return typeof playerFeedbackEnabled !== 'function' || playerFeedbackEnabled();
 }
 
+// ---------- The bead's springs ----------
+// Close behind the pointer while dragging (critically damped: right behind the finger, no overshoot, no
+// wobble); springy (overshoots and wobbles) when settling.
+// Integrated in small fixed steps: a stiff spring over a long frame (the lens is heavy, frames
+// can take 30 ms or more) would otherwise blow up and make the bead drift or shake.
+function stepGlassSprings(state, dt, {min, max}) {
+  const stiffness = state.dragging ? 6000 : 420;
+  const damping = state.dragging ? 155 : 17;
+  for (let left = dt; left > 1e-6; left -= 0.004) {
+    const h = Math.min(0.004, left);
+    state.vx += ((state.tx - state.x) * stiffness - state.vx * damping) * h;
+    state.vw += ((state.tw - state.w) * stiffness - state.vw * damping) * h;
+    // The squash springs back on its own, so a release from the wall wobbles too.
+    state.vsq += ((state.squash - state.sq) * 700 - state.vsq * 16) * h;
+    state.x += state.vx * h;
+    state.w += state.vw * h;
+    state.sq += state.vsq * h;
+    state.vlift += ((state.liftTarget - state.lift) * 380 - state.vlift * 17) * h;
+    state.lift += state.vlift * h;
+    // Walls: the bead stays inside the track and bounces off, squashing with the hit.
+    if (max >= min && (state.x < min || state.x > max)) {
+      state.x = state.x < min ? min : max;
+      if (glassSegmentMotion()) state.vsq += Math.min(14, Math.abs(state.vx) / 90);
+      state.vx = -state.vx * 0.35;
+    }
+  }
+  if (state.sq < 0) {
+    state.sq = 0;
+    state.vsq = Math.abs(state.vsq) * 0.3;
+  }
+  // The stretch follows a smoothed speed, so uneven pointer events do not make it flicker.
+  state.vs += (state.vx - state.vs) * Math.min(1, dt * 14);
+}
+
+const springAtRest = (distance, speed, nearEnough, slowEnough) =>
+  Math.abs(distance) < nearEnough && Math.abs(speed) < slowEnough;
+
+function glassBeadLanded(state) {
+  return (
+    !state.dragging &&
+    state.liftTarget === 0 &&
+    springAtRest(state.lift, state.vlift, 0.03, 0.4) &&
+    springAtRest(state.tx - state.x, state.vx, 0.5, 15)
+  );
+}
+
+function glassBeadResting(state) {
+  return (
+    !state.dragging &&
+    springAtRest(state.tx - state.x, state.vx, 0.3, 8) &&
+    springAtRest(state.tw - state.w, state.vw, 0.3, 8) &&
+    springAtRest(state.squash - state.sq, state.vsq, 0.004, 0.05) &&
+    springAtRest(state.liftTarget - state.lift, state.vlift, 0.006, 0.06)
+  );
+}
+
 // opts (all optional) let it run on controls that are not buttons, such as YouTube Music's tabs:
 // items() lists the choices, isSelected / isDisabled read them, activate picks one, watch names the
 // attributes that change when the choice changes, settleMs waits for a page that selects later, and
@@ -235,68 +291,15 @@ function attachGlassSegment(group, opts = {}) {
     state.frame = 0;
     const dt = Math.min(0.05, Math.max(0.001, (now - (state.last || now)) / 1000 || 0.016));
     state.last = now;
-    // Close behind the pointer while dragging; springy (overshoots and wobbles) when settling.
-    // Integrated in small fixed steps: a stiff spring over a long frame (the lens is heavy, frames
-    // can take 30 ms or more) would otherwise blow up and make the bead drift or shake.
-    // Dragging: critically damped (right behind the finger, no overshoot, no wobble).
-    const stiffness = state.dragging ? 6000 : 420;
-    const damping = state.dragging ? 155 : 17;
-    const {min, max} = bounds();
-    for (let left = dt; left > 1e-6; left -= 0.004) {
-      const h = Math.min(0.004, left);
-      state.vx += ((state.tx - state.x) * stiffness - state.vx * damping) * h;
-      state.vw += ((state.tw - state.w) * stiffness - state.vw * damping) * h;
-      // The squash springs back on its own, so a release from the wall wobbles too.
-      state.vsq += ((state.squash - state.sq) * 700 - state.vsq * 16) * h;
-      state.x += state.vx * h;
-      state.w += state.vw * h;
-      state.sq += state.vsq * h;
-      state.vlift += ((state.liftTarget - state.lift) * 380 - state.vlift * 17) * h;
-      state.lift += state.vlift * h;
-      // Walls: the bead stays inside the track and bounces off, squashing with the hit.
-      if (max >= min && (state.x < min || state.x > max)) {
-        state.x = state.x < min ? min : max;
-        if (glassSegmentMotion()) state.vsq += Math.min(14, Math.abs(state.vx) / 90);
-        state.vx = -state.vx * 0.35;
-      }
-    }
-    if (state.sq < 0) {
-      state.sq = 0;
-      state.vsq = Math.abs(state.vsq) * 0.3;
-    }
-    // The stretch follows a smoothed speed, so uneven pointer events do not make it flicker.
-    state.vs += (state.vx - state.vs) * Math.min(1, dt * 14);
+    stepGlassSprings(state, dt, bounds());
     // Landed to the eye (the last wobble is below a pixel): swap the heavy drop for the bead now.
-    if (
-      lens &&
-      !state.dragging &&
-      state.liftTarget === 0 &&
-      Math.abs(state.lift) < 0.03 &&
-      Math.abs(state.vlift) < 0.4 &&
-      Math.abs(state.tx - state.x) < 0.5 &&
-      Math.abs(state.vx) < 15
-    ) {
+    if (lens && glassBeadLanded(state)) {
       paint();
       hideLens();
     }
-    const resting =
-      Math.abs(state.tx - state.x) < 0.3 &&
-      Math.abs(state.vx) < 8 &&
-      Math.abs(state.tw - state.w) < 0.3 &&
-      Math.abs(state.vw) < 8 &&
-      Math.abs(state.squash - state.sq) < 0.004 &&
-      Math.abs(state.vsq) < 0.05 &&
-      Math.abs(state.liftTarget - state.lift) < 0.006 &&
-      Math.abs(state.vlift) < 0.06;
-    if (resting && !state.dragging) {
-      state.x = state.tx;
-      state.w = state.tw;
-      state.vx = state.vw = state.vs = 0;
-      state.sq = state.squash;
-      state.vsq = 0;
-      state.last = 0;
-      state.lift = state.liftTarget;
-      state.vlift = 0;
+    if (glassBeadResting(state)) {
+      Object.assign(state, {x: state.tx, w: state.tw, vx: 0, vw: 0, vs: 0, last: 0});
+      Object.assign(state, {sq: state.squash, vsq: 0, lift: state.liftTarget, vlift: 0});
       paint();
       // Landed: the drop is now exactly the bead, so they swap with a short cross-fade.
       hideLens();

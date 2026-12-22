@@ -198,7 +198,7 @@ test('fullscreen: no :has() on the view (any change inside made the browser rest
   assert.doesNotMatch(read('src/content/fullscreen-now.js'), /box\.matches\(':has\(/);
   assert.match(
     read('src/content/fullscreen-now.js'),
-    /if \(box\.dataset\.playing !== String\(playing\)\) box\.dataset\.playing = String\(playing\);/
+    /if \(el\.dataset\[name\] !== value\) el\.dataset\[name\] = value;[\s\S]*setDataIfNew\(box, 'playing', String\(playing\)\);/
   );
   // The marks on the view are written only when they change; the return button is placed once.
   const practice = featureSource('practice');
@@ -268,8 +268,8 @@ test('fullscreen: 閉じる and A−/A+ show faintly just after opening, then fa
 test('fullscreen idle: the controls fade, a hairline shows the progress (setting), and idle starts without moving the mouse', () => {
   const now = read('src/content/fullscreen-now.js');
   const shell = read('extension/apple-shell.css');
-  assert.match(now, /timeline\.className = 'ytmls-full-timeline';/);
-  assert.match(now, /const timelineOn = STATE\.fullscreenProgressLine === false \? 'off' : 'on';/);
+  assert.match(now, /box\.nowTimeline = fullscreenNowPart\('div', 'ytmls-full-timeline',/);
+  assert.match(now, /setDataIfNew\(box, 'timeline', STATE\.fullscreenProgressLine === false \? 'off' : 'on'\);/);
   assert.match(
     shell,
     /#ytmls-fullscreen\.ytmls-full-mac\.ytmls-full-idle :is\(\.ytmls-full-progress, \.ytmls-full-transport, \.ytmls-full-volume, \.ytmls-full-next\) \{ opacity: 0; pointer-events: none;/
@@ -404,7 +404,7 @@ test('full screen: with the controls faded, the artwork and title glide down to 
   // As laid out, not as shown (a change while already down measured too short).
   assert.match(now, /\(now\.offsetHeight - head\.offsetHeight\) \/ 2/);
   assert.doesNotMatch(now, /head\.getBoundingClientRect\(\)\.bottom/);
-  assert.match(now, /const idleCenter = STATE\.fullscreenIdleCenter === false \? 'off' : 'on';/);
+  assert.match(now, /setDataIfNew\(box, 'idleCenter', STATE\.fullscreenIdleCenter === false \? 'off' : 'on'\);/);
   const css = read('extension/apple-shell.css');
   assert.match(
     css,
@@ -456,8 +456,9 @@ test("Mac-style screen: switched off and on again in the same place, the cover i
   const shell = read('extension/apple-shell.js');
   const body = shell.slice(shell.indexOf('function refreshMeasured'), shell.indexOf('function queueRefresh'));
   // The off branch forgets the last fit, so the next on-tick fits the page again.
-  const off = body.slice(0, body.indexOf('inactiveCleaned = false;'));
-  assert.match(off, /lastFitKey = '';\n      return;/);
+  const off = shell.slice(shell.indexOf('function putPageBack'), shell.indexOf('function bridgeSideGap'));
+  assert.match(off, /lastFitKey = '';\s*\}/);
+  assert.match(body, /if \(!active\(\)\) \{\s*putPageBack\(\);\s*return;/);
   assert.match(body, /if \(fitKey !== lastFitKey\) \{ lastFitKey = fitKey; fitPlayerPage\(\); \}/);
   // The cover image itself is not swapped (its quality stays YouTube Music's own).
   assert.doesNotMatch(shell, /#song-image img[^\n]*\.src =/);

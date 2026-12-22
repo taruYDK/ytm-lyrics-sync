@@ -805,6 +805,6 @@ test('light: the menu is measured only on change, the pointer light is not inher
   // Leaving an element unrouted puts the shared gain back as well.
   assert.match(
     read('extension/player-bridge.js'),
-    /if \(levelValue !== 1\) \{ levelValue = 1; try \{ levelGain\.gain\.setTargetAtTime\(1,/
+    /if \(!media \|\| !levelRouted\(media, want\)\) \{[\s\S]{0,300}if \(levelValue !== 1\) setLevel\(1, 0\.1\);\s*return;/
   );
 });

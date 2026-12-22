@@ -3072,48 +3072,44 @@ function markBrowsePages() {
   }
 }
 
-function refreshMeasured() {
-  if (!active()) {
-    // Only the browser's fullscreen (the fullscreen lyrics): keep its moving background.
-    const fullscreenAmbient = Boolean(settingsLoaded && wanted && extensionEnabled && document.fullscreenElement);
-    // Switched off: everything is put back once, then the regular check rests (it searched the
-    // page every 0.7 seconds for as long as the Mac-style screen was off).
-    if (inactiveCleaned && !fullscreenAmbient) return;
-    root.classList.remove(
-      'ytmls-am',
-      'ytmls-am-ambient-on',
-      'ytmls-am-compact',
-      'ytmls-am-no-side',
-      'ytmls-am-autohide',
-      'ytmls-am-side-peek'
-    );
-    document.querySelectorAll('.ytmls-am-album-actions').forEach(box => box.remove());
-    if (fullscreenAmbient) {
-      updateAmbient();
-    } else {
-      document.querySelectorAll('.ytmls-am-ambient').forEach(layer => layer.remove());
-      document.getElementById?.('ytmls-fullscreen')?.removeAttribute('data-ambient-ready');
-      markBrightBackdrop();
-    }
-    fitPlayerPage();
-    document.querySelectorAll('.ytmls-am-native-hidden').forEach(el => el.classList.remove('ytmls-am-native-hidden'));
-    document.querySelectorAll('.ytmls-am-album-row').forEach(el => el.classList.remove('ytmls-am-album-row'));
-    inactiveCleaned = !fullscreenAmbient;
-    // Fitted again when it comes back on: the sizes were taken off above, and with the old key kept,
-    // switched back on in the same place (nothing else changed) left the cover at YouTube Music's
-    // own smaller size until the page was opened again.
-    lastFitKey = '';
-    return;
+// The Mac-style screen is off (its setting, or the browser's own fullscreen).
+function putPageBack() {
+  // Only the browser's fullscreen (the fullscreen lyrics): keep its moving background.
+  const fullscreenAmbient = Boolean(settingsLoaded && wanted && extensionEnabled && document.fullscreenElement);
+  // Switched off: everything is put back once, then the regular check rests (it searched the
+  // page every 0.7 seconds for as long as the Mac-style screen was off).
+  if (inactiveCleaned && !fullscreenAmbient) return;
+  const all = selector => document.querySelectorAll(selector);
+  root.classList.remove(
+    'ytmls-am',
+    'ytmls-am-ambient-on',
+    'ytmls-am-compact',
+    'ytmls-am-no-side',
+    'ytmls-am-autohide',
+    'ytmls-am-side-peek'
+  );
+  all('.ytmls-am-album-actions').forEach(box => box.remove());
+  if (fullscreenAmbient) {
+    updateAmbient();
+  } else {
+    all('.ytmls-am-ambient').forEach(layer => layer.remove());
+    document.getElementById?.('ytmls-fullscreen')?.removeAttribute('data-ambient-ready');
+    markBrightBackdrop();
   }
-  inactiveCleaned = false;
-  const layout = measure();
-  if (!layout) {
-    root.classList.remove('ytmls-am');
-    return;
+  fitPlayerPage();
+  for (const name of ['ytmls-am-native-hidden', 'ytmls-am-album-row']) {
+    all(`.${name}`).forEach(el => el.classList.remove(name));
   }
-  // While YouTube Music switches its side menu, for a moment neither the wide nor the narrow one
-  // is there: keep the last width until the gap has lasted a while (no flash of a missing sidebar).
-  const now = performance.now();
+  inactiveCleaned = !fullscreenAmbient;
+  // Fitted again when it comes back on: the sizes were taken off above, and with the old key kept,
+  // switched back on in the same place (nothing else changed) left the cover at YouTube Music's
+  // own smaller size until the page was opened again.
+  lastFitKey = '';
+}
+
+// While YouTube Music switches its side menu, for a moment neither the wide nor the narrow one
+// is there: keep the last width until the gap has lasted a while (no flash of a missing sidebar).
+function bridgeSideGap(layout, now) {
   if (layout.side < 40 && lastSide >= 40) {
     if (!sideGoneSince) sideGoneSince = now;
     if (now - sideGoneSince < 700) {
@@ -3124,26 +3120,22 @@ function refreshMeasured() {
     sideGoneSince = 0;
   }
   lastSide = layout.side;
-  schedulePrewarm();
-  markBrowsePages();
-  build();
-  // The sidebar is shown only over the page now, so YouTube Music's own side menu is kept narrow:
-  // its column is then a small margin instead of a wide empty strip on the left of every page.
-  root.classList.toggle('ytmls-am-autohide', options.autohide);
+}
+
+// The sidebar is shown only over the page now, so YouTube Music's own side menu is kept narrow:
+// its column is then a small margin instead of a wide empty strip on the left of every page.
+function keepGuideNarrow(layout, now) {
+  if (!options.autohide || layout.side < 160 || now - lastGuideNarrowAt <= 4000) return;
   // Not while the Now Playing page opens or closes: narrowing the side menu then changed the
   // page's layout in the middle of the motion.
-  if (
-    options.autohide &&
-    layout.side >= 160 &&
-    !layoutEl()?.hasAttribute('player-page-open') &&
-    !root.classList.contains('ytmls-am-page-moving') &&
-    now - lastGuideNarrowAt > 4000 &&
-    guideButton()
-  ) {
-    lastGuideNarrowAt = now;
-    press(guideButton());
-    followLayout?.(700);
-  }
+  if (layoutEl()?.hasAttribute('player-page-open') || root.classList.contains('ytmls-am-page-moving')) return;
+  if (!guideButton()) return;
+  lastGuideNarrowAt = now;
+  press(guideButton());
+  followLayout?.(700);
+}
+
+function showLayout(layout) {
   const key = `${layout.top}:${layout.side}`;
   if (key !== lastLayout) {
     lastLayout = key;
@@ -3158,25 +3150,40 @@ function refreshMeasured() {
   if (layout.side >= 40 && root.classList.contains('ytmls-am-drawer-open')) {
     root.classList.remove('ytmls-am-drawer-open');
   }
-  if (ui.sideToggle) {
-    ui.sideToggle.hidden = !guideButton() || layout.side < 40;
-    const label = layout.side >= 160 ? 'サイドバーを狭くする' : 'サイドバーを広げる';
-    if (ui.sideToggle.getAttribute('aria-label') !== label) {
-      ui.sideToggle.setAttribute('aria-label', label);
-    }
+  if (!ui.sideToggle) return;
+  ui.sideToggle.hidden = !guideButton() || layout.side < 40;
+  const label = layout.side >= 160 ? 'サイドバーを狭くする' : 'サイドバーを広げる';
+  if (ui.sideToggle.getAttribute('aria-label') !== label) ui.sideToggle.setAttribute('aria-label', label);
+}
+
+function refreshMeasured() {
+  if (!active()) {
+    putPageBack();
+    return;
   }
+  inactiveCleaned = false;
+  const layout = measure();
+  if (!layout) {
+    root.classList.remove('ytmls-am');
+    return;
+  }
+  const now = performance.now();
+  bridgeSideGap(layout, now);
+  schedulePrewarm();
+  markBrowsePages();
+  build();
+  root.classList.toggle('ytmls-am-autohide', options.autohide);
+  keepGuideNarrow(layout, now);
+  showLayout(layout);
   renderGuide();
   // The play state and the progress bar must not keep the song's title and artwork from showing
   // (a failure there left the display empty and unclickable): each part on its own.
-  try {
-    bindVideo();
-  } catch (error) {
-    toolbarError = `bindVideo: ${String(error?.message || error).slice(0, 80)}`;
-  }
-  try {
-    updateNowPlaying();
-  } catch (error) {
-    toolbarError = `updateNowPlaying: ${String(error?.message || error).slice(0, 80)}`;
+  for (const [name, part] of Object.entries({bindVideo, updateNowPlaying})) {
+    try {
+      part();
+    } catch (error) {
+      toolbarError = `${name}: ${String(error?.message || error).slice(0, 80)}`;
+    }
   }
   updateAmbient();
   watchCover();
@@ -3185,12 +3192,19 @@ function refreshMeasured() {
   watchPlayerPage();
   // Only when something it depends on changed (the page opening or closing calls it through the
   // observer): it reads positions, which made the browser lay the large page out every 700ms.
-  const fitKey = `${layoutEl()?.hasAttribute('player-page-open')}:${lastLayout}:${innerWidth}x${innerHeight}:${layoutEl()?.querySelector(':scope > ytmusic-player-page #main-panel > ytmusic-player')?.hasAttribute('video-mode')}:${layoutEl()?.querySelector(':scope > ytmusic-player-page')?.hasAttribute('has-av-switcher')}`;
+  const page = layoutEl()?.querySelector(':scope > ytmusic-player-page');
+  const fitKey = [
+    layoutEl()?.hasAttribute('player-page-open'),
+    lastLayout,
+    `${innerWidth}x${innerHeight}`,
+    page?.querySelector(':scope #main-panel > ytmusic-player')?.hasAttribute('video-mode'),
+    page?.hasAttribute('has-av-switcher')
+  ].join(':');
   if (fitKey !== lastFitKey) {
     lastFitKey = fitKey;
     fitPlayerPage();
   }
-  fitVideo(layoutEl()?.querySelector(':scope > ytmusic-player-page'));
+  fitVideo(page);
   updatePlayState();
 }
 let lastFitKey = '';

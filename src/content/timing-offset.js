@@ -371,49 +371,67 @@ function bindTrackTimingRange(range, group, point, videoId) {
   });
 }
 
+const sameTimingPosition = (a, b) => Math.abs(a - b) < 0.000001;
+
+// One correction is open for editing (its slider and buttons); the others are one-line rows that
+// open when pressed. By default, the one in effect at the playing position.
+function openTrackTimingPoint(points, duration) {
+  const time = getAuthoritativePlaybackTime(getVideoElement());
+  const ratio = Number.isFinite(time) && Number.isFinite(duration) && duration > 0 ? time / duration : 0;
+  const inEffect = points.reduce((found, point) => (point.position <= ratio + 0.000001 ? point : found), points[0]);
+  if (trackTimingSelectedPosition === null) return inEffect;
+  return points.find(point => sameTimingPosition(point.position, trackTimingSelectedPosition)) || inEffect;
+}
+
 function renderTrackTimingPoints() {
   if (!trackTimingPointsEl) return;
   const videoId = getTrackOffsetVideoId(false);
   if (trackTimingPreview && trackTimingPreview.videoId !== videoId) trackTimingPreview = null;
-  if (
-    trackTimingRenderedVideoId === videoId &&
-    trackTimingPointsEl.contains(document.activeElement) &&
-    document.activeElement?.classList.contains('ytmls-track-offset-range')
-  ) {
-    return;
-  }
+  const focused = document.activeElement;
+  const sliding = trackTimingPointsEl.contains(focused) && focused?.classList.contains('ytmls-track-offset-range');
+  if (trackTimingRenderedVideoId === videoId && sliding) return;
   trackTimingRenderedVideoId = videoId;
-  const points = getTrackTimingPoints(getTrackOffsetVideoId(false));
+
+  const points = getTrackTimingPoints(videoId);
   const duration = getAuthoritativeDuration(getVideoElement());
-  // One correction is open for editing (its slider and buttons); the others are one-line rows that
-  // open when pressed. By default, the one in effect at the playing position.
-  const nowTime = getAuthoritativePlaybackTime(getVideoElement());
-  const nowRatio = Number.isFinite(nowTime) && Number.isFinite(duration) && duration > 0 ? nowTime / duration : 0;
-  const inEffect = points.reduce((found, point) => (point.position <= nowRatio + 0.000001 ? point : found), points[0]);
-  const chosen =
-    points.find(
-      point => trackTimingSelectedPosition !== null && Math.abs(point.position - trackTimingSelectedPosition) < 0.000001
-    ) || inEffect;
-  const selectedPosition = chosen ? chosen.position : 0;
-  const signature = `${getTrackOffsetVideoId(false)}|${Math.round(Number(duration) || 0)}|${STATE.lines?.length || 0}|${selectedPosition.toFixed(6)}|${points.map(point => `${point.position.toFixed(6)}:${point.offsetMs}`).join(',')}`;
+  const openPosition = openTrackTimingPoint(points, duration)?.position ?? 0;
+  const signature = [
+    videoId,
+    Math.round(Number(duration) || 0),
+    STATE.lines?.length || 0,
+    openPosition.toFixed(6),
+    points.map(point => `${point.position.toFixed(6)}:${point.offsetMs}`).join(',')
+  ].join('|');
   if (signature === trackTimingPointsSignature && trackTimingPointsEl.childElementCount === points.length) return;
   trackTimingPointsSignature = signature;
+
   // The values shown before the rows are built again (the ±0.1 buttons rebuild them), so a changed
   // value rolls from its old number (rollOffsetText) instead of just appearing.
-  const shownBefore = new Map(
-    [...(trackTimingPointsEl.querySelectorAll?.('.ytmls-track-offset-group') || [])].map(group => [
-      group.dataset.position,
-      group.querySelector('.ytmls-track-offset-value')?.textContent || ''
-    ])
+  const values = () =>
+    Array.from(trackTimingPointsEl.querySelectorAll?.('.ytmls-track-offset-group') || [], group => ({
+      position: group.dataset.position,
+      element: group.querySelector('.ytmls-track-offset-value')
+    }));
+  const shownBefore = new Map(values().map(({position, element}) => [position, element?.textContent || '']));
+  trackTimingPointsEl.replaceChildren(
+    ...points.map(point =>
+      trackTimingRow(point, {
+        videoId,
+        duration,
+        selected: points.length === 1 || sameTimingPosition(point.position, openPosition)
+      })
+    )
   );
-  trackTimingPointsEl.replaceChildren();
-  const fragment = document.createDocumentFragment();
-  for (const point of points) {
-    const group = document.createElement('div');
-    const selected = points.length === 1 || Math.abs(point.position - selectedPosition) < 0.000001;
-    group.className = selected ? 'ytmls-track-offset-group is-selected' : 'ytmls-track-offset-group';
-    group.dataset.position = String(point.position);
-    group.innerHTML = `
+  for (const {position, element} of values()) {
+    const before = shownBefore.get(position);
+    const now = element?.textContent;
+    if (!element || !before || before === now) continue;
+    element.textContent = before;
+    rollOffsetText(element, now);
+  }
+}
+
+const TRACK_TIMING_ROW_HTML = `
         <div class="ytmls-track-offset-row">
           <span class="ytmls-track-offset-point-label"></span>
           <span class="ytmls-track-offset-point-actions">
@@ -430,71 +448,63 @@ function renderTrackTimingPoints() {
             <button type="button" data-delta="-500" aria-label="0.5秒遅く">−0.5</button><button type="button" data-delta="-100" aria-label="0.1秒遅く">−0.1</button><button type="button" data-delta="100" aria-label="0.1秒早く">＋0.1</button><button type="button" data-delta="500" aria-label="0.5秒早く">＋0.5</button>
           </span>
         </div>`;
-    group.querySelector('.ytmls-track-offset-point-label').textContent = formatTrackPosition(point.position, duration);
-    group.querySelector('.ytmls-track-offset-value').textContent = formatOffsetMs(point.offsetMs);
-    const lyric = trackTimingLyricAt(point.position, duration);
-    const lyricEl = group.querySelector('.ytmls-track-offset-lyric');
-    lyricEl.textContent = lyric ? `♪ ${lyric}` : '';
-    lyricEl.hidden = !lyric;
-    const range = group.querySelector('.ytmls-track-offset-range');
-    range.value = String(point.offsetMs);
-    paintTrackTimingRange(range);
-    range.setAttribute('aria-label', `${formatTrackPosition(point.position, duration)}の歌詞タイミング補正`);
-    bindTrackTimingRange(range, group, point, videoId);
-    for (const button of group.querySelectorAll('[data-delta]')) {
-      button.addEventListener('click', () => {
-        // The one being edited stays open, even if playback moves on into the next correction.
-        trackTimingSelectedPosition = point.position;
-        const latest = getTrackTimingPoints(getTrackOffsetVideoId(false));
-        const current = latest.find(candidate => Math.abs(candidate.position - point.position) < 0.000001);
-        setCurrentTrackTimingPointOffset(
-          point.position,
-          Number((current && current.offsetMs) || 0) + Number(button.dataset.delta || 0)
-        );
-      });
-    }
-    group.querySelector('[data-reset-point]').addEventListener('click', () => {
+
+function trackTimingRow(point, {videoId, duration, selected}) {
+  const place = formatTrackPosition(point.position, duration);
+  const group = document.createElement('div');
+  const part = name => group.querySelector(`.ytmls-track-offset-${name}`);
+  group.className = selected ? 'ytmls-track-offset-group is-selected' : 'ytmls-track-offset-group';
+  group.dataset.position = String(point.position);
+  group.innerHTML = TRACK_TIMING_ROW_HTML;
+  part('point-label').textContent = place;
+  part('value').textContent = formatOffsetMs(point.offsetMs);
+  const lyric = trackTimingLyricAt(point.position, duration);
+  part('lyric').textContent = lyric ? `♪ ${lyric}` : '';
+  part('lyric').hidden = !lyric;
+
+  const range = part('range');
+  range.value = String(point.offsetMs);
+  paintTrackTimingRange(range);
+  range.setAttribute('aria-label', `${place}の歌詞タイミング補正`);
+  bindTrackTimingRange(range, group, point, videoId);
+  for (const button of group.querySelectorAll('[data-delta]')) {
+    button.addEventListener('click', () => {
+      // The one being edited stays open, even if playback moves on into the next correction.
       trackTimingSelectedPosition = point.position;
-      setCurrentTrackTimingPointOffset(point.position, 0);
+      const latest = getTrackTimingPoints(getTrackOffsetVideoId(false));
+      const now = latest.find(other => sameTimingPosition(other.position, point.position));
+      setCurrentTrackTimingPointOffset(point.position, Number(now?.offsetMs || 0) + Number(button.dataset.delta || 0));
     });
-    if (!selected) {
-      // A closed row: pressing it opens it for editing.
-      const row = group.querySelector('.ytmls-track-offset-row');
-      row.setAttribute('role', 'button');
-      row.tabIndex = 0;
-      row.setAttribute(
-        'aria-label',
-        `${formatTrackPosition(point.position, duration)}の補正 ${formatOffsetMs(point.offsetMs)}を調整する`
-      );
-      const open = () => {
-        trackTimingSelectedPosition = point.position;
-        trackTimingPointsSignature = '';
-        renderTrackTimingPoints();
-        positionTrackTimingPopover();
-      };
-      group.addEventListener('click', open);
-      row.addEventListener('keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          open();
-        }
-      });
-    }
-    const deleteButton = group.querySelector('.ytmls-track-offset-delete');
-    if (selected && point.position > 0) {
-      deleteButton.hidden = false;
-      deleteButton.addEventListener('click', () => removeCurrentTrackTimingPoint(point.position));
-    }
-    fragment.appendChild(group);
   }
-  trackTimingPointsEl.appendChild(fragment);
-  for (const group of trackTimingPointsEl.querySelectorAll?.('.ytmls-track-offset-group') || []) {
-    const value = group.querySelector('.ytmls-track-offset-value');
-    const before = shownBefore.get(group.dataset.position);
-    if (value && before && before !== value.textContent) {
-      const now = value.textContent;
-      value.textContent = before;
-      rollOffsetText(value, now);
-    }
+  group.querySelector('[data-reset-point]').addEventListener('click', () => {
+    trackTimingSelectedPosition = point.position;
+    setCurrentTrackTimingPointOffset(point.position, 0);
+  });
+  if (!selected) {
+    const label = `${place}の補正 ${formatOffsetMs(point.offsetMs)}を調整する`;
+    makeTrackTimingRowOpenable(group, part('row'), label, point.position);
+  } else if (point.position > 0) {
+    part('delete').hidden = false;
+    part('delete').addEventListener('click', () => removeCurrentTrackTimingPoint(point.position));
   }
+  return group;
+}
+
+// A closed row: pressing it opens it for editing.
+function makeTrackTimingRowOpenable(group, row, label, position) {
+  const open = () => {
+    trackTimingSelectedPosition = position;
+    trackTimingPointsSignature = '';
+    renderTrackTimingPoints();
+    positionTrackTimingPopover();
+  };
+  row.setAttribute('role', 'button');
+  row.tabIndex = 0;
+  row.setAttribute('aria-label', label);
+  group.addEventListener('click', open);
+  row.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    open();
+  });
 }

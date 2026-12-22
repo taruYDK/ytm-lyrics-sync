@@ -13,10 +13,10 @@ test('lyrics panel fades at the bottom edge too', () => {
 
 test('fullscreen hairline: near the bottom it thickens and a press seeks there', () => {
   const js = read('src/content/fullscreen-now.js');
-  assert.match(js, /timelineHit\.className = 'ytmls-full-timeline-hit';/);
+  assert.match(js, /const hit = fullscreenNowPart\('div', 'ytmls-full-timeline-hit',/);
   assert.match(
     js,
-    /seekTo\(Math\.min\(1, Math\.max\(0, \(event\.clientX - rect\.left\) \/ Math\.max\(1, rect\.width\)\)\)\);/
+    /return Math\.min\(1, Math\.max\(0, \(event\.clientX - rect\.left\) \/ Math\.max\(1, rect\.width\)\)\);[\s\S]*fullscreenSeekTo\(pointerRatio\(event, hit\)\);/
   );
   assert.match(js, /event\.clientY >= box\.getBoundingClientRect\(\)\.bottom - 48/);
   const css = read('extension/apple-shell.css');
@@ -45,7 +45,7 @@ test('timing values roll up or down when they change', () => {
   assert.match(js, /function rollOffsetText\(el, text\)/);
   assert.match(js, /const from = after > before \? '\.6em' : '-\.6em';/);
   assert.match(js, /if \(menuValue\) rollOffsetText\(menuValue, offsetSummary\);/);
-  assert.match(js, /rollOffsetText\(value, now\);/);
+  assert.match(js, /rollOffsetText\(element, now\);/);
 });
 
 test('outro: the next song colour seeps in from two corners and fades with the card', () => {
@@ -137,15 +137,15 @@ test('a song without lyrics gets the next-song card in its last 20 seconds (with
 test('when the song changes to the outro card song, its cover takes off at once and grows into the big cover', () => {
   const js = read('src/content/outro-next.js');
   assert.match(js, /function startOutroCoverFlight\(videoId\)/);
-  assert.match(js, /outroFlownVideoId === videoId && performance\.now\(\) - outroFlownAt < 8000\)\) return;/);
+  assert.match(js, /if \(outroFlownVideoId === videoId && performance\.now\(\) - outroFlownAt < 8000\) return;/);
   // From the card itself (its cover leaves it), or the place noted as it went (up to 3 s).
   assert.match(js, /if \(from\.img\?\.isConnected\) from\.img\.style\.visibility = 'hidden';/);
-  assert.match(js, /performance\.now\(\) - outroCoverFlight\.at < 3000/);
+  assert.match(js, /performance\.now\(\) - noted\.at < 3000/);
   // The big cover fades out under the copy; the copy gives way once the new picture is there.
-  assert.match(js, /host\.style\.setProperty\('opacity', '0', 'important'\);/);
+  assert.match(js, /style\.setProperty\('opacity', '0', 'important'\);/);
   assert.match(
     js,
-    /now !== startSrc && img\.complete && img\.naturalWidth\) \|\| performance\.now\(\) - started > 1200/
+    /src !== startSrc && target\.img\.complete && target\.img\.naturalWidth;\s*if \(!changed && performance\.now\(\) - landedAt <= 1200\)/
   );
   assert.match(js, /preloadOutroLargeCover\(song\.art\)/);
   assert.match(js, /if \(typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled\(\)\) return;/);
@@ -202,7 +202,10 @@ test('fullscreen, a song without lyrics: with the controls faded, the artwork co
     css,
     /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\)\[data-no-lyrics="true"\] > \.ytmls-full-list \{\s*transform: translateY\(calc\(-1 \* var\(--ytmls-idle-shift, 0px\)\)\);/
   );
-  assert.match(read('src/content/fullscreen-now.js'), /box\.style\.setProperty\('--ytmls-idle-shift', shift\);/);
+  assert.match(
+    read('src/content/fullscreen-now.js'),
+    /for \(const \{style\} of \[now, box\]\) \{[\s\S]{0,120}style\.setProperty\('--ytmls-idle-shift', shift\);/
+  );
 });
 
 test("review 19: turning the extension off in an outro takes the card and its colour away; no card from the last song's leftover time", () => {
