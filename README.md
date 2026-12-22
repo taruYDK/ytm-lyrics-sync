@@ -164,6 +164,7 @@ Mac版ミュージック風の画面で使えます。Windowsは `Ctrl`、Macは
 npm run build    # src/ から extension/content.js を作る
 npm run check    # 生成物の一致と自動テスト
 npm run package  # 配布用フォルダーを dist/ に作る
+npm run format   # 書き方をそろえる（Prettier を取りに行きます）
 ```
 
 - `src/` を編集したら、`npm run build` で `extension/content.js` を作り直してください。

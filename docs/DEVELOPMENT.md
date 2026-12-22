@@ -6,9 +6,12 @@ Node.js 20 以降が必要です。ビルドとテストに外部パッケージ
 npm run build   # src/ から extension/content.js を作る
 npm run check   # 作った content.js が最新かの確認＋すべてのテスト
 npm test        # テストだけ
+npm run format  # 書き方（字下げ・改行・引用符）をそろえる。Prettier を取りに行くのでネットが要る
 ```
 
 `extension/content.js` と `extension/apple-shell.js` は生成物です。直接編集せず、`src/` を変えてから `npm run build` してください。生成済みのファイルも一緒にコミットします（拡張機能を使うだけなら Node.js は不要です）。
+
+コードを変えたら `npm run format` で書き方をそろえてから `npm run build` します（決まりは `.prettierrc.json`、対象外は `.prettierignore`）。テストは `node:assert` ではなく `tests/assert.mjs` を使います。コードの形を確かめる `match` が、改行・空白・かっこの付け方の違いを気にしないためのものです。
 
 公開の手順は [RELEASING.md](RELEASING.md)、今の状態・決まり・注意点は [../HANDOVER.md](../HANDOVER.md) を見てください。
 
