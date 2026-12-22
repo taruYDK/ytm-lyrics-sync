@@ -1046,7 +1046,7 @@ html.ytmls-am.ytmls-am.ytmls-am ytmusic-app-layout[no-animation] > ytmusic-playe
 /* While it opens or closes, nothing inside the page is blurred: not the frosted glass (tabs,
    buttons) and not the lyrics lines around the current one. The page is fading and scaling, and
    each blur had to be worked out again for every frame of the motion. They come back when it has
-   settled (ytmls-am-page-moving goes 0.7 s after the change). Only the parts that have glass, by
+   settled (ytmls-am-page-moving goes 0.7 s after it opens, 0.42 s after it closes). Only the parts that have glass, by
    name: "everything in the page" (… *) made the browser restyle every element of the document, the
    rows of a long playlist behind included, at the start and end of each slide. */
 html.ytmls-am.ytmls-am-page-moving ytmusic-player-page[slot="player-page"] :is(.ytmls-tool-button, .ytmls-source-badge, .ytmls-more-menu, #ytmls-tools-pane, #ytmls-track-offset-popover, .ytmls-seg-lens),
