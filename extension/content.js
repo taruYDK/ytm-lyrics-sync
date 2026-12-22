@@ -10136,6 +10136,7 @@ function closePracticeFullscreen(animate = true) {
   const box = practiceFullscreen;
   if (!box || box.inert) return;
   box.inert = true;
+  globalThis.ytmlsAmbientClose?.();
   returnPracticeMoreMenu(box);
   if (box.glassPainted) document.removeEventListener('ytmls-glass-artwork-painted', box.glassPainted);
   // The page underneath moves again from the moment the lyrics start to fade away.
@@ -10354,6 +10355,8 @@ function openPracticeFullscreen() {
   if (typeof buildFullscreenNowPlaying === 'function') buildFullscreenNowPlaying(box);
   box.returnFocus = document.activeElement;
   document.body.append(box);
+  // The window's moving background carries on in the view from its first frame (apple-shell ambient.js).
+  globalThis.ytmlsAmbientOpen?.(box);
   practiceFullscreen = box;
   document.documentElement.classList.add('ytmls-fullscreen-open');
   // Once it has opened (the artwork has flown in from the page), the page underneath, covered by it,

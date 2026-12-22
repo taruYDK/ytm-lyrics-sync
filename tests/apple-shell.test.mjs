@@ -463,7 +463,7 @@ test('song change: the old background stays until the new one has faded in, and 
   const js = read('apple-shell.js'), css = read('apple-shell.css'), practice = featureSource('practice');
   // The old layers are no longer faded the moment the song changes, only after the new one is in.
   assert.doesNotMatch(js, /image\.src = art;\s*for \(const old of layers\)/);
-  assert.match(js, /requestAnimationFrame\(\(\) => \{ layer\.classList\.add\('is-ready'\); if \(host\.id === 'ytmls-fullscreen' && layer\.isConnected\) host\.dataset\.ambientReady = 'true'; \}\);[\s\S]{0,400}setTimeout\(\(\) => \{\s*for \(const old of host\.querySelectorAll/);
+  assert.match(js, /requestAnimationFrame\(\(\) => layer\.classList\.add\('is-ready'\)\);\s*if \(host\.id === 'ytmls-fullscreen'\) setTimeout\(\(\) => \{ if \(layer\.isConnected\) host\.dataset\.ambientReady = 'true'; \}, 1250\);[\s\S]{0,400}setTimeout\(\(\) => \{\s*for \(const old of host\.querySelectorAll/);
   assert.match(js, /if \(image\.crossOrigin\) \{ image\.removeAttribute\('crossorigin'\); image\.src = art; return; \}\n      layer\.remove\(\); ambientLayers\.delete\(layer\);/);
   assert.match(js, /globalThis\.ytmlsCrossfadeImage = crossfadeImage;/);
   assert.match(js, /attributeFilter: \['src'\], attributeOldValue: true/);
@@ -607,4 +607,14 @@ test('settings overlay: drawn × centred on the title bar, gap after the switch,
   const mac = read('popup-macos.css');
   assert.match(mac, /html\.ytmls-embedded \.content-toolbar \{ padding-right: 64px; \}/);
   assert.match(mac, /\.app-card-text strong \{[^}]*word-break: keep-all;/);
+});
+
+test('fullscreen opens on the window\'s own background (no loading, no drawing anew) and closes back onto it', () => {
+  const js = read('apple-shell.js');
+  const open = js.slice(js.indexOf('globalThis.ytmlsAmbientOpen'), js.indexOf('globalThis.ytmlsAmbientClose'));
+  assert.match(open, /addAmbientLayer\(box, from\.dataset\.art, null, true\);\s*useAmbientPicture\(layer, from\);\s*drawAmbient\(/);
+  assert.doesNotMatch(open, /new Image|paintAmbientShape/);
+  const practice = featureSource('practice');
+  assert.match(practice, /document\.body\.append\(box\);\s*\/\/[^\n]*\s*globalThis\.ytmlsAmbientOpen\?\.\(box\);/);
+  assert.match(practice, /box\.inert = true;\s*globalThis\.ytmlsAmbientClose\?\.\(\);/);
 });

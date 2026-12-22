@@ -395,7 +395,7 @@ test('next-song card: 歌詞あり / 歌詞なし as far as the look-ahead knows
 test('fullscreen "…" menu: the panel\'s own menu moves into the view and back; panes and windows close the view first', () => {
   const practice = featureSource('practice');
   matchCode(practice, /adoptPracticeMoreMenu\(box,corner,close\);/);
-  matchCode(practice, /box\.inert = true;\n returnPracticeMoreMenu\(box\);/);
+  matchCode(practice, /box\.inert = true;\n globalThis\.ytmlsAmbientClose\?\.\(\);\n returnPracticeMoreMenu\(box\);/);
   matchCode(practice, /if \(!button\.closest\('#ytmls-lyrics-menu'\) && button\.id !== 'ytmls-open-settings' && button !== timing\) return;/);
   matchCode(practice, /closePracticeFullscreen\(false\);/);
   // From 次のコンテンツ (the panel off the page): the lyrics tab first, then the button once the panel is in place.

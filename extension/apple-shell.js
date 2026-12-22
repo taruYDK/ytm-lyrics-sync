@@ -1585,7 +1585,7 @@
     if (!still) for (const layer of ambientLayers) layer.ambientDrawn = false;
     if (!rest) {
       // The window's own background is not drawn while the fullscreen lyrics cover it.
-      const covered = Boolean(document.getElementById('ytmls-fullscreen'));
+      const view = document.getElementById('ytmls-fullscreen'), covered = Boolean(view && !view.inert);
       for (const layer of ambientLayers) {
         if (covered && layer.parentElement === document.body) continue;
         if (!still || !layer.ambientDrawn) { drawAmbient(layer, reduced ? 0 : seconds); layer.ambientDrawn = true; }
@@ -1600,12 +1600,9 @@
   }
   addEventListener('resize', () => { for (const layer of ambientLayers) layer.ambientDrawn = false; });
   globalThis.ytmlsAmbientStats = () => `ambientLayers=${ambientLayers.size}/${document.querySelectorAll('.ytmls-am-ambient').length} tone=${[...ambientLayers].map(layer => layer.dataset.tone || '-').join(' / ')}`;
-  function placeAmbient(host, art) {
-    const layers = [...host.querySelectorAll(':scope > .ytmls-am-ambient')];
-    const top = layers.at(-1);
-    if (top?.dataset.art === art) return;
+  function addAmbientLayer(host, art, top, ready = false) {
     const layer = document.createElement('div');
-    layer.className = 'ytmls-am-ambient';
+    layer.className = ready ? 'ytmls-am-ambient is-ready' : 'ytmls-am-ambient';
     layer.setAttribute('aria-hidden', 'true');
     layer.dataset.art = art;
     const canvas = document.createElement('canvas');
@@ -1615,23 +1612,60 @@
     // Behind the page's content, above Music Glass's still backdrop (the same back layer).
     const after = top || host.querySelector(':scope > #music-glass-backdrop, :scope > .music-glass-surface, :scope > .ytmls-full-backdrop, :scope > .ytmls-full-aurora');
     host.insertBefore(layer, after ? after.nextSibling : host.firstChild);
+    return layer;
+  }
+  function useAmbientPicture(layer, from) {
+    layer.ambientShapes = from.ambientShapes; layer.ambientVeil = from.ambientVeil; layer.ambientBase = from.ambientBase;
+    layer.ambientLight = from.ambientLight; layer.dataset.tone = from.dataset.tone;
+  }
+  // The fullscreen lyrics open with the window's own background, the same picture at the same moment
+  // of its drift (practice-fullscreen.js, as the view is put on the page). They used to make theirs
+  // anew: another, darker still picture first, then nearly black, then the moving one over 1.2 s.
+  // Nothing is loaded or blurred for it: the shapes already drawn are used again.
+  globalThis.ytmlsAmbientOpen = box => {
+    if (!options.ambient || !box?.isConnected || box.querySelector(':scope > .ytmls-am-ambient')) return;
+    const from = [...document.body.querySelectorAll(':scope > .ytmls-am-ambient.is-ready')].filter(layer => layer.ambientShapes).at(-1);
+    if (!from) return;
+    const layer = addAmbientLayer(box, from.dataset.art, null, true);
+    useAmbientPicture(layer, from);
+    drawAmbient(layer, ambientStill() ? 0 : ambientClock);
+    box.dataset.ambientReady = 'true';
+    startAmbient(layer);
+  };
+  // As they close: the window's background, not drawn while covered, catches up before it is seen.
+  globalThis.ytmlsAmbientClose = () => {
+    for (const layer of ambientLayers) if (layer.parentElement === document.body) drawAmbient(layer, ambientStill() ? 0 : ambientClock);
+  };
+  function placeAmbient(host, art) {
+    const layers = [...host.querySelectorAll(':scope > .ytmls-am-ambient')];
+    const top = layers.at(-1);
+    if (top?.dataset.art === art) return;
+    const layer = addAmbientLayer(host, art, top);
     const image = new Image();
     const paint = () => {
       if (!layer.isConnected) return;
       // Not in the middle of the page opening or closing: wait for it to settle.
       if (root.classList.contains('ytmls-am-page-moving')) { setTimeout(paint, 250); return; }
-      const tone = ambientToneFor(image);
-      layer.ambientShapes = AMBIENT_CROPS.map(crop => { const sprite = document.createElement('canvas'); paintAmbientShape(sprite, image, crop, tone); return sprite; });
-      layer.ambientVeil = tone.veil;
-      layer.ambientBase = tone.base || '';
-      layer.dataset.tone = `glare=${tone.glare ?? '-'} light=${tone.light ?? '-'} sat=${tone.saturate} bright=${tone.brightness} veil=${tone.veil}`;
+      // The window's and the fullscreen view's are the same picture: drawn for one, used by both.
+      const twin = [...ambientLayers].find(other => other !== layer && other.dataset.art === art && other.ambientShapes);
+      if (twin) useAmbientPicture(layer, twin);
+      else {
+        const tone = ambientToneFor(image);
+        layer.ambientShapes = AMBIENT_CROPS.map(crop => { const sprite = document.createElement('canvas'); paintAmbientShape(sprite, image, crop, tone); return sprite; });
+        layer.ambientVeil = tone.veil;
+        layer.ambientBase = tone.base || '';
+        layer.ambientLight = tone.light;
+        layer.dataset.tone = `glare=${tone.glare ?? '-'} light=${tone.light ?? '-'} sat=${tone.saturate} bright=${tone.brightness} veil=${tone.veil}`;
+      }
       // Only the newest background decides (an older cover that finishes loading late does not).
-      if ([...host.querySelectorAll(':scope > .ytmls-am-ambient')].at(-1) === layer) markBrightBackdrop(tone.light);
+      if ([...host.querySelectorAll(':scope > .ytmls-am-ambient')].at(-1) === layer) markBrightBackdrop(layer.ambientLight);
       startAmbient(layer);
       drawAmbient(layer, ambientStill() ? 0 : ambientClock);
       // The fullscreen lyrics get a mark of their own (apple-shell.css hides their still backdrop
       // with it): a :has() on the view made the browser style every lyric again at each change in it.
-      requestAnimationFrame(() => { layer.classList.add('is-ready'); if (host.id === 'ytmls-fullscreen' && layer.isConnected) host.dataset.ambientReady = 'true'; });
+      // Only once this one has faded in: marked at its start, the view went nearly black until then.
+      requestAnimationFrame(() => layer.classList.add('is-ready'));
+      if (host.id === 'ytmls-fullscreen') setTimeout(() => { if (layer.isConnected) host.dataset.ambientReady = 'true'; }, 1250);
       // The old background stays underneath until this one has faded in (1.2s), then fades out:
       // it never leaves before the new picture is there, so the window does not dim in between.
       setTimeout(() => {
