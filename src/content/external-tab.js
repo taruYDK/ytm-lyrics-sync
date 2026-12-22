@@ -63,6 +63,46 @@ function openExternalLyrics() {
   return true;
 }
 
+// The button over the tab goes, and the tab's own label (cleared for the button) comes back, or the tab
+// would be blank.
+function putAwayExternalTab(tab) {
+  if (externalLyricsOpen || externalLyricsHost?.hidden === false) closeExternalLyrics();
+  if (externalLyricsButton && !externalLyricsButton.hidden) externalLyricsButton.hidden = true;
+  if (tab?.classList.contains('ytmls-external-native-label')) tab.classList.remove('ytmls-external-native-label');
+}
+
+function createExternalTab() {
+  externalLyricsButton = document.createElement('button');
+  externalLyricsButton.id = 'ytmls-external-tab';
+  externalLyricsButton.textContent = '歌詞';
+  externalLyricsButton.setAttribute('aria-description', '歌詞（外部歌詞を検索）');
+  externalLyricsButton.addEventListener('click', openExternalLyrics);
+  externalLyricsHost = document.createElement('section');
+  externalLyricsHost.id = 'ytmls-external-view';
+  externalLyricsHost.setAttribute('aria-label', '外部歌詞');
+  document.body.append(externalLyricsButton, externalLyricsHost);
+  const backToNative = () => {
+    closeExternalLyrics();
+    ensureLyricsMount();
+  };
+  document.addEventListener(
+    'click',
+    event => {
+      if (closestTabLikeElement(event.target)) backToNative();
+    },
+    true
+  );
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !externalLyricsOpen) return;
+    backToNative();
+    externalLyricsButton.focus();
+  });
+}
+
+function placeOver(el, {left, top, width, height}) {
+  Object.assign(el.style, {left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`});
+}
+
 function maintainExternalLyricsTab() {
   const tab = findLyricsTabButton();
   if (externalLyricsTab && externalLyricsTab !== tab) closeExternalLyrics();
@@ -70,18 +110,13 @@ function maintainExternalLyricsTab() {
   // Songs with YouTube Music lyrics (most) stop here, before anything is measured: this runs every
   // 300ms, and measuring made the browser lay the page out each time.
   if (!STATE.enabled || !nativeLyricsDisabled(tab)) {
-    if (externalLyricsOpen || externalLyricsHost?.hidden === false) closeExternalLyrics();
-    if (externalLyricsButton && !externalLyricsButton.hidden) externalLyricsButton.hidden = true;
-    // The tab's own label was cleared for the button: give it back, or the tab would be blank.
-    if (tab?.classList.contains('ytmls-external-native-label')) tab.classList.remove('ytmls-external-native-label');
+    putAwayExternalTab(tab);
     return;
   }
   const side = document.querySelector('ytmusic-player-page #side-panel') || document.querySelector('#side-panel');
   const rect = tab?.getBoundingClientRect();
   const sideRect = side?.getBoundingClientRect();
   const usable =
-    STATE.enabled &&
-    nativeLyricsDisabled(tab) &&
     rect?.width > 0 &&
     rect?.height > 0 &&
     sideRect?.width > 0 &&
@@ -89,76 +124,31 @@ function maintainExternalLyricsTab() {
     isVisibleRenderer(tab) &&
     isVisibleRenderer(side);
   if (!usable) {
-    if (externalLyricsOpen || externalLyricsHost?.hidden === false) closeExternalLyrics();
-    if (externalLyricsButton && !externalLyricsButton.hidden) externalLyricsButton.hidden = true;
-    // The tab's own label was cleared for the button: give it back, or the tab would be blank.
-    if (tab?.classList.contains('ytmls-external-native-label')) tab.classList.remove('ytmls-external-native-label');
+    putAwayExternalTab(tab);
     return;
   }
-  if (!externalLyricsButton) {
-    externalLyricsButton = document.createElement('button');
-    externalLyricsButton.id = 'ytmls-external-tab';
-    externalLyricsButton.textContent = '歌詞';
-    externalLyricsButton.setAttribute('aria-description', '歌詞（外部歌詞を検索）');
-    externalLyricsButton.addEventListener('click', openExternalLyrics);
-    document.body.append(externalLyricsButton);
-    externalLyricsHost = document.createElement('section');
-    externalLyricsHost.id = 'ytmls-external-view';
-    externalLyricsHost.setAttribute('aria-label', '外部歌詞');
-    document.body.append(externalLyricsHost);
-    document.addEventListener(
-      'click',
-      event => {
-        if (closestTabLikeElement(event.target)) {
-          closeExternalLyrics();
-          ensureLyricsMount();
-        }
-      },
-      true
-    );
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && externalLyricsOpen) {
-        closeExternalLyrics();
-        ensureLyricsMount();
-        externalLyricsButton.focus();
-      }
-    });
-  }
+  if (!externalLyricsButton) createExternalTab();
   externalLyricsButton.hidden = false;
   if (!tab.classList.contains('ytmls-external-native-label')) tab.classList.add('ytmls-external-native-label');
   const label = tab.querySelector('yt-formatted-string, .tab-content') || tab;
-  const type = getComputedStyle(label);
-  Object.assign(externalLyricsButton.style, {
-    fontFamily: type.fontFamily,
-    fontSize: type.fontSize,
-    fontWeight: type.fontWeight,
-    letterSpacing: type.letterSpacing
-  });
+  const {fontFamily, fontSize, fontWeight, letterSpacing} = getComputedStyle(label);
+  Object.assign(externalLyricsButton.style, {fontFamily, fontSize, fontWeight, letterSpacing});
   if (externalLyricsOpen) hideExternalBackdrop(side, tab);
-  Object.assign(externalLyricsButton.style, {
-    left: rect.left + 'px',
-    top: rect.top + 'px',
-    width: rect.width + 'px',
-    height: rect.height + 'px'
-  });
-  const bottom = Math.min(
-    sideRect.bottom,
-    ytmPart('ytmusic-player-bar')?.getBoundingClientRect().top || innerHeight,
-    innerHeight
-  );
+  placeOver(externalLyricsButton, rect);
   // Align the external lyrics surface with the visible tabs, including the
   // widened left edge on wide screens. Native lyrics keep their own layout.
   const tabs =
     document.querySelector('ytmusic-player-page tp-yt-paper-tabs') ||
     document.querySelector('ytmusic-player-page [role="tablist"]');
   const tabsRect = tabs?.getBoundingClientRect();
-  const left = tabsRect?.width > 0 ? tabsRect.left : sideRect.left;
-  const right = tabsRect?.width > 0 ? tabsRect.right : sideRect.right;
-  Object.assign(externalLyricsHost.style, {
-    left: left + 'px',
-    top: rect.bottom + 'px',
-    width: Math.max(0, right - left) + 'px',
-    height: Math.max(0, bottom - rect.bottom) + 'px'
+  const {left, right} = tabsRect?.width > 0 ? tabsRect : sideRect;
+  const barTop = ytmPart('ytmusic-player-bar')?.getBoundingClientRect().top || innerHeight;
+  const bottom = Math.min(sideRect.bottom, barTop, innerHeight);
+  placeOver(externalLyricsHost, {
+    left,
+    top: rect.bottom,
+    width: Math.max(0, right - left),
+    height: Math.max(0, bottom - rect.bottom)
   });
   externalLyricsHost.hidden = !externalLyricsOpen;
   externalLyricsButton.setAttribute('aria-expanded', String(externalLyricsOpen));

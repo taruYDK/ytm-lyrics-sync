@@ -1047,7 +1047,7 @@ test('lighter: the bridge sends less while paused, the song id is parsed only wh
     fs.readFileSync(new URL('../src/content/track-info.js', import.meta.url), 'utf8'),
     /if \(href === videoIdHref\) return videoIdFromHref;/
   );
-  assert.match(glass, /let geometry = reuse === true \? surfaceGeometry\.get\(host\) : null;/);
+  assert.match(glass, /const known = reuse === true \? surfaceGeometry\.get\(host\) : null;/);
   assert.equal(
     (glass.match(/paintSurfaces\(false, true\);/g) || []).length,
     2,
@@ -1100,7 +1100,10 @@ test('notes over the lyrics do not stay: reading steps wait, results go by thems
   const readings = fs.readFileSync(new URL('../src/content/readings.js', import.meta.url), 'utf8');
   const css = fs.readFileSync(new URL('../extension/apple-shell.css', import.meta.url), 'utf8');
   assert.match(readings, /showLyricsReadingStatus\('読み仮名を準備中…', \{delay: 800\}\)/);
-  assert.match(readings, /'長い行など、一部の読み仮名を省略しました。' : '', \{hideAfter: 8000\}\)/);
+  assert.match(
+    readings,
+    /message = '長い行など、一部の読み仮名を省略しました。';\s*\}\s*showLyricsReadingStatus\(message, \{hideAfter: 8000\}\)/
+  );
   assert.match(css, /html\.ytmls-am body \{ overflow-x: clip; \}/);
 });
 

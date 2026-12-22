@@ -101,16 +101,18 @@ test('Settings page in System Settings style: blue accent, drag handles, data ro
 
 test('Lyrics panes: Mac dialog button order, red delete actions, a plain file button', () => {
   const panel = featureSource('lyrics-panel');
-  assert.match(panel, /actions\.append\(auto, submit\);/);
-  assert.match(panel, /actions\.append\(deleteSelectedLines, reset, close, save\);/);
-  assert.match(panel, /actions\.append\(remove, close, save\);/);
+  assert.match(panel, /\{className: 'ytmls-manual-actions'\}, auto, submit\)/);
+  assert.match(panel, /\{className: 'ytmls-edit-actions'\}, deleteSelectedLines, reset, close, save\)/);
+  assert.match(
+    panel,
+    /\{className: 'ytmls-edit-actions'\}, remove, paneCloseButton\('ytmls-tools-secondary'\), save\)/
+  );
   assert.equal((panel.match(/ytmls-tools-secondary ytmls-tools-destructive/g) || []).length, 2);
-  assert.match(panel, /fileButton\.textContent = "ファイルを選択…";/);
-  assert.match(panel, /fileInput\.hidden = true;/);
-  assert.match(panel, /fileButton\.addEventListener\("click", \(\) => fileInput\.click\(\)\);/);
+  assert.match(panel, /paneButton\('ファイルを選択…', [^()]*, \(\) => input\.click\(\)\)/);
+  assert.match(panel, /className: 'ytmls-local-lrc-file',\s*hidden: true,/);
   assert.match(
     read('src/content/readings.js'),
-    /save\.classList\.add\('ytmls-actions-end'\); actions\.append\(reset, close, save\);/
+    /ytmls-reading-primary ytmls-actions-end'[\s\S]*\{className: 'ytmls-reading-actions'\}, reset, close, save\)/
   );
   assert.match(read('extension/liquid-glass.css'), /> \.ytmls-actions-end \{ margin-left: auto; \}/);
 });
@@ -176,16 +178,21 @@ test('The "…" menu like Apple\'s menus: ✓ items, an A A A size palette, "…
 
 test('Panes from the "…" menu: titled as the menu items, a form group for 歌詞を検索, short button names', () => {
   const panel = featureSource('lyrics-panel');
-  for (const title of ['歌詞を検索', '歌詞を編集', '歌詞を追加']) {
-    assert.ok(hasCode(panel, `heading.textContent = "${title}";`), title);
+  for (const [mode, title] of [
+    ['manual', '歌詞を検索'],
+    ['edit', '歌詞を編集'],
+    ['local', '歌詞を追加']
+  ]) {
+    assert.ok(hasCode(panel, `openToolsPane('${mode}', '${title}')`), title);
   }
-  assert.match(panel, /fields\.className = "ytmls-form-group";/);
-  assert.match(panel, /for \(const \[text, input\] of \[\["曲名", titleInput\], \["アーティスト", artistInput\]\]\)/);
-  assert.match(panel, /submit\.textContent = "検索";/);
-  assert.match(panel, /remove\.textContent = "歌詞を削除…";/);
+  assert.match(panel, /\{className: 'ytmls-tools-heading', textContent: title\}/);
+  assert.match(panel, /const fields = panelPart\('div', \{className: 'ytmls-form-group'\}\);/);
+  assert.match(panel, /const titleInput = addField\('曲名',[^;]*;\s*const artistInput = addField\('アーティスト',/);
+  assert.match(panel, /ytmls-actions-end',\s*textContent: '検索'/);
+  assert.match(panel, /const remove = paneButton\('歌詞を削除…',/);
   const readings = read('src/content/readings.js');
-  assert.match(readings, /heading\.textContent = 'ふりがなを編集';/);
-  assert.match(readings, /reset\.textContent = '自動の読みに戻す';/);
+  assert.match(readings, /\{className: 'ytmls-tools-heading', textContent: 'ふりがなを編集'\}/);
+  assert.match(readings, /const reset = panelPart\('button', \{type: 'button', textContent: '自動の読みに戻す'/);
   assert.match(featureSource('timing'), /<div class="ytmls-track-offset-heading">タイミング調整<\/div>/);
   const css = read('extension/liquid-glass.css');
   assert.match(css, /html\.ytmls-lyrics-menu-open #ytmls-reading-status \{ display: none !important; \}/);
@@ -194,8 +201,8 @@ test('Panes from the "…" menu: titled as the menu items, a form group for 歌�
 
 test('歌詞候補 pane: titled as its button, only the best candidate says おすすめ; short timing note', () => {
   const panel = featureSource('lyrics-panel');
-  assert.match(panel, /heading\.textContent = "歌詞候補";/);
-  assert.match(panel, /if \(candidate\.id === bestId\) \{/);
+  assert.match(panel, /openToolsPane\('candidates', '歌詞候補'\)/);
+  assert.match(panel, /candidateButton\(candidate, candidate\.id === bestId\)/);
   assert.doesNotMatch(panel, /おすすめ \$\{score\}/);
   assert.match(featureSource('timing'), /途中からずれ方が変わるときは、その場所で押して区切ります。/);
 });

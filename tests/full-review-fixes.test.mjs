@@ -478,7 +478,7 @@ test("pinned lyrics: with the song's own lyrics too, the later choice is used; o
   assert.match(storage, /candidate\.result\._providerKey === "local"\) \{\n      return \{ ok: false/);
   assert.match(
     featureSource('lyrics-panel'),
-    /if \(result\._providerKey === "local"\) row\.append\(button\);\n      else row\.append\(button, pinButton\);/
+    /if \(candidate\.result\._providerKey !== 'local'\) \{\s*row\.append\(candidatePinButton\(/
   );
   // getPinnedLyricsEntry run on its own: a pinned copy of own lyrics reads as none.
   const start = storage.indexOf('function getPinnedLyricsEntry');
@@ -500,16 +500,16 @@ test('candidate pins: the list stays open and shows the change in place; unpinni
   const panel = featureSource('lyrics-panel');
   assert.match(panel, /function selectLyricsCandidate\(candidateId, keepOpen = false\)/);
   assert.match(panel, /if \(!keepOpen\) closeLyricsToolsPane\(\);/);
-  assert.match(panel, /selectLyricsCandidate\(candidate\.id, true\); redraw = true;/);
+  assert.match(panel, /if \(sameSong\) selectLyricsCandidate\(candidate\.id, true\);[\s\S]{0,120}return sameSong;/);
   assert.match(
     panel,
     /selectLyricsCandidate\(best\.id, true\);\n\s+\/\/ Chosen for you again[^\n]*\n\s+STATE\.manualSelectedCandidateId = "";/
   );
-  // Searching again only when nothing was found yet; drawn again from finally (the unpinning branch returns).
+  // Searching again only when nothing was found yet; drawn again once the controls are given back.
   assert.match(panel, /if \(!best\) \{\n\s+closeLyricsToolsPane\(\);\n\s+restartLyricsSearch/);
   assert.match(
     panel,
-    /\/\/ In finally: the unpinning branch returns from inside the try\.\n\s+if \(redraw\) refreshCandidatePane\(\);/
+    /finally \{\s*candidateSaveBusy = false;[\s\S]{0,120}\}\s*if \(redraw\) refreshCandidatePane\(\);/
   );
 });
 
@@ -517,7 +517,7 @@ test('candidate list: pressing another candidate keeps the list open (the ✓ mo
   const panel = featureSource('lyrics-panel');
   assert.match(
     panel,
-    /button\.addEventListener\("click", \(\) => \{\n\s+if \(candidateSaveBusy\) return;\n\s+selectLyricsCandidate\(candidate\.id, true\);\n\s+refreshCandidatePane\(\);/
+    /paneButton\('', 'ytmls-candidate-item ytmls-candidate-select', \(\) => \{\n\s+if \(candidateSaveBusy\) return;\n\s+selectLyricsCandidate\(candidate\.id, true\);\n\s+refreshCandidatePane\(\);/
   );
   assert.doesNotMatch(panel, /selectLyricsCandidate\(candidate\.id\)\)/);
 });

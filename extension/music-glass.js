@@ -122,97 +122,92 @@
   // lay the page out several times on every song change). Resizes, scrolls, page changes and the
   // Mac-style screen turning on or off measure again.
   const surfaceGeometry = new WeakMap();
+  const TAB_SURFACES = [
+    'ytmusic-browse-response ytmusic-tabs',
+    ':is(ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs'
+  ];
+  const SURFACES = ['ytmusic-nav-bar', 'ytmusic-player-bar', 'ytmusic-player-page', ...TAB_SURFACES];
+  const SURFACE_PIXELS = 192;
+  const BACKDROP_PIXELS = 96;
+  const between = (low, value, high) => Math.max(low, Math.min(high, value));
+
   function paintSurfaces(tabsOnly = false, reuse = false) {
     if (!themeEnabled()) return;
-    const width = globalThis.innerWidth;
-    const height = globalThis.innerHeight;
-    if (!width || !height) return;
-    const selectors = [
-      'ytmusic-nav-bar',
-      'ytmusic-player-bar',
-      'ytmusic-player-page',
-      'ytmusic-browse-response ytmusic-tabs',
-      ':is(ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs'
-    ];
-    for (const selector of tabsOnly === true ? selectors.slice(3) : selectors) {
+    const screen = {width: globalThis.innerWidth, height: globalThis.innerHeight};
+    if (!screen.width || !screen.height) return;
+    for (const selector of tabsOnly === true ? TAB_SURFACES : SURFACES) {
       const host = keptQuery(selector);
       if (!host?.prepend || !host.getBoundingClientRect) continue;
       // (A part seen hidden is looked at again each time: it may show by now, with no resize to say so.)
-      let geometry = reuse === true ? surfaceGeometry.get(host) : null;
-      if (geometry?.hidden) geometry = null;
+      const known = reuse === true ? surfaceGeometry.get(host) : null;
+      const kept = known?.hidden ? null : known;
       // Hidden (the Mac-style screen hides YouTube Music's own top bar and player bar): nothing is
       // painted into it, nor faded, on each song; it is painted when it shows again (below).
-      const hidden = geometry
-        ? geometry.hidden
-        : typeof getComputedStyle === 'function' && getComputedStyle(host).visibility === 'hidden';
-      if (hidden) {
+      if (!kept && typeof getComputedStyle === 'function' && getComputedStyle(host).visibility === 'hidden') {
         surfaceGeometry.set(host, {hidden: true});
         continue;
       }
-      let canvas = surfaces.get(host);
-      if (!canvas) {
-        canvas = document.createElement('canvas');
-        canvas.className = 'music-glass-surface';
-        canvas.width = 192;
-        canvas.height = 192;
-        canvas.setAttribute('aria-hidden', 'true');
-        host.prepend(canvas);
-        surfaces.set(host, canvas);
-        surfaceResizeObserver?.observe(host);
-      }
-      // Layout coordinates do not move with the native opening transform.
-      // Sampling a transitioning rectangle can crop outside the bitmap and cache
-      // transparent/black strips until the next poll.
-      if (!geometry) {
-        let left = 0;
-        let top = 0;
-        for (let node = host; node; node = node.offsetParent) {
-          left += node.offsetLeft || 0;
-          top += node.offsetTop || 0;
-        }
-        const isTabs =
-          selector === 'ytmusic-browse-response ytmusic-tabs' ||
-          selector === ':is(ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs';
-        const measured = isTabs
-          ? host.getBoundingClientRect()
-          : {left, top, width: host.clientWidth, height: host.clientHeight};
-        geometry = {
-          hidden: false,
-          left: isTabs ? measured.left : left,
-          top: isTabs ? measured.top : top,
-          width: measured.width,
-          height: measured.height
-        };
-        surfaceGeometry.set(host, geometry);
-      }
-      const {left, top} = geometry;
-      const bounds = {width: geometry.width, height: geometry.height};
-      if (!bounds.width || !bounds.height) continue;
-      const sx = Math.max(0, Math.min(95, (left / width) * 96));
-      const sy = Math.max(0, Math.min(95, (top / height) * 96));
-      const sw = Math.max(1, Math.min(96 - sx, (bounds.width / width) * 96));
-      const sh = Math.max(1, Math.min(96 - sy, (bounds.height / height) * 96));
-      const signature = [artworkRevision, artworkReady, width, height, sx, sy, sw, sh].join(':');
-      if (canvas.dataset.paint === signature) continue;
-      if (canvas.dataset.artworkRevision && canvas.dataset.artworkRevision !== String(artworkRevision)) {
-        fadeOldCanvas(canvas, host);
-      }
-      canvas.dataset.paint = signature;
-      canvas.dataset.artworkRevision = String(artworkRevision);
-      const context = canvas.getContext('2d');
-      context.clearRect(0, 0, 192, 192);
-      if (artworkReady && backdrop && bounds.width > 0 && bounds.height > 0) {
-        context.drawImage(backdrop, sx, sy, sw, sh, 0, 0, 192, 192);
-      }
+      const canvas = surfaces.get(host) || addSurface(host);
+      const place = kept || measureSurface(host, TAB_SURFACES.includes(selector));
+      if (place.width && place.height) paintSurface(canvas, host, place, screen);
     }
     for (const [host, canvas] of surfaces) {
-      if (!host.isConnected) {
-        surfaceResizeObserver?.unobserve(host);
-        canvas.remove();
-        surfaces.delete(host);
-      }
+      if (host.isConnected) continue;
+      surfaceResizeObserver?.unobserve(host);
+      canvas.remove();
+      surfaces.delete(host);
     }
     if (tabsOnly !== true) ensureAurora();
+  }
+  function addSurface(host) {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'music-glass-surface';
+    canvas.width = SURFACE_PIXELS;
+    canvas.height = SURFACE_PIXELS;
+    canvas.setAttribute('aria-hidden', 'true');
+    host.prepend(canvas);
+    surfaces.set(host, canvas);
+    surfaceResizeObserver?.observe(host);
+    return canvas;
+  }
+  // Layout coordinates do not move with the native opening transform.
+  // Sampling a transitioning rectangle can crop outside the bitmap and cache
+  // transparent/black strips until the next poll.
+  function measureSurface(host, isTabs) {
+    const place = {hidden: false, left: 0, top: 0, width: 0, height: 0};
+    if (isTabs) {
+      const {left, top, width, height} = host.getBoundingClientRect();
+      Object.assign(place, {left, top, width, height});
+    } else {
+      for (let node = host; node; node = node.offsetParent) {
+        place.left += node.offsetLeft || 0;
+        place.top += node.offsetTop || 0;
+      }
+      place.width = host.clientWidth;
+      place.height = host.clientHeight;
+    }
+    surfaceGeometry.set(host, place);
+    return place;
+  }
+  // The part of the backdrop that lies behind the surface, stretched over it.
+  function paintSurface(canvas, host, place, screen) {
+    const last = BACKDROP_PIXELS - 1;
+    const x = between(0, (place.left / screen.width) * BACKDROP_PIXELS, last);
+    const y = between(0, (place.top / screen.height) * BACKDROP_PIXELS, last);
+    const width = Math.max(1, Math.min(BACKDROP_PIXELS - x, (place.width / screen.width) * BACKDROP_PIXELS));
+    const height = Math.max(1, Math.min(BACKDROP_PIXELS - y, (place.height / screen.height) * BACKDROP_PIXELS));
+    const signature = [artworkRevision, artworkReady, screen.width, screen.height, x, y, width, height].join(':');
+    if (canvas.dataset.paint === signature) return;
+    if (canvas.dataset.artworkRevision && canvas.dataset.artworkRevision !== String(artworkRevision)) {
+      fadeOldCanvas(canvas, host);
+    }
+    canvas.dataset.paint = signature;
+    canvas.dataset.artworkRevision = String(artworkRevision);
+    const context = canvas.getContext('2d');
+    context.clearRect(0, 0, SURFACE_PIXELS, SURFACE_PIXELS);
+    if (artworkReady && backdrop && place.width > 0 && place.height > 0) {
+      context.drawImage(backdrop, x, y, width, height, 0, 0, SURFACE_PIXELS, SURFACE_PIXELS);
+    }
   }
   let tabsFrame = false;
   document.addEventListener(
@@ -339,112 +334,110 @@
     if (document.hidden) return;
     watchArtwork();
     paintSurfaces(false, true);
-    if (document.hidden || !themeEnabled() || !settings.musicGlassArtwork) return;
-    const page = document.body;
-    if (!page) return;
-    if (!backdrop || backdrop.parentNode !== page) {
-      backdrop?.remove();
-      backdrop = document.createElement('canvas');
-      backdrop.width = 96;
-      backdrop.height = 96;
-      backdrop.id = 'music-glass-backdrop';
-      backdrop.setAttribute('aria-hidden', 'true');
-      page.prepend(backdrop);
-      lastArt = '';
+    if (!themeEnabled() || !settings.musicGlassArtwork || !document.body) return;
+    ensureBackdrop();
+    const art = currentArtwork();
+    if (art === lastArt) return;
+    lastArt = art;
+    root.style.removeProperty('--ytmls-art-accent');
+    // Keep the previous frame until the replacement image has decoded.
+    const token = ++generation;
+    const canvas = backdrop;
+    // Its pixels are read for the song's colors: said the first time the context is asked for, or it is ignored.
+    const context = canvas.getContext('2d', {willReadFrequently: true});
+    if (art) loadArtwork(art, context, () => token === generation && backdrop === canvas);
+  }
+  function ensureBackdrop() {
+    if (backdrop && backdrop.parentNode === document.body) return;
+    backdrop?.remove();
+    backdrop = document.createElement('canvas');
+    backdrop.width = BACKDROP_PIXELS;
+    backdrop.height = BACKDROP_PIXELS;
+    backdrop.id = 'music-glass-backdrop';
+    backdrop.setAttribute('aria-hidden', 'true');
+    document.body.prepend(backdrop);
+    lastArt = '';
+  }
+  function currentArtwork() {
+    for (const selector of artSelectors) {
+      const img = document.querySelector(selector);
+      const art = safeImage((img?.srcset ? img.currentSrc : img?.src) || img?.currentSrc || '');
+      if (art) return art;
     }
-    let art = '';
-    if (settings.musicGlassArtwork) {
-      for (const selector of artSelectors) {
-        const img = document.querySelector(selector);
-        art = safeImage((img?.srcset ? img.currentSrc : img?.src) || img?.currentSrc || '');
-        if (art) break;
-      }
-    }
-    if (art !== lastArt) {
-      lastArt = art;
+    return '';
+  }
+  // Read with its pixels first (cors); a cover that refuses that is still shown, without its colors.
+  function loadArtwork(art, context, stillWanted, cors = true) {
+    const image = new Image();
+    if (cors) image.crossOrigin = 'anonymous';
+    image.onerror = () => {
+      if (!stillWanted()) return;
       root.style.removeProperty('--ytmls-art-accent');
-      // Keep the previous frame until the replacement image has decoded.
-      const token = ++generation;
-      const canvas = backdrop;
-      const context = canvas.getContext('2d', {willReadFrequently: true});
-      if (art) {
-        function loadArtwork(cors) {
-          const image = new Image();
-          if (cors) image.crossOrigin = 'anonymous';
-          image.onerror = () => {
-            if (token !== generation || backdrop !== canvas) return;
-            root.style.removeProperty('--ytmls-art-accent');
-            if (cors) loadArtwork(false);
-          };
-          image.onload = () => {
-            if (token !== generation || backdrop !== canvas) return;
-            // Bake blur into a tiny bitmap once per cover, not a viewport filter.
-            const side = Math.min(image.naturalWidth, image.naturalHeight);
-            if (!side) return;
-            if (artworkReady) {
-              canvas.dataset.paint = '1';
-              fadeOldCanvas(canvas, page, true);
-            }
-            canvas.width = 96;
-            canvas.height = 96;
-            context.clearRect(0, 0, 96, 96);
-            context.filter = 'blur(5px) saturate(1.55) brightness(.62)';
-            context.drawImage(
-              image,
-              (image.naturalWidth - side) / 2,
-              (image.naturalHeight - side) / 2,
-              side,
-              side,
-              -12,
-              -12,
-              120,
-              120
-            );
-            try {
-              const pixels = context.getImageData(0, 0, 96, 96).data;
-              let best = null;
-              let score = 0;
-              for (let i = 0; i < pixels.length; i += 64) {
-                const r = pixels[i];
-                const g = pixels[i + 1];
-                const b = pixels[i + 2];
-                const hi = Math.max(r, g, b);
-                const lo = Math.min(r, g, b);
-                const weight = (hi - lo) * Math.min(hi, 180);
-                if (weight > score) {
-                  score = weight;
-                  best = [r, g, b];
-                }
-              }
-              if (!best) root.style.removeProperty('--ytmls-art-accent');
-              if (best) {
-                document.documentElement.style.setProperty(
-                  '--ytmls-art-accent',
-                  best.map(n => Math.min(255, Math.round(n * 0.55 + 140))).join(' ')
-                );
-              }
-              setAuroraPalette(pixels);
-              // Bright covers make white lyrics hard to read: darken only those, toward a fixed brightness.
-              const shade = backdropShadeAlpha(pixels);
-              if (shade > 0) {
-                context.filter = 'none';
-                context.fillStyle = `rgba(0,0,0,${shade})`;
-                context.fillRect(0, 0, 96, 96);
-              }
-            } catch (_) {
-              document.documentElement.style.removeProperty('--ytmls-art-accent');
-              clearAuroraPalette();
-            }
-            artworkReady = true;
-            artworkRevision++;
-            paintSurfaces(false, true);
-            document.dispatchEvent?.(new Event('ytmls-glass-artwork-painted'));
-          };
-          image.src = art;
-        }
-        loadArtwork(true);
-      }
+      if (cors) loadArtwork(art, context, stillWanted, false);
+    };
+    image.onload = () => {
+      if (stillWanted() && image.naturalWidth && image.naturalHeight) showArtwork(image, context);
+    };
+    image.src = art;
+  }
+  function showArtwork(image, context) {
+    const canvas = backdrop;
+    if (artworkReady) {
+      canvas.dataset.paint = '1';
+      fadeOldCanvas(canvas, document.body, true);
     }
+    // Bake blur into a tiny bitmap once per cover, not a viewport filter.
+    const size = BACKDROP_PIXELS;
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    const left = (image.naturalWidth - side) / 2;
+    const top = (image.naturalHeight - side) / 2;
+    canvas.width = size;
+    canvas.height = size;
+    context.clearRect(0, 0, size, size);
+    context.filter = 'blur(5px) saturate(1.55) brightness(.62)';
+    context.drawImage(image, left, top, side, side, -12, -12, size + 24, size + 24);
+    try {
+      useArtworkColors(context);
+    } catch (_) {
+      root.style.removeProperty('--ytmls-art-accent');
+      clearAuroraPalette();
+    }
+    artworkReady = true;
+    artworkRevision++;
+    paintSurfaces(false, true);
+    document.dispatchEvent?.(new Event('ytmls-glass-artwork-painted'));
+  }
+  function useArtworkColors(context) {
+    const size = BACKDROP_PIXELS;
+    const pixels = context.getImageData(0, 0, size, size).data;
+    const accent = strongestColor(pixels);
+    if (accent) {
+      const light = accent.map(value => Math.min(255, Math.round(value * 0.55 + 140)));
+      root.style.setProperty('--ytmls-art-accent', light.join(' '));
+    } else {
+      root.style.removeProperty('--ytmls-art-accent');
+    }
+    setAuroraPalette(pixels);
+    // Bright covers make white lyrics hard to read: darken only those, toward a fixed brightness.
+    const shade = backdropShadeAlpha(pixels);
+    if (shade <= 0) return;
+    context.filter = 'none';
+    context.fillStyle = `rgba(0,0,0,${shade})`;
+    context.fillRect(0, 0, size, size);
+  }
+  // The most colorful pixel that is not too dark (every 16th is looked at); null for a gray cover.
+  function strongestColor(pixels) {
+    let best = null;
+    let score = 0;
+    for (let i = 0; i < pixels.length; i += 64) {
+      const color = [pixels[i], pixels[i + 1], pixels[i + 2]];
+      const high = Math.max(...color);
+      const weight = (high - Math.min(...color)) * Math.min(high, 180);
+      if (weight <= score) continue;
+      score = weight;
+      best = color;
+    }
+    return best;
   }
   function schedule() {
     if (!timer && themeEnabled() && settings.musicGlassArtwork) {

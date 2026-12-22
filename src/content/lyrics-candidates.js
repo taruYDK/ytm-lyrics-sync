@@ -108,16 +108,65 @@ function updateLyricsToolsUi() {
   if (typeof updateHelpfulUi === 'function') updateHelpfulUi();
 }
 
+// ---------- 「…」から開く画面の共通部分 ----------
+// Each pane's button shows as pressed while its pane is open.
+function markOpenPane(mode) {
+  const buttons = {
+    candidates: candidateButtonEl,
+    manual: manualSearchButtonEl,
+    edit: editLyricsButtonEl,
+    local: localLyricsButtonEl,
+    find: lyricsFindButtonEl
+  };
+  for (const [name, button] of Object.entries(buttons)) button?.setAttribute('aria-pressed', String(name === mode));
+}
+
 function closeLyricsToolsPane() {
   if (!lyricsToolsPaneEl) return;
   lyricsToolsPaneEl.hidden = true;
   lyricsToolsPaneEl.replaceChildren();
   lyricsToolsPaneMode = '';
-  if (candidateButtonEl) candidateButtonEl.setAttribute('aria-pressed', 'false');
-  if (manualSearchButtonEl) manualSearchButtonEl.setAttribute('aria-pressed', 'false');
-  if (editLyricsButtonEl) editLyricsButtonEl.setAttribute('aria-pressed', 'false');
-  if (localLyricsButtonEl) localLyricsButtonEl.setAttribute('aria-pressed', 'false');
-  if (lyricsFindButtonEl) lyricsFindButtonEl.setAttribute('aria-pressed', 'false');
+  markOpenPane('');
+}
+
+// The button of an open pane closes it. true: closed, so there is nothing to draw.
+function closeIfPaneOpen(mode) {
+  if (lyricsToolsPaneEl.hidden || lyricsToolsPaneMode !== mode) return false;
+  closeLyricsToolsPane();
+  return true;
+}
+
+// Empties the pane and puts its heading in. Each is titled as its item in the "…" menu (without the "…").
+function openToolsPane(mode, title) {
+  lyricsToolsPaneMode = mode;
+  markOpenPane(mode);
+  lyricsToolsPaneEl.replaceChildren(panelPart('div', {className: 'ytmls-tools-heading', textContent: title}));
+  lyricsToolsPaneEl.hidden = false;
+}
+
+function paneButton(textContent, className, onClick) {
+  const button = panelPart('button', {type: 'button', className, textContent});
+  if (onClick) button.addEventListener('click', onClick);
+  return button;
+}
+
+// 閉じる: hidden where the pane has its round × (liquid-glass.css finds it by data-pane-close).
+function paneCloseButton(className = 'ytmls-tools-close') {
+  const button = paneButton('閉じる', className, closeLyricsToolsPane);
+  button.dataset.paneClose = 'true';
+  return button;
+}
+
+// A line under the form that says what happened; error: in the warning color.
+function paneMessage(className) {
+  const element = panelPart('div', {className});
+  element.setAttribute('role', 'status');
+  const say = (text, error = false) => {
+    element.textContent = text;
+    if (error) element.dataset.error = 'true';
+    else delete element.dataset.error;
+  };
+  return {element, say};
 }
 
 // How well a candidate fits (the おすすめ mark goes to the highest).
@@ -147,197 +196,153 @@ function selectLyricsCandidate(candidateId, keepOpen = false) {
   if (!keepOpen) closeLyricsToolsPane();
 }
 
+function bestLyricsCandidate() {
+  return STATE.lyricCandidates.reduce(
+    (best, candidate) => (!best || candidateFitScore(candidate) > candidateFitScore(best) ? candidate : best),
+    null
+  );
+}
+
 function renderCandidatePane() {
-  if (candidateSaveBusy) return;
-  if (!lyricsToolsPaneEl) return;
-  if (!lyricsToolsPaneEl.hidden && lyricsToolsPaneMode === 'candidates') {
-    closeLyricsToolsPane();
-    return;
-  }
-  lyricsToolsPaneMode = 'candidates';
-  if (candidateButtonEl) candidateButtonEl.setAttribute('aria-pressed', 'true');
-  if (manualSearchButtonEl) manualSearchButtonEl.setAttribute('aria-pressed', 'false');
-  if (editLyricsButtonEl) editLyricsButtonEl.setAttribute('aria-pressed', 'false');
-  if (localLyricsButtonEl) localLyricsButtonEl.setAttribute('aria-pressed', 'false');
-  lyricsToolsPaneEl.replaceChildren();
-  lyricsToolsPaneEl.hidden = false;
-
-  const heading = document.createElement('div');
-  heading.className = 'ytmls-tools-heading';
-  // Titled as the button that opens it.
-  heading.textContent = '歌詞候補';
-  lyricsToolsPaneEl.appendChild(heading);
-
-  const recommendationNote = document.createElement('div');
-  recommendationNote.className = 'ytmls-recommendation-note';
-  recommendationNote.textContent =
-    '使う歌詞を選びます。ピンを押すと、この曲ではその歌詞に固定されます（自分で追加した歌詞があっても、あとから固定したほうを使います）。';
-  lyricsToolsPaneEl.appendChild(recommendationNote);
+  if (candidateSaveBusy || !lyricsToolsPaneEl || closeIfPaneOpen('candidates')) return;
+  openToolsPane('candidates', '歌詞候補');
+  lyricsToolsPaneEl.append(
+    panelPart('div', {
+      className: 'ytmls-recommendation-note',
+      textContent:
+        '使う歌詞を選びます。ピンを押すと、この曲ではその歌詞に固定されます（自分で追加した歌詞があっても、あとから固定したほうを使います）。'
+    })
+  );
   if (STATE.isCollectingCandidates) {
-    const collecting = document.createElement('div');
-    collecting.className = 'ytmls-recommendation-note ytmls-candidate-collecting';
-    collecting.setAttribute('role', 'status');
-    collecting.textContent = 'ほかの提供元の候補を探しています…';
-    lyricsToolsPaneEl.appendChild(collecting);
+    const collecting = paneMessage('ytmls-recommendation-note ytmls-candidate-collecting');
+    collecting.say('ほかの提供元の候補を探しています…');
+    lyricsToolsPaneEl.append(collecting.element);
   }
-
-  const pinMessage = document.createElement('div');
-  pinMessage.className = 'ytmls-local-message';
-  pinMessage.setAttribute('role', 'status');
-  lyricsToolsPaneEl.appendChild(pinMessage);
+  const message = paneMessage('ytmls-local-message');
+  lyricsToolsPaneEl.append(message.element);
 
   const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
-  const videoId = String((info && info.videoId) || getAuthoritativeVideoId() || '');
-  const pinned = getPinnedLyricsEntry(videoId);
-
+  const videoId = String(info?.videoId || getAuthoritativeVideoId() || '');
+  const pinnedId = getPinnedLyricsEntry(videoId)?.candidateId;
   // Only the best candidate is marked, with the word おすすめ (no score: Apple's lists do not show an
   // internal number).
-  const scoreOf = candidateFitScore;
-  const bestId = STATE.lyricCandidates.reduce(
-    (best, candidate) => (!best || scoreOf(candidate) > scoreOf(best) ? candidate : best),
-    null
-  )?.id;
-
+  const bestId = bestLyricsCandidate()?.id;
   for (const candidate of STATE.lyricCandidates) {
-    const result = candidate.result;
-    const row = document.createElement('div');
-    row.className = 'ytmls-candidate-row';
-    row.dataset.candidateId = candidate.id;
-    if (pinned && pinned.candidateId === candidate.id) row.dataset.pinned = 'true';
-
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'ytmls-candidate-item ytmls-candidate-select';
-    if (candidate.id === STATE.activeCandidateId) button.dataset.active = 'true';
-    // Just switched to this one by hand: its check springs in once (liquid-glass.css), not on every redraw.
-    if (candidate.id === justChosenCandidateId) {
-      button.classList.add('ytmls-just-chosen');
-      justChosenCandidateId = '';
-    }
-
-    const textWrap = document.createElement('span');
-    textWrap.className = 'ytmls-candidate-text';
-
-    const label = document.createElement('span');
-    label.className = 'ytmls-candidate-label';
-    label.textContent = result._source || '歌詞';
-
-    const meta = document.createElement('span');
-    meta.className = 'ytmls-candidate-meta';
-    const lineCount = Array.isArray(result.lines) ? result.lines.length : 0;
-    meta.textContent = `${syncLevelShortLabel(result.syncLevel)}同期 • ${lineCount}行`;
-
-    const sub = document.createElement('span');
-    sub.className = 'ytmls-candidate-sub';
-    sub.append(meta);
-    if (candidate.id === bestId) {
-      // Small, on the line under the name (not a pill floating in the middle of the row).
-      const badge = document.createElement('span');
-      badge.className = 'ytmls-recommendation-badge';
-      badge.dataset.level = 'best';
-      badge.textContent = 'おすすめ';
-      badge.title = '同期の細かさ・言語・提供元の順番・行数から選んだ、いちばん合いそうな歌詞';
-      sub.append(badge);
-    }
-
-    textWrap.append(label, sub);
-    button.append(textWrap);
-    // The list stays open: the ✓ (in use) moves to the one pressed, and the lyrics change behind it.
-    button.addEventListener('click', () => {
-      if (candidateSaveBusy) return;
-      selectLyricsCandidate(candidate.id, true);
-      refreshCandidatePane();
-    });
-
-    const pinButton = document.createElement('button');
-    pinButton.type = 'button';
-    pinButton.className = 'ytmls-candidate-pin';
-    const isPinned = Boolean(pinned && pinned.candidateId === candidate.id);
-    // A drawn pin (CSS) instead of the emoji; filled while this candidate is pinned.
-    // A round pin button: the words are for the tooltip and screen readers only.
-    pinButton.textContent = '';
-    pinButton.title = isPinned ? '固定を解除' : 'この曲ではこの歌詞を使う（固定）';
-    pinButton.setAttribute('aria-pressed', String(isPinned));
-    pinButton.dataset.pinned = String(isPinned);
-    pinButton.setAttribute(
-      'aria-label',
-      isPinned ? `${result._source || 'この歌詞'}の固定を解除` : `${result._source || 'この歌詞'}をこの曲で固定`
+    const pinned = pinnedId === candidate.id;
+    const row = panelPart(
+      'div',
+      {className: 'ytmls-candidate-row'},
+      candidateButton(candidate, candidate.id === bestId)
     );
-    pinButton.addEventListener('click', async () => {
-      if (!videoId || candidateSaveBusy) return;
-      candidateSaveBusy = true;
-      // Drawn again once done, so the pin, the ✓ (in use) and the lyrics change where they are.
-      let redraw = false;
-      const controls = Array.from(lyricsToolsPaneEl.querySelectorAll('button'));
-      const disabledStates = controls.map(control => control.disabled);
-      controls.forEach(control => {
-        control.disabled = true;
-      });
-      try {
-        if (isPinned) {
-          const removed = await deletePinnedLyricsEntry(videoId);
-          if (!removed.ok) {
-            pinMessage.textContent = removed.message;
-            pinMessage.dataset.error = 'true';
-            pinButton.disabled = false;
-            return;
-          }
-          deleteLyricsCacheForVideoId(videoId);
-          if (String(getAuthoritativeVideoId() || '') !== videoId) return;
-          // Back to the best fitting of the candidates already found, at once: searching again
-          // emptied the lyrics for a moment, and usually brought back the same ones.
-          const best = STATE.lyricCandidates.reduce(
-            (top, item) => (!top || candidateFitScore(item) > candidateFitScore(top) ? item : top),
-            null
-          );
-          if (!best) {
-            closeLyricsToolsPane();
-            restartLyricsSearch('固定を解除し、歌詞候補を検索中…');
-            return;
-          }
-          selectLyricsCandidate(best.id, true);
-          // Chosen for you again (not by hand): a better one found later may still take its place.
-          STATE.manualSelectedCandidateId = '';
-          redraw = true;
-          return;
-        }
-        const saved = await savePinnedLyricsCandidate(videoId, candidate, info);
-        if (!saved.ok) {
-          pinMessage.textContent = saved.message;
-          pinMessage.dataset.error = 'true';
-          pinButton.disabled = false;
-          return;
-        }
-        if (String(getAuthoritativeVideoId() || '') === videoId) {
-          selectLyricsCandidate(candidate.id, true);
-          redraw = true;
-        }
-        if (typeof showSavedPop === 'function') showSavedPop('この歌詞に固定しました');
-      } finally {
-        candidateSaveBusy = false;
-        controls.forEach((control, index) => {
-          control.disabled = disabledStates[index];
-        });
-        // In finally: the unpinning branch returns from inside the try.
-        if (redraw) refreshCandidatePane();
-      }
-    });
-
+    row.dataset.candidateId = candidate.id;
+    if (pinned) row.dataset.pinned = 'true';
     // The song's own lyrics (ローカル歌詞) have no pin: they are used without one, and a pinned copy
     // brought them back after they were deleted.
-    if (result._providerKey === 'local') row.append(button);
-    else row.append(button, pinButton);
-    lyricsToolsPaneEl.appendChild(row);
+    if (candidate.result._providerKey !== 'local') {
+      row.append(candidatePinButton({candidate, info, videoId, pinned, message}));
+    }
+    lyricsToolsPaneEl.append(row);
   }
-
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'ytmls-tools-close';
-  close.dataset.paneClose = 'true';
-  close.textContent = '閉じる';
-  close.addEventListener('click', closeLyricsToolsPane);
-  lyricsToolsPaneEl.appendChild(close);
+  lyricsToolsPaneEl.append(paneCloseButton());
   if (typeof collectMoreCandidates === 'function') void collectMoreCandidates();
+}
+
+function candidateButton(candidate, best) {
+  const {result} = candidate;
+  const lineCount = Array.isArray(result.lines) ? result.lines.length : 0;
+  const sub = panelPart(
+    'span',
+    {className: 'ytmls-candidate-sub'},
+    panelPart('span', {
+      className: 'ytmls-candidate-meta',
+      textContent: `${syncLevelShortLabel(result.syncLevel)}同期 • ${lineCount}行`
+    })
+  );
+  if (best) {
+    // Small, on the line under the name (not a pill floating in the middle of the row).
+    const badge = panelPart('span', {
+      className: 'ytmls-recommendation-badge',
+      textContent: 'おすすめ',
+      title: '同期の細かさ・言語・提供元の順番・行数から選んだ、いちばん合いそうな歌詞'
+    });
+    badge.dataset.level = 'best';
+    sub.append(badge);
+  }
+  const label = panelPart('span', {className: 'ytmls-candidate-label', textContent: result._source || '歌詞'});
+  // The list stays open: the ✓ (in use) moves to the one pressed, and the lyrics change behind it.
+  const button = paneButton('', 'ytmls-candidate-item ytmls-candidate-select', () => {
+    if (candidateSaveBusy) return;
+    selectLyricsCandidate(candidate.id, true);
+    refreshCandidatePane();
+  });
+  button.append(panelPart('span', {className: 'ytmls-candidate-text'}, label, sub));
+  if (candidate.id === STATE.activeCandidateId) button.dataset.active = 'true';
+  // Just switched to this one by hand: its check springs in once (liquid-glass.css), not on every redraw.
+  if (candidate.id === justChosenCandidateId) {
+    button.classList.add('ytmls-just-chosen');
+    justChosenCandidateId = '';
+  }
+  return button;
+}
+
+// A round pin drawn by the CSS, filled while this candidate is pinned: its words are for the tooltip and
+// screen readers only.
+function candidatePinButton({candidate, info, videoId, pinned, message}) {
+  const source = candidate.result._source || 'この歌詞';
+  const button = paneButton('', 'ytmls-candidate-pin', async () => {
+    if (!videoId || candidateSaveBusy) return;
+    candidateSaveBusy = true;
+    const controls = Array.from(lyricsToolsPaneEl.querySelectorAll('button'), control => [control, control.disabled]);
+    for (const [control] of controls) control.disabled = true;
+    let redraw = false;
+    try {
+      redraw = await (pinned ? unpinCandidate(videoId, message) : pinCandidate(candidate, info, videoId, message));
+    } finally {
+      candidateSaveBusy = false;
+      for (const [control, wasDisabled] of controls) control.disabled = wasDisabled;
+    }
+    if (redraw) refreshCandidatePane();
+  });
+  button.title = pinned ? '固定を解除' : 'この曲ではこの歌詞を使う（固定）';
+  button.setAttribute('aria-pressed', String(pinned));
+  button.dataset.pinned = String(pinned);
+  button.setAttribute('aria-label', pinned ? `${source}の固定を解除` : `${source}をこの曲で固定`);
+  return button;
+}
+
+// Both give back whether to draw the list again, so the pin, the ✓ (in use) and the lyrics change where they are.
+async function pinCandidate(candidate, info, videoId, message) {
+  const saved = await savePinnedLyricsCandidate(videoId, candidate, info);
+  if (!saved.ok) {
+    message.say(saved.message, true);
+    return false;
+  }
+  const sameSong = String(getAuthoritativeVideoId() || '') === videoId;
+  if (sameSong) selectLyricsCandidate(candidate.id, true);
+  if (typeof showSavedPop === 'function') showSavedPop('この歌詞に固定しました');
+  return sameSong;
+}
+
+async function unpinCandidate(videoId, message) {
+  const removed = await deletePinnedLyricsEntry(videoId);
+  if (!removed.ok) {
+    message.say(removed.message, true);
+    return false;
+  }
+  deleteLyricsCacheForVideoId(videoId);
+  if (String(getAuthoritativeVideoId() || '') !== videoId) return false;
+  // Back to the best fitting of the candidates already found, at once: searching again
+  // emptied the lyrics for a moment, and usually brought back the same ones.
+  const best = bestLyricsCandidate();
+  if (!best) {
+    closeLyricsToolsPane();
+    restartLyricsSearch('固定を解除し、歌詞候補を検索中…');
+    return false;
+  }
+  selectLyricsCandidate(best.id, true);
+  // Chosen for you again (not by hand): a better one found later may still take its place.
+  STATE.manualSelectedCandidateId = '';
+  return true;
 }
 
 // Re-render the open candidate list in place (renderCandidatePane toggles when called directly).

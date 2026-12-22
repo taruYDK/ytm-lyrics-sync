@@ -1983,6 +1983,46 @@ function openExternalLyrics() {
   return true;
 }
 
+// The button over the tab goes, and the tab's own label (cleared for the button) comes back, or the tab
+// would be blank.
+function putAwayExternalTab(tab) {
+  if (externalLyricsOpen || externalLyricsHost?.hidden === false) closeExternalLyrics();
+  if (externalLyricsButton && !externalLyricsButton.hidden) externalLyricsButton.hidden = true;
+  if (tab?.classList.contains('ytmls-external-native-label')) tab.classList.remove('ytmls-external-native-label');
+}
+
+function createExternalTab() {
+  externalLyricsButton = document.createElement('button');
+  externalLyricsButton.id = 'ytmls-external-tab';
+  externalLyricsButton.textContent = '歌詞';
+  externalLyricsButton.setAttribute('aria-description', '歌詞（外部歌詞を検索）');
+  externalLyricsButton.addEventListener('click', openExternalLyrics);
+  externalLyricsHost = document.createElement('section');
+  externalLyricsHost.id = 'ytmls-external-view';
+  externalLyricsHost.setAttribute('aria-label', '外部歌詞');
+  document.body.append(externalLyricsButton, externalLyricsHost);
+  const backToNative = () => {
+    closeExternalLyrics();
+    ensureLyricsMount();
+  };
+  document.addEventListener(
+    'click',
+    event => {
+      if (closestTabLikeElement(event.target)) backToNative();
+    },
+    true
+  );
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !externalLyricsOpen) return;
+    backToNative();
+    externalLyricsButton.focus();
+  });
+}
+
+function placeOver(el, {left, top, width, height}) {
+  Object.assign(el.style, {left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`});
+}
+
 function maintainExternalLyricsTab() {
   const tab = findLyricsTabButton();
   if (externalLyricsTab && externalLyricsTab !== tab) closeExternalLyrics();
@@ -1990,18 +2030,13 @@ function maintainExternalLyricsTab() {
   // Songs with YouTube Music lyrics (most) stop here, before anything is measured: this runs every
   // 300ms, and measuring made the browser lay the page out each time.
   if (!STATE.enabled || !nativeLyricsDisabled(tab)) {
-    if (externalLyricsOpen || externalLyricsHost?.hidden === false) closeExternalLyrics();
-    if (externalLyricsButton && !externalLyricsButton.hidden) externalLyricsButton.hidden = true;
-    // The tab's own label was cleared for the button: give it back, or the tab would be blank.
-    if (tab?.classList.contains('ytmls-external-native-label')) tab.classList.remove('ytmls-external-native-label');
+    putAwayExternalTab(tab);
     return;
   }
   const side = document.querySelector('ytmusic-player-page #side-panel') || document.querySelector('#side-panel');
   const rect = tab?.getBoundingClientRect();
   const sideRect = side?.getBoundingClientRect();
   const usable =
-    STATE.enabled &&
-    nativeLyricsDisabled(tab) &&
     rect?.width > 0 &&
     rect?.height > 0 &&
     sideRect?.width > 0 &&
@@ -2009,76 +2044,31 @@ function maintainExternalLyricsTab() {
     isVisibleRenderer(tab) &&
     isVisibleRenderer(side);
   if (!usable) {
-    if (externalLyricsOpen || externalLyricsHost?.hidden === false) closeExternalLyrics();
-    if (externalLyricsButton && !externalLyricsButton.hidden) externalLyricsButton.hidden = true;
-    // The tab's own label was cleared for the button: give it back, or the tab would be blank.
-    if (tab?.classList.contains('ytmls-external-native-label')) tab.classList.remove('ytmls-external-native-label');
+    putAwayExternalTab(tab);
     return;
   }
-  if (!externalLyricsButton) {
-    externalLyricsButton = document.createElement('button');
-    externalLyricsButton.id = 'ytmls-external-tab';
-    externalLyricsButton.textContent = '歌詞';
-    externalLyricsButton.setAttribute('aria-description', '歌詞（外部歌詞を検索）');
-    externalLyricsButton.addEventListener('click', openExternalLyrics);
-    document.body.append(externalLyricsButton);
-    externalLyricsHost = document.createElement('section');
-    externalLyricsHost.id = 'ytmls-external-view';
-    externalLyricsHost.setAttribute('aria-label', '外部歌詞');
-    document.body.append(externalLyricsHost);
-    document.addEventListener(
-      'click',
-      event => {
-        if (closestTabLikeElement(event.target)) {
-          closeExternalLyrics();
-          ensureLyricsMount();
-        }
-      },
-      true
-    );
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && externalLyricsOpen) {
-        closeExternalLyrics();
-        ensureLyricsMount();
-        externalLyricsButton.focus();
-      }
-    });
-  }
+  if (!externalLyricsButton) createExternalTab();
   externalLyricsButton.hidden = false;
   if (!tab.classList.contains('ytmls-external-native-label')) tab.classList.add('ytmls-external-native-label');
   const label = tab.querySelector('yt-formatted-string, .tab-content') || tab;
-  const type = getComputedStyle(label);
-  Object.assign(externalLyricsButton.style, {
-    fontFamily: type.fontFamily,
-    fontSize: type.fontSize,
-    fontWeight: type.fontWeight,
-    letterSpacing: type.letterSpacing
-  });
+  const {fontFamily, fontSize, fontWeight, letterSpacing} = getComputedStyle(label);
+  Object.assign(externalLyricsButton.style, {fontFamily, fontSize, fontWeight, letterSpacing});
   if (externalLyricsOpen) hideExternalBackdrop(side, tab);
-  Object.assign(externalLyricsButton.style, {
-    left: rect.left + 'px',
-    top: rect.top + 'px',
-    width: rect.width + 'px',
-    height: rect.height + 'px'
-  });
-  const bottom = Math.min(
-    sideRect.bottom,
-    ytmPart('ytmusic-player-bar')?.getBoundingClientRect().top || innerHeight,
-    innerHeight
-  );
+  placeOver(externalLyricsButton, rect);
   // Align the external lyrics surface with the visible tabs, including the
   // widened left edge on wide screens. Native lyrics keep their own layout.
   const tabs =
     document.querySelector('ytmusic-player-page tp-yt-paper-tabs') ||
     document.querySelector('ytmusic-player-page [role="tablist"]');
   const tabsRect = tabs?.getBoundingClientRect();
-  const left = tabsRect?.width > 0 ? tabsRect.left : sideRect.left;
-  const right = tabsRect?.width > 0 ? tabsRect.right : sideRect.right;
-  Object.assign(externalLyricsHost.style, {
-    left: left + 'px',
-    top: rect.bottom + 'px',
-    width: Math.max(0, right - left) + 'px',
-    height: Math.max(0, bottom - rect.bottom) + 'px'
+  const {left, right} = tabsRect?.width > 0 ? tabsRect : sideRect;
+  const barTop = ytmPart('ytmusic-player-bar')?.getBoundingClientRect().top || innerHeight;
+  const bottom = Math.min(sideRect.bottom, barTop, innerHeight);
+  placeOver(externalLyricsHost, {
+    left,
+    top: rect.bottom,
+    width: Math.max(0, right - left),
+    height: Math.max(0, bottom - rect.bottom)
   });
   externalLyricsHost.hidden = !externalLyricsOpen;
   externalLyricsButton.setAttribute('aria-expanded', String(externalLyricsOpen));
@@ -2275,16 +2265,65 @@ function updateLyricsToolsUi() {
   if (typeof updateHelpfulUi === 'function') updateHelpfulUi();
 }
 
+// ---------- 「…」から開く画面の共通部分 ----------
+// Each pane's button shows as pressed while its pane is open.
+function markOpenPane(mode) {
+  const buttons = {
+    candidates: candidateButtonEl,
+    manual: manualSearchButtonEl,
+    edit: editLyricsButtonEl,
+    local: localLyricsButtonEl,
+    find: lyricsFindButtonEl
+  };
+  for (const [name, button] of Object.entries(buttons)) button?.setAttribute('aria-pressed', String(name === mode));
+}
+
 function closeLyricsToolsPane() {
   if (!lyricsToolsPaneEl) return;
   lyricsToolsPaneEl.hidden = true;
   lyricsToolsPaneEl.replaceChildren();
   lyricsToolsPaneMode = '';
-  if (candidateButtonEl) candidateButtonEl.setAttribute('aria-pressed', 'false');
-  if (manualSearchButtonEl) manualSearchButtonEl.setAttribute('aria-pressed', 'false');
-  if (editLyricsButtonEl) editLyricsButtonEl.setAttribute('aria-pressed', 'false');
-  if (localLyricsButtonEl) localLyricsButtonEl.setAttribute('aria-pressed', 'false');
-  if (lyricsFindButtonEl) lyricsFindButtonEl.setAttribute('aria-pressed', 'false');
+  markOpenPane('');
+}
+
+// The button of an open pane closes it. true: closed, so there is nothing to draw.
+function closeIfPaneOpen(mode) {
+  if (lyricsToolsPaneEl.hidden || lyricsToolsPaneMode !== mode) return false;
+  closeLyricsToolsPane();
+  return true;
+}
+
+// Empties the pane and puts its heading in. Each is titled as its item in the "…" menu (without the "…").
+function openToolsPane(mode, title) {
+  lyricsToolsPaneMode = mode;
+  markOpenPane(mode);
+  lyricsToolsPaneEl.replaceChildren(panelPart('div', {className: 'ytmls-tools-heading', textContent: title}));
+  lyricsToolsPaneEl.hidden = false;
+}
+
+function paneButton(textContent, className, onClick) {
+  const button = panelPart('button', {type: 'button', className, textContent});
+  if (onClick) button.addEventListener('click', onClick);
+  return button;
+}
+
+// 閉じる: hidden where the pane has its round × (liquid-glass.css finds it by data-pane-close).
+function paneCloseButton(className = 'ytmls-tools-close') {
+  const button = paneButton('閉じる', className, closeLyricsToolsPane);
+  button.dataset.paneClose = 'true';
+  return button;
+}
+
+// A line under the form that says what happened; error: in the warning color.
+function paneMessage(className) {
+  const element = panelPart('div', {className});
+  element.setAttribute('role', 'status');
+  const say = (text, error = false) => {
+    element.textContent = text;
+    if (error) element.dataset.error = 'true';
+    else delete element.dataset.error;
+  };
+  return {element, say};
 }
 
 // How well a candidate fits (the おすすめ mark goes to the highest).
@@ -2314,197 +2353,153 @@ function selectLyricsCandidate(candidateId, keepOpen = false) {
   if (!keepOpen) closeLyricsToolsPane();
 }
 
+function bestLyricsCandidate() {
+  return STATE.lyricCandidates.reduce(
+    (best, candidate) => (!best || candidateFitScore(candidate) > candidateFitScore(best) ? candidate : best),
+    null
+  );
+}
+
 function renderCandidatePane() {
-  if (candidateSaveBusy) return;
-  if (!lyricsToolsPaneEl) return;
-  if (!lyricsToolsPaneEl.hidden && lyricsToolsPaneMode === 'candidates') {
-    closeLyricsToolsPane();
-    return;
-  }
-  lyricsToolsPaneMode = 'candidates';
-  if (candidateButtonEl) candidateButtonEl.setAttribute('aria-pressed', 'true');
-  if (manualSearchButtonEl) manualSearchButtonEl.setAttribute('aria-pressed', 'false');
-  if (editLyricsButtonEl) editLyricsButtonEl.setAttribute('aria-pressed', 'false');
-  if (localLyricsButtonEl) localLyricsButtonEl.setAttribute('aria-pressed', 'false');
-  lyricsToolsPaneEl.replaceChildren();
-  lyricsToolsPaneEl.hidden = false;
-
-  const heading = document.createElement('div');
-  heading.className = 'ytmls-tools-heading';
-  // Titled as the button that opens it.
-  heading.textContent = '歌詞候補';
-  lyricsToolsPaneEl.appendChild(heading);
-
-  const recommendationNote = document.createElement('div');
-  recommendationNote.className = 'ytmls-recommendation-note';
-  recommendationNote.textContent =
-    '使う歌詞を選びます。ピンを押すと、この曲ではその歌詞に固定されます（自分で追加した歌詞があっても、あとから固定したほうを使います）。';
-  lyricsToolsPaneEl.appendChild(recommendationNote);
+  if (candidateSaveBusy || !lyricsToolsPaneEl || closeIfPaneOpen('candidates')) return;
+  openToolsPane('candidates', '歌詞候補');
+  lyricsToolsPaneEl.append(
+    panelPart('div', {
+      className: 'ytmls-recommendation-note',
+      textContent:
+        '使う歌詞を選びます。ピンを押すと、この曲ではその歌詞に固定されます（自分で追加した歌詞があっても、あとから固定したほうを使います）。'
+    })
+  );
   if (STATE.isCollectingCandidates) {
-    const collecting = document.createElement('div');
-    collecting.className = 'ytmls-recommendation-note ytmls-candidate-collecting';
-    collecting.setAttribute('role', 'status');
-    collecting.textContent = 'ほかの提供元の候補を探しています…';
-    lyricsToolsPaneEl.appendChild(collecting);
+    const collecting = paneMessage('ytmls-recommendation-note ytmls-candidate-collecting');
+    collecting.say('ほかの提供元の候補を探しています…');
+    lyricsToolsPaneEl.append(collecting.element);
   }
-
-  const pinMessage = document.createElement('div');
-  pinMessage.className = 'ytmls-local-message';
-  pinMessage.setAttribute('role', 'status');
-  lyricsToolsPaneEl.appendChild(pinMessage);
+  const message = paneMessage('ytmls-local-message');
+  lyricsToolsPaneEl.append(message.element);
 
   const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
-  const videoId = String((info && info.videoId) || getAuthoritativeVideoId() || '');
-  const pinned = getPinnedLyricsEntry(videoId);
-
+  const videoId = String(info?.videoId || getAuthoritativeVideoId() || '');
+  const pinnedId = getPinnedLyricsEntry(videoId)?.candidateId;
   // Only the best candidate is marked, with the word おすすめ (no score: Apple's lists do not show an
   // internal number).
-  const scoreOf = candidateFitScore;
-  const bestId = STATE.lyricCandidates.reduce(
-    (best, candidate) => (!best || scoreOf(candidate) > scoreOf(best) ? candidate : best),
-    null
-  )?.id;
-
+  const bestId = bestLyricsCandidate()?.id;
   for (const candidate of STATE.lyricCandidates) {
-    const result = candidate.result;
-    const row = document.createElement('div');
-    row.className = 'ytmls-candidate-row';
-    row.dataset.candidateId = candidate.id;
-    if (pinned && pinned.candidateId === candidate.id) row.dataset.pinned = 'true';
-
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'ytmls-candidate-item ytmls-candidate-select';
-    if (candidate.id === STATE.activeCandidateId) button.dataset.active = 'true';
-    // Just switched to this one by hand: its check springs in once (liquid-glass.css), not on every redraw.
-    if (candidate.id === justChosenCandidateId) {
-      button.classList.add('ytmls-just-chosen');
-      justChosenCandidateId = '';
-    }
-
-    const textWrap = document.createElement('span');
-    textWrap.className = 'ytmls-candidate-text';
-
-    const label = document.createElement('span');
-    label.className = 'ytmls-candidate-label';
-    label.textContent = result._source || '歌詞';
-
-    const meta = document.createElement('span');
-    meta.className = 'ytmls-candidate-meta';
-    const lineCount = Array.isArray(result.lines) ? result.lines.length : 0;
-    meta.textContent = `${syncLevelShortLabel(result.syncLevel)}同期 • ${lineCount}行`;
-
-    const sub = document.createElement('span');
-    sub.className = 'ytmls-candidate-sub';
-    sub.append(meta);
-    if (candidate.id === bestId) {
-      // Small, on the line under the name (not a pill floating in the middle of the row).
-      const badge = document.createElement('span');
-      badge.className = 'ytmls-recommendation-badge';
-      badge.dataset.level = 'best';
-      badge.textContent = 'おすすめ';
-      badge.title = '同期の細かさ・言語・提供元の順番・行数から選んだ、いちばん合いそうな歌詞';
-      sub.append(badge);
-    }
-
-    textWrap.append(label, sub);
-    button.append(textWrap);
-    // The list stays open: the ✓ (in use) moves to the one pressed, and the lyrics change behind it.
-    button.addEventListener('click', () => {
-      if (candidateSaveBusy) return;
-      selectLyricsCandidate(candidate.id, true);
-      refreshCandidatePane();
-    });
-
-    const pinButton = document.createElement('button');
-    pinButton.type = 'button';
-    pinButton.className = 'ytmls-candidate-pin';
-    const isPinned = Boolean(pinned && pinned.candidateId === candidate.id);
-    // A drawn pin (CSS) instead of the emoji; filled while this candidate is pinned.
-    // A round pin button: the words are for the tooltip and screen readers only.
-    pinButton.textContent = '';
-    pinButton.title = isPinned ? '固定を解除' : 'この曲ではこの歌詞を使う（固定）';
-    pinButton.setAttribute('aria-pressed', String(isPinned));
-    pinButton.dataset.pinned = String(isPinned);
-    pinButton.setAttribute(
-      'aria-label',
-      isPinned ? `${result._source || 'この歌詞'}の固定を解除` : `${result._source || 'この歌詞'}をこの曲で固定`
+    const pinned = pinnedId === candidate.id;
+    const row = panelPart(
+      'div',
+      {className: 'ytmls-candidate-row'},
+      candidateButton(candidate, candidate.id === bestId)
     );
-    pinButton.addEventListener('click', async () => {
-      if (!videoId || candidateSaveBusy) return;
-      candidateSaveBusy = true;
-      // Drawn again once done, so the pin, the ✓ (in use) and the lyrics change where they are.
-      let redraw = false;
-      const controls = Array.from(lyricsToolsPaneEl.querySelectorAll('button'));
-      const disabledStates = controls.map(control => control.disabled);
-      controls.forEach(control => {
-        control.disabled = true;
-      });
-      try {
-        if (isPinned) {
-          const removed = await deletePinnedLyricsEntry(videoId);
-          if (!removed.ok) {
-            pinMessage.textContent = removed.message;
-            pinMessage.dataset.error = 'true';
-            pinButton.disabled = false;
-            return;
-          }
-          deleteLyricsCacheForVideoId(videoId);
-          if (String(getAuthoritativeVideoId() || '') !== videoId) return;
-          // Back to the best fitting of the candidates already found, at once: searching again
-          // emptied the lyrics for a moment, and usually brought back the same ones.
-          const best = STATE.lyricCandidates.reduce(
-            (top, item) => (!top || candidateFitScore(item) > candidateFitScore(top) ? item : top),
-            null
-          );
-          if (!best) {
-            closeLyricsToolsPane();
-            restartLyricsSearch('固定を解除し、歌詞候補を検索中…');
-            return;
-          }
-          selectLyricsCandidate(best.id, true);
-          // Chosen for you again (not by hand): a better one found later may still take its place.
-          STATE.manualSelectedCandidateId = '';
-          redraw = true;
-          return;
-        }
-        const saved = await savePinnedLyricsCandidate(videoId, candidate, info);
-        if (!saved.ok) {
-          pinMessage.textContent = saved.message;
-          pinMessage.dataset.error = 'true';
-          pinButton.disabled = false;
-          return;
-        }
-        if (String(getAuthoritativeVideoId() || '') === videoId) {
-          selectLyricsCandidate(candidate.id, true);
-          redraw = true;
-        }
-        if (typeof showSavedPop === 'function') showSavedPop('この歌詞に固定しました');
-      } finally {
-        candidateSaveBusy = false;
-        controls.forEach((control, index) => {
-          control.disabled = disabledStates[index];
-        });
-        // In finally: the unpinning branch returns from inside the try.
-        if (redraw) refreshCandidatePane();
-      }
-    });
-
+    row.dataset.candidateId = candidate.id;
+    if (pinned) row.dataset.pinned = 'true';
     // The song's own lyrics (ローカル歌詞) have no pin: they are used without one, and a pinned copy
     // brought them back after they were deleted.
-    if (result._providerKey === 'local') row.append(button);
-    else row.append(button, pinButton);
-    lyricsToolsPaneEl.appendChild(row);
+    if (candidate.result._providerKey !== 'local') {
+      row.append(candidatePinButton({candidate, info, videoId, pinned, message}));
+    }
+    lyricsToolsPaneEl.append(row);
   }
-
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'ytmls-tools-close';
-  close.dataset.paneClose = 'true';
-  close.textContent = '閉じる';
-  close.addEventListener('click', closeLyricsToolsPane);
-  lyricsToolsPaneEl.appendChild(close);
+  lyricsToolsPaneEl.append(paneCloseButton());
   if (typeof collectMoreCandidates === 'function') void collectMoreCandidates();
+}
+
+function candidateButton(candidate, best) {
+  const {result} = candidate;
+  const lineCount = Array.isArray(result.lines) ? result.lines.length : 0;
+  const sub = panelPart(
+    'span',
+    {className: 'ytmls-candidate-sub'},
+    panelPart('span', {
+      className: 'ytmls-candidate-meta',
+      textContent: `${syncLevelShortLabel(result.syncLevel)}同期 • ${lineCount}行`
+    })
+  );
+  if (best) {
+    // Small, on the line under the name (not a pill floating in the middle of the row).
+    const badge = panelPart('span', {
+      className: 'ytmls-recommendation-badge',
+      textContent: 'おすすめ',
+      title: '同期の細かさ・言語・提供元の順番・行数から選んだ、いちばん合いそうな歌詞'
+    });
+    badge.dataset.level = 'best';
+    sub.append(badge);
+  }
+  const label = panelPart('span', {className: 'ytmls-candidate-label', textContent: result._source || '歌詞'});
+  // The list stays open: the ✓ (in use) moves to the one pressed, and the lyrics change behind it.
+  const button = paneButton('', 'ytmls-candidate-item ytmls-candidate-select', () => {
+    if (candidateSaveBusy) return;
+    selectLyricsCandidate(candidate.id, true);
+    refreshCandidatePane();
+  });
+  button.append(panelPart('span', {className: 'ytmls-candidate-text'}, label, sub));
+  if (candidate.id === STATE.activeCandidateId) button.dataset.active = 'true';
+  // Just switched to this one by hand: its check springs in once (liquid-glass.css), not on every redraw.
+  if (candidate.id === justChosenCandidateId) {
+    button.classList.add('ytmls-just-chosen');
+    justChosenCandidateId = '';
+  }
+  return button;
+}
+
+// A round pin drawn by the CSS, filled while this candidate is pinned: its words are for the tooltip and
+// screen readers only.
+function candidatePinButton({candidate, info, videoId, pinned, message}) {
+  const source = candidate.result._source || 'この歌詞';
+  const button = paneButton('', 'ytmls-candidate-pin', async () => {
+    if (!videoId || candidateSaveBusy) return;
+    candidateSaveBusy = true;
+    const controls = Array.from(lyricsToolsPaneEl.querySelectorAll('button'), control => [control, control.disabled]);
+    for (const [control] of controls) control.disabled = true;
+    let redraw = false;
+    try {
+      redraw = await (pinned ? unpinCandidate(videoId, message) : pinCandidate(candidate, info, videoId, message));
+    } finally {
+      candidateSaveBusy = false;
+      for (const [control, wasDisabled] of controls) control.disabled = wasDisabled;
+    }
+    if (redraw) refreshCandidatePane();
+  });
+  button.title = pinned ? '固定を解除' : 'この曲ではこの歌詞を使う（固定）';
+  button.setAttribute('aria-pressed', String(pinned));
+  button.dataset.pinned = String(pinned);
+  button.setAttribute('aria-label', pinned ? `${source}の固定を解除` : `${source}をこの曲で固定`);
+  return button;
+}
+
+// Both give back whether to draw the list again, so the pin, the ✓ (in use) and the lyrics change where they are.
+async function pinCandidate(candidate, info, videoId, message) {
+  const saved = await savePinnedLyricsCandidate(videoId, candidate, info);
+  if (!saved.ok) {
+    message.say(saved.message, true);
+    return false;
+  }
+  const sameSong = String(getAuthoritativeVideoId() || '') === videoId;
+  if (sameSong) selectLyricsCandidate(candidate.id, true);
+  if (typeof showSavedPop === 'function') showSavedPop('この歌詞に固定しました');
+  return sameSong;
+}
+
+async function unpinCandidate(videoId, message) {
+  const removed = await deletePinnedLyricsEntry(videoId);
+  if (!removed.ok) {
+    message.say(removed.message, true);
+    return false;
+  }
+  deleteLyricsCacheForVideoId(videoId);
+  if (String(getAuthoritativeVideoId() || '') !== videoId) return false;
+  // Back to the best fitting of the candidates already found, at once: searching again
+  // emptied the lyrics for a moment, and usually brought back the same ones.
+  const best = bestLyricsCandidate();
+  if (!best) {
+    closeLyricsToolsPane();
+    restartLyricsSearch('固定を解除し、歌詞候補を検索中…');
+    return false;
+  }
+  selectLyricsCandidate(best.id, true);
+  // Chosen for you again (not by hand): a better one found later may still take its place.
+  STATE.manualSelectedCandidateId = '';
+  return true;
 }
 
 // Re-render the open candidate list in place (renderCandidatePane toggles when called directly).
@@ -2611,151 +2606,80 @@ function renderLyricsFindResults(list, query) {
   else if (found >= LYRICS_FIND_MAX) note(`最初の ${LYRICS_FIND_MAX} 行だけを出しています。`);
 }
 function renderLyricsFindPane() {
-  if (!lyricsToolsPaneEl) return;
-  if (!lyricsToolsPaneEl.hidden && lyricsToolsPaneMode === 'find') {
-    closeLyricsToolsPane();
-    return;
-  }
-  lyricsToolsPaneMode = 'find';
-  for (const button of [candidateButtonEl, manualSearchButtonEl, editLyricsButtonEl, localLyricsButtonEl]) {
-    button?.setAttribute('aria-pressed', 'false');
-  }
-  lyricsFindButtonEl?.setAttribute('aria-pressed', 'true');
-  lyricsToolsPaneEl.replaceChildren();
-  lyricsToolsPaneEl.hidden = false;
-  const heading = document.createElement('div');
-  heading.className = 'ytmls-tools-heading';
-  heading.textContent = '歌詞から言葉を探す';
-  const input = document.createElement('input');
-  input.type = 'search';
-  input.className = 'ytmls-find-input';
-  input.placeholder = '探したい言葉';
+  if (!lyricsToolsPaneEl || closeIfPaneOpen('find')) return;
+  openToolsPane('find', '歌詞から言葉を探す');
+  const input = panelPart('input', {
+    type: 'search',
+    className: 'ytmls-find-input',
+    placeholder: '探したい言葉',
+    autocomplete: 'off'
+  });
   input.setAttribute('aria-label', '歌詞から探す言葉');
-  input.autocomplete = 'off';
-  const list = document.createElement('div');
-  list.className = 'ytmls-find-results';
+  const list = panelPart('div', {className: 'ytmls-find-results'});
   list.setAttribute('role', 'list');
   input.addEventListener('input', () => renderLyricsFindResults(list, input.value));
   input.addEventListener('keydown', event => {
     // Enter plays from the first line found.
-    if (event.key === 'Enter' && !event.isComposing) {
-      event.preventDefault();
-      list.querySelector('.ytmls-find-result:not(:disabled)')?.click();
-    }
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    list.querySelector('.ytmls-find-result:not(:disabled)')?.click();
   });
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'ytmls-tools-close';
-  close.dataset.paneClose = 'true';
-  close.textContent = '閉じる';
-  close.addEventListener('click', closeLyricsToolsPane);
   renderLyricsFindResults(list, '');
-  lyricsToolsPaneEl.append(heading, input, list, close);
+  lyricsToolsPaneEl.append(input, list, paneCloseButton());
   requestAnimationFrame(() => input.focus());
 }
 
 function renderManualSearchPane() {
-  if (!lyricsToolsPaneEl) return;
-  if (!lyricsToolsPaneEl.hidden && lyricsToolsPaneMode === 'manual') {
-    closeLyricsToolsPane();
-    return;
-  }
-  lyricsToolsPaneMode = 'manual';
-  if (candidateButtonEl) candidateButtonEl.setAttribute('aria-pressed', 'false');
-  if (manualSearchButtonEl) manualSearchButtonEl.setAttribute('aria-pressed', 'true');
-  if (editLyricsButtonEl) editLyricsButtonEl.setAttribute('aria-pressed', 'false');
-  if (localLyricsButtonEl) localLyricsButtonEl.setAttribute('aria-pressed', 'false');
-  lyricsToolsPaneEl.replaceChildren();
-  lyricsToolsPaneEl.hidden = false;
-
+  if (!lyricsToolsPaneEl || closeIfPaneOpen('manual')) return;
+  openToolsPane('manual', '歌詞を検索');
   const baseInfo = STATE.activeBaseInfo || getTrackInfo();
-  const effectiveInfo = effectiveSearchInfo(baseInfo) || baseInfo || {title: '', artist: '', videoId: ''};
-
-  const heading = document.createElement('div');
-  heading.className = 'ytmls-tools-heading';
-  // Each pane is titled as its item in the "…" menu (without the "…").
-  heading.textContent = '歌詞を検索';
-
-  const form = document.createElement('form');
-  form.className = 'ytmls-manual-form';
-
-  const titleInput = document.createElement('input');
-  titleInput.type = 'text';
-  titleInput.required = true;
-  titleInput.placeholder = '曲名を入力';
-  titleInput.value = effectiveInfo.title || '';
-  titleInput.setAttribute('aria-label', '曲名');
-
-  const artistInput = document.createElement('input');
-  artistInput.type = 'text';
-  artistInput.required = true;
-  artistInput.placeholder = 'アーティスト名を入力';
-  artistInput.value = effectiveInfo.artist || '';
-  artistInput.setAttribute('aria-label', 'アーティスト');
-
-  const actions = document.createElement('div');
-  actions.className = 'ytmls-manual-actions';
-
-  const submit = document.createElement('button');
-  submit.type = 'submit';
-  submit.className = 'ytmls-tools-primary';
-  submit.textContent = '検索';
-
-  const auto = document.createElement('button');
-  auto.type = 'button';
-  auto.className = 'ytmls-tools-secondary';
-  auto.textContent = '自動検出に戻す';
-  auto.disabled = !effectiveInfo._manualSearch;
-  auto.addEventListener('click', () => {
-    const videoId = String((baseInfo && baseInfo.videoId) || getAuthoritativeVideoId() || '');
-    if (!videoId) return;
-    delete STATE.manualSearchOverrides[videoId];
+  const searchedInfo = effectiveSearchInfo(baseInfo) || baseInfo || {title: '', artist: '', videoId: ''};
+  const songId = () => String(baseInfo?.videoId || getAuthoritativeVideoId() || '');
+  const searchAgain = (videoId, status) => {
     saveManualSearchOverrides(videoId);
     deleteLyricsCacheForVideoId(videoId);
     closeLyricsToolsPane();
-    restartLyricsSearch('自動検出の曲情報で再検索中…');
-  });
+    restartLyricsSearch(status);
+  };
 
-  // Like a Mac dialog: the main action at the right end, the others on the left.
-  submit.classList.add('ytmls-actions-end');
-  actions.append(auto, submit);
   // Like a form in Apple's settings: one rounded group, a label on the left of each row.
-  const fields = document.createElement('div');
-  fields.className = 'ytmls-form-group';
-  for (const [text, input] of [
-    ['曲名', titleInput],
-    ['アーティスト', artistInput]
-  ]) {
-    const row = document.createElement('label');
-    row.className = 'ytmls-form-row';
-    const name = document.createElement('span');
-    name.className = 'ytmls-form-label';
-    name.textContent = text;
-    row.append(name, input);
-    fields.append(row);
-  }
-  form.append(fields, actions);
+  const fields = panelPart('div', {className: 'ytmls-form-group'});
+  const addField = (name, placeholder, value) => {
+    const input = panelPart('input', {type: 'text', required: true, placeholder, value: value || ''});
+    input.setAttribute('aria-label', name);
+    const label = panelPart('span', {className: 'ytmls-form-label', textContent: name});
+    fields.append(panelPart('label', {className: 'ytmls-form-row'}, label, input));
+    return input;
+  };
+  const titleInput = addField('曲名', '曲名を入力', searchedInfo.title);
+  const artistInput = addField('アーティスト', 'アーティスト名を入力', searchedInfo.artist);
+
+  const auto = paneButton('自動検出に戻す', 'ytmls-tools-secondary', () => {
+    const videoId = songId();
+    if (!videoId) return;
+    delete STATE.manualSearchOverrides[videoId];
+    searchAgain(videoId, '自動検出の曲情報で再検索中…');
+  });
+  auto.disabled = !searchedInfo._manualSearch;
+  // Like a Mac dialog: the main action at the right end, the others on the left.
+  const submit = panelPart('button', {
+    type: 'submit',
+    className: 'ytmls-tools-primary ytmls-actions-end',
+    textContent: '検索'
+  });
+  const actions = panelPart('div', {className: 'ytmls-manual-actions'}, auto, submit);
+  const form = panelPart('form', {className: 'ytmls-manual-form'}, fields, actions);
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const videoId = String((baseInfo && baseInfo.videoId) || getAuthoritativeVideoId() || '');
+    const videoId = songId();
     const title = titleInput.value.trim();
     const artist = artistInput.value.trim();
     if (!videoId || !title || !artist) return;
     STATE.manualSearchOverrides[videoId] = {title, artist, ts: Date.now()};
-    saveManualSearchOverrides(videoId);
-    deleteLyricsCacheForVideoId(videoId);
-    closeLyricsToolsPane();
-    restartLyricsSearch(`手動条件で再検索中… ${title} - ${artist}`);
+    searchAgain(videoId, `手動条件で再検索中… ${title} - ${artist}`);
   });
 
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'ytmls-tools-close';
-  close.dataset.paneClose = 'true';
-  close.textContent = '閉じる';
-  close.addEventListener('click', closeLyricsToolsPane);
-
-  lyricsToolsPaneEl.append(heading, form, close);
+  lyricsToolsPaneEl.append(form, paneCloseButton());
   requestAnimationFrame(() => titleInput.focus());
 }
 
@@ -2764,172 +2688,121 @@ function activeOriginalLyricsCandidate() {
 }
 
 function renderLyricsEditPane() {
-  if (!lyricsToolsPaneEl || !STATE.hasLyricsResult || !STATE.lines.length) return;
-  if (!lyricsToolsPaneEl.hidden && lyricsToolsPaneMode === 'edit') {
-    closeLyricsToolsPane();
-    return;
-  }
-
+  if (!lyricsToolsPaneEl || !STATE.hasLyricsResult || !STATE.lines.length || closeIfPaneOpen('edit')) return;
   const candidate = activeOriginalLyricsCandidate();
   const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
-  const videoId = String((info && info.videoId) || getAuthoritativeVideoId() || '');
+  const videoId = String(info?.videoId || getAuthoritativeVideoId() || '');
   if (!candidate || !info || !videoId || !STATE.lastTrackKey) return;
-
-  lyricsToolsPaneMode = 'edit';
-  if (candidateButtonEl) candidateButtonEl.setAttribute('aria-pressed', 'false');
-  if (manualSearchButtonEl) manualSearchButtonEl.setAttribute('aria-pressed', 'false');
-  if (editLyricsButtonEl) editLyricsButtonEl.setAttribute('aria-pressed', 'true');
-  if (localLyricsButtonEl) localLyricsButtonEl.setAttribute('aria-pressed', 'false');
-  lyricsToolsPaneEl.replaceChildren();
-  lyricsToolsPaneEl.hidden = false;
-
   const originalLines = candidate.result.lines || [];
   if (!originalLines.length) {
     closeLyricsToolsPane();
     return;
   }
+
+  openToolsPane('edit', '歌詞を編集');
+  const originalTexts = originalLines.map(line => editableLineText(line).trim());
   const savedEdit = getLyricsEditEntry(videoId, candidate.id);
-
-  const heading = document.createElement('div');
-  heading.className = 'ytmls-tools-heading';
-  heading.textContent = '歌詞を編集';
-
-  const note = document.createElement('div');
-  note.className = 'ytmls-edit-note';
-  note.textContent = '1行が1つのタイミングです。行を消すときは、文字だけを消して改行は残してください。';
-
-  const form = document.createElement('form');
-  form.className = 'ytmls-edit-form';
-
-  const textarea = document.createElement('textarea');
-  textarea.className = 'ytmls-edit-textarea';
-  textarea.value = originalLines
-    .map((line, index) => {
-      if (savedEdit && Object.prototype.hasOwnProperty.call(savedEdit.replacements, index)) {
-        return String(savedEdit.replacements[index] ?? '');
-      }
-      return editableLineText(line).trim();
-    })
-    .join('\n');
-  textarea.setAttribute('aria-label', '歌詞の文章');
-  textarea.spellcheck = false;
-
-  const message = document.createElement('div');
-  message.className = 'ytmls-edit-message';
-  message.setAttribute('role', 'status');
-
-  const actions = document.createElement('div');
-  actions.className = 'ytmls-edit-actions';
-
-  const save = document.createElement('button');
-  save.type = 'submit';
-  save.className = 'ytmls-tools-primary';
-  save.textContent = '保存';
-
-  const deleteSelectedLines = document.createElement('button');
-  deleteSelectedLines.type = 'button';
-  deleteSelectedLines.className = 'ytmls-tools-secondary ytmls-tools-destructive';
-  deleteSelectedLines.textContent = '選択行を削除';
-  deleteSelectedLines.setAttribute('aria-description', 'カーソルがある行、または選択範囲の行を空欄にします');
-  deleteSelectedLines.addEventListener('click', () => {
-    const value = textarea.value.replace(/\r/g, '');
-    const lines = value.split('\n');
-    const selectionStart = Math.max(0, Number(textarea.selectionStart) || 0);
-    const selectionEnd = Math.max(selectionStart, Number(textarea.selectionEnd) || selectionStart);
-    const startLine = value.slice(0, selectionStart).split('\n').length - 1;
-    const adjustedEnd =
-      selectionEnd > selectionStart && value[selectionEnd - 1] === '\n' ? selectionEnd - 1 : selectionEnd;
-    const endLine = value.slice(0, adjustedEnd).split('\n').length - 1;
-    for (let index = startLine; index <= endLine && index < lines.length; index++) lines[index] = '';
-    textarea.value = lines.join('\n');
-    const caret = lines.slice(0, startLine).reduce((length, line) => length + line.length + 1, 0);
-    textarea.focus();
-    textarea.setSelectionRange(caret, caret);
-    message.textContent =
-      startLine === endLine
-        ? `${startLine + 1}行目を削除対象にしました。「保存」で確定します。`
-        : `${startLine + 1}〜${endLine + 1}行目を削除対象にしました。「保存」で確定します。`;
-    delete message.dataset.error;
+  const textarea = panelPart('textarea', {
+    className: 'ytmls-edit-textarea',
+    spellcheck: false,
+    value: originalTexts
+      .map((text, index) => {
+        const edited = savedEdit && Object.prototype.hasOwnProperty.call(savedEdit.replacements, index);
+        return edited ? String(savedEdit.replacements[index] ?? '') : text;
+      })
+      .join('\n')
   });
+  textarea.setAttribute('aria-label', '歌詞の文章');
+  const message = paneMessage('ytmls-edit-message');
 
-  const reset = document.createElement('button');
-  reset.type = 'button';
-  reset.className = 'ytmls-tools-secondary';
-  reset.textContent = '元の歌詞に戻す';
-  reset.disabled = !getLyricsEditEntry(videoId, candidate.id);
-  reset.addEventListener('click', async () => {
-    if (!window.confirm('この歌詞候補に保存した書き換えを削除し、元の歌詞に戻しますか？')) return;
+  // What both 保存 and 元の歌詞に戻す do: store it, then show the lyrics as they are now.
+  const store = async (change, done) => {
     reset.disabled = save.disabled = true;
     try {
-      await deleteLyricsEditEntry(videoId, candidate.id);
+      await change();
       if (videoId !== getAuthoritativeVideoId()) return;
       applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
       closeLyricsToolsPane();
-      if (typeof showSavedPop === 'function') showSavedPop();
+      done?.();
     } catch (error) {
-      message.textContent = `保存できませんでした: ${error.message}`;
-      message.dataset.error = 'true';
+      message.say(`保存できませんでした: ${error.message}`, true);
     } finally {
       reset.disabled = save.disabled = false;
     }
+  };
+
+  const deleteSelectedLines = paneButton('選択行を削除', 'ytmls-tools-secondary ytmls-tools-destructive', () => {
+    const {first, last} = blankSelectedLines(textarea);
+    const range = first === last ? `${first}行目` : `${first}〜${last}行目`;
+    message.say(`${range}を削除対象にしました。「保存」で確定します。`);
   });
-
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'ytmls-tools-secondary';
-  close.textContent = 'キャンセル';
-  close.addEventListener('click', closeLyricsToolsPane);
-
+  deleteSelectedLines.setAttribute('aria-description', 'カーソルがある行、または選択範囲の行を空欄にします');
+  const reset = paneButton('元の歌詞に戻す', 'ytmls-tools-secondary', () => {
+    if (!window.confirm('この歌詞候補に保存した書き換えを削除し、元の歌詞に戻しますか？')) return;
+    store(
+      () => deleteLyricsEditEntry(videoId, candidate.id),
+      () => {
+        if (typeof showSavedPop === 'function') showSavedPop();
+      }
+    );
+  });
+  reset.disabled = !savedEdit;
   // Like a Mac dialog: キャンセル and 保存 at the right end (the main action last), the line and
   // undo actions on the left.
-  close.classList.add('ytmls-actions-end');
-  actions.append(deleteSelectedLines, reset, close, save);
-  form.append(textarea, message, actions);
-  form.addEventListener('submit', async event => {
+  const close = paneButton('キャンセル', 'ytmls-tools-secondary ytmls-actions-end', closeLyricsToolsPane);
+  const save = panelPart('button', {type: 'submit', className: 'ytmls-tools-primary', textContent: '保存'});
+  const actions = panelPart('div', {className: 'ytmls-edit-actions'}, deleteSelectedLines, reset, close, save);
+
+  const form = panelPart('form', {className: 'ytmls-edit-form'}, textarea, message.element, actions);
+  form.addEventListener('submit', event => {
     event.preventDefault();
-    const editedTexts = textarea.value
+    const texts = textarea.value
       .replace(/\r/g, '')
       .split('\n')
       .map(line => line.trim());
-    if (editedTexts.length !== originalLines.length) {
-      message.textContent = `行数が変わっています（元 ${originalLines.length}行 / 編集後 ${editedTexts.length}行）。不要な行の文字だけを空にし、改行は残してください。`;
-      message.dataset.error = 'true';
-      return;
-    }
-    if (!editedTexts.some(Boolean)) {
-      message.textContent = '歌詞をすべて空にはできません。';
-      message.dataset.error = 'true';
-      return;
-    }
-
-    const replacements = {};
-    originalLines.forEach((line, index) => {
-      if (editedTexts[index] !== editableLineText(line).trim()) replacements[index] = editedTexts[index];
-    });
-    if (save.disabled) return;
-    reset.disabled = save.disabled = true;
-    try {
-      await saveLyricsEditEntry(
-        videoId,
-        candidate.id,
-        replacements,
-        info,
-        candidate.result._source || '',
-        originalLines.length
+    if (texts.length !== originalTexts.length) {
+      message.say(
+        `行数が変わっています（元 ${originalTexts.length}行 / 編集後 ${texts.length}行）。不要な行の文字だけを空にし、改行は残してください。`,
+        true
       );
-      if (videoId !== getAuthoritativeVideoId()) return;
-      applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
-      closeLyricsToolsPane();
-    } catch (error) {
-      message.textContent = `保存できませんでした: ${error.message}`;
-      message.dataset.error = 'true';
-    } finally {
-      reset.disabled = save.disabled = false;
+      return;
     }
+    if (!texts.some(Boolean)) {
+      message.say('歌詞をすべて空にはできません。', true);
+      return;
+    }
+    if (save.disabled) return;
+    const replacements = {};
+    texts.forEach((text, index) => {
+      if (text !== originalTexts[index]) replacements[index] = text;
+    });
+    const source = candidate.result._source || '';
+    store(() => saveLyricsEditEntry(videoId, candidate.id, replacements, info, source, originalTexts.length));
   });
 
-  lyricsToolsPaneEl.append(heading, note, form);
+  const note = '1行が1つのタイミングです。行を消すときは、文字だけを消して改行は残してください。';
+  lyricsToolsPaneEl.append(panelPart('div', {className: 'ytmls-edit-note', textContent: note}), form);
   requestAnimationFrame(() => textarea.focus());
+}
+
+// Empties the lines the selection touches (or the caret's line), keeping their line breaks: a line is one
+// timing. Gives back the first and last line, counted from 1.
+function blankSelectedLines(textarea) {
+  const value = textarea.value.replace(/\r/g, '');
+  const lines = value.split('\n');
+  const lineAt = position => value.slice(0, position).split('\n').length - 1;
+  const start = Math.max(0, Number(textarea.selectionStart) || 0);
+  const end = Math.max(start, Number(textarea.selectionEnd) || start);
+  // A selection that ends right after a line break does not touch the next line.
+  const endsAtBreak = end > start && value[end - 1] === '\n';
+  const first = lineAt(start);
+  const last = lineAt(endsAtBreak ? end - 1 : end);
+  for (let index = first; index <= last && index < lines.length; index++) lines[index] = '';
+  textarea.value = lines.join('\n');
+  const caret = lines.slice(0, first).reduce((length, line) => length + line.length + 1, 0);
+  textarea.focus();
+  textarea.setSelectionRange(caret, caret);
+  return {first: first + 1, last: last + 1};
 }
 
 function applyLocalLyricsNow(info, result) {
@@ -2947,107 +2820,30 @@ function applyLocalLyricsNow(info, result) {
 }
 
 function renderLocalLyricsPane(options = {}) {
-  if (!lyricsToolsPaneEl) return;
-  if (!lyricsToolsPaneEl.hidden && lyricsToolsPaneMode === 'local') {
-    closeLyricsToolsPane();
-    return;
-  }
-
+  if (!lyricsToolsPaneEl || closeIfPaneOpen('local')) return;
   const info = STATE.activeBaseInfo || STATE.activeSearchInfo || getTrackInfo();
-  const videoId = String((info && info.videoId) || getAuthoritativeVideoId() || '');
+  const videoId = String(info?.videoId || getAuthoritativeVideoId() || '');
   if (!info || !videoId || !STATE.lastTrackKey) return;
 
-  lyricsToolsPaneMode = 'local';
-  if (candidateButtonEl) candidateButtonEl.setAttribute('aria-pressed', 'false');
-  if (manualSearchButtonEl) manualSearchButtonEl.setAttribute('aria-pressed', 'false');
-  if (editLyricsButtonEl) editLyricsButtonEl.setAttribute('aria-pressed', 'false');
-  if (localLyricsButtonEl) localLyricsButtonEl.setAttribute('aria-pressed', 'true');
-  lyricsToolsPaneEl.replaceChildren();
-  lyricsToolsPaneEl.hidden = false;
-
-  const heading = document.createElement('div');
-  heading.className = 'ytmls-tools-heading';
-  heading.textContent = '歌詞を追加';
-
-  const note = document.createElement('div');
-  note.className = 'ytmls-edit-note';
-  note.textContent =
-    'LRC形式（[00:14.32]歌詞）で貼り付けるか、ファイルから読み込みます。保存した歌詞は、この曲でいちばん優先して表示されます。';
-
-  const textarea = document.createElement('textarea');
-  textarea.className = 'ytmls-local-lrc-textarea';
+  openToolsPane('local', '歌詞を追加');
+  const textarea = panelPart('textarea', {
+    className: 'ytmls-local-lrc-textarea',
+    placeholder: '[00:14.32]最初の歌詞\n[00:18.75]次の歌詞',
+    spellcheck: false,
+    value: localLyricsDraft(videoId, options?.draftText)
+  });
   textarea.setAttribute('aria-label', 'ローカルLRC歌詞');
-  textarea.placeholder = '[00:14.32]最初の歌詞\n[00:18.75]次の歌詞';
-  textarea.spellcheck = false;
-  const suppliedDraft = options && typeof options.draftText === 'string' ? options.draftText : null;
-  const hasRememberedDraft = Object.prototype.hasOwnProperty.call(STATE.localLyricsDrafts, videoId);
-  textarea.value =
-    suppliedDraft != null
-      ? suppliedDraft
-      : hasRememberedDraft
-        ? STATE.localLyricsDrafts[videoId]
-        : (getLocalLyricsEntry(videoId) || {}).rawLrc || '';
-  textarea.addEventListener('input', () => {
+  const rememberDraft = () => {
     STATE.localLyricsDrafts[videoId] = textarea.value;
-  });
+  };
+  textarea.addEventListener('input', rememberDraft);
+  const message = paneMessage('ytmls-local-message');
 
-  // An ordinary button (ファイルを選択…) opens the file picker; the browser's own file control
-  // (Choose File / No file chosen, in English) stays hidden. The chosen file's name shows in grey.
-  const fileRow = document.createElement('div');
-  fileRow.className = 'ytmls-local-file-row';
-  const fileLabel = document.createElement('span');
-  fileLabel.className = 'ytmls-local-file-name';
-  fileLabel.textContent = '.lrcファイルからも読み込めます';
-  const fileInput = document.createElement('input');
-  fileInput.type = 'file';
-  fileInput.accept = '.lrc,text/plain';
-  fileInput.className = 'ytmls-local-lrc-file';
-  fileInput.hidden = true;
-  fileInput.tabIndex = -1;
-  const fileButton = document.createElement('button');
-  fileButton.type = 'button';
-  fileButton.className = 'ytmls-tools-secondary ytmls-local-file-button';
-  fileButton.textContent = 'ファイルを選択…';
-  fileButton.addEventListener('click', () => fileInput.click());
-  fileRow.append(fileLabel, fileButton, fileInput);
-
-  const message = document.createElement('div');
-  message.className = 'ytmls-local-message';
-  message.setAttribute('role', 'status');
-
-  fileInput.addEventListener('change', async () => {
-    const file = fileInput.files && fileInput.files[0];
-    if (!file) return;
-    if (file.size > LOCAL_LYRICS_MAX_CHARS * 4) {
-      message.textContent = 'LRCファイルが大きすぎます。';
-      message.dataset.error = 'true';
-      return;
-    }
-    try {
-      textarea.value = (await file.text()).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-      STATE.localLyricsDrafts[videoId] = textarea.value;
-      message.textContent = `${file.name} を読み込みました。`;
-      fileLabel.textContent = file.name;
-      delete message.dataset.error;
-    } catch (_) {
-      message.textContent = 'LRCファイルを読み込めませんでした。';
-      message.dataset.error = 'true';
-    }
-  });
-
-  const actions = document.createElement('div');
-  actions.className = 'ytmls-edit-actions';
-
-  const save = document.createElement('button');
-  save.type = 'button';
-  save.className = 'ytmls-tools-primary';
-  save.textContent = '保存';
-  save.addEventListener('click', async () => {
+  const save = paneButton('保存', 'ytmls-tools-primary ytmls-actions-end', async () => {
     save.disabled = true;
     const stored = await saveLocalLyricsEntry(videoId, textarea.value, info);
     if (!stored.ok) {
-      message.textContent = stored.message;
-      message.dataset.error = 'true';
+      message.say(stored.message, true);
       save.disabled = false;
       return;
     }
@@ -3055,19 +2851,12 @@ function renderLocalLyricsPane(options = {}) {
     if (applyLocalLyricsNow(info, stored.result) && save.isConnected) closeLyricsToolsPane();
     if (typeof showSavedPop === 'function') showSavedPop();
   });
-
-  const remove = document.createElement('button');
-  remove.type = 'button';
-  remove.className = 'ytmls-tools-secondary ytmls-tools-destructive';
-  remove.textContent = '歌詞を削除…';
-  remove.disabled = !getLocalLyricsEntry(videoId);
-  remove.addEventListener('click', async () => {
+  const remove = paneButton('歌詞を削除…', 'ytmls-tools-secondary ytmls-tools-destructive', async () => {
     if (!window.confirm('この曲に保存したローカル歌詞を本当に削除しますか？')) return;
     remove.disabled = true;
     const removed = await deleteLocalLyricsEntry(videoId);
     if (!removed.ok) {
-      message.textContent = removed.message;
-      message.dataset.error = 'true';
+      message.say(removed.message, true);
       remove.disabled = false;
       return;
     }
@@ -3076,19 +2865,62 @@ function renderLocalLyricsPane(options = {}) {
     closeLyricsToolsPane();
     restartLyricsSearch('ローカル歌詞を削除し、通常の歌詞を検索中…');
   });
+  remove.disabled = !getLocalLyricsEntry(videoId);
 
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'ytmls-tools-secondary';
-  close.dataset.paneClose = 'true';
-  close.textContent = '閉じる';
-  close.addEventListener('click', closeLyricsToolsPane);
-
-  // The main action at the right end, 削除 on the left (閉じる stays hidden for the round ×).
-  save.classList.add('ytmls-actions-end');
-  actions.append(remove, close, save);
-  lyricsToolsPaneEl.append(heading, note, textarea, fileRow, message, actions);
+  const note =
+    'LRC形式（[00:14.32]歌詞）で貼り付けるか、ファイルから読み込みます。保存した歌詞は、この曲でいちばん優先して表示されます。';
+  lyricsToolsPaneEl.append(
+    panelPart('div', {className: 'ytmls-edit-note', textContent: note}),
+    textarea,
+    lrcFileRow(message, text => {
+      textarea.value = text;
+      rememberDraft();
+    }),
+    message.element,
+    // The main action at the right end, 削除 on the left (閉じる stays hidden for the round ×).
+    panelPart('div', {className: 'ytmls-edit-actions'}, remove, paneCloseButton('ytmls-tools-secondary'), save)
+  );
   requestAnimationFrame(() => textarea.focus());
+}
+
+// What to start from: the text handed over, else what was being typed for this song, else what is saved.
+function localLyricsDraft(videoId, supplied) {
+  if (typeof supplied === 'string') return supplied;
+  if (Object.prototype.hasOwnProperty.call(STATE.localLyricsDrafts, videoId)) return STATE.localLyricsDrafts[videoId];
+  return getLocalLyricsEntry(videoId)?.rawLrc || '';
+}
+
+// An ordinary button (ファイルを選択…) opens the file picker; the browser's own file control
+// (Choose File / No file chosen, in English) stays hidden. The chosen file's name shows in grey.
+function lrcFileRow(message, use) {
+  const name = panelPart('span', {
+    className: 'ytmls-local-file-name',
+    textContent: '.lrcファイルからも読み込めます'
+  });
+  const input = panelPart('input', {
+    type: 'file',
+    accept: '.lrc,text/plain',
+    className: 'ytmls-local-lrc-file',
+    hidden: true,
+    tabIndex: -1
+  });
+  input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.size > LOCAL_LYRICS_MAX_CHARS * 4) {
+      message.say('LRCファイルが大きすぎます。', true);
+      return;
+    }
+    try {
+      use((await file.text()).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'));
+      name.textContent = file.name;
+      message.say(`${file.name} を読み込みました。`);
+    } catch (_) {
+      message.say('LRCファイルを読み込めませんでした。', true);
+    }
+  });
+  const choose = paneButton('ファイルを選択…', 'ytmls-tools-secondary ytmls-local-file-button', () => input.click());
+  return panelPart('div', {className: 'ytmls-local-file-row'}, name, choose, input);
 }
 
 // Feature: diagnostics.js
@@ -6600,105 +6432,85 @@ function parseQrc(qrcText) {
   return {lines, syncLevel: lines.some(x => x.words.length) ? 'word' : lines.length ? 'line' : 'none'};
 }
 
+// One event of the stream ("event:" and "data:" lines): its name and its JSON, or null.
+function parseSseEvent(block) {
+  let name = '';
+  const data = [];
+  for (const line of block.split(/\r?\n/)) {
+    if (line.startsWith('event:')) name = line.slice(6).trim();
+    // SSE: drop only the one optional space after "data:", and join lines with "\n".
+    else if (line.startsWith('data:')) data.push(line.slice(line.startsWith('data: ') ? 6 : 5));
+  }
+  try {
+    return {name, data: JSON.parse(data.join('\n').trim())};
+  } catch (_) {
+    return null;
+  }
+}
+
+// Some services wrap the lyrics in JSON, some send them bare.
+function unwrapLyrics(text, key) {
+  try {
+    return JSON.parse(text)?.[key] || text;
+  } catch (_) {
+    return text;
+  }
+}
+
+// What each service behind Better Lyrics sends, read into candidates. priority: which to prefer when the
+// language fits equally well (finer timing first).
+const BETTER_LYRICS_SERVICES = {
+  golyrics({lyrics}) {
+    if (!lyrics) return [];
+    const {lines, syncLevel} = parseTTML(unwrapLyrics(lyrics, 'ttml'));
+    return [{lines, syncLevel, _source: 'Better Lyrics', priority: syncLevel === 'syllable' ? 100 : 80}];
+  },
+  binimum({lyrics, timingType}) {
+    if (!lyrics) return [];
+    const parsed = String(lyrics).includes('<tt') ? parseTTML(lyrics) : parseInlineTimedLrc(lyrics);
+    const syncLevel = String(timingType || '').toLowerCase() === 'syllable' ? 'syllable' : parsed.syncLevel;
+    const priority = syncLevel === 'syllable' ? 95 : 75;
+    return [{lines: parsed.lines, syncLevel, _source: 'BiniLyrics (Better Lyrics経由)', priority}];
+  },
+  musixmatch({wordByWord, synced}) {
+    const _source = 'Musixmatch (Better Lyrics経由)';
+    const found = [];
+    if (typeof wordByWord === 'string' && wordByWord.trim()) {
+      const parsed = parseInlineTimedLrc(wordByWord);
+      const byWord = parsed.syncLevel === 'word';
+      found.push({lines: parsed.lines, syncLevel: byWord ? 'word' : 'line', _source, priority: byWord ? 90 : 58});
+    }
+    if (typeof synced === 'string' && synced.trim()) {
+      found.push({lines: parseLRC(synced), syncLevel: 'line', _source, priority: 60});
+    }
+    return found;
+  },
+  lrclib({synced}) {
+    if (typeof synced !== 'string' || !synced.trim()) return [];
+    return [{lines: parseLRC(synced), syncLevel: 'line', _source: 'LRCLIB (Better Lyrics経由)', priority: 70}];
+  },
+  qq({lyrics}) {
+    if (!lyrics) return [];
+    const {lines, syncLevel} = parseQrc(unwrapLyrics(lyrics, 'lyrics'));
+    return [{lines, syncLevel, _source: 'Better Lyrics Portato', priority: syncLevel === 'word' ? 88 : 62}];
+  },
+  kugou({lyrics}) {
+    if (!lyrics) return [];
+    const {lines, syncLevel} = parseInlineTimedLrc(unwrapLyrics(lyrics, 'lyrics'));
+    return [{lines, syncLevel, _source: 'Better Lyrics Legato', priority: syncLevel === 'word' ? 84 : 65}];
+  }
+};
+
 function parseBetterLyricsSse(raw, duration, info) {
   const candidates = [];
-  const add = (result, priority) => {
-    if (result && result.lines && result.lines.length) candidates.push({...result, priority});
-  };
-
-  const blocks = String(raw || '').split(/\n\n|\r\n\r\n/);
-  for (const block of blocks) {
-    let eventName = '';
-    const dataLines = [];
-    for (const line of block.split(/\r?\n/)) {
-      if (line.startsWith('event:')) eventName = line.slice(6).trim();
-      // SSE: drop only the one optional space after "data:", and join lines with "\n".
-      else if (line.startsWith('data:')) dataLines.push(line.slice(line.startsWith('data: ') ? 6 : 5));
-    }
-    const dataText = dataLines.join('\n').trim();
-    if (eventName !== 'provider' || !dataText || dataText === '[DONE]') continue;
-    let data;
-    try {
-      data = JSON.parse(dataText);
-    } catch (_) {
-      continue;
-    }
-    const provider = String((data && data.provider) || '').toLowerCase();
-    const results = data && data.results;
-    if (!provider || !results) continue;
-
-    if (provider === 'golyrics' && results.lyrics) {
-      let ttml = results.lyrics;
-      try {
-        const parsed = JSON.parse(ttml);
-        if (parsed && parsed.ttml) ttml = parsed.ttml;
-      } catch (_) {}
-      const p = parseTTML(ttml);
-      add({lines: p.lines, syncLevel: p.syncLevel, _source: 'Better Lyrics'}, p.syncLevel === 'syllable' ? 100 : 80);
-    }
-
-    if (provider === 'binimum' && results.lyrics) {
-      const p = String(results.lyrics).includes('<tt')
-        ? parseTTML(results.lyrics)
-        : parseInlineTimedLrc(results.lyrics);
-      const timing = String(results.timingType || '').toLowerCase();
-      const level = timing === 'syllable' ? 'syllable' : p.syncLevel;
-      add(
-        {lines: p.lines, syncLevel: level, _source: 'BiniLyrics (Better Lyrics経由)'},
-        level === 'syllable' ? 95 : 75
-      );
-    }
-
-    if (provider === 'musixmatch') {
-      if (typeof results.wordByWord === 'string' && results.wordByWord.trim()) {
-        const p = parseInlineTimedLrc(results.wordByWord);
-        add(
-          {
-            lines: p.lines,
-            syncLevel: p.syncLevel === 'word' ? 'word' : 'line',
-            _source: 'Musixmatch (Better Lyrics経由)'
-          },
-          p.syncLevel === 'word' ? 90 : 58
-        );
-      }
-      if (typeof results.synced === 'string' && results.synced.trim()) {
-        add({lines: parseLRC(results.synced), syncLevel: 'line', _source: 'Musixmatch (Better Lyrics経由)'}, 60);
-      }
-    }
-
-    if (provider === 'lrclib') {
-      if (typeof results.synced === 'string' && results.synced.trim()) {
-        add({lines: parseLRC(results.synced), syncLevel: 'line', _source: 'LRCLIB (Better Lyrics経由)'}, 70);
-      }
-    }
-
-    if (provider === 'qq' && results.lyrics) {
-      let decoded = results.lyrics;
-      try {
-        const x = JSON.parse(decoded);
-        if (x && x.lyrics) decoded = x.lyrics;
-      } catch (_) {}
-      const p = parseQrc(decoded);
-      add({lines: p.lines, syncLevel: p.syncLevel, _source: 'Better Lyrics Portato'}, p.syncLevel === 'word' ? 88 : 62);
-    }
-
-    if (provider === 'kugou' && results.lyrics) {
-      let decoded = results.lyrics;
-      try {
-        const x = JSON.parse(decoded);
-        if (x && x.lyrics) decoded = x.lyrics;
-      } catch (_) {}
-      const p = parseInlineTimedLrc(decoded);
-      add({lines: p.lines, syncLevel: p.syncLevel, _source: 'Better Lyrics Legato'}, p.syncLevel === 'word' ? 84 : 65);
-    }
+  for (const block of String(raw || '').split(/\n\n|\r\n\r\n/)) {
+    const event = parseSseEvent(block);
+    if (event?.name !== 'provider' || !event.data?.results) continue;
+    const service = String(event.data.provider || '').toLowerCase();
+    if (!Object.hasOwn(BETTER_LYRICS_SERVICES, service)) continue;
+    candidates.push(...BETTER_LYRICS_SERVICES[service](event.data.results).filter(found => found.lines?.length));
   }
-
-  candidates.sort((a, b) => {
-    const langA = lyricsLanguageFit(a, info);
-    const langB = lyricsLanguageFit(b, info);
-    if (langA !== langB) return langB - langA;
-    return (b.priority || 0) - (a.priority || 0);
-  });
+  candidates.sort((a, b) => lyricsLanguageFit(b, info) - lyricsLanguageFit(a, info) || b.priority - a.priority);
   return candidates.find(candidate => lyricsLanguageFit(candidate, info) >= 0) || null;
 }
 
@@ -6963,112 +6775,94 @@ async function fetchFromBiniLyrics(info, duration, trackKey) {
 async function fetchFromLrclib(info, duration, trackKey) {
   const titles = titleVariants(info.title);
   const artists = artistVariants(info.artist);
+  const fromLrc = lrc => ({lines: parseLRC(lrc), syncLevel: 'line', _source: 'LRCLIB'});
+  // Asks once per query, one after another with a pause, until one gives lyrics; null when none does, or
+  // when another song is wanted by then.
+  const tryEach = async (queries, {status, path, pause, read}) => {
+    for (let i = 0; i < queries.length; i++) {
+      if (!trackKeyWanted(trackKey)) return null;
+      providerStatus(trackKey, `${status}… ${i + 1}/${queries.length}`);
+      const res = await fetchJson(`https://lrclib.net/api/${path}?${new URLSearchParams(queries[i].params)}`);
+      const found = res.ok && res.data ? read(res.data, queries[i]) : null;
+      if (found) return found;
+      await sleep(pause);
+    }
+    return null;
+  };
+  const bestOf = (results, title, artist) => {
+    const lrc = Array.isArray(results) && bestSearchResult(results, title, artist, duration)?.syncedLyrics;
+    return lrc ? fromLrc(lrc) : null;
+  };
+  const byWords = words => uniq(words).map(q => ({params: {q}}));
+  const lastTitle = titles[titles.length - 1];
 
   // 取得条件のartist表記がYouTubeチャンネル名になっている場合でも、
   // 曲名中心の全文検索ならLRCLIB上の正式アーティスト表記を見つけられる。
   // 多数の厳密GETを順番に試す前に実行し、「存在する歌詞」の初回表示を速くする。
-  const fastQueries = uniq([
-    `${titles[0] || info.title} ${artists[0] || ''}`,
-    titles[0] || info.title,
-    titles[titles.length - 1] || info.title
-  ]);
-  for (let i = 0; i < fastQueries.length; i++) {
-    if (!trackKeyWanted(trackKey)) return null;
-    providerStatus(trackKey, `LRCLIBで同期歌詞を高速検索中… ${i + 1}/${fastQueries.length}`);
-    const p = new URLSearchParams({q: fastQueries[i]});
-    const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
-    if (res.ok && Array.isArray(res.data)) {
-      const candidate = bestSearchResult(res.data, info.title, info.artist, duration);
-      if (candidate && candidate.syncedLyrics) {
-        const lines = parseLRC(candidate.syncedLyrics);
-        if (lines.length) return {lines, syncLevel: 'line', _source: 'LRCLIB'};
+  const fast = await tryEach(
+    byWords([`${titles[0] || info.title} ${artists[0] || ''}`, titles[0] || info.title, lastTitle || info.title]),
+    {
+      status: 'LRCLIBで同期歌詞を高速検索中',
+      path: 'search',
+      pause: 80,
+      read: data => {
+        const found = bestOf(data, info.title, info.artist);
+        return found?.lines.length ? found : null;
       }
     }
-    await sleep(80);
-  }
+  );
+  if (fast || !trackKeyWanted(trackKey)) return fast;
 
-  const getAttempts = [];
-  for (const t of titles.slice(0, 3)) {
-    for (const a of artists.slice(0, 2)) {
-      getAttempts.push({t, a, album: info.album, duration});
-      getAttempts.push({t, a, album: '', duration});
-      getAttempts.push({t, a, album: '', duration: null});
+  // The exact song: with its album and length, then with less and less.
+  const exactQuery = (title, artist, album, length) => {
+    const params = {track_name: title, artist_name: artist};
+    if (album) params.album_name = album;
+    if (length) params.duration = String(Math.round(length));
+    return {title, artist, length, params};
+  };
+  const exact = await tryEach(
+    titles
+      .slice(0, 3)
+      .flatMap(title =>
+        artists
+          .slice(0, 2)
+          .flatMap(artist => [
+            exactQuery(title, artist, info.album, duration),
+            exactQuery(title, artist, '', duration),
+            exactQuery(title, artist, '', null)
+          ])
+      ),
+    {
+      status: 'LRCLIBで同期歌詞を探し中',
+      path: 'get',
+      pause: 150,
+      read: (data, {title, artist, length}) =>
+        data.syncedLyrics && scoreResult(data, title, artist, length) >= 120 ? fromLrc(data.syncedLyrics) : null
     }
-  }
+  );
+  if (exact || !trackKeyWanted(trackKey)) return exact;
 
-  for (let i = 0; i < getAttempts.length; i++) {
-    if (!trackKeyWanted(trackKey)) return null;
-    const x = getAttempts[i];
-    providerStatus(trackKey, `LRCLIBで同期歌詞を探し中… ${i + 1}/${getAttempts.length}`);
-    const p = new URLSearchParams({track_name: x.t, artist_name: x.a});
-    if (x.album) p.set('album_name', x.album);
-    if (x.duration) p.set('duration', String(Math.round(x.duration)));
-    const res = await fetchJson(`https://lrclib.net/api/get?${p.toString()}`);
-    if (res.ok && res.data && (res.data.syncedLyrics || res.data.plainLyrics)) {
-      if (res.data.syncedLyrics && scoreResult(res.data, x.t, x.a, x.duration) >= 120) {
-        return {
-          lines: parseLRC(res.data.syncedLyrics),
-          syncLevel: 'line',
-          _source: 'LRCLIB'
-        };
-      }
+  // Every way of writing the title and the artist.
+  const spelled = await tryEach(
+    titles.flatMap(title => artists.map(artist => ({title, artist, params: {track_name: title, artist_name: artist}}))),
+    {
+      status: 'LRCLIBで表記を変えて探し中',
+      path: 'search',
+      pause: 130,
+      read: (data, {title, artist}) => bestOf(data, title, artist)
     }
-    await sleep(150);
-  }
+  );
+  if (spelled || !trackKeyWanted(trackKey)) return spelled;
 
-  const structuredAttempts = [];
-  for (const t of titles) {
-    for (const a of artists) structuredAttempts.push({t, a});
-  }
-
-  for (let i = 0; i < structuredAttempts.length; i++) {
-    if (!trackKeyWanted(trackKey)) return null;
-    const x = structuredAttempts[i];
-    providerStatus(trackKey, `LRCLIBで表記を変えて探し中… ${i + 1}/${structuredAttempts.length}`);
-    const p = new URLSearchParams({track_name: x.t, artist_name: x.a});
-    const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
-    if (res.ok && Array.isArray(res.data)) {
-      const candidate = bestSearchResult(res.data, x.t, x.a, duration);
-      if (candidate) {
-        if (candidate.syncedLyrics) {
-          return {
-            lines: parseLRC(candidate.syncedLyrics),
-            syncLevel: 'line',
-            _source: 'LRCLIB'
-          };
-        }
-      }
+  return tryEach(
+    byWords([`${titles[0]} ${artists[0] || ''}`, `${lastTitle} ${artists[artists.length - 1] || ''}`, lastTitle]),
+    {
+      status: 'LRCLIBの広い検索で探し中',
+      path: 'search',
+      pause: 130,
+      read: data => bestOf(data, info.title, info.artist)
     }
-    await sleep(130);
-  }
-
-  const queries = uniq([
-    `${titles[0]} ${artists[0] || ''}`,
-    `${titles[titles.length - 1]} ${artists[artists.length - 1] || ''}`,
-    titles[titles.length - 1]
-  ]);
-
-  for (let i = 0; i < queries.length; i++) {
-    if (!trackKeyWanted(trackKey)) return null;
-    providerStatus(trackKey, `LRCLIBの広い検索で探し中… ${i + 1}/${queries.length}`);
-    const p = new URLSearchParams({q: queries[i]});
-    const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
-    if (res.ok && Array.isArray(res.data)) {
-      const candidate = bestSearchResult(res.data, info.title, info.artist, duration);
-      if (candidate) {
-        if (candidate.syncedLyrics) {
-          return {
-            lines: parseLRC(candidate.syncedLyrics),
-            syncLevel: 'line',
-            _source: 'LRCLIB'
-          };
-        }
-      }
-    }
-    await sleep(130);
-  }
-
-  return null;
+  );
 }
 
 // ---------- Better Lyrics Kugou / QQ系 ----------
@@ -10709,6 +10503,8 @@ function putReadingParts(node, text, offset, ranges) {
   node.replaceChildren(fragment);
 }
 
+const HAS_KANJI = /[\p{Script=Han}々〆ヶ]/u;
+
 async function refreshLyricsReadings() {
   const generation = ++lyricsReadingGeneration;
   if (!listEl) return;
@@ -10718,23 +10514,9 @@ async function refreshLyricsReadings() {
   const ja = STATE.readingJapanese === true;
   const en = STATE.readingEnglish === true;
   list.dataset.readings = ja || en ? 'on' : 'off';
-  // Restore the original text for toggles, keeping timed span elements and their classes.
-  for (let index = 0; index < lines.length; index++) {
-    const row = rows[index];
-    const line = lines[index];
-    if (!row) continue;
-    if (line.words?.length) {
-      const spans = row.querySelectorAll('.ytmls-word');
-      spans.forEach((span, wordIndex) => {
-        span.textContent = line.words[wordIndex]?.text || '';
-        delete span.dataset.readingParts;
-      });
-    } else if (typeof lyricLineTextBox === 'function' && typeof row.replaceChildren === 'function') {
-      row.replaceChildren(lyricLineTextBox(line.text));
-    } else {
-      row.textContent = line.text || '♪';
-    }
-  }
+  lines.forEach((line, index) => {
+    if (rows[index]) restoreRowText(rows[index], line);
+  });
   ensureReadingEditButton();
   showLyricsReadingStatus('');
   if ((!ja && !en) || !lines.length) {
@@ -10743,14 +10525,14 @@ async function refreshLyricsReadings() {
     return;
   }
   const texts = lines.map(line => editableLineText(line) || '♪');
-  const needsJapanese = ja && texts.some(text => /[\p{Script=Han}々〆ヶ]/u.test(text));
+  const needsJapanese = ja && texts.some(text => HAS_KANJI.test(text));
   const needsEnglish = en && texts.some(text => /[A-Za-z]/.test(text));
 
   showLyricsReadingStatus('読み仮名を準備中…', {delay: 800});
   const videoId = typeof getAuthoritativeVideoId === 'function' ? String(getAuthoritativeVideoId() || '') : '';
-  const [japanese, english, manual] = await Promise.allSettled([
-    needsJapanese ? getJapaneseReadingTokenizer() : Promise.resolve(null),
-    needsEnglish ? getEnglishReadings(texts) : Promise.resolve(null),
+  const loaded = await Promise.allSettled([
+    needsJapanese ? getJapaneseReadingTokenizer() : null,
+    needsEnglish ? getEnglishReadings(texts) : null,
     loadManualReadings(videoId)
   ]);
   const current = () =>
@@ -10760,12 +10542,10 @@ async function refreshLyricsReadings() {
     !STATE.contextInvalidated &&
     (!videoId || String(getAuthoritativeVideoId() || '') === videoId);
   if (!current()) return;
-  const tokenizer = japanese.status === 'fulfilled' ? japanese.value : null;
-  const dictionary = english.status === 'fulfilled' ? english.value : null;
+  const [tokenizer, dictionary, manual] = loaded.map(result => (result.status === 'fulfilled' ? result.value : null));
   let skipped = false;
   for (let index = 0; index < lines.length; index++) {
     if (!current()) return;
-    const line = lines[index];
     const row = rows[index];
     const text = texts[index];
     if (!row || row.parentElement !== list) continue;
@@ -10773,68 +10553,93 @@ async function refreshLyricsReadings() {
       skipped = true;
       continue;
     }
-    const key = `${Boolean(tokenizer)}:${Boolean(dictionary)}:${text}`;
-    let ranges = lyricsReadingCache.get(key);
-    if (!ranges) {
-      try {
-        ranges = [
-          ...(tokenizer && /[\p{Script=Han}々〆ヶ]/u.test(text)
-            ? japaneseReadingRanges(text, await tokenizer.tokenize(text))
-            : []),
-          ...(dictionary ? englishReadingRanges(text, dictionary) : [])
-        ].sort((a, b) => a.start - b.start);
-        // A Japanese token may contain Latin letters: prefer its contextual reading.
-        ranges = ranges.filter((range, i, all) => !all.slice(0, i).some(previous => previous.end > range.start));
-        lyricsReadingCache.set(key, ranges);
-        if (lyricsReadingCache.size > 250) lyricsReadingCache.delete(lyricsReadingCache.keys().next().value);
-      } catch (_) {
-        skipped = true;
-        ranges = [];
-      }
-    }
-    const automatic = ranges;
-    const occurrence = texts.slice(0, index).filter(t => t === text).length;
-    const savedReadings =
-      manual.status === 'fulfilled'
-        ? manual.value.map(e =>
-            e && e.occurrence === undefined && e.text === text && texts.filter(t => t === text).length === 1
-              ? {...e, occurrence: 0}
-              : e
-          )
-        : [];
+    const automatic = await cachedLineReadings(text, tokenizer, dictionary);
+    if (!automatic) skipped = true;
     if (!current()) return;
-    ranges = layoutManualLineReadings(
+    const occurrence = texts.slice(0, index).filter(other => other === text).length;
+    const merged = mergeManualReadings(
       text,
-      mergeManualReadings(text, ranges, savedReadings, ja, en, index, occurrence),
+      automatic || [],
+      manualReadingsForLine(manual || [], text, texts),
       ja,
       en,
-      automatic
+      index,
+      occurrence
     );
-    if (line.words?.length) {
-      let offset = 0;
-      const spans = row.querySelectorAll('.ytmls-word');
-      line.words.forEach((word, wi) => {
-        const wordText = String(word.text || '');
-        if (spans[wi]) putReadingParts(spans[wi], wordText, offset, ranges);
-        offset += wordText.length;
-      });
-    } else {
-      putReadingParts(row.querySelector?.(':scope > .ytmls-line-text') || row, text, 0, ranges);
-    }
+    putRowReadings(row, lines[index], text, layoutManualLineReadings(text, merged, ja, en, automatic || []));
     if (index % 8 === 7) await new Promise(resolve => setTimeout(resolve, 0));
   }
   if (!current()) return;
   if (typeof refreshPracticeExtras === 'function') void refreshPracticeExtras();
-  const failed = japanese.status === 'rejected' || english.status === 'rejected' || manual.status === 'rejected';
-  showLyricsReadingStatus(
-    failed
-      ? '辞書または保存済みの読み仮名を読み込めませんでした。ページを再読み込みしてください。'
-      : skipped
-        ? '長い行など、一部の読み仮名を省略しました。'
-        : '',
-    {hideAfter: 8000}
-  );
+  let message = '';
+  if (loaded.some(result => result.status === 'rejected')) {
+    message = '辞書または保存済みの読み仮名を読み込めませんでした。ページを再読み込みしてください。';
+  } else if (skipped) {
+    message = '長い行など、一部の読み仮名を省略しました。';
+  }
+  showLyricsReadingStatus(message, {hideAfter: 8000});
   scheduleTrackingRealignment();
+}
+
+// Restore the original text for toggles, keeping timed span elements and their classes.
+function restoreRowText(row, line) {
+  if (line.words?.length) {
+    row.querySelectorAll('.ytmls-word').forEach((span, index) => {
+      span.textContent = line.words[index]?.text || '';
+      delete span.dataset.readingParts;
+    });
+  } else if (typeof lyricLineTextBox === 'function' && typeof row.replaceChildren === 'function') {
+    row.replaceChildren(lyricLineTextBox(line.text));
+  } else {
+    row.textContent = line.text || '♪';
+  }
+}
+
+function putRowReadings(row, line, text, ranges) {
+  if (!line.words?.length) {
+    putReadingParts(row.querySelector?.(':scope > .ytmls-line-text') || row, text, 0, ranges);
+    return;
+  }
+  const spans = row.querySelectorAll('.ytmls-word');
+  let offset = 0;
+  line.words.forEach((word, index) => {
+    const wordText = String(word.text || '');
+    if (spans[index]) putReadingParts(spans[index], wordText, offset, ranges);
+    offset += wordText.length;
+  });
+}
+
+// The readings the dictionaries give a line. A Japanese token may contain Latin letters: its reading in
+// context comes first, and an English one that overlaps it is left out.
+async function automaticReadings(text, tokenizer, dictionary) {
+  const ranges = [
+    ...(tokenizer ? japaneseReadingRanges(text, await tokenizer.tokenize(text)) : []),
+    ...(dictionary ? englishReadingRanges(text, dictionary) : [])
+  ].sort((a, b) => a.start - b.start);
+  return ranges.filter((range, index) => !ranges.slice(0, index).some(previous => previous.end > range.start));
+}
+
+// null when they could not be made.
+async function cachedLineReadings(text, tokenizer, dictionary) {
+  const key = `${Boolean(tokenizer)}:${Boolean(dictionary)}:${text}`;
+  const known = lyricsReadingCache.get(key);
+  if (known) return known;
+  try {
+    const ranges = await automaticReadings(text, HAS_KANJI.test(text) ? tokenizer : null, dictionary);
+    lyricsReadingCache.set(key, ranges);
+    if (lyricsReadingCache.size > 250) lyricsReadingCache.delete(lyricsReadingCache.keys().next().value);
+    return ranges;
+  } catch (_) {
+    return null;
+  }
+}
+
+// Corrections saved before lines were told apart by their occurrence: safe to use where the line is there once.
+function manualReadingsForLine(entries, text, texts) {
+  const onlyOne = texts.filter(other => other === text).length === 1;
+  return entries.map(entry =>
+    entry && entry.occurrence === undefined && entry.text === text && onlyOne ? {...entry, occurrence: 0} : entry
+  );
 }
 
 function loadManualReadings(videoId) {
@@ -10886,193 +10691,166 @@ function ensureReadingEditButton() {
   lyricsToolsEl.querySelector('#ytmls-lyrics-menu')?.append(button);
 }
 
+function buildReadingEditor(lines) {
+  const lineSelect = panelPart('select', {id: 'ytmls-reading-line'});
+  lines.forEach((line, index) => {
+    const textContent = `${index + 1}. ${editableLineText(line)}`;
+    lineSelect.append(panelPart('option', {value: String(index), textContent}));
+  });
+  const reading = panelPart('textarea', {
+    id: 'ytmls-reading-text',
+    rows: 2,
+    placeholder: 'この行の読みを入力',
+    maxLength: 1000
+  });
+  const preview = panelPart('div', {className: 'ytmls-reading-preview'});
+  preview.setAttribute('aria-label', '保存後のふりがなプレビュー');
+  const reset = panelPart('button', {type: 'button', textContent: '自動の読みに戻す', className: 'ytmls-tool-button'});
+  const close = panelPart('button', {type: 'button', textContent: '閉じる', className: 'ytmls-tool-button'});
+  close.dataset.paneClose = 'true';
+  close.addEventListener('click', closeLyricsToolsPane);
+  const save = panelPart('button', {
+    type: 'submit',
+    textContent: '保存',
+    className: 'ytmls-tool-button ytmls-reading-primary ytmls-actions-end'
+  });
+  const saved = panelPart('div');
+  const status = panelPart('div', {textContent: '読み込み中…'});
+  status.setAttribute('role', 'status');
+
+  const labelFor = (control, textContent) => panelPart('label', {htmlFor: control.id, textContent});
+  const field = (...children) => panelPart('div', {className: 'ytmls-reading-field'}, ...children);
+  const form = panelPart(
+    'form',
+    {id: 'ytmls-reading-form'},
+    field(labelFor(lineSelect, '編集する行'), lineSelect),
+    panelPart(
+      'div',
+      {className: 'ytmls-reading-fields'},
+      field(labelFor(reading, 'この行のふりがな'), reading),
+      field(panelPart('div', {className: 'ytmls-reading-field-label', textContent: 'プレビュー'}), preview)
+    ),
+    panelPart('div', {className: 'ytmls-reading-messages'}, saved, status),
+    panelPart('div', {className: 'ytmls-reading-actions'}, reset, close, save)
+  );
+  const element = panelPart(
+    'div',
+    {className: 'ytmls-reading-editor'},
+    panelPart('div', {className: 'ytmls-tools-heading', textContent: 'ふりがなを編集'}),
+    panelPart('p', {
+      textContent: '行を選んで、読みを書き直します。空にして保存すると、その行のふりがなを消せます。'
+    }),
+    form
+  );
+  return {element, form, lineSelect, reading, preview, reset, save, saved, status};
+}
+
+// Older corrections name only the text of their line: they are given each line with that text, so editing
+// one line keeps them on the others. Then every correction gets which of the same lines it is for.
+function readingEntriesPerLine(entries, lines) {
+  const texts = lines.map(line => editableLineText(line));
+  const nth = lineIndex => texts.slice(0, lineIndex).filter(text => text === texts[lineIndex]).length;
+  return entries
+    .filter(Boolean)
+    .flatMap(entry => {
+      if (entry.lineIndex !== undefined || !texts.includes(entry.text)) return [entry];
+      return texts.flatMap((text, lineIndex) => (text === entry.text ? [{...entry, lineIndex}] : []));
+    })
+    .map(entry => {
+      const placed = entry.occurrence === undefined && Number.isInteger(entry.lineIndex);
+      if (!placed || (texts[entry.lineIndex] ?? '') !== entry.text) return entry;
+      return {...entry, occurrence: nth(entry.lineIndex)};
+    });
+}
+
 async function openManualReadingEditor() {
   if (!canEditLyricsReadings()) return;
   const videoId = String(getAuthoritativeVideoId() || '');
   if (!videoId || !STATE.lines.length || !lyricsToolsPaneEl) return;
   closeLyricsToolsPane();
-  const pane = lyricsToolsPaneEl;
   const lines = STATE.lines;
   lyricsToolsPaneMode = 'readings';
-  pane.hidden = false;
-  const editor = document.createElement('div');
-  editor.className = 'ytmls-reading-editor';
-  const heading = document.createElement('div');
-  heading.className = 'ytmls-tools-heading';
-  heading.textContent = 'ふりがなを編集';
-  const note = document.createElement('p');
-  note.textContent = '行を選んで、読みを書き直します。空にして保存すると、その行のふりがなを消せます。';
-  const form = document.createElement('form');
-  form.id = 'ytmls-reading-form';
-  const select = document.createElement('select');
-  select.id = 'ytmls-reading-line';
-  const lineLabel = document.createElement('label');
-  lineLabel.htmlFor = select.id;
-  lineLabel.textContent = '編集する行';
-  lines.forEach((line, index) => {
-    const option = document.createElement('option');
-    option.value = String(index);
-    option.textContent = `${index + 1}. ${editableLineText(line)}`;
-    select.appendChild(option);
-  });
-  const reading = document.createElement('textarea');
-  reading.id = 'ytmls-reading-text';
-  reading.rows = 2;
-  reading.placeholder = 'この行の読みを入力';
-  reading.maxLength = 1000;
-  const label = document.createElement('label');
-  label.htmlFor = reading.id;
-  label.textContent = 'この行のふりがな';
-  const save = document.createElement('button');
-  save.type = 'submit';
-  save.textContent = '保存';
-  save.className = 'ytmls-tool-button ytmls-reading-primary';
-  const reset = document.createElement('button');
-  reset.type = 'button';
-  reset.textContent = '自動の読みに戻す';
-  const preview = document.createElement('div');
-  preview.className = 'ytmls-reading-preview';
-  preview.setAttribute('aria-label', '保存後のふりがなプレビュー');
-  const previewLabel = document.createElement('div');
-  previewLabel.className = 'ytmls-reading-field-label';
-  previewLabel.textContent = 'プレビュー';
-  const saved = document.createElement('div');
-  const status = document.createElement('div');
-  status.setAttribute('role', 'status');
-  status.textContent = '読み込み中…';
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.textContent = '閉じる';
-  close.dataset.paneClose = 'true';
-  close.addEventListener('click', closeLyricsToolsPane);
-  reset.className = close.className = 'ytmls-tool-button';
-  const actions = document.createElement('div');
-  actions.className = 'ytmls-reading-actions';
-  save.classList.add('ytmls-actions-end');
-  actions.append(reset, close, save);
-  const lineField = document.createElement('div');
-  lineField.className = 'ytmls-reading-field';
-  lineField.append(lineLabel, select);
-  const inputField = document.createElement('div');
-  inputField.className = 'ytmls-reading-field';
-  inputField.append(label, reading);
-  const previewField = document.createElement('div');
-  previewField.className = 'ytmls-reading-field';
-  previewField.append(previewLabel, preview);
-  const readingFields = document.createElement('div');
-  readingFields.className = 'ytmls-reading-fields';
-  readingFields.append(inputField, previewField);
-  const messages = document.createElement('div');
-  messages.className = 'ytmls-reading-messages';
-  messages.append(saved, status);
-  form.append(lineField, readingFields, messages, actions);
-  editor.append(heading, note, form);
-  pane.append(editor);
+  lyricsToolsPaneEl.hidden = false;
+  const editor = buildReadingEditor(lines);
+  const {form, lineSelect, reading, reset, save, saved, status} = editor;
+  lyricsToolsPaneEl.append(editor.element);
   form.addEventListener('keydown', event => {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      closeLyricsToolsPane();
-    }
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    closeLyricsToolsPane();
   });
   const current = () =>
     form.isConnected && STATE.lines === lines && String(getAuthoritativeVideoId() || '') === videoId;
-  let loadedEntries;
-  let entries;
-  let tokenizer = null;
-  let dictionary = null;
-  save.disabled = reset.disabled = select.disabled = reading.disabled = true;
-  try {
-    const results = await Promise.allSettled([
-      loadManualReadings(videoId),
-      getJapaneseReadingTokenizer(),
-      getEnglishReadings(lines.map(line => editableLineText(line)))
-    ]);
-    if (results[0].status === 'rejected') throw results[0].reason;
-    loadedEntries = results[0].value;
-    entries = loadedEntries;
-    tokenizer = results[1].status === 'fulfilled' ? results[1].value : null;
-    dictionary = results[2].status === 'fulfilled' ? results[2].value : null;
-  } catch (_) {
-    if (current()) status.textContent = '読み込みに失敗しました。閉じてから再度お試しください。';
+  const setBusy = busy => {
+    for (const control of [save, reset, lineSelect, reading]) control.disabled = busy;
+  };
+
+  setBusy(true);
+  const [manual, japanese, english] = await Promise.allSettled([
+    loadManualReadings(videoId),
+    getJapaneseReadingTokenizer(),
+    getEnglishReadings(lines.map(line => editableLineText(line)))
+  ]);
+  if (!current()) return;
+  if (manual.status === 'rejected') {
+    status.textContent = '読み込みに失敗しました。閉じてから再度お試しください。';
     return;
   }
-  if (!current()) return;
-  // Preserve legacy corrections on other identical lines when editing only one row.
-  entries = entries.flatMap(e =>
-    !e
-      ? []
-      : e.lineIndex !== undefined || !lines.some(line => editableLineText(line) === e.text)
-        ? [e]
-        : lines.flatMap((line, lineIndex) => (editableLineText(line) === e.text ? [{...e, lineIndex}] : []))
-  );
-  entries = entries.map(e =>
-    e.occurrence !== undefined ||
-    !Number.isInteger(e.lineIndex) ||
-    editableLineText(lines[e.lineIndex] || {}) !== e.text
-      ? e
-      : {...e, occurrence: lines.slice(0, e.lineIndex).filter(line => editableLineText(line) === e.text).length}
-  );
-  const textForLine = () => editableLineText(lines[Number(select.value)]);
-  const occurrenceForLine = () =>
-    lines.slice(0, Number(select.value)).filter(line => editableLineText(line) === textForLine()).length;
-  const belongs = e =>
-    e &&
-    e.text === textForLine() &&
-    (e.occurrence !== undefined
-      ? e.occurrence === occurrenceForLine()
-      : e.lineIndex === undefined || e.lineIndex === Number(select.value));
-  let previewAutomatic = [];
+  const tokenizer = japanese.status === 'fulfilled' ? japanese.value : null;
+  const dictionary = english.status === 'fulfilled' ? english.value : null;
+  // What the storage holds (a save checks that it has not changed), and the same made ready for editing.
+  let loadedEntries = manual.value;
+  let entries = readingEntriesPerLine(loadedEntries, lines);
+
+  const lineIndex = () => Number(lineSelect.value);
+  const lineText = () => editableLineText(lines[lineIndex()]);
+  const occurrence = () => {
+    const text = lineText();
+    return lines.slice(0, lineIndex()).filter(line => editableLineText(line) === text).length;
+  };
+  const isForLine = entry => {
+    if (!entry || entry.text !== lineText()) return false;
+    if (entry.occurrence !== undefined) return entry.occurrence === occurrence();
+    return entry.lineIndex === undefined || entry.lineIndex === lineIndex();
+  };
+
+  let automatic = [];
   const showPreview = () => {
-    const text = textForLine();
-    const manual =
-      STATE.readingJapanese || STATE.readingEnglish
-        ? [{lineIndex: Number(select.value), start: 0, end: text.length, reading: reading.value.trim()}]
+    const text = lineText();
+    const {readingJapanese, readingEnglish} = STATE;
+    const typed =
+      readingJapanese || readingEnglish
+        ? [{lineIndex: lineIndex(), start: 0, end: text.length, reading: reading.value.trim()}]
         : [];
     const ranges = layoutManualLineReadings(
       text,
-      manual,
-      STATE.readingJapanese !== false,
-      STATE.readingEnglish !== false,
-      previewAutomatic
+      typed,
+      readingJapanese !== false,
+      readingEnglish !== false,
+      automatic
     );
-    putReadingParts(preview, text, 0, ranges);
+    putReadingParts(editor.preview, text, 0, ranges);
   };
-  reading.addEventListener('input', showPreview);
-  let previewGeneration = 0;
-  const update = async () => {
-    const generation = ++previewGeneration;
+  let shownLine = 0;
+  const showLine = async () => {
+    const showing = ++shownLine;
     reading.disabled = save.disabled = true;
-    const text = textForLine();
-    let automatic = [];
-    try {
-      automatic = [
-        ...(tokenizer ? japaneseReadingRanges(text, await tokenizer.tokenize(text)) : []),
-        ...(dictionary ? englishReadingRanges(text, dictionary) : [])
-      ].sort((a, b) => a.start - b.start);
-      automatic = automatic.filter((r, i, all) => !all.slice(0, i).some(p => p.end > r.start));
-    } catch (_) {}
-    if (generation !== previewGeneration || !current()) return;
+    const text = lineText();
+    const found = await automaticReadings(text, tokenizer, dictionary).catch(() => []);
+    if (showing !== shownLine || !current()) return;
     reading.disabled = save.disabled = false;
-    const ranges = mergeManualReadings(text, automatic, entries, true, true, Number(select.value), occurrenceForLine());
-    const full = entries.findLast(e => belongs(e) && e.start === 0 && e.end === text.length);
-    reading.value = full
-      ? full.reading
-      : readingPartsForFragment(text, 0, ranges)
-          .map(p => p.reading || p.text)
+    automatic = found;
+    const whole = entries.findLast(entry => isForLine(entry) && entry.start === 0 && entry.end === text.length);
+    const merged = () => mergeManualReadings(text, automatic, entries, true, true, lineIndex(), occurrence());
+    reading.value = whole
+      ? whole.reading
+      : readingPartsForFragment(text, 0, merged())
+          .map(part => part.reading || part.text)
           .join('');
-    previewAutomatic = automatic;
     showPreview();
-    saved.textContent = entries.some(belongs) ? '手動の読みを保存済み' : '自動の読みを表示中。自由に書き直せます。';
+    saved.textContent = entries.some(isForLine) ? '手動の読みを保存済み' : '自動の読みを表示中。自由に書き直せます。';
   };
-  if (STATE.currentIndex >= 0 && STATE.currentIndex < lines.length) select.value = String(STATE.currentIndex);
-  reset.disabled = select.disabled = false;
-  await update();
-  status.textContent = '';
-  select.addEventListener('change', () => {
-    update();
-    status.textContent = '';
-  });
-  async function persist(next) {
+  const saveEntries = async next => {
     if (!current()) {
       status.textContent = '曲や歌詞が変わりました。編集画面を開き直してください。';
       return;
@@ -11081,51 +10859,59 @@ async function openManualReadingEditor() {
       status.textContent = '保存できる修正件数を超えました。';
       return;
     }
-    save.disabled = reset.disabled = select.disabled = reading.disabled = true;
+    setBusy(true);
     try {
-      const info = STATE.activeBaseInfo || STATE.activeSearchInfo || {};
+      const {title = '', artist = ''} = STATE.activeBaseInfo || STATE.activeSearchInfo || {};
       await sendUserDataMutation({
         action: 'entry',
         key: 'ytmlsManualReadingsV256',
         videoId,
         expectedEntries: loadedEntries,
-        entry: next.length
-          ? {entries: next, title: info.title || '', artist: info.artist || '', updatedAt: Date.now()}
-          : null
+        entry: next.length ? {entries: next, title: title || '', artist: artist || '', updatedAt: Date.now()} : null
       });
       loadedEntries = entries = next;
-      if (current()) {
-        await update();
-        status.textContent = '保存しました。表示設定がONの読み仮名に反映します。';
-        refreshLyricsReadings();
-        if (typeof showSavedPop === 'function') showSavedPop();
-      }
+      if (!current()) return;
+      await showLine();
+      status.textContent = '保存しました。表示設定がONの読み仮名に反映します。';
+      refreshLyricsReadings();
+      if (typeof showSavedPop === 'function') showSavedPop();
     } catch (error) {
       if (current()) status.textContent = error.message || '保存できませんでした。もう一度お試しください。';
     } finally {
-      save.disabled = reset.disabled = select.disabled = reading.disabled = false;
+      setBusy(false);
     }
-  }
+  };
+
+  reading.addEventListener('input', showPreview);
+  if (STATE.currentIndex >= 0 && STATE.currentIndex < lines.length) lineSelect.value = String(STATE.currentIndex);
+  reset.disabled = lineSelect.disabled = false;
+  await showLine();
+  status.textContent = '';
+  lineSelect.addEventListener('change', () => {
+    showLine();
+    status.textContent = '';
+  });
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (save.disabled) return;
-    const text = textForLine();
+    const text = lineText();
     if (!text) {
       status.textContent = '文字のある行を選んでください。';
       return;
     }
-    const next = entries.filter(e => !belongs(e));
-    next.push({
-      text,
-      occurrence: occurrenceForLine(),
-      lineIndex: Number(select.value),
-      start: 0,
-      end: text.length,
-      reading: reading.value.trim()
-    });
-    persist(next);
+    saveEntries([
+      ...entries.filter(entry => !isForLine(entry)),
+      {
+        text,
+        occurrence: occurrence(),
+        lineIndex: lineIndex(),
+        start: 0,
+        end: text.length,
+        reading: reading.value.trim()
+      }
+    ]);
   });
-  reset.addEventListener('click', () => persist(entries.filter(e => !belongs(e))));
+  reset.addEventListener('click', () => saveEntries(entries.filter(entry => !isForLine(entry))));
   reading.focus();
 }
 

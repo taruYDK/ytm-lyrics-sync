@@ -211,105 +211,85 @@ function parseQrc(qrcText) {
   return {lines, syncLevel: lines.some(x => x.words.length) ? 'word' : lines.length ? 'line' : 'none'};
 }
 
+// One event of the stream ("event:" and "data:" lines): its name and its JSON, or null.
+function parseSseEvent(block) {
+  let name = '';
+  const data = [];
+  for (const line of block.split(/\r?\n/)) {
+    if (line.startsWith('event:')) name = line.slice(6).trim();
+    // SSE: drop only the one optional space after "data:", and join lines with "\n".
+    else if (line.startsWith('data:')) data.push(line.slice(line.startsWith('data: ') ? 6 : 5));
+  }
+  try {
+    return {name, data: JSON.parse(data.join('\n').trim())};
+  } catch (_) {
+    return null;
+  }
+}
+
+// Some services wrap the lyrics in JSON, some send them bare.
+function unwrapLyrics(text, key) {
+  try {
+    return JSON.parse(text)?.[key] || text;
+  } catch (_) {
+    return text;
+  }
+}
+
+// What each service behind Better Lyrics sends, read into candidates. priority: which to prefer when the
+// language fits equally well (finer timing first).
+const BETTER_LYRICS_SERVICES = {
+  golyrics({lyrics}) {
+    if (!lyrics) return [];
+    const {lines, syncLevel} = parseTTML(unwrapLyrics(lyrics, 'ttml'));
+    return [{lines, syncLevel, _source: 'Better Lyrics', priority: syncLevel === 'syllable' ? 100 : 80}];
+  },
+  binimum({lyrics, timingType}) {
+    if (!lyrics) return [];
+    const parsed = String(lyrics).includes('<tt') ? parseTTML(lyrics) : parseInlineTimedLrc(lyrics);
+    const syncLevel = String(timingType || '').toLowerCase() === 'syllable' ? 'syllable' : parsed.syncLevel;
+    const priority = syncLevel === 'syllable' ? 95 : 75;
+    return [{lines: parsed.lines, syncLevel, _source: 'BiniLyrics (Better Lyrics経由)', priority}];
+  },
+  musixmatch({wordByWord, synced}) {
+    const _source = 'Musixmatch (Better Lyrics経由)';
+    const found = [];
+    if (typeof wordByWord === 'string' && wordByWord.trim()) {
+      const parsed = parseInlineTimedLrc(wordByWord);
+      const byWord = parsed.syncLevel === 'word';
+      found.push({lines: parsed.lines, syncLevel: byWord ? 'word' : 'line', _source, priority: byWord ? 90 : 58});
+    }
+    if (typeof synced === 'string' && synced.trim()) {
+      found.push({lines: parseLRC(synced), syncLevel: 'line', _source, priority: 60});
+    }
+    return found;
+  },
+  lrclib({synced}) {
+    if (typeof synced !== 'string' || !synced.trim()) return [];
+    return [{lines: parseLRC(synced), syncLevel: 'line', _source: 'LRCLIB (Better Lyrics経由)', priority: 70}];
+  },
+  qq({lyrics}) {
+    if (!lyrics) return [];
+    const {lines, syncLevel} = parseQrc(unwrapLyrics(lyrics, 'lyrics'));
+    return [{lines, syncLevel, _source: 'Better Lyrics Portato', priority: syncLevel === 'word' ? 88 : 62}];
+  },
+  kugou({lyrics}) {
+    if (!lyrics) return [];
+    const {lines, syncLevel} = parseInlineTimedLrc(unwrapLyrics(lyrics, 'lyrics'));
+    return [{lines, syncLevel, _source: 'Better Lyrics Legato', priority: syncLevel === 'word' ? 84 : 65}];
+  }
+};
+
 function parseBetterLyricsSse(raw, duration, info) {
   const candidates = [];
-  const add = (result, priority) => {
-    if (result && result.lines && result.lines.length) candidates.push({...result, priority});
-  };
-
-  const blocks = String(raw || '').split(/\n\n|\r\n\r\n/);
-  for (const block of blocks) {
-    let eventName = '';
-    const dataLines = [];
-    for (const line of block.split(/\r?\n/)) {
-      if (line.startsWith('event:')) eventName = line.slice(6).trim();
-      // SSE: drop only the one optional space after "data:", and join lines with "\n".
-      else if (line.startsWith('data:')) dataLines.push(line.slice(line.startsWith('data: ') ? 6 : 5));
-    }
-    const dataText = dataLines.join('\n').trim();
-    if (eventName !== 'provider' || !dataText || dataText === '[DONE]') continue;
-    let data;
-    try {
-      data = JSON.parse(dataText);
-    } catch (_) {
-      continue;
-    }
-    const provider = String((data && data.provider) || '').toLowerCase();
-    const results = data && data.results;
-    if (!provider || !results) continue;
-
-    if (provider === 'golyrics' && results.lyrics) {
-      let ttml = results.lyrics;
-      try {
-        const parsed = JSON.parse(ttml);
-        if (parsed && parsed.ttml) ttml = parsed.ttml;
-      } catch (_) {}
-      const p = parseTTML(ttml);
-      add({lines: p.lines, syncLevel: p.syncLevel, _source: 'Better Lyrics'}, p.syncLevel === 'syllable' ? 100 : 80);
-    }
-
-    if (provider === 'binimum' && results.lyrics) {
-      const p = String(results.lyrics).includes('<tt')
-        ? parseTTML(results.lyrics)
-        : parseInlineTimedLrc(results.lyrics);
-      const timing = String(results.timingType || '').toLowerCase();
-      const level = timing === 'syllable' ? 'syllable' : p.syncLevel;
-      add(
-        {lines: p.lines, syncLevel: level, _source: 'BiniLyrics (Better Lyrics経由)'},
-        level === 'syllable' ? 95 : 75
-      );
-    }
-
-    if (provider === 'musixmatch') {
-      if (typeof results.wordByWord === 'string' && results.wordByWord.trim()) {
-        const p = parseInlineTimedLrc(results.wordByWord);
-        add(
-          {
-            lines: p.lines,
-            syncLevel: p.syncLevel === 'word' ? 'word' : 'line',
-            _source: 'Musixmatch (Better Lyrics経由)'
-          },
-          p.syncLevel === 'word' ? 90 : 58
-        );
-      }
-      if (typeof results.synced === 'string' && results.synced.trim()) {
-        add({lines: parseLRC(results.synced), syncLevel: 'line', _source: 'Musixmatch (Better Lyrics経由)'}, 60);
-      }
-    }
-
-    if (provider === 'lrclib') {
-      if (typeof results.synced === 'string' && results.synced.trim()) {
-        add({lines: parseLRC(results.synced), syncLevel: 'line', _source: 'LRCLIB (Better Lyrics経由)'}, 70);
-      }
-    }
-
-    if (provider === 'qq' && results.lyrics) {
-      let decoded = results.lyrics;
-      try {
-        const x = JSON.parse(decoded);
-        if (x && x.lyrics) decoded = x.lyrics;
-      } catch (_) {}
-      const p = parseQrc(decoded);
-      add({lines: p.lines, syncLevel: p.syncLevel, _source: 'Better Lyrics Portato'}, p.syncLevel === 'word' ? 88 : 62);
-    }
-
-    if (provider === 'kugou' && results.lyrics) {
-      let decoded = results.lyrics;
-      try {
-        const x = JSON.parse(decoded);
-        if (x && x.lyrics) decoded = x.lyrics;
-      } catch (_) {}
-      const p = parseInlineTimedLrc(decoded);
-      add({lines: p.lines, syncLevel: p.syncLevel, _source: 'Better Lyrics Legato'}, p.syncLevel === 'word' ? 84 : 65);
-    }
+  for (const block of String(raw || '').split(/\n\n|\r\n\r\n/)) {
+    const event = parseSseEvent(block);
+    if (event?.name !== 'provider' || !event.data?.results) continue;
+    const service = String(event.data.provider || '').toLowerCase();
+    if (!Object.hasOwn(BETTER_LYRICS_SERVICES, service)) continue;
+    candidates.push(...BETTER_LYRICS_SERVICES[service](event.data.results).filter(found => found.lines?.length));
   }
-
-  candidates.sort((a, b) => {
-    const langA = lyricsLanguageFit(a, info);
-    const langB = lyricsLanguageFit(b, info);
-    if (langA !== langB) return langB - langA;
-    return (b.priority || 0) - (a.priority || 0);
-  });
+  candidates.sort((a, b) => lyricsLanguageFit(b, info) - lyricsLanguageFit(a, info) || b.priority - a.priority);
   return candidates.find(candidate => lyricsLanguageFit(candidate, info) >= 0) || null;
 }
 
@@ -574,112 +554,94 @@ async function fetchFromBiniLyrics(info, duration, trackKey) {
 async function fetchFromLrclib(info, duration, trackKey) {
   const titles = titleVariants(info.title);
   const artists = artistVariants(info.artist);
+  const fromLrc = lrc => ({lines: parseLRC(lrc), syncLevel: 'line', _source: 'LRCLIB'});
+  // Asks once per query, one after another with a pause, until one gives lyrics; null when none does, or
+  // when another song is wanted by then.
+  const tryEach = async (queries, {status, path, pause, read}) => {
+    for (let i = 0; i < queries.length; i++) {
+      if (!trackKeyWanted(trackKey)) return null;
+      providerStatus(trackKey, `${status}… ${i + 1}/${queries.length}`);
+      const res = await fetchJson(`https://lrclib.net/api/${path}?${new URLSearchParams(queries[i].params)}`);
+      const found = res.ok && res.data ? read(res.data, queries[i]) : null;
+      if (found) return found;
+      await sleep(pause);
+    }
+    return null;
+  };
+  const bestOf = (results, title, artist) => {
+    const lrc = Array.isArray(results) && bestSearchResult(results, title, artist, duration)?.syncedLyrics;
+    return lrc ? fromLrc(lrc) : null;
+  };
+  const byWords = words => uniq(words).map(q => ({params: {q}}));
+  const lastTitle = titles[titles.length - 1];
 
   // 取得条件のartist表記がYouTubeチャンネル名になっている場合でも、
   // 曲名中心の全文検索ならLRCLIB上の正式アーティスト表記を見つけられる。
   // 多数の厳密GETを順番に試す前に実行し、「存在する歌詞」の初回表示を速くする。
-  const fastQueries = uniq([
-    `${titles[0] || info.title} ${artists[0] || ''}`,
-    titles[0] || info.title,
-    titles[titles.length - 1] || info.title
-  ]);
-  for (let i = 0; i < fastQueries.length; i++) {
-    if (!trackKeyWanted(trackKey)) return null;
-    providerStatus(trackKey, `LRCLIBで同期歌詞を高速検索中… ${i + 1}/${fastQueries.length}`);
-    const p = new URLSearchParams({q: fastQueries[i]});
-    const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
-    if (res.ok && Array.isArray(res.data)) {
-      const candidate = bestSearchResult(res.data, info.title, info.artist, duration);
-      if (candidate && candidate.syncedLyrics) {
-        const lines = parseLRC(candidate.syncedLyrics);
-        if (lines.length) return {lines, syncLevel: 'line', _source: 'LRCLIB'};
+  const fast = await tryEach(
+    byWords([`${titles[0] || info.title} ${artists[0] || ''}`, titles[0] || info.title, lastTitle || info.title]),
+    {
+      status: 'LRCLIBで同期歌詞を高速検索中',
+      path: 'search',
+      pause: 80,
+      read: data => {
+        const found = bestOf(data, info.title, info.artist);
+        return found?.lines.length ? found : null;
       }
     }
-    await sleep(80);
-  }
+  );
+  if (fast || !trackKeyWanted(trackKey)) return fast;
 
-  const getAttempts = [];
-  for (const t of titles.slice(0, 3)) {
-    for (const a of artists.slice(0, 2)) {
-      getAttempts.push({t, a, album: info.album, duration});
-      getAttempts.push({t, a, album: '', duration});
-      getAttempts.push({t, a, album: '', duration: null});
+  // The exact song: with its album and length, then with less and less.
+  const exactQuery = (title, artist, album, length) => {
+    const params = {track_name: title, artist_name: artist};
+    if (album) params.album_name = album;
+    if (length) params.duration = String(Math.round(length));
+    return {title, artist, length, params};
+  };
+  const exact = await tryEach(
+    titles
+      .slice(0, 3)
+      .flatMap(title =>
+        artists
+          .slice(0, 2)
+          .flatMap(artist => [
+            exactQuery(title, artist, info.album, duration),
+            exactQuery(title, artist, '', duration),
+            exactQuery(title, artist, '', null)
+          ])
+      ),
+    {
+      status: 'LRCLIBで同期歌詞を探し中',
+      path: 'get',
+      pause: 150,
+      read: (data, {title, artist, length}) =>
+        data.syncedLyrics && scoreResult(data, title, artist, length) >= 120 ? fromLrc(data.syncedLyrics) : null
     }
-  }
+  );
+  if (exact || !trackKeyWanted(trackKey)) return exact;
 
-  for (let i = 0; i < getAttempts.length; i++) {
-    if (!trackKeyWanted(trackKey)) return null;
-    const x = getAttempts[i];
-    providerStatus(trackKey, `LRCLIBで同期歌詞を探し中… ${i + 1}/${getAttempts.length}`);
-    const p = new URLSearchParams({track_name: x.t, artist_name: x.a});
-    if (x.album) p.set('album_name', x.album);
-    if (x.duration) p.set('duration', String(Math.round(x.duration)));
-    const res = await fetchJson(`https://lrclib.net/api/get?${p.toString()}`);
-    if (res.ok && res.data && (res.data.syncedLyrics || res.data.plainLyrics)) {
-      if (res.data.syncedLyrics && scoreResult(res.data, x.t, x.a, x.duration) >= 120) {
-        return {
-          lines: parseLRC(res.data.syncedLyrics),
-          syncLevel: 'line',
-          _source: 'LRCLIB'
-        };
-      }
+  // Every way of writing the title and the artist.
+  const spelled = await tryEach(
+    titles.flatMap(title => artists.map(artist => ({title, artist, params: {track_name: title, artist_name: artist}}))),
+    {
+      status: 'LRCLIBで表記を変えて探し中',
+      path: 'search',
+      pause: 130,
+      read: (data, {title, artist}) => bestOf(data, title, artist)
     }
-    await sleep(150);
-  }
+  );
+  if (spelled || !trackKeyWanted(trackKey)) return spelled;
 
-  const structuredAttempts = [];
-  for (const t of titles) {
-    for (const a of artists) structuredAttempts.push({t, a});
-  }
-
-  for (let i = 0; i < structuredAttempts.length; i++) {
-    if (!trackKeyWanted(trackKey)) return null;
-    const x = structuredAttempts[i];
-    providerStatus(trackKey, `LRCLIBで表記を変えて探し中… ${i + 1}/${structuredAttempts.length}`);
-    const p = new URLSearchParams({track_name: x.t, artist_name: x.a});
-    const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
-    if (res.ok && Array.isArray(res.data)) {
-      const candidate = bestSearchResult(res.data, x.t, x.a, duration);
-      if (candidate) {
-        if (candidate.syncedLyrics) {
-          return {
-            lines: parseLRC(candidate.syncedLyrics),
-            syncLevel: 'line',
-            _source: 'LRCLIB'
-          };
-        }
-      }
+  return tryEach(
+    byWords([`${titles[0]} ${artists[0] || ''}`, `${lastTitle} ${artists[artists.length - 1] || ''}`, lastTitle]),
+    {
+      status: 'LRCLIBの広い検索で探し中',
+      path: 'search',
+      pause: 130,
+      read: data => bestOf(data, info.title, info.artist)
     }
-    await sleep(130);
-  }
-
-  const queries = uniq([
-    `${titles[0]} ${artists[0] || ''}`,
-    `${titles[titles.length - 1]} ${artists[artists.length - 1] || ''}`,
-    titles[titles.length - 1]
-  ]);
-
-  for (let i = 0; i < queries.length; i++) {
-    if (!trackKeyWanted(trackKey)) return null;
-    providerStatus(trackKey, `LRCLIBの広い検索で探し中… ${i + 1}/${queries.length}`);
-    const p = new URLSearchParams({q: queries[i]});
-    const res = await fetchJson(`https://lrclib.net/api/search?${p.toString()}`);
-    if (res.ok && Array.isArray(res.data)) {
-      const candidate = bestSearchResult(res.data, info.title, info.artist, duration);
-      if (candidate) {
-        if (candidate.syncedLyrics) {
-          return {
-            lines: parseLRC(candidate.syncedLyrics),
-            syncLevel: 'line',
-            _source: 'LRCLIB'
-          };
-        }
-      }
-    }
-    await sleep(130);
-  }
-
-  return null;
+  );
 }
 
 // ---------- Better Lyrics Kugou / QQ系 ----------

@@ -237,7 +237,7 @@ test('candidate list: a drawn pin (filled when pinned), a check on the chosen on
   assert.match(css, /\.ytmls-recommendation-badge\[data-level="high"\]::before \{ background: #30d158;/);
   const panel = featureSource('lyrics-panel');
   assert.doesNotMatch(panel, /📌/, 'no emoji pin');
-  assert.match(panel, /pinButton\.dataset\.pinned = String\(isPinned\);/);
+  assert.match(panel, /button\.dataset\.pinned = String\(pinned\);/);
 });
 
 test('labels stay sharp: no SVG lens on an element that has text; pills carry it on a layer behind', () => {

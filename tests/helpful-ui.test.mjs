@@ -183,7 +183,7 @@ test('the empty-state text stays under the open "…" menu (the panel text, move
   const js = fs.readFileSync('extension/empty-width.js', 'utf8');
   assert.match(js, /part\.style\.translate = /);
   assert.match(js, /overlay\.style\.visibility = .hidden.;/);
-  assert.match(js, /toggle\('ytmls-lyrics-pane-open', paneOpen\)/);
+  assert.match(js, /mark\('ytmls-lyrics-pane-open', paneOpen\)/);
   assert.match(js, /document\.addEventListener\?\.\('toggle',/);
   const css = fs.readFileSync('extension/lyrics-position.css', 'utf8');
   assert.match(css, /html\.ytmls-lyrics-pane-open #ytmls-empty-width-overlay \{/);

@@ -1043,7 +1043,10 @@ test('a song change does not walk the page: empty-state overlay and Music Glass 
     /document\.getElementById\('ytmls-panel'\)\?\.querySelector\('#ytmls-empty, #ytmls-searching'\)/,
     'inside the panel, not the crossfade copy'
   );
-  assert.match(ew, /playerPage\.querySelector\('tp-yt-paper-tabs'\)/);
+  assert.match(
+    ew,
+    /for \(const selector of \['tp-yt-paper-tabs',[\s\S]{0,60}\]\) \{\s*const found = playerPage\.querySelector\(selector\);/
+  );
   assert.match(glass, /const host = keptQuery\('ytmusic-player-bar'\);/);
   assert.match(glass, /const page = keptQuery\('ytmusic-player-page'\);/);
 });
