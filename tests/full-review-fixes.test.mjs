@@ -826,3 +826,46 @@ test('closing fullscreen after a play or pause in it: the page cover takes its s
   const settle = fly.indexOf('if (!opening) settlePageCover();');
   assert.ok(settle > 0 && settle < fly.indexOf('practiceCoverSource()'), 'before it is measured');
 });
+
+test('the time over a lyric line sits above its furigana, also where the font makes its box tall', () => {
+  const src = read('src/content/practice-menu.js');
+  const start = src.indexOf('const LINE_TIME_HEIGHT');
+  const c = vm.createContext({getComputedStyle: el => el.css});
+  vm.runInContext(src.slice(start, src.indexOf('\n}\n', start) + 3), c);
+  const row = (rts, scale = 1) => {
+    const set = {};
+    return {
+      set,
+      offsetHeight: 90,
+      css: {paddingTop: '12px'},
+      getBoundingClientRect: () => ({top: 100, height: 90 * scale}),
+      querySelectorAll: () =>
+        rts.map(([top, bottom, size]) => ({
+          css: {fontSize: size + 'px'},
+          getBoundingClientRect: () => ({
+            top: 100 + top * scale,
+            bottom: 100 + bottom * scale,
+            height: (bottom - top) * scale
+          })
+        })),
+      style: {setProperty: (name, value) => (set[name] = value), removeProperty: name => delete set[name]}
+    };
+  };
+  const top = r => (c.placeLineTime(r), r.set['--ytmls-time-top']);
+  // Fullscreen: a box from 4 to 24 with letters of 16px in its middle, so they start at 6.
+  assert.equal(top(row([[4, 24, 16]])), '-8px'); // 12px high: ends at 4, above the letters
+  assert.equal(top(row([[4, 24, 16]], 0.5)), '-8px', 'the same while the line is drawn smaller');
+  assert.equal(
+    top(
+      row([
+        [90, 110, 16],
+        [4, 24, 16]
+      ])
+    ),
+    '-8px',
+    'the first of the rows counts'
+  );
+  assert.equal(top(row([])), undefined, 'no furigana: where it was');
+  assert.equal(top(row([[40, 60, 16]])), undefined, 'furigana far below: where it was');
+  assert.match(read('extension/styles/style.css'), /top: var\(--ytmls-time-top,/);
+});

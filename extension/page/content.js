@@ -13146,6 +13146,25 @@ function lyricLineTimeLabel(seconds) {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+// Furigana reaches up into the line's top padding, where the time sits (all the way in fullscreen, and
+// how far depends on the font): the time goes just above the furigana as it is drawn. The top of its
+// letters is taken from the middle of its box, which some fonts make much taller than the letters.
+const LINE_TIME_HEIGHT = 12;
+function placeLineTime(row) {
+  let top = Infinity;
+  const box = row.getBoundingClientRect();
+  const scale = box.height / row.offsetHeight || 1;
+  for (const rt of row.querySelectorAll('rt')) {
+    const r = rt.getBoundingClientRect();
+    if (!r.height) continue;
+    const letters = parseFloat(getComputedStyle(rt).fontSize) || 0;
+    top = Math.min(top, ((r.top + r.bottom) / 2 - box.top) / scale - letters / 2);
+  }
+  const above = Math.floor(top) - LINE_TIME_HEIGHT - 2;
+  if (Number.isFinite(above) && above < parseFloat(getComputedStyle(row).paddingTop) - LINE_TIME_HEIGHT) {
+    row.style.setProperty('--ytmls-time-top', above + 'px');
+  } else row.style.removeProperty('--ytmls-time-top');
+}
 document.addEventListener?.(
   'pointerover',
   event => {
@@ -13176,6 +13195,7 @@ document.addEventListener?.(
       if (Number.isFinite(time)) label = lyricLineTimeLabel(time);
     }
     if (label) {
+      placeLineTime(row);
       if (row.dataset.time !== label) row.dataset.time = label;
     } else if (row.dataset.time) {
       delete row.dataset.time;

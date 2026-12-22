@@ -2849,7 +2849,8 @@ html.ytmls-fullscreen-still #ytmls-panel :is(.ytmls-line, .ytmls-word) {
   :is(#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line)[data-time]:hover::after {
     content: attr(data-time);
     position: absolute;
-    top: calc(var(--ytmls-line-pad, 12px) - 12px);
+    /* --ytmls-time-top: just above the furigana, when the line has some (practice-menu.js placeLineTime). */
+    top: var(--ytmls-time-top, calc(var(--ytmls-line-pad, 12px) - 12px));
     left: 0;
     right: 0;
     height: 12px;
