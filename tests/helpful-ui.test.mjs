@@ -129,7 +129,10 @@ test('reload notice is a compact card with a title, one line, a capsule button a
   const src = fs.readFileSync('src/content/remote-fetch.js', 'utf8');
   assert.match(src, /歌詞シンクロが新しくなりました/);
   assert.match(src, /ページを再読み込みすると、続けて使えます。/);
-  assert.match(src, /className = "ytmls-reload-go"[\s\S]*type: "reload-page"[\s\S]*location\.reload\(\)/);
+  assert.match(
+    src,
+    /className = "ytmls-reload-go"[\s\S]*addEventListener\("click", reloadMusicPage\)[\s\S]*type: "reload-page"[\s\S]*location\.reload\(\)/
+  );
   assert.match(src, /className = "ytmls-reload-close"[\s\S]*banner\.remove\(\)/);
   const css = fs.readFileSync('extension/styles/style.css', 'utf8');
   assert.match(css, /#ytmls-reload-notice \{[^}]*display:flex[^}]*border-radius:999px/);

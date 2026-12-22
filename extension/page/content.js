@@ -5876,14 +5876,7 @@ function runtimeAvailable(error = null) {
     button.type = 'button';
     button.className = 'ytmls-reload-go';
     button.textContent = '再読み込み';
-    // Reload through the player bridge (page side), which first drops YouTube Music's own
-    // "reload this site?" question; reload here if the bridge does not answer.
-    button.addEventListener('click', () => {
-      try {
-        globalThis.ytmlsBridge?.send({type: 'reload-page'});
-      } catch (_) {}
-      setTimeout(() => location.reload(), 600);
-    });
+    button.addEventListener('click', reloadMusicPage);
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'ytmls-reload-close';
@@ -6090,6 +6083,15 @@ function buildBoiduParams(info, duration) {
   return p;
 }
 
+// Reload through the player bridge (page side), which first drops YouTube Music's own
+// "reload this site?" question; reload here if the bridge does not answer.
+function reloadMusicPage() {
+  try {
+    globalThis.ytmlsBridge?.send({type: 'reload-page'});
+  } catch (_) {}
+  setTimeout(() => location.reload(), 600);
+}
+
 // Feature: native-lyrics.js
 // Same-origin, anonymous YouTube Music requests. Never forward cookies or auth tokens.
 const nativeLyricsWarnings = new Map();
@@ -6242,6 +6244,12 @@ async function testYouTubeMusicLyrics() {
 
 function bindProviderTestListener() {
   chrome.runtime.onMessage.addListener((message, sender, reply) => {
+    if (message?.type === 'YTMLS_RELOAD_PAGE' && sender.id === chrome.runtime.id) {
+      // YouTube Musicを再読み込み on the backup page (after-change.js).
+      reply(true);
+      reloadMusicPage();
+      return;
+    }
     if (message?.type !== 'YTMLS_TEST_YTM' || sender.id !== chrome.runtime.id) return;
     testYouTubeMusicLyrics().then(reply, () => reply({state: 'error'}));
     return true;

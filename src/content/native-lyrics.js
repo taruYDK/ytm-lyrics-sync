@@ -149,6 +149,12 @@ async function testYouTubeMusicLyrics() {
 
 function bindProviderTestListener() {
   chrome.runtime.onMessage.addListener((message, sender, reply) => {
+    if (message?.type === 'YTMLS_RELOAD_PAGE' && sender.id === chrome.runtime.id) {
+      // YouTube Musicを再読み込み on the backup page (after-change.js).
+      reply(true);
+      reloadMusicPage();
+      return;
+    }
     if (message?.type !== 'YTMLS_TEST_YTM' || sender.id !== chrome.runtime.id) return;
     testYouTubeMusicLyrics().then(reply, () => reply({state: 'error'}));
     return true;

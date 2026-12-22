@@ -263,7 +263,7 @@ document.getElementById('deleteTracks').addEventListener('click', async () => {
     .map(track => track.title || track.id);
   const agreed = await askConfirm({
     title: `${ids.length}曲の保存データを削除しますか？`,
-    text: `${names.join('\n')}${ids.length > names.length ? `\nほか${ids.length - names.length}曲` : ''}\n\n補正・編集・固定した歌詞・自分で入れた歌詞・手動検索の条件・ふりがな・曲ごとの表示を、すべて削除します。元に戻すにはバックアップが必要です。`,
+    text: `${names.join('\n')}${ids.length > names.length ? `\nほか${ids.length - names.length}曲` : ''}\n\n補正・編集・固定した歌詞・自分で入れた歌詞・手動検索の条件・ふりがな・曲ごとの表示を、すべて削除します。1時間以内なら「元に戻す」で戻せます（とても大きいデータを除く）。`,
     action: '削除',
     destructive: true
   });
@@ -273,10 +273,7 @@ document.getElementById('deleteTracks').addEventListener('click', async () => {
     await mutateData({action: 'deleteTracks', videoIds: ids});
     selectedTracks.clear();
     await refreshSavedTracks();
-    showListStatus(
-      `${ids.length}曲の保存データを削除しました。YouTube Musicを再読み込みしてください。バックアップがあれば復元できます。`,
-      'success'
-    );
+    await showChanged(`${ids.length}曲の保存データを削除しました。`, listStatusEl);
   } catch (error) {
     showListStatus(`削除処理を確認できませんでした: ${error.message} 一覧を更新して確認してください。`, 'error');
   } finally {

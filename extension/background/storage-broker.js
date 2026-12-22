@@ -214,8 +214,90 @@ function timingPoints(entry) {
   return points;
 }
 
+// What the backup page's last deletion or restore changed, so it can be undone within an hour: for each
+// song's data and each setting, what it was and what it became. In session storage only (a deleted song
+// is not kept on disk); one too big for it (10 MB) cannot be undone.
+const BACKUP_UNDO_KEY = 'ytmlsBackupUndoV1';
+const BACKUP_UNDO_MS = 60 * 60 * 1000;
+function areaCall(area, method, value) {
+  return new Promise((resolve, reject) => {
+    chrome.storage[area][method](value, result => {
+      const error = chrome.runtime.lastError;
+      if (error) reject(new Error(error.message));
+      else resolve(result);
+    });
+  });
+}
+const sameData = (a, b) => readingSnapshot(a ?? null) === readingSnapshot(b ?? null);
+async function rememberBackupUndo(kind, before, after, settings) {
+  if (!chrome.storage.session) return;
+  await areaCall('session', 'remove', BACKUP_UNDO_KEY);
+  const local = [];
+  for (const key of Object.keys(after)) {
+    for (const id of new Set([...Object.keys(before[key]), ...Object.keys(after[key])])) {
+      const change = {key, id, before: before[key][id] ?? null, after: after[key][id] ?? null};
+      if (!sameData(change.before, change.after)) local.push(change);
+    }
+  }
+  const sync = Object.keys(settings?.after || {})
+    .map(key => ({key, before: settings.before?.[key] ?? null, after: settings.after[key]}))
+    .filter(change => !sameData(change.before, change.after));
+  if (!local.length && !sync.length) return;
+  await areaCall('session', 'set', {[BACKUP_UNDO_KEY]: {kind, at: Date.now(), local, sync}});
+}
+async function readBackupUndo() {
+  if (!chrome.storage.session) return null;
+  const record = (await areaCall('session', 'get', BACKUP_UNDO_KEY))?.[BACKUP_UNDO_KEY];
+  if (record && Date.now() - record.at > BACKUP_UNDO_MS) {
+    await areaCall('session', 'remove', BACKUP_UNDO_KEY);
+    return null;
+  }
+  return record || null;
+}
+async function backupUndoInfo() {
+  const record = await readBackupUndo();
+  return {
+    ok: true,
+    data: record && {kind: record.kind, at: record.at, songs: new Set(record.local.map(change => change.id)).size}
+  };
+}
+// Only what is still as the deletion or the restore left it goes back: a song or setting changed since
+// then keeps the newer one (kept: how many).
+async function undoBackup() {
+  const record = await readBackupUndo();
+  if (!record) throw new Error('元に戻せる時間が過ぎました。');
+  let kept = 0;
+  const goesBack = (now, change) => {
+    if (sameData(now, change.after)) return true;
+    if (!sameData(now, change.before)) kept++;
+    return false;
+  };
+  const maps = await readMaps([...new Set(record.local.map(change => change.key))]);
+  for (const change of record.local) {
+    if (!goesBack(maps[change.key][change.id], change)) continue;
+    if (change.before === null) delete maps[change.key][change.id];
+    else maps[change.key][change.id] = change.before;
+  }
+  if (record.local.length) await localDataCall('set', maps);
+  if (record.sync.length) {
+    const now = await areaCall(
+      'sync',
+      'get',
+      record.sync.map(change => change.key)
+    );
+    const back = record.sync.filter(change => goesBack(now[change.key], change));
+    const values = back.filter(change => change.before !== null).map(change => [change.key, change.before]);
+    const absent = back.filter(change => change.before === null).map(change => change.key);
+    if (values.length) await areaCall('sync', 'set', Object.fromEntries(values));
+    if (absent.length) await areaCall('sync', 'remove', absent);
+  }
+  await areaCall('session', 'remove', BACKUP_UNDO_KEY);
+  return {ok: true, data: {kind: record.kind, kept}};
+}
+
 async function restoreBackup(message) {
   YTMLSBackupValidation.local(message.data);
+  const before = await readMaps(USER_DATA_KEYS);
   const changed = {};
   for (const key of USER_DATA_KEYS) {
     if (hasOwn(message.data || {}, key)) {
@@ -229,7 +311,9 @@ async function restoreBackup(message) {
       changed[key] = {};
     }
   }
-  return saveMaps(changed);
+  const saved = await saveMaps(changed);
+  await rememberBackupUndo('restore', before, changed, message.settings).catch(() => {});
+  return saved;
 }
 
 async function deleteTracks(message) {
@@ -237,8 +321,11 @@ async function deleteTracks(message) {
     throw new Error('曲IDが不正です。');
   }
   const maps = await readMaps(USER_DATA_KEYS);
+  const before = Object.fromEntries(Object.entries(maps).map(([key, map]) => [key, {...map}]));
   for (const map of Object.values(maps)) for (const id of message.videoIds) delete map[id];
-  return saveMaps(maps);
+  const saved = await saveMaps(maps);
+  await rememberBackupUndo('delete', before, maps).catch(() => {});
+  return saved;
 }
 
 // Edits are kept by candidate; those of the user's own lyrics end with them. True when the song had edits.
@@ -310,6 +397,8 @@ async function saveLyricsEdit(message) {
 const USER_DATA_ACTIONS = new Map(
   Object.entries({
     undo: undoChange,
+    backupUndoInfo,
+    undoBackup,
     readReadings,
     migrateReadings,
     nudgeTiming,

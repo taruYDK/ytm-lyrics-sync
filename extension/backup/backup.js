@@ -49,10 +49,14 @@ async function restoreBackupData(syncData, localData, partial = false) {
   const before = keys.length ? await storageGet(chrome.storage.sync, keys) : {};
   if (keys.length) await storageSet(chrome.storage.sync, syncData);
   try {
-    // A full restore always runs, so categories missing from the backup are cleared too.
-    if (Object.keys(localData).length || !partial) {
-      await mutateData({action: 'restore', data: localData, merge: partial});
-    }
+    // Always sent, also without songs: a full restore clears the categories missing from the backup, and
+    // what was changed (the settings too) is remembered there for 元に戻す.
+    await mutateData({
+      action: 'restore',
+      data: localData,
+      merge: partial,
+      settings: {before: selectKeys(before, keys), after: syncData}
+    });
   } catch (error) {
     if (keys.length) {
       try {
@@ -86,6 +90,16 @@ function selectKeys(value, allowedKeys) {
   return Object.fromEntries(
     allowedKeys.filter(key => Object.prototype.hasOwnProperty.call(source, key)).map(key => [key, source[key]])
   );
+}
+
+// What the chosen file holds, before it replaces anything: an old file chosen by mistake shows.
+async function backupContents(exportedAt, localData) {
+  const songs = data => new Set(LOCAL_KEYS.flatMap(key => Object.keys(data[key] || {}))).size;
+  const date = new Date(exportedAt);
+  const written = Number.isNaN(date.getTime())
+    ? ''
+    : `${date.toLocaleString('ja-JP', {year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit'})}に書き出したファイル\n`;
+  return `${written}曲のデータ：${songs(localData)}曲（今は${songs(await storageGet(chrome.storage.local, LOCAL_KEYS))}曲）\n\n`;
 }
 
 // For the settings around this page (popup/backup-view.js).
@@ -217,18 +231,25 @@ importFile.addEventListener('change', async () => {
     const confirmation = recovered.skipped.length
       ? '設定と正常な曲のデータを復元します。除外した曲と、バックアップにない曲は、今のまま残します。'
       : '今の設定と曲のデータを、バックアップの内容で置き換えます。';
-    if (!(await askConfirm({title: 'バックアップから復元しますか？', text: warning + confirmation, action: '復元'}))) {
+    const contents = await backupContents(backup.exportedAt ?? NaN, localData);
+    if (
+      !(await askConfirm({
+        title: 'バックアップから復元しますか？',
+        text: contents + warning + confirmation,
+        action: '復元'
+      }))
+    ) {
       showStatus('復元をキャンセルしました。');
       return;
     }
     await restoreBackupData(syncData, localData, recovered.skipped.length > 0);
     restoredHere = true;
     await refreshSavedTracks();
-    showStatus(
-      (recovered.skipped.length
+    await showChanged(
+      recovered.skipped.length
         ? `正常なデータを復元しました。不正な${recovered.skipped.length}件は除外し、既存データを保持しました。`
-        : '復元しました。') + 'YouTube Musicのタブを再読み込みしてください。',
-      'success'
+        : '復元しました。',
+      statusEl
     );
   } catch (error) {
     showStatus(`復元に失敗しました: ${error.message}`, 'error');

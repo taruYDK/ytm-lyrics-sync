@@ -68,7 +68,10 @@ test('partial backup import reports rejected songs and requests a preserving mer
       prompts.push(text);
       return true;
     },
-    chrome: {storage: {sync: {}}, runtime: {}},
+    chrome: {storage: {sync: {}, local: {get: (keys, cb) => cb({ytmlsLocalLyricsV200: {x: {}, y: {}}})}}, runtime: {}},
+    showChanged: async (message, el) => {
+      el.textContent = message;
+    },
     managerBusy: false,
     selectedTracks: new Set(),
     refreshSavedTracks: async () => {},
@@ -83,6 +86,7 @@ test('partial backup import reports rejected songs and requests a preserving mer
         JSON.stringify({
           format: 'ytm-lyrics-sync-backup',
           formatVersion: 1,
+          exportedAt: '2026-12-22T03:00:00.000Z',
           sync: {},
           local: {ytmlsLocalLyricsV200: {bad: {rawLrc: 42}, good: {rawLrc: '[00:00]good'}}}
         })
@@ -92,6 +96,7 @@ test('partial backup import reports rejected songs and requests a preserving mer
   assert.equal(operations.length, 1);
   assert.equal(operations[0].merge, true);
   assert.deepEqual(Object.keys(operations[0].data.ytmlsLocalLyricsV200), ['good']);
+  assert.match(prompts[0], /^2026年12月2\d日.*に書き出したファイル\n曲のデータ：1曲（今は2曲）/);
   assert.match(prompts[0], /1件/);
   assert.match(prompts[0], /バックアップにない曲は、今のまま残します/);
   assert.doesNotMatch(prompts[0], /置き換えます/);

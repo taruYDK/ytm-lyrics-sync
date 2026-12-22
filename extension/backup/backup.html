@@ -29,7 +29,11 @@
           <div class="row">
             <div class="row-text">
               <span class="row-title">バックアップから復元</span>
-              <span class="row-sub">書き出したファイルを選ぶと、今のデータと置き換わります。<span class="popup-only">別のタブで開きます。</span></span>
+              <span class="row-sub"
+                >書き出したファイルを選ぶと、今のデータと置き換わります。復元の前に中身を確かめられます。<span class="popup-only"
+                  >別のタブで開きます。</span
+                ></span
+              >
             </div>
             <button type="button" id="importButton" class="button">ファイルを選択…</button>
             <input type="file" id="importFile" accept="application/json,.json" hidden />
@@ -93,12 +97,12 @@
       <div class="delete-bar" id="deleteBar" hidden>
         <div id="listStatus" class="status" role="status" aria-live="polite"></div>
         <p id="deleteText" hidden>
-          <strong id="selectionCount">0曲選択</strong><span>選んだ曲について保存したものをすべて削除します。元に戻すにはバックアップが必要です。</span>
+          <strong id="selectionCount">0曲選択</strong><span>選んだ曲について保存したものをすべて削除します。1時間以内なら元に戻せます。</span>
         </p>
         <button type="button" id="deleteTracks" class="button destructive" disabled hidden>削除…</button>
       </div>
 
-      <p class="foot">削除や復元のあとは、開いている YouTube Music のタブを再読み込みしてください。</p>
+      <p class="foot">削除や復元は、開いている YouTube Music を再読み込みすると反映されます。</p>
     </main>
     <script src="../shared/details-motion.js"></script>
     <script src="../shared/backup-reminder.js"></script>
@@ -107,6 +111,7 @@
     <script src="confirm.js"></script>
     <script src="backup.js"></script>
     <script src="data-manager.js"></script>
+    <script src="after-change.js"></script>
     <script src="backup-layout.js"></script>
     <script src="../shared/ink-center.js"></script>
   </body>

@@ -43,14 +43,7 @@ function runtimeAvailable(error = null) {
     button.type = 'button';
     button.className = 'ytmls-reload-go';
     button.textContent = '再読み込み';
-    // Reload through the player bridge (page side), which first drops YouTube Music's own
-    // "reload this site?" question; reload here if the bridge does not answer.
-    button.addEventListener('click', () => {
-      try {
-        globalThis.ytmlsBridge?.send({type: 'reload-page'});
-      } catch (_) {}
-      setTimeout(() => location.reload(), 600);
-    });
+    button.addEventListener('click', reloadMusicPage);
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'ytmls-reload-close';
@@ -255,4 +248,13 @@ function buildBoiduParams(info, duration) {
   if (info.album) p.set('al', info.album);
   if (duration) p.set('d', String(Math.round(duration)));
   return p;
+}
+
+// Reload through the player bridge (page side), which first drops YouTube Music's own
+// "reload this site?" question; reload here if the bridge does not answer.
+function reloadMusicPage() {
+  try {
+    globalThis.ytmlsBridge?.send({type: 'reload-page'});
+  } catch (_) {}
+  setTimeout(() => location.reload(), 600);
 }

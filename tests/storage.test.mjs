@@ -52,6 +52,7 @@ function harness() {
   vm.runInContext(readFileSync(new URL('../extension/shared/backup-validation.js', import.meta.url), 'utf8'), context);
   vm.runInContext(readFileSync(new URL('../extension/background/storage-broker.js', import.meta.url), 'utf8'), context);
   return {
+    chrome,
     store,
     removals,
     failNext: () => {
@@ -530,4 +531,86 @@ test('undo: works when storage gives the fields back in another order', async ()
   const undone = await h.send({action: 'undo', token: first.undoToken});
   assert.equal(undone.ok, true, undone.error);
   assert.equal(h.store[key].song, undefined);
+});
+
+// chrome.storage.session and sync, as the real ones: callbacks, one key or several.
+function plainArea(store, limit = Infinity) {
+  return {
+    store,
+    get: (keys, cb) =>
+      cb(
+        structuredClone(
+          Object.fromEntries(
+            [keys]
+              .flat()
+              .filter(k => k in store)
+              .map(k => [k, store[k]])
+          )
+        )
+      ),
+    set(data, cb) {
+      if (JSON.stringify(data).length > limit) throw new Error('quota');
+      Object.assign(store, structuredClone(data));
+      cb();
+    },
+    remove(keys, cb) {
+      for (const key of [keys].flat()) delete store[key];
+      cb();
+    }
+  };
+}
+const lyric = text => ({rawLrc: `[00:00]${text}`});
+test('backup page: a deletion can be undone, and what was changed since then is kept', async () => {
+  const key = 'ytmlsLocalLyricsV200';
+  const h = harness();
+  h.chrome.storage.session = plainArea({});
+  h.store[key] = {a: lyric('a'), b: lyric('b'), c: lyric('c')};
+  assert.equal((await h.send({action: 'backupUndoInfo'})).data, null);
+  await h.send({action: 'deleteTracks', videoIds: ['a', 'b']});
+  assert.deepEqual(Object.keys(h.store[key]), ['c']);
+  const info = (await h.send({action: 'backupUndoInfo'})).data;
+  assert.deepEqual([info.kind, info.songs], ['delete', 2]);
+  h.store[key].b = lyric('new b');
+  h.store[key].d = lyric('d');
+  const undone = await h.send({action: 'undoBackup'});
+  assert.deepEqual({...undone.data}, {kind: 'delete', kept: 1});
+  assert.equal(h.store[key].a.rawLrc, '[00:00]a');
+  assert.equal(h.store[key].b.rawLrc, '[00:00]new b');
+  assert.deepEqual(Object.keys(h.store[key]).sort(), ['a', 'b', 'c', 'd']);
+  assert.equal((await h.send({action: 'undoBackup'})).ok, false, 'once');
+});
+test('backup page: undoing a restore brings back the songs and the settings, also the absent ones', async () => {
+  const key = 'ytmlsLocalLyricsV200';
+  const h = harness();
+  h.chrome.storage.session = plainArea({});
+  const sync = {wordGlow: true, fontSize: 40, lyricsWeight: 'bold'}; // as the restore left them, one changed since
+  h.chrome.storage.sync = plainArea(sync);
+  h.store[key] = {a: lyric('a'), b: lyric('b')};
+  const settings = {
+    before: {wordGlow: false, lyricsWeight: 'light'},
+    after: {wordGlow: true, fontSize: 40, lyricsWeight: 'regular'}
+  };
+  await h.send({action: 'restore', data: {[key]: {b: lyric('old b'), z: lyric('z')}}, settings});
+  assert.deepEqual(Object.keys(h.store[key]).sort(), ['b', 'z']);
+  const undone = await h.send({action: 'undoBackup'});
+  assert.deepEqual({...undone.data}, {kind: 'restore', kept: 1});
+  assert.deepEqual(Object.keys(h.store[key]).sort(), ['a', 'b']);
+  assert.equal(h.store[key].b.rawLrc, '[00:00]b');
+  assert.deepEqual(sync, {wordGlow: false, lyricsWeight: 'bold'});
+});
+test('backup page: after an hour, or with too much for session storage, there is no undo and the deletion still works', async () => {
+  const key = 'ytmlsLocalLyricsV200';
+  const h = harness();
+  const session = plainArea({});
+  h.chrome.storage.session = session;
+  h.store[key] = {a: lyric('a'), b: lyric('b')};
+  await h.send({action: 'deleteTracks', videoIds: ['a']});
+  session.store.ytmlsBackupUndoV1.at -= 61 * 60 * 1000;
+  assert.equal((await h.send({action: 'undoBackup'})).ok, false);
+  assert.equal('ytmlsBackupUndoV1' in session.store, false, 'the deleted song is not kept');
+  h.store[key].a = lyric('a');
+  await h.send({action: 'deleteTracks', videoIds: ['a']});
+  h.chrome.storage.session = plainArea(session.store, 50);
+  assert.equal((await h.send({action: 'deleteTracks', videoIds: ['b']})).ok, true);
+  assert.equal((await h.send({action: 'backupUndoInfo'})).data, null, 'and not the undo of the deletion before it');
 });
