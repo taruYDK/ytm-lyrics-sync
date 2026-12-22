@@ -55,9 +55,9 @@ test('backup file: a short name with the local date; the format name inside stay
 });
 
 test('Apple-style controls: switch without a rim, chevron disclosure, timing stepper, flat main button', () => {
-  const pages = read('extension/pages-glass.css');
+  const pages = read('extension/popup.css');
   assert.doesNotMatch(pages, /0 0 0 3px rgb\(255 255 255 \/ \.13\)/, 'the switch track has no glass rim');
-  const mac = read('extension/popup-macos.css');
+  const mac = read('extension/popup.css');
   assert.match(mac, /\.help-details > summary::-webkit-details-marker \{ display: none; \}/);
   assert.match(mac, /\.help-details > summary::after \{/);
   const timing = read('src/content/timing-offset.js');
@@ -70,7 +70,7 @@ test('Apple-style controls: switch without a rim, chevron disclosure, timing ste
 });
 
 test('Settings page in System Settings style: blue accent, drag handles, data rows, grey value; fullscreen × and size capsule', () => {
-  const mac = read('extension/popup-macos.css');
+  const mac = read('extension/popup.css');
   assert.match(mac, /--accent: #0a84ff;/);
   assert.match(mac, /--accent: #007aff;/);
   const popup = read('extension/popup.js');
@@ -82,7 +82,7 @@ test('Settings page in System Settings style: blue accent, drag handles, data ro
   assert.match(html, /<div class="settings-group data-group">/);
   assert.match(html, /<span id="savedDataSummary" class="row-value">/);
   assert.equal((html.match(/class="setting-row link-row" href="backup\.html/g) || []).length, 2);
-  assert.match(mac, /#trackingPositionValue \{ grid-column: 2; grid-row: 1;[^}]*color: var\(--mac-sub\)/);
+  assert.match(mac, /#trackingPositionValue \{[^}]*grid-area: 1 \/ 2;[^}]*color: var\(--mac-sub\)/);
   matchCode(featureSource('practice'), /close\.setAttribute\('aria-label','閉じる'\);close\.title='閉じる（Esc）';close\.innerHTML='<svg/);
   assert.match(read('extension/liquid-glass.css'), /html #ytmls-fullscreen \.ytmls-full-group:not\(#_\) \{/);
 });
@@ -105,8 +105,8 @@ test('Last Apple touches: quiet settings ×, plain backup reminder, small reset 
   const html = read('extension/popup.html');
   assert.match(html, /<div class="reset-row"><button id="musicGlassReset" type="button" class="update-check-button" disabled>/);
   assert.match(html, /id="providerTestButton" class="update-check-button"/);
-  const mac = read('extension/popup-macos.css');
-  assert.match(mac, /#backupReminder:not\(\[hidden\]\) \{/);
+  const mac = read('extension/popup.css');
+  assert.match(mac, /#backupReminder \{/);
   assert.match(mac, /#backupReminder::before \{/);
   assert.match(read('extension/settings-search.js'), /\.reset-row, \.help-details/);
 });

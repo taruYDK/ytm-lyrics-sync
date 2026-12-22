@@ -2,7 +2,7 @@
 // knob lifts into a large clear bead of glass, wider than the track, that follows the pointer freely;
 // let go and it springs onto the nearer side, wobbling as it shrinks back into the knob. A plain
 // click toggles as before.
-// Classes on the switch (pages-glass.css): .is-lifted while held (the bead, under the pointer at
+// Classes on the switch (popup.css): .is-lifted while held (the bead, under the pointer at
 // --ytmls-knob-x), .is-landing while it springs into place, .is-settling for one frame after that
 // (so handing the knob back to the normal rules does not animate). .is-drag-on / .is-drag-off colour
 // the track for the side it would land on.
@@ -10,7 +10,7 @@
   'use strict';
   const TRAVEL = 18;           // the 38px knob on its 60px track, 2px insets
   const HOLD_MS = 220;         // how long to hold before the knob lifts
-  const LANDING_MS = 1100;     // the landing springs (pages-glass.css) settle within this
+  const LANDING_MS = 1100;     // the landing springs (popup.css) settle within this
   function attach(box, input) {
     if (!box || !input || box.dataset.dragReady) return;
     box.dataset.dragReady = 'true';

@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {featureSource, matchCode} from './sources.mjs';
 const read=name=>fs.readFileSync(new URL('../'+(name.startsWith('src/')?'':'extension/')+name,import.meta.url),'utf8');
 test('CSS: variable substitution must not corrupt property names',()=>{
- for(const name of ['style.css','theme.css','settings-theme.css'])assert.doesNotMatch(read(name),/var\(--[^)]+\)-/);
+ for(const name of ['style.css','theme.css','popup.css'])assert.doesNotMatch(read(name),/var\(--[^)]+\)-/);
  assert.match(read('style.css'),/white-space:\s*pre-wrap/);
 });
 function timing(){

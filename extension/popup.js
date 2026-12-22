@@ -20,7 +20,7 @@ const noticeTimers = new Map();
 function showPopupNotice(element, message, transient = true) {
   clearTimeout(noticeTimers.get(element));
   element.textContent = message;
-  // Saved: a small green check springs in before the words (popup-apple.css .is-saved).
+  // Saved: a small green check springs in before the words (popup.css .is-saved).
   element.classList?.remove("is-saved");
   if (transient && /保存しました/.test(message) && element.classList) { void element.offsetWidth; element.classList.add("is-saved"); }
   if (transient) noticeTimers.set(element, setTimeout(() => {

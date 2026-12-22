@@ -1,6 +1,6 @@
 // スイッチとスライダーのガラスの動き: while a switch flips, its white knob swells into a clear glass lens for a
 // moment (the track colour shows through, a bright rim and a soft shadow), then settles back into
-// the plain knob where it lands. CSS only (pages-glass.css, for the settings' switches): a class on
+// the plain knob where it lands. CSS only (popup.css, for the settings' switches): a class on
 // the switch from the press, kept while it is held and for 450 ms after
 // the flip or let-go (300 ms for sliders); no blur and nothing drawn while it rests.
 // Sliders' knobs (the settings, the timing pane, the volume, the song position) are a lens while held: CSS only, under

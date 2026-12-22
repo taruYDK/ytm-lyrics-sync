@@ -61,7 +61,7 @@ test('saved: a check springs in after saving, and on a candidate just chosen by 
   assert.match(panel, /if \(candidate\.id === justChosenCandidateId\) \{ button\.classList\.add\("ytmls-just-chosen"\); justChosenCandidateId = ""; \}/);
   assert.match(read('src/content/readings.js'), /showSavedPop\(\)/);
   assert.match(read('extension/popup.js'), /element\.classList\.add\("is-saved"\)/);
-  assert.match(read('extension/popup-apple.css'), /\.is-saved::before \{/);
+  assert.match(read('extension/popup.css'), /\.is-saved::before \{/);
 });
 
 test('top bar: the lyric being sung in place of the artist while the Now Playing page is closed', () => {

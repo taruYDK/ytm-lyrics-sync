@@ -590,13 +590,13 @@ test('review fixes: page kind re-checked while a page loads, update checks survi
 });
 
 test('settings: no scroll bar (it took width and pushed the switches), still scrolls', () => {
-  const css = read('popup-macos.css');
-  assert.match(css, /\.settings-content[^{]*\{ scrollbar-width: none !important; \}/);
-  assert.match(css, /\.settings-content::-webkit-scrollbar[^{]*\{ display: none !important;/);
+  const css = read('popup.css');
+  assert.match(css, /\.settings-content[^{]*\{ scrollbar-width: none; \}/);
+  assert.match(css, /\.settings-content[^{]*::-webkit-scrollbar \{ display: none;/);
 });
 
 test('settings: the "saved automatically" note stays on one line', () => {
-  assert.match(read('popup-macos.css'), /\.sidebar-note \{[^}]*white-space: nowrap;/);
+  assert.match(read('popup.css'), /\.sidebar-note \{[^}]*white-space: nowrap;/);
 });
 
 test('settings overlay: drawn × centred on the title bar, gap after the switch, app name breaks at the space', () => {
@@ -604,7 +604,7 @@ test('settings overlay: drawn × centred on the title bar, gap after the switch,
   assert.match(overlay, /close\.innerHTML = '<svg viewBox="0 0 12 12"/);
   assert.doesNotMatch(overlay, /close\.textContent = '×'/);
   assert.match(read('style.css'), /\.ytmls-settings-close \{\n\s*position: absolute; top: 12px; right: 12px;[^\n]*padding: 0;/);
-  const mac = read('popup-macos.css');
+  const mac = read('popup.css');
   assert.match(mac, /html\.ytmls-embedded \.content-toolbar \{ padding-right: 64px; \}/);
   assert.match(mac, /\.app-card-text strong \{[^}]*word-break: keep-all;/);
 });

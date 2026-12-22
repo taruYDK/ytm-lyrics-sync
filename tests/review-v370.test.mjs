@@ -219,9 +219,9 @@ test('switch lens: off in the settings, with アニメーション off or reduce
 
 test('switch lens: styles only under html.ytmls-switch-lens, loaded in the settings and on YouTube Music', () => {
   // The swell sits in transform after the knob's own move, so the lens stays on its track.
-  assert.match(read('pages-glass.css'), /\.switch\.is-lens input:checked \+ \.slider::before \{ transform: translateX\(18px\) scale\(1\.3, 1\.4\) !important; \}/);
+  assert.match(read('popup.css'), /\.switch\.is-lens input:checked \+ \.slider::before \{ transform: translateX\(18px\) scale\(1\.3, 1\.4\); \}/);
   assert.doesNotMatch(read('liquid-glass.css'), /\.ytmls-menu-switch::after/, 'the menu has ✓ items, no switch knobs');
-  assert.doesNotMatch(read('pages-glass.css'), /scale: 1\.5 1\.3/);
+  assert.doesNotMatch(read('popup.css'), /scale: 1\.5 1\.3/);
   assert.match(read('popup.html'), /id="switchLensToggle"/);
   assert.match(read('popup.html'), /<script src="switch-lens\.js"><\/script>/);
   assert.ok(JSON.parse(read('manifest.json')).content_scripts.some(c => c.js?.includes('switch-lens.js')));
@@ -229,10 +229,10 @@ test('switch lens: styles only under html.ytmls-switch-lens, loaded in the setti
 
 test('slider lens: settings, timing and volume knobs are a wide lens only while held, stretched by speed', () => {
   const stretch = /scale\(calc\(2(\.1)? \* \(1 \+ var\(--ytmls-lens-stretch, 0\)\)\), calc\((1\.75|2\.1) \* \(1 - var\(--ytmls-lens-stretch, 0\) \* \.45\)\)\)/;
-  assert.match(read('pages-glass.css'), /html\.ytmls-switch-lens input\[type=range\]:not\(:disabled\):is\(:active, \.is-lens\)::-webkit-slider-thumb \{\n\s*transform: scale\(calc\(2 \*/);
+  assert.match(read('popup.css'), /html\.ytmls-switch-lens input\[type=\"range\"\]:not\(:disabled\):is\(:active, \.is-lens\)::-webkit-slider-thumb \{\n\s*transform: scale\(calc\(2 \*/);
   assert.match(read('liquid-glass.css'), /\.ytmls-track-offset-range:not\(:disabled\):is\(:active, \.is-lens\)::-webkit-slider-thumb \{\n\s*transform: scale\(calc\(2 \*/);
   assert.match(read('apple-shell.css'), /\.ytmls-am-volume-slider:is\(\.is-dragging, \.is-lens\) \.ytmls-am-volume-knob \{[^}]*width: 16px;[^}]*transform: scale\(calc\(2\.1 \*/);
-  for (const name of ['pages-glass.css', 'liquid-glass.css', 'apple-shell.css']) assert.match(read(name), stretch, name);
+  for (const name of ['popup.css', 'liquid-glass.css', 'apple-shell.css']) assert.match(read(name), stretch, name);
   assert.match(read('popup.html'), /スイッチとスライダーのガラスの動き/);
 });
 
@@ -346,13 +346,13 @@ test('settings search: a clear drop buds off when typing, melts back when emptie
   assert.match(src, /input\.addEventListener\('input', \(\) => \{ run\(\); syncClear\(\); \}\);/);
   assert.match(src, /clearButton\.addEventListener\('click', \(\) => \{ input\.value = ''; clear\(\); syncClear\(\); input\.focus\(\); \}\);/);
   assert.match(src, /prefers-reduced-motion: reduce/);
-  const css = read('popup-macos.css');
-  assert.match(css, /\.sidebar-search input::-webkit-search-cancel-button \{ -webkit-appearance: none; appearance: none; display: none; \}/);
-  assert.match(css, /\.sidebar-search \.search-clear\[hidden\] \{ display: none; \}/);
+  const css = read('popup.css');
+  assert.match(css, /\.sidebar-search input::-webkit-search-cancel-button \{ display: none; \}/);
+  assert.match(css, /^\[hidden\] \{ display: none !important; \}/m, 'the clear button hides although it sets display: grid');
 });
 
 test('review fixes: visible clear ×, live motion switch, lens setting save failure, ready only on a real answer', () => {
-  assert.match(read('popup-macos.css'), /\.search-clear \{[^}]*background: var\(--mac-sub\); color: var\(--mac-window\);/);
+  assert.match(read('popup.css'), /\.search-clear \{[^}]*background: var\(--mac-sub\); color: var\(--mac-window\);/);
   assert.match(read('settings-search.js'), /chrome\.storage\.onChanged\.addListener\(\(changes, area\) => \{ if \(area === 'local' && changes\.ytmlsExtraMotionEnabled\)/);
   assert.match(read('switch-lens.js'), /chrome\.storage\.local\.set\(\{ytmlsSwitchLens: value\}, \(\) => \{ if \(chrome\.runtime\.lastError\) failed\(\); \}\);/);
   assert.match(read('readings-offscreen.js'), /if \(event\.data\?\.ok !== false\) readingWorkerReady = true;/);
@@ -384,17 +384,17 @@ test('switch lens: glass from the press, held while pressed, and for 450 ms afte
 });
 
 test('switch drag: the track colour follows the side the knob would land on, also for an on switch slid to off', () => {
-  const css = read('pages-glass.css');
-  assert.match(css, /\.switch\.is-drag-on:not\(#_\) \.slider \{ background: #34c759 !important; \}/);
-  assert.match(css, /\.switch\.is-drag-off:not\(#_\) \.slider \{ background: rgb\(120 120 128 \/ \.32\) !important; \}/);
+  const css = read('popup.css');
+  assert.match(css, /\.switch\.is-drag-on:not\(#_\) \.slider \{ background: #34c759; \}/);
+  assert.match(css, /\.switch\.is-drag-off:not\(#_\) \.slider \{ background: rgb\(120 120 128 \/ \.32\); \}/);
   assert.doesNotMatch(css, /^\.switch\.is-drag-off \.slider \{/m, 'the weaker old rule is gone');
 });
 
 test('switch hold: the glass capsule and its wobble only with the glass setting on; off, the plain knob slides', () => {
-  const css = read('pages-glass.css');
+  const css = read('popup.css');
   assert.match(css, /html\.ytmls-switch-lens \.switch\.is-lifted:not\(#_\) \.slider::before \{\n\s*width: 50px/);
   assert.match(css, /html\.ytmls-switch-lens \.switch\.is-landing:not\(#_\) \.slider::before \{/);
-  assert.match(css, /^\.switch\.is-lifted:not\(#_\) \.slider::before \{ width: 38px !important; transition: translate 0s/m, 'off: the plain knob, following at once');
+  assert.match(css, /^\.switch\.is-lifted:not\(#_\) \.slider::before \{\s*width: 38px;\s*transition: translate 0s/m, 'off: the plain knob, following at once');
 });
 
 test('scroll edge and adaptive contrast: a deeper shade under the top bar once scrolled, a darker capsule tint over a bright background', () => {
@@ -461,7 +461,7 @@ test('selection glide: the sidebar and the settings categories slide their highl
   const manifest = JSON.parse(read('manifest.json'));
   const js = manifest.content_scripts.flatMap(c => c.js || []);
   assert.ok(js.indexOf('selection-glide.js') >= 0 && js.indexOf('selection-glide.js') < js.indexOf('apple-shell.js'));
-  for (const css of ['apple-shell.css', 'pages-glass.css']) assert.match(read(css), /\.ytmls-glide-to:not\(#_\):not\(#_\) \{ background: transparent !important;/);
+  for (const css of ['apple-shell.css', 'popup.css']) assert.match(read(css), /\.ytmls-glide-to:not\(#_\):not\(#_\) \{ background: transparent !important;/);
 });
 
 test('song position bar: a glass knob while held, under the glass setting', () => {
@@ -586,7 +586,7 @@ test('old code gone: the word fill has only the soft-edged way (no step / smooth
   assert.doesNotMatch(tracking, /mode === "step"|mode === "silky"/);
   assert.match(tracking, /const progress = joinedIn && joinedOut \? raw[\s\S]*?: raw \* raw \* \(3 - 2 \* raw\);/);
   assert.doesNotMatch(fs.readFileSync(new URL('../src/content/state.js', import.meta.url), 'utf8'), /wordTrackingStyle/);
-  assert.doesNotMatch(read('settings-theme.css'), /settingsPreview/);
+  assert.doesNotMatch(read('popup.css'), /settingsPreview/);
 });
 
 test('lighter: the bridge sends less while paused, the song id is parsed only when the address changes, glass surfaces reuse their measured places for a new cover, the title is measured after the frame', () => {

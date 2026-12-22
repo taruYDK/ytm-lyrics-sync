@@ -12,7 +12,7 @@
   const links = [...nav.querySelectorAll('a[href^="#settings-"]')];
   const panels = links.map(link => document.getElementById(link.hash.slice(1))).filter(Boolean);
   // What can match: each settings row, and the few blocks that are not rows.
-  const items = () => content.querySelectorAll('.setting-row, .provider-test, #providerList, .data-button, .reset-row, .help-details');
+  const items = () => content.querySelectorAll('.setting-row, .provider-test, #providerList, .reset-row, .help-details');
   const norm = text => String(text || '').toLowerCase().replace(/\s+/g, '');
   let searching = false;
   // restore: back to the category chosen before the search (not when a category was just clicked:
@@ -44,7 +44,7 @@
     // Groups, sections and categories left with nothing to show are hidden too.
     for (const group of content.querySelectorAll('.settings-group')) if (![...group.children].some(child => !child.hidden)) hide(group);
     for (const section of content.querySelectorAll('.section')) {
-      const shown = [...section.querySelectorAll('.setting-row, .provider-test, #providerList, .data-button, .reset-row, .help-details')].some(el => !el.hidden && !el.closest('[data-search-hidden]'));
+      const shown = [...section.querySelectorAll('.setting-row, .provider-test, #providerList, .reset-row, .help-details')].some(el => !el.hidden && !el.closest('[data-search-hidden]'));
       if (!shown) hide(section);
     }
     for (const panel of panels) if (![...panel.querySelectorAll('.section')].concat(panel.matches('.section') ? [panel] : []).some(s => !s.hidden && !s.closest('[data-search-hidden]'))) hide(panel);

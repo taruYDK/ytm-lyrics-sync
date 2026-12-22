@@ -18,7 +18,7 @@
     '#ytmls-track-offset-popover :is(.ytmls-stepper > button, .ytmls-track-nudge > button, .ytmls-track-offset-reset-point, .ytmls-track-offset-add, .ytmls-track-offset-reset-all)',
     '#ytmls-fullscreen :is(.ytmls-full-group > button, .ytmls-full-return)',
     // Settings and backup pages.
-    '.update-check-button', '.data-button', '.segmented > button', 'button.button', '.link-button', 'button.more',
+    '.update-check-button', '.segmented > button', 'button.button', '.link-button', 'button.more',
   ].join(', ');
   // Text elements that are moved themselves.
   const LABELS = '#ytmls-more .ytmls-menu-name, #ytmls-update-notice .ytmls-update-text';

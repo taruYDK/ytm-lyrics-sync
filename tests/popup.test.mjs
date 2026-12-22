@@ -64,7 +64,7 @@ test('settings look like macOS System Settings: sidebar search and app card, a t
   assert.doesNotMatch(html, /<header class="header">/);
   assert.match(html, /<input type="search" id="settingsSearch"/);
   assert.match(html, /<div class="content-toolbar"><h1 id="contentTitle">/);
-  assert.match(html, /<link rel="stylesheet" href="popup-macos\.css">/);
+  assert.match(html, /<link rel="stylesheet" href="popup\.css">/);
   assert.match(nav, /toolbarTitle\.textContent=links\[index\]\.textContent\.trim\(\);/);
   assert.match(search, /if \(title\) title\.textContent = '検索結果';/);
 });

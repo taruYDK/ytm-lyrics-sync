@@ -36,6 +36,7 @@ npm test        # テストだけ
 - `manifest.json`：拡張機能の設定（読み込むファイルの順番もここ）。
 - `background.js`・`storage-broker.js`：通信と保存の受け付け（決まったページ・決まった方式だけ）、データ変更の取り消し記録。
 - `player-bridge.js`・`bridge-channel.js`：YouTube Music 本体（ページ側）から再生位置などを受け取る。
+- `popup.css`：設定画面の見た目はこの1つだけ（足すときも別のファイルを重ねず、当てはまる章の行を直す。`!important` は「隠す」「動きを減らす」などの決まった行だけ。テストが見張る）。`backup-page.css`：バックアップの画面。
 - `apple-shell.css`：Mac 風の画面の見た目（`apple-shell.js` は生成物）。`music-glass.*`・`liquid-glass.*`：背景とガラス。
 - `button-springs.js`・`ink-center.js`・`details-motion.js` など：ボタンのばね、文字の位置、開け閉めの動き。
 - `popup.*`：設定画面。`backup.*`・`data-manager.js`・`backup-validation.js`：バックアップ画面と保存データの確かめ。

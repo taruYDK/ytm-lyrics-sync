@@ -61,15 +61,23 @@ test('Liquid Glass styles load last and fall back to solid surfaces', () => {
   assert.doesNotMatch(css, /#ytmls-reading-edit/, 'that id is the menu button, not a surface');
 });
 
-test('settings and backup pages use the shared glass and keep switches readable', () => {
-  for (const [page, before] of [['popup.html', 'popup-apple.css']]) {
-    const html = read(page);
-    assert.ok(html.indexOf('pages-glass.css') > html.indexOf(before), `${page} loads the glass after ${before}`);
-  }
-  const css = read('pages-glass.css');
-  assert.match(css, /input:checked \+ \.slider \{ background: #34c759 !important;/);
+test('the settings page has one stylesheet: no layers undoing each other, no rules for parts that are gone', () => {
+  const html = read('popup.html'), css = read('popup.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.deepEqual([...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m => m[1]), ['popup.css']);
+  assert.doesNotMatch(html, /<style/);
+  assert.match(css, /input:checked \+ \.slider \{ background: #34c759; \}/);
   assert.match(css, /@media \(prefers-reduced-transparency: reduce\)/);
   assert.match(css, /@media \(forced-colors: active\)/);
+  // Every class and id it styles is on the page or made by one of the page's scripts.
+  const page = html + [...html.matchAll(/<script src="([^"]+)">/g)].map(m => read(m[1])).join('\n');
+  const names = new Set([...css.replace(/url\("[^"]*"\)/g, '').matchAll(/([.#])([A-Za-z][\w-]*)(?=[^{};]*\{)/g)].map(m => m[2]));
+  assert.ok(names.size > 60);
+  assert.deepEqual([...names].filter(name => !new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(page)), []);
+  // !important only where it has a job: hidden, the focus ring, reduced motion / transparency, the glide.
+  // On ordinary parts it beat 「動きを減らす」, so buttons and switches kept moving.
+  const strong = css.split('\n').filter(line => line.includes('!important'));
+  assert.ok(strong.every(line => /^\[hidden\]|:focus-visible \{ outline|prefers-reduced-|^\.ytmls-glide-to/.test(line)), strong.join('\n'));
+  assert.match(css, /prefers-reduced-motion: reduce\) \{ \*, \*::before, \*::after \{ transition: none !important; animation: none !important; \} \}/);
 });
 
 test('header pills: one thin rim, the menu as a round … button, and the count as a badge', () => {
@@ -157,12 +165,12 @@ test('YouTube Music controls get the glass look only while the theme is on', () 
 
 test('switches look and move like Apple\'s: white knob, green when on, stretch while pressed, drag to switch', () => {
   const read = name => fs.readFileSync(new URL('../extension/' + name, import.meta.url), 'utf8');
-  const glass = read('pages-glass.css'), style = read('style.css'), html = read('popup.html'), drag = read('switch-drag.js');
-  assert.match(glass, /\.switch, \.switch\.small \{ width: 60px !important; height: 28px !important;/);
-  assert.match(glass, /\.switch:active input:not\(:disabled\) \+ \.slider::before \{ width: 44px !important; \}/);
-  assert.match(glass, /\.switch\.is-lifted:not\(#_\) \.slider::before \{\n\s*width: 50px !important; height: 34px !important; margin: -5px 0 0 -6px;/, 'held: a clear glass capsule centred on the knob');
-  assert.match(glass, /\.switch\.is-landing:not\(#_\) \.slider::before \{\n\s*width: 38px !important; height: 24px !important; margin: 0;\n\s*transition: translate \.53s linear\(/, 'let go: springs onto its side');
-  assert.match(glass, /input:checked \+ \.slider, \.switch\.small input:checked \+ \.slider \{ background: #34c759 !important;/);
+  const glass = read('popup.css'), style = read('style.css'), html = read('popup.html'), drag = read('switch-drag.js');
+  assert.match(glass, /\.switch \{[^}]*width: 60px; height: 28px;/);
+  assert.match(glass, /\.switch:active input:not\(:disabled\) \+ \.slider::before \{ width: 44px; \}/);
+  assert.match(glass, /\.switch\.is-lifted:not\(#_\) \.slider::before \{\s*width: 50px;\s*height: 34px;\s*margin: -5px 0 0 -6px;/, 'held: a clear glass capsule centred on the knob');
+  assert.match(glass, /\.switch\.is-landing:not\(#_\) \.slider::before \{\s*width: 38px;\s*height: 24px;\s*margin: 0;\s*transition: translate \.53s linear\(/, 'let go: springs onto its side');
+  assert.match(glass, /input:checked \+ \.slider \{ background: #34c759;/);
   assert.match(html, /<script src="switch-drag\.js"><\/script>/);
   assert.match(drag, /input\.dispatchEvent\(new Event\('change', \{bubbles: true\}\)\);/);
   // The "…" menu's on/off items are ✓ items (like Apple's menus), not switches.
@@ -242,12 +250,12 @@ test('switch drag: hold to lift the bead, it follows the pointer, lands on the n
 });
 
 test('small choices are Apple-style segmented controls that drive their hidden select', () => {
-  const html = read('popup.html'), js = read('segmented.js'), css = read('pages-glass.css');
+  const html = read('popup.html'), js = read('segmented.js'), css = read('popup.css');
   assert.match(html, /<select id="pauseFadeMs" data-segmented>/);
   assert.match(html, /<select id="jacketBackground" data-segmented disabled>/);
   assert.match(html, /<script src="segmented\.js"><\/script>/);
   assert.match(js, /select\.dispatchEvent\(new Event\('change', \{bubbles: true\}\)\);/);
   assert.match(js, /Object\.defineProperty\(select, 'value',/);
-  assert.match(css, /select\.segmented-source \{ display: none !important; \}/);
-  assert.match(css, /button:not\(\.primary\):not\(\.danger\):not\(\.track-open\):not\(\[role="radio"\]\)/);
+  assert.match(css, /select\.segmented-source \{ display: none; \}/);
+  assert.match(css, /\.segmented > button \{[^}]*border: 0; border-radius: 7px; background: transparent;/, 'not the round grey button');
 });
