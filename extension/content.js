@@ -10487,7 +10487,7 @@ function practiceCoverSource() {
         continue;
       const style = getComputedStyle(img);
       if (style.visibility === 'hidden' || Number(style.opacity) === 0) continue;
-      return {img, rect: r, radius: parseFloat(style.borderTopLeftRadius) || 0};
+      return {img, rect: r};
     }
   return null;
 }
@@ -10514,13 +10514,24 @@ function flyPracticeCover(box, opening) {
   Object.assign(ghost.style, {left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px'});
   const sx = from.width / to.width,
     sy = from.height / to.height;
-  const small = {
-    transform: `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${sx},${sy})`,
-    borderRadius: `${source.radius / sx}px / ${source.radius / sy}px`,
-    boxShadow: '0 0 0 rgb(0 0 0 / 0)'
-  };
-  const large = {transform: 'none', borderRadius: coverRadius + 'px', boxShadow: '0 24px 60px rgb(0 0 0 / .5)'};
-  document.body.append(ghost);
+  // Only transform and opacity move: the graphics card runs those by itself. The corners and the
+  // shadow changed along the way before, which made the page draw the cover again for every frame
+  // just while it was busiest (the view being made): the flight stuttered. The shadow is an element
+  // of its own under the copy, drawn once, that only fades.
+  const shadow = document.createElement('div');
+  shadow.className = 'ytmls-full-cover-flight';
+  shadow.setAttribute('aria-hidden', 'true');
+  Object.assign(shadow.style, {
+    left: ghost.style.left,
+    top: ghost.style.top,
+    width: ghost.style.width,
+    height: ghost.style.height,
+    borderRadius: coverRadius + 'px',
+    boxShadow: '0 24px 60px rgb(0 0 0 / .5)'
+  });
+  ghost.style.borderRadius = coverRadius + 'px';
+  const away = `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${sx},${sy})`;
+  document.body.append(shadow, ghost);
   cover.style.visibility = 'hidden';
   // Closing: the page's own artwork waits under the copy until it lands (else it shows twice).
   const landing = opening ? null : source.img,
@@ -10530,15 +10541,19 @@ function flyPracticeCover(box, opening) {
   // place before the copy got there. It fades in once the copy has landed.
   const landingBox = landing?.closest('#song-image');
   landingBox?.setAttribute('data-ytmls-landing', '');
-  const flight = ghost.animate(opening ? [small, large] : [large, small], {
+  const timing = {
     duration: opening ? 560 : 420,
     easing: opening ? 'cubic-bezier(.2,.9,.25,1.03)' : 'cubic-bezier(.4,0,.2,1)',
     fill: 'forwards'
-  });
+  };
+  const run = (el, small, large) => el.animate(opening ? [small, large] : [large, small], timing);
+  run(shadow, {transform: away, opacity: 0}, {transform: 'none', opacity: 1});
+  const flight = run(ghost, {transform: away}, {transform: 'none'});
   // The view's artwork comes back only when this flight is still the current one: one cancelled for
   // the closing flight settles a moment later and must not show it again under the closing copy.
   const done = () => {
     ghost.remove();
+    shadow.remove();
     if (opening && box.coverFlight === flight) cover.style.removeProperty('visibility');
     if (landing) {
       if (landingWas) landing.style.visibility = landingWas;

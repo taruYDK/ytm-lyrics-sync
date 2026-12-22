@@ -163,3 +163,9 @@ test('review 19: turning the extension off in an outro takes the card and its co
 test('fullscreen: Space presses the menu rows and the next-song card when reached with the keyboard', () => {
   assert.match(read('src/content/practice.js'), /if \(target\?\.matches\?\.\(':focus-visible'\) && target\.closest\('#ytmls-more, \.ytmls-outro-next'\)\) return;/);
 });
+
+test('the cover flight into and out of the fullscreen view moves only transform and opacity', () => {
+  const text = read('src/content/practice-fullscreen.js'), fly = text.slice(text.indexOf('function flyPracticeCover'));
+  assert.match(fly, /run\(shadow, \{transform: away, opacity: 0\}, \{transform: 'none', opacity: 1\}\);\s*const flight = run\(ghost, \{transform: away\}, \{transform: 'none'\}\);/);
+  assert.match(fly, /ghost\.remove\(\);\s*shadow\.remove\(\);/);
+});
