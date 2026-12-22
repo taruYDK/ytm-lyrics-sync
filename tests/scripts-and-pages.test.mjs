@@ -118,8 +118,8 @@ test('No-lyrics view: buttons stay visible, quiet wording; update notice and set
   assert.match(ew, /copy\.style\.removeProperty\('opacity'\)/);
   const t = featureSource('timing');
   assert.match(t, /listNote\("searching", "歌詞を探しています…", ""\)/);
-  assert.match(t, /main\.textContent = "この曲の歌詞はありません";/);
-  assert.match(t, /function refreshSearchingSubtext\(\) \{\}/);
+  assert.match(t, /listNote\("empty", "この曲の歌詞はありません", STATE\.statusText/);
+  assert.doesNotMatch(read('extension/content.js'), /refreshSearchingSubtext/);
   assert.doesNotMatch(read('extension/lyrics-position.css'), /\.ytmls-empty-main \{font-size:inherit;\}/);
   assert.match(read('extension/style.css'), /background: rgb\(255 255 255 \/ \.1\); box-shadow: inset 0 0 0 \.5px rgb\(255 255 255 \/ \.18\);/);
   const html = read('extension/popup.html');

@@ -26,7 +26,7 @@
 | 公開中の版 | **v3.8.5**（2026-12-19、リリース「v3.8.5 — 行ごとの歌詞も左から塗る、ジャケットをくっきり」） |
 | 作業中の版 | **3.8.6-dev**（v3.8.5 のあとの変更。下の「作業の記録」） |
 | 作業ブランチ | `claude/github-content-review-ub7w55`（v3.8.5 の main から始め直した） |
-| テスト | `npm run check` で 489 件すべて成功 |
+| テスト | `npm run check` で 495 件すべて成功 |
 
 ## 3. 決まっていること
 
@@ -95,27 +95,31 @@
 
 | 場所 | 中身 |
 | --- | --- |
+| `extension/settings-schema.js` | **設定の一覧**（初めの値・とれる値・バックアップに入れるか）。ページ・設定画面・バックアップが同じ一覧を使う |
 | `src/content/state.js`・`settings.js` | 状態と設定の読み込み・変更の反映 |
-| `src/content/lyrics-panel.js` | 歌詞の欄と「…」メニュー |
+| `src/content/lyrics-panel.js`・`lyrics-panel-build.js` | 歌詞の欄と「…」メニュー（置く・更新する／組み立てる） |
 | `src/content/lyrics-candidates.js`・`lyrics-panes.js`・`diagnostics.js` | 歌詞候補、言葉を探す・検索・編集・追加の画面、診断情報 |
-| `src/content/timing-offset.js` | 歌詞の行の描画（`renderLines`）、タイミング調整、行のクリックで移動 |
+| `src/content/timing-offset.js`・`timing-popover.js` | タイミング調整（計算と保存／再生バーのボタンと小さな画面） |
+| `src/content/lyrics-lines.js` | 歌詞の行の描画（`renderLines`）、行のクリックで移動 |
 | `src/content/tracking.js` | 今の行・今の語の追跡、行の波のスクロール、手のスクロール |
 | `src/content/practice.js`・`practice-menu.js` | 曲ごとの表示設定（ふりがな・ローマ字・和訳）と「…」メニューの切り替え、ジャケットを押す動き、歌詞の行の時刻 |
 | `src/content/practice-fullscreen.js`・`practice-fullscreen-lyrics.js` | 全画面の開け閉め・背景・ジャケットが飛ぶ動き、全画面の歌詞 |
 | `src/content/fullscreen-now.js` | 全画面の左側（ジャケット・再生位置・ボタン・音量）、止まったときに隠す、下の細い線 |
 | `src/content/outro-next.js` | 曲の終わりの「次の曲」カードと残り時間のバー |
 | `src/content/cover-sharpen.js` | ジャケットを 1200px の画像でくっきり（再生画面は srcset、全画面は practice.js から） |
-| `src/content/track-search.js`・`providers.js`・`lyrics-storage.js`・`lyrics-prefetch.js` | 歌詞を探す・保存する・次の曲を先に探す |
+| `src/content/track-search.js`・`providers.js`・`lyrics-storage.js`・`lyrics-prefetch.js`・`lyrics-show.js` | 歌詞を探す・保存する・次の曲を先に探す・見つかった歌詞を画面へ |
+| `src/content/playback-guard.js` | 曲の変わり目の見張り（前の曲の時刻で歌詞が動かないようにする） |
 | `src/content/readings.js`・`lyrics-translation.js` | ふりがな・カタカナ読み・ローマ字、和訳 |
 | `src/content/glass-morph.js`・`pane-resize.js`・`glass-segment.js` | ガラスが伸びて開く動き、画面の伸び縮み、ガラスの粒の切り替え |
 | `src/apple-shell/*.js`・`extension/apple-shell.css` | Mac 風の画面（上のバー、サイドバー、動くジャケット背景） |
 | `extension/player-bridge.js`・`bridge-channel.js` | YouTube Music 本体（ページ側）とのやり取り |
 | `extension/button-springs.js`・`ink-center.js` | ボタンのばね、ボタンの文字を見た目の真ん中に |
 | `extension/background.js`・`storage-broker.js` | 通信・保存の受け付け、元に戻す記録 |
-| `extension/popup.*`・`backup.*`・`data-manager.js` | 設定画面、バックアップ画面 |
+| `extension/popup.*`・`provider-list.js`・`backup.*`・`data-manager.js` | 設定画面（歌詞の提供元の並びは provider-list.js）、バックアップ画面 |
 | `extension/style.css`・`liquid-glass.css`・`lyrics-motion.css` | 歌詞まわりの見た目、ガラス、動き |
+| `extension/playing-screen.css` | YouTube Music の再生バー・上のバー・再生画面の開き閉じの見た目 |
 
-新しい設定を足すとき：`state.js`・`settings.js`（読み込みと変更）・`popup.html`・`popup.js`（読み込みと保存）・`backup.js` の `SYNC_KEYS`・`backup-validation.js` の種類の一覧、の 6 か所。
+新しい設定を足すとき：(1) `extension/settings-schema.js` の一覧に 1 行、(2) `popup.html` にスイッチや選ぶ欄（スイッチの id は「設定の名前＋Toggle」。最初がオンなら `checked`）、(3) 使う所。歌詞のページで使うなら `state.js` の `PAGE_SETTINGS` にも名前を足す。保存・読み込み・失敗したら戻す・バックアップは一覧から自動で付き、`tests/settings.test.mjs` が全部の設定を確かめる。
 
 ## 7. 実機で確かめてほしいこと
 
@@ -188,3 +192,4 @@
 - **2026-12-22 全体の確認・20 回目**：19 回目のあとに変えた 3 つ（全画面の背景の引き継ぎ、ジャケットの飛ぶ動き、上のバーの開け閉め）を読み直し、連打・開け閉めの途中・曲の絵が変わる途中・動く背景オフ・Mac 風の画面オフ・拡張機能オフ・Esc・YouTube Music 側の操作で試した。不具合なし、残り物なし。直したのは CSS の説明の秒数 1 か所だけ。説明のファイルに書かれたファイル名は全部実在。取り出し直した状態での組み立て、ZIP の中身も正常。テスト 489 件、ESLint 49 件（既知）、プレビュー 61 枚・エラー 0 件、メモリは増えない。
 - **2026-12-22 いらないファイル・指定の整理**：240 ファイルすべてについて、どこから使われているかを調べた。丸ごといらないものはなし。消したのは (1) `extension/LICENSE`（直下の `LICENSE` と同じ中身。配布 ZIP には `scripts/package.cjs` が入れる）、(2) 今はない部品の指定（`pages-glass.css`・`popup-apple.css`・`popup-layout.css`・`popup-readable.css`・`popup-macos.css`・`settings-theme.css` の `.card`・`.provider-move`・`#trackView` など。`pages-glass.css` を読むのは設定画面だけ）、(3) `backup-layout.js` の横メニュー用のコード。`pages-glass.css` のボタンに残した `:not(.provider-move):not(.track-open)` などは、ほかのファイルより優先させるために必要なので消さない。設定画面の全 5 項目とバックアップ画面を、暗い・明るい・ハイコントラスト × 通常・触れた時・押した時・キー操作で比べ、計算後の見た目は約 410 万か所で違い 0。
 - **2026-12-22 設定画面の見た目を1つのファイルに書き直し**：ユーザーから「大掛かりなコード変更していいですよ」。設定画面の見た目は 7 つの層（`popup.html` の中の `<style>` と 6 ファイル、約 65KB）が前の層を打ち消しながら重なり、1,504 個の指定のうち約 440 個は必ず負けて効いていなかった。`extension/popup.css` 1 つ（約 35KB）に章ごとに書き直し、`settings-theme.css`・`popup-layout.css`・`popup-readable.css`・`popup-apple.css`・`pages-glass.css`・`popup-macos.css` を消した。見た目は変えていない：暗い・明るい・動きを減らす・ハイコントラスト・幅せまい・埋め込みの 6 通りで、計算後の値と写真を前後で比べ、つまみ・一覧・スイッチの長押し・並べ替えも実際に動かして比べた。直った不具合：パソコンの「動きを減らす」がオンでも、`!important` 同士がぶつかって一部のボタンとスイッチが動いていた。テスト「the settings page has one stylesheet」が、層が増える・使わない名前が残る・`!important` が増えるのを見張る。YouTube Music 側の CSS は負けている指定が 4,839 個中 71 個だけなので、そのまま。
+- **2026-12-22 全体の大掛かりな改修（動きと見た目は同じ）**：ユーザーから「全てのコード、ファイル等の大掛かりな改修を」。(1) **設定の一覧を1か所に**：1 つ足すのに 6 か所直していたのを `settings-schema.js` にまとめた。提供元の並びは `provider-list.js` へ。(2) **1つで何役もしていた関数を分けた**：保存の受け付け（storage-broker.js、分かれ道 132 個）、曲の変わり目の見張り（115 個）、歌詞探し（101 個・265 行）、橋渡しの受け付け（73 個）、全画面の歌詞の追いかけ（72 個）、バックアップの検査（59 個）、歌詞パネルと全画面の組み立て（どちらも 200 行以上）。(3) **役割の混ざったファイルを分けた**：lyrics-storage.js → `lyrics-show.js`・`playback-guard.js`、timing-offset.js → `timing-popover.js`・`lyrics-lines.js`、lyrics-panel.js → `lyrics-panel-build.js`。再生画面まわりの小さな CSS 5 つ（player-bar-rounded・player-header-hover・header-divider・player-depth-clean・player-depth-surface-guard）は、並び順のまま `playing-screen.css` に。(4) 何もしない関数 `refreshSearchingSubtext` を外した。**前後の比べ方**：改修前のコードと新しいコードに同じでたらめな入力を流した（設定の検査 1,248 通り、保存の操作 35,000 回、見張り 240,000 回、歌詞探し 2,100 場面、橋渡し 16,800 回、バックアップの検査 60,000 通り、歌詞の行 1,500 通り）。違いは、ふつう起きない曲 ID「constructor」を断るときの文言だけ。画面は、部品の中身と見本の写真、設定画面の実際の操作で比べた。**小さく変わった所**：ふりがな・ローマ字・和訳のスイッチも、保存に失敗したら元に戻る。**残したもの**：分かれ道が 40〜56 個の関数が 10 個ほど（empty-width.js の `update` など）。1 つの仕事をしているので、分けても読みやすくならないと判断。

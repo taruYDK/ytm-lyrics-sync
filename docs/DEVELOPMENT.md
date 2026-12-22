@@ -18,9 +18,10 @@ npm test        # テストだけ
 - `src/content-order.json`：まとめる順番。
 - `src/content/*.js`：歌詞まわりの機能を、ファイルごとに分けたもの。すべて 1 つの入れ物（関数のスコープ）にまとめるので、ほかのファイルの関数や変数をそのまま使える。まとめる順より後のファイルの関数は、`typeof X === 'function'` で確かめてから呼ぶ。
   - `state.js`・`settings.js`：状態と設定
-  - `lyrics-panel.js`：歌詞の欄と「…」メニュー。`lyrics-candidates.js`：歌詞候補。`lyrics-panes.js`：言葉を探す・検索・編集・追加の画面。`diagnostics.js`：診断情報
-  - `timing-offset.js`：歌詞の行の描画、行を押したときの移動、タイミング調整
-  - `providers.js`・`track-search.js`・`lyrics-storage.js`・`lyrics-prefetch.js`：歌詞を探す・保存する・次の曲を先に探す
+  - `lyrics-panel.js`：歌詞の欄と「…」メニュー。`lyrics-panel-build.js`：その組み立て。`lyrics-candidates.js`：歌詞候補。`lyrics-panes.js`：言葉を探す・検索・編集・追加の画面。`diagnostics.js`：診断情報
+  - `timing-offset.js`・`timing-popover.js`：タイミング調整の計算と保存、その小さな画面。`lyrics-lines.js`：歌詞の行の描画、行を押したときの移動
+  - `providers.js`・`track-search.js`・`lyrics-storage.js`・`lyrics-prefetch.js`・`lyrics-show.js`：歌詞を探す・保存する・次の曲を先に探す・見つかった歌詞を画面へ
+  - `playback-guard.js`：曲の変わり目の見張り
   - `tracking.js`：今の行・今の語の追跡とスクロール
   - `readings.js`・`lyrics-translation.js`：ふりがな・カタカナ読み・ローマ字、和訳
   - `practice.js`：曲ごとの表示設定と和訳の開始。`practice-menu.js`：「…」メニューの表示の切り替え、ジャケットを押す動き、行の時刻
@@ -34,12 +35,13 @@ npm test        # テストだけ
 
 ### そのまま使うもの（`extension/`）
 - `manifest.json`：拡張機能の設定（読み込むファイルの順番もここ）。
+- `settings-schema.js`：設定の一覧（初めの値・とれる値・バックアップに入れるか）。設定を足すときはまずここ。
 - `background.js`・`storage-broker.js`：通信と保存の受け付け（決まったページ・決まった方式だけ）、データ変更の取り消し記録。
 - `player-bridge.js`・`bridge-channel.js`：YouTube Music 本体（ページ側）から再生位置などを受け取る。
 - `popup.css`：設定画面の見た目はこの1つだけ（足すときも別のファイルを重ねず、当てはまる章の行を直す。`!important` は「隠す」「動きを減らす」などの決まった行だけ。テストが見張る）。`backup-page.css`：バックアップの画面。
-- `apple-shell.css`：Mac 風の画面の見た目（`apple-shell.js` は生成物）。`music-glass.*`・`liquid-glass.*`：背景とガラス。
+- `apple-shell.css`：Mac 風の画面の見た目（`apple-shell.js` は生成物）。`music-glass.*`・`liquid-glass.*`：背景とガラス。`playing-screen.css`：YouTube Music の再生バー・上のバー・再生画面の開き閉じ。
 - `button-springs.js`・`ink-center.js`・`details-motion.js` など：ボタンのばね、文字の位置、開け閉めの動き。
-- `popup.*`：設定画面。`backup.*`・`data-manager.js`・`backup-validation.js`：バックアップ画面と保存データの確かめ。
+- `popup.*`・`provider-list.js`：設定画面と、歌詞の提供元の並び。`backup.*`・`data-manager.js`・`backup-validation.js`：バックアップ画面と保存データの確かめ。
 - `vendor/`：同梱の辞書（ライセンスは `vendor/README.md`）。
 
 ### テスト（`tests/*.test.mjs`）
