@@ -72,7 +72,7 @@ test('long word: marked with its hold time from 0.9 seconds, unmarked otherwise'
 });
 
 test('new motions are wired in and stay still without animations', () => {
-  const css = read('extension/lyrics-motion.css');
+  const css = read('extension/styles/lyrics-motion.css');
   assert.match(css, /\.ytmls-word-long\.ytmls-word-current:not\(\.ytmls-word-sung\)/);
   assert.match(css, /html\.ytmls-extra-motion-disabled \.ytmls-return-ring \{ display: none; \}/);
   assert.match(css, /\[data-outro="true"\]/);
@@ -180,7 +180,7 @@ test('outro next: nothing with 1 曲リピート, no next song, or once the outr
 
 test('outro next: its own setting (on at first, kept in backups); off shows no card', async () => {
   const ext = file => read('extension/' + file);
-  assert.match(ext('popup.html'), /id="outroNextSongToggle"[^>]*checked/);
+  assert.match(ext('popup/popup.html'), /id="outroNextSongToggle"[^>]*checked/);
   assert.ok(SETTINGS.spec('outroNextSong'));
   const o = outroContext();
   o.context.STATE.outroNextSong = false;
@@ -189,7 +189,7 @@ test('outro next: its own setting (on at first, kept in backups); off shows no c
 });
 
 test('outro dim: only with animations on and no reduced motion', () => {
-  const css = read('extension/lyrics-motion.css');
+  const css = read('extension/styles/lyrics-motion.css');
   const at = css.indexOf('/* 5. The outro');
   const block = css.slice(at, css.indexOf('/* 6. ', at));
   assert.match(

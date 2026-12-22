@@ -342,7 +342,7 @@ test('at a wall the drop squashes against the wall like the bead, and the bead s
     /if \(side === 'left'\) left = rect\.left \+ state\.x;\s*else if \(side === 'right'\) left = rect\.left \+ state\.x \+ state\.w - width;/
   );
   assert.match(source, /placeLens\(sx, sy, side\);/);
-  const css = fs.readFileSync(new URL('../extension/liquid-glass.css', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/styles/liquid-glass.css', import.meta.url), 'utf8');
   assert.match(css, /\[data-lens="true"\] > \.ytmls-seg-thumb \{ opacity: 0;/);
 });
 
@@ -462,7 +462,7 @@ test('曲 / 動画 switch gets the same glass segmented control (selection from 
     fs.readFileSync(new URL('../src/content/main.js', import.meta.url), 'utf8'),
     /tickPart\("ensureYtmAvToggleGlass", ensureYtmAvToggleGlass\)/
   );
-  const css = fs.readFileSync(new URL('../extension/liquid-glass.css', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/styles/liquid-glass.css', import.meta.url), 'utf8');
   assert.match(css, /ytmusic-av-toggle\.ytmls-av-glass \.ytmls-av-segment \{/);
   assert.match(css, /\.ytmls-av-segment > \.ytmls-seg-thumb \{/);
 });
@@ -481,7 +481,7 @@ test("YouTube Music's tabs and 曲/動画 switch take presses only while the Now
 });
 
 test("songs without YouTube Music lyrics: the tabs' bead moves to 歌詞 while the extension's lyrics are open", () => {
-  const css = fs.readFileSync(new URL('../extension/liquid-glass.css', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/styles/liquid-glass.css', import.meta.url), 'utf8');
   const seg = fs.readFileSync(new URL('../src/content/glass-segment.js', import.meta.url), 'utf8');
   const tab = fs.readFileSync(new URL('../src/content/external-tab.js', import.meta.url), 'utf8');
   assert.match(tab, /classList\.add\('ytmls-external-lyrics-open'\)/);
@@ -498,7 +498,7 @@ test("songs without YouTube Music lyrics: the tabs' bead moves to 歌詞 while t
 });
 
 test('player tabs: only the glass bead shows the choice (no glass on a tab still marked from before)', () => {
-  const css = fs.readFileSync(new URL('../extension/liquid-glass.css', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/styles/liquid-glass.css', import.meta.url), 'utf8');
   const seg = fs.readFileSync(new URL('../src/content/glass-segment.js', import.meta.url), 'utf8');
   assert.match(
     css,

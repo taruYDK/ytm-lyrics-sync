@@ -16,8 +16,8 @@ const FEATURES = {
 export const featureSource = name =>
   FEATURES[name].map(file => fs.readFileSync(new URL('../src/content/' + file, import.meta.url), 'utf8')).join('\n');
 
-// A context with the settings list in it (extension/settings-schema.js), as every place that uses it loads it first.
-const schemaSource = fs.readFileSync(new URL('../extension/settings-schema.js', import.meta.url), 'utf8');
+// A context with the settings list in it (extension/shared/settings-schema.js), as every place that uses it loads it first.
+const schemaSource = fs.readFileSync(new URL('../extension/shared/settings-schema.js', import.meta.url), 'utf8');
 export const settingsContext = globals => {
   const context = vm.createContext(globals);
   vm.runInContext(schemaSource, context);

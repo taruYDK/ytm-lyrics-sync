@@ -2,8 +2,8 @@ dist
 out
 node_modules
 extension/vendor
-extension/content.js
-extension/apple-shell.js
+extension/page/content.js
+extension/page/apple-shell.js
 scripts/data
 *.md
 *.json

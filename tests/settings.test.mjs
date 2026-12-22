@@ -1,4 +1,4 @@
-// The settings list (extension/settings-schema.js) and every place that uses it: the settings screen,
+// The settings list (extension/shared/settings-schema.js) and every place that uses it: the settings screen,
 // the page, the backup and the check before a restore. A setting added to the list is covered here.
 import test from 'node:test';
 import assert from './assert.mjs';
@@ -9,7 +9,7 @@ const read = name => fs.readFileSync(new URL('../' + name, import.meta.url), 'ut
 const plain = value => JSON.parse(JSON.stringify(value));
 const flags = plain(SETTINGS.names('flag'));
 const choices = plain(SETTINGS.names('choice'));
-const html = read('extension/popup.html');
+const html = read('extension/popup/popup.html');
 
 function popup(saved = {}) {
   const elements = new Map();
@@ -76,8 +76,8 @@ function popup(saved = {}) {
     setTimeout: () => 1,
     clearTimeout() {}
   });
-  vm.runInContext(read('extension/popup.js'), c);
-  vm.runInContext(read('extension/provider-list.js'), c);
+  vm.runInContext(read('extension/popup/popup.js'), c);
+  vm.runInContext(read('extension/popup/provider-list.js'), c);
   return {writes, state, el: id => document.getElementById(id)};
 }
 
@@ -198,7 +198,7 @@ test('page: every setting the page uses is in the list, starts from it, and foll
 
 test('backup: every setting is saved and checked; settings from older versions still pass, a wrong value does not', () => {
   const c = settingsContext({});
-  vm.runInContext(read('extension/backup-validation.js'), c);
+  vm.runInContext(read('extension/shared/backup-validation.js'), c);
   const check = data => c.YTMLSBackupValidation.sync(data);
   const keys = plain(SETTINGS.backupKeys);
   for (const key of [
@@ -227,28 +227,28 @@ test('backup: every setting is saved and checked; settings from older versions s
 test('the settings list is loaded before everything that uses it', () => {
   const before = (text, first, second) =>
     assert.ok(text.indexOf(first) >= 0 && text.indexOf(first) < text.indexOf(second), second);
-  before(html, 'settings-schema.js', '"popup.js"');
-  before(read('extension/backup.html'), 'settings-schema.js', 'backup-validation.js');
-  before(read('extension/background.js'), 'settings-schema.js', 'backup-validation.js');
+  before(html, 'shared/settings-schema.js', '"popup.js"');
+  before(read('extension/backup/backup.html'), 'shared/settings-schema.js', 'shared/backup-validation.js');
+  before(read('extension/background/background.js'), 'shared/settings-schema.js', 'shared/backup-validation.js');
   const js = JSON.parse(read('extension/manifest.json'))
     .content_scripts.map(c => c.js)
-    .find(js => js.includes('content.js'));
-  assert.equal(js[0], 'settings-schema.js');
+    .find(js => js.includes('page/content.js'));
+  assert.equal(js[0], 'shared/settings-schema.js');
   // One list only: nobody keeps defaults of their own.
   for (const file of [
     'src/content/settings.js',
     'src/content/state.js',
-    'extension/popup.js',
-    'extension/backup.js',
-    'extension/space-playback.js'
+    'extension/popup/popup.js',
+    'extension/backup/backup.js',
+    'extension/page/space-playback.js'
   ]) {
     assert.doesNotMatch(read(file), /(wordGlow|outroNextSong|levelSongs|pauseFadeMs): (true|false|300)/, file);
   }
 });
 
 test('settings screen: a failed save of the scroll settings or the lyrics sources puts them back too', () => {
-  const popupJs = read('extension/popup.js');
-  const list = read('extension/provider-list.js');
+  const popupJs = read('extension/popup/popup.js');
+  const list = read('extension/popup/provider-list.js');
   assert.match(
     popupJs,
     /if \(error\) chrome\.storage\.sync\.get\(YTMLSSettings\.defaults\("trackingPosition", "manualScrollReturnMs"\)[\s\S]*?revision === trackingSaveRevision\) showTrackingSettings\(data\);/

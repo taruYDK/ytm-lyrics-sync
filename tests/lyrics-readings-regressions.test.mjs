@@ -50,7 +50,7 @@ test('readings worker returns reading and pronunciation without changing ruby re
   const posts = [];
   const c = vm.createContext({
     self: {
-      location: {href: 'https://extension/readings-worker.js'},
+      location: {href: 'https://extension/background/readings-worker.js'},
       kuromoji: {
         builder: () => ({
           build: fn => fn(null, {tokenize: () => [{surface_form: 'は', reading: 'ハ', pronunciation: 'ワ'}]})
@@ -61,7 +61,7 @@ test('readings worker returns reading and pronunciation without changing ruby re
     importScripts() {},
     URL
   });
-  vm.runInContext(read('extension/readings-worker.js'), c);
+  vm.runInContext(read('extension/background/readings-worker.js'), c);
   await c.self.onmessage({data: {id: 1, text: 'は'}});
   assert.equal(posts[0].tokens[0].reading, 'ハ');
   assert.equal(posts[0].tokens[0].pronunciation, 'ワ');

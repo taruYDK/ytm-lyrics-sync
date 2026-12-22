@@ -30,7 +30,7 @@ function lensHarness(supported) {
   };
   const document = {documentElement, createElementNS: (ns, tag) => node(tag), getElementById: id => byId[id] || null};
   const window = {};
-  vm.runInNewContext(read('liquid-glass.js'), {
+  vm.runInNewContext(read('page/liquid-glass.js'), {
     window,
     document,
     CSS: {supports: () => supported},
@@ -99,9 +99,9 @@ test('Liquid Glass installs the lens filters once and puts them back when the pa
 test('Liquid Glass styles load last and fall back to solid surfaces', () => {
   const manifest = JSON.parse(read('manifest.json'));
   const last = manifest.content_scripts.at(-1);
-  assert.equal(last.css.at(-1), 'liquid-glass.css');
-  assert.ok(last.js.includes('liquid-glass.js'));
-  const css = read('liquid-glass.css');
+  assert.equal(last.css.at(-1), 'styles/liquid-glass.css');
+  assert.ok(last.js.includes('page/liquid-glass.js'));
+  const css = read('styles/liquid-glass.css');
   const lensRules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , body]) =>
     body.includes('url(#ytmls-lg-lens')
   );
@@ -119,8 +119,8 @@ test('Liquid Glass styles load last and fall back to solid surfaces', () => {
 });
 
 test('the settings page has one stylesheet: no layers undoing each other, no rules for parts that are gone', () => {
-  const html = read('popup.html');
-  const css = read('popup.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const html = read('popup/popup.html');
+  const css = read('popup/popup.css').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.deepEqual(
     [...html.matchAll(/<link rel="stylesheet" href="([^"]+)" ?\/?>/g)].map(m => m[1]),
     ['popup.css']
@@ -130,7 +130,11 @@ test('the settings page has one stylesheet: no layers undoing each other, no rul
   assert.match(css, /@media \(prefers-reduced-transparency: reduce\)/);
   assert.match(css, /@media \(forced-colors: active\)/);
   // Every class and id it styles is on the page or made by one of the page's scripts.
-  const page = html + [...html.matchAll(/<script src="([^"]+)">/g)].map(m => read(m[1])).join('\n');
+  const page =
+    html +
+    [...html.matchAll(/<script src="([^"]+)">/g)]
+      .map(m => read(new URL(m[1], 'x:/popup/').pathname.slice(1)))
+      .join('\n');
   const names = new Set(
     [...css.replace(/url\("[^"]*"\)/g, '').matchAll(/([.#])([A-Za-z][\w-]*)(?=[^{};]*\{)/g)].map(m => m[2])
   );
@@ -163,7 +167,7 @@ test('the settings page has one stylesheet: no layers undoing each other, no rul
 });
 
 test('header pills: one thin rim, the menu as a round … button, and the count as a badge', () => {
-  const css = read('liquid-glass.css');
+  const css = read('styles/liquid-glass.css');
   assert.match(css, /background: var\(--lg-pill-fill\) padding-box !important;/, 'clear fill only');
   assert.match(
     css,
@@ -188,7 +192,7 @@ test('header pills: one thin rim, the menu as a round … button, and the count 
 });
 
 test('the その他 button is a header pill, not a chip inside the menu (same glass as 歌詞候補)', () => {
-  const css = read('liquid-glass.css');
+  const css = read('styles/liquid-glass.css');
   // The chip rules for controls inside the menu match .ytmls-tool-button; the summary is excluded.
   const chip =
     '.ytmls-tool-button:not(.ytmls-menu-group > .ytmls-tool-button):not(.ytmls-reading-primary):not(.ytmls-size-presets > *)';
@@ -196,14 +200,14 @@ test('the その他 button is a header pill, not a chip inside the menu (same gl
   assert.equal(countCode(css, chip + ':not(summary)'), 2);
   // Its press is a spring now (button-springs.js); the pane buttons it covers leave the その他 summary out too.
   assert.ok(
-    read('button-springs.js').includes(
+    read('page/button-springs.js').includes(
       '.ytmls-tools-primary, .ytmls-tools-secondary, .ytmls-tools-close, .ytmls-tool-button:not(summary), .ytmls-track-offset-quick > button'
     )
   );
 });
 
 test('その他 menu: rim on the menu, a scrolling body inside, regular rows with line icons', () => {
-  const css = read('liquid-glass.css');
+  const css = read('styles/liquid-glass.css');
   assert.match(css, /#ytmls-more > \.ytmls-more-menu::before \{[^}]*mask:/);
   assert.match(
     css,
@@ -222,7 +226,7 @@ test('その他 menu: rim on the menu, a scrolling body inside, regular rows wit
 });
 
 test('the resting bead is the same clear glass as the pills and the drop', () => {
-  const css = read('liquid-glass.css');
+  const css = read('styles/liquid-glass.css');
   const bead = css.slice(css.indexOf('.ytmls-seg-thumb {'), css.indexOf('.ytmls-seg-thumb[hidden]'));
   assert.match(bead, /background: rgb\(255 255 255 \/ \.14\) padding-box;/, 'a faint clear body, not a milky fill');
   assert.doesNotMatch(bead, /--lg-rim\) border-box|0 3px 10px rgb\(0 0 0 \/ \.3\)/, 'no thick rim, no dark shadow');
@@ -230,7 +234,7 @@ test('the resting bead is the same clear glass as the pills and the drop', () =>
 });
 
 test('candidate list: a drawn pin (filled when pinned), a check on the chosen one, a dot for the recommendation', () => {
-  const css = read('liquid-glass.css');
+  const css = read('styles/liquid-glass.css');
   assert.match(css, /\.ytmls-candidate-pin::before \{[^}]*mask:/);
   assert.match(css, /\.ytmls-candidate-pin\[data-pinned="true"\]::before/);
   assert.match(css, /\.ytmls-candidate-item\[data-active="true"\] \.ytmls-candidate-label::before \{[^}]*mask:/);
@@ -241,7 +245,7 @@ test('candidate list: a drawn pin (filled when pinned), a check on the chosen on
 });
 
 test('labels stay sharp: no SVG lens on an element that has text; pills carry it on a layer behind', () => {
-  const css = read('liquid-glass.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = read('styles/liquid-glass.css').replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , body]) => /backdrop-filter: url\(/.test(body));
   for (const [, selector] of rules) {
     const sel = selector.trim();
@@ -260,7 +264,7 @@ test('labels stay sharp: no SVG lens on an element that has text; pills carry it
 });
 
 test('YouTube Music controls get the glass look only while the theme is on', () => {
-  const css = fs.readFileSync(new URL('../extension/liquid-glass.css', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/styles/liquid-glass.css', import.meta.url), 'utf8');
   for (const selector of [
     'html.music-glass ytmusic-player-page tp-yt-paper-tabs #selectionBar { display: none !important; }',
     'html.music-glass ytmusic-player-bar #progress-bar #progressContainer',
@@ -280,10 +284,10 @@ test('YouTube Music controls get the glass look only while the theme is on', () 
 
 test("switches look and move like Apple's: white knob, green when on, stretch while pressed, drag to switch", () => {
   const read = name => fs.readFileSync(new URL('../extension/' + name, import.meta.url), 'utf8');
-  const glass = read('popup.css');
-  const style = read('style.css');
-  const html = read('popup.html');
-  const drag = read('switch-drag.js');
+  const glass = read('popup/popup.css');
+  const style = read('styles/style.css');
+  const html = read('popup/popup.html');
+  const drag = read('popup/switch-drag.js');
   assert.match(glass, /\.switch \{[^}]*width: 60px; height: 28px;/);
   assert.match(glass, /\.switch:active input:not\(:disabled\) \+ \.slider::before \{ width: 44px; \}/);
   assert.match(
@@ -301,7 +305,7 @@ test("switches look and move like Apple's: white knob, green when on, stretch wh
   assert.match(drag, /input\.dispatchEvent\(new Event\('change', \{bubbles: true\}\)\);/);
   // The "…" menu's on/off items are ✓ items (like Apple's menus), not switches.
   assert.match(
-    read('liquid-glass.css'),
+    read('styles/liquid-glass.css'),
     /#ytmls-more \[aria-checked="true"\] > \.ytmls-menu-check \{ opacity: 1; transform: none; \}/
   );
   assert.match(featureSource('practice'), /row\.setAttribute\('role','checkbox'\);/);
@@ -369,7 +373,7 @@ function dragSwitch(checked = false) {
       }
     }
   });
-  vm.runInContext(fs.readFileSync(new URL('../extension/switch-drag.js', import.meta.url), 'utf8'), c);
+  vm.runInContext(fs.readFileSync(new URL('../extension/popup/switch-drag.js', import.meta.url), 'utf8'), c);
   c.ytmlsAttachSwitchDrag(box, input);
   const fire = (t, e = {}) => handlers[t].forEach(f => f({button: 0, pointerId: 1, ...e}));
   const hold = () => timers.find(t => t.ms === 220).f();
@@ -460,9 +464,9 @@ test('switch drag: hold to lift the bead, it follows the pointer, lands on the n
 });
 
 test('small choices are Apple-style segmented controls that drive their hidden select', () => {
-  const html = read('popup.html');
-  const js = read('segmented.js');
-  const css = read('popup.css');
+  const html = read('popup/popup.html');
+  const js = read('popup/segmented.js');
+  const css = read('popup/popup.css');
   assert.match(html, /<select id="pauseFadeMs" data-segmented>/);
   assert.match(html, /<select id="jacketBackground" data-segmented disabled>/);
   assert.match(html, /<script src="segmented\.js"><\/script>/);

@@ -1,5 +1,5 @@
 self.window = self;
-importScripts('vendor/kuromoji/kuromoji.js');
+importScripts('../vendor/kuromoji/kuromoji.js');
 let tokenizerPromise;
 const cache = new Map();
 self.onmessage = async event => {
@@ -8,7 +8,7 @@ self.onmessage = async event => {
     if (!tokenizerPromise) {
       tokenizerPromise = new Promise((resolve, reject) => {
         self.kuromoji
-          .builder({dicPath: new URL('vendor/kuromoji/dict/', self.location.href).href})
+          .builder({dicPath: new URL('../vendor/kuromoji/dict/', self.location.href).href})
           .build((error, value) => (error ? reject(error) : resolve(value)));
       }).catch(error => {
         tokenizerPromise = null;

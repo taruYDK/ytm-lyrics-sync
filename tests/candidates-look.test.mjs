@@ -6,7 +6,7 @@ const src = name => fs.readFileSync(new URL('../' + name, import.meta.url), 'utf
 
 test('candidates button: the count stays a grey badge, also once the search ended with nothing', () => {
   const js = featureSource('lyrics-panel');
-  const css = src('extension/liquid-glass.css');
+  const css = src('extension/styles/liquid-glass.css');
   assert.match(
     js,
     /const none = count === 0 && !STATE\.isSearching && !STATE\.hasLyricsResult && !!STATE\.lastTrackKey;/
@@ -24,7 +24,7 @@ test('candidates button: the count stays a grey badge, also once the search ende
 
 test('candidates pane: a quieter list (score under the name, round pin button with a tooltip)', () => {
   const js = featureSource('lyrics-panel');
-  const css = src('extension/liquid-glass.css');
+  const css = src('extension/styles/liquid-glass.css');
   assert.match(
     js,
     /className: 'ytmls-recommendation-badge',\s*textContent: 'おすすめ',/,
@@ -36,7 +36,7 @@ test('candidates pane: a quieter list (score under the name, round pin button wi
 });
 
 test('word lift: the sung word glides up a little (transform, not top), not with animations off or without motion', () => {
-  const css = src('extension/style.css');
+  const css = src('extension/styles/style.css');
   assert.match(
     css,
     /html:not\(\.ytmls-extra-motion-disabled\) :is\(#ytmls-panel\[data-tracking-mode="auto"\] \.ytmls-line\.ytmls-active, #ytmls-fullscreen\[data-tracking-mode="auto"\] \.ytmls-full-line\.active\) \.ytmls-word:is\(\.ytmls-word-current, \.ytmls-word-sung\) \{ transform: translateY\(-\.06em\); \}/
@@ -62,13 +62,13 @@ test('Better Lyrics old door: after a 401/403 it is not asked again for 6 hours'
 });
 
 test('今の歌詞に戻る: the glass pill style never keeps it shown once hidden', () => {
-  const css = fs.readFileSync(new URL('../extension/liquid-glass.css', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/styles/liquid-glass.css', import.meta.url), 'utf8');
   assert.match(css, /#ytmls-helpful > button\.ytmls-tool-button\[hidden\] \{ display: none !important; \}/);
 });
 
 test('fullscreen: 閉じる and A−/A+ show only with the pointer near them (or keyboard focus)', () => {
   const js = featureSource('practice');
-  const css = src('extension/style.css');
+  const css = src('extension/styles/style.css');
   assert.match(js, /const PRACTICE_NEAR_PX=120;/);
   assert.match(
     js,
@@ -91,7 +91,7 @@ test('fullscreen: 閉じる and A−/A+ show only with the pointer near them (or
 test("searching shows Apple's activity indicator (eight spokes stepping round), also small beside the status", () => {
   const js = featureSource('timing');
   const ui = src('src/content/helpful-ui.js');
-  const css = src('extension/style.css');
+  const css = src('extension/styles/style.css');
   assert.match(js, /for \(let i = 0; i < 8; i\+\+\) spinner\.appendChild\(document\.createElement\("i"\)\);/);
   assert.match(js, /searching\.append\(createActivitySpinner\(\), text\);/);
   assert.match(ui, /const busy = createActivitySpinner\(true\);/);
@@ -101,7 +101,7 @@ test("searching shows Apple's activity indicator (eight spokes stepping round), 
 
 test('word-synced lines keep Japanese line-breaking: a word starting with ー、。っ」 stays with the one before', () => {
   const js = featureSource('timing');
-  const css = src('extension/style.css');
+  const css = src('extension/styles/style.css');
   assert.match(js, /const LYRIC_NO_LINE_START = \/\^\[ー/);
   assert.match(js, /group\.className = "ytmls-word-keep";/);
   assert.match(css, /\.ytmls-word-keep \{ white-space: nowrap; \}/);

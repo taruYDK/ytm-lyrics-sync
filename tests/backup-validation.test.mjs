@@ -33,8 +33,8 @@ test('backup page: invalid sync settings are rejected before either storage area
       selectedTracks: new Set(),
       mutateData: () => writes++
     });
-    vm.runInContext(read('backup-validation.js'), c);
-    vm.runInContext(read('backup.js'), c);
+    vm.runInContext(read('shared/backup-validation.js'), c);
+    vm.runInContext(read('backup/backup.js'), c);
     elements.get('importFile').files = [
       {size: 100, text: async () => JSON.stringify({format: 'ytm-lyrics-sync-backup', formatVersion: 1, ...backup})}
     ];
@@ -76,8 +76,8 @@ test('partial backup import reports rejected songs and requests a preserving mer
     refreshSavedTracks: async () => {},
     mutateData: async op => operations.push(op)
   });
-  vm.runInContext(read('backup-validation.js'), c);
-  vm.runInContext(read('backup.js'), c);
+  vm.runInContext(read('shared/backup-validation.js'), c);
+  vm.runInContext(read('backup/backup.js'), c);
   elements.get('importFile').files = [
     {
       size: 100,
@@ -102,7 +102,7 @@ test('partial backup import reports rejected songs and requests a preserving mer
 
 test('fullscreen lyric alignment is part of the backup and only accepts left or center', () => {
   const v = settingsContext({});
-  vm.runInContext(fs.readFileSync(new URL('../extension/backup-validation.js', import.meta.url), 'utf8'), v);
+  vm.runInContext(fs.readFileSync(new URL('../extension/shared/backup-validation.js', import.meta.url), 'utf8'), v);
   assert.doesNotThrow(() => v.YTMLSBackupValidation.sync({fullscreenAlign: 'center'}));
   assert.throws(() => v.YTMLSBackupValidation.sync({fullscreenAlign: 'right'}));
   assert.ok(SETTINGS.backupKeys.includes('fullscreenAlign'));
@@ -110,7 +110,7 @@ test('fullscreen lyric alignment is part of the backup and only accepts left or 
 
 test('word glow setting is backed up and must be a boolean', () => {
   const v = settingsContext({});
-  vm.runInContext(fs.readFileSync(new URL('../extension/backup-validation.js', import.meta.url), 'utf8'), v);
+  vm.runInContext(fs.readFileSync(new URL('../extension/shared/backup-validation.js', import.meta.url), 'utf8'), v);
   assert.doesNotThrow(() => v.YTMLSBackupValidation.sync({wordGlow: false}));
   assert.throws(() => v.YTMLSBackupValidation.sync({wordGlow: 'off'}));
   assert.ok(SETTINGS.backupKeys.includes('wordGlow'));

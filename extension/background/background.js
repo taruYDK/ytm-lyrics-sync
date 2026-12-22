@@ -33,8 +33,8 @@ async function readLimitedResponse(response, controller) {
   }
 }
 importScripts(
-  'settings-schema.js',
-  'backup-validation.js',
+  '../shared/settings-schema.js',
+  '../shared/backup-validation.js',
   'storage-broker.js',
   'readings-service.js',
   'update-service.js'

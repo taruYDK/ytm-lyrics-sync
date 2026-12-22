@@ -32,8 +32,8 @@
         "https://music.youtube.com/*"
       ],
       "js": [
-        "bridge-channel.js",
-        "volume-memory.js"
+        "page/bridge-channel.js",
+        "page/volume-memory.js"
       ],
       "run_at": "document_start"
     },
@@ -42,7 +42,7 @@
         "https://music.youtube.com/*"
       ],
       "js": [
-        "player-bridge.js"
+        "page/player-bridge.js"
       ],
       "run_at": "document_start",
       "world": "MAIN"
@@ -52,20 +52,20 @@
         "https://music.youtube.com/*"
       ],
       "js": [
-        "settings-schema.js",
-        "space-playback.js",
-        "details-motion.js",
-        "content.js",
-        "empty-width.js",
-        "display-class-settings.js",
-        "extra-motion.js"
+        "shared/settings-schema.js",
+        "page/space-playback.js",
+        "shared/details-motion.js",
+        "page/content.js",
+        "page/empty-width.js",
+        "page/display-class-settings.js",
+        "page/extra-motion.js"
       ],
       "css": [
-        "style.css",
-        "theme.css",
-        "lyrics-position.css",
-        "lyrics-motion.css",
-        "extra-motion.css"
+        "styles/style.css",
+        "styles/theme.css",
+        "styles/lyrics-position.css",
+        "styles/lyrics-motion.css",
+        "styles/extra-motion.css"
       ],
       "run_at": "document_idle"
     },
@@ -74,28 +74,28 @@
         "https://music.youtube.com/*"
       ],
       "css": [
-        "music-glass.css",
-        "playing-screen.css",
-        "apple-shell.css",
-        "liquid-glass.css"
+        "styles/music-glass.css",
+        "styles/playing-screen.css",
+        "styles/apple-shell.css",
+        "styles/liquid-glass.css"
       ],
       "js": [
-        "music-glass.js",
-        "player-depth-scroll-guard.js",
-        "liquid-glass.js",
-        "selection-glide.js",
-        "apple-shell.js",
-        "comments-toggle.js",
-        "update-notice.js",
-        "button-springs.js",
-        "switch-lens.js",
-        "ink-center.js"
+        "page/music-glass.js",
+        "page/player-depth-scroll-guard.js",
+        "page/liquid-glass.js",
+        "shared/selection-glide.js",
+        "page/apple-shell.js",
+        "page/comments-toggle.js",
+        "page/update-notice.js",
+        "page/button-springs.js",
+        "shared/switch-lens.js",
+        "shared/ink-center.js"
       ],
       "run_at": "document_idle"
     }
   ],
   "action": {
-    "default_popup": "popup.html",
+    "default_popup": "popup/popup.html",
     "default_title": "歌詞シンクロ",
     "default_icon": {
       "16": "icons/icon-16.png",
@@ -103,12 +103,12 @@
     }
   },
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background/background.js"
   },
   "web_accessible_resources": [
     {
       "resources": [
-        "popup.html"
+        "popup/popup.html"
       ],
       "matches": [
         "https://music.youtube.com/*"

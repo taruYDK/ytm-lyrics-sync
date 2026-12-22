@@ -3,7 +3,7 @@ import assert from './assert.mjs';
 import fs from 'node:fs';
 import {featureSource, SETTINGS} from './sources.mjs';
 
-const bridge = fs.readFileSync('extension/player-bridge.js', 'utf8');
+const bridge = fs.readFileSync('extension/page/player-bridge.js', 'utf8');
 
 test('song level: only quiet or un-lowered songs are changed, with a limiter and safe routing', () => {
   assert.match(bridge, /playerConfig\?\.audioConfig\?\.loudnessDb/);
@@ -25,11 +25,11 @@ test('song level: only quiet or un-lowered songs are changed, with a limiter and
 });
 
 test('song level setting is wired through the settings page, backup and the page script', () => {
-  const html = fs.readFileSync('extension/popup.html', 'utf8');
+  const html = fs.readFileSync('extension/popup/popup.html', 'utf8');
   assert.match(html, /id="levelSongsToggle"[^>]*checked/);
   assert.match(html, />曲ごとの音量をそろえる</);
   assert.ok(SETTINGS.spec('levelSongs'));
-  const space = fs.readFileSync('extension/space-playback.js', 'utf8');
+  const space = fs.readFileSync('extension/page/space-playback.js', 'utf8');
   assert.match(space, /watchSetting\('levelSongs',/);
   assert.match(space, /type: 'level-config', payload: \{on: levelOn\}/);
   assert.match(featureSource('lyrics-panel'), /`Song level: /);

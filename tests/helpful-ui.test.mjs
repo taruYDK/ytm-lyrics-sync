@@ -131,17 +131,17 @@ test('reload notice is a compact card with a title, one line, a capsule button a
   assert.match(src, /ページを再読み込みすると、続けて使えます。/);
   assert.match(src, /className = "ytmls-reload-go"[\s\S]*type: "reload-page"[\s\S]*location\.reload\(\)/);
   assert.match(src, /className = "ytmls-reload-close"[\s\S]*banner\.remove\(\)/);
-  const css = fs.readFileSync('extension/style.css', 'utf8');
+  const css = fs.readFileSync('extension/styles/style.css', 'utf8');
   assert.match(css, /#ytmls-reload-notice \{[^}]*display:flex[^}]*border-radius:999px/);
   assert.doesNotMatch(css, /#5a3820/);
   assert.match(
-    fs.readFileSync('extension/liquid-glass.css', 'utf8'),
+    fs.readFileSync('extension/styles/liquid-glass.css', 'utf8'),
     /#ytmls-reload-notice \{ border-radius: 999px; \}/
   );
 });
 
 test('reload button skips YouTube Music\'s own "reload this site?" question only after it is pressed', () => {
-  const bridge = fs.readFileSync('extension/player-bridge.js', 'utf8');
+  const bridge = fs.readFileSync('extension/page/player-bridge.js', 'utf8');
   const code = withoutSpaces(bridge);
   const guard = code.indexOf("listen.call(window,'beforeunload'");
   assert.ok(guard > 0 && guard < code.indexOf('listen.call(document,`ytmls-bridge-in-${key}`'));
@@ -153,7 +153,7 @@ test('a hidden menu button keeps its hint hidden, and the copy rows line up with
   const src = fs.readFileSync('src/content/helpful-ui.js', 'utf8');
   assert.match(src, /const show = button\.disabled && !button\.hidden && button\.dataset\?\.noHint !== 'true';/);
   assert.match(src, /hint\.hidden = !show;/);
-  const lg = fs.readFileSync('extension/liquid-glass.css', 'utf8');
+  const lg = fs.readFileSync('extension/styles/liquid-glass.css', 'utf8');
   assert.match(
     lg,
     /\.ytmls-diagnostics-button:not\(#_\) \{[\s\S]*?gap: 10px; width: 100%; min-height: 32px;[\s\S]*?font-size: 13\.5px;/
@@ -169,23 +169,26 @@ test('the "…" menu fits without scrolling: no line under each waiting row, the
   // Decided as if 診断情報 were fully open, so opening or closing it never switches every row's height.
   assert.match(src, /const extra = details \? diagnosticsExtraHeight - shownNow : 0;/);
   assert.match(src, /const compact = body\.scrollHeight \+ Math\.max\(0, extra\) > room \+ 1;/);
-  const lg = fs.readFileSync('extension/liquid-glass.css', 'utf8');
+  const lg = fs.readFileSync('extension/styles/liquid-glass.css', 'utf8');
   assert.match(lg, /\.ytmls-hints-merged \.ytmls-menu-hint\[data-common\] \{ display: none; \}/);
   assert.match(
     lg,
     /\.ytmls-menu-compact #ytmls-playback-menu > :is\(#ytmls-resync-button, #ytmls-track-offset-button\) \{ min-height: 28px !important; \}/
   );
   // The page scroll guard let the menu's own scrolling through (it stopped every wheel there).
-  assert.match(fs.readFileSync('extension/player-depth-scroll-guard.js', 'utf8'), /#ytmls-more \.ytmls-more-body'\)/);
+  assert.match(
+    fs.readFileSync('extension/page/player-depth-scroll-guard.js', 'utf8'),
+    /#ytmls-more \.ytmls-more-body'\)/
+  );
 });
 
 test('the empty-state text stays under the open "…" menu (the panel text, moved onto the copy); a pane still hides it', () => {
-  const js = fs.readFileSync('extension/empty-width.js', 'utf8');
+  const js = fs.readFileSync('extension/page/empty-width.js', 'utf8');
   assert.match(js, /part\.style\.translate = /);
   assert.match(js, /overlay\.style\.visibility = .hidden.;/);
   assert.match(js, /mark\('ytmls-lyrics-pane-open', paneOpen\)/);
   assert.match(js, /document\.addEventListener\?\.\('toggle',/);
-  const css = fs.readFileSync('extension/lyrics-position.css', 'utf8');
+  const css = fs.readFileSync('extension/styles/lyrics-position.css', 'utf8');
   assert.match(css, /html\.ytmls-lyrics-pane-open #ytmls-empty-width-overlay \{/);
   assert.doesNotMatch(css, /html\.ytmls-lyrics-menu-open #ytmls-empty-width-overlay/);
 });

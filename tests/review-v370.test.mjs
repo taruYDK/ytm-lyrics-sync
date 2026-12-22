@@ -43,7 +43,7 @@ function offscreen() {
       }
     }
   };
-  vm.runInNewContext(read('readings-offscreen.js'), context);
+  vm.runInNewContext(read('background/readings-offscreen.js'), context);
   const replies = [];
   const ask = text => {
     const i = replies.length;
@@ -97,14 +97,14 @@ test('readings: the worker crashing still fails every waiting request', () => {
 });
 
 test('背景の設定を初期値に戻す also brings ジャケット背景 back to 動く', () => {
-  const src = read('music-glass-popup-details.js');
+  const src = read('popup/music-glass-popup-details.js');
   const defaults = Function(`${src.match(/const defaults = (\{[^}]*\});/)[0]} return defaults;`)();
   assert.equal(defaults.musicGlassArtwork, true);
   assert.equal(defaults.appleAmbientEnabled, true);
 });
 
 test('settings search: clicking a category does not first switch back to the old one', () => {
-  const src = read('settings-search.js');
+  const src = read('popup/settings-search.js');
   assert.match(src, /function clear\(restore = true\)/);
   assert.match(src, /if \(restore\) \(links\.find/);
   assert.match(
@@ -119,9 +119,9 @@ test('settings search: clicking a category does not first switch back to the old
 });
 
 test('no duplicated aria attributes left', () => {
-  const shell = read('apple-shell.js');
+  const shell = read('page/apple-shell.js');
   assert.doesNotMatch(shell, /(setAttribute\('aria-label', [^\n]*\);)\n\s*\1/);
-  const content = read('content.js');
+  const content = read('page/content.js');
   assert.doesNotMatch(content, /(setAttribute\('aria-label', label\);)\n\s*\1/);
   assert.doesNotMatch(content, /'外部歌詞を表示・検索'/);
 });
@@ -131,9 +131,9 @@ test('every round × is a drawn icon, centred with no padding', () => {
   assert.match(featureSource('lyrics-panel'), /paneX\.innerHTML = '<svg viewBox="0 0 12 12"/);
   assert.doesNotMatch(featureSource('lyrics-panel'), /paneX\.textContent = "×"/);
   assert.match(featureSource('timing'), /class="ytmls-track-offset-close" aria-label="閉じる"><svg/);
-  assert.match(read('update-notice.js'), /aria-label="このバージョンの通知を閉じる"><svg/);
+  assert.match(read('page/update-notice.js'), /aria-label="このバージョンの通知を閉じる"><svg/);
   assert.match(
-    read('style.css'),
+    read('styles/style.css'),
     /\.ytmls-pane-x, \.ytmls-track-offset-close, #ytmls-update-notice \.ytmls-update-close, #ytmls-settings-overlay \.ytmls-settings-close\) \{\n\s*display: grid !important; place-items: center !important; padding: 0 !important;/
   );
 });
@@ -194,7 +194,7 @@ function springs({reduced = false, width = 34, motionOff = false} = {}) {
     globalThis: {}
   };
   context.globalThis = context;
-  vm.runInNewContext(read('button-springs.js'), context);
+  vm.runInNewContext(read('page/button-springs.js'), context);
   const fire = (type, extra = {}) =>
     listeners[type]?.({target: button, relatedTarget: null, pointerType: 'mouse', button: 0, pointerId: 1, ...extra});
   return {button, animations, fire};
@@ -342,7 +342,7 @@ function lensPage({stored = {}, reducedMotion = false} = {}) {
     globalThis: {}
   };
   context.globalThis = context;
-  vm.runInNewContext(read('switch-lens.js'), context);
+  vm.runInNewContext(read('shared/switch-lens.js'), context);
   const box = {
     list: new Set(),
     classList: {
@@ -390,33 +390,38 @@ test('switch lens: off in the settings, with アニメーション off or reduce
 test('switch lens: styles only under html.ytmls-switch-lens, loaded in the settings and on YouTube Music', () => {
   // The swell sits in transform after the knob's own move, so the lens stays on its track.
   assert.match(
-    read('popup.css'),
+    read('popup/popup.css'),
     /\.switch\.is-lens input:checked \+ \.slider::before \{ transform: translateX\(18px\) scale\(1\.3, 1\.4\); \}/
   );
-  assert.doesNotMatch(read('liquid-glass.css'), /\.ytmls-menu-switch::after/, 'the menu has ✓ items, no switch knobs');
-  assert.doesNotMatch(read('popup.css'), /scale: 1\.5 1\.3/);
-  assert.match(read('popup.html'), /id="switchLensToggle"/);
-  assert.match(read('popup.html'), /<script src="switch-lens\.js"><\/script>/);
-  assert.ok(JSON.parse(read('manifest.json')).content_scripts.some(c => c.js?.includes('switch-lens.js')));
+  assert.doesNotMatch(
+    read('styles/liquid-glass.css'),
+    /\.ytmls-menu-switch::after/,
+    'the menu has ✓ items, no switch knobs'
+  );
+  assert.doesNotMatch(read('popup/popup.css'), /scale: 1\.5 1\.3/);
+  assert.match(read('popup/popup.html'), /id="switchLensToggle"/);
+  assert.match(read('popup/popup.html'), /<script src="..\/shared\/switch-lens\.js"><\/script>/);
+  assert.ok(JSON.parse(read('manifest.json')).content_scripts.some(c => c.js?.includes('shared/switch-lens.js')));
 });
 
 test('slider lens: settings, timing and volume knobs are a wide lens only while held, stretched by speed', () => {
   const stretch =
     /scale\(calc\(2(\.1)? \* \(1 \+ var\(--ytmls-lens-stretch, 0\)\)\), calc\((1\.75|2\.1) \* \(1 - var\(--ytmls-lens-stretch, 0\) \* \.45\)\)\)/;
   assert.match(
-    read('popup.css'),
+    read('popup/popup.css'),
     /html\.ytmls-switch-lens input\[type=\"range\"\]:not\(:disabled\):is\(:active, \.is-lens\)::-webkit-slider-thumb \{\s*transform: scale\(\s*calc\(2 \*/
   );
   assert.match(
-    read('liquid-glass.css'),
+    read('styles/liquid-glass.css'),
     /\.ytmls-track-offset-range:not\(:disabled\):is\(:active, \.is-lens\)::-webkit-slider-thumb \{\s*transform: scale\(\s*calc\(2 \*/
   );
   assert.match(
-    read('apple-shell.css'),
+    read('styles/apple-shell.css'),
     /\.ytmls-am-volume-slider:is\(\.is-dragging, \.is-lens\) \.ytmls-am-volume-knob \{[^}]*width: 16px;[^}]*transform: scale\(calc\(2\.1 \*/
   );
-  for (const name of ['popup.css', 'liquid-glass.css', 'apple-shell.css']) assert.match(read(name), stretch, name);
-  assert.match(read('popup.html'), /スイッチとスライダーのガラスの動き/);
+  for (const name of ['popup/popup.css', 'styles/liquid-glass.css', 'styles/apple-shell.css'])
+    assert.match(read(name), stretch, name);
+  assert.match(read('popup/popup.html'), /スイッチとスライダーのガラスの動き/);
 });
 
 test('slider lens: dragging fast stretches the lens, stopping or letting go fills it out again', () => {
@@ -534,13 +539,13 @@ test('readings page: an open one is found with getContexts (or uncontrolled clie
       },
       fetch: async () => ({ok: true, json: async () => ({})})
     });
-    vm.runInContext(read('readings-service.js'), c);
+    vm.runInContext(read('background/readings-service.js'), c);
     const answer = await new Promise(r => handler({type: 'YTMLS_JAPANESE_TOKENS', text: 'あ'}, {id: 'self'}, r));
     return {created, matchArgs, answer, sends};
   };
   assert.equal((await run({contexts: [{}]})).created, 0, 'getContexts sees the open page');
   assert.equal((await run({contexts: []})).created, 1);
-  const old = await run({clientsList: [{url: 'chrome-extension://self/readings-offscreen.html'}]});
+  const old = await run({clientsList: [{url: 'chrome-extension://self/background/readings-offscreen.html'}]});
   assert.equal(old.created, 0);
   assert.equal(old.matchArgs.includeUncontrolled, true);
   const raced = await run({contexts: [], createError: 'Only a single offscreen document may be created.'});
@@ -551,13 +556,13 @@ test('readings page: an open one is found with getContexts (or uncontrolled clie
 });
 
 test('one page observer each: the layout watcher marks the motion and fits the page; empty-width marks only on the attributes it reads', () => {
-  const shell = read('apple-shell.js');
+  const shell = read('page/apple-shell.js');
   assert.doesNotMatch(shell, /function observePageOpen/);
   assert.match(
     shell,
     /if \(records\.some\(record => record\.attributeName === 'player-page-open'\)\) markPageMoving\(\);\n\s*fitPlayerPage\(\);/
   );
-  const ew = read('empty-width.js');
+  const ew = read('page/empty-width.js');
   assert.equal((ew.match(/new MutationObserver\(/g) || []).length, 2, 'the panel observer and one page observer');
   assert.doesNotMatch(ew, /new MutationObserver\(syncPageMarks\)/);
   const manifest = JSON.parse(read('manifest.json'));
@@ -565,11 +570,11 @@ test('one page observer each: the layout watcher marks the motion and fits the p
   for (const gone of ['empty-title-size.css', 'external-close.css', 'tab-focus.css', 'lyrics-panel-lift.css']) {
     assert.ok(!css.includes(gone), gone);
   }
-  assert.match(read('lyrics-position.css'), /\(was tab-focus\.css\)/);
+  assert.match(read('styles/lyrics-position.css'), /\(was tab-focus\.css\)/);
 });
 
 test('button group: pointing at any button of the top-bar capsule swells the whole capsule a little', () => {
-  const src = read('button-springs.js');
+  const src = read('page/button-springs.js');
   assert.match(src, /const GROUPS = 'html\.ytmls-am \.ytmls-am-controls';/);
   assert.match(src, /springTo\(body, 1 \+ Math\.min\(\.03, 3 \/ \(body\.offsetWidth \|\| 100\)\), ACROSS, DOWN\)/);
   assert.match(
@@ -580,7 +585,7 @@ test('button group: pointing at any button of the top-bar capsule swells the who
 });
 
 test('settings search: a clear drop buds off when typing, melts back when emptied, and clears the search', () => {
-  const src = read('settings-search.js');
+  const src = read('popup/settings-search.js');
   assert.match(src, /clearButton\.className = 'search-clear';/);
   assert.match(src, /input\.addEventListener\('input', \(\) => \{ run\(\); syncClear\(\); \}\);/);
   assert.match(
@@ -588,7 +593,7 @@ test('settings search: a clear drop buds off when typing, melts back when emptie
     /clearButton\.addEventListener\('click', \(\) => \{ input\.value = ''; clear\(\); syncClear\(\); input\.focus\(\); \}\);/
   );
   assert.match(src, /prefers-reduced-motion: reduce/);
-  const css = read('popup.css');
+  const css = read('popup/popup.css');
   assert.match(css, /\.sidebar-search input::-webkit-search-cancel-button \{ display: none; \}/);
   assert.match(
     css,
@@ -598,16 +603,22 @@ test('settings search: a clear drop buds off when typing, melts back when emptie
 });
 
 test('review fixes: visible clear ×, live motion switch, lens setting save failure, ready only on a real answer', () => {
-  assert.match(read('popup.css'), /\.search-clear \{[^}]*background: var\(--mac-sub\); color: var\(--mac-window\);/);
   assert.match(
-    read('settings-search.js'),
+    read('popup/popup.css'),
+    /\.search-clear \{[^}]*background: var\(--mac-sub\); color: var\(--mac-window\);/
+  );
+  assert.match(
+    read('popup/settings-search.js'),
     /chrome\.storage\.onChanged\.addListener\(\(changes, area\) => \{ if \(area === 'local' && changes\.ytmlsExtraMotionEnabled\)/
   );
   assert.match(
-    read('switch-lens.js'),
+    read('shared/switch-lens.js'),
     /chrome\.storage\.local\.set\(\{ytmlsSwitchLens: value\}, \(\) => \{ if \(chrome\.runtime\.lastError\) failed\(\); \}\);/
   );
-  assert.match(read('readings-offscreen.js'), /if \(event\.data\?\.ok !== false\) readingWorkerReady = true;/);
+  assert.match(
+    read('background/readings-offscreen.js'),
+    /if \(event\.data\?\.ok !== false\) readingWorkerReady = true;/
+  );
 });
 
 test('readings: a failed dictionary load does not count as ready, so a later timeout still fails everything together', () => {
@@ -651,18 +662,18 @@ test('switch lens: glass from the press, held while pressed, and for 450 ms afte
   assert.equal(el.list.has('is-lens'), true, 'still glass right after the let-go');
   t.timers.at(-1)();
   assert.equal(el.list.has('is-lens'), false, 'then it settles');
-  assert.match(read('switch-lens.js'), /const LENS_MS = 450, SLIDER_LENS_MS = 300;/);
+  assert.match(read('shared/switch-lens.js'), /const LENS_MS = 450, SLIDER_LENS_MS = 300;/);
 });
 
 test('switch drag: the track colour follows the side the knob would land on, also for an on switch slid to off', () => {
-  const css = read('popup.css');
+  const css = read('popup/popup.css');
   assert.match(css, /\.switch\.is-drag-on:not\(#_\) \.slider \{ background: #34c759; \}/);
   assert.match(css, /\.switch\.is-drag-off:not\(#_\) \.slider \{ background: rgb\(120 120 128 \/ \.32\); \}/);
   assert.doesNotMatch(css, /^\.switch\.is-drag-off \.slider \{/m, 'the weaker old rule is gone');
 });
 
 test('switch hold: the glass capsule and its wobble only with the glass setting on; off, the plain knob slides', () => {
-  const css = read('popup.css');
+  const css = read('popup/popup.css');
   assert.match(css, /html\.ytmls-switch-lens \.switch\.is-lifted:not\(#_\) \.slider::before \{\n\s*width: 50px/);
   assert.match(css, /html\.ytmls-switch-lens \.switch\.is-landing:not\(#_\) \.slider::before \{/);
   assert.match(
@@ -673,8 +684,8 @@ test('switch hold: the glass capsule and its wobble only with the glass setting 
 });
 
 test('scroll edge and adaptive contrast: a deeper shade under the top bar once scrolled, a darker capsule tint over a bright background', () => {
-  const js = read('apple-shell.js');
-  const css = read('apple-shell.css');
+  const js = read('page/apple-shell.js');
+  const css = read('styles/apple-shell.css');
   assert.match(
     js,
     /if \(edgeQueued \|\| !target \|\| \(target !== document\.scrollingElement && target\.id !== 'content'\)\) return;/,
@@ -702,7 +713,7 @@ test('scroll edge and adaptive contrast: a deeper shade under the top bar once s
 });
 
 test('review fixes: the bright tint clears when the background is unknown or gone, scroll edge set from the page after navigating', () => {
-  const js = read('apple-shell.js');
+  const js = read('page/apple-shell.js');
   assert.match(
     js,
     /if \(typeof light !== 'number'\) \{ root\.classList\.remove\('ytmls-am-bright-backdrop'\); return; \}/
@@ -713,16 +724,16 @@ test('review fixes: the bright tint clears when the background is unknown or gon
     'only the newest background decides'
   );
   assert.match(js, /const scrolled = Math\.max\(page\?\.scrollTop \|\| 0, content\?\.scrollTop \|\| 0\) > 8;/);
-  assert.doesNotMatch(read('lyrics-motion.css'), /see external-close\.css/);
+  assert.doesNotMatch(read('styles/lyrics-motion.css'), /see external-close\.css/);
   assert.match(
-    read('switch-drag.js'),
+    read('popup/switch-drag.js'),
     /addEventListener\('pointerup', event => \{ if \(press && event\.pointerId === press\.id\) end\(true\); \}, true\);/
   );
 });
 
 test('account menu: under our account button, right edges lined up, in clear dark glass', () => {
-  const js = read('apple-shell.js');
-  const css = read('apple-shell.css');
+  const js = read('page/apple-shell.js');
+  const css = read('styles/apple-shell.css');
   assert.match(js, /button\('account', 'アカウント', 'account', \(\) => \{\n\s*placeAccountMenu\(\);/);
   assert.match(
     js,
@@ -739,7 +750,7 @@ test('account menu: under our account button, right edges lined up, in clear dar
 });
 
 test('account menu: no scroll bars, nothing sideways, still scrolls in a short window', () => {
-  const css = read('apple-shell.css');
+  const css = read('styles/apple-shell.css');
   assert.match(
     css,
     /html\.ytmls-am ytmusic-multi-page-menu-renderer, html\.ytmls-am ytmusic-multi-page-menu-renderer \* \{\n\s*scrollbar-width: none !important; overflow-x: hidden !important;/
@@ -752,7 +763,7 @@ test('account menu: no scroll bars, nothing sideways, still scrolls in a short w
 });
 
 test('account menu: the wrappers around it draw nothing and do not scroll; one highlight per row', () => {
-  const css = read('apple-shell.css');
+  const css = read('styles/apple-shell.css');
   assert.match(
     css,
     /tp-yt-iron-dropdown:has\(ytmusic-multi-page-menu-renderer\) > \* > \* > :not\(ytmusic-multi-page-menu-renderer\) \{\n\s*background: transparent !important;[^}]*overflow: visible !important; scrollbar-width: none !important;/
@@ -770,7 +781,7 @@ test('account menu: the wrappers around it draw nothing and do not scroll; one h
 });
 
 test('account menu: closing shrinks it back toward the button over 200 ms instead of vanishing', () => {
-  const js = read('apple-shell.js');
+  const js = read('page/apple-shell.js');
   assert.match(js, /const MENU_CLOSE_MS = 200;/);
   assert.match(js, /watchMenuClosing\('ytmusic-multi-page-menu-renderer'\)/);
   assert.match(
@@ -796,7 +807,7 @@ test('account menu: closing shrinks it back toward the button over 200 ms instea
 });
 
 test('selection glide: the sidebar and the settings categories slide their highlight from the old item, loaded where they are used', () => {
-  const glide = read('selection-glide.js');
+  const glide = read('shared/selection-glide.js');
   assert.match(glide, /globalThis\.ytmlsGlide = \(list, fromRect, toItem\) =>/);
   assert.match(
     glide,
@@ -804,36 +815,39 @@ test('selection glide: the sidebar and the settings categories slide their highl
     'transition off before reading the highlight'
   );
   assert.match(glide, /still\(\) \|\| typeof toItem\.animate/, 'off with motion off or reduced motion');
-  assert.match(read('apple-shell.js'), /globalThis\.ytmlsGlide\?\.\(ui\.nav, was, now\)/);
-  assert.match(read('popup-navigation.js'), /globalThis\.ytmlsGlide\?\.\(nav,wasRect,links\[index\]\)/);
+  assert.match(read('page/apple-shell.js'), /globalThis\.ytmlsGlide\?\.\(ui\.nav, was, now\)/);
+  assert.match(read('popup/popup-navigation.js'), /globalThis\.ytmlsGlide\?\.\(nav,wasRect,links\[index\]\)/);
   assert.match(
-    read('popup.html'),
-    /<script src="selection-glide\.js"><\/script>\n<script src="popup-navigation\.js"><\/script>/
+    read('popup/popup.html'),
+    /<script src="..\/shared\/selection-glide\.js"><\/script>\n<script src="popup-navigation\.js"><\/script>/
   );
   const manifest = JSON.parse(read('manifest.json'));
   const js = manifest.content_scripts.flatMap(c => c.js || []);
-  assert.ok(js.indexOf('selection-glide.js') >= 0 && js.indexOf('selection-glide.js') < js.indexOf('apple-shell.js'));
-  for (const css of ['apple-shell.css', 'popup.css']) {
+  assert.ok(
+    js.indexOf('shared/selection-glide.js') >= 0 &&
+      js.indexOf('shared/selection-glide.js') < js.indexOf('page/apple-shell.js')
+  );
+  for (const css of ['styles/apple-shell.css', 'popup/popup.css']) {
     assert.match(read(css), /\.ytmls-glide-to:not\(#_\):not\(#_\) \{ background: transparent !important;/);
   }
 });
 
 test('song position bar: a glass knob while held, under the glass setting', () => {
-  assert.match(read('apple-shell.js'), /<span class="ytmls-am-progress-knob"><\/span>/);
-  assert.match(read('apple-shell.js'), /ui\.progress\.style\.setProperty\('--ytmls-seek', ratio\.toFixed\(4\)\);/);
+  assert.match(read('page/apple-shell.js'), /<span class="ytmls-am-progress-knob"><\/span>/);
+  assert.match(read('page/apple-shell.js'), /ui\.progress\.style\.setProperty\('--ytmls-seek', ratio\.toFixed\(4\)\);/);
   assert.match(
-    read('apple-shell.css'),
+    read('styles/apple-shell.css'),
     /html\.ytmls-switch-lens \.ytmls-am-progress:is\(\.is-seeking, \.is-lens\) \.ytmls-am-progress-knob \{/
   );
   assert.match(
-    read('switch-lens.js'),
+    read('shared/switch-lens.js'),
     /const SLIDERS = 'input\[type="range"\], \.ytmls-am-volume-slider, \.ytmls-am-progress';/
   );
 });
 
 test('song menus: account-menu glass, soft rounded highlight, grow in and shrink back out', () => {
-  const css = read('apple-shell.css');
-  const js = read('apple-shell.js');
+  const css = read('styles/apple-shell.css');
+  const js = read('page/apple-shell.js');
   assert.match(css, /background: rgb\(30 28 34 \/ \.72\) !important;/);
   assert.match(css, /ytmusic-menu-popup-renderer \{[^}]*transform-origin: 50% 0; animation: ytmls-am-account-in/);
   assert.match(
@@ -846,7 +860,7 @@ test('song menus: account-menu glass, soft rounded highlight, grow in and shrink
 });
 
 test('lyric lines: a faint glass plate under the pointer, mouse only', () => {
-  const css = read('style.css');
+  const css = read('styles/style.css');
   assert.match(
     css,
     /@media \(hover: hover\) \{\n  \.ytmls-line\[role="button"\]:hover \{ position: relative; isolation: isolate; \}/
@@ -860,7 +874,7 @@ test('lyric lines: a faint glass plate under the pointer, mouse only', () => {
 });
 
 test('YouTube Music notifications: a glass capsule that drops out from under the now-playing display', () => {
-  const css = read('apple-shell.css');
+  const css = read('styles/apple-shell.css');
   assert.match(css, /html\.ytmls-am tp-yt-paper-toast \{ border-radius: 999px !important; transform: none !important;/);
   assert.match(css, /html\.ytmls-am tp-yt-paper-toast\.paper-toast-open \{ animation: ytmls-am-toast-drop/);
   assert.match(
@@ -875,13 +889,13 @@ test('player-page tabs: a press anywhere on the bar is taken (its ends, padding 
   assert.match(src, /area\.addEventListener\('pointerdown', event => \{/);
   assert.match(src, /pressArea: \(\) => tabs,/);
   assert.match(
-    read('liquid-glass.css'),
+    read('styles/liquid-glass.css'),
     /tp-yt-paper-tabs > :is\(tp-yt-paper-icon-button, paper-icon-button, #left, #right\) \{ display: none !important; \}/
   );
 });
 
 test('song menus: the newer kind of row (yt-list-item-view-model) is drawn in white, not left dark on the glass', () => {
-  const css = read('apple-shell.css');
+  const css = read('styles/apple-shell.css');
   assert.match(
     css,
     /ytmusic-menu-popup-renderer yt-list-item-view-model \{ border-radius: 7px !important;[^}]*color: rgb\(255 255 255 \/ \.92\) !important; \}/
@@ -893,21 +907,21 @@ test('song menus: the newer kind of row (yt-list-item-view-model) is drawn in wh
 });
 
 test('song menus: a row YouTube Music hides (its inner item hidden) takes no room (no empty gap)', () => {
-  const css = read('apple-shell.css');
+  const css = read('styles/apple-shell.css');
   assert.match(css, /ytmusic-menu-service-item-download-renderer\):not\(#_\) \{ min-height: 0 !important; \}/);
 });
 
 test('lyric hover plate fits: desktop lyrics keep a 12px left margin, the plate reaches 10px into it', () => {
   assert.match(
-    read('lyrics-position.css'),
+    read('styles/lyrics-position.css'),
     /@media \(min-width:1101px\) \{ #ytmls-panel > #ytmls-list \{ padding-left:12px; \} \}/
   );
-  assert.match(read('style.css'), /inset: 4px -14px 4px -10px;/);
+  assert.match(read('styles/style.css'), /inset: 4px -14px 4px -10px;/);
 });
 
 test('song menus: a second press on the ⋮ that opened one closes it; the dropdown is not faded as a whole (the glass keeps its blur)', () => {
-  const js = read('apple-shell.js');
-  const css = read('apple-shell.css');
+  const js = read('page/apple-shell.js');
+  const css = read('styles/apple-shell.css');
   assert.match(
     js,
     /songMenuOpener = lastPress && performance\.now\(\) - lastPress\.at < 1500 \? lastPress\.el : null;/
@@ -921,7 +935,7 @@ test('song menus: a second press on the ⋮ that opened one closes it; the dropd
 });
 
 test('playing song in the queue: the stepped bars of the track lists on its artwork (not a second, every-frame copy over the lists), still while paused', () => {
-  const css = read('apple-shell.css');
+  const css = read('styles/apple-shell.css');
   assert.match(
     css,
     /html\.ytmls-am ytmusic-player-queue-item:is\(\[play-button-state="playing"\], \[play-button-state="paused"\]\):not\(:hover\):not\(:focus-within\) ytmusic-item-thumbnail-overlay-renderer::after \{/
@@ -939,7 +953,7 @@ test('playing song in the queue: the stepped bars of the track lists on its artw
 });
 
 test('now-playing display: a new song slides the old title up and away and the new one up in', () => {
-  const js = read('apple-shell.js');
+  const js = read('page/apple-shell.js');
   assert.match(js, /slideNowPlaying\(title\);\n\s*setScrollingText\(ui\.title, title\);/);
   assert.match(
     js,
@@ -954,8 +968,8 @@ test('now-playing display: a new song slides the old title up and away and the n
 });
 
 test('next song peek: resting on 次へ shows the next queue song on a glass card', () => {
-  const js = read('apple-shell.js');
-  const css = read('apple-shell.css');
+  const js = read('page/apple-shell.js');
+  const css = read('styles/apple-shell.css');
   assert.match(
     js,
     /bindNextPeek\(button\('next', '次へ', 'next', \(\) => \{ swapIcon\(ui\.next, ICONS\.next, 'next'\); transport\.next\(\); \}\)\),/
@@ -991,15 +1005,15 @@ test("和訳: a Japanese translation under each line of foreign lyrics, from the
     'quiet when on only by the setting for all songs'
   );
   assert.match(practice, /showTranslation:data\.showTranslation===true/);
-  assert.match(read('popup.html'), /id="showTranslationToggle"/);
+  assert.match(read('popup/popup.html'), /id="showTranslationToggle"/);
   assert.ok(SETTINGS.spec('showTranslation'));
-  assert.match(read('player-bridge.js'), /translation: translate,/);
-  assert.match(read('liquid-glass.css'), /#ytmls-more \[data-icon="translate"\]/);
+  assert.match(read('page/player-bridge.js'), /translation: translate,/);
+  assert.match(read('styles/liquid-glass.css'), /#ytmls-more \[data-icon="translate"\]/);
 });
 
 test('Apple-style toolbar motions: play/pause morph, 次へ/前へ slide, artwork crossfade, volume waves, page rise, shuffle/repeat hop', () => {
-  const js = read('apple-shell.js');
-  const css = read('apple-shell.css');
+  const js = read('page/apple-shell.js');
+  const css = read('styles/apple-shell.css');
   assert.match(js, /else swapIcon\(ui\.play, playing \? ICONS\.pause : ICONS\.play\);/);
   assert.match(
     js,
@@ -1030,13 +1044,13 @@ test('old code gone: the word fill has only the soft-edged way (no step / smooth
     fs.readFileSync(new URL('../src/content/state.js', import.meta.url), 'utf8'),
     /wordTrackingStyle/
   );
-  assert.doesNotMatch(read('popup.css'), /settingsPreview/);
+  assert.doesNotMatch(read('popup/popup.css'), /settingsPreview/);
 });
 
 test('lighter: the bridge sends less while paused, the song id is parsed only when the address changes, glass surfaces reuse their measured places for a new cover, the title is measured after the frame', () => {
-  const bridge = read('player-bridge.js');
-  const glass = read('music-glass.js');
-  const shell = read('apple-shell.js');
+  const bridge = read('page/player-bridge.js');
+  const glass = read('page/music-glass.js');
+  const shell = read('page/apple-shell.js');
   assert.match(bridge, /timer=setTimeout\(\(\)=>\{timer=null;publish\(\);schedule\(\);\},paused\?250:34\);/);
   assert.match(
     bridge,
@@ -1061,7 +1075,7 @@ test('lighter: the bridge sends less while paused, the song id is parsed only wh
 });
 
 test('文字サイズを曲ごとに覚える: a settings switch (off at first), in the backup', () => {
-  assert.match(read('popup.html'), /id="fontSizePerSongToggle"/);
+  assert.match(read('popup/popup.html'), /id="fontSizePerSongToggle"/);
   assert.match(
     featureSource('practice'),
     /if\(!practiceGlobal\.fontSizePerSong\)prefs\.fontSize=practiceGlobal\.fontSize;/
@@ -1069,7 +1083,7 @@ test('文字サイズを曲ごとに覚える: a settings switch (off at first),
 });
 
 test('reading/translation note does not push the lyric tool buttons', () => {
-  const css = fs.readFileSync(new URL('../extension/style.css', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/styles/style.css', import.meta.url), 'utf8');
   assert.match(css, /#ytmls-reading-status \{\n  position: absolute; top: calc\(100% \+ 4px\);/);
   assert.match(css, /#ytmls-tools \{ position: relative; \}/);
 });
@@ -1082,13 +1096,13 @@ test('translation note also shows under the 和訳 switch, as the second line of
 });
 
 test('page tabs glass covers up to the window top and across, so rows do not show through', () => {
-  const css = fs.readFileSync(new URL('../extension/apple-shell.css', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/styles/apple-shell.css', import.meta.url), 'utf8');
   assert.match(css, /inset: calc\(-1 \* var\(--ytmls-am-top, 64px\)\) -100vw -14px -100vw;/);
 });
 
 test('Mac-style search moves in the app through the bridge (no reload that asks to leave)', () => {
-  const shell = fs.readFileSync(new URL('../extension/apple-shell.js', import.meta.url), 'utf8');
-  const bridge = fs.readFileSync(new URL('../extension/player-bridge.js', import.meta.url), 'utf8');
+  const shell = fs.readFileSync(new URL('../extension/page/apple-shell.js', import.meta.url), 'utf8');
+  const bridge = fs.readFileSync(new URL('../extension/page/player-bridge.js', import.meta.url), 'utf8');
   assert.match(bridge, /'yt-navigate'[\s\S]*?function openSearch\(payload\)[\s\S]*?searchEndpoint: \{query\}/);
   assert.match(shell, /bridge\.send\(\{type: 'search', payload: \{id, query: text\}\}\)/);
   // The reload is the last way, after the bridge and the native field.
@@ -1098,7 +1112,7 @@ test('Mac-style search moves in the app through the bridge (no reload that asks 
 
 test('notes over the lyrics do not stay: reading steps wait, results go by themselves; no sideways page', () => {
   const readings = fs.readFileSync(new URL('../src/content/readings.js', import.meta.url), 'utf8');
-  const css = fs.readFileSync(new URL('../extension/apple-shell.css', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/styles/apple-shell.css', import.meta.url), 'utf8');
   assert.match(readings, /showLyricsReadingStatus\('読み仮名を準備中…', \{delay: 800\}\)/);
   assert.match(
     readings,
@@ -1108,7 +1122,7 @@ test('notes over the lyrics do not stay: reading steps wait, results go by thems
 });
 
 test('moving background: the cover average colour under the shapes (no dark gaps at the edges)', () => {
-  const shell = fs.readFileSync(new URL('../extension/apple-shell.js', import.meta.url), 'utf8');
+  const shell = fs.readFileSync(new URL('../extension/page/apple-shell.js', import.meta.url), 'utf8');
   assert.match(shell, /layer\.ambientBase = tone\.base \|\| '';/);
   assert.match(
     shell,

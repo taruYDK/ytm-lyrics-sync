@@ -356,7 +356,7 @@ function ytmPart(selector) {
   else ytmKeptParts.delete(selector);
   return el;
 }
-// The saved settings the page uses (what each means and starts as: extension/settings-schema.js).
+// The saved settings the page uses (what each means and starts as: extension/shared/settings-schema.js).
 const PAGE_SETTINGS = [
   'enabled',
   'readingJapanese',
@@ -2101,7 +2101,7 @@ function openSettingsOverlay() {
   if (settingsOverlayEl) return;
   let url = '';
   try {
-    url = chrome.runtime.getURL('popup.html?embedded=1');
+    url = chrome.runtime.getURL('popup/popup.html?embedded=1');
   } catch (_) {
     return;
   }

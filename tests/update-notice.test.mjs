@@ -73,7 +73,7 @@ function load({local = {}, sync = {}, version = '3.6.0', toolbar = true} = {}) {
   const ctx = vm.createContext({document, chrome, window: {}, setInterval() {}, globalThis: {}});
   ctx.window.top = ctx.window;
   ctx.globalThis = ctx;
-  vm.runInContext(read('update-notice.js'), ctx);
+  vm.runInContext(read('page/update-notice.js'), ctx);
   const pill = () => [...right.children, ...body.children].find(c => c.attrs && c.tagName === 'div') || null;
   return {
     pill,
@@ -110,11 +110,11 @@ test('update notice: × hides it until the next version; without the Mac toolbar
   assert.ok(t.pill(), 'back for a newer version');
 });
 test('update service: at most every 12 hours, an hour after a failure, never while switched off', () => {
-  const src = read('update-service.js');
+  const src = read('background/update-service.js');
   assert.match(src, /YTMLS_UPDATE_EVERY = 12 \* 3600 \* 1000, YTMLS_UPDATE_RETRY = 3600 \* 1000/);
   assert.match(src, /if \(stored\.ytmlsUpdateCheckEnabled === false\) return stored\.ytmlsUpdateLatest;/);
   assert.match(src, /message\?\.type !== 'YTMLS_UPDATE_CHECK' \|\| sender\.id !== chrome\.runtime\.id/);
-  assert.match(read('background.js'), /importScripts\([^)]*'update-service\.js'\)/);
+  assert.match(read('background/background.js'), /importScripts\([^)]*'update-service\.js'\)/);
   const manifest = JSON.parse(read('manifest.json'));
-  assert.ok(manifest.content_scripts.some(cs => cs.js.includes('update-notice.js')));
+  assert.ok(manifest.content_scripts.some(cs => cs.js.includes('page/update-notice.js')));
 });

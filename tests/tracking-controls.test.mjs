@@ -649,7 +649,7 @@ test('wave follow: a hand scroll keeps the lines where they are; no wave with re
 
 test('timing pane: one correction open at a time (the one in effect, or a new one), the others one-line rows', () => {
   const js = featureSource('timing');
-  const css = fs.readFileSync(new URL('../extension/liquid-glass.css', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/styles/liquid-glass.css', import.meta.url), 'utf8');
   assert.match(js, /const inEffect = points\.reduce\(/);
   assert.match(
     js,
@@ -682,7 +682,7 @@ test('timing pane: each correction shows the lyric at its start', () => {
 
 test('review fixes: one fade-in ramp, fades finish when the tab hides, a wave carries on mid-flight, the edited correction stays open', () => {
   const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-  const bridge = read('extension/player-bridge.js');
+  const bridge = read('extension/page/player-bridge.js');
   const tracking = read('src/content/tracking.js');
   const timing = featureSource('timing');
   assert.match(

@@ -24,7 +24,7 @@ function openSettingsOverlay() {
   if (settingsOverlayEl) return;
   let url = '';
   try {
-    url = chrome.runtime.getURL('popup.html?embedded=1');
+    url = chrome.runtime.getURL('popup/popup.html?embedded=1');
   } catch (_) {
     return;
   }

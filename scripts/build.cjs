@@ -46,8 +46,8 @@ const shell =
     .join('\n') +
   '})();\n';
 for (const [name, built] of [
-  ['content.js', output],
-  ['apple-shell.js', shell]
+  ['page/content.js', output],
+  ['page/apple-shell.js', shell]
 ]) {
   new vm.Script(built, {filename: name});
   if (process.argv.includes('--check')) {

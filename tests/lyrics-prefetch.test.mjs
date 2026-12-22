@@ -149,7 +149,7 @@ test('providers: progress only for the song on screen, and searches continue for
 
 test('setting: 次の曲の歌詞を先に読み込む is in the settings screen, the backup and the content script', () => {
   const ext = name => fs.readFileSync(new URL(`../extension/${name}`, import.meta.url), 'utf8');
-  assert.match(ext('popup.html'), /id="prefetchNextLyricsToggle"/);
+  assert.match(ext('popup/popup.html'), /id="prefetchNextLyricsToggle"/);
   assert.ok(SETTINGS.spec('prefetchNextLyrics'));
 });
 

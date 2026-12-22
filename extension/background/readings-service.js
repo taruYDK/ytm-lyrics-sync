@@ -14,11 +14,11 @@ async function readingDocumentOpen(url) {
 async function ensureReadingDocument() {
   if (!readingDocumentCreation) {
     readingDocumentCreation = (async () => {
-      const url = chrome.runtime.getURL('readings-offscreen.html');
+      const url = chrome.runtime.getURL('background/readings-offscreen.html');
       if (await readingDocumentOpen(url)) return;
       try {
         await chrome.offscreen.createDocument({
-          url: 'readings-offscreen.html',
+          url: 'background/readings-offscreen.html',
           reasons: ['WORKERS'],
           justification: 'Run the bundled Japanese dictionary in a shared worker without blocking music pages.'
         });

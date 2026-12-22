@@ -31,7 +31,7 @@ function requestHarness(response) {
       return response?.(() => (canceled = true)) || new Response('{}');
     }
   });
-  vm.runInContext(read('extension/background.js'), c);
+  vm.runInContext(read('extension/background/background.js'), c);
   return {
     send: message =>
       new Promise(r =>
@@ -159,7 +159,7 @@ test('English dictionary stays in service and only requested entries are returne
       return {ok: true, json: async () => ({hello: 'ハロー', secret: 'シークレット'})};
     }
   });
-  vm.runInContext(read('extension/readings-service.js'), c);
+  vm.runInContext(read('extension/background/readings-service.js'), c);
   const request = (id, words = ['hello']) =>
     new Promise(r => handler({type: 'YTMLS_ENGLISH_READINGS', words}, {id}, r));
   assert.equal((await request('other')).ok, false);

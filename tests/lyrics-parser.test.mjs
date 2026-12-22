@@ -46,6 +46,6 @@ test('LRC with [mm:ss:xx] timestamps is parsed and accepted as local lyrics', ()
     [[10.5, 'A B']]
   );
   const v = vm.createContext({});
-  vm.runInContext(read('extension/backup-validation.js'), v);
+  vm.runInContext(read('extension/shared/backup-validation.js'), v);
   assert.doesNotThrow(() => v.YTMLSBackupValidation.local({ytmlsLocalLyricsV200: {song: {rawLrc: text}}}));
 });

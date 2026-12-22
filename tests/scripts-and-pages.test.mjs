@@ -11,7 +11,11 @@ const read = name => fs.readFileSync(new URL(name, root), 'utf8');
 // `font: 600 13px/1.4 inherit` is not valid CSS (a font shorthand cannot take `inherit` as its family):
 // the browser drops the whole declaration, so the size, weight and line height did not apply.
 test('CSS: no font shorthand with inherit as the family (the whole declaration would be dropped)', () => {
-  const sheets = fs.readdirSync(new URL('extension/', root)).filter(name => /\.(css|html)$/.test(name));
+  const sheets = fs
+    .readdirSync(new URL('extension/', root), {recursive: true})
+    .map(name => name.replaceAll('\\', '/'))
+    .filter(name => /\.(css|html)$/.test(name));
+  assert.ok(sheets.length > 10, 'the folders were read');
   for (const name of sheets) {
     const text = read('extension/' + name).replace(/\/\*[\s\S]*?\*\//g, '');
     for (const match of text.matchAll(/(?:^|[;{\s])font\s*:\s*([^;}]*)/g)) {
@@ -35,7 +39,7 @@ test('package: the files copied next to the extension exist, and the versions ag
 test('settings page: the provider count in the text matches the providers in the list', () => {
   const providers = SETTINGS.PROVIDERS.length;
   const words = ['', '1つ', '2つ', '3つ', '4つ', '5つ', '6つ', '7つ', '8つ', '9つ'];
-  assert.match(read('extension/popup.html'), new RegExp(`その下の${words[providers]}の入手先`));
+  assert.match(read('extension/popup/popup.html'), new RegExp(`その下の${words[providers]}の入手先`));
 });
 
 test('preview tool: the script parses, and every scene only uses helpers it can reach', () => {
@@ -51,7 +55,7 @@ test('preview tool: the script parses, and every scene only uses helpers it can 
 });
 
 test('backup file: a short name with the local date; the format name inside stays', () => {
-  const src = read('extension/backup.js');
+  const src = read('extension/backup/backup.js');
   assert.match(
     src,
     /link\.download = `歌詞シンクロ-\$\{now\.getFullYear\(\)\}-\$\{two\(now\.getMonth\(\) \+ 1\)\}-\$\{two\(now\.getDate\(\)\)\}\.json`;/
@@ -61,16 +65,16 @@ test('backup file: a short name with the local date; the format name inside stay
 });
 
 test('Apple-style controls: switch without a rim, chevron disclosure, timing stepper, flat main button', () => {
-  const pages = read('extension/popup.css');
+  const pages = read('extension/popup/popup.css');
   assert.doesNotMatch(pages, /0 0 0 3px rgb\(255 255 255 \/ \.13\)/, 'the switch track has no glass rim');
-  const mac = read('extension/popup.css');
+  const mac = read('extension/popup/popup.css');
   assert.match(mac, /\.help-details > summary::-webkit-details-marker \{ display: none; \}/);
   assert.match(mac, /\.help-details > summary::after \{/);
   const timing = featureSource('timing');
   assert.match(timing, /<span class="ytmls-stepper" role="group"/);
   for (const delta of ['-500', '-100', '100', '500']) assert.ok(timing.includes(`data-delta="${delta}"`), delta);
   assert.match(timing, /class="ytmls-track-offset-reset-point" data-reset-point="1"/);
-  const glass = read('extension/liquid-glass.css');
+  const glass = read('extension/styles/liquid-glass.css');
   assert.match(
     glass,
     /:is\(\.ytmls-tools-primary, \.ytmls-reading-primary\):not\(#_\) \{\n\s*border: 0 !important; color: #fff !important;/
@@ -79,24 +83,24 @@ test('Apple-style controls: switch without a rim, chevron disclosure, timing ste
 });
 
 test('Settings page in System Settings style: blue accent, drag handles, data rows, grey value; fullscreen × and size capsule', () => {
-  const mac = read('extension/popup.css');
+  const mac = read('extension/popup/popup.css');
   assert.match(mac, /--accent: #0a84ff;/);
   assert.match(mac, /--accent: #007aff;/);
-  const popup = read('extension/provider-list.js');
+  const popup = read('extension/popup/provider-list.js');
   assert.match(popup, /handle\.className = "provider-handle";/);
   assert.doesNotMatch(popup, /provider-move/);
   assert.match(popup, /function startProviderDrag\(event, row, from\)/);
   assert.match(popup, /event\.key === "ArrowUp" \? index - 1 : event\.key === "ArrowDown" \? index \+ 1/);
-  const html = read('extension/popup.html');
+  const html = read('extension/popup/popup.html');
   assert.match(html, /<div class="settings-group data-group">/);
   assert.match(html, /<span id="savedDataSummary" class="row-value">/);
-  assert.equal((html.match(/class="setting-row link-row" href="backup\.html/g) || []).length, 2);
+  assert.equal((html.match(/class="setting-row link-row" href="..\/backup\/backup\.html/g) || []).length, 2);
   assert.match(mac, /#trackingPositionValue \{[^}]*grid-area: 1 \/ 2;[^}]*color: var\(--mac-sub\)/);
   assert.match(
     featureSource('practice'),
     /close\.setAttribute\('aria-label','閉じる'\);close\.title='閉じる（Esc）';close\.innerHTML='<svg/
   );
-  assert.match(read('extension/liquid-glass.css'), /html #ytmls-fullscreen \.ytmls-full-group:not\(#_\) \{/);
+  assert.match(read('extension/styles/liquid-glass.css'), /html #ytmls-fullscreen \.ytmls-full-group:not\(#_\) \{/);
 });
 
 test('Lyrics panes: Mac dialog button order, red delete actions, a plain file button', () => {
@@ -114,28 +118,28 @@ test('Lyrics panes: Mac dialog button order, red delete actions, a plain file bu
     read('src/content/readings.js'),
     /ytmls-reading-primary ytmls-actions-end'[\s\S]*\{className: 'ytmls-reading-actions'\}, reset, close, save\)/
   );
-  assert.match(read('extension/liquid-glass.css'), /> \.ytmls-actions-end \{ margin-left: auto; \}/);
+  assert.match(read('extension/styles/liquid-glass.css'), /> \.ytmls-actions-end \{ margin-left: auto; \}/);
 });
 
 test('Last Apple touches: quiet settings ×, plain backup reminder, small reset and test buttons', () => {
   assert.match(
-    read('extension/style.css'),
+    read('extension/styles/style.css'),
     /border: 0; border-radius: 999px; background: rgb\(118 118 128 \/ \.24\); color: rgb\(235 235 245 \/ \.6\);/
   );
-  const html = read('extension/popup.html');
+  const html = read('extension/popup/popup.html');
   assert.match(
     html,
     /<div class="reset-row"><button id="musicGlassReset" type="button" class="update-check-button" disabled>/
   );
   assert.match(html, /id="providerTestButton" class="update-check-button"/);
-  const mac = read('extension/popup.css');
+  const mac = read('extension/popup/popup.css');
   assert.match(mac, /#backupReminder \{/);
   assert.match(mac, /#backupReminder::before \{/);
-  assert.match(read('extension/settings-search.js'), /\.reset-row, \.help-details/);
+  assert.match(read('extension/popup/settings-search.js'), /\.reset-row, \.help-details/);
 });
 
 test('No-lyrics view: buttons stay visible, quiet wording; update notice and settings notes', () => {
-  const ew = read('extension/empty-width.js');
+  const ew = read('extension/page/empty-width.js');
   assert.match(
     ew,
     /const textParts = el => \[\.\.\.el\.children\]\.filter\(child => child\.id !== 'ytmls-empty-actions'\);/
@@ -145,13 +149,13 @@ test('No-lyrics view: buttons stay visible, quiet wording; update notice and set
   const t = featureSource('timing');
   assert.match(t, /listNote\("searching", "歌詞を探しています…", ""\)/);
   assert.match(t, /listNote\("empty", "この曲の歌詞はありません", STATE\.statusText/);
-  assert.doesNotMatch(read('extension/content.js'), /refreshSearchingSubtext/);
-  assert.doesNotMatch(read('extension/lyrics-position.css'), /\.ytmls-empty-main \{font-size:inherit;\}/);
+  assert.doesNotMatch(read('extension/page/content.js'), /refreshSearchingSubtext/);
+  assert.doesNotMatch(read('extension/styles/lyrics-position.css'), /\.ytmls-empty-main \{font-size:inherit;\}/);
   assert.match(
-    read('extension/style.css'),
+    read('extension/styles/style.css'),
     /background: rgb\(255 255 255 \/ \.1\); box-shadow: inset 0 0 0 \.5px rgb\(255 255 255 \/ \.18\);/
   );
-  const html = read('extension/popup.html');
+  const html = read('extension/popup/popup.html');
   assert.doesNotMatch(html, /style="margin-bottom:9px;"/);
   assert.equal((html.match(/class="hint group-note"/g) || []).length, 2);
   assert.match(html, /<div class="settings-group prefetch-group">/);
@@ -161,9 +165,9 @@ test('The "…" menu like Apple\'s menus: ✓ items, an A A A size palette, "…
   const practice = featureSource('practice');
   assert.match(practice, /check\.className='ytmls-menu-check';/);
   assert.doesNotMatch(practice, /ytmls-menu-switch'/, 'no switch knob in the menu');
-  const lens = read('extension/switch-lens.js');
+  const lens = read('extension/shared/switch-lens.js');
   assert.doesNotMatch(lens, /ytmls-menu-switch-row/, 'nothing to hold or slide in the menu');
-  const css = read('extension/liquid-glass.css');
+  const css = read('extension/styles/liquid-glass.css');
   assert.match(
     css,
     /html #ytmls-more \.ytmls-size-presets > button\[data-size="40"\]:not\(#_\)::after \{ font-size: 19px; \}/
@@ -194,7 +198,7 @@ test('Panes from the "…" menu: titled as the menu items, a form group for 歌�
   assert.match(readings, /\{className: 'ytmls-tools-heading', textContent: 'ふりがなを編集'\}/);
   assert.match(readings, /const reset = panelPart\('button', \{type: 'button', textContent: '自動の読みに戻す'/);
   assert.match(featureSource('timing'), /<div class="ytmls-track-offset-heading">タイミング調整<\/div>/);
-  const css = read('extension/liquid-glass.css');
+  const css = read('extension/styles/liquid-glass.css');
   assert.match(css, /html\.ytmls-lyrics-menu-open #ytmls-reading-status \{ display: none !important; \}/);
   assert.match(css, /#ytmls-tools-pane \.ytmls-form-row \{ position: relative; display: flex;/);
 });
@@ -244,20 +248,20 @@ test('leaving a line clears its current word; jumping back un-sings the lines in
 });
 
 test('outside review fixes: a failed update check says so; one Better Lyrics sign-in at a time; fade-out pauses first; no look-ahead on repeat-one', () => {
-  const check = read('extension/update-check.js');
+  const check = read('extension/popup/update-check.js');
   assert.doesNotMatch(check, /if \(latest\.version\) delete latest\.error;/);
   assert.match(
     check,
     /\} else if \(latest\.error\) say\('確認できませんでした。時間をおいてもう一度お試しください。'\);/
   );
   assert.match(
-    read('extension/update-service.js'),
+    read('extension/background/update-service.js'),
     /next = \{\.\.\.\(latest \|\| \{\}\), checkedAt: Date\.now\(\), error: true\};/
   );
   const providers = read('src/content/providers.js');
   assert.match(providers, /let betterLyricsJwtPending = null;/);
   assert.match(providers, /if \(\(res\.status === 401 \|\| res\.status === 403\) && authAttempt === 0\) continue;/);
-  const bridge = read('extension/player-bridge.js');
+  const bridge = read('extension/page/player-bridge.js');
   assert.match(
     bridge,
     /stopFade\(false\);\s*try \{ document\.getElementById\('movie_player'\)\?\.pauseVideo\?\.\(\); \} catch \(_\) \{\}[\s\S]{0,300}? done = false;\s*const putBack =/
@@ -315,24 +319,24 @@ test('Better Lyrics: three searches at once share one sign-in', async () => {
 });
 
 test('backup page: さらに表示 is the last row of the song list and looks pressable', () => {
-  const html = read('extension/backup.html');
+  const html = read('extension/backup/backup.html');
   assert.match(
     html,
     /<div id="savedTracks"><\/div>\s*<button type="button" id="loadMoreTracks" class="row more" hidden>/,
     'inside the list group'
   );
   assert.match(
-    read('extension/data-manager.js'),
+    read('extension/backup/data-manager.js'),
     /more\.textContent = `さらに\$\{Math\.min\(50, visible\.length - displayedLimit\)\}曲を表示`;/
   );
-  const css = read('extension/backup-page.css');
+  const css = read('extension/backup/backup-page.css');
   assert.match(css, /\.more \{[^}]*cursor: pointer;/);
   assert.match(css, /\.more:hover \{/);
   assert.match(css, /\.link-button \{[^}]*cursor: pointer;/);
 });
 
 test('pane buttons: labels centred both ways; the main button as wide as キャンセル, with a Mac default button finish', () => {
-  const css = read('extension/liquid-glass.css');
+  const css = read('extension/styles/liquid-glass.css');
   assert.match(
     css,
     /> button:not\(#_\) \{\n\s*display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;\n\s*height: 32px;/
@@ -341,7 +345,7 @@ test('pane buttons: labels centred both ways; the main button as wide as キャ�
 });
 
 test('pane pop-up menus open as a Mac-style list (customizable select), solid so the lyric glow does not show through', () => {
-  const css = read('extension/liquid-glass.css');
+  const css = read('extension/styles/liquid-glass.css');
   assert.match(
     css,
     /@supports \(appearance: base-select\) \{\n\s*html #ytmls-tools-pane select:not\(#_\), html #ytmls-tools-pane select:not\(#_\)::picker\(select\) \{ appearance: base-select; \}/
@@ -354,14 +358,14 @@ test('pane pop-up menus open as a Mac-style list (customizable select), solid so
 });
 
 test('labels centred by their ink (ink-center.js): loaded everywhere, measures the real baseline, quiet while nothing changes', () => {
-  const js = read('extension/ink-center.js');
+  const js = read('extension/shared/ink-center.js');
   const manifest = JSON.parse(read('extension/manifest.json'));
   assert.ok(
-    manifest.content_scripts.some(c => c.js?.includes('ink-center.js')),
+    manifest.content_scripts.some(c => c.js?.includes('shared/ink-center.js')),
     'on YouTube Music'
   );
-  assert.match(read('extension/popup.html'), /<script src="ink-center\.js"><\/script>/);
-  assert.match(read('extension/backup.html'), /<script src="ink-center\.js"><\/script>/);
+  assert.match(read('extension/popup/popup.html'), /<script src="..\/shared\/ink-center\.js"><\/script>/);
+  assert.match(read('extension/backup/backup.html'), /<script src="..\/shared\/ink-center\.js"><\/script>/);
   assert.match(
     js,
     /const font = `\$\{style\.fontStyle\} \$\{style\.fontWeight\} 100px \$\{style\.fontFamily\}`;/,
@@ -401,7 +405,7 @@ test('labels centred by their ink (ink-center.js): loaded everywhere, measures t
 });
 
 test('a fade-out finished in a hidden tab puts the volume back once only (no listener left for a later pause)', () => {
-  const bridge = read('extension/player-bridge.js');
+  const bridge = read('extension/page/player-bridge.js');
   assert.match(bridge, /if \(done\) return;\s*done = true;\s*media\?\.removeEventListener\('pause', putBack\);/);
 });
 
@@ -413,12 +417,12 @@ test('word fill keeps going across words timed by the character; the outline is 
     'the next word taken as the fill reaches it (the first one too: with it left out, a second word starting within the look-ahead was taken over a first one not started yet)'
   );
   assert.match(
-    read('extension/style.css'),
+    read('extension/styles/style.css'),
     /#ytmls-panel \.ytmls-line\.ytmls-active:not\(:has\(\.ytmls-word\)\),\s*#ytmls-fullscreen \.ytmls-full-line\.active:not\(:has\(\.ytmls-word\)\) \{ filter: var\(--ytmls-line-outline\); \}/,
     'lyrics timed by the line keep the outline'
   );
   assert.match(tracking, /const joinedIn = Number\.isFinite\(previousEnd\) && start - previousEnd < 0\.05;/);
-  const css = read('extension/style.css');
+  const css = read('extension/styles/style.css');
   assert.doesNotMatch(
     css,
     /#ytmls-fullscreen \.ytmls-full-line\.active \{ filter: brightness\(\.94\) drop-shadow/,
@@ -429,7 +433,7 @@ test('word fill keeps going across words timed by the character; the outline is 
     /\.ytmls-word \{ text-shadow: none !important; filter: drop-shadow\(0 0 0 transparent\) drop-shadow\(0 0 0 transparent\) var\(--ytmls-line-outline\) !important; \}/
   );
   assert.match(
-    read('extension/lyrics-motion.css'),
+    read('extension/styles/lyrics-motion.css'),
     /drop-shadow\(0 0 20px rgba\(255, 255, 255, \.38\)\) var\(--ytmls-line-outline\) !important;/
   );
 });
@@ -442,48 +446,48 @@ test("closing fullscreen: the page cover's shadow waits until the flying cover h
   );
   assert.match(practice, /landingBox\?\.removeAttribute\('data-ytmls-landing'\);\};/);
   assert.match(
-    read('extension/apple-shell.css'),
+    read('extension/styles/apple-shell.css'),
     /#song-image\[data-ytmls-landing\]::before \{ opacity: 0 !important; transition: none !important; \}/
   );
 });
 
 test('outside review v3.8.4-dev: failed setting saves go back, backup asks in the page, inactive Mac screen rests, small fixes', () => {
-  const popup = read('extension/popup.js');
+  const popup = read('extension/popup/popup.js');
   assert.match(popup, /function saveSetting\(control, key, values, show\) \{/);
   assert.doesNotMatch(
     popup,
     /addEventListener\("change", \(\) => chrome\.storage\.sync\.set\(/,
     'every switch goes through saveSetting'
   );
-  const backup = read('extension/backup.js');
+  const backup = read('extension/backup/backup.js');
   assert.doesNotMatch(
     backup,
     /バックアップファイルが保存されたことを確認できましたか/,
     'no dialog right after the download'
   );
   assert.match(backup, /saved\.textContent = "保存できました";/);
-  assert.match(read('extension/apple-shell.js'), /if \(inactiveCleaned && !fullscreenAmbient\) return;/);
-  assert.match(read('extension/player-bridge.js'), /watchedMedia\?\.removeEventListener\(type, publishNow\);/);
-  const bg = read('extension/background.js');
+  assert.match(read('extension/page/apple-shell.js'), /if \(inactiveCleaned && !fullscreenAmbient\) return;/);
+  assert.match(read('extension/page/player-bridge.js'), /watchedMedia\?\.removeEventListener\(type, publishNow\);/);
+  const bg = read('extension/background/background.js');
   assert.match(
     bg,
     /const FETCH_METHODS = \['GET', 'HEAD', 'POST'\];[\s\S]*if \(!FETCH_METHODS\.includes\(method\)\) return fetchFailure\('blocked method'\);/
   );
-  assert.match(read('extension/empty-width.js'), /^\s{2}let appLayout = null;$/m);
+  assert.match(read('extension/page/empty-width.js'), /^\s{2}let appLayout = null;$/m);
 });
 
 test('outside review v2: the progress loop keeps its timer and frame ids apart; music glass rests while the theme is off', () => {
-  const shell = read('extension/apple-shell.js');
+  const shell = read('extension/page/apple-shell.js');
   assert.match(
     shell,
     /progressTimer = setTimeout\(\(\) => \{ progressTimer = 0; progressFrame = requestAnimationFrame\(progressLoop\); \}, 200\);/
   );
   assert.match(shell, /if \(!progressFrame && !progressTimer\) progressFrame = requestAnimationFrame\(progressLoop\);/);
   assert.match(
-    read('extension/music-glass.js'),
+    read('extension/page/music-glass.js'),
     /settings\.musicGlassArtwork && themeEnabled\(\)\) update\(\); \}, 8000\);/
   );
-  assert.match(read('extension/storage-broker.js'), /const UNDO_KEY = 'ytmlsUndoV1';/);
+  assert.match(read('extension/background/storage-broker.js'), /const UNDO_KEY = 'ytmlsUndoV1';/);
 });
 
 test('the lyrics tool pane grows and shrinks on a spring, with a setting to turn it off', () => {
@@ -506,7 +510,7 @@ test('the lyrics tool pane grows and shrinks on a spring, with a setting to turn
   assert.doesNotMatch(js, /easing: ['"`]linear\(/);
   assert.match(js, /try \{ animation = pane\.animate\(/);
   assert.match(js, /if \(pane\.dataset\.morphing\) \{ running\?\.cancel\(\);/);
-  assert.match(read('extension/popup.html'), /id="paneResizeMotionToggle"[^>]*checked/);
+  assert.match(read('extension/popup/popup.html'), /id="paneResizeMotionToggle"[^>]*checked/);
   assert.ok(SETTINGS.spec('paneResizeMotion'));
 });
 
@@ -536,7 +540,7 @@ test('opening and closing the lyrics tool pane: the lyrics slide with the glass,
 });
 
 test('lyrics timed by the character: only the word being sung fades its filter (not every word of the line at each new line)', () => {
-  const css = read('extension/style.css');
+  const css = read('extension/styles/style.css');
   assert.match(
     css,
     /\.ytmls-word:not\(\.ytmls-word-current\):not\(\.ytmls-word-sung\),\s*html:not\(\.ytmls-extra-motion-disabled\) :is\(#ytmls-panel\[data-tracking-mode\] \.ytmls-line:not\(\.ytmls-active\), #ytmls-fullscreen\[data-tracking-mode\] \.ytmls-full-line:not\(\.active\)\) \.ytmls-word \{ transition-property: color, transform; \}/
@@ -561,7 +565,7 @@ test('fullscreen lyrics: once open, YouTube Music underneath is not drawn; drawn
   );
   assert.match(close, /ytmls-fullscreen-still/, 'before the artwork measures where to land');
   assert.match(
-    read('extension/style.css'),
+    read('extension/styles/style.css'),
     /html\.ytmls-fullscreen-still body > ytmusic-app \{ content-visibility: hidden; \}/
   );
 });
@@ -576,7 +580,7 @@ test('behind the fullscreen lyrics the panel rests: no measuring of its lines, n
     /if \(typeof scheduleTrackingRealignment === 'function'\) scheduleTrackingRealignment\(\);/
   );
   assert.match(
-    read('extension/style.css'),
+    read('extension/styles/style.css'),
     /html\.ytmls-fullscreen-still #ytmls-panel :is\(\.ytmls-line, \.ytmls-word\) \{ transition: none !important; animation: none !important; \}/
   );
   assert.match(
@@ -590,7 +594,7 @@ test("fullscreen mirror: the list and each row's words looked up once, not at ev
   assert.match(practice, /if\(!box\.fullList\?\.isConnected\)box\.fullList=box\.querySelector\('\.ytmls-full-list'\);/);
   assert.match(practice, /const source=practiceRowWords\(original\),target=practiceRowWords\(row\);/);
   assert.match(
-    read('extension/style.css'),
+    read('extension/styles/style.css'),
     /#ytmls-fullscreen \.ytmls-full-line:not\(\.active\):not\(\.ytmls-near\):not\(\.ytmls-middle\) \{ transition-property: transform, opacity; \}/
   );
 });

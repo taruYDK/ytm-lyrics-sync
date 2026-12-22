@@ -4,9 +4,9 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {settingsContext} from './sources.mjs';
 test('popup version follows manifest rather than a fixed release string', () => {
-  const html = readFileSync(new URL('../extension/popup.html', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../extension/popup/popup.html', import.meta.url), 'utf8');
   assert.match(html, /id="extensionVersion"><\/span>/);
-  const source = readFileSync(new URL('../extension/popup.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../extension/popup/popup.js', import.meta.url), 'utf8');
   for (const version of ['2.2.0', '9.8.7']) {
     const elements = new Map();
     const document = {
@@ -70,7 +70,7 @@ test('popup: tracking settings restore, save numeric values and report failures'
     setTimeout: () => 1,
     clearTimeout() {}
   });
-  vm.runInContext(readFileSync(new URL('../extension/popup.js', import.meta.url), 'utf8'), c);
+  vm.runInContext(readFileSync(new URL('../extension/popup/popup.js', import.meta.url), 'utf8'), c);
   load();
   assert.equal(elements.get('trackingPosition').value, 35);
   assert.equal(elements.get('manualScrollReturnMs').value, '5000');
@@ -130,7 +130,7 @@ test('popup: rapid changes are coalesced and closing flushes the latest values',
     },
     clearTimeout: id => timers.delete(id)
   });
-  vm.runInContext(readFileSync(new URL('../extension/popup.js', import.meta.url), 'utf8'), c);
+  vm.runInContext(readFileSync(new URL('../extension/popup/popup.js', import.meta.url), 'utf8'), c);
   for (let i = 0; i < 200; i++) c.saveTrackingSetting('trackingPosition', 25 + (i % 41));
   c.saveTrackingSetting('manualScrollReturnMs', 5000);
   assert.equal(writes.length, 0);
@@ -191,8 +191,8 @@ test('popup: restored custom choices match runtime and notices expire or report 
       }
     }
   });
-  vm.runInContext(readFileSync(new URL('../extension/popup.js', import.meta.url), 'utf8'), c);
-  vm.runInContext(readFileSync(new URL('../extension/provider-list.js', import.meta.url), 'utf8'), c);
+  vm.runInContext(readFileSync(new URL('../extension/popup/popup.js', import.meta.url), 'utf8'), c);
+  vm.runInContext(readFileSync(new URL('../extension/popup/provider-list.js', import.meta.url), 'utf8'), c);
   const font = document.getElementById('fontSizeSelect');
   const delay = document.getElementById('manualScrollReturnMs');
   c.selectRestoredValue(font, 30, 32, 10, 100, v => v + 'px');
@@ -212,9 +212,9 @@ test('popup: restored custom choices match runtime and notices expire or report 
 });
 
 test('settings look like macOS System Settings: sidebar search and app card, a toolbar with the category name', () => {
-  const html = readFileSync(new URL('../extension/popup.html', import.meta.url), 'utf8');
-  const nav = readFileSync(new URL('../extension/popup-navigation.js', import.meta.url), 'utf8');
-  const search = readFileSync(new URL('../extension/settings-search.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../extension/popup/popup.html', import.meta.url), 'utf8');
+  const nav = readFileSync(new URL('../extension/popup/popup-navigation.js', import.meta.url), 'utf8');
+  const search = readFileSync(new URL('../extension/popup/settings-search.js', import.meta.url), 'utf8');
   assert.doesNotMatch(html, /<header class="header">/);
   assert.match(html, /<input type="search" id="settingsSearch"/);
   assert.match(html, /<div class="content-toolbar"><h1 id="contentTitle">/);
@@ -224,8 +224,8 @@ test('settings look like macOS System Settings: sidebar search and app card, a t
 });
 
 test("the backup page is in Apple's own style: one stylesheet, no icons or glass, the parts the scripts use", () => {
-  const html = readFileSync(new URL('../extension/backup.html', import.meta.url), 'utf8');
-  const css = readFileSync(new URL('../extension/backup-page.css', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../extension/backup/backup.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../extension/backup/backup-page.css', import.meta.url), 'utf8');
   assert.deepEqual(
     [...html.matchAll(/<link rel="stylesheet" href="([^"]+)" ?\/?>/g)].map(m => m[1]),
     ['backup-page.css']
@@ -265,8 +265,8 @@ test("the backup page is in Apple's own style: one stylesheet, no icons or glass
 });
 
 test('update check: compares versions, asks GitHub at most every 12 hours, and can be switched off', () => {
-  const src = readFileSync(new URL('../extension/update-check.js', import.meta.url), 'utf8');
-  const html = readFileSync(new URL('../extension/popup.html', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../extension/popup/update-check.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../extension/popup/popup.html', import.meta.url), 'utf8');
   assert.match(src, /https:\/\/api\.github\.com\/repos\/\$\{REPO\}\/releases\/latest/);
   assert.match(src, /const EVERY = 12 \* 3600 \* 1000;/);
   assert.match(src, /if \(!enabled\) return;/);

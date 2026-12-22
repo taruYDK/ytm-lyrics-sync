@@ -37,7 +37,7 @@ test('provider test classifies answers, missing lyrics, outages and HTTP errors'
     runtime: {sendMessage: async message => responses[new URL(message.url).hostname]},
     tabs: {query: async () => [], sendMessage: async () => ({state: 'found'})}
   };
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/provider-check.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/popup/provider-check.js', import.meta.url), 'utf8'), {
     chrome,
     performance: {now: () => 0},
     URL,
@@ -81,7 +81,7 @@ function ytmProbe(tabs, answers) {
       }
     }
   };
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/provider-check.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/popup/provider-check.js', import.meta.url), 'utf8'), {
     chrome,
     performance: {now: () => 0},
     URL,
@@ -160,7 +160,7 @@ test('provider test: the Better Lyrics old door answering 403 (sign-in needed) i
     },
     tabs: {query: async () => [], sendMessage: async () => null}
   };
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/provider-check.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/popup/provider-check.js', import.meta.url), 'utf8'), {
     chrome,
     performance: {now: () => 0},
     URL,

@@ -7,7 +7,7 @@ test('backup reminder counts distinct updated songs and respects export watermar
     document: {getElementById: () => null},
     chrome: {runtime: {sendMessage() {}}, storage: {onChanged: {addListener() {}}}}
   });
-  vm.runInContext(fs.readFileSync(new URL('../extension/backup-reminder.js', import.meta.url), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(new URL('../extension/shared/backup-reminder.js', import.meta.url), 'utf8'), ctx);
   const data = {
     ytmlsPinnedLyricsV200: {a: {updatedAt: 10}, b: {updatedAt: 30}},
     ytmlsLyricsEditsV199: {a: {candidates: {x: {updatedAt: 40}}}}
@@ -37,7 +37,7 @@ test('backup reminder: shows once 20 tracks are saved after the last export', ()
       }
     };
     const ctx = vm.createContext({document: {getElementById: id => (id === 'backupReminder' ? el : null)}, chrome});
-    vm.runInContext(fs.readFileSync(new URL('../extension/backup-reminder.js', import.meta.url), 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync(new URL('../extension/shared/backup-reminder.js', import.meta.url), 'utf8'), ctx);
     assert.equal(el.hidden, hidden);
     if (!hidden) assert.match(el.textContent, /20曲/);
   }

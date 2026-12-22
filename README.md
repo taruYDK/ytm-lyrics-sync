@@ -161,13 +161,13 @@ Mac版ミュージック風の画面で使えます。Windowsは `Ctrl`、Macは
 開発にはNode.js 20以降を使います。外部パッケージのインストールは不要です。
 
 ```sh
-npm run build    # src/ から extension/content.js を作る
+npm run build    # src/ から extension/page/content.js を作る
 npm run check    # 生成物の一致と自動テスト
 npm run package  # 配布用フォルダーを dist/ に作る
 npm run format   # 書き方をそろえる（Prettier を取りに行きます）
 ```
 
-- `src/` を編集したら、`npm run build` で `extension/content.js` を作り直してください。
+- `src/` を編集したら、`npm run build` で `extension/page/content.js` を作り直してください。
 - 自動テストは、実際のサイトの表示や外部APIの動作までは保証しません。
 - `dist/` のフォルダーの中身を圧縮すると、ZIPの直下に `manifest.json` が入ります。配布ZIPには開発用のソースとテストは入りません。
 

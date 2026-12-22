@@ -28,7 +28,7 @@ test('slider fill follows values set from code and by dragging', () => {
     }
   }
   const input = new HTMLInputElement();
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/popup-range.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/popup/popup-range.js', import.meta.url), 'utf8'), {
     HTMLInputElement,
     document: {querySelectorAll: () => [input]}
   });

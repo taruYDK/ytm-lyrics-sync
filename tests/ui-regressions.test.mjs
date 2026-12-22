@@ -6,8 +6,9 @@ import {featureSource} from './sources.mjs';
 const read = name =>
   fs.readFileSync(new URL('../' + (name.startsWith('src/') ? '' : 'extension/') + name, import.meta.url), 'utf8');
 test('CSS: variable substitution must not corrupt property names', () => {
-  for (const name of ['style.css', 'theme.css', 'popup.css']) assert.doesNotMatch(read(name), /var\(--[^)]+\)-/);
-  assert.match(read('style.css'), /white-space:\s*pre-wrap/);
+  for (const name of ['styles/style.css', 'styles/theme.css', 'popup/popup.css'])
+    assert.doesNotMatch(read(name), /var\(--[^)]+\)-/);
+  assert.match(read('styles/style.css'), /white-space:\s*pre-wrap/);
 });
 function timing() {
   let id = 'song';
@@ -214,8 +215,8 @@ test('an empty lyrics result still cancels the previous song reading refresh', (
 });
 
 test('CSS: one place controls the current-line filter and the blur of other lines', () => {
-  const motion = read('lyrics-motion.css');
-  const style = read('style.css');
+  const motion = read('styles/lyrics-motion.css');
+  const style = read('styles/style.css');
   assert.doesNotMatch(motion, /ytmls-active\s*\{[^}]*filter:\s*none/);
   assert.match(style, /:not\(\[data-browsing="true"\]\) \.ytmls-line:not\(\.ytmls-active\) \{ filter: blur\(/);
   assert.match(
@@ -225,7 +226,7 @@ test('CSS: one place controls the current-line filter and the blur of other line
 });
 
 test('CSS: the current word glow outranks the per-word filter reset', () => {
-  const style = read('style.css');
+  const style = read('styles/style.css');
   // The words carry only the line's outline (and room for the glow), which the glow rule replaces.
   assert.match(
     style,
@@ -235,7 +236,7 @@ test('CSS: the current word glow outranks the per-word filter reset', () => {
 });
 
 test('word glow applies only while its setting is on (panel and fullscreen)', () => {
-  const style = read('style.css');
+  const style = read('styles/style.css');
   const panel = featureSource('lyrics-panel');
   const practice = featureSource('practice');
   assert.match(style, /#ytmls-panel\[data-tracking-mode="auto"\]\[data-word-glow="on"\][^{]*ytmls-word-current/);
@@ -332,8 +333,8 @@ test('refreshing the candidate list keeps focus on the same candidate and waits 
 
 test('saved-tracks list skips a date outside the Date range instead of failing', () => {
   assert.match(
-    read('data-manager.js'),
+    read('backup/data-manager.js'),
     /const updated = new Date\(track\.updatedAt\);\s*if \(track\.updatedAt && Number\.isFinite\(updated\.getTime\(\)\)\)/
   );
-  assert.doesNotMatch(read('style.css'), /--mg-accent-strong/);
+  assert.doesNotMatch(read('styles/style.css'), /--mg-accent-strong/);
 });

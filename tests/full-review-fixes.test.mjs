@@ -132,7 +132,7 @@ test('outro card: a countdown bar fills up to the end of the song with one trans
   );
   assert.match(outro, /\['play', 'pause', 'seeked', 'ratechange'\]/);
   assert.match(outro, /if \(!on\) \{ outroNextSong = null; watchOutroCountdown\(null\);/);
-  const css = read('extension/lyrics-motion.css');
+  const css = read('extension/styles/lyrics-motion.css');
   assert.match(css, /\.ytmls-outro-next-bar \{[^}]*transform-origin: left center; transform: scaleX\(0\);/);
 });
 
@@ -145,7 +145,7 @@ test("fullscreen: a new song's lyrics replace the old ones, which drift up and f
   );
   assert.match(practice, /if\(left\)box\.staggeredFor=null;/);
   assert.match(
-    read('extension/lyrics-motion.css'),
+    read('extension/styles/lyrics-motion.css'),
     /\.ytmls-full-list-leaving \{[^}]*position: absolute;[^}]*pointer-events: none;/
   );
 });
@@ -161,12 +161,12 @@ test('fullscreen: a song without lyrics after an outro does not keep the outro d
 });
 
 test('outro card: hiding the overflow for the bar does not let the panel squash the card', () => {
-  assert.match(read('extension/lyrics-motion.css'), /\.ytmls-outro-next \{ overflow: hidden; flex: none; \}/);
+  assert.match(read('extension/styles/lyrics-motion.css'), /\.ytmls-outro-next \{ overflow: hidden; flex: none; \}/);
 });
 
 test('close crosses leave whole pixels on each side (an odd gap drew them half a pixel off centre)', () => {
-  const glass = read('extension/liquid-glass.css');
-  const style = read('extension/style.css');
+  const glass = read('extension/styles/liquid-glass.css');
+  const style = read('extension/styles/style.css');
   assert.match(
     glass,
     /\.ytmls-full-close:not\(#_\) \{\n  display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px;/
@@ -177,18 +177,18 @@ test('close crosses leave whole pixels on each side (an odd gap drew them half a
 });
 
 test('words at rest have no transform (a zero one gave each of a thousand words a layer of its own)', () => {
-  const style = read('extension/style.css');
+  const style = read('extension/styles/style.css');
   assert.match(style, /\.ytmls-word \{ display: inline-block; white-space: pre-wrap; transform: none; transition:/);
   assert.doesNotMatch(style, /\.ytmls-word \{[^}]*transform: translateY\(0\)/);
 });
 
 test('fullscreen: no :has() on the view (any change inside made the browser restyle every lyric)', () => {
   const css = [
-    'extension/style.css',
-    'extension/apple-shell.css',
-    'extension/liquid-glass.css',
-    'extension/lyrics-motion.css',
-    'extension/music-glass.css'
+    'extension/styles/style.css',
+    'extension/styles/apple-shell.css',
+    'extension/styles/liquid-glass.css',
+    'extension/styles/lyrics-motion.css',
+    'extension/styles/music-glass.css'
   ]
     .map(read)
     .join('\n');
@@ -215,13 +215,16 @@ test('fullscreen: no :has() on the view (any change inside made the browser rest
 });
 
 test('buttons: a press near the edge still clicks though the button shrinks (pointer capture), dragging well off cancels', () => {
-  const springs = read('extension/button-springs.js');
+  const springs = read('extension/page/button-springs.js');
   assert.match(springs, /try \{ el\.setPointerCapture\(event\.pointerId\); entry\.held = true; \} catch \(_\) \{\}/);
   assert.match(springs, /try \{ el\.releasePointerCapture\(event\.pointerId\); \} catch \(_\) \{\}/);
   // Measured at rest size, before the press shrinks it.
   assert.match(springs, /const w = r\.width \/ \(sx \|\| 1\), h = r\.height \/ \(sy \|\| 1\)/);
   // YouTube Music's play button: the icon shrinks, not the button.
-  assert.match(read('extension/extra-motion.css'), /#play-pause-button:active yt-icon \{ transform:scale\(\.91\); \}/);
+  assert.match(
+    read('extension/styles/extra-motion.css'),
+    /#play-pause-button:active yt-icon \{ transform:scale\(\.91\); \}/
+  );
 });
 
 test('この曲の表示を共通設定に戻す: always there (the menu keeps its size), not pressable once every switch is back to the common settings', () => {
@@ -254,7 +257,7 @@ test('この曲の表示を共通設定に戻す: always there (the menu keeps i
 
 test('fullscreen: 閉じる and A−/A+ show faintly just after opening, then fade', () => {
   const practice = featureSource('practice');
-  const css = read('extension/style.css');
+  const css = read('extension/styles/style.css');
   assert.match(
     practice,
     /box\.hintTimer=setTimeout\(\(\)=>\{if\(practiceFullscreen!==box\|\|box\.inert\)return;box\.dataset\.hint='true';\n  box\.hintTimer=setTimeout\(\(\)=>\{delete box\.dataset\.hint;\},2400\);\},600\);/
@@ -267,7 +270,7 @@ test('fullscreen: 閉じる and A−/A+ show faintly just after opening, then fa
 
 test('fullscreen idle: the controls fade, a hairline shows the progress (setting), and idle starts without moving the mouse', () => {
   const now = read('src/content/fullscreen-now.js');
-  const shell = read('extension/apple-shell.css');
+  const shell = read('extension/styles/apple-shell.css');
   assert.match(now, /box\.nowTimeline = fullscreenNowPart\('div', 'ytmls-full-timeline',/);
   assert.match(now, /setDataIfNew\(box, 'timeline', STATE\.fullscreenProgressLine === false \? 'off' : 'on'\);/);
   assert.match(
@@ -285,7 +288,7 @@ test('fullscreen idle: the controls fade, a hairline shows the progress (setting
 
 test('lyric lines: resting the mouse on one shows the time it jumps to', () => {
   const practice = featureSource('practice');
-  const css = read('extension/style.css');
+  const css = read('extension/styles/style.css');
   assert.match(practice, /time=playbackTimeForLyricsTime\(time,duration\)/);
   assert.match(practice, /function lyricLineTimeLabel\(seconds\)/);
   assert.match(css, /\[data-time\]:hover::after \{\n    content: attr\(data-time\);/);
@@ -295,7 +298,7 @@ test('lyrics timed by the line: the line being sung fills from left to right, wi
   const timing = featureSource('timing');
   const tracking = read('src/content/tracking.js');
   const readings = read('src/content/readings.js');
-  const css = read('extension/style.css');
+  const css = read('extension/styles/style.css');
   assert.match(timing, /box\.className = "ytmls-line-text";/);
   assert.match(timing, /div\.appendChild\(lyricLineTextBox\(line\.text\)\);/);
   assert.match(tracking, /function updateLineFill\(lineIndex, currentTime\)/);
@@ -363,14 +366,14 @@ test('fullscreen without lyrics: the artwork and controls in the middle, a quiet
     /now\.animate\(\[\{transformOrigin:'0 0',transform:`translate\(\$\{dx\}px,\$\{dy\}px\) scale\(\$\{scale\}\)`\}/
   );
   assert.match(
-    read('extension/apple-shell.css'),
+    read('extension/styles/apple-shell.css'),
     /#ytmls-fullscreen\.ytmls-full-mac\[data-no-lyrics="true"\] \{\n  grid-template-columns:/
   );
 });
 
 test('文字の太さ・行の間隔: a setting each, on the page, ふつう unchanged', () => {
   const settings = read('src/content/settings.js');
-  const css = read('extension/style.css');
+  const css = read('extension/styles/style.css');
   assert.match(settings, /function applyLyricsTypeSettings\(\)/);
   assert.match(css, /html\[data-ytmls-lyrics-weight="light"\][^{]*\{ font-weight: 600 !important; \}/);
   assert.match(css, /html\[data-ytmls-lyrics-spacing="wide"\][^{]*\{ --ytmls-line-pad: 18px;/);
@@ -378,7 +381,7 @@ test('文字の太さ・行の間隔: a setting each, on the page, ふつう unc
 });
 
 test('button springs: with motion off, a press measures nothing (still() is checked first)', () => {
-  const springs = read('extension/button-springs.js');
+  const springs = read('extension/page/button-springs.js');
   const handler = springs.slice(springs.search(/document\.addEventListener\(\s*'pointerdown'/));
   const code = withoutSpaces(handler);
   const stops = code.indexOf('if(still())return');
@@ -405,7 +408,7 @@ test('full screen: with the controls faded, the artwork and title glide down to 
   assert.match(now, /\(now\.offsetHeight - head\.offsetHeight\) \/ 2/);
   assert.doesNotMatch(now, /head\.getBoundingClientRect\(\)\.bottom/);
   assert.match(now, /setDataIfNew\(box, 'idleCenter', STATE\.fullscreenIdleCenter === false \? 'off' : 'on'\);/);
-  const css = read('extension/apple-shell.css');
+  const css = read('extension/styles/apple-shell.css');
   assert.match(
     css,
     /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\):not\(\[data-no-lyrics="true"\]\) \.ytmls-full-now > \.ytmls-full-head \{\n  transform: translateY\(var\(--ytmls-idle-shift, 0px\)\)/
@@ -414,7 +417,7 @@ test('full screen: with the controls faded, the artwork and title glide down to 
 });
 
 test('settings page: names say what they change, and the search also finds the old names (data-search)', () => {
-  const html = read('extension/popup.html');
+  const html = read('extension/popup/popup.html');
   for (const name of [
     '歌詞の見た目',
     '歌詞のスクロール',
@@ -438,7 +441,7 @@ test('settings page: names say what they change, and the search also finds the o
   ]) {
     assert.match(html, new RegExp(`data-search="[^"]*${old}`), old);
   }
-  assert.match(read('extension/settings-search.js'), /norm\(el\.dataset\.search\)\.includes\(q\)/);
+  assert.match(read('extension/popup/settings-search.js'), /norm\(el\.dataset\.search\)\.includes\(q\)/);
 });
 
 test('setting 行ごとの歌詞を左から塗る: off, the line being sung lights up whole (the fill written before is taken off once)', () => {
@@ -453,7 +456,7 @@ test('setting 行ごとの歌詞を左から塗る: off, the line being sung lig
 });
 
 test("Mac-style screen: switched off and on again in the same place, the cover is fitted again (not left at YouTube Music's smaller size)", () => {
-  const shell = read('extension/apple-shell.js');
+  const shell = read('extension/page/apple-shell.js');
   const body = shell.slice(shell.indexOf('function refreshMeasured'), shell.indexOf('function queueRefresh'));
   // The off branch forgets the last fit, so the next on-tick fits the page again.
   const off = shell.slice(shell.indexOf('function putPageBack'), shell.indexOf('function bridgeSideGap'));
@@ -559,7 +562,7 @@ test("sharper cover: the same picture at 1200px for YouTube Music's sized addres
 });
 
 test('cover crossfade (without the Mac-style screen): the same cover at another size is not crossfaded again', () => {
-  const motion = read('extension/extra-motion.js');
+  const motion = read('extension/page/extra-motion.js');
   assert.match(
     motion,
     /const previous=lastCover;lastCover=next;\s*if\(coverKey\(previous\)===coverKey\(next\)\)return;/
@@ -590,7 +593,7 @@ test("the large cover opens the fullscreen lyrics (song mode, extension on), ahe
   );
   assert.match(practice, /event\.preventDefault\(\);\n event\.stopPropagation\(\);\n openPracticeFullscreen\(\);/);
   assert.match(
-    read('extension/apple-shell.css'),
+    read('extension/styles/apple-shell.css'),
     /html\[data-ytmls-cover-lyrics="true"\] ytmusic-player-page ytmusic-player:not\(\[video-mode\]\) #song-image \* \{ cursor: zoom-in !important; \}/
   );
 });
@@ -645,7 +648,7 @@ test('fullscreen "…" menu: the panel\'s own menu moves into the view and back;
     practice,
     /if\(box\.moreMenu\?\.open\)\{if\(typeof closeMoreMenu==='function'\)closeMoreMenu\(box\.moreMenu\);/
   );
-  const css = read('extension/style.css');
+  const css = read('extension/styles/style.css');
   assert.match(
     css,
     /#ytmls-fullscreen #ytmls-more :is\(\.ytmls-size-presets, \[data-icon="expand"\]\) \{ display: none !important; \}/
@@ -670,11 +673,11 @@ test("line press: a glass sheen across the line and a small bounce; pause: the l
     /row\.animate\(\[\{scale: '1'\}, \{scale: '1\.025', offset: \.35\}, \{scale: '1'\}\]/
   );
   assert.match(
-    read('extension/extra-motion.css'),
+    read('extension/styles/extra-motion.css'),
     /linear-gradient\(90deg, transparent, rgb\(255 255 255 \/ \.16\), transparent\);/
   );
-  assert.match(read('extension/space-playback.js'), /setProperty\('--ytmls-pause-fade', `\$\{fadeMs\}ms`\)/);
-  const css = read('extension/apple-shell.css');
+  assert.match(read('extension/page/space-playback.js'), /setProperty\('--ytmls-pause-fade', `\$\{fadeMs\}ms`\)/);
+  const css = read('extension/styles/apple-shell.css');
   assert.match(
     css,
     /#ytmls-fullscreen\.ytmls-full-mac\[data-playing="false"\] \.ytmls-full-list \{\n  opacity: \.62; transition: opacity calc\(var\(--ytmls-pause-fade, 300ms\) \+ 450ms\) ease;/
@@ -729,7 +732,7 @@ test("line press sheen: its own small element, not the line's ::after (the time 
   assert.match(motion, /sheen\.className = 'ytmls-seek-sheen';/);
   assert.match(motion, /const animation = sheen\.animate\(\[/);
   assert.doesNotMatch(motion, /pseudoElement: '::after'/);
-  const css = read('extension/extra-motion.css');
+  const css = read('extension/styles/extra-motion.css');
   assert.match(css, /\.ytmls-seek-flash > \.ytmls-seek-sheen \{/);
   assert.doesNotMatch(css, /\.ytmls-seek-flash::after/);
 });

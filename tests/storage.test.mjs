@@ -49,8 +49,8 @@ function harness() {
     }
   };
   const context = vm.createContext({chrome, crypto});
-  vm.runInContext(readFileSync(new URL('../extension/backup-validation.js', import.meta.url), 'utf8'), context);
-  vm.runInContext(readFileSync(new URL('../extension/storage-broker.js', import.meta.url), 'utf8'), context);
+  vm.runInContext(readFileSync(new URL('../extension/shared/backup-validation.js', import.meta.url), 'utf8'), context);
+  vm.runInContext(readFileSync(new URL('../extension/background/storage-broker.js', import.meta.url), 'utf8'), context);
   return {
     store,
     removals,
@@ -495,8 +495,8 @@ test('undo: a record kept in session storage still undoes after the service work
       storage: {local: area(store), session: area(session)}
     };
     const c = vm.createContext({chrome, crypto});
-    vm.runInContext(readFileSync(new URL('../extension/backup-validation.js', import.meta.url), 'utf8'), c);
-    vm.runInContext(readFileSync(new URL('../extension/storage-broker.js', import.meta.url), 'utf8'), c);
+    vm.runInContext(readFileSync(new URL('../extension/shared/backup-validation.js', import.meta.url), 'utf8'), c);
+    vm.runInContext(readFileSync(new URL('../extension/background/storage-broker.js', import.meta.url), 'utf8'), c);
     return payload => new Promise(r => handler({type: 'YTMLS_USER_DATA', ...payload}, {id: 'self'}, r));
   };
   const key = 'ytmlsTrackTimingOffsetsV174';

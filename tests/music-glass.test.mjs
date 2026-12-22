@@ -36,7 +36,7 @@ test('Music Glass settings are isolated; disabling restores root and intensity i
     setTimeout,
     URL
   });
-  vm.runInContext(fs.readFileSync(new URL('../extension/music-glass.js', import.meta.url), 'utf8'), c);
+  vm.runInContext(fs.readFileSync(new URL('../extension/page/music-glass.js', import.meta.url), 'utf8'), c);
   assert.deepEqual(Object.keys(defaults), [
     'musicGlassEnabled',
     'musicGlassArtwork',
@@ -78,7 +78,7 @@ test('Quick toggle state follows saved settings, rollback, and external changes'
       }
     }
   };
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass-quick.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/popup/music-glass-quick.js', import.meta.url), 'utf8'), {
     chrome,
     document: {
       getElementById: id =>
@@ -138,7 +138,7 @@ test('Artwork is baked once per URL and stale image loads cannot redraw', () => 
       };
     }
   };
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/page/music-glass.js', import.meta.url), 'utf8'), {
     document,
     Image: class {
       constructor() {
@@ -167,7 +167,7 @@ test('Artwork is baked once per URL and stale image loads cannot redraw', () => 
 test('Artwork activation is blocked only while theme is enabled; controls remain usable', () => {
   const handlers = {};
   let changed;
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/page/music-glass.js', import.meta.url), 'utf8'), {
     document: {
       body: null,
       documentElement: {classList: {toggle() {}}, style: {setProperty() {}, removeProperty() {}}},
@@ -215,24 +215,27 @@ test('theme reset writes only theme keys and shows the defaults', () => {
   const writes = [];
   let fail = false;
   const runtime = {};
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass-popup-details.js', import.meta.url), 'utf8'), {
-    document: {getElementById: id => nodes[id]},
-    chrome: {
-      runtime,
-      storage: {
-        local: {
-          get: (d, cb) => cb(d),
-          set: (d, cb) => {
-            writes.push(d);
-            runtime.lastError = fail ? {} : undefined;
-            cb();
-            runtime.lastError = undefined;
-          }
-        },
-        onChanged: {addListener() {}}
+  vm.runInNewContext(
+    fs.readFileSync(new URL('../extension/popup/music-glass-popup-details.js', import.meta.url), 'utf8'),
+    {
+      document: {getElementById: id => nodes[id]},
+      chrome: {
+        runtime,
+        storage: {
+          local: {
+            get: (d, cb) => cb(d),
+            set: (d, cb) => {
+              writes.push(d);
+              runtime.lastError = fail ? {} : undefined;
+              cb();
+              runtime.lastError = undefined;
+            }
+          },
+          onChanged: {addListener() {}}
+        }
       }
     }
-  });
+  );
   nodes.musicGlassScrollbarToggle.checked = true;
   nodes.musicGlassReset.click();
   assert.ok(Object.keys(writes.at(-1)).every(k => k.startsWith('musicGlass') || k === 'appleAmbientEnabled'));
@@ -280,7 +283,7 @@ test('Scrollbar setting saves and applies independently of the theme', () => {
       onChanged: {addListener: f => listeners.push(f)}
     }
   };
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/page/music-glass.js', import.meta.url), 'utf8'), {
     document: {
       body: null,
       documentElement: {
@@ -294,7 +297,7 @@ test('Scrollbar setting saves and applies independently of the theme', () => {
     setTimeout,
     URL
   });
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass-quick.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/popup/music-glass-quick.js', import.meta.url), 'utf8'), {
     document: {getElementById: id => nodes[id]},
     chrome
   });
@@ -311,7 +314,7 @@ test('Expanded controls follow rendered visibility rather than stale ARIA', () =
   let observe;
   const style = {display: 'block', visibility: 'visible', opacity: '1'};
   const menu = {getClientRects: () => (style.display === 'none' ? [] : [{}])};
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/page/music-glass.js', import.meta.url), 'utf8'), {
     document: {
       body: null,
       documentElement: {
@@ -348,8 +351,8 @@ test('Expanded controls follow rendered visibility rather than stale ARIA', () =
 });
 
 test('Scrolling home content is never clipped using a stale measured rectangle', () => {
-  const css = fs.readFileSync(new URL('../extension/music-glass.css', import.meta.url), 'utf8');
-  const js = fs.readFileSync(new URL('../extension/music-glass.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/styles/music-glass.css', import.meta.url), 'utf8');
+  const js = fs.readFileSync(new URL('../extension/page/music-glass.js', import.meta.url), 'utf8');
   assert.doesNotMatch(css, /--mg-content-(?:top|bottom)-clip/);
   assert.doesNotMatch(js, /--mg-content-(?:top|bottom)-clip/);
   assert.match(css, /--mg-guide-bottom-clip/);
@@ -367,7 +370,7 @@ test('hidden Music Glass intervals perform no DOM queries', () => {
       return null;
     }
   };
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/page/music-glass.js', import.meta.url), 'utf8'), {
     document,
     chrome: {storage: {local: {get: (d, f) => f(d)}, onChanged: {addListener() {}}}},
     setInterval: f => intervals.push(f),
@@ -419,7 +422,7 @@ test('master switch restores saved theme preferences and respects individual the
       onChanged: {addListener: f => (changed = f)}
     }
   };
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/page/music-glass.js', import.meta.url), 'utf8'), {
     document: doc,
     chrome,
     setInterval() {},
@@ -489,7 +492,7 @@ test('artwork requests CORS and retries without it; old accent clears on disable
       };
     }
   };
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/page/music-glass.js', import.meta.url), 'utf8'), {
     document: doc,
     Image: class {
       constructor() {
@@ -546,7 +549,7 @@ test('Bright covers are darkened in the backdrop bitmap; dark covers are left as
       },
       dispatchEvent() {}
     };
-    vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js', import.meta.url), 'utf8'), {
+    vm.runInNewContext(fs.readFileSync(new URL('../extension/page/music-glass.js', import.meta.url), 'utf8'), {
       document,
       Event: class {},
       Image: class {
@@ -628,7 +631,7 @@ test('cover colors feed the drifting haze, which is added to the player page and
     createElement: make,
     dispatchEvent() {}
   };
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/page/music-glass.js', import.meta.url), 'utf8'), {
     document,
     Event: class {},
     Image: class {
@@ -679,7 +682,7 @@ test('haze colors are cleared when the cover pixels cannot be read', () => {
     createElement: () => ({style: {}, dataset: {}, setAttribute() {}, remove() {}, getContext: () => context}),
     dispatchEvent() {}
   };
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/page/music-glass.js', import.meta.url), 'utf8'), {
     document,
     Event: class {},
     Image: class {
@@ -734,7 +737,7 @@ test('the theme stays on under the Mac-style screen, even with its own switch of
       onChanged: {addListener: f => (changed = f)}
     }
   };
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/music-glass.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/page/music-glass.js', import.meta.url), 'utf8'), {
     document: doc,
     chrome,
     setInterval() {},

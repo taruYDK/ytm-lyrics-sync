@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from './assert.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const code = fs.readFileSync(new URL('../extension/volume-memory.js', import.meta.url), 'utf8');
+const code = fs.readFileSync(new URL('../extension/page/volume-memory.js', import.meta.url), 'utf8');
 
 function store(init = {}) {
   const m = new Map(Object.entries(init));

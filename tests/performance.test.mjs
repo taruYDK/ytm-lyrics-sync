@@ -83,7 +83,7 @@ function bridgeWorld(
     clearTimeout,
     Date
   });
-  vm.runInContext(read('player-bridge.js'), c);
+  vm.runInContext(read('page/player-bridge.js'), c);
   const key = attrs['data-ytmls-bridge-key'];
   document.addEventListener(`ytmls-bridge-out-${key}`, e => {
     posts++;
@@ -153,7 +153,7 @@ test('offscreen setup is shared and rejects invalid requests', async () => {
       }
     }
   });
-  vm.runInContext(read('readings-service.js'), c);
+  vm.runInContext(read('background/readings-service.js'), c);
   const request = () =>
     new Promise(resolve => handler({type: 'YTMLS_JAPANESE_TOKENS', text: '今日'}, {id: 'self'}, resolve));
   const responses = await Promise.all([request(), request()]);
@@ -191,7 +191,7 @@ test('shared dictionary worker terminates after idle and is recreated on demand'
     clearTimeout: id => timers.delete(id),
     chrome: {runtime: {id: 'self', onMessage: {addListener: fn => (listener = fn)}}}
   });
-  vm.runInContext(read('readings-offscreen.js'), c);
+  vm.runInContext(read('background/readings-offscreen.js'), c);
   const request = () => listener({type: 'YTMLS_READING_WORKER', text: '今日'}, {id: 'self'}, () => {});
   request();
   request();
@@ -243,12 +243,14 @@ test('real dictionary initializes and tokenizes inside worker global without pag
     ArrayBuffer,
     DataView,
     console,
-    location: {href: 'https://local/extension/readings-worker.js'},
+    location: {href: 'https://local/extension/background/readings-worker.js'},
     postMessage: complete
   });
   c.self = c;
-  c.importScripts = path => vm.runInContext(read(path), c);
-  vm.runInContext(read('readings-worker.js'), c);
+  // As in a worker: the path starts at the worker's own folder.
+  c.importScripts = path =>
+    vm.runInContext(read(new URL(path, c.location.href).pathname.replace('/extension/', '')), c);
+  vm.runInContext(read('background/readings-worker.js'), c);
   c.onmessage({data: {id: 1, text: '今日、私は君へ愛を'}});
   const r = await result;
   assert.equal(r.ok, true);
@@ -319,7 +321,7 @@ test('bridge keeps its channel private: the key leaves the page, other event nam
     globalThis: {}
   });
   channel.globalThis = channel;
-  vm.runInContext(read('bridge-channel.js'), channel);
+  vm.runInContext(read('page/bridge-channel.js'), channel);
   assert.equal(w.attrs['data-ytmls-bridge-key'], undefined, 'nothing left for the page to read');
   const seen = [];
   channel.ytmlsBridge.listen(m => seen.push(m.type));
@@ -332,7 +334,7 @@ test('bridge keeps its channel private: the key leaves the page, other event nam
   );
   w.document.dispatchEvent(new w.CustomEvent('ytmls-bridge-in-k', {detail: 'not json'}));
   assert.equal(pauses, 1, 'a guessed name or broken message does nothing');
-  assert.ok(!read('player-bridge.js').includes('postMessage'), 'no window.postMessage left');
+  assert.ok(!read('page/player-bridge.js').includes('postMessage'), 'no window.postMessage left');
 });
 
 test('hidden main tick performs no DOM or playback work and resumes when visible', () => {
@@ -388,7 +390,7 @@ test('empty state measurements ignore unrelated page and lyric-row updates', () 
       disconnect() {}
     }
   });
-  vm.runInContext(read('empty-width.js'), c);
+  vm.runInContext(read('page/empty-width.js'), c);
   assert.equal(frames.length, 1);
   frames.shift()();
   assert.equal(observers[0].opts.characterData, true);
@@ -433,7 +435,7 @@ test('combined display settings preserve defaults and newer changes', () => {
       }
     }
   });
-  vm.runInContext(read('display-class-settings.js'), c);
+  vm.runInContext(read('page/display-class-settings.js'), c);
   listener({ytmlsPlayerBarCustomEnabled: {newValue: false}}, 'local');
   finish();
   assert.equal(classes.get('ytmls-custom-playerbar'), true);
@@ -663,12 +665,12 @@ test('a seeked event during the track-start guard does not jump to the previous 
 
 test('no html:has() rules: the page marks come from empty-width.js', () => {
   for (const name of [
-    'lyrics-position.css',
-    'lyrics-motion.css',
-    'apple-shell.css',
-    'liquid-glass.css',
-    'music-glass.css',
-    'style.css'
+    'styles/lyrics-position.css',
+    'styles/lyrics-motion.css',
+    'styles/apple-shell.css',
+    'styles/liquid-glass.css',
+    'styles/music-glass.css',
+    'styles/style.css'
   ]) {
     const css = read(name).replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(
@@ -677,7 +679,7 @@ test('no html:has() rules: the page marks come from empty-width.js', () => {
       `${name}: html:has() makes Chrome recheck the whole page on most changes`
     );
   }
-  const js = read('empty-width.js');
+  const js = read('page/empty-width.js');
   assert.match(js, /ytmls-player-page-closed/);
   assert.match(js, /ytmls-lyrics-menu-open/);
 });
@@ -778,7 +780,7 @@ test('軽量モード was removed: a saved "on" is cleared once, and no class is
       }
     }
   });
-  vm.runInContext(read('display-class-settings.js'), c);
+  vm.runInContext(read('page/display-class-settings.js'), c);
   assert.deepEqual(removed, ['musicGlassLightweight']);
   assert.equal(classes.has('ytmls-lyrics-motion-lightweight'), false);
 });
@@ -786,8 +788,8 @@ test('軽量モード was removed: a saved "on" is cleared once, and no class is
 test('light: the menu is measured only on change, the pointer light is not inherited, the line fill writes only the piece it passes', () => {
   const read = p => fs.readFileSync(p, 'utf8');
   const ui = read('src/content/helpful-ui.js');
-  const css = read('extension/liquid-glass.css');
-  const style = read('extension/style.css');
+  const css = read('extension/styles/liquid-glass.css');
+  const style = read('extension/styles/style.css');
   const tracking = read('src/content/tracking.js');
   assert.match(
     ui,
@@ -804,7 +806,7 @@ test('light: the menu is measured only on change, the pointer light is not inher
   );
   // Leaving an element unrouted puts the shared gain back as well.
   assert.match(
-    read('extension/player-bridge.js'),
+    read('extension/page/player-bridge.js'),
     /if \(!media \|\| !levelRouted\(media, want\)\) \{[\s\S]{0,300}if \(levelValue !== 1\) setLevel\(1, 0\.1\);\s*return;/
   );
 });

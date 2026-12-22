@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import fs from 'node:fs';
 import {settingsContext} from './sources.mjs';
 const code = fs
-  .readFileSync(new URL('../extension/backup.js', import.meta.url), 'utf8')
+  .readFileSync(new URL('../extension/backup/backup.js', import.meta.url), 'utf8')
   .split('exportButton.addEventListener')[0];
 function harness({failSync = false, failLocal = false, failRollback = false} = {}) {
   const store = {fontSize: 40};

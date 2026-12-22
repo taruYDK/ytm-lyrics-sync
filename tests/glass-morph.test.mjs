@@ -192,7 +192,7 @@ test('fullscreen lyrics fade in and out with opacity and transform only (no clip
 });
 
 test('the older fade-in animations do not run on top of the morph', () => {
-  const css = fs.readFileSync(new URL('../extension/liquid-glass.css', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/styles/liquid-glass.css', import.meta.url), 'utf8');
   assert.match(
     css,
     /#ytmls-panel #ytmls-tools-pane:not\(\[hidden\]\), #ytmls-track-offset-popover:not\(\[hidden\]\), html #ytmls-more\[open\] > \.ytmls-more-menu \{ animation: none !important; \}/
@@ -258,7 +258,7 @@ test('the timing popover counts as closed while it shrinks', () => {
 
 test('every tool pane closes from a round × at its top right; the bottom 閉じる buttons are hidden', () => {
   const panel = featureSource('lyrics-panel');
-  const css = fs.readFileSync(new URL('../extension/liquid-glass.css', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/styles/liquid-glass.css', import.meta.url), 'utf8');
   assert.match(panel, /const paneX = panelButton\("", "", "ytmls-pane-x", \(\) => closeLyricsToolsPane\(\)\);/);
   assert.match(
     panel,
@@ -276,13 +276,13 @@ test('設定 in the lyrics menu opens the settings page in the middle of YouTube
     panel,
     /panelButton\("設定…", "gear", "ytmls-tool-button", \(\) => \{ closeMoreMenu\(more\); openSettingsOverlay\(\); \}\);/
   );
-  assert.match(overlay, /chrome\.runtime\.getURL\('popup\.html\?embedded=1'\)/);
+  assert.match(overlay, /chrome\.runtime\.getURL\('popup\/popup\.html\?embedded=1'\)/);
   assert.match(overlay, /event\.origin === origin && event\.data && event\.data\.type === 'ytmls-settings-close'/);
   // Only the settings page, and only for YouTube Music.
   assert.deepEqual(manifest.web_accessible_resources, [
-    {resources: ['popup.html'], matches: ['https://music.youtube.com/*']}
+    {resources: ['popup/popup.html'], matches: ['https://music.youtube.com/*']}
   ]);
-  assert.match(read('extension/popup.html'), /<script src="popup-embed\.js"><\/script>/);
+  assert.match(read('extension/popup/popup.html'), /<script src="popup-embed\.js"><\/script>/);
 });
 
 test('contents come in out of a blur on opening, and blur away on closing', () => {

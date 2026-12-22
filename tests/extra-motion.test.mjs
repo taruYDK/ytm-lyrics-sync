@@ -18,7 +18,7 @@ function harness(pageOpen) {
     body: {append: el => appended.push(el)},
     hidden: false
   };
-  vm.runInNewContext(fs.readFileSync(new URL('../extension/extra-motion.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(new URL('../extension/page/extra-motion.js', import.meta.url), 'utf8'), {
     document,
     matchMedia: () => ({matches: false}),
     getComputedStyle: () => ({borderRadius: '0px'}),

@@ -505,7 +505,7 @@ for (const scheme of ['light', 'dark']) {
     const p = await context.newPage();
     await p.emulateMedia({colorScheme: scheme});
     await p.setViewportSize({width: 640, height: 600});
-    await p.goto(`chrome-extension://${extId}/popup.html`);
+    await p.goto(`chrome-extension://${extId}/popup/popup.html`);
     await p.waitForTimeout(800);
     await shot(p, `popup-${scheme}`);
     await p.close();
@@ -515,7 +515,7 @@ for (const scheme of ['light', 'dark']) {
     const p = await context.newPage();
     await p.emulateMedia({colorScheme: scheme});
     await p.setViewportSize({width: 640, height: 600});
-    await p.goto(`chrome-extension://${extId}/popup.html`);
+    await p.goto(`chrome-extension://${extId}/popup/popup.html`);
     await p.waitForTimeout(800);
     for (const phase of ['open', 'close']) {
       await p.evaluate(() => {
@@ -548,7 +548,7 @@ for (const scheme of ['light', 'dark']) {
   if (want('backup')) {
     const p = await context.newPage();
     await p.emulateMedia({colorScheme: scheme});
-    await p.goto(`chrome-extension://${extId}/backup.html`);
+    await p.goto(`chrome-extension://${extId}/backup/backup.html`);
     await p.waitForTimeout(800);
     await shot(p, `backup-${scheme}`);
     await p.close();

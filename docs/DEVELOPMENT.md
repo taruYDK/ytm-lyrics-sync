@@ -3,21 +3,21 @@
 Node.js 20 以降が必要です。ビルドとテストに外部パッケージは不要です（確認用ページだけ Playwright を使います）。
 
 ```sh
-npm run build   # src/ から extension/content.js を作る
+npm run build   # src/ から extension/page/content.js を作る
 npm run check   # 作った content.js が最新かの確認＋すべてのテスト
 npm test        # テストだけ
 npm run format  # 書き方（字下げ・改行・引用符）をそろえる。Prettier を取りに行くのでネットが要る
 ```
 
-`extension/content.js` と `extension/apple-shell.js` は生成物です。直接編集せず、`src/` を変えてから `npm run build` してください。生成済みのファイルも一緒にコミットします（拡張機能を使うだけなら Node.js は不要です）。
+`extension/page/content.js` と `extension/page/apple-shell.js` は生成物です。直接編集せず、`src/` を変えてから `npm run build` してください。生成済みのファイルも一緒にコミットします（拡張機能を使うだけなら Node.js は不要です）。
 
 コードを変えたら `npm run format` で書き方をそろえてから `npm run build` します（決まりは `.prettierrc.json`、対象外は `.prettierignore`）。テストは `node:assert` ではなく `tests/assert.mjs` を使います。コードの形を確かめる `match` が、改行・空白・かっこの付け方の違いを気にしないためのものです。
 
-公開の手順は [RELEASING.md](RELEASING.md)、今の状態・決まり・注意点は [../HANDOVER.md](../HANDOVER.md) を見てください。
+公開の手順は [RELEASING.md](RELEASING.md)、今の状態・決まり・注意点は [HANDOVER.md](HANDOVER.md) を見てください。
 
 ## 構造
 
-### ビルドしてまとめるもの（`src/` → `extension/content.js`・`extension/apple-shell.js`）
+### ビルドしてまとめるもの（`src/` → `extension/page/content.js`・`extension/page/apple-shell.js`）
 - `src/content-order.json`：まとめる順番。
 - `src/content/*.js`：歌詞まわりの機能を、ファイルごとに分けたもの。すべて 1 つの入れ物（関数のスコープ）にまとめるので、ほかのファイルの関数や変数をそのまま使える。まとめる順より後のファイルの関数は、`typeof X === 'function'` で確かめてから呼ぶ。
   - `state.js`・`settings.js`：状態と設定
@@ -37,20 +37,24 @@ npm run format  # 書き方（字下げ・改行・引用符）をそろえる�
 - `scripts/build.cjs`：依存パッケージなしのビルド。構文を確かめてから 1 つにまとめる。汎用のバンドラーではないので、新しい import やクラスを足すときはビルド側も合わせる。
 
 ### そのまま使うもの（`extension/`）
-- `manifest.json`：拡張機能の設定（読み込むファイルの順番もここ）。
-- `settings-schema.js`：設定の一覧（初めの値・とれる値・バックアップに入れるか）。設定を足すときはまずここ。
-- `background.js`・`storage-broker.js`：通信と保存の受け付け（決まったページ・決まった方式だけ）、データ変更の取り消し記録。
-- `player-bridge.js`・`bridge-channel.js`：YouTube Music 本体（ページ側）から再生位置などを受け取る。
-- `popup.css`：設定画面の見た目はこの1つだけ（足すときも別のファイルを重ねず、当てはまる章の行を直す。`!important` は「隠す」「動きを減らす」などの決まった行だけ。テストが見張る）。`backup-page.css`：バックアップの画面。
-- `apple-shell.css`：Mac 風の画面の見た目（`apple-shell.js` は生成物）。`music-glass.*`・`liquid-glass.*`：背景とガラス。`playing-screen.css`：YouTube Music の再生バー・上のバー・再生画面の開き閉じ。
-- `button-springs.js`・`ink-center.js`・`details-motion.js` など：ボタンのばね、文字の位置、開け閉めの動き。
-- `popup.*`・`provider-list.js`：設定画面と、歌詞の提供元の並び。`backup.*`・`data-manager.js`・`backup-validation.js`：バックアップ画面と保存データの確かめ。
-- `vendor/`：同梱の辞書（ライセンスは `vendor/README.md`）。
+
+| フォルダー | 中身 |
+| --- | --- |
+| `manifest.json` | 拡張機能の設定（読み込むファイルの順番もここ）。一番上に置く決まり |
+| `page/` | YouTube Music のページで動くもの。`content.js`・`apple-shell.js` は生成物。`player-bridge.js`・`bridge-channel.js`：YouTube Music 本体から再生位置などを受け取る。`music-glass.js`・`liquid-glass.js`：背景とガラス。`button-springs.js`：ボタンのばね |
+| `styles/` | YouTube Music のページの見た目。`style.css`：歌詞まわり。`apple-shell.css`：Mac 風の画面。`music-glass.css`・`liquid-glass.css`：背景とガラス。`playing-screen.css`：再生バー・上のバー・再生画面の開き閉じ |
+| `popup/` | 設定画面。見た目は `popup.css` の1つだけ（足すときも別のファイルを重ねず、当てはまる章の行を直す。`!important` は「隠す」「動きを減らす」などの決まった行だけ。テストが見張る）。`provider-list.js`：歌詞の提供元の並び |
+| `backup/` | バックアップと保存データの画面 |
+| `background/` | 裏方。`background.js`：通信の受け付け（決まったページ・決まった方式だけ）。`storage-broker.js`：保存の受け付けと、取り消しの記録。`readings-*`：ふりがなの辞書を引く所 |
+| `shared/` | 2 か所以上で使うもの。`settings-schema.js`：設定の一覧（初めの値・とれる値・バックアップに入れるか。設定を足すときはまずここ）。`backup-validation.js`：保存データの確かめ。`details-motion.js`・`ink-center.js` など：開け閉めの動き、文字の位置 |
+| `icons/`・`vendor/` | アイコン、同梱の辞書（ライセンスは `vendor/README.md`） |
+
+HTML と `importScripts` には、そのファイルから見た場所（`../shared/…`）を書きます。`manifest.json` と `chrome.runtime.getURL` には、`extension/` から見た場所（`popup/popup.html`）を書きます。
 
 ### テスト（`tests/*.test.mjs`）
 Node 標準のテストランナーで動きます。計算（タイミング・読み・ローマ字）、通信の制限、保存の順番、バックアップの確かめ、生成物の一致、各機能の作り（ソースの形）を確かめます。合成データだけを使い、通信や利用者の保存データの削除はしません。
 
-- `extension/` に `*-test.js` や `*.test.js` という名前のファイルを置かないでください（テストとして実行されてしまいます）。
+- `extension/` の中（フォルダーの中も）に `*-test.js` や `*.test.js` という名前のファイルを置かないでください（テストとして実行されてしまいます）。
 - 何ファイルかに分けた機能の中身を確かめるときは、`tests/sources.mjs` の `featureSource`（まとめて読む）と `matchCode`（改行や空白の違いを気にしない）を使います。
 - テスト用の偽のページには `getElementById` などが無いことがあるので、そういう呼び出しは `?.` で守ります。
 

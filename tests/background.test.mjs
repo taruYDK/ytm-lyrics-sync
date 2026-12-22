@@ -20,7 +20,7 @@ function harness() {
       }
     }
   };
-  vm.runInNewContext(readFileSync(new URL('../extension/background.js', import.meta.url), 'utf8'), {
+  vm.runInNewContext(readFileSync(new URL('../extension/background/background.js', import.meta.url), 'utf8'), {
     chrome,
     importScripts() {},
     URL,

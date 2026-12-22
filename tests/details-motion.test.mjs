@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from './assert.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const source = fs.readFileSync(new URL('../extension/details-motion.js', import.meta.url), 'utf8');
+const source = fs.readFileSync(new URL('../extension/shared/details-motion.js', import.meta.url), 'utf8');
 
 function page({protocol = 'chrome-extension:', reduced = false, lightweight = false, id = ''} = {}) {
   let click;
@@ -134,8 +134,10 @@ test('the その他 menu and reduced motion keep the plain toggle', () => {
 
 test('loaded on YouTube Music and on both extension pages', () => {
   const read = name => fs.readFileSync(new URL('../extension/' + name, import.meta.url), 'utf8');
-  assert.ok(JSON.parse(read('manifest.json')).content_scripts.some(entry => entry.js?.includes('details-motion.js')));
-  for (const page of ['popup.html', 'backup.html']) {
-    assert.match(read(page), /<script src="details-motion\.js"><\/script>/);
+  assert.ok(
+    JSON.parse(read('manifest.json')).content_scripts.some(entry => entry.js?.includes('shared/details-motion.js'))
+  );
+  for (const page of ['popup/popup.html', 'backup/backup.html']) {
+    assert.match(read(page), /<script src="..\/shared\/details-motion\.js"><\/script>/);
   }
 });

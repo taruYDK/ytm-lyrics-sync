@@ -403,7 +403,7 @@ test('saving a track display entry keeps only the fields in use, so an old entry
   const entry = sent[0].entry;
   assert.deepEqual(Object.keys(entry).sort(), ['artist', 'settings', 'title', 'updatedAt']);
   assert.deepEqual({...entry.settings}, {fontSize: 40, readingJapanese: false});
-  const validation = read('extension/backup-validation.js');
+  const validation = read('extension/shared/backup-validation.js');
   const v = {};
   vm.runInNewContext(validation, v);
   assert.doesNotThrow(

@@ -10,7 +10,7 @@ function ytmPart(selector) {
   else ytmKeptParts.delete(selector);
   return el;
 }
-// The saved settings the page uses (what each means and starts as: extension/settings-schema.js).
+// The saved settings the page uses (what each means and starts as: extension/shared/settings-schema.js).
 const PAGE_SETTINGS = [
   'enabled',
   'readingJapanese',
