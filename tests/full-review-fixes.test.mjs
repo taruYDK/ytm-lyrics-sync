@@ -806,3 +806,21 @@ test("diagnostics: this extension's own song-change work is not blamed on YouTub
   c.ytmlsPerfAdd('tick:detectImmediateTrackTransition', 700);
   assert.match(c.perfProbeHint(), /曲が替わるときの拡張機能の処理が重い/);
 });
+
+test('closing fullscreen after a play or pause in it: the page cover takes its size before the flight measures it', () => {
+  const src = read('src/content/practice-fullscreen.js');
+  const finished = [];
+  const animation = (name, transitionProperty) => ({transitionProperty, finish: () => finished.push(name)});
+  const c = vm.createContext({
+    document: {
+      querySelectorAll: () => [{getAnimations: () => [animation('size', 'transform'), animation('loop', undefined)]}]
+    }
+  });
+  const start = src.indexOf('function settlePageCover');
+  vm.runInContext(src.slice(start, src.indexOf('\n}\n', start) + 3), c);
+  c.settlePageCover();
+  assert.deepEqual(finished, ['size'], 'only the change of size is ended');
+  const fly = src.slice(src.indexOf('function flyPracticeCover'));
+  const settle = fly.indexOf('if (!opening) settlePageCover();');
+  assert.ok(settle > 0 && settle < fly.indexOf('practiceCoverSource()'), 'before it is measured');
+});

@@ -12345,6 +12345,16 @@ function practiceCoverSource() {
   }
   return null;
 }
+// The page's cover is smaller while paused (apple-shell.css). The page rests behind the fullscreen view, so
+// after a play or pause in there it only starts to change size as the view closes: the flight measured
+// the size it was leaving, landed on that, and the cover jumped to the other one. It takes its size at once.
+function settlePageCover() {
+  for (const box of document.querySelectorAll('ytmusic-player #song-image')) {
+    for (const animation of box.getAnimations?.() || []) {
+      if (animation.transitionProperty) animation.finish();
+    }
+  }
+}
 // Opening: a copy of the artwork flies from where it is on the page to the fullscreen view's large
 // artwork and grows into it, while the view fades in around it. Closing: back the other way.
 // Only transform and the corners move; the view's own artwork is hidden while the copy flies.
@@ -12354,6 +12364,7 @@ function flyPracticeCover(box, opening) {
   box.coverFlight = null;
   const cover = box.querySelector('.ytmls-full-now .ytmls-full-cover');
   if (!cover || cover.hidden || typeof cover.animate !== 'function') return;
+  if (!opening) settlePageCover();
   const source = practiceCoverSource();
   if (!source) return;
   const to = cover.getBoundingClientRect();
