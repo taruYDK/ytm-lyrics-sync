@@ -562,7 +562,7 @@ test('和訳: a Japanese translation under each line of foreign lyrics, from the
   matchCode(practice, /showTranslation:data\.showTranslation===true/);
   assert.match(read('popup.html'), /id="showTranslationToggle"/);
   assert.ok(SETTINGS.spec('showTranslation'));
-  assert.match(read('player-bridge.js'), /if \(message\.type === 'translation'\) \{/);
+  assert.match(read('player-bridge.js'), /translation: translate,/);
   assert.match(read('liquid-glass.css'), /#ytmls-more \[data-icon="translate"\]/);
 });
 
@@ -625,7 +625,7 @@ test('page tabs glass covers up to the window top and across, so rows do not sho
 test('Mac-style search moves in the app through the bridge (no reload that asks to leave)', () => {
   const shell = fs.readFileSync(new URL('../extension/apple-shell.js', import.meta.url), 'utf8');
   const bridge = fs.readFileSync(new URL('../extension/player-bridge.js', import.meta.url), 'utf8');
-  assert.match(bridge, /message\.type === 'search'[\s\S]*?searchEndpoint: \{query\}[\s\S]*?'yt-navigate'/);
+  assert.match(bridge, /'yt-navigate'[\s\S]*?function openSearch\(payload\)[\s\S]*?searchEndpoint: \{query\}/);
   assert.match(shell, /bridge\.send\(\{type: 'search', payload: \{id, query: text\}\}\)/);
   // The reload is the last way, after the bridge and the native field.
   const run = shell.slice(shell.indexOf('function runSearch'), shell.indexOf('function guideButton'));

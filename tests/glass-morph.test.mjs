@@ -140,7 +140,7 @@ test('the timing popover counts as closed while it shrinks', () => {
 test('every tool pane closes from a round × at its top right; the bottom 閉じる buttons are hidden', () => {
   const panel = featureSource('lyrics-panel');
   const css = fs.readFileSync(new URL('../extension/liquid-glass.css', import.meta.url), 'utf8');
-  assert.match(panel, /paneX\.className = "ytmls-pane-x";/);
+  assert.match(panel, /const paneX = panelButton\("", "", "ytmls-pane-x", \(\) => closeLyricsToolsPane\(\)\);/);
   assert.match(panel, /if \(lyricsToolsPaneEl\.firstElementChild && paneX\.parentNode !== lyricsToolsPaneEl\) lyricsToolsPaneEl\.prepend\(paneX\);/);
   assert.match(css, /#ytmls-tools-pane \[data-pane-close="true"\] \{ display: none !important; \}/);
 });
@@ -149,7 +149,7 @@ test('設定 in the lyrics menu opens the settings page in the middle of YouTube
   const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
   const overlay = read('src/content/settings-overlay.js'), panel = featureSource('lyrics-panel');
   const manifest = JSON.parse(read('extension/manifest.json'));
-  assert.match(panel, /settingsButton\.addEventListener\("click", \(\) => \{ closeMoreMenu\(more\); openSettingsOverlay\(\); \}\);/);
+  assert.match(panel, /panelButton\("設定…", "gear", "ytmls-tool-button", \(\) => \{ closeMoreMenu\(more\); openSettingsOverlay\(\); \}\);/);
   assert.match(overlay, /chrome\.runtime\.getURL\('popup\.html\?embedded=1'\)/);
   assert.match(overlay, /event\.origin === origin && event\.data && event\.data\.type === 'ytmls-settings-close'/);
   // Only the settings page, and only for YouTube Music.

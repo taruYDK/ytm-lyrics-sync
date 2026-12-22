@@ -41,51 +41,68 @@ globalThis.YTMLSBackupValidation = (() => {
     requireValue(value.lines.some(line => finite(line.time)),path+'.lines.time');
     if ('syncLevel' in value) requireValue(['none','line','word','syllable'].includes(value.syncLevel),path+'.syncLevel');
   }
+  const nonEmpty = value => typeof value === 'string' && value.length > 0;
+  const textUpTo = (value, length) => typeof value === 'string' && value.length <= length;
+  const count = value => Number.isInteger(value) && value >= 0;
+  const listUpTo = (value, length, path) => requireValue(Array.isArray(value) && value.length <= length, path);
+  function display(entry, path) {
+    if ('settings' in entry) {
+      requireValue(map(entry.settings), path + '.settings');
+      for (const [field, value] of Object.entries(entry.settings)) {
+        const known = ['fontSize', 'readingJapanese', 'readingEnglish', 'showTranslation', 'showRomaji'].includes(field);
+        requireValue(known && (field === 'fontSize' ? finite(value) && value >= 10 && value <= 100 : typeof value === 'boolean'), path + '.settings.' + field);
+      }
+    }
+    // Older v2.8.0 betas stored translations. Accept backups without rendering them.
+    if ('translations' in entry) {
+      listUpTo(entry.translations, 2000, path + '.translations');
+      for (const row of entry.translations) {
+        requireValue(map(row) && textUpTo(row.text, 4000) && textUpTo(row.translation, 4000) && (!('occurrence' in row) || count(row.occurrence)), path + '.translations');
+      }
+    }
+  }
+  function readings(entry, path) {
+    listUpTo(entry.entries, 2000, path + '.entries');
+    for (const r of entry.entries) {
+      requireValue(map(r) && textUpTo(r.text, 4000) && textUpTo(r.reading, 1000) && count(r.start) && Number.isInteger(r.end) && r.end > r.start && r.end <= r.text.length, path + '.entries');
+      for (const field of ['lineIndex', 'occurrence']) if (field in r) requireValue(count(r[field]), path + '.' + field);
+    }
+  }
+  function edits(entry, path) {
+    requireValue(map(entry.candidates), path + '.candidates');
+    for (const [id, edit] of Object.entries(entry.candidates)) {
+      requireValue(id.length > 0 && map(edit) && map(edit.replacements) && count(edit.originalLineCount), path + '.candidates');
+      metadata(edit, path + '.candidates.' + id);
+      for (const [index, text] of Object.entries(edit.replacements)) {
+        requireValue(/^(0|[1-9]\d*)$/.test(index) && Number(index) < edit.originalLineCount && typeof text === 'string', path + '.replacements');
+      }
+    }
+  }
+  function bookmarks(entry, path) {
+    listUpTo(entry.entries, 500, path + '.entries');
+    for (const mark of entry.entries) requireValue(map(mark) && finite(mark.time) && mark.time >= 0 && mark.time <= 86400 && textUpTo(mark.text, 4000), path + '.entries');
+  }
+  function pinned(entry, path) {
+    requireValue(nonEmpty(entry.candidateId), path + '.candidateId');
+    result(entry.result, path + '.result');
+  }
+  // What one song's entry looks like, for each kind of saved data.
+  const ENTRY_CHECKS = new Map(Object.entries({
+    ytmlsManualSearchOverridesV190: (entry, path) => requireValue(typeof entry.title === 'string' && typeof entry.artist === 'string', path),
+    ytmlsLocalLyricsV200: (entry, path) => requireValue(textUpTo(entry.rawLrc, 500000) && /\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]/.test(entry.rawLrc), path + '.rawLrc'),
+    ytmlsBookmarksV310: bookmarks, ytmlsTrackDisplayV280: display, ytmlsManualReadingsV256: readings,
+    ytmlsPinnedLyricsV200: pinned, ytmlsLyricsEditsV199: edits,
+  }));
   function local(data) {
-    requireValue(map(data),'local');safeTree(data,'local');
+    requireValue(map(data), 'local'); safeTree(data, 'local');
     for (const [key, tracks] of Object.entries(data)) {
-      requireValue(map(tracks),key);
+      requireValue(map(tracks), key);
       for (const [id, entry] of Object.entries(tracks)) {
-        const path=key+'.'+id; requireValue(id.length > 0,path);
-        if (key === 'ytmlsTrackTimingOffsetsV174') { timing(entry,path); continue; }
-        requireValue(map(entry),path);metadata(entry,path);
-        if (key === 'ytmlsManualSearchOverridesV190') requireValue(typeof entry.title === 'string' && typeof entry.artist === 'string',path);
-        else if (key === 'ytmlsLocalLyricsV200') requireValue(typeof entry.rawLrc === 'string' && entry.rawLrc.length <= 500000 && /\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]/.test(entry.rawLrc),path+'.rawLrc');
-        else if (key === 'ytmlsBookmarksV310') {
-          requireValue(Array.isArray(entry.entries) && entry.entries.length <= 500, path+'.entries');
-          for (const bookmark of entry.entries) requireValue(map(bookmark) && finite(bookmark.time) && bookmark.time >= 0 && bookmark.time <= 86400 && typeof bookmark.text === 'string' && bookmark.text.length <= 4000, path+'.entries');
-        }
-        else if (key === 'ytmlsTrackDisplayV280') {
-          if ('settings' in entry) {
-            requireValue(map(entry.settings),path+'.settings');
-            for (const [field,value] of Object.entries(entry.settings)) {
-              requireValue(['fontSize','readingJapanese','readingEnglish','showTranslation','showRomaji'].includes(field),path+'.settings.'+field);
-              requireValue(field==='fontSize' ? finite(value)&&value>=10&&value<=100 : typeof value==='boolean',path+'.settings.'+field);
-            }
-          }
-          // Older v2.8.0 betas stored translations. Accept backups without rendering them.
-          if ('translations' in entry) {
-            requireValue(Array.isArray(entry.translations)&&entry.translations.length<=2000,path+'.translations');
-            for (const row of entry.translations) requireValue(map(row)&&typeof row.text==='string'&&row.text.length<=4000&&typeof row.translation==='string'&&row.translation.length<=4000&&(!('occurrence' in row)||(Number.isInteger(row.occurrence)&&row.occurrence>=0)),path+'.translations');
-          }
-        }
-        else if (key === 'ytmlsManualReadingsV256') {
-          requireValue(Array.isArray(entry.entries) && entry.entries.length <= 2000,path+'.entries');
-          for (const r of entry.entries) {
-            requireValue(map(r) && typeof r.text === 'string' && r.text.length <= 4000 && typeof r.reading === 'string' && r.reading.length <= 1000 && Number.isInteger(r.start) && Number.isInteger(r.end) && r.start >= 0 && r.end > r.start && r.end <= r.text.length,path+'.entries');
-            for (const field of ['lineIndex','occurrence']) if (field in r) requireValue(Number.isInteger(r[field]) && r[field] >= 0,path+'.'+field);
-          }
-        }
-        else if (key === 'ytmlsPinnedLyricsV200') {
-          requireValue(typeof entry.candidateId === 'string' && entry.candidateId.length > 0,path+'.candidateId');result(entry.result,path+'.result');
-        } else if (key === 'ytmlsLyricsEditsV199') {
-          requireValue(map(entry.candidates),path+'.candidates');
-          for (const [id, edit] of Object.entries(entry.candidates)) {
-            requireValue(id.length > 0 && map(edit) && map(edit.replacements) && Number.isInteger(edit.originalLineCount) && edit.originalLineCount >= 0,path+'.candidates');
-            metadata(edit,path+'.candidates.'+id);
-            for (const [index, text] of Object.entries(edit.replacements)) requireValue(/^(0|[1-9]\d*)$/.test(index) && Number(index) < edit.originalLineCount && typeof text === 'string',path+'.replacements');
-          }
-        } else fail(key);
+        const path = key + '.' + id;
+        requireValue(id.length > 0, path);
+        if (key === 'ytmlsTrackTimingOffsetsV174') { timing(entry, path); continue; }
+        requireValue(map(entry), path); metadata(entry, path);
+        (ENTRY_CHECKS.get(key) || (() => fail(key)))(entry, path);
       }
     }
   }

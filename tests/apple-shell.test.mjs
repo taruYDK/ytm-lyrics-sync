@@ -143,7 +143,7 @@ test('comments: the setting is on the settings page and loads on YouTube Music',
 
 test('volume goes through the player itself (bridge set-volume / toggle-mute), snapshots carry it', () => {
   const bridge = read('player-bridge.js');
-  assert.match(bridge, /message\.type === 'set-volume' \|\| message\.type === 'toggle-mute'/);
+  assert.match(bridge, /'set-volume': payload => changeVolume\([\s\S]*?'toggle-mute': \(\) => changeVolume\(/);
   assert.match(bridge, /player\.setVolume\(value\)/);
   assert.match(bridge, /volume,\s*\n\s*muted,/);
   const shell = read('apple-shell.js');
@@ -180,7 +180,7 @@ test('no lyrics / Up Next buttons, panels on the right or mini player (the Now P
   assert.doesNotMatch(shell, /miniplayer|toggleMiniPlayer|showToast|queuePanel|renderQueuePanel|ytmls-side-queue/);
   assert.match(shell, /function openPlayerPage\(\) \{/);
   assert.doesNotMatch(read('apple-shell.css'), /#ytmls-side-queue|\.ytmls-queue-/);
-  assert.match(read('player-bridge.js'), /message\.type === 'queue-info'/, 'the queue ids stay for looking up the next song\'s lyrics');
+  assert.match(read('player-bridge.js'), /'queue-info': sendQueueInfo/, 'the queue ids stay for looking up the next song\'s lyrics');
 });
 test('Mac-style shortcuts: Ctrl (⌘ on Mac) with arrows and F; arrows stay with text fields', () => {
   const shell = read('apple-shell.js');

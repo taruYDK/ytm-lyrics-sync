@@ -112,7 +112,7 @@ test('その他 menu: rim on the menu, a scrolling body inside, regular rows wit
   assert.match(css, /font-weight: 500 !important;/);
   for (const name of ['kana', 'katakana', 'romaji', 'reset', 'expand', 'search', 'plus', 'pencil', 'ruby', 'info']) assert.ok(css.includes(`[data-icon="${name}"]`), name);
   const panel = featureSource('lyrics-panel');
-  assert.match(panel, /menuBody\.className = "ytmls-more-body";\s*menuBody\.append\(displayGroup, playbackGroup, lyricsGroup\);\s*menu\.append\(menuBody\);/);
+  assert.match(panel, /const menuBody = panelPart\("div", \{ className: "ytmls-more-body" \},[\s\S]*?const menu = panelPart\("div", \{ className: "ytmls-more-menu" \}, menuBody\);/);
 });
 
 test('the resting bead is the same clear glass as the pills and the drop', () => {
@@ -143,7 +143,7 @@ test('labels stay sharp: no SVG lens on an element that has text; pills carry it
   }
   assert.match(css, /backdrop-filter: none !important;\s*isolation: isolate;/, 'pills themselves have no backdrop filter');
   const panel = featureSource('lyrics-panel');
-  assert.match(panel, /moreDots\.className = "ytmls-more-dots";/);
+  assert.match(panel, /const moreDots = panelPart\("span", \{ className: "ytmls-more-dots" \}\);/);
 });
 
 test('YouTube Music controls get the glass look only while the theme is on', () => {

@@ -91,7 +91,7 @@ test('reload button skips YouTube Music\'s own "reload this site?" question only
   const guard = bridge.indexOf("listen.call(window, 'beforeunload'");
   assert.ok(guard > 0 && guard < bridge.indexOf('listen.call(document, `ytmls-bridge-in-${key}`'));
   assert.match(bridge, /if \(!skipLeaveQuestion\) return;\s*event\.stopImmediatePropagation\(\);/);
-  assert.match(bridge, /message\.type === 'reload-page'\) \{\s*skipLeaveQuestion = true;[\s\S]*?location\.reload\(\);/);
+  assert.match(bridge, /function reloadPage\(\) \{\s*skipLeaveQuestion = true;[\s\S]*?location\.reload\(\);/);
 });
 
 test('a hidden menu button keeps its hint hidden, and the copy rows line up with the rows above', () => {

@@ -93,7 +93,7 @@ test('fullscreen: a new song\'s lyrics replace the old ones, which drift up and 
 
 test('fullscreen: a song without lyrics after an outro does not keep the outro dimming', () => {
   const practice = featureSource('practice');
-  matchCode(practice, /if\(STATE\.enabled&&!STATE\.lines\.length\)\{if\(box\.dataset\.outro!=='false'\)box\.dataset\.outro='false';if\(STATE\.lyricsOutro&&typeof placeOutroNextCards==='function'\)placeOutroNextCards\(\);return;\}/);
+  matchCode(practice, /if\(!STATE\.lines\.length\)\{markFullscreen\(box,'outro','false'\);if\(STATE\.lyricsOutro&&typeof placeOutroNextCards==='function'\)placeOutroNextCards\(\);return false;\}/);
   // The leaving copy starts as faint as the list was.
   matchCode(practice, /ghost\.animate\(\[\{transform:'translateY\(0\)',opacity\},/);
 });
@@ -125,7 +125,7 @@ test('fullscreen: no :has() on the view (any change inside made the browser rest
   assert.match(read('src/content/fullscreen-now.js'), /if \(box\.dataset\.playing !== String\(playing\)\) box\.dataset\.playing = String\(playing\);/);
   // The marks on the view are written only when they change; the return button is placed once.
   const practice = featureSource('practice');
-  matchCode(practice, /const mark=\(name,value\)=>\{if\(box\.dataset\[name\]!==value\)box\.dataset\[name\]=value;\};/);
+  matchCode(practice, /function markFullscreen\(box,name,value\)\{if\(box\.dataset\[name\]!==value\)box\.dataset\[name\]=value;\}/);
   matchCode(practice, /if\(box\.dataset\.browsing!=='true'\)\{box\.dataset\.browsing='true';placeReturn\(\);\}/);
   // The panel's list scrolling by itself behind the view is not taken for someone scrolling.
   assert.match(read('src/content/tracking.js'), /if \(document\.documentElement\.classList\.contains\("ytmls-fullscreen-still"\)\) return;\n      if \(performance\.now\(\) > autoScrollUntil\) pauseAutoScrollFromUser\(\);/);
@@ -194,7 +194,7 @@ test('lyrics timed by the line: the line being sung fills from left to right, wi
   assert.match(readings, /node\.classList\?\.contains\('ytmls-line-text'\)/);
   assert.match(readings, /putReadingParts\(row\.querySelector\?\.\(':scope > \.ytmls-line-text'\) \|\| row, text, 0, ranges\)/);
   assert.match(css, /box-decoration-break: slice;/);
-  matchCode(featureSource('practice'), /fillCopy\.style\.cssText=fill\.style\.cssText/);
+  matchCode(featureSource('practice'), /function copyLineFill\(fill,copy\)[\s\S]*?copy\.style\.cssText=fill\.style\.cssText/);
 });
 
 test('timing: 歌い出しで押して合わせる moves the correction in effect by the gap to the nearest line start', () => {
@@ -219,8 +219,8 @@ test('timing: 歌い出しで押して合わせる offers 元に戻す (back to 
 
 test('歌詞から言葉を探す: lines with the word, width/case/kana-insensitive, pressing one plays from it', () => {
   const panel = featureSource('lyrics-panel');
-  assert.match(panel, /lyricsFindButtonEl\.textContent = "歌詞から言葉を探す…";/);
-  assert.match(panel, /lyricsGroup\.append\(lyricsFindButtonEl, manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl\);/);
+  assert.match(panel, /lyricsFindButtonEl = toolButton\("歌詞から言葉を探す…", "find", renderLyricsFindPane\);/);
+  assert.match(panel, /createMoreMenu\(\[lyricsFindButtonEl, manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl\]\);/);
   const start = panel.indexOf('function lyricsFindKey'), end = panel.indexOf('function renderLyricsFindResults');
   const c = vm.createContext({});
   vm.runInContext(panel.slice(start, end), c);

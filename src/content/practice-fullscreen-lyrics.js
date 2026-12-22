@@ -272,129 +272,146 @@ function practiceRowWords(row) {
   }
   return words;
 }
+// Called at every frame while the view is open: the lines here follow the lyrics panel's.
 function syncPracticeFullscreenTracking() {
   const box = practiceFullscreen;
-  if (!box) return;
+  if (!box || !fullscreenShowsThisSong(box)) return;
   // Looked up once (it was searched for at every frame).
   if (!box.fullList?.isConnected) box.fullList = box.querySelector('.ytmls-full-list');
   const list = box.fullList;
-  // The next song has started but its lyrics have not replaced these yet: they keep the look they
-  // had (the blur, the current line) until they leave, instead of all lighting up for a moment.
-  // Without lyrics there is nothing to follow, and the view keeps its look too: the old lines, moved
-  // out to leave, take theirs from it (the blur and dimming are set on the view).
-  // The outro dimming is the one exception: it is set on the list, which now holds the note for the
-  // next song (この曲の歌詞はありません showed faint when the last song ended in its outro).
-  // The next-song card still comes in (outro-next.js, the last 20 s of a song without lyrics): opened
-  // during it, the view got none.
-  if (STATE.enabled && !STATE.lines.length) {
-    if (box.dataset.outro !== 'false') box.dataset.outro = 'false';
-    if (STATE.lyricsOutro && typeof placeOutroNextCards === 'function') placeOutroNextCards();
-    return;
-  }
-  if (STATE.enabled && box.renderedLines === STATE.lines && box.renderedVideoId && practiceVideoId() !== box.renderedVideoId)
-    return;
   const tracking = practiceCurrent(STATE.displayedVideoId);
-  // Written only when they change (an attribute written at every frame, even unchanged, is work for
-  // the browser's style checks).
-  const mark = (name, value) => {
-    if (box.dataset[name] !== value) box.dataset[name] = value;
-  };
-  mark('wordTracking', tracking ? 'silky' : 'off');
-  mark('wordGlow', STATE.wordGlow === false ? 'off' : 'on');
-  mark('trackingMode', tracking ? 'auto' : 'off');
   const index = tracking ? STATE.currentIndex : -1,
-    changed = index !== practiceFullIndex;
+    before = practiceFullIndex,
+    changed = index !== before;
   if (index >= 0) box.shownIndex = index;
-  mark('focusFade', tracking && index >= 0 && STATE.focusFade !== false ? 'on' : 'off');
-  const outro = tracking && STATE.lyricsOutro ? 'true' : 'false';
-  if (box.dataset.outro !== outro) box.dataset.outro = outro;
-  if (outro === 'true' && typeof placeOutroNextCards === 'function') placeOutroNextCards();
-  // Leaving a line (or jumping back): its word glow and the in-between lines' sung words cleared, as in the panel.
-  if (changed && (STATE.syncLevel === 'word' || STATE.syncLevel === 'syllable') && typeof clearWordStates === 'function')
-    clearWordStates(list.children, practiceFullIndex, index);
+  markFullscreenView(box, tracking, index);
   if (changed) {
+    markFullscreenLines(list, before, index);
     practiceFullIndex = index;
-    for (let i = 0; i < list.children.length; i++) {
-      list.children[i].classList.toggle('active', i === index);
-      list.children[i].classList.toggle('ytmls-active', i === index);
-      const distance = index >= 0 ? Math.abs(i - index) : 999;
-      list.children[i].classList.toggle('ytmls-near', distance === 1);
-      list.children[i].classList.toggle('ytmls-middle', distance === 2);
-      list.children[i].classList.toggle('ytmls-upcoming', index >= 0 && i > index);
-    }
     box.pendingFollow = true;
   }
   const row = list.children[index],
     original = listEl?.children[index];
   if (row && original) {
-    // The words of both rows, looked up once per row (it searched both rows at every frame).
-    const source = practiceRowWords(original),
-      target = practiceRowWords(row);
-    for (let i = 0; i < source.length && i < target.length; i++) {
-      const word = source[i],
-        copy = target[i];
-      if (copy.className !== word.className) copy.className = word.className;
-      const css = word.style.cssText;
-      if (copy.style.cssText !== css) copy.style.cssText = css;
-    }
-    // A line timed by the line: how far its text has filled (tracking.js updateLineFill).
-    const fill = original.firstElementChild,
-      fillCopy = row.firstElementChild;
-    if (fill?.classList.contains('ytmls-line-text') && fillCopy?.classList.contains('ytmls-line-text')) {
-      if (fillCopy.style.cssText !== fill.style.cssText) fillCopy.style.cssText = fill.style.cssText;
-      const filling = fill.classList.contains('ytmls-filling');
-      if (fillCopy.classList.contains('ytmls-filling') !== filling) fillCopy.classList.toggle('ytmls-filling', filling);
-      // With furigana the fill is on the pieces (only the one it is passing changes).
-      if (fill.dataset.readingParts === 'true')
-        for (let i = 0; i < fill.children.length && i < fillCopy.children.length; i++) {
-          const value = fill.children[i].ytmlsFill,
-            copy = fillCopy.children[i];
-          if (value && copy.ytmlsFill !== value) {
-            copy.ytmlsFill = value;
-            copy.style.setProperty('--ytmls-word-progress', value);
-          }
-        }
+    copyWordProgress(original, row);
+    copyLineFill(original.firstElementChild, row.firstElementChild);
+  }
+  if (changed) clearLeftLineFills(list, row);
+  if (tracking && row && box.pendingFollow && performance.now() >= (box.manualUntil || 0)) {
+    scrollFullscreenTo(box, list, row, changed);
+    box.pendingFollow = false;
+  }
+}
+
+// False while there is nothing to follow: the view then keeps the look it had.
+// - The next song has started but its lyrics have not replaced these yet: they keep the blur and the
+//   current line until they leave, instead of all lighting up for a moment.
+// - No lyrics: the old lines, moved out to leave, take their look from the view (blur, dimming).
+//   The outro dimming is the one exception: it is set on the list, which now holds the note for the
+//   next song (この曲の歌詞はありません showed faint when the last song ended in its outro).
+//   The next-song card still comes in (outro-next.js, the last 20 s of a song without lyrics): opened
+//   during it, the view got none.
+function fullscreenShowsThisSong(box) {
+  if (!STATE.enabled) return true;
+  if (!STATE.lines.length) {
+    markFullscreen(box, 'outro', 'false');
+    if (STATE.lyricsOutro && typeof placeOutroNextCards === 'function') placeOutroNextCards();
+    return false;
+  }
+  return !(box.renderedLines === STATE.lines && box.renderedVideoId && practiceVideoId() !== box.renderedVideoId);
+}
+
+// Written only when it changes (an attribute written at every frame, even unchanged, is work for
+// the browser's style checks).
+function markFullscreen(box, name, value) {
+  if (box.dataset[name] !== value) box.dataset[name] = value;
+}
+function markFullscreenView(box, tracking, index) {
+  markFullscreen(box, 'wordTracking', tracking ? 'silky' : 'off');
+  markFullscreen(box, 'wordGlow', STATE.wordGlow === false ? 'off' : 'on');
+  markFullscreen(box, 'trackingMode', tracking ? 'auto' : 'off');
+  markFullscreen(box, 'focusFade', tracking && index >= 0 && STATE.focusFade !== false ? 'on' : 'off');
+  const outro = Boolean(tracking && STATE.lyricsOutro);
+  markFullscreen(box, 'outro', String(outro));
+  if (outro && typeof placeOutroNextCards === 'function') placeOutroNextCards();
+}
+
+function markFullscreenLines(list, before, index) {
+  // Leaving a line (or jumping back): its word glow and the in-between lines' sung words cleared, as in the panel.
+  if ((STATE.syncLevel === 'word' || STATE.syncLevel === 'syllable') && typeof clearWordStates === 'function')
+    clearWordStates(list.children, before, index);
+  for (let i = 0; i < list.children.length; i++) {
+    const classes = list.children[i].classList;
+    const distance = index >= 0 ? Math.abs(i - index) : 999;
+    classes.toggle('active', i === index);
+    classes.toggle('ytmls-active', i === index);
+    classes.toggle('ytmls-near', distance === 1);
+    classes.toggle('ytmls-middle', distance === 2);
+    classes.toggle('ytmls-upcoming', index >= 0 && i > index);
+  }
+}
+
+// The words of both rows, looked up once per row (it searched both rows at every frame).
+function copyWordProgress(original, row) {
+  const source = practiceRowWords(original),
+    target = practiceRowWords(row);
+  for (let i = 0; i < source.length && i < target.length; i++) {
+    const word = source[i],
+      copy = target[i];
+    if (copy.className !== word.className) copy.className = word.className;
+    const css = word.style.cssText;
+    if (copy.style.cssText !== css) copy.style.cssText = css;
+  }
+}
+
+// A line timed by the line: how far its text has filled (tracking.js updateLineFill).
+function copyLineFill(fill, copy) {
+  if (!fill?.classList.contains('ytmls-line-text') || !copy?.classList.contains('ytmls-line-text')) return;
+  if (copy.style.cssText !== fill.style.cssText) copy.style.cssText = fill.style.cssText;
+  const filling = fill.classList.contains('ytmls-filling');
+  if (copy.classList.contains('ytmls-filling') !== filling) copy.classList.toggle('ytmls-filling', filling);
+  // With furigana the fill is on the pieces (only the one it is passing changes).
+  if (fill.dataset.readingParts !== 'true') return;
+  for (let i = 0; i < fill.children.length && i < copy.children.length; i++) {
+    const value = fill.children[i].ytmlsFill,
+      part = copy.children[i];
+    if (!value || part.ytmlsFill === value) continue;
+    part.ytmlsFill = value;
+    part.style.setProperty('--ytmls-word-progress', value);
+  }
+}
+
+// The lines left behind lose their fill (the copies were made while one was being sung).
+function clearLeftLineFills(list, row) {
+  for (const text of list.querySelectorAll('.ytmls-line-text.ytmls-filling')) {
+    if (text.parentElement === row) continue;
+    text.removeAttribute('style');
+    text.classList.remove('ytmls-filling');
+    for (const part of text.children) {
+      part.ytmlsFill = '';
+      part.style?.removeProperty('--ytmls-word-progress');
     }
   }
-  // The lines left behind lose their fill (the copies were made while one was being sung).
-  if (changed)
-    for (const box of list.querySelectorAll('.ytmls-line-text.ytmls-filling'))
-      if (box.parentElement !== list.children[index]) {
-        box.removeAttribute('style');
-        box.classList.remove('ytmls-filling');
-        for (const part of box.children) {
-          part.ytmlsFill = '';
-          part.style?.removeProperty('--ytmls-word-progress');
-        }
-      }
-  if (tracking && row && box.pendingFollow && performance.now() >= (box.manualUntil || 0)) {
-    const rect = list.getBoundingClientRect(),
-      lineRect = row.getBoundingClientRect();
-    const top = Math.max(
-      0,
-      list.scrollTop +
-        lineRect.top -
-        (typeof lyricsWaveOffset === 'function' ? lyricsWaveOffset(row) : 0) -
-        rect.top +
-        lineRect.height / 2 -
-        (list.clientHeight * (STATE.trackingPosition || 30)) / 100
-    );
-    const smooth = changed && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    cancelAnimationFrame(box.scrollFrame || 0);
-    box.scrollFrame = 0;
-    delete box.dataset.browsing;
-    // Apple Music-style wave (each line on its own spring); otherwise the older whole-list move.
-    const waved =
-      smooth &&
-      typeof lyricsWaveScroll === 'function' &&
-      lyricsWaveScroll(list, row, Math.min(top, Math.max(0, list.scrollHeight - list.clientHeight)));
-    if (waved);
-    else if (smooth && typeof lyricsScrollEase === 'function') animateFullscreenScroll(box, list, top);
-    else {
-      if (typeof cancelLyricsWave === 'function') cancelLyricsWave(list);
-      list.scrollTo({top, behavior: 'instant'});
-    }
-    box.pendingFollow = false;
+}
+
+// Moves the list so this line stands at the chosen height (歌詞の止まる位置).
+function scrollFullscreenTo(box, list, row, changed) {
+  const rect = list.getBoundingClientRect(),
+    lineRect = row.getBoundingClientRect();
+  const waveOffset = typeof lyricsWaveOffset === 'function' ? lyricsWaveOffset(row) : 0;
+  const center = list.scrollTop + lineRect.top - waveOffset - rect.top + lineRect.height / 2;
+  const top = Math.max(0, center - (list.clientHeight * (STATE.trackingPosition || 30)) / 100);
+  const smooth = changed && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  cancelAnimationFrame(box.scrollFrame || 0);
+  box.scrollFrame = 0;
+  delete box.dataset.browsing;
+  // Apple Music-style wave (each line on its own spring); otherwise the older whole-list move.
+  if (smooth && typeof lyricsWaveScroll === 'function' && lyricsWaveScroll(list, row, Math.min(top, Math.max(0, list.scrollHeight - list.clientHeight))))
+    return;
+  if (smooth && typeof lyricsScrollEase === 'function') animateFullscreenScroll(box, list, top);
+  else {
+    if (typeof cancelLyricsWave === 'function') cancelLyricsWave(list);
+    list.scrollTo({top, behavior: 'instant'});
   }
 }
 // Same gentle overshoot as the lyrics panel; manual scrolling stops it.

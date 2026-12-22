@@ -2819,279 +2819,6 @@ addEventListener('message', (event) => {
     glassMorph(menu, summary, {closing: true, onDone: () => {more.open=false;settle();}, onCancel: settle});
   }
 
-  function createPanel() {
-    if (panelEl) return;
-
-    panelEl = document.createElement("div");
-    panelEl.id = "ytmls-panel";
-    panelEl.dataset.sync = "none";
-
-    statusEl = document.createElement("div");
-    statusEl.id = "ytmls-status";
-    // Announce status changes only; a live panel would read every lyric line on each render.
-    statusEl.setAttribute("aria-live", "polite");
-    statusEl.textContent = STATE.statusText;
-    panelEl.appendChild(statusEl);
-
-    lyricsToolsEl = document.createElement("div");
-    lyricsToolsEl.id = "ytmls-tools";
-
-    candidateButtonEl = document.createElement("button");
-    candidateButtonEl.type = "button";
-    candidateButtonEl.className = "ytmls-tool-button";
-    candidateButtonEl.setAttribute("aria-pressed", "false");
-    candidateButtonEl.addEventListener("click", renderCandidatePane);
-
-    manualSearchButtonEl = document.createElement("button");
-    manualSearchButtonEl.type = "button";
-    manualSearchButtonEl.className = "ytmls-tool-button";
-    // Items that open a pane end in "…", as in Apple's menus.
-    manualSearchButtonEl.textContent = "歌詞を検索…";
-    manualSearchButtonEl.dataset.icon = "search";
-    manualSearchButtonEl.setAttribute("aria-pressed", "false");
-    manualSearchButtonEl.addEventListener("click", renderManualSearchPane);
-
-    editLyricsButtonEl = document.createElement("button");
-    editLyricsButtonEl.type = "button";
-    editLyricsButtonEl.className = "ytmls-tool-button";
-    editLyricsButtonEl.textContent = "歌詞を編集…";
-    editLyricsButtonEl.dataset.icon = "pencil";
-    editLyricsButtonEl.setAttribute("aria-pressed", "false");
-    editLyricsButtonEl.addEventListener("click", renderLyricsEditPane);
-
-    lyricsFindButtonEl = document.createElement("button");
-    lyricsFindButtonEl.type = "button";
-    lyricsFindButtonEl.className = "ytmls-tool-button";
-    lyricsFindButtonEl.textContent = "歌詞から言葉を探す…";
-    lyricsFindButtonEl.dataset.icon = "find";
-    lyricsFindButtonEl.setAttribute("aria-pressed", "false");
-    lyricsFindButtonEl.addEventListener("click", renderLyricsFindPane);
-
-    localLyricsButtonEl = document.createElement("button");
-    localLyricsButtonEl.type = "button";
-    localLyricsButtonEl.className = "ytmls-tool-button ytmls-local-lyrics-button";
-    localLyricsButtonEl.textContent = "歌詞を追加…";
-    localLyricsButtonEl.dataset.icon = "plus";
-    localLyricsButtonEl.setAttribute("aria-pressed", "false");
-    localLyricsButtonEl.addEventListener("click", renderLocalLyricsPane);
-
-    const more = document.createElement("details");
-    more.id = "ytmls-more";
-    const moreToggle = document.createElement("summary");
-    moreToggle.className = "ytmls-tool-button";
-    // A round "…" button, like Apple Music's more-actions button (it read "その他" before). The dots are
-    // their own element (the summary's ::after holds the glass behind them).
-    moreToggle.classList.add("ytmls-more-dots-button");
-    moreToggle.setAttribute("aria-label", "歌詞のメニュー");
-    moreToggle.title = "歌詞のメニュー";
-    const moreDots = document.createElement("span");
-    moreDots.className = "ytmls-more-dots";
-    moreDots.setAttribute("aria-hidden", "true");
-    moreDots.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="4" cy="10" r="1.9"/><circle cx="10" cy="10" r="1.9"/><circle cx="16" cy="10" r="1.9"/></svg>';
-    moreToggle.append(moreDots);
-    moreToggle.addEventListener('click',event=>{
-      if(!more.open)return;
-      event.preventDefault();
-      // Pressed again while it shrinks back: grow out of the button again instead of ignoring the press.
-      if(more.dataset.closing==='true'&&typeof stopGlassMorph==='function'){stopGlassMorph(menu);fitMoreMenu(more,menu);glassMorph(menu,moreToggle);return;}
-      closeMoreMenu(more);
-    });
-    const menu = document.createElement("div");
-    menu.className = "ytmls-more-menu";
-    function menuGroup(title, id) {
-      const group = document.createElement('div');
-      group.id = id;
-      group.className = 'ytmls-menu-group';
-      group.setAttribute('role', 'group');
-      const label = document.createElement('div');
-      label.className = 'ytmls-menu-label';
-      label.id = id + '-label';
-      label.textContent = title;
-      group.setAttribute('aria-labelledby', label.id);
-      group.append(label);
-      return group;
-    }
-    const displayGroup = menuGroup('表示', 'ytmls-practice-controls');
-    const playbackGroup = menuGroup('再生・同期', 'ytmls-playback-menu');
-    const lyricsGroup = menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu');
-    lyricsGroup.append(lyricsFindButtonEl, manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl);
-    // The menu draws the glass and its rim; the body inside scrolls (so the rim never scrolls away).
-    const menuBody = document.createElement("div");
-    menuBody.className = "ytmls-more-body";
-    menuBody.append(displayGroup, playbackGroup, lyricsGroup);
-    menu.append(menuBody);
-    more.append(moreToggle, menu);
-    lyricsToolsEl.append(candidateButtonEl, more);
-    for (const button of [candidateButtonEl, manualSearchButtonEl, editLyricsButtonEl, localLyricsButtonEl, lyricsFindButtonEl]) {
-      button.addEventListener("click", () => { closeMoreMenu(more); });
-    }
-    document.addEventListener("click", event => {
-      if (more.open && !more.contains(event.target)) closeMoreMenu(more);
-    });
-    // As tall as the window allows below it, so the whole menu shows (it scrolls only when it cannot).
-    more.addEventListener("toggle", () => {
-      if (!more.open) return;
-      menu.style.maxHeight = "";
-      const top = menu.getBoundingClientRect().top;
-      if (top > 0) menu.style.maxHeight = `${Math.max(240, Math.floor(window.innerHeight - top - 12))}px`;
-    });
-    more.addEventListener("keydown", event => {
-      if (event.key === "Escape") { closeMoreMenu(more); moreToggle.focus(); event.stopPropagation(); }
-    });
-    panelEl.appendChild(lyricsToolsEl);
-
-    diagnosticsEl = document.createElement("div");
-    diagnosticsEl.id = "ytmls-diagnostics";
-    diagnosticsSummaryEl = document.createElement("span");
-    diagnosticsSummaryEl.className = "ytmls-diagnostics-summary";
-    diagnosticsCopyButtonEl = document.createElement("button");
-    diagnosticsCopyButtonEl.type = "button";
-    diagnosticsCopyButtonEl.className = "ytmls-diagnostics-button";
-    diagnosticsCopyButtonEl.dataset.icon = "copy";
-    diagnosticsCopyButtonEl.textContent = "診断情報をコピー";
-    diagnosticsCopyButtonEl.addEventListener("click", () => copyDiagnostics(false));
-    // Everything, with the long lines about YouTube Music's page layout.
-    diagnosticsDetailButtonEl = document.createElement("button");
-    diagnosticsDetailButtonEl.type = "button";
-    diagnosticsDetailButtonEl.className = "ytmls-diagnostics-button";
-    diagnosticsDetailButtonEl.dataset.icon = "copy";
-    diagnosticsDetailButtonEl.textContent = "詳しい情報をコピー";
-    diagnosticsDetailButtonEl.addEventListener("click", () => copyDiagnostics(true));
-    const diagnosticsButtons = document.createElement("div");
-    diagnosticsButtons.className = "ytmls-diagnostics-buttons";
-    diagnosticsButtons.append(diagnosticsCopyButtonEl, diagnosticsDetailButtonEl);
-    diagnosticsEl.append(diagnosticsSummaryEl, diagnosticsButtons);
-    const diagnosticDetails = document.createElement("details");
-    diagnosticDetails.className = "ytmls-diagnostic-details";
-    const diagnosticToggle = document.createElement("summary");
-    diagnosticToggle.textContent = "診断情報";
-    diagnosticToggle.dataset.icon = "info";
-    diagnosticDetails.append(diagnosticToggle, diagnosticsEl);
-    // Rarely needed: its own footer under the last group, without a heading.
-    const diagnosticsGroup = document.createElement("div");
-    diagnosticsGroup.id = "ytmls-diagnostics-menu";
-    diagnosticsGroup.className = "ytmls-menu-group ytmls-menu-footer";
-    // The extension's settings, in the middle of the page (settings-overlay.js).
-    const settingsButton = document.createElement("button");
-    settingsButton.type = "button";
-    settingsButton.className = "ytmls-tool-button";
-    settingsButton.id = "ytmls-open-settings";
-    settingsButton.dataset.icon = "gear";
-    settingsButton.textContent = "設定…";
-    settingsButton.addEventListener("click", () => { closeMoreMenu(more); openSettingsOverlay(); });
-    diagnosticsGroup.append(settingsButton, diagnosticDetails);
-    menuBody.append(diagnosticsGroup);
-    // The Perf: timings only run while someone is looking at the diagnostics.
-    diagnosticDetails.addEventListener("toggle", () => { if (diagnosticDetails.open && typeof perfProbeStart === "function") perfProbeStart(); });
-    more.addEventListener("toggle", () => {
-      if (more.open) { fitMoreMenu(more, menu); if (typeof updateHelpfulUi === "function") updateHelpfulUi(); }
-      else diagnosticDetails.open = false;
-    });
-    // Grow out of the button as soon as it opens (a mutation runs before the next paint).
-    if (typeof MutationObserver === "function") new MutationObserver(() => {
-      if (!more.open || more.dataset.closing === "true") return;
-      fitMoreMenu(more, menu);
-      if (typeof glassMorph === "function") glassMorph(menu, moreToggle);
-    }).observe(more, { attributes: true, attributeFilter: ["open"] });
-
-    lyricsToolsPaneEl = document.createElement("div");
-    lyricsToolsPaneEl.id = "ytmls-tools-pane";
-    // Its height moves on a spring when its content changes (pane-resize.js).
-    if (typeof watchPaneResize === "function") watchPaneResize(lyricsToolsPaneEl);
-    // The lyrics slide with it as it opens and closes from the "…" menu (pane-resize.js).
-    if (typeof watchPaneMorph === "function") watchPaneMorph(lyricsToolsPaneEl);
-    // Every pane closes from a round × at its top right, like the timing pane (each pane is built
-    // afresh, so the × is put back whenever its content is replaced). The panes' own 閉じる buttons
-    // stay in the page for focus and keyboard order, hidden (liquid-glass.css).
-    const paneX = document.createElement("button");
-    paneX.type = "button";
-    paneX.className = "ytmls-pane-x";
-    paneX.setAttribute("aria-label", "閉じる");
-    // Drawn, not the × character (it sat off centre in the circle; its glyph box differs by font).
-    paneX.innerHTML = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
-    paneX.addEventListener("click", () => closeLyricsToolsPane());
-    if (typeof MutationObserver === "function") {
-      new MutationObserver(() => {
-        if (lyricsToolsPaneEl.firstElementChild && paneX.parentNode !== lyricsToolsPaneEl) lyricsToolsPaneEl.prepend(paneX);
-      }).observe(lyricsToolsPaneEl, {childList: true});
-    }
-    lyricsToolsPaneEl.hidden = true;
-    // Tool panes grow out of the button that opened them (a menu item counts as "その他").
-    let toolPaneAnchor = null;
-    lyricsToolsEl.addEventListener("click", event => {
-      const button = event.target.closest?.("button, summary");
-      if (button) toolPaneAnchor = button.closest(".ytmls-more-menu") ? moreToggle : button;
-    }, true);
-    // Closing by hand ("閉じる", the same button again, Escape) shrinks back into that button.
-    // Switching to another pane or closing for other reasons stays instant.
-    const closeToolPaneByHand = () => {
-      if (lyricsToolsPaneEl.hidden || lyricsToolsPaneEl.dataset.morphing === "closing" || candidateSaveBusy) return false;
-      const anchor = toolPaneAnchor?.isConnected && toolPaneAnchor.getClientRects().length ? toolPaneAnchor : candidateButtonEl;
-      if (typeof glassMorph !== "function" || !glassMorphAllowed(lyricsToolsPaneEl)) return false;
-      const mode = lyricsToolsPaneMode;
-      // Lift the pane out of the layout where it is, so the lyrics move back at once and the
-      // glass shrinks over them (instead of leaving a gap that closes with a jump at the end).
-      const pane = lyricsToolsPaneEl;
-      const lifted = { position: "absolute", top: `${pane.offsetTop}px`, left: `${pane.offsetLeft}px`, width: `${pane.offsetWidth}px`, height: `${pane.offsetHeight}px`, margin: "0", zIndex: "31" };
-      if (pane.offsetParent) Object.assign(pane.style, lifted);
-      pane.style.pointerEvents = "none";
-      const unlift = () => { for (const key of ["position", "top", "left", "width", "height", "margin", "z-index", "pointer-events"]) pane.style.removeProperty(key); };
-      glassMorph(pane, anchor, { closing: true, onCancel: unlift, onDone: () => {
-        unlift();
-        // Another pane opened meanwhile: keep it.
-        if (lyricsToolsPaneMode === mode) closeLyricsToolsPane();
-      } });
-      return true;
-    };
-    lyricsToolsPaneEl.addEventListener("click", event => {
-      if (!event.target.closest?.(".ytmls-tools-close, .ytmls-pane-x")) return;
-      if (closeToolPaneByHand()) { event.stopImmediatePropagation(); event.preventDefault(); }
-    }, true);
-    lyricsToolsEl.addEventListener("click", event => {
-      const button = event.target.closest?.("#ytmls-tools > .ytmls-tool-button[aria-pressed='true']");
-      if (button && closeToolPaneByHand()) { event.stopImmediatePropagation(); event.preventDefault(); }
-    }, true);
-    // Escape closes the pane, but not while a Japanese conversion is open or a field is in use
-    // (Escape there belongs to the IME or the field, and closing would drop unsaved text).
-    lyricsToolsPaneEl.addEventListener("keydown", event => {
-      if (event.key !== "Escape" || event.isComposing || event.keyCode === 229) return;
-      if (event.target.closest?.("input, textarea, select, [contenteditable='true']")) return;
-      if (lyricsToolsPaneEl.hidden || candidateSaveBusy) return;
-      event.stopPropagation();
-      if (!closeToolPaneByHand() && lyricsToolsPaneEl.dataset.morphing !== "closing") closeLyricsToolsPane();
-      (toolPaneAnchor?.isConnected ? toolPaneAnchor : candidateButtonEl)?.focus();
-    });
-    // Another pane replacing the contents during a hand close takes over: stop the shrink.
-    if (typeof MutationObserver === "function") new MutationObserver(() => {
-      if (lyricsToolsPaneEl.dataset.morphing === "closing" && typeof stopGlassMorph === "function") stopGlassMorph(lyricsToolsPaneEl);
-    }).observe(lyricsToolsPaneEl, { childList: true });
-    if (typeof MutationObserver === "function") new MutationObserver(() => {
-      if (lyricsToolsPaneEl.hidden) { lyricsToolsPaneEl.wasShown = false; return; }
-      if (lyricsToolsPaneEl.wasShown) return;
-      lyricsToolsPaneEl.wasShown = true;
-      if (typeof glassMorph === "function") glassMorph(lyricsToolsPaneEl, toolPaneAnchor?.isConnected ? toolPaneAnchor : candidateButtonEl);
-    }).observe(lyricsToolsPaneEl, { attributes: true, attributeFilter: ["hidden"] });
-    // Rebuilding the candidate list under a press would swallow the click: wait until it ends.
-    lyricsToolsPaneEl.addEventListener("pointerdown", () => { candidatePointerDown = true; });
-    const endCandidatePress = () => {
-      if (!candidatePointerDown) return;
-      candidatePointerDown = false;
-      if (candidateRefreshPending) setTimeout(refreshCandidatePane, 0);
-    };
-    window.addEventListener("pointerup", endCandidatePress, true);
-    window.addEventListener("pointercancel", endCandidatePress, true);
-    panelEl.appendChild(lyricsToolsPaneEl);
-
-    listEl = document.createElement("div");
-    listEl.id = "ytmls-list";
-    panelEl.appendChild(listEl);
-    bindScrollInteraction();
-
-    applySettings();
-    updateLyricsToolsUi();
-    renderLines();
-  }
-
   function ensureLyricsMount() {
     maintainExternalLyricsTab();
     const renderer = externalLyricsOpen ? externalLyricsHost : findLyricsRenderer();
@@ -3231,6 +2958,242 @@ addEventListener('message', (event) => {
     if (syncLevel === "word") return `${source} • 単語追跡中`;
     if (syncLevel === "line") return `${source} • 行追跡中`;
     return `${source} • 同期なし`;
+  }
+
+// Feature: lyrics-panel-build.js
+  // ---------- 歌詞パネルの組み立て ----------
+  // The panel of the lyrics tab, once: the status line, the tools (候補・「…」メニュー), the pane they
+  // open, and the lyrics list. lyrics-panel.js puts it in the page and keeps it up to date.
+  function createPanel() {
+    if (panelEl) return;
+    panelEl = panelPart("div", { id: "ytmls-panel" });
+    panelEl.dataset.sync = "none";
+
+    statusEl = panelPart("div", { id: "ytmls-status", textContent: STATE.statusText });
+    // Announce status changes only; a live panel would read every lyric line on each render.
+    statusEl.setAttribute("aria-live", "polite");
+
+    candidateButtonEl = toolButton("", "", renderCandidatePane);
+    // Items that open a pane end in "…", as in Apple's menus.
+    manualSearchButtonEl = toolButton("歌詞を検索…", "search", renderManualSearchPane);
+    editLyricsButtonEl = toolButton("歌詞を編集…", "pencil", renderLyricsEditPane);
+    lyricsFindButtonEl = toolButton("歌詞から言葉を探す…", "find", renderLyricsFindPane);
+    localLyricsButtonEl = toolButton("歌詞を追加…", "plus", renderLocalLyricsPane);
+    localLyricsButtonEl.classList.add("ytmls-local-lyrics-button");
+    const { more, moreToggle } = createMoreMenu([lyricsFindButtonEl, manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl]);
+    candidateButtonEl.addEventListener("click", () => closeMoreMenu(more));
+    lyricsToolsEl = panelPart("div", { id: "ytmls-tools" }, candidateButtonEl, more);
+
+    createToolsPane(moreToggle);
+    listEl = panelPart("div", { id: "ytmls-list" });
+    panelEl.append(statusEl, lyricsToolsEl, lyricsToolsPaneEl, listEl);
+    bindScrollInteraction();
+
+    applySettings();
+    updateLyricsToolsUi();
+    renderLines();
+  }
+
+  function panelPart(tag, props, ...children) {
+    const el = Object.assign(document.createElement(tag), props);
+    if (children.length) el.append(...children);
+    return el;
+  }
+  function panelButton(label, icon, className, onClick) {
+    const button = panelPart("button", { type: "button", className, textContent: label });
+    if (icon) button.dataset.icon = icon;
+    button.addEventListener("click", onClick);
+    return button;
+  }
+  // A button that opens a pane (pressed while its pane is open).
+  function toolButton(label, icon, onClick) {
+    const button = panelButton(label, icon, "ytmls-tool-button", onClick);
+    button.setAttribute("aria-pressed", "false");
+    return button;
+  }
+
+  // ---------- 「…」メニュー ----------
+  function createMoreMenu(lyricsButtons) {
+    // A round "…" button, like Apple Music's more-actions button (it read "その他" before). The dots are
+    // their own element (the summary's ::after holds the glass behind them).
+    const moreDots = panelPart("span", { className: "ytmls-more-dots" });
+    moreDots.setAttribute("aria-hidden", "true");
+    moreDots.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="4" cy="10" r="1.9"/><circle cx="10" cy="10" r="1.9"/><circle cx="16" cy="10" r="1.9"/></svg>';
+    const moreToggle = panelPart("summary", { className: "ytmls-tool-button ytmls-more-dots-button", title: "歌詞のメニュー" }, moreDots);
+    moreToggle.setAttribute("aria-label", "歌詞のメニュー");
+
+    const lyricsGroup = menuGroup("歌詞の検索・編集", "ytmls-lyrics-menu");
+    lyricsGroup.append(...lyricsButtons);
+    // The menu draws the glass and its rim; the body inside scrolls (so the rim never scrolls away).
+    const menuBody = panelPart("div", { className: "ytmls-more-body" },
+      menuGroup("表示", "ytmls-practice-controls"), menuGroup("再生・同期", "ytmls-playback-menu"), lyricsGroup);
+    const menu = panelPart("div", { className: "ytmls-more-menu" }, menuBody);
+    const more = panelPart("details", { id: "ytmls-more" }, moreToggle, menu);
+    const diagnosticDetails = createDiagnostics();
+    // The extension's settings, in the middle of the page (settings-overlay.js).
+    const settingsButton = panelButton("設定…", "gear", "ytmls-tool-button", () => { closeMoreMenu(more); openSettingsOverlay(); });
+    settingsButton.id = "ytmls-open-settings";
+    // Rarely needed: their own footer under the last group, without a heading.
+    menuBody.append(panelPart("div", { id: "ytmls-diagnostics-menu", className: "ytmls-menu-group ytmls-menu-footer" }, settingsButton, diagnosticDetails));
+
+    for (const button of lyricsButtons) button.addEventListener("click", () => closeMoreMenu(more));
+    bindMoreMenu(more, moreToggle, menu, diagnosticDetails);
+    return { more, moreToggle };
+  }
+
+  function menuGroup(title, id) {
+    const label = panelPart("div", { className: "ytmls-menu-label", id: `${id}-label`, textContent: title });
+    const group = panelPart("div", { id, className: "ytmls-menu-group" }, label);
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-labelledby", label.id);
+    return group;
+  }
+
+  function createDiagnostics() {
+    diagnosticsSummaryEl = panelPart("span", { className: "ytmls-diagnostics-summary" });
+    diagnosticsCopyButtonEl = panelButton("診断情報をコピー", "copy", "ytmls-diagnostics-button", () => copyDiagnostics(false));
+    // Everything, with the long lines about YouTube Music's page layout.
+    diagnosticsDetailButtonEl = panelButton("詳しい情報をコピー", "copy", "ytmls-diagnostics-button", () => copyDiagnostics(true));
+    diagnosticsEl = panelPart("div", { id: "ytmls-diagnostics" }, diagnosticsSummaryEl,
+      panelPart("div", { className: "ytmls-diagnostics-buttons" }, diagnosticsCopyButtonEl, diagnosticsDetailButtonEl));
+    const toggle = panelPart("summary", { textContent: "診断情報" });
+    toggle.dataset.icon = "info";
+    const details = panelPart("details", { className: "ytmls-diagnostic-details" }, toggle, diagnosticsEl);
+    // The Perf: timings only run while someone is looking at the diagnostics.
+    details.addEventListener("toggle", () => { if (details.open && typeof perfProbeStart === "function") perfProbeStart(); });
+    return details;
+  }
+
+  function bindMoreMenu(more, moreToggle, menu, diagnosticDetails) {
+    moreToggle.addEventListener('click',event=>{
+      if(!more.open)return;
+      event.preventDefault();
+      // Pressed again while it shrinks back: grow out of the button again instead of ignoring the press.
+      if(more.dataset.closing==='true'&&typeof stopGlassMorph==='function'){stopGlassMorph(menu);fitMoreMenu(more,menu);glassMorph(menu,moreToggle);return;}
+      closeMoreMenu(more);
+    });
+    document.addEventListener("click", event => {
+      if (more.open && !more.contains(event.target)) closeMoreMenu(more);
+    });
+    more.addEventListener("keydown", event => {
+      if (event.key === "Escape") { closeMoreMenu(more); moreToggle.focus(); event.stopPropagation(); }
+    });
+    more.addEventListener("toggle", () => {
+      if (!more.open) { diagnosticDetails.open = false; return; }
+      // As tall as the window allows below it, so the whole menu shows (it scrolls only when it cannot).
+      menu.style.maxHeight = "";
+      const top = menu.getBoundingClientRect().top;
+      if (top > 0) menu.style.maxHeight = `${Math.max(240, Math.floor(window.innerHeight - top - 12))}px`;
+      fitMoreMenu(more, menu);
+      if (typeof updateHelpfulUi === "function") updateHelpfulUi();
+    });
+    // Grow out of the button as soon as it opens (a mutation runs before the next paint).
+    onPanelMutation(more, { attributes: true, attributeFilter: ["open"] }, () => {
+      if (!more.open || more.dataset.closing === "true") return;
+      fitMoreMenu(more, menu);
+      if (typeof glassMorph === "function") glassMorph(menu, moreToggle);
+    });
+  }
+
+  function onPanelMutation(target, options, react) {
+    if (typeof MutationObserver === "function") new MutationObserver(react).observe(target, options);
+  }
+
+  // ---------- 候補・検索・編集などの画面 ----------
+  function createToolsPane(moreToggle) {
+    lyricsToolsPaneEl = panelPart("div", { id: "ytmls-tools-pane" });
+    // Its height moves on a spring when its content changes (pane-resize.js).
+    if (typeof watchPaneResize === "function") watchPaneResize(lyricsToolsPaneEl);
+    // The lyrics slide with it as it opens and closes from the "…" menu (pane-resize.js).
+    if (typeof watchPaneMorph === "function") watchPaneMorph(lyricsToolsPaneEl);
+    keepPaneCloseButton();
+    lyricsToolsPaneEl.hidden = true;
+    bindToolsPane(moreToggle);
+    holdCandidatesUnderPress();
+  }
+
+  // Every pane closes from a round × at its top right, like the timing pane (each pane is built
+  // afresh, so the × is put back whenever its content is replaced). The panes' own 閉じる buttons
+  // stay in the page for focus and keyboard order, hidden (liquid-glass.css).
+  function keepPaneCloseButton() {
+    const paneX = panelButton("", "", "ytmls-pane-x", () => closeLyricsToolsPane());
+    paneX.setAttribute("aria-label", "閉じる");
+    // Drawn, not the × character (it sat off centre in the circle; its glyph box differs by font).
+    paneX.innerHTML = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
+    onPanelMutation(lyricsToolsPaneEl, { childList: true }, () => {
+      if (lyricsToolsPaneEl.firstElementChild && paneX.parentNode !== lyricsToolsPaneEl) lyricsToolsPaneEl.prepend(paneX);
+    });
+  }
+
+  // Tool panes grow out of the button that opened them (a menu item counts as the "…" button), and
+  // shrink back into it when closed by hand.
+  function bindToolsPane(moreToggle) {
+    let toolPaneAnchor = null;
+    lyricsToolsEl.addEventListener("click", event => {
+      const button = event.target.closest?.("button, summary");
+      if (button) toolPaneAnchor = button.closest(".ytmls-more-menu") ? moreToggle : button;
+    }, true);
+    // Closing by hand ("閉じる", the same button again, Escape) shrinks back into that button.
+    // Switching to another pane or closing for other reasons stays instant.
+    const closeToolPaneByHand = () => {
+      if (lyricsToolsPaneEl.hidden || lyricsToolsPaneEl.dataset.morphing === "closing" || candidateSaveBusy) return false;
+      const anchor = toolPaneAnchor?.isConnected && toolPaneAnchor.getClientRects().length ? toolPaneAnchor : candidateButtonEl;
+      if (typeof glassMorph !== "function" || !glassMorphAllowed(lyricsToolsPaneEl)) return false;
+      const mode = lyricsToolsPaneMode;
+      // Lift the pane out of the layout where it is, so the lyrics move back at once and the
+      // glass shrinks over them (instead of leaving a gap that closes with a jump at the end).
+      const pane = lyricsToolsPaneEl;
+      const lifted = { position: "absolute", top: `${pane.offsetTop}px`, left: `${pane.offsetLeft}px`, width: `${pane.offsetWidth}px`, height: `${pane.offsetHeight}px`, margin: "0", zIndex: "31" };
+      if (pane.offsetParent) Object.assign(pane.style, lifted);
+      pane.style.pointerEvents = "none";
+      const unlift = () => { for (const key of ["position", "top", "left", "width", "height", "margin", "z-index", "pointer-events"]) pane.style.removeProperty(key); };
+      glassMorph(pane, anchor, { closing: true, onCancel: unlift, onDone: () => {
+        unlift();
+        // Another pane opened meanwhile: keep it.
+        if (lyricsToolsPaneMode === mode) closeLyricsToolsPane();
+      } });
+      return true;
+    };
+    lyricsToolsPaneEl.addEventListener("click", event => {
+      if (!event.target.closest?.(".ytmls-tools-close, .ytmls-pane-x")) return;
+      if (closeToolPaneByHand()) { event.stopImmediatePropagation(); event.preventDefault(); }
+    }, true);
+    lyricsToolsEl.addEventListener("click", event => {
+      const button = event.target.closest?.("#ytmls-tools > .ytmls-tool-button[aria-pressed='true']");
+      if (button && closeToolPaneByHand()) { event.stopImmediatePropagation(); event.preventDefault(); }
+    }, true);
+    // Escape closes the pane, but not while a Japanese conversion is open or a field is in use
+    // (Escape there belongs to the IME or the field, and closing would drop unsaved text).
+    lyricsToolsPaneEl.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || event.isComposing || event.keyCode === 229) return;
+      if (event.target.closest?.("input, textarea, select, [contenteditable='true']")) return;
+      if (lyricsToolsPaneEl.hidden || candidateSaveBusy) return;
+      event.stopPropagation();
+      if (!closeToolPaneByHand() && lyricsToolsPaneEl.dataset.morphing !== "closing") closeLyricsToolsPane();
+      (toolPaneAnchor?.isConnected ? toolPaneAnchor : candidateButtonEl)?.focus();
+    });
+    // Another pane replacing the contents during a hand close takes over: stop the shrink.
+    if (typeof MutationObserver === "function") new MutationObserver(() => {
+      if (lyricsToolsPaneEl.dataset.morphing === "closing" && typeof stopGlassMorph === "function") stopGlassMorph(lyricsToolsPaneEl);
+    }).observe(lyricsToolsPaneEl, { childList: true });
+    if (typeof MutationObserver === "function") new MutationObserver(() => {
+      if (lyricsToolsPaneEl.hidden) { lyricsToolsPaneEl.wasShown = false; return; }
+      if (lyricsToolsPaneEl.wasShown) return;
+      lyricsToolsPaneEl.wasShown = true;
+      if (typeof glassMorph === "function") glassMorph(lyricsToolsPaneEl, toolPaneAnchor?.isConnected ? toolPaneAnchor : candidateButtonEl);
+    }).observe(lyricsToolsPaneEl, { attributes: true, attributeFilter: ["hidden"] });
+  }
+
+  // Rebuilding the candidate list under a press would swallow the click: wait until it ends.
+  function holdCandidatesUnderPress() {
+    lyricsToolsPaneEl.addEventListener("pointerdown", () => { candidatePointerDown = true; });
+    const endCandidatePress = () => {
+      if (!candidatePointerDown) return;
+      candidatePointerDown = false;
+      if (candidateRefreshPending) setTimeout(refreshCandidatePane, 0);
+    };
+    window.addEventListener("pointerup", endCandidatePress, true);
+    window.addEventListener("pointercancel", endCandidatePress, true);
   }
 
 // Feature: health.js
@@ -10011,45 +9974,133 @@ function openPracticeFullscreen() {
     createPanel();
     if (listEl && typeof renderLines === 'function') renderLines();
   }
-  const box = document.createElement('div');
+  const box = createFullscreenView();
+  box.returnFocus = document.activeElement;
+  document.body.append(box);
+  // The window's moving background carries on in the view from its first frame (apple-shell ambient.js).
+  globalThis.ytmlsAmbientOpen?.(box);
+  practiceFullscreen = box;
+  document.documentElement.classList.add('ytmls-fullscreen-open');
+  // Once it has opened (the artwork has flown in from the page), the page underneath, covered by it,
+  // is not drawn (style.css, content-visibility): its styles were worked out again and again behind
+  // the view (the lyrics panel follows the song there too), and scrolling the lyrics here stalled.
+  box.stillTimer = setTimeout(() => {
+    if (practiceFullscreen === box && !box.inert) document.documentElement.classList.add('ytmls-fullscreen-still');
+    autoScrollUntil = performance.now() + 400;
+  }, 700);
+  trackingDisplayResumedAt = performance.now();
+  document.addEventListener('keydown', handlePracticeFullscreenSpace, true);
+  document.addEventListener('keyup', handlePracticeFullscreenSpace, true);
+  practiceFullSignature = '';
+  practiceFullIndex = -1;
+  refreshPracticeFullscreen();
+  box.tabIndex = -1;
+  box.focus();
+  box.resizeObserver = new ResizeObserver(() => {
+    if (practiceFullscreen === box) {
+      box.pendingFollow = true;
+      syncPracticeFullscreenTracking();
+    }
+  });
+  box.resizeObserver.observe(box.querySelector('.ytmls-full-list'));
+
+  // It fills the browser window, not the whole screen: in the browser's fullscreen, Chrome puts its
+  // own "×" at the top whenever the mouse goes up there, and nothing in the page can hide it (F11
+  // still makes the browser fullscreen). It fades in with a slight step forward: only opacity and
+  // transform change, which the graphics card does on its own (it grew out of the "その他" button
+  // before, by animating the clip of a window-sized layer and the background's blur, both drawn
+  // again for every frame).
+  if (playerFeedbackEnabled()) {
+    flyPracticeCover(box, true);
+    box.animate(
+      [
+        {opacity: 0, transform: 'scale(.985)'},
+        {opacity: 1, transform: 'none'}
+      ],
+      {duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)'}
+    );
+  }
+}
+
+// The view and everything in it, not in the page yet.
+function createFullscreenView() {
+  const box = fullscreenPart('div', '');
   box.id = 'ytmls-fullscreen';
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', '全画面歌詞');
   box.setAttribute('aria-modal', 'true');
-  const canvas = document.createElement('canvas');
+  const canvas = fullscreenPart('canvas', 'ytmls-full-backdrop');
   canvas.width = 96;
   canvas.height = 96;
-  canvas.className = 'ytmls-full-backdrop';
-  box.append(canvas);
-  const haze = document.createElement('div');
-  haze.className = 'music-glass-aurora ytmls-full-aurora';
+  const haze = fullscreenPart('div', 'music-glass-aurora ytmls-full-aurora');
   haze.setAttribute('aria-hidden', 'true');
-  box.append(haze);
-  const corner = document.createElement('div');
-  corner.className = 'ytmls-full-corner';
+  box.append(canvas, haze);
+  const close = addFullscreenCorner(box);
+  const toolbar = addFullscreenSizes(box);
+  showFullscreenButtonsNear(box, toolbar, close);
+  // The lyrics are left-aligned, like the Mac (the left / centre buttons were taken out; an older
+  // choice kept in storage or backups is not used).
+  box.dataset.align = 'left';
+  addFullscreenHeader(box);
+  const list = fullscreenPart('div', 'ytmls-full-list');
+  box.append(list);
+  if (typeof buildFullscreenNowPlaying === 'function') buildFullscreenNowPlaying(box);
+  addFullscreenReturn(box, list, close);
+  bindFullscreenKeys(box);
+  return box;
+}
+function fullscreenPart(tag, className) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  return el;
+}
+
+// Top right: 閉じる, and the lyrics tab's "…" menu while the view is open.
+function addFullscreenCorner(box) {
+  const corner = fullscreenPart('div', 'ytmls-full-corner');
   box.append(corner);
   const close = practiceButton(corner, '閉じる', closePracticeFullscreen);
   close.className = 'ytmls-full-close';
-  // A round × like Apple's (the word 閉じる stays as its name for screen readers and as its tooltip).
   adoptPracticeMoreMenu(box, corner, close);
   box.glassPainted = () => {
     if (practiceFullscreen === box && !box.inert) paintPracticeBackground(box, true);
   };
   document.addEventListener('ytmls-glass-artwork-painted', box.glassPainted);
+  // A round × like Apple's (the word 閉じる stays as its name for screen readers and as its tooltip).
   close.setAttribute('aria-label', '閉じる');
   close.title = '閉じる（Esc）';
   close.innerHTML =
     '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
-  const toolbar = document.createElement('div');
-  toolbar.className = 'ytmls-full-size';
-  const sizeControls = document.createElement('div');
-  sizeControls.className = 'ytmls-full-group';
+  return close;
+}
+
+// A− / A+: the size of the lyrics in this view.
+function addFullscreenSizes(box) {
+  const toolbar = fullscreenPart('div', 'ytmls-full-size');
+  const sizeControls = fullscreenPart('div', 'ytmls-full-group');
   sizeControls.setAttribute('role', 'group');
   sizeControls.setAttribute('aria-label', '歌詞の文字サイズ');
   toolbar.append(sizeControls);
   box.append(toolbar);
-  // 閉じる and A−/A+ appear only when the pointer comes near them (or one has keyboard focus), not
-  // whenever the mouse moves somewhere on the screen.
+  let scale = 100;
+  const resize = delta => {
+    scale = Math.min(150, Math.max(70, scale + delta));
+    box.style.setProperty('--ytmls-full-font-scale', String(scale / 100));
+    smaller.disabled = scale <= 70;
+    larger.disabled = scale >= 150;
+  };
+  const smaller = practiceButton(sizeControls, 'A−', () => resize(-10));
+  const larger = practiceButton(sizeControls, 'A+', () => resize(10));
+  // Starts a step below full size: at full size a long line filled the lyrics column and wrapped.
+  resize(-10);
+  smaller.setAttribute('aria-label', '歌詞の文字を小さくする');
+  larger.setAttribute('aria-label', '歌詞の文字を大きくする');
+  return toolbar;
+}
+
+// 閉じる and A−/A+ appear only when the pointer comes near them (or one has keyboard focus), not
+// whenever the mouse moves somewhere on the screen.
+function showFullscreenButtonsNear(box, toolbar, close) {
   const near = (el, x, y) => {
     const r = el.getBoundingClientRect();
     return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)) <= PRACTICE_NEAR_PX;
@@ -10082,23 +10133,10 @@ function openPracticeFullscreen() {
       delete box.dataset.hint;
     }, 2400);
   }, 600);
-  let scale = 100;
-  const resize = delta => {
-    scale = Math.min(150, Math.max(70, scale + delta));
-    box.style.setProperty('--ytmls-full-font-scale', String(scale / 100));
-    smaller.disabled = scale <= 70;
-    larger.disabled = scale >= 150;
-  };
-  const smaller = practiceButton(sizeControls, 'A−', () => resize(-10));
-  const larger = practiceButton(sizeControls, 'A+', () => resize(10));
-  // Starts a step below full size: at full size a long line filled the lyrics column and wrapped.
-  resize(-10);
-  smaller.setAttribute('aria-label', '歌詞の文字を小さくする');
-  larger.setAttribute('aria-label', '歌詞の文字を大きくする');
-  // The lyrics are left-aligned, like the Mac (the left / centre buttons were taken out; an older
-  // choice kept in storage or backups is not used).
-  box.dataset.align = 'left';
-  // Header: small cover, title and artist (kept in step with the song in refreshPracticeFullscreen).
+}
+
+// Header: small cover, title and artist (kept in step with the song in refreshPracticeFullscreen).
+function addFullscreenHeader(box) {
   const head = document.createElement('header');
   head.className = 'ytmls-full-head';
   const cover = document.createElement('img');
@@ -10114,52 +10152,11 @@ function openPracticeFullscreen() {
   head.append(cover, meta);
   box.append(head);
   updatePracticeFullscreenHeader(box);
-  const list = document.createElement('div');
-  list.className = 'ytmls-full-list';
-  box.append(list);
-  if (typeof buildFullscreenNowPlaying === 'function') buildFullscreenNowPlaying(box);
-  box.returnFocus = document.activeElement;
-  document.body.append(box);
-  // The window's moving background carries on in the view from its first frame (apple-shell ambient.js).
-  globalThis.ytmlsAmbientOpen?.(box);
-  practiceFullscreen = box;
-  document.documentElement.classList.add('ytmls-fullscreen-open');
-  // Once it has opened (the artwork has flown in from the page), the page underneath, covered by it,
-  // is not drawn (style.css, content-visibility): its styles were worked out again and again behind
-  // the view (the lyrics panel follows the song there too), and scrolling the lyrics here stalled.
-  box.stillTimer = setTimeout(() => {
-    if (practiceFullscreen === box && !box.inert) document.documentElement.classList.add('ytmls-fullscreen-still');
-    autoScrollUntil = performance.now() + 400;
-  }, 700);
-  trackingDisplayResumedAt = performance.now();
-  document.addEventListener('keydown', handlePracticeFullscreenSpace, true);
-  document.addEventListener('keyup', handlePracticeFullscreenSpace, true);
-  practiceFullSignature = '';
-  practiceFullIndex = -1;
-  refreshPracticeFullscreen();
-  box.tabIndex = -1;
-  box.focus();
-  box.resizeObserver = new ResizeObserver(() => {
-    if (practiceFullscreen === box) {
-      box.pendingFollow = true;
-      syncPracticeFullscreenTracking();
-    }
-  });
-  box.resizeObserver.observe(list);
-  const pause = () => {
-    if (typeof cancelLyricsWave === 'function') cancelLyricsWave(list, true);
-    box.manualUntil = performance.now() + (STATE.manualScrollReturnMs || 3500);
-    box.pendingFollow = true;
-    // Placed when browsing starts, not at each turn of the wheel (it measured the view every time).
-    if (box.dataset.browsing !== 'true') {
-      box.dataset.browsing = 'true';
-      placeReturn();
-    }
-    if (typeof restartReturnCountdown === 'function')
-      restartReturnCountdown(back.querySelector('.ytmls-return-ring'), STATE.manualScrollReturnMs || 3500);
-  };
-  // Scrolled away from the current line: a button back to it, at once (it also comes back by itself
-  // after the set time, as before).
+}
+
+// Scrolled away from the current line: a button back to it, at once (it also comes back by itself
+// after the set time).
+function addFullscreenReturn(box, list, close) {
   const back = document.createElement('button');
   back.type = 'button';
   back.className = 'ytmls-full-return';
@@ -10176,6 +10173,7 @@ function openPracticeFullscreen() {
     }
     box.focus({preventScroll: true});
   });
+  box.append(back);
   // Top right, just left of 閉じる (centred on the same line), clear of the lyrics. It stays shown while
   // the lyrics are scrolled away; 閉じる itself shows only with the pointer near it.
   const placeReturn = () => {
@@ -10188,12 +10186,26 @@ function openPracticeFullscreen() {
     back.style.bottom = 'auto';
     back.style.top = Math.round(c.top - b.top + (c.height - back.offsetHeight) / 2) + 'px';
   };
-  box.append(back);
+  const pause = () => {
+    if (typeof cancelLyricsWave === 'function') cancelLyricsWave(list, true);
+    box.manualUntil = performance.now() + (STATE.manualScrollReturnMs || 3500);
+    box.pendingFollow = true;
+    // Placed when browsing starts, not at each turn of the wheel (it measured the view every time).
+    if (box.dataset.browsing !== 'true') {
+      box.dataset.browsing = 'true';
+      placeReturn();
+    }
+    if (typeof restartReturnCountdown === 'function')
+      restartReturnCountdown(back.querySelector('.ytmls-return-ring'), STATE.manualScrollReturnMs || 3500);
+  };
   list.addEventListener('wheel', pause, {passive: true});
   list.addEventListener('touchmove', pause, {passive: true});
   list.addEventListener('keydown', e => {
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) pause();
   });
+}
+
+function bindFullscreenKeys(box) {
   box.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
       e.stopPropagation();
@@ -10217,23 +10229,6 @@ function openPracticeFullscreen() {
       }
     }
   });
-
-  // It fills the browser window, not the whole screen: in the browser's fullscreen, Chrome puts its
-  // own "×" at the top whenever the mouse goes up there, and nothing in the page can hide it (F11
-  // still makes the browser fullscreen). It fades in with a slight step forward: only opacity and
-  // transform change, which the graphics card does on its own (it grew out of the "その他" button
-  // before, by animating the clip of a window-sized layer and the background's blur, both drawn
-  // again for every frame).
-  if (playerFeedbackEnabled()) {
-    flyPracticeCover(box, true);
-    box.animate(
-      [
-        {opacity: 0, transform: 'scale(.985)'},
-        {opacity: 1, transform: 'none'}
-      ],
-      {duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)'}
-    );
-  }
 }
 // The song's artwork shown on the page now, to grow the fullscreen view's artwork out of (and to
 // shrink it back into): the Now Playing page's large one, else the top bar's, else the player bar's.
@@ -10605,129 +10600,146 @@ function practiceRowWords(row) {
   }
   return words;
 }
+// Called at every frame while the view is open: the lines here follow the lyrics panel's.
 function syncPracticeFullscreenTracking() {
   const box = practiceFullscreen;
-  if (!box) return;
+  if (!box || !fullscreenShowsThisSong(box)) return;
   // Looked up once (it was searched for at every frame).
   if (!box.fullList?.isConnected) box.fullList = box.querySelector('.ytmls-full-list');
   const list = box.fullList;
-  // The next song has started but its lyrics have not replaced these yet: they keep the look they
-  // had (the blur, the current line) until they leave, instead of all lighting up for a moment.
-  // Without lyrics there is nothing to follow, and the view keeps its look too: the old lines, moved
-  // out to leave, take theirs from it (the blur and dimming are set on the view).
-  // The outro dimming is the one exception: it is set on the list, which now holds the note for the
-  // next song (この曲の歌詞はありません showed faint when the last song ended in its outro).
-  // The next-song card still comes in (outro-next.js, the last 20 s of a song without lyrics): opened
-  // during it, the view got none.
-  if (STATE.enabled && !STATE.lines.length) {
-    if (box.dataset.outro !== 'false') box.dataset.outro = 'false';
-    if (STATE.lyricsOutro && typeof placeOutroNextCards === 'function') placeOutroNextCards();
-    return;
-  }
-  if (STATE.enabled && box.renderedLines === STATE.lines && box.renderedVideoId && practiceVideoId() !== box.renderedVideoId)
-    return;
   const tracking = practiceCurrent(STATE.displayedVideoId);
-  // Written only when they change (an attribute written at every frame, even unchanged, is work for
-  // the browser's style checks).
-  const mark = (name, value) => {
-    if (box.dataset[name] !== value) box.dataset[name] = value;
-  };
-  mark('wordTracking', tracking ? 'silky' : 'off');
-  mark('wordGlow', STATE.wordGlow === false ? 'off' : 'on');
-  mark('trackingMode', tracking ? 'auto' : 'off');
   const index = tracking ? STATE.currentIndex : -1,
-    changed = index !== practiceFullIndex;
+    before = practiceFullIndex,
+    changed = index !== before;
   if (index >= 0) box.shownIndex = index;
-  mark('focusFade', tracking && index >= 0 && STATE.focusFade !== false ? 'on' : 'off');
-  const outro = tracking && STATE.lyricsOutro ? 'true' : 'false';
-  if (box.dataset.outro !== outro) box.dataset.outro = outro;
-  if (outro === 'true' && typeof placeOutroNextCards === 'function') placeOutroNextCards();
-  // Leaving a line (or jumping back): its word glow and the in-between lines' sung words cleared, as in the panel.
-  if (changed && (STATE.syncLevel === 'word' || STATE.syncLevel === 'syllable') && typeof clearWordStates === 'function')
-    clearWordStates(list.children, practiceFullIndex, index);
+  markFullscreenView(box, tracking, index);
   if (changed) {
+    markFullscreenLines(list, before, index);
     practiceFullIndex = index;
-    for (let i = 0; i < list.children.length; i++) {
-      list.children[i].classList.toggle('active', i === index);
-      list.children[i].classList.toggle('ytmls-active', i === index);
-      const distance = index >= 0 ? Math.abs(i - index) : 999;
-      list.children[i].classList.toggle('ytmls-near', distance === 1);
-      list.children[i].classList.toggle('ytmls-middle', distance === 2);
-      list.children[i].classList.toggle('ytmls-upcoming', index >= 0 && i > index);
-    }
     box.pendingFollow = true;
   }
   const row = list.children[index],
     original = listEl?.children[index];
   if (row && original) {
-    // The words of both rows, looked up once per row (it searched both rows at every frame).
-    const source = practiceRowWords(original),
-      target = practiceRowWords(row);
-    for (let i = 0; i < source.length && i < target.length; i++) {
-      const word = source[i],
-        copy = target[i];
-      if (copy.className !== word.className) copy.className = word.className;
-      const css = word.style.cssText;
-      if (copy.style.cssText !== css) copy.style.cssText = css;
-    }
-    // A line timed by the line: how far its text has filled (tracking.js updateLineFill).
-    const fill = original.firstElementChild,
-      fillCopy = row.firstElementChild;
-    if (fill?.classList.contains('ytmls-line-text') && fillCopy?.classList.contains('ytmls-line-text')) {
-      if (fillCopy.style.cssText !== fill.style.cssText) fillCopy.style.cssText = fill.style.cssText;
-      const filling = fill.classList.contains('ytmls-filling');
-      if (fillCopy.classList.contains('ytmls-filling') !== filling) fillCopy.classList.toggle('ytmls-filling', filling);
-      // With furigana the fill is on the pieces (only the one it is passing changes).
-      if (fill.dataset.readingParts === 'true')
-        for (let i = 0; i < fill.children.length && i < fillCopy.children.length; i++) {
-          const value = fill.children[i].ytmlsFill,
-            copy = fillCopy.children[i];
-          if (value && copy.ytmlsFill !== value) {
-            copy.ytmlsFill = value;
-            copy.style.setProperty('--ytmls-word-progress', value);
-          }
-        }
+    copyWordProgress(original, row);
+    copyLineFill(original.firstElementChild, row.firstElementChild);
+  }
+  if (changed) clearLeftLineFills(list, row);
+  if (tracking && row && box.pendingFollow && performance.now() >= (box.manualUntil || 0)) {
+    scrollFullscreenTo(box, list, row, changed);
+    box.pendingFollow = false;
+  }
+}
+
+// False while there is nothing to follow: the view then keeps the look it had.
+// - The next song has started but its lyrics have not replaced these yet: they keep the blur and the
+//   current line until they leave, instead of all lighting up for a moment.
+// - No lyrics: the old lines, moved out to leave, take their look from the view (blur, dimming).
+//   The outro dimming is the one exception: it is set on the list, which now holds the note for the
+//   next song (この曲の歌詞はありません showed faint when the last song ended in its outro).
+//   The next-song card still comes in (outro-next.js, the last 20 s of a song without lyrics): opened
+//   during it, the view got none.
+function fullscreenShowsThisSong(box) {
+  if (!STATE.enabled) return true;
+  if (!STATE.lines.length) {
+    markFullscreen(box, 'outro', 'false');
+    if (STATE.lyricsOutro && typeof placeOutroNextCards === 'function') placeOutroNextCards();
+    return false;
+  }
+  return !(box.renderedLines === STATE.lines && box.renderedVideoId && practiceVideoId() !== box.renderedVideoId);
+}
+
+// Written only when it changes (an attribute written at every frame, even unchanged, is work for
+// the browser's style checks).
+function markFullscreen(box, name, value) {
+  if (box.dataset[name] !== value) box.dataset[name] = value;
+}
+function markFullscreenView(box, tracking, index) {
+  markFullscreen(box, 'wordTracking', tracking ? 'silky' : 'off');
+  markFullscreen(box, 'wordGlow', STATE.wordGlow === false ? 'off' : 'on');
+  markFullscreen(box, 'trackingMode', tracking ? 'auto' : 'off');
+  markFullscreen(box, 'focusFade', tracking && index >= 0 && STATE.focusFade !== false ? 'on' : 'off');
+  const outro = Boolean(tracking && STATE.lyricsOutro);
+  markFullscreen(box, 'outro', String(outro));
+  if (outro && typeof placeOutroNextCards === 'function') placeOutroNextCards();
+}
+
+function markFullscreenLines(list, before, index) {
+  // Leaving a line (or jumping back): its word glow and the in-between lines' sung words cleared, as in the panel.
+  if ((STATE.syncLevel === 'word' || STATE.syncLevel === 'syllable') && typeof clearWordStates === 'function')
+    clearWordStates(list.children, before, index);
+  for (let i = 0; i < list.children.length; i++) {
+    const classes = list.children[i].classList;
+    const distance = index >= 0 ? Math.abs(i - index) : 999;
+    classes.toggle('active', i === index);
+    classes.toggle('ytmls-active', i === index);
+    classes.toggle('ytmls-near', distance === 1);
+    classes.toggle('ytmls-middle', distance === 2);
+    classes.toggle('ytmls-upcoming', index >= 0 && i > index);
+  }
+}
+
+// The words of both rows, looked up once per row (it searched both rows at every frame).
+function copyWordProgress(original, row) {
+  const source = practiceRowWords(original),
+    target = practiceRowWords(row);
+  for (let i = 0; i < source.length && i < target.length; i++) {
+    const word = source[i],
+      copy = target[i];
+    if (copy.className !== word.className) copy.className = word.className;
+    const css = word.style.cssText;
+    if (copy.style.cssText !== css) copy.style.cssText = css;
+  }
+}
+
+// A line timed by the line: how far its text has filled (tracking.js updateLineFill).
+function copyLineFill(fill, copy) {
+  if (!fill?.classList.contains('ytmls-line-text') || !copy?.classList.contains('ytmls-line-text')) return;
+  if (copy.style.cssText !== fill.style.cssText) copy.style.cssText = fill.style.cssText;
+  const filling = fill.classList.contains('ytmls-filling');
+  if (copy.classList.contains('ytmls-filling') !== filling) copy.classList.toggle('ytmls-filling', filling);
+  // With furigana the fill is on the pieces (only the one it is passing changes).
+  if (fill.dataset.readingParts !== 'true') return;
+  for (let i = 0; i < fill.children.length && i < copy.children.length; i++) {
+    const value = fill.children[i].ytmlsFill,
+      part = copy.children[i];
+    if (!value || part.ytmlsFill === value) continue;
+    part.ytmlsFill = value;
+    part.style.setProperty('--ytmls-word-progress', value);
+  }
+}
+
+// The lines left behind lose their fill (the copies were made while one was being sung).
+function clearLeftLineFills(list, row) {
+  for (const text of list.querySelectorAll('.ytmls-line-text.ytmls-filling')) {
+    if (text.parentElement === row) continue;
+    text.removeAttribute('style');
+    text.classList.remove('ytmls-filling');
+    for (const part of text.children) {
+      part.ytmlsFill = '';
+      part.style?.removeProperty('--ytmls-word-progress');
     }
   }
-  // The lines left behind lose their fill (the copies were made while one was being sung).
-  if (changed)
-    for (const box of list.querySelectorAll('.ytmls-line-text.ytmls-filling'))
-      if (box.parentElement !== list.children[index]) {
-        box.removeAttribute('style');
-        box.classList.remove('ytmls-filling');
-        for (const part of box.children) {
-          part.ytmlsFill = '';
-          part.style?.removeProperty('--ytmls-word-progress');
-        }
-      }
-  if (tracking && row && box.pendingFollow && performance.now() >= (box.manualUntil || 0)) {
-    const rect = list.getBoundingClientRect(),
-      lineRect = row.getBoundingClientRect();
-    const top = Math.max(
-      0,
-      list.scrollTop +
-        lineRect.top -
-        (typeof lyricsWaveOffset === 'function' ? lyricsWaveOffset(row) : 0) -
-        rect.top +
-        lineRect.height / 2 -
-        (list.clientHeight * (STATE.trackingPosition || 30)) / 100
-    );
-    const smooth = changed && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    cancelAnimationFrame(box.scrollFrame || 0);
-    box.scrollFrame = 0;
-    delete box.dataset.browsing;
-    // Apple Music-style wave (each line on its own spring); otherwise the older whole-list move.
-    const waved =
-      smooth &&
-      typeof lyricsWaveScroll === 'function' &&
-      lyricsWaveScroll(list, row, Math.min(top, Math.max(0, list.scrollHeight - list.clientHeight)));
-    if (waved);
-    else if (smooth && typeof lyricsScrollEase === 'function') animateFullscreenScroll(box, list, top);
-    else {
-      if (typeof cancelLyricsWave === 'function') cancelLyricsWave(list);
-      list.scrollTo({top, behavior: 'instant'});
-    }
-    box.pendingFollow = false;
+}
+
+// Moves the list so this line stands at the chosen height (歌詞の止まる位置).
+function scrollFullscreenTo(box, list, row, changed) {
+  const rect = list.getBoundingClientRect(),
+    lineRect = row.getBoundingClientRect();
+  const waveOffset = typeof lyricsWaveOffset === 'function' ? lyricsWaveOffset(row) : 0;
+  const center = list.scrollTop + lineRect.top - waveOffset - rect.top + lineRect.height / 2;
+  const top = Math.max(0, center - (list.clientHeight * (STATE.trackingPosition || 30)) / 100);
+  const smooth = changed && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  cancelAnimationFrame(box.scrollFrame || 0);
+  box.scrollFrame = 0;
+  delete box.dataset.browsing;
+  // Apple Music-style wave (each line on its own spring); otherwise the older whole-list move.
+  if (smooth && typeof lyricsWaveScroll === 'function' && lyricsWaveScroll(list, row, Math.min(top, Math.max(0, list.scrollHeight - list.clientHeight))))
+    return;
+  if (smooth && typeof lyricsScrollEase === 'function') animateFullscreenScroll(box, list, top);
+  else {
+    if (typeof cancelLyricsWave === 'function') cancelLyricsWave(list);
+    list.scrollTo({top, behavior: 'instant'});
   }
 }
 // Same gentle overshoot as the lyrics panel; manual scrolling stops it.

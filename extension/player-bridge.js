@@ -211,194 +211,193 @@
     event.stopImmediatePropagation();
   }, true);
 
+  // ---------- 拡張機能からの頼みごと ----------
+  // What the extension can ask for, by the message's type; each gets the message's payload.
+  const REQUESTS = new Map(Object.entries({
+    'reload-page': reloadPage, 'queue-info': sendQueueInfo, 'play-header': playHeader, search: openSearch, translation: translate,
+    'level-config': payload => { levelOn = payload?.on !== false; levelCheckedAt = -Infinity; },
+    'fade-config': payload => { const ms = Number(payload?.ms); fadeMs = Number.isFinite(ms) ? Math.min(1500, Math.max(0, ms)) : 300; },
+    'set-volume': payload => changeVolume(player => {
+      const value = Math.round(Math.min(100, Math.max(0, Number(payload?.volume))));
+      if (!Number.isFinite(value)) return false;
+      player.setVolume(value);
+      if (value > 0 && player.isMuted()) player.unMute();
+    }),
+    'toggle-mute': () => changeVolume(player => { if (player.isMuted()) player.unMute(); else player.mute(); }),
+    seek: payload => {
+      const time = Number(payload?.time);
+      if (Number.isFinite(time)) withPlayerOf(payload, player => { if (typeof player.seekTo === 'function') player.seekTo(Math.max(0, time), true); });
+    },
+    'toggle-playback': payload => withPlayerOf(payload, player => {
+      const state = readNumber(() => player.getPlayerState());
+      if (state === null) return;
+      if (state === 1 || state === 3) fadePause(player);
+      else fadePlay(player);
+    }),
+  }));
   listen.call(document, `ytmls-bridge-in-${key}`, (event) => {
     let message;
     try { message = parse(detailOf.call(event)); } catch (_) { return; }
     if (!message || typeof message !== 'object') return;
-    // The extension's reload notice: YouTube Music asks "reload this site?" while a song is loaded.
-    // The person already chose to reload, so skip that question (see skipLeaveQuestion) and reload.
-    if (message.type === 'reload-page') {
-      skipLeaveQuestion = true;
-      try { window.onbeforeunload = null; } catch (_) {}
-      location.reload();
-      return;
-    }
-    if (message.type === 'tracking-config') {enabled=message.enabled===true;if(enabled){publish(true);schedule();}else{clearTimeout(timer);timer=null;resetLevel();}return;}
-    // The queue's songs (the Mac-style Up Next panel): YouTube Music loads their pictures only when
-    // the queue is on screen, so the picture addresses and video ids come from its own item data.
-    if (message.type === 'queue-info') {
-      const list = [...document.querySelectorAll('ytmusic-player-queue-item')].map(item => {
-        let data = null;
-        try { data = item.data || item.__data?.data || null; } catch (_) {}
-        const thumbs = Array.isArray(data?.thumbnail?.thumbnails) ? data.thumbnail.thumbnails : [];
-        const small = thumbs.filter(t => t && typeof t.url === 'string').sort((a, b) => (a.width || 0) - (b.width || 0));
-        const pick = small.find(t => (t.width || 0) >= 88) || small.at(-1) || null;
-        return {videoId: typeof data?.videoId === 'string' ? data.videoId : '', thumb: pick ? String(pick.url) : ''};
-      });
-      post({type: 'queue-info', payload: list});
-      return;
-    }
-    // The album / playlist page's red "再生" (the Mac-style screen): plays the list from its first
-    // song through the endpoint YouTube Music keeps on the header's own round play button. Pressing
-    // that button instead only paused and resumed when the list was the one already playing.
-    // With payload.shuffle, the header's "シャッフル再生" (in its ⋮ menu's data, so the menu is not
-    // opened: pressing a menu item from outside did not take, and the menu stayed open).
-    if (message.type === 'play-header') {
-      let ok = false;
-      try {
-        const header = document.querySelector('ytmusic-browse-response:not([hidden]) :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)');
-        const dataOf = el => { try { return el && (el.data || (el.__data && el.__data.data)) || null; } catch (_) { return null; } };
-        let target = null, endpoint = null;
-        if (message.payload && message.payload.shuffle) {
-          // A renderer marked with the shuffle icon, or named シャッフル, that carries an endpoint.
-          const textOf = t => t ? (typeof t.simpleText === 'string' ? t.simpleText : Array.isArray(t.runs) ? t.runs.map(r => r && r.text || '').join('') : '') : '';
-          const find = (node, depth) => {
-            if (!node || typeof node !== 'object' || depth > 10) return null;
-            const icon = node.icon && node.icon.iconType;
-            const end = node.navigationEndpoint || node.serviceEndpoint || node.command;
-            if (end && typeof end === 'object' && (icon === 'MUSIC_SHUFFLE' || icon === 'SHUFFLE' || /シャッフル|shuffle/i.test(textOf(node.text)))) return end;
-            for (const key of Object.keys(node)) { const found = find(node[key], depth + 1); if (found) return found; }
-            return null;
-          };
-          for (const el of header ? [header, ...header.querySelectorAll('ytmusic-menu-renderer')] : []) {
-            endpoint = find(dataOf(el), 0);
-            if (endpoint) { target = el; break; }
-          }
-        } else {
-          target = header && header.querySelector('ytmusic-play-button-renderer');
-          const data = dataOf(target);
-          endpoint = data && data.playNavigationEndpoint;
-        }
-        if (target && endpoint && typeof endpoint === 'object') {
-          dispatch.call(target, new CustomEventCtor('yt-navigate', {bubbles: true, composed: true, detail: {endpoint}}));
-          ok = true;
-        }
-      } catch (_) { ok = false; }
-      post({type: 'play-header-result', payload: {id: message.payload && message.payload.id, ok}});
-      return;
-    }
-    // A search from the Mac-style screen's search field: YouTube Music moves to its results page
-    // itself (no reload, so the music goes on and the page does not ask "サイトから移動しますか？").
-    if (message.type === 'search') {
-      let ok = false;
-      const query = message.payload && typeof message.payload.query === 'string' ? message.payload.query.slice(0, 500) : '';
-      try {
-        const app = document.querySelector('ytmusic-app');
-        if (app && query) {
-          const endpoint = {
-            commandMetadata: {webCommandMetadata: {url: `/search?q=${encodeURIComponent(query)}`, webPageType: 'WEB_PAGE_TYPE_SEARCH', rootVe: 4724}},
-            searchEndpoint: {query}
-          };
-          dispatch.call(app, new CustomEventCtor('yt-navigate', {bubbles: true, composed: true, detail: {endpoint}}));
-          ok = true;
-        }
-      } catch (_) { ok = false; }
-      post({type: 'search-result', payload: {id: message.payload && message.payload.id, ok}});
-      return;
-    }
-    // How long the sound fades on pause / resume (pause-fade.js, the 一時停止のフェード setting).
-    // Japanese translations of the lyrics (lyrics-translation.js), when the extension's own world
-    // cannot reach the browser's built-in translator. Only text goes back and forth.
-    if (message.type === 'translation') {
-      const p = message.payload || {};
-      const reply = (result, error) => post({type: 'translation-result', payload: {id: p.id, result, error}});
-      const api = globalThis.Translator;
-      if (!api) { reply(null, 'unavailable'); return; }
-      // A language code only (en, pt-BR …); at most a few translators kept.
-      const source = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(String(p.source || '')) ? String(p.source) : '';
-      if (p.op !== 'detect' && !source) { reply(null, 'unavailable'); return; }
-      const translatorFor = () => {
-        if (!bridgeTranslators.has(source) && bridgeTranslators.size >= 4) {
-          // The oldest one not translating right now (one in use is never ended under its request).
-          const idle = [...bridgeTranslators.keys()].find(key => !bridgeTranslatorsInUse.get(key));
-          if (idle !== undefined) {
-            const made = bridgeTranslators.get(idle);
-            bridgeTranslators.delete(idle);
-            Promise.resolve(made).then(t => t?.destroy?.(), () => {});
-          }
-        }
-        if (!bridgeTranslators.has(source)) {
-          const made = api.create({sourceLanguage: source, targetLanguage: 'ja'});
-          bridgeTranslators.set(source, made);
-          // Only this attempt's entry (a newer one made after it stays).
-          made.catch(() => { if (bridgeTranslators.get(source) === made) bridgeTranslators.delete(source); });
-        }
-        return bridgeTranslators.get(source);
-      };
-      // Lyrics text only: a bounded length.
-      if (String(p.text || '').length > 6000) { reply(null, 'too long'); return; }
-      (async () => {
-        if (p.op === 'detect') {
-          if (!globalThis.LanguageDetector) return '';
-          const detector = await globalThis.LanguageDetector.create();
-          let results;
-          try { results = await detector.detect(String(p.text || '')); }
-          finally { try { if (detector.destroy) detector.destroy(); } catch (_) {} }
-          const best = results && results[0];
-          return best && best.confidence > 0.4 && best.detectedLanguage !== 'und' ? String(best.detectedLanguage).split('-')[0] : '';
-        }
-        if (p.op === 'availability') return String(await api.availability({sourceLanguage: source, targetLanguage: 'ja'}));
-        if (p.op === 'prepare') { await translatorFor(); return true; }
-        if (p.op === 'translate') {
-          bridgeTranslatorsInUse.set(source, (bridgeTranslatorsInUse.get(source) || 0) + 1);
-          try { return String(await (await translatorFor()).translate(String(p.text || ''))); }
-          finally { bridgeTranslatorsInUse.set(source, Math.max(0, (bridgeTranslatorsInUse.get(source) || 1) - 1)); }
-        }
-        throw Error('unknown');
-      })().then(result => reply(result, null), error => reply(null, String(error && error.message || error)));
-      return;
-    }
-    if (message.type === 'level-config') {
-      levelOn = message.payload?.on !== false;
-      levelCheckedAt = -Infinity;
-      return;
-    }
-    if (message.type === 'fade-config') {
-      const ms = Number(message.payload?.ms);
-      fadeMs = Number.isFinite(ms) ? Math.min(1500, Math.max(0, ms)) : 300;
-      return;
-    }
-    // Volume (the Mac-style toolbar and Now Playing screen): 0-100, through the player itself so
-    // YouTube Music's own volume stays in step. Not tied to a song.
-    if (message.type === 'set-volume' || message.type === 'toggle-mute') {
-      const player = document.getElementById('movie_player');
-      if (!player) return;
-      try {
-        if (message.type === 'toggle-mute') { if (player.isMuted()) player.unMute(); else player.mute(); }
-        else {
-          const value = Math.round(Math.min(100, Math.max(0, Number(message.payload?.volume))));
-          if (!Number.isFinite(value)) return;
-          player.setVolume(value);
-          if (value > 0 && player.isMuted()) player.unMute();
-        }
-      } catch (_) {}
-      publish(true);
-      return;
-    }
-    if (!['seek', 'toggle-playback'].includes(message.type) || !enabled) return;
-    const payload = message.payload || {};
-    const requestedVideoId = String(payload.videoId || '');
-    const requestedTime = Number(payload.time);
-    if (!requestedVideoId || (message.type === 'seek' && !Number.isFinite(requestedTime))) return;
+    if (message.type === 'tracking-config') setEnabled(message.enabled === true);
+    else REQUESTS.get(message.type)?.(message.payload);
+  }, false);
 
+  function setEnabled(on) {
+    enabled = on;
+    if (enabled) { publish(true); schedule(); }
+    else { clearTimeout(timer); timer = null; resetLevel(); }
+  }
+
+  // The extension's reload notice: YouTube Music asks "reload this site?" while a song is loaded.
+  // The person already chose to reload, so skip that question (see skipLeaveQuestion) and reload.
+  function reloadPage() {
+    skipLeaveQuestion = true;
+    try { window.onbeforeunload = null; } catch (_) {}
+    location.reload();
+  }
+
+  // The queue's songs (the Mac-style Up Next panel): YouTube Music loads their pictures only when
+  // the queue is on screen, so the picture addresses and video ids come from its own item data.
+  function sendQueueInfo() {
+    const list = [...document.querySelectorAll('ytmusic-player-queue-item')].map(item => {
+      const data = rendererData(item);
+      const thumbs = Array.isArray(data?.thumbnail?.thumbnails) ? data.thumbnail.thumbnails : [];
+      const small = thumbs.filter(t => t && typeof t.url === 'string').sort((a, b) => (a.width || 0) - (b.width || 0));
+      const pick = small.find(t => (t.width || 0) >= 88) || small.at(-1) || null;
+      return {videoId: typeof data?.videoId === 'string' ? data.videoId : '', thumb: pick ? String(pick.url) : ''};
+    });
+    post({type: 'queue-info', payload: list});
+  }
+
+  // The data YouTube Music keeps on one of its elements.
+  function rendererData(el) {
+    try { return el?.data || el?.__data?.data || null; } catch (_) { return null; }
+  }
+  // YouTube Music goes to an endpoint of its own (no reload, so the music goes on). answer: the type
+  // of the reply, which says whether there was anywhere to go.
+  function navigate(answer, payload, findTarget) {
+    let ok = false;
+    try {
+      const {target, endpoint} = findTarget() || {};
+      if (target && endpoint && typeof endpoint === 'object') {
+        dispatch.call(target, new CustomEventCtor('yt-navigate', {bubbles: true, composed: true, detail: {endpoint}}));
+        ok = true;
+      }
+    } catch (_) { ok = false; }
+    post({type: answer, payload: {id: payload?.id, ok}});
+  }
+
+  // The album / playlist page's red "再生" (the Mac-style screen): plays the list from its first
+  // song through the endpoint YouTube Music keeps on the header's own round play button. Pressing
+  // that button instead only paused and resumed when the list was the one already playing.
+  // With payload.shuffle, the header's "シャッフル再生" (in its ⋮ menu's data, so the menu is not
+  // opened: pressing a menu item from outside did not take, and the menu stayed open).
+  function playHeader(payload) {
+    navigate('play-header-result', payload, () => {
+      const header = document.querySelector('ytmusic-browse-response:not([hidden]) :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)');
+      if (!header) return null;
+      if (!payload?.shuffle) {
+        const target = header.querySelector('ytmusic-play-button-renderer');
+        return {target, endpoint: rendererData(target)?.playNavigationEndpoint};
+      }
+      for (const target of [header, ...header.querySelectorAll('ytmusic-menu-renderer')]) {
+        const endpoint = findShuffle(rendererData(target));
+        if (endpoint) return {target, endpoint};
+      }
+      return null;
+    });
+  }
+  // The endpoint of a renderer marked with the shuffle icon, or named シャッフル, anywhere in this data.
+  function findShuffle(node, depth = 0) {
+    if (!node || typeof node !== 'object' || depth > 10) return null;
+    const icon = node.icon?.iconType, text = node.text;
+    const name = typeof text?.simpleText === 'string' ? text.simpleText : Array.isArray(text?.runs) ? text.runs.map(r => r?.text || '').join('') : '';
+    const endpoint = node.navigationEndpoint || node.serviceEndpoint || node.command;
+    if (endpoint && typeof endpoint === 'object' && (icon === 'MUSIC_SHUFFLE' || icon === 'SHUFFLE' || /シャッフル|shuffle/i.test(name))) return endpoint;
+    for (const key of Object.keys(node)) { const found = findShuffle(node[key], depth + 1); if (found) return found; }
+    return null;
+  }
+
+  // A search from the Mac-style screen's search field: YouTube Music moves to its results page
+  // itself (the page does not ask "サイトから移動しますか？").
+  function openSearch(payload) {
+    const query = typeof payload?.query === 'string' ? payload.query.slice(0, 500) : '';
+    navigate('search-result', payload, () => query && {
+      target: document.querySelector('ytmusic-app'),
+      endpoint: {
+        commandMetadata: {webCommandMetadata: {url: `/search?q=${encodeURIComponent(query)}`, webPageType: 'WEB_PAGE_TYPE_SEARCH', rootVe: 4724}},
+        searchEndpoint: {query}
+      },
+    });
+  }
+
+  // Japanese translations of the lyrics (lyrics-translation.js), when the extension's own world
+  // cannot reach the browser's built-in translator. Only text goes back and forth.
+  function translate(payload) {
+    const {id, op} = payload || {}, text = String(payload?.text || '');
+    const reply = (result, error) => post({type: 'translation-result', payload: {id, result, error}});
+    // A language code only (en, pt-BR …).
+    const source = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(String(payload?.source || '')) ? String(payload.source) : '';
+    if (!globalThis.Translator || (op !== 'detect' && !source)) { reply(null, 'unavailable'); return; }
+    // Lyrics text only: a bounded length.
+    if (text.length > 6000) { reply(null, 'too long'); return; }
+    (async () => {
+      if (op === 'detect') return detectLanguage(text);
+      if (op === 'availability') return String(await globalThis.Translator.availability({sourceLanguage: source, targetLanguage: 'ja'}));
+      if (op === 'prepare') { await translatorFrom(source); return true; }
+      if (op === 'translate') {
+        bridgeTranslatorsInUse.set(source, (bridgeTranslatorsInUse.get(source) || 0) + 1);
+        try { return String(await (await translatorFrom(source)).translate(text)); }
+        finally { bridgeTranslatorsInUse.set(source, Math.max(0, (bridgeTranslatorsInUse.get(source) || 1) - 1)); }
+      }
+      throw Error('unknown');
+    })().then(result => reply(result, null), error => reply(null, String(error && error.message || error)));
+  }
+  async function detectLanguage(text) {
+    if (!globalThis.LanguageDetector) return '';
+    const detector = await globalThis.LanguageDetector.create();
+    let results;
+    try { results = await detector.detect(text); }
+    finally { try { detector.destroy?.(); } catch (_) {} }
+    const best = results && results[0];
+    return best && best.confidence > 0.4 && best.detectedLanguage !== 'und' ? String(best.detectedLanguage).split('-')[0] : '';
+  }
+  // The translator from this language into Japanese; at most a few are kept.
+  function translatorFrom(source) {
+    const kept = bridgeTranslators.get(source);
+    if (kept) return kept;
+    if (bridgeTranslators.size >= 4) {
+      // The oldest one not translating right now (one in use is never ended under its request).
+      const idle = [...bridgeTranslators.keys()].find(key => !bridgeTranslatorsInUse.get(key));
+      if (idle !== undefined) {
+        bridgeTranslators.get(idle).then(t => t?.destroy?.(), () => {});
+        bridgeTranslators.delete(idle);
+      }
+    }
+    const made = Promise.resolve(globalThis.Translator.create({sourceLanguage: source, targetLanguage: 'ja'}));
+    bridgeTranslators.set(source, made);
+    // Only this attempt's entry (a newer one made after it stays).
+    made.catch(() => { if (bridgeTranslators.get(source) === made) bridgeTranslators.delete(source); });
+    return made;
+  }
+
+  // Volume (the Mac-style toolbar and Now Playing screen): 0-100, through the player itself so
+  // YouTube Music's own volume stays in step. Not tied to a song.
+  function changeVolume(change) {
     const player = document.getElementById('movie_player');
     if (!player) return;
-    let data = null;
-    try { data = typeof player.getVideoData === 'function' ? player.getVideoData() : null; } catch (_) {}
-    const actualVideoId = data && data.video_id ? String(data.video_id) : '';
-    // 表示している歌詞と実再生曲が一致する時だけseekする。古いvideo要素には触れない。
-    if (!actualVideoId || actualVideoId !== requestedVideoId) return;
-    try {
-      if (message.type === 'toggle-playback') {
-        const state = readNumber(() => player.getPlayerState());
-        if (state === null) return;
-        if (state === 1 || state === 3) fadePause(player);
-        else fadePlay(player);
-        return;
-      }
-      if (typeof player.seekTo === 'function') player.seekTo(Math.max(0, requestedTime), true);
-    } catch (_) {}
-  }, false);
+    try { if (change(player) === false) return; } catch (_) {}
+    publish(true);
+  }
+
+  // 表示している歌詞と実再生曲が一致する時だけ操作する。古いvideo要素には触れない。
+  function withPlayerOf(payload, act) {
+    const videoId = String(payload?.videoId || '');
+    const player = enabled && videoId ? document.getElementById('movie_player') : null;
+    if (!player) return;
+    try { if (String(player.getVideoData()?.video_id || '') === videoId) act(player); } catch (_) {}
+  }
 
   // ---------- Pause / resume with a short fade (like Apple Music) ----------
   // Pausing lowers the sound to nothing over fadeMs, then pauses and puts the volume back; playing

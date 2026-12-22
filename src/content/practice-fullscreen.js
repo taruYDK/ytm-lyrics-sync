@@ -112,45 +112,133 @@ function openPracticeFullscreen() {
     createPanel();
     if (listEl && typeof renderLines === 'function') renderLines();
   }
-  const box = document.createElement('div');
+  const box = createFullscreenView();
+  box.returnFocus = document.activeElement;
+  document.body.append(box);
+  // The window's moving background carries on in the view from its first frame (apple-shell ambient.js).
+  globalThis.ytmlsAmbientOpen?.(box);
+  practiceFullscreen = box;
+  document.documentElement.classList.add('ytmls-fullscreen-open');
+  // Once it has opened (the artwork has flown in from the page), the page underneath, covered by it,
+  // is not drawn (style.css, content-visibility): its styles were worked out again and again behind
+  // the view (the lyrics panel follows the song there too), and scrolling the lyrics here stalled.
+  box.stillTimer = setTimeout(() => {
+    if (practiceFullscreen === box && !box.inert) document.documentElement.classList.add('ytmls-fullscreen-still');
+    autoScrollUntil = performance.now() + 400;
+  }, 700);
+  trackingDisplayResumedAt = performance.now();
+  document.addEventListener('keydown', handlePracticeFullscreenSpace, true);
+  document.addEventListener('keyup', handlePracticeFullscreenSpace, true);
+  practiceFullSignature = '';
+  practiceFullIndex = -1;
+  refreshPracticeFullscreen();
+  box.tabIndex = -1;
+  box.focus();
+  box.resizeObserver = new ResizeObserver(() => {
+    if (practiceFullscreen === box) {
+      box.pendingFollow = true;
+      syncPracticeFullscreenTracking();
+    }
+  });
+  box.resizeObserver.observe(box.querySelector('.ytmls-full-list'));
+
+  // It fills the browser window, not the whole screen: in the browser's fullscreen, Chrome puts its
+  // own "×" at the top whenever the mouse goes up there, and nothing in the page can hide it (F11
+  // still makes the browser fullscreen). It fades in with a slight step forward: only opacity and
+  // transform change, which the graphics card does on its own (it grew out of the "その他" button
+  // before, by animating the clip of a window-sized layer and the background's blur, both drawn
+  // again for every frame).
+  if (playerFeedbackEnabled()) {
+    flyPracticeCover(box, true);
+    box.animate(
+      [
+        {opacity: 0, transform: 'scale(.985)'},
+        {opacity: 1, transform: 'none'}
+      ],
+      {duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)'}
+    );
+  }
+}
+
+// The view and everything in it, not in the page yet.
+function createFullscreenView() {
+  const box = fullscreenPart('div', '');
   box.id = 'ytmls-fullscreen';
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', '全画面歌詞');
   box.setAttribute('aria-modal', 'true');
-  const canvas = document.createElement('canvas');
+  const canvas = fullscreenPart('canvas', 'ytmls-full-backdrop');
   canvas.width = 96;
   canvas.height = 96;
-  canvas.className = 'ytmls-full-backdrop';
-  box.append(canvas);
-  const haze = document.createElement('div');
-  haze.className = 'music-glass-aurora ytmls-full-aurora';
+  const haze = fullscreenPart('div', 'music-glass-aurora ytmls-full-aurora');
   haze.setAttribute('aria-hidden', 'true');
-  box.append(haze);
-  const corner = document.createElement('div');
-  corner.className = 'ytmls-full-corner';
+  box.append(canvas, haze);
+  const close = addFullscreenCorner(box);
+  const toolbar = addFullscreenSizes(box);
+  showFullscreenButtonsNear(box, toolbar, close);
+  // The lyrics are left-aligned, like the Mac (the left / centre buttons were taken out; an older
+  // choice kept in storage or backups is not used).
+  box.dataset.align = 'left';
+  addFullscreenHeader(box);
+  const list = fullscreenPart('div', 'ytmls-full-list');
+  box.append(list);
+  if (typeof buildFullscreenNowPlaying === 'function') buildFullscreenNowPlaying(box);
+  addFullscreenReturn(box, list, close);
+  bindFullscreenKeys(box);
+  return box;
+}
+function fullscreenPart(tag, className) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  return el;
+}
+
+// Top right: 閉じる, and the lyrics tab's "…" menu while the view is open.
+function addFullscreenCorner(box) {
+  const corner = fullscreenPart('div', 'ytmls-full-corner');
   box.append(corner);
   const close = practiceButton(corner, '閉じる', closePracticeFullscreen);
   close.className = 'ytmls-full-close';
-  // A round × like Apple's (the word 閉じる stays as its name for screen readers and as its tooltip).
   adoptPracticeMoreMenu(box, corner, close);
   box.glassPainted = () => {
     if (practiceFullscreen === box && !box.inert) paintPracticeBackground(box, true);
   };
   document.addEventListener('ytmls-glass-artwork-painted', box.glassPainted);
+  // A round × like Apple's (the word 閉じる stays as its name for screen readers and as its tooltip).
   close.setAttribute('aria-label', '閉じる');
   close.title = '閉じる（Esc）';
   close.innerHTML =
     '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
-  const toolbar = document.createElement('div');
-  toolbar.className = 'ytmls-full-size';
-  const sizeControls = document.createElement('div');
-  sizeControls.className = 'ytmls-full-group';
+  return close;
+}
+
+// A− / A+: the size of the lyrics in this view.
+function addFullscreenSizes(box) {
+  const toolbar = fullscreenPart('div', 'ytmls-full-size');
+  const sizeControls = fullscreenPart('div', 'ytmls-full-group');
   sizeControls.setAttribute('role', 'group');
   sizeControls.setAttribute('aria-label', '歌詞の文字サイズ');
   toolbar.append(sizeControls);
   box.append(toolbar);
-  // 閉じる and A−/A+ appear only when the pointer comes near them (or one has keyboard focus), not
-  // whenever the mouse moves somewhere on the screen.
+  let scale = 100;
+  const resize = delta => {
+    scale = Math.min(150, Math.max(70, scale + delta));
+    box.style.setProperty('--ytmls-full-font-scale', String(scale / 100));
+    smaller.disabled = scale <= 70;
+    larger.disabled = scale >= 150;
+  };
+  const smaller = practiceButton(sizeControls, 'A−', () => resize(-10));
+  const larger = practiceButton(sizeControls, 'A+', () => resize(10));
+  // Starts a step below full size: at full size a long line filled the lyrics column and wrapped.
+  resize(-10);
+  smaller.setAttribute('aria-label', '歌詞の文字を小さくする');
+  larger.setAttribute('aria-label', '歌詞の文字を大きくする');
+  return toolbar;
+}
+
+// 閉じる and A−/A+ appear only when the pointer comes near them (or one has keyboard focus), not
+// whenever the mouse moves somewhere on the screen.
+function showFullscreenButtonsNear(box, toolbar, close) {
   const near = (el, x, y) => {
     const r = el.getBoundingClientRect();
     return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)) <= PRACTICE_NEAR_PX;
@@ -183,23 +271,10 @@ function openPracticeFullscreen() {
       delete box.dataset.hint;
     }, 2400);
   }, 600);
-  let scale = 100;
-  const resize = delta => {
-    scale = Math.min(150, Math.max(70, scale + delta));
-    box.style.setProperty('--ytmls-full-font-scale', String(scale / 100));
-    smaller.disabled = scale <= 70;
-    larger.disabled = scale >= 150;
-  };
-  const smaller = practiceButton(sizeControls, 'A−', () => resize(-10));
-  const larger = practiceButton(sizeControls, 'A+', () => resize(10));
-  // Starts a step below full size: at full size a long line filled the lyrics column and wrapped.
-  resize(-10);
-  smaller.setAttribute('aria-label', '歌詞の文字を小さくする');
-  larger.setAttribute('aria-label', '歌詞の文字を大きくする');
-  // The lyrics are left-aligned, like the Mac (the left / centre buttons were taken out; an older
-  // choice kept in storage or backups is not used).
-  box.dataset.align = 'left';
-  // Header: small cover, title and artist (kept in step with the song in refreshPracticeFullscreen).
+}
+
+// Header: small cover, title and artist (kept in step with the song in refreshPracticeFullscreen).
+function addFullscreenHeader(box) {
   const head = document.createElement('header');
   head.className = 'ytmls-full-head';
   const cover = document.createElement('img');
@@ -215,52 +290,11 @@ function openPracticeFullscreen() {
   head.append(cover, meta);
   box.append(head);
   updatePracticeFullscreenHeader(box);
-  const list = document.createElement('div');
-  list.className = 'ytmls-full-list';
-  box.append(list);
-  if (typeof buildFullscreenNowPlaying === 'function') buildFullscreenNowPlaying(box);
-  box.returnFocus = document.activeElement;
-  document.body.append(box);
-  // The window's moving background carries on in the view from its first frame (apple-shell ambient.js).
-  globalThis.ytmlsAmbientOpen?.(box);
-  practiceFullscreen = box;
-  document.documentElement.classList.add('ytmls-fullscreen-open');
-  // Once it has opened (the artwork has flown in from the page), the page underneath, covered by it,
-  // is not drawn (style.css, content-visibility): its styles were worked out again and again behind
-  // the view (the lyrics panel follows the song there too), and scrolling the lyrics here stalled.
-  box.stillTimer = setTimeout(() => {
-    if (practiceFullscreen === box && !box.inert) document.documentElement.classList.add('ytmls-fullscreen-still');
-    autoScrollUntil = performance.now() + 400;
-  }, 700);
-  trackingDisplayResumedAt = performance.now();
-  document.addEventListener('keydown', handlePracticeFullscreenSpace, true);
-  document.addEventListener('keyup', handlePracticeFullscreenSpace, true);
-  practiceFullSignature = '';
-  practiceFullIndex = -1;
-  refreshPracticeFullscreen();
-  box.tabIndex = -1;
-  box.focus();
-  box.resizeObserver = new ResizeObserver(() => {
-    if (practiceFullscreen === box) {
-      box.pendingFollow = true;
-      syncPracticeFullscreenTracking();
-    }
-  });
-  box.resizeObserver.observe(list);
-  const pause = () => {
-    if (typeof cancelLyricsWave === 'function') cancelLyricsWave(list, true);
-    box.manualUntil = performance.now() + (STATE.manualScrollReturnMs || 3500);
-    box.pendingFollow = true;
-    // Placed when browsing starts, not at each turn of the wheel (it measured the view every time).
-    if (box.dataset.browsing !== 'true') {
-      box.dataset.browsing = 'true';
-      placeReturn();
-    }
-    if (typeof restartReturnCountdown === 'function')
-      restartReturnCountdown(back.querySelector('.ytmls-return-ring'), STATE.manualScrollReturnMs || 3500);
-  };
-  // Scrolled away from the current line: a button back to it, at once (it also comes back by itself
-  // after the set time, as before).
+}
+
+// Scrolled away from the current line: a button back to it, at once (it also comes back by itself
+// after the set time).
+function addFullscreenReturn(box, list, close) {
   const back = document.createElement('button');
   back.type = 'button';
   back.className = 'ytmls-full-return';
@@ -277,6 +311,7 @@ function openPracticeFullscreen() {
     }
     box.focus({preventScroll: true});
   });
+  box.append(back);
   // Top right, just left of 閉じる (centred on the same line), clear of the lyrics. It stays shown while
   // the lyrics are scrolled away; 閉じる itself shows only with the pointer near it.
   const placeReturn = () => {
@@ -289,12 +324,26 @@ function openPracticeFullscreen() {
     back.style.bottom = 'auto';
     back.style.top = Math.round(c.top - b.top + (c.height - back.offsetHeight) / 2) + 'px';
   };
-  box.append(back);
+  const pause = () => {
+    if (typeof cancelLyricsWave === 'function') cancelLyricsWave(list, true);
+    box.manualUntil = performance.now() + (STATE.manualScrollReturnMs || 3500);
+    box.pendingFollow = true;
+    // Placed when browsing starts, not at each turn of the wheel (it measured the view every time).
+    if (box.dataset.browsing !== 'true') {
+      box.dataset.browsing = 'true';
+      placeReturn();
+    }
+    if (typeof restartReturnCountdown === 'function')
+      restartReturnCountdown(back.querySelector('.ytmls-return-ring'), STATE.manualScrollReturnMs || 3500);
+  };
   list.addEventListener('wheel', pause, {passive: true});
   list.addEventListener('touchmove', pause, {passive: true});
   list.addEventListener('keydown', e => {
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) pause();
   });
+}
+
+function bindFullscreenKeys(box) {
   box.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
       e.stopPropagation();
@@ -318,23 +367,6 @@ function openPracticeFullscreen() {
       }
     }
   });
-
-  // It fills the browser window, not the whole screen: in the browser's fullscreen, Chrome puts its
-  // own "×" at the top whenever the mouse goes up there, and nothing in the page can hide it (F11
-  // still makes the browser fullscreen). It fades in with a slight step forward: only opacity and
-  // transform change, which the graphics card does on its own (it grew out of the "その他" button
-  // before, by animating the clip of a window-sized layer and the background's blur, both drawn
-  // again for every frame).
-  if (playerFeedbackEnabled()) {
-    flyPracticeCover(box, true);
-    box.animate(
-      [
-        {opacity: 0, transform: 'scale(.985)'},
-        {opacity: 1, transform: 'none'}
-      ],
-      {duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)'}
-    );
-  }
 }
 // The song's artwork shown on the page now, to grow the fullscreen view's artwork out of (and to
 // shrink it back into): the Now Playing page's large one, else the top bar's, else the player bar's.

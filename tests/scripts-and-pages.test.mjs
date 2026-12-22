@@ -209,7 +209,7 @@ test('outside review fixes: a failed update check says so; one Better Lyrics sig
   assert.match(read('src/content/lyrics-prefetch.js'), /if \(typeof outroRepeatsOne === 'function' && outroRepeatsOne\(\)\) \{ prefetchState\.waiting = 'repeat-one'; return; \}/);
   assert.match(read('src/content/lyrics-storage.js'), /globalThis\.addEventListener\?\.\("pagehide", flushPendingLyricsCache\);/);
   // Fullscreen mirrors only the current row's words from the panel, so it clears its own rows too.
-  matchCode(featureSource('practice'), /typeof clearWordStates==='function'\)clearWordStates\(list\.children,practiceFullIndex,index\);/);
+  matchCode(featureSource('practice'), /typeof clearWordStates==='function'\)clearWordStates\(list\.children,before,index\);/);
 });
 
 test('Better Lyrics: three searches at once share one sign-in', async () => {

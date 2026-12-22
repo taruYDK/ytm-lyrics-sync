@@ -12,6 +12,7 @@
   "lyrics-panes.js",
   "diagnostics.js",
   "lyrics-panel.js",
+  "lyrics-panel-build.js",
   "health.js",
   "timing-offset.js",
   "track-info.js",

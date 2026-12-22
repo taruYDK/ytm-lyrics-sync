@@ -102,7 +102,7 @@ test('word glow applies only while its setting is on (panel and fullscreen)',()=
  assert.match(style,/#ytmls-panel\[data-tracking-mode="auto"\]\[data-word-glow="on"\][^{]*ytmls-word-current/);
  assert.match(style,/#ytmls-fullscreen\[data-tracking-mode="auto"\]\[data-word-glow="on"\][^{]*ytmls-word-current/);
  assert.match(panel,/setData\(panelEl, "wordGlow", STATE\.wordGlow === false \? "off" : "on"\)/);
- matchCode(practice,/mark\('wordGlow',STATE\.wordGlow===false\?'off':'on'\)/);
+ matchCode(practice,/markFullscreen\(box,'wordGlow',STATE\.wordGlow===false\?'off':'on'\)/);
 });
 
 const extractFunction=(text,name)=>{const start=text.indexOf(`function ${name}(`);let depth=0,i=text.indexOf('{',start);for(;i<text.length;i++){if(text[i]==='{')depth++;else if(text[i]==='}'&&--depth===0)break;}return text.slice(start,i+1);};

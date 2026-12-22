@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const FEATURES = {
-  'lyrics-panel': ['lyrics-candidates.js', 'lyrics-panes.js', 'diagnostics.js', 'lyrics-panel.js'],
+  'lyrics-panel': ['lyrics-candidates.js', 'lyrics-panes.js', 'diagnostics.js', 'lyrics-panel.js', 'lyrics-panel-build.js'],
   practice: ['practice.js', 'practice-fullscreen.js', 'practice-fullscreen-lyrics.js', 'practice-menu.js'],
 };
 export const featureSource = name => FEATURES[name].map(file => fs.readFileSync(new URL('../src/content/' + file, import.meta.url), 'utf8')).join('\n');

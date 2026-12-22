@@ -18,7 +18,7 @@ test('song level: only quiet or un-lowered songs are changed, with a limiter and
   assert.match(bridge, /createDynamicsCompressor\(\)[\s\S]*threshold\.value = -1\.5/);
   // The element's volume is read only when no fade is moving it.
   assert.match(bridge, /if \(!fade && media && !media\.muted && !media\.paused/);
-  assert.match(bridge, /message\.type === 'level-config'\) \{\s*levelOn = message\.payload\?\.on !== false;/);
+  assert.match(bridge, /'level-config': payload => \{ levelOn = payload\?\.on !== false;/);
 });
 
 test('song level setting is wired through the settings page, backup and the page script', () => {
@@ -33,6 +33,6 @@ test('song level setting is wired through the settings page, backup and the page
 });
 
 test('song level goes back to the song\'s own volume when the extension is turned off', () => {
-  assert.match(bridge, /else\{clearTimeout\(timer\);timer=null;resetLevel\(\);\}/);
+  assert.match(bridge, /else \{ clearTimeout\(timer\); timer = null; resetLevel\(\); \}/);
   assert.match(bridge, /function resetLevel\(\) \{[\s\S]*?levelValue = 1;[\s\S]*?setTargetAtTime\(1,/);
 });
