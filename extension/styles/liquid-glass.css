@@ -1,0 +1,2955 @@
+/* Liquid Glass: one glass material for everything the extension draws on YouTube Music.
+   - Rim: a light edge that is brightest at the top-left, drawn as a gradient border.
+   - Body: blurred, saturated backdrop, faintly tinted with the cover color (--mg-aurora-2).
+   - Lens: the backdrop bends near the edges (SVG filters from liquid-glass.js, html.ytmls-lg-lens).
+   - Response: controls swell slightly on hover and press with a soft spring.
+   Reduced transparency and forced colors fall back to solid surfaces. */
+
+:root {
+  --lg-ink: 255 255 255;
+  /* Clear, neutral glass: the color comes only from what is behind it. */
+  /* Clear glass like iOS Liquid Glass: a faint white fill over a darkened, softened backdrop, with no
+     cover tint (a dark tinted fill turned muddy brown over yellow artwork). The darkening keeps small
+     text readable over bright covers. */
+  --lg-fill: rgb(255 255 255 / 0.08);
+  /* Glass pills: lighter at the top, one thin rim that is brightest along the top edge. */
+  /* Clear glass like iOS: almost no fill (the backdrop is only brightened), no outline. Light catches
+     the rim in two glints, strong at the top-left and softer at the bottom-right, and glows faintly
+     inside the lower edge; the shadow is barely there. */
+  /* An even, faint rim all the way round: a brighter top-left glint read as a white mark on the top
+     edge on real screens, so there is no glint any more. */
+  --lg-glint: linear-gradient(rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.16));
+  --lg-pill-fill: linear-gradient(rgb(255 255 255 / 0.035), rgb(255 255 255 / 0.035));
+  --lg-pill-rim: var(--lg-glint);
+  --lg-pill-shadow:
+    inset 0 -7px 10px -9px rgb(255 255 255 / 0.3), inset 0 0 8px rgb(255 255 255 / 0.05), 0 4px 16px rgb(0 0 0 / 0.1);
+  --lg-pill-text-shadow: none;
+  --lg-fill-solid: color-mix(in srgb, rgb(var(--mg-aurora-2, 40 38 52)) 14%, var(--ytmls-bg, #222326));
+  --lg-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 34%);
+  /* Rim light: bright at the top-left, a softer glint at the bottom-right, dim along the sides. */
+  /* Large surfaces scroll, so their rim stays a border-box gradient (brightest top-left, a glint bottom-right). */
+  --lg-rim: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.5),
+    rgb(255 255 255 / 0.08) 22%,
+    rgb(255 255 255 / 0.03) 50%,
+    rgb(255 255 255 / 0.06) 76%,
+    rgb(255 255 255 / 0.3)
+  );
+  --lg-specular: inset 0 -10px 16px -14px rgb(255 255 255 / 0.28), inset 0 0 18px rgb(255 255 255 / 0.04);
+  --lg-shadow: 0 14px 36px rgb(0 0 0 / 0.2), 0 1px 3px rgb(0 0 0 / 0.1);
+  --lg-inner: var(--lg-specular);
+  /* A heavy blur turns the artwork into soft color fields, as on iOS, instead of recognizable shapes. */
+  --lg-backdrop: blur(36px) saturate(140%) brightness(0.64) contrast(0.9);
+  --lg-backdrop-pill: blur(2px) saturate(115%) brightness(1.16);
+  --lg-text-lift: 0 1px 2px rgb(0 0 0 / 0.35);
+  --lg-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --lg-accent: var(--mg-accent, #fa5876);
+}
+:root[data-ytmls-theme='light'] {
+  --lg-ink: 25 28 32;
+  --lg-fill: rgb(250 250 252 / 0.66);
+  --lg-backdrop: blur(40px) saturate(150%) brightness(1.04);
+  --lg-glint: linear-gradient(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.7));
+  --lg-pill-fill: linear-gradient(rgb(255 255 255 / 0.32), rgb(255 255 255 / 0.32));
+  --lg-pill-rim: var(--lg-glint);
+  --lg-pill-shadow: inset 0 -7px 10px -9px rgb(255 255 255 / 0.9), 0 4px 16px rgb(0 0 0 / 0.08);
+  --lg-pill-text-shadow: none;
+  --lg-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.4), rgb(255 255 255 / 0) 40%);
+  --lg-rim: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 1),
+    rgb(255 255 255 / 0.5) 28%,
+    rgb(0 0 0 / 0.05) 58%,
+    rgb(255 255 255 / 0.8)
+  );
+  --lg-specular: inset 0 -10px 16px -14px rgb(255 255 255 / 0.8);
+  --lg-shadow: 0 10px 28px rgb(0 0 0 / 0.14), 0 1px 4px rgb(0 0 0 / 0.08);
+  --lg-text-lift: none;
+}
+
+/* ---------- Surfaces: menus, panes and popovers ---------- */
+#ytmls-more > .ytmls-more-menu,
+#ytmls-panel #ytmls-tools-pane,
+#ytmls-track-offset-popover,
+#ytmls-reload-notice {
+  border: 1px solid transparent;
+  border-radius: 22px;
+  background:
+    var(--lg-sheen) padding-box,
+    linear-gradient(var(--lg-fill), var(--lg-fill)) padding-box,
+    var(--lg-rim) border-box;
+  box-shadow: var(--lg-inner), var(--lg-shadow);
+  backdrop-filter: var(--lg-backdrop);
+}
+#ytmls-reload-notice {
+  border-radius: 999px;
+}
+@media (max-width: 520px) {
+  #ytmls-reload-notice {
+    border-radius: 20px;
+  }
+}
+/* No lens on surfaces with text: Chrome can draw an element with an SVG backdrop filter at a lower
+   resolution, which blurred their labels on high-DPI screens. They keep the plain blur. */
+/* ---------- その他 menu, like an iPhone menu ----------
+   Big rounded glass with the same two rim glints as the buttons (a ring on the menu itself; the
+   body inside scrolls), regular-weight rows with line icons, quiet section titles and thin dividers. */
+#ytmls-more > .ytmls-more-menu {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden !important;
+  padding: 0 !important;
+  border-radius: 26px;
+  transform-origin: top right;
+  background: linear-gradient(var(--lg-fill), var(--lg-fill)) padding-box !important;
+  text-shadow: none !important;
+}
+#ytmls-more > .ytmls-more-menu::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+#ytmls-more .ytmls-more-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--lg-ink) / 0.3) transparent;
+}
+html.music-glass-hide-scrollbar #ytmls-more .ytmls-more-body {
+  scrollbar-width: thin !important;
+}
+#ytmls-more .ytmls-menu-group {
+  margin: 0;
+}
+#ytmls-more .ytmls-menu-group + .ytmls-menu-group {
+  border-top: 1px solid rgb(var(--lg-ink) / 0.1);
+}
+#ytmls-more .ytmls-menu-label {
+  margin: 0 !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  color: rgb(var(--lg-ink) / 0.6) !important;
+}
+#ytmls-more .ytmls-menu-label::after {
+  display: none !important;
+}
+#ytmls-more .ytmls-menu-group > .ytmls-tool-button,
+#ytmls-more .ytmls-diagnostic-details > summary {
+  display: flex !important;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 12px !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: transparent !important;
+  color: rgb(var(--lg-ink) / 0.94) !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.01em;
+  text-align: left;
+  line-height: 1.3;
+  transition:
+    background-color 0.14s ease,
+    transform 0.3s var(--lg-spring) !important;
+}
+#ytmls-more .ytmls-menu-group > .ytmls-tool-button[data-icon]::before,
+#ytmls-more .ytmls-diagnostic-details > summary[data-icon]::before {
+  content: '';
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  opacity: 0.9;
+  mask: var(--lg-icon) center / contain no-repeat;
+}
+#ytmls-more .ytmls-menu-group > .ytmls-tool-button:not(:disabled):is(:hover, :focus-visible),
+#ytmls-more .ytmls-diagnostic-details > summary:is(:hover, :focus-visible) {
+  background: rgb(var(--lg-ink) / 0.12) !important;
+}
+#ytmls-more .ytmls-menu-group > .ytmls-tool-button:not(:disabled):active {
+  background: rgb(var(--lg-ink) / 0.18) !important;
+  transform: scale(0.98);
+}
+#ytmls-more .ytmls-menu-group > .ytmls-tool-button:disabled {
+  opacity: 0.38 !important;
+}
+#ytmls-more .ytmls-menu-hint {
+  display: block;
+  padding: 0 12px 0 42px;
+  color: rgb(var(--lg-ink) / 0.62);
+}
+/* 診断情報: a row like the others, with a chevron that turns when it opens. */
+#ytmls-more .ytmls-diagnostic-details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+#ytmls-more .ytmls-diagnostic-details > summary::-webkit-details-marker {
+  display: none;
+}
+#ytmls-more .ytmls-diagnostic-details > summary::after {
+  content: '';
+  margin-left: auto;
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  opacity: 0.5;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transition: transform 0.3s var(--lg-spring);
+}
+#ytmls-more .ytmls-diagnostic-details[open]:not([data-closing='true']) > summary::after {
+  transform: rotate(90deg);
+}
+#ytmls-more [data-icon='expand'] {
+  --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5'/%3E%3C/svg%3E");
+}
+#ytmls-more [data-icon='search'] {
+  --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.5 15.5 4.5 4.5'/%3E%3C/svg%3E");
+}
+#ytmls-more [data-icon='plus'] {
+  --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 8v8M8 12h8'/%3E%3C/svg%3E");
+}
+#ytmls-more [data-icon='pencil'] {
+  --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20l1.2-4.2L15.8 5.2a2 2 0 0 1 2.9 0l.1.1a2 2 0 0 1 0 2.9L8.2 18.8z'/%3E%3Cpath d='m14 7 3 3'/%3E%3C/svg%3E");
+}
+#ytmls-more [data-icon='ruby'] {
+  --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 19l4.5-11L12 19M4.7 15h5.6'/%3E%3Cpath d='M14 19l3-7.5 3 7.5M15 16.8h4'/%3E%3C/svg%3E");
+}
+#ytmls-more [data-icon='info'] {
+  --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 11v5.5'/%3E%3Cpath d='M12 7.8v.1' stroke-width='2.4'/%3E%3C/svg%3E");
+}
+
+/* They grow out of their button instead (glass-morph.js), so the older fade/scale-in animations are off. */
+#ytmls-panel #ytmls-tools-pane:not([hidden]),
+#ytmls-track-offset-popover:not([hidden]),
+html #ytmls-more[open] > .ytmls-more-menu {
+  animation: none !important;
+}
+
+/* Menu rows: rounded highlight capsules inside the glass. */
+#ytmls-more .ytmls-menu-group > .ytmls-tool-button,
+#ytmls-more .ytmls-diagnostic-details > summary {
+  border-radius: 12px;
+  padding: 8px 12px;
+  transition: background-color 0.16s ease;
+}
+#ytmls-more .ytmls-menu-group > .ytmls-tool-button:not(:disabled):is(:hover, :focus-visible),
+#ytmls-more .ytmls-diagnostic-details > summary:is(:hover, :focus-visible) {
+  background: rgb(var(--lg-ink) / 0.14);
+}
+:is(#ytmls-more > .ytmls-more-menu, #ytmls-panel #ytmls-tools-pane, #ytmls-track-offset-popover) {
+  text-shadow: var(--lg-text-lift);
+}
+#ytmls-more .ytmls-menu-label {
+  color: rgb(var(--lg-ink) / 0.58);
+  letter-spacing: 0.02em;
+}
+#ytmls-more .ytmls-menu-label::after {
+  border-top-color: rgb(var(--lg-ink) / 0.14);
+}
+
+/* ---------- Glass pills: header buttons, badge, player bar and fullscreen controls ---------- */
+#ytmls-tools > .ytmls-tool-button,
+#ytmls-more > summary.ytmls-tool-button,
+#ytmls-helpful > button.ytmls-tool-button,
+#ytmls-helpful > .ytmls-source-badge,
+ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button),
+#ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return) {
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  background: var(--lg-pill-fill) padding-box !important;
+  box-shadow: var(--lg-pill-shadow) !important;
+  text-shadow: var(--lg-pill-text-shadow);
+  font-weight: 600 !important;
+  letter-spacing: 0.01em;
+  /* The blur and lens sit on a layer behind the label (::after), so the label stays sharp. */
+  backdrop-filter: none !important;
+  isolation: isolate;
+  color: rgb(var(--lg-ink) / 0.9) !important;
+  opacity: 1 !important;
+  transition:
+    transform 0.34s var(--lg-spring),
+    box-shadow 0.2s ease,
+    color 0.16s ease,
+    filter 0.2s ease !important;
+}
+/* The glass behind a pill's label: its own layer, so an SVG lens (which Chrome may draw at a lower
+   resolution) never takes the label's sharpness with it. */
+:is(
+  #ytmls-tools > .ytmls-tool-button,
+  #ytmls-more > summary.ytmls-tool-button,
+  #ytmls-helpful > button.ytmls-tool-button,
+  #ytmls-helpful > .ytmls-source-badge,
+  ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button),
+  #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return)
+)::after {
+  content: '' !important;
+  position: absolute;
+  inset: -1px;
+  margin: 0 !important;
+  opacity: 1 !important;
+  border-radius: inherit;
+  z-index: -1;
+  pointer-events: none;
+  background: none;
+  transform: none;
+  backdrop-filter: var(--lg-backdrop-pill);
+}
+/* No lens on the pills (only the blur): at their edges it could pull in lines from just above them,
+   such as the tab bar's divider, as a white mark. The drag drop keeps its lens. */
+/* The badge is a label, not a button: lighter and without the swell. */
+#ytmls-helpful > .ytmls-source-badge {
+  color: rgb(var(--lg-ink) / 0.82) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12) !important;
+  font-weight: 600 !important;
+}
+
+/* The rim: a ring on the border only (masked), so the glints never show through the clear glass. */
+#ytmls-tools > .ytmls-tool-button,
+#ytmls-more > summary.ytmls-tool-button,
+#ytmls-helpful > button.ytmls-tool-button,
+#ytmls-helpful > .ytmls-source-badge,
+ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button),
+#ytmls-fullscreen .ytmls-full-size button {
+  position: relative;
+}
+:is(
+  #ytmls-tools > .ytmls-tool-button,
+  #ytmls-more > summary.ytmls-tool-button,
+  #ytmls-helpful > button.ytmls-tool-button,
+  #ytmls-helpful > .ytmls-source-badge,
+  ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button),
+  #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return)
+)::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--lg-pill-rim);
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+/* Header pills: even height, centered label, the chevron and the count line up with the text. */
+#ytmls-tools > .ytmls-tool-button,
+#ytmls-more > summary.ytmls-tool-button,
+#ytmls-helpful > button.ytmls-tool-button {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 13px !important;
+  font-size: 12.5px !important;
+  line-height: 1 !important;
+}
+
+/* The candidate count as a small badge. */
+#ytmls-tools .ytmls-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  background: rgb(255 255 255 / 0.2);
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.35);
+  text-shadow: none;
+}
+:root[data-ytmls-theme='light'] #ytmls-tools .ytmls-count {
+  background: rgb(0 0 0 / 0.08);
+  box-shadow: none;
+}
+#ytmls-tools > .ytmls-tool-button:disabled .ytmls-count {
+  opacity: 0.7;
+}
+/* No lyrics found for this song: the badge stays grey like any other count (a red 0 read as an
+   error). */
+
+/* Hover lifts the pill's light. The swell and the press are springs on `scale` (button-springs.js). */
+:is(
+    #ytmls-tools > .ytmls-tool-button,
+    #ytmls-more > summary.ytmls-tool-button,
+    #ytmls-helpful > button.ytmls-tool-button,
+    ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button),
+    #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return)
+  ):not(:disabled):is(:hover, :focus-visible) {
+  color: rgb(var(--lg-ink)) !important;
+  background: linear-gradient(rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.1)) padding-box !important;
+  box-shadow:
+    var(--lg-pill-shadow),
+    inset 0 0 14px rgb(255 255 255 / 0.1) !important;
+}
+/* Open or selected: the glass fills with light. */
+#ytmls-more[open] > summary.ytmls-tool-button,
+#ytmls-tools > .ytmls-tool-button[aria-pressed='true'],
+ytmusic-player-bar #ytmls-track-offset-button[aria-expanded='true'],
+#ytmls-fullscreen .ytmls-full-group button[aria-pressed='true'] {
+  background: linear-gradient(rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.16)) padding-box !important;
+  box-shadow:
+    var(--lg-pill-shadow),
+    inset 0 0 12px rgb(255 255 255 / 0.1) !important;
+  color: rgb(var(--lg-ink)) !important;
+}
+:root[data-ytmls-theme='light']
+  :is(#ytmls-more[open] > summary.ytmls-tool-button, #ytmls-tools > .ytmls-tool-button[aria-pressed='true']) {
+  background:
+    var(--lg-sheen) padding-box,
+    linear-gradient(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.85)) padding-box,
+    var(--lg-rim) border-box !important;
+}
+
+/* While the menu shrinks back, its button already looks closed. */
+#ytmls-more[data-closing='true'] > summary.ytmls-tool-button {
+  background: var(--lg-pill-fill) padding-box !important;
+  box-shadow: var(--lg-pill-shadow) !important;
+}
+
+/* ---------- Controls inside glass surfaces: clear chips, no second blur ---------- */
+:is(#ytmls-more, #ytmls-tools-pane, #ytmls-track-offset-popover)
+  :is(
+    .ytmls-tools-secondary,
+    .ytmls-tools-close,
+    .ytmls-tool-button:not(.ytmls-menu-group > .ytmls-tool-button):not(.ytmls-reading-primary):not(
+        .ytmls-size-presets > *
+      ):not(summary),
+    .ytmls-candidate-pin,
+    button:not([class]),
+    .ytmls-track-offset-quick button,
+    .ytmls-track-offset-add,
+    .ytmls-track-offset-reset-all,
+    .ytmls-track-offset-delete
+  ) {
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  background:
+    linear-gradient(rgb(var(--lg-ink) / 0.09), rgb(var(--lg-ink) / 0.09)) padding-box,
+    linear-gradient(160deg, rgb(255 255 255 / 0.38), rgb(255 255 255 / 0.06) 45%, rgb(255 255 255 / 0.16)) border-box !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14) !important;
+  color: rgb(var(--lg-ink) / 0.92) !important;
+  transition:
+    transform 0.3s var(--lg-spring),
+    background-color 0.16s ease,
+    filter 0.16s ease !important;
+}
+:is(#ytmls-more, #ytmls-tools-pane, #ytmls-track-offset-popover)
+  :is(
+    .ytmls-tools-secondary,
+    .ytmls-tools-close,
+    .ytmls-tool-button:not(.ytmls-menu-group > .ytmls-tool-button):not(.ytmls-reading-primary):not(
+        .ytmls-size-presets > *
+      ):not(summary),
+    .ytmls-candidate-pin,
+    button:not([class]),
+    .ytmls-track-offset-quick button,
+    .ytmls-track-offset-add,
+    .ytmls-track-offset-reset-all,
+    .ytmls-track-offset-delete
+  ):not(:disabled):hover {
+  filter: brightness(1.25);
+}
+/* Small / Medium / Large: one recessed capsule; the chosen size is a clear glass bead. */
+#ytmls-more .ytmls-size-presets {
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.16);
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.2),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.06);
+}
+html #ytmls-more .ytmls-size-presets .ytmls-tool-button.ytmls-tool-button {
+  min-height: 28px;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: rgb(var(--lg-ink) / 0.72) !important;
+  transition:
+    transform 0.34s var(--lg-spring),
+    color 0.16s ease !important;
+}
+html #ytmls-more .ytmls-size-presets .ytmls-tool-button.ytmls-tool-button:not([aria-pressed='true']):hover {
+  color: rgb(var(--lg-ink)) !important;
+}
+html #ytmls-more .ytmls-size-presets .ytmls-tool-button.ytmls-tool-button[aria-pressed='true'] {
+  background:
+    linear-gradient(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.2)) padding-box,
+    var(--lg-rim) border-box !important;
+  box-shadow:
+    var(--lg-specular),
+    inset 0 0 12px rgb(255 255 255 / 0.12),
+    0 3px 10px rgb(0 0 0 / 0.3) !important;
+  color: rgb(var(--lg-ink)) !important;
+  text-shadow: var(--lg-text-lift);
+}
+:root[data-ytmls-theme='light'] #ytmls-more .ytmls-size-presets {
+  background: rgb(0 0 0 / 0.06);
+}
+/* The draggable glass bead (glass-segment.js). It sits under the labels and stays inside the track;
+   while dragged it turns clearer and the label it passes over is magnified. */
+#ytmls-more .ytmls-size-presets.ytmls-glass-segment {
+  position: relative;
+  isolation: isolate;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+#ytmls-more .ytmls-glass-segment > * {
+  -webkit-user-drag: none;
+  touch-action: none;
+}
+html #ytmls-more .ytmls-glass-segment > .ytmls-tool-button.ytmls-tool-button {
+  position: relative;
+  z-index: 1;
+}
+html #ytmls-more .ytmls-glass-segment > .ytmls-tool-button.ytmls-tool-button[aria-pressed='true'] {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+.ytmls-seg-thumb {
+  position: absolute;
+  z-index: 0;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  box-sizing: border-box;
+  pointer-events: none;
+  will-change: transform, width;
+  /* The same clear glass as the header pills and the drop: a faint white body so the choice shows,
+     two rim glints (the ring below), a soft glow inside the lower edge and almost no shadow. */
+  background: rgb(255 255 255 / 0.14) padding-box;
+  box-shadow:
+    inset 0 -6px 10px -8px rgb(255 255 255 / 0.4),
+    inset 0 0 10px rgb(255 255 255 / 0.06),
+    0 1px 4px rgb(0 0 0 / 0.14);
+  transition:
+    background 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.12s ease;
+}
+.ytmls-seg-thumb::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--lg-glint);
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+.ytmls-seg-thumb[hidden] {
+  display: none;
+}
+:root[data-ytmls-theme='light'] .ytmls-seg-thumb {
+  background: rgb(255 255 255 / 0.85) padding-box;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+}
+#ytmls-more .ytmls-glass-segment[data-dragging='true'] {
+  cursor: grabbing;
+}
+#ytmls-more .ytmls-glass-segment[data-dragging='true'] > .ytmls-seg-thumb {
+  /* Lifted: clearer body and a little more glow. */
+  background: rgb(255 255 255 / 0.1) padding-box;
+  box-shadow:
+    inset 0 -6px 10px -8px rgb(255 255 255 / 0.5),
+    inset 0 0 12px rgb(255 255 255 / 0.1),
+    0 4px 12px rgb(0 0 0 / 0.18);
+}
+html #ytmls-more .ytmls-glass-segment > .ytmls-tool-button.ytmls-tool-button {
+  transition:
+    transform 0.34s var(--lg-spring),
+    color 0.16s ease !important;
+}
+html #ytmls-more .ytmls-glass-segment[data-dragging='true'] > .ytmls-tool-button.ytmls-tool-button {
+  color: rgb(var(--lg-ink) / 0.6) !important;
+}
+html #ytmls-more .ytmls-glass-segment[data-dragging='true'] > .ytmls-tool-button.ytmls-seg-under {
+  color: rgb(var(--lg-ink)) !important;
+  transform: scale(1.22);
+}
+/* The drop shown above the page while the bead is dragged (glass-segment.js): clear glass that
+   magnifies what is under it and splits colors at its rim. The bead and the label scaling step
+   aside meanwhile, so the drop bends the real labels. */
+.ytmls-seg-lens {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2147483600;
+  pointer-events: none;
+  box-sizing: border-box;
+  border-radius: 999px;
+  /* Clear while lifted, the bead's faint white as it lands (--lift goes 1 → 0). */
+  background: rgb(255 255 255 / calc(0.14 - 0.11 * var(--lift, 1)));
+  backdrop-filter: saturate(125%) brightness(1.1);
+  /* The shadow shrinks with the lift too, to the bead's own small shadow on landing. */
+  box-shadow:
+    inset 0 -10px 14px -12px rgb(255 255 255 / 0.45),
+    inset 0 0 18px rgb(255 255 255 / 0.08),
+    0 calc(1px + 9px * var(--lift, 1)) calc(4px + 24px * var(--lift, 1)) rgb(0 0 0 / calc(0.14 + 0.08 * var(--lift, 1)));
+  transition: opacity 0.14s ease;
+}
+.ytmls-seg-lens::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: linear-gradient(rgb(255 255 255 / 0.28), rgb(255 255 255 / 0.28));
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+html.ytmls-lg-lens .ytmls-seg-lens {
+  backdrop-filter: url(#ytmls-lg-lens-drop) saturate(125%) brightness(1.1);
+}
+.ytmls-seg-lens.ytmls-seg-lens-out {
+  opacity: 0;
+}
+
+/* The drop covers the bead exactly, so the bead steps aside (two outlines would show at a wall). */
+#ytmls-more .ytmls-glass-segment[data-lens='true'] > .ytmls-seg-thumb {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+html #ytmls-more .ytmls-glass-segment[data-lens='true'] > .ytmls-tool-button.ytmls-seg-under {
+  transform: none;
+}
+:root[data-ytmls-theme='light']
+  #ytmls-more
+  .ytmls-size-presets
+  .ytmls-tool-button.ytmls-tool-button[aria-pressed='true'] {
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    var(--lg-rim) border-box !important;
+}
+/* Primary action: tinted glass in the accent color. */
+#ytmls-tools-pane :is(.ytmls-tools-primary, .ytmls-reading-primary) {
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 55%) padding-box,
+    linear-gradient(var(--lg-accent), var(--lg-accent)) padding-box,
+    linear-gradient(160deg, rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.1) 50%, rgb(255 255 255 / 0.3)) border-box !important;
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.35),
+    0 6px 16px color-mix(in srgb, var(--lg-accent) 35%, transparent) !important;
+  color: #fff !important;
+}
+/* Grouped blocks inside surfaces (timing groups, candidate list) read as recessed glass. */
+#ytmls-track-offset-popover .ytmls-track-offset-group,
+#ytmls-tools-pane .ytmls-candidate-row {
+  background: rgb(var(--lg-ink) / 0.06) !important;
+  border-color: rgb(var(--lg-ink) / 0.08) !important;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.12);
+}
+#ytmls-tools-pane
+  :is(input[type='text'], input[type='search'], input[type='number'], input:not([type]), textarea, select) {
+  border-radius: 12px !important;
+  background: rgb(0 0 0 / 0.18) !important;
+  box-shadow:
+    inset 0 1px 3px rgb(0 0 0 / 0.25),
+    inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+:root[data-ytmls-theme='light']
+  #ytmls-tools-pane
+  :is(input[type='text'], input[type='search'], input[type='number'], input:not([type]), textarea, select) {
+  background: rgb(255 255 255 / 0.6) !important;
+  box-shadow:
+    inset 0 1px 3px rgb(0 0 0 / 0.1),
+    inset 0 0 0 1px rgb(0 0 0 / 0.06);
+}
+#ytmls-tools-pane .ytmls-reading-preview {
+  border-radius: 12px !important;
+  border-color: rgb(255 255 255 / 0.06) !important;
+  background: rgb(0 0 0 / 0.18) !important;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.25);
+}
+:root[data-ytmls-theme='light'] #ytmls-tools-pane .ytmls-reading-preview {
+  background: rgb(255 255 255 / 0.6) !important;
+  border-color: rgb(0 0 0 / 0.06) !important;
+}
+/* Timing slider knob: a small glass bead. */
+#ytmls-track-offset-popover .ytmls-track-offset-range::-webkit-slider-thumb {
+  width: 26px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fff, #eceaf0);
+  box-shadow:
+    0 2px 6px rgb(0 0 0 / 0.35),
+    inset 0 -1px 1px rgb(0 0 0 / 0.08),
+    0 0 0 0.5px rgb(0 0 0 / 0.1);
+  transition: transform 0.3s var(--lg-spring);
+}
+#ytmls-track-offset-popover .ytmls-track-offset-range:active::-webkit-slider-thumb {
+  transform: scale(1.18);
+}
+/* スイッチとスライダーのガラスの動き (switch-lens.js): held, the knob is a clear lens over the track. */
+html.ytmls-switch-lens
+  #ytmls-track-offset-popover
+  .ytmls-track-offset-range:not(:disabled):is(:active, .is-lens)::-webkit-slider-thumb {
+  transform: scale(
+    calc(2 * (1 + var(--ytmls-lens-stretch, 0))),
+    calc(1.75 * (1 - var(--ytmls-lens-stretch, 0) * 0.45))
+  );
+  transition: transform 0.12s ease-out;
+  background: rgb(255 255 255 / 0.18);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.9),
+    inset 0 2px 5px rgb(255 255 255 / 0.5),
+    0 6px 14px rgb(0 0 0 / 0.22);
+}
+
+/* ---------- Player bar: the floating bar gets the same rim ---------- */
+@media (min-width: 1101px) {
+  html.music-glass.ytmls-custom-playerbar ytmusic-player-bar {
+    border-radius: 18px !important;
+    outline: 0 !important;
+    box-shadow:
+      inset 0 1px 1px rgb(255 255 255 / 0.22),
+      inset 0 0 0 1px rgb(255 255 255 / 0.1),
+      0 12px 32px rgb(0 0 0 / 0.32) !important;
+  }
+  html.music-glass.ytmls-custom-playerbar ytmusic-player-bar > .music-glass-surface {
+    background-image: var(--lg-sheen);
+  }
+}
+
+/* ---------- Fullscreen: header cover framed like glass ---------- */
+#ytmls-fullscreen .ytmls-full-cover {
+  border-radius: 12px;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.2),
+    0 10px 26px rgb(0 0 0 / 0.4);
+}
+
+/* ---------- Fallbacks ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    #ytmls-tools > .ytmls-tool-button,
+    #ytmls-more > summary.ytmls-tool-button,
+    #ytmls-helpful > button.ytmls-tool-button,
+    ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button),
+    #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return)
+  ) {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+/* "Reduce transparency": solid fills keep the rim but drop blur and lens. */
+@media (prefers-reduced-transparency: reduce) {
+  :is(
+    #ytmls-more > .ytmls-more-menu,
+    #ytmls-panel #ytmls-tools-pane,
+    #ytmls-track-offset-popover,
+    #ytmls-reload-notice,
+    #ytmls-tools > .ytmls-tool-button,
+    #ytmls-more > summary.ytmls-tool-button,
+    #ytmls-helpful > button.ytmls-tool-button,
+    #ytmls-helpful > .ytmls-source-badge,
+    ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button),
+    #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return)
+  ) {
+    --lg-fill: var(--lg-fill-solid);
+    --lg-pill-fill: linear-gradient(var(--lg-fill-solid), var(--lg-fill-solid));
+    backdrop-filter: none !important;
+  }
+}
+@media (forced-colors: active) {
+  :is(
+    #ytmls-more > .ytmls-more-menu,
+    #ytmls-panel #ytmls-tools-pane,
+    #ytmls-track-offset-popover,
+    #ytmls-reload-notice
+  ) {
+    background: Canvas !important;
+    border-color: CanvasText !important;
+  }
+}
+
+/* A section folding shut already shows the closed marker (details-motion.js). */
+details[data-closing='true'] > summary {
+  list-style-type: disclosure-closed;
+}
+
+/* ---------- Candidate list: drawn pin, neutral selection, quiet recommendation ---------- */
+#ytmls-tools-pane .ytmls-candidate-pin {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 600 !important;
+  font-size: 12.5px !important;
+  white-space: nowrap;
+  flex: 0 0 auto !important;
+  padding: 0 14px !important;
+}
+#ytmls-tools-pane .ytmls-candidate-pin::before {
+  content: '';
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+  background: currentColor;
+  opacity: 0.9;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3.5l5.5 5.5-2.6.9-3.6 3.6.4 3.8-1.5 1.5-3.6-3.6L5 19.8l-.8-.8 4.6-4.6-3.6-3.6 1.5-1.5 3.8.4 3.6-3.6z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+/* Pinned: a filled pin on a faintly tinted chip. */
+#ytmls-tools-pane .ytmls-candidate-pin[data-pinned='true'] {
+  background:
+    linear-gradient(
+        color-mix(in srgb, var(--lg-accent) 22%, transparent),
+        color-mix(in srgb, var(--lg-accent) 22%, transparent)
+      )
+      padding-box,
+    linear-gradient(160deg, rgb(255 255 255 / 0.4), rgb(255 255 255 / 0.06) 45%, rgb(255 255 255 / 0.18)) border-box !important;
+}
+#ytmls-tools-pane .ytmls-candidate-pin[data-pinned='true']::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='black' d='M15 3.5l5.5 5.5-2.6.9-3.6 3.6.4 3.8-1.5 1.5-3.6-3.6L5 19.8l-.8-.8 4.6-4.6-3.6-3.6 1.5-1.5 3.8.4 3.6-3.6z'/%3E%3C/svg%3E");
+  opacity: 1;
+}
+/* The chosen candidate: clear glass with a check, not a red tint. */
+#ytmls-tools-pane .ytmls-candidate-item[data-active='true'] {
+  background: rgb(var(--lg-ink) / 0.1) !important;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.1),
+    inset 0 1px 0 rgb(255 255 255 / 0.12) !important;
+}
+#ytmls-tools-pane .ytmls-candidate-item[data-active='true'] .ytmls-candidate-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#ytmls-tools-pane .ytmls-candidate-item[data-active='true'] .ytmls-candidate-label::before {
+  content: '';
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  background: var(--lg-accent);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.2 4.2L19 7' stroke-width='2.4'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+/* Recommendation: a small glass capsule with a colored dot (green high, yellow medium, gray low). */
+#ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 8px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: rgb(var(--lg-ink) / 0.08) !important;
+  color: rgb(var(--lg-ink) / 0.82) !important;
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
+  font-size: 11px !important;
+  font-weight: 600 !important;
+}
+#ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge::before {
+  content: '';
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8e8e93;
+  box-shadow: 0 0 6px currentColor;
+}
+#ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge[data-level='high']::before {
+  background: #30d158;
+  color: rgb(48 209 88 / 0.6);
+}
+#ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge[data-level='medium']::before {
+  background: #ffd60a;
+  color: rgb(255 214 10 / 0.5);
+}
+#ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge[data-level='low']::before {
+  background: #8e8e93;
+  color: transparent;
+}
+
+/* Reduced transparency: the glass layer behind pill labels goes too. */
+@media (prefers-reduced-transparency: reduce) {
+  :is(
+    #ytmls-tools > .ytmls-tool-button,
+    #ytmls-more > summary.ytmls-tool-button,
+    #ytmls-helpful > button.ytmls-tool-button,
+    #ytmls-helpful > .ytmls-source-badge,
+    ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button),
+    #ytmls-fullscreen :is(.ytmls-full-size button, .ytmls-full-close, .ytmls-full-return)
+  )::after {
+    backdrop-filter: none !important;
+  }
+}
+
+/* Small secondary text on glass (track name, help, status, candidate details): dimmer than this
+   was hard to read over a bright cover, even through the denser fill. */
+:is(#ytmls-tools-pane, #ytmls-track-offset-popover)
+  :is(.ytmls-track-offset-track, .ytmls-track-offset-help, .ytmls-candidate-meta, .ytmls-recommendation-note) {
+  color: rgb(var(--lg-ink) / 0.74) !important;
+}
+
+/* Vibrancy, like Apple's secondary labels: section titles, icons and chevrons are lightened by the
+   color behind the glass instead of being a flat grey. Dark theme only (plus-lighter needs a dark base). */
+:root:not([data-ytmls-theme='light']) #ytmls-more :is(.ytmls-menu-label, .ytmls-menu-hint) {
+  color: rgb(255 255 255 / 0.5) !important;
+  mix-blend-mode: plus-lighter;
+}
+:root:not([data-ytmls-theme='light'])
+  #ytmls-more
+  :is(.ytmls-menu-group > .ytmls-tool-button[data-icon], .ytmls-diagnostic-details > summary[data-icon])::before,
+:root:not([data-ytmls-theme='light']) #ytmls-more .ytmls-diagnostic-details > summary::after {
+  mix-blend-mode: plus-lighter;
+}
+/* A faint glow just inside the rim, all the way round: the glass catches light at its edge. */
+#ytmls-more > .ytmls-more-menu,
+#ytmls-panel #ytmls-tools-pane,
+#ytmls-track-offset-popover {
+  --lg-edge-glow: inset 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 0 14px rgb(255 255 255 / 0.1);
+}
+/* The panes lie on the lyrics, so their shadow is small and drawn in under them (negative spread):
+   the wide 36px shadow showed as a dark band below the pane over a light cover. */
+#ytmls-panel #ytmls-tools-pane,
+#ytmls-track-offset-popover {
+  box-shadow:
+    var(--lg-edge-glow),
+    var(--lg-inner),
+    0 12px 22px -16px rgb(0 0 0 / 0.28),
+    0 1px 3px rgb(0 0 0 / 0.06);
+}
+/* In the panel's flow (above the lyrics, not floating over them) there is nothing to lift them off:
+   no drop shadow at all, only the glass edge (even the small one showed as a dark band below). */
+#ytmls-panel #ytmls-tools-pane,
+#ytmls-panel > #ytmls-track-offset-popover {
+  box-shadow: var(--lg-edge-glow), var(--lg-inner) !important;
+}
+/* The drop shadow falls mostly downward: the lyrics panel clips at 24px right of the menu, and a wide
+   blur was cut off there as a dark band with a hard edge (blur 36 − spread 14 = 22px sideways). */
+#ytmls-more > .ytmls-more-menu {
+  box-shadow:
+    var(--lg-edge-glow),
+    var(--lg-specular),
+    0 22px 36px -14px rgb(0 0 0 / 0.4),
+    0 2px 6px rgb(0 0 0 / 0.12) !important;
+}
+
+/* Narrow windows: the player bar's re-sync and timing buttons move into this menu. They look like the
+   other rows there, not like the bar's pills. */
+#ytmls-more #ytmls-playback-menu > :is(#ytmls-resync-button, #ytmls-track-offset-button) {
+  display: flex !important;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 12px !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: rgb(var(--lg-ink) / 0.94) !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.01em;
+  transform: none !important;
+  filter: none !important;
+}
+#ytmls-more
+  #ytmls-playback-menu
+  > :is(#ytmls-resync-button, #ytmls-track-offset-button):not(:disabled):is(
+    :hover,
+    :focus-visible,
+    [aria-expanded='true']
+  ) {
+  background: rgb(var(--lg-ink) / 0.12) !important;
+}
+#ytmls-more #ytmls-playback-menu > :is(#ytmls-resync-button, #ytmls-track-offset-button)::before,
+#ytmls-more #ytmls-playback-menu > :is(#ytmls-resync-button, #ytmls-track-offset-button)::after {
+  display: none !important;
+}
+#ytmls-more #ytmls-playback-menu :is(.ytmls-resync-icon, .ytmls-track-offset-icon) {
+  width: 18px !important;
+  height: 18px !important;
+  flex: 0 0 18px !important;
+  opacity: 0.9 !important;
+  fill: currentColor;
+}
+/* The status dot sits on the clock icon's corner instead of taking its own column. */
+#ytmls-more #ytmls-playback-menu > :is(#ytmls-resync-button, #ytmls-track-offset-button) {
+  justify-content: flex-start !important;
+  max-width: none !important;
+  min-width: 0 !important;
+}
+#ytmls-more #ytmls-playback-menu :is(.ytmls-resync-label, .ytmls-track-offset-label) {
+  display: inline !important;
+}
+#ytmls-more #ytmls-playback-menu #ytmls-track-offset-button {
+  position: relative;
+}
+#ytmls-more #ytmls-playback-menu #ytmls-track-offset-button .ytmls-track-health {
+  position: absolute;
+  left: 24px;
+  top: 9px;
+  margin: 0 !important;
+}
+
+/* ==========================================================================
+   YouTube Music's own controls, restyled to sit with the glass above (only while the
+   extension's theme is on, html.music-glass).
+   ========================================================================== */
+
+/* ---------- Player-page tabs (次のコンテンツ / 歌詞 / コメント / 関連): an iPhone segmented control ----------
+   A recessed capsule; the chosen tab is a clear glass bead instead of an underline. */
+html.music-glass ytmusic-player-page tp-yt-paper-tabs {
+  --paper-tabs-selection-bar-color: transparent;
+  height: 38px !important;
+  margin: 8px 0 6px !important;
+  padding: 3px !important;
+  box-sizing: border-box;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: rgb(0 0 0 / 0.18) !important;
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.22),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.07) !important;
+}
+html.music-glass ytmusic-player-page tp-yt-paper-tabs #selectionBar {
+  display: none !important;
+}
+/* Its scroll buttons (YouTube Music's tab bar can keep them, invisible, at its ends) are not drawn
+   and take no room: a press at the bar's end went to them and did nothing. */
+html.music-glass ytmusic-player-page tp-yt-paper-tabs > :is(tp-yt-paper-icon-button, paper-icon-button, #left, #right) {
+  display: none !important;
+}
+html.music-glass ytmusic-player-page tp-yt-paper-tabs tp-yt-paper-tab {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  padding: 0 10px !important;
+  box-sizing: border-box;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent;
+  /* Dimmed by color, not opacity (playing-screen.css), so the chosen bead stays clear glass. */
+  opacity: 1 !important;
+  color: rgb(255 255 255 / 0.62) !important;
+  font-size: 13px !important;
+  transition:
+    background-color 0.28s ease,
+    box-shadow 0.28s ease,
+    color 0.2s ease !important;
+}
+html.music-glass
+  ytmusic-player-page
+  tp-yt-paper-tabs
+  tp-yt-paper-tab:not([aria-disabled='true']):not([disabled]):hover {
+  color: rgb(255 255 255 / 0.86) !important;
+  background: rgb(255 255 255 / 0.05);
+}
+/* The chosen tab: white text; the glass bead (glass-segment.js) is its background. No glass on the tab
+   itself: a tab YouTube Music still marked from before (iron-selected left behind, or the bar's
+   classes rewritten) showed it as a second bead. */
+html.music-glass ytmusic-player-page tp-yt-paper-tabs tp-yt-paper-tab[aria-selected='true'] {
+  color: #fff !important;
+}
+html.music-glass
+  ytmusic-player-page
+  tp-yt-paper-tabs:not(:has(tp-yt-paper-tab[aria-selected='true']))
+  tp-yt-paper-tab.iron-selected {
+  color: #fff !important;
+}
+html.music-glass ytmusic-player-page tp-yt-paper-tabs tp-yt-paper-tab:is([aria-selected='true'], .iron-selected) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html.music-glass ytmusic-player-page tp-yt-paper-tabs tp-yt-paper-tab :is(.tab-content, .tab-content *) {
+  border: 0 !important;
+}
+html.music-glass ytmusic-player-page tp-yt-paper-tabs tp-yt-paper-tab :is(.tab-content, [style-target='tab-content']) {
+  opacity: 1 !important;
+}
+html.music-glass ytmusic-player-page tp-yt-paper-tabs tp-yt-paper-tab:is([disabled], [aria-disabled='true']) {
+  color: rgb(255 255 255 / 0.28) !important;
+}
+/* The ripple would spill out of the rounded tab as a square. */
+html.music-glass
+  ytmusic-player-page
+  tp-yt-paper-tabs
+  tp-yt-paper-tab
+  :is(paper-ripple, tp-yt-paper-ripple, yt-interaction) {
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+/* ---------- Seek bar: a thin white line like Apple Music, a little thicker under the pointer ---------- */
+html.music-glass ytmusic-player-bar {
+  --paper-slider-active-color: rgb(255 255 255 / 0.92);
+  --paper-slider-knob-color: #fff;
+  --paper-slider-knob-start-color: #fff;
+  --paper-slider-knob-start-border-color: transparent;
+  --paper-slider-pin-color: #fff;
+  --paper-slider-secondary-color: rgb(255 255 255 / 0.3);
+  --paper-slider-container-color: rgb(255 255 255 / 0.16);
+}
+html.music-glass ytmusic-player-bar #progress-bar #progressContainer {
+  height: 3px !important;
+  border-radius: 999px !important;
+  overflow: hidden;
+  transition: height 0.22s cubic-bezier(0.3, 0.7, 0.25, 1) !important;
+}
+html.music-glass ytmusic-player-bar #progress-bar:is(:hover, [dragging], .dragging) #progressContainer {
+  height: 6px !important;
+}
+html.music-glass ytmusic-player-bar #progress-bar #sliderKnobInner {
+  background-color: #fff !important;
+  border-color: transparent !important;
+  box-shadow:
+    0 1px 4px rgb(0 0 0 / 0.35),
+    0 0 0 0.5px rgb(0 0 0 / 0.08);
+}
+
+/* ---------- Search field: clear glass ---------- */
+html.music-glass ytmusic-search-box {
+  border-radius: 14px !important;
+  background: rgb(255 255 255 / 0.08) !important;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.14),
+    inset 0 -8px 12px -12px rgb(255 255 255 / 0.3),
+    0 4px 16px rgb(0 0 0 / 0.12) !important;
+  backdrop-filter: blur(20px) saturate(160%);
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+html.music-glass ytmusic-search-box:is(:hover, :focus-within) {
+  background: rgb(255 255 255 / 0.12) !important;
+}
+html.music-glass ytmusic-search-box[opened] {
+  background: rgb(36 36 40 / 0.72) !important;
+}
+/* The field's own box inside goes clear, so there is one glass, not a box in a box. */
+html.music-glass ytmusic-search-box :is(.search-box, #input-box, .search-container) {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ---------- Side menu: the chosen entry (ホーム etc.) is a clear glass bead ---------- */
+html.music-glass :is(ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-renderer)[active] {
+  border-radius: 14px !important;
+  background: rgb(255 255 255 / 0.12) !important;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.14),
+    inset 0 -6px 10px -9px rgb(255 255 255 / 0.3),
+    0 4px 14px rgb(0 0 0 / 0.16);
+  backdrop-filter: blur(12px) saturate(150%);
+}
+html.music-glass
+  :is(ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-renderer)[active]
+  :is(tp-yt-paper-item, a, #item, .item) {
+  background: transparent !important;
+}
+html.music-glass :is(ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-renderer):not([active]):hover {
+  border-radius: 14px !important;
+  background: rgb(255 255 255 / 0.06) !important;
+}
+
+/* ---------- Where the lyrics came from: a quiet caption, not a button ---------- */
+html #ytmls-helpful > .ytmls-source-badge {
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  isolation: auto;
+  padding: 0 2px !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.02em;
+  color: rgb(var(--lg-ink) / 0.5) !important;
+  text-shadow: none !important;
+  opacity: 1 !important;
+}
+html #ytmls-helpful > .ytmls-source-badge::before,
+html #ytmls-helpful > .ytmls-source-badge::after {
+  display: none !important;
+}
+
+/* ---------- Artwork: softer corners and a soft shadow, so it floats a little like on Apple Music ---------- */
+html.music-glass ytmusic-player #song-image img {
+  border-radius: 14px !important;
+  box-shadow:
+    0 40px 70px -34px rgb(0 0 0 / 0.6),
+    0 18px 40px -24px rgb(0 0 0 / 0.25) !important; /* inside the edges: no dark fill under the rounded corners */
+}
+
+/* No pale box around the artwork: YouTube Music's picture holder (yt-img-shadow and the wrappers
+   inside #song-image) is wider than the square picture and paints a faint 10% white placeholder,
+   which showed as a frame on both sides. Only the picture itself is drawn. */
+html.music-glass ytmusic-player #song-image :is(yt-img-shadow, #thumbnail, div, a, picture):not(img) {
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  outline: none !important;
+}
+/* In song mode the video's own holders sit behind the square artwork, wider than it: no fill. */
+html.music-glass
+  ytmusic-player-page
+  ytmusic-player:not([video-mode])
+  :is(#player, .html5-video-player, #movie_player, #song-video, .html5-video-container, .ytp-cued-thumbnail-overlay) {
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+html.music-glass ytmusic-player-page ytmusic-player:not([video-mode]) .ytp-cued-thumbnail-overlay {
+  display: none !important;
+}
+/* Whatever else in the player paints behind the artwork in song mode (a box, its ::before/::after,
+   a frosted backdrop): cleared too. The picture, the video and the 曲/動画 switch keep their looks. */
+html.music-glass ytmusic-player-page ytmusic-player:not([video-mode]),
+html.music-glass
+  ytmusic-player-page
+  ytmusic-player:not([video-mode])
+  *:not(img, video, ytmusic-av-toggle, ytmusic-av-toggle *, [class*='ytmls-seg']),
+html.music-glass ytmusic-player-page ytmusic-player:not([video-mode])::before,
+html.music-glass ytmusic-player-page ytmusic-player:not([video-mode])::after,
+html.music-glass
+  ytmusic-player-page
+  ytmusic-player:not([video-mode])
+  *:not(img, video, ytmusic-av-toggle, ytmusic-av-toggle *, [class*='ytmls-seg'])::before,
+html.music-glass
+  ytmusic-player-page
+  ytmusic-player:not([video-mode])
+  *:not(img, video, ytmusic-av-toggle, ytmusic-av-toggle *, [class*='ytmls-seg'])::after {
+  background-color: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+}
+
+/* The tabs' glass bead can be dragged like the size control (glass-segment.js, .ytmls-tabs-glass).
+   The bead is drawn by .ytmls-seg-thumb under the labels, so the chosen tab itself goes clear. */
+html.music-glass .ytmls-tabs-segment {
+  position: relative;
+  isolation: isolate;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+html.music-glass .ytmls-tabs-segment[data-dragging='true'] {
+  cursor: grabbing;
+}
+html.music-glass .ytmls-tabs-segment > tp-yt-paper-tab {
+  position: relative;
+  z-index: 1;
+  -webkit-user-drag: none;
+  touch-action: none;
+}
+html.music-glass
+  ytmusic-player-page
+  tp-yt-paper-tabs.ytmls-tabs-glass
+  tp-yt-paper-tab:is([aria-selected='true'], .iron-selected) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html.music-glass .ytmls-tabs-segment > .ytmls-seg-thumb {
+  top: 0;
+  bottom: 0;
+  background: rgb(255 255 255 / 0.14) padding-box;
+  box-shadow:
+    inset 0 -6px 10px -9px rgb(255 255 255 / 0.3),
+    0 3px 10px rgb(0 0 0 / 0.18);
+}
+/* While dragged: the other labels dim, the one under the bead brightens and grows a little. */
+html.music-glass ytmusic-player-page .ytmls-tabs-segment[data-dragging='true'] > tp-yt-paper-tab {
+  color: rgb(255 255 255 / 0.5) !important;
+}
+html.music-glass ytmusic-player-page .ytmls-tabs-segment[data-dragging='true'] > tp-yt-paper-tab.ytmls-seg-under {
+  color: #fff !important;
+}
+html.music-glass .ytmls-tabs-segment > tp-yt-paper-tab :is(.tab-content, [style-target='tab-content']) {
+  transition: transform 0.34s var(--lg-spring);
+}
+html.music-glass
+  .ytmls-tabs-segment[data-dragging='true']
+  > tp-yt-paper-tab.ytmls-seg-under
+  :is(.tab-content, [style-target='tab-content']) {
+  transform: scale(1.08);
+}
+html.music-glass .ytmls-tabs-segment[data-lens='true'] > .ytmls-seg-thumb {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+/* Theme turned off: the tabs are YouTube Music's own again. */
+html:not(.music-glass) tp-yt-paper-tabs .ytmls-seg-thumb {
+  display: none !important;
+}
+
+/* ---------- 曲 / 動画 switch (ytmusic-av-toggle): the same segmented control as the tabs ----------
+   A recessed capsule; the chosen side is a clear glass bead (glass-segment.js, .ytmls-av-segment). */
+html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass .ytmls-av-segment {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex !important;
+  align-items: stretch;
+  gap: 0;
+  height: 34px;
+  padding: 3px !important;
+  box-sizing: border-box;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: rgb(0 0 0 / 0.18) !important;
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.22),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.07) !important;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass :is(.song-button, .video-button) {
+  position: relative;
+  z-index: 1;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  height: 100% !important;
+  padding: 0 16px !important;
+  margin: 0 !important;
+  box-sizing: border-box;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  color: rgb(255 255 255 / 0.62) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  transition: color 0.2s ease !important;
+  -webkit-user-drag: none;
+  touch-action: none;
+  cursor: pointer;
+}
+html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass :is(.song-button, .video-button):hover {
+  color: rgb(255 255 255 / 0.86) !important;
+  background: transparent !important;
+}
+html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass[playback-mode^='ATV'] .song-button,
+html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass[playback-mode^='OMV'] .video-button {
+  color: #fff !important;
+}
+html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass[toggle-disabled] :is(.song-button, .video-button),
+html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass :is(.song-button, .video-button):disabled {
+  color: rgb(255 255 255 / 0.28) !important;
+  cursor: default;
+}
+html.music-glass ytmusic-player-page .ytmls-av-segment > .ytmls-seg-thumb {
+  top: 0;
+  bottom: 0;
+  background: rgb(255 255 255 / 0.14) padding-box;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.12),
+    inset 0 -6px 10px -9px rgb(255 255 255 / 0.3),
+    0 3px 10px rgb(0 0 0 / 0.18);
+}
+html.music-glass ytmusic-player-page .ytmls-av-segment[data-dragging='true'] {
+  cursor: grabbing;
+}
+html.music-glass ytmusic-player-page .ytmls-av-segment[data-dragging='true'] > :is(.song-button, .video-button) {
+  color: rgb(255 255 255 / 0.5) !important;
+}
+html.music-glass ytmusic-player-page .ytmls-av-segment[data-dragging='true'] > .ytmls-seg-under {
+  color: #fff !important;
+}
+html.music-glass ytmusic-player-page .ytmls-av-segment[data-lens='true'] > .ytmls-seg-thumb {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+html.music-glass
+  ytmusic-player-page
+  ytmusic-av-toggle.ytmls-av-glass
+  :is(paper-ripple, tp-yt-paper-ripple, yt-interaction) {
+  border-radius: 999px;
+  overflow: hidden;
+}
+html:not(.music-glass) ytmusic-av-toggle .ytmls-seg-thumb {
+  display: none !important;
+}
+/* The switch was drawn faint on the real page (dimmed like the header controls): fully opaque,
+   and the chosen side's label white. */
+html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass,
+html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass .ytmls-av-segment,
+html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass :is(.song-button, .video-button) {
+  opacity: 1 !important;
+  filter: none !important;
+}
+html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass :is(.song-button, .video-button).ytmls-av-on {
+  color: #fff !important;
+}
+/* Unavailable (a song without a video): darker, the bead dimmed, and it does not react. */
+html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass.ytmls-av-unavailable .ytmls-av-segment {
+  background: rgb(0 0 0 / 0.38) !important;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.35) !important;
+  cursor: not-allowed;
+}
+html.music-glass
+  ytmusic-player-page
+  ytmusic-av-toggle.ytmls-av-glass.ytmls-av-unavailable
+  :is(.song-button, .video-button) {
+  color: rgb(255 255 255 / 0.3) !important;
+  cursor: not-allowed !important;
+}
+html.music-glass
+  ytmusic-player-page
+  ytmusic-av-toggle.ytmls-av-glass.ytmls-av-unavailable
+  :is(.song-button, .video-button).ytmls-av-on {
+  color: rgb(255 255 255 / 0.55) !important;
+}
+html.music-glass
+  ytmusic-player-page
+  ytmusic-av-toggle.ytmls-av-glass.ytmls-av-unavailable
+  .ytmls-av-segment
+  > .ytmls-seg-thumb {
+  opacity: 0.4;
+  box-shadow: none;
+}
+
+/* ---------- Lyrics candidates pane: easy to read, in the same glass as its surroundings ----------
+   The clear glass let a light cover wash the text out; a solid dark panel stood apart from the
+   tabs and capsules around it. Middle ground: the same glass, a little deeper (a soft dark tint
+   under a strong blur, so the cover's colours still come through), light glass rows like the tabs,
+   and the chosen row as brighter glass with a check, like the selected tab. */
+/* The その他 menu, the timing popover and the reload notice use the same glass (the manual search,
+   edit and reading panes open in the same pane as the candidates). */
+:root:not([data-ytmls-theme='light'])
+  :is(
+    #ytmls-panel #ytmls-tools-pane,
+    #ytmls-more > .ytmls-more-menu,
+    #ytmls-track-offset-popover,
+    #ytmls-reload-notice
+  ) {
+  /* No top sheen here: it brightened the heading area just where the title and note sit. */
+  background:
+    linear-gradient(rgb(16 14 18 / 0.52), rgb(16 14 18 / 0.52)) padding-box,
+    var(--lg-rim) border-box !important;
+  backdrop-filter: blur(28px) saturate(170%) !important;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.35) !important;
+}
+:root:not([data-ytmls-theme='light']) #ytmls-tools-pane .ytmls-tools-heading {
+  color: #fff !important;
+  font-size: 16px;
+  font-weight: 700;
+}
+:root:not([data-ytmls-theme='light'])
+  :is(#ytmls-more > .ytmls-more-menu, #ytmls-track-offset-popover)
+  .ytmls-menu-label {
+  color: rgb(255 255 255 / 0.62) !important;
+}
+:root:not([data-ytmls-theme='light'])
+  :is(#ytmls-tools-pane, #ytmls-track-offset-popover)
+  :is(.hint, .ytmls-local-message, p) {
+  color: rgb(255 255 255 / 0.72);
+}
+:root:not([data-ytmls-theme='light']) #ytmls-tools-pane .ytmls-recommendation-note {
+  color: rgb(255 255 255 / 0.7) !important;
+}
+:root:not([data-ytmls-theme='light']) #ytmls-tools-pane .ytmls-candidate-row {
+  background: rgb(255 255 255 / 0.07) !important;
+  border-color: transparent !important;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08) !important;
+}
+:root:not([data-ytmls-theme='light']) #ytmls-tools-pane .ytmls-candidate-row:hover {
+  background: rgb(255 255 255 / 0.11) !important;
+}
+:root:not([data-ytmls-theme='light']) #ytmls-tools-pane .ytmls-candidate-label {
+  color: #fff !important;
+  font-weight: 650 !important;
+}
+:root:not([data-ytmls-theme='light']) #ytmls-tools-pane .ytmls-candidate-meta {
+  color: rgb(255 255 255 / 0.68) !important;
+}
+:root:not([data-ytmls-theme='light'])
+  #ytmls-tools-pane
+  .ytmls-candidate-row:has(.ytmls-candidate-item[data-active='true']) {
+  background: rgb(255 255 255 / 0.17) !important;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.16),
+    inset 0 1px 0 rgb(255 255 255 / 0.14) !important;
+}
+:root:not([data-ytmls-theme='light']) #ytmls-tools-pane .ytmls-candidate-item[data-active='true'] {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+:root:not([data-ytmls-theme='light']) #ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge {
+  background: rgb(255 255 255 / 0.12) !important;
+  color: #fff !important;
+}
+:root:not([data-ytmls-theme='light']) #ytmls-tools-pane .ytmls-candidate-pin {
+  color: #fff !important;
+}
+/* The その他 menu draws its rim with its own ring: only the tint here. */
+:root:not([data-ytmls-theme='light']) #ytmls-more > .ytmls-more-menu.ytmls-more-menu {
+  background: linear-gradient(rgb(16 14 18 / 0.52), rgb(16 14 18 / 0.52)) padding-box !important;
+}
+/* A song without YouTube Music lyrics: its 歌詞 tab is disabled and the extension puts its own 歌詞
+   button over it (external-tab.js). The tabs' glass bead moves there like on any tab (glass-segment.js
+   treats that tab as chosen while those lyrics are open); the button itself is only a clear target. */
+html.music-glass #ytmls-external-tab,
+html.music-glass #ytmls-external-tab[aria-expanded='true'] {
+  border-bottom: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+/* Its label (YouTube Music's own label underneath is cleared): like the other tabs' labels. */
+html.music-glass #ytmls-external-tab {
+  color: rgb(255 255 255 / 0.62) !important;
+}
+html.music-glass #ytmls-external-tab:hover {
+  color: rgb(255 255 255 / 0.86) !important;
+}
+html.music-glass #ytmls-external-tab[aria-expanded='true'] {
+  color: #fff !important;
+}
+html.music-glass.ytmls-external-lyrics-open
+  ytmusic-player-page
+  tp-yt-paper-tabs.ytmls-tabs-glass
+  tp-yt-paper-tab:is([aria-selected='true'], .iron-selected):not(.ytmls-external-native-label) {
+  color: rgb(255 255 255 / 0.62) !important;
+}
+/* その他: compact rows, so the whole menu fits on screen (the "only after loading" notes stay as
+   small lines under their rows, closer). */
+#ytmls-more .ytmls-menu-group > .ytmls-tool-button,
+#ytmls-more .ytmls-diagnostic-details > summary {
+  min-height: 32px;
+  font-size: 13.5px !important;
+  gap: 10px;
+}
+#ytmls-more .ytmls-menu-label {
+  padding: 4px 12px 2px !important;
+}
+#ytmls-more .ytmls-menu-hint {
+  margin: -3px 0 2px;
+  padding-left: 40px;
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+#ytmls-more .ytmls-menu-group + .ytmls-menu-group {
+  margin-top: 4px;
+  padding-top: 4px;
+}
+#ytmls-more .ytmls-size-presets {
+  margin: 2px 4px 4px !important;
+}
+/* The whole menu without scrolling (helpful-ui.js packMoreMenu): rows waiting for the lyrics lose the
+   line under each of them (they are faded already), and on a short window the rows get a little lower. */
+#ytmls-more .ytmls-hints-merged .ytmls-menu-hint[data-common] {
+  display: none;
+}
+#ytmls-more .ytmls-menu-compact .ytmls-menu-group > button,
+#ytmls-more .ytmls-menu-compact .ytmls-diagnostic-details > summary,
+html #ytmls-more .ytmls-menu-compact .ytmls-diagnostics-button:not(#_) {
+  min-height: 28px;
+}
+#ytmls-more .ytmls-menu-compact .ytmls-menu-label {
+  padding: 2px 12px 1px !important;
+}
+#ytmls-more .ytmls-menu-compact .ytmls-menu-group + .ytmls-menu-group {
+  margin-top: 2px;
+  padding-top: 2px;
+}
+#ytmls-more .ytmls-menu-compact .ytmls-size-presets {
+  margin: 0 4px 2px !important;
+}
+/* A song without YouTube Music lyrics: the extension's 歌詞 button lets presses through to the tab
+   underneath, so the bead can be dragged from 歌詞 too (choosing it there opens those lyrics). */
+html.music-glass #ytmls-external-tab {
+  pointer-events: none;
+}
+/* The label itself is YouTube Music's own (disabled) tab label, shown like the others, so it is
+   there even when the button cannot be placed (it was blank then: label cleared, button hidden).
+   The button stays as a clear layer only. */
+html.music-glass #ytmls-external-tab,
+html.music-glass #ytmls-external-tab:hover,
+html.music-glass #ytmls-external-tab[aria-expanded='true'] {
+  color: transparent !important;
+}
+html.music-glass ytmusic-player-page tp-yt-paper-tab.ytmls-external-native-label.ytmls-external-native-label,
+html.music-glass ytmusic-player-page tp-yt-paper-tab.ytmls-external-native-label.ytmls-external-native-label * {
+  color: rgb(255 255 255 / 0.62) !important;
+}
+html.music-glass ytmusic-player-page tp-yt-paper-tab.ytmls-external-native-label.ytmls-external-native-label:hover,
+html.music-glass ytmusic-player-page tp-yt-paper-tab.ytmls-external-native-label.ytmls-external-native-label:hover * {
+  color: rgb(255 255 255 / 0.86) !important;
+}
+html.music-glass.ytmls-external-lyrics-open
+  ytmusic-player-page
+  tp-yt-paper-tab.ytmls-external-native-label.ytmls-external-native-label,
+html.music-glass.ytmls-external-lyrics-open
+  ytmusic-player-page
+  tp-yt-paper-tab.ytmls-external-native-label.ytmls-external-native-label
+  * {
+  color: #fff !important;
+}
+
+/* その他メニュー（2026-12）：switch / value rows keep their extras at the right end; the
+   ::before/::after layers of these two rows are switched off above, so the switch is its own span. */
+#ytmls-more #ytmls-playback-menu #ytmls-track-offset-button .ytmls-track-offset-label {
+  display: none !important;
+}
+#ytmls-more #ytmls-playback-menu #ytmls-track-offset-button .ytmls-menu-name {
+  display: inline !important;
+}
+#ytmls-more #ytmls-playback-menu #ytmls-track-offset-button .ytmls-menu-value {
+  display: inline-block !important;
+  margin-left: auto;
+  color: rgb(var(--lg-ink) / 0.6);
+}
+#ytmls-more .ytmls-menu-footer .ytmls-diagnostic-details > summary {
+  min-height: 34px;
+  font-size: 13px !important;
+  color: rgb(var(--lg-ink) / 0.7) !important;
+}
+
+/* ---------- 歌詞候補: a quieter list ----------
+   Each candidate is its own rounded row with a little space between (no box inside a box), the
+   name with its sync detail, line count and recommendation on one small line under it, and a
+   round pin button at the right. The chosen one is tinted with the cover's color and checked. */
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px !important;
+  padding: 4px 6px 4px 4px !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: rgb(var(--lg-ink) / 0.06) !important;
+  box-shadow: none !important;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row::before {
+  display: none !important;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row:hover {
+  background: rgb(var(--lg-ink) / 0.1) !important;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row:has(.ytmls-candidate-item[data-active='true']) {
+  background: color-mix(in srgb, rgb(var(--ytmls-art-accent, 255 78 106)) 18%, transparent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, rgb(var(--ytmls-art-accent, 255 78 106)) 35%, transparent) !important;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-item {
+  flex: 1 1 auto !important;
+  min-width: 0;
+  padding: 8px 10px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-label {
+  font-size: 14px !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  font-size: 12px;
+}
+html:root #ytmls-panel #ytmls-tools-pane .ytmls-candidate-sub .ytmls-recommendation-badge.ytmls-recommendation-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: rgb(var(--lg-ink) / 0.78) !important;
+  white-space: nowrap;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-pin {
+  flex: 0 0 34px !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  max-width: 34px !important;
+  height: 34px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  border-radius: 50% !important;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-pin::before {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-pin[data-pinned='true'] {
+  color: rgb(var(--ytmls-art-accent, 255 78 106)) !important;
+}
+
+/* ---------- Native pickers inside the panes, in step with the glass ----------
+   The list a <select> opens is drawn by the browser: with the pane's white text it came out white on
+   light grey. A dark color scheme and dark options make it a dark list with light text (light ones
+   on the light theme). The file picker's button becomes a glass chip like the pane's other buttons,
+   and its "no file" text a quiet grey. */
+#ytmls-tools-pane select {
+  color-scheme: dark;
+}
+#ytmls-tools-pane select option {
+  background-color: #2b2730;
+  color: #f2f2f4;
+}
+:root[data-ytmls-theme='light'] #ytmls-tools-pane select {
+  color-scheme: light;
+}
+:root[data-ytmls-theme='light'] #ytmls-tools-pane select option {
+  background-color: #fff;
+  color: #1d1d1f;
+}
+#ytmls-tools-pane input[type='file'] {
+  max-width: 100%;
+  color: rgb(var(--lg-ink) / 0.6);
+  font-size: 12px;
+  font-family: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+#ytmls-tools-pane input[type='file']::file-selector-button {
+  margin-right: 10px;
+  padding: 6px 14px;
+  min-height: 30px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  background:
+    linear-gradient(rgb(var(--lg-ink) / 0.09), rgb(var(--lg-ink) / 0.09)) padding-box,
+    linear-gradient(160deg, rgb(255 255 255 / 0.38), rgb(255 255 255 / 0.06) 45%, rgb(255 255 255 / 0.16)) border-box;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
+  color: rgb(var(--lg-ink) / 0.92);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  transition:
+    filter 0.16s ease,
+    transform 0.3s var(--lg-spring);
+}
+#ytmls-tools-pane input[type='file']:hover::file-selector-button {
+  filter: brightness(1.25);
+}
+#ytmls-tools-pane input[type='file']:active::file-selector-button {
+  transform: scale(0.96);
+}
+#ytmls-tools-pane input[type='file']:focus-visible {
+  outline: none;
+}
+#ytmls-tools-pane input[type='file']:focus-visible::file-selector-button {
+  box-shadow: 0 0 0 2px rgb(var(--lg-ink) / 0.5);
+}
+
+/* ---------- 歌詞のタイミング (timing-offset.js) ----------
+   Parts that do not apply stay hidden ([hidden] beat the rows' own display), the note sits apart
+   from the title, and the line being adjusted is a quiet small line, not a big box. */
+#ytmls-track-offset-popover > .ytmls-track-offset-help:not(.ytmls-track-offset-intro) {
+  margin: 4px 0 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgb(var(--lg-ink) / 0.66);
+}
+#ytmls-track-offset-popover .ytmls-track-offset-reset-all {
+  margin-top: 10px;
+}
+
+/* 今の歌詞に戻る hides once you are back at the current line (the pill's display must not keep it). */
+#ytmls-helpful > button.ytmls-tool-button[hidden] {
+  display: none !important;
+}
+
+/* 今の歌詞に戻る in fullscreen wears the same glass as 閉じる beside it (the pill rules above), but keeps
+   its own showing: hidden until the lyrics are scrolled away, with its fade and small drop. */
+html #ytmls-fullscreen .ytmls-full-return {
+  opacity: 0 !important;
+  transition:
+    opacity 0.2s ease,
+    translate 0.25s cubic-bezier(0.2, 0.9, 0.3, 1),
+    box-shadow 0.2s ease,
+    color 0.16s ease !important;
+}
+html #ytmls-fullscreen[data-browsing='true'][data-tracking-mode='auto'] .ytmls-full-return {
+  opacity: 1 !important;
+}
+/* The two top-right buttons in fullscreen: the same type and size (閉じる had the browser's default
+   button font). */
+html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
+  padding: 10px 16px !important;
+  font:
+    600 13.5px/1.2 -apple-system,
+    BlinkMacSystemFont,
+    'Hiragino Sans',
+    'Noto Sans JP',
+    'Segoe UI',
+    Roboto,
+    sans-serif !important;
+}
+
+/* その他 → 再生・同期: 歌詞を読み込み直す and タイミング調整 in the same compact rows as the other items
+   (they kept the older 14px / 38px rows and the browser's button font). */
+#ytmls-more #ytmls-playback-menu > :is(#ytmls-resync-button, #ytmls-track-offset-button) {
+  min-height: 32px !important;
+  font-size: 13.5px !important;
+  gap: 10px !important;
+  font-family: inherit !important;
+}
+
+/* Form controls and buttons on the extension's surfaces take the surrounding type, never the
+   browser's default control font (Arial). Zero specificity: any font a rule gives them still wins. */
+:where(#ytmls-panel, #ytmls-tools-pane, #ytmls-track-offset-popover, #ytmls-fullscreen, #ytmls-am)
+  :where(button, input, select, textarea) {
+  font-family: inherit;
+}
+/* Text fields take the size used on the other panes (the browser's default was 13.33px). */
+:where(#ytmls-panel, #ytmls-tools-pane, #ytmls-track-offset-popover)
+  :where(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select) {
+  font-size: 13px;
+}
+/* タイミング調整: the text button reads like the panes' buttons (it was smaller and heavier). */
+#ytmls-track-offset-popover .ytmls-track-offset-add {
+  font-size: 12.5px !important;
+  font-weight: 650 !important;
+}
+
+/* ---------- 歌詞のタイミング: one correction open at a time ----------
+   The open one (is-selected) shows its slider and buttons; the others are one-line rows (start, value,
+   a chevron) that open when pressed, like a list in Settings. */
+#ytmls-track-offset-popover .ytmls-track-offset-points {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) {
+  padding: 0 !important;
+  box-shadow: none !important;
+  background: rgb(var(--lg-ink) / 0.04) !important;
+}
+#ytmls-track-offset-popover
+  .ytmls-track-offset-group:not(.is-selected)
+  :is(.ytmls-track-offset-range, .ytmls-track-offset-ends, .ytmls-track-offset-quick) {
+  display: none !important;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) .ytmls-track-offset-row {
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 12px;
+  align-items: center !important;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+#ytmls-track-offset-popover
+  .ytmls-track-offset-group:not(.is-selected)
+  .ytmls-track-offset-row:is(:hover, :focus-visible) {
+  background: rgb(var(--lg-ink) / 0.08);
+  outline: none;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) .ytmls-track-offset-value {
+  font-size: 14px !important;
+  opacity: 0.85;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) .ytmls-track-offset-point-actions::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-left: 10px;
+  border-right: 1.6px solid currentColor;
+  border-bottom: 1.6px solid currentColor;
+  transform: rotate(-45deg);
+  opacity: 0.5;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-group.is-selected {
+  border-color: rgb(var(--lg-ink) / 0.16) !important;
+  background: rgb(var(--lg-ink) / 0.08) !important;
+}
+/* Below the list: 今の位置で区切る first and full width; the whole-song nudges only with several
+   corrections; すべての補正を削除 as a quiet text button. */
+#ytmls-track-offset-popover .ytmls-track-offset-add {
+  width: 100%;
+  margin-top: 12px !important;
+  min-height: 38px;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-intro {
+  margin: 6px 4px 0 !important;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: rgb(var(--lg-ink) / 0.58) !important;
+}
+#ytmls-track-offset-popover .ytmls-track-nudge {
+  margin-top: 8px !important;
+}
+html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-track-offset-reset-all {
+  display: block;
+  width: auto !important;
+  min-height: 0 !important;
+  margin: 10px auto 0 !important;
+  padding: 4px 10px !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  color: rgb(255 120 120 / 0.9) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+}
+html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-track-offset-reset-all::before,
+html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-track-offset-reset-all::after {
+  display: none !important;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-reset-all:hover {
+  text-decoration: underline;
+}
+#ytmls-track-offset-popover [hidden] {
+  display: none !important;
+}
+
+/* Each correction says which part of the song it moves: the lyric at its start. */
+#ytmls-track-offset-popover .ytmls-track-offset-lyric {
+  margin: 2px 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: rgb(var(--lg-ink) / 0.72);
+}
+#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) {
+  cursor: pointer;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) .ytmls-track-offset-row {
+  min-height: 34px;
+  padding-top: 4px;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) .ytmls-track-offset-lyric {
+  margin: -4px 12px 0;
+  padding-bottom: 8px;
+  padding-right: 22px;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected):hover {
+  background: rgb(var(--lg-ink) / 0.08) !important;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) .ytmls-track-offset-row:hover {
+  background: none;
+}
+
+/* その他 → 表示: this song's ふりがな / カタカナ読み / ローマ字 / 和訳 as rows that show a ✓ at the right end
+   while on (practice.js), like the items in Apple's menus, and 共通設定に戻す while the song has its own
+   settings. */
+#ytmls-more [data-icon='kana'] {
+  --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext x='12' y='17.5' text-anchor='middle' font-family='-apple-system,Hiragino Sans,Noto Sans JP,sans-serif' font-size='15' font-weight='700' fill='black'%3E%E3%81%82%3C/text%3E%3C/svg%3E");
+}
+#ytmls-more [data-icon='katakana'] {
+  --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext x='12' y='17.5' text-anchor='middle' font-family='-apple-system,Hiragino Sans,Noto Sans JP,sans-serif' font-size='15' font-weight='700' fill='black'%3E%E3%82%A2%3C/text%3E%3C/svg%3E");
+}
+#ytmls-more [data-icon='romaji'] {
+  --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext x='12' y='17.5' text-anchor='middle' font-family='-apple-system,Hiragino Sans,Noto Sans JP,sans-serif' font-size='13' font-weight='700' fill='black'%3EAb%3C/text%3E%3C/svg%3E");
+}
+#ytmls-more [data-icon='translate'] {
+  --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext x='12' y='17.5' text-anchor='middle' font-family='-apple-system,Hiragino Sans,Noto Sans JP,sans-serif' font-size='14' font-weight='700' fill='black'%3E%E8%A8%B3%3C/text%3E%3C/svg%3E");
+}
+#ytmls-more [data-icon='reset'] {
+  --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12a8 8 0 1 0 2.4-5.7'/%3E%3Cpath d='M4 4v4.5h4.5'/%3E%3C/svg%3E");
+}
+#ytmls-more .ytmls-menu-switch-row .ytmls-menu-name {
+  flex: 1 1 auto;
+}
+/* A short note as the row's second line (the 和訳 one), like a subtitle in iOS settings. */
+#ytmls-more .ytmls-menu-name > .ytmls-menu-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.3;
+  white-space: normal;
+  text-wrap: balance;
+  color: rgb(var(--lg-ink) / 0.6);
+  animation: ytmls-menu-sub-in 0.24s ease-out;
+}
+#ytmls-more .ytmls-menu-name > .ytmls-menu-sub[hidden] {
+  display: none;
+}
+#ytmls-more .ytmls-menu-switch-row:has(> .ytmls-menu-name > .ytmls-menu-sub:not([hidden])) {
+  padding-block: 5px !important;
+}
+@keyframes ytmls-menu-sub-in {
+  from {
+    opacity: 0;
+    translate: 0 -3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ytmls-more .ytmls-menu-name > .ytmls-menu-sub {
+    animation: none;
+  }
+}
+#ytmls-more .ytmls-menu-reset {
+  color: rgb(var(--lg-ink) / 0.7) !important;
+  font-size: 12.5px !important;
+}
+#ytmls-more .ytmls-menu-group > .ytmls-tool-button[hidden] {
+  display: none !important;
+}
+
+/* Every lyrics tool pane closes from a round × at its top right, the same as the timing pane's
+   (lyrics-panel.js adds it); the panes' own 閉じる buttons at the bottom are hidden. */
+#ytmls-panel #ytmls-tools-pane {
+  position: relative;
+}
+#ytmls-tools-pane > .ytmls-pane-x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0 0 2px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+  color: rgb(245 245 245);
+  font:
+    400 20px/1 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+#ytmls-tools-pane > .ytmls-pane-x:hover {
+  background: rgb(255 255 255 / 0.16);
+}
+#ytmls-tools-pane > .ytmls-pane-x:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.65);
+  outline-offset: 2px;
+}
+:root[data-ytmls-theme='light'] #ytmls-tools-pane > .ytmls-pane-x {
+  border-color: rgb(0 0 0 / 0.12);
+  background: rgb(0 0 0 / 0.05);
+  color: #1c1c1e;
+}
+#ytmls-tools-pane > .ytmls-tools-heading,
+#ytmls-tools-pane > :first-child + .ytmls-tools-heading {
+  padding-right: 40px;
+}
+#ytmls-tools-pane [data-pane-close='true'] {
+  display: none !important;
+}
+
+/* The lyrics menu button: a round "…" (Apple Music's more-actions button), as tall as the pills beside it. */
+#ytmls-tools #ytmls-more > summary.ytmls-tool-button.ytmls-more-dots-button {
+  width: 30px !important;
+  min-width: 30px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 !important;
+  justify-content: center;
+  gap: 0 !important;
+}
+#ytmls-more > summary .ytmls-more-dots {
+  display: grid;
+  place-items: center;
+  line-height: 0;
+}
+#ytmls-more > summary .ytmls-more-dots svg {
+  display: block;
+}
+
+#ytmls-more [data-icon='gear'] {
+  --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/%3E%3C/svg%3E");
+}
+
+/* The timing pane opened from the "…" menu: in the lyrics panel's flow above the lyrics, like the
+   歌詞候補 pane, so it pushes the lyrics down instead of covering them. */
+#ytmls-panel > #ytmls-track-offset-popover {
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  z-index: 3;
+  flex: 0 0 auto;
+  width: auto !important;
+  margin: 8px var(--ytmls-tools-inset, 0px) 0 0;
+  max-height: calc(100% - 60px);
+  overflow-y: auto;
+}
+
+/* ---------- Apple-style controls in the lyrics panes ----------
+   The round × is the quiet one from Apple's sheets: a filled grey circle with a small grey ×, no rim.
+   The main button (保存, 検索) is one flat accent colour, without the gloss and glow. In タイミング調整
+   the four step buttons are one joined stepper (like UIStepper), with リセット as a tinted text button
+   beside it, and 今の位置で区切る is a tinted "＋ add" row rather than a wide filled bar.
+   :not(#_) lifts these above the glass chip rules earlier in this file and in style.css. */
+html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_) {
+  width: 26px !important;
+  height: 26px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: rgb(var(--lg-ink) / 0.12) !important;
+  box-shadow: none !important;
+  color: rgb(var(--lg-ink) / 0.62) !important;
+}
+/* 10px in 26px: 8px on each side (a 9px cross left 8.5px and was drawn half a pixel off centre). */
+html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_) svg {
+  width: 10px;
+  height: 10px;
+}
+html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_) svg path {
+  stroke-width: 2.2;
+}
+html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_):hover {
+  background: rgb(var(--lg-ink) / 0.18) !important;
+  color: rgb(var(--lg-ink) / 0.78) !important;
+}
+
+html #ytmls-tools-pane :is(.ytmls-tools-primary, .ytmls-reading-primary):not(#_) {
+  border: 0 !important;
+  color: #fff !important;
+}
+html #ytmls-tools-pane :is(.ytmls-tools-primary, .ytmls-reading-primary):not(#_):hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+#ytmls-track-offset-popover .ytmls-track-offset-quick:not(.ytmls-track-nudge) {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+html #ytmls-track-offset-popover .ytmls-track-offset-quick > button.ytmls-track-offset-reset-point:not(#_) {
+  height: auto !important;
+  padding: 4px 2px !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  color: var(--lg-accent) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+}
+html #ytmls-track-offset-popover .ytmls-track-offset-quick > button.ytmls-track-offset-reset-point:not(#_):hover {
+  filter: none;
+  opacity: 0.75;
+}
+#ytmls-track-offset-popover .ytmls-stepper {
+  display: inline-flex;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 9px;
+  background: rgb(var(--lg-ink) / 0.1);
+}
+html #ytmls-track-offset-popover .ytmls-stepper > button:not(#_) {
+  position: relative;
+  width: 50px !important;
+  height: 30px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  color: rgb(var(--lg-ink) / 0.92) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.12s ease !important;
+}
+/* A hairline between the segments; the middle one (between − and ＋) a little stronger. */
+#ytmls-track-offset-popover .ytmls-stepper > button + button::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: rgb(var(--lg-ink) / 0.16);
+}
+#ytmls-track-offset-popover .ytmls-stepper > button:nth-child(3)::before {
+  top: 4px;
+  bottom: 4px;
+  background: rgb(var(--lg-ink) / 0.26);
+}
+html #ytmls-track-offset-popover .ytmls-stepper > button:not(#_):hover {
+  filter: none;
+  background: rgb(var(--lg-ink) / 0.08) !important;
+}
+html #ytmls-track-offset-popover .ytmls-stepper > button:not(#_):active {
+  background: rgb(var(--lg-ink) / 0.18) !important;
+}
+#ytmls-track-offset-popover .ytmls-stepper > button:focus-visible {
+  outline: 2px solid var(--lg-accent);
+  outline-offset: -2px;
+}
+
+html #ytmls-track-offset-popover button.ytmls-track-offset-add:not(#_) {
+  width: auto !important;
+  min-height: 0 !important;
+  margin: 12px 0 0 !important;
+  padding: 4px 2px !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  color: var(--lg-accent) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  text-align: left;
+}
+html #ytmls-track-offset-popover button.ytmls-track-offset-add:not(#_):hover:not(:disabled) {
+  filter: none;
+  opacity: 0.75;
+}
+
+/* Pop-up menus in the panes (ふりがなを編集's 編集する行, and the others) end in the small up-and-down
+   chevrons of a Mac pop-up button, not the browser's own ⌄. */
+html #ytmls-tools-pane select:not(#_) {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 30px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14' fill='none' stroke='%23ffffff' stroke-opacity='.7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5l3-3 3 3M2 9l3 3 3-3'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 11px center !important;
+  background-size: 8px 12px !important;
+}
+html:root[data-ytmls-theme='light'] #ytmls-tools-pane select:not(#_) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14' fill='none' stroke='%23000000' stroke-opacity='.55' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5l3-3 3 3M2 9l3 3 3-3'/%3E%3C/svg%3E") !important;
+}
+
+/* ---------- Fullscreen: A− / A+ as one capsule, 閉じる as a round × ----------
+   The two size buttons share one glass capsule with a hairline between them (like a segmented pair
+   in Apple's apps), instead of two separate round chips; 閉じる is a round glass button with a ×
+   (practice.js), the same height as the capsule. */
+html #ytmls-fullscreen .ytmls-full-group:not(#_) {
+  position: relative;
+  gap: 0;
+  border-radius: 999px;
+  isolation: isolate;
+  background: var(--lg-pill-fill);
+  box-shadow: var(--lg-pill-shadow);
+}
+html #ytmls-fullscreen .ytmls-full-group:not(#_)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  backdrop-filter: var(--lg-backdrop-pill);
+}
+html #ytmls-fullscreen .ytmls-full-group > button:not(#_) {
+  min-width: 46px;
+  min-height: 36px;
+  padding: 0 12px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: none !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+html #ytmls-fullscreen .ytmls-full-group > button:not(#_)::before,
+html #ytmls-fullscreen .ytmls-full-group > button:not(#_)::after {
+  display: none !important;
+}
+html #ytmls-fullscreen .ytmls-full-group > button + button:not(#_) {
+  background: linear-gradient(rgb(var(--lg-ink) / 0.22), rgb(var(--lg-ink) / 0.22)) left center / 1px 18px no-repeat !important;
+}
+html #ytmls-fullscreen .ytmls-full-group > button:not(#_):hover:not(:disabled) {
+  filter: none;
+  color: rgb(var(--lg-ink)) !important;
+}
+html #ytmls-fullscreen .ytmls-full-group > button:not(#_):disabled {
+  opacity: 0.4 !important;
+}
+/* 36px with its border, 34px inside: the 12px cross leaves 11px on each side. An 11px cross left
+   11.5px, and the browser drew it half a pixel to the right and down (it looked off centre). */
+html #ytmls-fullscreen .ytmls-full-close:not(#_) {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  padding: 0 !important;
+  line-height: 0;
+}
+html #ytmls-fullscreen .ytmls-full-close:not(#_) svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+}
+
+/* ---------- Pane buttons laid out like a Mac dialog ----------
+   The main action sits at the right end (ytmls-actions-end pushes it, or キャンセル before it, to the
+   right), other actions stay on the left; actions that delete are red text (ytmls-tools-destructive).
+   The .lrc file row is a plain row: the file's name in grey and an ordinary ファイルを選択… button. */
+:is(.ytmls-manual-actions, .ytmls-edit-actions, .ytmls-reading-actions) {
+  align-items: center;
+}
+:is(.ytmls-manual-actions, .ytmls-edit-actions, .ytmls-reading-actions) > .ytmls-actions-end {
+  margin-left: auto;
+}
+:is(.ytmls-manual-actions, .ytmls-edit-actions, .ytmls-reading-actions) > .ytmls-actions-end ~ * {
+  margin-left: 0;
+}
+html #ytmls-tools-pane .ytmls-tools-destructive:not(#_) {
+  color: #ff6961 !important;
+}
+:root[data-ytmls-theme='light'] #ytmls-tools-pane .ytmls-tools-destructive:not(#_) {
+  color: #d70015 !important;
+}
+html #ytmls-tools-pane .ytmls-tools-destructive:not(#_):disabled {
+  color: rgb(var(--lg-ink) / 0.4) !important;
+}
+html #ytmls-tools-pane .ytmls-local-file-row:not(#_) {
+  border: 0;
+  padding: 2px 2px;
+  cursor: default;
+  font-size: 12px;
+  color: rgb(var(--lg-ink) / 0.6);
+}
+#ytmls-tools-pane .ytmls-local-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#ytmls-tools-pane .ytmls-local-file-button {
+  flex: 0 0 auto;
+}
+
+/* ---------- The "…" menu, like Apple's menus ----------
+   On/off items show a ✓ in the accent colour at the right end (no switch). The text size is a small
+   palette of three "A"s of growing size (the words 小・中・大 stay as the buttons' names). Section titles
+   are small and light; the sync-health dot stays on the player bar's button, not on the menu's clock;
+   診断情報 opens into two ordinary menu items (and its summary as small grey text). */
+#ytmls-more .ytmls-menu-check {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin: 0 2px 0 auto;
+  background: var(--lg-accent);
+  opacity: 0;
+  transform: scale(0.6);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-7' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transition:
+    opacity 0.15s ease,
+    transform 0.22s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+#ytmls-more [aria-checked='true'] > .ytmls-menu-check {
+  opacity: 1;
+  transform: none;
+}
+#ytmls-more .ytmls-menu-switch-row:disabled > .ytmls-menu-check {
+  background: rgb(var(--lg-ink) / 0.5);
+}
+@media (prefers-reduced-motion: reduce) {
+  #ytmls-more .ytmls-menu-check {
+    transition: none;
+  }
+}
+
+html #ytmls-more .ytmls-size-presets > button:not(#_) {
+  font-size: 0 !important;
+}
+html #ytmls-more .ytmls-size-presets > button:not(#_)::after {
+  content: 'A';
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  font-weight: 500;
+  line-height: 1;
+}
+html #ytmls-more .ytmls-size-presets > button[data-size='26']:not(#_)::after {
+  font-size: 12px;
+}
+html #ytmls-more .ytmls-size-presets > button[data-size='32']:not(#_)::after {
+  font-size: 15px;
+}
+html #ytmls-more .ytmls-size-presets > button[data-size='40']:not(#_)::after {
+  font-size: 19px;
+}
+
+html #ytmls-more .ytmls-menu-label:not(#_) {
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0;
+}
+#ytmls-more .ytmls-track-health {
+  display: none !important;
+}
+
+html #ytmls-more .ytmls-diagnostic-details #ytmls-diagnostics:not(#_) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 2px 0 4px;
+  color: rgb(var(--lg-ink) / 0.55);
+  font-size: 11px;
+}
+html #ytmls-more .ytmls-diagnostic-details .ytmls-diagnostics-summary:not(#_) {
+  order: 2;
+  padding: 4px 12px 2px 42px;
+  white-space: normal;
+}
+html #ytmls-more .ytmls-diagnostics-buttons:not(#_) {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+html #ytmls-more .ytmls-diagnostics-button:not(#_) {
+  /* The same gap, height and size as the rows above (the icons and words line up with 設定…). */
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: rgb(var(--lg-ink) / 0.94);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+html #ytmls-more .ytmls-diagnostics-button:not(#_):is(:hover, :focus-visible) {
+  background: rgb(var(--lg-ink) / 0.12);
+  outline: none;
+}
+html #ytmls-more .ytmls-diagnostics-button[data-icon]:not(#_)::before {
+  content: '';
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  opacity: 0.9;
+  mask: var(--lg-icon) center / contain no-repeat;
+}
+#ytmls-more [data-icon='copy'] {
+  --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='12' height='12' rx='2.5'/%3E%3Cpath d='M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8'/%3E%3C/svg%3E");
+}
+
+/* ---------- The panes opened from the "…" menu, like Apple's sheets ----------
+   Text fields are plain filled rounded fields (no inner shadow, no rim); the one being typed in gets
+   the soft accent ring of a Mac focus ring instead of a bright glow. 歌詞を検索's two fields are one
+   rounded group with a label on the left of each row (a form in Apple's settings). Field titles above
+   a field (編集する行 and the others) are small grey text, not bold headings; LRC times line up. */
+html
+  #ytmls-tools-pane
+  :is(input[type='text'], input[type='search'], input[type='number'], input:not([type]), textarea, select):not(#_) {
+  border: 0 !important;
+  border-radius: 8px !important;
+  background-color: rgb(var(--lg-ink) / 0.08) !important;
+  box-shadow: none !important;
+  outline: none !important;
+  transition: box-shadow 0.15s ease;
+}
+html
+  #ytmls-tools-pane
+  :is(input[type='text'], input[type='search'], input[type='number'], input:not([type]), textarea, select):not(
+    #_
+  ):focus-visible,
+html #ytmls-tools-pane :is(textarea, input[type='text']):not(#_):focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lg-accent) 45%, transparent) !important;
+}
+#ytmls-tools-pane :is(.ytmls-edit-textarea, .ytmls-local-lrc-textarea) {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+
+#ytmls-tools-pane .ytmls-manual-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+#ytmls-tools-pane .ytmls-form-group {
+  border-radius: 10px;
+  background: rgb(var(--lg-ink) / 0.08);
+  overflow: hidden;
+}
+#ytmls-tools-pane .ytmls-form-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 12px;
+  cursor: text;
+}
+#ytmls-tools-pane .ytmls-form-row + .ytmls-form-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 12px;
+  right: 0;
+  height: 0.5px;
+  background: rgb(var(--lg-ink) / 0.18);
+}
+#ytmls-tools-pane .ytmls-form-label {
+  flex: 0 0 6.5em;
+  font-size: 13px;
+  color: rgb(var(--lg-ink) / 0.62);
+}
+html #ytmls-tools-pane .ytmls-form-row > input:not(#_) {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 13.5px;
+}
+#ytmls-tools-pane .ytmls-form-row:focus-within {
+  background: rgb(var(--lg-ink) / 0.05);
+}
+#ytmls-tools-pane .ytmls-form-row > input:focus-visible {
+  outline: none;
+}
+
+html #ytmls-tools-pane .ytmls-reading-field :is(label, .ytmls-reading-field-label):not(#_),
+html #ytmls-tools-pane .ytmls-reading-editor #ytmls-reading-form > .ytmls-reading-field > label:not(#_) {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: rgb(var(--lg-ink) / 0.62) !important;
+}
+/* The rows of 歌詞を検索 show no ring of their own (the row's tint marks the field being typed in). */
+html #ytmls-tools-pane .ytmls-form-row > input:not(#_):is(:focus, :focus-visible) {
+  box-shadow: none !important;
+}
+/* 読み仮名を準備中… sits under the "…" button: hidden while the menu or a pane is open, where it lay
+   over the pane's ×. */
+html.ytmls-lyrics-menu-open #ytmls-reading-status {
+  display: none !important;
+}
+#ytmls-tools:has(#ytmls-track-offset-button[aria-expanded='true']) #ytmls-reading-status {
+  display: none !important;
+}
+
+/* 歌詞候補: only the best candidate says おすすめ, as small accent-coloured text (no coloured dot, no score). */
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-sub .ytmls-recommendation-badge[data-level='best']:not(#_) {
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  color: var(--lg-accent) !important;
+  font-weight: 600 !important;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge[data-level='best']:not(#_)::before {
+  display: none !important;
+}
+
+/* ---------- Pane buttons: the label in the middle, the main one a proper button ----------
+   Every pane button centres its label both ways in a fixed height, so it does not sit high in fonts
+   whose line box is uneven (Japanese fonts on Windows). The main button (保存, 検索) is as wide as
+   キャンセル at least, with the faint top light and soft shadow of a Mac default button (flat and
+   narrow it read as cheap). */
+html
+  #ytmls-tools-pane
+  :is(.ytmls-edit-actions, .ytmls-manual-actions, .ytmls-reading-actions, .ytmls-local-file-row)
+  > button:not(#_) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 16px !important;
+  line-height: 1 !important;
+  white-space: nowrap;
+}
+html #ytmls-tools-pane :is(.ytmls-tools-primary, .ytmls-reading-primary):not(#_) {
+  min-width: 84px;
+  font-weight: 700 !important;
+  letter-spacing: 0.02em;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 60%), var(--lg-accent) !important;
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.45),
+    0 1px 3px rgb(0 0 0 / 0.25) !important;
+}
+html #ytmls-tools-pane :is(.ytmls-tools-primary, .ytmls-reading-primary):not(#_):active:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+/* ---------- Pop-up menus in the panes, open: like a Mac pop-up menu ----------
+   With Chrome's customizable select (135 and later): a rounded, solid list with the chosen line
+   ticked on the left, the line under the pointer in the accent colour, one line per item (long
+   lyrics end in "…"). Older Chrome keeps the browser's own list. The closed field keeps its own
+   chevrons (above), so the browser's icon is hidden. */
+@supports (appearance: base-select) {
+  html #ytmls-tools-pane select:not(#_),
+  html #ytmls-tools-pane select:not(#_)::picker(select) {
+    appearance: base-select;
+  }
+  html #ytmls-tools-pane select:not(#_) {
+    display: flex;
+    align-items: center;
+  }
+  html #ytmls-tools-pane select:not(#_)::picker-icon {
+    display: none;
+  }
+  html #ytmls-tools-pane select:not(#_)::picker(select) {
+    box-sizing: border-box;
+    padding: 5px;
+    margin-block: 6px;
+    border: 0.5px solid rgb(255 255 255 / 0.14);
+    border-radius: 12px;
+    /* Solid: even a little see-through let the glowing lyric line behind show over the list. */
+    background: rgb(38 36 44) !important;
+    color: #f2f2f4;
+    box-shadow:
+      0 18px 44px rgb(0 0 0 / 0.45),
+      0 2px 8px rgb(0 0 0 / 0.25);
+    max-height: min(320px, 60vh);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  html #ytmls-tools-pane select option:not(#_) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 4px 10px 4px 6px;
+    border-radius: 6px;
+    background: none;
+    color: inherit;
+    font-size: 13px;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: default;
+  }
+  html #ytmls-tools-pane select option:not(#_)::checkmark {
+    flex: 0 0 14px;
+    width: 14px;
+    font-size: 12px;
+    text-align: center;
+  }
+  html #ytmls-tools-pane select option:not(#_):checked {
+    font-weight: 600;
+    background: none;
+  }
+  html #ytmls-tools-pane select option:not(#_):is(:hover, :focus-visible) {
+    background: var(--lg-accent);
+    color: #fff;
+    outline: none;
+  }
+  :root[data-ytmls-theme='light'] #ytmls-tools-pane select:not(#_)::picker(select) {
+    background: rgb(250 249 252) !important;
+    color: #1d1d1f;
+    border-color: rgb(0 0 0 / 0.1);
+    box-shadow:
+      0 18px 44px rgb(40 30 70 / 0.2),
+      0 2px 8px rgb(0 0 0 / 0.08);
+  }
+}
+
+/* タイミング調整: 元に戻す after 歌い出しで押して合わせる, a small tinted text button in the result line. */
+html #ytmls-track-offset-popover .ytmls-track-offset-tap-undo:not(#_) {
+  display: inline;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  font-weight: 650;
+  color: var(--lg-accent);
+  cursor: pointer;
+}
+html #ytmls-track-offset-popover .ytmls-track-offset-tap-undo:not(#_):hover {
+  opacity: 0.75;
+}
+html #ytmls-track-offset-popover .ytmls-track-offset-tap-undo:not(#_):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* 歌詞から言葉を探す (lyrics-panel.js renderLyricsFindPane): a search field, then the lines that have
+   the word, each with the time it jumps to; the matching part marked in the accent colour. */
+#ytmls-more [data-icon='find'] {
+  --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h12M4 11h7M4 16h5'/%3E%3Ccircle cx='16' cy='15' r='3.6'/%3E%3Cpath d='m18.6 17.6 2.4 2.4'/%3E%3C/svg%3E");
+}
+#ytmls-tools-pane .ytmls-find-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 10px 0 8px;
+  padding: 8px 12px;
+  border: 0;
+  outline: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+#ytmls-tools-pane .ytmls-find-input:focus-visible {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--lg-accent) 70%, transparent) !important;
+}
+#ytmls-tools-pane .ytmls-find-results {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+html #ytmls-tools-pane button.ytmls-find-result:not(#_) {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  margin: 0;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+html #ytmls-tools-pane button.ytmls-find-result:not(#_):hover:not(:disabled) {
+  background: rgb(var(--lg-ink) / 0.1);
+}
+html #ytmls-tools-pane button.ytmls-find-result:not(#_):disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#ytmls-tools-pane .ytmls-find-time {
+  flex: none;
+  min-width: 3.2em;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--lg-ink) / 0.55);
+}
+#ytmls-tools-pane .ytmls-find-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#ytmls-tools-pane .ytmls-find-text mark {
+  background: none;
+  color: var(--lg-accent);
+  font-weight: 700;
+}
+#ytmls-tools-pane .ytmls-find-note {
+  margin: 6px 10px;
+  font-size: 12.5px;
+  color: rgb(var(--lg-ink) / 0.6);
+}
+#ytmls-tools-pane .ytmls-find-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+/* The compact menu also lowers 歌詞を読み込み直す and タイミング調整 (their own height above wins otherwise). */
+#ytmls-more .ytmls-menu-compact #ytmls-playback-menu > :is(#ytmls-resync-button, #ytmls-track-offset-button) {
+  min-height: 28px !important;
+}
+
+/* ---------- Light that follows the pointer on the glass (helpful-ui.js, ytmls-lg-follow) ----------
+   While the pointer moves over the "…" menu or a pane, a soft light rests under it on the surface,
+   and on the menu its rim glints a little brighter near it; it fades away when the pointer leaves.
+   --lg-hot is a registered number so the light can fade in and out. None of the three is inherited:
+   only the two pseudo-elements that draw the light take them, else every row of the menu was styled
+   again at each move of the pointer. */
+@property --lg-hot {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --lg-mx {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --lg-my {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+:is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane)::after,
+#ytmls-more > .ytmls-more-menu::before {
+  --lg-hot: inherit;
+  --lg-mx: inherit;
+  --lg-my: inherit;
+}
+:is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane) {
+  --lg-hot: 0;
+  transition: --lg-hot 0.45s ease;
+}
+:is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane).ytmls-lg-follow {
+  --lg-hot: 1;
+  transition-duration: 0.2s;
+}
+:is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(
+    220px circle at var(--lg-mx) var(--lg-my),
+    rgb(255 255 255 / calc(0.1 * var(--lg-hot))),
+    transparent 65%
+  );
+  mix-blend-mode: plus-lighter;
+}
+#ytmls-more > .ytmls-more-menu::before {
+  background:
+    radial-gradient(
+      130px circle at var(--lg-mx) var(--lg-my),
+      rgb(255 255 255 / calc(0.9 * var(--lg-hot))),
+      transparent 70%
+    ),
+    var(--lg-glint);
+}
+:root[data-ytmls-theme='light'] :is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane)::after {
+  mix-blend-mode: normal;
+  background: radial-gradient(
+    220px circle at var(--lg-mx) var(--lg-my),
+    rgb(255 255 255 / calc(0.35 * var(--lg-hot))),
+    transparent 65%
+  );
+}
+html.ytmls-extra-motion-disabled :is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane)::after {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#ytmls-more > .ytmls-more-menu, #ytmls-tools-pane)::after {
+    display: none;
+  }
+}
+
+/* ---------- Saved: a check that springs in (helpful-ui.js showSavedPop) ---------- */
+.ytmls-saved-pop {
+  position: fixed;
+  left: 50%;
+  top: 84px;
+  z-index: 2147483600;
+  translate: -50% 0;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 9px;
+  border-radius: 999px;
+  background: rgb(22 20 26 / 0.72);
+  color: #fff;
+  font:
+    600 13px/1.2 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+  backdrop-filter: blur(20px) saturate(170%);
+  animation: ytmlsSavedIn 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+#ytmls-fullscreen > .ytmls-saved-pop {
+  position: absolute;
+  top: 72px;
+}
+.ytmls-saved-pop.is-leaving {
+  animation: ytmlsSavedOut 0.3s ease both;
+}
+.ytmls-saved-check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #34c759;
+  position: relative;
+  animation: ytmlsSavedCheck 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) 0.05s both;
+}
+.ytmls-saved-check::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  background: #fff;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-7' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+@keyframes ytmlsSavedIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.92);
+  }
+}
+@keyframes ytmlsSavedOut {
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+}
+@keyframes ytmlsSavedCheck {
+  0% {
+    transform: scale(0);
+  }
+  60% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+/* A lyrics candidate just chosen by hand: its check springs in once. */
+#ytmls-tools-pane .ytmls-candidate-item.ytmls-just-chosen[data-active='true'] .ytmls-candidate-label::before {
+  animation: ytmlsSavedCheck 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+:root[data-ytmls-theme='light'] .ytmls-saved-pop {
+  background: rgb(255 255 255 / 0.82);
+  color: #111;
+  border-color: rgb(0 0 0 / 0.08);
+}
+html.ytmls-extra-motion-disabled :is(.ytmls-saved-pop, .ytmls-saved-check, .ytmls-candidate-label::before) {
+  animation-duration: 1ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.ytmls-saved-pop, .ytmls-saved-check) {
+    animation-duration: 1ms !important;
+  }
+}

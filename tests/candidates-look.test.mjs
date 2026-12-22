@@ -1,67 +1,107 @@
 import test from 'node:test';
-import assert from 'node:assert/strict';
+import assert from './assert.mjs';
 import fs from 'node:fs';
+import {featureSource} from './sources.mjs';
 const src = name => fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 
 test('candidates button: the count stays a grey badge, also once the search ended with nothing', () => {
-  const js = src('src/content/lyrics-panel.js'), css = src('extension/liquid-glass.css');
-  assert.match(js, /const none = count === 0 && !STATE\.isSearching && !STATE\.hasLyricsResult && !!STATE\.lastTrackKey;/);
-  assert.match(js, /'data-state', none \? "none" : \(count === 0 \? "searching" : "found"\)/);
+  const js = featureSource('lyrics-panel');
+  const css = src('extension/styles/liquid-glass.css');
+  assert.match(
+    js,
+    /const none = count === 0 && !STATE\.isSearching && !STATE\.hasLyricsResult && !!STATE\.lastTrackKey;/
+  );
+  assert.match(js, /'data-state', none \? "none" : \(?count === 0 \? "searching" : "found"\)?/);
   assert.match(js, /歌詞が見つかりませんでした/);
   // The search's end (setStatus) refreshes the badge.
-  assert.match(js, /if \(statusEl\) statusEl\.textContent = text;\s*\/\/[^\n]*\n\s*if \(typeof candidateButtonEl !== "undefined" && candidateButtonEl\) updateLyricsToolsUi\(\);/);
+  assert.match(
+    js,
+    /if \(statusEl\) statusEl\.textContent = text;\s*\/\/[^\n]*\n\s*if \(typeof candidateButtonEl !== "undefined" && candidateButtonEl\) updateLyricsToolsUi\(\);/
+  );
   // A red 0 read as an error: no colour of its own for "none" any more.
   assert.doesNotMatch(css, /\[data-state="none"\] \.ytmls-count \{/);
 });
 
 test('candidates pane: a quieter list (score under the name, round pin button with a tooltip)', () => {
-  const js = src('src/content/lyrics-panel.js'), css = src('extension/liquid-glass.css');
-  assert.match(js, /badge\.textContent = "おすすめ";/, 'only the word, on the best candidate (no score)');
-  assert.match(js, /sub\.className = "ytmls-candidate-sub";/);
-  assert.match(js, /pinButton\.textContent = "";\s*pinButton\.title = isPinned \? "固定を解除"/);
+  const js = featureSource('lyrics-panel');
+  const css = src('extension/styles/liquid-glass.css');
+  assert.match(
+    js,
+    /className: 'ytmls-recommendation-badge',\s*textContent: 'おすすめ',/,
+    'only the word, on the best candidate (no score)'
+  );
+  assert.match(js, /\{className: 'ytmls-candidate-sub'\}/);
+  assert.match(js, /paneButton\('', 'ytmls-candidate-pin'[\s\S]*button\.title = pinned \? '固定を解除'/);
   assert.match(css, /\.ytmls-candidate-pin \{\s*flex: 0 0 34px/);
 });
 
 test('word lift: the sung word glides up a little (transform, not top), not with animations off or without motion', () => {
-  const css = src('extension/style.css');
-  assert.match(css, /html:not\(\.ytmls-extra-motion-disabled\) :is\(#ytmls-panel\[data-tracking-mode="auto"\] \.ytmls-line\.ytmls-active, #ytmls-fullscreen\[data-tracking-mode="auto"\] \.ytmls-full-line\.active\) \.ytmls-word:is\(\.ytmls-word-current, \.ytmls-word-sung\) \{ transform: translateY\(-\.06em\); \}/);
+  const css = src('extension/styles/style.css');
+  assert.match(
+    css,
+    /html:not\(\.ytmls-extra-motion-disabled\) :is\(#ytmls-panel\[data-tracking-mode="auto"\] \.ytmls-line\.ytmls-active, #ytmls-fullscreen\[data-tracking-mode="auto"\] \.ytmls-full-line\.active\) \.ytmls-word:is\(\.ytmls-word-current, \.ytmls-word-sung\) \{ transform: translateY\(-\.06em\); \}/
+  );
   assert.match(css, /\.ytmls-word \{ display: inline-block; white-space: pre-wrap; transform: none;/);
   assert.doesNotMatch(css, /\.ytmls-word[^{]*\{[^}]*\btop: -\.06em/);
-  assert.match(css, /prefers-reduced-motion: reduce\)[^}]*\{\s*html :is\(#ytmls-panel \.ytmls-line, #ytmls-fullscreen \.ytmls-full-line\) \.ytmls-word \{ transform: none !important; \}/);
+  assert.match(
+    css,
+    /prefers-reduced-motion: reduce\)[^}]*\{\s*html :is\(#ytmls-panel \.ytmls-line, #ytmls-fullscreen \.ytmls-full-line\) \.ytmls-word \{ transform: none !important; \}/
+  );
 });
 
 test('Better Lyrics old door: after a 401/403 it is not asked again for 6 hours', () => {
   const js = src('src/content/providers.js');
-  assert.match(js, /if \(!trackKeyWanted\(trackKey\) \|\| Date\.now\(\) < betterLyricsLegacyBlockedUntil\) return null;/);
-  assert.match(js, /if \(res\.status === 401 \|\| res\.status === 403\) \{ betterLyricsLegacyBlockedUntil = Date\.now\(\) \+ 6 \* 3600 \* 1000; return null; \}/);
+  assert.match(
+    js,
+    /if \(!trackKeyWanted\(trackKey\) \|\| Date\.now\(\) < betterLyricsLegacyBlockedUntil\) return null;/
+  );
+  assert.match(
+    js,
+    /if \(res\.status === 401 \|\| res\.status === 403\) \{ betterLyricsLegacyBlockedUntil = Date\.now\(\) \+ 6 \* 3600 \* 1000; return null; \}/
+  );
 });
 
 test('今の歌詞に戻る: the glass pill style never keeps it shown once hidden', () => {
-  const css = fs.readFileSync(new URL('../extension/liquid-glass.css', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/styles/liquid-glass.css', import.meta.url), 'utf8');
   assert.match(css, /#ytmls-helpful > button\.ytmls-tool-button\[hidden\] \{ display: none !important; \}/);
 });
 
 test('fullscreen: 閉じる and A−/A+ show only with the pointer near them (or keyboard focus)', () => {
-  const js = src('src/content/practice.js'), css = src('extension/style.css');
+  const js = featureSource('practice');
+  const css = src('extension/styles/style.css');
   assert.match(js, /const PRACTICE_NEAR_PX=120;/);
-  assert.match(js, /setNear\('nearSize',near\(toolbar,e\.clientX,e\.clientY\)\);setNear\('nearClose',near\(close,e\.clientX,e\.clientY\)\)/);
-  assert.match(js, /addEventListener\('pointerleave',\(\)=>\{setNear\('nearSize',false\);setNear\('nearClose',false\);\}\)/);
+  assert.match(
+    js,
+    /setNear\('nearSize',near\(toolbar,e\.clientX,e\.clientY\)\);setNear\('nearClose',near\(close,e\.clientX,e\.clientY\)\|\|Boolean\(box\.moreMenu&&near\(box\.moreMenu,e\.clientX,e\.clientY\)\)\)/
+  );
+  assert.match(
+    js,
+    /addEventListener\('pointerleave',\(\)=>\{setNear\('nearSize',false\);setNear\('nearClose',false\);\}\)/
+  );
   assert.match(css, /#ytmls-fullscreen \.ytmls-full-size \{ opacity:0; pointer-events:none;/);
   assert.match(css, /#ytmls-fullscreen \.ytmls-full-corner \{ opacity:0;/);
-  assert.match(css, /#ytmls-fullscreen\[data-near-close="true"\] \.ytmls-full-corner, #ytmls-fullscreen \.ytmls-full-corner:focus-within \{ opacity:1; transition-duration:\.2s; \}/);
+  assert.match(
+    css,
+    /#ytmls-fullscreen\[data-near-close="true"\] \.ytmls-full-corner, #ytmls-fullscreen \.ytmls-full-corner:has\(:focus-visible\) \{ opacity:1; transition-duration:\.2s; \}/
+  );
+  // Not :focus-within: a button pressed with the mouse keeps focus, and the corner stayed shown.
+  assert.doesNotMatch(css, /\.ytmls-full-(?:corner|size):focus-within/);
 });
 
-test('searching shows Apple\'s activity indicator (eight spokes stepping round), also small beside the status', () => {
-  const js = src('src/content/timing-offset.js'), ui = src('src/content/helpful-ui.js'), css = src('extension/style.css');
+test("searching shows Apple's activity indicator (eight spokes stepping round), also small beside the status", () => {
+  const js = featureSource('timing');
+  const ui = src('src/content/helpful-ui.js');
+  const css = src('extension/styles/style.css');
   assert.match(js, /for \(let i = 0; i < 8; i\+\+\) spinner\.appendChild\(document\.createElement\("i"\)\);/);
-  assert.match(js, /const spinner = createActivitySpinner\(\);/);
+  assert.match(js, /searching\.append\(createActivitySpinner\(\), text\);/);
   assert.match(ui, /const busy = createActivitySpinner\(true\);/);
   assert.match(css, /animation: ytmls-spin \.8s steps\(8, end\) infinite;/);
   assert.doesNotMatch(css, /border-top-color: rgba\(var\(--ytmls-ink\), 0\.98\);/);
 });
 
 test('word-synced lines keep Japanese line-breaking: a word starting with ー、。っ」 stays with the one before', () => {
-  const js = src('src/content/timing-offset.js'), css = src('extension/style.css');
+  const js = featureSource('timing');
+  const css = src('extension/styles/style.css');
   assert.match(js, /const LYRIC_NO_LINE_START = \/\^\[ー/);
   assert.match(js, /group\.className = "ytmls-word-keep";/);
   assert.match(css, /\.ytmls-word-keep \{ white-space: nowrap; \}/);

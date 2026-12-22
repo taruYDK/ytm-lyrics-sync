@@ -1,9 +1,10 @@
 {
   "name": "ytm-lyrics-sync",
-  "version": "3.8.5",
+  "version": "3.8.6",
   "private": true,
   "scripts": {
     "build": "node scripts/build.cjs",
+    "format": "npx --yes prettier@3.10.3 --write .",
     "check:build": "node scripts/build.cjs --check",
     "test": "node --test",
     "check": "npm run check:build && npm test",

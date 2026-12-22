@@ -1,0 +1,254 @@
+import test from 'node:test';
+import assert from './assert.mjs';
+import fs from 'node:fs';
+import {featureSource, SETTINGS} from './sources.mjs';
+const read = path => fs.readFileSync(path, 'utf8');
+
+test('lyrics panel fades at the bottom edge too', () => {
+  assert.match(
+    read('extension/styles/style.css'),
+    /#ytmls-list \{[^}]*mask-image: linear-gradient\(to bottom, transparent 0, transparent 4px, #000 56px, #000 calc\(100% - 44px\), transparent 100%\);/
+  );
+});
+
+test('fullscreen hairline: near the bottom it thickens and a press seeks there', () => {
+  const js = read('src/content/fullscreen-now.js');
+  assert.match(js, /const hit = fullscreenNowPart\('div', 'ytmls-full-timeline-hit',/);
+  assert.match(
+    js,
+    /return Math\.min\(1, Math\.max\(0, \(event\.clientX - rect\.left\) \/ Math\.max\(1, rect\.width\)\)\);[\s\S]*fullscreenSeekTo\(pointerRatio\(event, hit\)\);/
+  );
+  assert.match(js, /event\.clientY >= box\.getBoundingClientRect\(\)\.bottom - 48/);
+  const css = read('extension/styles/apple-shell.css');
+  assert.match(css, /\.ytmls-full-near-bottom:not\(\[data-timeline="off"\]\) > \.ytmls-full-timeline \{\s*opacity: 1;/);
+  assert.match(
+    css,
+    /\.ytmls-full-near-bottom:not\(\[data-timeline="off"\]\) > \.ytmls-full-timeline \{ height: 5px; background: #fff; \}/
+  );
+});
+
+test('light follows the pointer on the glass, at most one write a frame, not on touch', () => {
+  const js = read('src/content/helpful-ui.js');
+  assert.match(js, /const SURFACES = '#ytmls-more > \.ytmls-more-menu, #ytmls-tools-pane';/);
+  assert.match(js, /if \(!frame\) frame = requestAnimationFrame\(paint\);/);
+  assert.match(js, /if \(event\.pointerType === 'touch'\) return;/);
+  const css = read('extension/styles/liquid-glass.css');
+  assert.match(css, /@property --lg-hot \{ syntax: "<number>"; inherits: false; initial-value: 0; \}/);
+  assert.match(
+    css,
+    /html\.ytmls-extra-motion-disabled :is\(#ytmls-more > \.ytmls-more-menu, #ytmls-tools-pane\)::after \{ display: none; \}/
+  );
+});
+
+test('timing values roll up or down when they change', () => {
+  const js = featureSource('timing');
+  assert.match(js, /function rollOffsetText\(el, text\)/);
+  assert.match(js, /const from = after > before \? '\.6em' : '-\.6em';/);
+  assert.match(js, /if \(menuValue\) rollOffsetText\(menuValue, offsetSummary\);/);
+  assert.match(js, /rollOffsetText\(element, now\);/);
+});
+
+test('outro: the next song colour seeps in from two corners and fades with the card', () => {
+  const js = read('src/content/outro-next.js');
+  assert.match(js, /function showOutroTint\(song\)/);
+  assert.match(js, /image\.crossOrigin = 'anonymous';/);
+  assert.match(js, /function hideOutroNextCards\(\) \{\s*hideOutroTint\(\);/);
+  const css = read('extension/styles/lyrics-motion.css');
+  assert.match(
+    css,
+    /\.ytmls-next-tint \{[\s\S]*?position: absolute; inset: 0; z-index: -1;[\s\S]*?mask-composite: intersect;/
+  );
+  // A colour that adds colour: a near-white or grey cover gives no tint (it washed the background out).
+  const start = js.indexOf('function outroTintTone');
+  const end = js.indexOf('function hideOutroTint');
+  const tone = new Function(js.slice(start, end) + '; return outroTintTone;')();
+  assert.equal(tone(250, 250, 250), '');
+  assert.equal(tone(20, 20, 25), '');
+  assert.equal(tone(240, 200, 215), '206 75 124');
+  assert.equal(tone(232, 35, 28), '232 35 28');
+  assert.match(css, /\.ytmls-next-tint\.is-on \{ opacity: 1; transition: opacity 7s ease 1s; \}/);
+});
+
+test('saved: a check springs in after saving, and on a candidate just chosen by hand', () => {
+  const ui = read('src/content/helpful-ui.js');
+  assert.match(ui, /function showSavedPop\(text = '保存しました'\)/);
+  const panel = featureSource('lyrics-panel');
+  assert.ok((panel.match(/showSavedPop\(/g) || []).length >= 3);
+  assert.match(
+    panel,
+    /if \(candidate\.id === justChosenCandidateId\) \{ button\.classList\.add\("ytmls-just-chosen"\); justChosenCandidateId = ""; \}/
+  );
+  assert.match(read('src/content/readings.js'), /showSavedPop\(\)/);
+  assert.match(read('extension/popup/popup.js'), /element\.classList\.add\("is-saved"\)/);
+  assert.match(read('extension/popup/popup.css'), /\.is-saved::before \{/);
+});
+
+test('top bar: the lyric being sung in place of the artist while the Now Playing page is closed', () => {
+  const js = read('extension/page/apple-shell.js');
+  assert.match(js, /ui\.lyric\.className = 'ytmls-am-lyric';/);
+  assert.match(js, /function updateLcdLyric\(time, duration\)/);
+  assert.match(
+    js,
+    /if \(!root\.classList\.contains\('ytmls-am-page-open'\) && !root\.classList\.contains\('ytmls-fullscreen-open'\)\)/
+  );
+  assert.match(js, /updateLcdLyric\(time, duration\);/);
+  const css = read('extension/styles/apple-shell.css');
+  assert.match(css, /\.ytmls-am-lcd\.has-lyric:not\(:hover\) \.ytmls-am-subtitle \{ display: none; \}/);
+  assert.match(css, /\.ytmls-am-lcd\.has-lyric:not\(:hover\) \.ytmls-am-lyric \{ display: block; \}/);
+});
+
+test('volume tip says what 曲ごとの音量をそろえる does to this song, and stays inside the window', () => {
+  const bridge = read('src/content/player-bridge.js');
+  assert.match(bridge, /globalThis\.ytmlsSongLevelNote = \(\) => \{/);
+  assert.match(bridge, /`この曲は \+\$\{db\.toFixed\(1\)\}dB 上げています`/);
+  const js = read('extension/page/apple-shell.js');
+  assert.match(js, /level = muted \? '' : String\(globalThis\.ytmlsSongLevelNote\?\.\(\) \|\| ''\);/);
+  assert.match(js, /let leftPx = Math\.min\(innerWidth - 8 - half, Math\.max\(8 \+ half, x\)\);/);
+});
+
+test('the outro next-song card plays that song when pressed (or Enter / Space)', () => {
+  const js = read('src/content/outro-next.js');
+  assert.match(js, /function playOutroNextNow\(\)/);
+  assert.match(js, /if \(controls\?\.transport\?\.next\) \{ controls\.transport\.next\(\); return; \}/);
+  assert.match(js, /document\.querySelector\('ytmusic-player-bar \.next-button'\)\?\.click\(\);/);
+  assert.match(js, /card\.setAttribute\?\.\('role', 'button'\);/);
+  assert.match(js, /if \(event\.key !== 'Enter' && event\.key !== ' '\) return;/);
+  assert.match(
+    read('extension/styles/lyrics-motion.css'),
+    /\.ytmls-outro-next\.is-on:not\(\.is-leaving\) \{ pointer-events: auto; cursor: pointer; \}/
+  );
+});
+
+test('a song without lyrics gets the next-song card in its last 20 seconds (without dimming the panel)', () => {
+  const js = read('src/content/outro-next.js');
+  assert.match(js, /const NO_LYRICS_OUTRO_SECONDS = 20;/);
+  assert.match(js, /if \(STATE\.lines\?\.length\) return;/);
+  assert.match(
+    js,
+    /duration > 40 && Number\.isFinite\(time\) && time >= duration - NO_LYRICS_OUTRO_SECONDS && time < duration/
+  );
+  assert.doesNotMatch(
+    js.slice(js.indexOf('function checkNoLyricsOutro'), js.indexOf('// ---------- 次の曲までのカウントダウンバー')),
+    /setLyricsOutro|dataset\.outro/
+  );
+  assert.match(read('src/content/main.js'), /tickPart\("checkNoLyricsOutro", checkNoLyricsOutro\)/);
+});
+
+test('when the song changes to the outro card song, its cover takes off at once and grows into the big cover', () => {
+  const js = read('src/content/outro-next.js');
+  assert.match(js, /function startOutroCoverFlight\(videoId\)/);
+  assert.match(js, /if \(outroFlownVideoId === videoId && performance\.now\(\) - outroFlownAt < 8000\) return;/);
+  // From the card itself (its cover leaves it), or the place noted as it went (up to 3 s).
+  assert.match(js, /if \(from\.img\?\.isConnected\) from\.img\.style\.visibility = 'hidden';/);
+  assert.match(js, /performance\.now\(\) - noted\.at < 3000/);
+  // The big cover fades out under the copy; the copy gives way once the new picture is there.
+  assert.match(js, /style\.setProperty\('opacity', '0', 'important'\);/);
+  assert.match(
+    js,
+    /src !== startSrc && target\.img\.complete && target\.img\.naturalWidth;\s*if \(!changed && performance\.now\(\) - landedAt <= 1200\)/
+  );
+  assert.match(js, /preloadOutroLargeCover\(song\.art\)/);
+  assert.match(js, /if \(typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled\(\)\) return;/);
+  assert.match(js, /if \(!player \|\| player\.hasAttribute\('video-mode'\)\) return null;/);
+  // Started from the player snapshots the moment the song changes (not the 0.3 s tick only).
+  assert.match(
+    read('src/content/player-bridge.js'),
+    /if \(videoId && previousId && videoId !== previousId && typeof startOutroCoverFlight === "function"\)/
+  );
+});
+
+test('the outro cover flight moves only transform (smooth even while the page is busy with the new song)', () => {
+  const js = read('src/content/outro-next.js');
+  const start = js.indexOf('const flight = ghost.animate(');
+  const end = js.indexOf('{duration: 640', start);
+  const frames = js.slice(start, end);
+  assert.match(frames, /transform:/);
+  assert.doesNotMatch(frames, /borderRadius|boxShadow/);
+  assert.match(js, /image\.decode\?\.\(\)\.catch\(\(\) => \{\}\);/);
+});
+
+test('the outro cover flight can be turned off (setting outroCoverFlight, the usual change)', () => {
+  assert.match(read('src/content/outro-next.js'), /if \(STATE\.outroCoverFlight === false\) return;/);
+  assert.ok(SETTINGS.spec('outroCoverFlight'));
+  assert.match(read('extension/popup/popup.html'), /id="outroCoverFlightToggle"[^>]*checked/);
+});
+
+test('review 16: a fading tint is not reused, the same song flies again later, the toolbar lyric follows the page at once', () => {
+  assert.match(
+    read('src/content/outro-next.js'),
+    /host\.querySelector\(':scope > \.ytmls-next-tint:not\(\.is-leaving\)'\)/
+  );
+  assert.match(
+    read('extension/page/apple-shell.js'),
+    /root\.classList\.toggle\('ytmls-am-page-open', open\);\s*\/\/[^\n]*\n\s*try \{ updateProgress\(\); \} catch \(_\) \{\}/
+  );
+  assert.match(read('docs/PRIVACY.md'), /次の曲のジャケットの大きいサイズ/);
+});
+
+test('review 16: a song without lyrics retries its card, and the fullscreen view opened in its outro gets one', () => {
+  assert.match(
+    read('src/content/outro-next.js'),
+    /if \(outro && !outroNextSong && performance\.now\(\) - noLyricsOutroTriedAt > 2000\)/
+  );
+});
+
+test('fullscreen, a song without lyrics: with the controls faded, the artwork comes down and the note comes up to meet in the middle', () => {
+  const css = read('extension/styles/apple-shell.css');
+  assert.match(
+    css,
+    /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\)\[data-no-lyrics="true"\] \.ytmls-full-now > \.ytmls-full-head \{\s*transform: translateY\(var\(--ytmls-idle-shift, 0px\)\);/
+  );
+  assert.match(
+    css,
+    /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\)\[data-no-lyrics="true"\] > \.ytmls-full-list \{\s*transform: translateY\(calc\(-1 \* var\(--ytmls-idle-shift, 0px\)\)\);/
+  );
+  assert.match(
+    read('src/content/fullscreen-now.js'),
+    /for \(const \{style\} of \[now, box\]\) \{[\s\S]{0,120}style\.setProperty\('--ytmls-idle-shift', shift\);/
+  );
+});
+
+test("review 19: turning the extension off in an outro takes the card and its colour away; no card from the last song's leftover time", () => {
+  assert.match(
+    read('src/content/settings.js'),
+    /else if \(STATE\.lyricsOutro && typeof setLyricsOutro === "function"\) setLyricsOutro\(false\);/
+  );
+  assert.match(
+    read('src/content/outro-next.js'),
+    /const settled = performance\.now\(\) - noLyricsSongSince > 3000;\s*const outro = settled &&/
+  );
+});
+
+test('fullscreen: Space presses the menu rows and the next-song card when reached with the keyboard', () => {
+  assert.match(
+    read('src/content/practice.js'),
+    /if \(target\?\.matches\?\.\(':focus-visible'\) && target\.closest\('#ytmls-more, \.ytmls-outro-next'\)\) return;/
+  );
+});
+
+test('the cover flight into and out of the fullscreen view moves only transform and opacity', () => {
+  const text = read('src/content/practice-fullscreen.js');
+  const fly = text.slice(text.indexOf('function flyPracticeCover'));
+  assert.match(
+    fly,
+    /run\(shadow, \{transform: away, opacity: 0\}, \{transform: 'none', opacity: 1\}\);\s*const flight = run\(ghost, \{transform: away\}, \{transform: 'none'\}\);/
+  );
+  assert.match(fly, /ghost\.remove\(\);\s*shadow\.remove\(\);/);
+});
+
+test('closing the Now Playing page: ready before the press, no glass blur while it moves, moving at once', () => {
+  assert.match(
+    read('src/apple-shell/toolbar.js'),
+    /addEventListener\('pointerenter', \(\) => \{ if \(playerPageOpen\(\)\) readyBehind\(\); \}\)/
+  );
+  assert.match(
+    read('src/apple-shell/now-playing.js'),
+    /Promise\.race\(\[readyBehind\(\), new Promise\(resolve => setTimeout\(resolve, 100\)\)\]\)/
+  );
+  const css = read('extension/styles/apple-shell.css');
+  assert.match(
+    css,
+    /html\.ytmls-am:not\(\.ytmls-am-page-open, \.ytmls-am-page-moving\) :is\(\.ytmls-am-capsule[^{]*\{\s*backdrop-filter: blur\(20px\)/
+  );
+  assert.match(css, /opacity 190ms ease-out, visibility 0s linear 300ms !important/);
+});

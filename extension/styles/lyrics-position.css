@@ -1,0 +1,81 @@
+/* Keep the extension's own lyric column stretched inside its native host.
+   Do not move/resize the side panel, artwork, tabs or the player page. */
+#ytmls-panel {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  align-self: stretch;
+  align-items: stretch;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+#ytmls-panel > #ytmls-list {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  align-self: stretch;
+  margin-inline: 0;
+  padding-inline: 32px;
+  overflow-x: hidden;
+  direction: ltr;
+  text-align: start;
+}
+#ytmls-list > .ytmls-line {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin-inline: 0;
+  text-align: start;
+}
+@media (max-width: 900px) {
+  #ytmls-panel > #ytmls-list {
+    padding-inline: 22px;
+  }
+}
+
+/* Lyrics near the left edge of the tab strip on desktop: a small margin (12px) is kept so the glass
+   plate behind the line under the pointer (style.css) fits; with none it was cut off on the left by
+   the panel. */
+@media (min-width: 1101px) {
+  #ytmls-panel > #ytmls-list {
+    padding-left: 12px;
+  }
+}
+
+/* Keep the status aligned with the lyric text at desktop widths. */
+@media (min-width: 1101px) {
+  #ytmls-panel > #ytmls-tools {
+    padding-left: 12px;
+  }
+}
+
+/* ---------- (was empty-title-size.css) ---------- */
+/* The no-lyrics line keeps its own quiet size (style.css): it followed the lyric text size before,
+   which made it a large bold headline that wrapped. */
+
+/* ---------- (was external-close.css) ---------- */
+/* The external lyrics view is mounted on body, outside the player page.
+   The marks on <html> come from empty-width.js. They were html:has(...) rules before: with :not()
+   inside :has(), Chrome cannot tell which changes matter, so nearly every change on the page (a
+   dragged glass bead, the toolbar's progress line) made it recheck the styles of the whole page,
+   which grows with every song YouTube Music adds to the queue. */
+html.ytmls-player-page-closed #ytmls-external-view,
+html.ytmls-player-page-closed #ytmls-external-tab,
+html.ytmls-player-page-closed #ytmls-empty-width-overlay,
+html.ytmls-player-page-closed #ytmls-empty-status-overlay,
+/* The empty-state copy sits on top of the page; hide it while a pane (歌詞候補, 歌詞を検索…) covers the
+   lyrics. The "…" menu only cuts its own box out of it (empty-width.js), so the copy stays. */
+html.ytmls-lyrics-pane-open #ytmls-empty-width-overlay {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+/* ---------- (was tab-focus.css) ---------- */
+/* Suppress the player tab focus ring only after pointer interaction.
+   Keyboard Tab restores the native focus indicator. */
+html.ytmls-pointer-focus ytmusic-player-page :is(tp-yt-paper-tab, paper-tab, [role='tab']):focus,
+html.ytmls-pointer-focus ytmusic-player-page :is(tp-yt-paper-tab, paper-tab, [role='tab']):focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}

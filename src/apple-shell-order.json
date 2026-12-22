@@ -1,0 +1,10 @@
+[
+  "state.js",
+  "controls.js",
+  "sidebar.js",
+  "now-playing.js",
+  "toolbar.js",
+  "ambient.js",
+  "album-buttons.js",
+  "page.js"
+]
