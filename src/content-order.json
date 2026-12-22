@@ -21,6 +21,8 @@
   "providers.js",
   "language-filter.js",
   "lyrics-storage.js",
+  "lyrics-show.js",
+  "playback-guard.js",
   "track-search.js",
   "lyrics-prefetch.js",
   "outro-next.js",

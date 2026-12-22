@@ -136,8 +136,9 @@ test('song start: lyrics at hand skip the waits; look-ahead lyrics only with the
   assert.equal(c.peekPrefetchedLyrics('BBBBBBBBBBB', '前の曲'), false, 'a new id with the previous title waits as before');
   assert.equal(c.peekPrefetchedLyrics('CCCCCCCCCCC', '次の曲'), false);
   const search = source('track-search.js');
-  for (const gate of [/!lyricsReady &&\s*STATE\.endedTransitionPending/, /if \(!lyricsReady && info\.videoId && info\.videoId === STATE\.observedVideoId/, /if \(!lyricsReady\) \{\s*if \(STATE\.trackCandidateKey !== key\)/]) assert.match(search, gate);
-  assert.match(search, /STATE\.lyricsCache\.has\(readyKey\)/);
+  for (const gate of [/if \(!lyricsReady && titleMayLagBehind\(baseInfo\)\) return;/, /if \(!lyricsReady && !songHasSettled\(key\)\) return;/]) assert.match(search, gate);
+  assert.match(search, /function titleMayLagBehind[\s\S]*?STATE\.endedTransitionPending &&[\s\S]*?info\.videoId === STATE\.observedVideoId && sinceNewId < 300/);
+  assert.match(search, /STATE\.lyricsCache\.has\(cacheKey\)/);
 });
 
 test('review fixes: look-ahead kept until shown; next song not guessed; local lyrics need a fresh title', () => {
@@ -152,7 +153,7 @@ test('review fixes: look-ahead kept until shown; next song not guessed; local ly
   const search = source('track-search.js');
   assert.match(search, /const titleMayBeStale = Boolean\(STATE\.lastDisplayedTitle && titlesLikelySame\(info\.title, STATE\.lastDisplayedTitle\) && sameArtist\(info\.artist, STATE\.lastDisplayedArtist\)\)/);
   assert.match(search, /!titleMayBeStale && \(getLocalLyricsEntry\(info\.videoId\)/);
-  assert.doesNotMatch(search.slice(search.indexOf('const lyricsReady'), search.indexOf('const lyricsReady') + 400), /localLyricsResult\(/, 'no LRC parse on every tick');
+  assert.doesNotMatch(search.slice(search.indexOf('function lyricsAtHand'), search.indexOf('function titleMayLagBehind')), /localLyricsResult\(/, 'no LRC parse on every tick');
   assert.match(search, /if \(cacheSource === "look-ahead"\) \{\s*takePrefetchedLyrics\(info\.videoId\);/);
 });
 

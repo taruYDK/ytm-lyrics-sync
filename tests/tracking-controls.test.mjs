@@ -205,7 +205,7 @@ test('an abandoned candidate collection clears its note and lets the list retry'
 });
 
 test('a new search for a song resets its candidate collection so returning to it fills the list again', () => {
-  const text = source('track-search.js'); const storage = source('lyrics-storage.js');
+  const text = source('track-search.js'); const storage = source('lyrics-show.js');
   const start = text.slice(text.indexOf('STATE.lastTrackKey = key;'), text.indexOf('const oldNativeSignature'));
   assert.match(start, /STATE\.lastTrackInfo = info;/);
   assert.match(start, /STATE\.candidateSearchKey = "";/);

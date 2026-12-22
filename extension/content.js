@@ -6692,6 +6692,8 @@ addEventListener('message', (event) => {
     saveLyricsCacheToStorage();
   }
 
+// Feature: lyrics-show.js
+  // ---------- 見つかった歌詞を画面へ ----------
   function applyLyricsResult(result, info, trackKey, searchGeneration) {
     if (!result || !Array.isArray(result.lines) || !result.lines.length) return false;
     // 同期情報のない通常歌詞は表示しない。追跡できる歌詞だけを採用する。
@@ -6785,6 +6787,10 @@ addEventListener('message', (event) => {
     applySettings();
   }
 
+// Feature: playback-guard.js
+  // ---------- 曲の変わり目の見張り ----------
+  // YouTube Music changes the address, the title, the media element and its time one after another
+  // when the song changes; the lyrics must not follow the song before in between.
   function beginEndedPlaybackTransition() {
     const now = performance.now();
     const media = getVideoElement();
@@ -6924,6 +6930,17 @@ addEventListener('message', (event) => {
     return raw;
   }
 
+  // The change of songs is over: the lyrics follow the new song from its start.
+  function finishPlaybackTransition() {
+    STATE.playbackTransitionPending = false;
+    STATE.transitionTargetVideoId = "";
+    STATE.currentIndex = -1;
+    STATE.currentWordIndex = -1;
+    resetLyricsScrollPosition();
+  }
+
+  // 歌詞を今の再生位置に合わせてよいか。曲が変わる間は、前の曲の時刻が残っていることがあるので待つ。
+  // Asked on every frame; while a change of songs is under way each call also moves it along.
   function canTrackCurrentPlayback(media = getVideoElement()) {
     const playerSnap = getFreshPlayerSnapshot();
     const playerHasPlayback = Boolean(
@@ -6931,245 +6948,148 @@ addEventListener('message', (event) => {
     );
     // 古いvideo要素が ended=true のまま残っていても、Player API が次曲を示していれば追跡する。
     if ((!media || media.ended) && !playerHasPlayback) return false;
-
-    const currentVideoId = getVideoId();
-    const playerVideoId = getPlayerVideoIdFromDom();
-
     // Player API の videoId と表示中歌詞が一致しているなら、これを最優先する。
     // 自動次曲時に古い <video> や title-link がDOMへ残っていても、その時刻を追跡へ使わない。
-    if (playerSnap && playerSnap.videoId && STATE.displayedVideoId) {
-      if (playerSnap.videoId !== STATE.displayedVideoId) {
-        return false;
-      }
-      // ended遷移中でも、プレイヤー本体が「表示中歌詞の次曲」を示していれば遷移完了。
-      if (STATE.endedTransitionPending && playerSnap.videoId !== STATE.endedVideoId) {
-        clearEndedTransitionGuard();
-        STATE.playbackTransitionPending = false;
-        STATE.transitionTargetVideoId = "";
-        STATE.currentIndex = -1;
-        STATE.currentWordIndex = -1;
-        clearTrackStartGuard();
-        resetLyricsScrollPosition();
-      } else if (STATE.playbackTransitionPending) {
-        STATE.playbackTransitionPending = false;
-        STATE.transitionTargetVideoId = "";
-        STATE.currentIndex = -1;
-        STATE.currentWordIndex = -1;
-        clearTrackStartGuard();
-        resetLyricsScrollPosition();
-      }
-      return true;
+    if (playerSnap && playerSnap.videoId && STATE.displayedVideoId) return trackByPlayer(playerSnap.videoId);
+    if (STATE.endedTransitionPending) return trackAfterEnded(media);
+    return trackByPageIds(media);
+  }
+
+  function trackByPlayer(playerVideoId) {
+    if (playerVideoId !== STATE.displayedVideoId) return false;
+    // ended遷移中でも、プレイヤー本体が「表示中歌詞の次曲」を示していれば遷移完了。
+    const nextSongShown = STATE.endedTransitionPending && playerVideoId !== STATE.endedVideoId;
+    if (nextSongShown) clearEndedTransitionGuard();
+    if (nextSongShown || STATE.playbackTransitionPending) {
+      clearTrackStartGuard();
+      finishPlaybackTransition();
     }
+    return true;
+  }
 
-    // 再生バーを末尾へ移動して ended -> 自動次曲になった場合は、
-    // 旧曲の終端時刻が同じvideo要素に一瞬残ることがある。
-    // 「IDが変わったこと」だけには頼らない。YouTube Musicは
-    // ended発火より先に次曲IDだけ更新する場合があるため、IDを取り違えても
-    // currentTimeの先頭復帰・タイトル・src/durationの変化から自己復旧する。
-    if (STATE.endedTransitionPending) {
-      const now = performance.now();
-      const age = now - STATE.endedAt;
-      const t = Number(getAuthoritativePlaybackTime(media));
-      const duration = Number(getAuthoritativeDuration(media));
-      const currentSrc = String(media?.currentSrc || "");
-      const oldTime = Number(STATE.transitionOldTime);
-      const oldDuration = Number(STATE.transitionOldDuration);
+  // What the page shows of the playback, against what it was when the change of songs began.
+  function playbackAgainstOld(media) {
+    const time = Number(getAuthoritativePlaybackTime(media));
+    const duration = Number(getAuthoritativeDuration(media));
+    const src = String(media?.currentSrc || "");
+    const oldTime = Number(STATE.transitionOldTime);
+    const oldDuration = Number(STATE.transitionOldDuration);
+    return {
+      time, duration, oldTime, oldDuration,
+      srcChanged: Boolean(src && STATE.transitionOldSrc && src !== STATE.transitionOldSrc),
+      durationChanged: Boolean(Number.isFinite(duration) && duration > 0 && oldDuration > 0 && Math.abs(duration - oldDuration) > 0.75),
+    };
+  }
 
-      if (!Number.isFinite(t)) {
-        STATE.endedNextReadySince = 0;
-        return false;
-      }
+  // 曲が最後まで流れて自動で次の曲へ進んだとき（または再生バーを末尾へ動かしたとき）。
+  // 旧曲の終端時刻が同じvideo要素に一瞬残ることがある。「IDが変わったこと」だけには頼らない。
+  // YouTube Musicは ended発火より先に次曲IDだけ更新する場合があるため、IDを取り違えても
+  // currentTimeの先頭復帰・タイトル・src/durationの変化から自己復旧する。
+  // Two steps, each held for a moment: the time is back at the start, then this is another song.
+  function trackAfterEnded(media) {
+    const now = performance.now();
+    const urlVideoId = getVideoId();
+    const playerVideoId = getPlayerVideoIdFromDom();
+    const playback = playbackAgainstOld(media);
+    const wait = () => { STATE.endedNextReadySince = 0; return false; };
+    if (!Number.isFinite(playback.time)) return wait();
+    // URLとプレイヤー内リンクが食い違う瞬間は、まだ混在状態なので待つ。
+    if (urlVideoId && playerVideoId && urlVideoId !== playerVideoId) return wait();
+    if (!endedTimeIsBackAtStart(playback, now)) return wait();
 
-      // URLとプレイヤー内リンクが食い違う瞬間は、まだ混在状態なので待つ。
-      if (currentVideoId && playerVideoId && currentVideoId !== playerVideoId) {
-        STATE.endedNextReadySince = 0;
-        return false;
-      }
-
-      const nextVideoId = String(playerVideoId || currentVideoId || "");
-      const idChanged = Boolean(nextVideoId && (!STATE.endedVideoId || nextVideoId !== STATE.endedVideoId));
-
-      const titleEl =
-        document.querySelector("ytmusic-player-bar .title") ||
-        document.querySelector(".title.ytmusic-player-bar");
-      const currentTitle = titleEl ? String(titleEl.textContent || "").trim() : "";
-      const titleChanged = Boolean(
-        STATE.endedTitle && currentTitle && !titlesLikelySame(currentTitle, STATE.endedTitle)
-      );
-
-      const nearOldTime = Number.isFinite(oldTime) && oldTime > 2 && Math.abs(t - oldTime) <= 2.5;
-      const nearOldEnd = Number.isFinite(oldDuration) && oldDuration > 4 && t >= oldDuration - 2.5;
-      const timeReset = Boolean(
-        t <= 8 ||
-        (Number.isFinite(oldTime) && oldTime > 7 && t <= oldTime - 4)
-      );
-      const srcChanged = Boolean(currentSrc && STATE.transitionOldSrc && currentSrc !== STATE.transitionOldSrc);
-      const durationChanged = Boolean(
-        Number.isFinite(duration) && duration > 0 && oldDuration > 0 && Math.abs(duration - oldDuration) > 0.75
-      );
-
-      // YouTube Music の自動次曲では「次曲のID/src/duration」が先に更新され、
-      // currentTimeだけ前曲の終端値を数百ms保持することがある。
-      // その状態を srcChanged/durationChanged だけで許可すると、新曲歌詞に
-      // 前曲の終端時刻を適用して最終行へ飛ぶ。
-      // したがって ended 後は、まず currentTime が実際に先頭へ戻った事実を必須条件にする。
-      const definiteTimeReset = Boolean(
-        timeReset &&
-        t <= 6.0 &&
-        !(nearOldTime || nearOldEnd)
-      );
-
-      if (!STATE.endedTimeResetSeen) {
-        if (!definiteTimeReset) {
-          STATE.endedNextReadySince = 0;
-          return false;
-        }
-        STATE.endedTimeResetSeen = true;
-        STATE.endedTimeResetSeenAt = now;
-        STATE.endedNextReadySince = 0;
-        // 0秒へ戻った1サンプルだけではまだ追跡を再開しない。
-        return false;
-      }
-
-      // 一度0秒付近を確認した後でも、古い終端値へ戻る揺れが見えたら再度待機する。
-      if (nearOldTime || nearOldEnd) {
-        STATE.endedTimeResetSeen = false;
-        STATE.endedTimeResetSeenAt = 0;
-        STATE.endedNextReadySince = 0;
-        return false;
-      }
-
-      // IDを正常に取得できたケースを優先。IDを取り違えた/同一IDリピートでも、
-      // 0秒付近への復帰を確認済みなら、一定時間後に自己復旧できる。
-      const nextPlaybackEvidence = Boolean(
-        idChanged ||
-        srcChanged ||
-        durationChanged ||
-        (titleChanged && age >= 350) ||
-        (age >= 650 && STATE.endedTimeResetSeen)
-      );
-
-      if (!nextPlaybackEvidence) {
-        STATE.endedNextReadySince = 0;
-        return false;
-      }
-
-      // 次曲の同期歌詞が既に表示済みなら、取得できたIDとも整合することを確認。
-      // ただしID取り違え自己復旧中は time/title/src の証拠を優先する。
-      if (
-        STATE.hasSync &&
-        STATE.displayedVideoId &&
-        nextVideoId &&
-        STATE.displayedVideoId !== nextVideoId &&
-        !titleChanged &&
-        !srcChanged &&
-        !durationChanged
-      ) {
-        STATE.endedNextReadySince = 0;
-        return false;
-      }
-
-      const stabilityKey = nextVideoId || `${currentTitle}::${Math.floor(duration || 0)}` || "playback-reset";
-      if (STATE.endedNextVideoId !== stabilityKey) {
-        STATE.endedNextVideoId = stabilityKey;
-        STATE.endedNextReadySince = now;
-        return false;
-      }
-      if (!STATE.endedNextReadySince) {
-        STATE.endedNextReadySince = now;
-        return false;
-      }
-
-      // 1フレームだけ0秒へ戻る揺れを拾わない。tickから歌詞未取得時にも
-      // この判定を進めるため、ここで解除されないまま永久停止することはない。
-      if (now - STATE.endedNextReadySince < 260) return false;
-      if (STATE.endedTimeResetSeenAt && now - STATE.endedTimeResetSeenAt < 260) return false;
-
-      // 0秒復帰を確認しても、解除直後に旧曲の終端currentTimeが
-      // 1サンプルだけ戻ることがあるため、次曲開始ガードを引き継ぐ。
-      armTrackStartGuard(nextVideoId, t);
-      clearEndedTransitionGuard();
-      STATE.playbackTransitionPending = false;
-      STATE.transitionTargetVideoId = "";
-      STATE.currentIndex = -1;
-      STATE.currentWordIndex = -1;
-      resetLyricsScrollPosition();
-      return true;
-    }
-
-    const idMismatch = Boolean(STATE.displayedVideoId && currentVideoId && STATE.displayedVideoId !== currentVideoId);
-    const playerVsUrlMismatch = Boolean(playerVideoId && currentVideoId && playerVideoId !== currentVideoId);
-    const playerVsLyricsMismatch = Boolean(STATE.displayedVideoId && playerVideoId && STATE.displayedVideoId !== playerVideoId);
-    const lyricsMatchesUrl = Boolean(STATE.displayedVideoId && currentVideoId && STATE.displayedVideoId === currentVideoId);
-    const lyricsMatchesPlayer = Boolean(STATE.displayedVideoId && playerVideoId && STATE.displayedVideoId === playerVideoId);
-
-    // player 内タイトルリンクのIDは、しばらく前曲のまま残ることがある（正しいものとして扱うと追跡が止まる）。
-    // URL + 表示中歌詞が一致している場合は playerVideoId を「遅れている補助情報」として無視する。
-    if (playerVsUrlMismatch) {
-      if (!lyricsMatchesUrl) {
-        // 表示歌詞がまだ前曲(player側)なら、本当にURLだけ先行した遷移なので待つ。
-        if (lyricsMatchesPlayer || !STATE.displayedVideoId) {
-          markPlaybackTransition(currentVideoId || STATE.displayedVideoId);
-          return false;
-        }
-      }
-    }
-
-    if (playerVsLyricsMismatch && !lyricsMatchesUrl) {
-      markPlaybackTransition(currentVideoId || STATE.displayedVideoId);
+    const next = nextSongAfterEnded(String(playerVideoId || urlVideoId || ""), playback, now);
+    if (!next) return wait();
+    if (STATE.endedNextVideoId !== next.key || !STATE.endedNextReadySince) {
+      STATE.endedNextVideoId = next.key;
+      STATE.endedNextReadySince = now;
       return false;
     }
+    // 1フレームだけ0秒へ戻る揺れを拾わない。tickから歌詞未取得時にも
+    // この判定を進めるため、ここで解除されないまま永久停止することはない。
+    if (now - STATE.endedNextReadySince < 260) return false;
+    if (STATE.endedTimeResetSeenAt && now - STATE.endedTimeResetSeenAt < 260) return false;
 
+    // 0秒復帰を確認しても、解除直後に旧曲の終端currentTimeが
+    // 1サンプルだけ戻ることがあるため、次曲開始ガードを引き継ぐ。
+    armTrackStartGuard(next.videoId, playback.time);
+    clearEndedTransitionGuard();
+    finishPlaybackTransition();
+    return true;
+  }
+
+  // YouTube Music の自動次曲では「次曲のID/src/duration」が先に更新され、
+  // currentTimeだけ前曲の終端値を数百ms保持することがある。それだけで追跡を許すと、新曲歌詞に
+  // 前曲の終端時刻を適用して最終行へ飛ぶ。したがって ended 後は、まず currentTime が
+  // 実際に先頭へ戻った事実を必須条件にする。
+  function endedTimeIsBackAtStart({ time, oldTime, oldDuration }, now) {
+    const stillOldTime = (Number.isFinite(oldTime) && oldTime > 2 && Math.abs(time - oldTime) <= 2.5) ||
+      (Number.isFinite(oldDuration) && oldDuration > 4 && time >= oldDuration - 2.5);
+    if (STATE.endedTimeResetSeen) {
+      if (!stillOldTime) return true;
+      // 一度0秒付近を確認した後でも、古い終端値へ戻る揺れが見えたら再度待機する。
+      STATE.endedTimeResetSeen = false;
+      STATE.endedTimeResetSeenAt = 0;
+    } else if (time <= 6 && !stillOldTime) {
+      // 0秒へ戻った1サンプルだけではまだ追跡を再開しない。
+      STATE.endedTimeResetSeen = true;
+      STATE.endedTimeResetSeenAt = now;
+    }
+    return false;
+  }
+
+  // The song playing after one ended, or null while nothing says it is another one.
+  function nextSongAfterEnded(videoId, { duration, srcChanged, durationChanged }, now) {
+    const age = now - STATE.endedAt;
+    const titleEl = document.querySelector("ytmusic-player-bar .title") || document.querySelector(".title.ytmusic-player-bar");
+    const title = titleEl ? String(titleEl.textContent || "").trim() : "";
+    const titleChanged = Boolean(STATE.endedTitle && title && !titlesLikelySame(title, STATE.endedTitle));
+    const idChanged = Boolean(videoId && (!STATE.endedVideoId || videoId !== STATE.endedVideoId));
+    // IDを正常に取得できたケースを優先。IDを取り違えた/同一IDリピートでも、
+    // 0秒付近への復帰を確認済みなら、一定時間後に自己復旧できる。
+    if (!(idChanged || srcChanged || durationChanged || (titleChanged && age >= 350) || age >= 650)) return null;
+    // 次曲の同期歌詞が既に表示済みなら、取得できたIDとも整合することを確認。
+    // ただしID取り違え自己復旧中は time/title/src の証拠を優先する。
+    const lyricsOfAnother = STATE.hasSync && STATE.displayedVideoId && videoId && STATE.displayedVideoId !== videoId;
+    if (lyricsOfAnother && !titleChanged && !srcChanged && !durationChanged) return null;
+    return { videoId, key: videoId || `${title}::${Math.floor(duration || 0)}` };
+  }
+
+  // Without the player's own answer: the ids in the address and in the player's title link.
+  function trackByPageIds(media) {
+    const shown = STATE.displayedVideoId;
+    const urlVideoId = getVideoId();
+    const playerVideoId = getPlayerVideoIdFromDom();
+    const lyricsMatchUrl = Boolean(shown && urlVideoId && shown === urlVideoId);
+    // player 内タイトルリンクのIDは、しばらく前曲のまま残ることがある（正しいものとして扱うと追跡が止まる）。
+    // URL + 表示中歌詞が一致している場合は playerVideoId を「遅れている補助情報」として無視する。
+    if (playerVideoId && !lyricsMatchUrl) {
+      // 表示歌詞がまだ前曲(player側)なら、本当にURLだけ先行した遷移なので待つ。
+      const urlAhead = urlVideoId && playerVideoId !== urlVideoId && (!shown || shown === playerVideoId);
+      if (urlAhead || (shown && shown !== playerVideoId)) {
+        markPlaybackTransition(urlVideoId || shown);
+        return false;
+      }
+    }
     // 表示中の歌詞のvideoIdと実際の再生videoIdが食い違っているのに、
     // 遷移中フラグが立っていないケースは遷移処理へ合流させる。
-    if (idMismatch && !STATE.playbackTransitionPending) {
-      markPlaybackTransition(currentVideoId);
-    }
-
+    const idMismatch = Boolean(shown && urlVideoId && shown !== urlVideoId);
+    if (idMismatch && !STATE.playbackTransitionPending) markPlaybackTransition(urlVideoId);
     if (!STATE.playbackTransitionPending) return !idMismatch;
+    return trackOnceSongChanged(media, playerVideoId || urlVideoId);
+  }
 
-    const now = performance.now();
-    const currentTime = Number(getAuthoritativePlaybackTime(media));
-    const duration = Number(getAuthoritativeDuration(media));
-    const currentSrc = String(media?.currentSrc || "");
-
-    const transitionAge = now - STATE.transitionStartedAt;
-    const resetNearStart = transitionAge >= 650 && Number.isFinite(currentTime) && currentTime <= 5.0;
-    const resetFromOldTime = Number.isFinite(currentTime) && STATE.transitionOldTime > 7 && currentTime <= STATE.transitionOldTime - 4;
-    const srcChanged = Boolean(currentSrc && STATE.transitionOldSrc && currentSrc !== STATE.transitionOldSrc);
-    const durationChanged = Number.isFinite(duration) && duration > 0 && STATE.transitionOldDuration > 0 && Math.abs(duration - STATE.transitionOldDuration) > 0.75;
-
-    if (resetNearStart || resetFromOldTime || srcChanged || durationChanged) {
-      STATE.playbackTransitionPending = false;
-      STATE.currentIndex = -1;
-      STATE.currentWordIndex = -1;
-      STATE.transitionTargetVideoId = "";
-      if (Number.isFinite(currentTime) && currentTime <= 6.0) {
-        armTrackStartGuard(playerVideoId || currentVideoId, currentTime);
-      }
-      resetLyricsScrollPosition();
-      return true;
+  // 次の曲へ進めた（スキップ・曲を選んだ）とき：時刻が戻った・音源や長さが変わったら切り替わったとみなす。
+  function trackOnceSongChanged(media, videoId) {
+    const { time, oldTime, srcChanged, durationChanged } = playbackAgainstOld(media);
+    const age = performance.now() - STATE.transitionStartedAt;
+    const timeReset = Number.isFinite(time) && ((age >= 650 && time <= 5) || (oldTime > 7 && time <= oldTime - 4));
+    if (timeReset || srcChanged || durationChanged) {
+      if (Number.isFinite(time) && time <= 6) armTrackStartGuard(videoId, time);
+    } else if (!(age > 6000 && Number.isFinite(time) && time < oldTime) && !(age > 10000)) {
+      return false; // それでも変わらなければ 10 秒で待つのをやめる
     }
-
-    if (now - STATE.transitionStartedAt > 6000 && Number.isFinite(currentTime) && currentTime < STATE.transitionOldTime) {
-      STATE.playbackTransitionPending = false;
-      STATE.currentIndex = -1;
-      STATE.currentWordIndex = -1;
-      STATE.transitionTargetVideoId = "";
-      resetLyricsScrollPosition();
-      return true;
-    }
-
-    if (now - STATE.transitionStartedAt > 10000) {
-      STATE.playbackTransitionPending = false;
-      STATE.currentIndex = -1;
-      STATE.currentWordIndex = -1;
-      STATE.transitionTargetVideoId = "";
-      resetLyricsScrollPosition();
-      return true;
-    }
-
-    return false;
+    finishPlaybackTransition();
+    return true;
   }
 
   function detectImmediateTrackTransition() {
@@ -7220,68 +7140,17 @@ addEventListener('message', (event) => {
 
 // Feature: track-search.js
   // ---------- 曲切り替え / マルチプロバイダ ----------
+  // Called by every tick: when another song is playing, its lyrics are shown from what is saved, or
+  // looked for at every source.
   async function checkTrackChange() {
-    // ended直後はURL/MediaSessionが前曲のまま残るため、旧曲を再検索しない。
-    const playback = getVideoElement();
-    const liveSnap = getFreshPlayerSnapshot();
-    if (liveSnap && liveSnap.videoId) {
-      if (liveSnap.playerState === 0) return;
-    } else if (playback && playback.ended) {
-      return;
-    }
-
-    // ended後、同じvideo要素が先に ended=false / currentTime=0 へ戻っても、
-    // URL/プレイヤーIDが終了曲のままなら旧曲を再検索しない。
-    if (STATE.endedTransitionPending) {
-      const urlVideoId = getVideoId();
-      const playerVideoId = getPlayerVideoIdFromDom();
-      if (urlVideoId && playerVideoId && urlVideoId !== playerVideoId) return;
-      const activeVideoId = String(playerVideoId || urlVideoId || "");
-      if (!activeVideoId || (STATE.endedVideoId && activeVideoId === STATE.endedVideoId)) return;
-    }
-
-    let info = getTrackInfo();
-    if (!info) return;
+    if (waitingForNextSong()) return;
+    const baseInfo = getTrackInfo();
+    if (!baseInfo) return;
     if (!STATE.manualSearchOverridesLoaded || !STATE.pinnedLyricsLoaded || !STATE.localLyricsLoaded) return;
 
-    // Lyrics already at hand for this song (in the cache, or looked up ahead): show them without the
-    // waits below. Those waits keep a new video id from being searched with the previous song's
-    // title; a cache key holds the video id with its own title, so a hit means they belong together,
-    // and lyrics looked up ahead are used only when the title is the one the queue showed.
-    const readyInfo = effectiveSearchInfo(info) || info;
-    const readyKey = info.videoId ? lyricsCacheKey(readyInfo) : "";
-    // Saved and pinned lyrics are kept by video id alone, so they fit whatever the title says, but the
-    // title is still recorded when they are shown: only when it cannot be the previous song's (a new
-    // id with the last song's title is the mix these waits are for). The entry is only looked up
-    // here, not parsed (this runs on every tick).
-    // A song with the same title by someone else (a cover next in the queue) is not the stale case.
-    const sameArtist = (a, b) => !a || !b || String(a).toLowerCase().replace(/\s+/g, "") === String(b).toLowerCase().replace(/\s+/g, "");
-    const titleMayBeStale = Boolean(STATE.lastDisplayedTitle && titlesLikelySame(info.title, STATE.lastDisplayedTitle) && sameArtist(info.artist, STATE.lastDisplayedArtist));
-    const lyricsReady = Boolean(info.videoId && !titleMayBeStale && (getLocalLyricsEntry(info.videoId) || getPinnedLyricsEntry(info.videoId))) ||
-      Boolean(readyKey && (STATE.lyricsCache.has(readyKey) ||
-      (typeof peekPrefetchedLyrics === "function" && peekPrefetchedLyrics(info.videoId, readyInfo.title))));
-
-    // 自動次曲ではvideoIdだけ先に次曲へ変わり、タイトルだけ終了曲のまま残る場合がある。
-    // その混在情報で検索しない。1.2秒以上同じなら同名曲の可能性を考慮して先へ進める。
-    if (
-      !lyricsReady &&
-      STATE.endedTransitionPending &&
-      STATE.endedVideoId &&
-      info.videoId &&
-      info.videoId !== STATE.endedVideoId &&
-      STATE.lastDisplayedTitle &&
-      titlesLikelySame(info.title, STATE.lastDisplayedTitle) &&
-      performance.now() - STATE.videoIdChangedAt < 1200
-    ) {
-      return;
-    }
-
-    // URL(videoId)切り替え直後はメタデータ更新が追いつくまでごく短時間だけ待つ。
-    if (!lyricsReady && info.videoId && info.videoId === STATE.observedVideoId &&
-        performance.now() - STATE.videoIdChangedAt < 300) return;
-
-    const baseInfo = info;
-    info = effectiveSearchInfo(baseInfo) || baseInfo;
+    const info = effectiveSearchInfo(baseInfo) || baseInfo;
+    const lyricsReady = lyricsAtHand(baseInfo, info);
+    if (!lyricsReady && titleMayLagBehind(baseInfo)) return;
     STATE.activeBaseInfo = baseInfo;
     STATE.activeSearchInfo = info;
 
@@ -7291,19 +7160,81 @@ addEventListener('message', (event) => {
       STATE.trackCandidateSince = performance.now();
       return;
     }
+    if (!lyricsReady && !songHasSettled(key)) return;
 
-    // 高速な次曲連打では URL / DOMタイトル / MediaSession が別々の順で更新される。
-    // 同じ組み合わせが少しの間安定してから検索を開始し、一瞬だけ存在する混在状態を捨てる。
-    const now = performance.now();
-    if (!lyricsReady) {
-      if (STATE.trackCandidateKey !== key) {
-        STATE.trackCandidateKey = key;
-        STATE.trackCandidateSince = now;
-        return;
-      }
-      if (now - STATE.trackCandidateSince < 450) return;
+    const search = beginSongSearch(info, key);
+    if (showSavedLyrics(search) || showCachedLyrics(search)) return;
+    clearLyricsForNewTrack("歌詞を探し中…");
+    await searchProviders(search);
+  }
+
+  // ended直後はURL/MediaSessionが前曲のまま残るため、旧曲を再検索しない。
+  function waitingForNextSong() {
+    const liveSnap = getFreshPlayerSnapshot();
+    if (liveSnap && liveSnap.videoId) {
+      if (liveSnap.playerState === 0) return true;
+    } else if (getVideoElement()?.ended) {
+      return true;
     }
+    // ended後、同じvideo要素が先に ended=false / currentTime=0 へ戻っても、
+    // URL/プレイヤーIDが終了曲のままなら旧曲を再検索しない。
+    if (!STATE.endedTransitionPending) return false;
+    const urlVideoId = getVideoId();
+    const playerVideoId = getPlayerVideoIdFromDom();
+    if (urlVideoId && playerVideoId && urlVideoId !== playerVideoId) return true;
+    const activeVideoId = String(playerVideoId || urlVideoId || "");
+    return Boolean(!activeVideoId || (STATE.endedVideoId && activeVideoId === STATE.endedVideoId));
+  }
 
+  // Lyrics already at hand for this song (in the cache, or looked up ahead): show them without the
+  // waits below. Those waits keep a new video id from being searched with the previous song's
+  // title; a cache key holds the video id with its own title, so a hit means they belong together,
+  // and lyrics looked up ahead are used only when the title is the one the queue showed.
+  function lyricsAtHand(info, searchInfo) {
+    if (!info.videoId) return false;
+    // Saved and pinned lyrics are kept by video id alone, so they fit whatever the title says, but the
+    // title is still recorded when they are shown: only when it cannot be the previous song's (a new
+    // id with the last song's title is the mix these waits are for). The entry is only looked up
+    // here, not parsed (this runs on every tick).
+    // A song with the same title by someone else (a cover next in the queue) is not the stale case.
+    const sameArtist = (a, b) => !a || !b || String(a).toLowerCase().replace(/\s+/g, "") === String(b).toLowerCase().replace(/\s+/g, "");
+    const titleMayBeStale = Boolean(STATE.lastDisplayedTitle && titlesLikelySame(info.title, STATE.lastDisplayedTitle) && sameArtist(info.artist, STATE.lastDisplayedArtist));
+    if (!titleMayBeStale && (getLocalLyricsEntry(info.videoId) || getPinnedLyricsEntry(info.videoId))) return true;
+    const cacheKey = lyricsCacheKey(searchInfo);
+    return Boolean(cacheKey && (STATE.lyricsCache.has(cacheKey) ||
+      (typeof peekPrefetchedLyrics === "function" && peekPrefetchedLyrics(info.videoId, searchInfo.title))));
+  }
+
+  function titleMayLagBehind(info) {
+    if (!info.videoId) return false;
+    const sinceNewId = performance.now() - STATE.videoIdChangedAt;
+    // 自動次曲ではvideoIdだけ先に次曲へ変わり、タイトルだけ終了曲のまま残る場合がある。
+    // その混在情報で検索しない。1.2秒以上同じなら同名曲の可能性を考慮して先へ進める。
+    if (
+      STATE.endedTransitionPending &&
+      STATE.endedVideoId &&
+      info.videoId !== STATE.endedVideoId &&
+      STATE.lastDisplayedTitle &&
+      titlesLikelySame(info.title, STATE.lastDisplayedTitle) &&
+      sinceNewId < 1200
+    ) return true;
+    // URL(videoId)切り替え直後はメタデータ更新が追いつくまでごく短時間だけ待つ。
+    return info.videoId === STATE.observedVideoId && sinceNewId < 300;
+  }
+
+  // 高速な次曲連打では URL / DOMタイトル / MediaSession が別々の順で更新される。
+  // 同じ組み合わせが少しの間安定してから検索を開始し、一瞬だけ存在する混在状態を捨てる。
+  function songHasSettled(key) {
+    const now = performance.now();
+    if (STATE.trackCandidateKey === key) return now - STATE.trackCandidateSince >= 450;
+    STATE.trackCandidateKey = key;
+    STATE.trackCandidateSince = now;
+    return false;
+  }
+
+  // Everything about the song before is put away. The search handed on is current() until the song
+  // changes again (or the search starts over); after that nothing it finds is used.
+  function beginSongSearch(info, key) {
     STATE.lastTrackKey = key;
     STATE.lastTrackInfo = info;
     // 曲変更検知経路に関係なく、検索開始が確定した時点でLyricsタブを優先する。
@@ -7312,7 +7243,7 @@ addEventListener('message', (event) => {
     if (typeof warmJapaneseReadings === "function") warmJapaneseReadings();
     if (info.videoId) STATE.stableTrackVideoId = info.videoId;
     STATE.stableTrackTitle = info.title || STATE.stableTrackTitle;
-    const myGeneration = ++STATE.searchGeneration;
+    const generation = ++STATE.searchGeneration;
     STATE.lyricCandidates = [];
     STATE.candidateSearchKey = "";
     STATE.isCollectingCandidates = false;
@@ -7321,12 +7252,19 @@ addEventListener('message', (event) => {
     updateLyricsToolsUi();
     const oldNativeSignature = STATE.previousNativeSignature;
     STATE.previousNativeSignature = "";
+    return {
+      info, key, generation, oldNativeSignature, cacheKey: lyricsCacheKey(info),
+      current: () => key === STATE.lastTrackKey && generation === STATE.searchGeneration,
+      show: (result) => applyLyricsResult(result, info, key, generation),
+    };
+  }
 
-    // ローカル歌詞と固定候補は、通常キャッシュやネット検索より常に優先する。
-    // 歌詞データ一式を保存しているため、提供サイト側で後から取得できなくても再表示できる。
-    // 両方あるときは、あとから選んだほう（保存した時刻が新しいほう）を使う。ローカル歌詞が
-    // いつも先だったため、ほかの候補を固定しても、開き直すとローカル歌詞に戻っていた。
-    // どちらも候補の一覧には入れる（使わないほうも選び直せるように）。
+  // ローカル歌詞と固定候補は、通常キャッシュやネット検索より常に優先する。
+  // 歌詞データ一式を保存しているため、提供サイト側で後から取得できなくても再表示できる。
+  // 両方あるときは、あとから選んだほう（保存した時刻が新しいほう）を使う。ローカル歌詞が
+  // いつも先だったため、ほかの候補を固定しても、開き直すとローカル歌詞に戻っていた。
+  // どちらも候補の一覧には入れる（使わないほうも選び直せるように）。
+  function showSavedLyrics({ info, show }) {
     const savedLocalResult = localLyricsResult(info.videoId);
     const pinnedEntry = getPinnedLyricsEntry(info.videoId);
     const pinnedResult = pinnedEntry ? pinnedEntry.result : null;
@@ -7336,17 +7274,21 @@ addEventListener('message', (event) => {
     const savedResults = (pinnedFirst ? [pinnedResult, savedLocalResult] : [savedLocalResult, pinnedResult]).filter(Boolean);
     for (const saved of savedResults) upsertLyricsCandidate(saved);
     for (const saved of savedResults) {
-      if (applyLyricsResult(saved, info, key, myGeneration)) {
-        STATE.manualSelectedCandidateId = saved._candidateId;
-        STATE.isSearching = false;
-        return;
-      }
+      if (!show(saved)) continue;
+      STATE.manualSelectedCandidateId = saved._candidateId;
+      STATE.isSearching = false;
+      return true;
     }
+    return false;
+  }
 
-    // 同じ曲(タイトル+アーティスト)なら、保存済みの歌詞をすぐ表示して
-    // プロバイダへの再検索をスキップする。表示が速くなり、
-    // Homeへ戻って歌詞タブに戻った時などの余計な再検索も避けられる。
-    const cacheKey = lyricsCacheKey(info);
+  const hasTimedLines = (result) => Boolean(result && String(result.syncLevel || "none") !== "none" &&
+    Array.isArray(result.lines) && result.lines.some((line) => line && line.time != null));
+
+  // 同じ曲(タイトル+アーティスト)なら、保存済みの歌詞をすぐ表示して
+  // プロバイダへの再検索をスキップする。表示が速くなり、
+  // Homeへ戻って歌詞タブに戻った時などの余計な再検索も避けられる。
+  function showCachedLyrics({ info, cacheKey, show }) {
     let cachedResult = cacheKey ? STATE.lyricsCache.get(cacheKey) : null;
     let cacheSource = cachedResult ? "cache" : "";
     // Lyrics looked up ahead for this song (lyrics-prefetch.js) are kept by video id too: the title
@@ -7359,191 +7301,76 @@ addEventListener('message', (event) => {
     }
     STATE.lastCacheLookup = `${cacheSource || "miss"}`;
     STATE.lastCacheLookupKey = cacheKey;
-    if (cachedResult && cachedResult._providerSignature !== providerConfigSignature()) {
+    if (!cachedResult) return false;
+    if (cachedResult._providerSignature !== providerConfigSignature()) {
       STATE.lyricsCache.delete(cacheKey);
       saveLyricsCacheToStorage();
-      cachedResult = null;
+      return false;
     }
-    if (cachedResult) {
-      const cachedExpectedLanguage = inferTrackLanguage(info);
-      const cleanedCachedResult = sanitizeCandidateForTrackLanguage(cachedResult, cachedExpectedLanguage);
-      const cleanedUsable = Boolean(
-        cleanedCachedResult &&
-        String(cleanedCachedResult.syncLevel || "none") !== "none" &&
-        cleanedCachedResult.lines.some((line) => line && line.time != null) &&
-        lyricsLanguageFit(cleanedCachedResult, info, cachedExpectedLanguage) >= 0
-      );
-      const rawUsable = Boolean(
-        String(cachedResult.syncLevel || "none") !== "none" &&
-        Array.isArray(cachedResult.lines) &&
-        cachedResult.lines.some((line) => line && line.time != null)
-      );
-      const cachedToApply = cleanedUsable ? cleanedCachedResult : (rawUsable ? cachedResult : null);
-      if (cachedToApply) {
-        upsertLyricsCandidate(cachedToApply);
-        if (applyLyricsResult(cachedToApply, info, key, myGeneration)) {
-          STATE.isSearching = false;
-          // How long after the song changed the lyrics showed (diagnostics).
-          STATE.lastCacheLookup = `${cacheSource}:shown@${Math.round(performance.now() - (STATE.videoIdChangedAt || performance.now()))}ms`;
-          // Under this song's own key from now on (look-ahead lyrics came by video id).
-          if (cacheSource === "look-ahead") {
-            takePrefetchedLyrics(info.videoId);
-            if (cacheKey) rememberLyricsInCache(cacheKey, cachedToApply);
-          }
-          return;
+
+    const cachedToApply = cachedLyricsToShow(cachedResult, info);
+    if (cachedToApply) {
+      upsertLyricsCandidate(cachedToApply);
+      if (show(cachedToApply)) {
+        STATE.isSearching = false;
+        // How long after the song changed the lyrics showed (diagnostics).
+        STATE.lastCacheLookup = `${cacheSource}:shown@${Math.round(performance.now() - (STATE.videoIdChangedAt || performance.now()))}ms`;
+        // Under this song's own key from now on (look-ahead lyrics came by video id).
+        if (cacheSource === "look-ahead") {
+          takePrefetchedLyrics(info.videoId);
+          if (cacheKey) rememberLyricsInCache(cacheKey, cachedToApply);
         }
-        STATE.lastCacheLookup = `${cacheSource}:not-applied`;
-        // 曲IDの更新途中などでキャッシュを適用できなかった場合は、ここで検索を
-        // 打ち切らず通常検索へ続ける。以前は空表示のまま永久に止まることがあった。
+        return true;
       }
-      if (cacheSource === "cache") STATE.lyricsCache.delete(cacheKey);
-      saveLyricsCacheToStorage();
-      if (!/:not-applied$/.test(STATE.lastCacheLookup)) STATE.lastCacheLookup = `${cacheSource}:unusable`;
+      // 曲IDの更新途中などでキャッシュを適用できなかった場合は、ここで検索を
+      // 打ち切らず通常検索へ続ける。以前は空表示のまま永久に止まることがあった。
     }
+    STATE.lastCacheLookup = `${cacheSource}:${cachedToApply ? "not-applied" : "unusable"}`;
+    if (cacheSource === "cache") STATE.lyricsCache.delete(cacheKey);
+    saveLyricsCacheToStorage();
+    return false;
+  }
 
-    clearLyricsForNewTrack("歌詞を探し中…");
+  // The cached lyrics without the lines in another language, or as they are when that leaves nothing usable.
+  function cachedLyricsToShow(cachedResult, info) {
+    const expected = inferTrackLanguage(info);
+    const cleaned = sanitizeCandidateForTrackLanguage(cachedResult, expected);
+    if (hasTimedLines(cleaned) && lyricsLanguageFit(cleaned, info, expected) >= 0) return cleaned;
+    return hasTimedLines(cachedResult) ? cachedResult : null;
+  }
 
+  // 全ソースを並列検索。1件返るたび、その場で表示/アップグレードする。
+  async function searchProviders(search) {
+    const { info, key, generation, cacheKey, current } = search;
     const duration = await getTrackDuration(key);
-    if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
+    if (!current()) return;
 
-    let foundAny = false;
-    let appliedCandidate = null;
-    const collectedResults = [];
-    const metadataLanguage = inferTrackLanguage(info);
-    let nativeLanguageHint = "unknown";
-    const ambiguousLanguageGateUntil = performance.now() + 1350;
-
-    // メタデータの文字種より、実際の同一曲に表示された標準歌詞本文を優先する。
-    // 日本語名のアーティストが英語詞を歌うケースなどで、有効な同期候補を全除外しない。
-    const resolvedTrackLanguage = () =>
-      nativeLanguageHint !== "unknown" ? nativeLanguageHint : metadataLanguage;
-
-    const candidateIdentity = (result) => lyricCandidateIdentity(result);
-
-    const reevaluateCandidates = (force = false) => {
-      if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
-
-      const expected = resolvedTrackLanguage();
-      // 曲名がローマ字/漢字だけ等で言語を断定できない場合は、標準歌詞の言語が
-      // 取得できる余地を少しだけ残す。これで日本曲の中国語候補を先に表示しにくくする。
-      if (
-        !force &&
-        metadataLanguage === "unknown" &&
-        nativeLanguageHint === "unknown" &&
-        performance.now() < ambiguousLanguageGateUntil
-      ) return;
-
-      const ranked = collectedResults
-        .map((rawResult) => {
-          const result = sanitizeCandidateForTrackLanguage(rawResult, expected);
-          if (!result) return null;
-          result._recommendationScore = candidateRecommendationScore(result, info, expected);
-          return {
-            result,
-            languageFit: lyricsLanguageFit(result, info, expected),
-            recommendationScore: result._recommendationScore,
-            quality: resultQuality(result),
-            purity: result._languageSanitized ? 0 : 1,
-          };
-        })
-        .filter((x) => x && x.languageFit >= 0)
-        .sort((a, b) =>
-          (b.languageFit - a.languageFit) ||
-          (b.recommendationScore - a.recommendationScore) ||
-          (b.quality - a.quality) ||
-          (b.purity - a.purity)
-        );
-
-      let best = ranked[0];
-      // 言語判定はヒューリスティックなので、同期候補そのものがある場合は
-      // 「見つかりません」にせず、最終的に最も品質の高い候補を表示する。
-      // 翻訳行除外に成功した候補がある場合は、従来どおりそちらを優先する。
-      if (!best && force) {
-        best = collectedResults
-          .filter((result) => result && Array.isArray(result.lines) && result.lines.length)
-          .map((result) => {
-            result._recommendationScore = candidateRecommendationScore(result, info, expected);
-            return {
-              result,
-              languageFit: 0,
-              recommendationScore: result._recommendationScore,
-              quality: resultQuality(result),
-              purity: 0,
-            };
-          })
-          .sort((a, b) =>
-            (b.recommendationScore - a.recommendationScore) ||
-            (b.quality - a.quality)
-          )[0];
-      }
-      if (!best) return;
-      if (STATE.manualSelectedCandidateId) return;
-      if (appliedCandidate && candidateIdentity(appliedCandidate) === candidateIdentity(best.result)) return;
-
-      upsertLyricsCandidate(best.result);
-      if (applyLyricsResult(best.result, info, key, myGeneration)) {
-        foundAny = true;
-        appliedCandidate = best.result;
-        // Preserve the usable result even if a slower provider is still searching.
-        if (cacheKey) rememberLyricsInCache(cacheKey, best.result);
-      }
-    };
-
-    const acceptResult = (result) => {
-      if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
-      if (!result || !Array.isArray(result.lines) || !result.lines.length) return;
-      if (String(result.syncLevel || "none") === "none" || !result.lines.some((line) => line && line.time != null)) return;
-
-      const id = candidateIdentity(result);
-      result._candidateId = id;
-      if (!collectedResults.some((x) => candidateIdentity(x) === id)) collectedResults.push(result);
-      upsertLyricsCandidate(result);
-
-      reevaluateCandidates(false);
-    };
-
-    const ambiguousGateTimer = setTimeout(() => {
-      if (key === STATE.lastTrackKey && myGeneration === STATE.searchGeneration) {
-        reevaluateCandidates(true);
-      }
-    }, 1400);
-
-    const providerTasks = providerTasksFor(info, duration, key);
-
-    // 全ソースを並列検索。1件返るたび、その場で表示/アップグレードする。
-    const tasks = providerTasks.map(async (provider) => {
+    const candidates = candidateRanking(search);
+    const ambiguousGateTimer = setTimeout(() => candidates.showBest(true), 1400);
+    const tasks = providerTasksFor(info, duration, key).map(async (provider) => {
       let result = null;
       try {
         result = await provider.run();
       } catch (_) {
         result = null;
       }
-      if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
+      if (!current()) return;
       if (result) result._providerKey = provider.key;
-      acceptResult(result);
+      candidates.add(result);
     });
-
-    tasks.push((async () => {
-      // YouTube Music標準歌詞は表示には使わず、原曲言語の判定にのみ使う。
-      const nativeLines = await waitForNativeLyrics(key, myGeneration, oldNativeSignature);
-      if (nativeLines && nativeLines.length) {
-        const detected = detectLyricsLanguageFromText(nativeLines.join("\n"));
-        if (detected !== "unknown") {
-          nativeLanguageHint = detected;
-          reevaluateCandidates(false);
-        }
-      }
-    })());
-
+    // YouTube Music標準歌詞は表示には使わず、原曲言語の判定にのみ使う。
+    tasks.push(waitForNativeLyrics(key, generation, search.oldNativeSignature).then((nativeLines) => {
+      if (nativeLines && nativeLines.length) candidates.hearLanguage(detectLyricsLanguageFromText(nativeLines.join("\n")));
+    }));
     await Promise.allSettled(tasks);
     clearTimeout(ambiguousGateTimer);
-    if (key !== STATE.lastTrackKey || myGeneration !== STATE.searchGeneration) return;
+    if (!current()) return;
     STATE.candidateSearchKey = key;
-    reevaluateCandidates(true);
+    candidates.showBest(true);
 
     STATE.isSearching = false;
     // A candidate the user picked while providers were still running is a result too.
-    if (foundAny || (STATE.manualSelectedCandidateId && STATE.hasLyricsResult)) {
+    if (candidates.shown() || (STATE.manualSelectedCandidateId && STATE.hasLyricsResult)) {
       // 最終的に採用された歌詞を維持。検索完了時に消さない。
       applySettings();
       if (cacheKey) {
@@ -7558,10 +7385,81 @@ addEventListener('message', (event) => {
     }
 
     STATE.hasLyricsResult = false;
-    setStatus(resolvedTrackLanguage() === "ja" ? "日本語の同期歌詞が見つかりませんでした" : "同期歌詞が見つかりませんでした");
+    setStatus(candidates.language() === "ja" ? "日本語の同期歌詞が見つかりませんでした" : "同期歌詞が見つかりませんでした");
     ensureLyricsMount();
     renderLines();
     applySettings();
+  }
+
+  // The lyrics found so far for one search; the best of them is on screen.
+  function candidateRanking({ info, cacheKey, current, show }) {
+    const collectedResults = [];
+    const metadataLanguage = inferTrackLanguage(info);
+    const ambiguousLanguageGateUntil = performance.now() + 1350;
+    let nativeLanguageHint = "unknown";
+    let appliedCandidate = null;
+
+    // メタデータの文字種より、実際の同一曲に表示された標準歌詞本文を優先する。
+    // 日本語名のアーティストが英語詞を歌うケースなどで、有効な同期候補を全除外しない。
+    const language = () => nativeLanguageHint !== "unknown" ? nativeLanguageHint : metadataLanguage;
+
+    const rank = (result, expected, languageFit, purity) => {
+      result._recommendationScore = candidateRecommendationScore(result, info, expected);
+      return { result, languageFit, recommendationScore: result._recommendationScore, quality: resultQuality(result), purity };
+    };
+    const byRank = (a, b) =>
+      (b.languageFit - a.languageFit) ||
+      (b.recommendationScore - a.recommendationScore) ||
+      (b.quality - a.quality) ||
+      (b.purity - a.purity);
+    const best = (force) => {
+      const expected = language();
+      const ranked = collectedResults
+        .map((rawResult) => sanitizeCandidateForTrackLanguage(rawResult, expected))
+        .filter(Boolean)
+        .map((result) => rank(result, expected, lyricsLanguageFit(result, info, expected), result._languageSanitized ? 0 : 1))
+        .filter((x) => x.languageFit >= 0)
+        .sort(byRank);
+      // 言語判定はヒューリスティックなので、同期候補そのものがある場合は
+      // 「見つかりません」にせず、最終的に最も品質の高い候補を表示する。
+      // 翻訳行除外に成功した候補がある場合は、従来どおりそちらを優先する。
+      if (ranked.length || !force) return ranked[0]?.result;
+      return collectedResults.map((result) => rank(result, expected, 0, 0)).sort(byRank)[0]?.result;
+    };
+
+    const showBest = (force) => {
+      if (!current()) return;
+      // 曲名がローマ字/漢字だけ等で言語を断定できない場合は、標準歌詞の言語が
+      // 取得できる余地を少しだけ残す。これで日本曲の中国語候補を先に表示しにくくする。
+      if (!force && language() === "unknown" && performance.now() < ambiguousLanguageGateUntil) return;
+      const result = best(force);
+      if (!result || STATE.manualSelectedCandidateId) return;
+      if (appliedCandidate && lyricCandidateIdentity(appliedCandidate) === lyricCandidateIdentity(result)) return;
+      upsertLyricsCandidate(result);
+      if (!show(result)) return;
+      appliedCandidate = result;
+      // Preserve the usable result even if a slower provider is still searching.
+      if (cacheKey) rememberLyricsInCache(cacheKey, result);
+    };
+
+    return {
+      language,
+      showBest,
+      shown: () => Boolean(appliedCandidate),
+      add(result) {
+        if (!current() || !hasTimedLines(result)) return;
+        const id = lyricCandidateIdentity(result);
+        result._candidateId = id;
+        if (!collectedResults.some((x) => lyricCandidateIdentity(x) === id)) collectedResults.push(result);
+        upsertLyricsCandidate(result);
+        showBest(false);
+      },
+      hearLanguage(detected) {
+        if (detected === "unknown") return;
+        nativeLanguageHint = detected;
+        showBest(false);
+      },
+    };
   }
 
   function providerTasksFor(info, duration, key) {
