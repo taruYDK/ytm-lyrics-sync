@@ -148,6 +148,7 @@ function savedTrackRow(track) {
     if (checkbox.checked) selectedTracks.add(track.id);
     else selectedTracks.delete(track.id);
     row.dataset.selected = String(checkbox.checked);
+    showStatus('', '', listStatusEl);
     updateSelectionCount();
   });
   return row;
@@ -166,7 +167,11 @@ function renderSavedTracks() {
   visibleTrackIds = shown.map(track => track.id);
   const rows = shown.map(savedTrackRow);
   if (!visible.length) {
-    const textContent = query ? '検索に一致する曲はありません。' : '保存した曲はまだありません。';
+    const textContent = query
+      ? '検索に一致する曲はありません。'
+      : mode === 'pinned' && savedTracks.length
+        ? 'お気に入り（固定した歌詞）の曲はまだありません。'
+        : '保存した曲はまだありません。';
     rows.push(element('p', {className: 'saved-empty', textContent}));
   }
   document.getElementById('savedTracks').replaceChildren(...rows);
@@ -206,6 +211,16 @@ for (const button of document.querySelectorAll('.segmented [data-view]')) {
     }
     select.dispatchEvent(new Event('change'));
   });
+  // As in any group of radio buttons: the arrow keys go to the next one.
+  button.addEventListener('keydown', event => {
+    const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const all = [...document.querySelectorAll('.segmented [data-view]')];
+    const next = all[(all.indexOf(button) + step + all.length) % all.length];
+    next.focus();
+    next.click();
+  });
 }
 document.getElementById('loadMoreTracks').addEventListener('click', () => {
   displayedLimit += 50;
@@ -216,7 +231,7 @@ document.getElementById('refreshTracks').addEventListener('click', async () => {
   try {
     await refreshSavedTracks();
   } catch (error) {
-    showStatus(error.message, 'error');
+    showStatus(error.message, 'error', listStatusEl);
   } finally {
     setBusy(false);
   }
@@ -243,12 +258,17 @@ document.getElementById('deleteTracks').addEventListener('click', async () => {
     await refreshSavedTracks();
     showStatus(
       `${ids.length}曲の保存データを削除しました。YouTube Musicを再読み込みしてください。バックアップがあれば復元できます。`,
-      'success'
+      'success',
+      listStatusEl
     );
   } catch (error) {
-    showStatus(`削除処理を確認できませんでした: ${error.message} 一覧を更新して確認してください。`, 'error');
+    showStatus(
+      `削除処理を確認できませんでした: ${error.message} 一覧を更新して確認してください。`,
+      'error',
+      listStatusEl
+    );
   } finally {
     setBusy(false);
   }
 });
-refreshSavedTracks().catch(error => showStatus(`一覧を取得できませんでした: ${error.message}`, 'error'));
+refreshSavedTracks().catch(error => showStatus(`一覧を取得できませんでした: ${error.message}`, 'error', listStatusEl));

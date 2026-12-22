@@ -2,6 +2,8 @@ const exportButton = document.getElementById('exportButton');
 const importButton = document.getElementById('importButton');
 const importFile = document.getElementById('importFile');
 const statusEl = document.getElementById('status');
+// The list's own messages show in the bar at the bottom, which stays in view (statusEl is far above it).
+const listStatusEl = document.getElementById('listStatus');
 
 const BACKUP_FORMAT = 'ytm-lyrics-sync-backup';
 const BACKUP_VERSION = 1;
@@ -86,9 +88,16 @@ function selectKeys(value, allowedKeys) {
   );
 }
 
-function showStatus(message, type = '') {
-  statusEl.textContent = message;
-  statusEl.className = type;
+function showStatus(message, type = '', el = statusEl) {
+  el.textContent = message;
+  el.className = `status ${type}`.trim();
+}
+
+// Every setting, also the ones never changed (they are not in storage): without them, restoring left a
+// setting changed after the export as it was.
+function settingsForBackup(syncData) {
+  const names = SYNC_KEYS.filter(key => YTMLSSettings.spec(key).kind !== 'internal');
+  return {...YTMLSSettings.defaults(...names), ...selectKeys(syncData, SYNC_KEYS)};
 }
 
 function setBusy(busy) {
@@ -119,7 +128,7 @@ exportButton.addEventListener('click', async () => {
       formatVersion: BACKUP_VERSION,
       exportedAt: new Date().toISOString(),
       extensionVersion: chrome.runtime.getManifest().version,
-      sync: selectKeys(syncData, SYNC_KEYS),
+      sync: settingsForBackup(syncData),
       local: selectKeys(localData, LOCAL_KEYS)
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], {type: 'application/json'});

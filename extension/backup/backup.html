@@ -35,7 +35,7 @@
           </div>
         </div>
         <p class="section-foot">
-          曲ごとのデータは、タイミングの補正、固定した歌詞、自分で入れた歌詞、歌詞の修正、ふりがな、曲ごとの表示です。歌詞のキャッシュは含まれません。
+          曲ごとのデータは、タイミングの補正、固定した歌詞（お気に入り）、自分で入れた歌詞、歌詞の修正、ふりがな、手動検索の条件、曲ごとの表示です。歌詞のキャッシュは含まれません。
         </p>
         <div id="status" class="status" role="status" aria-live="polite"></div>
       </section>
@@ -90,6 +90,7 @@
       </section>
 
       <div class="delete-bar">
+        <div id="listStatus" class="status" role="status" aria-live="polite"></div>
         <p><strong id="selectionCount">0曲選択</strong><span>選んだ曲について保存したものをすべて削除します。元に戻すにはバックアップが必要です。</span></p>
         <button type="button" id="deleteTracks" class="button destructive" disabled>削除…</button>
       </div>

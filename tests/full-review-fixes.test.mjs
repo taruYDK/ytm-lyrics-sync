@@ -869,3 +869,33 @@ test('the time over a lyric line sits above its furigana, also where the font ma
   assert.equal(top(row([[40, 60, 16]])), undefined, 'furigana far below: where it was');
   assert.match(read('extension/styles/style.css'), /top: var\(--ytmls-time-top,/);
 });
+
+test('backup page: an export holds every setting, also those never changed, so a restore puts them back', () => {
+  const c = vm.createContext({});
+  vm.runInContext(read('extension/shared/settings-schema.js'), c);
+  const src = read('extension/backup/backup.js');
+  const part = name =>
+    src.slice(src.indexOf('function ' + name), src.indexOf('\n}\n', src.indexOf('function ' + name)) + 3);
+  vm.runInContext('const SYNC_KEYS = YTMLSSettings.backupKeys;' + part('selectKeys') + part('settingsForBackup'), c);
+  const saved = c.settingsForBackup({fontSize: 50, unknown: 1});
+  assert.equal(saved.fontSize, 50);
+  assert.equal(saved.wordGlow, true, 'never changed: its starting value');
+  assert.equal('unknown' in saved, false);
+  for (const [key, value] of Object.entries(saved)) assert.ok(c.YTMLSSettings.valid(key, value), key);
+  assert.match(src, /sync: settingsForBackup\(syncData\)/);
+});
+
+test('backup page: messages keep their look, hidden parts stay hidden, the list has its own message line', () => {
+  const src = read('extension/backup/backup.js');
+  const start = src.indexOf('function showStatus');
+  const c = vm.createContext({statusEl: {}});
+  vm.runInContext(src.slice(start, src.indexOf('\n}\n', start) + 3), c);
+  c.showStatus('a', 'error');
+  assert.deepEqual({...c.statusEl}, {textContent: 'a', className: 'status error'});
+  const list = {};
+  c.showStatus('b', '', list);
+  assert.equal(list.className, 'status');
+  // .row and .more set a display, which showed さらに表示 with nothing more to show.
+  assert.match(read('extension/backup/backup-page.css'), /\[hidden\] \{\s*display: none !important;/);
+  assert.match(read('extension/backup/backup.html'), /class="delete-bar">\s*<div id="listStatus"/);
+});
