@@ -1107,7 +1107,7 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
 #ytmls-fullscreen .ytmls-full-now .ytmls-full-artist {
   margin-top: 4px;
   font-size: clamp(15px, 1.3vw, 19px);
-  color: rgb(255 255 255 / 0.62);
+  color: rgb(255 255 255 / 0.8);
 }
 
 .ytmls-full-progress {
@@ -1149,7 +1149,7 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
   margin-top: 7px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: rgb(255 255 255 / 0.55);
+  color: rgb(255 255 255 / 0.88);
 }
 
 .ytmls-full-transport {
@@ -2517,7 +2517,7 @@ html.ytmls-am
   ytmusic-tabs
   tp-yt-paper-tab {
   border-radius: 999px;
-  color: rgb(255 255 255 / 0.62) !important;
+  color: rgb(255 255 255 / 0.84) !important;
   transition:
     background-color 0.2s,
     color 0.2s;
@@ -2526,7 +2526,7 @@ html.ytmls-am
   :is(ytmusic-browse-response, ytmusic-search-page, ytmusic-tabbed-search-results-renderer)
   ytmusic-tabs
   tp-yt-paper-tab:hover {
-  color: rgb(255 255 255 / 0.88) !important;
+  color: rgb(255 255 255 / 0.95) !important;
   background: rgb(255 255 255 / 0.06);
 }
 html.ytmls-am

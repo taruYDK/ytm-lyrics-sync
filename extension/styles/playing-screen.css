@@ -53,18 +53,18 @@ html.music-glass ytmusic-player-page #ytmls-tools > .ytmls-tool-button,
 html.music-glass ytmusic-player-page #ytmls-helpful > button.ytmls-tool-button,
 html.music-glass #ytmls-helpful > .ytmls-source-badge,
 html.music-glass ytmusic-player-page #ytmls-more > summary.ytmls-tool-button {
-  opacity: 0.48;
+  opacity: 0.88;
   transition:
     opacity 0.16s ease,
     background-color 0.14s ease,
     color 0.14s ease;
 }
-/* Extension controls stay readable; the native tabs keep their own subdued look. */
+/* The tabs a little quieter than the controls, both easy to read over a bright cover. */
 html.music-glass ytmusic-player-page #ytmls-tools > .ytmls-tool-button,
 html.music-glass ytmusic-player-page #ytmls-helpful > button.ytmls-tool-button,
 html.music-glass #ytmls-helpful > .ytmls-source-badge,
 html.music-glass ytmusic-player-page #ytmls-more > summary.ytmls-tool-button {
-  opacity: 0.74;
+  opacity: 0.96;
 }
 html.music-glass
   ytmusic-player-page

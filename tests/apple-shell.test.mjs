@@ -1007,7 +1007,7 @@ test('the remaining hitch: warm-up only at quiet moments', () => {
   assert.doesNotMatch(css, /#ytmls-side-lyrics/, 'no right lyrics panel');
 });
 
-test('a strongly red cover tones the moving background down by itself; others keep it', () => {
+test('a strongly red or white cover tones the moving background down by itself; others keep it', () => {
   const js = read('page/apple-shell.js');
   const body = js.slice(js.indexOf('const AMBIENT_TONE ='), js.indexOf('// While the page or a list scrolls'));
   const pixels = rgb => ({
@@ -1031,7 +1031,10 @@ test('a strongly red cover tones the moving background down by itself; others ke
   assert.equal(dark.veil, 0.28, 'a dark cover keeps the usual tone');
   assert.ok(red.veil > 0.45 && red.brightness < 0.8 && red.saturate < 1.8, 'a vivid red is toned down');
   assert.equal(yellow.veil, 0.28, 'yellow keeps the usual tone');
-  assert.equal(white.veil, 0.28, 'white keeps the usual tone');
+  // White text on it: at least 4.5 to 1 (it was 2.6 to 1 with the usual veil).
+  const grey = white.light <= 0.04045 ? white.light / 12.92 : ((white.light + 0.055) / 1.055) ** 2.4;
+  assert.ok(1.05 / (grey + 0.05) >= 4.5, `a white cover is darkened enough for white text (${white.light})`);
+  assert.equal(white.saturate, 1.8, 'only darker: its colours stay');
   assert.ok(orange.veil > 0.28 && orange.veil < red.veil, 'orange a little');
   const c = vm.createContext({
     document: {
