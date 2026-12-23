@@ -149,7 +149,9 @@ function bindMoreMenu(more, moreToggle, menu, diagnosticDetails) {
     if (more.open && !more.contains(event.target)) closeMoreMenu(more);
   });
   more.addEventListener('keydown', event => {
-    if (event.key === 'Escape') {
+    // Closed already (its button keeps the focus): this Escape is for what is behind, such as the
+    // fullscreen view, which could not be closed by it any more.
+    if (event.key === 'Escape' && more.open) {
       closeMoreMenu(more);
       moreToggle.focus();
       event.stopPropagation();

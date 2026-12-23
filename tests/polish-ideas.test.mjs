@@ -1,4 +1,5 @@
 import test from 'node:test';
+import vm from 'node:vm';
 import assert from './assert.mjs';
 import fs from 'node:fs';
 import {featureSource, SETTINGS} from './sources.mjs';
@@ -251,4 +252,58 @@ test('closing the Now Playing page: ready before the press, no glass blur while 
     /html\.ytmls-am:not\(\.ytmls-am-page-open, \.ytmls-am-page-moving\) :is\(\.ytmls-am-capsule[^{]*\{\s*backdrop-filter: blur\(20px\)/
   );
   assert.match(css, /opacity 190ms ease-out, visibility 0s linear 300ms !important/);
+});
+
+test('fullscreen idle: only the mouse near the artwork and controls, a finger or a key brings them back', () => {
+  const src = read('src/content/fullscreen-now.js');
+  const start = src.indexOf('function fadeFullscreenControlsWhenStill');
+  const handlers = {};
+  const timers = [];
+  const classes = new Set();
+  const box = {
+    isConnected: true,
+    nowSeeking: () => false,
+    classList: {
+      contains: name => classes.has(name),
+      add: name => classes.add(name),
+      remove: (...names) => names.forEach(name => classes.delete(name))
+    },
+    addEventListener: (type, run) => (handlers[type] = run),
+    inUse: null,
+    querySelector: selector =>
+      selector === '.ytmls-full-now'
+        ? {getBoundingClientRect: () => ({left: 80, top: 40, right: 600, bottom: 850})}
+        : box.inUse
+  };
+  const c = vm.createContext({setTimeout: run => timers.push(run), clearTimeout() {}});
+  vm.runInContext(src.slice(start, src.indexOf('\n}\n', start) + 3), c);
+  c.fadeFullscreenControlsWhenStill(box);
+  const still = () => {
+    box.wakeControls();
+    timers.at(-1)();
+    assert.deepEqual([...classes], ['ytmls-full-idle']);
+  };
+  still();
+  for (const type of ['pointermove', 'pointerdown', 'wheel']) {
+    handlers[type]({clientX: 1000, clientY: 400, pointerType: 'mouse'});
+    assert.deepEqual([...classes], ['ytmls-full-idle', 'ytmls-full-pointer'], type + ' over the lyrics');
+  }
+  box.inUse = {};
+  timers.at(-1)();
+  assert.ok(classes.has('ytmls-full-pointer'), 'resting on the menu keeps the pointer');
+  box.inUse = null;
+  timers.at(-1)();
+  assert.deepEqual([...classes], ['ytmls-full-idle'], 'still again: no pointer');
+  handlers.pointermove({clientX: 640, clientY: 400, pointerType: 'mouse'});
+  assert.equal(classes.size, 0, 'near the artwork');
+  still();
+  handlers.pointerdown({clientX: 1000, clientY: 400, pointerType: 'touch'});
+  assert.equal(classes.size, 0, 'a finger');
+  still();
+  handlers.keydown({});
+  assert.equal(classes.size, 0, 'a key');
+});
+
+test('Escape on the closed "…" button goes on to what is behind it (fullscreen could not be closed)', () => {
+  assert.match(read('src/content/lyrics-panel-build.js'), /if \(event\.key === 'Escape' && more\.open\) \{/);
 });

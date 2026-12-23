@@ -3854,7 +3854,9 @@ function bindMoreMenu(more, moreToggle, menu, diagnosticDetails) {
     if (more.open && !more.contains(event.target)) closeMoreMenu(more);
   });
   more.addEventListener('keydown', event => {
-    if (event.key === 'Escape') {
+    // Closed already (its button keeps the focus): this Escape is for what is behind, such as the
+    // fullscreen view, which could not be closed by it any more.
+    if (event.key === 'Escape' && more.open) {
       closeMoreMenu(more);
       moreToggle.focus();
       event.stopPropagation();
@@ -13430,7 +13432,8 @@ function addFullscreenTimeline(box) {
 }
 
 // Like the Mac's full screen player: the controls (and the pointer) fade away after a few still
-// seconds and come back as soon as the mouse moves or a key is pressed. Not while one is in use.
+// seconds. They come back when the mouse comes near them or a key is pressed: moving it over the lyrics
+// shows only the pointer (ytmls-full-pointer), and the artwork stays in the middle. Not while one is in use.
 // The timer lives on the box so closing can stop it (it kept itself going after the close and
 // held the closed full screen in memory).
 function fadeFullscreenControlsWhenStill(box) {
@@ -13440,7 +13443,7 @@ function fadeFullscreenControlsWhenStill(box) {
     box.nowSeeking() ||
     box.querySelector('.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible');
   const wake = () => {
-    if (box.classList.contains('ytmls-full-idle')) box.classList.remove('ytmls-full-idle');
+    if (box.classList.contains('ytmls-full-idle')) box.classList.remove('ytmls-full-idle', 'ytmls-full-pointer');
     clearTimeout(box.idleTimer);
     // Closing makes the view inert first (practice.js closePracticeFullscreen, which also stops this
     // timer). Not "is it the open view": the first call comes while it is being built, before it is.
@@ -13451,10 +13454,32 @@ function fadeFullscreenControlsWhenStill(box) {
       else box.classList.add('ytmls-full-idle');
     }, 3000);
   };
+  const NEAR = 48;
+  const nearControls = event => {
+    const now = box.querySelector('.ytmls-full-now');
+    // A finger cannot come near first.
+    if (!now || event.pointerType === 'touch') return true;
+    const {left, right, top, bottom} = now.getBoundingClientRect();
+    const {clientX: x, clientY: y} = event;
+    return x >= left - NEAR && x <= right + NEAR && y >= top - NEAR && y <= bottom + NEAR;
+  };
+  const pointed = event => {
+    if (box.inert) return;
+    if (!box.classList.contains('ytmls-full-idle') || nearControls(event)) {
+      wake();
+      return;
+    }
+    if (!box.classList.contains('ytmls-full-pointer')) box.classList.add('ytmls-full-pointer');
+    clearTimeout(box.idleTimer);
+    box.idleTimer = setTimeout(() => {
+      // Resting on the "…" menu, say: the pointer stays.
+      if (inUse()) pointed(event);
+      else box.classList.remove('ytmls-full-pointer');
+    }, 3000);
+  };
   box.wakeControls = wake;
-  for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) {
-    box.addEventListener(type, wake, {passive: true});
-  }
+  box.addEventListener('keydown', wake, {passive: true});
+  for (const type of ['pointermove', 'pointerdown', 'wheel']) box.addEventListener(type, pointed, {passive: true});
 }
 
 // With the controls faded (ytmls-full-idle), the artwork and title glide down by half of what
