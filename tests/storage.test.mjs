@@ -49,6 +49,7 @@ function harness() {
     }
   };
   const context = vm.createContext({chrome, crypto});
+  vm.runInContext(readFileSync(new URL('../extension/shared/settings-schema.js', import.meta.url), 'utf8'), context);
   vm.runInContext(readFileSync(new URL('../extension/shared/backup-validation.js', import.meta.url), 'utf8'), context);
   vm.runInContext(readFileSync(new URL('../extension/background/storage-broker.js', import.meta.url), 'utf8'), context);
   return {
@@ -613,4 +614,21 @@ test('backup page: after an hour, or with too much for session storage, there is
   h.chrome.storage.session = plainArea(session.store, 50);
   assert.equal((await h.send({action: 'deleteTracks', videoIds: ['b']})).ok, true);
   assert.equal((await h.send({action: 'backupUndoInfo'})).data, null, 'and not the undo of the deletion before it');
+});
+
+test('backup page: a restore puts the settings of the screen back too, undo as well; a file without them leaves them', async () => {
+  const h = harness();
+  h.chrome.storage.session = plainArea({});
+  h.store.appleShellEnabled = false;
+  await h.send({action: 'restore', data: {}, device: {appleShellEnabled: true, musicGlassHideScrollbar: true}});
+  assert.equal(h.store.appleShellEnabled, true);
+  assert.equal(h.store.musicGlassHideScrollbar, true);
+  await h.send({action: 'undoBackup'});
+  assert.equal(h.store.appleShellEnabled, false);
+  assert.equal('musicGlassHideScrollbar' in h.store, false, 'never set before: gone again');
+  await h.send({action: 'restore', data: {}});
+  assert.equal(h.store.appleShellEnabled, false, 'an older file has none');
+  for (const device of [{appleShellEnabled: 'off'}, {ytmlsLocalLyricsV200: true}]) {
+    assert.equal((await h.send({action: 'restore', data: {}, device})).ok, false);
+  }
 });

@@ -11,6 +11,7 @@ const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
 // Settings that are saved and restored. Removed settings (読むモード, 追跡アニメーション, the backup
 // reminder count) are left out: an old backup that has them still imports, without them (settings-schema.js).
 const SYNC_KEYS = YTMLSSettings.backupKeys;
+const DEVICE_KEYS = Object.keys(YTMLSSettings.DEVICE);
 const LOCAL_KEYS = [
   'ytmlsTrackTimingOffsetsV174',
   'ytmlsManualSearchOverridesV190',
@@ -44,7 +45,7 @@ function storageSet(area, data) {
 
 // Complete the sync write before touching local data. If local restore fails,
 // restore only the sync keys changed by this import, including absent keys.
-async function restoreBackupData(syncData, localData, partial = false) {
+async function restoreBackupData(syncData, localData, partial = false, device = {}) {
   const keys = Object.keys(syncData);
   const before = keys.length ? await storageGet(chrome.storage.sync, keys) : {};
   if (keys.length) await storageSet(chrome.storage.sync, syncData);
@@ -55,6 +56,7 @@ async function restoreBackupData(syncData, localData, partial = false) {
       action: 'restore',
       data: localData,
       merge: partial,
+      device,
       settings: {before: selectKeys(before, keys), after: syncData}
     });
   } catch (error) {
@@ -138,9 +140,10 @@ exportButton.addEventListener('click', async () => {
   showStatus('バックアップを作成しています…');
   try {
     await mutateData({action: 'migrateReadings'});
-    const [syncData, localData] = await Promise.all([
+    const [syncData, localData, device] = await Promise.all([
       storageGet(chrome.storage.sync, SYNC_KEYS),
-      storageGet(chrome.storage.local, LOCAL_KEYS)
+      storageGet(chrome.storage.local, LOCAL_KEYS),
+      storageGet(chrome.storage.local, YTMLSSettings.DEVICE)
     ]);
     const backup = {
       format: BACKUP_FORMAT,
@@ -148,6 +151,8 @@ exportButton.addEventListener('click', async () => {
       exportedAt: new Date().toISOString(),
       extensionVersion: chrome.runtime.getManifest().version,
       sync: settingsForBackup(syncData),
+      // Read by v3.8.7 and later; older versions leave it alone.
+      device: selectKeys(device, DEVICE_KEYS),
       local: selectKeys(localData, LOCAL_KEYS)
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], {type: 'application/json'});
@@ -199,12 +204,14 @@ importFile.addEventListener('change', async () => {
       throw new Error('この拡張機能のバックアップファイルではありません');
     }
     const syncData = selectKeys(backup.sync, SYNC_KEYS);
+    const device = selectKeys(backup.device, DEVICE_KEYS); // none in a file from before v3.8.7: they stay as they are
     const recovered = YTMLSBackupValidation.recoverLocal(selectKeys(backup.local, LOCAL_KEYS));
     const localData = recovered.data;
     const warning = recovered.skipped.length ? `不正な保存データ${recovered.skipped.length}件を除外します。` : '';
     YTMLSBackupValidation.sync(syncData);
+    YTMLSBackupValidation.device(device);
     YTMLSBackupValidation.local(localData);
-    if (!Object.keys(syncData).length && !Object.keys(localData).length) {
+    if (![syncData, device, localData].some(part => Object.keys(part).length)) {
       throw new Error(
         '復元できる設定が含まれていません' +
           (recovered.skipped.length ? `（不正な${recovered.skipped.length}件を除外）` : '')
@@ -224,7 +231,7 @@ importFile.addEventListener('change', async () => {
       showStatus('復元をキャンセルしました。');
       return;
     }
-    await restoreBackupData(syncData, localData, recovered.skipped.length > 0);
+    await restoreBackupData(syncData, localData, recovered.skipped.length > 0, device);
     restoredHere = true;
     await refreshSavedTracks();
     await showChanged(

@@ -127,6 +127,7 @@
     if (checkNow) checkNow.disabled = false;
     render(latest, true);
   }
+  globalThis.ytmlsShowUpdateState = () => void check(false); // backup-view.js: after a restore there
   checkNow?.addEventListener('click', () => {
     void check(true);
   });

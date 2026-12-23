@@ -59,13 +59,15 @@
     back.focus({preventScroll: true});
     void slide(36, 0);
   }
-  // After a restore (or its undo) the settings behind show the new values: what a backup holds
-  // is read here again, not by reloading the page (that came at the first letter of a search, and lost it).
+  // After a restore (or its undo) the settings behind show the new values. Those of the screen follow the
+  // storage by themselves; the others are read here again, not by reloading the page (that came at the
+  // first letter of a search, and lost it).
   function refresh() {
     globalThis.ytmlsRefreshSavedData?.();
     if (!page()?.restored()) return;
     globalThis.ytmlsShowSavedSettings?.();
     globalThis.ytmlsShowSavedProviders?.();
+    globalThis.ytmlsShowUpdateState?.();
   }
   // Saving goes on in the hidden frame, so leaving in the middle of a restore does not cut it short.
   async function close(focus = true) {

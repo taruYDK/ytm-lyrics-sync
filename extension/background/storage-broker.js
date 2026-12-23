@@ -229,7 +229,7 @@ function areaCall(area, method, value) {
   });
 }
 const sameData = (a, b) => readingSnapshot(a ?? null) === readingSnapshot(b ?? null);
-async function rememberBackupUndo(kind, before, after, settings) {
+async function rememberBackupUndo(kind, before, after, settings, screen) {
   if (!chrome.storage.session) return;
   await areaCall('session', 'remove', BACKUP_UNDO_KEY);
   const local = [];
@@ -239,11 +239,14 @@ async function rememberBackupUndo(kind, before, after, settings) {
       if (!sameData(change.before, change.after)) local.push(change);
     }
   }
-  const sync = Object.keys(settings?.after || {})
-    .map(key => ({key, before: settings.before?.[key] ?? null, after: settings.after[key]}))
-    .filter(change => !sameData(change.before, change.after));
-  if (!local.length && !sync.length) return;
-  await areaCall('session', 'set', {[BACKUP_UNDO_KEY]: {kind, at: Date.now(), local, sync}});
+  const changes = values =>
+    Object.keys(values?.after || {})
+      .map(key => ({key, before: values.before?.[key] ?? null, after: values.after[key]}))
+      .filter(change => !sameData(change.before, change.after));
+  const sync = changes(settings);
+  const device = changes(screen);
+  if (!local.length && !sync.length && !device.length) return;
+  await areaCall('session', 'set', {[BACKUP_UNDO_KEY]: {kind, at: Date.now(), local, sync, device}});
 }
 async function readBackupUndo() {
   if (!chrome.storage.session) return null;
@@ -279,17 +282,22 @@ async function undoBackup() {
     else maps[change.key][change.id] = change.before;
   }
   if (record.local.length) await localDataCall('set', maps);
-  if (record.sync.length) {
+  // The settings: those kept in sync, and those of the screen, kept in local.
+  for (const [area, changes] of [
+    ['sync', record.sync],
+    ['local', record.device || []]
+  ]) {
+    if (!changes.length) continue;
     const now = await areaCall(
-      'sync',
+      area,
       'get',
-      record.sync.map(change => change.key)
+      changes.map(change => change.key)
     );
-    const back = record.sync.filter(change => goesBack(now[change.key], change));
+    const back = changes.filter(change => goesBack(now[change.key], change));
     const values = back.filter(change => change.before !== null).map(change => [change.key, change.before]);
     const absent = back.filter(change => change.before === null).map(change => change.key);
-    if (values.length) await areaCall('sync', 'set', Object.fromEntries(values));
-    if (absent.length) await areaCall('sync', 'remove', absent);
+    if (values.length) await areaCall(area, 'set', Object.fromEntries(values));
+    if (absent.length) await areaCall(area, 'remove', absent);
   }
   await areaCall('session', 'remove', BACKUP_UNDO_KEY);
   return {ok: true, data: {kind: record.kind, kept}};
@@ -297,7 +305,11 @@ async function undoBackup() {
 
 async function restoreBackup(message) {
   YTMLSBackupValidation.local(message.data);
+  const device = message.device || {};
+  YTMLSBackupValidation.device(device);
   const before = await readMaps(USER_DATA_KEYS);
+  const deviceKeys = Object.keys(device);
+  const deviceBefore = deviceKeys.length ? await localDataCall('get', deviceKeys) : {};
   const changed = {};
   for (const key of USER_DATA_KEYS) {
     if (hasOwn(message.data || {}, key)) {
@@ -311,8 +323,10 @@ async function restoreBackup(message) {
       changed[key] = {};
     }
   }
-  const saved = await saveMaps(changed);
-  await rememberBackupUndo('restore', before, changed, message.settings).catch(() => {});
+  // The settings of the screen go in the same write as the songs: all of it is saved, or none.
+  const saved = await saveMaps({...changed, ...device});
+  const screen = {before: deviceBefore, after: device};
+  await rememberBackupUndo('restore', before, changed, message.settings, screen).catch(() => {});
   return saved;
 }
 

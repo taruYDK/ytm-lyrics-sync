@@ -97,6 +97,22 @@ globalThis.YTMLSSettings = (() => {
     backupReminderThreshold: old(value => Number.isInteger(value) && value >= 1 && value <= 1000),
     wordTrackingStyle: old(value => ['smooth', 'silky'].includes(value))
   };
+  // The settings of the screen, kept in chrome.storage.local by their own switches (apple-shell-popup.js,
+  // music-glass-quick.js, motion-popup.js, switch-lens.js, update-check.js): what each starts as, for a backup.
+  const DEVICE = {
+    musicGlassEnabled: true, // 画面の色をジャケットに合わせる
+    appleShellEnabled: true, // Mac 版ミュージック風の画面
+    appleAmbientEnabled: true, // ぼかしたジャケットを背景に敷く：動く
+    musicGlassArtwork: true, // 同じ欄：使う・使わない
+    appleSideAutohide: true, // 左のサイドバーを自動で隠す
+    appleAlbumButtons: true, // アルバムの「再生」「シャッフル」ボタン
+    hideYtmComments: true, // 再生画面のコメント欄（true で隠す）
+    musicGlassHideScrollbar: false, // 再生画面のスクロールバーを隠す
+    ytmlsDepthAnimationEnabled: true, // 画面のアニメーション（2 つで 1 つのスイッチ）
+    ytmlsExtraMotionEnabled: true,
+    ytmlsSwitchLens: true, // スイッチとスライダーのガラスの動き
+    ytmlsUpdateCheckEnabled: true // 新しいバージョンを自動で確認
+  };
   const known = key => (Object.hasOwn(settings, key) ? settings[key] : null);
   const copy = value => (Array.isArray(value) ? [...value] : isMap(value) ? {...value} : value);
   // The named settings' starting values, as chrome.storage.sync.get takes them (new objects each time).
@@ -104,6 +120,7 @@ globalThis.YTMLSSettings = (() => {
   const names = kind => Object.keys(settings).filter(key => settings[key].kind === kind);
   return {
     PROVIDERS,
+    DEVICE,
     providerOrder,
     providerEnabled,
     defaults,
