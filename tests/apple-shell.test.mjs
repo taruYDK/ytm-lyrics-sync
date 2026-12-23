@@ -1153,8 +1153,8 @@ test("fullscreen opens on the window's own background (no loading, no drawing an
 });
 
 test('the video: beside the lyrics at one size worked out from the columns, or over the whole window', () => {
-  const src = fs.readFileSync(new URL('../src/apple-shell/page.js', import.meta.url), 'utf8');
-  const code = src.slice(src.indexOf('const VIDEO_GAP'), src.indexOf('let pageObserver = null;'));
+  const src = fs.readFileSync(new URL('../src/apple-shell/video.js', import.meta.url), 'utf8');
+  const code = src.slice(src.indexOf('const VIDEO_GAP'), src.indexOf('// ---------- 曲 ⇄ 動画'));
   const run = ({style = 'fit', sideLeft = 1100, video = true, open = true, innerWidth = 1440, scale = 1} = {}) => {
     const vars = {};
     const classes = new Set();
@@ -1183,6 +1183,8 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
     const c = vm.createContext({
       innerWidth,
       active: () => true,
+      growVideo() {},
+      shrinkVideo() {},
       layoutEl: () => ({hasAttribute: () => open}),
       root: {
         dataset: {ytmlsVideoStyle: style},
@@ -1211,4 +1213,36 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
   assert.equal(full.full, true);
   assert.deepEqual(full.vars, {'--ytmls-am-video-x': '-96px', '--ytmls-am-video-y': '-200px'}, 'to the corner');
   assert.equal(run({style: 'full', innerWidth: 900}).full, false, 'not in a narrow window');
+});
+
+test('曲 ⇄ 動画 over the whole window: it moves only right after the press, and starts exactly over the cover', () => {
+  const src = fs.readFileSync(new URL('../src/apple-shell/video.js', import.meta.url), 'utf8');
+  const c = vm.createContext({
+    innerWidth: 1440,
+    innerHeight: 900,
+    now: 0,
+    performance: {now: () => c.now},
+    document: {addEventListener() {}}
+  });
+  vm.runInContext(
+    src.slice(src.indexOf('const VIDEO_EASE')) +
+      ';globalThis.press = at => { videoPress = {at}; }; globalThis.take = takeVideoPress; globalThis.place = videoAtCover;',
+    c
+  );
+  assert.equal(c.take(), null, 'the next song: no press');
+  c.press(0);
+  c.now = 3000;
+  assert.ok(c.take(), 'a slow change after the press');
+  assert.equal(c.take(), null, 'once');
+  c.press(0);
+  c.now = 9000;
+  assert.equal(c.take(), null, 'long ago');
+  const box = {left: 200, top: 150, width: 480, height: 480};
+  const at = c.place(box);
+  assert.equal(at.clip, 'inset(150px 760px 270px 200px round 12px)');
+  // The small picture still covers all of the cover's place.
+  const [x, y] = at.origin.split(' ').map(parseFloat);
+  assert.ok(x * (1 - at.scale) <= 200.5 && x + (1440 - x) * at.scale >= 679.5);
+  assert.ok(y * (1 - at.scale) <= 150.5 && y + (900 - y) * at.scale >= 629.5);
+  assert.match(src, /videoPress = null;\s*if \(!button \|\| [^)]*\) \|\| motionStill\(\)\) return;/);
 });

@@ -186,89 +186,6 @@ function fitArtwork(page) {
   const value = `${room}px`;
   if (page.style.getPropertyValue('--ytmls-am-art-max') !== value) page.style.setProperty('--ytmls-am-art-max', value);
 }
-// The video on the Now Playing page, in one of two ways (設定の「動画の見せ方」).
-// 横長のまま: as wide as the room between the page's left column and the lyrics, in the middle of
-// it. Worked out from the two columns, never from the video's own place: that moved with each
-// change, and the video shrank step by step after it had come up.
-// 画面いっぱい: behind the lyrics over the whole window (apple-shell.css); here only its place is
-// put right, as the page may start below the top bar.
-// Sizes are taken from the layout, so the page's opening motion (a scale) does not change them.
-const VIDEO_GAP = 32;
-const VIDEO_VARS = ['--ytmls-am-video-max', '--ytmls-am-video-left', '--ytmls-am-video-x', '--ytmls-am-video-y'];
-function fitVideo(page) {
-  const main = page?.querySelector('#main-panel');
-  const player = main?.querySelector(':scope > ytmusic-player');
-  const put = values => {
-    for (const name of VIDEO_VARS) {
-      const now = page.style.getPropertyValue(name);
-      const next = values[name] === undefined ? '' : `${Math.round(values[name])}px`;
-      if (now === next || (next && Math.abs(parseFloat(now) - parseFloat(next)) < 2)) continue;
-      if (next) page.style.setProperty(name, next);
-      else page.style.removeProperty(name);
-    }
-  };
-  if (!page) return;
-  watchVideo(page, main, player);
-  const shown = active() && player?.hasAttribute('video-mode') && layoutEl()?.hasAttribute('player-page-open');
-  const full = root.dataset.ytmlsVideoStyle === 'full' && innerWidth >= 936;
-  root.classList.toggle('ytmls-am-video-full', Boolean(shown && full));
-  if (!shown) {
-    put({});
-    return;
-  }
-  const pageBox = page.getBoundingClientRect();
-  const scale = page.offsetWidth ? pageBox.width / page.offsetWidth : 1;
-  if (!scale) return;
-  if (full) {
-    // While the page moves its place is not the final one: left as it is, right after it.
-    if (root.classList.contains('ytmls-am-page-moving') || Math.abs(scale - 1) > 0.001) {
-      if (!page.style.getPropertyValue(VIDEO_VARS[2])) put({[VIDEO_VARS[2]]: 0, [VIDEO_VARS[3]]: 0});
-      return;
-    }
-    const box = player.getBoundingClientRect();
-    const was = name => parseFloat(page.style.getPropertyValue(name)) || 0;
-    put({
-      '--ytmls-am-video-x': was('--ytmls-am-video-x') - box.left,
-      '--ytmls-am-video-y': was('--ytmls-am-video-y') - box.top
-    });
-    return;
-  }
-  const side = page.querySelector('#side-panel');
-  const lefts = [side, side?.querySelector('tp-yt-paper-tabs'), side?.querySelector('#ytmls-panel')]
-    .map(el => el?.getBoundingClientRect())
-    .filter(box => box && box.width > 0)
-    .map(box => box.left);
-  const mainBox = main.getBoundingClientRect();
-  const room = Math.min((Math.min(...lefts) - mainBox.left) / scale - VIDEO_GAP, mainBox.width / scale);
-  // No column beside it (a narrow window puts the lyrics below): YouTube Music's own size.
-  if (!lefts.length || room < 320) {
-    put({});
-    return;
-  }
-  // The room down to the page's bottom (not the column's own height: it follows the video's).
-  const tall = (pageBox.bottom - mainBox.top) / scale - VIDEO_GAP;
-  const width = Math.min(room, Math.max(180, tall) * (16 / 9));
-  put({'--ytmls-am-video-max': width, '--ytmls-am-video-left': (room - width) / 2});
-}
-// The moment 動画 is chosen or a column changes its width, before it is drawn: the video comes up
-// at its size at once (it was put right up to 0.7 s later, and seen shrinking).
-let videoSizes = null;
-let videoMode = null;
-let watchedVideo = [];
-function watchVideo(page, main, player) {
-  const parts = [main, page.querySelector('#side-panel'), player].filter(Boolean);
-  if (parts.length === watchedVideo.length && parts.every((el, i) => el === watchedVideo[i])) return;
-  watchedVideo = parts;
-  videoSizes?.disconnect();
-  videoMode?.disconnect();
-  if (typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined') return;
-  const again = () => fitVideo(page);
-  videoSizes = new ResizeObserver(again);
-  for (const el of parts) if (el !== player) videoSizes.observe(el);
-  videoMode = new MutationObserver(again);
-  if (player) videoMode.observe(player, {attributes: true, attributeFilter: ['video-mode']});
-  videoMode.observe(root, {attributes: true, attributeFilter: ['data-ytmls-video-style']});
-}
 let pageObserver = null;
 let observedLayout = null;
 function watchPlayerPage() {
@@ -468,6 +385,7 @@ function putPageBack() {
     'ytmls-am-side-peek',
     'ytmls-am-video-full'
   );
+  stopVideoMotion?.();
   all('ytmusic-player-page').forEach(page => VIDEO_VARS.forEach(name => page.style.removeProperty(name)));
   all('.ytmls-am-album-actions').forEach(box => box.remove());
   if (fullscreenAmbient) {

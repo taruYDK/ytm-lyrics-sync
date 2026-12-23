@@ -2656,6 +2656,260 @@ function ensureAlbumActions() {
   box.parentElement?.classList.add('ytmls-am-album-row');
 }
 
+  // Part: video.js
+// The video on the Now Playing page, in one of two ways (設定の「動画の見せ方」).
+// 横長のまま: as wide as the room between the page's left column and the lyrics, in the middle of
+// it. Worked out from the two columns, never from the video's own place: that moved with each
+// change, and the video shrank step by step after it had come up.
+// 画面いっぱい: behind the lyrics over the whole window (apple-shell.css); here only its place is
+// put right, as the page may start below the top bar.
+// Sizes are taken from the layout, so the page's opening motion (a scale) does not change them.
+const VIDEO_GAP = 32;
+const VIDEO_VARS = ['--ytmls-am-video-max', '--ytmls-am-video-left', '--ytmls-am-video-x', '--ytmls-am-video-y'];
+function fitVideo(page) {
+  const main = page?.querySelector('#main-panel');
+  const player = main?.querySelector(':scope > ytmusic-player');
+  const put = values => {
+    for (const name of VIDEO_VARS) {
+      const now = page.style.getPropertyValue(name);
+      const next = values[name] === undefined ? '' : `${Math.round(values[name])}px`;
+      if (now === next || (next && Math.abs(parseFloat(now) - parseFloat(next)) < 2)) continue;
+      if (next) page.style.setProperty(name, next);
+      else page.style.removeProperty(name);
+    }
+  };
+  if (!page) return;
+  watchVideo(page, main, player);
+  const shown = active() && player?.hasAttribute('video-mode') && layoutEl()?.hasAttribute('player-page-open');
+  const full = root.dataset.ytmlsVideoStyle === 'full' && innerWidth >= 936;
+  const wasFull = root.classList.contains('ytmls-am-video-full');
+  root.classList.toggle('ytmls-am-video-full', Boolean(shown && full));
+  if (!shown) {
+    put({});
+    if (wasFull) shrinkVideo(page, player);
+    return;
+  }
+  const pageBox = page.getBoundingClientRect();
+  const scale = page.offsetWidth ? pageBox.width / page.offsetWidth : 1;
+  if (!scale) return;
+  if (full) {
+    // While the page moves its place is not the final one: left as it is, right after it.
+    if (root.classList.contains('ytmls-am-page-moving') || Math.abs(scale - 1) > 0.001) {
+      if (!page.style.getPropertyValue(VIDEO_VARS[2])) put({[VIDEO_VARS[2]]: 0, [VIDEO_VARS[3]]: 0});
+      return;
+    }
+    const box = player.getBoundingClientRect();
+    const was = name => parseFloat(page.style.getPropertyValue(name)) || 0;
+    put({
+      '--ytmls-am-video-x': was('--ytmls-am-video-x') - box.left,
+      '--ytmls-am-video-y': was('--ytmls-am-video-y') - box.top
+    });
+    if (!wasFull) growVideo(page, player);
+    return;
+  }
+  const side = page.querySelector('#side-panel');
+  const lefts = [side, side?.querySelector('tp-yt-paper-tabs'), side?.querySelector('#ytmls-panel')]
+    .map(el => el?.getBoundingClientRect())
+    .filter(box => box && box.width > 0)
+    .map(box => box.left);
+  const mainBox = main.getBoundingClientRect();
+  const room = Math.min((Math.min(...lefts) - mainBox.left) / scale - VIDEO_GAP, mainBox.width / scale);
+  // No column beside it (a narrow window puts the lyrics below): YouTube Music's own size.
+  if (!lefts.length || room < 320) {
+    put({});
+    return;
+  }
+  // The room down to the page's bottom (not the column's own height: it follows the video's).
+  const tall = (pageBox.bottom - mainBox.top) / scale - VIDEO_GAP;
+  const width = Math.min(room, Math.max(180, tall) * (16 / 9));
+  put({'--ytmls-am-video-max': width, '--ytmls-am-video-left': (room - width) / 2});
+}
+// The moment 動画 is chosen or a column changes its width, before it is drawn: the video comes up
+// at its size at once (it was put right up to 0.7 s later, and seen shrinking).
+let videoSizes = null;
+let videoMode = null;
+let watchedVideo = [];
+function watchVideo(page, main, player) {
+  const parts = [main, page.querySelector('#side-panel'), player].filter(Boolean);
+  if (parts.length === watchedVideo.length && parts.every((el, i) => el === watchedVideo[i])) return;
+  watchedVideo = parts;
+  videoSizes?.disconnect();
+  videoMode?.disconnect();
+  if (typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined') return;
+  const again = () => fitVideo(page);
+  videoSizes = new ResizeObserver(again);
+  for (const el of parts) if (el !== player) videoSizes.observe(el);
+  videoMode = new MutationObserver(again);
+  if (player) videoMode.observe(player, {attributes: true, attributeFilter: ['video-mode']});
+  videoMode.observe(root, {attributes: true, attributeFilter: ['data-ytmls-video-style']});
+}
+// ---------- 曲 ⇄ 動画, 画面いっぱい ----------
+// 動画 grows out of the cover's place until it fills the window; 曲 sends it back there. Only when
+// the switch was just pressed (the next song, or a page opened on a video, simply changes), and not
+// with 画面のアニメーション off.
+const VIDEO_EASE = 'cubic-bezier(0.3, 0.7, 0.2, 1)';
+let videoPress = null; // what the page looked like at the press
+let stopVideoMotion = null;
+document.addEventListener(
+  'click',
+  event => {
+    const button = event.target?.closest?.('ytmusic-av-toggle :is(.song-button, .video-button)');
+    videoPress = null;
+    if (!button || !root.classList.contains('ytmls-am') || motionStill()) return;
+    if (root.dataset.ytmlsVideoStyle !== 'full' || root.dataset.ytmlsAvHidden === 'true') return;
+    const page = button.closest('ytmusic-player-page');
+    const press = {at: performance.now()};
+    if (button.classList.contains('song-button')) {
+      if (root.classList.contains('ytmls-am-video-full')) press.still = videoStill(page?.querySelector('video'));
+    } else {
+      const image = page?.querySelector('ytmusic-player:not([video-mode]) #song-image img');
+      const box = image?.getBoundingClientRect();
+      if (box?.width > 40) {
+        press.cover = image.currentSrc || image.src;
+        press.box = {left: box.left, top: box.top, width: box.width, height: box.height};
+      }
+    }
+    videoPress = press;
+  },
+  true
+);
+// The press that led to this change, once (YouTube Music may take some seconds to change over).
+function takeVideoPress() {
+  const press = videoPress;
+  videoPress = null;
+  return press && performance.now() - press.at < 8000 ? press : null;
+}
+// The picture on screen at the press: by the time the video goes, it has nothing to show any more.
+function videoStill(video) {
+  if (!video?.videoWidth) return null;
+  try {
+    const still = document.createElement('canvas');
+    const scale = Math.min(1, 1280 / video.videoWidth);
+    still.width = Math.round(video.videoWidth * scale);
+    still.height = Math.round(video.videoHeight * scale);
+    still.getContext('2d').drawImage(video, 0, 0, still.width, still.height);
+    return still;
+  } catch (_) {
+    return null;
+  }
+}
+// The window cut down to the cover's place, and how small the picture is there to fill it.
+function videoAtCover(box) {
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  const cut = [box.top, innerWidth - box.left - box.width, innerHeight - box.top - box.height, box.left];
+  const scale = Math.max(
+    box.width / 2 / x,
+    box.width / 2 / (innerWidth - x),
+    box.height / 2 / y,
+    box.height / 2 / (innerHeight - y)
+  );
+  return {
+    clip: `inset(${cut.map(n => `${Math.max(0, Math.round(n))}px`).join(' ')} round 12px)`,
+    scale: Math.min(1, Math.max(0.1, scale)),
+    origin: `${Math.round(x)}px ${Math.round(y)}px`
+  };
+}
+// Something laid over the window inside the page (which may start lower and moves its children).
+function videoLayer(page, el, box, zIndex) {
+  const at = page.getBoundingClientRect();
+  el.className = 'ytmls-am-video-layer';
+  Object.assign(el.style, {
+    left: `${box.left - at.left}px`,
+    top: `${box.top - at.top}px`,
+    width: `${box.width}px`,
+    height: `${box.height}px`,
+    zIndex
+  });
+  page.append(el);
+  return el;
+}
+function growVideo(page, player) {
+  stopVideoMotion?.();
+  const press = takeVideoPress();
+  const video = player.querySelector('video');
+  if (!press?.box || !video) return;
+  // Until the video has a picture the cover stays where it was, instead of a black window.
+  const cover = document.createElement('img');
+  cover.src = press.cover;
+  cover.alt = '';
+  videoLayer(page, cover, press.box, '0');
+  const running = [player.animate([{opacity: 0}, {opacity: 0}], {duration: 6000})];
+  let frame = 0;
+  let stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    stopVideoMotion = null;
+    cancelAnimationFrame(frame);
+    for (const motion of running) motion.cancel();
+    cover.remove();
+  };
+  stopVideoMotion = stop;
+  const from = performance.now();
+  const wait = () => {
+    if (!(video.readyState >= 2 && video.videoWidth) && performance.now() - from < 2500) {
+      frame = requestAnimationFrame(wait);
+      return;
+    }
+    const small = videoAtCover(press.box);
+    const timing = {duration: 520, easing: VIDEO_EASE};
+    running.shift().cancel();
+    const open = player.animate([{clipPath: small.clip}, {clipPath: 'inset(0px round 0px)'}], timing);
+    running.push(
+      open,
+      video.animate(
+        [
+          {scale: small.scale, transformOrigin: small.origin},
+          {scale: 1, transformOrigin: small.origin}
+        ],
+        timing
+      ),
+      player.animate([{opacity: 0}, {opacity: 1}], {...timing, pseudoElement: '::after'}),
+      cover.animate([{opacity: 1}, {opacity: 0}], {duration: 160, fill: 'forwards'})
+    );
+    open.onfinish = stop;
+  };
+  frame = requestAnimationFrame(wait);
+}
+function shrinkVideo(page, player) {
+  stopVideoMotion?.();
+  const press = takeVideoPress();
+  const image = player?.querySelector('#song-image img');
+  const box = image?.getBoundingClientRect();
+  if (!press?.still || !(box?.width > 40) || !layoutEl()?.hasAttribute('player-page-open')) return;
+  const small = videoAtCover(box);
+  const timing = {duration: 420, easing: VIDEO_EASE, fill: 'forwards'};
+  const layer = document.createElement('div');
+  layer.append(press.still);
+  videoLayer(page, layer, {left: 0, top: 0, width: innerWidth, height: innerHeight}, '-1');
+  const running = [
+    layer.animate([{clipPath: 'inset(0px round 0px)'}, {clipPath: small.clip}], timing),
+    press.still.animate(
+      [
+        {scale: 1, transformOrigin: small.origin},
+        {scale: small.scale, transformOrigin: small.origin}
+      ],
+      timing
+    ),
+    // The shade over the lyrics' side goes with it.
+    layer.animate([{opacity: 1}, {opacity: 0}], {duration: 420, pseudoElement: '::after', fill: 'forwards'}),
+    // The cover comes up over the last of it (the player, as the picture's own opacity is fixed by
+    // a style rule).
+    player.animate([{opacity: 0}, {opacity: 0, offset: 0.6}, {opacity: 1}], {duration: 420})
+  ];
+  let stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    stopVideoMotion = null;
+    for (const motion of running) motion.cancel();
+    layer.remove();
+  };
+  stopVideoMotion = stop;
+  running[0].onfinish = stop;
+}
+
   // Part: page.js
 // ---------- Now Playing page across the whole window (the sidebar floats over it) ----------
 // YouTube Music starts the page at its side menu's right edge, so a wider menu made the page, and
@@ -2844,89 +3098,6 @@ function fitArtwork(page) {
   if (room < 120) return;
   const value = `${room}px`;
   if (page.style.getPropertyValue('--ytmls-am-art-max') !== value) page.style.setProperty('--ytmls-am-art-max', value);
-}
-// The video on the Now Playing page, in one of two ways (設定の「動画の見せ方」).
-// 横長のまま: as wide as the room between the page's left column and the lyrics, in the middle of
-// it. Worked out from the two columns, never from the video's own place: that moved with each
-// change, and the video shrank step by step after it had come up.
-// 画面いっぱい: behind the lyrics over the whole window (apple-shell.css); here only its place is
-// put right, as the page may start below the top bar.
-// Sizes are taken from the layout, so the page's opening motion (a scale) does not change them.
-const VIDEO_GAP = 32;
-const VIDEO_VARS = ['--ytmls-am-video-max', '--ytmls-am-video-left', '--ytmls-am-video-x', '--ytmls-am-video-y'];
-function fitVideo(page) {
-  const main = page?.querySelector('#main-panel');
-  const player = main?.querySelector(':scope > ytmusic-player');
-  const put = values => {
-    for (const name of VIDEO_VARS) {
-      const now = page.style.getPropertyValue(name);
-      const next = values[name] === undefined ? '' : `${Math.round(values[name])}px`;
-      if (now === next || (next && Math.abs(parseFloat(now) - parseFloat(next)) < 2)) continue;
-      if (next) page.style.setProperty(name, next);
-      else page.style.removeProperty(name);
-    }
-  };
-  if (!page) return;
-  watchVideo(page, main, player);
-  const shown = active() && player?.hasAttribute('video-mode') && layoutEl()?.hasAttribute('player-page-open');
-  const full = root.dataset.ytmlsVideoStyle === 'full' && innerWidth >= 936;
-  root.classList.toggle('ytmls-am-video-full', Boolean(shown && full));
-  if (!shown) {
-    put({});
-    return;
-  }
-  const pageBox = page.getBoundingClientRect();
-  const scale = page.offsetWidth ? pageBox.width / page.offsetWidth : 1;
-  if (!scale) return;
-  if (full) {
-    // While the page moves its place is not the final one: left as it is, right after it.
-    if (root.classList.contains('ytmls-am-page-moving') || Math.abs(scale - 1) > 0.001) {
-      if (!page.style.getPropertyValue(VIDEO_VARS[2])) put({[VIDEO_VARS[2]]: 0, [VIDEO_VARS[3]]: 0});
-      return;
-    }
-    const box = player.getBoundingClientRect();
-    const was = name => parseFloat(page.style.getPropertyValue(name)) || 0;
-    put({
-      '--ytmls-am-video-x': was('--ytmls-am-video-x') - box.left,
-      '--ytmls-am-video-y': was('--ytmls-am-video-y') - box.top
-    });
-    return;
-  }
-  const side = page.querySelector('#side-panel');
-  const lefts = [side, side?.querySelector('tp-yt-paper-tabs'), side?.querySelector('#ytmls-panel')]
-    .map(el => el?.getBoundingClientRect())
-    .filter(box => box && box.width > 0)
-    .map(box => box.left);
-  const mainBox = main.getBoundingClientRect();
-  const room = Math.min((Math.min(...lefts) - mainBox.left) / scale - VIDEO_GAP, mainBox.width / scale);
-  // No column beside it (a narrow window puts the lyrics below): YouTube Music's own size.
-  if (!lefts.length || room < 320) {
-    put({});
-    return;
-  }
-  // The room down to the page's bottom (not the column's own height: it follows the video's).
-  const tall = (pageBox.bottom - mainBox.top) / scale - VIDEO_GAP;
-  const width = Math.min(room, Math.max(180, tall) * (16 / 9));
-  put({'--ytmls-am-video-max': width, '--ytmls-am-video-left': (room - width) / 2});
-}
-// The moment 動画 is chosen or a column changes its width, before it is drawn: the video comes up
-// at its size at once (it was put right up to 0.7 s later, and seen shrinking).
-let videoSizes = null;
-let videoMode = null;
-let watchedVideo = [];
-function watchVideo(page, main, player) {
-  const parts = [main, page.querySelector('#side-panel'), player].filter(Boolean);
-  if (parts.length === watchedVideo.length && parts.every((el, i) => el === watchedVideo[i])) return;
-  watchedVideo = parts;
-  videoSizes?.disconnect();
-  videoMode?.disconnect();
-  if (typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined') return;
-  const again = () => fitVideo(page);
-  videoSizes = new ResizeObserver(again);
-  for (const el of parts) if (el !== player) videoSizes.observe(el);
-  videoMode = new MutationObserver(again);
-  if (player) videoMode.observe(player, {attributes: true, attributeFilter: ['video-mode']});
-  videoMode.observe(root, {attributes: true, attributeFilter: ['data-ytmls-video-style']});
 }
 let pageObserver = null;
 let observedLayout = null;
@@ -3127,6 +3298,7 @@ function putPageBack() {
     'ytmls-am-side-peek',
     'ytmls-am-video-full'
   );
+  stopVideoMotion?.();
   all('ytmusic-player-page').forEach(page => VIDEO_VARS.forEach(name => page.style.removeProperty(name)));
   all('.ytmls-am-album-actions').forEach(box => box.remove());
   if (fullscreenAmbient) {

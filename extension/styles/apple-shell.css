@@ -2758,6 +2758,10 @@ html.ytmls-am
   border-radius: 0 !important;
 }
 
+html.ytmls-am {
+  --ytmls-am-video-shade:
+    linear-gradient(90deg, transparent 35%, rgb(0 0 0 / 0.68) 62%), linear-gradient(rgb(0 0 0 / 0.5), transparent 16%);
+}
 /* The video over the whole window, behind the lyrics (設定の「動画の見せ方」: 画面いっぱい). The shade on the right keeps the lyrics readable. */
 html.ytmls-am.ytmls-am-video-full
   ytmusic-player-page
@@ -2792,8 +2796,30 @@ html.ytmls-am.ytmls-am-video-full
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background:
-    linear-gradient(90deg, transparent 35%, rgb(0 0 0 / 0.68) 62%), linear-gradient(rgb(0 0 0 / 0.5), transparent 16%) !important;
+  background: var(--ytmls-am-video-shade) !important;
+}
+/* While it grows out of the cover, or shrinks back into it (video.js): the cover left in its place,
+   and the last picture of the video under the same shade. */
+.ytmls-am-video-layer {
+  position: fixed;
+  overflow: hidden;
+  pointer-events: none;
+}
+img.ytmls-am-video-layer {
+  border-radius: 12px;
+  object-fit: cover;
+}
+.ytmls-am-video-layer > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ytmls-am-video-layer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--ytmls-am-video-shade);
 }
 /* The empty column lets presses through to the video (play and pause); what is in it still takes them. */
 html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel {

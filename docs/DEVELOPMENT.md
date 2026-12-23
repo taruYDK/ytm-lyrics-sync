@@ -32,7 +32,7 @@ npm run format  # 書き方（字下げ・改行・引用符）をそろえる�
   - `outro-next.js`：曲の終わりの「次の曲」
   - `glass-morph.js`・`pane-resize.js`・`glass-segment.js`：ガラスの開く動き・伸び縮み・粒の切り替え
   - `main.js`：起動と 300ms ごとの見回り（tick）
-- `src/apple-shell/*.js`（順番は `src/apple-shell-order.json`）：Mac 風の画面。`state.js`（設定と土台）、`controls.js`（再生・音量のボタン）、`sidebar.js`、`now-playing.js`（上のバーの曲の表示とメニュー）、`toolbar.js`（ショートカットと上のバーの組み立て）、`ambient.js`（動くジャケット背景）、`album-buttons.js`、`page.js`（再生画面を窓いっぱいに）。まとめて 1 つの入れ物になる。
+- `src/apple-shell/*.js`（順番は `src/apple-shell-order.json`）：Mac 風の画面。`state.js`（設定と土台）、`controls.js`（再生・音量のボタン）、`sidebar.js`、`now-playing.js`（上のバーの曲の表示とメニュー）、`toolbar.js`（ショートカットと上のバーの組み立て）、`ambient.js`（動くジャケット背景）、`album-buttons.js`、`video.js`（動画の大きさと、曲 ⇄ 動画の動き）、`page.js`（再生画面を窓いっぱいに）。まとめて 1 つの入れ物になる。
 - `src/core/*.mjs`：画面に関わらない計算（タイミング補正の補間 `timing.mjs`、歌詞の行の文字 `lrc.mjs`、英語の読み `readings.mjs`、ローマ字 `practice.mjs`）。テストから直接 import でき、ビルドのときは export を外して組み込む。
 - `scripts/build.cjs`：依存パッケージなしのビルド。構文を確かめてから 1 つにまとめる。汎用のバンドラーではないので、新しい import やクラスを足すときはビルド側も合わせる。
 
