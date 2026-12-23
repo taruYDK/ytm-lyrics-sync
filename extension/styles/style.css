@@ -1518,7 +1518,7 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   border: 1px solid rgba(var(--ytmls-ink), 0.25);
   border-radius: 8px;
   color: var(--ytmls-text);
-  background: var(--ytmls-surface, #252525);
+  background: #252525;
   font: inherit;
   font-size: 13px;
   line-height: 1.5;

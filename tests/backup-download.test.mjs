@@ -75,7 +75,7 @@ test('backup export: a disk that is full is an error, not a cancel', async () =>
   const saved = s.api.save({}, 'a.json', 123).catch(error => error.message);
   await s.wait();
   s.end('interrupted', 'FILE_NO_SPACE');
-  assert.equal(await saved, 'FILE_NO_SPACE');
+  assert.equal(await saved, '空き容量を増やして、もう一度お試しください（FILE_NO_SPACE）');
   assert.equal(s.local.data.ytmlsBackupExportStartedAt, undefined);
 });
 

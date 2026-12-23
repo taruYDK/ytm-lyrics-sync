@@ -33,10 +33,13 @@ globalThis.YTMLSBackupDownload = (() => {
         return true;
       }
       if (error === 'USER_CANCELED') return false;
-      throw new Error(error || 'ファイルを保存できませんでした');
+      throw new Error(error);
     } catch (error) {
-      if (/cancel/i.test(error?.message || '')) return false;
-      throw error;
+      const code = error?.message || '';
+      if (/cancel/i.test(code)) return false;
+      // The browser's own words are English codes: what to do, in ours, and the code after it.
+      const advice = /NO_SPACE/.test(code) ? '空き容量を増やして' : '保存先を変えて';
+      throw new Error(`${advice}、もう一度お試しください（${code || '不明'}）`);
     } finally {
       chrome.downloads.onChanged.removeListener(watch);
       URL.revokeObjectURL(url);
