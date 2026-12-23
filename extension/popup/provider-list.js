@@ -166,3 +166,4 @@ function showSavedProviders() {
   });
 }
 showSavedProviders();
+globalThis.ytmlsShowSavedProviders = showSavedProviders; // backup-view.js: after a restore there

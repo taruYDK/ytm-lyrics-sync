@@ -49,13 +49,9 @@
       if (inToolbarPopup()) url.searchParams.set('popup', '1');
       frame.src = url.href;
       view.append(frame);
-      // A restore that ended after this page was left.
+      // Also when it ends after this page was left.
       frame.addEventListener('load', event => {
-        event.target.contentWindow.addEventListener('ytmls-backup-idle', () => {
-          if (content.inert) return;
-          if (page()?.restored()) readAgain();
-          else globalThis.ytmlsRefreshSavedData?.();
-        });
+        event.target.contentWindow.addEventListener('ytmls-backup-idle', refresh);
       });
     }
     view.hidden = false;
@@ -63,22 +59,18 @@
     back.focus({preventScroll: true});
     void slide(36, 0);
   }
-  // The settings were read when this page opened: after a restore they are read again, at the category
-  // that is chosen now.
-  function readAgain() {
-    const chosen = document.querySelector('.settings-nav a[aria-selected="true"]')?.hash.slice(1);
-    history.replaceState(null, '', `#open-${chosen || 'settings-data'}`);
-    location.reload();
+  // After a restore (or its undo) the settings behind show the new values: what a backup holds
+  // is read here again, not by reloading the page (that came at the first letter of a search, and lost it).
+  function refresh() {
+    globalThis.ytmlsRefreshSavedData?.();
+    if (!page()?.restored()) return;
+    globalThis.ytmlsShowSavedSettings?.();
+    globalThis.ytmlsShowSavedProviders?.();
   }
   // Saving goes on in the hidden frame, so leaving in the middle of a restore does not cut it short.
   async function close(focus = true) {
     if (view.hidden || !content.inert) return;
     content.inert = false;
-    if (page()?.restored()) {
-      readAgain();
-      return;
-    }
-    globalThis.ytmlsRefreshSavedData?.();
     if (focus) opener?.focus({preventScroll: true});
     await slide(0, 36);
     if (!content.inert) view.hidden = true;

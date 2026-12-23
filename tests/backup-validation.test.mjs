@@ -128,18 +128,30 @@ test('the backup page opens inside the settings, and asks its own questions', ()
   // Leaving in the middle of a restore keeps the frame, and with it the restore.
   assert.match(view, /if \(!page\(\)\?\.busy\(\)\) \{\s*frame\?\.remove\(\);/);
   assert.match(view, /page\(\)\?\.restored\(\)/);
-  // …and when it ends after that, the settings are read again, at the category chosen by then.
-  assert.match(view, /'ytmls-backup-idle'/);
+  // …and when it ends after that, the settings show the new values.
+  assert.match(view, /'ytmls-backup-idle', refresh/);
   assert.match(
     read('backup/backup.js'),
     /if \(!busy\) globalThis\.dispatchEvent\?\.\(new Event\('ytmls-backup-idle'\)\)/
   );
-  assert.match(view, /`#open-\$\{chosen \|\| 'settings-data'\}`/);
   const page = read('backup/backup.html');
   assert.ok(page.indexOf('confirm.js') < page.indexOf('"backup.js"'), 'the question is there before it is asked');
   // The browser's own confirm() is not reliable in a frame of another site.
   for (const name of ['backup/backup.js', 'backup/data-manager.js']) {
     assert.doesNotMatch(read(name), /window\.confirm|[^A-Za-z]confirm\(/, name);
     assert.match(read(name), /await askConfirm\(/, name);
+  }
+});
+
+test('after a restore the settings show the new values without reloading (a search lost its first letter)', () => {
+  const view = read('popup/backup-view.js');
+  assert.doesNotMatch(view, /location\.reload|replaceState/);
+  for (const [name, file] of [
+    ['ytmlsShowSavedSettings', 'popup.js'],
+    ['ytmlsShowSavedProviders', 'provider-list.js'],
+    ['ytmlsRefreshSavedData', 'popup.js']
+  ]) {
+    assert.ok(view.includes(`globalThis.${name}?.()`), name);
+    assert.ok(read('popup/' + file).includes(`globalThis.${name} = `), name);
   }
 });

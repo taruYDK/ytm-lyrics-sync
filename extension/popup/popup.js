@@ -140,19 +140,23 @@ fontSizeSelect.addEventListener('change', () =>
   saveSetting(fontSizeSelect, 'fontSize', {fontSize: Number(fontSizeSelect.value), uiVersion: 9}, showFontSize)
 );
 
-chrome.storage.sync.get(
-  YTMLSSettings.defaults(
-    'fontSize',
-    'trackingPosition',
-    'manualScrollReturnMs',
-    ...settingControls.map(({key}) => key)
-  ),
-  data => {
-    for (const {key, control} of settingControls) showSetting(control, key, data[key]);
-    showTrackingSettings(data);
-    showFontSize(data.fontSize);
-  }
-);
+function showSavedSettings() {
+  chrome.storage.sync.get(
+    YTMLSSettings.defaults(
+      'fontSize',
+      'trackingPosition',
+      'manualScrollReturnMs',
+      ...settingControls.map(({key}) => key)
+    ),
+    data => {
+      for (const {key, control} of settingControls) showSetting(control, key, data[key]);
+      showTrackingSettings(data);
+      showFontSize(data.fontSize);
+    }
+  );
+}
+showSavedSettings();
+globalThis.ytmlsShowSavedSettings = showSavedSettings; // backup-view.js: after a restore there
 
 const userDataKeys = [
   'ytmlsTrackTimingOffsetsV174',
