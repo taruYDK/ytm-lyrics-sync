@@ -2680,7 +2680,11 @@ function fitVideo(page) {
   };
   if (!page) return;
   watchVideo(page, main, player);
-  const shown = active() && player?.hasAttribute('video-mode') && layoutEl()?.hasAttribute('player-page-open');
+  const layout = layoutEl();
+  const shown = active() && player?.hasAttribute('video-mode') && !layout?.hasAttribute('player-fullscreened');
+  // The page closing or closed: left as it is, or the video changed its size in the middle of the
+  // closing motion.
+  if (shown && !layout?.hasAttribute('player-page-open')) return;
   const full = root.dataset.ytmlsVideoStyle === 'full' && innerWidth >= 936;
   const wasFull = root.classList.contains('ytmls-am-video-full');
   root.classList.toggle('ytmls-am-video-full', Boolean(shown && full));
@@ -2754,8 +2758,9 @@ document.addEventListener(
   'click',
   event => {
     const button = event.target?.closest?.('ytmusic-av-toggle :is(.song-button, .video-button)');
+    if (!button) return;
     videoPress = null;
-    if (!button || !root.classList.contains('ytmls-am') || motionStill()) return;
+    if (!root.classList.contains('ytmls-am') || motionStill()) return;
     if (root.dataset.ytmlsVideoStyle !== 'full' || root.dataset.ytmlsAvHidden === 'true') return;
     const page = button.closest('ytmusic-player-page');
     const press = {at: performance.now()};

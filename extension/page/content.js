@@ -8225,11 +8225,11 @@ function trackByPageIds(media) {
   const idMismatch = Boolean(shown && urlVideoId && shown !== urlVideoId);
   if (idMismatch && !STATE.playbackTransitionPending) markPlaybackTransition(urlVideoId);
   if (!STATE.playbackTransitionPending) return !idMismatch;
-  return trackOnceSongChanged(media, playerVideoId || urlVideoId);
+  return trackOnceSongChanged(media);
 }
 
 // 次の曲へ進めた（スキップ・曲を選んだ）とき：時刻が戻った・音源や長さが変わったら切り替わったとみなす。
-function trackOnceSongChanged(media, videoId) {
+function trackOnceSongChanged(media) {
   const {time, oldTime, srcChanged, durationChanged} = playbackAgainstOld(media);
   const age = performance.now() - STATE.transitionStartedAt;
   const timeReset = Number.isFinite(time) && ((age >= 650 && time <= 5) || (oldTime > 7 && time <= oldTime - 4));

@@ -1155,7 +1155,15 @@ test("fullscreen opens on the window's own background (no loading, no drawing an
 test('the video: beside the lyrics at one size worked out from the columns, or over the whole window', () => {
   const src = fs.readFileSync(new URL('../src/apple-shell/video.js', import.meta.url), 'utf8');
   const code = src.slice(src.indexOf('const VIDEO_GAP'), src.indexOf('// ---------- 曲 ⇄ 動画'));
-  const run = ({style = 'fit', sideLeft = 1100, video = true, open = true, innerWidth = 1440, scale = 1} = {}) => {
+  const run = ({
+    style = 'fit',
+    sideLeft = 1100,
+    video = true,
+    open = true,
+    fullscreen = false,
+    innerWidth = 1440,
+    scale = 1
+  } = {}) => {
     const vars = {};
     const classes = new Set();
     const box = (left, top, width, height) => ({
@@ -1185,7 +1193,7 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
       active: () => true,
       growVideo() {},
       shrinkVideo() {},
-      layoutEl: () => ({hasAttribute: () => open}),
+      layoutEl: () => ({hasAttribute: name => (name === 'player-page-open' ? open : fullscreen)}),
       root: {
         dataset: {ytmlsVideoStyle: style},
         classList: {
@@ -1201,7 +1209,12 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
       c.fit(page);
       assert.deepEqual(vars, first, 'the same again: it does not shrink step by step');
     }
-    return {vars: first, full: classes.has('ytmls-am-video-full')};
+    const full = classes.has('ytmls-am-video-full');
+    open = false;
+    c.fit(page);
+    assert.deepEqual(vars, {...first, ...vars}, 'closing the page: the video keeps its size');
+    assert.equal(classes.has('ytmls-am-video-full'), full, 'and its way of showing');
+    return {vars: first, full};
   };
   assert.equal(run().vars['--ytmls-am-video-max'], '972px', '32px before the lyrics');
   assert.equal(run({sideLeft: 1022}).vars['--ytmls-am-video-max'], '894px', 'a wider lyrics column');
@@ -1213,6 +1226,7 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
   assert.equal(full.full, true);
   assert.deepEqual(full.vars, {'--ytmls-am-video-x': '-96px', '--ytmls-am-video-y': '-200px'}, 'to the corner');
   assert.equal(run({style: 'full', innerWidth: 900}).full, false, 'not in a narrow window');
+  assert.equal(run({style: 'full', fullscreen: true}).full, false, "not in YouTube Music's own fullscreen");
 });
 
 test('曲 ⇄ 動画 over the whole window: it moves only right after the press, and starts exactly over the cover', () => {
@@ -1244,5 +1258,5 @@ test('曲 ⇄ 動画 over the whole window: it moves only right after the press,
   const [x, y] = at.origin.split(' ').map(parseFloat);
   assert.ok(x * (1 - at.scale) <= 200.5 && x + (1440 - x) * at.scale >= 679.5);
   assert.ok(y * (1 - at.scale) <= 150.5 && y + (900 - y) * at.scale >= 629.5);
-  assert.match(src, /videoPress = null;\s*if \(!button \|\| [^)]*\) \|\| motionStill\(\)\) return;/);
+  assert.match(src, /if \(!button\) return;\s*videoPress = null;\s*if \([^\n]*motionStill\(\)\) return;/);
 });
