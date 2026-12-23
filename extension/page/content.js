@@ -2437,7 +2437,7 @@ function candidateButton(candidate, best) {
     const badge = panelPart('span', {
       className: 'ytmls-recommendation-badge',
       textContent: 'おすすめ',
-      title: '同期の細かさ・言語・提供元の順番・行数から選んだ、いちばん合いそうな歌詞'
+      title: 'いちばん合いそうな歌詞'
     });
     badge.dataset.level = 'best';
     sub.append(badge);
@@ -2755,7 +2755,7 @@ function renderLyricsEditPane() {
   });
   deleteSelectedLines.setAttribute('aria-description', 'カーソルがある行、または選択範囲の行を空欄にします');
   const reset = paneButton('元の歌詞に戻す', 'ytmls-tools-secondary', () => {
-    if (!window.confirm('この歌詞候補に保存した書き換えを削除し、元の歌詞に戻しますか？')) return;
+    if (!window.confirm('編集を消して、元の歌詞に戻しますか？')) return;
     store(
       () => deleteLyricsEditEntry(videoId, candidate.id),
       () => {
@@ -2778,10 +2778,7 @@ function renderLyricsEditPane() {
       .split('\n')
       .map(line => line.trim());
     if (texts.length !== originalTexts.length) {
-      message.say(
-        `行数が変わっています（元 ${originalTexts.length}行 / 編集後 ${texts.length}行）。不要な行の文字だけを空にし、改行は残してください。`,
-        true
-      );
+      message.say(`行数が違います（元${originalTexts.length}行・今${texts.length}行）。改行は残してください。`, true);
       return;
     }
     if (!texts.some(Boolean)) {
@@ -2797,7 +2794,7 @@ function renderLyricsEditPane() {
     store(() => saveLyricsEditEntry(videoId, candidate.id, replacements, info, source, originalTexts.length));
   });
 
-  const note = '1行が1つのタイミングです。行を消すときは、文字だけを消して改行は残してください。';
+  const note = '行を消すときは、文字だけ消して改行は残してください。';
   lyricsToolsPaneEl.append(panelPart('div', {className: 'ytmls-edit-note', textContent: note}), form);
   requestAnimationFrame(() => textarea.focus());
 }
@@ -2869,7 +2866,7 @@ function renderLocalLyricsPane(options = {}) {
     if (typeof showSavedPop === 'function') showSavedPop();
   });
   const remove = paneButton('歌詞を削除…', 'ytmls-tools-secondary ytmls-tools-destructive', async () => {
-    if (!window.confirm('この曲に保存したローカル歌詞を本当に削除しますか？')) return;
+    if (!window.confirm('自分で追加した歌詞を削除しますか？')) return;
     remove.disabled = true;
     const removed = await deleteLocalLyricsEntry(videoId);
     if (!removed.ok) {
@@ -4214,7 +4211,7 @@ let trackTimingRenderedVideoId = '';
 // the explanation when another song plays).
 let trackTimingTapNoteEl = null;
 let trackTimingTapVideoId = '';
-const TAP_NOTE_DEFAULT = '歌詞の行が歌い出した瞬間に押すと、ずれを自動で合わせます。';
+const TAP_NOTE_DEFAULT = '歌い出した瞬間に押すと、ずれが直ります。';
 
 function clampTrackOffsetMs(value) {
   return Math.max(
@@ -4453,7 +4450,7 @@ function tapTrackTimingToLine() {
     if (!best || distance < best.distance) best = {line, time, distance};
   }
   if (!best || best.distance > TAP_SEARCH_SECONDS) {
-    return {message: '近くに歌詞の行が見つかりませんでした。歌い出しの瞬間に押してください。'};
+    return {message: '歌い出しの瞬間に押してください。'};
   }
   const points = getTrackTimingPoints(getTrackOffsetVideoId(false));
   const ratio = Number.isFinite(duration) && duration > 0 ? heard / duration : 0;
@@ -4827,9 +4824,7 @@ function updateTrackTimingControl(renderPoints = true) {
       setAttrIfChanged(
         button,
         'aria-description',
-        atLimit
-          ? '補正の上限（±20秒）に達しています。反対方向には調整できます。'
-          : 'この曲全体の歌詞タイミングを調整して保存'
+        atLimit ? 'これ以上は動かせません（±20秒まで）。' : 'この曲全体の歌詞タイミングを調整して保存'
       );
     });
   }
@@ -5075,7 +5070,7 @@ function ensureTrackTimingPopover() {
   const resetButton = pop.querySelector('[data-reset]');
   if (resetButton) {
     resetButton.addEventListener('click', () => {
-      const confirmed = window.confirm('この曲の補正ポイントと補正値をすべて削除します。\n本当に削除しますか？');
+      const confirmed = window.confirm('この曲の補正をすべて削除しますか？');
       if (confirmed) resetCurrentTrackTimingPoints();
     });
   }
@@ -5830,8 +5825,7 @@ function parseRichLrcWithWordRows(lrcText) {
 
 // Feature: remote-fetch.js
 // ---------- バックグラウンド経由HTTP ----------
-const CONTEXT_RELOAD_MESSAGE =
-  '拡張機能が更新または再読み込みされました。YouTube Musicのページを再読み込みしてください。';
+const CONTEXT_RELOAD_MESSAGE = '拡張機能が新しくなりました。ページを再読み込みしてください。';
 function runtimeAvailable(error = null) {
   if (STATE.contextInvalidated) return false;
   let available = false;
@@ -10789,7 +10783,7 @@ function buildReadingEditor(lines) {
     {className: 'ytmls-reading-editor'},
     panelPart('div', {className: 'ytmls-tools-heading', textContent: 'ふりがなを編集'}),
     panelPart('p', {
-      textContent: '行を選んで、読みを書き直します。空にして保存すると、その行のふりがなを消せます。'
+      textContent: '行を選んで読みを直します。空にすると消えます。'
     }),
     form
   );
@@ -10923,7 +10917,7 @@ async function openManualReadingEditor() {
       loadedEntries = entries = next;
       if (!current()) return;
       await showLine();
-      status.textContent = '保存しました。表示設定がONの読み仮名に反映します。';
+      status.textContent = '保存しました。';
       refreshLyricsReadings();
       if (typeof showSavedPop === 'function') showSavedPop();
     } catch (error) {
@@ -11480,8 +11474,7 @@ async function prepareLyricsTranslation(lines) {
 async function prepareLyricsTranslationNow(lines) {
   if (!lyricsTranslationLocal() && typeof ytmlsBridge === 'undefined') {
     return {
-      error:
-        'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。パソコン版の Chrome 138 以降、Edge 148 以降で使えます）'
+      error: '和訳は、パソコン版の Chrome 138・Edge 148 以降で使えます'
     };
   }
   const source = await detectLyricsLanguage(lines.map(line => line.text || '').join('\n'));
@@ -11492,8 +11485,7 @@ async function prepareLyricsTranslationNow(lines) {
     availability = await lyricsTranslationAvailability(source);
   } catch (_) {
     return {
-      error:
-        'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。パソコン版の Chrome 138 以降、Edge 148 以降で使えます）'
+      error: '和訳は、パソコン版の Chrome 138・Edge 148 以降で使えます'
     };
   }
   if (availability === 'unavailable') {
@@ -11865,9 +11857,7 @@ function sayTranslationFailed(prep, own) {
   if (!own && translationAskedFor.has(prep.source)) return;
   translationAskedFor.add(prep.source);
   showTranslationNotice(
-    prep.availability === 'available'
-      ? '和訳の一部を作れませんでした'
-      : '「…」メニューの「和訳」を入れ直すと、翻訳の準備（言語データのダウンロード）を始めます'
+    prep.availability === 'available' ? '和訳の一部を作れませんでした' : '「…」メニューの「和訳」を入れ直してください'
   );
 }
 // A translation notice above the lyrics goes away by itself after a few seconds (unless it is a
@@ -11918,9 +11908,9 @@ async function startLyricsTranslationFromClick(lines) {
   }
   const downloading = prep.availability !== 'available';
   if (downloading) {
-    showTranslationNotice('和訳の準備をしています（初回は言語データのダウンロードに少し時間がかかります）…', true);
+    showTranslationNotice('和訳を準備中…（初回は少し時間がかかります）', true);
     lyricsTranslationProgress = loaded =>
-      showTranslationNotice(`和訳の言語データをダウンロード中… ${Math.round(loaded * 100)}%`, true);
+      showTranslationNotice(`和訳をダウンロード中… ${Math.round(loaded * 100)}%`, true);
   }
   try {
     await lyricsTranslator(prep.source);

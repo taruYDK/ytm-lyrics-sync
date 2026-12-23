@@ -350,7 +350,7 @@ function buildReadingEditor(lines) {
     {className: 'ytmls-reading-editor'},
     panelPart('div', {className: 'ytmls-tools-heading', textContent: 'ふりがなを編集'}),
     panelPart('p', {
-      textContent: '行を選んで、読みを書き直します。空にして保存すると、その行のふりがなを消せます。'
+      textContent: '行を選んで読みを直します。空にすると消えます。'
     }),
     form
   );
@@ -484,7 +484,7 @@ async function openManualReadingEditor() {
       loadedEntries = entries = next;
       if (!current()) return;
       await showLine();
-      status.textContent = '保存しました。表示設定がONの読み仮名に反映します。';
+      status.textContent = '保存しました。';
       refreshLyricsReadings();
       if (typeof showSavedPop === 'function') showSavedPop();
     } catch (error) {

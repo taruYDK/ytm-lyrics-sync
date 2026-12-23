@@ -360,9 +360,7 @@ function sayTranslationFailed(prep, own) {
   if (!own && translationAskedFor.has(prep.source)) return;
   translationAskedFor.add(prep.source);
   showTranslationNotice(
-    prep.availability === 'available'
-      ? '和訳の一部を作れませんでした'
-      : '「…」メニューの「和訳」を入れ直すと、翻訳の準備（言語データのダウンロード）を始めます'
+    prep.availability === 'available' ? '和訳の一部を作れませんでした' : '「…」メニューの「和訳」を入れ直してください'
   );
 }
 // A translation notice above the lyrics goes away by itself after a few seconds (unless it is a
@@ -413,9 +411,9 @@ async function startLyricsTranslationFromClick(lines) {
   }
   const downloading = prep.availability !== 'available';
   if (downloading) {
-    showTranslationNotice('和訳の準備をしています（初回は言語データのダウンロードに少し時間がかかります）…', true);
+    showTranslationNotice('和訳を準備中…（初回は少し時間がかかります）', true);
     lyricsTranslationProgress = loaded =>
-      showTranslationNotice(`和訳の言語データをダウンロード中… ${Math.round(loaded * 100)}%`, true);
+      showTranslationNotice(`和訳をダウンロード中… ${Math.round(loaded * 100)}%`, true);
   }
   try {
     await lyricsTranslator(prep.source);

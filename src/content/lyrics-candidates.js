@@ -262,7 +262,7 @@ function candidateButton(candidate, best) {
     const badge = panelPart('span', {
       className: 'ytmls-recommendation-badge',
       textContent: 'おすすめ',
-      title: '同期の細かさ・言語・提供元の順番・行数から選んだ、いちばん合いそうな歌詞'
+      title: 'いちばん合いそうな歌詞'
     });
     badge.dataset.level = 'best';
     sub.append(badge);

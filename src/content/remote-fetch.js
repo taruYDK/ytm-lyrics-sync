@@ -1,6 +1,5 @@
 // ---------- バックグラウンド経由HTTP ----------
-const CONTEXT_RELOAD_MESSAGE =
-  '拡張機能が更新または再読み込みされました。YouTube Musicのページを再読み込みしてください。';
+const CONTEXT_RELOAD_MESSAGE = '拡張機能が新しくなりました。ページを再読み込みしてください。';
 function runtimeAvailable(error = null) {
   if (STATE.contextInvalidated) return false;
   let available = false;

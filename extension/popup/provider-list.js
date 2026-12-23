@@ -91,8 +91,7 @@ function providerCheckbox(checked, label) {
 function localProviderRow() {
   const row = providerPart('div', 'provider-row');
   row.dataset.fixed = 'true';
-  row.title =
-    '自分で追加した歌詞（ローカル歌詞）は、ほかの入手先より先に使います（歌詞候補でほかの歌詞を固定したときは、あとから選んだほう）';
+  row.title = '自分で追加した歌詞。最優先で使います';
   const checkbox = providerCheckbox(true, 'ローカル歌詞は常に有効です');
   checkbox.disabled = true;
   row.append(

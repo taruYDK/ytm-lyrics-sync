@@ -109,9 +109,7 @@ function updateTrackTimingControl(renderPoints = true) {
       setAttrIfChanged(
         button,
         'aria-description',
-        atLimit
-          ? '補正の上限（±20秒）に達しています。反対方向には調整できます。'
-          : 'この曲全体の歌詞タイミングを調整して保存'
+        atLimit ? 'これ以上は動かせません（±20秒まで）。' : 'この曲全体の歌詞タイミングを調整して保存'
       );
     });
   }
@@ -357,7 +355,7 @@ function ensureTrackTimingPopover() {
   const resetButton = pop.querySelector('[data-reset]');
   if (resetButton) {
     resetButton.addEventListener('click', () => {
-      const confirmed = window.confirm('この曲の補正ポイントと補正値をすべて削除します。\n本当に削除しますか？');
+      const confirmed = window.confirm('この曲の補正をすべて削除しますか？');
       if (confirmed) resetCurrentTrackTimingPoints();
     });
   }

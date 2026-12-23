@@ -199,7 +199,7 @@ function renderLyricsEditPane() {
   });
   deleteSelectedLines.setAttribute('aria-description', 'カーソルがある行、または選択範囲の行を空欄にします');
   const reset = paneButton('元の歌詞に戻す', 'ytmls-tools-secondary', () => {
-    if (!window.confirm('この歌詞候補に保存した書き換えを削除し、元の歌詞に戻しますか？')) return;
+    if (!window.confirm('編集を消して、元の歌詞に戻しますか？')) return;
     store(
       () => deleteLyricsEditEntry(videoId, candidate.id),
       () => {
@@ -222,10 +222,7 @@ function renderLyricsEditPane() {
       .split('\n')
       .map(line => line.trim());
     if (texts.length !== originalTexts.length) {
-      message.say(
-        `行数が変わっています（元 ${originalTexts.length}行 / 編集後 ${texts.length}行）。不要な行の文字だけを空にし、改行は残してください。`,
-        true
-      );
+      message.say(`行数が違います（元${originalTexts.length}行・今${texts.length}行）。改行は残してください。`, true);
       return;
     }
     if (!texts.some(Boolean)) {
@@ -241,7 +238,7 @@ function renderLyricsEditPane() {
     store(() => saveLyricsEditEntry(videoId, candidate.id, replacements, info, source, originalTexts.length));
   });
 
-  const note = '1行が1つのタイミングです。行を消すときは、文字だけを消して改行は残してください。';
+  const note = '行を消すときは、文字だけ消して改行は残してください。';
   lyricsToolsPaneEl.append(panelPart('div', {className: 'ytmls-edit-note', textContent: note}), form);
   requestAnimationFrame(() => textarea.focus());
 }
@@ -313,7 +310,7 @@ function renderLocalLyricsPane(options = {}) {
     if (typeof showSavedPop === 'function') showSavedPop();
   });
   const remove = paneButton('歌詞を削除…', 'ytmls-tools-secondary ytmls-tools-destructive', async () => {
-    if (!window.confirm('この曲に保存したローカル歌詞を本当に削除しますか？')) return;
+    if (!window.confirm('自分で追加した歌詞を削除しますか？')) return;
     remove.disabled = true;
     const removed = await deleteLocalLyricsEntry(videoId);
     if (!removed.ok) {

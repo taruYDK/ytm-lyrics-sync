@@ -86,7 +86,7 @@
     const v = plain(state.latest.version);
     const link = pill.querySelector('.ytmls-update-link');
     link.href = /^https:\/\/github\.com\//.test(String(state.latest.url || '')) ? state.latest.url : RELEASES;
-    link.title = `新しいバージョン v${v} があります（今は v${current}）。押すとダウンロードページを開きます。`;
+    link.title = `v${v} をダウンロード（今は v${current}）`;
     place();
   }
   chrome.storage.local.get(

@@ -19,7 +19,7 @@ async function showChanged(message, el, type = 'success') {
     if (status) showStatus('', '', status);
   }
   const [undo, tabs] = await Promise.all([mutateData({action: 'backupUndoInfo'}).catch(() => null), musicTabs()]);
-  showStatus(message + (tabs.length ? 'YouTube Musicには、再読み込みすると反映されます。' : ''), type, el);
+  showStatus(message, type, el);
   const actions = element('span', {className: 'status-actions'});
   if (undo) actions.append(actionButton('元に戻す', 'undo-change', () => undoLastChange(el)));
   if (tabs.length) actions.append(actionButton('YouTube Musicを再読み込み', 'reload-music', reloadMusic));

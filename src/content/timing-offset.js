@@ -8,7 +8,7 @@ let trackTimingRenderedVideoId = '';
 // the explanation when another song plays).
 let trackTimingTapNoteEl = null;
 let trackTimingTapVideoId = '';
-const TAP_NOTE_DEFAULT = '歌詞の行が歌い出した瞬間に押すと、ずれを自動で合わせます。';
+const TAP_NOTE_DEFAULT = '歌い出した瞬間に押すと、ずれが直ります。';
 
 function clampTrackOffsetMs(value) {
   return Math.max(
@@ -247,7 +247,7 @@ function tapTrackTimingToLine() {
     if (!best || distance < best.distance) best = {line, time, distance};
   }
   if (!best || best.distance > TAP_SEARCH_SECONDS) {
-    return {message: '近くに歌詞の行が見つかりませんでした。歌い出しの瞬間に押してください。'};
+    return {message: '歌い出しの瞬間に押してください。'};
   }
   const points = getTrackTimingPoints(getTrackOffsetVideoId(false));
   const ratio = Number.isFinite(duration) && duration > 0 ? heard / duration : 0;
