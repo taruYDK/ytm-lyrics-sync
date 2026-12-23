@@ -2728,15 +2728,19 @@ html.ytmls-am:not(.ytmls-am-video-full)
   box-shadow: 0 18px 50px rgb(0 0 0 / 0.4);
 }
 
-/* In both ways the holders around the video take the player's size at once (YouTube Music sets the
-   video's own size a moment later). */
+/* In both ways the holders around the video, and the video, take the player's place and size at once
+   (YouTube Music sets the video's own size a moment later). The holders are all the elements in between,
+   marked by video.js whatever their names are: the video hung half its height too low in the frame, its
+   top black and its bottom cut off. No scale here: the video's motion uses it. */
 html.ytmls-am
   ytmusic-player-page:is([style*='--ytmls-am-video-max'], [style*='--ytmls-am-video-x'])
   #main-panel
   > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER'])
-  :is(#player, #song-media-window, #song-video, #movie_player, .html5-video-container) {
+  [data-ytmls-video-holder]:not(#_):not(#_):not(#_) {
   position: absolute !important;
   inset: 0 !important;
+  transform: none !important;
+  translate: none !important;
   width: 100% !important;
   height: 100% !important;
   max-width: none !important;
@@ -2748,12 +2752,18 @@ html.ytmls-am
   ytmusic-player-page:is([style*='--ytmls-am-video-max'], [style*='--ytmls-am-video-x'])
   #main-panel
   > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER'])
-  video {
-  left: 0 !important;
-  top: 0 !important;
+  video:not(#_):not(#_):not(#_) {
+  position: absolute !important;
+  inset: 0 !important;
+  transform: none !important;
+  translate: none !important;
   width: 100% !important;
   height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
   object-fit: contain !important;
+  object-position: center !important;
   border-radius: 0 !important;
 }
 
@@ -2783,7 +2793,7 @@ html.ytmls-am.ytmls-am-video-full
   ytmusic-player-page
   #main-panel
   > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER'])
-  video {
+  video:not(#_):not(#_):not(#_) {
   object-fit: cover !important;
 }
 html.ytmls-am.ytmls-am-video-full

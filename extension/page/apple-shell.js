@@ -2709,6 +2709,7 @@ function fitVideo(page) {
     if (wasFull && !inView) shrinkVideo(page, player);
     return;
   }
+  markVideoHolders(player);
   const pageBox = page.getBoundingClientRect();
   const scale = page.offsetWidth ? pageBox.width / page.offsetWidth : 1;
   if (!scale) return;
@@ -2743,6 +2744,12 @@ function fitVideo(page) {
   const tall = (pageBox.bottom - mainBox.top) / scale - VIDEO_GAP;
   const width = Math.min(room, Math.max(180, tall) * (16 / 9));
   put({'--ytmls-am-video-max': width, '--ytmls-am-video-left': (room - width) / 2});
+}
+// Every element between the player and its video, for the style that puts them all in the player's place.
+function markVideoHolders(player) {
+  for (let el = player.querySelector('video')?.parentElement; el && el !== player; el = el.parentElement) {
+    if (!el.hasAttribute('data-ytmls-video-holder')) el.setAttribute('data-ytmls-video-holder', '');
+  }
 }
 // Under the fullscreen lyrics the artwork stays until the video has a picture (at most 2.5 s), instead
 // of a black window.

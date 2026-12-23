@@ -1177,7 +1177,15 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
         bottom: (top + height) * scale
       })
     });
+    // The video in two holders; the outer one has a name nobody knows.
+    const holder = parentElement => {
+      const marks = new Set();
+      return {parentElement, marks, hasAttribute: name => marks.has(name), setAttribute: name => marks.add(name)};
+    };
     const player = {...box(96, 200, 1000, 562), hasAttribute: () => video};
+    const holders = [holder(player)];
+    holders.push(holder(holders[0]));
+    player.querySelector = () => ({parentElement: holders[1]});
     const main = {...box(96, 100, 1000, 700), querySelector: () => player};
     const side = {...box(sideLeft, 72, 400, 800), querySelector: () => null};
     const page = {
@@ -1216,8 +1224,19 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
     c.fit(page);
     assert.deepEqual(vars, {...first, ...vars}, 'closing the page: the video keeps its size');
     assert.equal(classes.has('ytmls-am-video-full'), full, 'and its way of showing');
-    return {vars: first, full};
+    return {vars: first, full, marked: holders.filter(el => el.marks.has('data-ytmls-video-holder')).length};
   };
+  // Every holder, whatever its name, is put in the player's place (the video hung half its height too low).
+  assert.equal(run().marked, 2);
+  assert.equal(run({style: 'full'}).marked, 2);
+  const css = fs.readFileSync(new URL('../extension/styles/apple-shell.css', import.meta.url), 'utf8');
+  for (const part of [String.raw`\[data-ytmls-video-holder\]`, 'video']) {
+    const [, body] = css.match(new RegExp(String.raw`\n  ${part}(?::not\(#_\)){3} \{([^}]*inset: 0[^}]*)\}`));
+    for (const rule of ['position: absolute', 'transform: none', 'translate: none', 'margin: 0']) {
+      assert.ok(body.includes(`${rule} !important`), `${part}: ${rule}`);
+    }
+    assert.doesNotMatch(body, /\bscale:/, 'the growing motion uses it');
+  }
   assert.equal(run().vars['--ytmls-am-video-max'], '972px', '32px before the lyrics');
   assert.equal(run({sideLeft: 1022}).vars['--ytmls-am-video-max'], '894px', 'a wider lyrics column');
   assert.equal(run({scale: 0.93}).vars['--ytmls-am-video-max'], '972px', 'the same while the page opens');

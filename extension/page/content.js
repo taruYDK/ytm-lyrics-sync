@@ -2976,6 +2976,7 @@ function diagnosticText(snapshot = diagnosticSnapshot(), detailed = false) {
     `Mac toolbar: ${macToolbarDiagnostics()}`,
     `Next lyrics: ${typeof prefetchDiagnostics === 'function' ? prefetchDiagnostics() : 'n/a'}`,
     `Player size: ${playerSizeDiagnostics()}`,
+    `Video place: ${videoPlaceDiagnostics()}`,
     `Mac pages: ${macPagesDiagnostics()}`,
     `Volume: ${(() => {
       try {
@@ -3057,6 +3058,22 @@ function playerSizeDiagnostics() {
     return `${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)}`;
   };
   return `window=${innerWidth}x${innerHeight} page=[${box(page)} attrs:${attrs(page)} vars:${vars(page)}] main=[${box(main)}] player=[${box(player)} attrs:${attrs(player)} style:${String(player?.getAttribute('style') || '-').slice(0, 120)}] art=[${box(art)} style:${String(art?.getAttribute('style') || '-').slice(0, 80)}] img=[${img ? `${Math.round(img.getBoundingClientRect().width)} natural:${img.naturalWidth}x${img.naturalHeight} shown:${(String(img.currentSrc || img.src || '').match(/=(?:w|s)(\d+)/) || [])[1] || '?'}px sharp:${img.dataset.ytmlsSharp ? 'yes' : 'no'}` : '-'}] side=[${box(side)}] sideTabs=[${at(side?.querySelector('tp-yt-paper-tabs'))}] sideLyrics=[${at(side?.querySelector('#ytmls-panel'))}]`;
+}
+
+// Where the video is, and each element between it and the player (reported: half its height too low).
+function videoPlaceDiagnostics() {
+  const player = document.querySelector('ytmusic-player-page #main-panel > ytmusic-player');
+  const video = player?.querySelector('video');
+  if (!video) return 'none';
+  const parts = [];
+  for (let el = video; el; el = el === player ? null : el.parentElement) {
+    const cs = getComputedStyle(el);
+    const moved = [cs.transform, cs.translate].filter(value => value && value !== 'none').join('/') || '-';
+    parts.push(
+      `${elementName(el)}(${rectText(el.getBoundingClientRect())} ${cs.position} top:${cs.top} margin:${cs.marginTop} moved:${moved})`
+    );
+  }
+  return `mode=${player.hasAttribute('video-mode') ? 'video' : 'song'} style=${document.documentElement.dataset.ytmlsVideoStyle || '-'} natural=${video.videoWidth}x${video.videoHeight} fit=${getComputedStyle(video).objectFit}/${getComputedStyle(video).objectPosition} ${parts.join(' < ')}`;
 }
 
 // YouTube Music's notification popups (the Mac-style screen restyles them): their element names,
