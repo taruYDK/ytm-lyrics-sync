@@ -1232,7 +1232,14 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
   const css = fs.readFileSync(new URL('../extension/styles/apple-shell.css', import.meta.url), 'utf8');
   for (const part of [String.raw`\[data-ytmls-video-holder\]`, 'video']) {
     const [, body] = css.match(new RegExp(String.raw`\n  ${part}(?::not\(#_\)){3} \{([^}]*inset: 0[^}]*)\}`));
-    for (const rule of ['position: absolute', 'transform: none', 'translate: none', 'margin: 0']) {
+    for (const rule of [
+      'position: absolute',
+      'transform: none',
+      'translate: none',
+      'margin: 0',
+      'padding: 0',
+      'min-height: 0'
+    ]) {
       assert.ok(body.includes(`${rule} !important`), `${part}: ${rule}`);
     }
     assert.doesNotMatch(body, /\bscale:/, 'the growing motion uses it');

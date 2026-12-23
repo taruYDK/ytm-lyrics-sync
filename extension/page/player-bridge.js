@@ -228,7 +228,7 @@
     bestAsked = '';
     if (typeof player?.setPlaybackQualityRange === 'function') askQuality(player, 'auto');
   }
-  function updateQuality(player, videoId, now) {
+  function updateQuality(player, videoId, now, still) {
     if (now - bestCheckedAt < 500) return;
     bestCheckedAt = now;
     if (typeof player.setPlaybackQualityRange !== 'function') return;
@@ -242,13 +242,14 @@
     } catch (_) {}
     if (!bestOn) resetQuality(player);
     const best = bestQuality(player);
-    videoQuality = {playing, best, on: bestOn};
+    videoQuality = {playing, best, on: bestOn, asked: bestTries, still};
     if (!bestOn || !best) return;
     const ask = `${videoId} ${best}`;
     if (ask !== bestAsked) bestTries = 0;
     // Still another quality some time later (asked while the song was changing): twice more, no
-    // endless asking where YouTube Music will not play it.
-    else if (playing === best || bestTries >= 3 || now - bestAskedAt < 6000) return;
+    // endless asking where YouTube Music will not play it. Not while paused: nothing new is loaded
+    // then, so the quality cannot change, and the tries were used up before the video went on.
+    else if (still || playing === best || bestTries >= 3 || now - bestAskedAt < 6000) return;
     bestAsked = ask;
     bestAskedAt = now;
     bestTries += 1;
@@ -316,7 +317,7 @@
     paused = media ? Boolean(media.paused) : playerState === 2;
     watchMedia(media);
     updateLevel(player, media, videoId, sampledAt);
-    updateQuality(player, videoId, sampledAt);
+    updateQuality(player, videoId, sampledAt, paused);
     if (!videoId && currentTime == null && duration == null) return;
 
     post({

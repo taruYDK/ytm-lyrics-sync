@@ -61,7 +61,7 @@ function diagnosticText(snapshot = diagnosticSnapshot(), detailed = false) {
         return `error ${String(error?.message || error).slice(0, 80)}`;
       }
     })()}`,
-    `Video quality: ${STATE.videoQuality ? `playing=${STATE.videoQuality.playing || '-'} best=${STATE.videoQuality.best || '-'} setting=${STATE.videoQuality.on ? 'on' : 'off'}` : '-'}`,
+    `Video quality: ${STATE.videoQuality ? `playing=${STATE.videoQuality.playing || '-'} best=${STATE.videoQuality.best || '-'} setting=${STATE.videoQuality.on ? 'on' : 'off'} asked=${STATE.videoQuality.asked ?? '-'}${STATE.videoQuality.still ? ' paused' : ''}` : '-'}`,
     `Song level: ${(() => {
       const l = STATE.levelInfo;
       if (!l) return 'n/a';
@@ -146,7 +146,7 @@ function videoPlaceDiagnostics() {
     const cs = getComputedStyle(el);
     const moved = [cs.transform, cs.translate].filter(value => value && value !== 'none').join('/') || '-';
     parts.push(
-      `${elementName(el)}(${rectText(el.getBoundingClientRect())} ${cs.position} top:${cs.top} margin:${cs.marginTop} moved:${moved})`
+      `${elementName(el)}(${rectText(el.getBoundingClientRect())} ${cs.position} top:${cs.top} margin:${cs.marginTop} pad:${cs.paddingTop} moved:${moved})`
     );
   }
   return `mode=${player.hasAttribute('video-mode') ? 'video' : 'song'} style=${document.documentElement.dataset.ytmlsVideoStyle || '-'} natural=${video.videoWidth}x${video.videoHeight} fit=${getComputedStyle(video).objectFit}/${getComputedStyle(video).objectPosition} ${parts.join(' < ')}`;

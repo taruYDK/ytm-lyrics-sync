@@ -2730,8 +2730,9 @@ html.ytmls-am:not(.ytmls-am-video-full)
 
 /* In both ways the holders around the video, and the video, take the player's place and size at once
    (YouTube Music sets the video's own size a moment later). The holders are all the elements in between,
-   marked by video.js whatever their names are: the video hung half its height too low in the frame, its
-   top black and its bottom cut off. No scale here: the video's motion uses it. */
+   marked by video.js whatever their names are. YouTube Music keeps the place for the video with a top
+   padding of 56.25% on #song-video: added to the full height, the holders were twice as tall as the
+   frame, and the video hung half its height too low, its top black and its bottom cut off. No scale here: the video's motion uses it. */
 html.ytmls-am
   ytmusic-player-page:is([style*='--ytmls-am-video-max'], [style*='--ytmls-am-video-x'])
   #main-panel
@@ -2745,7 +2746,10 @@ html.ytmls-am
   height: 100% !important;
   max-width: none !important;
   max-height: none !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
   margin: 0 !important;
+  padding: 0 !important;
   border-radius: 0 !important;
 }
 html.ytmls-am
@@ -2761,7 +2765,10 @@ html.ytmls-am
   height: 100% !important;
   max-width: none !important;
   max-height: none !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
   margin: 0 !important;
+  padding: 0 !important;
   object-fit: contain !important;
   object-position: center !important;
   border-radius: 0 !important;

@@ -26,7 +26,7 @@
 | 公開中の版 | **v3.8.6**（2026-12-22、リリース「v3.8.6 — 次の曲カードを押して進む、曲ごとの音量をそろえる」） |
 | 作業中の版 | **3.8.7-dev**（v3.8.6 のあとの変更。下の「最近の作業の記録」と、handover-history.md の最後） |
 | 作業ブランチ | `claude/github-content-review-ub7w55`（v3.8.6 の main から始め直した） |
-| テスト | `npm run check` で 535 件すべて成功 |
+| テスト | `npm run check` で 536 件すべて成功 |
 
 ## 3. 決まっていること
 
@@ -126,3 +126,6 @@
   - 名前を知っている入れ物（`#song-video` など）だけを枠に合わせていたので、YouTube Music の別の入れ物・`transform`・強い決まりが残るとずれる。本物の画面をここでは開けないので、どれが原因かは特定できていない。
   - 直し方：`markVideoHolders`（video.js）が動画から枠までの要素すべてに `data-ytmls-video-holder` を付け、位置・大きさ・transform・余白をまとめて枠に合わせる。`scale` は広がる動きで使うので止めない。見本で 6 通りのずれ（transform・translate・top:50%・余白・入れ物・知らない入れ物）と絵の寄せ方を再現し、2 つの見せ方の両方で直ることを確かめた。
   - 診断情報に `Video place:`（動画から枠までの位置と指定）を足した。まだずれるときは、この行を見る。
+- **2026-12-23 半分下のずれの本当の原因**（ユーザーの診断情報 `Video place:`）
+  - `#song-video` に YouTube Music の `padding-top: 56.25%`（動画の場所取り）があり、`height: 100%` に足されて入れ物が枠の 2 倍（1000px）の高さになっていた。入れ物と動画の余白（padding）と最小の大きさも 0 にした。入れ物の並び：`video < .html5-video-container < #movie_player < .player-wrapper < #song-video < ytmusic-player#player`。見本の画面で試すときも `#song-video` にこの余白を付ける。
+  - 最高画質：停止中に頼み直しの 3 回を使い切っていた → 頼み直しは再生中だけ。診断の `Video quality:` に頼んだ回数（asked）と停止中（paused）を足した。YouTube のプレーヤーは指定した画質を `yt-player-quality` として覚える（オフにすると `auto` に戻す）。

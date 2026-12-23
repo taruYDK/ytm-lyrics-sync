@@ -42,6 +42,14 @@ test('video quality: asked again a few times when it did not take, then left alo
   assert.deepEqual(asked, ['hd720,hd720', 'hd720,hd720', 'hd720,hd720']);
 });
 
+test('video quality: a paused video is asked once, and again only once it goes on', () => {
+  const {c, player, asked} = setup({levels: ['hd1080']});
+  for (let t = 1000; t < 60000; t += 1000) c.run(player, 'a', t, true);
+  assert.equal(asked.length, 1, 'the tries are not used up while nothing is loaded');
+  for (let t = 60000; t < 70000; t += 1000) c.run(player, 'a', t, false);
+  assert.equal(asked.length, 3);
+});
+
 test("video quality: YouTube Music's own choice again for a song, with the setting off, and with the extension off", () => {
   const {c, player, page, asked} = setup({levels: ['hd1080']});
   page.video = false;
