@@ -60,6 +60,7 @@ function diagnosticText(snapshot = diagnosticSnapshot(), detailed = false) {
         return `error ${String(error?.message || error).slice(0, 80)}`;
       }
     })()}`,
+    `Video quality: ${STATE.videoQuality ? `playing=${STATE.videoQuality.playing || '-'} best=${STATE.videoQuality.best || '-'} setting=${STATE.videoQuality.on ? 'on' : 'off'}` : '-'}`,
     `Song level: ${(() => {
       const l = STATE.levelInfo;
       if (!l) return 'n/a';

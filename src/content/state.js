@@ -99,6 +99,7 @@ const STATE = {
   lastKnownVideoId: '',
   lyricsCache: new Map(), // 曲(タイトル+アーティスト)ごとの取得済み歌詞キャッシュ
   playerSnapshot: null, // MAIN world の YouTube Player API から取得した実再生状態
+  videoQuality: null, // 動画の画質（player-bridge.js、診断用）：playing・best・on
   levelInfo: null, // 曲ごとの音量をそろえる（player-bridge.js）の今の状態：on・loudness(db)・gain・音の部品の状態（診断用）
   lyricsAutoOpenExpectedVideoId: '',
   lyricsAutoOpenArmedAt: 0,

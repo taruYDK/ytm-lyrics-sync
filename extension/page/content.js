@@ -445,6 +445,7 @@ const STATE = {
   lastKnownVideoId: '',
   lyricsCache: new Map(), // 曲(タイトル+アーティスト)ごとの取得済み歌詞キャッシュ
   playerSnapshot: null, // MAIN world の YouTube Player API から取得した実再生状態
+  videoQuality: null, // 動画の画質（player-bridge.js、診断用）：playing・best・on
   levelInfo: null, // 曲ごとの音量をそろえる（player-bridge.js）の今の状態：on・loudness(db)・gain・音の部品の状態（診断用）
   lyricsAutoOpenExpectedVideoId: '',
   lyricsAutoOpenArmedAt: 0,
@@ -876,6 +877,7 @@ if (typeof ytmlsBridge !== 'undefined') {
     // message配送から描画までのごく短い経過時間だけ補う。
     const sampledAt = Number.isFinite(sampledAtRaw) && Math.abs(now - sampledAtRaw) < 2000 ? sampledAtRaw : now;
 
+    STATE.videoQuality = payload.videoQuality && typeof payload.videoQuality === 'object' ? payload.videoQuality : null;
     STATE.levelInfo = payload.level && typeof payload.level === 'object' ? payload.level : null;
     // The song changed: the next-song card's cover flies to the big cover at once (outro-next.js).
     const previousId = STATE.playerSnapshot?.videoId || '';
@@ -2982,6 +2984,7 @@ function diagnosticText(snapshot = diagnosticSnapshot(), detailed = false) {
         return `error ${String(error?.message || error).slice(0, 80)}`;
       }
     })()}`,
+    `Video quality: ${STATE.videoQuality ? `playing=${STATE.videoQuality.playing || '-'} best=${STATE.videoQuality.best || '-'} setting=${STATE.videoQuality.on ? 'on' : 'off'}` : '-'}`,
     `Song level: ${(() => {
       const l = STATE.levelInfo;
       if (!l) return 'n/a';

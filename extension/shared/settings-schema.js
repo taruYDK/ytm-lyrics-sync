@@ -76,6 +76,7 @@ globalThis.YTMLSSettings = (() => {
     pauseFadeMs: choice([0, 300, 700], 300), // 一時停止のフェード
     levelSongs: flag(true), // 曲ごとの音量をそろえる
     videoStyle: choice(['fit', 'full'], 'fit'), // 動画の見せ方：横長のまま・画面いっぱい
+    videoBestQuality: flag(true), // 動画を最高画質で再生
     showAvToggle: flag(true), // 再生画面の「曲／動画」ボタン
     lyricsWeight: choice(['light', 'normal', 'heavy'], 'normal'), // 文字の太さ
     lyricsSpacing: choice(['narrow', 'normal', 'wide'], 'normal'), // 行の間隔

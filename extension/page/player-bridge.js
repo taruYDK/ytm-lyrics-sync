@@ -194,6 +194,67 @@
     return Math.abs(20 * Math.log10(want)) >= 0.5 && levelMediaUsable(media) && levelRoute(media);
   }
 
+  // ---------- 動画を最高画質で ----------
+  // YouTube Music has no menu for a video's quality and picks one by itself (often lower than there
+  // is). While a video is shown, its best quality is asked for; back on 曲 (a still picture) and with
+  // the setting off, the choice is YouTube Music's again. Player methods that are missing: nothing.
+  const QUALITIES = ['highres', 'hd2880', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small', 'tiny'];
+  let bestOn = false; // until the setting is known
+  let bestAsked = ''; // the video and quality last asked for
+  let bestAskedAt = 0;
+  let bestTries = 0;
+  let bestCheckedAt = -Infinity;
+  let videoQuality = null; // for the diagnostics
+  function bestQuality(player) {
+    let list = [];
+    try {
+      // With what this account may play (a quality only for Premium is listed, but would not play).
+      const data = typeof player.getAvailableQualityData === 'function' ? player.getAvailableQualityData() : null;
+      if (Array.isArray(data)) list = data.filter(q => q && q.isPlayable !== false).map(q => q.quality);
+      if (!list.length && typeof player.getAvailableQualityLevels === 'function') {
+        list = [...player.getAvailableQualityLevels()];
+      }
+    } catch (_) {}
+    return QUALITIES.find(quality => list.includes(quality)) || '';
+  }
+  function askQuality(player, quality) {
+    try {
+      player.setPlaybackQualityRange(quality, quality);
+    } catch (_) {}
+  }
+  function resetQuality(player) {
+    videoQuality = null;
+    if (!bestAsked) return;
+    bestAsked = '';
+    if (typeof player?.setPlaybackQualityRange === 'function') askQuality(player, 'auto');
+  }
+  function updateQuality(player, videoId, now) {
+    if (now - bestCheckedAt < 500) return;
+    bestCheckedAt = now;
+    if (typeof player.setPlaybackQualityRange !== 'function') return;
+    if (!videoId || !document.querySelector('ytmusic-player')?.hasAttribute('video-mode')) {
+      resetQuality(player);
+      return;
+    }
+    let playing = '';
+    try {
+      playing = String(player.getPlaybackQuality?.() || '');
+    } catch (_) {}
+    if (!bestOn) resetQuality(player);
+    const best = bestQuality(player);
+    videoQuality = {playing, best, on: bestOn};
+    if (!bestOn || !best) return;
+    const ask = `${videoId} ${best}`;
+    if (ask !== bestAsked) bestTries = 0;
+    // Still another quality some time later (asked while the song was changing): twice more, no
+    // endless asking where YouTube Music will not play it.
+    else if (playing === best || bestTries >= 3 || now - bestAskedAt < 6000) return;
+    bestAsked = ask;
+    bestAskedAt = now;
+    bestTries += 1;
+    askQuality(player, best);
+  }
+
   // Asked for four times a second, not on every frame.
   function readMetadata(player, now, force) {
     if (!force && player === metadataPlayer && now - metadataAt < 250) return;
@@ -255,6 +316,7 @@
     paused = media ? Boolean(media.paused) : playerState === 2;
     watchMedia(media);
     updateLevel(player, media, videoId, sampledAt);
+    updateQuality(player, videoId, sampledAt);
     if (!videoId && currentTime == null && duration == null) return;
 
     post({
@@ -270,6 +332,7 @@
         volume: readNumber(() => player.getVolume()),
         muted: readMuted(player),
         timeSource,
+        videoQuality,
         level: {
           on: levelOn,
           db: levelDb,
@@ -307,6 +370,10 @@
       'level-config': payload => {
         levelOn = payload?.on !== false;
         levelCheckedAt = -Infinity;
+      },
+      'quality-config': payload => {
+        bestOn = payload?.on !== false;
+        bestCheckedAt = -Infinity;
       },
       'fade-config': payload => {
         const ms = Number(payload?.ms);
@@ -367,6 +434,7 @@
       clearTimeout(timer);
       timer = null;
       resetLevel();
+      resetQuality(document.getElementById('movie_player'));
     }
   }
 

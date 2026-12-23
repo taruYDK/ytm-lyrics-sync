@@ -69,11 +69,19 @@
     levelOn = on;
     if (changed || fadeSent) sendLevel();
   });
+  // 動画を最高画質で再生 (player-bridge.js): the same way.
+  let bestVideo = true;
+  const sendQuality = () => bridge.send({type: 'quality-config', payload: {on: bestVideo}});
+  watchSetting('videoBestQuality', (on, changed) => {
+    bestVideo = on;
+    if (changed || fadeSent) sendQuality();
+  });
   bridge.listen(message => {
     if (message?.type !== 'snapshot') return;
     if (!fadeSent) {
       sendFade();
       sendLevel();
+      sendQuality();
     }
     currentId = String(message.payload?.videoId || '');
     snapshotAt = performance.now();

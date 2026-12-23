@@ -40,6 +40,7 @@ if (typeof ytmlsBridge !== 'undefined') {
     // message配送から描画までのごく短い経過時間だけ補う。
     const sampledAt = Number.isFinite(sampledAtRaw) && Math.abs(now - sampledAtRaw) < 2000 ? sampledAtRaw : now;
 
+    STATE.videoQuality = payload.videoQuality && typeof payload.videoQuality === 'object' ? payload.videoQuality : null;
     STATE.levelInfo = payload.level && typeof payload.level === 'object' ? payload.level : null;
     // The song changed: the next-song card's cover flies to the big cover at once (outro-next.js).
     const previousId = STATE.playerSnapshot?.videoId || '';
