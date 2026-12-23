@@ -1362,6 +1362,9 @@ html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass :is(.song-
   color: rgb(255 255 255 / 0.84) !important;
   font-size: 13px !important;
   font-weight: 600 !important;
+  /* Roboto's line, not the Japanese font's (taller above): that put the letters 1px low. */
+  font-family: Roboto, 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic UI', sans-serif !important;
+  line-height: 1 !important;
   transition: color 0.2s ease !important;
   -webkit-user-drag: none;
   touch-action: none;
@@ -1384,8 +1387,9 @@ html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass :is(.song-
 }
 html.music-glass ytmusic-player-page .ytmls-av-segment > .ytmls-seg-thumb,
 #ytmls-fullscreen .ytmls-full-av > .ytmls-seg-thumb {
-  top: 0;
-  bottom: 0;
+  /* The capsule's own 3px on every side. */
+  top: 3px;
+  bottom: 3px;
   background: rgb(255 255 255 / 0.14) padding-box;
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 0.12),

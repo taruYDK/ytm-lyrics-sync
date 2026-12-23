@@ -181,3 +181,15 @@ test("fullscreen 曲／動画: the look and the glass bead of the page's own swi
   const segment = read('src/content/glass-segment.js');
   assert.equal(segment.match(/window\.addEventListener\('(?:scroll|resize)'[^;]*signal: opts\.signal/g).length, 2);
 });
+
+test("曲／動画: the bead has the capsule's 3px on every side, the letters are in its middle", () => {
+  const css = read('extension/styles/liquid-glass.css');
+  const rule = selector => css.slice(css.indexOf(`\n${selector} {`)).split('}')[0];
+  assert.match(rule('#ytmls-fullscreen .ytmls-full-av'), /padding: 3px !important;/);
+  assert.match(rule('#ytmls-fullscreen .ytmls-full-av > .ytmls-seg-thumb'), /top: 3px;\s*bottom: 3px;/);
+  const lyrics = read('extension/styles/apple-shell.css').split('\n.ytmls-full-lyrics-switch {')[1].split('}')[0];
+  for (const letters of [rule('#ytmls-fullscreen .ytmls-full-av > button'), lyrics]) {
+    assert.match(letters, /font-family: Roboto,/);
+    assert.match(letters, /line-height: 1\b/);
+  }
+});

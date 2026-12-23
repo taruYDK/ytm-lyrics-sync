@@ -3964,10 +3964,9 @@ html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open > body > .ytml
 #ytmls-fullscreen .ytmls-full-video [hidden] {
   display: none !important;
 }
-.ytmls-full-video button {
-  font-family: inherit;
-}
 .ytmls-full-lyrics-switch {
+  /* The switch's font and line: the letters in the middle. */
+  font-family: Roboto, 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
   height: 34px;
   padding: 0 14px;
   border: 0;
@@ -3977,6 +3976,7 @@ html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open > body > .ytml
   color: rgb(255 255 255 / 0.84);
   font-size: 13px;
   font-weight: 600;
+  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
   transition:
