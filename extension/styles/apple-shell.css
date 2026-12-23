@@ -1216,6 +1216,17 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
   width: auto;
 }
 
+/* Where the artwork's left edge is under the text size buttons (top left, down to 54px): small enough
+   for its top to stay clear of them. Wider windows have the buttons beside it. */
+@media (min-width: 861px) and (max-width: 1960px) and (min-height: 521px) {
+  #ytmls-fullscreen.ytmls-full-mac:not([data-no-lyrics='true']) {
+    grid-template-columns: minmax(260px, min(38vw, calc(100vh - 400px))) minmax(0, 1fr);
+  }
+  #ytmls-fullscreen.ytmls-full-mac:not([data-no-lyrics='true']) .ytmls-full-now .ytmls-full-cover {
+    width: min(100%, calc(100vh - 400px));
+  }
+}
+
 /* Narrow or short windows: a compact row on top, lyrics below. */
 @media (max-width: 860px), (max-height: 520px) {
   #ytmls-fullscreen.ytmls-full-mac {

@@ -321,3 +321,13 @@ test('position and volume sliders: only the main button, and a drag broken off d
   );
   assert.match(bar, /if \(event\.type === 'pointercancel'\) \{\s*updateProgress\(\);\s*hideTip\(\);\s*return;/);
 });
+
+test('fullscreen: the artwork is kept below the text size buttons where the two meet; no storage bar on the backup page', () => {
+  const css = read('extension/styles/apple-shell.css');
+  assert.match(
+    css,
+    /@media \(min-width: 861px\) and \(max-width: 1960px\) and \(min-height: 521px\) \{[\s\S]{0,420}\.ytmls-full-cover \{\s*width: min\(100%, calc\(100vh - 400px\)\);/
+  );
+  // It looked like storage nearly full (it was the songs' share of what is stored).
+  assert.doesNotMatch(read('extension/backup/backup.html'), /meter|storageUsage/);
+});

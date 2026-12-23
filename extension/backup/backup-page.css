@@ -197,31 +197,6 @@ p {
   color: var(--bad);
 }
 
-/* The storage bar, as on the Mac's storage page. */
-.meter-row {
-  min-height: 0;
-  padding: 4px 16px 14px;
-}
-.row + .meter-row::before {
-  display: none;
-}
-.meter {
-  display: block;
-  flex: 1;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--fill-strong);
-  overflow: hidden;
-}
-.meter-fill {
-  display: block;
-  width: var(--fill, 0%);
-  height: 100%;
-  border-radius: inherit;
-  background: var(--blue);
-  transition: width 0.5s ease;
-}
-
 /* Push buttons */
 .button {
   flex: 0 0 auto;
@@ -549,9 +524,6 @@ input[type='checkbox']:disabled {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .meter-fill {
-    transition: none;
-  }
   .delete-bar {
     animation: none;
   }

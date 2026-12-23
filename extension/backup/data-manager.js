@@ -44,28 +44,19 @@ async function refreshSavedTracks() {
   });
   savedTracks = [...tracks.values()].sort((a, b) => (a.title || a.id).localeCompare(b.title || b.id, 'ja'));
   for (const id of selectedTracks) if (!tracks.has(id)) selectedTracks.delete(id);
-  const sizes = await Promise.all(
-    [LOCAL_KEYS, null].map(
-      keys =>
-        new Promise((resolve, reject) => {
-          chrome.storage.local.getBytesInUse(keys, bytes => {
-            if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
-            else resolve(bytes);
-          });
-        })
-    )
-  );
-  // Summary at the top: the number of songs, their data, and how much of all local storage it is.
+  const bytes = await new Promise((resolve, reject) => {
+    chrome.storage.local.getBytesInUse(LOCAL_KEYS, used => {
+      if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+      else resolve(used);
+    });
+  });
+  // Summary at the top: the number of songs and the size of their data.
   const setText = (id, text) => {
     const el = document.getElementById(id);
     if (el) el.textContent = text;
   };
   setText('savedCount', String(savedTracks.length));
-  setText('savedBytes', formatBytes(sizes[0]));
-  setText('storageUsage', `青い部分が曲のデータです（全体 ${formatBytes(sizes[1])}）。`);
-  document
-    .getElementById('storageMeter')
-    ?.style.setProperty('--fill', `${sizes[1] ? Math.max(2, Math.min(100, (sizes[0] / sizes[1]) * 100)) : 0}%`);
+  setText('savedBytes', formatBytes(bytes));
   renderSavedTracks();
 }
 function updateSelectionCount() {
