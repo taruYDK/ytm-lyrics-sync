@@ -2739,7 +2739,8 @@ html.ytmls-am:not(.ytmls-am-video-full)
    (YouTube Music sets the video's own size a moment later). The holders are all the elements in between,
    marked by video.js whatever their names are. YouTube Music keeps the place for the video with a top
    padding of 56.25% on #song-video: added to the full height, the holders were twice as tall as the
-   frame, and the video hung half its height too low, its top black and its bottom cut off. No scale here: the video's motion uses it. */
+   frame, and the video hung half its height too low, its top black and its bottom cut off. No scale
+   here: the video's motion uses it. */
 html.ytmls-am
   ytmusic-player-page:is([style*='--ytmls-am-video-max'], [style*='--ytmls-am-video-x'])
   #main-panel
@@ -2872,6 +2873,10 @@ html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-av:not
 }
 html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel ytmusic-av-toggle[data-ytmls-rest] {
   opacity: 0 !important;
+}
+/* Not seen, not pressed: a finger there only brings it back (video.js). */
+html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel ytmusic-av-toggle[data-ytmls-rest] .av-toggle {
+  pointer-events: none;
 }
 
 /* Shuffle and repeat at the ends of the fullscreen lyrics' playback row: smaller and quieter, in the

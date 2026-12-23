@@ -195,9 +195,6 @@ function createFullscreenView() {
   const close = addFullscreenCorner(box);
   const toolbar = addFullscreenSizes(box);
   showFullscreenButtonsNear(box, toolbar, close);
-  // The lyrics are left-aligned, like the Mac (the left / centre buttons were taken out; an older
-  // choice kept in storage or backups is not used).
-  box.dataset.align = 'left';
   addFullscreenHeader(box);
   const list = fullscreenPart('div', 'ytmls-full-list');
   box.append(list);

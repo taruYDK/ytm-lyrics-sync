@@ -562,6 +562,26 @@ function attachGlassSegment(group, opts = {}) {
     window.addEventListener('scroll', remeasure, {capture: true, passive: true, signal: opts.signal});
     window.addEventListener('resize', remeasure, {passive: true, signal: opts.signal});
   }
+  // Gone while it was pressed (Escape closes the menu or the fullscreen lyrics it is in): its lifted
+  // drop, which is on the page itself, goes with it, and the release chooses nothing.
+  function letGo() {
+    if (!state.dragging && !lens) return;
+    stopWatching();
+    press = null;
+    state.dragging = false;
+    state.lift = state.liftTarget = state.vlift = 0;
+    delete group.dataset.dragging;
+    markUnder(null);
+    cancelAnimationFrame(state.frame);
+    state.frame = 0;
+    hideLens();
+  }
+  opts.signal?.addEventListener('abort', letGo);
+  // A closed menu keeps the size of what is in it: its own event tells.
+  const menu = group.closest?.('details');
+  menu?.addEventListener('toggle', () => {
+    if (!menu.open) letGo();
+  });
 
   // Follow the saved size (it changes after storage writes and in other tabs) and the layout.
   if (typeof MutationObserver === 'function') {
@@ -584,7 +604,12 @@ function attachGlassSegment(group, opts = {}) {
       attributeFilter: opts.watch || ['aria-pressed']
     });
   }
-  if (typeof ResizeObserver === 'function') new ResizeObserver(() => sync(false)).observe(group);
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => {
+      if (!group.offsetWidth) letGo();
+      sync(false);
+    }).observe(group);
+  }
   sync(false);
   glassSegmentAttachCount += 1;
   group.glassSegment = {sync, state, thumb};

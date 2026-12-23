@@ -354,7 +354,7 @@ test('fullscreen header follows the cover on every refresh and the lyrics are le
   );
   assert.match(refresh, /paintPracticeBackground\(box\);updatePracticeFullscreenHeader\(box\);/);
   assert.equal((refresh.match(/updatePracticeFullscreenHeader/g) || []).length, 1, 'not only when the lyrics change');
-  assert.match(text, /box\.dataset\.align = 'left';/);
+  assert.doesNotMatch(read('extension/styles/style.css'), /data-align/, 'no other alignment');
   assert.doesNotMatch(text, /'中央'/, 'no left / centre buttons');
 });
 

@@ -136,7 +136,10 @@ test('曲／動画 over the whole-window video: away while the mouse rests, back
   const context = vm.createContext({
     performance: {now: () => now},
     root: {classList: {contains: name => name === 'ytmls-am-video-full' && state.full}},
-    document: {querySelector: () => toggle, addEventListener: (type, fn) => (handlers[type] = fn)},
+    document: {
+      querySelector: q => (q.includes('[data-') && !marks.size ? null : toggle),
+      addEventListener: (type, fn) => (handlers[type] = fn)
+    },
     clearTimeout: () => (due = null),
     setTimeout: fn => (due = fn)
   });
@@ -147,10 +150,10 @@ test('曲／動画 over the whole-window video: away while the mouse rests, back
     due();
     return marks.has('data-ytmls-rest');
   };
-  handlers.pointermove();
+  handlers.pointermove({pointerType: 'mouse'});
   assert.equal(rest(), true);
   now += 1000;
-  handlers.pointermove();
+  handlers.pointermove({pointerType: 'mouse'});
   assert.equal(marks.size, 0, 'the mouse moves: back');
   state.hover = true;
   assert.equal(rest(), false, 'not from under the pointer');
@@ -158,6 +161,16 @@ test('曲／動画 over the whole-window video: away while the mouse rests, back
   state.focus = true;
   assert.equal(rest(), false, 'nor while chosen with the keyboard');
   state.focus = false;
+  // A finger where it is hidden: only after its tap, which would press it otherwise.
+  assert.equal(rest(), true);
+  now += 1000;
+  due = null;
+  handlers.pointerdown({pointerType: 'touch'});
+  assert.equal(marks.size, 1, 'still hidden during the tap');
+  handlers.pointerup({pointerType: 'touch'});
+  assert.equal(marks.size, 1);
+  due();
+  assert.equal(marks.size, 0, 'then it is there');
   state.full = false;
   assert.equal(rest(), false, 'only over the video');
   const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
@@ -165,6 +178,7 @@ test('曲／動画 over the whole-window video: away while the mouse rests, back
     css,
     /html\.ytmls-am\.ytmls-am-video-full [^{]*ytmusic-av-toggle\[data-ytmls-rest\] \{ opacity: 0 !important; \}/
   );
+  assert.match(css, /ytmusic-av-toggle\[data-ytmls-rest\] \.av-toggle \{ pointer-events: none; \}/);
 });
 
 test("fullscreen 曲／動画: the look and the glass bead of the page's own switch", () => {

@@ -47,9 +47,12 @@ function segment({motion = true, refuse = false, lensOn = false, opts} = {}) {
     setPointerCapture(id) {
       this.captured = id;
     },
+    offsetWidth: 186,
+    closest: () => menu,
     offsetHeight: 38,
     getBoundingClientRect: () => ({left: 0, top: 0})
   };
+  const menu = {open: true, addEventListener: (type, fn) => (menu[type] = fn)};
   const windowListeners = {};
   const lenses = [];
   const window = {
@@ -91,6 +94,12 @@ function segment({motion = true, refuse = false, lensOn = false, opts} = {}) {
           lenses.push(el);
         }
       }
+    },
+    ResizeObserver: class {
+      constructor(fn) {
+        group.resized = fn;
+      }
+      observe() {}
     },
     playerFeedbackEnabled: () => motion,
     setTimeout: fn => {
@@ -557,4 +566,42 @@ test('「曲／動画」ボタン hidden: a song on its video goes to the song s
   assert.equal(run({off: true}), 0, 'only a video: kept');
   assert.equal(run({show: true}), 0);
   assert.equal(run({enabled: false}), 0);
+});
+
+test('gone while it is pressed (the menu or the fullscreen lyrics closed): the drop goes, the release chooses nothing', () => {
+  const gone = {
+    hidden: h => {
+      h.group.offsetWidth = 0;
+      h.group.resized();
+    },
+    closed: h => h.leave.abort(),
+    menu: h => {
+      const menu = h.group.closest();
+      menu.open = false;
+      menu.toggle();
+    }
+  };
+  for (const [name, go] of Object.entries(gone)) {
+    const leave = new AbortController();
+    const h = segment({lensOn: true, opts: {signal: leave.signal}});
+    h.leave = leave;
+    h.fire('pointerdown', {clientX: 93});
+    h.step();
+    assert.equal(h.lenses.length, 1, name);
+    go(h);
+    assert.equal(h.lenses[0].out, 'ytmls-seg-lens-out', name);
+    assert.equal(h.group.dataset.dragging, undefined, name);
+    h.fire('pointermove', {clientX: 160});
+    h.fire('pointerup', {clientX: 160});
+    h.settle();
+    assert.deepEqual(h.clicks, [], name);
+    assert.equal(h.lenses.length, 1, name);
+    // Back again: it can be pressed as before.
+    h.group.offsetWidth = 186;
+    h.group.resized();
+    h.fire('pointerdown', {clientX: 93});
+    h.fire('pointermove', {clientX: 160});
+    h.fire('pointerup', {clientX: 160});
+    assert.deepEqual(h.clicks, ['大'], name);
+  }
 });

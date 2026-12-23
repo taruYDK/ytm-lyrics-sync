@@ -2159,22 +2159,6 @@ html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar {
 #ytmls-fullscreen .ytmls-ruby rt {
   letter-spacing: 0.02em;
 }
-/* "中央" places a left-aligned lyrics column in the middle; "左" uses the full width from the left edge. */
-#ytmls-fullscreen[data-align='center'] > .ytmls-full-head,
-#ytmls-fullscreen[data-align='center'] > .ytmls-full-list {
-  box-sizing: border-box;
-  margin-inline: auto;
-}
-/* The column is as wide as the song's longest line, so the block sits in the middle. */
-#ytmls-fullscreen[data-align='center'] > .ytmls-full-list {
-  width: fit-content;
-  max-width: min(100%, 1280px);
-}
-#ytmls-fullscreen[data-align='center'] > .ytmls-full-head {
-  width: min(100%, 1280px);
-  justify-content: center;
-}
-
 /* Fullscreen: lyrics fade out at the top and bottom instead of running under the title. */
 #ytmls-fullscreen > .ytmls-full-head {
   margin-bottom: 8px;

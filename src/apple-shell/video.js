@@ -121,11 +121,16 @@ function wakeAvToggle() {
     else toggle.setAttribute('data-ytmls-rest', '');
   }, 2500);
 }
-for (const type of ['pointermove', 'pointerdown', 'keydown']) {
+for (const type of ['pointermove', 'pointerdown', 'pointerup', 'keydown']) {
   document.addEventListener(
     type,
-    () => {
+    event => {
       if (!root.classList.contains('ytmls-am-video-full') || root.classList.contains('ytmls-fullscreen-open')) return;
+      // A finger where it is hidden: it comes back after the tap, which would press it otherwise.
+      if (event.pointerType === 'touch' && document.querySelector('ytmusic-av-toggle[data-ytmls-rest]')) {
+        if (type === 'pointerup') setTimeout(wakeAvToggle, 400);
+        return;
+      }
       if (performance.now() - avWokenAt > 200) wakeAvToggle();
     },
     {capture: true, passive: true}
