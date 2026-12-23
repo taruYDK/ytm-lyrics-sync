@@ -91,7 +91,6 @@ function providerCheckbox(checked, label) {
 function localProviderRow() {
   const row = providerPart('div', 'provider-row');
   row.dataset.fixed = 'true';
-  row.title = '自分で追加した歌詞。最優先で使います';
   const checkbox = providerCheckbox(true, 'ローカル歌詞は常に有効です');
   checkbox.disabled = true;
   row.append(
@@ -132,7 +131,6 @@ function providerHandle(row, label, index) {
   handle.type = 'button';
   handle.className = 'provider-handle';
   handle.dataset.index = String(index);
-  handle.title = 'ドラッグして順番を変える';
   handle.setAttribute('aria-label', `${label}の順番（${index + 2}番目）。上下の矢印キーで動かせます`);
   handle.innerHTML =
     '<svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true"><path d="M1 1.5h14M1 6h14M1 10.5h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';

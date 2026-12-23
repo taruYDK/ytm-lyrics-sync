@@ -37,7 +37,7 @@ function openSettingsOverlay() {
   sheet.className = 'ytmls-settings-sheet';
   const frame = document.createElement('iframe');
   frame.src = url;
-  frame.title = '設定';
+  frame.setAttribute('aria-label', '設定');
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'ytmls-settings-close';

@@ -59,13 +59,12 @@ test('size presets do not receive inline menu hints that distort the row', () =>
   const regular = {
     nextElementSibling: null,
     disabled: true,
-    title: '使えません',
     after: hint => {
       regular.hint = hint;
     }
   };
   c.updateHelpfulMenuHint(regular);
-  assert.equal(regular.hint.textContent, '使えません');
+  assert.equal(regular.hint.textContent, '曲と歌詞の読み込み後に使用できます');
   assert.equal(regular.hint.hidden, false);
 });
 

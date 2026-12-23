@@ -2132,7 +2132,7 @@ function openSettingsOverlay() {
   sheet.className = 'ytmls-settings-sheet';
   const frame = document.createElement('iframe');
   frame.src = url;
-  frame.title = '設定';
+  frame.setAttribute('aria-label', '設定');
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'ytmls-settings-close';
@@ -2436,8 +2436,7 @@ function candidateButton(candidate, best) {
     // Small, on the line under the name (not a pill floating in the middle of the row).
     const badge = panelPart('span', {
       className: 'ytmls-recommendation-badge',
-      textContent: 'おすすめ',
-      title: 'いちばん合いそうな歌詞'
+      textContent: 'おすすめ'
     });
     badge.dataset.level = 'best';
     sub.append(badge);
@@ -2459,7 +2458,7 @@ function candidateButton(candidate, best) {
   return button;
 }
 
-// A round pin drawn by the CSS, filled while this candidate is pinned: its words are for the tooltip and
+// A round pin drawn by the CSS, filled while this candidate is pinned: its words are for
 // screen readers only.
 function candidatePinButton({candidate, info, videoId, pinned, message}) {
   const source = candidate.result._source || 'この歌詞';
@@ -2477,7 +2476,6 @@ function candidatePinButton({candidate, info, videoId, pinned, message}) {
     }
     if (redraw) refreshCandidatePane();
   });
-  button.title = pinned ? '固定を解除' : 'この曲ではこの歌詞を使う（固定）';
   button.setAttribute('aria-pressed', String(pinned));
   button.dataset.pinned = String(pinned);
   button.setAttribute('aria-label', pinned ? `${source}の固定を解除` : `${source}をこの曲で固定`);
@@ -3769,11 +3767,7 @@ function createMoreMenu(lyricsButtons) {
   moreDots.setAttribute('aria-hidden', 'true');
   moreDots.innerHTML =
     '<svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="4" cy="10" r="1.9"/><circle cx="10" cy="10" r="1.9"/><circle cx="16" cy="10" r="1.9"/></svg>';
-  const moreToggle = panelPart(
-    'summary',
-    {className: 'ytmls-tool-button ytmls-more-dots-button', title: '歌詞のメニュー'},
-    moreDots
-  );
+  const moreToggle = panelPart('summary', {className: 'ytmls-tool-button ytmls-more-dots-button'}, moreDots);
   moreToggle.setAttribute('aria-label', '歌詞のメニュー');
 
   const lyricsGroup = menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu');
@@ -10498,7 +10492,6 @@ function showLyricsReadingStatus(message, {delay = 0, hideAfter = 0} = {}) {
     lyricsToolsEl.appendChild(status);
   }
   status.textContent = message;
-  status.title = message;
   status.hidden = !message;
   if (message && hideAfter) {
     readingStatusTimer = setTimeout(() => {
@@ -11165,7 +11158,7 @@ function updateHelpfulMenuHint(button) {
   // hidden too: it showed a second "曲と歌詞の読み込み後に使用できます" under 和訳.
   const show = button.disabled && !button.hidden && button.dataset?.noHint !== 'true';
   if (hint.hidden !== !show) hint.hidden = !show;
-  const reason = show ? button.title || COMMON_MENU_HINT : '';
+  const reason = show ? COMMON_MENU_HINT : '';
   if (hint.textContent !== reason) hint.textContent = reason;
   const common = reason === COMMON_MENU_HINT;
   if (typeof hint.toggleAttribute === 'function' && hint.hasAttribute('data-common') !== common) {
@@ -12143,9 +12136,8 @@ function addFullscreenCorner(box) {
     if (practiceFullscreen === box && !box.inert) paintPracticeBackground(box, true);
   };
   document.addEventListener('ytmls-glass-artwork-painted', box.glassPainted);
-  // A round × like Apple's (the word 閉じる stays as its name for screen readers and as its tooltip).
+  // A round × like Apple's (the word 閉じる stays as its name for screen readers).
   close.setAttribute('aria-label', '閉じる');
-  close.title = '閉じる（Esc）';
   close.innerHTML =
     '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
   return close;

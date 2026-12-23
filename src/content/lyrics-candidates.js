@@ -261,8 +261,7 @@ function candidateButton(candidate, best) {
     // Small, on the line under the name (not a pill floating in the middle of the row).
     const badge = panelPart('span', {
       className: 'ytmls-recommendation-badge',
-      textContent: 'おすすめ',
-      title: 'いちばん合いそうな歌詞'
+      textContent: 'おすすめ'
     });
     badge.dataset.level = 'best';
     sub.append(badge);
@@ -284,7 +283,7 @@ function candidateButton(candidate, best) {
   return button;
 }
 
-// A round pin drawn by the CSS, filled while this candidate is pinned: its words are for the tooltip and
+// A round pin drawn by the CSS, filled while this candidate is pinned: its words are for
 // screen readers only.
 function candidatePinButton({candidate, info, videoId, pinned, message}) {
   const source = candidate.result._source || 'この歌詞';
@@ -302,7 +301,6 @@ function candidatePinButton({candidate, info, videoId, pinned, message}) {
     }
     if (redraw) refreshCandidatePane();
   });
-  button.title = pinned ? '固定を解除' : 'この曲ではこの歌詞を使う（固定）';
   button.setAttribute('aria-pressed', String(pinned));
   button.dataset.pinned = String(pinned);
   button.setAttribute('aria-label', pinned ? `${source}の固定を解除` : `${source}をこの曲で固定`);

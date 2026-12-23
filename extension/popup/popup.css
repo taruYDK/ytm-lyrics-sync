@@ -404,6 +404,24 @@ html.ytmls-embedded .content-toolbar {
   text-align: center;
 }
 
+/* 保存できなかったとき、画面の下に数秒出す */
+.save-error {
+  position: sticky;
+  bottom: 16px;
+  z-index: 6;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #c9252d;
+  color: #fff;
+  font-size: 13px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+}
+.save-error:empty {
+  display: none;
+}
+
 /* 見出しと説明。先頭の見出しは上の帯と同じ名前なので、検索中だけ出す */
 .section {
   padding: 16px 0 6px;

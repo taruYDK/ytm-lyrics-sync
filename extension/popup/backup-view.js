@@ -43,7 +43,7 @@
     // Made anew each time, so its list is up to date (kept while it is still saving something).
     if (!page()?.busy()) {
       frame?.remove();
-      frame = element('iframe', {title: 'バックアップ'});
+      frame = element('iframe', {ariaLabel: 'バックアップ'});
       const url = new URL(link.href);
       url.searchParams.set('embedded', '1');
       if (inToolbarPopup()) url.searchParams.set('popup', '1');

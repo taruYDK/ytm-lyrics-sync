@@ -65,7 +65,6 @@ function showLyricsReadingStatus(message, {delay = 0, hideAfter = 0} = {}) {
     lyricsToolsEl.appendChild(status);
   }
   status.textContent = message;
-  status.title = message;
   status.hidden = !message;
   if (message && hideAfter) {
     readingStatusTimer = setTimeout(() => {

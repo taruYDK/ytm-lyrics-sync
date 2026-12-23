@@ -216,9 +216,8 @@ function addFullscreenCorner(box) {
     if (practiceFullscreen === box && !box.inert) paintPracticeBackground(box, true);
   };
   document.addEventListener('ytmls-glass-artwork-painted', box.glassPainted);
-  // A round × like Apple's (the word 閉じる stays as its name for screen readers and as its tooltip).
+  // A round × like Apple's (the word 閉じる stays as its name for screen readers).
   close.setAttribute('aria-label', '閉じる');
-  close.title = '閉じる（Esc）';
   close.innerHTML =
     '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
   return close;

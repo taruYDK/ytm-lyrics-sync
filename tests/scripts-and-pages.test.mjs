@@ -103,10 +103,7 @@ test('Settings page in System Settings style: blue accent, drag handles, data ro
     2
   );
   assert.match(mac, /#trackingPositionValue \{[^}]*grid-area: 1 \/ 2;[^}]*color: var\(--mac-sub\)/);
-  assert.match(
-    featureSource('practice'),
-    /close\.setAttribute\('aria-label','閉じる'\);close\.title='閉じる（Esc）';close\.innerHTML='<svg/
-  );
+  assert.match(featureSource('practice'), /close\.setAttribute\('aria-label','閉じる'\);close\.innerHTML='<svg/);
   assert.match(read('extension/styles/liquid-glass.css'), /html #ytmls-fullscreen \.ytmls-full-group:not\(#_\) \{/);
 });
 
@@ -609,4 +606,35 @@ test("fullscreen mirror: the list and each row's words looked up once, not at ev
     read('extension/styles/style.css'),
     /#ytmls-fullscreen \.ytmls-full-line:not\(\.active\):not\(\.ytmls-near\):not\(\.ytmls-middle\) \{ transition-property: transform, opacity; \}/
   );
+});
+
+// The browser draws a title under the mouse, where the pointer hides it, and its place cannot be chosen:
+// a name for screen readers goes in aria-label, and anything to be read goes on the page.
+test('no hover texts (title) on anything the extension draws', () => {
+  const names = ['src/', 'extension/'].flatMap(dir =>
+    fs
+      .readdirSync(new URL(dir, root), {recursive: true})
+      .map(name => dir + name.replaceAll('\\', '/'))
+      .filter(name => /\.(js|html)$/.test(name) && !/vendor\/|page\/(content|apple-shell)\.js$/.test(name))
+  );
+  assert.ok(names.length > 40, 'the folders were read');
+  for (const name of names) {
+    const text = read(name);
+    assert.doesNotMatch(text, /<[a-z][^<>]*\stitle="/, name + ': title in HTML');
+    assert.doesNotMatch(
+      text,
+      /setAttribute\('title'|AttrIfChanged\([^;]*'title'/,
+      name + ': title set as an attribute'
+    );
+    assert.doesNotMatch(
+      text,
+      /\b(?:button|link|pill|row|handle|control|status|close|frame|lyric|badge)\.title = /,
+      name + ': title set on an element'
+    );
+    assert.doesNotMatch(
+      text,
+      /className: '[^']*',(?:\s*textContent: '[^']*',)?\s*title: /,
+      name + ': title among the properties'
+    );
+  }
 });

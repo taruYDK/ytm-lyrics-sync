@@ -118,7 +118,8 @@ test('settings screen: each switch shows its saved value, saves its change, and 
     box.checked = !start;
     box.handlers.change();
     assert.equal(box.checked, start, key + ' is back as saved');
-    assert.match(box.title, /保存できませんでした/);
+    // Said on the page (it was a hover text only).
+    assert.match(p.el('saveError').textContent, /保存できませんでした/);
   }
 });
 

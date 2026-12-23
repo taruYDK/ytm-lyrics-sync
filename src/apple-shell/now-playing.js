@@ -42,7 +42,6 @@ function updateLcdLyric(time, duration) {
   if (!on || ui.lyric.textContent === text) return;
   const first = !ui.lyric.textContent;
   ui.lyric.textContent = text;
-  ui.lyric.title = text;
   if (
     first ||
     typeof ui.lyric.animate !== 'function' ||

@@ -33,7 +33,7 @@
           <h1 id="contentTitle">歌詞の見た目</h1>
           <div class="master-control">
             <span>拡張機能のON／OFF</span
-            ><label class="switch" title="歌詞・背景など、この拡張機能のすべてをまとめてON／OFF"
+            ><label class="switch"
               ><input type="checkbox" id="enabledToggle" aria-label="歌詞と背景テーマをまとめて有効にする" checked /><span class="slider"></span
             ></label>
           </div>
@@ -209,7 +209,7 @@
             <div class="setting-row" id="musicGlassQuickRow" data-search="背景・テーマ Music Glass テーマ 色">
               <div class="label-block">
                 <label class="label" for="musicGlassQuickToggle">画面の色をジャケットに合わせる</label>
-                <div class="hint">曲のジャケットの色に合わせて、画面全体の背景の色を変えます</div>
+                <div class="hint">画面全体の背景の色が変わります</div>
               </div>
               <div class="glass-toggle-control">
                 <label class="switch glass-switch"
@@ -444,6 +444,7 @@
             </div>
           </div>
         </section>
+        <p class="save-error" id="saveError" role="alert"></p>
       </main>
     </div>
     <script src="popup-embed.js"></script>

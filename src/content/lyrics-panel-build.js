@@ -62,11 +62,7 @@ function createMoreMenu(lyricsButtons) {
   moreDots.setAttribute('aria-hidden', 'true');
   moreDots.innerHTML =
     '<svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="4" cy="10" r="1.9"/><circle cx="10" cy="10" r="1.9"/><circle cx="16" cy="10" r="1.9"/></svg>';
-  const moreToggle = panelPart(
-    'summary',
-    {className: 'ytmls-tool-button ytmls-more-dots-button', title: '歌詞のメニュー'},
-    moreDots
-  );
+  const moreToggle = panelPart('summary', {className: 'ytmls-tool-button ytmls-more-dots-button'}, moreDots);
   moreToggle.setAttribute('aria-label', '歌詞のメニュー');
 
   const lyricsGroup = menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu');

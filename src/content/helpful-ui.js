@@ -202,7 +202,7 @@ function updateHelpfulMenuHint(button) {
   // hidden too: it showed a second "曲と歌詞の読み込み後に使用できます" under 和訳.
   const show = button.disabled && !button.hidden && button.dataset?.noHint !== 'true';
   if (hint.hidden !== !show) hint.hidden = !show;
-  const reason = show ? button.title || COMMON_MENU_HINT : '';
+  const reason = show ? COMMON_MENU_HINT : '';
   if (hint.textContent !== reason) hint.textContent = reason;
   const common = reason === COMMON_MENU_HINT;
   if (typeof hint.toggleAttribute === 'function' && hint.hasAttribute('data-common') !== common) {

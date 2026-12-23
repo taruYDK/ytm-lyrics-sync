@@ -40,7 +40,6 @@
       if (newer) {
         pill.href = /^https:\/\/github\.com\//.test(String(latest.url || '')) ? latest.url : RELEASES;
         pill.textContent = 'アップデートあり';
-        pill.title = `v${String(latest.version).replace(/^v/i, '')} のダウンロードページを開く`;
       }
     }
     if (!enabled) {

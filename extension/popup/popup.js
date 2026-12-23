@@ -108,19 +108,26 @@ function chosenValue(control, key) {
   const {kind, options} = YTMLSSettings.spec(key);
   return kind === 'flag' ? control.checked : options.find(option => String(option) === control.value);
 }
+// At the bottom of the window for a few seconds, whichever setting it was.
+let saveErrorTimer = 0;
+function showSaveError(failed) {
+  const line = document.getElementById('saveError');
+  clearTimeout(saveErrorTimer);
+  line.textContent = failed ? SAVE_FAILED : '';
+  if (failed) saveErrorTimer = setTimeout(() => (line.textContent = ''), 5000);
+}
 // A save that fails puts the control back to what is saved (it stayed as changed, and the setting
 // came back the old way the next time, with nothing said).
 function saveSetting(control, key, values, show) {
   chrome.storage.sync.set(values, () => {
     const error = chrome.runtime.lastError;
     const line = STATUS_LINES[key] && document.getElementById(STATUS_LINES[key]);
-    if (line) showPopupNotice(line, error ? SAVE_FAILED : '保存しました', !error);
+    if (line) showPopupNotice(line, error ? '' : '保存しました');
+    showSaveError(error);
     if (!error) return;
     chrome.storage.sync.get(YTMLSSettings.defaults(key), data => {
       if (!chrome.runtime.lastError) show(data[key]);
     });
-    control.title = SAVE_FAILED;
-    setTimeout(() => control.removeAttribute('title'), 5000);
   });
 }
 for (const {key, control} of settingControls) {

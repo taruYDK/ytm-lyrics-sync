@@ -32,14 +32,13 @@ async function refreshSavedTracks() {
     if (!map || typeof map !== 'object' || Array.isArray(map)) return;
     for (const [id, entry] of Object.entries(map)) {
       if (!entry) continue;
-      const record = tracks.get(id) || {id, title: '', artist: '', types: [], bytes: 0, updatedAt: 0, pinned: false};
+      const record = tracks.get(id) || {id, title: '', artist: '', types: [], updatedAt: 0, pinned: false};
       const metadata = entry.title ? entry : Object.values(entry.candidates || {}).find(value => value?.title) || entry;
       record.title ||= metadata.title || '';
       record.artist ||= metadata.artist || '';
       record.updatedAt = Math.max(record.updatedAt, Number(entry.updatedAt || metadata.updatedAt || 0));
       record.pinned ||= key === 'ytmlsPinnedLyricsV200';
       record.types.push(TYPE_LABELS[index]);
-      record.bytes += new Blob([JSON.stringify({[id]: entry})]).size;
       tracks.set(id, record);
     }
   });
@@ -133,8 +132,7 @@ function savedTrackRow(track) {
       element('time', {
         className: 'track-date',
         dateTime: updated.toISOString(),
-        textContent: shortDate(track.updatedAt),
-        title: `更新 ${updated.toLocaleString('ja-JP')}`
+        textContent: shortDate(track.updatedAt)
       })
     );
   }
@@ -147,13 +145,7 @@ function savedTrackRow(track) {
   });
   open.setAttribute('aria-label', `${name}をYouTube Musicで開く`);
   side.append(open);
-  const row = element(
-    'label',
-    {className: 'saved-track', title: `曲ID：${track.id}／約${formatBytes(track.bytes)}`},
-    checkbox,
-    main,
-    side
-  );
+  const row = element('label', {className: 'saved-track'}, checkbox, main, side);
   row.dataset.selected = String(checkbox.checked);
   checkbox.addEventListener('change', () => {
     if (checkbox.checked) selectedTracks.add(track.id);
