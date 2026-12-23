@@ -279,7 +279,6 @@ function loadLyricsEdits() {
     chrome.storage.local.get({[LYRICS_EDITS_STORAGE_KEY]: {}}, data => {
       const stored = data && data[LYRICS_EDITS_STORAGE_KEY];
       STATE.lyricsEdits = stored && typeof stored === 'object' ? stored : {};
-      STATE.lyricsEditsLoaded = true;
       const candidate = activeOriginalLyricsCandidate();
       const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
       if (candidate && info && STATE.lastTrackKey) {
@@ -287,9 +286,7 @@ function loadLyricsEdits() {
       }
       updateLyricsToolsUi();
     });
-  } catch (_) {
-    STATE.lyricsEditsLoaded = true;
-  }
+  } catch (_) {}
 }
 
 function effectiveSearchInfo(baseInfo) {

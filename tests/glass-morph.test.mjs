@@ -136,8 +136,6 @@ test('without motion it opens and closes at once; the spring is a linear() curve
   assert.match(still.c.glassMorphEasing(), /^linear\(0, /);
 });
 
-const read = name => fs.readFileSync(new URL('../src/content/' + name, import.meta.url), 'utf8');
-
 test('tool panes close by hand into their button, lifted over the lyrics; switching panes stays instant', () => {
   const panel = featureSource('lyrics-panel');
   const close = panel.slice(

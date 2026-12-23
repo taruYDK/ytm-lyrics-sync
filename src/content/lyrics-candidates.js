@@ -213,7 +213,7 @@ function renderCandidatePane() {
     })
   );
   if (STATE.isCollectingCandidates) {
-    const collecting = paneMessage('ytmls-recommendation-note ytmls-candidate-collecting');
+    const collecting = paneMessage('ytmls-recommendation-note');
     collecting.say('ほかの提供元の候補を探しています…');
     lyricsToolsPaneEl.append(collecting.element);
   }

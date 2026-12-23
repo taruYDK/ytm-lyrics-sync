@@ -30,13 +30,8 @@ function closePracticeFullscreen(animate = true) {
   box.scrollFrame = 0;
   const finish = () => {
     practiceFullscreen = null;
-    const exiting = document.fullscreenElement === box ? document.exitFullscreen() : Promise.resolve();
     box.remove();
-    void exiting
-      .catch(() => {})
-      .finally(() => {
-        if (!practiceFullscreen && box.returnFocus?.isConnected) box.returnFocus.focus();
-      });
+    if (box.returnFocus?.isConnected) box.returnFocus.focus();
   };
   if (animate === false || !playerFeedbackEnabled()) {
     box.coverFlight?.cancel();

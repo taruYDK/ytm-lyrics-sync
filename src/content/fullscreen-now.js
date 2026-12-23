@@ -91,6 +91,7 @@ function createFullscreenProgress(box) {
   box.nowSeeking = () => seeking;
   const show = event => progress.style.setProperty('--progress', String(pointerRatio(event, track)));
   progress.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
     seeking = true;
     progress.setPointerCapture?.(event.pointerId);
     progress.classList.add('is-seeking');
@@ -104,7 +105,9 @@ function createFullscreenProgress(box) {
     if (!seeking) return;
     seeking = false;
     progress.classList.remove('is-seeking');
-    fullscreenSeekTo(pointerRatio(event, track));
+    // Broken off (the browser took the touch over): the song stays where it is, and so does the bar.
+    if (event.type === 'pointercancel') updateFullscreenNowPlaying(box);
+    else fullscreenSeekTo(pointerRatio(event, track));
   };
   progress.addEventListener('pointerup', finish);
   progress.addEventListener('pointercancel', finish);

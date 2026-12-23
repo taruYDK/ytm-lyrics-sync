@@ -45,7 +45,7 @@ npm run format  # 書き方（字下げ・改行・引用符）をそろえる�
 | `styles/` | YouTube Music のページの見た目。`style.css`：歌詞まわり。`apple-shell.css`：Mac 風の画面。`music-glass.css`・`liquid-glass.css`：背景とガラス。`playing-screen.css`：再生バー・上のバー・再生画面の開き閉じ |
 | `popup/` | 設定画面。見た目は `popup.css` の1つだけ（足すときも別のファイルを重ねず、当てはまる章の行を直す。`!important` は「隠す」「動きを減らす」などの決まった行だけ。テストが見張る）。`provider-list.js`：歌詞の提供元の並び |
 | `backup/` | バックアップと保存データの画面 |
-| `background/` | 裏方。`background.js`：通信の受け付け（決まったページ・決まった方式だけ）。`storage-broker.js`：保存の受け付けと、取り消しの記録。`readings-*`：ふりがなの辞書を引く所 |
+| `background/` | 裏方。`background.js`：通信の受け付け（決まったページ・決まった方式だけ）。`storage-broker.js`：保存の受け付けと、バックアップの画面の「元に戻す」の記録。`readings-*`：ふりがなの辞書を引く所 |
 | `shared/` | 2 か所以上で使うもの。`settings-schema.js`：設定の一覧（初めの値・とれる値・バックアップに入れるか。設定を足すときはまずここ）。`backup-validation.js`：保存データの確かめ。`details-motion.js`・`ink-center.js` など：開け閉めの動き、文字の位置 |
 | `icons/`・`vendor/` | アイコン、同梱の辞書（ライセンスは `vendor/README.md`） |
 

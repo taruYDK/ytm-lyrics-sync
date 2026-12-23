@@ -135,6 +135,5 @@
     await chrome.storage.local.set({ytmlsUpdateCheckEnabled: toggle.checked});
     void check(false);
   });
-  globalThis.ytmlsUpdateCheck = {isNewer, check};
   void check(false);
 })();

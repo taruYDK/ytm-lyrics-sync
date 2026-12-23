@@ -81,7 +81,6 @@ if (typeof ytmlsBridge !== 'undefined') {
         STATE.observedPlaybackVideoId = videoId;
         STATE.stablePlayerTitle = String(payload.title || '');
         STATE.stablePlayerArtist = String(payload.artist || '');
-        STATE.stablePlayerSnapshotAt = now;
         if (changedStableTrack) {
           // 新しい曲になったら、前曲でのユーザー操作キャンセルを持ち越さない。
           cancelLyricsAutoOpen();
@@ -92,7 +91,6 @@ if (typeof ytmlsBridge !== 'undefined') {
         // 同じ安定曲のメタデータ更新は即反映する。
         if (payload.title) STATE.stablePlayerTitle = String(payload.title);
         if (payload.artist) STATE.stablePlayerArtist = String(payload.artist);
-        STATE.stablePlayerSnapshotAt = now;
       }
     }
   }, false);

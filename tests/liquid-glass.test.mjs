@@ -61,7 +61,7 @@ test('Liquid Glass installs the lens filters once and puts them back when the pa
   assert.ok(svg);
   assert.deepEqual(
     svg.children.map(f => f.id),
-    ['ytmls-lg-lens', 'ytmls-lg-lens-pill', 'ytmls-lg-lens-drop']
+    ['ytmls-lg-lens', 'ytmls-lg-lens-drop']
   );
   for (const filter of svg.children) {
     assert.equal(filter.attrs.primitiveUnits, 'objectBoundingBox');
@@ -69,14 +69,13 @@ test('Liquid Glass installs the lens filters once and puts them back when the pa
     assert.match(filter.children[0].attrs.href, /^data:image\/svg\+xml,/);
     assert.ok(filter.children.some(c => c.tag === 'feDisplacementMap'));
   }
-  const [surface, pill, drop] = svg.children;
+  const [surface, drop] = svg.children;
   assert.equal(
     drop.children.length,
     2,
     'the drag drop bends once: no color split (it tore the labels into rainbow colors)'
   );
   assert.equal(surface.children.length, 2, 'menus bend once: cheap over large areas');
-  assert.equal(pill.children.filter(c => c.tag === 'feDisplacementMap').length, 3, 'buttons get a faint color fringe');
   const map = decodeURIComponent(surface.children[0].attrs.href);
   assert.match(map, /fill="#808000" fill-opacity="1" filter="url\(#b\)"/, 'the middle stays straight');
   const dropMap = decodeURIComponent(drop.children[0].attrs.href);
@@ -285,7 +284,6 @@ test('YouTube Music controls get the glass look only while the theme is on', () 
 test("switches look and move like Apple's: white knob, green when on, stretch while pressed, drag to switch", () => {
   const read = name => fs.readFileSync(new URL('../extension/' + name, import.meta.url), 'utf8');
   const glass = read('popup/popup.css');
-  const style = read('styles/style.css');
   const html = read('popup/popup.html');
   const drag = read('popup/switch-drag.js');
   assert.match(glass, /\.switch \{[^}]*width: 60px; height: 28px;/);

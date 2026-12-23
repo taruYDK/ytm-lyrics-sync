@@ -233,6 +233,7 @@ function createVolumeControl(className = '') {
     if (!dragging) hideTip();
   });
   slider.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
     dragging = true;
     slider.setPointerCapture?.(event.pointerId);
     slider.classList.add('is-dragging');

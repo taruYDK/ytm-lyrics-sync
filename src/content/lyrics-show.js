@@ -34,7 +34,6 @@ function applyLyricsResult(result, info, trackKey, searchGeneration) {
   STATE.hasSync = STATE.syncLevel !== 'none' && STATE.lines.some(line => line.time != null);
   STATE.hasLyricsResult = true;
   STATE.source = displayResult._source || '歌詞';
-  STATE.activeProviderKey = displayResult._providerKey || '';
   STATE.activeCandidateId = edited.candidateId;
   STATE.lyricsAppliedAt = performance.now();
   STATE.recoveryActiveUntil = 0;
@@ -73,7 +72,6 @@ function clearLyricsForNewTrack(status = '歌詞を探し中…') {
   STATE.hasSync = false;
   STATE.hasLyricsResult = false;
   STATE.source = '';
-  STATE.activeProviderKey = '';
   STATE.lyricCandidates = [];
   STATE.activeCandidateId = '';
   STATE.manualSelectedCandidateId = '';

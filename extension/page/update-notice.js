@@ -131,5 +131,4 @@
     if (!document.hidden) askAgain();
   });
   setInterval(askAgain, 3600 * 1000);
-  globalThis.ytmlsUpdateNotice = {isNewer};
 })();

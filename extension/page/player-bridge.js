@@ -649,6 +649,27 @@
     };
     fade.frame = requestAnimationFrame(step);
   }
+  // Back to the volume once the pause has taken (not heard: the sound has stopped by then), unless
+  // something else set it meanwhile. Once only, by the pause or after 400ms, whichever comes first (a
+  // listener left waiting would set the old volume again at some later pause).
+  function volumeBackOncePaused(media, normal) {
+    const faded = media.volume;
+    let done = false;
+    const putBack = () => {
+      if (done) return;
+      done = true;
+      media.removeEventListener('pause', putBack);
+      try {
+        if (media.volume === faded) media.volume = normal;
+      } catch (_) {}
+    };
+    if (media.paused) {
+      putBack();
+      return;
+    }
+    media.addEventListener('pause', putBack, {once: true});
+    setTimeout(putBack, 400);
+  }
   function fadePause(player) {
     const media = fadeMedia(player);
     // Pressed again while it fades out: the person changed their mind, keep playing.
@@ -683,18 +704,7 @@
       fadeMs,
       () => {
         pauseNow();
-        // Back to the volume once the pause has taken (not heard: the sound has stopped by then).
-        const putBack = () => {
-          try {
-            if (media.volume === 0) media.volume = normal;
-          } catch (_) {}
-        };
-        if (media.paused) {
-          putBack();
-        } else {
-          media.addEventListener('pause', putBack, {once: true});
-          setTimeout(putBack, 400);
-        }
+        volumeBackOncePaused(media, normal);
       },
       pauseNow
     );
@@ -763,23 +773,7 @@
     try {
       document.getElementById('movie_player')?.pauseVideo?.();
     } catch (_) {}
-    // Once only, by the pause or after 400ms, whichever comes first (a listener left waiting would set
-    // the old volume again at some later pause).
-    let done = false;
-    const putBack = () => {
-      if (done) return;
-      done = true;
-      media?.removeEventListener('pause', putBack);
-      try {
-        if (media && media.volume !== normal) media.volume = normal;
-      } catch (_) {}
-    };
-    if (!media || media.paused) {
-      putBack();
-    } else {
-      media.addEventListener('pause', putBack, {once: true});
-      setTimeout(putBack, 400);
-    }
+    if (media) volumeBackOncePaused(media, normal);
   });
 
   // About 30 times a second while playing (the lyrics follow each word); 4 times a second while paused.

@@ -321,7 +321,7 @@ function clickLyricsTab(tab) {
 // YouTube MusicのタブDOM/selected属性の揺れに備えて、ラベル・paper-tabsのselected・
 // page-type renderer・タブ並びの4経路で現在タブを判定する。
 const AUTO_LYRICS_IDLE_DELAY_MS = 2000;
-// Mac-style screen: the Now Playing page is lyrics-first, so the lyrics come up sooner.
+// A little longer in the Mac-style screen.
 const AUTO_LYRICS_MAC_DELAY_MS = 2500;
 const AUTO_LYRICS_RETRY_MS = 450;
 
@@ -531,10 +531,7 @@ function isNextContentViewActive() {
 }
 
 function resetLyricsAutoOpenIdle() {
-  STATE.lyricsAutoOpenToken += 1;
   STATE.lyricsAutoOpenExpectedVideoId = '';
-  STATE.lyricsAutoOpenUntil = 0;
-  STATE.lyricsAutoOpenSelectedSince = 0;
   STATE.lyricsAutoOpenArmedAt = 0;
   STATE.lyricsAutoOpenLastClickAt = 0;
 }

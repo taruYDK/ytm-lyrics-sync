@@ -173,11 +173,6 @@ function loadPracticeSettings(area) {
   return operation;
 }
 function initPracticeStorage() {
-  document.addEventListener('fullscreenchange', () => {
-    if (practiceFullscreen?.dataset.native === 'true' && document.fullscreenElement !== practiceFullscreen) {
-      closePracticeFullscreen(false);
-    }
-  });
   void loadPracticeSettings('local');
   void loadPracticeSettings('sync');
   chrome.storage.onChanged.addListener((changes, area) => {

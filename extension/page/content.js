@@ -401,7 +401,6 @@ const STATE = {
   playbackIdCandidateCount: 0,
   stablePlayerTitle: '',
   stablePlayerArtist: '',
-  stablePlayerSnapshotAt: 0,
   videoIdChangedAt: 0,
   previousNativeSignature: '',
   lastDisplayedTrackKey: '',
@@ -430,7 +429,6 @@ const STATE = {
   // 1サンプルだけ遅れて飛び込むことがある。0秒復帰後もしばらく
   // 実時間に対して不自然なジャンプを拒否するための開始時刻ガード。
   trackStartGuardActive: false,
-  trackStartGuardVideoId: '',
   trackStartGuardWallAt: 0,
   trackStartGuardMediaAt: 0,
   trackStartGuardLastSafeTime: 0,
@@ -446,10 +444,7 @@ const STATE = {
   lyricsCache: new Map(), // 曲(タイトル+アーティスト)ごとの取得済み歌詞キャッシュ
   playerSnapshot: null, // MAIN world の YouTube Player API から取得した実再生状態
   levelInfo: null, // 曲ごとの音量をそろえる（player-bridge.js）の今の状態：on・loudness(db)・gain・音の部品の状態（診断用）
-  lyricsAutoOpenToken: 0, // 曲切替時に「歌詞」タブを優先して開く再試行世代
   lyricsAutoOpenExpectedVideoId: '',
-  lyricsAutoOpenUntil: 0,
-  lyricsAutoOpenSelectedSince: 0,
   lyricsAutoOpenArmedAt: 0,
   lyricsAutoOpenLastClickAt: 0,
   lastUserInteractionAt: 0,
@@ -480,13 +475,11 @@ const STATE = {
   manualSearchOverrides: {},
   manualSearchOverridesLoaded: false,
   lyricsEdits: {},
-  lyricsEditsLoaded: false,
   pinnedLyrics: {},
   pinnedLyricsLoaded: false,
   localLyrics: {},
   localLyricsLoaded: false,
-  localLyricsDrafts: {},
-  activeProviderKey: ''
+  localLyricsDrafts: {}
 };
 
 let panelEl = null;
@@ -922,7 +915,6 @@ if (typeof ytmlsBridge !== 'undefined') {
         STATE.observedPlaybackVideoId = videoId;
         STATE.stablePlayerTitle = String(payload.title || '');
         STATE.stablePlayerArtist = String(payload.artist || '');
-        STATE.stablePlayerSnapshotAt = now;
         if (changedStableTrack) {
           // 新しい曲になったら、前曲でのユーザー操作キャンセルを持ち越さない。
           cancelLyricsAutoOpen();
@@ -933,7 +925,6 @@ if (typeof ytmlsBridge !== 'undefined') {
         // 同じ安定曲のメタデータ更新は即反映する。
         if (payload.title) STATE.stablePlayerTitle = String(payload.title);
         if (payload.artist) STATE.stablePlayerArtist = String(payload.artist);
-        STATE.stablePlayerSnapshotAt = now;
       }
     }
   }, false);
@@ -1482,7 +1473,7 @@ function clickLyricsTab(tab) {
 // YouTube MusicのタブDOM/selected属性の揺れに備えて、ラベル・paper-tabsのselected・
 // page-type renderer・タブ並びの4経路で現在タブを判定する。
 const AUTO_LYRICS_IDLE_DELAY_MS = 2000;
-// Mac-style screen: the Now Playing page is lyrics-first, so the lyrics come up sooner.
+// A little longer in the Mac-style screen.
 const AUTO_LYRICS_MAC_DELAY_MS = 2500;
 const AUTO_LYRICS_RETRY_MS = 450;
 
@@ -1692,10 +1683,7 @@ function isNextContentViewActive() {
 }
 
 function resetLyricsAutoOpenIdle() {
-  STATE.lyricsAutoOpenToken += 1;
   STATE.lyricsAutoOpenExpectedVideoId = '';
-  STATE.lyricsAutoOpenUntil = 0;
-  STATE.lyricsAutoOpenSelectedSince = 0;
   STATE.lyricsAutoOpenArmedAt = 0;
   STATE.lyricsAutoOpenLastClickAt = 0;
 }
@@ -2388,7 +2376,7 @@ function renderCandidatePane() {
     })
   );
   if (STATE.isCollectingCandidates) {
-    const collecting = paneMessage('ytmls-recommendation-note ytmls-candidate-collecting');
+    const collecting = paneMessage('ytmls-recommendation-note');
     collecting.say('ほかの提供元の候補を探しています…');
     lyricsToolsPaneEl.append(collecting.element);
   }
@@ -3721,7 +3709,6 @@ function createPanel() {
   editLyricsButtonEl = toolButton('歌詞を編集…', 'pencil', renderLyricsEditPane);
   lyricsFindButtonEl = toolButton('歌詞から言葉を探す…', 'find', renderLyricsFindPane);
   localLyricsButtonEl = toolButton('歌詞を追加…', 'plus', renderLocalLyricsPane);
-  localLyricsButtonEl.classList.add('ytmls-local-lyrics-button');
   const {more, moreToggle} = createMoreMenu([
     lyricsFindButtonEl,
     manualSearchButtonEl,
@@ -5882,7 +5869,7 @@ async function sendUserDataMutation(payload) {
   if (!runtimeAvailable()) throw new Error(CONTEXT_RELOAD_MESSAGE);
   let response;
   try {
-    response = await chrome.runtime.sendMessage({type: 'YTMLS_USER_DATA', captureUndo: false, ...payload});
+    response = await chrome.runtime.sendMessage({type: 'YTMLS_USER_DATA', ...payload});
   } catch (error) {
     // Runtime messaging errors are English; show a Japanese message instead.
     throw new Error(
@@ -7729,7 +7716,6 @@ function loadLyricsEdits() {
     chrome.storage.local.get({[LYRICS_EDITS_STORAGE_KEY]: {}}, data => {
       const stored = data && data[LYRICS_EDITS_STORAGE_KEY];
       STATE.lyricsEdits = stored && typeof stored === 'object' ? stored : {};
-      STATE.lyricsEditsLoaded = true;
       const candidate = activeOriginalLyricsCandidate();
       const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
       if (candidate && info && STATE.lastTrackKey) {
@@ -7737,9 +7723,7 @@ function loadLyricsEdits() {
       }
       updateLyricsToolsUi();
     });
-  } catch (_) {
-    STATE.lyricsEditsLoaded = true;
-  }
+  } catch (_) {}
 }
 
 function effectiveSearchInfo(baseInfo) {
@@ -7898,7 +7882,6 @@ function applyLyricsResult(result, info, trackKey, searchGeneration) {
   STATE.hasSync = STATE.syncLevel !== 'none' && STATE.lines.some(line => line.time != null);
   STATE.hasLyricsResult = true;
   STATE.source = displayResult._source || '歌詞';
-  STATE.activeProviderKey = displayResult._providerKey || '';
   STATE.activeCandidateId = edited.candidateId;
   STATE.lyricsAppliedAt = performance.now();
   STATE.recoveryActiveUntil = 0;
@@ -7937,7 +7920,6 @@ function clearLyricsForNewTrack(status = '歌詞を探し中…') {
   STATE.hasSync = false;
   STATE.hasLyricsResult = false;
   STATE.source = '';
-  STATE.activeProviderKey = '';
   STATE.lyricCandidates = [];
   STATE.activeCandidateId = '';
   STATE.manualSelectedCandidateId = '';
@@ -8038,12 +8020,11 @@ function markPlaybackTransition(targetVideoId = '') {
   resetLyricsScrollPosition();
 }
 
-function armTrackStartGuard(videoId = '', mediaTime = 0) {
+function armTrackStartGuard(mediaTime = 0) {
   const now = performance.now();
   const t = Number(mediaTime);
   const safeStart = Number.isFinite(t) ? Math.max(0, Math.min(t, 6)) : 0;
   STATE.trackStartGuardActive = true;
-  STATE.trackStartGuardVideoId = String(videoId || getPlayerVideoIdFromDom() || getVideoId() || '');
   STATE.trackStartGuardWallAt = now;
   STATE.trackStartGuardMediaAt = safeStart;
   STATE.trackStartGuardLastSafeTime = safeStart;
@@ -8052,7 +8033,6 @@ function armTrackStartGuard(videoId = '', mediaTime = 0) {
 
 function clearTrackStartGuard() {
   STATE.trackStartGuardActive = false;
-  STATE.trackStartGuardVideoId = '';
   STATE.trackStartGuardWallAt = 0;
   STATE.trackStartGuardMediaAt = 0;
   STATE.trackStartGuardLastSafeTime = 0;
@@ -8191,7 +8171,7 @@ function trackAfterEnded(media) {
 
   // 0秒復帰を確認しても、解除直後に旧曲の終端currentTimeが
   // 1サンプルだけ戻ることがあるため、次曲開始ガードを引き継ぐ。
-  armTrackStartGuard(next.videoId, playback.time);
+  armTrackStartGuard(playback.time);
   clearEndedTransitionGuard();
   finishPlaybackTransition();
   return true;
@@ -8266,7 +8246,7 @@ function trackOnceSongChanged(media, videoId) {
   const age = performance.now() - STATE.transitionStartedAt;
   const timeReset = Number.isFinite(time) && ((age >= 650 && time <= 5) || (oldTime > 7 && time <= oldTime - 4));
   if (timeReset || srcChanged || durationChanged) {
-    if (Number.isFinite(time) && time <= 6) armTrackStartGuard(videoId, time);
+    if (Number.isFinite(time) && time <= 6) armTrackStartGuard(time);
   } else if (!(age > 6000 && Number.isFinite(time) && time < oldTime) && !(age > 10000)) {
     return false; // それでも変わらなければ 10 秒で待つのをやめる
   }
@@ -10250,7 +10230,6 @@ function updateHighlight(currentTime, force = false, seekedMedia = null) {
       children[i].classList.toggle('ytmls-near', !isActive && distance <= 1);
       children[i].classList.toggle('ytmls-middle', !isActive && distance === 2);
       children[i].classList.toggle('ytmls-upcoming', idx >= 0 && i > idx);
-      children[i].classList.toggle('ytmls-far', !isActive && distance > 2);
     }
 
     if (idx >= 0 && children[idx]) {
@@ -11093,7 +11072,7 @@ function updateHelpfulUi() {
     status.append(busy, statusText);
     const back = document.createElement('button');
     back.type = 'button';
-    back.className = 'ytmls-tool-button ytmls-return-button';
+    back.className = 'ytmls-tool-button';
     back.append(createReturnRing(), '今の歌詞に戻る');
     back.addEventListener('click', () => {
       if (!STATE.enabled || !STATE.hasSync) return;
@@ -11665,11 +11644,6 @@ function loadPracticeSettings(area) {
   return operation;
 }
 function initPracticeStorage() {
-  document.addEventListener('fullscreenchange', () => {
-    if (practiceFullscreen?.dataset.native === 'true' && document.fullscreenElement !== practiceFullscreen) {
-      closePracticeFullscreen(false);
-    }
-  });
   void loadPracticeSettings('local');
   void loadPracticeSettings('sync');
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -11952,13 +11926,8 @@ function closePracticeFullscreen(animate = true) {
   box.scrollFrame = 0;
   const finish = () => {
     practiceFullscreen = null;
-    const exiting = document.fullscreenElement === box ? document.exitFullscreen() : Promise.resolve();
     box.remove();
-    void exiting
-      .catch(() => {})
-      .finally(() => {
-        if (!practiceFullscreen && box.returnFocus?.isConnected) box.returnFocus.focus();
-      });
+    if (box.returnFocus?.isConnected) box.returnFocus.focus();
   };
   if (animate === false || !playerFeedbackEnabled()) {
     box.coverFlight?.cancel();
@@ -13288,6 +13257,7 @@ function createFullscreenProgress(box) {
   box.nowSeeking = () => seeking;
   const show = event => progress.style.setProperty('--progress', String(pointerRatio(event, track)));
   progress.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
     seeking = true;
     progress.setPointerCapture?.(event.pointerId);
     progress.classList.add('is-seeking');
@@ -13301,7 +13271,9 @@ function createFullscreenProgress(box) {
     if (!seeking) return;
     seeking = false;
     progress.classList.remove('is-seeking');
-    fullscreenSeekTo(pointerRatio(event, track));
+    // Broken off (the browser took the touch over): the song stays where it is, and so does the bar.
+    if (event.type === 'pointercancel') updateFullscreenNowPlaying(box);
+    else fullscreenSeekTo(pointerRatio(event, track));
   };
   progress.addEventListener('pointerup', finish);
   progress.addEventListener('pointercancel', finish);

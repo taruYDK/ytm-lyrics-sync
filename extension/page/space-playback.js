@@ -95,8 +95,6 @@
         return;
       }
       if (!enabled || !bridgeEnabled || !currentId || performance.now() - snapshotAt > 1500) return;
-      const author = document.querySelector('#ytmls-tools-pane:not([hidden]) .ytmls-sync-current-line');
-      if (author && author.getClientRects().length && getComputedStyle(author).visibility === 'visible') return;
       const path = e.composedPath();
       const lyricRow = path.some(
         el => el instanceof Element && el.matches('#ytmls-list .ytmls-line, #ytmls-fullscreen .ytmls-full-line')

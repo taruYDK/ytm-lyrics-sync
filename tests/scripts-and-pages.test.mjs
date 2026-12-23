@@ -268,7 +268,7 @@ test('outside review fixes: a failed update check says so; one Better Lyrics sig
   const bridge = read('extension/page/player-bridge.js');
   assert.match(
     bridge,
-    /stopFade\(false\);\s*try \{ document\.getElementById\('movie_player'\)\?\.pauseVideo\?\.\(\); \} catch \(_\) \{\}[\s\S]{0,300}? done = false;\s*const putBack =/
+    /stopFade\(false\);\s*try \{ document\.getElementById\('movie_player'\)\?\.pauseVideo\?\.\(\); \} catch \(_\) \{\}\s*if \(media\) volumeBackOncePaused\(media, normal\);/
   );
   assert.match(
     read('src/content/lyrics-prefetch.js'),
@@ -410,7 +410,9 @@ test('labels centred by their ink (ink-center.js): loaded everywhere, measures t
 
 test('a fade-out finished in a hidden tab puts the volume back once only (no listener left for a later pause)', () => {
   const bridge = read('extension/page/player-bridge.js');
-  assert.match(bridge, /if \(done\) return;\s*done = true;\s*media\?\.removeEventListener\('pause', putBack\);/);
+  assert.match(bridge, /if \(done\) return;\s*done = true;\s*media\.removeEventListener\('pause', putBack\);/);
+  // Both ends of a fade-out (seen or in a hidden tab) use the same one.
+  assert.equal(bridge.match(/volumeBackOncePaused\(media, normal\);/g).length, 2);
 });
 
 test('word fill keeps going across words timed by the character; the outline is drawn per word, not over the whole line', () => {
@@ -496,7 +498,6 @@ test('outside review v2: the progress loop keeps its timer and frame ids apart; 
     read('extension/page/music-glass.js'),
     /settings\.musicGlassArtwork && themeEnabled\(\)\) update\(\); \}, 8000\);/
   );
-  assert.match(read('extension/background/storage-broker.js'), /const UNDO_KEY = 'ytmlsUndoV1';/);
 });
 
 test('the lyrics tool pane grows and shrinks on a spring, with a setting to turn it off', () => {

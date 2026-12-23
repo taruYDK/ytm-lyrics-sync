@@ -135,7 +135,7 @@ async function fetchForPage(message) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (!message?.url || (message.type !== 'YTMLS_FETCH' && message.type !== 'YTMLS_FETCH_JSON')) return;
+  if (!message?.url || message.type !== 'YTMLS_FETCH') return;
   if (!mayFetch(sender)) {
     sendResponse(fetchFailure('blocked sender'));
     return;

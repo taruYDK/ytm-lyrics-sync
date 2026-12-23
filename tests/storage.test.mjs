@@ -283,49 +283,6 @@ test('manual readings: migration marker prevents full reads and replies contain 
   assert.deepEqual(structuredClone(r.data), {entries: [{text: 'a'}]});
 });
 
-test('undo: lyrics edits restore prior values without affecting another song', async () => {
-  const h = harness();
-  const key = 'ytmlsLyricsEditsV199';
-  const save = (id, text) =>
-    h.send({
-      action: 'edit',
-      videoId: id,
-      candidateId: 'a',
-      entry: {originalLineCount: 1, replacements: {0: text}},
-      captureUndo: true
-    });
-  await save('song', 'before');
-  const result = await save('song', 'after');
-  await save('other', 'keep');
-  assert(result.undoToken);
-  assert.equal((await h.send({action: 'undo', token: result.undoToken})).ok, true);
-  assert.equal(h.store[key].song.candidates.a.replacements[0], 'before');
-  assert.equal(h.store[key].other.candidates.a.replacements[0], 'keep');
-  assert.equal((await h.send({action: 'undo', token: result.undoToken})).ok, false);
-});
-test('undo: rejects later saves and retains token after storage failure', async () => {
-  const h = harness();
-  const key = 'ytmlsTrackTimingOffsetsV174';
-  const first = await h.send({action: 'entry', key, videoId: 'song', entry: {offsetMs: 100}, captureUndo: true});
-  h.failNext();
-  assert.equal((await h.send({action: 'undo', token: first.undoToken})).ok, false);
-  assert.equal((await h.send({action: 'undo', token: first.undoToken})).ok, true);
-  assert.equal(h.store[key].song, undefined);
-  const second = await h.send({action: 'nudgeTiming', videoId: 'song', deltaMs: 100, captureUndo: true});
-  await h.send({action: 'nudgeTiming', videoId: 'song', deltaMs: 100});
-  assert.equal((await h.send({action: 'undo', token: second.undoToken})).ok, false);
-  assert.equal(h.store[key].song.offsetMs, 200);
-});
-test('undo: manual readings can be restored after reset', async () => {
-  const h = harness();
-  const key = 'ytmlsManualReadingsV256';
-  const entry = {entries: [{text: '今日', start: 0, end: 2, reading: 'きょう', lineIndex: 0}]};
-  await h.send({action: 'entry', key, videoId: 'song', entry});
-  const r = await h.send({action: 'entry', key, videoId: 'song', entry: null, captureUndo: true});
-  assert.equal((await h.send({action: 'undo', token: r.undoToken})).ok, true);
-  assert.deepEqual(h.store[key].song, entry);
-});
-
 test('manual readings: invalid legacy entries do not block valid songs or repeat migration', async () => {
   const h = harness();
   const valid = {text: '漢字', reading: 'かんじ', start: 0, end: 2};
@@ -461,78 +418,6 @@ test('stale reading editor cannot overwrite a concurrent save', async () => {
   assert.equal((await h.send({...payload, entry: null})).ok, false);
   assert.deepEqual(h.store[key].song, entry);
 });
-test('undo: a record kept in session storage still undoes after the service worker restarts', async () => {
-  const store = {};
-  const session = {};
-  const area = bag => ({
-    get(keys, cb) {
-      const list = typeof keys === 'string' ? [keys] : keys || Object.keys(bag);
-      setTimeout(() => cb(Object.fromEntries(list.filter(k => k in bag).map(k => [k, structuredClone(bag[k])]))), 1);
-    },
-    set(data, cb) {
-      setTimeout(() => {
-        Object.assign(bag, structuredClone(data));
-        cb();
-      }, 1);
-    },
-    getBytesInUse(k, cb) {
-      cb(0);
-    },
-    remove(keys, cb) {
-      for (const key of keys) delete bag[key];
-      cb();
-    }
-  });
-  const boot = () => {
-    let handler;
-    const chrome = {
-      runtime: {
-        id: 'self',
-        onMessage: {
-          addListener: fn => {
-            handler = fn;
-          }
-        }
-      },
-      storage: {local: area(store), session: area(session)}
-    };
-    const c = vm.createContext({chrome, crypto});
-    vm.runInContext(readFileSync(new URL('../extension/shared/backup-validation.js', import.meta.url), 'utf8'), c);
-    vm.runInContext(readFileSync(new URL('../extension/background/storage-broker.js', import.meta.url), 'utf8'), c);
-    return payload => new Promise(r => handler({type: 'YTMLS_USER_DATA', ...payload}, {id: 'self'}, r));
-  };
-  const key = 'ytmlsTrackTimingOffsetsV174';
-  const saved = await boot()({action: 'entry', key, videoId: 'song', entry: {offsetMs: 100}, captureUndo: true});
-  assert(saved.undoToken);
-  // A fresh worker (the old one was stopped): the record is read back from session storage.
-  assert.equal((await boot()({action: 'undo', token: saved.undoToken})).ok, true);
-  assert.equal(store[key].song, undefined);
-});
-test('undo: a token named like a built-in (constructor, toString) finds nothing', async () => {
-  const h = harness();
-  for (const token of ['constructor', 'toString', '__proto__']) {
-    assert.equal((await h.send({action: 'undo', token})).ok, false);
-  }
-});
-test('undo: works when storage gives the fields back in another order', async () => {
-  const h = harness();
-  const key = 'ytmlsTrackTimingOffsetsV174';
-  const first = await h.send({
-    action: 'entry',
-    key,
-    videoId: 'song',
-    entry: {offsetMs: 100, points: [{position: 0, offsetMs: 100}]},
-    captureUndo: true
-  });
-  assert.equal(first.ok, true);
-  // The same data with its fields in reverse order, as storage may return it.
-  const saved = h.store[key].song;
-  h.store[key].song = Object.fromEntries(Object.entries(saved).reverse());
-  assert.notEqual(JSON.stringify(h.store[key].song), JSON.stringify(saved));
-  const undone = await h.send({action: 'undo', token: first.undoToken});
-  assert.equal(undone.ok, true, undone.error);
-  assert.equal(h.store[key].song, undefined);
-});
 
 // chrome.storage.session and sync, as the real ones: callbacks, one key or several.
 function plainArea(store, limit = Infinity) {
@@ -631,4 +516,21 @@ test('backup page: a restore puts the settings of the screen back too, undo as w
   for (const device of [{appleShellEnabled: 'off'}, {ytmlsLocalLyricsV200: true}]) {
     assert.equal((await h.send({action: 'restore', data: {}, device})).ok, false);
   }
+});
+
+test('backup page: the undo is kept in session storage, and works when storage gives the fields back in another order', async () => {
+  const key = 'ytmlsTrackTimingOffsetsV174';
+  const session = plainArea({});
+  const h = harness();
+  h.chrome.storage.session = session;
+  h.store[key] = {song: {offsetMs: 100}};
+  const restored = {offsetMs: 300, points: [{position: 0, offsetMs: 300}]};
+  assert.equal((await h.send({action: 'restore', data: {[key]: {song: restored}}})).ok, true);
+  // A fresh worker (the old one was stopped), and the same data with its fields in reverse order.
+  const later = harness();
+  later.chrome.storage.session = session;
+  later.store[key] = {song: Object.fromEntries(Object.entries(h.store[key].song).reverse())};
+  const undone = await later.send({action: 'undoBackup'});
+  assert.deepEqual({...undone.data}, {kind: 'restore', kept: 0});
+  assert.deepEqual(later.store[key], {song: {offsetMs: 100}});
 });

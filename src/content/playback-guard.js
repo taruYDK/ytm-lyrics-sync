@@ -76,12 +76,11 @@ function markPlaybackTransition(targetVideoId = '') {
   resetLyricsScrollPosition();
 }
 
-function armTrackStartGuard(videoId = '', mediaTime = 0) {
+function armTrackStartGuard(mediaTime = 0) {
   const now = performance.now();
   const t = Number(mediaTime);
   const safeStart = Number.isFinite(t) ? Math.max(0, Math.min(t, 6)) : 0;
   STATE.trackStartGuardActive = true;
-  STATE.trackStartGuardVideoId = String(videoId || getPlayerVideoIdFromDom() || getVideoId() || '');
   STATE.trackStartGuardWallAt = now;
   STATE.trackStartGuardMediaAt = safeStart;
   STATE.trackStartGuardLastSafeTime = safeStart;
@@ -90,7 +89,6 @@ function armTrackStartGuard(videoId = '', mediaTime = 0) {
 
 function clearTrackStartGuard() {
   STATE.trackStartGuardActive = false;
-  STATE.trackStartGuardVideoId = '';
   STATE.trackStartGuardWallAt = 0;
   STATE.trackStartGuardMediaAt = 0;
   STATE.trackStartGuardLastSafeTime = 0;
@@ -229,7 +227,7 @@ function trackAfterEnded(media) {
 
   // 0秒復帰を確認しても、解除直後に旧曲の終端currentTimeが
   // 1サンプルだけ戻ることがあるため、次曲開始ガードを引き継ぐ。
-  armTrackStartGuard(next.videoId, playback.time);
+  armTrackStartGuard(playback.time);
   clearEndedTransitionGuard();
   finishPlaybackTransition();
   return true;
@@ -304,7 +302,7 @@ function trackOnceSongChanged(media, videoId) {
   const age = performance.now() - STATE.transitionStartedAt;
   const timeReset = Number.isFinite(time) && ((age >= 650 && time <= 5) || (oldTime > 7 && time <= oldTime - 4));
   if (timeReset || srcChanged || durationChanged) {
-    if (Number.isFinite(time) && time <= 6) armTrackStartGuard(videoId, time);
+    if (Number.isFinite(time) && time <= 6) armTrackStartGuard(time);
   } else if (!(age > 6000 && Number.isFinite(time) && time < oldTime) && !(age > 10000)) {
     return false; // それでも変わらなければ 10 秒で待つのをやめる
   }

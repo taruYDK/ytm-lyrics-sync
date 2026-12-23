@@ -55,7 +55,6 @@ const STATE = {
   playbackIdCandidateCount: 0,
   stablePlayerTitle: '',
   stablePlayerArtist: '',
-  stablePlayerSnapshotAt: 0,
   videoIdChangedAt: 0,
   previousNativeSignature: '',
   lastDisplayedTrackKey: '',
@@ -84,7 +83,6 @@ const STATE = {
   // 1サンプルだけ遅れて飛び込むことがある。0秒復帰後もしばらく
   // 実時間に対して不自然なジャンプを拒否するための開始時刻ガード。
   trackStartGuardActive: false,
-  trackStartGuardVideoId: '',
   trackStartGuardWallAt: 0,
   trackStartGuardMediaAt: 0,
   trackStartGuardLastSafeTime: 0,
@@ -100,10 +98,7 @@ const STATE = {
   lyricsCache: new Map(), // 曲(タイトル+アーティスト)ごとの取得済み歌詞キャッシュ
   playerSnapshot: null, // MAIN world の YouTube Player API から取得した実再生状態
   levelInfo: null, // 曲ごとの音量をそろえる（player-bridge.js）の今の状態：on・loudness(db)・gain・音の部品の状態（診断用）
-  lyricsAutoOpenToken: 0, // 曲切替時に「歌詞」タブを優先して開く再試行世代
   lyricsAutoOpenExpectedVideoId: '',
-  lyricsAutoOpenUntil: 0,
-  lyricsAutoOpenSelectedSince: 0,
   lyricsAutoOpenArmedAt: 0,
   lyricsAutoOpenLastClickAt: 0,
   lastUserInteractionAt: 0,
@@ -134,13 +129,11 @@ const STATE = {
   manualSearchOverrides: {},
   manualSearchOverridesLoaded: false,
   lyricsEdits: {},
-  lyricsEditsLoaded: false,
   pinnedLyrics: {},
   pinnedLyricsLoaded: false,
   localLyrics: {},
   localLyricsLoaded: false,
-  localLyricsDrafts: {},
-  activeProviderKey: ''
+  localLyricsDrafts: {}
 };
 
 let panelEl = null;

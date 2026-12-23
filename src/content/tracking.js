@@ -568,7 +568,6 @@ function updateHighlight(currentTime, force = false, seekedMedia = null) {
       children[i].classList.toggle('ytmls-near', !isActive && distance <= 1);
       children[i].classList.toggle('ytmls-middle', !isActive && distance === 2);
       children[i].classList.toggle('ytmls-upcoming', idx >= 0 && i > idx);
-      children[i].classList.toggle('ytmls-far', !isActive && distance > 2);
     }
 
     if (idx >= 0 && children[idx]) {

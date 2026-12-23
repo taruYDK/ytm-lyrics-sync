@@ -307,3 +307,17 @@ test('fullscreen idle: only the mouse near the artwork and controls, a finger or
 test('Escape on the closed "…" button goes on to what is behind it (fullscreen could not be closed)', () => {
   assert.match(read('src/content/lyrics-panel-build.js'), /if \(event\.key === 'Escape' && more\.open\) \{/);
 });
+
+test('position and volume sliders: only the main button, and a drag broken off does not move the song', () => {
+  const full = read('src/content/fullscreen-now.js');
+  const bar = read('src/apple-shell/now-playing.js');
+  const volume = read('src/apple-shell/controls.js');
+  assert.match(full, /progress\.addEventListener\('pointerdown', event => \{\s*if \(event\.button !== 0\) return;/);
+  assert.match(bar, /ui\.progress\.addEventListener\('pointerdown',[\s\S]{0,90}if \(event\.button !== 0\) return;/);
+  assert.match(volume, /slider\.addEventListener\('pointerdown', event => \{\s*if \(event\.button !== 0\) return;/);
+  assert.match(
+    full,
+    /if \(event\.type === 'pointercancel'\) updateFullscreenNowPlaying\(box\);\s*else fullscreenSeekTo\(/
+  );
+  assert.match(bar, /if \(event\.type === 'pointercancel'\) \{\s*updateProgress\(\);\s*hideTip\(\);\s*return;/);
+});

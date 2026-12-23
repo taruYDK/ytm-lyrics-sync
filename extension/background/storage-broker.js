@@ -10,32 +10,6 @@ const USER_DATA_KEYS = [
   'ytmlsBookmarksV310'
 ];
 let userDataQueue = Promise.resolve();
-// Undo records live in chrome.storage.session: the service worker is stopped after about 30 seconds
-// idle, and a Map in memory lost them before their 60 seconds were up. (In memory only where there
-// is no session storage.)
-const UNDO_KEY = 'ytmlsUndoV1';
-const undoMemory = {};
-function undoRead() {
-  const area = chrome.storage?.session;
-  if (!area) return Promise.resolve({...undoMemory});
-  return new Promise(resolve =>
-    area.get(UNDO_KEY, data => resolve(chrome.runtime.lastError ? {} : {...(data?.[UNDO_KEY] || {})}))
-  );
-}
-function undoWrite(records) {
-  const area = chrome.storage?.session;
-  if (!area) {
-    for (const key of Object.keys(undoMemory)) delete undoMemory[key];
-    Object.assign(undoMemory, records);
-    return Promise.resolve();
-  }
-  return new Promise(resolve =>
-    area.set({[UNDO_KEY]: records}, () => {
-      void chrome.runtime.lastError;
-      resolve();
-    })
-  );
-}
 const isMap = value => value && typeof value === 'object' && !Array.isArray(value);
 function localDataCall(method, value) {
   return new Promise((resolve, reject) => {
@@ -78,49 +52,9 @@ async function readMaps(keys) {
   const data = keys.length ? await localDataCall('get', keys) : {};
   return Object.fromEntries(keys.map(key => [key, isMap(data[key]) ? {...data[key]} : {}]));
 }
-// Saves the changed maps. With undo ({key, id, before}: what one song had) the reply holds a token
-// that puts it back within a minute, if anything really changed.
-async function saveMaps(changed, undo = null) {
+async function saveMaps(changed) {
   await localDataCall('set', changed);
-  return {
-    ok: true,
-    data: changed,
-    undoToken: undo ? await rememberUndo({...undo, after: changed[undo.key]?.[undo.id] ?? null}) : undefined
-  };
-}
-const songCopy = (map, id) => JSON.parse(JSON.stringify(map[id] ?? null));
-async function rememberUndo({key, id, before, after}) {
-  if (JSON.stringify(before) === JSON.stringify(after)) return undefined;
-  const records = await undoRead();
-  for (const [token, item] of Object.entries(records)) if (Date.now() > item.expires) delete records[token];
-  const tokens = Object.keys(records).sort((a, b) => records[a].expires - records[b].expires);
-  while (tokens.length >= 30) delete records[tokens.shift()];
-  // Unique without a counter (a counter in memory restarts with the service worker).
-  const undoToken = `${Date.now()}:${crypto.randomUUID()}`;
-  records[undoToken] = {key, id, before, after: readingSnapshot(after), expires: Date.now() + 60000};
-  await undoWrite(records);
-  return undoToken;
-}
-
-async function undoChange(message) {
-  const records = await undoRead();
-  // Only a record of its own (a name such as "constructor" must not find the object's built-ins).
-  const token = String(message.token || '');
-  const item = Object.hasOwn(records, token) ? records[token] : null;
-  if (!item || Date.now() > item.expires) throw new Error('取り消しの有効期限が切れました。');
-  const data = await localDataCall('get', [item.key]);
-  const map = {...(data[item.key] || {})};
-  // Compared field order aside (readingSnapshot): storage can give the fields back in another
-  // order, and the same data then read as "changed since", and the undo was refused.
-  if (readingSnapshot(map[item.id] ?? null) !== item.after) {
-    throw new Error('保存後に変更されています。上書きを防ぐため取り消せません。');
-  }
-  if (item.before == null) delete map[item.id];
-  else map[item.id] = item.before;
-  await localDataCall('set', {[item.key]: map});
-  delete records[token];
-  await undoWrite(records);
-  return {ok: true, data: {[item.key]: map}};
+  return {ok: true, data: changed};
 }
 
 async function readReadings(message) {
@@ -176,7 +110,6 @@ async function nudgeTiming(message) {
   if (![100, -100].includes(message.deltaMs)) throw new Error('補正量が不正です。');
   const {[TIMING_KEY]: map} = await readMaps([TIMING_KEY]);
   const entry = map[id];
-  const before = songCopy(map, id);
   const points = timingPoints(entry);
   const offsets = points.map(point => point.offsetMs);
   const delta = Math.max(-20000 - Math.min(...offsets), Math.min(20000 - Math.max(...offsets), message.deltaMs));
@@ -196,7 +129,7 @@ async function nudgeTiming(message) {
     };
     YTMLSBackupValidation.local({[TIMING_KEY]: {[id]: map[id]}});
   }
-  return saveMaps({[TIMING_KEY]: map}, message.captureUndo ? {key: TIMING_KEY, id, before} : null);
+  return saveMaps({[TIMING_KEY]: map});
 }
 // A saved timing (any version's shape) as points in order, the first at the start of the song.
 function timingPoints(entry) {
@@ -368,7 +301,6 @@ async function saveEntry(message) {
   if (!id || !USER_DATA_KEYS.includes(key)) throw badAction();
   const maps = await readMaps(key === LOCAL_KEY ? [key, EDITS_KEY] : [key]);
   const map = maps[key];
-  const before = songCopy(map, id);
   if (
     key === READINGS_KEY &&
     'expectedEntries' in message &&
@@ -386,7 +318,7 @@ async function saveEntry(message) {
   const changed = {[key]: map};
   // New own lyrics: edits made to the old ones no longer fit.
   if (key === LOCAL_KEY && entry != null && dropLocalEdits(maps[EDITS_KEY], id)) changed[EDITS_KEY] = maps[EDITS_KEY];
-  return saveMaps(changed, message.captureUndo && [TIMING_KEY, READINGS_KEY].includes(key) ? {key, id, before} : null);
+  return saveMaps(changed);
 }
 
 // The user's changes to one candidate's lines (entry null: back to the lyrics as they came).
@@ -396,7 +328,6 @@ async function saveLyricsEdit(message) {
   if (!id) throw badAction();
   if (!candidateId || UNSAFE_NAMES.includes(candidateId)) throw new Error('候補IDが不正です。');
   const {[EDITS_KEY]: map} = await readMaps([EDITS_KEY]);
-  const before = songCopy(map, id);
   const track = map[id] || {candidates: {}};
   track.candidates = isMap(track.candidates) ? {...track.candidates} : {};
   if (message.entry == null) delete track.candidates[candidateId];
@@ -405,12 +336,11 @@ async function saveLyricsEdit(message) {
   if (Object.keys(track.candidates).length) map[id] = track;
   else delete map[id];
   if (message.entry != null) YTMLSBackupValidation.local({[EDITS_KEY]: {[id]: track}});
-  return saveMaps({[EDITS_KEY]: map}, message.captureUndo ? {key: EDITS_KEY, id, before} : null);
+  return saveMaps({[EDITS_KEY]: map});
 }
 
 const USER_DATA_ACTIONS = new Map(
   Object.entries({
-    undo: undoChange,
     backupUndoInfo,
     undoBackup,
     readReadings,

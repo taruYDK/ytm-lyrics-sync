@@ -447,6 +447,7 @@ function bindProgress() {
   });
   ui.progress.addEventListener('pointerdown', event => {
     const {duration} = playbackPosition();
+    if (event.button !== 0) return;
     if (!Number.isFinite(duration) || duration <= 0) return;
     seeking = true;
     ui.progress.setPointerCapture?.(event.pointerId);
@@ -463,11 +464,17 @@ function bindProgress() {
     if (!seeking) return;
     seeking = false;
     ui.progress.classList.remove('is-seeking');
+    // Broken off (the browser took the touch over): the song stays where it is.
+    if (event.type === 'pointercancel') {
+      updateProgress();
+      hideTip();
+      return;
+    }
     const ratio = seekFromPointer(event);
     const {duration} = playbackPosition();
     if (Number.isFinite(duration) && duration > 0) seekPlayback(ratio * duration);
     updateProgress();
-    if (event.type === 'pointercancel' || event.pointerType === 'touch' || !ui.progress.matches(':hover')) {
+    if (event.pointerType === 'touch' || !ui.progress.matches(':hover')) {
       progressTip(event, 600);
     }
   };

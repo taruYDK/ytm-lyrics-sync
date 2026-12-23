@@ -45,19 +45,16 @@
     node.append(...children);
     return node;
   }
-  const displace = (scale, result) =>
+  const displace = scale =>
     el('feDisplacementMap', {
       in: 'SourceGraphic',
       in2: 'map',
       scale,
       xChannelSelector: 'R',
-      yChannelSelector: 'G',
-      result
+      yChannelSelector: 'G'
     });
-  const channel = (input, row, result) => el('feColorMatrix', {in: input, type: 'matrix', values: row, result});
 
-  // spread > 0 bends red, green and blue by slightly different amounts: a faint color fringe at the rim.
-  function lensFilter(id, map, scale, spread = 0) {
+  function lensFilter(id, map, scale) {
     const base = {
       id,
       x: 0,
@@ -76,18 +73,7 @@
       preserveAspectRatio: 'none',
       result: 'map'
     });
-    if (!spread) return el('filter', base, [image, displace(scale)]);
-    return el('filter', base, [
-      image,
-      displace(scale * (1 + spread), 'dr'),
-      displace(scale, 'dg'),
-      displace(scale * (1 - spread), 'db'),
-      channel('dr', '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0', 'r'),
-      channel('dg', '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0', 'g'),
-      channel('db', '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0', 'b'),
-      el('feBlend', {in: 'r', in2: 'g', mode: 'screen', result: 'rg'}),
-      el('feBlend', {in: 'rg', in2: 'b', mode: 'screen'})
-    ]);
+    return el('filter', base, [image, displace(scale)]);
   }
 
   function install() {
@@ -95,12 +81,8 @@
     const svg = el('svg', {id: 'ytmls-lg-filters', 'aria-hidden': 'true', width: 0, height: 0}, [
       // Menus and panes: a narrow rim, so text in the middle stays straight.
       lensFilter('ytmls-lg-lens', lensMap(9, 14, 4), 0.07),
-      // Buttons: the whole capsule acts as a lens, with a faint color fringe.
-      // The vertical bend is weakened to the pills' shape (Chrome measures it against the width; at full
-      // strength the top edge reached far above the pill and pulled in the tab underline as a white band).
-      lensFilter('ytmls-lg-lens-pill', lensMap(22, 30, 9, 1, 0.35), 0.34, 0.08),
-      // The drag drop (glass-segment.js): clear glass whose rim bends what is under it, with a faint
-      // color fringe there. The middle stays flat so labels under it are not split into rainbow colors.
+      // The drag drop (glass-segment.js): clear glass whose rim bends what is under it. The
+      // middle stays flat, so labels under it stay readable.
       lensFilter('ytmls-lg-lens-drop', lensMap(12, 30, 7, 1, 0.45), 0.07)
     ]);
     svg.style.cssText = 'position:fixed;width:0;height:0;overflow:hidden;pointer-events:none';

@@ -135,7 +135,7 @@ function updateHelpfulUi() {
     status.append(busy, statusText);
     const back = document.createElement('button');
     back.type = 'button';
-    back.className = 'ytmls-tool-button ytmls-return-button';
+    back.className = 'ytmls-tool-button';
     back.append(createReturnRing(), '今の歌詞に戻る');
     back.addEventListener('click', () => {
       if (!STATE.enabled || !STATE.hasSync) return;

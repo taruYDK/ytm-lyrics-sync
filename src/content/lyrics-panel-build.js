@@ -16,7 +16,6 @@ function createPanel() {
   editLyricsButtonEl = toolButton('歌詞を編集…', 'pencil', renderLyricsEditPane);
   lyricsFindButtonEl = toolButton('歌詞から言葉を探す…', 'find', renderLyricsFindPane);
   localLyricsButtonEl = toolButton('歌詞を追加…', 'plus', renderLocalLyricsPane);
-  localLyricsButtonEl.classList.add('ytmls-local-lyrics-button');
   const {more, moreToggle} = createMoreMenu([
     lyricsFindButtonEl,
     manualSearchButtonEl,
