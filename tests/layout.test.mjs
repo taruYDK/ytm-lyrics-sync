@@ -60,11 +60,13 @@ test('docs: the links between the pages of explanation lead somewhere', () => {
 
 test('Fullscreen lyrics over the video: only the video of the page shows, and the usual view is untouched', () => {
   const css = fs.readFileSync(new URL('styles/apple-shell.css', root), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const part = css.slice(css.indexOf('html.ytmls-am-video-full.ytmls-fullscreen-open {'));
+  const part = css.slice(css.indexOf('html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open {'));
   const rules = [...part.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body]);
   assert.ok(rules.length > 8);
-  // Every rule only while the video covers the window: a song with only a cover keeps the usual view.
-  for (const [selector] of rules) assert.match(selector, /^(@media[^{]*)?\s*html\.ytmls-am-video-full/, selector);
+  // Every rule only while the video covers the window: a song with only a cover keeps the usual view
+  // (and so does a closed Now Playing page, where the mark stays but no video is behind).
+  for (const [selector] of rules)
+    assert.match(selector, /^(@media[^{]*)?\s*html\.ytmls-am-video-full\.ytmls-am-page-open/, selector);
   // The page is hidden only while the view is open (not while it fades away), all but its video.
   const hidden = rules.filter(([, body]) => /visibility: hidden !important/.test(body));
   assert.ok(hidden.length >= 2);

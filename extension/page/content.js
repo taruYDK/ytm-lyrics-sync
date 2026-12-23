@@ -11943,7 +11943,7 @@ function closePracticeFullscreen(animate = true) {
 // 動画の「画面いっぱい」: the page's video is the view's background, with the rest of the page hidden
 // (apple-shell.css). As the view closes, what was hidden comes back softly, not in one frame.
 function fadeInPageOverVideo() {
-  if (!document.documentElement.classList.contains('ytmls-am-video-full') || !playerFeedbackEnabled()) return;
+  if (!document.documentElement.matches('.ytmls-am-video-full.ytmls-am-page-open') || !playerFeedbackEnabled()) return;
   for (const el of document.querySelectorAll(
     'ytmusic-player-page #side-panel, ytmusic-player-page ytmusic-av-toggle, body > #ytmls-am'
   )) {
