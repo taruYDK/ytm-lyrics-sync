@@ -1151,3 +1151,64 @@ test("fullscreen opens on the window's own background (no loading, no drawing an
   assert.match(practice, /document\.body\.append\(box\);\s*\/\/[^\n]*\s*globalThis\.ytmlsAmbientOpen\?\.\(box\);/);
   assert.match(practice, /box\.inert = true;\s*globalThis\.ytmlsAmbientClose\?\.\(\);/);
 });
+
+test('the video: beside the lyrics at one size worked out from the columns, or over the whole window', () => {
+  const src = fs.readFileSync(new URL('../src/apple-shell/page.js', import.meta.url), 'utf8');
+  const code = src.slice(src.indexOf('const VIDEO_GAP'), src.indexOf('let pageObserver = null;'));
+  const run = ({style = 'fit', sideLeft = 1100, video = true, open = true, innerWidth = 1440, scale = 1} = {}) => {
+    const vars = {};
+    const classes = new Set();
+    const box = (left, top, width, height) => ({
+      getBoundingClientRect: () => ({
+        left: left * scale,
+        top: top * scale,
+        width: width * scale,
+        height: height * scale,
+        bottom: (top + height) * scale
+      })
+    });
+    const player = {...box(96, 200, 1000, 562), hasAttribute: () => video};
+    const main = {...box(96, 100, 1000, 700), querySelector: () => player};
+    const side = {...box(sideLeft, 72, 400, 800), querySelector: () => null};
+    const page = {
+      ...box(0, 0, 1440, 900),
+      offsetWidth: 1440,
+      querySelector: q => (q === '#main-panel' ? main : side),
+      style: {
+        getPropertyValue: name => vars[name] || '',
+        setProperty: (name, value) => (vars[name] = value),
+        removeProperty: name => delete vars[name]
+      }
+    };
+    const c = vm.createContext({
+      innerWidth,
+      active: () => true,
+      layoutEl: () => ({hasAttribute: () => open}),
+      root: {
+        dataset: {ytmlsVideoStyle: style},
+        classList: {
+          toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
+          contains: name => classes.has(name)
+        }
+      }
+    });
+    vm.runInContext(code + ';globalThis.fit = fitVideo;', c);
+    c.fit(page);
+    const first = {...vars};
+    if (style === 'fit') {
+      c.fit(page);
+      assert.deepEqual(vars, first, 'the same again: it does not shrink step by step');
+    }
+    return {vars: first, full: classes.has('ytmls-am-video-full')};
+  };
+  assert.equal(run().vars['--ytmls-am-video-max'], '972px', '32px before the lyrics');
+  assert.equal(run({sideLeft: 1022}).vars['--ytmls-am-video-max'], '894px', 'a wider lyrics column');
+  assert.equal(run({scale: 0.93}).vars['--ytmls-am-video-max'], '972px', 'the same while the page opens');
+  assert.deepEqual(run({video: false}).vars, {});
+  assert.deepEqual(run({open: false}).vars, {});
+  assert.deepEqual(run({sideLeft: 96}).vars, {}, 'the lyrics below: left alone');
+  const full = run({style: 'full'});
+  assert.equal(full.full, true);
+  assert.deepEqual(full.vars, {'--ytmls-am-video-x': '-96px', '--ytmls-am-video-y': '-200px'}, 'to the corner');
+  assert.equal(run({style: 'full', innerWidth: 900}).full, false, 'not in a narrow window');
+});

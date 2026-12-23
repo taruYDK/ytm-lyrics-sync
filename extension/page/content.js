@@ -374,6 +374,7 @@ const PAGE_SETTINGS = [
   'fullscreenIdleCenter',
   'outroCoverFlight',
   'showAvToggle',
+  'videoStyle',
   'lyricsWeight',
   'lyricsSpacing',
   'providerOrder',
@@ -1130,7 +1131,7 @@ function applySettingChanges(changes) {
     applySettings();
     scheduleTrackingRealignment();
   }
-  if (changes.wordGlow || changes.showAvToggle) applySettings();
+  if (changes.wordGlow || changes.showAvToggle || changes.videoStyle) applySettings();
   if (changes.lyricsWeight || changes.lyricsSpacing) applyLyricsTypeSettings();
   // Turned on in the outro: the card comes now; turned off: it goes.
   if (changes.outroNextSong && typeof showOutroNext === 'function') {
@@ -3641,6 +3642,8 @@ function applySettings() {
   }
   // YouTube Music's 曲／動画 switch hidden (playing-screen.css).
   setData(document.documentElement, 'ytmlsAvHidden', String(Boolean(STATE.enabled && STATE.showAvToggle === false)));
+  // How the video is shown (apple-shell.js fitVideo, apple-shell.css).
+  setData(document.documentElement, 'ytmlsVideoStyle', STATE.enabled && STATE.videoStyle === 'full' ? 'full' : 'fit');
   if (resyncButtonEl && resyncButtonEl.hidden !== !STATE.enabled) resyncButtonEl.hidden = !STATE.enabled;
   if (trackTimingButtonEl && trackTimingButtonEl.hidden !== !STATE.enabled) trackTimingButtonEl.hidden = !STATE.enabled;
   updateLyricsToolsUi();

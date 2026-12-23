@@ -2710,13 +2710,99 @@ html.ytmls-am
   margin: 0 !important;
 }
 
-/* The video kept clear of the lyrics column (apple-shell.js, fitVideo). */
-html.ytmls-am
+/* The video in the room beside the lyrics (apple-shell.js, fitVideo). */
+html.ytmls-am:not(.ytmls-am-video-full)
   ytmusic-player-page[style*='--ytmls-am-video-max']
   #main-panel
   > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER']) {
+  position: relative !important;
+  align-self: flex-start !important;
+  width: var(--ytmls-am-video-max) !important;
   max-width: var(--ytmls-am-video-max) !important;
+  height: auto !important;
+  aspect-ratio: 16 / 9;
   max-height: calc(var(--ytmls-am-video-max) * 9 / 16) !important;
+  margin-left: var(--ytmls-am-video-left, 0px) !important;
+  margin-right: 0 !important;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.4);
+}
+
+/* In both ways the holders around the video take the player's size at once (YouTube Music sets the
+   video's own size a moment later). */
+html.ytmls-am
+  ytmusic-player-page:is([style*='--ytmls-am-video-max'], [style*='--ytmls-am-video-x'])
+  #main-panel
+  > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER'])
+  :is(#player, #song-media-window, #song-video, #movie_player, .html5-video-container) {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+}
+html.ytmls-am
+  ytmusic-player-page:is([style*='--ytmls-am-video-max'], [style*='--ytmls-am-video-x'])
+  #main-panel
+  > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER'])
+  video {
+  left: 0 !important;
+  top: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  border-radius: 0 !important;
+}
+
+/* The video over the whole window, behind the lyrics (設定の「動画の見せ方」: 画面いっぱい). The shade on the right keeps the lyrics readable. */
+html.ytmls-am.ytmls-am-video-full
+  ytmusic-player-page
+  #main-panel
+  > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER']) {
+  position: fixed !important;
+  inset: auto !important;
+  left: var(--ytmls-am-video-x, 0px) !important;
+  top: var(--ytmls-am-video-y, 0px) !important;
+  z-index: -1 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  overflow: hidden;
+}
+html.ytmls-am.ytmls-am-video-full
+  ytmusic-player-page
+  #main-panel
+  > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER'])
+  video {
+  object-fit: cover !important;
+}
+html.ytmls-am.ytmls-am-video-full
+  ytmusic-player-page
+  #main-panel
+  > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER'])::after {
+  content: '' !important;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent 35%, rgb(0 0 0 / 0.68) 62%), linear-gradient(rgb(0 0 0 / 0.5), transparent 16%) !important;
+}
+/* The empty column lets presses through to the video (play and pause); what is in it still takes them. */
+html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel {
+  justify-content: flex-start !important;
+  overflow: visible !important;
+  pointer-events: none;
+}
+html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel > * {
+  pointer-events: auto;
 }
 
 /* Shuffle and repeat at the ends of the fullscreen lyrics' playback row: smaller and quieter, in the

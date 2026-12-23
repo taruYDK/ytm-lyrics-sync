@@ -28,6 +28,7 @@ const PAGE_SETTINGS = [
   'fullscreenIdleCenter',
   'outroCoverFlight',
   'showAvToggle',
+  'videoStyle',
   'lyricsWeight',
   'lyricsSpacing',
   'providerOrder',

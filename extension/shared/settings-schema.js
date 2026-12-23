@@ -75,6 +75,7 @@ globalThis.YTMLSSettings = (() => {
     outroCoverFlight: flag(true), // 曲が変わるとき、次の曲のジャケットを飛ばす
     pauseFadeMs: choice([0, 300, 700], 300), // 一時停止のフェード
     levelSongs: flag(true), // 曲ごとの音量をそろえる
+    videoStyle: choice(['fit', 'full'], 'fit'), // 動画の見せ方：横長のまま・画面いっぱい
     showAvToggle: flag(true), // 再生画面の「曲／動画」ボタン
     lyricsWeight: choice(['light', 'normal', 'heavy'], 'normal'), // 文字の太さ
     lyricsSpacing: choice(['narrow', 'normal', 'wide'], 'normal'), // 行の間隔
