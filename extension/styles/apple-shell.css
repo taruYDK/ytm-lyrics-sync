@@ -3704,9 +3704,17 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
    The page's video already covers the window, behind everything: the view lets it through and the rest
    of the page is hidden. Nothing is copied or moved, so it plays on as it is. When the next song has no
    video, ytmls-am-video-full goes and the usual view (artwork, moving background) is back. The page is
-   hidden only while the view is open; the view's own look stays until it has faded away.    With the Now Playing page closed ytmls-am-video-full stays, but there is no video behind: the usual view. */
-html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open {
-  --ytmls-am-video-shade: none; /* the view's own, below */
+   hidden only while the view is open; the view's own look stays until it has faded away. With
+   the Now Playing page closed ytmls-am-video-full stays, but there is no video behind: the usual view. */
+/* The view has shades of its own (below): the page's goes as they come, and is back as they go. */
+html.ytmls-am-video-full.ytmls-am-page-open ytmusic-player-page #main-panel > ytmusic-player[video-mode]::after {
+  transition: opacity 0.2s ease;
+}
+html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open
+  ytmusic-player-page
+  #main-panel
+  > ytmusic-player[video-mode]::after {
+  opacity: 0;
 }
 html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen {
   background: transparent;
@@ -3825,8 +3833,7 @@ html.ytmls-am-video-full.ytmls-am-page-open
 html.ytmls-am-video-full.ytmls-am-page-open .ytmls-full-shade {
   display: block;
 }
-.ytmls-full-shade-lyrics,
-.ytmls-full-look.is-video::after {
+.ytmls-full-shade-lyrics {
   background: linear-gradient(90deg, transparent 20%, rgb(0 0 0 / 0.72) 50%);
 }
 .ytmls-full-shade-controls {
@@ -3836,8 +3843,7 @@ html.ytmls-am-video-full.ytmls-am-page-open .ytmls-full-shade {
 }
 /* The compact layout has the lyrics across the whole window. */
 @media (max-width: 860px), (max-height: 520px) {
-  .ytmls-full-shade-lyrics,
-  .ytmls-full-look.is-video::after {
+  .ytmls-full-shade-lyrics {
     background: rgb(0 0 0 / 0.6);
   }
 }
@@ -3883,10 +3889,10 @@ html.ytmls-am-video-full.ytmls-am-page-open
   height: 100%;
   object-fit: cover;
 }
-.ytmls-full-look.is-video::after {
-  content: '';
-  position: absolute;
-  inset: 0;
+.ytmls-full-look > .ytmls-full-shade {
+  display: block;
+  z-index: 0;
+  transition: none;
 }
 .ytmls-full-cover-copy {
   position: fixed;

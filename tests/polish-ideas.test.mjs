@@ -223,7 +223,7 @@ test("review 19: turning the extension off in an outro takes the card and its co
 test('fullscreen: Space presses the menu rows and the next-song card when reached with the keyboard', () => {
   assert.match(
     read('src/content/practice.js'),
-    /if \(target\?\.matches\?\.\(':focus-visible'\) && target\.closest\('#ytmls-more, \.ytmls-outro-next'\)\) return;/
+    /if \(target\?\.matches\?\.\(':focus-visible'\) && target\.closest\('#ytmls-more, \.ytmls-outro-next, \.ytmls-full-video'\)\) return;/
   );
 });
 

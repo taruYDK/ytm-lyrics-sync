@@ -373,15 +373,15 @@ function bindFullscreenKeys(box) {
       }
       closePracticeFullscreen();
     } else if (e.key === 'Tab') {
-      const buttons = [...box.querySelectorAll('button:not(:disabled)')];
-      const first = buttons[0];
-      const last = buttons.at(-1);
-      if (e.shiftKey && document.activeElement === first) {
+      // Round and round inside the view, over what can be seen (今の歌詞に戻る, the last one, is mostly hidden).
+      const stops = [...box.querySelectorAll('button:not(:disabled), summary, input, [tabindex]')].filter(
+        el => el.tabIndex >= 0 && el.checkVisibility({checkVisibilityCSS: true})
+      );
+      const [first, last] = [stops[0], stops.at(-1)];
+      const at = document.activeElement;
+      if (e.shiftKey ? at === first || at === box : at === last) {
         e.preventDefault();
-        last?.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first?.focus();
+        (e.shiftKey ? last : first)?.focus();
       }
     }
   });

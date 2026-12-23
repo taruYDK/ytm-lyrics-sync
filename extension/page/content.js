@@ -11703,9 +11703,10 @@ function handlePracticeFullscreenSpace(event) {
   ) {
     return;
   }
-  // Reached with the keyboard: Space presses the "…" menu's rows and the next-song card. After a click
+  // Reached with the keyboard: Space presses the "…" menu's rows, the next-song card and 曲／動画／歌詞. After a click
   // on them it still plays and pauses.
-  if (target?.matches?.(':focus-visible') && target.closest('#ytmls-more, .ytmls-outro-next')) return;
+  if (target?.matches?.(':focus-visible') && target.closest('#ytmls-more, .ytmls-outro-next, .ytmls-full-video'))
+    return;
   box.spaceHandled = true;
   event.preventDefault();
   event.stopImmediatePropagation();
@@ -12260,15 +12261,15 @@ function bindFullscreenKeys(box) {
       }
       closePracticeFullscreen();
     } else if (e.key === 'Tab') {
-      const buttons = [...box.querySelectorAll('button:not(:disabled)')];
-      const first = buttons[0];
-      const last = buttons.at(-1);
-      if (e.shiftKey && document.activeElement === first) {
+      // Round and round inside the view, over what can be seen (今の歌詞に戻る, the last one, is mostly hidden).
+      const stops = [...box.querySelectorAll('button:not(:disabled), summary, input, [tabindex]')].filter(
+        el => el.tabIndex >= 0 && el.checkVisibility({checkVisibilityCSS: true})
+      );
+      const [first, last] = [stops[0], stops.at(-1)];
+      const at = document.activeElement;
+      if (e.shiftKey ? at === first || at === box : at === last) {
         e.preventDefault();
-        last?.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first?.focus();
+        (e.shiftKey ? last : first)?.focus();
       }
     }
   });
@@ -13655,7 +13656,7 @@ globalThis.ytmlsFullscreenVideoChange = (toVideo, still) => {
   const settle = () => updateFullscreenVideoButtons(box);
   if (!playerFeedbackEnabled()) return settle;
   box.videoFade?.();
-  const copies = [toVideo ? copyFullscreenBackground(box) : copyFullscreenVideo(still)];
+  const copies = [toVideo ? copyFullscreenBackground(box) : copyFullscreenVideo(box, still)];
   const cover = toVideo && box.querySelector('.ytmls-full-now .ytmls-full-cover');
   const at = cover && !cover.hidden && cover.getBoundingClientRect();
   if (at?.width) {
@@ -13681,9 +13682,15 @@ globalThis.ytmlsFullscreenVideoChange = (toVideo, still) => {
     motions[0].finished.then(end, end);
   };
 };
-function copyFullscreenVideo(still) {
+// With the shades as they are now (歌詞 off or the controls faded: without them).
+function copyFullscreenVideo(box, still) {
   const copy = fullscreenNowPart('div', 'ytmls-full-look is-video', {'aria-hidden': 'true'});
   if (still) copy.append(still);
+  for (const shade of box.querySelectorAll(':scope > .ytmls-full-shade')) {
+    const same = shade.cloneNode();
+    same.style.opacity = getComputedStyle(shade).opacity;
+    copy.append(same);
+  }
   return copy;
 }
 function copyFullscreenBackground(box) {

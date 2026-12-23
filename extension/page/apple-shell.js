@@ -2693,12 +2693,14 @@ function fitVideo(page) {
   const wasFull = root.classList.contains('ytmls-am-video-full');
   const next = Boolean(shown && full);
   let inView = null;
-  if (next !== wasFull) {
+  if (!next) pictureSince = 0;
+  if (next !== wasFull && root.classList.contains('ytmls-fullscreen-open')) {
     // Under the fullscreen lyrics the change is a soft one of its own (fullscreen-video.js).
     if (next && waitForPicture(page, player)) return;
-    const change = globalThis.ytmlsFullscreenVideoChange;
-    inView = change?.(next, next ? null : videoPress?.still || videoStill(player?.querySelector('video')));
-    if (inView) videoPress = null;
+    const press = takeVideoPress();
+    const still = next ? null : press?.still || videoStill(player?.querySelector('video'));
+    inView = globalThis.ytmlsFullscreenVideoChange?.(next, still);
+    if (!inView) videoPress = press;
   }
   root.classList.toggle('ytmls-am-video-full', next);
   inView?.();
@@ -2747,14 +2749,12 @@ function fitVideo(page) {
 let pictureSince = 0;
 let pictureTimer = 0;
 function waitForPicture(page, player) {
-  if (!root.classList.contains('ytmls-fullscreen-open')) return false;
   const video = player.querySelector('video');
   const now = performance.now();
-  if (now - pictureSince > 4000) pictureSince = now;
+  pictureSince ||= now;
   const wait = video && !(video.readyState >= 2 && video.videoWidth) && now - pictureSince < 2500;
   clearTimeout(pictureTimer);
   if (wait) pictureTimer = setTimeout(() => fitVideo(page), 100);
-  else pictureSince = 0;
   return Boolean(wait);
 }
 // The moment 動画 is chosen or a column changes its width, before it is drawn: the video comes up

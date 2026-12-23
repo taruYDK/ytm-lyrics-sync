@@ -70,7 +70,7 @@ globalThis.ytmlsFullscreenVideoChange = (toVideo, still) => {
   const settle = () => updateFullscreenVideoButtons(box);
   if (!playerFeedbackEnabled()) return settle;
   box.videoFade?.();
-  const copies = [toVideo ? copyFullscreenBackground(box) : copyFullscreenVideo(still)];
+  const copies = [toVideo ? copyFullscreenBackground(box) : copyFullscreenVideo(box, still)];
   const cover = toVideo && box.querySelector('.ytmls-full-now .ytmls-full-cover');
   const at = cover && !cover.hidden && cover.getBoundingClientRect();
   if (at?.width) {
@@ -96,9 +96,15 @@ globalThis.ytmlsFullscreenVideoChange = (toVideo, still) => {
     motions[0].finished.then(end, end);
   };
 };
-function copyFullscreenVideo(still) {
+// With the shades as they are now (歌詞 off or the controls faded: without them).
+function copyFullscreenVideo(box, still) {
   const copy = fullscreenNowPart('div', 'ytmls-full-look is-video', {'aria-hidden': 'true'});
   if (still) copy.append(still);
+  for (const shade of box.querySelectorAll(':scope > .ytmls-full-shade')) {
+    const same = shade.cloneNode();
+    same.style.opacity = getComputedStyle(shade).opacity;
+    copy.append(same);
+  }
   return copy;
 }
 function copyFullscreenBackground(box) {

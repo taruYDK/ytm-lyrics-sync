@@ -54,7 +54,7 @@ test('fullscreen video: the page changes over as before when no view is open', (
   assert.match(video, /if \(!wasFull && !inView\) growVideo\(page, player\);/);
   assert.match(
     video,
-    /function waitForPicture\(page, player\) \{\s*if \(!root\.classList\.contains\('ytmls-fullscreen-open'\)\) return false;/,
+    /root\.classList\.contains\('ytmls-fullscreen-open'\)\) \{[^}]*?if \(next && waitForPicture\(page, player\)\) return;/,
     'only the view waits'
   );
 });
@@ -69,4 +69,52 @@ test('fullscreen 歌詞 off: lyrics, next-song card and their shade go; only ove
   assert.match(rule[2], /visibility: hidden/, 'nothing left to press or to reach with Tab');
   // Its state hangs on the view, so the next opening starts with the lyrics.
   assert.doesNotMatch(read('extension/shared/settings-schema.js'), /lyricsOff/);
+});
+
+test('fullscreen over the video: one shade at a time, as the view opens, closes and changes over', () => {
+  const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
+  // The page's own shade goes and comes back softly with the view (it went in one frame: bright, then double).
+  assert.match(css, /ytmusic-player\[video-mode\]::after \{ transition: opacity 0\.2s ease; \}/);
+  assert.match(
+    css,
+    /ytmls-fullscreen-open ytmusic-player-page #main-panel > ytmusic-player\[video-mode\]::after \{ opacity: 0; \}/
+  );
+  // The copy of the video takes the shades as they are (歌詞 off: none), not always the full one.
+  assert.match(read('src/content/fullscreen-video.js'), /same\.style\.opacity = getComputedStyle\(shade\)\.opacity;/);
+  // A press that led to nothing is too old for a later song: its picture is not used (takeVideoPress).
+  assert.doesNotMatch(read('src/apple-shell/video.js'), /videoPress\?\.still/);
+});
+
+test('fullscreen: Tab goes round inside the view, over what can be seen', () => {
+  const source = read('src/content/practice-fullscreen.js');
+  const stop = (name, seen = true, tabIndex = 0) => ({
+    name,
+    tabIndex,
+    checkVisibility: () => seen,
+    focus: () => (context.document.activeElement = all.find(el => el.name === name))
+  });
+  const all = [
+    stop('menu'),
+    stop('row', false),
+    stop('close'),
+    stop('option', true, -1),
+    stop('lyrics'),
+    stop('back', false)
+  ];
+  let handler;
+  const box = {querySelectorAll: () => all, addEventListener: (_, fn) => (handler = fn)};
+  const context = vm.createContext({document: {activeElement: null}});
+  const start = source.indexOf('function bindFullscreenKeys');
+  vm.runInContext(source.slice(start, source.indexOf('\n}\n', start) + 3), context);
+  context.bindFullscreenKeys(box);
+  const press = (from, shiftKey = false) => {
+    context.document.activeElement = from;
+    let stopped = false;
+    handler({key: 'Tab', shiftKey, preventDefault: () => (stopped = true)});
+    return stopped ? context.document.activeElement.name : 'browser';
+  };
+  assert.equal(press(all[4]), 'menu');
+  assert.equal(press(all[0], true), 'lyrics');
+  assert.equal(press(box, true), 'lyrics');
+  assert.equal(press(all[0]), 'browser', 'in between the browser moves on by itself');
 });
