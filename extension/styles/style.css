@@ -2941,6 +2941,21 @@ html.ytmls-fullscreen-still #ytmls-panel :is(.ytmls-line, .ytmls-word) {
   color: transparent;
   -webkit-text-fill-color: transparent;
 }
+/* The fill is a background cut to the shape of the letters, and a background ends at its box: what a
+   letter reaches past it (the tail of y and j, the bar of t, the hook of f) was cut off straight. So
+   each box that is filled is a little larger, with a margin that takes the room back: the letters
+   stay where they are. Not above and below a word with furigana: it is not filled itself, and its
+   line would be drawn lower. */
+:is(#ytmls-panel, #ytmls-fullscreen)
+  :is(.ytmls-word, .ytmls-line-text, .ytmls-reading-plain, .ytmls-ruby > :is(rb, rt)) {
+  padding-inline: 0.08em;
+  margin-inline: -0.08em;
+}
+:is(#ytmls-panel, #ytmls-fullscreen)
+  :is(.ytmls-word:not([data-reading-parts='true']), .ytmls-line-text, .ytmls-reading-plain) {
+  padding-block: 0.12em;
+  margin-block: -0.12em;
+}
 html.music-glass
   :is(#ytmls-panel .ytmls-line.ytmls-active, #ytmls-fullscreen .ytmls-full-line.active)
   > .ytmls-line-text {
