@@ -33,3 +33,27 @@ test('extension layout contains manifest resources and local page/script depende
   for (const file of files) assert.ok(fs.existsSync(new URL(file, root)), String(file));
   assert.equal(m.version, JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
 });
+
+test('docs: every setting on the settings page is explained in docs/SETTINGS.md', () => {
+  const html = fs.readFileSync(new URL('../extension/popup/popup.html', import.meta.url), 'utf8');
+  const plain = text => text.replace(/<[^>]+>/g, '').replace(/\s+/g, '');
+  const listed = plain(fs.readFileSync(new URL('../docs/SETTINGS.md', import.meta.url), 'utf8'));
+  const names = [...html.matchAll(/<(label|span|div) class="label"[^>]*>([\s\S]*?)<\/\1>/g)].map(m => plain(m[2]));
+  assert.ok(names.length > 30, `found ${names.length} names`);
+  // Not a setting: the line that says whether a new version is out.
+  for (const name of names) if (name !== '新しいバージョン') assert.ok(listed.includes(`|${name}`), `missing: ${name}`);
+});
+
+test('docs: the links between the pages of explanation lead somewhere', () => {
+  const root = new URL('../', import.meta.url);
+  const pages = ['README.md', 'CLAUDE.md', 'CHANGELOG.md', '.github/CONTRIBUTING.md'].concat(
+    fs.readdirSync(new URL('docs/', root)).flatMap(name => (name.endsWith('.md') ? [`docs/${name}`] : []))
+  );
+  for (const page of pages) {
+    // Without the code samples (`…`): RELEASING.md shows the shape of a link there.
+    const text = fs.readFileSync(new URL(page, root), 'utf8').replace(/```[\s\S]*?```|`[^`\n]*`/g, '');
+    for (const [, link] of text.matchAll(/\]\((?!https?:|mailto:|#)([^)#\s]+)/g)) {
+      assert.ok(fs.existsSync(new URL(link, new URL(page, root))), `${page}: ${link}`);
+    }
+  }
+});
