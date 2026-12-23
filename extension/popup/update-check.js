@@ -123,7 +123,11 @@
       // worked); the version from that earlier check is kept, so アップデートあり still shows if it was newer.
       latest = {...(latest || {}), error: true, checkedAt: Date.now()};
     }
-    await chrome.storage.local.set({ytmlsUpdateLatest: latest});
+    try {
+      await chrome.storage.local.set({ytmlsUpdateLatest: latest});
+    } catch (_) {
+      // Not kept (it is asked again next time): the answer still shows, and 今すぐ確認 comes back.
+    }
     if (checkNow) checkNow.disabled = false;
     render(latest, true);
   }
@@ -132,8 +136,15 @@
     void check(true);
   });
   toggle?.addEventListener('change', async () => {
-    await chrome.storage.local.set({ytmlsUpdateCheckEnabled: toggle.checked});
-    void check(false);
+    let failed = false;
+    try {
+      await chrome.storage.local.set({ytmlsUpdateCheckEnabled: toggle.checked});
+    } catch (_) {
+      failed = true;
+    }
+    // Not saved: the switch goes back to what is (check reads it again), and it says so.
+    await check(false);
+    if (failed) say('保存できませんでした。もう一度お試しください。');
   });
   void check(false);
 })();

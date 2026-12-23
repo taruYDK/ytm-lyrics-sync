@@ -161,10 +161,6 @@ function bindMoreMenu(more, moreToggle, menu, diagnosticDetails) {
       diagnosticDetails.open = false;
       return;
     }
-    // As tall as the window allows below it, so the whole menu shows (it scrolls only when it cannot).
-    menu.style.maxHeight = '';
-    const top = menu.getBoundingClientRect().top;
-    if (top > 0) menu.style.maxHeight = `${Math.max(240, Math.floor(window.innerHeight - top - 12))}px`;
     fitMoreMenu(more, menu);
     if (typeof updateHelpfulUi === 'function') updateHelpfulUi();
   });

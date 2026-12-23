@@ -87,6 +87,12 @@
     link.href = /^https:\/\/github\.com\//.test(String(state.latest.url || '')) ? state.latest.url : RELEASES;
     place();
   }
+  // Asks the background to check (it decides whether it is time to).
+  const askForCheck = () => {
+    try {
+      chrome.runtime.sendMessage({type: 'YTMLS_UPDATE_CHECK'}, () => void chrome.runtime.lastError);
+    } catch (_) {}
+  };
   chrome.storage.local.get(
     {ytmlsUpdateCheckEnabled: true, ytmlsUpdateLatest: null, ytmlsUpdateDismissed: ''},
     stored => {
@@ -97,10 +103,7 @@
         dismissed: stored.ytmlsUpdateDismissed || ''
       };
       render();
-      // Ask the background to check (it decides whether it is time to).
-      try {
-        chrome.runtime.sendMessage({type: 'YTMLS_UPDATE_CHECK'}, () => void chrome.runtime.lastError);
-      } catch (_) {}
+      askForCheck();
     }
   );
   chrome.storage.sync?.get({enabled: true}, stored => {
@@ -122,13 +125,8 @@
     if (pill && wanted() && !document.hidden) place();
   }, 2000);
   // A tab left open for days asks again now and then (the background checks at most every 12 h).
-  const askAgain = () => {
-    try {
-      chrome.runtime.sendMessage({type: 'YTMLS_UPDATE_CHECK'}, () => void chrome.runtime.lastError);
-    } catch (_) {}
-  };
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) askAgain();
+    if (!document.hidden) askForCheck();
   });
-  setInterval(askAgain, 3600 * 1000);
+  setInterval(askForCheck, 3600 * 1000);
 })();

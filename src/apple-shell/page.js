@@ -411,6 +411,8 @@ function putPageBack() {
   // Switched off: everything is put back once, then the regular check rests (it searched the
   // page every 0.7 seconds for as long as the Mac-style screen was off).
   if (inactiveCleaned && !fullscreenAmbient) return;
+  // A new cover still waiting its moment (updateAmbient) would put a background back after this.
+  if (!fullscreenAmbient) clearTimeout(ambientPendingTimer);
   const all = selector => document.querySelectorAll(selector);
   root.classList.remove(
     'ytmls-am',

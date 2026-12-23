@@ -177,14 +177,14 @@ function renderLyricsEditPane() {
   const message = paneMessage('ytmls-edit-message');
 
   // What both 保存 and 元の歌詞に戻す do: store it, then show the lyrics as they are now.
-  const store = async (change, done) => {
+  const store = async change => {
     reset.disabled = save.disabled = true;
     try {
       await change();
       if (videoId !== getAuthoritativeVideoId()) return;
       applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
       closeLyricsToolsPane();
-      done?.();
+      if (typeof showSavedPop === 'function') showSavedPop();
     } catch (error) {
       message.say(`保存できませんでした: ${error.message}`, true);
     } finally {
@@ -200,12 +200,7 @@ function renderLyricsEditPane() {
   deleteSelectedLines.setAttribute('aria-description', 'カーソルがある行、または選択範囲の行を空欄にします');
   const reset = paneButton('元の歌詞に戻す', 'ytmls-tools-secondary', () => {
     if (!window.confirm('編集を消して、元の歌詞に戻しますか？')) return;
-    store(
-      () => deleteLyricsEditEntry(videoId, candidate.id),
-      () => {
-        if (typeof showSavedPop === 'function') showSavedPop();
-      }
-    );
+    store(() => deleteLyricsEditEntry(videoId, candidate.id));
   });
   reset.disabled = !savedEdit;
   // Like a Mac dialog: キャンセル and 保存 at the right end (the main action last), the line and

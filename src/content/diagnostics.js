@@ -45,16 +45,7 @@ function diagnosticText(snapshot = diagnosticSnapshot(), detailed = false) {
     ].join('\n');
   }
   return [
-    `Extension: ${snapshot.version}`,
-    `State: ${snapshot.health.label}`,
-    `Video ID: ${snapshot.videoId}`,
-    `Provider: ${snapshot.provider}`,
-    `Sync: ${snapshot.sync}`,
-    `Candidates: ${snapshot.candidates}`,
-    `Offset points: ${snapshot.offsetPoints}`,
-    `Player source: ${snapshot.playerSource}`,
-    `Pinned lyrics: ${snapshot.pinned ? 'yes' : 'no'}`,
-    `Local lyrics: ${snapshot.local ? 'yes' : 'no'}`,
+    ...basic,
     `Glass lens: ${typeof glassLensDiagnostics === 'function' ? glassLensDiagnostics() : 'n/a'}`,
     `Guide layout: ${guideLayoutDiagnostics()}`,
     `Player page layout: ${playerPageLayoutDiagnostics()}`,
@@ -143,8 +134,6 @@ function playerSizeDiagnostics() {
   return `window=${innerWidth}x${innerHeight} page=[${box(page)} attrs:${attrs(page)} vars:${vars(page)}] main=[${box(main)}] player=[${box(player)} attrs:${attrs(player)} style:${String(player?.getAttribute('style') || '-').slice(0, 120)}] art=[${box(art)} style:${String(art?.getAttribute('style') || '-').slice(0, 80)}] img=[${img ? `${Math.round(img.getBoundingClientRect().width)} natural:${img.naturalWidth}x${img.naturalHeight} shown:${(String(img.currentSrc || img.src || '').match(/=(?:w|s)(\d+)/) || [])[1] || '?'}px sharp:${img.dataset.ytmlsSharp ? 'yes' : 'no'}` : '-'}] side=[${box(side)}] sideTabs=[${at(side?.querySelector('tp-yt-paper-tabs'))}] sideLyrics=[${at(side?.querySelector('#ytmls-panel'))}]`;
 }
 
-// Mac-style screen: how many of YouTube Music's parts that the Apple-style rules target are on the
-// page (counts and tag names only), to see which ones the real page uses.
 // YouTube Music's notification popups (the Mac-style screen restyles them): their element names,
 // which YouTube changes now and then. They stay in the page, hidden, after they close.
 function toastDiagnostics() {
@@ -266,6 +255,8 @@ function coveringElementText(el) {
   return `${elementName(el)}(${rect} pe:${cs.pointerEvents} op:${cs.opacity} bg:${cs.backgroundColor}${backdrop}${shadow})`;
 }
 
+// Mac-style screen: how many of YouTube Music's parts that the Apple-style rules target are on the
+// page (counts and tag names only), to see which ones the real page uses.
 function macPagesDiagnostics() {
   try {
     const count = selector => document.querySelectorAll(selector).length;
@@ -541,7 +532,6 @@ function updateDiagnosticsSummary() {
   const sync = syncLevelShortLabel(snapshot.sync);
   const summary = `状態：${snapshot.health.label}  •  曲ID：${snapshot.videoId}  •  歌詞：${snapshot.provider}  •  同期：${sync}  •  候補：${snapshot.candidates}件`;
   if (diagnosticsSummaryEl.textContent !== summary) diagnosticsSummaryEl.textContent = summary;
-  // Construct the detailed tooltip only when requested.
 }
 
 async function copyDiagnostics(detailed = false) {

@@ -4,7 +4,6 @@
   let layout;
   let active = false;
   let discovery;
-  let lastTouch;
   let playerPage = null;
   const state = new MutationObserver(sync);
   function sync() {
@@ -67,26 +66,15 @@
     'wheel',
     event => {
       if (!active || event.ctrlKey || event.metaKey || !event.cancelable) return;
-      if (!canScroll(event, event.deltaX, event.deltaY)) event.preventDefault();
+      if (!canScroll(event)) event.preventDefault();
     },
     {capture: true, passive: false}
   );
   window.addEventListener(
-    'touchstart',
-    event => {
-      lastTouch = event.touches.length === 1 ? {x: event.touches[0].clientX, y: event.touches[0].clientY} : null;
-    },
-    {passive: true}
-  );
-  window.addEventListener(
     'touchmove',
     event => {
-      if (!active || !lastTouch || event.touches.length !== 1) return;
-      const touch = event.touches[0];
-      const dx = lastTouch.x - touch.clientX;
-      const dy = lastTouch.y - touch.clientY;
-      lastTouch = {x: touch.clientX, y: touch.clientY};
-      if (event.cancelable && !canScroll(event, dx, dy)) event.preventDefault();
+      if (!active || event.touches.length !== 1) return;
+      if (event.cancelable && !canScroll(event)) event.preventDefault();
     },
     {capture: true, passive: false}
   );

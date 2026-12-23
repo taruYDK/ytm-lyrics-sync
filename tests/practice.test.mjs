@@ -285,7 +285,7 @@ test('startup reads retry transient errors and allow manual recovery after bound
     const failed = h.run(`loadPracticeSettings('${area}')`);
     while (timers.length) timers.shift()();
     assert.equal(await failed, false);
-    assert(h.run(`practiceLoadErrors.${area}`).includes('再試行できます'));
+    assert(h.run(`practiceLoadErrors.${area}`).includes('ページを再読み込み'));
     failures = 0;
     assert.equal(await h.run(`loadPracticeSettings('${area}')`), true);
     assert.equal(h.run(`practiceLoadErrors.${area}`), undefined);

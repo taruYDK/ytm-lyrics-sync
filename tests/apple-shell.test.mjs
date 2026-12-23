@@ -73,6 +73,7 @@ function runShell({nav = null, bar = null, stored = {}} = {}) {
       location: {pathname: '/'},
       setInterval() {},
       setTimeout() {},
+      clearTimeout() {},
       requestAnimationFrame: fn => fn(),
       addEventListener() {},
       window: {addEventListener() {}}

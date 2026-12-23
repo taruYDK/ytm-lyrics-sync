@@ -97,7 +97,7 @@ test('Better Lyrics SSE: multi-line data is joined per the spec, keeping spaces 
   // One event split over three data lines, the last one without the optional space.
   const raw =
     'event: provider\ndata: {"provider":"lrclib",\ndata:   "results": {"synced": "[00:01.00]  a  b  "}\ndata:}\n\n';
-  const result = c.parseBetterLyricsSse(raw, 200, {title: 't', artist: 'a'});
+  const result = c.parseBetterLyricsSse(raw, {title: 't', artist: 'a'});
   assert.ok(result, 'the event is read');
   assert.deepEqual(synced, ['[00:01.00]  a  b  ']);
 });
@@ -938,5 +938,84 @@ test('backup page: the list starts with 10 songs, すべて選択 takes the ones
     [els.deleteBar.hidden, els.deleteTracks.hidden],
     [false, true],
     'a message: the bar without its button'
+  );
+});
+
+test('lyrics sources: a drag the browser cuts short does not change the order; letting go does', () => {
+  const run = type => {
+    const moves = [];
+    const c = vm.createContext({
+      document: {getElementById: () => ({})},
+      YTMLSSettings: {PROVIDERS: [], defaults: () => ({providerOrder: [], providerEnabled: {}})},
+      chrome: {storage: {sync: {get() {}}}},
+      moves
+    });
+    vm.runInContext(read('extension/popup/provider-list.js'), c);
+    const classList = {add() {}, remove() {}};
+    const row = () => ({style: {}, classList, getBoundingClientRect: () => ({height: 40})});
+    const rows = [row(), row(), row()];
+    c.rows = rows;
+    vm.runInContext(
+      'moveProvider = (a, b) => moves.push([a, b]); providerList.querySelectorAll = () => rows; providerList.querySelector = () => null; providerList.classList = rows[0].classList;',
+      c
+    );
+    const on = {};
+    const handle = {
+      addEventListener: (name, fn) => (on[name] = fn),
+      removeEventListener: name => delete on[name]
+    };
+    c.startProviderDrag({button: 0, clientY: 0, pointerId: 1, currentTarget: handle, preventDefault() {}}, rows[0], 0);
+    on.pointermove({clientY: 80});
+    on[type]({type});
+    return {moves: JSON.stringify(moves), left: rows.filter(other => other.style.transform).length};
+  };
+  assert.deepEqual(run('pointercancel'), {moves: '[]', left: 0});
+  assert.equal(run('pointerup').moves, '[[0,2]]');
+});
+
+test('timing pane: ＋ 今の位置で区切る where a correction already is opens that one', () => {
+  const c = vm.createContext({STATE: {lines: []}});
+  vm.runInContext(read('src/content/timing-offset.js'), c);
+  vm.runInContext(
+    `var trackTimingSelectedPosition = null; var drawn = 0; var saved = 0;
+     getTrackOffsetVideoId = () => 'song'; getVideoElement = () => null;
+     getAuthoritativePlaybackTime = () => 50; getAuthoritativeDuration = () => 100;
+     getTrackTimingPoints = () => [{position: 0, offsetMs: 0}, {position: 0.502, offsetMs: 300}];
+     updateTrackTimingControl = () => { drawn++; }; saveCurrentTrackTimingPoints = () => { saved++; };
+     addCurrentTrackTimingPoint();`,
+    c
+  );
+  assert.equal(c.trackTimingSelectedPosition, 0.502);
+  assert.deepEqual([c.drawn, c.saved], [1, 0]);
+});
+
+test('update check switch: a save that fails puts the switch back and says so', async () => {
+  const parts = {};
+  const part = id => (parts[id] ||= {textContent: '', append() {}, addEventListener: (n, fn) => (parts[id][n] = fn)});
+  const c = vm.createContext({
+    document: {getElementById: part},
+    chrome: {
+      runtime: {getManifest: () => ({version: '3.8.7'})},
+      storage: {
+        local: {
+          get: async () => ({ytmlsUpdateCheckEnabled: false, ytmlsUpdateLatest: null}),
+          set: async () => {
+            throw new Error('full');
+          }
+        }
+      }
+    }
+  });
+  vm.runInContext(read('extension/popup/update-check.js'), c);
+  parts.updateCheckToggle.checked = true;
+  await parts.updateCheckToggle.change();
+  assert.equal(parts.updateCheckToggle.checked, false);
+  assert.match(parts.updateStatus.textContent, /保存できませんでした/);
+});
+
+test('Mac-style screen switched off: a new cover still waiting does not put a background back', () => {
+  assert.match(
+    read('extension/page/apple-shell.js'),
+    /if \(inactiveCleaned && !fullscreenAmbient\) return;[\s\S]{0,140}if \(!fullscreenAmbient\) clearTimeout\(ambientPendingTimer\);/
   );
 });

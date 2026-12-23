@@ -31,7 +31,8 @@ function moveProvider(from, to) {
 }
 
 // Dragging a provider row by its handle: the row follows the pointer, the rows it passes slide out
-// of its way, and on release the order is saved (a release where it started changes nothing).
+// of its way, and on release the order is saved (a release where it started, or a drag the browser
+// cut short, changes nothing).
 function startProviderDrag(event, row, from) {
   if (event.button !== 0) return;
   event.preventDefault();
@@ -53,12 +54,12 @@ function startProviderDrag(event, row, from) {
       other.style.transform = shift ? `translateY(${shift}px)` : '';
     });
   };
-  const end = () => {
+  const end = e => {
     handle.removeEventListener('pointermove', move);
     handle.removeEventListener('pointerup', end);
     handle.removeEventListener('pointercancel', end);
     providerList.classList.remove('is-sorting');
-    if (to === from) {
+    if (to === from || e.type === 'pointercancel') {
       row.classList.remove('is-dragging');
       rows.forEach(other => {
         other.style.transform = '';

@@ -2719,14 +2719,14 @@ function renderLyricsEditPane() {
   const message = paneMessage('ytmls-edit-message');
 
   // What both 保存 and 元の歌詞に戻す do: store it, then show the lyrics as they are now.
-  const store = async (change, done) => {
+  const store = async change => {
     reset.disabled = save.disabled = true;
     try {
       await change();
       if (videoId !== getAuthoritativeVideoId()) return;
       applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
       closeLyricsToolsPane();
-      done?.();
+      if (typeof showSavedPop === 'function') showSavedPop();
     } catch (error) {
       message.say(`保存できませんでした: ${error.message}`, true);
     } finally {
@@ -2742,12 +2742,7 @@ function renderLyricsEditPane() {
   deleteSelectedLines.setAttribute('aria-description', 'カーソルがある行、または選択範囲の行を空欄にします');
   const reset = paneButton('元の歌詞に戻す', 'ytmls-tools-secondary', () => {
     if (!window.confirm('編集を消して、元の歌詞に戻しますか？')) return;
-    store(
-      () => deleteLyricsEditEntry(videoId, candidate.id),
-      () => {
-        if (typeof showSavedPop === 'function') showSavedPop();
-      }
-    );
+    store(() => deleteLyricsEditEntry(videoId, candidate.id));
   });
   reset.disabled = !savedEdit;
   // Like a Mac dialog: キャンセル and 保存 at the right end (the main action last), the line and
@@ -2970,16 +2965,7 @@ function diagnosticText(snapshot = diagnosticSnapshot(), detailed = false) {
     ].join('\n');
   }
   return [
-    `Extension: ${snapshot.version}`,
-    `State: ${snapshot.health.label}`,
-    `Video ID: ${snapshot.videoId}`,
-    `Provider: ${snapshot.provider}`,
-    `Sync: ${snapshot.sync}`,
-    `Candidates: ${snapshot.candidates}`,
-    `Offset points: ${snapshot.offsetPoints}`,
-    `Player source: ${snapshot.playerSource}`,
-    `Pinned lyrics: ${snapshot.pinned ? 'yes' : 'no'}`,
-    `Local lyrics: ${snapshot.local ? 'yes' : 'no'}`,
+    ...basic,
     `Glass lens: ${typeof glassLensDiagnostics === 'function' ? glassLensDiagnostics() : 'n/a'}`,
     `Guide layout: ${guideLayoutDiagnostics()}`,
     `Player page layout: ${playerPageLayoutDiagnostics()}`,
@@ -3068,8 +3054,6 @@ function playerSizeDiagnostics() {
   return `window=${innerWidth}x${innerHeight} page=[${box(page)} attrs:${attrs(page)} vars:${vars(page)}] main=[${box(main)}] player=[${box(player)} attrs:${attrs(player)} style:${String(player?.getAttribute('style') || '-').slice(0, 120)}] art=[${box(art)} style:${String(art?.getAttribute('style') || '-').slice(0, 80)}] img=[${img ? `${Math.round(img.getBoundingClientRect().width)} natural:${img.naturalWidth}x${img.naturalHeight} shown:${(String(img.currentSrc || img.src || '').match(/=(?:w|s)(\d+)/) || [])[1] || '?'}px sharp:${img.dataset.ytmlsSharp ? 'yes' : 'no'}` : '-'}] side=[${box(side)}] sideTabs=[${at(side?.querySelector('tp-yt-paper-tabs'))}] sideLyrics=[${at(side?.querySelector('#ytmls-panel'))}]`;
 }
 
-// Mac-style screen: how many of YouTube Music's parts that the Apple-style rules target are on the
-// page (counts and tag names only), to see which ones the real page uses.
 // YouTube Music's notification popups (the Mac-style screen restyles them): their element names,
 // which YouTube changes now and then. They stay in the page, hidden, after they close.
 function toastDiagnostics() {
@@ -3191,6 +3175,8 @@ function coveringElementText(el) {
   return `${elementName(el)}(${rect} pe:${cs.pointerEvents} op:${cs.opacity} bg:${cs.backgroundColor}${backdrop}${shadow})`;
 }
 
+// Mac-style screen: how many of YouTube Music's parts that the Apple-style rules target are on the
+// page (counts and tag names only), to see which ones the real page uses.
 function macPagesDiagnostics() {
   try {
     const count = selector => document.querySelectorAll(selector).length;
@@ -3466,7 +3452,6 @@ function updateDiagnosticsSummary() {
   const sync = syncLevelShortLabel(snapshot.sync);
   const summary = `状態：${snapshot.health.label}  •  曲ID：${snapshot.videoId}  •  歌詞：${snapshot.provider}  •  同期：${sync}  •  候補：${snapshot.candidates}件`;
   if (diagnosticsSummaryEl.textContent !== summary) diagnosticsSummaryEl.textContent = summary;
-  // Construct the detailed tooltip only when requested.
 }
 
 async function copyDiagnostics(detailed = false) {
@@ -3854,10 +3839,6 @@ function bindMoreMenu(more, moreToggle, menu, diagnosticDetails) {
       diagnosticDetails.open = false;
       return;
     }
-    // As tall as the window allows below it, so the whole menu shows (it scrolls only when it cannot).
-    menu.style.maxHeight = '';
-    const top = menu.getBoundingClientRect().top;
-    if (top > 0) menu.style.maxHeight = `${Math.max(240, Math.floor(window.innerHeight - top - 12))}px`;
     fitMoreMenu(more, menu);
     if (typeof updateHelpfulUi === 'function') updateHelpfulUi();
   });
@@ -4476,7 +4457,9 @@ function addCurrentTrackTimingPoint() {
     trackTimingSelectedPosition = position;
     saveCurrentTrackTimingPoints(points);
   } else {
+    // One is here already: that one opens (nothing happened on the press before).
     trackTimingSelectedPosition = duplicate.position;
+    updateTrackTimingControl();
   }
 }
 
@@ -6514,7 +6497,7 @@ const BETTER_LYRICS_SERVICES = {
   }
 };
 
-function parseBetterLyricsSse(raw, duration, info) {
+function parseBetterLyricsSse(raw, info) {
   const candidates = [];
   for (const block of String(raw || '').split(/\n\n|\r\n\r\n/)) {
     const event = parseSseEvent(block);
@@ -6554,7 +6537,7 @@ async function fetchFromBetterLyricsV2(info, duration, trackKey) {
     // A sign-in that is no longer accepted (403, or 401): sign in again once.
     if ((res.status === 401 || res.status === 403) && authAttempt === 0) continue;
     if (!res.ok || typeof res.data !== 'string') return null;
-    return parseBetterLyricsSse(res.data, duration, info);
+    return parseBetterLyricsSse(res.data, info);
   }
   return null;
 }
@@ -6928,13 +6911,12 @@ async function fetchFromKaralyr(info, duration, trackKey) {
       if (info.album) p.set('album_name', info.album);
       if (duration) p.set('duration', String(Math.round(duration)));
       const res = await fetchJson(`https://www.karalyr.com/api/get?${p.toString()}`);
-      if (res.ok && res.data && (res.data.syncedLyrics || res.data.plainLyrics)) {
-        if (
-          res.data.syncedLyrics &&
-          (!hasSearchResultMetadata(res.data) || searchResultMatchesTrack(res.data, t, a, duration))
-        ) {
-          return {lines: parseLRC(res.data.syncedLyrics), syncLevel: 'line', _source: 'Karalyr'};
-        }
+      if (
+        res.ok &&
+        res.data?.syncedLyrics &&
+        (!hasSearchResultMetadata(res.data) || searchResultMatchesTrack(res.data, t, a, duration))
+      ) {
+        return {lines: parseLRC(res.data.syncedLyrics), syncLevel: 'line', _source: 'Karalyr'};
       }
       await sleep(100);
     }
@@ -11601,7 +11583,7 @@ function loadPracticeSettings(area) {
           practiceLoadErrors[area] =
             number < 3
               ? '曲別設定を読み込めませんでした。自動で再試行しています。'
-              : '曲別設定を読み込めませんでした。「この曲の表示設定」から再試行できます。';
+              : '曲別設定を読み込めませんでした。ページを再読み込みしてください。';
           reportPracticeLoadError();
           if (number < 3) setTimeout(() => attempt(number + 1), [500, 1500, 3000][number]);
           else resolve(false);

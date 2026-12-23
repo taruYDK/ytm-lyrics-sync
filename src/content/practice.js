@@ -130,7 +130,7 @@ function loadPracticeSettings(area) {
           practiceLoadErrors[area] =
             number < 3
               ? '曲別設定を読み込めませんでした。自動で再試行しています。'
-              : '曲別設定を読み込めませんでした。「この曲の表示設定」から再試行できます。';
+              : '曲別設定を読み込めませんでした。ページを再読み込みしてください。';
           reportPracticeLoadError();
           if (number < 3) setTimeout(() => attempt(number + 1), [500, 1500, 3000][number]);
           else resolve(false);

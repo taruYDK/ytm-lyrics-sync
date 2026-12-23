@@ -290,7 +290,9 @@ function addCurrentTrackTimingPoint() {
     trackTimingSelectedPosition = position;
     saveCurrentTrackTimingPoints(points);
   } else {
+    // One is here already: that one opens (nothing happened on the press before).
     trackTimingSelectedPosition = duplicate.position;
+    updateTrackTimingControl();
   }
 }
 

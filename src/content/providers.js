@@ -280,7 +280,7 @@ const BETTER_LYRICS_SERVICES = {
   }
 };
 
-function parseBetterLyricsSse(raw, duration, info) {
+function parseBetterLyricsSse(raw, info) {
   const candidates = [];
   for (const block of String(raw || '').split(/\n\n|\r\n\r\n/)) {
     const event = parseSseEvent(block);
@@ -320,7 +320,7 @@ async function fetchFromBetterLyricsV2(info, duration, trackKey) {
     // A sign-in that is no longer accepted (403, or 401): sign in again once.
     if ((res.status === 401 || res.status === 403) && authAttempt === 0) continue;
     if (!res.ok || typeof res.data !== 'string') return null;
-    return parseBetterLyricsSse(res.data, duration, info);
+    return parseBetterLyricsSse(res.data, info);
   }
   return null;
 }
@@ -694,13 +694,12 @@ async function fetchFromKaralyr(info, duration, trackKey) {
       if (info.album) p.set('album_name', info.album);
       if (duration) p.set('duration', String(Math.round(duration)));
       const res = await fetchJson(`https://www.karalyr.com/api/get?${p.toString()}`);
-      if (res.ok && res.data && (res.data.syncedLyrics || res.data.plainLyrics)) {
-        if (
-          res.data.syncedLyrics &&
-          (!hasSearchResultMetadata(res.data) || searchResultMatchesTrack(res.data, t, a, duration))
-        ) {
-          return {lines: parseLRC(res.data.syncedLyrics), syncLevel: 'line', _source: 'Karalyr'};
-        }
+      if (
+        res.ok &&
+        res.data?.syncedLyrics &&
+        (!hasSearchResultMetadata(res.data) || searchResultMatchesTrack(res.data, t, a, duration))
+      ) {
+        return {lines: parseLRC(res.data.syncedLyrics), syncLevel: 'line', _source: 'Karalyr'};
       }
       await sleep(100);
     }
