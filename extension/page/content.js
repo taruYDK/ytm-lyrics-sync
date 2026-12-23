@@ -375,6 +375,7 @@ const PAGE_SETTINGS = [
   'outroCoverFlight',
   'showAvToggle',
   'videoStyle',
+  'fullscreenVideoLook',
   'lyricsWeight',
   'lyricsSpacing',
   'providerOrder',
@@ -13587,6 +13588,8 @@ function updateFullscreenNowPlaying(box, now = false) {
   updateFullscreenTimes(box, progress, media);
   setDataIfNew(box, 'timeline', STATE.fullscreenProgressLine === false ? 'off' : 'on');
   setDataIfNew(box, 'idleCenter', STATE.fullscreenIdleCenter === false ? 'off' : 'on');
+  // How the title and the controls look over the video (全画面：動画のときの操作の形).
+  setDataIfNew(box, 'videoLook', STATE.fullscreenVideoLook || 'bar');
   // On the view too, for the styles of the paused look (without :has(), which restyled every lyric).
   const playing = Boolean(media && !media.paused);
   setDataIfNew(box, 'playing', String(playing));

@@ -207,3 +207,33 @@ test("曲／動画: the bead has the capsule's 3px on every side, the letters ar
     assert.match(letters, /line-height: 1\b/);
   }
 });
+
+test('fullscreen over the video: three forms of the controls to choose from, each clear of the lyrics', () => {
+  const schema = read('extension/shared/settings-schema.js');
+  const looks = schema.match(/fullscreenVideoLook: choice\(\[([^\]]*)\], 'bar'\)/)[1].match(/\w+/g);
+  assert.deepEqual(looks, ['bar', 'card', 'title']);
+  const html = read('extension/popup/popup.html').split('<select id="fullscreenVideoLook" data-segmented>')[1];
+  assert.deepEqual(
+    [...html.split('</select>')[0].matchAll(/value="(\w+)"/g)].map(([, value]) => value),
+    looks
+  );
+  // A change is taken over by the open view (this runs all the time while it is open).
+  assert.match(read('src/content/state.js'), /'fullscreenVideoLook'/);
+  assert.match(
+    read('src/content/fullscreen-now.js').split('function updateFullscreenNowPlaying(')[1],
+    /setDataIfNew\(box, 'videoLook', STATE\.fullscreenVideoLook \|\| 'bar'\);/
+  );
+  const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
+  for (const look of looks) assert.ok(css.includes(`#ytmls-fullscreen[data-video-look='${look}'] .ytmls-full-now {`));
+  // Under the bar and the wide line there are lyrics: they end above, and reach down again with the controls gone.
+  for (const look of ['bar', 'title']) {
+    assert.match(
+      css,
+      new RegExp(
+        String.raw`\[data-video-look='${look}'\]:not\(\.ytmls-full-idle\) > \.ytmls-full-list \{ --ytmls-full-end: \d+px; \}`
+      )
+    );
+  }
+  // The blur over the moving picture costs something: gone with the controls, not only seen through.
+  assert.match(css, /\.ytmls-full-idle \.ytmls-full-now::before \{ opacity: 0; visibility: hidden;/);
+});
