@@ -197,15 +197,15 @@ test('fullscreen, a song without lyrics: with the controls faded, the artwork co
   const css = read('extension/styles/apple-shell.css');
   assert.match(
     css,
-    /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\)\[data-no-lyrics="true"\] \.ytmls-full-now > \.ytmls-full-head \{\s*transform: translateY\(var\(--ytmls-idle-shift, 0px\)\);/
+    /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\) \.ytmls-full-now > \.ytmls-full-head \{\s*transform: translateY\(var\(--ytmls-idle-shift, 0px\)\);/
   );
   assert.match(
     css,
-    /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\)\[data-no-lyrics="true"\] > \.ytmls-full-list \{\s*transform: translateY\(calc\(-1 \* var\(--ytmls-idle-shift, 0px\)\)\);/
+    /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\)\[data-no-lyrics="true"\] > \.ytmls-full-list \{\s*transform: translateY\(calc\(-1 \* var\(--ytmls-note-shift, 0px\)\)\);/
   );
   assert.match(
     read('src/content/fullscreen-now.js'),
-    /for \(const \{style\} of \[now, box\]\) \{[\s\S]{0,120}style\.setProperty\('--ytmls-idle-shift', shift\);/
+    /const up = list \? list\.offsetTop - to - down - 22 : 0;[\s\S]{0,120}setProperty\('--ytmls-note-shift'/
   );
 });
 
@@ -272,7 +272,11 @@ test('fullscreen idle: only the mouse near the artwork and controls, a finger or
     inUse: null,
     querySelector: selector =>
       selector === '.ytmls-full-now'
-        ? {getBoundingClientRect: () => ({left: 80, top: 40, right: 600, bottom: 850})}
+        ? {
+            // The bar at the bottom, and the artwork above it, outside its box.
+            getBoundingClientRect: () => ({left: 80, top: 750, right: 1300, bottom: 850}),
+            querySelector: () => ({getBoundingClientRect: () => ({left: 80, top: 40, right: 600, bottom: 560})})
+          }
         : box.inUse
   };
   const c = vm.createContext({setTimeout: run => timers.push(run), clearTimeout() {}});
@@ -326,7 +330,7 @@ test('fullscreen: the artwork is kept below the text size buttons where the two 
   const css = read('extension/styles/apple-shell.css');
   assert.match(
     css,
-    /@media \(min-width: 861px\) and \(max-width: 1960px\) and \(min-height: 521px\) \{[\s\S]{0,420}\.ytmls-full-cover \{\s*width: min\(100%, calc\(100vh - 400px\)\);/
+    /\[data-look\] \{\s*--ytmls-full-art: min\(38vw, 100vh - 400px, 680px\);[\s\S]*\[data-look\] \.ytmls-full-head > \.ytmls-full-cover \{[^}]*width: var\(--ytmls-full-art\);/
   );
   // It looked like storage nearly full (it was the songs' share of what is stored).
   assert.doesNotMatch(read('extension/backup/backup.html'), /meter|storageUsage/);

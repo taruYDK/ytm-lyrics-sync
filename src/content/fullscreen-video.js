@@ -18,6 +18,13 @@ function createFullscreenVideoButtons(box) {
     button.click();
     for (const wait of [0, 250, 900]) setTimeout(() => updateFullscreenVideoButtons(box), wait);
   };
+  // Only the video, without the lyrics and their shade. For this opening of the view.
+  // Before the switch (it is there only over the video): the switch stays where it is when pressed.
+  box.nowLyrics = add(row, '歌詞', () => {
+    box.dataset.lyricsOff = String(box.dataset.lyricsOff !== 'true');
+    updateFullscreenVideoButtons(box);
+  });
+  box.nowLyrics.className = 'ytmls-full-lyrics-switch';
   const sides = fullscreenNowPart('div', 'ytmls-full-av', {role: 'group', 'aria-label': '曲と動画'});
   box.nowSong = add(sides, '曲', () => choose('song'));
   box.nowVideo = add(sides, '動画', () => choose('video'));
@@ -25,12 +32,6 @@ function createFullscreenVideoButtons(box) {
   // The same glass bead as on the page's switch: it glides, and can be dragged.
   box.videoButtonsGone = new AbortController();
   attachGlassSegment(sides, {settleMs: 1000, signal: box.videoButtonsGone.signal});
-  // Only the video, without the lyrics and their shade. For this opening of the view.
-  box.nowLyrics = add(row, '歌詞', () => {
-    box.dataset.lyricsOff = String(box.dataset.lyricsOff !== 'true');
-    updateFullscreenVideoButtons(box);
-  });
-  box.nowLyrics.className = 'ytmls-full-lyrics-switch';
   box.nowVideoRow = row;
   // Under the lyrics and under the controls, each fading by itself.
   for (const name of ['lyrics', 'controls']) {
@@ -86,6 +87,8 @@ globalThis.ytmlsFullscreenVideoChange = (toVideo, still) => {
     for (const side of ['left', 'top', 'width', 'height']) copy.style[side] = `${at[side]}px`;
     copies.push(copy);
   }
+  const list = box.querySelector('.ytmls-full-list');
+  const was = list.getBoundingClientRect().left;
   return () => {
     settle();
     box.append(...copies);
@@ -93,6 +96,9 @@ globalThis.ytmlsFullscreenVideoChange = (toVideo, still) => {
     const motions = copies.map(el => el.animate([{opacity: 1}, {opacity: 0}], {...timing, fill: 'forwards'}));
     // The title and the controls are in another place there: they come up in it.
     motions.push(box.querySelector('.ytmls-full-now').animate([{opacity: 0}, {opacity: 1}], timing));
+    // Beside the artwork the lyrics start further right than over the video: they glide there.
+    const dx = was - list.getBoundingClientRect().left;
+    if (dx) motions.push(list.animate([{translate: `${dx}px`}, {translate: '0px'}], timing));
     const end = () => {
       if (box.videoFade !== end) return;
       box.videoFade = null;

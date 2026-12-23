@@ -12571,23 +12571,27 @@ function setPracticeNoLyrics(box, value, list) {
     typeof now?.animate === 'function' &&
     typeof playerFeedbackEnabled === 'function' &&
     playerFeedbackEnabled();
-  const before = glide ? now.getBoundingClientRect() : null;
+  // The form (全画面：操作の形) says what moves: the controls, the title in them, the artwork at the title.
+  // Each glides by what it moves within the one around it.
+  const parts = glide ? [now, ...now.querySelectorAll('.ytmls-full-head, .ytmls-full-cover')] : [];
+  const places = () => parts.map(el => el.getBoundingClientRect());
+  const before = places();
   box.dataset.noLyrics = value;
-  if (!before?.width) return;
-  const after = now.getBoundingClientRect();
-  if (!after.width) return;
-  const dx = before.left - after.left;
-  const dy = before.top - after.top;
-  const scale = before.width / after.width;
-  if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(scale - 1) < 0.01) return;
+  const after = places();
+  if (!before[0]?.width || !after[0].width) return;
   const easing = typeof glassMorphEasing === 'function' ? glassMorphEasing() : 'cubic-bezier(.2,.9,.25,1.02)';
-  now.animate(
-    [
-      {transformOrigin: '0 0', transform: `translate(${dx}px,${dy}px) scale(${scale})`},
-      {transformOrigin: '0 0', transform: 'none'}
-    ],
-    {duration: 640, easing}
-  );
+  let moved = false;
+  parts.forEach((el, i) => {
+    if (!after[i].width) return;
+    const from = side => before[i][side] - (i ? before[i - 1][side] : 0);
+    const to = side => after[i][side] - (i ? after[i - 1][side] : 0);
+    const dx = from('left') - to('left');
+    const dy = from('top') - to('top');
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    moved = true;
+    el.animate([{translate: `${dx}px ${dy}px`}, {translate: '0px 0px'}], {duration: 640, easing});
+  });
+  if (!moved) return;
   // The note under it (no lyrics) comes in as the move ends.
   if (value === 'true' && typeof list?.animate === 'function') {
     list.animate(
@@ -13453,9 +13457,12 @@ function fadeFullscreenControlsWhenStill(box) {
     const now = box.querySelector('.ytmls-full-now');
     // A finger cannot come near first.
     if (!now || event.pointerType === 'touch') return true;
-    const {left, right, top, bottom} = now.getBoundingClientRect();
     const {clientX: x, clientY: y} = event;
-    return x >= left - NEAR && x <= right + NEAR && y >= top - NEAR && y <= bottom + NEAR;
+    // The artwork stands outside the controls' box.
+    return [now, now.querySelector('.ytmls-full-cover')].some(el => {
+      const {left, right, top, bottom} = el?.getBoundingClientRect() || {};
+      return right > left && x >= left - NEAR && x <= right + NEAR && y >= top - NEAR && y <= bottom + NEAR;
+    });
   };
   const pointed = event => {
     if (box.inert) return;
@@ -13476,22 +13483,34 @@ function fadeFullscreenControlsWhenStill(box) {
   for (const type of ['pointermove', 'pointerdown', 'wheel']) box.addEventListener(type, pointed, {passive: true});
 }
 
-// With the controls faded (ytmls-full-idle), the artwork and title glide down by half of what
-// faded under them, so what is left sits in the middle of the screen (apple-shell.css). The
-// distance is measured only when the left side changes size (not on every idle).
+// With the controls faded (ytmls-full-idle), what stays (the artwork, with the title in the forms card
+// and title) glides to the middle of the screen (--ytmls-idle-shift), and the note of a song without
+// lyrics comes up to it (--ytmls-note-shift). Measured only when one of them changes size, not on every idle.
 // Off with the setting 止まったらジャケットを真ん中へ (sync fullscreenIdleCenter).
 function measureFullscreenIdleShift(box, now, head) {
   if (typeof ResizeObserver !== 'function') return;
-  // Sizes as laid out (offsetHeight), not as shown: measured on screen, the glide already down (a
-  // change while idle) or the no-lyrics glide's scale made the distance too short.
+  const cover = head.querySelector('.ytmls-full-cover');
+  const list = box.querySelector('.ytmls-full-list');
+  // Places as laid out (offset…), not as shown: measured on screen, the glide already down (a change
+  // while idle) or the no-lyrics glide's scale made the distance wrong.
   box.nowCenterObserver = new ResizeObserver(() => {
-    const shift = `${Math.max(0, Math.round((now.offsetHeight - head.offsetHeight) / 2))}px`;
-    // On the view too: a song without lyrics moves its note (in the list, beside this column) up by it.
-    for (const {style} of [now, box]) {
-      if (style.getPropertyValue('--ytmls-idle-shift') !== shift) style.setProperty('--ytmls-idle-shift', shift);
+    const top = now.offsetTop + head.offsetTop;
+    let down;
+    if (cover?.offsetHeight) {
+      const from = top + cover.offsetTop;
+      // bar: the title goes with the bar. card: the title moves up a little (apple-shell.css).
+      const under = {bar: cover.offsetTop + cover.offsetHeight, card: head.offsetHeight - 16};
+      const to = top + (under[box.dataset.look] ?? head.offsetHeight);
+      down = (box.clientHeight - from - to) / 2;
+      const up = list ? list.offsetTop - to - down - 22 : 0;
+      box.style.setProperty('--ytmls-note-shift', `${Math.max(0, Math.round(up))}px`);
+    } else {
+      // Over the video only the title is left: down to where the controls ended.
+      down = now.offsetHeight - head.offsetHeight - (box.dataset.look === 'card' ? 22 : 14);
     }
+    box.style.setProperty('--ytmls-idle-shift', `${Math.round(down)}px`);
   });
-  box.nowCenterObserver.observe(now);
+  for (const el of [box, now, cover, list]) if (el) box.nowCenterObserver.observe(el);
 }
 
 // The next song of the queue (次に再生): the item after the playing one.
@@ -13588,8 +13607,8 @@ function updateFullscreenNowPlaying(box, now = false) {
   updateFullscreenTimes(box, progress, media);
   setDataIfNew(box, 'timeline', STATE.fullscreenProgressLine === false ? 'off' : 'on');
   setDataIfNew(box, 'idleCenter', STATE.fullscreenIdleCenter === false ? 'off' : 'on');
-  // How the title and the controls look over the video (全画面：動画のときの操作の形).
-  setDataIfNew(box, 'videoLook', STATE.fullscreenVideoLook || 'bar');
+  // The form of the title and the controls (全画面：操作の形), with the artwork and over the video alike.
+  setDataIfNew(box, 'look', STATE.fullscreenVideoLook || 'bar');
   // On the view too, for the styles of the paused look (without :has(), which restyled every lyric).
   const playing = Boolean(media && !media.paused);
   setDataIfNew(box, 'playing', String(playing));
@@ -13622,6 +13641,13 @@ function createFullscreenVideoButtons(box) {
     button.click();
     for (const wait of [0, 250, 900]) setTimeout(() => updateFullscreenVideoButtons(box), wait);
   };
+  // Only the video, without the lyrics and their shade. For this opening of the view.
+  // Before the switch (it is there only over the video): the switch stays where it is when pressed.
+  box.nowLyrics = add(row, '歌詞', () => {
+    box.dataset.lyricsOff = String(box.dataset.lyricsOff !== 'true');
+    updateFullscreenVideoButtons(box);
+  });
+  box.nowLyrics.className = 'ytmls-full-lyrics-switch';
   const sides = fullscreenNowPart('div', 'ytmls-full-av', {role: 'group', 'aria-label': '曲と動画'});
   box.nowSong = add(sides, '曲', () => choose('song'));
   box.nowVideo = add(sides, '動画', () => choose('video'));
@@ -13629,12 +13655,6 @@ function createFullscreenVideoButtons(box) {
   // The same glass bead as on the page's switch: it glides, and can be dragged.
   box.videoButtonsGone = new AbortController();
   attachGlassSegment(sides, {settleMs: 1000, signal: box.videoButtonsGone.signal});
-  // Only the video, without the lyrics and their shade. For this opening of the view.
-  box.nowLyrics = add(row, '歌詞', () => {
-    box.dataset.lyricsOff = String(box.dataset.lyricsOff !== 'true');
-    updateFullscreenVideoButtons(box);
-  });
-  box.nowLyrics.className = 'ytmls-full-lyrics-switch';
   box.nowVideoRow = row;
   // Under the lyrics and under the controls, each fading by itself.
   for (const name of ['lyrics', 'controls']) {
@@ -13690,6 +13710,8 @@ globalThis.ytmlsFullscreenVideoChange = (toVideo, still) => {
     for (const side of ['left', 'top', 'width', 'height']) copy.style[side] = `${at[side]}px`;
     copies.push(copy);
   }
+  const list = box.querySelector('.ytmls-full-list');
+  const was = list.getBoundingClientRect().left;
   return () => {
     settle();
     box.append(...copies);
@@ -13697,6 +13719,9 @@ globalThis.ytmlsFullscreenVideoChange = (toVideo, still) => {
     const motions = copies.map(el => el.animate([{opacity: 1}, {opacity: 0}], {...timing, fill: 'forwards'}));
     // The title and the controls are in another place there: they come up in it.
     motions.push(box.querySelector('.ytmls-full-now').animate([{opacity: 0}, {opacity: 1}], timing));
+    // Beside the artwork the lyrics start further right than over the video: they glide there.
+    const dx = was - list.getBoundingClientRect().left;
+    if (dx) motions.push(list.animate([{translate: `${dx}px`}, {translate: '0px'}], timing));
     const end = () => {
       if (box.videoFade !== end) return;
       box.videoFade = null;

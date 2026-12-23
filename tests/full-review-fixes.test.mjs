@@ -361,10 +361,7 @@ test('fullscreen without lyrics: the artwork and controls in the middle, a quiet
   const practice = featureSource('practice');
   assert.match(practice, /setPracticeNoLyrics\(box,String\(!STATE\.lines\.length&&!STATE\.isSearching\),list\);/);
   // Moving between the two layouts glides (measured before and after, then let go).
-  assert.match(
-    practice,
-    /now\.animate\(\[\{transformOrigin:'0 0',transform:`translate\(\$\{dx\}px,\$\{dy\}px\) scale\(\$\{scale\}\)`\}/
-  );
+  assert.match(practice, /el\.animate\(\[\{translate:`\$\{dx\}px \$\{dy\}px`\},\{translate:'0px 0px'\}\]/);
   assert.match(
     read('extension/styles/apple-shell.css'),
     /#ytmls-fullscreen\.ytmls-full-mac\[data-no-lyrics="true"\] \{\n  grid-template-columns:/
@@ -402,16 +399,16 @@ test('pane followers: opened and closed quickly, the slide before is stopped (it
 
 test('full screen: with the controls faded, the artwork and title glide down to the middle (setting 止まったらジャケットを真ん中へ)', () => {
   const now = read('src/content/fullscreen-now.js');
-  // Half of what faded under the artwork and title, measured only when the left side changes size.
+  // What stays goes to the middle of the screen, measured only when something there changes size.
   assert.match(now, /box\.nowCenterObserver = new ResizeObserver\(\(\) => \{/);
   // As laid out, not as shown (a change while already down measured too short).
-  assert.match(now, /\(now\.offsetHeight - head\.offsetHeight\) \/ 2/);
+  assert.match(now, /down = \(box\.clientHeight - from - to\) \/ 2;/);
   assert.doesNotMatch(now, /head\.getBoundingClientRect\(\)\.bottom/);
   assert.match(now, /setDataIfNew\(box, 'idleCenter', STATE\.fullscreenIdleCenter === false \? 'off' : 'on'\);/);
   const css = read('extension/styles/apple-shell.css');
   assert.match(
     css,
-    /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\):not\(\[data-no-lyrics="true"\]\) \.ytmls-full-now > \.ytmls-full-head \{\n  transform: translateY\(var\(--ytmls-idle-shift, 0px\)\)/
+    /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\) \.ytmls-full-now > \.ytmls-full-head \{\n  transform: translateY\(var\(--ytmls-idle-shift, 0px\)\)/
   );
   assert.ok(SETTINGS.spec('fullscreenIdleCenter'));
 });

@@ -208,7 +208,7 @@ test("曲／動画: the bead has the capsule's 3px on every side, the letters ar
   }
 });
 
-test('fullscreen over the video: three forms of the controls to choose from, each clear of the lyrics', () => {
+test('fullscreen: three forms of the controls to choose from, the same with the artwork and over the video, clear of the lyrics', () => {
   const schema = read('extension/shared/settings-schema.js');
   const looks = schema.match(/fullscreenVideoLook: choice\(\[([^\]]*)\], 'bar'\)/)[1].match(/\w+/g);
   assert.deepEqual(looks, ['bar', 'card', 'title']);
@@ -221,16 +221,24 @@ test('fullscreen over the video: three forms of the controls to choose from, eac
   assert.match(read('src/content/state.js'), /'fullscreenVideoLook'/);
   assert.match(
     read('src/content/fullscreen-now.js').split('function updateFullscreenNowPlaying(')[1],
-    /setDataIfNew\(box, 'videoLook', STATE\.fullscreenVideoLook \|\| 'bar'\);/
+    /setDataIfNew\(box, 'look', STATE\.fullscreenVideoLook \|\| 'bar'\);/
   );
   const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
-  for (const look of looks) assert.ok(css.includes(`#ytmls-fullscreen[data-video-look='${look}'] .ytmls-full-now {`));
+  // Not only over the video (html.ytmls-am-video-full): one place for both, so they cannot drift apart.
+  for (const look of looks) {
+    assert.ok(css.includes(` html #ytmls-fullscreen.ytmls-full-mac[data-look='${look}'] .ytmls-full-now {`));
+  }
+  // The artwork stands above the form's box: the box, and the buttons in it, are where they are over the video.
+  assert.match(css, /\[data-look\] \.ytmls-full-head > \.ytmls-full-cover \{ position: absolute;/);
+  // 歌詞 is there only over the video: before the switch, which so stays where it was pressed.
+  const buttons = read('src/content/fullscreen-video.js');
+  assert.ok(buttons.indexOf("add(row, '歌詞'") < buttons.indexOf('row.append(sides)'));
   // Under the bar and the wide line there are lyrics: they end above, and reach down again with the controls gone.
   for (const look of ['bar', 'title']) {
     assert.match(
       css,
       new RegExp(
-        String.raw`\[data-video-look='${look}'\]:not\(\.ytmls-full-idle\) > \.ytmls-full-list \{ --ytmls-full-end: \d+px; \}`
+        String.raw`\[data-look='${look}'\]:not\(\.ytmls-full-idle\) > \.ytmls-full-list \{ --ytmls-full-end: \d+px; \}`
       )
     );
   }

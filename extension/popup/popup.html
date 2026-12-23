@@ -274,17 +274,6 @@
                 <option value="full">画面いっぱい</option>
               </select>
             </div>
-            <div class="setting-row is-stacked" data-search="動画 ビデオ MV 全画面 操作 ボタン バー カード 曲名 見た目 デザイン">
-              <div class="label-block">
-                <label class="label" for="fullscreenVideoLook">全画面：動画のときの操作の形</label>
-                <div class="hint">「動画の見せ方」が「画面いっぱい」のとき</div>
-              </div>
-              <select id="fullscreenVideoLook" data-segmented>
-                <option value="bar" selected>下のバー（標準）</option>
-                <option value="card">左下のカード</option>
-                <option value="title">大きな曲名</option>
-              </select>
-            </div>
             <div class="setting-row" data-search="動画 ビデオ MV 画質 解像度 HD 4K 1080p 通信量 きれい">
               <div class="label-block">
                 <label class="label" for="videoBestQualityToggle">動画を最高画質で再生</label>
@@ -374,6 +363,17 @@
               <label class="switch glass-switch"
                 ><input type="checkbox" id="paneResizeMotionToggle" aria-label="「…」メニューの画面の伸び縮み" checked /><span class="slider"></span
               ></label>
+            </div>
+            <div class="setting-row is-stacked" data-search="全画面 動画 ジャケット 操作 ボタン バー カード 曲名 見た目 デザイン">
+              <div class="label-block">
+                <label class="label" for="fullscreenVideoLook">全画面：操作の形</label>
+                <div class="hint">曲名と再生ボタンの並べ方です。ジャケットにも動画にも効きます</div>
+              </div>
+              <select id="fullscreenVideoLook" data-segmented>
+                <option value="bar" selected>下のバー（標準）</option>
+                <option value="card">左下のカード</option>
+                <option value="title">大きな曲名</option>
+              </select>
             </div>
             <div class="setting-row" data-search="全画面 進み具合 線 プログレス 操作が消え">
               <div class="label-block">

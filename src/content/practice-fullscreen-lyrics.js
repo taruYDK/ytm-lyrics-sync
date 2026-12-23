@@ -151,23 +151,27 @@ function setPracticeNoLyrics(box, value, list) {
     typeof now?.animate === 'function' &&
     typeof playerFeedbackEnabled === 'function' &&
     playerFeedbackEnabled();
-  const before = glide ? now.getBoundingClientRect() : null;
+  // The form (全画面：操作の形) says what moves: the controls, the title in them, the artwork at the title.
+  // Each glides by what it moves within the one around it.
+  const parts = glide ? [now, ...now.querySelectorAll('.ytmls-full-head, .ytmls-full-cover')] : [];
+  const places = () => parts.map(el => el.getBoundingClientRect());
+  const before = places();
   box.dataset.noLyrics = value;
-  if (!before?.width) return;
-  const after = now.getBoundingClientRect();
-  if (!after.width) return;
-  const dx = before.left - after.left;
-  const dy = before.top - after.top;
-  const scale = before.width / after.width;
-  if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(scale - 1) < 0.01) return;
+  const after = places();
+  if (!before[0]?.width || !after[0].width) return;
   const easing = typeof glassMorphEasing === 'function' ? glassMorphEasing() : 'cubic-bezier(.2,.9,.25,1.02)';
-  now.animate(
-    [
-      {transformOrigin: '0 0', transform: `translate(${dx}px,${dy}px) scale(${scale})`},
-      {transformOrigin: '0 0', transform: 'none'}
-    ],
-    {duration: 640, easing}
-  );
+  let moved = false;
+  parts.forEach((el, i) => {
+    if (!after[i].width) return;
+    const from = side => before[i][side] - (i ? before[i - 1][side] : 0);
+    const to = side => after[i][side] - (i ? after[i - 1][side] : 0);
+    const dx = from('left') - to('left');
+    const dy = from('top') - to('top');
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    moved = true;
+    el.animate([{translate: `${dx}px ${dy}px`}, {translate: '0px 0px'}], {duration: 640, easing});
+  });
+  if (!moved) return;
   // The note under it (no lyrics) comes in as the move ends.
   if (value === 'true' && typeof list?.animate === 'function') {
     list.animate(

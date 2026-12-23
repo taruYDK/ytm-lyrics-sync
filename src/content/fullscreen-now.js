@@ -268,9 +268,12 @@ function fadeFullscreenControlsWhenStill(box) {
     const now = box.querySelector('.ytmls-full-now');
     // A finger cannot come near first.
     if (!now || event.pointerType === 'touch') return true;
-    const {left, right, top, bottom} = now.getBoundingClientRect();
     const {clientX: x, clientY: y} = event;
-    return x >= left - NEAR && x <= right + NEAR && y >= top - NEAR && y <= bottom + NEAR;
+    // The artwork stands outside the controls' box.
+    return [now, now.querySelector('.ytmls-full-cover')].some(el => {
+      const {left, right, top, bottom} = el?.getBoundingClientRect() || {};
+      return right > left && x >= left - NEAR && x <= right + NEAR && y >= top - NEAR && y <= bottom + NEAR;
+    });
   };
   const pointed = event => {
     if (box.inert) return;
@@ -291,22 +294,34 @@ function fadeFullscreenControlsWhenStill(box) {
   for (const type of ['pointermove', 'pointerdown', 'wheel']) box.addEventListener(type, pointed, {passive: true});
 }
 
-// With the controls faded (ytmls-full-idle), the artwork and title glide down by half of what
-// faded under them, so what is left sits in the middle of the screen (apple-shell.css). The
-// distance is measured only when the left side changes size (not on every idle).
+// With the controls faded (ytmls-full-idle), what stays (the artwork, with the title in the forms card
+// and title) glides to the middle of the screen (--ytmls-idle-shift), and the note of a song without
+// lyrics comes up to it (--ytmls-note-shift). Measured only when one of them changes size, not on every idle.
 // Off with the setting 止まったらジャケットを真ん中へ (sync fullscreenIdleCenter).
 function measureFullscreenIdleShift(box, now, head) {
   if (typeof ResizeObserver !== 'function') return;
-  // Sizes as laid out (offsetHeight), not as shown: measured on screen, the glide already down (a
-  // change while idle) or the no-lyrics glide's scale made the distance too short.
+  const cover = head.querySelector('.ytmls-full-cover');
+  const list = box.querySelector('.ytmls-full-list');
+  // Places as laid out (offset…), not as shown: measured on screen, the glide already down (a change
+  // while idle) or the no-lyrics glide's scale made the distance wrong.
   box.nowCenterObserver = new ResizeObserver(() => {
-    const shift = `${Math.max(0, Math.round((now.offsetHeight - head.offsetHeight) / 2))}px`;
-    // On the view too: a song without lyrics moves its note (in the list, beside this column) up by it.
-    for (const {style} of [now, box]) {
-      if (style.getPropertyValue('--ytmls-idle-shift') !== shift) style.setProperty('--ytmls-idle-shift', shift);
+    const top = now.offsetTop + head.offsetTop;
+    let down;
+    if (cover?.offsetHeight) {
+      const from = top + cover.offsetTop;
+      // bar: the title goes with the bar. card: the title moves up a little (apple-shell.css).
+      const under = {bar: cover.offsetTop + cover.offsetHeight, card: head.offsetHeight - 16};
+      const to = top + (under[box.dataset.look] ?? head.offsetHeight);
+      down = (box.clientHeight - from - to) / 2;
+      const up = list ? list.offsetTop - to - down - 22 : 0;
+      box.style.setProperty('--ytmls-note-shift', `${Math.max(0, Math.round(up))}px`);
+    } else {
+      // Over the video only the title is left: down to where the controls ended.
+      down = now.offsetHeight - head.offsetHeight - (box.dataset.look === 'card' ? 22 : 14);
     }
+    box.style.setProperty('--ytmls-idle-shift', `${Math.round(down)}px`);
   });
-  box.nowCenterObserver.observe(now);
+  for (const el of [box, now, cover, list]) if (el) box.nowCenterObserver.observe(el);
 }
 
 // The next song of the queue (次に再生): the item after the playing one.
@@ -403,8 +418,8 @@ function updateFullscreenNowPlaying(box, now = false) {
   updateFullscreenTimes(box, progress, media);
   setDataIfNew(box, 'timeline', STATE.fullscreenProgressLine === false ? 'off' : 'on');
   setDataIfNew(box, 'idleCenter', STATE.fullscreenIdleCenter === false ? 'off' : 'on');
-  // How the title and the controls look over the video (全画面：動画のときの操作の形).
-  setDataIfNew(box, 'videoLook', STATE.fullscreenVideoLook || 'bar');
+  // The form of the title and the controls (全画面：操作の形), with the artwork and over the video alike.
+  setDataIfNew(box, 'look', STATE.fullscreenVideoLook || 'bar');
   // On the view too, for the styles of the paused look (without :has(), which restyled every lyric).
   const playing = Boolean(media && !media.paused);
   setDataIfNew(box, 'playing', String(playing));
