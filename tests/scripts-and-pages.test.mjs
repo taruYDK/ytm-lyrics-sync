@@ -58,7 +58,7 @@ test('backup file: a short name with the local date; the format name inside stay
   const src = read('extension/backup/backup.js');
   assert.match(
     src,
-    /link\.download = `歌詞シンクロ-\$\{now\.getFullYear\(\)\}-\$\{two\(now\.getMonth\(\) \+ 1\)\}-\$\{two\(now\.getDate\(\)\)\}\.json`;/
+    /const name = `歌詞シンクロ-\$\{now\.getFullYear\(\)\}-\$\{two\(now\.getMonth\(\) \+ 1\)\}-\$\{two\(now\.getDate\(\)\)\}\.json`;/
   );
   assert.doesNotMatch(src, /toISOString\(\)\.slice\(0, 10\)/, 'not the UTC date');
   assert.match(src, /const BACKUP_FORMAT = "ytm-lyrics-sync-backup";/);
@@ -471,11 +471,9 @@ test('outside review v3.8.4-dev: failed setting saves go back, backup asks in th
     /バックアップファイルが保存されたことを確認できましたか/,
     'no dialog right after the download'
   );
-  // Written out: the reminder starts from 0 again by itself, with no button to press.
-  assert.match(
-    backup,
-    /link\.click\(\);[\s\S]*await storageSet\(chrome\.storage\.local, \{ ?ytmlsBackupExportStartedAt: exportStartedAt ?\}\)/
-  );
+  // Written out: the reminder starts from 0 again by itself, with no button to press (only once the file
+  // is there: tests/backup-download.test.mjs).
+  assert.match(backup, /if \(await YTMLSBackupDownload\.save\(blob, name, exportStartedAt\)\) \{/);
   assert.doesNotMatch(backup, /保存できました/);
   assert.match(read('extension/page/apple-shell.js'), /if \(inactiveCleaned && !fullscreenAmbient\) return;/);
   assert.match(read('extension/page/player-bridge.js'), /watchedMedia\?\.removeEventListener\(type, publishNow\);/);

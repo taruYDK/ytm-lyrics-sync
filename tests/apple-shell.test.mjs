@@ -1007,7 +1007,7 @@ test('the remaining hitch: warm-up only at quiet moments', () => {
   assert.doesNotMatch(css, /#ytmls-side-lyrics/, 'no right lyrics panel');
 });
 
-test('a strongly red or white cover tones the moving background down by itself; others keep it', () => {
+test('a strongly red, white or bright cover tones the moving background down by itself; others keep it', () => {
   const js = read('page/apple-shell.js');
   const body = js.slice(js.indexOf('const AMBIENT_TONE ='), js.indexOf('// While the page or a list scrolls'));
   const pixels = rgb => ({
@@ -1030,7 +1030,9 @@ test('a strongly red or white cover tones the moving background down by itself; 
   const orange = run([255, 140, 0]);
   assert.equal(dark.veil, 0.28, 'a dark cover keeps the usual tone');
   assert.ok(red.veil > 0.45 && red.brightness < 0.8 && red.saturate < 1.8, 'a vivid red is toned down');
-  assert.equal(yellow.veil, 0.28, 'yellow keeps the usual tone');
+  // Bright colours only a little darker, for the small white text; the colours themselves stay.
+  assert.ok(yellow.veil > 0.28 && yellow.veil < white.veil, 'yellow a little darker');
+  assert.equal(yellow.saturate, 1.8, 'yellow keeps its colour');
   // White text on it: at least 4.5 to 1 (it was 2.6 to 1 with the usual veil).
   const grey = white.light <= 0.04045 ? white.light / 12.92 : ((white.light + 0.055) / 1.055) ** 2.4;
   assert.ok(1.05 / (grey + 0.05) >= 4.5, `a white cover is darkened enough for white text (${white.light})`);

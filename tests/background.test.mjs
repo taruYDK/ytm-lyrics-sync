@@ -9,6 +9,7 @@ function harness() {
   const requests = [];
   const timeouts = [];
   const chrome = {
+    downloads: {onChanged: {addListener() {}}},
     runtime: {
       id: 'self',
       getURL: p => 'chrome-extension://self/' + p,

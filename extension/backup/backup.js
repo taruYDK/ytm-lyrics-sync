@@ -156,22 +156,17 @@ exportButton.addEventListener('click', async () => {
       local: selectKeys(localData, LOCAL_KEYS)
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], {type: 'application/json'});
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
     // A short name with the local date (toISOString gave the UTC date: the day before, in Japan, until 9am).
     // The content still carries its format name, so any file name restores.
     const now = new Date();
     const two = n => String(n).padStart(2, '0');
-    link.href = url;
-    link.download = `歌詞シンクロ-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.json`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    // Counted as backed up from here, without asking whether the file was kept (it was a button, one more
-    // press each time). A page cannot see a download being cancelled; the reminder then only comes later.
-    await storageSet(chrome.storage.local, {ytmlsBackupExportStartedAt: exportStartedAt}).catch(() => {});
-    showStatus(`「${link.download}」を書き出しました。`, 'success');
+    const name = `歌詞シンクロ-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.json`;
+    // Counted as backed up only once the file is there (shared/backup-download.js).
+    if (await YTMLSBackupDownload.save(blob, name, exportStartedAt)) {
+      showStatus(`「${name}」を書き出しました。`, 'success');
+    } else {
+      showStatus('書き出しをキャンセルしました。');
+    }
   } catch (error) {
     showStatus(`書き出しに失敗しました: ${error.message}`, 'error');
   } finally {

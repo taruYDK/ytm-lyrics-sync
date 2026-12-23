@@ -77,14 +77,14 @@ const AMBIENT_SHAPES = [
 const AMBIENT_FPS = 2;
 const AMBIENT_SCALE = 0.25;
 // How the background is toned for this cover: the shapes' colour (saturation, brightness) and the
-// dark veil over them. Most covers keep the usual tone, bright ones (yellow, light blue …)
-// included. Only a strongly red cover is toned down: a vivid red over the whole window glares
+// dark veil over them. Most covers keep the usual tone. A strongly red cover is toned down: a vivid red over the whole window glares
 // like nothing else. How red it is: each pixel's red above its green and blue (a pure red counts
 // fully, orange and pink partly, yellow, white or grey not at all), averaged over the cover. Past a
 // point, the shapes are less saturated and darker and the veil darker, the redder the more.
 // A white cover (or a very pale one) keeps its colours under a darker veil, the whiter the darker:
-// the background became a light grey that white text sank into. Yellow and other strong colours are
-// not white: every pixel's weakest channel says how white it is.
+// the background became a light grey that white text sank into. Every pixel's weakest
+// channel says how white it is. Bright colours (yellow, light blue …) are not white, but get a
+// little of the same veil by their brightness: the small texts were faint on them.
 // Without access to the picture's pixels (no CORS), the usual tone.
 const AMBIENT_TONE = {saturate: 1.8, brightness: 0.9, veil: 0.28};
 // Over a bright background (a light cover, even after the background's dimming), the top bar's
@@ -146,7 +146,7 @@ function ambientToneFor(image) {
     // instead of the dark backing.
     const n = size * size;
     const base = tone => `rgb(${[sr, sg, sb].map(c => Math.round((c / n) * tone.brightness * 0.6)).join(' ')})`;
-    const pale = Math.max(0, white / n - 0.5);
+    const pale = Math.max(0, white / n - 0.5, luma / n - 0.5);
     if (!over) {
       const tone = {...AMBIENT_TONE, veil: round(AMBIENT_TONE.veil + pale * 0.48), glare: round(level)};
       return {...tone, light: light(tone), base: base(tone)};

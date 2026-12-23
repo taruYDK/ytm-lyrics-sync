@@ -3802,3 +3802,18 @@ html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-now .y
     display: none;
   }
 }
+/* The buttons in the corners: the video may be white there, so they get a dark ground of their own. */
+html.ytmls-am-video-full.ytmls-am-page-open
+  #ytmls-fullscreen
+  :is(.ytmls-full-group, .ytmls-full-close, .ytmls-more-dots-button):not(#_):not(#_) {
+  background: rgb(0 0 0 / 0.5) !important;
+  color: #fff !important;
+}
+html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-group > button:not(#_):not(#_) {
+  color: #fff !important;
+}
+html.ytmls-am-video-full.ytmls-am-page-open
+  #ytmls-fullscreen[data-hint='true']
+  :is(.ytmls-full-corner, .ytmls-full-size) {
+  opacity: 0.8;
+}

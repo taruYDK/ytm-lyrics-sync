@@ -35,10 +35,14 @@ async function readLimitedResponse(response, controller) {
 importScripts(
   '../shared/settings-schema.js',
   '../shared/backup-validation.js',
+  '../shared/backup-download.js',
   'storage-broker.js',
   'readings-service.js',
   'update-service.js'
 );
+chrome.downloads.onChanged.addListener(delta => {
+  YTMLSBackupDownload.noteEnd(delta).catch(() => {});
+});
 // Cross-origin fetch helper for Manifest V3.
 // Provider-specific headers are isolated here to avoid CORS/preflight mistakes.
 const FETCH_HOSTS = new Set([
