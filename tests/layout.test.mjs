@@ -57,3 +57,24 @@ test('docs: the links between the pages of explanation lead somewhere', () => {
     }
   }
 });
+
+test('Fullscreen lyrics over the video: only the video of the page shows, and the usual view is untouched', () => {
+  const css = fs.readFileSync(new URL('styles/apple-shell.css', root), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const part = css.slice(css.indexOf('html.ytmls-am-video-full.ytmls-fullscreen-open {'));
+  const rules = [...part.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body]);
+  assert.ok(rules.length > 8);
+  // Every rule only while the video covers the window: a song with only a cover keeps the usual view.
+  for (const [selector] of rules) assert.match(selector, /^(@media[^{]*)?\s*html\.ytmls-am-video-full/, selector);
+  // The page is hidden only while the view is open (not while it fades away), all but its video.
+  const hidden = rules.filter(([, body]) => /visibility: hidden !important/.test(body));
+  assert.ok(hidden.length >= 2);
+  for (const [selector] of hidden) assert.match(selector, /ytmls-fullscreen-open/);
+  assert.ok(rules.some(([selector, body]) => /ytmusic-player\[video-mode\]$/.test(selector) && /visible/.test(body)));
+  // The page is not skipped as a whole there (style.css does that for the usual view): the video is in it.
+  assert.ok(
+    rules.some(
+      ([selector, body]) =>
+        /ytmls-fullscreen-still body > ytmusic-app$/.test(selector) && /content-visibility: visible/.test(body)
+    )
+  );
+});

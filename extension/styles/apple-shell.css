@@ -3701,3 +3701,97 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
 .ytmls-am-lcd.has-lyric:not(:hover) .ytmls-am-lyric {
   display: block;
 }
+
+/* ---------- Fullscreen lyrics over the video (動画の見せ方: 画面いっぱい) ----------
+   The page's video already covers the window, behind everything: the view lets it through and the rest
+   of the page is hidden. Nothing is copied or moved, so it plays on as it is. When the next song has no
+   video, ytmls-am-video-full goes and the usual view (artwork, moving background) is back. The page is
+   hidden only while the view is open; the view's own look stays until it has faded away. */
+html.ytmls-am-video-full.ytmls-fullscreen-open {
+  --ytmls-am-video-shade:
+    linear-gradient(90deg, transparent 20%, rgb(0 0 0 / 0.72) 50%),
+    radial-gradient(58vw 62vh at 0 100%, rgb(0 0 0 / 0.72) 50%, transparent),
+    linear-gradient(transparent 60%, rgb(0 0 0 / 0.4)), linear-gradient(rgb(0 0 0 / 0.4), transparent 14%);
+}
+html.ytmls-am-video-full #ytmls-fullscreen {
+  background: transparent;
+}
+html.ytmls-am-video-full #ytmls-fullscreen > :is(.ytmls-full-backdrop, .ytmls-full-aurora, .ytmls-am-ambient) {
+  display: none !important;
+}
+html.ytmls-am-video-full.ytmls-fullscreen-open :is(body > ytmusic-app, body > #ytmls-am) {
+  visibility: hidden !important;
+}
+html.ytmls-am-video-full.ytmls-fullscreen-open
+  :is(body > ytmusic-app, body > #ytmls-am)
+  *:not(ytmusic-player, ytmusic-player *) {
+  visibility: hidden !important;
+}
+html.ytmls-am-video-full.ytmls-fullscreen-open ytmusic-player-page #main-panel > ytmusic-player[video-mode] {
+  visibility: visible !important;
+}
+/* Instead of the whole page (style.css): only the parts around the video are not worked out. */
+html.ytmls-am-video-full.ytmls-fullscreen-still body > ytmusic-app {
+  content-visibility: visible;
+}
+html.ytmls-am-video-full.ytmls-fullscreen-still
+  :is(
+    ytmusic-player-page #side-panel,
+    ytmusic-app #content,
+    ytmusic-nav-bar,
+    ytmusic-player-bar,
+    ytmusic-guide-renderer
+  ):not(:has(ytmusic-player)) {
+  content-visibility: hidden;
+}
+/* No artwork: the title and the controls, small, at the bottom left. */
+html.ytmls-am-video-full #ytmls-fullscreen .ytmls-full-now .ytmls-full-cover {
+  display: none;
+}
+@media (min-width: 861px) and (min-height: 521px) {
+  html.ytmls-am-video-full #ytmls-fullscreen .ytmls-full-now {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+    gap: 10px;
+    width: min(100%, 360px);
+    padding-bottom: 36px;
+  }
+  html.ytmls-am-video-full #ytmls-fullscreen .ytmls-full-transport {
+    gap: 20px;
+  }
+  html.ytmls-am-video-full #ytmls-fullscreen .ytmls-full-transport button {
+    width: 40px;
+    height: 40px;
+  }
+  html.ytmls-am-video-full #ytmls-fullscreen .ytmls-full-transport svg {
+    width: 26px;
+    height: 26px;
+  }
+  html.ytmls-am-video-full
+    #ytmls-fullscreen
+    .ytmls-full-transport
+    :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat)
+    svg {
+    width: 18px;
+    height: 18px;
+  }
+  /* Controls faded: the title goes down into their place (--ytmls-idle-shift is half of it). */
+  html.ytmls-am-video-full
+    #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not([data-idle-center='off'])
+    .ytmls-full-now
+    > .ytmls-full-head.ytmls-full-head {
+    transform: translateY(calc(2 * var(--ytmls-idle-shift, 0px) - 36px));
+    transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  /* A song without lyrics: the same place, and no note over the picture. */
+  html.ytmls-am-video-full #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    justify-content: stretch;
+    align-content: stretch;
+  }
+  html.ytmls-am-video-full #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'] > .ytmls-full-list {
+    display: none;
+  }
+}

@@ -11892,6 +11892,7 @@ function closePracticeFullscreen(animate = true) {
   globalThis.ytmlsAmbientClose?.();
   returnPracticeMoreMenu(box);
   if (box.glassPainted) document.removeEventListener('ytmls-glass-artwork-painted', box.glassPainted);
+  if (animate !== false) fadeInPageOverVideo();
   // The page underneath moves again from the moment the lyrics start to fade away.
   document.documentElement.classList.remove('ytmls-fullscreen-open');
   // The page is drawn again before the artwork flies back into it (it measures where to land).
@@ -11938,6 +11939,16 @@ function closePracticeFullscreen(animate = true) {
       {duration: 180, easing: 'ease-in', fill: 'forwards'}
     )
     .finished.then(finish, finish);
+}
+// 動画の「画面いっぱい」: the page's video is the view's background, with the rest of the page hidden
+// (apple-shell.css). As the view closes, what was hidden comes back softly, not in one frame.
+function fadeInPageOverVideo() {
+  if (!document.documentElement.classList.contains('ytmls-am-video-full') || !playerFeedbackEnabled()) return;
+  for (const el of document.querySelectorAll(
+    'ytmusic-player-page #side-panel, ytmusic-player-page ytmusic-av-toggle, body > #ytmls-am'
+  )) {
+    el.animate?.([{opacity: 0}, {opacity: 1}], {duration: 260, easing: 'ease'});
+  }
 }
 // The background's colours change with the song: the last one stays on top as a copy and fades away
 // (instead of switching in one frame). Music Glass paints its new background at once when the cover

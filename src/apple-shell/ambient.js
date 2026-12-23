@@ -292,9 +292,13 @@ function ambientTickMeasured() {
   ambientTimer = 0;
   for (const layer of ambientLayers) if (!layer.isConnected) ambientLayers.delete(layer);
   if (!ambientLayers.size) return;
-  // Resting while the tab is hidden, and while the Now Playing page opens or closes.
+  // Resting while the tab is hidden, while the Now Playing page opens or closes, and under a video
+  // over the whole window (動画の見せ方: 画面いっぱい).
   const rest =
-    document.hidden || root.classList.contains('ytmls-am-page-moving') || performance.now() < ambientScrollUntil;
+    document.hidden ||
+    root.classList.contains('ytmls-am-video-full') ||
+    root.classList.contains('ytmls-am-page-moving') ||
+    performance.now() < ambientScrollUntil;
   const seconds = ambientSeconds();
   const reduced = ambientStill();
   const still = reduced || ambientResting();
