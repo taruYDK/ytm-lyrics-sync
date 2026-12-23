@@ -257,7 +257,7 @@ test("the backup page is in Apple's own style: one stylesheet, no icons or glass
     'backupVersion',
     'dataManager',
     'savedCount',
-    'savedBytes',
+    'savedBytes'
   ]) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
