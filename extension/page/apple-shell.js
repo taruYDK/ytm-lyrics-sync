@@ -194,12 +194,8 @@ function syncShuffleRepeat() {
   if (!ui.repeat) return;
   const mode = repeatMode();
   if (ui.repeat.dataset.mode !== mode) {
-    const before = ui.repeat.dataset.mode;
     ui.repeat.dataset.mode = mode;
     ui.repeat.innerHTML = mode === 'one' ? ICONS.repeatOne : ICONS.repeat;
-    // Turned on (or to one song): the icon hops; the 1 of one song pops in (apple-shell.css).
-    if (before && mode !== 'off') hopIcon(ui.repeat);
-    ui.repeat.classList.toggle('is-one-new', Boolean(before) && mode === 'one');
     ui.repeat.classList.toggle('is-active', mode !== 'off');
     ui.repeat.setAttribute('aria-pressed', String(mode !== 'off'));
   }
@@ -208,8 +204,6 @@ function syncShuffleRepeat() {
     ui.repeat.setAttribute('aria-label', repeatLabel);
   }
   const shuffleIsOn = shuffleOn();
-  if (ui.shuffle.dataset.on === 'false' && shuffleIsOn) hopIcon(ui.shuffle);
-  if (ui.shuffle.dataset.on !== String(shuffleIsOn)) ui.shuffle.dataset.on = String(shuffleIsOn);
   ui.shuffle.classList.toggle('is-active', shuffleIsOn);
   if (ui.shuffle.getAttribute('aria-pressed') !== String(shuffleIsOn)) {
     ui.shuffle.setAttribute('aria-pressed', String(shuffleIsOn));
@@ -219,14 +213,6 @@ function syncShuffleRepeat() {
     ui.shuffle.setAttribute('aria-label', shuffleLabel);
   }
 }
-function flashButton(el) {
-  if (!el) return;
-  el.classList.remove('is-flash');
-  void el.offsetWidth;
-  el.classList.add('is-flash');
-  setTimeout(() => el.classList.remove('is-flash'), 650);
-}
-
 // What a press of a button should change: used to tell whether the click was taken.
 function stateOf(el) {
   return el
@@ -451,7 +437,6 @@ const transport = {
     const wasOn = shuffleOn();
     pressChanging(el, stateOf);
     shuffleLearned.local = !wasOn;
-    flashButton(ui.shuffle);
     syncShuffleRepeat();
     setTimeout(() => {
       const after = shuffleSignature();
@@ -464,7 +449,6 @@ const transport = {
   },
   repeat: () => {
     pressChanging(barButton('.repeat'), stateOf);
-    flashButton(ui.repeat);
     setTimeout(syncShuffleRepeat, 150);
     setTimeout(syncShuffleRepeat, 500);
     setTimeout(syncShuffleRepeat, 1000);
@@ -1000,20 +984,6 @@ function swapIcon(button, html, from = 'shrink') {
     easing: 'cubic-bezier(.2, .9, .3, 1)',
     fill: 'backwards'
   });
-}
-// A small hop of a button's icon (shuffle or repeat just turned on).
-function hopIcon(button) {
-  const icon = button?.querySelector(':scope > svg:not(.ytmls-icon-old)');
-  if (!icon || motionStill() || typeof icon.animate !== 'function') return;
-  icon.animate(
-    [
-      {transform: 'none'},
-      {transform: 'translateY(-4px) scale(1.12)', offset: 0.35},
-      {transform: 'translateY(1px) scale(.97)', offset: 0.7},
-      {transform: 'none'}
-    ],
-    {duration: 420, easing: 'ease-out'}
-  );
 }
 function updatePlayState() {
   if (!ui.play) return;

@@ -372,40 +372,12 @@ html.ytmls-am:not(.ytmls-am-page-open, .ytmls-am-page-moving)
   color: rgb(var(--am-ink) / 0.6) !important;
 }
 /* On (repeat all / one, shuffle on): accent colour and a soft pill behind, like the Mac. */
-.ytmls-am-shuffle.is-recent {
-  color: var(--am-accent, #fa2d48) !important;
-  background: rgb(250 45 72 / 0.16);
-  transition:
-    color 0.6s,
-    background-color 0.6s;
-}
 .ytmls-am-shuffle.is-active,
 .ytmls-am-repeat.is-active {
   color: var(--am-accent, #fa2d48) !important;
   background: rgb(250 45 72 / 0.16);
 }
 /* Repeat one: its own icon (a 1 inside the arrows), no badge. */
-/* A press gives a short pulse, so it is clear the button was taken. */
-.ytmls-am-btn.is-flash {
-  animation: ytmls-am-flash 0.6s ease-out;
-}
-@keyframes ytmls-am-flash {
-  0% {
-    transform: scale(0.82);
-    background: rgb(255 255 255 / 0.28);
-  }
-  45% {
-    transform: scale(1.08);
-  }
-  100% {
-    transform: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ytmls-am-btn.is-flash {
-    animation: none;
-  }
-}
 .ytmls-am-shuffle svg,
 .ytmls-am-repeat svg {
   width: 16px;
@@ -3368,7 +3340,7 @@ html.ytmls-am ytmusic-item-thumbnail-overlay-renderer:where(.ytmls-extra-motion-
   }
 }
 
-/* ---------- Apple-style motions of the toolbar (apple-shell.js swapIcon, hopIcon, swapArtwork) ----------
+/* ---------- Apple-style motions of the toolbar (apple-shell.js swapIcon, swapArtwork) ----------
    An icon changing shape: the old and the new one lie in the button's one grid cell for the moment. */
 .ytmls-am-btn > svg {
   grid-area: 1 / 1;
@@ -3399,22 +3371,6 @@ html.ytmls-am ytmusic-item-thumbnail-overlay-renderer:where(.ytmls-extra-motion-
 .ytmls-am-volume-icon[data-muted='true'] .ytmls-slash {
   stroke-dashoffset: 0;
 }
-/* Repeat turned to one song: its 1 pops in. */
-.ytmls-am-repeat.is-one-new svg path:nth-of-type(2) {
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-  animation: ytmls-am-one-pop 0.42s cubic-bezier(0.3, 1.6, 0.5, 1) both;
-}
-@keyframes ytmls-am-one-pop {
-  from {
-    transform: scale(0);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
 /* A new song's artwork: the old picture lies over the new one until it has loaded, then fades. */
 .ytmls-am-art-old {
   position: relative;
@@ -3425,15 +3381,9 @@ html.ytmls-am ytmusic-item-thumbnail-overlay-renderer:where(.ytmls-extra-motion-
   .ytmls-am-volume-icon :is(.ytmls-wave, .ytmls-slash) {
     transition: none;
   }
-  .ytmls-am-repeat.is-one-new svg path:nth-of-type(2) {
-    animation: none;
-  }
 }
 html.ytmls-extra-motion-disabled .ytmls-am-volume-icon :is(.ytmls-wave, .ytmls-slash) {
   transition: none;
-}
-html.ytmls-extra-motion-disabled .ytmls-am-repeat.is-one-new svg path:nth-of-type(2) {
-  animation: none;
 }
 
 /* Fullscreen lyrics, a few still seconds (fullscreen-now.js ytmls-full-idle): the progress bar, the

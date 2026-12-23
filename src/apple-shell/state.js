@@ -186,12 +186,8 @@ function syncShuffleRepeat() {
   if (!ui.repeat) return;
   const mode = repeatMode();
   if (ui.repeat.dataset.mode !== mode) {
-    const before = ui.repeat.dataset.mode;
     ui.repeat.dataset.mode = mode;
     ui.repeat.innerHTML = mode === 'one' ? ICONS.repeatOne : ICONS.repeat;
-    // Turned on (or to one song): the icon hops; the 1 of one song pops in (apple-shell.css).
-    if (before && mode !== 'off') hopIcon(ui.repeat);
-    ui.repeat.classList.toggle('is-one-new', Boolean(before) && mode === 'one');
     ui.repeat.classList.toggle('is-active', mode !== 'off');
     ui.repeat.setAttribute('aria-pressed', String(mode !== 'off'));
   }
@@ -200,8 +196,6 @@ function syncShuffleRepeat() {
     ui.repeat.setAttribute('aria-label', repeatLabel);
   }
   const shuffleIsOn = shuffleOn();
-  if (ui.shuffle.dataset.on === 'false' && shuffleIsOn) hopIcon(ui.shuffle);
-  if (ui.shuffle.dataset.on !== String(shuffleIsOn)) ui.shuffle.dataset.on = String(shuffleIsOn);
   ui.shuffle.classList.toggle('is-active', shuffleIsOn);
   if (ui.shuffle.getAttribute('aria-pressed') !== String(shuffleIsOn)) {
     ui.shuffle.setAttribute('aria-pressed', String(shuffleIsOn));
@@ -211,14 +205,6 @@ function syncShuffleRepeat() {
     ui.shuffle.setAttribute('aria-label', shuffleLabel);
   }
 }
-function flashButton(el) {
-  if (!el) return;
-  el.classList.remove('is-flash');
-  void el.offsetWidth;
-  el.classList.add('is-flash');
-  setTimeout(() => el.classList.remove('is-flash'), 650);
-}
-
 // What a press of a button should change: used to tell whether the click was taken.
 function stateOf(el) {
   return el

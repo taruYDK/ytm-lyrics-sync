@@ -127,20 +127,6 @@ function swapIcon(button, html, from = 'shrink') {
     fill: 'backwards'
   });
 }
-// A small hop of a button's icon (shuffle or repeat just turned on).
-function hopIcon(button) {
-  const icon = button?.querySelector(':scope > svg:not(.ytmls-icon-old)');
-  if (!icon || motionStill() || typeof icon.animate !== 'function') return;
-  icon.animate(
-    [
-      {transform: 'none'},
-      {transform: 'translateY(-4px) scale(1.12)', offset: 0.35},
-      {transform: 'translateY(1px) scale(.97)', offset: 0.7},
-      {transform: 'none'}
-    ],
-    {duration: 420, easing: 'ease-out'}
-  );
-}
 function updatePlayState() {
   if (!ui.play) return;
   const playing = Boolean(video && !video.paused);

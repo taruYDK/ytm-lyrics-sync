@@ -106,7 +106,6 @@ const transport = {
     const wasOn = shuffleOn();
     pressChanging(el, stateOf);
     shuffleLearned.local = !wasOn;
-    flashButton(ui.shuffle);
     syncShuffleRepeat();
     setTimeout(() => {
       const after = shuffleSignature();
@@ -119,7 +118,6 @@ const transport = {
   },
   repeat: () => {
     pressChanging(barButton('.repeat'), stateOf);
-    flashButton(ui.repeat);
     setTimeout(syncShuffleRepeat, 150);
     setTimeout(syncShuffleRepeat, 500);
     setTimeout(syncShuffleRepeat, 1000);

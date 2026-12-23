@@ -325,7 +325,7 @@ test("toolbar playback buttons: nothing of YouTube Music's hidden chrome can tak
   assert.match(featureSource('lyrics-panel'), /`Mac toolbar: \$\{macToolbarDiagnostics\(\)\}`/);
 });
 
-test('shuffle and repeat show what they did: repeat mode on the button, a pulse and the button colour for shuffle', () => {
+test('shuffle and repeat show what they did: repeat mode on the button and the button colour, moving only as in the fullscreen lyrics', () => {
   const shell = read('page/apple-shell.js');
   assert.match(shell, /function repeatMode\(\)/);
   assert.match(shell, /\{off: 'リピート：オフ', all: 'リピート：すべて', one: 'リピート：1曲'\}/);
@@ -334,7 +334,12 @@ test('shuffle and repeat show what they did: repeat mode on the button, a pulse 
   const css = read('styles/apple-shell.css');
   assert.match(shell, /mode === 'one' \? ICONS\.repeatOne : ICONS\.repeat/);
   assert.doesNotMatch(css, /\.ytmls-am-repeat\[data-mode="one"\]::after/);
-  assert.match(css, /\.ytmls-am-btn\.is-flash \{ animation: ytmls-am-flash/);
+  // The press spring of button-springs.js is their only motion, in the bar and in the fullscreen lyrics.
+  assert.doesNotMatch(shell, /flashButton|hopIcon|is-one-new/);
+  assert.doesNotMatch(css, /is-flash|is-one-new|ytmls-am-(flash|one-pop)/);
+  const springs = read('page/button-springs.js');
+  assert.match(springs, /'html\.ytmls-am \.ytmls-am-btn'/);
+  assert.match(springs, /\.ytmls-full-transport button/);
 });
 
 test("sidebar switch (wide / icons) presses YouTube Music's hidden ≡ button", () => {

@@ -1011,7 +1011,7 @@ test("和訳: a Japanese translation under each line of foreign lyrics, from the
   assert.match(read('styles/liquid-glass.css'), /#ytmls-more \[data-icon="translate"\]/);
 });
 
-test('Apple-style toolbar motions: play/pause morph, 次へ/前へ slide, artwork crossfade, volume waves, page rise, shuffle/repeat hop', () => {
+test('Apple-style toolbar motions: play/pause morph, 次へ/前へ slide, artwork crossfade, volume waves, page rise', () => {
   const js = read('page/apple-shell.js');
   const css = read('styles/apple-shell.css');
   assert.match(js, /else swapIcon\(ui\.play, playing \? ICONS\.pause : ICONS\.play\);/);
@@ -1025,7 +1025,6 @@ test('Apple-style toolbar motions: play/pause morph, 次へ/前へ slide, artwor
     js,
     /page\.animate\(\[\{opacity: 0, transform: 'translateY\(14px\)'\}, \{opacity: 1, transform: 'none'\}\]/
   );
-  assert.match(js, /if \(ui\.shuffle\.dataset\.on === 'false' && shuffleIsOn\) hopIcon\(ui\.shuffle\);/);
   assert.match(
     js,
     /if \(!old \|\| motionStill\(\) \|\| typeof old\.animate !== 'function'\) \{ button\.innerHTML = html; return; \}/,
