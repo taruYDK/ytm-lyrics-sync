@@ -22,6 +22,9 @@ function createFullscreenVideoButtons(box) {
   box.nowSong = add(sides, '曲', () => choose('song'));
   box.nowVideo = add(sides, '動画', () => choose('video'));
   row.append(sides);
+  // The same glass bead as on the page's switch: it glides, and can be dragged.
+  box.videoButtonsGone = new AbortController();
+  attachGlassSegment(sides, {settleMs: 1000, signal: box.videoButtonsGone.signal});
   // Only the video, without the lyrics and their shade. For this opening of the view.
   box.nowLyrics = add(row, '歌詞', () => {
     box.dataset.lyricsOff = String(box.dataset.lyricsOff !== 'true');
@@ -67,7 +70,11 @@ function updateFullscreenVideoButtons(box) {
 globalThis.ytmlsFullscreenVideoChange = (toVideo, still) => {
   const box = practiceFullscreen;
   if (!box || box.inert) return null;
-  const settle = () => updateFullscreenVideoButtons(box);
+  // The buttons are in another place now: the bead is there at once, its lifted drop not left behind.
+  const settle = () => {
+    updateFullscreenVideoButtons(box);
+    box.nowSong.parentElement.glassSegment?.sync(false);
+  };
   if (!playerFeedbackEnabled()) return settle;
   box.videoFade?.();
   const copies = [toVideo ? copyFullscreenBackground(box) : copyFullscreenVideo(box, still)];

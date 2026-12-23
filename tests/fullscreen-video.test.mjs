@@ -166,3 +166,18 @@ test('曲／動画 over the whole-window video: away while the mouse rests, back
     /html\.ytmls-am\.ytmls-am-video-full [^{]*ytmusic-av-toggle\[data-ytmls-rest\] \{ opacity: 0 !important; \}/
   );
 });
+
+test("fullscreen 曲／動画: the look and the glass bead of the page's own switch", () => {
+  const css = read('extension/styles/liquid-glass.css');
+  // One set of rules for the two: the ground, the buttons, the bead, and the bead while dragged.
+  for (const part of ['', ' > button', ' > .ytmls-seg-thumb', "[data-lens='true'] > .ytmls-seg-thumb"]) {
+    assert.ok(css.includes(`,\n#ytmls-fullscreen .ytmls-full-av${part} {`), part);
+  }
+  // The lifted drop is on the root: above the view (style.css: 2147483640).
+  assert.match(css, /html\.ytmls-fullscreen-open > \.ytmls-seg-lens \{\s*z-index: 2147483647;/);
+  assert.match(read('src/content/fullscreen-video.js'), /attachGlassSegment\(sides, \{[^}]*signal:/);
+  // A view is made at each opening: what its bead listens to on the window ends with it.
+  assert.match(read('src/content/practice-fullscreen.js'), /box\.videoButtonsGone\?\.abort\(\);/);
+  const segment = read('src/content/glass-segment.js');
+  assert.equal(segment.match(/window\.addEventListener\('(?:scroll|resize)'[^;]*signal: opts\.signal/g).length, 2);
+});

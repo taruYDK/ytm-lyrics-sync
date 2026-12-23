@@ -70,7 +70,11 @@ function fitVideo(page) {
       '--ytmls-am-video-y': was('--ytmls-am-video-y') - box.top,
       ...avToggleCorner(page, was)
     });
-    if (!wasFull) wakeAvToggle();
+    if (!wasFull) {
+      wakeAvToggle();
+      // Moved away from under the press: its bead is there at once, the lifted drop not left behind.
+      page.querySelector('ytmusic-av-toggle .av-toggle')?.glassSegment?.sync(false);
+    }
     if (!wasFull && !inView) growVideo(page, player);
     return;
   }

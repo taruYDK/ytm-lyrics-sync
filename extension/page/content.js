@@ -11924,6 +11924,7 @@ function closePracticeFullscreen(animate = true) {
   document.removeEventListener('keyup', handlePracticeFullscreenSpace, true);
   clearTimeout(box.closeTimer);
   box.resizeObserver?.disconnect();
+  box.videoButtonsGone?.abort();
   cancelAnimationFrame(box.nowFrame || 0);
   clearTimeout(box.nowTimer || 0);
   clearTimeout(box.idleTimer || 0);
@@ -13625,6 +13626,9 @@ function createFullscreenVideoButtons(box) {
   box.nowSong = add(sides, '曲', () => choose('song'));
   box.nowVideo = add(sides, '動画', () => choose('video'));
   row.append(sides);
+  // The same glass bead as on the page's switch: it glides, and can be dragged.
+  box.videoButtonsGone = new AbortController();
+  attachGlassSegment(sides, {settleMs: 1000, signal: box.videoButtonsGone.signal});
   // Only the video, without the lyrics and their shade. For this opening of the view.
   box.nowLyrics = add(row, '歌詞', () => {
     box.dataset.lyricsOff = String(box.dataset.lyricsOff !== 'true');
@@ -13670,7 +13674,11 @@ function updateFullscreenVideoButtons(box) {
 globalThis.ytmlsFullscreenVideoChange = (toVideo, still) => {
   const box = practiceFullscreen;
   if (!box || box.inert) return null;
-  const settle = () => updateFullscreenVideoButtons(box);
+  // The buttons are in another place now: the bead is there at once, its lifted drop not left behind.
+  const settle = () => {
+    updateFullscreenVideoButtons(box);
+    box.nowSong.parentElement.glassSegment?.sync(false);
+  };
   if (!playerFeedbackEnabled()) return settle;
   box.videoFade?.();
   const copies = [toVideo ? copyFullscreenBackground(box) : copyFullscreenVideo(box, still)];
@@ -13847,7 +13855,7 @@ function glassBeadResting(state) {
 // opts (all optional) let it run on controls that are not buttons, such as YouTube Music's tabs:
 // items() lists the choices, isSelected / isDisabled read them, activate picks one, watch names the
 // attributes that change when the choice changes, settleMs waits for a page that selects later, and
-// enabled() can switch the whole behavior off.
+// enabled() can switch the whole behavior off. signal ends its listeners on the window.
 function attachGlassSegment(group, opts = {}) {
   if (!group || group.glassSegment) return group?.glassSegment;
   const isSelected = opts.isSelected || (item => item.getAttribute('aria-pressed') === 'true');
@@ -14312,8 +14320,9 @@ function attachGlassSegment(group, opts = {}) {
     if (state.dragging) measure();
   };
   if (typeof window !== 'undefined' && window.addEventListener) {
-    window.addEventListener('scroll', remeasure, {capture: true, passive: true});
-    window.addEventListener('resize', remeasure, {passive: true});
+    // signal: a control that is taken away again (the fullscreen lyrics') ends them.
+    window.addEventListener('scroll', remeasure, {capture: true, passive: true, signal: opts.signal});
+    window.addEventListener('resize', remeasure, {passive: true, signal: opts.signal});
   }
 
   // Follow the saved size (it changes after storage writes and in other tabs) and the layout.

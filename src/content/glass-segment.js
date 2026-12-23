@@ -93,7 +93,7 @@ function glassBeadResting(state) {
 // opts (all optional) let it run on controls that are not buttons, such as YouTube Music's tabs:
 // items() lists the choices, isSelected / isDisabled read them, activate picks one, watch names the
 // attributes that change when the choice changes, settleMs waits for a page that selects later, and
-// enabled() can switch the whole behavior off.
+// enabled() can switch the whole behavior off. signal ends its listeners on the window.
 function attachGlassSegment(group, opts = {}) {
   if (!group || group.glassSegment) return group?.glassSegment;
   const isSelected = opts.isSelected || (item => item.getAttribute('aria-pressed') === 'true');
@@ -558,8 +558,9 @@ function attachGlassSegment(group, opts = {}) {
     if (state.dragging) measure();
   };
   if (typeof window !== 'undefined' && window.addEventListener) {
-    window.addEventListener('scroll', remeasure, {capture: true, passive: true});
-    window.addEventListener('resize', remeasure, {passive: true});
+    // signal: a control that is taken away again (the fullscreen lyrics') ends them.
+    window.addEventListener('scroll', remeasure, {capture: true, passive: true, signal: opts.signal});
+    window.addEventListener('resize', remeasure, {passive: true, signal: opts.signal});
   }
 
   // Follow the saved size (it changes after storage writes and in other tabs) and the layout.

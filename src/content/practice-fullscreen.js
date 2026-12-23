@@ -19,6 +19,7 @@ function closePracticeFullscreen(animate = true) {
   document.removeEventListener('keyup', handlePracticeFullscreenSpace, true);
   clearTimeout(box.closeTimer);
   box.resizeObserver?.disconnect();
+  box.videoButtonsGone?.abort();
   cancelAnimationFrame(box.nowFrame || 0);
   clearTimeout(box.nowTimer || 0);
   clearTimeout(box.idleTimer || 0);
