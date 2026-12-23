@@ -638,3 +638,10 @@ test('no hover texts (title) on anything the extension draws', () => {
     );
   }
 });
+
+test('the volume number stays left of the pointer, and the next-song card clear of it', () => {
+  const controls = read('src/apple-shell/controls.js');
+  assert.match(controls, /beside === 'left'\) leftPx = Math\.max\(8, x - 14 - tipEl\.offsetWidth\)/);
+  assert.match(controls, /beside: pointed && 'left'/);
+  assert.match(read('src/apple-shell/now-playing.js'), /rect\.bottom \+ 16/);
+});

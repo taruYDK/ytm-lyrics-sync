@@ -151,12 +151,13 @@ function showTip(text, x, y, hideAfter = 0, owner = null, {lyric = '', beside = 
   if (lyricEl.textContent !== lyric) lyricEl.textContent = lyric;
   lyricEl.hidden = !lyric;
   tipEl.classList.toggle('has-lyric', Boolean(lyric));
-  tipEl.classList.toggle('is-beside', beside);
+  tipEl.classList.toggle('is-beside', Boolean(beside));
   // Centred on the point, kept inside the window by its own width (a longer tip, such as the volume
   // with what 曲ごとの音量をそろえる does, ran off the right edge by the volume slider).
   const half = (tipEl.offsetWidth || 48) / 2;
   let leftPx = Math.min(innerWidth - 8 - half, Math.max(8 + half, x));
-  if (beside) {
+  if (beside === 'left') leftPx = Math.max(8, x - 14 - tipEl.offsetWidth);
+  else if (beside) {
     const gap = 32;
     const width = tipEl.offsetWidth; // clear of the pointer (a hand reaches ~20-30 px right of its point)
     leftPx = x + gap + width <= innerWidth - 8 ? x + gap : Math.max(8, x - gap - width);
@@ -191,8 +192,10 @@ function createVolumeControl(className = '') {
     '<span class="ytmls-am-volume-track"><span class="ytmls-am-volume-fill"></span></span><span class="ytmls-am-volume-knob"></span>';
   let dragging = false;
   let hovering = false;
+  let pointerX = 0;
   // The volume as a number under the knob: while the pointer is over the slider or it is dragged,
-  // and for a moment after the wheel or a key changed it.
+  // and for a moment after the wheel or a key changed it. With the pointer there, left of the pointer:
+  // an arrow reaches right and down from its point, and hid a number under the knob.
   const tip = (hideAfter = 0) => {
     const rect = slider.getBoundingClientRect();
     if (!rect.width) return;
@@ -202,22 +205,27 @@ function createVolumeControl(className = '') {
     try {
       level = muted ? '' : String(globalThis.ytmlsSongLevelNote?.() || '');
     } catch (_) {}
+    const pointed = hovering || dragging;
     showTip(
       muted ? '消音' : `${volume}%`,
-      rect.left + rect.width * (muted ? 0 : volume / 100),
+      pointed
+        ? Math.min(rect.right, Math.max(rect.left, pointerX))
+        : rect.left + rect.width * (muted ? 0 : volume / 100),
       rect.bottom + 6,
       hideAfter,
       slider,
-      {lyric: level}
+      {lyric: level, beside: pointed && 'left'}
     );
   };
   const fromPointer = event => {
     const rect = slider.getBoundingClientRect();
+    pointerX = event.clientX;
     setVolume(((event.clientX - rect.left) / Math.max(1, rect.width)) * 100);
     tip();
   };
-  slider.addEventListener('pointerenter', () => {
+  slider.addEventListener('pointerenter', event => {
     hovering = true;
+    pointerX = event.clientX;
     tip();
   });
   slider.addEventListener('pointerleave', () => {
@@ -232,7 +240,9 @@ function createVolumeControl(className = '') {
     event.preventDefault();
   });
   slider.addEventListener('pointermove', event => {
+    pointerX = event.clientX;
     if (dragging) fromPointer(event);
+    else if (hovering) tip();
   });
   const end = () => {
     dragging = false;

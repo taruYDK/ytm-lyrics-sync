@@ -400,7 +400,7 @@ function showPeek(anchor) {
   const rect = anchor.getBoundingClientRect();
   const width = peekEl.offsetWidth;
   peekEl.style.left = `${Math.round(Math.min(innerWidth - width - 8, Math.max(8, rect.left + rect.width / 2 - width / 2)))}px`;
-  peekEl.style.top = `${Math.round(rect.bottom + 8)}px`;
+  peekEl.style.top = `${Math.round(rect.bottom + 16)}px`;
   peekAnchor = anchor;
   peekEl.classList.add('is-on');
 }
