@@ -13209,7 +13209,10 @@ function buildFullscreenNowPlaying(box) {
   addFullscreenProgressTip(box, progress);
   now.append(progress, createFullscreenTransport(box));
   const volume = fullscreenNowControls()?.createVolumeControl?.('ytmls-full-volume');
-  if (volume) now.append(volume);
+  const foot = fullscreenNowPart('div', 'ytmls-full-foot');
+  if (volume) foot.append(volume);
+  foot.append(createFullscreenVideoButtons(box));
+  now.append(foot);
   // The next song of the queue, one quiet line under the controls (hidden when there is none).
   const upNext = fullscreenNowPart('p', 'ytmls-full-next');
   upNext.hidden = true;
@@ -13562,6 +13565,7 @@ function updateFullscreenNowPlaying(box, now = false) {
       setHiddenIfNew(upNext, !next);
     }
     updateFullscreenModes(box);
+    updateFullscreenVideoButtons(box);
   }
   const media = getVideoElement();
   updateFullscreenTimes(box, progress, media);
@@ -13576,6 +13580,124 @@ function updateFullscreenNowPlaying(box, now = false) {
     button.innerHTML = fullscreenNowIcon(playing ? 'pause' : 'play');
     button.setAttribute('aria-label', playing ? '一時停止' : '再生');
   }
+}
+
+// Feature: fullscreen-video.js
+// ---------- 全画面歌詞の後ろの動画（動画の見せ方：画面いっぱい） ----------
+// 曲／動画 and 歌詞 beside the volume, and the soft change between the artwork's look and the video's.
+// The video itself is the page's, seen through the view (apple-shell.css, ytmls-am-video-full).
+function createFullscreenVideoButtons(box) {
+  const row = fullscreenNowPart('div', 'ytmls-full-video');
+  row.hidden = true;
+  const add = (parent, label, press) => {
+    const button = fullscreenNowPart('button', '', {type: 'button', 'aria-pressed': 'false'}, label);
+    button.addEventListener('click', press);
+    parent.append(button);
+    return button;
+  };
+  // YouTube Music's own switch on the page underneath is pressed; the marks follow what it does.
+  const choose = side => {
+    const toggle = fullscreenAvToggle();
+    const button = toggle?.querySelector(`.${side}-button`);
+    if (!button || ytmAvSelected(button) || ytmAvDisabled(toggle, button)) return;
+    button.click();
+    for (const wait of [0, 250, 900]) setTimeout(() => updateFullscreenVideoButtons(box), wait);
+  };
+  const sides = fullscreenNowPart('div', 'ytmls-full-av', {role: 'group', 'aria-label': '曲と動画'});
+  box.nowSong = add(sides, '曲', () => choose('song'));
+  box.nowVideo = add(sides, '動画', () => choose('video'));
+  row.append(sides);
+  // Only the video, without the lyrics and their shade. For this opening of the view.
+  box.nowLyrics = add(row, '歌詞', () => {
+    box.dataset.lyricsOff = String(box.dataset.lyricsOff !== 'true');
+    updateFullscreenVideoButtons(box);
+  });
+  box.nowLyrics.className = 'ytmls-full-lyrics-switch';
+  box.nowVideoRow = row;
+  // Under the lyrics and under the controls, each fading by itself.
+  for (const name of ['lyrics', 'controls']) {
+    box.append(fullscreenNowPart('div', `ytmls-full-shade ytmls-full-shade-${name}`, {'aria-hidden': 'true'}));
+  }
+  return row;
+}
+// The page's switch, where a press would change what is behind the lyrics: null otherwise.
+function fullscreenAvToggle() {
+  const root = document.documentElement;
+  if (root.dataset.ytmlsVideoStyle !== 'full' || !root.classList.contains('ytmls-am-page-open')) return null;
+  if (STATE.showAvToggle === false || innerWidth < 936) return null;
+  const toggle = ytmPart('ytmusic-player-page')?.querySelector('ytmusic-av-toggle');
+  const [song, video] = ['.song-button', '.video-button'].map(name => toggle?.querySelector(name));
+  return song && video && !ytmAvUnavailable(toggle, song, video) ? toggle : null;
+}
+function updateFullscreenVideoButtons(box) {
+  if (!box.nowVideoRow || box.inert) return;
+  const toggle = fullscreenAvToggle();
+  const shown = document.documentElement.matches('.ytmls-am-video-full.ytmls-am-page-open');
+  setHiddenIfNew(box.nowSong.parentElement, !toggle);
+  setHiddenIfNew(box.nowLyrics, !shown || box.dataset.noLyrics === 'true');
+  setHiddenIfNew(box.nowVideoRow, !toggle && box.nowLyrics.hidden);
+  if (toggle) {
+    for (const [button, side] of [
+      [box.nowSong, 'song'],
+      [box.nowVideo, 'video']
+    ]) {
+      setAttributeIfNew(button, 'aria-pressed', String(ytmAvSelected(toggle.querySelector(`.${side}-button`))));
+    }
+  }
+  setAttributeIfNew(box.nowLyrics, 'aria-pressed', String(box.dataset.lyricsOff !== 'true'));
+}
+
+// video.js calls this just before the page changes over, and what it gives back just after: a copy of
+// the look that goes lies over the new one and fades away. null: no view open, or no motion.
+globalThis.ytmlsFullscreenVideoChange = (toVideo, still) => {
+  const box = practiceFullscreen;
+  if (!box || box.inert) return null;
+  const settle = () => updateFullscreenVideoButtons(box);
+  if (!playerFeedbackEnabled()) return settle;
+  box.videoFade?.();
+  const copies = [toVideo ? copyFullscreenBackground(box) : copyFullscreenVideo(still)];
+  const cover = toVideo && box.querySelector('.ytmls-full-now .ytmls-full-cover');
+  const at = cover && !cover.hidden && cover.getBoundingClientRect();
+  if (at?.width) {
+    const copy = fullscreenNowPart('img', 'ytmls-full-cover-copy', {alt: '', 'aria-hidden': 'true'});
+    copy.src = cover.currentSrc || cover.src;
+    for (const side of ['left', 'top', 'width', 'height']) copy.style[side] = `${at[side]}px`;
+    copies.push(copy);
+  }
+  return () => {
+    settle();
+    box.append(...copies);
+    const timing = {duration: 520, easing: 'ease'};
+    const motions = copies.map(el => el.animate([{opacity: 1}, {opacity: 0}], {...timing, fill: 'forwards'}));
+    // The title and the controls are in another place there: they come up in it.
+    motions.push(box.querySelector('.ytmls-full-now').animate([{opacity: 0}, {opacity: 1}], timing));
+    const end = () => {
+      if (box.videoFade !== end) return;
+      box.videoFade = null;
+      for (const motion of motions) motion.cancel();
+      for (const el of copies) el.remove();
+    };
+    box.videoFade = end;
+    motions[0].finished.then(end, end);
+  };
+};
+function copyFullscreenVideo(still) {
+  const copy = fullscreenNowPart('div', 'ytmls-full-look is-video', {'aria-hidden': 'true'});
+  if (still) copy.append(still);
+  return copy;
+}
+function copyFullscreenBackground(box) {
+  const copy = fullscreenNowPart('div', 'ytmls-full-look', {'aria-hidden': 'true'});
+  const moving = [...box.querySelectorAll(':scope > .ytmls-am-ambient.is-ready > canvas')].at(-1);
+  const from = moving || box.querySelector('.ytmls-full-backdrop');
+  if (!from?.width) return copy;
+  const canvas = document.createElement('canvas');
+  canvas.width = from.width;
+  canvas.height = from.height;
+  canvas.getContext('2d')?.drawImage(from, 0, 0);
+  if (!moving) canvas.style.opacity = '0.65';
+  copy.append(canvas);
+  return copy;
 }
 
 // Feature: side-lyrics.js
@@ -14339,6 +14461,11 @@ function ytmAvDisabled(toggle, button) {
     Boolean(el && (el.disabled || el.hasAttribute?.('disabled') || el.getAttribute?.('aria-disabled') === 'true'));
   return Boolean(toggle?.hasAttribute('toggle-disabled') || toggle?.hasAttribute('disabled') || off(button));
 }
+// Neither side can be changed to.
+function ytmAvUnavailable(toggle, song, video) {
+  const [noSong, noVideo] = [song, video].map(button => ytmAvDisabled(toggle, button));
+  return (noSong && noVideo) || (noVideo && ytmAvSelected(song)) || (noSong && ytmAvSelected(video));
+}
 // 「曲／動画」ボタン hidden in the settings: a song left on its video would have no way back, so it is
 // put on the song side. Pressed once for each song (never again and again when YouTube Music does
 // not follow); something with only a video keeps it.
@@ -14367,12 +14494,7 @@ function ensureYtmAvToggleGlass() {
   // The chosen side's label is white (marked here: playback-mode may be missing or named differently).
   for (const button of [song, video]) button.classList.toggle('ytmls-av-on', ytmAvSelected(button));
   // The whole switch looks unavailable when neither side can be chosen.
-  toggle.classList.toggle(
-    'ytmls-av-unavailable',
-    (ytmAvDisabled(toggle, song) && ytmAvDisabled(toggle, video)) ||
-      (ytmAvDisabled(toggle, video) && ytmAvSelected(song)) ||
-      (ytmAvDisabled(toggle, song) && ytmAvSelected(video))
-  );
+  toggle.classList.toggle('ytmls-av-unavailable', ytmAvUnavailable(toggle, song, video));
   if (group.glassSegment) return group.glassSegment;
   toggle.classList.add('ytmls-av-glass');
   group.classList.add('ytmls-av-segment');

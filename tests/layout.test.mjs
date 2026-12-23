@@ -60,7 +60,10 @@ test('docs: the links between the pages of explanation lead somewhere', () => {
 
 test('Fullscreen lyrics over the video: only the video of the page shows, and the usual view is untouched', () => {
   const css = fs.readFileSync(new URL('styles/apple-shell.css', root), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const part = css.slice(css.indexOf('html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open {'));
+  const end = css.indexOf('.ytmls-full-shade {');
+  const part = css.slice(css.indexOf('html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open {'), end);
+  // The shades after them are not drawn without the video either.
+  assert.match(css.slice(end), /^\.ytmls-full-shade \{[^}]*display: none;/);
   const rules = [...part.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body]);
   assert.ok(rules.length > 8);
   // Every rule only while the video covers the window: a song with only a cover keeps the usual view

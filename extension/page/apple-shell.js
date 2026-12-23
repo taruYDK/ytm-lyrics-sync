@@ -2691,10 +2691,20 @@ function fitVideo(page) {
   if (shown && !layout?.hasAttribute('player-page-open')) return;
   const full = root.dataset.ytmlsVideoStyle === 'full' && innerWidth >= 936;
   const wasFull = root.classList.contains('ytmls-am-video-full');
-  root.classList.toggle('ytmls-am-video-full', Boolean(shown && full));
+  const next = Boolean(shown && full);
+  let inView = null;
+  if (next !== wasFull) {
+    // Under the fullscreen lyrics the change is a soft one of its own (fullscreen-video.js).
+    if (next && waitForPicture(page, player)) return;
+    const change = globalThis.ytmlsFullscreenVideoChange;
+    inView = change?.(next, next ? null : videoPress?.still || videoStill(player?.querySelector('video')));
+    if (inView) videoPress = null;
+  }
+  root.classList.toggle('ytmls-am-video-full', next);
+  inView?.();
   if (!shown) {
     put({});
-    if (wasFull) shrinkVideo(page, player);
+    if (wasFull && !inView) shrinkVideo(page, player);
     return;
   }
   const pageBox = page.getBoundingClientRect();
@@ -2712,7 +2722,7 @@ function fitVideo(page) {
       '--ytmls-am-video-x': was('--ytmls-am-video-x') - box.left,
       '--ytmls-am-video-y': was('--ytmls-am-video-y') - box.top
     });
-    if (!wasFull) growVideo(page, player);
+    if (!wasFull && !inView) growVideo(page, player);
     return;
   }
   const side = page.querySelector('#side-panel');
@@ -2731,6 +2741,21 @@ function fitVideo(page) {
   const tall = (pageBox.bottom - mainBox.top) / scale - VIDEO_GAP;
   const width = Math.min(room, Math.max(180, tall) * (16 / 9));
   put({'--ytmls-am-video-max': width, '--ytmls-am-video-left': (room - width) / 2});
+}
+// Under the fullscreen lyrics the artwork stays until the video has a picture (at most 2.5 s), instead
+// of a black window.
+let pictureSince = 0;
+let pictureTimer = 0;
+function waitForPicture(page, player) {
+  if (!root.classList.contains('ytmls-fullscreen-open')) return false;
+  const video = player.querySelector('video');
+  const now = performance.now();
+  if (now - pictureSince > 4000) pictureSince = now;
+  const wait = video && !(video.readyState >= 2 && video.videoWidth) && now - pictureSince < 2500;
+  clearTimeout(pictureTimer);
+  if (wait) pictureTimer = setTimeout(() => fitVideo(page), 100);
+  else pictureSince = 0;
+  return Boolean(wait);
 }
 // The moment 動画 is chosen or a column changes its width, before it is drawn: the video comes up
 // at its size at once (it was put right up to 0.7 s later, and seen shrinking).

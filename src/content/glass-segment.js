@@ -731,6 +731,11 @@ function ytmAvDisabled(toggle, button) {
     Boolean(el && (el.disabled || el.hasAttribute?.('disabled') || el.getAttribute?.('aria-disabled') === 'true'));
   return Boolean(toggle?.hasAttribute('toggle-disabled') || toggle?.hasAttribute('disabled') || off(button));
 }
+// Neither side can be changed to.
+function ytmAvUnavailable(toggle, song, video) {
+  const [noSong, noVideo] = [song, video].map(button => ytmAvDisabled(toggle, button));
+  return (noSong && noVideo) || (noVideo && ytmAvSelected(song)) || (noSong && ytmAvSelected(video));
+}
 // 「曲／動画」ボタン hidden in the settings: a song left on its video would have no way back, so it is
 // put on the song side. Pressed once for each song (never again and again when YouTube Music does
 // not follow); something with only a video keeps it.
@@ -759,12 +764,7 @@ function ensureYtmAvToggleGlass() {
   // The chosen side's label is white (marked here: playback-mode may be missing or named differently).
   for (const button of [song, video]) button.classList.toggle('ytmls-av-on', ytmAvSelected(button));
   // The whole switch looks unavailable when neither side can be chosen.
-  toggle.classList.toggle(
-    'ytmls-av-unavailable',
-    (ytmAvDisabled(toggle, song) && ytmAvDisabled(toggle, video)) ||
-      (ytmAvDisabled(toggle, video) && ytmAvSelected(song)) ||
-      (ytmAvDisabled(toggle, song) && ytmAvSelected(video))
-  );
+  toggle.classList.toggle('ytmls-av-unavailable', ytmAvUnavailable(toggle, song, video));
   if (group.glassSegment) return group.glassSegment;
   toggle.classList.add('ytmls-av-glass');
   group.classList.add('ytmls-av-segment');

@@ -29,7 +29,7 @@ npm run format   # 書き方（字下げ・改行・引用符）をそろえる�
   - `tracking.js`：今の行・今の語の追跡とスクロール
   - `readings.js`・`lyrics-translation.js`：ふりがな・カタカナ読み・ローマ字、和訳
   - `practice.js`：曲ごとの表示設定と和訳の開始。`practice-menu.js`：「…」メニューの表示の切り替え、ジャケットを押す動き、行の時刻
-  - `practice-fullscreen.js`・`practice-fullscreen-lyrics.js`・`fullscreen-now.js`：全画面の開け閉めと背景、全画面の歌詞、全画面の左側
+  - `practice-fullscreen.js`・`practice-fullscreen-lyrics.js`・`fullscreen-now.js`・`fullscreen-video.js`：全画面の開け閉めと背景、全画面の歌詞、全画面の左側、後ろの動画の切り替え
   - `outro-next.js`：曲の終わりの「次の曲」。`cover-sharpen.js`：ジャケットを 1200px の画像でくっきり
   - `glass-morph.js`・`pane-resize.js`・`glass-segment.js`：ガラスの開く動き・伸び縮み・粒の切り替え
   - `main.js`：起動と 300ms ごとの見回り（tick）

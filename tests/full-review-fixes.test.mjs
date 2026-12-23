@@ -275,7 +275,7 @@ test('fullscreen idle: the controls fade, a hairline shows the progress (setting
   assert.match(now, /setDataIfNew\(box, 'timeline', STATE\.fullscreenProgressLine === false \? 'off' : 'on'\);/);
   assert.match(
     shell,
-    /#ytmls-fullscreen\.ytmls-full-mac\.ytmls-full-idle :is\(\.ytmls-full-progress, \.ytmls-full-transport, \.ytmls-full-volume, \.ytmls-full-next\) \{ opacity: 0; pointer-events: none;/
+    /#ytmls-fullscreen\.ytmls-full-mac\.ytmls-full-idle :is\(\.ytmls-full-progress, \.ytmls-full-transport, \.ytmls-full-foot, \.ytmls-full-next\) \{ opacity: 0; pointer-events: none;/
   );
   assert.match(
     shell,

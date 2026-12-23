@@ -41,7 +41,10 @@ function buildFullscreenNowPlaying(box) {
   addFullscreenProgressTip(box, progress);
   now.append(progress, createFullscreenTransport(box));
   const volume = fullscreenNowControls()?.createVolumeControl?.('ytmls-full-volume');
-  if (volume) now.append(volume);
+  const foot = fullscreenNowPart('div', 'ytmls-full-foot');
+  if (volume) foot.append(volume);
+  foot.append(createFullscreenVideoButtons(box));
+  now.append(foot);
   // The next song of the queue, one quiet line under the controls (hidden when there is none).
   const upNext = fullscreenNowPart('p', 'ytmls-full-next');
   upNext.hidden = true;
@@ -394,6 +397,7 @@ function updateFullscreenNowPlaying(box, now = false) {
       setHiddenIfNew(upNext, !next);
     }
     updateFullscreenModes(box);
+    updateFullscreenVideoButtons(box);
   }
   const media = getVideoElement();
   updateFullscreenTimes(box, progress, media);
