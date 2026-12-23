@@ -1058,7 +1058,13 @@ ytmusic-player-page .ytmls-comments-hidden {
   grid-row: 1;
   height: 100%;
   box-sizing: border-box;
-  padding: 22vh 0;
+  /* What scrolls is cut off at its edges, and a long held word grows past the line's start (its glow
+     too), the current line (4% larger) past the other end: room for both, taken back by the margin, so
+     the lines stay where they are and there is nothing to scroll to sideways. */
+  --ytmls-full-room: 40px;
+  padding: 22vh 5% 22vh var(--ytmls-full-room);
+  margin-inline: calc(-1 * var(--ytmls-full-room)) -5%;
+  overflow-x: hidden;
 }
 .ytmls-full-now {
   grid-column: 1;
@@ -1282,7 +1288,8 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
   #ytmls-fullscreen.ytmls-full-mac > .ytmls-full-list {
     grid-column: 1;
     grid-row: 2;
-    padding: 14vh 0;
+    --ytmls-full-room: 24px;
+    padding-block: 14vh;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3622,6 +3629,7 @@ html.ytmls-extra-motion-disabled .ytmls-am-volume-icon :is(.ytmls-wave, .ytmls-s
   grid-row: 2;
   height: auto;
   padding: 0;
+  margin-inline: 0;
   overflow: visible;
   text-align: center;
   mask-image: none;
