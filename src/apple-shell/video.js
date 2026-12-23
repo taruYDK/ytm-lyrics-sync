@@ -6,7 +6,14 @@
 // put right, as the page may start below the top bar.
 // Sizes are taken from the layout, so the page's opening motion (a scale) does not change them.
 const VIDEO_GAP = 32;
-const VIDEO_VARS = ['--ytmls-am-video-max', '--ytmls-am-video-left', '--ytmls-am-video-x', '--ytmls-am-video-y'];
+const VIDEO_VARS = [
+  '--ytmls-am-video-max',
+  '--ytmls-am-video-left',
+  '--ytmls-am-video-x',
+  '--ytmls-am-video-y',
+  '--ytmls-am-av-x',
+  '--ytmls-am-av-y'
+];
 function fitVideo(page) {
   const main = page?.querySelector('#main-panel');
   const player = main?.querySelector(':scope > ytmusic-player');
@@ -60,8 +67,10 @@ function fitVideo(page) {
     const was = name => parseFloat(page.style.getPropertyValue(name)) || 0;
     put({
       '--ytmls-am-video-x': was('--ytmls-am-video-x') - box.left,
-      '--ytmls-am-video-y': was('--ytmls-am-video-y') - box.top
+      '--ytmls-am-video-y': was('--ytmls-am-video-y') - box.top,
+      ...avToggleCorner(page, was)
     });
+    if (!wasFull) wakeAvToggle();
     if (!wasFull && !inView) growVideo(page, player);
     return;
   }
@@ -81,6 +90,42 @@ function fitVideo(page) {
   const tall = (pageBox.bottom - mainBox.top) / scale - VIDEO_GAP;
   const width = Math.min(room, Math.max(180, tall) * (16 / 9));
   put({'--ytmls-am-video-max': width, '--ytmls-am-video-left': (room - width) / 2});
+}
+// 曲／動画 over 画面いっぱい: from the middle of the picture into the corner, under the top bar's
+// buttons and on one line with the tabs. It fades while the mouse rests (data-ytmls-rest).
+function avToggleCorner(page, was) {
+  const box = page.querySelector('ytmusic-av-toggle .av-toggle')?.getBoundingClientRect();
+  const left = document.querySelector('.ytmls-am-toolbar .ytmls-am-left')?.getBoundingClientRect().left;
+  const tabs = page.querySelector('#side-panel tp-yt-paper-tabs')?.getBoundingClientRect();
+  if (!box?.width || !Number.isFinite(left) || !tabs?.height) return {};
+  return {
+    '--ytmls-am-av-x': was('--ytmls-am-av-x') + left - box.left,
+    '--ytmls-am-av-y': was('--ytmls-am-av-y') + tabs.top + tabs.height / 2 - box.top - box.height / 2
+  };
+}
+let avRestTimer = 0;
+let avWokenAt = -Infinity;
+function wakeAvToggle() {
+  const toggle = document.querySelector('ytmusic-player-page ytmusic-av-toggle');
+  clearTimeout(avRestTimer);
+  if (!toggle) return;
+  avWokenAt = performance.now();
+  if (toggle.hasAttribute('data-ytmls-rest')) toggle.removeAttribute('data-ytmls-rest');
+  avRestTimer = setTimeout(() => {
+    if (!root.classList.contains('ytmls-am-video-full')) return;
+    if (toggle.matches(':hover') || toggle.querySelector(':focus-visible')) wakeAvToggle();
+    else toggle.setAttribute('data-ytmls-rest', '');
+  }, 2500);
+}
+for (const type of ['pointermove', 'pointerdown', 'keydown']) {
+  document.addEventListener(
+    type,
+    () => {
+      if (!root.classList.contains('ytmls-am-video-full') || root.classList.contains('ytmls-fullscreen-open')) return;
+      if (performance.now() - avWokenAt > 200) wakeAvToggle();
+    },
+    {capture: true, passive: true}
+  );
 }
 // Every element between the player and its video, for the style that puts them all in the player's place.
 function markVideoHolders(player) {

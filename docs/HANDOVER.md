@@ -26,7 +26,7 @@
 | 公開中の版 | **v3.8.6**（2026-12-22、リリース「v3.8.6 — 次の曲カードを押して進む、曲ごとの音量をそろえる」） |
 | 作業中の版 | **3.8.7-dev**（v3.8.6 のあとの変更。下の「最近の作業の記録」と、handover-history.md の最後） |
 | 作業ブランチ | `claude/github-content-review-ub7w55`（v3.8.6 の main から始め直した） |
-| テスト | `npm run check` で 536 件すべて成功 |
+| テスト | `npm run check` で 537 件すべて成功 |
 
 ## 3. 決まっていること
 
@@ -129,3 +129,6 @@
 - **2026-12-23 半分下のずれの本当の原因**（ユーザーの診断情報 `Video place:`）
   - `#song-video` に YouTube Music の `padding-top: 56.25%`（動画の場所取り）があり、`height: 100%` に足されて入れ物が枠の 2 倍（1000px）の高さになっていた。入れ物と動画の余白（padding）と最小の大きさも 0 にした。入れ物の並び：`video < .html5-video-container < #movie_player < .player-wrapper < #song-video < ytmusic-player#player`。見本の画面で試すときも `#song-video` にこの余白を付ける。
   - 最高画質：停止中に頼み直しの 3 回を使い切っていた → 頼み直しは再生中だけ。診断の `Video quality:` に頼んだ回数（asked）と停止中（paused）を足した。YouTube のプレーヤーは指定した画質を `yt-player-quality` として覚える（オフにすると `auto` に戻す）。
+- **2026-12-23 「画面いっぱい」の「曲／動画」を隅へ**（ユーザーの写真「なんか邪魔」。ずれは直っていて、動画は窓全体に出ている）
+  - 動画の真ん中寄りに浮いていた → 上のバーの左のボタンの下・タブと同じ高さへ（`avToggleCorner`、`--ytmls-am-av-x/y`）。後ろを少し暗くした。
+  - マウスが 2.5 秒止まると消え、動かす・押す・キーで戻る（`wakeAvToggle`、`data-ytmls-rest`）。ボタンの上にいる間と、キーで選んでいる間は消えない。曲の画面と「横長のまま」は今までどおり。

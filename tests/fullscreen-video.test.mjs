@@ -118,3 +118,51 @@ test('fullscreen: Tab goes round inside the view, over what can be seen', () => 
   assert.equal(press(box, true), 'lyrics');
   assert.equal(press(all[0]), 'browser', 'in between the browser moves on by itself');
 });
+
+test('曲／動画 over the whole-window video: away while the mouse rests, back as it moves', () => {
+  const source = read('src/apple-shell/video.js');
+  const marks = new Set();
+  const state = {hover: false, focus: false, full: true};
+  let now = 0;
+  let due = null;
+  const handlers = {};
+  const toggle = {
+    hasAttribute: name => marks.has(name),
+    setAttribute: name => marks.add(name),
+    removeAttribute: name => marks.delete(name),
+    matches: () => state.hover,
+    querySelector: () => state.focus
+  };
+  const context = vm.createContext({
+    performance: {now: () => now},
+    root: {classList: {contains: name => name === 'ytmls-am-video-full' && state.full}},
+    document: {querySelector: () => toggle, addEventListener: (type, fn) => (handlers[type] = fn)},
+    clearTimeout: () => (due = null),
+    setTimeout: fn => (due = fn)
+  });
+  const start = source.indexOf('let avRestTimer');
+  vm.runInContext(source.slice(start, source.indexOf('// Every element between the player', start)), context);
+  const rest = () => {
+    now += 2500;
+    due();
+    return marks.has('data-ytmls-rest');
+  };
+  handlers.pointermove();
+  assert.equal(rest(), true);
+  now += 1000;
+  handlers.pointermove();
+  assert.equal(marks.size, 0, 'the mouse moves: back');
+  state.hover = true;
+  assert.equal(rest(), false, 'not from under the pointer');
+  state.hover = false;
+  state.focus = true;
+  assert.equal(rest(), false, 'nor while chosen with the keyboard');
+  state.focus = false;
+  state.full = false;
+  assert.equal(rest(), false, 'only over the video');
+  const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
+  assert.match(
+    css,
+    /html\.ytmls-am\.ytmls-am-video-full [^{]*ytmusic-av-toggle\[data-ytmls-rest\] \{ opacity: 0 !important; \}/
+  );
+});

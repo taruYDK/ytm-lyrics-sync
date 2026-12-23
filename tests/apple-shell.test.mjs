@@ -1188,10 +1188,19 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
     player.querySelector = () => ({parentElement: holders[1]});
     const main = {...box(96, 100, 1000, 700), querySelector: () => player};
     const side = {...box(sideLeft, 72, 400, 800), querySelector: () => null};
+    const tabs = box(sideLeft, 80, 400, 40);
+    const av = box(531, 128, 134, 34);
+    const left = box(16, 10, 180, 40);
     const page = {
       ...box(0, 0, 1440, 900),
       offsetWidth: 1440,
-      querySelector: q => (q === '#main-panel' ? main : side),
+      querySelector: q =>
+        ({
+          '#main-panel': main,
+          '#side-panel': side,
+          '#side-panel tp-yt-paper-tabs': tabs,
+          'ytmusic-av-toggle .av-toggle': av
+        })[q],
       style: {
         getPropertyValue: name => vars[name] || '',
         setProperty: (name, value) => (vars[name] = value),
@@ -1202,6 +1211,8 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
       innerWidth,
       active: () => true,
       growVideo() {},
+      clearTimeout() {},
+      document: {querySelector: q => (q.includes('ytmls-am-left') ? left : null), addEventListener() {}},
       shrinkVideo() {},
       layoutEl: () => ({hasAttribute: name => (name === 'player-page-open' ? open : fullscreen)}),
       root: {
@@ -1252,7 +1263,17 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
   assert.deepEqual(run({sideLeft: 96}).vars, {}, 'the lyrics below: left alone');
   const full = run({style: 'full'});
   assert.equal(full.full, true);
-  assert.deepEqual(full.vars, {'--ytmls-am-video-x': '-96px', '--ytmls-am-video-y': '-200px'}, 'to the corner');
+  assert.deepEqual(
+    full.vars,
+    {
+      '--ytmls-am-video-x': '-96px',
+      '--ytmls-am-video-y': '-200px',
+      // 曲／動画: under the top bar's left buttons (531 to 16), its middle on the tabs' (145 to 100).
+      '--ytmls-am-av-x': '-515px',
+      '--ytmls-am-av-y': '-45px'
+    },
+    'to the corner'
+  );
   assert.equal(run({style: 'full', innerWidth: 900}).full, false, 'not in a narrow window');
   assert.equal(run({style: 'full', fullscreen: true}).full, false, "not in YouTube Music's own fullscreen");
 });

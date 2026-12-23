@@ -2846,6 +2846,20 @@ html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel {
 html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel > * {
   pointer-events: auto;
 }
+/* 曲／動画 in the corner, on a darker ground (the picture may be white there); away while the mouse
+   rests (video.js). */
+html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel ytmusic-av-toggle {
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel ytmusic-av-toggle .av-toggle {
+  translate: var(--ytmls-am-av-x, 0px) var(--ytmls-am-av-y, 0px);
+  background: rgb(0 0 0 / 0.42) !important;
+  pointer-events: auto;
+}
+html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel ytmusic-av-toggle[data-ytmls-rest] {
+  opacity: 0 !important;
+}
 
 /* Shuffle and repeat at the ends of the fullscreen lyrics' playback row: smaller and quieter, in the
    accent colour when on. The next song, one quiet line under the volume. */
