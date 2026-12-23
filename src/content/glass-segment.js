@@ -486,10 +486,20 @@ function attachGlassSegment(group, opts = {}) {
     stopWatching();
     endDrag(true);
   }
+  // The playing screen closing under a press (it keeps its size, so nothing else tells).
+  const pageWatch = new MutationObserver(([change]) => {
+    const layout = change.target;
+    if (!layout.hasAttribute('player-page-open') && !layout.hasAttribute('player-fullscreened')) letGo();
+  });
   function startWatching() {
     for (const type of watched) window.addEventListener(type, onWindowPointer, true);
+    const layout = group.closest?.('ytmusic-app-layout');
+    if (layout) {
+      pageWatch.observe(layout, {attributes: true, attributeFilter: ['player-page-open', 'player-fullscreened']});
+    }
   }
   function stopWatching() {
+    pageWatch.disconnect();
     for (const type of watched) window.removeEventListener(type, onWindowPointer, true);
   }
   function noteEnd(how) {

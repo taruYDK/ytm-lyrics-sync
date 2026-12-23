@@ -48,10 +48,12 @@ function segment({motion = true, refuse = false, lensOn = false, opts} = {}) {
       this.captured = id;
     },
     offsetWidth: 186,
-    closest: () => menu,
+    closest: selector => (selector === 'ytmusic-app-layout' ? layout : menu),
     offsetHeight: 38,
     getBoundingClientRect: () => ({left: 0, top: 0})
   };
+  // YouTube Music's own frame: says whether the playing screen is open.
+  const layout = {attrs: new Set(['player-page-open']), hasAttribute: name => layout.attrs.has(name)};
   const menu = {open: true, addEventListener: (type, fn) => (menu[type] = fn)};
   const windowListeners = {};
   const lenses = [];
@@ -93,6 +95,17 @@ function segment({motion = true, refuse = false, lensOn = false, opts} = {}) {
         append(el) {
           lenses.push(el);
         }
+      }
+    },
+    MutationObserver: class {
+      constructor(fn) {
+        this.fn = fn;
+      }
+      observe(target) {
+        target.changed = () => this.fn([{target}]);
+      }
+      disconnect() {
+        layout.changed = null;
       }
     },
     ResizeObserver: class {
@@ -167,6 +180,7 @@ function segment({motion = true, refuse = false, lensOn = false, opts} = {}) {
     group,
     buttons,
     clicks,
+    layout,
     timers,
     settle,
     step,
@@ -175,6 +189,19 @@ function segment({motion = true, refuse = false, lensOn = false, opts} = {}) {
     translate: () => Number(/translateX\(([-\d.]+)px\)/.exec(api.thumb.style.transform)[1])
   };
 }
+
+test('the playing screen closing under a press lets the bead go and picks nothing', () => {
+  const h = segment();
+  h.fire('pointerdown', {clientX: 93});
+  h.fire('pointermove', {clientX: 160});
+  h.layout.changed();
+  assert.equal(h.group.dataset.dragging, 'true', 'still open: goes on');
+  h.layout.attrs.clear();
+  h.layout.changed();
+  assert.equal(h.group.dataset.dragging, undefined);
+  assert.deepEqual(h.clicks, []);
+  assert.equal(h.layout.changed, null, 'not watched any more');
+});
 
 test('glass bead starts on the chosen size', () => {
   const h = segment();

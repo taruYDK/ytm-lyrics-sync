@@ -166,7 +166,7 @@ html.ytmls-embedded .popup-settings-layout {
 .sidebar-search input {
   width: 100%;
   height: 28px;
-  padding: 0 28px;
+  padding: 0 28px 2px;
   border: 0;
   border-radius: 7px;
   outline: none;

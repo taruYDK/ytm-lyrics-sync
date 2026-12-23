@@ -1161,11 +1161,12 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   transform: scale(0.95);
 }
 #ytmls-reload-notice .ytmls-reload-close {
+  display: grid;
+  place-items: center;
   width: 28px;
   height: 28px;
+  padding: 0;
   border-radius: 50%;
-  font-size: 16px;
-  line-height: 1;
   opacity: 0.6;
 }
 #ytmls-reload-notice .ytmls-reload-close:hover {

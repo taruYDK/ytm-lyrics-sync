@@ -2,6 +2,7 @@
 // Usage: node scripts/preview/preview.mjs [outDir] [scene...]
 // Scenes: panel, menu, morph, fold, drag, wall, tap, candidates, readings, timing, fullscreen, popup, backup, light
 // PREVIEW_EVAL='<js>' runs in the page before the scenes and prints the result.
+// PREVIEW_ZOOM=1.25 opens the browser itself at 125% (see below).
 // PREVIEW_SEED='<json>' adds entries to chrome.storage.local before the page opens.
 import {createRequire} from 'node:module';
 let chromium;
@@ -163,12 +164,21 @@ ${FULL ? FULL_GUIDE : MINI_GUIDE}
 }
 
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'ytmls-profile-'));
+// PREVIEW_ZOOM=1.25: the browser itself at 125%, as on a Windows screen set so (1600 px wide window).
+// PREVIEW_SCALE only enlarges the picture: parts and letters are then rounded to other pixels than on a
+// real screen, so a part's place to the pixel can only be judged with PREVIEW_ZOOM.
+const ZOOM = Number(process.env.PREVIEW_ZOOM) || 0;
 const context = await chromium.launchPersistentContext(userData, {
   headless: true,
   channel: 'chromium',
-  viewport: {width: 1440, height: 900},
-  deviceScaleFactor: Number(process.env.PREVIEW_SCALE) || 1,
-  args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`]
+  ...(ZOOM
+    ? {viewport: null}
+    : {viewport: {width: 1440, height: 900}, deviceScaleFactor: Number(process.env.PREVIEW_SCALE) || 1}),
+  args: [
+    `--disable-extensions-except=${extDir}`,
+    `--load-extension=${extDir}`,
+    ...(ZOOM ? [`--force-device-scale-factor=${ZOOM}`, '--window-size=1600,900'] : [])
+  ]
 });
 let light = false;
 // 200 seconds of silence, so the page has a real <video> clock (8 kHz, 8-bit mono WAV).

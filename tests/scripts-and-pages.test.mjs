@@ -380,10 +380,26 @@ test('labels centred by their ink (ink-center.js): loaded everywhere, measures t
     /probe\.style\.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline;';/,
     'the baseline read from the page'
   );
+  // The baseline ends on a whole pixel of the screen (125%, 150%…), a menu still growing is measured at its
+  // full size, and neighbours (閉じる and 保存) share one line: one sample letter for each kind of text.
+  assert.match(js, /const text = JAPANESE\.test\(label\) \? '国' : 'H';/);
+  assert.match(js, /const wanted = height \/ 2 \+ \(job\.ink\.up - job\.ink\.down\) \/ 2;/);
   assert.match(
     js,
-    /let top = Math\.round\(\(job\.now \+ \(job\.boxRect\.top \+ job\.boxRect\.bottom\) \/ 2 - inkMiddle\) \* 4\) \/ 4;/
+    /Math\.round\(\(Math\.round\(wanted \* devicePixelRatio\) \/ devicePixelRatio - baseline\) \* 100\) \/ 100;/
   );
+  assert.match(js, /const scale = \(box\.offsetHeight && boxRect\.height \/ box\.offsetHeight\) \|\| 1;/);
+  assert.match(js, /if \(ratio === devicePixelRatio\) return;/, 'another zoom measures again');
+  for (const name of [
+    '.ytmls-full-av > button',
+    '.ytmls-full-lyrics-switch',
+    '#ytmls-reload-notice .ytmls-reload-go',
+    '.ytmls-menu-value',
+    '.ytmls-am-pill > span',
+    '.ytmls-am-album-actions'
+  ]) {
+    assert.ok(js.includes(name), name);
+  }
   assert.match(js, /observer\.takeRecords\(\);/, 'its own probes do not call it again');
   assert.match(js, /if \(!onYouTubeMusic\) \{ watch\(document\.body\); return; \}/, 'not the whole YouTube Music page');
   // Whole-code check: the panel goes inside YouTube Music's lyrics tab (not the body), a button shown

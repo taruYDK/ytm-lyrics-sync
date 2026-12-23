@@ -4,9 +4,8 @@
 function createFullscreenVideoButtons(box) {
   const row = fullscreenNowPart('div', 'ytmls-full-video');
   row.hidden = true;
-  // The letters in a <span>: centred by themselves, whatever the font (apple-shell.css, text-box).
   const add = (parent, label, press) => {
-    const button = fullscreenNowPart('button', '', {type: 'button', 'aria-pressed': 'false'}, `<span>${label}</span>`);
+    const button = fullscreenNowPart('button', '', {type: 'button', 'aria-pressed': 'false'}, label);
     button.addEventListener('click', press);
     parent.append(button);
     return button;

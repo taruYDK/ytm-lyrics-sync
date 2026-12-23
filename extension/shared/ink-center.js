@@ -4,6 +4,9 @@
 // the letters came out a pixel or two high. Here each label's own letters are measured, in the font
 // the browser really uses (canvas measureText), and the label is moved by the difference with
 // position: relative (it changes nothing else: the button keeps its size and its background).
+// Two things keep it sharp and even at any zoom (Windows at 125% or 150%): the letters end on a whole
+// pixel of the screen, and labels of one kind (Japanese, or Latin and digits) share one measure, so
+// buttons side by side have their letters on one line.
 // Runs on YouTube Music (the lyrics panes, menu and pills) and on the settings and backup pages.
 (() => {
   'use strict';
@@ -18,7 +21,8 @@
     '#ytmls-empty-actions > button',
     '#ytmls-more :is(.ytmls-menu-group > .ytmls-tool-button, .ytmls-diagnostic-details > summary, .ytmls-diagnostics-button)',
     '#ytmls-track-offset-popover :is(.ytmls-stepper > button, .ytmls-track-nudge > button, .ytmls-track-offset-reset-point, .ytmls-track-offset-add, .ytmls-track-offset-reset-all)',
-    '#ytmls-fullscreen :is(.ytmls-full-group > button, .ytmls-full-return)',
+    '#ytmls-fullscreen :is(.ytmls-full-group > button, .ytmls-full-return, .ytmls-full-av > button, .ytmls-full-lyrics-switch)',
+    '#ytmls-reload-notice .ytmls-reload-go',
     // Settings and backup pages.
     '.update-check-button',
     '.segmented > button',
@@ -27,15 +31,22 @@
     'button.more'
   ].join(', ');
   // Text elements that are moved themselves.
-  const LABELS = '#ytmls-more .ytmls-menu-name, #ytmls-update-notice .ytmls-update-text';
+  const LABELS = [
+    '#ytmls-more :is(.ytmls-menu-name, .ytmls-menu-value, .ytmls-resync-label)',
+    '#ytmls-update-notice .ytmls-update-text',
+    '.ytmls-am-pill > span'
+  ].join(', ');
   const WRAP = 'ytmls-ink';
 
   const context = document.createElement('canvas').getContext('2d');
   const inks = new Map();
   // How far the letters' ink reaches above and below the baseline (px), from the canvas in the font
   // the browser uses (fallback fonts included). Measured at 100px and scaled: whole pixels at 13px
-  // were too coarse.
-  function inkFor(style, text) {
+  // were too coarse. Of one letter for the label's kind, not of its own letters: 閉じる and 保存 side by
+  // side were moved differently and stood a pixel apart.
+  const JAPANESE = /[\u3040-\u30ff\u3400-\u9fff]/;
+  function inkFor(style, label) {
+    const text = JAPANESE.test(label) ? '国' : 'H';
     const size = parseFloat(style.fontSize) || 0;
     const font = `${style.fontStyle} ${style.fontWeight} 100px ${style.fontFamily}`;
     const key = font + '\n' + text;
@@ -80,13 +91,16 @@
     const ink = inkFor(style, text);
     if (!ink.up && !ink.down) return null;
     const boxRect = box.getBoundingClientRect();
-    const key = `${text}|${style.font}|${Math.round(rects[0].width)}x${Math.round(rects[0].height)}|${Math.round(boxRect.width)}x${Math.round(boxRect.height)}`;
+    const key = `${devicePixelRatio}|${text}|${style.font}|${Math.round(rects[0].width)}x${Math.round(rects[0].height)}|${Math.round(boxRect.width)}x${Math.round(boxRect.height)}`;
     const known = measured.get(el);
     if (known && known.key === key) return {top: known.top};
-    return {ink, boxRect, key, now: parseFloat(el.style.top) || 0};
+    // A menu still growing as it opens is measured smaller than it will be.
+    const scale = (box.offsetHeight && boxRect.height / box.offsetHeight) || 1;
+    return {ink, boxRect, scale, key, now: parseFloat(el.style.top) || 0};
   }
-  // Moves for the labels: the middle of the ink meets the middle of the box (in quarter pixels;
-  // nothing for a label that is not shown or holds other elements).
+  // Moves for the labels: the middle of the ink meets the middle of the box, with the baseline a whole
+  // number of the screen's pixels below the box's top (the browser draws letters on whole pixels, so
+  // it would round by itself, now up, now down). Nothing for a label that is not shown or holds others.
   function measureAll(pairs) {
     const jobs = pairs.map(([label, box]) => prepare(label, box));
     const probes = jobs.map((job, i) => (job && job.ink ? pairs[i][0].appendChild(makeProbe()) : null));
@@ -95,8 +109,10 @@
     return jobs.map((job, i) => {
       if (!job) return null;
       if (!job.ink) return job.top;
-      const inkMiddle = baselines[i] - (job.ink.up - job.ink.down) / 2;
-      let top = Math.round((job.now + (job.boxRect.top + job.boxRect.bottom) / 2 - inkMiddle) * 4) / 4;
+      const height = job.boxRect.height / job.scale;
+      const baseline = (baselines[i] - job.boxRect.top) / job.scale - job.now;
+      const wanted = height / 2 + (job.ink.up - job.ink.down) / 2;
+      let top = Math.round((Math.round(wanted * devicePixelRatio) / devicePixelRatio - baseline) * 100) / 100;
       // Only a nudge: anything larger means the measure went wrong.
       if (Math.abs(top) > 4) top = 0;
       measured.set(pairs[i][0], {key: job.key, top});
@@ -190,7 +206,8 @@
     observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden']});
   }
   const onYouTubeMusic = location.hostname === 'music.youtube.com';
-  const ROOTS = '#ytmls-panel, #ytmls-track-offset-popover, #ytmls-fullscreen, #ytmls-am, #ytmls-update-notice';
+  const ROOTS =
+    '#ytmls-panel, #ytmls-track-offset-popover, #ytmls-fullscreen, #ytmls-am, #ytmls-update-notice, #ytmls-reload-notice, .ytmls-am-album-actions';
   function findRoots() {
     if (!onYouTubeMusic) {
       watch(document.body);
@@ -225,6 +242,13 @@
     document.fonts?.addEventListener?.('loadingdone', () => {
       inks.clear();
       measured = new WeakMap();
+      schedule();
+    });
+    // Another zoom, or a window moved to another screen: other pixels to end on.
+    let ratio = devicePixelRatio;
+    window.addEventListener('resize', () => {
+      if (ratio === devicePixelRatio) return;
+      ratio = devicePixelRatio;
       schedule();
     });
     // The update notice can go into YouTube Music's own top bar, which is not watched.

@@ -76,7 +76,7 @@ Node 標準のテストランナーで動きます。計算（タイミング・
 NODE_PATH=$(npm root -g) node scripts/preview/preview.mjs <出力先> [場面...]
 ```
 
-場面の名前と、環境変数（`PREVIEW_LRC`・`PREVIEW_START`・`PREVIEW_SEED`・`PREVIEW_EVAL`・`PREVIEW_SCRIPT` など）は、ファイルの先頭に書いてあります。仮のプレイヤーは動画とは別に時間を進めるので、一時停止中のシークなどは再現できません。
+場面の名前と、環境変数（`PREVIEW_LRC`・`PREVIEW_START`・`PREVIEW_SEED`・`PREVIEW_EVAL`・`PREVIEW_SCRIPT`・`PREVIEW_ZOOM` など）は、ファイルの先頭に書いてあります。仮のプレイヤーは動画とは別に時間を進めるので、一時停止中のシークなどは再現できません。
 
 - 既知の警告は「next invalid-json」だけです。
 - 設定を変えて試すとき：`serviceWorkers()[0].evaluate(() => chrome.storage.sync.set({...}))`。

@@ -2739,7 +2739,7 @@ html #ytmls-track-offset-popover .ytmls-track-offset-tap-undo:not(#_):focus-visi
   box-sizing: border-box;
   width: 100%;
   margin: 10px 0 8px;
-  padding: 8px 12px;
+  padding: 9px 12px 7px;
   border: 0;
   outline: none;
   color: inherit;

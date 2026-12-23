@@ -47,7 +47,8 @@ function runtimeAvailable(error = null) {
     close.type = 'button';
     close.className = 'ytmls-reload-close';
     close.setAttribute('aria-label', '閉じる');
-    close.textContent = '×';
+    close.innerHTML =
+      '<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
     close.addEventListener('click', () => banner.remove());
     banner.append(icon, text, button, close);
     document.body.appendChild(banner);

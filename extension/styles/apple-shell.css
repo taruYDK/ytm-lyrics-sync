@@ -4243,9 +4243,9 @@ html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open > body > .ytml
 
 /* Letters in the middle of their buttons. A line of text is as tall as its font says, and that is rounded
    to the screen's pixels: with Windows at 125% or 150% 曲／動画 stood 1 to 1.5px high, the tabs 1.5px low.
-   Cut to the letters themselves (Chrome 133+; before, as it was), each is centred by what is seen. */
+   Cut to the letters themselves (Chrome 133+; before, as it was), each is centred by what is seen.
+   Only what ink-center.js does not move: the times, and YouTube Music's own switch and tabs. */
 @supports (text-box: trim-both cap alphabetic) {
-  #ytmls-fullscreen :is(.ytmls-full-av > button, .ytmls-full-lyrics-switch, .ytmls-full-group > button) > span,
   #ytmls-fullscreen .ytmls-full-progress-times > span {
     display: block;
     line-height: 1;
@@ -4254,6 +4254,8 @@ html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open > body > .ytml
   /* YouTube Music's own: no <span> to put in, so the button centres its one line. */
   html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass :is(.song-button, .video-button):not(#_) {
     display: inline-block !important;
+    /* Kanji reach a little below the line that Latin letters stand on. */
+    padding-top: 0.8px !important;
     text-align: center;
     text-box: trim-both cap alphabetic;
   }

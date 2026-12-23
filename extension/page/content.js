@@ -5866,7 +5866,8 @@ function runtimeAvailable(error = null) {
     close.type = 'button';
     close.className = 'ytmls-reload-close';
     close.setAttribute('aria-label', '閉じる');
-    close.textContent = '×';
+    close.innerHTML =
+      '<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
     close.addEventListener('click', () => banner.remove());
     banner.append(icon, text, button, close);
     document.body.appendChild(banner);
@@ -12150,7 +12151,6 @@ function addFullscreenSizes(box) {
   };
   const smaller = practiceButton(sizeControls, 'A−', () => resize(-10));
   const larger = practiceButton(sizeControls, 'A+', () => resize(10));
-  for (const button of [smaller, larger]) button.innerHTML = `<span>${button.textContent}</span>`;
   // Starts a step below full size: at full size a long line filled the lyrics column and wrapped.
   resize(-10);
   smaller.setAttribute('aria-label', '歌詞の文字を小さくする');
@@ -13628,9 +13628,8 @@ function updateFullscreenNowPlaying(box, now = false) {
 function createFullscreenVideoButtons(box) {
   const row = fullscreenNowPart('div', 'ytmls-full-video');
   row.hidden = true;
-  // The letters in a <span>: centred by themselves, whatever the font (apple-shell.css, text-box).
   const add = (parent, label, press) => {
-    const button = fullscreenNowPart('button', '', {type: 'button', 'aria-pressed': 'false'}, `<span>${label}</span>`);
+    const button = fullscreenNowPart('button', '', {type: 'button', 'aria-pressed': 'false'}, label);
     button.addEventListener('click', press);
     parent.append(button);
     return button;
@@ -14275,10 +14274,20 @@ function attachGlassSegment(group, opts = {}) {
     stopWatching();
     endDrag(true);
   }
+  // The playing screen closing under a press (it keeps its size, so nothing else tells).
+  const pageWatch = new MutationObserver(([change]) => {
+    const layout = change.target;
+    if (!layout.hasAttribute('player-page-open') && !layout.hasAttribute('player-fullscreened')) letGo();
+  });
   function startWatching() {
     for (const type of watched) window.addEventListener(type, onWindowPointer, true);
+    const layout = group.closest?.('ytmusic-app-layout');
+    if (layout) {
+      pageWatch.observe(layout, {attributes: true, attributeFilter: ['player-page-open', 'player-fullscreened']});
+    }
   }
   function stopWatching() {
+    pageWatch.disconnect();
     for (const type of watched) window.removeEventListener(type, onWindowPointer, true);
   }
   function noteEnd(how) {
