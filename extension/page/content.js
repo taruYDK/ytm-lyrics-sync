@@ -2384,8 +2384,7 @@ function renderCandidatePane() {
   lyricsToolsPaneEl.append(
     panelPart('div', {
       className: 'ytmls-recommendation-note',
-      textContent:
-        '使う歌詞を選びます。ピンを押すと、この曲ではその歌詞に固定されます（自分で追加した歌詞があっても、あとから固定したほうを使います）。'
+      textContent: 'ピンを押すと、この曲はその歌詞に固定されます。'
     })
   );
   if (STATE.isCollectingCandidates) {
@@ -2885,8 +2884,7 @@ function renderLocalLyricsPane(options = {}) {
   });
   remove.disabled = !getLocalLyricsEntry(videoId);
 
-  const note =
-    'LRC形式（[00:14.32]歌詞）で貼り付けるか、ファイルから読み込みます。保存した歌詞は、この曲でいちばん優先して表示されます。';
+  const note = 'LRC形式の歌詞を貼り付けるか、ファイルを選びます。';
   lyricsToolsPaneEl.append(
     panelPart('div', {className: 'ytmls-edit-note', textContent: note}),
     textarea,

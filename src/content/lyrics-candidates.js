@@ -209,8 +209,7 @@ function renderCandidatePane() {
   lyricsToolsPaneEl.append(
     panelPart('div', {
       className: 'ytmls-recommendation-note',
-      textContent:
-        '使う歌詞を選びます。ピンを押すと、この曲ではその歌詞に固定されます（自分で追加した歌詞があっても、あとから固定したほうを使います）。'
+      textContent: 'ピンを押すと、この曲はその歌詞に固定されます。'
     })
   );
   if (STATE.isCollectingCandidates) {

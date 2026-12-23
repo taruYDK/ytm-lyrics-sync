@@ -36,10 +36,10 @@ test('package: the files copied next to the extension exist, and the versions ag
   assert.match(read('README.md'), new RegExp(`badge/version-${version.replaceAll('.', '\\.')}-`), 'the README badge');
 });
 
-test('settings page: the provider count in the text matches the providers in the list', () => {
-  const providers = SETTINGS.PROVIDERS.length;
-  const words = ['', '1つ', '2つ', '3つ', '4つ', '5つ', '6つ', '7つ', '8つ', '9つ'];
-  assert.match(read('extension/popup/popup.html'), new RegExp(`その下の${words[providers]}の入手先`));
+test('settings page: the text about the lyrics sources names no number that could go out of date', () => {
+  const html = read('extension/popup/popup.html');
+  assert.match(html, /チェックを外すと使いません。/);
+  assert.doesNotMatch(html, /[0-9０-９]+つの入手先/);
 });
 
 test('preview tool: the script parses, and every scene only uses helpers it can reach', () => {

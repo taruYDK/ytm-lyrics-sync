@@ -63,10 +63,7 @@ async function refreshSavedTracks() {
   };
   setText('savedCount', String(savedTracks.length));
   setText('savedBytes', formatBytes(sizes[0]));
-  setText(
-    'storageUsage',
-    `青い部分が曲のデータです。拡張機能が使っている量は全体で ${formatBytes(sizes[1])}（歌詞のキャッシュなどを含む）。`
-  );
+  setText('storageUsage', `青い部分が曲のデータです（全体 ${formatBytes(sizes[1])}）。`);
   document
     .getElementById('storageMeter')
     ?.style.setProperty('--fill', `${sizes[1] ? Math.max(2, Math.min(100, (sizes[0] / sizes[1]) * 100)) : 0}%`);
@@ -263,7 +260,7 @@ document.getElementById('deleteTracks').addEventListener('click', async () => {
     .map(track => track.title || track.id);
   const agreed = await askConfirm({
     title: `${ids.length}曲の保存データを削除しますか？`,
-    text: `${names.join('\n')}${ids.length > names.length ? `\nほか${ids.length - names.length}曲` : ''}\n\n補正・編集・固定した歌詞・自分で入れた歌詞・手動検索の条件・ふりがな・曲ごとの表示を、すべて削除します。1時間以内なら「元に戻す」で戻せます（とても大きいデータを除く）。`,
+    text: `${names.join('\n')}${ids.length > names.length ? `\nほか${ids.length - names.length}曲` : ''}\n\n補正・歌詞・ふりがななどを全部消します。1時間以内なら元に戻せます。`,
     action: '削除',
     destructive: true
   });

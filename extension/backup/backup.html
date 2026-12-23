@@ -29,19 +29,13 @@
           <div class="row">
             <div class="row-text">
               <span class="row-title">バックアップから復元</span>
-              <span class="row-sub"
-                >書き出したファイルを選ぶと、今のデータと置き換わります。復元の前に中身を確かめられます。<span class="popup-only"
-                  >別のタブで開きます。</span
-                ></span
-              >
+              <span class="row-sub">今のデータと置き換わります。<span class="popup-only">別のタブで開きます。</span></span>
             </div>
             <button type="button" id="importButton" class="button">ファイルを選択…</button>
             <input type="file" id="importFile" accept="application/json,.json" hidden />
           </div>
         </div>
-        <p class="section-foot">
-          曲ごとのデータは、タイミングの補正、固定した歌詞（お気に入り）、自分で入れた歌詞、歌詞の修正、ふりがな、手動検索の条件、曲ごとの表示です。歌詞のキャッシュは含まれません。
-        </p>
+        <p class="section-foot">歌詞のキャッシュは入りません。</p>
         <div id="status" class="status" role="status" aria-live="polite"></div>
       </section>
 
@@ -101,8 +95,6 @@
         </p>
         <button type="button" id="deleteTracks" class="button destructive" disabled hidden>削除…</button>
       </div>
-
-      <p class="foot">削除や復元は、開いている YouTube Music を再読み込みすると反映されます。</p>
     </main>
     <script src="../shared/details-motion.js"></script>
     <script src="../shared/backup-reminder.js"></script>

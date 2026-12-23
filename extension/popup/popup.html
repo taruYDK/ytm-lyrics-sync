@@ -106,13 +106,10 @@
                   ><input type="checkbox" id="wordGlowToggle" aria-label="歌っている単語を光らせる" checked /><span class="slider"></span
                 ></label>
               </div>
-              <div class="setting-row" data-search="YouTube Music 塗る 塗り 進む 動く 行同期">
+              <div class="setting-row" data-search="YouTube Music 塗る 塗り 進む 動く 行同期 行ごと 白く">
                 <div class="label-block">
                   <label class="label" for="lineFillToggle">行ごとの歌詞を左から塗る</label>
-                  <div class="hint">
-                    YouTube Music
-                    の歌詞など、行ごとにしか時間がない歌詞で、歌っている行を左から少しずつ白く塗ります。オフにすると、前のように行全体が光るだけになります
-                  </div>
+                  <div class="hint">単語ごとの時間がない歌詞も、左から少しずつ塗ります</div>
                 </div>
                 <label class="switch small"
                   ><input type="checkbox" id="lineFillToggle" aria-label="行ごとの歌詞を左から塗る" checked /><span class="slider"></span
@@ -121,9 +118,7 @@
             </div>
             <details class="help-details">
               <summary>すべての曲の設定と、1曲だけの設定について</summary>
-              <p class="info">
-                ここで変えると、すべての曲に効きます。曲ごとの文字サイズ・読み・訳・ローマ字は、歌詞の上の「…」メニューの「表示」で、この曲だけ切り替えられます。
-              </p>
+              <p class="info">曲ごとに変えるには、歌詞の「…」メニューの「表示」で。</p>
             </details>
           </section>
           <section class="section" id="settings-reading" aria-label="ふりがな・読み">
@@ -166,9 +161,7 @@
                 ></label>
               </div>
             </div>
-            <div class="hint" style="margin-top: 10px">
-              パソコン版の Chrome 138 以降、Edge 148 以降で使えます。言語ごとに、初めて使うときは言語データのダウンロードがあります。
-            </div>
+            <div class="hint" style="margin-top: 10px">パソコン版の Chrome 138・Edge 148 以降。初回はダウンロードあり。</div>
             <p id="translationSettingsStatus" class="hint" role="status"></p>
           </section>
         </div>
@@ -197,10 +190,10 @@
                 <option value="10000">10秒</option>
               </select>
             </div>
-            <div class="setting-row" data-search="無操作 自動表示 タブ 次のコンテンツ">
+            <div class="setting-row" data-search="無操作 自動表示 タブ 次のコンテンツ 再生画面 操作しない">
               <div class="label-block">
                 <label class="label" for="autoLyricsOnIdleToggle">しばらく触らないと歌詞のタブへ戻る</label>
-                <div class="hint">再生画面で「次のコンテンツ」などを見たまま2秒（Mac 版ミュージック風の画面では2.5秒）操作しないと、歌詞のタブに戻ります</div>
+                <div class="hint">約2秒さわらないと戻ります</div>
               </div>
               <label class="switch small"
                 ><input type="checkbox" id="autoLyricsOnIdleToggle" aria-label="しばらく触らないと歌詞のタブへ戻る" checked /><span class="slider"></span
@@ -227,9 +220,7 @@
             <div class="setting-row" data-search="Apple Music アップル Mac 見た目 デザイン">
               <div class="label-block">
                 <label class="label" for="appleShellToggle">Mac 版ミュージック風の画面</label>
-                <div class="hint">
-                  YouTube Music の上のバー・左のメニュー・再生バーを、Mac のミュージックのようなサイドバーと上部の再生コントロールに置き換えます
-                </div>
+                <div class="hint">左にサイドバー、上に再生ボタンを置きます</div>
               </div>
               <label class="switch glass-switch"
                 ><input type="checkbox" id="appleShellToggle" aria-label="Mac 版ミュージック風の画面" disabled /><span class="slider"></span
@@ -246,33 +237,27 @@
                 <option value="off">使わない</option>
               </select>
             </div>
-            <div class="setting-row" data-search="メニュー 左">
+            <div class="setting-row" data-search="メニュー 左 Mac 版ミュージック風">
               <div class="label-block">
                 <label class="label" for="appleSideAutohideToggle">左のサイドバーを自動で隠す</label>
-                <div class="hint">
-                  Mac 版ミュージック風の画面のとき。オンだと、サイドバーはふだん隠れていて、マウスを窓の左端に寄せると出ます。オフだと、いつも表示します
-                </div>
+                <div class="hint">マウスを左端に寄せると出ます（Mac 版の画面のとき）</div>
               </div>
               <label class="switch glass-switch"
                 ><input type="checkbox" id="appleSideAutohideToggle" aria-label="左のサイドバーを自動で隠す" disabled /><span class="slider"></span
               ></label>
             </div>
-            <div class="setting-row" data-search="プレイリスト 赤いボタン">
+            <div class="setting-row" data-search="プレイリスト 赤いボタン Mac 版ミュージック風">
               <div class="label-block">
                 <label class="label" for="appleAlbumButtonsToggle">アルバムの「再生」「シャッフル」ボタン</label>
-                <div class="hint">
-                  Mac 版ミュージック風の画面のとき。アルバム・プレイリストの上に、Mac と同じ赤い横長のボタンを出します。オフにすると YouTube Music
-                  の丸い再生ボタンに戻ります
-                </div>
+                <div class="hint">Mac と同じ赤いボタンを出します（Mac 版の画面のとき）</div>
               </div>
               <label class="switch glass-switch"
                 ><input type="checkbox" id="appleAlbumButtonsToggle" aria-label="アルバムの再生・シャッフルボタン" disabled /><span class="slider"></span
               ></label>
             </div>
-            <div class="setting-row" data-search="コメント">
+            <div class="setting-row" data-search="コメント YouTube Music">
               <div class="label-block">
                 <label class="label" for="ytmCommentsToggle">再生画面のコメント欄を表示</label>
-                <div class="hint">再生中の画面にある YouTube Music のコメント欄を出します。オフにすると消えて、歌詞の周りがすっきりします</div>
               </div>
               <label class="switch glass-switch"
                 ><input type="checkbox" id="ytmCommentsToggle" aria-label="再生画面のコメント欄を表示" disabled /><span class="slider"></span
@@ -304,44 +289,37 @@
                 <option value="700">長め</option>
               </select>
             </div>
-            <div class="setting-row" data-search="音量 そろえる 大きさ 小さい 音が小さい ノーマライズ ラウドネス">
+            <div class="setting-row" data-search="音量 そろえる 大きさ 小さい 音が小さい ノーマライズ ラウドネス 音割れ">
               <div class="label-block">
                 <label class="label" for="levelSongsToggle">曲ごとの音量をそろえる</label>
-                <div class="hint">
-                  小さく録音された曲を、ほかの曲と同じくらいの大きさまで上げます（大きい曲は YouTube Music
-                  が下げています）。音が割れないように、いちばん大きいところだけ軽く抑えます
-                </div>
+                <div class="hint">小さく録音された曲の音を上げます</div>
               </div>
               <label class="switch glass-switch"
                 ><input type="checkbox" id="levelSongsToggle" aria-label="曲ごとの音量をそろえる" checked /><span class="slider"></span
               ></label>
             </div>
-            <div class="setting-row" data-search="アニメーション 動き 軽く 重い">
+            <div class="setting-row" data-search="アニメーション 動き 軽く 重い 開け閉め 光 ジャケット メニュー">
               <div class="label-block">
                 <label class="label" for="motionToggle">画面のアニメーション</label>
-                <div class="hint">
-                  再生画面の開け閉め、歌詞行を押したときの光、ジャケットやメニューの動き。オフにすると切り替えが瞬時になり、少し軽くなります
-                </div>
+                <div class="hint">オフにすると動きがなくなり、少し軽くなります</div>
               </div>
               <label class="switch glass-switch"
                 ><input type="checkbox" id="motionToggle" aria-label="画面のアニメーション" disabled /><span class="slider"></span
               ></label>
             </div>
-            <div class="setting-row" data-search="次の曲 次曲 アウトロ">
+            <div class="setting-row" data-search="次の曲 次曲 アウトロ ジャケット 曲名 先読み">
               <div class="label-block">
                 <label class="label" for="outroNextSongToggle">曲の終わりに次の曲を表示</label>
-                <div class="hint">最後の歌詞が終わったら、歌詞の下に次の曲（ジャケット・曲名、先読みできていれば歌詞の最初の 1 行）を小さく出します</div>
+                <div class="hint">最後の歌詞のあと、下に小さく出します</div>
               </div>
               <label class="switch glass-switch"
                 ><input type="checkbox" id="outroNextSongToggle" aria-label="曲の終わりに次の曲を表示" checked /><span class="slider"></span
               ></label>
             </div>
-            <div class="setting-row" data-search="次の曲 ジャケット 飛ぶ 曲の切り替え アニメーション">
+            <div class="setting-row" data-search="次の曲 ジャケット 飛ぶ 曲の切り替え アニメーション 曲の終わり カード">
               <div class="label-block">
                 <label class="label" for="outroCoverFlightToggle">曲が変わるとき、次の曲のジャケットを飛ばす</label>
-                <div class="hint">
-                  曲の終わりの「次の曲」カードの小さなジャケットが、曲が変わった瞬間に大きいジャケットの位置まで大きくなりながら移ります。オフにすると、いつも通りその場で切り替わります
-                </div>
+                <div class="hint">小さなジャケットが、大きくなりながら移ります</div>
               </div>
               <label class="switch glass-switch"
                 ><input type="checkbox" id="outroCoverFlightToggle" aria-label="曲が変わるとき、次の曲のジャケットを飛ばす" checked /><span
@@ -349,12 +327,10 @@
                 ></span
               ></label>
             </div>
-            <div class="setting-row" data-search="画面の伸び縮み ばね メニュー">
+            <div class="setting-row" data-search="画面の伸び縮み ばね メニュー 歌詞を検索 歌詞を編集">
               <div class="label-block">
                 <label class="label" for="paneResizeMotionToggle">「…」メニューの画面の伸び縮み</label>
-                <div class="hint">
-                  歌詞の「…」メニューから開く画面（歌詞を検索・歌詞を編集など）の大きさが変わるとき、ばねのようにすっと伸び縮みします。開け閉めのときも、下の歌詞が画面と一緒になめらかに動きます。オフにすると、ぱっと変わります
-                </div>
+                <div class="hint">画面の大きさが変わるとき、なめらかに伸び縮みします</div>
               </div>
               <label class="switch glass-switch"
                 ><input type="checkbox" id="paneResizeMotionToggle" aria-label="「…」メニューの画面の伸び縮み" checked /><span class="slider"></span
@@ -380,12 +356,10 @@
                 ></span
               ></label>
             </div>
-            <div class="setting-row" data-search="スイッチ スライダー ガラス">
+            <div class="setting-row" data-search="スイッチ スライダー ガラス 長押し 音量 タイミング">
               <div class="label-block">
                 <label class="label" for="switchLensToggle">スイッチとスライダーのガラスの動き</label>
-                <div class="hint">
-                  スイッチを切り替えるとき・長押しして動かすときと、スライダー（音量・タイミングなど）のつまみを動かしている間、白い丸がガラスのようにふくらみ、離すとぷるんと戻ります。オフにすると今までの動きに戻ります
-                </div>
+                <div class="hint">動かすとき、つまみがガラスのようにふくらみます</div>
               </div>
               <label class="switch glass-switch"
                 ><input type="checkbox" id="switchLensToggle" aria-label="スイッチとスライダーのガラスの動き" checked disabled /><span class="slider"></span
@@ -410,10 +384,7 @@
               </div>
             </div>
             <div id="providerList" class="provider-list" data-search="YouTube Music ユーチューブ オフ 使わない 入手先 提供元"></div>
-            <div class="hint group-note">
-              自分で追加した歌詞（ローカル歌詞）は、ほかの入手先より先に使います（歌詞候補でほかの歌詞を固定したときは、あとから選んだほうを使います）。その下の6つの入手先は、左のチェックを外すと使わなくなります（例：YouTube
-              Music の歌詞を使いたくないときは「YouTube Music（行同期）」のチェックを外す）。右端の ≡ をドラッグすると、探す順番を変えられます。
-            </div>
+            <div class="hint group-note">チェックを外すと使いません。≡ をドラッグすると順番が変わります。自分で追加した歌詞が最優先です。</div>
             <div id="providerNote" class="provider-note"></div>
             <div class="provider-test">
               <div class="provider-test-head">
@@ -465,13 +436,10 @@
               </div>
               <button type="button" id="updateCheckNow" class="update-check-button" disabled>今すぐ確認</button>
             </div>
-            <div class="setting-row" data-search="更新 アップデート 自動">
+            <div class="setting-row" data-search="更新 アップデート 自動 GitHub 新しい版 アップデートあり">
               <div class="label-block">
                 <label class="label" for="updateCheckToggle">新しいバージョンを自動で確認</label>
-                <div class="hint">
-                  YouTube Music や設定画面を開いたときに、GitHub に新しい版がないか確認します（12時間に1回まで）。新しい版があると、YouTube Music
-                  の上のバーにも「アップデートあり」が出ます
-                </div>
+                <div class="hint">12時間に1回まで確認し、あれば上のバーでも知らせます</div>
               </div>
               <label class="switch glass-switch"><input type="checkbox" id="updateCheckToggle" disabled /><span class="slider"></span></label>
             </div>
