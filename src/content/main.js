@@ -24,6 +24,7 @@ function tickMeasured() {
   tickPart('ensureVideoListener', ensureVideoListener);
   tickPart('ensurePlayerBarTimingControl', ensurePlayerBarTimingControl);
   if (typeof ensureYtmTabGlassSegment === 'function') tickPart('ensureYtmTabGlassSegment', ensureYtmTabGlassSegment);
+  if (typeof keepSongSide === 'function') tickPart('keepSongSide', keepSongSide);
   if (typeof ensureYtmAvToggleGlass === 'function') tickPart('ensureYtmAvToggleGlass', ensureYtmAvToggleGlass);
   tickPart('maintainLyricsAutoOpen', maintainLyricsAutoOpen);
   if (typeof ensureSharpCover === 'function') tickPart('ensureSharpCover', ensureSharpCover);

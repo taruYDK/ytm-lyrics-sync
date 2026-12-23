@@ -519,3 +519,42 @@ test('player tabs: only the glass bead shows the choice (no glass on a tab still
     'an instant move puts the drop away'
   );
 });
+
+test('「曲／動画」ボタン hidden: a song on its video goes to the song side, once; a video-only one is left', () => {
+  const src = fs.readFileSync(new URL('../src/content/glass-segment.js', import.meta.url), 'utf8');
+  const cut = (from, to) => src.slice(src.indexOf(from), src.indexOf(to));
+  const run = ({show = false, enabled = true, mode = 'OMV_PREFERRED', off = false, follows = false} = {}) => {
+    let clicks = 0;
+    const toggle = {
+      getAttribute: () => mode,
+      hasAttribute: name => off && name === 'toggle-disabled',
+      querySelector: q => (q === '.song-button' ? song : video)
+    };
+    const button = name => ({
+      closest: () => toggle,
+      classList: {contains: c => c === name},
+      hasAttribute: () => false,
+      getAttribute: () => null,
+      click() {
+        clicks++;
+        if (follows) mode = 'ATV_PREFERRED';
+      }
+    });
+    const song = button('song-button');
+    const video = button('video-button');
+    const c = vm.createContext({
+      STATE: {enabled, showAvToggle: show},
+      ytmPart: () => ({querySelector: () => toggle}),
+      getAuthoritativeVideoId: () => 'one'
+    });
+    vm.runInContext(cut('function ytmAvSelected', 'function ensureYtmAvToggleGlass'), c);
+    for (let i = 0; i < 3; i++) c.keepSongSide();
+    return clicks;
+  };
+  assert.equal(run({follows: true}), 1);
+  assert.equal(run(), 1, 'not pressed again and again when nothing follows');
+  assert.equal(run({mode: 'ATV_PREFERRED'}), 0);
+  assert.equal(run({off: true}), 0, 'only a video: kept');
+  assert.equal(run({show: true}), 0);
+  assert.equal(run({enabled: false}), 0);
+});

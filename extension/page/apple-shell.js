@@ -3191,7 +3191,8 @@ function refreshMeasured() {
     lastLayout,
     `${innerWidth}x${innerHeight}`,
     page?.querySelector(':scope #main-panel > ytmusic-player')?.hasAttribute('video-mode'),
-    page?.hasAttribute('has-av-switcher')
+    page?.hasAttribute('has-av-switcher'),
+    root.dataset.ytmlsAvHidden
   ].join(':');
   if (fitKey !== lastFitKey) {
     lastFitKey = fitKey;

@@ -27,6 +27,7 @@ const PAGE_SETTINGS = [
   'fullscreenProgressLine',
   'fullscreenIdleCenter',
   'outroCoverFlight',
+  'showAvToggle',
   'lyricsWeight',
   'lyricsSpacing',
   'providerOrder',

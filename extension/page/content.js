@@ -373,6 +373,7 @@ const PAGE_SETTINGS = [
   'fullscreenProgressLine',
   'fullscreenIdleCenter',
   'outroCoverFlight',
+  'showAvToggle',
   'lyricsWeight',
   'lyricsSpacing',
   'providerOrder',
@@ -1129,7 +1130,7 @@ function applySettingChanges(changes) {
     applySettings();
     scheduleTrackingRealignment();
   }
-  if (changes.wordGlow) applySettings();
+  if (changes.wordGlow || changes.showAvToggle) applySettings();
   if (changes.lyricsWeight || changes.lyricsSpacing) applyLyricsTypeSettings();
   // Turned on in the outro: the card comes now; turned off: it goes.
   if (changes.outroNextSong && typeof showOutroNext === 'function') {
@@ -3638,6 +3639,8 @@ function applySettings() {
   if (document.documentElement && document.documentElement.getAttribute('data-ytmls-enabled') !== enabledValue) {
     document.documentElement.setAttribute('data-ytmls-enabled', enabledValue);
   }
+  // YouTube Music's 曲／動画 switch hidden (playing-screen.css).
+  setData(document.documentElement, 'ytmlsAvHidden', String(Boolean(STATE.enabled && STATE.showAvToggle === false)));
   if (resyncButtonEl && resyncButtonEl.hidden !== !STATE.enabled) resyncButtonEl.hidden = !STATE.enabled;
   if (trackTimingButtonEl && trackTimingButtonEl.hidden !== !STATE.enabled) trackTimingButtonEl.hidden = !STATE.enabled;
   updateLyricsToolsUi();
@@ -14319,6 +14322,24 @@ function ytmAvDisabled(toggle, button) {
     Boolean(el && (el.disabled || el.hasAttribute?.('disabled') || el.getAttribute?.('aria-disabled') === 'true'));
   return Boolean(toggle?.hasAttribute('toggle-disabled') || toggle?.hasAttribute('disabled') || off(button));
 }
+// 「曲／動画」ボタン hidden in the settings: a song left on its video would have no way back, so it is
+// put on the song side. Pressed once for each song (never again and again when YouTube Music does
+// not follow); something with only a video keeps it.
+let avSongPressedFor = '';
+function keepSongSide() {
+  if (!STATE.enabled || STATE.showAvToggle !== false) {
+    avSongPressedFor = '';
+    return;
+  }
+  const toggle = ytmPart('ytmusic-player-page')?.querySelector('ytmusic-av-toggle');
+  const song = toggle?.querySelector('.song-button');
+  const video = toggle?.querySelector('.video-button');
+  if (!song || !video || !ytmAvSelected(video) || ytmAvDisabled(toggle, song)) return;
+  const id = String(getAuthoritativeVideoId() || '');
+  if (!id || id === avSongPressedFor) return;
+  avSongPressedFor = id;
+  song.click();
+}
 function ensureYtmAvToggleGlass() {
   if (!document.documentElement?.classList.contains('music-glass')) return null;
   const toggle = ytmPart('ytmusic-player-page')?.querySelector('ytmusic-av-toggle');
@@ -14825,6 +14846,7 @@ function tickMeasured() {
   tickPart('ensureVideoListener', ensureVideoListener);
   tickPart('ensurePlayerBarTimingControl', ensurePlayerBarTimingControl);
   if (typeof ensureYtmTabGlassSegment === 'function') tickPart('ensureYtmTabGlassSegment', ensureYtmTabGlassSegment);
+  if (typeof keepSongSide === 'function') tickPart('keepSongSide', keepSongSide);
   if (typeof ensureYtmAvToggleGlass === 'function') tickPart('ensureYtmAvToggleGlass', ensureYtmAvToggleGlass);
   tickPart('maintainLyricsAutoOpen', maintainLyricsAutoOpen);
   if (typeof ensureSharpCover === 'function') tickPart('ensureSharpCover', ensureSharpCover);

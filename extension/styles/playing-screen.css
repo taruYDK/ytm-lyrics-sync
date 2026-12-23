@@ -296,3 +296,8 @@ ytmusic-app-layout > :is([slot='browse-page'], #content, [slot='content']):not(y
 ytmusic-app-layout :is(ytmusic-browse-response, ytmusic-search-page) {
   contain-intrinsic-size: auto 100vw auto 100vh;
 }
+
+/* 「曲／動画」ボタン hidden in the settings (lyrics-panel.js). */
+html[data-ytmls-av-hidden='true'] ytmusic-player-page ytmusic-av-toggle {
+  display: none !important;
+}

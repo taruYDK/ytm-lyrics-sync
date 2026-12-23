@@ -731,6 +731,24 @@ function ytmAvDisabled(toggle, button) {
     Boolean(el && (el.disabled || el.hasAttribute?.('disabled') || el.getAttribute?.('aria-disabled') === 'true'));
   return Boolean(toggle?.hasAttribute('toggle-disabled') || toggle?.hasAttribute('disabled') || off(button));
 }
+// 「曲／動画」ボタン hidden in the settings: a song left on its video would have no way back, so it is
+// put on the song side. Pressed once for each song (never again and again when YouTube Music does
+// not follow); something with only a video keeps it.
+let avSongPressedFor = '';
+function keepSongSide() {
+  if (!STATE.enabled || STATE.showAvToggle !== false) {
+    avSongPressedFor = '';
+    return;
+  }
+  const toggle = ytmPart('ytmusic-player-page')?.querySelector('ytmusic-av-toggle');
+  const song = toggle?.querySelector('.song-button');
+  const video = toggle?.querySelector('.video-button');
+  if (!song || !video || !ytmAvSelected(video) || ytmAvDisabled(toggle, song)) return;
+  const id = String(getAuthoritativeVideoId() || '');
+  if (!id || id === avSongPressedFor) return;
+  avSongPressedFor = id;
+  song.click();
+}
 function ensureYtmAvToggleGlass() {
   if (!document.documentElement?.classList.contains('music-glass')) return null;
   const toggle = ytmPart('ytmusic-player-page')?.querySelector('ytmusic-av-toggle');
