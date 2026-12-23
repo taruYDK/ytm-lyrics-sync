@@ -44,10 +44,10 @@
             <h2 class="section-title">歌詞の文字</h2>
             <p class="section-description">歌詞の文字の大きさ・太さ・行の間隔と、歌っている行の目立たせ方です。</p>
             <div class="settings-group">
-              <div class="setting-row" data-search="フォント 大きさ 字の大きさ">
+              <div class="setting-row" data-search="フォント 大きさ 字の大きさ 再生画面">
                 <div class="label-block">
                   <div class="label">歌詞の文字の大きさ</div>
-                  <div class="hint">再生画面の歌詞の大きさ。全画面では、画面左上の A−／A+ で変えます</div>
+                  <div class="hint">全画面では左上の A−／A+ で変えます</div>
                 </div>
                 <select id="fontSizeSelect" aria-label="歌詞の文字の大きさ">
                   <option value="26">26px 小さめ</option>
@@ -57,19 +57,19 @@
                   <option value="40">40px 大きめ</option>
                 </select>
               </div>
-              <div class="setting-row" data-search="フォント 大きさ 曲別">
+              <div class="setting-row" data-search="フォント 大きさ 曲別 小 中">
                 <div class="label-block">
                   <label class="label" for="fontSizePerSongToggle">文字の大きさを曲ごとに覚える</label>
-                  <div class="hint">オンにすると、歌詞の「…」メニューで選んだ小・中・大を、その曲だけに覚えます</div>
+                  <div class="hint">「…」メニューで選んだ大きさを、その曲だけに使います</div>
                 </div>
                 <label class="switch small"
                   ><input type="checkbox" id="fontSizePerSongToggle" aria-label="文字の大きさを曲ごとに覚える" /><span class="slider"></span
                 ></label>
               </div>
-              <div class="setting-row" data-search="フォント 太字 細字 ウェイト">
+              <div class="setting-row" data-search="フォント 太字 細字 ウェイト 再生画面">
                 <div class="label-block">
                   <label class="label" for="lyricsWeight">歌詞の文字の太さ</label>
-                  <div class="hint">再生画面の歌詞と全画面の歌詞の両方に効きます</div>
+                  <div class="hint">全画面にも効きます</div>
                 </div>
                 <select id="lyricsWeight" data-segmented>
                   <option value="light">細め</option>
@@ -77,10 +77,10 @@
                   <option value="heavy">太め</option>
                 </select>
               </div>
-              <div class="setting-row" data-search="行間 すきま 詰める 広げる">
+              <div class="setting-row" data-search="行間 すきま 詰める 広げる 再生画面 広さ">
                 <div class="label-block">
                   <label class="label" for="lyricsSpacing">歌詞の行の間隔</label>
-                  <div class="hint">行と行のあいだの広さ。再生画面の歌詞と全画面の歌詞の両方に効きます</div>
+                  <div class="hint">全画面にも効きます</div>
                 </div>
                 <select id="lyricsSpacing" data-segmented>
                   <option value="narrow">狭め</option>
@@ -123,7 +123,7 @@
           </section>
           <section class="section" id="settings-reading" aria-label="ふりがな・読み">
             <h2 class="section-title">ふりがな・読み</h2>
-            <p class="section-description">歌詞の上に小さく出す読みです。ここでオフにすると、1曲だけの設定でオンにしていても出ません。</p>
+            <p class="section-description">オフにすると、どの曲にも出ません。</p>
             <div class="settings-group">
               <div class="setting-row" data-search="ルビ 読み仮名 よみがな">
                 <div class="label-block">
@@ -149,12 +149,12 @@
           </section>
           <section class="section" id="settings-translation" aria-label="和訳">
             <h2 class="section-title">和訳</h2>
-            <p class="section-description">外国語の歌詞の下に、日本語訳を小さく表示します。ブラウザーに内蔵の翻訳を使うので、歌詞は外に送られません。</p>
+            <p class="section-description">ブラウザーの中で訳すので、歌詞は外に送られません。</p>
             <div class="settings-group">
-              <div class="setting-row" data-search="翻訳 日本語訳 英語 韓国語">
+              <div class="setting-row" data-search="翻訳 日本語訳 英語 韓国語 すべての曲">
                 <div class="label-block">
                   <label class="label" for="showTranslationToggle">外国語の歌詞に和訳を表示</label>
-                  <div class="hint">すべての曲で表示。曲ごとには歌詞の「…」メニューの「和訳」で変えられます</div>
+                  <div class="hint">曲ごとには「…」メニューで変えられます</div>
                 </div>
                 <label class="switch small"
                   ><input type="checkbox" id="showTranslationToggle" aria-label="外国語の歌詞に和訳を表示" /><span class="slider"></span
@@ -169,18 +169,18 @@
           <h2 class="section-title">歌詞のスクロール</h2>
           <p class="section-description">歌に合わせて歌詞が自動で流れるときの動きです。</p>
           <div class="settings-group">
-            <div class="setting-row range-row" data-search="追跡位置 高さ 位置 上 下">
+            <div class="setting-row range-row" data-search="画面の上から 何% 追跡位置 高さ 位置 上 下">
               <div class="label-block">
                 <label class="label" for="trackingPosition">歌っている行を置く高さ</label>
-                <div class="hint">歌詞が流れるとき、歌っている行を画面の上から何%の高さに置くか（標準30%）</div>
+                <div class="hint">標準は30%です</div>
                 <output id="trackingPositionValue" for="trackingPosition">上から30%</output>
               </div>
               <input id="trackingPosition" type="range" min="25" max="65" step="1" value="30" />
             </div>
-            <div class="setting-row" data-search="追跡に戻るまで 手動 待ち時間 戻る">
+            <div class="setting-row" data-search="自分で動かした 追跡に戻るまで 手動 待ち時間 戻る">
               <div class="label-block">
                 <label class="label" for="manualScrollReturnMs">スクロールした後、自動に戻るまで</label>
-                <div class="hint">歌詞を自分で動かしたあと、歌っている行へ自動で戻るまでの時間</div>
+                <div class="hint">歌っている行へ戻るまでの時間</div>
               </div>
               <select id="manualScrollReturnMs">
                 <option value="1000">1秒</option>
@@ -217,7 +217,7 @@
                 ></label>
               </div>
             </div>
-            <div class="setting-row" data-search="Apple Music アップル Mac 見た目 デザイン">
+            <div class="setting-row" data-search="再生バー 左のメニュー 上部 Apple Music アップル Mac 見た目 デザイン">
               <div class="label-block">
                 <label class="label" for="appleShellToggle">Mac 版ミュージック風の画面</label>
                 <div class="hint">左にサイドバー、上に再生ボタンを置きます</div>
@@ -226,10 +226,10 @@
                 ><input type="checkbox" id="appleShellToggle" aria-label="Mac 版ミュージック風の画面" disabled /><span class="slider"></span
               ></label>
             </div>
-            <div class="setting-row is-stacked" data-search="ジャケット背景 アートワーク 画像 ぼかし">
+            <div class="setting-row is-stacked" data-search="画面の奥 ジャケット背景 アートワーク 画像 ぼかし">
               <div class="label-block">
                 <label class="label" for="jacketBackground">ぼかしたジャケットを背景に敷く</label>
-                <div class="hint">曲のジャケットをぼかして画面の奥に敷きます。「止まった」は少し軽くなります</div>
+                <div class="hint">「止まった」は少し軽くなります</div>
               </div>
               <select id="jacketBackground" data-segmented disabled>
                 <option value="move">動く（標準）</option>
@@ -278,10 +278,10 @@
           <h2 class="section-title">動き</h2>
           <p class="section-description">画面の動きと、一時停止したときの音の消え方・曲ごとの音の大きさです。</p>
           <div class="settings-group">
-            <div class="setting-row" data-search="一時停止のフェード フェード 音量 ポーズ">
+            <div class="setting-row" data-search="一時停止のフェード フェード 音量 ポーズ 止める 再生ボタン Space キー">
               <div class="label-block">
                 <label class="label" for="pauseFadeMs">一時停止で音をふわっと消す</label>
-                <div class="hint">止めるときに音をすっと小さくし、再開するときはゆっくり戻します（拡張機能の再生ボタン・Space キー）</div>
+                <div class="hint">再開するときは、ゆっくり戻します</div>
               </div>
               <select id="pauseFadeMs" data-segmented>
                 <option value="0">オフ</option>
@@ -336,19 +336,19 @@
                 ><input type="checkbox" id="paneResizeMotionToggle" aria-label="「…」メニューの画面の伸び縮み" checked /><span class="slider"></span
               ></label>
             </div>
-            <div class="setting-row" data-search="全画面 進み具合 線 プログレス">
+            <div class="setting-row" data-search="全画面 進み具合 線 プログレス 操作が消え">
               <div class="label-block">
                 <label class="label" for="fullscreenProgressLineToggle">全画面：止まったら下に進み具合の線</label>
-                <div class="hint">全画面でマウスを止めて操作が消えている間、画面のいちばん下に曲の進み具合を細い線で出します</div>
+                <div class="hint">マウスを止めると、下に細い線が出ます</div>
               </div>
               <label class="switch glass-switch"
                 ><input type="checkbox" id="fullscreenProgressLineToggle" aria-label="全画面：止まったら下に進み具合の線" checked /><span class="slider"></span
               ></label>
             </div>
-            <div class="setting-row" data-search="全画面 ジャケット 真ん中 中央">
+            <div class="setting-row" data-search="全画面 ジャケット 真ん中 中央 曲名 操作が消え 上下">
               <div class="label-block">
                 <label class="label" for="fullscreenIdleCenterToggle">全画面：止まったらジャケットを真ん中へ</label>
-                <div class="hint">全画面でマウスを止めて操作が消えたとき、ジャケットと曲名をゆっくり下げて上下の真ん中にそろえます</div>
+                <div class="hint">マウスを止めると、真ん中へ動きます</div>
               </div>
               <label class="switch glass-switch"
                 ><input type="checkbox" id="fullscreenIdleCenterToggle" aria-label="全画面：止まったらジャケットを真ん中へ" checked /><span
@@ -373,10 +373,10 @@
             <h2 class="section-title">歌詞の入手先</h2>
             <p class="section-description">歌詞をどのサイトから探すかと、探す順番です。</p>
             <div class="settings-group prefetch-group">
-              <div class="setting-row" data-search="先読み 次の曲">
+              <div class="setting-row" data-search="先読み 次の曲 探して">
                 <div class="label-block">
                   <label class="label" for="prefetchNextLyricsToggle">次の曲の歌詞を先に読み込む</label>
-                  <div class="hint">次に流れる曲の歌詞を先に探しておきます。曲が変わるとすぐに歌詞が出ます</div>
+                  <div class="hint">曲が変わるとすぐに歌詞が出ます</div>
                 </div>
                 <label class="switch small"
                   ><input type="checkbox" id="prefetchNextLyricsToggle" aria-label="次の曲の歌詞を先に読み込む" checked /><span class="slider"></span
@@ -390,7 +390,7 @@
               <div class="provider-test-head">
                 <div>
                   <div class="label">入手先をテスト</div>
-                  <div class="hint">それぞれの入手先に、どの歌詞サイトにもある曲（Shape of You / Ed Sheeran）を問い合わせます。</div>
+                  <div class="hint">それぞれのサイトにつながるか調べます</div>
                 </div>
                 <button type="button" id="providerTestButton" class="update-check-button">テスト</button>
               </div>
@@ -400,7 +400,6 @@
         </div>
         <section class="section" id="settings-data" aria-label="データ管理">
           <h2 class="section-title">データ</h2>
-          <p class="section-description">保存した歌詞・編集・タイミングの補正などを、見る・バックアップする・元に戻すところです。</p>
           <p id="backupReminder" role="status" hidden></p>
           <div class="settings-group data-group">
             <div class="setting-row">
@@ -426,7 +425,7 @@
               ><span class="label">バックアップを作る・戻す</span></a
             >
           </div>
-          <div class="hint group-note">バックアップには、設定と、曲ごとのデータ（補正、固定・追加・編集した歌詞、ふりがななど）が入ります。</div>
+          <div class="hint group-note">バックアップには、設定と曲ごとのデータが入ります。</div>
           <h2 class="section-title">アップデート</h2>
           <div class="settings-group">
             <div class="setting-row" data-search="更新 アップデート バージョン">
