@@ -245,3 +245,32 @@ test('fullscreen: three forms of the controls to choose from, the same with the 
   // The blur over the moving picture costs something: gone with the controls, not only seen through.
   assert.match(css, /\.ytmls-full-idle \.ytmls-full-now::before \{ opacity: 0; visibility: hidden;/);
 });
+
+test('letters in the middle of their buttons at any zoom: cut to the letters, not to the font’s line', () => {
+  const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
+  const part = css
+    .slice(css.indexOf('@supports (text-box: trim-both cap alphabetic) {'))
+    .split('/* 曲／動画 and 歌詞')[0];
+  // The view's own letters, YouTube Music's switch, and its tabs (at 125% and 150% they were 1 to 1.5px off).
+  for (const name of ['.ytmls-full-av > button', '.ytmls-full-lyrics-switch', '.ytmls-full-group > button']) {
+    assert.ok(part.includes(name), name);
+  }
+  assert.match(
+    part,
+    /ytmls-full-progress-times > span \{ display: block; line-height: 1; text-box: trim-both cap alphabetic;/
+  );
+  assert.match(part, /:is\(\.song-button, \.video-button\):not\(#_\) \{ display: inline-block !important;/);
+  assert.match(part, /'tab-content'\]\) \{ display: block !important;/);
+  // It has no effect on the letters straight in a flex button: these are in a <span>.
+  assert.match(read('src/content/fullscreen-video.js'), /`<span>\$\{label\}<\/span>`/);
+  assert.match(
+    read('src/content/practice-fullscreen.js'),
+    /button\.innerHTML = `<span>\$\{button\.textContent\}<\/span>`/
+  );
+  // The bar's rows: whole, even heights, so nothing in it lies on half a pixel.
+  const [title, artist] = [
+    /head h1 \{ font-size: 16px;[^}]*line-height: (\d+)px/,
+    /line-height: (\d+)px; text-overflow/
+  ].map(pattern => Number(css.slice(css.indexOf(".ytmls-full-mac[data-look='bar']")).match(pattern)[1]));
+  assert.equal((title + 2 + artist) % 2, 0);
+});

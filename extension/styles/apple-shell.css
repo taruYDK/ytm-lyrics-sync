@@ -1151,7 +1151,7 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
 .ytmls-full-progress-times {
   display: flex;
   justify-content: space-between;
-  margin-top: 7px;
+  margin-top: 10px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: rgb(255 255 255 / 0.88);
@@ -3788,12 +3788,15 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] .ytmls-full-head h1 {
     font-size: 16px;
+    /* Whole, even heights in the bar: else the buttons beside it are drawn half a pixel off, blurred. */
+    line-height: 22px;
     -webkit-line-clamp: 1;
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] .ytmls-full-artist {
     margin-top: 2px;
     overflow: hidden;
     font-size: 13px;
+    line-height: 18px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -3802,6 +3805,7 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
     grid-row: 2;
     display: grid;
     grid-template-columns: 40px minmax(0, 1fr) 44px;
+    grid-template-rows: 16px;
     align-items: center;
     gap: 10px;
     padding: 4px 0;
@@ -4235,6 +4239,35 @@ html.ytmls-am-video-full.ytmls-am-page-open
 html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open > body > .ytmls-full-cover-flight {
   opacity: 0;
   transition: opacity 0.25s ease;
+}
+
+/* Letters in the middle of their buttons. A line of text is as tall as its font says, and that is rounded
+   to the screen's pixels: with Windows at 125% or 150% 曲／動画 stood 1 to 1.5px high, the tabs 1.5px low.
+   Cut to the letters themselves (Chrome 133+; before, as it was), each is centred by what is seen. */
+@supports (text-box: trim-both cap alphabetic) {
+  #ytmls-fullscreen :is(.ytmls-full-av > button, .ytmls-full-lyrics-switch, .ytmls-full-group > button) > span,
+  #ytmls-fullscreen .ytmls-full-progress-times > span {
+    display: block;
+    line-height: 1;
+    text-box: trim-both cap alphabetic;
+  }
+  /* YouTube Music's own: no <span> to put in, so the button centres its one line. */
+  html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass :is(.song-button, .video-button):not(#_) {
+    display: inline-block !important;
+    text-align: center;
+    text-box: trim-both cap alphabetic;
+  }
+  html.music-glass
+    ytmusic-player-page
+    tp-yt-paper-tabs
+    tp-yt-paper-tab
+    :is(.tab-content, [style-target='tab-content']) {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    line-height: 1 !important;
+    text-box: trim-both cap alphabetic;
+  }
 }
 
 /* 曲／動画 and 歌詞, beside the volume. The switch looks like the page's (liquid-glass.css); 歌詞 is its

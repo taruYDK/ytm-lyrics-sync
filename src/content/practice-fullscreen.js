@@ -244,6 +244,7 @@ function addFullscreenSizes(box) {
   };
   const smaller = practiceButton(sizeControls, 'A−', () => resize(-10));
   const larger = practiceButton(sizeControls, 'A+', () => resize(10));
+  for (const button of [smaller, larger]) button.innerHTML = `<span>${button.textContent}</span>`;
   // Starts a step below full size: at full size a long line filled the lyrics column and wrapped.
   resize(-10);
   smaller.setAttribute('aria-label', '歌詞の文字を小さくする');
