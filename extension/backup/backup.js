@@ -166,7 +166,7 @@ exportButton.addEventListener('click', async () => {
     // Counted as backed up from here, without asking whether the file was kept (it was a button, one more
     // press each time). A page cannot see a download being cancelled; the reminder then only comes later.
     await storageSet(chrome.storage.local, {ytmlsBackupExportStartedAt: exportStartedAt}).catch(() => {});
-    showStatus('書き出しました。', 'success');
+    showStatus(`「${link.download}」を書き出しました。`, 'success');
   } catch (error) {
     showStatus(`書き出しに失敗しました: ${error.message}`, 'error');
   } finally {
