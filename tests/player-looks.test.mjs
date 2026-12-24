@@ -89,8 +89,11 @@ test('the forms: the top bar’s own parts are moved, not built a second time, a
   const css = read('extension/styles/player-looks.css').replace(/\/\*[\s\S]*?\*\//g, '');
   for (const [, list] of css.matchAll(/([^{}]+)\{/g)) {
     if (/^\s*(@|from|to|\d)/.test(list)) continue;
-    // The usual form shares only the lyrics' column.
-    assert.ok(/data-ytmls-(look|column)|\.ytmls-am-(close|upnext|look-back)/.test(list), list.trim());
+    // The usual form shares only the lyrics' column. (The melted artwork's marks are the form's own:
+    // fullscreen-melt.js.)
+    const own =
+      /data-ytmls-(look|column)|\.ytmls-am-(close|upnext|look-back)|\.ytmls-full-melt|data-melt|is-melted|'beside'/;
+    assert.ok(own.test(list), list.trim());
     if (/\.ytmls-am-(lcd|left|right|controls|volume)\b/.test(list)) assert.match(list, /ytmls-am-page-(open|moving)/);
   }
   const manifest = JSON.parse(read('extension/manifest.json'));
@@ -339,7 +342,14 @@ test('a page that does not take the form gets YouTube Music’s own places back,
   const page = {offsetTop: 64, querySelector: () => side};
   let tools = {offsetParent: page};
   const side = {offsetParent: page, offsetLeft: 901, offsetTop: 62, offsetHeight: 840, querySelector: () => tools};
-  const context = vm.createContext({lookMissedAt: '', lookMissedSince: 0, performance: {now: () => 0}, cleared: 0});
+  let fullscreen = false;
+  const context = vm.createContext({
+    lookMissedAt: '',
+    lookMissedSince: 0,
+    performance: {now: () => 0},
+    cleared: 0,
+    root: {classList: {contains: name => name === 'ytmls-fullscreen-open' && fullscreen}}
+  });
   vm.runInContext(`${code}; function clearPlayerLook() { cleared++; }`, context);
   const check = at => {
     context.performance.now = () => at;
@@ -356,6 +366,12 @@ test('a page that does not take the form gets YouTube Music’s own places back,
   tools = {offsetParent: {}}; // 歌詞候補 placed from another box: beyond the window's right side
   check(5000);
   assert.equal(check(5700), 2);
+  // Under the fullscreen lyrics the page is not laid out: the form stays (over the video it was lost there).
+  fullscreen = true;
+  check(6000);
+  assert.equal(check(6700), 2);
+  fullscreen = false;
+  assert.equal(check(6800), 2, 'closed: counted anew');
   side.offsetParent = null; // not shown now: nothing to say
   check(7000);
   assert.equal(check(8000), 2);

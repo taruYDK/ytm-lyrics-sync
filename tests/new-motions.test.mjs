@@ -103,7 +103,10 @@ test('new motions are wired in and stay still without animations', () => {
   );
   const practice = featureSource('practice');
   assert.match(practice, /if\(playerFeedbackEnabled\(\)\)\{flyPracticeCover\(box,true\);/);
-  assert.match(practice, / flyPracticeCover\(box,false\);\n box\.animate/);
+  assert.match(
+    practice,
+    / flyPracticeCover\(box,false\);\n const leaving=box\.melt\?meltFullscreen\(box,false\):box\.animate/
+  );
   // The close path without animation returns before the flight.
   assert.match(
     practice,

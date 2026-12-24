@@ -604,7 +604,7 @@ html.ytmls-am[data-ytmls-look='blend']:not([data-ytmls-look-video='fit'])
   ytmusic-player-page
   #main-panel
   > ytmusic-player:not([video-mode]):not(#_) {
-  mask-image: linear-gradient(90deg, #000 46%, transparent 94%);
+  mask-image: linear-gradient(90deg, #000 46%, rgb(0 0 0 / 0.14) 79%, transparent 94%);
 }
 html.ytmls-am[data-ytmls-look='blend'] ytmusic-player-page ytmusic-player:not([video-mode]) #song-image:not(#_) img {
   border-radius: 0 !important;
@@ -691,6 +691,45 @@ html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open #ytmls-am .ytmls-am-vo
 html.ytmls-am[data-ytmls-look='blend'][data-ytmls-look-av='volume'].ytmls-am-page-open #ytmls-am .ytmls-am-volume {
   width: 358px;
   padding: 0 158px 0 0;
+}
+
+/* The fullscreen lyrics keep this picture (fullscreen-melt.js): the artwork in the same place, its edge as
+   above. The edge is counted from the window, not from the picture: beside a wide sidebar the picture
+   reaches further, but the fullscreen's lyrics begin where they always do. */
+.ytmls-full-melt {
+  --melt-side: var(--ytmls-am-side, 0px);
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  width: calc(var(--melt-side) + (100vw - var(--melt-side)) * 0.6);
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, #000 27.6vw, rgb(0 0 0 / 0.14) 47.4vw, transparent 56.4vw);
+}
+html.ytmls-am-autohide .ytmls-full-melt {
+  --melt-side: 0px;
+}
+#ytmls-fullscreen .ytmls-full-melt > .ytmls-full-cover {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+}
+.ytmls-full-cover-copy.is-melted {
+  z-index: -1;
+  border-radius: 0;
+  mask-image: linear-gradient(90deg, #000 46%, rgb(0 0 0 / 0.14) 79%, transparent 94%);
+}
+/* Without lyrics (and while they are looked for) their place has the note, about where the line being
+   sung would be: as high as the list leaves between its spaces. */
+#ytmls-fullscreen[data-melt='true']:not([data-no-lyrics='true']) .ytmls-full-empty {
+  display: grid;
+  align-content: center;
+  min-height: calc(78vh - max(22vh, 246px));
+  padding-top: 0;
+}
+#ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='beside'] > .ytmls-full-list::after {
+  display: none;
 }
 
 /* ---------- Opening, closing, changing form ---------- */

@@ -260,6 +260,7 @@ test('fullscreen idle: only the mouse near the artwork and controls, a finger or
   const handlers = {};
   const timers = [];
   const classes = new Set();
+  let art = {left: 80, top: 40, right: 600, bottom: 560};
   const box = {
     isConnected: true,
     nowSeeking: () => false,
@@ -279,10 +280,13 @@ test('fullscreen idle: only the mouse near the artwork and controls, a finger or
         : selector === '.ytmls-full-now'
           ? {
               // The bar at the bottom, and the artwork above it, outside its box.
-              getBoundingClientRect: () => ({left: 80, top: 750, right: 1300, bottom: 850}),
-              querySelector: () => ({getBoundingClientRect: () => ({left: 80, top: 40, right: 600, bottom: 560})})
+              getBoundingClientRect: () => ({left: 80, top: 750, right: 1300, bottom: 850})
             }
-          : box.inUse
+          : selector === '.ytmls-full-cover'
+            ? {getBoundingClientRect: () => art}
+            : selector === '.ytmls-full-list'
+              ? {getBoundingClientRect: () => ({left: 700, top: 0, right: 1350, bottom: 900})}
+              : box.inUse
   };
   const c = vm.createContext({setTimeout: run => timers.push(run), clearTimeout() {}});
   vm.runInContext(src.slice(start, src.indexOf('\n}\n', start) + 3), c);
@@ -311,6 +315,13 @@ test('fullscreen idle: only the mouse near the artwork and controls, a finger or
   still();
   handlers.keydown({});
   assert.equal(classes.size, 0, 'a key');
+  // Melted into the window (再生画面の形：溶かす) the artwork goes on under the lyrics: only up to them.
+  art = {left: 0, top: 0, right: 860, bottom: 900};
+  still();
+  handlers.pointermove({clientX: 830, clientY: 400, pointerType: 'mouse'});
+  assert.deepEqual([...classes], ['ytmls-full-idle', 'ytmls-full-pointer'], 'over the lyrics');
+  handlers.pointermove({clientX: 300, clientY: 400, pointerType: 'mouse'});
+  assert.equal(classes.size, 0, 'over the melted artwork');
   // Pressed open on the page's artwork, the pointer stays on the view's own: it is no control.
   const rest = (selector, faded) => {
     box.on = selector;

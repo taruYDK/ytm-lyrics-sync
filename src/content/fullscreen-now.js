@@ -272,9 +272,11 @@ function fadeFullscreenControlsWhenStill(box) {
     // A finger cannot come near first.
     if (!now || event.pointerType === 'touch') return true;
     const {clientX: x, clientY: y} = event;
-    // The artwork stands outside the controls' box.
-    return [now, now.querySelector('.ytmls-full-cover')].some(el => {
-      const {left, right, top, bottom} = el?.getBoundingClientRect() || {};
+    // The artwork stands outside the controls' box; melted into the window, it goes on under the lyrics.
+    const lyrics = box.querySelector('.ytmls-full-list')?.getBoundingClientRect().left ?? Infinity;
+    return [now, box.querySelector('.ytmls-full-cover')].some(el => {
+      const {left, right: end, top, bottom} = el?.getBoundingClientRect() || {};
+      const right = el === now ? end : Math.min(end, lyrics);
       return right > left && x >= left - NEAR && x <= right + NEAR && y >= top - NEAR && y <= bottom + NEAR;
     });
   };
@@ -310,7 +312,7 @@ function measureFullscreenIdleShift(box, now, head) {
   box.nowCenterObserver = new ResizeObserver(() => {
     const top = now.offsetTop + head.offsetTop;
     let down;
-    if (cover?.offsetHeight) {
+    if (cover?.offsetHeight && !box.melt) {
       const from = top + cover.offsetTop;
       // bar: the title goes with the bar. card: the title moves up a little (apple-shell.css).
       const under = {bar: cover.offsetTop + cover.offsetHeight, card: head.offsetHeight - 16};
@@ -319,7 +321,7 @@ function measureFullscreenIdleShift(box, now, head) {
       const up = list ? list.offsetTop - to - down - 22 : 0;
       box.style.setProperty('--ytmls-note-shift', `${Math.max(0, Math.round(up))}px`);
     } else {
-      // Over the video only the title is left: down to where the controls ended.
+      // Over the video or the melted artwork only the title is left: down to where the controls ended.
       down = now.offsetHeight - head.offsetHeight - (box.dataset.look === 'card' ? 22 : 14);
     }
     box.style.setProperty('--ytmls-idle-shift', `${Math.round(down)}px`);
@@ -423,6 +425,7 @@ function updateFullscreenNowPlaying(box, now = false) {
   setDataIfNew(box, 'idleCenter', STATE.fullscreenIdleCenter === false ? 'off' : 'on');
   // The form of the title and the controls (全画面：操作の形), with the artwork and over the video alike.
   setDataIfNew(box, 'look', STATE.fullscreenVideoLook || 'bar');
+  placeFullscreenCover(box);
   // On the view too, for the styles of the paused look (without :has(), which restyled every lyric).
   const playing = Boolean(media && !media.paused);
   setDataIfNew(box, 'playing', String(playing));

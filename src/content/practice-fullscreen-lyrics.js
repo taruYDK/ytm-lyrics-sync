@@ -65,7 +65,8 @@ function updatePracticeFullscreenHeader(box) {
       cover.src = large || base;
       globalThis.ytmlsCrossfadeImage?.(cover, old);
       // With the crossfade, a short grow from 96% (scale: added to the pause's transform, not replacing it).
-      if (old && playerFeedbackEnabled() && typeof cover.animate === 'function') {
+      // Not melted into the window: it has no edges there to grow.
+      if (old && !box.melt && playerFeedbackEnabled() && typeof cover.animate === 'function') {
         cover.animate([{scale: '.96'}, {scale: '1'}], {duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)'});
       }
     } else {
@@ -264,7 +265,7 @@ function refreshPracticeFullscreen() {
     }
     // No lyrics found for this song (not while they are looked for): the artwork, title and controls
     // move to the middle of the screen, with a quiet note under them (apple-shell.css data-no-lyrics).
-    setPracticeNoLyrics(box, String(!STATE.lines.length && !STATE.isSearching), list);
+    updateFullscreenNoLyrics(box, !STATE.lines.length && !STATE.isSearching);
     // The same lines drawn again after the next song started (their look is kept until they leave).
     if (STATE.lines.length && STATE.lines === box.renderedLines && practiceVideoId() !== box.renderedVideoId) {
       markPracticeShownLine(box, list);

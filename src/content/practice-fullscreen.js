@@ -44,15 +44,16 @@ function closePracticeFullscreen(animate = true) {
   // does on its own. (It shrank back into the "その他" button before, by animating the clip of a
   // window-sized layer and the background's blur: both were drawn again for every frame.)
   flyPracticeCover(box, false);
-  box
-    .animate(
-      [
-        {opacity: 1, transform: 'none'},
-        {opacity: 0, transform: 'scale(.985)'}
-      ],
-      {duration: 180, easing: 'ease-in', fill: 'forwards'}
-    )
-    .finished.then(finish, finish);
+  const leaving = box.melt
+    ? meltFullscreen(box, false)
+    : box.animate(
+        [
+          {opacity: 1, transform: 'none'},
+          {opacity: 0, transform: 'scale(.985)'}
+        ],
+        {duration: 180, easing: 'ease-in', fill: 'forwards'}
+      );
+  leaving.finished.then(finish, finish);
 }
 // 動画の「画面いっぱい」: the page's video is the view's background, with the rest of the page hidden
 // (apple-shell.css). As the view closes, what was hidden comes back softly, not in one frame.
@@ -169,13 +170,16 @@ function openPracticeFullscreen() {
   // again for every frame).
   if (playerFeedbackEnabled()) {
     flyPracticeCover(box, true);
-    box.animate(
-      [
-        {opacity: 0, transform: 'scale(.985)'},
-        {opacity: 1, transform: 'none'}
-      ],
-      {duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)'}
-    );
+    if (box.melt) meltFullscreen(box, true);
+    else {
+      box.animate(
+        [
+          {opacity: 0, transform: 'scale(.985)'},
+          {opacity: 1, transform: 'none'}
+        ],
+        {duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)'}
+      );
+    }
   }
 }
 

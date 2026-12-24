@@ -363,7 +363,7 @@ test('言葉を探す: lines with the word, width/case/kana-insensitive, pressin
 
 test('fullscreen without lyrics: the artwork and controls in the middle, a quiet note under them', () => {
   const practice = featureSource('practice');
-  assert.match(practice, /setPracticeNoLyrics\(box,String\(!STATE\.lines\.length&&!STATE\.isSearching\),list\);/);
+  assert.match(practice, /updateFullscreenNoLyrics\(box,!STATE\.lines\.length&&!STATE\.isSearching\);/);
   // Moving between the two layouts glides (measured before and after, then let go).
   assert.match(practice, /el\.animate\(\[\{translate:`\$\{dx\}px \$\{dy\}px`\},\{translate:'0px 0px'\}\]/);
   assert.match(

@@ -3261,7 +3261,9 @@ function fitPlayerLook() {
 // second later, the page gets YouTube Music's own places back: better than one with nothing in it.
 function checkPlayerLook(page, places, at) {
   const now = performance.now();
-  if (!lookMissed(page, places)) lookMissedSince = 0;
+  // Not under the fullscreen lyrics: the page is not laid out there (over the video its column is set
+  // aside by itself, content-visibility), which looked like a miss, and the form was gone for good.
+  if (root.classList.contains('ytmls-fullscreen-open') || !lookMissed(page, places)) lookMissedSince = 0;
   else if (!lookMissedSince) lookMissedSince = now;
   else if (now - lookMissedSince > 500) {
     lookMissedAt = at;

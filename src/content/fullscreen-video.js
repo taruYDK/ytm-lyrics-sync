@@ -51,6 +51,7 @@ function fullscreenAvToggle() {
 function updateFullscreenVideoButtons(box) {
   if (!box.nowVideoRow || box.inert) return;
   const toggle = fullscreenAvToggle();
+  updateFullscreenNoLyrics(box);
   const shown = document.documentElement.matches('.ytmls-am-video-full.ytmls-am-page-open');
   setHiddenIfNew(box.nowSong.parentElement, !toggle);
   setHiddenIfNew(box.nowLyrics, !shown || box.dataset.noLyrics === 'true');
@@ -79,10 +80,11 @@ globalThis.ytmlsFullscreenVideoChange = (toVideo, still) => {
   if (!playerFeedbackEnabled()) return settle;
   box.videoFade?.();
   const copies = [toVideo ? copyFullscreenBackground(box) : copyFullscreenVideo(box, still)];
-  const cover = toVideo && box.querySelector('.ytmls-full-now .ytmls-full-cover');
+  const cover = toVideo && box.querySelector('.ytmls-full-cover');
   const at = cover && !cover.hidden && cover.getBoundingClientRect();
   if (at?.width) {
-    const copy = fullscreenNowPart('img', 'ytmls-full-cover-copy', {alt: '', 'aria-hidden': 'true'});
+    const melted = box.melt ? ' is-melted' : '';
+    const copy = fullscreenNowPart('img', `ytmls-full-cover-copy${melted}`, {alt: '', 'aria-hidden': 'true'});
     copy.src = cover.currentSrc || cover.src;
     for (const side of ['left', 'top', 'width', 'height']) copy.style[side] = `${at[side]}px`;
     copies.push(copy);

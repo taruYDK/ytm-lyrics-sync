@@ -9351,6 +9351,9 @@ function startOutroCoverFlight(videoId) {
   outroFlownAt = performance.now();
   // Off with the setting 曲が変わるときジャケットを飛ばす (sync outroCoverFlight): the usual change.
   if (STATE.outroCoverFlight === false) return;
+  // Nor onto the artwork melted into the window (再生画面の形：溶かす): as large as that, the copy flew
+  // over the title and the controls.
+  if (document.documentElement?.dataset?.ytmlsLook === 'blend') return;
   if (typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled()) return;
   const target = outroFlightTarget();
   const to = target?.img.getBoundingClientRect();
@@ -12079,15 +12082,16 @@ function closePracticeFullscreen(animate = true) {
   // does on its own. (It shrank back into the "その他" button before, by animating the clip of a
   // window-sized layer and the background's blur: both were drawn again for every frame.)
   flyPracticeCover(box, false);
-  box
-    .animate(
-      [
-        {opacity: 1, transform: 'none'},
-        {opacity: 0, transform: 'scale(.985)'}
-      ],
-      {duration: 180, easing: 'ease-in', fill: 'forwards'}
-    )
-    .finished.then(finish, finish);
+  const leaving = box.melt
+    ? meltFullscreen(box, false)
+    : box.animate(
+        [
+          {opacity: 1, transform: 'none'},
+          {opacity: 0, transform: 'scale(.985)'}
+        ],
+        {duration: 180, easing: 'ease-in', fill: 'forwards'}
+      );
+  leaving.finished.then(finish, finish);
 }
 // 動画の「画面いっぱい」: the page's video is the view's background, with the rest of the page hidden
 // (apple-shell.css). As the view closes, what was hidden comes back softly, not in one frame.
@@ -12204,13 +12208,16 @@ function openPracticeFullscreen() {
   // again for every frame).
   if (playerFeedbackEnabled()) {
     flyPracticeCover(box, true);
-    box.animate(
-      [
-        {opacity: 0, transform: 'scale(.985)'},
-        {opacity: 1, transform: 'none'}
-      ],
-      {duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)'}
-    );
+    if (box.melt) meltFullscreen(box, true);
+    else {
+      box.animate(
+        [
+          {opacity: 0, transform: 'scale(.985)'},
+          {opacity: 1, transform: 'none'}
+        ],
+        {duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)'}
+      );
+    }
   }
 }
 
@@ -12614,7 +12621,8 @@ function updatePracticeFullscreenHeader(box) {
       cover.src = large || base;
       globalThis.ytmlsCrossfadeImage?.(cover, old);
       // With the crossfade, a short grow from 96% (scale: added to the pause's transform, not replacing it).
-      if (old && playerFeedbackEnabled() && typeof cover.animate === 'function') {
+      // Not melted into the window: it has no edges there to grow.
+      if (old && !box.melt && playerFeedbackEnabled() && typeof cover.animate === 'function') {
         cover.animate([{scale: '.96'}, {scale: '1'}], {duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)'});
       }
     } else {
@@ -12813,7 +12821,7 @@ function refreshPracticeFullscreen() {
     }
     // No lyrics found for this song (not while they are looked for): the artwork, title and controls
     // move to the middle of the screen, with a quiet note under them (apple-shell.css data-no-lyrics).
-    setPracticeNoLyrics(box, String(!STATE.lines.length && !STATE.isSearching), list);
+    updateFullscreenNoLyrics(box, !STATE.lines.length && !STATE.isSearching);
     // The same lines drawn again after the next song started (their look is kept until they leave).
     if (STATE.lines.length && STATE.lines === box.renderedLines && practiceVideoId() !== box.renderedVideoId) {
       markPracticeShownLine(box, list);
@@ -13591,9 +13599,11 @@ function fadeFullscreenControlsWhenStill(box) {
     // A finger cannot come near first.
     if (!now || event.pointerType === 'touch') return true;
     const {clientX: x, clientY: y} = event;
-    // The artwork stands outside the controls' box.
-    return [now, now.querySelector('.ytmls-full-cover')].some(el => {
-      const {left, right, top, bottom} = el?.getBoundingClientRect() || {};
+    // The artwork stands outside the controls' box; melted into the window, it goes on under the lyrics.
+    const lyrics = box.querySelector('.ytmls-full-list')?.getBoundingClientRect().left ?? Infinity;
+    return [now, box.querySelector('.ytmls-full-cover')].some(el => {
+      const {left, right: end, top, bottom} = el?.getBoundingClientRect() || {};
+      const right = el === now ? end : Math.min(end, lyrics);
       return right > left && x >= left - NEAR && x <= right + NEAR && y >= top - NEAR && y <= bottom + NEAR;
     });
   };
@@ -13629,7 +13639,7 @@ function measureFullscreenIdleShift(box, now, head) {
   box.nowCenterObserver = new ResizeObserver(() => {
     const top = now.offsetTop + head.offsetTop;
     let down;
-    if (cover?.offsetHeight) {
+    if (cover?.offsetHeight && !box.melt) {
       const from = top + cover.offsetTop;
       // bar: the title goes with the bar. card: the title moves up a little (apple-shell.css).
       const under = {bar: cover.offsetTop + cover.offsetHeight, card: head.offsetHeight - 16};
@@ -13638,7 +13648,7 @@ function measureFullscreenIdleShift(box, now, head) {
       const up = list ? list.offsetTop - to - down - 22 : 0;
       box.style.setProperty('--ytmls-note-shift', `${Math.max(0, Math.round(up))}px`);
     } else {
-      // Over the video only the title is left: down to where the controls ended.
+      // Over the video or the melted artwork only the title is left: down to where the controls ended.
       down = now.offsetHeight - head.offsetHeight - (box.dataset.look === 'card' ? 22 : 14);
     }
     box.style.setProperty('--ytmls-idle-shift', `${Math.round(down)}px`);
@@ -13742,6 +13752,7 @@ function updateFullscreenNowPlaying(box, now = false) {
   setDataIfNew(box, 'idleCenter', STATE.fullscreenIdleCenter === false ? 'off' : 'on');
   // The form of the title and the controls (全画面：操作の形), with the artwork and over the video alike.
   setDataIfNew(box, 'look', STATE.fullscreenVideoLook || 'bar');
+  placeFullscreenCover(box);
   // On the view too, for the styles of the paused look (without :has(), which restyled every lyric).
   const playing = Boolean(media && !media.paused);
   setDataIfNew(box, 'playing', String(playing));
@@ -13807,6 +13818,7 @@ function fullscreenAvToggle() {
 function updateFullscreenVideoButtons(box) {
   if (!box.nowVideoRow || box.inert) return;
   const toggle = fullscreenAvToggle();
+  updateFullscreenNoLyrics(box);
   const shown = document.documentElement.matches('.ytmls-am-video-full.ytmls-am-page-open');
   setHiddenIfNew(box.nowSong.parentElement, !toggle);
   setHiddenIfNew(box.nowLyrics, !shown || box.dataset.noLyrics === 'true');
@@ -13835,10 +13847,11 @@ globalThis.ytmlsFullscreenVideoChange = (toVideo, still) => {
   if (!playerFeedbackEnabled()) return settle;
   box.videoFade?.();
   const copies = [toVideo ? copyFullscreenBackground(box) : copyFullscreenVideo(box, still)];
-  const cover = toVideo && box.querySelector('.ytmls-full-now .ytmls-full-cover');
+  const cover = toVideo && box.querySelector('.ytmls-full-cover');
   const at = cover && !cover.hidden && cover.getBoundingClientRect();
   if (at?.width) {
-    const copy = fullscreenNowPart('img', 'ytmls-full-cover-copy', {alt: '', 'aria-hidden': 'true'});
+    const melted = box.melt ? ' is-melted' : '';
+    const copy = fullscreenNowPart('img', `ytmls-full-cover-copy${melted}`, {alt: '', 'aria-hidden': 'true'});
     copy.src = cover.currentSrc || cover.src;
     for (const side of ['left', 'top', 'width', 'height']) copy.style[side] = `${at[side]}px`;
     copies.push(copy);
@@ -13888,6 +13901,66 @@ function copyFullscreenBackground(box) {
   if (!moving) canvas.style.opacity = '0.65';
   copy.append(canvas);
   return copy;
+}
+
+// Feature: fullscreen-melt.js
+// ---------- 全画面：溶けたジャケット（再生画面の形：溶かす） ----------
+// With the Now Playing page in that form (player-looks.js), the view keeps its picture: the artwork in the
+// same place with the same soft edge (player-looks.css). The one lies exactly over the other, so on
+// opening and closing only the tabs, the buttons and the lyrics change.
+// The view's own artwork is used: it only moves from the title's side to a layer behind the lyrics.
+function placeFullscreenCover(box) {
+  const melt = document.documentElement.dataset.ytmlsLook === 'blend';
+  if (Boolean(box.melt) === melt) return;
+  const cover = box.querySelector('.ytmls-full-cover');
+  const head = box.querySelector('.ytmls-full-head');
+  if (!cover || !head) return;
+  cover.getAnimations?.().forEach(motion => motion.cancel());
+  if (melt) {
+    box.melt = fullscreenNowPart('div', 'ytmls-full-melt');
+    box.melt.append(cover);
+    // Over the moving background (placed after the first of these layers), under the shades.
+    box.insertBefore(box.melt, box.querySelector(':scope > .ytmls-full-corner'));
+    // In the first picture of the view that is drawn, not a moment later.
+    cover.decoding = 'sync';
+  } else {
+    head.prepend(cover);
+    box.melt.remove();
+    box.melt = null;
+    cover.decoding = 'async';
+  }
+  setDataIfNew(box, 'melt', String(melt));
+  // The form changed in the settings, open over the view, or a picture the page did not show.
+  const appear = () => {
+    if (playerFeedbackEnabled()) cover.animate?.([{opacity: 0}, {opacity: 1}], {duration: 320, easing: 'ease'});
+  };
+  if (box.isConnected) appear();
+  else if (melt && !cover.complete) cover.addEventListener('load', appear, {once: true});
+  updateFullscreenNoLyrics(box);
+}
+// A song without lyrics: beside the melted artwork the note stands where the lyrics would be. Otherwise
+// ('true') all is in the middle, and over the video there is no note.
+function updateFullscreenNoLyrics(box, noLyrics = box.noLyrics) {
+  if (noLyrics === undefined) return;
+  box.noLyrics = noLyrics;
+  const video = document.documentElement.matches('.ytmls-am-video-full.ytmls-am-page-open');
+  const value = noLyrics && box.melt && !video ? 'beside' : String(noLyrics);
+  setPracticeNoLyrics(box, value, box.querySelector('.ytmls-full-list'));
+}
+// Opening and closing over the page's same picture: a fade in place, without a step. The lyrics and the
+// controls of the one are gone before those of the other come (at once, every line was seen twice).
+function meltFullscreen(box, opening) {
+  // From or to as faint as each is by itself (the corners show only near the pointer).
+  const fade = (el, timing) => el.animate([opening ? {opacity: 0} : {}, opening ? {} : {opacity: 0}], timing);
+  const parts = opening
+    ? {duration: 300, delay: 180, fill: 'backwards', easing: 'ease'}
+    : {duration: 130, fill: 'forwards', easing: 'ease'};
+  for (const el of box.querySelectorAll(
+    ':scope > :is(.ytmls-full-list, .ytmls-full-now, .ytmls-full-corner, .ytmls-full-size, .ytmls-outro-next)'
+  )) {
+    fade(el, parts);
+  }
+  return fade(box, opening ? {duration: 360, easing: 'ease'} : {duration: 280, easing: 'ease', fill: 'forwards'});
 }
 
 // Feature: side-lyrics.js

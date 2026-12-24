@@ -4041,37 +4041,44 @@ html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-still
   content-visibility: hidden;
 }
 /* Over the video: no artwork, the glass blurs what is behind it, and shades keep the letters readable. */
-html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-now .ytmls-full-head > .ytmls-full-cover {
+html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-now .ytmls-full-head > .ytmls-full-cover,
+html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen > .ytmls-full-melt {
   display: none;
 }
 @media (min-width: 861px) and (min-height: 521px) {
-  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look] {
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look],
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look] {
     --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 400px, 680px);
     --ytmls-full-lift: 0px;
   }
-  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-meta {
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-meta,
+  #ytmls-fullscreen[data-melt='true'] .ytmls-full-meta {
     text-shadow: 0 1px 10px rgb(0 0 0 / 0.45);
   }
   html.ytmls-am-video-full.ytmls-am-page-open
     #ytmls-fullscreen.ytmls-full-mac:not([data-look='title'])
-    .ytmls-full-now::before {
+    .ytmls-full-now::before,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true']:not([data-look='title']) .ytmls-full-now::before {
     background: rgb(18 16 24 / 0.56);
     backdrop-filter: blur(28px) saturate(170%);
   }
-  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-now {
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-now,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-now {
     justify-self: start;
     width: clamp(310px, var(--ytmls-full-art), 390px);
   }
   /* bar: its shade goes with it. card: its shade is for the title alone, when the card has gone. */
   html.ytmls-am-video-full.ytmls-am-page-open
     #ytmls-fullscreen.ytmls-full-idle[data-look='bar']
-    > .ytmls-full-shade-controls {
+    > .ytmls-full-shade-controls,
+  #ytmls-fullscreen.ytmls-full-idle[data-melt='true'][data-look='bar'] > .ytmls-full-shade-controls {
     opacity: 0;
     transition-duration: 0.9s;
   }
   html.ytmls-am-video-full.ytmls-am-page-open
     #ytmls-fullscreen[data-look='card']:not(.ytmls-full-idle)
-    > .ytmls-full-shade-controls {
+    > .ytmls-full-shade-controls,
+  #ytmls-fullscreen[data-melt='true'][data-look='card']:not(.ytmls-full-idle) > .ytmls-full-shade-controls {
     opacity: 0.4;
   }
   /* No note over the picture of a song without lyrics. */
@@ -4087,19 +4094,23 @@ html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-now .y
     text-align: left;
   }
 }
-/* The buttons in the corners: the video may be white there, so they get a dark ground of their own. */
+/* The buttons in the corners: the video (or the melted artwork) may be white there, so they get a dark
+   ground of their own. */
 html.ytmls-am-video-full.ytmls-am-page-open
   #ytmls-fullscreen
-  :is(.ytmls-full-group, .ytmls-full-close, .ytmls-more-dots-button):not(#_):not(#_) {
+  :is(.ytmls-full-group, .ytmls-full-close, .ytmls-more-dots-button):not(#_):not(#_),
+#ytmls-fullscreen[data-melt='true'] :is(.ytmls-full-group, .ytmls-full-close, .ytmls-more-dots-button):not(#_):not(#_) {
   background: rgb(0 0 0 / 0.5) !important;
   color: #fff !important;
 }
-html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-group > button:not(#_):not(#_) {
+html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-group > button:not(#_):not(#_),
+#ytmls-fullscreen[data-melt='true'] .ytmls-full-group > button:not(#_):not(#_) {
   color: #fff !important;
 }
 html.ytmls-am-video-full.ytmls-am-page-open
   #ytmls-fullscreen[data-hint='true']
-  :is(.ytmls-full-corner, .ytmls-full-size) {
+  :is(.ytmls-full-corner, .ytmls-full-size),
+#ytmls-fullscreen[data-melt='true'][data-hint='true'] :is(.ytmls-full-corner, .ytmls-full-size) {
   opacity: 0.8;
 }
 /* The shades are the view's, so each can fade: under the lyrics (away with them, 歌詞 off), and under
@@ -4112,7 +4123,8 @@ html.ytmls-am-video-full.ytmls-am-page-open
   pointer-events: none;
   transition: opacity 0.4s ease;
 }
-html.ytmls-am-video-full.ytmls-am-page-open .ytmls-full-shade {
+html.ytmls-am-video-full.ytmls-am-page-open .ytmls-full-shade,
+#ytmls-fullscreen[data-melt='true'] > .ytmls-full-shade-controls {
   display: block;
 }
 /* In several steps: with two there was an edge to be seen across the video. */
