@@ -153,7 +153,9 @@ html.ytmls-am[data-ytmls-column='now'] ytmusic-player-page #main-panel:not(#_):n
 html.ytmls-am[data-ytmls-column='now']
   ytmusic-player-page
   #main-panel
-  > ytmusic-player:not(#_):not([video-mode]):not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER']) {
+  > ytmusic-player:not(#_):not([video-mode], [is-advertisement-playing]):not([player-ui-state='FULLSCREEN']):not(
+    [player-ui-state='MINIPLAYER']
+  ) {
   max-width: min(100%, var(--look-cover)) !important;
   max-height: none !important;
 }

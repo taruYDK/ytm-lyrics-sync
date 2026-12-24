@@ -164,7 +164,7 @@ function fitPlayerLook() {
   const mode = player?.getAttribute('player-ui-state');
   // Closed, the video has left the page (its small player): the place it had is kept.
   if (mode === 'MINIPLAYER' && root.dataset.ytmlsColumn === wantedLook) return;
-  const video = !player?.hasAttribute('video-mode') ? '' : root.dataset.ytmlsVideoStyle === 'full' ? 'full' : 'fit';
+  const video = videoForm(player);
   updateUpNext(wantedLook);
   const places = playerLookPlaces(wantedLook, {
     width: document.documentElement.clientWidth,

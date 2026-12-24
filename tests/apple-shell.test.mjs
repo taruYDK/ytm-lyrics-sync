@@ -728,7 +728,7 @@ test('Now Playing cover: never larger than the room from its top to the bottom o
     js.indexOf('function fitArtwork'),
     js.indexOf('}', js.indexOf("setProperty('--ytmls-am-art-max'")) + 1
   );
-  const ctx = {};
+  const ctx = {adPlaying: player => player.hasAttribute('is-advertisement-playing')};
   vm.createContext(ctx);
   vm.runInContext(`${body}; globalThis.fit = fitArtwork;`, ctx);
   const props = {};
@@ -755,7 +755,7 @@ test('Now Playing cover: never larger than the room from its top to the bottom o
   const css = read('styles/apple-shell.css');
   assert.match(
     css,
-    /#main-panel > ytmusic-player:not\(\[video-mode\]\)[^{]*\{\s*max-width: min\(100%, var\(--ytmls-am-art-max, 100vh\)\) !important;\s*max-height: var\(--ytmls-am-art-max, none\) !important;/
+    /#main-panel > ytmusic-player:not\(\[video-mode\], \[is-advertisement-playing\]\)[^{]*\{\s*max-width: min\(100%, var\(--ytmls-am-art-max, 100vh\)\) !important;\s*max-height: var\(--ytmls-am-art-max, none\) !important;/
   );
   assert.match(js, /fitKey = \[[^;]*innerWidth\}x\$\{innerHeight\}/, 'recalculated when the window size changes');
 });
@@ -1161,6 +1161,8 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
     style = 'fit',
     sideLeft = 1100,
     video = true,
+    ad = false,
+    lyrics = false,
     open = true,
     fullscreen = false,
     innerWidth = 1440,
@@ -1168,7 +1170,7 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
     look = null
   } = {}) => {
     const vars = {};
-    const classes = new Set();
+    const classes = new Set(lyrics ? ['ytmls-fullscreen-open'] : []);
     const box = (left, top, width, height) => ({
       getBoundingClientRect: () => ({
         left: left * scale,
@@ -1183,7 +1185,10 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
       const marks = new Set();
       return {parentElement, marks, hasAttribute: name => marks.has(name), setAttribute: name => marks.add(name)};
     };
-    const player = {...box(96, 200, 1000, 562), hasAttribute: () => video};
+    const player = {
+      ...box(96, 200, 1000, 562),
+      hasAttribute: name => (name === 'is-advertisement-playing' ? ad : video)
+    };
     const holders = [holder(player)];
     holders.push(holder(holders[0]));
     player.querySelector = () => ({parentElement: holders[1]});
@@ -1266,6 +1271,12 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
   assert.deepEqual(run({video: false}).vars, {});
   assert.deepEqual(run({open: false}).vars, {});
   assert.deepEqual(run({sideLeft: 96}).vars, {}, 'the lyrics below: left alone');
+  // 広告: in the frame beside the lyrics, or 広告をスキップ lay under them and could not be pressed.
+  for (const video of [true, false]) {
+    const ad = run({style: 'full', ad: true, video});
+    assert.equal(ad.full, false);
+    assert.equal(ad.vars['--ytmls-am-video-max'], '972px');
+  }
   const full = run({style: 'full'});
   assert.equal(full.full, true);
   assert.deepEqual(

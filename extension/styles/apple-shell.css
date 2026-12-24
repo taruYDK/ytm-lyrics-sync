@@ -1912,7 +1912,9 @@ html.ytmls-am
   ytmusic-app-layout:not([player-fullscreened])
   > ytmusic-player-page
   #main-panel
-  > ytmusic-player:not([video-mode]):not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER']) {
+  > ytmusic-player:not([video-mode], [is-advertisement-playing]):not([player-ui-state='FULLSCREEN']):not(
+    [player-ui-state='MINIPLAYER']
+  ) {
   max-width: min(100%, var(--ytmls-am-art-max, 100vh)) !important;
   max-height: var(--ytmls-am-art-max, none) !important;
 }
@@ -2659,11 +2661,13 @@ html.ytmls-am
   margin: 0 !important;
 }
 
-/* The video in the room beside the lyrics (apple-shell.js, fitVideo). */
+/* The video in the room beside the lyrics (video.js, fitVideo); an ad on a song too. */
 html.ytmls-am:not(.ytmls-am-video-full)
   ytmusic-player-page[style*='--ytmls-am-video-max']
   #main-panel
-  > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER']) {
+  > ytmusic-player:is([video-mode], [is-advertisement-playing]):not([player-ui-state='FULLSCREEN']):not(
+    [player-ui-state='MINIPLAYER']
+  ) {
   position: relative !important;
   align-self: flex-start !important;
   width: var(--ytmls-am-video-max) !important;
@@ -2687,7 +2691,9 @@ html.ytmls-am:not(.ytmls-am-video-full)
 html.ytmls-am
   ytmusic-player-page:is([style*='--ytmls-am-video-max'], [style*='--ytmls-am-video-x'])
   #main-panel
-  > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER'])
+  > ytmusic-player:is([video-mode], [is-advertisement-playing]):not([player-ui-state='FULLSCREEN']):not(
+    [player-ui-state='MINIPLAYER']
+  )
   [data-ytmls-video-holder]:not(#_):not(#_):not(#_) {
   position: absolute !important;
   inset: 0 !important;
@@ -2706,7 +2712,9 @@ html.ytmls-am
 html.ytmls-am
   ytmusic-player-page:is([style*='--ytmls-am-video-max'], [style*='--ytmls-am-video-x'])
   #main-panel
-  > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER'])
+  > ytmusic-player:is([video-mode], [is-advertisement-playing]):not([player-ui-state='FULLSCREEN']):not(
+    [player-ui-state='MINIPLAYER']
+  )
   video:not(#_):not(#_):not(#_) {
   position: absolute !important;
   inset: 0 !important;

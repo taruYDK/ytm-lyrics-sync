@@ -230,14 +230,14 @@ html = html.replace(
 #player-bar-background{position:fixed;inset:auto 0 0;height:72px;z-index:4;background:#212121}
 ytmusic-app-layout{display:block}ytmusic-player-page{display:block;top:64px;bottom:72px;left:72px;padding:0;overflow:hidden}ytmusic-player-page{z-index:2}
 ytmusic-player-page>.content{position:relative;display:flex;height:100%;box-sizing:border-box;padding:64px 96px 0}
-#main-panel{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;box-sizing:content-box;min-width:0;padding:0 max(0px,calc(((100vw - 192px)*.64 - 96px - (100vh - 360px))/2))}.av-holder{position:relative;display:flex;justify-content:center;margin-bottom:64px}
+#main-panel{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;height:100%;box-sizing:content-box;min-width:0;padding:0 max(0px,calc(((100vw - 192px)*.64 - 96px - (100vh - 360px))/2))}.av-holder{display:flex;justify-content:center;padding-bottom:64px}
 #main-panel:has(>ytmusic-player[video-mode]){padding:0}
-#main-panel>ytmusic-player{display:block;position:relative;width:100%;max-width:800px;aspect-ratio:1}#main-panel>ytmusic-player[video-mode]{aspect-ratio:16/9;max-width:none}
+#main-panel>ytmusic-player{display:block;position:relative;flex:none;margin:auto 0;width:100%;max-width:800px;aspect-ratio:1}#main-panel>ytmusic-player[video-mode]{aspect-ratio:16/9;max-width:none}
 #side-panel{position:relative;flex:none;box-sizing:border-box;width:36%;max-width:800px;margin-left:96px}
 #tab-renderer{position:relative;flex:none;height:100%;flex-shrink:1}#queue>*{display:flex;gap:12px;align-items:center;padding:8px}#queue img{width:40px;border-radius:4px}#queue .duration{margin-left:auto}
 #tab-renderer:not([page-type$=QUEUE])>#queue,#tab-renderer:not([page-type$=RELATED])>#related{display:none}
 #song-image img{width:100%}#song-video,#movie_player,.html5-video-container{position:absolute;inset:0}video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-ytmusic-player[video-mode] #song-image{display:none}ytmusic-player:not([video-mode]) #song-video{visibility:hidden}
+ytmusic-player[video-mode] #song-image{display:none}ytmusic-player:not([video-mode],[is-advertisement-playing]) #song-video{visibility:hidden}ytmusic-player[is-advertisement-playing] #song-image{display:none}
 #try-bar{position:fixed;left:12px;top:62px;z-index:99999;display:flex;align-items:center;gap:6px;padding:6px 8px 6px 12px;border-radius:10px;background:#fff;color:#111;font:12px/1.4 sans-serif;box-shadow:0 4px 18px #0008;opacity:.85}
 #try-bar button{border:0;border-radius:6px;padding:4px 8px;background:#e6e6ea;color:#111;font:inherit;cursor:pointer}
 body:has(#ytmls-fullscreen,#ytmls-settings-overlay) #try-bar{display:none}

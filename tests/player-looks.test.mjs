@@ -397,3 +397,46 @@ test('the unseen backgrounds of YouTube Music’s bars take no presses meant for
     /\['nav-bar-background', 'mini-guide-background', 'player-bar-background'\]/
   );
 });
+
+test('広告 is shown as a video in its frame, in every form and on a song too', () => {
+  const js = read('src/apple-shell/video.js');
+  const form = vm.runInNewContext(
+    `(style, view, ...names) => {
+      const root = {dataset: {ytmlsVideoStyle: style}, classList: {contains: () => view}};
+      ${js.slice(js.indexOf('const adPlaying'), js.indexOf('function fitVideo'))}
+      return videoForm({hasAttribute: name => names.includes(name)});
+    }`
+  );
+  const ad = 'is-advertisement-playing';
+  assert.equal(form('full', false), '');
+  assert.equal(form('fit', false, 'video-mode'), 'fit');
+  assert.equal(form('full', false, 'video-mode'), 'full');
+  assert.equal(form('full', false, 'video-mode', ad), 'fit');
+  assert.equal(form('full', false, ad), 'fit', 'an ad on a song');
+  assert.equal(form('full', true, 'video-mode', ad), 'full', 'the fullscreen lyrics do not change for it');
+  assert.match(js, /attributeFilter: \['video-mode', 'is-advertisement-playing'\]/, 'at once, as it begins and ends');
+  assert.match(read('src/apple-shell/player-looks.js'), /const video = videoForm\(player\);/);
+  // Its own buttons keep their grounds.
+  assert.match(
+    read('extension/styles/liquid-glass.css'),
+    /ytmusic-player:not\(\[video-mode\], \[is-advertisement-playing\]\) :is\(#player, \.html5-video-player/
+  );
+});
+
+test('settings: アニメーション is right even when one of its two values changes while they are read', () => {
+  let changed;
+  let give;
+  const part = () => ({textContent: '', checked: true, disabled: true, addEventListener() {}});
+  const toggle = part();
+  const storage = {
+    onChanged: {addListener: f => (changed = f)},
+    local: {get: (_, f) => (give = f)}
+  };
+  vm.runInNewContext(read('extension/popup/motion-popup.js'), {
+    document: {getElementById: id => (id === 'motionToggle' ? toggle : part())},
+    chrome: {runtime: {}, storage}
+  });
+  changed({ytmlsDepthAnimationEnabled: {newValue: true}}, 'local');
+  give({ytmlsDepthAnimationEnabled: true, ytmlsExtraMotionEnabled: false});
+  assert.equal(toggle.checked, false, 'on only while both are');
+});

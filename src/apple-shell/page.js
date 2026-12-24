@@ -187,7 +187,7 @@ function fitPlayerPage() {
 // measured from the layout (offsets), so the open and close motion (transforms) does not change it.
 function fitArtwork(page) {
   const player = page.querySelector('#main-panel > ytmusic-player');
-  if (!player || player.hasAttribute('video-mode')) {
+  if (!player || player.hasAttribute('video-mode') || adPlaying(player)) {
     page.style.removeProperty('--ytmls-am-art-max');
     return;
   }
@@ -510,7 +510,7 @@ function refreshMeasured() {
     layoutEl()?.hasAttribute('player-page-open'),
     lastLayout,
     `${innerWidth}x${innerHeight}`,
-    page?.querySelector(':scope #main-panel > ytmusic-player')?.hasAttribute('video-mode'),
+    videoForm(page?.querySelector(':scope #main-panel > ytmusic-player')),
     page?.hasAttribute('has-av-switcher'),
     root.dataset.ytmlsAvHidden,
     root.dataset.ytmlsColumn,

@@ -14,6 +14,18 @@ const VIDEO_VARS = [
   '--ytmls-am-av-x',
   '--ytmls-am-av-y'
 ];
+// 広告: YouTube Music shows it as a video, also on a song. It is always in the frame of 横長のまま, so that
+// its own buttons (広告をスキップ) can be seen and pressed: over the whole window they lay under the lyrics.
+// Under the fullscreen lyrics nothing changes for it.
+const adPlaying = player => Boolean(player?.hasAttribute('is-advertisement-playing'));
+// '' (the artwork), 'fit' or 'full'.
+function videoForm(player) {
+  const video = Boolean(player?.hasAttribute('video-mode'));
+  const ad = adPlaying(player);
+  if (!video && !ad) return '';
+  if (root.dataset.ytmlsVideoStyle !== 'full') return 'fit';
+  return ad && !(video && root.classList.contains('ytmls-fullscreen-open')) ? 'fit' : 'full';
+}
 function fitVideo(page) {
   const main = page?.querySelector('#main-panel');
   const player = main?.querySelector(':scope > ytmusic-player');
@@ -29,11 +41,12 @@ function fitVideo(page) {
   if (!page) return;
   watchVideo(page, main, player);
   const layout = layoutEl();
-  const shown = active() && player?.hasAttribute('video-mode') && !layout?.hasAttribute('player-fullscreened');
+  const form = videoForm(player);
+  const shown = active() && form && !layout?.hasAttribute('player-fullscreened');
   // The page closing or closed: left as it is, or the video changed its size in the middle of the
   // closing motion.
   if (shown && !layout?.hasAttribute('player-page-open')) return;
-  const full = root.dataset.ytmlsVideoStyle === 'full' && innerWidth >= 936;
+  const full = form === 'full' && innerWidth >= 936;
   const wasFull = root.classList.contains('ytmls-am-video-full');
   const next = Boolean(shown && full);
   let inView = null;
@@ -180,7 +193,8 @@ function watchVideo(page, main, player) {
   videoSizes = new ResizeObserver(again);
   for (const el of parts) if (el !== player) videoSizes.observe(el);
   videoMode = new MutationObserver(again);
-  if (player) videoMode.observe(player, {attributes: true, attributeFilter: ['video-mode']});
+  if (player)
+    videoMode.observe(player, {attributes: true, attributeFilter: ['video-mode', 'is-advertisement-playing']});
   videoMode.observe(root, {attributes: true, attributeFilter: ['data-ytmls-video-style', 'data-ytmls-player-look']});
 }
 // ---------- 曲 ⇄ 動画, 画面いっぱい ----------

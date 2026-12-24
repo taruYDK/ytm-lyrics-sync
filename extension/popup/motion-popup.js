@@ -7,7 +7,6 @@
   const toggle = document.getElementById('motionToggle');
   const status = document.getElementById('motionStatus');
   let saved = true;
-  let rev = 0;
   const render = data => {
     saved = keys.every(key => data[key] !== false);
     toggle.checked = saved;
@@ -17,18 +16,17 @@
   const say = text => (status.textContent = text);
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !keys.some(key => changes[key])) return;
-    rev++;
     for (const key of keys) if (changes[key]) values[key] = changes[key].newValue;
     render(values);
   });
-  const start = rev;
   chrome.storage.local.get(Object.fromEntries(keys.map(key => [key, true])), data => {
     if (chrome.runtime.lastError) {
       say('読み込みに失敗しました。設定画面を開き直してください。');
       return;
     }
+    // One that changed in the meantime is newer than what was read; the other is only known from here.
     for (const key of keys) if (!(key in values)) values[key] = data[key];
-    if (rev === start) render(values);
+    render(values);
     toggle.disabled = false;
   });
   toggle.addEventListener('change', () => {

@@ -1128,34 +1128,38 @@ html.music-glass ytmusic-player #song-image :is(yt-img-shadow, #thumbnail, div, 
   border: 0 !important;
   outline: none !important;
 }
-/* In song mode the video's own holders sit behind the square artwork, wider than it: no fill. */
+/* In song mode the video's own holders sit behind the square artwork, wider than it: no fill (an ad on a song
+   is a video, with buttons of its own). */
 html.music-glass
   ytmusic-player-page
-  ytmusic-player:not([video-mode])
+  ytmusic-player:not([video-mode], [is-advertisement-playing])
   :is(#player, .html5-video-player, #movie_player, #song-video, .html5-video-container, .ytp-cued-thumbnail-overlay) {
   background: transparent !important;
   background-color: transparent !important;
   box-shadow: none !important;
 }
-html.music-glass ytmusic-player-page ytmusic-player:not([video-mode]) .ytp-cued-thumbnail-overlay {
+html.music-glass
+  ytmusic-player-page
+  ytmusic-player:not([video-mode], [is-advertisement-playing])
+  .ytp-cued-thumbnail-overlay {
   display: none !important;
 }
 /* Whatever else in the player paints behind the artwork in song mode (a box, its ::before/::after,
    a frosted backdrop): cleared too. The picture, the video and the 曲/動画 switch keep their looks. */
-html.music-glass ytmusic-player-page ytmusic-player:not([video-mode]),
+html.music-glass ytmusic-player-page ytmusic-player:not([video-mode], [is-advertisement-playing]),
 html.music-glass
   ytmusic-player-page
-  ytmusic-player:not([video-mode])
+  ytmusic-player:not([video-mode], [is-advertisement-playing])
   *:not(img, video, ytmusic-av-toggle, ytmusic-av-toggle *, [class*='ytmls-seg']),
-html.music-glass ytmusic-player-page ytmusic-player:not([video-mode])::before,
-html.music-glass ytmusic-player-page ytmusic-player:not([video-mode])::after,
+html.music-glass ytmusic-player-page ytmusic-player:not([video-mode], [is-advertisement-playing])::before,
+html.music-glass ytmusic-player-page ytmusic-player:not([video-mode], [is-advertisement-playing])::after,
 html.music-glass
   ytmusic-player-page
-  ytmusic-player:not([video-mode])
+  ytmusic-player:not([video-mode], [is-advertisement-playing])
   *:not(img, video, ytmusic-av-toggle, ytmusic-av-toggle *, [class*='ytmls-seg'])::before,
 html.music-glass
   ytmusic-player-page
-  ytmusic-player:not([video-mode])
+  ytmusic-player:not([video-mode], [is-advertisement-playing])
   *:not(img, video, ytmusic-av-toggle, ytmusic-av-toggle *, [class*='ytmls-seg'])::after {
   background-color: transparent !important;
   background-image: none !important;
