@@ -1,6 +1,6 @@
 // The settings' search field (top of the sidebar, like System Settings): typing shows the matching
-// settings from every category at once, each under its category's heading; clearing it (or choosing a
-// category) goes back to one category at a time.
+// settings alone, each under its heading; clearing it goes back to where the page was, choosing a
+// category to that category.
 (() => {
   'use strict';
   const input = document.getElementById('settingsSearch');
@@ -19,8 +19,9 @@
       .toLowerCase()
       .replace(/\s+/g, '');
   let searching = false;
-  // restore: back to the category chosen before the search (not when a category was just clicked:
-  // that click picks it, and going to the old one first was a needless switch).
+  let before = 0;
+  // restore: back to where the page was before the search (not when a category was just clicked: that
+  // click goes there).
   function clear(restore = true) {
     if (!searching) return;
     searching = false;
@@ -30,7 +31,8 @@
       delete el.dataset.searchHidden;
     }
     if (empty) empty.hidden = true;
-    if (restore) (links.find(link => link.getAttribute('aria-selected') === 'true') || links[0])?.click();
+    if (restore) content.scrollTop = before;
+    globalThis.ytmlsSettingsPlace?.();
   }
   function run() {
     const q = norm(input.value);
@@ -38,6 +40,7 @@
       clear();
       return;
     }
+    if (!searching) before = content.scrollTop;
     searching = true;
     document.documentElement.classList.add('is-searching');
     if (title) title.textContent = '検索結果';
@@ -45,7 +48,6 @@
       el.hidden = false;
       delete el.dataset.searchHidden;
     }
-    for (const panel of panels) panel.hidden = false;
     const hide = el => {
       if (!el.hidden) {
         el.hidden = true;
@@ -185,9 +187,9 @@
       syncClear();
     }
   });
-  // A click anywhere in the sidebar ends the search: back to one category (the one clicked, if any).
-  // Only a plain click on a category opens it by itself (popup-navigation.js leaves ctrl/⌘/shift/alt
-  // clicks to the browser), so any other click goes back to the category chosen before.
+  // A click anywhere in the sidebar's list ends the search. Only a plain click on a category goes there by
+  // itself (popup-navigation.js leaves ctrl/⌘/shift/alt clicks to the browser), so any other click goes
+  // back to where the page was.
   nav.addEventListener(
     'click',
     event => {

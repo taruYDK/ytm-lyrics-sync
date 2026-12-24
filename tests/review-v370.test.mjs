@@ -106,7 +106,7 @@ test('背景の設定を初期値に戻す also brings ジャケット背景 bac
 test('settings search: clicking a category does not first switch back to the old one', () => {
   const src = read('popup/settings-search.js');
   assert.match(src, /function clear\(restore = true\)/);
-  assert.match(src, /if \(restore\) \(links\.find/);
+  assert.match(src, /if \(restore\) content\.scrollTop = before;/);
   assert.match(
     src,
     /const plain = event\.button === 0 && !event\.ctrlKey && !event\.metaKey && !event\.shiftKey && !event\.altKey;/
@@ -114,7 +114,7 @@ test('settings search: clicking a category does not first switch back to the old
   assert.match(
     src,
     /clear\(!\(plain && event\.target\?\.closest\?\.\('a\[href\^="#settings-"\]'\)\)\)/,
-    'a ctrl/⌘ click goes back to the chosen category'
+    'a ctrl/⌘ click goes back to where the page was'
   );
 });
 

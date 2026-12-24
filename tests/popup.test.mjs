@@ -220,6 +220,10 @@ test('settings look like macOS System Settings: sidebar search and app card, a t
   assert.match(html, /<div class="content-toolbar"><h1 id="contentTitle">/);
   assert.match(html, /<link rel="stylesheet" href="popup\.css" ?\/?>/);
   assert.match(nav, /toolbarTitle\.textContent=links\[index\]\.textContent\.trim\(\);/);
+  // All on one page: no category hides the others, the sidebar goes to its place and follows the scrolling.
+  assert.doesNotMatch(nav, /\.hidden\s*=|'tablist'/);
+  assert.match(nav, /content\.scrollTo\(\{top,behavior:still\?'instant':'smooth'\}\)/);
+  assert.match(nav, /content\.addEventListener\('scroll',markPlace/);
   assert.match(search, /if \(title\) title\.textContent = '検索結果';/);
 });
 
