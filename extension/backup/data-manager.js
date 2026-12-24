@@ -1,4 +1,3 @@
-let managerBusy = false;
 let savedTracks = [];
 // The list starts short; each press of the button under it brings 50 more.
 const FIRST_TRACKS = 10;

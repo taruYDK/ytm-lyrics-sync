@@ -478,7 +478,7 @@ html.ytmls-am-no-side .ytmls-am-menu {
 }
 .ytmls-am-subtitle {
   font-size: 12px;
-  color: rgb(var(--am-ink) / 0.58);
+  color: rgb(var(--am-ink) / 0.76);
 }
 .ytmls-am-time {
   position: absolute;
@@ -2836,7 +2836,7 @@ html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel ytmusic-av-tog
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
-  color: rgb(255 255 255 / 0.55);
+  color: rgb(255 255 255 / 0.94);
 }
 .ytmls-full-next[hidden] {
   display: none;
@@ -3579,7 +3579,7 @@ html.ytmls-extra-motion-disabled .ytmls-am-volume-icon :is(.ytmls-wave, .ytmls-s
 #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'] .ytmls-full-empty-main {
   font-size: 14px;
   font-weight: 600;
-  opacity: 0.5;
+  opacity: 0.82;
 }
 #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'] .ytmls-full-empty-sub {
   display: none;

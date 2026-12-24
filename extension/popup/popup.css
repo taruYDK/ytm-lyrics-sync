@@ -244,7 +244,7 @@ html.ytmls-embedded .popup-settings-layout {
   overflow-wrap: anywhere;
 }
 .app-card-text .version {
-  color: var(--mac-sub);
+  color: color-mix(in srgb, var(--mac-text) 74%, transparent);
   font-size: 11px;
 }
 .update-pill {

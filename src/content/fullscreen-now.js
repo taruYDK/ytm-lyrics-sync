@@ -248,9 +248,12 @@ function addFullscreenTimeline(box) {
 function fadeFullscreenControlsWhenStill(box) {
   // Looked for inside, not matched with a :has() on the view: matching a :has() there marks it for the
   // browser to check again at every change inside, which restyled all of its lyrics each time.
+  // The artwork is no control: the pointer rests on it after a press on the page's artwork opened the
+  // view, and the controls stayed for good.
   const inUse = () =>
     box.nowSeeking() ||
-    box.querySelector('.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible');
+    box.querySelector('.ytmls-full-size:hover, .ytmls-full-corner:hover, :focus-visible') ||
+    (box.querySelector('.ytmls-full-now:hover') && !box.querySelector('.ytmls-full-cover:hover'));
   const wake = () => {
     if (box.classList.contains('ytmls-full-idle')) box.classList.remove('ytmls-full-idle', 'ytmls-full-pointer');
     clearTimeout(box.idleTimer);

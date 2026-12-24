@@ -51,6 +51,42 @@ test('candidates pane: a quiet list, one line each (name, おすすめ and detai
   );
 });
 
+test("言葉を探す: the typed letters take the panes' colour (black on dark glass before), and every match is marked", () => {
+  const css = src('extension/styles/style.css');
+  const js = featureSource('lyrics-panel');
+  assert.match(
+    css,
+    /#ytmls-tools-pane :is\(input\[type="text"\], input\[type="search"\], [^{]*\{[^}]*color: var\(--ytmls-text\);/
+  );
+  assert.match(js, /for \(let at = lineKey\.indexOf\(key\); at >= 0; at = lineKey\.indexOf\(key, from\)\)/);
+});
+
+test('line under the pointer: clear to read at any distance, its time inside the plate, none once the pointer is hidden', () => {
+  const css = src('extension/styles/style.css');
+  assert.match(
+    css,
+    /#ytmls-fullscreen:not\(\.ytmls-full-idle:not\(\.ytmls-full-pointer\)\) \.ytmls-full-line:not\(\.active\):hover \{\s*filter: none !important;\s*opacity: 0?\.85 !important;/
+  );
+  assert.match(css, /#ytmls-panel \.ytmls-line\[data-time\]:hover::before \{\s*top: calc\(var\(--ytmls-time-top,/);
+  assert.match(
+    css,
+    /#ytmls-fullscreen\.ytmls-full-idle:not\(\.ytmls-full-pointer\) \.ytmls-full-line\[data-time\]:hover::after \{\s*content: none;/
+  );
+});
+
+test("red buttons under the pointer: darker (the pane's light is over them too), and deleting stays red", () => {
+  const css = src('extension/styles/liquid-glass.css');
+  for (const name of ['tools-primary', 'track-offset-tap'])
+    assert.match(css, new RegExp(`\\.ytmls-${name}:not\\(#_\\):hover[^{]*\\{\\s*filter: brightness\\(0\\.86\\);`));
+  assert.match(css, /\.ytmls-tools-destructive:not\(#_\):hover:not\(:disabled\) \{\s*color: #ffb8b2 !important;/);
+});
+
+test('lyrics text fields open at the first line', () => {
+  const js = featureSource('lyrics-panel');
+  assert.match(js, /function focusFromTop\(textarea\) \{\s*textarea\.setSelectionRange\(0, 0\);/);
+  assert.equal(js.match(/focusFromTop\(textarea\);/g).length, 2);
+});
+
 test('lyrics edit pane: after a save that failed, 元の歌詞に戻す is pressable only with a saved edit to undo', () => {
   const js = featureSource('lyrics-panel');
   assert.match(js, /finally \{\s*save\.disabled = false;\s*reset\.disabled = !savedEdit;/);

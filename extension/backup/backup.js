@@ -106,6 +106,7 @@ async function backupContents(exportedAt, localData) {
 
 // For the settings around this page (popup/backup-view.js).
 let restoredHere = false;
+let managerBusy = false; // here, not in data-manager.js: it is asked while the page is still loading
 globalThis.ytmlsBackupPage = {busy: () => managerBusy, restored: () => restoredHere};
 
 function showStatus(message, type = '', el = statusEl) {

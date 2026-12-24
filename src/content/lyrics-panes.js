@@ -30,8 +30,7 @@ function renderLyricsFindResults(list, query) {
     if (found >= LYRICS_FIND_MAX) return;
     const text = editableLineText(line);
     const lineKey = lyricsFindKey(text);
-    const at = lineKey.indexOf(key);
-    if (at < 0) return;
+    if (!lineKey.includes(key)) return;
     found++;
     const row = document.createElement('button');
     row.type = 'button';
@@ -45,11 +44,16 @@ function renderLyricsFindResults(list, query) {
         : '';
     const body = document.createElement('span');
     body.className = 'ytmls-find-text';
-    // The matching part marked, when the text kept its length when it was compared.
+    // Each matching part marked, when the text kept its length when it was compared.
     if (lineKey.length === text.length) {
-      const mark = document.createElement('mark');
-      mark.textContent = text.slice(at, at + key.length);
-      body.append(text.slice(0, at), mark, text.slice(at + key.length));
+      let from = 0;
+      for (let at = lineKey.indexOf(key); at >= 0; at = lineKey.indexOf(key, from)) {
+        const mark = document.createElement('mark');
+        mark.textContent = text.slice(at, at + key.length);
+        body.append(text.slice(from, at), mark);
+        from = at + key.length;
+      }
+      body.append(text.slice(from));
     } else {
       body.textContent = text;
     }
@@ -234,6 +238,12 @@ function renderLyricsEditPane() {
   });
 
   lyricsToolsPaneEl.append(form);
+  focusFromTop(textarea);
+}
+
+// Opened at the first line: the caret starts at the end of a filled field, and showed the last lines.
+function focusFromTop(textarea) {
+  textarea.setSelectionRange(0, 0);
   requestAnimationFrame(() => textarea.focus());
 }
 
@@ -337,7 +347,7 @@ function renderLocalLyricsPane(options = {}) {
       save
     )
   );
-  requestAnimationFrame(() => textarea.focus());
+  focusFromTop(textarea);
 }
 
 // What to start from: the text handed over, else what was being typed for this song, else what is saved.

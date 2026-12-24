@@ -1,6 +1,7 @@
 /* The backup page in Apple's own style (System Settings on the Mac, Settings on iPhone): a large
-   title, grouped lists with inset hairlines, grey section titles and notes, the system blue and red,
-   ordinary push buttons and a segmented control. No icons, glass or gradients. Follows light / dark. */
+   title, grouped lists with inset hairlines, grey notes, the system blue and red and a segmented
+   control; section titles and round-ended buttons like the settings', inside which it is shown.
+   No icons, glass or gradients. Follows light / dark. */
 :root {
   color-scheme: light dark;
   --bg: #f2f2f7;
@@ -11,9 +12,9 @@
   --fill: rgb(120 120 128 / 0.12);
   --fill-strong: rgb(120 120 128 / 0.2);
   --blue: #007aff;
-  --red: #ff3b30;
+  --link: #0066cc;
   --bad: #d70015;
-  --good: #248a3d;
+  --good: #1d7a34;
   --button: #ffffff;
   --button-edge: rgb(0 0 0 / 0.14);
   --thumb: #ffffff;
@@ -30,8 +31,8 @@
     --fill: rgb(118 118 128 / 0.24);
     --fill-strong: rgb(118 118 128 / 0.36);
     --blue: #0a84ff;
-    --red: #ff453a;
-    --bad: #ff6961;
+    --link: #409cff;
+    --bad: #ff8a82;
     --good: #30d158;
     --button: #3a3a3c;
     --button-edge: rgb(255 255 255 / 0.08);
@@ -109,21 +110,19 @@ p {
   font-size: 13px;
 }
 
-/* Sections: a grey title above, the group, a grey note below. */
+/* Sections: a title above (as in the settings, popup.css), the group, a grey note below. */
 .section {
   margin-top: 28px;
 }
 .section-title {
-  padding: 0 16px 6px;
-  color: var(--secondary);
+  padding: 0 2px 8px;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 700;
 }
 .section-title-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  padding-right: 16px;
 }
 .section-foot {
   padding: 6px 16px 0;
@@ -197,18 +196,19 @@ p {
   color: var(--bad);
 }
 
-/* Push buttons */
+/* Push buttons: round ends, as in the settings */
 .button {
   flex: 0 0 auto;
   appearance: none;
   min-width: 96px;
-  padding: 4px 12px;
+  padding: 5px 14px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 999px;
   background: var(--button);
   color: var(--label);
   font: inherit;
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 500;
   line-height: 1.4;
   cursor: default;
   box-shadow:
@@ -219,12 +219,12 @@ p {
   filter: brightness(0.92);
 }
 .button.default {
-  background: var(--blue);
+  background: #0071e3; /* white letters read on it (the system blue is too light for small ones) */
   color: #fff;
   box-shadow: 0 0.5px 1.5px rgb(0 0 0 / 0.18);
 }
 .button.destructive {
-  color: var(--red);
+  color: var(--bad);
 }
 .button:disabled {
   opacity: 0.45;
@@ -234,7 +234,7 @@ p {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--blue);
+  color: var(--link);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -401,7 +401,7 @@ p {
   font-variant-numeric: tabular-nums;
 }
 .track-open {
-  color: var(--blue);
+  color: var(--link);
   text-decoration: none;
 }
 .saved-empty {
@@ -418,7 +418,7 @@ p {
   min-height: 40px;
   border: 0;
   background: none;
-  color: var(--blue);
+  color: var(--link);
   font: inherit;
   font-size: 14px;
   text-align: center;

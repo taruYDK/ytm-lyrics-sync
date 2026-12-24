@@ -29,7 +29,6 @@ test('backup page: invalid sync settings are rejected before either storage area
       document,
       askConfirm: async () => true,
       chrome: {storage: {sync: {set: () => writes++}}, runtime: {}},
-      managerBusy: false,
       selectedTracks: new Set(),
       mutateData: () => writes++
     });
@@ -39,6 +38,8 @@ test('backup page: invalid sync settings are rejected before either storage area
       {size: 100, text: async () => JSON.stringify({format: 'ytm-lyrics-sync-backup', formatVersion: 1, ...backup})}
     ];
     await elements.get('importFile').handlers.change();
+    // Asked by the settings around it as soon as backup.js has run, before the page's other scripts.
+    assert.equal(c.ytmlsBackupPage.busy(), false);
     assert.equal(writes, 0);
     assert.match(elements.get('status').textContent, /形式が不正/);
   }
@@ -72,7 +73,6 @@ test('partial backup import reports rejected songs and requests a preserving mer
     showChanged: async (message, el) => {
       el.textContent = message;
     },
-    managerBusy: false,
     selectedTracks: new Set(),
     refreshSavedTracks: async () => {},
     mutateData: async op => operations.push(op)

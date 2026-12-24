@@ -270,14 +270,19 @@ test('fullscreen idle: only the mouse near the artwork and controls, a finger or
     },
     addEventListener: (type, run) => (handlers[type] = run),
     inUse: null,
+    on: null,
     querySelector: selector =>
-      selector === '.ytmls-full-now'
-        ? {
-            // The bar at the bottom, and the artwork above it, outside its box.
-            getBoundingClientRect: () => ({left: 80, top: 750, right: 1300, bottom: 850}),
-            querySelector: () => ({getBoundingClientRect: () => ({left: 80, top: 40, right: 600, bottom: 560})})
-          }
-        : box.inUse
+      selector.includes(':hover') && box.on
+        ? selector.includes(box.on)
+          ? {}
+          : null
+        : selector === '.ytmls-full-now'
+          ? {
+              // The bar at the bottom, and the artwork above it, outside its box.
+              getBoundingClientRect: () => ({left: 80, top: 750, right: 1300, bottom: 850}),
+              querySelector: () => ({getBoundingClientRect: () => ({left: 80, top: 40, right: 600, bottom: 560})})
+            }
+          : box.inUse
   };
   const c = vm.createContext({setTimeout: run => timers.push(run), clearTimeout() {}});
   vm.runInContext(src.slice(start, src.indexOf('\n}\n', start) + 3), c);
@@ -306,6 +311,17 @@ test('fullscreen idle: only the mouse near the artwork and controls, a finger or
   still();
   handlers.keydown({});
   assert.equal(classes.size, 0, 'a key');
+  // Pressed open on the page's artwork, the pointer stays on the view's own: it is no control.
+  const rest = (selector, faded) => {
+    box.on = selector;
+    box.wakeControls();
+    timers.at(-1)();
+    assert.equal(classes.has('ytmls-full-idle'), faded, selector);
+  };
+  rest('.ytmls-full-now', false);
+  rest('.ytmls-full-corner', false);
+  box.querySelector = selector => (/full-(now|cover):hover/.test(selector) && !/size/.test(selector) ? {} : null);
+  rest('the artwork', true);
 });
 
 test('Escape on the closed "…" button goes on to what is behind it (fullscreen could not be closed)', () => {
