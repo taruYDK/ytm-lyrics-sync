@@ -162,8 +162,18 @@ test('tool panes close by hand into their button, lifted over the lyrics; switch
   );
   assert.match(
     panel,
-    /closest\?\.\("input, textarea, select, \[contenteditable='true'\]"\)\) return;/,
-    'nor from a field with unsaved text'
+    /if \(lyricsToolsPaneUnsaved\?\.\(\)\) \{[\s\S]{0,260}return;\s*\}\s*if \(!closeToolPaneByHand\(\)/,
+    'nor with something typed and not saved'
+  );
+  assert.match(panel, /lyricsToolsPaneUnsaved = \(\) => textarea\.value !== opened;/);
+  assert.match(
+    fs.readFileSync('src/content/readings.js', 'utf8'),
+    /lyricsToolsPaneUnsaved = \(\) => drafts\.size > 0;/
+  );
+  assert.match(
+    panel,
+    /if \(list && CSS\.supports\("selector\(:open\)"\) && list\.matches\(":open"\)\) return;/,
+    'an open list of choices takes Escape first'
   );
   assert.match(panel, /onCancel: unlift/, 'an interrupted close puts the pane back in the layout');
   assert.match(

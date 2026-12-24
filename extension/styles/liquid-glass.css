@@ -1972,6 +1972,9 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
 #ytmls-panel #ytmls-tools-pane {
   position: relative;
 }
+#ytmls-tools-pane:focus {
+  outline: none;
+}
 #ytmls-tools-pane > .ytmls-pane-x {
   position: absolute;
   top: 12px;

@@ -518,6 +518,8 @@ let candidatePointerDown = false; // a press inside the candidate list is in pro
 let candidateRefreshPending = false;
 let lyricsToolsPaneEl = null;
 let lyricsToolsPaneMode = '';
+// Asked before Escape closes the pane: true while something typed in it would be lost.
+let lyricsToolsPaneUnsaved = null;
 let diagnosticsEl = null;
 let diagnosticsSummaryEl = null;
 let diagnosticsCopyButtonEl = null;
@@ -2302,6 +2304,7 @@ function closeIfPaneOpen(mode) {
 // short note beside the title. Gives back the note (its words can change while the pane is open).
 function openToolsPane(mode, title, note = '') {
   lyricsToolsPaneMode = mode;
+  lyricsToolsPaneUnsaved = null;
   markOpenPane(mode);
   const heading = panelPart('div', {className: 'ytmls-tools-heading', textContent: title});
   const noteEl = panelPart('span', {className: 'ytmls-tools-note', textContent: note});
@@ -2709,6 +2712,8 @@ function renderLyricsEditPane() {
       .join('\n')
   });
   textarea.setAttribute('aria-label', '歌詞の文章');
+  const opened = textarea.value;
+  lyricsToolsPaneUnsaved = () => textarea.value !== opened;
   const message = paneMessage('ytmls-edit-message');
 
   // What both 保存 and 元の歌詞に戻す do: store it, then show the lyrics as they are now.
@@ -3981,13 +3986,21 @@ function bindToolsPane(moreToggle) {
     },
     true
   );
-  // Escape closes the pane, but not while a Japanese conversion is open or a field is in use
-  // (Escape there belongs to the IME or the field, and closing would drop unsaved text).
+  // Escape closes the pane from its fields too, but not while a Japanese conversion or a list of choices
+  // is open (Escape is for them), nor with something typed and not saved: the note says how to leave.
+  // Pressing an empty part of the pane keeps the focus in it.
+  lyricsToolsPaneEl.tabIndex = -1;
   lyricsToolsPaneEl.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
-    if (event.target.closest?.("input, textarea, select, [contenteditable='true']")) return;
+    const list = event.target.closest?.('select');
+    if (list && CSS.supports('selector(:open)') && list.matches(':open')) return;
     if (lyricsToolsPaneEl.hidden || candidateSaveBusy) return;
     event.stopPropagation();
+    if (lyricsToolsPaneUnsaved?.()) {
+      const note = lyricsToolsPaneEl.querySelector('.ytmls-tools-note');
+      if (note) note.textContent = '未保存です。やめるときは × で閉じます。';
+      return;
+    }
     if (!closeToolPaneByHand() && lyricsToolsPaneEl.dataset.morphing !== 'closing') closeLyricsToolsPane();
     (toolPaneAnchor?.isConnected ? toolPaneAnchor : candidateButtonEl)?.focus();
   });
@@ -10820,11 +10833,6 @@ async function openManualReadingEditor() {
   if (STATE.currentIndex >= 0 && STATE.currentIndex < lines.length) lineSelect.value = String(STATE.currentIndex);
   preview.textContent = editableLineText(lines[Number(lineSelect.value)]);
   lyricsToolsPaneEl.append(form, paneCloseButton());
-  form.addEventListener('keydown', event => {
-    if (event.key !== 'Escape') return;
-    event.stopPropagation();
-    closeLyricsToolsPane();
-  });
   const current = () =>
     form.isConnected && STATE.lines === lines && String(getAuthoritativeVideoId() || '') === videoId;
   const setBusy = busy => {
@@ -10871,6 +10879,8 @@ async function openManualReadingEditor() {
   let automatic = [];
   // What was typed on a line and not saved yet: still there when coming back to the line.
   const drafts = new Map();
+  lyricsToolsPaneUnsaved = () => drafts.size > 0;
+  let unedited = '';
   const showPreview = () => {
     const text = lineText();
     const {readingJapanese, readingEnglish} = STATE;
@@ -10911,11 +10921,21 @@ async function openManualReadingEditor() {
       : readingPartsForFragment(text, 0, merged())
           .map(part => part.reading || part.text)
           .join('');
+    unedited = reading.value;
     if (drafts.has(lineIndex())) reading.value = drafts.get(lineIndex());
     showPreview();
     showState();
   };
-  const saveEntries = async next => {
+  // A button that is off or gone after its press lets go of the focus: back to the field, so the keys
+  // (Escape, Tab) go on working from here.
+  const keepFocus = () => {
+    const at = document.activeElement;
+    const lost = !at || at === document.body || at.disabled || at.hidden;
+    if (lost && current()) reading.focus();
+  };
+  // done: said beside the title, so the pane keeps its height.
+  const saveEntries = async (next, done) => {
+    status.textContent = '';
     if (!current()) {
       status.textContent = '曲や歌詞が変わりました。編集画面を開き直してください。';
       return;
@@ -10938,18 +10958,20 @@ async function openManualReadingEditor() {
       drafts.delete(lineIndex());
       if (!current()) return;
       await showLine();
-      status.textContent = '保存しました。';
+      saved.textContent = done;
       refreshLyricsReadings();
       if (typeof showSavedPop === 'function') showSavedPop();
     } catch (error) {
       if (current()) status.textContent = error.message || '保存できませんでした。もう一度お試しください。';
     } finally {
       setBusy(false);
+      requestAnimationFrame(keepFocus);
     }
   };
 
   reading.addEventListener('input', () => {
-    drafts.set(lineIndex(), reading.value);
+    if (reading.value === unedited) drafts.delete(lineIndex());
+    else drafts.set(lineIndex(), reading.value);
     showPreview();
     showState();
   });
@@ -10962,9 +10984,10 @@ async function openManualReadingEditor() {
   reset.disabled = lineSelect.disabled = false;
   await showLine();
   status.textContent = '';
-  const lineChanged = () => {
-    showLine();
+  const lineChanged = async () => {
     status.textContent = '';
+    await showLine();
+    requestAnimationFrame(keepFocus);
   };
   lineSelect.addEventListener('change', lineChanged);
   for (const [button, by] of [
@@ -10986,8 +11009,9 @@ async function openManualReadingEditor() {
       status.textContent = '文字のある行を選んでください。';
       return;
     }
-    saveEntries([
-      ...entries.filter(entry => !isForLine(entry)),
+    const others = entries.filter(entry => !isForLine(entry));
+    const changed = [
+      ...others,
       {
         text,
         occurrence: occurrence(),
@@ -10996,9 +11020,13 @@ async function openManualReadingEditor() {
         end: text.length,
         reading: reading.value.trim()
       }
-    ]);
+    ];
+    saveEntries(changed, '保存しました');
   });
-  reset.addEventListener('click', () => saveEntries(entries.filter(entry => !isForLine(entry))));
+  reset.addEventListener('click', () => {
+    const others = entries.filter(entry => !isForLine(entry));
+    saveEntries(others, '自動の読みに戻しました');
+  });
   reading.focus();
 }
 

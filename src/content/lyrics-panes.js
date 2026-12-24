@@ -168,6 +168,8 @@ function renderLyricsEditPane() {
       .join('\n')
   });
   textarea.setAttribute('aria-label', '歌詞の文章');
+  const opened = textarea.value;
+  lyricsToolsPaneUnsaved = () => textarea.value !== opened;
   const message = paneMessage('ytmls-edit-message');
 
   // What both 保存 and 元の歌詞に戻す do: store it, then show the lyrics as they are now.

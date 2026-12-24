@@ -283,13 +283,21 @@ function bindToolsPane(moreToggle) {
     },
     true
   );
-  // Escape closes the pane, but not while a Japanese conversion is open or a field is in use
-  // (Escape there belongs to the IME or the field, and closing would drop unsaved text).
+  // Escape closes the pane from its fields too, but not while a Japanese conversion or a list of choices
+  // is open (Escape is for them), nor with something typed and not saved: the note says how to leave.
+  // Pressing an empty part of the pane keeps the focus in it.
+  lyricsToolsPaneEl.tabIndex = -1;
   lyricsToolsPaneEl.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
-    if (event.target.closest?.("input, textarea, select, [contenteditable='true']")) return;
+    const list = event.target.closest?.('select');
+    if (list && CSS.supports('selector(:open)') && list.matches(':open')) return;
     if (lyricsToolsPaneEl.hidden || candidateSaveBusy) return;
     event.stopPropagation();
+    if (lyricsToolsPaneUnsaved?.()) {
+      const note = lyricsToolsPaneEl.querySelector('.ytmls-tools-note');
+      if (note) note.textContent = '未保存です。やめるときは × で閉じます。';
+      return;
+    }
     if (!closeToolPaneByHand() && lyricsToolsPaneEl.dataset.morphing !== 'closing') closeLyricsToolsPane();
     (toolPaneAnchor?.isConnected ? toolPaneAnchor : candidateButtonEl)?.focus();
   });

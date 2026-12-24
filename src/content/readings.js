@@ -377,11 +377,6 @@ async function openManualReadingEditor() {
   if (STATE.currentIndex >= 0 && STATE.currentIndex < lines.length) lineSelect.value = String(STATE.currentIndex);
   preview.textContent = editableLineText(lines[Number(lineSelect.value)]);
   lyricsToolsPaneEl.append(form, paneCloseButton());
-  form.addEventListener('keydown', event => {
-    if (event.key !== 'Escape') return;
-    event.stopPropagation();
-    closeLyricsToolsPane();
-  });
   const current = () =>
     form.isConnected && STATE.lines === lines && String(getAuthoritativeVideoId() || '') === videoId;
   const setBusy = busy => {
@@ -428,6 +423,8 @@ async function openManualReadingEditor() {
   let automatic = [];
   // What was typed on a line and not saved yet: still there when coming back to the line.
   const drafts = new Map();
+  lyricsToolsPaneUnsaved = () => drafts.size > 0;
+  let unedited = '';
   const showPreview = () => {
     const text = lineText();
     const {readingJapanese, readingEnglish} = STATE;
@@ -468,11 +465,21 @@ async function openManualReadingEditor() {
       : readingPartsForFragment(text, 0, merged())
           .map(part => part.reading || part.text)
           .join('');
+    unedited = reading.value;
     if (drafts.has(lineIndex())) reading.value = drafts.get(lineIndex());
     showPreview();
     showState();
   };
-  const saveEntries = async next => {
+  // A button that is off or gone after its press lets go of the focus: back to the field, so the keys
+  // (Escape, Tab) go on working from here.
+  const keepFocus = () => {
+    const at = document.activeElement;
+    const lost = !at || at === document.body || at.disabled || at.hidden;
+    if (lost && current()) reading.focus();
+  };
+  // done: said beside the title, so the pane keeps its height.
+  const saveEntries = async (next, done) => {
+    status.textContent = '';
     if (!current()) {
       status.textContent = '曲や歌詞が変わりました。編集画面を開き直してください。';
       return;
@@ -495,18 +502,20 @@ async function openManualReadingEditor() {
       drafts.delete(lineIndex());
       if (!current()) return;
       await showLine();
-      status.textContent = '保存しました。';
+      saved.textContent = done;
       refreshLyricsReadings();
       if (typeof showSavedPop === 'function') showSavedPop();
     } catch (error) {
       if (current()) status.textContent = error.message || '保存できませんでした。もう一度お試しください。';
     } finally {
       setBusy(false);
+      requestAnimationFrame(keepFocus);
     }
   };
 
   reading.addEventListener('input', () => {
-    drafts.set(lineIndex(), reading.value);
+    if (reading.value === unedited) drafts.delete(lineIndex());
+    else drafts.set(lineIndex(), reading.value);
     showPreview();
     showState();
   });
@@ -519,9 +528,10 @@ async function openManualReadingEditor() {
   reset.disabled = lineSelect.disabled = false;
   await showLine();
   status.textContent = '';
-  const lineChanged = () => {
-    showLine();
+  const lineChanged = async () => {
     status.textContent = '';
+    await showLine();
+    requestAnimationFrame(keepFocus);
   };
   lineSelect.addEventListener('change', lineChanged);
   for (const [button, by] of [
@@ -543,8 +553,9 @@ async function openManualReadingEditor() {
       status.textContent = '文字のある行を選んでください。';
       return;
     }
-    saveEntries([
-      ...entries.filter(entry => !isForLine(entry)),
+    const others = entries.filter(entry => !isForLine(entry));
+    const changed = [
+      ...others,
       {
         text,
         occurrence: occurrence(),
@@ -553,8 +564,12 @@ async function openManualReadingEditor() {
         end: text.length,
         reading: reading.value.trim()
       }
-    ]);
+    ];
+    saveEntries(changed, '保存しました');
   });
-  reset.addEventListener('click', () => saveEntries(entries.filter(entry => !isForLine(entry))));
+  reset.addEventListener('click', () => {
+    const others = entries.filter(entry => !isForLine(entry));
+    saveEntries(others, '自動の読みに戻しました');
+  });
   reading.focus();
 }

@@ -172,6 +172,8 @@ let candidatePointerDown = false; // a press inside the candidate list is in pro
 let candidateRefreshPending = false;
 let lyricsToolsPaneEl = null;
 let lyricsToolsPaneMode = '';
+// Asked before Escape closes the pane: true while something typed in it would be lost.
+let lyricsToolsPaneUnsaved = null;
 let diagnosticsEl = null;
 let diagnosticsSummaryEl = null;
 let diagnosticsCopyButtonEl = null;

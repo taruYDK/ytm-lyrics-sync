@@ -140,6 +140,7 @@ function closeIfPaneOpen(mode) {
 // short note beside the title. Gives back the note (its words can change while the pane is open).
 function openToolsPane(mode, title, note = '') {
   lyricsToolsPaneMode = mode;
+  lyricsToolsPaneUnsaved = null;
   markOpenPane(mode);
   const heading = panelPart('div', {className: 'ytmls-tools-heading', textContent: title});
   const noteEl = panelPart('span', {className: 'ytmls-tools-note', textContent: note});
