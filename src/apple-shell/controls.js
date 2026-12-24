@@ -85,6 +85,8 @@ function toggleLike() {
 // player sample, the <video>. Previous / next / shuffle / repeat press YouTube Music's buttons.
 const transport = {
   play: () => {
+    // By hand: it shows at once (songPlaying).
+    betweenAt = skipAt = -Infinity;
     if (bridge && lastSnapshot.videoId && performance.now() - lastSnapshot.at < 1500) {
       bridge.send({type: 'toggle-playback', payload: {videoId: lastSnapshot.videoId}});
       return;
@@ -95,8 +97,14 @@ const transport = {
       else media.pause();
     } else press(barButton('#play-pause-button'));
   },
-  prev: () => pressChanging(barButton('.previous-button'), trackState),
-  next: () => pressChanging(barButton('.next-button'), trackState),
+  prev: () => {
+    skipAt = performance.now();
+    return pressChanging(barButton('.previous-button'), trackState);
+  },
+  next: () => {
+    skipAt = performance.now();
+    return pressChanging(barButton('.next-button'), trackState);
+  },
   // YouTube Music's shuffle is on/off (press again to stop). Its button may not say which, so
   // what changes on it between the two is learned from our own presses (see shuffleOn).
   shuffle: () => {
@@ -331,5 +339,7 @@ globalThis.ytmlsAppleControls = Object.freeze({
   hasShuffle: () => Boolean(barButton('.shuffle')),
   hasRepeat: () => Boolean(barButton('.repeat')),
   createVolumeControl,
-  icons: ICONS
+  icons: ICONS,
+  songPlaying,
+  swapIcon: (button, name) => swapIcon(button, ICONS[name])
 });

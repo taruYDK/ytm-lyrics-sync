@@ -3460,7 +3460,7 @@ html.ytmls-am ytmusic-item-thumbnail-overlay-renderer:where(.ytmls-extra-motion-
 
 /* ---------- Apple-style motions of the toolbar (apple-shell.js swapIcon, swapArtwork) ----------
    An icon changing shape: the old and the new one lie in the button's one grid cell for the moment. */
-.ytmls-am-btn > svg {
+:is(.ytmls-am-btn, .ytmls-full-transport > button) > svg {
   grid-area: 1 / 1;
 }
 .ytmls-am-btn > .ytmls-icon-old {

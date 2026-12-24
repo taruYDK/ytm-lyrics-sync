@@ -1030,7 +1030,7 @@ test('Apple-style toolbar motions: play/pause morph, 次へ/前へ slide, artwor
     'no motion: the icon simply changes'
   );
   assert.match(css, /\.ytmls-am-volume-icon\[data-muted="true"\] \.ytmls-slash \{ stroke-dashoffset: 0; \}/);
-  assert.match(css, /\.ytmls-am-btn > svg \{ grid-area: 1 \/ 1; \}/);
+  assert.match(css, /:is\(\.ytmls-am-btn, \.ytmls-full-transport > button\) > svg \{ grid-area: 1 \/ 1; \}/);
   assert.doesNotMatch(js, /function volumeIcon|speakerLow|speakerMuted/, 'the old volume icons are gone');
 });
 

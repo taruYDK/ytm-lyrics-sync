@@ -84,8 +84,9 @@ function startProgress() {
   if (!progressFrame && !progressTimer) progressFrame = requestAnimationFrame(progressLoop);
 }
 
-// Icons that change shape the way Apple's do: the old one shrinks and blurs away while the new one
-// grows in with a small overshoot (from = how it leaves: 'shrink', or a direction for 次へ/前へ).
+// Icons that change shape the way Apple's do: the old one shrinks away, then the new one grows in its
+// place with a small overshoot (from = how it leaves: 'shrink', or a direction for 次へ/前へ). One after
+// the other: ‖ and ▶ seen at once were a blur of both.
 // Both lie in the button's one grid cell for the moment; the old one is removed after.
 function swapIcon(button, html, from = 'shrink') {
   const old = button.querySelector(':scope > svg:not(.ytmls-icon-old)');
@@ -94,6 +95,8 @@ function swapIcon(button, html, from = 'shrink') {
     button.innerHTML = html;
     return;
   }
+  // Pressed again before it had grown in: it leaves from as it is now.
+  const {transform, opacity} = getComputedStyle(old);
   old.classList.add('ytmls-icon-old');
   old.setAttribute('aria-hidden', 'true');
   button.insertAdjacentHTML('beforeend', html);
@@ -105,8 +108,8 @@ function swapIcon(button, html, from = 'shrink') {
         {transform: `translateX(${shift}px)`, opacity: 0}
       ]
     : [
-        {transform: 'none', opacity: 1, filter: 'blur(0)'},
-        {transform: 'scale(.4)', opacity: 0, filter: 'blur(3px)'}
+        {transform, opacity},
+        {transform: 'scale(.55)', opacity: 0}
       ];
   const into = shift
     ? [
@@ -114,22 +117,55 @@ function swapIcon(button, html, from = 'shrink') {
         {transform: 'none', opacity: 1}
       ]
     : [
-        {transform: 'scale(.4)', opacity: 0, filter: 'blur(3px)'},
-        {transform: 'scale(1.12)', opacity: 1, filter: 'blur(0)', offset: 0.6},
-        {transform: 'none', opacity: 1, filter: 'blur(0)'}
+        {transform: 'scale(.55)', opacity: 0},
+        {transform: 'scale(1.07)', opacity: 1, offset: 0.55},
+        {transform: 'none', opacity: 1}
       ];
-  old.animate(out, {duration: shift ? 180 : 200, easing: 'cubic-bezier(.4, 0, .9, .5)', fill: 'forwards'}).onfinish =
-    () => old.remove();
+  const leave = shift
+    ? {duration: 180, easing: 'cubic-bezier(.4, 0, .9, .5)', fill: 'forwards'}
+    : {duration: 90, easing: 'ease-in', fill: 'forwards'};
+  old.animate(out, leave).onfinish = () => old.remove();
   icon.animate(into, {
-    duration: shift ? 300 : 340,
-    delay: shift ? 60 : 40,
+    duration: shift ? 300 : 260,
+    delay: shift ? 60 : 85,
     easing: 'cubic-bezier(.2, .9, .3, 1)',
     fill: 'backwards'
   });
 }
+// Between two songs the player stands still for a moment (the end of one, the next one loading). Nobody
+// stopped it: it still counts as playing for up to 2 s, or ‖ turned to ▶ and back on every song, and the
+// artwork shrank and grew with it.
+let betweenAt = -Infinity;
+let skipAt = -Infinity; // 前へ／次へ pressed
+let stillKnown = false; // why it stands still is known (its event has come)
+let countsAsPlaying = false;
+function songPlaying() {
+  if (!video) return false;
+  if (!video.paused) {
+    stillKnown = false;
+    countsAsPlaying = true;
+  } else if (countsAsPlaying) {
+    const now = performance.now();
+    // Looked at before the event came, which says why: that takes a moment only.
+    if (!stillKnown) noteBetween(now - 1800);
+    countsAsPlaying = now - betweenAt < 2000;
+  }
+  return countsAsPlaying;
+}
+function noteBetween(at) {
+  stillKnown = true;
+  betweenAt = at;
+}
+function noteStill(type) {
+  const now = performance.now();
+  // A stop by hand shows at once.
+  if (type === 'pause') noteBetween(video.ended || now - skipAt < 1500 ? now : -Infinity);
+  // A new song put into the player: no "pause" is sent for it.
+  else if (type === 'emptied' && video.paused) noteBetween(now);
+}
 function updatePlayState() {
   if (!ui.play) return;
-  const playing = Boolean(video && !video.paused);
+  const playing = songPlaying();
   // Only when it changes: refresh() calls this every 700ms, and replacing the icon each time
   // rebuilt the SVG and made the browser recheck styles and layout of the toolbar.
   if (ui.play.dataset.playing !== String(playing)) {
@@ -142,7 +178,7 @@ function updatePlayState() {
   // The Now Playing page's artwork floats up while a song plays and settles back when paused
   // (apple-shell.css). Only once something has been seen playing or paused (no media: unchanged).
   if (video) root.classList.toggle('ytmls-am-paused', !playing);
-  if (playing) startProgress();
+  if (video && !video.paused) startProgress();
   else updateProgress();
 }
 
@@ -156,6 +192,8 @@ function bindVideo() {
   }
   video = media;
   if (video) {
+    // Another player for the next song.
+    if (video.paused) noteBetween(performance.now());
     for (const type of ['play', 'pause', 'timeupdate', 'durationchange', 'emptied']) {
       video.addEventListener(type, onMediaEvent);
     }
@@ -169,8 +207,11 @@ function bindVideo() {
   updatePlayState();
 }
 function onMediaEvent(event) {
-  if (event.type === 'play' || event.type === 'pause') updatePlayState();
-  else updateProgress();
+  if (['play', 'pause', 'emptied'].includes(event.type)) {
+    noteStill(event.type);
+    updatePlayState();
+    globalThis.ytmlsFullscreenPlayState?.();
+  } else updateProgress();
 }
 
 // Long titles and artist lines glide sideways under the pointer, like the Mac's now-playing

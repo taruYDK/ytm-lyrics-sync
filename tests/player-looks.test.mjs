@@ -440,3 +440,56 @@ test('settings: アニメーション is right even when one of its two values c
   give({ytmlsDepthAnimationEnabled: true, ytmlsExtraMotionEnabled: false});
   assert.equal(toggle.checked, false, 'on only while both are');
 });
+
+test('‖ and ▶: ▶ only when it was stopped, not between two songs', () => {
+  const js = read('src/apple-shell/now-playing.js');
+  const code = js.slice(js.indexOf('let betweenAt'), js.indexOf('function updatePlayState'));
+  const start = () => {
+    const c = vm.createContext({video: {paused: false, ended: false}, now: 10000, performance: {now: () => c.now}});
+    vm.runInContext(`${code};globalThis.skip = () => (skipAt = performance.now());`, c);
+    assert.equal(c.songPlaying(), true);
+    return c;
+  };
+  const stopped = (c, type, props = {}) => {
+    Object.assign(c.video, {paused: true, ...props});
+    if (type) c.noteStill(type);
+    return c.songPlaying();
+  };
+  assert.equal(stopped(start(), 'pause'), false, 'by hand: at once');
+  for (const [type, props] of [
+    ['pause', {ended: true}],
+    ['emptied', {}]
+  ]) {
+    const c = start();
+    assert.equal(stopped(c, type, props), true, 'between two songs');
+    c.now += 1900;
+    assert.equal(c.songPlaying(), true);
+    c.now += 200;
+    assert.equal(c.songPlaying(), false, 'nothing more came: it has stopped');
+    c.now += 5000;
+    assert.equal(stopped(c, 'emptied'), false, 'a song put in while stopped');
+  }
+  const skipped = start();
+  skipped.skip();
+  assert.equal(stopped(skipped, 'pause'), true, 'after 次へ');
+  // Read before the event has come: the event decides.
+  const early = start();
+  assert.equal(stopped(early), true);
+  early.now += 20;
+  assert.equal(stopped(early, 'pause'), false);
+  const silent = start();
+  stopped(silent);
+  silent.now += 300;
+  assert.equal(silent.songPlaying(), false, 'no event at all');
+});
+
+test('‖ and ▶ change one after the other, in the fullscreen lyrics too and at once', () => {
+  const js = read('src/apple-shell/now-playing.js');
+  const leave = Number(js.match(/\{duration: (\d+), easing: 'ease-in', fill: 'forwards'\}/)[1]);
+  const wait = Number(js.match(/delay: shift \? \d+ : (\d+)/)[1]);
+  assert.ok(wait >= leave - 10, 'never both seen');
+  assert.match(js, /globalThis\.ytmlsFullscreenPlayState\?\.\(\);/);
+  const full = read('src/content/fullscreen-now.js');
+  assert.match(full, /if \(!first && controls\?\.swapIcon\) controls\.swapIcon\(button, icon\);/);
+  assert.match(full, /!media\.paused \|\| controls\?\.songPlaying\?\.\(\)/);
+});

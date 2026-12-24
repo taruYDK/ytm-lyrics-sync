@@ -13755,16 +13755,28 @@ function updateFullscreenNowPlaying(box, now = false) {
   // The form of the title and the controls (全画面：操作の形), with the artwork and over the video alike.
   setDataIfNew(box, 'look', STATE.fullscreenVideoLook || 'bar');
   placeFullscreenCover(box);
+  updateFullscreenPlayState(box);
+}
+function updateFullscreenPlayState(box) {
+  const controls = fullscreenNowControls();
+  const media = getVideoElement();
+  // Between two songs it still counts as playing (now-playing.js, songPlaying).
+  const playing = Boolean(media && (!media.paused || controls?.songPlaying?.()));
   // On the view too, for the styles of the paused look (without :has(), which restyled every lyric).
-  const playing = Boolean(media && !media.paused);
   setDataIfNew(box, 'playing', String(playing));
   const button = box.nowPlayButton;
-  if (button && button.dataset.playing !== String(playing)) {
-    button.dataset.playing = String(playing);
-    button.innerHTML = fullscreenNowIcon(playing ? 'pause' : 'play');
-    button.setAttribute('aria-label', playing ? '一時停止' : '再生');
-  }
+  if (!button || button.dataset.playing === String(playing)) return;
+  const first = !button.dataset.playing;
+  button.dataset.playing = String(playing);
+  const icon = playing ? 'pause' : 'play';
+  if (!first && controls?.swapIcon) controls.swapIcon(button, icon);
+  else button.innerHTML = fullscreenNowIcon(icon);
+  button.setAttribute('aria-label', playing ? '一時停止' : '再生');
 }
+// The moment it is played or stopped (now-playing.js calls it), not up to 0.2 s later with the loop.
+globalThis.ytmlsFullscreenPlayState = () => {
+  if (practiceFullscreen && !practiceFullscreen.inert) updateFullscreenPlayState(practiceFullscreen);
+};
 
 // Feature: fullscreen-video.js
 // ---------- 全画面歌詞の後ろの動画（動画の見せ方：画面いっぱい） ----------
