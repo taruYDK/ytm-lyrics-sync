@@ -2,9 +2,9 @@
    fitPlayerLook). The parts are the ones the page and the top bar always have: only their places and
    sizes change here. The lengths (--look-…) are worked out from the window's size: on the page from
    the page's top (--look-top brings them to the window's), in the top bar from the window's.
-   data-ytmls-column: the lyrics' column, the same in all four forms (now, the usual one, included).
-   data-ytmls-look: the three other forms. under: title and controls under the artwork. cards: two
-   glass cards. blend: the artwork melts into the window. Too small a window: nothing here applies. */
+   data-ytmls-column: the lyrics' column, the same in all three forms (now, the usual one, included).
+   data-ytmls-look: the two other forms. under: title and controls under the artwork. cards: two
+   glass cards. Too small a window: nothing here applies. */
 
 /* ---------- The lyrics' column: tabs, 歌詞候補, lyrics ---------- */
 html.ytmls-am[data-ytmls-column] ytmusic-app-layout > ytmusic-player-page:not(#_) {
@@ -125,14 +125,8 @@ html.ytmls-am[data-ytmls-column='now'] #ytmls-panel > #ytmls-list {
 }
 /* A song without lyrics: its note too is where it is in the other forms (style.css: 62%). */
 html.ytmls-am[data-ytmls-column] #ytmls-panel :is(#ytmls-empty, #ytmls-searching) {
-  min-height: calc(62% + 0.62 * var(--look-shorter, 0px));
+  min-height: 62%;
 }
-/* Over the video (画面いっぱい) the shade begins where the lyrics do. */
-html.ytmls-am[data-ytmls-column] {
-  --ytmls-am-video-shade:
-    linear-gradient(90deg, transparent 28%, rgb(0 0 0 / 0.66) 54%), linear-gradient(rgb(0 0 0 / 0.5), transparent 16%);
-}
-
 /* ---------- The artwork or the video ---------- */
 /* The usual form: in the middle of what is before the lyrics (without the space YouTube Music leaves at
    the sides, which comes on top of the width), and as large as YouTube Music makes it. */
@@ -220,13 +214,6 @@ html.ytmls-am[data-ytmls-look] ytmusic-player-page #main-panel ytmusic-av-toggle
   position: absolute !important;
   z-index: 3;
   margin: 0 !important;
-}
-/* It has its own place in these forms, so it need not go away over the video. */
-html.ytmls-am[data-ytmls-look] ytmusic-player-page #main-panel ytmusic-av-toggle[data-ytmls-rest]:not(#_) {
-  opacity: 1 !important;
-}
-html.ytmls-am[data-ytmls-look] ytmusic-player-page #main-panel ytmusic-av-toggle[data-ytmls-rest] .av-toggle:not(#_) {
-  pointer-events: auto;
 }
 /* ---------- The top bar's parts in their new places, while the page is open ---------- */
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-toolbar {
@@ -474,13 +461,6 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-volume .yt
   display: none;
 }
 
-/* Over the video the title and the controls have a shade of their own. */
-html.ytmls-am[data-ytmls-look='under'] {
-  --ytmls-am-video-shade:
-    radial-gradient(ellipse 52vw 62vh at 0 100%, rgb(0 0 0 / 0.62), transparent),
-    linear-gradient(90deg, transparent 28%, rgb(0 0 0 / 0.66) 54%), linear-gradient(rgb(0 0 0 / 0.5), transparent 16%);
-}
-
 /* ---------- ジャケットの下にまとめる ---------- */
 html.ytmls-am[data-ytmls-look-av='title'].ytmls-am-page-open #ytmls-am .ytmls-am-star {
   margin-top: 12px;
@@ -530,13 +510,6 @@ html[data-ytmls-look='cards'] .ytmls-am-look-back > i + i {
   width: auto;
   height: auto;
   background: rgb(18 14 28 / 0.22);
-}
-/* Over the video the small card blurs what is behind it; the lyrics lie on the video's own shade. */
-html[data-ytmls-look='cards'][data-ytmls-look-video='full'] .ytmls-am-look-back > i {
-  backdrop-filter: blur(26px) saturate(150%);
-}
-html[data-ytmls-look='cards'][data-ytmls-look-video='full'] .ytmls-am-look-back > i + i {
-  display: none;
 }
 /* 曲／動画 beside the volume: on the card, and where it would leave too little of the title. */
 html.ytmls-am[data-ytmls-look-av='volume'] ytmusic-player-page #main-panel ytmusic-av-toggle:not(#_) {
@@ -601,125 +574,37 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
   white-space: nowrap;
 }
 
-/* ---------- ジャケットを画面に溶かす ---------- */
-html.ytmls-am[data-ytmls-look='blend']:not([data-ytmls-look-video='fit'])
-  ytmusic-player-page
-  #main-panel
-  > ytmusic-player:not([video-mode]):not(#_) {
-  mask-image: linear-gradient(90deg, #000 46%, rgb(0 0 0 / 0.14) 79%, transparent 94%);
-}
-html.ytmls-am[data-ytmls-look='blend'] ytmusic-player-page ytmusic-player:not([video-mode]) #song-image:not(#_) img {
-  border-radius: 0 !important;
-  box-shadow: none !important;
-}
-/* Shades for the title, the controls and the line along the top, over the artwork and under the letters. */
-html[data-ytmls-look='blend'] .ytmls-am-look-back {
-  z-index: 1;
-}
-html[data-ytmls-look='blend'] .ytmls-am-look-back > i:first-child {
-  /* Past the window's edges: the page is a little smaller as it opens and closes. */
-  inset: -70px;
-  display: block;
-  background:
-    linear-gradient(transparent 45%, rgb(0 0 0 / 0.3) 67%, rgb(0 0 0 / 0.72) calc(100% - 70px)),
-    linear-gradient(rgb(0 0 0 / 0.36) 70px, transparent 200px);
-}
-/* The video keeps its own colours: the shade is behind it. */
-html[data-ytmls-look='blend'][data-ytmls-look-video='fit'] .ytmls-am-look-back {
-  z-index: -1;
-}
-html.ytmls-am[data-ytmls-look='blend'] ytmusic-player-page #main-panel ytmusic-av-toggle:not(#_) {
-  top: calc(var(--look-top, 0px) + var(--look-y) + 22px) !important;
-}
-html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open #ytmls-am .ytmls-am-lcd {
-  top: calc(var(--look-y) - 104px);
-  height: 114px;
-  grid-template-rows: 88px;
-  /* The title ends where the lyrics begin. */
-  grid-template-columns: minmax(0, auto) 40px minmax(calc(100vw - var(--look-lyrics-x)), 1fr);
-}
-html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open #ytmls-am .ytmls-am-title {
-  font-size: 42px;
-  line-height: 1.24;
-  text-shadow: 0 2px 20px rgb(0 0 0 / 0.4);
-}
-html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open #ytmls-am .ytmls-am-subtitle {
-  font-size: 20px;
-  color: rgb(255 255 255 / 0.98);
-  text-shadow: 0 1px 10px rgb(0 0 0 / 0.4);
-}
-html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open #ytmls-am .ytmls-am-star {
-  margin: 13px 0 0 10px;
-}
-html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open #ytmls-am .ytmls-am-progress {
-  top: 95px;
-}
-html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open #ytmls-am .ytmls-am-time {
-  top: 135px;
-  pointer-events: none;
-}
-html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open #ytmls-am .ytmls-am-elapsed {
-  left: 262px;
-}
-html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open #ytmls-am .ytmls-am-remaining {
-  right: auto;
-  left: 306px;
-}
-html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open #ytmls-am .ytmls-am-controls {
-  left: calc(var(--look-x) - 8px);
-  top: calc(var(--look-y) + 12px);
-  width: 252px;
-}
-html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open #ytmls-am .ytmls-am-controls > .ytmls-am-play svg:not(#_) {
-  width: 38px;
-  height: 38px;
-}
-html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open
-  #ytmls-am
-  .ytmls-am-controls
-  > :is(.ytmls-am-prev, .ytmls-am-next)
-  svg:not(#_) {
-  width: 28px;
-  height: 28px;
-}
-html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open #ytmls-am .ytmls-am-volume {
-  left: auto;
-  right: 38px;
-  top: calc(var(--look-y) + 22px);
-  width: 206px;
-  padding: 0 6px 0 0;
-}
-/* With 曲／動画 beside it, as in the other forms. */
-html.ytmls-am[data-ytmls-look='blend'][data-ytmls-look-av='volume'].ytmls-am-page-open #ytmls-am .ytmls-am-volume {
-  width: 358px;
-  padding: 0 158px 0 0;
-}
-
-/* The fullscreen lyrics keep this picture (fullscreen-melt.js): the artwork in the same place, its edge as
-   above. The edge is counted from the window, not from the picture: beside a wide sidebar the picture
-   reaches further, but the fullscreen's lyrics begin where they always do. */
+/* ---------- 全画面：ジャケットを溶かす ---------- */
+/* The whole artwork, in its own proportions, as high as the window and at its left; only its right edge
+   melts into the moving background (fullscreen-melt.js). The mask is twice as wide: its left half hides
+   nothing (as the artwork leaves its place on the page), its right half has the soft edge. */
 .ytmls-full-melt {
-  --melt-side: var(--ytmls-am-side, 0px);
+  --melt-size: min(100vh, 60vw);
   position: absolute;
-  inset: 0 auto 0 0;
+  top: calc(50vh - var(--melt-size) / 2);
+  left: 0;
   z-index: -1;
-  width: calc(var(--melt-side) + (100vw - var(--melt-side)) * 0.6);
+  width: var(--melt-size);
+  height: var(--melt-size);
   overflow: hidden;
   pointer-events: none;
-  mask-image: linear-gradient(90deg, #000 27.6vw, rgb(0 0 0 / 0.14) 47.4vw, transparent 56.4vw);
 }
-html.ytmls-am-autohide .ytmls-full-melt {
-  --melt-side: 0px;
-}
-/* Over the whole window, when the page's own picture is melted too: a square around the window's middle.
-   The mask is twice as wide: its left half hides nothing, its right half has the edge as above, from which
-   the picture grows (meltFullscreen). */
-#ytmls-fullscreen[data-melt-wide='true'] > .ytmls-full-melt {
-  inset: calc(50vh - max(50vw, 50vh)) auto auto 0;
-  width: 100vw;
-  height: max(100vw, 100vh);
-  mask-image: linear-gradient(90deg, #000 73%, rgb(0 0 0 / 0.14) 89.5%, transparent 97%);
+:is(.ytmls-full-melt, .ytmls-full-cover-copy.is-melted) {
+  mask-image: linear-gradient(90deg, #000 71%, rgb(0 0 0 / 0.66) 79%, rgb(0 0 0 / 0.14) 89.5%, transparent 98%);
+  mask-position: 100% 0;
   mask-size: 200% 100%;
+}
+/* A window higher than the artwork: above and below it is soft too. */
+@media (max-aspect-ratio: 5 / 3) {
+  :is(.ytmls-full-melt, .ytmls-full-cover-copy.is-melted) {
+    mask-image:
+      linear-gradient(90deg, #000 71%, rgb(0 0 0 / 0.66) 79%, rgb(0 0 0 / 0.14) 89.5%, transparent 98%),
+      linear-gradient(transparent, #000 16%, #000 84%, transparent);
+    mask-size:
+      200% 100%,
+      100% 100%;
+    mask-composite: intersect;
+  }
 }
 #ytmls-fullscreen .ytmls-full-melt > .ytmls-full-cover {
   width: 100%;
@@ -730,10 +615,6 @@ html.ytmls-am-autohide .ytmls-full-melt {
 .ytmls-full-cover-copy.is-melted {
   z-index: -1;
   border-radius: 0;
-  mask-image: linear-gradient(90deg, #000 46%, rgb(0 0 0 / 0.14) 79%, transparent 94%);
-}
-.ytmls-full-cover-copy.is-wide {
-  mask-image: none;
 }
 /* Without lyrics (and while they are looked for) their place has the note, about where the line being
    sung would be: as high as the list leaves between its spaces. */

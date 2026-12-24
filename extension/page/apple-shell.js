@@ -2306,7 +2306,7 @@ function ambientTickMeasured() {
   for (const layer of ambientLayers) if (!layer.isConnected) ambientLayers.delete(layer);
   if (!ambientLayers.size) return;
   // Resting while the tab is hidden, while the Now Playing page opens or closes, and under a video
-  // over the whole window (動画を画面いっぱいに出す: いつも; the mark stays when the page is closed).
+  // over the whole window (behind the fullscreen lyrics).
   const rest =
     document.hidden ||
     (root.classList.contains('ytmls-am-video-full') && root.classList.contains('ytmls-am-page-open')) ||
@@ -2761,23 +2761,14 @@ function ensureAlbumActions() {
 }
 
   // Part: video.js
-// The video: in a frame on the Now Playing page, over the whole window behind the fullscreen lyrics
-// (設定の「動画を画面いっぱいに出す」; いつも: on the page too).
+// The video: in a frame on the Now Playing page, over the whole window behind the fullscreen lyrics.
 // In the frame: as wide as the room between the page's left column and the lyrics, in the middle of
 // it. Worked out from the two columns, never from the video's own place: that moved with each
 // change, and the video shrank step by step after it had come up.
-// 画面いっぱい: behind the lyrics over the whole window (apple-shell.css); here only its place is
-// put right, as the page may start below the top bar.
+// Over the window (apple-shell.css) only its place is put right here, as the page may start below the top bar.
 // Sizes are taken from the layout, so the page's opening motion (a scale) does not change them.
 const VIDEO_GAP = 32;
-const VIDEO_VARS = [
-  '--ytmls-am-video-max',
-  '--ytmls-am-video-left',
-  '--ytmls-am-video-x',
-  '--ytmls-am-video-y',
-  '--ytmls-am-av-x',
-  '--ytmls-am-av-y'
-];
+const VIDEO_VARS = ['--ytmls-am-video-max', '--ytmls-am-video-left', '--ytmls-am-video-x', '--ytmls-am-video-y'];
 // 広告: YouTube Music shows it as a video, also on a song. On the page it is always in the frame, so that
 // its own buttons (広告をスキップ) can be seen and pressed: over the whole window they lay under the lyrics.
 // Under the fullscreen lyrics nothing changes for it.
@@ -2785,12 +2776,10 @@ const adPlaying = player => Boolean(player?.hasAttribute('is-advertisement-playi
 // '' (the artwork), 'fit' or 'full'.
 function videoForm(player) {
   const video = Boolean(player?.hasAttribute('video-mode'));
-  const ad = adPlaying(player);
-  if (!video && !ad) return '';
+  if (!video && !adPlaying(player)) return '';
   // Until the view is gone, not only until it begins to close: the video shrinks back after that.
   const view = Boolean(document.getElementById('ytmls-fullscreen'));
-  if (ad && !(video && view)) return 'fit';
-  return view || root.dataset.ytmlsVideoStyle === 'full' ? 'full' : 'fit';
+  return video && view ? 'full' : 'fit';
 }
 function fitVideo(page) {
   const main = page?.querySelector('#main-panel');
@@ -2820,16 +2809,13 @@ function fitVideo(page) {
   if (next !== wasFull && !frameBefore && root.classList.contains('ytmls-fullscreen-open')) {
     // Under the fullscreen lyrics the change is a soft one of its own (fullscreen-video.js).
     if (next && waitForPicture(page, player)) return;
-    const press = takeVideoPress();
-    const still = next ? null : press?.still || videoStill(player?.querySelector('video'));
+    const still = next ? null : takeVideoPress()?.still || videoStill(player?.querySelector('video'));
     inView = globalThis.ytmlsFullscreenVideoChange?.(next, still);
-    if (!inView) videoPress = press;
   }
   root.classList.toggle('ytmls-am-video-full', next);
   inView?.();
   if (!shown) {
     put({});
-    if (wasFull && !inView) shrinkVideo(page, player);
     return;
   }
   markVideoHolders(player);
@@ -2846,16 +2832,9 @@ function fitVideo(page) {
     const was = name => parseFloat(page.style.getPropertyValue(name)) || 0;
     put({
       '--ytmls-am-video-x': was('--ytmls-am-video-x') - box.left,
-      '--ytmls-am-video-y': was('--ytmls-am-video-y') - box.top,
-      ...avToggleCorner(page, was)
+      '--ytmls-am-video-y': was('--ytmls-am-video-y') - box.top
     });
-    if (!wasFull) {
-      wakeAvToggle();
-      // Moved away from under the press: its bead is there at once, the lifted drop not left behind.
-      page.querySelector('ytmusic-av-toggle .av-toggle')?.glassSegment?.sync(false);
-    }
     if (!wasFull && frameBefore) openVideo(player, frameBefore);
-    else if (!wasFull && !inView) growVideo(page, player);
     return;
   }
   if (wasFull && !inView) queueMicrotask(() => frameVideo(player));
@@ -2880,48 +2859,6 @@ function fitVideo(page) {
   const tall = (pageBox.bottom - mainBox.top) / scale - VIDEO_GAP;
   const width = Math.min(room, Math.max(180, tall) * (16 / 9));
   put({'--ytmls-am-video-max': width, '--ytmls-am-video-left': (room - width) / 2});
-}
-// 曲／動画 over 画面いっぱい: from the middle of the picture into the corner, under the top bar's
-// buttons and on one line with the tabs. It fades while the mouse rests (data-ytmls-rest).
-function avToggleCorner(page, was) {
-  if (playerLook()) return {};
-  const box = page.querySelector('ytmusic-av-toggle .av-toggle')?.getBoundingClientRect();
-  const left = document.querySelector('.ytmls-am-toolbar .ytmls-am-left')?.getBoundingClientRect().left;
-  const tabs = page.querySelector('#side-panel tp-yt-paper-tabs')?.getBoundingClientRect();
-  if (!box?.width || !Number.isFinite(left) || !tabs?.height) return {};
-  return {
-    '--ytmls-am-av-x': was('--ytmls-am-av-x') + left - box.left,
-    '--ytmls-am-av-y': was('--ytmls-am-av-y') + tabs.top + tabs.height / 2 - box.top - box.height / 2
-  };
-}
-let avRestTimer = 0;
-let avWokenAt = -Infinity;
-function wakeAvToggle() {
-  const toggle = document.querySelector('ytmusic-player-page ytmusic-av-toggle');
-  clearTimeout(avRestTimer);
-  if (!toggle) return;
-  avWokenAt = performance.now();
-  if (toggle.hasAttribute('data-ytmls-rest')) toggle.removeAttribute('data-ytmls-rest');
-  avRestTimer = setTimeout(() => {
-    if (!root.classList.contains('ytmls-am-video-full')) return;
-    if (toggle.matches(':hover') || toggle.querySelector(':focus-visible')) wakeAvToggle();
-    else toggle.setAttribute('data-ytmls-rest', '');
-  }, 2500);
-}
-for (const type of ['pointermove', 'pointerdown', 'pointerup', 'keydown']) {
-  document.addEventListener(
-    type,
-    event => {
-      if (!root.classList.contains('ytmls-am-video-full') || root.classList.contains('ytmls-fullscreen-open')) return;
-      // A finger where it is hidden: it comes back after the tap, which would press it otherwise.
-      if (event.pointerType === 'touch' && document.querySelector('ytmusic-av-toggle[data-ytmls-rest]')) {
-        if (type === 'pointerup') setTimeout(wakeAvToggle, 400);
-        return;
-      }
-      if (performance.now() - avWokenAt > 200) wakeAvToggle();
-    },
-    {capture: true, passive: true}
-  );
 }
 // The fullscreen lyrics open (their view is in the page, not drawn yet) or are gone (practice-fullscreen.js).
 let frameBefore = null; // the video's frame as the view opens
@@ -2979,36 +2916,22 @@ function watchVideo(page, main, player) {
   videoMode = new MutationObserver(again);
   if (player)
     videoMode.observe(player, {attributes: true, attributeFilter: ['video-mode', 'is-advertisement-playing']});
-  videoMode.observe(root, {attributes: true, attributeFilter: ['data-ytmls-video-style', 'data-ytmls-player-look']});
+  videoMode.observe(root, {attributes: true, attributeFilter: ['data-ytmls-player-look']});
 }
-// ---------- 曲 ⇄ 動画, 画面いっぱい ----------
-// 動画 grows out of the cover's place until it fills the window; 曲 sends it back there. Only when
-// the switch was just pressed (the next song, or a page opened on a video, simply changes), and not
-// with 画面のアニメーション off.
+// ---------- Between the frame and the whole window ----------
 const VIDEO_EASE = 'cubic-bezier(0.3, 0.7, 0.2, 1)';
-let videoPress = null; // what the page looked like at the press
-let stopVideoMotion = null;
+// 曲 pressed over the video: its last picture, which fades away in the fullscreen lyrics (fullscreen-video.js).
+let videoPress = null;
 document.addEventListener(
   'click',
   event => {
     const button = event.target?.closest?.('ytmusic-av-toggle :is(.song-button, .video-button)');
     if (!button) return;
     videoPress = null;
-    if (!root.classList.contains('ytmls-am') || motionStill()) return;
-    if (root.dataset.ytmlsVideoStyle !== 'full' || root.dataset.ytmlsAvHidden === 'true') return;
-    const page = button.closest('ytmusic-player-page');
-    const press = {at: performance.now()};
-    if (button.classList.contains('song-button')) {
-      if (root.classList.contains('ytmls-am-video-full')) press.still = videoStill(page?.querySelector('video'));
-    } else {
-      const image = page?.querySelector('ytmusic-player:not([video-mode]) #song-image img');
-      const box = image?.getBoundingClientRect();
-      if (box?.width > 40) {
-        press.cover = image.currentSrc || image.src;
-        press.box = {left: box.left, top: box.top, width: box.width, height: box.height};
-      }
-    }
-    videoPress = press;
+    if (!root.classList.contains('ytmls-am-video-full') || motionStill()) return;
+    if (!button.classList.contains('song-button')) return;
+    const video = button.closest('ytmusic-player-page')?.querySelector('video');
+    videoPress = {at: performance.now(), still: videoStill(video)};
   },
   true
 );
@@ -3032,7 +2955,7 @@ function videoStill(video) {
     return null;
   }
 }
-// The window cut down to the cover's place, and how small the picture is there to fill it.
+// The window cut down to the frame's place, and how small the picture is there to fill it.
 function videoAtCover(box) {
   const x = box.left + box.width / 2;
   const y = box.top + box.height / 2;
@@ -3049,71 +2972,8 @@ function videoAtCover(box) {
     origin: `${Math.round(x)}px ${Math.round(y)}px`
   };
 }
-// Something laid over the window inside the page (which may start lower and moves its children).
-function videoLayer(page, el, box, zIndex) {
-  const at = page.getBoundingClientRect();
-  el.className = 'ytmls-am-video-layer';
-  Object.assign(el.style, {
-    left: `${box.left - at.left}px`,
-    top: `${box.top - at.top}px`,
-    width: `${box.width}px`,
-    height: `${box.height}px`,
-    zIndex
-  });
-  page.append(el);
-  return el;
-}
-function growVideo(page, player) {
-  stopVideoMotion?.();
-  const press = takeVideoPress();
-  const video = player.querySelector('video');
-  if (!press?.box || !video) return;
-  // Until the video has a picture the cover stays where it was, instead of a black window.
-  const cover = document.createElement('img');
-  cover.src = press.cover;
-  cover.alt = '';
-  videoLayer(page, cover, press.box, '0');
-  const running = [player.animate([{opacity: 0}, {opacity: 0}], {duration: 6000})];
-  let frame = 0;
-  let stopped = false;
-  const stop = () => {
-    if (stopped) return;
-    stopped = true;
-    stopVideoMotion = null;
-    cancelAnimationFrame(frame);
-    for (const motion of running) motion.cancel();
-    cover.remove();
-  };
-  stopVideoMotion = stop;
-  const from = performance.now();
-  const wait = () => {
-    if (!(video.readyState >= 2 && video.videoWidth) && performance.now() - from < 2500) {
-      frame = requestAnimationFrame(wait);
-      return;
-    }
-    const small = videoAtCover(press.box);
-    const timing = {duration: 520, easing: VIDEO_EASE};
-    running.shift().cancel();
-    const open = player.animate([{clipPath: small.clip}, {clipPath: 'inset(0px round 0px)'}], timing);
-    running.push(
-      open,
-      video.animate(
-        [
-          {scale: small.scale, transformOrigin: small.origin},
-          {scale: 1, transformOrigin: small.origin}
-        ],
-        timing
-      ),
-      player.animate([{opacity: 0}, {opacity: 1}], {...timing, pseudoElement: '::after'}),
-      cover.animate([{opacity: 1}, {opacity: 0}], {duration: 160, fill: 'forwards'})
-    );
-    open.onfinish = stop;
-  };
-  frame = requestAnimationFrame(wait);
-}
 // Out of the page's frame, behind the fullscreen lyrics, and back into it.
 function openVideo(player, box) {
-  stopVideoMotion?.();
   const video = player.querySelector('video');
   if (!video || !(box.width > 40) || motionStill()) return;
   const small = videoAtCover(box);
@@ -3141,68 +3001,26 @@ function frameVideo(player) {
     {duration: 420, easing: VIDEO_EASE}
   );
 }
-function shrinkVideo(page, player) {
-  stopVideoMotion?.();
-  const press = takeVideoPress();
-  const image = player?.querySelector('#song-image img');
-  const box = image?.getBoundingClientRect();
-  if (!press?.still || !(box?.width > 40) || !layoutEl()?.hasAttribute('player-page-open')) return;
-  const small = videoAtCover(box);
-  const timing = {duration: 420, easing: VIDEO_EASE, fill: 'forwards'};
-  // The picture and its shade shrink as one: a frame in which the cut runs behind shows no dark edge.
-  const layer = document.createElement('div');
-  const picture = document.createElement('div');
-  picture.append(press.still);
-  layer.append(picture);
-  videoLayer(page, layer, {left: 0, top: 0, width: innerWidth, height: innerHeight}, '-1');
-  const running = [
-    layer.animate([{clipPath: 'inset(0px round 0px)'}, {clipPath: small.clip}], timing),
-    picture.animate(
-      [
-        {scale: 1, transformOrigin: small.origin},
-        {scale: small.scale, transformOrigin: small.origin}
-      ],
-      timing
-    ),
-    // The shade over the lyrics' side goes with it.
-    picture.animate([{opacity: 1}, {opacity: 0}], {duration: 420, pseudoElement: '::after', fill: 'forwards'}),
-    // The cover comes up over the last of it (the player, as the picture's own opacity is fixed by
-    // a style rule).
-    player.animate([{opacity: 0}, {opacity: 0, offset: 0.6}, {opacity: 1}], {duration: 420})
-  ];
-  let stopped = false;
-  const stop = () => {
-    if (stopped) return;
-    stopped = true;
-    stopVideoMotion = null;
-    for (const motion of running) motion.cancel();
-    layer.remove();
-  };
-  stopVideoMotion = stop;
-  running[0].onfinish = stop;
-}
 
   // Part: player-looks.js
-// ---------- The Now Playing page in one of four forms (設定の「再生画面の形」) ----------
+// ---------- The Now Playing page in one of three forms (設定の「再生画面の形」) ----------
 // now: the top bar as on every page. under: title and controls under the artwork. cards: two glass
-// cards. blend: the artwork melts into the window.
-// The lyrics' column (tabs, 歌詞候補, lyrics) is the same in all four: its place and the size of its
+// cards. The artwork is always whole, at the left; it melts into the window only in fullscreen.
+// The lyrics' column (tabs, 歌詞候補, lyrics) is the same in all three: its place and the size of its
 // letters come from the window alone, so changing the form moves nothing there.
 // Nothing is built twice: while the page is open, the top bar's own parts (title, position, controls,
 // volume) are laid out in their new places (player-looks.css). Here only the places are worked out,
 // from the window's size, and given as lengths. A window too small for this keeps the narrow page.
-const LOOK_NAMES = ['under', 'cards', 'blend'];
+const LOOK_NAMES = ['under', 'cards'];
 // Where the lyrics' column begins: 47.1% of the window (so in fullscreen too, apple-shell.css).
 const LYRICS_AT = 0.471;
-// width, height: the window. side: what the sidebar covers. video: '' (the artwork), 'fit', 'full'.
+// width, height: the window. side: what the sidebar covers. video: a video there, not the artwork.
 // Returns null when there is no room.
-function playerLookPlaces(look, {width, height, side = 0, video = '', next = false}) {
+function playerLookPlaces(look, {width, height, side = 0, video = false, next = false}) {
   const wide = width - side;
   if (!(look === 'now' || LOOK_NAMES.includes(look)) || wide < 980 || height < 560) return null;
   const round = Math.round;
   const between = (low, value, high) => Math.max(low, Math.min(high, value));
-  const wideVideo = video === 'fit';
-  const noArt = video === 'full';
   const edge = height < 680 ? 16 : 28;
   const lyrics = round(wide * LYRICS_AT);
   const end = round(between(24, wide / 30, 48)); // from the column to the window's right side
@@ -3227,66 +3045,45 @@ function playerLookPlaces(look, {width, height, side = 0, video = '', next = fal
   if (look === 'under') {
     const room = height - 346; // the tabs above, the title and the controls below
     const w = round(
-      wideVideo
-        ? between(320, Math.min(lyrics - 88, (room * 16) / 9), 960)
-        : between(230, Math.min(lyrics - 88, room), noArt ? 420 : 800)
+      video ? between(320, Math.min(lyrics - 88, (room * 16) / 9), 960) : between(230, Math.min(lyrics - 88, room), 800)
     );
-    const h = noArt ? 0 : wideVideo ? round((w * 9) / 16) : w;
+    const h = video ? round((w * 9) / 16) : w;
     const all = h + 238;
     return {
       ...column,
-      x: side + (noArt ? 44 : round((lyrics - w) / 2)),
-      y: noArt ? height - all - 24 : Math.max(68, round((height - all) / 2) + 8),
+      x: side + round((lyrics - w) / 2),
+      y: Math.max(68, round((height - all) / 2) + 8),
       w,
       h
     };
   }
-  if (look === 'cards') {
-    const top = 56; // ⌄ and the account are above the cards
-    const inner = height - top - edge;
-    const foot = next && inner >= 600 ? 306 : 232; // title, controls, volume, next song
-    const cardW = noArt ? Math.min(392, lyrics - 52 - edge) : lyrics - 52 - edge;
-    const w = cardW - 52;
-    const room = inner - 48 - foot;
-    const artW = noArt ? 0 : round(wideVideo ? Math.min(w, (room * 16) / 9) : Math.min(w, room));
-    const h = wideVideo ? round((artW * 9) / 16) : artW;
-    const all = h + foot;
-    const cardH = noArt ? all + 40 : inner;
-    const cardY = height - edge - cardH;
-    const x = side + edge + 26;
-    const y = cardY + round((cardH - all) / 2);
-    return {
-      ...column,
-      x,
-      y,
-      w,
-      h,
-      // In the middle of the card, which is as wide as the space before the lyrics.
-      ...(noArt ? {} : {artX: x + round((w - artW) / 2), artY: y, artW, artH: h}),
-      cardX: side + edge,
-      cardY,
-      cardW,
-      cardH,
-      edge,
-      next: foot === 306
-    };
-  }
-  const low = 100; // the position, the controls and the volume along the bottom
-  const videoW = round(Math.min(lyrics - 88, ((height - low - 176) * 16) / 9));
-  const videoH = round((videoW * 9) / 16);
+  const top = 56; // ⌄ and the account are above the cards
+  const inner = height - top - edge;
+  const foot = next && inner >= 600 ? 306 : 232; // title, controls, volume, next song
+  const cardW = lyrics - 52 - edge;
+  const w = cardW - 52;
+  const room = inner - 48 - foot;
+  const artW = round(Math.min(w, video ? (room * 16) / 9 : room));
+  const h = video ? round((artW * 9) / 16) : artW;
+  const x = side + edge + 26;
+  const y = top + round((inner - h - foot) / 2);
   return {
     ...column,
-    // It ends above the controls; the line being sung stays where it is in the other forms (tracking.js).
-    lyricsH: height - lyricsY - low - 8,
-    shorter: low + 8 - edge,
-    x: side + 44,
-    y: height - low,
-    w: wide - 88,
-    h: 0,
-    artX: wideVideo ? side + 44 : 0,
-    artY: wideVideo ? 72 + round((height - low - 176 - videoH) / 2) : 0,
-    artW: wideVideo ? videoW : side + round(wide * 0.6),
-    artH: wideVideo ? videoH : height
+    x,
+    y,
+    w,
+    h,
+    // In the middle of the card, which is as wide as the space before the lyrics.
+    artX: x + round((w - artW) / 2),
+    artY: y,
+    artW,
+    artH: h,
+    cardX: side + edge,
+    cardY: top,
+    cardW,
+    cardH: inner,
+    edge,
+    next: foot === 306
   };
 }
 const LOOK_LENGTHS = {
@@ -3308,7 +3105,6 @@ const LOOK_LENGTHS = {
   lyricsY: 'lyrics-y',
   lyricsW: 'lyrics-w',
   lyricsH: 'lyrics-h',
-  shorter: 'shorter',
   mainX: 'main-x',
   mainW: 'main-w',
   cover: 'cover',
@@ -3349,13 +3145,13 @@ function fitPlayerLook() {
   const mode = player?.getAttribute('player-ui-state');
   // Closed, the video has left the page (its small player): the place it had is kept.
   if (mode === 'MINIPLAYER' && root.dataset.ytmlsColumn === wantedLook) return;
-  const video = videoForm(player);
   updateUpNext(wantedLook);
   const places = playerLookPlaces(wantedLook, {
     width: document.documentElement.clientWidth,
     height: innerHeight,
     side: options.autohide ? 0 : parseFloat(root.style.getPropertyValue('--ytmls-am-side')) || 0,
-    video,
+    // Behind the fullscreen lyrics the page keeps the frame it goes back to.
+    video: Boolean(videoForm(player)),
     next: !ui.upnext.hidden
   });
   const at = `${wantedLook} ${innerWidth}x${innerHeight}`;
@@ -3380,7 +3176,6 @@ function fitPlayerLook() {
     : 3;
   const tabsW = wantedLook === 'now' ? places.tabs : Math.min((count || 3) * 114 + 6, places.tabs);
   setLength(page, '--look-tabs', `${tabsW}px`);
-  setLookData('ytmlsShorter', places.shorter ? String(places.shorter) : '');
   setLookData('ytmlsColumn', wantedLook);
   if (wantedLook === 'now') {
     clearLookForm(page);
@@ -3390,7 +3185,6 @@ function fitPlayerLook() {
   lookPlaces = places;
   makeLookBack(page);
   putLook(shell, lookPlaces);
-  setLookData('ytmlsLookVideo', video);
   setLookData('ytmlsLookNext', lookPlaces.next ? 'on' : '');
   const toggle = page.querySelector('ytmusic-av-toggle');
   // The box it is in (YouTube Music's own) does not decide its place.
@@ -3443,7 +3237,7 @@ function lookMissed(page, places) {
 function clearLookForm(page) {
   if (!playerLook()) return;
   lookPlaces = null;
-  for (const key of ['ytmlsLook', 'ytmlsLookVideo', 'ytmlsLookNext', 'ytmlsLookAv']) setLookData(key, '');
+  for (const key of ['ytmlsLook', 'ytmlsLookNext', 'ytmlsLookAv']) setLookData(key, '');
   scrollTextGeneration++;
   if (shell) putLook(shell, null);
   page?.querySelector(':scope > .ytmls-am-look-back')?.remove();
@@ -3455,13 +3249,12 @@ function clearPlayerLook(page) {
   clearLookForm(page);
   if (!root.dataset.ytmlsColumn) return;
   setLookData('ytmlsColumn', '');
-  setLookData('ytmlsShorter', '');
   if (!page) return;
   putLook(page, null);
   for (const name of ['--look-top', '--look-tabs', '--ytmls-look-text']) page.style.removeProperty(name);
   for (const el of page.querySelectorAll('[data-ytmls-look-wrap]')) el.removeAttribute('data-ytmls-look-wrap');
 }
-// The glass cards, or the shade over the melted artwork: behind the page's own parts.
+// The glass cards: behind the page's own parts.
 function makeLookBack(page) {
   if (page.querySelector(':scope > .ytmls-am-look-back')) return;
   const back = document.createElement('div');
@@ -3922,7 +3715,6 @@ function putPageBack() {
     'ytmls-am-side-peek',
     'ytmls-am-video-full'
   );
-  stopVideoMotion?.();
   all('ytmusic-player-page').forEach(page => VIDEO_VARS.forEach(name => page.style.removeProperty(name)));
   all('.ytmls-am-album-actions').forEach(box => box.remove());
   if (fullscreenAmbient) {

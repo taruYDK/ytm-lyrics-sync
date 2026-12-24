@@ -18,6 +18,8 @@ globalThis.YTMLSSettings = (() => {
     valid: value => options.includes(value),
     read: value => (options.includes(value) ? value : fallback)
   });
+  // Values of earlier versions: a backup may hold them, they are read as the usual one.
+  const earlier = (values, spec) => ({...spec, valid: value => spec.valid(value) || values.includes(value)});
   const isNumber = value => typeof value === 'number' && Number.isFinite(value);
   const range = (min, max, fallback) => ({
     kind: 'range',
@@ -75,11 +77,9 @@ globalThis.YTMLSSettings = (() => {
     outroCoverFlight: flag(true), // 曲が変わるとき、次の曲のジャケットを飛ばす
     pauseFadeMs: choice([0, 300, 700], 300), // 一時停止のフェード
     levelSongs: flag(true), // 曲ごとの音量をそろえる
-    playerLook: choice(['now', 'under', 'cards', 'blend'], 'under'), // 再生画面の形（Mac 版の画面）
-    // 動画を画面いっぱいに出す：全画面だけ・いつも。'full' (3.8.6 まで) は前の版の値：'fit' と読む
-    videoStyle: {...choice(['fit', 'both'], 'fit'), valid: value => ['fit', 'both', 'full'].includes(value)},
+    playerLook: earlier(['blend'], choice(['now', 'under', 'cards'], 'under')), // 再生画面の形（Mac 版の画面）
     fullscreenVideoLook: choice(['bar', 'card', 'title'], 'bar'), // 全画面：操作の形（ジャケットも動画も）
-    fullscreenArtwork: choice(['auto', 'melt', 'square'], 'melt'), // 全画面：ジャケットの形
+    fullscreenArtwork: earlier(['auto'], choice(['melt', 'square'], 'melt')), // 全画面：ジャケットの形
     videoBestQuality: flag(true), // 動画を最高画質で再生
     showAvToggle: flag(true), // 再生画面の「曲／動画」ボタン
     lyricsWeight: choice(['light', 'normal', 'heavy'], 'normal'), // 文字の太さ
@@ -100,6 +100,7 @@ globalThis.YTMLSSettings = (() => {
     },
     uiVersion: {...range(0, 100000, 0), kind: 'internal'},
     fullscreenAlign: {...choice(['left', 'center'], 'left'), kind: 'internal'}, // no longer used; kept for older backups
+    videoStyle: old(value => ['fit', 'both', 'full'].includes(value)),
     trackingEnabled: old(value => typeof value === 'boolean'),
     backupReminderThreshold: old(value => Number.isInteger(value) && value >= 1 && value <= 1000),
     wordTrackingStyle: old(value => ['smooth', 'silky'].includes(value))

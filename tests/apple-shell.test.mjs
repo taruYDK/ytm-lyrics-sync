@@ -1158,7 +1158,7 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
   const src = fs.readFileSync(new URL('../src/apple-shell/video.js', import.meta.url), 'utf8');
   const code = src.slice(src.indexOf('const VIDEO_GAP'), src.indexOf('// ---------- 曲 ⇄ 動画'));
   const run = ({
-    style = 'fit',
+    view = false,
     sideLeft = 1100,
     video = true,
     ad = false,
@@ -1218,17 +1218,15 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
       active: () => true,
       playerLook: () => (look ? 'under' : ''),
       lookPlaces: look,
-      growVideo() {},
       clearTimeout() {},
       document: {
         querySelector: q => (q.includes('ytmls-am-left') ? left : null),
-        getElementById: () => null,
+        getElementById: () => (view ? {} : null),
         addEventListener() {}
       },
-      shrinkVideo() {},
       layoutEl: () => ({hasAttribute: name => (name === 'player-page-open' ? open : fullscreen)}),
       root: {
-        dataset: {ytmlsVideoStyle: style},
+        dataset: {},
         classList: {
           toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
           contains: name => classes.has(name)
@@ -1238,7 +1236,7 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
     vm.runInContext(code + ';globalThis.fit = fitVideo;', c);
     c.fit(page);
     const first = {...vars};
-    if (style === 'fit') {
+    if (!view) {
       c.fit(page);
       assert.deepEqual(vars, first, 'the same again: it does not shrink step by step');
     }
@@ -1251,7 +1249,7 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
   };
   // Every holder, whatever its name, is put in the player's place (the video hung half its height too low).
   assert.equal(run().marked, 2);
-  assert.equal(run({style: 'full'}).marked, 2);
+  assert.equal(run({view: true}).marked, 2);
   const css = fs.readFileSync(new URL('../extension/styles/apple-shell.css', import.meta.url), 'utf8');
   for (const part of [String.raw`\[data-ytmls-video-holder\]`, 'video']) {
     const [, body] = css.match(new RegExp(String.raw`\n  ${part}(?::not\(#_\)){3} \{([^}]*inset: 0[^}]*)\}`));
@@ -1277,28 +1275,25 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
   assert.deepEqual(run({sideLeft: 96}).vars, {}, 'the lyrics below: left alone');
   // 広告: in the frame beside the lyrics, or 広告をスキップ lay under them and could not be pressed.
   for (const video of [true, false]) {
-    const ad = run({style: 'full', ad: true, video});
+    const ad = run({ad: true, video});
     assert.equal(ad.full, false);
     assert.equal(ad.vars['--ytmls-am-video-max'], '972px');
   }
-  const full = run({style: 'full'});
+  const full = run({view: true});
   assert.equal(full.full, true);
   assert.deepEqual(
     full.vars,
     {
       '--ytmls-am-video-x': '-96px',
-      '--ytmls-am-video-y': '-200px',
-      // 曲／動画: under the top bar's left buttons (531 to 16), its middle on the tabs' (145 to 100).
-      '--ytmls-am-av-x': '-515px',
-      '--ytmls-am-av-y': '-45px'
+      '--ytmls-am-video-y': '-200px'
     },
     'to the corner'
   );
-  assert.equal(run({style: 'full', innerWidth: 900}).full, false, 'not in a narrow window');
-  assert.equal(run({style: 'full', fullscreen: true}).full, false, "not in YouTube Music's own fullscreen");
+  assert.equal(run({view: true, innerWidth: 900}).full, false, 'not in a narrow window');
+  assert.equal(run({view: true, fullscreen: true}).full, false, "not in YouTube Music's own fullscreen");
 });
 
-test('曲 ⇄ 動画 over the whole window: it moves only right after the press, and starts exactly over the cover', () => {
+test('the press of 曲 counts only for the change right after it; the video grows exactly out of its frame', () => {
   const src = fs.readFileSync(new URL('../src/apple-shell/video.js', import.meta.url), 'utf8');
   const c = vm.createContext({
     innerWidth: 1440,
@@ -1323,7 +1318,7 @@ test('曲 ⇄ 動画 over the whole window: it moves only right after the press,
   const box = {left: 200, top: 150, width: 480, height: 480};
   const at = c.place(box);
   assert.equal(at.clip, 'inset(150px 760px 270px 200px round 12px)');
-  // The small picture still covers all of the cover's place.
+  // The small picture still covers all of the frame's place.
   const [x, y] = at.origin.split(' ').map(parseFloat);
   assert.ok(x * (1 - at.scale) <= 200.5 && x + (1440 - x) * at.scale >= 679.5);
   assert.ok(y * (1 - at.scale) <= 150.5 && y + (900 - y) * at.scale >= 629.5);

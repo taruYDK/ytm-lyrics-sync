@@ -1988,16 +1988,10 @@ html.ytmls-am.ytmls-am.ytmls-am
   > ytmusic-player {
   transition: none !important;
 }
-/* The artwork melted into the window (溶かす) or the video filling it: made smaller, their edges showed
-   as a frame while it opened and closed. The page only fades. */
-html.ytmls-am.ytmls-am.ytmls-am:is([data-ytmls-look='blend'], .ytmls-am-video-full)
+/* The video filling the window, behind the fullscreen lyrics: no scale of the page around it. */
+html.ytmls-am.ytmls-am.ytmls-am.ytmls-am-video-full
   ytmusic-app-layout:not([is-mweb-modernization-enabled]):not([player-fullscreened])
-  > ytmusic-player-page[slot='player-page']:not(#_),
-html.ytmls-am.ytmls-am.ytmls-am[data-ytmls-look='blend']
-  ytmusic-app-layout:not([player-fullscreened])
-  > ytmusic-player-page[slot='player-page']
-  #main-panel
-  > ytmusic-player:not([video-mode]):not(#_) {
+  > ytmusic-player-page[slot='player-page']:not(#_) {
   transform: none !important;
 }
 /* While it opens or closes, nothing inside the page is blurred: not the frosted glass (tabs,
@@ -2747,11 +2741,7 @@ html.ytmls-am
   border-radius: 0 !important;
 }
 
-html.ytmls-am {
-  --ytmls-am-video-shade:
-    linear-gradient(90deg, transparent 35%, rgb(0 0 0 / 0.68) 62%), linear-gradient(rgb(0 0 0 / 0.5), transparent 16%);
-}
-/* The video over the whole window, behind the lyrics (under the fullscreen lyrics; on the page with 「動画を画面いっぱいに出す」: いつも). The shade on the right keeps the lyrics readable. */
+/* The video over the whole window, behind the fullscreen lyrics. The view has the shades (below). */
 html.ytmls-am.ytmls-am-video-full
   ytmusic-player-page
   #main-panel
@@ -2776,76 +2766,14 @@ html.ytmls-am.ytmls-am-video-full
   video:not(#_):not(#_):not(#_) {
   object-fit: cover !important;
 }
-html.ytmls-am.ytmls-am-video-full
-  ytmusic-player-page
-  #main-panel
-  > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER'])::after {
-  content: '' !important;
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: var(--ytmls-am-video-shade) !important;
-}
-/* While it grows out of the cover, or shrinks back into it (video.js): the cover left in its place,
-   and the last picture of the video under the same shade. */
-.ytmls-am-video-layer {
-  position: fixed;
-  overflow: hidden;
-  pointer-events: none;
-}
-img.ytmls-am-video-layer {
-  border-radius: 12px;
-  object-fit: cover;
-}
-.ytmls-am-video-layer > div {
-  position: absolute;
-  inset: 0;
-}
-.ytmls-am-video-layer > div > canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.ytmls-am-video-layer > div::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--ytmls-am-video-shade);
-}
-/* The empty column lets presses through to the video (play and pause); what is in it still takes them. */
 html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel {
   justify-content: flex-start !important;
   overflow: visible !important;
-  pointer-events: none;
 }
-html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel > * {
-  pointer-events: auto;
-}
-/* 曲／動画 in the corner, on a darker ground (the picture may be white there); away while the mouse
-   rests (video.js). */
-html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel ytmusic-av-toggle {
-  pointer-events: none;
-  transition: opacity 0.35s ease;
-}
-html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel ytmusic-av-toggle .av-toggle {
-  translate: var(--ytmls-am-av-x, 0px) var(--ytmls-am-av-y, 0px);
-  pointer-events: auto;
-}
-/* Over the video (here and in the fullscreen lyrics): the picture may be white or black behind it, so a
-   darker ground with a fine light edge. */
-html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel ytmusic-av-toggle .av-toggle:not(#_),
+/* Over the video the picture may be white or black behind 曲／動画: a darker ground with a fine light edge. */
 html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-av:not(#_) {
   background: rgb(0 0 0 / 0.42) !important;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16) !important;
-}
-html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel ytmusic-av-toggle[data-ytmls-rest] {
-  opacity: 0 !important;
-}
-/* Not seen, not pressed: a finger there only brings it back (video.js). */
-html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel ytmusic-av-toggle[data-ytmls-rest] .av-toggle {
-  pointer-events: none;
 }
 
 /* Shuffle and repeat at the ends of the fullscreen lyrics' playback row: smaller and quieter, in the
@@ -4024,18 +3952,7 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
    The page's video already covers the window, behind everything: the view lets it through and the rest
    of the page is hidden. Nothing is copied or moved, so it plays on as it is. When the next song has no
    video, ytmls-am-video-full goes and the usual view (artwork, moving background) is back. The page is
-   hidden only while the view is open; the view's own look stays until it has faded away. With
-   the Now Playing page closed ytmls-am-video-full stays, but there is no video behind: the usual view. */
-/* The view has shades of its own (below): the page's goes as they come, and is back as they go. */
-html.ytmls-am-video-full.ytmls-am-page-open ytmusic-player-page #main-panel > ytmusic-player[video-mode]::after {
-  transition: opacity 0.2s ease;
-}
-html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open
-  ytmusic-player-page
-  #main-panel
-  > ytmusic-player[video-mode]::after {
-  opacity: 0;
-}
+   hidden only while the view is open; the view's own look stays until it has faded away. */
 html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen {
   background: transparent;
 }
@@ -4156,7 +4073,6 @@ html.ytmls-am-video-full.ytmls-am-page-open
   transition: opacity 0.4s ease;
 }
 html.ytmls-am-video-full.ytmls-am-page-open .ytmls-full-shade,
-#ytmls-fullscreen[data-melt-wide='true'] > .ytmls-full-shade-lyrics,
 #ytmls-fullscreen[data-melt='true'] > .ytmls-full-shade-controls {
   display: block;
 }

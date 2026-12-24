@@ -160,7 +160,7 @@ function videoPlaceDiagnostics() {
       `${elementName(el)}(${rectText(el.getBoundingClientRect())} ${cs.position} top:${cs.top} margin:${cs.marginTop} pad:${cs.paddingTop} moved:${moved})`
     );
   }
-  return `mode=${player.hasAttribute('video-mode') ? 'video' : 'song'} style=${document.documentElement.dataset.ytmlsVideoStyle || '-'} natural=${video.videoWidth}x${video.videoHeight} fit=${getComputedStyle(video).objectFit}/${getComputedStyle(video).objectPosition} ${parts.join(' < ')}`;
+  return `mode=${player.hasAttribute('video-mode') ? 'video' : 'song'} natural=${video.videoWidth}x${video.videoHeight} fit=${getComputedStyle(video).objectFit}/${getComputedStyle(video).objectPosition} ${parts.join(' < ')}`;
 }
 
 // YouTube Music's notification popups (the Mac-style screen restyles them): their element names,

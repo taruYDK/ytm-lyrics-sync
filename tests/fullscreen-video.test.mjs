@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const read = path => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 // The page's switch as YouTube Music has it: 曲 and 動画, and which one is on.
-function setup({style = 'full', width = 1440, open = true, showAvToggle, mode = 'ATV', noVideo = false} = {}) {
+function setup({width = 1440, open = true, showAvToggle, mode = 'ATV', noVideo = false} = {}) {
   const side = name => ({name, classList: {contains: c => c === `${name}-button`}});
   const buttons = {'.song-button': side('song'), '.video-button': side('video')};
   const toggle = {querySelector: selector => buttons[selector]};
@@ -14,7 +14,6 @@ function setup({style = 'full', width = 1440, open = true, showAvToggle, mode = 
     innerWidth: width,
     document: {
       documentElement: {
-        dataset: {ytmlsVideoStyle: style},
         classList: {contains: name => name === 'ytmls-am-page-open' && open}
       }
     },
@@ -37,7 +36,6 @@ test('fullscreen 曲／動画: only where a press would change what is behind th
   };
   assert.equal(shown(), true);
   assert.equal(shown({mode: 'OMV'}), true);
-  assert.equal(shown({style: 'fit'}), true, 'a frame on the page: the video is behind the lyrics all the same');
   assert.equal(shown({width: 900}), false, 'a narrow window neither');
   assert.equal(shown({open: false}), false, 'the Now Playing page is closed');
   assert.equal(shown({showAvToggle: false}), false, 'hidden by its setting');
@@ -45,13 +43,10 @@ test('fullscreen 曲／動画: only where a press would change what is behind th
   assert.equal(shown({noVideo: true, mode: 'OMV'}), true, 'but the way back to the song stays');
 });
 
-test('fullscreen video: the page changes over as before when no view is open', () => {
+test('fullscreen video: the soft change is the view’s own; the page only changes over', () => {
   const {context} = setup();
   assert.equal(context.ytmlsFullscreenVideoChange(true, null), null);
   const video = read('src/apple-shell/video.js');
-  // Its own soft change in the view; the page's growing and shrinking only outside it.
-  assert.match(video, /if \(wasFull && !inView\) shrinkVideo\(page, player\);/);
-  assert.match(video, /if \(!wasFull && !inView\) growVideo\(page, player\);/);
   assert.match(
     video,
     /root\.classList\.contains\('ytmls-fullscreen-open'\)\) \{[^}]*?if \(next && waitForPicture\(page, player\)\) return;/,
@@ -73,12 +68,8 @@ test('fullscreen 歌詞 off: lyrics, next-song card and their shade go; only ove
 
 test('fullscreen over the video: one shade at a time, as the view opens, closes and changes over', () => {
   const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
-  // The page's own shade goes and comes back softly with the view (it went in one frame: bright, then double).
-  assert.match(css, /ytmusic-player\[video-mode\]::after \{ transition: opacity 0\.2s ease; \}/);
-  assert.match(
-    css,
-    /ytmls-fullscreen-open ytmusic-player-page #main-panel > ytmusic-player\[video-mode\]::after \{ opacity: 0; \}/
-  );
+  // Only the view has shades: the page has none of its own under them.
+  assert.doesNotMatch(css, /ytmusic-player\[video-mode\][^{]*::after/);
   // The copy of the video takes the shades as they are (歌詞 off: none), not always the full one.
   assert.match(read('src/content/fullscreen-video.js'), /same\.style\.opacity = getComputedStyle\(shade\)\.opacity;/);
   // A press that led to nothing is too old for a later song: its picture is not used (takeVideoPress).
@@ -117,68 +108,6 @@ test('fullscreen: Tab goes round inside the view, over what can be seen', () => 
   assert.equal(press(all[0], true), 'lyrics');
   assert.equal(press(box, true), 'lyrics');
   assert.equal(press(all[0]), 'browser', 'in between the browser moves on by itself');
-});
-
-test('曲／動画 over the whole-window video: away while the mouse rests, back as it moves', () => {
-  const source = read('src/apple-shell/video.js');
-  const marks = new Set();
-  const state = {hover: false, focus: false, full: true};
-  let now = 0;
-  let due = null;
-  const handlers = {};
-  const toggle = {
-    hasAttribute: name => marks.has(name),
-    setAttribute: name => marks.add(name),
-    removeAttribute: name => marks.delete(name),
-    matches: () => state.hover,
-    querySelector: () => state.focus
-  };
-  const context = vm.createContext({
-    performance: {now: () => now},
-    root: {classList: {contains: name => name === 'ytmls-am-video-full' && state.full}},
-    document: {
-      querySelector: q => (q.includes('[data-') && !marks.size ? null : toggle),
-      addEventListener: (type, fn) => (handlers[type] = fn)
-    },
-    clearTimeout: () => (due = null),
-    setTimeout: fn => (due = fn)
-  });
-  const start = source.indexOf('let avRestTimer');
-  vm.runInContext(source.slice(start, source.indexOf('// Every element between the player', start)), context);
-  const rest = () => {
-    now += 2500;
-    due();
-    return marks.has('data-ytmls-rest');
-  };
-  handlers.pointermove({pointerType: 'mouse'});
-  assert.equal(rest(), true);
-  now += 1000;
-  handlers.pointermove({pointerType: 'mouse'});
-  assert.equal(marks.size, 0, 'the mouse moves: back');
-  state.hover = true;
-  assert.equal(rest(), false, 'not from under the pointer');
-  state.hover = false;
-  state.focus = true;
-  assert.equal(rest(), false, 'nor while chosen with the keyboard');
-  state.focus = false;
-  // A finger where it is hidden: only after its tap, which would press it otherwise.
-  assert.equal(rest(), true);
-  now += 1000;
-  due = null;
-  handlers.pointerdown({pointerType: 'touch'});
-  assert.equal(marks.size, 1, 'still hidden during the tap');
-  handlers.pointerup({pointerType: 'touch'});
-  assert.equal(marks.size, 1);
-  due();
-  assert.equal(marks.size, 0, 'then it is there');
-  state.full = false;
-  assert.equal(rest(), false, 'only over the video');
-  const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
-  assert.match(
-    css,
-    /html\.ytmls-am\.ytmls-am-video-full [^{]*ytmusic-av-toggle\[data-ytmls-rest\] \{ opacity: 0 !important; \}/
-  );
-  assert.match(css, /ytmusic-av-toggle\[data-ytmls-rest\] \.av-toggle \{ pointer-events: none; \}/);
 });
 
 test("fullscreen 曲／動画: the look and the glass bead of the page's own switch", () => {
@@ -273,14 +202,7 @@ test('letters in the middle at any zoom: the times and YouTube Music’s own swi
   assert.equal((title + 2 + artist) % 2, 0);
 });
 
-test('the video: in a frame on the page, over the window in fullscreen; いつも is a choice of its own', () => {
-  const settings = vm.runInNewContext(`${read('extension/shared/settings-schema.js')};globalThis.YTMLSSettings`);
-  // The value up to 3.8.6 is not taken over (the page and the fullscreen looked the same with it), but a
-  // backup that holds it can still be restored.
-  assert.notEqual(settings.valid('videoStyle', 'full'), false);
-  assert.equal(settings.valid('videoStyle', 'wide'), false);
-  assert.match(read('extension/shared/settings-schema.js'), /videoStyle: \{ \.\.\.choice\(\['fit', 'both'\], 'fit'\)/);
-  assert.match(read('src/content/lyrics-panel.js'), /STATE\.videoStyle === 'both' \? 'full' : 'fit'/);
+test('the video: in a frame on the page, over the window in fullscreen, moving between the two', () => {
   const js = read('src/content/practice-fullscreen.js');
   assert.match(
     js,

@@ -175,19 +175,13 @@ test('fullscreen buttons: at once, and 前へ／次へ slide as in the toolbar',
 
 test('no edges or dots left over while something changes', () => {
   const css = read('extension/styles/apple-shell.css');
-  // The melted artwork and the video over the whole window are not made smaller with the page.
-  const still = css.slice(css.indexOf('/* The artwork melted into the window (溶かす)'));
-  assert.match(
-    still.slice(0, 900),
-    /:is\(\[data-ytmls-look='blend'\], \.ytmls-am-video-full\)[^{]*\{ transform: none !important; \}/
-  );
+  // The video over the whole window is not made smaller with the page.
+  const still = css.slice(css.indexOf('/* The video filling the window, behind the fullscreen lyrics'));
+  assert.match(still.slice(0, 900), /\.ytmls-am-video-full[^{]*\{ transform: none !important; \}/);
   // 消音: the line is gone past its end, with its round tip.
   const [, dash, gap] = css.match(/\.ytmls-slash \{[^}]*stroke-dasharray: ([\d.]+) ([\d.]+);/).map(Number);
   const offset = Number(css.match(/\.ytmls-slash \{[^}]*stroke-dashoffset: ([\d.]+);/)[1]);
   assert.ok(offset > dash && dash + gap - offset > 1, 'nothing of it on the line, nor of the next dash');
-  // 動画 → 曲: the shade shrinks with the picture.
-  assert.match(css, /\.ytmls-am-video-layer > div::after \{/);
-  assert.match(read('src/apple-shell/video.js'), /picture\.animate\(\s*\[\s*\{scale: 1,/);
   // 取得済み・ほかの候補を検索中: only when it takes a while.
   assert.match(
     read('extension/styles/style.css'),

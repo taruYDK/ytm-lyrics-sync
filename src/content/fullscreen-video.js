@@ -83,7 +83,7 @@ globalThis.ytmlsFullscreenVideoChange = (toVideo, still) => {
   const cover = toVideo && box.querySelector('.ytmls-full-cover');
   const at = cover && !cover.hidden && cover.getBoundingClientRect();
   if (at?.width) {
-    const melted = !box.melt ? '' : box.dataset.meltWide === 'true' ? ' is-melted is-wide' : ' is-melted';
+    const melted = box.melt ? ' is-melted' : '';
     const copy = fullscreenNowPart('img', `ytmls-full-cover-copy${melted}`, {alt: '', 'aria-hidden': 'true'});
     copy.src = cover.currentSrc || cover.src;
     for (const side of ['left', 'top', 'width', 'height']) copy.style[side] = `${at[side]}px`;

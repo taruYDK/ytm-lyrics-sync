@@ -375,7 +375,6 @@ const PAGE_SETTINGS = [
   'outroCoverFlight',
   'showAvToggle',
   'playerLook',
-  'videoStyle',
   'fullscreenVideoLook',
   'fullscreenArtwork',
   'lyricsWeight',
@@ -1138,7 +1137,7 @@ function applySettingChanges(changes) {
     applySettings();
     scheduleTrackingRealignment();
   }
-  if (changes.wordGlow || changes.showAvToggle || changes.videoStyle || changes.playerLook) applySettings();
+  if (changes.wordGlow || changes.showAvToggle || changes.playerLook) applySettings();
   if (changes.lyricsWeight || changes.lyricsSpacing) applyLyricsTypeSettings();
   // Turned on in the outro: the card comes now; turned off: it goes.
   if (changes.outroNextSong && typeof showOutroNext === 'function') {
@@ -3095,7 +3094,7 @@ function videoPlaceDiagnostics() {
       `${elementName(el)}(${rectText(el.getBoundingClientRect())} ${cs.position} top:${cs.top} margin:${cs.marginTop} pad:${cs.paddingTop} moved:${moved})`
     );
   }
-  return `mode=${player.hasAttribute('video-mode') ? 'video' : 'song'} style=${document.documentElement.dataset.ytmlsVideoStyle || '-'} natural=${video.videoWidth}x${video.videoHeight} fit=${getComputedStyle(video).objectFit}/${getComputedStyle(video).objectPosition} ${parts.join(' < ')}`;
+  return `mode=${player.hasAttribute('video-mode') ? 'video' : 'song'} natural=${video.videoWidth}x${video.videoHeight} fit=${getComputedStyle(video).objectFit}/${getComputedStyle(video).objectPosition} ${parts.join(' < ')}`;
 }
 
 // YouTube Music's notification popups (the Mac-style screen restyles them): their element names,
@@ -3687,7 +3686,6 @@ function applySettings() {
   // YouTube Music's 曲／動画 switch hidden (playing-screen.css).
   setData(document.documentElement, 'ytmlsAvHidden', String(Boolean(STATE.enabled && STATE.showAvToggle === false)));
   // How the video is shown (apple-shell.js fitVideo, apple-shell.css).
-  setData(document.documentElement, 'ytmlsVideoStyle', STATE.enabled && STATE.videoStyle === 'both' ? 'full' : 'fit');
   // The form of the Now Playing page (apple-shell.js fitPlayerLook, player-looks.css).
   setData(document.documentElement, 'ytmlsPlayerLook', STATE.enabled ? STATE.playerLook || 'under' : '');
   if (resyncButtonEl && resyncButtonEl.hidden !== !STATE.enabled) resyncButtonEl.hidden = !STATE.enabled;
@@ -9356,10 +9354,10 @@ function startOutroCoverFlight(videoId) {
   outroFlownAt = performance.now();
   // Off with the setting 曲が変わるときジャケットを飛ばす (sync outroCoverFlight): the usual change.
   if (STATE.outroCoverFlight === false) return;
-  // Nor onto the artwork melted into the window (再生画面の形：溶かす): as large as that, the copy flew
+  // Nor onto the artwork melted into the window (全画面：溶かす): as large as that, the copy flew
   // over the title and the controls.
   const view = typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected ? practiceFullscreen : null;
-  if (view ? view.melt : document.documentElement?.dataset?.ytmlsLook === 'blend') return;
+  if (view?.melt) return;
   if (typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled()) return;
   const target = outroFlightTarget();
   const to = target?.img.getBoundingClientRect();
@@ -9923,10 +9921,7 @@ function scrollCurrentLineIntoView(lineEl, behavior = 'smooth') {
     pendingReturnToCurrent = true;
     return false;
   }
-  // The same place in every form of the Now Playing page: as if the list were as long as in the
-  // others where it ends higher (apple-shell.js, playerLookPlaces: shorter).
-  const shorter = Number(document.documentElement.dataset?.ytmlsShorter) || 0;
-  const focusHeight = ((height + shorter) * STATE.trackingPosition) / 100;
+  const focusHeight = (height * STATE.trackingPosition) / 100;
   const listRect = scroller.getBoundingClientRect();
   const lineRect = lineEl.getBoundingClientRect();
   const start = scroller.scrollTop;
@@ -12054,8 +12049,7 @@ function closePracticeFullscreen(animate = true) {
   returnPracticeMoreMenu(box);
   if (box.glassPainted) document.removeEventListener('ytmls-glass-artwork-painted', box.glassPainted);
   // The video goes back into its frame once the view is gone: the page waits for that.
-  const toFrame = document.documentElement.dataset.ytmlsVideoStyle !== 'full';
-  const waiting = animate !== false && fadeInPageOverVideo(toFrame) && toFrame;
+  const waiting = animate !== false && fadeInPageOverVideo(true);
   // The page underneath moves again from the moment the lyrics start to fade away.
   document.documentElement.classList.remove('ytmls-fullscreen-open');
   // The page is drawn again before the artwork flies back into it (it measures where to land).
@@ -12107,7 +12101,7 @@ function closePracticeFullscreen(animate = true) {
       );
   leaving.finished.then(finish, finish);
 }
-// 動画の「画面いっぱい」: the page's video is the view's background, with the rest of the page hidden
+// Over the video: the page's video is the view's background, with the rest of the page hidden
 // (apple-shell.css). As the view closes, what was hidden comes back softly, not in one frame.
 // wait: hidden for now, until called again.
 function fadeInPageOverVideo(wait = false) {
@@ -13909,7 +13903,7 @@ globalThis.ytmlsFullscreenVideoChange = (toVideo, still) => {
   const cover = toVideo && box.querySelector('.ytmls-full-cover');
   const at = cover && !cover.hidden && cover.getBoundingClientRect();
   if (at?.width) {
-    const melted = !box.melt ? '' : box.dataset.meltWide === 'true' ? ' is-melted is-wide' : ' is-melted';
+    const melted = box.melt ? ' is-melted' : '';
     const copy = fullscreenNowPart('img', `ytmls-full-cover-copy${melted}`, {alt: '', 'aria-hidden': 'true'});
     copy.src = cover.currentSrc || cover.src;
     for (const side of ['left', 'top', 'width', 'height']) copy.style[side] = `${at[side]}px`;
@@ -13964,34 +13958,16 @@ function copyFullscreenBackground(box) {
 
 // Feature: fullscreen-melt.js
 // ---------- 全画面：窓に溶けたジャケット ----------
-// The artwork as the Now Playing page has it in its form 溶かす (player-looks.js, player-looks.css): in the
-// same place with the same soft edge. From that form the one lies exactly over the other, so on opening and
-// closing only the tabs, the buttons and the lyrics change.
+// 全画面：ジャケットの形 (sync fullscreenArtwork). melt: the whole artwork at the left, as high as the window,
+// its right edge melting into the background (player-looks.css). square: by the title, as on the page.
 // The view's own artwork is used: it only moves from the title's side to a layer behind the lyrics.
-// 全画面：ジャケットの形 (sync fullscreenArtwork): melt and square whatever the page's form is, auto as the
-// page. By the form that was chosen, not by whether the page took it.
 function fullscreenMelts() {
   // The smaller layouts of the view have no room beside the lyrics.
-  if (innerWidth < 980 || innerHeight < 560) return false;
-  if (STATE.fullscreenArtwork === 'melt') return true;
-  return STATE.fullscreenArtwork !== 'square' && document.documentElement.dataset.ytmlsPlayerLook === 'blend';
-}
-// Beside a page that is melted itself, half a window of artwork looked the same in both: here it covers the
-// whole window then, as the video does. Not with 再生画面に合わせる, which asks for the same.
-function fullscreenMeltsWide() {
-  return STATE.fullscreenArtwork === 'melt' && document.documentElement.dataset.ytmlsPlayerLook === 'blend';
+  return innerWidth >= 980 && innerHeight >= 560 && STATE.fullscreenArtwork !== 'square';
 }
 function placeFullscreenCover(box) {
   const melt = fullscreenMelts();
-  const wide = String(melt && fullscreenMeltsWide());
-  const widened = box.dataset.meltWide !== wide;
-  if (widened) box.dataset.meltWide = wide;
-  if (Boolean(box.melt) === melt) {
-    if (melt && widened && playerFeedbackEnabled()) {
-      box.melt.animate([{opacity: 0}, {opacity: 1}], {duration: 320, easing: 'ease'});
-    }
-    return;
-  }
+  if (Boolean(box.melt) === melt) return;
   const cover = box.querySelector('.ytmls-full-cover');
   const head = box.querySelector('.ytmls-full-head');
   if (!cover || !head) return;
@@ -14027,8 +14003,8 @@ function updateFullscreenNoLyrics(box, noLyrics = box.noLyrics) {
   const value = noLyrics && box.melt && !video ? 'beside' : String(noLyrics);
   setPracticeNoLyrics(box, value, box.querySelector('.ytmls-full-list'));
 }
-// Opening and closing over the page's same picture: a fade in place, without a step. The lyrics and the
-// controls of the one are gone before those of the other come (at once, every line was seen twice).
+// Opening and closing: the lyrics and the controls of the one are gone before those of the other come (at
+// once, every line was seen twice).
 function meltFullscreen(box, opening) {
   // From or to as faint as each is by itself (the corners show only near the pointer).
   const fade = (el, timing) => el.animate([opening ? {opacity: 0} : {}, opening ? {} : {opacity: 0}], timing);
@@ -14040,31 +14016,46 @@ function meltFullscreen(box, opening) {
   )) {
     fade(el, parts);
   }
-  if (box.dataset.meltWide === 'true') return widenFullscreen(box, opening);
+  if (growFullscreenCover(box, opening)) {
+    return fade(box, {
+      ...(opening ? {duration: 170} : {delay: 230, duration: 170, fill: 'forwards'}),
+      easing: 'ease'
+    });
+  }
   return fade(box, opening ? {duration: 360, easing: 'ease'} : {duration: 280, easing: 'ease', fill: 'forwards'});
 }
-// From the page's picture (60% of the window, on the left) over the whole window, and back. It lies exactly
-// on the page's while the view fades in or out: only one picture is seen. Its edge is soft while it moves.
-function widenFullscreen(box, opening) {
-  const move = (small, large, timing) =>
-    box.melt.animate(opening ? [small, large] : [large, small], {fill: opening ? 'backwards' : 'forwards', ...timing});
-  const scale = Math.max(0.6 * innerWidth, innerHeight) / Math.max(innerWidth, innerHeight);
+// The artwork grows out of its place on the page, and goes back there. It lies exactly on the page's while the
+// view fades in or out, so only one picture is seen. Its edge melts on the way.
+function growFullscreenCover(box, opening) {
+  const cover = box.querySelector('.ytmls-full-cover');
+  if (!cover || cover.hidden || document.documentElement.matches('.ytmls-am-video-full.ytmls-am-page-open'))
+    return false;
+  if (!opening) settlePageCover();
+  const from = practiceCoverSource()?.rect;
+  const to = box.melt.getBoundingClientRect();
+  if (!from || !to.width) return false;
+  const scale = from.width / to.width;
+  const small = {
+    transform: `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${scale})`,
+    transformOrigin: '0 0',
+    borderRadius: `${16 / scale}px`
+  };
+  const large = {transform: 'none', transformOrigin: '0 0', borderRadius: '0px'};
+  const move = (first, last, timing) =>
+    box.melt.animate(opening ? [first, last] : [last, first], {fill: opening ? 'backwards' : 'forwards', ...timing});
   move(
-    {transform: `translateX(${-0.2 * innerWidth}px) scale(${scale})`},
-    {transform: 'none'},
+    small,
+    large,
     opening
       ? {delay: 110, duration: 520, easing: 'cubic-bezier(.35,0,.15,1)'}
-      : {delay: 50, duration: 280, easing: 'cubic-bezier(.4,0,.2,1)'}
+      : {delay: 30, duration: 300, easing: 'cubic-bezier(.4,0,.2,1)'}
   );
   move(
-    {maskPosition: '100% 0'},
     {maskPosition: '0% 0'},
-    opening ? {delay: 330, duration: 300, easing: 'ease-in'} : {duration: 90, easing: 'ease-out'}
+    {maskPosition: '100% 0'},
+    opening ? {delay: 110, duration: 360, easing: 'ease-out'} : {delay: 90, duration: 240, easing: 'ease-in'}
   );
-  return box.animate(opening ? [{opacity: 0}, {}] : [{}, {opacity: 0}], {
-    ...(opening ? {duration: 170} : {delay: 230, duration: 170, fill: 'forwards'}),
-    easing: 'ease'
-  });
+  return true;
 }
 
 // Feature: side-lyrics.js

@@ -201,7 +201,7 @@ const data = {
   tokens,
   english,
   manifest: shown,
-  seed: {local: {ytmlsLocalLyricsV200: saved}, sync: {videoStyle: 'both'}}
+  seed: {local: {ytmlsLocalLyricsV200: saved}, sync: {}}
 };
 const setup = `var tryPage = ${json(data)};
 ${opener({'popup/popup.html': settings})}

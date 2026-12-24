@@ -399,7 +399,6 @@ function putPageBack() {
     'ytmls-am-side-peek',
     'ytmls-am-video-full'
   );
-  stopVideoMotion?.();
   all('ytmusic-player-page').forEach(page => VIDEO_VARS.forEach(name => page.style.removeProperty(name)));
   all('.ytmls-am-album-actions').forEach(box => box.remove());
   if (fullscreenAmbient) {

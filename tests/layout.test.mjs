@@ -61,12 +61,7 @@ test('docs: the links between the pages of explanation lead somewhere', () => {
 test('Fullscreen lyrics over the video: only the video of the page shows, and the usual view is untouched', () => {
   const css = fs.readFileSync(new URL('styles/apple-shell.css', root), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const end = css.indexOf('.ytmls-full-shade {');
-  const part = css.slice(
-    css.indexOf(
-      'html.ytmls-am-video-full.ytmls-am-page-open ytmusic-player-page #main-panel > ytmusic-player[video-mode]::after {'
-    ),
-    end
-  );
+  const part = css.slice(css.indexOf('html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen {'), end);
   // The shades after them are not drawn without the video either.
   assert.match(css.slice(end), /^\.ytmls-full-shade \{[^}]*display: none;/);
   const rules = [...part.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body]);

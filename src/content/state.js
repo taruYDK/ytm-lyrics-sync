@@ -29,7 +29,6 @@ const PAGE_SETTINGS = [
   'outroCoverFlight',
   'showAvToggle',
   'playerLook',
-  'videoStyle',
   'fullscreenVideoLook',
   'fullscreenArtwork',
   'lyricsWeight',

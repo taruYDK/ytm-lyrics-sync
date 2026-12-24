@@ -288,10 +288,10 @@ function startOutroCoverFlight(videoId) {
   outroFlownAt = performance.now();
   // Off with the setting 曲が変わるときジャケットを飛ばす (sync outroCoverFlight): the usual change.
   if (STATE.outroCoverFlight === false) return;
-  // Nor onto the artwork melted into the window (再生画面の形：溶かす): as large as that, the copy flew
+  // Nor onto the artwork melted into the window (全画面：溶かす): as large as that, the copy flew
   // over the title and the controls.
   const view = typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected ? practiceFullscreen : null;
-  if (view ? view.melt : document.documentElement?.dataset?.ytmlsLook === 'blend') return;
+  if (view?.melt) return;
   if (typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled()) return;
   const target = outroFlightTarget();
   const to = target?.img.getBoundingClientRect();

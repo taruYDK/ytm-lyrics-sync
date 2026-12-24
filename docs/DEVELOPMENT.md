@@ -43,7 +43,7 @@ npm run format   # 書き方（字下げ・改行・引用符）をそろえる�
 | --- | --- |
 | `manifest.json` | 拡張機能の設定（読み込むファイルの順番もここ）。一番上に置く決まり |
 | `page/` | YouTube Music のページで動くもの。`content.js`・`apple-shell.js` は生成物。`player-bridge.js`・`bridge-channel.js`：YouTube Music 本体から再生位置などを受け取る。`music-glass.js`・`liquid-glass.js`：背景とガラス。`button-springs.js`：ボタンのばね。`volume-memory.js`：音量の記憶 |
-| `styles/` | YouTube Music のページの見た目。`style.css`：歌詞まわり。`apple-shell.css`：Mac 風の画面。`music-glass.css`・`liquid-glass.css`：背景とガラス。`player-looks.css`：再生画面の形（歌詞の列は 4 つの形で共通＝`data-ytmls-column`、部品の置き方は形ごと＝`data-ytmls-look`）。`playing-screen.css`：再生バー・上のバー・再生画面の開き閉じ |
+| `styles/` | YouTube Music のページの見た目。`style.css`：歌詞まわり。`apple-shell.css`：Mac 風の画面。`music-glass.css`・`liquid-glass.css`：背景とガラス。`player-looks.css`：再生画面の形（歌詞の列は 3 つの形で共通＝`data-ytmls-column`、部品の置き方は形ごと＝`data-ytmls-look`）。`playing-screen.css`：再生バー・上のバー・再生画面の開き閉じ |
 | `popup/` | 設定画面。見た目は `popup.css` の1つだけ（足すときも別のファイルを重ねず、当てはまる章の行を直す。`!important` は「隠す」「動きを減らす」などの決まった行だけ。テストが見張る）。`provider-list.js`：歌詞の提供元の並び。`backup-view.js`：バックアップの画面を設定に重ねて出す |
 | `backup/` | バックアップと保存データの画面。`confirm.js`：削除・復元の確認。`after-change.js`：「元に戻す」と再読み込みのボタン |
 | `background/` | 裏方。`background.js`：通信の受け付け（決まったページ・決まった方式だけ）。`storage-broker.js`：保存の受け付けと、バックアップの画面の「元に戻す」の記録。`readings-*`：ふりがなの辞書を引く所 |

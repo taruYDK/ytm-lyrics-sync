@@ -6,8 +6,7 @@ function closePracticeFullscreen(animate = true) {
   returnPracticeMoreMenu(box);
   if (box.glassPainted) document.removeEventListener('ytmls-glass-artwork-painted', box.glassPainted);
   // The video goes back into its frame once the view is gone: the page waits for that.
-  const toFrame = document.documentElement.dataset.ytmlsVideoStyle !== 'full';
-  const waiting = animate !== false && fadeInPageOverVideo(toFrame) && toFrame;
+  const waiting = animate !== false && fadeInPageOverVideo(true);
   // The page underneath moves again from the moment the lyrics start to fade away.
   document.documentElement.classList.remove('ytmls-fullscreen-open');
   // The page is drawn again before the artwork flies back into it (it measures where to land).
@@ -59,7 +58,7 @@ function closePracticeFullscreen(animate = true) {
       );
   leaving.finished.then(finish, finish);
 }
-// 動画の「画面いっぱい」: the page's video is the view's background, with the rest of the page hidden
+// Over the video: the page's video is the view's background, with the rest of the page hidden
 // (apple-shell.css). As the view closes, what was hidden comes back softly, not in one frame.
 // wait: hidden for now, until called again.
 function fadeInPageOverVideo(wait = false) {

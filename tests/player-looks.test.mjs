@@ -4,15 +4,15 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const read = name => fs.readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
-const looks = ['under', 'cards', 'blend'];
+const looks = ['under', 'cards'];
 const source = read('src/apple-shell/player-looks.js');
 const places = vm.runInNewContext(
   `${source.slice(source.indexOf('const LOOK_NAMES'), source.indexOf('const LOOK_LENGTHS'))}; playerLookPlaces`
 );
 
-test('the playing page: four forms to choose from, the usual one first, taken over at once', () => {
+test('the playing page: three forms to choose from, the usual one first, taken over at once', () => {
   const schema = read('extension/shared/settings-schema.js');
-  assert.deepEqual(schema.match(/playerLook: choice\(\[([^\]]*)\], 'under'\)/)[1].match(/\w+/g), ['now', ...looks]);
+  assert.deepEqual(schema.match(/choice\(\[([^\]]*)\], 'under'\)/)[1].match(/\w+/g), ['now', ...looks]);
   const select = read('extension/popup/popup.html').split('<select id="playerLook" data-segmented>')[1];
   assert.deepEqual(
     [...select.split('</select>')[0].matchAll(/value="(\w+)"/g)].map(([, value]) => value),
@@ -34,7 +34,7 @@ test('the forms: everything inside the window, the lyrics clear of the artwork, 
       [1920, 1000],
       [2560, 1300]
     ]) {
-      for (const video of ['', 'fit', 'full']) {
+      for (const video of [false, true]) {
         for (const next of [false, true]) {
           for (const side of [0, 72]) {
             const p = places(look, {width: width + side, height, side, video, next});
@@ -48,17 +48,18 @@ test('the forms: everything inside the window, the lyrics clear of the artwork, 
             assert.ok(p.lyricsY + p.lyricsH <= height, `${at}: the lyrics down`);
             // The lyrics' column is the one of the usual form: nothing moves there when the form changes.
             const usual = places('now', {width: width + side, height, side, video, next});
-            for (const key of ['lyricsX', 'lyricsY', 'lyricsW', 'text'])
+            for (const key of ['lyricsX', 'lyricsY', 'lyricsW', 'lyricsH', 'text'])
               assert.equal(p[key], usual[key], `${at}: ${key}`);
-            assert.equal(p.lyricsH + (p.shorter || 0), usual.lyricsH, `${at}: the line being sung`);
             assert.ok(usual.mainX + usual.mainW + usual.gap === usual.lyricsX, `${at}: the usual form's artwork`);
             // As many letters to a line in every window (about 14, at the size 32px of the settings).
             assert.ok((p.lyricsW - 12) / (32 * p.text) >= 13.5, `${at}: letters to a line`);
             assert.ok(p.lyricsW >= 380, `${at}: the lyrics are wide enough (${p.lyricsW})`);
             assert.ok(p.tabs >= 325, `${at}: the tabs keep their words (${p.tabs})`);
-            // In 溶かす only the whole-window artwork goes under the lyrics, faded out there.
-            if (look !== 'blend') assert.ok(p.x + p.w < p.lyricsX, `${at}: the controls beside the lyrics`);
-            else if (video === 'fit') assert.ok(p.artX + p.artW < p.lyricsX, `${at}: the video beside the lyrics`);
+            assert.ok(p.x + p.w < p.lyricsX, `${at}: the controls beside the lyrics`);
+            // The artwork is always whole and square, at the left.
+            const [artX, artW] = [p.artX ?? p.x, p.artW ?? p.w];
+            assert.ok(artX + artW < p.lyricsX, `${at}: the picture beside the lyrics`);
+            assert.equal(p.h, video ? Math.round((artW * 9) / 16) : artW, `${at}: its proportions`);
             if (look === 'cards') {
               assert.ok(p.cardY >= 0 && p.cardY + p.cardH <= height, `${at}: the card`);
               assert.ok(p.cardX + p.cardW < p.lyricsX, `${at}: the two cards`);
@@ -92,7 +93,7 @@ test('the forms: the top bar’s own parts are moved, not built a second time, a
     // The usual form shares only the lyrics' column. (The melted artwork's marks are the form's own:
     // fullscreen-melt.js.)
     const own =
-      /data-ytmls-(look|column)|\.ytmls-am-(close|upnext|look-back)|\.ytmls-full-melt|data-melt|is-melted|is-wide|'beside'/;
+      /data-ytmls-(look|column)|\.ytmls-am-(close|upnext|look-back)|\.ytmls-full-melt|data-melt|is-melted|'beside'/;
     assert.ok(own.test(list), list.trim());
     if (/\.ytmls-am-(lcd|left|right|controls|volume)\b/.test(list)) assert.match(list, /ytmls-am-page-(open|moving)/);
   }
@@ -149,7 +150,7 @@ test('a bar that goes elsewhere while held lets go: the volume does not jump, th
   );
 });
 
-test('the tabs begin where the lyrics begin, in all four forms', () => {
+test('the tabs begin where the lyrics begin, in all three forms', () => {
   const css = read('extension/styles/player-looks.css').replace(/\s+/g, ' ');
   const rules = [...css.matchAll(/([^{}]*tp-yt-paper-tabs:not\(#_\)) \{([^}]*)\}/g)];
   assert.equal(rules.filter(rule => /left:/.test(rule[2])).length, 1, 'one place for all');
@@ -178,24 +179,16 @@ test('the usual form: the tabs as wide as the lyrics, and 歌詞候補 on its ow
   assert.match(css, /\[data-ytmls-look\] #ytmls-panel #ytmls-helpful:not\(#_\) \{ position: absolute;/);
 });
 
-test('a song without lyrics: its note is at the same place in all four forms', () => {
-  // Drawn by empty-width.js over the lyrics' column, and as high where the list is shorter.
+test('a song without lyrics: its note is at the same place in all three forms', () => {
+  // Drawn by empty-width.js over the lyrics' column.
   assert.match(
     read('extension/page/empty-width.js'),
     /documentElement\.dataset\.ytmlsColumn \? source\.closest\('#ytmls-panel'\) : tabs/
   );
   assert.match(
     read('extension/styles/player-looks.css').replace(/\s+/g, ' '),
-    /\[data-ytmls-column\] #ytmls-panel :is\(#ytmls-empty, #ytmls-searching\) \{ min-height: calc\(62% \+ 0\.62 \* var\(--look-shorter, 0px\)\); \}/
+    /\[data-ytmls-column\] #ytmls-panel :is\(#ytmls-empty, #ytmls-searching\) \{ min-height: 62%; \}/
   );
-});
-
-test('the line being sung: as high in 溶かす, whose list ends above the controls, as in the other forms', () => {
-  assert.match(
-    read('src/content/tracking.js'),
-    /const focusHeight = \(\(height \+ shorter\) \* STATE\.trackingPosition\) \/ 100;/
-  );
-  assert.match(source, /setLookData\('ytmlsShorter', places\.shorter \? String\(places\.shorter\) : ''\)/);
 });
 
 test('fullscreen: the lyrics begin where they do on the page, and their letters are as large', () => {
@@ -225,18 +218,10 @@ test('fullscreen: the lyrics begin where they do on the page, and their letters 
   }
 });
 
-test('溶かす: 曲／動画 is beside the volume as in the other forms, and the volume makes room only then', () => {
+test('曲／動画 is beside the title or the volume, and there is room for it only then', () => {
   assert.match(
     source,
     /setLookData\('ytmlsLookAv', noToggle \? '' : wantedLook === 'under' && [^:]*\? 'title' : 'volume'\)/
-  );
-  const css = read('extension/styles/player-looks.css').replace(/\s+/g, ' ');
-  const top = /\[data-ytmls-look='blend'\] ytmusic-player-page #main-panel ytmusic-av-toggle:not\(#_\) \{([^}]*)\}/;
-  // On the volume's line (both 34px high, 22px under the position), at the right end.
-  assert.match(css.match(top)[1], /^ top: calc\(var\(--look-top, 0px\) \+ var\(--look-y\) \+ 22px\) !important; $/);
-  assert.match(
-    css,
-    /\[data-ytmls-look='blend'\]\[data-ytmls-look-av='volume'\]\S* #ytmls-am \.ytmls-am-volume \{ width: 358px; padding: 0 158px 0 0; \}/
   );
 });
 
@@ -398,26 +383,24 @@ test('the unseen backgrounds of YouTube Music’s bars take no presses meant for
   );
 });
 
-test('広告 is shown as a video in its frame, in every form and on a song too', () => {
+test('the video and 広告: in the frame on the page, in every form and on a song too; behind the fullscreen lyrics whole', () => {
   const js = read('src/apple-shell/video.js');
   const form = vm.runInNewContext(
-    `(style, view, ...names) => {
-      const root = {dataset: {ytmlsVideoStyle: style}};
+    `(view, ...names) => {
       const document = {getElementById: () => (view ? {} : null)};
       ${js.slice(js.indexOf('const adPlaying'), js.indexOf('function fitVideo'))}
       return videoForm({hasAttribute: name => names.includes(name)});
     }`
   );
   const ad = 'is-advertisement-playing';
-  assert.equal(form('full', false), '');
-  assert.equal(form('fit', false, 'video-mode'), 'fit');
-  assert.equal(form('full', false, 'video-mode'), 'full');
-  assert.equal(form('fit', true, 'video-mode'), 'full', 'behind the fullscreen lyrics always');
-  assert.equal(form('full', false, 'video-mode', ad), 'fit');
-  assert.equal(form('full', false, ad), 'fit', 'an ad on a song');
-  assert.equal(form('full', true, 'video-mode', ad), 'full', 'the fullscreen lyrics do not change for it');
+  assert.equal(form(false), '');
+  assert.equal(form(false, 'video-mode'), 'fit');
+  assert.equal(form(true, 'video-mode'), 'full');
+  assert.equal(form(false, 'video-mode', ad), 'fit');
+  assert.equal(form(false, ad), 'fit', 'an ad on a song');
+  assert.equal(form(true, 'video-mode', ad), 'full', 'the fullscreen lyrics do not change for it');
   assert.match(js, /attributeFilter: \['video-mode', 'is-advertisement-playing'\]/, 'at once, as it begins and ends');
-  assert.match(read('src/apple-shell/player-looks.js'), /const video = videoForm\(player\);/);
+  assert.match(read('src/apple-shell/player-looks.js'), /video: Boolean\(videoForm\(player\)\)/);
   // Its own buttons keep their grounds.
   assert.match(
     read('extension/styles/liquid-glass.css'),

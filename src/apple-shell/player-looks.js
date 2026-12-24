@@ -1,23 +1,21 @@
-// ---------- The Now Playing page in one of four forms (設定の「再生画面の形」) ----------
+// ---------- The Now Playing page in one of three forms (設定の「再生画面の形」) ----------
 // now: the top bar as on every page. under: title and controls under the artwork. cards: two glass
-// cards. blend: the artwork melts into the window.
-// The lyrics' column (tabs, 歌詞候補, lyrics) is the same in all four: its place and the size of its
+// cards. The artwork is always whole, at the left; it melts into the window only in fullscreen.
+// The lyrics' column (tabs, 歌詞候補, lyrics) is the same in all three: its place and the size of its
 // letters come from the window alone, so changing the form moves nothing there.
 // Nothing is built twice: while the page is open, the top bar's own parts (title, position, controls,
 // volume) are laid out in their new places (player-looks.css). Here only the places are worked out,
 // from the window's size, and given as lengths. A window too small for this keeps the narrow page.
-const LOOK_NAMES = ['under', 'cards', 'blend'];
+const LOOK_NAMES = ['under', 'cards'];
 // Where the lyrics' column begins: 47.1% of the window (so in fullscreen too, apple-shell.css).
 const LYRICS_AT = 0.471;
-// width, height: the window. side: what the sidebar covers. video: '' (the artwork), 'fit', 'full'.
+// width, height: the window. side: what the sidebar covers. video: a video there, not the artwork.
 // Returns null when there is no room.
-function playerLookPlaces(look, {width, height, side = 0, video = '', next = false}) {
+function playerLookPlaces(look, {width, height, side = 0, video = false, next = false}) {
   const wide = width - side;
   if (!(look === 'now' || LOOK_NAMES.includes(look)) || wide < 980 || height < 560) return null;
   const round = Math.round;
   const between = (low, value, high) => Math.max(low, Math.min(high, value));
-  const wideVideo = video === 'fit';
-  const noArt = video === 'full';
   const edge = height < 680 ? 16 : 28;
   const lyrics = round(wide * LYRICS_AT);
   const end = round(between(24, wide / 30, 48)); // from the column to the window's right side
@@ -42,66 +40,45 @@ function playerLookPlaces(look, {width, height, side = 0, video = '', next = fal
   if (look === 'under') {
     const room = height - 346; // the tabs above, the title and the controls below
     const w = round(
-      wideVideo
-        ? between(320, Math.min(lyrics - 88, (room * 16) / 9), 960)
-        : between(230, Math.min(lyrics - 88, room), noArt ? 420 : 800)
+      video ? between(320, Math.min(lyrics - 88, (room * 16) / 9), 960) : between(230, Math.min(lyrics - 88, room), 800)
     );
-    const h = noArt ? 0 : wideVideo ? round((w * 9) / 16) : w;
+    const h = video ? round((w * 9) / 16) : w;
     const all = h + 238;
     return {
       ...column,
-      x: side + (noArt ? 44 : round((lyrics - w) / 2)),
-      y: noArt ? height - all - 24 : Math.max(68, round((height - all) / 2) + 8),
+      x: side + round((lyrics - w) / 2),
+      y: Math.max(68, round((height - all) / 2) + 8),
       w,
       h
     };
   }
-  if (look === 'cards') {
-    const top = 56; // ⌄ and the account are above the cards
-    const inner = height - top - edge;
-    const foot = next && inner >= 600 ? 306 : 232; // title, controls, volume, next song
-    const cardW = noArt ? Math.min(392, lyrics - 52 - edge) : lyrics - 52 - edge;
-    const w = cardW - 52;
-    const room = inner - 48 - foot;
-    const artW = noArt ? 0 : round(wideVideo ? Math.min(w, (room * 16) / 9) : Math.min(w, room));
-    const h = wideVideo ? round((artW * 9) / 16) : artW;
-    const all = h + foot;
-    const cardH = noArt ? all + 40 : inner;
-    const cardY = height - edge - cardH;
-    const x = side + edge + 26;
-    const y = cardY + round((cardH - all) / 2);
-    return {
-      ...column,
-      x,
-      y,
-      w,
-      h,
-      // In the middle of the card, which is as wide as the space before the lyrics.
-      ...(noArt ? {} : {artX: x + round((w - artW) / 2), artY: y, artW, artH: h}),
-      cardX: side + edge,
-      cardY,
-      cardW,
-      cardH,
-      edge,
-      next: foot === 306
-    };
-  }
-  const low = 100; // the position, the controls and the volume along the bottom
-  const videoW = round(Math.min(lyrics - 88, ((height - low - 176) * 16) / 9));
-  const videoH = round((videoW * 9) / 16);
+  const top = 56; // ⌄ and the account are above the cards
+  const inner = height - top - edge;
+  const foot = next && inner >= 600 ? 306 : 232; // title, controls, volume, next song
+  const cardW = lyrics - 52 - edge;
+  const w = cardW - 52;
+  const room = inner - 48 - foot;
+  const artW = round(Math.min(w, video ? (room * 16) / 9 : room));
+  const h = video ? round((artW * 9) / 16) : artW;
+  const x = side + edge + 26;
+  const y = top + round((inner - h - foot) / 2);
   return {
     ...column,
-    // It ends above the controls; the line being sung stays where it is in the other forms (tracking.js).
-    lyricsH: height - lyricsY - low - 8,
-    shorter: low + 8 - edge,
-    x: side + 44,
-    y: height - low,
-    w: wide - 88,
-    h: 0,
-    artX: wideVideo ? side + 44 : 0,
-    artY: wideVideo ? 72 + round((height - low - 176 - videoH) / 2) : 0,
-    artW: wideVideo ? videoW : side + round(wide * 0.6),
-    artH: wideVideo ? videoH : height
+    x,
+    y,
+    w,
+    h,
+    // In the middle of the card, which is as wide as the space before the lyrics.
+    artX: x + round((w - artW) / 2),
+    artY: y,
+    artW,
+    artH: h,
+    cardX: side + edge,
+    cardY: top,
+    cardW,
+    cardH: inner,
+    edge,
+    next: foot === 306
   };
 }
 const LOOK_LENGTHS = {
@@ -123,7 +100,6 @@ const LOOK_LENGTHS = {
   lyricsY: 'lyrics-y',
   lyricsW: 'lyrics-w',
   lyricsH: 'lyrics-h',
-  shorter: 'shorter',
   mainX: 'main-x',
   mainW: 'main-w',
   cover: 'cover',
@@ -164,13 +140,13 @@ function fitPlayerLook() {
   const mode = player?.getAttribute('player-ui-state');
   // Closed, the video has left the page (its small player): the place it had is kept.
   if (mode === 'MINIPLAYER' && root.dataset.ytmlsColumn === wantedLook) return;
-  const video = videoForm(player);
   updateUpNext(wantedLook);
   const places = playerLookPlaces(wantedLook, {
     width: document.documentElement.clientWidth,
     height: innerHeight,
     side: options.autohide ? 0 : parseFloat(root.style.getPropertyValue('--ytmls-am-side')) || 0,
-    video,
+    // Behind the fullscreen lyrics the page keeps the frame it goes back to.
+    video: Boolean(videoForm(player)),
     next: !ui.upnext.hidden
   });
   const at = `${wantedLook} ${innerWidth}x${innerHeight}`;
@@ -195,7 +171,6 @@ function fitPlayerLook() {
     : 3;
   const tabsW = wantedLook === 'now' ? places.tabs : Math.min((count || 3) * 114 + 6, places.tabs);
   setLength(page, '--look-tabs', `${tabsW}px`);
-  setLookData('ytmlsShorter', places.shorter ? String(places.shorter) : '');
   setLookData('ytmlsColumn', wantedLook);
   if (wantedLook === 'now') {
     clearLookForm(page);
@@ -205,7 +180,6 @@ function fitPlayerLook() {
   lookPlaces = places;
   makeLookBack(page);
   putLook(shell, lookPlaces);
-  setLookData('ytmlsLookVideo', video);
   setLookData('ytmlsLookNext', lookPlaces.next ? 'on' : '');
   const toggle = page.querySelector('ytmusic-av-toggle');
   // The box it is in (YouTube Music's own) does not decide its place.
@@ -258,7 +232,7 @@ function lookMissed(page, places) {
 function clearLookForm(page) {
   if (!playerLook()) return;
   lookPlaces = null;
-  for (const key of ['ytmlsLook', 'ytmlsLookVideo', 'ytmlsLookNext', 'ytmlsLookAv']) setLookData(key, '');
+  for (const key of ['ytmlsLook', 'ytmlsLookNext', 'ytmlsLookAv']) setLookData(key, '');
   scrollTextGeneration++;
   if (shell) putLook(shell, null);
   page?.querySelector(':scope > .ytmls-am-look-back')?.remove();
@@ -270,13 +244,12 @@ function clearPlayerLook(page) {
   clearLookForm(page);
   if (!root.dataset.ytmlsColumn) return;
   setLookData('ytmlsColumn', '');
-  setLookData('ytmlsShorter', '');
   if (!page) return;
   putLook(page, null);
   for (const name of ['--look-top', '--look-tabs', '--ytmls-look-text']) page.style.removeProperty(name);
   for (const el of page.querySelectorAll('[data-ytmls-look-wrap]')) el.removeAttribute('data-ytmls-look-wrap');
 }
-// The glass cards, or the shade over the melted artwork: behind the page's own parts.
+// The glass cards: behind the page's own parts.
 function makeLookBack(page) {
   if (page.querySelector(':scope > .ytmls-am-look-back')) return;
   const back = document.createElement('div');
