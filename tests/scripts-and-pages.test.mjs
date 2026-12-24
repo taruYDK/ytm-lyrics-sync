@@ -69,8 +69,7 @@ test('Apple-style controls: switch without a rim, chevron disclosure, timing ste
   const pages = read('extension/popup/popup.css');
   assert.doesNotMatch(pages, /0 0 0 3px rgb\(255 255 255 \/ \.13\)/, 'the switch track has no glass rim');
   const mac = read('extension/popup/popup.css');
-  assert.match(mac, /\.help-details > summary::-webkit-details-marker \{ display: none; \}/);
-  assert.match(mac, /\.help-details > summary::after \{/);
+  assert.match(mac, /\.link-row::after \{/);
   const timing = featureSource('timing');
   assert.match(timing, /<span class="ytmls-stepper" role="group"/);
   for (const delta of ['-500', '-100', '100', '500']) assert.ok(timing.includes(`data-delta="${delta}"`), delta);
@@ -140,7 +139,10 @@ test('Last Apple touches: quiet settings ×, plain backup reminder, small reset 
   const mac = read('extension/popup/popup.css');
   assert.match(mac, /#backupReminder \{/);
   assert.match(mac, /#backupReminder::before \{/);
-  assert.match(read('extension/popup/settings-search.js'), /\.reset-row, \.help-details/);
+  assert.match(
+    read('extension/popup/settings-search.js'),
+    /'\.setting-row, \.provider-test, #providerList, \.reset-row'/
+  );
 });
 
 test('No-lyrics view: buttons stay visible, quiet wording; update notice and settings notes', () => {
@@ -162,7 +164,18 @@ test('No-lyrics view: buttons stay visible, quiet wording; update notice and set
   );
   const html = read('extension/popup/popup.html');
   assert.doesNotMatch(html, /style="margin-bottom:9px;"/);
-  assert.equal((html.match(/class="hint group-note"/g) || []).length, 2);
+  // Every group alike: a heading, the rows, then a note where there is something to say. A row has a name
+  // and one line under it, and its control is called by that name.
+  assert.doesNotMatch(html, /section-description|<details|style="/);
+  const rows = html.split(/<div class="(?:setting-row|provider-test)\b/).slice(1);
+  assert.ok(rows.length > 30, `${rows.length} rows`);
+  for (const row of rows) {
+    const [, id, name] = row.match(/<label class="label" for="(\w+)">([^<]+)<\/label>/) || [];
+    if (!id) continue;
+    assert.equal((row.match(/<div class="hint">[^<]+<\/div>/g) || []).length, 1, name);
+    const spoken = row.match(/<input type="checkbox"[^>]*aria-label="([^"]+)"/);
+    if (spoken) assert.equal(spoken[1], name);
+  }
   assert.match(html, /<div class="settings-group prefetch-group">/);
 });
 

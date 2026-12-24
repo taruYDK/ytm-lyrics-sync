@@ -174,10 +174,11 @@ test('ジャケットの形: melted or square whatever the page’s form is, cha
   );
 });
 
-test('settings: all that is for the fullscreen lyrics stands under one heading, right after 画面と背景', () => {
+test('settings: all that is for the fullscreen lyrics stands under one heading, and each group holds one kind', () => {
   const html = read('extension/popup/popup.html');
   const titles = [...html.matchAll(/<h2 class="section-title">([^<]+)</g)].map(([, title]) => title);
-  assert.equal(titles.indexOf('全画面'), titles.indexOf('画面と背景') + 1);
+  const from = titles.indexOf('背景');
+  assert.deepEqual(titles.slice(from, from + 7), ['背景', 'Mac 版の画面', '再生画面', '動画', '全画面', '動き', '音']);
   const part = html.split('<h2 class="section-title">全画面</h2>')[1].split('<h2')[0];
   const ids = [...part.matchAll(/class="label" for="(\w+)"/g)].map(([, id]) => id);
   assert.deepEqual(ids, [
@@ -192,5 +193,6 @@ test('settings: all that is for the fullscreen lyrics stands under one heading, 
 
 test('settings search: a heading with nothing left under it is hidden', () => {
   const search = read('extension/popup/settings-search.js');
+  assert.match(search, /if \(note\.previousElementSibling\?\.hidden\) hide\(note\);/);
   assert.match(search, /if \(!groups\.length \|\| groups\.some\(el => !el\.hidden\)\) continue;\s*hide\(heading\);/);
 });

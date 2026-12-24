@@ -241,7 +241,9 @@ test('theme reset writes only theme keys and shows the defaults', () => {
   assert.equal(writes.at(-1).appleAmbientEnabled, true, 'ジャケット背景 back to 動く');
   assert.equal(writes.at(-1).musicGlassIntensity, 65);
   assert.equal(nodes.musicGlassQuickToggle.checked, true);
-  assert.equal(nodes.musicGlassScrollbarToggle.checked, false);
+  // It stands under 背景: a setting of another group is left as it is.
+  assert.equal('musicGlassHideScrollbar' in writes.at(-1), false);
+  assert.equal(nodes.musicGlassScrollbarToggle.checked, true);
   fail = true;
   nodes.musicGlassReset.click();
   assert.match(nodes.musicGlassQuickStatus.textContent, /リセットできません/);

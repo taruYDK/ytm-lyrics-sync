@@ -1,4 +1,4 @@
-// 表示の詳細設定: テーマ設定を初期値に戻す (the theme keys only, including the jacket background).
+// 背景を最初の状態に戻す: the settings under 背景 only.
 (() => {
   const reset = document.getElementById('musicGlassReset');
   const status = document.getElementById('musicGlassQuickStatus');
@@ -8,8 +8,7 @@
     musicGlassEnabled: true,
     musicGlassArtwork: true,
     appleAmbientEnabled: true,
-    musicGlassIntensity: 65,
-    musicGlassHideScrollbar: false
+    musicGlassIntensity: 65
   };
   reset.disabled = false;
   reset.addEventListener('click', () => {
@@ -22,8 +21,6 @@
       }
       const quick = document.getElementById('musicGlassQuickToggle');
       if (quick) quick.checked = true;
-      const bar = document.getElementById('musicGlassScrollbarToggle');
-      if (bar) bar.checked = false;
       status.textContent = '';
     });
   });

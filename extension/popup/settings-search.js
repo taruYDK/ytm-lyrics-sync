@@ -12,8 +12,7 @@
   const links = [...nav.querySelectorAll('a[href^="#settings-"]')];
   const panels = links.map(link => document.getElementById(link.hash.slice(1))).filter(Boolean);
   // What can match: each settings row, and the few blocks that are not rows.
-  const items = () =>
-    content.querySelectorAll('.setting-row, .provider-test, #providerList, .reset-row, .help-details');
+  const items = () => content.querySelectorAll('.setting-row, .provider-test, #providerList, .reset-row');
   const norm = text =>
     String(text || '')
       .toLowerCase()
@@ -69,21 +68,23 @@
     for (const group of content.querySelectorAll('.settings-group')) {
       if (![...group.children].some(child => !child.hidden)) hide(group);
     }
-    // A section with several headings: one with nothing left under it goes, with its line of text.
+    // A note goes with the box it stands under.
+    for (const note of content.querySelectorAll('.group-note')) if (note.previousElementSibling?.hidden) hide(note);
+    // A section with several headings: one with nothing left under it goes, with its note.
     for (const heading of content.querySelectorAll('.section-title')) {
       const under = [];
       for (let el = heading.nextElementSibling; el && !el.matches('.section-title'); el = el.nextElementSibling) {
         under.push(el);
       }
-      const groups = under.filter(el => el.matches('.settings-group'));
+      const groups = under.filter(el => el.matches('.settings-group, .provider-list, .provider-test'));
       if (!groups.length || groups.some(el => !el.hidden)) continue;
       hide(heading);
-      for (const el of under) if (el.matches('.section-description')) hide(el);
+      for (const el of under) if (el.matches('.group-note')) hide(el);
     }
     for (const section of content.querySelectorAll('.section')) {
-      const shown = [
-        ...section.querySelectorAll('.setting-row, .provider-test, #providerList, .reset-row, .help-details')
-      ].some(el => !el.hidden && !el.closest('[data-search-hidden]'));
+      const shown = [...section.querySelectorAll('.setting-row, .provider-test, #providerList, .reset-row')].some(
+        el => !el.hidden && !el.closest('[data-search-hidden]')
+      );
       if (!shown) hide(section);
     }
     for (const panel of panels) {

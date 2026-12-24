@@ -8,22 +8,13 @@
   const status = document.getElementById('motionStatus');
   let saved = true;
   let rev = 0;
-  let clearTimer = 0;
   const render = data => {
     saved = keys.every(key => data[key] !== false);
     toggle.checked = saved;
   };
   const values = {};
-  // A confirmation clears itself after a moment; a problem stays until the next change.
-  function say(text, lasting) {
-    clearTimeout(clearTimer);
-    status.textContent = text;
-    if (!lasting) {
-      clearTimer = setTimeout(() => {
-        status.textContent = '';
-      }, 3000);
-    }
-  }
+  // Only problems are said, and stay until the next change.
+  const say = text => (status.textContent = text);
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !keys.some(key => changes[key])) return;
     rev++;
@@ -33,7 +24,7 @@
   const start = rev;
   chrome.storage.local.get(Object.fromEntries(keys.map(key => [key, true])), data => {
     if (chrome.runtime.lastError) {
-      say('読み込みに失敗しました。設定画面を開き直してください。', true);
+      say('読み込みに失敗しました。設定画面を開き直してください。');
       return;
     }
     for (const key of keys) if (!(key in values)) values[key] = data[key];
@@ -47,12 +38,12 @@
       toggle.disabled = false;
       if (chrome.runtime.lastError) {
         render(values);
-        say('保存できませんでした。もう一度お試しください。', true);
+        say('保存できませんでした。もう一度お試しください。');
         return;
       }
       for (const key of keys) values[key] = on;
       render(values);
-      say(on ? 'アニメーションをオンにしました。' : 'アニメーションをオフにしました。');
+      say('');
     });
   });
 })();
