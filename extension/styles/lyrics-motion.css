@@ -68,7 +68,7 @@ html:not(.ytmls-extra-motion-disabled)
     #ytmls-fullscreen[data-tracking-mode='auto'] .ytmls-full-line.active
   )
   .ytmls-word.ytmls-word-long.ytmls-word-current:not(.ytmls-word-sung) {
-  transform: translateY(-0.15em) scale(1.045);
+  transform: translateY(-0.15em) scale(var(--ytmls-word-grow, 1.045));
   transform-origin: 50% 85%;
   transition:
     filter var(--ytmls-word-hold, 0.9s) ease-out,

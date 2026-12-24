@@ -210,7 +210,7 @@ test('fullscreen: no :has() on the view (any change inside made the browser rest
   // The panel's list scrolling by itself behind the view is not taken for someone scrolling.
   assert.match(
     read('src/content/tracking.js'),
-    /if \(document\.documentElement\.classList\.contains\("ytmls-fullscreen-still"\)\) return;\n      if \(performance\.now\(\) <= autoScrollUntil\) return;/
+    /if \(document\.documentElement\.classList\.contains\("ytmls-fullscreen-still"\)\) return;\n      if \(performance\.now\(\) <= autoScrollUntil \|\| Math\.abs\(list\.scrollTop - list\.ytmlsPlaced\) < 1\) return;/
   );
 });
 
@@ -305,8 +305,8 @@ test('lyrics timed by the line: the line being sung fills from left to right, wi
   const css = read('extension/styles/style.css');
   assert.match(timing, /box\.className = "ytmls-line-text";/);
   assert.match(timing, /div\.appendChild\(lyricLineTextBox\(line\.text\)\);/);
-  assert.match(tracking, /function updateLineFill\(lineIndex, currentTime\)/);
-  assert.match(tracking, /if \(idx >= 0 && lineFillOn\) updateLineFill\(idx, adjustedTime\);/);
+  assert.match(tracking, /function updateLineFill\(lineIndex, currentTime, fill = true\)/);
+  assert.match(tracking, /if \(idx >= 0\) updateLineFill\(idx, adjustedTime, lineFillOn\);/);
   assert.match(readings, /node\.classList\?\.contains\('ytmls-line-text'\)/);
   assert.match(
     readings,
@@ -458,7 +458,9 @@ test('setting 行ごとの歌詞を左から塗る: off, the line being sung lig
     tracking,
     /if \(!lineFillOn && lineFillLeft\) \{ clearLineFill\(children, -1\); lineFillLeft = false; \}/
   );
-  assert.match(tracking, /if \(idx >= 0 && lineFillOn\) updateLineFill\(idx, adjustedTime\);/);
+  assert.match(tracking, /if \(idx >= 0\) updateLineFill\(idx, adjustedTime, lineFillOn\);/);
+  // Off, it only tells which row of a tall line is being sung; nothing is painted.
+  assert.match(tracking, /followTallLine\(lineIndex, row, progress\);\s*if \(!fill\) return;/);
   assert.ok(SETTINGS.spec('lineFill'));
 });
 
@@ -774,7 +776,9 @@ test('song change: going to the top is done once per piece of work, and again af
   assert.equal(scrolls, 3, 'later on it is done again');
   const tracking = read('src/content/tracking.js');
   const into = tracking.slice(tracking.indexOf('function scrollCurrentLineIntoView'));
-  assert.ok(into.indexOf('lyricsAtTop = null') > 0 && into.indexOf('lyricsAtTop = null') < into.indexOf('scrollTo('));
+  assert.ok(
+    into.indexOf('lyricsAtTop = null') > 0 && into.indexOf('lyricsAtTop = null') < into.indexOf('placeLyrics(')
+  );
 });
 
 test('song change: the old native lyrics are remembered without laying out the page (no innerText)', () => {

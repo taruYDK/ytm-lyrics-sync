@@ -343,7 +343,8 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
   min-height: 0;
   overflow-y: auto;
   box-sizing: border-box;
-  padding: 24px 32px 180px;
+  /* The first line's furigana stays below the fade, also when a long word rises (by its letters' size). */
+  padding: calc(44px + 0.22em) 32px 180px;
   letter-spacing: -0.012em;
   scroll-behavior: smooth;
   overscroll-behavior: contain;
@@ -1747,16 +1748,14 @@ html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar {
 }
 /* Fade clipped text at the top and bottom edges without changing lyric geometry: lines melt into the
    background instead of being cut off (the bottom fade is shorter; the next-song card in the outro
-   lies outside the list, so it stays clear). */
+   lies outside the list, so it stays clear). At the left the glow of a held word melts too: it was cut
+   off in a straight line. */
 #ytmls-list {
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent 4px,
-    #000 56px,
-    #000 calc(100% - 44px),
-    transparent 100%
-  );
+  --ytmls-side-fade: linear-gradient(to right, transparent 0, #000 9px);
+  mask-image:
+    linear-gradient(to bottom, transparent 0, transparent 4px, #000 56px, #000 calc(100% - 44px), transparent 100%),
+    var(--ytmls-side-fade);
+  mask-composite: intersect;
   line-height: 1.45;
 }
 .ytmls-line:not(.ytmls-active) {

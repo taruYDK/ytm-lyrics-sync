@@ -95,7 +95,7 @@ html.ytmls-am[data-ytmls-column='now'] #ytmls-panel > :is(#ytmls-tools-pane, #yt
   margin-top: 24px !important;
 }
 html.ytmls-am[data-ytmls-column='now'] #ytmls-panel > #ytmls-list {
-  mask-image: linear-gradient(transparent 18px, #000 56px, #000 calc(100% - 44px), transparent);
+  mask-image: linear-gradient(transparent 18px, #000 56px, #000 calc(100% - 44px), transparent), var(--ytmls-side-fade);
 }
 /* A song without lyrics: its note too is where it is in the other forms (style.css: 62%). */
 html.ytmls-am[data-ytmls-column] #ytmls-panel :is(#ytmls-empty, #ytmls-searching) {

@@ -71,6 +71,26 @@ test('long word: marked with its hold time from 0.9 seconds, unmarked otherwise'
   assert.equal(props['--ytmls-word-hold'], undefined);
 });
 
+test('long word: swells no further than its neighbours and the edge of the list leave room for', () => {
+  const c = trackingContext([]);
+  // Up to two letters the usual 4.5%; a longer one less, the same few hundredths of a letter at each side.
+  assert.equal(c.longWordGrow('夢'), '');
+  assert.equal(c.longWordGrow('ああ'), '');
+  for (const text of ['あなたの', 'どこまでも', 'Supercalifragilistic ']) {
+    const letters = [...text.trim()].reduce((sum, letter) => sum + (letter > '\u2e7f' ? 1 : 0.55), 0);
+    const side = ((Number(c.longWordGrow(text)) - 1) * letters) / 2;
+    assert.ok(side > 0.03 && side < 0.05, text + ' ' + side);
+  }
+  const css = read('extension/styles/lyrics-motion.css');
+  assert.match(css, /transform: translateY\(-0\.15em\) scale\(var\(--ytmls-word-grow, 1\.045\)\);/);
+  // The first line's furigana starts below the fade; the glow melts at the left instead of a straight cut.
+  const list = read('extension/styles/style.css');
+  assert.match(list, /padding: calc\(44px \+ 0\.22em\) 32px 180px;/);
+  assert.match(list, /--ytmls-side-fade: linear-gradient\(to right, transparent 0, #000 9px\);/);
+  assert.match(list, /mask-composite: intersect;/);
+  assert.match(read('extension/styles/player-looks.css'), /mask-image:[^;]*var\(--ytmls-side-fade\);/);
+});
+
 test('new motions are wired in and stay still without animations', () => {
   const css = read('extension/styles/lyrics-motion.css');
   assert.match(css, /\.ytmls-word-long\.ytmls-word-current:not\(\.ytmls-word-sung\)/);

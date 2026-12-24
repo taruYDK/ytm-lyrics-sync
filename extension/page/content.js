@@ -9748,6 +9748,13 @@ function cancelLyricsWave(scroller, keepVisual = false) {
   }
 }
 
+// Puts the list there at once, and remembers where: its scroll event can come late (a busy computer),
+// and was then taken for someone scrolling, so the lyrics stopped following for some seconds.
+function placeLyrics(scroller, top) {
+  scroller.scrollTo({left: 0, top, behavior: 'instant'});
+  scroller.ytmlsPlaced = scroller.scrollTop;
+}
+
 // Moves scroller to target with the wave. Returns false when it cannot (the caller scrolls plainly).
 function lyricsWaveScroll(scroller, anchorLine, target) {
   if (!lyricsWaveAllowed(scroller)) return false;
@@ -9761,20 +9768,20 @@ function lyricsWaveScroll(scroller, anchorLine, target) {
   const low = box.top - margin;
   const high = box.bottom + margin;
   // Lines on screen before or after the move (where they are now, with any wave still running).
-  const near = top => (top < high && top > low) || (top - delta < high && top - delta > low);
+  const near = r => (r.top < high && r.bottom > low) || (r.top - delta < high && r.bottom - delta > low);
   const picked = [];
   for (let i = anchorIndex; i >= 0; i--) {
     const r = lines[i].getBoundingClientRect();
-    if (!near(r.top) && !near(r.bottom)) break;
+    if (!near(r)) break;
     picked.push([i, r.top]);
   }
   for (let i = anchorIndex + 1; i < count; i++) {
     const r = lines[i].getBoundingClientRect();
-    if (!near(r.top) && !near(r.bottom)) break;
+    if (!near(r)) break;
     picked.push([i, r.top]);
   }
   cancelLyricsWave(scroller);
-  scroller.scrollTo({left: 0, top: target, behavior: 'instant'});
+  placeLyrics(scroller, target);
   const easing = lyricsWaveEasing();
   const moves = [];
   for (const [i, top] of picked) {
@@ -9807,6 +9814,63 @@ function lyricsWaveOffset(line) {
   return Number.isFinite(y) ? y : 0;
 }
 
+// A line of more rows than fit between the list's fades (large letters, a small window, an open pane):
+// the row being sung stands at the chosen height, instead of the middle of the line. Its rows are
+// measured once, when the list moves to it.
+const LYRICS_FADE = {top: 56, bottom: 44}; // where they end (style.css #ytmls-list)
+let tallLine = null;
+let lineSung = {index: -1, reached: 0}; // up to which word, or share of the text
+
+// Each row of a line: where it is in it, and up to which word (or share of the text) it goes.
+function lyricLineRows(lineEl, lineTop) {
+  const rows = [];
+  const add = (rect, upTo) => {
+    const last = rows[rows.length - 1];
+    if (last && rect.top - lineTop < (last.top + last.bottom) / 2) {
+      last.top = Math.min(last.top, rect.top - lineTop);
+      last.bottom = Math.max(last.bottom, rect.bottom - lineTop);
+      last.upTo = upTo;
+    } else rows.push({top: rect.top - lineTop, bottom: rect.bottom - lineTop, upTo});
+  };
+  const words = lineEl.querySelectorAll('.ytmls-word');
+  if (words.length) words.forEach((word, i) => add(word.getBoundingClientRect(), i));
+  else {
+    const parts = Array.from(lineEl.querySelector('.ytmls-line-text')?.getClientRects() || []);
+    const whole = parts.reduce((sum, part) => sum + part.width, 0) || 1;
+    let sum = 0;
+    for (const part of parts) add(part, (sum += part.width) / whole);
+  }
+  return rows;
+}
+function lyricRowAt(rows, reached) {
+  const at = rows.findIndex(row => reached <= row.upTo + 0.0001);
+  return at < 0 ? rows.length - 1 : at;
+}
+
+// How far below the line's top the chosen height falls.
+function lyricLineFocus(lineEl, lineRect, height, focusHeight) {
+  const middle = lineRect.height / 2;
+  const room = 12; // a line's own space above and below its text
+  // A long word rises a little, and its furigana with it (lyrics-motion.css).
+  const rise = typeof getComputedStyle === 'function' ? parseFloat(getComputedStyle(lineEl).fontSize) * 0.22 || 0 : 0;
+  const start = LYRICS_FADE.top - room + rise;
+  const end = height - LYRICS_FADE.bottom + room;
+  tallLine = null;
+  if (focusHeight - middle >= start && focusHeight + middle <= end) return middle;
+  const rows = lyricLineRows(lineEl, lineRect.top);
+  if (rows.length < 2) return middle;
+  const at = lyricRowAt(rows, lineSung.index === STATE.currentIndex ? lineSung.reached : 0);
+  tallLine = {lineEl, rows, at};
+  // No further than needed to see its first and its last row.
+  const top = focusHeight - (rows[at].top + rows[at].bottom) / 2;
+  return focusHeight - Math.min(start, Math.max(top, Math.min(start, end - lineRect.height)));
+}
+function followTallLine(index, lineEl, reached) {
+  lineSung = {index, reached};
+  if (!tallLine || tallLine.lineEl !== lineEl || lyricRowAt(tallLine.rows, reached) === tallLine.at) return;
+  if (!isManualScrollPaused()) scrollCurrentLineIntoView(lineEl);
+}
+
 function scrollCurrentLineIntoView(lineEl, behavior = 'smooth') {
   if (!lineEl || !listEl) return false;
   // Behind the fullscreen lyrics (the page is not drawn then, practice.js): measuring the panel's
@@ -9837,7 +9901,10 @@ function scrollCurrentLineIntoView(lineEl, behavior = 'smooth') {
   const start = scroller.scrollTop;
   const desired = Math.max(
     0,
-    start + lineRect.top - lyricsWaveOffset(lineEl) - listRect.top + lineRect.height / 2 - focusHeight
+    start +
+      (lineRect.top - lyricsWaveOffset(lineEl) - listRect.top) +
+      lyricLineFocus(lineEl, lineRect, height, focusHeight) -
+      focusHeight
   );
   const tail = Math.max(0, height - focusHeight - 180) + 'px';
   if (scroller.style.getPropertyValue('--ytmls-trailing-space') !== tail) {
@@ -9850,7 +9917,7 @@ function scrollCurrentLineIntoView(lineEl, behavior = 'smooth') {
   if (behavior === 'auto' || reducedMotion || Math.abs(target - start) < 1) {
     autoScrollUntil = performance.now() + 150;
     cancelLyricsWave(scroller);
-    scroller.scrollTo({left: 0, top: target, behavior: 'instant'});
+    placeLyrics(scroller, target);
     return true;
   }
   // Apple Music-style: each line on its own spring, the lower ones a little later.
@@ -9879,7 +9946,7 @@ function scrollCurrentLineIntoView(lineEl, behavior = 'smooth') {
     }
     const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
     const eased = lyricsScrollEase(progress, bounce);
-    scroller.scrollTo({left: 0, top: start + (target - start) * eased, behavior: 'instant'});
+    placeLyrics(scroller, start + (target - start) * eased);
     autoScrollUntil = now + 150;
     if (progress < 1) lyricScrollFrame = requestAnimationFrame(step);
   }
@@ -9935,7 +10002,7 @@ function bindScrollInteraction() {
       // Behind the fullscreen lyrics the page is not drawn (practice.js) and the list can scroll by
       // itself: that is not someone scrolling.
       if (document.documentElement.classList.contains('ytmls-fullscreen-still')) return;
-      if (performance.now() <= autoScrollUntil) return;
+      if (performance.now() <= autoScrollUntil || Math.abs(list.scrollTop - list.ytmlsPlaced) < 1) return;
       // The list or its lines changed size (the window, the page's form): the browser moved it to fit.
       const now = sizeNow();
       if (now !== size) {
@@ -9967,6 +10034,21 @@ function findCurrentLineIndex(currentTime) {
   return ans;
 }
 
+// The fill runs a little ahead; the next word is taken at that same moment, so a word does not wait
+// full for 65ms and the next one then start a third filled (a stop and a jump at each word: with
+// lyrics timed by the character, the line went forward in steps).
+const WORD_LOOK_AHEAD = 0.065;
+function sungWordIndex(line, currentTime) {
+  let at = -1;
+  for (let wi = 0; wi < line.words.length; wi++) {
+    const start = Number(line.words[wi] && line.words[wi].time);
+    if (!Number.isFinite(start)) continue;
+    if (start > currentTime + WORD_LOOK_AHEAD) break;
+    at = wi;
+  }
+  return at;
+}
+
 const trackingWordElements = new WeakMap();
 function updateWordHighlight(lineIndex, currentTime) {
   if (!listEl || lineIndex < 0) return;
@@ -9983,16 +10065,8 @@ function updateWordHighlight(lineIndex, currentTime) {
     wordsRebuilt = true;
   }
 
-  // The fill runs a little ahead (lookAhead); the next word is taken at that same moment, so a word
-  // does not wait full for 65ms and the next one then start a third filled (a stop and a jump at
-  // each word: with lyrics timed by the character, the line went forward in steps).
-  const lookAhead = 0.065;
-  let currentWord = -1;
-  for (let wi = 0; wi < line.words.length; wi++) {
-    const start = Number(line.words[wi] && line.words[wi].time);
-    if (Number.isFinite(start) && start <= currentTime + lookAhead) currentWord = wi;
-    else if (Number.isFinite(start) && start > currentTime + lookAhead) break;
-  }
+  const lookAhead = WORD_LOOK_AHEAD;
+  const currentWord = sungWordIndex(line, currentTime);
 
   const wordChanged = wordsRebuilt || STATE.currentWordIndex !== currentWord;
 
@@ -10008,6 +10082,7 @@ function updateWordHighlight(lineIndex, currentTime) {
       else if (wi > currentWord) el.style.setProperty('--ytmls-word-progress', '0%');
     });
     STATE.currentWordIndex = currentWord;
+    followTallLine(lineIndex, lineEl, Math.max(0, currentWord));
   }
 
   if (currentWord < 0 || !wordEls[currentWord]) return;
@@ -10060,13 +10135,11 @@ const LINE_FILL_MAX_SECONDS = 12;
 // Off with the setting 行ごとの歌詞を左から塗る (sync lineFill): the line being sung lights up whole,
 // as before. lineFillLeft: a fill was written since, to take off once when the setting goes off.
 let lineFillLeft = false;
-function updateLineFill(lineIndex, currentTime) {
+// How much of a line has been sung, from 0 to 1.
+function lineSungProgress(lineIndex, currentTime) {
   const line = STATE.lines[lineIndex];
-  const row = listEl?.children[lineIndex];
-  const box = row?.firstElementChild;
-  if (!line || !box || !box.classList.contains('ytmls-line-text')) return;
-  const start = Number(line.time);
-  if (!Number.isFinite(start)) return;
+  const start = Number(line?.time);
+  if (!Number.isFinite(start)) return 0;
   let end = NaN;
   for (let i = lineIndex + 1; i < STATE.lines.length; i++) {
     const next = Number(STATE.lines[i]?.time);
@@ -10082,7 +10155,15 @@ function updateLineFill(lineIndex, currentTime) {
   if (!Number.isFinite(end) || end - start > LINE_FILL_MAX_SECONDS) {
     end = start + Math.min(LINE_FILL_MAX_SECONDS, Math.max(2, String(line.text || '').length * 0.28));
   }
-  const progress = Math.max(0, Math.min(1, (currentTime - start) / (end - start)));
+  return Math.max(0, Math.min(1, (currentTime - start) / (end - start)));
+}
+function updateLineFill(lineIndex, currentTime, fill = true) {
+  const row = listEl?.children[lineIndex];
+  const box = row?.firstElementChild;
+  if (!box?.classList.contains('ytmls-line-text') || !Number.isFinite(Number(STATE.lines[lineIndex]?.time))) return;
+  const progress = lineSungProgress(lineIndex, currentTime);
+  followTallLine(lineIndex, row, progress);
+  if (!fill) return;
   const value = (progress * 100).toFixed(2) + '%';
   // With furigana, each piece fills its own share of the line. The progress is written on the pieces,
   // held within each one's share, so only the piece the fill is passing changes: written on the line
@@ -10134,14 +10215,24 @@ function clearLineFill(children, idx) {
 // sung, slowly over the time it is held, like Apple Music; it settles with the others when sung.
 // Only when the word's own end is known or the next word is far enough away.
 const LONG_WORD_SECONDS = 0.9;
+// It grows by 4.5%, but by no more than a twentieth of a letter at each side: a long one ("あなたの声を")
+// covered the letters beside it, and at the start of a row it was cut off at the list's edge.
+const LONG_WORD_GROW = 0.09;
+function longWordGrow(text) {
+  let letters = 0; // its width, in full-width letters
+  for (const letter of String(text || '').trim()) letters += letter > '\u2e7f' ? 1 : 0.55;
+  return letters > 2 ? (1 + LONG_WORD_GROW / letters).toFixed(4) : '';
+}
 function markLongWord(el, seconds) {
   const long = Number.isFinite(seconds) && seconds >= LONG_WORD_SECONDS;
   if (el.classList.contains('ytmls-word-long') !== long) el.classList.toggle('ytmls-word-long', long);
-  const hold = long ? Math.min(4, seconds).toFixed(2) + 's' : '';
-  if (el.style.getPropertyValue('--ytmls-word-hold') !== hold) {
-    if (hold) el.style.setProperty('--ytmls-word-hold', hold);
-    else el.style.removeProperty('--ytmls-word-hold');
-  }
+  setOwnProperty(el, '--ytmls-word-hold', long ? Math.min(4, seconds).toFixed(2) + 's' : '');
+  setOwnProperty(el, '--ytmls-word-grow', long ? longWordGrow(el.textContent) : '');
+}
+function setOwnProperty(el, name, value) {
+  if (el.style.getPropertyValue(name) === value) return;
+  if (value) el.style.setProperty(name, value);
+  else el.style.removeProperty(name);
 }
 
 // After the last sung line has ended (the outro), the lyrics dim slowly; back at once on a seek
@@ -10183,6 +10274,7 @@ function clearWordStates(children, previous, idx) {
     )) {
       word.classList.remove('ytmls-word-current', 'ytmls-word-long');
       word.style.removeProperty('--ytmls-word-hold');
+      word.style.removeProperty('--ytmls-word-grow');
       if (unsing) {
         word.classList.remove('ytmls-word-sung');
         word.style.setProperty('--ytmls-word-progress', '0%');
@@ -10225,6 +10317,11 @@ function updateHighlight(currentTime, force = false, seekedMedia = null) {
   if (changedLine || force) {
     const previous = STATE.currentIndex;
     STATE.currentIndex = idx;
+    const words = STATE.lines[idx]?.words?.length;
+    const reached = words
+      ? Math.max(0, sungWordIndex(STATE.lines[idx], adjustedTime))
+      : lineSungProgress(idx, adjustedTime);
+    lineSung = {index: idx, reached}; // before the list moves there (lyricLineFocus)
     STATE.currentWordIndex = -1;
     if (changedLine && (STATE.syncLevel === 'word' || STATE.syncLevel === 'syllable')) {
       clearWordStates(children, previous, idx);
@@ -10263,7 +10360,7 @@ function updateHighlight(currentTime, force = false, seekedMedia = null) {
     clearLineFill(children, -1);
     lineFillLeft = false;
   }
-  if (idx >= 0 && lineFillOn) updateLineFill(idx, adjustedTime);
+  if (idx >= 0) updateLineFill(idx, adjustedTime, lineFillOn);
   const outro = lyricsOutroReached(idx, adjustedTime);
   if (STATE.lyricsOutro !== outro) setLyricsOutro(outro);
 }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert, {hasCode} from './assert.mjs';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {featureSource, SETTINGS} from './sources.mjs';
@@ -528,9 +529,12 @@ test('a fade-out finished in a hidden tab puts the volume back once only (no lis
 
 test('word fill keeps going across words timed by the character; the outline is drawn per word, not over the whole line', () => {
   const tracking = read('src/content/tracking.js');
-  assert.match(
-    tracking,
-    /if \(Number\.isFinite\(start\) && start <= currentTime \+ lookAhead\) currentWord = wi;/,
+  const c = vm.createContext({STATE: {}, performance});
+  vm.runInContext(tracking, c);
+  const words = [{time: 1}, {time: 1.04}, {time: NaN}, {time: 2}];
+  assert.deepEqual(
+    [0.9, 0.94, 0.98, 1.5, 1.93, 1.94].map(t => c.sungWordIndex({words}, t)),
+    [-1, 0, 1, 1, 1, 3],
     'the next word taken as the fill reaches it (the first one too: with it left out, a second word starting within the look-ahead was taken over a first one not started yet)'
   );
   assert.match(

@@ -62,6 +62,58 @@ function tracking() {
   vm.runInContext(source('tracking.js'), c);
   return {c, line, list, frames, scrolls, setNow: n => (now = n), resize: () => resize()};
 }
+test('a line taller than the list: the row being sung stays in view, without going back when the list is placed again', () => {
+  const {c, line, list, scrolls} = tracking();
+  list.scrollTo = arg => {
+    scrolls.push(arg.top);
+    list.scrollTop = arg.top;
+  };
+  list.scrollTop = 0;
+  // Five rows of 200px, two words in each.
+  const at = top => ({top: 100 + top - list.scrollTop, bottom: 250 + top - list.scrollTop, height: 150});
+  const words = Array.from({length: 10}, (_, i) => ({getBoundingClientRect: () => at(12 + 200 * Math.floor(i / 2))}));
+  line.getBoundingClientRect = () => ({top: 100 - list.scrollTop, bottom: 1124 - list.scrollTop, height: 1024});
+  line.querySelectorAll = () => words;
+  c.STATE.lines = [{time: 0, words: words.map((_, i) => ({time: i}))}];
+  c.scrollCurrentLineIntoView(line, 'auto');
+  const seen = [list.scrollTop];
+  for (let i = 1; i < words.length; i++) {
+    const before = scrolls.length;
+    c.followTallLine(0, line, i);
+    for (let frame = 0; frame < 3; frame++) c.followTallLine(0, line, i);
+    assert.equal(scrolls.length - before <= 1, true, 'moved once, and only for a new row');
+    // As after a resize, or a jump inside the line.
+    c.scrollCurrentLineIntoView(line, 'auto');
+    seen.push(list.scrollTop);
+    const row = words[i].getBoundingClientRect();
+    assert.ok(row.top >= 44 && row.bottom <= 500 - 44, `word ${i} between the fades: ${row.top}..${row.bottom}`);
+  }
+  assert.deepEqual(
+    [...seen].sort((a, b) => a - b),
+    seen,
+    'never back up'
+  );
+  assert.equal(new Set(seen).size, 5);
+  // Someone reading elsewhere is left alone.
+  const kept = scrolls.length;
+  c.pauseAutoScrollFromUser();
+  c.followTallLine(0, line, 0);
+  assert.equal(scrolls.length, kept);
+});
+test('tracking: the list moved by itself is not taken for someone scrolling, also when its event comes late', () => {
+  const {c, line, list, setNow} = tracking();
+  const on = {};
+  list.addEventListener = (type, fn) => (on[type] = fn);
+  list.scrollTo = arg => (list.scrollTop = arg.top);
+  c.bindScrollInteraction();
+  c.scrollCurrentLineIntoView(line, 'auto');
+  setNow(2000); // the computer was busy
+  on.scroll();
+  assert.equal(c.isManualScrollPaused(), false);
+  list.scrollTop += 60; // the scrollbar dragged
+  on.scroll();
+  assert.equal(c.isManualScrollPaused(), true);
+});
 test('tracking: configurable focus and original start position', () => {
   const {c, line, scrolls} = tracking();
   c.scrollCurrentLineIntoView(line, 'auto');
