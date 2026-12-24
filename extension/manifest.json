@@ -78,6 +78,7 @@
         "styles/music-glass.css",
         "styles/playing-screen.css",
         "styles/apple-shell.css",
+        "styles/player-looks.css",
         "styles/liquid-glass.css"
       ],
       "js": [

@@ -78,6 +78,11 @@ function fitVideo(page) {
     if (!wasFull && !inView) growVideo(page, player);
     return;
   }
+  // One of the page's forms gives the video its place (player-looks.css).
+  if (playerLook()) {
+    put({'--ytmls-am-video-max': lookPlaces?.artW ?? lookPlaces?.w});
+    return;
+  }
   const side = page.querySelector('#side-panel');
   const lefts = [side, side?.querySelector('tp-yt-paper-tabs'), side?.querySelector('#ytmls-panel')]
     .map(el => el?.getBoundingClientRect())
@@ -98,6 +103,7 @@ function fitVideo(page) {
 // 曲／動画 over 画面いっぱい: from the middle of the picture into the corner, under the top bar's
 // buttons and on one line with the tabs. It fades while the mouse rests (data-ytmls-rest).
 function avToggleCorner(page, was) {
+  if (playerLook()) return {};
   const box = page.querySelector('ytmusic-av-toggle .av-toggle')?.getBoundingClientRect();
   const left = document.querySelector('.ytmls-am-toolbar .ytmls-am-left')?.getBoundingClientRect().left;
   const tabs = page.querySelector('#side-panel tp-yt-paper-tabs')?.getBoundingClientRect();
@@ -167,12 +173,15 @@ function watchVideo(page, main, player) {
   videoSizes?.disconnect();
   videoMode?.disconnect();
   if (typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined') return;
-  const again = () => fitVideo(page);
+  const again = () => {
+    fitPlayerLook();
+    fitVideo(page);
+  };
   videoSizes = new ResizeObserver(again);
   for (const el of parts) if (el !== player) videoSizes.observe(el);
   videoMode = new MutationObserver(again);
   if (player) videoMode.observe(player, {attributes: true, attributeFilter: ['video-mode']});
-  videoMode.observe(root, {attributes: true, attributeFilter: ['data-ytmls-video-style']});
+  videoMode.observe(root, {attributes: true, attributeFilter: ['data-ytmls-video-style', 'data-ytmls-player-look']});
 }
 // ---------- 曲 ⇄ 動画, 画面いっぱい ----------
 // 動画 grows out of the cover's place until it fills the window; 曲 sends it back there. Only when

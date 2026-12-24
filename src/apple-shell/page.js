@@ -120,6 +120,7 @@ function fitPlayerPage() {
     !layout.hasAttribute('player-fullscreened');
   clearTimeout(pageFitTimer);
   if (open !== root.classList.contains('ytmls-am-page-open')) markPageMoving();
+  if (open) fitPlayerLook();
   root.classList.toggle('ytmls-am-page-open', open);
   // The lyric line in the toolbar follows at once (its update stops while paused).
   try {
@@ -504,6 +505,7 @@ function refreshMeasured() {
     lastFitKey = fitKey;
     fitPlayerPage();
   }
+  fitPlayerLook();
   fitVideo(page);
   updatePlayState();
 }

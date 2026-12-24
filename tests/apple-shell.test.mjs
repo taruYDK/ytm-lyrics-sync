@@ -1164,7 +1164,8 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
     open = true,
     fullscreen = false,
     innerWidth = 1440,
-    scale = 1
+    scale = 1,
+    look = null
   } = {}) => {
     const vars = {};
     const classes = new Set();
@@ -1210,6 +1211,8 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
     const c = vm.createContext({
       innerWidth,
       active: () => true,
+      playerLook: () => (look ? 'under' : ''),
+      lookPlaces: look,
       growVideo() {},
       clearTimeout() {},
       document: {querySelector: q => (q.includes('ytmls-am-left') ? left : null), addEventListener() {}},
@@ -1258,6 +1261,8 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
   assert.equal(run().vars['--ytmls-am-video-max'], '972px', '32px before the lyrics');
   assert.equal(run({sideLeft: 1022}).vars['--ytmls-am-video-max'], '894px', 'a wider lyrics column');
   assert.equal(run({scale: 0.93}).vars['--ytmls-am-video-max'], '972px', 'the same while the page opens');
+  assert.equal(run({look: {w: 640}}).vars['--ytmls-am-video-max'], '640px', 'the place a form of the page gives it');
+  assert.equal(run({look: {w: 1300, artW: 700}}).vars['--ytmls-am-video-max'], '700px');
   assert.deepEqual(run({video: false}).vars, {});
   assert.deepEqual(run({open: false}).vars, {});
   assert.deepEqual(run({sideLeft: 96}).vars, {}, 'the lyrics below: left alone');

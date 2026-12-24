@@ -52,6 +52,7 @@ const ICONS = {
   sidebar: svg(
     '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M9.5 5v14"/><path d="M5.8 8.5h1.6M5.8 11h1.6"/>'
   ),
+  down: svg('<path d="m6 9.5 6 6 6-6"/>'),
   menu: svg('<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>'),
   play: svg('<path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8A.8.8 0 0 0 8 5.2z"/>', true),
   pause: svg(
@@ -540,7 +541,7 @@ function createVolumeControl(className = '') {
       pointed
         ? Math.min(rect.right, Math.max(rect.left, pointerX))
         : rect.left + rect.width * (muted ? 0 : volume / 100),
-      rect.bottom + 6,
+      tipAbove(slider) ?? rect.bottom + 6,
       hideAfter,
       slider,
       {lyric: level, beside: pointed && 'left'}
@@ -1225,6 +1226,8 @@ function hidePeek() {
   peekEl?.classList.remove('is-on');
 }
 function showPeek(anchor) {
+  // On the card the next song is always there (player-looks.js).
+  if (ui.upnext?.offsetWidth) return;
   const next = nextInQueue();
   if (!next || !anchor.isConnected) return;
   if (!peekEl || !peekEl.isConnected) {
@@ -1244,7 +1247,10 @@ function showPeek(anchor) {
   const rect = anchor.getBoundingClientRect();
   const width = peekEl.offsetWidth;
   peekEl.style.left = `${Math.round(Math.min(innerWidth - width - 8, Math.max(8, rect.left + rect.width / 2 - width / 2)))}px`;
-  peekEl.style.top = `${Math.round(rect.bottom + 16)}px`;
+  // Under the button, or above it where the window ends (player-looks.js).
+  const below = rect.bottom + 16;
+  const fits = below + peekEl.offsetHeight <= innerHeight - 8;
+  peekEl.style.top = `${Math.round(fits ? below : rect.top - 12 - peekEl.offsetHeight)}px`;
   peekAnchor = anchor;
   peekEl.classList.add('is-on');
 }
@@ -1280,7 +1286,8 @@ function progressTip(event, hideAfter = 0) {
   try {
     lyric = globalThis.ytmlsLyricAt?.(ratio * duration, duration) || '';
   } catch (_) {}
-  showTip(formatTime(ratio * duration), rect.left + rect.width * ratio, lcd.bottom + 6, hideAfter, ui.progress, {
+  const y = tipAbove(ui.progress) ?? lcd.bottom + 6;
+  showTip(formatTime(ratio * duration), rect.left + rect.width * ratio, y, hideAfter, ui.progress, {
     lyric,
     beside: true
   });
@@ -1861,7 +1868,9 @@ function build() {
     })
   );
 
-  toolbar.append(left, lcd, right);
+  // Only in the forms of player-looks.js: the way back (the display is no longer up there to press).
+  const close = button('close', '再生画面を閉じる（Esc）', 'down', closePlayerPage);
+  toolbar.append(close, left, lcd, right, buildUpNext());
   const scrim = document.createElement('div');
   scrim.className = 'ytmls-am-scrim';
   scrim.addEventListener('click', closeDrawer);
@@ -2741,6 +2750,11 @@ function fitVideo(page) {
     if (!wasFull && !inView) growVideo(page, player);
     return;
   }
+  // One of the page's forms gives the video its place (player-looks.css).
+  if (playerLook()) {
+    put({'--ytmls-am-video-max': lookPlaces?.artW ?? lookPlaces?.w});
+    return;
+  }
   const side = page.querySelector('#side-panel');
   const lefts = [side, side?.querySelector('tp-yt-paper-tabs'), side?.querySelector('#ytmls-panel')]
     .map(el => el?.getBoundingClientRect())
@@ -2761,6 +2775,7 @@ function fitVideo(page) {
 // 曲／動画 over 画面いっぱい: from the middle of the picture into the corner, under the top bar's
 // buttons and on one line with the tabs. It fades while the mouse rests (data-ytmls-rest).
 function avToggleCorner(page, was) {
+  if (playerLook()) return {};
   const box = page.querySelector('ytmusic-av-toggle .av-toggle')?.getBoundingClientRect();
   const left = document.querySelector('.ytmls-am-toolbar .ytmls-am-left')?.getBoundingClientRect().left;
   const tabs = page.querySelector('#side-panel tp-yt-paper-tabs')?.getBoundingClientRect();
@@ -2830,12 +2845,15 @@ function watchVideo(page, main, player) {
   videoSizes?.disconnect();
   videoMode?.disconnect();
   if (typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined') return;
-  const again = () => fitVideo(page);
+  const again = () => {
+    fitPlayerLook();
+    fitVideo(page);
+  };
   videoSizes = new ResizeObserver(again);
   for (const el of parts) if (el !== player) videoSizes.observe(el);
   videoMode = new MutationObserver(again);
   if (player) videoMode.observe(player, {attributes: true, attributeFilter: ['video-mode']});
-  videoMode.observe(root, {attributes: true, attributeFilter: ['data-ytmls-video-style']});
+  videoMode.observe(root, {attributes: true, attributeFilter: ['data-ytmls-video-style', 'data-ytmls-player-look']});
 }
 // ---------- 曲 ⇄ 動画, 画面いっぱい ----------
 // 動画 grows out of the cover's place until it fills the window; 曲 sends it back there. Only when
@@ -3005,6 +3023,275 @@ function shrinkVideo(page, player) {
   running[0].onfinish = stop;
 }
 
+  // Part: player-looks.js
+// ---------- The Now Playing page in one of four forms (設定の「再生画面の形」) ----------
+// now: the top bar as on every page. under: title and controls under the artwork. cards: two glass
+// cards. blend: the artwork melts into the window.
+// Nothing is built twice: while the page is open, the top bar's own parts (title, position, controls,
+// volume) are laid out in their new places (player-looks.css). Here only the places are worked out,
+// from the window's size, and given as lengths. A window too small for a form keeps the usual page.
+const LOOK_NAMES = ['under', 'cards', 'blend'];
+// width, height: the window. side: what the sidebar covers. video: '' (the artwork), 'fit', 'full'.
+// Returns null when there is no room.
+function playerLookPlaces(look, {width, height, side = 0, video = '', next = false}) {
+  const wide = width - side;
+  if (!LOOK_NAMES.includes(look) || wide < 980 || height < 560) return null;
+  const round = Math.round;
+  const between = (low, value, high) => Math.max(low, Math.min(high, value));
+  const wideVideo = video === 'fit';
+  const noArt = video === 'full';
+  const buttons = 246; // 歌詞候補, "…" and the account, at the right end of the tabs' line
+  if (look === 'under') {
+    const lyrics = round(wide * 0.48);
+    const room = height - 346; // the tabs above, the title and the controls below
+    const w = round(
+      wideVideo
+        ? between(320, Math.min(lyrics - 88, (room * 16) / 9), 760)
+        : between(230, Math.min(lyrics - 120, room), noArt ? 420 : 640)
+    );
+    const h = noArt ? 0 : wideVideo ? round((w * 9) / 16) : w;
+    const all = h + 238;
+    return {
+      side,
+      x: side + (noArt ? 44 : round((lyrics - w) / 2)),
+      y: noArt ? height - all - 24 : Math.max(72, round((height - all) / 2) + 8),
+      w,
+      h,
+      lyricsX: side + lyrics,
+      lyricsY: 84,
+      lyricsW: wide - lyrics - 28,
+      lyricsH: height - 84,
+      tabs: width - buttons * 2
+    };
+  }
+  if (look === 'cards') {
+    const edge = height < 680 ? 16 : 28;
+    const inner = height - edge * 2;
+    const foot = next && inner >= 600 ? 306 : 232; // title, controls, volume, next song
+    const room = inner - 48 - foot;
+    const most = wide - edge * 2 - 72 - (430 + buttons); // the other card keeps room for its line
+    const w = round(
+      wideVideo
+        ? between(230, Math.min(wide * 0.36, (room * 16) / 9, most), 640)
+        : between(230, Math.min(wide * 0.3, room, most), noArt ? 340 : 560)
+    );
+    const h = noArt ? 0 : wideVideo ? round((w * 9) / 16) : w;
+    const all = h + foot;
+    const cardH = noArt ? all + 40 : inner;
+    const cardY = height - edge - cardH;
+    const cardW = w + 52;
+    // Over the video the lyrics lie on its shade, not on a card.
+    const half = side + Math.min(round(wide * 0.47), wide - edge - buttons - 408);
+    const lyrics = Math.max(side + edge + cardW + 20, noArt ? half : 0);
+    return {
+      side,
+      x: side + edge + 26,
+      y: cardY + round((cardH - all) / 2),
+      w,
+      h,
+      cardX: side + edge,
+      cardY,
+      cardW,
+      cardH,
+      edge,
+      lyricsX: lyrics + 32,
+      lyricsY: edge + 84,
+      lyricsW: width - edge - lyrics - 44,
+      lyricsH: inner - 84,
+      tabs: width - edge - buttons - lyrics - 68,
+      next: foot === 306
+    };
+  }
+  const lyrics = round(wide * 0.55);
+  const low = 100; // the position, the controls and the volume along the bottom
+  const videoW = round(Math.min(lyrics - 84, ((height - low - 176) * 16) / 9));
+  const videoH = round((videoW * 9) / 16);
+  return {
+    side,
+    x: side + 44,
+    y: height - low,
+    w: wide - 88,
+    h: 0,
+    artX: wideVideo ? side + 44 : 0,
+    artY: wideVideo ? 72 + round((height - low - 176 - videoH) / 2) : 0,
+    artW: wideVideo ? videoW : side + round(wide * 0.625),
+    artH: wideVideo ? videoH : height,
+    lyricsX: side + lyrics,
+    lyricsY: 84,
+    lyricsW: wide - lyrics - 28,
+    lyricsH: height - 84 - low - 8,
+    tabs: width - buttons - side - 220
+  };
+}
+const LOOK_LENGTHS = {
+  side: 'side',
+  x: 'x',
+  y: 'y',
+  w: 'w',
+  h: 'h',
+  artX: 'art-x',
+  artY: 'art-y',
+  artW: 'art-w',
+  artH: 'art-h',
+  cardX: 'card-x',
+  cardY: 'card-y',
+  cardW: 'card-w',
+  cardH: 'card-h',
+  edge: 'edge',
+  lyricsX: 'lyrics-x',
+  lyricsY: 'lyrics-y',
+  lyricsW: 'lyrics-w',
+  lyricsH: 'lyrics-h'
+};
+let lookPlaces = null;
+const playerLook = () => root.dataset.ytmlsLook || '';
+function putLook(el, places) {
+  for (const [key, name] of Object.entries(LOOK_LENGTHS)) {
+    const next = places?.[key] === undefined ? '' : `${places[key]}px`;
+    if (el.style.getPropertyValue(`--look-${name}`) === next) continue;
+    if (next) el.style.setProperty(`--look-${name}`, next);
+    else el.style.removeProperty(`--look-${name}`);
+  }
+}
+function setLookData(key, value) {
+  if ((root.dataset[key] || '') === value) return;
+  if (value) root.dataset[key] = value;
+  else delete root.dataset[key];
+}
+// Kept while the page is closed too: it closes in the form it had, and opens in it at once.
+function fitPlayerLook() {
+  const layout = layoutEl();
+  const page = layout?.querySelector(':scope > ytmusic-player-page');
+  const wantedLook = root.dataset.ytmlsPlayerLook || '';
+  const shown = page && shell && active() && root.classList.contains('ytmls-am') && LOOK_NAMES.includes(wantedLook);
+  if (!shown) {
+    clearPlayerLook(page);
+    return;
+  }
+  const player = page.querySelector('#main-panel > ytmusic-player');
+  const mode = player?.getAttribute('player-ui-state');
+  // Closed, the video has left the page (its small player): the place it had is kept.
+  if (mode === 'MINIPLAYER' && playerLook() === wantedLook) return;
+  const video = !player?.hasAttribute('video-mode')
+    ? ''
+    : root.dataset.ytmlsVideoStyle === 'full' && innerWidth >= 936
+      ? 'full'
+      : 'fit';
+  updateUpNext(wantedLook);
+  lookPlaces = playerLookPlaces(wantedLook, {
+    width: document.documentElement.clientWidth,
+    height: innerHeight,
+    side: options.autohide ? 0 : parseFloat(root.style.getPropertyValue('--ytmls-am-side')) || 0,
+    video,
+    next: !ui.upnext.hidden
+  });
+  if (!lookPlaces) {
+    clearPlayerLook(page);
+    return;
+  }
+  makeLookBack(page);
+  // YouTube Music's own boxes between the page and its two columns take no part.
+  for (const part of page.querySelectorAll('#main-panel, #side-panel')) {
+    for (let el = part.parentElement; el && el !== page; el = el.parentElement) {
+      if (!el.hasAttribute('data-ytmls-look-wrap')) el.setAttribute('data-ytmls-look-wrap', '');
+    }
+  }
+  putLook(shell, lookPlaces);
+  putLook(page, lookPlaces);
+  // The page may start lower than the window: its parts are placed from the window's top all the same.
+  const top = `${-Math.round(page.offsetTop)}px`;
+  if (page.style.getPropertyValue('--look-top') !== top) page.style.setProperty('--look-top', top);
+  const tabs = page.querySelector('#side-panel tp-yt-paper-tabs');
+  const count = tabs
+    ? [...tabs.querySelectorAll('tp-yt-paper-tab')].filter(tab => !tab.hidden && !tab.matches('.ytmls-tab-hidden'))
+        .length
+    : 3;
+  const tabsWide = `${Math.min((count || 3) * 114 + 6, lookPlaces.tabs)}px`;
+  if (page.style.getPropertyValue('--look-tabs') !== tabsWide) page.style.setProperty('--look-tabs', tabsWide);
+  setLookData('ytmlsLookVideo', video);
+  setLookData('ytmlsLookNext', lookPlaces.next ? 'on' : '');
+  const toggle = page.querySelector('ytmusic-av-toggle');
+  const noToggle = !toggle || root.dataset.ytmlsAvHidden === 'true' || getComputedStyle(toggle).display === 'none';
+  setLookData(
+    'ytmlsLookAv',
+    noToggle || wantedLook === 'blend' ? '' : wantedLook === 'under' && lookPlaces.w >= 400 ? 'title' : 'volume'
+  );
+  if (playerLook() === wantedLook) return;
+  setLookData('ytmlsLook', wantedLook);
+  scrollTextGeneration++;
+  hideTip();
+  hidePeek();
+}
+function clearPlayerLook(page) {
+  if (!playerLook()) return;
+  lookPlaces = null;
+  for (const key of ['ytmlsLook', 'ytmlsLookVideo', 'ytmlsLookNext', 'ytmlsLookAv']) setLookData(key, '');
+  scrollTextGeneration++;
+  if (shell) putLook(shell, null);
+  if (!page) return;
+  putLook(page, null);
+  page.style.removeProperty('--look-top');
+  page.style.removeProperty('--look-tabs');
+  for (const el of page.querySelectorAll('[data-ytmls-look-wrap]')) el.removeAttribute('data-ytmls-look-wrap');
+  page.querySelector(':scope > .ytmls-am-look-back')?.remove();
+}
+// The glass cards, or the shade over the melted artwork: behind the page's own parts.
+function makeLookBack(page) {
+  if (page.querySelector(':scope > .ytmls-am-look-back')) return;
+  const back = document.createElement('div');
+  back.className = 'ytmls-am-look-back';
+  back.setAttribute('aria-hidden', 'true');
+  back.append(document.createElement('i'), document.createElement('i'));
+  page.append(back);
+}
+// In the page's forms the small labels are above what they belong to (below there is no room).
+const tipAbove = el =>
+  playerLook() && root.classList.contains('ytmls-am-page-open') && el.closest('#ytmls-am')
+    ? el.getBoundingClientRect().top - 30
+    : null;
+
+// ---------- 次の曲 on the card ----------
+function buildUpNext() {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'ytmls-am-upnext';
+  el.hidden = true;
+  el.innerHTML = '<img alt=""><span><small>次の曲</small><b></b></span>';
+  el.addEventListener('click', () => {
+    const tabs = layoutEl()?.querySelectorAll('ytmusic-player-page #side-panel tp-yt-paper-tab');
+    tabs?.[0]?.click();
+  });
+  ui.upnext = el;
+  return el;
+}
+let upNextAt = -Infinity;
+let upNextSong = '';
+// Read from the queue when the song changes, and every few seconds (the queue may be reordered).
+function updateUpNext(look) {
+  if (!ui.upnext) return;
+  if (look !== 'cards') {
+    ui.upnext.hidden = true;
+    upNextAt = -Infinity;
+    return;
+  }
+  const now = performance.now();
+  const song = ui.title?.textContent || '';
+  if (song === upNextSong && now - upNextAt < 3000) return;
+  upNextSong = song;
+  upNextAt = now;
+  const next = nextInQueue();
+  if (ui.upnext.hidden !== !next) ui.upnext.hidden = !next;
+  if (!next) return;
+  const [img, text] = ui.upnext.children;
+  const art = /^(https|data):/.test(next.art) ? next.art : '';
+  if (img.hidden !== !art) img.hidden = !art;
+  if (art && img.getAttribute('src') !== art) img.setAttribute('src', art);
+  const name = next.artist ? `${next.title} — ${next.artist}` : next.title;
+  if (text.lastElementChild.textContent !== name) text.lastElementChild.textContent = name;
+  const label = `次の曲：${name}（次のコンテンツを開く）`;
+  if (ui.upnext.getAttribute('aria-label') !== label) ui.upnext.setAttribute('aria-label', label);
+}
+
   // Part: page.js
 // ---------- Now Playing page across the whole window (the sidebar floats over it) ----------
 // YouTube Music starts the page at its side menu's right edge, so a wider menu made the page, and
@@ -3128,6 +3415,7 @@ function fitPlayerPage() {
     !layout.hasAttribute('player-fullscreened');
   clearTimeout(pageFitTimer);
   if (open !== root.classList.contains('ytmls-am-page-open')) markPageMoving();
+  if (open) fitPlayerLook();
   root.classList.toggle('ytmls-am-page-open', open);
   // The lyric line in the toolbar follows at once (its update stops while paused).
   try {
@@ -3512,6 +3800,7 @@ function refreshMeasured() {
     lastFitKey = fitKey;
     fitPlayerPage();
   }
+  fitPlayerLook();
   fitVideo(page);
   updatePlayState();
 }

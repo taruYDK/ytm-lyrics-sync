@@ -75,6 +75,7 @@ globalThis.YTMLSSettings = (() => {
     outroCoverFlight: flag(true), // 曲が変わるとき、次の曲のジャケットを飛ばす
     pauseFadeMs: choice([0, 300, 700], 300), // 一時停止のフェード
     levelSongs: flag(true), // 曲ごとの音量をそろえる
+    playerLook: choice(['now', 'under', 'cards', 'blend'], 'now'), // 再生画面の形（Mac 版の画面）
     videoStyle: choice(['fit', 'full'], 'fit'), // 動画の見せ方：横長のまま・画面いっぱい
     fullscreenVideoLook: choice(['bar', 'card', 'title'], 'bar'), // 全画面：操作の形（ジャケットも動画も）
     videoBestQuality: flag(true), // 動画を最高画質で再生

@@ -240,7 +240,9 @@ function build() {
     })
   );
 
-  toolbar.append(left, lcd, right);
+  // Only in the forms of player-looks.js: the way back (the display is no longer up there to press).
+  const close = button('close', '再生画面を閉じる（Esc）', 'down', closePlayerPage);
+  toolbar.append(close, left, lcd, right, buildUpNext());
   const scrim = document.createElement('div');
   scrim.className = 'ytmls-am-scrim';
   scrim.addEventListener('click', closeDrawer);

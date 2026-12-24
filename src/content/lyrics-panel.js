@@ -128,7 +128,7 @@ function applySettings() {
   const setData = (el, key, value) => {
     if (el && el.dataset[key] !== value) el.dataset[key] = value;
   };
-  setStyle(listEl, 'fontSize', STATE.fontSize + 'px');
+  setStyle(listEl, 'fontSize', `calc(${STATE.fontSize}px * var(--ytmls-look-text, 1))`);
   if (panelEl) {
     setData(panelEl, 'sync', STATE.syncLevel || 'none');
     setData(panelEl, 'trackingMode', 'auto');
@@ -157,6 +157,8 @@ function applySettings() {
   setData(document.documentElement, 'ytmlsAvHidden', String(Boolean(STATE.enabled && STATE.showAvToggle === false)));
   // How the video is shown (apple-shell.js fitVideo, apple-shell.css).
   setData(document.documentElement, 'ytmlsVideoStyle', STATE.enabled && STATE.videoStyle === 'full' ? 'full' : 'fit');
+  // The form of the Now Playing page (apple-shell.js fitPlayerLook, player-looks.css).
+  setData(document.documentElement, 'ytmlsPlayerLook', (STATE.enabled && STATE.playerLook) || 'now');
   if (resyncButtonEl && resyncButtonEl.hidden !== !STATE.enabled) resyncButtonEl.hidden = !STATE.enabled;
   if (trackTimingButtonEl && trackTimingButtonEl.hidden !== !STATE.enabled) trackTimingButtonEl.hidden = !STATE.enabled;
   updateLyricsToolsUi();

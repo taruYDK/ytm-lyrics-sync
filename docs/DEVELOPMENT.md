@@ -33,7 +33,7 @@ npm run format   # 書き方（字下げ・改行・引用符）をそろえる�
   - `outro-next.js`：曲の終わりの「次の曲」。`cover-sharpen.js`：ジャケットを 1200px の画像でくっきり
   - `glass-morph.js`・`pane-resize.js`・`glass-segment.js`：ガラスの開く動き・伸び縮み・粒の切り替え
   - `main.js`：起動と 300ms ごとの見回り（tick）
-- `src/apple-shell/*.js`（順番は `src/apple-shell-order.json`）：Mac 風の画面。`state.js`（設定と土台）、`controls.js`（再生・音量のボタン）、`sidebar.js`、`now-playing.js`（上のバーの曲の表示とメニュー）、`toolbar.js`（ショートカットと上のバーの組み立て）、`ambient.js`（動くジャケット背景）、`album-buttons.js`、`video.js`（動画の大きさと、曲 ⇄ 動画の動き）、`page.js`（再生画面を窓いっぱいに）。まとめて 1 つの入れ物になる。
+- `src/apple-shell/*.js`（順番は `src/apple-shell-order.json`）：Mac 風の画面。`state.js`（設定と土台）、`controls.js`（再生・音量のボタン）、`sidebar.js`、`now-playing.js`（上のバーの曲の表示とメニュー）、`toolbar.js`（ショートカットと上のバーの組み立て）、`ambient.js`（動くジャケット背景）、`album-buttons.js`、`video.js`（動画の大きさと、曲 ⇄ 動画の動き）、`player-looks.js`（再生画面の形：置き場所の計算だけ。部品は上のバーのものをそのまま使う）、`page.js`（再生画面を窓いっぱいに）。まとめて 1 つの入れ物になる。
 - `src/core/*.mjs`：画面に関わらない計算（タイミング補正の補間 `timing.mjs`、歌詞の行の文字 `lrc.mjs`、英語の読み `readings.mjs`、ローマ字 `practice.mjs`）。テストから直接 import でき、ビルドのときは export を外して組み込む。
 - `scripts/build.cjs`：依存パッケージなしのビルド。構文を確かめてから 1 つにまとめる。汎用のバンドラーではないので、新しい import やクラスを足すときはビルド側も合わせる。
 
@@ -43,7 +43,7 @@ npm run format   # 書き方（字下げ・改行・引用符）をそろえる�
 | --- | --- |
 | `manifest.json` | 拡張機能の設定（読み込むファイルの順番もここ）。一番上に置く決まり |
 | `page/` | YouTube Music のページで動くもの。`content.js`・`apple-shell.js` は生成物。`player-bridge.js`・`bridge-channel.js`：YouTube Music 本体から再生位置などを受け取る。`music-glass.js`・`liquid-glass.js`：背景とガラス。`button-springs.js`：ボタンのばね。`volume-memory.js`：音量の記憶 |
-| `styles/` | YouTube Music のページの見た目。`style.css`：歌詞まわり。`apple-shell.css`：Mac 風の画面。`music-glass.css`・`liquid-glass.css`：背景とガラス。`playing-screen.css`：再生バー・上のバー・再生画面の開き閉じ |
+| `styles/` | YouTube Music のページの見た目。`style.css`：歌詞まわり。`apple-shell.css`：Mac 風の画面。`music-glass.css`・`liquid-glass.css`：背景とガラス。`player-looks.css`：再生画面の形（下にまとめる・カード・溶かす）。`playing-screen.css`：再生バー・上のバー・再生画面の開き閉じ |
 | `popup/` | 設定画面。見た目は `popup.css` の1つだけ（足すときも別のファイルを重ねず、当てはまる章の行を直す。`!important` は「隠す」「動きを減らす」などの決まった行だけ。テストが見張る）。`provider-list.js`：歌詞の提供元の並び。`backup-view.js`：バックアップの画面を設定に重ねて出す |
 | `backup/` | バックアップと保存データの画面。`confirm.js`：削除・復元の確認。`after-change.js`：「元に戻す」と再読み込みのボタン |
 | `background/` | 裏方。`background.js`：通信の受け付け（決まったページ・決まった方式だけ）。`storage-broker.js`：保存の受け付けと、バックアップの画面の「元に戻す」の記録。`readings-*`：ふりがなの辞書を引く所 |

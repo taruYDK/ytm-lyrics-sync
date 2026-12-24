@@ -44,6 +44,7 @@ const ICONS = {
   sidebar: svg(
     '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M9.5 5v14"/><path d="M5.8 8.5h1.6M5.8 11h1.6"/>'
   ),
+  down: svg('<path d="m6 9.5 6 6 6-6"/>'),
   menu: svg('<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>'),
   play: svg('<path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8A.8.8 0 0 0 8 5.2z"/>', true),
   pause: svg(

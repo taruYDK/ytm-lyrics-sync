@@ -367,6 +367,8 @@ function hidePeek() {
   peekEl?.classList.remove('is-on');
 }
 function showPeek(anchor) {
+  // On the card the next song is always there (player-looks.js).
+  if (ui.upnext?.offsetWidth) return;
   const next = nextInQueue();
   if (!next || !anchor.isConnected) return;
   if (!peekEl || !peekEl.isConnected) {
@@ -386,7 +388,10 @@ function showPeek(anchor) {
   const rect = anchor.getBoundingClientRect();
   const width = peekEl.offsetWidth;
   peekEl.style.left = `${Math.round(Math.min(innerWidth - width - 8, Math.max(8, rect.left + rect.width / 2 - width / 2)))}px`;
-  peekEl.style.top = `${Math.round(rect.bottom + 16)}px`;
+  // Under the button, or above it where the window ends (player-looks.js).
+  const below = rect.bottom + 16;
+  const fits = below + peekEl.offsetHeight <= innerHeight - 8;
+  peekEl.style.top = `${Math.round(fits ? below : rect.top - 12 - peekEl.offsetHeight)}px`;
   peekAnchor = anchor;
   peekEl.classList.add('is-on');
 }
@@ -422,7 +427,8 @@ function progressTip(event, hideAfter = 0) {
   try {
     lyric = globalThis.ytmlsLyricAt?.(ratio * duration, duration) || '';
   } catch (_) {}
-  showTip(formatTime(ratio * duration), rect.left + rect.width * ratio, lcd.bottom + 6, hideAfter, ui.progress, {
+  const y = tipAbove(ui.progress) ?? lcd.bottom + 6;
+  showTip(formatTime(ratio * duration), rect.left + rect.width * ratio, y, hideAfter, ui.progress, {
     lyric,
     beside: true
   });

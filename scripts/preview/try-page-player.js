@@ -15,7 +15,18 @@
     outer.append(inner);
     return outer;
   };
-  wrap(one('ytmusic-player-page'), 'ytmusic-app-layout').setAttribute('player-page-open', '');
+  const layout = wrap(one('ytmusic-player-page'), 'ytmusic-app-layout');
+  layout.setAttribute('player-page-open', '');
+  one('ytmusic-player-page').slot = 'player-page';
+  // Opened and closed as on the real page: by the layout's attribute (stand-in.mjs hides the page instead).
+  one('.toggle-player-page-button').addEventListener(
+    'click',
+    event => {
+      event.stopImmediatePropagation();
+      layout.toggleAttribute('player-page-open');
+    },
+    true
+  );
   const panel = wrap(document.getElementById('player'), 'div', {id: 'main-panel'});
   panel.append(toggle, frame);
   document.getElementById('player').remove();

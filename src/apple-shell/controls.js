@@ -209,7 +209,7 @@ function createVolumeControl(className = '') {
       pointed
         ? Math.min(rect.right, Math.max(rect.left, pointerX))
         : rect.left + rect.width * (muted ? 0 : volume / 100),
-      rect.bottom + 6,
+      tipAbove(slider) ?? rect.bottom + 6,
       hideAfter,
       slider,
       {lyric: level, beside: pointed && 'left'}

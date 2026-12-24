@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from './assert.mjs';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const read = name => fs.readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+const looks = ['under', 'cards', 'blend'];
+const source = read('src/apple-shell/player-looks.js');
+const places = vm.runInNewContext(
+  `${source.slice(source.indexOf('const LOOK_NAMES'), source.indexOf('const LOOK_LENGTHS'))}; playerLookPlaces`
+);
+
+test('the playing page: four forms to choose from, the usual one first, taken over at once', () => {
+  const schema = read('extension/shared/settings-schema.js');
+  assert.deepEqual(schema.match(/playerLook: choice\(\[([^\]]*)\], 'now'\)/)[1].match(/\w+/g), ['now', ...looks]);
+  const select = read('extension/popup/popup.html').split('<select id="playerLook" data-segmented>')[1];
+  assert.deepEqual(
+    [...select.split('</select>')[0].matchAll(/value="(\w+)"/g)].map(([, value]) => value),
+    ['now', ...looks]
+  );
+  assert.match(read('src/content/state.js'), /'playerLook'/);
+  assert.match(read('src/content/lyrics-panel.js'), /ytmlsPlayerLook/);
+  assert.match(read('src/apple-shell/video.js'), /'data-ytmls-player-look'/);
+});
+
+test('the forms: everything inside the window, the lyrics clear of the artwork, at every size', () => {
+  for (const look of looks) {
+    for (const [width, height] of [
+      [980, 560],
+      [1120, 560],
+      [1000, 900],
+      [1366, 650],
+      [1440, 810],
+      [1920, 1000],
+      [2560, 1300]
+    ]) {
+      for (const video of ['', 'fit', 'full']) {
+        for (const next of [false, true]) {
+          for (const side of [0, 72]) {
+            const p = places(look, {width: width + side, height, side, video, next});
+            const at = `${look} ${width}x${height} ${video} ${next} ${side}`;
+            for (const [key, value] of Object.entries(p)) {
+              if (typeof value === 'number') assert.ok(Number.isFinite(value) && value >= 0, `${at}: ${key} ${value}`);
+            }
+            assert.ok(p.x >= side && p.x + p.w <= width + side, `${at}: across`);
+            assert.ok(p.y + p.h <= height, `${at}: down`);
+            assert.ok(p.lyricsX + p.lyricsW <= width + side, `${at}: the lyrics across`);
+            assert.ok(p.lyricsY + p.lyricsH <= height, `${at}: the lyrics down`);
+            assert.ok(p.lyricsW >= 380, `${at}: the lyrics are wide enough (${p.lyricsW})`);
+            assert.ok(p.tabs >= 325, `${at}: the tabs keep their words (${p.tabs})`);
+            // In 溶かす only the whole-window artwork goes under the lyrics, faded out there.
+            if (look !== 'blend') assert.ok(p.x + p.w < p.lyricsX, `${at}: the controls beside the lyrics`);
+            else if (video === 'fit') assert.ok(p.artX + p.artW < p.lyricsX, `${at}: the video beside the lyrics`);
+            if (look === 'cards') {
+              assert.ok(p.cardY >= 0 && p.cardY + p.cardH <= height, `${at}: the card`);
+              assert.ok(p.cardX + p.cardW < p.lyricsX, `${at}: the two cards`);
+            }
+          }
+        }
+      }
+    }
+  }
+});
+
+test('the forms: a window too small keeps the usual page, and so does the usual form', () => {
+  const room = {width: 1440, height: 810};
+  assert.equal(places('now', room), null);
+  assert.equal(places('nothing', room), null);
+  for (const look of looks) {
+    assert.ok(places(look, room));
+    assert.equal(places(look, {width: 979, height: 810}), null);
+    assert.equal(places(look, {width: 1440, height: 559}), null);
+    assert.equal(places(look, {width: 1040, height: 810, side: 72}), null, 'the sidebar takes its share');
+  }
+});
+
+test('the forms: the top bar’s own parts are moved, not built a second time, and only while the page is open', () => {
+  for (const part of ['button(', 'progress', 'slider']) {
+    assert.ok(!source.slice(source.indexOf('function buildUpNext')).includes(part), part);
+  }
+  const css = read('extension/styles/player-looks.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const [, list] of css.matchAll(/([^{}]+)\{/g)) {
+    if (/^\s*(@|from|to|\d)/.test(list)) continue;
+    // Nothing here touches the usual form.
+    assert.ok(/data-ytmls-look|\.ytmls-am-(close|upnext|look-back)/.test(list), list.trim());
+    if (/\.ytmls-am-(lcd|left|right|controls|volume)\b/.test(list)) assert.match(list, /ytmls-am-page-(open|moving)/);
+  }
+  const manifest = JSON.parse(read('extension/manifest.json'));
+  const styles = manifest.content_scripts.find(item => item.css?.includes('styles/player-looks.css')).css;
+  assert.ok(styles.indexOf('styles/player-looks.css') > styles.indexOf('styles/apple-shell.css'));
+});
