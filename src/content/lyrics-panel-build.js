@@ -153,7 +153,12 @@ function bindMoreMenu(more, moreToggle, menu, diagnosticDetails) {
     closeMoreMenu(more);
   });
   document.addEventListener('click', event => {
-    if (more.open && !more.contains(event.target)) closeMoreMenu(more);
+    if (!more.open || more.contains(event.target)) return;
+    // In the fullscreen view, a click on the page underneath is not the person's: the lyrics tab opened
+    // by itself there (auto-open.js) closed the menu while it was being read.
+    const view = more.closest('#ytmls-fullscreen');
+    if (view && !view.contains(event.target)) return;
+    closeMoreMenu(more);
   });
   more.addEventListener('keydown', event => {
     // Closed already (its button keeps the focus): this Escape is for what is behind, such as the

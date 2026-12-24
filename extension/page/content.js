@@ -2085,7 +2085,7 @@ function maintainExternalLyricsTab() {
 // The extension's settings in the middle of the page (from the lyrics menu's 設定). Chrome always
 // opens the toolbar popup under its icon, so the same settings page (popup.html) is shown here in a
 // frame over a dimmed page instead. It closes with ×, Escape (also from inside the frame, which
-// posts a message) or a click on the dimmed page.
+// posts a message) or a click on the dimmed page. Over the fullscreen lyrics too, which stay open.
 let settingsOverlayEl = null;
 function closeSettingsOverlay() {
   const el = settingsOverlayEl;
@@ -2096,6 +2096,8 @@ function closeSettingsOverlay() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) done();
   else setTimeout(done, 220);
   removeEventListener('keydown', settingsOverlayKey, true);
+  // Opened over the fullscreen lyrics: their keys (Escape, Space) work again at once.
+  if (practiceFullscreen && !practiceFullscreen.inert) practiceFullscreen.focus({preventScroll: true});
 }
 function settingsOverlayKey(event) {
   if (event.key === 'Escape' && settingsOverlayEl) {
@@ -3876,7 +3878,12 @@ function bindMoreMenu(more, moreToggle, menu, diagnosticDetails) {
     closeMoreMenu(more);
   });
   document.addEventListener('click', event => {
-    if (more.open && !more.contains(event.target)) closeMoreMenu(more);
+    if (!more.open || more.contains(event.target)) return;
+    // In the fullscreen view, a click on the page underneath is not the person's: the lyrics tab opened
+    // by itself there (auto-open.js) closed the menu while it was being read.
+    const view = more.closest('#ytmls-fullscreen');
+    if (view && !view.contains(event.target)) return;
+    closeMoreMenu(more);
   });
   more.addEventListener('keydown', event => {
     // Closed already (its button keeps the focus): this Escape is for what is behind, such as the
@@ -11839,7 +11846,9 @@ function handlePracticeFullscreenSpace(event) {
   const target = event.target;
   if (
     target?.isContentEditable ||
-    target?.closest?.('input,textarea,select,[role="textbox"],.ytmls-full-close,.ytmls-full-size button')
+    target?.closest?.(
+      'input,textarea,select,[role="textbox"],.ytmls-full-close,.ytmls-full-size button,#ytmls-settings-overlay'
+    )
   ) {
     return;
   }
@@ -13131,9 +13140,9 @@ function ensurePracticeControls() {
 // ---------- 全画面の「…」メニュー ----------
 // The lyrics panel's own "…" menu, moved into the fullscreen view's top right (left of 閉じる) while it
 // is open and put back when it closes, so every switch in it works as it does by the panel. What
-// works in place stays (ふりがな, カタカナ, ローマ字, 和訳, 読み込み直す, 診断情報); what opens a pane or a
-// window outside the view (言葉を探す, the 歌詞の検索・編集 group, タイミング調整, 設定) closes the view
-// first and then opens it by the panel. 全画面で表示 and A・A・A (the view has its own A−/A+) are
+// works in place stays (ふりがな, カタカナ, ローマ字, 和訳, 読み込み直す, 診断情報, and 設定, which opens over
+// the view); what opens a pane by the lyrics (言葉を探す, the 歌詞の検索・編集 group, タイミング調整) closes the
+// view first and then opens it there. 全画面で表示 and A・A・A (the view has its own A−/A+) are
 // hidden there (style.css).
 function adoptPracticeMoreMenu(box, corner, close) {
   const more =
@@ -13174,8 +13183,7 @@ function practiceMenuLeave(event) {
   const button = event.target?.closest?.('button');
   if (!button || button.disabled) return;
   const timing = typeof trackTimingButtonEl !== 'undefined' ? trackTimingButtonEl : null;
-  const opensOutside = button.closest('#ytmls-lyrics-menu') || button.id === 'ytmls-open-settings';
-  if (!opensOutside && button !== timing && button !== lyricsFindButtonEl) return;
+  if (!button.closest('#ytmls-lyrics-menu') && button !== timing && button !== lyricsFindButtonEl) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   closePracticeFullscreen(false);

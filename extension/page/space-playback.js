@@ -104,6 +104,9 @@
       }
       if (!enabled || !bridgeEnabled || !currentId || performance.now() - snapshotAt > 1500) return;
       const path = e.composedPath();
+      // The settings over the page: Space on their × presses it. (Tab was pressed inside their frame,
+      // which does not reach here, so the focus did not look like the keyboard's.)
+      if (path.some(el => el instanceof Element && el.id === 'ytmls-settings-overlay')) return;
       const lyricRow = path.some(
         el => el instanceof Element && el.matches('#ytmls-list .ytmls-line, #ytmls-fullscreen .ytmls-full-line')
       );

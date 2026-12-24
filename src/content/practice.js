@@ -237,7 +237,9 @@ function handlePracticeFullscreenSpace(event) {
   const target = event.target;
   if (
     target?.isContentEditable ||
-    target?.closest?.('input,textarea,select,[role="textbox"],.ytmls-full-close,.ytmls-full-size button')
+    target?.closest?.(
+      'input,textarea,select,[role="textbox"],.ytmls-full-close,.ytmls-full-size button,#ytmls-settings-overlay'
+    )
   ) {
     return;
   }

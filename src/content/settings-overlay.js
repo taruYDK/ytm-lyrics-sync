@@ -1,7 +1,7 @@
 // The extension's settings in the middle of the page (from the lyrics menu's 設定). Chrome always
 // opens the toolbar popup under its icon, so the same settings page (popup.html) is shown here in a
 // frame over a dimmed page instead. It closes with ×, Escape (also from inside the frame, which
-// posts a message) or a click on the dimmed page.
+// posts a message) or a click on the dimmed page. Over the fullscreen lyrics too, which stay open.
 let settingsOverlayEl = null;
 function closeSettingsOverlay() {
   const el = settingsOverlayEl;
@@ -12,6 +12,8 @@ function closeSettingsOverlay() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) done();
   else setTimeout(done, 220);
   removeEventListener('keydown', settingsOverlayKey, true);
+  // Opened over the fullscreen lyrics: their keys (Escape, Space) work again at once.
+  if (practiceFullscreen && !practiceFullscreen.inert) practiceFullscreen.focus({preventScroll: true});
 }
 function settingsOverlayKey(event) {
   if (event.key === 'Escape' && settingsOverlayEl) {

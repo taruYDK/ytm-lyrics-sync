@@ -634,7 +634,35 @@ test('next-song card: 歌詞あり / 歌詞なし as far as the look-ahead knows
   assert.equal(c.prefetchFoundNoLyrics('abc'), false);
 });
 
-test('fullscreen "…" menu: the panel\'s own menu moves into the view and back; panes and windows close the view first', () => {
+test('設定 opens over the fullscreen lyrics, which stay open; their keys rest meanwhile and come back after', () => {
+  const practice = featureSource('practice');
+  const overlay = read('src/content/settings-overlay.js');
+  const panel = featureSource('lyrics-panel');
+  // 設定… is not one of the items that close the view first.
+  assert.doesNotMatch(practice, /ytmls-open-settings/);
+  // Space on the settings' × closes them, without playing or pausing the song behind.
+  assert.match(practice, /\.ytmls-full-size button,#ytmls-settings-overlay'/);
+  assert.match(
+    read('extension/page/space-playback.js'),
+    /if \(path\.some\(el => el instanceof Element && el\.id === 'ytmls-settings-overlay'\)\) return;\s*const lyricRow/
+  );
+  // Closed: the view has the keys again (Escape closes it, Space plays and pauses).
+  assert.match(
+    overlay,
+    /if \(practiceFullscreen && !practiceFullscreen\.inert\) practiceFullscreen\.focus\(\{preventScroll: true\}\);/
+  );
+  // Drawn above the view.
+  const css = read('extension/styles/style.css');
+  const layer = id => Number(css.match(new RegExp('#' + id + ' \\{[^}]*?z-index: (\\d+)'))[1]);
+  assert.ok(layer('ytmls-settings-overlay') > layer('ytmls-fullscreen'));
+  // The lyrics tab opening by itself underneath (from 次のコンテンツ) does not close the view's menu.
+  assert.match(
+    panel,
+    /const view = more\.closest\('#ytmls-fullscreen'\);\s*if \(view && !view\.contains\(event\.target\)\) return;/
+  );
+});
+
+test('fullscreen "…" menu: the panel\'s own menu moves into the view and back; panes by the lyrics close the view first', () => {
   const practice = featureSource('practice');
   assert.match(practice, /adoptPracticeMoreMenu\(box,corner,close\);/);
   assert.match(
@@ -643,7 +671,7 @@ test('fullscreen "…" menu: the panel\'s own menu moves into the view and back;
   );
   assert.match(
     practice,
-    /const opensOutside = button\.closest\('#ytmls-lyrics-menu'\) \|\| button\.id === 'ytmls-open-settings';\s*if \(!opensOutside && button !== timing && button !== lyricsFindButtonEl\) return;/
+    /if \(!button\.closest\('#ytmls-lyrics-menu'\) && button !== timing && button !== lyricsFindButtonEl\) return;/
   );
   assert.match(practice, /closePracticeFullscreen\(false\);/);
   // From 次のコンテンツ (the panel off the page): the lyrics tab first, then the button once the panel is in place.

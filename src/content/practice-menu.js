@@ -131,9 +131,9 @@ function ensurePracticeControls() {
 // ---------- 全画面の「…」メニュー ----------
 // The lyrics panel's own "…" menu, moved into the fullscreen view's top right (left of 閉じる) while it
 // is open and put back when it closes, so every switch in it works as it does by the panel. What
-// works in place stays (ふりがな, カタカナ, ローマ字, 和訳, 読み込み直す, 診断情報); what opens a pane or a
-// window outside the view (言葉を探す, the 歌詞の検索・編集 group, タイミング調整, 設定) closes the view
-// first and then opens it by the panel. 全画面で表示 and A・A・A (the view has its own A−/A+) are
+// works in place stays (ふりがな, カタカナ, ローマ字, 和訳, 読み込み直す, 診断情報, and 設定, which opens over
+// the view); what opens a pane by the lyrics (言葉を探す, the 歌詞の検索・編集 group, タイミング調整) closes the
+// view first and then opens it there. 全画面で表示 and A・A・A (the view has its own A−/A+) are
 // hidden there (style.css).
 function adoptPracticeMoreMenu(box, corner, close) {
   const more =
@@ -174,8 +174,7 @@ function practiceMenuLeave(event) {
   const button = event.target?.closest?.('button');
   if (!button || button.disabled) return;
   const timing = typeof trackTimingButtonEl !== 'undefined' ? trackTimingButtonEl : null;
-  const opensOutside = button.closest('#ytmls-lyrics-menu') || button.id === 'ytmls-open-settings';
-  if (!opensOutside && button !== timing && button !== lyricsFindButtonEl) return;
+  if (!button.closest('#ytmls-lyrics-menu') && button !== timing && button !== lyricsFindButtonEl) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   closePracticeFullscreen(false);
