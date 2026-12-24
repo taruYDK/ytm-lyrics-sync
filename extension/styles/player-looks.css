@@ -711,6 +711,16 @@ html.ytmls-am[data-ytmls-look='blend'][data-ytmls-look-av='volume'].ytmls-am-pag
 html.ytmls-am-autohide .ytmls-full-melt {
   --melt-side: 0px;
 }
+/* Over the whole window, when the page's own picture is melted too: a square around the window's middle.
+   The mask is twice as wide: its left half hides nothing, its right half has the edge as above, from which
+   the picture grows (meltFullscreen). */
+#ytmls-fullscreen[data-melt-wide='true'] > .ytmls-full-melt {
+  inset: calc(50vh - max(50vw, 50vh)) auto auto 0;
+  width: 100vw;
+  height: max(100vw, 100vh);
+  mask-image: linear-gradient(90deg, #000 73%, rgb(0 0 0 / 0.14) 89.5%, transparent 97%);
+  mask-size: 200% 100%;
+}
 #ytmls-fullscreen .ytmls-full-melt > .ytmls-full-cover {
   width: 100%;
   height: 100%;
@@ -721,6 +731,9 @@ html.ytmls-am-autohide .ytmls-full-melt {
   z-index: -1;
   border-radius: 0;
   mask-image: linear-gradient(90deg, #000 46%, rgb(0 0 0 / 0.14) 79%, transparent 94%);
+}
+.ytmls-full-cover-copy.is-wide {
+  mask-image: none;
 }
 /* Without lyrics (and while they are looked for) their place has the note, about where the line being
    sung would be: as high as the list leaves between its spaces. */

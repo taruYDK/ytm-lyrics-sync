@@ -92,7 +92,7 @@ test('the forms: the top bar’s own parts are moved, not built a second time, a
     // The usual form shares only the lyrics' column. (The melted artwork's marks are the form's own:
     // fullscreen-melt.js.)
     const own =
-      /data-ytmls-(look|column)|\.ytmls-am-(close|upnext|look-back)|\.ytmls-full-melt|data-melt|is-melted|'beside'/;
+      /data-ytmls-(look|column)|\.ytmls-am-(close|upnext|look-back)|\.ytmls-full-melt|data-melt|is-melted|is-wide|'beside'/;
     assert.ok(own.test(list), list.trim());
     if (/\.ytmls-am-(lcd|left|right|controls|volume)\b/.test(list)) assert.match(list, /ytmls-am-page-(open|moving)/);
   }

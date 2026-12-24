@@ -4156,6 +4156,7 @@ html.ytmls-am-video-full.ytmls-am-page-open
   transition: opacity 0.4s ease;
 }
 html.ytmls-am-video-full.ytmls-am-page-open .ytmls-full-shade,
+#ytmls-fullscreen[data-melt-wide='true'] > .ytmls-full-shade-lyrics,
 #ytmls-fullscreen[data-melt='true'] > .ytmls-full-shade-controls {
   display: block;
 }

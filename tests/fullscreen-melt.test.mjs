@@ -119,12 +119,14 @@ test('溶かす: the picture in the page and in the fullscreen has the same edge
       /mask-image: linear-gradient\(90deg, #000 ([\d.]+)(%|vw), [^,]*? ([\d.]+)\2, transparent ([\d.]+)\2\)/g
     )
   ];
-  assert.equal(masks.length, 3, 'the page, the view, and the copies');
+  assert.equal(masks.length, 4, 'the page, the view, over the whole window, and the copies');
   for (const [, from, unit, middle, to] of masks) {
     // The picture is 60% of the window.
     const share = unit === '%' ? 0.6 : 1;
+    // Over the whole window the mask is twice as wide, the edge in its right half.
+    const half = from === '73';
     assert.deepEqual(
-      [from, middle, to].map(at => Number((at * share).toFixed(1))),
+      [from, middle, to].map(at => Number(((half ? (at - 50) * 2 : at) * share).toFixed(1))),
       [27.6, 47.4, 56.4]
     );
   }
@@ -195,4 +197,34 @@ test('settings search: a heading with nothing left under it is hidden', () => {
   const search = read('extension/popup/settings-search.js');
   assert.match(search, /if \(note\.previousElementSibling\?\.hidden\) hide\(note\);/);
   assert.match(search, /if \(!groups\.length \|\| groups\.some\(el => !el\.hidden\)\) continue;\s*hide\(heading\);/);
+});
+
+test('溶かす on the page and in the fullscreen: there the artwork covers the whole window', () => {
+  const wide = options => {
+    const {context, box} = setup(options);
+    context.placeFullscreenCover(box);
+    return box.dataset.meltWide;
+  };
+  assert.equal(wide({look: 'blend', artwork: 'melt'}), 'true');
+  assert.equal(wide({look: 'under', artwork: 'melt'}), 'false', 'the page has a square: different as it is');
+  assert.equal(wide({look: 'blend', artwork: 'auto'}), 'false', '再生画面に合わせる: the same as the page');
+  assert.equal(wide({look: 'blend', artwork: 'melt', width: 900}), 'false', 'no room');
+  // It grows out of the page's picture, and goes back to it.
+  for (const opening of [true, false]) {
+    const {context, box} = setup({artwork: 'melt', width: 1900, height: 990});
+    context.placeFullscreenCover(box);
+    context.meltFullscreen(box, opening);
+    const [[frames, timing]] = box.melt.animations;
+    // One picture at a time: the view has faded in before it is far, and fades out only when it is nearly back.
+    const [[, fade]] = box.animations;
+    if (opening) assert.ok(timing.delay >= fade.duration / 2);
+    else assert.ok(fade.delay >= timing.duration * 0.7);
+    assert.equal(frames[opening ? 0 : 1].transform, 'translateX(-380px) scale(0.6)');
+    assert.equal(frames[opening ? 1 : 0].transform, 'none');
+  }
+  // The lyrics lie on it: they have the shade they have over the video.
+  assert.match(
+    read('extension/styles/apple-shell.css'),
+    /#ytmls-fullscreen\[data-melt-wide='true'\] > \.ytmls-full-shade-lyrics,[^{]*\{\s*display: block;/
+  );
 });

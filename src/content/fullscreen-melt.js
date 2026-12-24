@@ -11,9 +11,22 @@ function fullscreenMelts() {
   if (STATE.fullscreenArtwork === 'melt') return true;
   return STATE.fullscreenArtwork !== 'square' && document.documentElement.dataset.ytmlsPlayerLook === 'blend';
 }
+// Beside a page that is melted itself, half a window of artwork looked the same in both: here it covers the
+// whole window then, as the video does. Not with 再生画面に合わせる, which asks for the same.
+function fullscreenMeltsWide() {
+  return STATE.fullscreenArtwork === 'melt' && document.documentElement.dataset.ytmlsPlayerLook === 'blend';
+}
 function placeFullscreenCover(box) {
   const melt = fullscreenMelts();
-  if (Boolean(box.melt) === melt) return;
+  const wide = String(melt && fullscreenMeltsWide());
+  const widened = box.dataset.meltWide !== wide;
+  if (widened) box.dataset.meltWide = wide;
+  if (Boolean(box.melt) === melt) {
+    if (melt && widened && playerFeedbackEnabled()) {
+      box.melt.animate([{opacity: 0}, {opacity: 1}], {duration: 320, easing: 'ease'});
+    }
+    return;
+  }
   const cover = box.querySelector('.ytmls-full-cover');
   const head = box.querySelector('.ytmls-full-head');
   if (!cover || !head) return;
@@ -62,5 +75,29 @@ function meltFullscreen(box, opening) {
   )) {
     fade(el, parts);
   }
+  if (box.dataset.meltWide === 'true') return widenFullscreen(box, opening);
   return fade(box, opening ? {duration: 360, easing: 'ease'} : {duration: 280, easing: 'ease', fill: 'forwards'});
+}
+// From the page's picture (60% of the window, on the left) over the whole window, and back. It lies exactly
+// on the page's while the view fades in or out: only one picture is seen. Its edge is soft while it moves.
+function widenFullscreen(box, opening) {
+  const move = (small, large, timing) =>
+    box.melt.animate(opening ? [small, large] : [large, small], {fill: opening ? 'backwards' : 'forwards', ...timing});
+  const scale = Math.max(0.6 * innerWidth, innerHeight) / Math.max(innerWidth, innerHeight);
+  move(
+    {transform: `translateX(${-0.2 * innerWidth}px) scale(${scale})`},
+    {transform: 'none'},
+    opening
+      ? {delay: 110, duration: 520, easing: 'cubic-bezier(.35,0,.15,1)'}
+      : {delay: 50, duration: 280, easing: 'cubic-bezier(.4,0,.2,1)'}
+  );
+  move(
+    {maskPosition: '100% 0'},
+    {maskPosition: '0% 0'},
+    opening ? {delay: 330, duration: 300, easing: 'ease-in'} : {duration: 90, easing: 'ease-out'}
+  );
+  return box.animate(opening ? [{opacity: 0}, {}] : [{}, {opacity: 0}], {
+    ...(opening ? {duration: 170} : {delay: 230, duration: 170, fill: 'forwards'}),
+    easing: 'ease'
+  });
 }
