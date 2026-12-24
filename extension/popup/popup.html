@@ -244,7 +244,7 @@
               ></label>
             </div>
           </div>
-          <h2 class="section-title">再生画面</h2>
+          <h2 class="section-title">再生画面と全画面</h2>
           <div class="settings-group">
             <div class="setting-row is-stacked" data-search="再生画面 見た目 デザイン レイアウト 形 カード ジャケット 背景 Mac 版ミュージック風">
               <div class="label-block">
@@ -255,6 +255,37 @@
                 <option value="now">上のバー</option>
                 <option value="under" selected>下にまとめる（標準）</option>
                 <option value="cards">カード</option>
+              </select>
+            </div>
+            <div class="setting-row is-stacked" data-search="全画面 動画 ジャケット 操作 ボタン バー カード 曲名 見た目 デザイン">
+              <div class="label-block">
+                <label class="label" for="fullscreenVideoLook">全画面の操作の形</label>
+                <div class="hint">曲名と再生ボタンの並べ方です</div>
+              </div>
+              <select id="fullscreenVideoLook" data-segmented>
+                <option value="bar" selected>下のバー（標準）</option>
+                <option value="card">左下のカード</option>
+                <option value="title">大きな曲名</option>
+              </select>
+            </div>
+            <div class="setting-row is-stacked" data-search="全画面 ジャケット 溶かす 溶けた 四角 再生画面の形 見た目 デザイン">
+              <div class="label-block">
+                <label class="label" for="fullscreenArtwork">全画面のジャケットの形</label>
+                <div class="hint">曲を流している時の形です</div>
+              </div>
+              <select id="fullscreenArtwork" data-segmented>
+                <option value="melt" selected>溶かす（標準）</option>
+                <option value="square">四角</option>
+              </select>
+            </div>
+            <div class="setting-row is-stacked" data-search="全画面 動画 ビデオ MV 左 枠 画面いっぱい 大きさ 背景 見た目 デザイン">
+              <div class="label-block">
+                <label class="label" for="fullscreenVideoPlace">全画面の動画の形</label>
+                <div class="hint">左だけ：歌詞の横に枠で出ます</div>
+              </div>
+              <select id="fullscreenVideoPlace" data-segmented>
+                <option value="full" selected>画面全部（標準）</option>
+                <option value="left">左だけ</option>
               </select>
             </div>
             <div class="setting-row" data-search="再生画面のコメント欄を表示">
@@ -283,40 +314,6 @@
               <label class="switch"
                 ><input type="checkbox" id="outroNextSongToggle" aria-label="曲の終わりに次の曲を表示" checked /><span class="slider"></span
               ></label>
-            </div>
-          </div>
-          <h2 class="section-title">全画面</h2>
-          <div class="settings-group">
-            <div class="setting-row is-stacked" data-search="全画面 動画 ジャケット 操作 ボタン バー カード 曲名 見た目 デザイン">
-              <div class="label-block">
-                <label class="label" for="fullscreenVideoLook">操作の形</label>
-                <div class="hint">曲名と再生ボタンの並べ方です</div>
-              </div>
-              <select id="fullscreenVideoLook" data-segmented>
-                <option value="bar" selected>下のバー（標準）</option>
-                <option value="card">左下のカード</option>
-                <option value="title">大きな曲名</option>
-              </select>
-            </div>
-            <div class="setting-row is-stacked" data-search="全画面 ジャケット 溶かす 溶けた 四角 再生画面の形 見た目 デザイン">
-              <div class="label-block">
-                <label class="label" for="fullscreenArtwork">ジャケットの形</label>
-                <div class="hint">曲を流している時の形です</div>
-              </div>
-              <select id="fullscreenArtwork" data-segmented>
-                <option value="melt" selected>溶かす（標準）</option>
-                <option value="square">四角</option>
-              </select>
-            </div>
-            <div class="setting-row is-stacked" data-search="全画面 動画 ビデオ MV 左 枠 画面いっぱい 大きさ 背景 見た目 デザイン">
-              <div class="label-block">
-                <label class="label" for="fullscreenVideoPlace">動画の形</label>
-                <div class="hint">左だけ：歌詞の横に枠で出ます</div>
-              </div>
-              <select id="fullscreenVideoPlace" data-segmented>
-                <option value="full" selected>画面全部（標準）</option>
-                <option value="left">左だけ</option>
-              </select>
             </div>
           </div>
           <h2 class="section-title">動画</h2>

@@ -218,15 +218,15 @@ test('switches taken away (they follow アニメーション or are always on): 
   assert.match(read('extension/shared/backup-validation.js'), /YTMLSSettings\.OLD_DEVICE\.includes\(key\)/);
 });
 
-test('settings: all that is for the fullscreen lyrics stands under one heading, and each group holds one kind', () => {
+test('settings: the forms of the page and of the fullscreen stand together under one heading, named for the screen each is for', () => {
   const html = read('extension/popup/popup.html');
   const titles = [...html.matchAll(/<h2 class="section-title">([^<]+)</g)].map(([, title]) => title);
   const from = titles.indexOf('背景と動き');
-  assert.deepEqual(titles.slice(from, from + 6), ['背景と動き', 'Mac 版の画面', '再生画面', '全画面', '動画', '音']);
-  const part = html.split('<h2 class="section-title">全画面</h2>')[1].split('<h2')[0];
+  assert.deepEqual(titles.slice(from, from + 5), ['背景と動き', 'Mac 版の画面', '再生画面と全画面', '動画', '音']);
+  const part = html.split('<h2 class="section-title">再生画面と全画面</h2>')[1].split('<h2')[0];
   const ids = [...part.matchAll(/class="label" for="(\w+)"/g)].map(([, id]) => id);
-  assert.deepEqual(ids, ['fullscreenVideoLook', 'fullscreenArtwork', 'fullscreenVideoPlace']);
-  // Found by 全画面 in the search too, though their names no longer say it.
+  assert.deepEqual(ids.slice(0, 4), ['playerLook', 'fullscreenVideoLook', 'fullscreenArtwork', 'fullscreenVideoPlace']);
+  assert.equal([...part.matchAll(/for="fullscreen\w+">全画面の/g)].length, 3);
   assert.equal([...part.matchAll(/data-search="全画面 /g)].length, 3);
 });
 
