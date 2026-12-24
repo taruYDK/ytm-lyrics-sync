@@ -709,3 +709,13 @@ test('the volume number stays left of the pointer, and the next-song card clear 
   assert.match(controls, /beside: pointed && 'left'/);
   assert.match(read('src/apple-shell/now-playing.js'), /rect\.bottom \+ 16/);
 });
+
+test('screens: nothing lies over the last line, and the no-lyrics text and its buttons share one middle', () => {
+  const shell = read('extension/styles/apple-shell.css');
+  // The next-song card is 84px high and stands 136px (or 9vh) above the window's end in fullscreen.
+  assert.match(shell, /padding-bottom: max\(22vh, 9vh \+ 110px\);/);
+  assert.match(shell, /padding-bottom: max\(22vh, 246px\);/);
+  const ew = read('extension/page/empty-width.js');
+  assert.match(ew, /actions\.style\.translate = `\$\{Math\.round\(across\)\}px`;/);
+  assert.match(ew, /querySelector\('#ytmls-empty-actions'\)\?\.style\.removeProperty\('translate'\)/);
+});

@@ -286,8 +286,12 @@ html.ytmls-embedded .popup-settings-layout {
 }
 .settings-nav a[aria-selected='true'] {
   background: color-mix(in srgb, var(--mac-text) 14%, transparent);
-  padding: 5px 7px;
   font-weight: 500;
+}
+/* 検索中は、どの項目の中でもない */
+.is-searching .settings-nav a[aria-selected='true']:not(:hover) {
+  background: transparent;
+  font-weight: 400;
 }
 .settings-nav a:focus-visible,
 [role='tabpanel']:focus-visible {
@@ -573,7 +577,7 @@ label.label {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 13px 14px;
+  padding: 13px 12px;
   list-style: none;
   font-size: 12.5px;
   font-weight: 500;
@@ -587,7 +591,7 @@ label.label {
 }
 .help-details .info {
   margin: 0;
-  padding: 13px 14px;
+  padding: 13px 12px;
   color: var(--mac-sub);
   font-size: 12px;
   line-height: 1.8;
@@ -1207,8 +1211,8 @@ select {
   width: 146px;
   min-width: 120px;
   max-width: 100%;
-  min-height: 40px;
-  padding: 9px 10px;
+  min-height: 30px;
+  padding: 4px 10px;
   border: 0;
   border-radius: 7px;
   outline: none;
@@ -1508,7 +1512,7 @@ select.segmented-source {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 11px 14px;
+  padding: 11px 12px;
 }
 .provider-test-results {
   margin: 0;
@@ -1524,14 +1528,14 @@ select.segmented-source {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 9px 14px 9px 30px;
+  padding: 9px 12px 9px 28px;
   font-size: 12.5px;
 }
 .provider-test-row::before {
   content: '';
   position: absolute;
   top: 0;
-  left: 14px;
+  left: 12px;
   right: 0;
   height: 1px;
   background: var(--separator);
@@ -1539,7 +1543,7 @@ select.segmented-source {
 .provider-test-row::after {
   content: '';
   position: absolute;
-  left: 14px;
+  left: 12px;
   top: 50%;
   width: 8px;
   height: 8px;

@@ -86,7 +86,10 @@ const get = async (url, headers) => {
   return Buffer.from(await reply.arrayBuffer());
 };
 const fontCss = String(
-  await get('https://fonts.googleapis.com/css2?family=Roboto:wght@400..800', {'user-agent': 'Mozilla/5.0 Chrome/140.0'})
+  await get('https://fonts.googleapis.com/css2?family=Roboto:wght@400..800', {
+    'user-agent':
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
+  })
 );
 const latin = fontCss.slice(fontCss.lastIndexOf('@font-face'));
 const fontUrl = /url\((https:[^)]+)\)/.exec(latin)[1];

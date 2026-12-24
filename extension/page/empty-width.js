@@ -4,8 +4,6 @@
   let source = null;
   let tabs = null;
   let overlay = null;
-  let statusSource = null;
-  let statusOverlay = null;
   let playerPage = null;
   // Declared before anything that reads it (update and syncPageMarks), not halfway down the file.
   let appLayout = null;
@@ -25,13 +23,10 @@
       child.style.removeProperty('opacity');
       child.style.removeProperty('translate');
     }
+    el.querySelector('#ytmls-empty-actions')?.style.removeProperty('translate');
   };
   function clear() {
     if (source) showText(source);
-    statusSource?.style.removeProperty('opacity');
-    statusOverlay?.remove();
-    statusSource = null;
-    statusOverlay = null;
     overlay?.remove();
     source = null;
     tabs = null;
@@ -58,9 +53,9 @@
     }
     return null;
   }
-  function makeOverlay(id) {
+  function makeOverlay() {
     const el = document.createElement('div');
-    el.id = id;
+    el.id = 'ytmls-empty-width-overlay';
     el.setAttribute('aria-hidden', 'true');
     document.body.appendChild(el);
     return el;
@@ -69,7 +64,7 @@
     clear();
     source = nextSource;
     tabs = nextTabs;
-    overlay = makeOverlay('ytmls-empty-width-overlay');
+    overlay = makeOverlay();
     resize.observe(source);
     resize.observe(tabs);
   }
@@ -89,10 +84,6 @@
     overlay.style.display = 'none';
     showText(source);
   }
-  function hideStatusCopy() {
-    if (statusOverlay) statusOverlay.style.display = 'none';
-    if (statusSource) statusSource.style.removeProperty('opacity');
-  }
 
   function update() {
     scheduled = false;
@@ -107,7 +98,6 @@
     const tabBox = tabs.getBoundingClientRect();
     if (!messageShows(box, tabBox)) {
       hideCopy();
-      hideStatusCopy();
       return;
     }
     const searching = source.id === 'ytmls-searching';
@@ -122,7 +112,6 @@
     placeCopy(box, tabBox, searching);
     for (const selector of lines) copyLineStyle(selector);
     swapWithMenu();
-    updateStatusCopy(tabBox);
   }
 
   function copyText(lines) {
@@ -165,6 +154,10 @@
       fontFamily: style.fontFamily,
       letterSpacing: style.letterSpacing
     });
+    // The buttons are the panel's own, and the panel's middle is not the tabs': under the text's middle.
+    const across = (tabBox.left + tabBox.right - box.left - box.right) / 2;
+    const actions = source.querySelector('#ytmls-empty-actions');
+    if (actions) actions.style.translate = `${Math.round(across)}px`;
   }
   function copyLineStyle(selector) {
     const {fontSize, fontWeight, lineHeight, color} = getComputedStyle(source.querySelector(selector));
@@ -201,42 +194,6 @@
       part.style.removeProperty('opacity');
     });
     overlay.style.visibility = 'hidden';
-  }
-  function updateStatusCopy(tabBox) {
-    const status = document.querySelector('#ytmls-panel #ytmls-helpful .ytmls-fetch-status');
-    if (status !== statusSource) {
-      statusSource?.style.removeProperty('opacity');
-      statusOverlay?.remove();
-      statusSource = status;
-      statusOverlay = status ? makeOverlay('ytmls-empty-status-overlay') : null;
-    }
-    if (!statusSource) return;
-    const rect = statusSource.getBoundingClientRect();
-    const style = getComputedStyle(statusSource);
-    const left = tabBox.left + (innerWidth >= 1101 ? 0 : 24);
-    const text = statusSource.textContent;
-    if (statusOverlay.textContent !== text) statusOverlay.textContent = text;
-    Object.assign(statusOverlay.style, {
-      display: 'block',
-      position: 'fixed',
-      left: `${left}px`,
-      top: `${rect.top}px`,
-      maxWidth: `${Math.max(0, rect.right - left)}px`,
-      fontFamily: style.fontFamily,
-      fontSize: style.fontSize,
-      fontWeight: style.fontWeight,
-      lineHeight: style.lineHeight,
-      letterSpacing: style.letterSpacing,
-      color: style.color,
-      // 0 is this code's own hiding of the line under its copy (below).
-      opacity: style.opacity === '0' ? 0.8 : style.opacity,
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
-      pointerEvents: 'none',
-      zIndex: '99'
-    });
-    statusSource.style.opacity = '0';
   }
 
   // Page-wide playback and card changes must not trigger layout measurements.

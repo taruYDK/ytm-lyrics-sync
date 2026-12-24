@@ -135,7 +135,7 @@ html.music-glass ytmusic-player-page #ytmls-more > summary.ytmls-tool-button:is(
 
 /* Acquisition status is secondary text, with the same quiet hover response. */
 html.music-glass #ytmls-helpful .ytmls-fetch-status-text {
-  color: rgba(var(--ytmls-ink, 255, 255, 255), 0.52);
+  color: rgba(var(--ytmls-ink, 255, 255, 255), 0.78);
   opacity: 1;
   transition: color 0.16s ease;
 }

@@ -2570,10 +2570,7 @@ function renderLyricsFindResults(list, query) {
     note('この曲の歌詞がまだありません。');
     return;
   }
-  if (!key) {
-    note('探したい言葉を入れてください。');
-    return;
-  }
+  if (!key) return;
   let found = 0;
   const duration = getAuthoritativeDuration(getVideoElement());
   lines.forEach((line, index) => {
@@ -4637,11 +4634,11 @@ const TRACK_TIMING_ROW_HTML = `
         </div>
         <div class="ytmls-track-offset-lyric"></div>
         <input class="ytmls-track-offset-range" type="range" min="-${TRACK_TIMING_OFFSET_LIMIT_MS}" max="${TRACK_TIMING_OFFSET_LIMIT_MS}" step="100" value="0" aria-label="歌詞タイミング補正" />
-        <div class="ytmls-track-offset-ends"><span>遅く（−）</span><span>早く（＋）</span></div>
+        <div class="ytmls-track-offset-ends"><span>遅く（−）</span><span>早く（+）</span></div>
         <div class="ytmls-track-offset-quick">
           <button type="button" class="ytmls-track-offset-reset-point" data-reset-point="1">リセット</button>
           <span class="ytmls-stepper" role="group" aria-label="タイミングを少しずつ動かす">
-            <button type="button" data-delta="-500" aria-label="0.5秒遅く">−0.5</button><button type="button" data-delta="-100" aria-label="0.1秒遅く">−0.1</button><button type="button" data-delta="100" aria-label="0.1秒早く">＋0.1</button><button type="button" data-delta="500" aria-label="0.5秒早く">＋0.5</button>
+            <button type="button" data-delta="-500" aria-label="0.5秒遅く">−0.5</button><button type="button" data-delta="-100" aria-label="0.1秒遅く">−0.1</button><button type="button" data-delta="100" aria-label="0.1秒早く">+0.1</button><button type="button" data-delta="500" aria-label="0.5秒早く">+0.5</button>
           </span>
         </div>`;
 
@@ -5017,7 +5014,7 @@ function ensureTrackTimingPopover() {
       <button type="button" class="ytmls-track-offset-add ytmls-track-offset-tap">歌い出しで押して合わせる</button>
       <div class="ytmls-track-offset-help ytmls-track-offset-tap-note" role="status">${TAP_NOTE_DEFAULT}</div>
       <div class="ytmls-track-offset-points"></div>
-      <button type="button" class="ytmls-track-offset-add">＋ 今の位置で区切る</button>
+      <button type="button" class="ytmls-track-offset-add">+ 今の位置で区切る</button>
       <div class="ytmls-track-offset-help ytmls-track-offset-intro">途中からずれ方が変わるときは、その場所で押して区切ります。</div>
       <div class="ytmls-track-offset-quick ytmls-track-nudge">
         <button type="button" data-nudge="-100">全体を0.1秒遅く</button>

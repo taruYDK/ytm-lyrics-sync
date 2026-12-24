@@ -3781,7 +3781,7 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
     align-items: center;
     gap: 6px clamp(16px, 2vw, 28px);
     box-sizing: border-box;
-    width: min(100%, 1240px);
+    width: var(--ytmls-full-bar);
     margin-bottom: calc(26px + var(--ytmls-full-lift, 0px));
     padding: 12px 24px 14px;
     border-radius: 28px;
@@ -3926,6 +3926,13 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
   html #ytmls-fullscreen.ytmls-full-mac:not([data-look='card']) > .ytmls-outro-next {
     margin-bottom: calc(max(9vh, 136px) + var(--ytmls-full-lift, 0px));
   }
+  /* Room for that card under the last line (it lay over it in windows lower than about 1000px). */
+  html #ytmls-fullscreen.ytmls-full-mac:not([data-no-lyrics='true']) > .ytmls-full-list {
+    padding-bottom: max(22vh, 9vh + 110px);
+  }
+  html #ytmls-fullscreen.ytmls-full-mac:not([data-look='card'], [data-no-lyrics='true']) > .ytmls-full-list {
+    padding-bottom: max(22vh, 246px);
+  }
   html
     #ytmls-fullscreen.ytmls-full-mac:not([data-look='card'], .ytmls-full-idle)
     > :is(.ytmls-full-timeline, .ytmls-full-timeline-hit) {
@@ -3940,6 +3947,8 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] {
     --ytmls-full-art: min(38vw, 100vh - 270px, 760px);
+    --ytmls-full-width: calc(100vw - 2 * clamp(28px, 6vw, 120px));
+    --ytmls-full-bar: min(var(--ytmls-full-width), 1240px);
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look='title'] {
     --ytmls-full-art: min(38vw, 100vh - 330px, 720px);
@@ -3959,10 +3968,9 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
   }
   /* bar: in the middle of the height above it, at the window's left (the bar itself is in the middle). */
   html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] .ytmls-full-head > .ytmls-full-cover {
-    --ytmls-full-width: calc(100vw - 2 * clamp(28px, 6vw, 120px));
     top: calc(50% + 29px + 0.5 * var(--ytmls-full-lift, 0px) - 50vh - 0.5 * var(--ytmls-full-art));
     bottom: auto;
-    left: calc(-24px - 0.5 * (var(--ytmls-full-width) - min(var(--ytmls-full-width), 1240px)));
+    left: calc(-24px - 0.5 * (var(--ytmls-full-width) - var(--ytmls-full-bar)));
   }
   /* card, controls faded: the title, without its card, under the artwork's edge. */
   html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-meta {
@@ -4009,7 +4017,13 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
     text-align: center;
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='bar'] .ytmls-full-head > .ytmls-full-cover {
-    left: calc(0.5 * min(var(--ytmls-full-width), 1240px) - 24px - 0.5 * var(--ytmls-full-art));
+    left: calc(0.5 * var(--ytmls-full-bar) - 24px - 0.5 * var(--ytmls-full-art));
+  }
+}
+/* bar: as wide as all above it where 1240px would end only a little inside the artwork's edge. */
+@media (min-width: 861px) and (max-width: 1590px) and (min-height: 521px) {
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] {
+    --ytmls-full-bar: var(--ytmls-full-width);
   }
 }
 @media (prefers-reduced-transparency: reduce) {

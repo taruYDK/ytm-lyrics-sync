@@ -23,10 +23,7 @@ function renderLyricsFindResults(list, query) {
     note('この曲の歌詞がまだありません。');
     return;
   }
-  if (!key) {
-    note('探したい言葉を入れてください。');
-    return;
-  }
+  if (!key) return;
   let found = 0;
   const duration = getAuthoritativeDuration(getVideoElement());
   lines.forEach((line, index) => {

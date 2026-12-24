@@ -309,7 +309,7 @@ function ensureTrackTimingPopover() {
       <button type="button" class="ytmls-track-offset-add ytmls-track-offset-tap">歌い出しで押して合わせる</button>
       <div class="ytmls-track-offset-help ytmls-track-offset-tap-note" role="status">${TAP_NOTE_DEFAULT}</div>
       <div class="ytmls-track-offset-points"></div>
-      <button type="button" class="ytmls-track-offset-add">＋ 今の位置で区切る</button>
+      <button type="button" class="ytmls-track-offset-add">+ 今の位置で区切る</button>
       <div class="ytmls-track-offset-help ytmls-track-offset-intro">途中からずれ方が変わるときは、その場所で押して区切ります。</div>
       <div class="ytmls-track-offset-quick ytmls-track-nudge">
         <button type="button" data-nudge="-100">全体を0.1秒遅く</button>

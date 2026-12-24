@@ -656,7 +656,7 @@ test('timing pane: one correction open at a time (the one in effect, or a new on
     /group\.className = selected \? 'ytmls-track-offset-group is-selected' : 'ytmls-track-offset-group';/
   );
   assert.match(js, /trackTimingSelectedPosition = position;\s*saveCurrentTrackTimingPoints\(points\);/);
-  assert.match(js, /<button type="button" class="ytmls-track-offset-add">＋ 今の位置で区切る<\/button>/);
+  assert.match(js, /<button type="button" class="ytmls-track-offset-add">\+ 今の位置で区切る<\/button>/);
   assert.match(js, /data-reset-point="1">リセット</);
   assert.match(
     css,

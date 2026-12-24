@@ -1666,6 +1666,7 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row {
   display: flex;
   align-items: center;
   gap: 8px;
+  box-sizing: border-box;
   margin: 0 0 6px !important;
   padding: 4px 6px 4px 4px !important;
   border: 0 !important;
@@ -1933,7 +1934,7 @@ html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
   min-height: 38px;
 }
 #ytmls-track-offset-popover .ytmls-track-offset-intro {
-  margin: 6px 4px 0 !important;
+  margin: 6px 0 0 !important;
   font-size: 11.5px;
   line-height: 1.5;
   color: rgb(var(--lg-ink) / 0.58) !important;
@@ -2180,7 +2181,7 @@ html #ytmls-tools-pane :is(.ytmls-tools-primary, .ytmls-reading-primary):not(#_)
 }
 html #ytmls-track-offset-popover .ytmls-track-offset-quick > button.ytmls-track-offset-reset-point:not(#_) {
   height: auto !important;
-  padding: 4px 2px !important;
+  padding: 4px 0 !important;
   border: 0 !important;
   background: none !important;
   box-shadow: none !important;
@@ -2245,7 +2246,7 @@ html #ytmls-track-offset-popover button.ytmls-track-offset-add:not(#_) {
   width: auto !important;
   min-height: 0 !important;
   margin: 12px 0 0 !important;
-  padding: 4px 2px !important;
+  padding: 4px 0 !important;
   border: 0 !important;
   background: none !important;
   box-shadow: none !important;
@@ -2360,7 +2361,8 @@ html #ytmls-tools-pane .ytmls-tools-destructive:not(#_):disabled {
 }
 html #ytmls-tools-pane .ytmls-local-file-row:not(#_) {
   border: 0;
-  padding: 2px 2px;
+  margin-bottom: 8px;
+  padding: 2px 0;
   cursor: default;
   font-size: 12px;
   color: rgb(var(--lg-ink) / 0.6);
@@ -2745,6 +2747,9 @@ html #ytmls-track-offset-popover .ytmls-track-offset-tap-undo:not(#_):focus-visi
   color: inherit;
   font: inherit;
   font-size: 14px;
+}
+#ytmls-tools-pane .ytmls-find-input::placeholder {
+  color: rgb(var(--lg-ink) / 0.55);
 }
 #ytmls-tools-pane .ytmls-find-input:focus-visible {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--lg-accent) 70%, transparent) !important;
