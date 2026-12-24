@@ -3855,6 +3855,7 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-transport {
     justify-content: space-between;
+    margin-inline: -4px; /* the first icon over the volume's */
   }
 
   /* title */

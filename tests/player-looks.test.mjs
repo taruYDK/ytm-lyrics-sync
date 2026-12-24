@@ -54,6 +54,11 @@ test('the forms: everything inside the window, the lyrics clear of the artwork, 
             if (look === 'cards') {
               assert.ok(p.cardY >= 0 && p.cardY + p.cardH <= height, `${at}: the card`);
               assert.ok(p.cardX + p.cardW < p.lyricsX, `${at}: the two cards`);
+              // ⌄ and the tabs from the lyrics' edge (12px: their padding); nearer the card only for want of room.
+              const roomFor = width + side - p.edge - 246 - 48 - Math.min(348, p.tabs);
+              assert.equal(p.headX, Math.min(p.lyricsX + 12, roomFor), `${at}: the head`);
+              assert.ok(p.headX > p.cardX + p.cardW, `${at}: the head on its own card`);
+              if (width >= 1440 && video !== 'fit') assert.equal(p.headX, p.lyricsX + 12, `${at}: in line`);
             }
           }
         }
@@ -96,8 +101,9 @@ test('the forms: the row of controls fits the narrowest column, its first icon o
   assert.ok(36 + 46 + 54 + 46 + 36 <= 230);
   assert.match(
     css,
-    /:is\(\[data-ytmls-look='cards'\], \[data-ytmls-look-av='volume'\]\)\.ytmls-am-page-open #ytmls-am \.ytmls-am-controls \{ padding: 0; \}/
+    /#ytmls-am \.ytmls-am-controls \{ position: absolute; [^}]*padding: 0; justify-content: space-between; \}/
   );
+  assert.match(css, /#ytmls-am \.ytmls-am-volume \{ position: absolute; [^}]*padding: 0 8px 0 1px; gap: 6px; \}/);
   assert.match(css, /\[data-ytmls-look-av='volume'\]\S* #ytmls-am \.ytmls-am-volume \{ padding: 0 152px 0 1px; \}/);
   assert.match(
     read('extension/shared/ink-center.js'),
@@ -200,4 +206,12 @@ test('a lyrics list moved by its own change of size is not someone scrolling; a 
   context.autoScrollUntil = 2000;
   heard.scroll();
   assert.equal(paused, 1, 'its own scrolling');
+});
+
+test('fullscreen, 左下のカード: the first icon of the controls stands over the volume’s', () => {
+  const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
+  assert.match(
+    css,
+    /\[data-look='card'\] \.ytmls-full-transport \{ justify-content: space-between; margin-inline: -4px;[^}]*\}/
+  );
 });

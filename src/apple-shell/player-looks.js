@@ -57,6 +57,7 @@ function playerLookPlaces(look, {width, height, side = 0, video = '', next = fal
     // Over the video the lyrics lie on its shade, not on a card.
     const half = side + Math.min(round(wide * 0.47), wide - edge - buttons - 408);
     const lyrics = Math.max(side + edge + cardW + 20, noArt ? half : 0);
+    const tabs = width - edge - buttons - lyrics - 68;
     return {
       side,
       x: side + edge + 26,
@@ -72,7 +73,9 @@ function playerLookPlaces(look, {width, height, side = 0, video = '', next = fal
       lyricsY: edge + 84,
       lyricsW: width - edge - lyrics - 44,
       lyricsH: inner - 84,
-      tabs: width - edge - buttons - lyrics - 68,
+      tabs,
+      // ⌄, and the tabs 48px after it: from the lyrics' own edge, or as near as 歌詞候補 leaves room for.
+      headX: Math.min(lyrics + 44, width - edge - buttons - 48 - Math.min(348, tabs)),
       next: foot === 306
     };
   }
@@ -99,6 +102,7 @@ function playerLookPlaces(look, {width, height, side = 0, video = '', next = fal
 }
 const LOOK_LENGTHS = {
   side: 'side',
+  headX: 'head-x',
   x: 'x',
   y: 'y',
   w: 'w',

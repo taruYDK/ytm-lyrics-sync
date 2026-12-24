@@ -308,7 +308,7 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-elapsed {
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-remaining {
   right: 0;
 }
-/* The controls. */
+/* The controls: their first icon and the volume's stand under each other. */
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-controls {
   position: absolute;
   left: var(--look-x);
@@ -316,7 +316,7 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-controls {
   width: var(--look-w);
   height: 54px;
   box-sizing: border-box;
-  padding: 0 18px;
+  padding: 0;
   justify-content: space-between;
 }
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-controls > .ytmls-am-btn {
@@ -374,7 +374,7 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-volume {
   width: var(--look-w);
   height: 34px;
   box-sizing: border-box;
-  padding: 0 26px 0 19px;
+  padding: 0 8px 0 1px;
   gap: 6px;
 }
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-volume .ytmls-am-volume-slider {
@@ -466,11 +466,12 @@ html[data-ytmls-look='cards'][data-ytmls-look-video='full'] .ytmls-am-look-back 
 html[data-ytmls-look='cards'][data-ytmls-look-video='full'] .ytmls-am-look-back > i + i {
   display: none;
 }
+/* ⌄ and the tabs after it: they begin where the lyrics begin, as in the other forms. */
 html.ytmls-am[data-ytmls-look='cards'] ytmusic-player-page #side-panel tp-yt-paper-tabs:not(#_) {
-  left: calc(var(--look-lyrics-x) + 36px) !important;
+  left: calc(var(--look-head-x) + 48px) !important;
 }
 html.ytmls-am[data-ytmls-look='cards'].ytmls-am-page-open #ytmls-am .ytmls-am-close {
-  left: calc(var(--look-lyrics-x) - 12px);
+  left: var(--look-head-x);
   top: calc(var(--look-edge) + 18px);
 }
 /* 曲／動画 beside the volume: on the card, and where it would leave too little of the title. */
@@ -478,15 +479,6 @@ html.ytmls-am[data-ytmls-look-av='volume'] ytmusic-player-page #main-panel > ytm
   left: calc(var(--look-x) + var(--look-w)) !important;
   top: calc(var(--look-top, 0px) + var(--look-y) + var(--look-h) + 184px) !important;
   translate: -100%;
-}
-/* The first icons of the two rows stand under each other, and the row fits the narrowest column. */
-html.ytmls-am:is([data-ytmls-look='cards'], [data-ytmls-look-av='volume']).ytmls-am-page-open
-  #ytmls-am
-  .ytmls-am-controls {
-  padding: 0;
-}
-html.ytmls-am[data-ytmls-look='cards'].ytmls-am-page-open #ytmls-am .ytmls-am-volume {
-  padding: 0 8px 0 1px;
 }
 html.ytmls-am[data-ytmls-look-av='volume'].ytmls-am-page-open #ytmls-am .ytmls-am-volume {
   padding: 0 152px 0 1px;
@@ -613,7 +605,6 @@ html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open #ytmls-am .ytmls-am-co
   left: calc(var(--look-x) - 8px);
   top: calc(var(--look-y) + 12px);
   width: 252px;
-  padding: 0;
 }
 html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open #ytmls-am .ytmls-am-controls > .ytmls-am-play svg:not(#_) {
   width: 38px;
