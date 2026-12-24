@@ -34,7 +34,8 @@
   const LABELS = [
     '#ytmls-more :is(.ytmls-menu-name, .ytmls-menu-value, .ytmls-resync-label)',
     '#ytmls-update-notice .ytmls-update-text',
-    '.ytmls-am-pill > span'
+    '.ytmls-am-pill > span',
+    'ytmusic-player-page #side-panel tp-yt-paper-tab .tab-content'
   ].join(', ');
   const WRAP = 'ytmls-ink';
 
@@ -154,7 +155,7 @@
       if (label) pairs.push([label, button]);
     }
     for (const label of root.querySelectorAll(LABELS)) {
-      pairs.push([label, label.closest('button, a, summary, #ytmls-update-notice') || label]);
+      pairs.push([label, label.closest('button, a, summary, tp-yt-paper-tab, #ytmls-update-notice') || label]);
     }
     // All measures first, then all moves (no layout between each).
     const tops = measureAll(pairs);
@@ -207,7 +208,7 @@
   }
   const onYouTubeMusic = location.hostname === 'music.youtube.com';
   const ROOTS =
-    '#ytmls-panel, #ytmls-track-offset-popover, #ytmls-fullscreen, #ytmls-am, #ytmls-update-notice, #ytmls-reload-notice, .ytmls-am-album-actions';
+    '#ytmls-panel, #ytmls-track-offset-popover, #ytmls-fullscreen, #ytmls-am, #ytmls-update-notice, #ytmls-reload-notice, .ytmls-am-album-actions, ytmusic-player-page #side-panel tp-yt-paper-tabs';
   function findRoots() {
     if (!onYouTubeMusic) {
       watch(document.body);

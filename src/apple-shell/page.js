@@ -18,6 +18,7 @@ function layoutLeft(el) {
 // the window.
 const PEEK_STILL_MS = 100;
 let peekByHover = false;
+let peekByKeys = false;
 let peekHideTimer = 0;
 let peekShowTimer = 0;
 function cancelPeekShow() {
@@ -27,6 +28,7 @@ function cancelPeekShow() {
 function toggleSidePeek(force, byHover = false) {
   const on = typeof force === 'boolean' ? force : !root.classList.contains('ytmls-am-side-peek');
   peekByHover = on && byHover;
+  peekByKeys = false;
   clearTimeout(peekHideTimer);
   cancelPeekShow();
   root.classList.toggle('ytmls-am-side-peek', on);
@@ -76,6 +78,17 @@ function sidePeekPointer(event) {
   }, 320);
 }
 document.addEventListener('pointermove', sidePeekPointer, {passive: true});
+// Reached with the Tab key it shows too (the chosen item was out of sight), until the keys leave it.
+document.addEventListener('focusin', event => {
+  if (!options.autohide || !root.classList.contains('ytmls-am') || root.classList.contains('ytmls-am-side-peek'))
+    return;
+  if (!event.target.closest?.('#ytmls-am .ytmls-am-sidebar') || !event.target.matches(':focus-visible')) return;
+  toggleSidePeek(true);
+  peekByKeys = true;
+});
+document.addEventListener('focusout', event => {
+  if (peekByKeys && event.relatedTarget && !event.relatedTarget.closest('.ytmls-am-sidebar')) toggleSidePeek(false);
+});
 // The pointer left the window (to the other screen, say): no show on the way out, and one shown by
 // the edge goes away.
 document.addEventListener('mouseout', event => {

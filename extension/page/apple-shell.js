@@ -504,6 +504,16 @@ function hideTip() {
   clearTimeout(tipTimer);
   tipEl?.classList.remove('is-on');
 }
+// A bar that went to another place while held (the page closed, or took another form): the pointer is
+// now over some other point of it, and the volume jumped to 0 or 100.
+function barPlace(el) {
+  const {left, top, width} = el.getBoundingClientRect();
+  return {left, top, width};
+}
+function barMoved(el, held) {
+  const now = barPlace(el);
+  return ['left', 'top', 'width'].some(side => Math.abs(now[side] - held[side]) > 2);
+}
 function createVolumeControl(className = '') {
   const wrap = document.createElement('div');
   wrap.className = `ytmls-am-volume ${className}`.trim();
@@ -521,6 +531,7 @@ function createVolumeControl(className = '') {
   slider.innerHTML =
     '<span class="ytmls-am-volume-track"><span class="ytmls-am-volume-fill"></span></span><span class="ytmls-am-volume-knob"></span>';
   let dragging = false;
+  let held = null;
   let hovering = false;
   let pointerX = 0;
   // The volume as a number under the knob: while the pointer is over the slider or it is dragged,
@@ -565,6 +576,7 @@ function createVolumeControl(className = '') {
   slider.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
     dragging = true;
+    held = barPlace(slider);
     slider.setPointerCapture?.(event.pointerId);
     slider.classList.add('is-dragging');
     fromPointer(event);
@@ -572,7 +584,8 @@ function createVolumeControl(className = '') {
   });
   slider.addEventListener('pointermove', event => {
     pointerX = event.clientX;
-    if (dragging) fromPointer(event);
+    if (dragging && barMoved(slider, held)) end();
+    else if (dragging) fromPointer(event);
     else if (hovering) tip();
   });
   const end = () => {
@@ -1293,6 +1306,7 @@ function progressTip(event, hideAfter = 0) {
   });
 }
 function bindProgress() {
+  let held = null;
   ui.progress.addEventListener('pointerleave', () => {
     if (!seeking) hideTip();
   });
@@ -1301,6 +1315,7 @@ function bindProgress() {
     if (event.button !== 0) return;
     if (!Number.isFinite(duration) || duration <= 0) return;
     seeking = true;
+    held = barPlace(ui.progress);
     ui.progress.setPointerCapture?.(event.pointerId);
     ui.progress.classList.add('is-seeking');
     seekFromPointer(event);
@@ -1308,15 +1323,16 @@ function bindProgress() {
     event.preventDefault();
   });
   ui.progress.addEventListener('pointermove', event => {
-    if (seeking) seekFromPointer(event);
+    if (seeking && barMoved(ui.progress, held)) finish(event);
+    else if (seeking) seekFromPointer(event);
     if (event.pointerType !== 'touch' || seeking) progressTip(event);
   });
   const finish = event => {
     if (!seeking) return;
     seeking = false;
     ui.progress.classList.remove('is-seeking');
-    // Broken off (the browser took the touch over): the song stays where it is.
-    if (event.type === 'pointercancel') {
+    // Broken off (the browser took the touch over, or the bar went elsewhere): the song stays where it is.
+    if (event.type === 'pointercancel' || barMoved(ui.progress, held)) {
       updateProgress();
       hideTip();
       return;
@@ -3313,6 +3329,7 @@ function layoutLeft(el) {
 // the window.
 const PEEK_STILL_MS = 100;
 let peekByHover = false;
+let peekByKeys = false;
 let peekHideTimer = 0;
 let peekShowTimer = 0;
 function cancelPeekShow() {
@@ -3322,6 +3339,7 @@ function cancelPeekShow() {
 function toggleSidePeek(force, byHover = false) {
   const on = typeof force === 'boolean' ? force : !root.classList.contains('ytmls-am-side-peek');
   peekByHover = on && byHover;
+  peekByKeys = false;
   clearTimeout(peekHideTimer);
   cancelPeekShow();
   root.classList.toggle('ytmls-am-side-peek', on);
@@ -3371,6 +3389,17 @@ function sidePeekPointer(event) {
   }, 320);
 }
 document.addEventListener('pointermove', sidePeekPointer, {passive: true});
+// Reached with the Tab key it shows too (the chosen item was out of sight), until the keys leave it.
+document.addEventListener('focusin', event => {
+  if (!options.autohide || !root.classList.contains('ytmls-am') || root.classList.contains('ytmls-am-side-peek'))
+    return;
+  if (!event.target.closest?.('#ytmls-am .ytmls-am-sidebar') || !event.target.matches(':focus-visible')) return;
+  toggleSidePeek(true);
+  peekByKeys = true;
+});
+document.addEventListener('focusout', event => {
+  if (peekByKeys && event.relatedTarget && !event.relatedTarget.closest('.ytmls-am-sidebar')) toggleSidePeek(false);
+});
 // The pointer left the window (to the other screen, say): no show on the way out, and one shown by
 // the edge goes away.
 document.addEventListener('mouseout', event => {

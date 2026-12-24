@@ -323,7 +323,7 @@ test('position and volume sliders: only the main button, and a drag broken off d
     full,
     /if \(event\.type === 'pointercancel'\) updateFullscreenNowPlaying\(box\);\s*else fullscreenSeekTo\(/
   );
-  assert.match(bar, /if \(event\.type === 'pointercancel'\) \{\s*updateProgress\(\);\s*hideTip\(\);\s*return;/);
+  assert.match(bar, /if \(event\.type === 'pointercancel' \|\| barMoved\(ui\.progress, held\)\) \{\s*updateProgress\(\);\s*hideTip\(\);\s*return;/);
 });
 
 test('fullscreen: the artwork is kept below the text size buttons where the two meet; no storage bar on the backup page', () => {

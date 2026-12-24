@@ -89,3 +89,50 @@ test('the forms: the top bar’s own parts are moved, not built a second time, a
   const styles = manifest.content_scripts.find(item => item.css?.includes('styles/player-looks.css')).css;
   assert.ok(styles.indexOf('styles/player-looks.css') > styles.indexOf('styles/apple-shell.css'));
 });
+
+test('the forms: the row of controls fits the narrowest column, its first icon over the volume’s', () => {
+  const css = read('extension/styles/player-looks.css').replace(/\s+/g, ' ');
+  // 36 + 46 + 54 + 46 + 36: with the usual form's 18px on both sides it ran out to the right.
+  assert.ok(36 + 46 + 54 + 46 + 36 <= 230);
+  assert.match(
+    css,
+    /:is\(\[data-ytmls-look='cards'\], \[data-ytmls-look-av='volume'\]\)\.ytmls-am-page-open #ytmls-am \.ytmls-am-controls \{ padding: 0; \}/
+  );
+  assert.match(css, /\[data-ytmls-look-av='volume'\]\S* #ytmls-am \.ytmls-am-volume \{ padding: 0 152px 0 1px; \}/);
+  assert.match(
+    read('extension/shared/ink-center.js'),
+    /'ytmusic-player-page #side-panel tp-yt-paper-tab \.tab-content'/
+  );
+});
+
+test('the hidden sidebar shows when the Tab key reaches it, and hides when the keys leave', () => {
+  const page = read('src/apple-shell/page.js');
+  assert.match(
+    page,
+    /'focusin'[\s\S]{0,420}matches\(':focus-visible'\)\) return;\s*toggleSidePeek\(true\);\s*peekByKeys = true;/
+  );
+  assert.match(page, /'focusout'[\s\S]{0,200}peekByKeys && event\.relatedTarget/);
+});
+
+test('a bar that goes elsewhere while held lets go: the volume does not jump, the song does not move', () => {
+  const controls = read('src/apple-shell/controls.js');
+  const code = controls.slice(controls.indexOf('function barPlace('));
+  const moved = vm.runInNewContext(
+    `${code.slice(0, code.indexOf('\n}\n', code.indexOf('function barMoved(')) + 2)}; barMoved`
+  );
+  const bar = (left, top, width) => ({getBoundingClientRect: () => ({left, top, width})});
+  const held = {left: 100, top: 700, width: 200};
+  assert.equal(moved(bar(100, 700, 200), held), false);
+  assert.equal(moved(bar(101, 701, 199), held), false, 'a pixel of rounding is no move');
+  assert.equal(moved(bar(900, 700, 200), held), true);
+  assert.equal(moved(bar(100, 20, 200), held), true, 'back in the top bar');
+  assert.equal(moved(bar(100, 700, 120), held), true);
+  assert.match(
+    controls,
+    /if \(dragging && barMoved\(slider, held\)\) end\(\);\s*else if \(dragging\) fromPointer\(event\);/
+  );
+  assert.match(
+    read('src/apple-shell/now-playing.js'),
+    /event\.type === 'pointercancel' \|\| barMoved\(ui\.progress, held\)\) \{\s*updateProgress\(\);\s*hideTip\(\);\s*return;/
+  );
+});

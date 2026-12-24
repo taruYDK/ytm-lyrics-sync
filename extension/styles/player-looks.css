@@ -474,14 +474,17 @@ html.ytmls-am[data-ytmls-look-av='volume'] ytmusic-player-page #main-panel > ytm
   top: calc(var(--look-top, 0px) + var(--look-y) + var(--look-h) + 184px) !important;
   translate: -100%;
 }
-html.ytmls-am[data-ytmls-look='cards'].ytmls-am-page-open #ytmls-am .ytmls-am-controls {
-  padding: 0 10px;
+/* The first icons of the two rows stand under each other, and the row fits the narrowest column. */
+html.ytmls-am:is([data-ytmls-look='cards'], [data-ytmls-look-av='volume']).ytmls-am-page-open
+  #ytmls-am
+  .ytmls-am-controls {
+  padding: 0;
 }
 html.ytmls-am[data-ytmls-look='cards'].ytmls-am-page-open #ytmls-am .ytmls-am-volume {
-  padding: 0 6px 0 0;
+  padding: 0 8px 0 1px;
 }
 html.ytmls-am[data-ytmls-look-av='volume'].ytmls-am-page-open #ytmls-am .ytmls-am-volume {
-  padding: 0 152px 0 0;
+  padding: 0 152px 0 1px;
 }
 html.ytmls-am[data-ytmls-look='cards'][data-ytmls-look-next='on'].ytmls-am-page-open
   #ytmls-am

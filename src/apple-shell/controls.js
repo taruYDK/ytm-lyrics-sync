@@ -172,6 +172,16 @@ function hideTip() {
   clearTimeout(tipTimer);
   tipEl?.classList.remove('is-on');
 }
+// A bar that went to another place while held (the page closed, or took another form): the pointer is
+// now over some other point of it, and the volume jumped to 0 or 100.
+function barPlace(el) {
+  const {left, top, width} = el.getBoundingClientRect();
+  return {left, top, width};
+}
+function barMoved(el, held) {
+  const now = barPlace(el);
+  return ['left', 'top', 'width'].some(side => Math.abs(now[side] - held[side]) > 2);
+}
 function createVolumeControl(className = '') {
   const wrap = document.createElement('div');
   wrap.className = `ytmls-am-volume ${className}`.trim();
@@ -189,6 +199,7 @@ function createVolumeControl(className = '') {
   slider.innerHTML =
     '<span class="ytmls-am-volume-track"><span class="ytmls-am-volume-fill"></span></span><span class="ytmls-am-volume-knob"></span>';
   let dragging = false;
+  let held = null;
   let hovering = false;
   let pointerX = 0;
   // The volume as a number under the knob: while the pointer is over the slider or it is dragged,
@@ -233,6 +244,7 @@ function createVolumeControl(className = '') {
   slider.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
     dragging = true;
+    held = barPlace(slider);
     slider.setPointerCapture?.(event.pointerId);
     slider.classList.add('is-dragging');
     fromPointer(event);
@@ -240,7 +252,8 @@ function createVolumeControl(className = '') {
   });
   slider.addEventListener('pointermove', event => {
     pointerX = event.clientX;
-    if (dragging) fromPointer(event);
+    if (dragging && barMoved(slider, held)) end();
+    else if (dragging) fromPointer(event);
     else if (hovering) tip();
   });
   const end = () => {

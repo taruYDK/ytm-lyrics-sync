@@ -434,6 +434,7 @@ function progressTip(event, hideAfter = 0) {
   });
 }
 function bindProgress() {
+  let held = null;
   ui.progress.addEventListener('pointerleave', () => {
     if (!seeking) hideTip();
   });
@@ -442,6 +443,7 @@ function bindProgress() {
     if (event.button !== 0) return;
     if (!Number.isFinite(duration) || duration <= 0) return;
     seeking = true;
+    held = barPlace(ui.progress);
     ui.progress.setPointerCapture?.(event.pointerId);
     ui.progress.classList.add('is-seeking');
     seekFromPointer(event);
@@ -449,15 +451,16 @@ function bindProgress() {
     event.preventDefault();
   });
   ui.progress.addEventListener('pointermove', event => {
-    if (seeking) seekFromPointer(event);
+    if (seeking && barMoved(ui.progress, held)) finish(event);
+    else if (seeking) seekFromPointer(event);
     if (event.pointerType !== 'touch' || seeking) progressTip(event);
   });
   const finish = event => {
     if (!seeking) return;
     seeking = false;
     ui.progress.classList.remove('is-seeking');
-    // Broken off (the browser took the touch over): the song stays where it is.
-    if (event.type === 'pointercancel') {
+    // Broken off (the browser took the touch over, or the bar went elsewhere): the song stays where it is.
+    if (event.type === 'pointercancel' || barMoved(ui.progress, held)) {
       updateProgress();
       hideTip();
       return;
