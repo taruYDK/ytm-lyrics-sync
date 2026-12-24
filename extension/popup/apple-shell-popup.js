@@ -57,7 +57,6 @@
     });
   }
   bind('appleSideAutohideToggle', 'appleSideAutohide');
-  bind('appleAlbumButtonsToggle', 'appleAlbumButtons');
   // コメント欄を表示 (on) = hideYtmComments false. The saved key stays the hiding one (its default,
   // true, hides the comments) so the choice people already made is kept.
   bind('ytmCommentsToggle', 'hideYtmComments', true);

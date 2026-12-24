@@ -286,8 +286,6 @@ function startOutroCoverFlight(videoId) {
   if (!from) return;
   outroFlownVideoId = videoId;
   outroFlownAt = performance.now();
-  // Off with the setting 曲が変わるときジャケットを飛ばす (sync outroCoverFlight): the usual change.
-  if (STATE.outroCoverFlight === false) return;
   // Nor onto the artwork melted into the window (全画面：溶かす): as large as that, the copy flew
   // over the title and the controls.
   const view = typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected ? practiceFullscreen : null;

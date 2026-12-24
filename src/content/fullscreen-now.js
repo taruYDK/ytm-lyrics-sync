@@ -226,14 +226,14 @@ function createFullscreenTransport(box) {
 
 // A hairline along the bottom of the screen showing how far the song has got. It shows only while
 // the controls have faded away (ytmls-full-idle), so the end of the song can still be seen from
-// the corner of the eye. Off with the setting 全画面の進み具合の線 (sync fullscreenProgressLine).
+// the corner of the eye.
 function addFullscreenTimeline(box) {
   box.nowTimeline = fullscreenNowPart('div', 'ytmls-full-timeline', {'aria-hidden': 'true'});
   // The pointer near the bottom edge: the hairline stays, grows a little thicker over a faint full
   // track, and a press there jumps to that point of the song (ytmls-full-near-bottom, apple-shell.css).
   const hit = fullscreenNowPart('div', 'ytmls-full-timeline-hit', {'aria-hidden': 'true'});
   hit.addEventListener('pointerdown', event => {
-    if (box.dataset.timeline === 'off' || event.button !== 0) return;
+    if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     fullscreenSeekTo(pointerRatio(event, hit));
@@ -309,7 +309,6 @@ function fadeFullscreenControlsWhenStill(box) {
 // With the controls faded (ytmls-full-idle), what stays (the artwork, with the title in the forms card
 // and title) glides to the middle of the screen (--ytmls-idle-shift), and the note of a song without
 // lyrics comes up to it (--ytmls-note-shift). Measured only when one of them changes size, not on every idle.
-// Off with the setting 止まったらジャケットを真ん中へ (sync fullscreenIdleCenter).
 function measureFullscreenIdleShift(box, now, head) {
   if (typeof ResizeObserver !== 'function') return;
   const cover = head.querySelector('.ytmls-full-cover');
@@ -428,8 +427,6 @@ function updateFullscreenNowPlaying(box, now = false) {
   }
   const media = getVideoElement();
   updateFullscreenTimes(box, progress, media);
-  setDataIfNew(box, 'timeline', STATE.fullscreenProgressLine === false ? 'off' : 'on');
-  setDataIfNew(box, 'idleCenter', STATE.fullscreenIdleCenter === false ? 'off' : 'on');
   // The form of the title and the controls (全画面：操作の形), with the artwork and over the video alike.
   setDataIfNew(box, 'look', STATE.fullscreenVideoLook || 'bar');
   placeFullscreenCover(box);

@@ -195,7 +195,11 @@ globalThis.YTMLSBackupValidation = (() => {
   function device(data) {
     requireValue(map(data), 'device');
     for (const [key, value] of Object.entries(data)) {
-      requireValue(Object.hasOwn(YTMLSSettings.DEVICE, key) && typeof value === 'boolean', 'device.' + key);
+      requireValue(
+        (Object.hasOwn(YTMLSSettings.DEVICE, key) || YTMLSSettings.OLD_DEVICE.includes(key)) &&
+          typeof value === 'boolean',
+        'device.' + key
+      );
     }
   }
   function recoverLocal(data) {

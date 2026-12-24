@@ -569,7 +569,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes.appleShellEnabled) wanted = changes.appleShellEnabled.newValue !== false;
   if (area === 'local') {
     const changed = {};
-    for (const key of ['appleAmbientEnabled', 'appleSideAutohide', 'appleAlbumButtons']) {
+    for (const key of ['appleAmbientEnabled', 'appleSideAutohide']) {
       if (changes[key]) changed[key] = changes[key].newValue;
     }
     if (Object.keys(changed).length) {

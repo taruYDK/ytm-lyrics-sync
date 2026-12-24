@@ -39,7 +39,7 @@ test('docs: every setting on the settings page is explained in docs/SETTINGS.md'
   const plain = text => text.replace(/<[^>]+>/g, '').replace(/\s+/g, '');
   const listed = plain(fs.readFileSync(new URL('../docs/SETTINGS.md', import.meta.url), 'utf8'));
   const names = [...html.matchAll(/<(label|span|div) class="label"[^>]*>([\s\S]*?)<\/\1>/g)].map(m => plain(m[2]));
-  assert.ok(names.length > 30, `found ${names.length} names`);
+  assert.ok(names.length > 25, `found ${names.length} names`);
   // Not a setting: the line that says whether a new version is out.
   for (const name of names) if (name !== '新しいバージョン') assert.ok(listed.includes(`|${name}`), `missing: ${name}`);
 });

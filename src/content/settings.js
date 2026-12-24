@@ -123,7 +123,7 @@ function applyLocalDataChanges(changes) {
 }
 
 // Settings changed in the settings screen (or another tab): the new values first, then what has to
-// happen at once. The rest (lineFill, paneResizeMotion …) is read each time it is used.
+// happen at once. The rest (lineFill …) is read each time it is used.
 function applySettingChanges(changes) {
   for (const key of PAGE_SETTINGS) if (changes[key]) STATE[key] = YTMLSSettings.read(key, changes[key].newValue);
   if (changes.fontSize) STATE.fontSize = Number(changes.fontSize.newValue) || 32;

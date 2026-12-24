@@ -196,31 +196,38 @@ test('forms no longer there: a saved one is read as the usual one, and a backup 
   assert.ok(!settings.backupKeys.includes('videoStyle'));
 });
 
+test('switches taken away (they follow アニメーション or are always on): an old backup with them can be restored, the page reads them no more', () => {
+  const page =
+    read('extension/page/content.js') + read('extension/page/apple-shell.js') + read('extension/shared/switch-lens.js');
+  const c = vm.createContext({});
+  vm.runInContext(
+    read('extension/shared/settings-schema.js') +
+      read('extension/shared/backup-validation.js') +
+      ';globalThis.S = YTMLSSettings;',
+    c
+  );
+  for (const name of ['paneResizeMotion', 'fullscreenProgressLine', 'fullscreenIdleCenter', 'outroCoverFlight']) {
+    assert.equal(c.S.valid(name, false), true, name);
+    assert.ok(!c.S.backupKeys.includes(name), name);
+    assert.ok(!page.includes(`STATE.${name}`), name);
+  }
+  for (const name of ['appleAlbumButtons', 'ytmlsSwitchLens']) {
+    assert.ok(c.S.OLD_DEVICE.includes(name) && !(name in c.S.DEVICE), name);
+    assert.doesNotMatch(page, new RegExp(`[^_]${name}`), name);
+  }
+  assert.match(read('extension/shared/backup-validation.js'), /YTMLSSettings\.OLD_DEVICE\.includes\(key\)/);
+});
+
 test('settings: all that is for the fullscreen lyrics stands under one heading, and each group holds one kind', () => {
   const html = read('extension/popup/popup.html');
   const titles = [...html.matchAll(/<h2 class="section-title">([^<]+)</g)].map(([, title]) => title);
-  const from = titles.indexOf('背景');
-  assert.deepEqual(titles.slice(from, from + 8), [
-    '背景',
-    'Mac 版の画面',
-    '再生画面',
-    '全画面',
-    '曲の変わり目',
-    '動き',
-    '動画',
-    '音'
-  ]);
+  const from = titles.indexOf('背景と動き');
+  assert.deepEqual(titles.slice(from, from + 6), ['背景と動き', 'Mac 版の画面', '再生画面', '全画面', '動画', '音']);
   const part = html.split('<h2 class="section-title">全画面</h2>')[1].split('<h2')[0];
   const ids = [...part.matchAll(/class="label" for="(\w+)"/g)].map(([, id]) => id);
-  assert.deepEqual(ids, [
-    'fullscreenVideoLook',
-    'fullscreenArtwork',
-    'fullscreenVideoPlace',
-    'fullscreenProgressLineToggle',
-    'fullscreenIdleCenterToggle'
-  ]);
+  assert.deepEqual(ids, ['fullscreenVideoLook', 'fullscreenArtwork', 'fullscreenVideoPlace']);
   // Found by 全画面 in the search too, though their names no longer say it.
-  assert.equal([...part.matchAll(/data-search="全画面 /g)].length, 5);
+  assert.equal([...part.matchAll(/data-search="全画面 /g)].length, 3);
 });
 
 test('settings search: a heading with nothing left under it is hidden', () => {

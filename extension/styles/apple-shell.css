@@ -3494,7 +3494,7 @@ html.ytmls-extra-motion-disabled .ytmls-am-volume-icon :is(.ytmls-wave, .ytmls-s
     transform 0.25s linear,
     opacity 0.4s ease;
 }
-#ytmls-fullscreen.ytmls-full-idle:not([data-timeline='off']) > .ytmls-full-timeline {
+#ytmls-fullscreen.ytmls-full-idle > .ytmls-full-timeline {
   opacity: 1;
   transition:
     transform 0.25s linear,
@@ -3514,14 +3514,14 @@ html.ytmls-extra-motion-disabled .ytmls-am-volume-icon :is(.ytmls-wave, .ytmls-s
   opacity: 0;
   transition: opacity 0.25s ease;
 }
-#ytmls-fullscreen.ytmls-full-near-bottom:not([data-timeline='off']) > .ytmls-full-timeline-hit {
+#ytmls-fullscreen.ytmls-full-near-bottom > .ytmls-full-timeline-hit {
   pointer-events: auto;
   opacity: 1;
 }
 #ytmls-fullscreen > .ytmls-full-timeline {
   transition-property: transform, opacity, height, background-color;
 }
-#ytmls-fullscreen.ytmls-full-near-bottom:not([data-timeline='off']) > .ytmls-full-timeline {
+#ytmls-fullscreen.ytmls-full-near-bottom > .ytmls-full-timeline {
   opacity: 1;
   transition:
     transform 0.25s linear,
@@ -3564,12 +3564,11 @@ html.ytmls-extra-motion-disabled .ytmls-am-volume-icon :is(.ytmls-wave, .ytmls-s
 
 /* Fullscreen, controls faded (ytmls-full-idle): the artwork (with the title, where the form keeps it)
    glides down to the middle of the screen (fullscreen-now.js --ytmls-idle-shift); back up at once when
-   the controls return. Not with the setting off (data-idle-center), in the compact layout, or with
-   motion off (no glide). */
+   the controls return. Not in the compact layout, or with motion off (no glide). */
 #ytmls-fullscreen.ytmls-full-mac .ytmls-full-now > .ytmls-full-head {
   transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
-#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not([data-idle-center='off']) .ytmls-full-now > .ytmls-full-head {
+#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle .ytmls-full-now > .ytmls-full-head {
   transform: translateY(var(--ytmls-idle-shift, 0px));
   transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -3578,15 +3577,13 @@ html.ytmls-extra-motion-disabled .ytmls-am-volume-icon :is(.ytmls-wave, .ytmls-s
 #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'] > .ytmls-full-list {
   transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
-#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not([data-idle-center='off'])[data-no-lyrics='true']
-  > .ytmls-full-list {
+#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle[data-no-lyrics='true'] > .ytmls-full-list {
   transform: translateY(calc(-1 * var(--ytmls-note-shift, 0px)));
   transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
 }
 @media (max-width: 860px), (max-height: 520px) {
-  #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not([data-idle-center='off']) .ytmls-full-now > .ytmls-full-head,
-  #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not([data-idle-center='off'])[data-no-lyrics='true']
-    > .ytmls-full-list {
+  #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle .ytmls-full-now > .ytmls-full-head,
+  #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle[data-no-lyrics='true'] > .ytmls-full-list {
     transform: none;
   }
 }
@@ -3622,10 +3619,10 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
 #ytmls-fullscreen > .ytmls-full-timeline-hit {
   background: linear-gradient(transparent calc(100% - 5px), rgb(255 255 255 / 0.22) 0 calc(100% - 2px), transparent 0);
 }
-#ytmls-fullscreen.ytmls-full-near-bottom:not([data-timeline='off']) > .ytmls-full-timeline-hit {
+#ytmls-fullscreen.ytmls-full-near-bottom > .ytmls-full-timeline-hit {
   background: linear-gradient(transparent calc(100% - 7px), rgb(255 255 255 / 0.22) 0 calc(100% - 2px), transparent 0);
 }
-#ytmls-fullscreen.ytmls-full-near-bottom:not([data-timeline='off']) > .ytmls-full-timeline {
+#ytmls-fullscreen.ytmls-full-near-bottom > .ytmls-full-timeline {
   height: 5px;
   background: #fff;
 }

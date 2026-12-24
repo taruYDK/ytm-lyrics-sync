@@ -629,7 +629,7 @@ test('no banner when the song changes', () => {
   assert.doesNotMatch(js, /lastToastTitle|showToast|'ytmls-am-toast'/);
   assert.doesNotMatch(read('styles/apple-shell.css'), /\.ytmls-am-toast \{/);
 });
-test('settings: jacket background choice, sidebar auto-hide and album buttons can each be switched off', () => {
+test('settings: jacket background choice, and sidebar auto-hide can each be switched off', () => {
   const html = read('popup/popup.html');
   const popup = read('popup/apple-shell-popup.js');
   const js = read('page/apple-shell.js');
@@ -639,14 +639,9 @@ test('settings: jacket background choice, sidebar auto-hide and album buttons ca
   );
   assert.match(popup, /still: \{appleAmbientEnabled: false, musicGlassArtwork: true\}/);
   assert.match(js, /appleAmbientEnabled/);
-  for (const [id, key] of [
-    ['appleSideAutohideToggle', 'appleSideAutohide'],
-    ['appleAlbumButtonsToggle', 'appleAlbumButtons']
-  ]) {
-    assert.match(html, new RegExp(`id="${id}"`));
-    assert.match(popup, new RegExp(`bind\\('${id}', '${key}'\\)`));
-    assert.match(js, new RegExp(`${key}: true`));
-  }
+  assert.match(html, /id="appleSideAutohideToggle"/);
+  assert.match(popup, /bind\('appleSideAutohideToggle', 'appleSideAutohide'\)/);
+  assert.match(js, /appleSideAutohide: true/);
   assert.match(
     js,
     /if \(!options\.ambient\) \{ document\.querySelectorAll\('\.ytmls-am-ambient'\)\.forEach\(layer => layer\.remove\(\)\); document\.getElementById\?\.\('ytmls-fullscreen'\)\?\.removeAttribute\('data-ambient-ready'\); markBrightBackdrop\(\); return; \}/

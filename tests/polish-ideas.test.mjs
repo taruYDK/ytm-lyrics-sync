@@ -21,11 +21,8 @@ test('fullscreen hairline: near the bottom it thickens and a press seeks there',
   );
   assert.match(js, /event\.clientY >= box\.getBoundingClientRect\(\)\.bottom - 48/);
   const css = read('extension/styles/apple-shell.css');
-  assert.match(css, /\.ytmls-full-near-bottom:not\(\[data-timeline="off"\]\) > \.ytmls-full-timeline \{\s*opacity: 1;/);
-  assert.match(
-    css,
-    /\.ytmls-full-near-bottom:not\(\[data-timeline="off"\]\) > \.ytmls-full-timeline \{ height: 5px; background: #fff; \}/
-  );
+  assert.match(css, /\.ytmls-full-near-bottom > \.ytmls-full-timeline \{\s*opacity: 1;/);
+  assert.match(css, /\.ytmls-full-near-bottom > \.ytmls-full-timeline \{ height: 5px; background: #fff; \}/);
 });
 
 test('light follows the pointer on the glass, at most one write a frame, not on touch', () => {
@@ -168,10 +165,11 @@ test('the outro cover flight moves only transform (smooth even while the page is
   assert.match(js, /image\.decode\?\.\(\)\.catch\(\(\) => \{\}\);/);
 });
 
-test('the outro cover flight can be turned off (setting outroCoverFlight, the usual change)', () => {
-  assert.match(read('src/content/outro-next.js'), /if \(STATE\.outroCoverFlight === false\) return;/);
-  assert.ok(SETTINGS.spec('outroCoverFlight'));
-  assert.match(read('extension/popup/popup.html'), /id="outroCoverFlightToggle"[^>]*checked/);
+test('the outro cover flight follows the switch of the animations', () => {
+  const js = read('src/content/outro-next.js');
+  const start = js.slice(js.indexOf('function startOutroCoverFlight'));
+  assert.match(start.slice(0, 1600), /playerFeedbackEnabled\(\)/);
+  assert.match(read('src/content/player-motion.js'), /!root\.classList\.contains\('ytmls-extra-motion-disabled'\)/);
 });
 
 test('review 16: a fading tint is not reused, the same song flies again later, the toolbar lyric follows the page at once', () => {
@@ -197,11 +195,11 @@ test('fullscreen, a song without lyrics: with the controls faded, the artwork co
   const css = read('extension/styles/apple-shell.css');
   assert.match(
     css,
-    /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\) \.ytmls-full-now > \.ytmls-full-head \{\s*transform: translateY\(var\(--ytmls-idle-shift, 0px\)\);/
+    /\.ytmls-full-idle \.ytmls-full-now > \.ytmls-full-head \{\s*transform: translateY\(var\(--ytmls-idle-shift, 0px\)\);/
   );
   assert.match(
     css,
-    /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\)\[data-no-lyrics="true"\] > \.ytmls-full-list \{\s*transform: translateY\(calc\(-1 \* var\(--ytmls-note-shift, 0px\)\)\);/
+    /\.ytmls-full-idle\[data-no-lyrics="true"\] > \.ytmls-full-list \{\s*transform: translateY\(calc\(-1 \* var\(--ytmls-note-shift, 0px\)\)\);/
   );
   assert.match(
     read('src/content/fullscreen-now.js'),

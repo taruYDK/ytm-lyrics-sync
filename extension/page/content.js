@@ -369,10 +369,6 @@ const PAGE_SETTINGS = [
   'lineFill',
   'prefetchNextLyrics',
   'outroNextSong',
-  'paneResizeMotion',
-  'fullscreenProgressLine',
-  'fullscreenIdleCenter',
-  'outroCoverFlight',
   'showAvToggle',
   'playerLook',
   'fullscreenVideoLook',
@@ -1118,7 +1114,7 @@ function applyLocalDataChanges(changes) {
 }
 
 // Settings changed in the settings screen (or another tab): the new values first, then what has to
-// happen at once. The rest (lineFill, paneResizeMotion …) is read each time it is used.
+// happen at once. The rest (lineFill …) is read each time it is used.
 function applySettingChanges(changes) {
   for (const key of PAGE_SETTINGS) if (changes[key]) STATE[key] = YTMLSSettings.read(key, changes[key].newValue);
   if (changes.fontSize) STATE.fontSize = Number(changes.fontSize.newValue) || 32;
@@ -9354,8 +9350,6 @@ function startOutroCoverFlight(videoId) {
   if (!from) return;
   outroFlownVideoId = videoId;
   outroFlownAt = performance.now();
-  // Off with the setting 曲が変わるときジャケットを飛ばす (sync outroCoverFlight): the usual change.
-  if (STATE.outroCoverFlight === false) return;
   // Nor onto the artwork melted into the window (全画面：溶かす): as large as that, the copy flew
   // over the title and the controls.
   const view = typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected ? practiceFullscreen : null;
@@ -13589,14 +13583,14 @@ function createFullscreenTransport(box) {
 
 // A hairline along the bottom of the screen showing how far the song has got. It shows only while
 // the controls have faded away (ytmls-full-idle), so the end of the song can still be seen from
-// the corner of the eye. Off with the setting 全画面の進み具合の線 (sync fullscreenProgressLine).
+// the corner of the eye.
 function addFullscreenTimeline(box) {
   box.nowTimeline = fullscreenNowPart('div', 'ytmls-full-timeline', {'aria-hidden': 'true'});
   // The pointer near the bottom edge: the hairline stays, grows a little thicker over a faint full
   // track, and a press there jumps to that point of the song (ytmls-full-near-bottom, apple-shell.css).
   const hit = fullscreenNowPart('div', 'ytmls-full-timeline-hit', {'aria-hidden': 'true'});
   hit.addEventListener('pointerdown', event => {
-    if (box.dataset.timeline === 'off' || event.button !== 0) return;
+    if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     fullscreenSeekTo(pointerRatio(event, hit));
@@ -13672,7 +13666,6 @@ function fadeFullscreenControlsWhenStill(box) {
 // With the controls faded (ytmls-full-idle), what stays (the artwork, with the title in the forms card
 // and title) glides to the middle of the screen (--ytmls-idle-shift), and the note of a song without
 // lyrics comes up to it (--ytmls-note-shift). Measured only when one of them changes size, not on every idle.
-// Off with the setting 止まったらジャケットを真ん中へ (sync fullscreenIdleCenter).
 function measureFullscreenIdleShift(box, now, head) {
   if (typeof ResizeObserver !== 'function') return;
   const cover = head.querySelector('.ytmls-full-cover');
@@ -13791,8 +13784,6 @@ function updateFullscreenNowPlaying(box, now = false) {
   }
   const media = getVideoElement();
   updateFullscreenTimes(box, progress, media);
-  setDataIfNew(box, 'timeline', STATE.fullscreenProgressLine === false ? 'off' : 'on');
-  setDataIfNew(box, 'idleCenter', STATE.fullscreenIdleCenter === false ? 'off' : 'on');
   // The form of the title and the controls (全画面：操作の形), with the artwork and over the video alike.
   setDataIfNew(box, 'look', STATE.fullscreenVideoLook || 'bar');
   placeFullscreenCover(box);
@@ -15098,13 +15089,13 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
 // When the pane's content changes (歌詞を検索 → 歌詞を編集, a message appearing, the candidates
 // coming in), its height moved at once and the lyrics below jumped (and, with the tracking
 // realigning, went too far and came back). Like a Mac sheet, the height now moves from the old size
-// to the new one on a small spring, and the lyrics follow. Off with the setting 画面の伸び縮み
-// (sync paneResizeMotion), animations off or reduced motion. Only while the pane is shown: opening
+// to the new one on a small spring, and the lyrics follow. Not with
+// animations off or reduced motion. Only while the pane is shown: opening
 // and closing are glass-morph.js's.
 // The same spring as the glass surfaces (glass-morph.js): one curve to tune.
 const PANE_RESIZE_MS = GLASS_MORPH_OPEN_MS;
 function paneResizeAllowed() {
-  if (STATE.paneResizeMotion === false || !STATE.enabled) return false;
+  if (!STATE.enabled) return false;
   if (document.documentElement.classList.contains('ytmls-extra-motion-disabled')) return false;
   try {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;

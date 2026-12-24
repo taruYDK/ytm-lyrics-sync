@@ -188,7 +188,7 @@
           <p id="trackingSettingsStatus" class="hint" role="status"></p>
         </section>
         <section class="section" id="settings-theme" aria-label="画面・背景・動き">
-          <h2 class="section-title">背景</h2>
+          <h2 class="section-title">背景と動き</h2>
           <div class="settings-group">
             <div class="setting-row is-stacked" data-search="画面の奥 ジャケット背景 アートワーク 画像 ぼかし">
               <div class="label-block">
@@ -210,13 +210,22 @@
                 ><input type="checkbox" id="musicGlassQuickToggle" aria-label="画面の色をジャケットに合わせる" disabled /><span class="slider"></span
               ></label>
             </div>
+            <div class="setting-row" data-search="アニメーション 動き 軽く 重い 開け閉め 光 ジャケット メニュー ガラス スイッチ 伸び縮み 飛ぶ 曲の切り替え">
+              <div class="label-block">
+                <label class="label" for="motionToggle">画面のアニメーション</label>
+                <div class="hint">オフにすると動きがなくなり、少し軽くなります</div>
+              </div>
+              <label class="switch"
+                ><input type="checkbox" id="motionToggle" aria-label="画面のアニメーション" disabled /><span class="slider"></span
+              ></label>
+            </div>
           </div>
           <div class="reset-row">
             <button id="musicGlassReset" type="button" class="update-check-button" disabled>背景を最初の状態に戻す</button>
           </div>
           <h2 class="section-title">Mac 版の画面</h2>
           <div class="settings-group">
-            <div class="setting-row" data-search="再生バー 左のメニュー 上部 Apple Music アップル 見た目 デザイン">
+            <div class="setting-row" data-search="再生バー 左のメニュー アルバム シャッフル 赤いボタン 上部 Apple Music アップル 見た目 デザイン">
               <div class="label-block">
                 <label class="label" for="appleShellToggle">Mac 版ミュージック風の画面</label>
                 <div class="hint">左にサイドバー、上に再生ボタンを置きます</div>
@@ -234,17 +243,7 @@
                 ><input type="checkbox" id="appleSideAutohideToggle" aria-label="左のサイドバーを自動で隠す" disabled /><span class="slider"></span
               ></label>
             </div>
-            <div class="setting-row" data-search="プレイリスト 赤いボタン Mac 版ミュージック風">
-              <div class="label-block">
-                <label class="label" for="appleAlbumButtonsToggle">アルバムの「再生」「シャッフル」ボタン</label>
-                <div class="hint">Mac と同じ赤いボタンを出します</div>
-              </div>
-              <label class="switch"
-                ><input type="checkbox" id="appleAlbumButtonsToggle" aria-label="アルバムの「再生」「シャッフル」ボタン" disabled /><span class="slider"></span
-              ></label>
-            </div>
           </div>
-          <div class="hint group-note">どれも、「Mac 版ミュージック風の画面」がオンのときに効きます。</div>
           <h2 class="section-title">再生画面</h2>
           <div class="settings-group">
             <div class="setting-row is-stacked" data-search="再生画面 見た目 デザイン レイアウト 形 カード ジャケット 背景 Mac 版ミュージック風">
@@ -274,6 +273,15 @@
               </div>
               <label class="switch"
                 ><input type="checkbox" id="musicGlassScrollbarToggle" aria-label="スクロールバーを隠す" disabled /><span class="slider"></span
+              ></label>
+            </div>
+            <div class="setting-row" data-search="次の曲 次曲 アウトロ ジャケット 曲名 先読み">
+              <div class="label-block">
+                <label class="label" for="outroNextSongToggle">曲の終わりに次の曲を表示</label>
+                <div class="hint">最後の歌詞のあと、下に小さく出します</div>
+              </div>
+              <label class="switch"
+                ><input type="checkbox" id="outroNextSongToggle" aria-label="曲の終わりに次の曲を表示" checked /><span class="slider"></span
               ></label>
             </div>
           </div>
@@ -309,75 +317,6 @@
                 <option value="full" selected>画面全部（標準）</option>
                 <option value="left">左だけ</option>
               </select>
-            </div>
-            <div class="setting-row" data-search="全画面 進み具合 線 プログレス 操作が消え">
-              <div class="label-block">
-                <label class="label" for="fullscreenProgressLineToggle">止まったら下に進み具合の線</label>
-                <div class="hint">マウスを止めると、下に細い線が出ます</div>
-              </div>
-              <label class="switch"
-                ><input type="checkbox" id="fullscreenProgressLineToggle" aria-label="止まったら下に進み具合の線" checked /><span class="slider"></span
-              ></label>
-            </div>
-            <div class="setting-row" data-search="全画面 ジャケット 真ん中 中央 曲名 操作が消え 上下">
-              <div class="label-block">
-                <label class="label" for="fullscreenIdleCenterToggle">止まったらジャケットを真ん中へ</label>
-                <div class="hint">マウスを止めると、真ん中へ動きます</div>
-              </div>
-              <label class="switch"
-                ><input type="checkbox" id="fullscreenIdleCenterToggle" aria-label="止まったらジャケットを真ん中へ" checked /><span class="slider"></span
-              ></label>
-            </div>
-          </div>
-          <h2 class="section-title">曲の変わり目</h2>
-          <div class="settings-group">
-            <div class="setting-row" data-search="次の曲 次曲 アウトロ ジャケット 曲名 先読み">
-              <div class="label-block">
-                <label class="label" for="outroNextSongToggle">曲の終わりに次の曲を表示</label>
-                <div class="hint">最後の歌詞のあと、下に小さく出します</div>
-              </div>
-              <label class="switch"
-                ><input type="checkbox" id="outroNextSongToggle" aria-label="曲の終わりに次の曲を表示" checked /><span class="slider"></span
-              ></label>
-            </div>
-            <div class="setting-row" data-search="次の曲 ジャケット 飛ぶ 曲の切り替え アニメーション 曲の終わり カード">
-              <div class="label-block">
-                <label class="label" for="outroCoverFlightToggle">曲が変わるとき、次の曲のジャケットを飛ばす</label>
-                <div class="hint">小さなジャケットが、大きくなりながら移ります</div>
-              </div>
-              <label class="switch"
-                ><input type="checkbox" id="outroCoverFlightToggle" aria-label="曲が変わるとき、次の曲のジャケットを飛ばす" checked /><span class="slider"></span
-              ></label>
-            </div>
-          </div>
-          <h2 class="section-title">動き</h2>
-          <div class="settings-group">
-            <div class="setting-row" data-search="アニメーション 動き 軽く 重い 開け閉め 光 ジャケット メニュー">
-              <div class="label-block">
-                <label class="label" for="motionToggle">画面のアニメーション</label>
-                <div class="hint">オフにすると動きがなくなり、少し軽くなります</div>
-              </div>
-              <label class="switch"
-                ><input type="checkbox" id="motionToggle" aria-label="画面のアニメーション" disabled /><span class="slider"></span
-              ></label>
-            </div>
-            <div class="setting-row" data-search="画面の伸び縮み ばね メニュー 歌詞を検索 歌詞を編集">
-              <div class="label-block">
-                <label class="label" for="paneResizeMotionToggle">「…」メニューの画面の伸び縮み</label>
-                <div class="hint">画面の大きさが、なめらかに変わります</div>
-              </div>
-              <label class="switch"
-                ><input type="checkbox" id="paneResizeMotionToggle" aria-label="「…」メニューの画面の伸び縮み" checked /><span class="slider"></span
-              ></label>
-            </div>
-            <div class="setting-row" data-search="スイッチ スライダー ガラス 長押し 音量 タイミング">
-              <div class="label-block">
-                <label class="label" for="switchLensToggle">スイッチとスライダーのガラスの動き</label>
-                <div class="hint">つまみが、ガラスのようにふくらみます</div>
-              </div>
-              <label class="switch"
-                ><input type="checkbox" id="switchLensToggle" aria-label="スイッチとスライダーのガラスの動き" checked disabled /><span class="slider"></span
-              ></label>
             </div>
           </div>
           <h2 class="section-title">動画</h2>

@@ -290,16 +290,7 @@ test('button springs: the extension motion switch stops them; touch, pen and dis
 
 function lensPage({stored = {}, reducedMotion = false} = {}) {
   const listeners = {};
-  const changed = [];
   const classes = new Set();
-  const toggle = {
-    checked: false,
-    disabled: true,
-    listeners: {},
-    addEventListener(t, fn) {
-      this.listeners[t] = fn;
-    }
-  };
   const timers = [];
   const context = {
     document: {
@@ -320,7 +311,7 @@ function lensPage({stored = {}, reducedMotion = false} = {}) {
             }
           : fn;
       },
-      getElementById: id => (id === 'switchLensToggle' ? toggle : null)
+      getElementById: () => null
     },
     matchMedia: () => ({matches: reducedMotion, addEventListener() {}}),
     setTimeout: fn => {
@@ -330,7 +321,7 @@ function lensPage({stored = {}, reducedMotion = false} = {}) {
     clearTimeout() {},
     chrome: {
       storage: {
-        local: {get: (d, cb) => cb({...d, ...stored}), set: v => changed.push(v)},
+        local: {get: (d, cb) => cb({...d, ...stored})},
         onChanged: {
           addListener: fn => {
             context.onChanged = fn;
@@ -354,23 +345,20 @@ function lensPage({stored = {}, reducedMotion = false} = {}) {
     }
   };
   const input = {matches: sel => sel.includes('.switch input'), closest: () => box};
-  return {classes, toggle, changed, box, timers, flip: () => listeners.change({target: input}), context, listeners};
+  return {classes, box, timers, flip: () => listeners.change({target: input}), context, listeners};
 }
 
 test('switch lens: on by default, a flip gives the switch the lens class for a moment', () => {
   const t = lensPage();
   assert.equal(t.classes.has('ytmls-switch-lens'), true);
-  assert.equal(t.toggle.checked, true);
-  assert.equal(t.toggle.disabled, false);
   t.flip();
   assert.equal(t.box.list.has('is-lens'), true);
   t.timers.at(-1)();
   assert.equal(t.box.list.has('is-lens'), false, 'gone after 200 ms');
 });
 
-test('switch lens: off in the settings, with アニメーション off or reduced motion, the switches stay as before', () => {
+test('switch lens: with アニメーション off or reduced motion, the switches stay as before; the old switch of its own counts no more', () => {
   for (const options of [
-    {stored: {ytmlsSwitchLens: false}},
     {stored: {ytmlsExtraMotionEnabled: false}},
     {reducedMotion: true}
   ]) {
@@ -380,10 +368,9 @@ test('switch lens: off in the settings, with アニメーション off or reduce
     assert.equal(t.box.list.has('is-lens'), false);
   }
   const t = lensPage();
-  t.toggle.listeners.change({target: {checked: false}});
-  assert.equal(JSON.stringify(t.changed.at(-1)), '{"ytmlsSwitchLens":false}', 'the setting saves');
-  t.context.onChanged({ytmlsSwitchLens: {newValue: false}}, 'local');
+  t.context.onChanged({ytmlsExtraMotionEnabled: {newValue: false}}, 'local');
   assert.equal(t.classes.has('ytmls-switch-lens'), false, 'turning it off takes effect at once');
+  assert.equal(lensPage({stored: {ytmlsSwitchLens: false}}).classes.has('ytmls-switch-lens'), true);
 });
 
 test('switch lens: styles only under html.ytmls-switch-lens, loaded in the settings and on YouTube Music', () => {
@@ -398,7 +385,6 @@ test('switch lens: styles only under html.ytmls-switch-lens, loaded in the setti
     'the menu has ✓ items, no switch knobs'
   );
   assert.doesNotMatch(read('popup/popup.css'), /scale: 1\.5 1\.3/);
-  assert.match(read('popup/popup.html'), /id="switchLensToggle"/);
   assert.match(read('popup/popup.html'), /<script src="..\/shared\/switch-lens\.js"><\/script>/);
   assert.ok(JSON.parse(read('manifest.json')).content_scripts.some(c => c.js?.includes('shared/switch-lens.js')));
 });
@@ -420,7 +406,6 @@ test('slider lens: settings, timing and volume knobs are a wide lens only while 
   );
   for (const name of ['popup/popup.css', 'styles/liquid-glass.css', 'styles/apple-shell.css'])
     assert.match(read(name), stretch, name);
-  assert.match(read('popup/popup.html'), /スイッチとスライダーのガラスの動き/);
 });
 
 test('slider lens: dragging fast stretches the lens, stopping or letting go fills it out again', () => {
@@ -446,7 +431,7 @@ test('slider lens: dragging fast stretches the lens, stopping or letting go fill
   assert.equal(props.get('--ytmls-lens-stretch'), '0.000', 'stopped: back to the round lens');
   t.listeners.pointerup();
   assert.equal(props.has('--ytmls-lens-stretch'), false, 'let go: nothing left on the slider');
-  const off = lensPage({stored: {ytmlsSwitchLens: false}});
+  const off = lensPage({stored: {ytmlsExtraMotionEnabled: false}});
   off.listeners.pointerdown({button: 0, target, clientX: 0, timeStamp: 0});
   off.listeners.pointermove({clientX: 80, timeStamp: 16});
   assert.equal(props.has('--ytmls-lens-stretch'), false, 'setting off: no stretch');
@@ -601,7 +586,7 @@ test('settings search: a clear drop buds off when typing, melts back when emptie
   );
 });
 
-test('review fixes: visible clear ×, live motion switch, lens setting save failure, ready only on a real answer', () => {
+test('review fixes: visible clear ×, live motion switch, ready only on a real answer', () => {
   assert.match(
     read('popup/popup.css'),
     /\.search-clear \{[^}]*background: var\(--mac-sub\); color: var\(--mac-window\);/
@@ -609,10 +594,6 @@ test('review fixes: visible clear ×, live motion switch, lens setting save fail
   assert.match(
     read('popup/settings-search.js'),
     /chrome\.storage\.onChanged\.addListener\(\(changes, area\) => \{ if \(area === 'local' && changes\.ytmlsExtraMotionEnabled\)/
-  );
-  assert.match(
-    read('shared/switch-lens.js'),
-    /chrome\.storage\.local\.set\(\{ytmlsSwitchLens: value\}, \(\) => \{ if \(chrome\.runtime\.lastError\) failed\(\); \}\);/
   );
   assert.match(
     read('background/readings-offscreen.js'),

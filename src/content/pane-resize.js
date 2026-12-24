@@ -2,13 +2,13 @@
 // When the pane's content changes (歌詞を検索 → 歌詞を編集, a message appearing, the candidates
 // coming in), its height moved at once and the lyrics below jumped (and, with the tracking
 // realigning, went too far and came back). Like a Mac sheet, the height now moves from the old size
-// to the new one on a small spring, and the lyrics follow. Off with the setting 画面の伸び縮み
-// (sync paneResizeMotion), animations off or reduced motion. Only while the pane is shown: opening
+// to the new one on a small spring, and the lyrics follow. Not with
+// animations off or reduced motion. Only while the pane is shown: opening
 // and closing are glass-morph.js's.
 // The same spring as the glass surfaces (glass-morph.js): one curve to tune.
 const PANE_RESIZE_MS = GLASS_MORPH_OPEN_MS;
 function paneResizeAllowed() {
-  if (STATE.paneResizeMotion === false || !STATE.enabled) return false;
+  if (!STATE.enabled) return false;
   if (document.documentElement.classList.contains('ytmls-extra-motion-disabled')) return false;
   try {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;

@@ -160,7 +160,6 @@ test('a backup holds every setting on the settings screen, also those of the scr
   const popup = read('popup/popup.html');
   const code = ['apple-shell-popup', 'music-glass-quick', 'motion-popup', 'update-check']
     .map(name => read(`popup/${name}.js`))
-    .concat(read('shared/switch-lens.js'))
     .join('\n');
   const device = Object.keys(SETTINGS.DEVICE);
   for (const key of device) assert.ok(code.includes(key), key + ' is saved by its switch');
@@ -170,15 +169,13 @@ test('a backup holds every setting on the settings screen, also those of the scr
     appleShellToggle: 'appleShellEnabled',
     jacketBackground: 'appleAmbientEnabled',
     appleSideAutohideToggle: 'appleSideAutohide',
-    appleAlbumButtonsToggle: 'appleAlbumButtons',
     ytmCommentsToggle: 'hideYtmComments',
     musicGlassScrollbarToggle: 'musicGlassHideScrollbar',
     motionToggle: 'ytmlsExtraMotionEnabled',
-    switchLensToggle: 'ytmlsSwitchLens',
     updateCheckToggle: 'ytmlsUpdateCheckEnabled'
   };
   const ids = [...popup.matchAll(/<(?:input|select)[^>]*\sid="([^"]+)"/g)].map(match => match[1]);
-  assert.ok(ids.length > 30, 'the page was read');
+  assert.ok(ids.length > 25, 'the page was read');
   for (const id of ids.filter(id => id !== 'settingsSearch')) {
     const key = id.replace(/Toggle$|Select$/, '');
     assert.ok(SETTINGS.backupKeys.includes(key) || device.includes(screen[id]), id + ' is in a backup');

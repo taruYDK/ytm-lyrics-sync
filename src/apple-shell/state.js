@@ -1,13 +1,12 @@
 'use strict';
 const root = document.documentElement;
-const defaults = {appleShellEnabled: true, appleAmbientEnabled: true, appleSideAutohide: true, appleAlbumButtons: true};
+const defaults = {appleShellEnabled: true, appleAmbientEnabled: true, appleSideAutohide: true};
 let wanted = true;
 // Parts of the screen that can be switched off in the settings.
-const options = {ambient: true, autohide: true, album: true};
+const options = {ambient: true, autohide: true};
 function readOptions(stored) {
   if ('appleAmbientEnabled' in stored) options.ambient = stored.appleAmbientEnabled !== false;
   if ('appleSideAutohide' in stored) options.autohide = stored.appleSideAutohide !== false;
-  if ('appleAlbumButtons' in stored) options.album = stored.appleAlbumButtons !== false;
 }
 let settingsLoaded = false; // stay off until the saved switch is known (no flash when it is off)
 let extensionEnabled = true;

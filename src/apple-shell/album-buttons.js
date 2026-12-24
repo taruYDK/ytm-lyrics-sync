@@ -144,12 +144,6 @@ function tidyToasts() {
   }
 }
 function ensureAlbumActions() {
-  if (!options.album) {
-    document.querySelectorAll('.ytmls-am-album-actions').forEach(box => box.remove());
-    document.querySelectorAll('.ytmls-am-native-hidden').forEach(el => el.classList.remove('ytmls-am-native-hidden'));
-    document.querySelectorAll('.ytmls-am-album-row').forEach(el => el.classList.remove('ytmls-am-album-row'));
-    return;
-  }
   const header = albumHeader();
   const nativePlay = header?.querySelector('ytmusic-play-button-renderer');
   document.querySelectorAll('.ytmls-am-album-actions').forEach(box => {

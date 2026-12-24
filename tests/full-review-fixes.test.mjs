@@ -272,22 +272,20 @@ test('fullscreen: 閉じる and A−/A+ show faintly just after opening, then fa
   );
 });
 
-test('fullscreen idle: the controls fade, a hairline shows the progress (setting), and idle starts without moving the mouse', () => {
+test('fullscreen idle: the controls fade, a hairline shows the progress, and idle starts without moving the mouse', () => {
   const now = read('src/content/fullscreen-now.js');
   const shell = read('extension/styles/apple-shell.css');
   assert.match(now, /box\.nowTimeline = fullscreenNowPart\('div', 'ytmls-full-timeline',/);
-  assert.match(now, /setDataIfNew\(box, 'timeline', STATE\.fullscreenProgressLine === false \? 'off' : 'on'\);/);
   assert.match(
     shell,
     /#ytmls-fullscreen\.ytmls-full-mac\.ytmls-full-idle :is\(\.ytmls-full-progress, \.ytmls-full-transport, \.ytmls-full-foot, \.ytmls-full-next\) \{ opacity: 0; pointer-events: none;/
   );
   assert.match(
     shell,
-    /#ytmls-fullscreen\.ytmls-full-idle:not\(\[data-timeline="off"\]\) > \.ytmls-full-timeline \{ opacity: 1;/
+    /#ytmls-fullscreen\.ytmls-full-idle > \.ytmls-full-timeline \{ opacity: 1;/
   );
   // The first wake() runs while the view is built, before it is the open view: it must still start the timer.
   assert.doesNotMatch(now, /if \(practiceFullscreen !== box\) return;/);
-  assert.ok(SETTINGS.spec('fullscreenProgressLine'));
 });
 
 test('lyric lines: resting the mouse on one shows the time it jumps to', () => {
@@ -401,26 +399,24 @@ test('pane followers: opened and closed quickly, the slide before is stopped (it
   assert.match(body, /pane\.style\.setProperty\('display', was, priority\)/);
 });
 
-test('full screen: with the controls faded, the artwork and title glide down to the middle (setting 止まったらジャケットを真ん中へ)', () => {
+test('full screen: with the controls faded, the artwork and title glide down to the middle', () => {
   const now = read('src/content/fullscreen-now.js');
   // What stays goes to the middle of the screen, measured only when something there changes size.
   assert.match(now, /box\.nowCenterObserver = new ResizeObserver\(\(\) => \{/);
   // As laid out, not as shown (a change while already down measured too short).
   assert.match(now, /down = \(box\.clientHeight - from - to\) \/ 2;/);
   assert.doesNotMatch(now, /head\.getBoundingClientRect\(\)\.bottom/);
-  assert.match(now, /setDataIfNew\(box, 'idleCenter', STATE\.fullscreenIdleCenter === false \? 'off' : 'on'\);/);
   const css = read('extension/styles/apple-shell.css');
   assert.match(
     css,
-    /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\) \.ytmls-full-now > \.ytmls-full-head \{\n  transform: translateY\(var\(--ytmls-idle-shift, 0px\)\)/
+    /\.ytmls-full-idle \.ytmls-full-now > \.ytmls-full-head \{\n  transform: translateY\(var\(--ytmls-idle-shift, 0px\)\)/
   );
   // Not in the compact layout, where the cover would come down over the lyrics: as strong as the rules
   // it takes back (with a weaker selector it lost, and the title lay on the lyrics).
   assert.match(
     css,
-    /@media \(max-width: 860px\), \(max-height: 520px\) \{\n  #ytmls-fullscreen\.ytmls-full-mac\.ytmls-full-idle:not\(\[data-idle-center="off"\]\) \.ytmls-full-now > \.ytmls-full-head,\n  #ytmls-fullscreen\.ytmls-full-mac\.ytmls-full-idle:not\(\[data-idle-center="off"\]\)\[data-no-lyrics="true"\]\s*> \.ytmls-full-list \{\n    transform: none;/
+    /@media \(max-width: 860px\), \(max-height: 520px\) \{\n  #ytmls-fullscreen\.ytmls-full-mac\.ytmls-full-idle \.ytmls-full-now > \.ytmls-full-head,\n  #ytmls-fullscreen\.ytmls-full-mac\.ytmls-full-idle\[data-no-lyrics="true"\]\s*> \.ytmls-full-list \{\n    transform: none;/
   );
-  assert.ok(SETTINGS.spec('fullscreenIdleCenter'));
 });
 
 test('settings page: names say what they change, and the search also finds the old names (data-search)', () => {
@@ -432,8 +428,7 @@ test('settings page: names say what they change, and the search also finds the o
     '歌詞の入手先',
     'データ・更新',
     '歌っている行だけくっきり',
-    '歌っている行を置く高さ',
-    '止まったらジャケットを真ん中へ'
+    '歌っている行を置く高さ'
   ]) {
     assert.ok(html.includes(name), name);
   }
@@ -444,7 +439,7 @@ test('settings page: names say what they change, and the search also finds the o
     '追跡に戻るまで',
     'ジャケット背景',
     '一時停止のフェード',
-    '画面の伸び縮み'
+    '伸び縮み'
   ]) {
     assert.match(html, new RegExp(`data-search="[^"]*${old}`), old);
   }

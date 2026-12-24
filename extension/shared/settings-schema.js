@@ -71,10 +71,6 @@ globalThis.YTMLSSettings = (() => {
     lineFill: flag(true), // 行ごとの歌詞を左から塗る
     prefetchNextLyrics: flag(true), // 次の曲の歌詞を先に読み込む
     outroNextSong: flag(true), // 曲の終わりに次の曲を表示
-    paneResizeMotion: flag(true), // 画面の伸び縮み（歌詞の「…」メニューから開く画面）
-    fullscreenProgressLine: flag(true), // 全画面の進み具合の線
-    fullscreenIdleCenter: flag(true), // 全画面：止まったらジャケットを真ん中へ
-    outroCoverFlight: flag(true), // 曲が変わるとき、次の曲のジャケットを飛ばす
     pauseFadeMs: choice([0, 300, 700], 300), // 一時停止のフェード
     levelSongs: flag(true), // 曲ごとの音量をそろえる
     playerLook: earlier(['blend'], choice(['now', 'under', 'cards'], 'under')), // 再生画面の形（Mac 版の画面）
@@ -102,26 +98,30 @@ globalThis.YTMLSSettings = (() => {
     uiVersion: {...range(0, 100000, 0), kind: 'internal'},
     fullscreenAlign: {...choice(['left', 'center'], 'left'), kind: 'internal'}, // no longer used; kept for older backups
     videoStyle: old(value => ['fit', 'both', 'full'].includes(value)),
-    trackingEnabled: old(value => typeof value === 'boolean'),
+    ...Object.fromEntries(
+      ['trackingEnabled', 'paneResizeMotion', 'fullscreenProgressLine', 'fullscreenIdleCenter', 'outroCoverFlight'].map(
+        name => [name, old(value => typeof value === 'boolean')]
+      )
+    ),
     backupReminderThreshold: old(value => Number.isInteger(value) && value >= 1 && value <= 1000),
     wordTrackingStyle: old(value => ['smooth', 'silky'].includes(value))
   };
   // The settings of the screen, kept in chrome.storage.local by their own switches (apple-shell-popup.js,
-  // music-glass-quick.js, motion-popup.js, switch-lens.js, update-check.js): what each starts as, for a backup.
+  // music-glass-quick.js, motion-popup.js, update-check.js): what each starts as, for a backup.
   const DEVICE = {
     musicGlassEnabled: true, // 画面の色をジャケットに合わせる
     appleShellEnabled: true, // Mac 版ミュージック風の画面
     appleAmbientEnabled: true, // ぼかしたジャケットを背景に敷く：動く
     musicGlassArtwork: true, // 同じ欄：使う・使わない
     appleSideAutohide: true, // 左のサイドバーを自動で隠す
-    appleAlbumButtons: true, // アルバムの「再生」「シャッフル」ボタン
     hideYtmComments: true, // 再生画面のコメント欄（true で隠す）
     musicGlassHideScrollbar: false, // 再生画面のスクロールバーを隠す
     ytmlsDepthAnimationEnabled: true, // 画面のアニメーション（2 つで 1 つのスイッチ）
     ytmlsExtraMotionEnabled: true,
-    ytmlsSwitchLens: true, // スイッチとスライダーのガラスの動き
     ytmlsUpdateCheckEnabled: true // 新しいバージョンを自動で確認
   };
+  // Switches of earlier versions: a backup may hold them, they are not taken over.
+  const OLD_DEVICE = ['appleAlbumButtons', 'ytmlsSwitchLens'];
   const known = key => (Object.hasOwn(settings, key) ? settings[key] : null);
   const copy = value => (Array.isArray(value) ? [...value] : isMap(value) ? {...value} : value);
   // The named settings' starting values, as chrome.storage.sync.get takes them (new objects each time).
@@ -130,6 +130,7 @@ globalThis.YTMLSSettings = (() => {
   return {
     PROVIDERS,
     DEVICE,
+    OLD_DEVICE,
     providerOrder,
     providerEnabled,
     defaults,

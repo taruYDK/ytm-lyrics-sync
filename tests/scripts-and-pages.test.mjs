@@ -626,14 +626,14 @@ test('outside review v2: the progress loop keeps its timer and frame ids apart; 
   );
 });
 
-test('the lyrics tool pane grows and shrinks on a spring, with a setting to turn it off', () => {
+test('the lyrics tool pane grows and shrinks on a spring, not with the animations off', () => {
   const js = read('src/content/pane-resize.js');
   assert.ok(JSON.parse(read('src/content-order.json')).includes('pane-resize.js'));
   assert.match(
     featureSource('lyrics-panel'),
     /if \(typeof watchPaneResize === "function"\) watchPaneResize\(lyricsToolsPaneEl\);/
   );
-  assert.match(js, /if \(STATE\.paneResizeMotion === false \|\| !STATE\.enabled\) return false;/);
+  assert.match(js, /if \(!STATE\.enabled\) return false;/);
   assert.match(js, /ytmls-extra-motion-disabled/, 'animations off');
   assert.match(js, /prefers-reduced-motion: reduce/);
   assert.match(
@@ -646,8 +646,6 @@ test('the lyrics tool pane grows and shrinks on a spring, with a setting to turn
   assert.doesNotMatch(js, /easing: ['"`]linear\(/);
   assert.match(js, /try \{ animation = pane\.animate\(/);
   assert.match(js, /if \(pane\.dataset\.morphing\) \{ running\?\.cancel\(\);/);
-  assert.match(read('extension/popup/popup.html'), /id="paneResizeMotionToggle"[^>]*checked/);
-  assert.ok(SETTINGS.spec('paneResizeMotion'));
 });
 
 test('opening and closing the lyrics tool pane: the lyrics slide with the glass, the follow-up scroll done inside the slide', () => {
