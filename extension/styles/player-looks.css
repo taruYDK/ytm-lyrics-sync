@@ -2,29 +2,96 @@
    fitPlayerLook). The parts are the ones the page and the top bar always have: only their places and
    sizes change here. The lengths (--look-…) are worked out from the window's size: on the page from
    the page's top (--look-top brings them to the window's), in the top bar from the window's.
-   under: title and controls under the artwork. cards: two glass cards. blend: the artwork melts into
-   the window. No form chosen, or too small a window: nothing in this file applies. */
+   data-ytmls-column: the lyrics' column, the same in all four forms (now, the usual one, included).
+   data-ytmls-look: the three other forms. under: title and controls under the artwork. cards: two
+   glass cards. blend: the artwork melts into the window. Too small a window: nothing here applies. */
 
-/* ---------- The page: artwork or video, tabs, lyrics ---------- */
-@media (min-width: 1120px) {
-  html.ytmls-am[data-ytmls-look] {
-    --ytmls-look-text: 1.1;
-  }
-}
-html.ytmls-am[data-ytmls-look] #side-panel tp-yt-paper-tab:not(#_) {
-  white-space: nowrap;
-}
-@media (min-width: 1360px) {
-  html.ytmls-am[data-ytmls-look] {
-    --ytmls-look-text: 1.2;
-  }
-}
-html.ytmls-am[data-ytmls-look] ytmusic-app-layout > ytmusic-player-page:not(#_) {
+/* ---------- The lyrics' column: tabs, 歌詞候補, lyrics ---------- */
+html.ytmls-am[data-ytmls-column] ytmusic-app-layout > ytmusic-player-page:not(#_) {
   gap: 0 !important;
   padding: 0 !important;
 }
-html.ytmls-am[data-ytmls-look] ytmusic-player-page [data-ytmls-look-wrap] {
+html.ytmls-am[data-ytmls-column] ytmusic-player-page [data-ytmls-look-wrap] {
   display: contents !important;
+}
+html.ytmls-am[data-ytmls-column] ytmusic-player-page #side-panel:not(#_):not(#_) {
+  position: static !important;
+  z-index: 2;
+  flex: none !important;
+  align-self: flex-start !important;
+  width: var(--look-lyrics-w) !important;
+  max-width: none !important;
+  height: var(--look-lyrics-h) !important;
+  max-height: none !important;
+  margin: calc(var(--look-top, 0px) + var(--look-lyrics-y)) 0 0 var(--look-gap, var(--look-lyrics-x)) !important;
+  padding: 0 !important;
+}
+/* No reach to the left on wide windows (style.css): the column already has its place. */
+html.ytmls-am[data-ytmls-column] ytmusic-player-page #side-panel:not(#_) > * {
+  width: 100% !important;
+  transform: none;
+}
+/* One line along the top: the tabs, from where the lyrics begin; 歌詞候補 and "…" at the right end. */
+html.ytmls-am[data-ytmls-column] ytmusic-player-page #side-panel tp-yt-paper-tabs:not(#_) {
+  position: absolute !important;
+  left: calc(var(--look-lyrics-x) + 12px) !important;
+  top: calc(var(--look-top, 0px) + 68px) !important;
+  width: var(--look-tabs, 348px) !important;
+  height: 38px !important;
+  margin: 0 !important;
+  z-index: 3;
+  background: rgb(0 0 0 / 0.24) !important;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09) !important;
+}
+html.ytmls-am[data-ytmls-column] #side-panel tp-yt-paper-tab:not(#_) {
+  white-space: nowrap;
+}
+html.ytmls-am[data-ytmls-column] #ytmls-panel > #ytmls-tools:not(#_) {
+  position: absolute;
+  z-index: 4;
+  top: calc(var(--look-top, 0px) + 68px);
+  left: var(--look-lyrics-x);
+  width: var(--look-lyrics-w);
+  height: 38px;
+  padding: 0;
+  pointer-events: none;
+}
+html.ytmls-am[data-ytmls-column] #ytmls-panel > #ytmls-tools > :not(#_) {
+  pointer-events: auto;
+}
+/* Where the lyrics came from: quietly over them. */
+html.ytmls-am[data-ytmls-column] #ytmls-panel #ytmls-helpful:not(#_) {
+  position: absolute;
+  left: 12px;
+  right: 0;
+  /* As high as 今の歌詞に戻る, so the words stay where they are when it comes. */
+  top: 40px;
+  min-height: 30px;
+  pointer-events: none;
+}
+html.ytmls-am[data-ytmls-column] #ytmls-panel #ytmls-helpful > button {
+  pointer-events: auto;
+}
+html.ytmls-am[data-ytmls-column] #ytmls-panel > #ytmls-list {
+  padding-left: 12px;
+}
+/* A song without lyrics: its note too is where it is in the other forms (style.css: 62%). */
+html.ytmls-am[data-ytmls-column] #ytmls-panel :is(#ytmls-empty, #ytmls-searching) {
+  min-height: calc(62% + 0.62 * var(--look-shorter, 0px));
+}
+/* Over the video (画面いっぱい) the shade begins where the lyrics do. */
+html.ytmls-am[data-ytmls-column] {
+  --ytmls-am-video-shade:
+    linear-gradient(90deg, transparent 28%, rgb(0 0 0 / 0.66) 54%), linear-gradient(rgb(0 0 0 / 0.5), transparent 16%);
+}
+
+/* ---------- The artwork or the video ---------- */
+/* The usual form: in the middle of what is before the lyrics. */
+html.ytmls-am[data-ytmls-column='now'] ytmusic-player-page #main-panel:not(#_):not(#_) {
+  flex: none !important;
+  width: var(--look-main-w) !important;
+  max-width: none !important;
+  margin: calc(var(--look-top, 0px) + 72px) 0 0 var(--look-main-x) !important;
 }
 html.ytmls-am[data-ytmls-look] ytmusic-player-page #main-panel:not(#_) {
   position: static !important;
@@ -35,18 +102,6 @@ html.ytmls-am[data-ytmls-look] ytmusic-player-page #main-panel:not(#_) {
   margin: 0 !important;
   padding: 0 !important;
   overflow: visible !important;
-}
-html.ytmls-am[data-ytmls-look] ytmusic-player-page #side-panel:not(#_):not(#_) {
-  position: static !important;
-  z-index: 2;
-  flex: none !important;
-  align-self: flex-start !important;
-  width: var(--look-lyrics-w) !important;
-  max-width: none !important;
-  height: var(--look-lyrics-h) !important;
-  max-height: none !important;
-  margin: calc(var(--look-top, 0px) + var(--look-lyrics-y)) 0 0 var(--look-lyrics-x) !important;
-  padding: 0 !important;
 }
 html.ytmls-am[data-ytmls-look]:not(.ytmls-am-video-full)
   ytmusic-player-page
@@ -94,52 +149,6 @@ html.ytmls-am[data-ytmls-look] ytmusic-player-page #main-panel ytmusic-av-toggle
 html.ytmls-am[data-ytmls-look] ytmusic-player-page #main-panel ytmusic-av-toggle[data-ytmls-rest] .av-toggle:not(#_) {
   pointer-events: auto;
 }
-/* One line along the top: the tabs, 歌詞候補 and "…", the account. */
-html.ytmls-am[data-ytmls-look] ytmusic-player-page #side-panel tp-yt-paper-tabs:not(#_) {
-  position: absolute !important;
-  top: calc(var(--look-top, 0px) + var(--look-edge, 0px) + 18px) !important;
-  width: var(--look-tabs, 348px) !important;
-  height: 38px !important;
-  margin: 0 !important;
-  z-index: 3;
-  background: rgb(0 0 0 / 0.24) !important;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09) !important;
-}
-html.ytmls-am[data-ytmls-look] #ytmls-panel > #ytmls-tools:not(#_) {
-  position: absolute;
-  z-index: 4;
-  top: calc(var(--look-top, 0px) + var(--look-edge, 0px) + 18px);
-  left: var(--look-lyrics-x);
-  width: calc(100vw - var(--look-lyrics-x) - var(--look-edge, 0px) - 74px);
-  height: 38px;
-  padding: 0;
-  pointer-events: none;
-}
-html.ytmls-am[data-ytmls-look] #ytmls-panel > #ytmls-tools > :not(#_) {
-  pointer-events: auto;
-}
-/* No reach to the left on wide windows (style.css): the column already has its place. */
-html.ytmls-am[data-ytmls-look] ytmusic-player-page #side-panel:not(#_) > * {
-  width: 100% !important;
-  transform: none;
-}
-/* Where the lyrics came from: quietly over them. */
-html.ytmls-am[data-ytmls-look] #ytmls-panel #ytmls-helpful:not(#_) {
-  position: absolute;
-  left: 12px;
-  right: 0;
-  /* As high as 今の歌詞に戻る, so the words stay where they are when it comes. */
-  top: 40px;
-  min-height: 30px;
-  pointer-events: none;
-}
-html.ytmls-am[data-ytmls-look] #ytmls-panel #ytmls-helpful > button {
-  pointer-events: auto;
-}
-html.ytmls-am[data-ytmls-look] #ytmls-panel > #ytmls-list {
-  padding-left: 12px;
-}
-
 /* ---------- The top bar's parts in their new places, while the page is open ---------- */
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-toolbar {
   left: 0;
@@ -182,28 +191,24 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-right {
   grid-column: 3;
   align-self: start;
   position: static;
-  margin: calc(var(--look-edge, 0px) + 18px) calc(var(--look-edge, 0px) + 24px) 0 0;
+  margin: 12px 16px 0 0;
 }
-html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-account {
-  width: 38px;
-  height: 38px;
-}
-/* The note about a new version: under the account, not over 歌詞候補. */
+/* The note about a new version: beside the account, not over 歌詞候補. */
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-right > #ytmls-update-notice {
   position: absolute;
-  top: calc(var(--look-edge, 0px) + 66px);
-  right: calc(var(--look-edge, 0px) + 24px);
+  top: 12px;
+  right: 68px;
 }
 .ytmls-am-close {
   display: none;
 }
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-close {
   position: absolute;
-  top: 18px;
-  left: calc(var(--look-side, 0px) + 24px);
+  top: 12px;
+  left: calc(var(--look-side, 0px) + 16px);
   display: grid;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   background: rgb(255 255 255 / 0.1);
   box-shadow: var(--am-hairline);
 }
@@ -390,12 +395,7 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-volume .yt
   display: none;
 }
 
-/* Over the video (画面いっぱい): the lyrics begin further left here, and so does the shade; the title
-   and the controls have one of their own. */
-html.ytmls-am[data-ytmls-look] {
-  --ytmls-am-video-shade:
-    linear-gradient(90deg, transparent 28%, rgb(0 0 0 / 0.66) 54%), linear-gradient(rgb(0 0 0 / 0.5), transparent 16%);
-}
+/* Over the video the title and the controls have a shade of their own. */
 html.ytmls-am[data-ytmls-look='under'] {
   --ytmls-am-video-shade:
     radial-gradient(ellipse 52vw 62vh at 0 100%, rgb(0 0 0 / 0.62), transparent),
@@ -405,13 +405,6 @@ html.ytmls-am[data-ytmls-look='under'] {
 /* ---------- ジャケットの下にまとめる ---------- */
 html.ytmls-am[data-ytmls-look-av='title'].ytmls-am-page-open #ytmls-am .ytmls-am-star {
   margin-top: 12px;
-}
-/* The tabs begin where the lyrics begin (in a narrow window: as near as 歌詞候補 leaves room for). */
-html.ytmls-am:is([data-ytmls-look='under'], [data-ytmls-look='blend'])
-  ytmusic-player-page
-  #side-panel
-  tp-yt-paper-tabs:not(#_) {
-  left: min(var(--look-lyrics-x) + 12px, 100vw - 246px - var(--look-tabs, 348px)) !important;
 }
 html.ytmls-am[data-ytmls-look-av='title'] ytmusic-player-page #main-panel > ytmusic-av-toggle:not(#_) {
   left: calc(var(--look-x) + var(--look-w)) !important;
@@ -451,8 +444,8 @@ html[data-ytmls-look='cards'] .ytmls-am-look-back > i {
     0 24px 60px rgb(0 0 0 / 0.26);
 }
 html[data-ytmls-look='cards'] .ytmls-am-look-back > i + i {
-  left: calc(var(--look-card-x) + var(--look-card-w) + 20px);
-  top: var(--look-edge);
+  left: calc(var(--look-lyrics-x) - 32px);
+  top: 56px;
   right: var(--look-edge);
   bottom: var(--look-edge);
   width: auto;
@@ -465,14 +458,6 @@ html[data-ytmls-look='cards'][data-ytmls-look-video='full'] .ytmls-am-look-back 
 }
 html[data-ytmls-look='cards'][data-ytmls-look-video='full'] .ytmls-am-look-back > i + i {
   display: none;
-}
-/* ⌄ and the tabs after it: they begin where the lyrics begin, as in the other forms. */
-html.ytmls-am[data-ytmls-look='cards'] ytmusic-player-page #side-panel tp-yt-paper-tabs:not(#_) {
-  left: calc(var(--look-head-x) + 48px) !important;
-}
-html.ytmls-am[data-ytmls-look='cards'].ytmls-am-page-open #ytmls-am .ytmls-am-close {
-  left: var(--look-head-x);
-  top: calc(var(--look-edge) + 18px);
 }
 /* 曲／動画 beside the volume: on the card, and where it would leave too little of the title. */
 html.ytmls-am[data-ytmls-look-av='volume'] ytmusic-player-page #main-panel > ytmusic-av-toggle:not(#_) {
@@ -542,7 +527,7 @@ html.ytmls-am[data-ytmls-look='blend']:not([data-ytmls-look-video='fit'])
   ytmusic-player-page
   #main-panel
   > ytmusic-player:not([video-mode]):not(#_) {
-  mask-image: linear-gradient(90deg, #000 52%, transparent 96%);
+  mask-image: linear-gradient(90deg, #000 46%, transparent 94%);
 }
 html.ytmls-am[data-ytmls-look='blend'] ytmusic-player-page ytmusic-player:not([video-mode]) #song-image:not(#_) img {
   border-radius: 0 !important;

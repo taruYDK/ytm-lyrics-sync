@@ -1281,7 +1281,7 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
 }
 /* The lyrics column is about 60% of the screen here, so the lines are a little smaller. */
 #ytmls-fullscreen.ytmls-full-mac .ytmls-full-line {
-  font-size: calc(clamp(28px, 3.7vw, 66px) * var(--ytmls-full-font-scale, 1));
+  font-size: calc(clamp(28px, min(3.7vw, 7.9vh), 96px) * var(--ytmls-full-font-scale, 1));
   font-weight: 800;
 }
 @media (max-width: 860px), (max-height: 520px) {
@@ -3848,7 +3848,7 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
     grid-column: 1;
     gap: 12px;
     box-sizing: border-box;
-    width: max(310px, 100%);
+    width: max(310px, var(--ytmls-full-art));
     margin-bottom: calc(32px + var(--ytmls-full-lift, 0px));
     padding: 20px 22px 18px;
     border-radius: 26px;
@@ -3943,16 +3943,19 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
 
   /* The artwork: as large as what the form leaves of the height, its top clear of the text size buttons. */
   html #ytmls-fullscreen.ytmls-full-mac[data-look] {
-    --ytmls-full-art: min(38vw, 100vh - 400px, 680px);
-    grid-template-columns: minmax(260px, var(--ytmls-full-art)) minmax(0, 1fr);
+    /* The lyrics begin at one place in all three forms, with the artwork and over the video, and where
+       they do on the Now Playing page (player-looks.js, LYRICS_AT): this is what is before them. */
+    --ytmls-full-col: calc(47.1vw + 12px - clamp(28px, 6vw, 120px) - clamp(32px, 6vw, 110px));
+    --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 400px, 680px);
+    grid-template-columns: minmax(260px, var(--ytmls-full-col)) minmax(0, 1fr);
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] {
-    --ytmls-full-art: min(38vw, 100vh - 270px, 760px);
+    --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 270px, 760px);
     --ytmls-full-width: calc(100vw - 2 * clamp(28px, 6vw, 120px));
     --ytmls-full-bar: min(var(--ytmls-full-width), 1240px);
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look='title'] {
-    --ytmls-full-art: min(38vw, 100vh - 330px, 720px);
+    --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 330px, 720px);
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-head {
     position: relative;
@@ -4091,7 +4094,7 @@ html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-now .y
 }
 @media (min-width: 861px) and (min-height: 521px) {
   html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look] {
-    --ytmls-full-art: min(38vw, 100vh - 400px, 680px);
+    --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 400px, 680px);
     --ytmls-full-lift: 0px;
   }
   html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-meta {

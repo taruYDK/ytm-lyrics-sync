@@ -1,108 +1,107 @@
 // ---------- The Now Playing page in one of four forms (設定の「再生画面の形」) ----------
 // now: the top bar as on every page. under: title and controls under the artwork. cards: two glass
 // cards. blend: the artwork melts into the window.
+// The lyrics' column (tabs, 歌詞候補, lyrics) is the same in all four: its place and the size of its
+// letters come from the window alone, so changing the form moves nothing there.
 // Nothing is built twice: while the page is open, the top bar's own parts (title, position, controls,
 // volume) are laid out in their new places (player-looks.css). Here only the places are worked out,
-// from the window's size, and given as lengths. A window too small for a form keeps the usual page.
+// from the window's size, and given as lengths. A window too small for this keeps the narrow page.
 const LOOK_NAMES = ['under', 'cards', 'blend'];
+// Where the lyrics' column begins: 47.1% of the window (so in fullscreen too, apple-shell.css).
+const LYRICS_AT = 0.471;
 // width, height: the window. side: what the sidebar covers. video: '' (the artwork), 'fit', 'full'.
 // Returns null when there is no room.
 function playerLookPlaces(look, {width, height, side = 0, video = '', next = false}) {
   const wide = width - side;
-  if (!LOOK_NAMES.includes(look) || wide < 980 || height < 560) return null;
+  if (!(look === 'now' || LOOK_NAMES.includes(look)) || wide < 980 || height < 560) return null;
   const round = Math.round;
   const between = (low, value, high) => Math.max(low, Math.min(high, value));
   const wideVideo = video === 'fit';
   const noArt = video === 'full';
-  const buttons = 246; // 歌詞候補, "…" and the account, at the right end of the tabs' line
+  const edge = height < 680 ? 16 : 28;
+  const lyrics = round(wide * LYRICS_AT);
+  const end = round(between(24, wide / 30, 48)); // from the column to the window's right side
+  const lyricsY = 126; // under the top bar (52px), the tabs and the line with the lyrics' source
+  const lyricsH = height - lyricsY - edge;
+  const column = {
+    side,
+    lyricsX: side + lyrics,
+    lyricsY,
+    lyricsW: wide - lyrics - end,
+    lyricsH,
+    // Beside 歌詞候補 and "…" (140px).
+    tabs: wide - lyrics - end - 160,
+    // The letters: 32px at 960px, as fullscreen's (3.7vw at its usual 90%), fewer of them in a low window.
+    text: round(between(1, Math.min(wide / 960, height / 450), 2.7) * 1000) / 1000
+  };
+  if (look === 'now') return {...column, mainX: side + 44, mainW: lyrics - 88, gap: 44};
   if (look === 'under') {
-    const lyrics = round(wide * 0.48);
     const room = height - 346; // the tabs above, the title and the controls below
     const w = round(
       wideVideo
-        ? between(320, Math.min(lyrics - 88, (room * 16) / 9), 760)
-        : between(230, Math.min(lyrics - 120, room), noArt ? 420 : 640)
+        ? between(320, Math.min(lyrics - 88, (room * 16) / 9), 960)
+        : between(230, Math.min(lyrics - 88, room), noArt ? 420 : 800)
     );
     const h = noArt ? 0 : wideVideo ? round((w * 9) / 16) : w;
     const all = h + 238;
     return {
-      side,
+      ...column,
       x: side + (noArt ? 44 : round((lyrics - w) / 2)),
-      y: noArt ? height - all - 24 : Math.max(72, round((height - all) / 2) + 8),
+      y: noArt ? height - all - 24 : Math.max(68, round((height - all) / 2) + 8),
       w,
-      h,
-      lyricsX: side + lyrics,
-      lyricsY: 84,
-      lyricsW: wide - lyrics - 28,
-      lyricsH: height - 84,
-      tabs: width - buttons * 2
+      h
     };
   }
   if (look === 'cards') {
-    const edge = height < 680 ? 16 : 28;
-    const inner = height - edge * 2;
+    const top = 56; // ⌄ and the account are above the cards
+    const inner = height - top - edge;
     const foot = next && inner >= 600 ? 306 : 232; // title, controls, volume, next song
+    const cardW = noArt ? Math.min(392, lyrics - 52 - edge) : lyrics - 52 - edge;
+    const w = cardW - 52;
     const room = inner - 48 - foot;
-    const most = wide - edge * 2 - 72 - (430 + buttons); // the other card keeps room for its line
-    const w = round(
-      wideVideo
-        ? between(230, Math.min(wide * 0.36, (room * 16) / 9, most), 640)
-        : between(230, Math.min(wide * 0.3, room, most), noArt ? 340 : 560)
-    );
-    const h = noArt ? 0 : wideVideo ? round((w * 9) / 16) : w;
+    const artW = noArt ? 0 : round(wideVideo ? Math.min(w, (room * 16) / 9) : Math.min(w, room));
+    const h = wideVideo ? round((artW * 9) / 16) : artW;
     const all = h + foot;
     const cardH = noArt ? all + 40 : inner;
     const cardY = height - edge - cardH;
-    const cardW = w + 52;
-    // Over the video the lyrics lie on its shade, not on a card.
-    const half = side + Math.min(round(wide * 0.47), wide - edge - buttons - 408);
-    const lyrics = Math.max(side + edge + cardW + 20, noArt ? half : 0);
-    const tabs = width - edge - buttons - lyrics - 68;
+    const x = side + edge + 26;
+    const y = cardY + round((cardH - all) / 2);
     return {
-      side,
-      x: side + edge + 26,
-      y: cardY + round((cardH - all) / 2),
+      ...column,
+      x,
+      y,
       w,
       h,
+      // In the middle of the card, which is as wide as the space before the lyrics.
+      ...(noArt ? {} : {artX: x + round((w - artW) / 2), artY: y, artW, artH: h}),
       cardX: side + edge,
       cardY,
       cardW,
       cardH,
       edge,
-      lyricsX: lyrics + 32,
-      lyricsY: edge + 84,
-      lyricsW: width - edge - lyrics - 44,
-      lyricsH: inner - 84,
-      tabs,
-      // ⌄, and the tabs 48px after it: from the lyrics' own edge, or as near as 歌詞候補 leaves room for.
-      headX: Math.min(lyrics + 44, width - edge - buttons - 48 - Math.min(348, tabs)),
       next: foot === 306
     };
   }
-  const lyrics = round(wide * 0.55);
   const low = 100; // the position, the controls and the volume along the bottom
-  const videoW = round(Math.min(lyrics - 84, ((height - low - 176) * 16) / 9));
+  const videoW = round(Math.min(lyrics - 88, ((height - low - 176) * 16) / 9));
   const videoH = round((videoW * 9) / 16);
   return {
-    side,
+    ...column,
+    // It ends above the controls; the line being sung stays where it is in the other forms (tracking.js).
+    lyricsH: height - lyricsY - low - 8,
+    shorter: low + 8 - edge,
     x: side + 44,
     y: height - low,
     w: wide - 88,
     h: 0,
     artX: wideVideo ? side + 44 : 0,
     artY: wideVideo ? 72 + round((height - low - 176 - videoH) / 2) : 0,
-    artW: wideVideo ? videoW : side + round(wide * 0.625),
-    artH: wideVideo ? videoH : height,
-    lyricsX: side + lyrics,
-    lyricsY: 84,
-    lyricsW: wide - lyrics - 28,
-    lyricsH: height - 84 - low - 8,
-    tabs: width - buttons - side - 74
+    artW: wideVideo ? videoW : side + round(wide * 0.6),
+    artH: wideVideo ? videoH : height
   };
 }
 const LOOK_LENGTHS = {
   side: 'side',
-  headX: 'head-x',
   x: 'x',
   y: 'y',
   w: 'w',
@@ -119,7 +118,11 @@ const LOOK_LENGTHS = {
   lyricsX: 'lyrics-x',
   lyricsY: 'lyrics-y',
   lyricsW: 'lyrics-w',
-  lyricsH: 'lyrics-h'
+  lyricsH: 'lyrics-h',
+  shorter: 'shorter',
+  mainX: 'main-x',
+  mainW: 'main-w',
+  gap: 'gap'
 };
 let lookPlaces = null;
 const playerLook = () => root.dataset.ytmlsLook || '';
@@ -136,56 +139,65 @@ function setLookData(key, value) {
   if (value) root.dataset[key] = value;
   else delete root.dataset[key];
 }
+const setLength = (el, name, value) => {
+  if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
+};
 // Kept while the page is closed too: it closes in the form it had, and opens in it at once.
 function fitPlayerLook() {
   const layout = layoutEl();
   const page = layout?.querySelector(':scope > ytmusic-player-page');
   const wantedLook = root.dataset.ytmlsPlayerLook || '';
-  const shown = page && shell && active() && root.classList.contains('ytmls-am') && LOOK_NAMES.includes(wantedLook);
-  if (!shown) {
+  const known = wantedLook === 'now' || LOOK_NAMES.includes(wantedLook);
+  if (!page || !shell || !active() || !root.classList.contains('ytmls-am') || !known) {
     clearPlayerLook(page);
     return;
   }
   const player = page.querySelector('#main-panel > ytmusic-player');
   const mode = player?.getAttribute('player-ui-state');
   // Closed, the video has left the page (its small player): the place it had is kept.
-  if (mode === 'MINIPLAYER' && playerLook() === wantedLook) return;
+  if (mode === 'MINIPLAYER' && root.dataset.ytmlsColumn === wantedLook) return;
   const video = !player?.hasAttribute('video-mode')
     ? ''
     : root.dataset.ytmlsVideoStyle === 'full' && innerWidth >= 936
       ? 'full'
       : 'fit';
   updateUpNext(wantedLook);
-  lookPlaces = playerLookPlaces(wantedLook, {
+  const places = playerLookPlaces(wantedLook, {
     width: document.documentElement.clientWidth,
     height: innerHeight,
     side: options.autohide ? 0 : parseFloat(root.style.getPropertyValue('--ytmls-am-side')) || 0,
     video,
     next: !ui.upnext.hidden
   });
-  if (!lookPlaces) {
+  if (!places) {
     clearPlayerLook(page);
     return;
   }
-  makeLookBack(page);
   // YouTube Music's own boxes between the page and its two columns take no part.
   for (const part of page.querySelectorAll('#main-panel, #side-panel')) {
     for (let el = part.parentElement; el && el !== page; el = el.parentElement) {
       if (!el.hasAttribute('data-ytmls-look-wrap')) el.setAttribute('data-ytmls-look-wrap', '');
     }
   }
-  putLook(shell, lookPlaces);
-  putLook(page, lookPlaces);
+  putLook(page, places);
+  setLength(page, '--ytmls-look-text', String(places.text));
   // The page may start lower than the window: its parts are placed from the window's top all the same.
-  const top = `${-Math.round(page.offsetTop)}px`;
-  if (page.style.getPropertyValue('--look-top') !== top) page.style.setProperty('--look-top', top);
+  setLength(page, '--look-top', `${-Math.round(page.offsetTop)}px`);
   const tabs = page.querySelector('#side-panel tp-yt-paper-tabs');
   const count = tabs
     ? [...tabs.querySelectorAll('tp-yt-paper-tab')].filter(tab => !tab.hidden && !tab.matches('.ytmls-tab-hidden'))
         .length
     : 3;
-  const tabsWide = `${Math.min((count || 3) * 114 + 6, lookPlaces.tabs)}px`;
-  if (page.style.getPropertyValue('--look-tabs') !== tabsWide) page.style.setProperty('--look-tabs', tabsWide);
+  setLength(page, '--look-tabs', `${Math.min((count || 3) * 114 + 6, places.tabs)}px`);
+  setLookData('ytmlsShorter', places.shorter ? String(places.shorter) : '');
+  setLookData('ytmlsColumn', wantedLook);
+  if (wantedLook === 'now') {
+    clearLookForm(page);
+    return;
+  }
+  lookPlaces = places;
+  makeLookBack(page);
+  putLook(shell, lookPlaces);
   setLookData('ytmlsLookVideo', video);
   setLookData('ytmlsLookNext', lookPlaces.next ? 'on' : '');
   const toggle = page.querySelector('ytmusic-av-toggle');
@@ -197,18 +209,24 @@ function fitPlayerLook() {
   hideTip();
   hidePeek();
 }
-function clearPlayerLook(page) {
+// Back to the usual form: the top bar's parts at home, the artwork in the page's own column.
+function clearLookForm(page) {
   if (!playerLook()) return;
   lookPlaces = null;
   for (const key of ['ytmlsLook', 'ytmlsLookVideo', 'ytmlsLookNext', 'ytmlsLookAv']) setLookData(key, '');
   scrollTextGeneration++;
   if (shell) putLook(shell, null);
+  page?.querySelector(':scope > .ytmls-am-look-back')?.remove();
+}
+function clearPlayerLook(page) {
+  clearLookForm(page);
+  if (!root.dataset.ytmlsColumn) return;
+  setLookData('ytmlsColumn', '');
+  setLookData('ytmlsShorter', '');
   if (!page) return;
   putLook(page, null);
-  page.style.removeProperty('--look-top');
-  page.style.removeProperty('--look-tabs');
+  for (const name of ['--look-top', '--look-tabs', '--ytmls-look-text']) page.style.removeProperty(name);
   for (const el of page.querySelectorAll('[data-ytmls-look-wrap]')) el.removeAttribute('data-ytmls-look-wrap');
-  page.querySelector(':scope > .ytmls-am-look-back')?.remove();
 }
 // The glass cards, or the shade over the melted artwork: behind the page's own parts.
 function makeLookBack(page) {

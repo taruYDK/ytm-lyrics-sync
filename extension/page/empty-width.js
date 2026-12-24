@@ -95,8 +95,8 @@
     }
     if (source !== nextSource || tabs !== nextTabs) follow(nextSource, nextTabs);
     const box = source.getBoundingClientRect();
-    // In a form of its own (player-looks.css) the tabs are elsewhere: the lyrics' own column.
-    const column = document.documentElement.dataset.ytmlsLook ? source.closest('#ytmls-panel') : tabs;
+    // With the column of player-looks.css the tabs are only a part of its line: the column itself.
+    const column = document.documentElement.dataset.ytmlsColumn ? source.closest('#ytmls-panel') : tabs;
     const tabBox = column.getBoundingClientRect();
     if (!messageShows(box, tabBox)) {
       hideCopy();

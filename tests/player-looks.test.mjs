@@ -46,6 +46,14 @@ test('the forms: everything inside the window, the lyrics clear of the artwork, 
             assert.ok(p.y + p.h <= height, `${at}: down`);
             assert.ok(p.lyricsX + p.lyricsW <= width + side, `${at}: the lyrics across`);
             assert.ok(p.lyricsY + p.lyricsH <= height, `${at}: the lyrics down`);
+            // The lyrics' column is the one of the usual form: nothing moves there when the form changes.
+            const usual = places('now', {width: width + side, height, side, video, next});
+            for (const key of ['lyricsX', 'lyricsY', 'lyricsW', 'tabs', 'text'])
+              assert.equal(p[key], usual[key], `${at}: ${key}`);
+            assert.equal(p.lyricsH + (p.shorter || 0), usual.lyricsH, `${at}: the line being sung`);
+            assert.ok(usual.mainX + usual.mainW + usual.gap === usual.lyricsX, `${at}: the usual form's artwork`);
+            // As many letters to a line in every window (about 14, at the size 32px of the settings).
+            assert.ok((p.lyricsW - 12) / (32 * p.text) >= 13.5, `${at}: letters to a line`);
             assert.ok(p.lyricsW >= 380, `${at}: the lyrics are wide enough (${p.lyricsW})`);
             assert.ok(p.tabs >= 325, `${at}: the tabs keep their words (${p.tabs})`);
             // In 溶かす only the whole-window artwork goes under the lyrics, faded out there.
@@ -54,11 +62,7 @@ test('the forms: everything inside the window, the lyrics clear of the artwork, 
             if (look === 'cards') {
               assert.ok(p.cardY >= 0 && p.cardY + p.cardH <= height, `${at}: the card`);
               assert.ok(p.cardX + p.cardW < p.lyricsX, `${at}: the two cards`);
-              // ⌄ and the tabs from the lyrics' edge (12px: their padding); nearer the card only for want of room.
-              const roomFor = width + side - p.edge - 246 - 48 - Math.min(348, p.tabs);
-              assert.equal(p.headX, Math.min(p.lyricsX + 12, roomFor), `${at}: the head`);
-              assert.ok(p.headX > p.cardX + p.cardW, `${at}: the head on its own card`);
-              if (width >= 1440 && video !== 'fit') assert.equal(p.headX, p.lyricsX + 12, `${at}: in line`);
+              assert.ok(p.cardX + p.cardW + 20 <= p.lyricsX - 32, `${at}: the lyrics’ own card`);
             }
           }
         }
@@ -67,11 +71,10 @@ test('the forms: everything inside the window, the lyrics clear of the artwork, 
   }
 });
 
-test('the forms: a window too small keeps the usual page, and so does the usual form', () => {
+test('the forms: a window too small keeps the narrow page, the usual form too', () => {
   const room = {width: 1440, height: 810};
-  assert.equal(places('now', room), null);
   assert.equal(places('nothing', room), null);
-  for (const look of looks) {
+  for (const look of ['now', ...looks]) {
     assert.ok(places(look, room));
     assert.equal(places(look, {width: 979, height: 810}), null);
     assert.equal(places(look, {width: 1440, height: 559}), null);
@@ -86,8 +89,8 @@ test('the forms: the top bar’s own parts are moved, not built a second time, a
   const css = read('extension/styles/player-looks.css').replace(/\/\*[\s\S]*?\*\//g, '');
   for (const [, list] of css.matchAll(/([^{}]+)\{/g)) {
     if (/^\s*(@|from|to|\d)/.test(list)) continue;
-    // Nothing here touches the usual form.
-    assert.ok(/data-ytmls-look|\.ytmls-am-(close|upnext|look-back)/.test(list), list.trim());
+    // The usual form shares only the lyrics' column.
+    assert.ok(/data-ytmls-(look|column)|\.ytmls-am-(close|upnext|look-back)/.test(list), list.trim());
     if (/\.ytmls-am-(lcd|left|right|controls|volume)\b/.test(list)) assert.match(list, /ytmls-am-page-(open|moving)/);
   }
   const manifest = JSON.parse(read('extension/manifest.json'));
@@ -143,18 +146,61 @@ test('a bar that goes elsewhere while held lets go: the volume does not jump, th
   );
 });
 
-test('下にまとめる, 溶かす: the tabs begin where the lyrics begin, not in the middle of the window', () => {
+test('the tabs begin where the lyrics begin, in all four forms', () => {
   const css = read('extension/styles/player-looks.css').replace(/\s+/g, ' ');
-  const [, rule] = css.match(
-    /:is\(\[data-ytmls-look='under'\], \[data-ytmls-look='blend'\]\) ytmusic-player-page #side-panel tp-yt-paper-tabs:not\(#_\) \{([^}]*)\}/
-  );
+  const rules = [...css.matchAll(/([^{}]*tp-yt-paper-tabs:not\(#_\)) \{([^}]*)\}/g)];
+  assert.equal(rules.length, 1, 'one rule for all');
+  assert.match(rules[0][1], /html\.ytmls-am\[data-ytmls-column\] ytmusic-player-page #side-panel/);
   // 12px: the lyrics' own padding (#ytmls-list).
-  assert.match(
-    rule,
-    /left: min\(var\(--look-lyrics-x\) \+ 12px, 100vw - 246px - var\(--look-tabs, 348px\)\) !important;/
-  );
-  assert.doesNotMatch(rule, /translate/);
+  assert.match(rules[0][2], /left: calc\(var\(--look-lyrics-x\) \+ 12px\) !important;/);
   assert.match(css, /#ytmls-panel > #ytmls-list \{ padding-left: 12px; \}/);
+});
+
+test('a song without lyrics: its note is at the same place in all four forms', () => {
+  // Drawn by empty-width.js over the lyrics' column, and as high where the list is shorter.
+  assert.match(
+    read('extension/page/empty-width.js'),
+    /documentElement\.dataset\.ytmlsColumn \? source\.closest\('#ytmls-panel'\) : tabs/
+  );
+  assert.match(
+    read('extension/styles/player-looks.css').replace(/\s+/g, ' '),
+    /\[data-ytmls-column\] #ytmls-panel :is\(#ytmls-empty, #ytmls-searching\) \{ min-height: calc\(62% \+ 0\.62 \* var\(--look-shorter, 0px\)\); \}/
+  );
+});
+
+test('the line being sung: as high in 溶かす, whose list ends above the controls, as in the other forms', () => {
+  assert.match(
+    read('src/content/tracking.js'),
+    /const focusHeight = \(\(height \+ shorter\) \* STATE\.trackingPosition\) \/ 100;/
+  );
+  assert.match(source, /setLookData\('ytmlsShorter', places\.shorter \? String\(places\.shorter\) : ''\)/);
+});
+
+test('fullscreen: the lyrics begin where they do on the page, and their letters are as large', () => {
+  const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
+  const at = Number(source.match(/const LYRICS_AT = ([\d.]+);/)[1]);
+  assert.ok(
+    css.includes(
+      `--ytmls-full-col: calc(${(at * 100).toFixed(1)}vw + 12px - clamp(28px, 6vw, 120px) - clamp(32px, 6vw, 110px));`
+    )
+  );
+  assert.match(
+    css,
+    /\[data-look\] \{[^}]*grid-template-columns: minmax\(260px, var\(--ytmls-full-col\)\) minmax\(0, 1fr\);/
+  );
+  assert.match(
+    css,
+    /font-size: calc\(clamp\(28px, min\(3\.7vw, 7\.9vh\), 96px\) \* var\(--ytmls-full-font-scale, 1\)\)/
+  );
+  for (const [width, height] of [
+    [1280, 720],
+    [1440, 810],
+    [1920, 1080],
+    [2560, 1440]
+  ]) {
+    const full = Math.max(28, Math.min(width * 0.037, height * 0.079, 96)) * 0.9;
+    assert.ok(Math.abs(32 * places('now', {width, height}).text - full) < 1.5, `${width}x${height}: ${full}`);
+  }
 });
 
 test('溶かす: 曲／動画 is beside the volume as in the other forms, and the volume makes room only then', () => {
