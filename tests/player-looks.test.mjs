@@ -48,7 +48,7 @@ test('the forms: everything inside the window, the lyrics clear of the artwork, 
             assert.ok(p.lyricsY + p.lyricsH <= height, `${at}: the lyrics down`);
             // The lyrics' column is the one of the usual form: nothing moves there when the form changes.
             const usual = places('now', {width: width + side, height, side, video, next});
-            for (const key of ['lyricsX', 'lyricsY', 'lyricsW', 'tabs', 'text'])
+            for (const key of ['lyricsX', 'lyricsY', 'lyricsW', 'text'])
               assert.equal(p[key], usual[key], `${at}: ${key}`);
             assert.equal(p.lyricsH + (p.shorter || 0), usual.lyricsH, `${at}: the line being sung`);
             assert.ok(usual.mainX + usual.mainW + usual.gap === usual.lyricsX, `${at}: the usual form's artwork`);
@@ -149,11 +149,30 @@ test('a bar that goes elsewhere while held lets go: the volume does not jump, th
 test('the tabs begin where the lyrics begin, in all four forms', () => {
   const css = read('extension/styles/player-looks.css').replace(/\s+/g, ' ');
   const rules = [...css.matchAll(/([^{}]*tp-yt-paper-tabs:not\(#_\)) \{([^}]*)\}/g)];
-  assert.equal(rules.length, 1, 'one rule for all');
+  assert.equal(rules.filter(rule => /left:/.test(rule[2])).length, 1, 'one place for all');
   assert.match(rules[0][1], /html\.ytmls-am\[data-ytmls-column\] ytmusic-player-page #side-panel/);
   // 12px: the lyrics' own padding (#ytmls-list).
   assert.match(rules[0][2], /left: calc\(var\(--look-lyrics-x\) \+ 12px\) !important;/);
   assert.match(css, /#ytmls-panel > #ytmls-list \{ padding-left: 12px; \}/);
+});
+
+test('the usual form: the tabs as wide as the lyrics, and 歌詞候補 on its own line under them', () => {
+  const now = places('now', {width: 1440, height: 810});
+  const under = places('under', {width: 1440, height: 810});
+  assert.equal(now.tabs, now.lyricsW - 12);
+  assert.ok(under.tabs < under.lyricsW - 140, 'beside the buttons in the others');
+  for (const key of ['lyricsX', 'lyricsY', 'lyricsW', 'lyricsH', 'text']) assert.equal(now[key], under[key], key);
+  const css = read('extension/styles/player-looks.css').replace(/\s+/g, ' ');
+  assert.match(
+    css,
+    /\[data-ytmls-column='now'\] #ytmls-panel > #ytmls-tools:not\(#_\) \{ top: calc\(var\(--look-top, 0px\) \+ 108px\);/
+  );
+  // Panes open under that line, and 今の歌詞に戻る stays beside 歌詞候補 (in the row, not laid over it).
+  assert.match(
+    css,
+    /\[data-ytmls-column='now'\] #ytmls-panel > :is\(#ytmls-tools-pane, #ytmls-track-offset-popover\):not\(#_\) \{ margin-top: 24px !important; \}/
+  );
+  assert.match(css, /\[data-ytmls-look\] #ytmls-panel #ytmls-helpful:not\(#_\) \{ position: absolute;/);
 });
 
 test('a song without lyrics: its note is at the same place in all four forms', () => {

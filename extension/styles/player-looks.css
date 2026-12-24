@@ -31,7 +31,7 @@ html.ytmls-am[data-ytmls-column] ytmusic-player-page #side-panel:not(#_) > * {
   width: 100% !important;
   transform: none;
 }
-/* One line along the top: the tabs, from where the lyrics begin; 歌詞候補 and "…" at the right end. */
+/* Along the top: the tabs, from where the lyrics begin; 歌詞候補 and "…" at the right end. */
 html.ytmls-am[data-ytmls-column] ytmusic-player-page #side-panel tp-yt-paper-tabs:not(#_) {
   position: absolute !important;
   left: calc(var(--look-lyrics-x) + 12px) !important;
@@ -40,6 +40,8 @@ html.ytmls-am[data-ytmls-column] ytmusic-player-page #side-panel tp-yt-paper-tab
   height: 38px !important;
   margin: 0 !important;
   z-index: 3;
+}
+html.ytmls-am[data-ytmls-look] ytmusic-player-page #side-panel tp-yt-paper-tabs:not(#_) {
   background: rgb(0 0 0 / 0.24) !important;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09) !important;
 }
@@ -60,7 +62,7 @@ html.ytmls-am[data-ytmls-column] #ytmls-panel > #ytmls-tools > :not(#_) {
   pointer-events: auto;
 }
 /* Where the lyrics came from: quietly over them. */
-html.ytmls-am[data-ytmls-column] #ytmls-panel #ytmls-helpful:not(#_) {
+html.ytmls-am[data-ytmls-look] #ytmls-panel #ytmls-helpful:not(#_) {
   position: absolute;
   left: 12px;
   right: 0;
@@ -74,6 +76,22 @@ html.ytmls-am[data-ytmls-column] #ytmls-panel #ytmls-helpful > button {
 }
 html.ytmls-am[data-ytmls-column] #ytmls-panel > #ytmls-list {
   padding-left: 12px;
+}
+/* The usual form: the tabs as wide as the lyrics (--look-tabs), and 歌詞候補, "…" and where the lyrics
+   came from on a line of their own under them. */
+html.ytmls-am[data-ytmls-column='now'] ytmusic-player-page #side-panel tp-yt-paper-tabs:not(#_) {
+  top: calc(var(--look-top, 0px) + 64px) !important;
+}
+html.ytmls-am[data-ytmls-column='now'] #ytmls-panel > #ytmls-tools:not(#_) {
+  top: calc(var(--look-top, 0px) + 108px);
+  padding-left: 12px;
+}
+/* That line reaches a little over the lyrics' area: panes open below it, and the lyrics are gone by it. */
+html.ytmls-am[data-ytmls-column='now'] #ytmls-panel > :is(#ytmls-tools-pane, #ytmls-track-offset-popover):not(#_) {
+  margin-top: 24px !important;
+}
+html.ytmls-am[data-ytmls-column='now'] #ytmls-panel > #ytmls-list {
+  mask-image: linear-gradient(transparent 18px, #000 56px, #000 calc(100% - 44px), transparent);
 }
 /* A song without lyrics: its note too is where it is in the other forms (style.css: 62%). */
 html.ytmls-am[data-ytmls-column] #ytmls-panel :is(#ytmls-empty, #ytmls-searching) {

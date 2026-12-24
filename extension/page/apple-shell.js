@@ -3071,8 +3071,8 @@ function playerLookPlaces(look, {width, height, side = 0, video = '', next = fal
     lyricsY,
     lyricsW: wide - lyrics - end,
     lyricsH,
-    // Beside 歌詞候補 and "…" (140px).
-    tabs: wide - lyrics - end - 160,
+    // As wide as the lyrics in the usual form, beside 歌詞候補 and "…" (140px) in the others.
+    tabs: wide - lyrics - end - (look === 'now' ? 12 : 160),
     // The letters: 32px at 960px, as fullscreen's (3.7vw at its usual 90%), fewer of them in a low window.
     text: round(between(1, Math.min(wide / 960, height / 450), 2.7) * 1000) / 1000
   };
@@ -3226,7 +3226,8 @@ function fitPlayerLook() {
     ? [...tabs.querySelectorAll('tp-yt-paper-tab')].filter(tab => !tab.hidden && !tab.matches('.ytmls-tab-hidden'))
         .length
     : 3;
-  setLength(page, '--look-tabs', `${Math.min((count || 3) * 114 + 6, places.tabs)}px`);
+  const tabsW = wantedLook === 'now' ? places.tabs : Math.min((count || 3) * 114 + 6, places.tabs);
+  setLength(page, '--look-tabs', `${tabsW}px`);
   setLookData('ytmlsShorter', places.shorter ? String(places.shorter) : '');
   setLookData('ytmlsColumn', wantedLook);
   if (wantedLook === 'now') {
