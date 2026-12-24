@@ -18,6 +18,10 @@
   const layout = wrap(one('ytmusic-player-page'), 'ytmusic-app-layout');
   layout.setAttribute('player-page-open', '');
   one('ytmusic-player-page').slot = 'player-page';
+  // The backgrounds of YouTube Music's own bars: they are still there, unseen, over the page's edges.
+  for (const id of ['nav-bar-background', 'mini-guide-background', 'player-bar-background']) {
+    layout.append(Object.assign(document.createElement('div'), {id}));
+  }
   // Opened and closed as on the real page: by the layout's attribute (stand-in.mjs hides the page instead).
   one('.toggle-player-page-button').addEventListener(
     'click',

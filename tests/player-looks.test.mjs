@@ -382,3 +382,18 @@ test('a page that does not take the form gets YouTube Music’s own places back,
   );
   assert.match(source, /if \(!places \|\| lookMissedAt === at\) \{\s*clearPlayerLook\(page\);/);
 });
+
+test('the unseen backgrounds of YouTube Music’s bars take no presses meant for 曲／動画', () => {
+  const css = read('extension/styles/apple-shell.css');
+  assert.match(
+    css,
+    /html\.ytmls-am ytmusic-app-layout > :is\(#nav-bar-background, #mini-guide-background, #player-bar-background\) \{ pointer-events: none !important; \}/
+  );
+  // The try page has them too, where the real page has them, so that a covered button shows there.
+  const page = read('scripts/preview/try-page.mjs');
+  assert.match(page, /#player-bar-background\{position:fixed;inset:auto 0 0;height:72px;z-index:4/);
+  assert.match(
+    read('scripts/preview/try-page-player.js'),
+    /\['nav-bar-background', 'mini-guide-background', 'player-bar-background'\]/
+  );
+});

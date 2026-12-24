@@ -226,7 +226,9 @@ html = html.replace(
 /* The page's boxes as on the real page (its 診断情報 at 1912x994): the page is a
    plain block, its two columns are side by side only inside .content, and #main-panel's space at the
    sides comes on top of its width. */
-ytmusic-app-layout{display:block}ytmusic-player-page{display:block;top:64px;bottom:72px;left:72px;padding:0;overflow:hidden}
+#nav-bar-background{position:fixed;inset:0 0 auto;height:64px;z-index:5;background:#030303}#mini-guide-background{position:fixed;left:0;top:0;width:72px;height:100%;z-index:3;background:#030303}
+#player-bar-background{position:fixed;inset:auto 0 0;height:72px;z-index:4;background:#212121}
+ytmusic-app-layout{display:block}ytmusic-player-page{display:block;top:64px;bottom:72px;left:72px;padding:0;overflow:hidden}ytmusic-player-page{z-index:2}
 ytmusic-player-page>.content{position:relative;display:flex;height:100%;box-sizing:border-box;padding:64px 96px 0}
 #main-panel{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;box-sizing:content-box;min-width:0;padding:0 max(0px,calc(((100vw - 192px)*.64 - 96px - (100vh - 360px))/2))}.av-holder{position:relative;display:flex;justify-content:center;margin-bottom:64px}
 #main-panel:has(>ytmusic-player[video-mode]){padding:0}

@@ -31,6 +31,11 @@ html.ytmls-am tp-yt-app-drawer#guide *,
 html.ytmls-am ytmusic-player-bar * {
   pointer-events: none !important;
 }
+/* So do the backgrounds of those bars: fixed over the edges of the Now Playing page (the lower one 72px
+   high), not seen, and 曲／動画 under them could not be pressed. */
+html.ytmls-am ytmusic-app-layout > :is(#nav-bar-background, #mini-guide-background, #player-bar-background) {
+  pointer-events: none !important;
+}
 
 html.ytmls-am #ytmls-am {
   --am-ink: 255 255 255;
