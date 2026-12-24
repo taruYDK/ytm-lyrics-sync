@@ -176,7 +176,7 @@ test('No-lyrics view: buttons stay visible, quiet wording; update notice and set
     const spoken = row.match(/<input type="checkbox"[^>]*aria-label="([^"]+)"/);
     if (spoken) assert.equal(spoken[1], name);
   }
-  assert.match(html, /<div class="settings-group prefetch-group">/);
+  assert.match(html, /<div class="settings-group prefetch-group">\s*<div class="provider-test">/);
 });
 
 test('The "…" menu like Apple\'s menus: ✓ items, an A A A size palette, "…" on items that open a pane', () => {

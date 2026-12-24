@@ -188,7 +188,7 @@
           <p id="trackingSettingsStatus" class="hint" role="status"></p>
         </section>
         <section class="section" id="settings-theme" aria-label="画面・背景・動き">
-          <h2 class="section-title">背景と動き</h2>
+          <h2 class="section-title">背景</h2>
           <div class="settings-group">
             <div class="setting-row is-stacked" data-search="画面の奥 ジャケット背景 アートワーク 画像 ぼかし">
               <div class="label-block">
@@ -210,20 +210,11 @@
                 ><input type="checkbox" id="musicGlassQuickToggle" aria-label="画面の色をジャケットに合わせる" disabled /><span class="slider"></span
               ></label>
             </div>
-            <div class="setting-row" data-search="アニメーション 動き 軽く 重い 開け閉め 光 ジャケット メニュー ガラス スイッチ 伸び縮み 飛ぶ 曲の切り替え">
-              <div class="label-block">
-                <label class="label" for="motionToggle">画面のアニメーション</label>
-                <div class="hint">オフにすると動きがなくなり、少し軽くなります</div>
-              </div>
-              <label class="switch"
-                ><input type="checkbox" id="motionToggle" aria-label="画面のアニメーション" disabled /><span class="slider"></span
-              ></label>
-            </div>
           </div>
           <div class="reset-row">
             <button id="musicGlassReset" type="button" class="update-check-button" disabled>背景を最初の状態に戻す</button>
           </div>
-          <h2 class="section-title">Mac 版の画面</h2>
+          <h2 class="section-title">画面と動き</h2>
           <div class="settings-group">
             <div class="setting-row" data-search="再生バー 左のメニュー アルバム シャッフル 赤いボタン 上部 Apple Music アップル 見た目 デザイン">
               <div class="label-block">
@@ -241,6 +232,15 @@
               </div>
               <label class="switch"
                 ><input type="checkbox" id="appleSideAutohideToggle" aria-label="左のサイドバーを自動で隠す" disabled /><span class="slider"></span
+              ></label>
+            </div>
+            <div class="setting-row" data-search="アニメーション 動き 軽く 重い 開け閉め 光 ジャケット メニュー ガラス スイッチ 伸び縮み 飛ぶ 曲の切り替え">
+              <div class="label-block">
+                <label class="label" for="motionToggle">画面のアニメーション</label>
+                <div class="hint">オフにすると動きがなくなり、少し軽くなります</div>
+              </div>
+              <label class="switch"
+                ><input type="checkbox" id="motionToggle" aria-label="画面のアニメーション" disabled /><span class="slider"></span
               ></label>
             </div>
           </div>
@@ -366,17 +366,17 @@
           <div id="providerList" class="provider-list" data-search="YouTube Music ユーチューブ オフ 使わない 入手先 提供元"></div>
           <div class="hint group-note">チェックを外すと使いません。≡ をドラッグすると順番が変わります。</div>
           <div id="providerNote" class="provider-note"></div>
-          <div class="provider-test">
-            <div class="provider-test-head">
-              <div>
-                <div class="label">入手先をテスト</div>
-                <div class="hint">それぞれのサイトに、つながるか調べます</div>
-              </div>
-              <button type="button" id="providerTestButton" class="update-check-button">テスト</button>
-            </div>
-            <ul id="providerTestResults" class="provider-test-results" aria-live="polite"></ul>
-          </div>
           <div class="settings-group prefetch-group">
+            <div class="provider-test">
+              <div class="provider-test-head">
+                <div>
+                  <div class="label">入手先をテスト</div>
+                  <div class="hint">それぞれのサイトに、つながるか調べます</div>
+                </div>
+                <button type="button" id="providerTestButton" class="update-check-button">テスト</button>
+              </div>
+              <ul id="providerTestResults" class="provider-test-results" aria-live="polite"></ul>
+            </div>
             <div class="setting-row" data-search="先読み 次の曲 探して">
               <div class="label-block">
                 <label class="label" for="prefetchNextLyricsToggle">次の曲の歌詞を先に読み込む</label>

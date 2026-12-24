@@ -473,8 +473,7 @@ html:not(.is-searching) #settings-data {
 
 /* ===== 箱と行 ===== */
 .settings-group,
-.provider-list,
-.provider-test {
+.provider-list {
   overflow: hidden;
   border: 1px solid var(--mac-hair);
   border-radius: 10px;
@@ -496,7 +495,8 @@ html:not(.is-searching) #settings-data {
   padding: 9px 12px;
 }
 /* 行の間の細い線。左は文字にそろえる */
-.setting-row + .setting-row::before {
+.setting-row + .setting-row::before,
+.provider-test:not([hidden]) + .setting-row::before {
   content: '';
   position: absolute;
   top: 0;
@@ -1459,9 +1459,6 @@ select.segmented-source {
 }
 
 /* 入手先をテスト（provider-check.js）：行の左の丸が結果の色 */
-.provider-test {
-  margin-top: 14px;
-}
 .provider-test-head {
   display: flex;
   align-items: center;
