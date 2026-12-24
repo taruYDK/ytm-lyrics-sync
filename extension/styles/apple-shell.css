@@ -98,10 +98,6 @@ html.ytmls-am #ytmls-am {
   opacity: 0.55;
   pointer-events: none;
 }
-.ytmls-am-search-icon svg {
-  width: 15px;
-  height: 15px;
-}
 .ytmls-am-search input {
   flex: 1;
   min-width: 0;
@@ -174,10 +170,6 @@ html.ytmls-am #ytmls-am {
   flex: none;
   color: var(--am-accent);
 }
-.ytmls-am-item-icon svg {
-  width: 18px;
-  height: 18px;
-}
 .ytmls-am-item-label {
   min-width: 0;
   overflow: hidden;
@@ -198,11 +190,6 @@ html.ytmls-am-compact:not(.ytmls-am-drawer-open):not(.ytmls-am-side-peek) .ytmls
   padding: 0;
   height: 40px;
 }
-html.ytmls-am-compact:not(.ytmls-am-drawer-open):not(.ytmls-am-side-peek) .ytmls-am-item-icon svg {
-  width: 21px;
-  height: 21px;
-}
-html.ytmls-am-compact:not(.ytmls-am-drawer-open):not(.ytmls-am-side-peek) .ytmls-am-item-label,
 html.ytmls-am-compact:not(.ytmls-am-drawer-open):not(.ytmls-am-side-peek) .ytmls-am-heading {
   display: none;
 }
@@ -357,15 +344,6 @@ html.ytmls-am:not(.ytmls-am-page-open, .ytmls-am-page-moving)
 .ytmls-am-btn[hidden] {
   display: none;
 }
-.ytmls-am-play svg {
-  width: 22px;
-  height: 22px;
-}
-.ytmls-am-prev svg,
-.ytmls-am-next svg {
-  width: 21px;
-  height: 21px;
-}
 .ytmls-am-shuffle,
 .ytmls-am-repeat {
   position: relative;
@@ -378,11 +356,6 @@ html.ytmls-am:not(.ytmls-am-page-open, .ytmls-am-page-moving)
   background: rgb(250 45 72 / 0.16);
 }
 /* Repeat one: its own icon (a 1 inside the arrows), no badge. */
-.ytmls-am-shuffle svg,
-.ytmls-am-repeat svg {
-  width: 16px;
-  height: 16px;
-}
 .ytmls-am-menu,
 .ytmls-am-account {
   width: 40px;
@@ -441,10 +414,6 @@ html.ytmls-am-no-side .ytmls-am-menu {
 }
 .ytmls-am-lcd.is-empty .ytmls-am-placeholder {
   display: grid;
-}
-.ytmls-am-placeholder svg {
-  width: 20px;
-  height: 20px;
 }
 .ytmls-am-info {
   grid-row: 1;
@@ -700,8 +669,6 @@ html.ytmls-switch-lens .ytmls-am-progress:is(.is-seeking, .is-lens) .ytmls-am-pr
   display: none !important;
 }
 .ytmls-am-star svg {
-  width: 15px;
-  height: 15px;
   overflow: visible;
   transition: filter 0.2s;
 }
@@ -785,10 +752,6 @@ html.ytmls-switch-lens .ytmls-am-progress:is(.is-seeking, .is-lens) .ytmls-am-pr
 }
 .ytmls-am-volume.ytmls-am-capsule {
   padding: 0 12px 0 4px;
-}
-.ytmls-am-volume-icon svg {
-  width: 17px;
-  height: 17px;
 }
 .ytmls-am-volume-slider {
   --level: 1;
@@ -1279,7 +1242,7 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
     transition: none;
   }
 }
-/* The lyrics column is about 60% of the screen here, so the lines are a little smaller. */
+/* The lyrics have a little over half of the screen here, so the lines are a little smaller. */
 #ytmls-fullscreen.ytmls-full-mac .ytmls-full-line {
   font-size: calc(clamp(28px, min(3.7vw, 7.9vh), 96px) * var(--ytmls-full-font-scale, 1));
   font-weight: 800;
@@ -1304,10 +1267,6 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
   width: 30px;
   height: 30px;
   color: rgb(var(--am-ink) / 0.6) !important;
-}
-.ytmls-am-side-toggle svg {
-  width: 17px;
-  height: 17px;
 }
 .ytmls-am-side-toggle[hidden] {
   display: none;
@@ -1342,7 +1301,6 @@ html.ytmls-am-compact:not(.ytmls-am-drawer-open):not(.ytmls-am-side-peek) .ytmls
   gap: 0;
 }
 html.ytmls-am-compact:not(.ytmls-am-drawer-open):not(.ytmls-am-side-peek) .ytmls-am-item-label {
-  display: block !important;
   width: 0;
   opacity: 0;
   transition: opacity 0.12s ease;
@@ -3654,10 +3612,9 @@ html.ytmls-extra-motion-disabled .ytmls-am-volume-icon :is(.ytmls-wave, .ytmls-s
   transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
 }
 @media (max-width: 860px), (max-height: 520px) {
-  #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle .ytmls-full-now > .ytmls-full-head {
-    transform: none;
-  }
-  #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle[data-no-lyrics='true'] > .ytmls-full-list {
+  #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not([data-idle-center='off']) .ytmls-full-now > .ytmls-full-head,
+  #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not([data-idle-center='off'])[data-no-lyrics='true']
+    > .ytmls-full-list {
     transform: none;
   }
 }

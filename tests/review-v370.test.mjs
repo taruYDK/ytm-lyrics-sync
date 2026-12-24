@@ -127,7 +127,6 @@ test('no duplicated aria attributes left', () => {
 });
 
 test('every round × is a drawn icon, centred with no padding', () => {
-  const src = name => fs.readFileSync(new URL(`../src/content/${name}`, import.meta.url), 'utf8');
   assert.match(featureSource('lyrics-panel'), /paneX\.innerHTML = '<svg viewBox="0 0 12 12"/);
   assert.doesNotMatch(featureSource('lyrics-panel'), /paneX\.textContent = "×"/);
   assert.match(featureSource('timing'), /class="ytmls-track-offset-close" aria-label="閉じる"><svg/);

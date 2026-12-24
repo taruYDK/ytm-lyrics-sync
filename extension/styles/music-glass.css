@@ -112,9 +112,6 @@ html.music-glass::-webkit-scrollbar,
 }
 /* Preserve the native lyrics panel geometry and tab typography at every width. */
 /* Jacket dimensions, clipping and panel positions remain native. */
-.music-glass ytmusic-player-page tp-yt-paper-tabs {
-  --paper-tabs-selection-bar-color: #ffffffb0;
-}
 /* Lyrics typography and synchronization belong to YouTube Music / lyrics extensions. */
 .music-glass ytmusic-player-bar {
   background: linear-gradient(110deg, #49343f, #302b38 55%, #363344) !important;

@@ -173,7 +173,7 @@ async function deleteLocalLyricsEntry(videoId) {
     deleteLyricsCacheForVideoId(id);
     updateDiagnosticsSummary();
     return {ok: true};
-  } catch (error) {
+  } catch (_) {
     return {ok: false, message: 'ローカル歌詞を削除できませんでした。'};
   }
 }

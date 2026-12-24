@@ -1744,17 +1744,10 @@ function armLyricsAutoOpenIfNeeded(expectedVideoId = '') {
 
   const now = performance.now();
   const activeVideoId = String(expectedVideoId || getAuthoritativeVideoId() || '');
-  if (!STATE.lyricsAutoOpenArmedAt) {
-    // 次のコンテンツを検出した瞬間から2秒。検出より前の操作は影響させない。
-    STATE.lyricsAutoOpenArmedAt = now;
-    STATE.lyricsAutoOpenExpectedVideoId = activeVideoId;
-    STATE.lyricsAutoOpenLastClickAt = 0;
-  } else if (
-    activeVideoId &&
-    STATE.lyricsAutoOpenExpectedVideoId &&
-    activeVideoId !== STATE.lyricsAutoOpenExpectedVideoId
-  ) {
-    // 曲が変わったら新しい曲として2秒を数え直す。
+  // 次のコンテンツを検出した瞬間から2秒（検出より前の操作は影響させない）。曲が変わったら数え直す。
+  const newSong =
+    activeVideoId && STATE.lyricsAutoOpenExpectedVideoId && activeVideoId !== STATE.lyricsAutoOpenExpectedVideoId;
+  if (!STATE.lyricsAutoOpenArmedAt || newSong) {
     STATE.lyricsAutoOpenArmedAt = now;
     STATE.lyricsAutoOpenExpectedVideoId = activeVideoId;
     STATE.lyricsAutoOpenLastClickAt = 0;
@@ -7628,7 +7621,7 @@ async function deleteLocalLyricsEntry(videoId) {
     deleteLyricsCacheForVideoId(id);
     updateDiagnosticsSummary();
     return {ok: true};
-  } catch (error) {
+  } catch (_) {
     return {ok: false, message: 'ローカル歌詞を削除できませんでした。'};
   }
 }

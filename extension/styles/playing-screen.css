@@ -53,18 +53,9 @@ html.music-glass ytmusic-player-page #ytmls-tools > .ytmls-tool-button,
 html.music-glass ytmusic-player-page #ytmls-helpful > button.ytmls-tool-button,
 html.music-glass #ytmls-helpful > .ytmls-source-badge,
 html.music-glass ytmusic-player-page #ytmls-more > summary.ytmls-tool-button {
-  opacity: 0.88;
   transition:
-    opacity 0.16s ease,
     background-color 0.14s ease,
     color 0.14s ease;
-}
-/* The tabs a little quieter than the controls, both easy to read over a bright cover. */
-html.music-glass ytmusic-player-page #ytmls-tools > .ytmls-tool-button,
-html.music-glass ytmusic-player-page #ytmls-helpful > button.ytmls-tool-button,
-html.music-glass #ytmls-helpful > .ytmls-source-badge,
-html.music-glass ytmusic-player-page #ytmls-more > summary.ytmls-tool-button {
-  opacity: 0.96;
 }
 html.music-glass
   ytmusic-player-page
@@ -104,23 +95,6 @@ html.music-glass
   ):focus-visible {
   outline: 2px solid rgba(255, 255, 255, 0.65);
   outline-offset: -2px;
-}
-/* Keep even the selected header control subdued until pointed at or focused. */
-html.music-glass
-  ytmusic-player-page
-  tp-yt-paper-tab:not([disabled]):not([aria-disabled='true']):is(:hover, :focus-visible),
-html.music-glass
-  ytmusic-player-page
-  ytmusic-av-toggle:not([toggle-disabled])
-  :is(.song-button, .video-button):not(:disabled):is(:hover, :focus-visible),
-html.music-glass ytmusic-player-page #ytmls-tools > .ytmls-tool-button:not(:disabled):is(:hover, :focus-visible),
-html.music-glass
-  ytmusic-player-page
-  #ytmls-helpful
-  > button.ytmls-tool-button:not(:disabled):is(:hover, :focus-visible),
-html.music-glass #ytmls-helpful > .ytmls-source-badge:hover,
-html.music-glass ytmusic-player-page #ytmls-more > summary.ytmls-tool-button:is(:hover, :focus-visible) {
-  opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {
   html.music-glass ytmusic-player-page tp-yt-paper-tab,
@@ -199,7 +173,6 @@ html.music-glass ytmusic-mini-guide-renderer {
 html.music-glass.ytmls-custom-playerbar
   ytmusic-app-layout:not([is-mweb-modernization-enabled]):not([player-fullscreened])
   > ytmusic-player-page[slot='player-page'] {
-  --ytmls-reveal-gap: 0px;
   transform: translateZ(0) !important;
   clip-path: inset(50%) !important;
   opacity: 0;
@@ -210,15 +183,10 @@ html.music-glass.ytmls-custom-playerbar
     clip-path 220ms ease-in,
     visibility 0s linear 220ms;
 }
-@media (min-width: 1101px) {
-  html.music-glass.ytmls-custom-playerbar ytmusic-app-layout > ytmusic-player-page[slot='player-page'] {
-    --ytmls-reveal-gap: 10px;
-  }
-}
 html.music-glass.ytmls-custom-playerbar
   ytmusic-app-layout:not([is-mweb-modernization-enabled]):not([player-fullscreened])[player-page-open]
   > ytmusic-player-page[slot='player-page'] {
-  clip-path: inset(0 0 var(--ytmls-reveal-gap) 0) !important;
+  clip-path: inset(0) !important;
   opacity: 1;
   visibility: visible;
   pointer-events: auto;

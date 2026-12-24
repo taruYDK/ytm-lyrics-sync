@@ -83,7 +83,6 @@ test('Quick toggle state follows saved settings, rollback, and external changes'
     document: {
       getElementById: id =>
         ({
-          musicGlassDislikeToggle: {addEventListener() {}},
           musicGlassArtworkToggle: {addEventListener() {}},
           musicGlassScrollbarToggle: scrollbar,
           musicGlassQuickToggle: toggle,
@@ -255,7 +254,6 @@ test('Scrollbar setting saves and applies independently of the theme', () => {
     'musicGlassQuickToggle',
     'musicGlassQuickStatus',
     'musicGlassScrollbarToggle',
-    'musicGlassDislikeToggle',
     'musicGlassArtworkToggle'
   ]) {
     nodes[id] = {

@@ -410,6 +410,12 @@ test('full screen: with the controls faded, the artwork and title glide down to 
     css,
     /\.ytmls-full-idle:not\(\[data-idle-center="off"\]\) \.ytmls-full-now > \.ytmls-full-head \{\n  transform: translateY\(var\(--ytmls-idle-shift, 0px\)\)/
   );
+  // Not in the compact layout, where the cover would come down over the lyrics: as strong as the rules
+  // it takes back (with a weaker selector it lost, and the title lay on the lyrics).
+  assert.match(
+    css,
+    /@media \(max-width: 860px\), \(max-height: 520px\) \{\n  #ytmls-fullscreen\.ytmls-full-mac\.ytmls-full-idle:not\(\[data-idle-center="off"\]\) \.ytmls-full-now > \.ytmls-full-head,\n  #ytmls-fullscreen\.ytmls-full-mac\.ytmls-full-idle:not\(\[data-idle-center="off"\]\)\[data-no-lyrics="true"\]\s*> \.ytmls-full-list \{\n    transform: none;/
+  );
   assert.ok(SETTINGS.spec('fullscreenIdleCenter'));
 });
 

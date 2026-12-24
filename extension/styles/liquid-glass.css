@@ -258,10 +258,6 @@ html #ytmls-more[open] > .ytmls-more-menu {
 :is(#ytmls-more > .ytmls-more-menu, #ytmls-panel #ytmls-tools-pane, #ytmls-track-offset-popover) {
   text-shadow: var(--lg-text-lift);
 }
-#ytmls-more .ytmls-menu-label {
-  color: rgb(var(--lg-ink) / 0.58);
-  letter-spacing: 0.02em;
-}
 #ytmls-more .ytmls-menu-label::after {
   border-top-color: rgb(var(--lg-ink) / 0.14);
 }
@@ -751,14 +747,6 @@ html.ytmls-switch-lens
   html.music-glass.ytmls-custom-playerbar ytmusic-player-bar > .music-glass-surface {
     background-image: var(--lg-sheen);
   }
-}
-
-/* ---------- Fullscreen: header cover framed like glass ---------- */
-#ytmls-fullscreen .ytmls-full-cover {
-  border-radius: 12px;
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.2),
-    0 10px 26px rgb(0 0 0 / 0.4);
 }
 
 /* ---------- Fallbacks ---------- */
@@ -1871,10 +1859,6 @@ html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
   font-size: 13px;
 }
 /* タイミング調整: the text button reads like the panes' buttons (it was smaller and heavier). */
-#ytmls-track-offset-popover .ytmls-track-offset-add {
-  font-size: 12.5px !important;
-  font-weight: 650 !important;
-}
 
 /* ---------- 歌詞のタイミング: one correction open at a time ----------
    The open one (is-selected) shows its slider and buttons; the others are one-line rows (start, value,
@@ -2043,10 +2027,6 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
   #ytmls-more .ytmls-menu-name > .ytmls-menu-sub {
     animation: none;
   }
-}
-#ytmls-more .ytmls-menu-reset {
-  color: rgb(var(--lg-ink) / 0.7) !important;
-  font-size: 12.5px !important;
 }
 #ytmls-more .ytmls-menu-group > .ytmls-tool-button[hidden] {
   display: none !important;
