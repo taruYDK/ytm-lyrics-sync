@@ -104,59 +104,6 @@ test('storage: user corrections are not evicted by count', async () => {
   assert.equal(Object.keys(h.store[key]).length, 502);
 });
 
-test('timing nudge: concurrent increments use committed values and preserve curve', async () => {
-  const h = harness();
-  const key = 'ytmlsTrackTimingOffsetsV174';
-  h.store[key] = {
-    song: {
-      points: [
-        {position: 0, offsetMs: 0},
-        {position: 0.5, offsetMs: 500}
-      ]
-    }
-  };
-  const results = await Promise.all(
-    Array.from({length: 10}, () => h.send({action: 'nudgeTiming', videoId: 'song', deltaMs: 100}))
-  );
-  assert(results.every(r => r.ok));
-  assert.deepEqual(
-    h.store[key].song.points.map(p => p.offsetMs),
-    [1000, 1500]
-  );
-  await h.send({action: 'nudgeTiming', videoId: 'song', deltaMs: -100});
-  assert.deepEqual(
-    h.store[key].song.points.map(p => p.offsetMs),
-    [900, 1400]
-  );
-});
-test('timing nudge: limits, failed saves, other songs and reset to zero', async () => {
-  const h = harness();
-  const key = 'ytmlsTrackTimingOffsetsV174';
-  h.store[key] = {
-    limit: {
-      points: [
-        {position: 0, offsetMs: 19900},
-        {position: 0.5, offsetMs: 20000}
-      ]
-    },
-    keep: {offsetMs: 300}
-  };
-  await h.send({action: 'nudgeTiming', videoId: 'limit', deltaMs: 100});
-  assert.deepEqual(
-    h.store[key].limit.points.map(p => p.offsetMs),
-    [19900, 20000]
-  );
-  h.failNext();
-  assert.equal((await h.send({action: 'nudgeTiming', videoId: 'new', deltaMs: 100})).ok, false);
-  assert(!h.store[key].new);
-  await h.send({action: 'nudgeTiming', videoId: 'new', deltaMs: 100});
-  assert.equal(h.store[key].new.offsetMs, 100);
-  await h.send({action: 'nudgeTiming', videoId: 'new', deltaMs: -100});
-  assert(!h.store[key].new);
-  assert.equal(h.store[key].keep.offsetMs, 300);
-  assert.equal((await h.send({action: 'nudgeTiming', videoId: 'keep', deltaMs: Infinity})).ok, false);
-});
-
 test('restore: valid current and legacy entries restore without mutation', async () => {
   const h = harness();
   const data = {

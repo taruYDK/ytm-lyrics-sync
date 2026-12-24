@@ -32,7 +32,6 @@ function readingSnapshot(entries) {
       : value
   );
 }
-const TIMING_KEY = 'ytmlsTrackTimingOffsetsV174';
 const EDITS_KEY = 'ytmlsLyricsEditsV199';
 const PINNED_KEY = 'ytmlsPinnedLyricsV200';
 const LOCAL_KEY = 'ytmlsLocalLyricsV200';
@@ -101,50 +100,6 @@ function usableReadings(id, saved) {
     }
   }
   return {entries, rejected};
-}
-
-// 歌詞を早く・遅く: every point of the song's timing moves by 0.1 s, as far as all of them can (±20 s).
-async function nudgeTiming(message) {
-  const id = songId(message);
-  if (!id) throw badAction();
-  if (![100, -100].includes(message.deltaMs)) throw new Error('補正量が不正です。');
-  const {[TIMING_KEY]: map} = await readMaps([TIMING_KEY]);
-  const entry = map[id];
-  const points = timingPoints(entry);
-  const offsets = points.map(point => point.offsetMs);
-  const delta = Math.max(-20000 - Math.min(...offsets), Math.min(20000 - Math.max(...offsets), message.deltaMs));
-  if (!delta) return {ok: true, data: {[TIMING_KEY]: map}};
-  for (const point of points) point.offsetMs += delta;
-  if (points.length === 1 && points[0].offsetMs === 0) {
-    delete map[id];
-  } else {
-    map[id] = {
-      ...(isMap(entry) ? entry : {}),
-      points,
-      offsetMs: points[0].offsetMs,
-      endOffsetMs: points[points.length - 1].offsetMs,
-      title: String(message.title || entry?.title || ''),
-      artist: String(message.artist || entry?.artist || ''),
-      updatedAt: Date.now()
-    };
-    YTMLSBackupValidation.local({[TIMING_KEY]: {[id]: map[id]}});
-  }
-  return saveMaps({[TIMING_KEY]: map});
-}
-// A saved timing (any version's shape) as points in order, the first at the start of the song.
-function timingPoints(entry) {
-  const clamp = value => Math.max(-20000, Math.min(20000, Math.round((Number(value) || 0) / 100) * 100));
-  const byPosition = new Map();
-  for (const point of Array.isArray(entry?.points) ? entry.points : []) {
-    const raw = Number(point && (point.position ?? point.progress ?? point.ratio));
-    if (!Number.isFinite(raw)) continue;
-    const position = Math.max(0, Math.min(1, raw));
-    if (position < 1) byPosition.set(Math.round(position * 1000000), {position, offsetMs: clamp(point?.offsetMs)});
-  }
-  const points = [...byPosition.values()].sort((a, b) => a.position - b.position);
-  if (!points.length) points.push({position: 0, offsetMs: clamp(isMap(entry) ? entry.offsetMs : entry)});
-  if (points[0].position > 0) points.unshift({position: 0, offsetMs: points[0].offsetMs});
-  return points;
 }
 
 // What the backup page's last deletion or restore changed, so it can be undone within an hour: for each
@@ -345,7 +300,6 @@ const USER_DATA_ACTIONS = new Map(
     undoBackup,
     readReadings,
     migrateReadings,
-    nudgeTiming,
     restore: restoreBackup,
     deleteTracks,
     deleteLocal: deleteLocalLyrics,

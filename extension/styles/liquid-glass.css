@@ -426,7 +426,6 @@ ytmusic-player-bar #ytmls-track-offset-button[aria-expanded='true'],
       ):not(summary),
     .ytmls-candidate-pin,
     button:not([class]),
-    .ytmls-track-offset-quick button,
     .ytmls-track-offset-add,
     .ytmls-track-offset-reset-all
   ) {
@@ -451,7 +450,6 @@ ytmusic-player-bar #ytmls-track-offset-button[aria-expanded='true'],
       ):not(summary),
     .ytmls-candidate-pin,
     button:not([class]),
-    .ytmls-track-offset-quick button,
     .ytmls-track-offset-add,
     .ytmls-track-offset-reset-all
   ):not(:disabled):hover {
@@ -1835,7 +1833,9 @@ html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
    the slider. Narrow, the steps go under the value. */
 #ytmls-track-offset-popover .ytmls-track-offset-points {
   container-type: inline-size;
-  margin-top: 12px;
+  /* Room around: a pressed button swells a little, and this box clips. */
+  margin: 6px -6px 0;
+  padding: 6px 6px 0;
 }
 #ytmls-track-offset-popover .ytmls-track-offset-group.is-selected {
   display: grid;
@@ -1913,8 +1913,7 @@ html #ytmls-track-offset-popover :is(.ytmls-track-offset-delete, .ytmls-track-of
   }
 }
 /* Under the list: 歌い出しで押して合わせる (the main one) and 今の位置で区切る side by side, then one line
-   that says how it works or what it did. The whole-song nudges only with several corrections;
-   すべての補正を削除 as a quiet text button. */
+   that says how it works or what it did. すべての補正を削除 (with several) as a quiet text button. */
 #ytmls-track-offset-popover .ytmls-track-offset-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1957,9 +1956,6 @@ html #ytmls-track-offset-popover .ytmls-track-offset-tap:not(#_):hover {
 /* A pane has the focus itself after it opens: no ring around the whole of it. */
 html :is(#ytmls-tools-pane, #ytmls-track-offset-popover):focus:not(#_) {
   outline: none !important;
-}
-#ytmls-track-offset-popover .ytmls-track-nudge {
-  margin-top: 8px !important;
 }
 html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-track-offset-reset-all {
   display: block;

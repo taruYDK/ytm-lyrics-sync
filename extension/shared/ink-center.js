@@ -20,7 +20,7 @@
     '#ytmls-helpful > button',
     '#ytmls-empty-actions > button',
     '#ytmls-more :is(.ytmls-menu-group > .ytmls-tool-button, .ytmls-diagnostic-details > summary, .ytmls-diagnostics-button)',
-    '#ytmls-track-offset-popover :is(.ytmls-stepper > button, .ytmls-track-nudge > button, .ytmls-track-offset-reset-point, .ytmls-track-offset-add, .ytmls-track-offset-reset-all)',
+    '#ytmls-track-offset-popover :is(.ytmls-stepper > button, .ytmls-track-offset-reset-point, .ytmls-track-offset-add, .ytmls-track-offset-reset-all)',
     '#ytmls-fullscreen :is(.ytmls-full-group > button, .ytmls-full-return, .ytmls-full-av > button, .ytmls-full-lyrics-switch)',
     '#ytmls-reload-notice .ytmls-reload-go',
     // Settings and backup pages.

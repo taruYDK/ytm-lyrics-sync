@@ -200,7 +200,7 @@ test('the その他 button is a header pill, not a chip inside the menu (same gl
   // Its press is a spring now (button-springs.js); the pane buttons it covers leave the その他 summary out too.
   assert.ok(
     read('page/button-springs.js').includes(
-      '.ytmls-tools-primary, .ytmls-tools-secondary, .ytmls-tools-close, .ytmls-tool-button:not(summary), .ytmls-track-offset-quick > button'
+      '.ytmls-tools-primary, .ytmls-tools-secondary, .ytmls-tools-close, .ytmls-tool-button:not(summary), .ytmls-stepper > button'
     )
   );
 });

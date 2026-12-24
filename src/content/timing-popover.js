@@ -96,24 +96,6 @@ function updateTrackTimingControl(renderPoints = true) {
   const points = getTrackTimingPoints(videoId);
   const enabled = Boolean(STATE.enabled && videoId && STATE.trackTimingOffsetsLoaded);
   setPropIfChanged(trackTimingButtonEl, 'disabled', !enabled);
-  if (trackTimingPopoverEl) {
-    trackTimingPopoverEl.querySelectorAll('[data-nudge]').forEach(button => {
-      const delta = Number(button.dataset.nudge);
-      const atLimit = points.some(point =>
-        delta > 0 ? point.offsetMs >= TRACK_TIMING_OFFSET_LIMIT_MS : point.offsetMs <= -TRACK_TIMING_OFFSET_LIMIT_MS
-      );
-      setPropIfChanged(button, 'disabled', !enabled || !STATE.hasSync || videoId !== STATE.displayedVideoId || atLimit);
-      setTextIfChanged(
-        button,
-        delta > 0 ? (atLimit ? '早く：上限です' : '全体を0.1秒早く') : atLimit ? '遅く：上限です' : '全体を0.1秒遅く'
-      );
-      setAttrIfChanged(
-        button,
-        'aria-description',
-        atLimit ? 'これ以上は動かせません（±20秒まで）。' : 'この曲全体の歌詞タイミングを調整して保存'
-      );
-    });
-  }
   setPropIfChanged(trackTimingButtonEl, 'hidden', !STATE.enabled);
   setAttrIfChanged(trackTimingButtonEl, 'aria-disabled', enabled ? 'false' : 'true');
   const currentMs = effectiveTimingOffsetMs();
@@ -149,10 +131,7 @@ function updateTrackTimingControl(renderPoints = true) {
   }
   if (renderPoints && trackTimingPopoverOpen()) renderTrackTimingPoints();
   if (typeof trackTimingPopoverEl?.querySelector === 'function') {
-    // Only what applies now: shifting the whole song and deleting all are for when there are points
-    // along it (with one, its own buttons and リセット do the same).
-    const nudge = trackTimingPopoverEl.querySelector('.ytmls-track-nudge');
-    if (nudge) setPropIfChanged(nudge, 'hidden', !customPointCount);
+    // Only when there are points along the song (with one, its own リセット does the same).
     const reset = trackTimingPopoverEl.querySelector('[data-reset]');
     if (reset) setPropIfChanged(reset, 'hidden', !customPointCount);
   }
@@ -309,10 +288,6 @@ function ensureTrackTimingPopover() {
         <button type="button" class="ytmls-track-offset-add" aria-description="曲の途中からずれるとき、ここから先を別に合わせます">+ 今の位置で区切る</button>
       </div>
       <div class="ytmls-track-offset-help ytmls-track-offset-tap-note" role="status">${TAP_NOTE_DEFAULT}</div>
-      <div class="ytmls-track-offset-quick ytmls-track-nudge">
-        <button type="button" data-nudge="-100">全体を0.1秒遅く</button>
-        <button type="button" data-nudge="100">全体を0.1秒早く</button>
-      </div>
       <button type="button" class="ytmls-track-offset-reset-all" data-reset="1">すべての補正を削除</button>`;
   document.body.appendChild(pop);
   trackTimingPopoverEl = pop;
@@ -338,9 +313,6 @@ function ensureTrackTimingPopover() {
   });
   trackTimingTitleEl = pop.querySelector('.ytmls-track-offset-track');
 
-  pop.querySelectorAll('[data-nudge]').forEach(button => {
-    button.addEventListener('click', () => nudgeCurrentTrackTiming(Number(button.dataset.nudge)));
-  });
   pop.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
     event.preventDefault();

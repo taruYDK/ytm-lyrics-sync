@@ -859,27 +859,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   gap: 8px;
 }
 
-.ytmls-track-offset-quick {
-  display: grid;
-  gap: 6px;
-}
-
-.ytmls-track-offset-quick button {
-  min-width: 0;
-  height: 32px;
-  padding: 0 5px;
-  border: 1px solid rgba(var(--ytmls-ink), 0.12);
-  border-radius: 9px;
-  background: rgba(var(--ytmls-ink), 0.07);
-  color: rgba(var(--ytmls-ink), 0.92);
-  font-size: 11px;
-  font-weight: 650;
-  cursor: pointer;
-}
-.ytmls-track-offset-quick button:hover {
-  background: rgba(var(--ytmls-ink), 0.14);
-}
-
 .ytmls-track-offset-reset-all {
   width: 100%;
   height: 32px;
@@ -1239,15 +1218,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   display: block;
   pointer-events: none;
   height: var(--ytmls-trailing-space, 0px);
-}
-
-.ytmls-track-nudge {
-  grid-template-columns: 1fr 1fr;
-  margin-top: 12px;
-}
-.ytmls-track-nudge button:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 
 .ytmls-line[role='button']:focus-visible {
@@ -2081,13 +2051,7 @@ html #ytmls-fullscreen .ytmls-full-line:not(.active):hover {
 #ytmls-track-offset-popover .ytmls-track-offset-range:active::-webkit-slider-thumb {
   transform: scale(1.08);
 }
-#ytmls-track-offset-popover
-  :is(
-    .ytmls-track-offset-quick button,
-    .ytmls-track-offset-add,
-    .ytmls-track-offset-reset-all,
-    .ytmls-track-offset-close
-  ) {
+#ytmls-track-offset-popover :is(.ytmls-track-offset-add, .ytmls-track-offset-reset-all, .ytmls-track-offset-close) {
   border: 1px solid rgba(var(--ytmls-ink), 0.16);
   border-radius: 999px;
   background: rgba(var(--ytmls-ink), 0.08);
@@ -2095,12 +2059,7 @@ html #ytmls-fullscreen .ytmls-full-line:not(.active):hover {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 #ytmls-track-offset-popover
-  :is(
-    .ytmls-track-offset-quick button,
-    .ytmls-track-offset-add,
-    .ytmls-track-offset-reset-all,
-    .ytmls-track-offset-close
-  ):hover:not(:disabled) {
+  :is(.ytmls-track-offset-add, .ytmls-track-offset-reset-all, .ytmls-track-offset-close):hover:not(:disabled) {
   background: rgba(var(--ytmls-ink), 0.16);
 }
 #ytmls-track-offset-popover .ytmls-track-offset-group {

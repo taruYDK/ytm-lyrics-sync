@@ -309,25 +309,6 @@ function removeCurrentTrackTimingPoint(position) {
   saveCurrentTrackTimingPoints(points);
 }
 
-async function nudgeCurrentTrackTiming(deltaMs) {
-  if (!STATE.enabled || !STATE.trackTimingOffsetsLoaded) return;
-  const id = getAuthoritativeVideoId();
-  if (!id || id !== STATE.displayedVideoId || !STATE.hasSync) return;
-  try {
-    // Increment the latest persisted value in the shared service-worker queue.
-    // onChanged applies the committed data, including updates from other tabs.
-    await sendUserDataMutation({
-      action: 'nudgeTiming',
-      videoId: id,
-      deltaMs,
-      title: STATE.stablePlayerTitle || STATE.lastDisplayedTitle || '',
-      artist: STATE.stablePlayerArtist || STATE.lastDisplayedArtist || ''
-    });
-  } catch (error) {
-    reportSaveError(error);
-  }
-}
-
 function resetCurrentTrackTimingPoints() {
   saveCurrentTrackTimingPoints([{position: 0, offsetMs: 0}]);
 }

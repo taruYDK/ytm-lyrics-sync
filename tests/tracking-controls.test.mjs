@@ -121,32 +121,6 @@ test('resize: events coalesce and respect manual reading', () => {
   h.frames.shift()();
   assert.equal(h.scrolls.at(-1).top, 268);
 });
-test('quick timing: dispatch captures track identity, rejects mismatch and reports errors', async () => {
-  const sent = [];
-  const errors = [];
-  const c = vm.createContext({
-    STATE: {enabled: true, trackTimingOffsetsLoaded: true, hasSync: true, displayedVideoId: 'a'},
-    getAuthoritativeVideoId: () => 'a',
-    sendUserDataMutation: async p => {
-      sent.push(p);
-    },
-    reportSaveError: e => errors.push(e)
-  });
-  vm.runInContext(featureSource('timing'), c);
-  await c.nudgeCurrentTrackTiming(100);
-  assert.equal(sent[0].videoId, 'a');
-  assert.equal(sent[0].deltaMs, 100);
-  assert.equal(sent[0].action, 'nudgeTiming');
-  c.STATE.displayedVideoId = 'b';
-  await c.nudgeCurrentTrackTiming(-100);
-  assert.equal(sent.length, 1);
-  c.STATE.displayedVideoId = 'a';
-  c.sendUserDataMutation = async () => {
-    throw Error('quota');
-  };
-  await c.nudgeCurrentTrackTiming(100);
-  assert.equal(errors[0].message, 'quota');
-});
 test('the line being sung stands in the middle at first, and the settings screen says so', () => {
   assert.equal(SETTINGS.defaults('trackingPosition').trackingPosition, 50);
   const popup = fs.readFileSync(new URL('../extension/popup/popup.html', import.meta.url), 'utf8');
@@ -217,53 +191,6 @@ test('settings: saved values load and sync updates apply without local-key inter
   changed({timing: {newValue: {song: {offsetMs: 100}}}}, 'local');
   assert.equal(c.STATE.trackTimingOffsets.song.offsetMs, 100);
   assert.equal(highlighted, 1);
-});
-
-test('quick timing UI: only the direction at its limit is disabled and explained', () => {
-  const attrs = () => ({
-    setAttribute(k, v) {
-      this['@' + k] = v;
-    },
-    getAttribute(k) {
-      return this['@' + k] ?? null;
-    }
-  });
-  const buttons = [
-    {dataset: {nudge: '100'}, ...attrs()},
-    {dataset: {nudge: '-100'}, ...attrs()}
-  ];
-  const c = vm.createContext({
-    STATE: {enabled: true, hasSync: true, trackTimingOffsetsLoaded: true, displayedVideoId: 'a'},
-    trackTimingButtonEl: {setAttribute() {}},
-    trackTimingPopoverEl: {hidden: true, querySelectorAll: () => buttons},
-    trackTimingButtonLabelEl: null,
-    trackTimingTitleEl: null,
-    trackTimingAddPointEl: null,
-    trackTimingTotalEl: null,
-    lyricsHealthState: () => ({label: 'ok'}),
-    setTextIfChanged: (el, v) => {
-      if (el && el.textContent !== v) el.textContent = v;
-    },
-    setAttrIfChanged: (el, k, v) => {
-      if (el) el.setAttribute(k, v);
-    },
-    setPropIfChanged: (el, k, v) => {
-      if (el && el[k] !== v) el[k] = v;
-    }
-  });
-  vm.runInContext(featureSource('timing'), c);
-  c.updateOffsetPreview = () => {};
-  c.getTrackOffsetVideoId = () => 'a';
-  c.effectiveTimingOffsetMs = () => 0;
-  c.getTrackTimingPoints = () => [{position: 0, offsetMs: 20000}];
-  c.updateTrackTimingControl(false);
-  assert.equal(buttons[0].disabled, true);
-  assert.match(buttons[0].textContent, /上限/);
-  assert.equal(buttons[1].disabled, false);
-  c.getTrackTimingPoints = () => [{position: 0, offsetMs: -20000}];
-  c.updateTrackTimingControl(false);
-  assert.equal(buttons[0].disabled, false);
-  assert.equal(buttons[1].disabled, true);
 });
 
 test('initial layout: hidden lyrics defer positioning and become aligned immediately on visibility', () => {
@@ -774,4 +701,16 @@ test('text fields: no coloured ring while typing (only a little lighter), in the
     assert.doesNotMatch(body, /box-shadow|outline: [^n]|border/, file);
   }
   assert.doesNotMatch(read('styles/style.css'), /textarea, select\):focus \{/);
+});
+
+test('timing pane: no buttons that shift the whole song (each part has its own); nothing of them is left', () => {
+  const files = ['src/content/timing-offset.js', 'src/content/timing-popover.js'].concat(
+    ['background/storage-broker.js', 'styles/style.css', 'styles/liquid-glass.css', 'shared/ink-center.js'].map(
+      name => 'extension/' + name
+    )
+  );
+  for (const name of files) {
+    const text = fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+    assert.doesNotMatch(text, /data-nudge|nudgeTiming|nudgeCurrentTrackTiming|track-nudge|全体を0\.1秒/, name);
+  }
 });
