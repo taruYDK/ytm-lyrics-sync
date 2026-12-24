@@ -5,7 +5,13 @@
 // Over the window (apple-shell.css) only its place is put right here, as the page may start below the top bar.
 // Sizes are taken from the layout, so the page's opening motion (a scale) does not change them.
 const VIDEO_GAP = 32;
-const VIDEO_VARS = ['--ytmls-am-video-max', '--ytmls-am-video-left', '--ytmls-am-video-x', '--ytmls-am-video-y'];
+const VIDEO_VARS = [
+  '--ytmls-am-video-max',
+  '--ytmls-am-video-left',
+  '--ytmls-am-video-x',
+  '--ytmls-am-video-y',
+  '--ytmls-am-video-w'
+];
 // 広告: YouTube Music shows it as a video, also on a song. On the page it is always in the frame, so that
 // its own buttons (広告をスキップ) can be seen and pressed: over the whole window they lay under the lyrics.
 // Under the fullscreen lyrics nothing changes for it.
@@ -18,6 +24,24 @@ function videoForm(player) {
   const view = Boolean(document.getElementById('ytmls-fullscreen'));
   return video && view ? 'full' : 'fit';
 }
+// 全画面：動画の形 (sync fullscreenVideoPlace): where the video is behind the fullscreen lyrics. side: in a frame
+// before the lyrics, above the controls. Without the lyrics (歌詞 off) it takes the whole window all the same.
+let videoAt = null;
+function fullscreenVideoAt() {
+  const whole = {side: false, left: 0, top: 0, width: innerWidth, height: innerHeight};
+  const view = document.getElementById('ytmls-fullscreen');
+  if (root.dataset?.ytmlsVideoPlace !== 'left' || innerWidth < 980 || innerHeight < 560) return whole;
+  if (view?.dataset.lyricsOff === 'true') return whole;
+  const edge = innerWidth * 0.03;
+  const top = 56; // A− / A+
+  const room = innerHeight - top - (LEFT_VIDEO_FOOT[view?.dataset.look] || LEFT_VIDEO_FOOT.bar);
+  const width = Math.round(Math.min(innerWidth * LYRICS_AT - 2 * edge, (room * 16) / 9));
+  const height = Math.round((width * 9) / 16);
+  const left = Math.round((innerWidth * LYRICS_AT - width) / 2);
+  return {side: true, left, top: Math.round(top + (room - height) / 2), width, height};
+}
+// What the title and the controls of each form take at the bottom.
+const LEFT_VIDEO_FOOT = {bar: 140, card: 270, title: 300};
 function fitVideo(page) {
   const main = page?.querySelector('#main-panel');
   const player = main?.querySelector(':scope > ytmusic-player');
@@ -43,6 +67,7 @@ function fitVideo(page) {
   const next = Boolean(shown && full);
   let inView = null;
   if (!next) pictureSince = 0;
+  const atBefore = videoAt;
   if (next !== wasFull && !frameBefore && root.classList.contains('ytmls-fullscreen-open')) {
     // Under the fullscreen lyrics the change is a soft one of its own (fullscreen-video.js).
     if (next && waitForPicture(page, player)) return;
@@ -50,6 +75,8 @@ function fitVideo(page) {
     inView = globalThis.ytmlsFullscreenVideoChange?.(next, still);
   }
   root.classList.toggle('ytmls-am-video-full', next);
+  videoAt = next ? fullscreenVideoAt() : null;
+  root.classList.toggle('ytmls-am-video-side', Boolean(videoAt?.side));
   inView?.();
   if (!shown) {
     put({});
@@ -65,16 +92,24 @@ function fitVideo(page) {
       if (!page.style.getPropertyValue(VIDEO_VARS[2])) put({[VIDEO_VARS[2]]: 0, [VIDEO_VARS[3]]: 0});
       return;
     }
+    // On its way to its frame it is not where it will be: measured again after that.
+    if (videoGlide?.playState === 'running') {
+      if (atBefore?.side === videoAt.side) return;
+      videoGlide.cancel();
+    }
     const box = player.getBoundingClientRect();
     const was = name => parseFloat(page.style.getPropertyValue(name)) || 0;
     put({
-      '--ytmls-am-video-x': was('--ytmls-am-video-x') - box.left,
-      '--ytmls-am-video-y': was('--ytmls-am-video-y') - box.top
+      '--ytmls-am-video-x': was('--ytmls-am-video-x') - box.left + videoAt.left,
+      '--ytmls-am-video-y': was('--ytmls-am-video-y') - box.top + videoAt.top,
+      '--ytmls-am-video-w': videoAt.side ? videoAt.width : undefined
     });
-    if (!wasFull && frameBefore) openVideo(player, frameBefore);
+    const from = wasFull ? (atBefore && atBefore.side !== videoAt.side ? atBefore : null) : frameBefore;
+    if (from && videoAt.side) glideVideo(player, from);
+    else if (from) openVideo(player, from);
     return;
   }
-  if (wasFull && !inView) queueMicrotask(() => frameVideo(player));
+  if (wasFull && !inView) queueMicrotask(() => glideVideo(player, atBefore));
   // One of the page's forms gives the video its place (player-looks.css).
   if (playerLook()) {
     put({'--ytmls-am-video-max': lookPlaces?.artW ?? lookPlaces?.w});
@@ -99,11 +134,12 @@ function fitVideo(page) {
 }
 // The fullscreen lyrics open (their view is in the page, not drawn yet) or are gone (practice-fullscreen.js).
 let frameBefore = null; // the video's frame as the view opens
-globalThis.ytmlsFullscreenVideoSync = () => {
+// opening: false: only its place there changes.
+globalThis.ytmlsFullscreenVideoSync = (opening = true) => {
   const page = layoutEl()?.querySelector(':scope > ytmusic-player-page');
   if (!page) return;
   const player = page.querySelector('#main-panel > ytmusic-player');
-  if (document.getElementById('ytmls-fullscreen') && player?.hasAttribute('video-mode')) {
+  if (opening && document.getElementById('ytmls-fullscreen') && player?.hasAttribute('video-mode')) {
     frameBefore = player.getBoundingClientRect();
   }
   try {
@@ -153,7 +189,7 @@ function watchVideo(page, main, player) {
   videoMode = new MutationObserver(again);
   if (player)
     videoMode.observe(player, {attributes: true, attributeFilter: ['video-mode', 'is-advertisement-playing']});
-  videoMode.observe(root, {attributes: true, attributeFilter: ['data-ytmls-player-look']});
+  videoMode.observe(root, {attributes: true, attributeFilter: ['data-ytmls-player-look', 'data-ytmls-video-place']});
 }
 // ---------- Between the frame and the whole window ----------
 const VIDEO_EASE = 'cubic-bezier(0.3, 0.7, 0.2, 1)';
@@ -224,13 +260,15 @@ function openVideo(player, box) {
     timing
   );
 }
-function frameVideo(player) {
+let videoGlide = null;
+// From another place, whole: into a frame.
+function glideVideo(player, from) {
   const box = player.getBoundingClientRect();
-  if (!player.hasAttribute('video-mode') || !(box.width > 40) || !box.height || motionStill()) return;
-  const scale = Math.max(innerWidth / box.width, innerHeight / box.height);
-  const x = innerWidth / 2 - box.left - box.width / 2;
-  const y = innerHeight / 2 - box.top - box.height / 2;
-  player.animate(
+  if (!player.hasAttribute('video-mode') || !(box.width > 40) || !box.height || !from || motionStill()) return;
+  const scale = Math.max(from.width / box.width, from.height / box.height);
+  const x = from.left + from.width / 2 - box.left - box.width / 2;
+  const y = from.top + from.height / 2 - box.top - box.height / 2;
+  videoGlide = player.animate(
     [
       {translate: `${x}px ${y}px`, scale, transformOrigin: '50% 50%'},
       {translate: '0px 0px', scale: 1, transformOrigin: '50% 50%'}

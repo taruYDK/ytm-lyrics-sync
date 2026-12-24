@@ -40,8 +40,10 @@ function placeFullscreenCover(box) {
 function updateFullscreenNoLyrics(box, noLyrics = box.noLyrics) {
   if (noLyrics === undefined) return;
   box.noLyrics = noLyrics;
-  const video = document.documentElement.matches('.ytmls-am-video-full.ytmls-am-page-open');
-  const value = noLyrics && box.melt && !video ? 'beside' : String(noLyrics);
+  const root = document.documentElement;
+  const video = root.matches('.ytmls-am-video-full.ytmls-am-page-open');
+  const side = video ? root.matches('.ytmls-am-video-side') : box.melt;
+  const value = noLyrics && side ? 'beside' : String(noLyrics);
   setPracticeNoLyrics(box, value, box.querySelector('.ytmls-full-list'));
 }
 // Opening and closing: the lyrics and the controls of the one are gone before those of the other come (at

@@ -2770,6 +2770,23 @@ html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel {
   justify-content: flex-start !important;
   overflow: visible !important;
 }
+/* 動画の形：左だけ: in a frame beside the lyrics (video.js, fullscreenVideoAt), on the page's own background. */
+html.ytmls-am.ytmls-am-video-full.ytmls-am-video-side
+  ytmusic-player-page
+  #main-panel
+  > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER']) {
+  width: var(--ytmls-am-video-w) !important;
+  height: calc(var(--ytmls-am-video-w) * 9 / 16) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.4);
+}
+html.ytmls-am.ytmls-am-video-full.ytmls-am-video-side
+  ytmusic-player-page
+  #main-panel
+  > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER'])
+  video:not(#_):not(#_):not(#_) {
+  object-fit: contain !important;
+}
 /* Over the video the picture may be white or black behind 曲／動画: a darker ground with a fine light edge. */
 html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-av:not(#_) {
   background: rgb(0 0 0 / 0.42) !important;
@@ -4076,6 +4093,10 @@ html.ytmls-am-video-full.ytmls-am-page-open .ytmls-full-shade,
 #ytmls-fullscreen[data-melt='true'] > .ytmls-full-shade-controls {
   display: block;
 }
+/* 動画の形：左だけ: nothing of the video is under the letters. */
+html.ytmls-am-video-full.ytmls-am-page-open.ytmls-am-video-side #ytmls-fullscreen > .ytmls-full-shade {
+  display: none;
+}
 /* In several steps: with two there was an edge to be seen across the video. */
 .ytmls-full-shade-lyrics {
   background: linear-gradient(
@@ -4149,6 +4170,10 @@ html.ytmls-am-video-full.ytmls-am-page-open
 }
 .ytmls-full-look.is-video {
   background: #000;
+}
+.ytmls-full-look.is-side {
+  inset: auto;
+  border-radius: 14px;
 }
 .ytmls-full-look > canvas {
   width: 100%;

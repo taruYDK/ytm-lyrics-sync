@@ -442,7 +442,7 @@ test('album, playlist, artist and search pages get Apple-style looks only in the
   assert.doesNotMatch(shellCss, /filter: blur\(8px\)/);
   assert.match(
     fs.readFileSync(new URL('../extension/page/apple-shell.js', import.meta.url), 'utf8'),
-    /const rest = document\.hidden \|\| \(root\.classList\.contains\('ytmls-am-video-full'\) && root\.classList\.contains\('ytmls-am-page-open'\)\) \|\| root\.classList\.contains\('ytmls-am-page-moving'\) \|\| performance\.now\(\) < ambientScrollUntil;/
+    /const rest = document\.hidden \|\| \(root\.classList\.contains\('ytmls-am-video-full'\) && !root\.classList\.contains\('ytmls-am-video-side'\) && root\.classList\.contains\('ytmls-am-page-open'\)\) \|\| root\.classList\.contains\('ytmls-am-page-moving'\) \|\| performance\.now\(\) < ambientScrollUntil;/
   );
   const shellJs = fs.readFileSync(new URL('../extension/page/apple-shell.js', import.meta.url), 'utf8');
   assert.match(shellJs, /if \(open !== root\.classList\.contains\('ytmls-am-page-open'\)\) markPageMoving\(\);/);
@@ -1215,6 +1215,7 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
     };
     const c = vm.createContext({
       innerWidth,
+      innerHeight: 810,
       active: () => true,
       playerLook: () => (look ? 'under' : ''),
       lookPlaces: look,

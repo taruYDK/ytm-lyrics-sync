@@ -6,13 +6,14 @@ const read = path => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'ut
 
 function setup({
   video = false,
+  side = false,
   still = false,
   artwork = 'melt',
   page = {left: 60, top: 70, width: 400},
   width = 1440,
   height = 810
 } = {}) {
-  const root = {dataset: {}, matches: () => video};
+  const root = {dataset: {}, matches: selector => (selector === '.ytmls-am-video-side' ? side : video)};
   const part = name => ({
     name,
     kids: [],
@@ -98,6 +99,10 @@ test('溶かす: without lyrics the note stands in their place, but not over the
   context.updateFullscreenNoLyrics(box, true);
   context.updateFullscreenNoLyrics(box, false);
   assert.deepEqual(notes, ['beside', 'false']);
+  // The video in its frame (動画の形：左だけ) leaves the place beside it free too.
+  const framed = setup({video: true, side: true, artwork: 'square'});
+  framed.context.updateFullscreenNoLyrics(framed.box, true);
+  assert.deepEqual(framed.notes, ['beside']);
   for (const options of [{video: true}, {artwork: 'square'}]) {
     const other = setup(options);
     other.context.placeFullscreenCover(other.box);
@@ -201,11 +206,12 @@ test('settings: all that is for the fullscreen lyrics stands under one heading, 
   assert.deepEqual(ids, [
     'fullscreenVideoLook',
     'fullscreenArtwork',
+    'fullscreenVideoPlace',
     'fullscreenProgressLineToggle',
     'fullscreenIdleCenterToggle'
   ]);
   // Found by 全画面 in the search too, though their names no longer say it.
-  assert.equal([...part.matchAll(/data-search="全画面 /g)].length, 4);
+  assert.equal([...part.matchAll(/data-search="全画面 /g)].length, 5);
 });
 
 test('settings search: a heading with nothing left under it is hidden', () => {

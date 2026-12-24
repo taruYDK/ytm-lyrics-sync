@@ -143,7 +143,7 @@ function applySettingChanges(changes) {
     applySettings();
     scheduleTrackingRealignment();
   }
-  if (changes.wordGlow || changes.showAvToggle || changes.playerLook) applySettings();
+  if (changes.wordGlow || changes.showAvToggle || changes.playerLook || changes.fullscreenVideoPlace) applySettings();
   if (changes.lyricsWeight || changes.lyricsSpacing) applyLyricsTypeSettings();
   // Turned on in the outro: the card comes now; turned off: it goes.
   if (changes.outroNextSong && typeof showOutroNext === 'function') {

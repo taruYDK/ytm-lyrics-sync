@@ -210,3 +210,51 @@ test('the video: in a frame on the page, over the window in fullscreen, moving b
   );
   assert.match(js, /globalThis\.ytmlsFullscreenVideoSync\?\.\(\);[\s\S]{0,140}refreshPracticeFullscreen\(\);/);
 });
+
+test('動画の形：左だけ: a frame before the lyrics, clear of the controls; the whole window without the lyrics', () => {
+  const source = read('src/apple-shell/video.js');
+  const code = source.slice(source.indexOf('let videoAt = null;'), source.indexOf('function fitVideo'));
+  const at = Number(read('src/apple-shell/player-looks.js').match(/const LYRICS_AT = ([\d.]+);/)[1]);
+  const place = (width, height, {choice = 'left', look = 'bar', lyricsOff} = {}) =>
+    vm.runInNewContext(`${code}; fullscreenVideoAt()`, {
+      LYRICS_AT: at,
+      innerWidth: width,
+      innerHeight: height,
+      root: {dataset: {ytmlsVideoPlace: choice}},
+      document: {getElementById: () => ({dataset: {look, lyricsOff}})}
+    });
+  for (const [width, height] of [
+    [980, 560],
+    [1100, 900],
+    [1912, 994],
+    [2560, 1300]
+  ]) {
+    for (const [look, foot] of [
+      ['bar', 130],
+      ['card', 260],
+      ['title', 290]
+    ]) {
+      const p = place(width, height, {look});
+      const name = `${width}x${height} ${look}`;
+      assert.ok(p.side && p.left >= 0.029 * width && p.left + p.width <= (at - 0.029) * width, name);
+      assert.ok(p.top >= 56 && p.top + p.height <= height - foot, name);
+      assert.ok(Math.abs(p.height - (p.width * 9) / 16) <= 1, name);
+    }
+  }
+  const whole = {side: false, left: 0, top: 0, width: 1440, height: 810};
+  assert.deepEqual({...place(1440, 810, {choice: 'full'})}, whole);
+  assert.deepEqual({...place(1440, 810, {lyricsOff: 'true'})}, whole, '歌詞 off');
+  assert.equal(place(960, 810).side, false, 'no room beside the lyrics');
+  // Its place is not measured while it glides (it stood 18px too low for a moment).
+  assert.match(
+    source,
+    /if \(videoGlide\?\.playState === 'running'\) \{\s*if \(atBefore\?\.side === videoAt\.side\) return;/
+  );
+  // The moving background is seen around it, so it does not rest there.
+  assert.match(read('src/apple-shell/ambient.js'), /!root\.classList\.contains\('ytmls-am-video-side'\)/);
+  const options = read('extension/popup/popup.html').split('<select id="fullscreenVideoPlace" data-segmented>')[1];
+  assert.deepEqual(
+    [...options.split('</select>')[0].matchAll(/value="(\w+)"/g)].map(([, value]) => value),
+    ['full', 'left']
+  );
+});

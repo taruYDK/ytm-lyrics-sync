@@ -155,7 +155,8 @@ function applySettings() {
   }
   // YouTube Music's 曲／動画 switch hidden (playing-screen.css).
   setData(document.documentElement, 'ytmlsAvHidden', String(Boolean(STATE.enabled && STATE.showAvToggle === false)));
-  // How the video is shown (apple-shell.js fitVideo, apple-shell.css).
+  // Where the video is behind the fullscreen lyrics (apple-shell.js fitVideo).
+  setData(document.documentElement, 'ytmlsVideoPlace', STATE.enabled ? STATE.fullscreenVideoPlace || 'full' : 'full');
   // The form of the Now Playing page (apple-shell.js fitPlayerLook, player-looks.css).
   setData(document.documentElement, 'ytmlsPlayerLook', STATE.enabled ? STATE.playerLook || 'under' : '');
   if (resyncButtonEl && resyncButtonEl.hidden !== !STATE.enabled) resyncButtonEl.hidden = !STATE.enabled;

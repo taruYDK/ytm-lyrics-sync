@@ -377,6 +377,7 @@ const PAGE_SETTINGS = [
   'playerLook',
   'fullscreenVideoLook',
   'fullscreenArtwork',
+  'fullscreenVideoPlace',
   'lyricsWeight',
   'lyricsSpacing',
   'providerOrder',
@@ -1137,7 +1138,7 @@ function applySettingChanges(changes) {
     applySettings();
     scheduleTrackingRealignment();
   }
-  if (changes.wordGlow || changes.showAvToggle || changes.playerLook) applySettings();
+  if (changes.wordGlow || changes.showAvToggle || changes.playerLook || changes.fullscreenVideoPlace) applySettings();
   if (changes.lyricsWeight || changes.lyricsSpacing) applyLyricsTypeSettings();
   // Turned on in the outro: the card comes now; turned off: it goes.
   if (changes.outroNextSong && typeof showOutroNext === 'function') {
@@ -3685,7 +3686,8 @@ function applySettings() {
   }
   // YouTube Music's 曲／動画 switch hidden (playing-screen.css).
   setData(document.documentElement, 'ytmlsAvHidden', String(Boolean(STATE.enabled && STATE.showAvToggle === false)));
-  // How the video is shown (apple-shell.js fitVideo, apple-shell.css).
+  // Where the video is behind the fullscreen lyrics (apple-shell.js fitVideo).
+  setData(document.documentElement, 'ytmlsVideoPlace', STATE.enabled ? STATE.fullscreenVideoPlace || 'full' : 'full');
   // The form of the Now Playing page (apple-shell.js fitPlayerLook, player-looks.css).
   setData(document.documentElement, 'ytmlsPlayerLook', STATE.enabled ? STATE.playerLook || 'under' : '');
   if (resyncButtonEl && resyncButtonEl.hidden !== !STATE.enabled) resyncButtonEl.hidden = !STATE.enabled;
@@ -13843,6 +13845,8 @@ function createFullscreenVideoButtons(box) {
   box.nowLyrics = add(row, '歌詞', () => {
     box.dataset.lyricsOff = String(box.dataset.lyricsOff !== 'true');
     updateFullscreenVideoButtons(box);
+    // 動画の形：左だけ: the video takes the whole window without the lyrics.
+    globalThis.ytmlsFullscreenVideoSync?.(false);
   });
   box.nowLyrics.className = 'ytmls-full-lyrics-switch';
   const sides = fullscreenNowPart('div', 'ytmls-full-av', {role: 'group', 'aria-label': '曲と動画'});
@@ -13935,6 +13939,13 @@ globalThis.ytmlsFullscreenVideoChange = (toVideo, still) => {
 function copyFullscreenVideo(box, still) {
   const copy = fullscreenNowPart('div', 'ytmls-full-look is-video', {'aria-hidden': 'true'});
   if (still) copy.append(still);
+  // In its frame beside the lyrics (動画の形：左だけ): only that, there are no shades.
+  if (document.documentElement.matches('.ytmls-am-video-side')) {
+    const at = document.querySelector('ytmusic-player-page #main-panel > ytmusic-player').getBoundingClientRect();
+    copy.classList.add('is-side');
+    for (const side of ['left', 'top', 'width', 'height']) copy.style[side] = `${at[side]}px`;
+    return copy;
+  }
   for (const shade of box.querySelectorAll(':scope > .ytmls-full-shade')) {
     const same = shade.cloneNode();
     same.style.opacity = getComputedStyle(shade).opacity;
@@ -13999,8 +14010,10 @@ function placeFullscreenCover(box) {
 function updateFullscreenNoLyrics(box, noLyrics = box.noLyrics) {
   if (noLyrics === undefined) return;
   box.noLyrics = noLyrics;
-  const video = document.documentElement.matches('.ytmls-am-video-full.ytmls-am-page-open');
-  const value = noLyrics && box.melt && !video ? 'beside' : String(noLyrics);
+  const root = document.documentElement;
+  const video = root.matches('.ytmls-am-video-full.ytmls-am-page-open');
+  const side = video ? root.matches('.ytmls-am-video-side') : box.melt;
+  const value = noLyrics && side ? 'beside' : String(noLyrics);
   setPracticeNoLyrics(box, value, box.querySelector('.ytmls-full-list'));
 }
 // Opening and closing: the lyrics and the controls of the one are gone before those of the other come (at

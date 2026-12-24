@@ -23,6 +23,8 @@ function createFullscreenVideoButtons(box) {
   box.nowLyrics = add(row, '歌詞', () => {
     box.dataset.lyricsOff = String(box.dataset.lyricsOff !== 'true');
     updateFullscreenVideoButtons(box);
+    // 動画の形：左だけ: the video takes the whole window without the lyrics.
+    globalThis.ytmlsFullscreenVideoSync?.(false);
   });
   box.nowLyrics.className = 'ytmls-full-lyrics-switch';
   const sides = fullscreenNowPart('div', 'ytmls-full-av', {role: 'group', 'aria-label': '曲と動画'});
@@ -115,6 +117,13 @@ globalThis.ytmlsFullscreenVideoChange = (toVideo, still) => {
 function copyFullscreenVideo(box, still) {
   const copy = fullscreenNowPart('div', 'ytmls-full-look is-video', {'aria-hidden': 'true'});
   if (still) copy.append(still);
+  // In its frame beside the lyrics (動画の形：左だけ): only that, there are no shades.
+  if (document.documentElement.matches('.ytmls-am-video-side')) {
+    const at = document.querySelector('ytmusic-player-page #main-panel > ytmusic-player').getBoundingClientRect();
+    copy.classList.add('is-side');
+    for (const side of ['left', 'top', 'width', 'height']) copy.style[side] = `${at[side]}px`;
+    return copy;
+  }
   for (const shade of box.querySelectorAll(':scope > .ytmls-full-shade')) {
     const same = shade.cloneNode();
     same.style.opacity = getComputedStyle(shade).opacity;

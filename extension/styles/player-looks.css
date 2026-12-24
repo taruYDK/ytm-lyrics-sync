@@ -618,7 +618,8 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
 }
 /* Without lyrics (and while they are looked for) their place has the note, about where the line being
    sung would be: as high as the list leaves between its spaces. */
-#ytmls-fullscreen[data-melt='true']:not([data-no-lyrics='true']) .ytmls-full-empty {
+:is(#ytmls-fullscreen[data-melt='true'], html.ytmls-am-video-side #ytmls-fullscreen):not([data-no-lyrics='true'])
+  .ytmls-full-empty {
   display: grid;
   align-content: center;
   min-height: calc(78vh - max(22vh, 246px));

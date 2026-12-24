@@ -296,7 +296,9 @@ function ambientTickMeasured() {
   // over the whole window (behind the fullscreen lyrics).
   const rest =
     document.hidden ||
-    (root.classList.contains('ytmls-am-video-full') && root.classList.contains('ytmls-am-page-open')) ||
+    (root.classList.contains('ytmls-am-video-full') &&
+      !root.classList.contains('ytmls-am-video-side') &&
+      root.classList.contains('ytmls-am-page-open')) ||
     root.classList.contains('ytmls-am-page-moving') ||
     performance.now() < ambientScrollUntil;
   const seconds = ambientSeconds();
