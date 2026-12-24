@@ -148,9 +148,6 @@ html.music-glass-hide-scrollbar #ytmls-more .ytmls-more-body {
   font-weight: 600 !important;
   color: rgb(var(--lg-ink) / 0.6) !important;
 }
-#ytmls-more .ytmls-menu-label::after {
-  display: none !important;
-}
 #ytmls-more .ytmls-menu-group > .ytmls-tool-button,
 #ytmls-more .ytmls-diagnostic-details > summary {
   display: flex !important;
@@ -190,11 +187,6 @@ html.music-glass-hide-scrollbar #ytmls-more .ytmls-more-body {
 }
 #ytmls-more .ytmls-menu-group > .ytmls-tool-button:disabled {
   opacity: 0.38 !important;
-}
-#ytmls-more .ytmls-menu-hint {
-  display: block;
-  padding: 0 12px 0 42px;
-  color: rgb(var(--lg-ink) / 0.62);
 }
 /* 診断情報: a row like the others, with a chevron that turns when it opens. */
 #ytmls-more .ytmls-diagnostic-details > summary {
@@ -257,9 +249,6 @@ html #ytmls-more[open] > .ytmls-more-menu {
 }
 :is(#ytmls-more > .ytmls-more-menu, #ytmls-panel #ytmls-tools-pane, #ytmls-track-offset-popover) {
   text-shadow: var(--lg-text-lift);
-}
-#ytmls-more .ytmls-menu-label::after {
-  border-top-color: rgb(var(--lg-ink) / 0.14);
 }
 
 /* ---------- Glass pills: header buttons, badge, player bar and fullscreen controls ---------- */
@@ -692,16 +681,6 @@ html #ytmls-more .ytmls-glass-segment[data-lens='true'] > .ytmls-tool-button.ytm
     inset 0 1px 3px rgb(0 0 0 / 0.1),
     inset 0 0 0 1px rgb(0 0 0 / 0.06);
 }
-#ytmls-tools-pane .ytmls-reading-preview {
-  border-radius: 12px !important;
-  border-color: rgb(255 255 255 / 0.06) !important;
-  background: rgb(0 0 0 / 0.18) !important;
-  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.25);
-}
-:root[data-ytmls-theme='light'] #ytmls-tools-pane .ytmls-reading-preview {
-  background: rgb(255 255 255 / 0.6) !important;
-  border-color: rgb(0 0 0 / 0.06) !important;
-}
 /* Timing slider knob: a small glass bead. */
 #ytmls-track-offset-popover .ytmls-track-offset-range::-webkit-slider-thumb {
   width: 26px;
@@ -908,13 +887,13 @@ details[data-closing='true'] > summary {
 /* Small secondary text on glass (track name, help, status, candidate details): dimmer than this
    was hard to read over a bright cover, even through the denser fill. */
 :is(#ytmls-tools-pane, #ytmls-track-offset-popover)
-  :is(.ytmls-track-offset-track, .ytmls-track-offset-help, .ytmls-candidate-meta, .ytmls-recommendation-note) {
+  :is(.ytmls-track-offset-track, .ytmls-track-offset-help, .ytmls-candidate-meta, .ytmls-tools-note) {
   color: rgb(var(--lg-ink) / 0.84) !important;
 }
 
 /* Vibrancy, like Apple's secondary labels: section titles, icons and chevrons are lightened by the
    color behind the glass instead of being a flat grey. Dark theme only (plus-lighter needs a dark base). */
-:root:not([data-ytmls-theme='light']) #ytmls-more :is(.ytmls-menu-label, .ytmls-menu-hint) {
+:root:not([data-ytmls-theme='light']) #ytmls-more .ytmls-menu-label {
   color: rgb(255 255 255 / 0.78) !important;
   mix-blend-mode: plus-lighter;
 }
@@ -965,7 +944,7 @@ details[data-closing='true'] > summary {
   box-sizing: border-box;
   height: auto !important;
   margin: 0 !important;
-  padding: 0 12px !important;
+  padding: 0 9px !important;
   border: 0 !important;
   border-radius: 14px !important;
   background: transparent !important;
@@ -1486,9 +1465,6 @@ html.music-glass
   :is(.hint, .ytmls-local-message, p) {
   color: rgb(255 255 255 / 0.72);
 }
-:root:not([data-ytmls-theme='light']) #ytmls-tools-pane .ytmls-recommendation-note {
-  color: rgb(255 255 255 / 0.84) !important;
-}
 :root:not([data-ytmls-theme='light']) #ytmls-tools-pane .ytmls-candidate-row {
   background: rgb(255 255 255 / 0.07) !important;
   border-color: transparent !important;
@@ -1552,49 +1528,32 @@ html.music-glass.ytmls-external-lyrics-open
   tp-yt-paper-tab:is([aria-selected='true'], .iron-selected):not(.ytmls-external-native-label) {
   color: rgb(255 255 255 / 0.84) !important;
 }
-/* その他: compact rows, so the whole menu fits on screen (the "only after loading" notes stay as
-   small lines under their rows, closer). */
+/* その他: compact rows, so the whole menu fits on screen. */
 #ytmls-more .ytmls-menu-group > .ytmls-tool-button,
 #ytmls-more .ytmls-diagnostic-details > summary {
   min-height: 32px;
   font-size: 13.5px !important;
   gap: 10px;
 }
-#ytmls-more .ytmls-menu-label {
-  padding: 4px 12px 2px !important;
-}
-#ytmls-more .ytmls-menu-hint {
-  margin: -3px 0 2px;
-  padding-left: 40px;
-  font-size: 10.5px;
-  line-height: 1.3;
-}
 #ytmls-more .ytmls-menu-group + .ytmls-menu-group {
   margin-top: 4px;
   padding-top: 4px;
 }
-#ytmls-more .ytmls-size-presets {
-  margin: 2px 4px 4px !important;
-}
-/* The whole menu without scrolling (helpful-ui.js packMoreMenu): rows waiting for the lyrics lose the
-   line under each of them (they are faded already), and on a short window the rows get a little lower. */
-#ytmls-more .ytmls-hints-merged .ytmls-menu-hint[data-common] {
-  display: none;
-}
+/* The whole menu without scrolling (helpful-ui.js packMoreMenu): on a short window the rows get a little lower. */
 #ytmls-more .ytmls-menu-compact .ytmls-menu-group > button,
 #ytmls-more .ytmls-menu-compact .ytmls-diagnostic-details > summary,
 html #ytmls-more .ytmls-menu-compact .ytmls-diagnostics-button:not(#_) {
   min-height: 28px;
 }
-#ytmls-more .ytmls-menu-compact .ytmls-menu-label {
-  padding: 2px 12px 1px !important;
-}
 #ytmls-more .ytmls-menu-compact .ytmls-menu-group + .ytmls-menu-group {
   margin-top: 2px;
   padding-top: 2px;
 }
-#ytmls-more .ytmls-menu-compact .ytmls-size-presets {
-  margin: 0 4px 2px !important;
+#ytmls-more .ytmls-menu-compact #ytmls-practice-controls {
+  gap: 3px 6px;
+}
+html #ytmls-more .ytmls-menu-compact .ytmls-menu-switch-row:not(#_) {
+  min-height: 44px;
 }
 /* A song without YouTube Music lyrics: the extension's 歌詞 button lets presses through to the tab
    underneath, so the bead can be dragged from 歌詞 too (choosing it there opens those lyrics). */
@@ -1641,26 +1600,27 @@ html.music-glass.ytmls-external-lyrics-open
   color: rgb(var(--lg-ink) / 0.8);
 }
 #ytmls-more .ytmls-menu-footer .ytmls-diagnostic-details > summary {
-  min-height: 34px;
-  font-size: 13px !important;
   color: rgb(var(--lg-ink) / 0.85) !important;
 }
 
 /* ---------- 歌詞候補: a quieter list ----------
-   Each candidate is its own rounded row with a little space between (no box inside a box), the
-   name with its sync detail, line count and recommendation on one small line under it, and a
-   round pin button at the right. The chosen one is tinted with the cover's color and checked. */
+   Each candidate is its own rounded row of one line with a little space between (no box inside a box):
+   the name, then おすすめ, its sync detail and line count at the right, and a round pin button at the
+   end. The chosen one is tinted with the cover's color and checked. */
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row {
   display: flex;
   align-items: center;
   gap: 8px;
   box-sizing: border-box;
-  margin: 0 0 6px !important;
-  padding: 4px 6px 4px 4px !important;
+  margin: 0 !important;
+  padding: 3px 5px 3px 3px !important;
   border: 0 !important;
   border-radius: 14px !important;
   background: rgb(var(--lg-ink) / 0.06) !important;
   box-shadow: none !important;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row + .ytmls-candidate-row {
+  margin-top: 5px !important;
 }
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row::before {
   display: none !important;
@@ -1675,16 +1635,18 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row:has(.ytmls-candidate-it
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-item {
   flex: 1 1 auto !important;
   min-width: 0;
-  padding: 8px 10px !important;
+  min-height: 32px;
+  padding: 0 10px !important;
   background: transparent !important;
   box-shadow: none !important;
   border: 0 !important;
 }
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-text {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-label {
   font-size: 14px !important;
@@ -1694,10 +1656,11 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-label {
 }
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-sub {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
-  gap: 2px 10px;
+  gap: 10px;
   font-size: 12px;
+  white-space: nowrap;
 }
 html:root #ytmls-panel #ytmls-tools-pane .ytmls-candidate-sub .ytmls-recommendation-badge.ytmls-recommendation-badge {
   display: inline-flex;
@@ -1713,11 +1676,11 @@ html:root #ytmls-panel #ytmls-tools-pane .ytmls-candidate-sub .ytmls-recommendat
   white-space: nowrap;
 }
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-pin {
-  flex: 0 0 34px !important;
-  width: 34px !important;
-  min-width: 34px !important;
-  max-width: 34px !important;
-  height: 34px !important;
+  flex: 0 0 30px !important;
+  width: 30px !important;
+  min-width: 30px !important;
+  max-width: 30px !important;
+  height: 30px !important;
   min-height: 0 !important;
   padding: 0 !important;
   gap: 0 !important;
@@ -1795,8 +1758,8 @@ html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
    (they kept the older 14px / 38px rows and the browser's button font). */
 #ytmls-more #ytmls-playback-menu > :is(#ytmls-resync-button, #ytmls-track-offset-button) {
   min-height: 32px !important;
-  font-size: 13.5px !important;
-  gap: 10px !important;
+  font-size: 13px !important;
+  gap: 8px !important;
   font-family: inherit !important;
 }
 
@@ -1959,9 +1922,7 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
   background: none;
 }
 
-/* その他 → 表示: this song's ふりがな / カタカナ読み / ローマ字 / 和訳 as rows that show a ✓ at the right end
-   while on (practice.js), like the items in Apple's menus, and 共通設定に戻す while the song has its own
-   settings. */
+/* その他 → 表示: the letters on the tiles ふりがな / カタカナ / ローマ字 / 和訳 (practice-menu.js). */
 #ytmls-more [data-icon='kana'] {
   --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ctext x='12' y='17.5' text-anchor='middle' font-family='-apple-system,Hiragino Sans,Noto Sans JP,sans-serif' font-size='15' font-weight='700' fill='black'%3E%E3%81%82%3C/text%3E%3C/svg%3E");
 }
@@ -1977,26 +1938,19 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
 #ytmls-more [data-icon='reset'] {
   --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12a8 8 0 1 0 2.4-5.7'/%3E%3Cpath d='M4 4v4.5h4.5'/%3E%3C/svg%3E");
 }
-#ytmls-more .ytmls-menu-switch-row .ytmls-menu-name {
-  flex: 1 1 auto;
-}
-/* A short note as the row's second line (the 和訳 one), like a subtitle in iOS settings. */
-#ytmls-more .ytmls-menu-name > .ytmls-menu-sub {
-  display: block;
-  margin-top: 2px;
+/* A short note under the tiles (what 和訳 is doing). */
+#ytmls-more .ytmls-menu-sub {
+  padding: 0 10px 2px;
   font-size: 11px;
   font-weight: 400;
   line-height: 1.3;
   white-space: normal;
   text-wrap: balance;
-  color: rgb(var(--lg-ink) / 0.6);
+  color: rgb(var(--lg-ink) / 0.72);
   animation: ytmls-menu-sub-in 0.24s ease-out;
 }
-#ytmls-more .ytmls-menu-name > .ytmls-menu-sub[hidden] {
+#ytmls-more .ytmls-menu-sub[hidden] {
   display: none;
-}
-#ytmls-more .ytmls-menu-switch-row:has(> .ytmls-menu-name > .ytmls-menu-sub:not([hidden])) {
-  padding-block: 5px !important;
 }
 @keyframes ytmls-menu-sub-in {
   from {
@@ -2005,7 +1959,7 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #ytmls-more .ytmls-menu-name > .ytmls-menu-sub {
+  #ytmls-more .ytmls-menu-sub {
     animation: none;
   }
 }
@@ -2053,9 +2007,21 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
   background: rgb(0 0 0 / 0.05);
   color: #1c1c1e;
 }
-#ytmls-tools-pane > .ytmls-tools-heading,
-#ytmls-tools-pane > :first-child + .ytmls-tools-heading {
-  padding-right: 40px;
+/* The title and its short note on one line, clear of the ×. */
+#ytmls-panel #ytmls-tools-pane > .ytmls-tools-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  margin: 0 0 10px;
+  padding-right: 36px;
+}
+#ytmls-tools-pane .ytmls-tools-note {
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.45;
 }
 #ytmls-tools-pane [data-pane-close='true'] {
   display: none !important;
@@ -2282,15 +2248,15 @@ html #ytmls-fullscreen .ytmls-full-close:not(#_) svg {
 }
 
 /* ---------- Pane buttons laid out like a Mac dialog ----------
-   The main action sits at the right end (ytmls-actions-end pushes it, or キャンセル before it, to the
+   The main action sits at the right end (ytmls-actions-end pushes it to the
    right), other actions stay on the left; actions that delete are red text (ytmls-tools-destructive). */
-:is(.ytmls-manual-actions, .ytmls-edit-actions, .ytmls-reading-actions) {
+:is(.ytmls-edit-actions, .ytmls-reading-actions) {
   align-items: center;
 }
-:is(.ytmls-manual-actions, .ytmls-edit-actions, .ytmls-reading-actions) > .ytmls-actions-end {
+:is(.ytmls-edit-actions, .ytmls-reading-actions) > .ytmls-actions-end {
   margin-left: auto;
 }
-:is(.ytmls-manual-actions, .ytmls-edit-actions, .ytmls-reading-actions) > .ytmls-actions-end ~ * {
+:is(.ytmls-edit-actions, .ytmls-reading-actions) > .ytmls-actions-end ~ * {
   margin-left: 0;
 }
 html #ytmls-tools-pane .ytmls-tools-destructive:not(#_) {
@@ -2303,17 +2269,96 @@ html #ytmls-tools-pane .ytmls-tools-destructive:not(#_):disabled {
   color: rgb(var(--lg-ink) / 0.4) !important;
 }
 
-/* ---------- The "…" menu, like Apple's menus ----------
-   On/off items show a ✓ in the accent colour at the right end (no switch). The text size is a small
-   palette of three "A"s of growing size (the words 小・中・大 stay as the buttons' names). Section titles
-   are small and light; the sync-health dot stays on the player bar's button, not on the menu's clock;
-   診断情報 opens into two ordinary menu items (and its summary as small grey text). */
+/* ---------- The "…" menu, short enough to be seen whole ----------
+   表示: the text size as a small palette of three "A"s of growing size (the words 小・中・大 stay as the
+   buttons' names), then the four readings as tiles side by side that light up, with a ✓ in the corner,
+   while on. The other items stand two to a row. 診断情報 opens into two ordinary menu items (and its
+   summary as small grey text) over the menu's whole width. */
+html #ytmls-more > .ytmls-more-menu:not(#_) {
+  width: min(312px, calc(100vw - 32px));
+}
+#ytmls-more .ytmls-menu-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+html
+  #ytmls-more
+  :is(.ytmls-menu-group > button:not(.ytmls-menu-switch-row), .ytmls-diagnostic-details > summary):not(#_) {
+  gap: 8px !important;
+  padding: 0 9px !important;
+  font-size: 13px !important;
+  white-space: nowrap;
+}
+#ytmls-more #ytmls-practice-controls {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px 6px;
+}
+#ytmls-more #ytmls-practice-controls > *,
+#ytmls-more #ytmls-playback-menu > #ytmls-track-offset-button,
+#ytmls-more #ytmls-playback-menu > button:only-of-type {
+  grid-column: 1 / -1;
+}
+#ytmls-more #ytmls-practice-controls > .ytmls-menu-label {
+  grid-column: 1 / 2;
+  align-self: center;
+  padding: 2px 0 0 10px;
+}
+html #ytmls-more #ytmls-practice-controls > .ytmls-menu-reset:not(#_) {
+  grid-column: 2 / -1;
+  justify-self: end;
+  width: auto;
+  min-height: 24px;
+  gap: 5px;
+  padding: 0 9px !important;
+  font-size: 11.5px !important;
+}
+html #ytmls-more #ytmls-practice-controls > .ytmls-menu-reset:not(#_)::before {
+  flex-basis: 13px;
+  width: 13px;
+  height: 13px;
+}
+#ytmls-more #ytmls-practice-controls > .ytmls-menu-reset:disabled {
+  visibility: hidden;
+}
+html #ytmls-more #ytmls-practice-controls > .ytmls-menu-switch-row:not(#_) {
+  position: relative;
+  grid-column: auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 52px;
+  padding: 0 !important;
+  border-radius: 13px !important;
+  background: rgb(var(--lg-ink) / 0.07) !important;
+  font-size: 11px !important;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+html #ytmls-more #ytmls-practice-controls > .ytmls-menu-switch-row:not(#_)::before {
+  flex-basis: 20px;
+  width: 20px;
+  height: 20px;
+}
+html #ytmls-more #ytmls-practice-controls > .ytmls-menu-switch-row:not(#_):not(:disabled):is(:hover, :focus-visible) {
+  background: rgb(var(--lg-ink) / 0.13) !important;
+}
+html #ytmls-more #ytmls-practice-controls > .ytmls-menu-switch-row[aria-checked='true']:not(#_) {
+  background: color-mix(in srgb, var(--lg-accent) 46%, transparent) !important;
+}
+html
+  #ytmls-more
+  #ytmls-practice-controls
+  > .ytmls-menu-switch-row[aria-checked='true']:not(#_):is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--lg-accent) 58%, transparent) !important;
+}
 #ytmls-more .ytmls-menu-check {
-  flex: 0 0 auto;
-  width: 14px;
-  height: 14px;
-  margin: 0 2px 0 auto;
-  background: var(--lg-accent);
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 10px;
+  height: 10px;
+  background: currentColor;
   opacity: 0;
   transform: scale(0.6);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-7' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
@@ -2326,13 +2371,30 @@ html #ytmls-tools-pane .ytmls-tools-destructive:not(#_):disabled {
   opacity: 1;
   transform: none;
 }
-#ytmls-more .ytmls-menu-switch-row:disabled > .ytmls-menu-check {
-  background: rgb(var(--lg-ink) / 0.5);
-}
 @media (prefers-reduced-motion: reduce) {
   #ytmls-more .ytmls-menu-check {
     transition: none;
   }
+}
+#ytmls-more #ytmls-practice-controls > .ytmls-size-presets {
+  margin: 0;
+}
+/* 設定… and 診断情報 on one line; what 診断情報 opens lies under both. */
+#ytmls-more .ytmls-menu-footer > * {
+  grid-row: 1;
+}
+#ytmls-more .ytmls-menu-footer > #ytmls-open-settings {
+  position: relative;
+  z-index: 1;
+  grid-column: 1;
+  align-self: start;
+}
+#ytmls-more .ytmls-menu-footer > .ytmls-diagnostic-details {
+  grid-column: 1 / -1;
+}
+html #ytmls-more .ytmls-menu-footer > .ytmls-diagnostic-details > summary:not(#_) {
+  width: 50%;
+  margin-left: 50%;
 }
 
 html #ytmls-more .ytmls-size-presets > button:not(#_) {
@@ -2374,7 +2436,7 @@ html #ytmls-more .ytmls-diagnostic-details #ytmls-diagnostics:not(#_) {
 }
 html #ytmls-more .ytmls-diagnostic-details .ytmls-diagnostics-summary:not(#_) {
   order: 2;
-  padding: 4px 12px 2px 42px;
+  padding: 4px 9px 2px 35px;
   white-space: normal;
 }
 html #ytmls-more .ytmls-diagnostics-buttons:not(#_) {
@@ -2386,16 +2448,16 @@ html #ytmls-more .ytmls-diagnostics-button:not(#_) {
   /* The same gap, height and size as the rows above (the icons and words line up with 設定…). */
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   min-height: 32px;
-  padding: 0 12px;
+  padding: 0 9px;
   box-sizing: border-box;
   border: 0;
   border-radius: 10px;
   background: transparent;
   color: rgb(var(--lg-ink) / 0.94);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -2419,9 +2481,9 @@ html #ytmls-more .ytmls-diagnostics-button[data-icon]:not(#_)::before {
 
 /* ---------- The panes opened from the "…" menu, like Apple's sheets ----------
    Text fields are plain filled rounded fields (no inner shadow, no rim); the one being typed in gets
-   the soft accent ring of a Mac focus ring instead of a bright glow. 歌詞を検索's two fields are one
-   rounded group with a label on the left of each row (a form in Apple's settings). Field titles above
-   a field (編集する行 and the others) are small grey text, not bold headings; LRC times line up. */
+   the soft accent ring of a Mac focus ring instead of a bright glow. 歌詞を検索's two fields, and the
+   reading and its preview in ふりがなを編集, are one rounded group side by side, each named in small grey
+   letters over it (under each other in a narrow pane); LRC times line up. */
 html
   #ytmls-tools-pane
   :is(input[type='text'], input[type='search'], input[type='number'], input:not([type]), textarea, select):not(#_) {
@@ -2448,12 +2510,25 @@ html #ytmls-tools-pane :is(textarea, input[type='text']):not(#_):focus {
   line-height: 1.55;
 }
 
-#ytmls-tools-pane .ytmls-manual-form {
+#ytmls-tools-pane > :is(.ytmls-manual-form, #ytmls-reading-form) {
+  container-type: inline-size;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: 8px;
+}
+#ytmls-tools-pane > .ytmls-manual-form {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+#ytmls-tools-pane .ytmls-manual-form > .ytmls-tools-secondary {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+html #ytmls-tools-pane .ytmls-manual-form > button[hidden]:not(#_) {
+  display: none;
 }
 #ytmls-tools-pane .ytmls-form-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   border-radius: 10px;
   background: rgb(var(--lg-ink) / 0.08);
   overflow: hidden;
@@ -2461,52 +2536,44 @@ html #ytmls-tools-pane :is(textarea, input[type='text']):not(#_):focus {
 #ytmls-tools-pane .ytmls-form-row {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 40px;
-  padding: 0 12px;
+  flex-direction: column;
+  min-width: 0;
+  padding: 7px 12px 6px;
+}
+#ytmls-tools-pane label.ytmls-form-row {
   cursor: text;
 }
-#ytmls-tools-pane .ytmls-form-row + .ytmls-form-row::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 12px;
-  right: 0;
-  height: 0.5px;
-  background: rgb(var(--lg-ink) / 0.18);
+#ytmls-tools-pane .ytmls-form-row + .ytmls-form-row {
+  border-left: 1px solid rgb(var(--lg-ink) / 0.16);
 }
 #ytmls-tools-pane .ytmls-form-label {
-  flex: 0 0 6.5em;
-  font-size: 13px;
-  color: rgb(var(--lg-ink) / 0.82);
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: rgb(var(--lg-ink) / 0.72);
 }
-html #ytmls-tools-pane .ytmls-form-row > input:not(#_) {
-  flex: 1 1 auto;
+/* No box and no ring of their own (the row's tint marks the field being typed in). */
+html #ytmls-tools-pane .ytmls-form-row > :is(input, textarea):not(#_):not(#_) {
   min-width: 0;
-  min-height: 40px;
   padding: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
   font-size: 13.5px;
 }
+html #ytmls-tools-pane .ytmls-form-row > input:not(#_) {
+  min-height: 22px;
+}
 #ytmls-tools-pane .ytmls-form-row:focus-within {
-  background: rgb(var(--lg-ink) / 0.05);
+  background: rgb(var(--lg-ink) / 0.07);
 }
-#ytmls-tools-pane .ytmls-form-row > input:focus-visible {
-  outline: none;
-}
-
-html #ytmls-tools-pane .ytmls-reading-field :is(label, .ytmls-reading-field-label):not(#_),
-html #ytmls-tools-pane .ytmls-reading-editor #ytmls-reading-form > .ytmls-reading-field > label:not(#_) {
-  font-size: 12px !important;
-  font-weight: 500 !important;
-  color: rgb(var(--lg-ink) / 0.82) !important;
-}
-/* The rows of 歌詞を検索 show no ring of their own (the row's tint marks the field being typed in). */
-html #ytmls-tools-pane .ytmls-form-row > input:not(#_):is(:focus, :focus-visible) {
-  box-shadow: none !important;
+@container (max-width: 430px) {
+  #ytmls-tools-pane .ytmls-form-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #ytmls-tools-pane .ytmls-form-row + .ytmls-form-row {
+    border-top: 1px solid rgb(var(--lg-ink) / 0.16);
+    border-left: 0;
+  }
 }
 /* 読み仮名を準備中… sits under the "…" button: hidden while the menu or a pane is open, where it lay
    over the pane's ×. */
@@ -2535,7 +2602,7 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge[data-level='best
    whose line box is uneven (Japanese fonts on Windows). The main button (保存, 検索) is as wide as
    キャンセル at least, with the faint top light and soft shadow of a Mac default button (flat and
    narrow it read as cheap). */
-html #ytmls-tools-pane :is(.ytmls-edit-actions, .ytmls-manual-actions, .ytmls-reading-actions) > button:not(#_) {
+html #ytmls-tools-pane :is(.ytmls-edit-actions, .ytmls-reading-actions, .ytmls-manual-form) > button:not(#_) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2657,28 +2724,59 @@ html #ytmls-track-offset-popover .ytmls-track-offset-tap-undo:not(#_):focus-visi
   border-radius: 4px;
 }
 
-/* 歌詞から言葉を探す (lyrics-panel.js renderLyricsFindPane): a search field, then the lines that have
+/* 言葉を探す (lyrics-panes.js renderLyricsFindPane): just a search field, then the lines that have
    the word, each with the time it jumps to; the matching part marked in the accent colour. */
 #ytmls-more [data-icon='find'] {
   --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h12M4 11h7M4 16h5'/%3E%3Ccircle cx='16' cy='15' r='3.6'/%3E%3Cpath d='m18.6 17.6 2.4 2.4'/%3E%3C/svg%3E");
+}
+#ytmls-panel #ytmls-tools-pane[data-mode='find'] {
+  padding: 9px;
+}
+/* Named by the field itself: the heading is for screen readers. */
+#ytmls-panel #ytmls-tools-pane[data-mode='find'] > .ytmls-tools-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#ytmls-tools-pane .ytmls-find-field {
+  position: relative;
+  display: block;
+  margin-right: 38px; /* the × beside it */
+}
+#ytmls-tools-pane .ytmls-find-field::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  width: 15px;
+  height: 15px;
+  translate: 0 -50%;
+  background: currentColor;
+  opacity: 0.7;
+  pointer-events: none;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.5 15.5 5 5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
 }
 #ytmls-tools-pane .ytmls-find-input {
   display: block;
   box-sizing: border-box;
   width: 100%;
-  margin: 10px 0 8px;
-  padding: 9px 12px 7px;
-  border: 0;
-  outline: none;
+  height: 32px;
+  margin: 0;
+  padding: 0 12px 0 34px;
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
+}
+html #ytmls-tools-pane .ytmls-find-input:not(#_):not(#_) {
+  border-radius: 999px !important;
 }
 #ytmls-tools-pane .ytmls-find-input::placeholder {
-  color: rgb(var(--lg-ink) / 0.55);
-}
-#ytmls-tools-pane .ytmls-find-input:focus-visible {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--lg-accent) 70%, transparent) !important;
+  color: rgb(var(--lg-ink) / 0.6);
 }
 #ytmls-tools-pane .ytmls-find-results {
   display: flex;
@@ -2686,8 +2784,9 @@ html #ytmls-track-offset-popover .ytmls-track-offset-tap-undo:not(#_):focus-visi
   gap: 2px;
   max-height: 280px;
   overflow-y: auto;
-  margin: 0 -4px;
-  padding: 0 4px;
+}
+#ytmls-tools-pane .ytmls-find-results:not(:empty) {
+  margin-top: 6px;
 }
 html #ytmls-tools-pane button.ytmls-find-result:not(#_) {
   display: flex;
@@ -2741,7 +2840,7 @@ html #ytmls-tools-pane button.ytmls-find-result:not(#_):disabled {
   appearance: none;
   display: none;
 }
-/* The compact menu also lowers 歌詞を読み込み直す and タイミング調整 (their own height above wins otherwise). */
+/* The compact menu also lowers 読み込み直す and タイミング調整 (their own height above wins otherwise). */
 #ytmls-more .ytmls-menu-compact #ytmls-playback-menu > :is(#ytmls-resync-button, #ytmls-track-offset-button) {
   min-height: 28px !important;
 }

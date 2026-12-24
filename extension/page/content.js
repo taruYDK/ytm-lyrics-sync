@@ -2298,12 +2298,19 @@ function closeIfPaneOpen(mode) {
   return true;
 }
 
-// Empties the pane and puts its heading in. Each is titled as its item in the "…" menu (without the "…").
-function openToolsPane(mode, title) {
+// Empties the pane and puts its heading in: titled as its item in the "…" menu (without the "…"), with a
+// short note beside the title. Gives back the note (its words can change while the pane is open).
+function openToolsPane(mode, title, note = '') {
   lyricsToolsPaneMode = mode;
   markOpenPane(mode);
-  lyricsToolsPaneEl.replaceChildren(panelPart('div', {className: 'ytmls-tools-heading', textContent: title}));
+  const heading = panelPart('div', {className: 'ytmls-tools-heading', textContent: title});
+  const noteEl = panelPart('span', {className: 'ytmls-tools-note', textContent: note});
+  noteEl.setAttribute('role', 'status');
+  heading.append(noteEl);
+  lyricsToolsPaneEl.dataset.mode = mode;
+  lyricsToolsPaneEl.replaceChildren(heading);
   lyricsToolsPaneEl.hidden = false;
+  return noteEl;
 }
 
 function paneButton(textContent, className, onClick) {
@@ -2367,18 +2374,11 @@ function bestLyricsCandidate() {
 
 function renderCandidatePane() {
   if (candidateSaveBusy || !lyricsToolsPaneEl || closeIfPaneOpen('candidates')) return;
-  openToolsPane('candidates', '歌詞候補');
-  lyricsToolsPaneEl.append(
-    panelPart('div', {
-      className: 'ytmls-recommendation-note',
-      textContent: 'ピンを押すと、この曲はその歌詞に固定されます。'
-    })
+  openToolsPane(
+    'candidates',
+    '歌詞候補',
+    STATE.isCollectingCandidates ? 'ほかの候補を探しています…' : 'ピンで、この曲の歌詞を固定できます。'
   );
-  if (STATE.isCollectingCandidates) {
-    const collecting = paneMessage('ytmls-recommendation-note');
-    collecting.say('ほかの提供元の候補を探しています…');
-    lyricsToolsPaneEl.append(collecting.element);
-  }
   const message = paneMessage('ytmls-local-message');
   lyricsToolsPaneEl.append(message.element);
 
@@ -2420,13 +2420,13 @@ function candidateButton(candidate, best) {
     })
   );
   if (best) {
-    // Small, on the line under the name (not a pill floating in the middle of the row).
+    // Small text at the right of the line, before the sync detail (not a pill).
     const badge = panelPart('span', {
       className: 'ytmls-recommendation-badge',
       textContent: 'おすすめ'
     });
     badge.dataset.level = 'best';
-    sub.append(badge);
+    sub.prepend(badge);
   }
   const label = panelPart('span', {className: 'ytmls-candidate-label', textContent: result._source || '歌詞'});
   // The list stays open: the ✓ (in use) moves to the one pressed, and the lyrics change behind it.
@@ -2606,11 +2606,13 @@ function renderLyricsFindResults(list, query) {
 }
 function renderLyricsFindPane() {
   if (!lyricsToolsPaneEl || closeIfPaneOpen('find')) return;
-  openToolsPane('find', '歌詞から言葉を探す');
+  // Just the field and the round × beside it: the field itself says what it is for (its heading is for
+  // screen readers).
+  openToolsPane('find', '言葉を探す');
   const input = panelPart('input', {
     type: 'search',
     className: 'ytmls-find-input',
-    placeholder: '探したい言葉',
+    placeholder: '歌詞から言葉を探す',
     autocomplete: 'off'
   });
   input.setAttribute('aria-label', '歌詞から探す言葉');
@@ -2624,7 +2626,8 @@ function renderLyricsFindPane() {
     list.querySelector('.ytmls-find-result:not(:disabled)')?.click();
   });
   renderLyricsFindResults(list, '');
-  lyricsToolsPaneEl.append(input, list, paneCloseButton());
+  const field = panelPart('label', {className: 'ytmls-find-field'}, input);
+  lyricsToolsPaneEl.append(field, list, paneCloseButton());
   requestAnimationFrame(() => input.focus());
 }
 
@@ -2641,7 +2644,8 @@ function renderManualSearchPane() {
     restartLyricsSearch(status);
   };
 
-  // Like a form in Apple's settings: one rounded group, a label on the left of each row.
+  // One line: a rounded group with the two fields side by side (each with its name in small letters over
+  // it) and 検索 at its right end. Narrow panes put the fields under each other (liquid-glass.css).
   const fields = panelPart('div', {className: 'ytmls-form-group'});
   const addField = (name, placeholder, value) => {
     const input = panelPart('input', {type: 'text', required: true, placeholder, value: value || ''});
@@ -2659,15 +2663,10 @@ function renderManualSearchPane() {
     delete STATE.manualSearchOverrides[videoId];
     searchAgain(videoId, '自動検出の曲情報で再検索中…');
   });
-  auto.disabled = !searchedInfo._manualSearch;
-  // Like a Mac dialog: the main action at the right end, the others on the left.
-  const submit = panelPart('button', {
-    type: 'submit',
-    className: 'ytmls-tools-primary ytmls-actions-end',
-    textContent: '検索'
-  });
-  const actions = panelPart('div', {className: 'ytmls-manual-actions'}, auto, submit);
-  const form = panelPart('form', {className: 'ytmls-manual-form'}, fields, actions);
+  // Only for a song searched by hand before: there is nothing to go back to otherwise.
+  auto.hidden = !searchedInfo._manualSearch;
+  const submit = panelPart('button', {type: 'submit', className: 'ytmls-tools-primary', textContent: '検索'});
+  const form = panelPart('form', {className: 'ytmls-manual-form'}, fields, submit, auto);
   form.addEventListener('submit', event => {
     event.preventDefault();
     const videoId = songId();
@@ -2698,7 +2697,7 @@ function renderLyricsEditPane() {
     return;
   }
 
-  openToolsPane('edit', '歌詞を編集');
+  openToolsPane('edit', '歌詞を編集', '行を消すときも、改行は残してください。');
   const originalTexts = originalLines.map(line => editableLineText(line).trim());
   const savedEdit = getLyricsEditEntry(videoId, candidate.id);
   const textarea = panelPart('textarea', {
@@ -2741,10 +2740,13 @@ function renderLyricsEditPane() {
     store(() => deleteLyricsEditEntry(videoId, candidate.id));
   });
   reset.disabled = !savedEdit;
-  // Like a Mac dialog: キャンセル and 保存 at the right end (the main action last), the line and
-  // undo actions on the left.
-  const close = paneButton('キャンセル', 'ytmls-tools-secondary ytmls-actions-end', closeLyricsToolsPane);
-  const save = panelPart('button', {type: 'submit', className: 'ytmls-tools-primary', textContent: '保存'});
+  // 保存 at the right end, the line and undo actions on the left (閉じる stays hidden for the round ×).
+  const close = paneCloseButton('ytmls-tools-secondary');
+  const save = panelPart('button', {
+    type: 'submit',
+    className: 'ytmls-tools-primary ytmls-actions-end',
+    textContent: '保存'
+  });
   const actions = panelPart('div', {className: 'ytmls-edit-actions'}, deleteSelectedLines, reset, close, save);
 
   const form = panelPart('form', {className: 'ytmls-edit-form'}, textarea, message.element, actions);
@@ -2771,8 +2773,7 @@ function renderLyricsEditPane() {
     store(() => saveLyricsEditEntry(videoId, candidate.id, replacements, info, source, originalTexts.length));
   });
 
-  const note = '行を消すときは、文字だけ消して改行は残してください。';
-  lyricsToolsPaneEl.append(panelPart('div', {className: 'ytmls-edit-note', textContent: note}), form);
+  lyricsToolsPaneEl.append(form);
   requestAnimationFrame(() => textarea.focus());
 }
 
@@ -2816,7 +2817,7 @@ function renderLocalLyricsPane(options = {}) {
   const videoId = String(info?.videoId || getAuthoritativeVideoId() || '');
   if (!info || !videoId || !STATE.lastTrackKey) return;
 
-  openToolsPane('local', '歌詞を追加');
+  openToolsPane('local', '歌詞を追加', 'LRC形式の歌詞を貼り付けます。');
   const textarea = panelPart('textarea', {
     className: 'ytmls-local-lrc-textarea',
     placeholder: '[00:14.32]最初の歌詞\n[00:18.75]次の歌詞',
@@ -2863,9 +2864,7 @@ function renderLocalLyricsPane(options = {}) {
     rememberDraft();
   });
 
-  const note = 'LRC形式の歌詞を貼り付けるか、ファイルを選びます。';
   lyricsToolsPaneEl.append(
-    panelPart('div', {className: 'ytmls-edit-note', textContent: note}),
     textarea,
     message.element,
     // The main action at the right end, 削除 on the left (閉じる stays hidden for the round ×).
@@ -3715,14 +3714,12 @@ function createPanel() {
   // Items that open a pane end in "…", as in Apple's menus.
   manualSearchButtonEl = toolButton('歌詞を検索…', 'search', renderManualSearchPane);
   editLyricsButtonEl = toolButton('歌詞を編集…', 'pencil', renderLyricsEditPane);
-  lyricsFindButtonEl = toolButton('歌詞から言葉を探す…', 'find', renderLyricsFindPane);
+  lyricsFindButtonEl = toolButton('言葉を探す…', 'find', renderLyricsFindPane);
   localLyricsButtonEl = toolButton('歌詞を追加…', 'plus', renderLocalLyricsPane);
-  const {more, moreToggle} = createMoreMenu([
-    lyricsFindButtonEl,
-    manualSearchButtonEl,
-    localLyricsButtonEl,
-    editLyricsButtonEl
-  ]);
+  const {more, moreToggle} = createMoreMenu(
+    [manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl],
+    [lyricsFindButtonEl]
+  );
   candidateButtonEl.addEventListener('click', () => closeMoreMenu(more));
   lyricsToolsEl = panelPart('div', {id: 'ytmls-tools'}, candidateButtonEl, more);
 
@@ -3755,7 +3752,10 @@ function toolButton(label, icon, onClick) {
 }
 
 // ---------- 「…」メニュー ----------
-function createMoreMenu(lyricsButtons) {
+// Short enough to be seen whole (liquid-glass.css lays it out): 表示 as small tiles side by side, the
+// other items two to a row, 設定… and 診断情報 last. ふりがなを編集… (readings.js) and, with them in the
+// player bar on wide windows, 読み込み直す and タイミング調整 (timing-popover.js) are added to it later.
+function createMoreMenu(lyricsButtons, playbackButtons) {
   // A round "…" button, like Apple Music's more-actions button (it read "その他" before). The dots are
   // their own element (the summary's ::after holds the glass behind them).
   const moreDots = panelPart('span', {className: 'ytmls-more-dots'});
@@ -3765,15 +3765,15 @@ function createMoreMenu(lyricsButtons) {
   const moreToggle = panelPart('summary', {className: 'ytmls-tool-button ytmls-more-dots-button'}, moreDots);
   moreToggle.setAttribute('aria-label', '歌詞のメニュー');
 
-  const lyricsGroup = menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu');
-  lyricsGroup.append(...lyricsButtons);
   // The menu draws the glass and its rim; the body inside scrolls (so the rim never scrolls away).
   const menuBody = panelPart(
     'div',
     {className: 'ytmls-more-body'},
-    menuGroup('表示', 'ytmls-practice-controls'),
-    menuGroup('再生・同期', 'ytmls-playback-menu'),
-    lyricsGroup
+    menuGroup('表示', 'ytmls-practice-controls', [
+      panelPart('div', {className: 'ytmls-menu-label', textContent: '表示'})
+    ]),
+    menuGroup('再生・同期', 'ytmls-playback-menu', playbackButtons),
+    menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu', lyricsButtons)
   );
   const menu = panelPart('div', {className: 'ytmls-more-menu'}, menuBody);
   const more = panelPart('details', {id: 'ytmls-more'}, moreToggle, menu);
@@ -3794,16 +3794,17 @@ function createMoreMenu(lyricsButtons) {
     )
   );
 
-  for (const button of lyricsButtons) button.addEventListener('click', () => closeMoreMenu(more));
+  for (const button of [...playbackButtons, ...lyricsButtons])
+    button.addEventListener('click', () => closeMoreMenu(more));
   bindMoreMenu(more, moreToggle, menu, diagnosticDetails);
   return {more, moreToggle};
 }
 
-function menuGroup(title, id) {
-  const label = panelPart('div', {className: 'ytmls-menu-label', id: `${id}-label`, textContent: title});
-  const group = panelPart('div', {id, className: 'ytmls-menu-group'}, label);
+// The group's name is for screen readers only (lines between the groups set them apart).
+function menuGroup(title, id, children) {
+  const group = panelPart('div', {id, className: 'ytmls-menu-group'}, ...children);
   group.setAttribute('role', 'group');
-  group.setAttribute('aria-labelledby', label.id);
+  group.setAttribute('aria-label', title);
   return group;
 }
 
@@ -4914,7 +4915,7 @@ function ensurePlayerBarTimingControl() {
     button.id = 'ytmls-resync-button';
     button.type = 'button';
     button.setAttribute('aria-description', '現在の曲の歌詞を再取得・再同期');
-    button.setAttribute('aria-label', '歌詞を再同期');
+    button.setAttribute('aria-label', '歌詞を読み込み直す');
     button.innerHTML = `
         <svg class="ytmls-resync-icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35Z"/>
@@ -4927,7 +4928,7 @@ function ensurePlayerBarTimingControl() {
     });
     const label = document.createElement('span');
     label.className = 'ytmls-resync-label';
-    label.textContent = '歌詞を読み込み直す';
+    label.textContent = '読み込み直す';
     button.appendChild(label);
     host.appendChild(button);
     resyncButtonEl = button;
@@ -10742,6 +10743,7 @@ function ensureReadingEditButton() {
 
 function buildReadingEditor(lines) {
   const lineSelect = panelPart('select', {id: 'ytmls-reading-line'});
+  lineSelect.setAttribute('aria-label', '編集する行');
   lines.forEach((line, index) => {
     const textContent = `${index + 1}. ${editableLineText(line)}`;
     lineSelect.append(panelPart('option', {value: String(index), textContent}));
@@ -10749,7 +10751,7 @@ function buildReadingEditor(lines) {
   const reading = panelPart('textarea', {
     id: 'ytmls-reading-text',
     rows: 2,
-    placeholder: 'この行の読みを入力',
+    placeholder: '空のまま保存すると、ふりがなは消えます',
     maxLength: 1000
   });
   const preview = panelPart('div', {className: 'ytmls-reading-preview'});
@@ -10763,35 +10765,31 @@ function buildReadingEditor(lines) {
     textContent: '保存',
     className: 'ytmls-tool-button ytmls-reading-primary ytmls-actions-end'
   });
-  const saved = panelPart('div');
-  const status = panelPart('div', {textContent: '読み込み中…'});
+  const status = panelPart('div', {className: 'ytmls-reading-message', textContent: '読み込み中…'});
   status.setAttribute('role', 'status');
 
-  const labelFor = (control, textContent) => panelPart('label', {htmlFor: control.id, textContent});
-  const field = (...children) => panelPart('div', {className: 'ytmls-reading-field'}, ...children);
+  // The reading and how it will look side by side in one rounded group, like 歌詞を検索's fields.
+  const field = (tag, name, control) =>
+    panelPart(
+      tag,
+      {className: 'ytmls-form-row'},
+      panelPart('span', {className: 'ytmls-form-label', textContent: name}),
+      control
+    );
   const form = panelPart(
     'form',
     {id: 'ytmls-reading-form'},
-    field(labelFor(lineSelect, '編集する行'), lineSelect),
+    lineSelect,
     panelPart(
       'div',
-      {className: 'ytmls-reading-fields'},
-      field(labelFor(reading, 'この行のふりがな'), reading),
-      field(panelPart('div', {className: 'ytmls-reading-field-label', textContent: 'プレビュー'}), preview)
+      {className: 'ytmls-form-group'},
+      field('label', 'ふりがな', reading),
+      field('div', 'プレビュー', preview)
     ),
-    panelPart('div', {className: 'ytmls-reading-messages'}, saved, status),
+    status,
     panelPart('div', {className: 'ytmls-reading-actions'}, reset, close, save)
   );
-  const element = panelPart(
-    'div',
-    {className: 'ytmls-reading-editor'},
-    panelPart('div', {className: 'ytmls-tools-heading', textContent: 'ふりがなを編集'}),
-    panelPart('p', {
-      textContent: '行を選んで読みを直します。空にすると消えます。'
-    }),
-    form
-  );
-  return {element, form, lineSelect, reading, preview, reset, save, saved, status};
+  return {form, lineSelect, reading, preview, reset, save, status};
 }
 
 // Older corrections name only the text of their line: they are given each line with that text, so editing
@@ -10818,11 +10816,10 @@ async function openManualReadingEditor() {
   if (!videoId || !STATE.lines.length || !lyricsToolsPaneEl) return;
   closeLyricsToolsPane();
   const lines = STATE.lines;
-  lyricsToolsPaneMode = 'readings';
-  lyricsToolsPaneEl.hidden = false;
-  const editor = buildReadingEditor(lines);
-  const {form, lineSelect, reading, reset, save, saved, status} = editor;
-  lyricsToolsPaneEl.append(editor.element);
+  // Beside the title: whether the line shown has a reading of its own.
+  const saved = openToolsPane('readings', 'ふりがなを編集');
+  const {form, lineSelect, reading, preview, reset, save, status} = buildReadingEditor(lines);
+  lyricsToolsPaneEl.append(form);
   form.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
     event.stopPropagation();
@@ -10878,7 +10875,7 @@ async function openManualReadingEditor() {
       readingEnglish !== false,
       automatic
     );
-    putReadingParts(editor.preview, text, 0, ranges);
+    putReadingParts(preview, text, 0, ranges);
   };
   let shownLine = 0;
   const showLine = async () => {
@@ -10897,7 +10894,7 @@ async function openManualReadingEditor() {
           .map(part => part.reading || part.text)
           .join('');
     showPreview();
-    saved.textContent = entries.some(isForLine) ? '手動の読みを保存済み' : '自動の読みを表示中。自由に書き直せます。';
+    saved.textContent = entries.some(isForLine) ? 'この行は、直した読みです。' : 'この行は、自動の読みです。';
   };
   const saveEntries = async next => {
     if (!current()) {
@@ -11033,14 +11030,10 @@ function fitMoreMenu(more, menu) {
   packMoreMenu(menu);
 }
 
-// The whole menu without scrolling (a scroll bar there was hard to use):
-//   1. Two or more rows waiting for the lyrics: no line under each of them (the faded rows say it;
-//      the same line under each one took the most room).
-//   2. Still taller than the room: slightly lower rows (ytmls-menu-compact). Decided as if 診断情報
-//      were open (what it adds is counted while it is closed), so opening or closing it never
-//      changes every row's height: that made the whole menu jump up and down.
+// The whole menu without scrolling (a scroll bar there was hard to use): taller than the room, its rows
+// get slightly lower (ytmls-menu-compact). Decided as if 診断情報 were open (what it adds is counted while
+// it is closed), so opening or closing it never changes every row's height: the whole menu jumped then.
 // The scroll bar stays only as a last resort on a very short window.
-const COMMON_MENU_HINT = '曲と歌詞の読み込み後に使用できます';
 // What the last measurement was made for: measuring lays the menu out twice, and it ran several
 // times a second while the menu was open (over half of the extension's work then).
 let packedMenuFor = '';
@@ -11048,18 +11041,16 @@ let diagnosticsExtraHeight = 104; // what an open 診断情報 adds (its content
 function packMoreMenu(menu) {
   const body = menu.querySelector?.('.ytmls-more-body');
   if (!body) return;
-  const waiting = [...body.querySelectorAll('.ytmls-menu-hint[data-common]')].filter(hint => !hint.hidden).length;
-  const merge = waiting >= 2;
   const details = body.querySelector('.ytmls-diagnostic-details');
   // Measured again only when something that changes the height did.
-  const rows = [...body.querySelectorAll('button, .ytmls-menu-hint')]
+  const rows = [...body.querySelectorAll('button, .ytmls-menu-sub')]
     .filter(row => !row.hidden)
     .map(row => row.textContent.length)
     .join();
-  const key = [menu.style.maxHeight, window.innerWidth, merge, Boolean(details?.open), rows].join('|');
+  const key = [menu.style.maxHeight, window.innerWidth, Boolean(details?.open), rows].join('|');
   if (key !== packedMenuFor) {
     packedMenuFor = key;
-    measureMoreMenu(menu, body, details, merge);
+    measureMoreMenu(menu, body, details);
   }
   // Opened 診断情報 that still does not fit: bring its rows into view once.
   if (details?.open && !details.dataset.ytmlsShown && body.scrollHeight > body.clientHeight + 1) {
@@ -11068,8 +11059,7 @@ function packMoreMenu(menu) {
   }
   if (details && !details.open) delete details.dataset.ytmlsShown;
 }
-function measureMoreMenu(menu, body, details, merge) {
-  menu.classList.toggle('ytmls-hints-merged', merge);
+function measureMoreMenu(menu, body, details) {
   // Measured without the compact rows first, so it goes back to normal rows when there is room.
   menu.classList.remove('ytmls-menu-compact');
   // The height with 診断情報 fully open, whether it is closed, opening or closing (its open/close
@@ -11140,40 +11130,12 @@ function updateHelpfulUi() {
   const more = lyricsToolsEl.querySelector('#ytmls-more');
   const menu = more?.querySelector('.ytmls-more-menu');
   if (menu) fitMoreMenu(more, menu);
-  // The hints matter only while the menu is open (it runs twice a second).
-  if (menu && more.open) {
-    for (const button of menu.querySelectorAll('button')) updateHelpfulMenuHint(button);
-    packMoreMenu(menu);
-  }
+  if (menu && more.open) packMoreMenu(menu);
   if (helpfulTimer === null) {
     helpfulTimer = setTimeout(() => {
       helpfulTimer = null;
       updateHelpfulUi();
     }, 500);
-  }
-}
-
-function updateHelpfulMenuHint(button) {
-  let hint = button.nextElementSibling;
-  // Presets share a flex row: per-button hints would become extra columns.
-  if (button.closest?.('.ytmls-size-presets')) {
-    if (hint?.classList.contains('ytmls-menu-hint')) hint.remove();
-    return;
-  }
-  if (!hint?.classList.contains('ytmls-menu-hint')) {
-    hint = document.createElement('small');
-    hint.className = 'ytmls-menu-hint';
-    button.after(hint);
-  }
-  // A hidden button (この曲の表示を共通設定に戻す while nothing is set for this song) keeps its hint
-  // hidden too: it showed a second "曲と歌詞の読み込み後に使用できます" under 和訳.
-  const show = button.disabled && !button.hidden && button.dataset?.noHint !== 'true';
-  if (hint.hidden !== !show) hint.hidden = !show;
-  const reason = show ? COMMON_MENU_HINT : '';
-  if (hint.textContent !== reason) hint.textContent = reason;
-  const common = reason === COMMON_MENU_HINT;
-  if (typeof hint.toggleAttribute === 'function' && hint.hasAttribute('data-common') !== common) {
-    hint.toggleAttribute('data-common', common);
   }
 }
 
@@ -11865,7 +11827,7 @@ function sayTranslationFailed(prep, own) {
 let translationNoticeTimer = 0;
 const translationAskedFor = new Set(); // languages already told about (on for every song)
 function showTranslationNotice(text, keep = false) {
-  // With the "…" menu open the 和訳 row says it, so no second copy under the buttons.
+  // With the "…" menu open the line under its tiles says it, so no second copy under the buttons.
   const menuOpen = Boolean(lyricsToolsEl?.querySelector('#ytmls-more')?.open);
   showLyricsReadingStatus(menuOpen ? '' : text);
   showTranslationMenuNote(text);
@@ -11878,21 +11840,19 @@ function showTranslationNotice(text, keep = false) {
     if (note && note.textContent === text) showTranslationMenuNote('');
   }, 5000);
 }
-// The same note as a second line in the 和訳 row, for when the "…" menu is open and covers the one
+// The same note as a line under the menu's tiles (和訳 is the last of them), for when the "…" menu is open and covers the one
 // under the buttons.
 function showTranslationMenuNote(text) {
-  const name = lyricsToolsEl?.querySelector(
-    '#ytmls-practice-controls > button[data-setting="showTranslation"] .ytmls-menu-name'
-  );
-  if (!name) return;
-  let note = name.querySelector('#ytmls-translation-note');
+  const tile = lyricsToolsEl?.querySelector('#ytmls-practice-controls > button[data-setting="showTranslation"]');
+  if (!tile) return;
+  let note = lyricsToolsEl.querySelector('#ytmls-translation-note');
   if (!note) {
     if (!text) return;
     note = document.createElement('span');
     note.id = 'ytmls-translation-note';
     note.className = 'ytmls-menu-sub';
     note.setAttribute('role', 'status');
-    name.append(note);
+    tile.after(note);
   }
   note.textContent = text;
   note.hidden = !text;
@@ -12900,12 +12860,12 @@ function animateFullscreenScroll(box, list, target) {
 }
 
 // Feature: practice-menu.js
-// This song's display, right in the その他 menu (it used to be a pane of its own): ふりがな, カタカナ
-// 読み, ローマ字 and 和訳 (a Japanese translation under each line of foreign lyrics) as switch rows,
-// saved for this song only, and 共通設定に戻す while it has its own.
+// This song's display, at the top of the "…" menu: ふりがな, カタカナ (readings of English words),
+// ローマ字 and 和訳 (a Japanese translation under each line of foreign lyrics) as tiles side by side,
+// saved for this song only, and 共通設定に戻す above them while it has its own.
 const PRACTICE_MENU_SWITCHES = [
   ['ふりがな', 'readingJapanese', 'kana'],
-  ['カタカナ読み', 'readingEnglish', 'katakana'],
+  ['カタカナ', 'readingEnglish', 'katakana'],
   ['ローマ字', 'showRomaji', 'romaji'],
   ['和訳', 'showTranslation', 'translate']
 ];
@@ -12964,11 +12924,9 @@ function ensurePracticeControls() {
   const group = menu.querySelector('#ytmls-practice-controls');
   if (!group) return;
   if (!group.querySelector('button')) {
-    practiceButton(group, '全画面で表示', () => {
-      const details = menu.closest('details');
-      if (details) closeMoreMenu(details);
-      openPracticeFullscreen();
-    }).dataset.icon = 'expand';
+    const reset = practiceButton(group, '共通設定に戻す', () => savePracticeMenuSetting(null));
+    reset.classList.add('ytmls-menu-reset');
+    reset.dataset.icon = 'reset';
     for (const [label, key, icon] of PRACTICE_MENU_SWITCHES) {
       const row = practiceButton(group, '', () => {
         if (row.disabled) return;
@@ -12978,7 +12936,7 @@ function ensurePracticeControls() {
         // 和訳 on: from this click, the translator can get its language ready (a download the first time).
         if (key === 'showTranslation' && on) void startLyricsTranslationFromClick(STATE.lines);
       });
-      // Like the items in Apple's menus: a ✓ at the right end while it is on (no switch).
+      // A tile that lights up, with a small ✓ in its corner, while it is on.
       row.classList.add('ytmls-menu-switch-row');
       row.dataset.icon = icon;
       row.dataset.setting = key;
@@ -12991,11 +12949,11 @@ function ensurePracticeControls() {
       check.setAttribute('aria-hidden', 'true');
       row.append(name, check);
     }
-    const reset = practiceButton(group, 'この曲の表示を共通設定に戻す', () => savePracticeMenuSetting(null));
-    reset.classList.add('ytmls-menu-reset');
-    reset.dataset.icon = 'reset';
-    // No "only after loading" line under it (helpful-ui.js): that line coming and going changed the size too.
-    reset.dataset.noHint = 'true';
+    practiceButton(group, '全画面で表示', () => {
+      const details = menu.closest('details');
+      if (details) closeMoreMenu(details);
+      openPracticeFullscreen();
+    }).dataset.icon = 'expand';
   }
   const available = practiceCurrent(STATE.displayedVideoId) && STATE.lines.length > 0;
   const ready = available && practiceLocalReady && practiceSyncReady;
@@ -13022,13 +12980,12 @@ function ensurePracticeControls() {
   }
   const reset = group.querySelector('.ytmls-menu-reset');
   // (Only for what this song has of its own that is in use: its size only while sizes are per song.)
-  // Always there, so turning a switch on or off never changes the menu's size (it came and went, and the
-  // menu grew and shrank by a row); faded and not pressable while nothing of this song's own differs
-  // from the common settings (a switch turned on and off again leaves nothing to put back).
+  // At the right end of the heading's line, which keeps its place: turning a tile on or off never changes
+  // the menu's size. Not shown (and not pressable) while nothing of this song's own differs from the
+  // common settings (a tile turned on and off again leaves nothing to put back).
   if (reset) {
     const mine = {...own, ...(practicePendingSettings[practiceVideoId()] || {})};
     const nothing = !Object.entries(mine).some(([key, value]) => practiceSettingDiffers(key, value));
-    if (reset.hidden) reset.hidden = false;
     const off = !ready || nothing;
     if (reset.disabled !== off) reset.disabled = off;
   }
@@ -13036,8 +12993,8 @@ function ensurePracticeControls() {
 // ---------- 全画面の「…」メニュー ----------
 // The lyrics panel's own "…" menu, moved into the fullscreen view's top right (left of 閉じる) while it
 // is open and put back when it closes, so every switch in it works as it does by the panel. What
-// works in place stays (ふりがな, カタカナ読み, ローマ字, 和訳, 歌詞を読み込み直す, 診断情報); what opens a
-// pane or a window outside the view (the 歌詞の検索・編集 group, タイミング調整, 設定) closes the view
+// works in place stays (ふりがな, カタカナ, ローマ字, 和訳, 読み込み直す, 診断情報); what opens a pane or a
+// window outside the view (言葉を探す, the 歌詞の検索・編集 group, タイミング調整, 設定) closes the view
 // first and then opens it by the panel. 全画面で表示 and A・A・A (the view has its own A−/A+) are
 // hidden there (style.css).
 function adoptPracticeMoreMenu(box, corner, close) {
@@ -13079,7 +13036,8 @@ function practiceMenuLeave(event) {
   const button = event.target?.closest?.('button');
   if (!button || button.disabled) return;
   const timing = typeof trackTimingButtonEl !== 'undefined' ? trackTimingButtonEl : null;
-  if (!button.closest('#ytmls-lyrics-menu') && button.id !== 'ytmls-open-settings' && button !== timing) return;
+  const opensOutside = button.closest('#ytmls-lyrics-menu') || button.id === 'ytmls-open-settings';
+  if (!opensOutside && button !== timing && button !== lyricsFindButtonEl) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   closePracticeFullscreen(false);
@@ -15050,7 +15008,8 @@ function ensureEnhancementControls() {
       button.setAttribute('aria-label', '文字サイズ ' + name);
       button.dataset.size = String(size);
     }
-    display.querySelector('.ytmls-menu-label').after(sizes);
+    // Between the heading's line (with 共通設定に戻す) and the tiles.
+    (display.querySelector('.ytmls-menu-reset') || display.querySelector('.ytmls-menu-label')).after(sizes);
     if (typeof attachGlassSegment === 'function') attachGlassSegment(sizes);
     // Timing is adjusted from the player bar's 歌詞 0.0秒 button (inside this menu on narrow windows), so no second entry here.
   }

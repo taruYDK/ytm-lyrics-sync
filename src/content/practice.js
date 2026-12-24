@@ -364,7 +364,7 @@ function sayTranslationFailed(prep, own) {
 let translationNoticeTimer = 0;
 const translationAskedFor = new Set(); // languages already told about (on for every song)
 function showTranslationNotice(text, keep = false) {
-  // With the "…" menu open the 和訳 row says it, so no second copy under the buttons.
+  // With the "…" menu open the line under its tiles says it, so no second copy under the buttons.
   const menuOpen = Boolean(lyricsToolsEl?.querySelector('#ytmls-more')?.open);
   showLyricsReadingStatus(menuOpen ? '' : text);
   showTranslationMenuNote(text);
@@ -377,21 +377,19 @@ function showTranslationNotice(text, keep = false) {
     if (note && note.textContent === text) showTranslationMenuNote('');
   }, 5000);
 }
-// The same note as a second line in the 和訳 row, for when the "…" menu is open and covers the one
+// The same note as a line under the menu's tiles (和訳 is the last of them), for when the "…" menu is open and covers the one
 // under the buttons.
 function showTranslationMenuNote(text) {
-  const name = lyricsToolsEl?.querySelector(
-    '#ytmls-practice-controls > button[data-setting="showTranslation"] .ytmls-menu-name'
-  );
-  if (!name) return;
-  let note = name.querySelector('#ytmls-translation-note');
+  const tile = lyricsToolsEl?.querySelector('#ytmls-practice-controls > button[data-setting="showTranslation"]');
+  if (!tile) return;
+  let note = lyricsToolsEl.querySelector('#ytmls-translation-note');
   if (!note) {
     if (!text) return;
     note = document.createElement('span');
     note.id = 'ytmls-translation-note';
     note.className = 'ytmls-menu-sub';
     note.setAttribute('role', 'status');
-    name.append(note);
+    tile.after(note);
   }
   note.textContent = text;
   note.hidden = !text;

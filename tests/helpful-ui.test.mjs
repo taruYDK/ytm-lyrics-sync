@@ -35,37 +35,11 @@ test('helpful UI status distinguishes searching, source, unavailable and disable
   assert.equal(c.helpfulStatus(), '拡張機能はOFFです');
 });
 
-test('size presets do not receive inline menu hints that distort the row', () => {
-  let removed = 0;
-  let inserted = 0;
-  const c = vm.createContext({
-    document: {
-      createElement: () => {
-        inserted++;
-        return {};
-      }
-    }
-  });
-  vm.runInContext(fs.readFileSync(new URL('../src/content/helpful-ui.js', import.meta.url), 'utf8'), c);
-  const existing = {classList: {contains: name => name === 'ytmls-menu-hint'}, remove: () => removed++};
-  c.updateHelpfulMenuHint({
-    disabled: true,
-    closest: selector => selector === '.ytmls-size-presets',
-    nextElementSibling: existing,
-    after: () => inserted++
-  });
-  assert.equal(removed, 1);
-  assert.equal(inserted, 0);
-  const regular = {
-    nextElementSibling: null,
-    disabled: true,
-    after: hint => {
-      regular.hint = hint;
-    }
-  };
-  c.updateHelpfulMenuHint(regular);
-  assert.equal(regular.hint.textContent, '曲と歌詞の読み込み後に使用できます');
-  assert.equal(regular.hint.hidden, false);
+test('the "…" menu has no line of its own under a row that waits for the lyrics (the row is faded)', () => {
+  const src = fs.readFileSync(new URL('../src/content/helpful-ui.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../extension/styles/liquid-glass.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(src + css, /ytmls-menu-hint|ytmls-hints-merged/);
+  assert.match(css, /#ytmls-more \.ytmls-menu-group > \.ytmls-tool-button:disabled \{ opacity: \.38 !important; \}/);
 });
 
 test('grouped lyrics menu initializes the reading editor and candidate toolbar together', () => {
@@ -152,28 +126,23 @@ test('reload button skips YouTube Music\'s own "reload this site?" question only
   assert.match(bridge, /function reloadPage\(\) \{\s*skipLeaveQuestion = true;[\s\S]*?location\.reload\(\);/);
 });
 
-test('a hidden menu button keeps its hint hidden, and the copy rows line up with the rows above', () => {
-  const src = fs.readFileSync('src/content/helpful-ui.js', 'utf8');
-  assert.match(src, /const show = button\.disabled && !button\.hidden && button\.dataset\?\.noHint !== 'true';/);
-  assert.match(src, /hint\.hidden = !show;/);
+test('the copy rows under 診断情報 line up with the rows above', () => {
   const lg = fs.readFileSync('extension/styles/liquid-glass.css', 'utf8');
   assert.match(
     lg,
-    /\.ytmls-diagnostics-button:not\(#_\) \{[\s\S]*?gap: 10px; width: 100%; min-height: 32px;[\s\S]*?font-size: 13\.5px;/
+    /\.ytmls-diagnostics-button:not\(#_\) \{[\s\S]*?gap: 8px; width: 100%; min-height: 32px;[\s\S]*?font-size: 13px;/
   );
 });
 
-test('the "…" menu fits without scrolling: no line under each waiting row, then lower rows; its scroll works beside the page', () => {
+test('the "…" menu fits without scrolling: lower rows on a short window; its scroll works beside the page', () => {
   const src = fs.readFileSync('src/content/helpful-ui.js', 'utf8');
   assert.match(src, /function packMoreMenu\(menu\)/);
-  assert.match(src, /const merge = waiting >= 2;/);
   assert.doesNotMatch(src, /薄い字の項目は/);
   assert.match(src, /menu\.classList\.remove\('ytmls-menu-compact'\);/);
   // Decided as if 診断情報 were fully open, so opening or closing it never switches every row's height.
   assert.match(src, /const extra = details \? diagnosticsExtraHeight - shownNow : 0;/);
   assert.match(src, /const compact = body\.scrollHeight \+ Math\.max\(0, extra\) > room \+ 1;/);
   const lg = fs.readFileSync('extension/styles/liquid-glass.css', 'utf8');
-  assert.match(lg, /\.ytmls-hints-merged \.ytmls-menu-hint\[data-common\] \{ display: none; \}/);
   assert.match(
     lg,
     /\.ytmls-menu-compact #ytmls-playback-menu > :is\(#ytmls-resync-button, #ytmls-track-offset-button\) \{ min-height: 28px !important; \}/

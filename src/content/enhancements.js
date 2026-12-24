@@ -85,7 +85,8 @@ function ensureEnhancementControls() {
       button.setAttribute('aria-label', '文字サイズ ' + name);
       button.dataset.size = String(size);
     }
-    display.querySelector('.ytmls-menu-label').after(sizes);
+    // Between the heading's line (with 共通設定に戻す) and the tiles.
+    (display.querySelector('.ytmls-menu-reset') || display.querySelector('.ytmls-menu-label')).after(sizes);
     if (typeof attachGlassSegment === 'function') attachGlassSegment(sizes);
     // Timing is adjusted from the player bar's 歌詞 0.0秒 button (inside this menu on narrow windows), so no second entry here.
   }

@@ -227,7 +227,7 @@ test('buttons: a press near the edge still clicks though the button shrinks (poi
   );
 });
 
-test('この曲の表示を共通設定に戻す: always there (the menu keeps its size), not pressable once every switch is back to the common settings', () => {
+test('共通設定に戻す: on the line of the heading (the menu keeps its size), not pressable once every switch is back to the common settings', () => {
   const c = vm.createContext({});
   const src = featureSource('practice');
   const start = src.indexOf('function practiceSettingDiffers');
@@ -250,9 +250,13 @@ test('この曲の表示を共通設定に戻す: always there (the menu keeps i
   assert.match(src, /if\(!practiceSettingDiffers\(key,value\)\)delete settings\[key\];/);
   assert.match(
     src,
-    /const nothing=!Object\.entries\(mine\)\.some\(\(\[key,value\]\)=>practiceSettingDiffers\(key,value\)\);if\(reset\.hidden\)reset\.hidden=false;const off=!ready\|\|nothing;/
+    /const nothing=!Object\.entries\(mine\)\.some\(\(\[key,value\]\)=>practiceSettingDiffers\(key,value\)\);const off=!ready\|\|nothing;/
   );
-  assert.match(src, /reset\.dataset\.noHint='true';/);
+  assert.match(
+    read('extension/styles/liquid-glass.css'),
+    /#ytmls-practice-controls > \.ytmls-menu-reset:disabled \{ visibility: hidden; \}/,
+    'its place is kept'
+  );
 });
 
 test('fullscreen: 閉じる and A−/A+ show faintly just after opening, then fade', () => {
@@ -341,12 +345,12 @@ test('timing: 歌い出しで押して合わせる offers 元に戻す (back to 
   );
 });
 
-test('歌詞から言葉を探す: lines with the word, width/case/kana-insensitive, pressing one plays from it', () => {
+test('言葉を探す: lines with the word, width/case/kana-insensitive, pressing one plays from it', () => {
   const panel = featureSource('lyrics-panel');
-  assert.match(panel, /lyricsFindButtonEl = toolButton\("歌詞から言葉を探す…", "find", renderLyricsFindPane\);/);
+  assert.match(panel, /lyricsFindButtonEl = toolButton\("言葉を探す…", "find", renderLyricsFindPane\);/);
   assert.match(
     panel,
-    /createMoreMenu\(\[lyricsFindButtonEl, manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl\]\);/
+    /createMoreMenu\( ?\[manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl\], \[lyricsFindButtonEl\] ?\);/
   );
   const start = panel.indexOf('function lyricsFindKey');
   const end = panel.indexOf('function renderLyricsFindResults');
@@ -637,7 +641,7 @@ test('fullscreen "…" menu: the panel\'s own menu moves into the view and back;
   );
   assert.match(
     practice,
-    /if \(!button\.closest\('#ytmls-lyrics-menu'\) && button\.id !== 'ytmls-open-settings' && button !== timing\) return;/
+    /const opensOutside = button\.closest\('#ytmls-lyrics-menu'\) \|\| button\.id === 'ytmls-open-settings';\s*if \(!opensOutside && button !== timing && button !== lyricsFindButtonEl\) return;/
   );
   assert.match(practice, /closePracticeFullscreen\(false\);/);
   // From 次のコンテンツ (the panel off the page): the lyrics tab first, then the button once the panel is in place.

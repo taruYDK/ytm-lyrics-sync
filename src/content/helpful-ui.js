@@ -66,14 +66,10 @@ function fitMoreMenu(more, menu) {
   packMoreMenu(menu);
 }
 
-// The whole menu without scrolling (a scroll bar there was hard to use):
-//   1. Two or more rows waiting for the lyrics: no line under each of them (the faded rows say it;
-//      the same line under each one took the most room).
-//   2. Still taller than the room: slightly lower rows (ytmls-menu-compact). Decided as if 診断情報
-//      were open (what it adds is counted while it is closed), so opening or closing it never
-//      changes every row's height: that made the whole menu jump up and down.
+// The whole menu without scrolling (a scroll bar there was hard to use): taller than the room, its rows
+// get slightly lower (ytmls-menu-compact). Decided as if 診断情報 were open (what it adds is counted while
+// it is closed), so opening or closing it never changes every row's height: the whole menu jumped then.
 // The scroll bar stays only as a last resort on a very short window.
-const COMMON_MENU_HINT = '曲と歌詞の読み込み後に使用できます';
 // What the last measurement was made for: measuring lays the menu out twice, and it ran several
 // times a second while the menu was open (over half of the extension's work then).
 let packedMenuFor = '';
@@ -81,18 +77,16 @@ let diagnosticsExtraHeight = 104; // what an open 診断情報 adds (its content
 function packMoreMenu(menu) {
   const body = menu.querySelector?.('.ytmls-more-body');
   if (!body) return;
-  const waiting = [...body.querySelectorAll('.ytmls-menu-hint[data-common]')].filter(hint => !hint.hidden).length;
-  const merge = waiting >= 2;
   const details = body.querySelector('.ytmls-diagnostic-details');
   // Measured again only when something that changes the height did.
-  const rows = [...body.querySelectorAll('button, .ytmls-menu-hint')]
+  const rows = [...body.querySelectorAll('button, .ytmls-menu-sub')]
     .filter(row => !row.hidden)
     .map(row => row.textContent.length)
     .join();
-  const key = [menu.style.maxHeight, window.innerWidth, merge, Boolean(details?.open), rows].join('|');
+  const key = [menu.style.maxHeight, window.innerWidth, Boolean(details?.open), rows].join('|');
   if (key !== packedMenuFor) {
     packedMenuFor = key;
-    measureMoreMenu(menu, body, details, merge);
+    measureMoreMenu(menu, body, details);
   }
   // Opened 診断情報 that still does not fit: bring its rows into view once.
   if (details?.open && !details.dataset.ytmlsShown && body.scrollHeight > body.clientHeight + 1) {
@@ -101,8 +95,7 @@ function packMoreMenu(menu) {
   }
   if (details && !details.open) delete details.dataset.ytmlsShown;
 }
-function measureMoreMenu(menu, body, details, merge) {
-  menu.classList.toggle('ytmls-hints-merged', merge);
+function measureMoreMenu(menu, body, details) {
   // Measured without the compact rows first, so it goes back to normal rows when there is room.
   menu.classList.remove('ytmls-menu-compact');
   // The height with 診断情報 fully open, whether it is closed, opening or closing (its open/close
@@ -173,40 +166,12 @@ function updateHelpfulUi() {
   const more = lyricsToolsEl.querySelector('#ytmls-more');
   const menu = more?.querySelector('.ytmls-more-menu');
   if (menu) fitMoreMenu(more, menu);
-  // The hints matter only while the menu is open (it runs twice a second).
-  if (menu && more.open) {
-    for (const button of menu.querySelectorAll('button')) updateHelpfulMenuHint(button);
-    packMoreMenu(menu);
-  }
+  if (menu && more.open) packMoreMenu(menu);
   if (helpfulTimer === null) {
     helpfulTimer = setTimeout(() => {
       helpfulTimer = null;
       updateHelpfulUi();
     }, 500);
-  }
-}
-
-function updateHelpfulMenuHint(button) {
-  let hint = button.nextElementSibling;
-  // Presets share a flex row: per-button hints would become extra columns.
-  if (button.closest?.('.ytmls-size-presets')) {
-    if (hint?.classList.contains('ytmls-menu-hint')) hint.remove();
-    return;
-  }
-  if (!hint?.classList.contains('ytmls-menu-hint')) {
-    hint = document.createElement('small');
-    hint.className = 'ytmls-menu-hint';
-    button.after(hint);
-  }
-  // A hidden button (この曲の表示を共通設定に戻す while nothing is set for this song) keeps its hint
-  // hidden too: it showed a second "曲と歌詞の読み込み後に使用できます" under 和訳.
-  const show = button.disabled && !button.hidden && button.dataset?.noHint !== 'true';
-  if (hint.hidden !== !show) hint.hidden = !show;
-  const reason = show ? COMMON_MENU_HINT : '';
-  if (hint.textContent !== reason) hint.textContent = reason;
-  const common = reason === COMMON_MENU_HINT;
-  if (typeof hint.toggleAttribute === 'function' && hint.hasAttribute('data-common') !== common) {
-    hint.toggleAttribute('data-common', common);
   }
 }
 

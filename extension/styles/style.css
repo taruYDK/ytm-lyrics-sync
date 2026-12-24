@@ -132,13 +132,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
   display: none !important;
 }
 
-.ytmls-recommendation-note {
-  margin: -2px 0 10px;
-  color: rgba(var(--ytmls-ink), 0.56);
-  font-size: 11px;
-  line-height: 1.45;
-}
-
 .ytmls-candidate-row {
   width: 100%;
   display: flex;
@@ -234,42 +227,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
   background: rgba(124, 180, 255, 0.1);
 }
 
-.ytmls-manual-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 9px;
-}
-
-.ytmls-manual-form input {
-  width: 100%;
-  min-height: 38px;
-  box-sizing: border-box;
-  border: 1px solid rgba(var(--ytmls-ink), 0.16);
-  border-radius: 9px;
-  padding: 8px 10px;
-  color: var(--ytmls-text);
-  background: rgba(var(--ytmls-ink), 0.08);
-  outline: none;
-}
-
-.ytmls-manual-form input:focus {
-  border-color: rgba(255, 61, 79, 0.82);
-}
-
-.ytmls-manual-actions {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.ytmls-edit-note {
-  margin: -2px 0 10px;
-  color: rgba(var(--ytmls-ink), 0.84);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
 .ytmls-edit-form {
   display: flex;
   flex-direction: column;
@@ -279,7 +236,8 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
 .ytmls-edit-textarea,
 .ytmls-local-lrc-textarea {
   width: 100%;
-  min-height: 190px;
+  height: 150px;
+  min-height: 90px;
   resize: vertical;
   box-sizing: border-box;
   border: 1px solid rgba(var(--ytmls-ink), 0.16);
@@ -328,6 +286,9 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
 
 .ytmls-edit-message:not(:empty) {
   min-height: 16px;
+}
+.ytmls-edit-message:empty {
+  margin-top: -9px; /* no gap of its own while there is nothing to say */
 }
 .ytmls-edit-message[data-error='true'] {
   color: #ff9aa4;
@@ -661,9 +622,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   #ytmls-list {
     padding-left: 22px;
     padding-right: 22px;
-  }
-  .ytmls-manual-form {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -1210,11 +1168,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   line-height: 1.4;
   cursor: default;
 }
-.ytmls-menu-label::after {
-  content: '';
-  flex: 1;
-  border-top: 1px solid rgba(var(--ytmls-ink), 0.22);
-}
 .ytmls-menu-group > .ytmls-tool-button {
   display: block;
   width: 100%;
@@ -1430,65 +1383,26 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
     rgba(var(--ytmls-ink), 0.31) 100%
   );
 }
-.ytmls-reading-editor {
-  container-type: inline-size;
+#ytmls-reading-form textarea {
+  resize: none;
+  font: inherit;
+  line-height: 1.5;
 }
-.ytmls-reading-editor .ytmls-tools-heading {
-  margin-bottom: 4px;
-}
-.ytmls-reading-editor > p {
-  margin: 0 0 10px;
-  color: rgba(var(--ytmls-ink), 0.74);
-  font-size: 12px;
-  line-height: 1.45;
-}
-#ytmls-reading-form,
-.ytmls-reading-fields {
-  display: grid;
-  gap: 8px;
-}
-.ytmls-reading-field {
-  display: grid;
-  min-width: 0;
-  grid-template-rows: auto 1fr;
-  gap: 4px;
-}
-.ytmls-reading-field :is(label, .ytmls-reading-field-label) {
-  font-size: 12px;
-  font-weight: 700;
-}
-@container (min-width: 515px) {
-  .ytmls-reading-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-#ytmls-reading-form :is(select, textarea),
-.ytmls-reading-preview {
+#ytmls-reading-form select {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  padding: 7px 9px;
-  border: 1px solid rgba(var(--ytmls-ink), 0.25);
-  border-radius: 8px;
-  color: var(--ytmls-text);
-  background: #252525;
+  height: 34px;
+  padding: 0 12px;
   font: inherit;
   font-size: 13px;
-  line-height: 1.5;
 }
-#ytmls-reading-form textarea {
-  resize: vertical;
-}
-#ytmls-reading-form :is(textarea, select):focus-visible {
-  outline: 2px solid rgba(var(--ytmls-ink), 0.7);
-  outline-offset: 2px;
-}
-.ytmls-reading-messages {
+.ytmls-reading-message {
   font-size: 12px;
   line-height: 1.45;
   color: rgba(var(--ytmls-ink), 0.78);
 }
-.ytmls-reading-messages:not(:has(> :not(:empty))) {
+.ytmls-reading-message:empty {
   display: none;
 }
 .ytmls-reading-actions {
@@ -1532,26 +1446,24 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ytmls-menu-hint {
-  display: block;
-  padding: 0 12px 8px;
-  max-width: 230px;
-  font-size: 11px;
-  opacity: 0.7;
-  line-height: 1.5;
-}
-.ytmls-menu-hint[hidden],
 #ytmls-helpful button[hidden] {
   display: none;
 }
+/* The readings as over the lyrics: centred, and small enough not to push the letters under them apart. */
 .ytmls-reading-preview {
+  max-height: 84px;
+  padding-top: 3px;
+  overflow-y: auto;
   font-size: 18px;
   line-height: 1.75;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.ytmls-reading-preview ruby {
+  ruby-align: center;
+}
 .ytmls-reading-preview rt {
-  font-size: 0.62em;
+  font-size: 0.48em;
 }
 
 /* Keep the acquisition status within the existing toolbar height. */
@@ -1649,40 +1561,6 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 }
 
 /* Candidate controls wrap to the available panel width, not viewport width. */
-.ytmls-candidate-row {
-  flex-wrap: wrap;
-}
-.ytmls-candidate-item {
-  flex: 1 1 320px;
-  flex-wrap: wrap;
-  box-sizing: border-box;
-  max-width: 100%;
-  gap: 8px 12px;
-}
-.ytmls-candidate-text {
-  flex: 1 1 140px;
-}
-.ytmls-candidate-label {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.ytmls-candidate-meta {
-  white-space: normal;
-  line-height: 1.5;
-}
-.ytmls-recommendation-badge {
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.ytmls-candidate-pin {
-  flex: 1 0 126px;
-  max-width: 100%;
-  min-height: 36px;
-  box-sizing: border-box;
-}
 /* Practice tools follow the current theme and fit narrow lyrics panels. */
 #ytmls-practice-controls {
   font-size: 13px;
@@ -2939,9 +2817,6 @@ html[data-ytmls-lyrics-spacing='wide'] :is(#ytmls-panel .ytmls-line, #ytmls-full
   gap: 0 !important;
 }
 #ytmls-fullscreen #ytmls-more :is(.ytmls-size-presets, [data-icon='expand']) {
-  display: none !important;
-}
-#ytmls-fullscreen #ytmls-more [data-icon='expand'] + .ytmls-menu-hint {
   display: none !important;
 }
 #ytmls-fullscreen #ytmls-more .ytmls-more-menu {

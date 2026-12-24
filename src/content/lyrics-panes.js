@@ -65,11 +65,13 @@ function renderLyricsFindResults(list, query) {
 }
 function renderLyricsFindPane() {
   if (!lyricsToolsPaneEl || closeIfPaneOpen('find')) return;
-  openToolsPane('find', '歌詞から言葉を探す');
+  // Just the field and the round × beside it: the field itself says what it is for (its heading is for
+  // screen readers).
+  openToolsPane('find', '言葉を探す');
   const input = panelPart('input', {
     type: 'search',
     className: 'ytmls-find-input',
-    placeholder: '探したい言葉',
+    placeholder: '歌詞から言葉を探す',
     autocomplete: 'off'
   });
   input.setAttribute('aria-label', '歌詞から探す言葉');
@@ -83,7 +85,8 @@ function renderLyricsFindPane() {
     list.querySelector('.ytmls-find-result:not(:disabled)')?.click();
   });
   renderLyricsFindResults(list, '');
-  lyricsToolsPaneEl.append(input, list, paneCloseButton());
+  const field = panelPart('label', {className: 'ytmls-find-field'}, input);
+  lyricsToolsPaneEl.append(field, list, paneCloseButton());
   requestAnimationFrame(() => input.focus());
 }
 
@@ -100,7 +103,8 @@ function renderManualSearchPane() {
     restartLyricsSearch(status);
   };
 
-  // Like a form in Apple's settings: one rounded group, a label on the left of each row.
+  // One line: a rounded group with the two fields side by side (each with its name in small letters over
+  // it) and 検索 at its right end. Narrow panes put the fields under each other (liquid-glass.css).
   const fields = panelPart('div', {className: 'ytmls-form-group'});
   const addField = (name, placeholder, value) => {
     const input = panelPart('input', {type: 'text', required: true, placeholder, value: value || ''});
@@ -118,15 +122,10 @@ function renderManualSearchPane() {
     delete STATE.manualSearchOverrides[videoId];
     searchAgain(videoId, '自動検出の曲情報で再検索中…');
   });
-  auto.disabled = !searchedInfo._manualSearch;
-  // Like a Mac dialog: the main action at the right end, the others on the left.
-  const submit = panelPart('button', {
-    type: 'submit',
-    className: 'ytmls-tools-primary ytmls-actions-end',
-    textContent: '検索'
-  });
-  const actions = panelPart('div', {className: 'ytmls-manual-actions'}, auto, submit);
-  const form = panelPart('form', {className: 'ytmls-manual-form'}, fields, actions);
+  // Only for a song searched by hand before: there is nothing to go back to otherwise.
+  auto.hidden = !searchedInfo._manualSearch;
+  const submit = panelPart('button', {type: 'submit', className: 'ytmls-tools-primary', textContent: '検索'});
+  const form = panelPart('form', {className: 'ytmls-manual-form'}, fields, submit, auto);
   form.addEventListener('submit', event => {
     event.preventDefault();
     const videoId = songId();
@@ -157,7 +156,7 @@ function renderLyricsEditPane() {
     return;
   }
 
-  openToolsPane('edit', '歌詞を編集');
+  openToolsPane('edit', '歌詞を編集', '行を消すときも、改行は残してください。');
   const originalTexts = originalLines.map(line => editableLineText(line).trim());
   const savedEdit = getLyricsEditEntry(videoId, candidate.id);
   const textarea = panelPart('textarea', {
@@ -200,10 +199,13 @@ function renderLyricsEditPane() {
     store(() => deleteLyricsEditEntry(videoId, candidate.id));
   });
   reset.disabled = !savedEdit;
-  // Like a Mac dialog: キャンセル and 保存 at the right end (the main action last), the line and
-  // undo actions on the left.
-  const close = paneButton('キャンセル', 'ytmls-tools-secondary ytmls-actions-end', closeLyricsToolsPane);
-  const save = panelPart('button', {type: 'submit', className: 'ytmls-tools-primary', textContent: '保存'});
+  // 保存 at the right end, the line and undo actions on the left (閉じる stays hidden for the round ×).
+  const close = paneCloseButton('ytmls-tools-secondary');
+  const save = panelPart('button', {
+    type: 'submit',
+    className: 'ytmls-tools-primary ytmls-actions-end',
+    textContent: '保存'
+  });
   const actions = panelPart('div', {className: 'ytmls-edit-actions'}, deleteSelectedLines, reset, close, save);
 
   const form = panelPart('form', {className: 'ytmls-edit-form'}, textarea, message.element, actions);
@@ -230,8 +232,7 @@ function renderLyricsEditPane() {
     store(() => saveLyricsEditEntry(videoId, candidate.id, replacements, info, source, originalTexts.length));
   });
 
-  const note = '行を消すときは、文字だけ消して改行は残してください。';
-  lyricsToolsPaneEl.append(panelPart('div', {className: 'ytmls-edit-note', textContent: note}), form);
+  lyricsToolsPaneEl.append(form);
   requestAnimationFrame(() => textarea.focus());
 }
 
@@ -275,7 +276,7 @@ function renderLocalLyricsPane(options = {}) {
   const videoId = String(info?.videoId || getAuthoritativeVideoId() || '');
   if (!info || !videoId || !STATE.lastTrackKey) return;
 
-  openToolsPane('local', '歌詞を追加');
+  openToolsPane('local', '歌詞を追加', 'LRC形式の歌詞を貼り付けます。');
   const textarea = panelPart('textarea', {
     className: 'ytmls-local-lrc-textarea',
     placeholder: '[00:14.32]最初の歌詞\n[00:18.75]次の歌詞',
@@ -322,9 +323,7 @@ function renderLocalLyricsPane(options = {}) {
     rememberDraft();
   });
 
-  const note = 'LRC形式の歌詞を貼り付けるか、ファイルを選びます。';
   lyricsToolsPaneEl.append(
-    panelPart('div', {className: 'ytmls-edit-note', textContent: note}),
     textarea,
     message.element,
     // The main action at the right end, 削除 on the left (閉じる stays hidden for the round ×).

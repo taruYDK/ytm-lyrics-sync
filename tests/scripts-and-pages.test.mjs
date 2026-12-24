@@ -109,7 +109,7 @@ test('Settings page in System Settings style: blue accent, drag handles, data ro
 
 test('Lyrics panes: Mac dialog button order, red delete actions, a plain file button', () => {
   const panel = featureSource('lyrics-panel');
-  assert.match(panel, /\{className: 'ytmls-manual-actions'\}, auto, submit\)/);
+  assert.match(panel, /\{className: 'ytmls-manual-form'\}, fields, submit, auto\)/);
   assert.match(panel, /\{className: 'ytmls-edit-actions'\}, deleteSelectedLines, reset, close, save\)/);
   assert.match(
     panel,
@@ -189,20 +189,21 @@ test('The "…" menu like Apple\'s menus: ✓ items, an A A A size palette, "…
 
 test('Panes from the "…" menu: titled as the menu items, a form group for 歌詞を検索, short button names', () => {
   const panel = featureSource('lyrics-panel');
-  for (const [mode, title] of [
-    ['manual', '歌詞を検索'],
-    ['edit', '歌詞を編集'],
-    ['local', '歌詞を追加']
+  // With a short note beside the title where there is something to say.
+  for (const call of [
+    "openToolsPane('manual', '歌詞を検索')",
+    "openToolsPane('edit', '歌詞を編集', '行を消すときも、改行は残してください。')",
+    "openToolsPane('local', '歌詞を追加', 'LRC形式の歌詞を貼り付けます。')"
   ]) {
-    assert.ok(hasCode(panel, `openToolsPane('${mode}', '${title}')`), title);
+    assert.ok(hasCode(panel, call), call);
   }
   assert.match(panel, /\{className: 'ytmls-tools-heading', textContent: title\}/);
   assert.match(panel, /const fields = panelPart\('div', \{className: 'ytmls-form-group'\}\);/);
   assert.match(panel, /const titleInput = addField\('曲名',[^;]*;\s*const artistInput = addField\('アーティスト',/);
-  assert.match(panel, /ytmls-actions-end',\s*textContent: '検索'/);
+  assert.match(panel, /className: 'ytmls-tools-primary', textContent: '検索'/);
   assert.match(panel, /const remove = paneButton\('歌詞を削除…',/);
   const readings = read('src/content/readings.js');
-  assert.match(readings, /\{className: 'ytmls-tools-heading', textContent: 'ふりがなを編集'\}/);
+  assert.match(readings, /openToolsPane\('readings', 'ふりがなを編集'\)/);
   assert.match(readings, /const reset = panelPart\('button', \{type: 'button', textContent: '自動の読みに戻す'/);
   assert.match(featureSource('timing'), /<div class="ytmls-track-offset-heading">タイミング調整<\/div>/);
   const css = read('extension/styles/liquid-glass.css');
@@ -210,9 +211,34 @@ test('Panes from the "…" menu: titled as the menu items, a form group for 歌�
   assert.match(css, /#ytmls-tools-pane \.ytmls-form-row \{ position: relative; display: flex;/);
 });
 
+test('Small panes: 歌詞を検索 on one line, 言葉を探す just its field, 自動検出に戻す only after a search by hand; furigana preview not spread', () => {
+  const panel = featureSource('lyrics-panel');
+  const css = read('extension/styles/liquid-glass.css');
+  assert.match(panel, /auto\.hidden = !searchedInfo\._manualSearch;/);
+  assert.match(css, /\.ytmls-manual-form > button\[hidden\]:not\(#_\) \{ display: none; \}/);
+  assert.match(css, /#ytmls-tools-pane > \.ytmls-manual-form \{ grid-template-columns: minmax\(0, 1fr\) auto;/);
+  assert.match(css, /#ytmls-tools-pane\[data-mode="find"\] > \.ytmls-tools-heading \{ position: absolute; width: 1px;/);
+  assert.match(panel, /lyricsToolsPaneEl\.dataset\.mode = mode;/);
+  const style = read('extension/styles/style.css');
+  assert.match(style, /\.ytmls-reading-preview ruby \{ ruby-align: center; \}/);
+  assert.match(style, /\.ytmls-reading-preview rt \{ font-size: \.48em; \}/);
+});
+
+test('The "…" menu is short: the readings as four tiles, the other items two to a row, groups without headings', () => {
+  const css = read('extension/styles/liquid-glass.css');
+  const panel = featureSource('lyrics-panel');
+  assert.match(
+    css,
+    /#ytmls-more \.ytmls-menu-group \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/
+  );
+  assert.match(css, /#ytmls-more #ytmls-practice-controls \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/);
+  assert.match(panel, /group\.setAttribute\('aria-label', title\);/, 'named for screen readers');
+  assert.equal((panel.match(/className: 'ytmls-menu-label'/g) || []).length, 1);
+});
+
 test('歌詞候補 pane: titled as its button, only the best candidate says おすすめ; short timing note', () => {
   const panel = featureSource('lyrics-panel');
-  assert.match(panel, /openToolsPane\('candidates', '歌詞候補'\)/);
+  assert.match(panel, /openToolsPane\(\s*'candidates',\s*'歌詞候補',/);
   assert.match(panel, /candidateButton\(candidate, candidate\.id === bestId\)/);
   assert.doesNotMatch(panel, /おすすめ \$\{score\}/);
   assert.match(featureSource('timing'), /途中からずれるときは、そこで押します。/);

@@ -1086,10 +1086,10 @@ test('reading/translation note does not push the lyric tool buttons', () => {
   assert.match(css, /#ytmls-tools \{ position: relative; \}/);
 });
 
-test('translation note also shows under the 和訳 switch, as the second line of its row', () => {
+test('translation note also shows in the menu, as a line under its tiles (和訳 is the last of them)', () => {
   const practice = featureSource('practice');
   assert.match(practice, /showLyricsReadingStatus\(menuOpen\?'':text\);showTranslationMenuNote\(text\);/);
-  assert.match(practice, /button\[data-setting="showTranslation"\] \.ytmls-menu-name/);
+  assert.match(practice, /button\[data-setting="showTranslation"\]'\);[\s\S]{0,400}tile\.after\(note\);/);
   assert.match(practice, /note\.className='ytmls-menu-sub'/);
 });
 

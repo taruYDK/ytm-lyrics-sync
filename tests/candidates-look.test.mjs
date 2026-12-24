@@ -22,7 +22,7 @@ test('candidates button: the count stays a grey badge, also once the search ende
   assert.doesNotMatch(css, /\[data-state="none"\] \.ytmls-count \{/);
 });
 
-test('candidates pane: a quieter list (score under the name, round pin button)', () => {
+test('candidates pane: a quiet list, one line each (name, おすすめ and detail at the right, round pin button)', () => {
   const js = featureSource('lyrics-panel');
   const css = src('extension/styles/liquid-glass.css');
   assert.match(
@@ -32,7 +32,9 @@ test('candidates pane: a quieter list (score under the name, round pin button)',
   );
   assert.match(js, /\{className: 'ytmls-candidate-sub'\}/);
   assert.match(js, /paneButton\('', 'ytmls-candidate-pin'[\s\S]*'aria-label', pinned \? `\$\{source\}の固定を解除`/);
-  assert.match(css, /\.ytmls-candidate-pin \{\s*flex: 0 0 34px/);
+  assert.match(css, /\.ytmls-candidate-pin \{\s*flex: 0 0 30px/);
+  assert.match(css, /\.ytmls-candidate-text \{\s*flex: 1 1 auto;\s*flex-direction: row;/);
+  assert.match(js, /sub\.prepend\(badge\);/);
 });
 
 test('word lift: the sung word glides up a little (transform, not top), not with animations off or without motion', () => {

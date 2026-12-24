@@ -1,9 +1,9 @@
-// This song's display, right in the その他 menu (it used to be a pane of its own): ふりがな, カタカナ
-// 読み, ローマ字 and 和訳 (a Japanese translation under each line of foreign lyrics) as switch rows,
-// saved for this song only, and 共通設定に戻す while it has its own.
+// This song's display, at the top of the "…" menu: ふりがな, カタカナ (readings of English words),
+// ローマ字 and 和訳 (a Japanese translation under each line of foreign lyrics) as tiles side by side,
+// saved for this song only, and 共通設定に戻す above them while it has its own.
 const PRACTICE_MENU_SWITCHES = [
   ['ふりがな', 'readingJapanese', 'kana'],
-  ['カタカナ読み', 'readingEnglish', 'katakana'],
+  ['カタカナ', 'readingEnglish', 'katakana'],
   ['ローマ字', 'showRomaji', 'romaji'],
   ['和訳', 'showTranslation', 'translate']
 ];
@@ -62,11 +62,9 @@ function ensurePracticeControls() {
   const group = menu.querySelector('#ytmls-practice-controls');
   if (!group) return;
   if (!group.querySelector('button')) {
-    practiceButton(group, '全画面で表示', () => {
-      const details = menu.closest('details');
-      if (details) closeMoreMenu(details);
-      openPracticeFullscreen();
-    }).dataset.icon = 'expand';
+    const reset = practiceButton(group, '共通設定に戻す', () => savePracticeMenuSetting(null));
+    reset.classList.add('ytmls-menu-reset');
+    reset.dataset.icon = 'reset';
     for (const [label, key, icon] of PRACTICE_MENU_SWITCHES) {
       const row = practiceButton(group, '', () => {
         if (row.disabled) return;
@@ -76,7 +74,7 @@ function ensurePracticeControls() {
         // 和訳 on: from this click, the translator can get its language ready (a download the first time).
         if (key === 'showTranslation' && on) void startLyricsTranslationFromClick(STATE.lines);
       });
-      // Like the items in Apple's menus: a ✓ at the right end while it is on (no switch).
+      // A tile that lights up, with a small ✓ in its corner, while it is on.
       row.classList.add('ytmls-menu-switch-row');
       row.dataset.icon = icon;
       row.dataset.setting = key;
@@ -89,11 +87,11 @@ function ensurePracticeControls() {
       check.setAttribute('aria-hidden', 'true');
       row.append(name, check);
     }
-    const reset = practiceButton(group, 'この曲の表示を共通設定に戻す', () => savePracticeMenuSetting(null));
-    reset.classList.add('ytmls-menu-reset');
-    reset.dataset.icon = 'reset';
-    // No "only after loading" line under it (helpful-ui.js): that line coming and going changed the size too.
-    reset.dataset.noHint = 'true';
+    practiceButton(group, '全画面で表示', () => {
+      const details = menu.closest('details');
+      if (details) closeMoreMenu(details);
+      openPracticeFullscreen();
+    }).dataset.icon = 'expand';
   }
   const available = practiceCurrent(STATE.displayedVideoId) && STATE.lines.length > 0;
   const ready = available && practiceLocalReady && practiceSyncReady;
@@ -120,13 +118,12 @@ function ensurePracticeControls() {
   }
   const reset = group.querySelector('.ytmls-menu-reset');
   // (Only for what this song has of its own that is in use: its size only while sizes are per song.)
-  // Always there, so turning a switch on or off never changes the menu's size (it came and went, and the
-  // menu grew and shrank by a row); faded and not pressable while nothing of this song's own differs
-  // from the common settings (a switch turned on and off again leaves nothing to put back).
+  // At the right end of the heading's line, which keeps its place: turning a tile on or off never changes
+  // the menu's size. Not shown (and not pressable) while nothing of this song's own differs from the
+  // common settings (a tile turned on and off again leaves nothing to put back).
   if (reset) {
     const mine = {...own, ...(practicePendingSettings[practiceVideoId()] || {})};
     const nothing = !Object.entries(mine).some(([key, value]) => practiceSettingDiffers(key, value));
-    if (reset.hidden) reset.hidden = false;
     const off = !ready || nothing;
     if (reset.disabled !== off) reset.disabled = off;
   }
@@ -134,8 +131,8 @@ function ensurePracticeControls() {
 // ---------- 全画面の「…」メニュー ----------
 // The lyrics panel's own "…" menu, moved into the fullscreen view's top right (left of 閉じる) while it
 // is open and put back when it closes, so every switch in it works as it does by the panel. What
-// works in place stays (ふりがな, カタカナ読み, ローマ字, 和訳, 歌詞を読み込み直す, 診断情報); what opens a
-// pane or a window outside the view (the 歌詞の検索・編集 group, タイミング調整, 設定) closes the view
+// works in place stays (ふりがな, カタカナ, ローマ字, 和訳, 読み込み直す, 診断情報); what opens a pane or a
+// window outside the view (言葉を探す, the 歌詞の検索・編集 group, タイミング調整, 設定) closes the view
 // first and then opens it by the panel. 全画面で表示 and A・A・A (the view has its own A−/A+) are
 // hidden there (style.css).
 function adoptPracticeMoreMenu(box, corner, close) {
@@ -177,7 +174,8 @@ function practiceMenuLeave(event) {
   const button = event.target?.closest?.('button');
   if (!button || button.disabled) return;
   const timing = typeof trackTimingButtonEl !== 'undefined' ? trackTimingButtonEl : null;
-  if (!button.closest('#ytmls-lyrics-menu') && button.id !== 'ytmls-open-settings' && button !== timing) return;
+  const opensOutside = button.closest('#ytmls-lyrics-menu') || button.id === 'ytmls-open-settings';
+  if (!opensOutside && button !== timing && button !== lyricsFindButtonEl) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   closePracticeFullscreen(false);

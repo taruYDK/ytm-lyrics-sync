@@ -304,6 +304,7 @@ function ensureReadingEditButton() {
 
 function buildReadingEditor(lines) {
   const lineSelect = panelPart('select', {id: 'ytmls-reading-line'});
+  lineSelect.setAttribute('aria-label', '編集する行');
   lines.forEach((line, index) => {
     const textContent = `${index + 1}. ${editableLineText(line)}`;
     lineSelect.append(panelPart('option', {value: String(index), textContent}));
@@ -311,7 +312,7 @@ function buildReadingEditor(lines) {
   const reading = panelPart('textarea', {
     id: 'ytmls-reading-text',
     rows: 2,
-    placeholder: 'この行の読みを入力',
+    placeholder: '空のまま保存すると、ふりがなは消えます',
     maxLength: 1000
   });
   const preview = panelPart('div', {className: 'ytmls-reading-preview'});
@@ -325,35 +326,31 @@ function buildReadingEditor(lines) {
     textContent: '保存',
     className: 'ytmls-tool-button ytmls-reading-primary ytmls-actions-end'
   });
-  const saved = panelPart('div');
-  const status = panelPart('div', {textContent: '読み込み中…'});
+  const status = panelPart('div', {className: 'ytmls-reading-message', textContent: '読み込み中…'});
   status.setAttribute('role', 'status');
 
-  const labelFor = (control, textContent) => panelPart('label', {htmlFor: control.id, textContent});
-  const field = (...children) => panelPart('div', {className: 'ytmls-reading-field'}, ...children);
+  // The reading and how it will look side by side in one rounded group, like 歌詞を検索's fields.
+  const field = (tag, name, control) =>
+    panelPart(
+      tag,
+      {className: 'ytmls-form-row'},
+      panelPart('span', {className: 'ytmls-form-label', textContent: name}),
+      control
+    );
   const form = panelPart(
     'form',
     {id: 'ytmls-reading-form'},
-    field(labelFor(lineSelect, '編集する行'), lineSelect),
+    lineSelect,
     panelPart(
       'div',
-      {className: 'ytmls-reading-fields'},
-      field(labelFor(reading, 'この行のふりがな'), reading),
-      field(panelPart('div', {className: 'ytmls-reading-field-label', textContent: 'プレビュー'}), preview)
+      {className: 'ytmls-form-group'},
+      field('label', 'ふりがな', reading),
+      field('div', 'プレビュー', preview)
     ),
-    panelPart('div', {className: 'ytmls-reading-messages'}, saved, status),
+    status,
     panelPart('div', {className: 'ytmls-reading-actions'}, reset, close, save)
   );
-  const element = panelPart(
-    'div',
-    {className: 'ytmls-reading-editor'},
-    panelPart('div', {className: 'ytmls-tools-heading', textContent: 'ふりがなを編集'}),
-    panelPart('p', {
-      textContent: '行を選んで読みを直します。空にすると消えます。'
-    }),
-    form
-  );
-  return {element, form, lineSelect, reading, preview, reset, save, saved, status};
+  return {form, lineSelect, reading, preview, reset, save, status};
 }
 
 // Older corrections name only the text of their line: they are given each line with that text, so editing
@@ -380,11 +377,10 @@ async function openManualReadingEditor() {
   if (!videoId || !STATE.lines.length || !lyricsToolsPaneEl) return;
   closeLyricsToolsPane();
   const lines = STATE.lines;
-  lyricsToolsPaneMode = 'readings';
-  lyricsToolsPaneEl.hidden = false;
-  const editor = buildReadingEditor(lines);
-  const {form, lineSelect, reading, reset, save, saved, status} = editor;
-  lyricsToolsPaneEl.append(editor.element);
+  // Beside the title: whether the line shown has a reading of its own.
+  const saved = openToolsPane('readings', 'ふりがなを編集');
+  const {form, lineSelect, reading, preview, reset, save, status} = buildReadingEditor(lines);
+  lyricsToolsPaneEl.append(form);
   form.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
     event.stopPropagation();
@@ -440,7 +436,7 @@ async function openManualReadingEditor() {
       readingEnglish !== false,
       automatic
     );
-    putReadingParts(editor.preview, text, 0, ranges);
+    putReadingParts(preview, text, 0, ranges);
   };
   let shownLine = 0;
   const showLine = async () => {
@@ -459,7 +455,7 @@ async function openManualReadingEditor() {
           .map(part => part.reading || part.text)
           .join('');
     showPreview();
-    saved.textContent = entries.some(isForLine) ? '手動の読みを保存済み' : '自動の読みを表示中。自由に書き直せます。';
+    saved.textContent = entries.some(isForLine) ? 'この行は、直した読みです。' : 'この行は、自動の読みです。';
   };
   const saveEntries = async next => {
     if (!current()) {

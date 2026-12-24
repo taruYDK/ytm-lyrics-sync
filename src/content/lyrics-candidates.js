@@ -136,12 +136,19 @@ function closeIfPaneOpen(mode) {
   return true;
 }
 
-// Empties the pane and puts its heading in. Each is titled as its item in the "…" menu (without the "…").
-function openToolsPane(mode, title) {
+// Empties the pane and puts its heading in: titled as its item in the "…" menu (without the "…"), with a
+// short note beside the title. Gives back the note (its words can change while the pane is open).
+function openToolsPane(mode, title, note = '') {
   lyricsToolsPaneMode = mode;
   markOpenPane(mode);
-  lyricsToolsPaneEl.replaceChildren(panelPart('div', {className: 'ytmls-tools-heading', textContent: title}));
+  const heading = panelPart('div', {className: 'ytmls-tools-heading', textContent: title});
+  const noteEl = panelPart('span', {className: 'ytmls-tools-note', textContent: note});
+  noteEl.setAttribute('role', 'status');
+  heading.append(noteEl);
+  lyricsToolsPaneEl.dataset.mode = mode;
+  lyricsToolsPaneEl.replaceChildren(heading);
   lyricsToolsPaneEl.hidden = false;
+  return noteEl;
 }
 
 function paneButton(textContent, className, onClick) {
@@ -205,18 +212,11 @@ function bestLyricsCandidate() {
 
 function renderCandidatePane() {
   if (candidateSaveBusy || !lyricsToolsPaneEl || closeIfPaneOpen('candidates')) return;
-  openToolsPane('candidates', '歌詞候補');
-  lyricsToolsPaneEl.append(
-    panelPart('div', {
-      className: 'ytmls-recommendation-note',
-      textContent: 'ピンを押すと、この曲はその歌詞に固定されます。'
-    })
+  openToolsPane(
+    'candidates',
+    '歌詞候補',
+    STATE.isCollectingCandidates ? 'ほかの候補を探しています…' : 'ピンで、この曲の歌詞を固定できます。'
   );
-  if (STATE.isCollectingCandidates) {
-    const collecting = paneMessage('ytmls-recommendation-note');
-    collecting.say('ほかの提供元の候補を探しています…');
-    lyricsToolsPaneEl.append(collecting.element);
-  }
   const message = paneMessage('ytmls-local-message');
   lyricsToolsPaneEl.append(message.element);
 
@@ -258,13 +258,13 @@ function candidateButton(candidate, best) {
     })
   );
   if (best) {
-    // Small, on the line under the name (not a pill floating in the middle of the row).
+    // Small text at the right of the line, before the sync detail (not a pill).
     const badge = panelPart('span', {
       className: 'ytmls-recommendation-badge',
       textContent: 'おすすめ'
     });
     badge.dataset.level = 'best';
-    sub.append(badge);
+    sub.prepend(badge);
   }
   const label = panelPart('span', {className: 'ytmls-candidate-label', textContent: result._source || '歌詞'});
   // The list stays open: the ✓ (in use) moves to the one pressed, and the lyrics change behind it.

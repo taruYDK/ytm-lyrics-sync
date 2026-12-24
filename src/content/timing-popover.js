@@ -210,7 +210,7 @@ function ensurePlayerBarTimingControl() {
     button.id = 'ytmls-resync-button';
     button.type = 'button';
     button.setAttribute('aria-description', '現在の曲の歌詞を再取得・再同期');
-    button.setAttribute('aria-label', '歌詞を再同期');
+    button.setAttribute('aria-label', '歌詞を読み込み直す');
     button.innerHTML = `
         <svg class="ytmls-resync-icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35Z"/>
@@ -223,7 +223,7 @@ function ensurePlayerBarTimingControl() {
     });
     const label = document.createElement('span');
     label.className = 'ytmls-resync-label';
-    label.textContent = '歌詞を読み込み直す';
+    label.textContent = '読み込み直す';
     button.appendChild(label);
     host.appendChild(button);
     resyncButtonEl = button;

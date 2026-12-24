@@ -14,14 +14,12 @@ function createPanel() {
   // Items that open a pane end in "…", as in Apple's menus.
   manualSearchButtonEl = toolButton('歌詞を検索…', 'search', renderManualSearchPane);
   editLyricsButtonEl = toolButton('歌詞を編集…', 'pencil', renderLyricsEditPane);
-  lyricsFindButtonEl = toolButton('歌詞から言葉を探す…', 'find', renderLyricsFindPane);
+  lyricsFindButtonEl = toolButton('言葉を探す…', 'find', renderLyricsFindPane);
   localLyricsButtonEl = toolButton('歌詞を追加…', 'plus', renderLocalLyricsPane);
-  const {more, moreToggle} = createMoreMenu([
-    lyricsFindButtonEl,
-    manualSearchButtonEl,
-    localLyricsButtonEl,
-    editLyricsButtonEl
-  ]);
+  const {more, moreToggle} = createMoreMenu(
+    [manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl],
+    [lyricsFindButtonEl]
+  );
   candidateButtonEl.addEventListener('click', () => closeMoreMenu(more));
   lyricsToolsEl = panelPart('div', {id: 'ytmls-tools'}, candidateButtonEl, more);
 
@@ -54,7 +52,10 @@ function toolButton(label, icon, onClick) {
 }
 
 // ---------- 「…」メニュー ----------
-function createMoreMenu(lyricsButtons) {
+// Short enough to be seen whole (liquid-glass.css lays it out): 表示 as small tiles side by side, the
+// other items two to a row, 設定… and 診断情報 last. ふりがなを編集… (readings.js) and, with them in the
+// player bar on wide windows, 読み込み直す and タイミング調整 (timing-popover.js) are added to it later.
+function createMoreMenu(lyricsButtons, playbackButtons) {
   // A round "…" button, like Apple Music's more-actions button (it read "その他" before). The dots are
   // their own element (the summary's ::after holds the glass behind them).
   const moreDots = panelPart('span', {className: 'ytmls-more-dots'});
@@ -64,15 +65,15 @@ function createMoreMenu(lyricsButtons) {
   const moreToggle = panelPart('summary', {className: 'ytmls-tool-button ytmls-more-dots-button'}, moreDots);
   moreToggle.setAttribute('aria-label', '歌詞のメニュー');
 
-  const lyricsGroup = menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu');
-  lyricsGroup.append(...lyricsButtons);
   // The menu draws the glass and its rim; the body inside scrolls (so the rim never scrolls away).
   const menuBody = panelPart(
     'div',
     {className: 'ytmls-more-body'},
-    menuGroup('表示', 'ytmls-practice-controls'),
-    menuGroup('再生・同期', 'ytmls-playback-menu'),
-    lyricsGroup
+    menuGroup('表示', 'ytmls-practice-controls', [
+      panelPart('div', {className: 'ytmls-menu-label', textContent: '表示'})
+    ]),
+    menuGroup('再生・同期', 'ytmls-playback-menu', playbackButtons),
+    menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu', lyricsButtons)
   );
   const menu = panelPart('div', {className: 'ytmls-more-menu'}, menuBody);
   const more = panelPart('details', {id: 'ytmls-more'}, moreToggle, menu);
@@ -93,16 +94,17 @@ function createMoreMenu(lyricsButtons) {
     )
   );
 
-  for (const button of lyricsButtons) button.addEventListener('click', () => closeMoreMenu(more));
+  for (const button of [...playbackButtons, ...lyricsButtons])
+    button.addEventListener('click', () => closeMoreMenu(more));
   bindMoreMenu(more, moreToggle, menu, diagnosticDetails);
   return {more, moreToggle};
 }
 
-function menuGroup(title, id) {
-  const label = panelPart('div', {className: 'ytmls-menu-label', id: `${id}-label`, textContent: title});
-  const group = panelPart('div', {id, className: 'ytmls-menu-group'}, label);
+// The group's name is for screen readers only (lines between the groups set them apart).
+function menuGroup(title, id, children) {
+  const group = panelPart('div', {id, className: 'ytmls-menu-group'}, ...children);
   group.setAttribute('role', 'group');
-  group.setAttribute('aria-labelledby', label.id);
+  group.setAttribute('aria-label', title);
   return group;
 }
 

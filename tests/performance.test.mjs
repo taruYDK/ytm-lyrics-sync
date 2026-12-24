@@ -791,10 +791,7 @@ test('light: the menu is measured only on change, the pointer light is not inher
   const css = read('extension/styles/liquid-glass.css');
   const style = read('extension/styles/style.css');
   const tracking = read('src/content/tracking.js');
-  assert.match(
-    ui,
-    /if \(key !== packedMenuFor\) \{ packedMenuFor = key; measureMoreMenu\(menu, body, details, merge\); \}/
-  );
+  assert.match(ui, /if \(key !== packedMenuFor\) \{ packedMenuFor = key; measureMoreMenu\(menu, body, details\); \}/);
   assert.match(ui, /more\.closest\?\.\('#ytmls-fullscreen'\) \? Infinity/);
   for (const name of ['hot', 'mx', 'my']) {
     assert.match(css, new RegExp(`@property --lg-${name} \\{[^}]*inherits: false;`));
