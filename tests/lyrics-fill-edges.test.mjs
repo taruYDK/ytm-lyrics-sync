@@ -30,9 +30,12 @@ test('fullscreen lyrics: room at both sides for a word or line that grows, and n
   // The list cuts off what passes its edge: a long held word (it grows) lost its first strokes.
   assert.match(rule, /--ytmls-full-room: 40px;/);
   assert.match(rule, /padding: 22vh 5% 22vh var\(--ytmls-full-room\);/);
-  assert.match(rule, /margin-inline: calc\(-1 \* var\(--ytmls-full-room\)\) -5%;/);
+  assert.match(
+    rule,
+    /margin-inline: calc\(-1 \* var\(--ytmls-full-room\)\) calc\(-5% - var\(--ytmls-full-wider, 3vw\)\);/
+  );
   assert.match(rule, /overflow-x: hidden;/);
   // The narrow layout keeps the room (its own padding above and below only).
   const narrow = shell.split('\n  #ytmls-fullscreen.ytmls-full-mac > .ytmls-full-list {')[1].split('}')[0];
-  assert.match(narrow, /--ytmls-full-room: 24px;\s*padding-block: 14vh;/);
+  assert.match(narrow, /--ytmls-full-room: 24px;\s*--ytmls-full-wider: 0px;\s*padding-block: 14vh;/);
 });

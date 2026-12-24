@@ -164,7 +164,7 @@ test('ジャケットの形: melted or square whatever the page’s form is, cha
   assert.equal(cover.inside.name, 'ytmls-full-melt');
   assert.match(
     read('extension/shared/settings-schema.js'),
-    /fullscreenArtwork: choice\(\['auto', 'melt', 'square'\], 'auto'\)/
+    /fullscreenArtwork: choice\(\['auto', 'melt', 'square'\], 'melt'\)/
   );
   assert.match(read('src/content/state.js'), /'fullscreenArtwork'/);
   const options = read('extension/popup/popup.html').split('<select id="fullscreenArtwork" data-segmented>')[1];

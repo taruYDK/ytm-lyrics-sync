@@ -12,7 +12,7 @@ const places = vm.runInNewContext(
 
 test('the playing page: four forms to choose from, the usual one first, taken over at once', () => {
   const schema = read('extension/shared/settings-schema.js');
-  assert.deepEqual(schema.match(/playerLook: choice\(\[([^\]]*)\], 'now'\)/)[1].match(/\w+/g), ['now', ...looks]);
+  assert.deepEqual(schema.match(/playerLook: choice\(\[([^\]]*)\], 'under'\)/)[1].match(/\w+/g), ['now', ...looks]);
   const select = read('extension/popup/popup.html').split('<select id="playerLook" data-segmented>')[1];
   assert.deepEqual(
     [...select.split('</select>')[0].matchAll(/value="(\w+)"/g)].map(([, value]) => value),
@@ -212,7 +212,7 @@ test('fullscreen: the lyrics begin where they do on the page, and their letters 
   );
   assert.match(
     css,
-    /font-size: calc\(clamp\(28px, min\(3\.7vw, 7\.9vh\), 96px\) \* var\(--ytmls-full-font-scale, 1\)\)/
+    /font-size: calc\(clamp\(28px, min\(4\.1vw, 8\.8vh\), 106px\) \* var\(--ytmls-full-font-scale, 1\)\)/
   );
   for (const [width, height] of [
     [1280, 720],

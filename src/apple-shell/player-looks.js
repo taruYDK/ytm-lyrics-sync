@@ -31,7 +31,7 @@ function playerLookPlaces(look, {width, height, side = 0, video = '', next = fal
     lyricsH,
     // As wide as the lyrics in the usual form, beside 歌詞候補 and "…" (140px) in the others.
     tabs: wide - lyrics - end - (look === 'now' ? 12 : 160),
-    // The letters: 32px at 960px, as fullscreen's (3.7vw at its usual 90%), fewer of them in a low window.
+    // The letters: 32px at 960px (fullscreen's are larger), fewer of them in a low window.
     text: round(between(1, Math.min(wide / 960, height / 450), 2.7) * 1000) / 1000
   };
   if (look === 'now') {

@@ -1030,7 +1030,8 @@ ytmusic-player-page .ytmls-comments-hidden {
      the lines stay where they are and there is nothing to scroll to sideways. */
   --ytmls-full-room: 40px;
   padding: 22vh 5% 22vh var(--ytmls-full-room);
-  margin-inline: calc(-1 * var(--ytmls-full-room)) -5%;
+  /* And half of the empty edge of the window: the larger letters fit as much on a line. */
+  margin-inline: calc(-1 * var(--ytmls-full-room)) calc(-5% - var(--ytmls-full-wider, 3vw));
   overflow-x: hidden;
 }
 .ytmls-full-now {
@@ -1237,6 +1238,7 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
     grid-column: 1;
     grid-row: 2;
     --ytmls-full-room: 24px;
+    --ytmls-full-wider: 0px;
     padding-block: 14vh;
   }
 }
@@ -1246,9 +1248,9 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
     transition: none;
   }
 }
-/* The lyrics have a little over half of the screen here, so the lines are a little smaller. */
+/* Larger than on the page (player-looks.js): there one works the song, here one only reads and listens. */
 #ytmls-fullscreen.ytmls-full-mac .ytmls-full-line {
-  font-size: calc(clamp(28px, min(3.7vw, 7.9vh), 96px) * var(--ytmls-full-font-scale, 1));
+  font-size: calc(clamp(28px, min(4.1vw, 8.8vh), 106px) * var(--ytmls-full-font-scale, 1));
   font-weight: 800;
 }
 @media (max-width: 860px), (max-height: 520px) {
