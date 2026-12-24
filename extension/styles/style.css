@@ -1306,6 +1306,15 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 #ytmls-tools {
   container-type: inline-size;
 }
+/* 取得済み・ほかの候補を検索中: only when it takes a while (it flashed by on every new song). */
+#ytmls-helpful .ytmls-fetch-status[data-more='true'] {
+  animation: ytmls-status-late 0.25s ease 0.8s backwards;
+}
+@keyframes ytmls-status-late {
+  from {
+    opacity: 0;
+  }
+}
 #ytmls-helpful .ytmls-fetch-status {
   flex: 1 1 0;
 }

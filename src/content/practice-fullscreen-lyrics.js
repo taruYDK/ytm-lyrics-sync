@@ -298,6 +298,9 @@ function syncPracticeFullscreenTracking() {
   const tracking = practiceCurrent(STATE.displayedVideoId);
   const index = tracking ? STATE.currentIndex : -1;
   const before = practiceFullIndex;
+  // The song was just skipped or has ended: the player is at 0:00 before the next song is known, and
+  // the lines all lit up for that moment.
+  if (index < 0 && before >= 0 && globalThis.ytmlsAppleControls?.betweenSongs?.()) return;
   const changed = index !== before;
   if (index >= 0) box.shownIndex = index;
   markFullscreenView(box, tracking, index);
@@ -322,6 +325,8 @@ function syncPracticeFullscreenTracking() {
 // False while there is nothing to follow: the view then keeps the look it had.
 // - The next song has started but its lyrics have not replaced these yet: they keep the blur and the
 //   current line until they leave, instead of all lighting up for a moment.
+// - The next song's lyrics are here but not drawn in this view yet (the next tick): the old ones do
+//   not follow the new song's lines.
 // - No lyrics: the old lines, moved out to leave, take their look from the view (blur, dimming).
 //   The outro dimming is the one exception: it is set on the list, which now holds the note for the
 //   next song (この曲の歌詞はありません showed faint when the last song ended in its outro).
@@ -334,6 +339,7 @@ function fullscreenShowsThisSong(box) {
     if (STATE.lyricsOutro && typeof placeOutroNextCards === 'function') placeOutroNextCards();
     return false;
   }
+  if (box.renderedVideoId && box.renderedVideoId !== STATE.displayedVideoId) return false;
   return !(box.renderedLines === STATE.lines && box.renderedVideoId && practiceVideoId() !== box.renderedVideoId);
 }
 

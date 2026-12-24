@@ -152,6 +152,12 @@ function songPlaying() {
   }
   return countsAsPlaying;
 }
+// The next song is on its way: it ended, another is being loaded, or 前へ／次へ was pressed just now
+// (前へ may only start the same song again: that is known in a moment).
+function betweenSongs() {
+  const now = performance.now();
+  return now - betweenAt < 1500 || now - skipAt < 400;
+}
 function noteBetween(at) {
   stillKnown = true;
   betweenAt = at;
@@ -381,6 +387,31 @@ function updateNowPlaying() {
     ui.account.innerHTML = ICONS.account;
   }
   ui.account.hidden = !q('ytmusic-nav-bar ytmusic-settings-button');
+}
+
+// The title, artist and artwork change here the moment YouTube Music's own bar has the new song, not
+// up to 0.7 s later at the next refresh.
+let barWatch = null;
+let watchedBar = [];
+function watchBar() {
+  if (typeof MutationObserver === 'undefined') return;
+  const bar = playerBar();
+  const parts = ['.title', '.byline', 'img.image, .thumbnail-image-wrapper img, img'].map(part =>
+    bar?.querySelector(part)
+  );
+  if (barWatch && parts.every((el, i) => el === watchedBar[i])) return;
+  watchedBar = parts;
+  barWatch?.disconnect();
+  barWatch = new MutationObserver(() => {
+    updateNowPlaying();
+    // The queue moves on about the same time, before or after this.
+    for (const wait of [0, 200]) setTimeout(() => updateUpNext(root.dataset.ytmlsPlayerLook || ''), wait);
+  });
+  const [title, byline, img] = parts;
+  for (const text of [title, byline]) {
+    if (text) barWatch.observe(text, {childList: true, characterData: true, subtree: true});
+  }
+  if (img) barWatch.observe(img, {attributes: true, attributeFilter: ['src']});
 }
 
 // 次の曲をのぞく: resting the mouse on the toolbar's 次へ shows the next song (artwork, title, artist)

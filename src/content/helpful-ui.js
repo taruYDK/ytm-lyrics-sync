@@ -154,6 +154,10 @@ function updateHelpfulUi() {
   const busy = bar.querySelector('.ytmls-spinner-small');
   const searching = Boolean(STATE.enabled && STATE.isSearching && !STATE.contextInvalidated && summary);
   if (busy && busy.hidden !== !searching) busy.hidden = !searching;
+  // Lyrics are here already: said only when the search for others takes a while (style.css).
+  const more = String(searching && Boolean(STATE.hasLyricsResult));
+  const status = statusText.parentElement;
+  if (status && status.dataset.more !== more) status.dataset.more = more;
   if (statusText.textContent !== summary) {
     statusText.textContent = summary;
     statusText.setAttribute('aria-description', summary);
@@ -163,9 +167,9 @@ function updateHelpfulUi() {
   if (panelEl.dataset.browsing !== String(browsing)) panelEl.dataset.browsing = String(browsing);
   const backHidden = !(STATE.enabled && STATE.hasSync && browsing);
   if (bar.lastChild.hidden !== backHidden) bar.lastChild.hidden = backHidden;
-  const more = lyricsToolsEl.querySelector('#ytmls-more');
-  const menu = more?.querySelector('.ytmls-more-menu');
-  if (menu) fitMoreMenu(more, menu);
+  const moreMenu = lyricsToolsEl.querySelector('#ytmls-more');
+  const menu = moreMenu?.querySelector('.ytmls-more-menu');
+  if (menu) fitMoreMenu(moreMenu, menu);
   if (helpfulTimer === null) {
     helpfulTimer = setTimeout(() => {
       helpfulTimer = null;

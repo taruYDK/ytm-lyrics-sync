@@ -335,12 +335,15 @@ function shrinkVideo(page, player) {
   if (!press?.still || !(box?.width > 40) || !layoutEl()?.hasAttribute('player-page-open')) return;
   const small = videoAtCover(box);
   const timing = {duration: 420, easing: VIDEO_EASE, fill: 'forwards'};
+  // The picture and its shade shrink as one: a frame in which the cut runs behind shows no dark edge.
   const layer = document.createElement('div');
-  layer.append(press.still);
+  const picture = document.createElement('div');
+  picture.append(press.still);
+  layer.append(picture);
   videoLayer(page, layer, {left: 0, top: 0, width: innerWidth, height: innerHeight}, '-1');
   const running = [
     layer.animate([{clipPath: 'inset(0px round 0px)'}, {clipPath: small.clip}], timing),
-    press.still.animate(
+    picture.animate(
       [
         {scale: 1, transformOrigin: small.origin},
         {scale: small.scale, transformOrigin: small.origin}
@@ -348,7 +351,7 @@ function shrinkVideo(page, player) {
       timing
     ),
     // The shade over the lyrics' side goes with it.
-    layer.animate([{opacity: 1}, {opacity: 0}], {duration: 420, pseudoElement: '::after', fill: 'forwards'}),
+    picture.animate([{opacity: 1}, {opacity: 0}], {duration: 420, pseudoElement: '::after', fill: 'forwards'}),
     // The cover comes up over the last of it (the player, as the picture's own opacity is fixed by
     // a style rule).
     player.animate([{opacity: 0}, {opacity: 0, offset: 0.6}, {opacity: 1}], {duration: 420})

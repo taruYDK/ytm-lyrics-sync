@@ -1986,6 +1986,18 @@ html.ytmls-am.ytmls-am.ytmls-am
   > ytmusic-player {
   transition: none !important;
 }
+/* The artwork melted into the window (溶かす) or the video filling it: made smaller, their edges showed
+   as a frame while it opened and closed. The page only fades. */
+html.ytmls-am.ytmls-am.ytmls-am:is([data-ytmls-look='blend'], .ytmls-am-video-full)
+  ytmusic-app-layout:not([is-mweb-modernization-enabled]):not([player-fullscreened])
+  > ytmusic-player-page[slot='player-page']:not(#_),
+html.ytmls-am.ytmls-am.ytmls-am[data-ytmls-look='blend']
+  ytmusic-app-layout:not([player-fullscreened])
+  > ytmusic-player-page[slot='player-page']
+  #main-panel
+  > ytmusic-player:not([video-mode]):not(#_) {
+  transform: none !important;
+}
 /* While it opens or closes, nothing inside the page is blurred: not the frosted glass (tabs,
    buttons) and not the lyrics lines around the current one. The page is fading and scaling, and
    each blur had to be worked out again for every frame of the motion. They come back when it has
@@ -2784,13 +2796,17 @@ img.ytmls-am-video-layer {
   border-radius: 12px;
   object-fit: cover;
 }
-.ytmls-am-video-layer > canvas {
+.ytmls-am-video-layer > div {
+  position: absolute;
+  inset: 0;
+}
+.ytmls-am-video-layer > div > canvas {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.ytmls-am-video-layer::after {
+.ytmls-am-video-layer > div::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -3482,8 +3498,9 @@ html.ytmls-am ytmusic-item-thumbnail-overlay-renderer:where(.ytmls-extra-motion-
   transform: translateX(-2px) scale(0.6);
 }
 .ytmls-am-volume-icon .ytmls-slash {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
+  /* A little past its end: at the very end its round tip stayed as a dot for a moment. */
+  stroke-dasharray: 1 1.3;
+  stroke-dashoffset: 1.15;
   transition: stroke-dashoffset 0.26s ease;
 }
 .ytmls-am-volume-icon[data-muted='true'] .ytmls-slash {

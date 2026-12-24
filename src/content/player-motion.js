@@ -15,9 +15,13 @@ function staggerLyricsIn(scroller) {
   if (!scroller || typeof requestAnimationFrame !== 'function' || !playerFeedbackEnabled()) return;
   const token = (scroller.ytmlsStaggerToken || 0) + 1;
   scroller.ytmlsStaggerToken = token;
+  // Not seen until they rise (lyrics-motion.css): shown for those two frames, they came, went and came again.
+  scroller.classList?.add('ytmls-arriving');
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
-      if (scroller.ytmlsStaggerToken !== token || !scroller.isConnected || !playerFeedbackEnabled()) return;
+      if (scroller.ytmlsStaggerToken !== token) return;
+      scroller.classList?.remove('ytmls-arriving');
+      if (!scroller.isConnected || !playerFeedbackEnabled()) return;
       const box = scroller.getBoundingClientRect();
       if (!box.height) return;
       let step = 0;

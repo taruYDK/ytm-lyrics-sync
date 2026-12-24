@@ -206,13 +206,20 @@ function createFullscreenTransport(box) {
     if (!fullscreenNowControls()?.transport?.[name]) return undefined;
     return add(name, label, () => {
       pressFullscreenTransport(name);
-      for (const wait of [250, 900]) setTimeout(() => updateFullscreenNowPlaying(box, true), wait);
+      for (const wait of [0, 160, 900]) setTimeout(() => updateFullscreenNowPlaying(box, true), wait);
     });
   };
   box.nowShuffle = addMode('shuffle', 'シャッフル');
-  add('prev', '前へ');
+  // 前へ／次へ: the arrows slide the way they skip, as in the toolbar.
+  const addSkip = (name, label) => {
+    const button = add(name, label, () => {
+      fullscreenNowControls()?.swapIcon?.(button, name, name);
+      pressFullscreenTransport(name);
+    });
+  };
+  addSkip('prev', '前へ');
   box.nowPlayButton = add('play', '再生');
-  add('next', '次へ');
+  addSkip('next', '次へ');
   box.nowRepeat = addMode('repeat', 'リピート');
   return transport;
 }

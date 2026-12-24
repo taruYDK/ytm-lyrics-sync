@@ -321,6 +321,8 @@ function updateUpNext(look) {
   upNextSong = song;
   upNextAt = now;
   const next = nextInQueue();
+  // The queue has not moved on to the new song yet: looked at again the next time, not 3 s later.
+  if (next?.title === song) upNextAt = -Infinity;
   if (ui.upnext.hidden !== !next) ui.upnext.hidden = !next;
   if (!next) return;
   const [img, text] = ui.upnext.children;

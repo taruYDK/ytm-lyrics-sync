@@ -673,7 +673,8 @@ globalThis.ytmlsAppleControls = Object.freeze({
   createVolumeControl,
   icons: ICONS,
   songPlaying,
-  swapIcon: (button, name) => swapIcon(button, ICONS[name])
+  betweenSongs,
+  swapIcon: (button, name, from) => swapIcon(button, ICONS[name], from)
 });
 
   // Part: sidebar.js
@@ -1027,6 +1028,12 @@ function songPlaying() {
   }
   return countsAsPlaying;
 }
+// The next song is on its way: it ended, another is being loaded, or 前へ／次へ was pressed just now
+// (前へ may only start the same song again: that is known in a moment).
+function betweenSongs() {
+  const now = performance.now();
+  return now - betweenAt < 1500 || now - skipAt < 400;
+}
 function noteBetween(at) {
   stillKnown = true;
   betweenAt = at;
@@ -1256,6 +1263,31 @@ function updateNowPlaying() {
     ui.account.innerHTML = ICONS.account;
   }
   ui.account.hidden = !q('ytmusic-nav-bar ytmusic-settings-button');
+}
+
+// The title, artist and artwork change here the moment YouTube Music's own bar has the new song, not
+// up to 0.7 s later at the next refresh.
+let barWatch = null;
+let watchedBar = [];
+function watchBar() {
+  if (typeof MutationObserver === 'undefined') return;
+  const bar = playerBar();
+  const parts = ['.title', '.byline', 'img.image, .thumbnail-image-wrapper img, img'].map(part =>
+    bar?.querySelector(part)
+  );
+  if (barWatch && parts.every((el, i) => el === watchedBar[i])) return;
+  watchedBar = parts;
+  barWatch?.disconnect();
+  barWatch = new MutationObserver(() => {
+    updateNowPlaying();
+    // The queue moves on about the same time, before or after this.
+    for (const wait of [0, 200]) setTimeout(() => updateUpNext(root.dataset.ytmlsPlayerLook || ''), wait);
+  });
+  const [title, byline, img] = parts;
+  for (const text of [title, byline]) {
+    if (text) barWatch.observe(text, {childList: true, characterData: true, subtree: true});
+  }
+  if (img) barWatch.observe(img, {attributes: true, attributeFilter: ['src']});
 }
 
 // 次の曲をのぞく: resting the mouse on the toolbar's 次へ shows the next song (artwork, title, artist)
@@ -1908,8 +1940,7 @@ function build() {
   const star = button('star', 'お気に入り（高評価）', 'star', () => {
     ui.star.dataset.pressedAt = String(Date.now());
     toggleLike();
-    setTimeout(updateNowPlaying, 250);
-    setTimeout(updateNowPlaying, 900);
+    for (const wait of [80, 250, 900]) setTimeout(updateNowPlaying, wait);
   });
   star.addEventListener('animationend', () => star.classList.remove('is-pop'));
   lcd.append(ui.art, placeholder, info, star, ui.elapsed, ui.remaining, ui.progress);
@@ -3067,12 +3098,15 @@ function shrinkVideo(page, player) {
   if (!press?.still || !(box?.width > 40) || !layoutEl()?.hasAttribute('player-page-open')) return;
   const small = videoAtCover(box);
   const timing = {duration: 420, easing: VIDEO_EASE, fill: 'forwards'};
+  // The picture and its shade shrink as one: a frame in which the cut runs behind shows no dark edge.
   const layer = document.createElement('div');
-  layer.append(press.still);
+  const picture = document.createElement('div');
+  picture.append(press.still);
+  layer.append(picture);
   videoLayer(page, layer, {left: 0, top: 0, width: innerWidth, height: innerHeight}, '-1');
   const running = [
     layer.animate([{clipPath: 'inset(0px round 0px)'}, {clipPath: small.clip}], timing),
-    press.still.animate(
+    picture.animate(
       [
         {scale: 1, transformOrigin: small.origin},
         {scale: small.scale, transformOrigin: small.origin}
@@ -3080,7 +3114,7 @@ function shrinkVideo(page, player) {
       timing
     ),
     // The shade over the lyrics' side goes with it.
-    layer.animate([{opacity: 1}, {opacity: 0}], {duration: 420, pseudoElement: '::after', fill: 'forwards'}),
+    picture.animate([{opacity: 1}, {opacity: 0}], {duration: 420, pseudoElement: '::after', fill: 'forwards'}),
     // The cover comes up over the last of it (the player, as the picture's own opacity is fixed by
     // a style rule).
     player.animate([{opacity: 0}, {opacity: 0, offset: 0.6}, {opacity: 1}], {duration: 420})
@@ -3421,6 +3455,8 @@ function updateUpNext(look) {
   upNextSong = song;
   upNextAt = now;
   const next = nextInQueue();
+  // The queue has not moved on to the new song yet: looked at again the next time, not 3 s later.
+  if (next?.title === song) upNextAt = -Infinity;
   if (ui.upnext.hidden !== !next) ui.upnext.hidden = !next;
   if (!next) return;
   const [img, text] = ui.upnext.children;
@@ -3927,7 +3963,7 @@ function refreshMeasured() {
   renderGuide();
   // The play state and the progress bar must not keep the song's title and artwork from showing
   // (a failure there left the display empty and unclickable): each part on its own.
-  for (const [name, part] of Object.entries({bindVideo, updateNowPlaying})) {
+  for (const [name, part] of Object.entries({bindVideo, updateNowPlaying, watchBar})) {
     try {
       part();
     } catch (error) {

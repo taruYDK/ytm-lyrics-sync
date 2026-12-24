@@ -341,5 +341,6 @@ globalThis.ytmlsAppleControls = Object.freeze({
   createVolumeControl,
   icons: ICONS,
   songPlaying,
-  swapIcon: (button, name) => swapIcon(button, ICONS[name])
+  betweenSongs,
+  swapIcon: (button, name, from) => swapIcon(button, ICONS[name], from)
 });

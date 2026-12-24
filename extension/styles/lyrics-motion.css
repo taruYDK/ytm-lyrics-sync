@@ -17,6 +17,10 @@
     animation: ytmls-crossfade-in 220ms ease both;
   }
 }
+/* New lyrics, until they start to rise (player-motion.js, staggerLyricsIn). */
+.ytmls-arriving > .ytmls-line {
+  visibility: hidden;
+}
 @keyframes ytmls-crossfade-out {
   from {
     opacity: 1;

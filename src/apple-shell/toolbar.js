@@ -220,8 +220,7 @@ function build() {
   const star = button('star', 'お気に入り（高評価）', 'star', () => {
     ui.star.dataset.pressedAt = String(Date.now());
     toggleLike();
-    setTimeout(updateNowPlaying, 250);
-    setTimeout(updateNowPlaying, 900);
+    for (const wait of [80, 250, 900]) setTimeout(updateNowPlaying, wait);
   });
   star.addEventListener('animationend', () => star.classList.remove('is-pop'));
   lcd.append(ui.art, placeholder, info, star, ui.elapsed, ui.remaining, ui.progress);

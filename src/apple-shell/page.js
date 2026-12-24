@@ -491,7 +491,7 @@ function refreshMeasured() {
   renderGuide();
   // The play state and the progress bar must not keep the song's title and artwork from showing
   // (a failure there left the display empty and unclickable): each part on its own.
-  for (const [name, part] of Object.entries({bindVideo, updateNowPlaying})) {
+  for (const [name, part] of Object.entries({bindVideo, updateNowPlaying, watchBar})) {
     try {
       part();
     } catch (error) {
