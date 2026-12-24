@@ -79,6 +79,7 @@ NODE_PATH=$(npm root -g) node scripts/preview/preview.mjs <出力先> [場面...
 場面の名前と、環境変数（`PREVIEW_LRC`・`PREVIEW_START`・`PREVIEW_SEED`・`PREVIEW_EVAL`・`PREVIEW_SCRIPT`・`PREVIEW_ZOOM` など）は、ファイルの先頭に書いてあります。仮のプレイヤーは動画とは別に時間を進めるので、一時停止中のシークなどは再現できません。
 
 - 既知の警告は「next invalid-json」だけです。
+- 自分の手で触って確かめるとき：`NODE_PATH=$(npm root -g) node scripts/preview/try-page.mjs` で `out/try-page.html` ができます（ffmpeg も使います）。拡張機能を入れなくても、Chrome か Edge で開くだけで動く 1 枚のページです。仮の曲 3 つ・設定・バックアップ・全画面・動画・更新のお知らせが試せ、保存した内容は開き直すと消えます。通信は字の形（Google Fonts）だけです。拡張機能のファイルはそのまま入り、置き換える所は `swap` に並べてあります。
 - 設定を変えて試すとき：`serviceWorkers()[0].evaluate(() => chrome.storage.sync.set({...}))`。
 - 文字ごとの歌詞で試すとき：ローカル歌詞は行ごとに読まれるので、まとめた `extension/page/content.js` の `localLyricsResult` で `parseLRC(entry.rawLrc)` を `parseRichLrcWithWordRows(entry.rawLrc).lines` に、`"line"` を `"word"` に一時的に書き換えます（`npm run build` で元に戻ります）。形式は `[mm:ss.xx]行` の次の行に `<字:開始:終わり|…>`。
 
