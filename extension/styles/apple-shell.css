@@ -4238,6 +4238,7 @@ html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open > body > .ytml
     height: auto !important;
     overflow: visible !important;
     line-height: 1 !important;
+    text-align: center; /* YouTube Music centres it as a flex box, which a block is not */
     text-box: trim-both cap alphabetic;
   }
 }

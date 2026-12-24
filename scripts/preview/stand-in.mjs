@@ -69,7 +69,8 @@ export function page(light) {
  #song-image img{width:min(40vw,480px);aspect-ratio:1;border-radius:8px}
  #side-panel{width:min(38vw,560px);display:flex;flex-direction:column;min-height:0}
  tp-yt-paper-tabs{display:flex;gap:0;border-bottom:1px solid #333}
- tp-yt-paper-tab{flex:1;text-align:center;padding:14px 0;font-weight:500;color:#aaa;cursor:pointer}
+ tp-yt-paper-tab{display:inline-flex;align-items:center;justify-content:center;flex:1 1 auto;box-sizing:border-box;height:48px;padding:0 12px;overflow:hidden;font-weight:500;color:#aaa;cursor:pointer}
+ .tab-content{display:flex;align-items:center;justify-content:center;flex:1 1 auto;height:100%}
  tp-yt-paper-tab[aria-selected="true"]{color:#fff;border-bottom:2px solid #fff}
  #tab-renderer{flex:1;min-height:0;overflow:auto;display:block}
  ytmusic-player-bar{position:fixed;left:0;right:0;bottom:0;height:72px;overflow:visible;background:#212121;display:flex;align-items:center;gap:16px;padding:0 16px;z-index:4}

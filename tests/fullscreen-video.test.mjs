@@ -261,6 +261,10 @@ test('letters in the middle at any zoom: the times and YouTube Music’s own swi
   );
   assert.match(part, /:is\(\.song-button, \.video-button\):not\(#_\) \{ display: inline-block !important;/);
   assert.match(part, /'tab-content'\]\) \{ display: block !important;/);
+  // YouTube Music's own label is a flex box with its text in the middle: as a block it needs this, or the
+  // words stand at the left (the stand-in page is made the same way, so it shows there too).
+  assert.match(part, /'tab-content'\]\) \{[^}]*text-align: center;/);
+  assert.match(read('scripts/preview/stand-in.mjs'), /\.tab-content\{display:flex;[^}]*justify-content:center/);
   // The bar's rows: whole, even heights, so nothing in it lies on half a pixel.
   const [title, artist] = [
     /head h1 \{ font-size: 16px;[^}]*line-height: (\d+)px/,
