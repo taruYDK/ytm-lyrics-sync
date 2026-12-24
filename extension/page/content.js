@@ -12859,7 +12859,12 @@ function scrollFullscreenTo(box, list, row, changed) {
   const lineRect = row.getBoundingClientRect();
   const waveOffset = typeof lyricsWaveOffset === 'function' ? lyricsWaveOffset(row) : 0;
   const center = list.scrollTop + lineRect.top - waveOffset - rect.top + lineRect.height / 2;
-  const top = Math.max(0, center - (list.clientHeight * (STATE.trackingPosition || 30)) / 100);
+  const height = list.clientHeight;
+  const focusHeight = (height * STATE.trackingPosition) / 100;
+  // Room under the last line, so that it too can stand there (style.css).
+  const tail = Math.round(height - focusHeight) + 'px';
+  if (list.style.getPropertyValue('--ytmls-full-tail') !== tail) list.style.setProperty('--ytmls-full-tail', tail);
+  const top = Math.max(0, center - focusHeight);
   const smooth = changed && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   cancelAnimationFrame(box.scrollFrame || 0);
   box.scrollFrame = 0;

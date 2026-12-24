@@ -147,9 +147,20 @@ test('quick timing: dispatch captures track identity, rejects mismatch and repor
   await c.nudgeCurrentTrackTiming(100);
   assert.equal(errors[0].message, 'quota');
 });
+test('the line being sung stands in the middle at first, and the settings screen says so', () => {
+  assert.equal(SETTINGS.defaults('trackingPosition').trackingPosition, 50);
+  const popup = fs.readFileSync(new URL('../extension/popup/popup.html', import.meta.url), 'utf8');
+  assert.match(popup, /標準は50%（真ん中）です/);
+  assert.match(popup, /id="trackingPosition" type="range" min="25" max="65" step="1" value="50"/);
+  // In fullscreen the last lines too: enough room under them.
+  const full = source('practice-fullscreen-lyrics.js');
+  assert.match(full, /const tail = Math\.round\(height - focusHeight\) \+ 'px';/);
+  const css = fs.readFileSync(new URL('../extension/styles/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.ytmls-full-list::after \{[^}]*height: max\(0px, var\(--ytmls-full-tail, 0px\) - 14vh\);/);
+});
 test('tracking settings: bounds and invalid backup values use defaults', () => {
   for (const invalid of [undefined, null, '42', NaN, Infinity, {}]) {
-    assert.equal(SETTINGS.read('trackingPosition', invalid), 30);
+    assert.equal(SETTINGS.read('trackingPosition', invalid), 50);
   }
   assert.equal(SETTINGS.read('trackingPosition', 0), 25);
   assert.equal(SETTINGS.read('trackingPosition', 90), 65);

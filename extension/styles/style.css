@@ -1801,6 +1801,13 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
   padding: 20vh 0;
   overscroll-behavior: contain;
 }
+/* The last lines too reach the height of the line being sung (scrollFullscreenTo). 14vh: the least
+   the list has below them by itself. */
+#ytmls-fullscreen:not([data-no-lyrics='true']) .ytmls-full-list::after {
+  content: '';
+  display: block;
+  height: max(0px, var(--ytmls-full-tail, 0px) - 14vh);
+}
 /* No lyrics for this song: a quiet note where they would be (the cover and controls still work). */
 .ytmls-full-empty {
   padding-top: 6vh;

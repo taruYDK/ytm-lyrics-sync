@@ -62,7 +62,7 @@ globalThis.YTMLSSettings = (() => {
     showTranslation: flag(false), // 和訳をすべての曲で
     fontSizePerSong: flag(false), // 文字サイズを曲ごとに覚える
     focusFade: flag(true), // 歌っている行だけくっきり
-    trackingPosition: range(25, 65, 30), // 歌っている行を置く高さ（上から %）
+    trackingPosition: range(25, 65, 50), // 歌っている行を置く高さ（上から %）
     manualScrollReturnMs: range(1000, 10000, 3500), // 手で動かしたあと、戻るまで
     autoLyricsOnIdle: flag(true), // 「次のコンテンツ」のあと、無操作なら歌詞タブへ
     wordGlow: flag(true), // 歌っている単語を光らせる
