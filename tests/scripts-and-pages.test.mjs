@@ -322,6 +322,55 @@ test('Better Lyrics: three searches at once share one sign-in', async () => {
   assert.equal(verifies, 1);
 });
 
+test('Better Lyrics: a failed sign-in is not tried again for a minute, and a begun one serves the next song', async () => {
+  const vm = await import('node:vm');
+  let now = 1000000;
+  let answer = null;
+  let challenges = 0;
+  let wanted = 'first';
+  const saved = {};
+  const c = vm.createContext({
+    STATE: {},
+    console,
+    URLSearchParams,
+    setTimeout,
+    clearTimeout,
+    Date: {now: () => now},
+    atob,
+    chrome: {
+      storage: {local: {get: ([key], cb) => cb({[key]: saved[key]}), set: (o, cb) => cb(Object.assign(saved, o))}}
+    }
+  });
+  vm.runInContext(read('src/content/providers.js'), c);
+  Object.assign(c, {
+    trackKeyWanted: key => key === wanted,
+    providerStatus() {},
+    getTurnstileToken: async () => {
+      challenges++;
+      await new Promise(r => setTimeout(r, 10));
+      return answer;
+    },
+    fetchJson: async () => ({ok: true, data: {jwt: 'a.eyJleHAiOjk5OTk5OTk5OTl9.b'}})
+  });
+  // No answer: the one that waited for it does not wait once more, and nor does the next song.
+  assert.deepEqual(await Promise.all([c.getBetterLyricsJwt('first'), c.getBetterLyricsJwt('first')]), [null, null]);
+  now += 59000;
+  assert.equal(await c.getBetterLyricsJwt('first'), null);
+  assert.equal(challenges, 1);
+  // A song that is gone asks for nothing, and does not count as a failure.
+  now += 2000;
+  assert.equal(await c.getBetterLyricsJwt('gone'), null);
+  assert.equal(challenges, 1);
+  // The song changes during the sign-in: the next one gets it.
+  answer = 'challenge';
+  const first = c.getBetterLyricsJwt('first');
+  await new Promise(r => setTimeout(r, 2));
+  wanted = 'second';
+  assert.equal(await c.getBetterLyricsJwt('second'), 'a.eyJleHAiOjk5OTk5OTk5OTl9.b');
+  await first;
+  assert.equal(challenges, 2);
+});
+
 test('backup page: さらに表示 is the last row of the song list and looks pressable', () => {
   const html = read('extension/backup/backup.html');
   assert.match(

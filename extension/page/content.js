@@ -6280,9 +6280,8 @@ function storageLocalSet(obj) {
   });
 }
 
-function getTurnstileToken(trackKey) {
+function getTurnstileToken() {
   return new Promise(resolve => {
-    if (!trackKeyWanted(trackKey)) return resolve(null);
     const iframe = document.createElement('iframe');
     iframe.src = BETTER_LYRICS_V2_BASE + 'challenge';
     iframe.style.cssText =
@@ -6318,6 +6317,9 @@ function getTurnstileToken(trackKey) {
 // One sign-in at a time: the song's search, the extra candidates and the next song's look-ahead can
 // all ask at once, and each would open its own hidden challenge page and verify request.
 let betterLyricsJwtPending = null;
+// After a sign-in that failed (no answer within 12 seconds, or refused) none is tried for a minute: each
+// search that waited for it, and each song skipped to, waited 12 seconds of its own.
+let betterLyricsSignInAgainAt = 0;
 async function getBetterLyricsJwt(trackKey, forceNew = false) {
   if (betterLyricsJwtPending) {
     const shared = await betterLyricsJwtPending;
@@ -6332,6 +6334,7 @@ async function getBetterLyricsJwt(trackKey, forceNew = false) {
   }
 
   if (betterLyricsJwtPending) return getBetterLyricsJwt(trackKey, false);
+  if (Date.now() < betterLyricsSignInAgainAt) return null;
   const pending = requestBetterLyricsJwt(trackKey);
   betterLyricsJwtPending = pending;
   try {
@@ -6341,11 +6344,18 @@ async function getBetterLyricsJwt(trackKey, forceNew = false) {
   }
 }
 
+// Not only for this song: once begun it goes on when the song changes, and the next one uses it.
 async function requestBetterLyricsJwt(trackKey) {
+  if (!trackKeyWanted(trackKey)) return null;
   providerStatus(trackKey, 'Better Lyrics本体と同じ認証を準備中…');
-  const challengeToken = await getTurnstileToken(trackKey);
-  if (!challengeToken || !trackKeyWanted(trackKey)) return null;
+  const challengeToken = await getTurnstileToken();
+  const jwt = challengeToken ? await verifyBetterLyricsToken(challengeToken) : null;
+  if (jwt) await storageLocalSet({[BETTER_LYRICS_JWT_KEY]: jwt});
+  else betterLyricsSignInAgainAt = Date.now() + 60000;
+  return jwt;
+}
 
+async function verifyBetterLyricsToken(challengeToken) {
   const res = await fetchJson(BETTER_LYRICS_V2_BASE + 'verify-turnstile', {
     method: 'POST',
     body: JSON.stringify({token: challengeToken}),
@@ -6353,9 +6363,7 @@ async function requestBetterLyricsJwt(trackKey) {
     credentials: 'include',
     timeoutMs: 15000
   });
-  const jwt = res.ok && res.data && typeof res.data.jwt === 'string' ? res.data.jwt : null;
-  if (jwt) await storageLocalSet({[BETTER_LYRICS_JWT_KEY]: jwt});
-  return jwt;
+  return res.ok && res.data && typeof res.data.jwt === 'string' ? res.data.jwt : null;
 }
 
 function angleTimeToSeconds(tag) {
