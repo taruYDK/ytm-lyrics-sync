@@ -1,11 +1,18 @@
-// ---------- 全画面：溶けたジャケット（再生画面の形：溶かす） ----------
-// With the Now Playing page in that form (player-looks.js), the view keeps its picture: the artwork in the
-// same place with the same soft edge (player-looks.css). The one lies exactly over the other, so on
-// opening and closing only the tabs, the buttons and the lyrics change.
+// ---------- 全画面：窓に溶けたジャケット ----------
+// The artwork as the Now Playing page has it in its form 溶かす (player-looks.js, player-looks.css): in the
+// same place with the same soft edge. From that form the one lies exactly over the other, so on opening and
+// closing only the tabs, the buttons and the lyrics change.
 // The view's own artwork is used: it only moves from the title's side to a layer behind the lyrics.
-// 四角 (sync fullscreenArtwork: square) keeps the square artwork of the other forms.
+// 全画面：ジャケットの形 (sync fullscreenArtwork): melt and square whatever the page's form is, auto as the
+// page. By the form that was chosen, not by whether the page took it.
+function fullscreenMelts() {
+  // The smaller layouts of the view have no room beside the lyrics.
+  if (innerWidth < 980 || innerHeight < 560) return false;
+  if (STATE.fullscreenArtwork === 'melt') return true;
+  return STATE.fullscreenArtwork !== 'square' && document.documentElement.dataset.ytmlsPlayerLook === 'blend';
+}
 function placeFullscreenCover(box) {
-  const melt = document.documentElement.dataset.ytmlsLook === 'blend' && STATE.fullscreenArtwork !== 'square';
+  const melt = fullscreenMelts();
   if (Boolean(box.melt) === melt) return;
   const cover = box.querySelector('.ytmls-full-cover');
   const head = box.querySelector('.ytmls-full-head');

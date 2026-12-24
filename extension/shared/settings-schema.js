@@ -78,7 +78,7 @@ globalThis.YTMLSSettings = (() => {
     playerLook: choice(['now', 'under', 'cards', 'blend'], 'now'), // 再生画面の形（Mac 版の画面）
     videoStyle: choice(['fit', 'full'], 'fit'), // 動画の見せ方：横長のまま・画面いっぱい
     fullscreenVideoLook: choice(['bar', 'card', 'title'], 'bar'), // 全画面：操作の形（ジャケットも動画も）
-    fullscreenArtwork: choice(['melt', 'square'], 'melt'), // 全画面：「溶かす」のジャケット
+    fullscreenArtwork: choice(['auto', 'melt', 'square'], 'auto'), // 全画面：ジャケットの形
     videoBestQuality: flag(true), // 動画を最高画質で再生
     showAvToggle: flag(true), // 再生画面の「曲／動画」ボタン
     lyricsWeight: choice(['light', 'normal', 'heavy'], 'normal'), // 文字の太さ

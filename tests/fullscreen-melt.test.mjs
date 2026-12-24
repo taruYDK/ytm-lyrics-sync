@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const read = path => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-function setup({look = 'blend', video = false, still = false, artwork} = {}) {
-  const root = {dataset: {ytmlsLook: look}, matches: () => video};
+function setup({look = 'blend', video = false, still = false, artwork, width = 1440, height = 810} = {}) {
+  const root = {dataset: {ytmlsPlayerLook: look}, matches: () => video};
   const part = name => ({
     name,
     kids: [],
@@ -44,6 +44,8 @@ function setup({look = 'blend', video = false, still = false, artwork} = {}) {
   };
   const notes = [];
   const context = vm.createContext({
+    innerWidth: width,
+    innerHeight: height,
     STATE: {fullscreenArtwork: artwork},
     document: {documentElement: root},
     fullscreenNowPart: (_, name) => part(name),
@@ -72,7 +74,7 @@ test('溶かす: the fullscreen keeps the melted artwork, the other forms have i
   // The form changed in the settings, open over the view.
   box.isConnected = true;
   const layer = box.melt;
-  root.dataset.ytmlsLook = 'cards';
+  root.dataset.ytmlsPlayerLook = 'cards';
   context.placeFullscreenCover(box);
   assert.equal(cover.inside, head);
   assert.ok(layer.removed && !box.melt);
@@ -142,8 +144,19 @@ test('溶かす: the next song’s artwork changes in place, no copy flies over 
   assert.ok(stop > 0 && stop < start.indexOf('createOutroGhost('));
 });
 
-test('溶かす: the fullscreen’s artwork can be the square one, changed while it is open too', () => {
-  const {context, box, cover, head} = setup({artwork: 'square'});
+test('ジャケットの形: melted or square whatever the page’s form is, changed while the view is open too', () => {
+  const melts = options => {
+    const {context, box} = setup(options);
+    context.placeFullscreenCover(box);
+    return Boolean(box.melt);
+  };
+  for (const look of ['now', 'under', 'cards', 'blend', '']) {
+    assert.equal(melts({look, artwork: 'melt'}), true, look);
+    assert.equal(melts({look, artwork: 'square'}), false, look);
+    assert.equal(melts({look, artwork: 'auto'}), look === 'blend', look);
+  }
+  assert.equal(melts({artwork: 'melt', width: 900}), false, 'no room');
+  const {context, box, cover, head} = setup({look: 'now', artwork: 'square'});
   context.placeFullscreenCover(box);
   assert.equal(cover.inside, head);
   context.STATE.fullscreenArtwork = 'melt';
@@ -151,10 +164,14 @@ test('溶かす: the fullscreen’s artwork can be the square one, changed while
   assert.equal(cover.inside.name, 'ytmls-full-melt');
   assert.match(
     read('extension/shared/settings-schema.js'),
-    /fullscreenArtwork: choice\(\['melt', 'square'\], 'melt'\)/
+    /fullscreenArtwork: choice\(\['auto', 'melt', 'square'\], 'auto'\)/
   );
   assert.match(read('src/content/state.js'), /'fullscreenArtwork'/);
-  assert.match(read('extension/popup/popup.html'), /<select id="fullscreenArtwork" data-segmented>/);
+  const options = read('extension/popup/popup.html').split('<select id="fullscreenArtwork" data-segmented>')[1];
+  assert.deepEqual(
+    [...options.split('</select>')[0].matchAll(/value="(\w+)"/g)].map(([, value]) => value),
+    ['auto', 'melt', 'square']
+  );
 });
 
 test('settings: all that is for the fullscreen lyrics stands under one heading, right after 画面と背景', () => {
