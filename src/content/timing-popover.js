@@ -148,14 +148,14 @@ function updateTrackTimingControl(renderPoints = true) {
   }
   if (renderPoints && trackTimingPopoverOpen()) renderTrackTimingPoints();
   if (typeof trackTimingPopoverEl?.querySelector === 'function') {
-    // Only what applies now: shifting the whole song is for when there are points along it (with
-    // one, its own buttons do the same), and 削除 only when there is something to delete.
+    // Only what applies now: shifting the whole song and deleting all are for when there are points
+    // along it (with one, its own buttons and リセット do the same).
     const nudge = trackTimingPopoverEl.querySelector('.ytmls-track-nudge');
     if (nudge) setPropIfChanged(nudge, 'hidden', !customPointCount);
     const intro = trackTimingPopoverEl.querySelector('.ytmls-track-offset-intro');
     if (intro) setPropIfChanged(intro, 'hidden', Boolean(customPointCount));
     const reset = trackTimingPopoverEl.querySelector('[data-reset]');
-    if (reset) setPropIfChanged(reset, 'hidden', !customPointCount && !points.some(point => point.offsetMs));
+    if (reset) setPropIfChanged(reset, 'hidden', !customPointCount);
   }
   if (renderPoints) positionTrackTimingPopover();
 }
@@ -299,18 +299,21 @@ function ensureTrackTimingPopover() {
   pop.setAttribute('aria-label', '曲ごとの歌詞タイミング補正');
   pop.innerHTML = `
       <div class="ytmls-track-offset-head">
-        <div>
-          <div class="ytmls-track-offset-heading">タイミング調整</div>
-          <div class="ytmls-track-offset-track">現在の曲</div>
-        </div>
+        <div class="ytmls-track-offset-heading">タイミング調整</div>
+        <div class="ytmls-track-offset-track">現在の曲</div>
         <button type="button" class="ytmls-track-offset-close" aria-label="閉じる"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></button>
       </div>
-      <div class="ytmls-track-offset-help">この曲だけに自動で保存されます。</div>
-      <button type="button" class="ytmls-track-offset-add ytmls-track-offset-tap">歌い出しで押して合わせる</button>
-      <div class="ytmls-track-offset-help ytmls-track-offset-tap-note" role="status">${TAP_NOTE_DEFAULT}</div>
+      <div class="ytmls-track-offset-actions">
+        <div>
+          <button type="button" class="ytmls-track-offset-add ytmls-track-offset-tap">歌い出しで押して合わせる</button>
+          <div class="ytmls-track-offset-help ytmls-track-offset-tap-note" role="status">${TAP_NOTE_DEFAULT}</div>
+        </div>
+        <div>
+          <button type="button" class="ytmls-track-offset-add">+ 今の位置で区切る</button>
+          <div class="ytmls-track-offset-help ytmls-track-offset-intro">途中からずれるときは、そこで押します。</div>
+        </div>
+      </div>
       <div class="ytmls-track-offset-points"></div>
-      <button type="button" class="ytmls-track-offset-add">+ 今の位置で区切る</button>
-      <div class="ytmls-track-offset-help ytmls-track-offset-intro">途中からずれ方が変わるときは、その場所で押して区切ります。</div>
       <div class="ytmls-track-offset-quick ytmls-track-nudge">
         <button type="button" data-nudge="-100">全体を0.1秒遅く</button>
         <button type="button" data-nudge="100">全体を0.1秒早く</button>

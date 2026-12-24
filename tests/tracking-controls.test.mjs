@@ -671,8 +671,25 @@ test('timing pane: one correction open at a time (the one in effect, or a new on
   assert.match(js, /data-reset-point="1">リセット</);
   assert.match(
     css,
-    /\.ytmls-track-offset-group:not\(\.is-selected\) :is\(\.ytmls-track-offset-range, \.ytmls-track-offset-ends, \.ytmls-track-offset-quick\) \{ display: none !important; \}/
+    /\.ytmls-track-offset-group:not\(\.is-selected\) :is\(\.ytmls-track-offset-slide, \.ytmls-track-offset-quick\) \{ display: none !important; \}/
   );
+});
+
+test('timing pane: small — one line a part, the two buttons side by side; no pane wider than 600px', () => {
+  const js = featureSource('timing');
+  const read = name => fs.readFileSync(new URL(`../extension/styles/${name}.css`, import.meta.url), 'utf8');
+  const glass = read('liquid-glass').replace(/\s+/g, ' ');
+  // The start and its lyric share the row; 遅く and 早く stand at the ends of the slider.
+  assert.match(js, /point-label"><\/span>\s*<span class="ytmls-track-offset-lyric"><\/span>/);
+  assert.match(js, /ytmls-track-offset-slide"><span>遅く<\/span><input[^>]*\/><span>早く<\/span>/);
+  assert.match(
+    glass,
+    /\.ytmls-track-offset-actions \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(190px, 1fr\)\);/
+  );
+  // With one correction リセット does what すべての補正を削除 does: only the one of them shows.
+  assert.match(js, /setPropIfChanged\(reset, 'hidden', !customPointCount\);/);
+  assert.match(glass, /#ytmls-panel > #ytmls-track-offset-popover \{[^}]*max-width: 600px;/);
+  assert.match(read('style').replace(/\s+/g, ' '), /#ytmls-panel #ytmls-tools-pane \{[^}]*max-width: 600px;/);
 });
 
 test('timing pane: each correction shows the lyric at its start', () => {

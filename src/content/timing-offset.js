@@ -260,8 +260,9 @@ function tapTrackTimingToLine() {
   trackTimingSelectedPosition = point.position;
   setCurrentTrackTimingPointOffset(point.position, next);
   const text = editableLineText(best.line).trim();
-  const name = text.length > 14 ? text.slice(0, 14) + '…' : text;
-  if (next === point.offsetMs) return {message: `「${name}」とはもう合っています（${formatOffsetMs(next)}）。`};
+  // Short: the result fits on the one line under the button (the new value shows on the slider's row).
+  const name = text.length > 9 ? text.slice(0, 8) + '…' : text;
+  if (next === point.offsetMs) return {message: `「${name}」ともう合っています。`};
   const videoId = getTrackOffsetVideoId(false);
   const before = point.offsetMs;
   const position = point.position;
@@ -272,7 +273,7 @@ function tapTrackTimingToLine() {
     setCurrentTrackTimingPointOffset(position, before);
     return true;
   };
-  return {message: `「${name}」の歌い出しに合わせました（${formatOffsetMs(next)}）。`, undo, before};
+  return {message: `「${name}」に合わせました。`, undo, before};
 }
 
 function addCurrentTrackTimingPoint() {
@@ -436,14 +437,13 @@ function renderTrackTimingPoints() {
 const TRACK_TIMING_ROW_HTML = `
         <div class="ytmls-track-offset-row">
           <span class="ytmls-track-offset-point-label"></span>
+          <span class="ytmls-track-offset-lyric"></span>
           <span class="ytmls-track-offset-point-actions">
             <button type="button" class="ytmls-track-offset-delete" aria-label="この補正ポイントを削除" hidden>削除</button>
             <strong class="ytmls-track-offset-value">0.0秒</strong>
           </span>
         </div>
-        <div class="ytmls-track-offset-lyric"></div>
-        <input class="ytmls-track-offset-range" type="range" min="-${TRACK_TIMING_OFFSET_LIMIT_MS}" max="${TRACK_TIMING_OFFSET_LIMIT_MS}" step="100" value="0" aria-label="歌詞タイミング補正" />
-        <div class="ytmls-track-offset-ends"><span>遅く（−）</span><span>早く（+）</span></div>
+        <div class="ytmls-track-offset-slide"><span>遅く</span><input class="ytmls-track-offset-range" type="range" min="-${TRACK_TIMING_OFFSET_LIMIT_MS}" max="${TRACK_TIMING_OFFSET_LIMIT_MS}" step="100" value="0" aria-label="歌詞タイミング補正" /><span>早く</span></div>
         <div class="ytmls-track-offset-quick">
           <button type="button" class="ytmls-track-offset-reset-point" data-reset-point="1">リセット</button>
           <span class="ytmls-stepper" role="group" aria-label="タイミングを少しずつ動かす">

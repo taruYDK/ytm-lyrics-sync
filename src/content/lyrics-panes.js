@@ -289,7 +289,7 @@ function renderLocalLyricsPane(options = {}) {
   textarea.addEventListener('input', rememberDraft);
   const message = paneMessage('ytmls-local-message');
 
-  const save = paneButton('保存', 'ytmls-tools-primary ytmls-actions-end', async () => {
+  const save = paneButton('保存', 'ytmls-tools-primary', async () => {
     save.disabled = true;
     const stored = await saveLocalLyricsEntry(videoId, textarea.value, info);
     if (!stored.ok) {
@@ -317,17 +317,25 @@ function renderLocalLyricsPane(options = {}) {
   });
   remove.disabled = !getLocalLyricsEntry(videoId);
 
+  const chooseFile = lrcFileButton(message, text => {
+    textarea.value = text;
+    rememberDraft();
+  });
+
   const note = 'LRC形式の歌詞を貼り付けるか、ファイルを選びます。';
   lyricsToolsPaneEl.append(
     panelPart('div', {className: 'ytmls-edit-note', textContent: note}),
     textarea,
-    lrcFileRow(message, text => {
-      textarea.value = text;
-      rememberDraft();
-    }),
     message.element,
     // The main action at the right end, 削除 on the left (閉じる stays hidden for the round ×).
-    panelPart('div', {className: 'ytmls-edit-actions'}, remove, paneCloseButton('ytmls-tools-secondary'), save)
+    panelPart(
+      'div',
+      {className: 'ytmls-edit-actions'},
+      remove,
+      ...chooseFile,
+      paneCloseButton('ytmls-tools-secondary'),
+      save
+    )
   );
   requestAnimationFrame(() => textarea.focus());
 }
@@ -340,12 +348,8 @@ function localLyricsDraft(videoId, supplied) {
 }
 
 // An ordinary button (ファイルを選択…) opens the file picker; the browser's own file control
-// (Choose File / No file chosen, in English) stays hidden. The chosen file's name shows in grey.
-function lrcFileRow(message, use) {
-  const name = panelPart('span', {
-    className: 'ytmls-local-file-name',
-    textContent: '.lrcファイルからも読み込めます'
-  });
+// (Choose File / No file chosen, in English) stays hidden. The message under the text names the file.
+function lrcFileButton(message, use) {
   const input = panelPart('input', {
     type: 'file',
     accept: '.lrc,text/plain',
@@ -362,12 +366,11 @@ function lrcFileRow(message, use) {
     }
     try {
       use((await file.text()).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'));
-      name.textContent = file.name;
       message.say(`${file.name} を読み込みました。`);
     } catch (_) {
       message.say('LRCファイルを読み込めませんでした。', true);
     }
   });
-  const choose = paneButton('ファイルを選択…', 'ytmls-tools-secondary ytmls-local-file-button', () => input.click());
-  return panelPart('div', {className: 'ytmls-local-file-row'}, name, choose, input);
+  const choose = paneButton('ファイルを選択…', 'ytmls-tools-secondary ytmls-actions-end', () => input.click());
+  return [choose, input];
 }

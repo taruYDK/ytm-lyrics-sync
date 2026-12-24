@@ -299,26 +299,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
   border-color: rgba(255, 61, 79, 0.82);
 }
 
-.ytmls-local-file-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 10px;
-  border: 1px dashed rgba(var(--ytmls-ink), 0.17);
-  border-radius: 9px;
-  color: rgba(var(--ytmls-ink), 0.7);
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.ytmls-local-lrc-file {
-  min-width: 0;
-  max-width: 68%;
-  color: rgba(var(--ytmls-ink), 0.62);
-  font: inherit;
-}
-
 .ytmls-local-message {
   min-height: 0;
   color: rgba(127, 229, 169, 0.92);
@@ -796,7 +776,7 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   box-sizing: border-box;
   width: 330px;
   max-height: calc(100vh - 24px);
-  padding: 16px;
+  padding: 14px;
   border: 1px solid rgba(var(--ytmls-ink), 0.14);
   border-radius: 16px;
   background: var(--ytmls-bg);
@@ -813,18 +793,18 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
 
 .ytmls-track-offset-head {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  gap: 8px;
 }
 
 .ytmls-track-offset-heading {
+  flex: 0 0 auto;
   font-size: 14px;
   font-weight: 750;
 }
 .ytmls-track-offset-track {
-  max-width: 255px;
-  margin-top: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   color: rgba(var(--ytmls-ink), 0.58);
   font-size: 12px;
@@ -832,8 +812,13 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ytmls-track-offset-track::after {
+  content: '（この曲だけに自動で保存）';
+}
 
 .ytmls-track-offset-close {
+  flex: 0 0 auto;
+  margin: -2px -2px -2px 0; /* as far in as the other panes' × */
   width: 28px;
   height: 28px;
   border: 0;
@@ -1336,13 +1321,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   cursor: default;
 }
 
-.ytmls-track-offset-ends {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  opacity: 0.9;
-  margin: 4px 0 8px;
-}
 .ytmls-line[role='button']:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
@@ -1451,12 +1429,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
     rgba(var(--ytmls-ink), 0.46) calc(var(--ytmls-part-progress, var(--ytmls-word-progress, 0%)) + 7%),
     rgba(var(--ytmls-ink), 0.31) 100%
   );
-}
-#ytmls-tools-pane:has(> .ytmls-reading-editor) {
-  width: calc(100% - 2 * var(--ytmls-tools-inset));
-  max-width: 640px;
-  margin-left: auto;
-  padding: 12px;
 }
 .ytmls-reading-editor {
   container-type: inline-size;
@@ -2548,18 +2520,14 @@ html:not(.ytmls-extra-motion-disabled)
 }
 
 /* Panes under 歌詞候補 / その他 (candidates, manual search, editing, readings …): from the source
-   label's left edge to the buttons' right edge, and as tall as their content, so they do not scroll
-   inside. Only a pane taller than the whole lyrics area scrolls (the lyrics give way under it). */
+   label's left edge, up to the buttons' right edge, and as tall as their content, so they do not
+   scroll inside. Only a pane taller than the whole lyrics area scrolls (the lyrics give way under it). */
 #ytmls-panel #ytmls-tools-pane {
   margin-left: 0;
+  max-width: 600px; /* no wider in a large window, like タイミング調整 */
   flex: 0 0 auto;
   /* The lyrics area's height less the row of buttons above (about 42px) and a little room. */
   max-height: calc(100% - 60px);
-}
-#ytmls-panel #ytmls-tools-pane:has(> .ytmls-reading-editor) {
-  width: auto;
-  max-width: none;
-  margin-left: 0;
 }
 
 /* ---------- Settings in the middle of the page (settings-overlay.js) ---------- */

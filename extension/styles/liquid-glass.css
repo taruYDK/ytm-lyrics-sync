@@ -1751,57 +1751,10 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-pin[data-pinned='true'] {
   background-color: #fff;
   color: #1d1d1f;
 }
-#ytmls-tools-pane input[type='file'] {
-  max-width: 100%;
-  color: rgb(var(--lg-ink) / 0.6);
-  font-size: 12px;
-  font-family: inherit;
-  background: none;
-  border: 0;
-  padding: 0;
-}
-#ytmls-tools-pane input[type='file']::file-selector-button {
-  margin-right: 10px;
-  padding: 6px 14px;
-  min-height: 30px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  cursor: pointer;
-  background:
-    linear-gradient(rgb(var(--lg-ink) / 0.09), rgb(var(--lg-ink) / 0.09)) padding-box,
-    linear-gradient(160deg, rgb(255 255 255 / 0.38), rgb(255 255 255 / 0.06) 45%, rgb(255 255 255 / 0.16)) border-box;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
-  color: rgb(var(--lg-ink) / 0.92);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1;
-  transition:
-    filter 0.16s ease,
-    transform 0.3s var(--lg-spring);
-}
-#ytmls-tools-pane input[type='file']:hover::file-selector-button {
-  filter: brightness(1.25);
-}
-#ytmls-tools-pane input[type='file']:active::file-selector-button {
-  transform: scale(0.96);
-}
-#ytmls-tools-pane input[type='file']:focus-visible {
-  outline: none;
-}
-#ytmls-tools-pane input[type='file']:focus-visible::file-selector-button {
-  box-shadow: 0 0 0 2px rgb(var(--lg-ink) / 0.5);
-}
 
 /* ---------- 歌詞のタイミング (timing-offset.js) ----------
    Parts that do not apply stay hidden ([hidden] beat the rows' own display), the note sits apart
    from the title, and the line being adjusted is a quiet small line, not a big box. */
-#ytmls-track-offset-popover > .ytmls-track-offset-help:not(.ytmls-track-offset-intro) {
-  margin: 4px 0 12px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: rgb(var(--lg-ink) / 0.84);
-}
 #ytmls-track-offset-popover .ytmls-track-offset-reset-all {
   margin-top: 10px;
 }
@@ -1868,6 +1821,9 @@ html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
   flex-direction: column;
   gap: 6px;
 }
+#ytmls-track-offset-popover .ytmls-track-offset-group {
+  margin-top: 0;
+}
 #ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) {
   padding: 0 !important;
   box-shadow: none !important;
@@ -1875,14 +1831,13 @@ html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
 }
 #ytmls-track-offset-popover
   .ytmls-track-offset-group:not(.is-selected)
-  :is(.ytmls-track-offset-range, .ytmls-track-offset-ends, .ytmls-track-offset-quick) {
+  :is(.ytmls-track-offset-slide, .ytmls-track-offset-quick) {
   display: none !important;
 }
 #ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) .ytmls-track-offset-row {
-  margin: 0;
+  min-height: 34px;
   padding: 0 12px;
   border-radius: 12px;
-  align-items: center !important;
   cursor: pointer;
   transition: background-color 0.14s ease;
 }
@@ -1910,18 +1865,30 @@ html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
   border-color: rgb(var(--lg-ink) / 0.16) !important;
   background: rgb(var(--lg-ink) / 0.08) !important;
 }
-/* Below the list: 今の位置で区切る first and full width; the whole-song nudges only with several
-   corrections; すべての補正を削除 as a quiet text button. */
-#ytmls-track-offset-popover .ytmls-track-offset-add {
-  width: 100%;
-  margin-top: 12px !important;
-  min-height: 38px;
+/* Over the list: the two things to press side by side, each with its one line under it (one under the
+   other where it is narrow). The whole-song nudges only with several corrections; すべての補正を削除 as
+   a quiet text button. */
+#ytmls-track-offset-popover .ytmls-track-offset-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px 10px;
+  margin: 10px 0;
 }
-#ytmls-track-offset-popover .ytmls-track-offset-intro {
-  margin: 6px 0 0 !important;
+#ytmls-track-offset-popover .ytmls-track-offset-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  height: 32px;
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-help {
+  margin: 4px 0 0;
   font-size: 11.5px;
-  line-height: 1.5;
-  color: rgb(var(--lg-ink) / 0.58) !important;
+  text-align: center;
 }
 #ytmls-track-offset-popover .ytmls-track-nudge {
   margin-top: 8px !important;
@@ -1930,7 +1897,7 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
   display: block;
   width: auto !important;
   min-height: 0 !important;
-  margin: 10px auto 0 !important;
+  margin: 4px auto -4px !important;
   padding: 4px 10px !important;
   border: 0 !important;
   background: none !important;
@@ -1950,26 +1917,40 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
   display: none !important;
 }
 
-/* Each correction says which part of the song it moves: the lyric at its start. */
+/* Each correction says which part of the song it moves: the lyric at its start, on the same line. */
+#ytmls-track-offset-popover .ytmls-track-offset-row {
+  align-items: center;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-point-label {
+  flex: 0 0 auto;
+}
 #ytmls-track-offset-popover .ytmls-track-offset-lyric {
-  margin: 2px 0 8px;
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-weight: 400;
   color: rgb(var(--lg-ink) / 0.84);
+}
+#ytmls-track-offset-popover .ytmls-track-offset-point-actions {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-slide {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-range {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 4px 0;
 }
 #ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) {
   cursor: pointer;
-}
-#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) .ytmls-track-offset-row {
-  min-height: 34px;
-  padding-top: 4px;
-}
-#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) .ytmls-track-offset-lyric {
-  margin: -4px 12px 0;
-  padding-bottom: 8px;
-  padding-right: 22px;
 }
 #ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected):hover {
   background: rgb(var(--lg-ink) / 0.08) !important;
@@ -2112,6 +2093,7 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
   z-index: 3;
   flex: 0 0 auto;
   width: auto !important;
+  max-width: 600px;
   margin: 8px var(--ytmls-tools-inset, 0px) 0 0;
   max-height: calc(100% - 60px);
   overflow-y: auto;
@@ -2121,7 +2103,7 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
    The round × is the quiet one from Apple's sheets: a filled grey circle with a small grey ×, no rim.
    The main button (保存, 検索) is one flat accent colour, without the gloss and glow. In タイミング調整
    the four step buttons are one joined stepper (like UIStepper), with リセット as a tinted text button
-   beside it, and 今の位置で区切る is a tinted "＋ add" row rather than a wide filled bar.
+   beside it.
    :not(#_) lifts these above the glass chip rules earlier in this file and in style.css. */
 html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_) {
   width: 26px !important;
@@ -2222,24 +2204,6 @@ html #ytmls-track-offset-popover .ytmls-stepper > button:not(#_):active {
   outline-offset: -2px;
 }
 
-html #ytmls-track-offset-popover button.ytmls-track-offset-add:not(#_) {
-  width: auto !important;
-  min-height: 0 !important;
-  margin: 12px 0 0 !important;
-  padding: 4px 0 !important;
-  border: 0 !important;
-  background: none !important;
-  box-shadow: none !important;
-  color: var(--lg-accent-text) !important;
-  font-size: 13px !important;
-  font-weight: 500 !important;
-  text-align: left;
-}
-html #ytmls-track-offset-popover button.ytmls-track-offset-add:not(#_):hover:not(:disabled) {
-  filter: none;
-  opacity: 0.75;
-}
-
 /* Pop-up menus in the panes (ふりがなを編集's 編集する行, and the others) end in the small up-and-down
    chevrons of a Mac pop-up button, not the browser's own ⌄. */
 html #ytmls-tools-pane select:not(#_) {
@@ -2319,8 +2283,7 @@ html #ytmls-fullscreen .ytmls-full-close:not(#_) svg {
 
 /* ---------- Pane buttons laid out like a Mac dialog ----------
    The main action sits at the right end (ytmls-actions-end pushes it, or キャンセル before it, to the
-   right), other actions stay on the left; actions that delete are red text (ytmls-tools-destructive).
-   The .lrc file row is a plain row: the file's name in grey and an ordinary ファイルを選択… button. */
+   right), other actions stay on the left; actions that delete are red text (ytmls-tools-destructive). */
 :is(.ytmls-manual-actions, .ytmls-edit-actions, .ytmls-reading-actions) {
   align-items: center;
 }
@@ -2338,23 +2301,6 @@ html #ytmls-tools-pane .ytmls-tools-destructive:not(#_) {
 }
 html #ytmls-tools-pane .ytmls-tools-destructive:not(#_):disabled {
   color: rgb(var(--lg-ink) / 0.4) !important;
-}
-html #ytmls-tools-pane .ytmls-local-file-row:not(#_) {
-  border: 0;
-  margin-bottom: 8px;
-  padding: 2px 0;
-  cursor: default;
-  font-size: 12px;
-  color: rgb(var(--lg-ink) / 0.6);
-}
-#ytmls-tools-pane .ytmls-local-file-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-#ytmls-tools-pane .ytmls-local-file-button {
-  flex: 0 0 auto;
 }
 
 /* ---------- The "…" menu, like Apple's menus ----------
@@ -2494,6 +2440,9 @@ html
 html #ytmls-tools-pane :is(textarea, input[type='text']):not(#_):focus {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--lg-accent) 45%, transparent) !important;
 }
+#ytmls-tools-pane > .ytmls-edit-actions {
+  margin-top: 10px;
+}
 #ytmls-tools-pane :is(.ytmls-edit-textarea, .ytmls-local-lrc-textarea) {
   font-variant-numeric: tabular-nums;
   line-height: 1.55;
@@ -2586,10 +2535,7 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge[data-level='best
    whose line box is uneven (Japanese fonts on Windows). The main button (保存, 検索) is as wide as
    キャンセル at least, with the faint top light and soft shadow of a Mac default button (flat and
    narrow it read as cheap). */
-html
-  #ytmls-tools-pane
-  :is(.ytmls-edit-actions, .ytmls-manual-actions, .ytmls-reading-actions, .ytmls-local-file-row)
-  > button:not(#_) {
+html #ytmls-tools-pane :is(.ytmls-edit-actions, .ytmls-manual-actions, .ytmls-reading-actions) > button:not(#_) {
   display: inline-flex;
   align-items: center;
   justify-content: center;

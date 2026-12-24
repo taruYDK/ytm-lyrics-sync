@@ -2830,7 +2830,7 @@ function renderLocalLyricsPane(options = {}) {
   textarea.addEventListener('input', rememberDraft);
   const message = paneMessage('ytmls-local-message');
 
-  const save = paneButton('保存', 'ytmls-tools-primary ytmls-actions-end', async () => {
+  const save = paneButton('保存', 'ytmls-tools-primary', async () => {
     save.disabled = true;
     const stored = await saveLocalLyricsEntry(videoId, textarea.value, info);
     if (!stored.ok) {
@@ -2858,17 +2858,25 @@ function renderLocalLyricsPane(options = {}) {
   });
   remove.disabled = !getLocalLyricsEntry(videoId);
 
+  const chooseFile = lrcFileButton(message, text => {
+    textarea.value = text;
+    rememberDraft();
+  });
+
   const note = 'LRC形式の歌詞を貼り付けるか、ファイルを選びます。';
   lyricsToolsPaneEl.append(
     panelPart('div', {className: 'ytmls-edit-note', textContent: note}),
     textarea,
-    lrcFileRow(message, text => {
-      textarea.value = text;
-      rememberDraft();
-    }),
     message.element,
     // The main action at the right end, 削除 on the left (閉じる stays hidden for the round ×).
-    panelPart('div', {className: 'ytmls-edit-actions'}, remove, paneCloseButton('ytmls-tools-secondary'), save)
+    panelPart(
+      'div',
+      {className: 'ytmls-edit-actions'},
+      remove,
+      ...chooseFile,
+      paneCloseButton('ytmls-tools-secondary'),
+      save
+    )
   );
   requestAnimationFrame(() => textarea.focus());
 }
@@ -2881,12 +2889,8 @@ function localLyricsDraft(videoId, supplied) {
 }
 
 // An ordinary button (ファイルを選択…) opens the file picker; the browser's own file control
-// (Choose File / No file chosen, in English) stays hidden. The chosen file's name shows in grey.
-function lrcFileRow(message, use) {
-  const name = panelPart('span', {
-    className: 'ytmls-local-file-name',
-    textContent: '.lrcファイルからも読み込めます'
-  });
+// (Choose File / No file chosen, in English) stays hidden. The message under the text names the file.
+function lrcFileButton(message, use) {
   const input = panelPart('input', {
     type: 'file',
     accept: '.lrc,text/plain',
@@ -2903,14 +2907,13 @@ function lrcFileRow(message, use) {
     }
     try {
       use((await file.text()).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'));
-      name.textContent = file.name;
       message.say(`${file.name} を読み込みました。`);
     } catch (_) {
       message.say('LRCファイルを読み込めませんでした。', true);
     }
   });
-  const choose = paneButton('ファイルを選択…', 'ytmls-tools-secondary ytmls-local-file-button', () => input.click());
-  return panelPart('div', {className: 'ytmls-local-file-row'}, name, choose, input);
+  const choose = paneButton('ファイルを選択…', 'ytmls-tools-secondary ytmls-actions-end', () => input.click());
+  return [choose, input];
 }
 
 // Feature: diagnostics.js
@@ -4447,8 +4450,9 @@ function tapTrackTimingToLine() {
   trackTimingSelectedPosition = point.position;
   setCurrentTrackTimingPointOffset(point.position, next);
   const text = editableLineText(best.line).trim();
-  const name = text.length > 14 ? text.slice(0, 14) + '…' : text;
-  if (next === point.offsetMs) return {message: `「${name}」とはもう合っています（${formatOffsetMs(next)}）。`};
+  // Short: the result fits on the one line under the button (the new value shows on the slider's row).
+  const name = text.length > 9 ? text.slice(0, 8) + '…' : text;
+  if (next === point.offsetMs) return {message: `「${name}」ともう合っています。`};
   const videoId = getTrackOffsetVideoId(false);
   const before = point.offsetMs;
   const position = point.position;
@@ -4459,7 +4463,7 @@ function tapTrackTimingToLine() {
     setCurrentTrackTimingPointOffset(position, before);
     return true;
   };
-  return {message: `「${name}」の歌い出しに合わせました（${formatOffsetMs(next)}）。`, undo, before};
+  return {message: `「${name}」に合わせました。`, undo, before};
 }
 
 function addCurrentTrackTimingPoint() {
@@ -4623,14 +4627,13 @@ function renderTrackTimingPoints() {
 const TRACK_TIMING_ROW_HTML = `
         <div class="ytmls-track-offset-row">
           <span class="ytmls-track-offset-point-label"></span>
+          <span class="ytmls-track-offset-lyric"></span>
           <span class="ytmls-track-offset-point-actions">
             <button type="button" class="ytmls-track-offset-delete" aria-label="この補正ポイントを削除" hidden>削除</button>
             <strong class="ytmls-track-offset-value">0.0秒</strong>
           </span>
         </div>
-        <div class="ytmls-track-offset-lyric"></div>
-        <input class="ytmls-track-offset-range" type="range" min="-${TRACK_TIMING_OFFSET_LIMIT_MS}" max="${TRACK_TIMING_OFFSET_LIMIT_MS}" step="100" value="0" aria-label="歌詞タイミング補正" />
-        <div class="ytmls-track-offset-ends"><span>遅く（−）</span><span>早く（+）</span></div>
+        <div class="ytmls-track-offset-slide"><span>遅く</span><input class="ytmls-track-offset-range" type="range" min="-${TRACK_TIMING_OFFSET_LIMIT_MS}" max="${TRACK_TIMING_OFFSET_LIMIT_MS}" step="100" value="0" aria-label="歌詞タイミング補正" /><span>早く</span></div>
         <div class="ytmls-track-offset-quick">
           <button type="button" class="ytmls-track-offset-reset-point" data-reset-point="1">リセット</button>
           <span class="ytmls-stepper" role="group" aria-label="タイミングを少しずつ動かす">
@@ -4849,14 +4852,14 @@ function updateTrackTimingControl(renderPoints = true) {
   }
   if (renderPoints && trackTimingPopoverOpen()) renderTrackTimingPoints();
   if (typeof trackTimingPopoverEl?.querySelector === 'function') {
-    // Only what applies now: shifting the whole song is for when there are points along it (with
-    // one, its own buttons do the same), and 削除 only when there is something to delete.
+    // Only what applies now: shifting the whole song and deleting all are for when there are points
+    // along it (with one, its own buttons and リセット do the same).
     const nudge = trackTimingPopoverEl.querySelector('.ytmls-track-nudge');
     if (nudge) setPropIfChanged(nudge, 'hidden', !customPointCount);
     const intro = trackTimingPopoverEl.querySelector('.ytmls-track-offset-intro');
     if (intro) setPropIfChanged(intro, 'hidden', Boolean(customPointCount));
     const reset = trackTimingPopoverEl.querySelector('[data-reset]');
-    if (reset) setPropIfChanged(reset, 'hidden', !customPointCount && !points.some(point => point.offsetMs));
+    if (reset) setPropIfChanged(reset, 'hidden', !customPointCount);
   }
   if (renderPoints) positionTrackTimingPopover();
 }
@@ -5000,18 +5003,21 @@ function ensureTrackTimingPopover() {
   pop.setAttribute('aria-label', '曲ごとの歌詞タイミング補正');
   pop.innerHTML = `
       <div class="ytmls-track-offset-head">
-        <div>
-          <div class="ytmls-track-offset-heading">タイミング調整</div>
-          <div class="ytmls-track-offset-track">現在の曲</div>
-        </div>
+        <div class="ytmls-track-offset-heading">タイミング調整</div>
+        <div class="ytmls-track-offset-track">現在の曲</div>
         <button type="button" class="ytmls-track-offset-close" aria-label="閉じる"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></button>
       </div>
-      <div class="ytmls-track-offset-help">この曲だけに自動で保存されます。</div>
-      <button type="button" class="ytmls-track-offset-add ytmls-track-offset-tap">歌い出しで押して合わせる</button>
-      <div class="ytmls-track-offset-help ytmls-track-offset-tap-note" role="status">${TAP_NOTE_DEFAULT}</div>
+      <div class="ytmls-track-offset-actions">
+        <div>
+          <button type="button" class="ytmls-track-offset-add ytmls-track-offset-tap">歌い出しで押して合わせる</button>
+          <div class="ytmls-track-offset-help ytmls-track-offset-tap-note" role="status">${TAP_NOTE_DEFAULT}</div>
+        </div>
+        <div>
+          <button type="button" class="ytmls-track-offset-add">+ 今の位置で区切る</button>
+          <div class="ytmls-track-offset-help ytmls-track-offset-intro">途中からずれるときは、そこで押します。</div>
+        </div>
+      </div>
       <div class="ytmls-track-offset-points"></div>
-      <button type="button" class="ytmls-track-offset-add">+ 今の位置で区切る</button>
-      <div class="ytmls-track-offset-help ytmls-track-offset-intro">途中からずれ方が変わるときは、その場所で押して区切ります。</div>
       <div class="ytmls-track-offset-quick ytmls-track-nudge">
         <button type="button" data-nudge="-100">全体を0.1秒遅く</button>
         <button type="button" data-nudge="100">全体を0.1秒早く</button>

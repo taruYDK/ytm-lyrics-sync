@@ -113,10 +113,13 @@ test('Lyrics panes: Mac dialog button order, red delete actions, a plain file bu
   assert.match(panel, /\{className: 'ytmls-edit-actions'\}, deleteSelectedLines, reset, close, save\)/);
   assert.match(
     panel,
-    /\{className: 'ytmls-edit-actions'\}, remove, paneCloseButton\('ytmls-tools-secondary'\), save\)/
+    /\{className: 'ytmls-edit-actions'\}, remove, \.\.\.chooseFile, paneCloseButton\('ytmls-tools-secondary'\), save\)/
   );
   assert.equal((panel.match(/ytmls-tools-secondary ytmls-tools-destructive/g) || []).length, 2);
-  assert.match(panel, /paneButton\('ファイルを選択…', [^()]*, \(\) => input\.click\(\)\)/);
+  assert.match(
+    panel,
+    /paneButton\('ファイルを選択…', 'ytmls-tools-secondary ytmls-actions-end', \(\) => input\.click\(\)\)/
+  );
   assert.match(panel, /className: 'ytmls-local-lrc-file',\s*hidden: true,/);
   assert.match(
     read('src/content/readings.js'),
@@ -212,7 +215,7 @@ test('歌詞候補 pane: titled as its button, only the best candidate says お�
   assert.match(panel, /openToolsPane\('candidates', '歌詞候補'\)/);
   assert.match(panel, /candidateButton\(candidate, candidate\.id === bestId\)/);
   assert.doesNotMatch(panel, /おすすめ \$\{score\}/);
-  assert.match(featureSource('timing'), /途中からずれ方が変わるときは、その場所で押して区切ります。/);
+  assert.match(featureSource('timing'), /途中からずれるときは、そこで押します。/);
 });
 
 // Outside review (2026-12-15): the word glow left on a line after moving on, and sung words left on
