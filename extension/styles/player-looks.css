@@ -404,9 +404,9 @@ html.ytmls-am[data-ytmls-look='under'] {
 html.ytmls-am[data-ytmls-look-av='title'].ytmls-am-page-open #ytmls-am .ytmls-am-star {
   margin-top: 12px;
 }
+/* The tabs begin where the lyrics begin (in a narrow window: as near as 歌詞候補 leaves room for). */
 html.ytmls-am[data-ytmls-look='under'] ytmusic-player-page #side-panel tp-yt-paper-tabs:not(#_) {
-  left: 50vw !important;
-  translate: -50%;
+  left: min(var(--look-lyrics-x) + 12px, 100vw - 246px - var(--look-tabs, 348px)) !important;
 }
 html.ytmls-am[data-ytmls-look-av='title'] ytmusic-player-page #main-panel > ytmusic-av-toggle:not(#_) {
   left: calc(var(--look-x) + var(--look-w)) !important;

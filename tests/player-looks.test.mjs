@@ -136,3 +136,17 @@ test('a bar that goes elsewhere while held lets go: the volume does not jump, th
     /event\.type === 'pointercancel' \|\| barMoved\(ui\.progress, held\)\) \{\s*updateProgress\(\);\s*hideTip\(\);\s*return;/
   );
 });
+
+test('下にまとめる: the tabs begin where the lyrics begin, not in the middle of the window', () => {
+  const css = read('extension/styles/player-looks.css').replace(/\s+/g, ' ');
+  const [, rule] = css.match(
+    /\[data-ytmls-look='under'\] ytmusic-player-page #side-panel tp-yt-paper-tabs:not\(#_\) \{([^}]*)\}/
+  );
+  // 12px: the lyrics' own padding (#ytmls-list).
+  assert.match(
+    rule,
+    /left: min\(var\(--look-lyrics-x\) \+ 12px, 100vw - 246px - var\(--look-tabs, 348px\)\) !important;/
+  );
+  assert.doesNotMatch(rule, /translate/);
+  assert.match(css, /#ytmls-panel > #ytmls-list \{ padding-left: 12px; \}/);
+});
