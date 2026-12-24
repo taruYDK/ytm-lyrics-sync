@@ -67,6 +67,17 @@
     for (const group of content.querySelectorAll('.settings-group')) {
       if (![...group.children].some(child => !child.hidden)) hide(group);
     }
+    // A section with several headings: one with nothing left under it goes, with its line of text.
+    for (const heading of content.querySelectorAll('.section-title')) {
+      const under = [];
+      for (let el = heading.nextElementSibling; el && !el.matches('.section-title'); el = el.nextElementSibling) {
+        under.push(el);
+      }
+      const groups = under.filter(el => el.matches('.settings-group'));
+      if (!groups.length || groups.some(el => !el.hidden)) continue;
+      hide(heading);
+      for (const el of under) if (el.matches('.section-description')) hide(el);
+    }
     for (const section of content.querySelectorAll('.section')) {
       const shown = [
         ...section.querySelectorAll('.setting-row, .provider-test, #providerList, .reset-row, .help-details')

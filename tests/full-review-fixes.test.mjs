@@ -433,7 +433,7 @@ test('settings page: names say what they change, and the search also finds the o
     'データ・更新',
     '歌っている行だけくっきり',
     '歌っている行を置く高さ',
-    '全画面：止まったらジャケットを真ん中へ'
+    '止まったらジャケットを真ん中へ'
   ]) {
     assert.ok(html.includes(name), name);
   }

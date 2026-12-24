@@ -156,3 +156,24 @@ test('溶かす: the fullscreen’s artwork can be the square one, changed while
   assert.match(read('src/content/state.js'), /'fullscreenArtwork'/);
   assert.match(read('extension/popup/popup.html'), /<select id="fullscreenArtwork" data-segmented>/);
 });
+
+test('settings: all that is for the fullscreen lyrics stands under one heading, right after 画面と背景', () => {
+  const html = read('extension/popup/popup.html');
+  const titles = [...html.matchAll(/<h2 class="section-title">([^<]+)</g)].map(([, title]) => title);
+  assert.equal(titles.indexOf('全画面'), titles.indexOf('画面と背景') + 1);
+  const part = html.split('<h2 class="section-title">全画面</h2>')[1].split('<h2')[0];
+  const ids = [...part.matchAll(/class="label" for="(\w+)"/g)].map(([, id]) => id);
+  assert.deepEqual(ids, [
+    'fullscreenVideoLook',
+    'fullscreenArtwork',
+    'fullscreenProgressLineToggle',
+    'fullscreenIdleCenterToggle'
+  ]);
+  // Found by 全画面 in the search too, though their names no longer say it.
+  assert.equal([...part.matchAll(/data-search="全画面 /g)].length, 4);
+});
+
+test('settings search: a heading with nothing left under it is hidden', () => {
+  const search = read('extension/popup/settings-search.js');
+  assert.match(search, /if \(!groups\.length \|\| groups\.some\(el => !el\.hidden\)\) continue;\s*hide\(heading\);/);
+});
