@@ -200,7 +200,16 @@ test('settings: all that is for the fullscreen lyrics stands under one heading, 
   const html = read('extension/popup/popup.html');
   const titles = [...html.matchAll(/<h2 class="section-title">([^<]+)</g)].map(([, title]) => title);
   const from = titles.indexOf('背景');
-  assert.deepEqual(titles.slice(from, from + 7), ['背景', 'Mac 版の画面', '再生画面', '動画', '全画面', '動き', '音']);
+  assert.deepEqual(titles.slice(from, from + 8), [
+    '背景',
+    'Mac 版の画面',
+    '再生画面',
+    '全画面',
+    '曲の変わり目',
+    '動き',
+    '動画',
+    '音'
+  ]);
   const part = html.split('<h2 class="section-title">全画面</h2>')[1].split('<h2')[0];
   const ids = [...part.matchAll(/class="label" for="(\w+)"/g)].map(([, id]) => id);
   assert.deepEqual(ids, [

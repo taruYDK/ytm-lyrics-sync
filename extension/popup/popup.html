@@ -243,10 +243,14 @@
                 ><input type="checkbox" id="appleAlbumButtonsToggle" aria-label="アルバムの「再生」「シャッフル」ボタン" disabled /><span class="slider"></span
               ></label>
             </div>
+          </div>
+          <div class="hint group-note">どれも、「Mac 版ミュージック風の画面」がオンのときに効きます。</div>
+          <h2 class="section-title">再生画面</h2>
+          <div class="settings-group">
             <div class="setting-row is-stacked" data-search="再生画面 見た目 デザイン レイアウト 形 カード ジャケット 背景 Mac 版ミュージック風">
               <div class="label-block">
                 <label class="label" for="playerLook">再生画面の形</label>
-                <div class="hint">曲名と操作の置き場所が変わります</div>
+                <div class="hint">「Mac 版ミュージック風の画面」がオンのときに効きます</div>
               </div>
               <select id="playerLook" data-segmented>
                 <option value="now">上のバー</option>
@@ -254,10 +258,6 @@
                 <option value="cards">カード</option>
               </select>
             </div>
-          </div>
-          <div class="hint group-note">どれも、「Mac 版ミュージック風の画面」がオンのときに効きます。</div>
-          <h2 class="section-title">再生画面</h2>
-          <div class="settings-group">
             <div class="setting-row" data-search="再生画面のコメント欄を表示">
               <div class="label-block">
                 <label class="label" for="ytmCommentsToggle">コメント欄を表示</label>
@@ -274,36 +274,6 @@
               </div>
               <label class="switch"
                 ><input type="checkbox" id="musicGlassScrollbarToggle" aria-label="スクロールバーを隠す" disabled /><span class="slider"></span
-              ></label>
-            </div>
-            <div class="setting-row" data-search="次の曲 次曲 アウトロ ジャケット 曲名 先読み">
-              <div class="label-block">
-                <label class="label" for="outroNextSongToggle">曲の終わりに次の曲を表示</label>
-                <div class="hint">最後の歌詞のあと、下に小さく出します</div>
-              </div>
-              <label class="switch"
-                ><input type="checkbox" id="outroNextSongToggle" aria-label="曲の終わりに次の曲を表示" checked /><span class="slider"></span
-              ></label>
-            </div>
-          </div>
-          <h2 class="section-title">動画</h2>
-          <div class="settings-group">
-            <div class="setting-row" data-search="再生画面の「曲／動画」ボタンを表示 曲 動画 ビデオ MV 切り替え ボタン 非表示 隠す">
-              <div class="label-block">
-                <label class="label" for="showAvToggleToggle">「曲／動画」ボタンを表示</label>
-                <div class="hint">オフにすると、いつも曲（ジャケット）で再生します</div>
-              </div>
-              <label class="switch"
-                ><input type="checkbox" id="showAvToggleToggle" aria-label="「曲／動画」ボタンを表示" checked /><span class="slider"></span
-              ></label>
-            </div>
-            <div class="setting-row" data-search="動画 ビデオ MV 画質 解像度 HD 4K 1080p 通信量 きれい">
-              <div class="label-block">
-                <label class="label" for="videoBestQualityToggle">動画を最高画質で再生</label>
-                <div class="hint">通信量が増えます。途切れるときはオフにしてください</div>
-              </div>
-              <label class="switch"
-                ><input type="checkbox" id="videoBestQualityToggle" aria-label="動画を最高画質で再生" checked /><span class="slider"></span
               ></label>
             </div>
           </div>
@@ -330,7 +300,7 @@
                 <option value="square">四角</option>
               </select>
             </div>
-            <div class="setting-row" data-search="全画面 動画 ビデオ MV 左 枠 画面いっぱい 大きさ 背景 見た目 デザイン">
+            <div class="setting-row is-stacked" data-search="全画面 動画 ビデオ MV 左 枠 画面いっぱい 大きさ 背景 見た目 デザイン">
               <div class="label-block">
                 <label class="label" for="fullscreenVideoPlace">動画の形</label>
                 <div class="hint">左だけ：歌詞の横に枠で出ます</div>
@@ -359,15 +329,15 @@
               ></label>
             </div>
           </div>
-          <h2 class="section-title">動き</h2>
+          <h2 class="section-title">曲の変わり目</h2>
           <div class="settings-group">
-            <div class="setting-row" data-search="アニメーション 動き 軽く 重い 開け閉め 光 ジャケット メニュー">
+            <div class="setting-row" data-search="次の曲 次曲 アウトロ ジャケット 曲名 先読み">
               <div class="label-block">
-                <label class="label" for="motionToggle">画面のアニメーション</label>
-                <div class="hint">オフにすると動きがなくなり、少し軽くなります</div>
+                <label class="label" for="outroNextSongToggle">曲の終わりに次の曲を表示</label>
+                <div class="hint">最後の歌詞のあと、下に小さく出します</div>
               </div>
               <label class="switch"
-                ><input type="checkbox" id="motionToggle" aria-label="画面のアニメーション" disabled /><span class="slider"></span
+                ><input type="checkbox" id="outroNextSongToggle" aria-label="曲の終わりに次の曲を表示" checked /><span class="slider"></span
               ></label>
             </div>
             <div class="setting-row" data-search="次の曲 ジャケット 飛ぶ 曲の切り替え アニメーション 曲の終わり カード">
@@ -377,6 +347,18 @@
               </div>
               <label class="switch"
                 ><input type="checkbox" id="outroCoverFlightToggle" aria-label="曲が変わるとき、次の曲のジャケットを飛ばす" checked /><span class="slider"></span
+              ></label>
+            </div>
+          </div>
+          <h2 class="section-title">動き</h2>
+          <div class="settings-group">
+            <div class="setting-row" data-search="アニメーション 動き 軽く 重い 開け閉め 光 ジャケット メニュー">
+              <div class="label-block">
+                <label class="label" for="motionToggle">画面のアニメーション</label>
+                <div class="hint">オフにすると動きがなくなり、少し軽くなります</div>
+              </div>
+              <label class="switch"
+                ><input type="checkbox" id="motionToggle" aria-label="画面のアニメーション" disabled /><span class="slider"></span
               ></label>
             </div>
             <div class="setting-row" data-search="画面の伸び縮み ばね メニュー 歌詞を検索 歌詞を編集">
@@ -395,6 +377,27 @@
               </div>
               <label class="switch"
                 ><input type="checkbox" id="switchLensToggle" aria-label="スイッチとスライダーのガラスの動き" checked disabled /><span class="slider"></span
+              ></label>
+            </div>
+          </div>
+          <h2 class="section-title">動画</h2>
+          <div class="settings-group">
+            <div class="setting-row" data-search="再生画面の「曲／動画」ボタンを表示 曲 動画 ビデオ MV 切り替え ボタン 非表示 隠す">
+              <div class="label-block">
+                <label class="label" for="showAvToggleToggle">「曲／動画」ボタンを表示</label>
+                <div class="hint">オフにすると、いつも曲（ジャケット）で再生します</div>
+              </div>
+              <label class="switch"
+                ><input type="checkbox" id="showAvToggleToggle" aria-label="「曲／動画」ボタンを表示" checked /><span class="slider"></span
+              ></label>
+            </div>
+            <div class="setting-row" data-search="動画 ビデオ MV 画質 解像度 HD 4K 1080p 通信量 きれい">
+              <div class="label-block">
+                <label class="label" for="videoBestQualityToggle">動画を最高画質で再生</label>
+                <div class="hint">通信量が増えます。途切れるときはオフにしてください</div>
+              </div>
+              <label class="switch"
+                ><input type="checkbox" id="videoBestQualityToggle" aria-label="動画を最高画質で再生" checked /><span class="slider"></span
               ></label>
             </div>
           </div>
@@ -427,6 +430,16 @@
           <div id="providerList" class="provider-list" data-search="YouTube Music ユーチューブ オフ 使わない 入手先 提供元"></div>
           <div class="hint group-note">チェックを外すと使いません。≡ をドラッグすると順番が変わります。</div>
           <div id="providerNote" class="provider-note"></div>
+          <div class="provider-test">
+            <div class="provider-test-head">
+              <div>
+                <div class="label">入手先をテスト</div>
+                <div class="hint">それぞれのサイトに、つながるか調べます</div>
+              </div>
+              <button type="button" id="providerTestButton" class="update-check-button">テスト</button>
+            </div>
+            <ul id="providerTestResults" class="provider-test-results" aria-live="polite"></ul>
+          </div>
           <div class="settings-group prefetch-group">
             <div class="setting-row" data-search="先読み 次の曲 探して">
               <div class="label-block">
@@ -437,16 +450,6 @@
                 ><input type="checkbox" id="prefetchNextLyricsToggle" aria-label="次の曲の歌詞を先に読み込む" checked /><span class="slider"></span
               ></label>
             </div>
-          </div>
-          <div class="provider-test">
-            <div class="provider-test-head">
-              <div>
-                <div class="label">入手先をテスト</div>
-                <div class="hint">それぞれのサイトに、つながるか調べます</div>
-              </div>
-              <button type="button" id="providerTestButton" class="update-check-button">テスト</button>
-            </div>
-            <ul id="providerTestResults" class="provider-test-results" aria-live="polite"></ul>
           </div>
         </section>
         <section class="section" id="settings-data" aria-label="データ・更新">

@@ -44,6 +44,17 @@ test('docs: every setting on the settings page is explained in docs/SETTINGS.md'
   for (const name of names) if (name !== '新しいバージョン') assert.ok(listed.includes(`|${name}`), `missing: ${name}`);
 });
 
+test('docs: SETTINGS.md has the settings in the order of the settings screen', () => {
+  const html = fs.readFileSync(new URL('../extension/popup/popup.html', import.meta.url), 'utf8');
+  const text = fs.readFileSync(new URL('../docs/SETTINGS.md', import.meta.url), 'utf8').replace(/\s+/g, '');
+  const names = [...html.matchAll(/<label class="label" for="\w+"[^>]*>([\s\S]*?)<\/label>/g)].map(([, name]) =>
+    name.replace(/<[^>]*>|\s+/g, '')
+  );
+  const found = names.map(name => text.indexOf(`|${name}|`));
+  assert.ok(found.length > 25 && !found.includes(-1));
+  for (let i = 1; i < found.length; i++) assert.ok(found[i] > found[i - 1], `${names[i]} after ${names[i - 1]}`);
+});
+
 test('docs: the links between the pages of explanation lead somewhere', () => {
   const root = new URL('../', import.meta.url);
   const pages = ['README.md', 'CLAUDE.md', 'CHANGELOG.md', '.github/CONTRIBUTING.md'].concat(
