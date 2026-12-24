@@ -290,7 +290,8 @@ function startOutroCoverFlight(videoId) {
   if (STATE.outroCoverFlight === false) return;
   // Nor onto the artwork melted into the window (再生画面の形：溶かす): as large as that, the copy flew
   // over the title and the controls.
-  if (document.documentElement?.dataset?.ytmlsLook === 'blend') return;
+  const view = typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected ? practiceFullscreen : null;
+  if (view ? view.melt : document.documentElement?.dataset?.ytmlsLook === 'blend') return;
   if (typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled()) return;
   const target = outroFlightTarget();
   const to = target?.img.getBoundingClientRect();

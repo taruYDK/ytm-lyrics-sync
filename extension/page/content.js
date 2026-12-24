@@ -377,6 +377,7 @@ const PAGE_SETTINGS = [
   'playerLook',
   'videoStyle',
   'fullscreenVideoLook',
+  'fullscreenArtwork',
   'lyricsWeight',
   'lyricsSpacing',
   'providerOrder',
@@ -9353,7 +9354,8 @@ function startOutroCoverFlight(videoId) {
   if (STATE.outroCoverFlight === false) return;
   // Nor onto the artwork melted into the window (再生画面の形：溶かす): as large as that, the copy flew
   // over the title and the controls.
-  if (document.documentElement?.dataset?.ytmlsLook === 'blend') return;
+  const view = typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected ? practiceFullscreen : null;
+  if (view ? view.melt : document.documentElement?.dataset?.ytmlsLook === 'blend') return;
   if (typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled()) return;
   const target = outroFlightTarget();
   const to = target?.img.getBoundingClientRect();
@@ -13909,8 +13911,9 @@ function copyFullscreenBackground(box) {
 // same place with the same soft edge (player-looks.css). The one lies exactly over the other, so on
 // opening and closing only the tabs, the buttons and the lyrics change.
 // The view's own artwork is used: it only moves from the title's side to a layer behind the lyrics.
+// 四角 (sync fullscreenArtwork: square) keeps the square artwork of the other forms.
 function placeFullscreenCover(box) {
-  const melt = document.documentElement.dataset.ytmlsLook === 'blend';
+  const melt = document.documentElement.dataset.ytmlsLook === 'blend' && STATE.fullscreenArtwork !== 'square';
   if (Boolean(box.melt) === melt) return;
   const cover = box.querySelector('.ytmls-full-cover');
   const head = box.querySelector('.ytmls-full-head');

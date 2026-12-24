@@ -31,6 +31,7 @@ const PAGE_SETTINGS = [
   'playerLook',
   'videoStyle',
   'fullscreenVideoLook',
+  'fullscreenArtwork',
   'lyricsWeight',
   'lyricsSpacing',
   'providerOrder',

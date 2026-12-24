@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const read = path => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-function setup({look = 'blend', video = false, still = false} = {}) {
+function setup({look = 'blend', video = false, still = false, artwork} = {}) {
   const root = {dataset: {ytmlsLook: look}, matches: () => video};
   const part = name => ({
     name,
@@ -44,6 +44,7 @@ function setup({look = 'blend', video = false, still = false} = {}) {
   };
   const notes = [];
   const context = vm.createContext({
+    STATE: {fullscreenArtwork: artwork},
     document: {documentElement: root},
     fullscreenNowPart: (_, name) => part(name),
     setDataIfNew: (el, key, value) => (el.dataset[key] = value),
@@ -135,6 +136,23 @@ test('溶かす: the picture in the page and in the fullscreen has the same edge
 test('溶かす: the next song’s artwork changes in place, no copy flies over the title and the controls', () => {
   const code = read('src/content/outro-next.js');
   const start = code.slice(code.indexOf('function startOutroCoverFlight'));
-  const stop = start.indexOf("dataset?.ytmlsLook === 'blend') return;");
+  const stop = start.indexOf(
+    "if (view ? view.melt : document.documentElement?.dataset?.ytmlsLook === 'blend') return;"
+  );
   assert.ok(stop > 0 && stop < start.indexOf('createOutroGhost('));
+});
+
+test('溶かす: the fullscreen’s artwork can be the square one, changed while it is open too', () => {
+  const {context, box, cover, head} = setup({artwork: 'square'});
+  context.placeFullscreenCover(box);
+  assert.equal(cover.inside, head);
+  context.STATE.fullscreenArtwork = 'melt';
+  context.placeFullscreenCover(box);
+  assert.equal(cover.inside.name, 'ytmls-full-melt');
+  assert.match(
+    read('extension/shared/settings-schema.js'),
+    /fullscreenArtwork: choice\(\['melt', 'square'\], 'melt'\)/
+  );
+  assert.match(read('src/content/state.js'), /'fullscreenArtwork'/);
+  assert.match(read('extension/popup/popup.html'), /<select id="fullscreenArtwork" data-segmented>/);
 });
