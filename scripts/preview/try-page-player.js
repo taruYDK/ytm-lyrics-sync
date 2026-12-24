@@ -32,9 +32,20 @@
   document.getElementById('player').remove();
   wrap(player, 'div', {id: 'song-video'});
   wrap(video, 'div', {className: 'html5-video-container'});
-  const queue = document.createElement('div');
-  queue.style.display = 'none';
-  document.body.append(queue);
+  // The box around the two columns, and the other two tabs with something in them.
+  const content = wrap(panel, 'div', {className: 'content'});
+  content.append(document.getElementById('side-panel'));
+  const queue = Object.assign(document.createElement('ytmusic-player-queue'), {id: 'queue'});
+  const related = Object.assign(document.createElement('div'), {id: 'related', textContent: 'おすすめ'});
+  const renderer = document.getElementById('tab-renderer');
+  renderer.append(queue, related);
+  document
+    .querySelectorAll('tp-yt-paper-tab')
+    .forEach((tab, i) =>
+      tab.addEventListener('click', () =>
+        renderer.setAttribute('page-type', `MUSIC_PAGE_TYPE_TRACK_${['QUEUE', 'LYRICS', 'RELATED'][i]}`)
+      )
+    );
   function show(index) {
     at = (index + songs.length) % songs.length;
     const song = songs[at];

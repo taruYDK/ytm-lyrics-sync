@@ -133,7 +133,18 @@ function playerSizeDiagnostics() {
     const r = el.getBoundingClientRect();
     return `${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)}`;
   };
-  return `window=${innerWidth}x${innerHeight} page=[${box(page)} attrs:${attrs(page)} vars:${vars(page)}] main=[${box(main)}] player=[${box(player)} attrs:${attrs(player)} style:${String(player?.getAttribute('style') || '-').slice(0, 120)}] art=[${box(art)} style:${String(art?.getAttribute('style') || '-').slice(0, 80)}] img=[${img ? `${Math.round(img.getBoundingClientRect().width)} natural:${img.naturalWidth}x${img.naturalHeight} shown:${(String(img.currentSrc || img.src || '').match(/=(?:w|s)(\d+)/) || [])[1] || '?'}px sharp:${img.dataset.ytmlsSharp ? 'yes' : 'no'}` : '-'}] side=[${box(side)}] sideTabs=[${at(side?.querySelector('tp-yt-paper-tabs'))}] sideLyrics=[${at(side?.querySelector('#ytmls-panel'))}]`;
+  // The form of the page asked for and in use, the boxes around the two columns, and what is in the
+  // lyrics' one (reported: all three tabs empty, the column had gone below the window).
+  const {ytmlsPlayerLook: wanted = '-', ytmlsColumn: column} = document.documentElement.dataset;
+  const part = el => {
+    const cs = getComputedStyle(el);
+    return `${el.localName}${el.id ? '#' + el.id : ''}(${at(el)} ${cs.display} ${cs.position} ${cs.overflowY})`;
+  };
+  const boxes = [];
+  for (let el = side; el && boxes.length < 5; el = el === page ? null : el.parentElement) boxes.push(part(el));
+  const around = boxes.join(' < ') || '-';
+  const inSide = side ? [...side.children].slice(0, 6).map(part).join(' ; ') : '-';
+  return `window=${innerWidth}x${innerHeight} page=[${box(page)} attrs:${attrs(page)} vars:${vars(page)}] main=[${box(main)}] player=[${box(player)} attrs:${attrs(player)} style:${String(player?.getAttribute('style') || '-').slice(0, 120)}] art=[${box(art)} style:${String(art?.getAttribute('style') || '-').slice(0, 80)}] img=[${img ? `${Math.round(img.getBoundingClientRect().width)} natural:${img.naturalWidth}x${img.naturalHeight} shown:${(String(img.currentSrc || img.src || '').match(/=(?:w|s)(\d+)/) || [])[1] || '?'}px sharp:${img.dataset.ytmlsSharp ? 'yes' : 'no'}` : '-'}] side=[${box(side)}] sideTabs=[${at(side?.querySelector('tp-yt-paper-tabs'))}] sideLyrics=[${at(side?.querySelector('#ytmls-panel'))}] form=${wanted}/${column || 'off'} around=[${around}] inSide=[${inSide}]`;
 }
 
 // Where the video is, and each element between it and the player (reported: half its height too low).

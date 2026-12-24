@@ -280,3 +280,77 @@ test('fullscreen, 左下のカード: the first icon of the controls stands over
     /\[data-look='card'\] \.ytmls-full-transport \{ justify-content: space-between; margin-inline: -4px;[^}]*\}/
   );
 });
+
+test('the columns stay side by side in YouTube Music’s own box (all three tabs were empty)', () => {
+  const css = read('extension/styles/player-looks.css').replace(/\s+/g, ' ');
+  const rule = start => css.slice(css.indexOf(start), css.indexOf('}', css.indexOf(start)));
+  const box = rule('html.ytmls-am[data-ytmls-column] ytmusic-player-page [data-ytmls-look-wrap] {');
+  assert.match(box, /display: flex !important; flex-flow: row nowrap !important;/);
+  assert.match(box, /position: static !important;/);
+  assert.match(box, /height: 100% !important;/);
+  assert.doesNotMatch(css, /look-wrap\][^{]*\{[^}]*display: contents/);
+  // The artwork's column without YouTube Music's space at the sides, which came on top of its width.
+  const main = rule("html.ytmls-am[data-ytmls-column='now'] ytmusic-player-page #main-panel:not(#_):not(#_) {");
+  assert.match(main, /box-sizing: border-box !important;/);
+  assert.match(main, /[^-]padding: 0 !important;/);
+  // 歌詞候補 and "…" are placed from the page.
+  assert.match(css, /#side-panel \.ytmls-replaced:not\(#_\) \{ position: static !important; \}/);
+  // The try-out page has the same boxes as the real page, or this does not show there.
+  const tryPage = read('scripts/preview/try-page.mjs');
+  assert.match(tryPage, /ytmusic-player-page\{display:block;/);
+  assert.match(tryPage, /ytmusic-player-page>\.content\{position:relative;display:flex;/);
+  assert.match(read('scripts/preview/try-page-player.js'), /className: 'content'/);
+});
+
+test('the usual form: the artwork has one size, whatever room is left below it', () => {
+  assert.equal(places('now', {width: 1912, height: 994}).cover, 634, 'as YouTube Music makes it');
+  for (const [width, height] of [
+    [980, 560],
+    [1000, 1400],
+    [2560, 1300]
+  ]) {
+    const p = places('now', {width, height});
+    assert.ok(p.cover >= 200 && p.cover <= Math.min(p.mainW, 800), `${width}x${height}: ${p.cover}`);
+    // With 曲／動画 above it (98px) it fits between the tabs' line and YouTube Music's own bar (72px each).
+    assert.ok(p.cover + 98 <= height - 144, `${width}x${height}: ${p.cover} down`);
+  }
+  // Not by the room below it (fitArtwork): that depends on where it is, and it stayed too small after
+  // the window had grown.
+  assert.match(
+    read('extension/styles/player-looks.css'),
+    /max-width: min\(100%, var\(--look-cover\)\) !important;\s*max-height: none !important;/
+  );
+});
+
+test('a page that does not take the form gets YouTube Music’s own places back, not an empty column', () => {
+  const code = source.slice(source.indexOf('function checkPlayerLook'), source.indexOf('// Back to the usual form'));
+  const page = {offsetTop: 64, querySelector: () => side};
+  let tools = {offsetParent: page};
+  const side = {offsetParent: page, offsetLeft: 901, offsetTop: 62, offsetHeight: 840, querySelector: () => tools};
+  const context = vm.createContext({lookMissedAt: '', lookMissedSince: 0, performance: {now: () => 0}, cleared: 0});
+  vm.runInContext(`${code}; function clearPlayerLook() { cleared++; }`, context);
+  const check = at => {
+    context.performance.now = () => at;
+    context.checkPlayerLook(page, {lyricsX: 901, lyricsY: 126}, 'now 1912x994');
+    return context.cleared;
+  };
+  assert.equal(check(1000), 0, 'in its place');
+  side.offsetTop = 928; // under the artwork's column, below the window
+  assert.equal(check(2000), 0, 'just now: it may still be changing');
+  assert.equal(check(2700), 1);
+  assert.equal(context.lookMissedAt, 'now 1912x994', 'not tried again in this window');
+  side.offsetTop = 62;
+  assert.equal(check(4000), 1);
+  tools = {offsetParent: {}}; // 歌詞候補 placed from another box: beyond the window's right side
+  check(5000);
+  assert.equal(check(5700), 2);
+  side.offsetParent = null; // not shown now: nothing to say
+  check(7000);
+  assert.equal(check(8000), 2);
+  // The page's own place is put right too when YouTube Music made it anew.
+  assert.match(
+    read('src/apple-shell/page.js'),
+    /const fitKey = \[[^\]]*Boolean\(page\?\.style\?\.getPropertyValue\('--ytmls-am-page-width'\)\)\s*\]/
+  );
+  assert.match(source, /if \(!places \|\| lookMissedAt === at\) \{\s*clearPlayerLook\(page\);/);
+});

@@ -512,7 +512,10 @@ function refreshMeasured() {
     `${innerWidth}x${innerHeight}`,
     page?.querySelector(':scope #main-panel > ytmusic-player')?.hasAttribute('video-mode'),
     page?.hasAttribute('has-av-switcher'),
-    root.dataset.ytmlsAvHidden
+    root.dataset.ytmlsAvHidden,
+    root.dataset.ytmlsColumn,
+    // YouTube Music made its page anew: without its width it begins beside the sidebar.
+    Boolean(page?.style?.getPropertyValue('--ytmls-am-page-width'))
   ].join(':');
   if (fitKey !== lastFitKey) {
     lastFitKey = fitKey;

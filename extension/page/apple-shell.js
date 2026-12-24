@@ -3069,7 +3069,11 @@ function playerLookPlaces(look, {width, height, side = 0, video = '', next = fal
     // The letters: 32px at 960px, as fullscreen's (3.7vw at its usual 90%), fewer of them in a low window.
     text: round(between(1, Math.min(wide / 960, height / 450), 2.7) * 1000) / 1000
   };
-  if (look === 'now') return {...column, mainX: side + 44, mainW: lyrics - 88, gap: 44};
+  if (look === 'now') {
+    // cover: YouTube Music's own size for it. Left to the room below it, it grew step by step.
+    const cover = between(230, Math.min(lyrics - 88, height - 360), 800);
+    return {...column, mainX: side + 44, mainW: lyrics - 88, gap: 44, cover};
+  }
   if (look === 'under') {
     const room = height - 346; // the tabs above, the title and the controls below
     const w = round(
@@ -3157,9 +3161,13 @@ const LOOK_LENGTHS = {
   shorter: 'shorter',
   mainX: 'main-x',
   mainW: 'main-w',
+  cover: 'cover',
   gap: 'gap'
 };
 let lookPlaces = null;
+// The form and window for which the page did not take its places (checkPlayerLook): not tried again.
+let lookMissedAt = '';
+let lookMissedSince = 0;
 const playerLook = () => root.dataset.ytmlsLook || '';
 function putLook(el, places) {
   for (const [key, name] of Object.entries(LOOK_LENGTHS)) {
@@ -3200,7 +3208,8 @@ function fitPlayerLook() {
     video,
     next: !ui.upnext.hidden
   });
-  if (!places) {
+  const at = `${wantedLook} ${innerWidth}x${innerHeight}`;
+  if (!places || lookMissedAt === at) {
     clearPlayerLook(page);
     return;
   }
@@ -3225,6 +3234,7 @@ function fitPlayerLook() {
   setLookData('ytmlsColumn', wantedLook);
   if (wantedLook === 'now') {
     clearLookForm(page);
+    checkPlayerLook(page, places, at);
     return;
   }
   lookPlaces = places;
@@ -3235,11 +3245,43 @@ function fitPlayerLook() {
   const toggle = page.querySelector('ytmusic-av-toggle');
   const noToggle = !toggle || root.dataset.ytmlsAvHidden === 'true' || getComputedStyle(toggle).display === 'none';
   setLookData('ytmlsLookAv', noToggle ? '' : wantedLook === 'under' && lookPlaces.w >= 400 ? 'title' : 'volume');
-  if (playerLook() === wantedLook) return;
-  setLookData('ytmlsLook', wantedLook);
-  scrollTextGeneration++;
-  hideTip();
-  hidePeek();
+  if (playerLook() !== wantedLook) {
+    setLookData('ytmlsLook', wantedLook);
+    scrollTextGeneration++;
+    hideTip();
+    hidePeek();
+  }
+  checkPlayerLook(page, places, at);
+}
+// YouTube Music may change its page. When the lyrics' column is still not where it should be half a
+// second later, the page gets YouTube Music's own places back: better than one with nothing in it.
+function checkPlayerLook(page, places, at) {
+  const now = performance.now();
+  if (!lookMissed(page, places)) lookMissedSince = 0;
+  else if (!lookMissedSince) lookMissedSince = now;
+  else if (now - lookMissedSince > 500) {
+    lookMissedAt = at;
+    lookMissedSince = 0;
+    clearPlayerLook(page);
+  }
+}
+// Measured without the page's opening motion (offsets).
+function lookMissed(page, places) {
+  const side = page.querySelector('#side-panel');
+  if (!side?.offsetParent) return false; // not shown now
+  let x = 0;
+  let y = page.offsetTop;
+  for (let el = side; el && el !== page; el = el.offsetParent) {
+    x += el.offsetLeft;
+    y += el.offsetTop;
+  }
+  const tools = side.querySelector('#ytmls-tools');
+  return (
+    Math.abs(x - places.lyricsX) > 8 ||
+    Math.abs(y - places.lyricsY) > 8 ||
+    side.offsetHeight < 100 ||
+    Boolean(tools?.offsetParent && tools.offsetParent !== page)
+  );
 }
 // Back to the usual form: the top bar's parts at home, the artwork in the page's own column.
 function clearLookForm(page) {
@@ -3832,7 +3874,10 @@ function refreshMeasured() {
     `${innerWidth}x${innerHeight}`,
     page?.querySelector(':scope #main-panel > ytmusic-player')?.hasAttribute('video-mode'),
     page?.hasAttribute('has-av-switcher'),
-    root.dataset.ytmlsAvHidden
+    root.dataset.ytmlsAvHidden,
+    root.dataset.ytmlsColumn,
+    // YouTube Music made its page anew: without its width it begins beside the sidebar.
+    Boolean(page?.style?.getPropertyValue('--ytmls-am-page-width'))
   ].join(':');
   if (fitKey !== lastFitKey) {
     lastFitKey = fitKey;

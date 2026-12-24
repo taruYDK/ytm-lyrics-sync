@@ -10,14 +10,31 @@
 html.ytmls-am[data-ytmls-column] ytmusic-app-layout > ytmusic-player-page:not(#_) {
   gap: 0 !important;
   padding: 0 !important;
+  overflow: visible !important;
 }
+/* YouTube Music's own box around the two columns (.content) puts them side by side; the page itself is a
+   plain block. It keeps doing that, only without its spaces: taken out (display: contents), the lyrics'
+   column went under the artwork's, below the window, and all three tabs were empty. */
 html.ytmls-am[data-ytmls-column] ytmusic-player-page [data-ytmls-look-wrap] {
-  display: contents !important;
+  display: flex !important;
+  flex-flow: row nowrap !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 0 !important;
+  position: static !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
 }
 html.ytmls-am[data-ytmls-column] ytmusic-player-page #side-panel:not(#_):not(#_) {
   position: static !important;
   z-index: 2;
   flex: none !important;
+  box-sizing: border-box !important;
   align-self: flex-start !important;
   width: var(--look-lyrics-w) !important;
   max-width: none !important;
@@ -30,6 +47,15 @@ html.ytmls-am[data-ytmls-column] ytmusic-player-page #side-panel:not(#_):not(#_)
 html.ytmls-am[data-ytmls-column] ytmusic-player-page #side-panel:not(#_) > * {
   width: 100% !important;
   transform: none;
+}
+/* 歌詞候補 and "…" are placed from the page, not from YouTube Music's box around the lyrics. */
+html.ytmls-am[data-ytmls-column] ytmusic-player-page :is([data-ytmls-look-wrap], #side-panel, .ytmls-replaced):not(#_) {
+  transform: none !important;
+  will-change: auto !important;
+  contain: none !important;
+}
+html.ytmls-am[data-ytmls-column] ytmusic-player-page #side-panel .ytmls-replaced:not(#_) {
+  position: static !important;
 }
 /* Along the top: the tabs, from where the lyrics begin; 歌詞候補 and "…" at the right end. */
 html.ytmls-am[data-ytmls-column] ytmusic-player-page #side-panel tp-yt-paper-tabs:not(#_) {
@@ -108,12 +134,28 @@ html.ytmls-am[data-ytmls-column] {
 }
 
 /* ---------- The artwork or the video ---------- */
-/* The usual form: in the middle of what is before the lyrics. */
+/* The usual form: in the middle of what is before the lyrics (without the space YouTube Music leaves at
+   the sides, which comes on top of the width), and as large as YouTube Music makes it. */
 html.ytmls-am[data-ytmls-column='now'] ytmusic-player-page #main-panel:not(#_):not(#_) {
+  display: flex !important;
   flex: none !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  align-self: stretch !important;
+  box-sizing: border-box !important;
   width: var(--look-main-w) !important;
   max-width: none !important;
+  height: auto !important;
+  padding: 0 !important;
   margin: calc(var(--look-top, 0px) + 72px) 0 0 var(--look-main-x) !important;
+}
+html.ytmls-am[data-ytmls-column='now']
+  ytmusic-player-page
+  #main-panel
+  > ytmusic-player:not(#_):not([video-mode]):not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER']) {
+  max-width: min(100%, var(--look-cover)) !important;
+  max-height: none !important;
 }
 html.ytmls-am[data-ytmls-look] ytmusic-player-page #main-panel:not(#_) {
   position: static !important;

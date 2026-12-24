@@ -223,9 +223,17 @@ ${world('page', early.js)}${world('page', bridge.js)}`
 html = html.replace(
   '</head>',
   `<style>
-ytmusic-app-layout{display:block}ytmusic-player-page{top:0!important;bottom:0!important;left:0!important;padding:72px 48px 0!important}
-#main-panel{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}ytmusic-av-toggle{margin-bottom:16px}
-#main-panel>ytmusic-player{display:block;position:relative;width:min(100%,calc(100vh - 260px));aspect-ratio:1;max-width:560px}#main-panel>ytmusic-player[video-mode]{width:100%;aspect-ratio:16/9;max-width:none}
+/* The page's boxes as on the real page (its 診断情報 at 1912x994): the page is a
+   plain block, its two columns are side by side only inside .content, and #main-panel's space at the
+   sides comes on top of its width. */
+ytmusic-app-layout{display:block}ytmusic-player-page{display:block;top:64px;bottom:72px;left:72px;padding:0;overflow:hidden}
+ytmusic-player-page>.content{position:relative;display:flex;height:100%;box-sizing:border-box;padding:64px 96px 0}
+#main-panel{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;box-sizing:content-box;min-width:0;padding:0 max(0px,calc(((100vw - 192px)*.64 - 96px - (100vh - 360px))/2))}ytmusic-av-toggle{margin-bottom:64px}
+#main-panel:has(>ytmusic-player[video-mode]){padding:0}
+#main-panel>ytmusic-player{display:block;position:relative;width:100%;max-width:800px;aspect-ratio:1}#main-panel>ytmusic-player[video-mode]{aspect-ratio:16/9;max-width:none}
+#side-panel{position:relative;flex:none;box-sizing:border-box;width:36%;max-width:800px;margin-left:96px}
+#tab-renderer{position:relative;flex:none;height:100%;flex-shrink:1}#queue>*{display:flex;gap:12px;align-items:center;padding:8px}#queue img{width:40px;border-radius:4px}#queue .duration{margin-left:auto}
+#tab-renderer:not([page-type$=QUEUE])>#queue,#tab-renderer:not([page-type$=RELATED])>#related{display:none}
 #song-image img{width:100%}#song-video,#movie_player,.html5-video-container{position:absolute;inset:0}video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 ytmusic-player[video-mode] #song-image{display:none}ytmusic-player:not([video-mode]) #song-video{visibility:hidden}
 #try-bar{position:fixed;left:12px;top:62px;z-index:99999;display:flex;align-items:center;gap:6px;padding:6px 8px 6px 12px;border-radius:10px;background:#fff;color:#111;font:12px/1.4 sans-serif;box-shadow:0 4px 18px #0008;opacity:.85}
