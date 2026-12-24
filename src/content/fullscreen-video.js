@@ -1,4 +1,4 @@
-// ---------- 全画面歌詞の後ろの動画（動画の見せ方：画面いっぱい） ----------
+// ---------- 全画面歌詞の後ろの動画 ----------
 // 曲／動画 and 歌詞 beside the volume, and the soft change between the artwork's look and the video's.
 // The video itself is the page's, seen through the view (apple-shell.css, ytmls-am-video-full).
 function createFullscreenVideoButtons(box) {
@@ -42,7 +42,7 @@ function createFullscreenVideoButtons(box) {
 // The page's switch, where a press would change what is behind the lyrics: null otherwise.
 function fullscreenAvToggle() {
   const root = document.documentElement;
-  if (root.dataset.ytmlsVideoStyle !== 'full' || !root.classList.contains('ytmls-am-page-open')) return null;
+  if (!root.classList.contains('ytmls-am-page-open')) return null;
   if (STATE.showAvToggle === false || innerWidth < 936) return null;
   const toggle = ytmPart('ytmusic-player-page')?.querySelector('ytmusic-av-toggle');
   const [song, video] = ['.song-button', '.video-button'].map(name => toggle?.querySelector(name));

@@ -1220,7 +1220,11 @@ test('the video: beside the lyrics at one size worked out from the columns, or o
       lookPlaces: look,
       growVideo() {},
       clearTimeout() {},
-      document: {querySelector: q => (q.includes('ytmls-am-left') ? left : null), addEventListener() {}},
+      document: {
+        querySelector: q => (q.includes('ytmls-am-left') ? left : null),
+        getElementById: () => null,
+        addEventListener() {}
+      },
       shrinkVideo() {},
       layoutEl: () => ({hasAttribute: name => (name === 'player-page-open' ? open : fullscreen)}),
       root: {

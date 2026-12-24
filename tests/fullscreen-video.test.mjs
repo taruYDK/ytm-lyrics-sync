@@ -37,7 +37,7 @@ test('fullscreen 曲／動画: only where a press would change what is behind th
   };
   assert.equal(shown(), true);
   assert.equal(shown({mode: 'OMV'}), true);
-  assert.equal(shown({style: 'fit'}), false, '横長のまま: no video behind the lyrics');
+  assert.equal(shown({style: 'fit'}), true, 'a frame on the page: the video is behind the lyrics all the same');
   assert.equal(shown({width: 900}), false, 'a narrow window neither');
   assert.equal(shown({open: false}), false, 'the Now Playing page is closed');
   assert.equal(shown({showAvToggle: false}), false, 'hidden by its setting');
@@ -271,4 +271,20 @@ test('letters in the middle at any zoom: the times and YouTube Music’s own swi
     /line-height: (\d+)px; text-overflow/
   ].map(pattern => Number(css.slice(css.indexOf(".ytmls-full-mac[data-look='bar']")).match(pattern)[1]));
   assert.equal((title + 2 + artist) % 2, 0);
+});
+
+test('the video: in a frame on the page, over the window in fullscreen; いつも is a choice of its own', () => {
+  const settings = vm.runInNewContext(`${read('extension/shared/settings-schema.js')};globalThis.YTMLSSettings`);
+  // The value up to 3.8.6 is not taken over (the page and the fullscreen looked the same with it), but a
+  // backup that holds it can still be restored.
+  assert.notEqual(settings.valid('videoStyle', 'full'), false);
+  assert.equal(settings.valid('videoStyle', 'wide'), false);
+  assert.match(read('extension/shared/settings-schema.js'), /videoStyle: \{ \.\.\.choice\(\['fit', 'both'\], 'fit'\)/);
+  assert.match(read('src/content/lyrics-panel.js'), /STATE\.videoStyle === 'both' \? 'full' : 'fit'/);
+  const js = read('src/content/practice-fullscreen.js');
+  assert.match(
+    js,
+    /box\.remove\(\);\s*globalThis\.ytmlsFullscreenVideoSync\?\.\(\);\s*if \(waiting\) fadeInPageOverVideo\(\);/
+  );
+  assert.match(js, /globalThis\.ytmlsFullscreenVideoSync\?\.\(\);[\s\S]{0,140}refreshPracticeFullscreen\(\);/);
 });

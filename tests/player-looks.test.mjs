@@ -402,7 +402,8 @@ test('広告 is shown as a video in its frame, in every form and on a song too',
   const js = read('src/apple-shell/video.js');
   const form = vm.runInNewContext(
     `(style, view, ...names) => {
-      const root = {dataset: {ytmlsVideoStyle: style}, classList: {contains: () => view}};
+      const root = {dataset: {ytmlsVideoStyle: style}};
+      const document = {getElementById: () => (view ? {} : null)};
       ${js.slice(js.indexOf('const adPlaying'), js.indexOf('function fitVideo'))}
       return videoForm({hasAttribute: name => names.includes(name)});
     }`
@@ -411,6 +412,7 @@ test('広告 is shown as a video in its frame, in every form and on a song too',
   assert.equal(form('full', false), '');
   assert.equal(form('fit', false, 'video-mode'), 'fit');
   assert.equal(form('full', false, 'video-mode'), 'full');
+  assert.equal(form('fit', true, 'video-mode'), 'full', 'behind the fullscreen lyrics always');
   assert.equal(form('full', false, 'video-mode', ad), 'fit');
   assert.equal(form('full', false, ad), 'fit', 'an ad on a song');
   assert.equal(form('full', true, 'video-mode', ad), 'full', 'the fullscreen lyrics do not change for it');

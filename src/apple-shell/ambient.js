@@ -293,7 +293,7 @@ function ambientTickMeasured() {
   for (const layer of ambientLayers) if (!layer.isConnected) ambientLayers.delete(layer);
   if (!ambientLayers.size) return;
   // Resting while the tab is hidden, while the Now Playing page opens or closes, and under a video
-  // over the whole window (動画の見せ方: 画面いっぱい; the mark stays when the page is closed).
+  // over the whole window (動画を画面いっぱいに出す: いつも; the mark stays when the page is closed).
   const rest =
     document.hidden ||
     (root.classList.contains('ytmls-am-video-full') && root.classList.contains('ytmls-am-page-open')) ||

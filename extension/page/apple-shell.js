@@ -2306,7 +2306,7 @@ function ambientTickMeasured() {
   for (const layer of ambientLayers) if (!layer.isConnected) ambientLayers.delete(layer);
   if (!ambientLayers.size) return;
   // Resting while the tab is hidden, while the Now Playing page opens or closes, and under a video
-  // over the whole window (動画の見せ方: 画面いっぱい; the mark stays when the page is closed).
+  // over the whole window (動画を画面いっぱいに出す: いつも; the mark stays when the page is closed).
   const rest =
     document.hidden ||
     (root.classList.contains('ytmls-am-video-full') && root.classList.contains('ytmls-am-page-open')) ||
@@ -2761,8 +2761,9 @@ function ensureAlbumActions() {
 }
 
   // Part: video.js
-// The video on the Now Playing page, in one of two ways (設定の「動画の見せ方」).
-// 横長のまま: as wide as the room between the page's left column and the lyrics, in the middle of
+// The video: in a frame on the Now Playing page, over the whole window behind the fullscreen lyrics
+// (設定の「動画を画面いっぱいに出す」; いつも: on the page too).
+// In the frame: as wide as the room between the page's left column and the lyrics, in the middle of
 // it. Worked out from the two columns, never from the video's own place: that moved with each
 // change, and the video shrank step by step after it had come up.
 // 画面いっぱい: behind the lyrics over the whole window (apple-shell.css); here only its place is
@@ -2777,7 +2778,7 @@ const VIDEO_VARS = [
   '--ytmls-am-av-x',
   '--ytmls-am-av-y'
 ];
-// 広告: YouTube Music shows it as a video, also on a song. It is always in the frame of 横長のまま, so that
+// 広告: YouTube Music shows it as a video, also on a song. On the page it is always in the frame, so that
 // its own buttons (広告をスキップ) can be seen and pressed: over the whole window they lay under the lyrics.
 // Under the fullscreen lyrics nothing changes for it.
 const adPlaying = player => Boolean(player?.hasAttribute('is-advertisement-playing'));
@@ -2786,8 +2787,10 @@ function videoForm(player) {
   const video = Boolean(player?.hasAttribute('video-mode'));
   const ad = adPlaying(player);
   if (!video && !ad) return '';
-  if (root.dataset.ytmlsVideoStyle !== 'full') return 'fit';
-  return ad && !(video && root.classList.contains('ytmls-fullscreen-open')) ? 'fit' : 'full';
+  // Until the view is gone, not only until it begins to close: the video shrinks back after that.
+  const view = Boolean(document.getElementById('ytmls-fullscreen'));
+  if (ad && !(video && view)) return 'fit';
+  return view || root.dataset.ytmlsVideoStyle === 'full' ? 'full' : 'fit';
 }
 function fitVideo(page) {
   const main = page?.querySelector('#main-panel');
@@ -2814,7 +2817,7 @@ function fitVideo(page) {
   const next = Boolean(shown && full);
   let inView = null;
   if (!next) pictureSince = 0;
-  if (next !== wasFull && root.classList.contains('ytmls-fullscreen-open')) {
+  if (next !== wasFull && !frameBefore && root.classList.contains('ytmls-fullscreen-open')) {
     // Under the fullscreen lyrics the change is a soft one of its own (fullscreen-video.js).
     if (next && waitForPicture(page, player)) return;
     const press = takeVideoPress();
@@ -2851,9 +2854,11 @@ function fitVideo(page) {
       // Moved away from under the press: its bead is there at once, the lifted drop not left behind.
       page.querySelector('ytmusic-av-toggle .av-toggle')?.glassSegment?.sync(false);
     }
-    if (!wasFull && !inView) growVideo(page, player);
+    if (!wasFull && frameBefore) openVideo(player, frameBefore);
+    else if (!wasFull && !inView) growVideo(page, player);
     return;
   }
+  if (wasFull && !inView) queueMicrotask(() => frameVideo(player));
   // One of the page's forms gives the video its place (player-looks.css).
   if (playerLook()) {
     put({'--ytmls-am-video-max': lookPlaces?.artW ?? lookPlaces?.w});
@@ -2918,6 +2923,22 @@ for (const type of ['pointermove', 'pointerdown', 'pointerup', 'keydown']) {
     {capture: true, passive: true}
   );
 }
+// The fullscreen lyrics open (their view is in the page, not drawn yet) or are gone (practice-fullscreen.js).
+let frameBefore = null; // the video's frame as the view opens
+globalThis.ytmlsFullscreenVideoSync = () => {
+  const page = layoutEl()?.querySelector(':scope > ytmusic-player-page');
+  if (!page) return;
+  const player = page.querySelector('#main-panel > ytmusic-player');
+  if (document.getElementById('ytmls-fullscreen') && player?.hasAttribute('video-mode')) {
+    frameBefore = player.getBoundingClientRect();
+  }
+  try {
+    fitPlayerLook();
+    fitVideo(page);
+  } finally {
+    frameBefore = null;
+  }
+};
 // Every element between the player and its video, for the style that puts them all in the player's place.
 function markVideoHolders(player) {
   for (let el = player.querySelector('video')?.parentElement; el && el !== player; el = el.parentElement) {
@@ -3089,6 +3110,36 @@ function growVideo(page, player) {
     open.onfinish = stop;
   };
   frame = requestAnimationFrame(wait);
+}
+// Out of the page's frame, behind the fullscreen lyrics, and back into it.
+function openVideo(player, box) {
+  stopVideoMotion?.();
+  const video = player.querySelector('video');
+  if (!video || !(box.width > 40) || motionStill()) return;
+  const small = videoAtCover(box);
+  const timing = {duration: 460, easing: VIDEO_EASE};
+  player.animate([{clipPath: small.clip}, {clipPath: 'inset(0px round 0px)'}], timing);
+  video.animate(
+    [
+      {scale: small.scale, transformOrigin: small.origin},
+      {scale: 1, transformOrigin: small.origin}
+    ],
+    timing
+  );
+}
+function frameVideo(player) {
+  const box = player.getBoundingClientRect();
+  if (!player.hasAttribute('video-mode') || !(box.width > 40) || !box.height || motionStill()) return;
+  const scale = Math.max(innerWidth / box.width, innerHeight / box.height);
+  const x = innerWidth / 2 - box.left - box.width / 2;
+  const y = innerHeight / 2 - box.top - box.height / 2;
+  player.animate(
+    [
+      {translate: `${x}px ${y}px`, scale, transformOrigin: '50% 50%'},
+      {translate: '0px 0px', scale: 1, transformOrigin: '50% 50%'}
+    ],
+    {duration: 420, easing: VIDEO_EASE}
+  );
 }
 function shrinkVideo(page, player) {
   stopVideoMotion?.();

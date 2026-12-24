@@ -2751,7 +2751,7 @@ html.ytmls-am {
   --ytmls-am-video-shade:
     linear-gradient(90deg, transparent 35%, rgb(0 0 0 / 0.68) 62%), linear-gradient(rgb(0 0 0 / 0.5), transparent 16%);
 }
-/* The video over the whole window, behind the lyrics (設定の「動画の見せ方」: 画面いっぱい). The shade on the right keeps the lyrics readable. */
+/* The video over the whole window, behind the lyrics (under the fullscreen lyrics; on the page with 「動画を画面いっぱいに出す」: いつも). The shade on the right keeps the lyrics readable. */
 html.ytmls-am.ytmls-am-video-full
   ytmusic-player-page
   #main-panel
@@ -4020,7 +4020,7 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
     backdrop-filter: none !important;
   }
 }
-/* ---------- Fullscreen lyrics over the video (動画の見せ方: 画面いっぱい) ----------
+/* ---------- Fullscreen lyrics over the video ----------
    The page's video already covers the window, behind everything: the view lets it through and the rest
    of the page is hidden. Nothing is copied or moved, so it plays on as it is. When the next song has no
    video, ytmls-am-video-full goes and the usual view (artwork, moving background) is back. The page is

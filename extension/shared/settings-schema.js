@@ -76,7 +76,8 @@ globalThis.YTMLSSettings = (() => {
     pauseFadeMs: choice([0, 300, 700], 300), // 一時停止のフェード
     levelSongs: flag(true), // 曲ごとの音量をそろえる
     playerLook: choice(['now', 'under', 'cards', 'blend'], 'under'), // 再生画面の形（Mac 版の画面）
-    videoStyle: choice(['fit', 'full'], 'fit'), // 動画の見せ方：横長のまま・画面いっぱい
+    // 動画を画面いっぱいに出す：全画面だけ・いつも。'full' (3.8.6 まで) は前の版の値：'fit' と読む
+    videoStyle: {...choice(['fit', 'both'], 'fit'), valid: value => ['fit', 'both', 'full'].includes(value)},
     fullscreenVideoLook: choice(['bar', 'card', 'title'], 'bar'), // 全画面：操作の形（ジャケットも動画も）
     fullscreenArtwork: choice(['auto', 'melt', 'square'], 'melt'), // 全画面：ジャケットの形
     videoBestQuality: flag(true), // 動画を最高画質で再生

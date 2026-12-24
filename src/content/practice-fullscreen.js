@@ -5,7 +5,9 @@ function closePracticeFullscreen(animate = true) {
   globalThis.ytmlsAmbientClose?.();
   returnPracticeMoreMenu(box);
   if (box.glassPainted) document.removeEventListener('ytmls-glass-artwork-painted', box.glassPainted);
-  if (animate !== false) fadeInPageOverVideo();
+  // The video goes back into its frame once the view is gone: the page waits for that.
+  const toFrame = document.documentElement.dataset.ytmlsVideoStyle !== 'full';
+  const waiting = animate !== false && fadeInPageOverVideo(toFrame) && toFrame;
   // The page underneath moves again from the moment the lyrics start to fade away.
   document.documentElement.classList.remove('ytmls-fullscreen-open');
   // The page is drawn again before the artwork flies back into it (it measures where to land).
@@ -33,6 +35,8 @@ function closePracticeFullscreen(animate = true) {
   const finish = () => {
     practiceFullscreen = null;
     box.remove();
+    globalThis.ytmlsFullscreenVideoSync?.();
+    if (waiting) fadeInPageOverVideo();
     if (box.returnFocus?.isConnected) box.returnFocus.focus();
   };
   if (animate === false || !playerFeedbackEnabled()) {
@@ -57,13 +61,30 @@ function closePracticeFullscreen(animate = true) {
 }
 // 動画の「画面いっぱい」: the page's video is the view's background, with the rest of the page hidden
 // (apple-shell.css). As the view closes, what was hidden comes back softly, not in one frame.
-function fadeInPageOverVideo() {
-  if (!document.documentElement.matches('.ytmls-am-video-full.ytmls-am-page-open') || !playerFeedbackEnabled()) return;
-  for (const el of document.querySelectorAll(
+// wait: hidden for now, until called again.
+function fadeInPageOverVideo(wait = false) {
+  const root = document.documentElement;
+  const parts = document.querySelectorAll(
     'ytmusic-player-page #side-panel, ytmusic-player-page ytmusic-av-toggle, body > #ytmls-am'
-  )) {
-    el.animate?.([{opacity: 0}, {opacity: 1}], {duration: 260, easing: 'ease'});
+  );
+  if (wait) {
+    if (!root.matches('.ytmls-am-video-full.ytmls-am-page-open') || !playerFeedbackEnabled()) return false;
+    // At once: the switch has a slow fade of its own.
+    for (const el of parts) {
+      el.style.setProperty('transition', 'none', 'important');
+      el.style.setProperty('opacity', '0', 'important');
+    }
+    return true;
   }
+  const over = root.matches('.ytmls-am-page-open') && document.querySelector('ytmusic-player[video-mode]');
+  for (const el of parts) {
+    if (el.style.getPropertyPriority?.('opacity')) {
+      el.style.removeProperty('opacity');
+      el.style.removeProperty('transition');
+    }
+    if (over && playerFeedbackEnabled()) el.animate?.([{opacity: 0}, {opacity: 1}], {duration: 260, easing: 'ease'});
+  }
+  return true;
 }
 // The background's colours change with the song: the last one stays on top as a copy and fades away
 // (instead of switching in one frame). Music Glass paints its new background at once when the cover
@@ -151,6 +172,9 @@ function openPracticeFullscreen() {
   document.addEventListener('keyup', handlePracticeFullscreenSpace, true);
   practiceFullSignature = '';
   practiceFullIndex = -1;
+  // The page's video comes behind the view.
+  globalThis.ytmlsFullscreenVideoSync?.();
+  if (typeof updateFullscreenVideoButtons === 'function') updateFullscreenVideoButtons(box);
   refreshPracticeFullscreen();
   box.tabIndex = -1;
   box.focus();
