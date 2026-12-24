@@ -194,7 +194,7 @@ test('the その他 button is a header pill, not a chip inside the menu (same gl
   const css = read('styles/liquid-glass.css');
   // The chip rules for controls inside the menu match .ytmls-tool-button; the summary is excluded.
   const chip =
-    '.ytmls-tool-button:not(.ytmls-menu-group > .ytmls-tool-button):not(.ytmls-reading-primary):not(.ytmls-size-presets > *)';
+    '.ytmls-tool-button:not(.ytmls-menu-group > .ytmls-tool-button):not(.ytmls-tools-primary):not(.ytmls-size-presets > *)';
   assert.equal(countCode(css, chip), countCode(css, chip + ':not(summary)'));
   assert.equal(countCode(css, chip + ':not(summary)'), 2);
   // Its press is a spring now (button-springs.js); the pane buttons it covers leave the その他 summary out too.

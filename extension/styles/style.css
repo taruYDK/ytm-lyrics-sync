@@ -1383,20 +1383,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
     rgba(var(--ytmls-ink), 0.31) 100%
   );
 }
-#ytmls-reading-form textarea {
-  resize: none;
-  font: inherit;
-  line-height: 1.5;
-}
-#ytmls-reading-form select {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  height: 34px;
-  padding: 0 12px;
-  font: inherit;
-  font-size: 13px;
-}
 .ytmls-reading-message {
   font-size: 12px;
   line-height: 1.45;
@@ -1405,19 +1391,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
 .ytmls-reading-message:empty {
   display: none;
 }
-.ytmls-reading-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-#ytmls-reading-form .ytmls-reading-primary {
-  border-color: rgba(var(--ytmls-ink), 0.45);
-  background: rgba(var(--ytmls-ink), 0.18);
-}
-#ytmls-reading-form .ytmls-reading-primary:hover:not(:disabled) {
-  background: rgba(var(--ytmls-ink), 0.27);
-}
-
 /* Each fragment paints only its own time interval; the parent must not paint behind it. */
 #ytmls-panel[data-tracking-mode='auto'][data-word-tracking='silky']
   .ytmls-line.ytmls-active
@@ -1448,16 +1421,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
 }
 #ytmls-helpful button[hidden] {
   display: none;
-}
-/* The readings as over the lyrics: centred, and small enough not to push the letters under them apart. */
-.ytmls-reading-preview {
-  max-height: 84px;
-  padding-top: 3px;
-  overflow-y: auto;
-  font-size: 18px;
-  line-height: 1.75;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 .ytmls-reading-preview ruby {
   ruby-align: center;

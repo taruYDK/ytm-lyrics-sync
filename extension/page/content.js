@@ -2626,8 +2626,7 @@ function renderLyricsFindPane() {
     list.querySelector('.ytmls-find-result:not(:disabled)')?.click();
   });
   renderLyricsFindResults(list, '');
-  const field = panelPart('label', {className: 'ytmls-find-field'}, input);
-  lyricsToolsPaneEl.append(field, list, paneCloseButton());
+  lyricsToolsPaneEl.append(pillField('search', input), list, paneCloseButton());
   requestAnimationFrame(() => input.focus());
 }
 
@@ -2644,18 +2643,17 @@ function renderManualSearchPane() {
     restartLyricsSearch(status);
   };
 
-  // One line: a rounded group with the two fields side by side (each with its name in small letters over
-  // it) and 検索 at its right end. Narrow panes put the fields under each other (liquid-glass.css).
-  const fields = panelPart('div', {className: 'ytmls-form-group'});
-  const addField = (name, placeholder, value) => {
-    const input = panelPart('input', {type: 'text', required: true, placeholder, value: value || ''});
+  // One line: a round field each for the song and the artist, then 検索. Narrow panes put the fields
+  // under each other (liquid-glass.css).
+  const addField = (icon, name, value) => {
+    const input = panelPart('input', {type: 'text', required: true, placeholder: name, value: value || ''});
     input.setAttribute('aria-label', name);
-    const label = panelPart('span', {className: 'ytmls-form-label', textContent: name});
-    fields.append(panelPart('label', {className: 'ytmls-form-row'}, label, input));
+    fields.append(pillField(icon, input));
     return input;
   };
-  const titleInput = addField('曲名', '曲名を入力', searchedInfo.title);
-  const artistInput = addField('アーティスト', 'アーティスト名を入力', searchedInfo.artist);
+  const fields = panelPart('div', {className: 'ytmls-pill-fields'});
+  const titleInput = addField('song', '曲名', searchedInfo.title);
+  const artistInput = addField('artist', 'アーティスト', searchedInfo.artist);
 
   const auto = paneButton('自動検出に戻す', 'ytmls-tools-secondary', () => {
     const videoId = songId();
@@ -3733,6 +3731,12 @@ function createPanel() {
   renderLines();
 }
 
+// A round field of a small pane, with a sign at its left (search, song, artist, ruby) in place of a label.
+function pillField(icon, control) {
+  const field = panelPart('label', {className: 'ytmls-pill-field'}, control);
+  field.dataset.icon = icon;
+  return field;
+}
 function panelPart(tag, props, ...children) {
   const el = Object.assign(document.createElement(tag), props);
   if (children.length) el.append(...children);
@@ -10741,6 +10745,8 @@ function ensureReadingEditButton() {
   lyricsToolsEl.querySelector('#ytmls-lyrics-menu')?.append(button);
 }
 
+// The line itself, large with its reading over it as in the lyrics, between ‹ and ›; pressing it opens the
+// list of lines (the select lies over it, unseen). Under it the reading to write, then the buttons.
 function buildReadingEditor(lines) {
   const lineSelect = panelPart('select', {id: 'ytmls-reading-line'});
   lineSelect.setAttribute('aria-label', '編集する行');
@@ -10748,48 +10754,40 @@ function buildReadingEditor(lines) {
     const textContent = `${index + 1}. ${editableLineText(line)}`;
     lineSelect.append(panelPart('option', {value: String(index), textContent}));
   });
+  const step = (name, by) => {
+    const button = panelPart('button', {type: 'button', className: 'ytmls-reading-step'});
+    button.setAttribute('aria-label', name);
+    button.dataset.step = by < 0 ? 'back' : 'on';
+    return button;
+  };
+  const back = step('前の行', -1);
+  const on = step('次の行', 1);
+  const preview = panelPart('div', {className: 'ytmls-reading-preview'});
+  preview.setAttribute('aria-label', '保存後のふりがなプレビュー');
+  const place = panelPart('div', {className: 'ytmls-reading-place'});
+  place.setAttribute('aria-hidden', 'true');
+  const stage = panelPart('div', {className: 'ytmls-reading-stage'}, preview, place, lineSelect);
   const reading = panelPart('textarea', {
     id: 'ytmls-reading-text',
-    rows: 2,
+    rows: 1,
     placeholder: '空のまま保存すると、ふりがなは消えます',
     maxLength: 1000
   });
-  const preview = panelPart('div', {className: 'ytmls-reading-preview'});
-  preview.setAttribute('aria-label', '保存後のふりがなプレビュー');
-  const reset = panelPart('button', {type: 'button', textContent: '自動の読みに戻す', className: 'ytmls-tool-button'});
-  const close = panelPart('button', {type: 'button', textContent: '閉じる', className: 'ytmls-tool-button'});
-  close.dataset.paneClose = 'true';
-  close.addEventListener('click', closeLyricsToolsPane);
-  const save = panelPart('button', {
-    type: 'submit',
-    textContent: '保存',
-    className: 'ytmls-tool-button ytmls-reading-primary ytmls-actions-end'
-  });
+  reading.setAttribute('aria-label', 'この行のふりがな');
+  const reset = paneButton('自動に戻す', 'ytmls-tools-secondary', () => {});
+  reset.setAttribute('aria-label', '自動の読みに戻す');
+  reset.hidden = true;
+  const save = panelPart('button', {type: 'submit', textContent: '保存', className: 'ytmls-tools-primary'});
   const status = panelPart('div', {className: 'ytmls-reading-message', textContent: '読み込み中…'});
   status.setAttribute('role', 'status');
-
-  // The reading and how it will look side by side in one rounded group, like 歌詞を検索's fields.
-  const field = (tag, name, control) =>
-    panelPart(
-      tag,
-      {className: 'ytmls-form-row'},
-      panelPart('span', {className: 'ytmls-form-label', textContent: name}),
-      control
-    );
   const form = panelPart(
     'form',
     {id: 'ytmls-reading-form'},
-    lineSelect,
-    panelPart(
-      'div',
-      {className: 'ytmls-form-group'},
-      field('label', 'ふりがな', reading),
-      field('div', 'プレビュー', preview)
-    ),
-    status,
-    panelPart('div', {className: 'ytmls-reading-actions'}, reset, close, save)
+    panelPart('div', {className: 'ytmls-reading-lines'}, back, stage, on),
+    panelPart('div', {className: 'ytmls-reading-actions'}, pillField('ruby', reading), reset, save),
+    status
   );
-  return {form, lineSelect, reading, preview, reset, save, status};
+  return {form, lineSelect, back, on, place, reading, preview, reset, save, status};
 }
 
 // Older corrections name only the text of their line: they are given each line with that text, so editing
@@ -10818,8 +10816,10 @@ async function openManualReadingEditor() {
   const lines = STATE.lines;
   // Beside the title: whether the line shown has a reading of its own.
   const saved = openToolsPane('readings', 'ふりがなを編集');
-  const {form, lineSelect, reading, preview, reset, save, status} = buildReadingEditor(lines);
-  lyricsToolsPaneEl.append(form);
+  const {form, lineSelect, back, on, place, reading, preview, reset, save, status} = buildReadingEditor(lines);
+  if (STATE.currentIndex >= 0 && STATE.currentIndex < lines.length) lineSelect.value = String(STATE.currentIndex);
+  preview.textContent = editableLineText(lines[Number(lineSelect.value)]);
+  lyricsToolsPaneEl.append(form, paneCloseButton());
   form.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
     event.stopPropagation();
@@ -10829,6 +10829,14 @@ async function openManualReadingEditor() {
     form.isConnected && STATE.lines === lines && String(getAuthoritativeVideoId() || '') === videoId;
   const setBusy = busy => {
     for (const control of [save, reset, lineSelect, reading]) control.disabled = busy;
+    back.disabled = busy || nextLine(-1) < 0;
+    on.disabled = busy || nextLine(1) < 0;
+  };
+  // The next line with words in that direction, or -1.
+  const nextLine = by => {
+    let index = Number(lineSelect.value) + by;
+    while (lines[index] && !editableLineText(lines[index]).trim()) index += by;
+    return lines[index] ? index : -1;
   };
 
   setBusy(true);
@@ -10861,6 +10869,8 @@ async function openManualReadingEditor() {
   };
 
   let automatic = [];
+  // What was typed on a line and not saved yet: still there when coming back to the line.
+  const drafts = new Map();
   const showPreview = () => {
     const text = lineText();
     const {readingJapanese, readingEnglish} = STATE;
@@ -10877,10 +10887,18 @@ async function openManualReadingEditor() {
     );
     putReadingParts(preview, text, 0, ranges);
   };
+  const showState = () => {
+    const own = entries.some(isForLine);
+    saved.textContent = drafts.has(lineIndex()) ? '未保存' : own ? '直した読み' : '自動の読み';
+    reset.hidden = !own;
+  };
   let shownLine = 0;
   const showLine = async () => {
     const showing = ++shownLine;
     reading.disabled = save.disabled = true;
+    back.disabled = nextLine(-1) < 0;
+    on.disabled = nextLine(1) < 0;
+    place.textContent = `${lineIndex() + 1} / ${lines.length}`;
     const text = lineText();
     const found = await automaticReadings(text, tokenizer, dictionary).catch(() => []);
     if (showing !== shownLine || !current()) return;
@@ -10893,8 +10911,9 @@ async function openManualReadingEditor() {
       : readingPartsForFragment(text, 0, merged())
           .map(part => part.reading || part.text)
           .join('');
+    if (drafts.has(lineIndex())) reading.value = drafts.get(lineIndex());
     showPreview();
-    saved.textContent = entries.some(isForLine) ? 'この行は、直した読みです。' : 'この行は、自動の読みです。';
+    showState();
   };
   const saveEntries = async next => {
     if (!current()) {
@@ -10916,6 +10935,7 @@ async function openManualReadingEditor() {
         entry: next.length ? {entries: next, title: title || '', artist: artist || '', updatedAt: Date.now()} : null
       });
       loadedEntries = entries = next;
+      drafts.delete(lineIndex());
       if (!current()) return;
       await showLine();
       status.textContent = '保存しました。';
@@ -10928,15 +10948,36 @@ async function openManualReadingEditor() {
     }
   };
 
-  reading.addEventListener('input', showPreview);
-  if (STATE.currentIndex >= 0 && STATE.currentIndex < lines.length) lineSelect.value = String(STATE.currentIndex);
+  reading.addEventListener('input', () => {
+    drafts.set(lineIndex(), reading.value);
+    showPreview();
+    showState();
+  });
+  // A reading is one line: Enter saves it (not the Enter that ends typing in Japanese).
+  reading.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    form.requestSubmit();
+  });
   reset.disabled = lineSelect.disabled = false;
   await showLine();
   status.textContent = '';
-  lineSelect.addEventListener('change', () => {
+  const lineChanged = () => {
     showLine();
     status.textContent = '';
-  });
+  };
+  lineSelect.addEventListener('change', lineChanged);
+  for (const [button, by] of [
+    [back, -1],
+    [on, 1]
+  ]) {
+    button.addEventListener('click', () => {
+      const index = nextLine(by);
+      if (index < 0) return;
+      lineSelect.value = String(index);
+      lineChanged();
+    });
+  }
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (save.disabled) return;

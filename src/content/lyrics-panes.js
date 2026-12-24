@@ -85,8 +85,7 @@ function renderLyricsFindPane() {
     list.querySelector('.ytmls-find-result:not(:disabled)')?.click();
   });
   renderLyricsFindResults(list, '');
-  const field = panelPart('label', {className: 'ytmls-find-field'}, input);
-  lyricsToolsPaneEl.append(field, list, paneCloseButton());
+  lyricsToolsPaneEl.append(pillField('search', input), list, paneCloseButton());
   requestAnimationFrame(() => input.focus());
 }
 
@@ -103,18 +102,17 @@ function renderManualSearchPane() {
     restartLyricsSearch(status);
   };
 
-  // One line: a rounded group with the two fields side by side (each with its name in small letters over
-  // it) and 検索 at its right end. Narrow panes put the fields under each other (liquid-glass.css).
-  const fields = panelPart('div', {className: 'ytmls-form-group'});
-  const addField = (name, placeholder, value) => {
-    const input = panelPart('input', {type: 'text', required: true, placeholder, value: value || ''});
+  // One line: a round field each for the song and the artist, then 検索. Narrow panes put the fields
+  // under each other (liquid-glass.css).
+  const addField = (icon, name, value) => {
+    const input = panelPart('input', {type: 'text', required: true, placeholder: name, value: value || ''});
     input.setAttribute('aria-label', name);
-    const label = panelPart('span', {className: 'ytmls-form-label', textContent: name});
-    fields.append(panelPart('label', {className: 'ytmls-form-row'}, label, input));
+    fields.append(pillField(icon, input));
     return input;
   };
-  const titleInput = addField('曲名', '曲名を入力', searchedInfo.title);
-  const artistInput = addField('アーティスト', 'アーティスト名を入力', searchedInfo.artist);
+  const fields = panelPart('div', {className: 'ytmls-pill-fields'});
+  const titleInput = addField('song', '曲名', searchedInfo.title);
+  const artistInput = addField('artist', 'アーティスト', searchedInfo.artist);
 
   const auto = paneButton('自動検出に戻す', 'ytmls-tools-secondary', () => {
     const videoId = songId();

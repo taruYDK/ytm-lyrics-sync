@@ -33,6 +33,12 @@ function createPanel() {
   renderLines();
 }
 
+// A round field of a small pane, with a sign at its left (search, song, artist, ruby) in place of a label.
+function pillField(icon, control) {
+  const field = panelPart('label', {className: 'ytmls-pill-field'}, control);
+  field.dataset.icon = icon;
+  return field;
+}
 function panelPart(tag, props, ...children) {
   const el = Object.assign(document.createElement(tag), props);
   if (children.length) el.append(...children);

@@ -75,10 +75,7 @@ test('Apple-style controls: switch without a rim, chevron disclosure, timing ste
   for (const delta of ['-500', '-100', '100', '500']) assert.ok(timing.includes(`data-delta="${delta}"`), delta);
   assert.match(timing, /class="ytmls-track-offset-reset-point" data-reset-point="1"/);
   const glass = read('extension/styles/liquid-glass.css');
-  assert.match(
-    glass,
-    /:is\(\.ytmls-tools-primary, \.ytmls-reading-primary\):not\(#_\) \{\n\s*border: 0 !important; color: #fff !important;/
-  );
+  assert.match(glass, /\.ytmls-tools-primary:not\(#_\) \{\n\s*border: 0 !important; color: #fff !important;/);
   assert.match(glass, /html #ytmls-tools-pane select:not\(#_\) \{\n\s*-webkit-appearance: none; appearance: none;/);
 });
 
@@ -123,7 +120,7 @@ test('Lyrics panes: Mac dialog button order, red delete actions, a plain file bu
   assert.match(panel, /className: 'ytmls-local-lrc-file',\s*hidden: true,/);
   assert.match(
     read('src/content/readings.js'),
-    /ytmls-reading-primary ytmls-actions-end'[\s\S]*\{className: 'ytmls-reading-actions'\}, reset, close, save\)/
+    /\{className: 'ytmls-reading-actions'\}, pillField\('ruby', reading\), reset, save\)/
   );
   assert.match(read('extension/styles/liquid-glass.css'), /> \.ytmls-actions-end \{ margin-left: auto; \}/);
 });
@@ -187,7 +184,7 @@ test('The "…" menu like Apple\'s menus: ✓ items, an A A A size palette, "…
   assert.match(read('src/content/readings.js'), /button\.textContent = 'ふりがなを編集…';/);
 });
 
-test('Panes from the "…" menu: titled as the menu items, a form group for 歌詞を検索, short button names', () => {
+test('Panes from the "…" menu: titled as the menu items, round fields for 歌詞を検索, short button names', () => {
   const panel = featureSource('lyrics-panel');
   // With a short note beside the title where there is something to say.
   for (const call of [
@@ -198,17 +195,20 @@ test('Panes from the "…" menu: titled as the menu items, a form group for 歌�
     assert.ok(hasCode(panel, call), call);
   }
   assert.match(panel, /\{className: 'ytmls-tools-heading', textContent: title\}/);
-  assert.match(panel, /const fields = panelPart\('div', \{className: 'ytmls-form-group'\}\);/);
-  assert.match(panel, /const titleInput = addField\('曲名',[^;]*;\s*const artistInput = addField\('アーティスト',/);
+  assert.match(panel, /const fields = panelPart\('div', \{className: 'ytmls-pill-fields'\}\);/);
+  assert.match(
+    panel,
+    /const titleInput = addField\('song', '曲名',[^;]*;\s*const artistInput = addField\('artist', 'アーティスト',/
+  );
   assert.match(panel, /className: 'ytmls-tools-primary', textContent: '検索'/);
   assert.match(panel, /const remove = paneButton\('歌詞を削除…',/);
   const readings = read('src/content/readings.js');
   assert.match(readings, /openToolsPane\('readings', 'ふりがなを編集'\)/);
-  assert.match(readings, /const reset = panelPart\('button', \{type: 'button', textContent: '自動の読みに戻す'/);
+  assert.match(readings, /reset\.setAttribute\('aria-label', '自動の読みに戻す'\);\s*reset\.hidden = true;/);
   assert.match(featureSource('timing'), /<div class="ytmls-track-offset-heading">タイミング調整<\/div>/);
   const css = read('extension/styles/liquid-glass.css');
   assert.match(css, /html\.ytmls-lyrics-menu-open #ytmls-reading-status \{ display: none !important; \}/);
-  assert.match(css, /#ytmls-tools-pane \.ytmls-form-row \{ position: relative; display: flex;/);
+  assert.match(css, /#ytmls-tools-pane \.ytmls-pill-field \{ position: relative; display: block;/);
 });
 
 test('Small panes: 歌詞を検索 on one line, 言葉を探す just its field, 自動検出に戻す only after a search by hand; furigana preview not spread', () => {
@@ -222,6 +222,21 @@ test('Small panes: 歌詞を検索 on one line, 言葉を探す just its field, 
   const style = read('extension/styles/style.css');
   assert.match(style, /\.ytmls-reading-preview ruby \{ ruby-align: center; \}/);
   assert.match(style, /\.ytmls-reading-preview rt \{ font-size: \.48em; \}/);
+});
+
+test('ふりがなを編集: the line large between ‹ and ›, pressing it lists the lines; typed readings stay while looking at other lines; Enter saves', () => {
+  const src = read('src/content/readings.js');
+  const css = read('extension/styles/liquid-glass.css');
+  assert.match(src, /\{className: 'ytmls-reading-stage'\}, preview, place, lineSelect\)/);
+  assert.match(
+    css,
+    /html #ytmls-tools-pane #ytmls-reading-line:not\(#_\) \{ position: absolute; inset: 0;[^}]*opacity: 0;/
+  );
+  assert.match(src, /step\('前の行', -1\)[\s\S]*step\('次の行', 1\)/);
+  assert.match(src, /drafts\.set\(lineIndex\(\), reading\.value\);/);
+  assert.match(src, /if \(drafts\.has\(lineIndex\(\)\)\) reading\.value = drafts\.get\(lineIndex\(\)\);/);
+  assert.match(src, /loadedEntries = entries = next;\s*drafts\.delete\(lineIndex\(\)\);/);
+  assert.match(src, /if \(event\.key !== 'Enter' \|\| event\.isComposing \|\| event\.keyCode === 229\) return;/);
 });
 
 test('The "…" menu is short: the readings as four tiles, the other items two to a row, groups without headings', () => {
@@ -423,7 +438,7 @@ test('pane buttons: labels centred both ways; the main button as wide as キャ�
     css,
     /> button:not\(#_\) \{\n\s*display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;\n\s*height: 32px;/
   );
-  assert.match(css, /:is\(\.ytmls-tools-primary, \.ytmls-reading-primary\):not\(#_\) \{\n\s*min-width: 84px;/);
+  assert.match(css, /\.ytmls-tools-primary:not\(#_\) \{\n\s*min-width: 84px;/);
 });
 
 test('pane pop-up menus open as a Mac-style list (customizable select), solid so the lyric glow does not show through', () => {

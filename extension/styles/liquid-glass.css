@@ -421,7 +421,7 @@ ytmusic-player-bar #ytmls-track-offset-button[aria-expanded='true'],
   :is(
     .ytmls-tools-secondary,
     .ytmls-tools-close,
-    .ytmls-tool-button:not(.ytmls-menu-group > .ytmls-tool-button):not(.ytmls-reading-primary):not(
+    .ytmls-tool-button:not(.ytmls-menu-group > .ytmls-tool-button):not(.ytmls-tools-primary):not(
         .ytmls-size-presets > *
       ):not(summary),
     .ytmls-candidate-pin,
@@ -447,7 +447,7 @@ ytmusic-player-bar #ytmls-track-offset-button[aria-expanded='true'],
   :is(
     .ytmls-tools-secondary,
     .ytmls-tools-close,
-    .ytmls-tool-button:not(.ytmls-menu-group > .ytmls-tool-button):not(.ytmls-reading-primary):not(
+    .ytmls-tool-button:not(.ytmls-menu-group > .ytmls-tool-button):not(.ytmls-tools-primary):not(
         .ytmls-size-presets > *
       ):not(summary),
     .ytmls-candidate-pin,
@@ -646,7 +646,7 @@ html #ytmls-more .ytmls-glass-segment[data-lens='true'] > .ytmls-tool-button.ytm
     var(--lg-rim) border-box !important;
 }
 /* Primary action: tinted glass in the accent color. */
-#ytmls-tools-pane :is(.ytmls-tools-primary, .ytmls-reading-primary) {
+#ytmls-tools-pane .ytmls-tools-primary {
   border: 1px solid transparent !important;
   border-radius: 999px !important;
   background:
@@ -2093,11 +2093,11 @@ html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-t
   color: rgb(var(--lg-ink) / 0.78) !important;
 }
 
-html #ytmls-tools-pane :is(.ytmls-tools-primary, .ytmls-reading-primary):not(#_) {
+html #ytmls-tools-pane .ytmls-tools-primary:not(#_) {
   border: 0 !important;
   color: #fff !important;
 }
-html #ytmls-tools-pane :is(.ytmls-tools-primary, .ytmls-reading-primary):not(#_):hover:not(:disabled) {
+html #ytmls-tools-pane .ytmls-tools-primary:not(#_):hover:not(:disabled) {
   filter: brightness(1.08);
 }
 
@@ -2250,13 +2250,13 @@ html #ytmls-fullscreen .ytmls-full-close:not(#_) svg {
 /* ---------- Pane buttons laid out like a Mac dialog ----------
    The main action sits at the right end (ytmls-actions-end pushes it to the
    right), other actions stay on the left; actions that delete are red text (ytmls-tools-destructive). */
-:is(.ytmls-edit-actions, .ytmls-reading-actions) {
+.ytmls-edit-actions {
   align-items: center;
 }
-:is(.ytmls-edit-actions, .ytmls-reading-actions) > .ytmls-actions-end {
+.ytmls-edit-actions > .ytmls-actions-end {
   margin-left: auto;
 }
-:is(.ytmls-edit-actions, .ytmls-reading-actions) > .ytmls-actions-end ~ * {
+.ytmls-edit-actions > .ytmls-actions-end ~ * {
   margin-left: 0;
 }
 html #ytmls-tools-pane .ytmls-tools-destructive:not(#_) {
@@ -2481,9 +2481,8 @@ html #ytmls-more .ytmls-diagnostics-button[data-icon]:not(#_)::before {
 
 /* ---------- The panes opened from the "…" menu, like Apple's sheets ----------
    Text fields are plain filled rounded fields (no inner shadow, no rim); the one being typed in gets
-   the soft accent ring of a Mac focus ring instead of a bright glow. 歌詞を検索's two fields, and the
-   reading and its preview in ふりがなを編集, are one rounded group side by side, each named in small grey
-   letters over it (under each other in a narrow pane); LRC times line up. */
+   a thin accent ring instead of a bright glow. One-line fields are round, with a sign in place of a
+   label; LRC times line up. */
 html
   #ytmls-tools-pane
   :is(input[type='text'], input[type='search'], input[type='number'], input:not([type]), textarea, select):not(#_) {
@@ -2500,7 +2499,7 @@ html
     #_
   ):focus-visible,
 html #ytmls-tools-pane :is(textarea, input[type='text']):not(#_):focus {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lg-accent) 45%, transparent) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--lg-accent) 60%, transparent) !important;
 }
 #ytmls-tools-pane > .ytmls-edit-actions {
   margin-top: 10px;
@@ -2526,55 +2525,187 @@ html #ytmls-tools-pane :is(textarea, input[type='text']):not(#_):focus {
 html #ytmls-tools-pane .ytmls-manual-form > button[hidden]:not(#_) {
   display: none;
 }
-#ytmls-tools-pane .ytmls-form-group {
+#ytmls-tools-pane .ytmls-pill-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-radius: 10px;
-  background: rgb(var(--lg-ink) / 0.08);
-  overflow: hidden;
+  gap: 8px;
 }
-#ytmls-tools-pane .ytmls-form-row {
+
+/* A round field with a sign in place of a label (pillField in lyrics-panel-build.js). */
+#ytmls-tools-pane .ytmls-pill-field {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: block;
   min-width: 0;
-  padding: 7px 12px 6px;
-}
-#ytmls-tools-pane label.ytmls-form-row {
   cursor: text;
 }
-#ytmls-tools-pane .ytmls-form-row + .ytmls-form-row {
-  border-left: 1px solid rgb(var(--lg-ink) / 0.16);
+#ytmls-tools-pane .ytmls-pill-field::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  left: 13px;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  opacity: 0.7;
+  pointer-events: none;
+  mask: var(--pill-icon) center / contain no-repeat;
 }
-#ytmls-tools-pane .ytmls-form-label {
-  font-size: 10.5px;
-  line-height: 1.3;
-  color: rgb(var(--lg-ink) / 0.72);
+#ytmls-tools-pane .ytmls-pill-field:focus-within::before {
+  opacity: 1;
 }
-/* No box and no ring of their own (the row's tint marks the field being typed in). */
-html #ytmls-tools-pane .ytmls-form-row > :is(input, textarea):not(#_):not(#_) {
-  min-width: 0;
-  padding: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  font-size: 13.5px;
+.ytmls-pill-field[data-icon='search'] {
+  --pill-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.5 15.5 5 5'/%3E%3C/svg%3E");
 }
-html #ytmls-tools-pane .ytmls-form-row > input:not(#_) {
-  min-height: 22px;
+.ytmls-pill-field[data-icon='song'] {
+  --pill-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5.5l11-2V16'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='17' cy='16' r='3'/%3E%3C/svg%3E");
 }
-#ytmls-tools-pane .ytmls-form-row:focus-within {
-  background: rgb(var(--lg-ink) / 0.07);
+.ytmls-pill-field[data-icon='artist'] {
+  --pill-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='7.5' r='4'/%3E%3Cpath d='M4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6'/%3E%3C/svg%3E");
+}
+.ytmls-pill-field[data-icon='ruby'] {
+  --pill-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16zM13 7l4 4'/%3E%3C/svg%3E");
+}
+html #ytmls-tools-pane .ytmls-pill-field > :is(input, textarea):not(#_):not(#_) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 14px 0 38px !important;
+  border-radius: 18px !important;
+  font: inherit;
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+#ytmls-tools-pane .ytmls-pill-field > ::placeholder {
+  color: rgb(var(--lg-ink) / 0.6);
 }
 @container (max-width: 430px) {
-  #ytmls-tools-pane .ytmls-form-group {
+  #ytmls-tools-pane .ytmls-pill-fields {
     grid-template-columns: minmax(0, 1fr);
   }
-  #ytmls-tools-pane .ytmls-form-row + .ytmls-form-row {
-    border-top: 1px solid rgb(var(--lg-ink) / 0.16);
-    border-left: 0;
+}
+
+/* ふりがなを編集: the line as in the lyrics, between ‹ and ›. */
+#ytmls-tools-pane .ytmls-reading-lines {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 4px;
+}
+#ytmls-tools-pane .ytmls-reading-stage {
+  position: relative;
+  padding: 4px 10px 5px;
+  border-radius: 14px;
+  text-align: center;
+  transition: background 0.15s ease;
+}
+#ytmls-tools-pane .ytmls-reading-stage:hover {
+  background: rgb(var(--lg-ink) / 0.07);
+}
+#ytmls-tools-pane .ytmls-reading-stage:focus-within {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--lg-accent) 55%, transparent);
+}
+#ytmls-tools-pane .ytmls-reading-preview {
+  min-height: 42px;
+  font-size: 24px;
+  font-weight: 750;
+  line-height: 1.75;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+#ytmls-tools-pane .ytmls-reading-place {
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--lg-ink) / 0.72);
+}
+#ytmls-tools-pane .ytmls-reading-place::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 0 2.5px 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+html #ytmls-tools-pane #ytmls-reading-line:not(#_) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+html #ytmls-tools-pane button.ytmls-reading-step:not(#_) {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0 !important;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(var(--lg-ink) / 0.1);
+  color: inherit;
+  cursor: pointer;
+}
+html #ytmls-tools-pane button.ytmls-reading-step:not(#_):hover:not(:disabled) {
+  background: rgb(var(--lg-ink) / 0.2);
+}
+html #ytmls-tools-pane button.ytmls-reading-step:not(#_):disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+#ytmls-tools-pane .ytmls-reading-step::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: -45deg;
+  translate: -2px 0;
+}
+#ytmls-tools-pane .ytmls-reading-step[data-step='back']::before {
+  rotate: 135deg;
+  translate: 2px 0;
+}
+#ytmls-tools-pane .ytmls-reading-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+#ytmls-tools-pane .ytmls-reading-actions > .ytmls-pill-field {
+  flex: 1 1 0;
+}
+html #ytmls-tools-pane .ytmls-reading-actions > button[hidden]:not(#_) {
+  display: none;
+}
+@container (max-width: 430px) {
+  #ytmls-tools-pane .ytmls-reading-preview {
+    font-size: 20px;
+  }
+  #ytmls-tools-pane .ytmls-reading-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  #ytmls-tools-pane .ytmls-reading-actions:has(> .ytmls-tools-secondary:not([hidden])) > .ytmls-pill-field {
+    flex-basis: 100%;
   }
 }
+/* Grows with a long reading, up to four lines. */
+html #ytmls-tools-pane .ytmls-pill-field > textarea:not(#_):not(#_) {
+  height: auto;
+  max-height: 96px;
+  padding-block: 8px !important;
+  line-height: 20px;
+  resize: none;
+  field-sizing: content;
+}
+
 /* 読み仮名を準備中… sits under the "…" button: hidden while the menu or a pane is open, where it lay
    over the pane's ×. */
 html.ytmls-lyrics-menu-open #ytmls-reading-status {
@@ -2613,7 +2744,12 @@ html #ytmls-tools-pane :is(.ytmls-edit-actions, .ytmls-reading-actions, .ytmls-m
   line-height: 1 !important;
   white-space: nowrap;
 }
-html #ytmls-tools-pane :is(.ytmls-tools-primary, .ytmls-reading-primary):not(#_) {
+/* As high as the round field beside them. */
+html #ytmls-tools-pane :is(.ytmls-reading-actions, .ytmls-manual-form) > button:not(#_):not(#_) {
+  height: 36px;
+  min-height: 36px;
+}
+html #ytmls-tools-pane .ytmls-tools-primary:not(#_) {
   min-width: 84px;
   font-weight: 700 !important;
   letter-spacing: 0.02em;
@@ -2624,7 +2760,7 @@ html #ytmls-tools-pane :is(.ytmls-tools-primary, .ytmls-reading-primary):not(#_)
     inset 0 0.5px 0 rgb(255 255 255 / 0.45),
     0 1px 3px rgb(0 0 0 / 0.25) !important;
 }
-html #ytmls-tools-pane :is(.ytmls-tools-primary, .ytmls-reading-primary):not(#_):active:not(:disabled) {
+html #ytmls-tools-pane .ytmls-tools-primary:not(#_):active:not(:disabled) {
   filter: brightness(0.92);
 }
 
@@ -2742,41 +2878,11 @@ html #ytmls-track-offset-popover .ytmls-track-offset-tap-undo:not(#_):focus-visi
   overflow: hidden;
   clip-path: inset(50%);
 }
-#ytmls-tools-pane .ytmls-find-field {
-  position: relative;
-  display: block;
-  margin-right: 38px; /* the × beside it */
+#ytmls-tools-pane[data-mode='find'] > .ytmls-pill-field {
+  margin-right: 40px; /* the × beside it */
 }
-#ytmls-tools-pane .ytmls-find-field::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 11px;
-  width: 15px;
-  height: 15px;
-  translate: 0 -50%;
-  background: currentColor;
-  opacity: 0.7;
-  pointer-events: none;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.5 15.5 5 5'/%3E%3C/svg%3E")
-    center / contain no-repeat;
-}
-#ytmls-tools-pane .ytmls-find-input {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  height: 32px;
-  margin: 0;
-  padding: 0 12px 0 34px;
-  color: inherit;
-  font: inherit;
-  font-size: 13.5px;
-}
-html #ytmls-tools-pane .ytmls-find-input:not(#_):not(#_) {
-  border-radius: 999px !important;
-}
-#ytmls-tools-pane .ytmls-find-input::placeholder {
-  color: rgb(var(--lg-ink) / 0.6);
+#ytmls-tools-pane[data-mode='find'] > .ytmls-pane-x:not(#_) {
+  top: 14px;
 }
 #ytmls-tools-pane .ytmls-find-results {
   display: flex;
