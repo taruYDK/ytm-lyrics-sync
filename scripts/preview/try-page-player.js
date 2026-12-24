@@ -87,17 +87,24 @@
     bar.append(button);
   };
   const zoom = document.createElement('b');
+  let scale = 1;
   const showZoom = () => {
     zoom.textContent = `確認用 ${Math.round(devicePixelRatio * 100)}%`;
+    if (scale < 1) zoom.textContent += `（縮小表示 ${Math.round(scale * 100)}%）`;
   };
   showZoom();
   addEventListener('resize', showZoom);
+  addEventListener('message', ({data}) => {
+    if (!data?.tryScale) return;
+    scale = data.tryScale;
+    showZoom();
+  });
   bar.append(zoom);
   add('次の曲', () => show(at + 1));
   add('更新のお知らせ', () => {
     globalThis.tryPage.cutOff();
     globalThis.tryPage.showNotice();
   });
-  add('最初から', () => location.reload());
+  add('最初から', () => globalThis.tryPage.location.reload());
   document.body.append(bar);
 })();

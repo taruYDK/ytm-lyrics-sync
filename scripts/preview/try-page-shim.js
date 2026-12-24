@@ -2,10 +2,22 @@
 // extension has. Everything is kept in this page and is gone when it is closed or loaded again.
 (() => {
   'use strict';
-  const {pages, manifest, tokens, english} = globalThis.tryPage;
+  const {manifest, tokens, english} = globalThis.tryPage;
   const listeners = {background: new Set(), page: new Set()};
   const watchers = new Set();
   const stores = {...tryPage.seed, session: {}};
+  // An app's own view keeps no localStorage.
+  try {
+    localStorage.length;
+  } catch (_) {
+    const kept = new Map();
+    const value = {
+      getItem: key => kept.get(key) ?? null,
+      setItem: (key, text) => kept.set(key, String(text)),
+      removeItem: key => kept.delete(key)
+    };
+    Object.defineProperty(window, 'localStorage', {value});
+  }
   const copy = value => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
   // Extension calls answer by a callback or a promise.
   const answer = (work, done) => {
@@ -76,7 +88,6 @@
       for (const fn of listeners[to]) waiting = fn(copy(message), {id: runtime.id}, resolve) === true || waiting;
       if (!waiting) setTimeout(() => reject(new Error('no answer')), 50);
     });
-  const saved = [];
   tryPage.chrome = role =>
     Object.freeze({
       storage,
@@ -93,34 +104,31 @@
       tabs: {
         query: async () => [{id: 1}],
         sendMessage: (id, message) => send('page', message),
-        reload: async () => top.location.reload(),
+        reload: async () => tryPage.location.reload(),
         create: async () => {}
       },
-      extension: {getViews: () => []},
-      downloads: {
-        async download({url, filename}) {
-          Object.assign(document.createElement('a'), {href: url, download: filename}).click();
-          return saved.push(filename);
-        },
-        search: async () => [{state: 'complete', byExtensionId: runtime.id}],
-        onChanged: {addListener() {}, removeListener() {}}
-      }
+      downloads: {onChanged: {addListener() {}}}
     });
   // As after an update of the extension: its parts in an open page are cut off.
   tryPage.cutOff = () => {
     runtime.id = undefined;
   };
-  // The settings and backup pages are in this file too.
-  tryPage.openFramesIn = win => {
-    const src = Object.getOwnPropertyDescriptor(win.HTMLIFrameElement.prototype, 'src');
-    Object.defineProperty(win.HTMLIFrameElement.prototype, 'src', {
-      ...src,
-      set(value) {
-        const html = pages[/^about:ytmls\/([^?#]*)/.exec(value)?.[1]];
-        if (html) this.srcdoc = html;
-        else src.set.call(this, value);
-      }
-    });
-  };
-  tryPage.openFramesIn(window);
+  // The settings and backup pages (try-page-frame.js) ask here.
+  const frames = new Set();
+  addEventListener('message', async ({data, source}) => {
+    if (data?.tryFrameOpen) frames.add(source);
+    if (!data?.tryCall) return;
+    const reply = {tryAnswer: data.tryCall};
+    try {
+      const {path, args} = data;
+      const target = path.slice(0, -1).reduce((part, name) => part[name], tryPage.chrome('page'));
+      reply.value = copy(await target[path.at(-1)](...args));
+    } catch (error) {
+      reply.error = String(error?.message || error);
+    }
+    source.postMessage(reply, '*');
+  });
+  watchers.add((changes, area) => {
+    for (const frame of frames) frame.postMessage({tryChanges: changes, area}, '*');
+  });
 })();
