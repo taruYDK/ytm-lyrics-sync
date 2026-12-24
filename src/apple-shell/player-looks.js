@@ -94,7 +94,7 @@ function playerLookPlaces(look, {width, height, side = 0, video = '', next = fal
     lyricsY: 84,
     lyricsW: wide - lyrics - 28,
     lyricsH: height - 84 - low - 8,
-    tabs: width - buttons - side - 220
+    tabs: width - buttons - side - 74
   };
 }
 const LOOK_LENGTHS = {
@@ -186,10 +186,7 @@ function fitPlayerLook() {
   setLookData('ytmlsLookNext', lookPlaces.next ? 'on' : '');
   const toggle = page.querySelector('ytmusic-av-toggle');
   const noToggle = !toggle || root.dataset.ytmlsAvHidden === 'true' || getComputedStyle(toggle).display === 'none';
-  setLookData(
-    'ytmlsLookAv',
-    noToggle || wantedLook === 'blend' ? '' : wantedLook === 'under' && lookPlaces.w >= 400 ? 'title' : 'volume'
-  );
+  setLookData('ytmlsLookAv', noToggle ? '' : wantedLook === 'under' && lookPlaces.w >= 400 ? 'title' : 'volume');
   if (playerLook() === wantedLook) return;
   setLookData('ytmlsLook', wantedLook);
   scrollTextGeneration++;

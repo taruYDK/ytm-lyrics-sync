@@ -210,7 +210,7 @@ test('fullscreen: no :has() on the view (any change inside made the browser rest
   // The panel's list scrolling by itself behind the view is not taken for someone scrolling.
   assert.match(
     read('src/content/tracking.js'),
-    /if \(document\.documentElement\.classList\.contains\("ytmls-fullscreen-still"\)\) return;\n      if \(performance\.now\(\) > autoScrollUntil\) pauseAutoScrollFromUser\(\);/
+    /if \(document\.documentElement\.classList\.contains\("ytmls-fullscreen-still"\)\) return;\n      if \(performance\.now\(\) <= autoScrollUntil\) return;/
   );
 });
 

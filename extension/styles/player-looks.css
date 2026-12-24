@@ -128,7 +128,9 @@ html.ytmls-am[data-ytmls-look] #ytmls-panel #ytmls-helpful:not(#_) {
   position: absolute;
   left: 12px;
   right: 0;
-  top: 48px;
+  /* As high as 今の歌詞に戻る, so the words stay where they are when it comes. */
+  top: 40px;
+  min-height: 30px;
   pointer-events: none;
 }
 html.ytmls-am[data-ytmls-look] #ytmls-panel #ytmls-helpful > button {
@@ -405,7 +407,10 @@ html.ytmls-am[data-ytmls-look-av='title'].ytmls-am-page-open #ytmls-am .ytmls-am
   margin-top: 12px;
 }
 /* The tabs begin where the lyrics begin (in a narrow window: as near as 歌詞候補 leaves room for). */
-html.ytmls-am[data-ytmls-look='under'] ytmusic-player-page #side-panel tp-yt-paper-tabs:not(#_) {
+html.ytmls-am:is([data-ytmls-look='under'], [data-ytmls-look='blend'])
+  ytmusic-player-page
+  #side-panel
+  tp-yt-paper-tabs:not(#_) {
   left: min(var(--look-lyrics-x) + 12px, 100vw - 246px - var(--look-tabs, 348px)) !important;
 }
 html.ytmls-am[data-ytmls-look-av='title'] ytmusic-player-page #main-panel > ytmusic-av-toggle:not(#_) {
@@ -567,13 +572,8 @@ html[data-ytmls-look='blend'] .ytmls-am-look-back > i:first-child {
 html[data-ytmls-look='blend'][data-ytmls-look-video='fit'] .ytmls-am-look-back {
   z-index: -1;
 }
-html.ytmls-am[data-ytmls-look='blend'] ytmusic-player-page #side-panel tp-yt-paper-tabs:not(#_) {
-  right: 232px !important;
-  left: auto !important;
-}
 html.ytmls-am[data-ytmls-look='blend'] ytmusic-player-page #main-panel > ytmusic-av-toggle:not(#_) {
-  left: calc(var(--look-side, 0px) + 74px) !important;
-  top: calc(var(--look-top, 0px) + 20px) !important;
+  top: calc(var(--look-top, 0px) + var(--look-y) + 22px) !important;
 }
 html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open #ytmls-am .ytmls-am-lcd {
   top: calc(var(--look-y) - 104px);
@@ -633,6 +633,11 @@ html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open #ytmls-am .ytmls-am-vo
   top: calc(var(--look-y) + 22px);
   width: 206px;
   padding: 0 6px 0 0;
+}
+/* With 曲／動画 beside it, as in the other forms. */
+html.ytmls-am[data-ytmls-look='blend'][data-ytmls-look-av='volume'].ytmls-am-page-open #ytmls-am .ytmls-am-volume {
+  width: 358px;
+  padding: 0 158px 0 0;
 }
 
 /* ---------- Opening, closing, changing form ---------- */

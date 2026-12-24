@@ -267,13 +267,23 @@ function bindScrollInteraction() {
   });
 
   // スクロールバーをドラッグした場合も拾う。自動scrollIntoView中のscrollは除外。
+  const list = listEl;
+  const sizeNow = () => `${list.clientWidth}|${list.clientHeight}|${list.scrollHeight}`;
+  let size = sizeNow();
   listEl.addEventListener(
     'scroll',
     () => {
       // Behind the fullscreen lyrics the page is not drawn (practice.js) and the list can scroll by
       // itself: that is not someone scrolling.
       if (document.documentElement.classList.contains('ytmls-fullscreen-still')) return;
-      if (performance.now() > autoScrollUntil) pauseAutoScrollFromUser();
+      if (performance.now() <= autoScrollUntil) return;
+      // The list or its lines changed size (the window, the page's form): the browser moved it to fit.
+      const now = sizeNow();
+      if (now !== size) {
+        size = now;
+        return;
+      }
+      pauseAutoScrollFromUser();
     },
     {passive: true}
   );

@@ -137,10 +137,10 @@ test('a bar that goes elsewhere while held lets go: the volume does not jump, th
   );
 });
 
-test('下にまとめる: the tabs begin where the lyrics begin, not in the middle of the window', () => {
+test('下にまとめる, 溶かす: the tabs begin where the lyrics begin, not in the middle of the window', () => {
   const css = read('extension/styles/player-looks.css').replace(/\s+/g, ' ');
   const [, rule] = css.match(
-    /\[data-ytmls-look='under'\] ytmusic-player-page #side-panel tp-yt-paper-tabs:not\(#_\) \{([^}]*)\}/
+    /:is\(\[data-ytmls-look='under'\], \[data-ytmls-look='blend'\]\) ytmusic-player-page #side-panel tp-yt-paper-tabs:not\(#_\) \{([^}]*)\}/
   );
   // 12px: the lyrics' own padding (#ytmls-list).
   assert.match(
@@ -149,4 +149,55 @@ test('下にまとめる: the tabs begin where the lyrics begin, not in the midd
   );
   assert.doesNotMatch(rule, /translate/);
   assert.match(css, /#ytmls-panel > #ytmls-list \{ padding-left: 12px; \}/);
+});
+
+test('溶かす: 曲／動画 is beside the volume as in the other forms, and the volume makes room only then', () => {
+  assert.match(
+    source,
+    /setLookData\('ytmlsLookAv', noToggle \? '' : wantedLook === 'under' && [^:]*\? 'title' : 'volume'\)/
+  );
+  const css = read('extension/styles/player-looks.css').replace(/\s+/g, ' ');
+  const top = /\[data-ytmls-look='blend'\] ytmusic-player-page #main-panel > ytmusic-av-toggle:not\(#_\) \{([^}]*)\}/;
+  // On the volume's line (both 34px high, 22px under the position), at the right end.
+  assert.match(css.match(top)[1], /^ top: calc\(var\(--look-top, 0px\) \+ var\(--look-y\) \+ 22px\) !important; $/);
+  assert.match(
+    css,
+    /\[data-ytmls-look='blend'\]\[data-ytmls-look-av='volume'\]\S* #ytmls-am \.ytmls-am-volume \{ width: 358px; padding: 0 158px 0 0; \}/
+  );
+});
+
+test('a lyrics list moved by its own change of size is not someone scrolling; a scroll at one size is', () => {
+  const source = read('src/content/tracking.js');
+  const code = source.slice(
+    source.indexOf('function bindScrollInteraction()'),
+    source.indexOf('// ---------- 同期ハイライト')
+  );
+  const heard = {};
+  const list = {
+    clientWidth: 500,
+    clientHeight: 700,
+    scrollHeight: 3000,
+    addEventListener: (name, listener) => (heard[name] = listener)
+  };
+  let paused = 0;
+  const context = vm.createContext({
+    listEl: list,
+    trackingBoundList: null,
+    trackingResizeObserver: null,
+    scheduleTrackingRealignment() {},
+    pauseAutoScrollFromUser: () => paused++,
+    autoScrollUntil: 0,
+    performance: {now: () => 1000},
+    window: {addEventListener() {}},
+    document: {documentElement: {classList: {contains: () => false}}}
+  });
+  vm.runInContext(`${code}; bindScrollInteraction();`, context);
+  list.clientHeight = 500;
+  heard.scroll();
+  assert.equal(paused, 0, 'the window got lower');
+  heard.scroll();
+  assert.equal(paused, 1, 'the scroll bar dragged');
+  context.autoScrollUntil = 2000;
+  heard.scroll();
+  assert.equal(paused, 1, 'its own scrolling');
 });
