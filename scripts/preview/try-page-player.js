@@ -29,6 +29,8 @@
   );
   const panel = wrap(document.getElementById('player'), 'div', {id: 'main-panel'});
   panel.append(toggle, frame);
+  // The switch is not in the column itself but in a box of its own there.
+  wrap(toggle, 'div', {className: 'av-holder'});
   document.getElementById('player').remove();
   wrap(player, 'div', {id: 'song-video'});
   wrap(video, 'div', {className: 'html5-video-container'});

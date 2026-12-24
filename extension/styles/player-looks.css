@@ -201,7 +201,20 @@ html.ytmls-am[data-ytmls-look] ytmusic-player-page ytmusic-player #song-image:no
   object-fit: cover !important;
   border-radius: 16px !important;
 }
-html.ytmls-am[data-ytmls-look] ytmusic-player-page #main-panel > ytmusic-av-toggle:not(#_) {
+/* 曲／動画 is in a box of YouTube Music's own inside the column (marked by player-looks.js): placed from the
+   page all the same. */
+html.ytmls-am[data-ytmls-look] ytmusic-player-page #main-panel [data-ytmls-look-holder]:not(#_) {
+  position: static !important;
+  z-index: auto !important;
+  transform: none !important;
+  translate: none !important;
+  will-change: auto !important;
+  contain: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  overflow: visible !important;
+}
+html.ytmls-am[data-ytmls-look] ytmusic-player-page #main-panel ytmusic-av-toggle:not(#_) {
   position: absolute !important;
   z-index: 3;
   margin: 0 !important;
@@ -470,7 +483,7 @@ html.ytmls-am[data-ytmls-look='under'] {
 html.ytmls-am[data-ytmls-look-av='title'].ytmls-am-page-open #ytmls-am .ytmls-am-star {
   margin-top: 12px;
 }
-html.ytmls-am[data-ytmls-look-av='title'] ytmusic-player-page #main-panel > ytmusic-av-toggle:not(#_) {
+html.ytmls-am[data-ytmls-look-av='title'] ytmusic-player-page #main-panel ytmusic-av-toggle:not(#_) {
   left: calc(var(--look-x) + var(--look-w)) !important;
   top: calc(var(--look-top, 0px) + var(--look-y) + var(--look-h) + 30px) !important;
   translate: -100%;
@@ -524,7 +537,7 @@ html[data-ytmls-look='cards'][data-ytmls-look-video='full'] .ytmls-am-look-back 
   display: none;
 }
 /* 曲／動画 beside the volume: on the card, and where it would leave too little of the title. */
-html.ytmls-am[data-ytmls-look-av='volume'] ytmusic-player-page #main-panel > ytmusic-av-toggle:not(#_) {
+html.ytmls-am[data-ytmls-look-av='volume'] ytmusic-player-page #main-panel ytmusic-av-toggle:not(#_) {
   left: calc(var(--look-x) + var(--look-w)) !important;
   top: calc(var(--look-top, 0px) + var(--look-y) + var(--look-h) + 184px) !important;
   translate: -100%;
@@ -613,7 +626,7 @@ html[data-ytmls-look='blend'] .ytmls-am-look-back > i:first-child {
 html[data-ytmls-look='blend'][data-ytmls-look-video='fit'] .ytmls-am-look-back {
   z-index: -1;
 }
-html.ytmls-am[data-ytmls-look='blend'] ytmusic-player-page #main-panel > ytmusic-av-toggle:not(#_) {
+html.ytmls-am[data-ytmls-look='blend'] ytmusic-player-page #main-panel ytmusic-av-toggle:not(#_) {
   top: calc(var(--look-top, 0px) + var(--look-y) + 22px) !important;
 }
 html.ytmls-am[data-ytmls-look='blend'].ytmls-am-page-open #ytmls-am .ytmls-am-lcd {

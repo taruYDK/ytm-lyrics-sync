@@ -441,6 +441,12 @@ function playerPageLayoutDiagnostics() {
     };
     const describe = el =>
       `${el.localName}${el.id ? '#' + el.id : ''}${el.classList.length ? '.' + [...el.classList].slice(0, 3).join('.') : ''}(${box(el)})`;
+    // The boxes around a part, up to the page (at most four).
+    const chainOf = el => {
+      const chain = [];
+      for (let p = el.parentElement; p && p !== page && chain.length < 4; p = p.parentElement) chain.push(describe(p));
+      return chain.join(' < ');
+    };
     const tabs = [...page.querySelectorAll('tp-yt-paper-tab')].map(
       tab =>
         `${tab.textContent.replace(/\s+/g, ' ').trim().slice(0, 12)}${tab.classList.contains('ytmls-tab-hidden') ? '[hidden]' : ''}`
@@ -451,16 +457,12 @@ function playerPageLayoutDiagnostics() {
     for (let el = walker.nextNode(); el && comments.length < 6; el = walker.nextNode()) {
       if (el.closest('#ytmls-panel')) continue;
       if (/comment/i.test(el.localName) || /comment/i.test(el.id || '')) {
-        const chain = [];
-        for (let p = el.parentElement; p && p !== page && chain.length < 4; p = p.parentElement) {
-          chain.push(describe(p));
-        }
-        comments.push(`${describe(el)} < ${chain.join(' < ')}`);
+        comments.push(`${describe(el)} < ${chainOf(el)}`);
       }
     }
     const av = page.querySelector('ytmusic-av-toggle');
     const avText = av
-      ? `mode=${av.getAttribute('playback-mode') || '-'} disabled=${av.hasAttribute('toggle-disabled')} buttons=${[...av.querySelectorAll('.song-button, .video-button')].map(b => `${describe(b)}[pressed=${b.getAttribute('aria-pressed') || '-'} disabled=${b.disabled || b.hasAttribute('disabled')} aria-disabled=${b.getAttribute('aria-disabled') || '-'}] in ${describe(b.parentElement)}`).join(' , ')}`
+      ? `mode=${av.getAttribute('playback-mode') || '-'} disabled=${av.hasAttribute('toggle-disabled')} buttons=${[...av.querySelectorAll('.song-button, .video-button')].map(b => `${describe(b)}[pressed=${b.getAttribute('aria-pressed') || '-'} disabled=${b.disabled || b.hasAttribute('disabled')} aria-disabled=${b.getAttribute('aria-disabled') || '-'}] in ${describe(b.parentElement)}`).join(' , ')} inside=${chainOf(av)}`
       : 'none';
     // The glass bead on the tabs: which tab is chosen, which one the bead is over, and how many tab bars exist.
     const bars = [...page.querySelectorAll('tp-yt-paper-tabs')];

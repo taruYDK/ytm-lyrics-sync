@@ -228,7 +228,7 @@ test('溶かす: 曲／動画 is beside the volume as in the other forms, and th
     /setLookData\('ytmlsLookAv', noToggle \? '' : wantedLook === 'under' && [^:]*\? 'title' : 'volume'\)/
   );
   const css = read('extension/styles/player-looks.css').replace(/\s+/g, ' ');
-  const top = /\[data-ytmls-look='blend'\] ytmusic-player-page #main-panel > ytmusic-av-toggle:not\(#_\) \{([^}]*)\}/;
+  const top = /\[data-ytmls-look='blend'\] ytmusic-player-page #main-panel ytmusic-av-toggle:not\(#_\) \{([^}]*)\}/;
   // On the volume's line (both 34px high, 22px under the position), at the right end.
   assert.match(css.match(top)[1], /^ top: calc\(var\(--look-top, 0px\) \+ var\(--look-y\) \+ 22px\) !important; $/);
   assert.match(
@@ -300,6 +300,18 @@ test('the columns stay side by side in YouTube Music’s own box (all three tabs
   assert.match(tryPage, /ytmusic-player-page\{display:block;/);
   assert.match(tryPage, /ytmusic-player-page>\.content\{position:relative;display:flex;/);
   assert.match(read('scripts/preview/try-page-player.js'), /className: 'content'/);
+});
+
+test('曲／動画 stands in its place whatever box YouTube Music has it in (it was cut off at the left)', () => {
+  const css = read('extension/styles/player-looks.css').replace(/\s+/g, ' ');
+  assert.doesNotMatch(css, /> ytmusic-av-toggle/, 'not only right inside the column');
+  const holder = css.match(/#main-panel \[data-ytmls-look-holder\]:not\(#_\) \{([^}]*)\}/)[1];
+  for (const part of ['position: static', 'transform: none', 'contain: none']) {
+    assert.match(holder, new RegExp(`${part} !important;`), 'the switch is placed from the page');
+  }
+  assert.match(source, /el\.setAttribute\('data-ytmls-look-holder', ''\)/);
+  assert.match(source, /el\.removeAttribute\('data-ytmls-look-holder'\)/);
+  assert.match(read('scripts/preview/try-page-player.js'), /wrap\(toggle, 'div', \{className: 'av-holder'\}\)/);
 });
 
 test('the usual form: the artwork has one size, whatever room is left below it', () => {

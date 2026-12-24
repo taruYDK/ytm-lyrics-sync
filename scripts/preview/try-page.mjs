@@ -228,7 +228,7 @@ html = html.replace(
    sides comes on top of its width. */
 ytmusic-app-layout{display:block}ytmusic-player-page{display:block;top:64px;bottom:72px;left:72px;padding:0;overflow:hidden}
 ytmusic-player-page>.content{position:relative;display:flex;height:100%;box-sizing:border-box;padding:64px 96px 0}
-#main-panel{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;box-sizing:content-box;min-width:0;padding:0 max(0px,calc(((100vw - 192px)*.64 - 96px - (100vh - 360px))/2))}ytmusic-av-toggle{margin-bottom:64px}
+#main-panel{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;box-sizing:content-box;min-width:0;padding:0 max(0px,calc(((100vw - 192px)*.64 - 96px - (100vh - 360px))/2))}.av-holder{position:relative;display:flex;justify-content:center;margin-bottom:64px}
 #main-panel:has(>ytmusic-player[video-mode]){padding:0}
 #main-panel>ytmusic-player{display:block;position:relative;width:100%;max-width:800px;aspect-ratio:1}#main-panel>ytmusic-player[video-mode]{aspect-ratio:16/9;max-width:none}
 #side-panel{position:relative;flex:none;box-sizing:border-box;width:36%;max-width:800px;margin-left:96px}

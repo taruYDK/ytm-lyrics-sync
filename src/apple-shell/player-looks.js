@@ -208,7 +208,11 @@ function fitPlayerLook() {
   setLookData('ytmlsLookVideo', video);
   setLookData('ytmlsLookNext', lookPlaces.next ? 'on' : '');
   const toggle = page.querySelector('ytmusic-av-toggle');
-  const noToggle = !toggle || root.dataset.ytmlsAvHidden === 'true' || getComputedStyle(toggle).display === 'none';
+  // The box it is in (YouTube Music's own) does not decide its place.
+  for (let el = toggle?.parentElement; el && el !== page && el.id !== 'main-panel'; el = el.parentElement) {
+    if (!el.hasAttribute('data-ytmls-look-holder')) el.setAttribute('data-ytmls-look-holder', '');
+  }
+  const noToggle = !toggle || root.dataset.ytmlsAvHidden === 'true' || !toggle.checkVisibility();
   setLookData('ytmlsLookAv', noToggle ? '' : wantedLook === 'under' && lookPlaces.w >= 400 ? 'title' : 'volume');
   if (playerLook() !== wantedLook) {
     setLookData('ytmlsLook', wantedLook);
@@ -256,6 +260,9 @@ function clearLookForm(page) {
   scrollTextGeneration++;
   if (shell) putLook(shell, null);
   page?.querySelector(':scope > .ytmls-am-look-back')?.remove();
+  for (const el of page?.querySelectorAll('[data-ytmls-look-holder]') || []) {
+    el.removeAttribute('data-ytmls-look-holder');
+  }
 }
 function clearPlayerLook(page) {
   clearLookForm(page);
