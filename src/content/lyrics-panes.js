@@ -184,7 +184,8 @@ function renderLyricsEditPane() {
     } catch (error) {
       message.say(`保存できませんでした: ${error.message}`, true);
     } finally {
-      reset.disabled = save.disabled = false;
+      save.disabled = false;
+      reset.disabled = !savedEdit; // nothing of the user's own to undo
     }
   };
 

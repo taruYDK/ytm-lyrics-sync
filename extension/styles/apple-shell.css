@@ -2824,10 +2824,6 @@ html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel ytmusic-av-tog
   height: 40px;
   color: rgb(255 255 255 / 0.55);
 }
-.ytmls-full-transport :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat) svg {
-  width: 20px;
-  height: 20px;
-}
 .ytmls-full-transport :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat).is-active {
   color: var(--am-accent, #fa2d48);
 }

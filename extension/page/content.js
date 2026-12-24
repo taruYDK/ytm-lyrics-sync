@@ -2290,6 +2290,7 @@ function closeLyricsToolsPane() {
   lyricsToolsPaneEl.hidden = true;
   lyricsToolsPaneEl.replaceChildren();
   lyricsToolsPaneMode = '';
+  lyricsToolsPaneUnsaved = null;
   markOpenPane('');
 }
 
@@ -2424,12 +2425,7 @@ function candidateButton(candidate, best) {
   );
   if (best) {
     // Small text at the right of the line, before the sync detail (not a pill).
-    const badge = panelPart('span', {
-      className: 'ytmls-recommendation-badge',
-      textContent: 'おすすめ'
-    });
-    badge.dataset.level = 'best';
-    sub.prepend(badge);
+    sub.prepend(panelPart('span', {className: 'ytmls-recommendation-badge', textContent: 'おすすめ'}));
   }
   const label = panelPart('span', {className: 'ytmls-candidate-label', textContent: result._source || '歌詞'});
   // The list stays open: the ✓ (in use) moves to the one pressed, and the lyrics change behind it.
@@ -2728,7 +2724,8 @@ function renderLyricsEditPane() {
     } catch (error) {
       message.say(`保存できませんでした: ${error.message}`, true);
     } finally {
-      reset.disabled = save.disabled = false;
+      save.disabled = false;
+      reset.disabled = !savedEdit; // nothing of the user's own to undo
     }
   };
 
@@ -4641,7 +4638,7 @@ const TRACK_TIMING_ROW_HTML = `
           <span class="ytmls-track-offset-point-actions">
             <button type="button" class="ytmls-track-offset-delete" hidden>区切りを削除</button>
             <strong class="ytmls-track-offset-value">0.0秒</strong>
-            <button type="button" class="ytmls-track-offset-reset-point" data-reset-point="1" hidden>リセット</button>
+            <button type="button" class="ytmls-track-offset-reset-point" hidden>リセット</button>
           </span>
         </div>
         <span class="ytmls-stepper" role="group" aria-label="タイミングを少しずつ動かす">
@@ -5241,7 +5238,6 @@ function createLyricLine(line, i) {
   const div = document.createElement('div');
   div.className = 'ytmls-line';
   div.dataset.index = String(i);
-  if (line.agent) div.dataset.agent = line.agent;
   if (line.dir) div.dir = line.dir;
   // A line that is all in brackets (a chorus or an aside, e.g. "（いえーい）") is shown smaller
   // and quieter in the Mac-style screen, like Apple Music's background vocals.
@@ -5267,7 +5263,6 @@ function fillLyricWords(div, line) {
     const span = document.createElement('span');
     span.className = 'ytmls-word';
     if (word.background) span.classList.add('ytmls-background-word');
-    span.dataset.wordIndex = String(wi);
     span.textContent = word.text || '';
     const text = String(word.text || '');
     const joins = wi > 0 && (LYRIC_NO_LINE_START.test(text) || LYRIC_NO_LINE_END.test(previousText));
@@ -5718,7 +5713,6 @@ function parseTTML(ttmlString) {
       end: end != null ? end : words.length ? words[words.length - 1].end : null,
       text: text || words.map(w => w.text).join(''),
       words,
-      agent: getAttrAny(p, ['ttm:agent', 'agent']) || '',
       dir
     });
   });
@@ -7699,7 +7693,7 @@ function applySavedLyricsEdits(result, info) {
   });
   if (!changed) return {result, candidateId, edited: false};
   return {
-    result: {...result, lines, _candidateId: candidateId, _lyricsEdited: true},
+    result: {...result, lines, _candidateId: candidateId},
     candidateId,
     edited: true
   };
@@ -7729,9 +7723,7 @@ function effectiveSearchInfo(baseInfo) {
     ...baseInfo,
     title: String(override.title).trim(),
     artist: String(override.artist).trim(),
-    _manualSearch: true,
-    _baseTitle: baseInfo.title || '',
-    _baseArtist: baseInfo.artist || ''
+    _manualSearch: true
   };
 }
 
@@ -11255,7 +11247,6 @@ function updateHelpfulUi() {
   const more = lyricsToolsEl.querySelector('#ytmls-more');
   const menu = more?.querySelector('.ytmls-more-menu');
   if (menu) fitMoreMenu(more, menu);
-  if (menu && more.open) packMoreMenu(menu);
   if (helpfulTimer === null) {
     helpfulTimer = setTimeout(() => {
       helpfulTimer = null;
@@ -12575,11 +12566,11 @@ function updatePracticeFullscreenHeader(box) {
   );
   const base = image?.getAttribute('src') || image?.currentSrc || image?.src || '';
   const cover = box.querySelector('.ytmls-full-cover');
-  // The same cover at 1200px (cover-sharpen.js; the player bar's is a small thumbnail shown large), or
-  // the picture as it is when there is no larger one or it does not load.
-  const large = typeof largeCoverUrl === 'function' ? largeCoverUrl(base) : '';
   if (cover.dataset.base !== base) {
     cover.dataset.base = base;
+    // The same cover at 1200px (cover-sharpen.js; the player bar's is a small thumbnail shown large), or
+    // the picture as it is when there is no larger one or it does not load.
+    const large = typeof largeCoverUrl === 'function' ? largeCoverUrl(base) : '';
     const old = cover.getAttribute('src');
     if (base) {
       cover.onerror = large
@@ -12598,8 +12589,7 @@ function updatePracticeFullscreenHeader(box) {
       cover.removeAttribute('src');
     }
   }
-  const src = base;
-  if (cover.hidden !== !src) cover.hidden = !src;
+  if (cover.hidden !== !base) cover.hidden = !base;
 }
 // A new song: the last song's lyrics drift up a little and fade (as the artwork crossfades, about
 // the same time), while the new ones rise in from below (staggerLyricsIn). The old lines are moved

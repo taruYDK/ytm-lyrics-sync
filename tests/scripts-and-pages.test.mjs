@@ -74,7 +74,7 @@ test('Apple-style controls: switch without a rim, chevron disclosure, timing ste
   const timing = featureSource('timing');
   assert.match(timing, /<span class="ytmls-stepper" role="group"/);
   for (const delta of ['-500', '-100', '100', '500']) assert.ok(timing.includes(`data-delta="${delta}"`), delta);
-  assert.match(timing, /class="ytmls-track-offset-reset-point" data-reset-point="1"/);
+  assert.match(timing, /class="ytmls-track-offset-reset-point"/);
   const glass = read('extension/styles/liquid-glass.css');
   assert.match(glass, /\.ytmls-tools-primary:not\(#_\) \{\n\s*border: 0 !important; color: #fff !important;/);
   assert.match(glass, /html #ytmls-tools-pane select:not\(#_\) \{\n\s*-webkit-appearance: none; appearance: none;/);

@@ -126,6 +126,7 @@ function closeLyricsToolsPane() {
   lyricsToolsPaneEl.hidden = true;
   lyricsToolsPaneEl.replaceChildren();
   lyricsToolsPaneMode = '';
+  lyricsToolsPaneUnsaved = null;
   markOpenPane('');
 }
 
@@ -260,12 +261,7 @@ function candidateButton(candidate, best) {
   );
   if (best) {
     // Small text at the right of the line, before the sync detail (not a pill).
-    const badge = panelPart('span', {
-      className: 'ytmls-recommendation-badge',
-      textContent: 'おすすめ'
-    });
-    badge.dataset.level = 'best';
-    sub.prepend(badge);
+    sub.prepend(panelPart('span', {className: 'ytmls-recommendation-badge', textContent: 'おすすめ'}));
   }
   const label = panelPart('span', {className: 'ytmls-candidate-label', textContent: result._source || '歌詞'});
   // The list stays open: the ✓ (in use) moves to the one pressed, and the lyrics change behind it.

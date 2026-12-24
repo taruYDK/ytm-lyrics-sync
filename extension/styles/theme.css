@@ -9,9 +9,6 @@
   --ytmls-success: #b2f3c7;
   --ytmls-success-bg: #204331;
   --ytmls-warning: #fff0b8;
-  --ytmls-warning-bg: #3a3016;
-  --ytmls-muted: #eee;
-  --ytmls-muted-bg: #373b40;
   --ytmls-error: #ff9aa4;
 }
 :root[data-ytmls-theme='light'] {
@@ -22,9 +19,6 @@
   --ytmls-success: #15552d;
   --ytmls-success-bg: #e1f5e7;
   --ytmls-warning: #624300;
-  --ytmls-warning-bg: #fff0bf;
-  --ytmls-muted: #343a40;
-  --ytmls-muted-bg: #e6e8eb;
   --ytmls-error: #aa182d;
 }
 :is(#ytmls-panel, #ytmls-track-offset-popover, #ytmls-reload-notice)
@@ -48,20 +42,9 @@
 #ytmls-panel .ytmls-tools-primary:hover:not(:disabled) {
   background: var(--ytmls-primary-hover);
 }
-#ytmls-panel .ytmls-recommendation-badge[data-level='high'],
 #ytmls-panel .ytmls-candidate-pin {
   color: var(--ytmls-success);
   background: var(--ytmls-success-bg);
-  border-color: currentColor;
-}
-#ytmls-panel .ytmls-recommendation-badge[data-level='medium'] {
-  color: var(--ytmls-warning);
-  background: var(--ytmls-warning-bg);
-  border-color: currentColor;
-}
-#ytmls-panel .ytmls-recommendation-badge[data-level='low'] {
-  color: var(--ytmls-muted);
-  background: var(--ytmls-muted-bg);
   border-color: currentColor;
 }
 #ytmls-panel :is(.ytmls-local-message, .ytmls-edit-message) {

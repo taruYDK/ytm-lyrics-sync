@@ -109,7 +109,6 @@
   border-radius: 26px;
   transform-origin: top right;
   background: linear-gradient(var(--lg-fill), var(--lg-fill)) padding-box !important;
-  text-shadow: none !important;
 }
 #ytmls-more > .ytmls-more-menu::before {
   content: '';
@@ -145,7 +144,6 @@ html.music-glass-hide-scrollbar #ytmls-more .ytmls-more-body {
 #ytmls-more .ytmls-menu-label {
   margin: 0 !important;
   font-size: 11.5px !important;
-  font-weight: 600 !important;
   color: rgb(var(--lg-ink) / 0.6) !important;
 }
 #ytmls-more .ytmls-menu-group > .ytmls-tool-button,
@@ -154,6 +152,7 @@ html.music-glass-hide-scrollbar #ytmls-more .ytmls-more-body {
   align-items: center;
   width: 100%;
   box-sizing: border-box;
+  min-height: 32px;
   padding: 0 12px !important;
   border: 0 !important;
   border-radius: 14px !important;
@@ -239,8 +238,6 @@ html #ytmls-more[open] > .ytmls-more-menu {
 /* Menu rows: rounded highlight capsules inside the glass. */
 #ytmls-more .ytmls-menu-group > .ytmls-tool-button,
 #ytmls-more .ytmls-diagnostic-details > summary {
-  border-radius: 12px;
-  padding: 8px 12px;
   transition: background-color 0.16s ease;
 }
 #ytmls-more .ytmls-menu-group > .ytmls-tool-button:not(:disabled):is(:hover, :focus-visible),
@@ -483,10 +480,6 @@ html #ytmls-more .ytmls-size-presets .ytmls-tool-button.ytmls-tool-button[aria-p
   background:
     linear-gradient(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.2)) padding-box,
     var(--lg-rim) border-box !important;
-  box-shadow:
-    var(--lg-specular),
-    inset 0 0 12px rgb(255 255 255 / 0.12),
-    0 3px 10px rgb(0 0 0 / 0.3) !important;
   color: rgb(var(--lg-ink)) !important;
   text-shadow: var(--lg-text-lift);
 }
@@ -649,24 +642,11 @@ html #ytmls-more .ytmls-glass-segment[data-lens='true'] > .ytmls-tool-button.ytm
     linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 55%) padding-box,
     linear-gradient(var(--lg-accent), var(--lg-accent)) padding-box,
     linear-gradient(160deg, rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.1) 50%, rgb(255 255 255 / 0.3)) border-box !important;
-  box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.35),
-    0 6px 16px color-mix(in srgb, var(--lg-accent) 35%, transparent) !important;
   color: #fff !important;
-}
-/* Grouped blocks inside surfaces (candidate list) read as recessed glass. */
-#ytmls-tools-pane .ytmls-candidate-row {
-  background: rgb(var(--lg-ink) / 0.06) !important;
-  border-color: rgb(var(--lg-ink) / 0.08) !important;
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.12);
 }
 #ytmls-tools-pane
   :is(input[type='text'], input[type='search'], input[type='number'], input:not([type]), textarea, select) {
-  border-radius: 12px !important;
   background: rgb(0 0 0 / 0.18) !important;
-  box-shadow:
-    inset 0 1px 3px rgb(0 0 0 / 0.25),
-    inset 0 0 0 1px rgb(255 255 255 / 0.06);
 }
 :root[data-ytmls-theme='light']
   #ytmls-tools-pane
@@ -808,13 +788,7 @@ details[data-closing='true'] > summary {
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='black' d='M15 3.5l5.5 5.5-2.6.9-3.6 3.6.4 3.8-1.5 1.5-3.6-3.6L5 19.8l-.8-.8 4.6-4.6-3.6-3.6 1.5-1.5 3.8.4 3.6-3.6z'/%3E%3C/svg%3E");
   opacity: 1;
 }
-/* The chosen candidate: clear glass with a check, not a red tint. */
-#ytmls-tools-pane .ytmls-candidate-item[data-active='true'] {
-  background: rgb(var(--lg-ink) / 0.1) !important;
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.1),
-    inset 0 1px 0 rgb(255 255 255 / 0.12) !important;
-}
+/* The chosen candidate has a check. */
 #ytmls-tools-pane .ytmls-candidate-item[data-active='true'] .ytmls-candidate-label {
   display: inline-flex;
   align-items: center;
@@ -828,41 +802,6 @@ details[data-closing='true'] > summary {
   background: var(--lg-accent);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.2 4.2L19 7' stroke-width='2.4'/%3E%3C/svg%3E")
     center / contain no-repeat;
-}
-/* Recommendation: a small glass capsule with a colored dot (green high, yellow medium, gray low). */
-#ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px 3px 8px !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  background: rgb(var(--lg-ink) / 0.08) !important;
-  color: rgb(var(--lg-ink) / 0.82) !important;
-  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
-  font-size: 11px !important;
-  font-weight: 600 !important;
-}
-#ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge::before {
-  content: '';
-  flex: 0 0 6px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #8e8e93;
-  box-shadow: 0 0 6px currentColor;
-}
-#ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge[data-level='high']::before {
-  background: #30d158;
-  color: rgb(48 209 88 / 0.6);
-}
-#ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge[data-level='medium']::before {
-  background: #ffd60a;
-  color: rgb(255 214 10 / 0.5);
-}
-#ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge[data-level='low']::before {
-  background: #8e8e93;
-  color: transparent;
 }
 
 /* Reduced transparency: the glass layer behind pill labels goes too. */
@@ -1460,36 +1399,11 @@ html.music-glass
   :is(.hint, .ytmls-local-message, p) {
   color: rgb(255 255 255 / 0.72);
 }
-:root:not([data-ytmls-theme='light']) #ytmls-tools-pane .ytmls-candidate-row {
-  background: rgb(255 255 255 / 0.07) !important;
-  border-color: transparent !important;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08) !important;
-}
-:root:not([data-ytmls-theme='light']) #ytmls-tools-pane .ytmls-candidate-row:hover {
-  background: rgb(255 255 255 / 0.11) !important;
-}
 :root:not([data-ytmls-theme='light']) #ytmls-tools-pane .ytmls-candidate-label {
   color: #fff !important;
-  font-weight: 650 !important;
 }
 :root:not([data-ytmls-theme='light']) #ytmls-tools-pane .ytmls-candidate-meta {
   color: rgb(255 255 255 / 0.84) !important;
-}
-:root:not([data-ytmls-theme='light'])
-  #ytmls-tools-pane
-  .ytmls-candidate-row:has(.ytmls-candidate-item[data-active='true']) {
-  background: rgb(255 255 255 / 0.17) !important;
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.16),
-    inset 0 1px 0 rgb(255 255 255 / 0.14) !important;
-}
-:root:not([data-ytmls-theme='light']) #ytmls-tools-pane .ytmls-candidate-item[data-active='true'] {
-  background: transparent !important;
-  box-shadow: none !important;
-}
-:root:not([data-ytmls-theme='light']) #ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge {
-  background: rgb(255 255 255 / 0.12) !important;
-  color: #fff !important;
 }
 :root:not([data-ytmls-theme='light']) #ytmls-tools-pane .ytmls-candidate-pin {
   color: #fff !important;
@@ -1522,13 +1436,6 @@ html.music-glass.ytmls-external-lyrics-open
   tp-yt-paper-tabs.ytmls-tabs-glass
   tp-yt-paper-tab:is([aria-selected='true'], .iron-selected):not(.ytmls-external-native-label) {
   color: rgb(255 255 255 / 0.84) !important;
-}
-/* その他: compact rows, so the whole menu fits on screen. */
-#ytmls-more .ytmls-menu-group > .ytmls-tool-button,
-#ytmls-more .ytmls-diagnostic-details > summary {
-  min-height: 32px;
-  font-size: 13.5px !important;
-  gap: 10px;
 }
 #ytmls-more .ytmls-menu-group + .ytmls-menu-group {
   margin-top: 4px;
@@ -1617,9 +1524,6 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row {
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row + .ytmls-candidate-row {
   margin-top: 5px !important;
 }
-html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row::before {
-  display: none !important;
-}
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row:hover {
   background: rgb(var(--lg-ink) / 0.13) !important;
 }
@@ -1628,13 +1532,6 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row:has(.ytmls-candidate-it
 }
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-item[data-active='true'] .ytmls-candidate-label::before {
   background: currentColor;
-}
-html
-  #ytmls-panel
-  #ytmls-tools-pane
-  [data-active='true']
-  .ytmls-recommendation-badge[data-level='best']:not(#_):not(#_) {
-  color: inherit !important; /* pink on the red fill was hard to read */
 }
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-item {
   flex: 1 1 auto !important;
@@ -1654,6 +1551,7 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-text {
 }
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-label {
   font-size: 14px !important;
+  font-weight: 650;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1666,18 +1564,13 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-sub {
   font-size: 12px;
   white-space: nowrap;
 }
-html:root #ytmls-panel #ytmls-tools-pane .ytmls-candidate-sub .ytmls-recommendation-badge.ytmls-recommendation-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0 !important;
-  background: none !important;
-  box-shadow: none !important;
-  border: 0 !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
-  color: rgb(var(--lg-ink) / 0.78) !important;
-  white-space: nowrap;
+/* おすすめ: small text before the sync detail (no pill, no dot). */
+#ytmls-panel .ytmls-recommendation-badge {
+  color: var(--lg-accent-text);
+  font-weight: 600;
+}
+#ytmls-panel [data-active='true'] .ytmls-recommendation-badge {
+  color: inherit; /* pink on the red fill was hard to read */
 }
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-pin {
   flex: 0 0 30px !important;
@@ -1711,7 +1604,6 @@ html #ytmls-panel #ytmls-tools-pane [data-active='true'] + .ytmls-candidate-pin[
   color-scheme: dark;
 }
 #ytmls-tools-pane select option {
-  background-color: #2b2730;
   color: #f2f2f4;
 }
 :root[data-ytmls-theme='light'] #ytmls-tools-pane select {
@@ -1720,13 +1612,6 @@ html #ytmls-panel #ytmls-tools-pane [data-active='true'] + .ytmls-candidate-pin[
 :root[data-ytmls-theme='light'] #ytmls-tools-pane select option {
   background-color: #fff;
   color: #1d1d1f;
-}
-
-/* ---------- 歌詞のタイミング (timing-offset.js) ----------
-   Parts that do not apply stay hidden ([hidden] beat the rows' own display), the note sits apart
-   from the title, and the line being adjusted is a quiet small line, not a big box. */
-#ytmls-track-offset-popover .ytmls-track-offset-reset-all {
-  margin-top: 10px;
 }
 
 /* 今の歌詞に戻る hides once you are back at the current line (the pill's display must not keep it). */
@@ -2080,14 +1965,10 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
   z-index: 2;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
   padding: 0 0 2px;
   border: 1px solid rgb(255 255 255 / 0.16);
   border-radius: 999px;
   background: rgb(255 255 255 / 0.08);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
-  color: rgb(245 245 245);
   font:
     400 20px/1 -apple-system,
     BlinkMacSystemFont,
@@ -2210,7 +2091,6 @@ html #ytmls-track-offset-popover .ytmls-stepper > button:not(#_) {
   height: 36px;
   padding: 0;
   border: 0;
-  border-radius: 18px;
   background: rgb(var(--lg-ink) / 0.1);
   color: rgb(var(--lg-ink) / 0.92);
   font: inherit;
@@ -2388,7 +2268,6 @@ html #ytmls-more #ytmls-practice-controls > .ytmls-menu-reset:not(#_) {
   justify-self: end;
   width: auto;
   min-height: 24px;
-  gap: 5px;
   padding: 0 9px !important;
   font-size: 11.5px !important;
 }
@@ -2787,19 +2666,6 @@ html.ytmls-lyrics-menu-open #ytmls-reading-status {
   display: none !important;
 }
 #ytmls-tools:has(#ytmls-track-offset-button[aria-expanded='true']) #ytmls-reading-status {
-  display: none !important;
-}
-
-/* 歌詞候補: only the best candidate says おすすめ, as small accent-coloured text (no coloured dot, no score). */
-html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-sub .ytmls-recommendation-badge[data-level='best']:not(#_) {
-  padding: 0 !important;
-  border: 0 !important;
-  background: none !important;
-  box-shadow: none !important;
-  color: var(--lg-accent-text) !important;
-  font-weight: 600 !important;
-}
-html #ytmls-panel #ytmls-tools-pane .ytmls-recommendation-badge[data-level='best']:not(#_)::before {
   display: none !important;
 }
 

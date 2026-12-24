@@ -268,7 +268,7 @@ function applySavedLyricsEdits(result, info) {
   });
   if (!changed) return {result, candidateId, edited: false};
   return {
-    result: {...result, lines, _candidateId: candidateId, _lyricsEdited: true},
+    result: {...result, lines, _candidateId: candidateId},
     candidateId,
     edited: true
   };
@@ -298,9 +298,7 @@ function effectiveSearchInfo(baseInfo) {
     ...baseInfo,
     title: String(override.title).trim(),
     artist: String(override.artist).trim(),
-    _manualSearch: true,
-    _baseTitle: baseInfo.title || '',
-    _baseArtist: baseInfo.artist || ''
+    _manualSearch: true
   };
 }
 

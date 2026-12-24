@@ -49,11 +49,11 @@ function updatePracticeFullscreenHeader(box) {
   );
   const base = image?.getAttribute('src') || image?.currentSrc || image?.src || '';
   const cover = box.querySelector('.ytmls-full-cover');
-  // The same cover at 1200px (cover-sharpen.js; the player bar's is a small thumbnail shown large), or
-  // the picture as it is when there is no larger one or it does not load.
-  const large = typeof largeCoverUrl === 'function' ? largeCoverUrl(base) : '';
   if (cover.dataset.base !== base) {
     cover.dataset.base = base;
+    // The same cover at 1200px (cover-sharpen.js; the player bar's is a small thumbnail shown large), or
+    // the picture as it is when there is no larger one or it does not load.
+    const large = typeof largeCoverUrl === 'function' ? largeCoverUrl(base) : '';
     const old = cover.getAttribute('src');
     if (base) {
       cover.onerror = large
@@ -72,8 +72,7 @@ function updatePracticeFullscreenHeader(box) {
       cover.removeAttribute('src');
     }
   }
-  const src = base;
-  if (cover.hidden !== !src) cover.hidden = !src;
+  if (cover.hidden !== !base) cover.hidden = !base;
 }
 // A new song: the last song's lyrics drift up a little and fade (as the artwork crossfades, about
 // the same time), while the new ones rise in from below (staggerLyricsIn). The old lines are moved

@@ -433,7 +433,7 @@ const TRACK_TIMING_ROW_HTML = `
           <span class="ytmls-track-offset-point-actions">
             <button type="button" class="ytmls-track-offset-delete" hidden>区切りを削除</button>
             <strong class="ytmls-track-offset-value">0.0秒</strong>
-            <button type="button" class="ytmls-track-offset-reset-point" data-reset-point="1" hidden>リセット</button>
+            <button type="button" class="ytmls-track-offset-reset-point" hidden>リセット</button>
           </span>
         </div>
         <span class="ytmls-stepper" role="group" aria-label="タイミングを少しずつ動かす">

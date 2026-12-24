@@ -166,7 +166,6 @@ function updateHelpfulUi() {
   const more = lyricsToolsEl.querySelector('#ytmls-more');
   const menu = more?.querySelector('.ytmls-more-menu');
   if (menu) fitMoreMenu(more, menu);
-  if (menu && more.open) packMoreMenu(menu);
   if (helpfulTimer === null) {
     helpfulTimer = setTimeout(() => {
       helpfulTimer = null;

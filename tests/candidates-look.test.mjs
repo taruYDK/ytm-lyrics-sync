@@ -34,7 +34,27 @@ test('candidates pane: a quiet list, one line each (name, おすすめ and detai
   assert.match(js, /paneButton\('', 'ytmls-candidate-pin'[\s\S]*'aria-label', pinned \? `\$\{source\}の固定を解除`/);
   assert.match(css, /\.ytmls-candidate-pin \{\s*flex: 0 0 30px/);
   assert.match(css, /\.ytmls-candidate-text \{\s*flex: 1 1 auto;\s*flex-direction: row;/);
-  assert.match(js, /sub\.prepend\(badge\);/);
+  assert.match(
+    js,
+    /if \(best\) \{[\s\S]{0,140}sub\.prepend\(panelPart\('span', \{className: 'ytmls-recommendation-badge'/
+  );
+  // Decided in one place: older looks were left under the present one, each beaten by the next.
+  const all = fs
+    .readdirSync(new URL('../extension/styles/', import.meta.url))
+    .map(name => src('extension/styles/' + name))
+    .join('\n');
+  assert.equal(all.match(/(?<!\+ )\.ytmls-candidate-row \{/g).length, 1);
+  assert.equal(
+    all.match(/\.ytmls-recommendation-badge \{/g).length,
+    2,
+    "its own colour, and the row's on the chosen one"
+  );
+});
+
+test('lyrics edit pane: after a save that failed, 元の歌詞に戻す is pressable only with a saved edit to undo', () => {
+  const js = featureSource('lyrics-panel');
+  assert.match(js, /finally \{\s*save\.disabled = false;\s*reset\.disabled = !savedEdit;/);
+  assert.match(js, /reset\.disabled = !savedEdit;\s*\/\/ 保存 at the right end/);
 });
 
 test('word lift: the sung word glides up a little (transform, not top), not with animations off or without motion', () => {

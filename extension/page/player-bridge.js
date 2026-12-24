@@ -340,8 +340,7 @@
           gain: Math.round(levelValue * 1000) / 1000,
           state: levelCtx ? levelCtx.state : 'none'
         },
-        sampledAt,
-        wallTime: Date.now()
+        sampledAt
       }
     });
   }

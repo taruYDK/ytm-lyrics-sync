@@ -232,12 +232,13 @@ test('the resting bead is the same clear glass as the pills and the drop', () =>
   assert.match(bead, /\.ytmls-seg-thumb::before \{[^}]*background: var\(--lg-glint\);[^}]*mask:/, 'the two rim glints');
 });
 
-test('candidate list: a drawn pin (filled when pinned), a check on the chosen one, a dot for the recommendation', () => {
+test('candidate list: a drawn pin (filled when pinned), a check on the chosen one, small accent text for the recommendation', () => {
   const css = read('styles/liquid-glass.css');
   assert.match(css, /\.ytmls-candidate-pin::before \{[^}]*mask:/);
   assert.match(css, /\.ytmls-candidate-pin\[data-pinned="true"\]::before/);
   assert.match(css, /\.ytmls-candidate-item\[data-active="true"\] \.ytmls-candidate-label::before \{[^}]*mask:/);
-  assert.match(css, /\.ytmls-recommendation-badge\[data-level="high"\]::before \{ background: #30d158;/);
+  assert.match(css, /#ytmls-panel \.ytmls-recommendation-badge \{\s*color: var\(--lg-accent-text\);/);
+  assert.match(css, /\[data-active="true"\] \.ytmls-recommendation-badge \{\s*color: inherit;/);
   const panel = featureSource('lyrics-panel');
   assert.doesNotMatch(panel, /📌/, 'no emoji pin');
   assert.match(panel, /button\.dataset\.pinned = String\(pinned\);/);

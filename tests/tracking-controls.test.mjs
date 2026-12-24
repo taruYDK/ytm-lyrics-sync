@@ -648,7 +648,7 @@ test('timing pane: one correction open at a time (the one in effect, or a new on
   assert.match(js, /trackTimingSelectedPosition = position;\s*saveCurrentTrackTimingPoints\(points\);/);
   assert.match(js, /<button type="button" class="ytmls-track-offset-add"[^>]*>\+ 今の位置で区切る<\/button>/);
   // リセット only on the open one, and only once it is moved.
-  assert.match(js, /data-reset-point="1" hidden>リセット</);
+  assert.match(js, /class="ytmls-track-offset-reset-point" hidden>リセット</);
   assert.match(js, /part\('reset-point'\)\.hidden = !selected \|\| !point\.offsetMs;/);
   assert.match(
     css,

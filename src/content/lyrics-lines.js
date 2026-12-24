@@ -180,7 +180,6 @@ function createLyricLine(line, i) {
   const div = document.createElement('div');
   div.className = 'ytmls-line';
   div.dataset.index = String(i);
-  if (line.agent) div.dataset.agent = line.agent;
   if (line.dir) div.dir = line.dir;
   // A line that is all in brackets (a chorus or an aside, e.g. "（いえーい）") is shown smaller
   // and quieter in the Mac-style screen, like Apple Music's background vocals.
@@ -206,7 +205,6 @@ function fillLyricWords(div, line) {
     const span = document.createElement('span');
     span.className = 'ytmls-word';
     if (word.background) span.classList.add('ytmls-background-word');
-    span.dataset.wordIndex = String(wi);
     span.textContent = word.text || '';
     const text = String(word.text || '');
     const joins = wi > 0 && (LYRIC_NO_LINE_START.test(text) || LYRIC_NO_LINE_END.test(previousText));
