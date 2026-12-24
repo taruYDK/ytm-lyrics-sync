@@ -428,8 +428,7 @@ ytmusic-player-bar #ytmls-track-offset-button[aria-expanded='true'],
     button:not([class]),
     .ytmls-track-offset-quick button,
     .ytmls-track-offset-add,
-    .ytmls-track-offset-reset-all,
-    .ytmls-track-offset-delete
+    .ytmls-track-offset-reset-all
   ) {
   border: 1px solid transparent !important;
   border-radius: 999px !important;
@@ -454,8 +453,7 @@ ytmusic-player-bar #ytmls-track-offset-button[aria-expanded='true'],
     button:not([class]),
     .ytmls-track-offset-quick button,
     .ytmls-track-offset-add,
-    .ytmls-track-offset-reset-all,
-    .ytmls-track-offset-delete
+    .ytmls-track-offset-reset-all
   ):not(:disabled):hover {
   filter: brightness(1.25);
 }
@@ -658,8 +656,7 @@ html #ytmls-more .ytmls-glass-segment[data-lens='true'] > .ytmls-tool-button.ytm
     0 6px 16px color-mix(in srgb, var(--lg-accent) 35%, transparent) !important;
   color: #fff !important;
 }
-/* Grouped blocks inside surfaces (timing groups, candidate list) read as recessed glass. */
-#ytmls-track-offset-popover .ytmls-track-offset-group,
+/* Grouped blocks inside surfaces (candidate list) read as recessed glass. */
 #ytmls-tools-pane .ytmls-candidate-row {
   background: rgb(var(--lg-ink) / 0.06) !important;
   border-color: rgb(var(--lg-ink) / 0.08) !important;
@@ -1606,7 +1603,7 @@ html.music-glass.ytmls-external-lyrics-open
 /* ---------- 歌詞候補: a quieter list ----------
    Each candidate is its own rounded row of one line with a little space between (no box inside a box):
    the name, then おすすめ, its sync detail and line count at the right, and a round pin button at the
-   end. The chosen one is tinted with the cover's color and checked. */
+   end. The chosen one is filled and checked like a tile that is on in the "…" menu. */
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row {
   display: flex;
   align-items: center;
@@ -1615,8 +1612,8 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row {
   margin: 0 !important;
   padding: 3px 5px 3px 3px !important;
   border: 0 !important;
-  border-radius: 14px !important;
-  background: rgb(var(--lg-ink) / 0.06) !important;
+  border-radius: 999px !important;
+  background: rgb(var(--lg-ink) / 0.08) !important;
   box-shadow: none !important;
 }
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row + .ytmls-candidate-row {
@@ -1626,17 +1623,26 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row::before {
   display: none !important;
 }
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row:hover {
-  background: rgb(var(--lg-ink) / 0.1) !important;
+  background: rgb(var(--lg-ink) / 0.13) !important;
 }
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row:has(.ytmls-candidate-item[data-active='true']) {
-  background: color-mix(in srgb, rgb(var(--ytmls-art-accent, 255 78 106)) 18%, transparent) !important;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, rgb(var(--ytmls-art-accent, 255 78 106)) 35%, transparent) !important;
+  background: color-mix(in srgb, var(--lg-accent) 46%, transparent) !important;
+}
+html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-item[data-active='true'] .ytmls-candidate-label::before {
+  background: currentColor;
+}
+html
+  #ytmls-panel
+  #ytmls-tools-pane
+  [data-active='true']
+  .ytmls-recommendation-badge[data-level='best']:not(#_):not(#_) {
+  color: inherit !important; /* pink on the red fill was hard to read */
 }
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-item {
   flex: 1 1 auto !important;
   min-width: 0;
   min-height: 32px;
-  padding: 0 10px !important;
+  padding: 0 12px !important;
   background: transparent !important;
   box-shadow: none !important;
   border: 0 !important;
@@ -1692,7 +1698,10 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-pin::before {
   height: 16px;
 }
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-pin[data-pinned='true'] {
-  color: rgb(var(--ytmls-art-accent, 255 78 106)) !important;
+  color: var(--lg-accent-text) !important;
+}
+html #ytmls-panel #ytmls-tools-pane [data-active='true'] + .ytmls-candidate-pin[data-pinned='true'] {
+  color: inherit !important;
 }
 
 /* ---------- Native pickers inside the panes, in step with the glass ----------
@@ -1792,9 +1801,7 @@ html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
   box-shadow: none !important;
   background: rgb(var(--lg-ink) / 0.04) !important;
 }
-#ytmls-track-offset-popover
-  .ytmls-track-offset-group:not(.is-selected)
-  :is(.ytmls-track-offset-slide, .ytmls-track-offset-quick) {
+#ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) :is(.ytmls-track-offset-slide, .ytmls-stepper) {
   display: none !important;
 }
 #ytmls-track-offset-popover .ytmls-track-offset-group:not(.is-selected) .ytmls-track-offset-row {
@@ -1824,34 +1831,132 @@ html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
   transform: rotate(-45deg);
   opacity: 0.5;
 }
+/* The open one lies on the pane without a box: − steps, the value over where it starts, + steps, then
+   the slider. Narrow, the steps go under the value. */
+#ytmls-track-offset-popover .ytmls-track-offset-points {
+  container-type: inline-size;
+  margin-top: 12px;
+}
 #ytmls-track-offset-popover .ytmls-track-offset-group.is-selected {
-  border-color: rgb(var(--lg-ink) / 0.16) !important;
-  background: rgb(var(--lg-ink) / 0.08) !important;
-}
-/* Over the list: the two things to press side by side, each with its one line under it (one under the
-   other where it is narrow). The whole-song nudges only with several corrections; すべての補正を削除 as
-   a quiet text button. */
-#ytmls-track-offset-popover .ytmls-track-offset-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 8px 10px;
-  margin: 10px 0;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 0;
+  border: 0;
+  background: none;
 }
-#ytmls-track-offset-popover .ytmls-track-offset-add {
+#ytmls-track-offset-popover .is-selected > .ytmls-track-offset-row {
+  flex-wrap: wrap;
+  grid-area: 1 / 3;
+  justify-content: center;
+  gap: 0 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 16px;
+  color: rgb(var(--lg-ink) / 0.8);
+}
+#ytmls-track-offset-popover .is-selected .ytmls-track-offset-point-actions {
+  display: grid;
+  flex: 1 0 100%;
+  order: -1;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+#ytmls-track-offset-popover .is-selected .ytmls-track-offset-lyric {
+  flex: 0 1 auto;
+  max-width: calc(100% - 76px); /* on one line with where it starts */
+}
+#ytmls-track-offset-popover .is-selected .ytmls-track-offset-value {
+  grid-area: 1 / 2;
+  font-size: 26px;
+  font-weight: 750;
+  line-height: 32px;
+  color: var(--ytmls-text);
+}
+html #ytmls-track-offset-popover :is(.ytmls-track-offset-delete, .ytmls-track-offset-reset-point):not(#_) {
+  grid-row: 1;
+  height: auto;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--lg-accent-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+html #ytmls-track-offset-popover :is(.ytmls-track-offset-delete, .ytmls-track-offset-reset-point):not(#_):hover {
+  opacity: 0.75;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-delete {
+  grid-column: 1;
+  justify-self: end;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-reset-point {
+  grid-column: 3;
+  justify-self: start;
+}
+#ytmls-track-offset-popover .ytmls-track-offset-group.is-selected > .ytmls-track-offset-slide {
+  grid-column: 1 / -1;
+}
+@container (max-width: 430px) {
+  #ytmls-track-offset-popover .ytmls-track-offset-group.is-selected {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #ytmls-track-offset-popover .ytmls-track-offset-group.is-selected > .ytmls-track-offset-row {
+    grid-area: 1 / 1 / auto / -1;
+  }
+}
+/* Under the list: 歌い出しで押して合わせる (the main one) and 今の位置で区切る side by side, then one line
+   that says how it works or what it did. The whole-song nudges only with several corrections;
+   すべての補正を削除 as a quiet text button. */
+#ytmls-track-offset-popover .ytmls-track-offset-actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+html #ytmls-track-offset-popover .ytmls-track-offset-add:not(#_) {
+  display: flex;
+  flex: 1 1 150px;
   align-items: center;
   justify-content: center;
+  width: auto;
   min-height: 0;
-  height: 32px;
+  height: 36px;
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1;
 }
+html #ytmls-track-offset-popover .ytmls-track-offset-tap:not(#_) {
+  flex: 1.6 1 200px;
+  border: 0 !important;
+  color: #fff !important;
+  font-weight: 700;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0) 60%),
+    color-mix(in srgb, var(--lg-accent) 78%, #000) !important;
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.45),
+    0 1px 3px rgb(0 0 0 / 0.25) !important;
+}
+html #ytmls-track-offset-popover .ytmls-track-offset-tap:not(#_):hover {
+  filter: brightness(1.08);
+}
 #ytmls-track-offset-popover .ytmls-track-offset-help {
-  margin: 4px 0 0;
+  margin: 6px 0 -2px;
   font-size: 11.5px;
   text-align: center;
+}
+/* A pane has the focus itself after it opens: no ring around the whole of it. */
+html :is(#ytmls-tools-pane, #ytmls-track-offset-popover):focus:not(#_) {
+  outline: none !important;
 }
 #ytmls-track-offset-popover .ytmls-track-nudge {
   margin-top: 8px !important;
@@ -1972,9 +2077,6 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
 #ytmls-panel #ytmls-tools-pane {
   position: relative;
 }
-#ytmls-tools-pane:focus {
-  outline: none;
-}
 #ytmls-tools-pane > .ytmls-pane-x {
   position: absolute;
   top: 12px;
@@ -2070,9 +2172,7 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
 
 /* ---------- Apple-style controls in the lyrics panes ----------
    The round × is the quiet one from Apple's sheets: a filled grey circle with a small grey ×, no rim.
-   The main button (保存, 検索) is one flat accent colour, without the gloss and glow. In タイミング調整
-   the four step buttons are one joined stepper (like UIStepper), with リセット as a tinted text button
-   beside it.
+   The main button (保存, 検索) is one flat accent colour, without the gloss and glow.
    :not(#_) lifts these above the glass chip rules earlier in this file and in style.css. */
 html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_) {
   width: 26px !important;
@@ -2104,73 +2204,54 @@ html #ytmls-tools-pane .ytmls-tools-primary:not(#_):hover:not(:disabled) {
   filter: brightness(1.08);
 }
 
-#ytmls-track-offset-popover .ytmls-track-offset-quick:not(.ytmls-track-nudge) {
-  display: flex !important;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-html #ytmls-track-offset-popover .ytmls-track-offset-quick > button.ytmls-track-offset-reset-point:not(#_) {
-  height: auto !important;
-  padding: 4px 0 !important;
-  border: 0 !important;
-  background: none !important;
-  box-shadow: none !important;
-  color: var(--lg-accent-text) !important;
-  font-size: 12.5px !important;
-  font-weight: 500 !important;
-}
-html #ytmls-track-offset-popover .ytmls-track-offset-quick > button.ytmls-track-offset-reset-point:not(#_):hover {
-  filter: none;
-  opacity: 0.75;
-}
+/* The steps: a round button each, in the open correction's grid (− at the left, + at the right). */
 #ytmls-track-offset-popover .ytmls-stepper {
-  display: inline-flex;
-  flex: 0 0 auto;
-  overflow: hidden;
-  border-radius: 9px;
-  background: rgb(var(--lg-ink) / 0.1);
+  display: contents;
 }
 html #ytmls-track-offset-popover .ytmls-stepper > button:not(#_) {
-  position: relative;
-  width: 50px !important;
-  height: 30px !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: none !important;
-  box-shadow: none !important;
-  color: rgb(var(--lg-ink) / 0.92) !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
+  grid-row: 1;
+  width: 52px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: rgb(var(--lg-ink) / 0.1);
+  color: rgb(var(--lg-ink) / 0.92);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  transition: background-color 0.12s ease !important;
-}
-/* A hairline between the segments; the middle one (between − and ＋) a little stronger. */
-#ytmls-track-offset-popover .ytmls-stepper > button + button::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 7px;
-  bottom: 7px;
-  width: 1px;
-  background: rgb(var(--lg-ink) / 0.16);
-}
-#ytmls-track-offset-popover .ytmls-stepper > button:nth-child(3)::before {
-  top: 4px;
-  bottom: 4px;
-  background: rgb(var(--lg-ink) / 0.26);
+  cursor: pointer;
+  transition: background-color 0.12s ease;
 }
 html #ytmls-track-offset-popover .ytmls-stepper > button:not(#_):hover {
-  filter: none;
-  background: rgb(var(--lg-ink) / 0.08) !important;
+  background: rgb(var(--lg-ink) / 0.18);
 }
 html #ytmls-track-offset-popover .ytmls-stepper > button:not(#_):active {
-  background: rgb(var(--lg-ink) / 0.18) !important;
+  background: rgb(var(--lg-ink) / 0.26);
+}
+#ytmls-track-offset-popover .ytmls-stepper > button:nth-child(1) {
+  grid-column: 1;
+}
+#ytmls-track-offset-popover .ytmls-stepper > button:nth-child(2) {
+  grid-column: 2;
+}
+#ytmls-track-offset-popover .ytmls-stepper > button:nth-child(3) {
+  grid-column: 4;
+}
+#ytmls-track-offset-popover .ytmls-stepper > button:nth-child(4) {
+  grid-column: 5;
 }
 #ytmls-track-offset-popover .ytmls-stepper > button:focus-visible {
   outline: 2px solid var(--lg-accent);
-  outline-offset: -2px;
+  outline-offset: 2px;
+}
+@container (max-width: 430px) {
+  html #ytmls-track-offset-popover .ytmls-stepper > button:not(#_):not(#_) {
+    grid-row: 2;
+    grid-column: auto;
+    width: auto;
+  }
 }
 
 /* Pop-up menus in the panes (ふりがなを編集's 編集する行, and the others) end in the small up-and-down
@@ -2484,7 +2565,7 @@ html #ytmls-more .ytmls-diagnostics-button[data-icon]:not(#_)::before {
 
 /* ---------- The panes opened from the "…" menu, like Apple's sheets ----------
    Text fields are plain filled rounded fields (no inner shadow, no rim); the one being typed in gets
-   a thin accent ring instead of a bright glow. One-line fields are round, with a sign in place of a
+   only a little lighter: no ring (the caret shows where you are). One-line fields are round, with a sign in place of a
    label; LRC times line up. */
 html
   #ytmls-tools-pane
@@ -2494,15 +2575,13 @@ html
   background-color: rgb(var(--lg-ink) / 0.08) !important;
   box-shadow: none !important;
   outline: none !important;
-  transition: box-shadow 0.15s ease;
+  transition: background-color 0.15s ease;
 }
-html
-  #ytmls-tools-pane
-  :is(input[type='text'], input[type='search'], input[type='number'], input:not([type]), textarea, select):not(
-    #_
-  ):focus-visible,
-html #ytmls-tools-pane :is(textarea, input[type='text']):not(#_):focus {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--lg-accent) 60%, transparent) !important;
+html #ytmls-tools-pane :is(input, textarea):not(#_):focus {
+  background-color: rgb(var(--lg-ink) / 0.13) !important;
+}
+html #ytmls-tools-pane textarea:is(.ytmls-edit-textarea, .ytmls-local-lrc-textarea):not(#_) {
+  border-radius: 14px !important;
 }
 #ytmls-tools-pane > .ytmls-edit-actions {
   margin-top: 10px;
@@ -2605,11 +2684,8 @@ html #ytmls-tools-pane .ytmls-pill-field > :is(input, textarea):not(#_):not(#_) 
   text-align: center;
   transition: background 0.15s ease;
 }
-#ytmls-tools-pane .ytmls-reading-stage:hover {
+#ytmls-tools-pane .ytmls-reading-stage:is(:hover, :focus-within) {
   background: rgb(var(--lg-ink) / 0.07);
-}
-#ytmls-tools-pane .ytmls-reading-stage:focus-within {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--lg-accent) 55%, transparent);
 }
 #ytmls-tools-pane .ytmls-reading-preview {
   min-height: 42px;
@@ -2741,16 +2817,11 @@ html #ytmls-tools-pane :is(.ytmls-edit-actions, .ytmls-reading-actions, .ytmls-m
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  height: 32px;
-  min-height: 32px;
+  height: 36px;
+  min-height: 36px;
   padding: 0 16px !important;
   line-height: 1 !important;
   white-space: nowrap;
-}
-/* As high as the round field beside them. */
-html #ytmls-tools-pane :is(.ytmls-reading-actions, .ytmls-manual-form) > button:not(#_):not(#_) {
-  height: 36px;
-  min-height: 36px;
 }
 html #ytmls-tools-pane .ytmls-tools-primary:not(#_) {
   min-width: 84px;

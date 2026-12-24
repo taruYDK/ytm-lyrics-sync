@@ -113,10 +113,9 @@ html.ytmls-am #ytmls-am {
 .ytmls-am-search input::placeholder {
   color: rgb(var(--am-ink) / 0.45);
 }
+/* Typing: a little lighter, no ring (as in the lyrics panes). */
 .ytmls-am-search:focus-within {
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.1),
-    0 0 0 3px rgb(250 45 72 / 0.45);
+  background: rgb(var(--am-ink) / 0.14);
 }
 .ytmls-am-search input::-webkit-search-cancel-button {
   filter: invert(1);

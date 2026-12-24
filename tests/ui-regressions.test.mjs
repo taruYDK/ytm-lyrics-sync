@@ -147,7 +147,10 @@ test('timing popover anchors to the visible menu summary when the compact button
         delete this[k];
       }
     },
-    querySelector: () => null
+    querySelector: () => null,
+    focus() {
+      this.focused = true;
+    }
   };
   const c = vm.createContext({
     document: {querySelector: () => summary},

@@ -283,6 +283,11 @@ p {
   font: inherit;
   font-size: 13px;
 }
+/* 入力中は少し濃くするだけ（枠は出さない。カーソルで分かる） */
+.search input:focus-visible {
+  outline: none;
+  background: var(--fill-strong);
+}
 .search input::placeholder {
   color: var(--secondary);
 }

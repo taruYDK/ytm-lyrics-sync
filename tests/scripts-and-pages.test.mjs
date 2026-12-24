@@ -256,7 +256,9 @@ test('歌詞候補 pane: titled as its button, only the best candidate says お�
   assert.match(panel, /openToolsPane\(\s*'candidates',\s*'歌詞候補',/);
   assert.match(panel, /candidateButton\(candidate, candidate\.id === bestId\)/);
   assert.doesNotMatch(panel, /おすすめ \$\{score\}/);
-  assert.match(featureSource('timing'), /途中からずれるときは、そこで押します。/);
+  const timing = featureSource('timing');
+  assert.match(timing, /const TAP_NOTE_DEFAULT = 'どの行の歌い出しでも、何回でも押せます。';/);
+  assert.match(timing, /aria-description="曲の途中からずれるとき、ここから先を別に合わせます">\+ 今の位置で区切る</);
 });
 
 // Outside review (2026-12-15): the word glow left on a line after moving on, and sung words left on
@@ -436,7 +438,7 @@ test('pane buttons: labels centred both ways; the main button as wide as キャ�
   const css = read('extension/styles/liquid-glass.css');
   assert.match(
     css,
-    /> button:not\(#_\) \{\n\s*display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;\n\s*height: 32px;/
+    /> button:not\(#_\) \{\n\s*display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;\n\s*height: 36px;/
   );
   assert.match(css, /\.ytmls-tools-primary:not\(#_\) \{\n\s*min-width: 84px;/);
 });

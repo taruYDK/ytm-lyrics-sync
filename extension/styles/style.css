@@ -252,11 +252,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
   outline: none;
 }
 
-.ytmls-edit-textarea:focus,
-.ytmls-local-lrc-textarea:focus {
-  border-color: rgba(255, 61, 79, 0.82);
-}
-
 .ytmls-local-message {
   min-height: 0;
   color: rgba(127, 229, 169, 0.92);
@@ -757,8 +752,8 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
 
 .ytmls-track-offset-heading {
   flex: 0 0 auto;
-  font-size: 14px;
-  font-weight: 750;
+  font-size: 16px;
+  font-weight: 700;
 }
 .ytmls-track-offset-track {
   flex: 1 1 auto;
@@ -864,27 +859,8 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   gap: 8px;
 }
 
-.ytmls-track-offset-delete {
-  height: 24px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 7px;
-  background: rgba(var(--ytmls-ink), 0.08);
-  color: rgba(var(--ytmls-ink), 0.58);
-  font-size: 10px;
-  cursor: pointer;
-}
-.ytmls-track-offset-delete[hidden] {
-  display: none !important;
-}
-.ytmls-track-offset-delete:hover {
-  background: rgba(255, 90, 90, 0.18);
-  color: #ffb4b4;
-}
-
 .ytmls-track-offset-quick {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.4fr 1fr 1fr;
   gap: 6px;
 }
 
@@ -2110,8 +2086,7 @@ html #ytmls-fullscreen .ytmls-full-line:not(.active):hover {
     .ytmls-track-offset-quick button,
     .ytmls-track-offset-add,
     .ytmls-track-offset-reset-all,
-    .ytmls-track-offset-close,
-    .ytmls-track-offset-delete
+    .ytmls-track-offset-close
   ) {
   border: 1px solid rgba(var(--ytmls-ink), 0.16);
   border-radius: 999px;
@@ -2124,8 +2099,7 @@ html #ytmls-fullscreen .ytmls-full-line:not(.active):hover {
     .ytmls-track-offset-quick button,
     .ytmls-track-offset-add,
     .ytmls-track-offset-reset-all,
-    .ytmls-track-offset-close,
-    .ytmls-track-offset-delete
+    .ytmls-track-offset-close
   ):hover:not(:disabled) {
   background: rgba(var(--ytmls-ink), 0.16);
 }
@@ -2170,11 +2144,6 @@ html #ytmls-fullscreen .ytmls-full-line:not(.active):hover {
   border-radius: 10px;
   background: rgba(var(--ytmls-ink), 0.08);
   color: var(--ytmls-text);
-}
-#ytmls-tools-pane :is(input[type='text'], input[type='number'], input:not([type]), textarea, select):focus {
-  border-color: transparent;
-  outline: 2px solid rgba(255, 79, 109, 0.75);
-  outline-offset: 0;
 }
 #ytmls-tools-pane .ytmls-candidate-row {
   margin-top: 0;

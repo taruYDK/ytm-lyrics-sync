@@ -180,8 +180,10 @@ html.ytmls-embedded .popup-settings-layout {
 .sidebar-search input::placeholder {
   color: var(--mac-sub);
 }
+/* 入力中は少し明るくするだけ（枠は出さない。カーソルで分かる） */
 .sidebar-search input:focus-visible {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
+  outline: none !important;
+  background-color: color-mix(in srgb, var(--mac-text) 14%, transparent);
 }
 .sidebar-search input::-webkit-search-cancel-button {
   display: none;

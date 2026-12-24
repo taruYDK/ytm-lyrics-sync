@@ -667,11 +667,13 @@ test('timing pane: one correction open at a time (the one in effect, or a new on
     /group\.className = selected \? 'ytmls-track-offset-group is-selected' : 'ytmls-track-offset-group';/
   );
   assert.match(js, /trackTimingSelectedPosition = position;\s*saveCurrentTrackTimingPoints\(points\);/);
-  assert.match(js, /<button type="button" class="ytmls-track-offset-add">\+ 今の位置で区切る<\/button>/);
-  assert.match(js, /data-reset-point="1">リセット</);
+  assert.match(js, /<button type="button" class="ytmls-track-offset-add"[^>]*>\+ 今の位置で区切る<\/button>/);
+  // リセット only on the open one, and only once it is moved.
+  assert.match(js, /data-reset-point="1" hidden>リセット</);
+  assert.match(js, /part\('reset-point'\)\.hidden = !selected \|\| !point\.offsetMs;/);
   assert.match(
     css,
-    /\.ytmls-track-offset-group:not\(\.is-selected\) :is\(\.ytmls-track-offset-slide, \.ytmls-track-offset-quick\) \{ display: none !important; \}/
+    /\.ytmls-track-offset-group:not\(\.is-selected\) :is\(\.ytmls-track-offset-slide, \.ytmls-stepper\) \{ display: none !important; \}/
   );
 });
 
@@ -682,10 +684,19 @@ test('timing pane: small — one line a part, the two buttons side by side; no p
   // The start and its lyric share the row; 遅く and 早く stand at the ends of the slider.
   assert.match(js, /point-label"><\/span>\s*<span class="ytmls-track-offset-lyric"><\/span>/);
   assert.match(js, /ytmls-track-offset-slide"><span>遅く<\/span><input[^>]*\/><span>早く<\/span>/);
-  assert.match(
-    glass,
-    /\.ytmls-track-offset-actions \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(190px, 1fr\)\);/
-  );
+  assert.match(glass, /\.ytmls-track-offset-actions \{ display: flex; flex-wrap: wrap;/);
+  // − at the left and + at the right of the value; in a narrow pane all four under it.
+  for (const [button, column] of [
+    [1, 1],
+    [2, 2],
+    [3, 4],
+    [4, 5]
+  ])
+    assert.match(
+      glass,
+      new RegExp(`\\.ytmls-stepper > button:nth-child\\(${button}\\) \\{ grid-column: ${column}; \\}`)
+    );
+  assert.match(glass, /@container \(max-width: 430px\) \{ html #ytmls-track-offset-popover \.ytmls-stepper > button/);
   // With one correction リセット does what すべての補正を削除 does: only the one of them shows.
   assert.match(js, /setPropIfChanged\(reset, 'hidden', !customPointCount\);/);
   assert.match(glass, /#ytmls-panel > #ytmls-track-offset-popover \{[^}]*max-width: 600px;/);
@@ -730,4 +741,37 @@ test('review fixes: one fade-in ramp, fades finish when the tab hides, a wave ca
   assert.doesNotMatch(scrollFn, /cancelLyricsFollowScroll\(\)/);
   assert.match(scrollFn, /lineRect\.top - lyricsWaveOffset\(lineEl\)/);
   assert.match(timing, /trackTimingSelectedPosition = point\.position;\s*const latest = getTrackTimingPoints/);
+});
+
+test('timing pane: opens without a ring on its ×; a step button pressed keeps the focus when the rows are built again', () => {
+  const js = featureSource('timing');
+  assert.match(js, /pop\.tabIndex = -1;/);
+  assert.match(js, /trackTimingPopoverEl\.focus\(\{preventScroll: true\}\);/);
+  assert.doesNotMatch(js, /querySelector\('\.ytmls-track-offset-close'\)\?\.focus\(\)/);
+  assert.match(js, /const again = pressed && trackTimingPointsEl\.querySelector\(/);
+  const glass = fs.readFileSync(new URL('../extension/styles/liquid-glass.css', import.meta.url), 'utf8');
+  assert.match(
+    glass.replace(/\s+/g, ' '),
+    /html :is\(#ytmls-tools-pane, #ytmls-track-offset-popover\):focus:not\(#_\) \{ outline: none !important; \}/
+  );
+});
+
+test('text fields: no coloured ring while typing (only a little lighter), in the panes and in every search field', () => {
+  const read = name => fs.readFileSync(new URL(`../extension/${name}`, import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  const rule = (css, start) => {
+    const at = css.indexOf(start);
+    assert.ok(at >= 0, start);
+    return css.slice(at, css.indexOf('}', at));
+  };
+  for (const [file, start] of [
+    ['styles/liquid-glass.css', 'html #ytmls-tools-pane :is(input, textarea):not(#_):focus {'],
+    ['styles/apple-shell.css', '.ytmls-am-search:focus-within {'],
+    ['popup/popup.css', '.sidebar-search input:focus-visible {'],
+    ['backup/backup-page.css', '.search input:focus-visible {']
+  ]) {
+    const body = rule(read(file), start);
+    assert.match(body, /background/, file);
+    assert.doesNotMatch(body, /box-shadow|outline: [^n]|border/, file);
+  }
+  assert.doesNotMatch(read('styles/style.css'), /textarea, select\):focus \{/);
 });
