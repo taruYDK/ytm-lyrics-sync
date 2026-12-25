@@ -2541,7 +2541,7 @@ function refreshCandidatePane() {
 }
 
 // Feature: lyrics-panes.js
-// ---------- 歌詞から言葉を探す ----------
+// ---------- 歌詞の中を探す ----------
 // A word typed in lists the lines that have it (with the time each jumps to); pressing one plays
 // from that line, as pressing the line itself does. Width, case and katakana/hiragana do not matter.
 let lyricsFindButtonEl = null;
@@ -2614,11 +2614,11 @@ function renderLyricsFindPane() {
   if (!lyricsToolsPaneEl || closeIfPaneOpen('find')) return;
   // Just the field and the round × beside it: the field itself says what it is for (its heading is for
   // screen readers).
-  openToolsPane('find', '言葉を探す');
+  openToolsPane('find', '歌詞の中を探す');
   const input = panelPart('input', {
     type: 'search',
     className: 'ytmls-find-input',
-    placeholder: '歌詞から言葉を探す',
+    placeholder: '歌詞の中の言葉',
     autocomplete: 'off'
   });
   input.setAttribute('aria-label', '歌詞から探す言葉');
@@ -2638,7 +2638,7 @@ function renderLyricsFindPane() {
 
 function renderManualSearchPane() {
   if (!lyricsToolsPaneEl || closeIfPaneOpen('manual')) return;
-  openToolsPane('manual', '歌詞を検索');
+  openToolsPane('manual', '別の歌詞を検索');
   const baseInfo = STATE.activeBaseInfo || getTrackInfo();
   const searchedInfo = effectiveSearchInfo(baseInfo) || baseInfo || {title: '', artist: '', videoId: ''};
   const songId = () => String(baseInfo?.videoId || getAuthoritativeVideoId() || '');
@@ -3738,14 +3738,15 @@ function createPanel() {
 
   candidateButtonEl = toolButton('', '', renderCandidatePane);
   // Items that open a pane end in "…", as in Apple's menus.
-  manualSearchButtonEl = toolButton('歌詞を検索…', 'search', renderManualSearchPane);
+  manualSearchButtonEl = toolButton('別の歌詞を検索…', 'search', renderManualSearchPane);
   editLyricsButtonEl = toolButton('歌詞を編集…', 'pencil', renderLyricsEditPane);
-  lyricsFindButtonEl = toolButton('言葉を探す…', 'find', renderLyricsFindPane);
+  lyricsFindButtonEl = toolButton('歌詞の中を探す…', 'find', renderLyricsFindPane);
   localLyricsButtonEl = toolButton('歌詞を追加…', 'plus', renderLocalLyricsPane);
-  const {more, moreToggle} = createMoreMenu(
-    [manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl],
-    [lyricsFindButtonEl]
-  );
+  const {more, moreToggle} = createMoreMenu({
+    view: [lyricsFindButtonEl],
+    fix: [editLyricsButtonEl],
+    source: [manualSearchButtonEl, localLyricsButtonEl]
+  });
   candidateButtonEl.addEventListener('click', () => closeMoreMenu(more));
   lyricsToolsEl = panelPart('div', {id: 'ytmls-tools'}, candidateButtonEl, more);
 
@@ -3785,9 +3786,10 @@ function toolButton(label, icon, onClick) {
 
 // ---------- 「…」メニュー ----------
 // Short enough to be seen whole (liquid-glass.css lays it out): 表示 as small tiles side by side, the
-// other items two to a row, 設定… and 診断情報 last. ふりがなを編集… (readings.js) and, with them in the
-// player bar on wide windows, 読み込み直す and タイミング調整 (timing-popover.js) are added to it later.
-function createMoreMenu(lyricsButtons, playbackButtons) {
+// other items two to a row by what they are for: seeing the lyrics, putting these ones right, getting
+// others; 設定… and 診断情報 last. Added later: 全画面で表示 (practice-menu.js), ふりがなを編集… (readings.js)
+// and, unless they are in the player bar (wide windows), タイミング調整 and 読み込み直す (timing-popover.js).
+function createMoreMenu({view, fix, source}) {
   // A round "…" button, like Apple Music's more-actions button (it read "その他" before). The dots are
   // their own element (the summary's ::after holds the glass behind them).
   const moreDots = panelPart('span', {className: 'ytmls-more-dots'});
@@ -3804,8 +3806,9 @@ function createMoreMenu(lyricsButtons, playbackButtons) {
     menuGroup('表示', 'ytmls-practice-controls', [
       panelPart('div', {className: 'ytmls-menu-label', textContent: '表示'})
     ]),
-    menuGroup('再生・同期', 'ytmls-playback-menu', playbackButtons),
-    menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu', lyricsButtons)
+    menuGroup('見る', 'ytmls-view-menu', view),
+    menuGroup('直す', 'ytmls-lyrics-menu', fix),
+    menuGroup('別の歌詞にする', 'ytmls-source-menu', source)
   );
   const menu = panelPart('div', {className: 'ytmls-more-menu'}, menuBody);
   const more = panelPart('details', {id: 'ytmls-more'}, moreToggle, menu);
@@ -3826,8 +3829,7 @@ function createMoreMenu(lyricsButtons, playbackButtons) {
     )
   );
 
-  for (const button of [...playbackButtons, ...lyricsButtons])
-    button.addEventListener('click', () => closeMoreMenu(more));
+  for (const button of [...view, ...fix, ...source]) button.addEventListener('click', () => closeMoreMenu(more));
   bindMoreMenu(more, moreToggle, menu, diagnosticDetails);
   return {more, moreToggle};
 }
@@ -4918,12 +4920,13 @@ function ensurePlayerBarTimingControl() {
   if (!playerBar) return;
   // In the Mac Music-style screen (apple-shell.js) YouTube Music's player bar is hidden, so use the menu.
   const useMenu = window.innerWidth <= 1100 || document.documentElement.classList.contains('ytmls-am');
-  const compactMenu = useMenu ? document.querySelector('#ytmls-playback-menu') : null;
-  const host =
-    compactMenu ||
+  const inMenu = id => (useMenu ? document.querySelector(id) : null);
+  const bar =
     playerBar.querySelector('.middle-controls .middle-controls-buttons') ||
     playerBar.querySelector('.middle-controls-buttons');
-  if (!host) return;
+  const host = inMenu('#ytmls-lyrics-menu') || bar;
+  const resyncHost = inMenu('#ytmls-source-menu') || bar;
+  if (!host || !resyncHost) return;
 
   if (!resyncButtonEl || !resyncButtonEl.isConnected) {
     const button = document.createElement('button');
@@ -4945,10 +4948,10 @@ function ensurePlayerBarTimingControl() {
     label.className = 'ytmls-resync-label';
     label.textContent = '読み込み直す';
     button.appendChild(label);
-    host.appendChild(button);
+    resyncHost.appendChild(button);
     resyncButtonEl = button;
-  } else if (resyncButtonEl.parentElement !== host) {
-    host.appendChild(resyncButtonEl);
+  } else if (resyncButtonEl.parentElement !== resyncHost) {
+    resyncHost.appendChild(resyncButtonEl);
   }
 
   // Only one of each: a copy left behind when the lyrics panel was rebuilt showed twice in the menu.
@@ -10833,7 +10836,8 @@ function ensureReadingEditButton() {
     if (more) closeMoreMenu(more);
     openManualReadingEditor();
   });
-  lyricsToolsEl.querySelector('#ytmls-lyrics-menu')?.append(button);
+  // Beside 歌詞を編集…, before タイミング調整.
+  lyricsToolsEl.querySelector('#ytmls-lyrics-menu')?.insertBefore(button, editLyricsButtonEl?.nextSibling || null);
 }
 
 // The line itself, large with its reading over it as in the lyrics, between ‹ and ›; pressing it opens the
@@ -13134,21 +13138,28 @@ function ensurePracticeControls() {
       check.setAttribute('aria-hidden', 'true');
       row.append(name, check);
     }
-    practiceButton(group, '全画面で表示', () => {
+  }
+  const view = menu.querySelector('#ytmls-view-menu');
+  if (view && !view.querySelector('[data-icon="expand"]')) {
+    const full = practiceButton(view, '全画面で表示', () => {
       const details = menu.closest('details');
       if (details) closeMoreMenu(details);
       openPracticeFullscreen();
-    }).dataset.icon = 'expand';
+    });
+    full.dataset.icon = 'expand';
+    view.prepend(full);
   }
+  // Also without lyrics.
+  const full = view?.querySelector('[data-icon="expand"]');
+  if (full) full.disabled = !(STATE.enabled && practiceHasSong());
   const available = practiceCurrent(STATE.displayedVideoId) && STATE.lines.length > 0;
   const ready = available && practiceLocalReady && practiceSyncReady;
   const own = practiceEntry(practiceVideoId()).settings || {};
   const prefs = {...practiceGlobal, ...own, ...(practicePendingSettings[practiceVideoId()] || {})};
   for (const button of group.querySelectorAll(':scope > button')) {
     const key = button.dataset.setting;
-    // 全画面で表示 also without lyrics (only the reset needs this song's lyrics and settings loaded).
     if (!key) {
-      button.disabled = button.classList.contains('ytmls-menu-reset') ? !ready : !(STATE.enabled && practiceHasSong());
+      button.disabled = !ready;
       continue;
     }
     // A reading switched off in the settings is off for every song.
@@ -13179,7 +13190,7 @@ function ensurePracticeControls() {
 // The lyrics panel's own "…" menu, moved into the fullscreen view's top right (left of 閉じる) while it
 // is open and put back when it closes, so every switch in it works as it does by the panel. What
 // works in place stays (ふりがな, カタカナ, ローマ字, 和訳, 読み込み直す, 診断情報, and 設定, which opens over
-// the view); what opens a pane by the lyrics (言葉を探す, the 歌詞の検索・編集 group, タイミング調整) closes the
+// the view); what opens a pane by the lyrics (歌詞の中を探す, and the groups 直す and 別の歌詞にする but 読み込み直す) closes the
 // view first and then opens it there. 全画面で表示 and A・A・A (the view has its own A−/A+) are
 // hidden there (style.css).
 function adoptPracticeMoreMenu(box, corner, close) {
@@ -13220,8 +13231,8 @@ function fitPracticeMoreMenu(event) {
 function practiceMenuLeave(event) {
   const button = event.target?.closest?.('button');
   if (!button || button.disabled) return;
-  const timing = typeof trackTimingButtonEl !== 'undefined' ? trackTimingButtonEl : null;
-  if (!button.closest('#ytmls-lyrics-menu') && button !== timing && button !== lyricsFindButtonEl) return;
+  if (button.id === 'ytmls-resync-button') return;
+  if (!button.closest('#ytmls-lyrics-menu, #ytmls-source-menu') && button !== lyricsFindButtonEl) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   closePracticeFullscreen(false);
@@ -15086,7 +15097,7 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
 
 // Feature: pane-resize.js
 // ---------- The lyrics tool pane grows and shrinks on a spring ----------
-// When the pane's content changes (歌詞を検索 → 歌詞を編集, a message appearing, the candidates
+// When the pane's content changes (別の歌詞を検索 → 歌詞を編集, a message appearing, the candidates
 // coming in), its height moved at once and the lyrics below jumped (and, with the tracking
 // realigning, went too far and came back). Like a Mac sheet, the height now moves from the old size
 // to the new one on a small spring, and the lyrics follow. Not with
@@ -15279,8 +15290,7 @@ function ensureEnhancementControls() {
   const menu = lyricsToolsEl?.querySelector('.ytmls-more-menu');
   if (!menu || !panelEl) return;
   const display = menu.querySelector('#ytmls-practice-controls');
-  const playback = menu.querySelector('#ytmls-playback-menu');
-  if (!display || !playback) return;
+  if (!display) return;
   if (!display.querySelector('.ytmls-size-presets')) {
     const sizes = document.createElement('div');
     sizes.className = 'ytmls-size-presets';

@@ -1,5 +1,5 @@
 // ---------- The lyrics tool pane grows and shrinks on a spring ----------
-// When the pane's content changes (歌詞を検索 → 歌詞を編集, a message appearing, the candidates
+// When the pane's content changes (別の歌詞を検索 → 歌詞を編集, a message appearing, the candidates
 // coming in), its height moved at once and the lyrics below jumped (and, with the tracking
 // realigning, went too far and came back). Like a Mac sheet, the height now moves from the old size
 // to the new one on a small spring, and the lyrics follow. Not with

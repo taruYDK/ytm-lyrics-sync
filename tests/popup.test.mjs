@@ -245,8 +245,6 @@ test("the backup page is in Apple's own style: one stylesheet, no icons or glass
     'importButton',
     'importFile',
     'status',
-    'savedCount',
-    'savedBytes',
     'trackFilter',
     'trackView',
     'selectAllTracks',
@@ -259,9 +257,7 @@ test("the backup page is in Apple's own style: one stylesheet, no icons or glass
     'deleteTracks',
     'backupReminder',
     'backupVersion',
-    'dataManager',
-    'savedCount',
-    'savedBytes'
+    'dataManager'
   ]) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }

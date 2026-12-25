@@ -12,14 +12,15 @@ function createPanel() {
 
   candidateButtonEl = toolButton('', '', renderCandidatePane);
   // Items that open a pane end in "…", as in Apple's menus.
-  manualSearchButtonEl = toolButton('歌詞を検索…', 'search', renderManualSearchPane);
+  manualSearchButtonEl = toolButton('別の歌詞を検索…', 'search', renderManualSearchPane);
   editLyricsButtonEl = toolButton('歌詞を編集…', 'pencil', renderLyricsEditPane);
-  lyricsFindButtonEl = toolButton('言葉を探す…', 'find', renderLyricsFindPane);
+  lyricsFindButtonEl = toolButton('歌詞の中を探す…', 'find', renderLyricsFindPane);
   localLyricsButtonEl = toolButton('歌詞を追加…', 'plus', renderLocalLyricsPane);
-  const {more, moreToggle} = createMoreMenu(
-    [manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl],
-    [lyricsFindButtonEl]
-  );
+  const {more, moreToggle} = createMoreMenu({
+    view: [lyricsFindButtonEl],
+    fix: [editLyricsButtonEl],
+    source: [manualSearchButtonEl, localLyricsButtonEl]
+  });
   candidateButtonEl.addEventListener('click', () => closeMoreMenu(more));
   lyricsToolsEl = panelPart('div', {id: 'ytmls-tools'}, candidateButtonEl, more);
 
@@ -59,9 +60,10 @@ function toolButton(label, icon, onClick) {
 
 // ---------- 「…」メニュー ----------
 // Short enough to be seen whole (liquid-glass.css lays it out): 表示 as small tiles side by side, the
-// other items two to a row, 設定… and 診断情報 last. ふりがなを編集… (readings.js) and, with them in the
-// player bar on wide windows, 読み込み直す and タイミング調整 (timing-popover.js) are added to it later.
-function createMoreMenu(lyricsButtons, playbackButtons) {
+// other items two to a row by what they are for: seeing the lyrics, putting these ones right, getting
+// others; 設定… and 診断情報 last. Added later: 全画面で表示 (practice-menu.js), ふりがなを編集… (readings.js)
+// and, unless they are in the player bar (wide windows), タイミング調整 and 読み込み直す (timing-popover.js).
+function createMoreMenu({view, fix, source}) {
   // A round "…" button, like Apple Music's more-actions button (it read "その他" before). The dots are
   // their own element (the summary's ::after holds the glass behind them).
   const moreDots = panelPart('span', {className: 'ytmls-more-dots'});
@@ -78,8 +80,9 @@ function createMoreMenu(lyricsButtons, playbackButtons) {
     menuGroup('表示', 'ytmls-practice-controls', [
       panelPart('div', {className: 'ytmls-menu-label', textContent: '表示'})
     ]),
-    menuGroup('再生・同期', 'ytmls-playback-menu', playbackButtons),
-    menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu', lyricsButtons)
+    menuGroup('見る', 'ytmls-view-menu', view),
+    menuGroup('直す', 'ytmls-lyrics-menu', fix),
+    menuGroup('別の歌詞にする', 'ytmls-source-menu', source)
   );
   const menu = panelPart('div', {className: 'ytmls-more-menu'}, menuBody);
   const more = panelPart('details', {id: 'ytmls-more'}, moreToggle, menu);
@@ -100,8 +103,7 @@ function createMoreMenu(lyricsButtons, playbackButtons) {
     )
   );
 
-  for (const button of [...playbackButtons, ...lyricsButtons])
-    button.addEventListener('click', () => closeMoreMenu(more));
+  for (const button of [...view, ...fix, ...source]) button.addEventListener('click', () => closeMoreMenu(more));
   bindMoreMenu(more, moreToggle, menu, diagnosticDetails);
   return {more, moreToggle};
 }

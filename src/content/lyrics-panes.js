@@ -1,4 +1,4 @@
-// ---------- 歌詞から言葉を探す ----------
+// ---------- 歌詞の中を探す ----------
 // A word typed in lists the lines that have it (with the time each jumps to); pressing one plays
 // from that line, as pressing the line itself does. Width, case and katakana/hiragana do not matter.
 let lyricsFindButtonEl = null;
@@ -71,11 +71,11 @@ function renderLyricsFindPane() {
   if (!lyricsToolsPaneEl || closeIfPaneOpen('find')) return;
   // Just the field and the round × beside it: the field itself says what it is for (its heading is for
   // screen readers).
-  openToolsPane('find', '言葉を探す');
+  openToolsPane('find', '歌詞の中を探す');
   const input = panelPart('input', {
     type: 'search',
     className: 'ytmls-find-input',
-    placeholder: '歌詞から言葉を探す',
+    placeholder: '歌詞の中の言葉',
     autocomplete: 'off'
   });
   input.setAttribute('aria-label', '歌詞から探す言葉');
@@ -95,7 +95,7 @@ function renderLyricsFindPane() {
 
 function renderManualSearchPane() {
   if (!lyricsToolsPaneEl || closeIfPaneOpen('manual')) return;
-  openToolsPane('manual', '歌詞を検索');
+  openToolsPane('manual', '別の歌詞を検索');
   const baseInfo = STATE.activeBaseInfo || getTrackInfo();
   const searchedInfo = effectiveSearchInfo(baseInfo) || baseInfo || {title: '', artist: '', videoId: ''};
   const songId = () => String(baseInfo?.videoId || getAuthoritativeVideoId() || '');

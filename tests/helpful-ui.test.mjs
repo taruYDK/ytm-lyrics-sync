@@ -45,7 +45,7 @@ test('the "…" menu has no line of its own under a row that waits for the lyric
 test('grouped lyrics menu initializes the reading editor and candidate toolbar together', () => {
   const group = {
     buttons: [],
-    append(button) {
+    insertBefore(button) {
       this.buttons.push(button);
     }
   };
@@ -145,7 +145,7 @@ test('the "…" menu fits without scrolling: lower rows on a short window; its s
   const lg = fs.readFileSync('extension/styles/liquid-glass.css', 'utf8');
   assert.match(
     lg,
-    /\.ytmls-menu-compact #ytmls-playback-menu > :is\(#ytmls-resync-button, #ytmls-track-offset-button\) \{ min-height: 28px !important; \}/
+    /\.ytmls-menu-compact :is\(#ytmls-lyrics-menu, #ytmls-source-menu\)\s*> :is\(#ytmls-resync-button, #ytmls-track-offset-button\) \{ min-height: 28px !important; \}/
   );
   // The page scroll guard let the menu's own scrolling through (it stopped every wheel there).
   assert.match(

@@ -19,9 +19,6 @@ async function mutateData(payload) {
   if (!response?.ok) throw new Error(response?.error || '保存処理に失敗しました。');
   return response.data;
 }
-function formatBytes(bytes) {
-  return bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(2)} MB`;
-}
 async function refreshSavedTracks() {
   await mutateData({action: 'migrateReadings'});
   const data = await storageGet(chrome.storage.local, LOCAL_KEYS);
@@ -43,19 +40,6 @@ async function refreshSavedTracks() {
   });
   savedTracks = [...tracks.values()].sort((a, b) => (a.title || a.id).localeCompare(b.title || b.id, 'ja'));
   for (const id of selectedTracks) if (!tracks.has(id)) selectedTracks.delete(id);
-  const bytes = await new Promise((resolve, reject) => {
-    chrome.storage.local.getBytesInUse(LOCAL_KEYS, used => {
-      if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
-      else resolve(used);
-    });
-  });
-  // Summary at the top: the number of songs and the size of their data.
-  const setText = (id, text) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = text;
-  };
-  setText('savedCount', String(savedTracks.length));
-  setText('savedBytes', formatBytes(bytes));
   renderSavedTracks();
 }
 function updateSelectionCount() {

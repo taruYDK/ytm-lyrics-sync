@@ -176,12 +176,13 @@ function ensurePlayerBarTimingControl() {
   if (!playerBar) return;
   // In the Mac Music-style screen (apple-shell.js) YouTube Music's player bar is hidden, so use the menu.
   const useMenu = window.innerWidth <= 1100 || document.documentElement.classList.contains('ytmls-am');
-  const compactMenu = useMenu ? document.querySelector('#ytmls-playback-menu') : null;
-  const host =
-    compactMenu ||
+  const inMenu = id => (useMenu ? document.querySelector(id) : null);
+  const bar =
     playerBar.querySelector('.middle-controls .middle-controls-buttons') ||
     playerBar.querySelector('.middle-controls-buttons');
-  if (!host) return;
+  const host = inMenu('#ytmls-lyrics-menu') || bar;
+  const resyncHost = inMenu('#ytmls-source-menu') || bar;
+  if (!host || !resyncHost) return;
 
   if (!resyncButtonEl || !resyncButtonEl.isConnected) {
     const button = document.createElement('button');
@@ -203,10 +204,10 @@ function ensurePlayerBarTimingControl() {
     label.className = 'ytmls-resync-label';
     label.textContent = '読み込み直す';
     button.appendChild(label);
-    host.appendChild(button);
+    resyncHost.appendChild(button);
     resyncButtonEl = button;
-  } else if (resyncButtonEl.parentElement !== host) {
-    host.appendChild(resyncButtonEl);
+  } else if (resyncButtonEl.parentElement !== resyncHost) {
+    resyncHost.appendChild(resyncButtonEl);
   }
 
   // Only one of each: a copy left behind when the lyrics panel was rebuilt showed twice in the menu.

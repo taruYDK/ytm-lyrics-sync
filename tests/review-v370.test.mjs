@@ -1114,7 +1114,7 @@ test('全画面で表示 opens without lyrics too, with a note and the playing s
   assert.match(practice, /if \(!STATE\.enabled \|\| practiceFullscreen \|\| !practiceHasSong\(\)\) return;/);
   assert.match(
     practice,
-    /button\.classList\.contains\('ytmls-menu-reset'\)\?!ready:!\(STATE\.enabled&&practiceHasSong\(\)\)/
+    /if \(full\) full\.disabled = !\(STATE\.enabled && practiceHasSong\(\)\);/
   );
   assert.match(practice, /main\.textContent='この曲の歌詞はありません'/);
   assert.match(practice, /navigator\.mediaSession\?\.metadata/);

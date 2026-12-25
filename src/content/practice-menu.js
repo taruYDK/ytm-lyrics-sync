@@ -87,21 +87,28 @@ function ensurePracticeControls() {
       check.setAttribute('aria-hidden', 'true');
       row.append(name, check);
     }
-    practiceButton(group, '全画面で表示', () => {
+  }
+  const view = menu.querySelector('#ytmls-view-menu');
+  if (view && !view.querySelector('[data-icon="expand"]')) {
+    const full = practiceButton(view, '全画面で表示', () => {
       const details = menu.closest('details');
       if (details) closeMoreMenu(details);
       openPracticeFullscreen();
-    }).dataset.icon = 'expand';
+    });
+    full.dataset.icon = 'expand';
+    view.prepend(full);
   }
+  // Also without lyrics.
+  const full = view?.querySelector('[data-icon="expand"]');
+  if (full) full.disabled = !(STATE.enabled && practiceHasSong());
   const available = practiceCurrent(STATE.displayedVideoId) && STATE.lines.length > 0;
   const ready = available && practiceLocalReady && practiceSyncReady;
   const own = practiceEntry(practiceVideoId()).settings || {};
   const prefs = {...practiceGlobal, ...own, ...(practicePendingSettings[practiceVideoId()] || {})};
   for (const button of group.querySelectorAll(':scope > button')) {
     const key = button.dataset.setting;
-    // 全画面で表示 also without lyrics (only the reset needs this song's lyrics and settings loaded).
     if (!key) {
-      button.disabled = button.classList.contains('ytmls-menu-reset') ? !ready : !(STATE.enabled && practiceHasSong());
+      button.disabled = !ready;
       continue;
     }
     // A reading switched off in the settings is off for every song.
@@ -132,7 +139,7 @@ function ensurePracticeControls() {
 // The lyrics panel's own "…" menu, moved into the fullscreen view's top right (left of 閉じる) while it
 // is open and put back when it closes, so every switch in it works as it does by the panel. What
 // works in place stays (ふりがな, カタカナ, ローマ字, 和訳, 読み込み直す, 診断情報, and 設定, which opens over
-// the view); what opens a pane by the lyrics (言葉を探す, the 歌詞の検索・編集 group, タイミング調整) closes the
+// the view); what opens a pane by the lyrics (歌詞の中を探す, and the groups 直す and 別の歌詞にする but 読み込み直す) closes the
 // view first and then opens it there. 全画面で表示 and A・A・A (the view has its own A−/A+) are
 // hidden there (style.css).
 function adoptPracticeMoreMenu(box, corner, close) {
@@ -173,8 +180,8 @@ function fitPracticeMoreMenu(event) {
 function practiceMenuLeave(event) {
   const button = event.target?.closest?.('button');
   if (!button || button.disabled) return;
-  const timing = typeof trackTimingButtonEl !== 'undefined' ? trackTimingButtonEl : null;
-  if (!button.closest('#ytmls-lyrics-menu') && button !== timing && button !== lyricsFindButtonEl) return;
+  if (button.id === 'ytmls-resync-button') return;
+  if (!button.closest('#ytmls-lyrics-menu, #ytmls-source-menu') && button !== lyricsFindButtonEl) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   closePracticeFullscreen(false);

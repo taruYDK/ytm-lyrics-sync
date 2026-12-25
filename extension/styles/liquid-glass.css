@@ -871,7 +871,7 @@ details[data-closing='true'] > summary {
 
 /* Narrow windows: the player bar's re-sync and timing buttons move into this menu. They look like the
    other rows there, not like the bar's pills. */
-#ytmls-more #ytmls-playback-menu > :is(#ytmls-resync-button, #ytmls-track-offset-button) {
+#ytmls-more :is(#ytmls-lyrics-menu, #ytmls-source-menu) > :is(#ytmls-resync-button, #ytmls-track-offset-button) {
   display: flex !important;
   align-items: center;
   width: 100%;
@@ -890,7 +890,7 @@ details[data-closing='true'] > summary {
   filter: none !important;
 }
 #ytmls-more
-  #ytmls-playback-menu
+  :is(#ytmls-lyrics-menu, #ytmls-source-menu)
   > :is(#ytmls-resync-button, #ytmls-track-offset-button):not(:disabled):is(
     :hover,
     :focus-visible,
@@ -898,11 +898,11 @@ details[data-closing='true'] > summary {
   ) {
   background: rgb(var(--lg-ink) / 0.12) !important;
 }
-#ytmls-more #ytmls-playback-menu > :is(#ytmls-resync-button, #ytmls-track-offset-button)::before,
-#ytmls-more #ytmls-playback-menu > :is(#ytmls-resync-button, #ytmls-track-offset-button)::after {
+#ytmls-more :is(#ytmls-lyrics-menu, #ytmls-source-menu) > :is(#ytmls-resync-button, #ytmls-track-offset-button)::before,
+#ytmls-more :is(#ytmls-lyrics-menu, #ytmls-source-menu) > :is(#ytmls-resync-button, #ytmls-track-offset-button)::after {
   display: none !important;
 }
-#ytmls-more #ytmls-playback-menu :is(.ytmls-resync-icon, .ytmls-track-offset-icon) {
+#ytmls-more :is(#ytmls-lyrics-menu, #ytmls-source-menu) :is(.ytmls-resync-icon, .ytmls-track-offset-icon) {
   width: 18px !important;
   height: 18px !important;
   flex: 0 0 18px !important;
@@ -910,18 +910,18 @@ details[data-closing='true'] > summary {
   fill: currentColor;
 }
 /* The status dot sits on the clock icon's corner instead of taking its own column. */
-#ytmls-more #ytmls-playback-menu > :is(#ytmls-resync-button, #ytmls-track-offset-button) {
+#ytmls-more :is(#ytmls-lyrics-menu, #ytmls-source-menu) > :is(#ytmls-resync-button, #ytmls-track-offset-button) {
   justify-content: flex-start !important;
   max-width: none !important;
   min-width: 0 !important;
 }
-#ytmls-more #ytmls-playback-menu :is(.ytmls-resync-label, .ytmls-track-offset-label) {
+#ytmls-more :is(#ytmls-lyrics-menu, #ytmls-source-menu) :is(.ytmls-resync-label, .ytmls-track-offset-label) {
   display: inline !important;
 }
-#ytmls-more #ytmls-playback-menu #ytmls-track-offset-button {
+#ytmls-more #ytmls-lyrics-menu #ytmls-track-offset-button {
   position: relative;
 }
-#ytmls-more #ytmls-playback-menu #ytmls-track-offset-button .ytmls-track-health {
+#ytmls-more #ytmls-lyrics-menu #ytmls-track-offset-button .ytmls-track-health {
   position: absolute;
   left: 24px;
   top: 9px;
@@ -1494,13 +1494,13 @@ html.music-glass.ytmls-external-lyrics-open
 
 /* その他メニュー（2026-12）：switch / value rows keep their extras at the right end; the
    ::before/::after layers of these two rows are switched off above, so the switch is its own span. */
-#ytmls-more #ytmls-playback-menu #ytmls-track-offset-button .ytmls-track-offset-label {
+#ytmls-more #ytmls-lyrics-menu #ytmls-track-offset-button .ytmls-track-offset-label {
   display: none !important;
 }
-#ytmls-more #ytmls-playback-menu #ytmls-track-offset-button .ytmls-menu-name {
+#ytmls-more #ytmls-lyrics-menu #ytmls-track-offset-button .ytmls-menu-name {
   display: inline !important;
 }
-#ytmls-more #ytmls-playback-menu #ytmls-track-offset-button .ytmls-menu-value {
+#ytmls-more #ytmls-lyrics-menu #ytmls-track-offset-button .ytmls-menu-value {
   display: inline-block !important;
   margin-left: auto;
   color: rgb(var(--lg-ink) / 0.8);
@@ -1650,9 +1650,9 @@ html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
     sans-serif !important;
 }
 
-/* その他 → 再生・同期: 歌詞を読み込み直す and タイミング調整 in the same compact rows as the other items
+/* In the menu: 読み込み直す and タイミング調整 in the same compact rows as the other items
    (they kept the older 14px / 38px rows and the browser's button font). */
-#ytmls-more #ytmls-playback-menu > :is(#ytmls-resync-button, #ytmls-track-offset-button) {
+#ytmls-more :is(#ytmls-lyrics-menu, #ytmls-source-menu) > :is(#ytmls-resync-button, #ytmls-track-offset-button) {
   min-height: 32px !important;
   font-size: 13px !important;
   gap: 8px !important;
@@ -2270,8 +2270,7 @@ html
   gap: 5px 6px;
 }
 #ytmls-more #ytmls-practice-controls > *,
-#ytmls-more #ytmls-playback-menu > #ytmls-track-offset-button,
-#ytmls-more #ytmls-playback-menu > button:only-of-type {
+#ytmls-more #ytmls-lyrics-menu > #ytmls-track-offset-button {
   grid-column: 1 / -1;
 }
 #ytmls-more #ytmls-practice-controls > .ytmls-menu-label {
@@ -2812,7 +2811,7 @@ html #ytmls-track-offset-popover .ytmls-track-offset-tap-undo:not(#_):focus-visi
   border-radius: 4px;
 }
 
-/* 言葉を探す (lyrics-panes.js renderLyricsFindPane): just a search field, then the lines that have
+/* 歌詞の中を探す (lyrics-panes.js renderLyricsFindPane): just a search field, then the lines that have
    the word, each with the time it jumps to; the matching part marked in the accent colour. */
 #ytmls-more [data-icon='find'] {
   --lg-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h12M4 11h7M4 16h5'/%3E%3Ccircle cx='16' cy='15' r='3.6'/%3E%3Cpath d='m18.6 17.6 2.4 2.4'/%3E%3C/svg%3E");
@@ -2899,7 +2898,10 @@ html #ytmls-tools-pane button.ytmls-find-result:not(#_):disabled {
   display: none;
 }
 /* The compact menu also lowers 読み込み直す and タイミング調整 (their own height above wins otherwise). */
-#ytmls-more .ytmls-menu-compact #ytmls-playback-menu > :is(#ytmls-resync-button, #ytmls-track-offset-button) {
+#ytmls-more
+  .ytmls-menu-compact
+  :is(#ytmls-lyrics-menu, #ytmls-source-menu)
+  > :is(#ytmls-resync-button, #ytmls-track-offset-button) {
   min-height: 28px !important;
 }
 

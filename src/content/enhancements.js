@@ -35,8 +35,7 @@ function ensureEnhancementControls() {
   const menu = lyricsToolsEl?.querySelector('.ytmls-more-menu');
   if (!menu || !panelEl) return;
   const display = menu.querySelector('#ytmls-practice-controls');
-  const playback = menu.querySelector('#ytmls-playback-menu');
-  if (!display || !playback) return;
+  if (!display) return;
   if (!display.querySelector('.ytmls-size-presets')) {
     const sizes = document.createElement('div');
     sizes.className = 'ytmls-size-presets';

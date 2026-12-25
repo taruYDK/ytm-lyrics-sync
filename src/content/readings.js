@@ -299,7 +299,8 @@ function ensureReadingEditButton() {
     if (more) closeMoreMenu(more);
     openManualReadingEditor();
   });
-  lyricsToolsEl.querySelector('#ytmls-lyrics-menu')?.append(button);
+  // Beside 歌詞を編集…, before タイミング調整.
+  lyricsToolsEl.querySelector('#ytmls-lyrics-menu')?.insertBefore(button, editLyricsButtonEl?.nextSibling || null);
 }
 
 // The line itself, large with its reading over it as in the lyrics, between ‹ and ›; pressing it opens the

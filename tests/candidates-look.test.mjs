@@ -51,7 +51,7 @@ test('candidates pane: a quiet list, one line each (name, おすすめ and detai
   );
 });
 
-test("言葉を探す: the typed letters take the panes' colour (black on dark glass before), and every match is marked", () => {
+test("歌詞の中を探す: the typed letters take the panes' colour (black on dark glass before), and every match is marked", () => {
   const css = src('extension/styles/style.css');
   const js = featureSource('lyrics-panel');
   assert.match(

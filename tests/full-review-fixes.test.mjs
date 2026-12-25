@@ -280,10 +280,7 @@ test('fullscreen idle: the controls fade, a hairline shows the progress, and idl
     shell,
     /#ytmls-fullscreen\.ytmls-full-mac\.ytmls-full-idle :is\(\.ytmls-full-progress, \.ytmls-full-transport, \.ytmls-full-foot, \.ytmls-full-next\) \{ opacity: 0; pointer-events: none;/
   );
-  assert.match(
-    shell,
-    /#ytmls-fullscreen\.ytmls-full-idle > \.ytmls-full-timeline \{ opacity: 1;/
-  );
+  assert.match(shell, /#ytmls-fullscreen\.ytmls-full-idle > \.ytmls-full-timeline \{ opacity: 1;/);
   // The first wake() runs while the view is built, before it is the open view: it must still start the timer.
   assert.doesNotMatch(now, /if \(practiceFullscreen !== box\) return;/);
 });
@@ -343,12 +340,12 @@ test('timing: 歌い出しで押して合わせる offers 元に戻す (back to 
   );
 });
 
-test('言葉を探す: lines with the word, width/case/kana-insensitive, pressing one plays from it', () => {
+test('歌詞の中を探す: lines with the word, width/case/kana-insensitive, pressing one plays from it', () => {
   const panel = featureSource('lyrics-panel');
-  assert.match(panel, /lyricsFindButtonEl = toolButton\("言葉を探す…", "find", renderLyricsFindPane\);/);
+  assert.match(panel, /lyricsFindButtonEl = toolButton\("歌詞の中を探す…", "find", renderLyricsFindPane\);/);
   assert.match(
     panel,
-    /createMoreMenu\( ?\[manualSearchButtonEl, localLyricsButtonEl, editLyricsButtonEl\], \[lyricsFindButtonEl\] ?\);/
+    /view: \[lyricsFindButtonEl\], fix: \[editLyricsButtonEl\], source: \[manualSearchButtonEl, localLyricsButtonEl\]/
   );
   const start = panel.indexOf('function lyricsFindKey');
   const end = panel.indexOf('function renderLyricsFindResults');
@@ -666,7 +663,7 @@ test('fullscreen "…" menu: the panel\'s own menu moves into the view and back;
   );
   assert.match(
     practice,
-    /if \(!button\.closest\('#ytmls-lyrics-menu'\) && button !== timing && button !== lyricsFindButtonEl\) return;/
+    /if \(button\.id === 'ytmls-resync-button'\) return;\s*if \(!button\.closest\('#ytmls-lyrics-menu, #ytmls-source-menu'\) && button !== lyricsFindButtonEl\) return;/
   );
   assert.match(practice, /closePracticeFullscreen\(false\);/);
   // From 次のコンテンツ (the panel off the page): the lyrics tab first, then the button once the panel is in place.
