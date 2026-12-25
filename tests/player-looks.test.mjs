@@ -261,7 +261,21 @@ test('a lyrics list moved by its own change of size is not someone scrolling; a 
   assert.equal(paused, 1, 'its own scrolling');
 });
 
-test('fullscreen, 左下のカード: the first icon of the controls stands over the volume’s', () => {
+test('fullscreen, 左下にまとめる: no box on the melted artwork or the video, only a soft shade from the corner', () => {
+  const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
+  for (const where of [
+    "html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card']",
+    "html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card']"
+  ]) {
+    const at = css.indexOf(where + ' .ytmls-full-now::before');
+    assert.ok(at > 0, where);
+    assert.match(css.slice(at, css.indexOf('}', at)), /display: none;/);
+  }
+  // The shade is there with the controls too, not only with the title alone.
+  assert.doesNotMatch(css, /\[data-look='card'\]:not\(\.ytmls-full-idle\) > \.ytmls-full-shade-controls/);
+});
+
+test('fullscreen, 左下にまとめる: the first icon of the controls stands over the volume’s', () => {
   const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
   assert.match(
     css,

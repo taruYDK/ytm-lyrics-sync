@@ -4030,19 +4030,38 @@ html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen > .ytmls-full-melt
     justify-self: start;
     width: clamp(310px, var(--ytmls-full-art), 390px);
   }
-  /* bar: its shade goes with it. card: its shade is for the title alone, when the card has gone. */
+  /* card, on the melted artwork or the video: a box stood out where the picture itself has no edges. The
+     title and the controls stand on the picture, on a soft shade from the corner (below). */
+  html.ytmls-am-video-full.ytmls-am-page-open
+    #ytmls-fullscreen.ytmls-full-mac[data-look='card']
+    .ytmls-full-now::before,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-now::before {
+    display: none;
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-now,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-now {
+    width: clamp(340px, var(--ytmls-full-art), 440px);
+    margin-bottom: 16px;
+    padding-inline: 0;
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-head h1,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-head h1 {
+    font-size: clamp(24px, 1.7vw, 32px);
+    line-height: 1.25;
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open
+    #ytmls-fullscreen.ytmls-full-mac[data-look='card'].ytmls-full-idle
+    .ytmls-full-meta,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'].ytmls-full-idle .ytmls-full-meta {
+    translate: 0 -16px;
+  }
+  /* bar: its shade goes with it. */
   html.ytmls-am-video-full.ytmls-am-page-open
     #ytmls-fullscreen.ytmls-full-idle[data-look='bar']
     > .ytmls-full-shade-controls,
   #ytmls-fullscreen.ytmls-full-idle[data-melt='true'][data-look='bar'] > .ytmls-full-shade-controls {
     opacity: 0;
     transition-duration: 0.9s;
-  }
-  html.ytmls-am-video-full.ytmls-am-page-open
-    #ytmls-fullscreen[data-look='card']:not(.ytmls-full-idle)
-    > .ytmls-full-shade-controls,
-  #ytmls-fullscreen[data-melt='true'][data-look='card']:not(.ytmls-full-idle) > .ytmls-full-shade-controls {
-    opacity: 0.4;
   }
   /* No note over the picture of a song without lyrics. */
   html.ytmls-am-video-full.ytmls-am-page-open
@@ -4110,7 +4129,15 @@ html.ytmls-am-video-full.ytmls-am-page-open.ytmls-am-video-side #ytmls-fullscree
 }
 #ytmls-fullscreen[data-look='card'] .ytmls-full-shade-controls {
   background:
-    radial-gradient(860px 340px at 0 100%, rgb(0 0 0 / 0.66) 48%, transparent),
+    radial-gradient(
+      max(680px, 62vw) min(640px, 84vh) at 0 100%,
+      rgb(0 0 0 / 0.74),
+      rgb(0 0 0 / 0.68) 40%,
+      rgb(0 0 0 / 0.54) 62%,
+      rgb(0 0 0 / 0.24) 82%,
+      rgb(0 0 0 / 0.08) 93%,
+      transparent
+    ),
     linear-gradient(rgb(0 0 0 / 0.35), transparent 14%);
 }
 #ytmls-fullscreen[data-look='title'] .ytmls-full-shade-controls {
