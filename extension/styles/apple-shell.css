@@ -253,7 +253,8 @@ html.ytmls-am-drawer-open .ytmls-am-scrim {
   height: var(--ytmls-am-top, 64px);
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 600px) minmax(0, 1fr);
+  /* The song's display gives way before the buttons at its sides are covered. */
+  grid-template-columns: minmax(max-content, 1fr) minmax(140px, 600px) minmax(max-content, 1fr);
   align-items: center;
   gap: 14px;
   padding: 0 16px 0 12px;
@@ -324,7 +325,7 @@ html.ytmls-am:not(.ytmls-am-page-open, .ytmls-am-page-moving)
 .ytmls-am-capsule {
   display: flex;
   align-items: center;
-  height: 40px;
+  height: 46px; /* as tall as the song's display */
   padding: 0 4px;
   border-radius: 999px;
   clip-path: inset(0 round 999px);
@@ -346,6 +347,29 @@ html.ytmls-am:not(.ytmls-am-page-open, .ytmls-am-page-moving)
 .ytmls-am-btn:hover {
   background: rgb(255 255 255 / 0.1);
 }
+/* In the toolbar: large enough to see and to press. */
+.ytmls-am-toolbar :is(.ytmls-am-controls, .ytmls-am-volume) > .ytmls-am-btn {
+  width: 42px;
+  height: 42px;
+}
+#ytmls-am :is(.ytmls-am-controls, .ytmls-am-volume) > .ytmls-am-btn svg {
+  width: 26px;
+  height: 26px;
+}
+#ytmls-am .ytmls-am-controls > .ytmls-am-play svg {
+  width: 32px;
+  height: 32px;
+}
+#ytmls-am :is(.ytmls-am-menu, .ytmls-am-account) svg {
+  width: 22px;
+  height: 22px;
+}
+/* A very narrow window has no room for them. */
+@media (max-width: 620px) {
+  .ytmls-am-toolbar :is(.ytmls-am-controls, .ytmls-am-volume) > .ytmls-am-btn {
+    width: 34px;
+  }
+}
 .ytmls-am-btn[hidden] {
   display: none;
 }
@@ -363,8 +387,8 @@ html.ytmls-am:not(.ytmls-am-page-open, .ytmls-am-page-moving)
 /* Repeat one: its own icon (a 1 inside the arrows), no badge. */
 .ytmls-am-menu,
 .ytmls-am-account {
-  width: 40px;
-  height: 40px;
+  width: 46px;
+  height: 46px;
   overflow: hidden;
 }
 .ytmls-am-menu {

@@ -435,6 +435,15 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open
   height: 30px;
 }
 /* The volume. */
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-volume-icon {
+  width: 34px;
+  height: 34px;
+}
+/* As large as ⌄ at the other end. */
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-account {
+  width: 40px;
+  height: 40px;
+}
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-volume-icon svg:not(#_) {
   width: 24px;
   height: 24px;

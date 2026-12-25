@@ -519,3 +519,14 @@ test('shuffle and repeat: large and bright enough to be seen in the two forms be
   );
   assert.match(css, new RegExp(`${pair} svg:not\\(#_\\) \\{ width: 30px; height: 30px; \\}`));
 });
+
+test('the bar on top: large buttons, as tall as the display, which gives way to them in a narrow window', () => {
+  const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
+  assert.match(
+    css,
+    /grid-template-columns: minmax\(max-content, 1fr\) minmax\(140px, 600px\) minmax\(max-content, 1fr\);/
+  );
+  const buttons = String.raw`:is\(\.ytmls-am-controls, \.ytmls-am-volume\) > \.ytmls-am-btn`;
+  assert.match(css, new RegExp(`\\.ytmls-am-toolbar ${buttons} \\{ width: 42px; height: 42px; \\}`));
+  assert.match(css, new RegExp(`#ytmls-am ${buttons} svg \\{ width: 26px; height: 26px; \\}`));
+});
