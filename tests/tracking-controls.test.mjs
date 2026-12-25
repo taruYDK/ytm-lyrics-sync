@@ -683,6 +683,12 @@ test('timing pane: small — one line a part, the two buttons side by side; no p
   assert.match(js, /setPropIfChanged\(reset, 'hidden', !customPointCount\);/);
   assert.match(glass, /#ytmls-panel > #ytmls-track-offset-popover \{[^}]*max-width: 600px;/);
   assert.match(read('style').replace(/\s+/g, ' '), /#ytmls-panel #ytmls-tools-pane \{[^}]*max-width: 600px;/);
+  // Under 歌詞候補 and "…", which they unfold from (at the left they flew across the page).
+  assert.match(read('style').replace(/\s+/g, ' '), /#ytmls-panel #ytmls-tools-pane \{[^}]*margin-left: auto;/);
+  assert.match(
+    glass,
+    /#ytmls-panel > #ytmls-track-offset-popover \{[^}]*margin: 8px var\(--ytmls-tools-inset, 0px\) 0 auto;/
+  );
 });
 
 test('timing pane: each correction shows the lyric at its start', () => {

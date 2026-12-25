@@ -2051,9 +2051,10 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
   top: auto !important;
   z-index: 3;
   flex: 0 0 auto;
-  width: auto !important;
+  box-sizing: border-box;
+  width: calc(100% - var(--ytmls-tools-inset, 0px)) !important;
   max-width: 600px;
-  margin: 8px var(--ytmls-tools-inset, 0px) 0 0;
+  margin: 8px var(--ytmls-tools-inset, 0px) 0 auto;
   max-height: calc(100% - 60px);
   overflow-y: auto;
 }

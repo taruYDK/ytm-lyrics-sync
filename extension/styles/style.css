@@ -2101,11 +2101,13 @@ html:not(.ytmls-extra-motion-disabled)
   opacity: 0.78;
 }
 
-/* Panes under 歌詞候補 / その他 (candidates, manual search, editing, readings …): from the source
-   label's left edge, up to the buttons' right edge, and as tall as their content, so they do not
-   scroll inside. Only a pane taller than the whole lyrics area scrolls (the lyrics give way under it). */
+/* Panes under 歌詞候補 / その他 (candidates, manual search, editing, readings …): under those buttons,
+   their right edge on the buttons' (they unfold in place; at the left they flew across the page from the
+   button), and as tall as their content, so they do not scroll inside. Only a pane taller than the whole lyrics area scrolls (the lyrics give way under it). */
 #ytmls-panel #ytmls-tools-pane {
-  margin-left: 0;
+  box-sizing: border-box;
+  margin-left: auto;
+  width: calc(100% - var(--ytmls-tools-inset, 0px));
   max-width: 600px; /* no wider in a large window, like タイミング調整 */
   flex: 0 0 auto;
   /* The lyrics area's height less the row of buttons above (about 42px) and a little room. */
