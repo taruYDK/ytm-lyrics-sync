@@ -344,6 +344,7 @@ test('a candidate chosen during the search is not reported as missing when the s
     clearLyricsForNewTrack() {
       STATE.isSearching = true;
     },
+    playerIsOnSong: () => true,
     getTrackDuration: async () => 200,
     inferTrackLanguage: () => 'ja',
     waitForNativeLyrics: async () => null,
@@ -766,4 +767,51 @@ test('timing pane: no buttons that shift the whole song (each part has its own);
     const text = fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
     assert.doesNotMatch(text, /data-nudge|nudgeTiming|nudgeCurrentTrackTiming|track-nudge|全体を0\.1秒/, name);
   }
+});
+
+test('pressing 次へ quickly: a song the player has already left is not searched, and coming back to it shows its lyrics', async () => {
+  let live = 'later';
+  const shown = [];
+  const begun = {local: 0};
+  const STATE = {
+    manualSearchOverridesLoaded: true,
+    pinnedLyricsLoaded: true,
+    localLyricsLoaded: true,
+    lastTrackKey: null,
+    searchGeneration: 0,
+    lyricsCache: new Map(),
+    videoIdChangedAt: 0
+  };
+  const c = vm.createContext({
+    STATE,
+    performance,
+    getVideoElement: () => null,
+    getFreshPlayerSnapshot: () => (live ? {videoId: live, playerState: 1} : null),
+    getVideoId: () => '',
+    getPlayerVideoIdFromDom: () => '',
+    getStablePlaybackVideoId: () => 'song',
+    getTrackInfo: () => ({videoId: 'song', title: '曲', artist: '歌手'}),
+    effectiveSearchInfo: i => i,
+    titlesLikelySame: () => false,
+    openLyricsTabForTrack() {},
+    updateLyricsToolsUi() {},
+    getLocalLyricsEntry: () => ({updatedAt: 1}),
+    getPinnedLyricsEntry: () => null,
+    localLyricsResult: () => (begun.local++, {lines: [{time: 1}], syncLevel: 'line'}),
+    lyricCandidateIdentity: () => 'local',
+    upsertLyricsCandidate() {},
+    lyricsCacheKey: () => ''
+  });
+  vm.runInContext(source('lyrics-show.js') + source('track-search.js'), c);
+  c.applyLyricsResult = (result, info) => c.playerIsOnSong(info.videoId) && Boolean(shown.push(info.videoId));
+  await c.checkTrackChange();
+  assert.equal(begun.local, 0);
+  assert.equal(STATE.lastTrackKey, null, 'not taken as searched');
+  live = 'song';
+  await c.checkTrackChange();
+  assert.deepEqual([...shown], ['song']);
+  // Without a word from the player: the song last known as playing.
+  live = '';
+  assert.equal(c.playerIsOnSong('song'), true);
+  assert.equal(c.playerIsOnSong('other'), false);
 });

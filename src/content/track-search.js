@@ -20,6 +20,9 @@ async function checkTrackChange() {
     return;
   }
   if (!lyricsReady && !songHasSettled(key)) return;
+  // Pressing 次へ quickly: the player can already be on a later song. Its lyrics would be refused
+  // (applyLyricsResult), and coming back to this song at once found it already searched: no lyrics.
+  if (!playerIsOnSong(info.videoId)) return;
 
   const search = beginSongSearch(info, key);
   if (showSavedLyrics(search) || showCachedLyrics(search)) return;
