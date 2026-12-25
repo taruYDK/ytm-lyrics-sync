@@ -115,7 +115,7 @@ test('Lyrics panes: Mac dialog button order, red delete actions, a plain file bu
   assert.equal((panel.match(/ytmls-tools-secondary ytmls-tools-destructive/g) || []).length, 2);
   assert.match(
     panel,
-    /paneButton\('ファイルを選択…', 'ytmls-tools-secondary ytmls-actions-end', \(\) => input\.click\(\)\)/
+    /paneButton\('ファイルを選択', 'ytmls-tools-secondary ytmls-actions-end', \(\) => input\.click\(\)\)/
   );
   assert.match(panel, /className: 'ytmls-local-lrc-file',\s*hidden: true,/);
   assert.match(
@@ -215,7 +215,7 @@ test('Panes from the "…" menu: titled as the menu items, round fields for 別�
     /const titleInput = addField\('song', '曲名',[^;]*;\s*const artistInput = addField\('artist', 'アーティスト',/
   );
   assert.match(panel, /className: 'ytmls-tools-primary', textContent: '検索'/);
-  assert.match(panel, /const remove = paneButton\('歌詞を削除…',/);
+  assert.match(panel, /const remove = paneButton\('歌詞を削除',/);
   const readings = read('src/content/readings.js');
   assert.match(readings, /openToolsPane\('readings', 'ふりがなを編集'\)/);
   assert.match(readings, /reset\.setAttribute\('aria-label', '自動の読みに戻す'\);\s*reset\.hidden = true;/);

@@ -2856,7 +2856,7 @@ function renderLocalLyricsPane(options = {}) {
     if (applyLocalLyricsNow(info, stored.result) && save.isConnected) closeLyricsToolsPane();
     if (typeof showSavedPop === 'function') showSavedPop();
   });
-  const remove = paneButton('歌詞を削除…', 'ytmls-tools-secondary ytmls-tools-destructive', async () => {
+  const remove = paneButton('歌詞を削除', 'ytmls-tools-secondary ytmls-tools-destructive', async () => {
     if (!window.confirm('自分で追加した歌詞を削除しますか？')) return;
     remove.disabled = true;
     const removed = await deleteLocalLyricsEntry(videoId);
@@ -2900,7 +2900,7 @@ function localLyricsDraft(videoId, supplied) {
   return getLocalLyricsEntry(videoId)?.rawLrc || '';
 }
 
-// An ordinary button (ファイルを選択…) opens the file picker; the browser's own file control
+// An ordinary button (ファイルを選択) opens the file picker; the browser's own file control
 // (Choose File / No file chosen, in English) stays hidden. The message under the text names the file.
 function lrcFileButton(message, use) {
   const input = panelPart('input', {
@@ -2924,7 +2924,7 @@ function lrcFileButton(message, use) {
       message.say('LRCファイルを読み込めませんでした。', true);
     }
   });
-  const choose = paneButton('ファイルを選択…', 'ytmls-tools-secondary ytmls-actions-end', () => input.click());
+  const choose = paneButton('ファイルを選択', 'ytmls-tools-secondary ytmls-actions-end', () => input.click());
   return [choose, input];
 }
 
