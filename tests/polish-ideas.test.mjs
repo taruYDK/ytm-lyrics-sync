@@ -120,16 +120,13 @@ test('the outro next-song card plays that song when pressed (or Enter / Space)',
 test('a song without lyrics gets the next-song card in its last 20 seconds (without dimming the panel)', () => {
   const js = read('src/content/outro-next.js');
   assert.match(js, /const NO_LYRICS_OUTRO_SECONDS = 20;/);
-  assert.match(js, /if \(STATE\.lines\?\.length\) return;/);
-  assert.match(
-    js,
-    /duration > 40 && Number\.isFinite\(time\) && time >= duration - NO_LYRICS_OUTRO_SECONDS && time < duration/
-  );
+  assert.match(js, /STATE\.lines\?\.length \? LYRICS_END_SECONDS : NO_LYRICS_OUTRO_SECONDS/);
+  assert.match(js, /duration > 40 && Number\.isFinite\(time\) && time >= duration - seconds && time < duration/);
   assert.doesNotMatch(
-    js.slice(js.indexOf('function checkNoLyricsOutro'), js.indexOf('// ---------- 次の曲までのカウントダウンバー')),
+    js.slice(js.indexOf('function checkSongEnd'), js.indexOf('// ---------- 次の曲までのカウントダウンバー')),
     /setLyricsOutro|dataset\.outro/
   );
-  assert.match(read('src/content/main.js'), /tickPart\("checkNoLyricsOutro", checkNoLyricsOutro\)/);
+  assert.match(read('src/content/main.js'), /tickPart\("checkSongEnd", checkSongEnd\)/);
 });
 
 test('when the song changes to the outro card song, its cover takes off at once and grows into the big cover', () => {
@@ -187,7 +184,7 @@ test('review 16: a fading tint is not reused, the same song flies again later, t
 test('review 16: a song without lyrics retries its card, and the fullscreen view opened in its outro gets one', () => {
   assert.match(
     read('src/content/outro-next.js'),
-    /if \(outro && !outroNextSong && performance\.now\(\) - noLyricsOutroTriedAt > 2000\)/
+    /if \(!due \|\| outroNextSong \|\| performance\.now\(\) - outroNextTriedAt <= 2000\) return;/
   );
 });
 
@@ -208,13 +205,10 @@ test('fullscreen, a song without lyrics: with the controls faded, the artwork co
 });
 
 test("review 19: turning the extension off in an outro takes the card and its colour away; no card from the last song's leftover time", () => {
-  assert.match(
-    read('src/content/settings.js'),
-    /else if \(STATE\.lyricsOutro && typeof setLyricsOutro === "function"\) setLyricsOutro\(false\);/
-  );
+  assert.match(read('src/content/settings.js'), /else if \(typeof endNextSong === "function"\) endNextSong\(\);/);
   assert.match(
     read('src/content/outro-next.js'),
-    /const settled = performance\.now\(\) - noLyricsSongSince > 3000;\s*const outro = settled &&/
+    /const settled = performance\.now\(\) - songEndIdSince > 3000;[\s\S]*songEndNear =\s*settled &&/
   );
 });
 

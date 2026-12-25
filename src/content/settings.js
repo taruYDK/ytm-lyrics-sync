@@ -135,7 +135,7 @@ function applySettingChanges(changes) {
     if (STATE.enabled) STATE.lastTrackKey = null;
     // Turned off in an outro: the next-song card and its colour in the background go too (the
     // tick that would take them away stops with the extension).
-    else if (STATE.lyricsOutro && typeof setLyricsOutro === 'function') setLyricsOutro(false);
+    else if (typeof endNextSong === 'function') endNextSong();
     applySettings();
     tick();
   }
@@ -147,7 +147,7 @@ function applySettingChanges(changes) {
   if (changes.lyricsWeight || changes.lyricsSpacing) applyLyricsTypeSettings();
   // Turned on in the outro: the card comes now; turned off: it goes.
   if (changes.outroNextSong && typeof showOutroNext === 'function') {
-    void showOutroNext(STATE.outroNextSong && STATE.lyricsOutro);
+    void showOutroNext(STATE.outroNextSong && nextSongDue());
   }
   if (changes.focusFade) {
     applySettings();

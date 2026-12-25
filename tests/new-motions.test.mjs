@@ -156,6 +156,7 @@ function outroContext({
     practiceFullscreen: null,
     requestAnimationFrame() {},
     setTimeout,
+    performance,
     nextQueueSong: () => next,
     requestQueueIds: async () => [],
     readPrefetchedLyrics: id => (id === next?.videoId ? prefetched : null)
@@ -199,6 +200,52 @@ test('outro next: nothing with 1 曲リピート, no next song, or once the outr
   const plain = outroContext();
   await plain.context.showOutroNext(true);
   assert.equal(plain.appended[0].children[1].children[2].hidden, true);
+});
+
+test('outro next: the card also comes near the end of a song sung to the end or without times, and is asked for again', async () => {
+  let clock = 10000;
+  let time = 100;
+  const at = async (o, seconds, wait = 5000) => {
+    time = seconds;
+    clock += wait;
+    o.context.checkSongEnd();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    return o.appended.length;
+  };
+  const song = (state, answers = () => []) => {
+    const o = outroContext();
+    Object.assign(o.context, {
+      performance: {now: () => clock},
+      requestQueueIds: async () => answers(),
+      getVideoElement: () => ({addEventListener() {}, removeEventListener() {}}),
+      getAuthoritativeDuration: () => 200,
+      getAuthoritativePlaybackTime: () => time,
+      getAuthoritativeVideoId: () => 'NOWNOWNOW01'
+    });
+    Object.assign(o.context.STATE, {lyricsOutro: false, ...state});
+    o.context.checkSongEnd();
+    return o;
+  };
+  // With lyrics (timed and still being sung, or without times): the last 10 seconds.
+  for (const hasSync of [true, false]) {
+    const o = song({hasSync, lines: [{text: 'a'}]});
+    assert.equal(await at(o, 185), 0);
+    assert.equal(await at(o, 191), 1);
+    assert.equal(o.context.STATE.lyricsOutro, false, 'not dimmed');
+    // The last line ends after the card came: not built anew.
+    o.context.STATE.lyricsOutro = true;
+    await o.context.showOutroNext(true);
+    assert.equal(await at(o, 199), 1);
+  }
+  // Without lyrics: the last 20.
+  assert.equal(await at(song({lines: []}), 185), 1);
+  // The queue did not answer in a song's own outro: asked again after 2 seconds.
+  let asked = 0;
+  const late = song({hasSync: true, lines: [{text: 'a'}], lyricsOutro: true});
+  late.context.nextQueueSong = () => (asked++ ? {videoId: 'NEXTNEXT001', title: '次の曲'} : null);
+  assert.equal(await at(late, 150), 0);
+  assert.equal(await at(late, 151, 1000), 0);
+  assert.equal(await at(late, 153, 2000), 1);
 });
 
 test('outro next: its own setting (on at first, kept in backups); off shows no card', async () => {

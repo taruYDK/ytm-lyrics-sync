@@ -336,7 +336,7 @@ function fullscreenShowsThisSong(box) {
   if (!STATE.enabled) return true;
   if (!STATE.lines.length) {
     markFullscreen(box, 'outro', 'false');
-    if (STATE.lyricsOutro && typeof placeOutroNextCards === 'function') placeOutroNextCards();
+    if (typeof nextSongDue === 'function' && nextSongDue()) placeOutroNextCards();
     return false;
   }
   if (box.renderedVideoId && box.renderedVideoId !== STATE.displayedVideoId) return false;
@@ -355,7 +355,8 @@ function markFullscreenView(box, tracking, index) {
   markFullscreen(box, 'focusFade', tracking && index >= 0 && STATE.focusFade !== false ? 'on' : 'off');
   const outro = Boolean(tracking && STATE.lyricsOutro);
   markFullscreen(box, 'outro', String(outro));
-  if (outro && typeof placeOutroNextCards === 'function') placeOutroNextCards();
+  // Also while the last line is still being sung (checkSongEnd), without the dimming.
+  if (tracking && typeof nextSongDue === 'function' && nextSongDue()) placeOutroNextCards();
 }
 
 function markFullscreenLines(list, before, index) {

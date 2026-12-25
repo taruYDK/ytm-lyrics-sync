@@ -154,7 +154,7 @@ test('fullscreen: a song without lyrics after an outro does not keep the outro d
   const practice = featureSource('practice');
   assert.match(
     practice,
-    /if\(!STATE\.lines\.length\)\{markFullscreen\(box,'outro','false'\);if\(STATE\.lyricsOutro&&typeof placeOutroNextCards==='function'\)placeOutroNextCards\(\);return false;\}/
+    /if\(!STATE\.lines\.length\)\{markFullscreen\(box,'outro','false'\);if\(typeof nextSongDue==='function'&&nextSongDue\(\)\)placeOutroNextCards\(\);return false;\}/
   );
   // The leaving copy starts as faint as the list was.
   assert.match(practice, /ghost\.animate\(\[\{transform:'translateY\(0\)',opacity\},/);

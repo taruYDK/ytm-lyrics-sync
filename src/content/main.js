@@ -31,7 +31,7 @@ function tickMeasured() {
 
   if (STATE.enabled) {
     tickPart('detectImmediateTrackTransition', detectImmediateTrackTransition);
-    if (typeof checkNoLyricsOutro === 'function') tickPart('checkNoLyricsOutro', checkNoLyricsOutro);
+    if (typeof checkSongEnd === 'function') tickPart('checkSongEnd', checkSongEnd);
     if (typeof checkOutroCoverFlight === 'function') tickPart('checkOutroCoverFlight', checkOutroCoverFlight);
 
     // 歌詞取得前(hasSync=false)でも遷移ガードを必ず進める。

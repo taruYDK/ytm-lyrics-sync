@@ -599,7 +599,7 @@ function setLyricsOutro(outro) {
   const value = outro ? 'true' : 'false';
   const panel = typeof panelEl !== 'undefined' ? panelEl : null;
   if (panel && panel.dataset.outro !== value) panel.dataset.outro = value;
-  if (typeof showOutroNext === 'function') void showOutroNext(outro);
+  if (typeof showOutroNext === 'function') void showOutroNext(nextSongDue());
 }
 
 // Leaving a line: its last word no longer counts as the one being sung (it kept the current word's

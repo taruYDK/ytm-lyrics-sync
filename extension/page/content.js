@@ -1126,7 +1126,7 @@ function applySettingChanges(changes) {
     if (STATE.enabled) STATE.lastTrackKey = null;
     // Turned off in an outro: the next-song card and its colour in the background go too (the
     // tick that would take them away stops with the extension).
-    else if (STATE.lyricsOutro && typeof setLyricsOutro === 'function') setLyricsOutro(false);
+    else if (typeof endNextSong === 'function') endNextSong();
     applySettings();
     tick();
   }
@@ -1138,7 +1138,7 @@ function applySettingChanges(changes) {
   if (changes.lyricsWeight || changes.lyricsSpacing) applyLyricsTypeSettings();
   // Turned on in the outro: the card comes now; turned off: it goes.
   if (changes.outroNextSong && typeof showOutroNext === 'function') {
-    void showOutroNext(STATE.outroNextSong && STATE.lyricsOutro);
+    void showOutroNext(STATE.outroNextSong && nextSongDue());
   }
   if (changes.focusFade) {
     applySettings();
@@ -5160,7 +5160,7 @@ function renderLines(options = {}) {
   listEl.innerHTML = '';
   STATE.currentIndex = -1;
   STATE.currentWordIndex = -1;
-  if (STATE.lyricsOutro && typeof setLyricsOutro === 'function') setLyricsOutro(false);
+  if (typeof endNextSong === 'function') endNextSong();
   // The first time this song's lines are shown (not when they are drawn again for the same song).
   if (STATE.lines.length && motionTrack && motionTrack !== lyricsStaggerTrack) {
     lyricsStaggerTrack = motionTrack;
@@ -9149,61 +9149,72 @@ async function showOutroNext(on) {
   ) {
     return;
   }
+  outroNextTriedAt = performance.now();
   const trackKey = STATE.lastTrackKey;
+  // Shown already (the lyrics ended after the card had come): its countdown goes on.
+  if (outroNextSong && outroNextSong.trackKey === trackKey) return;
   let song = null;
   try {
     song = nextQueueSong(await requestQueueIds());
   } catch (_) {
     song = null;
   }
-  if (token !== outroNextToken || !STATE.lyricsOutro || STATE.lastTrackKey !== trackKey || !song) return;
+  if (token !== outroNextToken || !nextSongDue() || STATE.lastTrackKey !== trackKey || !song) return;
   // Where the countdown bar starts: the moment the outro began (it fills up to the song's end).
   const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
   const from = typeof getAuthoritativePlaybackTime === 'function' ? Number(getAuthoritativePlaybackTime(media)) : NaN;
-  outroNextSong = {...song, ...outroLyricsKnown(song.videoId), from};
+  outroNextSong = {...song, ...outroLyricsKnown(song.videoId), from, trackKey};
   watchOutroCountdown(media);
   placeOutroNextCards();
 }
 
-// A song without lyrics has no "after the last line" (tracking.js lyricsOutroReached never runs), so
-// its card never came. For it, the last 20 seconds count as the outro (songs over 40 s). Only the
-// card: the panel's dimming of the lyrics (data-outro) stays off, it would dim この曲の歌詞はありません.
+// The outro (STATE.lyricsOutro, tracking.js) starts after the last sung line, so some songs never had one
+// and their card never came: without lyrics, with lyrics without times, and sung to the very end. For them
+// the end of the song counts: the last 20 seconds, or the last 10 where there are lyrics to read (songs
+// over 40 s). Only the card: the lyrics are not dimmed (data-outro stays off).
 const NO_LYRICS_OUTRO_SECONDS = 20;
-let noLyricsOutroTriedAt = 0;
-let noLyricsSongId = '';
-let noLyricsSongSince = 0;
-function checkNoLyricsOutro() {
-  if (STATE.lines?.length) return; // the lyrics' own outro (tracking.js) decides
+const LYRICS_END_SECONDS = 10;
+let songEndNear = false;
+let outroNextTriedAt = 0;
+let songEndId = '';
+let songEndIdSince = 0;
+function nextSongDue() {
+  return Boolean(STATE.lyricsOutro || songEndNear);
+}
+// The card and its colour go now (the extension turned off, the lines drawn anew).
+function endNextSong() {
+  if (!nextSongDue()) return;
+  songEndNear = false;
+  setLyricsOutro(false);
+}
+function checkSongEnd() {
   const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
   const duration = Number(typeof getAuthoritativeDuration === 'function' ? getAuthoritativeDuration(media) : NaN);
   const time = Number(typeof getAuthoritativePlaybackTime === 'function' ? getAuthoritativePlaybackTime(media) : NaN);
   // Just after the song changes, the player can keep the last song's end time for a moment: that is not
   // this song's end (a card for the song after next came up and went).
   const id = typeof getAuthoritativeVideoId === 'function' ? String(getAuthoritativeVideoId() || '') : '';
-  if (id !== noLyricsSongId) {
-    noLyricsSongId = id;
-    noLyricsSongSince = performance.now();
+  if (id !== songEndId) {
+    songEndId = id;
+    songEndIdSince = performance.now();
   }
-  const settled = performance.now() - noLyricsSongSince > 3000;
-  const outro =
+  const settled = performance.now() - songEndIdSince > 3000;
+  const seconds = STATE.lines?.length ? LYRICS_END_SECONDS : NO_LYRICS_OUTRO_SECONDS;
+  const was = nextSongDue();
+  songEndNear =
     settled &&
     Number.isFinite(duration) &&
     duration > 40 &&
     Number.isFinite(time) &&
-    time >= duration - NO_LYRICS_OUTRO_SECONDS &&
+    time >= duration - seconds &&
     time < duration;
-  if (STATE.lyricsOutro === outro) {
-    // Still in the outro and no card yet: the first try gave up (the song's details changed while its
-    // lyrics were still being looked for, or the queue did not answer). Try again every 2 s.
-    if (outro && !outroNextSong && performance.now() - noLyricsOutroTriedAt > 2000) {
-      noLyricsOutroTriedAt = performance.now();
-      void showOutroNext(true);
-    }
-    return;
+  const due = nextSongDue();
+  if (was === due) {
+    // Due and no card yet: the last try gave up (the queue did not answer or was being redrawn, or the
+    // song's details changed meanwhile). Try again every 2 s.
+    if (!due || outroNextSong || performance.now() - outroNextTriedAt <= 2000) return;
   }
-  STATE.lyricsOutro = outro;
-  noLyricsOutroTriedAt = performance.now();
-  void showOutroNext(outro);
+  void showOutroNext(due);
 }
 
 // ---------- 次の曲カードのジャケットが、大きいジャケットへ飛んでいく ----------
@@ -9595,7 +9606,7 @@ function showOutroTint(song) {
   image.crossOrigin = 'anonymous';
   image.decoding = 'async';
   image.onload = () => {
-    if (outroTintKey !== key || !STATE.lyricsOutro) return;
+    if (outroTintKey !== key || !nextSongDue()) return;
     try {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 12;
@@ -10287,7 +10298,7 @@ function setLyricsOutro(outro) {
   const value = outro ? 'true' : 'false';
   const panel = typeof panelEl !== 'undefined' ? panelEl : null;
   if (panel && panel.dataset.outro !== value) panel.dataset.outro = value;
-  if (typeof showOutroNext === 'function') void showOutroNext(outro);
+  if (typeof showOutroNext === 'function') void showOutroNext(nextSongDue());
 }
 
 // Leaving a line: its last word no longer counts as the one being sung (it kept the current word's
@@ -12925,7 +12936,7 @@ function fullscreenShowsThisSong(box) {
   if (!STATE.enabled) return true;
   if (!STATE.lines.length) {
     markFullscreen(box, 'outro', 'false');
-    if (STATE.lyricsOutro && typeof placeOutroNextCards === 'function') placeOutroNextCards();
+    if (typeof nextSongDue === 'function' && nextSongDue()) placeOutroNextCards();
     return false;
   }
   if (box.renderedVideoId && box.renderedVideoId !== STATE.displayedVideoId) return false;
@@ -12944,7 +12955,8 @@ function markFullscreenView(box, tracking, index) {
   markFullscreen(box, 'focusFade', tracking && index >= 0 && STATE.focusFade !== false ? 'on' : 'off');
   const outro = Boolean(tracking && STATE.lyricsOutro);
   markFullscreen(box, 'outro', String(outro));
-  if (outro && typeof placeOutroNextCards === 'function') placeOutroNextCards();
+  // Also while the last line is still being sung (checkSongEnd), without the dimming.
+  if (tracking && typeof nextSongDue === 'function' && nextSongDue()) placeOutroNextCards();
 }
 
 function markFullscreenLines(list, before, index) {
@@ -15406,7 +15418,7 @@ function tickMeasured() {
 
   if (STATE.enabled) {
     tickPart('detectImmediateTrackTransition', detectImmediateTrackTransition);
-    if (typeof checkNoLyricsOutro === 'function') tickPart('checkNoLyricsOutro', checkNoLyricsOutro);
+    if (typeof checkSongEnd === 'function') tickPart('checkSongEnd', checkSongEnd);
     if (typeof checkOutroCoverFlight === 'function') tickPart('checkOutroCoverFlight', checkOutroCoverFlight);
 
     // 歌詞取得前(hasSync=false)でも遷移ガードを必ず進める。
