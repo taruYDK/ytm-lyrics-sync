@@ -352,7 +352,7 @@ html.ytmls-am:not(.ytmls-am-page-open, .ytmls-am-page-moving)
 .ytmls-am-shuffle,
 .ytmls-am-repeat {
   position: relative;
-  color: rgb(var(--am-ink) / 0.6) !important;
+  color: rgb(var(--am-ink) / 0.85) !important;
 }
 /* On (repeat all / one, shuffle on): only the lines take a colour, a lighter red than the accent: these
    thin lines have no ground of their own over the artwork's colours. */
@@ -2799,7 +2799,7 @@ html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-av:not
 .ytmls-full-transport :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat) {
   width: 40px;
   height: 40px;
-  color: rgb(255 255 255 / 0.55);
+  color: rgb(255 255 255 / 0.85);
 }
 .ytmls-full-transport :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat).is-active {
   color: var(--am-on, #ff7389);
@@ -3990,16 +3990,16 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
     #ytmls-fullscreen.ytmls-full-mac[data-look]
     .ytmls-full-transport
     :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat) {
-    width: 46px;
-    height: 46px;
+    width: 50px;
+    height: 50px;
   }
   html
     #ytmls-fullscreen.ytmls-full-mac[data-look]
     .ytmls-full-transport
     :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat)
     svg {
-    width: 24px;
-    height: 24px;
+    width: 32px;
+    height: 32px;
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-volume .ytmls-am-btn {
     width: 38px;

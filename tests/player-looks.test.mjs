@@ -509,3 +509,13 @@ test('shuffle and repeat that are on: only the lines take the colour, no round g
   );
   assert.match(css, /\.ytmls-full-transport-repeat\)\.is-active \{ color: var\(--am-on, #ff7389\); \}/);
 });
+
+test('shuffle and repeat: large and bright enough to be seen in the two forms below the artwork', () => {
+  const css = read('extension/styles/player-looks.css').replace(/\s+/g, ' ');
+  const pair = String.raw`:is\(\.ytmls-am-shuffle, \.ytmls-am-repeat\)`;
+  assert.match(
+    css,
+    new RegExp(`${pair} \\{ width: 48px; height: 48px; margin-inline: -4px; color: rgb\\(255 255 255 / 0\\.88\\)`)
+  );
+  assert.match(css, new RegExp(`${pair} svg:not\\(#_\\) \\{ width: 30px; height: 30px; \\}`));
+});

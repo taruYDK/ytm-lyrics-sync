@@ -415,9 +415,10 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open
   #ytmls-am
   .ytmls-am-controls
   > :is(.ytmls-am-shuffle, .ytmls-am-repeat) {
-  width: 36px;
-  height: 36px;
-  color: rgb(255 255 255 / 0.7) !important;
+  width: 48px;
+  height: 48px;
+  margin-inline: -4px;
+  color: rgb(255 255 255 / 0.88) !important;
 }
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open
   #ytmls-am
@@ -430,13 +431,13 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open
   .ytmls-am-controls
   > :is(.ytmls-am-shuffle, .ytmls-am-repeat)
   svg:not(#_) {
-  width: 20px;
-  height: 20px;
+  width: 30px;
+  height: 30px;
 }
 /* The volume. */
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-volume-icon svg:not(#_) {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-volume {
   position: absolute;
