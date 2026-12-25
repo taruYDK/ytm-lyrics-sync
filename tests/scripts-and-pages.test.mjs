@@ -314,10 +314,7 @@ test('leaving a line clears its current word; jumping back un-sings the lines in
 test('outside review fixes: a failed update check says so; one Better Lyrics sign-in at a time; fade-out pauses first; no look-ahead on repeat-one', () => {
   const check = read('extension/popup/update-check.js');
   assert.doesNotMatch(check, /if \(latest\.version\) delete latest\.error;/);
-  assert.match(
-    check,
-    /\} else if \(latest\.error\) say\('確認できませんでした。あとで試してください。'\);/
-  );
+  assert.match(check, /\} else if \(latest\.error\) say\('確認できませんでした。あとで試してください。'\);/);
   assert.match(
     read('extension/background/update-service.js'),
     /next = \{\.\.\.\(latest \|\| \{\}\), checkedAt: Date\.now\(\), error: true\};/

@@ -388,7 +388,7 @@ test('switch lens: styles only under html.ytmls-switch-lens, loaded in the setti
 
 test('slider lens: settings, timing and volume knobs are a wide lens only while held, stretched by speed', () => {
   const stretch =
-    /scale\(calc\(2(\.1)? \* \(1 \+ var\(--ytmls-lens-stretch, 0\)\)\), calc\((1\.75|2\.1) \* \(1 - var\(--ytmls-lens-stretch, 0\) \* \.45\)\)\)/;
+    /scale\(calc\((2|1\.6) \* \(1 \+ var\(--ytmls-lens-stretch, 0\)\)\), calc\((1\.75|1\.6) \* \(1 - var\(--ytmls-lens-stretch, 0\) \* \.45\)\)\)/;
   assert.match(
     read('popup/popup.css'),
     /html\.ytmls-switch-lens input\[type=\"range\"\]:not\(:disabled\):is\(:active, \.is-lens\)::-webkit-slider-thumb \{\s*transform: scale\(\s*calc\(2 \*/
@@ -399,7 +399,7 @@ test('slider lens: settings, timing and volume knobs are a wide lens only while 
   );
   assert.match(
     read('styles/apple-shell.css'),
-    /\.ytmls-am-volume-slider:is\(\.is-dragging, \.is-lens\) \.ytmls-am-volume-knob \{[^}]*width: 16px;[^}]*transform: scale\(calc\(2\.1 \*/
+    /\.ytmls-am-volume-slider:is\(\.is-dragging, \.is-lens\) \.ytmls-am-volume-knob \{[^}]*width: 16px;[^}]*transform: scale\(calc\(1\.6 \*/
   );
   for (const name of ['popup/popup.css', 'styles/liquid-glass.css', 'styles/apple-shell.css'])
     assert.match(read(name), stretch, name);

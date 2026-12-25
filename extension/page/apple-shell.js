@@ -474,7 +474,7 @@ let tipOwner = null;
 // lyric: shown after the time (the progress bar's tip). beside: the tip starts just right of
 // x instead of being centred on it, so the pointer does not cover it (left of x only when there is
 // no room on the right).
-function showTip(text, x, y, hideAfter = 0, owner = null, {lyric = '', beside = false} = {}) {
+function showTip(text, x, y, hideAfter = 0, owner = null, {lyric = '', beside = false, note = false} = {}) {
   tipOwner = owner;
   if (!tipEl || !tipEl.isConnected) {
     tipEl = document.createElement('div');
@@ -489,6 +489,7 @@ function showTip(text, x, y, hideAfter = 0, owner = null, {lyric = '', beside = 
   lyricEl.hidden = !lyric;
   tipEl.classList.toggle('has-lyric', Boolean(lyric));
   tipEl.classList.toggle('is-beside', Boolean(beside));
+  tipEl.classList.toggle('is-note', note);
   // Centred on the point, kept inside the window by its own width (a longer tip, such as the volume
   // with what 曲ごとの音量をそろえる does, ran off the right edge by the volume slider).
   const half = (tipEl.offsetWidth || 48) / 2;
@@ -559,10 +560,10 @@ function createVolumeControl(className = '') {
       pointed
         ? Math.min(rect.right, Math.max(rect.left, pointerX))
         : rect.left + rect.width * (muted ? 0 : volume / 100),
-      tipAbove(slider) ?? rect.bottom + 6,
+      tipAbove(slider) ?? (slider.closest('.ytmls-am-capsule') || slider).getBoundingClientRect().bottom + 6,
       hideAfter,
       slider,
-      {lyric: level, beside: pointed && 'left'}
+      {lyric: level, beside: pointed && 'left', note: true}
     );
   };
   const fromPointer = event => {

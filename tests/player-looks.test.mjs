@@ -531,3 +531,12 @@ test('the bar on top: large buttons, as tall as the display, which gives way to 
   assert.match(css, new RegExp(`\\.ytmls-am-toolbar ${buttons} \\{ width: 42px; height: 42px; \\}`));
   assert.match(css, new RegExp(`#ytmls-am ${buttons} svg \\{ width: 26px; height: 26px; \\}`));
 });
+
+test('volume held at either end: the glass stays inside the capsule, and its number under the capsule', () => {
+  const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
+  assert.match(css, /\.ytmls-am-volume-knob \{[^}]*left: calc\(7px \+ var\(--level\) \* \(100% - 14px\)\);/);
+  assert.match(
+    read('src/apple-shell/controls.js'),
+    /tipAbove\(slider\) \?\? \(slider\.closest\('\.ytmls-am-capsule'\) \|\| slider\)\.getBoundingClientRect\(\)\.bottom \+ 6/
+  );
+});
