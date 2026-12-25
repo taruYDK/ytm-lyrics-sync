@@ -191,7 +191,7 @@ test('a song without lyrics: its note is at the same place in all three forms', 
   );
 });
 
-test('fullscreen: the lyrics begin where they do on the page, and their letters are as large', () => {
+test('fullscreen: the lyrics begin where they do on the page, and their letters are larger', () => {
   const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
   const at = Number(source.match(/const LYRICS_AT = ([\d.]+);/)[1]);
   assert.ok(
@@ -207,14 +207,20 @@ test('fullscreen: the lyrics begin where they do on the page, and their letters 
     css,
     /font-size: calc\(clamp\(28px, min\(4\.1vw, 8\.8vh\), 106px\) \* var\(--ytmls-full-font-scale, 1\)\)/
   );
-  for (const [width, height] of [
-    [1280, 720],
-    [1440, 810],
-    [1920, 1080],
-    [2560, 1440]
+  // The page's letters grow slower than the window: a usual line stays whole (the user: 少しでかすぎ).
+  let before = 0;
+  for (const [width, height, page] of [
+    [980, 700, 32],
+    [1280, 720, 37],
+    [1440, 810, 40],
+    [1920, 1080, 48],
+    [2560, 1440, 59]
   ]) {
-    const full = Math.max(28, Math.min(width * 0.037, height * 0.079, 96)) * 0.9;
-    assert.ok(Math.abs(32 * places('now', {width, height}).text - full) < 1.5, `${width}x${height}: ${full}`);
+    const size = 32 * places('now', {width, height}).text;
+    const full = Math.max(28, Math.min(width * 0.041, height * 0.088, 106)) * 0.9;
+    assert.ok(Math.abs(size - page) < 1, `${width}x${height}: ${size}`);
+    assert.ok(size > before && size < full, `${width}x${height}: ${size} (fullscreen ${full})`);
+    before = size;
   }
 });
 

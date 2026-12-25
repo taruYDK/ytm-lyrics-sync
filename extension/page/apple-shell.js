@@ -3073,8 +3073,9 @@ function playerLookPlaces(look, {width, height, side = 0, video = false, next = 
     lyricsH,
     // As wide as the lyrics in the usual form, beside 歌詞候補 and "…" (140px) in the others.
     tabs: wide - lyrics - end - (look === 'now' ? 12 : 160),
-    // The letters: 32px at 960px (fullscreen's are larger), fewer of them in a low window.
-    text: round(between(1, Math.min(wide / 960, height / 450), 2.7) * 1000) / 1000
+    // The letters: 32px at 960px (fullscreen's are larger), smaller in a low window. They grow slower than
+    // the window (48px at 1912px): in step with it, a usual line broke in two.
+    text: round(between(1, 1 + (Math.min(wide / 960, height / 450) - 1) * 0.5, 2) * 1000) / 1000
   };
   if (look === 'now') {
     // cover: YouTube Music's own size for it. Left to the room below it, it grew step by step.
