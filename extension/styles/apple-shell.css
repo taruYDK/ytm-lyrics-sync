@@ -3252,7 +3252,11 @@ html.ytmls-am
   padding-top: 6px !important;
 }
 /* Rows as in the song menus: 32px, 10px, a 16px icon, 12px, 13px words; the row under the pointer lights up. */
-/* The row's link wraps its item: only the item is shaped and lit (both lit showed two highlights). */
+/* Only the row's inner item is shaped and lit. The row itself (YouTube Music lights it too, with square corners)
+   and the link around the item stay plain: lit as well, the highlight was double, with square corners behind. */
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer) {
+  background: transparent !important;
+}
 html.ytmls-am
   ytmusic-multi-page-menu-renderer
   :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer)
@@ -3428,6 +3432,13 @@ html.ytmls-am
 }
 html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytd-account-item-renderer, ytmusic-account-item-renderer):hover {
   background: rgb(255 255 255 / 0.1) !important;
+}
+/* The row under the pointer: its icon and words white, as in the song menus. */
+html.ytmls-am
+  ytmusic-multi-page-menu-renderer
+  :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer):hover
+  :is(yt-icon, yt-formatted-string) {
+  color: #fff !important;
 }
 /* One account: its picture, the name, and quietly its handle and subscribers. The one in use has the check mark
    (YouTube's blue ring made its picture larger than the others). */

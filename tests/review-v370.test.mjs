@@ -753,6 +753,11 @@ test('account menu: the wrappers around it draw nothing and do not scroll; one h
   assert.match(css, /:hover tp-yt-paper-item \{ background: rgb\(255 255 255 \/ \.1\) !important; \}/);
   assert.match(
     css,
+    /ytmusic-multi-page-menu-renderer :is\(ytmusic-compact-link-renderer, ytd-compact-link-renderer\) \{\s*background: transparent !important;\s*\}/,
+    'YouTube Music lights the row itself too, with square corners'
+  );
+  assert.match(
+    css,
     /ytmusic-toggle-menu-service-item-renderer\) :is\(a, #endpoint\) \{\n\s*padding: 0 !important; background: transparent !important;/
   );
 });
