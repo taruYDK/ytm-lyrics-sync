@@ -98,7 +98,17 @@ html.music-glass::-webkit-scrollbar,
   pointer-events: auto !important;
   cursor: default !important;
 }
-.music-glass ytmusic-player .song-media-controls {
+/* YouTube Music's own layer of buttons over the picture. Gone over the artwork and over an ad (広告をスキップ
+   is below it). Over a video it stays, unseen: it takes the press. Without it one press reached both the
+   video's own player and YouTube Music's, which paused and played again 0.2 s later. */
+.music-glass ytmusic-player:not([video-mode]) .song-media-controls,
+.music-glass ytmusic-player[is-advertisement-playing] .song-media-controls {
+  display: none !important;
+}
+.music-glass ytmusic-player[video-mode]:not([is-advertisement-playing]) .song-media-controls {
+  background: none !important;
+}
+.music-glass ytmusic-player[video-mode]:not([is-advertisement-playing]) .song-media-controls > * {
   display: none !important;
 }
 .music-glass ytmusic-player #song-image::before,

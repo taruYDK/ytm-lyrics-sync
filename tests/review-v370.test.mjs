@@ -894,6 +894,19 @@ test('YouTube Music’s notices: a closed one is not left unseen over the × of 
   assert.match(css, /tp-yt-paper-toast:not\(\.paper-toast-open, \[opened\]\) \{ pointer-events: none !important; \}/);
 });
 
+test('a press on the video reaches YouTube Music’s own layer only (it paused and played again at once)', () => {
+  const css = read('styles/music-glass.css').replace(/\s+/g, ' ');
+  assert.match(
+    css,
+    /ytmusic-player:not\(\[video-mode\]\) \.song-media-controls, \.music-glass ytmusic-player\[is-advertisement-playing\] \.song-media-controls \{ display: none !important; \}/
+  );
+  assert.doesNotMatch(css, /ytmusic-player \.song-media-controls \{ display: none/);
+  assert.doesNotMatch(
+    css,
+    /\[video-mode\]:not\(\[is-advertisement-playing\]\) \.song-media-controls \{[^}]*display: none/
+  );
+});
+
 test('song menus: the icons and the words of every kind of row begin at the same place', () => {
   const css = fs
     .readFileSync(new URL('../extension/styles/apple-shell.css', import.meta.url), 'utf8')
