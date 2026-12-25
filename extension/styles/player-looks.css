@@ -391,6 +391,8 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-controls {
   justify-content: space-between;
 }
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-controls > .ytmls-am-btn {
+  flex: 0 1 auto; /* a low window's artwork is narrow: the buttons give way, not onto each other */
+  min-width: 0;
   width: 46px;
   height: 46px;
   color: #fff !important;
@@ -417,8 +419,14 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open
   > :is(.ytmls-am-shuffle, .ytmls-am-repeat) {
   width: 48px;
   height: 48px;
-  margin-inline: -4px;
   color: rgb(255 255 255 / 0.88) !important;
+}
+/* Outwards only: inwards it would lay them over the next button where there is no room between. */
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-controls > .ytmls-am-shuffle {
+  margin-left: -4px;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-controls > .ytmls-am-repeat {
+  margin-right: -4px;
 }
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open
   #ytmls-am
