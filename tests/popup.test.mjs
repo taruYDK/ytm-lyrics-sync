@@ -280,3 +280,47 @@ test('update check: compares versions, asks GitHub at most every 12 hours, and c
   assert.equal(isNewer('v3.5.0', '3.5.1'), false);
   assert.equal(isNewer('v3.10.0', '3.9.9'), true);
 });
+
+test('更新の確認: switched off while it is asking, 今すぐ確認 stays unusable and it says so', async () => {
+  const source = readFileSync(new URL('../extension/popup/update-check.js', import.meta.url), 'utf8');
+  const element = () => ({
+    listeners: {},
+    addEventListener(type, fn) {
+      this.listeners[type] = fn;
+    },
+    append() {}
+  });
+  const parts = {
+    updateStatus: element(),
+    updateCheckNow: element(),
+    updateCheckToggle: element(),
+    updatePill: element()
+  };
+  const stored = {};
+  let answer;
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const context = vm.createContext({
+    AbortController,
+    setTimeout,
+    clearTimeout,
+    document: {getElementById: id => parts[id], createElement: element},
+    fetch: () => new Promise(resolve => (answer = resolve)),
+    chrome: {
+      runtime: {getManifest: () => ({version: '3.8.6'})},
+      storage: {
+        local: {get: async defaults => ({...defaults, ...stored}), set: async items => Object.assign(stored, items)}
+      }
+    }
+  });
+  vm.runInContext(source, context);
+  await settle();
+  assert.ok(answer, 'it asks when opened');
+  parts.updateCheckToggle.checked = false;
+  await parts.updateCheckToggle.listeners.change();
+  answer({ok: true, json: async () => ({tag_name: 'v9.9.9'})});
+  await settle();
+  await settle();
+  assert.equal(parts.updateCheckNow.disabled, true);
+  assert.equal(parts.updateStatus.textContent, '確認しない設定です。');
+  assert.equal(parts.updatePill.hidden, true);
+});
