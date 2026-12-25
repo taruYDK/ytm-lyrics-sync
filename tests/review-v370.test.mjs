@@ -888,6 +888,21 @@ test('song menus: a row YouTube Music hides (its inner item hidden) takes no roo
   assert.match(css, /ytmusic-menu-service-item-download-renderer\):not\(#_\) \{ min-height: 0 !important; \}/);
 });
 
+test('song menus: the icons and the words of every kind of row begin at the same place', () => {
+  const css = fs
+    .readFileSync(new URL('../extension/styles/apple-shell.css', import.meta.url), 'utf8')
+    .replace(/\s+/g, ' ');
+  assert.match(
+    css,
+    /:is\(ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer\):not\(#_\) \{ padding: 0 16px 0 10px !important; \}/
+  );
+  assert.match(
+    css,
+    /yt-icon:is\(\.icon, \.primary-entry-icon, \.secondary-entry-icon\):not\(#_\) \{ flex: none; margin: 8px 12px 8px 0 !important; \}/
+  );
+  assert.match(css, /\.text:not\(#_\) \{ margin: 0 !important; \}/);
+});
+
 test('lyric hover plate fits: desktop lyrics keep a 12px left margin, the plate reaches 10px into it', () => {
   assert.match(
     read('styles/lyrics-position.css'),

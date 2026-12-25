@@ -1700,6 +1700,35 @@ html.ytmls-am
   ):not(#_) {
   min-height: 0 !important;
 }
+/* One line of icons, one of words, one height. YouTube Music's kinds of row each bring their own margins
+   (measured on its page: icons at 18, 16 or 10px, words at 54, 52 or 38px): 10px, the icon, 12px. */
+html.ytmls-am
+  ytmusic-menu-popup-renderer
+  :is(ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer):not(#_) {
+  padding: 0 16px 0 10px !important;
+}
+html.ytmls-am
+  ytmusic-menu-popup-renderer
+  :is(
+    ytmusic-menu-navigation-item-renderer,
+    ytmusic-menu-service-item-renderer,
+    ytmusic-toggle-menu-service-item-renderer,
+    ytmusic-menu-service-item-download-renderer
+  )
+  yt-icon:is(.icon, .primary-entry-icon, .secondary-entry-icon):not(#_) {
+  flex: none;
+  margin: 8px 12px 8px 0 !important;
+}
+html.ytmls-am
+  ytmusic-menu-popup-renderer
+  :is(
+    ytmusic-menu-navigation-item-renderer,
+    ytmusic-menu-service-item-renderer,
+    ytmusic-toggle-menu-service-item-renderer
+  )
+  .text:not(#_) {
+  margin: 0 !important;
+}
 /* YouTube Music's newer kind of menu row (yt-list-item-view-model, e.g. ダウンロード): it is drawn
    in YouTube's own colours, dark text and icon, which vanished on the dark glass (an empty row). The
    same white text, dim icon, rounded rows and soft highlight as the others. */
