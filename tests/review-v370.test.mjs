@@ -888,6 +888,12 @@ test('song menus: a row YouTube Music hides (its inner item hidden) takes no roo
   assert.match(css, /ytmusic-menu-service-item-download-renderer\):not\(#_\) \{ min-height: 0 !important; \}/);
 });
 
+test('YouTube Music’s notices: a closed one is not left unseen over the × of the next', () => {
+  const css = read('styles/apple-shell.css').replace(/\s+/g, ' ');
+  assert.match(css, /animation: ytmls-am-toast-drop [^;]* backwards;/);
+  assert.match(css, /tp-yt-paper-toast:not\(\.paper-toast-open, \[opened\]\) \{ pointer-events: none !important; \}/);
+});
+
 test('song menus: the icons and the words of every kind of row begin at the same place', () => {
   const css = fs
     .readFileSync(new URL('../extension/styles/apple-shell.css', import.meta.url), 'utf8')

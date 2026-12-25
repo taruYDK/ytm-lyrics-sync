@@ -969,8 +969,14 @@ html.ytmls-am tp-yt-paper-toast {
   padding-left: 20px !important;
   padding-right: 20px !important;
 }
+/* Not kept after it ends (`both`): YouTube Music takes a closed one away when its own fade has run, and a
+   kept animation left no fade. It stayed there unseen, over the × of the next one. */
 html.ytmls-am tp-yt-paper-toast.paper-toast-open {
-  animation: ytmls-am-toast-drop 0.55s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+  animation: ytmls-am-toast-drop 0.55s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+}
+/* Closed in the middle of the drop there is no fade either: nothing closed takes a press. */
+html.ytmls-am tp-yt-paper-toast:not(.paper-toast-open, [opened]) {
+  pointer-events: none !important;
 }
 @keyframes ytmls-am-toast-drop {
   0% {
