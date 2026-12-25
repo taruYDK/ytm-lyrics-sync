@@ -43,13 +43,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
   line-height: 1.35;
 }
 
-.ytmls-diagnostics-summary {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .ytmls-diagnostics-button {
   flex: 0 0 auto;
   border: 1px solid rgba(var(--ytmls-ink), 0.12);
@@ -1029,10 +1022,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   flex-direction: column;
   margin: 0;
   text-align: left;
-}
-.ytmls-diagnostic-details .ytmls-diagnostics-summary {
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 /* A recycled renderer must never expose the lyrics UI on another page. */
 [page-type]:not([page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS']) > #ytmls-panel {

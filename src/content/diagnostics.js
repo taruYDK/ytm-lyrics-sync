@@ -557,12 +557,34 @@ function guideLayoutDiagnostics() {
   }
 }
 
+// What is said above the copy buttons: a name at the left, its value at the right. The song's id is for
+// the developer and only in the copied text.
+function diagnosticsSummaryRows({health, sync, provider, candidates}) {
+  const timed = health.key === 'synced' && sync !== 'none' ? `・${syncLevelShortLabel(sync)}ごと` : '';
+  return [
+    ['状態', health.label + timed],
+    ['歌詞', provider === 'none' ? 'なし' : provider],
+    ['候補', `${candidates}件`]
+  ];
+}
 function updateDiagnosticsSummary() {
   if (!diagnosticsSummaryEl) return;
   const snapshot = diagnosticSnapshot();
-  const sync = syncLevelShortLabel(snapshot.sync);
-  const summary = `状態：${snapshot.health.label}  •  曲ID：${snapshot.videoId}  •  歌詞：${snapshot.provider}  •  同期：${sync}  •  候補：${snapshot.candidates}件`;
-  if (diagnosticsSummaryEl.textContent !== summary) diagnosticsSummaryEl.textContent = summary;
+  const rows = diagnosticsSummaryRows(snapshot);
+  if (!diagnosticsSummaryEl.firstChild) {
+    for (const [name] of rows) {
+      diagnosticsSummaryEl.append(
+        panelPart('div', {}, panelPart('dt', {textContent: name}), panelPart('dd', {textContent: ''}))
+      );
+    }
+  }
+  const values = diagnosticsSummaryEl.querySelectorAll('dd');
+  rows.forEach(([, value], i) => {
+    if (values[i].textContent !== value) values[i].textContent = value;
+  });
+  if (diagnosticsSummaryEl.dataset.state !== snapshot.health.key) {
+    diagnosticsSummaryEl.dataset.state = snapshot.health.key;
+  }
 }
 
 async function copyDiagnostics(detailed = false) {

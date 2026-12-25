@@ -116,7 +116,7 @@ function menuGroup(title, id, children) {
 }
 
 function createDiagnostics() {
-  diagnosticsSummaryEl = panelPart('span', {className: 'ytmls-diagnostics-summary'});
+  diagnosticsSummaryEl = panelPart('dl', {className: 'ytmls-diagnostics-summary'});
   diagnosticsCopyButtonEl = panelButton('診断情報をコピー', 'copy', 'ytmls-diagnostics-button', () =>
     copyDiagnostics(false)
   );

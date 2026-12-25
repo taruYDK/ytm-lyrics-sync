@@ -2436,10 +2436,53 @@ html #ytmls-more .ytmls-diagnostic-details #ytmls-diagnostics:not(#_) {
   color: rgb(var(--lg-ink) / 0.8);
   font-size: 12.5px;
 }
-html #ytmls-more .ytmls-diagnostic-details .ytmls-diagnostics-summary:not(#_) {
-  order: 2;
-  padding: 4px 9px 2px 35px;
-  white-space: normal;
+/* 状態・歌詞・候補: a small list, the names under the rows' icons, the values at the right. */
+#ytmls-more .ytmls-diagnostics-summary {
+  margin: 2px 9px 6px;
+  padding: 3px 11px;
+  border-radius: 10px;
+  background: rgb(var(--lg-ink) / 0.07);
+}
+#ytmls-more .ytmls-diagnostics-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  line-height: 18px;
+}
+#ytmls-more .ytmls-diagnostics-summary > div + div {
+  border-top: 1px solid rgb(var(--lg-ink) / 0.1);
+}
+#ytmls-more .ytmls-diagnostics-summary dt {
+  flex: none;
+  color: rgb(var(--lg-ink) / 0.72);
+}
+#ytmls-more .ytmls-diagnostics-summary dd {
+  min-width: 0;
+  margin: 0;
+  color: rgb(var(--lg-ink) / 0.96);
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+/* A light before the state: green when the lyrics follow the song, yellow while they are looked for. */
+#ytmls-more .ytmls-diagnostics-summary > div:first-child > dd::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: rgb(var(--lg-ink) / 0.4);
+}
+#ytmls-more .ytmls-diagnostics-summary[data-state='synced'] > div:first-child > dd::before {
+  background: #32d15b;
+}
+#ytmls-more
+  .ytmls-diagnostics-summary:is([data-state='searching'], [data-state='recovering'])
+  > div:first-child
+  > dd::before {
+  background: #ffb300;
 }
 html #ytmls-more .ytmls-diagnostics-buttons:not(#_) {
   display: flex;

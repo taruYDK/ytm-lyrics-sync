@@ -1116,3 +1116,24 @@ test('Mac-style screen switched off: a new cover still waiting does not put a ba
     /if \(inactiveCleaned && !fullscreenAmbient\) return;[\s\S]{0,140}if \(!fullscreenAmbient\) clearTimeout\(ambientPendingTimer\);/
   );
 });
+
+test('診断情報: a short list (状態・歌詞・候補), the song id only in the copied text', () => {
+  const js = read('src/content/diagnostics.js');
+  const code = js.slice(js.indexOf('function diagnosticsSummaryRows'), js.indexOf('function updateDiagnosticsSummary'));
+  const rows = vm.runInNewContext(`${code}; diagnosticsSummaryRows`, {
+    syncLevelShortLabel: level => ({word: '単語', line: '行'})[level] || '同期なし'
+  });
+  const said = snapshot =>
+    rows(snapshot)
+      .map(row => row.join('='))
+      .join(' ');
+  assert.equal(
+    said({health: {key: 'synced', label: '同期済み'}, sync: 'word', provider: 'LRCLIB', candidates: 2, videoId: 'x'}),
+    '状態=同期済み・単語ごと 歌詞=LRCLIB 候補=2件'
+  );
+  assert.equal(
+    said({health: {key: 'searching', label: '取得中'}, sync: 'none', provider: 'none', candidates: 0}),
+    '状態=取得中 歌詞=なし 候補=0件'
+  );
+  assert.match(js, /`Video ID: \$\{snapshot\.videoId\}`/);
+});
