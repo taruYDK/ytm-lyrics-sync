@@ -6,14 +6,21 @@
 // the setting 曲の終わりに次の曲を表示 off (sync outroNextSong).
 let outroNextToken = 0;
 let outroNextSong = null;
+let outroNextMisses = 0;
+let outroRepeatSeen = '';
 
-function outroRepeatsOne() {
+// 'one', 'all' or '' (off, or not known).
+function outroRepeatMode() {
   const bar = document.querySelector('ytmusic-player-bar');
   const attr = String(bar?.getAttribute('repeat-mode') || '').toUpperCase();
-  if (attr) return attr === 'ONE';
+  if (attr) return attr === 'ONE' ? 'one' : attr === 'ALL' ? 'all' : '';
   const button = bar?.querySelector('.repeat');
   const label = button?.getAttribute('title') || button?.getAttribute('aria-label') || '';
-  return /1|one|１/i.test(label);
+  if (/1|one|１/i.test(label)) return 'one';
+  return /すべて|全曲|\ball\b/i.test(label) ? 'all' : '';
+}
+function outroRepeatsOne() {
+  return outroRepeatMode() === 'one';
 }
 
 function outroFirstLine(videoId) {
@@ -61,14 +68,24 @@ function fillOutroNextLyrics(card, song) {
   lyrics.textContent = song.lyrics === 'yes' ? '歌詞あり' : song.lyrics === 'no' ? '歌詞なし' : '';
 }
 
+function clearOutroNext() {
+  outroNextSong = null;
+  outroNextMisses = 0;
+  watchOutroCountdown(null);
+  hideOutroNextCards();
+}
+function outroPlayingId() {
+  return typeof getAuthoritativeVideoId === 'function' ? String(getAuthoritativeVideoId() || '') : '';
+}
+// Shows the card, or, with one already there, looks whether it is still right (checkSongEnd, about once a
+// second): シャッフル or a changed queue puts another song on it, 1 曲リピート takes it away.
 async function showOutroNext(on) {
   const token = ++outroNextToken;
   if (!on) {
-    outroNextSong = null;
-    watchOutroCountdown(null);
-    hideOutroNextCards();
+    clearOutroNext();
     return;
   }
+  outroNextTriedAt = performance.now();
   if (
     !STATE.enabled ||
     STATE.outroNextSong === false ||
@@ -76,23 +93,36 @@ async function showOutroNext(on) {
     typeof nextQueueSong !== 'function' ||
     typeof requestQueueIds !== 'function'
   ) {
+    if (outroNextSong) clearOutroNext();
     return;
   }
-  outroNextTriedAt = performance.now();
   const trackKey = STATE.lastTrackKey;
-  // Shown already (the lyrics ended after the card had come): its countdown goes on.
-  if (outroNextSong && outroNextSong.trackKey === trackKey) return;
+  const playing = outroPlayingId();
   let song = null;
   try {
     song = nextQueueSong(await requestQueueIds());
   } catch (_) {
     song = null;
   }
-  if (token !== outroNextToken || !nextSongDue() || STATE.lastTrackKey !== trackKey || !song) return;
-  // Where the countdown bar starts: the moment the outro began (it fills up to the song's end).
+  // The song changing meanwhile: its card stays as it is, to fly to the big cover.
+  if (token !== outroNextToken || !nextSongDue() || STATE.lastTrackKey !== trackKey || outroPlayingId() !== playing) {
+    return;
+  }
+  if (!song) {
+    // Once can be the queue being redrawn (シャッフル): the card goes only at the second time.
+    if (outroNextSong && ++outroNextMisses > 1) clearOutroNext();
+    return;
+  }
+  outroNextMisses = 0;
+  if (typeof prefetchChangedNext === 'function') prefetchChangedNext(song.videoId);
+  if (outroNextSong?.videoId === song.videoId) return;
   const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
-  const from = typeof getAuthoritativePlaybackTime === 'function' ? Number(getAuthoritativePlaybackTime(media)) : NaN;
-  outroNextSong = {...song, ...outroLyricsKnown(song.videoId), from, trackKey};
+  // Where the countdown bar starts: the moment the outro began (it fills up to the song's end). Another
+  // song on the card does not start it anew.
+  const time = typeof getAuthoritativePlaybackTime === 'function' ? Number(getAuthoritativePlaybackTime(media)) : NaN;
+  const from = outroNextSong ? outroNextSong.from : time;
+  if (outroNextSong) hideOutroTint();
+  outroNextSong = {...song, ...outroLyricsKnown(song.videoId), from};
   watchOutroCountdown(media);
   placeOutroNextCards();
 }
@@ -139,10 +169,12 @@ function checkSongEnd() {
     time < duration;
   const due = nextSongDue();
   if (was === due) {
-    // Due and no card yet: the last try gave up (the queue did not answer or was being redrawn, or the
-    // song's details changed meanwhile). Try again every 2 s.
-    if (!due || outroNextSong || performance.now() - outroNextTriedAt <= 2000) return;
+    // Due: looked at again every second (no card yet: the queue did not answer; or シャッフル was pressed),
+    // and at once when リピート is pressed. Not while the song is changing.
+    if (!due || !settled) return;
+    if (outroRepeatMode() === outroRepeatSeen && performance.now() - outroNextTriedAt < 1000) return;
   }
+  outroRepeatSeen = outroRepeatMode();
   void showOutroNext(due);
 }
 

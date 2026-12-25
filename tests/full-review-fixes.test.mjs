@@ -131,7 +131,8 @@ test('outro card: a countdown bar fills up to the end of the song with one trans
     /\[\{transform: 'scaleX\(0\)'\}, \{transform: 'scaleX\(1\)'\}\], \{duration: total \* 1000, easing: 'linear', fill: 'both'\}/
   );
   assert.match(outro, /\['play', 'pause', 'seeked', 'ratechange'\]/);
-  assert.match(outro, /if \(!on\) \{ outroNextSong = null; watchOutroCountdown\(null\);/);
+  assert.match(outro, /if \(!on\) \{ clearOutroNext\(\);/);
+  assert.match(outro, /function clearOutroNext\(\) \{ outroNextSong = null;[^}]*watchOutroCountdown\(null\);/);
   const css = read('extension/styles/lyrics-motion.css');
   assert.match(css, /\.ytmls-outro-next-bar \{[^}]*transform-origin: left center; transform: scaleX\(0\);/);
 });

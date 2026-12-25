@@ -184,7 +184,7 @@ test('review 16: a fading tint is not reused, the same song flies again later, t
 test('review 16: a song without lyrics retries its card, and the fullscreen view opened in its outro gets one', () => {
   assert.match(
     read('src/content/outro-next.js'),
-    /if \(!due \|\| outroNextSong \|\| performance\.now\(\) - outroNextTriedAt <= 2000\) return;/
+    /if \(outroRepeatMode\(\) === outroRepeatSeen && performance\.now\(\) - outroNextTriedAt < 1000\) return;/
   );
 });
 

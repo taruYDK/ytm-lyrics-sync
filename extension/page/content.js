@@ -8800,7 +8800,8 @@ const prefetchState = {
   result: '-',
   ms: 0,
   waiting: '',
-  cacheKey: ''
+  cacheKey: '',
+  nextId: ''
 };
 
 // Lyrics found ahead, by video id (a few songs): checkTrackChange takes them when the song starts
@@ -8894,7 +8895,13 @@ function nextQueueSong(ids, currentId = getAuthoritativeVideoId()) {
     ? ids.findIndex(item => item?.videoId === currentId)
     : items.findIndex(el => el.hasAttribute('selected'));
   if (at < 0) return null;
-  for (let i = at + 1; i < items.length; i++) {
+  // すべてリピート: after the last song of the queue comes its first, not the suggestions under it.
+  const suggested = item => Boolean(item.closest?.('#automix-contents'));
+  let order = items.map((_, i) => i).slice(at + 1);
+  if (typeof outroRepeatMode === 'function' && outroRepeatMode() === 'all' && !suggested(items[at])) {
+    order = [...order, ...items.map((_, i) => i).slice(0, at)].filter(i => !suggested(items[i]));
+  }
+  for (const i of order) {
     // The video version of a song sits right after it in the queue, hidden (#counterpart-renderer,
     // like apple-shell.js's 次の曲をのぞく): the same song, not the next one.
     if (items[i].closest?.('#counterpart-renderer')) continue;
@@ -9045,6 +9052,7 @@ async function maybePrefetchNextLyrics() {
       prefetchState.result = 'no-next';
       return;
     }
+    prefetchState.nextId = song.videoId;
     prefetchState.next = `${song.title} / ${song.artist}`;
     prefetchState.result = 'searching';
     prefetchState.result = await prefetchLyricsFor(song);
@@ -9058,6 +9066,14 @@ async function maybePrefetchNextLyrics() {
     prefetchState.ms = Math.round(performance.now() - started);
     prefetchState.running = false;
   }
+}
+// Another song comes next than the one looked up (シャッフル, a changed queue): that one is looked up too.
+function prefetchChangedNext(videoId) {
+  if (prefetchState.running || prefetchState.forKey !== STATE.lastTrackKey) return;
+  if (!prefetchState.nextId || prefetchState.nextId === videoId) return;
+  prefetchState.tries = 0;
+  prefetchState.lastTryAt = -Infinity;
+  void maybePrefetchNextLyrics();
 }
 function prefetchDiagnostics() {
   return `songStart=${STATE.lastCacheLookup || '-'} startKey="${STATE.lastCacheLookupKey || '-'}" aheadKey="${prefetchState.cacheKey || '-'}" on=${STATE.prefetchNextLyrics !== false} waiting=${prefetchState.waiting || '-'} next="${prefetchState.next || '-'}" result=${prefetchState.result} ms=${prefetchState.ms} tries=${prefetchState.tries} running=${prefetchState.running}`;
@@ -9077,14 +9093,21 @@ setInterval(() => {
 // the setting 曲の終わりに次の曲を表示 off (sync outroNextSong).
 let outroNextToken = 0;
 let outroNextSong = null;
+let outroNextMisses = 0;
+let outroRepeatSeen = '';
 
-function outroRepeatsOne() {
+// 'one', 'all' or '' (off, or not known).
+function outroRepeatMode() {
   const bar = document.querySelector('ytmusic-player-bar');
   const attr = String(bar?.getAttribute('repeat-mode') || '').toUpperCase();
-  if (attr) return attr === 'ONE';
+  if (attr) return attr === 'ONE' ? 'one' : attr === 'ALL' ? 'all' : '';
   const button = bar?.querySelector('.repeat');
   const label = button?.getAttribute('title') || button?.getAttribute('aria-label') || '';
-  return /1|one|１/i.test(label);
+  if (/1|one|１/i.test(label)) return 'one';
+  return /すべて|全曲|\ball\b/i.test(label) ? 'all' : '';
+}
+function outroRepeatsOne() {
+  return outroRepeatMode() === 'one';
 }
 
 function outroFirstLine(videoId) {
@@ -9132,14 +9155,24 @@ function fillOutroNextLyrics(card, song) {
   lyrics.textContent = song.lyrics === 'yes' ? '歌詞あり' : song.lyrics === 'no' ? '歌詞なし' : '';
 }
 
+function clearOutroNext() {
+  outroNextSong = null;
+  outroNextMisses = 0;
+  watchOutroCountdown(null);
+  hideOutroNextCards();
+}
+function outroPlayingId() {
+  return typeof getAuthoritativeVideoId === 'function' ? String(getAuthoritativeVideoId() || '') : '';
+}
+// Shows the card, or, with one already there, looks whether it is still right (checkSongEnd, about once a
+// second): シャッフル or a changed queue puts another song on it, 1 曲リピート takes it away.
 async function showOutroNext(on) {
   const token = ++outroNextToken;
   if (!on) {
-    outroNextSong = null;
-    watchOutroCountdown(null);
-    hideOutroNextCards();
+    clearOutroNext();
     return;
   }
+  outroNextTriedAt = performance.now();
   if (
     !STATE.enabled ||
     STATE.outroNextSong === false ||
@@ -9147,23 +9180,36 @@ async function showOutroNext(on) {
     typeof nextQueueSong !== 'function' ||
     typeof requestQueueIds !== 'function'
   ) {
+    if (outroNextSong) clearOutroNext();
     return;
   }
-  outroNextTriedAt = performance.now();
   const trackKey = STATE.lastTrackKey;
-  // Shown already (the lyrics ended after the card had come): its countdown goes on.
-  if (outroNextSong && outroNextSong.trackKey === trackKey) return;
+  const playing = outroPlayingId();
   let song = null;
   try {
     song = nextQueueSong(await requestQueueIds());
   } catch (_) {
     song = null;
   }
-  if (token !== outroNextToken || !nextSongDue() || STATE.lastTrackKey !== trackKey || !song) return;
-  // Where the countdown bar starts: the moment the outro began (it fills up to the song's end).
+  // The song changing meanwhile: its card stays as it is, to fly to the big cover.
+  if (token !== outroNextToken || !nextSongDue() || STATE.lastTrackKey !== trackKey || outroPlayingId() !== playing) {
+    return;
+  }
+  if (!song) {
+    // Once can be the queue being redrawn (シャッフル): the card goes only at the second time.
+    if (outroNextSong && ++outroNextMisses > 1) clearOutroNext();
+    return;
+  }
+  outroNextMisses = 0;
+  if (typeof prefetchChangedNext === 'function') prefetchChangedNext(song.videoId);
+  if (outroNextSong?.videoId === song.videoId) return;
   const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
-  const from = typeof getAuthoritativePlaybackTime === 'function' ? Number(getAuthoritativePlaybackTime(media)) : NaN;
-  outroNextSong = {...song, ...outroLyricsKnown(song.videoId), from, trackKey};
+  // Where the countdown bar starts: the moment the outro began (it fills up to the song's end). Another
+  // song on the card does not start it anew.
+  const time = typeof getAuthoritativePlaybackTime === 'function' ? Number(getAuthoritativePlaybackTime(media)) : NaN;
+  const from = outroNextSong ? outroNextSong.from : time;
+  if (outroNextSong) hideOutroTint();
+  outroNextSong = {...song, ...outroLyricsKnown(song.videoId), from};
   watchOutroCountdown(media);
   placeOutroNextCards();
 }
@@ -9210,10 +9256,12 @@ function checkSongEnd() {
     time < duration;
   const due = nextSongDue();
   if (was === due) {
-    // Due and no card yet: the last try gave up (the queue did not answer or was being redrawn, or the
-    // song's details changed meanwhile). Try again every 2 s.
-    if (!due || outroNextSong || performance.now() - outroNextTriedAt <= 2000) return;
+    // Due: looked at again every second (no card yet: the queue did not answer; or シャッフル was pressed),
+    // and at once when リピート is pressed. Not while the song is changing.
+    if (!due || !settled) return;
+    if (outroRepeatMode() === outroRepeatSeen && performance.now() - outroNextTriedAt < 1000) return;
   }
+  outroRepeatSeen = outroRepeatMode();
   void showOutroNext(due);
 }
 
@@ -13733,7 +13781,12 @@ function fullscreenNextSong() {
   const title = STATE.lastDisplayedTitle || '';
   const marked = items.filter(item => item.hasAttribute('selected'));
   const current = marked.find(item => title && text(item, '.song-title') === title) || marked[0];
-  const next = current ? items.slice(items.indexOf(current) + 1).find(item => text(item, '.song-title')) : null;
+  let next = current ? items.slice(items.indexOf(current) + 1).find(item => text(item, '.song-title')) : null;
+  // すべてリピート: after the last song of the queue comes its first, not the suggestions under it.
+  const suggested = item => Boolean(item?.closest('#automix-contents'));
+  if (current && !suggested(current) && (!next || suggested(next)) && outroRepeatMode() === 'all') {
+    next = items[0] === current ? null : items[0];
+  }
   if (!next) return '';
   const artist = text(next, '.byline').split(/[•·]/)[0].trim();
   return `${text(next, '.song-title')}${artist ? ` — ${artist}` : ''}`;

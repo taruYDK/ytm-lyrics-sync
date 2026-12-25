@@ -239,13 +239,63 @@ test('outro next: the card also comes near the end of a song sung to the end or 
   }
   // Without lyrics: the last 20.
   assert.equal(await at(song({lines: []}), 185), 1);
-  // The queue did not answer in a song's own outro: asked again after 2 seconds.
+  // The queue did not answer in a song's own outro: asked again a second later.
   let asked = 0;
   const late = song({hasSync: true, lines: [{text: 'a'}], lyricsOutro: true});
   late.context.nextQueueSong = () => (asked++ ? {videoId: 'NEXTNEXT001', title: '次の曲'} : null);
   assert.equal(await at(late, 150), 0);
-  assert.equal(await at(late, 151, 1000), 0);
-  assert.equal(await at(late, 153, 2000), 1);
+  assert.equal(await at(late, 151, 500), 0);
+  assert.equal(await at(late, 153, 1000), 1);
+});
+
+test('outro next: シャッフル puts the new next song on the card, 1 曲リピート takes it away and off brings it back', async () => {
+  let clock = 10000;
+  let next = {videoId: 'NEXTNEXT001', title: '次の曲'};
+  let repeat = 'NONE';
+  let playing = 'NOWNOWNOW01';
+  const o = outroContext();
+  const changed = [];
+  Object.assign(o.context, {
+    performance: {now: () => clock},
+    nextQueueSong: () => next,
+    prefetchChangedNext: id => changed.push(id),
+    getAuthoritativeVideoId: () => playing
+  });
+  const bar = {getAttribute: n => (n === 'repeat-mode' ? repeat : null), querySelector: () => null};
+  o.context.document.querySelector = s => (s === 'ytmusic-player-bar' ? bar : null);
+  const shown = () => vm.runInNewContext('song()', {song: () => vm.runInContext('outroNextSong', o.context)});
+  const tick = async (ms = 1000) => {
+    clock += ms;
+    o.context.checkSongEnd();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    return shown()?.videoId || '';
+  };
+  await tick();
+  assert.equal(await tick(5000), 'NEXTNEXT001');
+  assert.equal(await tick(), 'NEXTNEXT001');
+  assert.equal(o.appended.length, 1, 'the same song: not built anew');
+  // シャッフル: the queue is redrawn (nothing for a moment), then another song is next.
+  next = null;
+  assert.equal(await tick(), 'NEXTNEXT001');
+  next = {videoId: 'NEXTNEXT002', title: '別の曲'};
+  assert.equal(await tick(), 'NEXTNEXT002');
+  assert.equal(o.appended.length, 2);
+  assert.equal(changed.at(-1), 'NEXTNEXT002', 'its lyrics are looked up ahead');
+  // リピート: at once, without waiting for the second to pass.
+  repeat = 'ONE';
+  assert.equal(await tick(300), '');
+  repeat = 'NONE';
+  assert.equal(await tick(300), 'NEXTNEXT002');
+  // The song changes: the card is left as it is (its cover flies to the big one).
+  playing = 'NEXTNEXT002';
+  next = {videoId: 'NEXTNEXT003', title: 'その次'};
+  assert.equal(await tick(), 'NEXTNEXT002');
+  // The queue really has no next song any more.
+  playing = 'NOWNOWNOW01';
+  next = null;
+  await tick();
+  await tick(5000);
+  assert.equal(await tick(), '');
 });
 
 test('outro next: its own setting (on at first, kept in backups); off shows no card', async () => {

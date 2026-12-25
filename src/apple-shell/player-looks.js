@@ -280,7 +280,7 @@ function buildUpNext() {
 }
 let upNextAt = -Infinity;
 let upNextSong = '';
-// Read from the queue when the song changes, and every few seconds (the queue may be reordered).
+// Read from the queue when the song changes, and every second (シャッフル, a changed queue).
 function updateUpNext(look) {
   if (!ui.upnext) return;
   if (look !== 'cards') {
@@ -290,11 +290,11 @@ function updateUpNext(look) {
   }
   const now = performance.now();
   const song = ui.title?.textContent || '';
-  if (song === upNextSong && now - upNextAt < 3000) return;
+  if (song === upNextSong && now - upNextAt < 1000) return;
   upNextSong = song;
   upNextAt = now;
   const next = nextInQueue();
-  // The queue has not moved on to the new song yet: looked at again the next time, not 3 s later.
+  // The queue has not moved on to the new song yet: looked at again the next time, not a second later.
   if (next?.title === song) upNextAt = -Infinity;
   if (ui.upnext.hidden !== !next) ui.upnext.hidden = !next;
   if (!next) return;

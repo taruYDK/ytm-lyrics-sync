@@ -427,7 +427,10 @@ function nextInQueue() {
     item => !item.closest('#counterpart-renderer')
   );
   const at = items.findIndex(item => item.hasAttribute('selected'));
-  const next = at >= 0 ? items[at + 1] : null;
+  let next = at >= 0 ? items[at + 1] : null;
+  // すべてリピート: after the last song of the queue comes its first, not the suggestions under it.
+  const suggested = item => Boolean(item?.closest('#automix-contents'));
+  if (at > 0 && repeatMode() === 'all' && !suggested(items[at]) && (!next || suggested(next))) next = items[0];
   const title = next?.querySelector('.song-title')?.textContent.trim();
   if (!title) return null;
   const artist = (next.querySelector('.byline')?.textContent || '').split(/[•·]/)[0].trim();

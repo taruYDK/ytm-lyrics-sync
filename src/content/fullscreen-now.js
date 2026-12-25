@@ -348,7 +348,12 @@ function fullscreenNextSong() {
   const title = STATE.lastDisplayedTitle || '';
   const marked = items.filter(item => item.hasAttribute('selected'));
   const current = marked.find(item => title && text(item, '.song-title') === title) || marked[0];
-  const next = current ? items.slice(items.indexOf(current) + 1).find(item => text(item, '.song-title')) : null;
+  let next = current ? items.slice(items.indexOf(current) + 1).find(item => text(item, '.song-title')) : null;
+  // すべてリピート: after the last song of the queue comes its first, not the suggestions under it.
+  const suggested = item => Boolean(item?.closest('#automix-contents'));
+  if (current && !suggested(current) && (!next || suggested(next)) && outroRepeatMode() === 'all') {
+    next = items[0] === current ? null : items[0];
+  }
   if (!next) return '';
   const artist = text(next, '.byline').split(/[•·]/)[0].trim();
   return `${text(next, '.song-title')}${artist ? ` — ${artist}` : ''}`;
