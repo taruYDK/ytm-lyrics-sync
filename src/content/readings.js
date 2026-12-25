@@ -287,7 +287,7 @@ function ensureReadingEditButton() {
   button.className = 'ytmls-tool-button';
   button.id = 'ytmls-reading-edit';
   button.type = 'button';
-  button.textContent = 'ふりがなを編集…';
+  button.textContent = 'ふりがなを編集';
   button.dataset.icon = 'ruby';
   button.disabled = !canEditLyricsReadings();
   button.setAttribute(
@@ -299,7 +299,7 @@ function ensureReadingEditButton() {
     if (more) closeMoreMenu(more);
     openManualReadingEditor();
   });
-  // Beside 歌詞を編集…, before タイミング調整.
+  // Beside 歌詞を編集, before タイミング調整.
   lyricsToolsEl.querySelector('#ytmls-lyrics-menu')?.insertBefore(button, editLyricsButtonEl?.nextSibling || null);
 }
 

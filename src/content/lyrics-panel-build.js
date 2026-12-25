@@ -11,11 +11,10 @@ function createPanel() {
   statusEl.setAttribute('aria-live', 'polite');
 
   candidateButtonEl = toolButton('', '', renderCandidatePane);
-  // Items that open a pane end in "…", as in Apple's menus.
-  manualSearchButtonEl = toolButton('別の歌詞を検索…', 'search', renderManualSearchPane);
-  editLyricsButtonEl = toolButton('歌詞を編集…', 'pencil', renderLyricsEditPane);
-  lyricsFindButtonEl = toolButton('歌詞の中を探す…', 'find', renderLyricsFindPane);
-  localLyricsButtonEl = toolButton('歌詞を追加…', 'plus', renderLocalLyricsPane);
+  manualSearchButtonEl = toolButton('別の歌詞を検索', 'search', renderManualSearchPane);
+  editLyricsButtonEl = toolButton('歌詞を編集', 'pencil', renderLyricsEditPane);
+  lyricsFindButtonEl = toolButton('歌詞の中を探す', 'find', renderLyricsFindPane);
+  localLyricsButtonEl = toolButton('歌詞を追加', 'plus', renderLocalLyricsPane);
   const {more, moreToggle} = createMoreMenu({
     view: [lyricsFindButtonEl],
     fix: [editLyricsButtonEl],
@@ -61,7 +60,7 @@ function toolButton(label, icon, onClick) {
 // ---------- 「…」メニュー ----------
 // Short enough to be seen whole (liquid-glass.css lays it out): 表示 as small tiles side by side, the
 // other items two to a row by what they are for: seeing the lyrics, putting these ones right, getting
-// others; 設定… and 診断情報 last. Added later: 全画面で表示 (practice-menu.js), ふりがなを編集… (readings.js)
+// others; 設定 and 診断情報 last. Added later: 全画面で表示 (practice-menu.js), ふりがなを編集 (readings.js)
 // and, unless they are in the player bar (wide windows), タイミング調整 and 読み込み直す (timing-popover.js).
 function createMoreMenu({view, fix, source}) {
   // A round "…" button, like Apple Music's more-actions button (it read "その他" before). The dots are
@@ -88,7 +87,7 @@ function createMoreMenu({view, fix, source}) {
   const more = panelPart('details', {id: 'ytmls-more'}, moreToggle, menu);
   const diagnosticDetails = createDiagnostics();
   // The extension's settings, in the middle of the page (settings-overlay.js).
-  const settingsButton = panelButton('設定…', 'gear', 'ytmls-tool-button', () => {
+  const settingsButton = panelButton('設定', 'gear', 'ytmls-tool-button', () => {
     closeMoreMenu(more);
     openSettingsOverlay();
   });

@@ -282,7 +282,7 @@ test('設定 in the lyrics menu opens the settings page in the middle of YouTube
   const manifest = JSON.parse(read('extension/manifest.json'));
   assert.match(
     panel,
-    /panelButton\("設定…", "gear", "ytmls-tool-button", \(\) => \{ closeMoreMenu\(more\); openSettingsOverlay\(\); \}\);/
+    /panelButton\("設定", "gear", "ytmls-tool-button", \(\) => \{ closeMoreMenu\(more\); openSettingsOverlay\(\); \}\);/
   );
   assert.match(overlay, /chrome\.runtime\.getURL\('popup\/popup\.html\?embedded=1'\)/);
   assert.match(overlay, /event\.origin === origin && event\.data && event\.data\.type === 'ytmls-settings-close'/);

@@ -2353,7 +2353,7 @@ html
 #ytmls-more #ytmls-practice-controls > .ytmls-size-presets {
   margin: 0;
 }
-/* 設定… and 診断情報 on one line; what 診断情報 opens lies under both. */
+/* 設定 and 診断情報 on one line; what 診断情報 opens lies under both. */
 #ytmls-more .ytmls-menu-footer > * {
   grid-row: 1;
 }
@@ -2419,7 +2419,7 @@ html #ytmls-more .ytmls-diagnostics-buttons:not(#_) {
   gap: 0;
 }
 html #ytmls-more .ytmls-diagnostics-button:not(#_) {
-  /* The same gap, height and size as the rows above (the icons and words line up with 設定…). */
+  /* The same gap, height and size as the rows above (the icons and words line up with 設定). */
   display: flex;
   align-items: center;
   gap: 8px;

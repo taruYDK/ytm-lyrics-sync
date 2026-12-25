@@ -342,7 +342,7 @@ test('timing: 歌い出しで押して合わせる offers 元に戻す (back to 
 
 test('歌詞の中を探す: lines with the word, width/case/kana-insensitive, pressing one plays from it', () => {
   const panel = featureSource('lyrics-panel');
-  assert.match(panel, /lyricsFindButtonEl = toolButton\("歌詞の中を探す…", "find", renderLyricsFindPane\);/);
+  assert.match(panel, /lyricsFindButtonEl = toolButton\("歌詞の中を探す", "find", renderLyricsFindPane\);/);
   assert.match(
     panel,
     /view: \[lyricsFindButtonEl\], fix: \[editLyricsButtonEl\], source: \[manualSearchButtonEl, localLyricsButtonEl\]/
@@ -630,7 +630,7 @@ test('設定 opens over the fullscreen lyrics, which stay open; their keys rest 
   const practice = featureSource('practice');
   const overlay = read('src/content/settings-overlay.js');
   const panel = featureSource('lyrics-panel');
-  // 設定… is not one of the items that close the view first.
+  // 設定 is not one of the items that close the view first.
   assert.doesNotMatch(practice, /ytmls-open-settings/);
   // Space on the settings' × closes them, without playing or pausing the song behind.
   assert.match(practice, /\.ytmls-full-size button,#ytmls-settings-overlay'/);

@@ -63,7 +63,7 @@
 html.ytmls-player-page-closed #ytmls-external-view,
 html.ytmls-player-page-closed #ytmls-external-tab,
 html.ytmls-player-page-closed #ytmls-empty-width-overlay,
-/* The empty-state copy sits on top of the page; hide it while a pane (歌詞候補, 別の歌詞を検索…) covers the
+/* The empty-state copy sits on top of the page; hide it while a pane (歌詞候補, 別の歌詞を検索) covers the
    lyrics. The "…" menu only cuts its own box out of it (empty-width.js), so the copy stays. */
 html.ytmls-lyrics-pane-open #ytmls-empty-width-overlay {
   display: none !important;
