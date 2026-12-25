@@ -167,7 +167,7 @@ test('fullscreen: three forms of the controls to choose from, the same with the 
     assert.match(
       css,
       new RegExp(
-        String.raw`\[data-look='${look}'\]:not\(\.ytmls-full-idle\) > \.ytmls-full-list \{ --ytmls-full-end: \d+px; \}`
+        String.raw`\[data-look='${look}'\]:not\(\.ytmls-full-idle\) > \.ytmls-full-list \{ --ytmls-full-end: calc\(\d+px \+ var\(--ytmls-full-big, 0px\)\); \}`
       )
     );
   }

@@ -274,6 +274,11 @@ test('fullscreen, 左下にまとめる: no box on the melted artwork or the vid
   // As wide as the space before the lyrics; the buttons and the volume in one row where that is wide enough.
   assert.match(css, /width: max\(340px, var\(--ytmls-full-col\)\);/);
   assert.match(css, /\[data-look='card'\] \.ytmls-full-now \{ grid-column: 1; display: flex; flex-flow: row wrap;/);
+  // Larger buttons in a large window, and the artwork and the lyrics leave them the height.
+  assert.match(
+    css,
+    /@media \(min-width: 1200px\) and \(min-height: 760px\) \{ html #ytmls-fullscreen\.ytmls-full-mac\[data-look\] \{ --ytmls-full-big: 20px; \}/
+  );
   // The shade is there with the controls too, not only with the title alone.
   assert.doesNotMatch(css, /\[data-look='card'\]:not\(\.ytmls-full-idle\) > \.ytmls-full-shade-controls/);
 });
@@ -282,7 +287,7 @@ test('fullscreen, 左下にまとめる: the first icon of the controls stands o
   const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
   assert.match(
     css,
-    /\[data-look='card'\] \.ytmls-full-transport \{ flex: 1 1 245px; justify-content: space-between; margin-inline: -4px;[^}]*\}/
+    /\[data-look='card'\] \.ytmls-full-transport \{ flex: 1 1 100%; justify-content: space-between; margin-inline: -4px;[^}]*\}/
   );
 });
 

@@ -3774,7 +3774,7 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
     grid-column: 1;
     display: flex;
     flex-flow: row wrap;
-    gap: 12px 28px;
+    gap: 12px;
     box-sizing: border-box;
     width: max(310px, var(--ytmls-full-art));
     margin-bottom: calc(32px + var(--ytmls-full-lift, 0px));
@@ -3786,18 +3786,12 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
     :is(.ytmls-full-head, .ytmls-full-progress, .ytmls-full-next) {
     flex: 0 0 100%;
   }
-  /* The buttons and the volume: in one row where both fit, else each fills its own. */
+  /* The buttons and the volume: each fills a row of its own (in one row they were too small to press). */
   html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-foot {
-    flex: 999 1 290px;
-  }
-  html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-volume {
-    max-width: 320px;
-  }
-  html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-video {
-    flex: none;
+    flex: 1 1 100%;
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-transport {
-    flex: 1 1 245px;
+    flex: 1 1 100%;
     justify-content: space-between;
     margin-inline: -4px; /* the first icon over the volume's */
   }
@@ -3863,10 +3857,10 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
       --ytmls-full-end 0.5s ease;
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look='bar']:not(.ytmls-full-idle) > .ytmls-full-list {
-    --ytmls-full-end: 122px;
+    --ytmls-full-end: calc(122px + var(--ytmls-full-big, 0px));
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look='title']:not(.ytmls-full-idle) > .ytmls-full-list {
-    --ytmls-full-end: 100px;
+    --ytmls-full-end: calc(100px + var(--ytmls-full-big, 0px));
   }
   html #ytmls-fullscreen.ytmls-full-mac:not([data-look='card']) > .ytmls-outro-next {
     margin-bottom: calc(max(9vh, 136px) + var(--ytmls-full-lift, 0px));
@@ -3890,21 +3884,15 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
     /* The lyrics begin at one place in all three forms, with the artwork and over the video, and where
        they do on the Now Playing page (player-looks.js, LYRICS_AT): this is what is before them. */
     --ytmls-full-col: calc(47.1vw + 12px - clamp(28px, 6vw, 120px) - clamp(32px, 6vw, 110px));
-    --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 400px, 680px);
+    --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 392px - var(--ytmls-full-big, 0px), 680px);
     grid-template-columns: minmax(260px, var(--ytmls-full-col)) minmax(0, 1fr);
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] {
-    --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 270px, 760px);
+    --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 270px - var(--ytmls-full-big, 0px), 760px);
     --ytmls-full-width: calc(100vw - 2 * clamp(28px, 6vw, 120px));
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look='title'] {
-    --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 330px, 720px);
-  }
-  /* card: its buttons are in one row there, so the artwork (and the card with it) is larger. */
-  @media (min-width: 1700px) and (min-height: 970px) {
-    html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] {
-      --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 354px, 720px);
-    }
+    --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 330px - var(--ytmls-full-big, 0px), 720px);
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-head {
     position: relative;
@@ -3921,7 +3909,10 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
   }
   /* bar: in the middle of the height above it, from the bar's left edge. */
   html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] .ytmls-full-head > .ytmls-full-cover {
-    top: calc(50% + 29px + 0.5 * var(--ytmls-full-lift, 0px) - 50vh - 0.5 * var(--ytmls-full-art));
+    top: calc(
+      50% + 29px + 0.5 * var(--ytmls-full-big, 0px) + 0.5 * var(--ytmls-full-lift, 0px) - 50vh - 0.5 *
+        var(--ytmls-full-art)
+    );
     bottom: auto;
     left: -24px;
   }
@@ -3971,6 +3962,51 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='bar'] .ytmls-full-head > .ytmls-full-cover {
     left: calc(0.5 * var(--ytmls-full-width) - 24px - 0.5 * var(--ytmls-full-art));
+  }
+}
+/* Larger buttons where the window has the height for them (--ytmls-full-big: what they add to it). */
+@media (min-width: 1200px) and (min-height: 760px) {
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] {
+    --ytmls-full-big: 20px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-transport button {
+    width: 56px;
+    height: 56px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-transport svg {
+    width: 36px;
+    height: 36px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-transport .ytmls-full-transport-play {
+    width: 60px;
+    height: 60px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-transport .ytmls-full-transport-play svg {
+    width: 44px;
+    height: 44px;
+  }
+  html
+    #ytmls-fullscreen.ytmls-full-mac[data-look]
+    .ytmls-full-transport
+    :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat) {
+    width: 46px;
+    height: 46px;
+  }
+  html
+    #ytmls-fullscreen.ytmls-full-mac[data-look]
+    .ytmls-full-transport
+    :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat)
+    svg {
+    width: 24px;
+    height: 24px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-volume .ytmls-am-btn {
+    width: 38px;
+    height: 38px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-volume .ytmls-am-btn svg {
+    width: 24px;
+    height: 24px;
   }
 }
 @media (prefers-reduced-transparency: reduce) {
@@ -4028,7 +4064,7 @@ html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen > .ytmls-full-melt
 @media (min-width: 861px) and (min-height: 521px) {
   html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look],
   html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look] {
-    --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 400px, 680px);
+    --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 392px - var(--ytmls-full-big, 0px), 680px);
     --ytmls-full-lift: 0px;
   }
   html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-meta,

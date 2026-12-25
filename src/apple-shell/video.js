@@ -41,7 +41,7 @@ function fullscreenVideoAt() {
   return {side: true, left, top: Math.round(top + (room - height) / 2), width, height};
 }
 // What the title and the controls of each form take at the bottom.
-const LEFT_VIDEO_FOOT = {bar: 140, card: 270, title: 300};
+const LEFT_VIDEO_FOOT = {bar: 160, card: 290, title: 320};
 function fitVideo(page) {
   const main = page?.querySelector('#main-panel');
   const player = main?.querySelector(':scope > ytmusic-player');

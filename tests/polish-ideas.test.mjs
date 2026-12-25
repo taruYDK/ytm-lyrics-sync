@@ -352,7 +352,7 @@ test('fullscreen: the artwork is kept below the text size buttons where the two 
   const css = read('extension/styles/apple-shell.css');
   assert.match(
     css,
-    /\[data-look\] \{\s*[^}]*--ytmls-full-art: min\(var\(--ytmls-full-col\), 100vh - 400px, 680px\);[\s\S]*\[data-look\] \.ytmls-full-head > \.ytmls-full-cover \{[^}]*width: var\(--ytmls-full-art\);/
+    /\[data-look\] \{\s*[^}]*--ytmls-full-art: min\(var\(--ytmls-full-col\), 100vh - 392px - var\(--ytmls-full-big, 0px\), 680px\);[\s\S]*\[data-look\] \.ytmls-full-head > \.ytmls-full-cover \{[^}]*width: var\(--ytmls-full-art\);/
   );
   // It looked like storage nearly full (it was the songs' share of what is stored).
   assert.doesNotMatch(read('extension/backup/backup.html'), /meter|storageUsage/);
