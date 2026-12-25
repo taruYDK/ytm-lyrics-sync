@@ -757,6 +757,20 @@ test('account menu: the wrappers around it draw nothing and do not scroll; one h
   );
 });
 
+test('account menu: its rows are those of the song menus (32px, a 16px icon at 10px, 13px words)', () => {
+  const css = read('styles/apple-shell.css').replace(/\s+/g, ' ');
+  const menu = 'html\\.ytmls-am ytmusic-multi-page-menu-renderer';
+  assert.match(
+    css,
+    /tp-yt-paper-item \{ min-height: 32px !important; height: auto !important; padding: 0 10px !important;/
+  );
+  assert.match(css, new RegExp(`${menu} yt-icon \\{ width: 16px !important; height: 16px !important;`));
+  assert.match(css, new RegExp(`${menu} #content-icon \\{[^}]*margin-right: 12px !important;`));
+  assert.match(css, new RegExp(`${menu} :is\\(yt-formatted-string, \\.title\\) \\{ font-size: 13px !important;`));
+  assert.match(css, new RegExp(`${menu} ytd-account-item-section-renderer #header \\{[^}]*border: 0 !important;`));
+  assert.doesNotMatch(css, /#4da3ff/, 'the accent colour, as in the notices, not YouTube blue');
+});
+
 test('account menu: closing shrinks it back toward the button over 200 ms instead of vanishing', () => {
   const js = read('page/apple-shell.js');
   assert.match(js, /const MENU_CLOSE_MS = 200;/);
