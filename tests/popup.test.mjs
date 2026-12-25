@@ -324,3 +324,34 @@ test('更新の確認: switched off while it is asking, 今すぐ確認 stays un
   assert.equal(parts.updateStatus.textContent, '確認しない設定です。');
   assert.equal(parts.updatePill.hidden, true);
 });
+
+test('Mac 版ミュージック風の画面: the switch stays under the pointer when the row above it comes and goes', () => {
+  const source = readFileSync(new URL('../extension/popup/apple-shell-popup.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../extension/popup/popup.html', import.meta.url), 'utf8');
+  assert.match(html, /class="settings-content"/);
+  const themeRow = {hidden: false};
+  const content = {scrollTop: 300};
+  const row = {getBoundingClientRect: () => ({top: 700 - content.scrollTop - (themeRow.hidden ? 56 : 0)})};
+  const toggle = {addEventListener() {}, closest: () => row};
+  const watchers = [];
+  const context = vm.createContext({
+    document: {
+      getElementById: id => ({appleShellToggle: toggle, musicGlassQuickRow: themeRow})[id] || null,
+      querySelector: name => (name === '.settings-content' ? content : null)
+    },
+    chrome: {
+      runtime: {},
+      storage: {
+        local: {get: (defaults, done) => done(defaults), set() {}},
+        onChanged: {addListener: fn => watchers.push(fn)}
+      }
+    }
+  });
+  vm.runInContext(source, context);
+  const place = row.getBoundingClientRect().top;
+  for (const newValue of [false, true, false]) {
+    for (const fn of watchers) fn({appleShellEnabled: {newValue}}, 'local');
+    assert.equal(themeRow.hidden, newValue);
+    assert.equal(row.getBoundingClientRect().top, place);
+  }
+});

@@ -46,8 +46,15 @@
   // 背景・テーマ is always on under the Mac-style screen (music-glass.js), so its switch shows only without it.
   const themeRow = document.getElementById('musicGlassQuickRow');
   if (themeRow) {
+    const pressed = document.getElementById('appleShellToggle')?.closest('.setting-row');
+    const content = document.querySelector('.settings-content');
+    // The row is above the switch that shows it: the list is scrolled by as much as the switch moved, so it
+    // stays under the pointer (it slid 56px down, and a second press landed on another row).
     const showThemeRow = macOn => {
+      const top = () => pressed?.getBoundingClientRect().top || 0;
+      const before = top();
       themeRow.hidden = macOn;
+      if (content) content.scrollTop += top() - before;
     };
     chrome.storage.local.get({appleShellEnabled: true}, data => {
       if (!chrome.runtime.lastError) showThemeRow(data.appleShellEnabled !== false);
