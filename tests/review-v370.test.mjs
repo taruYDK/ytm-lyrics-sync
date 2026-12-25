@@ -907,6 +907,14 @@ test('a press on the video reaches YouTube Music’s own layer only (it paused a
   );
 });
 
+test('YouTube Music’s own offers are in the lower right corner, not over the playback buttons', () => {
+  const css = read('styles/apple-shell.css').replace(/\s+/g, ' ');
+  assert.match(
+    css,
+    /html\.ytmls-am ytmusic-mealbar-promo-renderer \{ position: fixed !important; inset: auto 24px 24px auto !important;/
+  );
+});
+
 test('song menus: the icons and the words of every kind of row begin at the same place', () => {
   const css = fs
     .readFileSync(new URL('../extension/styles/apple-shell.css', import.meta.url), 'utf8')

@@ -1002,6 +1002,26 @@ html.ytmls-am tp-yt-paper-toast.paper-toast-open:where(.ytmls-extra-motion-disab
   animation: none;
 }
 
+/* YouTube Music's own offers (広告なしで音楽を楽しみませんか？, YouTube Music のインストール): it puts them in the
+   lower left corner, over the playback buttons of the playing screen. In the lower right one, as the same
+   dark glass as its notices. */
+html.ytmls-am ytmusic-mealbar-promo-renderer {
+  position: fixed !important;
+  inset: auto 24px 24px auto !important;
+  max-width: min(440px, calc(100vw - 48px)) !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  background: rgb(40 40 44 / 0.94) !important;
+  box-shadow:
+    0 0 0 0.5px rgb(255 255 255 / 0.16),
+    0 14px 36px rgb(0 0 0 / 0.38) !important;
+}
+/* The search page's row of filters: a thin, faint scroll bar instead of a thick one. */
+html.ytmls-am ytmusic-search-page ytmusic-chip-cloud-renderer #chips {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+}
+
 /* "Reduce transparency": solid surfaces, no blur. */
 @media (prefers-reduced-transparency: reduce) {
   html.ytmls-am .ytmls-am-sidebar {
