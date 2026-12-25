@@ -162,7 +162,7 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
 
 .ytmls-candidate-meta {
   display: block;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 
 .ytmls-edit-form {
@@ -1218,7 +1218,7 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
 }
 .ytmls-fetch-status {
   color: var(--ytmls-text);
-  font-size: 12px;
+  font-size: 12.5px;
   min-width: 0;
 }
 .ytmls-fetch-status-text {

@@ -1098,7 +1098,7 @@ html #ytmls-helpful > .ytmls-source-badge {
   box-shadow: none !important;
   isolation: auto;
   padding: 0 2px !important;
-  font-size: 11.5px !important;
+  font-size: 12.5px !important;
   font-weight: 500 !important;
   letter-spacing: 0.02em;
   color: rgb(var(--lg-ink) / 0.96) !important;
@@ -1573,6 +1573,10 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-sub {
   color: var(--lg-accent-text);
   font-weight: 600;
 }
+/* On the red of the chosen row the dimmer white was the hardest text to read in the panes. */
+html #ytmls-tools-pane [data-active='true'] .ytmls-candidate-meta:not(#_) {
+  color: rgb(255 255 255 / 0.97) !important;
+}
 #ytmls-panel [data-active='true'] .ytmls-recommendation-badge {
   color: inherit; /* pink on the red fill was hard to read */
 }
@@ -1740,9 +1744,9 @@ html #ytmls-fullscreen :is(.ytmls-full-close, .ytmls-full-return) {
   grid-area: 1 / 3;
   justify-content: center;
   gap: 0 8px;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 500;
-  line-height: 16px;
+  line-height: 18px;
   color: rgb(var(--lg-ink) / 0.8);
 }
 #ytmls-track-offset-popover .is-selected .ytmls-track-offset-point-actions {
@@ -1839,7 +1843,7 @@ html #ytmls-track-offset-popover .ytmls-track-offset-tap:not(#_):hover {
 }
 #ytmls-track-offset-popover .ytmls-track-offset-help {
   margin: 6px 0 -2px;
-  font-size: 11.5px;
+  font-size: 13px;
   text-align: center;
 }
 /* A pane has the focus itself after it opens: no ring around the whole of it. */
@@ -2011,7 +2015,7 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
 }
 #ytmls-tools-pane .ytmls-tools-note {
   min-width: 0;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 400;
   letter-spacing: 0;
   line-height: 1.45;
@@ -2300,11 +2304,11 @@ html #ytmls-more #ytmls-practice-controls > .ytmls-menu-switch-row:not(#_) {
   flex-direction: column;
   justify-content: center;
   gap: 4px;
-  min-height: 52px;
+  min-height: 56px;
   padding: 0 !important;
   border-radius: 13px !important;
   background: rgb(var(--lg-ink) / 0.07) !important;
-  font-size: 11px !important;
+  font-size: 12.5px !important;
   line-height: 1;
   text-align: center;
   white-space: nowrap;
@@ -2391,7 +2395,7 @@ html #ytmls-more .ytmls-size-presets > button[data-size='40']:not(#_)::after {
 }
 
 html #ytmls-more .ytmls-menu-label:not(#_) {
-  font-size: 11.5px !important;
+  font-size: 12.5px !important;
   font-weight: 500 !important;
   letter-spacing: 0;
 }
