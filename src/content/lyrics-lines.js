@@ -60,6 +60,7 @@ function renderLines(options = {}) {
   STATE.pendingInitialHighlight = STATE.hasSync;
   if (!listEl) return;
   if (options.resetScroll) resetLyricsScrollPosition();
+  if (typeof refreshLyricsFind === 'function') refreshLyricsFind();
 
   const motionTrack = String(STATE.lastDisplayedTrackKey || STATE.displayedVideoId || '');
   crossfadeToNewSong(motionTrack);

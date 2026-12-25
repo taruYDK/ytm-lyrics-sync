@@ -30,6 +30,22 @@ function practiceEntry(id = practiceVideoId()) {
 }
 // Settings chosen but not saved yet (shown at once; the save follows).
 const practicePendingSettings = {};
+// A value is pending until the save of its *last* press is done. Going by the value alone, 小 → 大 → 小
+// pressed quickly dropped the last 小 when the first 小 was saved, and 大 showed for a moment.
+const practicePressNumbers = {};
+function holdPracticeSetting(id, key, value) {
+  const name = `${id} ${key}`;
+  const press = (practicePressNumbers[name] = (practicePressNumbers[name] || 0) + 1);
+  practicePendingSettings[id] = {...(practicePendingSettings[id] || {}), [key]: value};
+  // Call once saved: true when nothing was pressed since (the saved settings show it from here).
+  return () => {
+    if (practicePressNumbers[name] !== press) return false;
+    delete practicePressNumbers[name];
+    delete practicePendingSettings[id][key];
+    if (!Object.keys(practicePendingSettings[id]).length) delete practicePendingSettings[id];
+    return true;
+  };
+}
 function practicePrefs() {
   const id = practiceVideoId();
   const prefs = {...practiceGlobal, ...(practiceEntry(id).settings || {}), ...(practicePendingSettings[id] || {})};

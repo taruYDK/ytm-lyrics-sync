@@ -386,7 +386,7 @@ test('review: a menu switch keeps its new side until its save is done', () => {
   const practice = featureSource('practice');
   assert.match(
     practice,
-    /if\(key!==null\)practicePendingSettings\[id\]=\{\.\.\.\(practicePendingSettings\[id\]\|\|\{\}\),\[key\]:value\};/
+    /practicePendingSettings\[id\]=\{\.\.\.\(practicePendingSettings\[id\]\|\|\{\}\),\[key\]:value\};/
   );
   assert.match(
     practice,
@@ -394,7 +394,7 @@ test('review: a menu switch keeps its new side until its save is done', () => {
   );
   assert.match(
     practice,
-    /\.finally\(\(\)=>\{settle\(\);if\(typeof lyricsToolsEl!=='undefined'\)ensurePracticeControls\(\);\}\)/
+    /\.finally\(\(\)=>\{release\(\);if\(typeof lyricsToolsEl!=='undefined'\)ensurePracticeControls\(\);\}\)/
   );
 });
 

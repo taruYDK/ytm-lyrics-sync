@@ -4,7 +4,7 @@
 function saveSongFontSize(sizes, button, size) {
   const id = practiceVideoId();
   if (!practiceCurrent(id) || !practiceLocalReady) return;
-  practicePendingSettings[id] = {...(practicePendingSettings[id] || {}), fontSize: size};
+  const release = holdPracticeSetting(id, 'fontSize', size);
   applyPracticePrefs();
   for (const other of sizes.querySelectorAll(':scope > button')) {
     other.setAttribute('aria-pressed', String(other === button));
@@ -15,12 +15,7 @@ function saveSongFontSize(sizes, button, size) {
   )
     .then(() => {
       button.removeAttribute('aria-description');
-      // The last choice wins: drop the pending value once its own save is done.
-      if (practicePendingSettings[id]?.fontSize === size) {
-        delete practicePendingSettings[id].fontSize;
-        if (!Object.keys(practicePendingSettings[id]).length) delete practicePendingSettings[id];
-        applyPracticePrefs();
-      }
+      if (release()) applyPracticePrefs();
     })
     .catch(e => {
       // Keep the chosen size on screen for now (it stays pending) and say why it was not kept.

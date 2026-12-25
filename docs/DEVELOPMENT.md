@@ -22,7 +22,7 @@ npm run format   # 書き方（字下げ・改行・引用符）をそろえる�
 - `src/content-order.json`：まとめる順番。
 - `src/content/*.js`：歌詞まわりの機能を、ファイルごとに分けたもの。すべて 1 つの入れ物（関数のスコープ）にまとめるので、ほかのファイルの関数や変数をそのまま使える。まとめる順より後のファイルの関数は、`typeof X === 'function'` で確かめてから呼ぶ。
   - `state.js`・`settings.js`：状態と設定
-  - `lyrics-panel.js`：歌詞の欄と「…」メニュー。`lyrics-panel-build.js`：その組み立て。`lyrics-candidates.js`：歌詞候補と、「…」から開く画面の共通の部品（`openToolsPane`・`closeIfPaneOpen`・`paneButton`・`paneCloseButton`・`paneMessage`）。`lyrics-panes.js`：言葉を探す・検索・編集・追加の画面。`diagnostics.js`：診断情報
+  - `lyrics-panel.js`：歌詞の欄と「…」メニュー。`lyrics-panel-build.js`：その組み立て。`lyrics-candidates.js`：歌詞候補と、「…」から開く画面の共通の部品（`openToolsPane`・`closeIfPaneOpen`・`paneButton`・`paneCloseButton`・`paneMessage`）。`lyrics-panes.js`：歌詞の中を探す・検索・編集・追加の画面。`diagnostics.js`：診断情報
   - `timing-offset.js`・`timing-popover.js`：タイミング調整の計算と保存、その小さな画面。`lyrics-lines.js`：歌詞の行の描画、行を押したときの移動
   - `providers.js`・`track-search.js`・`lyrics-storage.js`・`lyrics-prefetch.js`・`lyrics-show.js`：歌詞を探す・保存する・次の曲を先に探す・見つかった歌詞を画面へ
   - `playback-guard.js`：曲の変わり目の見張り

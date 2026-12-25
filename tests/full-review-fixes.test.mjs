@@ -357,6 +357,54 @@ test('歌詞の中を探す: lines with the word, width/case/kana-insensitive, p
   assert.match(panel, /row\.addEventListener\("click", \(\) => \{ listEl\?\.children\[index\]\?\.click\(\); \}\);/);
 });
 
+test('歌詞の中を探す: when other lyrics come while it is open, the results are found again in them', () => {
+  const panes = read('src/content/lyrics-panes.js');
+  const code = panes.slice(panes.indexOf('let lyricsFindLines'), panes.indexOf('function renderLyricsFindPane'));
+  const element = () => ({
+    children: [],
+    append(...added) {
+      this.children.push(...added);
+    },
+    replaceChildren() {
+      this.children = [];
+    },
+    addEventListener(type, fn) {
+      this.press = fn;
+    }
+  });
+  const list = element();
+  const pressed = [];
+  const c = vm.createContext({
+    STATE: {lines: [{text: '空', time: 1}]},
+    LYRICS_FIND_MAX: 50,
+    lyricsFindKey: text => text,
+    editableLineText: line => line.text,
+    getVideoElement() {},
+    getAuthoritativeDuration() {},
+    document: {createElement: element},
+    listEl: {children: [0, 1].map(i => ({click: () => pressed.push(i)}))},
+    lyricsToolsPaneMode: 'find',
+    lyricsToolsPaneEl: {querySelector: name => (name === '.ytmls-find-input' ? {value: '空'} : list)}
+  });
+  vm.runInContext(code, c);
+  c.renderLyricsFindResults(list, '空');
+  const first = list.children[0];
+  c.refreshLyricsFind();
+  assert.equal(list.children[0], first, 'the same lyrics: left as they are');
+  c.STATE.lines = [
+    {text: '海', time: 1},
+    {text: '空', time: 5}
+  ];
+  c.refreshLyricsFind();
+  assert.equal(list.children.length, 1);
+  list.children[0].press();
+  assert.deepEqual(pressed, [1]);
+  assert.match(
+    read('src/content/lyrics-lines.js'),
+    /function renderLines[\s\S]*?if \(typeof refreshLyricsFind === 'function'\) refreshLyricsFind\(\);/
+  );
+});
+
 test('fullscreen without lyrics: the artwork and controls in the middle, a quiet note under them', () => {
   const practice = featureSource('practice');
   assert.match(practice, /updateFullscreenNoLyrics\(box,!STATE\.lines\.length&&!STATE\.isSearching\);/);

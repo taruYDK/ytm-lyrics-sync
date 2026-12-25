@@ -38,6 +38,7 @@ export function kanaToRomaji(value) {
   ];
   const map = {ぁ: 'a', ぃ: 'i', ぅ: 'u', ぇ: 'e', ぉ: 'o', ゔ: 'vu'};
   rows.forEach((r, i) => [...r].forEach((c, j) => (map[c] = sounds[i].split(' ')[j])));
+  Object.assign(map, {ゃ: 'ya', ゅ: 'yu', ょ: 'yo', ゎ: 'wa'});
   const digraph = {};
   for (const [c, stem] of Object.entries({
     き: 'ky',
@@ -49,6 +50,7 @@ export function kanaToRomaji(value) {
     り: 'ry',
     ぎ: 'gy',
     じ: 'j',
+    ぢ: 'j',
     び: 'by',
     ぴ: 'py'
   })) {
@@ -73,7 +75,27 @@ export function kanaToRomaji(value) {
     ゔぁ: 'va',
     ゔぃ: 'vi',
     ゔぇ: 've',
-    ゔぉ: 'vo'
+    ゔぉ: 'vo',
+    ゔゅ: 'vyu',
+    しぇ: 'she',
+    ちぇ: 'che',
+    じぇ: 'je',
+    いぇ: 'ye',
+    とぅ: 'tu',
+    どぅ: 'du',
+    てゅ: 'tyu',
+    でゅ: 'dyu',
+    ふゅ: 'fyu',
+    つぁ: 'tsa',
+    つぃ: 'tsi',
+    つぇ: 'tse',
+    つぉ: 'tso',
+    くぁ: 'kwa',
+    くぃ: 'kwi',
+    くぇ: 'kwe',
+    くぉ: 'kwo',
+    ぐぁ: 'gwa',
+    ぐゎ: 'gwa'
   });
   let out = '';
   let geminate = false;

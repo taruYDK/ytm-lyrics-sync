@@ -9,7 +9,9 @@ function lyricsFindKey(text) {
     .toLowerCase()
     .replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 }
+let lyricsFindLines = null; // the lyrics the results were found in
 function renderLyricsFindResults(list, query) {
+  lyricsFindLines = STATE.lines;
   list.replaceChildren();
   const key = lyricsFindKey(query).trim();
   const lines = STATE.lines || [];
@@ -66,6 +68,13 @@ function renderLyricsFindResults(list, query) {
   });
   if (!found) note('見つかりませんでした。');
   else if (found >= LYRICS_FIND_MAX) note(`最初の ${LYRICS_FIND_MAX} 行だけを出しています。`);
+}
+// Other lyrics came (a better match while the search was still running): the results pointed at the
+// lines of the ones before, so pressing one jumped to another place.
+function refreshLyricsFind() {
+  const list = lyricsToolsPaneMode === 'find' && lyricsToolsPaneEl?.querySelector('.ytmls-find-results');
+  if (!list || lyricsFindLines === STATE.lines) return;
+  renderLyricsFindResults(list, lyricsToolsPaneEl.querySelector('.ytmls-find-input').value);
 }
 function renderLyricsFindPane() {
   if (!lyricsToolsPaneEl || closeIfPaneOpen('find')) return;

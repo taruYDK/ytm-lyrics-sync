@@ -13,7 +13,20 @@ test('romaji: digraphs, gemination, nasal boundary, long vowels and mixed text',
     ['スーパー', 'suupaa'],
     ['ﾌｧｲﾙ', 'fairu'],
     ['歌 ABC', '歌 ABC'],
-    ['ニッポン', 'nippon']
+    ['ニッポン', 'nippon'],
+    ['チェンジ', 'chenji'],
+    ['シェア', 'shea'],
+    ['ジェット', 'jetto'],
+    ['トゥナイト', 'tunaito'],
+    ['デュエット', 'dyuetto'],
+    ['フュージョン', 'fyuujon'],
+    ['ツァー', 'tsaa'],
+    ['イェス', 'yesu'],
+    ['クァ', 'kwa'],
+    ['マッチェ', 'matche'],
+    ['ヂャ', 'ja'],
+    ['ァ', 'a'],
+    ['ャ', 'ya']
   ]) {
     assert.equal(kanaToRomaji(input), expected);
   }
@@ -307,6 +320,28 @@ test('その他 menu switch: saving romaji keeps the per-track reading preferenc
   h.run('savePracticeMenuSetting(null)');
   await h.run('practiceSettingsSaveQueue');
   assert.equal(Object.keys(h.run('practiceData.one?.settings||{}')).length, 0);
+});
+test('その他 menu: ON → OFF → ON pressed quickly keeps the last choice while the earlier saves finish', async () => {
+  const h = harness();
+  h.run('practiceLocalReady=practiceSyncReady=true;practiceData={}');
+  const saves = [];
+  h.c.sendUserDataMutation = ({entry}) =>
+    new Promise(resolve => saves.push(() => resolve({ytmlsTrackDisplayV280: entry ? {one: entry} : {}})));
+  h.c.refreshPracticeExtras = async () => {};
+  for (const on of [true, false, true]) h.run(`savePracticeMenuSetting('showRomaji',${on})`);
+  const pending = () => h.run('practicePendingSettings.one?.showRomaji');
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  await settle();
+  for (let i = 0; i < 2; i++) {
+    saves[i]();
+    await settle();
+    assert.equal(pending(), true, `save ${i + 1} is not the last one`);
+  }
+  saves[2]();
+  await h.run('practiceSettingsSaveQueue');
+  await settle();
+  assert.equal(h.run('practicePendingSettings.one'), undefined);
+  assert.equal(h.run('practiceData.one.settings.showRomaji'), true);
 });
 test('Japanese songs keep their own English lines and drop only same-time translations', () => {
   const c = vm.createContext({});

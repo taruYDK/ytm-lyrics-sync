@@ -358,10 +358,7 @@ test('switch lens: on by default, a flip gives the switch the lens class for a m
 });
 
 test('switch lens: with アニメーション off or reduced motion, the switches stay as before; the old switch of its own counts no more', () => {
-  for (const options of [
-    {stored: {ytmlsExtraMotionEnabled: false}},
-    {reducedMotion: true}
-  ]) {
+  for (const options of [{stored: {ytmlsExtraMotionEnabled: false}}, {reducedMotion: true}]) {
     const t = lensPage(options);
     assert.equal(t.classes.has('ytmls-switch-lens'), false);
     t.flip();
@@ -1089,6 +1086,37 @@ test('Mac-style search moves in the app through the bridge (no reload that asks 
   assert.ok(run.indexOf('bridge.send') > run.indexOf('const byField'));
 });
 
+test('Mac-style search: opening an artist from the results quickly is not taken back to the search', () => {
+  const src = fs.readFileSync(new URL('../src/apple-shell/sidebar.js', import.meta.url), 'utf8');
+  const code = src.slice(src.indexOf('let searchId'), src.indexOf('function guideButton'));
+  const run = (landsOn, bridge = true) => {
+    const timers = [];
+    const typed = [];
+    let answer;
+    const context = vm.createContext({
+      URLSearchParams,
+      Event: class {},
+      KeyboardEvent: class {},
+      location: {href: 'https://m/', pathname: '/', search: '', assign: url => typed.push(url)},
+      closeDrawer() {},
+      q: () => ({dispatchEvent: () => typed.push('typed')}),
+      setTimeout: fn => timers.push(fn),
+      bridge: bridge && {
+        listen: fn => ((answer = fn), () => {}),
+        send: ({payload}) => answer({type: 'search-result', payload: {id: payload.id, ok: true}})
+      }
+    });
+    vm.runInContext(code + "\nrunSearch('歌');", context);
+    if (landsOn) Object.assign(context.location, {href: 'https://m' + landsOn, pathname: landsOn});
+    while (timers.length) timers.shift()();
+    return typed;
+  };
+  assert.deepEqual(run('/channel/abc'), []);
+  assert.deepEqual(run('/channel/abc', false), ['typed', 'typed']);
+  // Nothing moved at all: the field, then the reload, are still tried.
+  assert.deepEqual(run(null), ['typed', 'typed', '/search?q=%E6%AD%8C']);
+});
+
 test('notes over the lyrics do not stay: reading steps wait, results go by themselves; no sideways page', () => {
   const readings = fs.readFileSync(new URL('../src/content/readings.js', import.meta.url), 'utf8');
   const css = fs.readFileSync(new URL('../extension/styles/apple-shell.css', import.meta.url), 'utf8');
@@ -1112,10 +1140,7 @@ test('moving background: the cover average colour under the shapes (no dark gaps
 test('全画面で表示 opens without lyrics too, with a note and the playing song name', () => {
   const practice = featureSource('practice');
   assert.match(practice, /if \(!STATE\.enabled \|\| practiceFullscreen \|\| !practiceHasSong\(\)\) return;/);
-  assert.match(
-    practice,
-    /if \(full\) full\.disabled = !\(STATE\.enabled && practiceHasSong\(\)\);/
-  );
+  assert.match(practice, /if \(full\) full\.disabled = !\(STATE\.enabled && practiceHasSong\(\)\);/);
   assert.match(practice, /main\.textContent='この曲の歌詞はありません'/);
   assert.match(practice, /navigator\.mediaSession\?\.metadata/);
 });

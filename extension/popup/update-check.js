@@ -128,6 +128,8 @@
     } catch (_) {
       // Not kept (it is asked again next time): the answer still shows, and 今すぐ確認 comes back.
     }
+    // Switched off while it was asking: 確認しない設定です stays.
+    if (toggle && !toggle.checked) return;
     if (checkNow) checkNow.disabled = false;
     render(latest, true);
   }

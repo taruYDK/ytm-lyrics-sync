@@ -267,6 +267,7 @@ function kanaToRomaji(value) {
   ];
   const map = {ぁ: 'a', ぃ: 'i', ぅ: 'u', ぇ: 'e', ぉ: 'o', ゔ: 'vu'};
   rows.forEach((r, i) => [...r].forEach((c, j) => (map[c] = sounds[i].split(' ')[j])));
+  Object.assign(map, {ゃ: 'ya', ゅ: 'yu', ょ: 'yo', ゎ: 'wa'});
   const digraph = {};
   for (const [c, stem] of Object.entries({
     き: 'ky',
@@ -278,6 +279,7 @@ function kanaToRomaji(value) {
     り: 'ry',
     ぎ: 'gy',
     じ: 'j',
+    ぢ: 'j',
     び: 'by',
     ぴ: 'py'
   })) {
@@ -302,7 +304,27 @@ function kanaToRomaji(value) {
     ゔぁ: 'va',
     ゔぃ: 'vi',
     ゔぇ: 've',
-    ゔぉ: 'vo'
+    ゔぉ: 'vo',
+    ゔゅ: 'vyu',
+    しぇ: 'she',
+    ちぇ: 'che',
+    じぇ: 'je',
+    いぇ: 'ye',
+    とぅ: 'tu',
+    どぅ: 'du',
+    てゅ: 'tyu',
+    でゅ: 'dyu',
+    ふゅ: 'fyu',
+    つぁ: 'tsa',
+    つぃ: 'tsi',
+    つぇ: 'tse',
+    つぉ: 'tso',
+    くぁ: 'kwa',
+    くぃ: 'kwi',
+    くぇ: 'kwe',
+    くぉ: 'kwo',
+    ぐぁ: 'gwa',
+    ぐゎ: 'gwa'
   });
   let out = '';
   let geminate = false;
@@ -2553,7 +2575,9 @@ function lyricsFindKey(text) {
     .toLowerCase()
     .replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 }
+let lyricsFindLines = null; // the lyrics the results were found in
 function renderLyricsFindResults(list, query) {
+  lyricsFindLines = STATE.lines;
   list.replaceChildren();
   const key = lyricsFindKey(query).trim();
   const lines = STATE.lines || [];
@@ -2610,6 +2634,13 @@ function renderLyricsFindResults(list, query) {
   });
   if (!found) note('見つかりませんでした。');
   else if (found >= LYRICS_FIND_MAX) note(`最初の ${LYRICS_FIND_MAX} 行だけを出しています。`);
+}
+// Other lyrics came (a better match while the search was still running): the results pointed at the
+// lines of the ones before, so pressing one jumped to another place.
+function refreshLyricsFind() {
+  const list = lyricsToolsPaneMode === 'find' && lyricsToolsPaneEl?.querySelector('.ytmls-find-results');
+  if (!list || lyricsFindLines === STATE.lines) return;
+  renderLyricsFindResults(list, lyricsToolsPaneEl.querySelector('.ytmls-find-input').value);
 }
 function renderLyricsFindPane() {
   if (!lyricsToolsPaneEl || closeIfPaneOpen('find')) return;
@@ -5181,6 +5212,7 @@ function renderLines(options = {}) {
   STATE.pendingInitialHighlight = STATE.hasSync;
   if (!listEl) return;
   if (options.resetScroll) resetLyricsScrollPosition();
+  if (typeof refreshLyricsFind === 'function') refreshLyricsFind();
 
   const motionTrack = String(STATE.lastDisplayedTrackKey || STATE.displayedVideoId || '');
   crossfadeToNewSong(motionTrack);
@@ -11736,6 +11768,22 @@ function practiceEntry(id = practiceVideoId()) {
 }
 // Settings chosen but not saved yet (shown at once; the save follows).
 const practicePendingSettings = {};
+// A value is pending until the save of its *last* press is done. Going by the value alone, 小 → 大 → 小
+// pressed quickly dropped the last 小 when the first 小 was saved, and 大 showed for a moment.
+const practicePressNumbers = {};
+function holdPracticeSetting(id, key, value) {
+  const name = `${id} ${key}`;
+  const press = (practicePressNumbers[name] = (practicePressNumbers[name] || 0) + 1);
+  practicePendingSettings[id] = {...(practicePendingSettings[id] || {}), [key]: value};
+  // Call once saved: true when nothing was pressed since (the saved settings show it from here).
+  return () => {
+    if (practicePressNumbers[name] !== press) return false;
+    delete practicePressNumbers[name];
+    delete practicePendingSettings[id][key];
+    if (!Object.keys(practicePendingSettings[id]).length) delete practicePendingSettings[id];
+    return true;
+  };
+}
 function practicePrefs() {
   const id = practiceVideoId();
   const prefs = {...practiceGlobal, ...(practiceEntry(id).settings || {}), ...(practicePendingSettings[id] || {})};
@@ -13169,13 +13217,7 @@ function savePracticeMenuSetting(key, value) {
   const metadata = {title: STATE.lastDisplayedTitle || '', artist: STATE.lastDisplayedArtist || ''};
   // Shown at once and kept until its save is done (the menu is redrawn from the saved settings every
   // 300ms: in between, the switch went back to the old side for a moment).
-  if (key !== null) practicePendingSettings[id] = {...(practicePendingSettings[id] || {}), [key]: value};
-  const settle = () => {
-    const pending = practicePendingSettings[id];
-    if (key === null || !pending || pending[key] !== value) return;
-    delete pending[key];
-    if (!Object.keys(pending).length) delete practicePendingSettings[id];
-  };
+  const release = key === null ? () => {} : holdPracticeSetting(id, key, value);
   void queuePracticeSettingsSave(() => {
     const entry = practiceEntry(id);
     if (key === null) {
@@ -13193,7 +13235,7 @@ function savePracticeMenuSetting(key, value) {
       if (typeof reportSaveError === 'function') reportSaveError(e);
     })
     .finally(() => {
-      settle();
+      release();
       if (typeof lyricsToolsEl !== 'undefined') ensurePracticeControls();
     });
 }
@@ -15354,7 +15396,7 @@ function watchPaneMorph(pane) {
 function saveSongFontSize(sizes, button, size) {
   const id = practiceVideoId();
   if (!practiceCurrent(id) || !practiceLocalReady) return;
-  practicePendingSettings[id] = {...(practicePendingSettings[id] || {}), fontSize: size};
+  const release = holdPracticeSetting(id, 'fontSize', size);
   applyPracticePrefs();
   for (const other of sizes.querySelectorAll(':scope > button')) {
     other.setAttribute('aria-pressed', String(other === button));
@@ -15365,12 +15407,7 @@ function saveSongFontSize(sizes, button, size) {
   )
     .then(() => {
       button.removeAttribute('aria-description');
-      // The last choice wins: drop the pending value once its own save is done.
-      if (practicePendingSettings[id]?.fontSize === size) {
-        delete practicePendingSettings[id].fontSize;
-        if (!Object.keys(practicePendingSettings[id]).length) delete practicePendingSettings[id];
-        applyPracticePrefs();
-      }
+      if (release()) applyPracticePrefs();
     })
     .catch(e => {
       // Keep the chosen size on screen for now (it stays pending) and say why it was not kept.

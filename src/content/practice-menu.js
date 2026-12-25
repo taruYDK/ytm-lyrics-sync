@@ -28,13 +28,7 @@ function savePracticeMenuSetting(key, value) {
   const metadata = {title: STATE.lastDisplayedTitle || '', artist: STATE.lastDisplayedArtist || ''};
   // Shown at once and kept until its save is done (the menu is redrawn from the saved settings every
   // 300ms: in between, the switch went back to the old side for a moment).
-  if (key !== null) practicePendingSettings[id] = {...(practicePendingSettings[id] || {}), [key]: value};
-  const settle = () => {
-    const pending = practicePendingSettings[id];
-    if (key === null || !pending || pending[key] !== value) return;
-    delete pending[key];
-    if (!Object.keys(pending).length) delete practicePendingSettings[id];
-  };
+  const release = key === null ? () => {} : holdPracticeSetting(id, key, value);
   void queuePracticeSettingsSave(() => {
     const entry = practiceEntry(id);
     if (key === null) {
@@ -52,7 +46,7 @@ function savePracticeMenuSetting(key, value) {
       if (typeof reportSaveError === 'function') reportSaveError(e);
     })
     .finally(() => {
-      settle();
+      release();
       if (typeof lyricsToolsEl !== 'undefined') ensurePracticeControls();
     });
 }
