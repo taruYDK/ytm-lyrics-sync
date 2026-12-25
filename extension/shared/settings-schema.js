@@ -76,6 +76,7 @@ globalThis.YTMLSSettings = (() => {
     playerLook: earlier(['blend'], choice(['now', 'under', 'cards'], 'under')), // 再生画面の形（Mac 版の画面）
     fullscreenVideoLook: choice(['bar', 'card', 'title'], 'bar'), // 全画面：操作の形（ジャケットも動画も）
     fullscreenArtwork: earlier(['auto'], choice(['melt', 'square'], 'melt')), // 全画面：ジャケットの形
+    fullscreenFontScale: range(70, 150, 90), // 全画面：A−／A+ で選んだ文字の大きさ（%。設定画面には出さない）
     fullscreenVideoPlace: choice(['full', 'left'], 'full'), // 全画面：動画の形
     videoBestQuality: flag(true), // 動画を最高画質で再生
     showAvToggle: flag(true), // 再生画面の「曲／動画」ボタン

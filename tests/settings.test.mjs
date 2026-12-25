@@ -174,6 +174,7 @@ test('page: every setting the page uses is in the list, starts from it, and foll
     cancelLyricsAutoOpen: none,
     deleteLyricsCacheForVideoId: none,
     restartLyricsSearch: none,
+    followSavedData: none,
     TRACK_TIMING_OFFSETS_STORAGE_KEY: 'a',
     LYRICS_EDITS_STORAGE_KEY: 'b',
     MANUAL_SEARCH_STORAGE_KEY: 'c',

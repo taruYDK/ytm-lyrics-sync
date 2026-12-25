@@ -61,6 +61,33 @@ function applyLyricsResult(result, info, trackKey, searchGeneration) {
   return true;
 }
 
+// The playing song's own lyrics, pin, search words or readings changed on the backup page (deleted, brought
+// back, restored) or in another tab: shown at once, without a reload that stops the music.
+// True when the lyrics were shown or searched for anew. Text being typed in a pane is not taken away.
+function followSavedData(changes) {
+  if (!STATE.enabled || !STATE.lastTrackKey || savingHere() || lyricsToolsPaneUnsaved?.()) return false;
+  const id = String(getAuthoritativeVideoId() || '');
+  const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
+  if (!id || String(info?.videoId || '') !== id) return false;
+  const entry = map => JSON.stringify(map?.[id] || null);
+  const changed = key => Boolean(changes[key]) && entry(changes[key].oldValue) !== entry(changes[key].newValue);
+  if (changed(MANUAL_READINGS_STORAGE_KEY)) void refreshLyricsReadings();
+  const lyrics = changed(LOCAL_LYRICS_STORAGE_KEY) || changed(PINNED_LYRICS_STORAGE_KEY);
+  const words = changed(MANUAL_SEARCH_STORAGE_KEY);
+  if (!lyrics && !words) return false;
+  if (getLocalLyricsEntry(id) || getPinnedLyricsEntry(id)) {
+    if (!lyrics) return false;
+    const generation = ++STATE.searchGeneration;
+    const old = localLyricsCandidateId(id);
+    STATE.lyricCandidates = STATE.lyricCandidates.filter(candidate => candidate.id !== old);
+    const show = result => applyLyricsResult(result, info, STATE.lastTrackKey, generation);
+    if (showSavedLyrics({info, show})) return true;
+  }
+  deleteLyricsCacheForVideoId(id);
+  restartLyricsSearch('歌詞を探しています…');
+  return true;
+}
+
 function clearLyricsForNewTrack(status = '歌詞を探し中…') {
   STATE.lines = [];
   STATE.syncLevel = 'none';

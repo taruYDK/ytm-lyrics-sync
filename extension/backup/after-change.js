@@ -1,5 +1,6 @@
 // What follows a deletion or a restore: 元に戻す (storage-broker.js keeps what it changed for an hour)
-// and the reload of YouTube Music, next to the message that says what was done.
+// and, after a restore, the reload of YouTube Music (songs deleted or brought back show there by
+// themselves: lyrics-show.js followSavedData), next to the message that says what was done.
 async function musicTabs() {
   try {
     return await chrome.tabs.query({url: 'https://music.youtube.com/*'});
@@ -12,13 +13,16 @@ function actionButton(textContent, className, run) {
   button.addEventListener('click', () => run(button));
   return button;
 }
-async function showChanged(message, el, type = 'success') {
+async function showChanged(message, el, {type = 'success', restored = false} = {}) {
   // Only the last change can be undone: the message of an older one goes.
   for (const old of document.querySelectorAll('.undo-change, .reload-music')) {
     const status = old.closest('.status');
     if (status) showStatus('', '', status);
   }
-  const [undo, tabs] = await Promise.all([mutateData({action: 'backupUndoInfo'}).catch(() => null), musicTabs()]);
+  const [undo, tabs] = await Promise.all([
+    mutateData({action: 'backupUndoInfo'}).catch(() => null),
+    restored ? musicTabs() : []
+  ]);
   showStatus(message, type, el);
   const actions = element('span', {className: 'status-actions'});
   if (undo) actions.append(actionButton('元に戻す', 'undo-change', () => undoLastChange(el)));
@@ -47,7 +51,8 @@ async function undoLastChange(el) {
     await showChanged(
       (kind === 'restore' ? '復元する前の状態に戻しました。' : '削除した曲のデータを戻しました。') +
         (kept ? `そのあとに変えた${kept}件は、今のまま残しました。` : ''),
-      el
+      el,
+      {restored: kind === 'restore'}
     );
   } catch (error) {
     showStatus(`元に戻せませんでした: ${error.message}`, 'error', el);
@@ -63,6 +68,6 @@ mutateData({action: 'backupUndoInfo'})
     const time = new Date(undo.at).toLocaleTimeString('ja-JP', {hour: 'numeric', minute: '2-digit'});
     const done =
       undo.kind === 'restore' ? 'バックアップから復元しました。' : `${undo.songs}曲の保存データを削除しました。`;
-    return showChanged(`${time}に${done}`, statusEl, '');
+    return showChanged(`${time}に${done}`, statusEl, {type: '', restored: undo.kind === 'restore'});
   })
   .catch(() => {});

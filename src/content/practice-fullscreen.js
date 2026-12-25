@@ -254,7 +254,22 @@ function addFullscreenCorner(box) {
   return close;
 }
 
-// A− / A+: the size of the lyrics in this view.
+// A− / A+: the size of the lyrics in this view, kept for the next time (saved once the presses stop).
+let fullscreenScaleSave = 0;
+function keepFullscreenScale(scale) {
+  STATE.fullscreenFontScale = scale;
+  clearTimeout(fullscreenScaleSave);
+  fullscreenScaleSave = setTimeout(() => {
+    const failed = error => reportSaveError(Error(error?.message || '保存できませんでした'));
+    try {
+      chrome.storage.sync.set({fullscreenFontScale: scale}, () => {
+        if (chrome.runtime.lastError) failed(chrome.runtime.lastError);
+      });
+    } catch (error) {
+      failed(error);
+    }
+  }, 300);
+}
 function addFullscreenSizes(box) {
   const toolbar = fullscreenPart('div', 'ytmls-full-size');
   const sizeControls = fullscreenPart('div', 'ytmls-full-group');
@@ -262,17 +277,22 @@ function addFullscreenSizes(box) {
   sizeControls.setAttribute('aria-label', '歌詞の文字サイズ');
   toolbar.append(sizeControls);
   box.append(toolbar);
-  let scale = 100;
-  const resize = delta => {
-    scale = Math.min(150, Math.max(70, scale + delta));
+  // Starts (setting's first value: 90) a step below full size: at full size a long line filled the lyrics
+  // column and wrapped.
+  let scale = Number(STATE.fullscreenFontScale) || 90;
+  const show = () => {
     box.style.setProperty('--ytmls-full-font-scale', String(scale / 100));
     smaller.disabled = scale <= 70;
     larger.disabled = scale >= 150;
   };
+  const resize = delta => {
+    scale = Math.min(150, Math.max(70, scale + delta));
+    show();
+    keepFullscreenScale(scale);
+  };
   const smaller = practiceButton(sizeControls, 'A−', () => resize(-10));
   const larger = practiceButton(sizeControls, 'A+', () => resize(10));
-  // Starts a step below full size: at full size a long line filled the lyrics column and wrapped.
-  resize(-10);
+  show();
   smaller.setAttribute('aria-label', '歌詞の文字を小さくする');
   larger.setAttribute('aria-label', '歌詞の文字を大きくする');
   return toolbar;

@@ -134,7 +134,7 @@ test('when the song changes to the outro card song, its cover takes off at once 
   assert.match(js, /function startOutroCoverFlight\(videoId\)/);
   assert.match(js, /if \(outroFlownVideoId === videoId && performance\.now\(\) - outroFlownAt < 8000\) return;/);
   // From the card itself (its cover leaves it), or the place noted as it went (up to 3 s).
-  assert.match(js, /if \(from\.img\?\.isConnected\) from\.img\.style\.visibility = 'hidden';/);
+  assert.match(js, /if \(from\.img\?\.isConnected && !from\.stays\) from\.img\.style\.visibility = 'hidden';/);
   assert.match(js, /performance\.now\(\) - noted\.at < 3000/);
   // The big cover fades out under the copy; the copy gives way once the new picture is there.
   assert.match(js, /style\.setProperty\('opacity', '0', 'important'\);/);

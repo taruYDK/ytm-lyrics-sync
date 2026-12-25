@@ -539,6 +539,7 @@ html.ytmls-am[data-ytmls-look='cards'][data-ytmls-look-next='on'].ytmls-am-page-
   color: #fff;
   font: inherit;
   text-align: left;
+  overflow: hidden; /* the time left (outro-next.js) keeps inside the corners */
   cursor: pointer;
   transition: background-color 0.15s;
 }
@@ -557,12 +558,12 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
 }
 .ytmls-am-upnext > span {
   display: grid;
-  gap: 3px;
+  gap: 1px;
   min-width: 0;
 }
 .ytmls-am-upnext small {
   font-size: 12px;
-  line-height: 1.2;
+  line-height: 18px; /* as high as 歌詞あり, which comes and goes beside it */
   color: rgb(255 255 255 / 0.66);
 }
 .ytmls-am-upnext b {

@@ -396,6 +396,7 @@ const PAGE_SETTINGS = [
   'fullscreenVideoLook',
   'fullscreenArtwork',
   'fullscreenVideoPlace',
+  'fullscreenFontScale',
   'lyricsWeight',
   'lyricsSpacing',
   'providerOrder',
@@ -1108,21 +1109,6 @@ function applyLocalDataChanges(changes) {
   ]) {
     if (changes[key]) STATE[field] = changes[key].newValue || {};
   }
-  if (editsForShownChanged && lyricsToolsPaneMode !== 'edit' && typeof activeOriginalLyricsCandidate === 'function') {
-    const candidate = activeOriginalLyricsCandidate();
-    const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
-    if (candidate && info && STATE.lastTrackKey) {
-      applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
-    }
-  }
-  if (typeof LYRICS_CACHE_STORAGE_KEY !== 'undefined' && changes[LYRICS_CACHE_STORAGE_KEY]) {
-    mergeLyricsCacheChange(changes[LYRICS_CACHE_STORAGE_KEY]);
-  }
-  if (changes[TRACK_TIMING_OFFSETS_STORAGE_KEY]) {
-    takeSavedTrackTiming(changes[TRACK_TIMING_OFFSETS_STORAGE_KEY].newValue);
-    updateTrackTimingControl();
-    if (STATE.enabled) refreshCurrentLine();
-  }
   for (const [key, field, loaded] of [
     [PINNED_LYRICS_STORAGE_KEY, 'pinnedLyrics', 'pinnedLyricsLoaded'],
     [LOCAL_LYRICS_STORAGE_KEY, 'localLyrics', 'localLyricsLoaded']
@@ -1131,6 +1117,25 @@ function applyLocalDataChanges(changes) {
     const value = changes[key].newValue;
     STATE[field] = value && typeof value === 'object' ? value : {};
     STATE[loaded] = true;
+  }
+  if (followSavedData(changes)) return finishLocalDataChanges(changes);
+  if (editsForShownChanged && lyricsToolsPaneMode !== 'edit' && typeof activeOriginalLyricsCandidate === 'function') {
+    const candidate = activeOriginalLyricsCandidate();
+    const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
+    if (candidate && info && STATE.lastTrackKey) {
+      applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
+    }
+  }
+  finishLocalDataChanges(changes);
+}
+function finishLocalDataChanges(changes) {
+  if (typeof LYRICS_CACHE_STORAGE_KEY !== 'undefined' && changes[LYRICS_CACHE_STORAGE_KEY]) {
+    mergeLyricsCacheChange(changes[LYRICS_CACHE_STORAGE_KEY]);
+  }
+  if (changes[TRACK_TIMING_OFFSETS_STORAGE_KEY]) {
+    takeSavedTrackTiming(changes[TRACK_TIMING_OFFSETS_STORAGE_KEY].newValue);
+    updateTrackTimingControl();
+    if (STATE.enabled) refreshCurrentLine();
   }
   if (changes[PINNED_LYRICS_STORAGE_KEY] || changes[LOCAL_LYRICS_STORAGE_KEY]) updateLyricsToolsUi();
 }
@@ -5943,7 +5948,22 @@ function runtimeAvailable(error = null) {
   return false;
 }
 
+// Saves made from this page come back as storage changes too: its own panes show those themselves
+// (followSavedData in lyrics-show.js is for the ones made on the backup page or in another tab).
+let ownSavesRunning = 0;
+let ownSaveEndedAt = -Infinity;
+const savingHere = () => ownSavesRunning > 0 || Date.now() - ownSaveEndedAt < 600;
 async function sendUserDataMutation(payload) {
+  if (payload?.action === 'readReadings') return askUserData(payload);
+  ownSavesRunning++;
+  try {
+    return await askUserData(payload);
+  } finally {
+    ownSavesRunning--;
+    ownSaveEndedAt = Date.now();
+  }
+}
+async function askUserData(payload) {
   if (!runtimeAvailable()) throw new Error(CONTEXT_RELOAD_MESSAGE);
   let response;
   try {
@@ -7992,6 +8012,33 @@ function applyLyricsResult(result, info, trackKey, searchGeneration) {
   return true;
 }
 
+// The playing song's own lyrics, pin, search words or readings changed on the backup page (deleted, brought
+// back, restored) or in another tab: shown at once, without a reload that stops the music.
+// True when the lyrics were shown or searched for anew. Text being typed in a pane is not taken away.
+function followSavedData(changes) {
+  if (!STATE.enabled || !STATE.lastTrackKey || savingHere() || lyricsToolsPaneUnsaved?.()) return false;
+  const id = String(getAuthoritativeVideoId() || '');
+  const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
+  if (!id || String(info?.videoId || '') !== id) return false;
+  const entry = map => JSON.stringify(map?.[id] || null);
+  const changed = key => Boolean(changes[key]) && entry(changes[key].oldValue) !== entry(changes[key].newValue);
+  if (changed(MANUAL_READINGS_STORAGE_KEY)) void refreshLyricsReadings();
+  const lyrics = changed(LOCAL_LYRICS_STORAGE_KEY) || changed(PINNED_LYRICS_STORAGE_KEY);
+  const words = changed(MANUAL_SEARCH_STORAGE_KEY);
+  if (!lyrics && !words) return false;
+  if (getLocalLyricsEntry(id) || getPinnedLyricsEntry(id)) {
+    if (!lyrics) return false;
+    const generation = ++STATE.searchGeneration;
+    const old = localLyricsCandidateId(id);
+    STATE.lyricCandidates = STATE.lyricCandidates.filter(candidate => candidate.id !== old);
+    const show = result => applyLyricsResult(result, info, STATE.lastTrackKey, generation);
+    if (showSavedLyrics({info, show})) return true;
+  }
+  deleteLyricsCacheForVideoId(id);
+  restartLyricsSearch('歌詞を探しています…');
+  return true;
+}
+
 function clearLyricsForNewTrack(status = '歌詞を探し中…') {
   STATE.lines = [];
   STATE.syncLevel = 'none';
@@ -9195,7 +9242,7 @@ function refreshOutroNextLyrics(videoId) {
   const song = outroNextSong;
   if (!song || !videoId || song.videoId !== videoId) return;
   Object.assign(song, outroLyricsKnown(videoId));
-  for (const card of document.querySelectorAll('.ytmls-outro-next:not(.is-leaving)')) {
+  for (const card of document.querySelectorAll('.ytmls-outro-next:not(.is-leaving), .ytmls-am-upnext.is-outro')) {
     if (card.dataset.song === videoId) fillOutroNextLyrics(card, song);
   }
 }
@@ -9259,7 +9306,11 @@ async function showOutroNext(on) {
   }
   outroNextMisses = 0;
   if (typeof prefetchChangedNext === 'function') prefetchChangedNext(song.videoId);
-  if (outroNextSong?.videoId === song.videoId) return;
+  if (outroNextSong?.videoId === song.videoId) {
+    // The form of the screen changed meanwhile (再生画面の形, a narrower window): to where it belongs now.
+    if (Boolean(outroUpNextRow()) !== outroInUpNext) placeOutroNextCards();
+    return;
+  }
   const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
   // Where the countdown bar starts: the moment the outro began (it fills up to the song's end). Another
   // song on the card does not start it anew.
@@ -9359,12 +9410,14 @@ function outroCardPlace(card) {
     return null;
   }
   const rect = img.getBoundingClientRect();
-  if (rect.width < 16 || !card.classList.contains('is-on')) return null;
+  const upNext = card.classList.contains('is-outro');
+  if (rect.width < 16 || !(upNext || card.classList.contains('is-on'))) return null;
   return {
     videoId: card.dataset.song,
     rect,
     img,
-    src: img.currentSrc || img.src,
+    src: (upNext && card.dataset.art) || img.currentSrc || img.src,
+    stays: upNext,
     radius: parseFloat(getComputedStyle(img).borderTopLeftRadius) || 9,
     fullscreen: Boolean(card.closest('#ytmls-fullscreen')),
     at: performance.now()
@@ -9415,7 +9468,10 @@ function outroFlightStart(videoId) {
       ? practiceFullscreen
       : null;
   const view = fullscreen || (typeof panelEl !== 'undefined' ? panelEl : null);
-  const card = view?.querySelector?.(`:scope > .ytmls-outro-next[data-song="${CSS.escape(videoId)}"]`);
+  const song = `[data-song="${CSS.escape(videoId)}"]`;
+  const card =
+    view?.querySelector?.(`:scope > .ytmls-outro-next${song}`) ||
+    (fullscreen ? null : document.querySelector(`.ytmls-am-upnext.is-outro${song}`));
   const noted = outroCoverFlight;
   outroCoverFlight = null;
   return outroCardPlace(card) || (noted?.videoId === videoId && performance.now() - noted.at < 3000 ? noted : null);
@@ -9483,8 +9539,8 @@ function startOutroCoverFlight(videoId) {
   if (!to || !outroCoverShows(target.img, to)) return;
 
   const ghost = createOutroGhost(from, target, to);
-  // The card's cover leaves the card (it is the one flying).
-  if (from.img?.isConnected) from.img.style.visibility = 'hidden';
+  // The card's cover leaves the card (it is the one flying). 「カード」's own row goes on to the song after.
+  if (from.img?.isConnected && !from.stays) from.img.style.visibility = 'hidden';
   const shownSrc = () => target.img.currentSrc || target.img.src || '';
   const startSrc = shownSrc();
   const run = {videoId};
@@ -9543,7 +9599,9 @@ function watchOutroCountdown(media) {
 }
 function syncOutroCountdown() {
   const song = outroNextSong;
-  const bars = document.querySelectorAll('.ytmls-outro-next:not(.is-leaving) .ytmls-outro-next-bar');
+  const bars = document.querySelectorAll(
+    ':is(.ytmls-outro-next:not(.is-leaving), .ytmls-am-upnext.is-outro) .ytmls-outro-next-bar'
+  );
   if (!bars.length) return;
   const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
   const duration = typeof getAuthoritativeDuration === 'function' ? Number(getAuthoritativeDuration(media)) : NaN;
@@ -9623,16 +9681,57 @@ function buildOutroNextCard() {
   return card;
 }
 
+// 「カード」の形 already has a 次の曲 row under its controls (player-looks.js): the same song is not said a
+// second time under the lyrics. That row gets 歌詞あり／なし and the time left instead.
+let outroInUpNext = false;
+function outroUpNextRow() {
+  if (typeof document === 'undefined' || document.documentElement?.dataset?.ytmlsLookNext !== 'on') return null;
+  const row = document.querySelector('.ytmls-am-upnext');
+  return row && !row.hidden ? row : null;
+}
+function markOutroUpNext(row, song) {
+  if (row.dataset.song === song.videoId) return false;
+  if (!row.lyricsTag) {
+    row.lyricsTag = document.createElement('span');
+    row.lyricsTag.className = 'ytmls-outro-next-lyrics';
+    row.querySelector('small').append(row.lyricsTag);
+    const bar = document.createElement('div');
+    bar.className = 'ytmls-outro-next-bar';
+    row.append(bar);
+  }
+  row.classList.add('is-outro');
+  row.dataset.song = song.videoId;
+  row.dataset.art = /^https:/.test(song.art || '') ? song.art : '';
+  if (row.dataset.art) preloadOutroLargeCover(song.art);
+  fillOutroNextLyrics(row, song);
+  return true;
+}
+function unmarkOutroUpNext(except = null) {
+  for (const row of document.querySelectorAll('.ytmls-am-upnext.is-outro')) {
+    if (row === except) continue;
+    noteOutroCardForFlight(row);
+    row.classList.remove('is-outro');
+    delete row.dataset.song;
+    row.lyricsTag.hidden = true;
+    const bar = row.querySelector('.ytmls-outro-next-bar');
+    bar.ytmlsCountdown?.cancel();
+    bar.ytmlsCountdown = null;
+    bar.hidden = true;
+  }
+}
+
 // Puts the card in the lyrics panel and, when open, the fullscreen view (it runs every frame from
 // the fullscreen view's tracking: it does nothing once the card is there).
 function placeOutroNextCards() {
   const song = outroNextSong;
   if (!song) return;
-  let placed = false;
-  const hosts = [
-    typeof panelEl !== 'undefined' ? panelEl : null,
-    typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null
-  ];
+  const row = outroUpNextRow();
+  outroInUpNext = Boolean(row);
+  unmarkOutroUpNext(row);
+  let placed = Boolean(row && markOutroUpNext(row, song));
+  const panel = typeof panelEl !== 'undefined' ? panelEl : null;
+  if (row) removeOutroCard(panel?.querySelector(':scope > .ytmls-outro-next:not(.is-leaving)'));
+  const hosts = [row ? null : panel, typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null];
   for (const host of hosts) {
     if (!host?.isConnected) continue;
     let card = host.querySelector(':scope > .ytmls-outro-next');
@@ -9790,15 +9889,17 @@ function hideOutroTint() {
   }
 }
 
+function removeOutroCard(card) {
+  if (!card || card.classList.contains('is-leaving')) return;
+  noteOutroCardForFlight(card);
+  card.classList.add('is-leaving');
+  card.classList.remove('is-on');
+  setTimeout(() => card.remove(), 400);
+}
 function hideOutroNextCards() {
   hideOutroTint();
-  for (const card of document.querySelectorAll('.ytmls-outro-next')) {
-    if (card.classList.contains('is-leaving')) continue;
-    noteOutroCardForFlight(card);
-    card.classList.add('is-leaving');
-    card.classList.remove('is-on');
-    setTimeout(() => card.remove(), 400);
-  }
+  unmarkOutroUpNext();
+  for (const card of document.querySelectorAll('.ytmls-outro-next')) removeOutroCard(card);
 }
 
 // Feature: tracking.js
@@ -10910,6 +11011,7 @@ function manualReadingsForLine(entries, text, texts) {
   );
 }
 
+const MANUAL_READINGS_STORAGE_KEY = 'ytmlsManualReadingsV256';
 function loadManualReadings(videoId) {
   if (!videoId) return Promise.resolve([]);
   return sendUserDataMutation({action: 'readReadings', videoId}).then(data => data.entries || []);
@@ -11151,7 +11253,7 @@ async function openManualReadingEditor() {
       const {title = '', artist = ''} = STATE.activeBaseInfo || STATE.activeSearchInfo || {};
       await sendUserDataMutation({
         action: 'entry',
-        key: 'ytmlsManualReadingsV256',
+        key: MANUAL_READINGS_STORAGE_KEY,
         videoId,
         expectedEntries: loadedEntries,
         entry: next.length ? {entries: next, title: title || '', artist: artist || '', updatedAt: Date.now()} : null
@@ -12434,7 +12536,22 @@ function addFullscreenCorner(box) {
   return close;
 }
 
-// A− / A+: the size of the lyrics in this view.
+// A− / A+: the size of the lyrics in this view, kept for the next time (saved once the presses stop).
+let fullscreenScaleSave = 0;
+function keepFullscreenScale(scale) {
+  STATE.fullscreenFontScale = scale;
+  clearTimeout(fullscreenScaleSave);
+  fullscreenScaleSave = setTimeout(() => {
+    const failed = error => reportSaveError(Error(error?.message || '保存できませんでした'));
+    try {
+      chrome.storage.sync.set({fullscreenFontScale: scale}, () => {
+        if (chrome.runtime.lastError) failed(chrome.runtime.lastError);
+      });
+    } catch (error) {
+      failed(error);
+    }
+  }, 300);
+}
 function addFullscreenSizes(box) {
   const toolbar = fullscreenPart('div', 'ytmls-full-size');
   const sizeControls = fullscreenPart('div', 'ytmls-full-group');
@@ -12442,17 +12559,22 @@ function addFullscreenSizes(box) {
   sizeControls.setAttribute('aria-label', '歌詞の文字サイズ');
   toolbar.append(sizeControls);
   box.append(toolbar);
-  let scale = 100;
-  const resize = delta => {
-    scale = Math.min(150, Math.max(70, scale + delta));
+  // Starts (setting's first value: 90) a step below full size: at full size a long line filled the lyrics
+  // column and wrapped.
+  let scale = Number(STATE.fullscreenFontScale) || 90;
+  const show = () => {
     box.style.setProperty('--ytmls-full-font-scale', String(scale / 100));
     smaller.disabled = scale <= 70;
     larger.disabled = scale >= 150;
   };
+  const resize = delta => {
+    scale = Math.min(150, Math.max(70, scale + delta));
+    show();
+    keepFullscreenScale(scale);
+  };
   const smaller = practiceButton(sizeControls, 'A−', () => resize(-10));
   const larger = practiceButton(sizeControls, 'A+', () => resize(10));
-  // Starts a step below full size: at full size a long line filled the lyrics column and wrapped.
-  resize(-10);
+  show();
   smaller.setAttribute('aria-label', '歌詞の文字を小さくする');
   larger.setAttribute('aria-label', '歌詞の文字を大きくする');
   return toolbar;

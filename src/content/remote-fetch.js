@@ -57,7 +57,22 @@ function runtimeAvailable(error = null) {
   return false;
 }
 
+// Saves made from this page come back as storage changes too: its own panes show those themselves
+// (followSavedData in lyrics-show.js is for the ones made on the backup page or in another tab).
+let ownSavesRunning = 0;
+let ownSaveEndedAt = -Infinity;
+const savingHere = () => ownSavesRunning > 0 || Date.now() - ownSaveEndedAt < 600;
 async function sendUserDataMutation(payload) {
+  if (payload?.action === 'readReadings') return askUserData(payload);
+  ownSavesRunning++;
+  try {
+    return await askUserData(payload);
+  } finally {
+    ownSavesRunning--;
+    ownSaveEndedAt = Date.now();
+  }
+}
+async function askUserData(payload) {
   if (!runtimeAvailable()) throw new Error(CONTEXT_RELOAD_MESSAGE);
   let response;
   try {

@@ -28,6 +28,7 @@ const PAGE_SETTINGS = [
   'fullscreenVideoLook',
   'fullscreenArtwork',
   'fullscreenVideoPlace',
+  'fullscreenFontScale',
   'lyricsWeight',
   'lyricsSpacing',
   'providerOrder',

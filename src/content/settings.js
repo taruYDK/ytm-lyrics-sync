@@ -95,21 +95,6 @@ function applyLocalDataChanges(changes) {
   ]) {
     if (changes[key]) STATE[field] = changes[key].newValue || {};
   }
-  if (editsForShownChanged && lyricsToolsPaneMode !== 'edit' && typeof activeOriginalLyricsCandidate === 'function') {
-    const candidate = activeOriginalLyricsCandidate();
-    const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
-    if (candidate && info && STATE.lastTrackKey) {
-      applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
-    }
-  }
-  if (typeof LYRICS_CACHE_STORAGE_KEY !== 'undefined' && changes[LYRICS_CACHE_STORAGE_KEY]) {
-    mergeLyricsCacheChange(changes[LYRICS_CACHE_STORAGE_KEY]);
-  }
-  if (changes[TRACK_TIMING_OFFSETS_STORAGE_KEY]) {
-    takeSavedTrackTiming(changes[TRACK_TIMING_OFFSETS_STORAGE_KEY].newValue);
-    updateTrackTimingControl();
-    if (STATE.enabled) refreshCurrentLine();
-  }
   for (const [key, field, loaded] of [
     [PINNED_LYRICS_STORAGE_KEY, 'pinnedLyrics', 'pinnedLyricsLoaded'],
     [LOCAL_LYRICS_STORAGE_KEY, 'localLyrics', 'localLyricsLoaded']
@@ -118,6 +103,25 @@ function applyLocalDataChanges(changes) {
     const value = changes[key].newValue;
     STATE[field] = value && typeof value === 'object' ? value : {};
     STATE[loaded] = true;
+  }
+  if (followSavedData(changes)) return finishLocalDataChanges(changes);
+  if (editsForShownChanged && lyricsToolsPaneMode !== 'edit' && typeof activeOriginalLyricsCandidate === 'function') {
+    const candidate = activeOriginalLyricsCandidate();
+    const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
+    if (candidate && info && STATE.lastTrackKey) {
+      applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
+    }
+  }
+  finishLocalDataChanges(changes);
+}
+function finishLocalDataChanges(changes) {
+  if (typeof LYRICS_CACHE_STORAGE_KEY !== 'undefined' && changes[LYRICS_CACHE_STORAGE_KEY]) {
+    mergeLyricsCacheChange(changes[LYRICS_CACHE_STORAGE_KEY]);
+  }
+  if (changes[TRACK_TIMING_OFFSETS_STORAGE_KEY]) {
+    takeSavedTrackTiming(changes[TRACK_TIMING_OFFSETS_STORAGE_KEY].newValue);
+    updateTrackTimingControl();
+    if (STATE.enabled) refreshCurrentLine();
   }
   if (changes[PINNED_LYRICS_STORAGE_KEY] || changes[LOCAL_LYRICS_STORAGE_KEY]) updateLyricsToolsUi();
 }

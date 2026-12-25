@@ -253,6 +253,7 @@ function manualReadingsForLine(entries, text, texts) {
   );
 }
 
+const MANUAL_READINGS_STORAGE_KEY = 'ytmlsManualReadingsV256';
 function loadManualReadings(videoId) {
   if (!videoId) return Promise.resolve([]);
   return sendUserDataMutation({action: 'readReadings', videoId}).then(data => data.entries || []);
@@ -494,7 +495,7 @@ async function openManualReadingEditor() {
       const {title = '', artist = ''} = STATE.activeBaseInfo || STATE.activeSearchInfo || {};
       await sendUserDataMutation({
         action: 'entry',
-        key: 'ytmlsManualReadingsV256',
+        key: MANUAL_READINGS_STORAGE_KEY,
         videoId,
         expectedEntries: loadedEntries,
         entry: next.length ? {entries: next, title: title || '', artist: artist || '', updatedAt: Date.now()} : null

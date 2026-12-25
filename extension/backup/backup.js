@@ -234,7 +234,8 @@ importFile.addEventListener('change', async () => {
       recovered.skipped.length
         ? `正常なデータを復元しました。不正な${recovered.skipped.length}件は除外し、既存データを保持しました。`
         : '復元しました。',
-      statusEl
+      statusEl,
+      {restored: true}
     );
   } catch (error) {
     showStatus(`復元に失敗しました: ${error.message}`, 'error');
