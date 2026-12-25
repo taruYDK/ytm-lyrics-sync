@@ -90,7 +90,6 @@ function applyLocalDataChanges(changes) {
       JSON.stringify((editsChange.newValue || {})[shownId] || null)
   );
   for (const [key, field] of [
-    [TRACK_TIMING_OFFSETS_STORAGE_KEY, 'trackTimingOffsets'],
     [LYRICS_EDITS_STORAGE_KEY, 'lyricsEdits'],
     [MANUAL_SEARCH_STORAGE_KEY, 'manualSearchOverrides']
   ]) {
@@ -107,6 +106,7 @@ function applyLocalDataChanges(changes) {
     mergeLyricsCacheChange(changes[LYRICS_CACHE_STORAGE_KEY]);
   }
   if (changes[TRACK_TIMING_OFFSETS_STORAGE_KEY]) {
+    takeSavedTrackTiming(changes[TRACK_TIMING_OFFSETS_STORAGE_KEY].newValue);
     updateTrackTimingControl();
     if (STATE.enabled) refreshCurrentLine();
   }

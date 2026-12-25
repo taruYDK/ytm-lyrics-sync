@@ -223,6 +223,7 @@ test('settings: saved values load and sync updates apply without local-key inter
     PINNED_LYRICS_STORAGE_KEY: 'pinned',
     LOCAL_LYRICS_STORAGE_KEY: 'local',
     updateTrackTimingControl() {},
+    takeSavedTrackTiming: value => (c.STATE.trackTimingOffsets = value || {}),
     getVideoElement: () => ({}),
     canTrackCurrentPlayback: () => true,
     getAuthoritativePlaybackTime: () => 20,

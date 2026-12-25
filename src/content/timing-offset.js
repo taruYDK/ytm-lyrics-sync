@@ -163,14 +163,41 @@ function loadTrackTimingOffsets() {
   }
 }
 
+// A press is shown at once and saved after it. The word that an earlier press was saved comes back late
+// (a slow computer, quick presses): taken as it is, it put the value back, and the next press counted
+// from there (one press was lost). So a song being saved here keeps the value it has here, until a
+// second after its last save has ended.
+const trackTimingSaves = new Map(); // video id → {left: saves not ended yet, until}
 function saveTrackTimingOffsets(videoId = getTrackOffsetVideoId(false)) {
   if (!videoId) return;
+  const saves = trackTimingSaves.get(videoId) || {left: 0, until: 0};
+  trackTimingSaves.set(videoId, saves);
+  saves.left += 1;
   return sendUserDataMutation({
     action: 'entry',
     key: TRACK_TIMING_OFFSETS_STORAGE_KEY,
     videoId,
     entry: STATE.trackTimingOffsets[videoId] || null
-  }).catch(reportSaveError);
+  })
+    .catch(reportSaveError)
+    .finally(() => {
+      saves.left -= 1;
+      saves.until = performance.now() + 1000;
+    });
+}
+// The timings saved (here, in another tab, or on the backup page).
+function takeSavedTrackTiming(value) {
+  const saved = {...(value && typeof value === 'object' ? value : {})};
+  for (const [videoId, saves] of trackTimingSaves) {
+    if (!saves.left && performance.now() > saves.until) {
+      trackTimingSaves.delete(videoId);
+      continue;
+    }
+    const here = STATE.trackTimingOffsets?.[videoId];
+    if (here) saved[videoId] = here;
+    else delete saved[videoId];
+  }
+  STATE.trackTimingOffsets = saved;
 }
 
 function saveCurrentTrackTimingPoints(points, renderPoints = true, persist = true) {

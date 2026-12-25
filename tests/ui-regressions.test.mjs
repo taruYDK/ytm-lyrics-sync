@@ -58,6 +58,42 @@ test('offset slider: repeated input previews without saves, change commits once 
   assert.equal(h.writes(), 1);
   assert.equal(h.c.STATE.trackTimingOffsets.next, undefined);
 });
+test('timing: an earlier save coming back late does not undo a newer press; other songs and later changes come in', async () => {
+  let clock = 0;
+  const ends = [];
+  const c = vm.createContext({
+    STATE: {trackTimingOffsets: {}, hasSync: false},
+    getAuthoritativeVideoId: () => 'song',
+    getVideoElement: () => null,
+    performance: {now: () => clock},
+    sendUserDataMutation: () => new Promise(resolve => ends.push(resolve)),
+    reportSaveError() {},
+    requestAnimationFrame() {}
+  });
+  vm.runInContext(featureSource('timing'), c);
+  c.updateTrackTimingControl = () => {};
+  const at = id => c.STATE.trackTimingOffsets[id]?.offsetMs || 0;
+  const press = () => c.setCurrentTrackTimingPointOffset(0, at('song') + 100);
+  const later = () => new Promise(resolve => setTimeout(resolve, 0));
+  press();
+  const first = structuredClone(c.STATE.trackTimingOffsets);
+  press();
+  c.takeSavedTrackTiming({...first, other: {offsetMs: 700}});
+  assert.equal(at('song'), 200);
+  assert.equal(at('other'), 700);
+  press();
+  assert.equal(at('song'), 300);
+  // Put back to 0 here: the late word does not bring the value back.
+  c.setCurrentTrackTimingPointOffset(0, 0);
+  c.takeSavedTrackTiming(first);
+  assert.equal(at('song'), 0);
+  // All saved, a while ago: another tab's change is taken.
+  ends.forEach(end => end({}));
+  await later();
+  clock = 1500;
+  c.takeSavedTrackTiming({song: {offsetMs: 900}});
+  assert.equal(at('song'), 900);
+});
 test('offset renderer: focused range survives storage-driven refresh', () => {
   const h = timing();
   let rebuilds = 0;
