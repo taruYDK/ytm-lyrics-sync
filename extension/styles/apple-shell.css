@@ -3707,7 +3707,7 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
     align-items: center;
     gap: 6px clamp(16px, 2vw, 28px);
     box-sizing: border-box;
-    width: var(--ytmls-full-bar);
+    width: var(--ytmls-full-width);
     margin-bottom: calc(26px + var(--ytmls-full-lift, 0px));
     padding: 12px 24px 14px;
     border-radius: 28px;
@@ -3772,14 +3772,32 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
   /* card */
   html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-now {
     grid-column: 1;
-    gap: 12px;
+    display: flex;
+    flex-flow: row wrap;
+    gap: 12px 28px;
     box-sizing: border-box;
     width: max(310px, var(--ytmls-full-art));
     margin-bottom: calc(32px + var(--ytmls-full-lift, 0px));
     padding: 20px 22px 18px;
     border-radius: 26px;
   }
+  html
+    #ytmls-fullscreen.ytmls-full-mac[data-look='card']
+    :is(.ytmls-full-head, .ytmls-full-progress, .ytmls-full-next) {
+    flex: 0 0 100%;
+  }
+  /* The buttons and the volume: in one row where both fit, else each fills its own. */
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-foot {
+    flex: 999 1 290px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-volume {
+    max-width: 320px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-video {
+    flex: none;
+  }
   html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-transport {
+    flex: 1 1 245px;
     justify-content: space-between;
     margin-inline: -4px; /* the first icon over the volume's */
   }
@@ -3878,10 +3896,15 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
   html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] {
     --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 270px, 760px);
     --ytmls-full-width: calc(100vw - 2 * clamp(28px, 6vw, 120px));
-    --ytmls-full-bar: min(var(--ytmls-full-width), 1240px);
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look='title'] {
     --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 330px, 720px);
+  }
+  /* card: its buttons are in one row there, so the artwork (and the card with it) is larger. */
+  @media (min-width: 1700px) and (min-height: 970px) {
+    html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] {
+      --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 354px, 720px);
+    }
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-head {
     position: relative;
@@ -3896,11 +3919,11 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
     bottom: calc(100% + 36px);
     left: -22px;
   }
-  /* bar: in the middle of the height above it, at the window's left (the bar itself is in the middle). */
+  /* bar: in the middle of the height above it, from the bar's left edge. */
   html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] .ytmls-full-head > .ytmls-full-cover {
     top: calc(50% + 29px + 0.5 * var(--ytmls-full-lift, 0px) - 50vh - 0.5 * var(--ytmls-full-art));
     bottom: auto;
-    left: calc(-24px - 0.5 * (var(--ytmls-full-width) - var(--ytmls-full-bar)));
+    left: -24px;
   }
   /* card, controls faded: the title, without its card, under the artwork's edge. */
   html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-meta {
@@ -3947,13 +3970,7 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
     text-align: center;
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='bar'] .ytmls-full-head > .ytmls-full-cover {
-    left: calc(0.5 * var(--ytmls-full-bar) - 24px - 0.5 * var(--ytmls-full-art));
-  }
-}
-/* bar: as wide as all above it where 1240px would end only a little inside the artwork's edge. */
-@media (min-width: 861px) and (max-width: 1590px) and (min-height: 521px) {
-  html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] {
-    --ytmls-full-bar: var(--ytmls-full-width);
+    left: calc(0.5 * var(--ytmls-full-width) - 24px - 0.5 * var(--ytmls-full-art));
   }
 }
 @media (prefers-reduced-transparency: reduce) {
@@ -4055,6 +4072,15 @@ html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen > .ytmls-full-melt
   html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'].ytmls-full-idle .ytmls-full-meta {
     translate: 0 -16px;
   }
+  /* Without the box, the first icons stand over the title's edge. */
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-transport,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-transport {
+    margin-inline: -10px;
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-foot,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-foot {
+    margin-left: -6px;
+  }
   /* bar: its shade goes with it. */
   html.ytmls-am-video-full.ytmls-am-page-open
     #ytmls-fullscreen.ytmls-full-idle[data-look='bar']
@@ -4074,41 +4100,6 @@ html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen > .ytmls-full-melt
     .ytmls-full-head {
     justify-self: start;
     text-align: left;
-  }
-}
-/* card, where that space is wide enough: the buttons and the volume in one row, under the whole line. */
-@media (min-width: 1620px) and (min-height: 521px) {
-  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-now,
-  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-now {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 12px 28px;
-  }
-  html.ytmls-am-video-full.ytmls-am-page-open
-    #ytmls-fullscreen.ytmls-full-mac[data-look='card']
-    :is(.ytmls-full-head, .ytmls-full-progress, .ytmls-full-next),
-  html
-    #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card']
-    :is(.ytmls-full-head, .ytmls-full-progress, .ytmls-full-next) {
-    grid-column: 1 / -1;
-  }
-  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-transport,
-  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-transport {
-    justify-content: flex-start;
-    margin-left: -10px;
-  }
-  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-foot,
-  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-foot {
-    justify-content: flex-end;
-  }
-  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-volume,
-  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-volume {
-    flex: 0 1 180px;
-  }
-  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-video,
-  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-video {
-    margin-left: 0;
   }
 }
 /* The buttons in the corners: the video (or the melted artwork) may be white there, so they get a dark
@@ -4346,7 +4337,7 @@ html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open > body > .ytml
   .ytmls-full-foot {
     container-type: inline-size;
   }
-  @container (max-width: 330px) {
+  @container (max-width: 300px) {
     #ytmls-fullscreen .ytmls-full-foot .ytmls-full-av > button {
       min-width: 46px;
       padding: 0 8px !important;
