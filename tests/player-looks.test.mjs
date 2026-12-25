@@ -177,6 +177,11 @@ test('the usual form: the tabs as wide as the lyrics, and 歌詞候補 on its ow
     /\[data-ytmls-column='now'\] #ytmls-panel > :is\(#ytmls-tools-pane, #ytmls-track-offset-popover\):not\(#_\) \{ margin-top: 24px !important; \}/
   );
   assert.match(css, /\[data-ytmls-look\] #ytmls-panel #ytmls-helpful:not\(#_\) \{ position: absolute;/);
+  // The other forms too, where the tabs leave room for it.
+  assert.match(
+    css,
+    /@container \(min-width: 690px\) \{ html\.ytmls-am\[data-ytmls-look\] #ytmls-panel #ytmls-helpful:not\(#_\):not\(#_\) \{ position: static;/
+  );
 });
 
 test('a song without lyrics: its note is at the same place in all three forms', () => {

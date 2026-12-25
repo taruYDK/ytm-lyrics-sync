@@ -100,6 +100,18 @@ html.ytmls-am[data-ytmls-look] #ytmls-panel #ytmls-helpful:not(#_) {
 html.ytmls-am[data-ytmls-column] #ytmls-panel #ytmls-helpful > button {
   pointer-events: auto;
 }
+/* With room between the tabs and 歌詞候補, 今の歌詞に戻る is beside 歌詞候補: the row itself, with where the
+   lyrics came from let down to its place over them. Narrower, it stays under 歌詞候補 (clear of the tabs). */
+@container (min-width: 690px) {
+  html.ytmls-am[data-ytmls-look] #ytmls-panel #ytmls-helpful:not(#_):not(#_) {
+    position: static;
+    margin-left: 12px;
+  }
+  html.ytmls-am[data-ytmls-look] #ytmls-panel #ytmls-helpful:not(#_) > :not(button) {
+    position: relative;
+    top: 36px;
+  }
+}
 html.ytmls-am[data-ytmls-column] #ytmls-panel > #ytmls-list {
   padding-left: 12px;
 }
