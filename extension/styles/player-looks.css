@@ -598,7 +598,6 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
    melts into the moving background (fullscreen-melt.js). The mask is twice as wide: its left half hides
    nothing (as the artwork leaves its place on the page), its right half has the soft edge. */
 .ytmls-full-melt {
-  --melt-size: min(100vh, 60vw);
   position: absolute;
   top: calc(50vh - var(--melt-size) / 2);
   left: 0;
@@ -608,17 +607,27 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
   overflow: hidden;
   pointer-events: none;
 }
+/* Clear up to near the lyrics, then gone where they start (--melt-to; 50% is the artwork's left edge in the mask),
+   in windows of any shape: white artwork behind the first letters would hide them. */
 :is(.ytmls-full-melt, .ytmls-full-cover-copy.is-melted) {
-  mask-image: linear-gradient(90deg, #000 71%, rgb(0 0 0 / 0.66) 79%, rgb(0 0 0 / 0.14) 89.5%, transparent 98%);
+  --melt-size: min(100vh, 60vw);
+  --melt-to: min(48vw, var(--melt-size) - 3.5vw);
+  --melt-edge: linear-gradient(
+    90deg,
+    #000 calc(50% + var(--melt-to) - 17vw),
+    rgb(0 0 0 / 0.86) calc(50% + var(--melt-to) - 11.8vw),
+    rgb(0 0 0 / 0.5) calc(50% + var(--melt-to) - 5.8vw),
+    rgb(0 0 0 / 0.12) calc(50% + var(--melt-to)),
+    transparent calc(50% + var(--melt-to) + 3.5vw)
+  );
+  mask-image: var(--melt-edge);
   mask-position: 100% 0;
   mask-size: 200% 100%;
 }
 /* A window higher than the artwork: above and below it is soft too. */
 @media (max-aspect-ratio: 5 / 3) {
   :is(.ytmls-full-melt, .ytmls-full-cover-copy.is-melted) {
-    mask-image:
-      linear-gradient(90deg, #000 71%, rgb(0 0 0 / 0.66) 79%, rgb(0 0 0 / 0.14) 89.5%, transparent 98%),
-      linear-gradient(transparent, #000 16%, #000 84%, transparent);
+    mask-image: var(--melt-edge), linear-gradient(transparent, #000 16%, #000 84%, transparent);
     mask-size:
       200% 100%,
       100% 100%;

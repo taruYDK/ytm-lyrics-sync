@@ -14327,7 +14327,7 @@ function growFullscreenCover(box, opening) {
   move(
     {maskPosition: '0% 0'},
     {maskPosition: '100% 0'},
-    opening ? {delay: 110, duration: 360, easing: 'ease-out'} : {delay: 90, duration: 240, easing: 'ease-in'}
+    opening ? {delay: 110, duration: 240, easing: 'ease-out'} : {delay: 150, duration: 180, easing: 'ease-in'}
   );
   return true;
 }

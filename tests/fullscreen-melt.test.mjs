@@ -142,11 +142,17 @@ test('溶かす: the artwork grows out of the page’s and goes back to it, one 
 test('溶かす: the whole artwork in its own proportions, neither cut off nor larger than the window', () => {
   const css = read('extension/styles/player-looks.css').replace(/\s+/g, ' ');
   const melt = css.match(/\.ytmls-full-melt \{([^}]*)\}/)[1];
-  assert.match(melt, /--melt-size: min\(100vh, 60vw\);/);
+  assert.match(css, /:is\(\.ytmls-full-melt, \.ytmls-full-cover-copy\.is-melted\) \{ --melt-size: min\(100vh, 60vw\);/);
+  // Clear up to near the lyrics, gone where they start, in windows of any shape.
+  assert.match(css, /--melt-to: min\(48vw, var\(--melt-size\) - 3\.5vw\);/);
+  assert.match(
+    css,
+    /#000 calc\(50% \+ var\(--melt-to\) - 17vw\),.*? transparent calc\(50% \+ var\(--melt-to\) \+ 3\.5vw\)/
+  );
   assert.match(melt, / width: var\(--melt-size\); height: var\(--melt-size\);/);
   assert.match(melt, /top: calc\(50vh - var\(--melt-size\) \/ 2\);/);
   // The copy that fades out as the video comes lies on it: the same soft edges, given once for both.
-  const masks = [...css.matchAll(/([^{}]*)\{ mask-image: linear-gradient\(90deg, #000 71%/g)];
+  const masks = [...css.matchAll(/([^{}]*)\{[^{}]*mask-image: var\(--melt-edge\)/g)];
   assert.equal(masks.length, 2);
   for (const [, selector] of masks)
     assert.match(selector, /:is\(\.ytmls-full-melt, \.ytmls-full-cover-copy\.is-melted\)/);
