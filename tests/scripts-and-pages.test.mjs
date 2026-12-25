@@ -316,7 +316,7 @@ test('outside review fixes: a failed update check says so; one Better Lyrics sig
   assert.doesNotMatch(check, /if \(latest\.version\) delete latest\.error;/);
   assert.match(
     check,
-    /\} else if \(latest\.error\) say\('確認できませんでした。時間をおいてもう一度お試しください。'\);/
+    /\} else if \(latest\.error\) say\('確認できませんでした。あとで試してください。'\);/
   );
   assert.match(
     read('extension/background/update-service.js'),

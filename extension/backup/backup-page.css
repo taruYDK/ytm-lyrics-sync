@@ -26,7 +26,7 @@
     --bg: #000000;
     --group: #1c1c1e;
     --label: #f5f5f7;
-    --secondary: rgb(235 235 245 / 0.6);
+    --secondary: rgb(235 235 245 / 0.68);
     --separator: rgb(84 84 88 / 0.6);
     --fill: rgb(118 118 128 / 0.24);
     --fill-strong: rgb(118 118 128 / 0.36);
@@ -36,7 +36,7 @@
     --good: #30d158;
     --button: #3a3a3c;
     --button-edge: rgb(255 255 255 / 0.08);
-    --thumb: #636366;
+    --thumb: #56565a;
     --selected: rgb(10 132 255 / 0.16);
     --note: #2c2615;
   }

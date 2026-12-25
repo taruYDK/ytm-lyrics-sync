@@ -47,7 +47,7 @@
       return;
     }
     if (!latest?.version) {
-      say(latest?.error ? '確認できませんでした。時間をおいてもう一度お試しください。' : 'まだ確認していません。');
+      say(latest?.error ? '確認できませんでした。あとで試してください。' : 'まだ確認していません。');
       return;
     }
     const when = latest.checkedAt
@@ -60,15 +60,15 @@
       : '';
     if (newer) {
       say('');
-      status.append(`新しいバージョン v${String(latest.version).replace(/^v/i, '')} があります（今は v${current}）。`);
+      status.append(`v${String(latest.version).replace(/^v/i, '')} が出ています。`);
       const link = document.createElement('a');
       link.href = /^https:\/\/github\.com\//.test(String(latest.url || '')) ? latest.url : RELEASES;
       link.target = '_blank';
       link.rel = 'noopener';
-      link.textContent = 'ダウンロードページを開く';
+      link.textContent = 'ダウンロード';
       status.append(' ', link);
     } else if (latest.error) {
-      say('確認できませんでした。時間をおいてもう一度お試しください。');
+      say('確認できませんでした。あとで試してください。');
     } else {
       say(`最新です（v${current}）${when ? `・${when} に確認` : ''}`);
     }

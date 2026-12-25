@@ -10,7 +10,7 @@
   --mac-group: #2a2a2c;
   --mac-hair: rgb(255 255 255 / 0.08);
   --mac-text: #e8e8ea;
-  --mac-sub: #98989f;
+  --mac-sub: #a9a9b0;
   --mac-field: rgb(118 118 128 / 0.24);
   --mac-select: rgb(255 255 255 / 0.1);
   --separator: rgb(255 255 255 / 0.09);
@@ -245,7 +245,7 @@ html.ytmls-embedded .popup-settings-layout {
 }
 .app-card-text .version {
   color: color-mix(in srgb, var(--mac-text) 74%, transparent);
-  font-size: 11px;
+  font-size: 12px;
 }
 .update-pill {
   align-self: flex-start;
@@ -345,7 +345,7 @@ html.ytmls-embedded .popup-settings-layout {
   margin: auto 4px 0;
   padding: 0 2px;
   color: var(--mac-sub);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.8;
   letter-spacing: -0.02em;
   white-space: nowrap;
@@ -455,7 +455,7 @@ html:not(.is-searching) #settings-data {
 .hint {
   margin-top: 4px;
   color: var(--mac-sub);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
 }
 .settings-group .hint {
@@ -1300,7 +1300,7 @@ select.segmented-source {
   left: 2px;
   z-index: -1;
   border-radius: 7px;
-  background: #636366;
+  background: #56565a;
   box-shadow:
     0 3px 8px rgb(0 0 0 / 0.12),
     0 3px 1px rgb(0 0 0 / 0.04),
@@ -1392,7 +1392,7 @@ select.segmented-source {
   flex: 0 0 17px;
   width: 17px;
   color: var(--mac-sub);
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
 }
 .provider-name {

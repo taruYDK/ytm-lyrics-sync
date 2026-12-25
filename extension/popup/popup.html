@@ -26,7 +26,7 @@
           <a href="#settings-acquisition"><span class="nav-icon" data-icon="source" aria-hidden="true"></span>歌詞の入手先</a>
           <a href="#settings-data"><span class="nav-icon" data-icon="data" aria-hidden="true"></span>データ・更新</a>
         </nav>
-        <p class="sidebar-note">変更は自動で保存されます。</p>
+        <p class="sidebar-note">自動で保存されます。</p>
       </aside>
       <main class="settings-content" aria-label="設定の内容">
         <div class="content-toolbar">
@@ -45,7 +45,7 @@
             <div class="setting-row" data-search="歌詞の文字の大きさ フォント 字の大きさ 再生画面">
               <div class="label-block">
                 <label class="label" for="fontSizeSelect">文字の大きさ</label>
-                <div class="hint">全画面では、左上の A−／A+ で変えます</div>
+                <div class="hint">全画面は、左上の A−／A+ で</div>
               </div>
               <select id="fontSizeSelect">
                 <option value="26">26px 小さめ</option>
@@ -58,7 +58,7 @@
             <div class="setting-row" data-search="フォント 大きさ 曲別 小 中">
               <div class="label-block">
                 <label class="label" for="fontSizePerSongToggle">文字の大きさを曲ごとに覚える</label>
-                <div class="hint">「…」メニューで選んだ大きさを、その曲だけに使います</div>
+                <div class="hint">「…」で選んだ大きさを、曲ごとに使います</div>
               </div>
               <label class="switch"
                 ><input type="checkbox" id="fontSizePerSongToggle" aria-label="文字の大きさを曲ごとに覚える" /><span class="slider"></span
@@ -140,14 +140,14 @@
             <div class="setting-row" data-search="翻訳 日本語訳 英語 韓国語 すべての曲">
               <div class="label-block">
                 <label class="label" for="showTranslationToggle">外国語の歌詞に和訳を表示</label>
-                <div class="hint">ブラウザーの中で訳すので、歌詞は外に送られません</div>
+                <div class="hint">歌詞を外に送らず、ブラウザーの中で訳します</div>
               </div>
               <label class="switch"
                 ><input type="checkbox" id="showTranslationToggle" aria-label="外国語の歌詞に和訳を表示" /><span class="slider"></span
               ></label>
             </div>
           </div>
-          <div class="hint group-note">1曲だけ変えるには、歌詞の「…」メニューの「表示」で。<br />読みは自動で付きます。オフにすると、どの曲にも出ません。<br />和訳は Chrome 138・Edge 148 以降。初回はダウンロードあり。</div>
+          <div class="hint group-note">1曲だけ変えるには、歌詞の「…」メニューの「表示」で。<br />読みは自動で付きます。オフにすると出ません。<br />和訳は Chrome 138・Edge 148 以降。初回はダウンロード。</div>
           <p id="readingSettingsStatus" class="hint" role="status"></p>
           <p id="translationSettingsStatus" class="hint" role="status"></p>
         </section>
@@ -321,7 +321,7 @@
             <div class="setting-row" data-search="再生画面の「曲／動画」ボタンを表示 曲 動画 ビデオ MV 切り替え ボタン 非表示 隠す">
               <div class="label-block">
                 <label class="label" for="showAvToggleToggle">「曲／動画」ボタンを表示</label>
-                <div class="hint">オフにすると、いつも曲（ジャケット）で再生します</div>
+                <div class="hint">オフにすると、いつも曲で再生します</div>
               </div>
               <label class="switch"
                 ><input type="checkbox" id="showAvToggleToggle" aria-label="「曲／動画」ボタンを表示" checked /><span class="slider"></span
@@ -330,7 +330,7 @@
             <div class="setting-row" data-search="動画 ビデオ MV 画質 解像度 HD 4K 1080p 通信量 きれい">
               <div class="label-block">
                 <label class="label" for="videoBestQualityToggle">動画を最高画質で再生</label>
-                <div class="hint">通信量が増えます。途切れるときはオフにしてください</div>
+                <div class="hint">通信量が増えます。途切れるときはオフに</div>
               </div>
               <label class="switch"
                 ><input type="checkbox" id="videoBestQualityToggle" aria-label="動画を最高画質で再生" checked /><span class="slider"></span
@@ -364,7 +364,7 @@
         <section class="section" id="settings-acquisition" aria-label="歌詞の入手先">
           <h2 class="section-title">歌詞の入手先</h2>
           <div id="providerList" class="provider-list" data-search="YouTube Music ユーチューブ オフ 使わない 入手先 提供元"></div>
-          <div class="hint group-note">チェックを外すと使いません。≡ をドラッグすると順番が変わります。</div>
+          <div class="hint group-note">チェックを外すと使いません。≡ のドラッグで順番を変えます。</div>
           <div id="providerNote" class="provider-note"></div>
           <div class="settings-group prefetch-group">
             <div class="provider-test">
