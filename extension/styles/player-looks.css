@@ -561,7 +561,7 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
   min-width: 0;
 }
 .ytmls-am-upnext small {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.2;
   color: rgb(255 255 255 / 0.66);
 }

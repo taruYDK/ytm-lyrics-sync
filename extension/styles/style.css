@@ -865,10 +865,10 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   }
 }
 /* Reload notice: a small glass card that slides down — icon, short title + one line, a capsule
-   button and a quiet close. */
+   button and a quiet close. Clear of the panel's tabs under it (they start 64px down). */
 #ytmls-reload-notice {
   position: fixed;
-  top: 14px;
+  top: 6px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 2147483647;
@@ -878,13 +878,13 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   box-sizing: border-box;
   width: max-content;
   max-width: min(560px, calc(100vw - 24px));
-  padding: 10px 10px 10px 14px;
+  padding: 5px 9px 5px 11px;
   border: 1px solid rgb(255 255 255 / 0.16);
   border-radius: 999px;
   background: var(--ytmls-bg);
   color: var(--ytmls-text);
   font:
-    13px/1.45 system-ui,
+    13px/1.35 system-ui,
     -apple-system,
     'Segoe UI',
     sans-serif;

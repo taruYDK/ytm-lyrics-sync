@@ -626,14 +626,14 @@ html.ytmls-switch-lens .ytmls-am-progress:is(.is-seeking, .is-lens) .ytmls-am-pr
 }
 .ytmls-am-tip.has-lyric .ytmls-am-tip-time {
   flex: none;
-  font-size: 10px;
-  color: rgb(255 255 255 / 0.55);
+  font-size: 12px;
+  color: rgb(255 255 255 / 0.72);
 }
 .ytmls-am-tip-lyric {
   max-width: min(280px, 50vw);
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   font-variant-numeric: normal;
   color: rgb(255 255 255 / 0.95);
@@ -3395,10 +3395,10 @@ html.ytmls-am ytmusic-item-thumbnail-overlay-renderer:where(.ytmls-extra-motion-
   min-width: 0;
 }
 .ytmls-am-peek-label {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  color: rgb(255 255 255 / 0.55);
+  letter-spacing: 0.02em;
+  color: rgb(255 255 255 / 0.72);
 }
 .ytmls-am-peek :is(.ytmls-am-peek-title, .ytmls-am-peek-artist) {
   white-space: nowrap;
