@@ -23,7 +23,7 @@ test('helpful UI status distinguishes searching, source, unavailable and disable
   vm.runInContext(fs.readFileSync(new URL('../src/content/helpful-ui.js', import.meta.url), 'utf8'), c);
   assert.equal(c.helpfulStatus(), '歌詞を検索中…');
   STATE.isSearching = false;
-  assert.equal(c.helpfulStatus(), '同期歌詞が見つかりません');
+  assert.equal(c.helpfulStatus(), '', 'the middle of the panel says it');
   STATE.hasLyricsResult = true;
   STATE.hasSync = true;
   STATE.syncLevel = 'line';

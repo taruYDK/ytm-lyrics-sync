@@ -2259,6 +2259,7 @@ function updateLyricsToolsUi() {
       editLyricsButtonEl.disabled ? '同期歌詞を表示すると編集できます' : '歌詞の文章をタイミングを変えずに編集'
     );
   }
+  if (typeof lyricsFindButtonEl !== 'undefined') setIfChanged(lyricsFindButtonEl, 'disabled', !STATE.lines?.length);
   if (localLyricsButtonEl) {
     const info = STATE.activeBaseInfo || STATE.activeSearchInfo;
     const videoId = String((info && info.videoId) || getAuthoritativeVideoId() || '');
@@ -2638,7 +2639,7 @@ function renderLyricsFindPane() {
 
 function renderManualSearchPane() {
   if (!lyricsToolsPaneEl || closeIfPaneOpen('manual')) return;
-  openToolsPane('manual', '別の歌詞を検索');
+  openToolsPane('manual', '歌詞を検索');
   const baseInfo = STATE.activeBaseInfo || getTrackInfo();
   const searchedInfo = effectiveSearchInfo(baseInfo) || baseInfo || {title: '', artist: '', videoId: ''};
   const songId = () => String(baseInfo?.videoId || getAuthoritativeVideoId() || '');
@@ -3737,7 +3738,7 @@ function createPanel() {
   statusEl.setAttribute('aria-live', 'polite');
 
   candidateButtonEl = toolButton('', '', renderCandidatePane);
-  manualSearchButtonEl = toolButton('別の歌詞を検索', 'search', renderManualSearchPane);
+  manualSearchButtonEl = toolButton('歌詞を検索', 'search', renderManualSearchPane);
   editLyricsButtonEl = toolButton('歌詞を編集', 'pencil', renderLyricsEditPane);
   lyricsFindButtonEl = toolButton('歌詞の中を探す', 'find', renderLyricsFindPane);
   localLyricsButtonEl = toolButton('歌詞を追加', 'plus', renderLocalLyricsPane);
@@ -4838,9 +4839,11 @@ function updateTrackTimingControl(renderPoints = true) {
   const videoId = getTrackOffsetVideoId(false);
   const points = getTrackTimingPoints(videoId);
   const enabled = Boolean(STATE.enabled && videoId && STATE.trackTimingOffsetsLoaded);
-  setPropIfChanged(trackTimingButtonEl, 'disabled', !enabled);
+  // Without lyrics there is nothing to line up (still pressed to close the pane if it is open).
+  const usable = enabled && Boolean(STATE.lines?.length || trackTimingPopoverOpen());
+  setPropIfChanged(trackTimingButtonEl, 'disabled', !usable);
   setPropIfChanged(trackTimingButtonEl, 'hidden', !STATE.enabled);
-  setAttrIfChanged(trackTimingButtonEl, 'aria-disabled', enabled ? 'false' : 'true');
+  setAttrIfChanged(trackTimingButtonEl, 'aria-disabled', usable ? 'false' : 'true');
   const currentMs = effectiveTimingOffsetMs();
   const customPointCount = Math.max(0, points.length - 1);
   const offsetSummary = formatOffsetMs(currentMs);
@@ -5243,16 +5246,18 @@ function listNote(name, main, sub) {
     const row = document.createElement('div');
     row.className = `ytmls-${name}-${part}`;
     row.textContent = text;
+    row.hidden = !text;
     note.appendChild(row);
   }
   return note;
 }
+// The smaller line only when it says something else (a reload is needed, a save failed), not "not found" again.
+function noLyricsReason() {
+  const text = STATE.statusText || '';
+  return /見つかりませんでした$/.test(text) ? '' : text;
+}
 function noLyricsNote() {
-  const empty = listNote(
-    'empty',
-    'この曲の歌詞はありません',
-    STATE.statusText || '追跡できる同期歌詞が見つかりませんでした'
-  );
+  const empty = listNote('empty', 'この曲の歌詞はありません', noLyricsReason());
   empty.id = 'ytmls-empty';
   return empty;
 }
@@ -11163,7 +11168,8 @@ function helpfulStatus() {
   if (STATE.hasLyricsResult) {
     return (STATE.hasSync ? '' : '同期時刻のない歌詞') + (STATE.source ? ' · ' + STATE.source : '');
   }
-  return STATE.lastTrackKey ? '同期歌詞が見つかりません' : '曲の読み込み待ち';
+  // Without lyrics the middle of the panel says so (noLyricsNote).
+  return STATE.lastTrackKey ? '' : '曲の読み込み待ち';
 }
 function fitMoreMenu(more, menu) {
   if (!more.open || !panelEl) {
@@ -12830,7 +12836,7 @@ function refreshPracticeFullscreen() {
         sub.textContent = '';
       } else {
         main.textContent = 'この曲の歌詞はありません';
-        sub.textContent = STATE.statusText || '同期歌詞が見つかりませんでした';
+        sub.textContent = noLyricsReason();
       }
       sub.hidden = !sub.textContent;
       empty.append(main, sub);
@@ -15096,7 +15102,7 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
 
 // Feature: pane-resize.js
 // ---------- The lyrics tool pane grows and shrinks on a spring ----------
-// When the pane's content changes (別の歌詞を検索 → 歌詞を編集, a message appearing, the candidates
+// When the pane's content changes (歌詞を検索 → 歌詞を編集, a message appearing, the candidates
 // coming in), its height moved at once and the lyrics below jumped (and, with the tracking
 // realigning, went too far and came back). Like a Mac sheet, the height now moves from the old size
 // to the new one on a small spring, and the lyrics follow. Not with
@@ -15358,7 +15364,7 @@ function ensureEnhancementControls() {
     emptyActions = document.createElement('div');
     emptyActions.id = 'ytmls-empty-actions';
     practiceButton(emptyActions, '歌詞を追加', () => renderLocalLyricsPane());
-    practiceButton(emptyActions, '別の条件で探す', () => renderManualSearchPane());
+    practiceButton(emptyActions, '歌詞を検索', () => renderManualSearchPane());
     empty.append(emptyActions);
   }
   emptyActions.hidden = Boolean(STATE.lines.length || STATE.isSearching || !STATE.enabled || !STATE.lastTrackKey);

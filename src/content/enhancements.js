@@ -104,7 +104,7 @@ function ensureEnhancementControls() {
     emptyActions = document.createElement('div');
     emptyActions.id = 'ytmls-empty-actions';
     practiceButton(emptyActions, '歌詞を追加', () => renderLocalLyricsPane());
-    practiceButton(emptyActions, '別の条件で探す', () => renderManualSearchPane());
+    practiceButton(emptyActions, '歌詞を検索', () => renderManualSearchPane());
     empty.append(emptyActions);
   }
   emptyActions.hidden = Boolean(STATE.lines.length || STATE.isSearching || !STATE.enabled || !STATE.lastTrackKey);

@@ -247,7 +247,7 @@ function refreshPracticeFullscreen() {
         sub.textContent = '';
       } else {
         main.textContent = 'この曲の歌詞はありません';
-        sub.textContent = STATE.statusText || '同期歌詞が見つかりませんでした';
+        sub.textContent = noLyricsReason();
       }
       sub.hidden = !sub.textContent;
       empty.append(main, sub);

@@ -152,16 +152,18 @@ function listNote(name, main, sub) {
     const row = document.createElement('div');
     row.className = `ytmls-${name}-${part}`;
     row.textContent = text;
+    row.hidden = !text;
     note.appendChild(row);
   }
   return note;
 }
+// The smaller line only when it says something else (a reload is needed, a save failed), not "not found" again.
+function noLyricsReason() {
+  const text = STATE.statusText || '';
+  return /見つかりませんでした$/.test(text) ? '' : text;
+}
 function noLyricsNote() {
-  const empty = listNote(
-    'empty',
-    'この曲の歌詞はありません',
-    STATE.statusText || '追跡できる同期歌詞が見つかりませんでした'
-  );
+  const empty = listNote('empty', 'この曲の歌詞はありません', noLyricsReason());
   empty.id = 'ytmls-empty';
   return empty;
 }

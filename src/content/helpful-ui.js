@@ -49,7 +49,8 @@ function helpfulStatus() {
   if (STATE.hasLyricsResult) {
     return (STATE.hasSync ? '' : '同期時刻のない歌詞') + (STATE.source ? ' · ' + STATE.source : '');
   }
-  return STATE.lastTrackKey ? '同期歌詞が見つかりません' : '曲の読み込み待ち';
+  // Without lyrics the middle of the panel says so (noLyricsNote).
+  return STATE.lastTrackKey ? '' : '曲の読み込み待ち';
 }
 function fitMoreMenu(more, menu) {
   if (!more.open || !panelEl) {

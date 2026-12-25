@@ -95,9 +95,11 @@ function updateTrackTimingControl(renderPoints = true) {
   const videoId = getTrackOffsetVideoId(false);
   const points = getTrackTimingPoints(videoId);
   const enabled = Boolean(STATE.enabled && videoId && STATE.trackTimingOffsetsLoaded);
-  setPropIfChanged(trackTimingButtonEl, 'disabled', !enabled);
+  // Without lyrics there is nothing to line up (still pressed to close the pane if it is open).
+  const usable = enabled && Boolean(STATE.lines?.length || trackTimingPopoverOpen());
+  setPropIfChanged(trackTimingButtonEl, 'disabled', !usable);
   setPropIfChanged(trackTimingButtonEl, 'hidden', !STATE.enabled);
-  setAttrIfChanged(trackTimingButtonEl, 'aria-disabled', enabled ? 'false' : 'true');
+  setAttrIfChanged(trackTimingButtonEl, 'aria-disabled', usable ? 'false' : 'true');
   const currentMs = effectiveTimingOffsetMs();
   const customPointCount = Math.max(0, points.length - 1);
   const offsetSummary = formatOffsetMs(currentMs);

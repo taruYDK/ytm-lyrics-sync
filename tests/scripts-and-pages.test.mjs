@@ -155,7 +155,7 @@ test('No-lyrics view: buttons stay visible, quiet wording; update notice and set
   assert.match(ew, /copy\.style\.removeProperty\('opacity'\)/);
   const t = featureSource('timing');
   assert.match(t, /listNote\("searching", "歌詞を探しています…", ""\)/);
-  assert.match(t, /listNote\("empty", "この曲の歌詞はありません", STATE\.statusText/);
+  assert.match(t, /listNote\("empty", "この曲の歌詞はありません", noLyricsReason\(\)\)/);
   assert.doesNotMatch(read('extension/page/content.js'), /refreshSearchingSubtext/);
   assert.doesNotMatch(read('extension/styles/lyrics-position.css'), /\.ytmls-empty-main \{font-size:inherit;\}/);
   assert.match(
@@ -192,17 +192,17 @@ test('The "…" menu like Apple\'s menus: ✓ items, an A A A size palette', () 
   );
   assert.match(css, /#ytmls-more \.ytmls-track-health \{ display: none !important; \}/);
   const panel = featureSource('lyrics-panel');
-  for (const label of ['別の歌詞を検索', '歌詞の中を探す', '歌詞を編集', '歌詞を追加', '設定']) {
+  for (const label of ['歌詞を検索', '歌詞の中を探す', '歌詞を編集', '歌詞を追加', '設定']) {
     assert.ok(hasCode(panel, `"${label}"`), label);
   }
   assert.match(read('src/content/readings.js'), /button\.textContent = 'ふりがなを編集';/);
 });
 
-test('Panes from the "…" menu: titled as the menu items, round fields for 別の歌詞を検索, short button names', () => {
+test('Panes from the "…" menu: titled as the menu items, round fields for 歌詞を検索, short button names', () => {
   const panel = featureSource('lyrics-panel');
   // With a short note beside the title where there is something to say.
   for (const call of [
-    "openToolsPane('manual', '別の歌詞を検索')",
+    "openToolsPane('manual', '歌詞を検索')",
     "openToolsPane('edit', '歌詞を編集', '行を消すときも、改行は残してください。')",
     "openToolsPane('local', '歌詞を追加', 'LRC形式の歌詞を貼り付けます。')"
   ]) {
@@ -225,7 +225,7 @@ test('Panes from the "…" menu: titled as the menu items, round fields for 別�
   assert.match(css, /#ytmls-tools-pane \.ytmls-pill-field \{ position: relative; display: block;/);
 });
 
-test('Small panes: 別の歌詞を検索 on one line, 歌詞の中を探す just its field, 自動検出に戻す only after a search by hand; furigana preview not spread', () => {
+test('Small panes: 歌詞を検索 on one line, 歌詞の中を探す just its field, 自動検出に戻す only after a search by hand; furigana preview not spread', () => {
   const panel = featureSource('lyrics-panel');
   const css = read('extension/styles/liquid-glass.css');
   assert.match(panel, /auto\.hidden = !searchedInfo\._manualSearch;/);

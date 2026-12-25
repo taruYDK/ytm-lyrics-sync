@@ -95,7 +95,7 @@ function renderLyricsFindPane() {
 
 function renderManualSearchPane() {
   if (!lyricsToolsPaneEl || closeIfPaneOpen('manual')) return;
-  openToolsPane('manual', '別の歌詞を検索');
+  openToolsPane('manual', '歌詞を検索');
   const baseInfo = STATE.activeBaseInfo || getTrackInfo();
   const searchedInfo = effectiveSearchInfo(baseInfo) || baseInfo || {title: '', artist: '', videoId: ''};
   const songId = () => String(baseInfo?.videoId || getAuthoritativeVideoId() || '');

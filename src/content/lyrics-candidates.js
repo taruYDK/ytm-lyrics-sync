@@ -92,6 +92,7 @@ function updateLyricsToolsUi() {
       editLyricsButtonEl.disabled ? '同期歌詞を表示すると編集できます' : '歌詞の文章をタイミングを変えずに編集'
     );
   }
+  if (typeof lyricsFindButtonEl !== 'undefined') setIfChanged(lyricsFindButtonEl, 'disabled', !STATE.lines?.length);
   if (localLyricsButtonEl) {
     const info = STATE.activeBaseInfo || STATE.activeSearchInfo;
     const videoId = String((info && info.videoId) || getAuthoritativeVideoId() || '');

@@ -215,6 +215,10 @@ test('an empty lyrics result still cancels the previous song reading refresh', (
   c.renderLines();
   assert.equal(children.length, 1);
   assert.equal(refreshes, 1);
+  // Said once: the smaller line only for another reason.
+  assert.equal(c.noLyricsReason(), '');
+  c.STATE.statusText = '保存に失敗しました: x';
+  assert.equal(c.noLyricsReason(), '保存に失敗しました: x');
 });
 
 test('CSS: one place controls the current-line filter and the blur of other lines', () => {

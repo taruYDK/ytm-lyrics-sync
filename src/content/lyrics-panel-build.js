@@ -11,7 +11,7 @@ function createPanel() {
   statusEl.setAttribute('aria-live', 'polite');
 
   candidateButtonEl = toolButton('', '', renderCandidatePane);
-  manualSearchButtonEl = toolButton('別の歌詞を検索', 'search', renderManualSearchPane);
+  manualSearchButtonEl = toolButton('歌詞を検索', 'search', renderManualSearchPane);
   editLyricsButtonEl = toolButton('歌詞を編集', 'pencil', renderLyricsEditPane);
   lyricsFindButtonEl = toolButton('歌詞の中を探す', 'find', renderLyricsFindPane);
   localLyricsButtonEl = toolButton('歌詞を追加', 'plus', renderLocalLyricsPane);
