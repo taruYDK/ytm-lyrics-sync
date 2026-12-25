@@ -262,17 +262,13 @@ function endOldOutroFlight(videoId) {
   if (videoId && outroFlightRunning && outroFlightRunning.videoId !== videoId) outroFlightRunning.finish();
 }
 function checkOutroCoverFlight() {
-  if (outroFlightRunning && typeof getAuthoritativeVideoId === 'function') {
-    endOldOutroFlight(String(getAuthoritativeVideoId() || ''));
-  }
   if (outroCoverFlight && performance.now() - outroCoverFlight.at > 3000) outroCoverFlight = null;
-  if (
-    outroCoverFlight &&
-    typeof getAuthoritativeVideoId === 'function' &&
-    String(getAuthoritativeVideoId() || '') === outroCoverFlight.videoId
-  ) {
-    startOutroCoverFlight(outroCoverFlight.videoId);
-  }
+  // The player's own latest word: the settled id (getAuthoritativeVideoId) follows a little later, and
+  // named a song already skipped. Only as the song begins: later, a picture flew over a song well under way.
+  const now = STATE.playerSnapshot;
+  if (!outroCoverFlight || now?.videoId !== outroCoverFlight.videoId) return;
+  if (Number(now.currentTime) > 1.2) outroCoverFlight = null;
+  else startOutroCoverFlight(outroCoverFlight.videoId);
 }
 let outroFlownVideoId = '';
 let outroFlownAt = 0;
@@ -528,9 +524,9 @@ function markOutroUpNext(row, song) {
   row.classList.add('is-outro');
   row.dataset.song = song.videoId;
   // Kept now: at the song change the row is already on the song after, and its picture would fly instead.
-  const known = /^https:/.test(song.art || '');
-  row.dataset.art = known ? song.art : row.querySelector('img')?.src || '';
-  if (known) preloadOutroLargeCover(song.art);
+  // (From the queue's own answer: the row's picture may not have changed to this song yet.)
+  row.dataset.art = song.art || row.querySelector('img')?.src || '';
+  if (/^https:/.test(song.art || '')) preloadOutroLargeCover(song.art);
   fillOutroNextLyrics(row, song);
   return true;
 }

@@ -151,6 +151,22 @@ test('when the song changes to the outro card song, its cover takes off at once 
   const video = id => `https://i.ytimg.com/vi/${id}/`;
   assert.equal(picture(`${video('AAA')}default.jpg?x=1`), picture(`${video('AAA')}hq720.jpg`));
   assert.notEqual(picture(`${video('AAA')}default.jpg`), picture(`${video('BBB')}default.jpg`));
+  // The 0.3 s tick starts one only for the song playing now, and only as it begins.
+  const tick = js.slice(js.indexOf('function checkOutroCoverFlight'), js.indexOf('let outroFlownVideoId'));
+  const flown = (videoId, currentTime) => {
+    const started = [];
+    const context = {performance: {now: () => 1000}, STATE: {playerSnapshot: {videoId, currentTime}}, started};
+    vm.runInNewContext(
+      `let outroCoverFlight = {videoId: 'A', at: 500};
+       const startOutroCoverFlight = id => started.push(id);
+       ${tick}; checkOutroCoverFlight();`,
+      context
+    );
+    return started.join();
+  };
+  assert.equal(flown('A', 0.2), 'A');
+  assert.equal(flown('A', 2.4), '');
+  assert.equal(flown('B', 0.2), '');
   // Skipped on during a flight: the copy of the song that is over goes at once.
   assert.match(js, /outroFlightRunning\.videoId !== videoId\) outroFlightRunning\.finish\(\);/);
   assert.match(js, /preloadOutroLargeCover\(song\.art\)/);
