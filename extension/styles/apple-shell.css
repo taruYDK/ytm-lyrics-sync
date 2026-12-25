@@ -40,6 +40,7 @@ html.ytmls-am ytmusic-app-layout > :is(#nav-bar-background, #mini-guide-backgrou
 html.ytmls-am #ytmls-am {
   --am-ink: 255 255 255;
   --am-accent: #fa2d48;
+  --am-on: #ff7389;
   --am-glass: rgb(40 40 44 / 0.58);
   --am-glass-soft: rgb(255 255 255 / 0.08);
   --am-hairline: inset 0 0 0 1px rgb(255 255 255 / 0.1);
@@ -353,11 +354,11 @@ html.ytmls-am:not(.ytmls-am-page-open, .ytmls-am-page-moving)
   position: relative;
   color: rgb(var(--am-ink) / 0.6) !important;
 }
-/* On (repeat all / one, shuffle on): accent colour and a soft pill behind, like the Mac. */
+/* On (repeat all / one, shuffle on): only the lines take a colour, a lighter red than the accent: these
+   thin lines have no ground of their own over the artwork's colours. */
 .ytmls-am-shuffle.is-active,
 .ytmls-am-repeat.is-active {
-  color: var(--am-accent, #fa2d48) !important;
-  background: rgb(250 45 72 / 0.16);
+  color: var(--am-on) !important;
 }
 /* Repeat one: its own icon (a 1 inside the arrows), no badge. */
 .ytmls-am-menu,
@@ -2801,7 +2802,7 @@ html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-av:not
   color: rgb(255 255 255 / 0.55);
 }
 .ytmls-full-transport :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat).is-active {
-  color: var(--am-accent, #fa2d48);
+  color: var(--am-on, #ff7389);
 }
 .ytmls-full-transport button[hidden] {
   display: none;

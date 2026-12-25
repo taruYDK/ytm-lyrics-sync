@@ -500,3 +500,12 @@ test('‖ and ▶ change one after the other, in the fullscreen lyrics too and a
   assert.match(full, /if \(!first && controls\?\.swapIcon\) controls\.swapIcon\(button, icon\);/);
   assert.match(full, /!media\.paused \|\| controls\?\.songPlaying\?\.\(\)/);
 });
+
+test('shuffle and repeat that are on: only the lines take the colour, no round ground behind', () => {
+  const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
+  assert.match(
+    css,
+    /\.ytmls-am-shuffle\.is-active, \.ytmls-am-repeat\.is-active \{ color: var\(--am-on\) !important; \}/
+  );
+  assert.match(css, /\.ytmls-full-transport-repeat\)\.is-active \{ color: var\(--am-on, #ff7389\); \}/);
+});

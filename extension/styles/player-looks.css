@@ -423,7 +423,7 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open
   #ytmls-am
   .ytmls-am-controls
   > :is(.ytmls-am-shuffle, .ytmls-am-repeat).is-active {
-  color: var(--am-accent, #fa2d48) !important;
+  color: var(--am-on) !important;
 }
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open
   #ytmls-am
