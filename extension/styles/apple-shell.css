@@ -4040,7 +4040,7 @@ html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen > .ytmls-full-melt
   }
   html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-now,
   html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-now {
-    width: clamp(340px, var(--ytmls-full-art), 440px);
+    width: max(340px, var(--ytmls-full-col)); /* up to the space before the lyrics */
     margin-bottom: 16px;
     padding-inline: 0;
   }
@@ -4074,6 +4074,41 @@ html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen > .ytmls-full-melt
     .ytmls-full-head {
     justify-self: start;
     text-align: left;
+  }
+}
+/* card, where that space is wide enough: the buttons and the volume in one row, under the whole line. */
+@media (min-width: 1620px) and (min-height: 521px) {
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-now,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-now {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px 28px;
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open
+    #ytmls-fullscreen.ytmls-full-mac[data-look='card']
+    :is(.ytmls-full-head, .ytmls-full-progress, .ytmls-full-next),
+  html
+    #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card']
+    :is(.ytmls-full-head, .ytmls-full-progress, .ytmls-full-next) {
+    grid-column: 1 / -1;
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-transport,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-transport {
+    justify-content: flex-start;
+    margin-left: -10px;
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-foot,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-foot {
+    justify-content: flex-end;
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-volume,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-volume {
+    flex: 0 1 180px;
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-video,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-video {
+    margin-left: 0;
   }
 }
 /* The buttons in the corners: the video (or the melted artwork) may be white there, so they get a dark

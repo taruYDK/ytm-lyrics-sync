@@ -271,6 +271,9 @@ test('fullscreen, 左下にまとめる: no box on the melted artwork or the vid
     assert.ok(at > 0, where);
     assert.match(css.slice(at, css.indexOf('}', at)), /display: none;/);
   }
+  // As wide as the space before the lyrics; the buttons and the volume in one row where that is wide enough.
+  assert.match(css, /width: max\(340px, var\(--ytmls-full-col\)\);/);
+  assert.match(css, /@media \(min-width: 1620px\) and \(min-height: 521px\) \{/);
   // The shade is there with the controls too, not only with the title alone.
   assert.doesNotMatch(css, /\[data-look='card'\]:not\(\.ytmls-full-idle\) > \.ytmls-full-shade-controls/);
 });
