@@ -1525,8 +1525,30 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row {
   background: rgb(var(--lg-ink) / 0.08) !important;
   box-shadow: none !important;
 }
-html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row + .ytmls-candidate-row {
+/* Wide: two to a row (never three), best first from the left; one alone keeps the whole width. */
+html #ytmls-panel #ytmls-tools-pane:has(> .ytmls-candidate-row):not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(380px, 50% - 4px)), 1fr));
+  align-content: start;
+  column-gap: 8px;
+}
+html #ytmls-panel #ytmls-tools-pane > :not(.ytmls-candidate-row),
+html
+  #ytmls-panel
+  #ytmls-tools-pane
+  > :not(.ytmls-candidate-row)
+  + .ytmls-candidate-row:not(:has(~ .ytmls-candidate-row)) {
+  grid-column: 1 / -1;
+}
+html #ytmls-panel #ytmls-tools-pane > .ytmls-candidate-row:not(#_) {
   margin-top: 5px !important;
+}
+/* In a grid its margins add up, and the × would be placed inside the padding. */
+html #ytmls-panel #ytmls-tools-pane:has(> .ytmls-candidate-row) > .ytmls-tools-heading {
+  margin-bottom: 5px;
+}
+html #ytmls-panel #ytmls-tools-pane:has(> .ytmls-candidate-row) > .ytmls-pane-x {
+  grid-area: auto;
 }
 html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-row:hover {
   background: rgb(var(--lg-ink) / 0.13) !important;
@@ -1793,6 +1815,13 @@ html #ytmls-track-offset-popover :is(.ytmls-track-offset-delete, .ytmls-track-of
 #ytmls-track-offset-popover .ytmls-track-offset-group.is-selected > .ytmls-track-offset-slide {
   grid-column: 1 / -1;
 }
+/* Wide: the steps stay by the value, and the slider is as wide as that group. */
+@container (min-width: 700px) {
+  #ytmls-track-offset-popover .ytmls-track-offset-group.is-selected {
+    grid-template-columns: auto auto 320px auto auto;
+    justify-content: center;
+  }
+}
 @container (max-width: 430px) {
   #ytmls-track-offset-popover .ytmls-track-offset-group.is-selected {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2053,8 +2082,7 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
   flex: 0 0 auto;
   box-sizing: border-box;
   width: calc(100% - var(--ytmls-tools-inset, 0px)) !important;
-  max-width: 600px;
-  margin: 8px var(--ytmls-tools-inset, 0px) 0 auto;
+  margin: 8px var(--ytmls-tools-inset, 0px) 0 0;
   max-height: calc(100% - 60px);
   overflow-y: auto;
 }

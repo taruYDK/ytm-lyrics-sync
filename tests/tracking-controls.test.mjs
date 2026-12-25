@@ -659,7 +659,7 @@ test('timing pane: one correction open at a time (the one in effect, or a new on
   );
 });
 
-test('timing pane: small — one line a part, the two buttons side by side; no pane wider than 600px', () => {
+test('timing pane: small — one line a part, the two buttons side by side; panes as wide as the lyrics', () => {
   const js = featureSource('timing');
   const read = name => fs.readFileSync(new URL(`../extension/styles/${name}.css`, import.meta.url), 'utf8');
   const glass = read('liquid-glass').replace(/\s+/g, ' ');
@@ -681,14 +681,22 @@ test('timing pane: small — one line a part, the two buttons side by side; no p
   assert.match(glass, /@container \(max-width: 430px\) \{ html #ytmls-track-offset-popover \.ytmls-stepper > button/);
   // With one correction リセット does what すべての補正を削除 does: only the one of them shows.
   assert.match(js, /setPropIfChanged\(reset, 'hidden', !customPointCount\);/);
-  assert.match(glass, /#ytmls-panel > #ytmls-track-offset-popover \{[^}]*max-width: 600px;/);
-  assert.match(read('style').replace(/\s+/g, ' '), /#ytmls-panel #ytmls-tools-pane \{[^}]*max-width: 600px;/);
-  // Under 歌詞候補 and "…", which they unfold from (at the left they flew across the page).
-  assert.match(read('style').replace(/\s+/g, ' '), /#ytmls-panel #ytmls-tools-pane \{[^}]*margin-left: auto;/);
+  // As wide as the lyrics, from the tabs' left edge to the buttons' right edge: no hole beside a pane.
+  const style = read('style').replace(/\s+/g, ' ');
+  const panes = [
+    style.match(/#ytmls-panel #ytmls-tools-pane \{[^}]*\}/)[0],
+    glass.match(/#ytmls-panel > #ytmls-track-offset-popover \{ position[^}]*\}/)[0]
+  ];
+  for (const pane of panes) {
+    assert.match(pane, /width: calc\(100% - var\(--ytmls-tools-inset, 0px\)\)/);
+    assert.doesNotMatch(pane, /max-width/);
+  }
+  // The width is used: the candidates stand two to a row, the timing steps stay by the value.
   assert.match(
     glass,
-    /#ytmls-panel > #ytmls-track-offset-popover \{[^}]*margin: 8px var\(--ytmls-tools-inset, 0px\) 0 auto;/
+    /#ytmls-tools-pane:has\(> \.ytmls-candidate-row\):not\(\[hidden\]\) \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, max\(380px, 50% - 4px\)\), 1fr\)\);/
   );
+  assert.match(glass, /@container \(min-width: 700px\) \{[^}]*grid-template-columns: auto auto 320px auto auto;/);
 });
 
 test('timing pane: each correction shows the lyric at its start', () => {

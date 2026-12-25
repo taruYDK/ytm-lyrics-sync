@@ -124,9 +124,9 @@ html.ytmls-am[data-ytmls-column='now'] #ytmls-panel > #ytmls-tools:not(#_) {
   top: calc(var(--look-top, 0px) + 108px);
   padding-left: 12px;
 }
-/* The panes end where the buttons end, and in a narrow window begin where the tabs do. */
+/* The panes begin where the tabs do and end where the buttons end. */
 html.ytmls-am[data-ytmls-column] #ytmls-panel > :is(#ytmls-tools-pane, #ytmls-track-offset-popover):not(#_) {
-  margin-right: 0;
+  margin: 8px 0 0 12px;
   width: calc(100% - 12px) !important;
 }
 /* That line reaches a little over the lyrics' area: panes open below it, and the lyrics are gone by it. */
