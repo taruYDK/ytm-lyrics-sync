@@ -1035,15 +1035,15 @@ ytmusic-player-page .ytmls-comments-hidden {
 }
 /* Still for a few seconds (fullscreen-now.js): the controls and the pointer fade away, the artwork,
    title and lyrics stay. */
-#ytmls-fullscreen.ytmls-full-mac :is(.ytmls-full-size, .ytmls-full-progress, .ytmls-full-transport, .ytmls-full-foot) {
+#ytmls-fullscreen.ytmls-full-mac :is(.ytmls-full-progress, .ytmls-full-transport, .ytmls-full-foot) {
   transition: opacity 0.5s ease;
 }
 /* The text size buttons (top left) and the pointer are back with any move of the mouse (ytmls-full-pointer),
    the rest only when it comes near. */
 #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not(.ytmls-full-pointer) .ytmls-full-size {
-  opacity: 0;
+  --show: 0;
+  --show-time: 0.9s;
   pointer-events: none;
-  transition-duration: 0.9s;
 }
 #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not(.ytmls-full-pointer),
 #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not(.ytmls-full-pointer) * {
@@ -4168,13 +4168,21 @@ html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen > .ytmls-full-melt
   }
 }
 /* The buttons in the corners: the video (or the melted artwork) may be white there, so they get a dark
-   ground of their own. */
+   ground of their own, the same glass as the bar's: smoked, one thin line around it. */
 html.ytmls-am-video-full.ytmls-am-page-open
   #ytmls-fullscreen
   :is(.ytmls-full-group, .ytmls-full-close, .ytmls-more-dots-button):not(#_):not(#_),
 #ytmls-fullscreen[data-melt='true'] :is(.ytmls-full-group, .ytmls-full-close, .ytmls-more-dots-button):not(#_):not(#_) {
-  background: rgb(0 0 0 / 0.5) !important;
+  background: rgb(30 27 36 / 0.5) !important;
+  --lg-backdrop-pill: blur(18px) saturate(160%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16) !important;
   color: #fff !important;
+}
+html.ytmls-am-video-full.ytmls-am-page-open
+  #ytmls-fullscreen
+  :is(.ytmls-full-close, .ytmls-more-dots-button):not(#_):not(#_)::before,
+#ytmls-fullscreen[data-melt='true'] :is(.ytmls-full-close, .ytmls-more-dots-button):not(#_):not(#_)::before {
+  display: none; /* the usual rim: one line is enough */
 }
 html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-group > button:not(#_):not(#_),
 #ytmls-fullscreen[data-melt='true'] .ytmls-full-group > button:not(#_):not(#_) {
@@ -4184,7 +4192,7 @@ html.ytmls-am-video-full.ytmls-am-page-open
   #ytmls-fullscreen[data-hint='true']
   :is(.ytmls-full-corner, .ytmls-full-size),
 #ytmls-fullscreen[data-melt='true'][data-hint='true'] :is(.ytmls-full-corner, .ytmls-full-size) {
-  opacity: 0.8;
+  --show: 0.8;
 }
 /* The shades are the view's, so each can fade: under the lyrics (away with them, 歌詞 off), and under
    the title and the controls. */

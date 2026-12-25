@@ -269,8 +269,19 @@ test('fullscreen: 閉じる and A−/A+ show faintly just after opening, then fa
   );
   assert.match(
     css,
-    /#ytmls-fullscreen\[data-hint="true"\] :is\(\.ytmls-full-corner, \.ytmls-full-size\) \{ opacity:\.5;/
+    /#ytmls-fullscreen\[data-hint="true"\] :is\(\.ytmls-full-corner, \.ytmls-full-size\) \{ --show:\.5;/
   );
+});
+
+test('fullscreen corners: the glass buttons fade themselves (black at first, then suddenly grey glass)', () => {
+  const tidy = file => read(`extension/styles/${file}.css`).replace(/\s+/g, ' ');
+  const glass = tidy('liquid-glass');
+  assert.match(glass, /\{ opacity: var\(--show\) !important; backdrop-filter: var\(--lg-backdrop-pill\) !important;/);
+  // Not faded on what holds them, nor blurred on a layer inside: nothing would be behind that layer.
+  assert.doesNotMatch(glass, /\.ytmls-full-group:not\(#_\)::after/);
+  for (const css of [tidy('style'), tidy('apple-shell')])
+    for (const [, body] of css.matchAll(/\.ytmls-full-(?:size|corner)\)?(?::has\([^{]*\))? \{([^}]*)\}/g))
+      assert.doesNotMatch(body, /opacity/);
 });
 
 test('fullscreen idle: the controls fade, a hairline shows the progress, and idle starts without moving the mouse', () => {

@@ -136,11 +136,11 @@ test('fullscreen: 閉じる and A−/A+ show only with the pointer near them (or
     js,
     /addEventListener\('pointerleave',\(\)=>\{setNear\('nearSize',false\);setNear\('nearClose',false\);\}\)/
   );
-  assert.match(css, /#ytmls-fullscreen \.ytmls-full-size \{ opacity:0; pointer-events:none;/);
-  assert.match(css, /#ytmls-fullscreen \.ytmls-full-corner \{ opacity:0;/);
+  assert.match(css, /#ytmls-fullscreen \.ytmls-full-size \{ --show:0; --show-time:\.8s; pointer-events:none;/);
+  assert.match(css, /#ytmls-fullscreen \.ytmls-full-corner \{ --show:0;/);
   assert.match(
     css,
-    /#ytmls-fullscreen\[data-near-close="true"\] \.ytmls-full-corner, #ytmls-fullscreen \.ytmls-full-corner:has\(:focus-visible\) \{ opacity:1; transition-duration:\.2s; \}/
+    /#ytmls-fullscreen\[data-near-close="true"\] \.ytmls-full-corner, #ytmls-fullscreen \.ytmls-full-corner:has\(:focus-visible\) \{ --show:1; --show-time:\.2s; \}/
   );
   // Not :focus-within: a button pressed with the mouse keeps focus, and the corner stayed shown.
   assert.doesNotMatch(css, /\.ytmls-full-(?:corner|size):focus-within/);

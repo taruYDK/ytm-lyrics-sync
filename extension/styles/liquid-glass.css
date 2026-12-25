@@ -2173,14 +2173,24 @@ html #ytmls-fullscreen .ytmls-full-group:not(#_) {
   background: var(--lg-pill-fill);
   box-shadow: var(--lg-pill-shadow);
 }
-html #ytmls-fullscreen .ytmls-full-group:not(#_)::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  backdrop-filter: var(--lg-backdrop-pill);
+/* The buttons in the corners blur and fade by themselves, not on a layer inside or on their corner: a
+   layer inside something faded has nothing behind it to blur (style.css --show). */
+html
+  #ytmls-fullscreen
+  :is(.ytmls-full-group, .ytmls-full-close, .ytmls-full-corner > #ytmls-more > .ytmls-more-dots-button):not(#_):not(
+    #_
+  ) {
+  opacity: var(--show) !important;
+  backdrop-filter: var(--lg-backdrop-pill) !important;
+  transition:
+    opacity var(--show-time) ease,
+    transform 0.34s var(--lg-spring),
+    color 0.16s ease !important;
+}
+html
+  #ytmls-fullscreen
+  :is(.ytmls-full-close, .ytmls-full-corner > #ytmls-more > .ytmls-more-dots-button):not(#_):not(#_)::after {
+  display: none !important;
 }
 html #ytmls-fullscreen .ytmls-full-group > button:not(#_) {
   min-width: 46px;
