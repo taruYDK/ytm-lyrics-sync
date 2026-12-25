@@ -4171,8 +4171,9 @@ html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen > .ytmls-full-melt
    ground of their own, the same glass as the bar's: smoked, one thin line around it. */
 html.ytmls-am-video-full.ytmls-am-page-open
   #ytmls-fullscreen
-  :is(.ytmls-full-group, .ytmls-full-close, .ytmls-more-dots-button):not(#_):not(#_),
-#ytmls-fullscreen[data-melt='true'] :is(.ytmls-full-group, .ytmls-full-close, .ytmls-more-dots-button):not(#_):not(#_) {
+  :is(.ytmls-full-group, .ytmls-full-close, .ytmls-full-return, .ytmls-more-dots-button):not(#_):not(#_),
+#ytmls-fullscreen[data-melt='true']
+  :is(.ytmls-full-group, .ytmls-full-close, .ytmls-full-return, .ytmls-more-dots-button):not(#_):not(#_) {
   background: rgb(30 27 36 / 0.5) !important;
   --lg-backdrop-pill: blur(18px) saturate(160%);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16) !important;
@@ -4180,9 +4181,19 @@ html.ytmls-am-video-full.ytmls-am-page-open
 }
 html.ytmls-am-video-full.ytmls-am-page-open
   #ytmls-fullscreen
-  :is(.ytmls-full-close, .ytmls-more-dots-button):not(#_):not(#_)::before,
-#ytmls-fullscreen[data-melt='true'] :is(.ytmls-full-close, .ytmls-more-dots-button):not(#_):not(#_)::before {
+  :is(.ytmls-full-close, .ytmls-full-return, .ytmls-more-dots-button):not(#_):not(#_)::before,
+#ytmls-fullscreen[data-melt='true']
+  :is(.ytmls-full-close, .ytmls-full-return, .ytmls-more-dots-button):not(#_):not(#_)::before {
   display: none; /* the usual rim: one line is enough */
+}
+@media (prefers-reduced-transparency: reduce) {
+  html.ytmls-am-video-full.ytmls-am-page-open
+    #ytmls-fullscreen
+    :is(.ytmls-full-group, .ytmls-full-close, .ytmls-full-return, .ytmls-more-dots-button):not(#_):not(#_),
+  #ytmls-fullscreen[data-melt='true']
+    :is(.ytmls-full-group, .ytmls-full-close, .ytmls-full-return, .ytmls-more-dots-button):not(#_):not(#_) {
+    background: rgb(30 27 36 / 0.94) !important; /* no blur behind: nearly solid */
+  }
 }
 html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-group > button:not(#_):not(#_),
 #ytmls-fullscreen[data-melt='true'] .ytmls-full-group > button:not(#_):not(#_) {

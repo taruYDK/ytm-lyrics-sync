@@ -1630,15 +1630,11 @@ html #ytmls-panel #ytmls-tools-pane [data-active='true'] + .ytmls-candidate-pin[
 /* 今の歌詞に戻る in fullscreen wears the same glass as 閉じる beside it (the pill rules above), but keeps
    its own showing: hidden until the lyrics are scrolled away, with its fade and small drop. */
 html #ytmls-fullscreen .ytmls-full-return {
-  opacity: 0 !important;
-  transition:
-    opacity 0.2s ease,
-    translate 0.25s cubic-bezier(0.2, 0.9, 0.3, 1),
-    box-shadow 0.2s ease,
-    color 0.16s ease !important;
+  --show: 0;
+  --show-time: 0.2s;
 }
 html #ytmls-fullscreen[data-browsing='true'][data-tracking-mode='auto'] .ytmls-full-return {
-  opacity: 1 !important;
+  --show: 1;
 }
 /* The two top-right buttons in fullscreen: the same type and size (閉じる had the browser's default
    button font). */
@@ -2177,20 +2173,38 @@ html #ytmls-fullscreen .ytmls-full-group:not(#_) {
    layer inside something faded has nothing behind it to blur (style.css --show). */
 html
   #ytmls-fullscreen
-  :is(.ytmls-full-group, .ytmls-full-close, .ytmls-full-corner > #ytmls-more > .ytmls-more-dots-button):not(#_):not(
-    #_
-  ) {
+  :is(
+    .ytmls-full-group,
+    .ytmls-full-close,
+    .ytmls-full-return,
+    .ytmls-full-corner > #ytmls-more > .ytmls-more-dots-button
+  ):not(#_):not(#_) {
   opacity: var(--show) !important;
   backdrop-filter: var(--lg-backdrop-pill) !important;
   transition:
     opacity var(--show-time) ease,
+    translate 0.25s cubic-bezier(0.2, 0.9, 0.3, 1),
     transform 0.34s var(--lg-spring),
     color 0.16s ease !important;
 }
 html
   #ytmls-fullscreen
-  :is(.ytmls-full-close, .ytmls-full-corner > #ytmls-more > .ytmls-more-dots-button):not(#_):not(#_)::after {
+  :is(.ytmls-full-close, .ytmls-full-return, .ytmls-full-corner > #ytmls-more > .ytmls-more-dots-button):not(#_):not(
+    #_
+  )::after {
   display: none !important;
+}
+@media (prefers-reduced-transparency: reduce) {
+  html
+    #ytmls-fullscreen
+    :is(
+      .ytmls-full-group,
+      .ytmls-full-close,
+      .ytmls-full-return,
+      .ytmls-full-corner > #ytmls-more > .ytmls-more-dots-button
+    ):not(#_):not(#_):not(#_) {
+    backdrop-filter: none !important;
+  }
 }
 html #ytmls-fullscreen .ytmls-full-group > button:not(#_) {
   min-width: 46px;

@@ -277,6 +277,12 @@ test('fullscreen corners: the glass buttons fade themselves (black at first, the
   const tidy = file => read(`extension/styles/${file}.css`).replace(/\s+/g, ' ');
   const glass = tidy('liquid-glass');
   assert.match(glass, /\{ opacity: var\(--show\) !important; backdrop-filter: var\(--lg-backdrop-pill\) !important;/);
+  // 今の歌詞に戻る beside them too, and no blur for those who turned Windows' 透明効果 off.
+  assert.match(
+    glass,
+    /\.ytmls-full-return, \.ytmls-full-corner > #ytmls-more > \.ytmls-more-dots-button \):not\(#_\):not\(#_\) \{ opacity: var/
+  );
+  assert.match(glass, /\):not\(#_\):not\(#_\):not\(#_\) \{ backdrop-filter: none !important; \}/);
   // Not faded on what holds them, nor blurred on a layer inside: nothing would be behind that layer.
   assert.doesNotMatch(glass, /\.ytmls-full-group:not\(#_\)::after/);
   for (const css of [tidy('style'), tidy('apple-shell')])

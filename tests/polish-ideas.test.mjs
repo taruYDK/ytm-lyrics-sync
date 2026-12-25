@@ -140,8 +140,19 @@ test('when the song changes to the outro card song, its cover takes off at once 
   assert.match(js, /style\.setProperty\('opacity', '0', 'important'\);/);
   assert.match(
     js,
-    /src !== startSrc && target\.img\.complete && target\.img\.naturalWidth;\s*if \(!changed && performance\.now\(\) - landedAt <= 1200\)/
+    /const isNew = src !== startSrc \|\| outroPicture\(src\) === outroPicture\(from\.src\);\s*const changed = src && isNew && target\.img\.complete && target\.img\.naturalWidth;\s*if \(!changed && performance\.now\(\) - landedAt <= 1200\)/
   );
+  // The page may have changed its cover before the flight: the same picture at any size counts.
+  const code = js.slice(js.indexOf('function outroPicture'), js.indexOf('function startOutroCoverFlight'));
+  const picture = vm.runInNewContext(`${code}; outroPicture`);
+  const google = 'https://lh3.googleusercontent.com/Ab_c-1';
+  assert.equal(picture(`${google}=w60-h60-l90-rj`), picture(`${google}=w544-h544-l90-rj`));
+  assert.notEqual(picture(`${google}=w60-h60`), picture('https://lh3.googleusercontent.com/Zz=w60-h60'));
+  const video = id => `https://i.ytimg.com/vi/${id}/`;
+  assert.equal(picture(`${video('AAA')}default.jpg?x=1`), picture(`${video('AAA')}hq720.jpg`));
+  assert.notEqual(picture(`${video('AAA')}default.jpg`), picture(`${video('BBB')}default.jpg`));
+  // Skipped on during a flight: the copy of the song that is over goes at once.
+  assert.match(js, /outroFlightRunning\.videoId !== videoId\) outroFlightRunning\.finish\(\);/);
   assert.match(js, /preloadOutroLargeCover\(song\.art\)/);
   assert.match(js, /if \(typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled\(\)\) return;/);
   assert.match(js, /if \(!player \|\| player\.hasAttribute\('video-mode'\)\) return null;/);

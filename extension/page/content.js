@@ -9448,7 +9448,14 @@ function outroFlightTarget() {
   const img = player.querySelector('#song-image img');
   return img ? {img, host: player.querySelector('#song-image') || img} : null;
 }
+// Skipped on while a copy is still there: it is the picture of a song that is over.
+function endOldOutroFlight(videoId) {
+  if (videoId && outroFlightRunning && outroFlightRunning.videoId !== videoId) outroFlightRunning.finish();
+}
 function checkOutroCoverFlight() {
+  if (outroFlightRunning && typeof getAuthoritativeVideoId === 'function') {
+    endOldOutroFlight(String(getAuthoritativeVideoId() || ''));
+  }
   if (outroCoverFlight && performance.now() - outroCoverFlight.at > 3000) outroCoverFlight = null;
   if (
     outroCoverFlight &&
@@ -9519,7 +9526,14 @@ function fadeOutUnderGhost({style}, relayout) {
   };
 }
 
+// The same picture at another size has another address: compared without its size.
+function outroPicture(src) {
+  const text = String(src || '');
+  return /^https?:/.test(text) ? text.replace(/[?#].*$/, '').replace(/=[^/=]*$|\/[^/]*\.(?:jpe?g|webp)$/, '') : text;
+}
+
 function startOutroCoverFlight(videoId) {
+  endOldOutroFlight(videoId);
   // Once per song change: the card's place noted as it goes (after the flight began) must not start a
   // second one. Only for a few seconds: the same song coming round again later (a playlist on repeat)
   // flies again.
@@ -9554,13 +9568,16 @@ function startOutroCoverFlight(videoId) {
     ghost.remove();
     if (outroFlightRunning === run) outroFlightRunning = null;
   };
-  // Landed: wait until the big cover shows the new picture (up to 1.2 s), then the copy gives way.
+  run.finish = finish;
+  // Landed: wait until the big cover shows the new picture (up to 1.2 s), then the copy gives way. Often
+  // the page has changed it before the flight began: then there is nothing to wait for.
   const land = () => {
     const landedAt = performance.now();
     const check = () => {
       if (ended) return;
       const src = shownSrc();
-      const changed = src && src !== startSrc && target.img.complete && target.img.naturalWidth;
+      const isNew = src !== startSrc || outroPicture(src) === outroPicture(from.src);
+      const changed = src && isNew && target.img.complete && target.img.naturalWidth;
       if (!changed && performance.now() - landedAt <= 1200) {
         requestAnimationFrame(check);
         return;
@@ -9701,8 +9718,10 @@ function markOutroUpNext(row, song) {
   }
   row.classList.add('is-outro');
   row.dataset.song = song.videoId;
-  row.dataset.art = /^https:/.test(song.art || '') ? song.art : '';
-  if (row.dataset.art) preloadOutroLargeCover(song.art);
+  // Kept now: at the song change the row is already on the song after, and its picture would fly instead.
+  const known = /^https:/.test(song.art || '');
+  row.dataset.art = known ? song.art : row.querySelector('img')?.src || '';
+  if (known) preloadOutroLargeCover(song.art);
   fillOutroNextLyrics(row, song);
   return true;
 }
