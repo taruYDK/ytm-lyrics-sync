@@ -4022,25 +4022,8 @@ function bindToolsPane(moreToggle) {
       toolPaneAnchor?.isConnected && toolPaneAnchor.getClientRects().length ? toolPaneAnchor : candidateButtonEl;
     if (typeof glassMorph !== 'function' || !glassMorphAllowed(lyricsToolsPaneEl)) return false;
     const mode = lyricsToolsPaneMode;
-    // Lift the pane out of the layout where it is, so the lyrics move back at once and the
-    // glass shrinks over them (instead of leaving a gap that closes with a jump at the end).
     const pane = lyricsToolsPaneEl;
-    const lifted = {
-      position: 'absolute',
-      top: `${pane.offsetTop}px`,
-      left: `${pane.offsetLeft}px`,
-      width: `${pane.offsetWidth}px`,
-      height: `${pane.offsetHeight}px`,
-      margin: '0',
-      zIndex: '31'
-    };
-    if (pane.offsetParent) Object.assign(pane.style, lifted);
-    pane.style.pointerEvents = 'none';
-    const unlift = () => {
-      for (const key of ['position', 'top', 'left', 'width', 'height', 'margin', 'z-index', 'pointer-events']) {
-        pane.style.removeProperty(key);
-      }
-    };
+    const unlift = liftPane(pane);
     glassMorph(pane, anchor, {
       closing: true,
       onCancel: unlift,
@@ -4981,8 +4964,10 @@ function closeTrackTimingPopover() {
   if (!popover || popover.hidden) return;
   // Shrink back into the button, then hide (a reopen during the shrink cancels the hide).
   if (typeof glassMorph === 'function' && glassMorphAllowed(popover) && anchor) {
-    popover.style.pointerEvents = 'none';
-    const settle = () => popover.style.removeProperty('pointer-events');
+    // In the lyrics panel it is one of the panes; over the player bar it already floats.
+    let settle = () => popover.style.removeProperty('pointer-events');
+    if (popover.parentElement?.id === 'ytmls-panel') settle = liftPane(popover);
+    else popover.style.pointerEvents = 'none';
     glassMorph(popover, anchor, {
       closing: true,
       onCancel: settle,
@@ -5123,6 +5108,7 @@ function ensureTrackTimingPopover() {
       <button type="button" class="ytmls-track-offset-reset-all" data-reset="1">すべての補正を削除</button>`;
   document.body.appendChild(pop);
   trackTimingPopoverEl = pop;
+  if (typeof watchPaneMorph === 'function') watchPaneMorph(pop);
   trackTimingPointsEl = pop.querySelector('.ytmls-track-offset-points');
   trackTimingAddPointEl = pop.querySelector('.ytmls-track-offset-add:not(.ytmls-track-offset-tap)');
   const tapNote = (trackTimingTapNoteEl = pop.querySelector('.ytmls-track-offset-tap-note'));
@@ -15317,7 +15303,9 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
   }
   const start = glassMorphStart(surface, anchor);
   const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 22;
-  const room = GLASS_MORPH_SHADOW_ROOM;
+  // The panes over the lyrics have no shadow outside: without room their corners stay round all the way
+  // (with it the clip's corners lay outside the pane, and it shrank with a square one).
+  const room = el.parentElement?.id === 'ytmls-panel' ? 0 : GLASS_MORPH_SHADOW_ROOM;
   const capsule = {clipPath: start.inset, transform: `translate(${start.dx}px, ${start.dy}px)`};
   // Fully open, the clip reaches past the edges (with matching rounded corners) so the shadow stays.
   const open = {
@@ -15468,6 +15456,30 @@ function watchPaneResize(pane) {
     animation.oncancel = settle;
   }).observe(pane, {childList: true, subtree: true});
 }
+// A pane that closes is lifted out of the layout where it is, so the lyrics move back at once and the
+// glass shrinks over them (instead of leaving a gap that closes with a jump at the end). Important: the
+// style sheets set the panes' width and place so, and a width in % is another one once it is lifted (the
+// pane grew to twice its width as it began to close). Gives back what undoes it.
+const PANE_LIFT_KEYS = ['position', 'top', 'left', 'width', 'height', 'margin', 'z-index', 'pointer-events'];
+function liftPane(pane) {
+  const values = {'pointer-events': 'none'};
+  if (pane.offsetParent) {
+    Object.assign(values, {
+      position: 'absolute',
+      top: `${pane.offsetTop}px`,
+      left: `${pane.offsetLeft}px`,
+      width: `${pane.offsetWidth}px`,
+      height: `${pane.offsetHeight}px`,
+      margin: '0',
+      'z-index': '31'
+    });
+  }
+  for (const [key, value] of Object.entries(values)) pane.style.setProperty(key, value, 'important');
+  return () => {
+    for (const key of PANE_LIFT_KEYS) pane.style.removeProperty(key);
+  };
+}
+
 // Opening and closing from the "…" menu (glass-morph.js): the glass grows out of the button over
 // half a second, but the lyrics below jumped down to make room at once (and, closing, jumped back
 // up at once). They now slide with the glass: from where they were to where they go, with the same
@@ -15476,7 +15488,8 @@ function watchPaneResize(pane) {
 const paneFollowerSlides = new WeakMap();
 function slidePaneFollowers(pane) {
   const state = pane.dataset.morphing;
-  if (!state || !paneResizeAllowed() || !pane.parentElement) return;
+  // Only in the lyrics panel: タイミング調整 opened from the player bar floats over the page.
+  if (!state || !paneResizeAllowed() || pane.parentElement?.id !== 'ytmls-panel') return;
   const followers = [];
   for (let el = pane.nextElementSibling; el; el = el.nextElementSibling) {
     if (!el.hidden && typeof el.animate === 'function') followers.push(el);
@@ -15503,9 +15516,11 @@ function slidePaneFollowers(pane) {
     else pane.style.removeProperty('display');
   } else {
     if (pane.style.getPropertyValue('position') !== 'absolute') return;
-    pane.style.setProperty('position', 'static');
+    // Back in its place, margins too, for this one measure (liftPane).
+    for (const key of ['position', 'margin']) pane.style.removeProperty(key);
     before = mark.getBoundingClientRect().top;
-    pane.style.setProperty('position', 'absolute');
+    pane.style.setProperty('position', 'absolute', 'important');
+    pane.style.setProperty('margin', '0', 'important');
   }
   // A slide still going (opened and closed quickly): measured above where it shows now, then
   // stopped, so the new slide starts from there (left running, it showed again after the new one).

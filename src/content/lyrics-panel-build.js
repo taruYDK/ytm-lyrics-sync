@@ -237,25 +237,8 @@ function bindToolsPane(moreToggle) {
       toolPaneAnchor?.isConnected && toolPaneAnchor.getClientRects().length ? toolPaneAnchor : candidateButtonEl;
     if (typeof glassMorph !== 'function' || !glassMorphAllowed(lyricsToolsPaneEl)) return false;
     const mode = lyricsToolsPaneMode;
-    // Lift the pane out of the layout where it is, so the lyrics move back at once and the
-    // glass shrinks over them (instead of leaving a gap that closes with a jump at the end).
     const pane = lyricsToolsPaneEl;
-    const lifted = {
-      position: 'absolute',
-      top: `${pane.offsetTop}px`,
-      left: `${pane.offsetLeft}px`,
-      width: `${pane.offsetWidth}px`,
-      height: `${pane.offsetHeight}px`,
-      margin: '0',
-      zIndex: '31'
-    };
-    if (pane.offsetParent) Object.assign(pane.style, lifted);
-    pane.style.pointerEvents = 'none';
-    const unlift = () => {
-      for (const key of ['position', 'top', 'left', 'width', 'height', 'margin', 'z-index', 'pointer-events']) {
-        pane.style.removeProperty(key);
-      }
-    };
+    const unlift = liftPane(pane);
     glassMorph(pane, anchor, {
       closing: true,
       onCancel: unlift,

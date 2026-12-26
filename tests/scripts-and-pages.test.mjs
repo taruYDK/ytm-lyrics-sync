@@ -665,7 +665,7 @@ test('opening and closing the lyrics tool pane: the lyrics slide with the glass,
   assert.match(js, /\{duration: GLASS_MORPH_OPEN_MS, easing: glassMorphEasing\(\)\}/);
   assert.match(
     js,
-    /if \(!state \|\| !paneResizeAllowed\(\) \|\| !pane\.parentElement\) return;/,
+    /if \(!state \|\| !paneResizeAllowed\(\) \|\| pane\.parentElement\?\.id !== 'ytmls-panel'\) return;/,
     'off with the same setting'
   );
 });

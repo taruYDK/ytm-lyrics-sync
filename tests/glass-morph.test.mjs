@@ -142,7 +142,33 @@ test('tool panes close by hand into their button, lifted over the lyrics; switch
     panel.indexOf('const closeToolPaneByHand'),
     panel.indexOf('lyricsToolsPaneEl.addEventListener("click"')
   );
-  assert.match(close, /position: "absolute", top: `\$\{pane\.offsetTop\}px`/, 'out of the layout while it shrinks');
+  assert.match(close, /const unlift = liftPane\(pane\);/, 'out of the layout while it shrinks');
+  // At the size and place it had: a width in % from the style sheets must not win once it is lifted.
+  const resize = fs.readFileSync('src/content/pane-resize.js', 'utf8');
+  const set = {};
+  const pane = {
+    offsetParent: {},
+    offsetTop: 134,
+    offsetLeft: 12,
+    offsetWidth: 951,
+    offsetHeight: 99,
+    style: {
+      setProperty: (key, value, priority) => (set[key] = `${value} ${priority}`),
+      removeProperty: key => delete set[key]
+    }
+  };
+  const lift = new Function(`${resize.match(/const PANE_LIFT_KEYS[\s\S]*?\n\}\n/)[0]}; return liftPane;`)();
+  const unlift = lift(pane);
+  assert.equal(set.position, 'absolute important');
+  assert.equal(set.width, '951px important');
+  assert.equal(set.left, '12px important');
+  assert.equal(set.margin, '0 important');
+  unlift();
+  assert.deepEqual(Object.keys(set), [], 'and nothing of it is left after');
+  // タイミング調整 is one of these panes: lifted too, and the lyrics slide with it.
+  const timing = fs.readFileSync('src/content/timing-popover.js', 'utf8');
+  assert.match(timing, /settle = liftPane\(popover\);/);
+  assert.match(timing, /watchPaneMorph\(pop\);/);
   assert.match(close, /closing: true/);
   assert.match(
     close,

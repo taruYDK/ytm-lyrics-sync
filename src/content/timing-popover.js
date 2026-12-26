@@ -152,8 +152,10 @@ function closeTrackTimingPopover() {
   if (!popover || popover.hidden) return;
   // Shrink back into the button, then hide (a reopen during the shrink cancels the hide).
   if (typeof glassMorph === 'function' && glassMorphAllowed(popover) && anchor) {
-    popover.style.pointerEvents = 'none';
-    const settle = () => popover.style.removeProperty('pointer-events');
+    // In the lyrics panel it is one of the panes; over the player bar it already floats.
+    let settle = () => popover.style.removeProperty('pointer-events');
+    if (popover.parentElement?.id === 'ytmls-panel') settle = liftPane(popover);
+    else popover.style.pointerEvents = 'none';
     glassMorph(popover, anchor, {
       closing: true,
       onCancel: settle,
@@ -294,6 +296,7 @@ function ensureTrackTimingPopover() {
       <button type="button" class="ytmls-track-offset-reset-all" data-reset="1">すべての補正を削除</button>`;
   document.body.appendChild(pop);
   trackTimingPopoverEl = pop;
+  if (typeof watchPaneMorph === 'function') watchPaneMorph(pop);
   trackTimingPointsEl = pop.querySelector('.ytmls-track-offset-points');
   trackTimingAddPointEl = pop.querySelector('.ytmls-track-offset-add:not(.ytmls-track-offset-tap)');
   const tapNote = (trackTimingTapNoteEl = pop.querySelector('.ytmls-track-offset-tap-note'));
