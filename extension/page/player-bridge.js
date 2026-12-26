@@ -366,6 +366,7 @@
       'queue-info': sendQueueInfo,
       'play-header': playHeader,
       search: openSearch,
+      'play-song': playSong,
       translation: translate,
       'level-config': payload => {
         levelOn = payload?.on !== false;
@@ -506,6 +507,20 @@
       }
       return null;
     });
+  }
+  // A song by its id, in the list it was playing from (after a reload: after-reload.js).
+  function playSong(payload) {
+    const valid = (value, longest) => new RegExp(`^[\\w-]{1,${longest}}$`).test(String(value || ''));
+    const {videoId, list} = payload || {};
+    navigate(
+      'play-song-result',
+      payload,
+      () =>
+        valid(videoId, 20) && {
+          target: document.querySelector('ytmusic-app'),
+          endpoint: {watchEndpoint: valid(list, 80) ? {videoId, playlistId: list} : {videoId}}
+        }
+    );
   }
   // The endpoint of a renderer marked with the shuffle icon, or named シャッフル, anywhere in this data.
   function findShuffle(node, depth = 0) {

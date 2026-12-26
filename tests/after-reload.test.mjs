@@ -1,0 +1,143 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const source = fs.readFileSync(new URL('../src/content/after-reload.js', import.meta.url), 'utf8');
+const ID = 'AAAAAAAAAAA';
+
+// A page after a reload (or not): what it asks of the player, with time running as fast as it can.
+async function reopened({note, type = 'reload', path = '/watch', shows = ID, length = 200, touch = false} = {}) {
+  const kept = new Map(note ? [['ytmlsBeforeReload', JSON.stringify(note)]] : []);
+  const sent = [];
+  const handlers = {};
+  let clock = 0;
+  let song = path === '/watch' ? {videoId: shows, duration: length, currentTime: 0} : null;
+  let open = path === '/watch';
+  let repeat = 'off';
+  class HTMLMediaElement {
+    paused = true;
+    pause() {
+      this.paused = true;
+      sent.push('pause');
+    }
+  }
+  const media = new HTMLMediaElement();
+  const c = vm.createContext({
+    URLSearchParams,
+    HTMLMediaElement,
+    Date,
+    JSON,
+    Math,
+    Number,
+    location: {pathname: path, search: '?v=' + ID + '&list=PL1'},
+    performance: {now: () => clock, getEntriesByType: () => [{type}]},
+    setTimeout: (run, ms) => {
+      clock += ms;
+      setImmediate(run);
+    },
+    sessionStorage: {
+      getItem: k => kept.get(k) ?? null,
+      setItem: (k, v) => kept.set(k, v),
+      removeItem: k => kept.delete(k)
+    },
+    addEventListener: (name, run) => (handlers[name] = run),
+    document: {
+      querySelector: s => (s === 'ytmusic-app-layout' ? {hasAttribute: () => open} : {}),
+      addEventListener: (name, run) => (handlers[name] = run),
+      removeEventListener: name => delete handlers[name]
+    },
+    STATE: {enabled: true, lines: [1]},
+    practiceFullscreen: null,
+    practiceHasSong: () => true,
+    openPracticeFullscreen: () => sent.push('fullscreen'),
+    getFreshPlayerSnapshot: () => song,
+    getAuthoritativeVideoId: () => song?.videoId || '',
+    getAuthoritativePlaybackTime: () => song?.currentTime,
+    getAuthoritativeDuration: () => song?.duration,
+    getVideoElement: () => media,
+    getPlayerPageTabs: () => ['next', 'lyrics', 'related'].map(name => ({name, click: () => sent.push('tab ' + name)})),
+    getSelectedPlayerTab: () => null,
+    ytmBar: () => ({
+      querySelector: () => null,
+      click: () => {
+        sent.push('page closed');
+        open = false;
+      }
+    }),
+    ytmlsAppleControls: {
+      hasRepeat: () => true,
+      repeatMode: () => repeat,
+      transport: {repeat: () => (repeat = {off: 'all', all: 'one', one: 'off'}[repeat])}
+    },
+    requestPlayerSeek: (id, time) => {
+      sent.push('seek ' + Math.round(time));
+      song.currentTime = time;
+      // Seeking starts a song that has not started yet.
+      media.paused = false;
+      handlers.play?.({target: media});
+    },
+    requestPlayerToggle: () => {
+      sent.push('play');
+      media.paused = false;
+    },
+    sendToPlayerBridge: message => {
+      sent.push(`${message.type} ${message.payload.videoId} ${message.payload.list}`);
+      song = {videoId: message.payload.videoId, duration: length, currentTime: 0};
+      open = true;
+    }
+  });
+  c.globalThis = c;
+  vm.runInContext(source, c);
+  const done = c.restoreAfterReload();
+  if (touch) handlers.pointerdown?.({isTrusted: true});
+  await done;
+  return {sent, media, kept, handlers, repeat: () => repeat, song};
+}
+const note = more => ({
+  at: Date.now(),
+  videoId: ID,
+  list: 'PL1',
+  time: 83,
+  duration: 200,
+  paused: false,
+  pageOpen: true,
+  tab: -1,
+  fullscreen: false,
+  repeat: 'off',
+  ...more
+});
+
+test('after a reload on the Now Playing page: back to the place in the song, repeat, tab and fullscreen lyrics', async () => {
+  const r = await reopened({note: note({repeat: 'one', tab: 2, fullscreen: true})});
+  assert.deepEqual(r.sent, ['seek 83', 'tab related', 'fullscreen']);
+  assert.equal(r.repeat(), 'one');
+  assert.equal(r.media.paused, false);
+  assert.equal(r.handlers.play, undefined, 'nothing listens on afterwards');
+});
+test('paused before the reload: paused after it, at the same place', async () => {
+  const r = await reopened({note: note({paused: true})});
+  assert.deepEqual(r.sent, ['seek 83', 'pause']);
+  assert.equal(r.media.paused, true);
+});
+test('reloaded on another page: the song comes back in its list, and that page stays', async () => {
+  const r = await reopened({note: note({pageOpen: false}), path: '/search'});
+  assert.deepEqual(r.sent, [`play-song ${ID} PL1`, 'page closed', 'seek 83']);
+});
+test('left alone: not a reload, an old note, another song, or a press by the person meanwhile', async () => {
+  assert.deepEqual((await reopened({note: note(), type: 'navigate'})).sent, []);
+  assert.deepEqual((await reopened({note: note({at: Date.now() - 600000})})).sent, []);
+  assert.deepEqual((await reopened({note: note(), shows: 'BBBBBBBBBBB'})).sent, []);
+  assert.deepEqual((await reopened({note: note(), length: 15})).sent, [], 'an advertisement');
+  assert.deepEqual((await reopened({note: note({paused: true}), touch: true})).sent, []);
+  const near = await reopened({note: note({time: 199})});
+  assert.deepEqual(near.sent, ['play'], 'at its very end: from the start');
+});
+test('what is noted as the page goes away, used once', async () => {
+  const r = await reopened({});
+  r.song.currentTime = 42;
+  r.handlers.pagehide();
+  const kept = JSON.parse(r.kept.get('ytmlsBeforeReload'));
+  assert.deepEqual([kept.videoId, kept.time, kept.list, kept.pageOpen, kept.paused], [ID, 42, 'PL1', true, true]);
+  assert.equal((await reopened({note: note()})).kept.size, 0);
+});

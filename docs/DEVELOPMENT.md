@@ -32,6 +32,7 @@ npm run format   # 書き方（字下げ・改行・引用符）をそろえる�
   - `practice-fullscreen.js`・`practice-fullscreen-lyrics.js`・`fullscreen-now.js`・`fullscreen-video.js`・`fullscreen-melt.js`：全画面の開け閉めと背景、全画面の歌詞、全画面の左側、後ろの動画の切り替え、「溶かす」のときのジャケット
   - `outro-next.js`：曲の終わりの「次の曲」。`cover-sharpen.js`：ジャケットを 1200px の画像でくっきり
   - `glass-morph.js`・`pane-resize.js`・`glass-segment.js`：ガラスの開く動き・伸び縮み・粒の切り替え
+  - `after-reload.js`：ページの更新の前に曲・位置・画面を控え、更新の後に戻す
   - `main.js`：起動と 300ms ごとの見回り（tick）
 - `src/apple-shell/*.js`（順番は `src/apple-shell-order.json`）：Mac 風の画面。`state.js`（設定と土台）、`controls.js`（再生・音量のボタン）、`sidebar.js`、`now-playing.js`（上のバーの曲の表示とメニュー）、`toolbar.js`（ショートカットと上のバーの組み立て）、`ambient.js`（動くジャケット背景）、`album-buttons.js`、`video.js`（動画の大きさと、曲 ⇄ 動画の動き）、`player-looks.js`（再生画面の形：置き場所の計算だけ。部品は上のバーのものをそのまま使う）、`page.js`（再生画面を窓いっぱいに）。まとめて 1 つの入れ物になる。
 - `src/core/*.mjs`：画面に関わらない計算（タイミング補正の補間 `timing.mjs`、歌詞の行の文字 `lrc.mjs`、英語の読み `readings.mjs`、ローマ字 `practice.mjs`）。テストから直接 import でき、ビルドのときは export を外して組み込む。

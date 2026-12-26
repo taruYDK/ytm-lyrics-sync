@@ -213,16 +213,17 @@ html = swap(html, '<title>YouTube Music</title>', '<title>歌詞シンクロの�
 html = swap(html, '</button></yt-icon-button>YouTube Music<', '</button></yt-icon-button>確認用<');
 html = swap(html, `https://i.ytimg.com/vi/${VIDEO_ID}/cover.svg`, songs[0].cover);
 html = swap(html, ' src="/preview.wav"', ' playsinline');
+// (Put in by a function: in a plain text a $ and the mark after it would mean something to replace().)
 html = html.replace(
   '<head>',
-  `<head><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'unsafe-inline' data: blob:; frame-src 'none'; form-action 'none'">
+  () => `<head><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'unsafe-inline' data: blob:; frame-src 'none'; form-action 'none'">
 <style>${roboto}</style>
 ${script(setup)}${script(mine('try-page-shim.js'))}
 ${world('page', early.js)}${world('page', bridge.js)}`
 );
 html = html.replace(
   '</head>',
-  `<style>
+  () => `<style>
 /* The page's boxes as on the real page (its 診断情報 at 1912x994): the page is a
    plain block, its two columns are side by side only inside .content, and #main-panel's space at the
    sides comes on top of its width. */

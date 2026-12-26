@@ -84,6 +84,7 @@ function init() {
   loadLyricsEdits();
   loadPinnedLyrics();
   loadLocalLyrics();
+  restoreAfterReload();
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) tick();
   });
