@@ -369,7 +369,8 @@ test("home shelves and song menus get Apple-style looks only in the Mac-style sc
       // The ⋮ menu's rows are made compact like the sort menu (asked for); still never shown, hidden or moved.
       if (part === 'ytmusic-menu-popup-renderer') {
         assert.doesNotMatch(rule, /(^|[;{\s])(display|position)\s*:/, `${part} keeps YouTube Music's layout`);
-      } else {
+        // The small round picture beside a heading is made smaller with it (asked for); nothing else.
+      } else if (!/basic-header-renderer > ytmusic-thumbnail-renderer/.test(rule)) {
         assert.doesNotMatch(
           rule,
           /(^|[;{\s])(width|height|display|position|margin)\s*:/,

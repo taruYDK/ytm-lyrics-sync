@@ -739,6 +739,19 @@ test('account menu: no scroll bars, nothing sideways, still scrolls in a short w
   );
 });
 
+test('home and browse pages: headings 24px everywhere, words no larger than this screen’s, covers untouched', () => {
+  const css = read('styles/apple-shell.css').replace(/\s+/g, ' ');
+  const size = (selector, px) =>
+    assert.match(css, new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{[^}]*font-size: ${px}px`));
+  size('ytmusic-carousel-shelf-basic-header-renderer :is(.title, .title a):not(#_)', 24);
+  size('ytmusic-two-row-item-renderer :is(.title, .title a):not(#_)', 15);
+  size('ytmusic-two-row-item-renderer :is(.subtitle, .subtitle a):not(#_)', 14);
+  size('ytmusic-responsive-list-item-renderer :is(.title, .title a):not(#_)', 15);
+  // Only the explore page's four large buttons (with an icon): the genres' text stays as it is.
+  size('ytmusic-navigation-button-renderer button:has(> yt-icon):not(#_)', 16);
+  assert.match(css, /ytmusic-navigation-button-renderer button > yt-icon ~ yt-formatted-string:not\(#_\)/);
+});
+
 test('account menu: the wrappers around it draw nothing and do not scroll; one highlight per row', () => {
   const css = read('styles/apple-shell.css');
   assert.match(

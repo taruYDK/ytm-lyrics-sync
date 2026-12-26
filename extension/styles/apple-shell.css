@@ -1382,8 +1382,86 @@ html.ytmls-am-compact:not(.ytmls-am-drawer-open):not(.ytmls-am-side-peek) .ytmls
 }
 
 /* ---------- Home and browse pages, Apple-style (Mac Music-style screen only) ----------
-   Only looks: type, corners, shadows and colours; no sizes or layout of YouTube Music's own. */
-/* Section headings (もう一度聴く, 新作 …): large and heavy. */
+   Type, corners, shadows and colours, and the sizes that were too big beside the rest of this screen;
+   the covers' own size stays YouTube Music's (its arrows count with it). */
+/* Section headings (もう一度聴く, 新作 …): heavy, and 24px on every page as on an artist's (YouTube Music
+   gives them 45px on the home and explore pages), with a smaller picture and less room over them. */
+html.ytmls-am ytmusic-carousel-shelf-basic-header-renderer :is(.title, .title a):not(#_) {
+  font-size: 24px !important;
+  line-height: 30px !important;
+}
+html.ytmls-am ytmusic-carousel-shelf-basic-header-renderer .strapline:not(#_) {
+  font-size: 13px !important;
+  line-height: 17px !important;
+}
+html.ytmls-am ytmusic-carousel-shelf-basic-header-renderer > ytmusic-thumbnail-renderer:not(#_),
+html.ytmls-am
+  ytmusic-carousel-shelf-basic-header-renderer
+  > ytmusic-thumbnail-renderer:not(#_)
+  :is(yt-img-shadow, img) {
+  width: 44px !important;
+  height: 44px !important;
+}
+html.ytmls-am ytmusic-carousel-shelf-basic-header-renderer > ytmusic-thumbnail-renderer:not(#_) {
+  flex: none;
+  min-width: 0 !important;
+  margin-right: 12px !important;
+}
+html.ytmls-am ytmusic-carousel-shelf-renderer .header-group:not(#_) {
+  padding-top: 16px;
+}
+/* The four large buttons at the top of the explore page (新作, チャート …): one line each. */
+html.ytmls-am ytmusic-navigation-button-renderer button:has(> yt-icon):not(#_) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  height: 60px;
+  min-height: 0;
+  padding: 0 18px;
+  font-size: 16px;
+  line-height: 20px;
+}
+html.ytmls-am ytmusic-navigation-button-renderer button > yt-icon:not(#_) {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+html.ytmls-am ytmusic-navigation-button-renderer button > yt-icon ~ yt-formatted-string:not(#_) {
+  margin: 0;
+  font-size: 16px;
+  line-height: 20px;
+}
+/* The words under a cover: as large as the rest of this screen's. */
+html.ytmls-am ytmusic-two-row-item-renderer :is(.title, .title a):not(#_) {
+  font-size: 15px !important;
+  line-height: 19px !important;
+}
+html.ytmls-am ytmusic-two-row-item-renderer :is(.subtitle, .subtitle a):not(#_) {
+  font-size: 14px !important;
+  line-height: 18px !important;
+}
+/* And the songs' lists on the pages and in the search. */
+html.ytmls-am
+  :is(ytmusic-browse-response, ytmusic-search-page)
+  ytmusic-responsive-list-item-renderer
+  :is(.title, .title a):not(#_) {
+  font-size: 15px !important;
+}
+html.ytmls-am
+  :is(ytmusic-browse-response, ytmusic-search-page)
+  ytmusic-responsive-list-item-renderer
+  :is(.secondary-flex-columns, .fixed-columns)
+  :is(yt-formatted-string, a):not(#_) {
+  font-size: 14px !important;
+}
+/* A row of covers: a thin, faint scroll bar. */
+html.ytmls-am ytmusic-carousel #items {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+}
 html.ytmls-am ytmusic-carousel-shelf-basic-header-renderer :is(h2, .title),
 html.ytmls-am ytmusic-carousel-shelf-basic-header-renderer .title yt-formatted-string {
   font-family:
