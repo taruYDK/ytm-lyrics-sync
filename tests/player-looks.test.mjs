@@ -537,7 +537,7 @@ test('the bar on top: large buttons, as tall as the display, which gives way to 
     css,
     /grid-template-columns: minmax\(max-content, 1fr\) minmax\(140px, 600px\) minmax\(max-content, 1fr\);/
   );
-  assert.match(css, /\.ytmls-am-volume-slider \{[^}]*width: clamp\(86px, 10vw, 200px\);/);
+  assert.match(css, /\.ytmls-am-volume-slider \{[^}]*width: clamp\(86px, 7vw, 140px\);/);
   const buttons = String.raw`:is\(\.ytmls-am-controls, \.ytmls-am-volume\) > \.ytmls-am-btn`;
   assert.match(css, new RegExp(`\\.ytmls-am-toolbar ${buttons} \\{ width: 42px; height: 42px; \\}`));
   assert.match(css, new RegExp(`#ytmls-am ${buttons} svg \\{ width: 26px; height: 26px; \\}`));

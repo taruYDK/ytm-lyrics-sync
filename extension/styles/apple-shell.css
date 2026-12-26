@@ -788,7 +788,7 @@ html.ytmls-switch-lens .ytmls-am-progress:is(.is-seeking, .is-lens) .ytmls-am-pr
 .ytmls-am-volume-slider {
   --level: 1;
   position: relative;
-  width: clamp(86px, 10vw, 200px); /* longer in a wider window */
+  width: clamp(86px, 7vw, 140px); /* longer in a wider window */
   height: 20px;
   cursor: pointer;
   touch-action: none;
