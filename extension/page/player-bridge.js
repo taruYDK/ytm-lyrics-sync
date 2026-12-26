@@ -446,6 +446,8 @@
     try {
       window.onbeforeunload = null;
     } catch (_) {}
+    // On its way: whoever asked does not start it over (a slow connection).
+    document.documentElement.dataset.ytmlsReloading = 'true';
     location.reload();
   }
 

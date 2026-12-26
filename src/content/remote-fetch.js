@@ -271,5 +271,9 @@ function reloadMusicPage() {
   try {
     globalThis.ytmlsBridge?.send({type: 'reload-page'});
   } catch (_) {}
-  setTimeout(() => location.reload(), 600);
+  setTimeout(() => {
+    if (!document.documentElement.dataset.ytmlsReloading) location.reload();
+  }, 600);
 }
+// The extension was reloaded, and this one is cut off from it (background/reload-tabs.js, the new one's).
+document.addEventListener?.('ytmls-extension-reloaded', reloadMusicPage);

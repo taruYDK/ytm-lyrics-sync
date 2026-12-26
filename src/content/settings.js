@@ -53,6 +53,7 @@ function loadSettings() {
 
 function applyLoadedSettings(data) {
   for (const key of PAGE_SETTINGS) STATE[key] = YTMLSSettings.read(key, data[key]);
+  STATE.settingsLoaded = true;
   applyLyricsTypeSettings();
   clearOldSettings(data);
   if ((data.uiVersion || 0) < 6) {

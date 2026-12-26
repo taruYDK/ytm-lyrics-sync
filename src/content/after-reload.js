@@ -5,7 +5,8 @@
 // a page opened anew, or gone back to, starts as YouTube Music has it.
 const RELOAD_NOTE = 'ytmlsBeforeReload';
 const RELOAD_NOTE_MS = 2 * 60 * 1000;
-const RELOAD_GIVE_UP_MS = 30000;
+// Long enough for the advertisements before the song.
+const RELOAD_GIVE_UP_MS = 3 * 60 * 1000;
 let reloadNote = takeReloadNote();
 // The list the song plays from: only the Now Playing page's address says it.
 let watchedList = '';
@@ -28,7 +29,6 @@ function playerPageIsOpen() {
   return Boolean(document.querySelector('ytmusic-app-layout')?.hasAttribute('player-page-open'));
 }
 function writeReloadNote() {
-  if (!STATE.enabled) return;
   // Reloaded again before everything was back: what it was before the first time.
   if (reloadNote) {
     try {
@@ -36,6 +36,7 @@ function writeReloadNote() {
     } catch (_) {}
     return;
   }
+  if (!STATE.enabled) return;
   const videoId = getAuthoritativeVideoId();
   if (!videoId || !practiceHasSong()) return;
   noteWatchedList();
@@ -64,44 +65,51 @@ globalThis.addEventListener?.('yt-navigate-finish', noteWatchedList, true);
 
 // The song on again (its id and length: not an advertisement before it, nor another song).
 function noteSongIsOn(note) {
-  const snap = getFreshPlayerSnapshot();
+  // (A hidden tab's news comes only about once a second.)
+  const snap = getFreshPlayerSnapshot(3000);
   if (snap?.videoId !== note.videoId || !(snap.duration > 0)) return null;
   return !note.duration || Math.abs(snap.duration - note.duration) < 3 ? snap : null;
 }
+
+const advertisementIsOn = () =>
+  Boolean(document.querySelector('ytmusic-player')?.hasAttribute('is-advertisement-playing'));
 
 async function restoreAfterReload() {
   const note = reloadNote;
   if (!note) return;
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const until = async (ready, ms) => {
-    const end = performance.now() + ms;
-    while (performance.now() < end) {
+    // Counted only while the page is looked at: a hidden tab (reloaded with the extension, from its own
+    // page) is drawn by YouTube Music when it is opened again.
+    for (let left = ms; left > 0; left -= document.hidden ? 0 : 120) {
       const value = ready();
       if (value) return value;
       await wait(120);
     }
     return null;
   };
-  // Pressed anything meanwhile: play, pause and the place in the song are the person's again.
+  // Pressed anything meanwhile: play, pause and the place in the song are the person's again (not
+  // 広告をスキップ and the like).
   let touched = false;
   const touch = event => {
-    if (event.isTrusted) touched = true;
+    if (event.isTrusted && !advertisementIsOn()) touched = true;
   };
   // It was paused: YouTube Music starts the song by itself, stopped here before it is heard.
   const holdPaused = event => {
-    if (note.paused && !touched && event.target instanceof HTMLMediaElement) event.target.pause();
+    if (note.paused && !touched && !advertisementIsOn() && event.target instanceof HTMLMediaElement)
+      event.target.pause();
   };
   document.addEventListener('pointerdown', touch, true);
   document.addEventListener('keydown', touch, true);
   document.addEventListener('play', holdPaused, true);
   try {
-    await until(() => document.querySelector('ytmusic-player-page'), 10000);
+    await until(() => STATE.settingsLoaded && document.querySelector('ytmusic-player-page'), 20000);
     if (!STATE.enabled) return;
     // Not on the Now Playing page: no song comes back by itself.
     const started = location.pathname !== '/watch';
     if (started) {
       await wait(1200);
-      if (touched || getFreshPlayerSnapshot()?.videoId) return;
+      if (touched || getFreshPlayerSnapshot(3000)?.videoId) return;
       sendToPlayerBridge({type: 'play-song', payload: {videoId: note.videoId, list: note.list}});
     }
     if (!(await until(() => noteSongIsOn(note), RELOAD_GIVE_UP_MS))) return;
@@ -128,7 +136,7 @@ async function restoreAfterReload() {
     if (note.pageOpen && playerPageIsOpen()) restoreReloadedTab(note.tab);
     if (note.fullscreen && !practiceFullscreen) {
       // With its lyrics, when they come soon.
-      await until(() => STATE.lines.length || touched, 4000);
+      await until(() => !document.hidden && (STATE.lines.length || touched), 4000);
       openPracticeFullscreen();
     }
     if (note.paused) await wait(1500);

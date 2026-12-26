@@ -7,7 +7,16 @@ const source = fs.readFileSync(new URL('../src/content/after-reload.js', import.
 const ID = 'AAAAAAAAAAA';
 
 // A page after a reload (or not): what it asks of the player, with time running as fast as it can.
-async function reopened({note, type = 'reload', path = '/watch', shows = ID, length = 200, touch = false} = {}) {
+async function reopened({
+  note,
+  type = 'reload',
+  path = '/watch',
+  shows = ID,
+  length = 200,
+  touch = false,
+  ad = 0,
+  late = false
+} = {}) {
   const kept = new Map(note ? [['ytmlsBeforeReload', JSON.stringify(note)]] : []);
   const sent = [];
   const handlers = {};
@@ -43,11 +52,16 @@ async function reopened({note, type = 'reload', path = '/watch', shows = ID, len
     },
     addEventListener: (name, run) => (handlers[name] = run),
     document: {
-      querySelector: s => (s === 'ytmusic-app-layout' ? {hasAttribute: () => open} : {}),
+      querySelector: s =>
+        s === 'ytmusic-app-layout'
+          ? {hasAttribute: () => open}
+          : s === 'ytmusic-player'
+            ? {hasAttribute: () => Boolean(ad && ad-- > 0)}
+            : {},
       addEventListener: (name, run) => (handlers[name] = run),
       removeEventListener: name => delete handlers[name]
     },
-    STATE: {enabled: true, lines: [1]},
+    STATE: {enabled: true, settingsLoaded: true, lines: [1]},
     practiceFullscreen: null,
     practiceHasSong: () => true,
     openPracticeFullscreen: () => sent.push('fullscreen'),
@@ -89,6 +103,11 @@ async function reopened({note, type = 'reload', path = '/watch', shows = ID, len
   });
   c.globalThis = c;
   vm.runInContext(source, c);
+  if (late) {
+    // The settings come after the page.
+    Object.assign(c.STATE, {enabled: undefined, settingsLoaded: undefined});
+    setImmediate(() => Object.assign(c.STATE, {enabled: true, settingsLoaded: true}));
+  }
   const done = c.restoreAfterReload();
   if (touch) handlers.pointerdown?.({isTrusted: true});
   await done;
@@ -130,6 +149,9 @@ test('left alone: not a reload, an old note, another song, or a press by the per
   assert.deepEqual((await reopened({note: note(), shows: 'BBBBBBBBBBB'})).sent, []);
   assert.deepEqual((await reopened({note: note(), length: 15})).sent, [], 'an advertisement');
   assert.deepEqual((await reopened({note: note({paused: true}), touch: true})).sent, []);
+  const skipped = await reopened({note: note(), touch: true, ad: 1});
+  assert.deepEqual(skipped.sent, ['seek 83'], '広告をスキップ pressed: the song still goes on');
+  assert.deepEqual((await reopened({note: note(), late: true})).sent, ['seek 83'], 'settings read late');
   const near = await reopened({note: note({time: 199})});
   assert.deepEqual(near.sent, ['play'], 'at its very end: from the start');
 });
@@ -140,4 +162,46 @@ test('what is noted as the page goes away, used once', async () => {
   const kept = JSON.parse(r.kept.get('ytmlsBeforeReload'));
   assert.deepEqual([kept.videoId, kept.time, kept.list, kept.pageOpen, kept.paused], [ID, 42, 'PL1', true, true]);
   assert.equal((await reopened({note: note()})).kept.size, 0);
+});
+
+test('the extension put in or reloaded: open YouTube Music tabs are reloaded, with no question where the old one hears it', async () => {
+  const file = name => fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+  const asked = [];
+  const reloaded = [];
+  let installed;
+  const chrome = {
+    runtime: {onInstalled: {addListener: run => (installed = run)}},
+    tabs: {
+      query: async ({url}) => {
+        assert.equal(url, 'https://music.youtube.com/*');
+        return [
+          {id: 1, status: 'complete'},
+          {id: 2, status: 'loading'},
+          {id: 3, status: 'unloaded', discarded: true},
+          {id: 4, status: 'complete'}
+        ];
+      },
+      reload: async id => reloaded.push(id)
+    },
+    scripting: {
+      executeScript: async ({target, func}) => {
+        asked.push(target.tabId);
+        if (target.tabId === 4) throw Error('cannot be reached');
+        assert.match(String(func), /dispatchEvent\(new Event\('ytmls-extension-reloaded'\)\)/);
+      }
+    }
+  };
+  vm.runInNewContext(file('extension/background/reload-tabs.js'), {chrome});
+  await installed({reason: 'chrome_update'});
+  assert.deepEqual(asked, [], 'the browser updated: nothing');
+  await installed({reason: 'update'});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(asked, [1, 4], 'not a tab asleep or just being opened');
+  assert.deepEqual(reloaded, [4]);
+  assert.match(
+    file('src/content/remote-fetch.js'),
+    /addEventListener\?\.\('ytmls-extension-reloaded', reloadMusicPage\)/
+  );
+  assert.match(file('extension/background/background.js'), /'reload-tabs\.js'/);
+  assert.ok(JSON.parse(file('extension/manifest.json')).permissions.includes('scripting'));
 });

@@ -38,6 +38,7 @@ importScripts(
   '../shared/backup-download.js',
   'storage-broker.js',
   'readings-service.js',
+  'reload-tabs.js',
   'update-service.js'
 );
 chrome.downloads.onChanged.addListener(delta => {
