@@ -15,7 +15,8 @@ async function reopened({
   length = 200,
   touch = false,
   ad = 0,
-  late = false
+  late = false,
+  playing = false
 } = {}) {
   const kept = new Map(note ? [['ytmlsBeforeReload', JSON.stringify(note)]] : []);
   const sent = [];
@@ -32,6 +33,7 @@ async function reopened({
     }
   }
   const media = new HTMLMediaElement();
+  media.paused = !playing;
   const c = vm.createContext({
     URLSearchParams,
     HTMLMediaElement,
@@ -109,7 +111,7 @@ async function reopened({
     setImmediate(() => Object.assign(c.STATE, {enabled: true, settingsLoaded: true}));
   }
   const done = c.restoreAfterReload();
-  if (touch) handlers.pointerdown?.({isTrusted: true});
+  if (touch) (touch === true ? handlers.pointerdown : handlers.keydown)({isTrusted: true, ...touch});
   await done;
   return {sent, media, kept, handlers, repeat: () => repeat, song};
 }
@@ -149,6 +151,12 @@ test('left alone: not a reload, an old note, another song, or a press by the per
   assert.deepEqual((await reopened({note: note(), shows: 'BBBBBBBBBBB'})).sent, []);
   assert.deepEqual((await reopened({note: note(), length: 15})).sent, [], 'an advertisement');
   assert.deepEqual((await reopened({note: note({paused: true}), touch: true})).sent, []);
+  const early = await reopened({note: note({paused: true}), playing: true});
+  assert.deepEqual([early.sent[0], early.media.paused], ['pause', true], 'started before the script was there');
+  const chose = await reopened({note: note({fullscreen: true, repeat: 'one', tab: 2}), touch: true});
+  assert.deepEqual([chose.sent, chose.repeat()], [[], 'off'], 'nor does anything open later by itself');
+  const held = await reopened({note: note(), touch: {type: 'keydown', key: 'r', ctrlKey: true, repeat: true}});
+  assert.deepEqual(held.sent, ['seek 83'], 'Ctrl+R still held down is no choice');
   const skipped = await reopened({note: note(), touch: true, ad: 1});
   assert.deepEqual(skipped.sent, ['seek 83'], '広告をスキップ pressed: the song still goes on');
   assert.deepEqual((await reopened({note: note(), late: true})).sent, ['seek 83'], 'settings read late');

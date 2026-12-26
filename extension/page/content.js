@@ -15787,15 +15787,22 @@ async function restoreAfterReload() {
     return null;
   };
   // Pressed anything meanwhile: play, pause and the place in the song are the person's again (not
-  // 広告をスキップ and the like).
+  // 広告をスキップ and the like, nor Ctrl+R itself still held down).
   let touched = false;
   const touch = event => {
-    if (event.isTrusted && !advertisementIsOn()) touched = true;
+    if (!event.isTrusted || advertisementIsOn()) return;
+    if (event.type === 'keydown' && (event.repeat || event.ctrlKey || event.metaKey || event.key === 'F5')) return;
+    touched = true;
   };
-  // It was paused: YouTube Music starts the song by itself, stopped here before it is heard.
+  // It was paused: YouTube Music starts the song by itself, stopped here each time. Once all is back, a start in a hidden tab is the earphones' or keyboard's.
+  let restored = false;
+  const stopIfPaused = media => {
+    if (note.paused && !touched && !advertisementIsOn() && media && !media.paused) media.pause();
+  };
   const holdPaused = event => {
-    if (note.paused && !touched && !advertisementIsOn() && event.target instanceof HTMLMediaElement)
-      event.target.pause();
+    if (!(event.target instanceof HTMLMediaElement)) return;
+    if (restored && document.hidden) touched = true;
+    else stopIfPaused(event.target);
   };
   document.addEventListener('pointerdown', touch, true);
   document.addEventListener('keydown', touch, true);
@@ -15803,6 +15810,8 @@ async function restoreAfterReload() {
   try {
     await until(() => STATE.settingsLoaded && document.querySelector('ytmusic-player-page'), 20000);
     if (!STATE.enabled) return;
+    // Started before this script was here to hear it.
+    stopIfPaused(getVideoElement());
     // Not on the Now Playing page: no song comes back by itself.
     const started = location.pathname !== '/watch';
     if (started) {
@@ -15810,9 +15819,12 @@ async function restoreAfterReload() {
       if (touched || getFreshPlayerSnapshot(3000)?.videoId) return;
       sendToPlayerBridge({type: 'play-song', payload: {videoId: note.videoId, list: note.list}});
     }
-    if (!(await until(() => noteSongIsOn(note), RELOAD_GIVE_UP_MS))) return;
+    // Something else chosen before it came: nothing is put back any more, later on either.
+    await until(() => touched || noteSongIsOn(note), RELOAD_GIVE_UP_MS);
+    if (touched || !noteSongIsOn(note)) return;
     if (started && !note.pageOpen && !touched) await closeReopenedPage(until);
 
+    stopIfPaused(getVideoElement());
     // Near its end: from the start is better than its last second.
     const target = note.duration && note.time > note.duration - 3 ? 0 : note.time;
     const asked = performance.now();
@@ -15831,13 +15843,14 @@ async function restoreAfterReload() {
       controls.transport.repeat();
       await wait(900);
     }
+    restored = true;
     if (note.pageOpen && playerPageIsOpen()) restoreReloadedTab(note.tab);
-    if (note.fullscreen && !practiceFullscreen) {
+    if (note.fullscreen && !practiceFullscreen && !touched) {
       // With its lyrics, when they come soon.
       await until(() => !document.hidden && (STATE.lines.length || touched), 4000);
-      openPracticeFullscreen();
+      if (!touched && !practiceFullscreen) openPracticeFullscreen();
     }
-    if (note.paused) await wait(1500);
+    if (note.paused) await until(() => touched, 1500);
   } finally {
     document.removeEventListener('pointerdown', touch, true);
     document.removeEventListener('keydown', touch, true);
