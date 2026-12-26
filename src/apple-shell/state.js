@@ -102,11 +102,24 @@ const q = selector => {
   else found.delete(selector);
   return el;
 };
-const playerBar = () => q('ytmusic-player-bar');
+// The player bar: YouTube Music gives some visitors a newly built one (<ytmusic-miniplayer>, late 2026),
+// where the same parts have other names. Every look into the bar names both.
+const playerBar = () => q('ytmusic-player-bar') || q('ytmusic-miniplayer');
+const BAR_TITLE = '.title, .ytmusicTrackInfoTitle';
+const BAR_BYLINE = '.byline, .ytmusicTrackInfoByline';
+const BAR_TIME = '.time-info, .ytMusicMiniPlayerTimeInfo';
+const BAR_BUTTONS = {
+  play: '#play-pause-button, .ytmusicPlayerControlsPlayPauseButton',
+  prev: '.previous-button, .ytmusicPlayerControlsPreviousButton',
+  next: '.next-button, .ytmusicPlayerControlsNextButton',
+  shuffle: '.shuffle, .ytmusicPlayerControlsShuffleButton',
+  repeat: '.repeat, .ytmusicPlayerControlsRepeatButton',
+  page: '.toggle-player-page-button'
+};
 const layoutEl = () => q('ytmusic-app-layout');
-function barButton(selector) {
+function barButton(name) {
   const bar = playerBar();
-  return bar ? bar.querySelector(selector) : null;
+  return bar ? bar.querySelector(BAR_BUTTONS[name]) : null;
 }
 // Press one of YouTube Music's (hidden) buttons. If `changed` is given and nothing changed shortly
 // after the click, the button's own "tap" event is sent as well (its Polymer buttons listen for it).
@@ -141,7 +154,7 @@ function repeatMode() {
   if (attr === 'NONE' || attr === 'OFF') return 'off';
   if (attr === 'ALL') return 'all';
   if (attr === 'ONE') return 'one';
-  const label = nativeLabel(barButton('.repeat'));
+  const label = nativeLabel(barButton('repeat'));
   if (!label) return 'off';
   if (/1|one|１/i.test(label)) return 'one';
   if (/オフ|off|なし|無効/i.test(label)) return 'off';
@@ -149,7 +162,7 @@ function repeatMode() {
 }
 // Shuffle: on/off only if YouTube Music shows a pressed state; otherwise it is a one-time action.
 function shuffleState() {
-  const el = barButton('.shuffle');
+  const el = barButton('shuffle');
   const pressed = el?.getAttribute('aria-pressed') ?? el?.querySelector?.('button')?.getAttribute('aria-pressed');
   if (pressed === 'true' || pressed === 'false') return {toggle: true, on: pressed === 'true'};
   if (el?.classList.contains('active') || el?.hasAttribute('active')) return {toggle: true, on: true};
@@ -157,7 +170,7 @@ function shuffleState() {
 }
 // How the shuffle button looks: its labels, pressed marks, classes and icon shape.
 function shuffleSignature() {
-  const el = barButton('.shuffle');
+  const el = barButton('shuffle');
   if (!el) return '';
   const inner = el.querySelector('button');
   const icon = el.querySelector('path');
@@ -222,7 +235,7 @@ function trackState() {
   const media = currentVideo();
   return [
     lastSnapshot.videoId,
-    playerBar()?.querySelector('.title')?.textContent || '',
+    playerBar()?.querySelector(BAR_TITLE)?.textContent || '',
     media ? media.currentTime < 2 : ''
   ].join('|');
 }
@@ -243,7 +256,7 @@ function pressChanging(el, read) {
 // the first seconds and then jumped on to where it really was.
 const SONG_START_SECONDS = 3;
 function ytmTimes() {
-  const text = playerBar()?.querySelector('.time-info')?.textContent || '';
+  const text = playerBar()?.querySelector(BAR_TIME)?.textContent || '';
   const parts = text.split('/').map(part => part.trim().split(':').map(Number));
   if (parts.length !== 2 || parts.some(p => !p.length || p.some(n => !Number.isFinite(n)))) return null;
   const seconds = p => p.reduce((sum, n) => sum * 60 + n, 0);
@@ -302,7 +315,7 @@ globalThis.ytmlsToolbarProgressDebug = () => {
     `bar=${fill} shown=${ui.elapsed?.textContent || '-'}/${ui.remaining?.textContent || '-'} used=${fmt(pos.time)}/${fmt(pos.duration)} ` +
     `player=${fmt(lastSnapshot.time)}/${fmt(lastSnapshot.duration)} age=${Math.round(performance.now() - lastSnapshot.at)}ms state=${lastSnapshot.state} ` +
     `media=${fmt(Number(media?.currentTime))}/${fmt(Number(media?.duration))} mediaSame=${media === currentVideo()} ` +
-    `ytm=${(playerBar()?.querySelector('.time-info')?.textContent || '-').replace(/\s+/g, ' ').trim()} looping=${Boolean(progressFrame || progressTimer)} seeking=${seeking} error=${toolbarError || '-'}`
+    `ytm=${(playerBar()?.querySelector(BAR_TIME)?.textContent || '-').replace(/\s+/g, ' ').trim()} looping=${Boolean(progressFrame || progressTimer)} seeking=${seeking} error=${toolbarError || '-'}`
   );
 };
 function seekPlayback(time) {

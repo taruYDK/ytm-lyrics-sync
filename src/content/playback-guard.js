@@ -257,8 +257,7 @@ function endedTimeIsBackAtStart({time, oldTime, oldDuration}, now) {
 // The song playing after one ended, or null while nothing says it is another one.
 function nextSongAfterEnded(videoId, {duration, srcChanged, durationChanged}, now) {
   const age = now - STATE.endedAt;
-  const titleEl =
-    document.querySelector('ytmusic-player-bar .title') || document.querySelector('.title.ytmusic-player-bar');
+  const titleEl = document.querySelector(YTM_BAR_TITLE) || document.querySelector('.title.ytmusic-player-bar');
   const title = titleEl ? String(titleEl.textContent || '').trim() : '';
   const titleChanged = Boolean(STATE.endedTitle && title && !titlesLikelySame(title, STATE.endedTitle));
   const idChanged = Boolean(videoId && (!STATE.endedVideoId || videoId !== STATE.endedVideoId));

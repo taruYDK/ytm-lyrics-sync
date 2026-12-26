@@ -117,9 +117,7 @@ function paintPracticeBackground(box, fade = false) {
     canvas.dataset.art = '';
     return;
   }
-  const image = document.querySelector(
-    'ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img'
-  );
+  const image = document.querySelector(`${YTM_BAR_COVER},ytmusic-player #song-image img`);
   const art = image?.currentSrc || image?.src || '';
   if (!image?.complete || !image.naturalWidth || canvas.dataset.art === art) return;
   if (canvas.dataset.art) fadePracticeBackdrop(box, canvas);
@@ -434,11 +432,7 @@ function bindFullscreenKeys(box) {
 // The song's artwork shown on the page now, to grow the fullscreen view's artwork out of (and to
 // shrink it back into): the Now Playing page's large one, else the top bar's, else the player bar's.
 function practiceCoverSource() {
-  const picks = [
-    'ytmusic-player-page ytmusic-player #song-image img',
-    '.ytmls-am-lcd img.ytmls-am-art',
-    'ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image'
-  ];
+  const picks = ['ytmusic-player-page ytmusic-player #song-image img', '.ytmls-am-lcd img.ytmls-am-art', YTM_BAR_COVER];
   for (const selector of picks) {
     for (const img of document.querySelectorAll(selector)) {
       if (

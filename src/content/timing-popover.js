@@ -177,13 +177,13 @@ function dismissTrackTimingPopover() {
 
 function ensurePlayerBarTimingControl() {
   const playerBar = ytmPart('ytmusic-player-bar');
-  if (!playerBar) return;
-  // In the Mac Music-style screen (apple-shell.js) YouTube Music's player bar is hidden, so use the menu.
-  const useMenu = window.innerWidth <= 1100 || document.documentElement.classList.contains('ytmls-am');
+  // In the Mac Music-style screen (apple-shell.js) YouTube Music's player bar is hidden, so use the menu
+  // (also with its newly built bar, or none yet: there is no place for them there).
+  const useMenu = !playerBar || window.innerWidth <= 1100 || document.documentElement.classList.contains('ytmls-am');
   const inMenu = id => (useMenu ? document.querySelector(id) : null);
   const bar =
-    playerBar.querySelector('.middle-controls .middle-controls-buttons') ||
-    playerBar.querySelector('.middle-controls-buttons');
+    playerBar?.querySelector('.middle-controls .middle-controls-buttons') ||
+    playerBar?.querySelector('.middle-controls-buttons');
   const host = inMenu('#ytmls-lyrics-menu') || bar;
   const resyncHost = inMenu('#ytmls-source-menu') || bar;
   if (!host || !resyncHost) return;

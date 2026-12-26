@@ -60,10 +60,13 @@ function getTrackInfo() {
 
   // Inside the player bar (kept once found): a document-wide look walked past every row of a long
   // playlist first, several times a second.
-  const bar =
-    typeof ytmPart === 'function' ? ytmPart('ytmusic-player-bar') : document.querySelector('ytmusic-player-bar');
-  const titleEl = bar ? bar.querySelector('.title') : document.querySelector('.title.ytmusic-player-bar');
-  const bylineEl = bar ? bar.querySelector('.byline') : document.querySelector('.byline.ytmusic-player-bar');
+  const bar = typeof ytmBar === 'function' ? ytmBar() : document.querySelector('ytmusic-player-bar');
+  const titleEl = bar
+    ? bar.querySelector('.title, .ytmusicTrackInfoTitle')
+    : document.querySelector('.title.ytmusic-player-bar');
+  const bylineEl = bar
+    ? bar.querySelector('.byline, .ytmusicTrackInfoByline')
+    : document.querySelector('.byline.ytmusic-player-bar');
 
   const domTitle = titleEl ? titleEl.textContent.trim() : '';
   const bylineText = bylineEl ? bylineEl.textContent.trim() : '';

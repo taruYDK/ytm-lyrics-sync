@@ -11,10 +11,10 @@ let outroRepeatSeen = '';
 
 // 'one', 'all' or '' (off, or not known).
 function outroRepeatMode() {
-  const bar = document.querySelector('ytmusic-player-bar');
+  const bar = document.querySelector('ytmusic-player-bar') || document.querySelector('ytmusic-miniplayer');
   const attr = String(bar?.getAttribute('repeat-mode') || '').toUpperCase();
   if (attr) return attr === 'ONE' ? 'one' : attr === 'ALL' ? 'all' : '';
-  const button = bar?.querySelector('.repeat');
+  const button = bar?.querySelector('.repeat, .ytmusicPlayerControlsRepeatButton button');
   const label = button?.getAttribute('title') || button?.getAttribute('aria-label') || '';
   if (/1|one|１/i.test(label)) return 'one';
   return /すべて|全曲|\ball\b/i.test(label) ? 'all' : '';
@@ -463,6 +463,7 @@ function playOutroNextNow() {
     }
   } catch (_) {}
   document.querySelector('ytmusic-player-bar .next-button')?.click();
+  document.querySelector('ytmusic-miniplayer .ytmusicPlayerControlsNextButton button')?.click();
 }
 function buildOutroNextCard() {
   const card = document.createElement('div');

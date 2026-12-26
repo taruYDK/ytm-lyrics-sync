@@ -3,11 +3,7 @@ function practiceHasSong() {
   return (
     STATE.lines.length > 0 ||
     Boolean(
-      String(
-        navigator.mediaSession?.metadata?.title ||
-          document.querySelector('ytmusic-player-bar .title')?.textContent ||
-          ''
-      ).trim()
+      String(navigator.mediaSession?.metadata?.title || document.querySelector(YTM_BAR_TITLE)?.textContent || '').trim()
     )
   );
 }
@@ -19,7 +15,7 @@ function updatePracticeFullscreenHeader(box) {
   let artistText = STATE.lastDisplayedArtist || '';
   if (!STATE.lines.length) {
     const media = navigator.mediaSession?.metadata;
-    titleText = String(media?.title || document.querySelector('ytmusic-player-bar .title')?.textContent || '').trim();
+    titleText = String(media?.title || document.querySelector(YTM_BAR_TITLE)?.textContent || '').trim();
     artistText = String(media?.artist || '').trim();
   }
   titleText = titleText || '歌詞';
@@ -44,9 +40,7 @@ function updatePracticeFullscreenHeader(box) {
       }
     }
   }
-  const image = document.querySelector(
-    'ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img'
-  );
+  const image = document.querySelector(`${YTM_BAR_COVER},ytmusic-player #song-image img`);
   const base = image?.getAttribute('src') || image?.currentSrc || image?.src || '';
   const cover = box.querySelector('.ytmls-full-cover');
   if (cover.dataset.base !== base) {

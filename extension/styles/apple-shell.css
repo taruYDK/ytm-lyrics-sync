@@ -9,7 +9,7 @@ html.ytmls-am tp-yt-app-drawer#guide,
 html.ytmls-am #mini-guide,
 html.ytmls-am div#mini-col,
 html.ytmls-am ytmusic-guide-renderer#mini-guide-renderer,
-html.ytmls-am ytmusic-player-bar {
+html.ytmls-am :is(ytmusic-player-bar, ytmusic-miniplayer) {
   visibility: hidden !important;
 }
 /* A part inside them that sets its own visibility would still show and take clicks meant for the
@@ -18,17 +18,17 @@ html.ytmls-am ytmusic-nav-bar *,
 html.ytmls-am tp-yt-app-drawer#guide *,
 html.ytmls-am #mini-guide *,
 html.ytmls-am div#mini-col *,
-html.ytmls-am ytmusic-player-bar * {
+html.ytmls-am :is(ytmusic-player-bar, ytmusic-miniplayer) * {
   visibility: hidden !important;
 }
 html.ytmls-am ytmusic-nav-bar,
 html.ytmls-am tp-yt-app-drawer#guide,
 html.ytmls-am #mini-guide,
 html.ytmls-am div#mini-col,
-html.ytmls-am ytmusic-player-bar,
+html.ytmls-am :is(ytmusic-player-bar, ytmusic-miniplayer),
 html.ytmls-am ytmusic-nav-bar *,
 html.ytmls-am tp-yt-app-drawer#guide *,
-html.ytmls-am ytmusic-player-bar * {
+html.ytmls-am :is(ytmusic-player-bar, ytmusic-miniplayer) * {
   pointer-events: none !important;
 }
 /* So do the backgrounds of those bars: fixed over the edges of the Now Playing page (the lower one 72px
@@ -4332,6 +4332,7 @@ html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-still
     ytmusic-app #content,
     ytmusic-nav-bar,
     ytmusic-player-bar,
+    ytmusic-miniplayer,
     ytmusic-guide-renderer
   ):not(:has(ytmusic-player)) {
   content-visibility: hidden;

@@ -62,13 +62,13 @@ function toggleMute() {
   syncVolumeControls();
 }
 function likeRenderer() {
-  return playerBar()?.querySelector('ytmusic-like-button-renderer') || null;
+  return playerBar()?.querySelector('ytmusic-like-button-renderer, segmented-like-dislike-button-view-model') || null;
 }
 function likeButton() {
   const renderer = likeRenderer();
   return (
     renderer?.querySelector(
-      '#button-shape-like button, #button-shape-like, .like button, tp-yt-paper-icon-button.like, .like'
+      '#button-shape-like button, #button-shape-like, .like button, tp-yt-paper-icon-button.like, .like, like-button-view-model button'
     ) || null
   );
 }
@@ -95,20 +95,20 @@ const transport = {
     if (media) {
       if (media.paused) media.play();
       else media.pause();
-    } else press(barButton('#play-pause-button'));
+    } else press(barButton('play'));
   },
   prev: () => {
     skipAt = performance.now();
-    return pressChanging(barButton('.previous-button'), trackState);
+    return pressChanging(barButton('prev'), trackState);
   },
   next: () => {
     skipAt = performance.now();
-    return pressChanging(barButton('.next-button'), trackState);
+    return pressChanging(barButton('next'), trackState);
   },
   // YouTube Music's shuffle is on/off (press again to stop). Its button may not say which, so
   // what changes on it between the two is learned from our own presses (see shuffleOn).
   shuffle: () => {
-    const el = barButton('.shuffle');
+    const el = barButton('shuffle');
     if (!el) return;
     const before = shuffleSignature();
     const wasOn = shuffleOn();
@@ -125,7 +125,7 @@ const transport = {
     }, 700);
   },
   repeat: () => {
-    pressChanging(barButton('.repeat'), stateOf);
+    pressChanging(barButton('repeat'), stateOf);
     setTimeout(syncShuffleRepeat, 150);
     setTimeout(syncShuffleRepeat, 500);
     setTimeout(syncShuffleRepeat, 1000);
@@ -337,8 +337,8 @@ globalThis.ytmlsAppleControls = Object.freeze({
   // Shuffle and repeat as YouTube Music has them now (the fullscreen lyrics show them too).
   repeatMode: () => repeatMode(),
   shuffleOn: () => shuffleOn(),
-  hasShuffle: () => Boolean(barButton('.shuffle')),
-  hasRepeat: () => Boolean(barButton('.repeat')),
+  hasShuffle: () => Boolean(barButton('shuffle')),
+  hasRepeat: () => Boolean(barButton('repeat')),
   createVolumeControl,
   icons: ICONS,
   songPlaying,

@@ -1,7 +1,7 @@
 // ---------- now playing ----------
 // YouTube Music's own arrow opens and closes the playing screen; without it, its player bar does.
 function pressPageToggle() {
-  if (!press(barButton('.toggle-player-page-button'))) playerBar()?.click();
+  if (!press(barButton('page'))) playerBar()?.click();
 }
 function formatTime(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
@@ -335,8 +335,8 @@ function swapArtwork(art) {
 function updateNowPlaying() {
   if (!ui.lcd) return;
   const bar = playerBar();
-  const title = bar?.querySelector('.title')?.textContent.trim() || '';
-  const byline = (bar?.querySelector('.byline')?.textContent || '')
+  const title = bar?.querySelector(BAR_TITLE)?.textContent.trim() || '';
+  const byline = (bar?.querySelector(BAR_BYLINE)?.textContent || '')
     .split(/[•·]/)
     .map(part => part.trim())
     .filter(Boolean);
@@ -365,13 +365,7 @@ function updateNowPlaying() {
   setScrollingText(ui.subtitle, subtitle);
   if (art && ui.art.getAttribute('src') !== art) swapArtwork(art);
   ui.art.hidden = !art || !title;
-  for (const [name, selector] of [
-    ['shuffle', '.shuffle'],
-    ['repeat', '.repeat']
-  ]) {
-    const native = barButton(selector);
-    ui[name].hidden = !native;
-  }
+  for (const name of ['shuffle', 'repeat']) ui[name].hidden = !barButton(name);
   syncShuffleRepeat();
   const avatar = q('ytmusic-nav-bar ytmusic-settings-button img');
   const avatarSrc = avatar?.currentSrc || avatar?.src || '';
@@ -396,7 +390,7 @@ let watchedBar = [];
 function watchBar() {
   if (typeof MutationObserver === 'undefined') return;
   const bar = playerBar();
-  const parts = ['.title', '.byline', 'img.image, .thumbnail-image-wrapper img, img'].map(part =>
+  const parts = [BAR_TITLE, BAR_BYLINE, 'img.image, .thumbnail-image-wrapper img, img'].map(part =>
     bar?.querySelector(part)
   );
   if (barWatch && parts.every((el, i) => el === watchedBar[i])) return;

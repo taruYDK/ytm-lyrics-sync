@@ -378,6 +378,12 @@ function ytmPart(selector) {
   else ytmKeptParts.delete(selector);
   return el;
 }
+// YouTube Music's player bar: some visitors get a newly built one (<ytmusic-miniplayer>, late 2026), whose
+// parts have other names. Every look into the bar names both.
+const ytmBar = () => ytmPart('ytmusic-player-bar') || ytmPart('ytmusic-miniplayer');
+const YTM_BAR_COVER =
+  'ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-miniplayer .ytmusicTrackInfoThumbnail';
+const YTM_BAR_TITLE = 'ytmusic-player-bar .title, ytmusic-miniplayer .ytmusicTrackInfoTitle';
 // The saved settings the page uses (what each means and starts as: extension/shared/settings-schema.js).
 const PAGE_SETTINGS = [
   'enabled',
@@ -2097,7 +2103,7 @@ function maintainExternalLyricsTab() {
     document.querySelector('ytmusic-player-page [role="tablist"]');
   const tabsRect = tabs?.getBoundingClientRect();
   const {left, right} = tabsRect?.width > 0 ? tabsRect : sideRect;
-  const barTop = ytmPart('ytmusic-player-bar')?.getBoundingClientRect().top || innerHeight;
+  const barTop = ytmBar()?.getBoundingClientRect().top || innerHeight;
   const bottom = Math.min(sideRect.bottom, barTop, innerHeight);
   placeOver(externalLyricsHost, {
     left,
@@ -3344,18 +3350,18 @@ function macPagesDiagnostics() {
 function macToolbarDiagnostics() {
   try {
     if (!document.getElementById('ytmls-am')) return 'off';
-    const bar = ytmPart('ytmusic-player-bar');
+    const bar = ytmBar();
     const describe = el =>
       el
         ? `${el.localName}${el.id ? '#' + el.id : ''}${el.classList.length ? '.' + [...el.classList].slice(0, 2).join('.') : ''}`
         : 'none';
     return (
       [
-        ['play', '#play-pause-button'],
-        ['prev', '.previous-button'],
-        ['next', '.next-button'],
-        ['shuffle', '.shuffle'],
-        ['repeat', '.repeat']
+        ['play', '#play-pause-button, .ytmusicPlayerControlsPlayPauseButton'],
+        ['prev', '.previous-button, .ytmusicPlayerControlsPreviousButton'],
+        ['next', '.next-button, .ytmusicPlayerControlsNextButton'],
+        ['shuffle', '.shuffle, .ytmusicPlayerControlsShuffleButton'],
+        ['repeat', '.repeat, .ytmusicPlayerControlsRepeatButton']
       ]
         .map(([name, selector]) => {
           const ours = document.querySelector(`#ytmls-am .ytmls-am-${name}`);
@@ -3372,7 +3378,7 @@ function macToolbarDiagnostics() {
       '; shuffle: ' +
       (() => {
         // How YouTube Music's shuffle button shows on / off (attribute names and values; no titles of songs).
-        const el = bar?.querySelector('.shuffle');
+        const el = bar?.querySelector('.shuffle, .ytmusicPlayerControlsShuffleButton');
         if (!el) return 'missing';
         const attrs = el2 =>
           el2
@@ -4989,13 +4995,13 @@ function dismissTrackTimingPopover() {
 
 function ensurePlayerBarTimingControl() {
   const playerBar = ytmPart('ytmusic-player-bar');
-  if (!playerBar) return;
-  // In the Mac Music-style screen (apple-shell.js) YouTube Music's player bar is hidden, so use the menu.
-  const useMenu = window.innerWidth <= 1100 || document.documentElement.classList.contains('ytmls-am');
+  // In the Mac Music-style screen (apple-shell.js) YouTube Music's player bar is hidden, so use the menu
+  // (also with its newly built bar, or none yet: there is no place for them there).
+  const useMenu = !playerBar || window.innerWidth <= 1100 || document.documentElement.classList.contains('ytmls-am');
   const inMenu = id => (useMenu ? document.querySelector(id) : null);
   const bar =
-    playerBar.querySelector('.middle-controls .middle-controls-buttons') ||
-    playerBar.querySelector('.middle-controls-buttons');
+    playerBar?.querySelector('.middle-controls .middle-controls-buttons') ||
+    playerBar?.querySelector('.middle-controls-buttons');
   const host = inMenu('#ytmls-lyrics-menu') || bar;
   const resyncHost = inMenu('#ytmls-source-menu') || bar;
   if (!host || !resyncHost) return;
@@ -5514,10 +5520,13 @@ function getTrackInfo() {
 
   // Inside the player bar (kept once found): a document-wide look walked past every row of a long
   // playlist first, several times a second.
-  const bar =
-    typeof ytmPart === 'function' ? ytmPart('ytmusic-player-bar') : document.querySelector('ytmusic-player-bar');
-  const titleEl = bar ? bar.querySelector('.title') : document.querySelector('.title.ytmusic-player-bar');
-  const bylineEl = bar ? bar.querySelector('.byline') : document.querySelector('.byline.ytmusic-player-bar');
+  const bar = typeof ytmBar === 'function' ? ytmBar() : document.querySelector('ytmusic-player-bar');
+  const titleEl = bar
+    ? bar.querySelector('.title, .ytmusicTrackInfoTitle')
+    : document.querySelector('.title.ytmusic-player-bar');
+  const bylineEl = bar
+    ? bar.querySelector('.byline, .ytmusicTrackInfoByline')
+    : document.querySelector('.byline.ytmusic-player-bar');
 
   const domTitle = titleEl ? titleEl.textContent.trim() : '';
   const bylineText = bylineEl ? bylineEl.textContent.trim() : '';
@@ -8334,8 +8343,7 @@ function endedTimeIsBackAtStart({time, oldTime, oldDuration}, now) {
 // The song playing after one ended, or null while nothing says it is another one.
 function nextSongAfterEnded(videoId, {duration, srcChanged, durationChanged}, now) {
   const age = now - STATE.endedAt;
-  const titleEl =
-    document.querySelector('ytmusic-player-bar .title') || document.querySelector('.title.ytmusic-player-bar');
+  const titleEl = document.querySelector(YTM_BAR_TITLE) || document.querySelector('.title.ytmusic-player-bar');
   const title = titleEl ? String(titleEl.textContent || '').trim() : '';
   const titleChanged = Boolean(STATE.endedTitle && title && !titlesLikelySame(title, STATE.endedTitle));
   const idChanged = Boolean(videoId && (!STATE.endedVideoId || videoId !== STATE.endedVideoId));
@@ -9210,10 +9218,10 @@ let outroRepeatSeen = '';
 
 // 'one', 'all' or '' (off, or not known).
 function outroRepeatMode() {
-  const bar = document.querySelector('ytmusic-player-bar');
+  const bar = document.querySelector('ytmusic-player-bar') || document.querySelector('ytmusic-miniplayer');
   const attr = String(bar?.getAttribute('repeat-mode') || '').toUpperCase();
   if (attr) return attr === 'ONE' ? 'one' : attr === 'ALL' ? 'all' : '';
-  const button = bar?.querySelector('.repeat');
+  const button = bar?.querySelector('.repeat, .ytmusicPlayerControlsRepeatButton button');
   const label = button?.getAttribute('title') || button?.getAttribute('aria-label') || '';
   if (/1|one|１/i.test(label)) return 'one';
   return /すべて|全曲|\ball\b/i.test(label) ? 'all' : '';
@@ -9662,6 +9670,7 @@ function playOutroNextNow() {
     }
   } catch (_) {}
   document.querySelector('ytmusic-player-bar .next-button')?.click();
+  document.querySelector('ytmusic-miniplayer .ytmusicPlayerControlsNextButton button')?.click();
 }
 function buildOutroNextCard() {
   const card = document.createElement('div');
@@ -12422,9 +12431,7 @@ function paintPracticeBackground(box, fade = false) {
     canvas.dataset.art = '';
     return;
   }
-  const image = document.querySelector(
-    'ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img'
-  );
+  const image = document.querySelector(`${YTM_BAR_COVER},ytmusic-player #song-image img`);
   const art = image?.currentSrc || image?.src || '';
   if (!image?.complete || !image.naturalWidth || canvas.dataset.art === art) return;
   if (canvas.dataset.art) fadePracticeBackdrop(box, canvas);
@@ -12739,11 +12746,7 @@ function bindFullscreenKeys(box) {
 // The song's artwork shown on the page now, to grow the fullscreen view's artwork out of (and to
 // shrink it back into): the Now Playing page's large one, else the top bar's, else the player bar's.
 function practiceCoverSource() {
-  const picks = [
-    'ytmusic-player-page ytmusic-player #song-image img',
-    '.ytmls-am-lcd img.ytmls-am-art',
-    'ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image'
-  ];
+  const picks = ['ytmusic-player-page ytmusic-player #song-image img', '.ytmls-am-lcd img.ytmls-am-art', YTM_BAR_COVER];
   for (const selector of picks) {
     for (const img of document.querySelectorAll(selector)) {
       if (
@@ -12869,11 +12872,7 @@ function practiceHasSong() {
   return (
     STATE.lines.length > 0 ||
     Boolean(
-      String(
-        navigator.mediaSession?.metadata?.title ||
-          document.querySelector('ytmusic-player-bar .title')?.textContent ||
-          ''
-      ).trim()
+      String(navigator.mediaSession?.metadata?.title || document.querySelector(YTM_BAR_TITLE)?.textContent || '').trim()
     )
   );
 }
@@ -12885,7 +12884,7 @@ function updatePracticeFullscreenHeader(box) {
   let artistText = STATE.lastDisplayedArtist || '';
   if (!STATE.lines.length) {
     const media = navigator.mediaSession?.metadata;
-    titleText = String(media?.title || document.querySelector('ytmusic-player-bar .title')?.textContent || '').trim();
+    titleText = String(media?.title || document.querySelector(YTM_BAR_TITLE)?.textContent || '').trim();
     artistText = String(media?.artist || '').trim();
   }
   titleText = titleText || '歌詞';
@@ -12910,9 +12909,7 @@ function updatePracticeFullscreenHeader(box) {
       }
     }
   }
-  const image = document.querySelector(
-    'ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img'
-  );
+  const image = document.querySelector(`${YTM_BAR_COVER},ytmusic-player #song-image img`);
   const base = image?.getAttribute('src') || image?.currentSrc || image?.src || '';
   const cover = box.querySelector('.ytmls-full-cover');
   if (cover.dataset.base !== base) {

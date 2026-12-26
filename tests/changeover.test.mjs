@@ -123,10 +123,11 @@ test("the title, the artwork and 次の曲 change with YouTube Music's own bar",
   const js = read('src/apple-shell/now-playing.js');
   const seen = [];
   const bar = {'.title': {}, '.byline': {}, img: {}};
+  const names = read('src/apple-shell/state.js').match(/const BAR_(TITLE|BYLINE) = .*/g);
   const watchers = [];
   const c = vm.createContext({
     root: {dataset: {ytmlsPlayerLook: 'cards'}},
-    playerBar: () => ({querySelector: selector => bar[selector] || bar.img}),
+    playerBar: () => ({querySelector: selector => bar[selector.split(', ')[0]] || bar.img}),
     updateNowPlaying: () => seen.push('title'),
     updateUpNext: look => seen.push(look),
     setTimeout: f => f(),
@@ -143,6 +144,7 @@ test("the title, the artwork and 次の曲 change with YouTube Music's own bar",
       }
     }
   });
+  vm.runInContext(names.join('\n'), c);
   vm.runInContext(between(js, 'let barWatch', '// 次の曲をのぞく'), c);
   c.watchBar();
   c.watchBar();

@@ -43,7 +43,9 @@ function measure() {
 }
 function measureNow() {
   const navRect = visibleRect(q('ytmusic-nav-bar'));
-  if (!navRect || navRect.height < 32 || !playerBar()) return null;
+  // Not the player bar: some visitors have no <ytmusic-player-bar> (see playerBar), and this screen did
+  // not come up at all.
+  if (!navRect || navRect.height < 32 || !layoutEl()) return null;
   let side = 0;
   const drawer = q('tp-yt-app-drawer#guide');
   if (drawer?.hasAttribute('opened') && drawer.hasAttribute('persistent')) {

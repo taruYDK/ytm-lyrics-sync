@@ -18,8 +18,8 @@ test('YouTube Music chrome keeps its space and is hidden only while the screen i
   const css = read('styles/apple-shell.css').replace(/\/\*[\s\S]*?\*\//g, '');
   const hide = css.match(/([^{}]+)\{\s*visibility:\s*hidden !important;\s*\}/);
   assert.ok(hide, 'hidden with visibility (layout unchanged), not display:none');
-  for (const part of ['ytmusic-nav-bar', 'tp-yt-app-drawer#guide', 'ytmusic-player-bar']) {
-    assert.match(hide[1], new RegExp(`html\\.ytmls-am ${part.replace('#', '\\#')}`));
+  for (const part of ['ytmusic-nav-bar', 'tp-yt-app-drawer#guide', ':is(ytmusic-player-bar, ytmusic-miniplayer)']) {
+    assert.ok(hide[1].includes(`html.ytmls-am ${part}`), part);
   }
   assert.doesNotMatch(
     css.replace(/[^{}]*ytmls-(?:tab|comments)-hidden[^{}]*\{[^}]*\}/g, ''),
@@ -28,7 +28,7 @@ test('YouTube Music chrome keeps its space and is hidden only while the screen i
   assert.match(css, /#ytmls-am \{ display: none; \}/);
 });
 
-function runShell({nav = null, bar = null, stored = {}} = {}) {
+function runShell({nav = null, bar = null, stored = {}, layout = null} = {}) {
   const classes = new Set();
   const props = {};
   const root = {
@@ -49,7 +49,8 @@ function runShell({nav = null, bar = null, stored = {}} = {}) {
     documentElement: root,
     hidden: false,
     fullscreenElement: null,
-    querySelector: selector => (selector === 'ytmusic-nav-bar' ? nav : selector === 'ytmusic-player-bar' ? bar : null),
+    querySelector: selector =>
+      ({'ytmusic-nav-bar': nav, 'ytmusic-player-bar': bar, 'ytmusic-app-layout': layout})[selector] || null,
     querySelectorAll: () => [],
     addEventListener() {},
     createElement: () => {
@@ -138,7 +139,62 @@ test('settings page has the switch, saved as appleShellEnabled', () => {
 
 test("with YouTube Music's top bar and player bar present, the screen is built", () => {
   const rect = {width: 1000, height: 64, right: 1000, left: 0, bottom: 64};
-  assert.equal(runShell({nav: {getBoundingClientRect: () => rect}, bar: {}}).built, true);
+  const nav = {getBoundingClientRect: () => rect};
+  assert.equal(runShell({nav, bar: {}, layout: {querySelector: () => null, hasAttribute: () => false}}).built, true);
+  assert.equal(
+    runShell({nav, bar: null, layout: {querySelector: () => null, hasAttribute: () => false}}).built,
+    true,
+    'also with no <ytmusic-player-bar>'
+  );
+});
+
+test("YouTube Music's newly built player bar (<ytmusic-miniplayer>): found, read and pressed like the old one", () => {
+  const state = fs.readFileSync(new URL('../src/apple-shell/state.js', import.meta.url), 'utf8');
+  const part = (from, to) => state.slice(state.indexOf(from), state.indexOf(to));
+  const load = tag => {
+    const buttons = {};
+    const bar = {
+      getAttribute: () => null,
+      // Each part answers to one name only: the new bar's, or the old one's.
+      querySelector: list => list.split(', ').reduce((el, name) => el || buttons[name] || null, null)
+    };
+    const c = vm.createContext({q: s => (s === tag ? bar : null)});
+    vm.runInContext(part('const playerBar =', 'const layoutEl'), c);
+    vm.runInContext(part('function barButton', '// Press one of'), c);
+    vm.runInContext(part('function nativeLabel', '// How the shuffle button looks'), c);
+    return {c, buttons};
+  };
+  // The new bar: a <div> of its own name around the button, which holds the label and the state.
+  const wrapped = (label, pressed) => {
+    const button = {getAttribute: n => ({title: label, 'aria-label': label, 'aria-pressed': pressed})[n] ?? null};
+    return {getAttribute: () => null, querySelector: s => (s === 'button' ? button : null)};
+  };
+  const {c, buttons} = load('ytmusic-miniplayer');
+  buttons['.ytmusicPlayerControlsRepeatButton'] = wrapped('Repeat off', 'false');
+  assert.equal(c.repeatMode(), 'off');
+  buttons['.ytmusicPlayerControlsRepeatButton'] = wrapped('Repeat one', 'true');
+  assert.equal(c.repeatMode(), 'one');
+  buttons['.ytmusicPlayerControlsRepeatButton'] = wrapped('Repeat all', 'true');
+  assert.equal(c.repeatMode(), 'all');
+  buttons['.ytmusicPlayerControlsShuffleButton'] = wrapped('Shuffle', 'true');
+  assert.equal(c.shuffleState().on, true);
+  for (const [name, el] of [
+    ['play', 'PlayPause'],
+    ['prev', 'Previous'],
+    ['next', 'Next']
+  ]) {
+    buttons[`.ytmusicPlayerControls${el}Button`] = wrapped(el);
+    assert.equal(c.barButton(name), buttons[`.ytmusicPlayerControls${el}Button`]);
+  }
+  const old = load('ytmusic-player-bar');
+  old.buttons['.next-button'] = {};
+  assert.equal(old.c.barButton('next'), old.buttons['.next-button']);
+  // The lyrics side reads the same bar: the song's name, and its timing buttons in the menu.
+  assert.match(featureSource('timing'), /const useMenu =\s*!playerBar \|\|/);
+  assert.match(
+    fs.readFileSync(new URL('../src/content/track-info.js', import.meta.url), 'utf8'),
+    /'\.title, \.ytmusicTrackInfoTitle'/
+  );
 });
 
 test("the lyrics timing buttons move into the menu while YouTube Music's player bar is hidden", () => {
@@ -292,7 +348,7 @@ test('no lyrics / Up Next buttons, panels on the right or mini player (the Now P
     /toggleLyricsView|toggleQueueView|button\('lyrics'|button\('queue'|e\.code === 'KeyL'|e\.code === 'KeyU'/,
     'no buttons or shortcuts for them'
   );
-  assert.doesNotMatch(shell, /miniplayer|toggleMiniPlayer|showToast|queuePanel|renderQueuePanel|ytmls-side-queue/);
+  assert.doesNotMatch(shell, /toggleMiniPlayer|showToast|queuePanel|renderQueuePanel|ytmls-side-queue/);
   assert.match(shell, /function openPlayerPage\(\) \{/);
   assert.doesNotMatch(read('styles/apple-shell.css'), /#ytmls-side-queue|\.ytmls-queue-/);
   assert.match(
@@ -319,7 +375,10 @@ test('Mac-style shortcuts: Ctrl (⌘ on Mac) with arrows and F; arrows stay with
 test("toolbar playback buttons: nothing of YouTube Music's hidden chrome can take their clicks; play goes through the player", () => {
   const css = read('styles/apple-shell.css');
   assert.match(css, /html\.ytmls-am ytmusic-nav-bar \*,[\s\S]*?\{\s*visibility: hidden !important;/);
-  assert.match(css, /html\.ytmls-am ytmusic-player-bar \* \{\s*pointer-events: none !important;/);
+  assert.match(
+    css,
+    /html\.ytmls-am :is\(ytmusic-player-bar, ytmusic-miniplayer\) \* \{\s*pointer-events: none !important;/
+  );
   const shell = read('page/apple-shell.js');
   assert.match(shell, /bridge\.send\(\{type: 'toggle-playback', payload: \{videoId: lastSnapshot\.videoId\}\}\)/);
   assert.match(shell, /new CustomEvent\('tap'/, "falls back to the button's tap event when the click did nothing");
@@ -965,7 +1024,7 @@ test('scrolling does not walk the page or fade row after row', () => {
   assert.match(read('page/extra-motion.js'), /if\(watchedLabel\?\.isConnected\)return;/);
   assert.match(
     fs.readFileSync(new URL('../src/content/track-info.js', import.meta.url), 'utf8'),
-    /bar\.querySelector\("\.title"\)/
+    /bar\.querySelector\("\.title, \.ytmusicTrackInfoTitle"\)/
   );
 });
 
@@ -1059,7 +1118,7 @@ test('a song change does not walk the page: empty-state overlay and Music Glass 
     ew,
     /for \(const selector of \['tp-yt-paper-tabs',[\s\S]{0,60}\]\) \{\s*const found = playerPage\.querySelector\(selector\);/
   );
-  assert.match(glass, /const host = keptQuery\('ytmusic-player-bar'\);/);
+  assert.match(glass, /const host = keptQuery\('ytmusic-player-bar'\) \|\| keptQuery\('ytmusic-miniplayer'\);/);
   assert.match(glass, /const page = keptQuery\('ytmusic-player-page'\);/);
 });
 

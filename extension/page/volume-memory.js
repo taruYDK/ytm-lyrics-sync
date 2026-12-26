@@ -192,7 +192,7 @@
     }
   });
   const volumeControl =
-    '.ytmls-am-volume, ytmusic-player-bar :is(#volume-slider, #expand-volume-slider, .volume, #expand-volume), tp-yt-paper-slider#volume-slider';
+    '.ytmls-am-volume, ytmusic-player-bar :is(#volume-slider, #expand-volume-slider, .volume, #expand-volume), .ytMusicMiniPlayerVolumeWrapper, tp-yt-paper-slider#volume-slider';
   for (const type of ['pointerdown', 'wheel', 'keydown']) {
     addEventListener(
       type,

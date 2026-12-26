@@ -10,6 +10,12 @@ function ytmPart(selector) {
   else ytmKeptParts.delete(selector);
   return el;
 }
+// YouTube Music's player bar: some visitors get a newly built one (<ytmusic-miniplayer>, late 2026), whose
+// parts have other names. Every look into the bar names both.
+const ytmBar = () => ytmPart('ytmusic-player-bar') || ytmPart('ytmusic-miniplayer');
+const YTM_BAR_COVER =
+  'ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-miniplayer .ytmusicTrackInfoThumbnail';
+const YTM_BAR_TITLE = 'ytmusic-player-bar .title, ytmusic-miniplayer .ytmusicTrackInfoTitle';
 // The saved settings the page uses (what each means and starts as: extension/shared/settings-schema.js).
 const PAGE_SETTINGS = [
   'enabled',

@@ -142,7 +142,7 @@ function maintainExternalLyricsTab() {
     document.querySelector('ytmusic-player-page [role="tablist"]');
   const tabsRect = tabs?.getBoundingClientRect();
   const {left, right} = tabsRect?.width > 0 ? tabsRect : sideRect;
-  const barTop = ytmPart('ytmusic-player-bar')?.getBoundingClientRect().top || innerHeight;
+  const barTop = ytmBar()?.getBoundingClientRect().top || innerHeight;
   const bottom = Math.min(sideRect.bottom, barTop, innerHeight);
   placeOver(externalLyricsHost, {
     left,

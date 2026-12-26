@@ -376,18 +376,18 @@ function macPagesDiagnostics() {
 function macToolbarDiagnostics() {
   try {
     if (!document.getElementById('ytmls-am')) return 'off';
-    const bar = ytmPart('ytmusic-player-bar');
+    const bar = ytmBar();
     const describe = el =>
       el
         ? `${el.localName}${el.id ? '#' + el.id : ''}${el.classList.length ? '.' + [...el.classList].slice(0, 2).join('.') : ''}`
         : 'none';
     return (
       [
-        ['play', '#play-pause-button'],
-        ['prev', '.previous-button'],
-        ['next', '.next-button'],
-        ['shuffle', '.shuffle'],
-        ['repeat', '.repeat']
+        ['play', '#play-pause-button, .ytmusicPlayerControlsPlayPauseButton'],
+        ['prev', '.previous-button, .ytmusicPlayerControlsPreviousButton'],
+        ['next', '.next-button, .ytmusicPlayerControlsNextButton'],
+        ['shuffle', '.shuffle, .ytmusicPlayerControlsShuffleButton'],
+        ['repeat', '.repeat, .ytmusicPlayerControlsRepeatButton']
       ]
         .map(([name, selector]) => {
           const ours = document.querySelector(`#ytmls-am .ytmls-am-${name}`);
@@ -404,7 +404,7 @@ function macToolbarDiagnostics() {
       '; shuffle: ' +
       (() => {
         // How YouTube Music's shuffle button shows on / off (attribute names and values; no titles of songs).
-        const el = bar?.querySelector('.shuffle');
+        const el = bar?.querySelector('.shuffle, .ytmusicPlayerControlsShuffleButton');
         if (!el) return 'missing';
         const attrs = el2 =>
           el2
