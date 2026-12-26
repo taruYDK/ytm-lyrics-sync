@@ -259,7 +259,9 @@ function fadeFullscreenControlsWhenStill(box) {
   // view, and the controls stayed for good.
   const inUse = () =>
     box.nowSeeking() ||
-    box.querySelector('.ytmls-full-size:hover, .ytmls-full-corner:hover, :focus-visible') ||
+    // (Resting on the corners' buttons, or focus left on them, is no use: they fade as well, data-still.)
+    box.moreMenu?.open ||
+    box.querySelector('.ytmls-full-now :focus-visible') ||
     (box.querySelector('.ytmls-full-now:hover') && !box.querySelector('.ytmls-full-cover:hover'));
   const wake = () => {
     if (box.classList.contains('ytmls-full-idle')) box.classList.remove('ytmls-full-idle', 'ytmls-full-pointer');

@@ -117,7 +117,7 @@ test('full screen: closing stops the idle timer and the scroll frame', () => {
   const practice = featureSource('practice');
   assert.match(
     practice,
-    /clearTimeout\(box\.idleTimer\|\|0\); box\.idleTimer=0; box\.nowCenterObserver\?\.disconnect\(\); box\.nowCenterObserver=null; clearTimeout\(box\.hintTimer\|\|0\); delete box\.dataset\.hint; cancelAnimationFrame\(box\.scrollFrame\|\|0\); box\.scrollFrame=0;/
+    /clearTimeout\(box\.idleTimer\|\|0\); box\.idleTimer=0; box\.nowCenterObserver\?\.disconnect\(\); box\.nowCenterObserver=null; clearTimeout\(box\.hintTimer\|\|0\); clearTimeout\(box\.stillTimerCorners\|\|0\); delete box\.dataset\.hint; cancelAnimationFrame\(box\.scrollFrame\|\|0\); box\.scrollFrame=0;/
   );
   // The romaji cache already has a limit like the other caches.
   assert.match(practice, /practiceRomajiCache\.size>300\)practiceRomajiCache\.delete/);

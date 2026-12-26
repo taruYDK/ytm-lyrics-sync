@@ -1551,6 +1551,15 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
   --show-time: 0.2s;
   pointer-events: auto;
 }
+/* Still for 3 seconds (practice-fullscreen.js data-still): both corners fade, pointer beside them or not. */
+#ytmls-fullscreen[data-still='true'][data-still='true'] :is(.ytmls-full-corner, .ytmls-full-size) {
+  --show: 0;
+  --show-time: 0.8s;
+}
+#ytmls-fullscreen[data-still='true'][data-still='true']
+  :is(.ytmls-full-size, .ytmls-full-close, #ytmls-more > summary) {
+  pointer-events: none;
+}
 html.music-glass-hide-scrollbar .ytmls-full-list {
   scrollbar-width: none;
 }

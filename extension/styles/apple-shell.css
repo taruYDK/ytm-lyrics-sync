@@ -1064,13 +1064,7 @@ ytmusic-player-page .ytmls-comments-hidden {
 #ytmls-fullscreen.ytmls-full-mac :is(.ytmls-full-progress, .ytmls-full-transport, .ytmls-full-foot) {
   transition: opacity 0.5s ease;
 }
-/* The text size buttons (top left) and the pointer are back with any move of the mouse (ytmls-full-pointer),
-   the rest only when it comes near. */
-#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not(.ytmls-full-pointer) .ytmls-full-size {
-  --show: 0;
-  --show-time: 0.9s;
-  pointer-events: none;
-}
+/* The pointer is back with any move of the mouse (ytmls-full-pointer), the rest only when it comes near. */
 #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not(.ytmls-full-pointer),
 #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not(.ytmls-full-pointer) * {
   cursor: none !important;

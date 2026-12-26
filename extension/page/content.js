@@ -12342,6 +12342,7 @@ function closePracticeFullscreen(animate = true) {
   box.nowCenterObserver?.disconnect();
   box.nowCenterObserver = null;
   clearTimeout(box.hintTimer || 0);
+  clearTimeout(box.stillTimerCorners || 0);
   delete box.dataset.hint;
   cancelAnimationFrame(box.scrollFrame || 0);
   box.scrollFrame = 0;
@@ -12636,6 +12637,23 @@ function showFullscreenButtonsNear(box, toolbar, close) {
     setNear('nearSize', false);
     setNear('nearClose', false);
   });
+  // Nothing moved or pressed for 3 seconds: they go (data-still) even with the pointer resting beside them,
+  // or the keyboard focus left on "…" (Esc on its menu puts it there); both kept them for good. Not under
+  // the open menu.
+  const stirred = () => {
+    if (box.dataset.still) delete box.dataset.still;
+    clearTimeout(box.stillTimerCorners);
+    if (box.inert) return;
+    box.stillTimerCorners = setTimeout(() => {
+      if (box.inert || !box.isConnected) return;
+      if (box.moreMenu?.open) stirred();
+      else box.dataset.still = 'true';
+    }, 3000);
+  };
+  for (const type of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'focusin']) {
+    box.addEventListener(type, stirred, {passive: true});
+  }
+  stirred();
   // Shown faintly for a few seconds once the view has opened, so they are found the first time
   // (style.css data-hint), then they fade away.
   box.hintTimer = setTimeout(() => {
@@ -13901,7 +13919,9 @@ function fadeFullscreenControlsWhenStill(box) {
   // view, and the controls stayed for good.
   const inUse = () =>
     box.nowSeeking() ||
-    box.querySelector('.ytmls-full-size:hover, .ytmls-full-corner:hover, :focus-visible') ||
+    // (Resting on the corners' buttons, or focus left on them, is no use: they fade as well, data-still.)
+    box.moreMenu?.open ||
+    box.querySelector('.ytmls-full-now :focus-visible') ||
     (box.querySelector('.ytmls-full-now:hover') && !box.querySelector('.ytmls-full-cover:hover'));
   const wake = () => {
     if (box.classList.contains('ytmls-full-idle')) box.classList.remove('ytmls-full-idle', 'ytmls-full-pointer');

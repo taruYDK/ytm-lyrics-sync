@@ -28,6 +28,7 @@ function closePracticeFullscreen(animate = true) {
   box.nowCenterObserver?.disconnect();
   box.nowCenterObserver = null;
   clearTimeout(box.hintTimer || 0);
+  clearTimeout(box.stillTimerCorners || 0);
   delete box.dataset.hint;
   cancelAnimationFrame(box.scrollFrame || 0);
   box.scrollFrame = 0;
@@ -322,6 +323,23 @@ function showFullscreenButtonsNear(box, toolbar, close) {
     setNear('nearSize', false);
     setNear('nearClose', false);
   });
+  // Nothing moved or pressed for 3 seconds: they go (data-still) even with the pointer resting beside them,
+  // or the keyboard focus left on "…" (Esc on its menu puts it there); both kept them for good. Not under
+  // the open menu.
+  const stirred = () => {
+    if (box.dataset.still) delete box.dataset.still;
+    clearTimeout(box.stillTimerCorners);
+    if (box.inert) return;
+    box.stillTimerCorners = setTimeout(() => {
+      if (box.inert || !box.isConnected) return;
+      if (box.moreMenu?.open) stirred();
+      else box.dataset.still = 'true';
+    }, 3000);
+  };
+  for (const type of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'focusin']) {
+    box.addEventListener(type, stirred, {passive: true});
+  }
+  stirred();
   // Shown faintly for a few seconds once the view has opened, so they are found the first time
   // (style.css data-hint), then they fade away.
   box.hintTimer = setTimeout(() => {

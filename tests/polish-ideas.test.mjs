@@ -349,9 +349,52 @@ test('fullscreen idle: only the mouse near the artwork and controls, a finger or
     assert.equal(classes.has('ytmls-full-idle'), faded, selector);
   };
   rest('.ytmls-full-now', false);
-  rest('.ytmls-full-corner', false);
+  // Beside or on the corners' buttons, or focus left on them, is no use either: they stayed for good.
+  rest('.ytmls-full-corner', true);
+  box.on = null;
+  box.moreMenu = {open: true};
+  box.wakeControls();
+  timers.at(-1)();
+  assert.ok(!classes.has('ytmls-full-idle'), 'the "…" menu open');
+  box.moreMenu.open = false;
   box.querySelector = selector => (/full-(now|cover):hover/.test(selector) && !/size/.test(selector) ? {} : null);
   rest('the artwork', true);
+});
+
+test('fullscreen corners (A−/A+, "…", ×): 3 still seconds and they go, wherever the pointer or the focus rests', () => {
+  const src = read('src/content/practice-fullscreen.js');
+  const start = src.indexOf('  const stirred = () => {');
+  const handlers = {};
+  let timer = null;
+  const box = {
+    dataset: {},
+    isConnected: true,
+    moreMenu: {open: false},
+    addEventListener: (type, run) => (handlers[type] = run)
+  };
+  const c = vm.createContext({box, setTimeout: run => (timer = run), clearTimeout: () => (timer = null)});
+  vm.runInContext(src.slice(start, src.indexOf('\n  stirred();', start)) + '\nstirred();', c);
+  timer();
+  assert.equal(box.dataset.still, 'true');
+  for (const type of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'focusin']) {
+    handlers[type]();
+    assert.equal(box.dataset.still, undefined, type + ' brings them back');
+    timer();
+    assert.equal(box.dataset.still, 'true');
+  }
+  handlers.pointerdown();
+  box.moreMenu.open = true;
+  timer();
+  assert.equal(box.dataset.still, undefined, 'not under the open menu');
+  box.moreMenu.open = false;
+  timer();
+  assert.equal(box.dataset.still, 'true', 'once it is closed');
+  box.inert = true;
+  handlers.keydown();
+  assert.equal(timer, null, 'closing: no timer goes on');
+  assert.match(src, /clearTimeout\(box\.stillTimerCorners \|\| 0\);/);
+  const css = read('extension/styles/style.css');
+  assert.match(css, /data-still='true'\] :is\(\.ytmls-full-corner, \.ytmls-full-size\) \{\s*--show: 0;/);
 });
 
 test('Escape on the closed "…" button goes on to what is behind it (fullscreen could not be closed)', () => {
