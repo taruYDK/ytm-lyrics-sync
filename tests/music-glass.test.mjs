@@ -251,7 +251,6 @@ test('theme reset writes only theme keys and shows the defaults', () => {
 test('Scrollbar setting saves and applies independently of the theme', () => {
   const handlers = {};
   const nodes = {};
-  let changed;
   for (const id of [
     'musicGlassQuickToggle',
     'musicGlassQuickStatus',

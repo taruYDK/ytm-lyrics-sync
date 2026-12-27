@@ -2,7 +2,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import assert from './assert.mjs';
 import fs from 'node:fs';
-import {featureSource, SETTINGS} from './sources.mjs';
+import {featureSource} from './sources.mjs';
 const read = path => fs.readFileSync(path, 'utf8');
 
 test('lyrics panel fades at the bottom edge too', () => {

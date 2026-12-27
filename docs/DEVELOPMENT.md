@@ -49,7 +49,7 @@ npm run format   # 書き方（字下げ・改行・引用符）をそろえる�
 | `backup/` | バックアップと保存データの画面。`confirm.js`：削除・復元の確認。`after-change.js`：「元に戻す」と、復元のあとの再読み込みのボタン |
 | `background/` | 裏方。`background.js`：通信の受け付け（決まったページ・決まった方式だけ）。`storage-broker.js`：保存の受け付けと、バックアップの画面の「元に戻す」の記録。`readings-*`：ふりがなの辞書を引く所 |
 | `shared/` | 2 か所以上で使うもの。`settings-schema.js`：設定の一覧（初めの値・とれる値・バックアップに入れるか。設定を足すときはまずここ）。`backup-validation.js`：保存データの確かめ。`backup-download.js`：バックアップのファイルの保存と、保存できたかの確かめ。`details-motion.js`・`ink-center.js` など：開け閉めの動き、文字の位置 |
-| `icons/`・`vendor/` | アイコン、同梱の辞書（ライセンスは `vendor/README.md`） |
+| `icons/`・`vendor/` | アイコン（元の絵は `docs/assets/icon/`）、同梱の辞書（ライセンスは `vendor/README.md`） |
 
 HTML と `importScripts` には、そのファイルから見た場所（`../shared/…`）を書きます。`manifest.json`・`chrome.runtime.getURL`・`createDocument` には、`extension/` から見た場所（`popup/popup.html`）を書きます。リンク先があるかは `tests/layout.test.mjs` が確かめます。
 
