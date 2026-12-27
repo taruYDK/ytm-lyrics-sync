@@ -139,7 +139,8 @@ function paintPracticeBackground(box, fade = false) {
   );
   ctx.filter = 'none';
 }
-function openPracticeFullscreen() {
+// at: 'once': there from its first frame (after a reload, under the cover of reload-cover.js).
+function openPracticeFullscreen(at) {
   // Also without lyrics (the cover, the song and its controls; a note where the lyrics would be),
   // but not with no song at all.
   if (!STATE.enabled || practiceFullscreen || !practiceHasSong()) return;
@@ -190,7 +191,7 @@ function openPracticeFullscreen() {
   // transform change, which the graphics card does on its own (it grew out of the "その他" button
   // before, by animating the clip of a window-sized layer and the background's blur, both drawn
   // again for every frame).
-  if (playerFeedbackEnabled()) {
+  if (at !== 'once' && playerFeedbackEnabled()) {
     flyPracticeCover(box, true);
     if (box.melt) meltFullscreen(box, true);
     else {

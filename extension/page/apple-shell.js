@@ -3495,7 +3495,9 @@ function fitPlayerPage() {
     active() &&
     root.classList.contains('ytmls-am') &&
     layout.hasAttribute('player-page-open') &&
-    !layout.hasAttribute('player-fullscreened');
+    !layout.hasAttribute('player-fullscreened') &&
+    // Open for a moment only, out of sight (after-reload.js).
+    !root.classList.contains('ytmls-reopening');
   clearTimeout(pageFitTimer);
   if (open !== root.classList.contains('ytmls-am-page-open')) markPageMoving();
   if (open) fitPlayerLook();

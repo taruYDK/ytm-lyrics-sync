@@ -2546,3 +2546,10 @@ html[data-ytmls-lyrics-spacing='wide'] :is(#ytmls-panel .ytmls-line, #ytmls-full
   left: auto;
   text-align: left;
 }
+
+/* After a reload on another page the song opens the Now Playing page for a moment (after-reload.js): unseen. */
+html.ytmls-reopening ytmusic-player-page {
+  opacity: 0 !important;
+  transition: none !important;
+  pointer-events: none !important;
+}

@@ -20,6 +20,8 @@ async function reopened({
 } = {}) {
   const kept = new Map(note ? [['ytmlsBeforeReload', JSON.stringify(note)]] : []);
   const sent = [];
+  // How much was asked for when the cover went.
+  let uncovered = null;
   const handlers = {};
   let clock = 0;
   let song = path === '/watch' ? {videoId: shows, duration: length, currentTime: 0} : null;
@@ -34,6 +36,16 @@ async function reopened({
   }
   const media = new HTMLMediaElement();
   media.paused = !playing;
+  let chosen = null;
+  let deaf = 1;
+  const tabs = ['next', 'lyrics', 'related'].map(name => ({
+    name,
+    click() {
+      sent.push('tab ' + name);
+      // The first press is lost: the page is still being built.
+      if (deaf-- <= 0) chosen = this;
+    }
+  }));
   const c = vm.createContext({
     URLSearchParams,
     HTMLMediaElement,
@@ -54,6 +66,7 @@ async function reopened({
     },
     addEventListener: (name, run) => (handlers[name] = run),
     document: {
+      documentElement: {classList: {add: name => sent.push('+' + name), remove: () => {}}},
       querySelector: s =>
         s === 'ytmusic-app-layout'
           ? {hasAttribute: () => open}
@@ -65,6 +78,9 @@ async function reopened({
     },
     STATE: {enabled: true, settingsLoaded: true, lines: [1]},
     practiceFullscreen: null,
+    lyricsReadingsBusy: false,
+    YTM_BAR_COVER: '.image',
+    ytmlsReloadCover: {leave: () => (uncovered ??= sent.length)},
     practiceHasSong: () => true,
     openPracticeFullscreen: () => sent.push('fullscreen'),
     getFreshPlayerSnapshot: () => song,
@@ -72,8 +88,8 @@ async function reopened({
     getAuthoritativePlaybackTime: () => song?.currentTime,
     getAuthoritativeDuration: () => song?.duration,
     getVideoElement: () => media,
-    getPlayerPageTabs: () => ['next', 'lyrics', 'related'].map(name => ({name, click: () => sent.push('tab ' + name)})),
-    getSelectedPlayerTab: () => null,
+    getPlayerPageTabs: () => tabs,
+    getSelectedPlayerTab: () => chosen,
     ytmBar: () => ({
       querySelector: () => null,
       click: () => {
@@ -98,7 +114,7 @@ async function reopened({
       media.paused = false;
     },
     sendToPlayerBridge: message => {
-      sent.push(`${message.type} ${message.payload.videoId} ${message.payload.list}`);
+      sent.push(`${message.type} ${message.payload.videoId} ${message.payload.list} ${message.payload.time}`);
       song = {videoId: message.payload.videoId, duration: length, currentTime: 0};
       open = true;
     }
@@ -113,7 +129,8 @@ async function reopened({
   const done = c.restoreAfterReload();
   if (touch) (touch === true ? handlers.pointerdown : handlers.keydown)({isTrusted: true, ...touch});
   await done;
-  return {sent, media, kept, handlers, repeat: () => repeat, song};
+  assert.notEqual(uncovered, null, 'the cover never stays');
+  return {uncovered, sent, media, kept, handlers, repeat: () => repeat, song};
 }
 const note = more => ({
   at: Date.now(),
@@ -131,7 +148,8 @@ const note = more => ({
 
 test('after a reload on the Now Playing page: back to the place in the song, repeat, tab and fullscreen lyrics', async () => {
   const r = await reopened({note: note({repeat: 'one', tab: 2, fullscreen: true})});
-  assert.deepEqual(r.sent, ['seek 83', 'tab related', 'fullscreen']);
+  assert.deepEqual(r.sent, ['seek 83', 'tab related', 'tab related', 'fullscreen']);
+  assert.equal(r.uncovered, 4, 'seen once the fullscreen is there');
   assert.equal(r.repeat(), 'one');
   assert.equal(r.media.paused, false);
   assert.equal(r.handlers.play, undefined, 'nothing listens on afterwards');
@@ -143,7 +161,9 @@ test('paused before the reload: paused after it, at the same place', async () =>
 });
 test('reloaded on another page: the song comes back in its list, and that page stays', async () => {
   const r = await reopened({note: note({pageOpen: false}), path: '/search'});
-  assert.deepEqual(r.sent, [`play-song ${ID} PL1`, 'page closed', 'seek 83']);
+  // Asked for from its place on; the page it opens is out of sight.
+  assert.deepEqual(r.sent.slice(0, 2), ['+ytmls-reopening', `play-song ${ID} PL1 83`]);
+  assert.ok(r.sent.includes('page closed'));
 });
 test('left alone: not a reload, an old note, another song, or a press by the person meanwhile', async () => {
   assert.deepEqual((await reopened({note: note(), type: 'navigate'})).sent, []);
@@ -162,6 +182,39 @@ test('left alone: not a reload, an old note, another song, or a press by the per
   assert.deepEqual((await reopened({note: note(), late: true})).sent, ['seek 83'], 'settings read late');
   const near = await reopened({note: note({time: 199})});
   assert.deepEqual(near.sent, ['play'], 'at its very end: from the start');
+});
+test('the cover over a page being put back: only after a reload of the Now Playing page or the fullscreen', () => {
+  const code = fs.readFileSync(new URL('../extension/page/reload-cover.js', import.meta.url), 'utf8');
+  const covered = (note, type = 'reload') => {
+    const put = [];
+    const el = () => ({style: {}, setAttribute() {}, append: child => put.push(child.src)});
+    const c = vm.createContext({
+      Date,
+      JSON,
+      Image: function () {
+        return el();
+      },
+      sessionStorage: {getItem: () => (note ? JSON.stringify(note) : null)},
+      performance: {getEntriesByType: () => [{type}]},
+      document: {createElement: el, addEventListener() {}, documentElement: {append: () => put.push('cover')}},
+      addEventListener() {},
+      setTimeout() {},
+      clearTimeout() {}
+    });
+    c.globalThis = c;
+    vm.runInContext(code, c);
+    return put;
+  };
+  const cover = 'https://lh3.googleusercontent.com/a=w544-h544-l90-rj';
+  assert.deepEqual(covered(note({cover})), [cover, 'cover']);
+  assert.deepEqual(covered(note({cover: 'https://example.com/x.png'})), ['cover'], 'only the song pictures');
+  assert.deepEqual(covered(note({cover, pageOpen: false})), []);
+  assert.deepEqual(covered(note({cover, at: Date.now() - 600000})), []);
+  assert.deepEqual(covered(note({cover}), 'navigate'), []);
+  assert.deepEqual(covered(null), []);
+  const manifest = JSON.parse(fs.readFileSync(new URL('../extension/manifest.json', import.meta.url), 'utf8'));
+  const early = manifest.content_scripts.find(entry => entry.js.includes('page/reload-cover.js'));
+  assert.equal(early.run_at, 'document_start');
 });
 test('what is noted as the page goes away, used once', async () => {
   const r = await reopened({});

@@ -116,6 +116,8 @@ function putReadingParts(node, text, offset, ranges) {
 
 const HAS_KANJI = /[\p{Script=Han}々〆ヶ]/u;
 
+// Still being put over the lines (after-reload.js shows the lyrics once they are there).
+let lyricsReadingsBusy = false;
 async function refreshLyricsReadings() {
   const generation = ++lyricsReadingGeneration;
   if (!listEl) return;
@@ -130,6 +132,7 @@ async function refreshLyricsReadings() {
   });
   ensureReadingEditButton();
   showLyricsReadingStatus('');
+  lyricsReadingsBusy = (ja || en) && lines.length > 0;
   if ((!ja && !en) || !lines.length) {
     scheduleTrackingRealignment();
     if (typeof refreshPracticeExtras === 'function') void refreshPracticeExtras();
@@ -181,6 +184,7 @@ async function refreshLyricsReadings() {
     if (index % 8 === 7) await new Promise(resolve => setTimeout(resolve, 0));
   }
   if (!current()) return;
+  lyricsReadingsBusy = false;
   if (typeof refreshPracticeExtras === 'function') void refreshPracticeExtras();
   let message = '';
   if (loaded.some(result => result.status === 'rejected')) {

@@ -102,7 +102,7 @@ test('new motions are wired in and stay still without animations', () => {
     /function staggerLyricsIn\(scroller\) \{\n    if \(!scroller \|\| typeof requestAnimationFrame !== 'function' \|\| !playerFeedbackEnabled\(\)\) return;/
   );
   const practice = featureSource('practice');
-  assert.match(practice, /if\(playerFeedbackEnabled\(\)\)\{flyPracticeCover\(box,true\);/);
+  assert.match(practice, /if\(at!=='once'&&playerFeedbackEnabled\(\)\)\{flyPracticeCover\(box,true\);/);
   assert.match(
     practice,
     / flyPracticeCover\(box,false\);\n const leaving=box\.melt\?meltFullscreen\(box,false\):box\.animate/

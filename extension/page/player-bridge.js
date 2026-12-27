@@ -513,14 +513,18 @@
   // A song by its id, in the list it was playing from (after a reload: after-reload.js).
   function playSong(payload) {
     const valid = (value, longest) => new RegExp(`^[\\w-]{1,${longest}}$`).test(String(value || ''));
-    const {videoId, list} = payload || {};
+    const {videoId, list, time} = payload || {};
+    const watch = {videoId};
+    if (valid(list, 80)) watch.playlistId = list;
+    // From this second on, never heard from 0:00.
+    if (Number(time) >= 1) watch.startTimeSeconds = Math.floor(Number(time));
     navigate(
       'play-song-result',
       payload,
       () =>
         valid(videoId, 20) && {
           target: document.querySelector('ytmusic-app'),
-          endpoint: {watchEndpoint: valid(list, 80) ? {videoId, playlistId: list} : {videoId}}
+          endpoint: {watchEndpoint: watch}
         }
     );
   }

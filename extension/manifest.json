@@ -35,7 +35,8 @@
       ],
       "js": [
         "page/bridge-channel.js",
-        "page/volume-memory.js"
+        "page/volume-memory.js",
+        "page/reload-cover.js"
       ],
       "run_at": "document_start"
     },
