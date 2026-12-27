@@ -591,3 +591,18 @@ html.ytmls-fullscreen-open body > .music-glass-aurora {
   position: absolute;
   inset: -25%;
 }
+
+/* YouTube Music's notes where there is nothing to show (関連コンテンツ, a search without results, an empty
+   playlist): their dark grey is made for a black page and could not be read on the coloured background. */
+html:is(.music-glass, .ytmls-am) ytmusic-message-renderer:not([render-style='RENDER_STYLE_DIALOG']) {
+  --ytmusic-message-renderer-icon-color: rgb(255 255 255 / 0.6);
+  & > .text.ytmusic-message-renderer {
+    color: rgb(255 255 255 / 0.92) !important;
+  }
+  & > .subtext.ytmusic-message-renderer {
+    color: rgb(255 255 255 / 0.78) !important;
+  }
+  & > yt-icon.ytmusic-message-renderer {
+    color: var(--ytmusic-message-renderer-icon-color) !important;
+  }
+}

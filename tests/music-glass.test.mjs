@@ -750,3 +750,18 @@ test('the theme stays on under the Mac-style screen, even with its own switch of
   changed({appleShellEnabled: {newValue: true}}, 'local');
   assert.equal(classes['music-glass'], true);
 });
+
+test("YouTube Music's notes (nothing to show) are light enough to read on the coloured background", async () => {
+  const {readFileSync} = await import('node:fs');
+  const css = readFileSync(new URL('../extension/styles/music-glass.css', import.meta.url), 'utf8');
+  const block = css.match(/ytmusic-message-renderer:not\(\[render-style='RENDER_STYLE_DIALOG'\]\) \{[\s\S]*?\n\}/)[0];
+  for (const [part, least] of [
+    ['text', 0.9],
+    ['subtext', 0.7]
+  ]) {
+    const [, alpha] = block.match(
+      new RegExp(`> \\.${part}\\.ytmusic-message-renderer \\{\\s*color: rgb\\(255 255 255 / ([\\d.]+)\\)`)
+    );
+    assert.ok(Number(alpha) >= least, part);
+  }
+});
