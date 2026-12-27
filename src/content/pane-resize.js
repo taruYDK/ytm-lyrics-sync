@@ -2,13 +2,13 @@
 // When the pane's content changes (歌詞を検索 → 歌詞を編集, a message appearing, the candidates
 // coming in), its height moved at once and the lyrics below jumped (and, with the tracking
 // realigning, went too far and came back). Like a Mac sheet, the height now moves from the old size
-// to the new one on a small spring, and the lyrics follow. Off with the setting 画面の伸び縮み
-// (sync paneResizeMotion), animations off or reduced motion. Only while the pane is shown: opening
+// to the new one on a small spring, and the lyrics follow. Not with
+// animations off or reduced motion. Only while the pane is shown: opening
 // and closing are glass-morph.js's.
 // The same spring as the glass surfaces (glass-morph.js): one curve to tune.
 const PANE_RESIZE_MS = GLASS_MORPH_OPEN_MS;
 function paneResizeAllowed() {
-  if (STATE.paneResizeMotion === false || !STATE.enabled) return false;
+  if (!STATE.enabled) return false;
   if (document.documentElement.classList.contains('ytmls-extra-motion-disabled')) return false;
   try {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
@@ -74,6 +74,30 @@ function watchPaneResize(pane) {
     animation.oncancel = settle;
   }).observe(pane, {childList: true, subtree: true});
 }
+// A pane that closes is lifted out of the layout where it is, so the lyrics move back at once and the
+// glass shrinks over them (instead of leaving a gap that closes with a jump at the end). Important: the
+// style sheets set the panes' width and place so, and a width in % is another one once it is lifted (the
+// pane grew to twice its width as it began to close). Gives back what undoes it.
+const PANE_LIFT_KEYS = ['position', 'top', 'left', 'width', 'height', 'margin', 'z-index', 'pointer-events'];
+function liftPane(pane) {
+  const values = {'pointer-events': 'none'};
+  if (pane.offsetParent) {
+    Object.assign(values, {
+      position: 'absolute',
+      top: `${pane.offsetTop}px`,
+      left: `${pane.offsetLeft}px`,
+      width: `${pane.offsetWidth}px`,
+      height: `${pane.offsetHeight}px`,
+      margin: '0',
+      'z-index': '31'
+    });
+  }
+  for (const [key, value] of Object.entries(values)) pane.style.setProperty(key, value, 'important');
+  return () => {
+    for (const key of PANE_LIFT_KEYS) pane.style.removeProperty(key);
+  };
+}
+
 // Opening and closing from the "…" menu (glass-morph.js): the glass grows out of the button over
 // half a second, but the lyrics below jumped down to make room at once (and, closing, jumped back
 // up at once). They now slide with the glass: from where they were to where they go, with the same
@@ -82,7 +106,8 @@ function watchPaneResize(pane) {
 const paneFollowerSlides = new WeakMap();
 function slidePaneFollowers(pane) {
   const state = pane.dataset.morphing;
-  if (!state || !paneResizeAllowed() || !pane.parentElement) return;
+  // Only in the lyrics panel: タイミング調整 opened from the player bar floats over the page.
+  if (!state || !paneResizeAllowed() || pane.parentElement?.id !== 'ytmls-panel') return;
   const followers = [];
   for (let el = pane.nextElementSibling; el; el = el.nextElementSibling) {
     if (!el.hidden && typeof el.animate === 'function') followers.push(el);
@@ -109,9 +134,11 @@ function slidePaneFollowers(pane) {
     else pane.style.removeProperty('display');
   } else {
     if (pane.style.getPropertyValue('position') !== 'absolute') return;
-    pane.style.setProperty('position', 'static');
+    // Back in its place, margins too, for this one measure (liftPane).
+    for (const key of ['position', 'margin']) pane.style.removeProperty(key);
     before = mark.getBoundingClientRect().top;
-    pane.style.setProperty('position', 'absolute');
+    pane.style.setProperty('position', 'absolute', 'important');
+    pane.style.setProperty('margin', '0', 'important');
   }
   // A slide still going (opened and closed quickly): measured above where it shows now, then
   // stopped, so the new slide starts from there (left running, it showed again after the new one).

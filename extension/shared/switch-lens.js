@@ -5,8 +5,8 @@
 // the flip or let-go (300 ms for sliders); no blur and nothing drawn while it rests.
 // Sliders' knobs (the settings, the timing pane, the volume, the song position) are a lens while held: CSS only, under
 // the same html.ytmls-switch-lens.
-// Off in the settings (ytmlsSwitchLens: false), with アニメーション off, or with the system's
-// reduced motion: the switches move exactly as before. Runs in the settings page and on YouTube Music.
+// With アニメーション off, or with the system's reduced motion: the switches move exactly as before.
+// Runs in the settings page and on YouTube Music.
 (() => {
   'use strict';
   if (globalThis.__ytmlsSwitchLens) return;
@@ -16,27 +16,17 @@
   // How long the glass stays after a flip or a let-go: long enough to see it travel and land.
   const LENS_MS = 450;
   const SLIDER_LENS_MS = 300;
-  let wanted = true;
   let motion = true;
-  const on = () => wanted && motion && !reduced.matches;
+  const on = () => motion && !reduced.matches;
   const apply = () => root.classList.toggle('ytmls-switch-lens', on());
   try {
-    chrome.storage.local.get({ytmlsSwitchLens: true, ytmlsExtraMotionEnabled: true}, data => {
-      wanted = data?.ytmlsSwitchLens !== false;
+    chrome.storage.local.get({ytmlsExtraMotionEnabled: true}, data => {
       motion = data?.ytmlsExtraMotionEnabled !== false;
       apply();
-      const toggle = document.getElementById('switchLensToggle');
-      if (toggle) {
-        toggle.checked = wanted;
-        toggle.disabled = false;
-      }
     });
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'local') return;
-      if (changes.ytmlsSwitchLens) wanted = changes.ytmlsSwitchLens.newValue !== false;
       if (changes.ytmlsExtraMotionEnabled) motion = changes.ytmlsExtraMotionEnabled.newValue !== false;
-      const toggle = document.getElementById('switchLensToggle');
-      if (toggle) toggle.checked = wanted;
       apply();
     });
   } catch (_) {
@@ -139,23 +129,4 @@
   document.addEventListener('pointercancel', letGo, true);
 
   // (The "…" menu's on/off items are ✓ items now, like Apple's menus: nothing to hold or slide.)
-
-  // The setting itself, in 見た目と動き.
-  // A save that fails puts the switch back and says so (like the other settings switches).
-  document.getElementById('switchLensToggle')?.addEventListener('change', event => {
-    const toggle = event.target;
-    const value = toggle.checked;
-    const failed = () => {
-      toggle.checked = !value;
-      const status = document.getElementById('motionStatus');
-      if (status) status.textContent = '保存できませんでした。もう一度お試しください。';
-    };
-    try {
-      chrome.storage.local.set({ytmlsSwitchLens: value}, () => {
-        if (chrome.runtime.lastError) failed();
-      });
-    } catch (_) {
-      failed();
-    }
-  });
 })();

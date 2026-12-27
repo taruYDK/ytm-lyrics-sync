@@ -1,0 +1,243 @@
+import test from 'node:test';
+import assert from './assert.mjs';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const read = path => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+function setup({
+  video = false,
+  side = false,
+  still = false,
+  artwork = 'melt',
+  page = {left: 60, top: 70, width: 400},
+  width = 1440,
+  height = 810
+} = {}) {
+  const root = {dataset: {}, matches: selector => (selector === '.ytmls-am-video-side' ? side : video)};
+  const part = name => ({
+    name,
+    kids: [],
+    animations: [],
+    getAnimations: () => [],
+    getBoundingClientRect: () => ({left: 0, top: 0, width: 800}),
+    addEventListener() {},
+    append(el) {
+      this.kids.push(el);
+      el.inside = this;
+    },
+    prepend(el) {
+      this.append(el);
+    },
+    animate(frames, timing) {
+      this.animations.push([frames, timing]);
+      return {finished: Promise.resolve()};
+    },
+    remove() {
+      this.removed = true;
+    }
+  });
+  const [cover, head, list, now] = ['cover', 'head', 'list', 'now'].map(part);
+  cover.complete = true;
+  head.append(cover);
+  const box = {
+    ...part('box'),
+    dataset: {},
+    isConnected: false,
+    layers: [],
+    insertBefore(el) {
+      this.layers.push(el);
+    },
+    querySelector: selector =>
+      ({'.ytmls-full-cover': cover, '.ytmls-full-head': head, '.ytmls-full-list': list})[selector],
+    querySelectorAll: () => [list, now]
+  };
+  const notes = [];
+  const context = vm.createContext({
+    innerWidth: width,
+    innerHeight: height,
+    STATE: {fullscreenArtwork: artwork},
+    document: {documentElement: root},
+    fullscreenNowPart: (_, name) => part(name),
+    setDataIfNew: (el, key, value) => (el.dataset[key] = value),
+    setPracticeNoLyrics: (_, value) => notes.push(value),
+    settlePageCover() {},
+    practiceCoverSource: () => page && {rect: page},
+    playerFeedbackEnabled: () => !still
+  });
+  vm.runInContext(read('src/content/fullscreen-melt.js'), context);
+  return {context, root, box, cover, head, list, now, notes};
+}
+
+test('溶かす: the artwork melts at the side of the window; ジャケット has it by the title', () => {
+  const square = setup({artwork: 'square'});
+  square.context.placeFullscreenCover(square.box);
+  assert.equal(square.cover.inside, square.head);
+  assert.ok(!square.box.melt);
+  const {context, box, cover, head} = setup();
+  context.placeFullscreenCover(box);
+  assert.equal(cover.inside.name, 'ytmls-full-melt');
+  assert.equal(box.dataset.melt, 'true');
+  assert.equal(cover.animations.length, 0, 'opening: the view fades as a whole');
+  context.placeFullscreenCover(box);
+  assert.equal(box.layers.length, 1, 'once');
+  // Changed in the settings, open over the view.
+  box.isConnected = true;
+  const layer = box.melt;
+  context.STATE.fullscreenArtwork = 'square';
+  context.placeFullscreenCover(box);
+  assert.equal(cover.inside, head);
+  assert.ok(layer.removed && !box.melt);
+  assert.equal(box.dataset.melt, 'false');
+  assert.equal(cover.animations.length, 1);
+});
+
+test('溶かす: without lyrics the note stands in their place, but not over the video', () => {
+  const {context, box, notes} = setup();
+  context.updateFullscreenNoLyrics(box);
+  assert.deepEqual(notes, [], 'nothing known of the song yet');
+  context.placeFullscreenCover(box);
+  context.updateFullscreenNoLyrics(box, true);
+  context.updateFullscreenNoLyrics(box, false);
+  assert.deepEqual(notes, ['beside', 'false']);
+  // The video in its frame (動画の形：左だけ) leaves the place beside it free too.
+  const framed = setup({video: true, side: true, artwork: 'square'});
+  framed.context.updateFullscreenNoLyrics(framed.box, true);
+  assert.deepEqual(framed.notes, ['beside']);
+  for (const options of [{video: true}, {artwork: 'square'}]) {
+    const other = setup(options);
+    other.context.placeFullscreenCover(other.box);
+    other.context.updateFullscreenNoLyrics(other.box, true);
+    assert.deepEqual(other.notes, ['true']);
+  }
+});
+
+test('溶かす: the artwork grows out of the page’s and goes back to it, one picture at a time', () => {
+  for (const opening of [true, false]) {
+    const {context, box, list, now} = setup();
+    context.placeFullscreenCover(box);
+    context.meltFullscreen(box, opening);
+    const [[frames, timing]] = box.melt.animations;
+    const [[, fade]] = box.animations;
+    // Exactly on the page's while the view is seen through, never stretched (one scale for both sides).
+    assert.equal(frames[opening ? 0 : 1].transform, 'translate(60px,70px) scale(0.5)');
+    assert.equal(frames[opening ? 1 : 0].transform, 'none');
+    if (opening) assert.ok(timing.delay >= fade.duration / 2);
+    else assert.ok(fade.delay >= timing.duration * 0.7);
+    for (const el of [list, now]) {
+      const [[, part]] = el.animations;
+      if (opening) assert.ok(part.delay >= fade.duration / 2);
+      else assert.ok(part.duration <= fade.delay);
+    }
+  }
+  // Over the video, or with no artwork on the page: the view only fades.
+  for (const options of [{video: true}, {page: null}]) {
+    const {context, box} = setup(options);
+    context.placeFullscreenCover(box);
+    context.meltFullscreen(box, true);
+    assert.equal(box.melt.animations.length, 0);
+    assert.equal(box.animations.length, 1);
+  }
+});
+
+test('溶かす: the whole artwork in its own proportions, neither cut off nor larger than the window', () => {
+  const css = read('extension/styles/player-looks.css').replace(/\s+/g, ' ');
+  const melt = css.match(/\.ytmls-full-melt \{([^}]*)\}/)[1];
+  assert.match(css, /:is\(\.ytmls-full-melt, \.ytmls-full-cover-copy\.is-melted\) \{ --melt-size: min\(100vh, 60vw\);/);
+  // Clear up to near the lyrics, gone where they start, in windows of any shape.
+  assert.match(css, /--melt-to: min\(48vw, var\(--melt-size\) - 3\.5vw\);/);
+  assert.match(
+    css,
+    /#000 calc\(50% \+ var\(--melt-to\) - 17vw\),.*? transparent calc\(50% \+ var\(--melt-to\) \+ 3\.5vw\)/
+  );
+  assert.match(melt, / width: var\(--melt-size\); height: var\(--melt-size\);/);
+  assert.match(melt, /top: calc\(50vh - var\(--melt-size\) \/ 2\);/);
+  // The copy that fades out as the video comes lies on it: the same soft edges, given once for both.
+  const masks = [...css.matchAll(/([^{}]*)\{[^{}]*mask-image: var\(--melt-edge\)/g)];
+  assert.equal(masks.length, 2);
+  for (const [, selector] of masks)
+    assert.match(selector, /:is\(\.ytmls-full-melt, \.ytmls-full-cover-copy\.is-melted\)/);
+});
+
+test('溶かす: the next song’s artwork changes in place, no copy flies over the title and the controls', () => {
+  const code = read('src/content/outro-next.js');
+  const start = code.slice(code.indexOf('function startOutroCoverFlight'));
+  const stop = start.indexOf('if (view?.melt) return;');
+  assert.ok(stop > 0 && stop < start.indexOf('createOutroGhost('));
+});
+
+test('ジャケットの形: melted or square, changed while the view is open too', () => {
+  const melts = options => {
+    const {context, box} = setup(options);
+    context.placeFullscreenCover(box);
+    return Boolean(box.melt);
+  };
+  assert.equal(melts(), true);
+  assert.equal(melts({artwork: 'square'}), false);
+  assert.equal(melts({width: 900}), false, 'no room');
+  const {context, box, cover, head} = setup({artwork: 'square'});
+  context.placeFullscreenCover(box);
+  assert.equal(cover.inside, head);
+  context.STATE.fullscreenArtwork = 'melt';
+  context.placeFullscreenCover(box);
+  assert.equal(cover.inside.name, 'ytmls-full-melt');
+  assert.match(read('src/content/state.js'), /'fullscreenArtwork'/);
+  const options = read('extension/popup/popup.html').split('<select id="fullscreenArtwork" data-segmented>')[1];
+  assert.deepEqual(
+    [...options.split('</select>')[0].matchAll(/value="(\w+)"/g)].map(([, value]) => value),
+    ['melt', 'square']
+  );
+});
+
+test('forms no longer there: a saved one is read as the usual one, and a backup that holds it can be restored', () => {
+  const settings = vm.runInNewContext(`${read('extension/shared/settings-schema.js')};globalThis.YTMLSSettings`);
+  for (const [name, gone, usual] of [
+    ['playerLook', 'blend', 'under'],
+    ['fullscreenArtwork', 'auto', 'melt']
+  ]) {
+    assert.equal(settings.spec(name).read(gone), usual);
+    assert.equal(settings.valid(name, gone), true);
+    assert.equal(settings.valid(name, 'other'), false);
+  }
+  assert.equal(settings.valid('videoStyle', 'both'), true);
+  assert.ok(!settings.backupKeys.includes('videoStyle'));
+});
+
+test('switches taken away (they follow アニメーション or are always on): an old backup with them can be restored, the page reads them no more', () => {
+  const page =
+    read('extension/page/content.js') + read('extension/page/apple-shell.js') + read('extension/shared/switch-lens.js');
+  const c = vm.createContext({});
+  vm.runInContext(
+    read('extension/shared/settings-schema.js') +
+      read('extension/shared/backup-validation.js') +
+      ';globalThis.S = YTMLSSettings;',
+    c
+  );
+  for (const name of ['paneResizeMotion', 'fullscreenProgressLine', 'fullscreenIdleCenter', 'outroCoverFlight']) {
+    assert.equal(c.S.valid(name, false), true, name);
+    assert.ok(!c.S.backupKeys.includes(name), name);
+    assert.ok(!page.includes(`STATE.${name}`), name);
+  }
+  for (const name of ['appleAlbumButtons', 'ytmlsSwitchLens']) {
+    assert.ok(c.S.OLD_DEVICE.includes(name) && !(name in c.S.DEVICE), name);
+    assert.doesNotMatch(page, new RegExp(`[^_]${name}`), name);
+  }
+  assert.match(read('extension/shared/backup-validation.js'), /YTMLSSettings\.OLD_DEVICE\.includes\(key\)/);
+});
+
+test('settings: the forms of the page and of the fullscreen stand together under one heading, named for the screen each is for', () => {
+  const html = read('extension/popup/popup.html');
+  const titles = [...html.matchAll(/<h2 class="section-title">([^<]+)</g)].map(([, title]) => title);
+  const from = titles.indexOf('背景');
+  assert.deepEqual(titles.slice(from, from + 5), ['背景', '画面と動き', '再生画面と全画面', '動画', '音']);
+  const part = html.split('<h2 class="section-title">再生画面と全画面</h2>')[1].split('<h2')[0];
+  const ids = [...part.matchAll(/class="label" for="(\w+)"/g)].map(([, id]) => id);
+  assert.deepEqual(ids.slice(0, 4), ['playerLook', 'fullscreenVideoLook', 'fullscreenArtwork', 'fullscreenVideoPlace']);
+  assert.equal([...part.matchAll(/for="fullscreen\w+">全画面の/g)].length, 3);
+  assert.equal([...part.matchAll(/data-search="全画面 /g)].length, 3);
+});
+
+test('settings search: a heading with nothing left under it is hidden', () => {
+  const search = read('extension/popup/settings-search.js');
+  assert.match(search, /if \(note\.previousElementSibling\?\.hidden\) hide\(note\);/);
+  assert.match(search, /if \(!groups\.length \|\| groups\.some\(el => !el\.hidden\)\) continue;\s*hide\(heading\);/);
+});

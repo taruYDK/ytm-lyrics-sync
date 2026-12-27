@@ -37,30 +37,15 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
 #ytmls-diagnostics {
   flex: 0 0 auto;
   display: flex;
-  align-items: center;
   justify-content: flex-end;
-  gap: 8px;
   min-width: 0;
-  padding: 3px 24px 2px;
   box-sizing: border-box;
-  color: rgba(var(--ytmls-ink), 0.5);
-  font-size: 10px;
   line-height: 1.35;
-}
-
-.ytmls-diagnostics-summary {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .ytmls-diagnostics-button {
   flex: 0 0 auto;
-  padding: 3px 8px;
   border: 1px solid rgba(var(--ytmls-ink), 0.12);
-  border-radius: 999px;
-  color: rgba(var(--ytmls-ink), 0.68);
   background: rgba(var(--ytmls-ink), 0.05);
   font: inherit;
   cursor: pointer;
@@ -72,7 +57,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
 .ytmls-diagnostics-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
 }
 
 .ytmls-tool-button,
@@ -103,7 +87,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
 }
 
 .ytmls-tool-button[aria-pressed='true'] {
-  border-color: rgba(255, 61, 79, 0.72);
   background: rgba(255, 61, 79, 0.16);
 }
 
@@ -117,40 +100,16 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
 
 #ytmls-tools-pane {
   flex: 0 0 auto;
-  max-height: min(420px, 55vh);
   margin: 8px var(--ytmls-tools-inset) 0;
   padding: 14px;
   overflow-y: auto;
   box-sizing: border-box;
   border: 1px solid rgba(var(--ytmls-ink), 0.12);
-  border-radius: 14px;
   background: var(--ytmls-bg);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.34);
 }
 
 #ytmls-tools-pane[hidden] {
   display: none !important;
-}
-
-.ytmls-tools-heading {
-  margin-bottom: 10px;
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.ytmls-recommendation-note {
-  margin: -2px 0 10px;
-  color: rgba(var(--ytmls-ink), 0.56);
-  font-size: 11px;
-  line-height: 1.45;
-}
-
-.ytmls-candidate-row {
-  width: 100%;
-  display: flex;
-  align-items: stretch;
-  gap: 7px;
-  margin-top: 7px;
 }
 
 .ytmls-candidate-item {
@@ -183,97 +142,20 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
   background: rgba(255, 202, 92, 0.16);
 }
 
-.ytmls-candidate-item[data-active='true'] {
-  border-color: rgba(255, 61, 79, 0.8);
-  background: rgba(255, 61, 79, 0.15);
-}
-
 .ytmls-candidate-text {
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 3px;
 }
 
 .ytmls-candidate-label {
-  display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 13px;
-  font-weight: 750;
 }
 
 .ytmls-candidate-meta {
   display: block;
-  color: rgba(var(--ytmls-ink), 0.58);
-  font-size: 11px;
-}
-
-.ytmls-recommendation-badge {
-  flex: 0 0 auto;
-  padding: 5px 8px;
-  border: 1px solid rgba(var(--ytmls-ink), 0.13);
-  border-radius: 999px;
-  color: rgba(var(--ytmls-ink), 0.75);
-  background: rgba(var(--ytmls-ink), 0.06);
-  font-size: 10.5px;
-  font-weight: 800;
-  text-align: center;
-}
-
-.ytmls-recommendation-badge[data-level='top'] {
-  border-color: rgba(255, 202, 92, 0.7);
-  color: #ffe29a;
-  background: rgba(255, 202, 92, 0.13);
-}
-
-.ytmls-recommendation-badge[data-level='high'] {
-  border-color: rgba(85, 217, 139, 0.62);
-  color: #9af1bc;
-  background: rgba(85, 217, 139, 0.12);
-}
-
-.ytmls-recommendation-badge[data-level='mid'] {
-  border-color: rgba(124, 180, 255, 0.54);
-  color: #b9d7ff;
-  background: rgba(124, 180, 255, 0.1);
-}
-
-.ytmls-manual-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 9px;
-}
-
-.ytmls-manual-form input {
-  width: 100%;
-  min-height: 38px;
-  box-sizing: border-box;
-  border: 1px solid rgba(var(--ytmls-ink), 0.16);
-  border-radius: 9px;
-  padding: 8px 10px;
-  color: var(--ytmls-text);
-  background: rgba(var(--ytmls-ink), 0.08);
-  outline: none;
-}
-
-.ytmls-manual-form input:focus {
-  border-color: rgba(255, 61, 79, 0.82);
-}
-
-.ytmls-manual-actions {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.ytmls-edit-note {
-  margin: -2px 0 10px;
-  color: rgba(var(--ytmls-ink), 0.62);
-  font-size: 11px;
-  line-height: 1.5;
+  font-size: 12.5px;
 }
 
 .ytmls-edit-form {
@@ -285,11 +167,11 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
 .ytmls-edit-textarea,
 .ytmls-local-lrc-textarea {
   width: 100%;
-  min-height: 190px;
+  height: 150px;
+  min-height: 90px;
   resize: vertical;
   box-sizing: border-box;
   border: 1px solid rgba(var(--ytmls-ink), 0.16);
-  border-radius: 10px;
   padding: 11px 12px;
   color: var(--ytmls-text);
   background: rgba(var(--ytmls-ink), 0.07);
@@ -300,34 +182,8 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
   outline: none;
 }
 
-.ytmls-edit-textarea:focus,
-.ytmls-local-lrc-textarea:focus {
-  border-color: rgba(255, 61, 79, 0.82);
-}
-
-.ytmls-local-file-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 10px;
-  border: 1px dashed rgba(var(--ytmls-ink), 0.17);
-  border-radius: 9px;
-  color: rgba(var(--ytmls-ink), 0.7);
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.ytmls-local-lrc-file {
-  min-width: 0;
-  max-width: 68%;
-  color: rgba(var(--ytmls-ink), 0.62);
-  font: inherit;
-}
-
 .ytmls-local-message {
   min-height: 0;
-  color: rgba(127, 229, 169, 0.92);
   font-size: 11px;
   line-height: 1.45;
 }
@@ -347,13 +203,15 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
 
 .ytmls-edit-message {
   min-height: 0;
-  color: rgba(127, 229, 169, 0.92);
   font-size: 11px;
   line-height: 1.45;
 }
 
 .ytmls-edit-message:not(:empty) {
   min-height: 16px;
+}
+.ytmls-edit-message:empty {
+  margin-top: -9px; /* no gap of its own while there is nothing to say */
 }
 .ytmls-edit-message[data-error='true'] {
   color: #ff9aa4;
@@ -364,15 +222,10 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
 .ytmls-tools-close {
   min-height: 34px;
   padding: 7px 11px;
-  border-radius: 9px;
-  font-size: 12px;
-  font-weight: 750;
 }
 
 .ytmls-tools-primary {
-  border-color: rgba(255, 61, 79, 0.88);
   background: #ff3d4f;
-  color: var(--ytmls-text);
 }
 
 .ytmls-tools-primary:hover:not(:disabled) {
@@ -413,7 +266,8 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
   min-height: 0;
   overflow-y: auto;
   box-sizing: border-box;
-  padding: 24px 32px 180px;
+  /* The first line's furigana stays below the fade, also when a long word rises (by its letters' size). */
+  padding: calc(44px + 0.22em) 32px 180px;
   letter-spacing: -0.012em;
   scroll-behavior: smooth;
   overscroll-behavior: contain;
@@ -438,7 +292,7 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
   font-size: 17px;
   line-height: 1.3;
   font-weight: 600;
-  color: var(--ytmusic-text-secondary, rgba(var(--ytmls-ink), 0.7));
+  color: rgba(var(--ytmls-ink), 0.86);
 }
 .ytmls-searching-sub:empty {
   display: none;
@@ -557,7 +411,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced > 
 
 .ytmls-line[role='button']:hover {
   color: rgba(var(--ytmls-ink), 0.82);
-  opacity: 0.93;
 }
 
 /* The line under the pointer gets a faint glass plate behind it (a little wider than the text, rounded),
@@ -688,9 +541,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
     padding-left: 22px;
     padding-right: 22px;
   }
-  .ytmls-manual-form {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -753,7 +603,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   margin-left: 8px;
   padding: 0 12px;
   border: 1px solid rgba(var(--ytmls-ink), 0.14);
-  border-radius: 18px;
   background: rgba(var(--ytmls-ink), 0.07);
   color: rgba(var(--ytmls-ink), 0.95);
   display: inline-flex;
@@ -762,7 +611,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   gap: 7px;
   font: inherit;
   font-size: 12px;
-  font-weight: 700;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
@@ -802,13 +650,10 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   box-sizing: border-box;
   width: 330px;
   max-height: calc(100vh - 24px);
-  padding: 16px;
+  padding: 14px;
   border: 1px solid rgba(var(--ytmls-ink), 0.14);
-  border-radius: 16px;
   background: var(--ytmls-bg);
   color: var(--ytmls-text);
-  box-shadow: 0 14px 46px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(18px);
   font-family: Roboto, Arial, sans-serif;
   overflow: hidden;
 }
@@ -819,35 +664,34 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
 
 .ytmls-track-offset-head {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  gap: 8px;
 }
 
 .ytmls-track-offset-heading {
-  font-size: 14px;
-  font-weight: 750;
+  flex: 0 0 auto;
+  font-size: 16px;
+  font-weight: 700;
 }
 .ytmls-track-offset-track {
-  max-width: 255px;
-  margin-top: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
-  color: rgba(var(--ytmls-ink), 0.58);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ytmls-track-offset-track::after {
+  content: '（この曲だけに自動で保存）';
+}
 
 .ytmls-track-offset-close {
-  width: 28px;
-  height: 28px;
+  flex: 0 0 auto;
+  margin: -2px -2px -2px 0; /* as far in as the other panes' × */
   border: 0;
-  border-radius: 50%;
   background: transparent;
-  color: rgba(var(--ytmls-ink), 0.72);
   font-size: 22px;
-  line-height: 24px;
   cursor: pointer;
 }
 .ytmls-track-offset-close:hover {
@@ -858,15 +702,11 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
 .ytmls-track-offset-value {
   display: inline-block;
   font-variant-numeric: tabular-nums; /* rolls when it changes (rollOffsetText) */
-  font-size: 18px;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
 
 .ytmls-track-offset-help {
-  margin-top: 4px;
-  color: rgba(var(--ytmls-ink), 0.58);
-  font-size: 11px;
   line-height: 1.35;
 }
 
@@ -876,21 +716,11 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   accent-color: currentColor;
 }
 
-.ytmls-track-offset-intro {
-  margin-top: 12px;
-}
-
 .ytmls-track-offset-add {
   width: 100%;
-  min-height: 36px;
-  margin-top: 12px;
   padding: 0 10px;
   border: 1px solid rgba(var(--ytmls-ink), 0.22);
-  border-radius: 10px;
   background: rgba(var(--ytmls-ink), 0.11);
-  color: var(--ytmls-text);
-  font-size: 11px;
-  font-weight: 750;
   cursor: pointer;
 }
 .ytmls-track-offset-add:hover:not(:disabled) {
@@ -911,14 +741,11 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
 }
 
 .ytmls-track-offset-group {
-  margin-top: 12px;
-  padding-top: 12px;
   border-top: 1px solid rgba(var(--ytmls-ink), 0.1);
 }
 
 .ytmls-track-offset-row {
   display: flex;
-  align-items: baseline;
   justify-content: space-between;
   gap: 12px;
   font-size: 12px;
@@ -931,56 +758,10 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   gap: 8px;
 }
 
-.ytmls-track-offset-delete {
-  height: 24px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 7px;
-  background: rgba(var(--ytmls-ink), 0.08);
-  color: rgba(var(--ytmls-ink), 0.58);
-  font-size: 10px;
-  cursor: pointer;
-}
-.ytmls-track-offset-delete[hidden] {
-  display: none !important;
-}
-.ytmls-track-offset-delete:hover {
-  background: rgba(255, 90, 90, 0.18);
-  color: #ffb4b4;
-}
-
-.ytmls-track-offset-quick {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1.4fr 1fr 1fr;
-  gap: 6px;
-}
-
-.ytmls-track-offset-quick button {
-  min-width: 0;
-  height: 32px;
-  padding: 0 5px;
-  border: 1px solid rgba(var(--ytmls-ink), 0.12);
-  border-radius: 9px;
-  background: rgba(var(--ytmls-ink), 0.07);
-  color: rgba(var(--ytmls-ink), 0.92);
-  font-size: 11px;
-  font-weight: 650;
-  cursor: pointer;
-}
-.ytmls-track-offset-quick button:hover {
-  background: rgba(var(--ytmls-ink), 0.14);
-}
-
 .ytmls-track-offset-reset-all {
-  width: 100%;
   height: 32px;
-  margin-top: 12px;
   border: 1px solid rgba(var(--ytmls-ink), 0.12);
-  border-radius: 9px;
   background: transparent;
-  color: rgba(var(--ytmls-ink), 0.72);
-  font-size: 11px;
-  font-weight: 650;
   cursor: pointer;
 }
 .ytmls-track-offset-reset-all:hover {
@@ -990,8 +771,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
 
 @media (max-width: 1100px) {
   #ytmls-track-offset-button {
-    min-width: 38px;
-    width: 38px;
     padding: 0;
   }
   #ytmls-track-offset-button .ytmls-track-offset-label {
@@ -1046,7 +825,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   margin-left: 8px;
   padding: 0;
   border: 1px solid rgba(var(--ytmls-ink), 0.12);
-  border-radius: 50%;
   background: rgba(var(--ytmls-ink), 0.055);
   color: rgba(var(--ytmls-ink), 0.88);
   display: inline-flex;
@@ -1080,10 +858,10 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   }
 }
 /* Reload notice: a small glass card that slides down — icon, short title + one line, a capsule
-   button and a quiet close. */
+   button and a quiet close. Clear of the panel's tabs under it (they start 64px down). */
 #ytmls-reload-notice {
   position: fixed;
-  top: 14px;
+  top: 6px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 2147483647;
@@ -1093,13 +871,13 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   box-sizing: border-box;
   width: max-content;
   max-width: min(560px, calc(100vw - 24px));
-  padding: 10px 10px 10px 14px;
+  padding: 5px 9px 5px 11px;
   border: 1px solid rgb(255 255 255 / 0.16);
   border-radius: 999px;
   background: var(--ytmls-bg);
   color: var(--ytmls-text);
   font:
-    13px/1.45 system-ui,
+    13px/1.35 system-ui,
     -apple-system,
     'Segoe UI',
     sans-serif;
@@ -1161,11 +939,12 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   transform: scale(0.95);
 }
 #ytmls-reload-notice .ytmls-reload-close {
+  display: grid;
+  place-items: center;
   width: 28px;
   height: 28px;
+  padding: 0;
   border-radius: 50%;
-  font-size: 16px;
-  line-height: 1;
   opacity: 0.6;
 }
 #ytmls-reload-notice .ytmls-reload-close:hover {
@@ -1195,10 +974,8 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
 #ytmls-more > summary {
   list-style: none;
   cursor: pointer;
-  display: flex;
   align-items: center;
   box-sizing: border-box;
-  line-height: 16px;
 }
 #ytmls-more > summary::-webkit-details-marker {
   display: none;
@@ -1211,19 +988,12 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   right: 0;
   top: calc(100% + 8px);
   z-index: 30;
-  width: min(288px, calc(100vw - 32px));
-  padding: 8px;
-  border-radius: 14px;
   background: var(--ytmls-bg);
   border: 1px solid rgba(var(--ytmls-ink), 0.14);
-  box-shadow: 0 10px 30px #0006;
   color: var(--ytmls-text);
 }
 #ytmls-more:not([open]) > .ytmls-more-menu {
   display: none;
-}
-.ytmls-menu-group + .ytmls-menu-group {
-  margin-top: 8px;
 }
 .ytmls-menu-label {
   display: flex;
@@ -1231,26 +1001,14 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   gap: 10px;
   margin: 0 3px 3px;
   padding: 5px 0;
-  color: rgba(var(--ytmls-ink), 0.66);
-  font-size: 11px;
   font-weight: 500;
   line-height: 1.4;
   cursor: default;
 }
-.ytmls-menu-label::after {
-  content: '';
-  flex: 1;
-  border-top: 1px solid rgba(var(--ytmls-ink), 0.22);
-}
 .ytmls-menu-group > .ytmls-tool-button {
-  display: block;
-  width: 100%;
   text-align: left;
-  padding: 7px 10px;
   border: 0;
-  border-radius: 8px;
   background: transparent;
-  font-size: 13px;
 }
 .ytmls-menu-group > .ytmls-tool-button:not(:disabled):is(:hover, :focus-visible),
 .ytmls-diagnostic-details > summary:is(:hover, :focus-visible) {
@@ -1259,25 +1017,11 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
 .ytmls-diagnostic-details {
   font-size: 13px;
 }
-.ytmls-diagnostic-details > summary {
-  padding: 7px 10px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 700;
-  color: var(--ytmls-text);
-}
 .ytmls-diagnostic-details #ytmls-diagnostics {
-  padding: 0 12px 10px;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   margin: 0;
   text-align: left;
-  gap: 10px;
-}
-.ytmls-diagnostic-details .ytmls-diagnostics-summary {
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 /* A recycled renderer must never expose the lyrics UI on another page. */
 [page-type]:not([page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS']) > #ytmls-panel {
@@ -1321,22 +1065,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
 #ytmls-external-view[hidden] {
   display: none !important;
 }
-/* Recommendation includes a text label as well as color. */
-#ytmls-panel .ytmls-recommendation-badge[data-level='high'] {
-  color: #b2f3c7;
-  background: #204331;
-  border-color: #508761;
-}
-#ytmls-panel .ytmls-recommendation-badge[data-level='medium'] {
-  color: #ffe6a1;
-  background: #463d23;
-  border-color: #8b7946;
-}
-#ytmls-panel .ytmls-recommendation-badge[data-level='low'] {
-  color: #ddd;
-  background: #373b40;
-  border-color: #737980;
-}
 
 /* Extra scroll range lets the last lyric reach the center. */
 #ytmls-list::after {
@@ -1346,22 +1074,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   height: var(--ytmls-trailing-space, 0px);
 }
 
-.ytmls-track-nudge {
-  grid-template-columns: 1fr 1fr;
-  margin-top: 12px;
-}
-.ytmls-track-nudge button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.ytmls-track-offset-ends {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  opacity: 0.75;
-  margin: 4px 0 8px;
-}
 .ytmls-line[role='button']:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
@@ -1471,86 +1183,14 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
     rgba(var(--ytmls-ink), 0.31) 100%
   );
 }
-#ytmls-tools-pane:has(> .ytmls-reading-editor) {
-  width: calc(100% - 2 * var(--ytmls-tools-inset));
-  max-width: 640px;
-  margin-left: auto;
-  padding: 12px;
-}
-.ytmls-reading-editor {
-  container-type: inline-size;
-}
-.ytmls-reading-editor .ytmls-tools-heading {
-  margin-bottom: 4px;
-}
-.ytmls-reading-editor > p {
-  margin: 0 0 10px;
-  color: rgba(var(--ytmls-ink), 0.74);
-  font-size: 12px;
-  line-height: 1.45;
-}
-#ytmls-reading-form,
-.ytmls-reading-fields {
-  display: grid;
-  gap: 8px;
-}
-.ytmls-reading-field {
-  display: grid;
-  min-width: 0;
-  grid-template-rows: auto 1fr;
-  gap: 4px;
-}
-.ytmls-reading-field :is(label, .ytmls-reading-field-label) {
-  font-size: 12px;
-  font-weight: 700;
-}
-@container (min-width: 515px) {
-  .ytmls-reading-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-#ytmls-reading-form :is(select, textarea),
-.ytmls-reading-preview {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  padding: 7px 9px;
-  border: 1px solid rgba(var(--ytmls-ink), 0.25);
-  border-radius: 8px;
-  color: var(--ytmls-text);
-  background: var(--ytmls-surface, #252525);
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.5;
-}
-#ytmls-reading-form textarea {
-  resize: vertical;
-}
-#ytmls-reading-form :is(textarea, select):focus-visible {
-  outline: 2px solid rgba(var(--ytmls-ink), 0.7);
-  outline-offset: 2px;
-}
-.ytmls-reading-messages {
+.ytmls-reading-message {
   font-size: 12px;
   line-height: 1.45;
   color: rgba(var(--ytmls-ink), 0.78);
 }
-.ytmls-reading-messages:not(:has(> :not(:empty))) {
+.ytmls-reading-message:empty {
   display: none;
 }
-.ytmls-reading-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-#ytmls-reading-form .ytmls-reading-primary {
-  border-color: rgba(var(--ytmls-ink), 0.45);
-  background: rgba(var(--ytmls-ink), 0.18);
-}
-#ytmls-reading-form .ytmls-reading-primary:hover:not(:disabled) {
-  background: rgba(var(--ytmls-ink), 0.27);
-}
-
 /* Each fragment paints only its own time interval; the parent must not paint behind it. */
 #ytmls-panel[data-tracking-mode='auto'][data-word-tracking='silky']
   .ytmls-line.ytmls-active
@@ -1567,7 +1207,7 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
 }
 .ytmls-fetch-status {
   color: var(--ytmls-text);
-  font-size: 12px;
+  font-size: 12.5px;
   min-width: 0;
 }
 .ytmls-fetch-status-text {
@@ -1579,26 +1219,14 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ytmls-menu-hint {
-  display: block;
-  padding: 0 12px 8px;
-  max-width: 230px;
-  font-size: 11px;
-  opacity: 0.7;
-  line-height: 1.5;
-}
-.ytmls-menu-hint[hidden],
 #ytmls-helpful button[hidden] {
   display: none;
 }
-.ytmls-reading-preview {
-  font-size: 18px;
-  line-height: 1.75;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.ytmls-reading-preview ruby {
+  ruby-align: center;
 }
 .ytmls-reading-preview rt {
-  font-size: 0.5em;
+  font-size: 0.48em;
 }
 
 /* Keep the acquisition status within the existing toolbar height. */
@@ -1626,16 +1254,11 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
     max-width: none;
     min-width: 0;
     height: auto;
-    min-height: 0;
     margin: 0;
-    padding: 7px 10px;
     border: 0;
-    border-radius: 8px;
     background: transparent;
     justify-content: flex-start;
-    color: var(--ytmls-text, #fff);
     font-size: 13px;
-    font-weight: 700;
     gap: 8px;
   }
   .ytmls-more-menu #ytmls-resync-button:not(:disabled):is(:hover, :focus-visible),
@@ -1646,9 +1269,7 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   }
   .ytmls-more-menu :is(.ytmls-resync-icon, .ytmls-track-offset-icon) {
     width: 15px;
-    height: 15px;
     flex: 0 0 15px;
-    opacity: 0.8;
   }
   .ytmls-more-menu .ytmls-resync-label,
   .ytmls-more-menu #ytmls-track-offset-button .ytmls-track-offset-label {
@@ -1660,7 +1281,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
 .ytmls-more-menu {
   box-sizing: border-box;
   max-height: calc(100dvh - 120px);
-  overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
   scrollbar-color: rgba(var(--ytmls-ink), 0.42) transparent;
@@ -1674,6 +1294,15 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 }
 #ytmls-tools {
   container-type: inline-size;
+}
+/* 取得済み・ほかの候補を検索中: only when it takes a while (it flashed by on every new song). */
+#ytmls-helpful .ytmls-fetch-status[data-more='true'] {
+  animation: ytmls-status-late 0.25s ease 0.8s backwards;
+}
+@keyframes ytmls-status-late {
+  from {
+    opacity: 0;
+  }
 }
 #ytmls-helpful .ytmls-fetch-status {
   flex: 1 1 0;
@@ -1696,40 +1325,6 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 }
 
 /* Candidate controls wrap to the available panel width, not viewport width. */
-.ytmls-candidate-row {
-  flex-wrap: wrap;
-}
-.ytmls-candidate-item {
-  flex: 1 1 320px;
-  flex-wrap: wrap;
-  box-sizing: border-box;
-  max-width: 100%;
-  gap: 8px 12px;
-}
-.ytmls-candidate-text {
-  flex: 1 1 140px;
-}
-.ytmls-candidate-label {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.ytmls-candidate-meta {
-  white-space: normal;
-  line-height: 1.5;
-}
-.ytmls-recommendation-badge {
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.ytmls-candidate-pin {
-  flex: 1 0 126px;
-  max-width: 100%;
-  min-height: 36px;
-  box-sizing: border-box;
-}
 /* Practice tools follow the current theme and fit narrow lyrics panels. */
 #ytmls-practice-controls {
   font-size: 13px;
@@ -1800,6 +1395,13 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
   padding: 20vh 0;
   overscroll-behavior: contain;
 }
+/* The last lines too reach the height of the line being sung (scrollFullscreenTo). 14vh: the least
+   the list has below them by itself. */
+#ytmls-fullscreen:not([data-no-lyrics='true']) .ytmls-full-list::after {
+  content: '';
+  display: block;
+  height: max(0px, var(--ytmls-full-tail, 0px) - 14vh);
+}
 /* No lyrics for this song: a quiet note where they would be (the cover and controls still work). */
 .ytmls-full-empty {
   padding-top: 6vh;
@@ -1808,12 +1410,12 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
   margin: 0;
   font-size: calc(34px * var(--ytmls-full-font-scale, 1));
   font-weight: 700;
-  opacity: 0.55;
+  opacity: 0.82;
 }
 .ytmls-full-empty-sub {
   margin: 10px 0 0;
   font-size: 15px;
-  opacity: 0.45;
+  opacity: 0.82;
 }
 .ytmls-full-line {
   display: block;
@@ -1875,9 +1477,6 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
   filter: drop-shadow(0 0 12px rgba(var(--ytmls-ink), 0.22));
 }
 
-#ytmls-fullscreen[data-tracking-mode='auto'] .ytmls-line.ytmls-active .ytmls-ruby rt {
-  color: rgba(var(--ytmls-ink), 0.98);
-}
 #ytmls-fullscreen[data-tracking-mode='auto'][data-word-tracking='silky']
   .ytmls-line.ytmls-active
   .ytmls-word
@@ -1912,11 +1511,12 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
   pointer-events: none;
   transition: opacity 0.15s ease;
 }
-/* 閉じる shows only with the pointer near it (practice.js) or keyboard focus. Faded on its corner, since
-   the glass pill style keeps the button itself fully opaque. */
+/* 閉じる shows only with the pointer near it (practice.js) or keyboard focus. The corner says how much
+   (--show), the buttons fade themselves (liquid-glass.css): faded on the corner, their glass stopped blurring
+   until the fade was over, and a black button turned grey all at once. */
 #ytmls-fullscreen .ytmls-full-corner {
-  opacity: 0;
-  transition: opacity 0.8s ease;
+  --show: 0;
+  --show-time: 0.8s;
 }
 /* (Keyboard focus is read on the corner itself, not with :has() on the whole view: a :has() there made
    the browser work out the styles of every lyric again whenever anything inside changed, such as the
@@ -1924,16 +1524,16 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 /* Just after opening (practice.js data-hint, about 3 seconds): 閉じる and A−/A+ show faintly, so they
    are found the first time, then fade away slowly. Coming near shows them fully and quickly. */
 #ytmls-fullscreen[data-hint='true'] :is(.ytmls-full-corner, .ytmls-full-size) {
-  opacity: 0.5;
-  transition: opacity 0.5s ease;
+  --show: 0.5;
+  --show-time: 0.5s;
 }
 /* Keyboard focus only (:focus-visible): a button pressed with the mouse keeps focus, and with
    :focus-within the corner (and A−/A+) stayed shown after the pointer left. :has() on these small
    corners only, not on the whole view. */
 #ytmls-fullscreen[data-near-close='true'] .ytmls-full-corner,
 #ytmls-fullscreen .ytmls-full-corner:has(:focus-visible) {
-  opacity: 1;
-  transition-duration: 0.2s;
+  --show: 1;
+  --show-time: 0.2s;
 }
 #ytmls-fullscreen[data-near-close='true'] .ytmls-full-close,
 #ytmls-fullscreen .ytmls-full-corner:has(:focus-visible) .ytmls-full-close {
@@ -1941,15 +1541,24 @@ html.music-glass-hide-scrollbar #ytmls-more > .ytmls-more-menu::-webkit-scrollba
 }
 /* The text size buttons too: shown only with the pointer near them (practice.js) or keyboard focus. */
 #ytmls-fullscreen .ytmls-full-size {
-  opacity: 0;
+  --show: 0;
+  --show-time: 0.8s;
   pointer-events: none;
-  transition: opacity 0.8s ease;
 }
 #ytmls-fullscreen[data-near-size='true'] .ytmls-full-size,
 #ytmls-fullscreen .ytmls-full-size:has(:focus-visible) {
-  opacity: 1;
+  --show: 1;
+  --show-time: 0.2s;
   pointer-events: auto;
-  transition-duration: 0.2s;
+}
+/* Still for 3 seconds (practice-fullscreen.js data-still): both corners fade, pointer beside them or not. */
+#ytmls-fullscreen[data-still='true'][data-still='true'] :is(.ytmls-full-corner, .ytmls-full-size) {
+  --show: 0;
+  --show-time: 0.8s;
+}
+#ytmls-fullscreen[data-still='true'][data-still='true']
+  :is(.ytmls-full-size, .ytmls-full-close, #ytmls-more > summary) {
+  pointer-events: none;
 }
 html.music-glass-hide-scrollbar .ytmls-full-list {
   scrollbar-width: none;
@@ -2003,16 +1612,14 @@ html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar {
 }
 /* Fade clipped text at the top and bottom edges without changing lyric geometry: lines melt into the
    background instead of being cut off (the bottom fade is shorter; the next-song card in the outro
-   lies outside the list, so it stays clear). */
+   lies outside the list, so it stays clear). At the left the glow of a held word melts too: it was cut
+   off in a straight line. */
 #ytmls-list {
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent 4px,
-    #000 56px,
-    #000 calc(100% - 44px),
-    transparent 100%
-  );
+  --ytmls-side-fade: linear-gradient(to right, transparent 0, #000 9px);
+  mask-image:
+    linear-gradient(to bottom, transparent 0, transparent 4px, #000 56px, #000 calc(100% - 44px), transparent 100%),
+    var(--ytmls-side-fade);
+  mask-composite: intersect;
   line-height: 1.45;
 }
 .ytmls-line:not(.ytmls-active) {
@@ -2058,10 +1665,6 @@ html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar {
   opacity: 1;
 }
 
-/* Current lyrics stay crisp; upcoming word/row dimming is unchanged. */
-#ytmls-panel .ytmls-line.ytmls-active {
-  color: rgb(var(--ytmls-ink));
-}
 /* A soft outline keeps the white current line readable on bright covers.
    drop-shadow (not text-shadow) works with the clipped word-progress text. It is on each word, not
    on the line: on the line it was drawn again over the whole line at every frame while a word
@@ -2159,22 +1762,6 @@ html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar {
 #ytmls-fullscreen .ytmls-ruby rt {
   letter-spacing: 0.02em;
 }
-/* "中央" places a left-aligned lyrics column in the middle; "左" uses the full width from the left edge. */
-#ytmls-fullscreen[data-align='center'] > .ytmls-full-head,
-#ytmls-fullscreen[data-align='center'] > .ytmls-full-list {
-  box-sizing: border-box;
-  margin-inline: auto;
-}
-/* The column is as wide as the song's longest line, so the block sits in the middle. */
-#ytmls-fullscreen[data-align='center'] > .ytmls-full-list {
-  width: fit-content;
-  max-width: min(100%, 1280px);
-}
-#ytmls-fullscreen[data-align='center'] > .ytmls-full-head {
-  width: min(100%, 1280px);
-  justify-content: center;
-}
-
 /* Fullscreen: lyrics fade out at the top and bottom instead of running under the title. */
 #ytmls-fullscreen > .ytmls-full-head {
   margin-bottom: 8px;
@@ -2212,19 +1799,7 @@ html.music-glass-hide-scrollbar .ytmls-full-list::-webkit-scrollbar {
   }
 }
 
-/* Frosted glass for menus, panes and fullscreen controls (light and dark follow --ytmls-bg). */
-.ytmls-more-menu,
-#ytmls-tools-pane,
-#ytmls-track-offset-popover {
-  background: color-mix(in srgb, var(--ytmls-bg) 55%, transparent);
-  backdrop-filter: blur(24px) saturate(170%);
-  border: 1px solid rgba(var(--ytmls-ink), 0.16);
-  border-radius: 18px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
-    0 18px 44px rgba(0, 0, 0, 0.38);
-}
+/* Frosted glass for the fullscreen controls (menus and panes: liquid-glass.css). */
 .ytmls-full-size button,
 .ytmls-full-close {
   border: 1px solid rgba(255, 255, 255, 0.22);
@@ -2276,9 +1851,12 @@ html
   .ytmls-full-line.ytmls-near:not(.active) {
   filter: blur(1px);
 }
+/* The line under the pointer is clear to read, however far it is from the one being sung (!important: over
+   every level of the fading above). Not in fullscreen once the still pointer is hidden. */
 html #ytmls-panel .ytmls-line:not(.ytmls-active):hover,
-html #ytmls-fullscreen .ytmls-full-line:not(.active):hover {
+html #ytmls-fullscreen:not(.ytmls-full-idle:not(.ytmls-full-pointer)) .ytmls-full-line:not(.active):hover {
   filter: none !important;
+  opacity: 0.85 !important;
 }
 #ytmls-fullscreen .ytmls-full-line {
   padding-inline-end: 4%;
@@ -2339,32 +1917,16 @@ html #ytmls-fullscreen .ytmls-full-line:not(.active):hover {
 #ytmls-track-offset-popover .ytmls-track-offset-range:active::-webkit-slider-thumb {
   transform: scale(1.08);
 }
-#ytmls-track-offset-popover
-  :is(
-    .ytmls-track-offset-quick button,
-    .ytmls-track-offset-add,
-    .ytmls-track-offset-reset-all,
-    .ytmls-track-offset-close,
-    .ytmls-track-offset-delete
-  ) {
+#ytmls-track-offset-popover :is(.ytmls-track-offset-add, .ytmls-track-offset-reset-all, .ytmls-track-offset-close) {
   border: 1px solid rgba(var(--ytmls-ink), 0.16);
   border-radius: 999px;
   background: rgba(var(--ytmls-ink), 0.08);
-  color: var(--ytmls-text);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 #ytmls-track-offset-popover
-  :is(
-    .ytmls-track-offset-quick button,
-    .ytmls-track-offset-add,
-    .ytmls-track-offset-reset-all,
-    .ytmls-track-offset-close,
-    .ytmls-track-offset-delete
-  ):hover:not(:disabled) {
+  :is(.ytmls-track-offset-add, .ytmls-track-offset-reset-all, .ytmls-track-offset-close):hover:not(:disabled) {
   background: rgba(var(--ytmls-ink), 0.16);
 }
 #ytmls-track-offset-popover .ytmls-track-offset-group {
-  padding: 10px 12px;
   border-radius: 12px;
   background: rgba(var(--ytmls-ink), 0.06);
   border: 1px solid rgba(var(--ytmls-ink), 0.08);
@@ -2375,7 +1937,6 @@ html #ytmls-fullscreen .ytmls-full-line:not(.active):hover {
   font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  margin-bottom: 8px;
 }
 #ytmls-tools-pane :is(.ytmls-tools-primary, .ytmls-tools-secondary, .ytmls-tools-close, .ytmls-tool-button) {
   min-height: 34px;
@@ -2385,68 +1946,27 @@ html #ytmls-fullscreen .ytmls-full-line:not(.active):hover {
   font-weight: 650;
   border: 1px solid rgba(var(--ytmls-ink), 0.14);
   background: rgba(var(--ytmls-ink), 0.08);
-  color: var(--ytmls-text);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 #ytmls-tools-pane :is(.ytmls-tools-secondary, .ytmls-tools-close, .ytmls-tool-button):hover:not(:disabled) {
   background: rgba(var(--ytmls-ink), 0.16);
 }
 #ytmls-tools-pane .ytmls-tools-primary {
-  border-color: transparent;
   background: #ff4f6d;
   color: #fff;
 }
 #ytmls-tools-pane .ytmls-tools-primary:hover:not(:disabled) {
   background: #ff6680;
 }
-#ytmls-tools-pane :is(input[type='text'], input[type='number'], input:not([type]), textarea, select) {
+#ytmls-tools-pane
+  :is(input[type='text'], input[type='search'], input[type='number'], input:not([type]), textarea, select) {
   border: 1px solid transparent;
-  border-radius: 10px;
   background: rgba(var(--ytmls-ink), 0.08);
   color: var(--ytmls-text);
-}
-#ytmls-tools-pane :is(input[type='text'], input[type='number'], input:not([type]), textarea, select):focus {
-  border-color: transparent;
-  outline: 2px solid rgba(255, 79, 109, 0.75);
-  outline-offset: 0;
-}
-#ytmls-tools-pane .ytmls-candidate-row {
-  margin-top: 0;
-  padding: 6px;
-  gap: 6px;
-  background: rgba(var(--ytmls-ink), 0.06);
-  position: relative;
-}
-#ytmls-tools-pane .ytmls-candidate-row:not(.ytmls-candidate-row + .ytmls-candidate-row) {
-  margin-top: 6px;
-  border-radius: 14px 14px 0 0;
-}
-#ytmls-tools-pane .ytmls-candidate-row:not(:has(+ .ytmls-candidate-row)) {
-  border-radius: 0 0 14px 14px;
-}
-#ytmls-tools-pane
-  .ytmls-candidate-row:not(.ytmls-candidate-row + .ytmls-candidate-row):not(:has(+ .ytmls-candidate-row)) {
-  border-radius: 14px;
-}
-#ytmls-tools-pane .ytmls-candidate-row + .ytmls-candidate-row::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 14px;
-  right: 14px;
-  height: 1px;
-  background: rgba(var(--ytmls-ink), 0.1);
 }
 #ytmls-tools-pane .ytmls-candidate-item {
   border: 0;
   border-radius: 10px;
   background: transparent;
-}
-#ytmls-tools-pane .ytmls-candidate-item:hover {
-  background: rgba(var(--ytmls-ink), 0.08);
-}
-#ytmls-tools-pane .ytmls-candidate-item[data-active='true'] {
-  background: rgba(255, 79, 109, 0.16);
 }
 #ytmls-tools-pane .ytmls-candidate-pin {
   align-self: center;
@@ -2459,10 +1979,6 @@ html #ytmls-fullscreen .ytmls-full-line:not(.active):hover {
 ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button) {
   border: 1px solid rgba(var(--ytmls-ink), 0.18);
   background: rgba(var(--ytmls-ink), 0.08);
-  backdrop-filter: blur(14px) saturate(160%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    0 4px 12px rgba(0, 0, 0, 0.22);
 }
 ytmusic-player-bar :is(#ytmls-resync-button, #ytmls-track-offset-button):hover:not(:disabled),
 ytmusic-player-bar #ytmls-track-offset-button[aria-expanded='true'] {
@@ -2585,7 +2101,7 @@ html:not(.ytmls-extra-motion-disabled)
 }
 .ytmls-more-menu #ytmls-track-offset-button .ytmls-menu-value {
   font-variant-numeric: tabular-nums;
-  opacity: 0.62;
+  opacity: 0.86;
   font-weight: 500;
 }
 /* 診断情報: a quieter footer row. */
@@ -2594,19 +2110,16 @@ html:not(.ytmls-extra-motion-disabled)
   opacity: 0.78;
 }
 
-/* Panes under 歌詞候補 / その他 (candidates, manual search, editing, readings …): from the source
-   label's left edge to the buttons' right edge, and as tall as their content, so they do not scroll
-   inside. Only a pane taller than the whole lyrics area scrolls (the lyrics give way under it). */
+/* Panes under 歌詞候補 / その他 (candidates, manual search, editing, readings …): the lyrics'
+   whole width, from the tabs' left edge to the buttons' right edge (half as wide they left a hole beside
+   them), and as tall as their content, so they do not scroll inside. Only a pane taller than the whole lyrics area scrolls (the lyrics give way under it). */
 #ytmls-panel #ytmls-tools-pane {
+  box-sizing: border-box;
   margin-left: 0;
+  width: calc(100% - var(--ytmls-tools-inset, 0px));
   flex: 0 0 auto;
   /* The lyrics area's height less the row of buttons above (about 42px) and a little room. */
   max-height: calc(100% - 60px);
-}
-#ytmls-panel #ytmls-tools-pane:has(> .ytmls-reading-editor) {
-  width: auto;
-  max-width: none;
-  margin-left: 0;
 }
 
 /* ---------- Settings in the middle of the page (settings-overlay.js) ---------- */
@@ -2839,9 +2352,9 @@ html.ytmls-fullscreen-still #ytmls-panel :is(.ytmls-line, .ytmls-word) {
   animation: none !important;
 }
 
-/* The time a lyric line jumps to, small and faint at its top left (in the line's own top padding, so
-   nothing moves), while the mouse rests on it (practice.js sets data-time). After a short moment:
-   moving across the lines stays quiet. It follows the line's alignment. */
+/* The time a lyric line jumps to, small at its top left (in the line's own top padding, so
+   nothing moves), while the mouse is on it (practice-menu.js sets data-time). Almost at once:
+   a longer wait felt late. It follows the line's alignment. */
 @media (hover: hover) {
   :is(#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line)[data-time]:hover {
     position: relative;
@@ -2866,12 +2379,20 @@ html.ytmls-fullscreen-still #ytmls-panel :is(.ytmls-line, .ytmls-word) {
     text-align: inherit;
     white-space: nowrap;
     text-shadow: none;
-    color: rgba(var(--ytmls-ink, 255, 255, 255), 0.55);
-    animation: ytmls-line-time-in 0.25s ease 0.35s both;
+    color: rgba(var(--ytmls-ink, 255, 255, 255), 0.92);
+    animation: ytmls-line-time-in 0.12s ease-out 0.04s both;
+  }
+  /* The plate behind the line starts above the time (its edge ran through the numbers). */
+  #ytmls-panel .ytmls-line[data-time]:hover::before {
+    top: calc(var(--ytmls-time-top, calc(var(--ytmls-line-pad, 12px) - 12px)) - 4px);
   }
   #ytmls-fullscreen .ytmls-full-line[data-time]:hover::after {
     font-size: 12px;
-    color: rgb(255 255 255 / 0.6);
+    color: rgb(255 255 255 / 0.92);
+  }
+  /* The still pointer is hidden: no time left over the line it stopped on. */
+  #ytmls-fullscreen.ytmls-full-idle:not(.ytmls-full-pointer) .ytmls-full-line[data-time]:hover::after {
+    content: none;
   }
 }
 @keyframes ytmls-line-time-in {
@@ -2941,6 +2462,21 @@ html.ytmls-fullscreen-still #ytmls-panel :is(.ytmls-line, .ytmls-word) {
   color: transparent;
   -webkit-text-fill-color: transparent;
 }
+/* The fill is a background cut to the shape of the letters, and a background ends at its box: what a
+   letter reaches past it (the tail of y and j, the bar of t, the hook of f) was cut off straight. So
+   each box that is filled is a little larger, with a margin that takes the room back: the letters
+   stay where they are. Not above and below a word with furigana: it is not filled itself, and its
+   line would be drawn lower. */
+:is(#ytmls-panel, #ytmls-fullscreen)
+  :is(.ytmls-word, .ytmls-line-text, .ytmls-reading-plain, .ytmls-ruby > :is(rb, rt)) {
+  padding-inline: 0.08em;
+  margin-inline: -0.08em;
+}
+:is(#ytmls-panel, #ytmls-fullscreen)
+  :is(.ytmls-word:not([data-reading-parts='true']), .ytmls-line-text, .ytmls-reading-plain) {
+  padding-block: 0.12em;
+  margin-block: -0.12em;
+}
 html.music-glass
   :is(#ytmls-panel .ytmls-line.ytmls-active, #ytmls-fullscreen .ytmls-full-line.active)
   > .ytmls-line-text {
@@ -2987,8 +2523,8 @@ html[data-ytmls-lyrics-spacing='wide'] :is(#ytmls-panel .ytmls-line, #ytmls-full
   pointer-events: auto;
 }
 #ytmls-fullscreen .ytmls-full-corner:has(> #ytmls-more[open]) {
-  opacity: 1;
-  transition-duration: 0.2s;
+  --show: 1;
+  --show-time: 0.2s;
 }
 #ytmls-fullscreen .ytmls-full-corner:has(> #ytmls-more[open]) .ytmls-full-close {
   pointer-events: auto;
@@ -3005,11 +2541,15 @@ html[data-ytmls-lyrics-spacing='wide'] :is(#ytmls-panel .ytmls-line, #ytmls-full
 #ytmls-fullscreen #ytmls-more :is(.ytmls-size-presets, [data-icon='expand']) {
   display: none !important;
 }
-#ytmls-fullscreen #ytmls-more [data-icon='expand'] + .ytmls-menu-hint {
-  display: none !important;
-}
 #ytmls-fullscreen #ytmls-more .ytmls-more-menu {
   right: 0;
   left: auto;
   text-align: left;
+}
+
+/* After a reload on another page the song opens the Now Playing page for a moment (after-reload.js): unseen. */
+html.ytmls-reopening ytmusic-player-page {
+  opacity: 0 !important;
+  transition: none !important;
+  pointer-events: none !important;
 }

@@ -82,7 +82,7 @@ function addShortcutHints() {
     if (!el) continue;
     const label = `${shortcut.label}（${shortcut.keys}）`;
     el.setAttribute('aria-label', label);
-    el.setAttribute('aria-keyshortcuts', shortcut.keys.replace('⌘', 'Meta+').replace('⇧', 'Shift+'));
+    el.setAttribute('aria-keyshortcuts', shortcut.keys.replace('⌘', 'Meta+'));
   }
   const input = ui.searchBox?.querySelector('input');
   if (input) input.placeholder = `検索（${MOD}F）`;
@@ -150,9 +150,6 @@ function build() {
   ui.sideToggle = sideToggle;
   sideHead.append(sideToggle);
   sidebar.append(sideHead, searchBox, searchToggle, ui.nav);
-  // Shown when the pointer reaches the window's left edge, hidden once it has moved well to the
-  // right of the sidebar (sidePeekPointer). Position-based, not enter / leave: those fired again
-  // and again while the sidebar slid in under a still pointer, and it flickered.
   // Toolbar
   const toolbar = document.createElement('div');
   toolbar.className = 'ytmls-am-toolbar';
@@ -176,8 +173,6 @@ function build() {
     ),
     button('repeat', 'リピート', 'repeat', transport.repeat)
   );
-  // The sidebar stays out of the way (like the Mac's full screen player); the pointer at the
-  // window's left edge brings it over the page.
   left.append(menu, controls);
 
   const lcd = document.createElement('div');
@@ -194,7 +189,7 @@ function build() {
   info.type = 'button';
   info.className = 'ytmls-am-info';
   // No hover tooltip (it covered the display while reading the title); screen readers still get the name.
-  info.setAttribute('aria-label', '再生中の画面を開く・閉じる（Esc でも閉じる）');
+  info.setAttribute('aria-label', '再生画面を開く・閉じる（Esc）');
   ui.title = document.createElement('span');
   ui.title.className = 'ytmls-am-title';
   ui.subtitle = document.createElement('span');
@@ -225,8 +220,7 @@ function build() {
   const star = button('star', 'お気に入り（高評価）', 'star', () => {
     ui.star.dataset.pressedAt = String(Date.now());
     toggleLike();
-    setTimeout(updateNowPlaying, 250);
-    setTimeout(updateNowPlaying, 900);
+    for (const wait of [80, 250, 900]) setTimeout(updateNowPlaying, wait);
   });
   star.addEventListener('animationend', () => star.classList.remove('is-pop'));
   lcd.append(ui.art, placeholder, info, star, ui.elapsed, ui.remaining, ui.progress);
@@ -245,7 +239,9 @@ function build() {
     })
   );
 
-  toolbar.append(left, lcd, right);
+  // Only in the forms of player-looks.js: the way back (the display is no longer up there to press).
+  const close = button('close', '再生画面を閉じる（Esc）', 'down', closePlayerPage);
+  toolbar.append(close, left, lcd, right, buildUpNext());
   const scrim = document.createElement('div');
   scrim.className = 'ytmls-am-scrim';
   scrim.addEventListener('click', closeDrawer);

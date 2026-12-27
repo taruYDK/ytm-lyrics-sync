@@ -106,7 +106,7 @@ test('背景の設定を初期値に戻す also brings ジャケット背景 bac
 test('settings search: clicking a category does not first switch back to the old one', () => {
   const src = read('popup/settings-search.js');
   assert.match(src, /function clear\(restore = true\)/);
-  assert.match(src, /if \(restore\) \(links\.find/);
+  assert.match(src, /if \(restore\) content\.scrollTop = before;/);
   assert.match(
     src,
     /const plain = event\.button === 0 && !event\.ctrlKey && !event\.metaKey && !event\.shiftKey && !event\.altKey;/
@@ -114,7 +114,7 @@ test('settings search: clicking a category does not first switch back to the old
   assert.match(
     src,
     /clear\(!\(plain && event\.target\?\.closest\?\.\('a\[href\^="#settings-"\]'\)\)\)/,
-    'a ctrl/⌘ click goes back to the chosen category'
+    'a ctrl/⌘ click goes back to where the page was'
   );
 });
 
@@ -127,7 +127,6 @@ test('no duplicated aria attributes left', () => {
 });
 
 test('every round × is a drawn icon, centred with no padding', () => {
-  const src = name => fs.readFileSync(new URL(`../src/content/${name}`, import.meta.url), 'utf8');
   assert.match(featureSource('lyrics-panel'), /paneX\.innerHTML = '<svg viewBox="0 0 12 12"/);
   assert.doesNotMatch(featureSource('lyrics-panel'), /paneX\.textContent = "×"/);
   assert.match(featureSource('timing'), /class="ytmls-track-offset-close" aria-label="閉じる"><svg/);
@@ -291,16 +290,7 @@ test('button springs: the extension motion switch stops them; touch, pen and dis
 
 function lensPage({stored = {}, reducedMotion = false} = {}) {
   const listeners = {};
-  const changed = [];
   const classes = new Set();
-  const toggle = {
-    checked: false,
-    disabled: true,
-    listeners: {},
-    addEventListener(t, fn) {
-      this.listeners[t] = fn;
-    }
-  };
   const timers = [];
   const context = {
     document: {
@@ -321,7 +311,7 @@ function lensPage({stored = {}, reducedMotion = false} = {}) {
             }
           : fn;
       },
-      getElementById: id => (id === 'switchLensToggle' ? toggle : null)
+      getElementById: () => null
     },
     matchMedia: () => ({matches: reducedMotion, addEventListener() {}}),
     setTimeout: fn => {
@@ -331,7 +321,7 @@ function lensPage({stored = {}, reducedMotion = false} = {}) {
     clearTimeout() {},
     chrome: {
       storage: {
-        local: {get: (d, cb) => cb({...d, ...stored}), set: v => changed.push(v)},
+        local: {get: (d, cb) => cb({...d, ...stored})},
         onChanged: {
           addListener: fn => {
             context.onChanged = fn;
@@ -355,36 +345,29 @@ function lensPage({stored = {}, reducedMotion = false} = {}) {
     }
   };
   const input = {matches: sel => sel.includes('.switch input'), closest: () => box};
-  return {classes, toggle, changed, box, timers, flip: () => listeners.change({target: input}), context, listeners};
+  return {classes, box, timers, flip: () => listeners.change({target: input}), context, listeners};
 }
 
 test('switch lens: on by default, a flip gives the switch the lens class for a moment', () => {
   const t = lensPage();
   assert.equal(t.classes.has('ytmls-switch-lens'), true);
-  assert.equal(t.toggle.checked, true);
-  assert.equal(t.toggle.disabled, false);
   t.flip();
   assert.equal(t.box.list.has('is-lens'), true);
   t.timers.at(-1)();
   assert.equal(t.box.list.has('is-lens'), false, 'gone after 200 ms');
 });
 
-test('switch lens: off in the settings, with アニメーション off or reduced motion, the switches stay as before', () => {
-  for (const options of [
-    {stored: {ytmlsSwitchLens: false}},
-    {stored: {ytmlsExtraMotionEnabled: false}},
-    {reducedMotion: true}
-  ]) {
+test('switch lens: with アニメーション off or reduced motion, the switches stay as before; the old switch of its own counts no more', () => {
+  for (const options of [{stored: {ytmlsExtraMotionEnabled: false}}, {reducedMotion: true}]) {
     const t = lensPage(options);
     assert.equal(t.classes.has('ytmls-switch-lens'), false);
     t.flip();
     assert.equal(t.box.list.has('is-lens'), false);
   }
   const t = lensPage();
-  t.toggle.listeners.change({target: {checked: false}});
-  assert.equal(JSON.stringify(t.changed.at(-1)), '{"ytmlsSwitchLens":false}', 'the setting saves');
-  t.context.onChanged({ytmlsSwitchLens: {newValue: false}}, 'local');
+  t.context.onChanged({ytmlsExtraMotionEnabled: {newValue: false}}, 'local');
   assert.equal(t.classes.has('ytmls-switch-lens'), false, 'turning it off takes effect at once');
+  assert.equal(lensPage({stored: {ytmlsSwitchLens: false}}).classes.has('ytmls-switch-lens'), true);
 });
 
 test('switch lens: styles only under html.ytmls-switch-lens, loaded in the settings and on YouTube Music', () => {
@@ -399,14 +382,13 @@ test('switch lens: styles only under html.ytmls-switch-lens, loaded in the setti
     'the menu has ✓ items, no switch knobs'
   );
   assert.doesNotMatch(read('popup/popup.css'), /scale: 1\.5 1\.3/);
-  assert.match(read('popup/popup.html'), /id="switchLensToggle"/);
   assert.match(read('popup/popup.html'), /<script src="..\/shared\/switch-lens\.js"><\/script>/);
   assert.ok(JSON.parse(read('manifest.json')).content_scripts.some(c => c.js?.includes('shared/switch-lens.js')));
 });
 
 test('slider lens: settings, timing and volume knobs are a wide lens only while held, stretched by speed', () => {
   const stretch =
-    /scale\(calc\(2(\.1)? \* \(1 \+ var\(--ytmls-lens-stretch, 0\)\)\), calc\((1\.75|2\.1) \* \(1 - var\(--ytmls-lens-stretch, 0\) \* \.45\)\)\)/;
+    /scale\(calc\((2|1\.6) \* \(1 \+ var\(--ytmls-lens-stretch, 0\)\)\), calc\((1\.75|1\.6) \* \(1 - var\(--ytmls-lens-stretch, 0\) \* \.45\)\)\)/;
   assert.match(
     read('popup/popup.css'),
     /html\.ytmls-switch-lens input\[type=\"range\"\]:not\(:disabled\):is\(:active, \.is-lens\)::-webkit-slider-thumb \{\s*transform: scale\(\s*calc\(2 \*/
@@ -417,11 +399,10 @@ test('slider lens: settings, timing and volume knobs are a wide lens only while 
   );
   assert.match(
     read('styles/apple-shell.css'),
-    /\.ytmls-am-volume-slider:is\(\.is-dragging, \.is-lens\) \.ytmls-am-volume-knob \{[^}]*width: 16px;[^}]*transform: scale\(calc\(2\.1 \*/
+    /\.ytmls-am-volume-slider:is\(\.is-dragging, \.is-lens\) \.ytmls-am-volume-knob \{[^}]*width: 16px;[^}]*transform: scale\(calc\(1\.6 \*/
   );
   for (const name of ['popup/popup.css', 'styles/liquid-glass.css', 'styles/apple-shell.css'])
     assert.match(read(name), stretch, name);
-  assert.match(read('popup/popup.html'), /スイッチとスライダーのガラスの動き/);
 });
 
 test('slider lens: dragging fast stretches the lens, stopping or letting go fills it out again', () => {
@@ -447,7 +428,7 @@ test('slider lens: dragging fast stretches the lens, stopping or letting go fill
   assert.equal(props.get('--ytmls-lens-stretch'), '0.000', 'stopped: back to the round lens');
   t.listeners.pointerup();
   assert.equal(props.has('--ytmls-lens-stretch'), false, 'let go: nothing left on the slider');
-  const off = lensPage({stored: {ytmlsSwitchLens: false}});
+  const off = lensPage({stored: {ytmlsExtraMotionEnabled: false}});
   off.listeners.pointerdown({button: 0, target, clientX: 0, timeStamp: 0});
   off.listeners.pointermove({clientX: 80, timeStamp: 16});
   assert.equal(props.has('--ytmls-lens-stretch'), false, 'setting off: no stretch');
@@ -602,7 +583,7 @@ test('settings search: a clear drop buds off when typing, melts back when emptie
   );
 });
 
-test('review fixes: visible clear ×, live motion switch, lens setting save failure, ready only on a real answer', () => {
+test('review fixes: visible clear ×, live motion switch, ready only on a real answer', () => {
   assert.match(
     read('popup/popup.css'),
     /\.search-clear \{[^}]*background: var\(--mac-sub\); color: var\(--mac-window\);/
@@ -610,10 +591,6 @@ test('review fixes: visible clear ×, live motion switch, lens setting save fail
   assert.match(
     read('popup/settings-search.js'),
     /chrome\.storage\.onChanged\.addListener\(\(changes, area\) => \{ if \(area === 'local' && changes\.ytmlsExtraMotionEnabled\)/
-  );
-  assert.match(
-    read('shared/switch-lens.js'),
-    /chrome\.storage\.local\.set\(\{ytmlsSwitchLens: value\}, \(\) => \{ if \(chrome\.runtime\.lastError\) failed\(\); \}\);/
   );
   assert.match(
     read('background/readings-offscreen.js'),
@@ -762,6 +739,19 @@ test('account menu: no scroll bars, nothing sideways, still scrolls in a short w
   );
 });
 
+test('home and browse pages: headings 24px everywhere, words no larger than this screen’s, covers untouched', () => {
+  const css = read('styles/apple-shell.css').replace(/\s+/g, ' ');
+  const size = (selector, px) =>
+    assert.match(css, new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{[^}]*font-size: ${px}px`));
+  size('ytmusic-carousel-shelf-basic-header-renderer :is(.title, .title a):not(#_)', 24);
+  size('ytmusic-two-row-item-renderer :is(.title, .title a):not(#_)', 15);
+  size('ytmusic-two-row-item-renderer :is(.subtitle, .subtitle a):not(#_)', 14);
+  size('ytmusic-responsive-list-item-renderer :is(.title, .title a):not(#_)', 15);
+  // Only the explore page's four large buttons (with an icon): the genres' text stays as it is.
+  size('ytmusic-navigation-button-renderer button:has(> yt-icon):not(#_)', 16);
+  assert.match(css, /ytmusic-navigation-button-renderer button > yt-icon ~ yt-formatted-string:not\(#_\)/);
+});
+
 test('account menu: the wrappers around it draw nothing and do not scroll; one highlight per row', () => {
   const css = read('styles/apple-shell.css');
   assert.match(
@@ -776,8 +766,27 @@ test('account menu: the wrappers around it draw nothing and do not scroll; one h
   assert.match(css, /:hover tp-yt-paper-item \{ background: rgb\(255 255 255 \/ \.1\) !important; \}/);
   assert.match(
     css,
+    /ytmusic-multi-page-menu-renderer :is\(ytmusic-compact-link-renderer, ytd-compact-link-renderer\) \{\s*background: transparent !important;\s*\}/,
+    'YouTube Music lights the row itself too, with square corners'
+  );
+  assert.match(
+    css,
     /ytmusic-toggle-menu-service-item-renderer\) :is\(a, #endpoint\) \{\n\s*padding: 0 !important; background: transparent !important;/
   );
+});
+
+test('account menu: its rows are those of the song menus (32px, a 16px icon at 10px, 13px words)', () => {
+  const css = read('styles/apple-shell.css').replace(/\s+/g, ' ');
+  const menu = 'html\\.ytmls-am ytmusic-multi-page-menu-renderer';
+  assert.match(
+    css,
+    /tp-yt-paper-item \{ min-height: 32px !important; height: auto !important; padding: 0 10px !important;/
+  );
+  assert.match(css, new RegExp(`${menu} yt-icon \\{ width: 16px !important; height: 16px !important;`));
+  assert.match(css, new RegExp(`${menu} #content-icon \\{[^}]*margin-right: 12px !important;`));
+  assert.match(css, new RegExp(`${menu} :is\\(yt-formatted-string, \\.title\\) \\{ font-size: 13px !important;`));
+  assert.match(css, new RegExp(`${menu} ytd-account-item-section-renderer #header \\{[^}]*border: 0 !important;`));
+  assert.doesNotMatch(css, /#4da3ff/, 'the accent colour, as in the notices, not YouTube blue');
 });
 
 test('account menu: closing shrinks it back toward the button over 200 ms instead of vanishing', () => {
@@ -911,6 +920,48 @@ test('song menus: a row YouTube Music hides (its inner item hidden) takes no roo
   assert.match(css, /ytmusic-menu-service-item-download-renderer\):not\(#_\) \{ min-height: 0 !important; \}/);
 });
 
+test('YouTube Music’s notices: a closed one is not left unseen over the × of the next', () => {
+  const css = read('styles/apple-shell.css').replace(/\s+/g, ' ');
+  assert.match(css, /animation: ytmls-am-toast-drop [^;]* backwards;/);
+  assert.match(css, /tp-yt-paper-toast:not\(\.paper-toast-open, \[opened\]\) \{ pointer-events: none !important; \}/);
+});
+
+test('a press on the video reaches YouTube Music’s own layer only (it paused and played again at once)', () => {
+  const css = read('styles/music-glass.css').replace(/\s+/g, ' ');
+  assert.match(
+    css,
+    /ytmusic-player:not\(\[video-mode\]\) \.song-media-controls, \.music-glass ytmusic-player\[is-advertisement-playing\] \.song-media-controls \{ display: none !important; \}/
+  );
+  assert.doesNotMatch(css, /ytmusic-player \.song-media-controls \{ display: none/);
+  assert.doesNotMatch(
+    css,
+    /\[video-mode\]:not\(\[is-advertisement-playing\]\) \.song-media-controls \{[^}]*display: none/
+  );
+});
+
+test('YouTube Music’s own offers are in the lower right corner, not over the playback buttons', () => {
+  const css = read('styles/apple-shell.css').replace(/\s+/g, ' ');
+  assert.match(
+    css,
+    /html\.ytmls-am ytmusic-mealbar-promo-renderer \{ position: fixed !important; inset: auto 24px 24px auto !important;/
+  );
+});
+
+test('song menus: the icons and the words of every kind of row begin at the same place', () => {
+  const css = fs
+    .readFileSync(new URL('../extension/styles/apple-shell.css', import.meta.url), 'utf8')
+    .replace(/\s+/g, ' ');
+  assert.match(
+    css,
+    /:is\(ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer\):not\(#_\) \{ padding: 0 16px 0 10px !important; \}/
+  );
+  assert.match(
+    css,
+    /yt-icon:is\(\.icon, \.primary-entry-icon, \.secondary-entry-icon\):not\(#_\) \{ flex: none; margin: 8px 12px 8px 0 !important; \}/
+  );
+  assert.match(css, /\.text:not\(#_\) \{ margin: 0 !important; \}/);
+});
+
 test('lyric hover plate fits: desktop lyrics keep a 12px left margin, the plate reaches 10px into it', () => {
   assert.match(
     read('styles/lyrics-position.css'),
@@ -1011,7 +1062,7 @@ test("和訳: a Japanese translation under each line of foreign lyrics, from the
   assert.match(read('styles/liquid-glass.css'), /#ytmls-more \[data-icon="translate"\]/);
 });
 
-test('Apple-style toolbar motions: play/pause morph, 次へ/前へ slide, artwork crossfade, volume waves, page rise, shuffle/repeat hop', () => {
+test('Apple-style toolbar motions: play/pause morph, 次へ/前へ slide, artwork crossfade, volume waves, page rise', () => {
   const js = read('page/apple-shell.js');
   const css = read('styles/apple-shell.css');
   assert.match(js, /else swapIcon\(ui\.play, playing \? ICONS\.pause : ICONS\.play\);/);
@@ -1025,14 +1076,13 @@ test('Apple-style toolbar motions: play/pause morph, 次へ/前へ slide, artwor
     js,
     /page\.animate\(\[\{opacity: 0, transform: 'translateY\(14px\)'\}, \{opacity: 1, transform: 'none'\}\]/
   );
-  assert.match(js, /if \(ui\.shuffle\.dataset\.on === 'false' && shuffleIsOn\) hopIcon\(ui\.shuffle\);/);
   assert.match(
     js,
     /if \(!old \|\| motionStill\(\) \|\| typeof old\.animate !== 'function'\) \{ button\.innerHTML = html; return; \}/,
     'no motion: the icon simply changes'
   );
   assert.match(css, /\.ytmls-am-volume-icon\[data-muted="true"\] \.ytmls-slash \{ stroke-dashoffset: 0; \}/);
-  assert.match(css, /\.ytmls-am-btn > svg \{ grid-area: 1 \/ 1; \}/);
+  assert.match(css, /:is\(\.ytmls-am-btn, \.ytmls-full-transport > button\) > svg \{ grid-area: 1 \/ 1; \}/);
   assert.doesNotMatch(js, /function volumeIcon|speakerLow|speakerMuted/, 'the old volume icons are gone');
 });
 
@@ -1088,10 +1138,10 @@ test('reading/translation note does not push the lyric tool buttons', () => {
   assert.match(css, /#ytmls-tools \{ position: relative; \}/);
 });
 
-test('translation note also shows under the 和訳 switch, as the second line of its row', () => {
+test('translation note also shows in the menu, as a line under its tiles (和訳 is the last of them)', () => {
   const practice = featureSource('practice');
   assert.match(practice, /showLyricsReadingStatus\(menuOpen\?'':text\);showTranslationMenuNote\(text\);/);
-  assert.match(practice, /button\[data-setting="showTranslation"\] \.ytmls-menu-name/);
+  assert.match(practice, /button\[data-setting="showTranslation"\]'\);[\s\S]{0,400}tile\.after\(note\);/);
   assert.match(practice, /note\.className='ytmls-menu-sub'/);
 });
 
@@ -1108,6 +1158,37 @@ test('Mac-style search moves in the app through the bridge (no reload that asks 
   // The reload is the last way, after the bridge and the native field.
   const run = shell.slice(shell.indexOf('function runSearch'), shell.indexOf('function guideButton'));
   assert.ok(run.indexOf('bridge.send') > run.indexOf('const byField'));
+});
+
+test('Mac-style search: opening an artist from the results quickly is not taken back to the search', () => {
+  const src = fs.readFileSync(new URL('../src/apple-shell/sidebar.js', import.meta.url), 'utf8');
+  const code = src.slice(src.indexOf('let searchId'), src.indexOf('function guideButton'));
+  const run = (landsOn, bridge = true) => {
+    const timers = [];
+    const typed = [];
+    let answer;
+    const context = vm.createContext({
+      URLSearchParams,
+      Event: class {},
+      KeyboardEvent: class {},
+      location: {href: 'https://m/', pathname: '/', search: '', assign: url => typed.push(url)},
+      closeDrawer() {},
+      q: () => ({dispatchEvent: () => typed.push('typed')}),
+      setTimeout: fn => timers.push(fn),
+      bridge: bridge && {
+        listen: fn => ((answer = fn), () => {}),
+        send: ({payload}) => answer({type: 'search-result', payload: {id: payload.id, ok: true}})
+      }
+    });
+    vm.runInContext(code + "\nrunSearch('歌');", context);
+    if (landsOn) Object.assign(context.location, {href: 'https://m' + landsOn, pathname: landsOn});
+    while (timers.length) timers.shift()();
+    return typed;
+  };
+  assert.deepEqual(run('/channel/abc'), []);
+  assert.deepEqual(run('/channel/abc', false), ['typed', 'typed']);
+  // Nothing moved at all: the field, then the reload, are still tried.
+  assert.deepEqual(run(null), ['typed', 'typed', '/search?q=%E6%AD%8C']);
 });
 
 test('notes over the lyrics do not stay: reading steps wait, results go by themselves; no sideways page', () => {
@@ -1133,10 +1214,7 @@ test('moving background: the cover average colour under the shapes (no dark gaps
 test('全画面で表示 opens without lyrics too, with a note and the playing song name', () => {
   const practice = featureSource('practice');
   assert.match(practice, /if \(!STATE\.enabled \|\| practiceFullscreen \|\| !practiceHasSong\(\)\) return;/);
-  assert.match(
-    practice,
-    /button\.classList\.contains\('ytmls-menu-reset'\)\?!ready:!\(STATE\.enabled&&practiceHasSong\(\)\)/
-  );
+  assert.match(practice, /if \(full\) full\.disabled = !\(STATE\.enabled && practiceHasSong\(\)\);/);
   assert.match(practice, /main\.textContent='この曲の歌詞はありません'/);
   assert.match(practice, /navigator\.mediaSession\?\.metadata/);
 });

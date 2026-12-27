@@ -23,7 +23,8 @@ const prefetchState = {
   result: '-',
   ms: 0,
   waiting: '',
-  cacheKey: ''
+  cacheKey: '',
+  nextId: ''
 };
 
 // Lyrics found ahead, by video id (a few songs): checkTrackChange takes them when the song starts
@@ -117,7 +118,13 @@ function nextQueueSong(ids, currentId = getAuthoritativeVideoId()) {
     ? ids.findIndex(item => item?.videoId === currentId)
     : items.findIndex(el => el.hasAttribute('selected'));
   if (at < 0) return null;
-  for (let i = at + 1; i < items.length; i++) {
+  // すべてリピート: after the last song of the queue comes its first, not the suggestions under it.
+  const suggested = item => Boolean(item.closest?.('#automix-contents'));
+  let order = items.map((_, i) => i).slice(at + 1);
+  if (typeof outroRepeatMode === 'function' && outroRepeatMode() === 'all' && !suggested(items[at])) {
+    order = [...order, ...items.map((_, i) => i).slice(0, at)].filter(i => !suggested(items[i]));
+  }
+  for (const i of order) {
     // The video version of a song sits right after it in the queue, hidden (#counterpart-renderer,
     // like apple-shell.js's 次の曲をのぞく): the same song, not the next one.
     if (items[i].closest?.('#counterpart-renderer')) continue;
@@ -268,6 +275,7 @@ async function maybePrefetchNextLyrics() {
       prefetchState.result = 'no-next';
       return;
     }
+    prefetchState.nextId = song.videoId;
     prefetchState.next = `${song.title} / ${song.artist}`;
     prefetchState.result = 'searching';
     prefetchState.result = await prefetchLyricsFor(song);
@@ -281,6 +289,14 @@ async function maybePrefetchNextLyrics() {
     prefetchState.ms = Math.round(performance.now() - started);
     prefetchState.running = false;
   }
+}
+// Another song comes next than the one looked up (シャッフル, a changed queue): that one is looked up too.
+function prefetchChangedNext(videoId) {
+  if (prefetchState.running || prefetchState.forKey !== STATE.lastTrackKey) return;
+  if (!prefetchState.nextId || prefetchState.nextId === videoId) return;
+  prefetchState.tries = 0;
+  prefetchState.lastTryAt = -Infinity;
+  void maybePrefetchNextLyrics();
 }
 function prefetchDiagnostics() {
   return `songStart=${STATE.lastCacheLookup || '-'} startKey="${STATE.lastCacheLookupKey || '-'}" aheadKey="${prefetchState.cacheKey || '-'}" on=${STATE.prefetchNextLyrics !== false} waiting=${prefetchState.waiting || '-'} next="${prefetchState.next || '-'}" result=${prefetchState.result} ms=${prefetchState.ms} tries=${prefetchState.tries} running=${prefetchState.running}`;

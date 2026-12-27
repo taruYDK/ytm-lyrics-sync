@@ -6,14 +6,21 @@
 // the setting 曲の終わりに次の曲を表示 off (sync outroNextSong).
 let outroNextToken = 0;
 let outroNextSong = null;
+let outroNextMisses = 0;
+let outroRepeatSeen = '';
 
-function outroRepeatsOne() {
-  const bar = document.querySelector('ytmusic-player-bar');
+// 'one', 'all' or '' (off, or not known).
+function outroRepeatMode() {
+  const bar = document.querySelector('ytmusic-player-bar') || document.querySelector('ytmusic-miniplayer');
   const attr = String(bar?.getAttribute('repeat-mode') || '').toUpperCase();
-  if (attr) return attr === 'ONE';
-  const button = bar?.querySelector('.repeat');
+  if (attr) return attr === 'ONE' ? 'one' : attr === 'ALL' ? 'all' : '';
+  const button = bar?.querySelector('.repeat, .ytmusicPlayerControlsRepeatButton button');
   const label = button?.getAttribute('title') || button?.getAttribute('aria-label') || '';
-  return /1|one|１/i.test(label);
+  if (/1|one|１/i.test(label)) return 'one';
+  return /すべて|全曲|\ball\b/i.test(label) ? 'all' : '';
+}
+function outroRepeatsOne() {
+  return outroRepeatMode() === 'one';
 }
 
 function outroFirstLine(videoId) {
@@ -44,7 +51,7 @@ function refreshOutroNextLyrics(videoId) {
   const song = outroNextSong;
   if (!song || !videoId || song.videoId !== videoId) return;
   Object.assign(song, outroLyricsKnown(videoId));
-  for (const card of document.querySelectorAll('.ytmls-outro-next:not(.is-leaving)')) {
+  for (const card of document.querySelectorAll('.ytmls-outro-next:not(.is-leaving), .ytmls-am-upnext.is-outro')) {
     if (card.dataset.song === videoId) fillOutroNextLyrics(card, song);
   }
 }
@@ -61,14 +68,24 @@ function fillOutroNextLyrics(card, song) {
   lyrics.textContent = song.lyrics === 'yes' ? '歌詞あり' : song.lyrics === 'no' ? '歌詞なし' : '';
 }
 
+function clearOutroNext() {
+  outroNextSong = null;
+  outroNextMisses = 0;
+  watchOutroCountdown(null);
+  hideOutroNextCards();
+}
+function outroPlayingId() {
+  return typeof getAuthoritativeVideoId === 'function' ? String(getAuthoritativeVideoId() || '') : '';
+}
+// Shows the card, or, with one already there, looks whether it is still right (checkSongEnd, about once a
+// second): シャッフル or a changed queue puts another song on it, 1 曲リピート takes it away.
 async function showOutroNext(on) {
   const token = ++outroNextToken;
   if (!on) {
-    outroNextSong = null;
-    watchOutroCountdown(null);
-    hideOutroNextCards();
+    clearOutroNext();
     return;
   }
+  outroNextTriedAt = performance.now();
   if (
     !STATE.enabled ||
     STATE.outroNextSong === false ||
@@ -76,63 +93,93 @@ async function showOutroNext(on) {
     typeof nextQueueSong !== 'function' ||
     typeof requestQueueIds !== 'function'
   ) {
+    if (outroNextSong) clearOutroNext();
     return;
   }
   const trackKey = STATE.lastTrackKey;
+  const playing = outroPlayingId();
   let song = null;
   try {
     song = nextQueueSong(await requestQueueIds());
   } catch (_) {
     song = null;
   }
-  if (token !== outroNextToken || !STATE.lyricsOutro || STATE.lastTrackKey !== trackKey || !song) return;
-  // Where the countdown bar starts: the moment the outro began (it fills up to the song's end).
+  // The song changing meanwhile: its card stays as it is, to fly to the big cover.
+  if (token !== outroNextToken || !nextSongDue() || STATE.lastTrackKey !== trackKey || outroPlayingId() !== playing) {
+    return;
+  }
+  if (!song) {
+    // Once can be the queue being redrawn (シャッフル): the card goes only at the second time.
+    if (outroNextSong && ++outroNextMisses > 1) clearOutroNext();
+    return;
+  }
+  outroNextMisses = 0;
+  if (typeof prefetchChangedNext === 'function') prefetchChangedNext(song.videoId);
+  if (outroNextSong?.videoId === song.videoId) {
+    // The form of the screen changed meanwhile (再生画面の形, a narrower window): to where it belongs now.
+    if (Boolean(outroUpNextRow()) !== outroInUpNext) placeOutroNextCards();
+    return;
+  }
   const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
-  const from = typeof getAuthoritativePlaybackTime === 'function' ? Number(getAuthoritativePlaybackTime(media)) : NaN;
+  // Where the countdown bar starts: the moment the outro began (it fills up to the song's end). Another
+  // song on the card does not start it anew.
+  const time = typeof getAuthoritativePlaybackTime === 'function' ? Number(getAuthoritativePlaybackTime(media)) : NaN;
+  const from = outroNextSong ? outroNextSong.from : time;
+  if (outroNextSong) hideOutroTint();
   outroNextSong = {...song, ...outroLyricsKnown(song.videoId), from};
   watchOutroCountdown(media);
   placeOutroNextCards();
 }
 
-// A song without lyrics has no "after the last line" (tracking.js lyricsOutroReached never runs), so
-// its card never came. For it, the last 20 seconds count as the outro (songs over 40 s). Only the
-// card: the panel's dimming of the lyrics (data-outro) stays off, it would dim この曲の歌詞はありません.
+// The outro (STATE.lyricsOutro, tracking.js) starts after the last sung line, so some songs never had one
+// and their card never came: without lyrics, with lyrics without times, and sung to the very end. For them
+// the end of the song counts: the last 20 seconds, or the last 10 where there are lyrics to read (songs
+// over 40 s). Only the card: the lyrics are not dimmed (data-outro stays off).
 const NO_LYRICS_OUTRO_SECONDS = 20;
-let noLyricsOutroTriedAt = 0;
-let noLyricsSongId = '';
-let noLyricsSongSince = 0;
-function checkNoLyricsOutro() {
-  if (STATE.lines?.length) return; // the lyrics' own outro (tracking.js) decides
+const LYRICS_END_SECONDS = 10;
+let songEndNear = false;
+let outroNextTriedAt = 0;
+let songEndId = '';
+let songEndIdSince = 0;
+function nextSongDue() {
+  return Boolean(STATE.lyricsOutro || songEndNear);
+}
+// The card and its colour go now (the extension turned off, the lines drawn anew).
+function endNextSong() {
+  if (!nextSongDue()) return;
+  songEndNear = false;
+  setLyricsOutro(false);
+}
+function checkSongEnd() {
   const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
   const duration = Number(typeof getAuthoritativeDuration === 'function' ? getAuthoritativeDuration(media) : NaN);
   const time = Number(typeof getAuthoritativePlaybackTime === 'function' ? getAuthoritativePlaybackTime(media) : NaN);
   // Just after the song changes, the player can keep the last song's end time for a moment: that is not
   // this song's end (a card for the song after next came up and went).
   const id = typeof getAuthoritativeVideoId === 'function' ? String(getAuthoritativeVideoId() || '') : '';
-  if (id !== noLyricsSongId) {
-    noLyricsSongId = id;
-    noLyricsSongSince = performance.now();
+  if (id !== songEndId) {
+    songEndId = id;
+    songEndIdSince = performance.now();
   }
-  const settled = performance.now() - noLyricsSongSince > 3000;
-  const outro =
+  const settled = performance.now() - songEndIdSince > 3000;
+  const seconds = STATE.lines?.length ? LYRICS_END_SECONDS : NO_LYRICS_OUTRO_SECONDS;
+  const was = nextSongDue();
+  songEndNear =
     settled &&
     Number.isFinite(duration) &&
     duration > 40 &&
     Number.isFinite(time) &&
-    time >= duration - NO_LYRICS_OUTRO_SECONDS &&
+    time >= duration - seconds &&
     time < duration;
-  if (STATE.lyricsOutro === outro) {
-    // Still in the outro and no card yet: the first try gave up (the song's details changed while its
-    // lyrics were still being looked for, or the queue did not answer). Try again every 2 s.
-    if (outro && !outroNextSong && performance.now() - noLyricsOutroTriedAt > 2000) {
-      noLyricsOutroTriedAt = performance.now();
-      void showOutroNext(true);
-    }
-    return;
+  const due = nextSongDue();
+  if (was === due) {
+    // Due: looked at again every second (no card yet: the queue did not answer; or シャッフル was pressed),
+    // and at once when リピート is pressed. Not while the song is changing.
+    if (!due || !settled) return;
+    if (outroRepeatMode() === outroRepeatSeen && performance.now() - outroNextTriedAt < 1000) return;
   }
-  STATE.lyricsOutro = outro;
-  noLyricsOutroTriedAt = performance.now();
-  void showOutroNext(outro);
+  outroRepeatSeen = outroRepeatMode();
+  void showOutroNext(due);
 }
 
 // ---------- 次の曲カードのジャケットが、大きいジャケットへ飛んでいく ----------
@@ -172,12 +219,14 @@ function outroCardPlace(card) {
     return null;
   }
   const rect = img.getBoundingClientRect();
-  if (rect.width < 16 || !card.classList.contains('is-on')) return null;
+  const upNext = card.classList.contains('is-outro');
+  if (rect.width < 16 || !(upNext || card.classList.contains('is-on'))) return null;
   return {
     videoId: card.dataset.song,
     rect,
     img,
-    src: img.currentSrc || img.src,
+    src: (upNext && card.dataset.art) || img.currentSrc || img.src,
+    stays: upNext,
     radius: parseFloat(getComputedStyle(img).borderTopLeftRadius) || 9,
     fullscreen: Boolean(card.closest('#ytmls-fullscreen')),
     at: performance.now()
@@ -208,15 +257,18 @@ function outroFlightTarget() {
   const img = player.querySelector('#song-image img');
   return img ? {img, host: player.querySelector('#song-image') || img} : null;
 }
+// Skipped on while a copy is still there: it is the picture of a song that is over.
+function endOldOutroFlight(videoId) {
+  if (videoId && outroFlightRunning && outroFlightRunning.videoId !== videoId) outroFlightRunning.finish();
+}
 function checkOutroCoverFlight() {
   if (outroCoverFlight && performance.now() - outroCoverFlight.at > 3000) outroCoverFlight = null;
-  if (
-    outroCoverFlight &&
-    typeof getAuthoritativeVideoId === 'function' &&
-    String(getAuthoritativeVideoId() || '') === outroCoverFlight.videoId
-  ) {
-    startOutroCoverFlight(outroCoverFlight.videoId);
-  }
+  // The player's own latest word: the settled id (getAuthoritativeVideoId) follows a little later, and
+  // named a song already skipped. Only as the song begins: later, a picture flew over a song well under way.
+  const now = STATE.playerSnapshot;
+  if (!outroCoverFlight || now?.videoId !== outroCoverFlight.videoId) return;
+  if (Number(now.currentTime) > 1.2) outroCoverFlight = null;
+  else startOutroCoverFlight(outroCoverFlight.videoId);
 }
 let outroFlownVideoId = '';
 let outroFlownAt = 0;
@@ -228,7 +280,10 @@ function outroFlightStart(videoId) {
       ? practiceFullscreen
       : null;
   const view = fullscreen || (typeof panelEl !== 'undefined' ? panelEl : null);
-  const card = view?.querySelector?.(`:scope > .ytmls-outro-next[data-song="${CSS.escape(videoId)}"]`);
+  const song = `[data-song="${CSS.escape(videoId)}"]`;
+  const card =
+    view?.querySelector?.(`:scope > .ytmls-outro-next${song}`) ||
+    (fullscreen ? null : document.querySelector(`.ytmls-am-upnext.is-outro${song}`));
   const noted = outroCoverFlight;
   outroCoverFlight = null;
   return outroCardPlace(card) || (noted?.videoId === videoId && performance.now() - noted.at < 3000 ? noted : null);
@@ -276,7 +331,14 @@ function fadeOutUnderGhost({style}, relayout) {
   };
 }
 
+// The same picture at another size has another address: compared without its size.
+function outroPicture(src) {
+  const text = String(src || '');
+  return /^https?:/.test(text) ? text.replace(/[?#].*$/, '').replace(/=[^/=]*$|\/[^/]*\.(?:jpe?g|webp)$/, '') : text;
+}
+
 function startOutroCoverFlight(videoId) {
+  endOldOutroFlight(videoId);
   // Once per song change: the card's place noted as it goes (after the flight began) must not start a
   // second one. Only for a few seconds: the same song coming round again later (a playlist on repeat)
   // flies again.
@@ -286,16 +348,18 @@ function startOutroCoverFlight(videoId) {
   if (!from) return;
   outroFlownVideoId = videoId;
   outroFlownAt = performance.now();
-  // Off with the setting 曲が変わるときジャケットを飛ばす (sync outroCoverFlight): the usual change.
-  if (STATE.outroCoverFlight === false) return;
+  // Nor onto the artwork melted into the window (全画面：溶かす): as large as that, the copy flew
+  // over the title and the controls.
+  const view = typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected ? practiceFullscreen : null;
+  if (view?.melt) return;
   if (typeof playerFeedbackEnabled === 'function' && !playerFeedbackEnabled()) return;
   const target = outroFlightTarget();
   const to = target?.img.getBoundingClientRect();
   if (!to || !outroCoverShows(target.img, to)) return;
 
   const ghost = createOutroGhost(from, target, to);
-  // The card's cover leaves the card (it is the one flying).
-  if (from.img?.isConnected) from.img.style.visibility = 'hidden';
+  // The card's cover leaves the card (it is the one flying). 「カード」's own row goes on to the song after.
+  if (from.img?.isConnected && !from.stays) from.img.style.visibility = 'hidden';
   const shownSrc = () => target.img.currentSrc || target.img.src || '';
   const startSrc = shownSrc();
   const run = {videoId};
@@ -309,13 +373,16 @@ function startOutroCoverFlight(videoId) {
     ghost.remove();
     if (outroFlightRunning === run) outroFlightRunning = null;
   };
-  // Landed: wait until the big cover shows the new picture (up to 1.2 s), then the copy gives way.
+  run.finish = finish;
+  // Landed: wait until the big cover shows the new picture (up to 1.2 s), then the copy gives way. Often
+  // the page has changed it before the flight began: then there is nothing to wait for.
   const land = () => {
     const landedAt = performance.now();
     const check = () => {
       if (ended) return;
       const src = shownSrc();
-      const changed = src && src !== startSrc && target.img.complete && target.img.naturalWidth;
+      const isNew = src !== startSrc || outroPicture(src) === outroPicture(from.src);
+      const changed = src && isNew && target.img.complete && target.img.naturalWidth;
       if (!changed && performance.now() - landedAt <= 1200) {
         requestAnimationFrame(check);
         return;
@@ -354,7 +421,9 @@ function watchOutroCountdown(media) {
 }
 function syncOutroCountdown() {
   const song = outroNextSong;
-  const bars = document.querySelectorAll('.ytmls-outro-next:not(.is-leaving) .ytmls-outro-next-bar');
+  const bars = document.querySelectorAll(
+    ':is(.ytmls-outro-next:not(.is-leaving), .ytmls-am-upnext.is-outro) .ytmls-outro-next-bar'
+  );
   if (!bars.length) return;
   const media = typeof getVideoElement === 'function' ? getVideoElement() : null;
   const duration = typeof getAuthoritativeDuration === 'function' ? Number(getAuthoritativeDuration(media)) : NaN;
@@ -394,6 +463,7 @@ function playOutroNextNow() {
     }
   } catch (_) {}
   document.querySelector('ytmusic-player-bar .next-button')?.click();
+  document.querySelector('ytmusic-miniplayer .ytmusicPlayerControlsNextButton button')?.click();
 }
 function buildOutroNextCard() {
   const card = document.createElement('div');
@@ -434,16 +504,59 @@ function buildOutroNextCard() {
   return card;
 }
 
+// 「カード」の形 already has a 次の曲 row under its controls (player-looks.js): the same song is not said a
+// second time under the lyrics. That row gets 歌詞あり／なし and the time left instead.
+let outroInUpNext = false;
+function outroUpNextRow() {
+  if (typeof document === 'undefined' || document.documentElement?.dataset?.ytmlsLookNext !== 'on') return null;
+  const row = document.querySelector('.ytmls-am-upnext');
+  return row && !row.hidden ? row : null;
+}
+function markOutroUpNext(row, song) {
+  if (row.dataset.song === song.videoId) return false;
+  if (!row.lyricsTag) {
+    row.lyricsTag = document.createElement('span');
+    row.lyricsTag.className = 'ytmls-outro-next-lyrics';
+    row.querySelector('small').append(row.lyricsTag);
+    const bar = document.createElement('div');
+    bar.className = 'ytmls-outro-next-bar';
+    row.append(bar);
+  }
+  row.classList.add('is-outro');
+  row.dataset.song = song.videoId;
+  // Kept now: at the song change the row is already on the song after, and its picture would fly instead.
+  // (From the queue's own answer: the row's picture may not have changed to this song yet.)
+  row.dataset.art = song.art || row.querySelector('img')?.src || '';
+  if (/^https:/.test(song.art || '')) preloadOutroLargeCover(song.art);
+  fillOutroNextLyrics(row, song);
+  return true;
+}
+function unmarkOutroUpNext(except = null) {
+  for (const row of document.querySelectorAll('.ytmls-am-upnext.is-outro')) {
+    if (row === except) continue;
+    noteOutroCardForFlight(row);
+    row.classList.remove('is-outro');
+    delete row.dataset.song;
+    row.lyricsTag.hidden = true;
+    const bar = row.querySelector('.ytmls-outro-next-bar');
+    bar.ytmlsCountdown?.cancel();
+    bar.ytmlsCountdown = null;
+    bar.hidden = true;
+  }
+}
+
 // Puts the card in the lyrics panel and, when open, the fullscreen view (it runs every frame from
 // the fullscreen view's tracking: it does nothing once the card is there).
 function placeOutroNextCards() {
   const song = outroNextSong;
   if (!song) return;
-  let placed = false;
-  const hosts = [
-    typeof panelEl !== 'undefined' ? panelEl : null,
-    typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null
-  ];
+  const row = outroUpNextRow();
+  outroInUpNext = Boolean(row);
+  unmarkOutroUpNext(row);
+  let placed = Boolean(row && markOutroUpNext(row, song));
+  const panel = typeof panelEl !== 'undefined' ? panelEl : null;
+  if (row) removeOutroCard(panel?.querySelector(':scope > .ytmls-outro-next:not(.is-leaving)'));
+  const hosts = [row ? null : panel, typeof practiceFullscreen !== 'undefined' ? practiceFullscreen : null];
   for (const host of hosts) {
     if (!host?.isConnected) continue;
     let card = host.querySelector(':scope > .ytmls-outro-next');
@@ -522,7 +635,7 @@ function showOutroTint(song) {
   image.crossOrigin = 'anonymous';
   image.decoding = 'async';
   image.onload = () => {
-    if (outroTintKey !== key || !STATE.lyricsOutro) return;
+    if (outroTintKey !== key || !nextSongDue()) return;
     try {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 12;
@@ -601,13 +714,15 @@ function hideOutroTint() {
   }
 }
 
+function removeOutroCard(card) {
+  if (!card || card.classList.contains('is-leaving')) return;
+  noteOutroCardForFlight(card);
+  card.classList.add('is-leaving');
+  card.classList.remove('is-on');
+  setTimeout(() => card.remove(), 400);
+}
 function hideOutroNextCards() {
   hideOutroTint();
-  for (const card of document.querySelectorAll('.ytmls-outro-next')) {
-    if (card.classList.contains('is-leaving')) continue;
-    noteOutroCardForFlight(card);
-    card.classList.add('is-leaving');
-    card.classList.remove('is-on');
-    setTimeout(() => card.remove(), 400);
-  }
+  unmarkOutroUpNext();
+  for (const card of document.querySelectorAll('.ytmls-outro-next')) removeOutroCard(card);
 }

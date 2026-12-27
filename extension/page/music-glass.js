@@ -60,7 +60,7 @@
     artworkTimer = setTimeout(update, 300);
   }
   function watchArtwork() {
-    const host = keptQuery('ytmusic-player-bar');
+    const host = keptQuery('ytmusic-player-bar') || keptQuery('ytmusic-miniplayer');
     if (!host?.addEventListener || host === artworkHost || typeof MutationObserver === 'undefined') return;
     artworkObserver?.disconnect();
     artworkHost?.removeEventListener('load', artworkLoaded, true);
@@ -218,7 +218,7 @@
       // line while a song plays: measuring the tabs on each of those frames made the browser lay the
       // page out every frame (the main reason playing felt heavier than paused).
       const target = event.target?.nodeType === 1 ? event.target : null;
-      if (target?.closest?.('ytmusic-player-page, [id^="ytmls-"], ytmusic-player-bar')) return;
+      if (target?.closest?.('ytmusic-player-page, [id^="ytmls-"], ytmusic-player-bar, ytmusic-miniplayer')) return;
       if (keptQuery('ytmusic-app-layout')?.hasAttribute('player-page-open')) return;
       tabsFrame = true;
       requestAnimationFrame(() => {
@@ -257,6 +257,7 @@
     'ytmusic-player-bar .thumbnail-image-wrapper img',
     'ytmusic-player-bar img.image',
     'ytmusic-player-bar img',
+    'ytmusic-miniplayer .ytmusicTrackInfoThumbnail',
     'ytmusic-player #song-image img'
   ];
   function safeImage(value) {
@@ -449,7 +450,7 @@
   }
   function trimGuideAtPlayer() {
     if (document.hidden || !themeEnabled()) return;
-    const player = document.querySelector?.('ytmusic-player-bar');
+    const player = document.querySelector?.('ytmusic-player-bar') || document.querySelector?.('ytmusic-miniplayer');
     if (!player?.getBoundingClientRect) return;
     const edge = player.getBoundingClientRect();
     const nav = document.querySelector('ytmusic-nav-bar');

@@ -83,7 +83,6 @@ test('Quick toggle state follows saved settings, rollback, and external changes'
     document: {
       getElementById: id =>
         ({
-          musicGlassDislikeToggle: {addEventListener() {}},
           musicGlassArtworkToggle: {addEventListener() {}},
           musicGlassScrollbarToggle: scrollbar,
           musicGlassQuickToggle: toggle,
@@ -242,7 +241,9 @@ test('theme reset writes only theme keys and shows the defaults', () => {
   assert.equal(writes.at(-1).appleAmbientEnabled, true, 'ジャケット背景 back to 動く');
   assert.equal(writes.at(-1).musicGlassIntensity, 65);
   assert.equal(nodes.musicGlassQuickToggle.checked, true);
-  assert.equal(nodes.musicGlassScrollbarToggle.checked, false);
+  // It stands under 背景: a setting of another group is left as it is.
+  assert.equal('musicGlassHideScrollbar' in writes.at(-1), false);
+  assert.equal(nodes.musicGlassScrollbarToggle.checked, true);
   fail = true;
   nodes.musicGlassReset.click();
   assert.match(nodes.musicGlassQuickStatus.textContent, /リセットできません/);
@@ -250,12 +251,10 @@ test('theme reset writes only theme keys and shows the defaults', () => {
 test('Scrollbar setting saves and applies independently of the theme', () => {
   const handlers = {};
   const nodes = {};
-  let changed;
   for (const id of [
     'musicGlassQuickToggle',
     'musicGlassQuickStatus',
     'musicGlassScrollbarToggle',
-    'musicGlassDislikeToggle',
     'musicGlassArtworkToggle'
   ]) {
     nodes[id] = {
@@ -749,4 +748,19 @@ test('the theme stays on under the Mac-style screen, even with its own switch of
   assert.equal(classes['music-glass'], false);
   changed({appleShellEnabled: {newValue: true}}, 'local');
   assert.equal(classes['music-glass'], true);
+});
+
+test("YouTube Music's notes (nothing to show) are light enough to read on the coloured background", async () => {
+  const {readFileSync} = await import('node:fs');
+  const css = readFileSync(new URL('../extension/styles/music-glass.css', import.meta.url), 'utf8');
+  const block = css.match(/ytmusic-message-renderer:not\(\[render-style='RENDER_STYLE_DIALOG'\]\) \{[\s\S]*?\n\}/)[0];
+  for (const [part, least] of [
+    ['text', 0.9],
+    ['subtext', 0.7]
+  ]) {
+    const [, alpha] = block.match(
+      new RegExp(`> \\.${part}\\.ytmusic-message-renderer \\{\\s*color: rgb\\(255 255 255 / ([\\d.]+)\\)`)
+    );
+    assert.ok(Number(alpha) >= least, part);
+  }
 });

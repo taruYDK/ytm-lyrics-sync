@@ -13,9 +13,12 @@
 次のときは、説明のファイル（README.md、CLAUDE.md、docs/ の中の .md、.github/ の中の .md）が今のプログラム・決まりと合っているかを確かめ、古いところを直して整理する。
 1. 「全体のコード確認」を頼まれたとき（コードと一緒に確かめる）。
 2. 正式版を出す前（README・リリースノート・CHANGELOG が古いまま出ないように）。
-- docs/handover-history.md と docs/releases/ の古い版のリリースノートは、その時の記録なので書き換えない。
+- 新しいことを書き足すだけにしない。同じ説明が 2 か所にあれば 1 か所にまとめ、長くなった所は短くする。
+  - README.md：初めての人向けの短い案内だけ。細かい使い方は docs/PRACTICE.md、設定は docs/SETTINGS.md、開発は docs/DEVELOPMENT.md に書く。
+  - 設定を足した・名前を変えたら、docs/SETTINGS.md も同じときに直す（テストが見張る）。
+- docs/handover-history.md と docs/releases/ の古い版のリリースノートは、その時の記録なので書き換えない（HANDOVER.md の古い記録を handover-history.md の最後へ移すのはよい）。
 
 ## そのほか
 
 - 作業の進め方・今の状態・決まっていること・手順は [docs/HANDOVER.md](docs/HANDOVER.md) にある。作業を始める前に読む。
-- 変更のたびに：テスト（`npm run check`）→ docs/HANDOVER.md の「作業の記録」に追記 → コミットとプッシュ → 開発版 ZIP を作って渡す → 日本語で報告。
+- 変更のたびに：テスト（`npm run check`）→ docs/HANDOVER.md の「最近の作業の記録」に追記 → コミットとプッシュ → 開発版 ZIP を作って渡す → 日本語で報告。

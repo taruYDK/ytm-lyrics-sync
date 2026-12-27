@@ -243,6 +243,31 @@ test('song start: lyrics at hand skip the waits; look-ahead lyrics only with the
   assert.match(search, /STATE\.lyricsCache\.has\(cacheKey\)/);
 });
 
+test('next song with すべてリピート: from the end of the queue back to its first song, not to the suggestions', () => {
+  const inside = (item, id) => ({...item, closest: sel => (sel === id ? {} : null)});
+  const items = [
+    queueItem('最初の曲', 'A', '3:00'),
+    queueItem('今の曲', 'B', '3:10', true),
+    inside(queueItem('おすすめ', 'C', '4:05'), '#automix-contents')
+  ];
+  const at = mode =>
+    context({document: {querySelectorAll: () => items}, outroRepeatMode: () => mode}).nextQueueSong(IDS);
+  assert.equal(at('').title, 'おすすめ');
+  assert.equal(at('all').title, '最初の曲');
+});
+
+test('another next song (シャッフル): looked up ahead as well, the same one not again', async () => {
+  const c = context();
+  let looks = 0;
+  c.maybePrefetchNextLyrics = async () => void looks++;
+  vm.runInContext("Object.assign(prefetchState, {forKey: 'now', nextId: 'BBBBBBBBBBB', tries: 9})", c);
+  c.prefetchChangedNext('BBBBBBBBBBB');
+  assert.equal(looks, 0);
+  c.prefetchChangedNext('CCCCCCCCCCC');
+  assert.equal(looks, 1);
+  assert.equal(vm.runInContext('prefetchState.tries', c), 0);
+});
+
 test('review fixes: look-ahead kept until shown; next song not guessed; local lyrics need a fresh title', () => {
   const c = context();
   c.keepPrefetchedLyrics('BBBBBBBBBBB', {_source: 'X', lines: [{time: 1}]}, '次の曲');

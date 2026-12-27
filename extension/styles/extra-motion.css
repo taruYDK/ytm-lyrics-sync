@@ -1,7 +1,5 @@
 .ytmls-size-presets {
   display: flex;
-  gap: 6px;
-  padding: 4px 10px;
 }
 .ytmls-size-presets button {
   flex: 1;

@@ -18,6 +18,8 @@ globalThis.YTMLSSettings = (() => {
     valid: value => options.includes(value),
     read: value => (options.includes(value) ? value : fallback)
   });
+  // Values of earlier versions: a backup may hold them, they are read as the usual one.
+  const earlier = (values, spec) => ({...spec, valid: value => spec.valid(value) || values.includes(value)});
   const isNumber = value => typeof value === 'number' && Number.isFinite(value);
   const range = (min, max, fallback) => ({
     kind: 'range',
@@ -62,19 +64,22 @@ globalThis.YTMLSSettings = (() => {
     showTranslation: flag(false), // 和訳をすべての曲で
     fontSizePerSong: flag(false), // 文字サイズを曲ごとに覚える
     focusFade: flag(true), // 歌っている行だけくっきり
-    trackingPosition: range(25, 65, 30), // 歌っている行を置く高さ（上から %）
+    trackingPosition: range(25, 65, 50), // 歌っている行を置く高さ（上から %）
     manualScrollReturnMs: range(1000, 10000, 3500), // 手で動かしたあと、戻るまで
     autoLyricsOnIdle: flag(true), // 「次のコンテンツ」のあと、無操作なら歌詞タブへ
     wordGlow: flag(true), // 歌っている単語を光らせる
     lineFill: flag(true), // 行ごとの歌詞を左から塗る
     prefetchNextLyrics: flag(true), // 次の曲の歌詞を先に読み込む
     outroNextSong: flag(true), // 曲の終わりに次の曲を表示
-    paneResizeMotion: flag(true), // 画面の伸び縮み（歌詞の「…」メニューから開く画面）
-    fullscreenProgressLine: flag(true), // 全画面の進み具合の線
-    fullscreenIdleCenter: flag(true), // 全画面：止まったらジャケットを真ん中へ
-    outroCoverFlight: flag(true), // 曲が変わるとき、次の曲のジャケットを飛ばす
     pauseFadeMs: choice([0, 300, 700], 300), // 一時停止のフェード
     levelSongs: flag(true), // 曲ごとの音量をそろえる
+    playerLook: earlier(['blend'], choice(['now', 'under', 'cards'], 'under')), // 再生画面の形（Mac 版の画面）
+    fullscreenVideoLook: choice(['bar', 'card', 'title'], 'bar'), // 全画面：操作の形（ジャケットも動画も）
+    fullscreenArtwork: earlier(['auto'], choice(['melt', 'square'], 'melt')), // 全画面：ジャケットの形
+    fullscreenFontScale: range(70, 150, 90), // 全画面：A−／A+ で選んだ文字の大きさ（%。設定画面には出さない）
+    fullscreenVideoPlace: choice(['full', 'left'], 'full'), // 全画面：動画の形
+    videoBestQuality: flag(true), // 動画を最高画質で再生
+    showAvToggle: flag(true), // 再生画面の「曲／動画」ボタン
     lyricsWeight: choice(['light', 'normal', 'heavy'], 'normal'), // 文字の太さ
     lyricsSpacing: choice(['narrow', 'normal', 'wide'], 'normal'), // 行の間隔
     providerOrder: {
@@ -93,10 +98,31 @@ globalThis.YTMLSSettings = (() => {
     },
     uiVersion: {...range(0, 100000, 0), kind: 'internal'},
     fullscreenAlign: {...choice(['left', 'center'], 'left'), kind: 'internal'}, // no longer used; kept for older backups
-    trackingEnabled: old(value => typeof value === 'boolean'),
+    videoStyle: old(value => ['fit', 'both', 'full'].includes(value)),
+    ...Object.fromEntries(
+      ['trackingEnabled', 'paneResizeMotion', 'fullscreenProgressLine', 'fullscreenIdleCenter', 'outroCoverFlight'].map(
+        name => [name, old(value => typeof value === 'boolean')]
+      )
+    ),
     backupReminderThreshold: old(value => Number.isInteger(value) && value >= 1 && value <= 1000),
     wordTrackingStyle: old(value => ['smooth', 'silky'].includes(value))
   };
+  // The settings of the screen, kept in chrome.storage.local by their own switches (apple-shell-popup.js,
+  // music-glass-quick.js, motion-popup.js, update-check.js): what each starts as, for a backup.
+  const DEVICE = {
+    musicGlassEnabled: true, // 画面の色をジャケットに合わせる
+    appleShellEnabled: true, // Mac 版ミュージック風の画面
+    appleAmbientEnabled: true, // ぼかしたジャケットを背景に敷く：動く
+    musicGlassArtwork: true, // 同じ欄：使う・使わない
+    appleSideAutohide: true, // 左のサイドバーを自動で隠す
+    hideYtmComments: true, // 再生画面のコメント欄（true で隠す）
+    musicGlassHideScrollbar: false, // 再生画面のスクロールバーを隠す
+    ytmlsDepthAnimationEnabled: true, // 画面のアニメーション（2 つで 1 つのスイッチ）
+    ytmlsExtraMotionEnabled: true,
+    ytmlsUpdateCheckEnabled: true // 新しいバージョンを自動で確認
+  };
+  // Switches of earlier versions: a backup may hold them, they are not taken over.
+  const OLD_DEVICE = ['appleAlbumButtons', 'ytmlsSwitchLens'];
   const known = key => (Object.hasOwn(settings, key) ? settings[key] : null);
   const copy = value => (Array.isArray(value) ? [...value] : isMap(value) ? {...value} : value);
   // The named settings' starting values, as chrome.storage.sync.get takes them (new objects each time).
@@ -104,6 +130,8 @@ globalThis.YTMLSSettings = (() => {
   const names = kind => Object.keys(settings).filter(key => settings[key].kind === kind);
   return {
     PROVIDERS,
+    DEVICE,
+    OLD_DEVICE,
     providerOrder,
     providerEnabled,
     defaults,

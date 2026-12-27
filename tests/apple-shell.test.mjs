@@ -18,8 +18,8 @@ test('YouTube Music chrome keeps its space and is hidden only while the screen i
   const css = read('styles/apple-shell.css').replace(/\/\*[\s\S]*?\*\//g, '');
   const hide = css.match(/([^{}]+)\{\s*visibility:\s*hidden !important;\s*\}/);
   assert.ok(hide, 'hidden with visibility (layout unchanged), not display:none');
-  for (const part of ['ytmusic-nav-bar', 'tp-yt-app-drawer#guide', 'ytmusic-player-bar']) {
-    assert.match(hide[1], new RegExp(`html\\.ytmls-am ${part.replace('#', '\\#')}`));
+  for (const part of ['ytmusic-nav-bar', 'tp-yt-app-drawer#guide', ':is(ytmusic-player-bar, ytmusic-miniplayer)']) {
+    assert.ok(hide[1].includes(`html.ytmls-am ${part}`), part);
   }
   assert.doesNotMatch(
     css.replace(/[^{}]*ytmls-(?:tab|comments)-hidden[^{}]*\{[^}]*\}/g, ''),
@@ -28,7 +28,7 @@ test('YouTube Music chrome keeps its space and is hidden only while the screen i
   assert.match(css, /#ytmls-am \{ display: none; \}/);
 });
 
-function runShell({nav = null, bar = null, stored = {}} = {}) {
+function runShell({nav = null, bar = null, stored = {}, layout = null} = {}) {
   const classes = new Set();
   const props = {};
   const root = {
@@ -49,7 +49,8 @@ function runShell({nav = null, bar = null, stored = {}} = {}) {
     documentElement: root,
     hidden: false,
     fullscreenElement: null,
-    querySelector: selector => (selector === 'ytmusic-nav-bar' ? nav : selector === 'ytmusic-player-bar' ? bar : null),
+    querySelector: selector =>
+      ({'ytmusic-nav-bar': nav, 'ytmusic-player-bar': bar, 'ytmusic-app-layout': layout})[selector] || null,
     querySelectorAll: () => [],
     addEventListener() {},
     createElement: () => {
@@ -73,6 +74,7 @@ function runShell({nav = null, bar = null, stored = {}} = {}) {
       location: {pathname: '/'},
       setInterval() {},
       setTimeout() {},
+      clearTimeout() {},
       requestAnimationFrame: fn => fn(),
       addEventListener() {},
       window: {addEventListener() {}}
@@ -137,7 +139,62 @@ test('settings page has the switch, saved as appleShellEnabled', () => {
 
 test("with YouTube Music's top bar and player bar present, the screen is built", () => {
   const rect = {width: 1000, height: 64, right: 1000, left: 0, bottom: 64};
-  assert.equal(runShell({nav: {getBoundingClientRect: () => rect}, bar: {}}).built, true);
+  const nav = {getBoundingClientRect: () => rect};
+  assert.equal(runShell({nav, bar: {}, layout: {querySelector: () => null, hasAttribute: () => false}}).built, true);
+  assert.equal(
+    runShell({nav, bar: null, layout: {querySelector: () => null, hasAttribute: () => false}}).built,
+    true,
+    'also with no <ytmusic-player-bar>'
+  );
+});
+
+test("YouTube Music's newly built player bar (<ytmusic-miniplayer>): found, read and pressed like the old one", () => {
+  const state = fs.readFileSync(new URL('../src/apple-shell/state.js', import.meta.url), 'utf8');
+  const part = (from, to) => state.slice(state.indexOf(from), state.indexOf(to));
+  const load = tag => {
+    const buttons = {};
+    const bar = {
+      getAttribute: () => null,
+      // Each part answers to one name only: the new bar's, or the old one's.
+      querySelector: list => list.split(', ').reduce((el, name) => el || buttons[name] || null, null)
+    };
+    const c = vm.createContext({q: s => (s === tag ? bar : null)});
+    vm.runInContext(part('const playerBar =', 'const layoutEl'), c);
+    vm.runInContext(part('function barButton', '// Press one of'), c);
+    vm.runInContext(part('function nativeLabel', '// How the shuffle button looks'), c);
+    return {c, buttons};
+  };
+  // The new bar: a <div> of its own name around the button, which holds the label and the state.
+  const wrapped = (label, pressed) => {
+    const button = {getAttribute: n => ({title: label, 'aria-label': label, 'aria-pressed': pressed})[n] ?? null};
+    return {getAttribute: () => null, querySelector: s => (s === 'button' ? button : null)};
+  };
+  const {c, buttons} = load('ytmusic-miniplayer');
+  buttons['.ytmusicPlayerControlsRepeatButton'] = wrapped('Repeat off', 'false');
+  assert.equal(c.repeatMode(), 'off');
+  buttons['.ytmusicPlayerControlsRepeatButton'] = wrapped('Repeat one', 'true');
+  assert.equal(c.repeatMode(), 'one');
+  buttons['.ytmusicPlayerControlsRepeatButton'] = wrapped('Repeat all', 'true');
+  assert.equal(c.repeatMode(), 'all');
+  buttons['.ytmusicPlayerControlsShuffleButton'] = wrapped('Shuffle', 'true');
+  assert.equal(c.shuffleState().on, true);
+  for (const [name, el] of [
+    ['play', 'PlayPause'],
+    ['prev', 'Previous'],
+    ['next', 'Next']
+  ]) {
+    buttons[`.ytmusicPlayerControls${el}Button`] = wrapped(el);
+    assert.equal(c.barButton(name), buttons[`.ytmusicPlayerControls${el}Button`]);
+  }
+  const old = load('ytmusic-player-bar');
+  old.buttons['.next-button'] = {};
+  assert.equal(old.c.barButton('next'), old.buttons['.next-button']);
+  // The lyrics side reads the same bar: the song's name, and its timing buttons in the menu.
+  assert.match(featureSource('timing'), /const useMenu =\s*!playerBar \|\|/);
+  assert.match(
+    fs.readFileSync(new URL('../src/content/track-info.js', import.meta.url), 'utf8'),
+    /'\.title, \.ytmusicTrackInfoTitle'/
+  );
 });
 
 test("the lyrics timing buttons move into the menu while YouTube Music's player bar is hidden", () => {
@@ -291,7 +348,7 @@ test('no lyrics / Up Next buttons, panels on the right or mini player (the Now P
     /toggleLyricsView|toggleQueueView|button\('lyrics'|button\('queue'|e\.code === 'KeyL'|e\.code === 'KeyU'/,
     'no buttons or shortcuts for them'
   );
-  assert.doesNotMatch(shell, /miniplayer|toggleMiniPlayer|showToast|queuePanel|renderQueuePanel|ytmls-side-queue/);
+  assert.doesNotMatch(shell, /toggleMiniPlayer|showToast|queuePanel|renderQueuePanel|ytmls-side-queue/);
   assert.match(shell, /function openPlayerPage\(\) \{/);
   assert.doesNotMatch(read('styles/apple-shell.css'), /#ytmls-side-queue|\.ytmls-queue-/);
   assert.match(
@@ -318,14 +375,17 @@ test('Mac-style shortcuts: Ctrl (⌘ on Mac) with arrows and F; arrows stay with
 test("toolbar playback buttons: nothing of YouTube Music's hidden chrome can take their clicks; play goes through the player", () => {
   const css = read('styles/apple-shell.css');
   assert.match(css, /html\.ytmls-am ytmusic-nav-bar \*,[\s\S]*?\{\s*visibility: hidden !important;/);
-  assert.match(css, /html\.ytmls-am ytmusic-player-bar \* \{\s*pointer-events: none !important;/);
+  assert.match(
+    css,
+    /html\.ytmls-am :is\(ytmusic-player-bar, ytmusic-miniplayer\) \* \{\s*pointer-events: none !important;/
+  );
   const shell = read('page/apple-shell.js');
   assert.match(shell, /bridge\.send\(\{type: 'toggle-playback', payload: \{videoId: lastSnapshot\.videoId\}\}\)/);
   assert.match(shell, /new CustomEvent\('tap'/, "falls back to the button's tap event when the click did nothing");
   assert.match(featureSource('lyrics-panel'), /`Mac toolbar: \$\{macToolbarDiagnostics\(\)\}`/);
 });
 
-test('shuffle and repeat show what they did: repeat mode on the button, a pulse and the button colour for shuffle', () => {
+test('shuffle and repeat show what they did: repeat mode on the button and the button colour, moving only as in the fullscreen lyrics', () => {
   const shell = read('page/apple-shell.js');
   assert.match(shell, /function repeatMode\(\)/);
   assert.match(shell, /\{off: 'リピート：オフ', all: 'リピート：すべて', one: 'リピート：1曲'\}/);
@@ -334,7 +394,12 @@ test('shuffle and repeat show what they did: repeat mode on the button, a pulse 
   const css = read('styles/apple-shell.css');
   assert.match(shell, /mode === 'one' \? ICONS\.repeatOne : ICONS\.repeat/);
   assert.doesNotMatch(css, /\.ytmls-am-repeat\[data-mode="one"\]::after/);
-  assert.match(css, /\.ytmls-am-btn\.is-flash \{ animation: ytmls-am-flash/);
+  // The press spring of button-springs.js is their only motion, in the bar and in the fullscreen lyrics.
+  assert.doesNotMatch(shell, /flashButton|hopIcon|is-one-new/);
+  assert.doesNotMatch(css, /is-flash|is-one-new|ytmls-am-(flash|one-pop)/);
+  const springs = read('page/button-springs.js');
+  assert.match(springs, /'html\.ytmls-am \.ytmls-am-btn'/);
+  assert.match(springs, /\.ytmls-full-transport button/);
 });
 
 test("sidebar switch (wide / icons) presses YouTube Music's hidden ≡ button", () => {
@@ -363,7 +428,8 @@ test("home shelves and song menus get Apple-style looks only in the Mac-style sc
       // The ⋮ menu's rows are made compact like the sort menu (asked for); still never shown, hidden or moved.
       if (part === 'ytmusic-menu-popup-renderer') {
         assert.doesNotMatch(rule, /(^|[;{\s])(display|position)\s*:/, `${part} keeps YouTube Music's layout`);
-      } else {
+        // The small round picture beside a heading is made smaller with it (asked for); nothing else.
+      } else if (!/basic-header-renderer > ytmusic-thumbnail-renderer/.test(rule)) {
         assert.doesNotMatch(
           rule,
           /(^|[;{\s])(width|height|display|position|margin)\s*:/,
@@ -436,7 +502,7 @@ test('album, playlist, artist and search pages get Apple-style looks only in the
   assert.doesNotMatch(shellCss, /filter: blur\(8px\)/);
   assert.match(
     fs.readFileSync(new URL('../extension/page/apple-shell.js', import.meta.url), 'utf8'),
-    /const rest = document\.hidden \|\| root\.classList\.contains\('ytmls-am-page-moving'\) \|\| performance\.now\(\) < ambientScrollUntil;/
+    /const rest = document\.hidden \|\| \(root\.classList\.contains\('ytmls-am-video-full'\) && !root\.classList\.contains\('ytmls-am-video-side'\) && root\.classList\.contains\('ytmls-am-page-open'\)\) \|\| root\.classList\.contains\('ytmls-am-page-moving'\) \|\| performance\.now\(\) < ambientScrollUntil;/
   );
   const shellJs = fs.readFileSync(new URL('../extension/page/apple-shell.js', import.meta.url), 'utf8');
   assert.match(shellJs, /if \(open !== root\.classList\.contains\('ytmls-am-page-open'\)\) markPageMoving\(\);/);
@@ -623,7 +689,7 @@ test('no banner when the song changes', () => {
   assert.doesNotMatch(js, /lastToastTitle|showToast|'ytmls-am-toast'/);
   assert.doesNotMatch(read('styles/apple-shell.css'), /\.ytmls-am-toast \{/);
 });
-test('settings: jacket background choice, sidebar auto-hide and album buttons can each be switched off', () => {
+test('settings: jacket background choice, and sidebar auto-hide can each be switched off', () => {
   const html = read('popup/popup.html');
   const popup = read('popup/apple-shell-popup.js');
   const js = read('page/apple-shell.js');
@@ -633,14 +699,9 @@ test('settings: jacket background choice, sidebar auto-hide and album buttons ca
   );
   assert.match(popup, /still: \{appleAmbientEnabled: false, musicGlassArtwork: true\}/);
   assert.match(js, /appleAmbientEnabled/);
-  for (const [id, key] of [
-    ['appleSideAutohideToggle', 'appleSideAutohide'],
-    ['appleAlbumButtonsToggle', 'appleAlbumButtons']
-  ]) {
-    assert.match(html, new RegExp(`id="${id}"`));
-    assert.match(popup, new RegExp(`bind\\('${id}', '${key}'\\)`));
-    assert.match(js, new RegExp(`${key}: true`));
-  }
+  assert.match(html, /id="appleSideAutohideToggle"/);
+  assert.match(popup, /bind\('appleSideAutohideToggle', 'appleSideAutohide'\)/);
+  assert.match(js, /appleSideAutohide: true/);
   assert.match(
     js,
     /if \(!options\.ambient\) \{ document\.querySelectorAll\('\.ytmls-am-ambient'\)\.forEach\(layer => layer\.remove\(\)\); document\.getElementById\?\.\('ytmls-fullscreen'\)\?\.removeAttribute\('data-ambient-ready'\); markBrightBackdrop\(\); return; \}/
@@ -722,7 +783,7 @@ test('Now Playing cover: never larger than the room from its top to the bottom o
     js.indexOf('function fitArtwork'),
     js.indexOf('}', js.indexOf("setProperty('--ytmls-am-art-max'")) + 1
   );
-  const ctx = {};
+  const ctx = {adPlaying: player => player.hasAttribute('is-advertisement-playing')};
   vm.createContext(ctx);
   vm.runInContext(`${body}; globalThis.fit = fitArtwork;`, ctx);
   const props = {};
@@ -749,7 +810,7 @@ test('Now Playing cover: never larger than the room from its top to the bottom o
   const css = read('styles/apple-shell.css');
   assert.match(
     css,
-    /#main-panel > ytmusic-player:not\(\[video-mode\]\)[^{]*\{\s*max-width: min\(100%, var\(--ytmls-am-art-max, 100vh\)\) !important;\s*max-height: var\(--ytmls-am-art-max, none\) !important;/
+    /#main-panel > ytmusic-player:not\(\[video-mode\], \[is-advertisement-playing\]\)[^{]*\{\s*max-width: min\(100%, var\(--ytmls-am-art-max, 100vh\)\) !important;\s*max-height: var\(--ytmls-am-art-max, none\) !important;/
   );
   assert.match(js, /fitKey = \[[^;]*innerWidth\}x\$\{innerHeight\}/, 'recalculated when the window size changes');
 });
@@ -963,7 +1024,7 @@ test('scrolling does not walk the page or fade row after row', () => {
   assert.match(read('page/extra-motion.js'), /if\(watchedLabel\?\.isConnected\)return;/);
   assert.match(
     fs.readFileSync(new URL('../src/content/track-info.js', import.meta.url), 'utf8'),
-    /bar\.querySelector\("\.title"\)/
+    /bar\.querySelector\("\.title, \.ytmusicTrackInfoTitle"\)/
   );
 });
 
@@ -1001,7 +1062,7 @@ test('the remaining hitch: warm-up only at quiet moments', () => {
   assert.doesNotMatch(css, /#ytmls-side-lyrics/, 'no right lyrics panel');
 });
 
-test('a strongly red cover tones the moving background down by itself; others keep it', () => {
+test('a strongly red, white or bright cover tones the moving background down by itself; others keep it', () => {
   const js = read('page/apple-shell.js');
   const body = js.slice(js.indexOf('const AMBIENT_TONE ='), js.indexOf('// While the page or a list scrolls'));
   const pixels = rgb => ({
@@ -1024,8 +1085,13 @@ test('a strongly red cover tones the moving background down by itself; others ke
   const orange = run([255, 140, 0]);
   assert.equal(dark.veil, 0.28, 'a dark cover keeps the usual tone');
   assert.ok(red.veil > 0.45 && red.brightness < 0.8 && red.saturate < 1.8, 'a vivid red is toned down');
-  assert.equal(yellow.veil, 0.28, 'yellow keeps the usual tone');
-  assert.equal(white.veil, 0.28, 'white keeps the usual tone');
+  // Bright colours only a little darker, for the small white text; the colours themselves stay.
+  assert.ok(yellow.veil > 0.28 && yellow.veil < white.veil, 'yellow a little darker');
+  assert.equal(yellow.saturate, 1.8, 'yellow keeps its colour');
+  // White text on it: at least 4.5 to 1 (it was 2.6 to 1 with the usual veil).
+  const grey = white.light <= 0.04045 ? white.light / 12.92 : ((white.light + 0.055) / 1.055) ** 2.4;
+  assert.ok(1.05 / (grey + 0.05) >= 4.5, `a white cover is darkened enough for white text (${white.light})`);
+  assert.equal(white.saturate, 1.8, 'only darker: its colours stay');
   assert.ok(orange.veil > 0.28 && orange.veil < red.veil, 'orange a little');
   const c = vm.createContext({
     document: {
@@ -1052,7 +1118,7 @@ test('a song change does not walk the page: empty-state overlay and Music Glass 
     ew,
     /for \(const selector of \['tp-yt-paper-tabs',[\s\S]{0,60}\]\) \{\s*const found = playerPage\.querySelector\(selector\);/
   );
-  assert.match(glass, /const host = keptQuery\('ytmusic-player-bar'\);/);
+  assert.match(glass, /const host = keptQuery\('ytmusic-player-bar'\) \|\| keptQuery\('ytmusic-miniplayer'\);/);
   assert.match(glass, /const page = keptQuery\('ytmusic-player-page'\);/);
 });
 
@@ -1141,4 +1207,176 @@ test("fullscreen opens on the window's own background (no loading, no drawing an
   const practice = featureSource('practice');
   assert.match(practice, /document\.body\.append\(box\);\s*\/\/[^\n]*\s*globalThis\.ytmlsAmbientOpen\?\.\(box\);/);
   assert.match(practice, /box\.inert = true;\s*globalThis\.ytmlsAmbientClose\?\.\(\);/);
+});
+
+test('the video: beside the lyrics at one size worked out from the columns, or over the whole window', () => {
+  const src = fs.readFileSync(new URL('../src/apple-shell/video.js', import.meta.url), 'utf8');
+  const code = src.slice(src.indexOf('const VIDEO_GAP'), src.indexOf('// ---------- 曲 ⇄ 動画'));
+  const run = ({
+    view = false,
+    sideLeft = 1100,
+    video = true,
+    ad = false,
+    lyrics = false,
+    open = true,
+    fullscreen = false,
+    innerWidth = 1440,
+    scale = 1,
+    look = null
+  } = {}) => {
+    const vars = {};
+    const classes = new Set(lyrics ? ['ytmls-fullscreen-open'] : []);
+    const box = (left, top, width, height) => ({
+      getBoundingClientRect: () => ({
+        left: left * scale,
+        top: top * scale,
+        width: width * scale,
+        height: height * scale,
+        bottom: (top + height) * scale
+      })
+    });
+    // The video in two holders; the outer one has a name nobody knows.
+    const holder = parentElement => {
+      const marks = new Set();
+      return {parentElement, marks, hasAttribute: name => marks.has(name), setAttribute: name => marks.add(name)};
+    };
+    const player = {
+      ...box(96, 200, 1000, 562),
+      hasAttribute: name => (name === 'is-advertisement-playing' ? ad : video)
+    };
+    const holders = [holder(player)];
+    holders.push(holder(holders[0]));
+    player.querySelector = () => ({parentElement: holders[1]});
+    const main = {...box(96, 100, 1000, 700), querySelector: () => player};
+    const side = {...box(sideLeft, 72, 400, 800), querySelector: () => null};
+    const tabs = box(sideLeft, 80, 400, 40);
+    const av = box(531, 128, 134, 34);
+    const left = box(16, 10, 180, 40);
+    const page = {
+      ...box(0, 0, 1440, 900),
+      offsetWidth: 1440,
+      querySelector: q =>
+        ({
+          '#main-panel': main,
+          '#side-panel': side,
+          '#side-panel tp-yt-paper-tabs': tabs,
+          'ytmusic-av-toggle .av-toggle': av
+        })[q],
+      style: {
+        getPropertyValue: name => vars[name] || '',
+        setProperty: (name, value) => (vars[name] = value),
+        removeProperty: name => delete vars[name]
+      }
+    };
+    const c = vm.createContext({
+      innerWidth,
+      innerHeight: 810,
+      active: () => true,
+      playerLook: () => (look ? 'under' : ''),
+      lookPlaces: look,
+      clearTimeout() {},
+      document: {
+        querySelector: q => (q.includes('ytmls-am-left') ? left : null),
+        getElementById: () => (view ? {} : null),
+        addEventListener() {}
+      },
+      layoutEl: () => ({hasAttribute: name => (name === 'player-page-open' ? open : fullscreen)}),
+      root: {
+        dataset: {},
+        classList: {
+          toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
+          contains: name => classes.has(name)
+        }
+      }
+    });
+    vm.runInContext(code + ';globalThis.fit = fitVideo;', c);
+    c.fit(page);
+    const first = {...vars};
+    if (!view) {
+      c.fit(page);
+      assert.deepEqual(vars, first, 'the same again: it does not shrink step by step');
+    }
+    const full = classes.has('ytmls-am-video-full');
+    open = false;
+    c.fit(page);
+    assert.deepEqual(vars, {...first, ...vars}, 'closing the page: the video keeps its size');
+    assert.equal(classes.has('ytmls-am-video-full'), full, 'and its way of showing');
+    return {vars: first, full, marked: holders.filter(el => el.marks.has('data-ytmls-video-holder')).length};
+  };
+  // Every holder, whatever its name, is put in the player's place (the video hung half its height too low).
+  assert.equal(run().marked, 2);
+  assert.equal(run({view: true}).marked, 2);
+  const css = fs.readFileSync(new URL('../extension/styles/apple-shell.css', import.meta.url), 'utf8');
+  for (const part of [String.raw`\[data-ytmls-video-holder\]`, 'video']) {
+    const [, body] = css.match(new RegExp(String.raw`\n  ${part}(?::not\(#_\)){3} \{([^}]*inset: 0[^}]*)\}`));
+    for (const rule of [
+      'position: absolute',
+      'transform: none',
+      'translate: none',
+      'margin: 0',
+      'padding: 0',
+      'min-height: 0'
+    ]) {
+      assert.ok(body.includes(`${rule} !important`), `${part}: ${rule}`);
+    }
+    assert.doesNotMatch(body, /\bscale:/, 'the growing motion uses it');
+  }
+  assert.equal(run().vars['--ytmls-am-video-max'], '972px', '32px before the lyrics');
+  assert.equal(run({sideLeft: 1022}).vars['--ytmls-am-video-max'], '894px', 'a wider lyrics column');
+  assert.equal(run({scale: 0.93}).vars['--ytmls-am-video-max'], '972px', 'the same while the page opens');
+  assert.equal(run({look: {w: 640}}).vars['--ytmls-am-video-max'], '640px', 'the place a form of the page gives it');
+  assert.equal(run({look: {w: 1300, artW: 700}}).vars['--ytmls-am-video-max'], '700px');
+  assert.deepEqual(run({video: false}).vars, {});
+  assert.deepEqual(run({open: false}).vars, {});
+  assert.deepEqual(run({sideLeft: 96}).vars, {}, 'the lyrics below: left alone');
+  // 広告: in the frame beside the lyrics, or 広告をスキップ lay under them and could not be pressed.
+  for (const video of [true, false]) {
+    const ad = run({ad: true, video});
+    assert.equal(ad.full, false);
+    assert.equal(ad.vars['--ytmls-am-video-max'], '972px');
+  }
+  const full = run({view: true});
+  assert.equal(full.full, true);
+  assert.deepEqual(
+    full.vars,
+    {
+      '--ytmls-am-video-x': '-96px',
+      '--ytmls-am-video-y': '-200px'
+    },
+    'to the corner'
+  );
+  assert.equal(run({view: true, innerWidth: 900}).full, false, 'not in a narrow window');
+  assert.equal(run({view: true, fullscreen: true}).full, false, "not in YouTube Music's own fullscreen");
+});
+
+test('the press of 曲 counts only for the change right after it; the video grows exactly out of its frame', () => {
+  const src = fs.readFileSync(new URL('../src/apple-shell/video.js', import.meta.url), 'utf8');
+  const c = vm.createContext({
+    innerWidth: 1440,
+    innerHeight: 900,
+    now: 0,
+    performance: {now: () => c.now},
+    document: {addEventListener() {}}
+  });
+  vm.runInContext(
+    src.slice(src.indexOf('const VIDEO_EASE')) +
+      ';globalThis.press = at => { videoPress = {at}; }; globalThis.take = takeVideoPress; globalThis.place = videoAtCover;',
+    c
+  );
+  assert.equal(c.take(), null, 'the next song: no press');
+  c.press(0);
+  c.now = 3000;
+  assert.ok(c.take(), 'a slow change after the press');
+  assert.equal(c.take(), null, 'once');
+  c.press(0);
+  c.now = 9000;
+  assert.equal(c.take(), null, 'long ago');
+  const box = {left: 200, top: 150, width: 480, height: 480};
+  const at = c.place(box);
+  assert.equal(at.clip, 'inset(150px 760px 270px 200px round 12px)');
+  // The small picture still covers all of the frame's place.
+  const [x, y] = at.origin.split(' ').map(parseFloat);
+  assert.ok(x * (1 - at.scale) <= 200.5 && x + (1440 - x) * at.scale >= 679.5);
+  assert.ok(y * (1 - at.scale) <= 150.5 && y + (900 - y) * at.scale >= 629.5);
+  assert.match(src, /if \(!button\) return;\s*videoPress = null;\s*if \([^\n]*motionStill\(\)\) return;/);
 });

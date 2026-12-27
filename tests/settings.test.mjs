@@ -118,7 +118,8 @@ test('settings screen: each switch shows its saved value, saves its change, and 
     box.checked = !start;
     box.handlers.change();
     assert.equal(box.checked, start, key + ' is back as saved');
-    assert.match(box.title, /保存できませんでした/);
+    // Said on the page (it was a hover text only).
+    assert.match(p.el('saveError').textContent, /保存できませんでした/);
   }
 });
 
@@ -173,6 +174,7 @@ test('page: every setting the page uses is in the list, starts from it, and foll
     cancelLyricsAutoOpen: none,
     deleteLyricsCacheForVideoId: none,
     restartLyricsSearch: none,
+    followSavedData: none,
     TRACK_TIMING_OFFSETS_STORAGE_KEY: 'a',
     LYRICS_EDITS_STORAGE_KEY: 'b',
     MANUAL_SEARCH_STORAGE_KEY: 'c',

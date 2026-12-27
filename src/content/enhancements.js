@@ -4,7 +4,7 @@
 function saveSongFontSize(sizes, button, size) {
   const id = practiceVideoId();
   if (!practiceCurrent(id) || !practiceLocalReady) return;
-  practicePendingSettings[id] = {...(practicePendingSettings[id] || {}), fontSize: size};
+  const release = holdPracticeSetting(id, 'fontSize', size);
   applyPracticePrefs();
   for (const other of sizes.querySelectorAll(':scope > button')) {
     other.setAttribute('aria-pressed', String(other === button));
@@ -15,12 +15,7 @@ function saveSongFontSize(sizes, button, size) {
   )
     .then(() => {
       button.removeAttribute('aria-description');
-      // The last choice wins: drop the pending value once its own save is done.
-      if (practicePendingSettings[id]?.fontSize === size) {
-        delete practicePendingSettings[id].fontSize;
-        if (!Object.keys(practicePendingSettings[id]).length) delete practicePendingSettings[id];
-        applyPracticePrefs();
-      }
+      if (release()) applyPracticePrefs();
     })
     .catch(e => {
       // Keep the chosen size on screen for now (it stays pending) and say why it was not kept.
@@ -35,8 +30,7 @@ function ensureEnhancementControls() {
   const menu = lyricsToolsEl?.querySelector('.ytmls-more-menu');
   if (!menu || !panelEl) return;
   const display = menu.querySelector('#ytmls-practice-controls');
-  const playback = menu.querySelector('#ytmls-playback-menu');
-  if (!display || !playback) return;
+  if (!display) return;
   if (!display.querySelector('.ytmls-size-presets')) {
     const sizes = document.createElement('div');
     sizes.className = 'ytmls-size-presets';
@@ -85,7 +79,8 @@ function ensureEnhancementControls() {
       button.setAttribute('aria-label', '文字サイズ ' + name);
       button.dataset.size = String(size);
     }
-    display.querySelector('.ytmls-menu-label').after(sizes);
+    // Between the heading's line (with 共通設定に戻す) and the tiles.
+    (display.querySelector('.ytmls-menu-reset') || display.querySelector('.ytmls-menu-label')).after(sizes);
     if (typeof attachGlassSegment === 'function') attachGlassSegment(sizes);
     // Timing is adjusted from the player bar's 歌詞 0.0秒 button (inside this menu on narrow windows), so no second entry here.
   }
@@ -104,7 +99,7 @@ function ensureEnhancementControls() {
     emptyActions = document.createElement('div');
     emptyActions.id = 'ytmls-empty-actions';
     practiceButton(emptyActions, '歌詞を追加', () => renderLocalLyricsPane());
-    practiceButton(emptyActions, '別の条件で探す', () => renderManualSearchPane());
+    practiceButton(emptyActions, '歌詞を検索', () => renderManualSearchPane());
     empty.append(emptyActions);
   }
   emptyActions.hidden = Boolean(STATE.lines.length || STATE.isSearching || !STATE.enabled || !STATE.lastTrackKey);

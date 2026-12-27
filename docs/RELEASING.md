@@ -58,7 +58,7 @@
 - `npm run package` で `dist/ytm-lyrics-sync-v3_8_5`（版の番号のフォルダー）ができる。その中身を ZIP にする：
   `rm -f out/ytm-lyrics-sync-v3.8.5.zip && (cd dist/ytm-lyrics-sync-v3_8_5 && zip -qr ../../out/ytm-lyrics-sync-v3.8.5.zip .)`
 - ZIP はコミットしない（`out/` と `dist/` は GitHub に上げない）。リリースに添付して渡す。
-- 開発版の ZIP の作り方は、[HANDOVER.md](HANDOVER.md) の「作業の手順」を見る。
+- 開発版の ZIP の作り方は、[HANDOVER.md](HANDOVER.md) の「開発版 ZIP の作り方」を見る。
 
 ## 6. 自動チェック
 

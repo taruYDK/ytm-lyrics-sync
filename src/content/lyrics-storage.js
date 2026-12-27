@@ -173,7 +173,7 @@ async function deleteLocalLyricsEntry(videoId) {
     deleteLyricsCacheForVideoId(id);
     updateDiagnosticsSummary();
     return {ok: true};
-  } catch (error) {
+  } catch (_) {
     return {ok: false, message: 'ローカル歌詞を削除できませんでした。'};
   }
 }
@@ -268,7 +268,7 @@ function applySavedLyricsEdits(result, info) {
   });
   if (!changed) return {result, candidateId, edited: false};
   return {
-    result: {...result, lines, _candidateId: candidateId, _lyricsEdited: true},
+    result: {...result, lines, _candidateId: candidateId},
     candidateId,
     edited: true
   };
@@ -279,7 +279,6 @@ function loadLyricsEdits() {
     chrome.storage.local.get({[LYRICS_EDITS_STORAGE_KEY]: {}}, data => {
       const stored = data && data[LYRICS_EDITS_STORAGE_KEY];
       STATE.lyricsEdits = stored && typeof stored === 'object' ? stored : {};
-      STATE.lyricsEditsLoaded = true;
       const candidate = activeOriginalLyricsCandidate();
       const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
       if (candidate && info && STATE.lastTrackKey) {
@@ -287,9 +286,7 @@ function loadLyricsEdits() {
       }
       updateLyricsToolsUi();
     });
-  } catch (_) {
-    STATE.lyricsEditsLoaded = true;
-  }
+  } catch (_) {}
 }
 
 function effectiveSearchInfo(baseInfo) {
@@ -301,9 +298,7 @@ function effectiveSearchInfo(baseInfo) {
     ...baseInfo,
     title: String(override.title).trim(),
     artist: String(override.artist).trim(),
-    _manualSearch: true,
-    _baseTitle: baseInfo.title || '',
-    _baseArtist: baseInfo.artist || ''
+    _manualSearch: true
   };
 }
 

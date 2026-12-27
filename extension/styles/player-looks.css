@@ -1,0 +1,707 @@
+/* The Now Playing page in the forms chosen in the settings (設定の「再生画面の形」; apple-shell.js,
+   fitPlayerLook). The parts are the ones the page and the top bar always have: only their places and
+   sizes change here. The lengths (--look-…) are worked out from the window's size: on the page from
+   the page's top (--look-top brings them to the window's), in the top bar from the window's.
+   data-ytmls-column: the lyrics' column, the same in all three forms (now, the usual one, included).
+   data-ytmls-look: the two other forms. under: title and controls under the artwork. cards: two
+   glass cards. Too small a window: nothing here applies. */
+
+/* ---------- The lyrics' column: tabs, 歌詞候補, lyrics ---------- */
+html.ytmls-am[data-ytmls-column] ytmusic-app-layout > ytmusic-player-page:not(#_) {
+  gap: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+/* YouTube Music's own box around the two columns (.content) puts them side by side; the page itself is a
+   plain block. It keeps doing that, only without its spaces: taken out (display: contents), the lyrics'
+   column went under the artwork's, below the window, and all three tabs were empty. */
+html.ytmls-am[data-ytmls-column] ytmusic-player-page [data-ytmls-look-wrap] {
+  display: flex !important;
+  flex-flow: row nowrap !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 0 !important;
+  position: static !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+html.ytmls-am[data-ytmls-column] ytmusic-player-page #side-panel:not(#_):not(#_) {
+  position: static !important;
+  z-index: 2;
+  flex: none !important;
+  box-sizing: border-box !important;
+  align-self: flex-start !important;
+  width: var(--look-lyrics-w) !important;
+  max-width: none !important;
+  height: var(--look-lyrics-h) !important;
+  max-height: none !important;
+  margin: calc(var(--look-top, 0px) + var(--look-lyrics-y)) 0 0 var(--look-gap, var(--look-lyrics-x)) !important;
+  padding: 0 !important;
+}
+/* No reach to the left on wide windows (style.css): the column already has its place. */
+html.ytmls-am[data-ytmls-column] ytmusic-player-page #side-panel:not(#_) > * {
+  width: 100% !important;
+  transform: none;
+}
+/* 歌詞候補 and "…" are placed from the page, not from YouTube Music's box around the lyrics. */
+html.ytmls-am[data-ytmls-column] ytmusic-player-page :is([data-ytmls-look-wrap], #side-panel, .ytmls-replaced):not(#_) {
+  transform: none !important;
+  will-change: auto !important;
+  contain: none !important;
+}
+html.ytmls-am[data-ytmls-column] ytmusic-player-page #side-panel .ytmls-replaced:not(#_) {
+  position: static !important;
+}
+/* Along the top: the tabs, from where the lyrics begin; 歌詞候補 and "…" at the right end. */
+html.ytmls-am[data-ytmls-column] ytmusic-player-page #side-panel tp-yt-paper-tabs:not(#_) {
+  position: absolute !important;
+  left: calc(var(--look-lyrics-x) + 12px) !important;
+  top: calc(var(--look-top, 0px) + 68px) !important;
+  width: var(--look-tabs, 348px) !important;
+  height: 38px !important;
+  margin: 0 !important;
+  z-index: 3;
+}
+html.ytmls-am[data-ytmls-look] ytmusic-player-page #side-panel tp-yt-paper-tabs:not(#_) {
+  background: rgb(0 0 0 / 0.24) !important;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09) !important;
+}
+html.ytmls-am[data-ytmls-column] #side-panel tp-yt-paper-tab:not(#_) {
+  white-space: nowrap;
+}
+html.ytmls-am[data-ytmls-column] #ytmls-panel > #ytmls-tools:not(#_) {
+  position: absolute;
+  z-index: 4;
+  top: calc(var(--look-top, 0px) + 68px);
+  left: var(--look-lyrics-x);
+  width: var(--look-lyrics-w);
+  height: 38px;
+  padding: 0;
+  pointer-events: none;
+}
+html.ytmls-am[data-ytmls-column] #ytmls-panel > #ytmls-tools > :not(#_) {
+  pointer-events: auto;
+}
+/* Where the lyrics came from: quietly over them. */
+html.ytmls-am[data-ytmls-look] #ytmls-panel #ytmls-helpful:not(#_) {
+  position: absolute;
+  left: 12px;
+  right: 0;
+  /* As high as 今の歌詞に戻る, so the words stay where they are when it comes. */
+  top: 40px;
+  min-height: 30px;
+  pointer-events: none;
+}
+html.ytmls-am[data-ytmls-column] #ytmls-panel #ytmls-helpful > button {
+  pointer-events: auto;
+}
+/* With room between the tabs and 歌詞候補, 今の歌詞に戻る is beside 歌詞候補: the row itself, with where the
+   lyrics came from let down to its place over them. Narrower, it stays under 歌詞候補 (clear of the tabs). */
+@container (min-width: 690px) {
+  html.ytmls-am[data-ytmls-look] #ytmls-panel #ytmls-helpful:not(#_):not(#_) {
+    position: static;
+    margin-left: 12px;
+  }
+  html.ytmls-am[data-ytmls-look] #ytmls-panel #ytmls-helpful:not(#_) > :not(button) {
+    position: relative;
+    top: 36px;
+  }
+}
+html.ytmls-am[data-ytmls-column] #ytmls-panel > #ytmls-list {
+  padding-left: 12px;
+}
+/* The usual form: the tabs as wide as the lyrics (--look-tabs), and 歌詞候補, "…" and where the lyrics
+   came from on a line of their own under them. */
+html.ytmls-am[data-ytmls-column='now'] ytmusic-player-page #side-panel tp-yt-paper-tabs:not(#_) {
+  top: calc(var(--look-top, 0px) + 64px) !important;
+}
+html.ytmls-am[data-ytmls-column='now'] #ytmls-panel > #ytmls-tools:not(#_) {
+  top: calc(var(--look-top, 0px) + 108px);
+  padding-left: 12px;
+}
+/* The panes begin where the tabs do and end where the buttons end. */
+html.ytmls-am[data-ytmls-column] #ytmls-panel > :is(#ytmls-tools-pane, #ytmls-track-offset-popover):not(#_) {
+  margin: 8px 0 0 12px;
+  width: calc(100% - 12px) !important;
+}
+/* That line reaches a little over the lyrics' area: panes open below it, and the lyrics are gone by it. */
+html.ytmls-am[data-ytmls-column='now'] #ytmls-panel > :is(#ytmls-tools-pane, #ytmls-track-offset-popover):not(#_) {
+  margin-top: 24px !important;
+}
+html.ytmls-am[data-ytmls-column='now'] #ytmls-panel > #ytmls-list {
+  mask-image: linear-gradient(transparent 18px, #000 56px, #000 calc(100% - 44px), transparent), var(--ytmls-side-fade);
+}
+/* A song without lyrics: its note too is where it is in the other forms (style.css: 62%). */
+html.ytmls-am[data-ytmls-column] #ytmls-panel :is(#ytmls-empty, #ytmls-searching) {
+  min-height: 62%;
+}
+/* ---------- The artwork or the video ---------- */
+/* The usual form: in the middle of what is before the lyrics (without the space YouTube Music leaves at
+   the sides, which comes on top of the width), and as large as YouTube Music makes it. */
+html.ytmls-am[data-ytmls-column='now'] ytmusic-player-page #main-panel:not(#_):not(#_) {
+  display: flex !important;
+  flex: none !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  align-self: stretch !important;
+  box-sizing: border-box !important;
+  width: var(--look-main-w) !important;
+  max-width: none !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin: calc(var(--look-top, 0px) + 72px) 0 0 var(--look-main-x) !important;
+}
+html.ytmls-am[data-ytmls-column='now']
+  ytmusic-player-page
+  #main-panel
+  > ytmusic-player:not(#_):not([video-mode], [is-advertisement-playing]):not([player-ui-state='FULLSCREEN']):not(
+    [player-ui-state='MINIPLAYER']
+  ) {
+  max-width: min(100%, var(--look-cover)) !important;
+  max-height: none !important;
+}
+html.ytmls-am[data-ytmls-look] ytmusic-player-page #main-panel:not(#_) {
+  position: static !important;
+  flex: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+html.ytmls-am[data-ytmls-look]:not(.ytmls-am-video-full)
+  ytmusic-player-page
+  #main-panel
+  > ytmusic-player:not(#_):not(#_):not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER']) {
+  position: absolute !important;
+  left: var(--look-art-x, var(--look-x)) !important;
+  top: calc(var(--look-top, 0px) + var(--look-art-y, var(--look-y))) !important;
+  width: var(--look-art-w, var(--look-w)) !important;
+  max-width: none !important;
+  height: var(--look-art-h, var(--look-h)) !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  margin: 0 !important;
+}
+/* The artwork fills its place, whatever YouTube Music's boxes around it are. */
+html.ytmls-am[data-ytmls-look]
+  ytmusic-player-page
+  #main-panel
+  > ytmusic-player:not([video-mode]):not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER'])
+  :is(#song-image, #song-image *):not(#_):not(#_) {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none;
+}
+html.ytmls-am[data-ytmls-look] ytmusic-player-page ytmusic-player #song-image:not(#_) img {
+  object-fit: cover !important;
+  border-radius: 16px !important;
+}
+/* 曲／動画 is in a box of YouTube Music's own inside the column (marked by player-looks.js): placed from the
+   page all the same. */
+html.ytmls-am[data-ytmls-look] ytmusic-player-page #main-panel [data-ytmls-look-holder]:not(#_) {
+  position: static !important;
+  z-index: auto !important;
+  transform: none !important;
+  translate: none !important;
+  will-change: auto !important;
+  contain: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  overflow: visible !important;
+}
+html.ytmls-am[data-ytmls-look] ytmusic-player-page #main-panel ytmusic-av-toggle:not(#_) {
+  position: absolute !important;
+  z-index: 3;
+  margin: 0 !important;
+}
+/* ---------- The top bar's parts in their new places, while the page is open ---------- */
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-toolbar {
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  padding: 0;
+  transition: none;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-toolbar::before,
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-toolbar::after {
+  display: none;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open
+  #ytmls-am
+  :is(.ytmls-am-toolbar, .ytmls-am-toolbar > *, .ytmls-am-left > *) {
+  /* Only the buttons and the bars themselves: 曲／動画 of the page lies between them. */
+  pointer-events: none;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open
+  #ytmls-am
+  :is(
+    .ytmls-am-btn,
+    .ytmls-am-info,
+    .ytmls-am-progress,
+    .ytmls-am-volume-slider,
+    .ytmls-am-upnext,
+    #ytmls-update-notice
+  ) {
+  pointer-events: auto;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am :is(.ytmls-am-capsule, .ytmls-am-lcd):not(#_) {
+  background: none;
+  box-shadow: none;
+  clip-path: none;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-left {
+  display: contents;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-right {
+  grid-column: 3;
+  align-self: start;
+  position: static;
+  margin: 12px 16px 0 0;
+}
+/* The note about a new version: beside the account, not over 歌詞候補. */
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-right > #ytmls-update-notice {
+  position: absolute;
+  top: 12px;
+  right: 68px;
+}
+.ytmls-am-close {
+  display: none;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-close {
+  position: absolute;
+  top: 12px;
+  left: calc(var(--look-side, 0px) + 16px);
+  display: grid;
+  width: 40px;
+  height: 40px;
+  background: rgb(255 255 255 / 0.1);
+  box-shadow: var(--am-hairline);
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-close:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+.ytmls-am-close svg:not(#_) {
+  width: 20px;
+  height: 20px;
+}
+/* Title, artist, the star. */
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-lcd {
+  position: absolute;
+  left: var(--look-x);
+  top: calc(var(--look-y) + var(--look-h) + 20px);
+  width: var(--look-w);
+  height: 106px;
+  grid-template-columns: minmax(0, 1fr) 34px;
+  grid-template-rows: 58px;
+  align-content: start;
+  align-items: start;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open
+  #ytmls-am
+  :is(.ytmls-am-art, .ytmls-am-art-old, .ytmls-am-placeholder):not(#_) {
+  display: none;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-info {
+  grid-column: 1;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 3px;
+  padding: 0;
+  text-align: left;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-title {
+  font-size: 24px;
+  font-weight: 700;
+  color: #fff;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-subtitle {
+  font-size: 16px;
+  color: rgb(255 255 255 / 0.74);
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-star {
+  position: relative;
+  grid-row: 1;
+  grid-column: 2;
+  right: auto;
+  top: auto;
+  width: 30px;
+  height: 30px;
+  margin: 0 0 0 4px;
+  color: rgb(255 255 255 / 0.6);
+  opacity: 1;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-star svg:not(#_) {
+  width: 18px;
+  height: 18px;
+}
+/* The position. */
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-progress {
+  left: 0;
+  right: 0;
+  top: 68px;
+  bottom: auto;
+  height: 18px;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-progress-track {
+  top: 50%;
+  bottom: auto;
+  height: 6px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.24);
+  translate: 0 -50%;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open
+  #ytmls-am
+  .ytmls-am-progress:is(:hover, .is-seeking)
+  .ytmls-am-progress-track {
+  height: 9px;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-progress-fill {
+  background: #fff;
+}
+html.ytmls-switch-lens.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-progress-knob {
+  bottom: 1px;
+  height: 16px;
+  transform-origin: 50% 50%;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-time {
+  top: 88px;
+  bottom: auto;
+  font-size: 12px;
+  line-height: 16px;
+  color: rgb(255 255 255 / 0.74);
+  opacity: 1;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-elapsed {
+  left: 0;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-remaining {
+  right: 0;
+}
+/* The controls: their first icon and the volume's stand under each other. */
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-controls {
+  position: absolute;
+  left: var(--look-x);
+  top: calc(var(--look-y) + var(--look-h) + 124px);
+  width: var(--look-w);
+  height: 54px;
+  box-sizing: border-box;
+  padding: 0;
+  justify-content: space-between;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-controls > .ytmls-am-btn {
+  flex: 0 1 auto; /* a low window's artwork is narrow: the buttons give way, not onto each other */
+  min-width: 0;
+  width: 46px;
+  height: 46px;
+  color: #fff !important;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-controls > .ytmls-am-play {
+  width: 54px;
+  height: 54px;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-controls > .ytmls-am-play svg:not(#_) {
+  width: 44px;
+  height: 44px;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open
+  #ytmls-am
+  .ytmls-am-controls
+  > :is(.ytmls-am-prev, .ytmls-am-next)
+  svg:not(#_) {
+  width: 32px;
+  height: 32px;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open
+  #ytmls-am
+  .ytmls-am-controls
+  > :is(.ytmls-am-shuffle, .ytmls-am-repeat) {
+  width: 48px;
+  height: 48px;
+  color: rgb(255 255 255 / 0.88) !important;
+}
+/* Outwards only: inwards it would lay them over the next button where there is no room between. */
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-controls > .ytmls-am-shuffle {
+  margin-left: -4px;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-controls > .ytmls-am-repeat {
+  margin-right: -4px;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open
+  #ytmls-am
+  .ytmls-am-controls
+  > :is(.ytmls-am-shuffle, .ytmls-am-repeat).is-active {
+  color: var(--am-on) !important;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open
+  #ytmls-am
+  .ytmls-am-controls
+  > :is(.ytmls-am-shuffle, .ytmls-am-repeat)
+  svg:not(#_) {
+  width: 30px;
+  height: 30px;
+}
+/* The volume. */
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-volume-icon {
+  width: 34px;
+  height: 34px;
+}
+/* As large as ⌄ at the other end. */
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-account {
+  width: 40px;
+  height: 40px;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-volume-icon svg:not(#_) {
+  width: 24px;
+  height: 24px;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-volume {
+  position: absolute;
+  left: var(--look-x);
+  top: calc(var(--look-y) + var(--look-h) + 184px);
+  width: var(--look-w);
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 8px 0 1px;
+  gap: 6px;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-volume .ytmls-am-volume-slider {
+  display: block;
+  flex: 1;
+  width: auto;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-volume .ytmls-am-volume-track {
+  height: 5px;
+  background: rgb(255 255 255 / 0.24);
+}
+.ytmls-am-upnext {
+  display: none;
+}
+
+/* ---------- ジャケットの下にまとめる ---------- */
+html.ytmls-am[data-ytmls-look-av='title'].ytmls-am-page-open #ytmls-am .ytmls-am-star {
+  margin-top: 12px;
+}
+html.ytmls-am[data-ytmls-look-av='title'] ytmusic-player-page #main-panel ytmusic-av-toggle:not(#_) {
+  left: calc(var(--look-x) + var(--look-w)) !important;
+  top: calc(var(--look-top, 0px) + var(--look-y) + var(--look-h) + 30px) !important;
+  translate: -100%;
+}
+html.ytmls-am[data-ytmls-look-av='title'].ytmls-am-page-open #ytmls-am .ytmls-am-lcd {
+  padding-right: 142px;
+  box-sizing: border-box;
+}
+
+/* ---------- ガラスのカード 2 枚 ---------- */
+.ytmls-am-look-back {
+  position: absolute;
+  left: 0;
+  top: var(--look-top, 0px);
+  z-index: -1;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+.ytmls-am-look-back > i {
+  position: absolute;
+  display: none;
+}
+html[data-ytmls-look='cards'] .ytmls-am-look-back > i {
+  display: block;
+  left: var(--look-card-x);
+  top: var(--look-card-y);
+  width: var(--look-card-w);
+  height: var(--look-card-h);
+  border-radius: 30px;
+  background: rgb(18 14 28 / 0.34);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.13),
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 24px 60px rgb(0 0 0 / 0.26);
+}
+html[data-ytmls-look='cards'] .ytmls-am-look-back > i + i {
+  left: calc(var(--look-lyrics-x) - 32px);
+  top: 56px;
+  right: var(--look-edge);
+  bottom: var(--look-edge);
+  width: auto;
+  height: auto;
+  background: rgb(18 14 28 / 0.22);
+}
+/* 曲／動画 beside the volume: on the card, and where it would leave too little of the title. */
+html.ytmls-am[data-ytmls-look-av='volume'] ytmusic-player-page #main-panel ytmusic-av-toggle:not(#_) {
+  left: calc(var(--look-x) + var(--look-w)) !important;
+  top: calc(var(--look-top, 0px) + var(--look-y) + var(--look-h) + 184px) !important;
+  translate: -100%;
+}
+html.ytmls-am[data-ytmls-look-av='volume'].ytmls-am-page-open #ytmls-am .ytmls-am-volume {
+  padding: 0 152px 0 1px;
+}
+html.ytmls-am[data-ytmls-look='cards'][data-ytmls-look-next='on'].ytmls-am-page-open
+  #ytmls-am
+  .ytmls-am-upnext:not([hidden]) {
+  position: absolute;
+  left: var(--look-x);
+  top: calc(var(--look-y) + var(--look-h) + 236px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: var(--look-w);
+  height: 58px;
+  padding: 9px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 15px;
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  overflow: hidden; /* the time left (outro-next.js) keeps inside the corners */
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not([hidden]):is(:hover, :focus-visible) {
+  background: rgb(255 255 255 / 0.14);
+}
+.ytmls-am-upnext img {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.ytmls-am-upnext img[hidden] {
+  display: none;
+}
+.ytmls-am-upnext > span {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.ytmls-am-upnext small {
+  font-size: 12px;
+  line-height: 18px; /* as high as 歌詞あり, which comes and goes beside it */
+  color: rgb(255 255 255 / 0.66);
+}
+.ytmls-am-upnext b {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 全画面：ジャケットを溶かす ---------- */
+/* The whole artwork, in its own proportions, as high as the window and at its left; only its right edge
+   melts into the moving background (fullscreen-melt.js). The mask is twice as wide: its left half hides
+   nothing (as the artwork leaves its place on the page), its right half has the soft edge. */
+.ytmls-full-melt {
+  position: absolute;
+  top: calc(50vh - var(--melt-size) / 2);
+  left: 0;
+  z-index: -1;
+  width: var(--melt-size);
+  height: var(--melt-size);
+  overflow: hidden;
+  pointer-events: none;
+}
+/* Clear up to near the lyrics, then gone where they start (--melt-to; 50% is the artwork's left edge in the mask),
+   in windows of any shape: white artwork behind the first letters would hide them. */
+:is(.ytmls-full-melt, .ytmls-full-cover-copy.is-melted) {
+  --melt-size: min(100vh, 60vw);
+  --melt-to: min(48vw, var(--melt-size) - 3.5vw);
+  --melt-edge: linear-gradient(
+    90deg,
+    #000 calc(50% + var(--melt-to) - 17vw),
+    rgb(0 0 0 / 0.86) calc(50% + var(--melt-to) - 11.8vw),
+    rgb(0 0 0 / 0.5) calc(50% + var(--melt-to) - 5.8vw),
+    rgb(0 0 0 / 0.12) calc(50% + var(--melt-to)),
+    transparent calc(50% + var(--melt-to) + 3.5vw)
+  );
+  mask-image: var(--melt-edge);
+  mask-position: 100% 0;
+  mask-size: 200% 100%;
+}
+/* A window higher than the artwork: above and below it is soft too. */
+@media (max-aspect-ratio: 5 / 3) {
+  :is(.ytmls-full-melt, .ytmls-full-cover-copy.is-melted) {
+    mask-image: var(--melt-edge), linear-gradient(transparent, #000 16%, #000 84%, transparent);
+    mask-size:
+      200% 100%,
+      100% 100%;
+    mask-composite: intersect;
+  }
+}
+#ytmls-fullscreen .ytmls-full-melt > .ytmls-full-cover {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+}
+.ytmls-full-cover-copy.is-melted {
+  z-index: -1;
+  border-radius: 0;
+}
+/* Without lyrics (and while they are looked for) their place has the note, about where the line being
+   sung would be: as high as the list leaves between its spaces. */
+:is(#ytmls-fullscreen[data-melt='true'], html.ytmls-am-video-side #ytmls-fullscreen):not([data-no-lyrics='true'])
+  .ytmls-full-empty {
+  display: grid;
+  align-content: center;
+  min-height: calc(78vh - max(22vh, 246px));
+  padding-top: 0;
+}
+#ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='beside'] > .ytmls-full-list::after {
+  display: none;
+}
+
+/* ---------- Opening, closing, changing form ---------- */
+/* The top bar's parts do not travel across the window: they fade in where they are now. */
+@keyframes ytmls-look-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+@keyframes ytmls-look-back-in {
+  from {
+    opacity: 0;
+  }
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open
+  #ytmls-am
+  :is(.ytmls-am-lcd, .ytmls-am-controls, .ytmls-am-volume, .ytmls-am-upnext, .ytmls-am-close) {
+  animation: ytmls-look-in 0.42s cubic-bezier(0.2, 0.8, 0.25, 1) backwards;
+}
+html.ytmls-am[data-ytmls-look].ytmls-am-page-moving:not(.ytmls-am-page-open)
+  #ytmls-am
+  :is(.ytmls-am-lcd, .ytmls-am-controls, .ytmls-am-volume) {
+  animation: ytmls-look-back-in 0.3s ease-out;
+}
+html.ytmls-extra-motion-disabled.ytmls-am[data-ytmls-look].ytmls-am-page-open
+  #ytmls-am
+  :is(.ytmls-am-lcd, .ytmls-am-controls, .ytmls-am-volume, .ytmls-am-upnext, .ytmls-am-close):not(#_) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.ytmls-am[data-ytmls-look].ytmls-am-page-open
+    #ytmls-am
+    :is(.ytmls-am-lcd, .ytmls-am-controls, .ytmls-am-volume, .ytmls-am-upnext, .ytmls-am-close):not(#_) {
+    animation: none;
+  }
+}

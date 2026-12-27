@@ -47,9 +47,14 @@ function segment({motion = true, refuse = false, lensOn = false, opts} = {}) {
     setPointerCapture(id) {
       this.captured = id;
     },
+    offsetWidth: 186,
+    closest: selector => (selector === 'ytmusic-app-layout' ? layout : menu),
     offsetHeight: 38,
     getBoundingClientRect: () => ({left: 0, top: 0})
   };
+  // YouTube Music's own frame: says whether the playing screen is open.
+  const layout = {attrs: new Set(['player-page-open']), hasAttribute: name => layout.attrs.has(name)};
+  const menu = {open: true, addEventListener: (type, fn) => (menu[type] = fn)};
   const windowListeners = {};
   const lenses = [];
   const window = {
@@ -91,6 +96,23 @@ function segment({motion = true, refuse = false, lensOn = false, opts} = {}) {
           lenses.push(el);
         }
       }
+    },
+    MutationObserver: class {
+      constructor(fn) {
+        this.fn = fn;
+      }
+      observe(target) {
+        target.changed = () => this.fn([{target}]);
+      }
+      disconnect() {
+        layout.changed = null;
+      }
+    },
+    ResizeObserver: class {
+      constructor(fn) {
+        group.resized = fn;
+      }
+      observe() {}
     },
     playerFeedbackEnabled: () => motion,
     setTimeout: fn => {
@@ -158,6 +180,7 @@ function segment({motion = true, refuse = false, lensOn = false, opts} = {}) {
     group,
     buttons,
     clicks,
+    layout,
     timers,
     settle,
     step,
@@ -166,6 +189,19 @@ function segment({motion = true, refuse = false, lensOn = false, opts} = {}) {
     translate: () => Number(/translateX\(([-\d.]+)px\)/.exec(api.thumb.style.transform)[1])
   };
 }
+
+test('the playing screen closing under a press lets the bead go and picks nothing', () => {
+  const h = segment();
+  h.fire('pointerdown', {clientX: 93});
+  h.fire('pointermove', {clientX: 160});
+  h.layout.changed();
+  assert.equal(h.group.dataset.dragging, 'true', 'still open: goes on');
+  h.layout.attrs.clear();
+  h.layout.changed();
+  assert.equal(h.group.dataset.dragging, undefined);
+  assert.deepEqual(h.clicks, []);
+  assert.equal(h.layout.changed, null, 'not watched any more');
+});
 
 test('glass bead starts on the chosen size', () => {
   const h = segment();
@@ -518,4 +554,81 @@ test('player tabs: only the glass bead shows the choice (no glass on a tab still
     /if \(!state\.dragging\) \{ state\.lift = state\.liftTarget = 0; state\.vlift = 0; hideLens\(\); \}/,
     'an instant move puts the drop away'
   );
+});
+
+test('「曲／動画」ボタン hidden: a song on its video goes to the song side, once; a video-only one is left', () => {
+  const src = fs.readFileSync(new URL('../src/content/glass-segment.js', import.meta.url), 'utf8');
+  const cut = (from, to) => src.slice(src.indexOf(from), src.indexOf(to));
+  const run = ({show = false, enabled = true, mode = 'OMV_PREFERRED', off = false, follows = false} = {}) => {
+    let clicks = 0;
+    const toggle = {
+      getAttribute: () => mode,
+      hasAttribute: name => off && name === 'toggle-disabled',
+      querySelector: q => (q === '.song-button' ? song : video)
+    };
+    const button = name => ({
+      closest: () => toggle,
+      classList: {contains: c => c === name},
+      hasAttribute: () => false,
+      getAttribute: () => null,
+      click() {
+        clicks++;
+        if (follows) mode = 'ATV_PREFERRED';
+      }
+    });
+    const song = button('song-button');
+    const video = button('video-button');
+    const c = vm.createContext({
+      STATE: {enabled, showAvToggle: show},
+      ytmPart: () => ({querySelector: () => toggle}),
+      getAuthoritativeVideoId: () => 'one'
+    });
+    vm.runInContext(cut('function ytmAvSelected', 'function ensureYtmAvToggleGlass'), c);
+    for (let i = 0; i < 3; i++) c.keepSongSide();
+    return clicks;
+  };
+  assert.equal(run({follows: true}), 1);
+  assert.equal(run(), 1, 'not pressed again and again when nothing follows');
+  assert.equal(run({mode: 'ATV_PREFERRED'}), 0);
+  assert.equal(run({off: true}), 0, 'only a video: kept');
+  assert.equal(run({show: true}), 0);
+  assert.equal(run({enabled: false}), 0);
+});
+
+test('gone while it is pressed (the menu or the fullscreen lyrics closed): the drop goes, the release chooses nothing', () => {
+  const gone = {
+    hidden: h => {
+      h.group.offsetWidth = 0;
+      h.group.resized();
+    },
+    closed: h => h.leave.abort(),
+    menu: h => {
+      const menu = h.group.closest();
+      menu.open = false;
+      menu.toggle();
+    }
+  };
+  for (const [name, go] of Object.entries(gone)) {
+    const leave = new AbortController();
+    const h = segment({lensOn: true, opts: {signal: leave.signal}});
+    h.leave = leave;
+    h.fire('pointerdown', {clientX: 93});
+    h.step();
+    assert.equal(h.lenses.length, 1, name);
+    go(h);
+    assert.equal(h.lenses[0].out, 'ytmls-seg-lens-out', name);
+    assert.equal(h.group.dataset.dragging, undefined, name);
+    h.fire('pointermove', {clientX: 160});
+    h.fire('pointerup', {clientX: 160});
+    h.settle();
+    assert.deepEqual(h.clicks, [], name);
+    assert.equal(h.lenses.length, 1, name);
+    // Back again: it can be pressed as before.
+    h.group.offsetWidth = 186;
+    h.group.resized();
+    h.fire('pointerdown', {clientX: 93});
+    h.fire('pointermove', {clientX: 160});
+    h.fire('pointerup', {clientX: 160});
+    assert.deepEqual(h.clicks, ['大'], name);
+  }
 });

@@ -53,6 +53,7 @@ function loadSettings() {
 
 function applyLoadedSettings(data) {
   for (const key of PAGE_SETTINGS) STATE[key] = YTMLSSettings.read(key, data[key]);
+  STATE.settingsLoaded = true;
   applyLyricsTypeSettings();
   clearOldSettings(data);
   if ((data.uiVersion || 0) < 6) {
@@ -90,25 +91,10 @@ function applyLocalDataChanges(changes) {
       JSON.stringify((editsChange.newValue || {})[shownId] || null)
   );
   for (const [key, field] of [
-    [TRACK_TIMING_OFFSETS_STORAGE_KEY, 'trackTimingOffsets'],
     [LYRICS_EDITS_STORAGE_KEY, 'lyricsEdits'],
     [MANUAL_SEARCH_STORAGE_KEY, 'manualSearchOverrides']
   ]) {
     if (changes[key]) STATE[field] = changes[key].newValue || {};
-  }
-  if (editsForShownChanged && lyricsToolsPaneMode !== 'edit' && typeof activeOriginalLyricsCandidate === 'function') {
-    const candidate = activeOriginalLyricsCandidate();
-    const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
-    if (candidate && info && STATE.lastTrackKey) {
-      applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
-    }
-  }
-  if (typeof LYRICS_CACHE_STORAGE_KEY !== 'undefined' && changes[LYRICS_CACHE_STORAGE_KEY]) {
-    mergeLyricsCacheChange(changes[LYRICS_CACHE_STORAGE_KEY]);
-  }
-  if (changes[TRACK_TIMING_OFFSETS_STORAGE_KEY]) {
-    updateTrackTimingControl();
-    if (STATE.enabled) refreshCurrentLine();
   }
   for (const [key, field, loaded] of [
     [PINNED_LYRICS_STORAGE_KEY, 'pinnedLyrics', 'pinnedLyricsLoaded'],
@@ -119,11 +105,30 @@ function applyLocalDataChanges(changes) {
     STATE[field] = value && typeof value === 'object' ? value : {};
     STATE[loaded] = true;
   }
+  if (followSavedData(changes)) return finishLocalDataChanges(changes);
+  if (editsForShownChanged && lyricsToolsPaneMode !== 'edit' && typeof activeOriginalLyricsCandidate === 'function') {
+    const candidate = activeOriginalLyricsCandidate();
+    const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
+    if (candidate && info && STATE.lastTrackKey) {
+      applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration);
+    }
+  }
+  finishLocalDataChanges(changes);
+}
+function finishLocalDataChanges(changes) {
+  if (typeof LYRICS_CACHE_STORAGE_KEY !== 'undefined' && changes[LYRICS_CACHE_STORAGE_KEY]) {
+    mergeLyricsCacheChange(changes[LYRICS_CACHE_STORAGE_KEY]);
+  }
+  if (changes[TRACK_TIMING_OFFSETS_STORAGE_KEY]) {
+    takeSavedTrackTiming(changes[TRACK_TIMING_OFFSETS_STORAGE_KEY].newValue);
+    updateTrackTimingControl();
+    if (STATE.enabled) refreshCurrentLine();
+  }
   if (changes[PINNED_LYRICS_STORAGE_KEY] || changes[LOCAL_LYRICS_STORAGE_KEY]) updateLyricsToolsUi();
 }
 
 // Settings changed in the settings screen (or another tab): the new values first, then what has to
-// happen at once. The rest (lineFill, paneResizeMotion …) is read each time it is used.
+// happen at once. The rest (lineFill …) is read each time it is used.
 function applySettingChanges(changes) {
   for (const key of PAGE_SETTINGS) if (changes[key]) STATE[key] = YTMLSSettings.read(key, changes[key].newValue);
   if (changes.fontSize) STATE.fontSize = Number(changes.fontSize.newValue) || 32;
@@ -135,7 +140,7 @@ function applySettingChanges(changes) {
     if (STATE.enabled) STATE.lastTrackKey = null;
     // Turned off in an outro: the next-song card and its colour in the background go too (the
     // tick that would take them away stops with the extension).
-    else if (STATE.lyricsOutro && typeof setLyricsOutro === 'function') setLyricsOutro(false);
+    else if (typeof endNextSong === 'function') endNextSong();
     applySettings();
     tick();
   }
@@ -143,11 +148,11 @@ function applySettingChanges(changes) {
     applySettings();
     scheduleTrackingRealignment();
   }
-  if (changes.wordGlow) applySettings();
+  if (changes.wordGlow || changes.showAvToggle || changes.playerLook || changes.fullscreenVideoPlace) applySettings();
   if (changes.lyricsWeight || changes.lyricsSpacing) applyLyricsTypeSettings();
   // Turned on in the outro: the card comes now; turned off: it goes.
   if (changes.outroNextSong && typeof showOutroNext === 'function') {
-    void showOutroNext(STATE.outroNextSong && STATE.lyricsOutro);
+    void showOutroNext(STATE.outroNextSong && nextSongDue());
   }
   if (changes.focusFade) {
     applySettings();

@@ -34,7 +34,7 @@ function refreshBackupReminder() {
     if (chrome.runtime.lastError || revision !== backupReminderRevision) return;
     const count = countUnbackedTracks(data, Number(data.ytmlsBackupExportStartedAt || 0));
     el.hidden = count < BACKUP_REMINDER_THRESHOLD;
-    el.textContent = `前回の書き出し以降に保存・更新された曲が${count}曲あります。バックアップを保存してください。`;
+    el.textContent = `前回の書き出しから${count}曲変わりました。`;
   });
 }
 chrome.storage.onChanged.addListener((changes, area) => {

@@ -60,13 +60,14 @@ function renderLines(options = {}) {
   STATE.pendingInitialHighlight = STATE.hasSync;
   if (!listEl) return;
   if (options.resetScroll) resetLyricsScrollPosition();
+  if (typeof refreshLyricsFind === 'function') refreshLyricsFind();
 
   const motionTrack = String(STATE.lastDisplayedTrackKey || STATE.displayedVideoId || '');
   crossfadeToNewSong(motionTrack);
   listEl.innerHTML = '';
   STATE.currentIndex = -1;
   STATE.currentWordIndex = -1;
-  if (STATE.lyricsOutro && typeof setLyricsOutro === 'function') setLyricsOutro(false);
+  if (typeof endNextSong === 'function') endNextSong();
   // The first time this song's lines are shown (not when they are drawn again for the same song).
   if (STATE.lines.length && motionTrack && motionTrack !== lyricsStaggerTrack) {
     lyricsStaggerTrack = motionTrack;
@@ -152,16 +153,18 @@ function listNote(name, main, sub) {
     const row = document.createElement('div');
     row.className = `ytmls-${name}-${part}`;
     row.textContent = text;
+    row.hidden = !text;
     note.appendChild(row);
   }
   return note;
 }
+// The smaller line only when it says something else (a reload is needed, a save failed), not "not found" again.
+function noLyricsReason() {
+  const text = STATE.statusText || '';
+  return /見つかりませんでした$/.test(text) ? '' : text;
+}
 function noLyricsNote() {
-  const empty = listNote(
-    'empty',
-    'この曲の歌詞はありません',
-    STATE.statusText || '追跡できる同期歌詞が見つかりませんでした'
-  );
+  const empty = listNote('empty', 'この曲の歌詞はありません', noLyricsReason());
   empty.id = 'ytmls-empty';
   return empty;
 }
@@ -180,7 +183,6 @@ function createLyricLine(line, i) {
   const div = document.createElement('div');
   div.className = 'ytmls-line';
   div.dataset.index = String(i);
-  if (line.agent) div.dataset.agent = line.agent;
   if (line.dir) div.dir = line.dir;
   // A line that is all in brackets (a chorus or an aside, e.g. "（いえーい）") is shown smaller
   // and quieter in the Mac-style screen, like Apple Music's background vocals.
@@ -206,7 +208,6 @@ function fillLyricWords(div, line) {
     const span = document.createElement('span');
     span.className = 'ytmls-word';
     if (word.background) span.classList.add('ytmls-background-word');
-    span.dataset.wordIndex = String(wi);
     span.textContent = word.text || '';
     const text = String(word.text || '');
     const joins = wi > 0 && (LYRIC_NO_LINE_START.test(text) || LYRIC_NO_LINE_END.test(previousText));

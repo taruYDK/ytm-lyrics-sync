@@ -1,4 +1,17 @@
 // ---------- 見つかった歌詞を画面へ ----------
+// 検索開始後にプレイヤーが別曲へ進んだ/一瞬戻った場合、世代番号だけでは同じ検索の古い結果を
+// 防げないケースがあるため、表示直前にも実際に再生中のvideoIdと一致することを必須にする。
+// 検索を始める前にも同じことを確かめる（track-search.js）。
+function playerIsOnSong(videoId) {
+  const id = String(videoId || '');
+  if (!id) return true;
+  // stableVideoIdは曲切替直後に前曲の値が短時間残る。新しいURLまたは新鮮な
+  // Playerスナップショットのどちらかが検索対象と一致していれば、取得済み歌詞を拒否しない。
+  const liveIds = [getFreshPlayerSnapshot()?.videoId, getVideoId()].map(live => String(live || '')).filter(Boolean);
+  if (liveIds.length) return liveIds.includes(id);
+  const stableVideoId = String(getStablePlaybackVideoId() || '');
+  return !stableVideoId || stableVideoId === id;
+}
 function applyLyricsResult(result, info, trackKey, searchGeneration) {
   if (!result || !Array.isArray(result.lines) || !result.lines.length) return false;
   // 同期情報のない通常歌詞は表示しない。追跡できる歌詞だけを採用する。
@@ -6,25 +19,7 @@ function applyLyricsResult(result, info, trackKey, searchGeneration) {
     return false;
   }
   if (trackKey !== STATE.lastTrackKey || searchGeneration !== STATE.searchGeneration) return false;
-
-  // 検索開始後にプレイヤーが別曲へ進んだ/一瞬戻った場合、
-  // 世代番号だけでは同じ検索の古い結果を防げないケースがあるため、表示直前にも
-  // 安定確認済みの実再生videoIdと一致することを必須にする。
-  const resultVideoId = String((info && info.videoId) || '');
-  if (resultVideoId) {
-    const snapshot = getFreshPlayerSnapshot();
-    const snapshotVideoId = String((snapshot && snapshot.videoId) || '');
-    const urlVideoId = String(getVideoId() || '');
-    const stableVideoId = String(getStablePlaybackVideoId() || '');
-    // stableVideoIdは曲切替直後に前曲の値が短時間残る。新しいURLまたは新鮮な
-    // Playerスナップショットのどちらかが検索対象と一致していれば、取得済み歌詞を拒否しない。
-    const liveIds = [snapshotVideoId, urlVideoId].filter(Boolean);
-    if (liveIds.length) {
-      if (!liveIds.includes(resultVideoId)) return false;
-    } else if (stableVideoId && stableVideoId !== resultVideoId) {
-      return false;
-    }
-  }
+  if (!playerIsOnSong(info?.videoId)) return false;
 
   const firstResultForTrack = !STATE.hasLyricsResult || STATE.lastDisplayedTrackKey !== trackKey;
   const edited = applySavedLyricsEdits(result, info);
@@ -34,7 +29,6 @@ function applyLyricsResult(result, info, trackKey, searchGeneration) {
   STATE.hasSync = STATE.syncLevel !== 'none' && STATE.lines.some(line => line.time != null);
   STATE.hasLyricsResult = true;
   STATE.source = displayResult._source || '歌詞';
-  STATE.activeProviderKey = displayResult._providerKey || '';
   STATE.activeCandidateId = edited.candidateId;
   STATE.lyricsAppliedAt = performance.now();
   STATE.recoveryActiveUntil = 0;
@@ -67,13 +61,39 @@ function applyLyricsResult(result, info, trackKey, searchGeneration) {
   return true;
 }
 
+// The playing song's own lyrics, pin, search words or readings changed on the backup page (deleted, brought
+// back, restored) or in another tab: shown at once, without a reload that stops the music.
+// True when the lyrics were shown or searched for anew. Text being typed in a pane is not taken away.
+function followSavedData(changes) {
+  if (!STATE.enabled || !STATE.lastTrackKey || savingHere() || lyricsToolsPaneUnsaved?.()) return false;
+  const id = String(getAuthoritativeVideoId() || '');
+  const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
+  if (!id || String(info?.videoId || '') !== id) return false;
+  const entry = map => JSON.stringify(map?.[id] || null);
+  const changed = key => Boolean(changes[key]) && entry(changes[key].oldValue) !== entry(changes[key].newValue);
+  if (changed(MANUAL_READINGS_STORAGE_KEY)) void refreshLyricsReadings();
+  const lyrics = changed(LOCAL_LYRICS_STORAGE_KEY) || changed(PINNED_LYRICS_STORAGE_KEY);
+  const words = changed(MANUAL_SEARCH_STORAGE_KEY);
+  if (!lyrics && !words) return false;
+  if (getLocalLyricsEntry(id) || getPinnedLyricsEntry(id)) {
+    if (!lyrics) return false;
+    const generation = ++STATE.searchGeneration;
+    const old = localLyricsCandidateId(id);
+    STATE.lyricCandidates = STATE.lyricCandidates.filter(candidate => candidate.id !== old);
+    const show = result => applyLyricsResult(result, info, STATE.lastTrackKey, generation);
+    if (showSavedLyrics({info, show})) return true;
+  }
+  deleteLyricsCacheForVideoId(id);
+  restartLyricsSearch('歌詞を探しています…');
+  return true;
+}
+
 function clearLyricsForNewTrack(status = '歌詞を探し中…') {
   STATE.lines = [];
   STATE.syncLevel = 'none';
   STATE.hasSync = false;
   STATE.hasLyricsResult = false;
   STATE.source = '';
-  STATE.activeProviderKey = '';
   STATE.lyricCandidates = [];
   STATE.activeCandidateId = '';
   STATE.manualSelectedCandidateId = '';

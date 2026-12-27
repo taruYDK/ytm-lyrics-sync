@@ -3,11 +3,7 @@ function practiceHasSong() {
   return (
     STATE.lines.length > 0 ||
     Boolean(
-      String(
-        navigator.mediaSession?.metadata?.title ||
-          document.querySelector('ytmusic-player-bar .title')?.textContent ||
-          ''
-      ).trim()
+      String(navigator.mediaSession?.metadata?.title || document.querySelector(YTM_BAR_TITLE)?.textContent || '').trim()
     )
   );
 }
@@ -19,7 +15,7 @@ function updatePracticeFullscreenHeader(box) {
   let artistText = STATE.lastDisplayedArtist || '';
   if (!STATE.lines.length) {
     const media = navigator.mediaSession?.metadata;
-    titleText = String(media?.title || document.querySelector('ytmusic-player-bar .title')?.textContent || '').trim();
+    titleText = String(media?.title || document.querySelector(YTM_BAR_TITLE)?.textContent || '').trim();
     artistText = String(media?.artist || '').trim();
   }
   titleText = titleText || '歌詞';
@@ -44,16 +40,14 @@ function updatePracticeFullscreenHeader(box) {
       }
     }
   }
-  const image = document.querySelector(
-    'ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img'
-  );
+  const image = document.querySelector(`${YTM_BAR_COVER},ytmusic-player #song-image img`);
   const base = image?.getAttribute('src') || image?.currentSrc || image?.src || '';
   const cover = box.querySelector('.ytmls-full-cover');
-  // The same cover at 1200px (cover-sharpen.js; the player bar's is a small thumbnail shown large), or
-  // the picture as it is when there is no larger one or it does not load.
-  const large = typeof largeCoverUrl === 'function' ? largeCoverUrl(base) : '';
   if (cover.dataset.base !== base) {
     cover.dataset.base = base;
+    // The same cover at 1200px (cover-sharpen.js; the player bar's is a small thumbnail shown large), or
+    // the picture as it is when there is no larger one or it does not load.
+    const large = typeof largeCoverUrl === 'function' ? largeCoverUrl(base) : '';
     const old = cover.getAttribute('src');
     if (base) {
       cover.onerror = large
@@ -65,15 +59,15 @@ function updatePracticeFullscreenHeader(box) {
       cover.src = large || base;
       globalThis.ytmlsCrossfadeImage?.(cover, old);
       // With the crossfade, a short grow from 96% (scale: added to the pause's transform, not replacing it).
-      if (old && playerFeedbackEnabled() && typeof cover.animate === 'function') {
+      // Not melted into the window: it has no edges there to grow.
+      if (old && !box.melt && playerFeedbackEnabled() && typeof cover.animate === 'function') {
         cover.animate([{scale: '.96'}, {scale: '1'}], {duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)'});
       }
     } else {
       cover.removeAttribute('src');
     }
   }
-  const src = base;
-  if (cover.hidden !== !src) cover.hidden = !src;
+  if (cover.hidden !== !base) cover.hidden = !base;
 }
 // A new song: the last song's lyrics drift up a little and fade (as the artwork crossfades, about
 // the same time), while the new ones rise in from below (staggerLyricsIn). The old lines are moved
@@ -151,23 +145,27 @@ function setPracticeNoLyrics(box, value, list) {
     typeof now?.animate === 'function' &&
     typeof playerFeedbackEnabled === 'function' &&
     playerFeedbackEnabled();
-  const before = glide ? now.getBoundingClientRect() : null;
+  // The form (全画面：操作の形) says what moves: the controls, the title in them, the artwork at the title.
+  // Each glides by what it moves within the one around it.
+  const parts = glide ? [now, ...now.querySelectorAll('.ytmls-full-head, .ytmls-full-cover')] : [];
+  const places = () => parts.map(el => el.getBoundingClientRect());
+  const before = places();
   box.dataset.noLyrics = value;
-  if (!before?.width) return;
-  const after = now.getBoundingClientRect();
-  if (!after.width) return;
-  const dx = before.left - after.left;
-  const dy = before.top - after.top;
-  const scale = before.width / after.width;
-  if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(scale - 1) < 0.01) return;
+  const after = places();
+  if (!before[0]?.width || !after[0].width) return;
   const easing = typeof glassMorphEasing === 'function' ? glassMorphEasing() : 'cubic-bezier(.2,.9,.25,1.02)';
-  now.animate(
-    [
-      {transformOrigin: '0 0', transform: `translate(${dx}px,${dy}px) scale(${scale})`},
-      {transformOrigin: '0 0', transform: 'none'}
-    ],
-    {duration: 640, easing}
-  );
+  let moved = false;
+  parts.forEach((el, i) => {
+    if (!after[i].width) return;
+    const from = side => before[i][side] - (i ? before[i - 1][side] : 0);
+    const to = side => after[i][side] - (i ? after[i - 1][side] : 0);
+    const dx = from('left') - to('left');
+    const dy = from('top') - to('top');
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    moved = true;
+    el.animate([{translate: `${dx}px ${dy}px`}, {translate: '0px 0px'}], {duration: 640, easing});
+  });
+  if (!moved) return;
   // The note under it (no lyrics) comes in as the move ends.
   if (value === 'true' && typeof list?.animate === 'function') {
     list.animate(
@@ -243,7 +241,7 @@ function refreshPracticeFullscreen() {
         sub.textContent = '';
       } else {
         main.textContent = 'この曲の歌詞はありません';
-        sub.textContent = STATE.statusText || '同期歌詞が見つかりませんでした';
+        sub.textContent = noLyricsReason();
       }
       sub.hidden = !sub.textContent;
       empty.append(main, sub);
@@ -261,7 +259,7 @@ function refreshPracticeFullscreen() {
     }
     // No lyrics found for this song (not while they are looked for): the artwork, title and controls
     // move to the middle of the screen, with a quiet note under them (apple-shell.css data-no-lyrics).
-    setPracticeNoLyrics(box, String(!STATE.lines.length && !STATE.isSearching), list);
+    updateFullscreenNoLyrics(box, !STATE.lines.length && !STATE.isSearching);
     // The same lines drawn again after the next song started (their look is kept until they leave).
     if (STATE.lines.length && STATE.lines === box.renderedLines && practiceVideoId() !== box.renderedVideoId) {
       markPracticeShownLine(box, list);
@@ -294,6 +292,9 @@ function syncPracticeFullscreenTracking() {
   const tracking = practiceCurrent(STATE.displayedVideoId);
   const index = tracking ? STATE.currentIndex : -1;
   const before = practiceFullIndex;
+  // The song was just skipped or has ended: the player is at 0:00 before the next song is known, and
+  // the lines all lit up for that moment.
+  if (index < 0 && before >= 0 && globalThis.ytmlsAppleControls?.betweenSongs?.()) return;
   const changed = index !== before;
   if (index >= 0) box.shownIndex = index;
   markFullscreenView(box, tracking, index);
@@ -318,6 +319,8 @@ function syncPracticeFullscreenTracking() {
 // False while there is nothing to follow: the view then keeps the look it had.
 // - The next song has started but its lyrics have not replaced these yet: they keep the blur and the
 //   current line until they leave, instead of all lighting up for a moment.
+// - The next song's lyrics are here but not drawn in this view yet (the next tick): the old ones do
+//   not follow the new song's lines.
 // - No lyrics: the old lines, moved out to leave, take their look from the view (blur, dimming).
 //   The outro dimming is the one exception: it is set on the list, which now holds the note for the
 //   next song (この曲の歌詞はありません showed faint when the last song ended in its outro).
@@ -327,9 +330,10 @@ function fullscreenShowsThisSong(box) {
   if (!STATE.enabled) return true;
   if (!STATE.lines.length) {
     markFullscreen(box, 'outro', 'false');
-    if (STATE.lyricsOutro && typeof placeOutroNextCards === 'function') placeOutroNextCards();
+    if (typeof nextSongDue === 'function' && nextSongDue()) placeOutroNextCards();
     return false;
   }
+  if (box.renderedVideoId && box.renderedVideoId !== STATE.displayedVideoId) return false;
   return !(box.renderedLines === STATE.lines && box.renderedVideoId && practiceVideoId() !== box.renderedVideoId);
 }
 
@@ -345,7 +349,8 @@ function markFullscreenView(box, tracking, index) {
   markFullscreen(box, 'focusFade', tracking && index >= 0 && STATE.focusFade !== false ? 'on' : 'off');
   const outro = Boolean(tracking && STATE.lyricsOutro);
   markFullscreen(box, 'outro', String(outro));
-  if (outro && typeof placeOutroNextCards === 'function') placeOutroNextCards();
+  // Also while the last line is still being sung (checkSongEnd), without the dimming.
+  if (tracking && typeof nextSongDue === 'function' && nextSongDue()) placeOutroNextCards();
 }
 
 function markFullscreenLines(list, before, index) {
@@ -413,7 +418,12 @@ function scrollFullscreenTo(box, list, row, changed) {
   const lineRect = row.getBoundingClientRect();
   const waveOffset = typeof lyricsWaveOffset === 'function' ? lyricsWaveOffset(row) : 0;
   const center = list.scrollTop + lineRect.top - waveOffset - rect.top + lineRect.height / 2;
-  const top = Math.max(0, center - (list.clientHeight * (STATE.trackingPosition || 30)) / 100);
+  const height = list.clientHeight;
+  const focusHeight = (height * STATE.trackingPosition) / 100;
+  // Room under the last line, so that it too can stand there (style.css).
+  const tail = Math.round(height - focusHeight) + 'px';
+  if (list.style.getPropertyValue('--ytmls-full-tail') !== tail) list.style.setProperty('--ytmls-full-tail', tail);
+  const top = Math.max(0, center - focusHeight);
   const smooth = changed && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   cancelAnimationFrame(box.scrollFrame || 0);
   box.scrollFrame = 0;

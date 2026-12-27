@@ -43,7 +43,9 @@ function measure() {
 }
 function measureNow() {
   const navRect = visibleRect(q('ytmusic-nav-bar'));
-  if (!navRect || navRect.height < 32 || !playerBar()) return null;
+  // Not the player bar: some visitors have no <ytmusic-player-bar> (see playerBar), and this screen did
+  // not come up at all.
+  if (!navRect || navRect.height < 32 || !layoutEl()) return null;
   let side = 0;
   const drawer = q('tp-yt-app-drawer#guide');
   if (drawer?.hasAttribute('opened') && drawer.hasAttribute('persistent')) {
@@ -143,8 +145,12 @@ function runSearch(query) {
   closeDrawer();
   const onResults = () =>
     location.pathname.startsWith('/search') && new URLSearchParams(location.search).get('q') === text;
+  // Already somewhere else (an artist or a song of the results opened quickly): searching again would
+  // take the person back from there.
+  const from = location.href;
+  const over = () => id !== searchId || location.href !== from || onResults();
   const byField = () => {
-    if (id !== searchId || onResults()) return;
+    if (over()) return;
     const input = q('ytmusic-search-box input#input') || q('ytmusic-search-box input');
     if (!input) {
       location.assign(`/search?q=${encodeURIComponent(text)}`);
@@ -156,9 +162,7 @@ function runSearch(query) {
       new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, composed: true})
     );
     setTimeout(() => {
-      if (id === searchId && !location.pathname.startsWith('/search')) {
-        location.assign(`/search?q=${encodeURIComponent(text)}`);
-      }
+      if (!over()) location.assign(`/search?q=${encodeURIComponent(text)}`);
     }, 1500);
   };
   if (!bridge) {

@@ -136,15 +136,39 @@ test('without motion it opens and closes at once; the spring is a linear() curve
   assert.match(still.c.glassMorphEasing(), /^linear\(0, /);
 });
 
-const read = name => fs.readFileSync(new URL('../src/content/' + name, import.meta.url), 'utf8');
-
 test('tool panes close by hand into their button, lifted over the lyrics; switching panes stays instant', () => {
   const panel = featureSource('lyrics-panel');
   const close = panel.slice(
     panel.indexOf('const closeToolPaneByHand'),
     panel.indexOf('lyricsToolsPaneEl.addEventListener("click"')
   );
-  assert.match(close, /position: "absolute", top: `\$\{pane\.offsetTop\}px`/, 'out of the layout while it shrinks');
+  assert.match(close, /const unlift = liftPane\(pane\);/, 'out of the layout while it shrinks');
+  // At the size and place it had: a width in % from the style sheets must not win once it is lifted.
+  const resize = fs.readFileSync('src/content/pane-resize.js', 'utf8');
+  const set = {};
+  const pane = {
+    offsetParent: {},
+    offsetTop: 134,
+    offsetLeft: 12,
+    offsetWidth: 951,
+    offsetHeight: 99,
+    style: {
+      setProperty: (key, value, priority) => (set[key] = `${value} ${priority}`),
+      removeProperty: key => delete set[key]
+    }
+  };
+  const lift = new Function(`${resize.match(/const PANE_LIFT_KEYS[\s\S]*?\n\}\n/)[0]}; return liftPane;`)();
+  const unlift = lift(pane);
+  assert.equal(set.position, 'absolute important');
+  assert.equal(set.width, '951px important');
+  assert.equal(set.left, '12px important');
+  assert.equal(set.margin, '0 important');
+  unlift();
+  assert.deepEqual(Object.keys(set), [], 'and nothing of it is left after');
+  // タイミング調整 is one of these panes: lifted too, and the lyrics slide with it.
+  const timing = fs.readFileSync('src/content/timing-popover.js', 'utf8');
+  assert.match(timing, /settle = liftPane\(popover\);/);
+  assert.match(timing, /watchPaneMorph\(pop\);/);
   assert.match(close, /closing: true/);
   assert.match(
     close,
@@ -164,8 +188,18 @@ test('tool panes close by hand into their button, lifted over the lyrics; switch
   );
   assert.match(
     panel,
-    /closest\?\.\("input, textarea, select, \[contenteditable='true'\]"\)\) return;/,
-    'nor from a field with unsaved text'
+    /if \(lyricsToolsPaneUnsaved\?\.\(\)\) \{[\s\S]{0,260}return;\s*\}\s*if \(!closeToolPaneByHand\(\)/,
+    'nor with something typed and not saved'
+  );
+  assert.match(panel, /lyricsToolsPaneUnsaved = \(\) => textarea\.value !== opened;/);
+  assert.match(
+    fs.readFileSync('src/content/readings.js', 'utf8'),
+    /lyricsToolsPaneUnsaved = \(\) => drafts\.size > 0;/
+  );
+  assert.match(
+    panel,
+    /if \(list && CSS\.supports\("selector\(:open\)"\) && list\.matches\(":open"\)\) return;/,
+    'an open list of choices takes Escape first'
   );
   assert.match(panel, /onCancel: unlift/, 'an interrupted close puts the pane back in the layout');
   assert.match(
@@ -274,13 +308,13 @@ test('設定 in the lyrics menu opens the settings page in the middle of YouTube
   const manifest = JSON.parse(read('extension/manifest.json'));
   assert.match(
     panel,
-    /panelButton\("設定…", "gear", "ytmls-tool-button", \(\) => \{ closeMoreMenu\(more\); openSettingsOverlay\(\); \}\);/
+    /panelButton\("設定", "gear", "ytmls-tool-button", \(\) => \{ closeMoreMenu\(more\); openSettingsOverlay\(\); \}\);/
   );
   assert.match(overlay, /chrome\.runtime\.getURL\('popup\/popup\.html\?embedded=1'\)/);
   assert.match(overlay, /event\.origin === origin && event\.data && event\.data\.type === 'ytmls-settings-close'/);
-  // Only the settings page, and only for YouTube Music.
+  // Only the settings page and the backup page inside it, and only for YouTube Music.
   assert.deepEqual(manifest.web_accessible_resources, [
-    {resources: ['popup/popup.html'], matches: ['https://music.youtube.com/*']}
+    {resources: ['popup/popup.html', 'backup/backup.html'], matches: ['https://music.youtube.com/*']}
   ]);
   assert.match(read('extension/popup/popup.html'), /<script src="popup-embed\.js"><\/script>/);
 });

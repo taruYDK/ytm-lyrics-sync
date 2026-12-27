@@ -35,10 +35,15 @@ async function readLimitedResponse(response, controller) {
 importScripts(
   '../shared/settings-schema.js',
   '../shared/backup-validation.js',
+  '../shared/backup-download.js',
   'storage-broker.js',
   'readings-service.js',
+  'reload-tabs.js',
   'update-service.js'
 );
+chrome.downloads.onChanged.addListener(delta => {
+  YTMLSBackupDownload.noteEnd(delta).catch(() => {});
+});
 // Cross-origin fetch helper for Manifest V3.
 // Provider-specific headers are isolated here to avoid CORS/preflight mistakes.
 const FETCH_HOSTS = new Set([
@@ -135,7 +140,7 @@ async function fetchForPage(message) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (!message?.url || (message.type !== 'YTMLS_FETCH' && message.type !== 'YTMLS_FETCH_JSON')) return;
+  if (!message?.url || message.type !== 'YTMLS_FETCH') return;
   if (!mayFetch(sender)) {
     sendResponse(fetchFailure('blocked sender'));
     return;

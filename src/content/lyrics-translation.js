@@ -137,8 +137,7 @@ async function prepareLyricsTranslation(lines) {
 async function prepareLyricsTranslationNow(lines) {
   if (!lyricsTranslationLocal() && typeof ytmlsBridge === 'undefined') {
     return {
-      error:
-        'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。パソコン版の Chrome 138 以降、Edge 148 以降で使えます）'
+      error: '和訳は、パソコン版の Chrome 138・Edge 148 以降で使えます'
     };
   }
   const source = await detectLyricsLanguage(lines.map(line => line.text || '').join('\n'));
@@ -149,8 +148,7 @@ async function prepareLyricsTranslationNow(lines) {
     availability = await lyricsTranslationAvailability(source);
   } catch (_) {
     return {
-      error:
-        'このブラウザーでは和訳を使えません（ブラウザーに内蔵の翻訳機能が必要です。パソコン版の Chrome 138 以降、Edge 148 以降で使えます）'
+      error: '和訳は、パソコン版の Chrome 138・Edge 148 以降で使えます'
     };
   }
   if (availability === 'unavailable') {

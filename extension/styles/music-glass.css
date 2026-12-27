@@ -98,7 +98,17 @@ html.music-glass::-webkit-scrollbar,
   pointer-events: auto !important;
   cursor: default !important;
 }
-.music-glass ytmusic-player .song-media-controls {
+/* YouTube Music's own layer of buttons over the picture. Gone over the artwork and over an ad (広告をスキップ
+   is below it). Over a video it stays, unseen: it takes the press. Without it one press reached both the
+   video's own player and YouTube Music's, which paused and played again 0.2 s later. */
+.music-glass ytmusic-player:not([video-mode]) .song-media-controls,
+.music-glass ytmusic-player[is-advertisement-playing] .song-media-controls {
+  display: none !important;
+}
+.music-glass ytmusic-player[video-mode]:not([is-advertisement-playing]) .song-media-controls {
+  background: none !important;
+}
+.music-glass ytmusic-player[video-mode]:not([is-advertisement-playing]) .song-media-controls > * {
   display: none !important;
 }
 .music-glass ytmusic-player #song-image::before,
@@ -112,9 +122,6 @@ html.music-glass::-webkit-scrollbar,
 }
 /* Preserve the native lyrics panel geometry and tab typography at every width. */
 /* Jacket dimensions, clipping and panel positions remain native. */
-.music-glass ytmusic-player-page tp-yt-paper-tabs {
-  --paper-tabs-selection-bar-color: #ffffffb0;
-}
 /* Lyrics typography and synchronization belong to YouTube Music / lyrics extensions. */
 .music-glass ytmusic-player-bar {
   background: linear-gradient(110deg, #49343f, #302b38 55%, #363344) !important;
@@ -583,4 +590,19 @@ html.ytmls-fullscreen-open body > .music-glass-aurora {
   content: '';
   position: absolute;
   inset: -25%;
+}
+
+/* YouTube Music's notes where there is nothing to show (関連コンテンツ, a search without results, an empty
+   playlist): their dark grey is made for a black page and could not be read on the coloured background. */
+html:is(.music-glass, .ytmls-am) ytmusic-message-renderer:not([render-style='RENDER_STYLE_DIALOG']) {
+  --ytmusic-message-renderer-icon-color: rgb(255 255 255 / 0.6);
+  & > .text.ytmusic-message-renderer {
+    color: rgb(255 255 255 / 0.92) !important;
+  }
+  & > .subtext.ytmusic-message-renderer {
+    color: rgb(255 255 255 / 0.78) !important;
+  }
+  & > yt-icon.ytmusic-message-renderer {
+    color: var(--ytmusic-message-renderer-icon-color) !important;
+  }
 }

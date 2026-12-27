@@ -40,6 +40,7 @@ if (typeof ytmlsBridge !== 'undefined') {
     // message配送から描画までのごく短い経過時間だけ補う。
     const sampledAt = Number.isFinite(sampledAtRaw) && Math.abs(now - sampledAtRaw) < 2000 ? sampledAtRaw : now;
 
+    STATE.videoQuality = payload.videoQuality && typeof payload.videoQuality === 'object' ? payload.videoQuality : null;
     STATE.levelInfo = payload.level && typeof payload.level === 'object' ? payload.level : null;
     // The song changed: the next-song card's cover flies to the big cover at once (outro-next.js).
     const previousId = STATE.playerSnapshot?.videoId || '';
@@ -81,7 +82,6 @@ if (typeof ytmlsBridge !== 'undefined') {
         STATE.observedPlaybackVideoId = videoId;
         STATE.stablePlayerTitle = String(payload.title || '');
         STATE.stablePlayerArtist = String(payload.artist || '');
-        STATE.stablePlayerSnapshotAt = now;
         if (changedStableTrack) {
           // 新しい曲になったら、前曲でのユーザー操作キャンセルを持ち越さない。
           cancelLyricsAutoOpen();
@@ -92,7 +92,6 @@ if (typeof ytmlsBridge !== 'undefined') {
         // 同じ安定曲のメタデータ更新は即反映する。
         if (payload.title) STATE.stablePlayerTitle = String(payload.title);
         if (payload.artist) STATE.stablePlayerArtist = String(payload.artist);
-        STATE.stablePlayerSnapshotAt = now;
       }
     }
   }, false);

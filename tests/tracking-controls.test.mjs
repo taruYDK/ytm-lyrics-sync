@@ -62,6 +62,58 @@ function tracking() {
   vm.runInContext(source('tracking.js'), c);
   return {c, line, list, frames, scrolls, setNow: n => (now = n), resize: () => resize()};
 }
+test('a line taller than the list: the row being sung stays in view, without going back when the list is placed again', () => {
+  const {c, line, list, scrolls} = tracking();
+  list.scrollTo = arg => {
+    scrolls.push(arg.top);
+    list.scrollTop = arg.top;
+  };
+  list.scrollTop = 0;
+  // Five rows of 200px, two words in each.
+  const at = top => ({top: 100 + top - list.scrollTop, bottom: 250 + top - list.scrollTop, height: 150});
+  const words = Array.from({length: 10}, (_, i) => ({getBoundingClientRect: () => at(12 + 200 * Math.floor(i / 2))}));
+  line.getBoundingClientRect = () => ({top: 100 - list.scrollTop, bottom: 1124 - list.scrollTop, height: 1024});
+  line.querySelectorAll = () => words;
+  c.STATE.lines = [{time: 0, words: words.map((_, i) => ({time: i}))}];
+  c.scrollCurrentLineIntoView(line, 'auto');
+  const seen = [list.scrollTop];
+  for (let i = 1; i < words.length; i++) {
+    const before = scrolls.length;
+    c.followTallLine(0, line, i);
+    for (let frame = 0; frame < 3; frame++) c.followTallLine(0, line, i);
+    assert.equal(scrolls.length - before <= 1, true, 'moved once, and only for a new row');
+    // As after a resize, or a jump inside the line.
+    c.scrollCurrentLineIntoView(line, 'auto');
+    seen.push(list.scrollTop);
+    const row = words[i].getBoundingClientRect();
+    assert.ok(row.top >= 44 && row.bottom <= 500 - 44, `word ${i} between the fades: ${row.top}..${row.bottom}`);
+  }
+  assert.deepEqual(
+    [...seen].sort((a, b) => a - b),
+    seen,
+    'never back up'
+  );
+  assert.equal(new Set(seen).size, 5);
+  // Someone reading elsewhere is left alone.
+  const kept = scrolls.length;
+  c.pauseAutoScrollFromUser();
+  c.followTallLine(0, line, 0);
+  assert.equal(scrolls.length, kept);
+});
+test('tracking: the list moved by itself is not taken for someone scrolling, also when its event comes late', () => {
+  const {c, line, list, setNow} = tracking();
+  const on = {};
+  list.addEventListener = (type, fn) => (on[type] = fn);
+  list.scrollTo = arg => (list.scrollTop = arg.top);
+  c.bindScrollInteraction();
+  c.scrollCurrentLineIntoView(line, 'auto');
+  setNow(2000); // the computer was busy
+  on.scroll();
+  assert.equal(c.isManualScrollPaused(), false);
+  list.scrollTop += 60; // the scrollbar dragged
+  on.scroll();
+  assert.equal(c.isManualScrollPaused(), true);
+});
 test('tracking: configurable focus and original start position', () => {
   const {c, line, scrolls} = tracking();
   c.scrollCurrentLineIntoView(line, 'auto');
@@ -121,35 +173,20 @@ test('resize: events coalesce and respect manual reading', () => {
   h.frames.shift()();
   assert.equal(h.scrolls.at(-1).top, 268);
 });
-test('quick timing: dispatch captures track identity, rejects mismatch and reports errors', async () => {
-  const sent = [];
-  const errors = [];
-  const c = vm.createContext({
-    STATE: {enabled: true, trackTimingOffsetsLoaded: true, hasSync: true, displayedVideoId: 'a'},
-    getAuthoritativeVideoId: () => 'a',
-    sendUserDataMutation: async p => {
-      sent.push(p);
-    },
-    reportSaveError: e => errors.push(e)
-  });
-  vm.runInContext(featureSource('timing'), c);
-  await c.nudgeCurrentTrackTiming(100);
-  assert.equal(sent[0].videoId, 'a');
-  assert.equal(sent[0].deltaMs, 100);
-  assert.equal(sent[0].action, 'nudgeTiming');
-  c.STATE.displayedVideoId = 'b';
-  await c.nudgeCurrentTrackTiming(-100);
-  assert.equal(sent.length, 1);
-  c.STATE.displayedVideoId = 'a';
-  c.sendUserDataMutation = async () => {
-    throw Error('quota');
-  };
-  await c.nudgeCurrentTrackTiming(100);
-  assert.equal(errors[0].message, 'quota');
+test('the line being sung stands in the middle at first, and the settings screen says so', () => {
+  assert.equal(SETTINGS.defaults('trackingPosition').trackingPosition, 50);
+  const popup = fs.readFileSync(new URL('../extension/popup/popup.html', import.meta.url), 'utf8');
+  assert.match(popup, /標準は50%（真ん中）です/);
+  assert.match(popup, /id="trackingPosition" type="range" min="25" max="65" step="1" value="50"/);
+  // In fullscreen the last lines too: enough room under them.
+  const full = source('practice-fullscreen-lyrics.js');
+  assert.match(full, /const tail = Math\.round\(height - focusHeight\) \+ 'px';/);
+  const css = fs.readFileSync(new URL('../extension/styles/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.ytmls-full-list::after \{[^}]*height: max\(0px, var\(--ytmls-full-tail, 0px\) - 14vh\);/);
 });
 test('tracking settings: bounds and invalid backup values use defaults', () => {
   for (const invalid of [undefined, null, '42', NaN, Infinity, {}]) {
-    assert.equal(SETTINGS.read('trackingPosition', invalid), 30);
+    assert.equal(SETTINGS.read('trackingPosition', invalid), 50);
   }
   assert.equal(SETTINGS.read('trackingPosition', 0), 25);
   assert.equal(SETTINGS.read('trackingPosition', 90), 65);
@@ -186,6 +223,8 @@ test('settings: saved values load and sync updates apply without local-key inter
     PINNED_LYRICS_STORAGE_KEY: 'pinned',
     LOCAL_LYRICS_STORAGE_KEY: 'local',
     updateTrackTimingControl() {},
+    followSavedData: () => false,
+    takeSavedTrackTiming: value => (c.STATE.trackTimingOffsets = value || {}),
     getVideoElement: () => ({}),
     canTrackCurrentPlayback: () => true,
     getAuthoritativePlaybackTime: () => 20,
@@ -206,53 +245,6 @@ test('settings: saved values load and sync updates apply without local-key inter
   changed({timing: {newValue: {song: {offsetMs: 100}}}}, 'local');
   assert.equal(c.STATE.trackTimingOffsets.song.offsetMs, 100);
   assert.equal(highlighted, 1);
-});
-
-test('quick timing UI: only the direction at its limit is disabled and explained', () => {
-  const attrs = () => ({
-    setAttribute(k, v) {
-      this['@' + k] = v;
-    },
-    getAttribute(k) {
-      return this['@' + k] ?? null;
-    }
-  });
-  const buttons = [
-    {dataset: {nudge: '100'}, ...attrs()},
-    {dataset: {nudge: '-100'}, ...attrs()}
-  ];
-  const c = vm.createContext({
-    STATE: {enabled: true, hasSync: true, trackTimingOffsetsLoaded: true, displayedVideoId: 'a'},
-    trackTimingButtonEl: {setAttribute() {}},
-    trackTimingPopoverEl: {hidden: true, querySelectorAll: () => buttons},
-    trackTimingButtonLabelEl: null,
-    trackTimingTitleEl: null,
-    trackTimingAddPointEl: null,
-    trackTimingTotalEl: null,
-    lyricsHealthState: () => ({label: 'ok'}),
-    setTextIfChanged: (el, v) => {
-      if (el && el.textContent !== v) el.textContent = v;
-    },
-    setAttrIfChanged: (el, k, v) => {
-      if (el) el.setAttribute(k, v);
-    },
-    setPropIfChanged: (el, k, v) => {
-      if (el && el[k] !== v) el[k] = v;
-    }
-  });
-  vm.runInContext(featureSource('timing'), c);
-  c.updateOffsetPreview = () => {};
-  c.getTrackOffsetVideoId = () => 'a';
-  c.effectiveTimingOffsetMs = () => 0;
-  c.getTrackTimingPoints = () => [{position: 0, offsetMs: 20000}];
-  c.updateTrackTimingControl(false);
-  assert.equal(buttons[0].disabled, true);
-  assert.match(buttons[0].textContent, /上限/);
-  assert.equal(buttons[1].disabled, false);
-  c.getTrackTimingPoints = () => [{position: 0, offsetMs: -20000}];
-  c.updateTrackTimingControl(false);
-  assert.equal(buttons[0].disabled, false);
-  assert.equal(buttons[1].disabled, true);
 });
 
 test('initial layout: hidden lyrics defer positioning and become aligned immediately on visibility', () => {
@@ -353,6 +345,7 @@ test('a candidate chosen during the search is not reported as missing when the s
     clearLyricsForNewTrack() {
       STATE.isSearching = true;
     },
+    playerIsOnSong: () => true,
     getTrackDuration: async () => 200,
     inferTrackLanguage: () => 'ja',
     waitForNativeLyrics: async () => null,
@@ -656,12 +649,54 @@ test('timing pane: one correction open at a time (the one in effect, or a new on
     /group\.className = selected \? 'ytmls-track-offset-group is-selected' : 'ytmls-track-offset-group';/
   );
   assert.match(js, /trackTimingSelectedPosition = position;\s*saveCurrentTrackTimingPoints\(points\);/);
-  assert.match(js, /<button type="button" class="ytmls-track-offset-add">＋ 今の位置で区切る<\/button>/);
-  assert.match(js, /data-reset-point="1">リセット</);
+  assert.match(js, /<button type="button" class="ytmls-track-offset-add"[^>]*>\+ 今の位置で区切る<\/button>/);
+  // リセット only on the open one, and only once it is moved.
+  assert.match(js, /class="ytmls-track-offset-reset-point" hidden>リセット</);
+  assert.match(js, /part\('reset-point'\)\.hidden = !selected \|\| !point\.offsetMs;/);
   assert.match(
     css,
-    /\.ytmls-track-offset-group:not\(\.is-selected\) :is\(\.ytmls-track-offset-range, \.ytmls-track-offset-ends, \.ytmls-track-offset-quick\) \{ display: none !important; \}/
+    /\.ytmls-track-offset-group:not\(\.is-selected\) :is\(\.ytmls-track-offset-slide, \.ytmls-stepper\) \{ display: none !important; \}/
   );
+});
+
+test('timing pane: small — one line a part, the two buttons side by side; panes as wide as the lyrics', () => {
+  const js = featureSource('timing');
+  const read = name => fs.readFileSync(new URL(`../extension/styles/${name}.css`, import.meta.url), 'utf8');
+  const glass = read('liquid-glass').replace(/\s+/g, ' ');
+  // The start and its lyric share the row; 遅く and 早く stand at the ends of the slider.
+  assert.match(js, /point-label"><\/span>\s*<span class="ytmls-track-offset-lyric"><\/span>/);
+  assert.match(js, /ytmls-track-offset-slide"><span>遅く<\/span><input[^>]*\/><span>早く<\/span>/);
+  assert.match(glass, /\.ytmls-track-offset-actions \{ display: flex; flex-wrap: wrap;/);
+  // − at the left and + at the right of the value; in a narrow pane all four under it.
+  for (const [button, column] of [
+    [1, 1],
+    [2, 2],
+    [3, 4],
+    [4, 5]
+  ])
+    assert.match(
+      glass,
+      new RegExp(`\\.ytmls-stepper > button:nth-child\\(${button}\\) \\{ grid-column: ${column}; \\}`)
+    );
+  assert.match(glass, /@container \(max-width: 430px\) \{ html #ytmls-track-offset-popover \.ytmls-stepper > button/);
+  // With one correction リセット does what すべての補正を削除 does: only the one of them shows.
+  assert.match(js, /setPropIfChanged\(reset, 'hidden', !customPointCount\);/);
+  // As wide as the lyrics, from the tabs' left edge to the buttons' right edge: no hole beside a pane.
+  const style = read('style').replace(/\s+/g, ' ');
+  const panes = [
+    style.match(/#ytmls-panel #ytmls-tools-pane \{[^}]*\}/)[0],
+    glass.match(/#ytmls-panel > #ytmls-track-offset-popover \{ position[^}]*\}/)[0]
+  ];
+  for (const pane of panes) {
+    assert.match(pane, /width: calc\(100% - var\(--ytmls-tools-inset, 0px\)\)/);
+    assert.doesNotMatch(pane, /max-width/);
+  }
+  // The width is used: the candidates stand two to a row, the timing steps stay by the value.
+  assert.match(
+    glass,
+    /#ytmls-tools-pane:has\(> \.ytmls-candidate-row\):not\(\[hidden\]\) \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, max\(380px, 50% - 4px\)\), 1fr\)\);/
+  );
+  assert.match(glass, /@container \(min-width: 700px\) \{[^}]*grid-template-columns: auto auto 320px auto auto;/);
 });
 
 test('timing pane: each correction shows the lyric at its start', () => {
@@ -702,4 +737,96 @@ test('review fixes: one fade-in ramp, fades finish when the tab hides, a wave ca
   assert.doesNotMatch(scrollFn, /cancelLyricsFollowScroll\(\)/);
   assert.match(scrollFn, /lineRect\.top - lyricsWaveOffset\(lineEl\)/);
   assert.match(timing, /trackTimingSelectedPosition = point\.position;\s*const latest = getTrackTimingPoints/);
+});
+
+test('timing pane: opens without a ring on its ×; a step button pressed keeps the focus when the rows are built again', () => {
+  const js = featureSource('timing');
+  assert.match(js, /pop\.tabIndex = -1;/);
+  assert.match(js, /trackTimingPopoverEl\.focus\(\{preventScroll: true\}\);/);
+  assert.doesNotMatch(js, /querySelector\('\.ytmls-track-offset-close'\)\?\.focus\(\)/);
+  assert.match(js, /const again = pressed && trackTimingPointsEl\.querySelector\(/);
+  const glass = fs.readFileSync(new URL('../extension/styles/liquid-glass.css', import.meta.url), 'utf8');
+  assert.match(
+    glass.replace(/\s+/g, ' '),
+    /html :is\(#ytmls-tools-pane, #ytmls-track-offset-popover\):focus:not\(#_\) \{ outline: none !important; \}/
+  );
+});
+
+test('text fields: no coloured ring while typing (only a little lighter), in the panes and in every search field', () => {
+  const read = name => fs.readFileSync(new URL(`../extension/${name}`, import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  const rule = (css, start) => {
+    const at = css.indexOf(start);
+    assert.ok(at >= 0, start);
+    return css.slice(at, css.indexOf('}', at));
+  };
+  for (const [file, start] of [
+    ['styles/liquid-glass.css', 'html #ytmls-tools-pane :is(input, textarea):not(#_):focus {'],
+    ['styles/apple-shell.css', '.ytmls-am-search:focus-within {'],
+    ['popup/popup.css', '.sidebar-search input:focus-visible {'],
+    ['backup/backup-page.css', '.search input:focus-visible {']
+  ]) {
+    const body = rule(read(file), start);
+    assert.match(body, /background/, file);
+    assert.doesNotMatch(body, /box-shadow|outline: [^n]|border/, file);
+  }
+  assert.doesNotMatch(read('styles/style.css'), /textarea, select\):focus \{/);
+});
+
+test('timing pane: no buttons that shift the whole song (each part has its own); nothing of them is left', () => {
+  const files = ['src/content/timing-offset.js', 'src/content/timing-popover.js'].concat(
+    ['background/storage-broker.js', 'styles/style.css', 'styles/liquid-glass.css', 'shared/ink-center.js'].map(
+      name => 'extension/' + name
+    )
+  );
+  for (const name of files) {
+    const text = fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+    assert.doesNotMatch(text, /data-nudge|nudgeTiming|nudgeCurrentTrackTiming|track-nudge|全体を0\.1秒/, name);
+  }
+});
+
+test('pressing 次へ quickly: a song the player has already left is not searched, and coming back to it shows its lyrics', async () => {
+  let live = 'later';
+  const shown = [];
+  const begun = {local: 0};
+  const STATE = {
+    manualSearchOverridesLoaded: true,
+    pinnedLyricsLoaded: true,
+    localLyricsLoaded: true,
+    lastTrackKey: null,
+    searchGeneration: 0,
+    lyricsCache: new Map(),
+    videoIdChangedAt: 0
+  };
+  const c = vm.createContext({
+    STATE,
+    performance,
+    getVideoElement: () => null,
+    getFreshPlayerSnapshot: () => (live ? {videoId: live, playerState: 1} : null),
+    getVideoId: () => '',
+    getPlayerVideoIdFromDom: () => '',
+    getStablePlaybackVideoId: () => 'song',
+    getTrackInfo: () => ({videoId: 'song', title: '曲', artist: '歌手'}),
+    effectiveSearchInfo: i => i,
+    titlesLikelySame: () => false,
+    openLyricsTabForTrack() {},
+    updateLyricsToolsUi() {},
+    getLocalLyricsEntry: () => ({updatedAt: 1}),
+    getPinnedLyricsEntry: () => null,
+    localLyricsResult: () => (begun.local++, {lines: [{time: 1}], syncLevel: 'line'}),
+    lyricCandidateIdentity: () => 'local',
+    upsertLyricsCandidate() {},
+    lyricsCacheKey: () => ''
+  });
+  vm.runInContext(source('lyrics-show.js') + source('track-search.js'), c);
+  c.applyLyricsResult = (result, info) => c.playerIsOnSong(info.videoId) && Boolean(shown.push(info.videoId));
+  await c.checkTrackChange();
+  assert.equal(begun.local, 0);
+  assert.equal(STATE.lastTrackKey, null, 'not taken as searched');
+  live = 'song';
+  await c.checkTrackChange();
+  assert.deepEqual([...shown], ['song']);
+  // Without a word from the player: the song last known as playing.
+  live = '';
+  assert.equal(c.playerIsOnSong('song'), true);
+  assert.equal(c.playerIsOnSong('other'), false);
 });

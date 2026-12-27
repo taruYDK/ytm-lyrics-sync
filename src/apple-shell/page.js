@@ -18,6 +18,7 @@ function layoutLeft(el) {
 // the window.
 const PEEK_STILL_MS = 100;
 let peekByHover = false;
+let peekByKeys = false;
 let peekHideTimer = 0;
 let peekShowTimer = 0;
 function cancelPeekShow() {
@@ -27,6 +28,7 @@ function cancelPeekShow() {
 function toggleSidePeek(force, byHover = false) {
   const on = typeof force === 'boolean' ? force : !root.classList.contains('ytmls-am-side-peek');
   peekByHover = on && byHover;
+  peekByKeys = false;
   clearTimeout(peekHideTimer);
   cancelPeekShow();
   root.classList.toggle('ytmls-am-side-peek', on);
@@ -76,6 +78,17 @@ function sidePeekPointer(event) {
   }, 320);
 }
 document.addEventListener('pointermove', sidePeekPointer, {passive: true});
+// Reached with the Tab key it shows too (the chosen item was out of sight), until the keys leave it.
+document.addEventListener('focusin', event => {
+  if (!options.autohide || !root.classList.contains('ytmls-am') || root.classList.contains('ytmls-am-side-peek'))
+    return;
+  if (!event.target.closest?.('#ytmls-am .ytmls-am-sidebar') || !event.target.matches(':focus-visible')) return;
+  toggleSidePeek(true);
+  peekByKeys = true;
+});
+document.addEventListener('focusout', event => {
+  if (peekByKeys && event.relatedTarget && !event.relatedTarget.closest('.ytmls-am-sidebar')) toggleSidePeek(false);
+});
 // The pointer left the window (to the other screen, say): no show on the way out, and one shown by
 // the edge goes away.
 document.addEventListener('mouseout', event => {
@@ -117,9 +130,12 @@ function fitPlayerPage() {
     active() &&
     root.classList.contains('ytmls-am') &&
     layout.hasAttribute('player-page-open') &&
-    !layout.hasAttribute('player-fullscreened');
+    !layout.hasAttribute('player-fullscreened') &&
+    // Open for a moment only, out of sight (after-reload.js).
+    !root.classList.contains('ytmls-reopening');
   clearTimeout(pageFitTimer);
   if (open !== root.classList.contains('ytmls-am-page-open')) markPageMoving();
+  if (open) fitPlayerLook();
   root.classList.toggle('ytmls-am-page-open', open);
   // The lyric line in the toolbar follows at once (its update stops while paused).
   try {
@@ -173,7 +189,7 @@ function fitPlayerPage() {
 // measured from the layout (offsets), so the open and close motion (transforms) does not change it.
 function fitArtwork(page) {
   const player = page.querySelector('#main-panel > ytmusic-player');
-  if (!player || player.hasAttribute('video-mode')) {
+  if (!player || player.hasAttribute('video-mode') || adPlaying(player)) {
     page.style.removeProperty('--ytmls-am-art-max');
     return;
   }
@@ -185,44 +201,6 @@ function fitArtwork(page) {
   if (room < 120) return;
   const value = `${room}px`;
   if (page.style.getPropertyValue('--ytmls-am-art-max') !== value) page.style.setProperty('--ytmls-am-art-max', value);
-}
-// The video on the Now Playing page: kept clear of the lyrics column on the right. YouTube Music can
-// make that column wider in video mode (its tabs and lyrics then started under the right part of
-// the video). Its left edge is measured now and then and the video made narrower to keep a gap; the
-// limit goes when the video is not shown. Not while the page opens or closes (its scale would make
-// the sizes wrong).
-function fitVideo(page) {
-  const player = page?.querySelector('#main-panel > ytmusic-player');
-  const clear = () => {
-    if (page?.style.getPropertyValue('--ytmls-am-video-max')) page.style.removeProperty('--ytmls-am-video-max');
-  };
-  if (!player || !player.hasAttribute('video-mode') || !layoutEl()?.hasAttribute('player-page-open')) {
-    clear();
-    return;
-  }
-  if (root.classList.contains('ytmls-am-page-moving')) return;
-  const side = page.querySelector('#side-panel');
-  const lefts = [side, side?.querySelector('tp-yt-paper-tabs'), side?.querySelector('#ytmls-panel')]
-    .map(el => el?.getBoundingClientRect())
-    .filter(r => r && r.width > 0)
-    .map(r => r.left);
-  if (!lefts.length) {
-    clear();
-    return;
-  }
-  const box = player.getBoundingClientRect();
-  if (!box.width) return;
-  const room = Math.floor(Math.min(...lefts) - 32 - box.left);
-  const current = parseFloat(page.style.getPropertyValue('--ytmls-am-video-max')) || Infinity;
-  // Narrower when it reaches the column; wider again (up to its own size) when there is room.
-  const next =
-    box.right > Math.min(...lefts) - 32
-      ? Math.max(320, room)
-      : Number.isFinite(current) && room > current + 2
-        ? room
-        : current;
-  if (!Number.isFinite(next)) return;
-  if (Math.abs(next - current) > 2) page.style.setProperty('--ytmls-am-video-max', `${Math.round(next)}px`);
 }
 let pageObserver = null;
 let observedLayout = null;
@@ -411,6 +389,8 @@ function putPageBack() {
   // Switched off: everything is put back once, then the regular check rests (it searched the
   // page every 0.7 seconds for as long as the Mac-style screen was off).
   if (inactiveCleaned && !fullscreenAmbient) return;
+  // A new cover still waiting its moment (updateAmbient) would put a background back after this.
+  if (!fullscreenAmbient) clearTimeout(ambientPendingTimer);
   const all = selector => document.querySelectorAll(selector);
   root.classList.remove(
     'ytmls-am',
@@ -418,8 +398,11 @@ function putPageBack() {
     'ytmls-am-compact',
     'ytmls-am-no-side',
     'ytmls-am-autohide',
-    'ytmls-am-side-peek'
+    'ytmls-am-side-peek',
+    'ytmls-am-video-full',
+    'ytmls-am-video-side'
   );
+  all('ytmusic-player-page').forEach(page => VIDEO_VARS.forEach(name => page.style.removeProperty(name)));
   all('.ytmls-am-album-actions').forEach(box => box.remove());
   if (fullscreenAmbient) {
     updateAmbient();
@@ -510,7 +493,7 @@ function refreshMeasured() {
   renderGuide();
   // The play state and the progress bar must not keep the song's title and artwork from showing
   // (a failure there left the display empty and unclickable): each part on its own.
-  for (const [name, part] of Object.entries({bindVideo, updateNowPlaying})) {
+  for (const [name, part] of Object.entries({bindVideo, updateNowPlaying, watchBar})) {
     try {
       part();
     } catch (error) {
@@ -529,13 +512,18 @@ function refreshMeasured() {
     layoutEl()?.hasAttribute('player-page-open'),
     lastLayout,
     `${innerWidth}x${innerHeight}`,
-    page?.querySelector(':scope #main-panel > ytmusic-player')?.hasAttribute('video-mode'),
-    page?.hasAttribute('has-av-switcher')
+    videoForm(page?.querySelector(':scope #main-panel > ytmusic-player')),
+    page?.hasAttribute('has-av-switcher'),
+    root.dataset.ytmlsAvHidden,
+    root.dataset.ytmlsColumn,
+    // YouTube Music made its page anew: without its width it begins beside the sidebar.
+    Boolean(page?.style?.getPropertyValue('--ytmls-am-page-width'))
   ].join(':');
   if (fitKey !== lastFitKey) {
     lastFitKey = fitKey;
     fitPlayerPage();
   }
+  fitPlayerLook();
   fitVideo(page);
   updatePlayState();
 }
@@ -583,7 +571,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes.appleShellEnabled) wanted = changes.appleShellEnabled.newValue !== false;
   if (area === 'local') {
     const changed = {};
-    for (const key of ['appleAmbientEnabled', 'appleSideAutohide', 'appleAlbumButtons']) {
+    for (const key of ['appleAmbientEnabled', 'appleSideAutohide']) {
       if (changes[key]) changed[key] = changes[key].newValue;
     }
     if (Object.keys(changed).length) {

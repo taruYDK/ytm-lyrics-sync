@@ -1,6 +1,6 @@
 // Smooth disclosure: <details> sections grow open and fold shut instead of snapping.
-// Used on the settings and backup pages (every <details>) and on YouTube Music (the
-// extension's own sections, such as 診断情報; the その他 menu has its own motion).
+// Used on YouTube Music (the extension's own sections, such as 診断情報; the その他 menu has its own
+// motion), and on any page of the extension that has such a section (none now).
 // Without motion (reduced motion, animations off) they open and close as before.
 (() => {
   'use strict';

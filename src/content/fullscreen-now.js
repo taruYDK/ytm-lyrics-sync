@@ -41,7 +41,10 @@ function buildFullscreenNowPlaying(box) {
   addFullscreenProgressTip(box, progress);
   now.append(progress, createFullscreenTransport(box));
   const volume = fullscreenNowControls()?.createVolumeControl?.('ytmls-full-volume');
-  if (volume) now.append(volume);
+  const foot = fullscreenNowPart('div', 'ytmls-full-foot');
+  if (volume) foot.append(volume);
+  foot.append(createFullscreenVideoButtons(box));
+  now.append(foot);
   // The next song of the queue, one quiet line under the controls (hidden when there is none).
   const upNext = fullscreenNowPart('p', 'ytmls-full-next');
   upNext.hidden = true;
@@ -91,6 +94,7 @@ function createFullscreenProgress(box) {
   box.nowSeeking = () => seeking;
   const show = event => progress.style.setProperty('--progress', String(pointerRatio(event, track)));
   progress.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
     seeking = true;
     progress.setPointerCapture?.(event.pointerId);
     progress.classList.add('is-seeking');
@@ -104,7 +108,9 @@ function createFullscreenProgress(box) {
     if (!seeking) return;
     seeking = false;
     progress.classList.remove('is-seeking');
-    fullscreenSeekTo(pointerRatio(event, track));
+    // Broken off (the browser took the touch over): the song stays where it is, and so does the bar.
+    if (event.type === 'pointercancel') updateFullscreenNowPlaying(box);
+    else fullscreenSeekTo(pointerRatio(event, track));
   };
   progress.addEventListener('pointerup', finish);
   progress.addEventListener('pointercancel', finish);
@@ -200,27 +206,34 @@ function createFullscreenTransport(box) {
     if (!fullscreenNowControls()?.transport?.[name]) return undefined;
     return add(name, label, () => {
       pressFullscreenTransport(name);
-      for (const wait of [250, 900]) setTimeout(() => updateFullscreenNowPlaying(box, true), wait);
+      for (const wait of [0, 160, 900]) setTimeout(() => updateFullscreenNowPlaying(box, true), wait);
     });
   };
   box.nowShuffle = addMode('shuffle', 'シャッフル');
-  add('prev', '前へ');
+  // 前へ／次へ: the arrows slide the way they skip, as in the toolbar.
+  const addSkip = (name, label) => {
+    const button = add(name, label, () => {
+      fullscreenNowControls()?.swapIcon?.(button, name, name);
+      pressFullscreenTransport(name);
+    });
+  };
+  addSkip('prev', '前へ');
   box.nowPlayButton = add('play', '再生');
-  add('next', '次へ');
+  addSkip('next', '次へ');
   box.nowRepeat = addMode('repeat', 'リピート');
   return transport;
 }
 
 // A hairline along the bottom of the screen showing how far the song has got. It shows only while
 // the controls have faded away (ytmls-full-idle), so the end of the song can still be seen from
-// the corner of the eye. Off with the setting 全画面の進み具合の線 (sync fullscreenProgressLine).
+// the corner of the eye.
 function addFullscreenTimeline(box) {
   box.nowTimeline = fullscreenNowPart('div', 'ytmls-full-timeline', {'aria-hidden': 'true'});
   // The pointer near the bottom edge: the hairline stays, grows a little thicker over a faint full
   // track, and a press there jumps to that point of the song (ytmls-full-near-bottom, apple-shell.css).
   const hit = fullscreenNowPart('div', 'ytmls-full-timeline-hit', {'aria-hidden': 'true'});
   hit.addEventListener('pointerdown', event => {
-    if (box.dataset.timeline === 'off' || event.button !== 0) return;
+    if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     fullscreenSeekTo(pointerRatio(event, hit));
@@ -235,17 +248,23 @@ function addFullscreenTimeline(box) {
 }
 
 // Like the Mac's full screen player: the controls (and the pointer) fade away after a few still
-// seconds and come back as soon as the mouse moves or a key is pressed. Not while one is in use.
+// seconds. They come back when the mouse comes near them or a key is pressed: moving it over the lyrics
+// shows only the pointer (ytmls-full-pointer), and the artwork stays in the middle. Not while one is in use.
 // The timer lives on the box so closing can stop it (it kept itself going after the close and
 // held the closed full screen in memory).
 function fadeFullscreenControlsWhenStill(box) {
   // Looked for inside, not matched with a :has() on the view: matching a :has() there marks it for the
   // browser to check again at every change inside, which restyled all of its lyrics each time.
+  // The artwork is no control: the pointer rests on it after a press on the page's artwork opened the
+  // view, and the controls stayed for good.
   const inUse = () =>
     box.nowSeeking() ||
-    box.querySelector('.ytmls-full-size:hover, .ytmls-full-now:hover, .ytmls-full-corner:hover, :focus-visible');
+    // (Resting on the corners' buttons, or focus left on them, is no use: they fade as well, data-still.)
+    box.moreMenu?.open ||
+    box.querySelector('.ytmls-full-now :focus-visible') ||
+    (box.querySelector('.ytmls-full-now:hover') && !box.querySelector('.ytmls-full-cover:hover'));
   const wake = () => {
-    if (box.classList.contains('ytmls-full-idle')) box.classList.remove('ytmls-full-idle');
+    if (box.classList.contains('ytmls-full-idle')) box.classList.remove('ytmls-full-idle', 'ytmls-full-pointer');
     clearTimeout(box.idleTimer);
     // Closing makes the view inert first (practice.js closePracticeFullscreen, which also stops this
     // timer). Not "is it the open view": the first call comes while it is being built, before it is.
@@ -256,28 +275,66 @@ function fadeFullscreenControlsWhenStill(box) {
       else box.classList.add('ytmls-full-idle');
     }, 3000);
   };
+  const NEAR = 48;
+  const nearControls = event => {
+    const now = box.querySelector('.ytmls-full-now');
+    // A finger cannot come near first.
+    if (!now || event.pointerType === 'touch') return true;
+    const {clientX: x, clientY: y} = event;
+    // The artwork stands outside the controls' box; melted into the window, it goes on under the lyrics.
+    const lyrics = box.querySelector('.ytmls-full-list')?.getBoundingClientRect().left ?? Infinity;
+    return [now, box.querySelector('.ytmls-full-cover')].some(el => {
+      const {left, right: end, top, bottom} = el?.getBoundingClientRect() || {};
+      const right = el === now ? end : Math.min(end, lyrics);
+      return right > left && x >= left - NEAR && x <= right + NEAR && y >= top - NEAR && y <= bottom + NEAR;
+    });
+  };
+  const pointed = event => {
+    if (box.inert) return;
+    if (!box.classList.contains('ytmls-full-idle') || nearControls(event)) {
+      wake();
+      return;
+    }
+    if (!box.classList.contains('ytmls-full-pointer')) box.classList.add('ytmls-full-pointer');
+    clearTimeout(box.idleTimer);
+    box.idleTimer = setTimeout(() => {
+      // Resting on the "…" menu, say: the pointer stays.
+      if (inUse()) pointed(event);
+      else box.classList.remove('ytmls-full-pointer');
+    }, 3000);
+  };
   box.wakeControls = wake;
-  for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) {
-    box.addEventListener(type, wake, {passive: true});
-  }
+  box.addEventListener('keydown', wake, {passive: true});
+  for (const type of ['pointermove', 'pointerdown', 'wheel']) box.addEventListener(type, pointed, {passive: true});
 }
 
-// With the controls faded (ytmls-full-idle), the artwork and title glide down by half of what
-// faded under them, so what is left sits in the middle of the screen (apple-shell.css). The
-// distance is measured only when the left side changes size (not on every idle).
-// Off with the setting 止まったらジャケットを真ん中へ (sync fullscreenIdleCenter).
+// With the controls faded (ytmls-full-idle), what stays (the artwork, with the title in the forms card
+// and title) glides to the middle of the screen (--ytmls-idle-shift), and the note of a song without
+// lyrics comes up to it (--ytmls-note-shift). Measured only when one of them changes size, not on every idle.
 function measureFullscreenIdleShift(box, now, head) {
   if (typeof ResizeObserver !== 'function') return;
-  // Sizes as laid out (offsetHeight), not as shown: measured on screen, the glide already down (a
-  // change while idle) or the no-lyrics glide's scale made the distance too short.
+  const cover = head.querySelector('.ytmls-full-cover');
+  const list = box.querySelector('.ytmls-full-list');
+  // Places as laid out (offset…), not as shown: measured on screen, the glide already down (a change
+  // while idle) or the no-lyrics glide's scale made the distance wrong.
   box.nowCenterObserver = new ResizeObserver(() => {
-    const shift = `${Math.max(0, Math.round((now.offsetHeight - head.offsetHeight) / 2))}px`;
-    // On the view too: a song without lyrics moves its note (in the list, beside this column) up by it.
-    for (const {style} of [now, box]) {
-      if (style.getPropertyValue('--ytmls-idle-shift') !== shift) style.setProperty('--ytmls-idle-shift', shift);
+    const top = now.offsetTop + head.offsetTop;
+    let down;
+    if (cover?.offsetHeight && !box.melt) {
+      const from = top + cover.offsetTop;
+      // bar: the title goes with the bar. card: the title moves up a little (apple-shell.css).
+      const under = {bar: cover.offsetTop + cover.offsetHeight, card: head.offsetHeight - 16};
+      const to = top + (under[box.dataset.look] ?? head.offsetHeight);
+      down = (box.clientHeight - from - to) / 2;
+      const up = list ? list.offsetTop - to - down - 22 : 0;
+      box.style.setProperty('--ytmls-note-shift', `${Math.max(0, Math.round(up))}px`);
+    } else {
+      // Over the video or the melted artwork only the title is left: down to where the controls ended.
+      down = now.offsetHeight - head.offsetHeight - (box.dataset.look === 'card' ? 22 : 14);
     }
+    box.style.setProperty('--ytmls-idle-shift', `${Math.round(down)}px`);
   });
-  box.nowCenterObserver.observe(now);
+  for (const el of [box, now, cover, list]) if (el) box.nowCenterObserver.observe(el);
 }
 
 // The next song of the queue (次に再生): the item after the playing one.
@@ -293,7 +350,12 @@ function fullscreenNextSong() {
   const title = STATE.lastDisplayedTitle || '';
   const marked = items.filter(item => item.hasAttribute('selected'));
   const current = marked.find(item => title && text(item, '.song-title') === title) || marked[0];
-  const next = current ? items.slice(items.indexOf(current) + 1).find(item => text(item, '.song-title')) : null;
+  let next = current ? items.slice(items.indexOf(current) + 1).find(item => text(item, '.song-title')) : null;
+  // すべてリピート: after the last song of the queue comes its first, not the suggestions under it.
+  const suggested = item => Boolean(item?.closest('#automix-contents'));
+  if (current && !suggested(current) && (!next || suggested(next)) && outroRepeatMode() === 'all') {
+    next = items[0] === current ? null : items[0];
+  }
   if (!next) return '';
   const artist = text(next, '.byline').split(/[•·]/)[0].trim();
   return `${text(next, '.song-title')}${artist ? ` — ${artist}` : ''}`;
@@ -368,18 +430,32 @@ function updateFullscreenNowPlaying(box, now = false) {
       setHiddenIfNew(upNext, !next);
     }
     updateFullscreenModes(box);
+    updateFullscreenVideoButtons(box);
   }
   const media = getVideoElement();
   updateFullscreenTimes(box, progress, media);
-  setDataIfNew(box, 'timeline', STATE.fullscreenProgressLine === false ? 'off' : 'on');
-  setDataIfNew(box, 'idleCenter', STATE.fullscreenIdleCenter === false ? 'off' : 'on');
+  // The form of the title and the controls (全画面：操作の形), with the artwork and over the video alike.
+  setDataIfNew(box, 'look', STATE.fullscreenVideoLook || 'bar');
+  placeFullscreenCover(box);
+  updateFullscreenPlayState(box);
+}
+function updateFullscreenPlayState(box) {
+  const controls = fullscreenNowControls();
+  const media = getVideoElement();
+  // Between two songs it still counts as playing (now-playing.js, songPlaying).
+  const playing = Boolean(media && (!media.paused || controls?.songPlaying?.()));
   // On the view too, for the styles of the paused look (without :has(), which restyled every lyric).
-  const playing = Boolean(media && !media.paused);
   setDataIfNew(box, 'playing', String(playing));
   const button = box.nowPlayButton;
-  if (button && button.dataset.playing !== String(playing)) {
-    button.dataset.playing = String(playing);
-    button.innerHTML = fullscreenNowIcon(playing ? 'pause' : 'play');
-    button.setAttribute('aria-label', playing ? '一時停止' : '再生');
-  }
+  if (!button || button.dataset.playing === String(playing)) return;
+  const first = !button.dataset.playing;
+  button.dataset.playing = String(playing);
+  const icon = playing ? 'pause' : 'play';
+  if (!first && controls?.swapIcon) controls.swapIcon(button, icon);
+  else button.innerHTML = fullscreenNowIcon(icon);
+  button.setAttribute('aria-label', playing ? '一時停止' : '再生');
 }
+// The moment it is played or stopped (now-playing.js calls it), not up to 0.2 s later with the loop.
+globalThis.ytmlsFullscreenPlayState = () => {
+  if (practiceFullscreen && !practiceFullscreen.inert) updateFullscreenPlayState(practiceFullscreen);
+};

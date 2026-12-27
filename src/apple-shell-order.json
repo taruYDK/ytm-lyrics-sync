@@ -6,5 +6,7 @@
   "toolbar.js",
   "ambient.js",
   "album-buttons.js",
+  "video.js",
+  "player-looks.js",
   "page.js"
 ]

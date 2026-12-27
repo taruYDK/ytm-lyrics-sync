@@ -85,7 +85,8 @@ function toggleTrackTimingPopover(anchor = trackTimingButtonEl) {
     positionTrackTimingPopover();
     // Grow out of the button that opened it.
     if (typeof glassMorph === 'function') glassMorph(trackTimingPopoverEl, visibleTrackTimingAnchor()?.target);
-    trackTimingPopoverEl.querySelector('.ytmls-track-offset-close')?.focus();
+    // The pane itself, not its ×: no ring before a key is used, and Escape and Tab start from here.
+    trackTimingPopoverEl.focus({preventScroll: true});
   });
 }
 
@@ -94,29 +95,11 @@ function updateTrackTimingControl(renderPoints = true) {
   const videoId = getTrackOffsetVideoId(false);
   const points = getTrackTimingPoints(videoId);
   const enabled = Boolean(STATE.enabled && videoId && STATE.trackTimingOffsetsLoaded);
-  setPropIfChanged(trackTimingButtonEl, 'disabled', !enabled);
-  if (trackTimingPopoverEl) {
-    trackTimingPopoverEl.querySelectorAll('[data-nudge]').forEach(button => {
-      const delta = Number(button.dataset.nudge);
-      const atLimit = points.some(point =>
-        delta > 0 ? point.offsetMs >= TRACK_TIMING_OFFSET_LIMIT_MS : point.offsetMs <= -TRACK_TIMING_OFFSET_LIMIT_MS
-      );
-      setPropIfChanged(button, 'disabled', !enabled || !STATE.hasSync || videoId !== STATE.displayedVideoId || atLimit);
-      setTextIfChanged(
-        button,
-        delta > 0 ? (atLimit ? '早く：上限です' : '全体を0.1秒早く') : atLimit ? '遅く：上限です' : '全体を0.1秒遅く'
-      );
-      setAttrIfChanged(
-        button,
-        'aria-description',
-        atLimit
-          ? '補正の上限（±20秒）に達しています。反対方向には調整できます。'
-          : 'この曲全体の歌詞タイミングを調整して保存'
-      );
-    });
-  }
+  // Without lyrics there is nothing to line up (still pressed to close the pane if it is open).
+  const usable = enabled && Boolean(STATE.lines?.length || trackTimingPopoverOpen());
+  setPropIfChanged(trackTimingButtonEl, 'disabled', !usable);
   setPropIfChanged(trackTimingButtonEl, 'hidden', !STATE.enabled);
-  setAttrIfChanged(trackTimingButtonEl, 'aria-disabled', enabled ? 'false' : 'true');
+  setAttrIfChanged(trackTimingButtonEl, 'aria-disabled', usable ? 'false' : 'true');
   const currentMs = effectiveTimingOffsetMs();
   const customPointCount = Math.max(0, points.length - 1);
   const offsetSummary = formatOffsetMs(currentMs);
@@ -150,14 +133,9 @@ function updateTrackTimingControl(renderPoints = true) {
   }
   if (renderPoints && trackTimingPopoverOpen()) renderTrackTimingPoints();
   if (typeof trackTimingPopoverEl?.querySelector === 'function') {
-    // Only what applies now: shifting the whole song is for when there are points along it (with
-    // one, its own buttons do the same), and 削除 only when there is something to delete.
-    const nudge = trackTimingPopoverEl.querySelector('.ytmls-track-nudge');
-    if (nudge) setPropIfChanged(nudge, 'hidden', !customPointCount);
-    const intro = trackTimingPopoverEl.querySelector('.ytmls-track-offset-intro');
-    if (intro) setPropIfChanged(intro, 'hidden', Boolean(customPointCount));
+    // Only when there are points along the song (with one, its own リセット does the same).
     const reset = trackTimingPopoverEl.querySelector('[data-reset]');
-    if (reset) setPropIfChanged(reset, 'hidden', !customPointCount && !points.some(point => point.offsetMs));
+    if (reset) setPropIfChanged(reset, 'hidden', !customPointCount);
   }
   if (renderPoints) positionTrackTimingPopover();
 }
@@ -174,8 +152,10 @@ function closeTrackTimingPopover() {
   if (!popover || popover.hidden) return;
   // Shrink back into the button, then hide (a reopen during the shrink cancels the hide).
   if (typeof glassMorph === 'function' && glassMorphAllowed(popover) && anchor) {
-    popover.style.pointerEvents = 'none';
-    const settle = () => popover.style.removeProperty('pointer-events');
+    // In the lyrics panel it is one of the panes; over the player bar it already floats.
+    let settle = () => popover.style.removeProperty('pointer-events');
+    if (popover.parentElement?.id === 'ytmls-panel') settle = liftPane(popover);
+    else popover.style.pointerEvents = 'none';
     glassMorph(popover, anchor, {
       closing: true,
       onCancel: settle,
@@ -197,22 +177,23 @@ function dismissTrackTimingPopover() {
 
 function ensurePlayerBarTimingControl() {
   const playerBar = ytmPart('ytmusic-player-bar');
-  if (!playerBar) return;
-  // In the Mac Music-style screen (apple-shell.js) YouTube Music's player bar is hidden, so use the menu.
-  const useMenu = window.innerWidth <= 1100 || document.documentElement.classList.contains('ytmls-am');
-  const compactMenu = useMenu ? document.querySelector('#ytmls-playback-menu') : null;
-  const host =
-    compactMenu ||
-    playerBar.querySelector('.middle-controls .middle-controls-buttons') ||
-    playerBar.querySelector('.middle-controls-buttons');
-  if (!host) return;
+  // In the Mac Music-style screen (apple-shell.js) YouTube Music's player bar is hidden, so use the menu
+  // (also with its newly built bar, or none yet: there is no place for them there).
+  const useMenu = !playerBar || window.innerWidth <= 1100 || document.documentElement.classList.contains('ytmls-am');
+  const inMenu = id => (useMenu ? document.querySelector(id) : null);
+  const bar =
+    playerBar?.querySelector('.middle-controls .middle-controls-buttons') ||
+    playerBar?.querySelector('.middle-controls-buttons');
+  const host = inMenu('#ytmls-lyrics-menu') || bar;
+  const resyncHost = inMenu('#ytmls-source-menu') || bar;
+  if (!host || !resyncHost) return;
 
   if (!resyncButtonEl || !resyncButtonEl.isConnected) {
     const button = document.createElement('button');
     button.id = 'ytmls-resync-button';
     button.type = 'button';
     button.setAttribute('aria-description', '現在の曲の歌詞を再取得・再同期');
-    button.setAttribute('aria-label', '歌詞を再同期');
+    button.setAttribute('aria-label', '歌詞を読み込み直す');
     button.innerHTML = `
         <svg class="ytmls-resync-icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35Z"/>
@@ -225,12 +206,12 @@ function ensurePlayerBarTimingControl() {
     });
     const label = document.createElement('span');
     label.className = 'ytmls-resync-label';
-    label.textContent = '歌詞を読み込み直す';
+    label.textContent = '読み込み直す';
     button.appendChild(label);
-    host.appendChild(button);
+    resyncHost.appendChild(button);
     resyncButtonEl = button;
-  } else if (resyncButtonEl.parentElement !== host) {
-    host.appendChild(resyncButtonEl);
+  } else if (resyncButtonEl.parentElement !== resyncHost) {
+    resyncHost.appendChild(resyncButtonEl);
   }
 
   // Only one of each: a copy left behind when the lyrics panel was rebuilt showed twice in the menu.
@@ -297,29 +278,25 @@ function ensureTrackTimingPopover() {
   const pop = document.createElement('div');
   pop.id = 'ytmls-track-offset-popover';
   pop.hidden = true;
+  pop.tabIndex = -1;
   pop.setAttribute('role', 'dialog');
   pop.setAttribute('aria-label', '曲ごとの歌詞タイミング補正');
   pop.innerHTML = `
       <div class="ytmls-track-offset-head">
-        <div>
-          <div class="ytmls-track-offset-heading">タイミング調整</div>
-          <div class="ytmls-track-offset-track">現在の曲</div>
-        </div>
+        <div class="ytmls-track-offset-heading">タイミング調整</div>
+        <div class="ytmls-track-offset-track">現在の曲</div>
         <button type="button" class="ytmls-track-offset-close" aria-label="閉じる"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></button>
       </div>
-      <div class="ytmls-track-offset-help">この曲だけに自動で保存されます。</div>
-      <button type="button" class="ytmls-track-offset-add ytmls-track-offset-tap">歌い出しで押して合わせる</button>
-      <div class="ytmls-track-offset-help ytmls-track-offset-tap-note" role="status">${TAP_NOTE_DEFAULT}</div>
       <div class="ytmls-track-offset-points"></div>
-      <button type="button" class="ytmls-track-offset-add">＋ 今の位置で区切る</button>
-      <div class="ytmls-track-offset-help ytmls-track-offset-intro">途中からずれ方が変わるときは、その場所で押して区切ります。</div>
-      <div class="ytmls-track-offset-quick ytmls-track-nudge">
-        <button type="button" data-nudge="-100">全体を0.1秒遅く</button>
-        <button type="button" data-nudge="100">全体を0.1秒早く</button>
+      <div class="ytmls-track-offset-actions">
+        <button type="button" class="ytmls-track-offset-add ytmls-track-offset-tap">歌い出しで押して合わせる</button>
+        <button type="button" class="ytmls-track-offset-add" aria-description="曲の途中からずれるとき、ここから先を別に合わせます">+ 今の位置で区切る</button>
       </div>
+      <div class="ytmls-track-offset-help ytmls-track-offset-tap-note" role="status">${TAP_NOTE_DEFAULT}</div>
       <button type="button" class="ytmls-track-offset-reset-all" data-reset="1">すべての補正を削除</button>`;
   document.body.appendChild(pop);
   trackTimingPopoverEl = pop;
+  if (typeof watchPaneMorph === 'function') watchPaneMorph(pop);
   trackTimingPointsEl = pop.querySelector('.ytmls-track-offset-points');
   trackTimingAddPointEl = pop.querySelector('.ytmls-track-offset-add:not(.ytmls-track-offset-tap)');
   const tapNote = (trackTimingTapNoteEl = pop.querySelector('.ytmls-track-offset-tap-note'));
@@ -342,9 +319,6 @@ function ensureTrackTimingPopover() {
   });
   trackTimingTitleEl = pop.querySelector('.ytmls-track-offset-track');
 
-  pop.querySelectorAll('[data-nudge]').forEach(button => {
-    button.addEventListener('click', () => nudgeCurrentTrackTiming(Number(button.dataset.nudge)));
-  });
   pop.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
     event.preventDefault();
@@ -357,7 +331,7 @@ function ensureTrackTimingPopover() {
   const resetButton = pop.querySelector('[data-reset]');
   if (resetButton) {
     resetButton.addEventListener('click', () => {
-      const confirmed = window.confirm('この曲の補正ポイントと補正値をすべて削除します。\n本当に削除しますか？');
+      const confirmed = window.confirm('この曲の補正をすべて削除しますか？');
       if (confirmed) resetCurrentTrackTimingPoints();
     });
   }

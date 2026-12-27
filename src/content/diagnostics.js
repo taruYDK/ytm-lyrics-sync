@@ -45,22 +45,14 @@ function diagnosticText(snapshot = diagnosticSnapshot(), detailed = false) {
     ].join('\n');
   }
   return [
-    `Extension: ${snapshot.version}`,
-    `State: ${snapshot.health.label}`,
-    `Video ID: ${snapshot.videoId}`,
-    `Provider: ${snapshot.provider}`,
-    `Sync: ${snapshot.sync}`,
-    `Candidates: ${snapshot.candidates}`,
-    `Offset points: ${snapshot.offsetPoints}`,
-    `Player source: ${snapshot.playerSource}`,
-    `Pinned lyrics: ${snapshot.pinned ? 'yes' : 'no'}`,
-    `Local lyrics: ${snapshot.local ? 'yes' : 'no'}`,
+    ...basic,
     `Glass lens: ${typeof glassLensDiagnostics === 'function' ? glassLensDiagnostics() : 'n/a'}`,
     `Guide layout: ${guideLayoutDiagnostics()}`,
     `Player page layout: ${playerPageLayoutDiagnostics()}`,
     `Mac toolbar: ${macToolbarDiagnostics()}`,
     `Next lyrics: ${typeof prefetchDiagnostics === 'function' ? prefetchDiagnostics() : 'n/a'}`,
     `Player size: ${playerSizeDiagnostics()}`,
+    `Video place: ${videoPlaceDiagnostics()}`,
     `Mac pages: ${macPagesDiagnostics()}`,
     `Volume: ${(() => {
       try {
@@ -69,6 +61,7 @@ function diagnosticText(snapshot = diagnosticSnapshot(), detailed = false) {
         return `error ${String(error?.message || error).slice(0, 80)}`;
       }
     })()}`,
+    `Video quality: ${STATE.videoQuality ? `playing=${STATE.videoQuality.playing || '-'} best=${STATE.videoQuality.best || '-'} setting=${STATE.videoQuality.on ? 'on' : 'off'} asked=${STATE.videoQuality.asked ?? '-'}${STATE.videoQuality.still ? ' paused' : ''}` : '-'}`,
     `Song level: ${(() => {
       const l = STATE.levelInfo;
       if (!l) return 'n/a';
@@ -140,11 +133,36 @@ function playerSizeDiagnostics() {
     const r = el.getBoundingClientRect();
     return `${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)}`;
   };
-  return `window=${innerWidth}x${innerHeight} page=[${box(page)} attrs:${attrs(page)} vars:${vars(page)}] main=[${box(main)}] player=[${box(player)} attrs:${attrs(player)} style:${String(player?.getAttribute('style') || '-').slice(0, 120)}] art=[${box(art)} style:${String(art?.getAttribute('style') || '-').slice(0, 80)}] img=[${img ? `${Math.round(img.getBoundingClientRect().width)} natural:${img.naturalWidth}x${img.naturalHeight} shown:${(String(img.currentSrc || img.src || '').match(/=(?:w|s)(\d+)/) || [])[1] || '?'}px sharp:${img.dataset.ytmlsSharp ? 'yes' : 'no'}` : '-'}] side=[${box(side)}] sideTabs=[${at(side?.querySelector('tp-yt-paper-tabs'))}] sideLyrics=[${at(side?.querySelector('#ytmls-panel'))}]`;
+  // The form of the page asked for and in use, the boxes around the two columns, and what is in the
+  // lyrics' one (reported: all three tabs empty, the column had gone below the window).
+  const {ytmlsPlayerLook: wanted = '-', ytmlsColumn: column} = document.documentElement.dataset;
+  const part = el => {
+    const cs = getComputedStyle(el);
+    return `${el.localName}${el.id ? '#' + el.id : ''}(${at(el)} ${cs.display} ${cs.position} ${cs.overflowY})`;
+  };
+  const boxes = [];
+  for (let el = side; el && boxes.length < 5; el = el === page ? null : el.parentElement) boxes.push(part(el));
+  const around = boxes.join(' < ') || '-';
+  const inSide = side ? [...side.children].slice(0, 6).map(part).join(' ; ') : '-';
+  return `window=${innerWidth}x${innerHeight} page=[${box(page)} attrs:${attrs(page)} vars:${vars(page)}] main=[${box(main)}] player=[${box(player)} attrs:${attrs(player)} style:${String(player?.getAttribute('style') || '-').slice(0, 120)}] art=[${box(art)} style:${String(art?.getAttribute('style') || '-').slice(0, 80)}] img=[${img ? `${Math.round(img.getBoundingClientRect().width)} natural:${img.naturalWidth}x${img.naturalHeight} shown:${(String(img.currentSrc || img.src || '').match(/=(?:w|s)(\d+)/) || [])[1] || '?'}px sharp:${img.dataset.ytmlsSharp ? 'yes' : 'no'}` : '-'}] side=[${box(side)}] sideTabs=[${at(side?.querySelector('tp-yt-paper-tabs'))}] sideLyrics=[${at(side?.querySelector('#ytmls-panel'))}] form=${wanted}/${column || 'off'} around=[${around}] inSide=[${inSide}]`;
 }
 
-// Mac-style screen: how many of YouTube Music's parts that the Apple-style rules target are on the
-// page (counts and tag names only), to see which ones the real page uses.
+// Where the video is, and each element between it and the player (reported: half its height too low).
+function videoPlaceDiagnostics() {
+  const player = document.querySelector('ytmusic-player-page #main-panel > ytmusic-player');
+  const video = player?.querySelector('video');
+  if (!video) return 'none';
+  const parts = [];
+  for (let el = video; el; el = el === player ? null : el.parentElement) {
+    const cs = getComputedStyle(el);
+    const moved = [cs.transform, cs.translate].filter(value => value && value !== 'none').join('/') || '-';
+    parts.push(
+      `${elementName(el)}(${rectText(el.getBoundingClientRect())} ${cs.position} top:${cs.top} margin:${cs.marginTop} pad:${cs.paddingTop} moved:${moved})`
+    );
+  }
+  return `mode=${player.hasAttribute('video-mode') ? 'video' : 'song'} natural=${video.videoWidth}x${video.videoHeight} fit=${getComputedStyle(video).objectFit}/${getComputedStyle(video).objectPosition} ${parts.join(' < ')}`;
+}
+
 // YouTube Music's notification popups (the Mac-style screen restyles them): their element names,
 // which YouTube changes now and then. They stay in the page, hidden, after they close.
 function toastDiagnostics() {
@@ -266,6 +284,8 @@ function coveringElementText(el) {
   return `${elementName(el)}(${rect} pe:${cs.pointerEvents} op:${cs.opacity} bg:${cs.backgroundColor}${backdrop}${shadow})`;
 }
 
+// Mac-style screen: how many of YouTube Music's parts that the Apple-style rules target are on the
+// page (counts and tag names only), to see which ones the real page uses.
 function macPagesDiagnostics() {
   try {
     const count = selector => document.querySelectorAll(selector).length;
@@ -356,18 +376,18 @@ function macPagesDiagnostics() {
 function macToolbarDiagnostics() {
   try {
     if (!document.getElementById('ytmls-am')) return 'off';
-    const bar = ytmPart('ytmusic-player-bar');
+    const bar = ytmBar();
     const describe = el =>
       el
         ? `${el.localName}${el.id ? '#' + el.id : ''}${el.classList.length ? '.' + [...el.classList].slice(0, 2).join('.') : ''}`
         : 'none';
     return (
       [
-        ['play', '#play-pause-button'],
-        ['prev', '.previous-button'],
-        ['next', '.next-button'],
-        ['shuffle', '.shuffle'],
-        ['repeat', '.repeat']
+        ['play', '#play-pause-button, .ytmusicPlayerControlsPlayPauseButton'],
+        ['prev', '.previous-button, .ytmusicPlayerControlsPreviousButton'],
+        ['next', '.next-button, .ytmusicPlayerControlsNextButton'],
+        ['shuffle', '.shuffle, .ytmusicPlayerControlsShuffleButton'],
+        ['repeat', '.repeat, .ytmusicPlayerControlsRepeatButton']
       ]
         .map(([name, selector]) => {
           const ours = document.querySelector(`#ytmls-am .ytmls-am-${name}`);
@@ -384,7 +404,7 @@ function macToolbarDiagnostics() {
       '; shuffle: ' +
       (() => {
         // How YouTube Music's shuffle button shows on / off (attribute names and values; no titles of songs).
-        const el = bar?.querySelector('.shuffle');
+        const el = bar?.querySelector('.shuffle, .ytmusicPlayerControlsShuffleButton');
         if (!el) return 'missing';
         const attrs = el2 =>
           el2
@@ -421,6 +441,12 @@ function playerPageLayoutDiagnostics() {
     };
     const describe = el =>
       `${el.localName}${el.id ? '#' + el.id : ''}${el.classList.length ? '.' + [...el.classList].slice(0, 3).join('.') : ''}(${box(el)})`;
+    // The boxes around a part, up to the page (at most four).
+    const chainOf = el => {
+      const chain = [];
+      for (let p = el.parentElement; p && p !== page && chain.length < 4; p = p.parentElement) chain.push(describe(p));
+      return chain.join(' < ');
+    };
     const tabs = [...page.querySelectorAll('tp-yt-paper-tab')].map(
       tab =>
         `${tab.textContent.replace(/\s+/g, ' ').trim().slice(0, 12)}${tab.classList.contains('ytmls-tab-hidden') ? '[hidden]' : ''}`
@@ -431,16 +457,12 @@ function playerPageLayoutDiagnostics() {
     for (let el = walker.nextNode(); el && comments.length < 6; el = walker.nextNode()) {
       if (el.closest('#ytmls-panel')) continue;
       if (/comment/i.test(el.localName) || /comment/i.test(el.id || '')) {
-        const chain = [];
-        for (let p = el.parentElement; p && p !== page && chain.length < 4; p = p.parentElement) {
-          chain.push(describe(p));
-        }
-        comments.push(`${describe(el)} < ${chain.join(' < ')}`);
+        comments.push(`${describe(el)} < ${chainOf(el)}`);
       }
     }
     const av = page.querySelector('ytmusic-av-toggle');
     const avText = av
-      ? `mode=${av.getAttribute('playback-mode') || '-'} disabled=${av.hasAttribute('toggle-disabled')} buttons=${[...av.querySelectorAll('.song-button, .video-button')].map(b => `${describe(b)}[pressed=${b.getAttribute('aria-pressed') || '-'} disabled=${b.disabled || b.hasAttribute('disabled')} aria-disabled=${b.getAttribute('aria-disabled') || '-'}] in ${describe(b.parentElement)}`).join(' , ')}`
+      ? `mode=${av.getAttribute('playback-mode') || '-'} disabled=${av.hasAttribute('toggle-disabled')} buttons=${[...av.querySelectorAll('.song-button, .video-button')].map(b => `${describe(b)}[pressed=${b.getAttribute('aria-pressed') || '-'} disabled=${b.disabled || b.hasAttribute('disabled')} aria-disabled=${b.getAttribute('aria-disabled') || '-'}] in ${describe(b.parentElement)}`).join(' , ')} inside=${chainOf(av)}`
       : 'none';
     // The glass bead on the tabs: which tab is chosen, which one the bead is over, and how many tab bars exist.
     const bars = [...page.querySelectorAll('tp-yt-paper-tabs')];
@@ -535,13 +557,34 @@ function guideLayoutDiagnostics() {
   }
 }
 
+// What is said above the copy buttons: a name at the left, its value at the right. The song's id is for
+// the developer and only in the copied text.
+function diagnosticsSummaryRows({health, sync, provider, candidates}) {
+  const timed = health.key === 'synced' && sync !== 'none' ? `・${syncLevelShortLabel(sync)}ごと` : '';
+  return [
+    ['状態', health.label + timed],
+    ['歌詞', provider === 'none' ? 'なし' : provider],
+    ['候補', `${candidates}件`]
+  ];
+}
 function updateDiagnosticsSummary() {
   if (!diagnosticsSummaryEl) return;
   const snapshot = diagnosticSnapshot();
-  const sync = syncLevelShortLabel(snapshot.sync);
-  const summary = `状態：${snapshot.health.label}  •  曲ID：${snapshot.videoId}  •  歌詞：${snapshot.provider}  •  同期：${sync}  •  候補：${snapshot.candidates}件`;
-  if (diagnosticsSummaryEl.textContent !== summary) diagnosticsSummaryEl.textContent = summary;
-  // Construct the detailed tooltip only when requested.
+  const rows = diagnosticsSummaryRows(snapshot);
+  if (!diagnosticsSummaryEl.firstChild) {
+    for (const [name] of rows) {
+      diagnosticsSummaryEl.append(
+        panelPart('div', {}, panelPart('dt', {textContent: name}), panelPart('dd', {textContent: ''}))
+      );
+    }
+  }
+  const values = diagnosticsSummaryEl.querySelectorAll('dd');
+  rows.forEach(([, value], i) => {
+    if (values[i].textContent !== value) values[i].textContent = value;
+  });
+  if (diagnosticsSummaryEl.dataset.state !== snapshot.health.key) {
+    diagnosticsSummaryEl.dataset.state = snapshot.health.key;
+  }
 }
 
 async function copyDiagnostics(detailed = false) {

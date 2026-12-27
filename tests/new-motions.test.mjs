@@ -71,6 +71,26 @@ test('long word: marked with its hold time from 0.9 seconds, unmarked otherwise'
   assert.equal(props['--ytmls-word-hold'], undefined);
 });
 
+test('long word: swells no further than its neighbours and the edge of the list leave room for', () => {
+  const c = trackingContext([]);
+  // Up to two letters the usual 4.5%; a longer one less, the same few hundredths of a letter at each side.
+  assert.equal(c.longWordGrow('夢'), '');
+  assert.equal(c.longWordGrow('ああ'), '');
+  for (const text of ['あなたの', 'どこまでも', 'Supercalifragilistic ']) {
+    const letters = [...text.trim()].reduce((sum, letter) => sum + (letter > '\u2e7f' ? 1 : 0.55), 0);
+    const side = ((Number(c.longWordGrow(text)) - 1) * letters) / 2;
+    assert.ok(side > 0.03 && side < 0.05, text + ' ' + side);
+  }
+  const css = read('extension/styles/lyrics-motion.css');
+  assert.match(css, /transform: translateY\(-0\.15em\) scale\(var\(--ytmls-word-grow, 1\.045\)\);/);
+  // The first line's furigana starts below the fade; the glow melts at the left instead of a straight cut.
+  const list = read('extension/styles/style.css');
+  assert.match(list, /padding: calc\(44px \+ 0\.22em\) 32px 180px;/);
+  assert.match(list, /--ytmls-side-fade: linear-gradient\(to right, transparent 0, #000 9px\);/);
+  assert.match(list, /mask-composite: intersect;/);
+  assert.match(read('extension/styles/player-looks.css'), /mask-image:[^;]*var\(--ytmls-side-fade\);/);
+});
+
 test('new motions are wired in and stay still without animations', () => {
   const css = read('extension/styles/lyrics-motion.css');
   assert.match(css, /\.ytmls-word-long\.ytmls-word-current:not\(\.ytmls-word-sung\)/);
@@ -82,8 +102,11 @@ test('new motions are wired in and stay still without animations', () => {
     /function staggerLyricsIn\(scroller\) \{\n    if \(!scroller \|\| typeof requestAnimationFrame !== 'function' \|\| !playerFeedbackEnabled\(\)\) return;/
   );
   const practice = featureSource('practice');
-  assert.match(practice, /if\(playerFeedbackEnabled\(\)\)\{flyPracticeCover\(box,true\);/);
-  assert.match(practice, / flyPracticeCover\(box,false\);\n box\.animate/);
+  assert.match(practice, /if\(at!=='once'&&playerFeedbackEnabled\(\)\)\{flyPracticeCover\(box,true\);/);
+  assert.match(
+    practice,
+    / flyPracticeCover\(box,false\);\n const leaving=box\.melt\?meltFullscreen\(box,false\):box\.animate/
+  );
   // The close path without animation returns before the flight.
   assert.match(
     practice,
@@ -133,6 +156,7 @@ function outroContext({
     practiceFullscreen: null,
     requestAnimationFrame() {},
     setTimeout,
+    performance,
     nextQueueSong: () => next,
     requestQueueIds: async () => [],
     readPrefetchedLyrics: id => (id === next?.videoId ? prefetched : null)
@@ -176,6 +200,102 @@ test('outro next: nothing with 1 曲リピート, no next song, or once the outr
   const plain = outroContext();
   await plain.context.showOutroNext(true);
   assert.equal(plain.appended[0].children[1].children[2].hidden, true);
+});
+
+test('outro next: the card also comes near the end of a song sung to the end or without times, and is asked for again', async () => {
+  let clock = 10000;
+  let time = 100;
+  const at = async (o, seconds, wait = 5000) => {
+    time = seconds;
+    clock += wait;
+    o.context.checkSongEnd();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    return o.appended.length;
+  };
+  const song = (state, answers = () => []) => {
+    const o = outroContext();
+    Object.assign(o.context, {
+      performance: {now: () => clock},
+      requestQueueIds: async () => answers(),
+      getVideoElement: () => ({addEventListener() {}, removeEventListener() {}}),
+      getAuthoritativeDuration: () => 200,
+      getAuthoritativePlaybackTime: () => time,
+      getAuthoritativeVideoId: () => 'NOWNOWNOW01'
+    });
+    Object.assign(o.context.STATE, {lyricsOutro: false, ...state});
+    o.context.checkSongEnd();
+    return o;
+  };
+  // With lyrics (timed and still being sung, or without times): the last 10 seconds.
+  for (const hasSync of [true, false]) {
+    const o = song({hasSync, lines: [{text: 'a'}]});
+    assert.equal(await at(o, 185), 0);
+    assert.equal(await at(o, 191), 1);
+    assert.equal(o.context.STATE.lyricsOutro, false, 'not dimmed');
+    // The last line ends after the card came: not built anew.
+    o.context.STATE.lyricsOutro = true;
+    await o.context.showOutroNext(true);
+    assert.equal(await at(o, 199), 1);
+  }
+  // Without lyrics: the last 20.
+  assert.equal(await at(song({lines: []}), 185), 1);
+  // The queue did not answer in a song's own outro: asked again a second later.
+  let asked = 0;
+  const late = song({hasSync: true, lines: [{text: 'a'}], lyricsOutro: true});
+  late.context.nextQueueSong = () => (asked++ ? {videoId: 'NEXTNEXT001', title: '次の曲'} : null);
+  assert.equal(await at(late, 150), 0);
+  assert.equal(await at(late, 151, 500), 0);
+  assert.equal(await at(late, 153, 1000), 1);
+});
+
+test('outro next: シャッフル puts the new next song on the card, 1 曲リピート takes it away and off brings it back', async () => {
+  let clock = 10000;
+  let next = {videoId: 'NEXTNEXT001', title: '次の曲'};
+  let repeat = 'NONE';
+  let playing = 'NOWNOWNOW01';
+  const o = outroContext();
+  const changed = [];
+  Object.assign(o.context, {
+    performance: {now: () => clock},
+    nextQueueSong: () => next,
+    prefetchChangedNext: id => changed.push(id),
+    getAuthoritativeVideoId: () => playing
+  });
+  const bar = {getAttribute: n => (n === 'repeat-mode' ? repeat : null), querySelector: () => null};
+  o.context.document.querySelector = s => (s === 'ytmusic-player-bar' ? bar : null);
+  const shown = () => vm.runInNewContext('song()', {song: () => vm.runInContext('outroNextSong', o.context)});
+  const tick = async (ms = 1000) => {
+    clock += ms;
+    o.context.checkSongEnd();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    return shown()?.videoId || '';
+  };
+  await tick();
+  assert.equal(await tick(5000), 'NEXTNEXT001');
+  assert.equal(await tick(), 'NEXTNEXT001');
+  assert.equal(o.appended.length, 1, 'the same song: not built anew');
+  // シャッフル: the queue is redrawn (nothing for a moment), then another song is next.
+  next = null;
+  assert.equal(await tick(), 'NEXTNEXT001');
+  next = {videoId: 'NEXTNEXT002', title: '別の曲'};
+  assert.equal(await tick(), 'NEXTNEXT002');
+  assert.equal(o.appended.length, 2);
+  assert.equal(changed.at(-1), 'NEXTNEXT002', 'its lyrics are looked up ahead');
+  // リピート: at once, without waiting for the second to pass.
+  repeat = 'ONE';
+  assert.equal(await tick(300), '');
+  repeat = 'NONE';
+  assert.equal(await tick(300), 'NEXTNEXT002');
+  // The song changes: the card is left as it is (its cover flies to the big one).
+  playing = 'NEXTNEXT002';
+  next = {videoId: 'NEXTNEXT003', title: 'その次'};
+  assert.equal(await tick(), 'NEXTNEXT002');
+  // The queue really has no next song any more.
+  playing = 'NOWNOWNOW01';
+  next = null;
+  await tick();
+  await tick(5000);
+  assert.equal(await tick(), '');
 });
 
 test('outro next: its own setting (on at first, kept in backups); off shows no card', async () => {
@@ -266,7 +386,7 @@ test('review: a menu switch keeps its new side until its save is done', () => {
   const practice = featureSource('practice');
   assert.match(
     practice,
-    /if\(key!==null\)practicePendingSettings\[id\]=\{\.\.\.\(practicePendingSettings\[id\]\|\|\{\}\),\[key\]:value\};/
+    /practicePendingSettings\[id\]=\{\.\.\.\(practicePendingSettings\[id\]\|\|\{\}\),\[key\]:value\};/
   );
   assert.match(
     practice,
@@ -274,7 +394,7 @@ test('review: a menu switch keeps its new side until its save is done', () => {
   );
   assert.match(
     practice,
-    /\.finally\(\(\)=>\{settle\(\);if\(typeof lyricsToolsEl!=='undefined'\)ensurePracticeControls\(\);\}\)/
+    /\.finally\(\(\)=>\{release\(\);if\(typeof lyricsToolsEl!=='undefined'\)ensurePracticeControls\(\);\}\)/
   );
 });
 

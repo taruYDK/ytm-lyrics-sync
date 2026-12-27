@@ -8,7 +8,7 @@ let trackTimingRenderedVideoId = '';
 // the explanation when another song plays).
 let trackTimingTapNoteEl = null;
 let trackTimingTapVideoId = '';
-const TAP_NOTE_DEFAULT = '歌詞の行が歌い出した瞬間に押すと、ずれを自動で合わせます。';
+const TAP_NOTE_DEFAULT = 'どの行の歌い出しでも、何回でも押せます。';
 
 function clampTrackOffsetMs(value) {
   return Math.max(
@@ -163,14 +163,41 @@ function loadTrackTimingOffsets() {
   }
 }
 
+// A press is shown at once and saved after it. The word that an earlier press was saved comes back late
+// (a slow computer, quick presses): taken as it is, it put the value back, and the next press counted
+// from there (one press was lost). So a song being saved here keeps the value it has here, until a
+// second after its last save has ended.
+const trackTimingSaves = new Map(); // video id → {left: saves not ended yet, until}
 function saveTrackTimingOffsets(videoId = getTrackOffsetVideoId(false)) {
   if (!videoId) return;
+  const saves = trackTimingSaves.get(videoId) || {left: 0, until: 0};
+  trackTimingSaves.set(videoId, saves);
+  saves.left += 1;
   return sendUserDataMutation({
     action: 'entry',
     key: TRACK_TIMING_OFFSETS_STORAGE_KEY,
     videoId,
     entry: STATE.trackTimingOffsets[videoId] || null
-  }).catch(reportSaveError);
+  })
+    .catch(reportSaveError)
+    .finally(() => {
+      saves.left -= 1;
+      saves.until = performance.now() + 1000;
+    });
+}
+// The timings saved (here, in another tab, or on the backup page).
+function takeSavedTrackTiming(value) {
+  const saved = {...(value && typeof value === 'object' ? value : {})};
+  for (const [videoId, saves] of trackTimingSaves) {
+    if (!saves.left && performance.now() > saves.until) {
+      trackTimingSaves.delete(videoId);
+      continue;
+    }
+    const here = STATE.trackTimingOffsets?.[videoId];
+    if (here) saved[videoId] = here;
+    else delete saved[videoId];
+  }
+  STATE.trackTimingOffsets = saved;
 }
 
 function saveCurrentTrackTimingPoints(points, renderPoints = true, persist = true) {
@@ -247,7 +274,7 @@ function tapTrackTimingToLine() {
     if (!best || distance < best.distance) best = {line, time, distance};
   }
   if (!best || best.distance > TAP_SEARCH_SECONDS) {
-    return {message: '近くに歌詞の行が見つかりませんでした。歌い出しの瞬間に押してください。'};
+    return {message: '歌い出しの瞬間に押してください。'};
   }
   const points = getTrackTimingPoints(getTrackOffsetVideoId(false));
   const ratio = Number.isFinite(duration) && duration > 0 ? heard / duration : 0;
@@ -260,8 +287,9 @@ function tapTrackTimingToLine() {
   trackTimingSelectedPosition = point.position;
   setCurrentTrackTimingPointOffset(point.position, next);
   const text = editableLineText(best.line).trim();
-  const name = text.length > 14 ? text.slice(0, 14) + '…' : text;
-  if (next === point.offsetMs) return {message: `「${name}」とはもう合っています（${formatOffsetMs(next)}）。`};
+  // Short: the result fits on the one line under the button (the new value shows on the slider's row).
+  const name = text.length > 9 ? text.slice(0, 8) + '…' : text;
+  if (next === point.offsetMs) return {message: `「${name}」ともう合っています。`};
   const videoId = getTrackOffsetVideoId(false);
   const before = point.offsetMs;
   const position = point.position;
@@ -272,7 +300,7 @@ function tapTrackTimingToLine() {
     setCurrentTrackTimingPointOffset(position, before);
     return true;
   };
-  return {message: `「${name}」の歌い出しに合わせました（${formatOffsetMs(next)}）。`, undo, before};
+  return {message: `「${name}」に合わせました。`, undo, before};
 }
 
 function addCurrentTrackTimingPoint() {
@@ -290,7 +318,9 @@ function addCurrentTrackTimingPoint() {
     trackTimingSelectedPosition = position;
     saveCurrentTrackTimingPoints(points);
   } else {
+    // One is here already: that one opens (nothing happened on the press before).
     trackTimingSelectedPosition = duplicate.position;
+    updateTrackTimingControl();
   }
 }
 
@@ -304,25 +334,6 @@ function removeCurrentTrackTimingPoint(position) {
     trackTimingSelectedPosition = null;
   }
   saveCurrentTrackTimingPoints(points);
-}
-
-async function nudgeCurrentTrackTiming(deltaMs) {
-  if (!STATE.enabled || !STATE.trackTimingOffsetsLoaded) return;
-  const id = getAuthoritativeVideoId();
-  if (!id || id !== STATE.displayedVideoId || !STATE.hasSync) return;
-  try {
-    // Increment the latest persisted value in the shared service-worker queue.
-    // onChanged applies the committed data, including updates from other tabs.
-    await sendUserDataMutation({
-      action: 'nudgeTiming',
-      videoId: id,
-      deltaMs,
-      title: STATE.stablePlayerTitle || STATE.lastDisplayedTitle || '',
-      artist: STATE.stablePlayerArtist || STATE.lastDisplayedArtist || ''
-    });
-  } catch (error) {
-    reportSaveError(error);
-  }
 }
 
 function resetCurrentTrackTimingPoints() {
@@ -356,6 +367,7 @@ function bindTrackTimingRange(range, group, point, videoId) {
     paintTrackTimingRange(range);
     if (getTrackOffsetVideoId(false) !== videoId) return;
     rollOffsetText(group.querySelector('.ytmls-track-offset-value'), formatOffsetMs(range.value));
+    group.querySelector('.ytmls-track-offset-reset-point').hidden = !Number(range.value);
     setCurrentTrackTimingPointOffset(point.position, range.value, false, false);
   });
   range.addEventListener('change', () => {
@@ -413,6 +425,10 @@ function renderTrackTimingPoints() {
       element: group.querySelector('.ytmls-track-offset-value')
     }));
   const shownBefore = new Map(values().map(({position, element}) => [position, element?.textContent || '']));
+  // The buttons are built again too: the one just pressed keeps the focus (or the pane has it, when that
+  // button is gone), so pressing it again with the keyboard and Escape go on working.
+  const inside = trackTimingPointsEl.contains(focused);
+  const pressed = inside && focused.dataset?.delta;
   trackTimingPointsEl.replaceChildren(
     ...points.map(point =>
       trackTimingRow(point, {
@@ -422,6 +438,10 @@ function renderTrackTimingPoints() {
       })
     )
   );
+  if (inside) {
+    const again = pressed && trackTimingPointsEl.querySelector(`.is-selected [data-delta="${pressed}"]`);
+    (again || trackTimingPopoverEl)?.focus?.({preventScroll: true});
+  }
   for (const {position, element} of values()) {
     const before = shownBefore.get(position);
     const now = element?.textContent;
@@ -431,23 +451,22 @@ function renderTrackTimingPoints() {
   }
 }
 
+// Open: the value large in the middle over where it starts, 区切りを削除 and リセット beside it, the steps
+// at both sides (遅く left, 早く right), the slider under them. Closed: one line (start, lyric, value).
 const TRACK_TIMING_ROW_HTML = `
         <div class="ytmls-track-offset-row">
           <span class="ytmls-track-offset-point-label"></span>
+          <span class="ytmls-track-offset-lyric"></span>
           <span class="ytmls-track-offset-point-actions">
-            <button type="button" class="ytmls-track-offset-delete" aria-label="この補正ポイントを削除" hidden>削除</button>
+            <button type="button" class="ytmls-track-offset-delete" hidden>区切りを削除</button>
             <strong class="ytmls-track-offset-value">0.0秒</strong>
+            <button type="button" class="ytmls-track-offset-reset-point" hidden>リセット</button>
           </span>
         </div>
-        <div class="ytmls-track-offset-lyric"></div>
-        <input class="ytmls-track-offset-range" type="range" min="-${TRACK_TIMING_OFFSET_LIMIT_MS}" max="${TRACK_TIMING_OFFSET_LIMIT_MS}" step="100" value="0" aria-label="歌詞タイミング補正" />
-        <div class="ytmls-track-offset-ends"><span>遅く（−）</span><span>早く（＋）</span></div>
-        <div class="ytmls-track-offset-quick">
-          <button type="button" class="ytmls-track-offset-reset-point" data-reset-point="1">リセット</button>
-          <span class="ytmls-stepper" role="group" aria-label="タイミングを少しずつ動かす">
-            <button type="button" data-delta="-500" aria-label="0.5秒遅く">−0.5</button><button type="button" data-delta="-100" aria-label="0.1秒遅く">−0.1</button><button type="button" data-delta="100" aria-label="0.1秒早く">＋0.1</button><button type="button" data-delta="500" aria-label="0.5秒早く">＋0.5</button>
-          </span>
-        </div>`;
+        <span class="ytmls-stepper" role="group" aria-label="タイミングを少しずつ動かす">
+          <button type="button" data-delta="-500" aria-label="0.5秒遅く">−0.5</button><button type="button" data-delta="-100" aria-label="0.1秒遅く">−0.1</button><button type="button" data-delta="100" aria-label="0.1秒早く">+0.1</button><button type="button" data-delta="500" aria-label="0.5秒早く">+0.5</button>
+        </span>
+        <div class="ytmls-track-offset-slide"><span>遅く</span><input class="ytmls-track-offset-range" type="range" min="-${TRACK_TIMING_OFFSET_LIMIT_MS}" max="${TRACK_TIMING_OFFSET_LIMIT_MS}" step="100" value="0" aria-label="歌詞タイミング補正" /><span>早く</span></div>`;
 
 function trackTimingRow(point, {videoId, duration, selected}) {
   const place = formatTrackPosition(point.position, duration);
@@ -476,7 +495,9 @@ function trackTimingRow(point, {videoId, duration, selected}) {
       setCurrentTrackTimingPointOffset(point.position, Number(now?.offsetMs || 0) + Number(button.dataset.delta || 0));
     });
   }
-  group.querySelector('[data-reset-point]').addEventListener('click', () => {
+  // Only once moved: there is nothing to take back at 0.
+  part('reset-point').hidden = !selected || !point.offsetMs;
+  part('reset-point').addEventListener('click', () => {
     trackTimingSelectedPosition = point.position;
     setCurrentTrackTimingPointOffset(point.position, 0);
   });

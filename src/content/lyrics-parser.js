@@ -218,7 +218,6 @@ function parseTTML(ttmlString) {
       end: end != null ? end : words.length ? words[words.length - 1].end : null,
       text: text || words.map(w => w.text).join(''),
       words,
-      agent: getAttrAny(p, ['ttm:agent', 'agent']) || '',
       dir
     });
   });

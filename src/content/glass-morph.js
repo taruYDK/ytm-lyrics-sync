@@ -90,7 +90,9 @@ function glassMorph(el, anchorEl, {closing = false, onDone, onCancel} = {}) {
   }
   const start = glassMorphStart(surface, anchor);
   const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 22;
-  const room = GLASS_MORPH_SHADOW_ROOM;
+  // The panes over the lyrics have no shadow outside: without room their corners stay round all the way
+  // (with it the clip's corners lay outside the pane, and it shrank with a square one).
+  const room = el.parentElement?.id === 'ytmls-panel' ? 0 : GLASS_MORPH_SHADOW_ROOM;
   const capsule = {clipPath: start.inset, transform: `translate(${start.dx}px, ${start.dy}px)`};
   // Fully open, the clip reaches past the edges (with matching rounded corners) so the shadow stays.
   const open = {

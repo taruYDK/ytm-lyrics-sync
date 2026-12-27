@@ -1,6 +1,5 @@
 // ---------- バックグラウンド経由HTTP ----------
-const CONTEXT_RELOAD_MESSAGE =
-  '拡張機能が更新または再読み込みされました。YouTube Musicのページを再読み込みしてください。';
+const CONTEXT_RELOAD_MESSAGE = '拡張機能が新しくなりました。ページを再読み込みしてください。';
 function runtimeAvailable(error = null) {
   if (STATE.contextInvalidated) return false;
   let available = false;
@@ -43,19 +42,13 @@ function runtimeAvailable(error = null) {
     button.type = 'button';
     button.className = 'ytmls-reload-go';
     button.textContent = '再読み込み';
-    // Reload through the player bridge (page side), which first drops YouTube Music's own
-    // "reload this site?" question; reload here if the bridge does not answer.
-    button.addEventListener('click', () => {
-      try {
-        globalThis.ytmlsBridge?.send({type: 'reload-page'});
-      } catch (_) {}
-      setTimeout(() => location.reload(), 600);
-    });
+    button.addEventListener('click', reloadMusicPage);
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'ytmls-reload-close';
     close.setAttribute('aria-label', '閉じる');
-    close.textContent = '×';
+    close.innerHTML =
+      '<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
     close.addEventListener('click', () => banner.remove());
     banner.append(icon, text, button, close);
     document.body.appendChild(banner);
@@ -64,11 +57,26 @@ function runtimeAvailable(error = null) {
   return false;
 }
 
+// Saves made from this page come back as storage changes too: its own panes show those themselves
+// (followSavedData in lyrics-show.js is for the ones made on the backup page or in another tab).
+let ownSavesRunning = 0;
+let ownSaveEndedAt = -Infinity;
+const savingHere = () => ownSavesRunning > 0 || Date.now() - ownSaveEndedAt < 600;
 async function sendUserDataMutation(payload) {
+  if (payload?.action === 'readReadings') return askUserData(payload);
+  ownSavesRunning++;
+  try {
+    return await askUserData(payload);
+  } finally {
+    ownSavesRunning--;
+    ownSaveEndedAt = Date.now();
+  }
+}
+async function askUserData(payload) {
   if (!runtimeAvailable()) throw new Error(CONTEXT_RELOAD_MESSAGE);
   let response;
   try {
-    response = await chrome.runtime.sendMessage({type: 'YTMLS_USER_DATA', captureUndo: false, ...payload});
+    response = await chrome.runtime.sendMessage({type: 'YTMLS_USER_DATA', ...payload});
   } catch (error) {
     // Runtime messaging errors are English; show a Japanese message instead.
     throw new Error(
@@ -256,3 +264,16 @@ function buildBoiduParams(info, duration) {
   if (duration) p.set('d', String(Math.round(duration)));
   return p;
 }
+
+// Reload through the player bridge (page side), which first drops YouTube Music's own
+// "reload this site?" question; reload here if the bridge does not answer.
+function reloadMusicPage() {
+  try {
+    globalThis.ytmlsBridge?.send({type: 'reload-page'});
+  } catch (_) {}
+  setTimeout(() => {
+    if (!document.documentElement.dataset.ytmlsReloading) location.reload();
+  }, 600);
+}
+// The extension was reloaded, and this one is cut off from it (background/reload-tabs.js, the new one's).
+document.addEventListener?.('ytmls-extension-reloaded', reloadMusicPage);

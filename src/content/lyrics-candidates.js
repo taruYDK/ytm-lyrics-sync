@@ -92,6 +92,7 @@ function updateLyricsToolsUi() {
       editLyricsButtonEl.disabled ? '同期歌詞を表示すると編集できます' : '歌詞の文章をタイミングを変えずに編集'
     );
   }
+  if (typeof lyricsFindButtonEl !== 'undefined') setIfChanged(lyricsFindButtonEl, 'disabled', !STATE.lines?.length);
   if (localLyricsButtonEl) {
     const info = STATE.activeBaseInfo || STATE.activeSearchInfo;
     const videoId = String((info && info.videoId) || getAuthoritativeVideoId() || '');
@@ -126,6 +127,7 @@ function closeLyricsToolsPane() {
   lyricsToolsPaneEl.hidden = true;
   lyricsToolsPaneEl.replaceChildren();
   lyricsToolsPaneMode = '';
+  lyricsToolsPaneUnsaved = null;
   markOpenPane('');
 }
 
@@ -136,12 +138,20 @@ function closeIfPaneOpen(mode) {
   return true;
 }
 
-// Empties the pane and puts its heading in. Each is titled as its item in the "…" menu (without the "…").
-function openToolsPane(mode, title) {
+// Empties the pane and puts its heading in: titled as its item in the "…" menu (without the "…"), with a
+// short note beside the title. Gives back the note (its words can change while the pane is open).
+function openToolsPane(mode, title, note = '') {
   lyricsToolsPaneMode = mode;
+  lyricsToolsPaneUnsaved = null;
   markOpenPane(mode);
-  lyricsToolsPaneEl.replaceChildren(panelPart('div', {className: 'ytmls-tools-heading', textContent: title}));
+  const heading = panelPart('div', {className: 'ytmls-tools-heading', textContent: title});
+  const noteEl = panelPart('span', {className: 'ytmls-tools-note', textContent: note});
+  noteEl.setAttribute('role', 'status');
+  heading.append(noteEl);
+  lyricsToolsPaneEl.dataset.mode = mode;
+  lyricsToolsPaneEl.replaceChildren(heading);
   lyricsToolsPaneEl.hidden = false;
+  return noteEl;
 }
 
 function paneButton(textContent, className, onClick) {
@@ -205,19 +215,11 @@ function bestLyricsCandidate() {
 
 function renderCandidatePane() {
   if (candidateSaveBusy || !lyricsToolsPaneEl || closeIfPaneOpen('candidates')) return;
-  openToolsPane('candidates', '歌詞候補');
-  lyricsToolsPaneEl.append(
-    panelPart('div', {
-      className: 'ytmls-recommendation-note',
-      textContent:
-        '使う歌詞を選びます。ピンを押すと、この曲ではその歌詞に固定されます（自分で追加した歌詞があっても、あとから固定したほうを使います）。'
-    })
+  openToolsPane(
+    'candidates',
+    '歌詞候補',
+    STATE.isCollectingCandidates ? 'ほかの候補を探しています…' : 'ピンで、この曲の歌詞を固定できます。'
   );
-  if (STATE.isCollectingCandidates) {
-    const collecting = paneMessage('ytmls-recommendation-note ytmls-candidate-collecting');
-    collecting.say('ほかの提供元の候補を探しています…');
-    lyricsToolsPaneEl.append(collecting.element);
-  }
   const message = paneMessage('ytmls-local-message');
   lyricsToolsPaneEl.append(message.element);
 
@@ -259,14 +261,8 @@ function candidateButton(candidate, best) {
     })
   );
   if (best) {
-    // Small, on the line under the name (not a pill floating in the middle of the row).
-    const badge = panelPart('span', {
-      className: 'ytmls-recommendation-badge',
-      textContent: 'おすすめ',
-      title: '同期の細かさ・言語・提供元の順番・行数から選んだ、いちばん合いそうな歌詞'
-    });
-    badge.dataset.level = 'best';
-    sub.append(badge);
+    // Small text at the right of the line, before the sync detail (not a pill).
+    sub.prepend(panelPart('span', {className: 'ytmls-recommendation-badge', textContent: 'おすすめ'}));
   }
   const label = panelPart('span', {className: 'ytmls-candidate-label', textContent: result._source || '歌詞'});
   // The list stays open: the ✓ (in use) moves to the one pressed, and the lyrics change behind it.
@@ -285,7 +281,7 @@ function candidateButton(candidate, best) {
   return button;
 }
 
-// A round pin drawn by the CSS, filled while this candidate is pinned: its words are for the tooltip and
+// A round pin drawn by the CSS, filled while this candidate is pinned: its words are for
 // screen readers only.
 function candidatePinButton({candidate, info, videoId, pinned, message}) {
   const source = candidate.result._source || 'この歌詞';
@@ -303,7 +299,6 @@ function candidatePinButton({candidate, info, videoId, pinned, message}) {
     }
     if (redraw) refreshCandidatePane();
   });
-  button.title = pinned ? '固定を解除' : 'この曲ではこの歌詞を使う（固定）';
   button.setAttribute('aria-pressed', String(pinned));
   button.dataset.pinned = String(pinned);
   button.setAttribute('aria-label', pinned ? `${source}の固定を解除` : `${source}をこの曲で固定`);

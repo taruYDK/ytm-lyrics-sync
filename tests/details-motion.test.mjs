@@ -137,7 +137,9 @@ test('loaded on YouTube Music and on both extension pages', () => {
   assert.ok(
     JSON.parse(read('manifest.json')).content_scripts.some(entry => entry.js?.includes('shared/details-motion.js'))
   );
+  // On every page of the extension that has something to fold open.
   for (const page of ['popup/popup.html', 'backup/backup.html']) {
-    assert.match(read(page), /<script src="..\/shared\/details-motion\.js"><\/script>/);
+    const html = read(page);
+    assert.equal(/<script src="..\/shared\/details-motion\.js"><\/script>/.test(html), /<details/.test(html), page);
   }
 });

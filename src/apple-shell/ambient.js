@@ -77,11 +77,14 @@ const AMBIENT_SHAPES = [
 const AMBIENT_FPS = 2;
 const AMBIENT_SCALE = 0.25;
 // How the background is toned for this cover: the shapes' colour (saturation, brightness) and the
-// dark veil over them. Most covers keep the usual tone, bright ones (yellow, light blue …)
-// included. Only a strongly red cover is toned down: a vivid red over the whole window glares
+// dark veil over them. Most covers keep the usual tone. A strongly red cover is toned down: a vivid red over the whole window glares
 // like nothing else. How red it is: each pixel's red above its green and blue (a pure red counts
 // fully, orange and pink partly, yellow, white or grey not at all), averaged over the cover. Past a
 // point, the shapes are less saturated and darker and the veil darker, the redder the more.
+// A white cover (or a very pale one) keeps its colours under a darker veil, the whiter the darker:
+// the background became a light grey that white text sank into. Every pixel's weakest
+// channel says how white it is. Bright colours (yellow, light blue …) are not white, but get a
+// little of the same veil by their brightness: the small texts were faint on them.
 // Without access to the picture's pixels (no CORS), the usual tone.
 const AMBIENT_TONE = {saturate: 1.8, brightness: 0.9, veil: 0.28};
 // Over a bright background (a light cover, even after the background's dimming), the top bar's
@@ -119,6 +122,7 @@ function ambientToneFor(image) {
     );
     const data = ctx.getImageData(0, 0, size, size).data;
     let red = 0;
+    let white = 0;
     let luma = 0;
     let sr = 0;
     let sg = 0;
@@ -128,6 +132,7 @@ function ambientToneFor(image) {
       sg += data[i + 1];
       sb += data[i + 2];
       red += Math.max(0, data[i] - Math.max(data[i + 1], data[i + 2])) / 255;
+      white += Math.min(data[i], data[i + 1], data[i + 2]) / 255;
       luma += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
     }
     const level = red / (size * size);
@@ -141,7 +146,11 @@ function ambientToneFor(image) {
     // instead of the dark backing.
     const n = size * size;
     const base = tone => `rgb(${[sr, sg, sb].map(c => Math.round((c / n) * tone.brightness * 0.6)).join(' ')})`;
-    if (!over) return {...AMBIENT_TONE, glare: round(level), light: light(AMBIENT_TONE), base: base(AMBIENT_TONE)};
+    const pale = Math.max(0, white / n - 0.5, luma / n - 0.5);
+    if (!over) {
+      const tone = {...AMBIENT_TONE, veil: round(AMBIENT_TONE.veil + pale * 0.48), glare: round(level)};
+      return {...tone, light: light(tone), base: base(tone)};
+    }
     const tone = {
       saturate: round(Math.max(1.1, 1.8 - over * 1.2)),
       brightness: round(Math.max(0.65, 0.9 - over * 0.45)),
@@ -283,9 +292,15 @@ function ambientTickMeasured() {
   ambientTimer = 0;
   for (const layer of ambientLayers) if (!layer.isConnected) ambientLayers.delete(layer);
   if (!ambientLayers.size) return;
-  // Resting while the tab is hidden, and while the Now Playing page opens or closes.
+  // Resting while the tab is hidden, while the Now Playing page opens or closes, and under a video
+  // over the whole window (behind the fullscreen lyrics).
   const rest =
-    document.hidden || root.classList.contains('ytmls-am-page-moving') || performance.now() < ambientScrollUntil;
+    document.hidden ||
+    (root.classList.contains('ytmls-am-video-full') &&
+      !root.classList.contains('ytmls-am-video-side') &&
+      root.classList.contains('ytmls-am-page-open')) ||
+    root.classList.contains('ytmls-am-page-moving') ||
+    performance.now() < ambientScrollUntil;
   const seconds = ambientSeconds();
   const reduced = ambientStill();
   const still = reduced || ambientResting();

@@ -69,11 +69,19 @@
     levelOn = on;
     if (changed || fadeSent) sendLevel();
   });
+  // 動画を最高画質で再生 (player-bridge.js): the same way.
+  let bestVideo = true;
+  const sendQuality = () => bridge.send({type: 'quality-config', payload: {on: bestVideo}});
+  watchSetting('videoBestQuality', (on, changed) => {
+    bestVideo = on;
+    if (changed || fadeSent) sendQuality();
+  });
   bridge.listen(message => {
     if (message?.type !== 'snapshot') return;
     if (!fadeSent) {
       sendFade();
       sendLevel();
+      sendQuality();
     }
     currentId = String(message.payload?.videoId || '');
     snapshotAt = performance.now();
@@ -95,9 +103,10 @@
         return;
       }
       if (!enabled || !bridgeEnabled || !currentId || performance.now() - snapshotAt > 1500) return;
-      const author = document.querySelector('#ytmls-tools-pane:not([hidden]) .ytmls-sync-current-line');
-      if (author && author.getClientRects().length && getComputedStyle(author).visibility === 'visible') return;
       const path = e.composedPath();
+      // The settings over the page: Space on their × presses it. (Tab was pressed inside their frame,
+      // which does not reach here, so the focus did not look like the keyboard's.)
+      if (path.some(el => el instanceof Element && el.id === 'ytmls-settings-overlay')) return;
       const lyricRow = path.some(
         el => el instanceof Element && el.matches('#ytmls-list .ytmls-line, #ytmls-fullscreen .ytmls-full-line')
       );

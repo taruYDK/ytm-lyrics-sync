@@ -61,7 +61,7 @@ test('Liquid Glass installs the lens filters once and puts them back when the pa
   assert.ok(svg);
   assert.deepEqual(
     svg.children.map(f => f.id),
-    ['ytmls-lg-lens', 'ytmls-lg-lens-pill', 'ytmls-lg-lens-drop']
+    ['ytmls-lg-lens', 'ytmls-lg-lens-drop']
   );
   for (const filter of svg.children) {
     assert.equal(filter.attrs.primitiveUnits, 'objectBoundingBox');
@@ -69,14 +69,13 @@ test('Liquid Glass installs the lens filters once and puts them back when the pa
     assert.match(filter.children[0].attrs.href, /^data:image\/svg\+xml,/);
     assert.ok(filter.children.some(c => c.tag === 'feDisplacementMap'));
   }
-  const [surface, pill, drop] = svg.children;
+  const [surface, drop] = svg.children;
   assert.equal(
     drop.children.length,
     2,
     'the drag drop bends once: no color split (it tore the labels into rainbow colors)'
   );
   assert.equal(surface.children.length, 2, 'menus bend once: cheap over large areas');
-  assert.equal(pill.children.filter(c => c.tag === 'feDisplacementMap').length, 3, 'buttons get a faint color fringe');
   const map = decodeURIComponent(surface.children[0].attrs.href);
   assert.match(map, /fill="#808000" fill-opacity="1" filter="url\(#b\)"/, 'the middle stays straight');
   const dropMap = decodeURIComponent(drop.children[0].attrs.href);
@@ -195,13 +194,13 @@ test('the その他 button is a header pill, not a chip inside the menu (same gl
   const css = read('styles/liquid-glass.css');
   // The chip rules for controls inside the menu match .ytmls-tool-button; the summary is excluded.
   const chip =
-    '.ytmls-tool-button:not(.ytmls-menu-group > .ytmls-tool-button):not(.ytmls-reading-primary):not(.ytmls-size-presets > *)';
+    '.ytmls-tool-button:not(.ytmls-menu-group > .ytmls-tool-button):not(.ytmls-tools-primary):not(.ytmls-size-presets > *)';
   assert.equal(countCode(css, chip), countCode(css, chip + ':not(summary)'));
   assert.equal(countCode(css, chip + ':not(summary)'), 2);
   // Its press is a spring now (button-springs.js); the pane buttons it covers leave the その他 summary out too.
   assert.ok(
     read('page/button-springs.js').includes(
-      '.ytmls-tools-primary, .ytmls-tools-secondary, .ytmls-tools-close, .ytmls-tool-button:not(summary), .ytmls-track-offset-quick > button'
+      '.ytmls-tools-primary, .ytmls-tools-secondary, .ytmls-tools-close, .ytmls-tool-button:not(summary), .ytmls-stepper > button'
     )
   );
 });
@@ -233,12 +232,13 @@ test('the resting bead is the same clear glass as the pills and the drop', () =>
   assert.match(bead, /\.ytmls-seg-thumb::before \{[^}]*background: var\(--lg-glint\);[^}]*mask:/, 'the two rim glints');
 });
 
-test('candidate list: a drawn pin (filled when pinned), a check on the chosen one, a dot for the recommendation', () => {
+test('candidate list: a drawn pin (filled when pinned), a check on the chosen one, small accent text for the recommendation', () => {
   const css = read('styles/liquid-glass.css');
   assert.match(css, /\.ytmls-candidate-pin::before \{[^}]*mask:/);
   assert.match(css, /\.ytmls-candidate-pin\[data-pinned="true"\]::before/);
   assert.match(css, /\.ytmls-candidate-item\[data-active="true"\] \.ytmls-candidate-label::before \{[^}]*mask:/);
-  assert.match(css, /\.ytmls-recommendation-badge\[data-level="high"\]::before \{ background: #30d158;/);
+  assert.match(css, /#ytmls-panel \.ytmls-recommendation-badge \{\s*color: var\(--lg-accent-text\);/);
+  assert.match(css, /\[data-active="true"\] \.ytmls-recommendation-badge \{\s*color: inherit;/);
   const panel = featureSource('lyrics-panel');
   assert.doesNotMatch(panel, /📌/, 'no emoji pin');
   assert.match(panel, /button\.dataset\.pinned = String\(pinned\);/);
@@ -285,7 +285,6 @@ test('YouTube Music controls get the glass look only while the theme is on', () 
 test("switches look and move like Apple's: white knob, green when on, stretch while pressed, drag to switch", () => {
   const read = name => fs.readFileSync(new URL('../extension/' + name, import.meta.url), 'utf8');
   const glass = read('popup/popup.css');
-  const style = read('styles/style.css');
   const html = read('popup/popup.html');
   const drag = read('popup/switch-drag.js');
   assert.match(glass, /\.switch \{[^}]*width: 60px; height: 28px;/);

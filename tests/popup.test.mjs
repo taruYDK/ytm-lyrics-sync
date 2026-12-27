@@ -220,6 +220,10 @@ test('settings look like macOS System Settings: sidebar search and app card, a t
   assert.match(html, /<div class="content-toolbar"><h1 id="contentTitle">/);
   assert.match(html, /<link rel="stylesheet" href="popup\.css" ?\/?>/);
   assert.match(nav, /toolbarTitle\.textContent=links\[index\]\.textContent\.trim\(\);/);
+  // All on one page: no category hides the others, the sidebar goes to its place and follows the scrolling.
+  assert.doesNotMatch(nav, /\.hidden\s*=|'tablist'/);
+  assert.match(nav, /content\.scrollTo\(\{top,behavior:still\?'instant':'smooth'\}\)/);
+  assert.match(nav, /content\.addEventListener\('scroll',markPlace/);
   assert.match(search, /if \(title\) title\.textContent = '検索結果';/);
 });
 
@@ -241,7 +245,6 @@ test("the backup page is in Apple's own style: one stylesheet, no icons or glass
     'importButton',
     'importFile',
     'status',
-    'storageUsage',
     'trackFilter',
     'trackView',
     'selectAllTracks',
@@ -254,10 +257,7 @@ test("the backup page is in Apple's own style: one stylesheet, no icons or glass
     'deleteTracks',
     'backupReminder',
     'backupVersion',
-    'dataManager',
-    'savedCount',
-    'savedBytes',
-    'storageMeter'
+    'dataManager'
   ]) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
@@ -279,4 +279,79 @@ test('update check: compares versions, asks GitHub at most every 12 hours, and c
   assert.equal(isNewer('3.5.1', '3.5.1'), false);
   assert.equal(isNewer('v3.5.0', '3.5.1'), false);
   assert.equal(isNewer('v3.10.0', '3.9.9'), true);
+});
+
+test('更新の確認: switched off while it is asking, 今すぐ確認 stays unusable and it says so', async () => {
+  const source = readFileSync(new URL('../extension/popup/update-check.js', import.meta.url), 'utf8');
+  const element = () => ({
+    listeners: {},
+    addEventListener(type, fn) {
+      this.listeners[type] = fn;
+    },
+    append() {}
+  });
+  const parts = {
+    updateStatus: element(),
+    updateCheckNow: element(),
+    updateCheckToggle: element(),
+    updatePill: element()
+  };
+  const stored = {};
+  let answer;
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const context = vm.createContext({
+    AbortController,
+    setTimeout,
+    clearTimeout,
+    document: {getElementById: id => parts[id], createElement: element},
+    fetch: () => new Promise(resolve => (answer = resolve)),
+    chrome: {
+      runtime: {getManifest: () => ({version: '3.8.6'})},
+      storage: {
+        local: {get: async defaults => ({...defaults, ...stored}), set: async items => Object.assign(stored, items)}
+      }
+    }
+  });
+  vm.runInContext(source, context);
+  await settle();
+  assert.ok(answer, 'it asks when opened');
+  parts.updateCheckToggle.checked = false;
+  await parts.updateCheckToggle.listeners.change();
+  answer({ok: true, json: async () => ({tag_name: 'v9.9.9'})});
+  await settle();
+  await settle();
+  assert.equal(parts.updateCheckNow.disabled, true);
+  assert.equal(parts.updateStatus.textContent, '確認しない設定です。');
+  assert.equal(parts.updatePill.hidden, true);
+});
+
+test('Mac 版ミュージック風の画面: the switch stays under the pointer when the row above it comes and goes', () => {
+  const source = readFileSync(new URL('../extension/popup/apple-shell-popup.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../extension/popup/popup.html', import.meta.url), 'utf8');
+  assert.match(html, /class="settings-content"/);
+  const themeRow = {hidden: false};
+  const content = {scrollTop: 300};
+  const row = {getBoundingClientRect: () => ({top: 700 - content.scrollTop - (themeRow.hidden ? 56 : 0)})};
+  const toggle = {addEventListener() {}, closest: () => row};
+  const watchers = [];
+  const context = vm.createContext({
+    document: {
+      getElementById: id => ({appleShellToggle: toggle, musicGlassQuickRow: themeRow})[id] || null,
+      querySelector: name => (name === '.settings-content' ? content : null)
+    },
+    chrome: {
+      runtime: {},
+      storage: {
+        local: {get: (defaults, done) => done(defaults), set() {}},
+        onChanged: {addListener: fn => watchers.push(fn)}
+      }
+    }
+  });
+  vm.runInContext(source, context);
+  const place = row.getBoundingClientRect().top;
+  for (const newValue of [false, true, false]) {
+    for (const fn of watchers) fn({appleShellEnabled: {newValue}}, 'local');
+    assert.equal(themeRow.hidden, newValue);
+    assert.equal(row.getBoundingClientRect().top, place);
+  }
 });

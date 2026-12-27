@@ -1,7 +1,7 @@
 // ---------- now playing ----------
 // YouTube Music's own arrow opens and closes the playing screen; without it, its player bar does.
 function pressPageToggle() {
-  if (!press(barButton('.toggle-player-page-button'))) playerBar()?.click();
+  if (!press(barButton('page'))) playerBar()?.click();
 }
 function formatTime(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
@@ -42,7 +42,6 @@ function updateLcdLyric(time, duration) {
   if (!on || ui.lyric.textContent === text) return;
   const first = !ui.lyric.textContent;
   ui.lyric.textContent = text;
-  ui.lyric.title = text;
   if (
     first ||
     typeof ui.lyric.animate !== 'function' ||
@@ -85,8 +84,9 @@ function startProgress() {
   if (!progressFrame && !progressTimer) progressFrame = requestAnimationFrame(progressLoop);
 }
 
-// Icons that change shape the way Apple's do: the old one shrinks and blurs away while the new one
-// grows in with a small overshoot (from = how it leaves: 'shrink', or a direction for 次へ/前へ).
+// Icons that change shape the way Apple's do: the old one shrinks away, then the new one grows in its
+// place with a small overshoot (from = how it leaves: 'shrink', or a direction for 次へ/前へ). One after
+// the other: ‖ and ▶ seen at once were a blur of both.
 // Both lie in the button's one grid cell for the moment; the old one is removed after.
 function swapIcon(button, html, from = 'shrink') {
   const old = button.querySelector(':scope > svg:not(.ytmls-icon-old)');
@@ -95,6 +95,8 @@ function swapIcon(button, html, from = 'shrink') {
     button.innerHTML = html;
     return;
   }
+  // Pressed again before it had grown in: it leaves from as it is now.
+  const {transform, opacity} = getComputedStyle(old);
   old.classList.add('ytmls-icon-old');
   old.setAttribute('aria-hidden', 'true');
   button.insertAdjacentHTML('beforeend', html);
@@ -106,8 +108,8 @@ function swapIcon(button, html, from = 'shrink') {
         {transform: `translateX(${shift}px)`, opacity: 0}
       ]
     : [
-        {transform: 'none', opacity: 1, filter: 'blur(0)'},
-        {transform: 'scale(.4)', opacity: 0, filter: 'blur(3px)'}
+        {transform, opacity},
+        {transform: 'scale(.55)', opacity: 0}
       ];
   const into = shift
     ? [
@@ -115,36 +117,61 @@ function swapIcon(button, html, from = 'shrink') {
         {transform: 'none', opacity: 1}
       ]
     : [
-        {transform: 'scale(.4)', opacity: 0, filter: 'blur(3px)'},
-        {transform: 'scale(1.12)', opacity: 1, filter: 'blur(0)', offset: 0.6},
-        {transform: 'none', opacity: 1, filter: 'blur(0)'}
+        {transform: 'scale(.55)', opacity: 0},
+        {transform: 'scale(1.07)', opacity: 1, offset: 0.55},
+        {transform: 'none', opacity: 1}
       ];
-  old.animate(out, {duration: shift ? 180 : 200, easing: 'cubic-bezier(.4, 0, .9, .5)', fill: 'forwards'}).onfinish =
-    () => old.remove();
+  const leave = shift
+    ? {duration: 180, easing: 'cubic-bezier(.4, 0, .9, .5)', fill: 'forwards'}
+    : {duration: 90, easing: 'ease-in', fill: 'forwards'};
+  old.animate(out, leave).onfinish = () => old.remove();
   icon.animate(into, {
-    duration: shift ? 300 : 340,
-    delay: shift ? 60 : 40,
+    duration: shift ? 300 : 260,
+    delay: shift ? 60 : 85,
     easing: 'cubic-bezier(.2, .9, .3, 1)',
     fill: 'backwards'
   });
 }
-// A small hop of a button's icon (shuffle or repeat just turned on).
-function hopIcon(button) {
-  const icon = button?.querySelector(':scope > svg:not(.ytmls-icon-old)');
-  if (!icon || motionStill() || typeof icon.animate !== 'function') return;
-  icon.animate(
-    [
-      {transform: 'none'},
-      {transform: 'translateY(-4px) scale(1.12)', offset: 0.35},
-      {transform: 'translateY(1px) scale(.97)', offset: 0.7},
-      {transform: 'none'}
-    ],
-    {duration: 420, easing: 'ease-out'}
-  );
+// Between two songs the player stands still for a moment (the end of one, the next one loading). Nobody
+// stopped it: it still counts as playing for up to 2 s, or ‖ turned to ▶ and back on every song, and the
+// artwork shrank and grew with it.
+let betweenAt = -Infinity;
+let skipAt = -Infinity; // 前へ／次へ pressed
+let stillKnown = false; // why it stands still is known (its event has come)
+let countsAsPlaying = false;
+function songPlaying() {
+  if (!video) return false;
+  if (!video.paused) {
+    stillKnown = false;
+    countsAsPlaying = true;
+  } else if (countsAsPlaying) {
+    const now = performance.now();
+    // Looked at before the event came, which says why: that takes a moment only.
+    if (!stillKnown) noteBetween(now - 1800);
+    countsAsPlaying = now - betweenAt < 2000;
+  }
+  return countsAsPlaying;
+}
+// The next song is on its way: it ended, another is being loaded, or 前へ／次へ was pressed just now
+// (前へ may only start the same song again: that is known in a moment).
+function betweenSongs() {
+  const now = performance.now();
+  return now - betweenAt < 1500 || now - skipAt < 400;
+}
+function noteBetween(at) {
+  stillKnown = true;
+  betweenAt = at;
+}
+function noteStill(type) {
+  const now = performance.now();
+  // A stop by hand shows at once.
+  if (type === 'pause') noteBetween(video.ended || now - skipAt < 1500 ? now : -Infinity);
+  // A new song put into the player: no "pause" is sent for it.
+  else if (type === 'emptied' && video.paused) noteBetween(now);
 }
 function updatePlayState() {
   if (!ui.play) return;
-  const playing = Boolean(video && !video.paused);
+  const playing = songPlaying();
   // Only when it changes: refresh() calls this every 700ms, and replacing the icon each time
   // rebuilt the SVG and made the browser recheck styles and layout of the toolbar.
   if (ui.play.dataset.playing !== String(playing)) {
@@ -157,7 +184,7 @@ function updatePlayState() {
   // The Now Playing page's artwork floats up while a song plays and settles back when paused
   // (apple-shell.css). Only once something has been seen playing or paused (no media: unchanged).
   if (video) root.classList.toggle('ytmls-am-paused', !playing);
-  if (playing) startProgress();
+  if (video && !video.paused) startProgress();
   else updateProgress();
 }
 
@@ -171,6 +198,8 @@ function bindVideo() {
   }
   video = media;
   if (video) {
+    // Another player for the next song.
+    if (video.paused) noteBetween(performance.now());
     for (const type of ['play', 'pause', 'timeupdate', 'durationchange', 'emptied']) {
       video.addEventListener(type, onMediaEvent);
     }
@@ -184,8 +213,11 @@ function bindVideo() {
   updatePlayState();
 }
 function onMediaEvent(event) {
-  if (event.type === 'play' || event.type === 'pause') updatePlayState();
-  else updateProgress();
+  if (['play', 'pause', 'emptied'].includes(event.type)) {
+    noteStill(event.type);
+    updatePlayState();
+    globalThis.ytmlsFullscreenPlayState?.();
+  } else updateProgress();
 }
 
 // Long titles and artist lines glide sideways under the pointer, like the Mac's now-playing
@@ -303,8 +335,8 @@ function swapArtwork(art) {
 function updateNowPlaying() {
   if (!ui.lcd) return;
   const bar = playerBar();
-  const title = bar?.querySelector('.title')?.textContent.trim() || '';
-  const byline = (bar?.querySelector('.byline')?.textContent || '')
+  const title = bar?.querySelector(BAR_TITLE)?.textContent.trim() || '';
+  const byline = (bar?.querySelector(BAR_BYLINE)?.textContent || '')
     .split(/[•·]/)
     .map(part => part.trim())
     .filter(Boolean);
@@ -333,13 +365,7 @@ function updateNowPlaying() {
   setScrollingText(ui.subtitle, subtitle);
   if (art && ui.art.getAttribute('src') !== art) swapArtwork(art);
   ui.art.hidden = !art || !title;
-  for (const [name, selector] of [
-    ['shuffle', '.shuffle'],
-    ['repeat', '.repeat']
-  ]) {
-    const native = barButton(selector);
-    ui[name].hidden = !native;
-  }
+  for (const name of ['shuffle', 'repeat']) ui[name].hidden = !barButton(name);
   syncShuffleRepeat();
   const avatar = q('ytmusic-nav-bar ytmusic-settings-button img');
   const avatarSrc = avatar?.currentSrc || avatar?.src || '';
@@ -357,6 +383,31 @@ function updateNowPlaying() {
   ui.account.hidden = !q('ytmusic-nav-bar ytmusic-settings-button');
 }
 
+// The title, artist and artwork change here the moment YouTube Music's own bar has the new song, not
+// up to 0.7 s later at the next refresh.
+let barWatch = null;
+let watchedBar = [];
+function watchBar() {
+  if (typeof MutationObserver === 'undefined') return;
+  const bar = playerBar();
+  const parts = [BAR_TITLE, BAR_BYLINE, 'img.image, .thumbnail-image-wrapper img, img'].map(part =>
+    bar?.querySelector(part)
+  );
+  if (barWatch && parts.every((el, i) => el === watchedBar[i])) return;
+  watchedBar = parts;
+  barWatch?.disconnect();
+  barWatch = new MutationObserver(() => {
+    updateNowPlaying();
+    // The queue moves on about the same time, before or after this.
+    for (const wait of [0, 200]) setTimeout(() => updateUpNext(root.dataset.ytmlsPlayerLook || ''), wait);
+  });
+  const [title, byline, img] = parts;
+  for (const text of [title, byline]) {
+    if (text) barWatch.observe(text, {childList: true, characterData: true, subtree: true});
+  }
+  if (img) barWatch.observe(img, {attributes: true, attributeFilter: ['src']});
+}
+
 // 次の曲をのぞく: resting the mouse on the toolbar's 次へ shows the next song (artwork, title, artist)
 // on a small glass card under it. Read from the queue (the song after the one playing) only when it
 // shows; nothing when the queue has no next song.
@@ -370,7 +421,10 @@ function nextInQueue() {
     item => !item.closest('#counterpart-renderer')
   );
   const at = items.findIndex(item => item.hasAttribute('selected'));
-  const next = at >= 0 ? items[at + 1] : null;
+  let next = at >= 0 ? items[at + 1] : null;
+  // すべてリピート: after the last song of the queue comes its first, not the suggestions under it.
+  const suggested = item => Boolean(item?.closest('#automix-contents'));
+  if (at > 0 && repeatMode() === 'all' && !suggested(items[at]) && (!next || suggested(next))) next = items[0];
   const title = next?.querySelector('.song-title')?.textContent.trim();
   if (!title) return null;
   const artist = (next.querySelector('.byline')?.textContent || '').split(/[•·]/)[0].trim();
@@ -382,6 +436,8 @@ function hidePeek() {
   peekEl?.classList.remove('is-on');
 }
 function showPeek(anchor) {
+  // On the card the next song is always there (player-looks.js).
+  if (ui.upnext?.offsetWidth) return;
   const next = nextInQueue();
   if (!next || !anchor.isConnected) return;
   if (!peekEl || !peekEl.isConnected) {
@@ -401,7 +457,10 @@ function showPeek(anchor) {
   const rect = anchor.getBoundingClientRect();
   const width = peekEl.offsetWidth;
   peekEl.style.left = `${Math.round(Math.min(innerWidth - width - 8, Math.max(8, rect.left + rect.width / 2 - width / 2)))}px`;
-  peekEl.style.top = `${Math.round(rect.bottom + 8)}px`;
+  // Under the button, or above it where the window ends (player-looks.js).
+  const below = rect.bottom + 16;
+  const fits = below + peekEl.offsetHeight <= innerHeight - 8;
+  peekEl.style.top = `${Math.round(fits ? below : rect.top - 12 - peekEl.offsetHeight)}px`;
   peekAnchor = anchor;
   peekEl.classList.add('is-on');
 }
@@ -437,19 +496,23 @@ function progressTip(event, hideAfter = 0) {
   try {
     lyric = globalThis.ytmlsLyricAt?.(ratio * duration, duration) || '';
   } catch (_) {}
-  showTip(formatTime(ratio * duration), rect.left + rect.width * ratio, lcd.bottom + 6, hideAfter, ui.progress, {
+  const y = tipAbove(ui.progress) ?? lcd.bottom + 6;
+  showTip(formatTime(ratio * duration), rect.left + rect.width * ratio, y, hideAfter, ui.progress, {
     lyric,
     beside: true
   });
 }
 function bindProgress() {
+  let held = null;
   ui.progress.addEventListener('pointerleave', () => {
     if (!seeking) hideTip();
   });
   ui.progress.addEventListener('pointerdown', event => {
     const {duration} = playbackPosition();
+    if (event.button !== 0) return;
     if (!Number.isFinite(duration) || duration <= 0) return;
     seeking = true;
+    held = barPlace(ui.progress);
     ui.progress.setPointerCapture?.(event.pointerId);
     ui.progress.classList.add('is-seeking');
     seekFromPointer(event);
@@ -457,18 +520,25 @@ function bindProgress() {
     event.preventDefault();
   });
   ui.progress.addEventListener('pointermove', event => {
-    if (seeking) seekFromPointer(event);
+    if (seeking && barMoved(ui.progress, held)) finish(event);
+    else if (seeking) seekFromPointer(event);
     if (event.pointerType !== 'touch' || seeking) progressTip(event);
   });
   const finish = event => {
     if (!seeking) return;
     seeking = false;
     ui.progress.classList.remove('is-seeking');
+    // Broken off (the browser took the touch over, or the bar went elsewhere): the song stays where it is.
+    if (event.type === 'pointercancel' || barMoved(ui.progress, held)) {
+      updateProgress();
+      hideTip();
+      return;
+    }
     const ratio = seekFromPointer(event);
     const {duration} = playbackPosition();
     if (Number.isFinite(duration) && duration > 0) seekPlayback(ratio * duration);
     updateProgress();
-    if (event.type === 'pointercancel' || event.pointerType === 'touch' || !ui.progress.matches(':hover')) {
+    if (event.pointerType === 'touch' || !ui.progress.matches(':hover')) {
       progressTip(event, 600);
     }
   };

@@ -9,7 +9,7 @@ html.ytmls-am tp-yt-app-drawer#guide,
 html.ytmls-am #mini-guide,
 html.ytmls-am div#mini-col,
 html.ytmls-am ytmusic-guide-renderer#mini-guide-renderer,
-html.ytmls-am ytmusic-player-bar {
+html.ytmls-am :is(ytmusic-player-bar, ytmusic-miniplayer) {
   visibility: hidden !important;
 }
 /* A part inside them that sets its own visibility would still show and take clicks meant for the
@@ -18,23 +18,29 @@ html.ytmls-am ytmusic-nav-bar *,
 html.ytmls-am tp-yt-app-drawer#guide *,
 html.ytmls-am #mini-guide *,
 html.ytmls-am div#mini-col *,
-html.ytmls-am ytmusic-player-bar * {
+html.ytmls-am :is(ytmusic-player-bar, ytmusic-miniplayer) * {
   visibility: hidden !important;
 }
 html.ytmls-am ytmusic-nav-bar,
 html.ytmls-am tp-yt-app-drawer#guide,
 html.ytmls-am #mini-guide,
 html.ytmls-am div#mini-col,
-html.ytmls-am ytmusic-player-bar,
+html.ytmls-am :is(ytmusic-player-bar, ytmusic-miniplayer),
 html.ytmls-am ytmusic-nav-bar *,
 html.ytmls-am tp-yt-app-drawer#guide *,
-html.ytmls-am ytmusic-player-bar * {
+html.ytmls-am :is(ytmusic-player-bar, ytmusic-miniplayer) * {
+  pointer-events: none !important;
+}
+/* So do the backgrounds of those bars: fixed over the edges of the Now Playing page (the lower one 72px
+   high), not seen, and 曲／動画 under them could not be pressed. */
+html.ytmls-am ytmusic-app-layout > :is(#nav-bar-background, #mini-guide-background, #player-bar-background) {
   pointer-events: none !important;
 }
 
 html.ytmls-am #ytmls-am {
   --am-ink: 255 255 255;
   --am-accent: #fa2d48;
+  --am-on: #ff7389;
   --am-glass: rgb(40 40 44 / 0.58);
   --am-glass-soft: rgb(255 255 255 / 0.08);
   --am-hairline: inset 0 0 0 1px rgb(255 255 255 / 0.1);
@@ -98,10 +104,6 @@ html.ytmls-am #ytmls-am {
   opacity: 0.55;
   pointer-events: none;
 }
-.ytmls-am-search-icon svg {
-  width: 15px;
-  height: 15px;
-}
 .ytmls-am-search input {
   flex: 1;
   min-width: 0;
@@ -117,10 +119,9 @@ html.ytmls-am #ytmls-am {
 .ytmls-am-search input::placeholder {
   color: rgb(var(--am-ink) / 0.45);
 }
+/* Typing: a little lighter, no ring (as in the lyrics panes). */
 .ytmls-am-search:focus-within {
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.1),
-    0 0 0 3px rgb(250 45 72 / 0.45);
+  background: rgb(var(--am-ink) / 0.14);
 }
 .ytmls-am-search input::-webkit-search-cancel-button {
   filter: invert(1);
@@ -147,9 +148,9 @@ html.ytmls-am #ytmls-am {
 }
 .ytmls-am-heading {
   padding: 0 10px 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  color: rgb(var(--am-ink) / 0.45);
+  color: rgb(var(--am-ink) / 0.66);
 }
 .ytmls-am-item {
   display: flex;
@@ -174,10 +175,6 @@ html.ytmls-am #ytmls-am {
   flex: none;
   color: var(--am-accent);
 }
-.ytmls-am-item-icon svg {
-  width: 18px;
-  height: 18px;
-}
 .ytmls-am-item-label {
   min-width: 0;
   overflow: hidden;
@@ -198,11 +195,6 @@ html.ytmls-am-compact:not(.ytmls-am-drawer-open):not(.ytmls-am-side-peek) .ytmls
   padding: 0;
   height: 40px;
 }
-html.ytmls-am-compact:not(.ytmls-am-drawer-open):not(.ytmls-am-side-peek) .ytmls-am-item-icon svg {
-  width: 21px;
-  height: 21px;
-}
-html.ytmls-am-compact:not(.ytmls-am-drawer-open):not(.ytmls-am-side-peek) .ytmls-am-item-label,
 html.ytmls-am-compact:not(.ytmls-am-drawer-open):not(.ytmls-am-side-peek) .ytmls-am-heading {
   display: none;
 }
@@ -261,7 +253,8 @@ html.ytmls-am-drawer-open .ytmls-am-scrim {
   height: var(--ytmls-am-top, 64px);
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 600px) minmax(0, 1fr);
+  /* The song's display gives way before the buttons at its sides are covered. */
+  grid-template-columns: minmax(max-content, 1fr) minmax(140px, 600px) minmax(max-content, 1fr);
   align-items: center;
   gap: 14px;
   padding: 0 16px 0 12px;
@@ -332,7 +325,7 @@ html.ytmls-am:not(.ytmls-am-page-open, .ytmls-am-page-moving)
 .ytmls-am-capsule {
   display: flex;
   align-items: center;
-  height: 40px;
+  height: 46px; /* as tall as the song's display */
   padding: 0 4px;
   border-radius: 999px;
   clip-path: inset(0 round 999px);
@@ -354,67 +347,48 @@ html.ytmls-am:not(.ytmls-am-page-open, .ytmls-am-page-moving)
 .ytmls-am-btn:hover {
   background: rgb(255 255 255 / 0.1);
 }
-.ytmls-am-btn[hidden] {
-  display: none;
+/* In the toolbar: large enough to see and to press. */
+.ytmls-am-toolbar :is(.ytmls-am-controls, .ytmls-am-volume) > .ytmls-am-btn {
+  width: 42px;
+  height: 42px;
 }
-.ytmls-am-play svg {
+#ytmls-am :is(.ytmls-am-controls, .ytmls-am-volume) > .ytmls-am-btn svg {
+  width: 26px;
+  height: 26px;
+}
+#ytmls-am .ytmls-am-controls > .ytmls-am-play svg {
+  width: 32px;
+  height: 32px;
+}
+#ytmls-am :is(.ytmls-am-menu, .ytmls-am-account) svg {
   width: 22px;
   height: 22px;
 }
-.ytmls-am-prev svg,
-.ytmls-am-next svg {
-  width: 21px;
-  height: 21px;
+/* A very narrow window has no room for them. */
+@media (max-width: 620px) {
+  .ytmls-am-toolbar :is(.ytmls-am-controls, .ytmls-am-volume) > .ytmls-am-btn {
+    width: 34px;
+  }
+}
+.ytmls-am-btn[hidden] {
+  display: none;
 }
 .ytmls-am-shuffle,
 .ytmls-am-repeat {
   position: relative;
-  color: rgb(var(--am-ink) / 0.6) !important;
+  color: rgb(var(--am-ink) / 0.85) !important;
 }
-/* On (repeat all / one, shuffle on): accent colour and a soft pill behind, like the Mac. */
-.ytmls-am-shuffle.is-recent {
-  color: var(--am-accent, #fa2d48) !important;
-  background: rgb(250 45 72 / 0.16);
-  transition:
-    color 0.6s,
-    background-color 0.6s;
-}
+/* On (repeat all / one, shuffle on): only the lines take a colour, a lighter red than the accent: these
+   thin lines have no ground of their own over the artwork's colours. */
 .ytmls-am-shuffle.is-active,
 .ytmls-am-repeat.is-active {
-  color: var(--am-accent, #fa2d48) !important;
-  background: rgb(250 45 72 / 0.16);
+  color: var(--am-on) !important;
 }
 /* Repeat one: its own icon (a 1 inside the arrows), no badge. */
-/* A press gives a short pulse, so it is clear the button was taken. */
-.ytmls-am-btn.is-flash {
-  animation: ytmls-am-flash 0.6s ease-out;
-}
-@keyframes ytmls-am-flash {
-  0% {
-    transform: scale(0.82);
-    background: rgb(255 255 255 / 0.28);
-  }
-  45% {
-    transform: scale(1.08);
-  }
-  100% {
-    transform: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ytmls-am-btn.is-flash {
-    animation: none;
-  }
-}
-.ytmls-am-shuffle svg,
-.ytmls-am-repeat svg {
-  width: 16px;
-  height: 16px;
-}
 .ytmls-am-menu,
 .ytmls-am-account {
-  width: 40px;
-  height: 40px;
+  width: 46px;
+  height: 46px;
   overflow: hidden;
 }
 .ytmls-am-menu {
@@ -469,10 +443,6 @@ html.ytmls-am-no-side .ytmls-am-menu {
 }
 .ytmls-am-lcd.is-empty .ytmls-am-placeholder {
   display: grid;
-}
-.ytmls-am-placeholder svg {
-  width: 20px;
-  height: 20px;
 }
 .ytmls-am-info {
   grid-row: 1;
@@ -538,14 +508,14 @@ html.ytmls-am-no-side .ytmls-am-menu {
 }
 .ytmls-am-subtitle {
   font-size: 12px;
-  color: rgb(var(--am-ink) / 0.58);
+  color: rgb(var(--am-ink) / 0.76);
 }
 .ytmls-am-time {
   position: absolute;
-  bottom: 6px;
-  font-size: 10px;
+  bottom: 5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: rgb(var(--am-ink) / 0.5);
+  color: rgb(var(--am-ink) / 0.74);
   opacity: 0;
   transition: opacity 0.2s;
   pointer-events: none;
@@ -681,14 +651,17 @@ html.ytmls-switch-lens .ytmls-am-progress:is(.is-seeking, .is-lens) .ytmls-am-pr
 }
 .ytmls-am-tip.has-lyric .ytmls-am-tip-time {
   flex: none;
-  font-size: 10px;
-  color: rgb(255 255 255 / 0.55);
+  font-size: 12px;
+  color: rgb(255 255 255 / 0.72);
+}
+.ytmls-am-tip.is-note.has-lyric :is(.ytmls-am-tip-time, .ytmls-am-tip-lyric) {
+  font-size: 11.5px;
 }
 .ytmls-am-tip-lyric {
   max-width: min(280px, 50vw);
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   font-variant-numeric: normal;
   color: rgb(255 255 255 / 0.95);
@@ -728,8 +701,6 @@ html.ytmls-switch-lens .ytmls-am-progress:is(.is-seeking, .is-lens) .ytmls-am-pr
   display: none !important;
 }
 .ytmls-am-star svg {
-  width: 15px;
-  height: 15px;
   overflow: visible;
   transition: filter 0.2s;
 }
@@ -814,14 +785,10 @@ html.ytmls-switch-lens .ytmls-am-progress:is(.is-seeking, .is-lens) .ytmls-am-pr
 .ytmls-am-volume.ytmls-am-capsule {
   padding: 0 12px 0 4px;
 }
-.ytmls-am-volume-icon svg {
-  width: 17px;
-  height: 17px;
-}
 .ytmls-am-volume-slider {
   --level: 1;
   position: relative;
-  width: 86px;
+  width: clamp(86px, 7vw, 140px); /* longer in a wider window */
   height: 20px;
   cursor: pointer;
   touch-action: none;
@@ -848,7 +815,8 @@ html.ytmls-switch-lens .ytmls-am-progress:is(.is-seeking, .is-lens) .ytmls-am-pr
 .ytmls-am-volume-knob {
   position: absolute;
   top: 50%;
-  left: calc(var(--level) * 100%);
+  /* Within the line's ends, so the glass it swells into stays inside the capsule. */
+  left: calc(7px + var(--level) * (100% - 14px));
   width: 12px;
   height: 12px;
   margin: -6px 0 0 -6px;
@@ -875,13 +843,13 @@ html.ytmls-switch-lens .ytmls-am-volume-knob {
     box-shadow 0.16s;
 }
 html.ytmls-switch-lens .ytmls-am-volume-slider:is(.is-dragging, .is-lens) .ytmls-am-volume-knob {
-  /* A pill, not a round dot, then about 3 times the knob: 34 × 25 px over the 4 px track. */
+  /* A pill, not a round dot, then about twice the knob: 26 × 19 px over the 4 px track. */
   width: 16px;
   margin-left: -8px;
   border-radius: 999px;
   transform: scale(
-    calc(2.1 * (1 + var(--ytmls-lens-stretch, 0))),
-    calc(2.1 * (1 - var(--ytmls-lens-stretch, 0) * 0.45))
+    calc(1.6 * (1 + var(--ytmls-lens-stretch, 0))),
+    calc(1.6 * (1 - var(--ytmls-lens-stretch, 0) * 0.45))
   );
   transition:
     opacity 0.15s,
@@ -1001,8 +969,14 @@ html.ytmls-am tp-yt-paper-toast {
   padding-left: 20px !important;
   padding-right: 20px !important;
 }
+/* Not kept after it ends (`both`): YouTube Music takes a closed one away when its own fade has run, and a
+   kept animation left no fade. It stayed there unseen, over the × of the next one. */
 html.ytmls-am tp-yt-paper-toast.paper-toast-open {
-  animation: ytmls-am-toast-drop 0.55s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+  animation: ytmls-am-toast-drop 0.55s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+}
+/* Closed in the middle of the drop there is no fade either: nothing closed takes a press. */
+html.ytmls-am tp-yt-paper-toast:not(.paper-toast-open, [opened]) {
+  pointer-events: none !important;
 }
 @keyframes ytmls-am-toast-drop {
   0% {
@@ -1026,6 +1000,26 @@ html.ytmls-am tp-yt-paper-toast.paper-toast-open {
 }
 html.ytmls-am tp-yt-paper-toast.paper-toast-open:where(.ytmls-extra-motion-disabled *) {
   animation: none;
+}
+
+/* YouTube Music's own offers (広告なしで音楽を楽しみませんか？, YouTube Music のインストール): it puts them in the
+   lower left corner, over the playback buttons of the playing screen. In the lower right one, as the same
+   dark glass as its notices. */
+html.ytmls-am ytmusic-mealbar-promo-renderer {
+  position: fixed !important;
+  inset: auto 24px 24px auto !important;
+  max-width: min(440px, calc(100vw - 48px)) !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  background: rgb(40 40 44 / 0.94) !important;
+  box-shadow:
+    0 0 0 0.5px rgb(255 255 255 / 0.16),
+    0 14px 36px rgb(0 0 0 / 0.38) !important;
+}
+/* The search page's row of filters: a thin, faint scroll bar instead of a thick one. */
+html.ytmls-am ytmusic-search-page ytmusic-chip-cloud-renderer #chips {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.25) transparent;
 }
 
 /* "Reduce transparency": solid surfaces, no blur. */
@@ -1067,18 +1061,12 @@ ytmusic-player-page .ytmls-comments-hidden {
 }
 /* Still for a few seconds (fullscreen-now.js): the controls and the pointer fade away, the artwork,
    title and lyrics stay. */
-#ytmls-fullscreen.ytmls-full-mac
-  :is(.ytmls-full-size, .ytmls-full-progress, .ytmls-full-transport, .ytmls-full-volume) {
+#ytmls-fullscreen.ytmls-full-mac :is(.ytmls-full-progress, .ytmls-full-transport, .ytmls-full-foot) {
   transition: opacity 0.5s ease;
 }
-/* The position, playback and volume stay; only the text size buttons (top left) fade when still. */
-#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle .ytmls-full-size {
-  opacity: 0;
-  pointer-events: none;
-  transition-duration: 0.9s;
-}
-#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle,
-#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle * {
+/* The pointer is back with any move of the mouse (ytmls-full-pointer), the rest only when it comes near. */
+#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not(.ytmls-full-pointer),
+#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not(.ytmls-full-pointer) * {
   cursor: none !important;
 }
 #ytmls-fullscreen.ytmls-full-mac > .ytmls-full-list {
@@ -1086,7 +1074,14 @@ ytmusic-player-page .ytmls-comments-hidden {
   grid-row: 1;
   height: 100%;
   box-sizing: border-box;
-  padding: 22vh 0;
+  /* What scrolls is cut off at its edges, and a long held word grows past the line's start (its glow
+     too), the current line (4% larger) past the other end: room for both, taken back by the margin, so
+     the lines stay where they are and there is nothing to scroll to sideways. */
+  --ytmls-full-room: 40px;
+  padding: 22vh 5% 22vh var(--ytmls-full-room);
+  /* And half of the empty edge of the window: the larger letters fit as much on a line. */
+  margin-inline: calc(-1 * var(--ytmls-full-room)) calc(-5% - var(--ytmls-full-wider, 3vw));
+  overflow-x: hidden;
 }
 .ytmls-full-now {
   grid-column: 1;
@@ -1134,7 +1129,7 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
 #ytmls-fullscreen .ytmls-full-now .ytmls-full-artist {
   margin-top: 4px;
   font-size: clamp(15px, 1.3vw, 19px);
-  color: rgb(255 255 255 / 0.62);
+  color: rgb(255 255 255 / 0.8);
 }
 
 .ytmls-full-progress {
@@ -1173,23 +1168,23 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
 .ytmls-full-progress-times {
   display: flex;
   justify-content: space-between;
-  margin-top: 7px;
+  margin-top: 10px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: rgb(255 255 255 / 0.55);
+  color: rgb(255 255 255 / 0.88);
 }
 
 .ytmls-full-transport {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(28px, 4vw, 56px);
+  gap: 14px;
 }
 .ytmls-full-transport button {
   display: grid;
   place-items: center;
-  width: 54px;
-  height: 54px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 0;
   border-radius: 999px;
@@ -1202,17 +1197,9 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
   background: rgb(255 255 255 / 0.1);
 }
 .ytmls-full-transport svg {
-  width: 34px;
-  height: 34px;
+  width: 26px;
+  height: 26px;
   display: block;
-}
-.ytmls-full-transport .ytmls-full-transport-play {
-  width: 66px;
-  height: 66px;
-}
-.ytmls-full-transport .ytmls-full-transport-play svg {
-  width: 46px;
-  height: 46px;
 }
 
 .ytmls-full-volume {
@@ -1299,7 +1286,9 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
   #ytmls-fullscreen.ytmls-full-mac > .ytmls-full-list {
     grid-column: 1;
     grid-row: 2;
-    padding: 14vh 0;
+    --ytmls-full-room: 24px;
+    --ytmls-full-wider: 0px;
+    padding-block: 14vh;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1308,9 +1297,9 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
     transition: none;
   }
 }
-/* The lyrics column is about 60% of the screen here, so the lines are a little smaller. */
+/* Larger than on the page (player-looks.js): there one works the song, here one only reads and listens. */
 #ytmls-fullscreen.ytmls-full-mac .ytmls-full-line {
-  font-size: calc(clamp(28px, 3.7vw, 66px) * var(--ytmls-full-font-scale, 1));
+  font-size: calc(clamp(28px, min(4.1vw, 8.8vh), 106px) * var(--ytmls-full-font-scale, 1));
   font-weight: 800;
 }
 @media (max-width: 860px), (max-height: 520px) {
@@ -1333,10 +1322,6 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
   width: 30px;
   height: 30px;
   color: rgb(var(--am-ink) / 0.6) !important;
-}
-.ytmls-am-side-toggle svg {
-  width: 17px;
-  height: 17px;
 }
 .ytmls-am-side-toggle[hidden] {
   display: none;
@@ -1371,7 +1356,6 @@ html.ytmls-am-compact:not(.ytmls-am-drawer-open):not(.ytmls-am-side-peek) .ytmls
   gap: 0;
 }
 html.ytmls-am-compact:not(.ytmls-am-drawer-open):not(.ytmls-am-side-peek) .ytmls-am-item-label {
-  display: block !important;
   width: 0;
   opacity: 0;
   transition: opacity 0.12s ease;
@@ -1392,8 +1376,86 @@ html.ytmls-am-compact:not(.ytmls-am-drawer-open):not(.ytmls-am-side-peek) .ytmls
 }
 
 /* ---------- Home and browse pages, Apple-style (Mac Music-style screen only) ----------
-   Only looks: type, corners, shadows and colours; no sizes or layout of YouTube Music's own. */
-/* Section headings (もう一度聴く, 新作 …): large and heavy. */
+   Type, corners, shadows and colours, and the sizes that were too big beside the rest of this screen;
+   the covers' own size stays YouTube Music's (its arrows count with it). */
+/* Section headings (もう一度聴く, 新作 …): heavy, and 24px on every page as on an artist's (YouTube Music
+   gives them 45px on the home and explore pages), with a smaller picture and less room over them. */
+html.ytmls-am ytmusic-carousel-shelf-basic-header-renderer :is(.title, .title a):not(#_) {
+  font-size: 24px !important;
+  line-height: 30px !important;
+}
+html.ytmls-am ytmusic-carousel-shelf-basic-header-renderer .strapline:not(#_) {
+  font-size: 13px !important;
+  line-height: 17px !important;
+}
+html.ytmls-am ytmusic-carousel-shelf-basic-header-renderer > ytmusic-thumbnail-renderer:not(#_),
+html.ytmls-am
+  ytmusic-carousel-shelf-basic-header-renderer
+  > ytmusic-thumbnail-renderer:not(#_)
+  :is(yt-img-shadow, img) {
+  width: 44px !important;
+  height: 44px !important;
+}
+html.ytmls-am ytmusic-carousel-shelf-basic-header-renderer > ytmusic-thumbnail-renderer:not(#_) {
+  flex: none;
+  min-width: 0 !important;
+  margin-right: 12px !important;
+}
+html.ytmls-am ytmusic-carousel-shelf-renderer .header-group:not(#_) {
+  padding-top: 16px;
+}
+/* The four large buttons at the top of the explore page (新作, チャート …): one line each. */
+html.ytmls-am ytmusic-navigation-button-renderer button:has(> yt-icon):not(#_) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  height: 60px;
+  min-height: 0;
+  padding: 0 18px;
+  font-size: 16px;
+  line-height: 20px;
+}
+html.ytmls-am ytmusic-navigation-button-renderer button > yt-icon:not(#_) {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+html.ytmls-am ytmusic-navigation-button-renderer button > yt-icon ~ yt-formatted-string:not(#_) {
+  margin: 0;
+  font-size: 16px;
+  line-height: 20px;
+}
+/* The words under a cover: as large as the rest of this screen's. */
+html.ytmls-am ytmusic-two-row-item-renderer :is(.title, .title a):not(#_) {
+  font-size: 15px !important;
+  line-height: 19px !important;
+}
+html.ytmls-am ytmusic-two-row-item-renderer :is(.subtitle, .subtitle a):not(#_) {
+  font-size: 14px !important;
+  line-height: 18px !important;
+}
+/* And the songs' lists on the pages and in the search. */
+html.ytmls-am
+  :is(ytmusic-browse-response, ytmusic-search-page)
+  ytmusic-responsive-list-item-renderer
+  :is(.title, .title a):not(#_) {
+  font-size: 15px !important;
+}
+html.ytmls-am
+  :is(ytmusic-browse-response, ytmusic-search-page)
+  ytmusic-responsive-list-item-renderer
+  :is(.secondary-flex-columns, .fixed-columns)
+  :is(yt-formatted-string, a):not(#_) {
+  font-size: 14px !important;
+}
+/* A row of covers: a thin, faint scroll bar. */
+html.ytmls-am ytmusic-carousel #items {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+}
 html.ytmls-am ytmusic-carousel-shelf-basic-header-renderer :is(h2, .title),
 html.ytmls-am ytmusic-carousel-shelf-basic-header-renderer .title yt-formatted-string {
   font-family:
@@ -1736,6 +1798,35 @@ html.ytmls-am
   ):not(#_) {
   min-height: 0 !important;
 }
+/* One line of icons, one of words, one height. YouTube Music's kinds of row each bring their own margins
+   (measured on its page: icons at 18, 16 or 10px, words at 54, 52 or 38px): 10px, the icon, 12px. */
+html.ytmls-am
+  ytmusic-menu-popup-renderer
+  :is(ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer):not(#_) {
+  padding: 0 16px 0 10px !important;
+}
+html.ytmls-am
+  ytmusic-menu-popup-renderer
+  :is(
+    ytmusic-menu-navigation-item-renderer,
+    ytmusic-menu-service-item-renderer,
+    ytmusic-toggle-menu-service-item-renderer,
+    ytmusic-menu-service-item-download-renderer
+  )
+  yt-icon:is(.icon, .primary-entry-icon, .secondary-entry-icon):not(#_) {
+  flex: none;
+  margin: 8px 12px 8px 0 !important;
+}
+html.ytmls-am
+  ytmusic-menu-popup-renderer
+  :is(
+    ytmusic-menu-navigation-item-renderer,
+    ytmusic-menu-service-item-renderer,
+    ytmusic-toggle-menu-service-item-renderer
+  )
+  .text:not(#_) {
+  margin: 0 !important;
+}
 /* YouTube Music's newer kind of menu row (yt-list-item-view-model, e.g. ダウンロード): it is drawn
    in YouTube's own colours, dark text and icon, which vanished on the dark glass (an empty row). The
    same white text, dim icon, rounded rows and soft highlight as the others. */
@@ -1979,7 +2070,9 @@ html.ytmls-am
   ytmusic-app-layout:not([player-fullscreened])
   > ytmusic-player-page
   #main-panel
-  > ytmusic-player:not([video-mode]):not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER']) {
+  > ytmusic-player:not([video-mode], [is-advertisement-playing]):not([player-ui-state='FULLSCREEN']):not(
+    [player-ui-state='MINIPLAYER']
+  ) {
   max-width: min(100%, var(--ytmls-am-art-max, 100vh)) !important;
   max-height: var(--ytmls-am-art-max, none) !important;
 }
@@ -2050,6 +2143,12 @@ html.ytmls-am.ytmls-am.ytmls-am
   #main-panel
   > ytmusic-player {
   transition: none !important;
+}
+/* The video filling the window, behind the fullscreen lyrics: no scale of the page around it. */
+html.ytmls-am.ytmls-am.ytmls-am.ytmls-am-video-full
+  ytmusic-app-layout:not([is-mweb-modernization-enabled]):not([player-fullscreened])
+  > ytmusic-player-page[slot='player-page']:not(#_) {
+  transform: none !important;
 }
 /* While it opens or closes, nothing inside the page is blurred: not the frosted glass (tabs,
    buttons) and not the lyrics lines around the current one. The page is fading and scaling, and
@@ -2533,7 +2632,7 @@ html.ytmls-am
   ytmusic-tabs
   tp-yt-paper-tab {
   border-radius: 999px;
-  color: rgb(255 255 255 / 0.62) !important;
+  color: rgb(255 255 255 / 0.84) !important;
   transition:
     background-color 0.2s,
     color 0.2s;
@@ -2542,7 +2641,7 @@ html.ytmls-am
   :is(ytmusic-browse-response, ytmusic-search-page, ytmusic-tabbed-search-results-renderer)
   ytmusic-tabs
   tp-yt-paper-tab:hover {
-  color: rgb(255 255 255 / 0.88) !important;
+  color: rgb(255 255 255 / 0.95) !important;
   background: rgb(255 255 255 / 0.06);
 }
 html.ytmls-am
@@ -2726,13 +2825,128 @@ html.ytmls-am
   margin: 0 !important;
 }
 
-/* The video kept clear of the lyrics column (apple-shell.js, fitVideo). */
-html.ytmls-am
+/* The video in the room beside the lyrics (video.js, fitVideo); an ad on a song too. */
+html.ytmls-am:not(.ytmls-am-video-full)
   ytmusic-player-page[style*='--ytmls-am-video-max']
   #main-panel
-  > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER']) {
+  > ytmusic-player:is([video-mode], [is-advertisement-playing]):not([player-ui-state='FULLSCREEN']):not(
+    [player-ui-state='MINIPLAYER']
+  ) {
+  position: relative !important;
+  align-self: flex-start !important;
+  width: var(--ytmls-am-video-max) !important;
   max-width: var(--ytmls-am-video-max) !important;
+  height: auto !important;
+  aspect-ratio: 16 / 9;
   max-height: calc(var(--ytmls-am-video-max) * 9 / 16) !important;
+  margin-left: var(--ytmls-am-video-left, 0px) !important;
+  margin-right: 0 !important;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.4);
+}
+
+/* In both ways the holders around the video, and the video, take the player's place and size at once
+   (YouTube Music sets the video's own size a moment later). The holders are all the elements in between,
+   marked by video.js whatever their names are. YouTube Music keeps the place for the video with a top
+   padding of 56.25% on #song-video: added to the full height, the holders were twice as tall as the
+   frame, and the video hung half its height too low, its top black and its bottom cut off. No scale
+   here: the video's motion uses it. */
+html.ytmls-am
+  ytmusic-player-page:is([style*='--ytmls-am-video-max'], [style*='--ytmls-am-video-x'])
+  #main-panel
+  > ytmusic-player:is([video-mode], [is-advertisement-playing]):not([player-ui-state='FULLSCREEN']):not(
+    [player-ui-state='MINIPLAYER']
+  )
+  [data-ytmls-video-holder]:not(#_):not(#_):not(#_) {
+  position: absolute !important;
+  inset: 0 !important;
+  transform: none !important;
+  translate: none !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+html.ytmls-am
+  ytmusic-player-page:is([style*='--ytmls-am-video-max'], [style*='--ytmls-am-video-x'])
+  #main-panel
+  > ytmusic-player:is([video-mode], [is-advertisement-playing]):not([player-ui-state='FULLSCREEN']):not(
+    [player-ui-state='MINIPLAYER']
+  )
+  video:not(#_):not(#_):not(#_) {
+  position: absolute !important;
+  inset: 0 !important;
+  transform: none !important;
+  translate: none !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  border-radius: 0 !important;
+}
+
+/* The video over the whole window, behind the fullscreen lyrics. The view has the shades (below). */
+html.ytmls-am.ytmls-am-video-full
+  ytmusic-player-page
+  #main-panel
+  > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER']) {
+  position: fixed !important;
+  inset: auto !important;
+  left: var(--ytmls-am-video-x, 0px) !important;
+  top: var(--ytmls-am-video-y, 0px) !important;
+  z-index: -1 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  overflow: hidden;
+}
+html.ytmls-am.ytmls-am-video-full
+  ytmusic-player-page
+  #main-panel
+  > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER'])
+  video:not(#_):not(#_):not(#_) {
+  object-fit: cover !important;
+}
+html.ytmls-am.ytmls-am-video-full ytmusic-player-page #main-panel {
+  justify-content: flex-start !important;
+  overflow: visible !important;
+}
+/* 動画の形：左だけ: in a frame beside the lyrics (video.js, fullscreenVideoAt), on the page's own background. */
+html.ytmls-am.ytmls-am-video-full.ytmls-am-video-side
+  ytmusic-player-page
+  #main-panel
+  > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER']) {
+  width: var(--ytmls-am-video-w) !important;
+  height: calc(var(--ytmls-am-video-w) * 9 / 16) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.4);
+}
+html.ytmls-am.ytmls-am-video-full.ytmls-am-video-side
+  ytmusic-player-page
+  #main-panel
+  > ytmusic-player[video-mode]:not([player-ui-state='FULLSCREEN']):not([player-ui-state='MINIPLAYER'])
+  video:not(#_):not(#_):not(#_) {
+  object-fit: contain !important;
+}
+/* Over the video the picture may be white or black behind 曲／動画: a darker ground with a fine light edge. */
+html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-av:not(#_) {
+  background: rgb(0 0 0 / 0.42) !important;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16) !important;
 }
 
 /* Shuffle and repeat at the ends of the fullscreen lyrics' playback row: smaller and quieter, in the
@@ -2740,14 +2954,10 @@ html.ytmls-am
 .ytmls-full-transport :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat) {
   width: 40px;
   height: 40px;
-  color: rgb(255 255 255 / 0.55);
-}
-.ytmls-full-transport :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat) svg {
-  width: 20px;
-  height: 20px;
+  color: rgb(255 255 255 / 0.85);
 }
 .ytmls-full-transport :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat).is-active {
-  color: var(--am-accent, #fa2d48);
+  color: var(--am-on, #ff7389);
 }
 .ytmls-full-transport button[hidden] {
   display: none;
@@ -2758,7 +2968,7 @@ html.ytmls-am
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
-  color: rgb(255 255 255 / 0.55);
+  color: rgb(255 255 255 / 0.94);
 }
 .ytmls-full-next[hidden] {
   display: none;
@@ -3049,9 +3259,9 @@ html.ytmls-am
     transform: none;
   }
 }
-/* The account at the top: a little more compact, the manage link in the system blue. */
+/* The account at the top: its picture begins where the rows' icons do, the manage link in the accent colour. */
 html.ytmls-am ytmusic-multi-page-menu-renderer #header {
-  padding: 6px 8px 8px !important;
+  padding: 8px 10px 10px !important;
   border-bottom: 1px solid rgb(255 255 255 / 0.08) !important;
   margin-bottom: 4px;
 }
@@ -3067,17 +3277,32 @@ html.ytmls-am ytmusic-multi-page-menu-renderer #header :is(hr, #separator, .sepa
   border: 0 !important;
   background: transparent !important;
 }
+html.ytmls-am
+  ytmusic-multi-page-menu-renderer
+  #header
+  :is(ytd-active-account-header-renderer, ytmusic-active-account-header-renderer) {
+  padding: 0 !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer #header #avatar {
+  margin-right: 12px !important;
+}
 html.ytmls-am ytmusic-multi-page-menu-renderer #header :is(#account-name, .account-name) {
-  font-size: 15px !important;
-  font-weight: 700 !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
 }
 html.ytmls-am ytmusic-multi-page-menu-renderer #header :is(#channel-handle, .channel-handle, #email) {
   color: rgb(255 255 255 / 0.6) !important;
-  font-size: 12.5px !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
 }
-html.ytmls-am ytmusic-multi-page-menu-renderer #header a {
-  color: #4da3ff !important;
-  font-size: 12.5px !important;
+html.ytmls-am ytmusic-multi-page-menu-renderer #header :is(#manage-account, #manage-account *, a) {
+  color: var(--am-accent, #fa2d48) !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer #header #manage-account {
+  margin-top: 6px !important;
 }
 /* Groups: no boxes of their own, a thin line between them. */
 html.ytmls-am ytmusic-multi-page-menu-renderer :is(#sections, #container, #items) {
@@ -3098,24 +3323,28 @@ html.ytmls-am
   margin-top: 4px;
   padding-top: 6px !important;
 }
-/* Rows: 34px, rounded, small dim icons, regular text; the row under the pointer lights up. */
-/* The row's link wraps its item: only the item is shaped and lit (both lit showed two highlights). */
+/* Rows as in the song menus: 32px, 10px, a 16px icon, 12px, 13px words; the row under the pointer lights up. */
+/* Only the row's inner item is shaped and lit. The row itself (YouTube Music lights it too, with square corners)
+   and the link around the item stay plain: lit as well, the highlight was double, with square corners behind. */
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer) {
+  background: transparent !important;
+}
 html.ytmls-am
   ytmusic-multi-page-menu-renderer
   :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer)
   :is(a, #endpoint) {
   padding: 0 !important;
   background: transparent !important;
-  border-radius: 8px !important;
+  border-radius: 7px !important;
 }
 html.ytmls-am
   ytmusic-multi-page-menu-renderer
   :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer)
   tp-yt-paper-item {
-  min-height: 34px !important;
+  min-height: 32px !important;
   height: auto !important;
   padding: 0 10px !important;
-  border-radius: 8px !important;
+  border-radius: 7px !important;
   background: transparent !important;
 }
 html.ytmls-am
@@ -3131,18 +3360,24 @@ html.ytmls-am
   opacity: 0 !important;
 }
 html.ytmls-am ytmusic-multi-page-menu-renderer yt-icon {
-  width: 18px !important;
-  height: 18px !important;
-  color: rgb(255 255 255 / 0.72) !important;
+  width: 16px !important;
+  height: 16px !important;
+  color: rgb(255 255 255 / 0.62) !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer #content-icon {
+  width: 16px !important;
+  height: 16px !important;
+  margin-right: 12px !important;
 }
 html.ytmls-am ytmusic-multi-page-menu-renderer yt-icon :is(svg, .yt-icon-shape, span) {
   width: 100% !important;
   height: 100% !important;
 }
 html.ytmls-am ytmusic-multi-page-menu-renderer :is(yt-formatted-string, .title) {
-  font-size: 13.5px !important;
-  font-weight: 500 !important;
-  color: rgb(255 255 255 / 0.94) !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  line-height: 1.3 !important;
+  color: rgb(255 255 255 / 0.92) !important;
 }
 html.ytmls-am ytmusic-multi-page-menu-renderer :is(tp-yt-paper-item, a):focus:not(:focus-visible) {
   outline: none !important;
@@ -3178,10 +3413,66 @@ html.ytmls-am
 html.ytmls-am
   ytmusic-multi-page-menu-renderer
   :is(ytd-simple-menu-header-renderer, ytmusic-simple-menu-header-renderer) {
-  display: block;
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+/* ← and アカウント on one line, as small as the rest; the arrow begins where the rows' icons do. */
+html.ytmls-am ytmusic-multi-page-menu-renderer #header:has(ytd-simple-menu-header-renderer) {
+  padding: 2px 10px 6px 4px !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-simple-menu-header-renderer #back-button {
+  flex: none;
+  margin: 0 !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-simple-menu-header-renderer #back-button button {
+  width: 28px !important;
+  height: 28px !important;
+  padding: 6px !important;
+  border-radius: 999px !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-simple-menu-header-renderer #back-button button > div:first-of-type,
+html.ytmls-am
+  ytmusic-multi-page-menu-renderer
+  ytd-simple-menu-header-renderer
+  #back-button
+  button
+  > div:first-of-type
+  :is(yt-icon, span, div, svg) {
+  width: 16px !important;
+  height: 16px !important;
+  margin: 0 !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-simple-menu-header-renderer h2 {
+  display: flex !important;
+  align-items: center;
+  font-size: 13px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1.3 !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-simple-menu-header-renderer h2 yt-formatted-string {
+  font-weight: 600 !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-simple-menu-header-renderer #buttons {
+  margin: 0 !important;
+}
+/* The Google account (name, address), then its channels. The channels' own empty title drew a second line. */
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-account-section-list-renderer {
+  padding: 0 0 4px !important;
   border-bottom: 1px solid rgb(255 255 255 / 0.08) !important;
-  margin-bottom: 4px;
-  padding-bottom: 2px;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-google-account-header-renderer #container {
+  margin: 0 !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-account-item-section-renderer #header {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
 }
 html.ytmls-am
   ytmusic-multi-page-menu-renderer
@@ -3193,15 +3484,17 @@ html.ytmls-am
 html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytd-account-item-renderer, ytmusic-account-item-renderer) {
   display: block;
   background: transparent !important;
-  border-radius: 10px !important;
+  border-radius: 7px !important;
   overflow: hidden;
 }
 html.ytmls-am
   ytmusic-multi-page-menu-renderer
   :is(ytd-account-item-renderer, ytmusic-account-item-renderer)
   :is(tp-yt-paper-icon-item, tp-yt-paper-item) {
+  min-height: 0 !important;
+  padding: 7px 10px !important;
   background: transparent !important;
-  border-radius: 10px !important;
+  border-radius: 7px !important;
 }
 html.ytmls-am
   ytmusic-multi-page-menu-renderer
@@ -3211,6 +3504,41 @@ html.ytmls-am
 }
 html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytd-account-item-renderer, ytmusic-account-item-renderer):hover {
   background: rgb(255 255 255 / 0.1) !important;
+}
+/* The row under the pointer: its icon and words white, as in the song menus. */
+html.ytmls-am
+  ytmusic-multi-page-menu-renderer
+  :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer):hover
+  :is(yt-icon, yt-formatted-string) {
+  color: #fff !important;
+}
+/* One account: its picture, the name, and quietly its handle and subscribers. The one in use has the check mark
+   (YouTube's blue ring made its picture larger than the others). */
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-account-item-renderer #contentIcon {
+  width: 48px !important;
+  height: 36px !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-account-item-renderer yt-img-shadow {
+  box-sizing: border-box;
+  width: 36px !important;
+  height: 36px !important;
+  border: 0 !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-account-item-renderer yt-img-shadow img {
+  width: 100% !important;
+  height: 100% !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-account-item-renderer tp-yt-paper-item-body {
+  min-height: 0 !important;
+  padding: 0 !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-account-item-renderer yt-formatted-string:not(#channel-title) {
+  color: rgb(255 255 255 / 0.6) !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+}
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-account-item-renderer yt-icon#selected {
+  color: var(--am-accent, #fa2d48) !important;
 }
 @media (prefers-reduced-motion: reduce) {
   html.ytmls-am ytmusic-multi-page-menu-renderer {
@@ -3341,10 +3669,10 @@ html.ytmls-am ytmusic-item-thumbnail-overlay-renderer:where(.ytmls-extra-motion-
   min-width: 0;
 }
 .ytmls-am-peek-label {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  color: rgb(255 255 255 / 0.55);
+  letter-spacing: 0.02em;
+  color: rgb(255 255 255 / 0.72);
 }
 .ytmls-am-peek :is(.ytmls-am-peek-title, .ytmls-am-peek-artist) {
   white-space: nowrap;
@@ -3367,9 +3695,9 @@ html.ytmls-am ytmusic-item-thumbnail-overlay-renderer:where(.ytmls-extra-motion-
   }
 }
 
-/* ---------- Apple-style motions of the toolbar (apple-shell.js swapIcon, hopIcon, swapArtwork) ----------
+/* ---------- Apple-style motions of the toolbar (apple-shell.js swapIcon, swapArtwork) ----------
    An icon changing shape: the old and the new one lie in the button's one grid cell for the moment. */
-.ytmls-am-btn > svg {
+:is(.ytmls-am-btn, .ytmls-full-transport > button) > svg {
   grid-area: 1 / 1;
 }
 .ytmls-am-btn > .ytmls-icon-old {
@@ -3391,28 +3719,13 @@ html.ytmls-am ytmusic-item-thumbnail-overlay-renderer:where(.ytmls-extra-motion-
   transform: translateX(-2px) scale(0.6);
 }
 .ytmls-am-volume-icon .ytmls-slash {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
+  /* A little past its end: at the very end its round tip stayed as a dot for a moment. */
+  stroke-dasharray: 1 1.3;
+  stroke-dashoffset: 1.15;
   transition: stroke-dashoffset 0.26s ease;
 }
 .ytmls-am-volume-icon[data-muted='true'] .ytmls-slash {
   stroke-dashoffset: 0;
-}
-/* Repeat turned to one song: its 1 pops in. */
-.ytmls-am-repeat.is-one-new svg path:nth-of-type(2) {
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-  animation: ytmls-am-one-pop 0.42s cubic-bezier(0.3, 1.6, 0.5, 1) both;
-}
-@keyframes ytmls-am-one-pop {
-  from {
-    transform: scale(0);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
 }
 /* A new song's artwork: the old picture lies over the new one until it has loaded, then fades. */
 .ytmls-am-art-old {
@@ -3424,27 +3737,20 @@ html.ytmls-am ytmusic-item-thumbnail-overlay-renderer:where(.ytmls-extra-motion-
   .ytmls-am-volume-icon :is(.ytmls-wave, .ytmls-slash) {
     transition: none;
   }
-  .ytmls-am-repeat.is-one-new svg path:nth-of-type(2) {
-    animation: none;
-  }
 }
 html.ytmls-extra-motion-disabled .ytmls-am-volume-icon :is(.ytmls-wave, .ytmls-slash) {
   transition: none;
-}
-html.ytmls-extra-motion-disabled .ytmls-am-repeat.is-one-new svg path:nth-of-type(2) {
-  animation: none;
 }
 
 /* Fullscreen lyrics, a few still seconds (fullscreen-now.js ytmls-full-idle): the progress bar, the
    buttons, the volume and the next song fade away like the pointer, leaving the artwork, the title
    and the lyrics; a hairline along the bottom of the screen still shows how far the song has got.
-   Moving the mouse or pressing a key brings them back at once. */
-#ytmls-fullscreen.ytmls-full-mac
-  :is(.ytmls-full-progress, .ytmls-full-transport, .ytmls-full-volume, .ytmls-full-next) {
+   Bringing the mouse near them or pressing a key brings them back at once. */
+#ytmls-fullscreen.ytmls-full-mac :is(.ytmls-full-progress, .ytmls-full-transport, .ytmls-full-foot, .ytmls-full-next) {
   transition: opacity 0.25s ease;
 }
 #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle
-  :is(.ytmls-full-progress, .ytmls-full-transport, .ytmls-full-volume, .ytmls-full-next) {
+  :is(.ytmls-full-progress, .ytmls-full-transport, .ytmls-full-foot, .ytmls-full-next) {
   opacity: 0;
   pointer-events: none;
   transition-duration: 0.9s;
@@ -3462,7 +3768,7 @@ html.ytmls-extra-motion-disabled .ytmls-am-repeat.is-one-new svg path:nth-of-typ
     transform 0.25s linear,
     opacity 0.4s ease;
 }
-#ytmls-fullscreen.ytmls-full-idle:not([data-timeline='off']) > .ytmls-full-timeline {
+#ytmls-fullscreen.ytmls-full-idle > .ytmls-full-timeline {
   opacity: 1;
   transition:
     transform 0.25s linear,
@@ -3482,14 +3788,14 @@ html.ytmls-extra-motion-disabled .ytmls-am-repeat.is-one-new svg path:nth-of-typ
   opacity: 0;
   transition: opacity 0.25s ease;
 }
-#ytmls-fullscreen.ytmls-full-near-bottom:not([data-timeline='off']) > .ytmls-full-timeline-hit {
+#ytmls-fullscreen.ytmls-full-near-bottom > .ytmls-full-timeline-hit {
   pointer-events: auto;
   opacity: 1;
 }
 #ytmls-fullscreen > .ytmls-full-timeline {
   transition-property: transform, opacity, height, background-color;
 }
-#ytmls-fullscreen.ytmls-full-near-bottom:not([data-timeline='off']) > .ytmls-full-timeline {
+#ytmls-fullscreen.ytmls-full-near-bottom > .ytmls-full-timeline {
   opacity: 1;
   transition:
     transform 0.25s linear,
@@ -3513,6 +3819,7 @@ html.ytmls-extra-motion-disabled .ytmls-am-repeat.is-one-new svg path:nth-of-typ
   grid-row: 2;
   height: auto;
   padding: 0;
+  margin-inline: 0;
   overflow: visible;
   text-align: center;
   mask-image: none;
@@ -3523,47 +3830,33 @@ html.ytmls-extra-motion-disabled .ytmls-am-repeat.is-one-new svg path:nth-of-typ
 #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'] .ytmls-full-empty-main {
   font-size: 14px;
   font-weight: 600;
-  opacity: 0.5;
+  opacity: 0.82;
 }
 #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'] .ytmls-full-empty-sub {
   display: none;
 }
 
-/* Fullscreen, controls faded (ytmls-full-idle): the artwork and title glide down by half of what faded
-   under them (fullscreen-now.js --ytmls-idle-shift), so what is left sits in the middle of the screen;
-   back up at once when the controls return. Not with the setting off (data-idle-center), in the compact
-   layout, or with motion off (no glide). A song without lyrics: below. */
+/* Fullscreen, controls faded (ytmls-full-idle): the artwork (with the title, where the form keeps it)
+   glides down to the middle of the screen (fullscreen-now.js --ytmls-idle-shift); back up at once when
+   the controls return. Not in the compact layout, or with motion off (no glide). */
 #ytmls-fullscreen.ytmls-full-mac .ytmls-full-now > .ytmls-full-head {
   transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
-#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not([data-idle-center='off']):not([data-no-lyrics='true'])
-  .ytmls-full-now
-  > .ytmls-full-head {
+#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle .ytmls-full-now > .ytmls-full-head {
   transform: translateY(var(--ytmls-idle-shift, 0px));
   transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
 }
-/* A song without lyrics (one column: artwork and title, the controls, then the note この曲の歌詞はありません
-   under them): with the controls faded, the artwork and title come down and the note comes up by the
-   same amount, so the two meet in the middle of the screen (the artwork stayed at the top and the note
-   at the bottom, with the empty place of the controls between them). */
+/* The note of a song without lyrics (この曲の歌詞はありません, under the controls) comes up to it, so the
+   two meet in the middle of the screen (--ytmls-note-shift). */
 #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'] > .ytmls-full-list {
   transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
-#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not([data-idle-center='off'])[data-no-lyrics='true']
-  .ytmls-full-now
-  > .ytmls-full-head {
-  transform: translateY(var(--ytmls-idle-shift, 0px));
-  transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
-}
-#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle:not([data-idle-center='off'])[data-no-lyrics='true']
-  > .ytmls-full-list {
-  transform: translateY(calc(-1 * var(--ytmls-idle-shift, 0px)));
+#ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle[data-no-lyrics='true'] > .ytmls-full-list {
+  transform: translateY(calc(-1 * var(--ytmls-note-shift, 0px)));
   transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
 }
 @media (max-width: 860px), (max-height: 520px) {
-  #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle .ytmls-full-now > .ytmls-full-head {
-    transform: none;
-  }
+  #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle .ytmls-full-now > .ytmls-full-head,
   #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle[data-no-lyrics='true'] > .ytmls-full-list {
     transform: none;
   }
@@ -3600,10 +3893,10 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
 #ytmls-fullscreen > .ytmls-full-timeline-hit {
   background: linear-gradient(transparent calc(100% - 5px), rgb(255 255 255 / 0.22) 0 calc(100% - 2px), transparent 0);
 }
-#ytmls-fullscreen.ytmls-full-near-bottom:not([data-timeline='off']) > .ytmls-full-timeline-hit {
+#ytmls-fullscreen.ytmls-full-near-bottom > .ytmls-full-timeline-hit {
   background: linear-gradient(transparent calc(100% - 7px), rgb(255 255 255 / 0.22) 0 calc(100% - 2px), transparent 0);
 }
-#ytmls-fullscreen.ytmls-full-near-bottom:not([data-timeline='off']) > .ytmls-full-timeline {
+#ytmls-fullscreen.ytmls-full-near-bottom > .ytmls-full-timeline {
   height: 5px;
   background: #fff;
 }
@@ -3626,4 +3919,761 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
 }
 .ytmls-am-lcd.has-lyric:not(:hover) .ytmls-am-lyric {
   display: block;
+}
+
+/* Where the fullscreen lyrics end above the controls: a length, so it can move softly. */
+@property --ytmls-full-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+/* ---------- The title and the controls in one of three forms ----------
+   Setting 全画面：操作の形 (data-look): bar (one glass bar), card (a glass card at the left), title (a large
+   title over a line as wide as the window). The same place and look with the artwork and over the video;
+   the artwork stands above them, placed from the title (.ytmls-full-head), which it does not push. */
+#ytmls-fullscreen.ytmls-full-mac .ytmls-full-meta {
+  transition: opacity 0.5s ease;
+}
+@media (min-width: 861px) and (min-height: 521px) {
+  html #ytmls-fullscreen.ytmls-full-mac .ytmls-full-now {
+    position: relative;
+    isolation: isolate;
+    z-index: 3;
+    grid-row: 1;
+    align-self: end;
+  }
+  html
+    #ytmls-fullscreen.ytmls-full-mac
+    .ytmls-full-transport
+    :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat)
+    svg {
+    width: 18px;
+    height: 18px;
+  }
+  /* The glass, on a layer behind the letters. It goes with the controls (and with it the blur). */
+  html #ytmls-fullscreen.ytmls-full-mac:not([data-look='title']) .ytmls-full-now::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: rgb(18 16 24 / 0.3);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.13),
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      0 16px 44px rgb(0 0 0 / 0.24);
+    transition:
+      opacity 0.25s ease,
+      visibility 0.25s;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle .ytmls-full-now::before {
+    opacity: 0;
+    visibility: hidden;
+    transition-duration: 0.9s;
+  }
+
+  /* bar */
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] .ytmls-full-now {
+    grid-column: 1 / -1;
+    justify-self: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px clamp(16px, 2vw, 28px);
+    box-sizing: border-box;
+    width: var(--ytmls-full-width);
+    margin-bottom: calc(26px + var(--ytmls-full-lift, 0px));
+    padding: 12px 24px 14px;
+    border-radius: 28px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] .ytmls-full-head h1 {
+    font-size: 16px;
+    /* Whole, even heights in the bar: else the buttons beside it are drawn half a pixel off, blurred. */
+    line-height: 22px;
+    -webkit-line-clamp: 1;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] .ytmls-full-artist {
+    margin-top: 2px;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] .ytmls-full-progress {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) 44px;
+    grid-template-rows: 16px;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 0;
+  }
+  /* The times at the two ends of the line. */
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] .ytmls-full-progress-times {
+    display: contents;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] .ytmls-full-progress-track {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] :is(.ytmls-full-elapsed, .ytmls-full-remaining) {
+    grid-row: 1;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] .ytmls-full-remaining {
+    grid-column: 3;
+    text-align: right;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] .ytmls-full-next {
+    display: none;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac:not([data-look='card']) .ytmls-full-foot {
+    justify-content: flex-end;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac:not([data-look='card']) .ytmls-full-volume {
+    flex: 0 1 160px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac:not([data-look='card']) .ytmls-full-video {
+    margin-left: 0;
+  }
+  /* Controls faded: the whole bar goes; the artwork or the video stays, with the lyrics. */
+  html #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle[data-look='bar'] .ytmls-full-meta {
+    opacity: 0;
+    transition-duration: 0.9s;
+  }
+
+  /* card */
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-now {
+    grid-column: 1;
+    display: flex;
+    flex-flow: row wrap;
+    gap: 12px;
+    box-sizing: border-box;
+    width: max(310px, var(--ytmls-full-art));
+    margin-bottom: calc(32px + var(--ytmls-full-lift, 0px));
+    padding: 20px 22px 18px;
+    border-radius: 26px;
+  }
+  html
+    #ytmls-fullscreen.ytmls-full-mac[data-look='card']
+    :is(.ytmls-full-head, .ytmls-full-progress, .ytmls-full-next) {
+    flex: 0 0 100%;
+  }
+  /* The buttons and the volume: each fills a row of its own (in one row they were too small to press). */
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-foot {
+    flex: 1 1 100%;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-transport {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    margin-inline: -4px; /* the first icon over the volume's */
+  }
+
+  /* title */
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='title'] .ytmls-full-now {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 24px;
+    margin-bottom: calc(22px + var(--ytmls-full-lift, 0px));
+  }
+  /* No wider than the space before the lyrics. */
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='title'] .ytmls-full-head {
+    grid-column: 1 / -1;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='title']:not([data-no-lyrics='true']) .ytmls-full-head {
+    width: max(260px, var(--ytmls-full-art));
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='title'] .ytmls-full-now .ytmls-full-head h1 {
+    font-size: clamp(24px, 2.2vw, 38px);
+    line-height: 1.25;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='title'] .ytmls-full-progress {
+    grid-column: 1 / -1;
+    padding-top: 4px;
+  }
+  html
+    #ytmls-fullscreen.ytmls-full-mac[data-look='title']
+    .ytmls-full-progress:not(:hover, .is-seeking)
+    .ytmls-full-progress-track {
+    height: 4px;
+    margin: 1px 0;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='title'] .ytmls-full-transport {
+    grid-row: 3;
+    justify-content: flex-start;
+    margin-left: -10px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='title'] .ytmls-full-next {
+    grid-column: 2;
+    grid-row: 3;
+    max-width: 26vw;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='title'] .ytmls-full-foot {
+    grid-column: 3;
+    grid-row: 3;
+  }
+
+  /* bar and title lie under the lyrics too: these end above them (--ytmls-full-end), and so does the
+     next-song card. The line at the window's edge is not needed beside the real one. */
+  html #ytmls-fullscreen.ytmls-full-mac:not([data-look='card']) > .ytmls-full-list {
+    mask-image: linear-gradient(
+      transparent 5%,
+      #000 18%,
+      #000 calc(86% - 0.9 * var(--ytmls-full-end)),
+      transparent calc(100% - var(--ytmls-full-end))
+    );
+    transition:
+      opacity 0.4s ease,
+      visibility 0.4s,
+      --ytmls-full-end 0.5s ease;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='bar']:not(.ytmls-full-idle) > .ytmls-full-list {
+    --ytmls-full-end: calc(122px + var(--ytmls-full-big, 0px));
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='title']:not(.ytmls-full-idle) > .ytmls-full-list {
+    --ytmls-full-end: calc(100px + var(--ytmls-full-big, 0px));
+  }
+  html #ytmls-fullscreen.ytmls-full-mac:not([data-look='card']) > .ytmls-outro-next {
+    margin-bottom: calc(max(9vh, 136px) + var(--ytmls-full-lift, 0px));
+  }
+  /* Room for that card under the last line (it lay over it in windows lower than about 1000px). */
+  html #ytmls-fullscreen.ytmls-full-mac:not([data-no-lyrics='true']) > .ytmls-full-list {
+    padding-bottom: max(22vh, 9vh + 110px);
+  }
+  html #ytmls-fullscreen.ytmls-full-mac:not([data-look='card'], [data-no-lyrics='true']) > .ytmls-full-list {
+    padding-bottom: max(22vh, 246px);
+  }
+  html
+    #ytmls-fullscreen.ytmls-full-mac:not([data-look='card'], .ytmls-full-idle)
+    > :is(.ytmls-full-timeline, .ytmls-full-timeline-hit) {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  /* The artwork: as large as what the form leaves of the height, its top clear of the text size buttons. */
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] {
+    /* The lyrics begin at one place in all three forms, with the artwork and over the video, and where
+       they do on the Now Playing page (player-looks.js, LYRICS_AT): this is what is before them. */
+    --ytmls-full-col: calc(47.1vw + 12px - clamp(28px, 6vw, 120px) - clamp(32px, 6vw, 110px));
+    --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 392px - var(--ytmls-full-big, 0px), 680px);
+    grid-template-columns: minmax(260px, var(--ytmls-full-col)) minmax(0, 1fr);
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] {
+    --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 270px - var(--ytmls-full-big, 0px), 760px);
+    --ytmls-full-width: calc(100vw - 2 * clamp(28px, 6vw, 120px));
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='title'] {
+    --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 330px - var(--ytmls-full-big, 0px), 720px);
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-head {
+    position: relative;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-head > .ytmls-full-cover {
+    position: absolute;
+    bottom: calc(100% + 18px);
+    left: 0;
+    width: var(--ytmls-full-art);
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-head > .ytmls-full-cover {
+    bottom: calc(100% + 36px);
+    left: -22px;
+  }
+  /* bar: in the middle of the height above it, from the bar's left edge. */
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] .ytmls-full-head > .ytmls-full-cover {
+    top: calc(
+      50% + 29px + 0.5 * var(--ytmls-full-big, 0px) + 0.5 * var(--ytmls-full-lift, 0px) - 50vh - 0.5 *
+        var(--ytmls-full-art)
+    );
+    bottom: auto;
+    left: -24px;
+  }
+  /* card, controls faded: the title, without its card, under the artwork's edge. */
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-meta {
+    transition:
+      opacity 0.5s ease,
+      translate 0.35s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  html #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle[data-look='card'] .ytmls-full-meta {
+    translate: -22px -16px;
+    transition-duration: 0.9s;
+  }
+
+  /* A song without lyrics: all in the middle, and the quiet note under the controls. */
+  html #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'] {
+    --ytmls-full-lift: 22px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    justify-content: stretch;
+    align-content: stretch;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look] > .ytmls-full-list {
+    grid-row: 1;
+    align-self: end;
+    margin-bottom: 14px;
+    mask-image: none;
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  /* The next-song card at the right, beside what is in the middle (in a second column, it pushed all to the left). */
+  html #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'] > .ytmls-outro-next {
+    grid-column: 1;
+    justify-self: end;
+    max-width: min(480px, 50% - 0.5 * max(310px, var(--ytmls-full-art)) - 16px);
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='card'] .ytmls-full-now {
+    justify-self: center;
+    width: max(310px, var(--ytmls-full-art));
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='card'] .ytmls-full-head > .ytmls-full-cover {
+    left: calc(50% - 0.5 * var(--ytmls-full-art));
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='title'] .ytmls-full-head {
+    justify-self: center;
+    width: max(260px, var(--ytmls-full-art));
+    text-align: center;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='bar'] .ytmls-full-head > .ytmls-full-cover {
+    left: calc(0.5 * var(--ytmls-full-width) - 24px - 0.5 * var(--ytmls-full-art));
+  }
+}
+/* Larger buttons where the window has the height for them (--ytmls-full-big: what they add to it). */
+@media (min-width: 1200px) and (min-height: 760px) {
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] {
+    --ytmls-full-big: 20px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-transport button {
+    width: 56px;
+    height: 56px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-transport svg {
+    width: 36px;
+    height: 36px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-transport .ytmls-full-transport-play {
+    width: 60px;
+    height: 60px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-transport .ytmls-full-transport-play svg {
+    width: 44px;
+    height: 44px;
+  }
+  html
+    #ytmls-fullscreen.ytmls-full-mac[data-look]
+    .ytmls-full-transport
+    :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat) {
+    width: 50px;
+    height: 50px;
+  }
+  html
+    #ytmls-fullscreen.ytmls-full-mac[data-look]
+    .ytmls-full-transport
+    :is(.ytmls-full-transport-shuffle, .ytmls-full-transport-repeat)
+    svg {
+    width: 32px;
+    height: 32px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-volume .ytmls-am-btn {
+    width: 38px;
+    height: 38px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-volume .ytmls-am-btn svg {
+    width: 24px;
+    height: 24px;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  #ytmls-fullscreen.ytmls-full-mac .ytmls-full-now::before {
+    background: rgb(24 22 30 / 0.96) !important;
+    backdrop-filter: none !important;
+  }
+}
+/* ---------- Fullscreen lyrics over the video ----------
+   The page's video already covers the window, behind everything: the view lets it through and the rest
+   of the page is hidden. Nothing is copied or moved, so it plays on as it is. When the next song has no
+   video, ytmls-am-video-full goes and the usual view (artwork, moving background) is back. The page is
+   hidden only while the view is open; the view's own look stays until it has faded away. */
+html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen {
+  background: transparent;
+}
+html.ytmls-am-video-full.ytmls-am-page-open
+  #ytmls-fullscreen
+  > :is(.ytmls-full-backdrop, .ytmls-full-aurora, .ytmls-am-ambient) {
+  display: none !important;
+}
+html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open :is(body > ytmusic-app, body > #ytmls-am) {
+  visibility: hidden !important;
+}
+html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open
+  :is(body > ytmusic-app, body > #ytmls-am)
+  *:not(ytmusic-player, ytmusic-player *) {
+  visibility: hidden !important;
+}
+html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open
+  ytmusic-player-page
+  #main-panel
+  > ytmusic-player[video-mode] {
+  visibility: visible !important;
+}
+/* Instead of the whole page (style.css): only the parts around the video are not worked out. */
+html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-still body > ytmusic-app {
+  content-visibility: visible;
+}
+html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-still
+  :is(
+    ytmusic-player-page #side-panel,
+    ytmusic-app #content,
+    ytmusic-nav-bar,
+    ytmusic-player-bar,
+    ytmusic-miniplayer,
+    ytmusic-guide-renderer
+  ):not(:has(ytmusic-player)) {
+  content-visibility: hidden;
+}
+/* Over the video: no artwork, the glass blurs what is behind it, and shades keep the letters readable. */
+html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-now .ytmls-full-head > .ytmls-full-cover,
+html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen > .ytmls-full-melt {
+  display: none;
+}
+@media (min-width: 861px) and (min-height: 521px) {
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look],
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look] {
+    --ytmls-full-art: min(var(--ytmls-full-col), 100vh - 392px - var(--ytmls-full-big, 0px), 680px);
+    --ytmls-full-lift: 0px;
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-meta,
+  #ytmls-fullscreen[data-melt='true'] .ytmls-full-meta {
+    text-shadow: 0 1px 10px rgb(0 0 0 / 0.45);
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open
+    #ytmls-fullscreen.ytmls-full-mac:not([data-look='title'])
+    .ytmls-full-now::before,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true']:not([data-look='title']) .ytmls-full-now::before {
+    background: rgb(18 16 24 / 0.56);
+    backdrop-filter: blur(28px) saturate(170%);
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-now,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-now {
+    justify-self: start;
+    width: clamp(310px, var(--ytmls-full-art), 390px);
+  }
+  /* card, on the melted artwork or the video: a box stood out where the picture itself has no edges. The
+     title and the controls stand on the picture, on a soft shade from the corner (below). */
+  html.ytmls-am-video-full.ytmls-am-page-open
+    #ytmls-fullscreen.ytmls-full-mac[data-look='card']
+    .ytmls-full-now::before,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-now::before {
+    display: none;
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-now,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-now {
+    width: max(340px, var(--ytmls-full-col)); /* up to the space before the lyrics */
+    margin-bottom: 16px;
+    padding-inline: 0;
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-head h1,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-head h1 {
+    font-size: clamp(24px, 1.7vw, 32px);
+    line-height: 1.25;
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open
+    #ytmls-fullscreen.ytmls-full-mac[data-look='card'].ytmls-full-idle
+    .ytmls-full-meta,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'].ytmls-full-idle .ytmls-full-meta {
+    translate: 0 -16px;
+  }
+  /* Without the box, the first icons stand over the title's edge. */
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-transport,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-transport {
+    margin-inline: -10px;
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-foot,
+  html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-foot {
+    margin-left: -6px;
+  }
+  /* bar: its shade goes with it. */
+  html.ytmls-am-video-full.ytmls-am-page-open
+    #ytmls-fullscreen.ytmls-full-idle[data-look='bar']
+    > .ytmls-full-shade-controls,
+  #ytmls-fullscreen.ytmls-full-idle[data-melt='true'][data-look='bar'] > .ytmls-full-shade-controls {
+    opacity: 0;
+    transition-duration: 0.9s;
+  }
+  /* No note over the picture of a song without lyrics. */
+  html.ytmls-am-video-full.ytmls-am-page-open
+    #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look]
+    > .ytmls-full-list {
+    display: none;
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open
+    #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='title']
+    .ytmls-full-head {
+    justify-self: start;
+    text-align: left;
+  }
+}
+/* The buttons in the corners: the video (or the melted artwork) may be white there, so they get a dark
+   ground of their own, the same glass as the bar's: smoked, one thin line around it. */
+html.ytmls-am-video-full.ytmls-am-page-open
+  #ytmls-fullscreen
+  :is(.ytmls-full-group, .ytmls-full-close, .ytmls-full-return, .ytmls-more-dots-button):not(#_):not(#_),
+#ytmls-fullscreen[data-melt='true']
+  :is(.ytmls-full-group, .ytmls-full-close, .ytmls-full-return, .ytmls-more-dots-button):not(#_):not(#_) {
+  background: rgb(30 27 36 / 0.5) !important;
+  --lg-backdrop-pill: blur(18px) saturate(160%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16) !important;
+  color: #fff !important;
+}
+html.ytmls-am-video-full.ytmls-am-page-open
+  #ytmls-fullscreen
+  :is(.ytmls-full-close, .ytmls-full-return, .ytmls-more-dots-button):not(#_):not(#_)::before,
+#ytmls-fullscreen[data-melt='true']
+  :is(.ytmls-full-close, .ytmls-full-return, .ytmls-more-dots-button):not(#_):not(#_)::before {
+  display: none; /* the usual rim: one line is enough */
+}
+@media (prefers-reduced-transparency: reduce) {
+  html.ytmls-am-video-full.ytmls-am-page-open
+    #ytmls-fullscreen
+    :is(.ytmls-full-group, .ytmls-full-close, .ytmls-full-return, .ytmls-more-dots-button):not(#_):not(#_),
+  #ytmls-fullscreen[data-melt='true']
+    :is(.ytmls-full-group, .ytmls-full-close, .ytmls-full-return, .ytmls-more-dots-button):not(#_):not(#_) {
+    background: rgb(30 27 36 / 0.94) !important; /* no blur behind: nearly solid */
+  }
+}
+html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-group > button:not(#_):not(#_),
+#ytmls-fullscreen[data-melt='true'] .ytmls-full-group > button:not(#_):not(#_) {
+  color: #fff !important;
+}
+html.ytmls-am-video-full.ytmls-am-page-open
+  #ytmls-fullscreen[data-hint='true']
+  :is(.ytmls-full-corner, .ytmls-full-size),
+#ytmls-fullscreen[data-melt='true'][data-hint='true'] :is(.ytmls-full-corner, .ytmls-full-size) {
+  --show: 0.8;
+}
+/* The shades are the view's, so each can fade: under the lyrics (away with them, 歌詞 off), and under
+   the title and the controls. */
+.ytmls-full-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: none;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+html.ytmls-am-video-full.ytmls-am-page-open .ytmls-full-shade,
+#ytmls-fullscreen[data-melt='true'] > .ytmls-full-shade-controls {
+  display: block;
+}
+/* 動画の形：左だけ: nothing of the video is under the letters. */
+html.ytmls-am-video-full.ytmls-am-page-open.ytmls-am-video-side #ytmls-fullscreen > .ytmls-full-shade {
+  display: none;
+}
+/* In several steps: with two there was an edge to be seen across the video. */
+.ytmls-full-shade-lyrics {
+  background: linear-gradient(
+    90deg,
+    transparent 6%,
+    rgb(0 0 0 / 0.12) 17%,
+    rgb(0 0 0 / 0.36) 27%,
+    rgb(0 0 0 / 0.54) 37%,
+    rgb(0 0 0 / 0.64) 50%
+  );
+}
+.ytmls-full-shade-controls {
+  background: linear-gradient(transparent 62%, rgb(0 0 0 / 0.45)), linear-gradient(rgb(0 0 0 / 0.35), transparent 14%);
+}
+#ytmls-fullscreen[data-look='card'] .ytmls-full-shade-controls {
+  background:
+    radial-gradient(
+      max(680px, 62vw) min(640px, 84vh) at 0 100%,
+      rgb(0 0 0 / 0.74),
+      rgb(0 0 0 / 0.68) 40%,
+      rgb(0 0 0 / 0.54) 62%,
+      rgb(0 0 0 / 0.24) 82%,
+      rgb(0 0 0 / 0.08) 93%,
+      transparent
+    ),
+    linear-gradient(rgb(0 0 0 / 0.35), transparent 14%);
+}
+#ytmls-fullscreen[data-look='title'] .ytmls-full-shade-controls {
+  background:
+    linear-gradient(
+      to top,
+      rgb(0 0 0 / 0.74),
+      rgb(0 0 0 / 0.66) 110px,
+      rgb(0 0 0 / 0.5) 210px,
+      rgb(0 0 0 / 0.16) 300px,
+      transparent 370px
+    ),
+    linear-gradient(rgb(0 0 0 / 0.35), transparent 14%);
+}
+/* The compact layout: the title and the controls on top, the lyrics across the whole window. */
+@media (max-width: 860px), (max-height: 520px) {
+  .ytmls-full-shade-lyrics {
+    background: rgb(0 0 0 / 0.6);
+  }
+  #ytmls-fullscreen[data-look] .ytmls-full-shade-controls {
+    background: linear-gradient(rgb(0 0 0 / 0.66) 120px, transparent 260px);
+  }
+}
+/* 歌詞 off: only the video. With the controls faded the title goes too, and the shade under it. */
+html.ytmls-am-video-full.ytmls-am-page-open
+  #ytmls-fullscreen
+  > :is(.ytmls-full-list, .ytmls-outro-next, .ytmls-full-return) {
+  transition:
+    opacity 0.4s ease,
+    visibility 0.4s;
+}
+html.ytmls-am-video-full.ytmls-am-page-open
+  #ytmls-fullscreen[data-lyrics-off='true']
+  > :is(.ytmls-full-list, .ytmls-outro-next, .ytmls-full-return, .ytmls-full-shade-lyrics) {
+  opacity: 0 !important;
+  visibility: hidden;
+}
+html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen[data-no-lyrics='true'] > .ytmls-full-shade-lyrics {
+  opacity: 0;
+}
+html.ytmls-am-video-full.ytmls-am-page-open
+  #ytmls-fullscreen.ytmls-full-idle[data-lyrics-off='true']
+  :is(.ytmls-full-meta, .ytmls-full-shade-controls) {
+  opacity: 0;
+}
+/* The look that goes, fading away over the new one (fullscreen-video.js). */
+.ytmls-full-look {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: #221e29;
+  pointer-events: none;
+}
+.ytmls-full-look.is-video {
+  background: #000;
+}
+.ytmls-full-look.is-side {
+  inset: auto;
+  border-radius: 14px;
+}
+.ytmls-full-look > canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ytmls-full-look > .ytmls-full-shade {
+  display: block;
+  z-index: 0;
+  transition: none;
+}
+.ytmls-full-cover-copy {
+  position: fixed;
+  border-radius: 14px;
+  object-fit: cover;
+  pointer-events: none;
+}
+/* The next song's cover was flying to the artwork, which is no longer there. */
+html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open > body > .ytmls-full-cover-flight {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+/* Letters in the middle of their buttons. A line of text is as tall as its font says, and that is rounded
+   to the screen's pixels: with Windows at 125% or 150% 曲／動画 stood 1 to 1.5px high, the tabs 1.5px low.
+   Cut to the letters themselves (Chrome 133+; before, as it was), each is centred by what is seen.
+   Only what ink-center.js does not move: the times, and YouTube Music's own switch and tabs. */
+@supports (text-box: trim-both cap alphabetic) {
+  #ytmls-fullscreen .ytmls-full-progress-times > span {
+    display: block;
+    line-height: 1;
+    text-box: trim-both cap alphabetic;
+  }
+  /* YouTube Music's own: no <span> to put in, so the button centres its one line. */
+  html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass :is(.song-button, .video-button):not(#_) {
+    display: inline-block !important;
+    /* Kanji reach a little below the line that Latin letters stand on. */
+    padding-top: 0.8px !important;
+    text-align: center;
+    text-box: trim-both cap alphabetic;
+  }
+  html.music-glass
+    ytmusic-player-page
+    tp-yt-paper-tabs
+    tp-yt-paper-tab
+    :is(.tab-content, [style-target='tab-content']) {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    line-height: 1 !important;
+    text-align: center; /* YouTube Music centres it as a flex box, which a block is not */
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+/* 曲／動画 and 歌詞, beside the volume. The switch looks like the page's (liquid-glass.css); 歌詞 is its
+   glass bead alone. */
+.ytmls-full-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.ytmls-full-foot > .ytmls-full-volume {
+  flex: 1;
+  min-width: 0;
+}
+.ytmls-full-video {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin-left: auto;
+}
+#ytmls-fullscreen .ytmls-full-video[hidden],
+#ytmls-fullscreen .ytmls-full-video [hidden] {
+  display: none !important;
+}
+.ytmls-full-lyrics-switch {
+  /* The switch's font and line: the letters in the middle. */
+  font-family: Roboto, 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.42);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+  color: rgb(255 255 255 / 0.84);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.ytmls-full-lyrics-switch[aria-pressed='true'] {
+  background: rgb(255 255 255 / 0.14);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.12),
+    inset 0 -6px 10px -9px rgb(255 255 255 / 0.3);
+}
+.ytmls-full-lyrics-switch:is(:hover, [aria-pressed='true']) {
+  color: #fff;
+}
+.ytmls-full-video button:focus-visible {
+  outline: 2px solid #ff8da5;
+  outline-offset: 1px;
+}
+/* A narrow column: the switch gives way to the volume. */
+@media (min-width: 861px) and (min-height: 521px) {
+  .ytmls-full-foot {
+    container-type: inline-size;
+  }
+  @container (max-width: 300px) {
+    #ytmls-fullscreen .ytmls-full-foot .ytmls-full-av > button {
+      min-width: 46px;
+      padding: 0 8px !important;
+    }
+    .ytmls-full-lyrics-switch {
+      padding: 0 10px;
+    }
+  }
 }

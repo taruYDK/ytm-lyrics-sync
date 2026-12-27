@@ -12,6 +12,7 @@ function requestHarness(response) {
   let canceled = false;
   const c = vm.createContext({
     chrome: {
+      downloads: {onChanged: {addListener() {}}},
       runtime: {
         id: 'self',
         getURL: p => 'chrome-extension://self/' + p,

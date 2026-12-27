@@ -5,6 +5,8 @@ function closePracticeFullscreen(animate = true) {
   globalThis.ytmlsAmbientClose?.();
   returnPracticeMoreMenu(box);
   if (box.glassPainted) document.removeEventListener('ytmls-glass-artwork-painted', box.glassPainted);
+  // The video goes back into its frame once the view is gone: the page waits for that.
+  const waiting = animate !== false && fadeInPageOverVideo(true);
   // The page underneath moves again from the moment the lyrics start to fade away.
   document.documentElement.classList.remove('ytmls-fullscreen-open');
   // The page is drawn again before the artwork flies back into it (it measures where to land).
@@ -18,6 +20,7 @@ function closePracticeFullscreen(animate = true) {
   document.removeEventListener('keyup', handlePracticeFullscreenSpace, true);
   clearTimeout(box.closeTimer);
   box.resizeObserver?.disconnect();
+  box.videoButtonsGone?.abort();
   cancelAnimationFrame(box.nowFrame || 0);
   clearTimeout(box.nowTimer || 0);
   clearTimeout(box.idleTimer || 0);
@@ -25,18 +28,16 @@ function closePracticeFullscreen(animate = true) {
   box.nowCenterObserver?.disconnect();
   box.nowCenterObserver = null;
   clearTimeout(box.hintTimer || 0);
+  clearTimeout(box.stillTimerCorners || 0);
   delete box.dataset.hint;
   cancelAnimationFrame(box.scrollFrame || 0);
   box.scrollFrame = 0;
   const finish = () => {
     practiceFullscreen = null;
-    const exiting = document.fullscreenElement === box ? document.exitFullscreen() : Promise.resolve();
     box.remove();
-    void exiting
-      .catch(() => {})
-      .finally(() => {
-        if (!practiceFullscreen && box.returnFocus?.isConnected) box.returnFocus.focus();
-      });
+    globalThis.ytmlsFullscreenVideoSync?.();
+    if (waiting) fadeInPageOverVideo();
+    if (box.returnFocus?.isConnected) box.returnFocus.focus();
   };
   if (animate === false || !playerFeedbackEnabled()) {
     box.coverFlight?.cancel();
@@ -47,15 +48,43 @@ function closePracticeFullscreen(animate = true) {
   // does on its own. (It shrank back into the "その他" button before, by animating the clip of a
   // window-sized layer and the background's blur: both were drawn again for every frame.)
   flyPracticeCover(box, false);
-  box
-    .animate(
-      [
-        {opacity: 1, transform: 'none'},
-        {opacity: 0, transform: 'scale(.985)'}
-      ],
-      {duration: 180, easing: 'ease-in', fill: 'forwards'}
-    )
-    .finished.then(finish, finish);
+  const leaving = box.melt
+    ? meltFullscreen(box, false)
+    : box.animate(
+        [
+          {opacity: 1, transform: 'none'},
+          {opacity: 0, transform: 'scale(.985)'}
+        ],
+        {duration: 180, easing: 'ease-in', fill: 'forwards'}
+      );
+  leaving.finished.then(finish, finish);
+}
+// Over the video: the page's video is the view's background, with the rest of the page hidden
+// (apple-shell.css). As the view closes, what was hidden comes back softly, not in one frame.
+// wait: hidden for now, until called again.
+function fadeInPageOverVideo(wait = false) {
+  const root = document.documentElement;
+  const parts = document.querySelectorAll(
+    'ytmusic-player-page #side-panel, ytmusic-player-page ytmusic-av-toggle, body > #ytmls-am'
+  );
+  if (wait) {
+    if (!root.matches('.ytmls-am-video-full.ytmls-am-page-open') || !playerFeedbackEnabled()) return false;
+    // At once: the switch has a slow fade of its own.
+    for (const el of parts) {
+      el.style.setProperty('transition', 'none', 'important');
+      el.style.setProperty('opacity', '0', 'important');
+    }
+    return true;
+  }
+  const over = root.matches('.ytmls-am-page-open') && document.querySelector('ytmusic-player[video-mode]');
+  for (const el of parts) {
+    if (el.style.getPropertyPriority?.('opacity')) {
+      el.style.removeProperty('opacity');
+      el.style.removeProperty('transition');
+    }
+    if (over && playerFeedbackEnabled()) el.animate?.([{opacity: 0}, {opacity: 1}], {duration: 260, easing: 'ease'});
+  }
+  return true;
 }
 // The background's colours change with the song: the last one stays on top as a copy and fades away
 // (instead of switching in one frame). Music Glass paints its new background at once when the cover
@@ -89,9 +118,7 @@ function paintPracticeBackground(box, fade = false) {
     canvas.dataset.art = '';
     return;
   }
-  const image = document.querySelector(
-    'ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-player #song-image img'
-  );
+  const image = document.querySelector(`${YTM_BAR_COVER},ytmusic-player #song-image img`);
   const art = image?.currentSrc || image?.src || '';
   if (!image?.complete || !image.naturalWidth || canvas.dataset.art === art) return;
   if (canvas.dataset.art) fadePracticeBackdrop(box, canvas);
@@ -112,7 +139,8 @@ function paintPracticeBackground(box, fade = false) {
   );
   ctx.filter = 'none';
 }
-function openPracticeFullscreen() {
+// at: 'once': there from its first frame (after a reload, under the cover of reload-cover.js).
+function openPracticeFullscreen(at) {
   // Also without lyrics (the cover, the song and its controls; a note where the lyrics would be),
   // but not with no song at all.
   if (!STATE.enabled || practiceFullscreen || !practiceHasSong()) return;
@@ -143,6 +171,9 @@ function openPracticeFullscreen() {
   document.addEventListener('keyup', handlePracticeFullscreenSpace, true);
   practiceFullSignature = '';
   practiceFullIndex = -1;
+  // The page's video comes behind the view.
+  globalThis.ytmlsFullscreenVideoSync?.();
+  if (typeof updateFullscreenVideoButtons === 'function') updateFullscreenVideoButtons(box);
   refreshPracticeFullscreen();
   box.tabIndex = -1;
   box.focus();
@@ -160,15 +191,18 @@ function openPracticeFullscreen() {
   // transform change, which the graphics card does on its own (it grew out of the "その他" button
   // before, by animating the clip of a window-sized layer and the background's blur, both drawn
   // again for every frame).
-  if (playerFeedbackEnabled()) {
+  if (at !== 'once' && playerFeedbackEnabled()) {
     flyPracticeCover(box, true);
-    box.animate(
-      [
-        {opacity: 0, transform: 'scale(.985)'},
-        {opacity: 1, transform: 'none'}
-      ],
-      {duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)'}
-    );
+    if (box.melt) meltFullscreen(box, true);
+    else {
+      box.animate(
+        [
+          {opacity: 0, transform: 'scale(.985)'},
+          {opacity: 1, transform: 'none'}
+        ],
+        {duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)'}
+      );
+    }
   }
 }
 
@@ -188,9 +222,6 @@ function createFullscreenView() {
   const close = addFullscreenCorner(box);
   const toolbar = addFullscreenSizes(box);
   showFullscreenButtonsNear(box, toolbar, close);
-  // The lyrics are left-aligned, like the Mac (the left / centre buttons were taken out; an older
-  // choice kept in storage or backups is not used).
-  box.dataset.align = 'left';
   addFullscreenHeader(box);
   const list = fullscreenPart('div', 'ytmls-full-list');
   box.append(list);
@@ -216,15 +247,29 @@ function addFullscreenCorner(box) {
     if (practiceFullscreen === box && !box.inert) paintPracticeBackground(box, true);
   };
   document.addEventListener('ytmls-glass-artwork-painted', box.glassPainted);
-  // A round × like Apple's (the word 閉じる stays as its name for screen readers and as its tooltip).
+  // A round × like Apple's (the word 閉じる stays as its name for screen readers).
   close.setAttribute('aria-label', '閉じる');
-  close.title = '閉じる（Esc）';
   close.innerHTML =
     '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>';
   return close;
 }
 
-// A− / A+: the size of the lyrics in this view.
+// A− / A+: the size of the lyrics in this view, kept for the next time (saved once the presses stop).
+let fullscreenScaleSave = 0;
+function keepFullscreenScale(scale) {
+  STATE.fullscreenFontScale = scale;
+  clearTimeout(fullscreenScaleSave);
+  fullscreenScaleSave = setTimeout(() => {
+    const failed = error => reportSaveError(Error(error?.message || '保存できませんでした'));
+    try {
+      chrome.storage.sync.set({fullscreenFontScale: scale}, () => {
+        if (chrome.runtime.lastError) failed(chrome.runtime.lastError);
+      });
+    } catch (error) {
+      failed(error);
+    }
+  }, 300);
+}
 function addFullscreenSizes(box) {
   const toolbar = fullscreenPart('div', 'ytmls-full-size');
   const sizeControls = fullscreenPart('div', 'ytmls-full-group');
@@ -232,17 +277,22 @@ function addFullscreenSizes(box) {
   sizeControls.setAttribute('aria-label', '歌詞の文字サイズ');
   toolbar.append(sizeControls);
   box.append(toolbar);
-  let scale = 100;
-  const resize = delta => {
-    scale = Math.min(150, Math.max(70, scale + delta));
+  // Starts (setting's first value: 90) a step below full size: at full size a long line filled the lyrics
+  // column and wrapped.
+  let scale = Number(STATE.fullscreenFontScale) || 90;
+  const show = () => {
     box.style.setProperty('--ytmls-full-font-scale', String(scale / 100));
     smaller.disabled = scale <= 70;
     larger.disabled = scale >= 150;
   };
+  const resize = delta => {
+    scale = Math.min(150, Math.max(70, scale + delta));
+    show();
+    keepFullscreenScale(scale);
+  };
   const smaller = practiceButton(sizeControls, 'A−', () => resize(-10));
   const larger = practiceButton(sizeControls, 'A+', () => resize(10));
-  // Starts a step below full size: at full size a long line filled the lyrics column and wrapped.
-  resize(-10);
+  show();
   smaller.setAttribute('aria-label', '歌詞の文字を小さくする');
   larger.setAttribute('aria-label', '歌詞の文字を大きくする');
   return toolbar;
@@ -274,6 +324,23 @@ function showFullscreenButtonsNear(box, toolbar, close) {
     setNear('nearSize', false);
     setNear('nearClose', false);
   });
+  // Nothing moved or pressed for 3 seconds: they go (data-still) even with the pointer resting beside them,
+  // or the keyboard focus left on "…" (Esc on its menu puts it there); both kept them for good. Not under
+  // the open menu.
+  const stirred = () => {
+    if (box.dataset.still) delete box.dataset.still;
+    clearTimeout(box.stillTimerCorners);
+    if (box.inert) return;
+    box.stillTimerCorners = setTimeout(() => {
+      if (box.inert || !box.isConnected) return;
+      if (box.moreMenu?.open) stirred();
+      else box.dataset.still = 'true';
+    }, 3000);
+  };
+  for (const type of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'focusin']) {
+    box.addEventListener(type, stirred, {passive: true});
+  }
+  stirred();
   // Shown faintly for a few seconds once the view has opened, so they are found the first time
   // (style.css data-hint), then they fade away.
   box.hintTimer = setTimeout(() => {
@@ -368,15 +435,15 @@ function bindFullscreenKeys(box) {
       }
       closePracticeFullscreen();
     } else if (e.key === 'Tab') {
-      const buttons = [...box.querySelectorAll('button:not(:disabled)')];
-      const first = buttons[0];
-      const last = buttons.at(-1);
-      if (e.shiftKey && document.activeElement === first) {
+      // Round and round inside the view, over what can be seen (今の歌詞に戻る, the last one, is mostly hidden).
+      const stops = [...box.querySelectorAll('button:not(:disabled), summary, input, [tabindex]')].filter(
+        el => el.tabIndex >= 0 && el.checkVisibility({checkVisibilityCSS: true})
+      );
+      const [first, last] = [stops[0], stops.at(-1)];
+      const at = document.activeElement;
+      if (e.shiftKey ? at === first || at === box : at === last) {
         e.preventDefault();
-        last?.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first?.focus();
+        (e.shiftKey ? last : first)?.focus();
       }
     }
   });
@@ -384,11 +451,7 @@ function bindFullscreenKeys(box) {
 // The song's artwork shown on the page now, to grow the fullscreen view's artwork out of (and to
 // shrink it back into): the Now Playing page's large one, else the top bar's, else the player bar's.
 function practiceCoverSource() {
-  const picks = [
-    'ytmusic-player-page ytmusic-player #song-image img',
-    '.ytmls-am-lcd img.ytmls-am-art',
-    'ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image'
-  ];
+  const picks = ['ytmusic-player-page ytmusic-player #song-image img', '.ytmls-am-lcd img.ytmls-am-art', YTM_BAR_COVER];
   for (const selector of picks) {
     for (const img of document.querySelectorAll(selector)) {
       if (

@@ -10,6 +10,12 @@ function ytmPart(selector) {
   else ytmKeptParts.delete(selector);
   return el;
 }
+// YouTube Music's player bar: some visitors get a newly built one (<ytmusic-miniplayer>, late 2026), whose
+// parts have other names. Every look into the bar names both.
+const ytmBar = () => ytmPart('ytmusic-player-bar') || ytmPart('ytmusic-miniplayer');
+const YTM_BAR_COVER =
+  'ytmusic-player-bar .thumbnail-image-wrapper img,ytmusic-player-bar img.image,ytmusic-miniplayer .ytmusicTrackInfoThumbnail';
+const YTM_BAR_TITLE = 'ytmusic-player-bar .title, ytmusic-miniplayer .ytmusicTrackInfoTitle';
 // The saved settings the page uses (what each means and starts as: extension/shared/settings-schema.js).
 const PAGE_SETTINGS = [
   'enabled',
@@ -23,10 +29,12 @@ const PAGE_SETTINGS = [
   'lineFill',
   'prefetchNextLyrics',
   'outroNextSong',
-  'paneResizeMotion',
-  'fullscreenProgressLine',
-  'fullscreenIdleCenter',
-  'outroCoverFlight',
+  'showAvToggle',
+  'playerLook',
+  'fullscreenVideoLook',
+  'fullscreenArtwork',
+  'fullscreenVideoPlace',
+  'fullscreenFontScale',
   'lyricsWeight',
   'lyricsSpacing',
   'providerOrder',
@@ -55,7 +63,6 @@ const STATE = {
   playbackIdCandidateCount: 0,
   stablePlayerTitle: '',
   stablePlayerArtist: '',
-  stablePlayerSnapshotAt: 0,
   videoIdChangedAt: 0,
   previousNativeSignature: '',
   lastDisplayedTrackKey: '',
@@ -84,7 +91,6 @@ const STATE = {
   // 1サンプルだけ遅れて飛び込むことがある。0秒復帰後もしばらく
   // 実時間に対して不自然なジャンプを拒否するための開始時刻ガード。
   trackStartGuardActive: false,
-  trackStartGuardVideoId: '',
   trackStartGuardWallAt: 0,
   trackStartGuardMediaAt: 0,
   trackStartGuardLastSafeTime: 0,
@@ -99,11 +105,9 @@ const STATE = {
   lastKnownVideoId: '',
   lyricsCache: new Map(), // 曲(タイトル+アーティスト)ごとの取得済み歌詞キャッシュ
   playerSnapshot: null, // MAIN world の YouTube Player API から取得した実再生状態
+  videoQuality: null, // 動画の画質（player-bridge.js、診断用）：playing・best・on
   levelInfo: null, // 曲ごとの音量をそろえる（player-bridge.js）の今の状態：on・loudness(db)・gain・音の部品の状態（診断用）
-  lyricsAutoOpenToken: 0, // 曲切替時に「歌詞」タブを優先して開く再試行世代
   lyricsAutoOpenExpectedVideoId: '',
-  lyricsAutoOpenUntil: 0,
-  lyricsAutoOpenSelectedSince: 0,
   lyricsAutoOpenArmedAt: 0,
   lyricsAutoOpenLastClickAt: 0,
   lastUserInteractionAt: 0,
@@ -134,13 +138,11 @@ const STATE = {
   manualSearchOverrides: {},
   manualSearchOverridesLoaded: false,
   lyricsEdits: {},
-  lyricsEditsLoaded: false,
   pinnedLyrics: {},
   pinnedLyricsLoaded: false,
   localLyrics: {},
   localLyricsLoaded: false,
-  localLyricsDrafts: {},
-  activeProviderKey: ''
+  localLyricsDrafts: {}
 };
 
 let panelEl = null;
@@ -174,6 +176,8 @@ let candidatePointerDown = false; // a press inside the candidate list is in pro
 let candidateRefreshPending = false;
 let lyricsToolsPaneEl = null;
 let lyricsToolsPaneMode = '';
+// Asked before Escape closes the pane: true while something typed in it would be lost.
+let lyricsToolsPaneUnsaved = null;
 let diagnosticsEl = null;
 let diagnosticsSummaryEl = null;
 let diagnosticsCopyButtonEl = null;

@@ -191,6 +191,17 @@ globalThis.YTMLSBackupValidation = (() => {
     // it does not know is left out by the restore.
     for (const [key, value] of Object.entries(data)) requireValue(YTMLSSettings.valid(key, value) !== false, key);
   }
+  // The settings of the screen (YTMLSSettings.DEVICE): each on or off.
+  function device(data) {
+    requireValue(map(data), 'device');
+    for (const [key, value] of Object.entries(data)) {
+      requireValue(
+        (Object.hasOwn(YTMLSSettings.DEVICE, key) || YTMLSSettings.OLD_DEVICE.includes(key)) &&
+          typeof value === 'boolean',
+        'device.' + key
+      );
+    }
+  }
   function recoverLocal(data) {
     requireValue(map(data), 'local');
     const clean = {};
@@ -214,5 +225,5 @@ globalThis.YTMLSBackupValidation = (() => {
     }
     return {data: clean, skipped};
   }
-  return {local, sync, recoverLocal};
+  return {local, sync, device, recoverLocal};
 })();

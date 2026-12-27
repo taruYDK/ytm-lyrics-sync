@@ -11,18 +11,15 @@ function createPanel() {
   statusEl.setAttribute('aria-live', 'polite');
 
   candidateButtonEl = toolButton('', '', renderCandidatePane);
-  // Items that open a pane end in "…", as in Apple's menus.
-  manualSearchButtonEl = toolButton('歌詞を検索…', 'search', renderManualSearchPane);
-  editLyricsButtonEl = toolButton('歌詞を編集…', 'pencil', renderLyricsEditPane);
-  lyricsFindButtonEl = toolButton('歌詞から言葉を探す…', 'find', renderLyricsFindPane);
-  localLyricsButtonEl = toolButton('歌詞を追加…', 'plus', renderLocalLyricsPane);
-  localLyricsButtonEl.classList.add('ytmls-local-lyrics-button');
-  const {more, moreToggle} = createMoreMenu([
-    lyricsFindButtonEl,
-    manualSearchButtonEl,
-    localLyricsButtonEl,
-    editLyricsButtonEl
-  ]);
+  manualSearchButtonEl = toolButton('歌詞を検索', 'search', renderManualSearchPane);
+  editLyricsButtonEl = toolButton('歌詞を編集', 'pencil', renderLyricsEditPane);
+  lyricsFindButtonEl = toolButton('歌詞の中を探す', 'find', renderLyricsFindPane);
+  localLyricsButtonEl = toolButton('歌詞を追加', 'plus', renderLocalLyricsPane);
+  const {more, moreToggle} = createMoreMenu({
+    view: [lyricsFindButtonEl],
+    fix: [editLyricsButtonEl],
+    source: [manualSearchButtonEl, localLyricsButtonEl]
+  });
   candidateButtonEl.addEventListener('click', () => closeMoreMenu(more));
   lyricsToolsEl = panelPart('div', {id: 'ytmls-tools'}, candidateButtonEl, more);
 
@@ -36,6 +33,12 @@ function createPanel() {
   renderLines();
 }
 
+// A round field of a small pane, with a sign at its left (search, song, artist, ruby) in place of a label.
+function pillField(icon, control) {
+  const field = panelPart('label', {className: 'ytmls-pill-field'}, control);
+  field.dataset.icon = icon;
+  return field;
+}
 function panelPart(tag, props, ...children) {
   const el = Object.assign(document.createElement(tag), props);
   if (children.length) el.append(...children);
@@ -55,35 +58,36 @@ function toolButton(label, icon, onClick) {
 }
 
 // ---------- 「…」メニュー ----------
-function createMoreMenu(lyricsButtons) {
+// Short enough to be seen whole (liquid-glass.css lays it out): 表示 as small tiles side by side, the
+// other items two to a row by what they are for: seeing the lyrics, putting these ones right, getting
+// others; 設定 and 診断情報 last. Added later: 全画面で表示 (practice-menu.js), ふりがなを編集 (readings.js)
+// and, unless they are in the player bar (wide windows), タイミング調整 and 読み込み直す (timing-popover.js).
+function createMoreMenu({view, fix, source}) {
   // A round "…" button, like Apple Music's more-actions button (it read "その他" before). The dots are
   // their own element (the summary's ::after holds the glass behind them).
   const moreDots = panelPart('span', {className: 'ytmls-more-dots'});
   moreDots.setAttribute('aria-hidden', 'true');
   moreDots.innerHTML =
     '<svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="4" cy="10" r="1.9"/><circle cx="10" cy="10" r="1.9"/><circle cx="16" cy="10" r="1.9"/></svg>';
-  const moreToggle = panelPart(
-    'summary',
-    {className: 'ytmls-tool-button ytmls-more-dots-button', title: '歌詞のメニュー'},
-    moreDots
-  );
+  const moreToggle = panelPart('summary', {className: 'ytmls-tool-button ytmls-more-dots-button'}, moreDots);
   moreToggle.setAttribute('aria-label', '歌詞のメニュー');
 
-  const lyricsGroup = menuGroup('歌詞の検索・編集', 'ytmls-lyrics-menu');
-  lyricsGroup.append(...lyricsButtons);
   // The menu draws the glass and its rim; the body inside scrolls (so the rim never scrolls away).
   const menuBody = panelPart(
     'div',
     {className: 'ytmls-more-body'},
-    menuGroup('表示', 'ytmls-practice-controls'),
-    menuGroup('再生・同期', 'ytmls-playback-menu'),
-    lyricsGroup
+    menuGroup('表示', 'ytmls-practice-controls', [
+      panelPart('div', {className: 'ytmls-menu-label', textContent: '表示'})
+    ]),
+    menuGroup('見る', 'ytmls-view-menu', view),
+    menuGroup('直す', 'ytmls-lyrics-menu', fix),
+    menuGroup('別の歌詞にする', 'ytmls-source-menu', source)
   );
   const menu = panelPart('div', {className: 'ytmls-more-menu'}, menuBody);
   const more = panelPart('details', {id: 'ytmls-more'}, moreToggle, menu);
   const diagnosticDetails = createDiagnostics();
   // The extension's settings, in the middle of the page (settings-overlay.js).
-  const settingsButton = panelButton('設定…', 'gear', 'ytmls-tool-button', () => {
+  const settingsButton = panelButton('設定', 'gear', 'ytmls-tool-button', () => {
     closeMoreMenu(more);
     openSettingsOverlay();
   });
@@ -98,21 +102,21 @@ function createMoreMenu(lyricsButtons) {
     )
   );
 
-  for (const button of lyricsButtons) button.addEventListener('click', () => closeMoreMenu(more));
+  for (const button of [...view, ...fix, ...source]) button.addEventListener('click', () => closeMoreMenu(more));
   bindMoreMenu(more, moreToggle, menu, diagnosticDetails);
   return {more, moreToggle};
 }
 
-function menuGroup(title, id) {
-  const label = panelPart('div', {className: 'ytmls-menu-label', id: `${id}-label`, textContent: title});
-  const group = panelPart('div', {id, className: 'ytmls-menu-group'}, label);
+// The group's name is for screen readers only (lines between the groups set them apart).
+function menuGroup(title, id, children) {
+  const group = panelPart('div', {id, className: 'ytmls-menu-group'}, ...children);
   group.setAttribute('role', 'group');
-  group.setAttribute('aria-labelledby', label.id);
+  group.setAttribute('aria-label', title);
   return group;
 }
 
 function createDiagnostics() {
-  diagnosticsSummaryEl = panelPart('span', {className: 'ytmls-diagnostics-summary'});
+  diagnosticsSummaryEl = panelPart('dl', {className: 'ytmls-diagnostics-summary'});
   diagnosticsCopyButtonEl = panelButton('診断情報をコピー', 'copy', 'ytmls-diagnostics-button', () =>
     copyDiagnostics(false)
   );
@@ -150,10 +154,17 @@ function bindMoreMenu(more, moreToggle, menu, diagnosticDetails) {
     closeMoreMenu(more);
   });
   document.addEventListener('click', event => {
-    if (more.open && !more.contains(event.target)) closeMoreMenu(more);
+    if (!more.open || more.contains(event.target)) return;
+    // In the fullscreen view, a click on the page underneath is not the person's: the lyrics tab opened
+    // by itself there (auto-open.js) closed the menu while it was being read.
+    const view = more.closest('#ytmls-fullscreen');
+    if (view && !view.contains(event.target)) return;
+    closeMoreMenu(more);
   });
   more.addEventListener('keydown', event => {
-    if (event.key === 'Escape') {
+    // Closed already (its button keeps the focus): this Escape is for what is behind, such as the
+    // fullscreen view, which could not be closed by it any more.
+    if (event.key === 'Escape' && more.open) {
       closeMoreMenu(more);
       moreToggle.focus();
       event.stopPropagation();
@@ -164,10 +175,6 @@ function bindMoreMenu(more, moreToggle, menu, diagnosticDetails) {
       diagnosticDetails.open = false;
       return;
     }
-    // As tall as the window allows below it, so the whole menu shows (it scrolls only when it cannot).
-    menu.style.maxHeight = '';
-    const top = menu.getBoundingClientRect().top;
-    if (top > 0) menu.style.maxHeight = `${Math.max(240, Math.floor(window.innerHeight - top - 12))}px`;
     fitMoreMenu(more, menu);
     if (typeof updateHelpfulUi === 'function') updateHelpfulUi();
   });
@@ -230,25 +237,8 @@ function bindToolsPane(moreToggle) {
       toolPaneAnchor?.isConnected && toolPaneAnchor.getClientRects().length ? toolPaneAnchor : candidateButtonEl;
     if (typeof glassMorph !== 'function' || !glassMorphAllowed(lyricsToolsPaneEl)) return false;
     const mode = lyricsToolsPaneMode;
-    // Lift the pane out of the layout where it is, so the lyrics move back at once and the
-    // glass shrinks over them (instead of leaving a gap that closes with a jump at the end).
     const pane = lyricsToolsPaneEl;
-    const lifted = {
-      position: 'absolute',
-      top: `${pane.offsetTop}px`,
-      left: `${pane.offsetLeft}px`,
-      width: `${pane.offsetWidth}px`,
-      height: `${pane.offsetHeight}px`,
-      margin: '0',
-      zIndex: '31'
-    };
-    if (pane.offsetParent) Object.assign(pane.style, lifted);
-    pane.style.pointerEvents = 'none';
-    const unlift = () => {
-      for (const key of ['position', 'top', 'left', 'width', 'height', 'margin', 'z-index', 'pointer-events']) {
-        pane.style.removeProperty(key);
-      }
-    };
+    const unlift = liftPane(pane);
     glassMorph(pane, anchor, {
       closing: true,
       onCancel: unlift,
@@ -282,13 +272,21 @@ function bindToolsPane(moreToggle) {
     },
     true
   );
-  // Escape closes the pane, but not while a Japanese conversion is open or a field is in use
-  // (Escape there belongs to the IME or the field, and closing would drop unsaved text).
+  // Escape closes the pane from its fields too, but not while a Japanese conversion or a list of choices
+  // is open (Escape is for them), nor with something typed and not saved: the note says how to leave.
+  // Pressing an empty part of the pane keeps the focus in it.
+  lyricsToolsPaneEl.tabIndex = -1;
   lyricsToolsPaneEl.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
-    if (event.target.closest?.("input, textarea, select, [contenteditable='true']")) return;
+    const list = event.target.closest?.('select');
+    if (list && CSS.supports('selector(:open)') && list.matches(':open')) return;
     if (lyricsToolsPaneEl.hidden || candidateSaveBusy) return;
     event.stopPropagation();
+    if (lyricsToolsPaneUnsaved?.()) {
+      const note = lyricsToolsPaneEl.querySelector('.ytmls-tools-note');
+      if (note) note.textContent = '未保存です。やめるときは × で閉じます。';
+      return;
+    }
     if (!closeToolPaneByHand() && lyricsToolsPaneEl.dataset.morphing !== 'closing') closeLyricsToolsPane();
     (toolPaneAnchor?.isConnected ? toolPaneAnchor : candidateButtonEl)?.focus();
   });

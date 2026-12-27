@@ -1,6 +1,8 @@
-let managerBusy = false;
 let savedTracks = [];
-let displayedLimit = 50;
+// The list starts short; each press of the button under it brings 50 more.
+const FIRST_TRACKS = 10;
+const MORE_TRACKS = 50;
+let displayedLimit = FIRST_TRACKS;
 const selectedTracks = new Set();
 const TYPE_LABELS = [
   '補正',
@@ -17,9 +19,6 @@ async function mutateData(payload) {
   if (!response?.ok) throw new Error(response?.error || '保存処理に失敗しました。');
   return response.data;
 }
-function formatBytes(bytes) {
-  return bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(2)} MB`;
-}
 async function refreshSavedTracks() {
   await mutateData({action: 'migrateReadings'});
   const data = await storageGet(chrome.storage.local, LOCAL_KEYS);
@@ -29,44 +28,18 @@ async function refreshSavedTracks() {
     if (!map || typeof map !== 'object' || Array.isArray(map)) return;
     for (const [id, entry] of Object.entries(map)) {
       if (!entry) continue;
-      const record = tracks.get(id) || {id, title: '', artist: '', types: [], bytes: 0, updatedAt: 0, pinned: false};
+      const record = tracks.get(id) || {id, title: '', artist: '', types: [], updatedAt: 0, pinned: false};
       const metadata = entry.title ? entry : Object.values(entry.candidates || {}).find(value => value?.title) || entry;
       record.title ||= metadata.title || '';
       record.artist ||= metadata.artist || '';
       record.updatedAt = Math.max(record.updatedAt, Number(entry.updatedAt || metadata.updatedAt || 0));
       record.pinned ||= key === 'ytmlsPinnedLyricsV200';
       record.types.push(TYPE_LABELS[index]);
-      record.bytes += new Blob([JSON.stringify({[id]: entry})]).size;
       tracks.set(id, record);
     }
   });
   savedTracks = [...tracks.values()].sort((a, b) => (a.title || a.id).localeCompare(b.title || b.id, 'ja'));
   for (const id of selectedTracks) if (!tracks.has(id)) selectedTracks.delete(id);
-  const sizes = await Promise.all(
-    [LOCAL_KEYS, null].map(
-      keys =>
-        new Promise((resolve, reject) => {
-          chrome.storage.local.getBytesInUse(keys, bytes => {
-            if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
-            else resolve(bytes);
-          });
-        })
-    )
-  );
-  // Summary at the top: the number of songs, their data, and how much of all local storage it is.
-  const setText = (id, text) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = text;
-  };
-  setText('savedCount', String(savedTracks.length));
-  setText('savedBytes', formatBytes(sizes[0]));
-  setText(
-    'storageUsage',
-    `青い部分が曲のデータです。拡張機能が使っている量は全体で ${formatBytes(sizes[1])}（歌詞のキャッシュなどを含む）。`
-  );
-  document
-    .getElementById('storageMeter')
-    ?.style.setProperty('--fill', `${sizes[1] ? Math.max(2, Math.min(100, (sizes[0] / sizes[1]) * 100)) : 0}%`);
   renderSavedTracks();
 }
 function updateSelectionCount() {
@@ -74,13 +47,24 @@ function updateSelectionCount() {
   document.getElementById('selectionCount').textContent = text;
   document.getElementById('listSelectionCount').textContent = selectedTracks.size ? `${text}中` : '';
   document.getElementById('deleteTracks').disabled = managerBusy || selectedTracks.size === 0;
+  // The bar comes with the first song chosen, and stays for the list's messages (without its button).
+  const chosen = selectedTracks.size > 0;
+  document.getElementById('deleteBar').hidden = !chosen && !listStatusEl.textContent;
+  document.getElementById('deleteText').hidden = !chosen;
+  document.getElementById('deleteTracks').hidden = !chosen;
   const all = document.getElementById('selectAllTracks');
-  const selectedVisible = visibleTrackIds.filter(id => selectedTracks.has(id)).length;
-  all.checked = visibleTrackIds.length > 0 && selectedVisible === visibleTrackIds.length;
-  all.indeterminate = selectedVisible > 0 && selectedVisible < visibleTrackIds.length;
-  all.disabled = managerBusy || visibleTrackIds.length === 0;
+  const selected = matchingTrackIds.filter(id => selectedTracks.has(id)).length;
+  all.checked = matchingTrackIds.length > 0 && selected === matchingTrackIds.length;
+  all.indeterminate = selected > 0 && selected < matchingTrackIds.length;
+  all.disabled = managerBusy || matchingTrackIds.length === 0;
 }
-let visibleTrackIds = [];
+// Every song of the view and search, also those still behind さらに表示: すべて選択 means all of them.
+let matchingTrackIds = [];
+// The list's messages, in the bar at the bottom.
+function showListStatus(message, type = '') {
+  showStatus(message, type, listStatusEl);
+  updateSelectionCount();
+}
 function shortDate(time) {
   const date = new Date(time);
   return date.getFullYear() === new Date().getFullYear()
@@ -122,8 +106,7 @@ function savedTrackRow(track) {
       element('time', {
         className: 'track-date',
         dateTime: updated.toISOString(),
-        textContent: shortDate(track.updatedAt),
-        title: `更新 ${updated.toLocaleString('ja-JP')}`
+        textContent: shortDate(track.updatedAt)
       })
     );
   }
@@ -136,18 +119,13 @@ function savedTrackRow(track) {
   });
   open.setAttribute('aria-label', `${name}をYouTube Musicで開く`);
   side.append(open);
-  const row = element(
-    'label',
-    {className: 'saved-track', title: `曲ID：${track.id}／約${formatBytes(track.bytes)}`},
-    checkbox,
-    main,
-    side
-  );
+  const row = element('label', {className: 'saved-track'}, checkbox, main, side);
   row.dataset.selected = String(checkbox.checked);
   checkbox.addEventListener('change', () => {
     if (checkbox.checked) selectedTracks.add(track.id);
     else selectedTracks.delete(track.id);
     row.dataset.selected = String(checkbox.checked);
+    showStatus('', '', listStatusEl);
     updateSelectionCount();
   });
   return row;
@@ -163,23 +141,29 @@ function renderSavedTracks() {
   );
   if (mode !== 'name') visible.sort((a, b) => b.updatedAt - a.updatedAt);
   const shown = visible.slice(0, displayedLimit);
-  visibleTrackIds = shown.map(track => track.id);
+  matchingTrackIds = visible.map(track => track.id);
   const rows = shown.map(savedTrackRow);
   if (!visible.length) {
-    const textContent = query ? '検索に一致する曲はありません。' : '保存した曲はまだありません。';
+    const textContent = query
+      ? '検索に一致する曲はありません。'
+      : mode === 'pinned' && savedTracks.length
+        ? 'お気に入り（固定した歌詞）の曲はまだありません。'
+        : '保存した曲はまだありません。';
     rows.push(element('p', {className: 'saved-empty', textContent}));
   }
   document.getElementById('savedTracks').replaceChildren(...rows);
   document.getElementById('visibleTrackCount').textContent =
     visible.length > shown.length ? `${shown.length} / ${visible.length}曲を表示` : `${visible.length}曲`;
-  // The last row of the list, saying how many more it brings (up to 50).
+  // The last row of the list, saying how many more it brings and how many are left.
   const more = document.getElementById('loadMoreTracks');
-  more.hidden = visible.length <= displayedLimit;
-  if (!more.hidden) more.textContent = `さらに${Math.min(50, visible.length - displayedLimit)}曲を表示`;
+  const left = visible.length - shown.length;
+  more.hidden = left === 0;
+  more.textContent = left > MORE_TRACKS ? `さらに${MORE_TRACKS}曲を表示（残り${left}曲）` : `残りの${left}曲を表示`;
   updateSelectionCount();
 }
 document.getElementById('selectAllTracks').addEventListener('change', event => {
-  for (const id of visibleTrackIds) {
+  showStatus('', '', listStatusEl);
+  for (const id of matchingTrackIds) {
     if (event.target.checked) selectedTracks.add(id);
     else selectedTracks.delete(id);
   }
@@ -187,12 +171,14 @@ document.getElementById('selectAllTracks').addEventListener('change', event => {
 });
 document.getElementById('trackFilter').addEventListener('input', () => {
   selectedTracks.clear();
-  displayedLimit = 50;
+  showStatus('', '', listStatusEl);
+  displayedLimit = FIRST_TRACKS;
   renderSavedTracks();
 });
 document.getElementById('trackView').addEventListener('change', () => {
   selectedTracks.clear();
-  displayedLimit = 50;
+  showStatus('', '', listStatusEl);
+  displayedLimit = FIRST_TRACKS;
   renderSavedTracks();
 });
 // 最近 / お気に入り / 曲名順: a segmented control in front of the (hidden) select.
@@ -206,9 +192,19 @@ for (const button of document.querySelectorAll('.segmented [data-view]')) {
     }
     select.dispatchEvent(new Event('change'));
   });
+  // As in any group of radio buttons: the arrow keys go to the next one.
+  button.addEventListener('keydown', event => {
+    const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const all = [...document.querySelectorAll('.segmented [data-view]')];
+    const next = all[(all.indexOf(button) + step + all.length) % all.length];
+    next.focus();
+    next.click();
+  });
 }
 document.getElementById('loadMoreTracks').addEventListener('click', () => {
-  displayedLimit += 50;
+  displayedLimit += MORE_TRACKS;
   renderSavedTracks();
 });
 document.getElementById('refreshTracks').addEventListener('click', async () => {
@@ -216,7 +212,7 @@ document.getElementById('refreshTracks').addEventListener('click', async () => {
   try {
     await refreshSavedTracks();
   } catch (error) {
-    showStatus(error.message, 'error');
+    showListStatus(error.message, 'error');
   } finally {
     setBusy(false);
   }
@@ -227,28 +223,29 @@ document.getElementById('deleteTracks').addEventListener('click', async () => {
   const names = savedTracks
     .filter(track => selectedTracks.has(track.id))
     .slice(0, 5)
-    .map(track => track.title || track.id)
-    .join('\n');
-  if (
-    !window.confirm(
-      `${ids.length}曲の保存データを本当に削除しますか？\n${names}\n補正・編集・固定歌詞・ローカル歌詞・手動検索条件・手動ふりがな・曲別表示設定・旧版のしおりを削除します。元に戻すにはバックアップが必要です。`
-    )
-  ) {
-    return;
-  }
+    .map(track => track.title || track.id);
+  const agreed = await askConfirm({
+    title: `${ids.length}曲の保存データを削除しますか？`,
+    text: `${names.join('\n')}${ids.length > names.length ? `\nほか${ids.length - names.length}曲` : ''}\n\n補正・歌詞・ふりがななどを全部消します。1時間以内なら元に戻せます。`,
+    action: '削除',
+    destructive: true
+  });
+  if (!agreed || managerBusy) return;
   setBusy(true);
   try {
     await mutateData({action: 'deleteTracks', videoIds: ids});
     selectedTracks.clear();
     await refreshSavedTracks();
-    showStatus(
-      `${ids.length}曲の保存データを削除しました。YouTube Musicを再読み込みしてください。バックアップがあれば復元できます。`,
-      'success'
-    );
+    await showChanged(`${ids.length}曲の保存データを削除しました。`, listStatusEl);
   } catch (error) {
-    showStatus(`削除処理を確認できませんでした: ${error.message} 一覧を更新して確認してください。`, 'error');
+    showListStatus(`削除処理を確認できませんでした: ${error.message} 一覧を更新して確認してください。`, 'error');
   } finally {
     setBusy(false);
   }
 });
-refreshSavedTracks().catch(error => showStatus(`一覧を取得できませんでした: ${error.message}`, 'error'));
+refreshSavedTracks()
+  .then(() => {
+    // Opened at the list (お気に入り・編集履歴を見る): the list was still empty when the browser went there.
+    if (location.hash === '#dataManager') document.getElementById('dataManager').scrollIntoView();
+  })
+  .catch(error => showListStatus(`一覧を取得できませんでした: ${error.message}`, 'error'));

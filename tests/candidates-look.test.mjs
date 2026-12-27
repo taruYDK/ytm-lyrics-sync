@@ -22,17 +22,75 @@ test('candidates button: the count stays a grey badge, also once the search ende
   assert.doesNotMatch(css, /\[data-state="none"\] \.ytmls-count \{/);
 });
 
-test('candidates pane: a quieter list (score under the name, round pin button with a tooltip)', () => {
+test('candidates pane: a quiet list, one line each (name, おすすめ and detail at the right, round pin button)', () => {
   const js = featureSource('lyrics-panel');
   const css = src('extension/styles/liquid-glass.css');
   assert.match(
     js,
-    /className: 'ytmls-recommendation-badge',\s*textContent: 'おすすめ',/,
+    /className: 'ytmls-recommendation-badge',\s*textContent: 'おすすめ'\s*\}/,
     'only the word, on the best candidate (no score)'
   );
   assert.match(js, /\{className: 'ytmls-candidate-sub'\}/);
-  assert.match(js, /paneButton\('', 'ytmls-candidate-pin'[\s\S]*button\.title = pinned \? '固定を解除'/);
-  assert.match(css, /\.ytmls-candidate-pin \{\s*flex: 0 0 34px/);
+  assert.match(js, /paneButton\('', 'ytmls-candidate-pin'[\s\S]*'aria-label', pinned \? `\$\{source\}の固定を解除`/);
+  assert.match(css, /\.ytmls-candidate-pin \{\s*flex: 0 0 30px/);
+  assert.match(css, /\.ytmls-candidate-text \{\s*flex: 1 1 auto;\s*flex-direction: row;/);
+  assert.match(
+    js,
+    /if \(best\) \{[\s\S]{0,140}sub\.prepend\(panelPart\('span', \{className: 'ytmls-recommendation-badge'/
+  );
+  // Decided in one place: older looks were left under the present one, each beaten by the next.
+  const all = fs
+    .readdirSync(new URL('../extension/styles/', import.meta.url))
+    .map(name => src('extension/styles/' + name))
+    .join('\n');
+  assert.equal(all.match(/(?<!\+ )\.ytmls-candidate-row \{/g).length, 1);
+  assert.equal(
+    all.match(/\.ytmls-recommendation-badge \{/g).length,
+    2,
+    "its own colour, and the row's on the chosen one"
+  );
+});
+
+test("歌詞の中を探す: the typed letters take the panes' colour (black on dark glass before), and every match is marked", () => {
+  const css = src('extension/styles/style.css');
+  const js = featureSource('lyrics-panel');
+  assert.match(
+    css,
+    /#ytmls-tools-pane :is\(input\[type="text"\], input\[type="search"\], [^{]*\{[^}]*color: var\(--ytmls-text\);/
+  );
+  assert.match(js, /for \(let at = lineKey\.indexOf\(key\); at >= 0; at = lineKey\.indexOf\(key, from\)\)/);
+});
+
+test('line under the pointer: clear to read at any distance, its time inside the plate, none once the pointer is hidden', () => {
+  const css = src('extension/styles/style.css');
+  assert.match(
+    css,
+    /#ytmls-fullscreen:not\(\.ytmls-full-idle:not\(\.ytmls-full-pointer\)\) \.ytmls-full-line:not\(\.active\):hover \{\s*filter: none !important;\s*opacity: 0?\.85 !important;/
+  );
+  assert.match(css, /#ytmls-panel \.ytmls-line\[data-time\]:hover::before \{\s*top: calc\(var\(--ytmls-time-top,/);
+  assert.match(
+    css,
+    /#ytmls-fullscreen\.ytmls-full-idle:not\(\.ytmls-full-pointer\) \.ytmls-full-line\[data-time\]:hover::after \{\s*content: none;/
+  );
+});
+
+test("red buttons under the pointer: darker (the pane's light is over them too), and deleting stays red", () => {
+  const css = src('extension/styles/liquid-glass.css');
+  for (const name of ['tools-primary', 'track-offset-tap'])
+    assert.match(css, new RegExp(`\\.ytmls-${name}:not\\(#_\\):hover[^{]*\\{\\s*filter: brightness\\(0\\.86\\);`));
+  assert.match(css, /\.ytmls-tools-destructive:not\(#_\):hover:not\(:disabled\) \{\s*color: #ffb8b2 !important;/);
+});
+
+test('lyrics text fields open at the first line', () => {
+  const js = featureSource('lyrics-panel');
+  assert.match(js, /function focusFromTop\(textarea\) \{\s*textarea\.setSelectionRange\(0, 0\);/);
+  assert.equal(js.match(/focusFromTop\(textarea\);/g).length, 2);
+});
+
+test('lyrics edit pane: after a save that failed, 元の歌詞に戻す is pressable only with a saved edit to undo', () => {
+  const js = featureSource('lyrics-panel');
+  assert.match(js, /finally \{\s*save\.disabled = false;\s*reset\.disabled = !savedEdit;/);
+  assert.match(js, /reset\.disabled = !savedEdit;\s*\/\/ 保存 at the right end/);
 });
 
 test('word lift: the sung word glides up a little (transform, not top), not with animations off or without motion', () => {
@@ -78,11 +136,11 @@ test('fullscreen: 閉じる and A−/A+ show only with the pointer near them (or
     js,
     /addEventListener\('pointerleave',\(\)=>\{setNear\('nearSize',false\);setNear\('nearClose',false\);\}\)/
   );
-  assert.match(css, /#ytmls-fullscreen \.ytmls-full-size \{ opacity:0; pointer-events:none;/);
-  assert.match(css, /#ytmls-fullscreen \.ytmls-full-corner \{ opacity:0;/);
+  assert.match(css, /#ytmls-fullscreen \.ytmls-full-size \{ --show:0; --show-time:\.8s; pointer-events:none;/);
+  assert.match(css, /#ytmls-fullscreen \.ytmls-full-corner \{ --show:0;/);
   assert.match(
     css,
-    /#ytmls-fullscreen\[data-near-close="true"\] \.ytmls-full-corner, #ytmls-fullscreen \.ytmls-full-corner:has\(:focus-visible\) \{ opacity:1; transition-duration:\.2s; \}/
+    /#ytmls-fullscreen\[data-near-close="true"\] \.ytmls-full-corner, #ytmls-fullscreen \.ytmls-full-corner:has\(:focus-visible\) \{ --show:1; --show-time:\.2s; \}/
   );
   // Not :focus-within: a button pressed with the mouse keeps focus, and the corner stayed shown.
   assert.doesNotMatch(css, /\.ytmls-full-(?:corner|size):focus-within/);

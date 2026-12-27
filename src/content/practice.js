@@ -30,6 +30,22 @@ function practiceEntry(id = practiceVideoId()) {
 }
 // Settings chosen but not saved yet (shown at once; the save follows).
 const practicePendingSettings = {};
+// A value is pending until the save of its *last* press is done. Going by the value alone, 小 → 大 → 小
+// pressed quickly dropped the last 小 when the first 小 was saved, and 大 showed for a moment.
+const practicePressNumbers = {};
+function holdPracticeSetting(id, key, value) {
+  const name = `${id} ${key}`;
+  const press = (practicePressNumbers[name] = (practicePressNumbers[name] || 0) + 1);
+  practicePendingSettings[id] = {...(practicePendingSettings[id] || {}), [key]: value};
+  // Call once saved: true when nothing was pressed since (the saved settings show it from here).
+  return () => {
+    if (practicePressNumbers[name] !== press) return false;
+    delete practicePressNumbers[name];
+    delete practicePendingSettings[id][key];
+    if (!Object.keys(practicePendingSettings[id]).length) delete practicePendingSettings[id];
+    return true;
+  };
+}
 function practicePrefs() {
   const id = practiceVideoId();
   const prefs = {...practiceGlobal, ...(practiceEntry(id).settings || {}), ...(practicePendingSettings[id] || {})};
@@ -130,7 +146,7 @@ function loadPracticeSettings(area) {
           practiceLoadErrors[area] =
             number < 3
               ? '曲別設定を読み込めませんでした。自動で再試行しています。'
-              : '曲別設定を読み込めませんでした。「この曲の表示設定」から再試行できます。';
+              : '曲別設定を読み込めませんでした。ページを再読み込みしてください。';
           reportPracticeLoadError();
           if (number < 3) setTimeout(() => attempt(number + 1), [500, 1500, 3000][number]);
           else resolve(false);
@@ -173,11 +189,6 @@ function loadPracticeSettings(area) {
   return operation;
 }
 function initPracticeStorage() {
-  document.addEventListener('fullscreenchange', () => {
-    if (practiceFullscreen?.dataset.native === 'true' && document.fullscreenElement !== practiceFullscreen) {
-      closePracticeFullscreen(false);
-    }
-  });
   void loadPracticeSettings('local');
   void loadPracticeSettings('sync');
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -242,13 +253,16 @@ function handlePracticeFullscreenSpace(event) {
   const target = event.target;
   if (
     target?.isContentEditable ||
-    target?.closest?.('input,textarea,select,[role="textbox"],.ytmls-full-close,.ytmls-full-size button')
+    target?.closest?.(
+      'input,textarea,select,[role="textbox"],.ytmls-full-close,.ytmls-full-size button,#ytmls-settings-overlay'
+    )
   ) {
     return;
   }
-  // Reached with the keyboard: Space presses the "…" menu's rows and the next-song card. After a click
+  // Reached with the keyboard: Space presses the "…" menu's rows, the next-song card and 曲／動画／歌詞. After a click
   // on them it still plays and pauses.
-  if (target?.matches?.(':focus-visible') && target.closest('#ytmls-more, .ytmls-outro-next')) return;
+  if (target?.matches?.(':focus-visible') && target.closest('#ytmls-more, .ytmls-outro-next, .ytmls-full-video'))
+    return;
   box.spaceHandled = true;
   event.preventDefault();
   event.stopImmediatePropagation();
@@ -360,9 +374,7 @@ function sayTranslationFailed(prep, own) {
   if (!own && translationAskedFor.has(prep.source)) return;
   translationAskedFor.add(prep.source);
   showTranslationNotice(
-    prep.availability === 'available'
-      ? '和訳の一部を作れませんでした'
-      : '「…」メニューの「和訳」を入れ直すと、翻訳の準備（言語データのダウンロード）を始めます'
+    prep.availability === 'available' ? '和訳の一部を作れませんでした' : '「…」メニューの「和訳」を入れ直してください'
   );
 }
 // A translation notice above the lyrics goes away by itself after a few seconds (unless it is a
@@ -370,7 +382,7 @@ function sayTranslationFailed(prep, own) {
 let translationNoticeTimer = 0;
 const translationAskedFor = new Set(); // languages already told about (on for every song)
 function showTranslationNotice(text, keep = false) {
-  // With the "…" menu open the 和訳 row says it, so no second copy under the buttons.
+  // With the "…" menu open the line under its tiles says it, so no second copy under the buttons.
   const menuOpen = Boolean(lyricsToolsEl?.querySelector('#ytmls-more')?.open);
   showLyricsReadingStatus(menuOpen ? '' : text);
   showTranslationMenuNote(text);
@@ -383,21 +395,19 @@ function showTranslationNotice(text, keep = false) {
     if (note && note.textContent === text) showTranslationMenuNote('');
   }, 5000);
 }
-// The same note as a second line in the 和訳 row, for when the "…" menu is open and covers the one
+// The same note as a line under the menu's tiles (和訳 is the last of them), for when the "…" menu is open and covers the one
 // under the buttons.
 function showTranslationMenuNote(text) {
-  const name = lyricsToolsEl?.querySelector(
-    '#ytmls-practice-controls > button[data-setting="showTranslation"] .ytmls-menu-name'
-  );
-  if (!name) return;
-  let note = name.querySelector('#ytmls-translation-note');
+  const tile = lyricsToolsEl?.querySelector('#ytmls-practice-controls > button[data-setting="showTranslation"]');
+  if (!tile) return;
+  let note = lyricsToolsEl.querySelector('#ytmls-translation-note');
   if (!note) {
     if (!text) return;
     note = document.createElement('span');
     note.id = 'ytmls-translation-note';
     note.className = 'ytmls-menu-sub';
     note.setAttribute('role', 'status');
-    name.append(note);
+    tile.after(note);
   }
   note.textContent = text;
   note.hidden = !text;
@@ -413,9 +423,9 @@ async function startLyricsTranslationFromClick(lines) {
   }
   const downloading = prep.availability !== 'available';
   if (downloading) {
-    showTranslationNotice('和訳の準備をしています（初回は言語データのダウンロードに少し時間がかかります）…', true);
+    showTranslationNotice('和訳を準備中…（初回は少し時間がかかります）', true);
     lyricsTranslationProgress = loaded =>
-      showTranslationNotice(`和訳の言語データをダウンロード中… ${Math.round(loaded * 100)}%`, true);
+      showTranslationNotice(`和訳をダウンロード中… ${Math.round(loaded * 100)}%`, true);
   }
   try {
     await lyricsTranslator(prep.source);

@@ -321,7 +321,7 @@ function clickLyricsTab(tab) {
 // YouTube MusicのタブDOM/selected属性の揺れに備えて、ラベル・paper-tabsのselected・
 // page-type renderer・タブ並びの4経路で現在タブを判定する。
 const AUTO_LYRICS_IDLE_DELAY_MS = 2000;
-// Mac-style screen: the Now Playing page is lyrics-first, so the lyrics come up sooner.
+// A little longer in the Mac-style screen.
 const AUTO_LYRICS_MAC_DELAY_MS = 2500;
 const AUTO_LYRICS_RETRY_MS = 450;
 
@@ -531,10 +531,7 @@ function isNextContentViewActive() {
 }
 
 function resetLyricsAutoOpenIdle() {
-  STATE.lyricsAutoOpenToken += 1;
   STATE.lyricsAutoOpenExpectedVideoId = '';
-  STATE.lyricsAutoOpenUntil = 0;
-  STATE.lyricsAutoOpenSelectedSince = 0;
   STATE.lyricsAutoOpenArmedAt = 0;
   STATE.lyricsAutoOpenLastClickAt = 0;
 }
@@ -589,17 +586,10 @@ function armLyricsAutoOpenIfNeeded(expectedVideoId = '') {
 
   const now = performance.now();
   const activeVideoId = String(expectedVideoId || getAuthoritativeVideoId() || '');
-  if (!STATE.lyricsAutoOpenArmedAt) {
-    // 次のコンテンツを検出した瞬間から2秒。検出より前の操作は影響させない。
-    STATE.lyricsAutoOpenArmedAt = now;
-    STATE.lyricsAutoOpenExpectedVideoId = activeVideoId;
-    STATE.lyricsAutoOpenLastClickAt = 0;
-  } else if (
-    activeVideoId &&
-    STATE.lyricsAutoOpenExpectedVideoId &&
-    activeVideoId !== STATE.lyricsAutoOpenExpectedVideoId
-  ) {
-    // 曲が変わったら新しい曲として2秒を数え直す。
+  // 次のコンテンツを検出した瞬間から2秒（検出より前の操作は影響させない）。曲が変わったら数え直す。
+  const newSong =
+    activeVideoId && STATE.lyricsAutoOpenExpectedVideoId && activeVideoId !== STATE.lyricsAutoOpenExpectedVideoId;
+  if (!STATE.lyricsAutoOpenArmedAt || newSong) {
     STATE.lyricsAutoOpenArmedAt = now;
     STATE.lyricsAutoOpenExpectedVideoId = activeVideoId;
     STATE.lyricsAutoOpenLastClickAt = 0;

@@ -93,7 +93,7 @@ function glassBeadResting(state) {
 // opts (all optional) let it run on controls that are not buttons, such as YouTube Music's tabs:
 // items() lists the choices, isSelected / isDisabled read them, activate picks one, watch names the
 // attributes that change when the choice changes, settleMs waits for a page that selects later, and
-// enabled() can switch the whole behavior off.
+// enabled() can switch the whole behavior off. signal ends its listeners on the window.
 function attachGlassSegment(group, opts = {}) {
   if (!group || group.glassSegment) return group?.glassSegment;
   const isSelected = opts.isSelected || (item => item.getAttribute('aria-pressed') === 'true');
@@ -486,10 +486,20 @@ function attachGlassSegment(group, opts = {}) {
     stopWatching();
     endDrag(true);
   }
+  // The playing screen closing under a press (it keeps its size, so nothing else tells).
+  const pageWatch = new MutationObserver(([change]) => {
+    const layout = change.target;
+    if (!layout.hasAttribute('player-page-open') && !layout.hasAttribute('player-fullscreened')) letGo();
+  });
   function startWatching() {
     for (const type of watched) window.addEventListener(type, onWindowPointer, true);
+    const layout = group.closest?.('ytmusic-app-layout');
+    if (layout) {
+      pageWatch.observe(layout, {attributes: true, attributeFilter: ['player-page-open', 'player-fullscreened']});
+    }
   }
   function stopWatching() {
+    pageWatch.disconnect();
     for (const type of watched) window.removeEventListener(type, onWindowPointer, true);
   }
   function noteEnd(how) {
@@ -558,9 +568,30 @@ function attachGlassSegment(group, opts = {}) {
     if (state.dragging) measure();
   };
   if (typeof window !== 'undefined' && window.addEventListener) {
-    window.addEventListener('scroll', remeasure, {capture: true, passive: true});
-    window.addEventListener('resize', remeasure, {passive: true});
+    // signal: a control that is taken away again (the fullscreen lyrics') ends them.
+    window.addEventListener('scroll', remeasure, {capture: true, passive: true, signal: opts.signal});
+    window.addEventListener('resize', remeasure, {passive: true, signal: opts.signal});
   }
+  // Gone while it was pressed (Escape closes the menu or the fullscreen lyrics it is in): its lifted
+  // drop, which is on the page itself, goes with it, and the release chooses nothing.
+  function letGo() {
+    if (!state.dragging && !lens) return;
+    stopWatching();
+    press = null;
+    state.dragging = false;
+    state.lift = state.liftTarget = state.vlift = 0;
+    delete group.dataset.dragging;
+    markUnder(null);
+    cancelAnimationFrame(state.frame);
+    state.frame = 0;
+    hideLens();
+  }
+  opts.signal?.addEventListener('abort', letGo);
+  // A closed menu keeps the size of what is in it: its own event tells.
+  const menu = group.closest?.('details');
+  menu?.addEventListener('toggle', () => {
+    if (!menu.open) letGo();
+  });
 
   // Follow the saved size (it changes after storage writes and in other tabs) and the layout.
   if (typeof MutationObserver === 'function') {
@@ -583,7 +614,12 @@ function attachGlassSegment(group, opts = {}) {
       attributeFilter: opts.watch || ['aria-pressed']
     });
   }
-  if (typeof ResizeObserver === 'function') new ResizeObserver(() => sync(false)).observe(group);
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => {
+      if (!group.offsetWidth) letGo();
+      sync(false);
+    }).observe(group);
+  }
   sync(false);
   glassSegmentAttachCount += 1;
   group.glassSegment = {sync, state, thumb};
@@ -731,6 +767,29 @@ function ytmAvDisabled(toggle, button) {
     Boolean(el && (el.disabled || el.hasAttribute?.('disabled') || el.getAttribute?.('aria-disabled') === 'true'));
   return Boolean(toggle?.hasAttribute('toggle-disabled') || toggle?.hasAttribute('disabled') || off(button));
 }
+// Neither side can be changed to.
+function ytmAvUnavailable(toggle, song, video) {
+  const [noSong, noVideo] = [song, video].map(button => ytmAvDisabled(toggle, button));
+  return (noSong && noVideo) || (noVideo && ytmAvSelected(song)) || (noSong && ytmAvSelected(video));
+}
+// 「曲／動画」ボタン hidden in the settings: a song left on its video would have no way back, so it is
+// put on the song side. Pressed once for each song (never again and again when YouTube Music does
+// not follow); something with only a video keeps it.
+let avSongPressedFor = '';
+function keepSongSide() {
+  if (!STATE.enabled || STATE.showAvToggle !== false) {
+    avSongPressedFor = '';
+    return;
+  }
+  const toggle = ytmPart('ytmusic-player-page')?.querySelector('ytmusic-av-toggle');
+  const song = toggle?.querySelector('.song-button');
+  const video = toggle?.querySelector('.video-button');
+  if (!song || !video || !ytmAvSelected(video) || ytmAvDisabled(toggle, song)) return;
+  const id = String(getAuthoritativeVideoId() || '');
+  if (!id || id === avSongPressedFor) return;
+  avSongPressedFor = id;
+  song.click();
+}
 function ensureYtmAvToggleGlass() {
   if (!document.documentElement?.classList.contains('music-glass')) return null;
   const toggle = ytmPart('ytmusic-player-page')?.querySelector('ytmusic-av-toggle');
@@ -741,12 +800,7 @@ function ensureYtmAvToggleGlass() {
   // The chosen side's label is white (marked here: playback-mode may be missing or named differently).
   for (const button of [song, video]) button.classList.toggle('ytmls-av-on', ytmAvSelected(button));
   // The whole switch looks unavailable when neither side can be chosen.
-  toggle.classList.toggle(
-    'ytmls-av-unavailable',
-    (ytmAvDisabled(toggle, song) && ytmAvDisabled(toggle, video)) ||
-      (ytmAvDisabled(toggle, video) && ytmAvSelected(song)) ||
-      (ytmAvDisabled(toggle, song) && ytmAvSelected(video))
-  );
+  toggle.classList.toggle('ytmls-av-unavailable', ytmAvUnavailable(toggle, song, video));
   if (group.glassSegment) return group.glassSegment;
   toggle.classList.add('ytmls-av-glass');
   group.classList.add('ytmls-av-segment');

@@ -8,14 +8,13 @@
   // Part: state.js
 'use strict';
 const root = document.documentElement;
-const defaults = {appleShellEnabled: true, appleAmbientEnabled: true, appleSideAutohide: true, appleAlbumButtons: true};
+const defaults = {appleShellEnabled: true, appleAmbientEnabled: true, appleSideAutohide: true};
 let wanted = true;
 // Parts of the screen that can be switched off in the settings.
-const options = {ambient: true, autohide: true, album: true};
+const options = {ambient: true, autohide: true};
 function readOptions(stored) {
   if ('appleAmbientEnabled' in stored) options.ambient = stored.appleAmbientEnabled !== false;
   if ('appleSideAutohide' in stored) options.autohide = stored.appleSideAutohide !== false;
-  if ('appleAlbumButtons' in stored) options.album = stored.appleAlbumButtons !== false;
 }
 let settingsLoaded = false; // stay off until the saved switch is known (no flash when it is off)
 let extensionEnabled = true;
@@ -52,6 +51,7 @@ const ICONS = {
   sidebar: svg(
     '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M9.5 5v14"/><path d="M5.8 8.5h1.6M5.8 11h1.6"/>'
   ),
+  down: svg('<path d="m6 9.5 6 6 6-6"/>'),
   menu: svg('<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>'),
   play: svg('<path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8A.8.8 0 0 0 8 5.2z"/>', true),
   pause: svg(
@@ -110,11 +110,24 @@ const q = selector => {
   else found.delete(selector);
   return el;
 };
-const playerBar = () => q('ytmusic-player-bar');
+// The player bar: YouTube Music gives some visitors a newly built one (<ytmusic-miniplayer>, late 2026),
+// where the same parts have other names. Every look into the bar names both.
+const playerBar = () => q('ytmusic-player-bar') || q('ytmusic-miniplayer');
+const BAR_TITLE = '.title, .ytmusicTrackInfoTitle';
+const BAR_BYLINE = '.byline, .ytmusicTrackInfoByline';
+const BAR_TIME = '.time-info, .ytMusicMiniPlayerTimeInfo';
+const BAR_BUTTONS = {
+  play: '#play-pause-button, .ytmusicPlayerControlsPlayPauseButton',
+  prev: '.previous-button, .ytmusicPlayerControlsPreviousButton',
+  next: '.next-button, .ytmusicPlayerControlsNextButton',
+  shuffle: '.shuffle, .ytmusicPlayerControlsShuffleButton',
+  repeat: '.repeat, .ytmusicPlayerControlsRepeatButton',
+  page: '.toggle-player-page-button'
+};
 const layoutEl = () => q('ytmusic-app-layout');
-function barButton(selector) {
+function barButton(name) {
   const bar = playerBar();
-  return bar ? bar.querySelector(selector) : null;
+  return bar ? bar.querySelector(BAR_BUTTONS[name]) : null;
 }
 // Press one of YouTube Music's (hidden) buttons. If `changed` is given and nothing changed shortly
 // after the click, the button's own "tap" event is sent as well (its Polymer buttons listen for it).
@@ -149,7 +162,7 @@ function repeatMode() {
   if (attr === 'NONE' || attr === 'OFF') return 'off';
   if (attr === 'ALL') return 'all';
   if (attr === 'ONE') return 'one';
-  const label = nativeLabel(barButton('.repeat'));
+  const label = nativeLabel(barButton('repeat'));
   if (!label) return 'off';
   if (/1|one|１/i.test(label)) return 'one';
   if (/オフ|off|なし|無効/i.test(label)) return 'off';
@@ -157,7 +170,7 @@ function repeatMode() {
 }
 // Shuffle: on/off only if YouTube Music shows a pressed state; otherwise it is a one-time action.
 function shuffleState() {
-  const el = barButton('.shuffle');
+  const el = barButton('shuffle');
   const pressed = el?.getAttribute('aria-pressed') ?? el?.querySelector?.('button')?.getAttribute('aria-pressed');
   if (pressed === 'true' || pressed === 'false') return {toggle: true, on: pressed === 'true'};
   if (el?.classList.contains('active') || el?.hasAttribute('active')) return {toggle: true, on: true};
@@ -165,7 +178,7 @@ function shuffleState() {
 }
 // How the shuffle button looks: its labels, pressed marks, classes and icon shape.
 function shuffleSignature() {
-  const el = barButton('.shuffle');
+  const el = barButton('shuffle');
   if (!el) return '';
   const inner = el.querySelector('button');
   const icon = el.querySelector('path');
@@ -194,12 +207,8 @@ function syncShuffleRepeat() {
   if (!ui.repeat) return;
   const mode = repeatMode();
   if (ui.repeat.dataset.mode !== mode) {
-    const before = ui.repeat.dataset.mode;
     ui.repeat.dataset.mode = mode;
     ui.repeat.innerHTML = mode === 'one' ? ICONS.repeatOne : ICONS.repeat;
-    // Turned on (or to one song): the icon hops; the 1 of one song pops in (apple-shell.css).
-    if (before && mode !== 'off') hopIcon(ui.repeat);
-    ui.repeat.classList.toggle('is-one-new', Boolean(before) && mode === 'one');
     ui.repeat.classList.toggle('is-active', mode !== 'off');
     ui.repeat.setAttribute('aria-pressed', String(mode !== 'off'));
   }
@@ -208,8 +217,6 @@ function syncShuffleRepeat() {
     ui.repeat.setAttribute('aria-label', repeatLabel);
   }
   const shuffleIsOn = shuffleOn();
-  if (ui.shuffle.dataset.on === 'false' && shuffleIsOn) hopIcon(ui.shuffle);
-  if (ui.shuffle.dataset.on !== String(shuffleIsOn)) ui.shuffle.dataset.on = String(shuffleIsOn);
   ui.shuffle.classList.toggle('is-active', shuffleIsOn);
   if (ui.shuffle.getAttribute('aria-pressed') !== String(shuffleIsOn)) {
     ui.shuffle.setAttribute('aria-pressed', String(shuffleIsOn));
@@ -219,14 +226,6 @@ function syncShuffleRepeat() {
     ui.shuffle.setAttribute('aria-label', shuffleLabel);
   }
 }
-function flashButton(el) {
-  if (!el) return;
-  el.classList.remove('is-flash');
-  void el.offsetWidth;
-  el.classList.add('is-flash');
-  setTimeout(() => el.classList.remove('is-flash'), 650);
-}
-
 // What a press of a button should change: used to tell whether the click was taken.
 function stateOf(el) {
   return el
@@ -244,7 +243,7 @@ function trackState() {
   const media = currentVideo();
   return [
     lastSnapshot.videoId,
-    playerBar()?.querySelector('.title')?.textContent || '',
+    playerBar()?.querySelector(BAR_TITLE)?.textContent || '',
     media ? media.currentTime < 2 : ''
   ].join('|');
 }
@@ -265,7 +264,7 @@ function pressChanging(el, read) {
 // the first seconds and then jumped on to where it really was.
 const SONG_START_SECONDS = 3;
 function ytmTimes() {
-  const text = playerBar()?.querySelector('.time-info')?.textContent || '';
+  const text = playerBar()?.querySelector(BAR_TIME)?.textContent || '';
   const parts = text.split('/').map(part => part.trim().split(':').map(Number));
   if (parts.length !== 2 || parts.some(p => !p.length || p.some(n => !Number.isFinite(n)))) return null;
   const seconds = p => p.reduce((sum, n) => sum * 60 + n, 0);
@@ -324,7 +323,7 @@ globalThis.ytmlsToolbarProgressDebug = () => {
     `bar=${fill} shown=${ui.elapsed?.textContent || '-'}/${ui.remaining?.textContent || '-'} used=${fmt(pos.time)}/${fmt(pos.duration)} ` +
     `player=${fmt(lastSnapshot.time)}/${fmt(lastSnapshot.duration)} age=${Math.round(performance.now() - lastSnapshot.at)}ms state=${lastSnapshot.state} ` +
     `media=${fmt(Number(media?.currentTime))}/${fmt(Number(media?.duration))} mediaSame=${media === currentVideo()} ` +
-    `ytm=${(playerBar()?.querySelector('.time-info')?.textContent || '-').replace(/\s+/g, ' ').trim()} looping=${Boolean(progressFrame || progressTimer)} seeking=${seeking} error=${toolbarError || '-'}`
+    `ytm=${(playerBar()?.querySelector(BAR_TIME)?.textContent || '-').replace(/\s+/g, ' ').trim()} looping=${Boolean(progressFrame || progressTimer)} seeking=${seeking} error=${toolbarError || '-'}`
   );
 };
 function seekPlayback(time) {
@@ -407,13 +406,13 @@ function toggleMute() {
   syncVolumeControls();
 }
 function likeRenderer() {
-  return playerBar()?.querySelector('ytmusic-like-button-renderer') || null;
+  return playerBar()?.querySelector('ytmusic-like-button-renderer, segmented-like-dislike-button-view-model') || null;
 }
 function likeButton() {
   const renderer = likeRenderer();
   return (
     renderer?.querySelector(
-      '#button-shape-like button, #button-shape-like, .like button, tp-yt-paper-icon-button.like, .like'
+      '#button-shape-like button, #button-shape-like, .like button, tp-yt-paper-icon-button.like, .like, like-button-view-model button'
     ) || null
   );
 }
@@ -430,6 +429,8 @@ function toggleLike() {
 // player sample, the <video>. Previous / next / shuffle / repeat press YouTube Music's buttons.
 const transport = {
   play: () => {
+    // By hand: it shows at once (songPlaying).
+    betweenAt = skipAt = -Infinity;
     if (bridge && lastSnapshot.videoId && performance.now() - lastSnapshot.at < 1500) {
       bridge.send({type: 'toggle-playback', payload: {videoId: lastSnapshot.videoId}});
       return;
@@ -438,20 +439,25 @@ const transport = {
     if (media) {
       if (media.paused) media.play();
       else media.pause();
-    } else press(barButton('#play-pause-button'));
+    } else press(barButton('play'));
   },
-  prev: () => pressChanging(barButton('.previous-button'), trackState),
-  next: () => pressChanging(barButton('.next-button'), trackState),
+  prev: () => {
+    skipAt = performance.now();
+    return pressChanging(barButton('prev'), trackState);
+  },
+  next: () => {
+    skipAt = performance.now();
+    return pressChanging(barButton('next'), trackState);
+  },
   // YouTube Music's shuffle is on/off (press again to stop). Its button may not say which, so
   // what changes on it between the two is learned from our own presses (see shuffleOn).
   shuffle: () => {
-    const el = barButton('.shuffle');
+    const el = barButton('shuffle');
     if (!el) return;
     const before = shuffleSignature();
     const wasOn = shuffleOn();
     pressChanging(el, stateOf);
     shuffleLearned.local = !wasOn;
-    flashButton(ui.shuffle);
     syncShuffleRepeat();
     setTimeout(() => {
       const after = shuffleSignature();
@@ -463,8 +469,7 @@ const transport = {
     }, 700);
   },
   repeat: () => {
-    pressChanging(barButton('.repeat'), stateOf);
-    flashButton(ui.repeat);
+    pressChanging(barButton('repeat'), stateOf);
     setTimeout(syncShuffleRepeat, 150);
     setTimeout(syncShuffleRepeat, 500);
     setTimeout(syncShuffleRepeat, 1000);
@@ -482,7 +487,7 @@ let tipOwner = null;
 // lyric: shown after the time (the progress bar's tip). beside: the tip starts just right of
 // x instead of being centred on it, so the pointer does not cover it (left of x only when there is
 // no room on the right).
-function showTip(text, x, y, hideAfter = 0, owner = null, {lyric = '', beside = false} = {}) {
+function showTip(text, x, y, hideAfter = 0, owner = null, {lyric = '', beside = false, note = false} = {}) {
   tipOwner = owner;
   if (!tipEl || !tipEl.isConnected) {
     tipEl = document.createElement('div');
@@ -496,12 +501,14 @@ function showTip(text, x, y, hideAfter = 0, owner = null, {lyric = '', beside = 
   if (lyricEl.textContent !== lyric) lyricEl.textContent = lyric;
   lyricEl.hidden = !lyric;
   tipEl.classList.toggle('has-lyric', Boolean(lyric));
-  tipEl.classList.toggle('is-beside', beside);
+  tipEl.classList.toggle('is-beside', Boolean(beside));
+  tipEl.classList.toggle('is-note', note);
   // Centred on the point, kept inside the window by its own width (a longer tip, such as the volume
   // with what 曲ごとの音量をそろえる does, ran off the right edge by the volume slider).
   const half = (tipEl.offsetWidth || 48) / 2;
   let leftPx = Math.min(innerWidth - 8 - half, Math.max(8 + half, x));
-  if (beside) {
+  if (beside === 'left') leftPx = Math.max(8, x - 14 - tipEl.offsetWidth);
+  else if (beside) {
     const gap = 32;
     const width = tipEl.offsetWidth; // clear of the pointer (a hand reaches ~20-30 px right of its point)
     leftPx = x + gap + width <= innerWidth - 8 ? x + gap : Math.max(8, x - gap - width);
@@ -517,6 +524,16 @@ function showTip(text, x, y, hideAfter = 0, owner = null, {lyric = '', beside = 
 function hideTip() {
   clearTimeout(tipTimer);
   tipEl?.classList.remove('is-on');
+}
+// A bar that went to another place while held (the page closed, or took another form): the pointer is
+// now over some other point of it, and the volume jumped to 0 or 100.
+function barPlace(el) {
+  const {left, top, width} = el.getBoundingClientRect();
+  return {left, top, width};
+}
+function barMoved(el, held) {
+  const now = barPlace(el);
+  return ['left', 'top', 'width'].some(side => Math.abs(now[side] - held[side]) > 2);
 }
 function createVolumeControl(className = '') {
   const wrap = document.createElement('div');
@@ -535,9 +552,12 @@ function createVolumeControl(className = '') {
   slider.innerHTML =
     '<span class="ytmls-am-volume-track"><span class="ytmls-am-volume-fill"></span></span><span class="ytmls-am-volume-knob"></span>';
   let dragging = false;
+  let held = null;
   let hovering = false;
+  let pointerX = 0;
   // The volume as a number under the knob: while the pointer is over the slider or it is dragged,
-  // and for a moment after the wheel or a key changed it.
+  // and for a moment after the wheel or a key changed it. With the pointer there, left of the pointer:
+  // an arrow reaches right and down from its point, and hid a number under the knob.
   const tip = (hideAfter = 0) => {
     const rect = slider.getBoundingClientRect();
     if (!rect.width) return;
@@ -547,22 +567,27 @@ function createVolumeControl(className = '') {
     try {
       level = muted ? '' : String(globalThis.ytmlsSongLevelNote?.() || '');
     } catch (_) {}
+    const pointed = hovering || dragging;
     showTip(
       muted ? '消音' : `${volume}%`,
-      rect.left + rect.width * (muted ? 0 : volume / 100),
-      rect.bottom + 6,
+      pointed
+        ? Math.min(rect.right, Math.max(rect.left, pointerX))
+        : rect.left + rect.width * (muted ? 0 : volume / 100),
+      tipAbove(slider) ?? (slider.closest('.ytmls-am-capsule') || slider).getBoundingClientRect().bottom + 6,
       hideAfter,
       slider,
-      {lyric: level}
+      {lyric: level, beside: pointed && 'left', note: true}
     );
   };
   const fromPointer = event => {
     const rect = slider.getBoundingClientRect();
+    pointerX = event.clientX;
     setVolume(((event.clientX - rect.left) / Math.max(1, rect.width)) * 100);
     tip();
   };
-  slider.addEventListener('pointerenter', () => {
+  slider.addEventListener('pointerenter', event => {
     hovering = true;
+    pointerX = event.clientX;
     tip();
   });
   slider.addEventListener('pointerleave', () => {
@@ -570,14 +595,19 @@ function createVolumeControl(className = '') {
     if (!dragging) hideTip();
   });
   slider.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
     dragging = true;
+    held = barPlace(slider);
     slider.setPointerCapture?.(event.pointerId);
     slider.classList.add('is-dragging');
     fromPointer(event);
     event.preventDefault();
   });
   slider.addEventListener('pointermove', event => {
-    if (dragging) fromPointer(event);
+    pointerX = event.clientX;
+    if (dragging && barMoved(slider, held)) end();
+    else if (dragging) fromPointer(event);
+    else if (hovering) tip();
   });
   const end = () => {
     dragging = false;
@@ -648,20 +678,16 @@ function syncVolumeControls() {
 
 globalThis.ytmlsAppleControls = Object.freeze({
   transport,
-  getVolume,
-  setVolume,
-  toggleMute,
-  isLiked,
-  toggleLike,
-  hasLike: () => Boolean(likeButton()),
   // Shuffle and repeat as YouTube Music has them now (the fullscreen lyrics show them too).
   repeatMode: () => repeatMode(),
   shuffleOn: () => shuffleOn(),
-  hasShuffle: () => Boolean(barButton('.shuffle')),
-  hasRepeat: () => Boolean(barButton('.repeat')),
+  hasShuffle: () => Boolean(barButton('shuffle')),
+  hasRepeat: () => Boolean(barButton('repeat')),
   createVolumeControl,
-  syncVolumeControls,
-  icons: ICONS
+  icons: ICONS,
+  songPlaying,
+  betweenSongs,
+  swapIcon: (button, name, from) => swapIcon(button, ICONS[name], from)
 });
 
   // Part: sidebar.js
@@ -710,7 +736,9 @@ function measure() {
 }
 function measureNow() {
   const navRect = visibleRect(q('ytmusic-nav-bar'));
-  if (!navRect || navRect.height < 32 || !playerBar()) return null;
+  // Not the player bar: some visitors have no <ytmusic-player-bar> (see playerBar), and this screen did
+  // not come up at all.
+  if (!navRect || navRect.height < 32 || !layoutEl()) return null;
   let side = 0;
   const drawer = q('tp-yt-app-drawer#guide');
   if (drawer?.hasAttribute('opened') && drawer.hasAttribute('persistent')) {
@@ -810,8 +838,12 @@ function runSearch(query) {
   closeDrawer();
   const onResults = () =>
     location.pathname.startsWith('/search') && new URLSearchParams(location.search).get('q') === text;
+  // Already somewhere else (an artist or a song of the results opened quickly): searching again would
+  // take the person back from there.
+  const from = location.href;
+  const over = () => id !== searchId || location.href !== from || onResults();
   const byField = () => {
-    if (id !== searchId || onResults()) return;
+    if (over()) return;
     const input = q('ytmusic-search-box input#input') || q('ytmusic-search-box input');
     if (!input) {
       location.assign(`/search?q=${encodeURIComponent(text)}`);
@@ -823,9 +855,7 @@ function runSearch(query) {
       new KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, composed: true})
     );
     setTimeout(() => {
-      if (id === searchId && !location.pathname.startsWith('/search')) {
-        location.assign(`/search?q=${encodeURIComponent(text)}`);
-      }
+      if (!over()) location.assign(`/search?q=${encodeURIComponent(text)}`);
     }, 1500);
   };
   if (!bridge) {
@@ -864,7 +894,7 @@ function closeDrawer() {
 // ---------- now playing ----------
 // YouTube Music's own arrow opens and closes the playing screen; without it, its player bar does.
 function pressPageToggle() {
-  if (!press(barButton('.toggle-player-page-button'))) playerBar()?.click();
+  if (!press(barButton('page'))) playerBar()?.click();
 }
 function formatTime(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
@@ -905,7 +935,6 @@ function updateLcdLyric(time, duration) {
   if (!on || ui.lyric.textContent === text) return;
   const first = !ui.lyric.textContent;
   ui.lyric.textContent = text;
-  ui.lyric.title = text;
   if (
     first ||
     typeof ui.lyric.animate !== 'function' ||
@@ -948,8 +977,9 @@ function startProgress() {
   if (!progressFrame && !progressTimer) progressFrame = requestAnimationFrame(progressLoop);
 }
 
-// Icons that change shape the way Apple's do: the old one shrinks and blurs away while the new one
-// grows in with a small overshoot (from = how it leaves: 'shrink', or a direction for 次へ/前へ).
+// Icons that change shape the way Apple's do: the old one shrinks away, then the new one grows in its
+// place with a small overshoot (from = how it leaves: 'shrink', or a direction for 次へ/前へ). One after
+// the other: ‖ and ▶ seen at once were a blur of both.
 // Both lie in the button's one grid cell for the moment; the old one is removed after.
 function swapIcon(button, html, from = 'shrink') {
   const old = button.querySelector(':scope > svg:not(.ytmls-icon-old)');
@@ -958,6 +988,8 @@ function swapIcon(button, html, from = 'shrink') {
     button.innerHTML = html;
     return;
   }
+  // Pressed again before it had grown in: it leaves from as it is now.
+  const {transform, opacity} = getComputedStyle(old);
   old.classList.add('ytmls-icon-old');
   old.setAttribute('aria-hidden', 'true');
   button.insertAdjacentHTML('beforeend', html);
@@ -969,8 +1001,8 @@ function swapIcon(button, html, from = 'shrink') {
         {transform: `translateX(${shift}px)`, opacity: 0}
       ]
     : [
-        {transform: 'none', opacity: 1, filter: 'blur(0)'},
-        {transform: 'scale(.4)', opacity: 0, filter: 'blur(3px)'}
+        {transform, opacity},
+        {transform: 'scale(.55)', opacity: 0}
       ];
   const into = shift
     ? [
@@ -978,36 +1010,61 @@ function swapIcon(button, html, from = 'shrink') {
         {transform: 'none', opacity: 1}
       ]
     : [
-        {transform: 'scale(.4)', opacity: 0, filter: 'blur(3px)'},
-        {transform: 'scale(1.12)', opacity: 1, filter: 'blur(0)', offset: 0.6},
-        {transform: 'none', opacity: 1, filter: 'blur(0)'}
+        {transform: 'scale(.55)', opacity: 0},
+        {transform: 'scale(1.07)', opacity: 1, offset: 0.55},
+        {transform: 'none', opacity: 1}
       ];
-  old.animate(out, {duration: shift ? 180 : 200, easing: 'cubic-bezier(.4, 0, .9, .5)', fill: 'forwards'}).onfinish =
-    () => old.remove();
+  const leave = shift
+    ? {duration: 180, easing: 'cubic-bezier(.4, 0, .9, .5)', fill: 'forwards'}
+    : {duration: 90, easing: 'ease-in', fill: 'forwards'};
+  old.animate(out, leave).onfinish = () => old.remove();
   icon.animate(into, {
-    duration: shift ? 300 : 340,
-    delay: shift ? 60 : 40,
+    duration: shift ? 300 : 260,
+    delay: shift ? 60 : 85,
     easing: 'cubic-bezier(.2, .9, .3, 1)',
     fill: 'backwards'
   });
 }
-// A small hop of a button's icon (shuffle or repeat just turned on).
-function hopIcon(button) {
-  const icon = button?.querySelector(':scope > svg:not(.ytmls-icon-old)');
-  if (!icon || motionStill() || typeof icon.animate !== 'function') return;
-  icon.animate(
-    [
-      {transform: 'none'},
-      {transform: 'translateY(-4px) scale(1.12)', offset: 0.35},
-      {transform: 'translateY(1px) scale(.97)', offset: 0.7},
-      {transform: 'none'}
-    ],
-    {duration: 420, easing: 'ease-out'}
-  );
+// Between two songs the player stands still for a moment (the end of one, the next one loading). Nobody
+// stopped it: it still counts as playing for up to 2 s, or ‖ turned to ▶ and back on every song, and the
+// artwork shrank and grew with it.
+let betweenAt = -Infinity;
+let skipAt = -Infinity; // 前へ／次へ pressed
+let stillKnown = false; // why it stands still is known (its event has come)
+let countsAsPlaying = false;
+function songPlaying() {
+  if (!video) return false;
+  if (!video.paused) {
+    stillKnown = false;
+    countsAsPlaying = true;
+  } else if (countsAsPlaying) {
+    const now = performance.now();
+    // Looked at before the event came, which says why: that takes a moment only.
+    if (!stillKnown) noteBetween(now - 1800);
+    countsAsPlaying = now - betweenAt < 2000;
+  }
+  return countsAsPlaying;
+}
+// The next song is on its way: it ended, another is being loaded, or 前へ／次へ was pressed just now
+// (前へ may only start the same song again: that is known in a moment).
+function betweenSongs() {
+  const now = performance.now();
+  return now - betweenAt < 1500 || now - skipAt < 400;
+}
+function noteBetween(at) {
+  stillKnown = true;
+  betweenAt = at;
+}
+function noteStill(type) {
+  const now = performance.now();
+  // A stop by hand shows at once.
+  if (type === 'pause') noteBetween(video.ended || now - skipAt < 1500 ? now : -Infinity);
+  // A new song put into the player: no "pause" is sent for it.
+  else if (type === 'emptied' && video.paused) noteBetween(now);
 }
 function updatePlayState() {
   if (!ui.play) return;
-  const playing = Boolean(video && !video.paused);
+  const playing = songPlaying();
   // Only when it changes: refresh() calls this every 700ms, and replacing the icon each time
   // rebuilt the SVG and made the browser recheck styles and layout of the toolbar.
   if (ui.play.dataset.playing !== String(playing)) {
@@ -1020,7 +1077,7 @@ function updatePlayState() {
   // The Now Playing page's artwork floats up while a song plays and settles back when paused
   // (apple-shell.css). Only once something has been seen playing or paused (no media: unchanged).
   if (video) root.classList.toggle('ytmls-am-paused', !playing);
-  if (playing) startProgress();
+  if (video && !video.paused) startProgress();
   else updateProgress();
 }
 
@@ -1034,6 +1091,8 @@ function bindVideo() {
   }
   video = media;
   if (video) {
+    // Another player for the next song.
+    if (video.paused) noteBetween(performance.now());
     for (const type of ['play', 'pause', 'timeupdate', 'durationchange', 'emptied']) {
       video.addEventListener(type, onMediaEvent);
     }
@@ -1047,8 +1106,11 @@ function bindVideo() {
   updatePlayState();
 }
 function onMediaEvent(event) {
-  if (event.type === 'play' || event.type === 'pause') updatePlayState();
-  else updateProgress();
+  if (['play', 'pause', 'emptied'].includes(event.type)) {
+    noteStill(event.type);
+    updatePlayState();
+    globalThis.ytmlsFullscreenPlayState?.();
+  } else updateProgress();
 }
 
 // Long titles and artist lines glide sideways under the pointer, like the Mac's now-playing
@@ -1166,8 +1228,8 @@ function swapArtwork(art) {
 function updateNowPlaying() {
   if (!ui.lcd) return;
   const bar = playerBar();
-  const title = bar?.querySelector('.title')?.textContent.trim() || '';
-  const byline = (bar?.querySelector('.byline')?.textContent || '')
+  const title = bar?.querySelector(BAR_TITLE)?.textContent.trim() || '';
+  const byline = (bar?.querySelector(BAR_BYLINE)?.textContent || '')
     .split(/[•·]/)
     .map(part => part.trim())
     .filter(Boolean);
@@ -1196,13 +1258,7 @@ function updateNowPlaying() {
   setScrollingText(ui.subtitle, subtitle);
   if (art && ui.art.getAttribute('src') !== art) swapArtwork(art);
   ui.art.hidden = !art || !title;
-  for (const [name, selector] of [
-    ['shuffle', '.shuffle'],
-    ['repeat', '.repeat']
-  ]) {
-    const native = barButton(selector);
-    ui[name].hidden = !native;
-  }
+  for (const name of ['shuffle', 'repeat']) ui[name].hidden = !barButton(name);
   syncShuffleRepeat();
   const avatar = q('ytmusic-nav-bar ytmusic-settings-button img');
   const avatarSrc = avatar?.currentSrc || avatar?.src || '';
@@ -1220,6 +1276,31 @@ function updateNowPlaying() {
   ui.account.hidden = !q('ytmusic-nav-bar ytmusic-settings-button');
 }
 
+// The title, artist and artwork change here the moment YouTube Music's own bar has the new song, not
+// up to 0.7 s later at the next refresh.
+let barWatch = null;
+let watchedBar = [];
+function watchBar() {
+  if (typeof MutationObserver === 'undefined') return;
+  const bar = playerBar();
+  const parts = [BAR_TITLE, BAR_BYLINE, 'img.image, .thumbnail-image-wrapper img, img'].map(part =>
+    bar?.querySelector(part)
+  );
+  if (barWatch && parts.every((el, i) => el === watchedBar[i])) return;
+  watchedBar = parts;
+  barWatch?.disconnect();
+  barWatch = new MutationObserver(() => {
+    updateNowPlaying();
+    // The queue moves on about the same time, before or after this.
+    for (const wait of [0, 200]) setTimeout(() => updateUpNext(root.dataset.ytmlsPlayerLook || ''), wait);
+  });
+  const [title, byline, img] = parts;
+  for (const text of [title, byline]) {
+    if (text) barWatch.observe(text, {childList: true, characterData: true, subtree: true});
+  }
+  if (img) barWatch.observe(img, {attributes: true, attributeFilter: ['src']});
+}
+
 // 次の曲をのぞく: resting the mouse on the toolbar's 次へ shows the next song (artwork, title, artist)
 // on a small glass card under it. Read from the queue (the song after the one playing) only when it
 // shows; nothing when the queue has no next song.
@@ -1233,7 +1314,10 @@ function nextInQueue() {
     item => !item.closest('#counterpart-renderer')
   );
   const at = items.findIndex(item => item.hasAttribute('selected'));
-  const next = at >= 0 ? items[at + 1] : null;
+  let next = at >= 0 ? items[at + 1] : null;
+  // すべてリピート: after the last song of the queue comes its first, not the suggestions under it.
+  const suggested = item => Boolean(item?.closest('#automix-contents'));
+  if (at > 0 && repeatMode() === 'all' && !suggested(items[at]) && (!next || suggested(next))) next = items[0];
   const title = next?.querySelector('.song-title')?.textContent.trim();
   if (!title) return null;
   const artist = (next.querySelector('.byline')?.textContent || '').split(/[•·]/)[0].trim();
@@ -1245,6 +1329,8 @@ function hidePeek() {
   peekEl?.classList.remove('is-on');
 }
 function showPeek(anchor) {
+  // On the card the next song is always there (player-looks.js).
+  if (ui.upnext?.offsetWidth) return;
   const next = nextInQueue();
   if (!next || !anchor.isConnected) return;
   if (!peekEl || !peekEl.isConnected) {
@@ -1264,7 +1350,10 @@ function showPeek(anchor) {
   const rect = anchor.getBoundingClientRect();
   const width = peekEl.offsetWidth;
   peekEl.style.left = `${Math.round(Math.min(innerWidth - width - 8, Math.max(8, rect.left + rect.width / 2 - width / 2)))}px`;
-  peekEl.style.top = `${Math.round(rect.bottom + 8)}px`;
+  // Under the button, or above it where the window ends (player-looks.js).
+  const below = rect.bottom + 16;
+  const fits = below + peekEl.offsetHeight <= innerHeight - 8;
+  peekEl.style.top = `${Math.round(fits ? below : rect.top - 12 - peekEl.offsetHeight)}px`;
   peekAnchor = anchor;
   peekEl.classList.add('is-on');
 }
@@ -1300,19 +1389,23 @@ function progressTip(event, hideAfter = 0) {
   try {
     lyric = globalThis.ytmlsLyricAt?.(ratio * duration, duration) || '';
   } catch (_) {}
-  showTip(formatTime(ratio * duration), rect.left + rect.width * ratio, lcd.bottom + 6, hideAfter, ui.progress, {
+  const y = tipAbove(ui.progress) ?? lcd.bottom + 6;
+  showTip(formatTime(ratio * duration), rect.left + rect.width * ratio, y, hideAfter, ui.progress, {
     lyric,
     beside: true
   });
 }
 function bindProgress() {
+  let held = null;
   ui.progress.addEventListener('pointerleave', () => {
     if (!seeking) hideTip();
   });
   ui.progress.addEventListener('pointerdown', event => {
     const {duration} = playbackPosition();
+    if (event.button !== 0) return;
     if (!Number.isFinite(duration) || duration <= 0) return;
     seeking = true;
+    held = barPlace(ui.progress);
     ui.progress.setPointerCapture?.(event.pointerId);
     ui.progress.classList.add('is-seeking');
     seekFromPointer(event);
@@ -1320,18 +1413,25 @@ function bindProgress() {
     event.preventDefault();
   });
   ui.progress.addEventListener('pointermove', event => {
-    if (seeking) seekFromPointer(event);
+    if (seeking && barMoved(ui.progress, held)) finish(event);
+    else if (seeking) seekFromPointer(event);
     if (event.pointerType !== 'touch' || seeking) progressTip(event);
   });
   const finish = event => {
     if (!seeking) return;
     seeking = false;
     ui.progress.classList.remove('is-seeking');
+    // Broken off (the browser took the touch over, or the bar went elsewhere): the song stays where it is.
+    if (event.type === 'pointercancel' || barMoved(ui.progress, held)) {
+      updateProgress();
+      hideTip();
+      return;
+    }
     const ratio = seekFromPointer(event);
     const {duration} = playbackPosition();
     if (Number.isFinite(duration) && duration > 0) seekPlayback(ratio * duration);
     updateProgress();
-    if (event.type === 'pointercancel' || event.pointerType === 'touch' || !ui.progress.matches(':hover')) {
+    if (event.pointerType === 'touch' || !ui.progress.matches(':hover')) {
       progressTip(event, 600);
     }
   };
@@ -1716,7 +1816,7 @@ function addShortcutHints() {
     if (!el) continue;
     const label = `${shortcut.label}（${shortcut.keys}）`;
     el.setAttribute('aria-label', label);
-    el.setAttribute('aria-keyshortcuts', shortcut.keys.replace('⌘', 'Meta+').replace('⇧', 'Shift+'));
+    el.setAttribute('aria-keyshortcuts', shortcut.keys.replace('⌘', 'Meta+'));
   }
   const input = ui.searchBox?.querySelector('input');
   if (input) input.placeholder = `検索（${MOD}F）`;
@@ -1784,9 +1884,6 @@ function build() {
   ui.sideToggle = sideToggle;
   sideHead.append(sideToggle);
   sidebar.append(sideHead, searchBox, searchToggle, ui.nav);
-  // Shown when the pointer reaches the window's left edge, hidden once it has moved well to the
-  // right of the sidebar (sidePeekPointer). Position-based, not enter / leave: those fired again
-  // and again while the sidebar slid in under a still pointer, and it flickered.
   // Toolbar
   const toolbar = document.createElement('div');
   toolbar.className = 'ytmls-am-toolbar';
@@ -1810,8 +1907,6 @@ function build() {
     ),
     button('repeat', 'リピート', 'repeat', transport.repeat)
   );
-  // The sidebar stays out of the way (like the Mac's full screen player); the pointer at the
-  // window's left edge brings it over the page.
   left.append(menu, controls);
 
   const lcd = document.createElement('div');
@@ -1828,7 +1923,7 @@ function build() {
   info.type = 'button';
   info.className = 'ytmls-am-info';
   // No hover tooltip (it covered the display while reading the title); screen readers still get the name.
-  info.setAttribute('aria-label', '再生中の画面を開く・閉じる（Esc でも閉じる）');
+  info.setAttribute('aria-label', '再生画面を開く・閉じる（Esc）');
   ui.title = document.createElement('span');
   ui.title.className = 'ytmls-am-title';
   ui.subtitle = document.createElement('span');
@@ -1859,8 +1954,7 @@ function build() {
   const star = button('star', 'お気に入り（高評価）', 'star', () => {
     ui.star.dataset.pressedAt = String(Date.now());
     toggleLike();
-    setTimeout(updateNowPlaying, 250);
-    setTimeout(updateNowPlaying, 900);
+    for (const wait of [80, 250, 900]) setTimeout(updateNowPlaying, wait);
   });
   star.addEventListener('animationend', () => star.classList.remove('is-pop'));
   lcd.append(ui.art, placeholder, info, star, ui.elapsed, ui.remaining, ui.progress);
@@ -1879,7 +1973,9 @@ function build() {
     })
   );
 
-  toolbar.append(left, lcd, right);
+  // Only in the forms of player-looks.js: the way back (the display is no longer up there to press).
+  const close = button('close', '再生画面を閉じる（Esc）', 'down', closePlayerPage);
+  toolbar.append(close, left, lcd, right, buildUpNext());
   const scrim = document.createElement('div');
   scrim.className = 'ytmls-am-scrim';
   scrim.addEventListener('click', closeDrawer);
@@ -2008,11 +2104,14 @@ const AMBIENT_SHAPES = [
 const AMBIENT_FPS = 2;
 const AMBIENT_SCALE = 0.25;
 // How the background is toned for this cover: the shapes' colour (saturation, brightness) and the
-// dark veil over them. Most covers keep the usual tone, bright ones (yellow, light blue …)
-// included. Only a strongly red cover is toned down: a vivid red over the whole window glares
+// dark veil over them. Most covers keep the usual tone. A strongly red cover is toned down: a vivid red over the whole window glares
 // like nothing else. How red it is: each pixel's red above its green and blue (a pure red counts
 // fully, orange and pink partly, yellow, white or grey not at all), averaged over the cover. Past a
 // point, the shapes are less saturated and darker and the veil darker, the redder the more.
+// A white cover (or a very pale one) keeps its colours under a darker veil, the whiter the darker:
+// the background became a light grey that white text sank into. Every pixel's weakest
+// channel says how white it is. Bright colours (yellow, light blue …) are not white, but get a
+// little of the same veil by their brightness: the small texts were faint on them.
 // Without access to the picture's pixels (no CORS), the usual tone.
 const AMBIENT_TONE = {saturate: 1.8, brightness: 0.9, veil: 0.28};
 // Over a bright background (a light cover, even after the background's dimming), the top bar's
@@ -2050,6 +2149,7 @@ function ambientToneFor(image) {
     );
     const data = ctx.getImageData(0, 0, size, size).data;
     let red = 0;
+    let white = 0;
     let luma = 0;
     let sr = 0;
     let sg = 0;
@@ -2059,6 +2159,7 @@ function ambientToneFor(image) {
       sg += data[i + 1];
       sb += data[i + 2];
       red += Math.max(0, data[i] - Math.max(data[i + 1], data[i + 2])) / 255;
+      white += Math.min(data[i], data[i + 1], data[i + 2]) / 255;
       luma += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
     }
     const level = red / (size * size);
@@ -2072,7 +2173,11 @@ function ambientToneFor(image) {
     // instead of the dark backing.
     const n = size * size;
     const base = tone => `rgb(${[sr, sg, sb].map(c => Math.round((c / n) * tone.brightness * 0.6)).join(' ')})`;
-    if (!over) return {...AMBIENT_TONE, glare: round(level), light: light(AMBIENT_TONE), base: base(AMBIENT_TONE)};
+    const pale = Math.max(0, white / n - 0.5, luma / n - 0.5);
+    if (!over) {
+      const tone = {...AMBIENT_TONE, veil: round(AMBIENT_TONE.veil + pale * 0.48), glare: round(level)};
+      return {...tone, light: light(tone), base: base(tone)};
+    }
     const tone = {
       saturate: round(Math.max(1.1, 1.8 - over * 1.2)),
       brightness: round(Math.max(0.65, 0.9 - over * 0.45)),
@@ -2214,9 +2319,15 @@ function ambientTickMeasured() {
   ambientTimer = 0;
   for (const layer of ambientLayers) if (!layer.isConnected) ambientLayers.delete(layer);
   if (!ambientLayers.size) return;
-  // Resting while the tab is hidden, and while the Now Playing page opens or closes.
+  // Resting while the tab is hidden, while the Now Playing page opens or closes, and under a video
+  // over the whole window (behind the fullscreen lyrics).
   const rest =
-    document.hidden || root.classList.contains('ytmls-am-page-moving') || performance.now() < ambientScrollUntil;
+    document.hidden ||
+    (root.classList.contains('ytmls-am-video-full') &&
+      !root.classList.contains('ytmls-am-video-side') &&
+      root.classList.contains('ytmls-am-page-open')) ||
+    root.classList.contains('ytmls-am-page-moving') ||
+    performance.now() < ambientScrollUntil;
   const seconds = ambientSeconds();
   const reduced = ambientStill();
   const still = reduced || ambientResting();
@@ -2619,12 +2730,6 @@ function tidyToasts() {
   }
 }
 function ensureAlbumActions() {
-  if (!options.album) {
-    document.querySelectorAll('.ytmls-am-album-actions').forEach(box => box.remove());
-    document.querySelectorAll('.ytmls-am-native-hidden').forEach(el => el.classList.remove('ytmls-am-native-hidden'));
-    document.querySelectorAll('.ytmls-am-album-row').forEach(el => el.classList.remove('ytmls-am-album-row'));
-    return;
-  }
   const header = albumHeader();
   const nativePlay = header?.querySelector('ytmusic-play-button-renderer');
   document.querySelectorAll('.ytmls-am-album-actions').forEach(box => {
@@ -2665,6 +2770,598 @@ function ensureAlbumActions() {
   box.parentElement?.classList.add('ytmls-am-album-row');
 }
 
+  // Part: video.js
+// The video: in a frame on the Now Playing page, over the whole window behind the fullscreen lyrics.
+// In the frame: as wide as the room between the page's left column and the lyrics, in the middle of
+// it. Worked out from the two columns, never from the video's own place: that moved with each
+// change, and the video shrank step by step after it had come up.
+// Over the window (apple-shell.css) only its place is put right here, as the page may start below the top bar.
+// Sizes are taken from the layout, so the page's opening motion (a scale) does not change them.
+const VIDEO_GAP = 32;
+const VIDEO_VARS = [
+  '--ytmls-am-video-max',
+  '--ytmls-am-video-left',
+  '--ytmls-am-video-x',
+  '--ytmls-am-video-y',
+  '--ytmls-am-video-w'
+];
+// 広告: YouTube Music shows it as a video, also on a song. On the page it is always in the frame, so that
+// its own buttons (広告をスキップ) can be seen and pressed: over the whole window they lay under the lyrics.
+// Under the fullscreen lyrics nothing changes for it.
+const adPlaying = player => Boolean(player?.hasAttribute('is-advertisement-playing'));
+// '' (the artwork), 'fit' or 'full'.
+function videoForm(player) {
+  const video = Boolean(player?.hasAttribute('video-mode'));
+  if (!video && !adPlaying(player)) return '';
+  // Until the view is gone, not only until it begins to close: the video shrinks back after that.
+  const view = Boolean(document.getElementById('ytmls-fullscreen'));
+  return video && view ? 'full' : 'fit';
+}
+// 全画面：動画の形 (sync fullscreenVideoPlace): where the video is behind the fullscreen lyrics. side: in a frame
+// before the lyrics, above the controls. Without the lyrics (歌詞 off) it takes the whole window all the same.
+let videoAt = null;
+function fullscreenVideoAt() {
+  const whole = {side: false, left: 0, top: 0, width: innerWidth, height: innerHeight};
+  const view = document.getElementById('ytmls-fullscreen');
+  if (root.dataset?.ytmlsVideoPlace !== 'left' || innerWidth < 980 || innerHeight < 560) return whole;
+  if (view?.dataset.lyricsOff === 'true') return whole;
+  const edge = innerWidth * 0.03;
+  const top = 56; // A− / A+
+  const room = innerHeight - top - (LEFT_VIDEO_FOOT[view?.dataset.look] || LEFT_VIDEO_FOOT.bar);
+  const width = Math.round(Math.min(innerWidth * LYRICS_AT - 2 * edge, (room * 16) / 9));
+  const height = Math.round((width * 9) / 16);
+  const left = Math.round((innerWidth * LYRICS_AT - width) / 2);
+  return {side: true, left, top: Math.round(top + (room - height) / 2), width, height};
+}
+// What the title and the controls of each form take at the bottom.
+const LEFT_VIDEO_FOOT = {bar: 160, card: 290, title: 320};
+function fitVideo(page) {
+  const main = page?.querySelector('#main-panel');
+  const player = main?.querySelector(':scope > ytmusic-player');
+  const put = values => {
+    for (const name of VIDEO_VARS) {
+      const now = page.style.getPropertyValue(name);
+      const next = values[name] === undefined ? '' : `${Math.round(values[name])}px`;
+      if (now === next || (next && Math.abs(parseFloat(now) - parseFloat(next)) < 2)) continue;
+      if (next) page.style.setProperty(name, next);
+      else page.style.removeProperty(name);
+    }
+  };
+  if (!page) return;
+  watchVideo(page, main, player);
+  const layout = layoutEl();
+  const form = videoForm(player);
+  const shown = active() && form && !layout?.hasAttribute('player-fullscreened');
+  // The page closing or closed: left as it is, or the video changed its size in the middle of the
+  // closing motion.
+  if (shown && !layout?.hasAttribute('player-page-open')) return;
+  const full = form === 'full' && innerWidth >= 936;
+  const wasFull = root.classList.contains('ytmls-am-video-full');
+  const next = Boolean(shown && full);
+  let inView = null;
+  if (!next) pictureSince = 0;
+  const atBefore = videoAt;
+  if (next !== wasFull && !frameBefore && root.classList.contains('ytmls-fullscreen-open')) {
+    // Under the fullscreen lyrics the change is a soft one of its own (fullscreen-video.js).
+    if (next && waitForPicture(page, player)) return;
+    const still = next ? null : takeVideoPress()?.still || videoStill(player?.querySelector('video'));
+    inView = globalThis.ytmlsFullscreenVideoChange?.(next, still);
+  }
+  root.classList.toggle('ytmls-am-video-full', next);
+  videoAt = next ? fullscreenVideoAt() : null;
+  root.classList.toggle('ytmls-am-video-side', Boolean(videoAt?.side));
+  inView?.();
+  if (!shown) {
+    put({});
+    return;
+  }
+  markVideoHolders(player);
+  const pageBox = page.getBoundingClientRect();
+  const scale = page.offsetWidth ? pageBox.width / page.offsetWidth : 1;
+  if (!scale) return;
+  if (full) {
+    // While the page moves its place is not the final one: left as it is, right after it.
+    if (root.classList.contains('ytmls-am-page-moving') || Math.abs(scale - 1) > 0.001) {
+      if (!page.style.getPropertyValue(VIDEO_VARS[2])) put({[VIDEO_VARS[2]]: 0, [VIDEO_VARS[3]]: 0});
+      return;
+    }
+    // On its way to its frame it is not where it will be: measured again after that.
+    if (videoGlide?.playState === 'running') {
+      if (atBefore?.side === videoAt.side) return;
+      videoGlide.cancel();
+    }
+    const box = player.getBoundingClientRect();
+    const was = name => parseFloat(page.style.getPropertyValue(name)) || 0;
+    put({
+      '--ytmls-am-video-x': was('--ytmls-am-video-x') - box.left + videoAt.left,
+      '--ytmls-am-video-y': was('--ytmls-am-video-y') - box.top + videoAt.top,
+      '--ytmls-am-video-w': videoAt.side ? videoAt.width : undefined
+    });
+    const from = wasFull ? (atBefore && atBefore.side !== videoAt.side ? atBefore : null) : frameBefore;
+    if (from && videoAt.side) glideVideo(player, from);
+    else if (from) openVideo(player, from);
+    return;
+  }
+  if (wasFull && !inView) queueMicrotask(() => glideVideo(player, atBefore));
+  // One of the page's forms gives the video its place (player-looks.css).
+  if (playerLook()) {
+    put({'--ytmls-am-video-max': lookPlaces?.artW ?? lookPlaces?.w});
+    return;
+  }
+  const side = page.querySelector('#side-panel');
+  const lefts = [side, side?.querySelector('tp-yt-paper-tabs'), side?.querySelector('#ytmls-panel')]
+    .map(el => el?.getBoundingClientRect())
+    .filter(box => box && box.width > 0)
+    .map(box => box.left);
+  const mainBox = main.getBoundingClientRect();
+  const room = Math.min((Math.min(...lefts) - mainBox.left) / scale - VIDEO_GAP, mainBox.width / scale);
+  // No column beside it (a narrow window puts the lyrics below): YouTube Music's own size.
+  if (!lefts.length || room < 320) {
+    put({});
+    return;
+  }
+  // The room down to the page's bottom (not the column's own height: it follows the video's).
+  const tall = (pageBox.bottom - mainBox.top) / scale - VIDEO_GAP;
+  const width = Math.min(room, Math.max(180, tall) * (16 / 9));
+  put({'--ytmls-am-video-max': width, '--ytmls-am-video-left': (room - width) / 2});
+}
+// The fullscreen lyrics open (their view is in the page, not drawn yet) or are gone (practice-fullscreen.js).
+let frameBefore = null; // the video's frame as the view opens
+// opening: false: only its place there changes.
+globalThis.ytmlsFullscreenVideoSync = (opening = true) => {
+  const page = layoutEl()?.querySelector(':scope > ytmusic-player-page');
+  if (!page) return;
+  const player = page.querySelector('#main-panel > ytmusic-player');
+  if (opening && document.getElementById('ytmls-fullscreen') && player?.hasAttribute('video-mode')) {
+    frameBefore = player.getBoundingClientRect();
+  }
+  try {
+    fitPlayerLook();
+    fitVideo(page);
+  } finally {
+    frameBefore = null;
+  }
+};
+// Every element between the player and its video, for the style that puts them all in the player's place.
+function markVideoHolders(player) {
+  for (let el = player.querySelector('video')?.parentElement; el && el !== player; el = el.parentElement) {
+    if (!el.hasAttribute('data-ytmls-video-holder')) el.setAttribute('data-ytmls-video-holder', '');
+  }
+}
+// Under the fullscreen lyrics the artwork stays until the video has a picture (at most 2.5 s), instead
+// of a black window.
+let pictureSince = 0;
+let pictureTimer = 0;
+function waitForPicture(page, player) {
+  const video = player.querySelector('video');
+  const now = performance.now();
+  pictureSince ||= now;
+  const wait = video && !(video.readyState >= 2 && video.videoWidth) && now - pictureSince < 2500;
+  clearTimeout(pictureTimer);
+  if (wait) pictureTimer = setTimeout(() => fitVideo(page), 100);
+  return Boolean(wait);
+}
+// The moment 動画 is chosen or a column changes its width, before it is drawn: the video comes up
+// at its size at once (it was put right up to 0.7 s later, and seen shrinking).
+let videoSizes = null;
+let videoMode = null;
+let watchedVideo = [];
+function watchVideo(page, main, player) {
+  const parts = [main, page.querySelector('#side-panel'), player].filter(Boolean);
+  if (parts.length === watchedVideo.length && parts.every((el, i) => el === watchedVideo[i])) return;
+  watchedVideo = parts;
+  videoSizes?.disconnect();
+  videoMode?.disconnect();
+  if (typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined') return;
+  const again = () => {
+    fitPlayerLook();
+    fitVideo(page);
+  };
+  videoSizes = new ResizeObserver(again);
+  for (const el of parts) if (el !== player) videoSizes.observe(el);
+  videoMode = new MutationObserver(again);
+  if (player)
+    videoMode.observe(player, {attributes: true, attributeFilter: ['video-mode', 'is-advertisement-playing']});
+  videoMode.observe(root, {attributes: true, attributeFilter: ['data-ytmls-player-look', 'data-ytmls-video-place']});
+}
+// ---------- Between the frame and the whole window ----------
+const VIDEO_EASE = 'cubic-bezier(0.3, 0.7, 0.2, 1)';
+// 曲 pressed over the video: its last picture, which fades away in the fullscreen lyrics (fullscreen-video.js).
+let videoPress = null;
+document.addEventListener(
+  'click',
+  event => {
+    const button = event.target?.closest?.('ytmusic-av-toggle :is(.song-button, .video-button)');
+    if (!button) return;
+    videoPress = null;
+    if (!root.classList.contains('ytmls-am-video-full') || motionStill()) return;
+    if (!button.classList.contains('song-button')) return;
+    const video = button.closest('ytmusic-player-page')?.querySelector('video');
+    videoPress = {at: performance.now(), still: videoStill(video)};
+  },
+  true
+);
+// The press that led to this change, once (YouTube Music may take some seconds to change over).
+function takeVideoPress() {
+  const press = videoPress;
+  videoPress = null;
+  return press && performance.now() - press.at < 8000 ? press : null;
+}
+// The picture on screen at the press: by the time the video goes, it has nothing to show any more.
+function videoStill(video) {
+  if (!video?.videoWidth) return null;
+  try {
+    const still = document.createElement('canvas');
+    const scale = Math.min(1, 1280 / video.videoWidth);
+    still.width = Math.round(video.videoWidth * scale);
+    still.height = Math.round(video.videoHeight * scale);
+    still.getContext('2d').drawImage(video, 0, 0, still.width, still.height);
+    return still;
+  } catch (_) {
+    return null;
+  }
+}
+// The window cut down to the frame's place, and how small the picture is there to fill it.
+function videoAtCover(box) {
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  const cut = [box.top, innerWidth - box.left - box.width, innerHeight - box.top - box.height, box.left];
+  const scale = Math.max(
+    box.width / 2 / x,
+    box.width / 2 / (innerWidth - x),
+    box.height / 2 / y,
+    box.height / 2 / (innerHeight - y)
+  );
+  return {
+    clip: `inset(${cut.map(n => `${Math.max(0, Math.round(n))}px`).join(' ')} round 12px)`,
+    scale: Math.min(1, Math.max(0.1, scale)),
+    origin: `${Math.round(x)}px ${Math.round(y)}px`
+  };
+}
+// Out of the page's frame, behind the fullscreen lyrics, and back into it.
+function openVideo(player, box) {
+  const video = player.querySelector('video');
+  if (!video || !(box.width > 40) || motionStill()) return;
+  const small = videoAtCover(box);
+  const timing = {duration: 460, easing: VIDEO_EASE};
+  player.animate([{clipPath: small.clip}, {clipPath: 'inset(0px round 0px)'}], timing);
+  video.animate(
+    [
+      {scale: small.scale, transformOrigin: small.origin},
+      {scale: 1, transformOrigin: small.origin}
+    ],
+    timing
+  );
+}
+let videoGlide = null;
+// From another place, whole: into a frame.
+function glideVideo(player, from) {
+  const box = player.getBoundingClientRect();
+  if (!player.hasAttribute('video-mode') || !(box.width > 40) || !box.height || !from || motionStill()) return;
+  const scale = Math.max(from.width / box.width, from.height / box.height);
+  const x = from.left + from.width / 2 - box.left - box.width / 2;
+  const y = from.top + from.height / 2 - box.top - box.height / 2;
+  videoGlide = player.animate(
+    [
+      {translate: `${x}px ${y}px`, scale, transformOrigin: '50% 50%'},
+      {translate: '0px 0px', scale: 1, transformOrigin: '50% 50%'}
+    ],
+    {duration: 420, easing: VIDEO_EASE}
+  );
+}
+
+  // Part: player-looks.js
+// ---------- The Now Playing page in one of three forms (設定の「再生画面の形」) ----------
+// now: the top bar as on every page. under: title and controls under the artwork. cards: two glass
+// cards. The artwork is always whole, at the left; it melts into the window only in fullscreen.
+// The lyrics' column (tabs, 歌詞候補, lyrics) is the same in all three: its place and the size of its
+// letters come from the window alone, so changing the form moves nothing there.
+// Nothing is built twice: while the page is open, the top bar's own parts (title, position, controls,
+// volume) are laid out in their new places (player-looks.css). Here only the places are worked out,
+// from the window's size, and given as lengths. A window too small for this keeps the narrow page.
+const LOOK_NAMES = ['under', 'cards'];
+// Where the lyrics' column begins: 47.1% of the window (so in fullscreen too, apple-shell.css).
+const LYRICS_AT = 0.471;
+// width, height: the window. side: what the sidebar covers. video: a video there, not the artwork.
+// Returns null when there is no room.
+function playerLookPlaces(look, {width, height, side = 0, video = false, next = false}) {
+  const wide = width - side;
+  if (!(look === 'now' || LOOK_NAMES.includes(look)) || wide < 980 || height < 560) return null;
+  const round = Math.round;
+  const between = (low, value, high) => Math.max(low, Math.min(high, value));
+  const edge = height < 680 ? 16 : 28;
+  const lyrics = round(wide * LYRICS_AT);
+  const end = round(between(24, wide / 30, 48)); // from the column to the window's right side
+  const lyricsY = 126; // under the top bar (52px), the tabs and the line with the lyrics' source
+  const lyricsH = height - lyricsY - edge;
+  const column = {
+    side,
+    lyricsX: side + lyrics,
+    lyricsY,
+    lyricsW: wide - lyrics - end,
+    lyricsH,
+    // As wide as the lyrics in the usual form, beside 歌詞候補 and "…" (140px) in the others.
+    tabs: wide - lyrics - end - (look === 'now' ? 12 : 160),
+    // The letters: 32px at 960px (fullscreen's are larger), smaller in a low window. They grow slower than
+    // the window (48px at 1912px): in step with it, a usual line broke in two.
+    text: round(between(1, 1 + (Math.min(wide / 960, height / 450) - 1) * 0.5, 2) * 1000) / 1000
+  };
+  if (look === 'now') {
+    // cover: YouTube Music's own size for it. Left to the room below it, it grew step by step.
+    const cover = between(230, Math.min(lyrics - 88, height - 360), 800);
+    return {...column, mainX: side + 44, mainW: lyrics - 88, gap: 44, cover};
+  }
+  if (look === 'under') {
+    const room = height - 346; // the tabs above, the title and the controls below
+    const w = round(
+      video ? between(320, Math.min(lyrics - 88, (room * 16) / 9), 960) : between(230, Math.min(lyrics - 88, room), 800)
+    );
+    const h = video ? round((w * 9) / 16) : w;
+    const all = h + 238;
+    return {
+      ...column,
+      x: side + round((lyrics - w) / 2),
+      y: Math.max(68, round((height - all) / 2) + 8),
+      w,
+      h
+    };
+  }
+  const top = 56; // ⌄ and the account are above the cards
+  const inner = height - top - edge;
+  const foot = next && inner >= 600 ? 306 : 232; // title, controls, volume, next song
+  const cardW = lyrics - 52 - edge;
+  const w = cardW - 52;
+  const room = inner - 48 - foot;
+  const artW = round(Math.min(w, video ? (room * 16) / 9 : room));
+  const h = video ? round((artW * 9) / 16) : artW;
+  const x = side + edge + 26;
+  const y = top + round((inner - h - foot) / 2);
+  return {
+    ...column,
+    x,
+    y,
+    w,
+    h,
+    // In the middle of the card, which is as wide as the space before the lyrics.
+    artX: x + round((w - artW) / 2),
+    artY: y,
+    artW,
+    artH: h,
+    cardX: side + edge,
+    cardY: top,
+    cardW,
+    cardH: inner,
+    edge,
+    next: foot === 306
+  };
+}
+const LOOK_LENGTHS = {
+  side: 'side',
+  x: 'x',
+  y: 'y',
+  w: 'w',
+  h: 'h',
+  artX: 'art-x',
+  artY: 'art-y',
+  artW: 'art-w',
+  artH: 'art-h',
+  cardX: 'card-x',
+  cardY: 'card-y',
+  cardW: 'card-w',
+  cardH: 'card-h',
+  edge: 'edge',
+  lyricsX: 'lyrics-x',
+  lyricsY: 'lyrics-y',
+  lyricsW: 'lyrics-w',
+  lyricsH: 'lyrics-h',
+  mainX: 'main-x',
+  mainW: 'main-w',
+  cover: 'cover',
+  gap: 'gap'
+};
+let lookPlaces = null;
+// The form and window for which the page did not take its places (checkPlayerLook): not tried again.
+let lookMissedAt = '';
+let lookMissedSince = 0;
+const playerLook = () => root.dataset.ytmlsLook || '';
+function putLook(el, places) {
+  for (const [key, name] of Object.entries(LOOK_LENGTHS)) {
+    const next = places?.[key] === undefined ? '' : `${places[key]}px`;
+    if (el.style.getPropertyValue(`--look-${name}`) === next) continue;
+    if (next) el.style.setProperty(`--look-${name}`, next);
+    else el.style.removeProperty(`--look-${name}`);
+  }
+}
+function setLookData(key, value) {
+  if ((root.dataset[key] || '') === value) return;
+  if (value) root.dataset[key] = value;
+  else delete root.dataset[key];
+}
+const setLength = (el, name, value) => {
+  if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
+};
+// Kept while the page is closed too: it closes in the form it had, and opens in it at once.
+function fitPlayerLook() {
+  const layout = layoutEl();
+  const page = layout?.querySelector(':scope > ytmusic-player-page');
+  const wantedLook = root.dataset.ytmlsPlayerLook || '';
+  const known = wantedLook === 'now' || LOOK_NAMES.includes(wantedLook);
+  if (!page || !shell || !active() || !root.classList.contains('ytmls-am') || !known) {
+    clearPlayerLook(page);
+    return;
+  }
+  const player = page.querySelector('#main-panel > ytmusic-player');
+  const mode = player?.getAttribute('player-ui-state');
+  // Closed, the video has left the page (its small player): the place it had is kept.
+  if (mode === 'MINIPLAYER' && root.dataset.ytmlsColumn === wantedLook) return;
+  updateUpNext(wantedLook);
+  const places = playerLookPlaces(wantedLook, {
+    width: document.documentElement.clientWidth,
+    height: innerHeight,
+    side: options.autohide ? 0 : parseFloat(root.style.getPropertyValue('--ytmls-am-side')) || 0,
+    // Behind the fullscreen lyrics the page keeps the frame it goes back to.
+    video: Boolean(videoForm(player)),
+    next: !ui.upnext.hidden
+  });
+  const at = `${wantedLook} ${innerWidth}x${innerHeight}`;
+  if (!places || lookMissedAt === at) {
+    clearPlayerLook(page);
+    return;
+  }
+  // YouTube Music's own boxes between the page and its two columns take no part.
+  for (const part of page.querySelectorAll('#main-panel, #side-panel')) {
+    for (let el = part.parentElement; el && el !== page; el = el.parentElement) {
+      if (!el.hasAttribute('data-ytmls-look-wrap')) el.setAttribute('data-ytmls-look-wrap', '');
+    }
+  }
+  putLook(page, places);
+  setLength(page, '--ytmls-look-text', String(places.text));
+  // The page may start lower than the window: its parts are placed from the window's top all the same.
+  setLength(page, '--look-top', `${-Math.round(page.offsetTop)}px`);
+  const tabs = page.querySelector('#side-panel tp-yt-paper-tabs');
+  const count = tabs
+    ? [...tabs.querySelectorAll('tp-yt-paper-tab')].filter(tab => !tab.hidden && !tab.matches('.ytmls-tab-hidden'))
+        .length
+    : 3;
+  const tabsW = wantedLook === 'now' ? places.tabs : Math.min((count || 3) * 114 + 6, places.tabs);
+  setLength(page, '--look-tabs', `${tabsW}px`);
+  setLookData('ytmlsColumn', wantedLook);
+  if (wantedLook === 'now') {
+    clearLookForm(page);
+    checkPlayerLook(page, places, at);
+    return;
+  }
+  lookPlaces = places;
+  makeLookBack(page);
+  putLook(shell, lookPlaces);
+  setLookData('ytmlsLookNext', lookPlaces.next ? 'on' : '');
+  const toggle = page.querySelector('ytmusic-av-toggle');
+  // The box it is in (YouTube Music's own) does not decide its place.
+  for (let el = toggle?.parentElement; el && el !== page && el.id !== 'main-panel'; el = el.parentElement) {
+    if (!el.hasAttribute('data-ytmls-look-holder')) el.setAttribute('data-ytmls-look-holder', '');
+  }
+  const noToggle = !toggle || root.dataset.ytmlsAvHidden === 'true' || !toggle.checkVisibility();
+  setLookData('ytmlsLookAv', noToggle ? '' : wantedLook === 'under' && lookPlaces.w >= 400 ? 'title' : 'volume');
+  if (playerLook() !== wantedLook) {
+    setLookData('ytmlsLook', wantedLook);
+    scrollTextGeneration++;
+    hideTip();
+    hidePeek();
+  }
+  checkPlayerLook(page, places, at);
+}
+// YouTube Music may change its page. When the lyrics' column is still not where it should be half a
+// second later, the page gets YouTube Music's own places back: better than one with nothing in it.
+function checkPlayerLook(page, places, at) {
+  const now = performance.now();
+  // Not under the fullscreen lyrics: the page is not laid out there (over the video its column is set
+  // aside by itself, content-visibility), which looked like a miss, and the form was gone for good.
+  if (root.classList.contains('ytmls-fullscreen-open') || !lookMissed(page, places)) lookMissedSince = 0;
+  else if (!lookMissedSince) lookMissedSince = now;
+  else if (now - lookMissedSince > 500) {
+    lookMissedAt = at;
+    lookMissedSince = 0;
+    clearPlayerLook(page);
+  }
+}
+// Measured without the page's opening motion (offsets).
+function lookMissed(page, places) {
+  const side = page.querySelector('#side-panel');
+  if (!side?.offsetParent) return false; // not shown now
+  let x = 0;
+  let y = page.offsetTop;
+  for (let el = side; el && el !== page; el = el.offsetParent) {
+    x += el.offsetLeft;
+    y += el.offsetTop;
+  }
+  const tools = side.querySelector('#ytmls-tools');
+  return (
+    Math.abs(x - places.lyricsX) > 8 ||
+    Math.abs(y - places.lyricsY) > 8 ||
+    side.offsetHeight < 100 ||
+    Boolean(tools?.offsetParent && tools.offsetParent !== page)
+  );
+}
+// Back to the usual form: the top bar's parts at home, the artwork in the page's own column.
+function clearLookForm(page) {
+  if (!playerLook()) return;
+  lookPlaces = null;
+  for (const key of ['ytmlsLook', 'ytmlsLookNext', 'ytmlsLookAv']) setLookData(key, '');
+  scrollTextGeneration++;
+  if (shell) putLook(shell, null);
+  page?.querySelector(':scope > .ytmls-am-look-back')?.remove();
+  for (const el of page?.querySelectorAll('[data-ytmls-look-holder]') || []) {
+    el.removeAttribute('data-ytmls-look-holder');
+  }
+}
+function clearPlayerLook(page) {
+  clearLookForm(page);
+  if (!root.dataset.ytmlsColumn) return;
+  setLookData('ytmlsColumn', '');
+  if (!page) return;
+  putLook(page, null);
+  for (const name of ['--look-top', '--look-tabs', '--ytmls-look-text']) page.style.removeProperty(name);
+  for (const el of page.querySelectorAll('[data-ytmls-look-wrap]')) el.removeAttribute('data-ytmls-look-wrap');
+}
+// The glass cards: behind the page's own parts.
+function makeLookBack(page) {
+  if (page.querySelector(':scope > .ytmls-am-look-back')) return;
+  const back = document.createElement('div');
+  back.className = 'ytmls-am-look-back';
+  back.setAttribute('aria-hidden', 'true');
+  back.append(document.createElement('i'), document.createElement('i'));
+  page.append(back);
+}
+// In the page's forms the small labels are above what they belong to (below there is no room).
+const tipAbove = el =>
+  playerLook() && root.classList.contains('ytmls-am-page-open') && el.closest('#ytmls-am')
+    ? el.getBoundingClientRect().top - 30
+    : null;
+
+// ---------- 次の曲 on the card ----------
+function buildUpNext() {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'ytmls-am-upnext';
+  el.hidden = true;
+  el.innerHTML = '<img alt=""><span><small>次の曲</small><b></b></span>';
+  el.addEventListener('click', () => {
+    const tabs = layoutEl()?.querySelectorAll('ytmusic-player-page #side-panel tp-yt-paper-tab');
+    tabs?.[0]?.click();
+  });
+  ui.upnext = el;
+  return el;
+}
+let upNextAt = -Infinity;
+let upNextSong = '';
+// Read from the queue when the song changes, and every second (シャッフル, a changed queue).
+function updateUpNext(look) {
+  if (!ui.upnext) return;
+  if (look !== 'cards') {
+    ui.upnext.hidden = true;
+    upNextAt = -Infinity;
+    return;
+  }
+  const now = performance.now();
+  const song = ui.title?.textContent || '';
+  if (song === upNextSong && now - upNextAt < 1000) return;
+  upNextSong = song;
+  upNextAt = now;
+  const next = nextInQueue();
+  // The queue has not moved on to the new song yet: looked at again the next time, not a second later.
+  if (next?.title === song) upNextAt = -Infinity;
+  if (ui.upnext.hidden !== !next) ui.upnext.hidden = !next;
+  if (!next) return;
+  const [img, text] = ui.upnext.children;
+  const art = /^(https|data):/.test(next.art) ? next.art : '';
+  if (img.hidden !== !art) img.hidden = !art;
+  if (art && img.getAttribute('src') !== art) img.setAttribute('src', art);
+  const name = next.artist ? `${next.title} — ${next.artist}` : next.title;
+  if (text.lastElementChild.textContent !== name) text.lastElementChild.textContent = name;
+  const label = `次の曲：${name}（次のコンテンツを開く）`;
+  if (ui.upnext.getAttribute('aria-label') !== label) ui.upnext.setAttribute('aria-label', label);
+}
+
   // Part: page.js
 // ---------- Now Playing page across the whole window (the sidebar floats over it) ----------
 // YouTube Music starts the page at its side menu's right edge, so a wider menu made the page, and
@@ -2686,6 +3383,7 @@ function layoutLeft(el) {
 // the window.
 const PEEK_STILL_MS = 100;
 let peekByHover = false;
+let peekByKeys = false;
 let peekHideTimer = 0;
 let peekShowTimer = 0;
 function cancelPeekShow() {
@@ -2695,6 +3393,7 @@ function cancelPeekShow() {
 function toggleSidePeek(force, byHover = false) {
   const on = typeof force === 'boolean' ? force : !root.classList.contains('ytmls-am-side-peek');
   peekByHover = on && byHover;
+  peekByKeys = false;
   clearTimeout(peekHideTimer);
   cancelPeekShow();
   root.classList.toggle('ytmls-am-side-peek', on);
@@ -2744,6 +3443,17 @@ function sidePeekPointer(event) {
   }, 320);
 }
 document.addEventListener('pointermove', sidePeekPointer, {passive: true});
+// Reached with the Tab key it shows too (the chosen item was out of sight), until the keys leave it.
+document.addEventListener('focusin', event => {
+  if (!options.autohide || !root.classList.contains('ytmls-am') || root.classList.contains('ytmls-am-side-peek'))
+    return;
+  if (!event.target.closest?.('#ytmls-am .ytmls-am-sidebar') || !event.target.matches(':focus-visible')) return;
+  toggleSidePeek(true);
+  peekByKeys = true;
+});
+document.addEventListener('focusout', event => {
+  if (peekByKeys && event.relatedTarget && !event.relatedTarget.closest('.ytmls-am-sidebar')) toggleSidePeek(false);
+});
 // The pointer left the window (to the other screen, say): no show on the way out, and one shown by
 // the edge goes away.
 document.addEventListener('mouseout', event => {
@@ -2785,9 +3495,12 @@ function fitPlayerPage() {
     active() &&
     root.classList.contains('ytmls-am') &&
     layout.hasAttribute('player-page-open') &&
-    !layout.hasAttribute('player-fullscreened');
+    !layout.hasAttribute('player-fullscreened') &&
+    // Open for a moment only, out of sight (after-reload.js).
+    !root.classList.contains('ytmls-reopening');
   clearTimeout(pageFitTimer);
   if (open !== root.classList.contains('ytmls-am-page-open')) markPageMoving();
+  if (open) fitPlayerLook();
   root.classList.toggle('ytmls-am-page-open', open);
   // The lyric line in the toolbar follows at once (its update stops while paused).
   try {
@@ -2841,7 +3554,7 @@ function fitPlayerPage() {
 // measured from the layout (offsets), so the open and close motion (transforms) does not change it.
 function fitArtwork(page) {
   const player = page.querySelector('#main-panel > ytmusic-player');
-  if (!player || player.hasAttribute('video-mode')) {
+  if (!player || player.hasAttribute('video-mode') || adPlaying(player)) {
     page.style.removeProperty('--ytmls-am-art-max');
     return;
   }
@@ -2853,44 +3566,6 @@ function fitArtwork(page) {
   if (room < 120) return;
   const value = `${room}px`;
   if (page.style.getPropertyValue('--ytmls-am-art-max') !== value) page.style.setProperty('--ytmls-am-art-max', value);
-}
-// The video on the Now Playing page: kept clear of the lyrics column on the right. YouTube Music can
-// make that column wider in video mode (its tabs and lyrics then started under the right part of
-// the video). Its left edge is measured now and then and the video made narrower to keep a gap; the
-// limit goes when the video is not shown. Not while the page opens or closes (its scale would make
-// the sizes wrong).
-function fitVideo(page) {
-  const player = page?.querySelector('#main-panel > ytmusic-player');
-  const clear = () => {
-    if (page?.style.getPropertyValue('--ytmls-am-video-max')) page.style.removeProperty('--ytmls-am-video-max');
-  };
-  if (!player || !player.hasAttribute('video-mode') || !layoutEl()?.hasAttribute('player-page-open')) {
-    clear();
-    return;
-  }
-  if (root.classList.contains('ytmls-am-page-moving')) return;
-  const side = page.querySelector('#side-panel');
-  const lefts = [side, side?.querySelector('tp-yt-paper-tabs'), side?.querySelector('#ytmls-panel')]
-    .map(el => el?.getBoundingClientRect())
-    .filter(r => r && r.width > 0)
-    .map(r => r.left);
-  if (!lefts.length) {
-    clear();
-    return;
-  }
-  const box = player.getBoundingClientRect();
-  if (!box.width) return;
-  const room = Math.floor(Math.min(...lefts) - 32 - box.left);
-  const current = parseFloat(page.style.getPropertyValue('--ytmls-am-video-max')) || Infinity;
-  // Narrower when it reaches the column; wider again (up to its own size) when there is room.
-  const next =
-    box.right > Math.min(...lefts) - 32
-      ? Math.max(320, room)
-      : Number.isFinite(current) && room > current + 2
-        ? room
-        : current;
-  if (!Number.isFinite(next)) return;
-  if (Math.abs(next - current) > 2) page.style.setProperty('--ytmls-am-video-max', `${Math.round(next)}px`);
 }
 let pageObserver = null;
 let observedLayout = null;
@@ -3079,6 +3754,8 @@ function putPageBack() {
   // Switched off: everything is put back once, then the regular check rests (it searched the
   // page every 0.7 seconds for as long as the Mac-style screen was off).
   if (inactiveCleaned && !fullscreenAmbient) return;
+  // A new cover still waiting its moment (updateAmbient) would put a background back after this.
+  if (!fullscreenAmbient) clearTimeout(ambientPendingTimer);
   const all = selector => document.querySelectorAll(selector);
   root.classList.remove(
     'ytmls-am',
@@ -3086,8 +3763,11 @@ function putPageBack() {
     'ytmls-am-compact',
     'ytmls-am-no-side',
     'ytmls-am-autohide',
-    'ytmls-am-side-peek'
+    'ytmls-am-side-peek',
+    'ytmls-am-video-full',
+    'ytmls-am-video-side'
   );
+  all('ytmusic-player-page').forEach(page => VIDEO_VARS.forEach(name => page.style.removeProperty(name)));
   all('.ytmls-am-album-actions').forEach(box => box.remove());
   if (fullscreenAmbient) {
     updateAmbient();
@@ -3178,7 +3858,7 @@ function refreshMeasured() {
   renderGuide();
   // The play state and the progress bar must not keep the song's title and artwork from showing
   // (a failure there left the display empty and unclickable): each part on its own.
-  for (const [name, part] of Object.entries({bindVideo, updateNowPlaying})) {
+  for (const [name, part] of Object.entries({bindVideo, updateNowPlaying, watchBar})) {
     try {
       part();
     } catch (error) {
@@ -3197,13 +3877,18 @@ function refreshMeasured() {
     layoutEl()?.hasAttribute('player-page-open'),
     lastLayout,
     `${innerWidth}x${innerHeight}`,
-    page?.querySelector(':scope #main-panel > ytmusic-player')?.hasAttribute('video-mode'),
-    page?.hasAttribute('has-av-switcher')
+    videoForm(page?.querySelector(':scope #main-panel > ytmusic-player')),
+    page?.hasAttribute('has-av-switcher'),
+    root.dataset.ytmlsAvHidden,
+    root.dataset.ytmlsColumn,
+    // YouTube Music made its page anew: without its width it begins beside the sidebar.
+    Boolean(page?.style?.getPropertyValue('--ytmls-am-page-width'))
   ].join(':');
   if (fitKey !== lastFitKey) {
     lastFitKey = fitKey;
     fitPlayerPage();
   }
+  fitPlayerLook();
   fitVideo(page);
   updatePlayState();
 }
@@ -3251,7 +3936,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes.appleShellEnabled) wanted = changes.appleShellEnabled.newValue !== false;
   if (area === 'local') {
     const changed = {};
-    for (const key of ['appleAmbientEnabled', 'appleSideAutohide', 'appleAlbumButtons']) {
+    for (const key of ['appleAmbientEnabled', 'appleSideAutohide']) {
       if (changes[key]) changed[key] = changes[key].newValue;
     }
     if (Object.keys(changed).length) {

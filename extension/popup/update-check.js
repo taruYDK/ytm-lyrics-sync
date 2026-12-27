@@ -40,7 +40,6 @@
       if (newer) {
         pill.href = /^https:\/\/github\.com\//.test(String(latest.url || '')) ? latest.url : RELEASES;
         pill.textContent = 'アップデートあり';
-        pill.title = `v${String(latest.version).replace(/^v/i, '')} のダウンロードページを開く`;
       }
     }
     if (!enabled) {
@@ -48,7 +47,7 @@
       return;
     }
     if (!latest?.version) {
-      say(latest?.error ? '確認できませんでした。時間をおいてもう一度お試しください。' : 'まだ確認していません。');
+      say(latest?.error ? '確認できませんでした。あとで試してください。' : 'まだ確認していません。');
       return;
     }
     const when = latest.checkedAt
@@ -61,15 +60,15 @@
       : '';
     if (newer) {
       say('');
-      status.append(`新しいバージョン v${String(latest.version).replace(/^v/i, '')} があります（今は v${current}）。`);
+      status.append(`v${String(latest.version).replace(/^v/i, '')} が出ています。`);
       const link = document.createElement('a');
       link.href = /^https:\/\/github\.com\//.test(String(latest.url || '')) ? latest.url : RELEASES;
       link.target = '_blank';
       link.rel = 'noopener';
-      link.textContent = 'ダウンロードページを開く';
+      link.textContent = 'ダウンロード';
       status.append(' ', link);
     } else if (latest.error) {
-      say('確認できませんでした。時間をおいてもう一度お試しください。');
+      say('確認できませんでした。あとで試してください。');
     } else {
       say(`最新です（v${current}）${when ? `・${when} に確認` : ''}`);
     }
@@ -124,17 +123,30 @@
       // worked); the version from that earlier check is kept, so アップデートあり still shows if it was newer.
       latest = {...(latest || {}), error: true, checkedAt: Date.now()};
     }
-    await chrome.storage.local.set({ytmlsUpdateLatest: latest});
+    try {
+      await chrome.storage.local.set({ytmlsUpdateLatest: latest});
+    } catch (_) {
+      // Not kept (it is asked again next time): the answer still shows, and 今すぐ確認 comes back.
+    }
+    // Switched off while it was asking: 確認しない設定です stays.
+    if (toggle && !toggle.checked) return;
     if (checkNow) checkNow.disabled = false;
     render(latest, true);
   }
+  globalThis.ytmlsShowUpdateState = () => void check(false); // backup-view.js: after a restore there
   checkNow?.addEventListener('click', () => {
     void check(true);
   });
   toggle?.addEventListener('change', async () => {
-    await chrome.storage.local.set({ytmlsUpdateCheckEnabled: toggle.checked});
-    void check(false);
+    let failed = false;
+    try {
+      await chrome.storage.local.set({ytmlsUpdateCheckEnabled: toggle.checked});
+    } catch (_) {
+      failed = true;
+    }
+    // Not saved: the switch goes back to what is (check reads it again), and it says so.
+    await check(false);
+    if (failed) say('保存できませんでした。もう一度お試しください。');
   });
-  globalThis.ytmlsUpdateCheck = {isNewer, check};
   void check(false);
 })();

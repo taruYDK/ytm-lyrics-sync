@@ -24,13 +24,14 @@ function tickMeasured() {
   tickPart('ensureVideoListener', ensureVideoListener);
   tickPart('ensurePlayerBarTimingControl', ensurePlayerBarTimingControl);
   if (typeof ensureYtmTabGlassSegment === 'function') tickPart('ensureYtmTabGlassSegment', ensureYtmTabGlassSegment);
+  if (typeof keepSongSide === 'function') tickPart('keepSongSide', keepSongSide);
   if (typeof ensureYtmAvToggleGlass === 'function') tickPart('ensureYtmAvToggleGlass', ensureYtmAvToggleGlass);
   tickPart('maintainLyricsAutoOpen', maintainLyricsAutoOpen);
   if (typeof ensureSharpCover === 'function') tickPart('ensureSharpCover', ensureSharpCover);
 
   if (STATE.enabled) {
     tickPart('detectImmediateTrackTransition', detectImmediateTrackTransition);
-    if (typeof checkNoLyricsOutro === 'function') tickPart('checkNoLyricsOutro', checkNoLyricsOutro);
+    if (typeof checkSongEnd === 'function') tickPart('checkSongEnd', checkSongEnd);
     if (typeof checkOutroCoverFlight === 'function') tickPart('checkOutroCoverFlight', checkOutroCoverFlight);
 
     // 歌詞取得前(hasSync=false)でも遷移ガードを必ず進める。
@@ -83,6 +84,7 @@ function init() {
   loadLyricsEdits();
   loadPinnedLyrics();
   loadLocalLyrics();
+  restoreAfterReload();
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) tick();
   });
