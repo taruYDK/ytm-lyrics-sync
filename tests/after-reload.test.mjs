@@ -76,6 +76,7 @@ async function reopened({
       addEventListener: (name, run) => (handlers[name] = run),
       removeEventListener: name => delete handlers[name]
     },
+    warmJapaneseReadings() {},
     STATE: {enabled: true, settingsLoaded: true, lines: [1]},
     practiceFullscreen: null,
     lyricsReadingsBusy: false,
@@ -265,4 +266,102 @@ test('the extension put in or reloaded: open YouTube Music tabs are reloaded, wi
   );
   assert.match(file('extension/background/background.js'), /'reload-tabs\.js'/);
   assert.ok(JSON.parse(file('extension/manifest.json')).permissions.includes('scripting'));
+});
+
+test('after a reload the song is not heard from its beginning, and gets its own volume back at its place', () => {
+  const code = fs.readFileSync(new URL('../extension/page/reload-sound.js', import.meta.url), 'utf8');
+  const open = ({type = 'reload', kept = {}, ad = false} = {}) => {
+    let clock = 0;
+    let timers = [];
+    const listeners = {};
+    const seeks = [];
+    class HTMLMediaElement {
+      loud = 0.8;
+      duration = 200;
+      currentTime = 0;
+      readyState = 4;
+      paused = false;
+      seeking = false;
+      get volume() {
+        return this.loud;
+      }
+      set volume(value) {
+        this.loud = value;
+      }
+      closest() {
+        return true;
+      }
+    }
+    class HTMLVideoElement extends HTMLMediaElement {}
+    const media = new HTMLVideoElement();
+    const listen = {
+      addEventListener: (name, run) => (listeners[name] = run),
+      removeEventListener: name => delete listeners[name]
+    };
+    const c = vm.createContext({
+      Date,
+      JSON,
+      Math,
+      Object,
+      Number,
+      HTMLMediaElement,
+      HTMLVideoElement,
+      sessionStorage: {getItem: () => JSON.stringify(note(kept))},
+      performance: {now: () => clock, getEntriesByType: () => [{type}]},
+      document: {
+        ...listen,
+        querySelector: () => ({hasAttribute: () => ad}),
+        getElementById: () => ({getVideoData: () => ({video_id: ID}), seekTo: time => seeks.push(time)})
+      },
+      ...listen,
+      setTimeout: (run, ms, arg) => timers.push({run: () => run(arg), at: clock + ms}),
+      clearTimeout: id => id && (timers[id - 1] = {at: Infinity})
+    });
+    vm.runInContext(code, c);
+    return {
+      media,
+      seeks,
+      listeners,
+      on: name => listeners[name]?.({type: name, target: media}),
+      pass: ms => {
+        for (const end = clock + ms; clock < end;) {
+          clock += 5;
+          for (const timer of timers.filter(timer => timer.at <= clock)) {
+            timer.at = Infinity;
+            timer.run();
+          }
+        }
+      }
+    };
+  };
+  const p = open();
+  p.on('loadedmetadata');
+  assert.deepEqual([p.media.loud, p.seeks], [0, [83]], 'silent, and sent to its place at once');
+  p.media.volume = 0.5;
+  assert.deepEqual([p.media.loud, p.media.volume], [0, 0.5], "YouTube Music's own volume is noted, not heard");
+  p.on('playing');
+  assert.equal(p.media.loud, 0);
+  p.media.currentTime = 83;
+  p.on('seeked');
+  p.pass(300);
+  assert.deepEqual([p.media.loud, Object.keys(p.listeners).length], [0.5, 0], 'back, and nothing listens on');
+  p.media.volume = 0.3;
+  assert.equal(p.media.loud, 0.3);
+
+  const stuck = open();
+  stuck.on('playing');
+  stuck.pass(3300);
+  assert.equal(stuck.media.loud, 0.8, 'never silent for long');
+  const pressed = open();
+  pressed.on('playing');
+  pressed.listeners.pointerdown({type: 'pointerdown'});
+  assert.equal(pressed.media.loud, 0.8);
+  for (const other of [{type: 'navigate'}, {ad: true}, {kept: {time: 199}}, {kept: {at: 1}}]) {
+    const left = open(other);
+    left.on('playing');
+    assert.deepEqual([left.media.loud, left.seeks], [0.8, []], JSON.stringify(other));
+  }
+  const manifest = JSON.parse(fs.readFileSync(new URL('../extension/manifest.json', import.meta.url), 'utf8'));
+  const early = manifest.content_scripts.find(entry => entry.js.includes('page/reload-sound.js'));
+  assert.deepEqual([early.run_at, early.world], ['document_start', 'MAIN']);
 });

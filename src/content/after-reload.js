@@ -92,10 +92,13 @@ async function restoreAfterReload() {
   const until = async (ready, ms) => {
     // Counted only while the page is looked at: a hidden tab (reloaded with the extension, from its own
     // page) is drawn by YouTube Music when it is opened again.
-    for (let left = ms; left > 0; left -= document.hidden ? 0 : STEP_MS) {
+    // By the clock: on a busy page each wait takes longer than it was asked for.
+    for (let left = ms; left > 0;) {
       const value = ready();
       if (value) return value;
+      const from = performance.now();
       await wait(STEP_MS);
+      if (!document.hidden) left -= Math.max(STEP_MS, Math.min(500, performance.now() - from));
     }
     return null;
   };
@@ -124,6 +127,8 @@ async function restoreAfterReload() {
   try {
     await until(() => STATE.settingsLoaded && document.querySelector('ytmusic-player-page'), 20000);
     if (!STATE.enabled) return;
+    // The dictionary now, not only when the lyrics are there.
+    if (note.pageOpen || note.fullscreen) warmJapaneseReadings();
     // Started before this script was here to hear it.
     stopIfPaused(getVideoElement());
     // Near its end: from the start is better than its last second.
@@ -183,8 +188,8 @@ async function restoreAfterReload() {
       await until(() => !document.hidden && (STATE.lines.length || touched), 1500);
       if (note.fullscreen && !practiceFullscreen && !touched) openPracticeFullscreen('once');
       // The readings make the lines taller: they moved right after they were seen.
-      await wait(120);
-      await until(() => touched || !lyricsReadingsBusy, 600);
+      await wait(STEP_MS);
+      await until(() => touched || !lyricsReadingsBusy, 320);
       globalThis.ytmlsReloadCover?.leave();
     };
     await Promise.all([closed, seek(), repeat(), view()]);

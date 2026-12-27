@@ -39,13 +39,13 @@
     document.removeEventListener('visibilitychange', countDown);
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const fade = cover.animate([{opacity: 1}, {opacity: 0}], {
-      duration: still ? 0 : 420,
+      duration: still ? 0 : 300,
       easing: 'ease-in-out',
       fill: 'forwards'
     });
     // (A hidden tab's animations do not run.)
     fade.onfinish = () => cover.remove();
-    setTimeout(() => cover.remove(), 700);
+    setTimeout(() => cover.remove(), 500);
   }
   // Pressed something, or it takes long: the page as it is. Counted only while the tab is looked at.
   const pressed = event => {
