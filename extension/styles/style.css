@@ -2353,8 +2353,8 @@ html.ytmls-fullscreen-still #ytmls-panel :is(.ytmls-line, .ytmls-word) {
 }
 
 /* The time a lyric line jumps to, small at its top left (in the line's own top padding, so
-   nothing moves), while the mouse rests on it (practice.js sets data-time). After a short moment:
-   moving across the lines stays quiet. It follows the line's alignment. */
+   nothing moves), while the mouse is on it (practice-menu.js sets data-time). Almost at once:
+   a longer wait felt late. It follows the line's alignment. */
 @media (hover: hover) {
   :is(#ytmls-panel .ytmls-line, #ytmls-fullscreen .ytmls-full-line)[data-time]:hover {
     position: relative;
@@ -2380,7 +2380,7 @@ html.ytmls-fullscreen-still #ytmls-panel :is(.ytmls-line, .ytmls-word) {
     white-space: nowrap;
     text-shadow: none;
     color: rgba(var(--ytmls-ink, 255, 255, 255), 0.92);
-    animation: ytmls-line-time-in 0.25s ease 0.35s both;
+    animation: ytmls-line-time-in 0.12s ease-out 0.04s both;
   }
   /* The plate behind the line starts above the time (its edge ran through the numbers). */
   #ytmls-panel .ytmls-line[data-time]:hover::before {
