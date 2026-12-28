@@ -200,8 +200,8 @@ html.music-glass {
 .music-glass ytmusic-immersive-header-renderer {
   background: transparent !important;
 }
-.music-glass ytmusic-detail-header-renderer yt-img-shadow,
-.music-glass ytmusic-responsive-header-renderer yt-img-shadow {
+.music-glass ytmusic-detail-header-renderer yt-img-shadow img,
+.music-glass ytmusic-responsive-header-renderer .thumbnail yt-img-shadow img {
   border-radius: 16px;
   box-shadow: 0 16px 40px #0004;
 }

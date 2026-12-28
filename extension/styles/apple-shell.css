@@ -1016,11 +1016,6 @@ html.ytmls-am ytmusic-mealbar-promo-renderer {
     0 0 0 0.5px rgb(255 255 255 / 0.16),
     0 14px 36px rgb(0 0 0 / 0.38) !important;
 }
-/* The search page's row of filters: a thin, faint scroll bar instead of a thick one. */
-html.ytmls-am ytmusic-search-page ytmusic-chip-cloud-renderer #chips {
-  scrollbar-width: thin;
-  scrollbar-color: rgb(255 255 255 / 0.25) transparent;
-}
 
 /* "Reduce transparency": solid surfaces, no blur. */
 @media (prefers-reduced-transparency: reduce) {
@@ -1451,11 +1446,20 @@ html.ytmls-am
   :is(yt-formatted-string, a):not(#_) {
   font-size: 14px !important;
 }
-/* A row of covers: a thin, faint scroll bar. */
-html.ytmls-am ytmusic-carousel #items {
+/* A row of covers, and the search page's filters: a thin, faint scroll bar, only with the mouse over them
+   (YouTube Music shows none; kept clear, not taken away, so nothing moves when it comes). */
+html.ytmls-am :is(ytmusic-carousel #items, ytmusic-search-page ytmusic-chip-cloud-renderer #chips) {
   scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+html.ytmls-am :is(ytmusic-carousel #items, ytmusic-search-page ytmusic-chip-cloud-renderer #chips):hover {
   scrollbar-color: rgb(255 255 255 / 0.25) transparent;
 }
+/* The page's own title (New releases, Moods & genres …) in the same letters as the headings under it. */
+html.ytmls-am ytmusic-header-renderer :is(h1, .title):not(#_),
+html.ytmls-am ytmusic-grid-header-renderer :is(h2, .title, yt-formatted-string):not(#_),
+html.ytmls-am ytmusic-shelf-renderer .header :is(h2, .title, yt-formatted-string):not(#_),
+html.ytmls-am ytmusic-responsive-header-renderer h1 .title:not(#_),
 html.ytmls-am ytmusic-carousel-shelf-basic-header-renderer :is(h2, .title),
 html.ytmls-am ytmusic-carousel-shelf-basic-header-renderer .title yt-formatted-string {
   font-family:
@@ -1906,17 +1910,23 @@ html.ytmls-am
 html.ytmls-am
   :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)
   :is(ytmusic-thumbnail-renderer, yt-img-shadow, #thumbnail) {
-  border-radius: 12px !important;
-  overflow: hidden;
-  box-shadow:
-    0 18px 44px rgb(0 0 0 / 0.42),
-    0 2px 8px rgb(0 0 0 / 0.24) !important;
+  overflow: visible;
+  box-shadow: none !important;
 }
 html.ytmls-am
   :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)
   :is(ytmusic-thumbnail-renderer, yt-img-shadow)
   img {
   border-radius: 12px !important;
+  /* On the picture itself: the boxes around it are wider, and showed as a dark square behind it. */
+  box-shadow:
+    0 18px 44px rgb(0 0 0 / 0.42),
+    0 2px 8px rgb(0 0 0 / 0.24) !important;
+}
+/* The artist's small round picture over it. */
+html.ytmls-am ytmusic-responsive-header-renderer .strapline-thumbnail img {
+  border-radius: 50% !important;
+  box-shadow: none !important;
 }
 html.ytmls-am :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer) :is(h1, h2, .title) {
   font-weight: 800 !important;
@@ -1935,6 +1945,18 @@ html.ytmls-am
   :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)
   :is(.description, ytmusic-description-shelf-renderer) {
   color: rgb(255 255 255 / 0.62) !important;
+}
+/* An artist's wide photo melts into whatever the page's background is. (YouTube Music lays a colour over its
+   lower part instead, another one than the page's: it ended in a line across the page.) */
+html.ytmls-am ytmusic-immersive-header-renderer ytmusic-fullbleed-thumbnail-renderer {
+  mask-image: linear-gradient(to top, transparent 2%, rgb(0 0 0 / 0.3) 18%, #000 46%);
+}
+html.ytmls-am ytmusic-immersive-header-renderer .gradient-container:not(#_) {
+  background: none !important;
+}
+/* Its even shade over the photo goes with it. */
+html.ytmls-am ytmusic-immersive-header-renderer .content-container-wrapper:not(#_) {
+  background: linear-gradient(to top, transparent, rgb(0 0 0 / 0.4) 46%) !important;
 }
 /* The big play button in the headers: the accent colour, like the Mac's red 再生 button. */
 html.ytmls-am
@@ -2282,7 +2304,7 @@ html.ytmls-am .ytmls-am-album-row {
   flex-wrap: wrap !important;
   justify-content: center !important;
   align-items: center;
-  row-gap: 14px !important;
+  gap: 14px 10px !important;
 }
 html.ytmls-am .ytmls-am-album-row > .ytmls-am-album-actions {
   display: flex;
