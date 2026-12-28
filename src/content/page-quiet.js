@@ -4,7 +4,7 @@
 // Any movement, press or key brings them back at once. Setting quietPage.
 const PAGE_QUIET_MS = 4000;
 const PAGE_QUIET_IN_USE =
-  '#ytmls-more[open], #ytmls-tools-pane:not([hidden]), #ytmls-track-offset-popover:not([hidden]), .ytmls-tabs-segment[data-dragging], tp-yt-paper-dialog[opened], ytmusic-player-page #side-panel tp-yt-paper-tabs :focus-visible, #ytmls-tools :focus-visible, #ytmls-am .ytmls-am-toolbar :focus-visible';
+  '#ytmls-more[open], #ytmls-tools-pane:not([hidden]), #ytmls-track-offset-popover:not([hidden]), .ytmls-tabs-segment[data-dragging], tp-yt-paper-dialog[opened], tp-yt-iron-dropdown:not([aria-hidden="true"]):not([style*="display: none"]) :is(ytmusic-multi-page-menu-renderer, ytmusic-menu-popup-renderer), ytmusic-player-page #side-panel tp-yt-paper-tabs :focus-visible, #ytmls-tools :focus-visible, #ytmls-am .ytmls-am-toolbar :focus-visible';
 let pageTouchedAt = 0;
 let pagePointerAt = '';
 let pageQuietUntil = 0;

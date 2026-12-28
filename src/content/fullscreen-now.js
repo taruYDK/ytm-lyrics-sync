@@ -454,7 +454,8 @@ function updateFullscreenNowPlaying(box, now = false) {
     box.nowSlowAt = performance.now() + 1000;
     const upNext = box.querySelector('.ytmls-full-next');
     if (upNext) {
-      const next = fullscreenNextSong();
+      // Not at the end of the song too, while the card under the lyrics shows it.
+      const next = box.querySelector(':scope > .ytmls-outro-next:not(.is-leaving)') ? '' : fullscreenNextSong();
       setTextIfNew(upNext, next ? `次の曲：${next}` : '');
       setHiddenIfNew(upNext, !next);
       setDataIfNew(box, 'next', String(Boolean(next)));

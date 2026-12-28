@@ -4285,7 +4285,15 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
   html #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='title'] .ytmls-full-head {
     justify-self: center;
     width: max(260px, var(--ytmls-full-art));
+    justify-content: center;
     text-align: center;
+  }
+  /* As wide as the star at the other side of the title, which so stays in the middle. */
+  html
+    #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='title']
+    .ytmls-full-head:has(> .ytmls-full-star:not([hidden]))::before {
+    content: '';
+    flex: 0 1 34px;
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='bar'] .ytmls-full-head > .ytmls-full-cover {
     left: calc(0.5 * var(--ytmls-full-width) - 24px - 0.5 * var(--ytmls-full-art));
@@ -4463,7 +4471,13 @@ html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen > .ytmls-full-melt
     #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='title']
     .ytmls-full-head {
     justify-self: start;
+    justify-content: flex-start;
     text-align: left;
+  }
+  html.ytmls-am-video-full.ytmls-am-page-open
+    #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='title']
+    .ytmls-full-head:has(> .ytmls-full-star:not([hidden]))::before {
+    content: none;
   }
 }
 /* The buttons in the corners: the video (or the melted artwork) may be white there, so they get a dark

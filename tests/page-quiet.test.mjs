@@ -80,5 +80,14 @@ test('fullscreen: お気に入り beside the title, and the next song in the bar
   const css = read('extension/styles/apple-shell.css').replace(/\s+/g, ' ');
   assert.match(now, /'aria-label': 'お気に入り（高評価）'/);
   assert.match(read('src/apple-shell/controls.js'), /hasLike: [^\n]+\n\s*isLiked,\n\s*toggleLike,/);
+  // Not twice at the end of a song, where the card under the lyrics shows it.
+  assert.match(
+    now,
+    /querySelector\(':scope > \.ytmls-outro-next:not\(\.is-leaving\)'\) \? '' : fullscreenNextSong\(\)/
+  );
+  // Beside the star, the title of a song without lyrics stays in the middle.
+  assert.match(css, /\[data-look='title'\] \.ytmls-full-head \{[^}]*justify-content: center;/);
+  // YouTube Music's own menus count as in use.
+  assert.match(read('src/content/page-quiet.js'), /tp-yt-iron-dropdown[^\n]*ytmusic-multi-page-menu-renderer/);
   assert.match(css, /\[data-look='bar'\] \.ytmls-full-next \{ grid-column: 1; grid-row: 1; justify-self: end;/);
 });
