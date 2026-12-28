@@ -63,6 +63,17 @@ test('not while paused, without lyrics, on another tab, with a menu open, in ful
   }
 });
 
+test('stopped in the middle of a song: the buttons are back at once, not after the wait between songs', () => {
+  const {page, after} = setup();
+  assert.equal(after(5000), true);
+  page.media = {paused: true, currentTime: 0, duration: 200};
+  assert.equal(after(300), true, 'the next song about to start');
+  page.media = {paused: true, currentTime: 199.8, duration: 200};
+  assert.equal(after(300), true, 'the song’s end');
+  page.media = {paused: true, currentTime: 60, duration: 200};
+  assert.equal(after(300), false);
+});
+
 test('between two songs the buttons do not blink in; off in the settings they are back at once', () => {
   const {context, after} = setup();
   assert.equal(after(5000), true);

@@ -18,6 +18,12 @@ function pageMayBeQuiet() {
   // Without lyrics the buttons are what is needed: searching, adding.
   return STATE.lines.length > 0 && isLyricsViewVisible() && !document.querySelector(PAGE_QUIET_IN_USE);
 }
+// Stopped in the middle of the song (not the stop between two songs, at its start or its end).
+function pausedMidSong() {
+  const media = getVideoElement();
+  if (!media?.paused || fullscreenNowControls()?.songPlaying?.()) return false;
+  return media.currentTime > 1 && media.duration - media.currentTime > 1;
+}
 function wakePage() {
   pageTouchedAt = performance.now();
   pageQuietUntil = 0;
@@ -32,7 +38,10 @@ function keepPageQuiet() {
     // Between two songs the lyrics are away for a moment: the buttons do not blink in for that.
     pageQuietUntil = now + 2500;
     if (!root.contains('ytmls-page-quiet')) root.add('ytmls-page-quiet');
-  } else if (root.contains('ytmls-page-quiet') && (!STATE.enabled || !STATE.quietPage || now > pageQuietUntil)) {
+  } else if (
+    root.contains('ytmls-page-quiet') &&
+    (!STATE.enabled || !STATE.quietPage || now > pageQuietUntil || pausedMidSong())
+  ) {
     wakePage();
   }
 }

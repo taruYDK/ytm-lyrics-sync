@@ -3636,8 +3636,20 @@ html.ytmls-am
     linear-gradient(#fff, #fff) 0 100% / 3px 100% no-repeat,
     linear-gradient(#fff, #fff) 6px 100% / 3px 60% no-repeat,
     linear-gradient(#fff, #fff) 12px 100% / 3px 80% no-repeat;
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.6));
   animation: ytmls-am-list-bars 0.9s steps(6, jump-none) infinite alternate;
+}
+/* Dimmed under them, as in the track lists: white bars on a light cover could not be seen. */
+html.ytmls-am
+  ytmusic-player-queue-item:is([play-button-state='playing'], [play-button-state='paused']):not(:hover):not(
+    :focus-within
+  )
+  ytmusic-item-thumbnail-overlay-renderer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.5);
+  pointer-events: none;
 }
 html.ytmls-am
   ytmusic-player-queue-item[play-button-state='paused']:not(:hover):not(:focus-within)
