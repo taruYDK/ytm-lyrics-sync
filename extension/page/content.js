@@ -14320,7 +14320,9 @@ function placeFullscreenCover(box) {
   setDataIfNew(box, 'melt', String(melt));
   // The form changed in the settings, open over the view, or a picture the page did not show.
   const appear = () => {
-    if (playerFeedbackEnabled()) cover.animate?.([{opacity: 0}, {opacity: 1}], {duration: 320, easing: 'ease'});
+    if (!playerFeedbackEnabled()) return;
+    for (const el of [cover, ...(box.melt?.querySelectorAll('.ytmls-full-melt-soft') || [])])
+      el.animate?.([{opacity: 0}, {opacity: 1}], {duration: 320, easing: 'ease'});
   };
   if (box.isConnected) appear();
   else if (melt && !cover.complete) cover.addEventListener('load', appear, {once: true});
@@ -14352,7 +14354,10 @@ function blurFullscreenMelt(box) {
     }
     old.forEach(el => el.remove());
   };
-  if (!box.meltDraw) cover.addEventListener('load', () => box.meltDraw());
+  if (!box.meltDraw) {
+    // A cover that does not load: the last song's blurred edge does not stay without it.
+    for (const type of ['load', 'error']) cover.addEventListener(type, () => box.meltDraw());
+  }
   box.meltDraw = draw;
   if (cover.complete) draw();
 }

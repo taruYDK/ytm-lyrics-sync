@@ -205,8 +205,9 @@ test('ジャケットの形: melted or square, changed while the view is open to
 
 test('ぼかして溶かす: a blurred picture over the edge, drawn once for each cover, gone with the form', () => {
   const {context, box, cover, drawn} = setup({artwork: 'blur'});
-  let load;
-  cover.addEventListener = (type, run) => (load = run);
+  const events = {};
+  cover.addEventListener = (type, run) => (events[type] = run);
+  const load = () => events.load();
   const softs = () => box.melt.querySelectorAll('.ytmls-full-melt-soft');
   context.placeFullscreenCover(box);
   assert.equal(softs().length, 1);
@@ -216,10 +217,26 @@ test('ぼかして溶かす: a blurred picture over the edge, drawn once for eac
   // It comes in as the edge melts on the way from the page.
   context.meltFullscreen(box, true);
   assert.deepEqual(JSON.parse(JSON.stringify(softs()[0].animations[0][0])), [{opacity: 0}, {opacity: 1}]);
+  // Chosen while the view is open: it comes with the artwork, not before it.
+  const other = setup({artwork: 'square'});
+  other.context.placeFullscreenCover(other.box);
+  other.box.isConnected = true;
+  other.context.STATE.fullscreenArtwork = 'blur';
+  other.context.placeFullscreenCover(other.box);
+  assert.equal(other.box.melt.querySelectorAll('.ytmls-full-melt-soft')[0].animations.length, 1);
+  // Over the last song's cover too, which fades out over the new one: its sharp edge was seen for a moment.
+  const layer = (file, name) =>
+    Number(read(`extension/styles/${file}`).match(new RegExp(`\\n\\.${name} \\{[^}]*z-index: (\\d+)`))[1]);
+  assert.ok(layer('player-looks.css', 'ytmls-full-melt-soft') > layer('apple-shell.css', 'ytmls-cover-ghost'));
   // The next song's cover: the new one over the old one.
   load();
   assert.equal(softs().length, 2);
   assert.equal(drawn.length, once * 2);
+  // One that does not load: the last song's edge goes with it.
+  cover.naturalWidth = 0;
+  events.error();
+  assert.equal(softs().length, 0);
+  cover.naturalWidth = 544;
   // The other forms have none, also when a cover loads later.
   context.STATE.fullscreenArtwork = 'melt';
   context.placeFullscreenCover(box);

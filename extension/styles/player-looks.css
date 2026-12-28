@@ -678,7 +678,7 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
   --soft-width: 6.5vw;
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 2; /* over the last cover, fading out (.ytmls-cover-ghost) */
   width: 100%;
   height: 100%;
   mask-image: linear-gradient(
