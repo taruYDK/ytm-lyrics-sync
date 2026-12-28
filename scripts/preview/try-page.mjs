@@ -235,7 +235,7 @@ ytmusic-player-page>.content{position:relative;display:flex;height:100%;box-sizi
 #main-panel:has(>ytmusic-player[video-mode]){padding:0}
 #main-panel>ytmusic-player{display:block;position:relative;flex:none;margin:auto 0;width:100%;max-width:800px;aspect-ratio:1}#main-panel>ytmusic-player[video-mode]{aspect-ratio:16/9;max-width:none}
 #side-panel{position:relative;flex:none;box-sizing:border-box;width:36%;max-width:800px;margin-left:96px}
-#tab-renderer{position:relative;flex:none;height:100%;flex-shrink:1}#queue>*{display:flex;gap:12px;align-items:center;padding:8px}#queue img{width:40px;border-radius:4px}#queue .duration{margin-left:auto}
+#tab-renderer{position:relative;flex:none;height:100%;flex-shrink:1}ytmusic-queue-header-renderer{display:flex;justify-content:space-between;align-items:center;padding:16px 0}#tab-renderer>.autoplay{padding:8px}#tab-renderer:not([page-type$=QUEUE])>:is(ytmusic-queue-header-renderer,.autoplay){display:none}#queue #contents>*{display:flex;gap:12px;align-items:center;padding:8px}#queue img{width:40px;border-radius:4px}#queue .duration{margin-left:auto}
 #tab-renderer:not([page-type$=QUEUE])>#queue,#tab-renderer:not([page-type$=RELATED])>#related{display:none}
 #song-image img{width:100%}#song-video,#movie_player,.html5-video-container{position:absolute;inset:0}video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 ytmusic-player[video-mode] #song-image{display:none}ytmusic-player:not([video-mode],[is-advertisement-playing]) #song-video{visibility:hidden}ytmusic-player[is-advertisement-playing] #song-image{display:none}

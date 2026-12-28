@@ -42,9 +42,16 @@
   const content = wrap(panel, 'div', {className: 'content'});
   content.append(document.getElementById('side-panel'));
   const queue = Object.assign(document.createElement('ytmusic-player-queue'), {id: 'queue'});
+  // The list's name with 保存, the switch 自動再生 (shown once the whole list is there), the songs.
+  const head = document.createElement('ytmusic-queue-header-renderer');
+  head.innerHTML =
+    '<div class="container-name"><div class="title">再生中のリスト</div><div class="subtitle">確認用</div></div><div id="buttons">保存</div>';
+  const autoplay = Object.assign(document.createElement('div'), {className: 'autoplay', textContent: '自動再生'});
+  const list = Object.assign(document.createElement('div'), {id: 'contents'});
+  queue.append(list);
   const related = Object.assign(document.createElement('div'), {id: 'related', textContent: 'おすすめ'});
   const renderer = document.getElementById('tab-renderer');
-  renderer.append(queue, related);
+  renderer.append(head, autoplay, queue, related);
   document
     .querySelectorAll('tp-yt-paper-tab')
     .forEach((tab, i) =>
@@ -59,7 +66,7 @@
     one('ytmusic-player-bar .title').textContent = song.title;
     one('ytmusic-player-bar .byline').textContent = `${song.artist} • 確認用 • 2026`;
     navigator.mediaSession.metadata = new MediaMetadata({title: song.title, artist: song.artist});
-    queue.replaceChildren(
+    list.replaceChildren(
       ...songs.map((item, i) => {
         const row = document.createElement('ytmusic-player-queue-item');
         row.toggleAttribute('selected', i === at);

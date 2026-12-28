@@ -2553,3 +2553,20 @@ html.ytmls-reopening ytmusic-player-page {
   transition: none !important;
   pointer-events: none !important;
 }
+
+/* 次のコンテンツ：残りの曲数と時間 (queue-left.js), between the list's name and 保存. */
+ytmusic-player-page ytmusic-queue-header-renderer[data-ytmls-left]:not([data-ytmls-left=''])::after {
+  content: attr(data-ytmls-left);
+  order: 1;
+  flex: none;
+  align-self: center;
+  margin: 0 14px 0 auto;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: rgb(255 255 255 / 0.78);
+}
+ytmusic-player-page ytmusic-queue-header-renderer[data-ytmls-left] > #buttons {
+  order: 2;
+}

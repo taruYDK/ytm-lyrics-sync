@@ -28,6 +28,7 @@ function tickMeasured() {
   if (typeof ensureYtmAvToggleGlass === 'function') tickPart('ensureYtmAvToggleGlass', ensureYtmAvToggleGlass);
   tickPart('maintainLyricsAutoOpen', maintainLyricsAutoOpen);
   if (typeof keepPageQuiet === 'function') tickPart('keepPageQuiet', keepPageQuiet);
+  if (typeof updateQueueLeft === 'function') tickPart('updateQueueLeft', updateQueueLeft);
   if (typeof ensureSharpCover === 'function') tickPart('ensureSharpCover', ensureSharpCover);
 
   if (STATE.enabled) {
