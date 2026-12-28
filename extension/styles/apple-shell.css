@@ -2973,6 +2973,39 @@ html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-av:not
 .ytmls-full-next[hidden] {
   display: none;
 }
+/* お気に入り beside the title: the page's star (.ytmls-am-star). Not in the small layouts. */
+.ytmls-full-star {
+  position: relative;
+  display: none;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: rgb(255 255 255 / 0.72);
+  cursor: pointer;
+}
+.ytmls-full-star:hover {
+  color: #fff;
+}
+.ytmls-full-star svg {
+  width: 24px;
+  height: 24px;
+  overflow: visible;
+}
+.ytmls-full-star svg path {
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.ytmls-full-star[data-on='true'] {
+  color: var(--am-accent, #fa2d48);
+}
+html:not(.ytmls-extra-motion-disabled) .ytmls-full-star.is-pop svg {
+  animation: ytmls-am-star-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
 
 /* Back to the current line, while the lyrics were scrolled away from it: top right, beside 閉じる
    (practice.js places it there; these are the fallback values). */
@@ -3746,11 +3779,12 @@ html.ytmls-extra-motion-disabled .ytmls-am-volume-icon :is(.ytmls-wave, .ytmls-s
    buttons, the volume and the next song fade away like the pointer, leaving the artwork, the title
    and the lyrics; a hairline along the bottom of the screen still shows how far the song has got.
    Bringing the mouse near them or pressing a key brings them back at once. */
-#ytmls-fullscreen.ytmls-full-mac :is(.ytmls-full-progress, .ytmls-full-transport, .ytmls-full-foot, .ytmls-full-next) {
+#ytmls-fullscreen.ytmls-full-mac
+  :is(.ytmls-full-progress, .ytmls-full-transport, .ytmls-full-foot, .ytmls-full-next, .ytmls-full-star) {
   transition: opacity 0.25s ease;
 }
 #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle
-  :is(.ytmls-full-progress, .ytmls-full-transport, .ytmls-full-foot, .ytmls-full-next) {
+  :is(.ytmls-full-progress, .ytmls-full-transport, .ytmls-full-foot, .ytmls-full-next, .ytmls-full-star) {
   opacity: 0;
   pointer-events: none;
   transition-duration: 0.9s;
@@ -4025,8 +4059,16 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
     grid-column: 3;
     text-align: right;
   }
+  /* The next song between the title and the buttons, where there is room for it. */
   html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] .ytmls-full-next {
-    display: none;
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: end;
+    max-width: 38%;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] .ytmls-full-head {
+    grid-column: 1;
+    grid-row: 1;
   }
   html #ytmls-fullscreen.ytmls-full-mac:not([data-look='card']) .ytmls-full-foot {
     justify-content: flex-end;
@@ -4170,6 +4212,17 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-head {
     position: relative;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-star:not([hidden]) {
+    display: grid;
+  }
+  /* Level with the title where this is large. */
+  html #ytmls-fullscreen.ytmls-full-mac:not([data-look='bar']) .ytmls-full-star {
+    align-self: flex-start;
+    margin-top: 5px;
   }
   html #ytmls-fullscreen.ytmls-full-mac[data-look] .ytmls-full-head > .ytmls-full-cover {
     position: absolute;
@@ -4681,5 +4734,15 @@ html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open > body > .ytml
     .ytmls-full-lyrics-switch {
       padding: 0 10px;
     }
+  }
+}
+@media (max-width: 1199px) {
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'] .ytmls-full-next {
+    display: none;
+  }
+}
+@media (min-width: 1200px) and (min-height: 521px) {
+  html #ytmls-fullscreen.ytmls-full-mac[data-look='bar'][data-next='true'] .ytmls-full-head {
+    max-width: calc(62% - 16px);
   }
 }

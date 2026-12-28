@@ -296,7 +296,7 @@ test('fullscreen idle: the controls fade, a hairline shows the progress, and idl
   assert.match(now, /box\.nowTimeline = fullscreenNowPart\('div', 'ytmls-full-timeline',/);
   assert.match(
     shell,
-    /#ytmls-fullscreen\.ytmls-full-mac\.ytmls-full-idle :is\(\.ytmls-full-progress, \.ytmls-full-transport, \.ytmls-full-foot, \.ytmls-full-next\) \{ opacity: 0; pointer-events: none;/
+    /#ytmls-fullscreen\.ytmls-full-mac\.ytmls-full-idle :is\(\.ytmls-full-progress, \.ytmls-full-transport, \.ytmls-full-foot, \.ytmls-full-next, \.ytmls-full-star\) \{ opacity: 0; pointer-events: none;/
   );
   assert.match(shell, /#ytmls-fullscreen\.ytmls-full-idle > \.ytmls-full-timeline \{ opacity: 1;/);
   // The first wake() runs while the view is built, before it is the open view: it must still start the timer.

@@ -29,6 +29,7 @@ const PAGE_SETTINGS = [
   'lineFill',
   'prefetchNextLyrics',
   'outroNextSong',
+  'quietPage',
   'showAvToggle',
   'playerLook',
   'fullscreenVideoLook',

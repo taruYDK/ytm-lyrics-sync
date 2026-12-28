@@ -37,6 +37,7 @@ function buildFullscreenNowPlaying(box) {
   const now = fullscreenNowPart('section', 'ytmls-full-now', {'aria-label': '再生中'});
   head.replaceWith(now);
   now.append(head);
+  addFullscreenStar(box, head);
   const progress = createFullscreenProgress(box);
   addFullscreenProgressTip(box, progress);
   now.append(progress, createFullscreenTransport(box));
@@ -189,6 +190,34 @@ function pressFullscreenTransport(name) {
   if (name !== 'play' || !media) return;
   if (media.paused) media.play();
   else media.pause();
+}
+
+// お気に入り beside the title, as on the page (only with the Mac-style screen, which knows how to press it).
+function addFullscreenStar(box, head) {
+  if (!fullscreenNowControls()?.toggleLike) return;
+  const star = fullscreenNowPart('button', 'ytmls-full-star', {type: 'button', 'aria-label': 'お気に入り（高評価）'});
+  star.hidden = true;
+  star.addEventListener('click', () => {
+    star.pressedAt = performance.now();
+    fullscreenNowControls()?.toggleLike();
+    for (const wait of [80, 250, 900]) setTimeout(() => updateFullscreenStar(box), wait);
+  });
+  star.addEventListener('animationend', () => star.classList.remove('is-pop'));
+  box.nowStar = star;
+  head.append(star);
+}
+function updateFullscreenStar(box) {
+  const controls = fullscreenNowControls();
+  const star = box.nowStar;
+  if (!star || !controls) return;
+  setHiddenIfNew(star, !controls.hasLike());
+  const liked = String(controls.isLiked());
+  if (star.dataset.on === liked) return;
+  // Turned on by a press here: the small pop of the page's star.
+  if (liked === 'true' && performance.now() - (star.pressedAt ?? -Infinity) < 3000) star.classList.add('is-pop');
+  star.dataset.on = liked;
+  star.innerHTML = fullscreenNowIcon(liked === 'true' ? 'starFilled' : 'star');
+  star.setAttribute('aria-pressed', liked);
 }
 
 function createFullscreenTransport(box) {
@@ -428,7 +457,9 @@ function updateFullscreenNowPlaying(box, now = false) {
       const next = fullscreenNextSong();
       setTextIfNew(upNext, next ? `次の曲：${next}` : '');
       setHiddenIfNew(upNext, !next);
+      setDataIfNew(box, 'next', String(Boolean(next)));
     }
+    updateFullscreenStar(box);
     updateFullscreenModes(box);
     updateFullscreenVideoButtons(box);
   }

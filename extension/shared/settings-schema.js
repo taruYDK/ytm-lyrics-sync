@@ -71,6 +71,7 @@ globalThis.YTMLSSettings = (() => {
     lineFill: flag(true), // 行ごとの歌詞を左から塗る
     prefetchNextLyrics: flag(true), // 次の曲の歌詞を先に読み込む
     outroNextSong: flag(true), // 曲の終わりに次の曲を表示
+    quietPage: flag(true), // 再生画面：触っていない間は歌詞だけにする
     pauseFadeMs: choice([0, 300, 700], 300), // 一時停止のフェード
     levelSongs: flag(true), // 曲ごとの音量をそろえる
     playerLook: earlier(['blend'], choice(['now', 'under', 'cards'], 'under')), // 再生画面の形（Mac 版の画面）

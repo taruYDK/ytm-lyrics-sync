@@ -397,6 +397,7 @@ const PAGE_SETTINGS = [
   'lineFill',
   'prefetchNextLyrics',
   'outroNextSong',
+  'quietPage',
   'showAvToggle',
   'playerLook',
   'fullscreenVideoLook',
@@ -13707,6 +13708,7 @@ function buildFullscreenNowPlaying(box) {
   const now = fullscreenNowPart('section', 'ytmls-full-now', {'aria-label': '再生中'});
   head.replaceWith(now);
   now.append(head);
+  addFullscreenStar(box, head);
   const progress = createFullscreenProgress(box);
   addFullscreenProgressTip(box, progress);
   now.append(progress, createFullscreenTransport(box));
@@ -13859,6 +13861,34 @@ function pressFullscreenTransport(name) {
   if (name !== 'play' || !media) return;
   if (media.paused) media.play();
   else media.pause();
+}
+
+// お気に入り beside the title, as on the page (only with the Mac-style screen, which knows how to press it).
+function addFullscreenStar(box, head) {
+  if (!fullscreenNowControls()?.toggleLike) return;
+  const star = fullscreenNowPart('button', 'ytmls-full-star', {type: 'button', 'aria-label': 'お気に入り（高評価）'});
+  star.hidden = true;
+  star.addEventListener('click', () => {
+    star.pressedAt = performance.now();
+    fullscreenNowControls()?.toggleLike();
+    for (const wait of [80, 250, 900]) setTimeout(() => updateFullscreenStar(box), wait);
+  });
+  star.addEventListener('animationend', () => star.classList.remove('is-pop'));
+  box.nowStar = star;
+  head.append(star);
+}
+function updateFullscreenStar(box) {
+  const controls = fullscreenNowControls();
+  const star = box.nowStar;
+  if (!star || !controls) return;
+  setHiddenIfNew(star, !controls.hasLike());
+  const liked = String(controls.isLiked());
+  if (star.dataset.on === liked) return;
+  // Turned on by a press here: the small pop of the page's star.
+  if (liked === 'true' && performance.now() - (star.pressedAt ?? -Infinity) < 3000) star.classList.add('is-pop');
+  star.dataset.on = liked;
+  star.innerHTML = fullscreenNowIcon(liked === 'true' ? 'starFilled' : 'star');
+  star.setAttribute('aria-pressed', liked);
 }
 
 function createFullscreenTransport(box) {
@@ -14098,7 +14128,9 @@ function updateFullscreenNowPlaying(box, now = false) {
       const next = fullscreenNextSong();
       setTextIfNew(upNext, next ? `次の曲：${next}` : '');
       setHiddenIfNew(upNext, !next);
+      setDataIfNew(box, 'next', String(Boolean(next)));
     }
+    updateFullscreenStar(box);
     updateFullscreenModes(box);
     updateFullscreenVideoButtons(box);
   }
@@ -14453,6 +14485,60 @@ function growFullscreenCover(box, opening) {
   }
   return true;
 }
+
+// Feature: page-quiet.js
+// ---------- 再生画面：触っていない間は歌詞だけにする ----------
+// The Now Playing page left alone for a few seconds while a song with lyrics plays: the tabs, the lyrics'
+// buttons and the corners fade away (player-looks.css, ytmls-page-quiet), as the controls do in fullscreen.
+// Any movement, press or key brings them back at once. Setting quietPage.
+const PAGE_QUIET_MS = 4000;
+const PAGE_QUIET_IN_USE =
+  '#ytmls-more[open], #ytmls-tools-pane:not([hidden]), #ytmls-track-offset-popover:not([hidden]), .ytmls-tabs-segment[data-dragging], tp-yt-paper-dialog[opened], ytmusic-player-page #side-panel tp-yt-paper-tabs :focus-visible, #ytmls-tools :focus-visible, #ytmls-am .ytmls-am-toolbar :focus-visible';
+let pageTouchedAt = 0;
+let pagePointerAt = '';
+let pageQuietUntil = 0;
+
+function pageMayBeQuiet() {
+  const root = document.documentElement.classList;
+  if (!STATE.enabled || !STATE.quietPage) return false;
+  if (!root.contains('ytmls-am-page-open') || root.contains('ytmls-fullscreen-open')) return false;
+  const media = getVideoElement();
+  if (!media || (media.paused && !fullscreenNowControls()?.songPlaying?.())) return false;
+  // Without lyrics the buttons are what is needed: searching, adding.
+  return STATE.lines.length > 0 && isLyricsViewVisible() && !document.querySelector(PAGE_QUIET_IN_USE);
+}
+function wakePage() {
+  pageTouchedAt = performance.now();
+  pageQuietUntil = 0;
+  document.documentElement.classList.remove('ytmls-page-quiet');
+}
+// With the regular tick.
+function keepPageQuiet() {
+  const now = performance.now();
+  const root = document.documentElement.classList;
+  if (pageMayBeQuiet()) {
+    if (now - pageTouchedAt < PAGE_QUIET_MS) return;
+    // Between two songs the lyrics are away for a moment: the buttons do not blink in for that.
+    pageQuietUntil = now + 2500;
+    if (!root.contains('ytmls-page-quiet')) root.add('ytmls-page-quiet');
+  } else if (root.contains('ytmls-page-quiet') && (!STATE.enabled || !STATE.quietPage || now > pageQuietUntil)) {
+    wakePage();
+  }
+}
+function watchPageTouched() {
+  const moved = event => {
+    // A move the browser makes up when something changes under a still pointer is none.
+    const at = `${event.clientX},${event.clientY}`;
+    if (at === pagePointerAt) return;
+    pagePointerAt = at;
+    wakePage();
+  };
+  document.addEventListener('pointermove', moved, {capture: true, passive: true});
+  for (const type of ['pointerdown', 'wheel', 'keydown']) {
+    document.addEventListener(type, wakePage, {capture: true, passive: true});
+  }
+}
+watchPageTouched();
 
 // Feature: side-lyrics.js
 // ---------- 再生バーの歌詞ヒント ----------
@@ -16025,6 +16111,7 @@ function tickMeasured() {
   if (typeof keepSongSide === 'function') tickPart('keepSongSide', keepSongSide);
   if (typeof ensureYtmAvToggleGlass === 'function') tickPart('ensureYtmAvToggleGlass', ensureYtmAvToggleGlass);
   tickPart('maintainLyricsAutoOpen', maintainLyricsAutoOpen);
+  if (typeof keepPageQuiet === 'function') tickPart('keepPageQuiet', keepPageQuiet);
   if (typeof ensureSharpCover === 'function') tickPart('ensureSharpCover', ensureSharpCover);
 
   if (STATE.enabled) {

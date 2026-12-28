@@ -339,6 +339,10 @@ globalThis.ytmlsAppleControls = Object.freeze({
   shuffleOn: () => shuffleOn(),
   hasShuffle: () => Boolean(barButton('shuffle')),
   hasRepeat: () => Boolean(barButton('repeat')),
+  // お気に入り, as the star of the toolbar (the fullscreen lyrics have one too).
+  hasLike: () => Boolean(likeButton()),
+  isLiked,
+  toggleLike,
   createVolumeControl,
   icons: ICONS,
   songPlaying,
