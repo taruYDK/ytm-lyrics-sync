@@ -7554,6 +7554,17 @@ function sanitizeCandidateForTrackLanguage(result, expectedLanguage) {
   return sanitized;
 }
 
+// Some sources give a song without words one line that says so (「此歌曲为没有填词的纯音乐，请您欣赏」, "Instrumental"),
+// at times with the credits over it: a note, not lyrics. The song counts as one without lyrics.
+const NO_WORDS_NOTE_RE =
+  /没有填词的纯音乐|沒有填詞的純音樂|^(?:纯音乐|純音樂)[\s，,。]*(?:请|請)\S{0,3}(?:欣赏|欣賞)[\s。.！!]*$|^[[(（【「♪\s]*(?:(?:this (?:song|track) is )?(?:an )?instrumental(?: (?:only|track|version|music|song|piece))?|インスト(?:ゥルメンタル|ルメンタル)?|歌詞なし|纯音乐|純音樂)[\])）】」♪\s.。]*$/i;
+function isNoWordsNote(result) {
+  const lines = (result?.lines || []).map(lineTextForLanguage).filter(Boolean);
+  const words = lines.filter(text => !/^[^:：]{1,20}[:：]/.test(text));
+  // (With other lines, "Instrumental" only marks a part of the song.) One more may be the title.
+  return words.length <= 2 && words.some(text => NO_WORDS_NOTE_RE.test(text));
+}
+
 function resultQuality(result) {
   if (!result || !result.lines || !result.lines.length) return 0;
   if (result.syncLevel === 'syllable') return 4;
@@ -8674,6 +8685,7 @@ function showCachedLyrics({info, cacheKey, show}) {
 
 // The cached lyrics without the lines in another language, or as they are when that leaves nothing usable.
 function cachedLyricsToShow(cachedResult, info) {
+  if (isNoWordsNote(cachedResult)) return null; // kept by an earlier version
   const expected = inferTrackLanguage(info);
   const cleaned = sanitizeCandidateForTrackLanguage(cachedResult, expected);
   if (hasTimedLines(cleaned) && lyricsLanguageFit(cleaned, info, expected) >= 0) return cleaned;
@@ -8835,7 +8847,15 @@ function providerTasksFor(info, duration, key) {
     {key: 'unison', run: () => fetchFromUnison(info, duration, key)},
     {key: 'binilyrics', run: () => fetchFromBiniLyrics(info, duration, key)},
     {key: 'karalyr', run: () => fetchFromKaralyr(info, duration, key)}
-  ].filter(provider => STATE.providerEnabled[provider.key] !== false);
+  ]
+    .filter(provider => STATE.providerEnabled[provider.key] !== false)
+    .map(provider => ({
+      ...provider,
+      run: async () => {
+        const result = await provider.run();
+        return isNoWordsNote(result) ? null : result;
+      }
+    }));
 }
 
 // Saved, pinned and cached lyrics are shown without a provider search, so the candidate

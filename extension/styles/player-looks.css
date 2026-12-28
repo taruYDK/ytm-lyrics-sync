@@ -780,3 +780,10 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open.ytmls-page-quiet
   opacity: 0 !important; /* the buttons are held at 1 (liquid-glass.css) */
   pointer-events: none !important;
 }
+
+/* ---------- 次のコンテンツ ----------
+   The list begins where the tabs over it (and the lyrics) do. */
+html.ytmls-am[data-ytmls-column] ytmusic-player-page #side-panel ytmusic-tab-renderer:not(.ytmls-replaced):not(#_) {
+  box-sizing: border-box;
+  padding-left: 12px;
+}
