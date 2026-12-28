@@ -161,7 +161,7 @@ test('溶かす: the whole artwork in its own proportions, neither cut off nor l
   );
   // Clear up to near the lyrics, gone where they start, in windows of any shape.
   assert.match(css, /--melt-to: min\(48vw, var\(--melt-size\) - 3\.5vw\);/);
-  assert.match(css, /--melt-end: 3\.5vw; --melt-width: 25\.5vw;/);
+  assert.match(css, /--melt-end: 3\.5vw; --melt-width: 17vw;/);
   const edge = css.match(/--melt-edge: linear-gradient\((.*?)\); mask-image/)[1];
   const stops = [
     ...edge.matchAll(

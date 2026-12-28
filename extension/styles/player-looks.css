@@ -670,7 +670,7 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
   --melt-to: min(48vw, var(--melt-size) - 3.5vw);
   /* An S curve with many steps: with a few straight ones their joints showed as upright lines. */
   --melt-end: 3.5vw;
-  --melt-width: 25.5vw;
+  --melt-width: 17vw;
   --melt-edge: linear-gradient(
     90deg,
     #000 calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 1),
