@@ -236,14 +236,6 @@ html #ytmls-more[open] > .ytmls-more-menu {
 }
 
 /* Menu rows: rounded highlight capsules inside the glass. */
-#ytmls-more .ytmls-menu-group > .ytmls-tool-button,
-#ytmls-more .ytmls-diagnostic-details > summary {
-  transition: background-color 0.16s ease;
-}
-#ytmls-more .ytmls-menu-group > .ytmls-tool-button:not(:disabled):is(:hover, :focus-visible),
-#ytmls-more .ytmls-diagnostic-details > summary:is(:hover, :focus-visible) {
-  background: rgb(var(--lg-ink) / 0.14);
-}
 :is(#ytmls-more > .ytmls-more-menu, #ytmls-panel #ytmls-tools-pane, #ytmls-track-offset-popover) {
   text-shadow: var(--lg-text-lift);
 }
@@ -1009,11 +1001,7 @@ html.music-glass ytmusic-player-page tp-yt-paper-tabs tp-yt-paper-tab:is([disabl
   color: rgb(255 255 255 / 0.28) !important;
 }
 /* The ripple would spill out of the rounded tab as a square. */
-html.music-glass
-  ytmusic-player-page
-  tp-yt-paper-tabs
-  tp-yt-paper-tab
-  :is(paper-ripple, tp-yt-paper-ripple, yt-interaction) {
+html.music-glass ytmusic-player-page tp-yt-paper-tabs tp-yt-paper-tab :is(tp-yt-paper-ripple, yt-interaction) {
   border-radius: 999px;
   overflow: hidden;
 }
@@ -1037,13 +1025,6 @@ html.music-glass ytmusic-player-bar #progress-bar #progressContainer {
 html.music-glass ytmusic-player-bar #progress-bar:is(:hover, [dragging], .dragging) #progressContainer {
   height: 6px !important;
 }
-html.music-glass ytmusic-player-bar #progress-bar #sliderKnobInner {
-  background-color: #fff !important;
-  border-color: transparent !important;
-  box-shadow:
-    0 1px 4px rgb(0 0 0 / 0.35),
-    0 0 0 0.5px rgb(0 0 0 / 0.08);
-}
 
 /* ---------- Search field: clear glass ---------- */
 html.music-glass ytmusic-search-box {
@@ -1065,14 +1046,14 @@ html.music-glass ytmusic-search-box[opened] {
   background: rgb(36 36 40 / 0.72) !important;
 }
 /* The field's own box inside goes clear, so there is one glass, not a box in a box. */
-html.music-glass ytmusic-search-box :is(.search-box, #input-box, .search-container) {
+html.music-glass ytmusic-search-box :is(.search-box, .search-container) {
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
 
 /* ---------- Side menu: the chosen entry (ホーム etc.) is a clear glass bead ---------- */
-html.music-glass :is(ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-renderer)[active] {
+html.music-glass ytmusic-guide-entry-renderer[active] {
   border-radius: 14px !important;
   background: rgb(255 255 255 / 0.12) !important;
   box-shadow:
@@ -1081,12 +1062,10 @@ html.music-glass :is(ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-rend
     0 4px 14px rgb(0 0 0 / 0.16);
   backdrop-filter: blur(12px) saturate(150%);
 }
-html.music-glass
-  :is(ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-renderer)[active]
-  :is(tp-yt-paper-item, a, #item, .item) {
+html.music-glass ytmusic-guide-entry-renderer[active] :is(tp-yt-paper-item, a, #item, .item) {
   background: transparent !important;
 }
-html.music-glass :is(ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-renderer):not([active]):hover {
+html.music-glass ytmusic-guide-entry-renderer:not([active]):hover {
   border-radius: 14px !important;
   background: rgb(255 255 255 / 0.06) !important;
 }
@@ -1318,10 +1297,7 @@ html.music-glass ytmusic-player-page .ytmls-av-segment[data-lens='true'] > .ytml
   opacity: 0;
   transition: opacity 0.12s ease;
 }
-html.music-glass
-  ytmusic-player-page
-  ytmusic-av-toggle.ytmls-av-glass
-  :is(paper-ripple, tp-yt-paper-ripple, yt-interaction) {
+html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass :is(tp-yt-paper-ripple, yt-interaction) {
   border-radius: 999px;
   overflow: hidden;
 }
@@ -1426,15 +1402,6 @@ html.music-glass #ytmls-external-tab[aria-expanded='true'] {
   box-shadow: none !important;
 }
 /* Its label (YouTube Music's own label underneath is cleared): like the other tabs' labels. */
-html.music-glass #ytmls-external-tab {
-  color: rgb(255 255 255 / 0.84) !important;
-}
-html.music-glass #ytmls-external-tab:hover {
-  color: rgb(255 255 255 / 0.95) !important;
-}
-html.music-glass #ytmls-external-tab[aria-expanded='true'] {
-  color: #fff !important;
-}
 html.music-glass.ytmls-external-lyrics-open
   ytmusic-player-page
   tp-yt-paper-tabs.ytmls-tabs-glass

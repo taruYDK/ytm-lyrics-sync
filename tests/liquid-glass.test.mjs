@@ -269,7 +269,7 @@ test('YouTube Music controls get the glass look only while the theme is on', () 
     'html.music-glass ytmusic-player-page tp-yt-paper-tabs #selectionBar { display: none !important; }',
     'html.music-glass ytmusic-player-bar #progress-bar #progressContainer',
     'html.music-glass ytmusic-search-box {',
-    'html.music-glass :is(ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-renderer)[active] {',
+    'html.music-glass ytmusic-guide-entry-renderer[active] {',
     'html.music-glass ytmusic-player #song-image img {'
   ]) {
     assert.ok(hasCode(css, selector), selector);

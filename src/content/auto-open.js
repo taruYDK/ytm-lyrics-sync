@@ -22,16 +22,12 @@ function isUsableTabElement(el) {
 function getPlayerPageTabs() {
   const selectors = [
     'ytmusic-player-page #tabs tp-yt-paper-tab',
-    'ytmusic-player-page #tabs paper-tab',
     'ytmusic-player-page tp-yt-paper-tabs tp-yt-paper-tab',
-    'ytmusic-player-page paper-tabs paper-tab',
     'ytmusic-player-page #tabs [role="tab"]',
     '#side-panel tp-yt-paper-tab',
-    '#side-panel paper-tab',
     '#side-panel [role="tab"]',
     'ytmusic-player-page [role="tab"]',
     'ytmusic-player-page tp-yt-paper-tab',
-    'ytmusic-player-page paper-tab',
     'ytmusic-tab-renderer [role="tab"]'
   ];
   // Asked several times in one tick (auto-open, the lyrics mount, the external tab): the answer is
@@ -54,7 +50,7 @@ function getPlayerPageTabs() {
   const page = ytmPart('ytmusic-player-page');
   // YouTube Music can leave an old tab strip next to a new one: the one that shows (asked only
   // when there are several, like glass-segment.js), and with none showing, the page-wide look.
-  const strips = page ? [...page.querySelectorAll('#tabs, tp-yt-paper-tabs, paper-tabs')] : [];
+  const strips = page ? [...page.querySelectorAll('#tabs, tp-yt-paper-tabs')] : [];
   const strip =
     strips.length === 1
       ? strips[0]
@@ -64,7 +60,7 @@ function getPlayerPageTabs() {
   const scopes = strip ? [strip, page] : [page || document];
   for (const scope of scopes) {
     if (out.length && scope !== scopes[0]) break;
-    for (const selector of scope === strip ? ['tp-yt-paper-tab', 'paper-tab', '[role="tab"]'] : selectors) {
+    for (const selector of scope === strip ? ['tp-yt-paper-tab', '[role="tab"]'] : selectors) {
       for (const el of scope.querySelectorAll(selector)) {
         if (seen.has(el)) continue;
         seen.add(el);
@@ -73,8 +69,8 @@ function getPlayerPageTabs() {
           strip &&
           scope !== strip &&
           strips.length > 1 &&
-          el.closest?.('#tabs, tp-yt-paper-tabs, paper-tabs') !== strip &&
-          strips.includes(el.closest?.('#tabs, tp-yt-paper-tabs, paper-tabs'))
+          el.closest?.('#tabs, tp-yt-paper-tabs') !== strip &&
+          strips.includes(el.closest?.('#tabs, tp-yt-paper-tabs'))
         ) {
           continue;
         }
@@ -121,13 +117,13 @@ function isLyricsLabelText(text) {
 
 function closestTabLikeElement(node) {
   if (!node || !(node instanceof Element)) return null;
-  const strictSelector = 'tp-yt-paper-tab, paper-tab, [role="tab"]';
+  const strictSelector = 'tp-yt-paper-tab, [role="tab"]';
   let candidate = node.matches(strictSelector) ? node : node.closest(strictSelector);
 
   // UIによってタブがbuttonになる場合も、実際のタブコンテナ内だけを許可する。
   if (!candidate) {
     const button = node.matches('button, [aria-selected]') ? node : node.closest('button, [aria-selected]');
-    const tabContainer = button && button.closest('#tabs, tp-yt-paper-tabs, paper-tabs, [role="tablist"]');
+    const tabContainer = button && button.closest('#tabs, tp-yt-paper-tabs, [role="tablist"]');
     if (button && tabContainer) candidate = button;
   }
   return isUsableTabElement(candidate) ? candidate : null;
@@ -161,7 +157,7 @@ function findLyricsTabButton() {
   //    reading every block's text took a third of a second while a new song's tabs were rebuilt.
   const roots = [
     ...document.querySelectorAll(
-      'ytmusic-player-page tp-yt-paper-tabs, ytmusic-player-page paper-tabs, ytmusic-player-page #tabs, #side-panel [role="tablist"]'
+      'ytmusic-player-page tp-yt-paper-tabs, ytmusic-player-page #tabs, #side-panel [role="tablist"]'
     )
   ];
   const labelSelectors = ['yt-formatted-string', '.tab-content', '[aria-label]', '[title]', 'span', 'div'];
@@ -341,9 +337,7 @@ function getTabContainers() {
   const selectors = [
     'ytmusic-player-page #tabs',
     'ytmusic-player-page tp-yt-paper-tabs',
-    'ytmusic-player-page paper-tabs',
-    '#side-panel tp-yt-paper-tabs',
-    '#side-panel paper-tabs'
+    '#side-panel tp-yt-paper-tabs'
   ];
   const out = [];
   const seen = new Set();
@@ -359,7 +353,7 @@ function getTabContainers() {
 
 function getTabsForContainer(container) {
   if (!container) return [];
-  const selectors = [':scope > tp-yt-paper-tab', ':scope > paper-tab', ':scope > [role="tab"]'];
+  const selectors = [':scope > tp-yt-paper-tab', ':scope > [role="tab"]'];
   for (const selector of selectors) {
     try {
       const tabs = Array.from(container.querySelectorAll(selector)).filter(isUsableTabElement);

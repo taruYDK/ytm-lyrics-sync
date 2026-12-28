@@ -9,10 +9,7 @@
     width: calc(100% - 24px) !important;
     margin-inline: 12px;
     bottom: 10px;
-    border-radius: var(--pb-radius);
-    outline: 1px solid rgba(255, 255, 255, 0.14);
     outline-offset: -1px;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18) !important;
   }
   html.music-glass.ytmls-custom-playerbar ytmusic-player-bar > .music-glass-surface {
     border-radius: inherit;
@@ -136,8 +133,7 @@ html.music-glass ytmusic-app-layout #nav-bar-background {
 }
 html.music-glass ytmusic-app-layout #guide-wrapper,
 html.music-glass ytmusic-app-layout #mini-guide-background,
-html.music-glass ytmusic-app-layout #mini-guide,
-html.music-glass ytmusic-mini-guide-renderer {
+html.music-glass ytmusic-app-layout #mini-guide {
   border-top: 0 !important;
 }
 
@@ -147,8 +143,7 @@ html.music-glass
   ytmusic-app-layout
   :is(#guide-wrapper, #mini-guide-background, #mini-guide, #guide, [slot='guide'], [slot='mini-guide']),
 html.music-glass ytmusic-app-layout :is(#guide-wrapper, #guide, [slot='guide']) #contentContainer,
-html.music-glass ytmusic-guide-renderer,
-html.music-glass ytmusic-mini-guide-renderer {
+html.music-glass ytmusic-guide-renderer {
   border-right-color: transparent !important;
   border-inline-end-color: transparent !important;
   box-shadow: none !important;

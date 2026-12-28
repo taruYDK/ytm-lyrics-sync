@@ -7,7 +7,6 @@
 html.ytmls-am ytmusic-nav-bar,
 html.ytmls-am tp-yt-app-drawer#guide,
 html.ytmls-am #mini-guide,
-html.ytmls-am div#mini-col,
 html.ytmls-am ytmusic-guide-renderer#mini-guide-renderer,
 html.ytmls-am :is(ytmusic-player-bar, ytmusic-miniplayer) {
   visibility: hidden !important;
@@ -17,14 +16,12 @@ html.ytmls-am :is(ytmusic-player-bar, ytmusic-miniplayer) {
 html.ytmls-am ytmusic-nav-bar *,
 html.ytmls-am tp-yt-app-drawer#guide *,
 html.ytmls-am #mini-guide *,
-html.ytmls-am div#mini-col *,
 html.ytmls-am :is(ytmusic-player-bar, ytmusic-miniplayer) * {
   visibility: hidden !important;
 }
 html.ytmls-am ytmusic-nav-bar,
 html.ytmls-am tp-yt-app-drawer#guide,
 html.ytmls-am #mini-guide,
-html.ytmls-am div#mini-col,
 html.ytmls-am :is(ytmusic-player-bar, ytmusic-miniplayer),
 html.ytmls-am ytmusic-nav-bar *,
 html.ytmls-am tp-yt-app-drawer#guide *,
@@ -918,7 +915,7 @@ html.ytmls-am tp-yt-paper-toast :is(#text, .text, yt-formatted-string:not(:is(bu
 html.ytmls-am
   tp-yt-paper-toast
   :is(#action-button, .action-button, yt-button-renderer)
-  :is(button, a, yt-formatted-string, .yt-spec-button-shape-next__button-text-content) {
+  :is(button, a, yt-formatted-string) {
   color: var(--am-accent, #fa2d48) !important;
   font-weight: 700 !important;
 }
@@ -1537,7 +1534,7 @@ html.ytmls-am ytmusic-two-row-item-renderer .subtitle {
   color: rgb(255 255 255 / 0.55) !important;
 }
 /* Mood chips (リラックス, 通勤 …): glass capsules; the chosen one white. */
-html.ytmls-am ytmusic-chip-cloud-chip-renderer :is(a, .gradient-box, #chip-container),
+html.ytmls-am ytmusic-chip-cloud-chip-renderer :is(a, .gradient-box),
 html.ytmls-am ytmusic-chip-cloud-chip-renderer {
   border-radius: 999px !important;
 }
@@ -1579,7 +1576,6 @@ html.ytmls-am
     ytmusic-toggle-menu-service-item-renderer,
     ytmusic-menu-service-item-download-renderer
   ) {
-  border-radius: 8px !important;
   overflow: hidden;
 }
 html.ytmls-am
@@ -1843,10 +1839,7 @@ html.ytmls-am ytmusic-menu-popup-renderer yt-list-item-view-model {
 html.ytmls-am ytmusic-menu-popup-renderer yt-list-item-view-model:is(:hover, :has(:focus-visible)) {
   background: rgb(255 255 255 / 0.1) !important;
 }
-html.ytmls-am
-  ytmusic-menu-popup-renderer
-  yt-list-item-view-model
-  :is(span, a, button, yt-core-attributed-string, .yt-core-attributed-string) {
+html.ytmls-am ytmusic-menu-popup-renderer yt-list-item-view-model :is(span, a, button) {
   color: rgb(255 255 255 / 0.92) !important;
   background-color: transparent !important;
   font-size: 13px !important;
@@ -1974,7 +1967,7 @@ html.ytmls-am
   border-radius: 999px;
 }
 /* Buttons in the content area: the filled one (再生, シャッフル …) in the accent colour, the others as glass capsules. */
-html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page) .yt-spec-button-shape-next--filled {
+html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page) .ytSpecButtonShapeNextFilled {
   background: var(--am-accent, #fa2d48) !important;
   color: #fff !important;
   border: 0 !important;
@@ -1982,14 +1975,14 @@ html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page) .yt-spec-button-
 }
 html.ytmls-am
   :is(ytmusic-browse-response, ytmusic-search-page)
-  .yt-spec-button-shape-next--filled
-  :is(yt-icon, .yt-spec-button-shape-next__icon, div, span) {
+  .ytSpecButtonShapeNextFilled
+  :is(yt-icon, .ytSpecButtonShapeNextIcon, div, span) {
   color: #fff !important;
   fill: #fff !important;
 }
 html.ytmls-am
   :is(ytmusic-browse-response, ytmusic-search-page)
-  :is(.yt-spec-button-shape-next--tonal, .yt-spec-button-shape-next--outline) {
+  :is(.ytSpecButtonShapeNextTonal, .ytSpecButtonShapeNextOutline) {
   background: rgb(255 255 255 / 0.09) !important;
   border: 0 !important;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
@@ -1997,7 +1990,7 @@ html.ytmls-am
 }
 html.ytmls-am
   :is(ytmusic-browse-response, ytmusic-search-page)
-  :is(.yt-spec-button-shape-next--tonal, .yt-spec-button-shape-next--outline):hover {
+  :is(.ytSpecButtonShapeNextTonal, .ytSpecButtonShapeNextOutline):hover {
   background: rgb(255 255 255 / 0.16) !important;
 }
 /* Track lists: no divider lines, rounded rows and soft stripes on album and playlist pages, like the Mac. */
@@ -2023,7 +2016,7 @@ html.ytmls-am
 }
 /* Shelf headings on these pages (曲, アルバム, 人気曲 …): large and heavy, like the home page. */
 html.ytmls-am
-  :is(ytmusic-shelf-renderer, ytmusic-card-shelf-renderer, ytmusic-music-card-shelf-header-basic-renderer)
+  :is(ytmusic-shelf-renderer, ytmusic-card-shelf-renderer, ytmusic-card-shelf-header-basic-renderer)
   :is(h2, .title):not(ytmusic-responsive-list-item-renderer *) {
   font-weight: 800 !important;
   letter-spacing: -0.01em;
@@ -2037,12 +2030,21 @@ html.ytmls-am ytmusic-card-shelf-renderer {
     inset 0 0 0 1px rgb(255 255 255 / 0.09),
     0 12px 32px rgb(0 0 0 / 0.22);
 }
+/* Its picture and its two columns are cut to YouTube Music's own smaller corners inside. */
+html.ytmls-am ytmusic-card-shelf-renderer > .card-container {
+  border-radius: inherit !important;
+}
+/* The row of buttons and the small covers cut off what stands out: glows and shadows were left as squares. */
+html.ytmls-am ytmusic-card-shelf-renderer .actions-container .ytSpecButtonShapeNextFilled,
+html.ytmls-am ytmusic-card-shelf-renderer .undercards-container :is(ytmusic-thumbnail-renderer, yt-img-shadow) {
+  box-shadow: none !important;
+}
 html.ytmls-am ytmusic-card-shelf-renderer :is(ytmusic-thumbnail-renderer, yt-img-shadow) {
   border-radius: 10px !important;
   overflow: hidden;
   box-shadow: 0 8px 22px rgb(0 0 0 / 0.32);
 }
-html.ytmls-am ytmusic-card-shelf-renderer :is(ytmusic-thumbnail-renderer, yt-img-shadow):is([is-circle], .circle) {
+html.ytmls-am ytmusic-card-shelf-renderer :is(ytmusic-thumbnail-renderer, yt-img-shadow).circle {
   border-radius: 50% !important;
 }
 /* Artist page: the name sits heavy on the photo, which fades into the page at the bottom. */
@@ -2053,15 +2055,13 @@ html.ytmls-am :is(ytmusic-immersive-header-renderer, ytmusic-visual-header-rende
   letter-spacing: -0.025em !important;
   text-shadow: 0 2px 18px rgb(0 0 0 / 0.45);
 }
-html.ytmls-am
-  :is(ytmusic-immersive-header-renderer, ytmusic-visual-header-renderer)
-  :is(.description, .subscription-count, .subtitle) {
+html.ytmls-am :is(ytmusic-immersive-header-renderer, ytmusic-visual-header-renderer) :is(.description, .subtitle) {
   color: rgb(255 255 255 / 0.72) !important;
 }
 html.ytmls-am
   :is(ytmusic-immersive-header-renderer, ytmusic-visual-header-renderer)
   ytmusic-subscribe-button-renderer
-  :is(button, .yt-spec-button-shape-next, tp-yt-paper-button) {
+  :is(button, .ytSpecButtonShapeNextHost, tp-yt-paper-button) {
   border-radius: 999px !important;
   border: 0 !important;
   background: rgb(255 255 255 / 0.14) !important;
@@ -2606,7 +2606,6 @@ html.ytmls-am ytmusic-player-page #ytmls-panel#ytmls-panel .ytmls-line.ytmls-asi
    at rest and while stuck under the toolbar. The tabs are glass capsules like the other tab bars. */
 html.ytmls-am :is(ytmusic-browse-response, ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs {
   background: transparent !important;
-  --ytmusic-tabs-background: transparent;
   isolation: isolate;
 }
 /* The tabs' glass below reaches past the window's sides: clipped there, so the page does not become
@@ -2639,7 +2638,6 @@ html.ytmls-am
   ytmusic-tabs
   tp-yt-paper-tabs {
   background: transparent !important;
-  --ytmusic-tabs-background: transparent;
   --paper-tabs-selection-bar-color: transparent;
 }
 html.ytmls-am
@@ -2685,7 +2683,7 @@ html.ytmls-am.ytmls-am-autohide .ytmls-am-side-toggle {
 
 /* ---------- Sort menu (並べ替え) and other choice menus: the same glass as the song menus ----------
    YouTube Music draws these with its multi-select menu (a title, then rows with a check). */
-html.ytmls-am :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer) {
+html.ytmls-am ytmusic-multi-select-menu-renderer {
   border: 0 !important;
   border-radius: 14px !important;
   background: rgb(38 38 42 / 0.9) !important;
@@ -2698,14 +2696,12 @@ html.ytmls-am :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-r
     -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic UI', Roboto, sans-serif;
   overflow: hidden;
 }
-html.ytmls-am
-  :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer)
-  :is(tp-yt-paper-listbox, #container, #items, .dropdown-content) {
+html.ytmls-am ytmusic-multi-select-menu-renderer :is(tp-yt-paper-listbox, #container, #items, .dropdown-content) {
   background: transparent !important;
 }
 /* The title (並べ替え): small and quiet, with a thin line under it. */
 html.ytmls-am
-  :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer)
+  ytmusic-multi-select-menu-renderer
   :is(#header, #title, .title, yt-formatted-string#title):not(
     :is(ytmusic-multi-select-menu-item-renderer, tp-yt-paper-item) *
   ) {
@@ -2713,49 +2709,43 @@ html.ytmls-am
   font-weight: 600 !important;
   color: rgb(255 255 255 / 0.55) !important;
 }
-html.ytmls-am :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer) #header {
+html.ytmls-am ytmusic-multi-select-menu-renderer #header {
   border-bottom: 1px solid rgb(255 255 255 / 0.08) !important;
 }
 /* Rows: rounded, a light tint under the pointer. */
 html.ytmls-am
-  :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer)
+  ytmusic-multi-select-menu-renderer
   :is(ytmusic-multi-select-menu-item-renderer, tp-yt-paper-item, ytmusic-menu-service-item-renderer) {
   border-radius: 8px !important;
   background: transparent !important;
   transition: background-color 0.12s;
 }
 html.ytmls-am
-  :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer)
+  ytmusic-multi-select-menu-renderer
   :is(ytmusic-multi-select-menu-item-renderer, tp-yt-paper-item, ytmusic-menu-service-item-renderer):hover {
   background: rgb(255 255 255 / 0.12) !important;
 }
-html.ytmls-am
-  :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer)
-  :is(.text, yt-formatted-string) {
+html.ytmls-am ytmusic-multi-select-menu-renderer :is(.text, yt-formatted-string) {
   font-weight: 500 !important;
   color: rgb(255 255 255 / 0.94) !important;
 }
-html.ytmls-am :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer) yt-icon {
+html.ytmls-am ytmusic-multi-select-menu-renderer yt-icon {
   color: rgb(255 255 255 / 0.85) !important;
 }
-html.ytmls-am
-  tp-yt-iron-dropdown:has(:is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer))
-  :is(#contentWrapper, .dropdown-content) {
+html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-select-menu-renderer) :is(#contentWrapper, .dropdown-content) {
   background: transparent !important;
   border-radius: 14px;
 }
 /* Inside the menu every part of YouTube Music's own box goes clear (it drew a second dark box with
    a border inside the glass); only the rows' pointer tint stays. The title, whatever YouTube Music
    calls it, is small and quiet; rows are a little more compact. */
-html.ytmls-am
-  :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer)
-  *:not(yt-icon):not(svg):not(path) {
+html.ytmls-am ytmusic-multi-select-menu-renderer *:not(yt-icon):not(svg):not(path) {
   background-color: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
 html.ytmls-am
-  :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer)
+  ytmusic-multi-select-menu-renderer
   :is([id*='header' i], [class*='header' i], [id*='title' i], [class*='title' i]):not(
     :is(
         ytmusic-multi-select-menu-item-renderer,
@@ -2771,18 +2761,18 @@ html.ytmls-am
   color: rgb(255 255 255 / 0.55) !important;
 }
 html.ytmls-am
-  :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer)
+  ytmusic-multi-select-menu-renderer
   :is([id*='header' i], [class*='header' i]):not(:is(ytmusic-multi-select-menu-item-renderer, tp-yt-paper-item) *) {
   border-bottom: 1px solid rgb(255 255 255 / 0.08) !important;
 }
 html.ytmls-am
-  :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer)
+  ytmusic-multi-select-menu-renderer
   :is(tp-yt-paper-item, [role='option'], [role='menuitem'], [role='menuitemradio']) {
   min-height: 36px !important;
   border-radius: 8px !important;
 }
 html.ytmls-am.ytmls-am
-  :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer)
+  ytmusic-multi-select-menu-renderer
   :is(
     ytmusic-multi-select-menu-item-renderer,
     tp-yt-paper-item,
@@ -2793,19 +2783,19 @@ html.ytmls-am.ytmls-am
   background-color: rgb(255 255 255 / 0.12) !important;
 }
 /* Compact, like a Mac menu: small title, 30px rows, a narrow check column, no extra space. */
-html.ytmls-am :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer) {
+html.ytmls-am ytmusic-multi-select-menu-renderer {
   padding: 5px !important;
   min-width: 0 !important;
   width: auto !important;
 }
 html.ytmls-am
-  :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer)
+  ytmusic-multi-select-menu-renderer
   :is(tp-yt-paper-listbox, #container, #items, [role='listbox'], [role='menu']) {
   padding: 0 !important;
   margin: 0 !important;
 }
 html.ytmls-am
-  :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer)
+  ytmusic-multi-select-menu-renderer
   :is([id*='header' i], [class*='header' i]):not(:is(ytmusic-multi-select-menu-item-renderer, tp-yt-paper-item) *) {
   padding: 4px 10px 6px !important;
   margin: 0 0 4px !important;
@@ -2813,7 +2803,7 @@ html.ytmls-am
   height: auto !important;
 }
 html.ytmls-am
-  :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer)
+  ytmusic-multi-select-menu-renderer
   :is(
     ytmusic-multi-select-menu-item-renderer,
     tp-yt-paper-item,
@@ -2827,21 +2817,19 @@ html.ytmls-am
   padding-bottom: 0 !important;
   margin: 0 !important;
 }
-html.ytmls-am :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer) tp-yt-paper-item {
+html.ytmls-am ytmusic-multi-select-menu-renderer tp-yt-paper-item {
   padding-left: 8px !important;
   padding-right: 12px !important;
   gap: 6px;
 }
-html.ytmls-am :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer) yt-icon {
+html.ytmls-am ytmusic-multi-select-menu-renderer yt-icon {
   width: 16px !important;
   height: 16px !important;
   margin: 0 6px 0 0 !important;
   padding: 0 !important;
   flex: 0 0 16px;
 }
-html.ytmls-am
-  :is(ytmusic-multi-select-menu-renderer, ytmusic-sort-filter-menu-renderer)
-  :is(.text, yt-formatted-string) {
+html.ytmls-am ytmusic-multi-select-menu-renderer :is(.text, yt-formatted-string) {
   font-size: 13px !important;
   line-height: 1.3 !important;
   margin: 0 !important;
@@ -3264,7 +3252,6 @@ html.ytmls-am ytmusic-multi-page-menu-renderer {
   max-width: calc(100vw - 24px) !important;
   padding: 6px !important;
   box-sizing: border-box;
-  overflow-x: hidden !important;
   overflow-y: auto !important;
   border-radius: 16px !important;
   border: 1px solid rgb(255 255 255 / 0.12) !important;
@@ -3297,9 +3284,7 @@ html.ytmls-am ytmusic-multi-page-menu-renderer ::-webkit-scrollbar {
   height: 0 !important;
   background: transparent !important;
 }
-html.ytmls-am
-  ytmusic-multi-page-menu-renderer
-  :is(#sections, #container, #items, ytmusic-multi-page-menu-section-renderer, ytmusic-compact-link-renderer) {
+html.ytmls-am ytmusic-multi-page-menu-renderer :is(#sections, #container, #items) {
   width: auto !important;
   max-width: 100% !important;
   box-sizing: border-box;
@@ -3332,10 +3317,7 @@ html.ytmls-am ytmusic-multi-page-menu-renderer #header :is(hr, #separator, .sepa
   border: 0 !important;
   background: transparent !important;
 }
-html.ytmls-am
-  ytmusic-multi-page-menu-renderer
-  #header
-  :is(ytd-active-account-header-renderer, ytmusic-active-account-header-renderer) {
+html.ytmls-am ytmusic-multi-page-menu-renderer #header ytd-active-account-header-renderer {
   padding: 0 !important;
 }
 html.ytmls-am ytmusic-multi-page-menu-renderer #header #avatar {
@@ -3364,16 +3346,14 @@ html.ytmls-am ytmusic-multi-page-menu-renderer :is(#sections, #container, #items
   background: transparent !important;
   padding: 0 !important;
 }
-html.ytmls-am
-  ytmusic-multi-page-menu-renderer
-  :is(ytmusic-multi-page-menu-section-renderer, yt-multi-page-menu-section-renderer) {
+html.ytmls-am ytmusic-multi-page-menu-renderer yt-multi-page-menu-section-renderer {
   border: 0 !important;
   padding: 2px 0 !important;
 }
 html.ytmls-am
   ytmusic-multi-page-menu-renderer
-  :is(ytmusic-multi-page-menu-section-renderer, yt-multi-page-menu-section-renderer)
-  + :is(ytmusic-multi-page-menu-section-renderer, yt-multi-page-menu-section-renderer) {
+  yt-multi-page-menu-section-renderer
+  + yt-multi-page-menu-section-renderer {
   border-top: 1px solid rgb(255 255 255 / 0.08) !important;
   margin-top: 4px;
   padding-top: 6px !important;
@@ -3381,12 +3361,12 @@ html.ytmls-am
 /* Rows as in the song menus: 32px, 10px, a 16px icon, 12px, 13px words; the row under the pointer lights up. */
 /* Only the row's inner item is shaped and lit. The row itself (YouTube Music lights it too, with square corners)
    and the link around the item stay plain: lit as well, the highlight was double, with square corners behind. */
-html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer) {
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-compact-link-renderer {
   background: transparent !important;
 }
 html.ytmls-am
   ytmusic-multi-page-menu-renderer
-  :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer)
+  :is(ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer)
   :is(a, #endpoint) {
   padding: 0 !important;
   background: transparent !important;
@@ -3394,7 +3374,7 @@ html.ytmls-am
 }
 html.ytmls-am
   ytmusic-multi-page-menu-renderer
-  :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer)
+  :is(ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer)
   tp-yt-paper-item {
   min-height: 32px !important;
   height: auto !important;
@@ -3404,14 +3384,11 @@ html.ytmls-am
 }
 html.ytmls-am
   ytmusic-multi-page-menu-renderer
-  :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer):hover
+  :is(ytd-compact-link-renderer, ytmusic-toggle-menu-service-item-renderer):hover
   tp-yt-paper-item {
   background: rgb(255 255 255 / 0.1) !important;
 }
-html.ytmls-am
-  ytmusic-multi-page-menu-renderer
-  :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer)
-  tp-yt-paper-item::before {
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-compact-link-renderer tp-yt-paper-item::before {
   opacity: 0 !important;
 }
 html.ytmls-am ytmusic-multi-page-menu-renderer yt-icon {
@@ -3440,7 +3417,7 @@ html.ytmls-am ytmusic-multi-page-menu-renderer :is(tp-yt-paper-item, a):focus:no
 /* Its second page (アカウントを切り替える): YouTube Music shows it inside the menu, as a menu of its
    own (drawn plain here, the outer glass is the one), with a "← アカウント" title bar and one row per
    account. Those parts came in YouTube's own solid dark and square full-width highlights. */
-html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-multi-page-menu-renderer, ytd-multi-page-menu-renderer) {
+html.ytmls-am ytmusic-multi-page-menu-renderer ytmusic-multi-page-menu-renderer {
   background: transparent !important;
   border: 0 !important;
   border-radius: 0 !important;
@@ -3453,21 +3430,14 @@ html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytmusic-multi-page-menu-rende
 html.ytmls-am
   ytmusic-multi-page-menu-renderer
   :is(
-    #submenu,
     ytd-simple-menu-header-renderer,
-    ytmusic-simple-menu-header-renderer,
     ytd-account-section-list-renderer,
-    ytmusic-account-section-list-renderer,
     ytd-account-item-section-renderer,
-    ytmusic-account-item-section-renderer,
-    ytd-account-item-section-header-renderer,
-    ytmusic-account-item-section-header-renderer
+    ytd-account-item-section-header-renderer
   ) {
   background: transparent !important;
 }
-html.ytmls-am
-  ytmusic-multi-page-menu-renderer
-  :is(ytd-simple-menu-header-renderer, ytmusic-simple-menu-header-renderer) {
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-simple-menu-header-renderer {
   display: flex !important;
   align-items: center;
   gap: 6px;
@@ -3529,23 +3499,17 @@ html.ytmls-am ytmusic-multi-page-menu-renderer ytd-account-item-section-renderer
   padding: 0 !important;
   border: 0 !important;
 }
-html.ytmls-am
-  ytmusic-multi-page-menu-renderer
-  :is(ytd-simple-menu-header-renderer, ytmusic-simple-menu-header-renderer)
-  > * {
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-simple-menu-header-renderer > * {
   background: transparent !important;
   border: 0 !important;
 }
-html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytd-account-item-renderer, ytmusic-account-item-renderer) {
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-account-item-renderer {
   display: block;
   background: transparent !important;
   border-radius: 7px !important;
   overflow: hidden;
 }
-html.ytmls-am
-  ytmusic-multi-page-menu-renderer
-  :is(ytd-account-item-renderer, ytmusic-account-item-renderer)
-  :is(tp-yt-paper-icon-item, tp-yt-paper-item) {
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-account-item-renderer :is(tp-yt-paper-icon-item, tp-yt-paper-item) {
   min-height: 0 !important;
   padding: 7px 10px !important;
   background: transparent !important;
@@ -3553,18 +3517,15 @@ html.ytmls-am
 }
 html.ytmls-am
   ytmusic-multi-page-menu-renderer
-  :is(ytd-account-item-renderer, ytmusic-account-item-renderer)
+  ytd-account-item-renderer
   :is(tp-yt-paper-icon-item, tp-yt-paper-item)::before {
   opacity: 0 !important;
 }
-html.ytmls-am ytmusic-multi-page-menu-renderer :is(ytd-account-item-renderer, ytmusic-account-item-renderer):hover {
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-account-item-renderer:hover {
   background: rgb(255 255 255 / 0.1) !important;
 }
 /* The row under the pointer: its icon and words white, as in the song menus. */
-html.ytmls-am
-  ytmusic-multi-page-menu-renderer
-  :is(ytmusic-compact-link-renderer, ytd-compact-link-renderer):hover
-  :is(yt-icon, yt-formatted-string) {
+html.ytmls-am ytmusic-multi-page-menu-renderer ytd-compact-link-renderer:hover :is(yt-icon, yt-formatted-string) {
   color: #fff !important;
 }
 /* One account: its picture, the name, and quietly its handle and subscribers. The one in use has the check mark
@@ -4451,7 +4412,6 @@ html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen > .ytmls-full-melt
   html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen.ytmls-full-mac[data-look='card'] .ytmls-full-now,
   html #ytmls-fullscreen.ytmls-full-mac[data-melt='true'][data-look='card'] .ytmls-full-now {
     justify-self: start;
-    width: clamp(310px, var(--ytmls-full-art), 390px);
   }
   /* card, on the melted artwork or the video: a box stood out where the picture itself has no edges. The
      title and the controls stand on the picture, on a soft shade from the corner (below). */

@@ -184,7 +184,7 @@ addEventListener('scroll', markScrolled, {capture: true, passive: true});
 // After a page change the page may come back scrolled (Back to a playlist): checked on the next
 // frame from where it actually is, not just cleared.
 addEventListener(
-  'yt-navigate-finish',
+  'ytmls-page-changed',
   () =>
     requestAnimationFrame(() => {
       const page = document.scrollingElement;

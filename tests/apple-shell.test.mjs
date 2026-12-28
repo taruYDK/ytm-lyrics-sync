@@ -476,7 +476,7 @@ test('album, playlist, artist and search pages get Apple-style looks only in the
     'ytmusic-responsive-header-renderer',
     'ytmusic-immersive-header-renderer',
     'ytmusic-card-shelf-renderer',
-    'yt-spec-button-shape-next--filled',
+    'ytSpecButtonShapeNextFilled',
     'ytmusic-playlist-shelf-renderer'
   ]) {
     const rules = css.match(new RegExp(`[^{}]*${part}[^{}]*\\{[^}]*\\}`, 'g')) || [];
@@ -964,7 +964,7 @@ test('long lists stay light: no constant redraws or document-wide walks', () => 
   );
   assert.match(
     fs.readFileSync(new URL('../src/content/auto-open.js', import.meta.url), 'utf8'),
-    /const strips = page \? \[\.\.\.page\.querySelectorAll\('#tabs, tp-yt-paper-tabs, paper-tabs'\)\] : \[\];/,
+    /const strips = page \? \[\.\.\.page\.querySelectorAll\('#tabs, tp-yt-paper-tabs'\)\] : \[\];/,
     'tabs looked for in the tab strip that shows'
   );
   assert.match(read('page/empty-width.js'), /document\.getElementById\('ytmls-more'\)/, 'menu marks by id');

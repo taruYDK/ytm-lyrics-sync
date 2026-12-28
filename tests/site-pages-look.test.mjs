@@ -20,3 +20,11 @@ test('YouTube Music’s pages: no bars under the rows, shadow on the cover itsel
     /ytmusic-immersive-header-renderer \.gradient-container:not\(#_\) \{ background: none !important; \}/
   );
 });
+
+test('search’s top result: one corner, and no cut-off glow or shadow in its buttons and small covers', () => {
+  assert.match(css, /ytmusic-card-shelf-renderer > \.card-container \{ border-radius: inherit !important; \}/);
+  assert.match(
+    css,
+    /\.actions-container \.ytSpecButtonShapeNextFilled, [^{]*\.undercards-container [^{]*\{ box-shadow: none !important; \}/
+  );
+});

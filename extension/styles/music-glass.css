@@ -4,12 +4,8 @@ html.music-glass {
   --mg-accent: #fa5876;
   --ytmusic-color-black1: #17151b;
   --ytmusic-color-black2: #211e27;
-  --ytmusic-color-black3: #302c37;
-  --ytmusic-color-red1: #fa5876;
-  --ytmusic-color-red2: #fa5876;
   --yt-spec-call-to-action: #fa5876;
   --ytmusic-general-background-a: #17151b;
-  --ytmusic-general-background-b: #211e27;
   background: #221e29 !important;
   background-size: 100vw 100vh !important;
   background-repeat: no-repeat !important;
@@ -60,7 +56,6 @@ html.music-glass::-webkit-scrollbar,
 .music-glass ytmusic-player-page {
   /* The native position/stacking controls transitions between home and player.
      Our backdrop is attached to body, so this page needs no positioning override. */
-  background: transparent !important;
 }
 .music-glass #music-glass-backdrop {
   position: fixed;
@@ -124,8 +119,6 @@ html.music-glass::-webkit-scrollbar,
 /* Jacket dimensions, clipping and panel positions remain native. */
 /* Lyrics typography and synchronization belong to YouTube Music / lyrics extensions. */
 .music-glass ytmusic-player-bar {
-  background: linear-gradient(110deg, #49343f, #302b38 55%, #363344) !important;
-  backdrop-filter: none !important;
   --paper-slider-active-color: #fa5876;
   --paper-slider-knob-color: #fa5876;
 }
@@ -135,16 +128,11 @@ html.music-glass::-webkit-scrollbar,
 .music-glass ytmusic-player-bar .title {
   font-weight: 650;
 }
-.music-glass ytmusic-nav-bar {
-  background: linear-gradient(110deg, #49343f, #302b38 55%, #363344) !important;
-  backdrop-filter: none !important;
-}
 .music-glass ytmusic-search-box {
   border-radius: 12px;
   overflow: hidden;
 }
-.music-glass ytmusic-guide-renderer,
-.music-glass ytmusic-mini-guide-renderer {
+.music-glass ytmusic-guide-renderer {
   background: transparent !important;
 }
 .music-glass ytmusic-two-row-item-renderer .image,
@@ -162,13 +150,8 @@ html.music-glass::-webkit-scrollbar,
 /* Shared surfaces: browse, search, library, albums and playlists. */
 html.music-glass {
   --ytmusic-general-background-c: #292430;
-  --ytmusic-menu-background: #292430;
   --ytmusic-search-background: #302a36;
-  --ytmusic-search-suggestion-background: #292430;
   --ytmusic-dialog-background: #292430;
-  --yt-spec-base-background: #1d1923;
-  --yt-spec-raised-background: #292430;
-  --yt-spec-menu-background: #292430;
 }
 .music-glass ytmusic-app,
 .music-glass ytmusic-app-layout {
@@ -180,8 +163,7 @@ html.music-glass {
 .music-glass ytmusic-app-layout #guide-wrapper,
 .music-glass ytmusic-app-layout #mini-guide-background,
 .music-glass ytmusic-app-layout #content-wrapper,
-.music-glass ytmusic-app-layout #background,
-.music-glass ytmusic-app-layout #layout-background {
+.music-glass ytmusic-app-layout #background {
   background: transparent !important;
 }
 .music-glass ytmusic-browse-response,
@@ -249,30 +231,22 @@ html.ytmls-am ytmusic-playlist-panel-video-wrapper-renderer {
   font-weight: 600;
 }
 /* Keep circular artist portraits circular. */
-.music-glass ytmusic-two-row-item-renderer[item-type='artist'] yt-img-shadow,
-.music-glass ytmusic-two-row-item-renderer[item-type='artist'] .image {
-  border-radius: 50% !important;
-}
 /* Mood/category chip hosts include vertical spacing; leave their native
    surfaces and inner buttons untouched to avoid tall duplicate pills. */
-.music-glass ytmusic-guide-entry-renderer,
-.music-glass ytmusic-mini-guide-entry-renderer {
+.music-glass ytmusic-guide-entry-renderer {
   border-radius: 10px;
 }
-.music-glass ytmusic-guide-entry-renderer[active],
-.music-glass ytmusic-mini-guide-entry-renderer[active] {
+.music-glass ytmusic-guide-entry-renderer[active] {
   background-color: #fa587622 !important;
   color: #ffadbf !important;
 }
-.music-glass ytmusic-guide-entry-renderer:hover,
-.music-glass ytmusic-mini-guide-entry-renderer:hover {
+.music-glass ytmusic-guide-entry-renderer:hover {
   background-color: #ffffff0c !important;
 }
 .music-glass ytmusic-search-box #suggestion-list,
 .music-glass ytmusic-search-suggestions-section,
 .music-glass ytmusic-menu-popup-renderer,
 .music-glass ytmusic-multi-page-menu-renderer,
-.music-glass ytmusic-account-settings,
 .music-glass tp-yt-paper-dialog {
   background: #292430 !important;
   color: #f7f3f8;
@@ -349,9 +323,7 @@ html.music-glass-hide-scrollbar #ytmls-external-view *::-webkit-scrollbar,
 .music-glass ytmusic-browse-response #background-gradient,
 .music-glass ytmusic-browse-response #background-image,
 .music-glass ytmusic-browse-response .background-gradient,
-.music-glass ytmusic-browse-response .background-image,
-.music-glass ytmusic-browse-response #header-background,
-.music-glass ytmusic-browse-response #header-gradient {
+.music-glass ytmusic-browse-response .background-image {
   background: transparent !important;
   background-image: none !important;
   box-shadow: none !important;
@@ -366,31 +338,23 @@ html.music-glass-hide-scrollbar #ytmls-external-view *::-webkit-scrollbar,
 
 /* Library tabs share the viewport background. */
 .music-glass ytmusic-browse-response ytmusic-tabs,
-.music-glass ytmusic-browse-response tp-yt-paper-tabs,
-.music-glass ytmusic-browse-response ytmusic-tabbed-page-header,
-.music-glass ytmusic-browse-response ytmusic-tabbed-page-header-renderer {
-  background: transparent !important;
+.music-glass ytmusic-browse-response tp-yt-paper-tabs {
   box-shadow: none !important;
-  --ytmusic-tabs-background: transparent;
 }
 .music-glass ytmusic-browse-response ytmusic-tabs #tabs,
-.music-glass ytmusic-browse-response ytmusic-tabs #tabs-content,
-.music-glass ytmusic-browse-response ytmusic-tabbed-page-header #background,
-.music-glass ytmusic-browse-response ytmusic-tabbed-page-header-renderer #background {
+.music-glass ytmusic-browse-response ytmusic-tabs #tabs-content {
   background: transparent !important;
 }
 
 /* One viewport background for the player and both bars: no separate crops. */
 .music-glass ytmusic-nav-bar,
 .music-glass ytmusic-player-bar {
-  background: transparent !important;
   backdrop-filter: none !important;
 }
 
 /* Stop the guide background and divider at the measured player-bar edge. */
 .music-glass ytmusic-app-layout #guide-wrapper,
-.music-glass ytmusic-app-layout #mini-guide-background,
-.music-glass ytmusic-mini-guide-renderer {
+.music-glass ytmusic-app-layout #mini-guide-background {
   clip-path: inset(var(--mg-guide-top-clip, 0px) 0 var(--mg-guide-bottom-clip, 0px) 0);
 }
 
@@ -399,9 +363,7 @@ html.music-glass-hide-scrollbar #ytmls-external-view *::-webkit-scrollbar,
   .music-glass ytmusic-player-bar .right-controls,
   .music-glass ytmusic-player-bar #right-controls,
   .music-glass ytmusic-player-bar .volume-slider,
-  .music-glass ytmusic-player-bar .volume-slider-wrapper,
-  .music-glass ytmusic-player-bar #volume-slider,
-  .music-glass ytmusic-player-bar #volume-slider-wrapper {
+  .music-glass ytmusic-player-bar #volume-slider {
     background: transparent !important;
     box-shadow: none !important;
   }
@@ -434,19 +396,6 @@ html.music-glass-controls-open
 
 /* Scrolling content uses native overflow; a measured clip becomes stale on scroll. */
 /* Home's full-bleed header has a separate finite-height decorative background. */
-.music-glass ytmusic-fullbleed-renderer,
-.music-glass ytmusic-fullbleed-renderer #background,
-.music-glass ytmusic-fullbleed-renderer #background-image,
-.music-glass ytmusic-fullbleed-renderer #background-gradient,
-.music-glass ytmusic-fullbleed-renderer .background,
-.music-glass ytmusic-fullbleed-renderer .background-gradient {
-  background: transparent !important;
-  box-shadow: none !important;
-}
-.music-glass ytmusic-fullbleed-renderer #background-image,
-.music-glass ytmusic-fullbleed-renderer #background-gradient {
-  visibility: hidden !important;
-}
 
 /* Native home artwork is painted by the app-level background, outside the
    browse response. Suppress that decorative plate, not the content below it. */
@@ -504,7 +453,6 @@ html.music-glass #music-glass-backdrop {
 .music-glass ytmusic-browse-response ytmusic-tabs,
 .music-glass ytmusic-browse-response tp-yt-paper-tabs {
   background: #302a36 !important;
-  --ytmusic-tabs-background: #302a36;
   --paper-tabs-selection-bar-color: #ff8da5;
   backdrop-filter: none !important;
 }
@@ -522,27 +470,22 @@ html.music-glass #music-glass-backdrop {
 .music-glass ytmusic-browse-response ytmusic-tabs {
   isolation: isolate;
   background: #221e29 !important;
-  --ytmusic-tabs-background: transparent;
 }
 .music-glass ytmusic-browse-response ytmusic-tabs tp-yt-paper-tabs {
   background: transparent !important;
-  --ytmusic-tabs-background: transparent;
 }
 /* Search tabs share the opaque, artwork-matched surface used by library tabs. */
 .music-glass :is(ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs,
 .music-glass :is(ytmusic-search-page, ytmusic-tabbed-search-results-renderer) tp-yt-paper-tabs {
   background: #302a36 !important;
-  --ytmusic-tabs-background: #302a36;
   backdrop-filter: none !important;
 }
 .music-glass :is(ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs {
   isolation: isolate;
   background: #221e29 !important;
-  --ytmusic-tabs-background: transparent;
 }
 .music-glass :is(ytmusic-search-page, ytmusic-tabbed-search-results-renderer) ytmusic-tabs tp-yt-paper-tabs {
   background: transparent !important;
-  --ytmusic-tabs-background: transparent;
 }
 
 /* Drifting haze from three cover colors. Only transforms animate (compositor work, no repaint).

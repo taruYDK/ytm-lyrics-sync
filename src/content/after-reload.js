@@ -67,7 +67,7 @@ function writeReloadNote() {
   } catch (_) {}
 }
 globalThis.addEventListener?.('pagehide', writeReloadNote);
-globalThis.addEventListener?.('yt-navigate-finish', noteWatchedList, true);
+globalThis.addEventListener?.('ytmls-page-changed', noteWatchedList, true);
 
 // The song on again (its id and length: not an advertisement before it, nor another song).
 function noteSongIsOn(note) {

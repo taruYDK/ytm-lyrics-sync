@@ -73,8 +73,8 @@ html.ytmls-lyrics-pane-open #ytmls-empty-width-overlay {
 /* ---------- (was tab-focus.css) ---------- */
 /* Suppress the player tab focus ring only after pointer interaction.
    Keyboard Tab restores the native focus indicator. */
-html.ytmls-pointer-focus ytmusic-player-page :is(tp-yt-paper-tab, paper-tab, [role='tab']):focus,
-html.ytmls-pointer-focus ytmusic-player-page :is(tp-yt-paper-tab, paper-tab, [role='tab']):focus-visible {
+html.ytmls-pointer-focus ytmusic-player-page :is(tp-yt-paper-tab, [role='tab']):focus,
+html.ytmls-pointer-focus ytmusic-player-page :is(tp-yt-paper-tab, [role='tab']):focus-visible {
   outline: none !important;
   box-shadow: none !important;
 }

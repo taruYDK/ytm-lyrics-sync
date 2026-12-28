@@ -749,12 +749,7 @@ function measureNow() {
     const rect = visibleRect(drawer.querySelector('#contentContainer') || drawer);
     if (rect && rect.left <= 1) side = Math.max(side, rect.right);
   }
-  for (const selector of [
-    '#mini-guide',
-    'div#mini-col',
-    'ytmusic-guide-renderer#mini-guide-renderer',
-    'ytmusic-mini-guide-renderer'
-  ]) {
+  for (const selector of ['#mini-guide', 'ytmusic-guide-renderer#mini-guide-renderer']) {
     const rect = visibleRect(q(selector));
     if (rect && rect.left <= 1) side = Math.max(side, rect.right);
   }
@@ -766,14 +761,13 @@ function guideSections() {
   const renderer =
     q('ytmusic-guide-renderer#guide-renderer') ||
     q('ytmusic-guide-renderer#mini-guide-renderer') ||
-    q('ytmusic-guide-renderer') ||
-    q('ytmusic-mini-guide-renderer');
+    q('ytmusic-guide-renderer');
   if (!renderer) return [];
   let sections = [...renderer.querySelectorAll('ytmusic-guide-section-renderer')];
   if (!sections.length) sections = [renderer];
   return sections
     .map((section, sectionIndex) =>
-      [...section.querySelectorAll('ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-renderer')]
+      [...section.querySelectorAll('ytmusic-guide-entry-renderer')]
         .map(entry => {
           const titleEl = entry.querySelector('.title-column .title, .title-group, .title');
           const title = (titleEl || entry).textContent.replace(/\s+/g, ' ').trim();
@@ -2215,7 +2209,7 @@ addEventListener('scroll', markScrolled, {capture: true, passive: true});
 // After a page change the page may come back scrolled (Back to a playlist): checked on the next
 // frame from where it actually is, not just cleared.
 addEventListener(
-  'yt-navigate-finish',
+  'ytmls-page-changed',
   () =>
     requestAnimationFrame(() => {
       const page = document.scrollingElement;
@@ -3701,7 +3695,7 @@ let browseKindAt = new WeakMap();
 // A page element YouTube Music reuses for the next page is asked again at once.
 let navigatedAt = -1e9;
 addEventListener(
-  'yt-navigate-finish',
+  'ytmls-page-changed',
   () => {
     browseKindAt = new WeakMap();
     navigatedAt = performance.now();
@@ -3712,8 +3706,9 @@ addEventListener(
 // fades in, as Apple Music's pages do. Only the page shown is moved, once, for a third of a second;
 // not while the Now Playing page covers it.
 addEventListener(
-  'yt-navigate-finish',
-  () => {
+  'ytmls-page-changed',
+  event => {
+    if (!event.detail?.drawn) return;
     if (!root.classList.contains('ytmls-am') || motionStill() || layoutEl()?.hasAttribute('player-page-open')) return;
     requestAnimationFrame(() => {
       const page = [
@@ -3922,7 +3917,7 @@ function start() {
       startProgress();
     }
   });
-  window.addEventListener('yt-navigate-finish', queueRefresh, true);
+  window.addEventListener('ytmls-page-changed', queueRefresh, true);
 }
 
 chrome.storage.sync?.get({enabled: true}, stored => {

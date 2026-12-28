@@ -766,7 +766,7 @@ test('account menu: the wrappers around it draw nothing and do not scroll; one h
   assert.match(css, /:hover tp-yt-paper-item \{ background: rgb\(255 255 255 \/ \.1\) !important; \}/);
   assert.match(
     css,
-    /ytmusic-multi-page-menu-renderer :is\(ytmusic-compact-link-renderer, ytd-compact-link-renderer\) \{\s*background: transparent !important;\s*\}/,
+    /ytmusic-multi-page-menu-renderer ytd-compact-link-renderer \{\s*background: transparent !important;\s*\}/,
     'YouTube Music lights the row itself too, with square corners'
   );
   assert.match(
@@ -909,10 +909,7 @@ test('song menus: the newer kind of row (yt-list-item-view-model) is drawn in wh
     css,
     /ytmusic-menu-popup-renderer yt-list-item-view-model \{ border-radius: 7px !important;[^}]*color: rgb\(255 255 255 \/ \.92\) !important; \}/
   );
-  assert.match(
-    css,
-    /yt-list-item-view-model :is\(span, a, button, yt-core-attributed-string, \.yt-core-attributed-string\) \{ color: rgb\(255 255 255 \/ \.92\) !important;/
-  );
+  assert.match(css, /yt-list-item-view-model :is\(span, a, button\) \{ color: rgb\(255 255 255 \/ \.92\) !important;/);
 });
 
 test('song menus: a row YouTube Music hides (its inner item hidden) takes no room (no empty gap)', () => {

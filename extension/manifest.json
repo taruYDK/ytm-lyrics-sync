@@ -57,6 +57,7 @@
       ],
       "js": [
         "shared/settings-schema.js",
+        "page/page-change.js",
         "page/space-playback.js",
         "shared/details-motion.js",
         "page/content.js",

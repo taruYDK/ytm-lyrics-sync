@@ -46,7 +46,7 @@
     kept.set(selector, {el, at: now});
     return el;
   }
-  document.addEventListener('yt-navigate-finish', () => kept.clear());
+  document.addEventListener('ytmls-page-changed', () => kept.clear());
   let artworkHost;
   let artworkObserver;
   function artworkLoaded(event) {
@@ -241,7 +241,7 @@
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) scheduleSurfacePaint();
   });
-  document.addEventListener('yt-navigate-finish', paintSurfaces);
+  document.addEventListener('ytmls-page-changed', scheduleSurfacePaint);
   // The Mac-style screen turned on or off: YouTube Music's bars hide or show again, painted then.
   let macShown = Boolean(root.classList?.contains?.('ytmls-am'));
   if (typeof MutationObserver === 'function') {
@@ -456,11 +456,7 @@
     const nav = document.querySelector('ytmusic-nav-bar');
     const navBounds = nav?.getBoundingClientRect?.();
     // Only trim the stationary guide. The scrolling content must use native clipping.
-    for (const selector of [
-      'ytmusic-app-layout #guide-wrapper',
-      'ytmusic-app-layout #mini-guide-background',
-      'ytmusic-mini-guide-renderer'
-    ]) {
+    for (const selector of ['ytmusic-app-layout #guide-wrapper', 'ytmusic-app-layout #mini-guide-background']) {
       const guide = document.querySelector(selector);
       if (!guide?.getBoundingClientRect) continue;
       const bounds = guide.getBoundingClientRect();
@@ -477,9 +473,8 @@
       }
     }
   }
-  document.addEventListener('yt-navigate-finish', trimGuideAtPlayer);
   globalThis.addEventListener?.('resize', trimGuideAtPlayer);
-  // A fallback only (resize and page changes call it): each run measures the page.
+  // A fallback only (resize calls it): each run measures the page.
   setInterval(trimGuideAtPlayer, 10000);
   let watchedMenu;
   let menuObserver;
@@ -506,7 +501,6 @@
   }
   // The menu's own attribute changes call it at once; this is only a fallback (it reads styles).
   setInterval(syncExpandedControls, 5000);
-  document.addEventListener('yt-navigate-finish', syncExpandedControls);
   function apply() {
     root.classList.toggle('music-glass', themeEnabled());
     trimGuideAtPlayer();
@@ -585,5 +579,4 @@
     if (!document.hidden && settings.musicGlassArtwork && themeEnabled()) update();
   }, 8000);
   document.addEventListener('visibilitychange', schedule);
-  document.addEventListener('yt-navigate-finish', schedule);
 })();

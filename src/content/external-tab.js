@@ -16,7 +16,7 @@ function restoreExternalBackdrop() {
 
 function hideExternalBackdrop(side, tab) {
   // Hide only content branches, preserving the native tabs and page backdrop.
-  const tabs = tab.closest('#tabs, tp-yt-paper-tabs, paper-tabs, [role="tablist"]') || tab.parentElement;
+  const tabs = tab.closest('#tabs, tp-yt-paper-tabs, [role="tablist"]') || tab.parentElement;
   const visit = parent => {
     for (const el of parent.children) {
       if (el === tabs) continue;

@@ -332,7 +332,7 @@ let browseKindAt = new WeakMap();
 // A page element YouTube Music reuses for the next page is asked again at once.
 let navigatedAt = -1e9;
 addEventListener(
-  'yt-navigate-finish',
+  'ytmls-page-changed',
   () => {
     browseKindAt = new WeakMap();
     navigatedAt = performance.now();
@@ -343,8 +343,9 @@ addEventListener(
 // fades in, as Apple Music's pages do. Only the page shown is moved, once, for a third of a second;
 // not while the Now Playing page covers it.
 addEventListener(
-  'yt-navigate-finish',
-  () => {
+  'ytmls-page-changed',
+  event => {
+    if (!event.detail?.drawn) return;
     if (!root.classList.contains('ytmls-am') || motionStill() || layoutEl()?.hasAttribute('player-page-open')) return;
     requestAnimationFrame(() => {
       const page = [
@@ -553,7 +554,7 @@ function start() {
       startProgress();
     }
   });
-  window.addEventListener('yt-navigate-finish', queueRefresh, true);
+  window.addEventListener('ytmls-page-changed', queueRefresh, true);
 }
 
 chrome.storage.sync?.get({enabled: true}, stored => {

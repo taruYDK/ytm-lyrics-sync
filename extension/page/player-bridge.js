@@ -887,6 +887,4 @@
   }
   publish(true);
   schedule();
-  window.addEventListener('yt-navigate-finish', () => publish(true), true);
-  document.addEventListener('ytmd-player-state-change', () => publish(true), true);
 })();

@@ -107,7 +107,7 @@
     hostObserver.observe(bar, {childList: true, subtree: true});
     watchLabel();
   }
-  document.addEventListener('yt-navigate-finish', attachHost);
+  document.addEventListener('ytmls-page-changed', attachHost);
   attachHost();
   // In narrow windows the label moves into the lyrics menu, outside the observed player bar.
   setInterval(() => {
