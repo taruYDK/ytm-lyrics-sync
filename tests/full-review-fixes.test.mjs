@@ -173,7 +173,7 @@ test('close crosses leave whole pixels on each side (an odd gap drew them half a
     /\.ytmls-full-close:not\(#_\) \{\n  display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px;/
   );
   assert.match(glass, /\.ytmls-full-close:not\(#_\) svg \{ display: block; width: 12px; height: 12px; \}/);
-  assert.match(glass, /\.ytmls-track-offset-close\):not\(#_\) svg \{ width: 10px; height: 10px; \}/);
+  assert.match(glass, /\.ytmls-track-offset-close\):not\(#_\) svg \{ width: 12px; height: 12px; \}/);
   assert.match(style, /\.ytmls-settings-close svg \{ display: block; width: 10px; height: 10px; \}/);
 });
 

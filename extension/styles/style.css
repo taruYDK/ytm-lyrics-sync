@@ -684,7 +684,7 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
 
 .ytmls-track-offset-close {
   flex: 0 0 auto;
-  margin: -2px -2px -2px 0; /* as far in as the other panes' × */
+  margin: -4px -4px -4px 0; /* as far in as the other panes' × */
   border: 0;
   background: transparent;
   font-size: 22px;

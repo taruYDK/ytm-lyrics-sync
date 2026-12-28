@@ -1967,8 +1967,8 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
 }
 #ytmls-tools-pane > .ytmls-pane-x {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: 10px;
+  right: 10px;
   z-index: 2;
   display: grid;
   place-items: center;
@@ -2059,18 +2059,18 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
    The main button (保存, 検索) is one flat accent colour, without the gloss and glow.
    :not(#_) lifts these above the glass chip rules earlier in this file and in style.css. */
 html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_) {
-  width: 26px !important;
-  height: 26px !important;
+  width: 30px !important;
+  height: 30px !important;
   border: 0 !important;
   border-radius: 999px !important;
   background: rgb(var(--lg-ink) / 0.12) !important;
   box-shadow: none !important;
   color: rgb(var(--lg-ink) / 0.62) !important;
 }
-/* 10px in 26px: 8px on each side (a 9px cross left 8.5px and was drawn half a pixel off centre). */
+/* 12px in 30px: 9px on each side (an odd size left half a pixel and was drawn half a pixel off centre). */
 html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_) svg {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
 }
 html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_) svg path {
   stroke-width: 2.2;
@@ -2654,7 +2654,7 @@ html #ytmls-tools-pane .ytmls-pill-field > :is(input, textarea):not(#_):not(#_) 
   overflow-wrap: anywhere;
 }
 #ytmls-tools-pane .ytmls-reading-place {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
   color: rgb(var(--lg-ink) / 0.72);
@@ -2901,7 +2901,7 @@ html #ytmls-track-offset-popover .ytmls-track-offset-tap-undo:not(#_):focus-visi
   margin-right: 40px; /* the × beside it */
 }
 #ytmls-tools-pane[data-mode='find'] > .ytmls-pane-x:not(#_) {
-  top: 14px;
+  top: 12px;
 }
 #ytmls-tools-pane .ytmls-find-results {
   display: flex;
