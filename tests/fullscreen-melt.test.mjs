@@ -34,10 +34,17 @@ function setup({
     },
     remove() {
       this.removed = true;
-    }
+      if (this.inside) this.inside.kids = this.inside.kids.filter(el => el !== this);
+    },
+    querySelectorAll(selector) {
+      return this.kids.filter(el => `.${el.name}` === selector);
+    },
+    getContext: () => ({drawImage: (...args) => drawn.push(args), scale() {}})
   });
+  const drawn = [];
   const [cover, head, list, now] = ['cover', 'head', 'list', 'now'].map(part);
   cover.complete = true;
+  cover.naturalWidth = cover.naturalHeight = 544;
   head.append(cover);
   const box = {
     ...part('box'),
@@ -65,7 +72,7 @@ function setup({
     playerFeedbackEnabled: () => !still
   });
   vm.runInContext(read('src/content/fullscreen-melt.js'), context);
-  return {context, root, box, cover, head, list, now, notes};
+  return {context, root, box, cover, head, list, now, notes, drawn};
 }
 
 test('溶かす: the artwork melts at the side of the window; ジャケット has it by the title', () => {
@@ -145,10 +152,18 @@ test('溶かす: the whole artwork in its own proportions, neither cut off nor l
   assert.match(css, /:is\(\.ytmls-full-melt, \.ytmls-full-cover-copy\.is-melted\) \{ --melt-size: min\(100vh, 60vw\);/);
   // Clear up to near the lyrics, gone where they start, in windows of any shape.
   assert.match(css, /--melt-to: min\(48vw, var\(--melt-size\) - 3\.5vw\);/);
-  assert.match(
-    css,
-    /#000 calc\(50% \+ var\(--melt-to\) - 17vw\),.*? transparent calc\(50% \+ var\(--melt-to\) \+ 3\.5vw\)/
-  );
+  assert.match(css, /--melt-width: 25\.5vw;/);
+  const edge = css.match(/--melt-edge: linear-gradient\((.*?)\); mask-image/)[1];
+  const stops = [
+    ...edge.matchAll(
+      /(#000|transparent|rgb\(0 0 0 \/ ([\d.]+)\)) calc\(50% \+ var\(--melt-to\) \+ 3\.5vw - var\(--melt-width\) \* ([\d.]+)\)/g
+    )
+  ].map(([, color, alpha, back]) => [color === '#000' ? 1 : Number(alpha || 0), Number(back)]);
+  assert.deepEqual([stops[0], stops.at(-1)], [[1, 1], [0, 0]]); // prettier-ignore
+  // Smooth: never a corner between two steps that shows as an upright line.
+  const slopes = stops.slice(1).map(([alpha], i) => stops[i][0] - alpha);
+  assert.ok(slopes.every(slope => slope > 0));
+  assert.ok(slopes.slice(1).every((slope, i) => Math.abs(slope - slopes[i]) < 0.04));
   assert.match(melt, / width: var\(--melt-size\); height: var\(--melt-size\);/);
   assert.match(melt, /top: calc\(50vh - var\(--melt-size\) \/ 2\);/);
   // The copy that fades out as the video comes lies on it: the same soft edges, given once for both.
@@ -184,8 +199,35 @@ test('ジャケットの形: melted or square, changed while the view is open to
   const options = read('extension/popup/popup.html').split('<select id="fullscreenArtwork" data-segmented>')[1];
   assert.deepEqual(
     [...options.split('</select>')[0].matchAll(/value="(\w+)"/g)].map(([, value]) => value),
-    ['melt', 'square']
+    ['melt', 'blur', 'square']
   );
+});
+
+test('ぼかして溶かす: a blurred picture over the edge, drawn once for each cover, gone with the form', () => {
+  const {context, box, cover, drawn} = setup({artwork: 'blur'});
+  let load;
+  cover.addEventListener = (type, run) => (load = run);
+  const softs = () => box.melt.querySelectorAll('.ytmls-full-melt-soft');
+  context.placeFullscreenCover(box);
+  assert.equal(softs().length, 1);
+  const once = drawn.length;
+  for (let i = 0; i < 5; i++) context.placeFullscreenCover(box);
+  assert.equal(drawn.length, once, 'not again and again');
+  // It comes in as the edge melts on the way from the page.
+  context.meltFullscreen(box, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(softs()[0].animations[0][0])), [{opacity: 0}, {opacity: 1}]);
+  // The next song's cover: the new one over the old one.
+  load();
+  assert.equal(softs().length, 2);
+  assert.equal(drawn.length, once * 2);
+  // The other forms have none, also when a cover loads later.
+  context.STATE.fullscreenArtwork = 'melt';
+  context.placeFullscreenCover(box);
+  load();
+  assert.equal(softs().length, 0);
+  assert.equal(drawn.length, once * 2);
+  const settings = vm.runInNewContext(`${read('extension/shared/settings-schema.js')};globalThis.YTMLSSettings`);
+  assert.equal(settings.valid('fullscreenArtwork', 'blur'), true);
 });
 
 test('forms no longer there: a saved one is read as the usual one, and a backup that holds it can be restored', () => {

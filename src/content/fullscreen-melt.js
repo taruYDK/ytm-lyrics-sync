@@ -1,6 +1,7 @@
 // ---------- 全画面：窓に溶けたジャケット ----------
 // 全画面：ジャケットの形 (sync fullscreenArtwork). melt: the whole artwork at the left, as high as the window,
-// its right edge melting into the background (player-looks.css). square: by the title, as on the page.
+// its right edge melting into the background (player-looks.css). blur: melting the same way, out of focus
+// before it is gone. square: by the title, as on the page.
 // The view's own artwork is used: it only moves from the title's side to a layer behind the lyrics.
 function fullscreenMelts() {
   // The smaller layouts of the view have no room beside the lyrics.
@@ -8,7 +9,10 @@ function fullscreenMelts() {
 }
 function placeFullscreenCover(box) {
   const melt = fullscreenMelts();
-  if (Boolean(box.melt) === melt) return;
+  if (Boolean(box.melt) === melt) {
+    blurFullscreenMelt(box);
+    return;
+  }
   const cover = box.querySelector('.ytmls-full-cover');
   const head = box.querySelector('.ytmls-full-head');
   if (!cover || !head) return;
@@ -20,10 +24,12 @@ function placeFullscreenCover(box) {
     box.insertBefore(box.melt, box.querySelector(':scope > .ytmls-full-corner'));
     // In the first picture of the view that is drawn, not a moment later.
     cover.decoding = 'sync';
+    blurFullscreenMelt(box);
   } else {
     head.prepend(cover);
     box.melt.remove();
     box.melt = null;
+    box.meltBlur = false;
     cover.decoding = 'async';
   }
   setDataIfNew(box, 'melt', String(melt));
@@ -34,6 +40,60 @@ function placeFullscreenCover(box) {
   if (box.isConnected) appear();
   else if (melt && !cover.complete) cover.addEventListener('load', appear, {once: true});
   updateFullscreenNoLyrics(box);
+}
+// ジャケットの形：ぼかして溶かす. The blurred picture lies over the sharp one, seen only where that goes (its own
+// mask). It is drawn once for each cover, small: a CSS blur this large was made anew in every frame.
+function blurFullscreenMelt(box) {
+  const blur = Boolean(box.melt) && STATE.fullscreenArtwork === 'blur';
+  if (Boolean(box.meltBlur) === blur) return;
+  box.meltBlur = blur;
+  if (!blur) {
+    for (const soft of box.melt?.querySelectorAll('.ytmls-full-melt-soft') || []) soft.remove();
+    return;
+  }
+  const cover = box.querySelector('.ytmls-full-cover');
+  const draw = () => {
+    if (!box.meltBlur) return;
+    const old = [...box.melt.querySelectorAll('.ytmls-full-melt-soft')];
+    const soft = blurredCover(cover);
+    if (soft) {
+      box.melt.append(soft);
+      // The next song's comes over the last one's, as the sharp ones crossfade (ytmlsCrossfadeImage).
+      if (old.length && playerFeedbackEnabled()) {
+        const gone = () => old.forEach(el => el.remove());
+        soft.animate([{opacity: 0}, {opacity: 1}], {duration: 500, easing: 'ease'}).finished.then(gone, gone);
+        return;
+      }
+    }
+    old.forEach(el => el.remove());
+  };
+  if (!box.meltDraw) cover.addEventListener('load', () => box.meltDraw());
+  box.meltDraw = draw;
+  if (cover.complete) draw();
+}
+const BLURRED_COVER_PX = 256;
+function blurredCover(picture) {
+  const {naturalWidth: width, naturalHeight: height} = picture;
+  if (!width || !height) return null;
+  const size = BLURRED_COVER_PX;
+  const sheet = fullscreenNowPart('canvas', '');
+  sheet.width = size;
+  sheet.height = size * 3;
+  const soft = fullscreenNowPart('canvas', 'ytmls-full-melt-soft', {'aria-hidden': 'true'});
+  soft.width = soft.height = size;
+  const tile = sheet.getContext('2d');
+  const out = soft.getContext('2d');
+  if (!tile || !out) return null;
+  // As object-fit: cover, with its mirror above and below: the blur would thin out at those edges.
+  const side = Math.min(width, height);
+  const from = [(width - side) / 2, (height - side) / 2, side, side];
+  tile.drawImage(picture, ...from, 0, size, size, size);
+  tile.scale(1, -1);
+  tile.drawImage(picture, ...from, 0, -size, size, size);
+  tile.drawImage(picture, ...from, 0, -size * 3, size, size);
+  out.filter = `blur(${size * 0.026}px)`;
+  out.drawImage(sheet, 0, -size);
+  return soft;
 }
 // A song without lyrics: beside the melted artwork the note stands where the lyrics would be. Otherwise
 // ('true') all is in the middle, and over the video there is no note.
@@ -93,10 +153,13 @@ function growFullscreenCover(box, opening) {
       ? {delay: 110, duration: 520, easing: 'cubic-bezier(.35,0,.15,1)'}
       : {delay: 30, duration: 300, easing: 'cubic-bezier(.4,0,.2,1)'}
   );
-  move(
-    {maskPosition: '0% 0'},
-    {maskPosition: '100% 0'},
-    opening ? {delay: 110, duration: 240, easing: 'ease-out'} : {delay: 150, duration: 180, easing: 'ease-in'}
-  );
+  const edge = opening
+    ? {delay: 110, duration: 240, easing: 'ease-out'}
+    : {delay: 150, duration: 180, easing: 'ease-in'};
+  move({maskPosition: '0% 0'}, {maskPosition: '100% 0'}, edge);
+  for (const soft of box.melt.querySelectorAll('.ytmls-full-melt-soft')) {
+    const shown = [{opacity: 0}, {opacity: 1}];
+    soft.animate(opening ? shown : shown.reverse(), {fill: opening ? 'backwards' : 'forwards', ...edge});
+  }
   return true;
 }

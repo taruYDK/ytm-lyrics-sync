@@ -4568,8 +4568,14 @@ html.ytmls-am-video-full.ytmls-am-page-open
 .ytmls-full-cover-copy {
   position: fixed;
   border-radius: 14px;
-  object-fit: cover;
+  overflow: hidden;
   pointer-events: none;
+}
+.ytmls-full-cover-copy > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 /* The next song's cover was flying to the artwork, which is no longer there. */
 html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-open > body > .ytmls-full-cover-flight {

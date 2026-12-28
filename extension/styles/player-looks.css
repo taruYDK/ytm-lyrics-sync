@@ -625,13 +625,23 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
 :is(.ytmls-full-melt, .ytmls-full-cover-copy.is-melted) {
   --melt-size: min(100vh, 60vw);
   --melt-to: min(48vw, var(--melt-size) - 3.5vw);
+  /* An S curve with many steps: with a few straight ones their joints showed as upright lines. */
+  --melt-width: 25.5vw;
   --melt-edge: linear-gradient(
     90deg,
-    #000 calc(50% + var(--melt-to) - 17vw),
-    rgb(0 0 0 / 0.86) calc(50% + var(--melt-to) - 11.8vw),
-    rgb(0 0 0 / 0.5) calc(50% + var(--melt-to) - 5.8vw),
-    rgb(0 0 0 / 0.12) calc(50% + var(--melt-to)),
-    transparent calc(50% + var(--melt-to) + 3.5vw)
+    #000 calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 1),
+    rgb(0 0 0 / 0.995) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.9167),
+    rgb(0 0 0 / 0.965) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.8333),
+    rgb(0 0 0 / 0.896) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.75),
+    rgb(0 0 0 / 0.79) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.6667),
+    rgb(0 0 0 / 0.653) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.5833),
+    rgb(0 0 0 / 0.5) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.5),
+    rgb(0 0 0 / 0.347) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.4167),
+    rgb(0 0 0 / 0.21) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.3333),
+    rgb(0 0 0 / 0.104) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.25),
+    rgb(0 0 0 / 0.035) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.1667),
+    rgb(0 0 0 / 0.005) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.0833),
+    transparent calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0)
   );
   mask-image: var(--melt-edge);
   mask-position: 100% 0;
@@ -656,6 +666,37 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
 .ytmls-full-cover-copy.is-melted {
   z-index: -1;
   border-radius: 0;
+}
+/* ぼかして溶かす: the blurred picture (blurFullscreenMelt) comes in just before the edge goes. */
+:is(.ytmls-full-melt, .ytmls-full-cover-copy):has(> .ytmls-full-melt-soft) {
+  --melt-width: 21.5vw;
+}
+.ytmls-full-melt-soft {
+  --soft-width: 15vw;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(
+    90deg,
+    transparent calc(var(--melt-to) - 9vw - var(--soft-width) * 1),
+    rgb(0 0 0 / 0.005) calc(var(--melt-to) - 9vw - var(--soft-width) * 0.9167),
+    rgb(0 0 0 / 0.035) calc(var(--melt-to) - 9vw - var(--soft-width) * 0.8333),
+    rgb(0 0 0 / 0.104) calc(var(--melt-to) - 9vw - var(--soft-width) * 0.75),
+    rgb(0 0 0 / 0.21) calc(var(--melt-to) - 9vw - var(--soft-width) * 0.6667),
+    rgb(0 0 0 / 0.347) calc(var(--melt-to) - 9vw - var(--soft-width) * 0.5833),
+    rgb(0 0 0 / 0.5) calc(var(--melt-to) - 9vw - var(--soft-width) * 0.5),
+    rgb(0 0 0 / 0.653) calc(var(--melt-to) - 9vw - var(--soft-width) * 0.4167),
+    rgb(0 0 0 / 0.79) calc(var(--melt-to) - 9vw - var(--soft-width) * 0.3333),
+    rgb(0 0 0 / 0.896) calc(var(--melt-to) - 9vw - var(--soft-width) * 0.25),
+    rgb(0 0 0 / 0.965) calc(var(--melt-to) - 9vw - var(--soft-width) * 0.1667),
+    rgb(0 0 0 / 0.995) calc(var(--melt-to) - 9vw - var(--soft-width) * 0.0833),
+    #000 calc(var(--melt-to) - 9vw - var(--soft-width) * 0)
+  );
+}
+.ytmls-full-cover[hidden] ~ .ytmls-full-melt-soft {
+  display: none;
 }
 /* Without lyrics (and while they are looked for) their place has the note, about where the line being
    sung would be: as high as the list leaves between its spaces. */
