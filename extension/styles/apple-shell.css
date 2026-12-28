@@ -1161,7 +1161,7 @@ html:not(.ytmls-extra-motion-disabled) #ytmls-fullscreen .ytmls-full-now .ytmls-
   display: flex;
   justify-content: space-between;
   margin-top: 10px;
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   color: rgb(255 255 255 / 0.88);
 }
@@ -4033,7 +4033,7 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
     grid-column: 1 / -1;
     grid-row: 2;
     display: grid;
-    grid-template-columns: 40px minmax(0, 1fr) 44px;
+    grid-template-columns: minmax(40px, auto) minmax(0, 1fr) minmax(44px, auto);
     grid-template-rows: 16px;
     align-items: center;
     gap: 10px;

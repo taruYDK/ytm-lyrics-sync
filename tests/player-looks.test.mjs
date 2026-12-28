@@ -551,3 +551,15 @@ test('volume held at either end: the glass stays inside the capsule, and its num
     /tipAbove\(slider\) \?\? \(slider\.closest\('\.ytmls-am-capsule'\) \|\| slider\)\.getBoundingClientRect\(\)\.bottom \+ 6/
   );
 });
+
+test('sizes that belong together: 歌詞候補 and "…" as high as the tabs, "…" as large as × in fullscreen', () => {
+  const flat = name => read(`extension/styles/${name}`).replace(/\s+/g, ' ');
+  const page = flat('player-looks.css');
+  assert.match(page, /#ytmls-tools > \.ytmls-tool-button \{ min-height: 38px;/);
+  assert.match(page, /#ytmls-more > \.ytmls-more-dots-button:not\(#_\) \{ width: 38px !important;/);
+  assert.match(
+    flat('style.css'),
+    /\.ytmls-full-corner > #ytmls-more > summary\.ytmls-tool-button\.ytmls-more-dots-button \{ width: 36px !important;/
+  );
+  assert.match(flat('liquid-glass.css'), /\.ytmls-full-close:not\(#_\) \{[^}]*width: 36px; height: 36px;/);
+});

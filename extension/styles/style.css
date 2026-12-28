@@ -2473,7 +2473,7 @@ html[data-ytmls-lyrics-spacing='wide'] :is(#ytmls-panel .ytmls-line, #ytmls-full
 #ytmls-fullscreen .ytmls-full-corner > #ytmls-more {
   position: absolute;
   z-index: 1;
-  top: 21px;
+  top: 18px;
   right: 64px;
 }
 #ytmls-fullscreen .ytmls-full-corner > #ytmls-more > summary {
@@ -2492,10 +2492,10 @@ html[data-ytmls-lyrics-spacing='wide'] :is(#ytmls-panel .ytmls-line, #ytmls-full
   pointer-events: auto;
 }
 #ytmls-fullscreen .ytmls-full-corner > #ytmls-more > summary.ytmls-tool-button.ytmls-more-dots-button {
-  width: 30px !important;
-  min-width: 30px !important;
-  height: 30px !important;
-  min-height: 30px !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
   padding: 0 !important;
   justify-content: center;
   gap: 0 !important;
