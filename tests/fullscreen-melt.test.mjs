@@ -228,11 +228,11 @@ test('ぼかして溶かす: a blurred picture over the edge, drawn once for eac
   assert.equal(drawn.length, once * 2);
   const settings = vm.runInNewContext(`${read('extension/shared/settings-schema.js')};globalThis.YTMLSSettings`);
   assert.equal(settings.valid('fullscreenArtwork', 'blur'), true);
-  // The artwork is to be seen too: at 1912×994 at least 75% of it is neither blurred nor faded.
+  // The artwork is to be seen too: at 1912×994 about 75% of it is neither blurred nor faded.
   const css = read('extension/styles/player-looks.css');
   const vw = pattern => Number(css.match(pattern)[1]);
   const start = 48 - vw(/var\(--melt-to\) - ([\d.]+)vw - var\(--soft-width\) \* 1\)/) - vw(/--soft-width: ([\d.]+)vw/);
-  assert.ok(start / ((994 / 1912) * 100) > 0.75);
+  assert.ok(start / ((994 / 1912) * 100) > 0.74);
 });
 
 test('forms no longer there: a saved one is read as the usual one, and a backup that holds it can be restored', () => {

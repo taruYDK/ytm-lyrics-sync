@@ -14376,7 +14376,7 @@ function blurredCover(picture) {
   tile.scale(1, -1);
   tile.drawImage(picture, ...from, 0, -size, size, size);
   tile.drawImage(picture, ...from, 0, -size * 3, size, size);
-  out.filter = `blur(${size * 0.016}px)`;
+  out.filter = `blur(${size * 0.017}px)`;
   out.drawImage(sheet, 0, -size);
   return soft;
 }
