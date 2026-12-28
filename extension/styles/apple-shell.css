@@ -4389,7 +4389,9 @@ html.ytmls-am-video-full.ytmls-am-page-open.ytmls-fullscreen-still
 }
 /* Over the video: no artwork, the glass blurs what is behind it, and shades keep the letters readable. */
 html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen .ytmls-full-now .ytmls-full-head > .ytmls-full-cover,
-html.ytmls-am-video-full.ytmls-am-page-open #ytmls-fullscreen > .ytmls-full-melt {
+html.ytmls-am-video-full.ytmls-am-page-open
+  #ytmls-fullscreen
+  > :is(.ytmls-full-melt, .ytmls-full-melt-glow:not(.is-copy)) {
   display: none;
 }
 @media (min-width: 861px) and (min-height: 521px) {

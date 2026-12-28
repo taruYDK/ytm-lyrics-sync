@@ -67,7 +67,10 @@ function updatePracticeFullscreenHeader(box) {
       cover.removeAttribute('src');
     }
   }
-  if (cover.hidden !== !base) cover.hidden = !base;
+  if (cover.hidden !== !base) {
+    cover.hidden = !base;
+    if (box.meltGlow) box.meltGlow.hidden = !base;
+  }
 }
 // A new song: the last song's lyrics drift up a little and fade (as the artwork crossfades, about
 // the same time), while the new ones rise in from below (staggerLyricsIn). The old lines are moved

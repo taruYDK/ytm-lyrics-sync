@@ -21,60 +21,104 @@ function placeFullscreenCover(box) {
     box.melt = fullscreenNowPart('div', 'ytmls-full-melt');
     box.melt.append(cover);
     // Over the moving background (placed after the first of these layers), under the shades.
-    box.insertBefore(box.melt, box.querySelector(':scope > .ytmls-full-corner'));
+    const above = box.querySelector(':scope > .ytmls-full-corner');
+    box.meltGlow = fullscreenNowPart('div', 'ytmls-full-melt-glow', {'aria-hidden': 'true'});
+    box.meltGlow.hidden = Boolean(cover.hidden);
+    box.insertBefore(box.meltGlow, above);
+    box.insertBefore(box.melt, above);
     // In the first picture of the view that is drawn, not a moment later.
     cover.decoding = 'sync';
     blurFullscreenMelt(box);
   } else {
     head.prepend(cover);
     box.melt.remove();
-    box.melt = null;
-    box.meltBlur = false;
+    box.meltGlow.remove();
+    box.melt = box.meltGlow = null;
+    blurFullscreenMelt(box);
     cover.decoding = 'async';
   }
   setDataIfNew(box, 'melt', String(melt));
   // The form changed in the settings, open over the view, or a picture the page did not show.
   const appear = () => {
     if (!playerFeedbackEnabled()) return;
-    for (const el of [cover, ...(box.melt?.querySelectorAll('.ytmls-full-melt-soft') || [])])
-      el.animate?.([{opacity: 0}, {opacity: 1}], {duration: 320, easing: 'ease'});
+    const softs = box.melt?.querySelectorAll('.ytmls-full-melt-soft') || [];
+    for (const el of [cover, box.meltGlow, ...softs])
+      el?.animate?.([{opacity: 0}, {}], {duration: 320, easing: 'ease'});
   };
   if (box.isConnected) appear();
   else if (melt && !cover.complete) cover.addEventListener('load', appear, {once: true});
   updateFullscreenNoLyrics(box);
 }
-// ジャケットの形：ぼかして溶かす. The blurred picture lies over the sharp one, seen only where that goes (its own
-// mask). It is drawn once for each cover, small: a CSS blur this large was made anew in every frame.
+// Under the melted artwork lie its own colours, very soft, going on to the right of it as in a mirror
+// (.ytmls-full-melt-glow): with only the darker background there, bright artwork looked cut off.
+// ジャケットの形：ぼかして溶かす has a blurred picture over the sharp one too, seen only where that goes (its
+// own mask). Both are drawn once for each cover, small: a CSS blur this large was made anew in every frame.
 function blurFullscreenMelt(box) {
-  const blur = Boolean(box.melt) && STATE.fullscreenArtwork === 'blur';
-  if (Boolean(box.meltBlur) === blur) return;
-  box.meltBlur = blur;
-  if (!blur) {
-    for (const soft of box.melt?.querySelectorAll('.ytmls-full-melt-soft') || []) soft.remove();
-    return;
-  }
+  const form = box.melt ? STATE.fullscreenArtwork : '';
+  if ((box.meltForm || '') === form) return;
+  box.meltForm = form;
   const cover = box.querySelector('.ytmls-full-cover');
   const draw = () => {
-    if (!box.meltBlur) return;
-    const old = [...box.melt.querySelectorAll('.ytmls-full-melt-soft')];
-    const soft = blurredCover(cover);
-    if (soft) {
-      box.melt.append(soft);
-      // The next song's comes over the last one's, as the sharp ones crossfade (ytmlsCrossfadeImage).
-      if (old.length && playerFeedbackEnabled()) {
-        const gone = () => old.forEach(el => el.remove());
-        soft.animate([{opacity: 0}, {opacity: 1}], {duration: 500, easing: 'ease'}).finished.then(gone, gone);
-        return;
-      }
-    }
-    old.forEach(el => el.remove());
+    if (!box.meltForm) return;
+    showMeltPicture(box.meltGlow, 'ytmls-full-melt-colors', coverColors(cover));
+    showMeltPicture(box.melt, 'ytmls-full-melt-soft', box.meltForm === 'blur' ? blurredCover(cover) : null);
   };
   if (!box.meltDraw) {
-    // A cover that does not load: the last song's blurred edge does not stay without it.
+    // A cover that does not load: the last song's colours do not stay without it.
     for (const type of ['load', 'error']) cover.addEventListener(type, () => box.meltDraw());
   }
   box.meltDraw = draw;
-  if (cover.complete) draw();
+  if (form && cover.complete) draw();
+}
+// The next song's comes over the last one's, as the sharp ones crossfade (ytmlsCrossfadeImage).
+function showMeltPicture(layer, name, picture) {
+  const old = [...layer.querySelectorAll(`.${name}`)];
+  const clear = () => old.forEach(el => el.remove());
+  if (picture) layer.append(picture);
+  if (picture && old.length && playerFeedbackEnabled()) {
+    picture.animate([{opacity: 0}, {}], {duration: 500, easing: 'ease'}).finished.then(clear, clear);
+  } else clear();
+}
+// Twice as wide as the artwork: it, and its mirror to the right. Darker towards the lyrics, which are white.
+const COLORS_PX = 128;
+function coverColors(picture) {
+  const {naturalWidth: width, naturalHeight: height} = picture;
+  if (!width || !height) return null;
+  const size = COLORS_PX;
+  const sheet = fullscreenNowPart('canvas', '');
+  sheet.width = size * 4;
+  sheet.height = size * 3;
+  const colors = fullscreenNowPart('canvas', 'ytmls-full-melt-colors');
+  colors.width = size * 2;
+  colors.height = size;
+  const tile = sheet.getContext('2d');
+  const out = colors.getContext('2d');
+  if (!tile || !out) return null;
+  const side = Math.min(width, height);
+  const from = [(width - side) / 2, (height - side) / 2, side, side];
+  // Mirrored on every side, so the blur does not thin out at the edges.
+  for (let column = 0; column < 4; column++) {
+    for (let row = 0; row < 3; row++) {
+      const [x, y] = [column % 2 ? 1 : -1, row % 2 ? 1 : -1];
+      tile.setTransform(x, 0, 0, y, size * (column + (x < 0)), size * (row + (y < 0)));
+      tile.drawImage(picture, ...from, 0, 0, size, size);
+    }
+  }
+  out.filter = `blur(${size * 0.11}px) saturate(1.15)`;
+  out.drawImage(sheet, -size, -size);
+  out.filter = 'none';
+  const shade = out.createLinearGradient(0, 0, size * 2, 0);
+  for (const [at, dark] of [
+    [0.2, 0],
+    [0.33, 0.22],
+    [0.46, 0.48],
+    [0.6, 0.55]
+  ]) {
+    shade.addColorStop(at, `rgb(0 0 0 / ${dark})`);
+  }
+  out.fillStyle = shade;
+  out.fillRect(0, 0, size * 2, size);
+  return colors;
 }
 const BLURRED_COVER_PX = 256;
 function blurredCover(picture) {
@@ -162,6 +206,13 @@ function growFullscreenCover(box, opening) {
     ? {delay: 110, duration: 240, easing: 'ease-out'}
     : {delay: 150, duration: 180, easing: 'ease-in'};
   move({maskPosition: '0% 0'}, {maskPosition: '100% 0'}, edge);
+  // Its colours beside it: there when it has nearly arrived, gone before it leaves.
+  box.meltGlow.animate(
+    opening ? [{opacity: 0}, {}] : [{}, {opacity: 0}],
+    opening
+      ? {delay: 330, duration: 420, fill: 'backwards', easing: 'ease'}
+      : {duration: 150, fill: 'forwards', easing: 'ease'}
+  );
   for (const soft of box.melt.querySelectorAll('.ytmls-full-melt-soft')) {
     const shown = [{opacity: 0}, {opacity: 1}];
     soft.animate(opening ? shown : shown.reverse(), {fill: opening ? 'backwards' : 'forwards', ...edge});

@@ -636,10 +636,37 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
   overflow: hidden;
   pointer-events: none;
 }
+/* Its colours, very soft, under it and on into the lyrics (coverColors): it melts into them. */
+.ytmls-full-melt-glow {
+  position: absolute;
+  top: calc(50vh - var(--melt-size) / 2);
+  left: 0;
+  z-index: -1;
+  width: calc(var(--melt-size) * 2);
+  height: var(--melt-size);
+  pointer-events: none;
+  mask-image: linear-gradient(
+    90deg,
+    #000 44vw,
+    rgb(0 0 0 / 0.9) 52vw,
+    rgb(0 0 0 / 0.5) 73vw,
+    rgb(0 0 0 / 0.12) 88vw,
+    transparent 98vw
+  );
+}
+.ytmls-full-melt-colors {
+  opacity: 0.92;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+:is(.ytmls-full-melt, .ytmls-full-melt-glow, .ytmls-full-cover-copy.is-melted) {
+  --melt-size: min(100vh, 60vw);
+}
 /* Clear up to near the lyrics, then gone where they start (--melt-to; 50% is the artwork's left edge in the mask),
    in windows of any shape: white artwork behind the first letters would hide them. */
 :is(.ytmls-full-melt, .ytmls-full-cover-copy.is-melted) {
-  --melt-size: min(100vh, 60vw);
   --melt-to: min(48vw, var(--melt-size) - 3.5vw);
   /* An S curve with many steps: with a few straight ones their joints showed as upright lines. */
   --melt-end: 3.5vw;
@@ -671,6 +698,12 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
     mask-size:
       200% 100%,
       100% 100%;
+    mask-composite: intersect;
+  }
+  .ytmls-full-melt-glow {
+    mask-image:
+      linear-gradient(90deg, #000 44vw, rgb(0 0 0 / 0.5) 73vw, transparent 98vw),
+      linear-gradient(transparent, #000 22%, #000 78%, transparent);
     mask-composite: intersect;
   }
 }

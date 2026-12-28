@@ -39,7 +39,13 @@ function setup({
     querySelectorAll(selector) {
       return this.kids.filter(el => `.${el.name}` === selector);
     },
-    getContext: () => ({drawImage: (...args) => drawn.push(args), scale() {}})
+    getContext: () => ({
+      drawImage: (...args) => drawn.push(args),
+      createLinearGradient: () => ({addColorStop() {}}),
+      scale() {},
+      setTransform() {},
+      fillRect() {}
+    })
   });
   const drawn = [];
   const [cover, head, list, now] = ['cover', 'head', 'list', 'now'].map(part);
@@ -86,7 +92,7 @@ test('溶かす: the artwork melts at the side of the window; ジャケット ha
   assert.equal(box.dataset.melt, 'true');
   assert.equal(cover.animations.length, 0, 'opening: the view fades as a whole');
   context.placeFullscreenCover(box);
-  assert.equal(box.layers.length, 1, 'once');
+  assert.equal(box.layers.length, 2, 'once: the artwork and its colours');
   // Changed in the settings, open over the view.
   box.isConnected = true;
   const layer = box.melt;
@@ -149,7 +155,10 @@ test('溶かす: the artwork grows out of the page’s and goes back to it, one 
 test('溶かす: the whole artwork in its own proportions, neither cut off nor larger than the window', () => {
   const css = read('extension/styles/player-looks.css').replace(/\s+/g, ' ');
   const melt = css.match(/\.ytmls-full-melt \{([^}]*)\}/)[1];
-  assert.match(css, /:is\(\.ytmls-full-melt, \.ytmls-full-cover-copy\.is-melted\) \{ --melt-size: min\(100vh, 60vw\);/);
+  assert.match(
+    css,
+    /:is\(\.ytmls-full-melt, \.ytmls-full-melt-glow, \.ytmls-full-cover-copy\.is-melted\) \{ --melt-size: min\(100vh, 60vw\);/
+  );
   // Clear up to near the lyrics, gone where they start, in windows of any shape.
   assert.match(css, /--melt-to: min\(48vw, var\(--melt-size\) - 3\.5vw\);/);
   assert.match(css, /--melt-end: 3\.5vw; --melt-width: 25\.5vw;/);
@@ -237,12 +246,11 @@ test('ぼかして溶かす: a blurred picture over the edge, drawn once for eac
   events.error();
   assert.equal(softs().length, 0);
   cover.naturalWidth = 544;
-  // The other forms have none, also when a cover loads later.
+  // The other forms have none, also when a cover loads later (only the colours under it).
   context.STATE.fullscreenArtwork = 'melt';
   context.placeFullscreenCover(box);
   load();
   assert.equal(softs().length, 0);
-  assert.equal(drawn.length, once * 2);
   const settings = vm.runInNewContext(`${read('extension/shared/settings-schema.js')};globalThis.YTMLSSettings`);
   assert.equal(settings.valid('fullscreenArtwork', 'blur'), true);
   // The artwork is to be seen too: at 1912×994 about 75% of it is neither blurred nor faded.
@@ -250,6 +258,32 @@ test('ぼかして溶かす: a blurred picture over the edge, drawn once for eac
   const vw = pattern => Number(css.match(pattern)[1]);
   const start = 48 - vw(/var\(--melt-to\) - ([\d.]+)vw - var\(--soft-width\) \* 1\)/) - vw(/--soft-width: ([\d.]+)vw/);
   assert.ok(start / ((994 / 1912) * 100) > 0.74);
+});
+
+test('溶かす: its own colours go on under it to the lyrics, so its edge does not look cut off', () => {
+  for (const artwork of ['melt', 'blur']) {
+    const {context, box, cover} = setup({artwork});
+    const events = {};
+    cover.addEventListener = (type, run) => (events[type] = run);
+    context.placeFullscreenCover(box);
+    const colors = () => box.meltGlow.querySelectorAll('.ytmls-full-melt-colors');
+    assert.deepEqual([...box.layers].map(({name}) => name), ['ytmls-full-melt-glow', 'ytmls-full-melt']); // prettier-ignore
+    assert.equal(colors().length, 1);
+    // The next song's comes over the last one's; without a picture there are none.
+    events.load();
+    assert.deepEqual(JSON.parse(JSON.stringify(colors()[1].animations[0][0])), [{opacity: 0}, {}]);
+    // Out of sight while the artwork flies to and from the page.
+    context.meltFullscreen(box, false);
+    assert.equal(box.meltGlow.animations[0][1].fill, 'forwards');
+    cover.naturalWidth = 0;
+    events.error();
+    assert.equal(colors().length, 0);
+    const glow = box.meltGlow;
+    context.STATE.fullscreenArtwork = 'square';
+    context.placeFullscreenCover(box);
+    assert.ok(glow.removed && !box.meltGlow);
+    events.load();
+  }
 });
 
 test('forms no longer there: a saved one is read as the usual one, and a backup that holds it can be restored', () => {
