@@ -152,11 +152,11 @@ test('溶かす: the whole artwork in its own proportions, neither cut off nor l
   assert.match(css, /:is\(\.ytmls-full-melt, \.ytmls-full-cover-copy\.is-melted\) \{ --melt-size: min\(100vh, 60vw\);/);
   // Clear up to near the lyrics, gone where they start, in windows of any shape.
   assert.match(css, /--melt-to: min\(48vw, var\(--melt-size\) - 3\.5vw\);/);
-  assert.match(css, /--melt-width: 25\.5vw;/);
+  assert.match(css, /--melt-end: 3\.5vw; --melt-width: 25\.5vw;/);
   const edge = css.match(/--melt-edge: linear-gradient\((.*?)\); mask-image/)[1];
   const stops = [
     ...edge.matchAll(
-      /(#000|transparent|rgb\(0 0 0 \/ ([\d.]+)\)) calc\(50% \+ var\(--melt-to\) \+ 3\.5vw - var\(--melt-width\) \* ([\d.]+)\)/g
+      /(#000|transparent|rgb\(0 0 0 \/ ([\d.]+)\)) calc\(50% \+ var\(--melt-to\) \+ var\(--melt-end\) - var\(--melt-width\) \* ([\d.]+)\)/g
     )
   ].map(([, color, alpha, back]) => [color === '#000' ? 1 : Number(alpha || 0), Number(back)]);
   assert.deepEqual([stops[0], stops.at(-1)], [[1, 1], [0, 0]]); // prettier-ignore
@@ -228,11 +228,11 @@ test('ぼかして溶かす: a blurred picture over the edge, drawn once for eac
   assert.equal(drawn.length, once * 2);
   const settings = vm.runInNewContext(`${read('extension/shared/settings-schema.js')};globalThis.YTMLSSettings`);
   assert.equal(settings.valid('fullscreenArtwork', 'blur'), true);
-  // The artwork is to be seen too: at 1912×994 at least 70% of it is neither blurred nor faded.
+  // The artwork is to be seen too: at 1912×994 at least 75% of it is neither blurred nor faded.
   const css = read('extension/styles/player-looks.css');
   const vw = pattern => Number(css.match(pattern)[1]);
   const start = 48 - vw(/var\(--melt-to\) - ([\d.]+)vw - var\(--soft-width\) \* 1\)/) - vw(/--soft-width: ([\d.]+)vw/);
-  assert.ok(start / ((994 / 1912) * 100) > 0.7);
+  assert.ok(start / ((994 / 1912) * 100) > 0.75);
 });
 
 test('forms no longer there: a saved one is read as the usual one, and a backup that holds it can be restored', () => {

@@ -626,22 +626,23 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
   --melt-size: min(100vh, 60vw);
   --melt-to: min(48vw, var(--melt-size) - 3.5vw);
   /* An S curve with many steps: with a few straight ones their joints showed as upright lines. */
+  --melt-end: 3.5vw;
   --melt-width: 25.5vw;
   --melt-edge: linear-gradient(
     90deg,
-    #000 calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 1),
-    rgb(0 0 0 / 0.995) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.9167),
-    rgb(0 0 0 / 0.965) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.8333),
-    rgb(0 0 0 / 0.896) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.75),
-    rgb(0 0 0 / 0.79) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.6667),
-    rgb(0 0 0 / 0.653) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.5833),
-    rgb(0 0 0 / 0.5) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.5),
-    rgb(0 0 0 / 0.347) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.4167),
-    rgb(0 0 0 / 0.21) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.3333),
-    rgb(0 0 0 / 0.104) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.25),
-    rgb(0 0 0 / 0.035) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.1667),
-    rgb(0 0 0 / 0.005) calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0.0833),
-    transparent calc(50% + var(--melt-to) + 3.5vw - var(--melt-width) * 0)
+    #000 calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 1),
+    rgb(0 0 0 / 0.995) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.9167),
+    rgb(0 0 0 / 0.965) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.8333),
+    rgb(0 0 0 / 0.896) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.75),
+    rgb(0 0 0 / 0.79) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.6667),
+    rgb(0 0 0 / 0.653) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.5833),
+    rgb(0 0 0 / 0.5) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.5),
+    rgb(0 0 0 / 0.347) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.4167),
+    rgb(0 0 0 / 0.21) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.3333),
+    rgb(0 0 0 / 0.104) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.25),
+    rgb(0 0 0 / 0.035) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.1667),
+    rgb(0 0 0 / 0.005) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.0833),
+    transparent calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0)
   );
   mask-image: var(--melt-edge);
   mask-position: 100% 0;
@@ -667,13 +668,14 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
   z-index: -1;
   border-radius: 0;
 }
-/* ぼかして溶かす: the blurred picture (blurFullscreenMelt) comes in only beside the lyrics:
-   the artwork is to be seen too, nearly three quarters of it as it is. */
+/* ぼかして溶かす: the blurred picture (blurFullscreenMelt) comes in only a step before the
+   lyrics: up to there the artwork is to be seen as it is. */
 :is(.ytmls-full-melt, .ytmls-full-cover-copy):has(> .ytmls-full-melt-soft) {
-  --melt-width: 14.5vw;
+  --melt-end: 2vw;
+  --melt-width: 9vw;
 }
 .ytmls-full-melt-soft {
-  --soft-width: 7.5vw;
+  --soft-width: 5.5vw;
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -681,19 +683,19 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
   height: 100%;
   mask-image: linear-gradient(
     90deg,
-    transparent calc(var(--melt-to) - 3.5vw - var(--soft-width) * 1),
-    rgb(0 0 0 / 0.005) calc(var(--melt-to) - 3.5vw - var(--soft-width) * 0.9167),
-    rgb(0 0 0 / 0.035) calc(var(--melt-to) - 3.5vw - var(--soft-width) * 0.8333),
-    rgb(0 0 0 / 0.104) calc(var(--melt-to) - 3.5vw - var(--soft-width) * 0.75),
-    rgb(0 0 0 / 0.21) calc(var(--melt-to) - 3.5vw - var(--soft-width) * 0.6667),
-    rgb(0 0 0 / 0.347) calc(var(--melt-to) - 3.5vw - var(--soft-width) * 0.5833),
-    rgb(0 0 0 / 0.5) calc(var(--melt-to) - 3.5vw - var(--soft-width) * 0.5),
-    rgb(0 0 0 / 0.653) calc(var(--melt-to) - 3.5vw - var(--soft-width) * 0.4167),
-    rgb(0 0 0 / 0.79) calc(var(--melt-to) - 3.5vw - var(--soft-width) * 0.3333),
-    rgb(0 0 0 / 0.896) calc(var(--melt-to) - 3.5vw - var(--soft-width) * 0.25),
-    rgb(0 0 0 / 0.965) calc(var(--melt-to) - 3.5vw - var(--soft-width) * 0.1667),
-    rgb(0 0 0 / 0.995) calc(var(--melt-to) - 3.5vw - var(--soft-width) * 0.0833),
-    #000 calc(var(--melt-to) - 3.5vw - var(--soft-width) * 0)
+    transparent calc(var(--melt-to) - 1.5vw - var(--soft-width) * 1),
+    rgb(0 0 0 / 0.005) calc(var(--melt-to) - 1.5vw - var(--soft-width) * 0.9167),
+    rgb(0 0 0 / 0.035) calc(var(--melt-to) - 1.5vw - var(--soft-width) * 0.8333),
+    rgb(0 0 0 / 0.104) calc(var(--melt-to) - 1.5vw - var(--soft-width) * 0.75),
+    rgb(0 0 0 / 0.21) calc(var(--melt-to) - 1.5vw - var(--soft-width) * 0.6667),
+    rgb(0 0 0 / 0.347) calc(var(--melt-to) - 1.5vw - var(--soft-width) * 0.5833),
+    rgb(0 0 0 / 0.5) calc(var(--melt-to) - 1.5vw - var(--soft-width) * 0.5),
+    rgb(0 0 0 / 0.653) calc(var(--melt-to) - 1.5vw - var(--soft-width) * 0.4167),
+    rgb(0 0 0 / 0.79) calc(var(--melt-to) - 1.5vw - var(--soft-width) * 0.3333),
+    rgb(0 0 0 / 0.896) calc(var(--melt-to) - 1.5vw - var(--soft-width) * 0.25),
+    rgb(0 0 0 / 0.965) calc(var(--melt-to) - 1.5vw - var(--soft-width) * 0.1667),
+    rgb(0 0 0 / 0.995) calc(var(--melt-to) - 1.5vw - var(--soft-width) * 0.0833),
+    #000 calc(var(--melt-to) - 1.5vw - var(--soft-width) * 0)
   );
 }
 .ytmls-full-cover[hidden] ~ .ytmls-full-melt-soft {
