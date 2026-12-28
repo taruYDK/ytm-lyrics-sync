@@ -288,14 +288,19 @@ test('switches taken away (they follow アニメーション or are always on): 
   assert.match(read('extension/shared/backup-validation.js'), /YTMLSSettings\.OLD_DEVICE\.includes\(key\)/);
 });
 
-test('settings: the forms of the page and of the fullscreen stand together under one heading, named for the screen each is for', () => {
+test('settings: the page and the fullscreen each have their heading; sound and video are a category of their own', () => {
   const html = read('extension/popup/popup.html');
   const titles = [...html.matchAll(/<h2 class="section-title">([^<]+)</g)].map(([, title]) => title);
   const from = titles.indexOf('背景');
-  assert.deepEqual(titles.slice(from, from + 5), ['背景', '画面と動き', '再生画面と全画面', '動画', '音']);
-  const part = html.split('<h2 class="section-title">再生画面と全画面</h2>')[1].split('<h2')[0];
-  const ids = [...part.matchAll(/class="label" for="(\w+)"/g)].map(([, id]) => id);
-  assert.deepEqual(ids.slice(0, 4), ['playerLook', 'fullscreenVideoLook', 'fullscreenArtwork', 'fullscreenVideoPlace']);
+  assert.deepEqual(titles.slice(from, from + 6), ['背景', '画面と動き', '再生画面', '全画面', '音', '動画']);
+  const under = title => html.split(`<h2 class="section-title">${title}</h2>`)[1].split('<h2')[0];
+  const idsIn = text => [...text.matchAll(/class="label" for="(\w+)"/g)].map(([, id]) => id);
+  assert.deepEqual(idsIn(under('再生画面')).slice(0, 2), ['playerLook', 'quietPageToggle']);
+  const part = under('全画面');
+  assert.deepEqual(idsIn(part), ['fullscreenVideoLook', 'fullscreenArtwork', 'fullscreenVideoPlace']);
+  const media = html.split('id="settings-media"')[1].split('</section>')[0];
+  assert.deepEqual(idsIn(media), ['pauseFadeMs', 'levelSongsToggle', 'showAvToggleToggle', 'videoBestQualityToggle']);
+  assert.match(html, /<a href="#settings-media">/);
   assert.equal([...part.matchAll(/for="fullscreen\w+">全画面の/g)].length, 3);
   assert.equal([...part.matchAll(/data-search="全画面 /g)].length, 3);
 });

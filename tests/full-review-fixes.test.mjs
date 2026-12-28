@@ -488,6 +488,7 @@ test('settings page: names say what they change, and the search also finds the o
     '歌詞の見た目',
     '歌詞のスクロール',
     '画面・背景・動き',
+    '音・動画',
     '歌詞の入手先',
     'データ・更新',
     '歌っている行だけくっきり',

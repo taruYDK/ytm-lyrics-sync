@@ -14508,7 +14508,7 @@ function growFullscreenCover(box, opening) {
 }
 
 // Feature: page-quiet.js
-// ---------- 再生画面：触っていない間は歌詞だけにする ----------
+// ---------- 再生画面：触っていない間はボタンを隠す ----------
 // The Now Playing page left alone for a few seconds while a song with lyrics plays: the tabs, the lyrics'
 // buttons and the corners fade away (player-looks.css, ytmls-page-quiet), as the controls do in fullscreen.
 // Any movement, press or key brings them back at once. Setting quietPage.
