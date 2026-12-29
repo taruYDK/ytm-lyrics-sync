@@ -3206,6 +3206,10 @@ function fitPlayerLook() {
     clearPlayerLook(page);
     return;
   }
+  // Read here, before the places are written (in between, it styled the whole page once more).
+  const toggle = page.querySelector('ytmusic-av-toggle');
+  const toggleShown = Boolean(toggle?.checkVisibility());
+  const pageTop = page.offsetTop;
   // YouTube Music's own boxes between the page and its two columns take no part.
   for (const part of page.querySelectorAll('#main-panel, #side-panel')) {
     for (let el = part.parentElement; el && el !== page; el = el.parentElement) {
@@ -3215,7 +3219,7 @@ function fitPlayerLook() {
   putLook(page, places);
   setLength(page, '--ytmls-look-text', String(places.text));
   // The page may start lower than the window: its parts are placed from the window's top all the same.
-  setLength(page, '--look-top', `${-Math.round(page.offsetTop)}px`);
+  setLength(page, '--look-top', `${-Math.round(pageTop)}px`);
   const tabs = page.querySelector('#side-panel tp-yt-paper-tabs');
   const count = tabs
     ? [...tabs.querySelectorAll('tp-yt-paper-tab')].filter(tab => !tab.hidden && !tab.matches('.ytmls-tab-hidden'))
@@ -3233,12 +3237,11 @@ function fitPlayerLook() {
   makeLookBack(page);
   putLook(shell, lookPlaces);
   setLookData('ytmlsLookNext', lookPlaces.next ? 'on' : '');
-  const toggle = page.querySelector('ytmusic-av-toggle');
   // The box it is in (YouTube Music's own) does not decide its place.
   for (let el = toggle?.parentElement; el && el !== page && el.id !== 'main-panel'; el = el.parentElement) {
     if (!el.hasAttribute('data-ytmls-look-holder')) el.setAttribute('data-ytmls-look-holder', '');
   }
-  const noToggle = !toggle || root.dataset.ytmlsAvHidden === 'true' || !toggle.checkVisibility();
+  const noToggle = !toggleShown || root.dataset.ytmlsAvHidden === 'true';
   setLookData('ytmlsLookAv', noToggle ? '' : wantedLook === 'under' && lookPlaces.w >= 400 ? 'title' : 'volume');
   if (playerLook() !== wantedLook) {
     setLookData('ytmlsLook', wantedLook);
@@ -3254,7 +3257,9 @@ function checkPlayerLook(page, places, at) {
   const now = performance.now();
   // Not under the fullscreen lyrics: the page is not laid out there (over the video its column is set
   // aside by itself, content-visibility), which looked like a miss, and the form was gone for good.
-  if (root.classList.contains('ytmls-fullscreen-open') || !lookMissed(page, places)) lookMissedSince = 0;
+  // Nor while the page is closed: measuring it there held up the start of the site.
+  const shown = root.classList.contains('ytmls-am-page-open') && !root.classList.contains('ytmls-fullscreen-open');
+  if (!shown || !lookMissed(page, places)) lookMissedSince = 0;
   else if (!lookMissedSince) lookMissedSince = now;
   else if (now - lookMissedSince > 500) {
     lookMissedAt = at;

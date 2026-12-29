@@ -361,12 +361,17 @@ test('a page that does not take the form gets YouTube Music’s own places back,
   let tools = {offsetParent: page};
   const side = {offsetParent: page, offsetLeft: 901, offsetTop: 62, offsetHeight: 840, querySelector: () => tools};
   let fullscreen = false;
+  let open = true;
   const context = vm.createContext({
     lookMissedAt: '',
     lookMissedSince: 0,
     performance: {now: () => 0},
     cleared: 0,
-    root: {classList: {contains: name => name === 'ytmls-fullscreen-open' && fullscreen}}
+    root: {
+      classList: {
+        contains: name => (name === 'ytmls-fullscreen-open' ? fullscreen : name === 'ytmls-am-page-open' && open)
+      }
+    }
   });
   vm.runInContext(`${code}; function clearPlayerLook() { cleared++; }`, context);
   const check = at => {
@@ -381,6 +386,12 @@ test('a page that does not take the form gets YouTube Music’s own places back,
   assert.equal(context.lookMissedAt, 'now 1912x994', 'not tried again in this window');
   side.offsetTop = 62;
   assert.equal(check(4000), 1);
+  open = false; // closed: not measured at all
+  const measured = page.querySelector;
+  page.querySelector = () => assert.fail('the closed page is measured');
+  check(4200);
+  page.querySelector = measured;
+  open = true;
   tools = {offsetParent: {}}; // 歌詞候補 placed from another box: beyond the window's right side
   check(5000);
   assert.equal(check(5700), 2);

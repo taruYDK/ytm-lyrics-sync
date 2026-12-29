@@ -503,13 +503,15 @@
   setInterval(syncExpandedControls, 5000);
   function apply() {
     root.classList.toggle('music-glass', themeEnabled());
-    trimGuideAtPlayer();
-    syncExpandedControls();
     root.classList.toggle('music-glass-hide-scrollbar', extensionEnabled && settings.musicGlassHideScrollbar === true);
     root.style.setProperty(
       '--mg-art-opacity',
       String(Math.max(0, Math.min(100, Number(settings.musicGlassIntensity) || 0)) / 100)
     );
+    // Measured after all that is written on the page's root: in turn, each measuring styled the whole
+    // page anew.
+    trimGuideAtPlayer();
+    syncExpandedControls();
     if (!themeEnabled() || !settings.musicGlassArtwork) {
       root.style.removeProperty('--ytmls-art-accent');
       clearAuroraPalette();
@@ -530,16 +532,21 @@
     }
     ensureAurora();
   }
+  // Both stores are read before it is first put on (it was done twice, the first time for nothing).
+  let toRead = chrome.storage.sync ? 2 : 1;
+  const readOne = () => {
+    if (--toRead === 0) apply();
+  };
   chrome.storage.sync?.get({enabled: true}, stored => {
     extensionEnabled = stored.enabled !== false;
-    apply();
+    readOne();
   });
   // Read together, so the first paint already knows whether the Mac-style screen keeps the theme on.
   chrome.storage.local.get({...defaults, appleShellEnabled: true}, stored => {
     macShell = stored.appleShellEnabled !== false;
     const {appleShellEnabled, ...theme} = stored;
     settings = {...defaults, ...theme};
-    apply();
+    readOne();
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'sync' && changes.enabled) {

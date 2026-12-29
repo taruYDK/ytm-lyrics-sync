@@ -39,7 +39,10 @@ function queueLeftNow(head) {
 function updateQueueLeft() {
   const now = performance.now();
   if (now - queueLeftAt < 900) return;
-  const head = document.querySelector('ytmusic-player-page ytmusic-queue-header-renderer');
+  // Asked of the page first: measuring a closed one (offsetParent) styled everything anew each time.
+  const head = document.querySelector(
+    'ytmusic-app-layout[player-page-open] ytmusic-player-page ytmusic-queue-header-renderer'
+  );
   if (!head?.offsetParent) return;
   queueLeftAt = now;
   setDataIfNew(head, 'ytmlsLeft', STATE.enabled ? queueLeftNow(head) : '');

@@ -2442,6 +2442,12 @@ html.ytmls-am.ytmls-am ytmusic-player-page {
 html.ytmls-am ytmusic-player-page > .music-glass-surface {
   visibility: hidden !important;
 }
+/* YouTube Music's "loading" ring in the closed page (it turns there until a song is played). Here the
+   closed page is see-through in its place, not below the window: the ring was worked out in every
+   frame, and with it all the layers of the window. */
+html.ytmls-am ytmusic-app-layout:not([player-page-open]) > ytmusic-player-page tp-yt-paper-spinner-lite * {
+  animation-play-state: paused !important;
+}
 /* Once it has slid open (apple-shell.js adds .ytmls-am-behind-off 360ms after it starts to open, and
    takes it away the moment it starts to close), the pages behind are not drawn at all
    (content-visibility): an album or home page there has thousands of parts whose styles and layout
