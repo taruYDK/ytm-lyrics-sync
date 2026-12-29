@@ -59,7 +59,7 @@ function setup({ok = true, answers = true, round = false, playing = true} = {}) 
 
 test('red シャッフル: a list that takes a while to start is not paused by the fallback', () => {
   for (const after of [300, 2000, 4500]) {
-    const {page, run, shuffle} = setup({round: true});
+    const {page, run, shuffle} = setup();
     shuffle();
     run(9000, {[after]: () => (page.track = 'b')});
     assert.deepEqual(page.pressed, []);
@@ -67,7 +67,7 @@ test('red シャッフル: a list that takes a while to start is not paused by t
   }
 });
 
-test('red シャッフル: without the bridge’s way the header’s own シャッフル button, never the ⋮ menu', () => {
+test('red シャッフル presses YouTube Music’s own シャッフル button once and nothing else, never the ⋮ menu', () => {
   for (const how of [{ok: false}, {answers: false}, {ok: true}]) {
     const {page, run, shuffle} = setup({...how, round: true});
     shuffle();

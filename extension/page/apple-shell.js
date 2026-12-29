@@ -2636,17 +2636,18 @@ function pressHeaderPlay(nativePlay) {
     if (trackState() === before && currentVideo()?.paused) press(nativePlay);
   }, 900);
 }
-// A list of one's own has a round シャッフル button in place of the ⋮ menu's シャッフル再生. (The menu is
-// never opened: it stayed open.)
+// The same as YouTube Music's own: its round シャッフル button is pressed (a list of one's own has one),
+// else the ⋮ menu's シャッフル再生 is used through the bridge. (The menu is never opened: it stayed open.)
 function shuffleAlbum(header, nativePlay) {
+  const round = [...header.querySelectorAll('button[aria-label], a[aria-label]')].find(
+    el => /シャッフル|shuffle/i.test(el.getAttribute('aria-label')) && el.getClientRects().length
+  );
+  if (round) {
+    albumPlayId += 1; // (An earlier press's fallback no longer comes.)
+    round.click();
+    return;
+  }
   playAlbum(true, () => {
-    const round = [...header.querySelectorAll('button[aria-label], a[aria-label]')].find(
-      el => /シャッフル|shuffle/i.test(el.getAttribute('aria-label')) && el.getClientRects().length
-    );
-    if (round) {
-      round.click();
-      return;
-    }
     pressHeaderPlay(nativePlay);
     setTimeout(() => {
       if (!shuffleOn()) transport.shuffle();
