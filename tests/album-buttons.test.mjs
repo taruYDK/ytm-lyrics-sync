@@ -83,3 +83,11 @@ test('red シャッフル: the endpoint of the シャッフル button in the dat
   assert.equal(find({buttonViewModel: {iconName: 'SHUFFLE', onTap: {innertubeCommand: plays}}}), plays);
   assert.equal(find({buttonRenderer: {icon, serviceEndpoint: {signalServiceEndpoint: {}}}}), null);
 });
+
+test('YouTube Music’s blue 「再生を開始」 bubble is not shown, nor the box around it', () => {
+  const css = read('extension/styles/style.css');
+  assert.match(
+    css,
+    /\nyt-bubble-hint-renderer\[style_='BUBBLE_HINT_STYLE_BLUE_TOOLTIP'\],\s*tp-yt-iron-dropdown:has\(yt-bubble-hint-renderer\[style_='BUBBLE_HINT_STYLE_BLUE_TOOLTIP'\]\)\s*\{\s*display: none !important;/
+  );
+});

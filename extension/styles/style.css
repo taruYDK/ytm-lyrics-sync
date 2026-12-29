@@ -2532,3 +2532,10 @@ ytmusic-player-page ytmusic-queue-header-renderer[data-ytmls-left]:not([data-ytm
 ytmusic-player-page ytmusic-queue-header-renderer[data-ytmls-left] > #buttons {
   order: 2;
 }
+
+/* YouTube Music's blue 「再生を開始」 bubble (the browser held back playing by itself, as after a reload):
+   not shown. The play button says as much. */
+yt-bubble-hint-renderer[style_='BUBBLE_HINT_STYLE_BLUE_TOOLTIP'],
+tp-yt-iron-dropdown:has(yt-bubble-hint-renderer[style_='BUBBLE_HINT_STYLE_BLUE_TOOLTIP']) {
+  display: none !important;
+}
