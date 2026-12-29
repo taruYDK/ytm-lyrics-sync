@@ -563,6 +563,9 @@ test('button group: pointing at any button of the top-bar capsule swells the who
     /if \(!body \|\| body\.contains\(event\.relatedTarget\)\) return;\n\s*if \(still\(\)\) rest\(body\); else springTo\(body, 1, PRESS\);/,
     'settles only when the pointer leaves the capsule'
   );
+  // Where no capsule is to be seen, only the button pointed at moves.
+  assert.match(src, /const UNSEEN = 'html\[data-ytmls-look\]\.ytmls-am-page-open \*';/);
+  assert.match(src, /if \(body && !body\.matches\(UNSEEN\)/);
 });
 
 test('settings search: a clear drop buds off when typing, melts back when emptied, and clears the search', () => {
