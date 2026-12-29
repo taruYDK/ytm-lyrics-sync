@@ -72,6 +72,7 @@ globalThis.YTMLSSettings = (() => {
     prefetchNextLyrics: flag(true), // 次の曲の歌詞を先に読み込む
     outroNextSong: flag(true), // 曲の終わりに次の曲を表示
     quietPage: flag(true), // 再生画面：触っていない間はボタンを隠す
+    shuffleOpens: choice(['always', 'first', 'never'], 'always'), // 赤い「シャッフル」で再生画面を開くか（Mac 版の画面）
     pauseFadeMs: choice([0, 300, 700], 300), // 一時停止のフェード
     levelSongs: flag(true), // 曲ごとの音量をそろえる
     playerLook: earlier(['blend'], choice(['now', 'under', 'cards'], 'under')), // 再生画面の形（Mac 版の画面）

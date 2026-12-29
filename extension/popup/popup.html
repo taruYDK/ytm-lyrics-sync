@@ -267,6 +267,17 @@
                 ><input type="checkbox" id="quietPageToggle" aria-label="触っていない間はボタンを隠す" checked /><span class="slider"></span
               ></label>
             </div>
+            <div class="setting-row is-stacked" data-search="再生画面 シャッフル 赤い 自動 開く 開かない 歌詞の画面 リスト">
+              <div class="label-block">
+                <label class="label" for="shuffleOpens">シャッフルで歌詞の画面を開く</label>
+                <div class="hint">リストの赤い「シャッフル」を押したときの動きです</div>
+              </div>
+              <select id="shuffleOpens" data-segmented>
+                <option value="always" selected>毎回開く（標準）</option>
+                <option value="first">1回目だけ</option>
+                <option value="never">開かない</option>
+              </select>
+            </div>
             <div class="setting-row" data-search="次の曲 次曲 アウトロ ジャケット 曲名 先読み">
               <div class="label-block">
                 <label class="label" for="outroNextSongToggle">曲の終わりに次の曲を表示</label>

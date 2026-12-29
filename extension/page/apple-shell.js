@@ -2594,7 +2594,18 @@ function albumHeader() {
 // list still loading was taken for one that failed: the fallback's press then paused the song just begun.)
 const ALBUM_START_MS = 5000;
 let albumPlayId = 0;
+// Whether the page of the song playing opens for this シャッフル (setting shuffleOpens): 'first' = not when
+// the list shuffled last is shuffled again.
+let shuffledList = '';
+function shuffleOpensPage() {
+  const list = location.pathname + location.search;
+  const again = list === shuffledList;
+  shuffledList = list;
+  const when = root.dataset.ytmlsShuffleOpens;
+  return when !== 'never' && !(when === 'first' && again);
+}
 function playAlbum(shuffle, fallback) {
+  const opens = shuffle && shuffleOpensPage();
   const id = ++albumPlayId;
   if (!bridge) {
     fallback();
@@ -2603,6 +2614,8 @@ function playAlbum(shuffle, fallback) {
   let answered = false;
   const state = () => `${location.href}|${trackState()}|${currentVideo()?.paused}`;
   const before = state();
+  const track = trackState();
+  let started = false;
   const stop = bridge.listen(message => {
     if (message?.type !== 'play-header-result' || message.payload?.id !== id) return;
     answered = true;
@@ -2611,20 +2624,25 @@ function playAlbum(shuffle, fallback) {
       fallback();
       return;
     }
-    // Shuffled on the spot: the page of the song playing opens, as when YouTube Music starts a list.
     if (message.payload.here) {
-      openPlayerPage();
+      if (opens) openPlayerPage();
       return;
     }
     const until = performance.now() + ALBUM_START_MS;
     const look = () => {
-      if (id !== albumPlayId || state() !== before) return;
+      if (id !== albumPlayId) return;
+      started ||= state() !== before;
+      // Opened once its first song is there. (With Premium, YouTube Music opens it only for a music video.)
+      if (started && (!opens || trackState() !== track)) {
+        if (opens) openPlayerPage();
+        return;
+      }
       if (performance.now() < until) setTimeout(look, 200);
-      else fallback();
+      else if (!started) fallback();
     };
     look();
   });
-  bridge.send({type: 'play-header', payload: {id, shuffle}});
+  bridge.send({type: 'play-header', payload: {id, shuffle, closed: shuffle && !opens}});
   setTimeout(() => {
     if (answered) return;
     stop();

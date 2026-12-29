@@ -30,6 +30,7 @@ const PAGE_SETTINGS = [
   'prefetchNextLyrics',
   'outroNextSong',
   'quietPage',
+  'shuffleOpens',
   'showAvToggle',
   'playerLook',
   'fullscreenVideoLook',

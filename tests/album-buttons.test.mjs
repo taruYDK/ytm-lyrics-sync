@@ -5,17 +5,23 @@ import vm from 'node:vm';
 const read = path => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 // The red buttons with a clock of its own.
-function setup({ok = true, answers = true, playing = true} = {}) {
+function setup({ok = true, answers = true, playing = true, here = false, when = 'never'} = {}) {
   let now = 0;
   const timers = [];
   const media = {paused: !playing};
-  const page = {track: 'a', url: '/playlist?list=PLx', pressed: [], shuffled: 0, media};
+  const page = {track: 'a', url: '/playlist?list=PLx', pressed: [], shuffled: 0, media, opened: 0, asked: []};
   let hear = () => {};
   const source = read('src/apple-shell/album-buttons.js');
   const context = vm.createContext({
     performance: {now: () => now},
     setTimeout: (run, wait) => timers.push({at: now + wait, run}),
+    root: {dataset: {ytmlsShuffleOpens: when}},
+    openPlayerPage: () => page.opened++,
     location: {
+      pathname: '/playlist',
+      get search() {
+        return page.url.split('/playlist')[1];
+      },
       get href() {
         return page.url;
       }
@@ -25,7 +31,10 @@ function setup({ok = true, answers = true, playing = true} = {}) {
         hear = listener;
         return () => (hear = () => {});
       },
-      send: ({payload}) => answers && hear({type: 'play-header-result', payload: {id: payload.id, ok}})
+      send: ({payload}) => {
+        page.asked.push(payload.closed);
+        if (answers) hear({type: 'play-header-result', payload: {id: payload.id, ok, here}});
+      }
     },
     trackState: () => page.track,
     currentVideo: () => media,
@@ -59,6 +68,41 @@ test('red シャッフル: a list that takes a while to start is not paused by t
     assert.deepEqual(page.pressed, []);
     assert.equal(page.media.paused, false);
   }
+});
+
+test('setting shuffleOpens: the page of the song playing opens every time, the first time only, or never', () => {
+  for (const [when, opened, closed] of [
+    ['always', [1, 2, 3], [false, false, false]],
+    ['first', [1, 1, 2], [false, true, false]],
+    ['never', [0, 0, 0], [true, true, true]]
+  ]) {
+    for (const here of [false, true]) {
+      const {page, run, shuffle} = setup({when, here});
+      const seen = [];
+      for (const [n, list] of ['PLx', 'PLx', 'PLy'].entries()) {
+        page.url = `/playlist?list=${list}`;
+        shuffle();
+        const at = (n + 1) * 10000;
+        // (Paused first, with no song yet: not opened then.)
+        run(at, {
+          [at - 9500]: () => (page.media.paused = true),
+          [at - 9000]: () => {
+            if (!here) assert.equal(page.opened, seen.at(-1) || 0);
+            page.track = `song ${n}`;
+            page.media.paused = false;
+          }
+        });
+        seen.push(page.opened);
+      }
+      assert.deepEqual(seen, opened, `${when} ${here}`);
+      assert.deepEqual(page.asked, closed);
+      assert.deepEqual(page.pressed, []);
+    }
+  }
+  assert.match(
+    read('extension/page/player-bridge.js'),
+    /!payload\.closed[\s\S]{0,400}watchPlaylistEndpointMusicConfig: \{[\s\S]{0,160}'MUSIC_WATCH_PLAYER_MODE_COLLAPSED'/
+  );
 });
 
 test('red シャッフル: if YouTube Music does not take it, the round play button and shuffle on; never the ⋮ menu', () => {

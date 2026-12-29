@@ -513,7 +513,23 @@
       const found = [header, ...header.querySelectorAll('ytmusic-menu-renderer')]
         .map(at => findShuffle(rendererData(at)))
         .find(Boolean);
-      if (found?.watchPlaylistEndpoint) return {target: header, endpoint: found};
+      // With payload.closed, YouTube Music's own word for "do not open the page of the song playing".
+      const shuffled = endpoint => ({
+        target: header,
+        endpoint: !payload.closed
+          ? endpoint
+          : {
+              ...endpoint,
+              watchPlaylistEndpoint: {
+                ...endpoint.watchPlaylistEndpoint,
+                watchPlaylistEndpointMusicConfig: {
+                  ...endpoint.watchPlaylistEndpoint.watchPlaylistEndpointMusicConfig,
+                  suggestedInitialPlayerMode: 'MUSIC_WATCH_PLAYER_MODE_COLLAPSED'
+                }
+              }
+            }
+      });
+      if (found?.watchPlaylistEndpoint) return shuffled(found);
       // Never one with a song in it (watchEndpoint): when that song is in the queue already, YouTube Music
       // only goes to it, and the second press did not shuffle.
       const play = rendererData(header.querySelector('ytmusic-play-button-renderer'))?.playNavigationEndpoint;
@@ -522,7 +538,7 @@
         (play?.watchEndpoint || play?.watchPlaylistEndpoint)?.playlistId ||
         new URLSearchParams(location.search).get('list');
       if (playlistId) {
-        return {target: header, endpoint: {watchPlaylistEndpoint: {playlistId, params: shuffleParams(playlistId)}}};
+        return shuffled({watchPlaylistEndpoint: {playlistId, params: shuffleParams(playlistId)}});
       }
       return null;
     });

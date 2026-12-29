@@ -398,6 +398,7 @@ const PAGE_SETTINGS = [
   'prefetchNextLyrics',
   'outroNextSong',
   'quietPage',
+  'shuffleOpens',
   'showAvToggle',
   'playerLook',
   'fullscreenVideoLook',
@@ -1170,6 +1171,7 @@ function applySettingChanges(changes) {
     scheduleTrackingRealignment();
   }
   if (changes.wordGlow || changes.showAvToggle || changes.playerLook || changes.fullscreenVideoPlace) applySettings();
+  if (changes.shuffleOpens) applySettings();
   if (changes.lyricsWeight || changes.lyricsSpacing) applyLyricsTypeSettings();
   // Turned on in the outro: the card comes now; turned off: it goes.
   if (changes.outroNextSong && typeof showOutroNext === 'function') {
@@ -3747,6 +3749,8 @@ function applySettings() {
   setData(document.documentElement, 'ytmlsVideoPlace', STATE.enabled ? STATE.fullscreenVideoPlace || 'full' : 'full');
   // The form of the Now Playing page (apple-shell.js fitPlayerLook, player-looks.css).
   setData(document.documentElement, 'ytmlsPlayerLook', STATE.enabled ? STATE.playerLook || 'under' : '');
+  // Whether the red シャッフル opens it (album-buttons.js).
+  setData(document.documentElement, 'ytmlsShuffleOpens', STATE.shuffleOpens);
   if (resyncButtonEl && resyncButtonEl.hidden !== !STATE.enabled) resyncButtonEl.hidden = !STATE.enabled;
   if (trackTimingButtonEl && trackTimingButtonEl.hidden !== !STATE.enabled) trackTimingButtonEl.hidden = !STATE.enabled;
   updateLyricsToolsUi();
