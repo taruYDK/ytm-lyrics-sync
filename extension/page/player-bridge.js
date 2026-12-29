@@ -492,7 +492,8 @@
   // song through the endpoint YouTube Music keeps on the header's own round play button. Pressing
   // that button instead only paused and resumed when the list was the one already playing.
   // With payload.shuffle, the header's "シャッフル再生" (in its ⋮ menu's data, so the menu is not
-  // opened: pressing a menu item from outside did not take, and the menu stayed open).
+  // opened: pressing a menu item from outside did not take, and the menu stayed open). A list of one's
+  // own has it as a round button of the header instead.
   function playHeader(payload) {
     navigate('play-header-result', payload, () => {
       const header = document.querySelector(
@@ -529,9 +530,10 @@
     );
   }
   // The endpoint of a renderer marked with the shuffle icon, or named シャッフル, anywhere in this data.
+  // Only one that plays: others (a switch's) do nothing when navigated to.
   function findShuffle(node, depth = 0) {
     if (!node || typeof node !== 'object' || depth > 10) return null;
-    const icon = node.icon?.iconType;
+    const icon = node.icon?.iconType || node.defaultIcon?.iconType || node.iconName;
     const text = node.text;
     const name =
       typeof text?.simpleText === 'string'
@@ -539,12 +541,15 @@
         : Array.isArray(text?.runs)
           ? text.runs.map(r => r?.text || '').join('')
           : '';
-    const endpoint = node.navigationEndpoint || node.serviceEndpoint || node.command;
-    if (
-      endpoint &&
-      typeof endpoint === 'object' &&
-      (icon === 'MUSIC_SHUFFLE' || icon === 'SHUFFLE' || /シャッフル|shuffle/i.test(name))
-    ) {
+    const endpoint = [
+      node.navigationEndpoint,
+      node.serviceEndpoint,
+      node.command,
+      node.defaultNavigationEndpoint,
+      node.defaultServiceEndpoint,
+      node.onTap?.innertubeCommand
+    ].find(at => at?.watchEndpoint || at?.watchPlaylistEndpoint);
+    if (endpoint && (icon === 'MUSIC_SHUFFLE' || icon === 'SHUFFLE' || /シャッフル|shuffle/i.test(name))) {
       return endpoint;
     }
     for (const key of Object.keys(node)) {
