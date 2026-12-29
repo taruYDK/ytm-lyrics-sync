@@ -27,6 +27,11 @@ function playAlbum(shuffle, fallback) {
       fallback();
       return;
     }
+    // Shuffled on the spot: the page of the song playing opens, as when YouTube Music starts a list.
+    if (message.payload.here) {
+      openPlayerPage();
+      return;
+    }
     const until = performance.now() + ALBUM_START_MS;
     const look = () => {
       if (id !== albumPlayId || state() !== before) return;

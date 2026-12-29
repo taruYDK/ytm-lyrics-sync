@@ -497,6 +497,10 @@
   // YouTube Music's own lists (RD…) take another word for it: with the other's, no song came back.
   const shuffleParams = list => (/^RD/.test(list) ? 'wAEB8gECGAE%3D' : 'wAEB8gECKAE%3D');
   function playHeader(payload) {
+    if (payload?.shuffle && shuffleLoaded()) {
+      post({type: 'play-header-result', payload: {id: payload.id, ok: true, here: true}});
+      return;
+    }
     navigate('play-header-result', payload, () => {
       const header = document.querySelector(
         'ytmusic-browse-response:not([hidden]) :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)'
@@ -522,6 +526,72 @@
       }
       return null;
     });
+  }
+  // Loading a song, the player asks for its own width and height over twenty times, and each time the
+  // browser styled the whole page anew (seconds in all). They do not change meanwhile: measured once.
+  function withPlayerSizeKept(work) {
+    const player = document.getElementById('movie_player');
+    const sizes = player ? {clientWidth: player.clientWidth, clientHeight: player.clientHeight} : {};
+    try {
+      for (const [name, value] of Object.entries(sizes)) {
+        Object.defineProperty(player, name, {configurable: true, value});
+      }
+      work();
+    } finally {
+      for (const name of Object.keys(sizes)) delete player[name];
+    }
+  }
+  // The open list is the queue already: shuffled here, on to another song at once. Asked for anew, YouTube
+  // Music emptied the queue first, and it was silent for seconds. Only when the queue has every song of
+  // the page's list and no other (a song added or removed since: asked for anew).
+  function shuffleLoaded() {
+    try {
+      const page = document.querySelector('ytmusic-browse-response:not([hidden])');
+      const queue = document.querySelector('ytmusic-player-queue')?.queue;
+      const state = queue?.store?.getState?.();
+      if (!page || !state || state.castConnectionState === 'CONNECTED') return false;
+      const watch = item =>
+        (
+          item?.playlistPanelVideoRenderer ||
+          item?.playlistPanelVideoWrapperRenderer?.primaryRenderer?.playlistPanelVideoRenderer
+        )?.navigationEndpoint?.watchEndpoint;
+      const items = state.queue.items;
+      const at = state.queue.selectedItemIndex;
+      const current = watch(items[at]);
+      const play = rendererData(page.querySelector('ytmusic-play-button-renderer'))?.playNavigationEndpoint;
+      const list = (play?.watchEndpoint || play?.watchPlaylistEndpoint)?.playlistId;
+      if (!list || !current || !items.every(item => watch(item)?.playlistId === list)) return false;
+      const shelf = rendererData(page.querySelector('ytmusic-playlist-shelf-renderer, ytmusic-shelf-renderer'));
+      // (Songs that cannot be played, shown grey, are not in the queue. A row that is no song: more to load.)
+      const songs = shelf?.contents
+        ?.map(row => row?.musicResponsiveListItemRenderer)
+        .filter(row => !/GREY_OUT/.test(row?.musicItemRendererDisplayPolicy || ''))
+        .map(row => row?.playlistItemData);
+      if (!songs?.length || songs.length !== items.length || shelf.continuations) return false;
+      const queued = new Set(items.flatMap(item => [watch(item).playlistSetVideoId, watch(item).videoId]));
+      if (!songs.every(song => queued.has(song?.playlistSetVideoId || song?.videoId))) return false;
+
+      const others = items.filter((_, index) => index !== at);
+      for (let i = others.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [others[i], others[j]] = [others[j], others[i]];
+      }
+      const first = others.findIndex(item => watch(item).videoId !== current.videoId);
+      if (first < 0) return false;
+      others.unshift(...others.splice(first, 1));
+      // The song playing keeps its place for now (it would be loaded for a moment otherwise), unless
+      // that is the first one.
+      others.splice(at || 1 + Math.floor(Math.random() * others.length), 0, items[at]);
+      queue.unblockPlaybackAutostart?.();
+      queue.autoPlaying = false;
+      withPlayerSizeKept(() => {
+        queue.store.dispatch({type: 'RESET_ITEMS', payload: others});
+        queue.store.dispatch({type: 'SET_INDEX', payload: 0});
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
   // A song by its id, in the list it was playing from (after a reload: after-reload.js).
   function playSong(payload) {

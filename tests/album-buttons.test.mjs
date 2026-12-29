@@ -91,3 +91,108 @@ test('YouTube Music’s blue 「再生を開始」 bubble is not shown, nor the 
     /\nyt-bubble-hint-renderer\[style_='BUBBLE_HINT_STYLE_BLUE_TOOLTIP'\],\s*tp-yt-iron-dropdown:has\(yt-bubble-hint-renderer\[style_='BUBBLE_HINT_STYLE_BLUE_TOOLTIP'\]\)\s*\{\s*display: none !important;/
   );
 });
+
+// The queue of YouTube Music with its two commands, and the page of a list.
+function loadedList({songs = 6, at = 0, queued = songs, grey = 0, more = false, list = 'PLx', cast = ''} = {}) {
+  const source = read('extension/page/player-bridge.js');
+  const start = source.indexOf('function shuffleLoaded');
+  const code = source.slice(start, source.indexOf('\n  }\n', start) + 4);
+  const item = (n, playlistId = 'PLx') => ({
+    playlistPanelVideoRenderer: {
+      navigationEndpoint: {watchEndpoint: {videoId: `v${n}`, playlistSetVideoId: `s${n}`, playlistId}}
+    }
+  });
+  const row = (n, policy) => ({
+    musicResponsiveListItemRenderer: {
+      playlistItemData: {videoId: `v${n}`, playlistSetVideoId: `s${n}`},
+      musicItemRendererDisplayPolicy: policy
+    }
+  });
+  const queue = {items: Array.from({length: queued}, (_, n) => item(n)), selectedItemIndex: at};
+  const heard = [];
+  const id = () =>
+    queue.items[queue.selectedItemIndex].playlistPanelVideoRenderer.navigationEndpoint.watchEndpoint.videoId;
+  let last = id();
+  const store = {
+    getState: () => ({queue, castConnectionState: cast}),
+    dispatch: ({type, payload}) => {
+      if (type === 'RESET_ITEMS') queue.items = payload;
+      if (type === 'SET_INDEX') queue.selectedItemIndex = payload;
+      if (id() !== last) heard.push((last = id()));
+    }
+  };
+  const contents = Array.from({length: songs}, (_, n) => row(n));
+  for (let n = 0; n < grey; n++) contents.push(row(100 + n, 'MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT'));
+  if (more) contents.push({continuationItemRenderer: {}});
+  const page = {
+    querySelector: selector =>
+      selector.includes('play-button')
+        ? {data: {playNavigationEndpoint: {watchEndpoint: {playlistId: list}}}}
+        : {data: {contents}}
+  };
+  const done = vm.runInNewContext(`(${code})()`, {
+    rendererData: el => el?.data,
+    withPlayerSizeKept: work => work(),
+    document: {querySelector: selector => (selector.includes('player-queue') ? {queue: {store}} : page)}
+  });
+  return {done, heard, queue};
+}
+
+test('red シャッフル of the list that is the queue already: shuffled on the spot, one new song at once', () => {
+  for (const at of [0, 3, 5]) {
+    for (let i = 0; i < 30; i++) {
+      const {done, heard, queue} = loadedList({at, grey: 1});
+      assert.equal(done, true);
+      assert.equal(heard.length, 1, 'no other song is loaded for a moment');
+      assert.notEqual(heard[0], `v${at}`);
+      assert.equal(queue.selectedItemIndex, 0);
+      const ids = queue.items.map(x => x.playlistPanelVideoRenderer.navigationEndpoint.watchEndpoint.videoId);
+      assert.deepEqual([...ids].sort(), ['v0', 'v1', 'v2', 'v3', 'v4', 'v5'], 'every song once');
+    }
+  }
+});
+
+test('red シャッフル asks YouTube Music anew when the queue is not the whole list', () => {
+  for (const how of [
+    {songs: 7, queued: 6}, // one added since
+    {songs: 5, queued: 6}, // one removed since
+    {more: true},
+    {list: 'PLother'},
+    {cast: 'CONNECTED'},
+    {songs: 1},
+    {queued: 6, songs: 0}
+  ]) {
+    const {done, heard} = loadedList(how);
+    assert.equal(done, false, JSON.stringify(how));
+    assert.deepEqual(heard, []);
+  }
+});
+
+test('the size of the player is measured once while a song is loaded, and is its own again after', () => {
+  const source = read('extension/page/player-bridge.js');
+  const start = source.indexOf('function withPlayerSizeKept');
+  const code = source.slice(start, source.indexOf('\n  }\n', start) + 4);
+  let measured = 0;
+  class Player {
+    get clientWidth() {
+      measured++;
+      return 618;
+    }
+    get clientHeight() {
+      return 348;
+    }
+  }
+  const player = new Player();
+  const kept = vm.runInNewContext(`(${code})`, {document: {getElementById: () => player}, Object});
+  kept(() => {
+    for (let i = 0; i < 20; i++) assert.equal(player.clientWidth, 618);
+    assert.equal(player.clientHeight, 348);
+  });
+  assert.equal(measured, 1);
+  assert.throws(() =>
+    kept(() => {
+      throw new Error('x');
+    })
+  );
+  assert.deepEqual(Object.keys(Object.getOwnPropertyDescriptors(player)), []);
+});
