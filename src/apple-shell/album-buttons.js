@@ -52,11 +52,14 @@ function pressHeaderPlay(nativePlay) {
     if (trackState() === before && currentVideo()?.paused) press(nativePlay);
   }, 900);
 }
-// The same as YouTube Music's own: its round シャッフル button is pressed (a list of one's own has one),
+// The same as YouTube Music's own: its round シャッフル button is pressed (a list of one's own has one, a
+// part of its own, whose button may have no name: then it was not found),
 // else the ⋮ menu's シャッフル再生 is used through the bridge. (The menu is never opened: it stayed open.)
 function shuffleAlbum(header, nativePlay) {
-  const round = [...header.querySelectorAll('button[aria-label], a[aria-label]')].find(
-    el => /シャッフル|shuffle/i.test(el.getAttribute('aria-label')) && el.getClientRects().length
+  const round = [...header.querySelectorAll('ytmusic-shuffle-button button, button[aria-label], a[aria-label]')].find(
+    el =>
+      (el.closest('ytmusic-shuffle-button') || /シャッフル|shuffle/i.test(el.getAttribute('aria-label'))) &&
+      el.getClientRects().length
   );
   if (round) {
     albumPlayId += 1; // (An earlier press's fallback no longer comes.)

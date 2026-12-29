@@ -491,14 +491,15 @@
   // The album / playlist page's red "再生" (the Mac-style screen): plays the list from its first
   // song through the endpoint YouTube Music keeps on the header's own round play button. Pressing
   // that button instead only paused and resumed when the list was the one already playing.
-  // With payload.shuffle, the header's "シャッフル再生" (in its ⋮ menu's data, so the menu is not
-  // opened: pressing a menu item from outside did not take, and the menu stayed open). A list of one's
-  // own has it as a round button of the header instead.
+  // With payload.shuffle, a round button of the header with the shuffle icon is pressed; else the header's "シャッフル再生" (in its ⋮ menu's data, so the menu is not
+  // opened: pressing a menu item from outside did not take, and the menu stayed open).
   function playHeader(payload) {
+    if (payload?.shuffle && pressRoundShuffle()) {
+      post({type: 'play-header-result', payload: {id: payload.id, ok: true}});
+      return;
+    }
     navigate('play-header-result', payload, () => {
-      const header = document.querySelector(
-        'ytmusic-browse-response:not([hidden]) :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)'
-      );
+      const header = openHeader();
       if (!header) return null;
       if (!payload?.shuffle) {
         const target = header.querySelector('ytmusic-play-button-renderer');
@@ -510,6 +511,24 @@
       }
       return null;
     });
+  }
+  function openHeader() {
+    return document.querySelector(
+      'ytmusic-browse-response:not([hidden]) :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)'
+    );
+  }
+  function pressRoundShuffle() {
+    try {
+      for (const el of openHeader()?.querySelectorAll('yt-button-renderer, ytmusic-toggle-button-renderer') || []) {
+        const data = rendererData(el);
+        const icon = data?.icon?.iconType || data?.defaultIcon?.iconType;
+        const button = /^(MUSIC_)?SHUFFLE$/.test(icon || '') && el.querySelector('button, a');
+        if (!button || !button.getClientRects().length) continue;
+        button.click();
+        return true;
+      }
+    } catch (_) {}
+    return false;
   }
   // A song by its id, in the list it was playing from (after a reload: after-reload.js).
   function playSong(payload) {

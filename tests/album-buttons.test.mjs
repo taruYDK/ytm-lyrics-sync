@@ -11,12 +11,15 @@ function setup({ok = true, answers = true, round = false, playing = true} = {}) 
   const media = {paused: !playing};
   const page = {track: 'a', url: '/playlist?list=PLx', pressed: [], shuffled: 0, media};
   let hear = () => {};
-  const button = label => ({
-    getAttribute: () => label,
+  const button = (label, own = false) => ({
+    getAttribute: () => (own ? null : label),
+    closest: selector => (own && selector === 'ytmusic-shuffle-button' ? {} : null),
     getClientRects: () => [1],
     click: () => page.pressed.push(label)
   });
-  const header = {querySelectorAll: () => [button('共有'), ...(round ? [button('シャッフル')] : [])]};
+  const header = {
+    querySelectorAll: () => [button('共有'), ...(round ? [button('シャッフル', round === 'nameless')] : [])]
+  };
   const source = read('src/apple-shell/album-buttons.js');
   const context = vm.createContext({
     performance: {now: () => now},
@@ -68,8 +71,12 @@ test('red シャッフル: a list that takes a while to start is not paused by t
 });
 
 test('red シャッフル presses YouTube Music’s own シャッフル button once and nothing else, never the ⋮ menu', () => {
-  for (const how of [{ok: false}, {answers: false}, {ok: true}]) {
-    const {page, run, shuffle} = setup({...how, round: true});
+  for (const how of [
+    {ok: false, round: true},
+    {answers: false, round: 'nameless'},
+    {ok: true, round: 'nameless'}
+  ]) {
+    const {page, run, shuffle} = setup(how);
     shuffle();
     run(9000);
     assert.deepEqual(page.pressed, ['シャッフル']);
@@ -93,4 +100,23 @@ test('red シャッフル in a list of one’s own: the round button’s endpoin
   assert.equal(find({buttons: [{toggleButtonRenderer: {defaultIcon: icon, defaultNavigationEndpoint: plays}}]}), plays); // prettier-ignore
   assert.equal(find({buttonViewModel: {iconName: 'SHUFFLE', onTap: {innertubeCommand: plays}}}), plays);
   assert.equal(find({buttonRenderer: {icon, serviceEndpoint: {signalServiceEndpoint: {}}}}), null);
+});
+
+test('red シャッフル: the bridge presses a round button with the shuffle icon, whatever its name', () => {
+  const source = read('extension/page/player-bridge.js');
+  const start = source.indexOf('function pressRoundShuffle');
+  const code = source.slice(start, source.indexOf('\n  }\n', start) + 4);
+  const press = (iconType, shown = true) => {
+    let pressed = 0;
+    const inner = {getClientRects: () => (shown ? [1] : []), click: () => pressed++};
+    const el = {data: {icon: {iconType}}, querySelector: () => inner};
+    const done = vm.runInNewContext(`(${code})()`, {
+      openHeader: () => ({querySelectorAll: () => [{data: null}, el]}),
+      rendererData: at => at.data
+    });
+    return [done, pressed];
+  };
+  assert.deepEqual(press('MUSIC_SHUFFLE'), [true, 1]);
+  assert.deepEqual(press('SHARE'), [false, 0]);
+  assert.deepEqual(press('MUSIC_SHUFFLE', false), [false, 0]);
 });
