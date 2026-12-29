@@ -494,7 +494,8 @@
   // With payload.shuffle, YouTube Music's own "シャッフル再生": as the header's ⋮ menu has it in its data
   // (the menu is not opened: it stayed open), else the same made for this list. (A list of one's own has
   // a round button instead, which gets its command from elsewhere: pressed from here, nothing played.)
-  const SHUFFLE_PLAY = 'wAEB8gECKAE%3D';
+  // YouTube Music's own lists (RD…) take another word for it: with the other's, no song came back.
+  const shuffleParams = list => (/^RD/.test(list) ? 'wAEB8gECGAE%3D' : 'wAEB8gECKAE%3D');
   function playHeader(payload) {
     navigate('play-header-result', payload, () => {
       const header = document.querySelector(
@@ -505,14 +506,19 @@
         const target = header.querySelector('ytmusic-play-button-renderer');
         return {target, endpoint: rendererData(target)?.playNavigationEndpoint};
       }
-      for (const target of [header, ...header.querySelectorAll('ytmusic-menu-renderer')]) {
-        const endpoint = findShuffle(rendererData(target));
-        if (endpoint) return {target, endpoint};
-      }
+      const found = [header, ...header.querySelectorAll('ytmusic-menu-renderer')]
+        .map(at => findShuffle(rendererData(at)))
+        .find(Boolean);
+      if (found?.watchPlaylistEndpoint) return {target: header, endpoint: found};
+      // Never one with a song in it (watchEndpoint): when that song is in the queue already, YouTube Music
+      // only goes to it, and the second press did not shuffle.
       const play = rendererData(header.querySelector('ytmusic-play-button-renderer'))?.playNavigationEndpoint;
-      const playlistId = (play?.watchEndpoint || play?.watchPlaylistEndpoint)?.playlistId;
+      const playlistId =
+        found?.watchEndpoint.playlistId ||
+        (play?.watchEndpoint || play?.watchPlaylistEndpoint)?.playlistId ||
+        new URLSearchParams(location.search).get('list');
       if (playlistId) {
-        return {target: header, endpoint: {watchPlaylistEndpoint: {playlistId, params: SHUFFLE_PLAY}}};
+        return {target: header, endpoint: {watchPlaylistEndpoint: {playlistId, params: shuffleParams(playlistId)}}};
       }
       return null;
     });

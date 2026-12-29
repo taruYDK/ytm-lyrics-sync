@@ -2624,7 +2624,7 @@ function playAlbum(shuffle, fallback) {
     if (answered) return;
     stop();
     if (id === albumPlayId) fallback();
-  }, 1000);
+  }, 3000); // (While a song plays, the page can be busy for over a second.)
 }
 // The header's own round button. It pauses when its list is already playing: then it is pressed once more.
 function pressHeaderPlay(nativePlay) {
