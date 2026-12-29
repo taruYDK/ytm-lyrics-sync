@@ -99,15 +99,12 @@ function ensurePracticeControls() {
   const ready = available && practiceLocalReady && practiceSyncReady;
   const own = practiceEntry(practiceVideoId()).settings || {};
   const prefs = {...practiceGlobal, ...own, ...(practicePendingSettings[practiceVideoId()] || {})};
-  for (const button of group.querySelectorAll(':scope > button')) {
+  // (元に戻す, set below, is not one of them: switched on here and off there, it was styled anew each time.)
+  for (const button of group.querySelectorAll(':scope > button[data-setting]')) {
     const key = button.dataset.setting;
-    if (!key) {
-      button.disabled = !ready;
-      continue;
-    }
     // A reading switched off in the settings is off for every song.
     const globallyOff = !PRACTICE_SONG_ONLY.includes(key) && practiceGlobal[key] === false;
-    button.disabled = !ready || globallyOff;
+    if (button.disabled !== (!ready || globallyOff)) button.disabled = !ready || globallyOff;
     const checked = String(!globallyOff && Boolean(prefs[key]));
     if (button.getAttribute('aria-checked') !== checked) button.setAttribute('aria-checked', checked);
     const note = globallyOff

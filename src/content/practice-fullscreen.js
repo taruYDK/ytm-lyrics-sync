@@ -109,13 +109,17 @@ function fadePracticeBackdrop(box, canvas) {
 }
 function paintPracticeBackground(box, fade = false) {
   const canvas = box.querySelector('canvas');
-  const ctx = canvas.getContext('2d');
   const glass = document.getElementById('music-glass-backdrop');
+  // The same picture as on it already (the regular tick asks three times a second).
+  if (glass && canvas.glassShown === glass) return;
+  canvas.glassShown = null;
+  const ctx = canvas.getContext('2d');
   if (glass?.tagName === 'CANVAS') {
     if (fade) fadePracticeBackdrop(box, canvas);
     ctx.clearRect(0, 0, 96, 96);
     ctx.drawImage(glass, 0, 0, 96, 96);
     canvas.dataset.art = '';
+    canvas.glassShown = glass;
     return;
   }
   const image = document.querySelector(`${YTM_BAR_COVER},ytmusic-player #song-image img`);
@@ -244,6 +248,7 @@ function addFullscreenCorner(box) {
   close.className = 'ytmls-full-close';
   adoptPracticeMoreMenu(box, corner, close);
   box.glassPainted = () => {
+    box.querySelector('canvas').glassShown = null;
     if (practiceFullscreen === box && !box.inert) paintPracticeBackground(box, true);
   };
   document.addEventListener('ytmls-glass-artwork-painted', box.glassPainted);

@@ -94,3 +94,21 @@ test('Fullscreen lyrics over the video: only the video of the page shows, and th
     )
   );
 });
+
+test('the lyrics reach to the left only within the space between the columns: never under the artwork', () => {
+  const css = fs.readFileSync(new URL('../extension/styles/style.css', import.meta.url), 'utf8');
+  const [, from, share, most] = css.match(
+    /--ytmls-side-extension: clamp\(0px, calc\(\(100vw - (\d+)px\) \* ([\d.]+)\), (\d+)px\);/
+  );
+  // Measured on YouTube Music: the window's width, the space between the picture's column and the lyrics'.
+  for (const [width, space] of [
+    [1500, 56],
+    [1600, 64],
+    [1700, 64],
+    [1912, 96],
+    [2300, 96]
+  ]) {
+    const reach = Math.min(Number(most), Math.max(0, (width - from) * share));
+    assert.ok(space - reach >= 20, `${width}: ${reach}`);
+  }
+});

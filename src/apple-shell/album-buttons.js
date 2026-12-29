@@ -99,6 +99,8 @@ function tidyToasts() {
   // The next-song card, when its 次へ went away under the pointer (the toolbar rebuilt: no pointerleave).
   if (peekEl?.classList.contains('is-on') && (!peekAnchor?.isConnected || !peekAnchor.matches(':hover'))) hidePeek();
   for (const toast of document.querySelectorAll('tp-yt-paper-toast')) {
+    // Closed and never seen open: not measured.
+    if (toast.style.display === 'none' && !toastSeen.has(toast)) continue;
     const style = getComputedStyle(toast);
     const gone = toast.classList.contains('ytmls-am-toast-gone');
     // Open by its own mark when it has one (paper-toast's class or attribute); else by being drawn.

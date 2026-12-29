@@ -437,7 +437,7 @@ function updateFullscreenTimes(box, progress, media) {
     if (progress.style.getPropertyValue('--progress') !== ratio) progress.style.setProperty('--progress', ratio);
     // Moved by the compositor (a transform), five times a second with a short linear glide between.
     const line = box.nowTimeline;
-    const scale = `scaleX(${ratio})`;
+    const scale = `scaleX(${Number(ratio)})`; // read back without its last zeros
     if (line && line.style.transform !== scale) line.style.transform = scale;
   }
   const elapsed = known ? fullscreenNowTime(time) : '0:00';

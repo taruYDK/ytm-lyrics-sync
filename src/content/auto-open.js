@@ -662,7 +662,8 @@ function maintainLyricsAutoOpen() {
     return;
   }
 
-  if (!isNextContentViewActive()) {
+  // No song yet (just opened): no list to leave, and looking for it styled the whole page each time.
+  if (!getAuthoritativeVideoId() || !isNextContentViewActive()) {
     if (STATE.lyricsAutoOpenArmedAt) resetLyricsAutoOpenIdle();
     return;
   }

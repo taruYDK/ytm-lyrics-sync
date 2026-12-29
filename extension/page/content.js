@@ -227,10 +227,10 @@ function readingSegmentProgressCss(start, end, length) {
 }
 
 // Core: practice.mjs
-function kanaToRomaji(value) {
-  const hira = String(value || '')
-    .normalize('NFKC')
-    .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
+// The letters' sounds, made once: a line of lyrics asks for every word in it.
+let romajiSounds = null;
+function romajiTables() {
+  if (romajiSounds) return romajiSounds;
   const rows = [
     'あいうえお',
     'かきくけこ',
@@ -326,6 +326,14 @@ function kanaToRomaji(value) {
     ぐぁ: 'gwa',
     ぐゎ: 'gwa'
   });
+  romajiSounds = {map, digraph};
+  return romajiSounds;
+}
+function kanaToRomaji(value) {
+  const hira = String(value || '')
+    .normalize('NFKC')
+    .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
+  const {map, digraph} = romajiTables();
   let out = '';
   let geminate = false;
   for (let i = 0; i < hira.length; i++) {
@@ -804,7 +812,7 @@ const ownThemeTokens = value =>
     .join(' ');
 const ownStyle = value =>
   String(value || '')
-    .replace(/--ytmls[\w-]*\s*:[^;]*;?/g, '')
+    .replace(/--(?:ytmls|mg|look)-[\w-]*\s*:[^;]*;?/g, '')
     .trim();
 const lyricsThemeObserver = new MutationObserver(records => {
   const real =
@@ -1856,7 +1864,8 @@ function maintainLyricsAutoOpen() {
     return;
   }
 
-  if (!isNextContentViewActive()) {
+  // No song yet (just opened): no list to leave, and looking for it styled the whole page each time.
+  if (!getAuthoritativeVideoId() || !isNextContentViewActive()) {
     if (STATE.lyricsAutoOpenArmedAt) resetLyricsAutoOpenIdle();
     return;
   }
@@ -12451,13 +12460,17 @@ function fadePracticeBackdrop(box, canvas) {
 }
 function paintPracticeBackground(box, fade = false) {
   const canvas = box.querySelector('canvas');
-  const ctx = canvas.getContext('2d');
   const glass = document.getElementById('music-glass-backdrop');
+  // The same picture as on it already (the regular tick asks three times a second).
+  if (glass && canvas.glassShown === glass) return;
+  canvas.glassShown = null;
+  const ctx = canvas.getContext('2d');
   if (glass?.tagName === 'CANVAS') {
     if (fade) fadePracticeBackdrop(box, canvas);
     ctx.clearRect(0, 0, 96, 96);
     ctx.drawImage(glass, 0, 0, 96, 96);
     canvas.dataset.art = '';
+    canvas.glassShown = glass;
     return;
   }
   const image = document.querySelector(`${YTM_BAR_COVER},ytmusic-player #song-image img`);
@@ -12586,6 +12599,7 @@ function addFullscreenCorner(box) {
   close.className = 'ytmls-full-close';
   adoptPracticeMoreMenu(box, corner, close);
   box.glassPainted = () => {
+    box.querySelector('canvas').glassShown = null;
     if (practiceFullscreen === box && !box.inert) paintPracticeBackground(box, true);
   };
   document.addEventListener('ytmls-glass-artwork-painted', box.glassPainted);
@@ -13480,15 +13494,12 @@ function ensurePracticeControls() {
   const ready = available && practiceLocalReady && practiceSyncReady;
   const own = practiceEntry(practiceVideoId()).settings || {};
   const prefs = {...practiceGlobal, ...own, ...(practicePendingSettings[practiceVideoId()] || {})};
-  for (const button of group.querySelectorAll(':scope > button')) {
+  // (元に戻す, set below, is not one of them: switched on here and off there, it was styled anew each time.)
+  for (const button of group.querySelectorAll(':scope > button[data-setting]')) {
     const key = button.dataset.setting;
-    if (!key) {
-      button.disabled = !ready;
-      continue;
-    }
     // A reading switched off in the settings is off for every song.
     const globallyOff = !PRACTICE_SONG_ONLY.includes(key) && practiceGlobal[key] === false;
-    button.disabled = !ready || globallyOff;
+    if (button.disabled !== (!ready || globallyOff)) button.disabled = !ready || globallyOff;
     const checked = String(!globallyOff && Boolean(prefs[key]));
     if (button.getAttribute('aria-checked') !== checked) button.setAttribute('aria-checked', checked);
     const note = globallyOff
@@ -14129,7 +14140,7 @@ function updateFullscreenTimes(box, progress, media) {
     if (progress.style.getPropertyValue('--progress') !== ratio) progress.style.setProperty('--progress', ratio);
     // Moved by the compositor (a transform), five times a second with a short linear glide between.
     const line = box.nowTimeline;
-    const scale = `scaleX(${ratio})`;
+    const scale = `scaleX(${Number(ratio)})`; // read back without its last zeros
     if (line && line.style.transform !== scale) line.style.transform = scale;
   }
   const elapsed = known ? fullscreenNowTime(time) : '0:00';
@@ -14670,9 +14681,11 @@ function queueLeftNow(head) {
 function updateQueueLeft() {
   const now = performance.now();
   if (now - queueLeftAt < 900) return;
-  // Asked of the page first: measuring a closed one (offsetParent) styled everything anew each time.
+  // The lyrics are looked at, not the list. Asked first, and of the page (closed, or under the fullscreen
+  // lyrics): measuring one out of sight (offsetParent) styled and laid out all of it, three times a second.
+  if (isLyricsViewVisible()) return;
   const head = document.querySelector(
-    'ytmusic-app-layout[player-page-open] ytmusic-player-page ytmusic-queue-header-renderer'
+    'html:not(.ytmls-fullscreen-open) ytmusic-app-layout[player-page-open] ytmusic-player-page ytmusic-queue-header-renderer'
   );
   if (!head?.offsetParent) return;
   queueLeftAt = now;

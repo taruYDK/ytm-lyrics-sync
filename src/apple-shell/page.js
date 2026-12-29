@@ -467,7 +467,7 @@ function showLayout(layout) {
     root.classList.remove('ytmls-am-drawer-open');
   }
   if (!ui.sideToggle) return;
-  ui.sideToggle.hidden = !guideButton() || layout.side < 40;
+  setHidden(ui.sideToggle, !guideButton() || layout.side < 40);
   const label = layout.side >= 160 ? 'サイドバーを狭くする' : 'サイドバーを広げる';
   if (ui.sideToggle.getAttribute('aria-label') !== label) ui.sideToggle.setAttribute('aria-label', label);
 }
@@ -524,7 +524,8 @@ function refreshMeasured() {
     lastFitKey = fitKey;
     fitPlayerPage();
   }
-  fitPlayerLook();
+  // Not laid out under the fullscreen lyrics (fitted again as they close: ytmlsFullscreenVideoSync).
+  if (!root.classList.contains('ytmls-fullscreen-still')) fitPlayerLook();
   fitVideo(page);
   updatePlayState();
 }

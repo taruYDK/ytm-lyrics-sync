@@ -1,7 +1,7 @@
-export function kanaToRomaji(value) {
-  const hira = String(value || '')
-    .normalize('NFKC')
-    .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
+// The letters' sounds, made once: a line of lyrics asks for every word in it.
+let romajiSounds = null;
+function romajiTables() {
+  if (romajiSounds) return romajiSounds;
   const rows = [
     'あいうえお',
     'かきくけこ',
@@ -97,6 +97,14 @@ export function kanaToRomaji(value) {
     ぐぁ: 'gwa',
     ぐゎ: 'gwa'
   });
+  romajiSounds = {map, digraph};
+  return romajiSounds;
+}
+export function kanaToRomaji(value) {
+  const hira = String(value || '')
+    .normalize('NFKC')
+    .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
+  const {map, digraph} = romajiTables();
   let out = '';
   let geminate = false;
   for (let i = 0; i < hira.length; i++) {

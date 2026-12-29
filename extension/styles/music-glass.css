@@ -53,10 +53,6 @@ html.music-glass::-webkit-scrollbar,
   max-width: none !important;
   box-sizing: border-box;
 }
-.music-glass ytmusic-player-page {
-  /* The native position/stacking controls transitions between home and player.
-     Our backdrop is attached to body, so this page needs no positioning override. */
-}
 .music-glass #music-glass-backdrop {
   position: fixed;
   inset: 0;

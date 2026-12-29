@@ -39,9 +39,11 @@ function queueLeftNow(head) {
 function updateQueueLeft() {
   const now = performance.now();
   if (now - queueLeftAt < 900) return;
-  // Asked of the page first: measuring a closed one (offsetParent) styled everything anew each time.
+  // The lyrics are looked at, not the list. Asked first, and of the page (closed, or under the fullscreen
+  // lyrics): measuring one out of sight (offsetParent) styled and laid out all of it, three times a second.
+  if (isLyricsViewVisible()) return;
   const head = document.querySelector(
-    'ytmusic-app-layout[player-page-open] ytmusic-player-page ytmusic-queue-header-renderer'
+    'html:not(.ytmls-fullscreen-open) ytmusic-app-layout[player-page-open] ytmusic-player-page ytmusic-queue-header-renderer'
   );
   if (!head?.offsetParent) return;
   queueLeftAt = now;

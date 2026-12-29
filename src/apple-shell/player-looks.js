@@ -290,7 +290,7 @@ let upNextSong = '';
 function updateUpNext(look) {
   if (!ui.upnext) return;
   if (look !== 'cards') {
-    ui.upnext.hidden = true;
+    setHidden(ui.upnext, true);
     upNextAt = -Infinity;
     return;
   }
@@ -302,7 +302,7 @@ function updateUpNext(look) {
   const next = nextInQueue();
   // The queue has not moved on to the new song yet: looked at again the next time, not a second later.
   if (next?.title === song) upNextAt = -Infinity;
-  if (ui.upnext.hidden !== !next) ui.upnext.hidden = !next;
+  setHidden(ui.upnext, !next);
   if (!next) return;
   const [img, text] = ui.upnext.children;
   const art = /^(https|data):/.test(next.art) ? next.art : '';

@@ -23,6 +23,18 @@ let toolbarError = '';
 let seeking = false;
 let video = null;
 
+// Written only when it changes (looked at every 0.7 s): saying the same again styled it anew.
+const setHidden = (el, hidden) => {
+  if (el.hidden !== hidden) el.hidden = hidden;
+};
+
+// The times change every second: inside the text already there (a new one has its whole line laid out again).
+const setText = (el, text) => {
+  const only = el.childNodes?.length === 1 ? el.firstChild : null;
+  if (only?.nodeType === 3) only.data = text;
+  else el.textContent = text;
+};
+
 const svg = (body, filled = false) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" ${filled ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"'}>${body}</svg>`;
 // アニメーション off, or the system's reduced motion: the small motions of the toolbar are left out.

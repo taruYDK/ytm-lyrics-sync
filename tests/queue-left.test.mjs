@@ -18,6 +18,7 @@ function setup({lengths = ['3:00', '4:00', '3:30'], at = 0, search = '', repeat 
     location: {search},
     outroRepeatMode: () => repeat,
     getVideoElement: () => ({}),
+    isLyricsViewVisible: () => false,
     getAuthoritativeDuration: () => 180,
     getAuthoritativePlaybackTime: () => 60,
     document: {querySelectorAll: () => items}
@@ -58,13 +59,16 @@ test('次のコンテンツ: nothing is put into YouTube Music’s own element, 
   assert.match(read('extension/styles/style.css'), /content: attr\(data-ytmls-left\)/);
 });
 
-test('a closed player page is neither measured nor animated (the start of the site)', () => {
+test('a player page out of sight is neither measured nor animated: closed, under fullscreen, the lyrics shown', () => {
   const {context} = setup();
   const asked = [];
   context.document.querySelector = selector => (asked.push(selector), null);
   context.queueLeftAt = 0;
   context.updateQueueLeft();
-  assert.match(asked[0], /^ytmusic-app-layout\[player-page-open\] /);
+  assert.match(asked[0], /^html:not\(\.ytmls-fullscreen-open\) ytmusic-app-layout\[player-page-open\] /);
+  context.isLyricsViewVisible = () => true;
+  context.updateQueueLeft();
+  assert.equal(asked.length, 1);
   assert.match(
     read('extension/styles/apple-shell.css'),
     /ytmusic-app-layout:not\(\[player-page-open\]\) > ytmusic-player-page tp-yt-paper-spinner-lite \* \{\s*animation-play-state: paused !important;/

@@ -1101,7 +1101,7 @@ test('lighter: the bridge sends less while paused, the song id is parsed only wh
   const bridge = read('page/player-bridge.js');
   const glass = read('page/music-glass.js');
   const shell = read('page/apple-shell.js');
-  assert.match(bridge, /timer=setTimeout\(\(\)=>\{timer=null;publish\(\);schedule\(\);\},paused\?250:34\);/);
+  assert.match(bridge, /timer=setTimeout\(\(\)=>\{timer=null;publish\(\);schedule\(\);\},untilNext\(\)\);/);
   assert.match(
     bridge,
     /const types = \['play', 'playing', 'pause', 'seeked'\];[\s\S]{0,200}for \(const type of types\) media\.addEventListener\(type, publishNow\);/,

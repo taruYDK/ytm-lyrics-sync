@@ -17,12 +17,15 @@ function updateProgress() {
   // Written only when it changes: this runs every frame while a song plays, and setting even the
   // same text replaces the text and makes the browser lay the page out again on every frame
   // (a big YouTube Music page made that the main cost of playing).
-  const transform = `scaleX(${ratio.toFixed(4)})`;
+  // (A thousandth of the bar is half a pixel. Under the fullscreen lyrics it is not seen at all.)
+  // (Number: the browser gives 0.120 back as 0.12, and the two never matched.)
+  const transform = `scaleX(${Number(ratio.toFixed(3))})`;
+  if (root.classList.contains('ytmls-fullscreen-still')) return;
   if (!seeking && ui.progressFill.style.transform !== transform) ui.progressFill.style.transform = transform;
   const elapsed = formatTime(time);
-  if (ui.elapsed.textContent !== elapsed) ui.elapsed.textContent = elapsed;
+  if (ui.elapsed.textContent !== elapsed) setText(ui.elapsed, elapsed);
   const remaining = Number.isFinite(duration) && duration > 0 ? `-${formatTime(duration - time)}` : '';
-  if (ui.remaining.textContent !== remaining) ui.remaining.textContent = remaining;
+  if (ui.remaining.textContent !== remaining) setText(ui.remaining, remaining);
   updateLcdLyric(time, duration);
 }
 
@@ -345,7 +348,7 @@ function updateNowPlaying() {
   const art = img?.currentSrc || img?.src || '';
   ui.lcd.classList.toggle('is-empty', !title);
   const liked = isLiked();
-  ui.star.hidden = !likeButton();
+  setHidden(ui.star, !likeButton());
   ui.star.classList.toggle('is-on', liked);
   if (ui.star.dataset.on !== String(liked)) {
     // Turned on by a press here: a small pop (not when a new song is simply already a favourite).
@@ -364,8 +367,8 @@ function updateNowPlaying() {
   setScrollingText(ui.title, title);
   setScrollingText(ui.subtitle, subtitle);
   if (art && ui.art.getAttribute('src') !== art) swapArtwork(art);
-  ui.art.hidden = !art || !title;
-  for (const name of ['shuffle', 'repeat']) ui[name].hidden = !barButton(name);
+  setHidden(ui.art, !art || !title);
+  for (const name of ['shuffle', 'repeat']) setHidden(ui[name], !barButton(name));
   syncShuffleRepeat();
   const avatar = q('ytmusic-nav-bar ytmusic-settings-button img');
   const avatarSrc = avatar?.currentSrc || avatar?.src || '';
@@ -380,7 +383,7 @@ function updateNowPlaying() {
   } else if (!ui.account.firstElementChild) {
     ui.account.innerHTML = ICONS.account;
   }
-  ui.account.hidden = !q('ytmusic-nav-bar ytmusic-settings-button');
+  setHidden(ui.account, !q('ytmusic-nav-bar ytmusic-settings-button'));
 }
 
 // The title, artist and artwork change here the moment YouTube Music's own bar has the new song, not

@@ -557,7 +557,9 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   html[data-ytmls-enabled='true']
     ytmusic-player-page:not([player-fullscreened]):not([player-ui-state='MINIPLAYER'])
     #side-panel {
-    --ytmls-side-extension: clamp(0px, calc((100vw - 1450px) * 0.4), 180px);
+    /* Within the space YouTube Music always leaves between its columns (64px at 1500, 96px from 1912 on):
+       the artwork can reach that space (side menu open, a high window, a video), and covered the first letters. */
+    --ytmls-side-extension: clamp(0px, calc((100vw - 1450px) * 0.16), 72px);
     overflow: visible !important;
   }
   html[data-ytmls-enabled='true']
@@ -942,8 +944,6 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
 #ytmls-reload-notice .ytmls-reload-close:hover {
   opacity: 1;
   background: rgb(255 255 255 / 0.1);
-}
-@media (max-width: 520px) {
 }
 @media (prefers-reduced-motion: reduce) {
   #ytmls-reload-notice {

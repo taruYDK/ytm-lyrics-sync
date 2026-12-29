@@ -20,7 +20,7 @@ const ownThemeTokens = value =>
     .join(' ');
 const ownStyle = value =>
   String(value || '')
-    .replace(/--ytmls[\w-]*\s*:[^;]*;?/g, '')
+    .replace(/--(?:ytmls|mg|look)-[\w-]*\s*:[^;]*;?/g, '')
     .trim();
 const lyricsThemeObserver = new MutationObserver(records => {
   const real =

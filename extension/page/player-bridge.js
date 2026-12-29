@@ -38,6 +38,8 @@
   let metadataPlayer = null;
   let paused = false;
   let watchedMedia = null;
+  let songSeen = '';
+  let songSeenAt = -Infinity;
   const bridgeTranslators = new Map();
   const bridgeTranslatorsInUse = new Map(); // source → translations running
   // ---------- 曲ごとの音量をそろえる ----------
@@ -310,6 +312,10 @@
     readMetadata(player, sampledAt, forceMetadata);
     const media = findMedia(player);
     const videoId = String(metadata?.video_id || '');
+    if (videoId !== songSeen) {
+      songSeen = videoId;
+      songSeenAt = sampledAt;
+    }
     const {currentTime, timeSource} = readTime(player, media);
     const duration = readNumber(() => player.getDuration());
     const playerState = readNumber(() => player.getPlayerState());
@@ -968,18 +974,25 @@
     if (media) volumeBackOncePaused(media, normal);
   });
 
-  // About 30 times a second while playing (the lyrics follow each word); 4 times a second while paused.
+  // About 30 times a second while playing (the lyrics follow each word); 4 times a second while paused,
+  // and 10 times with no lyrics on screen but the line in the top bar (the player page closed). Just after
+  // a song change always the first: the change counts once a few reports agree.
   let timer = null;
+  let layout = null;
+  function untilNext() {
+    if (paused) return 250;
+    if (performance.now() - songSeenAt < 2000 || document.getElementById('ytmls-fullscreen')) return 34;
+    if (!layout?.isConnected) layout = document.querySelector('ytmusic-app-layout');
+    const closed = layout && !layout.hasAttribute('player-page-open') && !layout.hasAttribute('player-fullscreened');
+    return closed ? 100 : 34;
+  }
   function schedule() {
     if (!enabled || timer !== null) return;
-    timer = setTimeout(
-      () => {
-        timer = null;
-        publish();
-        schedule();
-      },
-      paused ? 250 : 34
-    );
+    timer = setTimeout(() => {
+      timer = null;
+      publish();
+      schedule();
+    }, untilNext());
   }
   function publishNow() {
     if (!enabled) return;

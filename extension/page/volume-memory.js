@@ -111,8 +111,10 @@
     // What it is now is what the person has (their own change, or the remembered one in place).
     if (seen && !same(seen, saved)) scheduleSave();
   }
+  // Asked at every player report (some 30 a second) until it is saved: set once. Started over each
+  // time, it never came while a song played.
   function scheduleSave() {
-    clearTimeout(saveTimer);
+    if (saveTimer) return;
     saveTimer = setTimeout(() => {
       saveTimer = 0;
       if (phase !== 'live' || !seen || same(seen, saved)) return;

@@ -31,6 +31,18 @@ let toolbarError = '';
 let seeking = false;
 let video = null;
 
+// Written only when it changes (looked at every 0.7 s): saying the same again styled it anew.
+const setHidden = (el, hidden) => {
+  if (el.hidden !== hidden) el.hidden = hidden;
+};
+
+// The times change every second: inside the text already there (a new one has its whole line laid out again).
+const setText = (el, text) => {
+  const only = el.childNodes?.length === 1 ? el.firstChild : null;
+  if (only?.nodeType === 3) only.data = text;
+  else el.textContent = text;
+};
+
 const svg = (body, filled = false) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" ${filled ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"'}>${body}</svg>`;
 // アニメーション off, or the system's reduced motion: the small motions of the toolbar are left out.
@@ -908,12 +920,15 @@ function updateProgress() {
   // Written only when it changes: this runs every frame while a song plays, and setting even the
   // same text replaces the text and makes the browser lay the page out again on every frame
   // (a big YouTube Music page made that the main cost of playing).
-  const transform = `scaleX(${ratio.toFixed(4)})`;
+  // (A thousandth of the bar is half a pixel. Under the fullscreen lyrics it is not seen at all.)
+  // (Number: the browser gives 0.120 back as 0.12, and the two never matched.)
+  const transform = `scaleX(${Number(ratio.toFixed(3))})`;
+  if (root.classList.contains('ytmls-fullscreen-still')) return;
   if (!seeking && ui.progressFill.style.transform !== transform) ui.progressFill.style.transform = transform;
   const elapsed = formatTime(time);
-  if (ui.elapsed.textContent !== elapsed) ui.elapsed.textContent = elapsed;
+  if (ui.elapsed.textContent !== elapsed) setText(ui.elapsed, elapsed);
   const remaining = Number.isFinite(duration) && duration > 0 ? `-${formatTime(duration - time)}` : '';
-  if (ui.remaining.textContent !== remaining) ui.remaining.textContent = remaining;
+  if (ui.remaining.textContent !== remaining) setText(ui.remaining, remaining);
   updateLcdLyric(time, duration);
 }
 
@@ -1236,7 +1251,7 @@ function updateNowPlaying() {
   const art = img?.currentSrc || img?.src || '';
   ui.lcd.classList.toggle('is-empty', !title);
   const liked = isLiked();
-  ui.star.hidden = !likeButton();
+  setHidden(ui.star, !likeButton());
   ui.star.classList.toggle('is-on', liked);
   if (ui.star.dataset.on !== String(liked)) {
     // Turned on by a press here: a small pop (not when a new song is simply already a favourite).
@@ -1255,8 +1270,8 @@ function updateNowPlaying() {
   setScrollingText(ui.title, title);
   setScrollingText(ui.subtitle, subtitle);
   if (art && ui.art.getAttribute('src') !== art) swapArtwork(art);
-  ui.art.hidden = !art || !title;
-  for (const name of ['shuffle', 'repeat']) ui[name].hidden = !barButton(name);
+  setHidden(ui.art, !art || !title);
+  for (const name of ['shuffle', 'repeat']) setHidden(ui[name], !barButton(name));
   syncShuffleRepeat();
   const avatar = q('ytmusic-nav-bar ytmusic-settings-button img');
   const avatarSrc = avatar?.currentSrc || avatar?.src || '';
@@ -1271,7 +1286,7 @@ function updateNowPlaying() {
   } else if (!ui.account.firstElementChild) {
     ui.account.innerHTML = ICONS.account;
   }
-  ui.account.hidden = !q('ytmusic-nav-bar ytmusic-settings-button');
+  setHidden(ui.account, !q('ytmusic-nav-bar ytmusic-settings-button'));
 }
 
 // The title, artist and artwork change here the moment YouTube Music's own bar has the new song, not
@@ -2683,6 +2698,8 @@ function tidyToasts() {
   // The next-song card, when its 次へ went away under the pointer (the toolbar rebuilt: no pointerleave).
   if (peekEl?.classList.contains('is-on') && (!peekAnchor?.isConnected || !peekAnchor.matches(':hover'))) hidePeek();
   for (const toast of document.querySelectorAll('tp-yt-paper-toast')) {
+    // Closed and never seen open: not measured.
+    if (toast.style.display === 'none' && !toastSeen.has(toast)) continue;
     const style = getComputedStyle(toast);
     const gone = toast.classList.contains('ytmls-am-toast-gone');
     // Open by its own mark when it has one (paper-toast's class or attribute); else by being drawn.
@@ -3341,7 +3358,7 @@ let upNextSong = '';
 function updateUpNext(look) {
   if (!ui.upnext) return;
   if (look !== 'cards') {
-    ui.upnext.hidden = true;
+    setHidden(ui.upnext, true);
     upNextAt = -Infinity;
     return;
   }
@@ -3353,7 +3370,7 @@ function updateUpNext(look) {
   const next = nextInQueue();
   // The queue has not moved on to the new song yet: looked at again the next time, not a second later.
   if (next?.title === song) upNextAt = -Infinity;
-  if (ui.upnext.hidden !== !next) ui.upnext.hidden = !next;
+  setHidden(ui.upnext, !next);
   if (!next) return;
   const [img, text] = ui.upnext.children;
   const art = /^(https|data):/.test(next.art) ? next.art : '';
@@ -3835,7 +3852,7 @@ function showLayout(layout) {
     root.classList.remove('ytmls-am-drawer-open');
   }
   if (!ui.sideToggle) return;
-  ui.sideToggle.hidden = !guideButton() || layout.side < 40;
+  setHidden(ui.sideToggle, !guideButton() || layout.side < 40);
   const label = layout.side >= 160 ? 'サイドバーを狭くする' : 'サイドバーを広げる';
   if (ui.sideToggle.getAttribute('aria-label') !== label) ui.sideToggle.setAttribute('aria-label', label);
 }
@@ -3892,7 +3909,8 @@ function refreshMeasured() {
     lastFitKey = fitKey;
     fitPlayerPage();
   }
-  fitPlayerLook();
+  // Not laid out under the fullscreen lyrics (fitted again as they close: ytmlsFullscreenVideoSync).
+  if (!root.classList.contains('ytmls-fullscreen-still')) fitPlayerLook();
   fitVideo(page);
   updatePlayState();
 }
