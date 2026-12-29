@@ -491,15 +491,15 @@
   // The album / playlist page's red "再生" (the Mac-style screen): plays the list from its first
   // song through the endpoint YouTube Music keeps on the header's own round play button. Pressing
   // that button instead only paused and resumed when the list was the one already playing.
-  // With payload.shuffle, a round button of the header with the shuffle icon is pressed; else the header's "シャッフル再生" (in its ⋮ menu's data, so the menu is not
-  // opened: pressing a menu item from outside did not take, and the menu stayed open).
+  // With payload.shuffle, YouTube Music's own "シャッフル再生": as the header's ⋮ menu has it in its data
+  // (the menu is not opened: it stayed open), else the same made for this list. (A list of one's own has
+  // a round button instead, which gets its command from elsewhere: pressed from here, nothing played.)
+  const SHUFFLE_PLAY = 'wAEB8gECKAE%3D';
   function playHeader(payload) {
-    if (payload?.shuffle && pressRoundShuffle()) {
-      post({type: 'play-header-result', payload: {id: payload.id, ok: true}});
-      return;
-    }
     navigate('play-header-result', payload, () => {
-      const header = openHeader();
+      const header = document.querySelector(
+        'ytmusic-browse-response:not([hidden]) :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)'
+      );
       if (!header) return null;
       if (!payload?.shuffle) {
         const target = header.querySelector('ytmusic-play-button-renderer');
@@ -509,26 +509,13 @@
         const endpoint = findShuffle(rendererData(target));
         if (endpoint) return {target, endpoint};
       }
+      const play = rendererData(header.querySelector('ytmusic-play-button-renderer'))?.playNavigationEndpoint;
+      const playlistId = (play?.watchEndpoint || play?.watchPlaylistEndpoint)?.playlistId;
+      if (playlistId) {
+        return {target: header, endpoint: {watchPlaylistEndpoint: {playlistId, params: SHUFFLE_PLAY}}};
+      }
       return null;
     });
-  }
-  function openHeader() {
-    return document.querySelector(
-      'ytmusic-browse-response:not([hidden]) :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)'
-    );
-  }
-  function pressRoundShuffle() {
-    try {
-      for (const el of openHeader()?.querySelectorAll('yt-button-renderer, ytmusic-toggle-button-renderer') || []) {
-        const data = rendererData(el);
-        const icon = data?.icon?.iconType || data?.defaultIcon?.iconType;
-        const button = /^(MUSIC_)?SHUFFLE$/.test(icon || '') && el.querySelector('button, a');
-        if (!button || !button.getClientRects().length) continue;
-        button.click();
-        return true;
-      }
-    } catch (_) {}
-    return false;
   }
   // A song by its id, in the list it was playing from (after a reload: after-reload.js).
   function playSong(payload) {

@@ -2636,20 +2636,8 @@ function pressHeaderPlay(nativePlay) {
     if (trackState() === before && currentVideo()?.paused) press(nativePlay);
   }, 900);
 }
-// The same as YouTube Music's own: its round シャッフル button is pressed (a list of one's own has one, a
-// part of its own, whose button may have no name: then it was not found),
-// else the ⋮ menu's シャッフル再生 is used through the bridge. (The menu is never opened: it stayed open.)
-function shuffleAlbum(header, nativePlay) {
-  const round = [...header.querySelectorAll('ytmusic-shuffle-button button, button[aria-label], a[aria-label]')].find(
-    el =>
-      (el.closest('ytmusic-shuffle-button') || /シャッフル|shuffle/i.test(el.getAttribute('aria-label'))) &&
-      el.getClientRects().length
-  );
-  if (round) {
-    albumPlayId += 1; // (An earlier press's fallback no longer comes.)
-    round.click();
-    return;
-  }
+// YouTube Music's own "シャッフル再生", through the bridge.
+function shuffleAlbum(nativePlay) {
   playAlbum(true, () => {
     pressHeaderPlay(nativePlay);
     setTimeout(() => {
@@ -2747,8 +2735,7 @@ function ensureAlbumActions() {
         )
       ),
       make('shuffle', 'シャッフル', ICONS.shuffle, () => {
-        const current = albumHeader() || header;
-        shuffleAlbum(current, current.querySelector('ytmusic-play-button-renderer') || nativePlay);
+        shuffleAlbum(albumHeader()?.querySelector('ytmusic-play-button-renderer') || nativePlay);
       })
     );
     nativePlay.parentElement.insertBefore(box, nativePlay);
