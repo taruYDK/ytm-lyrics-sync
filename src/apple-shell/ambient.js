@@ -481,7 +481,9 @@ function placeAmbient(host, art) {
   image.crossOrigin = 'anonymous';
   image.src = art;
 }
-// ---------- The cover crossfades when the song changes, like Apple Music ----------
+// ---------- The cover changes with the song, like leafing through records ----------
+// The old one leaves to the left and the new one comes from the right; the other way round for 前へ. Where
+// the artwork is melted into the window it has no edges to move: the two crossfade there.
 // A copy of the old picture is laid over the cover and fades out once the new one has loaded
 // (YouTube Music swaps the picture at once, and shows nothing while the new one loads).
 // Skipping through songs quickly (a change within 0.5s of the last): the cover just changes, no
@@ -489,62 +491,153 @@ function placeAmbient(host, art) {
 // Per picture (the Now Playing cover and the fullscreen one change together), and the fade already
 // running carries on over the newest picture.
 const lastCoverChangeAt = new WeakMap();
+let coverWay = {at: -1e9, back: false};
+let queueSong = null;
+document.addEventListener?.(
+  'click',
+  event => {
+    const button = event.target?.closest?.('button, yt-icon-button, tp-yt-paper-icon-button, [role="button"]');
+    if (!button || !playerBar()?.contains(button)) return;
+    for (const name of ['prev', 'next']) {
+      const el = barButton(name);
+      if (el && (el === button || el.contains(button) || button.contains(el))) {
+        coverWay = {at: performance.now(), back: name === 'prev'};
+      }
+    }
+  },
+  true
+);
+// Went back in the queue: by the button just pressed, or else (a key of the keyboard, a song picked) by
+// where the playing song stands now and stood before.
+function songWentBack() {
+  const now = performance.now();
+  const before = queueSong;
+  queueSong = document.querySelector('ytmusic-player-queue ytmusic-player-queue-item[selected]');
+  if (now - coverWay.at < 4000) return coverWay.back;
+  if (!before?.isConnected || !queueSong || before === queueSong) return false;
+  coverWay = {at: now - 2500, back: Boolean(before.compareDocumentPosition(queueSong) & 2)};
+  return coverWay.back;
+}
+// A picture laid exactly over the cover. In a box of its own when it slides: Music Glass holds the opacity
+// of the pictures in there with !important, so they cannot fade in a motion, but a box around one can.
+function coverCopy(img, src, boxed) {
+  const picture = Object.assign(document.createElement('img'), {alt: '', decoding: 'sync', src});
+  const copy = boxed ? document.createElement('div') : picture;
+  copy.className = 'ytmls-cover-ghost';
+  copy.setAttribute('aria-hidden', 'true');
+  const style = getComputedStyle(img);
+  picture.style.objectFit = style.objectFit;
+  picture.style.borderRadius = style.borderRadius;
+  if (boxed) {
+    picture.style.width = picture.style.height = '100%';
+    copy.append(picture);
+  }
+  for (const [side, at] of [
+    ['left', 'offsetLeft'],
+    ['top', 'offsetTop'],
+    ['width', 'offsetWidth'],
+    ['height', 'offsetHeight']
+  ]) {
+    copy.style[side] = `${img[at]}px`;
+  }
+  return copy;
+}
+// While the covers change places: the player does not cut them off at its edges, and YouTube Music does not
+// hide them (it hides the cover for a moment, until the next song can be played).
+const coverHolds = new WeakMap();
+function holdCover(img, ms) {
+  const player = img.closest('ytmusic-player');
+  if (!player) return;
+  clearTimeout(coverHolds.get(player));
+  player.classList.toggle('ytmls-cover-sliding', ms > 0);
+  if (ms)
+    coverHolds.set(
+      player,
+      setTimeout(() => holdCover(img, 0), ms)
+    );
+}
+function slideCovers(img, old) {
+  const way = songWentBack() ? -1 : 1;
+  const next = coverCopy(img, img.currentSrc || img.src, true);
+  old.before(next);
+  img.classList.add('ytmls-cover-unseen'); // until its copy has come to its place
+  const timing = {easing: 'cubic-bezier(.4, 0, .5, 1)', fill: 'forwards'};
+  old.animate([{}, {translate: `${-24 * way}% 0`, scale: '.9'}], {...timing, duration: 420});
+  old.animate([{opacity: 1}, {opacity: 0}], {...timing, duration: 340});
+  next.animate([{opacity: 0}, {opacity: 1}], {duration: 380, delay: 90, easing: 'ease-out', fill: 'backwards'});
+  const landed = () => {
+    if (!next.isConnected) return; // another song's covers came meanwhile
+    img.classList.remove('ytmls-cover-unseen');
+    holdCover(img, 1500);
+    next.remove();
+    old.remove();
+  };
+  next
+    .animate([{translate: `${24 * way}% 0`, scale: '.9'}, {}], {
+      duration: 560,
+      delay: 90,
+      easing: 'cubic-bezier(.2, .85, .3, 1)',
+      fill: 'backwards'
+    })
+    .finished.then(landed, landed);
+}
+// true: it slides.
 function crossfadeImage(img, oldSrc) {
-  if (!img?.isConnected || !oldSrc || oldSrc === img.getAttribute('src') || ambientStill()) return;
+  if (!img?.isConnected || !oldSrc || oldSrc === img.getAttribute('src') || ambientStill()) return false;
+  const host = img.parentElement;
+  img.classList.remove('ytmls-cover-unseen');
+  host?.querySelectorAll(':scope > .ytmls-cover-ghost').forEach(old => old.remove());
   const now = performance.now();
   const quick = now - (lastCoverChangeAt.get(img) ?? -1e9) < 500;
   lastCoverChangeAt.set(img, now);
-  if (quick) return;
-  const host = img.parentElement;
-  if (!host || !img.offsetWidth) return;
+  if (quick || !host || !img.offsetWidth) return false;
   if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
-  host.querySelectorAll(':scope > .ytmls-cover-ghost').forEach(old => old.remove());
-  const ghost = document.createElement('img');
-  ghost.className = 'ytmls-cover-ghost';
-  ghost.alt = '';
-  ghost.setAttribute('aria-hidden', 'true');
-  ghost.src = oldSrc;
-  const style = getComputedStyle(img);
-  Object.assign(ghost.style, {
-    left: `${img.offsetLeft}px`,
-    top: `${img.offsetTop}px`,
-    width: `${img.offsetWidth}px`,
-    height: `${img.offsetHeight}px`,
-    borderRadius: style.borderRadius,
-    objectFit: style.objectFit
-  });
+  const slides = !img.closest('[data-melt="true"]') && typeof img.animate === 'function';
+  const ghost = coverCopy(img, oldSrc, slides);
+  if (slides) holdCover(img, 3500);
   host.append(ghost);
   let done = false;
-  const fade = () => {
-    if (done) return;
+  const change = () => {
+    if (done || !ghost.isConnected) return;
     done = true;
+    if (slides) {
+      slideCovers(img, ghost);
+      return;
+    }
     requestAnimationFrame(() => {
       ghost.classList.add('is-leaving');
       setTimeout(() => ghost.remove(), 600);
     });
   };
   if (img.complete && img.naturalWidth) {
-    fade();
+    change();
   } else {
-    img.addEventListener('load', fade, {once: true});
-    img.addEventListener('error', fade, {once: true});
-    setTimeout(fade, 1500);
+    img.addEventListener('load', change, {once: true});
+    img.addEventListener('error', change, {once: true});
+    setTimeout(change, 1500);
   }
+  return slides;
 }
 globalThis.ytmlsCrossfadeImage = crossfadeImage;
+const isPicture = src => /^(?:https?:|blob:|data:image\/(?!gif))/.test(src);
 let coverWatched = null;
 let coverObserver = null;
+let coverShownSrc = '';
 function watchCover() {
   const img = document.querySelector?.('ytmusic-player #song-image img');
   if (!img || img === coverWatched || typeof MutationObserver !== 'function') return;
-  coverObserver ||= new MutationObserver(records => {
-    for (const record of records) {
-      if (record.attributeName === 'src' && record.oldValue) crossfadeImage(record.target, record.oldValue);
-    }
+  // YouTube Music puts an empty picture in before the next one: that is not a cover.
+  coverObserver ||= new MutationObserver(() => {
+    const src = coverWatched?.getAttribute('src') || '';
+    if (src === coverShownSrc || !isPicture(src)) return;
+    const old = coverShownSrc;
+    coverShownSrc = src;
+    crossfadeImage(coverWatched, old);
   });
   coverObserver.disconnect();
   coverWatched = img;
-  coverObserver.observe(img, {attributes: true, attributeFilter: ['src'], attributeOldValue: true});
+  coverShownSrc = isPicture(img.getAttribute('src') || '') ? img.getAttribute('src') : '';
+  coverObserver.observe(img, {attributes: true, attributeFilter: ['src']});
 }
 function updateAmbient() {
   if (!options.ambient) {

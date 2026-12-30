@@ -3151,6 +3151,17 @@ html.ytmls-am.ytmls-am-paused #ytmls-panel #ytmls-list,
 }
 
 /* The old cover over the new one while it fades out (apple-shell.js, crossfadeImage). */
+/* A cover on its way to the page it opens (cover-flight.js): under the top bar. */
+.ytmls-am-flight {
+  position: fixed;
+  z-index: 50;
+  margin: 0;
+  object-fit: cover;
+  pointer-events: none;
+  transform-origin: 0 0;
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.36);
+  will-change: transform;
+}
 .ytmls-cover-ghost {
   position: absolute;
   z-index: 1;
@@ -3169,6 +3180,15 @@ html.music-glass ytmusic-player #song-image img.ytmls-cover-ghost {
   transition: opacity 0.5s ease !important;
 }
 html.music-glass ytmusic-player #song-image img.ytmls-cover-ghost.is-leaving {
+  opacity: 0 !important;
+}
+html ytmusic-player.ytmls-cover-sliding:not(#_):not([video-mode]) {
+  overflow: visible !important;
+}
+html ytmusic-player.ytmls-cover-sliding:not(#_):not([video-mode]) #song-image {
+  display: block !important;
+}
+:is(html, html.music-glass ytmusic-player #song-image) img.ytmls-cover-unseen {
   opacity: 0 !important;
 }
 

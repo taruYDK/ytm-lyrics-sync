@@ -118,7 +118,9 @@ const HAS_KANJI = /[\p{Script=Han}々〆ヶ]/u;
 
 // Still being put over the lines (after-reload.js shows the lyrics once they are there).
 let lyricsReadingsBusy = false;
-async function refreshLyricsReadings() {
+// shown: the lines are on the screen already (a switch, a corrected reading): they change together at the end,
+// softly (lyrics-ease.js). A new song's lines get theirs one after another.
+async function refreshLyricsReadings(shown = false) {
   const generation = ++lyricsReadingGeneration;
   if (!listEl) return;
   const list = listEl;
@@ -126,14 +128,23 @@ async function refreshLyricsReadings() {
   const rows = Array.from(list.children);
   const ja = STATE.readingJapanese === true;
   const en = STATE.readingEnglish === true;
-  list.dataset.readings = ja || en ? 'on' : 'off';
-  lines.forEach((line, index) => {
-    if (rows[index]) restoreRowText(rows[index], line);
-  });
+  const clear = () => {
+    list.dataset.readings = ja || en ? 'on' : 'off';
+    lines.forEach((line, index) => {
+      if (rows[index]) restoreRowText(rows[index], line);
+    });
+  };
+  const same = () => generation === lyricsReadingGeneration && listEl === list && STATE.lines === lines;
+  const soft = shown && typeof lyricsEaseAllowed === 'function' && lines.length > 0 && Boolean(shownLyricsList());
+  if (!soft) clear();
   ensureReadingEditButton();
   showLyricsReadingStatus('');
   lyricsReadingsBusy = (ja || en) && lines.length > 0;
   if ((!ja && !en) || !lines.length) {
+    if (soft) {
+      if (!(await fadeLineParts('rt', same))) return;
+      easeLyricsChange(list, clear);
+    }
     scheduleTrackingRealignment();
     if (typeof refreshPracticeExtras === 'function') void refreshPracticeExtras();
     return;
@@ -161,6 +172,7 @@ async function refreshLyricsReadings() {
     result.status === 'fulfilled' ? result.value : null
   );
   let skipped = false;
+  const later = [];
   for (let index = 0; index < lines.length; index++) {
     if (!current()) return;
     const row = rows[index];
@@ -183,10 +195,21 @@ async function refreshLyricsReadings() {
       index,
       occurrence
     );
-    putRowReadings(row, lines[index], text, layoutManualLineReadings(text, merged, ja, en, automatic || []));
+    const put = () =>
+      putRowReadings(row, lines[index], text, layoutManualLineReadings(text, merged, ja, en, automatic || []));
+    if (soft) later.push(put);
+    else put();
     if (index % 8 === 7) await new Promise(resolve => setTimeout(resolve, 0));
   }
   if (!current()) return;
+  if (soft) {
+    const english = part => /[A-Za-z]/.test(part.previousElementSibling?.textContent || '');
+    if (!(await fadeLineParts('rt', current, part => (english(part) ? !en : !ja)))) return;
+    easeLyricsChange(list, () => {
+      clear();
+      for (const put of later) put();
+    });
+  }
   lyricsReadingsBusy = false;
   if (typeof refreshPracticeExtras === 'function') void refreshPracticeExtras();
   let message = '';
@@ -207,7 +230,8 @@ function restoreRowText(row, line) {
       delete span.dataset.readingParts;
     });
   } else if (typeof lyricLineTextBox === 'function' && typeof row.replaceChildren === 'function') {
-    row.replaceChildren(lyricLineTextBox(line.text));
+    // With what stands under it (ローマ字・和訳).
+    row.replaceChildren(lyricLineTextBox(line.text), ...row.querySelectorAll(':scope > .ytmls-extra'));
   } else {
     row.textContent = line.text || '♪';
   }
@@ -580,7 +604,7 @@ async function openManualReadingEditor() {
       if (!current()) return;
       await showLine();
       saved.textContent = done;
-      refreshLyricsReadings();
+      refreshLyricsReadings(true);
       if (typeof showSavedPop === 'function') showSavedPop();
     } catch (error) {
       if (current()) status.textContent = error.message || '保存できませんでした。もう一度お試しください。';

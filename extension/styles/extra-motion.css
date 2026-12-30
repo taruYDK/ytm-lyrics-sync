@@ -40,21 +40,21 @@
     position: relative;
   }
   html:not(.ytmls-extra-motion-disabled) .ytmls-seek-flash > .ytmls-seek-sheen {
-    content: '';
     position: absolute;
+    inset: 4px -14px 4px -10px;
+    overflow: hidden;
+    border-radius: 14px;
     pointer-events: none;
-    left: 0;
-    top: 0;
-    bottom: 2px;
-    width: 28%;
-    height: auto;
-    opacity: 0;
-    border-radius: 10px;
-    /* A soft glass sheen across the line, with the bright stroke along its foot as before. */
-    background:
-      linear-gradient(90deg, transparent, rgb(var(--ytmls-art-accent, 255 255 255)), transparent) bottom / 100% 2px
-        no-repeat,
-      linear-gradient(90deg, transparent, rgb(255 255 255 / 0.16), transparent);
+  }
+  .ytmls-seek-sheen > i {
+    position: absolute;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      rgb(var(--ytmls-art-accent, 255 255 255) / 0.42),
+      rgb(255 255 255 / 0.2) 55%,
+      transparent
+    );
   }
 }
 @media (prefers-reduced-motion: no-preference) {

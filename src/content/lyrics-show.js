@@ -73,7 +73,7 @@ function followSavedData(changes) {
   const changed = (key, of = id) =>
     Boolean(changes[key]) && entry(changes[key].oldValue, of) !== entry(changes[key].newValue, of);
   const readings = MANUAL_READINGS_STORAGE_KEY;
-  if (changed(readings) || changed(readings, YTMLSSettings.SHARED_READINGS_ID)) void refreshLyricsReadings();
+  if (changed(readings) || changed(readings, YTMLSSettings.SHARED_READINGS_ID)) void refreshLyricsReadings(true);
   const lyrics = changed(LOCAL_LYRICS_STORAGE_KEY) || changed(PINNED_LYRICS_STORAGE_KEY);
   const words = changed(MANUAL_SEARCH_STORAGE_KEY);
   if (!lyrics && !words) return false;

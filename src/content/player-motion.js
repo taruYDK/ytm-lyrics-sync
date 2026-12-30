@@ -46,10 +46,20 @@ function staggerLyricsIn(scroller) {
   );
 }
 
-// The sheen is its own small element for the moment it runs, not the line's ::after: the time shown
-// over a line under the pointer is its ::after (and the plate behind it its ::before), and pressing
-// a line (the pointer on it) sent that time flying across the line.
+// A pressed line sinks a little, and light spreads in it from where it was pressed. The light is its own
+// small element for the moment it runs, not the line's ::after: the time shown over a line under the
+// pointer is its ::after (and the plate behind it its ::before), and pressing a line sent that time flying.
 let seekFlash = null;
+let linePress = {x: 0, y: 0, at: -1e9};
+if (typeof document !== 'undefined') {
+  document.addEventListener?.(
+    'pointerdown',
+    event => {
+      linePress = {x: event.clientX, y: event.clientY, at: performance.now()};
+    },
+    {capture: true, passive: true}
+  );
+}
 function flashSeekLine(row) {
   if (!row || !playerFeedbackEnabled()) return;
   if (seekFlash) {
@@ -61,21 +71,36 @@ function flashSeekLine(row) {
   const sheen = document.createElement('span');
   sheen.className = 'ytmls-seek-sheen';
   sheen.setAttribute('aria-hidden', 'true');
+  const light = document.createElement('i');
+  sheen.append(light);
   row.classList.add('ytmls-seek-flash');
   row.append(sheen);
-  const animation = sheen.animate(
+  // From the pointer; from the start of the line when it was a key.
+  const box = sheen.getBoundingClientRect();
+  const pressed = performance.now() - linePress.at < 1500;
+  const inside = pressed && linePress.x >= box.left && linePress.x <= box.right;
+  const x = inside ? linePress.x - box.left : 24;
+  const y = inside ? Math.max(0, Math.min(box.height, linePress.y - box.top)) : box.height / 2;
+  const reach = Math.max(120, Math.min(420, Math.max(x, box.width - x)));
+  Object.assign(light.style, {
+    left: `${x - reach}px`,
+    top: `${y - reach}px`,
+    width: `${reach * 2}px`,
+    height: `${reach * 2}px`
+  });
+  const animation = light.animate(
     [
-      {transform: 'translateX(0)', opacity: 0},
-      {opacity: 1, offset: 0.18},
-      {transform: 'translateX(250%)', opacity: 0}
+      {transform: 'scale(.08)', opacity: 0},
+      {opacity: 1, offset: 0.2},
+      {transform: 'none', opacity: 0}
     ],
-    {duration: 420, easing: 'ease-out'}
+    {duration: 620, easing: 'cubic-bezier(.2, .7, .4, 1)'}
   );
   seekFlash = {row, sheen, animation};
-  // A small bounce of the line itself (scale: added to the wave's translate, nothing replaced).
+  // (scale: added to the wave's translate, nothing replaced.)
   if (typeof row.animate === 'function') {
-    row.animate([{scale: '1'}, {scale: '1.025', offset: 0.35}, {scale: '1'}], {
-      duration: 360,
+    row.animate([{scale: '1'}, {scale: '.97', offset: 0.3}, {scale: '1'}], {
+      duration: 380,
       easing: 'cubic-bezier(.3, .7, .4, 1)'
     });
   }

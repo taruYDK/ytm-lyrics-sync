@@ -120,7 +120,7 @@ function applyPracticePrefs() {
   }
   if (changed) {
     applySettings();
-    if (readingsChanged) void refreshLyricsReadings();
+    if (readingsChanged) void refreshLyricsReadings(true);
   }
 }
 function reportPracticeLoadError() {
@@ -287,7 +287,13 @@ async function refreshPracticeExtras() {
   if (!list || !practiceCurrent(id, lines) || !practiceLocalReady || !practiceSyncReady) return;
   const stillWanted = () => token === practiceExtrasGeneration && practiceCurrent(id, lines) && list === listEl;
   const prefs = practicePrefs();
-  for (const row of list.children) for (const old of row.querySelectorAll('.ytmls-extra')) old.remove();
+  // What stays is left as it is: taken out and put in again, the lines jumped each time.
+  const off = [prefs.showRomaji ? '' : '.ytmls-romaji', prefs.showTranslation ? '' : '.ytmls-translation'];
+  const gone = off.filter(Boolean).join();
+  if (gone && list.querySelector?.(gone)) {
+    if (!(await fadeLineParts(gone, stillWanted))) return;
+    easeLyricsChange(list, () => list.querySelectorAll(gone).forEach(old => old.remove()));
+  }
   if (prefs.showRomaji && !(await addRomajiLines(list, lines, stillWanted))) return;
   if (prefs.showTranslation && typeof prepareLyricsTranslation === 'function') {
     if (!(await addTranslationLines(list, lines, id, stillWanted))) return;
@@ -296,12 +302,29 @@ async function refreshPracticeExtras() {
   scheduleTrackingRealignment();
 }
 
+// Together, a few times a second at most: every line's coming moves the ones below it.
+function extraLinesFor(list, kind, lang = '') {
+  let waiting = [];
+  let putAt = performance.now();
+  const put = () => {
+    const lines = waiting.splice(0);
+    putAt = performance.now();
+    if (lines.length) easeLyricsChange(list, () => lines.forEach(([row, text]) => addExtraLine(row, kind, text, lang)));
+  };
+  const add = (row, text) => {
+    if (row.querySelector(`.ytmls-${kind}`)?.textContent !== text) waiting.push([row, text]);
+    if (performance.now() - putAt > 300) put();
+  };
+  return {add, put};
+}
 function addExtraLine(row, kind, text, lang = '') {
+  row.querySelector(`.ytmls-${kind}`)?.remove();
   const el = document.createElement('span');
   el.className = `ytmls-extra ytmls-${kind}`;
   if (lang) el.lang = lang;
   el.textContent = text;
-  row.append(el);
+  // ローマ字 above 和訳.
+  row.insertBefore(el, kind === 'romaji' ? row.querySelector('.ytmls-translation') : null);
 }
 
 async function romajiFor(text, tokenizer) {
@@ -327,6 +350,7 @@ async function addRomajiLines(list, lines, stillWanted) {
   }
   if (!stillWanted()) return false;
   if (!tokenizer) return true;
+  const extras = extraLinesFor(list, 'romaji');
   for (let i = 0; i < lines.length; i++) {
     const row = list.children[i];
     const text = lines[i].text || '';
@@ -334,12 +358,13 @@ async function addRomajiLines(list, lines, stillWanted) {
     try {
       const romaji = await romajiFor(text, tokenizer);
       if (!stillWanted()) return false;
-      if (romaji) addExtraLine(row, 'romaji', romaji);
+      if (romaji) extras.add(row, romaji);
     } catch (_) {
       showLyricsReadingStatus('一部のローマ字を生成できませんでした', {hideAfter: 8000});
       if (!stillWanted()) return false;
     }
   }
+  extras.put();
   return true;
 }
 
@@ -354,6 +379,7 @@ async function addTranslationLines(list, lines, id, stillWanted) {
     if (own) showTranslationNotice(prep.error);
     return true;
   }
+  const extras = extraLinesFor(list, 'translation', 'ja');
   for (let i = 0; i < lines.length; i++) {
     const row = list.children[i];
     const text = lines[i]?.text || '';
@@ -362,12 +388,14 @@ async function addTranslationLines(list, lines, id, stillWanted) {
     try {
       translated = await translateLyricsLine(prep.source, text);
     } catch (_) {
+      extras.put();
       sayTranslationFailed(prep, own);
       return true;
     }
     if (!stillWanted()) return false;
-    if (translated && translated !== text) addExtraLine(row, 'translation', translated, 'ja');
+    if (translated && translated !== text) extras.add(row, translated);
   }
+  extras.put();
   return true;
 }
 

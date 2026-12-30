@@ -143,7 +143,7 @@ function applySettingChanges(changes) {
   for (const key of PAGE_SETTINGS) if (changes[key]) STATE[key] = YTMLSSettings.read(key, changes[key].newValue);
   if (changes.fontSize) STATE.fontSize = Number(changes.fontSize.newValue) || 32;
 
-  if (changes.readingJapanese || changes.readingEnglish) void refreshLyricsReadings();
+  if (changes.readingJapanese || changes.readingEnglish) void refreshLyricsReadings(true);
   if (changes.trackingPosition) scheduleTrackingRealignment();
   if (changes.manualScrollReturnMs && isManualScrollPaused()) pauseAutoScrollFromUser();
   if (changes.enabled) {

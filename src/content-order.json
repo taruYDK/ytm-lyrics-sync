@@ -30,6 +30,7 @@
   "lyrics-prefetch.js",
   "outro-next.js",
   "tracking.js",
+  "lyrics-ease.js",
   "readings.js",
   "helpful-ui.js",
   "cover-sharpen.js",

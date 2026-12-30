@@ -57,10 +57,10 @@ function updatePracticeFullscreenHeader(box) {
           }
         : null;
       cover.src = large || base;
-      globalThis.ytmlsCrossfadeImage?.(cover, old);
-      // With the crossfade, a short grow from 96% (scale: added to the pause's transform, not replacing it).
+      const slides = globalThis.ytmlsCrossfadeImage?.(cover, old);
+      // With a plain crossfade, a short grow from 96% (scale: added to the pause's transform, not replacing it).
       // Not melted into the window: it has no edges there to grow.
-      if (old && !box.melt && playerFeedbackEnabled() && typeof cover.animate === 'function') {
+      if (old && !slides && !box.melt && playerFeedbackEnabled() && typeof cover.animate === 'function') {
         cover.animate([{scale: '.96'}, {scale: '1'}], {duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)'});
       }
     } else {
@@ -180,6 +180,39 @@ function setPracticeNoLyrics(box, value, list) {
     );
   }
 }
+// The same lines with something new in them (ふりがな, 和訳): only the rows that changed, softly.
+function updateFullscreenLines(box, list) {
+  const rows = listEl?.children;
+  if (
+    !STATE.lines.length ||
+    STATE.lines !== box.renderedLines ||
+    STATE.displayedVideoId !== box.renderedVideoId ||
+    practiceVideoId() !== box.renderedVideoId ||
+    list.children.length !== STATE.lines.length ||
+    rows?.length !== STATE.lines.length ||
+    typeof easeLyricsChange !== 'function'
+  ) {
+    return false;
+  }
+  const changed = [];
+  for (let i = 0; i < rows.length; i++) {
+    // The text with its readings and what stands under it, in the order they come in.
+    const shape = row => Array.from(row.querySelectorAll('rt, .ytmls-extra'), part => part.textContent).join('\n');
+    if (list.children[i].textContent !== rows[i].textContent || shape(list.children[i]) !== shape(rows[i]))
+      changed.push(i);
+  }
+  if (!changed.length) return true;
+  const change = () => {
+    for (const i of changed) {
+      list.children[i].replaceChildren(...Array.from(rows[i].childNodes, node => node.cloneNode(true)));
+    }
+  };
+  easeLyricsChange(list, change, () => {
+    const row = list.children[practiceFullIndex];
+    if (row && performance.now() >= (box.manualUntil || 0)) scrollFullscreenTo(box, list, row, false);
+  });
+  return true;
+}
 function refreshPracticeFullscreen() {
   const box = practiceFullscreen;
   if (!box || box.inert) return;
@@ -197,6 +230,7 @@ function refreshPracticeFullscreen() {
     STATE.lines.length ? '' : STATE.isSearching ? 'searching' : STATE.statusText || ''
   ].join(':');
   const list = box.querySelector('.ytmls-full-list');
+  if (sig !== practiceFullSignature && updateFullscreenLines(box, list)) practiceFullSignature = sig;
   if (sig !== practiceFullSignature) {
     practiceFullSignature = sig;
     practiceFullIndex = -1;

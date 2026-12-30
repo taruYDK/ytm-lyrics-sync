@@ -1,0 +1,207 @@
+// ---------- An album's or a playlist's cover flies to the page it opens, and back ----------
+// Pressed on a page (home, search, an artist …), the picture goes on growing into the opened page's own
+// one; 戻る shrinks it into its place in the list again. Only pictures of the same (square) shape, seen on
+// the screen; when the page takes too long to come, it just shows as before. A copy flies (transform only),
+// with the real picture unseen until it lands.
+const FLIGHT_LINKS = 'a[href*="browse/MPRE"], a[href*="browse/VL"], a[href*="playlist?list="]';
+const FLIGHT_ITEMS =
+  'ytmusic-two-row-item-renderer, ytmusic-responsive-list-item-renderer, ytmusic-card-shelf-renderer';
+const FLIGHT_HEADERS = 'ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer';
+const FLIGHT_WAIT_MS = 900;
+const FLIGHT_MS = 460;
+let flightFrom = null; // the cover pressed: {src, img, rect, href, at, entry}
+let flight = null; // on its way, or waiting for the page: {end}
+// Pages opened this way, by their entry in the browser's history: where 戻る brings the cover back to.
+const flightTrips = new Map();
+
+const coverFlying = () => Boolean(flight);
+const flightAllowed = () =>
+  root.classList.contains('ytmls-am') && !motionStill() && !layoutEl()?.hasAttribute('player-page-open');
+const historyEntry = () => globalThis.navigation?.currentEntry?.key || '';
+
+// Where a picture is, when it is square and seen (all or most of it) on the screen; else null.
+function flightRect(img, least) {
+  if (!img?.isConnected || img.offsetParent === null) return null;
+  const {left, top, width, height} = img.getBoundingClientRect();
+  if (width < least || Math.abs(width - height) > width * 0.06) return null;
+  const middle = top + height / 2;
+  if (middle < 0 || middle > innerHeight || left + width / 2 < 0 || left + width / 2 > innerWidth) return null;
+  return {left, top, width, height};
+}
+function flightRadius(img) {
+  for (let el = img, i = 0; el && i < 5; el = el.parentElement, i++) {
+    const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius);
+    if (radius) return radius;
+  }
+  return 0;
+}
+const flightSource = img => img.currentSrc || img.src || '';
+
+// The opened page's own cover: the largest picture of its header.
+function openedCover() {
+  let best = null;
+  for (const header of document.querySelectorAll(FLIGHT_HEADERS)) {
+    if (header.offsetParent === null) continue;
+    for (const img of header.querySelectorAll('img')) {
+      const rect = flightRect(img, 120);
+      if (rect && (!best || rect.width > best.rect.width)) best = {img, rect};
+    }
+  }
+  return best;
+}
+function listCover(href) {
+  for (const link of document.querySelectorAll(`a[href="${CSS.escape(href)}"]`)) {
+    if (link.offsetParent === null) continue;
+    const img = link.closest(FLIGHT_ITEMS)?.querySelector('img');
+    const rect = flightRect(img, 40);
+    if (rect) return {img, rect};
+  }
+  return null;
+}
+
+// find: the place to go to, looked for at every frame until it is there and stands still.
+// leaving: the picture it starts from, still seen: the copy is not shown before there is a place to go to
+// (戻る to a list that starts from its top again: the pressed card may be far below).
+function flyCover(from, src, find, leaving = null) {
+  flight?.end();
+  const ghost = document.createElement('img');
+  ghost.className = 'ytmls-am-flight';
+  ghost.alt = '';
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.src = src;
+  const lay = rect => {
+    for (const side of ['left', 'top', 'width', 'height']) ghost.style[side] = `${rect[side]}px`;
+  };
+  lay(from);
+  ghost.style.borderRadius = `${from.radius}px`;
+  if (!leaving) document.body.append(ghost);
+  const started = performance.now();
+  let frame = 0;
+  let hidden = null;
+  const show = () => {
+    if (!hidden) return;
+    if (hidden.was) hidden.img.style.visibility = hidden.was;
+    else hidden.img.style.removeProperty('visibility');
+    hidden = null;
+  };
+  // Pressed, scrolled or gone on to another page meanwhile: the page is as it is, at once.
+  const stops = ['wheel', 'pointerdown', 'keydown', 'resize'];
+  const end = () => {
+    if (flight !== run) return;
+    flight = null;
+    cancelAnimationFrame(frame);
+    for (const type of stops) removeEventListener(type, end, true);
+    show();
+    if (!ghost.isConnected) return;
+    const gone = () => ghost.remove();
+    ghost.animate([{}, {opacity: 0}], {duration: 160, easing: 'ease', fill: 'forwards'}).finished.then(gone, gone);
+  };
+  const run = {end};
+  flight = run;
+  for (const type of stops) addEventListener(type, end, {capture: true, passive: true});
+
+  const land = target => {
+    const landed = performance.now();
+    // The real one may still be loading: the copy stays over it for a moment.
+    const check = () => {
+      if (flight !== run) return;
+      const {img} = target;
+      if ((img.complete && isPicture(flightSource(img))) || performance.now() - landed > 1000) end();
+      else frame = requestAnimationFrame(check);
+    };
+    check();
+  };
+  const go = target => {
+    if (leaving) document.body.append(ghost);
+    const {img, rect} = target;
+    const real = flightSource(img);
+    if (img.complete && img.naturalWidth > 1 && isPicture(real)) ghost.src = real;
+    hidden = {img, was: img.style.visibility};
+    img.style.setProperty('visibility', 'hidden', 'important');
+    lay(rect);
+    const scale = from.width / rect.width;
+    const radius = flightRadius(img);
+    ghost.animate(
+      [
+        {
+          transform: `translate(${from.left - rect.left}px, ${from.top - rect.top}px) scale(${scale})`,
+          borderRadius: `${from.radius / scale}px`
+        },
+        {transform: 'none', borderRadius: `${radius}px`}
+      ],
+      {duration: FLIGHT_MS, easing: 'cubic-bezier(.3, .9, .3, 1)', fill: 'forwards'}
+    ).onfinish = () => land(target);
+  };
+  let last = null;
+  let leftAt = 0;
+  const look = () => {
+    if (flight !== run) return;
+    const target = find();
+    const still =
+      target &&
+      last?.img === target.img &&
+      ['left', 'top', 'width'].every(side => Math.abs(target.rect[side] - last.rect[side]) < 1);
+    last = target;
+    if (leaving && !leftAt && !target && leaving.offsetParent === null) leftAt = performance.now();
+    if (still) go(target);
+    else if (performance.now() - (leftAt || started) > (leftAt ? 120 : leaving ? 2500 : FLIGHT_WAIT_MS)) end();
+    else frame = requestAnimationFrame(look);
+  };
+  look();
+}
+
+document.addEventListener(
+  'click',
+  event => {
+    flightFrom = null;
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const target = event.target;
+    const link = target?.closest?.(FLIGHT_LINKS);
+    const item = link?.closest(FLIGHT_ITEMS);
+    if (!item || target.closest('button, ytmusic-play-button-renderer, ytmusic-menu-renderer') || !flightAllowed())
+      return;
+    const img = item.querySelector('img');
+    const rect = flightRect(img, 40);
+    if (!rect || !isPicture(flightSource(img))) return;
+    flightFrom = {
+      src: flightSource(img),
+      img,
+      rect: {...rect, radius: flightRadius(img)},
+      href: link.getAttribute('href'),
+      at: performance.now(),
+      entry: historyEntry()
+    };
+  },
+  true
+);
+addEventListener(
+  'ytmls-page-changed',
+  event => {
+    const from = flightFrom;
+    flightFrom = null;
+    if (!from || !event.detail?.drawn || performance.now() - from.at > 4000 || !flightAllowed()) return;
+    const entry = historyEntry();
+    if (entry && entry !== from.entry) {
+      flightTrips.set(entry, {back: from.entry, href: from.href});
+      if (flightTrips.size > 40) flightTrips.delete(flightTrips.keys().next().value);
+    }
+    const now = flightRect(from.img, 40); // scrolled a little since
+    // Not the page before, when that is an album's too: its cover stays until the new page is there.
+    const before = openedCover();
+    const beforeSrc = before && flightSource(before.img);
+    flyCover({...from.rect, ...now}, from.src, () => {
+      const cover = openedCover();
+      return cover && (cover.img !== before?.img || flightSource(cover.img) !== beforeSrc) ? cover : null;
+    });
+  },
+  true
+);
+globalThis.navigation?.addEventListener?.('currententrychange', event => {
+  flight?.end();
+  const trip = event.navigationType === 'traverse' && flightTrips.get(event.from?.key);
+  if (!trip || trip.back !== historyEntry() || !flightAllowed()) return;
+  const cover = openedCover();
+  if (!cover || !isPicture(flightSource(cover.img))) return;
+  const from = {...cover.rect, radius: flightRadius(cover.img)};
+  flyCover(from, flightSource(cover.img), () => listCover(trip.href), cover.img);
+});

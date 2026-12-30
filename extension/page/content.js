@@ -1290,7 +1290,7 @@ function applySettingChanges(changes) {
   for (const key of PAGE_SETTINGS) if (changes[key]) STATE[key] = YTMLSSettings.read(key, changes[key].newValue);
   if (changes.fontSize) STATE.fontSize = Number(changes.fontSize.newValue) || 32;
 
-  if (changes.readingJapanese || changes.readingEnglish) void refreshLyricsReadings();
+  if (changes.readingJapanese || changes.readingEnglish) void refreshLyricsReadings(true);
   if (changes.trackingPosition) scheduleTrackingRealignment();
   if (changes.manualScrollReturnMs && isManualScrollPaused()) pauseAutoScrollFromUser();
   if (changes.enabled) {
@@ -2051,10 +2051,20 @@ function staggerLyricsIn(scroller) {
   );
 }
 
-// The sheen is its own small element for the moment it runs, not the line's ::after: the time shown
-// over a line under the pointer is its ::after (and the plate behind it its ::before), and pressing
-// a line (the pointer on it) sent that time flying across the line.
+// A pressed line sinks a little, and light spreads in it from where it was pressed. The light is its own
+// small element for the moment it runs, not the line's ::after: the time shown over a line under the
+// pointer is its ::after (and the plate behind it its ::before), and pressing a line sent that time flying.
 let seekFlash = null;
+let linePress = {x: 0, y: 0, at: -1e9};
+if (typeof document !== 'undefined') {
+  document.addEventListener?.(
+    'pointerdown',
+    event => {
+      linePress = {x: event.clientX, y: event.clientY, at: performance.now()};
+    },
+    {capture: true, passive: true}
+  );
+}
 function flashSeekLine(row) {
   if (!row || !playerFeedbackEnabled()) return;
   if (seekFlash) {
@@ -2066,21 +2076,36 @@ function flashSeekLine(row) {
   const sheen = document.createElement('span');
   sheen.className = 'ytmls-seek-sheen';
   sheen.setAttribute('aria-hidden', 'true');
+  const light = document.createElement('i');
+  sheen.append(light);
   row.classList.add('ytmls-seek-flash');
   row.append(sheen);
-  const animation = sheen.animate(
+  // From the pointer; from the start of the line when it was a key.
+  const box = sheen.getBoundingClientRect();
+  const pressed = performance.now() - linePress.at < 1500;
+  const inside = pressed && linePress.x >= box.left && linePress.x <= box.right;
+  const x = inside ? linePress.x - box.left : 24;
+  const y = inside ? Math.max(0, Math.min(box.height, linePress.y - box.top)) : box.height / 2;
+  const reach = Math.max(120, Math.min(420, Math.max(x, box.width - x)));
+  Object.assign(light.style, {
+    left: `${x - reach}px`,
+    top: `${y - reach}px`,
+    width: `${reach * 2}px`,
+    height: `${reach * 2}px`
+  });
+  const animation = light.animate(
     [
-      {transform: 'translateX(0)', opacity: 0},
-      {opacity: 1, offset: 0.18},
-      {transform: 'translateX(250%)', opacity: 0}
+      {transform: 'scale(.08)', opacity: 0},
+      {opacity: 1, offset: 0.2},
+      {transform: 'none', opacity: 0}
     ],
-    {duration: 420, easing: 'ease-out'}
+    {duration: 620, easing: 'cubic-bezier(.2, .7, .4, 1)'}
   );
   seekFlash = {row, sheen, animation};
-  // A small bounce of the line itself (scale: added to the wave's translate, nothing replaced).
+  // (scale: added to the wave's translate, nothing replaced.)
   if (typeof row.animate === 'function') {
-    row.animate([{scale: '1'}, {scale: '1.025', offset: 0.35}, {scale: '1'}], {
-      duration: 360,
+    row.animate([{scale: '1'}, {scale: '.97', offset: 0.3}, {scale: '1'}], {
+      duration: 380,
       easing: 'cubic-bezier(.3, .7, .4, 1)'
     });
   }
@@ -8193,7 +8218,7 @@ function followSavedData(changes) {
   const changed = (key, of = id) =>
     Boolean(changes[key]) && entry(changes[key].oldValue, of) !== entry(changes[key].newValue, of);
   const readings = MANUAL_READINGS_STORAGE_KEY;
-  if (changed(readings) || changed(readings, YTMLSSettings.SHARED_READINGS_ID)) void refreshLyricsReadings();
+  if (changed(readings) || changed(readings, YTMLSSettings.SHARED_READINGS_ID)) void refreshLyricsReadings(true);
   const lyrics = changed(LOCAL_LYRICS_STORAGE_KEY) || changed(PINNED_LYRICS_STORAGE_KEY);
   const words = changed(MANUAL_SEARCH_STORAGE_KEY);
   if (!lyrics && !words) return false;
@@ -10950,6 +10975,96 @@ function ensureVideoListener() {
   startTrackingLoop();
 }
 
+// Feature: lyrics-ease.js
+// ---------- ふりがな・和訳 come and go softly ----------
+// The lines on screen glide from where they were to where the change puts them, and what is new in them
+// fades in; what is taken away fades out first. Only what is on the screen is moved, by its translate.
+const LINE_PARTS = 'rt, .ytmls-extra';
+const LINE_EASE_MS = 380;
+const LINE_FADE_MS = 150;
+
+// The list seen now: the fullscreen view's, or the panel's behind it.
+function shownLyricsList() {
+  const full = typeof practiceFullscreen !== 'undefined' && practiceFullscreen;
+  return full && !full.inert ? full.querySelector('.ytmls-full-list') : listEl;
+}
+function lyricsEaseAllowed(list) {
+  return Boolean(
+    list?.isConnected &&
+    list === shownLyricsList() &&
+    list.clientHeight &&
+    !document.hidden &&
+    typeof playerFeedbackEnabled === 'function' &&
+    playerFeedbackEnabled()
+  );
+}
+function linesOnScreen(list) {
+  const box = list.getBoundingClientRect();
+  const seen = [];
+  for (const row of list.children) {
+    const rect = row.getBoundingClientRect();
+    if (rect.bottom < box.top - 80) continue;
+    if (rect.top > box.bottom + 80) break;
+    seen.push([row, rect.top]);
+  }
+  return seen;
+}
+
+// change: puts the new words in, at once. place: brings the list back to its line (the panel's is told by
+// scheduleTrackingRealignment, before the next picture is drawn).
+function easeLyricsChange(list, change, place = scheduleTrackingRealignment) {
+  if (!lyricsEaseAllowed(list)) {
+    change();
+    place();
+    return;
+  }
+  const before = linesOnScreen(list).map(([row, top]) => {
+    const had = new Set(Array.from(row.querySelectorAll(LINE_PARTS), part => part.textContent));
+    return {row, top, had};
+  });
+  change();
+  place();
+  requestAnimationFrame(() => {
+    if (!list.isConnected) return;
+    cancelLyricsWave(list);
+    const moves = before.map(({row, top}) => top - row.getBoundingClientRect().top);
+    const wave = [];
+    before.forEach(({row, had}, i) => {
+      if (!row.isConnected) return;
+      const timing = {duration: LINE_EASE_MS, easing: 'cubic-bezier(.25, .8, .3, 1)', fill: 'backwards'};
+      if (Math.abs(moves[i]) >= 0.5) {
+        // Kept as a wave is: scrolling by hand, or the next line, takes over from it (tracking.js).
+        const animation = row.animate([{translate: `0 ${moves[i]}px`}, {translate: '0 0'}], timing);
+        const move = {line: row, animation, anchor: row.classList.contains('ytmls-active')};
+        animation.onfinish = () => {
+          if (list.ytmlsWave) list.ytmlsWave = list.ytmlsWave.filter(other => other !== move);
+        };
+        wave.push(move);
+      }
+      for (const part of row.querySelectorAll(LINE_PARTS)) {
+        if (!had.has(part.textContent)) part.animate([{opacity: 0}, {}], {...timing, delay: 70});
+      }
+    });
+    list.ytmlsWave = wave.length ? wave : null;
+  });
+}
+
+// Fades out what is about to be taken away. false: no longer wanted meanwhile (it is shown again).
+async function fadeLineParts(selector, wanted, leaves = () => true) {
+  const list = shownLyricsList();
+  if (!lyricsEaseAllowed(list)) return true;
+  const leaving = [];
+  for (const [row] of linesOnScreen(list)) {
+    for (const part of row.querySelectorAll(selector)) if (leaves(part)) leaving.push(part);
+  }
+  if (!leaving.length) return true;
+  const fades = leaving.map(part => part.animate([{}, {opacity: 0}], {duration: LINE_FADE_MS, fill: 'forwards'}));
+  await new Promise(resolve => setTimeout(resolve, LINE_FADE_MS));
+  if (wanted()) return true;
+  for (const fade of fades) fade.cancel();
+  return false;
+}
+
 // Feature: readings.js
 // Reading annotations are display-only. Never write ruby text into STATE.lines.
 let lyricsReadingGeneration = 0;
@@ -11071,7 +11186,9 @@ const HAS_KANJI = /[\p{Script=Han}々〆ヶ]/u;
 
 // Still being put over the lines (after-reload.js shows the lyrics once they are there).
 let lyricsReadingsBusy = false;
-async function refreshLyricsReadings() {
+// shown: the lines are on the screen already (a switch, a corrected reading): they change together at the end,
+// softly (lyrics-ease.js). A new song's lines get theirs one after another.
+async function refreshLyricsReadings(shown = false) {
   const generation = ++lyricsReadingGeneration;
   if (!listEl) return;
   const list = listEl;
@@ -11079,14 +11196,23 @@ async function refreshLyricsReadings() {
   const rows = Array.from(list.children);
   const ja = STATE.readingJapanese === true;
   const en = STATE.readingEnglish === true;
-  list.dataset.readings = ja || en ? 'on' : 'off';
-  lines.forEach((line, index) => {
-    if (rows[index]) restoreRowText(rows[index], line);
-  });
+  const clear = () => {
+    list.dataset.readings = ja || en ? 'on' : 'off';
+    lines.forEach((line, index) => {
+      if (rows[index]) restoreRowText(rows[index], line);
+    });
+  };
+  const same = () => generation === lyricsReadingGeneration && listEl === list && STATE.lines === lines;
+  const soft = shown && typeof lyricsEaseAllowed === 'function' && lines.length > 0 && Boolean(shownLyricsList());
+  if (!soft) clear();
   ensureReadingEditButton();
   showLyricsReadingStatus('');
   lyricsReadingsBusy = (ja || en) && lines.length > 0;
   if ((!ja && !en) || !lines.length) {
+    if (soft) {
+      if (!(await fadeLineParts('rt', same))) return;
+      easeLyricsChange(list, clear);
+    }
     scheduleTrackingRealignment();
     if (typeof refreshPracticeExtras === 'function') void refreshPracticeExtras();
     return;
@@ -11114,6 +11240,7 @@ async function refreshLyricsReadings() {
     result.status === 'fulfilled' ? result.value : null
   );
   let skipped = false;
+  const later = [];
   for (let index = 0; index < lines.length; index++) {
     if (!current()) return;
     const row = rows[index];
@@ -11136,10 +11263,21 @@ async function refreshLyricsReadings() {
       index,
       occurrence
     );
-    putRowReadings(row, lines[index], text, layoutManualLineReadings(text, merged, ja, en, automatic || []));
+    const put = () =>
+      putRowReadings(row, lines[index], text, layoutManualLineReadings(text, merged, ja, en, automatic || []));
+    if (soft) later.push(put);
+    else put();
     if (index % 8 === 7) await new Promise(resolve => setTimeout(resolve, 0));
   }
   if (!current()) return;
+  if (soft) {
+    const english = part => /[A-Za-z]/.test(part.previousElementSibling?.textContent || '');
+    if (!(await fadeLineParts('rt', current, part => (english(part) ? !en : !ja)))) return;
+    easeLyricsChange(list, () => {
+      clear();
+      for (const put of later) put();
+    });
+  }
   lyricsReadingsBusy = false;
   if (typeof refreshPracticeExtras === 'function') void refreshPracticeExtras();
   let message = '';
@@ -11160,7 +11298,8 @@ function restoreRowText(row, line) {
       delete span.dataset.readingParts;
     });
   } else if (typeof lyricLineTextBox === 'function' && typeof row.replaceChildren === 'function') {
-    row.replaceChildren(lyricLineTextBox(line.text));
+    // With what stands under it (ローマ字・和訳).
+    row.replaceChildren(lyricLineTextBox(line.text), ...row.querySelectorAll(':scope > .ytmls-extra'));
   } else {
     row.textContent = line.text || '♪';
   }
@@ -11533,7 +11672,7 @@ async function openManualReadingEditor() {
       if (!current()) return;
       await showLine();
       saved.textContent = done;
-      refreshLyricsReadings();
+      refreshLyricsReadings(true);
       if (typeof showSavedPop === 'function') showSavedPop();
     } catch (error) {
       if (current()) status.textContent = error.message || '保存できませんでした。もう一度お試しください。';
@@ -12268,7 +12407,7 @@ function applyPracticePrefs() {
   }
   if (changed) {
     applySettings();
-    if (readingsChanged) void refreshLyricsReadings();
+    if (readingsChanged) void refreshLyricsReadings(true);
   }
 }
 function reportPracticeLoadError() {
@@ -12435,7 +12574,13 @@ async function refreshPracticeExtras() {
   if (!list || !practiceCurrent(id, lines) || !practiceLocalReady || !practiceSyncReady) return;
   const stillWanted = () => token === practiceExtrasGeneration && practiceCurrent(id, lines) && list === listEl;
   const prefs = practicePrefs();
-  for (const row of list.children) for (const old of row.querySelectorAll('.ytmls-extra')) old.remove();
+  // What stays is left as it is: taken out and put in again, the lines jumped each time.
+  const off = [prefs.showRomaji ? '' : '.ytmls-romaji', prefs.showTranslation ? '' : '.ytmls-translation'];
+  const gone = off.filter(Boolean).join();
+  if (gone && list.querySelector?.(gone)) {
+    if (!(await fadeLineParts(gone, stillWanted))) return;
+    easeLyricsChange(list, () => list.querySelectorAll(gone).forEach(old => old.remove()));
+  }
   if (prefs.showRomaji && !(await addRomajiLines(list, lines, stillWanted))) return;
   if (prefs.showTranslation && typeof prepareLyricsTranslation === 'function') {
     if (!(await addTranslationLines(list, lines, id, stillWanted))) return;
@@ -12444,12 +12589,29 @@ async function refreshPracticeExtras() {
   scheduleTrackingRealignment();
 }
 
+// Together, a few times a second at most: every line's coming moves the ones below it.
+function extraLinesFor(list, kind, lang = '') {
+  let waiting = [];
+  let putAt = performance.now();
+  const put = () => {
+    const lines = waiting.splice(0);
+    putAt = performance.now();
+    if (lines.length) easeLyricsChange(list, () => lines.forEach(([row, text]) => addExtraLine(row, kind, text, lang)));
+  };
+  const add = (row, text) => {
+    if (row.querySelector(`.ytmls-${kind}`)?.textContent !== text) waiting.push([row, text]);
+    if (performance.now() - putAt > 300) put();
+  };
+  return {add, put};
+}
 function addExtraLine(row, kind, text, lang = '') {
+  row.querySelector(`.ytmls-${kind}`)?.remove();
   const el = document.createElement('span');
   el.className = `ytmls-extra ytmls-${kind}`;
   if (lang) el.lang = lang;
   el.textContent = text;
-  row.append(el);
+  // ローマ字 above 和訳.
+  row.insertBefore(el, kind === 'romaji' ? row.querySelector('.ytmls-translation') : null);
 }
 
 async function romajiFor(text, tokenizer) {
@@ -12475,6 +12637,7 @@ async function addRomajiLines(list, lines, stillWanted) {
   }
   if (!stillWanted()) return false;
   if (!tokenizer) return true;
+  const extras = extraLinesFor(list, 'romaji');
   for (let i = 0; i < lines.length; i++) {
     const row = list.children[i];
     const text = lines[i].text || '';
@@ -12482,12 +12645,13 @@ async function addRomajiLines(list, lines, stillWanted) {
     try {
       const romaji = await romajiFor(text, tokenizer);
       if (!stillWanted()) return false;
-      if (romaji) addExtraLine(row, 'romaji', romaji);
+      if (romaji) extras.add(row, romaji);
     } catch (_) {
       showLyricsReadingStatus('一部のローマ字を生成できませんでした', {hideAfter: 8000});
       if (!stillWanted()) return false;
     }
   }
+  extras.put();
   return true;
 }
 
@@ -12502,6 +12666,7 @@ async function addTranslationLines(list, lines, id, stillWanted) {
     if (own) showTranslationNotice(prep.error);
     return true;
   }
+  const extras = extraLinesFor(list, 'translation', 'ja');
   for (let i = 0; i < lines.length; i++) {
     const row = list.children[i];
     const text = lines[i]?.text || '';
@@ -12510,12 +12675,14 @@ async function addTranslationLines(list, lines, id, stillWanted) {
     try {
       translated = await translateLyricsLine(prep.source, text);
     } catch (_) {
+      extras.put();
       sayTranslationFailed(prep, own);
       return true;
     }
     if (!stillWanted()) return false;
-    if (translated && translated !== text) addExtraLine(row, 'translation', translated, 'ja');
+    if (translated && translated !== text) extras.add(row, translated);
   }
+  extras.put();
   return true;
 }
 
@@ -13234,10 +13401,10 @@ function updatePracticeFullscreenHeader(box) {
           }
         : null;
       cover.src = large || base;
-      globalThis.ytmlsCrossfadeImage?.(cover, old);
-      // With the crossfade, a short grow from 96% (scale: added to the pause's transform, not replacing it).
+      const slides = globalThis.ytmlsCrossfadeImage?.(cover, old);
+      // With a plain crossfade, a short grow from 96% (scale: added to the pause's transform, not replacing it).
       // Not melted into the window: it has no edges there to grow.
-      if (old && !box.melt && playerFeedbackEnabled() && typeof cover.animate === 'function') {
+      if (old && !slides && !box.melt && playerFeedbackEnabled() && typeof cover.animate === 'function') {
         cover.animate([{scale: '.96'}, {scale: '1'}], {duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)'});
       }
     } else {
@@ -13357,6 +13524,39 @@ function setPracticeNoLyrics(box, value, list) {
     );
   }
 }
+// The same lines with something new in them (ふりがな, 和訳): only the rows that changed, softly.
+function updateFullscreenLines(box, list) {
+  const rows = listEl?.children;
+  if (
+    !STATE.lines.length ||
+    STATE.lines !== box.renderedLines ||
+    STATE.displayedVideoId !== box.renderedVideoId ||
+    practiceVideoId() !== box.renderedVideoId ||
+    list.children.length !== STATE.lines.length ||
+    rows?.length !== STATE.lines.length ||
+    typeof easeLyricsChange !== 'function'
+  ) {
+    return false;
+  }
+  const changed = [];
+  for (let i = 0; i < rows.length; i++) {
+    // The text with its readings and what stands under it, in the order they come in.
+    const shape = row => Array.from(row.querySelectorAll('rt, .ytmls-extra'), part => part.textContent).join('\n');
+    if (list.children[i].textContent !== rows[i].textContent || shape(list.children[i]) !== shape(rows[i]))
+      changed.push(i);
+  }
+  if (!changed.length) return true;
+  const change = () => {
+    for (const i of changed) {
+      list.children[i].replaceChildren(...Array.from(rows[i].childNodes, node => node.cloneNode(true)));
+    }
+  };
+  easeLyricsChange(list, change, () => {
+    const row = list.children[practiceFullIndex];
+    if (row && performance.now() >= (box.manualUntil || 0)) scrollFullscreenTo(box, list, row, false);
+  });
+  return true;
+}
 function refreshPracticeFullscreen() {
   const box = practiceFullscreen;
   if (!box || box.inert) return;
@@ -13374,6 +13574,7 @@ function refreshPracticeFullscreen() {
     STATE.lines.length ? '' : STATE.isSearching ? 'searching' : STATE.statusText || ''
   ].join(':');
   const list = box.querySelector('.ytmls-full-list');
+  if (sig !== practiceFullSignature && updateFullscreenLines(box, list)) practiceFullSignature = sig;
   if (sig !== practiceFullSignature) {
     practiceFullSignature = sig;
     practiceFullIndex = -1;

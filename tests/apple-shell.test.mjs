@@ -918,7 +918,7 @@ test('song change: the old background stays until the new one has faded in, and 
     /if \(image\.crossOrigin\) \{ image\.removeAttribute\('crossorigin'\); image\.src = art; return; \}\n      layer\.remove\(\); ambientLayers\.delete\(layer\);/
   );
   assert.match(js, /globalThis\.ytmlsCrossfadeImage = crossfadeImage;/);
-  assert.match(js, /attributeFilter: \['src'\], attributeOldValue: true/);
+  assert.match(js, /attributeFilter: \['src'\]/);
   assert.match(
     css,
     /html\.music-glass ytmusic-player #song-image img\.ytmls-cover-ghost\.is-leaving \{ opacity: 0 !important; \}/

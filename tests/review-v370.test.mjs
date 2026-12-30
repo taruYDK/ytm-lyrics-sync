@@ -1074,7 +1074,7 @@ test('Apple-style toolbar motions: play/pause morph, 次へ/前へ slide, artwor
   assert.match(js, /const level = String\(muted \|\| volume === 0 \? 0 : volume < 34 \? 1 : volume < 67 \? 2 : 3\);/);
   assert.match(
     js,
-    /page\.animate\(\[\{opacity: 0, transform: 'translateY\(14px\)'\}, \{opacity: 1, transform: 'none'\}\]/
+    /page\.animate\(\[\{opacity: 0, transform: coverFlying\(\) \? 'none' : 'translateY\(14px\)'\}, \{opacity: 1, transform: 'none'\}\]/
   );
   assert.match(
     js,

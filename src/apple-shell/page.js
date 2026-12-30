@@ -356,7 +356,8 @@ addEventListener(
       if (!page || typeof page.animate !== 'function') return;
       page.animate(
         [
-          {opacity: 0, transform: 'translateY(14px)'},
+          // A cover on its way there (cover-flight.js) needs its place to stand still.
+          {opacity: 0, transform: coverFlying() ? 'none' : 'translateY(14px)'},
           {opacity: 1, transform: 'none'}
         ],
         {duration: 340, easing: 'cubic-bezier(.2, .8, .3, 1)'}

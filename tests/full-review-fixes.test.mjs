@@ -763,15 +763,12 @@ test('fullscreen song change: title and artist come in from 96%, the cover grows
   );
 });
 
-test("line press: a glass sheen across the line and a small bounce; pause: the lyrics settle over the sound's fade", () => {
+test("line press: light from where it was pressed, and the line sinks a little; pause: the lyrics settle over the sound's fade", () => {
   assert.match(
     read('src/content/player-motion.js'),
-    /row\.animate\(\[\{scale: '1'\}, \{scale: '1\.025', offset: \.35\}, \{scale: '1'\}\]/
+    /row\.animate\(\[\{scale: '1'\}, \{scale: '\.97', offset: \.3\}, \{scale: '1'\}\]/
   );
-  assert.match(
-    read('extension/styles/extra-motion.css'),
-    /linear-gradient\(90deg, transparent, rgb\(255 255 255 \/ \.16\), transparent\);/
-  );
+  assert.match(read('extension/styles/extra-motion.css'), /\.ytmls-seek-sheen > i \{[^}]*radial-gradient\(/);
   assert.match(read('extension/page/space-playback.js'), /setProperty\('--ytmls-pause-fade', `\$\{fadeMs\}ms`\)/);
   const css = read('extension/styles/apple-shell.css');
   assert.match(
@@ -826,7 +823,7 @@ test('fullscreen "…" menu goes back to the panel also when the panel is off th
 test("line press sheen: its own small element, not the line's ::after (the time shown over the line under the pointer)", () => {
   const motion = read('src/content/player-motion.js');
   assert.match(motion, /sheen\.className = 'ytmls-seek-sheen';/);
-  assert.match(motion, /const animation = sheen\.animate\(\[/);
+  assert.match(motion, /const animation = light\.animate\(\[/);
   assert.doesNotMatch(motion, /pseudoElement: '::after'/);
   const css = read('extension/styles/extra-motion.css');
   assert.match(css, /\.ytmls-seek-flash > \.ytmls-seek-sheen \{/);
