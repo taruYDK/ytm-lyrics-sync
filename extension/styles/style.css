@@ -2529,7 +2529,6 @@ html #ytmls-fullscreen .ytmls-full-queue-button.ytmls-full-close:not(#_) svg {
     0 18px 50px rgb(0 0 0 / 0.4);
   backdrop-filter: blur(36px) saturate(160%) brightness(0.7);
   color: #fff;
-  transform-origin: top right;
 }
 @media (prefers-reduced-transparency: reduce) {
   .ytmls-full-queue {
@@ -2583,7 +2582,7 @@ html #ytmls-fullscreen .ytmls-full-queue-button.ytmls-full-close:not(#_) svg {
   font: inherit;
   text-align: start;
   cursor: pointer;
-  contain-intrinsic-size: auto 56px;
+  contain-intrinsic-size: auto 44px; /* the picture: with the padding, a row not yet drawn is 56px too */
   content-visibility: auto;
 }
 #ytmls-fullscreen .ytmls-full-queue-song:hover {

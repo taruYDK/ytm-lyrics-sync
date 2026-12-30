@@ -11,6 +11,12 @@ test('全画面の次のコンテンツ: Escape closes the list first, the page�
   assert.match(queue, /song\.item\.querySelector\('ytmusic-play-button-renderer'\)\?\.click\(\)/);
   assert.match(queue, /if \(signature === queue\.signature\) return;/, 'not made anew every second');
   assert.match(read('extension/styles/style.css'), /\.ytmls-full-queue-list \{[^}]*scrollbar-width: none;/);
+  assert.match(queue, /glassMorph\(panel, box\.queueButton\);/, 'grows out of its button, as the menus do');
+  assert.match(
+    queue,
+    /if \(playerFeedbackEnabled\(\)\) cascadeFullscreenQueue\(list\);/,
+    '画面のアニメーション off: at once'
+  );
   assert.match(queue, /item => !item\.closest\('#counterpart-renderer'\)/);
 });
 

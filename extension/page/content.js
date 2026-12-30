@@ -14881,15 +14881,24 @@ function openFullscreenQueue(box) {
   // The playing song near the top, with the one before it still in sight.
   const now = list.querySelector('[aria-current]');
   if (now) list.scrollTop = now.offsetTop - now.offsetHeight;
-  if (playerFeedbackEnabled()) {
-    panel.animate(
+  glassMorph(panel, box.queueButton);
+  if (playerFeedbackEnabled()) cascadeFullscreenQueue(list);
+}
+// While the glass opens out of the button, the songs in sight come in one after another, each a little
+// after the one above, and settle softly.
+function cascadeFullscreenQueue(list) {
+  const top = list.scrollTop;
+  const bottom = top + list.clientHeight;
+  const seen = [...list.children].filter(row => row.offsetTop + row.offsetHeight > top && row.offsetTop < bottom);
+  seen.forEach((row, index) => {
+    row.animate(
       [
-        {opacity: 0, transform: 'scale(.96)'},
+        {opacity: 0, transform: 'translate(26px, 14px) scale(.96)'},
         {opacity: 1, transform: 'none'}
       ],
-      {duration: 180, easing: 'cubic-bezier(.2,.8,.3,1)'}
+      {duration: 480, delay: 90 + index * 34, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards'}
     );
-  }
+  });
 }
 function closeFullscreenQueue(box) {
   const panel = box.queue?.panel;
@@ -14898,14 +14907,7 @@ function closeFullscreenQueue(box) {
   box.queue = null;
   box.queueButton.setAttribute('aria-expanded', 'false');
   panel.inert = true;
-  if (!playerFeedbackEnabled()) {
-    panel.remove();
-    return;
-  }
-  const gone = () => panel.remove();
-  panel
-    .animate([{opacity: 1}, {opacity: 0}], {duration: 140, easing: 'ease-in', fill: 'forwards'})
-    .finished.then(gone, gone);
+  glassMorph(panel, box.queueButton, {closing: true, onDone: () => panel.remove()});
 }
 
 // Called about once a second with the view's slow round (fullscreen-now.js): made anew only when the
