@@ -261,7 +261,10 @@ function handlePracticeFullscreenSpace(event) {
   }
   // Reached with the keyboard: Space presses the "…" menu's rows, the next-song card and 曲／動画／歌詞. After a click
   // on them it still plays and pauses.
-  if (target?.matches?.(':focus-visible') && target.closest('#ytmls-more, .ytmls-outro-next, .ytmls-full-video'))
+  if (
+    target?.matches?.(':focus-visible') &&
+    target.closest('#ytmls-more, .ytmls-outro-next, .ytmls-full-video, .ytmls-full-queue')
+  )
     return;
   box.spaceHandled = true;
   event.preventDefault();

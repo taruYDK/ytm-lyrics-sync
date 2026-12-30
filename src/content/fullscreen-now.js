@@ -290,6 +290,7 @@ function fadeFullscreenControlsWhenStill(box) {
     box.nowSeeking() ||
     // (Resting on the corners' buttons, or focus left on them, is no use: they fade as well, data-still.)
     box.moreMenu?.open ||
+    box.queue ||
     box.querySelector('.ytmls-full-now :focus-visible') ||
     (box.querySelector('.ytmls-full-now:hover') && !box.querySelector('.ytmls-full-cover:hover'));
   const wake = () => {
@@ -463,6 +464,7 @@ function updateFullscreenNowPlaying(box, now = false) {
     updateFullscreenStar(box);
     updateFullscreenModes(box);
     updateFullscreenVideoButtons(box);
+    if (box.queueButton) updateFullscreenQueue(box);
   }
   const media = getVideoElement();
   updateFullscreenTimes(box, progress, media);

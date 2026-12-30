@@ -130,7 +130,7 @@ test('fullscreen: 閉じる and A−/A+ show only with the pointer near them (or
   assert.match(js, /const PRACTICE_NEAR_PX=120;/);
   assert.match(
     js,
-    /setNear\('nearSize',near\(toolbar,e\.clientX,e\.clientY\)\);setNear\('nearClose',near\(close,e\.clientX,e\.clientY\)\|\|Boolean\(box\.moreMenu&&near\(box\.moreMenu,e\.clientX,e\.clientY\)\)\)/
+    /setNear\('nearSize',near\(toolbar,e\.clientX,e\.clientY\)\);setNear\('nearClose',near\(close,e\.clientX,e\.clientY\)\|\|Boolean\(box\.moreMenu&&near\(box\.moreMenu,e\.clientX,e\.clientY\)\)\|\|Boolean\(box\.queueButton&&near\(box\.queueButton,e\.clientX,e\.clientY\)\)\|\|Boolean\(box\.queue\)\)/
   );
   assert.match(
     js,

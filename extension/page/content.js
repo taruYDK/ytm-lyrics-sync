@@ -221,6 +221,122 @@ function layoutManualLineReadings(text, ranges, ja = true, en = true, automatic 
   );
 }
 
+// ---------- Readings for every song ----------
+// A corrected word, not a line: {text: '宇宙', start: 0, end: 2, reading: 'そら'}. It is used where the word
+// stands by itself, not as a part of another one (行 in 行動, 翔 in 翔ぶ).
+const READING_KANJI = /[\p{Script=Han}々〆ヶ]/u;
+
+// Where the dictionary's words lie in the text.
+function tokenSpans(text, tokens) {
+  const spans = [];
+  let cursor = 0;
+  for (const token of tokens || []) {
+    const surface = String(token.surface_form || '');
+    const start = surface ? text.indexOf(surface, cursor) : -1;
+    if (start < 0) continue;
+    cursor = start + surface.length;
+    spans.push({start, end: cursor});
+  }
+  return spans;
+}
+function sharedWordFits(text, start, end, spans) {
+  const before = text[start - 1] || '';
+  const after = text[end] || '';
+  const word = text.slice(start, end);
+  if (!READING_KANJI.test(word)) return !/[A-Za-z'’]/.test(before) && !/[A-Za-z]/.test(after);
+  if (spans.some(span => span.start === start) && spans.some(span => span.end === end)) return true;
+  // Split another way there (a name): two kanji or more with no other kanji beside them are the word still.
+  return (word.match(/[\p{Script=Han}々〆ヶ]/gu) || []).length > 1 && !READING_KANJI.test(before + after);
+}
+// The automatic readings with those words' own in their place. tokens: the dictionary's words of the text;
+// without them (furigana off) only the English words are looked for.
+function applySharedReadings(text, automatic, entries, tokens, en = true) {
+  const spans = tokenSpans(text, tokens);
+  const lower = text.toLowerCase();
+  const taken = [];
+  const ranges = [];
+  // The longer word first: 宇宙船 before 宇宙.
+  for (const {text: word, reading} of [...(entries || [])].sort((a, b) => b.text.length - a.text.length)) {
+    const kanji = READING_KANJI.test(word);
+    if (!word || (kanji ? !tokens : !en)) continue;
+    const find = word.toLowerCase();
+    for (let start = lower.indexOf(find); start >= 0; start = lower.indexOf(find, start + 1)) {
+      const end = start + word.length;
+      if (taken.some(other => other.start < end && other.end > start)) continue;
+      if (!sharedWordFits(text, start, end, spans)) continue;
+      taken.push({start, end});
+      const line = {lineIndex: 0, start: 0, end: word.length, reading};
+      for (const part of layoutManualLineReadings(word, [line])) {
+        ranges.push({start: start + part.start, end: start + part.end, reading: part.reading});
+      }
+    }
+  }
+  if (!ranges.length) return automatic;
+  const kept = automatic.filter(range => !taken.some(word => word.start < range.end && word.end > range.start));
+  return [...kept, ...ranges].sort((a, b) => a.start - b.start);
+}
+// Which of the words are used in the text.
+function sharedReadingsIn(text, entries, tokens) {
+  const spans = tokenSpans(text, tokens);
+  const lower = text.toLowerCase();
+  return (entries || []).filter(({text: word}) => {
+    const find = word.toLowerCase();
+    for (let start = lower.indexOf(find); start >= 0; start = lower.indexOf(find, start + 1)) {
+      if (sharedWordFits(text, start, start + word.length, spans)) return true;
+    }
+    return false;
+  });
+}
+// The words a line's new reading changes, each with the kana the dictionary counts to it (行く, not 行).
+// null: the reading does not follow the line (its own kana were changed too), so it has no words.
+function wordsOfNewReading(text, reading, automatic, tokens) {
+  const line = {lineIndex: 0, start: 0, end: text.length, reading};
+  const laid = layoutManualLineReadings(text, [line], true, true, automatic);
+  const read = (ranges, start, end) => {
+    let out = '';
+    let at = start;
+    for (const range of ranges) {
+      if (range.start < start || range.end > end) continue;
+      out += text.slice(at, range.start) + (range.reading || text.slice(range.start, range.end));
+      at = range.end;
+    }
+    return out + text.slice(at, end);
+  };
+  if (toReadingHiragana(read(laid, 0, text.length)) !== toReadingHiragana(reading)) return null;
+  const spans = tokenSpans(text, tokens);
+  const words = [];
+  for (const range of laid) {
+    let {start, end} = range;
+    for (const span of spans) {
+      if (span.start < end && span.end > start) {
+        start = Math.min(start, span.start);
+        end = Math.max(end, span.end);
+      }
+    }
+    if (read(laid, start, end) === read(automatic, start, end)) continue;
+    // The words at either end that keep their reading are left out: 宇宙 of 宇宙旅行.
+    let now = read(laid, start, end);
+    const inside = spans.filter(span => span.start >= start && span.end <= end);
+    while (inside.length > 1) {
+      const last = inside.at(-1);
+      const old = read(automatic, last.start, last.end);
+      if (now.length <= old.length || !now.endsWith(old)) break;
+      inside.pop();
+      now = now.slice(0, -old.length);
+      end = last.start;
+    }
+    while (inside.length > 1) {
+      const old = read(automatic, inside[0].start, inside[0].end);
+      if (now.length <= old.length || !now.startsWith(old)) break;
+      start = inside.shift().end;
+      now = now.slice(old.length);
+    }
+    const word = text.slice(start, end);
+    if (!words.some(other => other.text === word)) words.push({text: word, start: 0, end: word.length, reading: now});
+  }
+  return words;
+}
+
 function readingSegmentProgressCss(start, end, length) {
   if (!(length > 0) || !(end > start)) return '0%';
   return `clamp(0%, calc((var(--ytmls-word-progress, 0%) - ${(start / length) * 100}%) * ${length / (end - start)}), 100%)`;
@@ -415,6 +531,7 @@ const PAGE_SETTINGS = [
   'fullscreenFontScale',
   'lyricsWeight',
   'lyricsSpacing',
+  'backdropLight',
   'providerOrder',
   'providerEnabled'
 ];
@@ -1048,6 +1165,15 @@ function applyLyricsTypeSettings() {
   if (changed && typeof scheduleTrackingRealignment === 'function') scheduleTrackingRealignment();
 }
 
+// 背景の明るさ: a mark on the page, for the ones that paint the cover's background (apple-shell's ambient.js,
+// music-glass.js), who paint it anew when it changes.
+function applyBackdropLight() {
+  const root = typeof document === 'undefined' ? null : document.documentElement;
+  if (!root?.dataset || (root.dataset.ytmlsBackdrop || 'normal') === STATE.backdropLight) return;
+  root.dataset.ytmlsBackdrop = STATE.backdropLight;
+  document.dispatchEvent(new Event('ytmls-backdrop-light'));
+}
+
 // Saved by versions before this one and used by nothing now: cleared when found (trackingEnabled:
 // the 読むモード switch; lyrics always follow playback).
 const OLD_SETTINGS = ['trackingMode', 'scrollReturnDelay', 'sourcePreference', 'timingOffsetMs'];
@@ -1085,6 +1211,7 @@ function applyLoadedSettings(data) {
   for (const key of PAGE_SETTINGS) STATE[key] = YTMLSSettings.read(key, data[key]);
   STATE.settingsLoaded = true;
   applyLyricsTypeSettings();
+  applyBackdropLight();
   clearOldSettings(data);
   if ((data.uiVersion || 0) < 6) {
     STATE.fontSize = 32;
@@ -1181,6 +1308,7 @@ function applySettingChanges(changes) {
   if (changes.wordGlow || changes.showAvToggle || changes.playerLook || changes.fullscreenVideoPlace) applySettings();
   if (changes.shuffleOpens) applySettings();
   if (changes.lyricsWeight || changes.lyricsSpacing) applyLyricsTypeSettings();
+  if (changes.backdropLight) applyBackdropLight();
   // Turned on in the outro: the card comes now; turned off: it goes.
   if (changes.outroNextSong && typeof showOutroNext === 'function') {
     void showOutroNext(STATE.outroNextSong && nextSongDue());
@@ -8061,9 +8189,11 @@ function followSavedData(changes) {
   const id = String(getAuthoritativeVideoId() || '');
   const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
   if (!id || String(info?.videoId || '') !== id) return false;
-  const entry = map => JSON.stringify(map?.[id] || null);
-  const changed = key => Boolean(changes[key]) && entry(changes[key].oldValue) !== entry(changes[key].newValue);
-  if (changed(MANUAL_READINGS_STORAGE_KEY)) void refreshLyricsReadings();
+  const entry = (map, of) => JSON.stringify(map?.[of] || null);
+  const changed = (key, of = id) =>
+    Boolean(changes[key]) && entry(changes[key].oldValue, of) !== entry(changes[key].newValue, of);
+  const readings = MANUAL_READINGS_STORAGE_KEY;
+  if (changed(readings) || changed(readings, YTMLSSettings.SHARED_READINGS_ID)) void refreshLyricsReadings();
   const lyrics = changed(LOCAL_LYRICS_STORAGE_KEY) || changed(PINNED_LYRICS_STORAGE_KEY);
   const words = changed(MANUAL_SEARCH_STORAGE_KEY);
   if (!lyrics && !words) return false;
@@ -10970,7 +11100,8 @@ async function refreshLyricsReadings() {
   const loaded = await Promise.allSettled([
     needsJapanese ? getJapaneseReadingTokenizer() : null,
     needsEnglish ? getEnglishReadings(texts) : null,
-    loadManualReadings(videoId)
+    loadManualReadings(videoId),
+    loadSharedReadings()
   ]);
   const current = () =>
     generation === lyricsReadingGeneration &&
@@ -10979,7 +11110,9 @@ async function refreshLyricsReadings() {
     !STATE.contextInvalidated &&
     (!videoId || String(getAuthoritativeVideoId() || '') === videoId);
   if (!current()) return;
-  const [tokenizer, dictionary, manual] = loaded.map(result => (result.status === 'fulfilled' ? result.value : null));
+  const [tokenizer, dictionary, manual, shared] = loaded.map(result =>
+    result.status === 'fulfilled' ? result.value : null
+  );
   let skipped = false;
   for (let index = 0; index < lines.length; index++) {
     if (!current()) return;
@@ -10990,7 +11123,7 @@ async function refreshLyricsReadings() {
       skipped = true;
       continue;
     }
-    const automatic = await cachedLineReadings(text, tokenizer, dictionary);
+    const automatic = await cachedLineReadings(text, tokenizer, dictionary, shared || []);
     if (!automatic) skipped = true;
     if (!current()) return;
     const occurrence = texts.slice(0, index).filter(other => other === text).length;
@@ -11049,21 +11182,28 @@ function putRowReadings(row, line, text, ranges) {
 
 // The readings the dictionaries give a line. A Japanese token may contain Latin letters: its reading in
 // context comes first, and an English one that overlaps it is left out.
-async function automaticReadings(text, tokenizer, dictionary) {
+// shared: the user's own readings for every song, which come before the dictionaries'.
+async function automaticReadings(text, tokenizer, dictionary, shared = []) {
+  const tokens = tokenizer ? await tokenizer.tokenize(text) : null;
   const ranges = [
-    ...(tokenizer ? japaneseReadingRanges(text, await tokenizer.tokenize(text)) : []),
+    ...(tokens ? japaneseReadingRanges(text, tokens) : []),
     ...(dictionary ? englishReadingRanges(text, dictionary) : [])
   ].sort((a, b) => a.start - b.start);
-  return ranges.filter((range, index) => !ranges.slice(0, index).some(previous => previous.end > range.start));
+  const own = ranges.filter((range, index) => !ranges.slice(0, index).some(previous => previous.end > range.start));
+  return shared.length ? applySharedReadings(text, own, shared, tokens, Boolean(dictionary)) : own;
 }
 
 // null when they could not be made.
-async function cachedLineReadings(text, tokenizer, dictionary) {
+let cachedSharedReadings = '[]';
+async function cachedLineReadings(text, tokenizer, dictionary, shared) {
+  const words = JSON.stringify(shared);
+  if (words !== cachedSharedReadings) lyricsReadingCache.clear();
+  cachedSharedReadings = words;
   const key = `${Boolean(tokenizer)}:${Boolean(dictionary)}:${text}`;
   const known = lyricsReadingCache.get(key);
   if (known) return known;
   try {
-    const ranges = await automaticReadings(text, HAS_KANJI.test(text) ? tokenizer : null, dictionary);
+    const ranges = await automaticReadings(text, HAS_KANJI.test(text) ? tokenizer : null, dictionary, shared);
     lyricsReadingCache.set(key, ranges);
     if (lyricsReadingCache.size > 250) lyricsReadingCache.delete(lyricsReadingCache.keys().next().value);
     return ranges;
@@ -11084,6 +11224,11 @@ const MANUAL_READINGS_STORAGE_KEY = 'ytmlsManualReadingsV256';
 function loadManualReadings(videoId) {
   if (!videoId) return Promise.resolve([]);
   return sendUserDataMutation({action: 'readReadings', videoId}).then(data => data.entries || []);
+}
+// The readings for every song lie beside the songs' own, under a name no song has (so a backup, a deletion
+// and its undo treat them like a song's).
+async function loadSharedReadings() {
+  return loadManualReadings(YTMLSSettings.SHARED_READINGS_ID);
 }
 
 function canEditLyricsReadings() {
@@ -11131,8 +11276,32 @@ function ensureReadingEditButton() {
   lyricsToolsEl.querySelector('#ytmls-lyrics-menu')?.insertBefore(button, editLyricsButtonEl?.nextSibling || null);
 }
 
+// Whether 保存 is for this song or for every song: kept while the page is open.
+let readingsForAllSongs = false;
+function buildReadingScope() {
+  const scope = panelPart('div', {className: 'ytmls-reading-scope'});
+  scope.setAttribute('role', 'group');
+  scope.setAttribute('aria-label', '直した読みを使う曲');
+  for (const [name, all] of [
+    ['この曲だけ', false],
+    ['すべての曲', true]
+  ]) {
+    const button = panelPart('button', {type: 'button', textContent: name});
+    button.setAttribute('aria-pressed', String(readingsForAllSongs === all));
+    button.addEventListener('click', () => {
+      readingsForAllSongs = all;
+      for (const other of scope.querySelectorAll('button')) {
+        other.setAttribute('aria-pressed', String(other === button));
+      }
+    });
+    scope.append(button);
+  }
+  return scope;
+}
+
 // The line itself, large with its reading over it as in the lyrics, between ‹ and ›; pressing it opens the
-// list of lines (the select lies over it, unseen). Under it the reading to write, then the buttons.
+// list of lines (the select lies over it, unseen). Under it the reading to write, then for which songs and
+// the buttons.
 function buildReadingEditor(lines) {
   const lineSelect = panelPart('select', {id: 'ytmls-reading-line'});
   lineSelect.setAttribute('aria-label', '編集する行');
@@ -11170,7 +11339,14 @@ function buildReadingEditor(lines) {
     'form',
     {id: 'ytmls-reading-form'},
     panelPart('div', {className: 'ytmls-reading-lines'}, back, stage, on),
-    panelPart('div', {className: 'ytmls-reading-actions'}, pillField('ruby', reading), reset, save),
+    panelPart(
+      'div',
+      {className: 'ytmls-reading-actions'},
+      pillField('ruby', reading),
+      buildReadingScope(),
+      reset,
+      save
+    ),
     status
   );
   return {form, lineSelect, back, on, place, reading, preview, reset, save, status};
@@ -11221,13 +11397,14 @@ async function openManualReadingEditor() {
   };
 
   setBusy(true);
-  const [manual, japanese, english] = await Promise.allSettled([
+  const [manual, japanese, english, everySong] = await Promise.allSettled([
     loadManualReadings(videoId),
     getJapaneseReadingTokenizer(),
-    getEnglishReadings(lines.map(line => editableLineText(line)))
+    getEnglishReadings(lines.map(line => editableLineText(line))),
+    loadSharedReadings()
   ]);
   if (!current()) return;
-  if (manual.status === 'rejected') {
+  if (manual.status === 'rejected' || everySong.status === 'rejected') {
     status.textContent = '読み込みに失敗しました。閉じてから再度お試しください。';
     return;
   }
@@ -11236,6 +11413,7 @@ async function openManualReadingEditor() {
   // What the storage holds (a save checks that it has not changed), and the same made ready for editing.
   let loadedEntries = manual.value;
   let entries = readingEntriesPerLine(loadedEntries, lines);
+  let shared = everySong.value;
 
   const lineIndex = () => Number(lineSelect.value);
   const lineText = () => editableLineText(lines[lineIndex()]);
@@ -11250,6 +11428,9 @@ async function openManualReadingEditor() {
   };
 
   let automatic = [];
+  // The dictionary's words of the line, and the readings for every song that it uses.
+  let tokens = null;
+  let sharedHere = [];
   // What was typed on a line and not saved yet: still there when coming back to the line.
   const drafts = new Map();
   lyricsToolsPaneUnsaved = () => drafts.size > 0;
@@ -11272,8 +11453,14 @@ async function openManualReadingEditor() {
   };
   const showState = () => {
     const own = entries.some(isForLine);
-    saved.textContent = drafts.has(lineIndex()) ? '未保存' : own ? '直した読み' : '自動の読み';
-    reset.hidden = !own;
+    saved.textContent = drafts.has(lineIndex())
+      ? '未保存'
+      : own
+        ? '直した読み'
+        : sharedHere.length
+          ? 'すべての曲で直した読み'
+          : '自動の読み';
+    reset.hidden = !own && !sharedHere.length;
   };
   let shownLine = 0;
   const showLine = async () => {
@@ -11283,10 +11470,14 @@ async function openManualReadingEditor() {
     on.disabled = nextLine(1) < 0;
     place.textContent = `${lineIndex() + 1} / ${lines.length}`;
     const text = lineText();
-    const found = await automaticReadings(text, tokenizer, dictionary).catch(() => []);
+    const words = tokenizer && HAS_KANJI.test(text) ? await tokenizer.tokenize(text).catch(() => null) : null;
+    const kept = words && {tokenize: async () => words};
+    const found = await automaticReadings(text, kept, dictionary, shared).catch(() => []);
     if (showing !== shownLine || !current()) return;
     reading.disabled = save.disabled = false;
     automatic = found;
+    tokens = words;
+    sharedHere = sharedReadingsIn(text, shared, tokens);
     const whole = entries.findLast(entry => isForLine(entry) && entry.start === 0 && entry.end === text.length);
     const merged = () => mergeManualReadings(text, automatic, entries, true, true, lineIndex(), occurrence());
     reading.value = whole
@@ -11307,27 +11498,37 @@ async function openManualReadingEditor() {
     if (lost && current()) reading.focus();
   };
   // done: said beside the title, so the pane keeps its height.
-  const saveEntries = async (next, done) => {
+  const keepReadings = (id, before, next, title, artist) =>
+    sendUserDataMutation({
+      action: 'entry',
+      key: MANUAL_READINGS_STORAGE_KEY,
+      videoId: id,
+      expectedEntries: before,
+      entry: next.length ? {entries: next, title, artist, updatedAt: Date.now()} : null
+    });
+  // next: this song's; nextShared: those for every song (left out: as they are).
+  const saveEntries = async (next, done, nextShared = shared) => {
     status.textContent = '';
     if (!current()) {
       status.textContent = '曲や歌詞が変わりました。編集画面を開き直してください。';
       return;
     }
-    if (next.length > 2000) {
+    if (next.length > 2000 || nextShared.length > 2000) {
       status.textContent = '保存できる修正件数を超えました。';
       return;
     }
     setBusy(true);
     try {
-      const {title = '', artist = ''} = STATE.activeBaseInfo || STATE.activeSearchInfo || {};
-      await sendUserDataMutation({
-        action: 'entry',
-        key: MANUAL_READINGS_STORAGE_KEY,
-        videoId,
-        expectedEntries: loadedEntries,
-        entry: next.length ? {entries: next, title: title || '', artist: artist || '', updatedAt: Date.now()} : null
-      });
-      loadedEntries = entries = next;
+      if (nextShared !== shared) {
+        const words = nextShared.map(entry => entry.text).join('・');
+        await keepReadings(YTMLSSettings.SHARED_READINGS_ID, shared, nextShared, 'すべての曲のふりがな', words);
+        shared = nextShared;
+      }
+      if (next !== entries) {
+        const {title, artist} = STATE.activeBaseInfo || STATE.activeSearchInfo || {};
+        await keepReadings(videoId, loadedEntries, next, title || '', artist || '');
+        loadedEntries = entries = next;
+      }
       drafts.delete(lineIndex());
       if (!current()) return;
       await showLine();
@@ -11340,6 +11541,35 @@ async function openManualReadingEditor() {
       setBusy(false);
       requestAnimationFrame(keepFocus);
     }
+  };
+
+  // The words whose reading was changed go to every song; the line then needs no reading of its own.
+  const saveForAllSongs = (text, others) => {
+    const typed = reading.value.trim();
+    const words = typed && wordsOfNewReading(text, typed, automatic, tokens);
+    if (!words) {
+      status.textContent = typed
+        ? '漢字と英語の読みだけを直してください。ほかの文字も変えるときは「この曲だけ」で保存します。'
+        : '読みを消すときは「この曲だけ」で保存してください。';
+      return;
+    }
+    if (words.some(word => !word.text || word.text.length > 100)) {
+      status.textContent = '言葉ごとに分けられませんでした。「この曲だけ」で保存してください。';
+      return;
+    }
+    if (!words.length) {
+      if (others.length < entries.length) saveEntries(others, '保存しました');
+      else status.textContent = '変わった読みがありません。';
+      return;
+    }
+    // One that was made here before and holds a new word (宇宙船, now 宇宙) would hide it.
+    const same = (a, b) => a.text.toLowerCase().includes(b.text.toLowerCase());
+    const kept = shared.filter(
+      entry => !words.some(word => entry.text === word.text || (sharedHere.includes(entry) && same(entry, word)))
+    );
+    const names = words.map(word => `${word.text}（${word.reading}）`).join('、');
+    const own = others.length < entries.length ? others : entries;
+    saveEntries(own, `すべての曲に保存：${names}`, [...kept, ...words]);
   };
 
   reading.addEventListener('input', () => {
@@ -11383,6 +11613,10 @@ async function openManualReadingEditor() {
       return;
     }
     const others = entries.filter(entry => !isForLine(entry));
+    if (readingsForAllSongs) {
+      saveForAllSongs(text, others);
+      return;
+    }
     const changed = [
       ...others,
       {
@@ -11396,9 +11630,14 @@ async function openManualReadingEditor() {
     ];
     saveEntries(changed, '保存しました');
   });
+  // This song's own first; a line that has none gives up the words it takes from every song.
   reset.addEventListener('click', () => {
     const others = entries.filter(entry => !isForLine(entry));
-    saveEntries(others, '自動の読みに戻しました');
+    if (others.length < entries.length) saveEntries(others, '元に戻しました');
+    else {
+      const left = shared.filter(entry => !sharedHere.includes(entry));
+      saveEntries(entries, 'すべての曲で元に戻しました', left);
+    }
   });
   reading.focus();
 }
@@ -12170,7 +12409,10 @@ function handlePracticeFullscreenSpace(event) {
   }
   // Reached with the keyboard: Space presses the "…" menu's rows, the next-song card and 曲／動画／歌詞. After a click
   // on them it still plays and pauses.
-  if (target?.matches?.(':focus-visible') && target.closest('#ytmls-more, .ytmls-outro-next, .ytmls-full-video'))
+  if (
+    target?.matches?.(':focus-visible') &&
+    target.closest('#ytmls-more, .ytmls-outro-next, .ytmls-full-video, .ytmls-full-queue')
+  )
     return;
   box.spaceHandled = true;
   event.preventDefault();
@@ -12598,6 +12840,7 @@ function addFullscreenCorner(box) {
   const close = practiceButton(corner, '閉じる', closePracticeFullscreen);
   close.className = 'ytmls-full-close';
   adoptPracticeMoreMenu(box, corner, close);
+  if (typeof addFullscreenQueue === 'function') addFullscreenQueue(box, corner);
   box.glassPainted = () => {
     box.querySelector('canvas').glassShown = null;
     if (practiceFullscreen === box && !box.inert) paintPracticeBackground(box, true);
@@ -12671,7 +12914,10 @@ function showFullscreenButtonsNear(box, toolbar, close) {
       setNear('nearSize', near(toolbar, e.clientX, e.clientY));
       setNear(
         'nearClose',
-        near(close, e.clientX, e.clientY) || Boolean(box.moreMenu && near(box.moreMenu, e.clientX, e.clientY))
+        near(close, e.clientX, e.clientY) ||
+          Boolean(box.moreMenu && near(box.moreMenu, e.clientX, e.clientY)) ||
+          Boolean(box.queueButton && near(box.queueButton, e.clientX, e.clientY)) ||
+          Boolean(box.queue)
       );
     },
     {passive: true}
@@ -12689,7 +12935,7 @@ function showFullscreenButtonsNear(box, toolbar, close) {
     if (box.inert) return;
     box.stillTimerCorners = setTimeout(() => {
       if (box.inert || !box.isConnected) return;
-      if (box.moreMenu?.open) stirred();
+      if (box.moreMenu?.open || box.queue) stirred();
       else box.dataset.still = 'true';
     }, 3000);
   };
@@ -12751,8 +12997,11 @@ function addFullscreenReturn(box, list, close) {
   // the lyrics are scrolled away; 閉じる itself shows only with the pointer near it.
   const placeReturn = () => {
     const b = box.getBoundingClientRect();
-    const dots = box.moreMenu?.querySelector(':scope > summary')?.getBoundingClientRect();
-    const c = dots?.width ? dots : close.getBoundingClientRect();
+    // (The leftmost of the corner's buttons that is there.)
+    const c =
+      [box.queueButton, box.moreMenu?.querySelector(':scope > summary')]
+        .map(el => el?.getBoundingClientRect())
+        .find(rect => rect?.width) || close.getBoundingClientRect();
     if (!c.width) return;
     back.style.right = Math.round(b.right - c.left + 10) + 'px';
     back.style.left = 'auto';
@@ -12787,6 +13036,10 @@ function bindFullscreenKeys(box) {
         if (typeof closeMoreMenu === 'function') closeMoreMenu(box.moreMenu);
         else box.moreMenu.open = false;
         box.moreMenu.querySelector(':scope > summary')?.focus();
+        return;
+      }
+      if (box.queue) {
+        closeFullscreenQueue(box);
         return;
       }
       closePracticeFullscreen();
@@ -13993,6 +14246,7 @@ function fadeFullscreenControlsWhenStill(box) {
     box.nowSeeking() ||
     // (Resting on the corners' buttons, or focus left on them, is no use: they fade as well, data-still.)
     box.moreMenu?.open ||
+    box.queue ||
     box.querySelector('.ytmls-full-now :focus-visible') ||
     (box.querySelector('.ytmls-full-now:hover') && !box.querySelector('.ytmls-full-cover:hover'));
   const wake = () => {
@@ -14166,6 +14420,7 @@ function updateFullscreenNowPlaying(box, now = false) {
     updateFullscreenStar(box);
     updateFullscreenModes(box);
     updateFullscreenVideoButtons(box);
+    if (box.queueButton) updateFullscreenQueue(box);
   }
   const media = getVideoElement();
   updateFullscreenTimes(box, progress, media);
@@ -14574,6 +14829,175 @@ function growFullscreenCover(box, opening) {
     soft.animate(opening ? shown : shown.reverse(), {fill: opening ? 'backwards' : 'forwards', ...edge});
   }
   return true;
+}
+
+// Feature: fullscreen-queue.js
+// ---------- 全画面歌詞：次のコンテンツ ----------
+// A button beside "…" opens YouTube Music's queue over the lyrics; a press on a song plays it. The list is
+// made only when it is opened, from the page's own (which is not drawn behind the view), and looked over
+// about once a second while it is open.
+const FULLSCREEN_QUEUE_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h16M4 12h9M4 17.5h9M17 11.8v7l4.6-3.5z"/></svg>';
+
+function addFullscreenQueue(box, corner) {
+  const button = fullscreenPart('button', 'ytmls-full-close ytmls-full-queue-button');
+  button.type = 'button';
+  button.setAttribute('aria-label', '次のコンテンツ');
+  button.setAttribute('aria-expanded', 'false');
+  button.innerHTML = FULLSCREEN_QUEUE_ICON;
+  button.addEventListener('click', () => {
+    if (box.queue) closeFullscreenQueue(box);
+    else openFullscreenQueue(box);
+  });
+  box.queueButton = button;
+  corner.append(button);
+  // A press beside the list closes it, as with a menu (the press still does what it does there).
+  box.addEventListener('pointerdown', event => {
+    if (box.queue && !event.target.closest?.('.ytmls-full-queue, .ytmls-full-queue-button')) closeFullscreenQueue(box);
+  });
+}
+
+// The songs of the page's queue: not the hidden video version that follows each.
+function fullscreenQueueItems() {
+  return [...document.querySelectorAll('ytmusic-player-queue-item')].filter(
+    item => !item.closest('#counterpart-renderer')
+  );
+}
+function openFullscreenQueue(box) {
+  if (box.moreMenu?.open) box.moreMenu.open = false;
+  const panel = fullscreenPart('section', 'ytmls-full-queue');
+  panel.setAttribute('aria-label', '次のコンテンツ');
+  const head = fullscreenPart('header', 'ytmls-full-queue-head');
+  const name = fullscreenPart('h2', '');
+  name.textContent = '次のコンテンツ';
+  const left = fullscreenPart('span', '');
+  head.append(name, left);
+  const list = fullscreenPart('div', 'ytmls-full-queue-list');
+  panel.append(head, list);
+  box.append(panel);
+  box.queue = {panel, left, list, signature: '', covers: new Map()};
+  box.queueButton.setAttribute('aria-expanded', 'true');
+  updateFullscreenQueue(box);
+  // The playing song near the top, with the one before it still in sight.
+  const now = list.querySelector('[aria-current]');
+  if (now) list.scrollTop = now.offsetTop - now.offsetHeight;
+  if (playerFeedbackEnabled()) {
+    panel.animate(
+      [
+        {opacity: 0, transform: 'scale(.96)'},
+        {opacity: 1, transform: 'none'}
+      ],
+      {duration: 180, easing: 'cubic-bezier(.2,.8,.3,1)'}
+    );
+  }
+}
+function closeFullscreenQueue(box) {
+  const panel = box.queue?.panel;
+  if (!panel) return;
+  if (panel.contains(document.activeElement)) box.queueButton.focus({preventScroll: true});
+  box.queue = null;
+  box.queueButton.setAttribute('aria-expanded', 'false');
+  panel.inert = true;
+  if (!playerFeedbackEnabled()) {
+    panel.remove();
+    return;
+  }
+  const gone = () => panel.remove();
+  panel
+    .animate([{opacity: 1}, {opacity: 0}], {duration: 140, easing: 'ease-in', fill: 'forwards'})
+    .finished.then(gone, gone);
+}
+
+// Called about once a second with the view's slow round (fullscreen-now.js): made anew only when the
+// songs or the playing one are others.
+function updateFullscreenQueue(box) {
+  const items = fullscreenQueueItems();
+  // Nothing in it (yet): no button to an empty list.
+  setHiddenIfNew(box.queueButton, !items.length);
+  const queue = box.queue;
+  if (!queue) return;
+  if (!items.length) {
+    closeFullscreenQueue(box);
+    return;
+  }
+  const head = document.querySelector('ytmusic-queue-header-renderer');
+  setTextIfNew(queue.left, head ? queueLeftNow(head) : '');
+  const text = (item, selector) => (item.querySelector(selector)?.textContent || '').replace(/\s+/g, ' ').trim();
+  // (The suggestions can hold a second marked song: the first one marked is the one playing.)
+  const at = items.findIndex(item => item.hasAttribute('selected'));
+  const songs = items.map((item, index) => ({
+    item,
+    playing: index === at,
+    title: text(item, '.song-title'),
+    artist: text(item, '.byline').split(/[•·]/)[0].trim(),
+    time: text(item, '.duration'),
+    suggested: Boolean(item.closest('#automix-contents'))
+  }));
+  const signature = JSON.stringify(
+    songs.map(({title, artist, playing, suggested}) => [title, artist, playing, suggested])
+  );
+  if (signature === queue.signature) return;
+  queue.signature = signature;
+  const scrolled = queue.list.scrollTop;
+  const focused = [...queue.list.querySelectorAll('button')].indexOf(document.activeElement);
+  const rows = [];
+  queue.pictures = new Map();
+  for (const song of songs) {
+    if (song.suggested && !rows.some(row => row.matches('.ytmls-full-queue-part'))) {
+      const part = fullscreenPart('p', 'ytmls-full-queue-part');
+      part.textContent = '自動再生';
+      rows.push(part);
+    }
+    rows.push(fullscreenQueueRow(box, song));
+  }
+  queue.list.replaceChildren(...rows);
+  queue.list.scrollTop = scrolled;
+  if (focused >= 0) queue.list.querySelectorAll('button')[focused]?.focus({preventScroll: true});
+  void addFullscreenQueuePictures(queue);
+}
+function fullscreenQueueRow(box, song) {
+  const row = fullscreenPart('button', 'ytmls-full-queue-song');
+  row.type = 'button';
+  if (song.playing) row.setAttribute('aria-current', 'true');
+  const picture = fullscreenPart('img', '');
+  picture.alt = '';
+  picture.loading = 'lazy';
+  picture.decoding = 'async';
+  picture.style.visibility = 'hidden';
+  picture.addEventListener('load', () => picture.style.removeProperty('visibility'));
+  box.queue.pictures.set(song.item, picture);
+  const name = fullscreenPart('span', 'ytmls-full-queue-name');
+  const title = fullscreenPart('b', '');
+  title.textContent = song.title;
+  const artist = fullscreenPart('span', '');
+  artist.textContent = song.artist;
+  name.append(title, artist);
+  const time = fullscreenPart('time', '');
+  time.textContent = song.time;
+  row.append(picture, name, time);
+  // YouTube Music's own ▶ on the song: a press on the rest of its row does nothing.
+  row.addEventListener('click', () => {
+    if (song.playing) return;
+    song.item.querySelector('ytmusic-play-button-renderer')?.click();
+    for (const wait of [150, 600]) {
+      setTimeout(() => {
+        if (practiceFullscreen === box && !box.inert) updateFullscreenQueue(box);
+      }, wait);
+    }
+  });
+  return row;
+}
+// From the songs' own data, through the bridge: the page loads its pictures only when it shows the list.
+async function addFullscreenQueuePictures(queue) {
+  const {pictures} = queue;
+  const known = await requestQueueIds();
+  if (queue.pictures !== pictures) return;
+  const items = [...document.querySelectorAll('ytmusic-player-queue-item')];
+  items.forEach((item, index) => {
+    const src = (known?.length === items.length && known[index]?.thumb) || item.querySelector('img')?.src || '';
+    const picture = pictures.get(item);
+    if (picture && /^(https|data|blob):/.test(src)) picture.src = src;
+  });
 }
 
 // Feature: page-quiet.js

@@ -302,6 +302,122 @@ export function layoutManualLineReadings(text, ranges, ja = true, en = true, aut
   );
 }
 
+// ---------- Readings for every song ----------
+// A corrected word, not a line: {text: '宇宙', start: 0, end: 2, reading: 'そら'}. It is used where the word
+// stands by itself, not as a part of another one (行 in 行動, 翔 in 翔ぶ).
+const READING_KANJI = /[\p{Script=Han}々〆ヶ]/u;
+
+// Where the dictionary's words lie in the text.
+function tokenSpans(text, tokens) {
+  const spans = [];
+  let cursor = 0;
+  for (const token of tokens || []) {
+    const surface = String(token.surface_form || '');
+    const start = surface ? text.indexOf(surface, cursor) : -1;
+    if (start < 0) continue;
+    cursor = start + surface.length;
+    spans.push({start, end: cursor});
+  }
+  return spans;
+}
+function sharedWordFits(text, start, end, spans) {
+  const before = text[start - 1] || '';
+  const after = text[end] || '';
+  const word = text.slice(start, end);
+  if (!READING_KANJI.test(word)) return !/[A-Za-z'’]/.test(before) && !/[A-Za-z]/.test(after);
+  if (spans.some(span => span.start === start) && spans.some(span => span.end === end)) return true;
+  // Split another way there (a name): two kanji or more with no other kanji beside them are the word still.
+  return (word.match(/[\p{Script=Han}々〆ヶ]/gu) || []).length > 1 && !READING_KANJI.test(before + after);
+}
+// The automatic readings with those words' own in their place. tokens: the dictionary's words of the text;
+// without them (furigana off) only the English words are looked for.
+export function applySharedReadings(text, automatic, entries, tokens, en = true) {
+  const spans = tokenSpans(text, tokens);
+  const lower = text.toLowerCase();
+  const taken = [];
+  const ranges = [];
+  // The longer word first: 宇宙船 before 宇宙.
+  for (const {text: word, reading} of [...(entries || [])].sort((a, b) => b.text.length - a.text.length)) {
+    const kanji = READING_KANJI.test(word);
+    if (!word || (kanji ? !tokens : !en)) continue;
+    const find = word.toLowerCase();
+    for (let start = lower.indexOf(find); start >= 0; start = lower.indexOf(find, start + 1)) {
+      const end = start + word.length;
+      if (taken.some(other => other.start < end && other.end > start)) continue;
+      if (!sharedWordFits(text, start, end, spans)) continue;
+      taken.push({start, end});
+      const line = {lineIndex: 0, start: 0, end: word.length, reading};
+      for (const part of layoutManualLineReadings(word, [line])) {
+        ranges.push({start: start + part.start, end: start + part.end, reading: part.reading});
+      }
+    }
+  }
+  if (!ranges.length) return automatic;
+  const kept = automatic.filter(range => !taken.some(word => word.start < range.end && word.end > range.start));
+  return [...kept, ...ranges].sort((a, b) => a.start - b.start);
+}
+// Which of the words are used in the text.
+export function sharedReadingsIn(text, entries, tokens) {
+  const spans = tokenSpans(text, tokens);
+  const lower = text.toLowerCase();
+  return (entries || []).filter(({text: word}) => {
+    const find = word.toLowerCase();
+    for (let start = lower.indexOf(find); start >= 0; start = lower.indexOf(find, start + 1)) {
+      if (sharedWordFits(text, start, start + word.length, spans)) return true;
+    }
+    return false;
+  });
+}
+// The words a line's new reading changes, each with the kana the dictionary counts to it (行く, not 行).
+// null: the reading does not follow the line (its own kana were changed too), so it has no words.
+export function wordsOfNewReading(text, reading, automatic, tokens) {
+  const line = {lineIndex: 0, start: 0, end: text.length, reading};
+  const laid = layoutManualLineReadings(text, [line], true, true, automatic);
+  const read = (ranges, start, end) => {
+    let out = '';
+    let at = start;
+    for (const range of ranges) {
+      if (range.start < start || range.end > end) continue;
+      out += text.slice(at, range.start) + (range.reading || text.slice(range.start, range.end));
+      at = range.end;
+    }
+    return out + text.slice(at, end);
+  };
+  if (toReadingHiragana(read(laid, 0, text.length)) !== toReadingHiragana(reading)) return null;
+  const spans = tokenSpans(text, tokens);
+  const words = [];
+  for (const range of laid) {
+    let {start, end} = range;
+    for (const span of spans) {
+      if (span.start < end && span.end > start) {
+        start = Math.min(start, span.start);
+        end = Math.max(end, span.end);
+      }
+    }
+    if (read(laid, start, end) === read(automatic, start, end)) continue;
+    // The words at either end that keep their reading are left out: 宇宙 of 宇宙旅行.
+    let now = read(laid, start, end);
+    const inside = spans.filter(span => span.start >= start && span.end <= end);
+    while (inside.length > 1) {
+      const last = inside.at(-1);
+      const old = read(automatic, last.start, last.end);
+      if (now.length <= old.length || !now.endsWith(old)) break;
+      inside.pop();
+      now = now.slice(0, -old.length);
+      end = last.start;
+    }
+    while (inside.length > 1) {
+      const old = read(automatic, inside[0].start, inside[0].end);
+      if (now.length <= old.length || !now.startsWith(old)) break;
+      start = inside.shift().end;
+      now = now.slice(old.length);
+    }
+    const word = text.slice(start, end);
+    if (!words.some(other => other.text === word)) words.push({text: word, start: 0, end: word.length, reading: now});
+  }
+  return words;
+}
+
 export function readingSegmentProgressCss(start, end, length) {
   if (!(length > 0) || !(end > start)) return '0%';
   return `clamp(0%, calc((var(--ytmls-word-progress, 0%) - ${(start / length) * 100}%) * ${length / (end - start)}), 100%)`;

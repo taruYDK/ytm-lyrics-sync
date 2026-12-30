@@ -96,7 +96,11 @@ function selectKeys(value, allowedKeys) {
 
 // What the chosen file holds, before it replaces anything: an old file chosen by mistake shows.
 async function backupContents(exportedAt, localData) {
-  const songs = data => new Set(LOCAL_KEYS.flatMap(key => Object.keys(data[key] || {}))).size;
+  const songs = data => {
+    const ids = new Set(LOCAL_KEYS.flatMap(key => Object.keys(data[key] || {})));
+    ids.delete(YTMLSSettings.SHARED_READINGS_ID);
+    return ids.size;
+  };
   const date = new Date(exportedAt);
   const written = Number.isNaN(date.getTime())
     ? ''

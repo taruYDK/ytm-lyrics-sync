@@ -120,7 +120,7 @@ test('Lyrics panes: Mac dialog button order, red delete actions, a plain file bu
   assert.match(panel, /className: 'ytmls-local-lrc-file',\s*hidden: true,/);
   assert.match(
     read('src/content/readings.js'),
-    /\{className: 'ytmls-reading-actions'\}, pillField\('ruby', reading\), reset, save\)/
+    /\{className: 'ytmls-reading-actions'\}, pillField\('ruby', reading\), buildReadingScope\(\), reset, save\)/
   );
   assert.match(read('extension/styles/liquid-glass.css'), /> \.ytmls-actions-end \{ margin-left: auto; \}/);
 });

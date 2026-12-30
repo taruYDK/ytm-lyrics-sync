@@ -2712,11 +2712,47 @@ html #ytmls-tools-pane button.ytmls-reading-step:not(#_):disabled {
 }
 #ytmls-tools-pane .ytmls-reading-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
+  justify-content: flex-end;
   gap: 8px;
 }
 #ytmls-tools-pane .ytmls-reading-actions > .ytmls-pill-field {
-  flex: 1 1 0;
+  flex: 1 1 100%;
+}
+/* この曲だけ / すべての曲: one track, the chosen one raised. */
+#ytmls-tools-pane .ytmls-reading-scope {
+  display: flex;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 3px;
+  margin-right: auto;
+  border-radius: 18px;
+  background: rgb(0 0 0 / 0.18);
+  box-shadow: inset 0 0 0 0.5px rgb(var(--lg-ink) / 0.1);
+}
+html #ytmls-tools-pane .ytmls-reading-scope > button:not(#_) {
+  min-height: 0;
+  padding: 0 13px !important;
+  border: 0 !important;
+  border-radius: 15px;
+  background: none !important;
+  box-shadow: none !important;
+  color: rgb(var(--lg-ink) / 0.78) !important;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+html #ytmls-tools-pane .ytmls-reading-scope > button:not(#_):hover {
+  color: rgb(var(--lg-ink)) !important;
+}
+html #ytmls-tools-pane .ytmls-reading-scope > button[aria-pressed='true']:not(#_) {
+  background: rgb(var(--lg-ink) / 0.2) !important;
+  color: rgb(var(--lg-ink)) !important;
+  font-weight: 700;
 }
 html #ytmls-tools-pane .ytmls-reading-actions > button[hidden]:not(#_) {
   display: none;
@@ -2724,13 +2760,6 @@ html #ytmls-tools-pane .ytmls-reading-actions > button[hidden]:not(#_) {
 @container (max-width: 430px) {
   #ytmls-tools-pane .ytmls-reading-preview {
     font-size: 20px;
-  }
-  #ytmls-tools-pane .ytmls-reading-actions {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-  #ytmls-tools-pane .ytmls-reading-actions:has(> .ytmls-tools-secondary:not([hidden])) > .ytmls-pill-field {
-    flex-basis: 100%;
   }
 }
 /* Grows with a long reading, up to four lines. */

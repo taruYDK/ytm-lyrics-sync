@@ -700,7 +700,7 @@ test('review fixes: the bright tint clears when the background is unknown or gon
   );
   assert.match(
     js,
-    /\.at\(-1\) === layer\) markBrightBackdrop\(layer\.ambientLight\);/,
+    /\.at\(-1\) === layer\) markBrightBackdrop\(ambientShownLight\(layer\)\);/,
     'only the newest background decides'
   );
   assert.match(js, /const scrolled = Math\.max\(page\?\.scrollTop \|\| 0, content\?\.scrollTop \|\| 0\) > 8;/);

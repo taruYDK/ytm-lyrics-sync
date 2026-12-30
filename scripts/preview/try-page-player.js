@@ -71,7 +71,8 @@
         const row = document.createElement('ytmusic-player-queue-item');
         row.toggleAttribute('selected', i === at);
         row.data = {videoId: item.id, thumbnail: {thumbnails: [{url: item.cover, width: 544}]}};
-        row.innerHTML = `<img src="${item.cover}"><div class="song-title">${item.title}</div><div class="byline">${item.artist} • 1:00</div><div class="duration">1:00</div>`;
+        row.innerHTML = `<img src="${item.cover}"><div class="song-title">${item.title}</div><div class="byline">${item.artist} • 1:00</div><div class="duration">1:00</div><ytmusic-play-button-renderer></ytmusic-play-button-renderer>`;
+        row.querySelector('ytmusic-play-button-renderer').addEventListener('click', () => show(i));
         return row;
       })
     );

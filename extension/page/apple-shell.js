@@ -2274,6 +2274,30 @@ function ambientStill() {
     root.classList.contains('ytmls-extra-motion-disabled') || matchMedia('(prefers-reduced-motion: reduce)').matches
   );
 }
+// 背景の明るさ (settings; a mark on the page): the light the veil lets through. Brighter only as far as the
+// white texts stay readable (0.44: about 4.8 to 1): a cover that is light already stays as it is.
+function ambientVeil(layer) {
+  const veil = layer.ambientVeil || AMBIENT_TONE.veil;
+  const light = layer.ambientLight;
+  const choice = root.dataset.ytmlsBackdrop;
+  let gain = 1;
+  if (choice === 'dim') gain = 0.55;
+  if (choice === 'bright') gain = typeof light === 'number' ? between(1, 0.44 / Math.max(light, 0.01), 1.39) : 1.15;
+  return between(0, 1 - (1 - veil) * gain, 1);
+}
+const between = (low, value, high) => Math.max(low, Math.min(high, value));
+// How bright it is behind the top bar then.
+function ambientShownLight(layer) {
+  const veil = layer.ambientVeil || AMBIENT_TONE.veil;
+  const light = layer.ambientLight;
+  return typeof light === 'number' ? (light * (1 - ambientVeil(layer))) / (1 - veil) : light;
+}
+document.addEventListener('ytmls-backdrop-light', () => {
+  for (const layer of ambientLayers) {
+    drawAmbient(layer, ambientStill() ? 0 : ambientClock);
+    if (layer.parentElement === document.body) markBrightBackdrop(ambientShownLight(layer));
+  }
+});
 function drawAmbient(layer, seconds) {
   const canvas = layer.ambientCanvas;
   const shapes = layer.ambientShapes;
@@ -2317,7 +2341,7 @@ function drawAmbient(layer, seconds) {
   });
   // The veil that keeps lyrics and controls readable over bright covers: the same everywhere, the
   // fullscreen lyrics' lighter one (the window's own used to be darker, .4).
-  ctx.fillStyle = `rgb(0 0 0 / ${layer.ambientVeil || AMBIENT_TONE.veil})`;
+  ctx.fillStyle = `rgb(0 0 0 / ${ambientVeil(layer)})`;
   ctx.fillRect(0, 0, width, height);
 }
 function ambientTick(...args) {
@@ -2448,7 +2472,7 @@ function placeAmbient(host, art) {
     }
     // Only the newest background decides (an older cover that finishes loading late does not).
     if ([...host.querySelectorAll(':scope > .ytmls-am-ambient')].at(-1) === layer) {
-      markBrightBackdrop(layer.ambientLight);
+      markBrightBackdrop(ambientShownLight(layer));
     }
     startAmbient(layer);
     drawAmbient(layer, ambientStill() ? 0 : ambientClock);

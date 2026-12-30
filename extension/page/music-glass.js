@@ -328,6 +328,7 @@
       count++;
     }
     const luma = count ? sum / count : 0;
+    backdropIsLight = luma > 0.32; // no brighter: the texts on it are white
     const target = 0.4;
     return luma > target ? Math.min(0.25, 1 - target / luma) : 0;
   }
@@ -403,11 +404,33 @@
       root.style.removeProperty('--ytmls-art-accent');
       clearAuroraPalette();
     }
+    lightBackdrop(context);
     artworkReady = true;
     artworkRevision++;
     paintSurfaces(false, true);
     document.dispatchEvent?.(new Event('ytmls-glass-artwork-painted'));
   }
+  // 背景の明るさ (settings.js marks the page): after the song's colors were read, so those stay the same.
+  function lightBackdrop(context) {
+    const choice = root.dataset?.ytmlsBackdrop;
+    const size = BACKDROP_PIXELS;
+    context.filter = 'none';
+    if (choice === 'dim') {
+      context.fillStyle = 'rgba(0,0,0,.45)';
+      context.fillRect(0, 0, size, size);
+    } else if (choice === 'bright' && !backdropIsLight) {
+      context.globalCompositeOperation = 'lighter';
+      context.globalAlpha = 0.25;
+      context.drawImage(context.canvas, 0, 0);
+      context.globalAlpha = 1;
+      context.globalCompositeOperation = 'source-over';
+    }
+  }
+  document.addEventListener('ytmls-backdrop-light', () => {
+    lastArt = '';
+    update();
+  });
+  let backdropIsLight = false;
   function useArtworkColors(context) {
     const size = BACKDROP_PIXELS;
     const pixels = context.getImageData(0, 0, size, size).data;

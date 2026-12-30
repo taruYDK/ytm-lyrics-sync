@@ -69,9 +69,11 @@ function followSavedData(changes) {
   const id = String(getAuthoritativeVideoId() || '');
   const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
   if (!id || String(info?.videoId || '') !== id) return false;
-  const entry = map => JSON.stringify(map?.[id] || null);
-  const changed = key => Boolean(changes[key]) && entry(changes[key].oldValue) !== entry(changes[key].newValue);
-  if (changed(MANUAL_READINGS_STORAGE_KEY)) void refreshLyricsReadings();
+  const entry = (map, of) => JSON.stringify(map?.[of] || null);
+  const changed = (key, of = id) =>
+    Boolean(changes[key]) && entry(changes[key].oldValue, of) !== entry(changes[key].newValue, of);
+  const readings = MANUAL_READINGS_STORAGE_KEY;
+  if (changed(readings) || changed(readings, YTMLSSettings.SHARED_READINGS_ID)) void refreshLyricsReadings();
   const lyrics = changed(LOCAL_LYRICS_STORAGE_KEY) || changed(PINNED_LYRICS_STORAGE_KEY);
   const words = changed(MANUAL_SEARCH_STORAGE_KEY);
   if (!lyrics && !words) return false;

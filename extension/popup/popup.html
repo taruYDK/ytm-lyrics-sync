@@ -125,9 +125,7 @@
                 <label class="label" for="readingJapaneseToggle">漢字のふりがな</label>
                 <div class="hint">漢字の上に、ひらがなを出します</div>
               </div>
-              <label class="switch"
-                ><input type="checkbox" id="readingJapaneseToggle" aria-label="漢字のふりがな" checked /><span class="slider"></span
-              ></label>
+              <label class="switch"><input type="checkbox" id="readingJapaneseToggle" aria-label="漢字のふりがな" checked /><span class="slider"></span></label>
             </div>
             <div class="setting-row" data-search="ルビ 読み仮名 発音 英語">
               <div class="label-block">
@@ -148,7 +146,10 @@
               ></label>
             </div>
           </div>
-          <div class="hint group-note">1曲だけ変えるには、歌詞の「…」メニューの「表示」で。<br />読みは自動で付きます。オフにすると出ません。<br />和訳は Chrome 138・Edge 148 以降。初回はダウンロード。</div>
+          <div class="hint group-note">
+            1曲だけ変えるには、歌詞の「…」メニューの「表示」で。<br />読みは自動で付きます。オフにすると出ません。<br />和訳は Chrome 138・Edge 148
+            以降。初回はダウンロード。
+          </div>
           <p id="readingSettingsStatus" class="hint" role="status"></p>
           <p id="translationSettingsStatus" class="hint" role="status"></p>
         </section>
@@ -202,6 +203,17 @@
                 <option value="off">使わない</option>
               </select>
             </div>
+            <div class="setting-row is-stacked" data-search="背景 明るい 暗い まぶしい 夜 ジャケット 色 見やすい">
+              <div class="label-block">
+                <label class="label" for="backdropLight">背景の明るさ</label>
+                <div class="hint">明るいジャケットは、「明るめ」でもそのままです</div>
+              </div>
+              <select id="backdropLight" data-segmented>
+                <option value="bright">明るめ</option>
+                <option value="normal" selected>ふつう</option>
+                <option value="dim">暗め</option>
+              </select>
+            </div>
             <div class="setting-row" id="musicGlassQuickRow" data-search="背景・テーマ Music Glass テーマ 色">
               <div class="label-block">
                 <label class="label" for="musicGlassQuickToggle">画面の色をジャケットに合わせる</label>
@@ -240,9 +252,7 @@
                 <label class="label" for="motionToggle">画面のアニメーション</label>
                 <div class="hint">オフにすると動きがなくなり、少し軽くなります</div>
               </div>
-              <label class="switch"
-                ><input type="checkbox" id="motionToggle" aria-label="画面のアニメーション" disabled /><span class="slider"></span
-              ></label>
+              <label class="switch"><input type="checkbox" id="motionToggle" aria-label="画面のアニメーション" disabled /><span class="slider"></span></label>
             </div>
           </div>
           <h2 class="section-title">再生画面</h2>
@@ -292,9 +302,7 @@
                 <label class="label" for="ytmCommentsToggle">コメント欄を表示</label>
                 <div class="hint">YouTube Music のコメントを出します</div>
               </div>
-              <label class="switch"
-                ><input type="checkbox" id="ytmCommentsToggle" aria-label="コメント欄を表示" disabled /><span class="slider"></span
-              ></label>
+              <label class="switch"><input type="checkbox" id="ytmCommentsToggle" aria-label="コメント欄を表示" disabled /><span class="slider"></span></label>
             </div>
             <div class="setting-row" data-search="再生画面のスクロールバーを隠す バー">
               <div class="label-block">
@@ -457,7 +465,9 @@
                 <label class="label" for="updateCheckToggle">新しいバージョンを自動で確認</label>
                 <div class="hint">12時間に1回まで確認し、あれば知らせます</div>
               </div>
-              <label class="switch"><input type="checkbox" id="updateCheckToggle" aria-label="新しいバージョンを自動で確認" disabled /><span class="slider"></span></label>
+              <label class="switch"
+                ><input type="checkbox" id="updateCheckToggle" aria-label="新しいバージョンを自動で確認" disabled /><span class="slider"></span
+              ></label>
             </div>
           </div>
         </section>

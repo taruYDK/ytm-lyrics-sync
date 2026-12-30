@@ -654,6 +654,10 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
     transparent 98vw
   );
 }
+/* 背景の明るさ: these colours are a part of the background too (a still layer: worked out once). */
+html[data-ytmls-backdrop='dim'] .ytmls-full-melt-glow {
+  filter: brightness(0.62);
+}
 .ytmls-full-melt-colors {
   opacity: 0.92;
   position: absolute;

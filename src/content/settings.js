@@ -18,6 +18,15 @@ function applyLyricsTypeSettings() {
   if (changed && typeof scheduleTrackingRealignment === 'function') scheduleTrackingRealignment();
 }
 
+// 背景の明るさ: a mark on the page, for the ones that paint the cover's background (apple-shell's ambient.js,
+// music-glass.js), who paint it anew when it changes.
+function applyBackdropLight() {
+  const root = typeof document === 'undefined' ? null : document.documentElement;
+  if (!root?.dataset || (root.dataset.ytmlsBackdrop || 'normal') === STATE.backdropLight) return;
+  root.dataset.ytmlsBackdrop = STATE.backdropLight;
+  document.dispatchEvent(new Event('ytmls-backdrop-light'));
+}
+
 // Saved by versions before this one and used by nothing now: cleared when found (trackingEnabled:
 // the 読むモード switch; lyrics always follow playback).
 const OLD_SETTINGS = ['trackingMode', 'scrollReturnDelay', 'sourcePreference', 'timingOffsetMs'];
@@ -55,6 +64,7 @@ function applyLoadedSettings(data) {
   for (const key of PAGE_SETTINGS) STATE[key] = YTMLSSettings.read(key, data[key]);
   STATE.settingsLoaded = true;
   applyLyricsTypeSettings();
+  applyBackdropLight();
   clearOldSettings(data);
   if ((data.uiVersion || 0) < 6) {
     STATE.fontSize = 32;
@@ -151,6 +161,7 @@ function applySettingChanges(changes) {
   if (changes.wordGlow || changes.showAvToggle || changes.playerLook || changes.fullscreenVideoPlace) applySettings();
   if (changes.shuffleOpens) applySettings();
   if (changes.lyricsWeight || changes.lyricsSpacing) applyLyricsTypeSettings();
+  if (changes.backdropLight) applyBackdropLight();
   // Turned on in the outro: the card comes now; turned off: it goes.
   if (changes.outroNextSong && typeof showOutroNext === 'function') {
     void showOutroNext(STATE.outroNextSong && nextSongDue());

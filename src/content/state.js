@@ -39,6 +39,7 @@ const PAGE_SETTINGS = [
   'fullscreenFontScale',
   'lyricsWeight',
   'lyricsSpacing',
+  'backdropLight',
   'providerOrder',
   'providerEnabled'
 ];

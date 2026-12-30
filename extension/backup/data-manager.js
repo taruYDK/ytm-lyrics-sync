@@ -118,7 +118,8 @@ function savedTrackRow(track) {
     textContent: '開く'
   });
   open.setAttribute('aria-label', `${name}をYouTube Musicで開く`);
-  side.append(open);
+  // (The readings for every song are no song to open.)
+  if (track.id !== YTMLSSettings.SHARED_READINGS_ID) side.append(open);
   const row = element('label', {className: 'saved-track'}, checkbox, main, side);
   row.dataset.selected = String(checkbox.checked);
   checkbox.addEventListener('change', () => {

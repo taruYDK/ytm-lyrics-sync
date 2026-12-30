@@ -84,6 +84,7 @@ globalThis.YTMLSSettings = (() => {
     showAvToggle: flag(true), // 再生画面の「曲／動画」ボタン
     lyricsWeight: choice(['light', 'normal', 'heavy'], 'normal'), // 文字の太さ
     lyricsSpacing: choice(['narrow', 'normal', 'wide'], 'normal'), // 行の間隔
+    backdropLight: choice(['bright', 'normal', 'dim'], 'normal'), // ジャケットの背景の明るさ
     providerOrder: {
       kind: 'providers',
       fallback: [...providerKeys],
@@ -131,6 +132,8 @@ globalThis.YTMLSSettings = (() => {
   const defaults = (...keys) => Object.fromEntries(keys.map(key => [key, copy(settings[key].fallback)]));
   const names = kind => Object.keys(settings).filter(key => settings[key].kind === kind);
   return {
+    // Not a song: the readings used in every song, among the songs' own (src/content/readings.js).
+    SHARED_READINGS_ID: 'ytmls-all-songs',
     PROVIDERS,
     DEVICE,
     OLD_DEVICE,
