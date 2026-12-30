@@ -108,3 +108,53 @@ test('全画面の次のコンテンツ: comes when the pointer rests at the rig
   on.pointerleave();
   assert.deepEqual(calls, ['open', 'close', 'open', 'close'], 'out of the window: goes');
 });
+
+test('自動再生のスイッチ: glass while held, no round shade, and it can be slid', () => {
+  const on = {};
+  const root = {classList: {contains: name => name === 'ytmls-am', toggle() {}}};
+  const late = [];
+  let checked = true;
+  let clicks = 0;
+  const props = {};
+  const el = {
+    closest: selector => (selector.includes('.autoplay tp-yt-paper-toggle-button') ? el : null),
+    hasAttribute: () => checked,
+    querySelector: () => null,
+    matches: () => false,
+    click() {
+      clicks++;
+      checked = !checked;
+    },
+    classList: {toggle() {}, contains: () => false},
+    style: {setProperty: (k, v) => (props[k] = v), removeProperty: k => delete props[k]}
+  };
+  vm.runInNewContext(read('extension/shared/switch-lens.js'), {
+    document: {documentElement: root, addEventListener: (type, fn) => (on[type] ||= []).push(fn)},
+    matchMedia: () => ({matches: false}),
+    setTimeout: fn => late.push(fn),
+    clearTimeout() {}
+  });
+  const fire = (type, clientX) => {
+    for (const fn of on[type]) fn({type, clientX, button: 0, target: el, timeStamp: 0});
+  };
+  const drag = to => {
+    fire('pointerdown', 100);
+    fire('pointermove', to);
+    const x = props['--page-switch-x'];
+    fire('pointerup', to);
+    late.splice(0).forEach(fn => fn());
+    return x;
+  };
+  assert.equal(drag(104), undefined, 'a press that slipped a little is left to the page');
+  assert.equal(clicks, 0);
+  assert.equal(drag(60), '0px');
+  assert.equal(checked, false);
+  assert.equal(drag(110), '10px');
+  assert.equal(checked, true);
+  assert.equal(drag(94 - 3), '7px');
+  assert.equal(checked, false);
+  assert.deepEqual(props, {}, 'handed back to the usual rules');
+  const css = read('extension/styles/apple-shell.css');
+  assert.match(css, /~ \.autoplay tp-yt-paper-toggle-button tp-yt-paper-ripple \{ visibility: hidden !important;/);
+  assert.match(css, /tp-yt-paper-toggle-button\.is-lens #toggleButton:not\(#_\) \{/);
+});
