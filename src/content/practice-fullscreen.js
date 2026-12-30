@@ -247,7 +247,7 @@ function addFullscreenCorner(box) {
   const close = practiceButton(corner, '閉じる', closePracticeFullscreen);
   close.className = 'ytmls-full-close';
   adoptPracticeMoreMenu(box, corner, close);
-  if (typeof addFullscreenQueue === 'function') addFullscreenQueue(box, corner);
+  if (typeof addFullscreenQueue === 'function') addFullscreenQueue(box);
   box.glassPainted = () => {
     box.querySelector('canvas').glassShown = null;
     if (practiceFullscreen === box && !box.inert) paintPracticeBackground(box, true);
@@ -321,10 +321,7 @@ function showFullscreenButtonsNear(box, toolbar, close) {
       setNear('nearSize', near(toolbar, e.clientX, e.clientY));
       setNear(
         'nearClose',
-        near(close, e.clientX, e.clientY) ||
-          Boolean(box.moreMenu && near(box.moreMenu, e.clientX, e.clientY)) ||
-          Boolean(box.queueButton && near(box.queueButton, e.clientX, e.clientY)) ||
-          Boolean(box.queue)
+        near(close, e.clientX, e.clientY) || Boolean(box.moreMenu && near(box.moreMenu, e.clientX, e.clientY))
       );
     },
     {passive: true}
@@ -342,7 +339,7 @@ function showFullscreenButtonsNear(box, toolbar, close) {
     if (box.inert) return;
     box.stillTimerCorners = setTimeout(() => {
       if (box.inert || !box.isConnected) return;
-      if (box.moreMenu?.open || box.queue) stirred();
+      if (box.moreMenu?.open) stirred();
       else box.dataset.still = 'true';
     }, 3000);
   };
@@ -404,11 +401,8 @@ function addFullscreenReturn(box, list, close) {
   // the lyrics are scrolled away; 閉じる itself shows only with the pointer near it.
   const placeReturn = () => {
     const b = box.getBoundingClientRect();
-    // (The leftmost of the corner's buttons that is there.)
-    const c =
-      [box.queueButton, box.moreMenu?.querySelector(':scope > summary')]
-        .map(el => el?.getBoundingClientRect())
-        .find(rect => rect?.width) || close.getBoundingClientRect();
+    const dots = box.moreMenu?.querySelector(':scope > summary')?.getBoundingClientRect();
+    const c = dots?.width ? dots : close.getBoundingClientRect();
     if (!c.width) return;
     back.style.right = Math.round(b.right - c.left + 10) + 'px';
     back.style.left = 'auto';

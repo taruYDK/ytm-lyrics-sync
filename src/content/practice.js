@@ -263,7 +263,7 @@ function handlePracticeFullscreenSpace(event) {
   // on them it still plays and pauses.
   if (
     target?.matches?.(':focus-visible') &&
-    target.closest('#ytmls-more, .ytmls-outro-next, .ytmls-full-video, .ytmls-full-queue')
+    target.closest('#ytmls-more, .ytmls-outro-next, .ytmls-full-video, .ytmls-full-queue, .ytmls-full-queue-edge')
   )
     return;
   box.spaceHandled = true;

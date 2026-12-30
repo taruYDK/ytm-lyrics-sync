@@ -2500,27 +2500,55 @@ html[data-ytmls-lyrics-spacing='wide'] :is(#ytmls-panel .ytmls-line, #ytmls-full
   justify-content: center;
   gap: 0 !important;
 }
-/* 次のコンテンツ (fullscreen-queue.js): a round button left of "…", and the list under it. */
-html #ytmls-fullscreen .ytmls-full-queue-button:not(#_) {
-  right: 110px;
+/* 次のコンテンツ (fullscreen-queue.js): slides in at the right edge, where a thin handle shows when the
+   pointer comes near, just after opening (data-hint) and with the keyboard. */
+#ytmls-fullscreen .ytmls-full-queue-edge {
+  position: absolute;
+  z-index: 2;
+  top: calc(50% - 60px);
+  right: 0;
+  width: 22px;
+  height: 120px;
+  padding: 0;
+  border: 0;
+  background: none;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.4s ease;
 }
-html #ytmls-fullscreen .ytmls-full-queue-button[hidden]:not(#_) {
+#ytmls-fullscreen .ytmls-full-queue-edge[hidden] {
   display: none;
 }
-html #ytmls-fullscreen .ytmls-full-queue-button.ytmls-full-close:not(#_) svg {
-  width: 19px;
-  height: 19px;
+.ytmls-full-queue-edge::before {
+  content: '';
+  position: absolute;
+  top: 28px;
+  right: 6px;
+  width: 5px;
+  height: 64px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.85);
+  box-shadow: 0 0 6px rgb(0 0 0 / 0.45);
+}
+#ytmls-fullscreen .ytmls-full-queue-edge:is([data-near='true'], :focus-visible),
+#ytmls-fullscreen[data-hint='true'] .ytmls-full-queue-edge {
+  opacity: 0.8;
+}
+#ytmls-fullscreen .ytmls-full-queue-edge[aria-expanded='true'] {
+  opacity: 0;
 }
 .ytmls-full-queue {
   position: absolute;
   z-index: 3;
-  top: 64px;
-  right: 18px;
+  inset-block: 14px;
+  right: 14px;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  width: min(400px, calc(100vw - 36px));
-  max-height: min(640px, calc(100vh - 210px));
+  width: min(400px, calc(100vw - 28px));
+  height: fit-content;
+  max-height: calc(100vh - 28px);
+  margin-block: auto; /* a short list stands in the middle of the edge */
   overflow: hidden;
   border-radius: 22px;
   background: rgb(30 27 36 / 0.62);

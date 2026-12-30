@@ -464,7 +464,7 @@ function updateFullscreenNowPlaying(box, now = false) {
     updateFullscreenStar(box);
     updateFullscreenModes(box);
     updateFullscreenVideoButtons(box);
-    if (box.queueButton) updateFullscreenQueue(box);
+    if (box.queueHandle) updateFullscreenQueue(box);
   }
   const media = getVideoElement();
   updateFullscreenTimes(box, progress, media);
