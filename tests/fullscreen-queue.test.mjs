@@ -10,6 +10,7 @@ test('全画面の次のコンテンツ: Escape closes the list first, the page�
   const queue = read('src/content/fullscreen-queue.js');
   assert.match(queue, /song\.item\.querySelector\('ytmusic-play-button-renderer'\)\?\.click\(\)/);
   assert.match(queue, /if \(signature === queue\.signature\) return;/, 'not made anew every second');
+  assert.match(read('extension/styles/style.css'), /\.ytmls-full-queue-list \{[^}]*scrollbar-width: none;/);
   assert.match(queue, /item => !item\.closest\('#counterpart-renderer'\)/);
 });
 

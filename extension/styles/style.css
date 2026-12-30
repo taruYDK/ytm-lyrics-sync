@@ -2559,8 +2559,7 @@ html #ytmls-fullscreen .ytmls-full-queue-button.ytmls-full-close:not(#_) svg {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 8px 10px;
-  scrollbar-width: thin;
-  scrollbar-color: rgb(255 255 255 / 0.3) transparent;
+  scrollbar-width: none; /* no bar: the last row, cut at the edge, shows that there is more */
 }
 .ytmls-full-queue-part {
   margin: 12px 10px 6px;

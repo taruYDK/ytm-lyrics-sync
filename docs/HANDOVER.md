@@ -178,3 +178,4 @@
   - ふりがな：編集の欄に「この曲だけ／すべての曲」。「すべての曲」は行の中で読みが変わった言葉だけを取り出す（`src/core/readings.mjs` `wordsOfNewReading`・`applySharedReadings`）。保存先は今までの手動ふりがなの表の中の `ytmls-all-songs`（`YTMLSSettings.SHARED_READINGS_ID`）なので、書き出し・復元・削除・元に戻すはそのまま効く。曲の数には数えない。その曲だけの直しが先。送りがなのある言葉は同じ形だけ（行く ≠ 行った）。
   - 全画面：右上「…」の左のボタンで一覧（`src/content/fullscreen-queue.js`）。曲は YouTube Music の行の中の `ytmusic-play-button-renderer` を押して替える（行そのものを押しても替わらない）。開いている間はボタンが消えない。もう一度押す・外を押す・Esc で閉じる。本物のサイト（89 曲）で確認。
   - 背景：設定 `backdropLight`（明るめ・ふつう・暗め）→ `html[data-ytmls-backdrop]` と合図 `ytmls-backdrop-light`。描くときに混ぜる（画面全体への CSS フィルターは使わない）：動く背景は `ambient.js` `ambientVeil`、止まった背景は `music-glass.js` `lightBackdrop`、溶かすジャケットの色は `player-looks.css`。明るめは白い文字の読みやすさ（明るさ 0.44 まで）で止める。
+- **2026-12-30 全画面の次のコンテンツのスクロールバーをなくす**（ユーザーの写真と「スクロールバーはなしで」）：`.ytmls-full-queue-list` に `scrollbar-width: none`。ホイールとキーでのスクロールは今まで通り。
