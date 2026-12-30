@@ -198,8 +198,8 @@ function updateFullscreenLines(box, list) {
   for (let i = 0; i < rows.length; i++) {
     // The text with its readings and what stands under it, in the order they come in.
     const shape = row => Array.from(row.querySelectorAll('rt, .ytmls-extra'), part => part.textContent).join('\n');
-    if (list.children[i].textContent !== rows[i].textContent || shape(list.children[i]) !== shape(rows[i]))
-      changed.push(i);
+    const own = list.children[i];
+    if (own.textContent !== rows[i].textContent || shape(own) !== shape(rows[i]) || hasFadedParts(own)) changed.push(i);
   }
   if (!changed.length) return true;
   const change = () => {

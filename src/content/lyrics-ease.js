@@ -71,18 +71,25 @@ function easeLyricsChange(list, change, place = scheduleTrackingRealignment) {
   });
 }
 
+// Faded out and still in their rows. The fullscreen view copies the panel's rows a little later: switched off
+// and on again before that, its rows read the same as the panel's, and their readings stayed unseen.
+const fadedParts = new WeakSet();
+const hasFadedParts = row => Array.from(row.querySelectorAll(LINE_PARTS)).some(part => fadedParts.has(part));
+
 // Fades out what is about to be taken away. false: no longer wanted meanwhile (it is shown again).
 async function fadeLineParts(selector, wanted, leaves = () => true) {
   const list = shownLyricsList();
   if (!lyricsEaseAllowed(list)) return true;
   const leaving = [];
   for (const [row] of linesOnScreen(list)) {
-    for (const part of row.querySelectorAll(selector)) if (leaves(part)) leaving.push(part);
+    for (const part of row.querySelectorAll(selector)) if (leaves(part) && !fadedParts.has(part)) leaving.push(part);
   }
   if (!leaving.length) return true;
   const fades = leaving.map(part => part.animate([{}, {opacity: 0}], {duration: LINE_FADE_MS, fill: 'forwards'}));
+  for (const part of leaving) fadedParts.add(part);
   await new Promise(resolve => setTimeout(resolve, LINE_FADE_MS));
   if (wanted()) return true;
   for (const fade of fades) fade.cancel();
+  for (const part of leaving) fadedParts.delete(part);
   return false;
 }

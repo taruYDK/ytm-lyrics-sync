@@ -84,6 +84,15 @@ html.ytmls-am[data-ytmls-column] #ytmls-panel > #ytmls-tools:not(#_) {
   padding: 0;
   pointer-events: none;
 }
+/* Songs without lyrics at YouTube Music: ours are in a view of their own there (external-tab.js), over the
+   lyrics' column, so they are placed from it. */
+html.ytmls-am[data-ytmls-column] #ytmls-external-view:not(#_) {
+  overflow: visible;
+}
+html.ytmls-am[data-ytmls-column] #ytmls-external-view > #ytmls-panel > #ytmls-tools:not(#_) {
+  top: calc(68px - var(--look-lyrics-y));
+  left: 0;
+}
 html.ytmls-am[data-ytmls-column] #ytmls-panel > #ytmls-tools > :not(#_) {
   pointer-events: auto;
 }
@@ -146,6 +155,9 @@ html.ytmls-am[data-ytmls-column] #ytmls-panel > :is(#ytmls-tools-pane, #ytmls-tr
   width: calc(100% - 12px) !important;
 }
 /* That line reaches a little over the lyrics' area: panes open below it, and the lyrics are gone by it. */
+html.ytmls-am[data-ytmls-column='now'] #ytmls-external-view > #ytmls-panel > #ytmls-tools:not(#_) {
+  top: calc(108px - var(--look-lyrics-y));
+}
 html.ytmls-am[data-ytmls-column='now'] #ytmls-panel > :is(#ytmls-tools-pane, #ytmls-track-offset-popover):not(#_) {
   margin-top: 24px !important;
 }

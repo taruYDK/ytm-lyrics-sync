@@ -2596,17 +2596,22 @@ function holdCover(img, ms) {
       setTimeout(() => holdCover(img, 0), ms)
     );
 }
-function slideCovers(img, old) {
+const coverSlides = new WeakMap(); // cover → its newest slide's copy
+function slideCovers(img, old, next) {
   const way = songWentBack() ? -1 : 1;
-  const next = coverCopy(img, img.currentSrc || img.src, true);
+  // (The large picture did not load: the cover has the usual one by now.)
+  const picture = next.firstElementChild;
+  if (!picture.naturalWidth && picture.src !== img.src) picture.src = img.src;
   old.before(next);
+  coverSlides.set(img, next);
   img.classList.add('ytmls-cover-unseen'); // until its copy has come to its place
   const timing = {easing: 'cubic-bezier(.4, 0, .5, 1)', fill: 'forwards'};
   old.animate([{}, {translate: `${-24 * way}% 0`, scale: '.9'}], {...timing, duration: 420});
   old.animate([{opacity: 1}, {opacity: 0}], {...timing, duration: 340});
   next.animate([{opacity: 0}, {opacity: 1}], {duration: 380, delay: 90, easing: 'ease-out', fill: 'backwards'});
   const landed = () => {
-    if (!next.isConnected) return; // another song's covers came meanwhile
+    if (coverSlides.get(img) !== next) return; // another song's covers came meanwhile
+    coverSlides.delete(img);
     img.classList.remove('ytmls-cover-unseen');
     holdCover(img, 1500);
     next.remove();
@@ -2626,22 +2631,28 @@ function crossfadeImage(img, oldSrc) {
   if (!img?.isConnected || !oldSrc || oldSrc === img.getAttribute('src') || ambientStill()) return false;
   const host = img.parentElement;
   img.classList.remove('ytmls-cover-unseen');
+  coverSlides.delete(img);
   host?.querySelectorAll(':scope > .ytmls-cover-ghost').forEach(old => old.remove());
   const now = performance.now();
   const quick = now - (lastCoverChangeAt.get(img) ?? -1e9) < 500;
   lastCoverChangeAt.set(img, now);
   if (quick || !host || !img.offsetWidth) return false;
+  // Behind the fullscreen view it is not seen.
+  if (root.classList.contains('ytmls-fullscreen-still') && !img.closest('#ytmls-fullscreen')) return false;
   if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
   const slides = !img.closest('[data-melt="true"]') && typeof img.animate === 'function';
   const ghost = coverCopy(img, oldSrc, slides);
   if (slides) holdCover(img, 3500);
   host.append(ghost);
+  // The new picture's copy tells when to start: the cover itself may still say the last song's large one is
+  // loaded (cover-sharpen.js).
+  const next = slides ? coverCopy(img, img.src, true) : null;
   let done = false;
   const change = () => {
     if (done || !ghost.isConnected) return;
     done = true;
     if (slides) {
-      slideCovers(img, ghost);
+      slideCovers(img, ghost, next);
       return;
     }
     requestAnimationFrame(() => {
@@ -2649,7 +2660,10 @@ function crossfadeImage(img, oldSrc) {
       setTimeout(() => ghost.remove(), 600);
     });
   };
-  if (img.complete && img.naturalWidth) {
+  if (next) {
+    next.firstElementChild.decode().then(change, change);
+    setTimeout(change, 1500);
+  } else if (img.complete && img.naturalWidth) {
     change();
   } else {
     img.addEventListener('load', change, {once: true});
@@ -2665,6 +2679,8 @@ let coverObserver = null;
 let coverShownSrc = '';
 function watchCover() {
   const img = document.querySelector?.('ytmusic-player #song-image img');
+  // Where the queue stands before its first change (songWentBack).
+  queueSong ||= document.querySelector?.('ytmusic-player-queue ytmusic-player-queue-item[selected]');
   if (!img || img === coverWatched || typeof MutationObserver !== 'function') return;
   // YouTube Music puts an empty picture in before the next one: that is not a cover.
   coverObserver ||= new MutationObserver(() => {

@@ -103,6 +103,20 @@ function placeOver(el, {left, top, width, height}) {
   Object.assign(el.style, {left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`});
 }
 
+// In the Mac-style screen the page's own boxes lie over everything put on body: the lyrics there could not be
+// pressed and lacked the look of the page's lyrics. So the button and the view go into the page itself.
+// Returns where that page begins, taken off the places measured from the window.
+function externalOrigin(side) {
+  const page = document.documentElement.classList.contains('ytmls-am') && side.closest('ytmusic-player-page');
+  const parent = page || document.body;
+  for (const el of [externalLyricsButton, externalLyricsHost]) {
+    if (el.parentElement !== parent) parent.append(el);
+    const position = page ? 'absolute' : '';
+    if (el.style.position !== position) el.style.position = position;
+  }
+  return page ? page.getBoundingClientRect() : {left: 0, top: 0};
+}
+
 function maintainExternalLyricsTab() {
   const tab = findLyricsTabButton();
   if (externalLyricsTab && externalLyricsTab !== tab) closeExternalLyrics();
@@ -134,21 +148,31 @@ function maintainExternalLyricsTab() {
   const {fontFamily, fontSize, fontWeight, letterSpacing} = getComputedStyle(label);
   Object.assign(externalLyricsButton.style, {fontFamily, fontSize, fontWeight, letterSpacing});
   if (externalLyricsOpen) hideExternalBackdrop(side, tab);
-  placeOver(externalLyricsButton, rect);
-  // Align the external lyrics surface with the visible tabs, including the
-  // widened left edge on wide screens. Native lyrics keep their own layout.
-  const tabs =
-    document.querySelector('ytmusic-player-page tp-yt-paper-tabs') ||
-    document.querySelector('ytmusic-player-page [role="tablist"]');
-  const tabsRect = tabs?.getBoundingClientRect();
-  const {left, right} = tabsRect?.width > 0 ? tabsRect : sideRect;
+  const origin = externalOrigin(side);
+  placeOver(externalLyricsButton, {
+    left: rect.left - origin.left,
+    top: rect.top - origin.top,
+    width: rect.width,
+    height: rect.height
+  });
   const barTop = ytmBar()?.getBoundingClientRect().top || innerHeight;
-  const bottom = Math.min(sideRect.bottom, barTop, innerHeight);
+  const column = Boolean(document.documentElement.dataset.ytmlsColumn);
+  // YouTube Music's bar at the bottom is not seen there.
+  const bottom = Math.min(sideRect.bottom, column ? innerHeight : barTop, innerHeight);
+  // In the page's own forms (player-looks.css) the lyrics' column has its place; else the surface goes
+  // under the visible tabs, including the widened left edge on wide screens.
+  const tabs =
+    !column &&
+    (document.querySelector('ytmusic-player-page tp-yt-paper-tabs') ||
+      document.querySelector('ytmusic-player-page [role="tablist"]'));
+  const tabsRect = tabs ? tabs.getBoundingClientRect() : null;
+  const {left, right} = tabsRect?.width > 0 ? tabsRect : sideRect;
+  const top = column ? sideRect.top : rect.bottom;
   placeOver(externalLyricsHost, {
-    left,
-    top: rect.bottom,
+    left: left - origin.left,
+    top: top - origin.top,
     width: Math.max(0, right - left),
-    height: Math.max(0, bottom - rect.bottom)
+    height: Math.max(0, bottom - top)
   });
   externalLyricsHost.hidden = !externalLyricsOpen;
   externalLyricsButton.setAttribute('aria-expanded', String(externalLyricsOpen));

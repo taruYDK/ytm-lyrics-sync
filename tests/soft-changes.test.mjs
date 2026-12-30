@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const read = path => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const part = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to));
+const ease = read('src/content/lyrics-ease.js');
+const ambient = read('src/apple-shell/ambient.js');
 
 test('next / previous song: the covers slide the way the queue went', () => {
   const source = read('src/apple-shell/ambient.js');
@@ -65,4 +67,44 @@ test('ふりがな・和訳: without motion the change is made at once', () => {
     playerFeedbackEnabled: () => false
   });
   assert.equal(done.join(), 'change,place');
+});
+
+test('ふりがな・和訳: faded parts are not faded twice, and come back when they are wanted again', async () => {
+  const fades = [];
+  const part = {
+    animate: () => {
+      const fade = {cancelled: false, cancel: () => (fade.cancelled = true)};
+      fades.push(fade);
+      return fade;
+    }
+  };
+  const row = {querySelectorAll: () => [part]};
+  const list = {};
+  const context = vm.createContext({setTimeout: run => run(), list});
+  vm.runInContext(ease, context);
+  vm.runInContext(
+    'shownLyricsList = () => list; lyricsEaseAllowed = () => true; linesOnScreen = () => [[row]];',
+    Object.assign(context, {row})
+  );
+  assert.equal(await vm.runInContext("fadeLineParts('rt', () => true)", context), true);
+  assert.equal(vm.runInContext('hasFadedParts(row)', context), true); // the fullscreen view takes a new copy
+  await vm.runInContext("fadeLineParts('rt', () => true)", context);
+  assert.equal(fades.length, 1);
+  const again = vm.createContext({setTimeout: run => run(), list, row});
+  vm.runInContext(ease, again);
+  vm.runInContext(
+    'shownLyricsList = () => list; lyricsEaseAllowed = () => true; linesOnScreen = () => [[row]];',
+    again
+  );
+  assert.equal(await vm.runInContext("fadeLineParts('rt', () => false)", again), false);
+  assert.equal(fades[1].cancelled, true);
+  assert.equal(vm.runInContext('hasFadedParts(row)', again), false);
+  const full = fs.readFileSync(new URL('../src/content/practice-fullscreen-lyrics.js', import.meta.url), 'utf8');
+  assert.match(full, /\|\| hasFadedParts\(own\)\) changed\.push\(i\)/);
+});
+
+test('covers: the newest slide shows the cover again, even when its parts were taken away', () => {
+  assert.match(ambient, /if \(coverSlides\.get\(img\) !== next\) return;/);
+  assert.match(ambient, /contains\('ytmls-fullscreen-still'\) && !img\.closest\('#ytmls-fullscreen'\)\) return false;/);
+  assert.match(ambient, /next\.firstElementChild\.decode\(\)\.then\(change, change\)/);
 });
