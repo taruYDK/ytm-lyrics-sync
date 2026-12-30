@@ -136,6 +136,13 @@
                 ><input type="checkbox" id="readingEnglishToggle" aria-label="英語のカタカナ読み" checked /><span class="slider"></span
               ></label>
             </div>
+            <button type="button" class="setting-row link-row" id="readingWords" data-search="ふりがな ルビ 名前 辞書 単語 登録 すべての曲 直した 一覧">
+              <span class="label-block">
+                <span class="label">覚えたふりがな</span>
+                <span class="hint">すべての曲で使う読みを、足す・直す・消す</span>
+              </span>
+              <span id="readingWordsCount" class="row-value"></span>
+            </button>
             <div class="setting-row" data-search="翻訳 日本語訳 英語 韓国語 すべての曲">
               <div class="label-block">
                 <label class="label" for="showTranslationToggle">外国語の歌詞に和訳を表示</label>
@@ -485,9 +492,11 @@
     <script src="music-glass-quick.js"></script>
     <script src="apple-shell-popup.js"></script>
     <script src="music-glass-popup-details.js"></script>
+    <script src="settings-view.js"></script>
     <script src="../shared/selection-glide.js"></script>
     <script src="popup-navigation.js"></script>
     <script src="backup-view.js"></script>
+    <script src="reading-words.js"></script>
     <script src="provider-check.js"></script>
     <script src="motion-popup.js"></script>
     <script src="switch-drag.js"></script>
