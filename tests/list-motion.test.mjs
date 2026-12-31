@@ -124,15 +124,10 @@ test('和訳 comes a moment after its line, only with motion on', () => {
   assert.match(css, /@keyframes ytmls-meaning-in \{\s*30% \{\s*opacity: 0\.42;\s*transform: translateY\(3px\)/);
 });
 
-test('the shadow of a picture in a row stays under it: a row that scrolls sideways cuts off the rest', () => {
+test('a picture in a row has no shadow: a row that scrolls sideways would cut it off', () => {
   const css = read('extension/styles/apple-shell.css');
   const at = css.indexOf(
     'html.ytmls-am ytmusic-two-row-item-renderer :is(ytmusic-thumbnail-renderer, .image-wrapper) {'
   );
-  const shadows = [...css.slice(at, css.indexOf('}', at)).matchAll(/0 (\d+)px (\d+)px (-?\d+)px rgb/g)];
-  assert.equal(shadows.length, 2);
-  for (const [, down, blur, spread] of shadows) {
-    assert.ok(blur / 2 + Number(spread) <= 0, 'not to the left');
-    assert.ok(blur / 2 + Number(spread) - down <= 0, 'not above');
-  }
+  assert.match(css.slice(at, css.indexOf('}', at)), /box-shadow: none;/);
 });

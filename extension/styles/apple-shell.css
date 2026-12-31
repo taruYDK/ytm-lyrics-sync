@@ -1468,7 +1468,7 @@ html.ytmls-am ytmusic-carousel-shelf-basic-header-renderer .strapline {
   color: rgb(255 255 255 / 0.5) !important;
   font-weight: 600 !important;
 }
-/* Artwork: rounded with a soft shadow. */
+/* Artwork: rounded, and flat on the page. */
 html.ytmls-am
   ytmusic-two-row-item-renderer
   :is(#thumbnail, ytmusic-thumbnail-renderer, .image-wrapper, a.image-wrapper) {
@@ -1476,11 +1476,9 @@ html.ytmls-am
 }
 html.ytmls-am ytmusic-two-row-item-renderer :is(ytmusic-thumbnail-renderer, .image-wrapper) {
   overflow: hidden;
-  /* Under the picture only: a row that scrolls sideways is cut off right at the first picture's left and
-     top edges, and a shadow all around it ended there in a straight line. */
-  box-shadow:
-    0 14px 14px -12px rgb(0 0 0 / 0.5),
-    0 3px 4px -3px rgb(0 0 0 / 0.35);
+  /* No shadow: a row that scrolls sideways is cut off right at the first picture's left and top edges, so
+     one all around it ended in a straight line, and one only under it looked like a dark band. */
+  box-shadow: none;
 }
 html.ytmls-am
   ytmusic-two-row-item-renderer:not([aspect-ratio*='CIRCLE'])
