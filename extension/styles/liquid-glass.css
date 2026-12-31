@@ -1592,6 +1592,63 @@ html #ytmls-panel #ytmls-tools-pane [data-active='true'] + .ytmls-candidate-pin[
   color: inherit !important;
 }
 
+/* The lines of the candidate under the pointer (candidate-peek.js): a card hanging from the list's foot,
+   over the lyrics. It takes no room, so nothing moves, and the pointer goes through it. */
+.ytmls-candidate-peek {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  height: 0;
+  pointer-events: none;
+}
+.ytmls-candidate-peek > div {
+  position: absolute;
+  top: 8px;
+  box-sizing: border-box;
+  /* (From the left: in line with the candidates' names.) */
+  padding: 12px 29px;
+  border: 1px solid rgb(var(--lg-ink) / 0.16);
+  border-radius: 22px;
+  /* Solid, dark with a little of the artwork's colour: the panel's soft edges keep a blur from
+     reaching the lyrics behind, and they showed through. */
+  background: color-mix(in srgb, rgb(var(--mg-aurora-2, 29 26 33)) 24%, #1d1a21);
+  color: #fff;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.14s ease,
+    visibility 0.14s;
+}
+.ytmls-candidate-peek[data-shown] > div {
+  visibility: visible;
+  opacity: 1;
+}
+.ytmls-candidate-peek p {
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.7;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.74;
+}
+.ytmls-candidate-peek p[data-now] {
+  font-weight: 700;
+  opacity: 1;
+}
+:root[data-ytmls-theme='light'] .ytmls-candidate-peek > div {
+  background: #fafafc;
+  color: #1c1c1e;
+}
+html.ytmls-extra-motion-disabled .ytmls-candidate-peek > div {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ytmls-candidate-peek > div {
+    transition: none;
+  }
+}
+
 /* ---------- Native pickers inside the panes, in step with the glass ----------
    The list a <select> opens is drawn by the browser: with the pane's white text it came out white on
    light grey. A dark color scheme and dark options make it a dark list with light text (light ones

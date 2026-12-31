@@ -9,6 +9,7 @@
   "external-tab.js",
   "settings-overlay.js",
   "lyrics-candidates.js",
+  "candidate-peek.js",
   "lyrics-panes.js",
   "diagnostics.js",
   "lyrics-panel.js",

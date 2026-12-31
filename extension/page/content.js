@@ -2594,6 +2594,7 @@ function updateLyricsToolsUi() {
 // ---------- 「…」から開く画面の共通部分 ----------
 // Each pane's button shows as pressed while its pane is open.
 function markOpenPane(mode) {
+  if (mode !== 'candidates' && typeof hideCandidatePeek === 'function') hideCandidatePeek();
   const buttons = {
     candidates: candidateButtonEl,
     manual: manualSearchButtonEl,
@@ -2734,12 +2735,13 @@ function renderCandidatePane() {
 function candidateButton(candidate, best) {
   const {result} = candidate;
   const lineCount = Array.isArray(result.lines) ? result.lines.length : 0;
+  const timed = ['syllable', 'word', 'line'].includes(result.syncLevel);
   const sub = panelPart(
     'span',
     {className: 'ytmls-candidate-sub'},
     panelPart('span', {
       className: 'ytmls-candidate-meta',
-      textContent: `${syncLevelShortLabel(result.syncLevel)}同期 • ${lineCount}行`
+      textContent: `${timed ? `${syncLevelShortLabel(result.syncLevel)}同期` : '同期なし'} • ${lineCount}行`
     })
   );
   if (best) {
@@ -2854,6 +2856,108 @@ function refreshCandidatePane() {
     const target = scope && scope.querySelector(`.${focusedClass}`);
     if (target) target.focus({preventScroll: true});
   }
+}
+
+// Feature: candidate-peek.js
+// ---------- 歌詞候補：押す前に中身を見る ----------
+// With the pointer on a candidate, a card under the list shows three of its lines: the one it would be at
+// now and the next two (its first ones before the singing starts, or when it has no times). So lyrics of
+// another song, or ones out of time, can be told without switching to them. It lies over the lyrics and
+// moves nothing; the pointer goes through it.
+const PEEK_LINES = 3;
+const PEEK_WAIT_MS = 150; // not for a pointer only passing over the list
+let candidatePeekEl = null;
+let candidatePeekId = '';
+let candidatePeekTimer = 0;
+
+// Which lines to show, and which of them is being sung (-1: none yet, or no times).
+function candidatePeekLines(result, now, duration) {
+  const lines = (result?.lines || []).filter(line => editableLineText(line).trim());
+  let at = -1;
+  if (result?.syncLevel && result.syncLevel !== 'none' && Number.isFinite(now)) {
+    lines.forEach((line, index) => {
+      if (line.time != null && playbackTimeForLyricsTime(line.time, duration) <= now) at = index;
+    });
+  }
+  const from = Math.max(0, Math.min(at, lines.length - PEEK_LINES));
+  return {texts: lines.slice(from, from + PEEK_LINES).map(line => editableLineText(line).trim()), current: at - from};
+}
+function hideCandidatePeek() {
+  clearTimeout(candidatePeekTimer);
+  candidatePeekTimer = 0;
+  candidatePeekId = '';
+  if (candidatePeekEl) delete candidatePeekEl.dataset.shown;
+}
+// Also asked by the tick while it shows: the line moves on with the song.
+function drawCandidatePeek() {
+  if (!candidatePeekId) return;
+  const candidate = STATE.lyricCandidates.find(item => item.id === candidatePeekId);
+  const pane = lyricsToolsPaneEl;
+  if (!candidate || pane?.hidden || lyricsToolsPaneMode !== 'candidates' || pane.dataset.morphing === 'closing') {
+    hideCandidatePeek();
+    return;
+  }
+  const media = getVideoElement();
+  const {texts, current} = candidatePeekLines(
+    candidate.result,
+    getAuthoritativePlaybackTime(media),
+    getAuthoritativeDuration(media)
+  );
+  if (!candidatePeekEl) {
+    // No height of its own (liquid-glass.css): the card hangs from it, under the list however tall that is.
+    candidatePeekEl = panelPart('div', {className: 'ytmls-candidate-peek'}, panelPart('div', {}));
+    candidatePeekEl.setAttribute('aria-hidden', 'true');
+  }
+  if (candidatePeekEl.previousElementSibling !== pane) pane.after(candidatePeekEl);
+  const signature = JSON.stringify([candidatePeekId, texts, current]);
+  if (candidatePeekEl.signature !== signature) {
+    candidatePeekEl.signature = signature;
+    candidatePeekEl.firstElementChild.replaceChildren(
+      ...texts.map((textContent, index) => {
+        const line = panelPart('p', {textContent});
+        if (index === current) line.dataset.now = 'true';
+        return line;
+      })
+    );
+  }
+  // As wide as the list, whichever look of the page set that.
+  const card = candidatePeekEl.firstElementChild;
+  const list = pane.getBoundingClientRect();
+  const from = candidatePeekEl.getBoundingClientRect();
+  const room = panelEl.getBoundingClientRect().bottom - from.top;
+  const height = card.offsetHeight;
+  setPropIfChanged(card.style, 'left', `${list.left - from.left}px`);
+  setPropIfChanged(card.style, 'width', `${list.width}px`);
+  // A list down to the foot of a small window leaves no room for it.
+  if (room > height + 8) setAttrIfChanged(candidatePeekEl, 'data-shown', 'true');
+  else delete candidatePeekEl.dataset.shown;
+}
+function peekCandidate(row) {
+  const id = row?.dataset.candidateId || '';
+  if (!id) {
+    hideCandidatePeek();
+    return;
+  }
+  if (id === candidatePeekId) return;
+  const open = candidatePeekEl?.dataset.shown === 'true';
+  clearTimeout(candidatePeekTimer);
+  candidatePeekId = id;
+  if (open) drawCandidatePeek();
+  else candidatePeekTimer = setTimeout(drawCandidatePeek, PEEK_WAIT_MS);
+}
+// On the pane, not on the rows: they are made again whenever a candidate is found.
+function watchCandidatePeek(pane) {
+  const rowOf = event => event.target.closest?.('.ytmls-candidate-row');
+  pane.addEventListener('pointerover', event => {
+    if (event.pointerType !== 'touch') peekCandidate(rowOf(event));
+  });
+  pane.addEventListener('pointerleave', hideCandidatePeek);
+  pane.addEventListener('focusin', event => {
+    if (event.target.matches?.(':focus-visible')) peekCandidate(rowOf(event));
+  });
+  pane.addEventListener('focusout', event => {
+    if (!pane.contains(event.relatedTarget) && !pane.matches(':hover')) hideCandidatePeek();
+  });
 }
 
 // Feature: lyrics-panes.js
@@ -4275,6 +4379,7 @@ function createToolsPane(moreToggle) {
   if (typeof watchPaneResize === 'function') watchPaneResize(lyricsToolsPaneEl);
   // The lyrics slide with it as it opens and closes from the "…" menu (pane-resize.js).
   if (typeof watchPaneMorph === 'function') watchPaneMorph(lyricsToolsPaneEl);
+  if (typeof watchCandidatePeek === 'function') watchCandidatePeek(lyricsToolsPaneEl);
   keepPaneCloseButton();
   lyricsToolsPaneEl.hidden = true;
   bindToolsPane(moreToggle);
@@ -17321,6 +17426,7 @@ function tickMeasured() {
   if (typeof ensureYtmAvToggleGlass === 'function') tickPart('ensureYtmAvToggleGlass', ensureYtmAvToggleGlass);
   tickPart('maintainLyricsAutoOpen', maintainLyricsAutoOpen);
   if (typeof keepVideoCorner === 'function') tickPart('keepVideoCorner', keepVideoCorner);
+  if (typeof drawCandidatePeek === 'function') tickPart('drawCandidatePeek', drawCandidatePeek);
   if (typeof keepPageQuiet === 'function') tickPart('keepPageQuiet', keepPageQuiet);
   if (typeof updateQueueLeft === 'function') tickPart('updateQueueLeft', updateQueueLeft);
   if (typeof ensureSharpCover === 'function') tickPart('ensureSharpCover', ensureSharpCover);

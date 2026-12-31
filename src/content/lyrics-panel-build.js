@@ -197,6 +197,7 @@ function createToolsPane(moreToggle) {
   if (typeof watchPaneResize === 'function') watchPaneResize(lyricsToolsPaneEl);
   // The lyrics slide with it as it opens and closes from the "…" menu (pane-resize.js).
   if (typeof watchPaneMorph === 'function') watchPaneMorph(lyricsToolsPaneEl);
+  if (typeof watchCandidatePeek === 'function') watchCandidatePeek(lyricsToolsPaneEl);
   keepPaneCloseButton();
   lyricsToolsPaneEl.hidden = true;
   bindToolsPane(moreToggle);

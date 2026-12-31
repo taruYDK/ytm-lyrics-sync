@@ -112,6 +112,7 @@ function updateLyricsToolsUi() {
 // ---------- 「…」から開く画面の共通部分 ----------
 // Each pane's button shows as pressed while its pane is open.
 function markOpenPane(mode) {
+  if (mode !== 'candidates' && typeof hideCandidatePeek === 'function') hideCandidatePeek();
   const buttons = {
     candidates: candidateButtonEl,
     manual: manualSearchButtonEl,
@@ -252,12 +253,13 @@ function renderCandidatePane() {
 function candidateButton(candidate, best) {
   const {result} = candidate;
   const lineCount = Array.isArray(result.lines) ? result.lines.length : 0;
+  const timed = ['syllable', 'word', 'line'].includes(result.syncLevel);
   const sub = panelPart(
     'span',
     {className: 'ytmls-candidate-sub'},
     panelPart('span', {
       className: 'ytmls-candidate-meta',
-      textContent: `${syncLevelShortLabel(result.syncLevel)}同期 • ${lineCount}行`
+      textContent: `${timed ? `${syncLevelShortLabel(result.syncLevel)}同期` : '同期なし'} • ${lineCount}行`
     })
   );
   if (best) {
