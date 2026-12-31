@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from './assert.mjs';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const read = path => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+function page({video = true, enabled = true} = {}) {
+  const on = {};
+  const frame = {append: el => (el.parentElement = frame)};
+  const context = vm.createContext({
+    STATE: {enabled},
+    practiceFullscreen: null,
+    opened: 0,
+    openPracticeFullscreen: () => context.opened++,
+    window: {addEventListener: (type, fn) => (on[type] ||= []).push(fn)},
+    document: {
+      querySelector: () => (video ? frame : null),
+      createElement: () => ({setAttribute() {}, remove() {}})
+    }
+  });
+  vm.runInContext(`${read('src/content/video-corner.js')}\nstartVideoCorner(); keepVideoCorner();`, context);
+  const button = vm.runInContext('videoCornerButton', context);
+  const fire = (type, ...path) => {
+    const event = {
+      button: 0,
+      composedPath: () => path,
+      preventDefault() {},
+      stopImmediatePropagation: () => (event.stopped = true)
+    };
+    for (const fn of on[type] || []) if (!event.stopped) fn(event);
+    return Boolean(event.stopped);
+  };
+  return {context, frame, button, fire};
+}
+
+test('the video: a press stays YouTube Music’s, a double click opens the fullscreen lyrics', () => {
+  const {context, frame, fire} = page();
+  assert.equal(fire('click', {}, frame), false);
+  assert.equal(context.opened, 0);
+  assert.equal(fire('dblclick', {}, frame), true);
+  assert.equal(context.opened, 1);
+  assert.equal(fire('dblclick', {}), false, 'elsewhere on the page');
+});
+
+test('its corner button opens them with one press, and the video under it hears nothing', () => {
+  const {context, frame, button, fire} = page();
+  assert.equal(button.parentElement, frame);
+  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+    assert.equal(fire(type, button, frame), true, type);
+  }
+  assert.equal(context.opened, 1);
+  // The second press of a quick double one comes while they are open.
+  context.practiceFullscreen = {};
+  fire('click', button, frame);
+  fire('dblclick', button, frame);
+  assert.equal(context.opened, 1);
+});
+
+test('no button for a cover, nor with the extension off', () => {
+  assert.equal(page({video: false}).button, null);
+  assert.equal(page({enabled: false}).button, null);
+});

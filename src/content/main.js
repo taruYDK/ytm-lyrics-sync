@@ -27,6 +27,7 @@ function tickMeasured() {
   if (typeof keepSongSide === 'function') tickPart('keepSongSide', keepSongSide);
   if (typeof ensureYtmAvToggleGlass === 'function') tickPart('ensureYtmAvToggleGlass', ensureYtmAvToggleGlass);
   tickPart('maintainLyricsAutoOpen', maintainLyricsAutoOpen);
+  if (typeof keepVideoCorner === 'function') tickPart('keepVideoCorner', keepVideoCorner);
   if (typeof keepPageQuiet === 'function') tickPart('keepPageQuiet', keepPageQuiet);
   if (typeof updateQueueLeft === 'function') tickPart('updateQueueLeft', updateQueueLeft);
   if (typeof ensureSharpCover === 'function') tickPart('ensureSharpCover', ensureSharpCover);
@@ -78,6 +79,7 @@ function init() {
   });
   bindAutoLyricsIdleInteractionWatch();
   startListMotion();
+  startVideoCorner();
   bindProviderTestListener();
   loadSettings();
   initPracticeStorage();
