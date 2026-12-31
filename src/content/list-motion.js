@@ -6,6 +6,7 @@ const SHUFFLE_BUTTONS =
   'ytmusic-player-bar .shuffle, ytmusic-player-bar .ytmusicPlayerControlsShuffleButton, ytmusic-miniplayer .ytmusicPlayerControlsShuffleButton';
 const SHUFFLE_WAIT_MS = 3000;
 let shuffleWatch = null; // {observer, timer}
+let shuffleSlides = []; // the last ones, maybe still on their way when shuffle is pressed again
 
 function endShuffleWatch() {
   shuffleWatch?.observer.disconnect();
@@ -52,6 +53,8 @@ function watchShuffle() {
 function moveShuffledRows(songs, places) {
   const frame = songs[0] && queueFrame(songs[0].row);
   if (!frame) return;
+  // Where the rows stand, not where the last shuffle's slide has them now.
+  shuffleSlides.forEach(slide => slide.cancel());
   const moves = [];
   for (const {row, key} of songs) {
     const {top, bottom, height} = row.getBoundingClientRect();
@@ -64,7 +67,7 @@ function moveShuffledRows(songs, places) {
     const way = seen ? start - top : Math.max(-160, Math.min(160, start - top));
     if (Math.abs(way) >= 1) moves.push({row, way, seen});
   }
-  moves.forEach(({row, way, seen}, i) =>
+  shuffleSlides = moves.map(({row, way, seen}, i) =>
     row.animate(
       [
         {transform: `translateY(${way}px)`, opacity: seen ? 1 : 0.3},

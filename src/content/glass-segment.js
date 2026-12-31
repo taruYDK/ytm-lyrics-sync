@@ -659,6 +659,8 @@ function ytmExternalLyricsOpen() {
   return document.documentElement.classList.contains('ytmls-external-lyrics-open');
 }
 function activateYtmTab(tab) {
+  // Before anything changes: a tab that cannot be pressed (the extension's own lyrics) gets no click.
+  if (typeof watchTabContent === 'function' && playerFeedbackEnabled()) watchTabContent(tab);
   if (ytmExternalLyricsTab(tab)) {
     if (typeof openExternalLyrics === 'function') openExternalLyrics();
     return;

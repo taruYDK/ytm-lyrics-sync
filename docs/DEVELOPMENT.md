@@ -30,9 +30,14 @@ npm run format   # 書き方（字下げ・改行・引用符）をそろえる�
   - `tracking.js`：今の行・今の語の追跡とスクロール
   - `readings.js`・`lyrics-translation.js`：ふりがな・カタカナ読み・ローマ字、和訳。`lyrics-ease.js`：それを出し入れするときの動き
   - `practice.js`：曲ごとの表示設定と和訳の開始。`practice-menu.js`：「…」メニューの表示の切り替え、ジャケットを押す動き、行の時刻
+  - `video-corner.js`：再生画面の動画から全画面へ（右下のボタンとダブルクリック）
   - `practice-fullscreen.js`・`practice-fullscreen-lyrics.js`・`fullscreen-now.js`・`fullscreen-video.js`・`fullscreen-melt.js`・`fullscreen-queue.js`：全画面の開け閉めと背景、全画面の歌詞、全画面の左側、後ろの動画の切り替え、「溶かす」のときのジャケット、次のコンテンツの一覧
   - `outro-next.js`：曲の終わりの「次の曲」。`cover-sharpen.js`：ジャケットを 1200px の画像でくっきり
   - `glass-morph.js`・`pane-resize.js`・`glass-segment.js`：ガラスの開く動き・伸び縮み・粒の切り替え
+  - `player-motion.js`：押した行の光・合わせた行の波紋・探した言葉の光。`list-motion.js`：シャッフルの並び変わりと、タブの中身のすべり
+  - `page-quiet.js`：触っていない間はボタンを隠す。`queue-left.js`：残りの曲数と時間。`side-lyrics.js`：再生バーに乗せたときの歌詞。`settings-overlay.js`：ページに重ねて出す設定。`helpful-ui.js`・`enhancements.js`：「今の歌詞に戻る」、文字の大きさの小・中・大など
+  - `track-info.js`・`lyrics-parser.js`・`language-filter.js`・`native-lyrics.js`・`remote-fetch.js`：再生中の曲の情報、歌詞の読み取り、YouTube Music の歌詞、外との通信
+  - `health.js`・`perf-probe.js`・`theme.js`：取り直しと自動の復旧、重さの計測、色
   - `after-reload.js`：ページの更新の前に曲・位置・画面を控え、更新の後に戻す
   - `main.js`：起動と 300ms ごとの見回り（tick）
 - `src/apple-shell/*.js`（順番は `src/apple-shell-order.json`）：Mac 風の画面。`state.js`（設定と土台）、`controls.js`（再生・音量のボタン）、`sidebar.js`、`now-playing.js`（上のバーの曲の表示とメニュー）、`toolbar.js`（ショートカットと上のバーの組み立て）、`ambient.js`（動くジャケット背景と、曲が変わるときのジャケットの入れ替わり）、`album-buttons.js`、`video.js`（動画の大きさと、曲 ⇄ 動画の動き）、`player-looks.js`（再生画面の形：置き場所の計算だけ。部品は上のバーのものをそのまま使う）、`cover-flight.js`（アルバムのジャケットが開いたページへ飛ぶ動き）、`page.js`（再生画面を窓いっぱいに）。まとめて 1 つの入れ物になる。
@@ -44,8 +49,8 @@ npm run format   # 書き方（字下げ・改行・引用符）をそろえる�
 | フォルダー | 中身 |
 | --- | --- |
 | `manifest.json` | 拡張機能の設定（読み込むファイルの順番もここ）。一番上に置く決まり |
-| `page/` | YouTube Music のページで動くもの。`content.js`・`apple-shell.js` は生成物。`player-bridge.js`・`bridge-channel.js`：YouTube Music 本体から再生位置などを受け取る。`light-styles.js`：公式のスタイルのうち、画面全体を重くする 1 行を直す。`music-glass.js`・`liquid-glass.js`：背景とガラス。`page-change.js`：別のページへ移ったことを知らせる合図（`ytmls-page-changed`）。`button-springs.js`：ボタンのばね。`volume-memory.js`：音量の記憶。`reload-cover.js`：更新の後、元に戻るまでかぶせるジャケット色の幕。`reload-sound.js`：続きの位置に着くまで曲を無音にする |
-| `styles/` | YouTube Music のページの見た目。`style.css`：歌詞まわり。`apple-shell.css`：Mac 風の画面。`music-glass.css`・`liquid-glass.css`：背景とガラス。`player-looks.css`：再生画面の形（歌詞の列は 3 つの形で共通＝`data-ytmls-column`、部品の置き方は形ごと＝`data-ytmls-look`）。`playing-screen.css`：再生バー・上のバー・再生画面の開き閉じ |
+| `page/` | YouTube Music のページで動くもの。`content.js`・`apple-shell.js` は生成物。`player-bridge.js`・`bridge-channel.js`：YouTube Music 本体から再生位置などを受け取る。`light-styles.js`：公式のスタイルのうち、画面全体を重くする 1 行を直す。`music-glass.js`・`liquid-glass.js`：背景とガラス。`page-change.js`：別のページへ移ったことを知らせる合図（`ytmls-page-changed`）。`button-springs.js`：ボタンのばね。`volume-memory.js`：音量の記憶。`reload-cover.js`：更新の後、元に戻るまでかぶせるジャケット色の幕。`reload-sound.js`：続きの位置に着くまで曲を無音にする。`space-playback.js`：Space での再生と、キーボードで選んだときだけ枠を出す印。`comments-toggle.js`・`update-notice.js`：コメント欄、「アップデートあり」。`display-class-settings.js`・`extra-motion.js`・`empty-width.js`・`player-depth-scroll-guard.js`：設定を印（class）にする・動きの入り切り・歌詞がないときの幅・再生画面を開いている間に後ろのページを動かさない |
+| `styles/` | YouTube Music のページの見た目。`style.css`：歌詞まわり。`apple-shell.css`：Mac 風の画面。`music-glass.css`・`liquid-glass.css`：背景とガラス。`player-looks.css`：再生画面の形（歌詞の列は 3 つの形で共通＝`data-ytmls-column`、部品の置き方は形ごと＝`data-ytmls-look`）。`playing-screen.css`：再生バー・上のバー・再生画面の開き閉じ・動画の右下のボタン。`lyrics-motion.css`・`extra-motion.css`：歌詞の行の動き・そのほかの動き。`lyrics-position.css`・`theme.css`：歌詞の列の置き方・色 |
 | `popup/` | 設定画面。見た目は `popup.css` の1つだけ（足すときも別のファイルを重ねず、当てはまる章の行を直す。`!important` は「隠す」「動きを減らす」などの決まった行だけ。テストが見張る）。`provider-list.js`：歌詞の提供元の並び。`settings-view.js`：設定に重ねて出す画面の枠（`backup-view.js` のバックアップと、`reading-words.js` の覚えたふりがなが使う） |
 | `backup/` | バックアップと保存データの画面。`confirm.js`：削除・復元の確認。`after-change.js`：「元に戻す」と、復元のあとの再読み込みのボタン |
 | `background/` | 裏方。`background.js`：通信の受け付け（決まったページ・決まった方式だけ）。`storage-broker.js`：保存の受け付けと、バックアップの画面の「元に戻す」の記録。`readings-*`：ふりがなの辞書を引く所 |
@@ -101,4 +106,4 @@ NODE_PATH=$(npm root -g) node scripts/preview/preview.mjs <出力先> [場面...
 - 拡張機能を更新したあとの再読み込み
 - 重さ（上の「重さの測り方」）
 
-各版の昔の検証記録（v2.4.2〜v2.7.6）は [handover-history.md](handover-history.md) の最後に移しました。
+各版の昔の検証記録（v2.4.2〜v2.7.6）は [handover-history.md](handover-history.md) の途中にあります。

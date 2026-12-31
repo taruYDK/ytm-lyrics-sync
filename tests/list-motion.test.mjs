@@ -6,18 +6,22 @@ const read = path => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'ut
 const source = read('src/content/list-motion.js');
 
 // Rows 50px high in a list seen from 100 to 400; places: where the songs were at the press.
-function shuffle(names, places) {
+function shuffle(names, places, again = false) {
   const moved = {};
   const songs = names.map((key, i) => ({
     key,
     row: {
       closest: () => ({getBoundingClientRect: () => ({top: 100, bottom: 400})}),
       getBoundingClientRect: () => ({top: 100 + i * 50, bottom: 150 + i * 50, height: 50}),
-      animate: frames => (moved[key] = `${frames[0].transform} ${frames[0].opacity}`)
+      animate(frames) {
+        moved[key] = `${frames[0].transform} ${frames[0].opacity}`;
+        return {cancel: () => (moved.cancelled = (moved.cancelled || 0) + 1)};
+      }
     }
   }));
   const context = vm.createContext({innerHeight: 1000, songs, places: new Map(Object.entries(places))});
   vm.runInContext(`${source}\nmoveShuffledRows(songs, places)`, context);
+  if (again) vm.runInContext('moveShuffledRows(songs, places)', context);
   return moved;
 }
 
@@ -33,6 +37,10 @@ test('シャッフル: the rows in sight come from where their songs were, the o
   assert.equal(moved.above, 'translateY(-160px) 0.3');
   assert.equal(moved.new, 'translateY(50px) 0.3');
   assert.equal(moved.z, undefined, 'a row under the list is left alone');
+});
+
+test('shuffled again on the way: the slides before are ended first, so the rows are measured where they stand', () => {
+  assert.equal(shuffle(['b', 'a'], {a: 100, b: 150}, true).cancelled, 2);
 });
 
 test('the same song twice in the list is two songs', () => {

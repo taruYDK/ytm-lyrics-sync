@@ -93,10 +93,14 @@ test('fullscreen: Tab goes round inside the view, over what can be seen', () => 
     stop('back', false)
   ];
   let handler;
-  const box = {querySelectorAll: () => all, addEventListener: (_, fn) => (handler = fn)};
+  const box = {
+    querySelectorAll: () => all,
+    contains: el => el === box || all.includes(el),
+    addEventListener: (_, fn) => (handler = fn)
+  };
   const context = vm.createContext({document: {activeElement: null}});
   const start = source.indexOf('function bindFullscreenKeys');
-  vm.runInContext(source.slice(start, source.indexOf('\n}\n', start) + 3), context);
+  vm.runInContext(source.slice(start, source.indexOf("// The song's artwork shown on the page now")), context);
   context.bindFullscreenKeys(box);
   const press = (from, shiftKey = false) => {
     context.document.activeElement = from;
@@ -108,6 +112,38 @@ test('fullscreen: Tab goes round inside the view, over what can be seen', () => 
   assert.equal(press(all[0], true), 'lyrics');
   assert.equal(press(box, true), 'lyrics');
   assert.equal(press(all[0]), 'browser', 'in between the browser moves on by itself');
+  assert.equal(press(null), 'menu', 'nothing chosen: into the view, not the page behind it');
+});
+
+test('fullscreen: Escape closes it also when the button pressed last has gone, or its menu is on its way out', () => {
+  const source = read('src/content/practice-fullscreen.js');
+  const body = {};
+  const inside = {};
+  const run = ({target = body, menu = null, inert = false, settings = null} = {}) => {
+    const did = [];
+    const box = {inert, moreMenu: menu, contains: el => el === inside, querySelectorAll: () => []};
+    const context = vm.createContext({
+      practiceFullscreen: box,
+      settingsOverlayEl: settings,
+      document: {activeElement: target},
+      closeMoreMenu: () => did.push('menu'),
+      closePracticeFullscreen: () => did.push('view')
+    });
+    const start = source.indexOf('function bindFullscreenKeys');
+    vm.runInContext(source.slice(start, source.indexOf("// The song's artwork shown on the page now")), context);
+    context.strayFullscreenKey({key: 'Escape', target, stopPropagation() {}});
+    return did.join();
+  };
+  const menu = closing => ({open: true, dataset: closing ? {closing: 'true'} : {}, querySelector: () => null});
+  assert.equal(run(), 'view');
+  assert.equal(run({menu: menu(false)}), 'menu');
+  assert.equal(run({menu: menu(true)}), 'view');
+  assert.equal(run({target: inside}), '', "the view's own keys are its own listener's");
+  assert.equal(run({settings: {}}), '', 'the settings over it are closed first');
+  assert.equal(run({inert: true}), '');
+  // Listened for only while the view is open.
+  assert.match(source, /window\.addEventListener\('keydown', strayFullscreenKey, true\);/);
+  assert.match(source, /window\.removeEventListener\('keydown', strayFullscreenKey, true\);/);
 });
 
 test("fullscreen 曲／動画: the look and the glass bead of the page's own switch", () => {

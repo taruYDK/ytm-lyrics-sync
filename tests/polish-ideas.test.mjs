@@ -398,7 +398,10 @@ test('fullscreen corners (A−/A+, "…", ×): 3 still seconds and they go, wher
 });
 
 test('Escape on the closed "…" button goes on to what is behind it (fullscreen could not be closed)', () => {
-  assert.match(read('src/content/lyrics-panel-build.js'), /if \(event\.key === 'Escape' && more\.open\) \{/);
+  assert.match(
+    read('src/content/lyrics-panel-build.js'),
+    /if \(event\.key === 'Escape' && more\.open && more\.dataset\.closing !== 'true'\) \{/
+  );
 });
 
 test('position and volume sliders: only the main button, and a drag broken off does not move the song', () => {

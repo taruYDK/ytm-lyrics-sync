@@ -17,6 +17,7 @@ function closePracticeFullscreen(animate = true) {
   // The panel's lyrics did not follow while hidden: back to the current line.
   if (typeof scheduleTrackingRealignment === 'function') scheduleTrackingRealignment();
   document.removeEventListener('keydown', handlePracticeFullscreenSpace, true);
+  window.removeEventListener('keydown', strayFullscreenKey, true);
   document.removeEventListener('keyup', handlePracticeFullscreenSpace, true);
   clearTimeout(box.closeTimer);
   box.resizeObserver?.disconnect();
@@ -172,6 +173,7 @@ function openPracticeFullscreen(at) {
   }, 700);
   trackingDisplayResumedAt = performance.now();
   document.addEventListener('keydown', handlePracticeFullscreenSpace, true);
+  window.addEventListener('keydown', strayFullscreenKey, true);
   document.addEventListener('keyup', handlePracticeFullscreenSpace, true);
   practiceFullSignature = '';
   practiceFullIndex = -1;
@@ -430,33 +432,42 @@ function addFullscreenReturn(box, list, close) {
 }
 
 function bindFullscreenKeys(box) {
-  box.addEventListener('keydown', e => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      if (box.moreMenu?.open) {
-        if (typeof closeMoreMenu === 'function') closeMoreMenu(box.moreMenu);
-        else box.moreMenu.open = false;
-        box.moreMenu.querySelector(':scope > summary')?.focus();
-        return;
-      }
-      if (box.queue) {
-        closeFullscreenQueue(box);
-        return;
-      }
-      closePracticeFullscreen();
-    } else if (e.key === 'Tab') {
-      // Round and round inside the view, over what can be seen (今の歌詞に戻る, the last one, is mostly hidden).
-      const stops = [...box.querySelectorAll('button:not(:disabled), summary, input, [tabindex]')].filter(
-        el => el.tabIndex >= 0 && el.checkVisibility({checkVisibilityCSS: true})
-      );
-      const [first, last] = [stops[0], stops.at(-1)];
-      const at = document.activeElement;
-      if (e.shiftKey ? at === first || at === box : at === last) {
-        e.preventDefault();
-        (e.shiftKey ? last : first)?.focus();
-      }
+  box.addEventListener('keydown', e => fullscreenKey(box, e));
+}
+// A key while nothing in the view is chosen: the button pressed last has gone (its part closed, the song
+// changed), and the browser gives the keys to the page. Escape did nothing then.
+function strayFullscreenKey(e) {
+  const box = practiceFullscreen;
+  if (!box || box.inert || settingsOverlayEl || box.contains(e.target)) return;
+  fullscreenKey(box, e);
+}
+function fullscreenKey(box, e) {
+  if (e.key === 'Escape') {
+    e.stopPropagation();
+    // (One on its way to its button is closed already: this Escape is for the view.)
+    if (box.moreMenu?.open && box.moreMenu.dataset.closing !== 'true') {
+      if (typeof closeMoreMenu === 'function') closeMoreMenu(box.moreMenu);
+      else box.moreMenu.open = false;
+      box.moreMenu.querySelector(':scope > summary')?.focus();
+      return;
     }
-  });
+    if (box.queue) {
+      closeFullscreenQueue(box);
+      return;
+    }
+    closePracticeFullscreen();
+  } else if (e.key === 'Tab') {
+    // Round and round inside the view, over what can be seen (今の歌詞に戻る, the last one, is mostly hidden).
+    const stops = [...box.querySelectorAll('button:not(:disabled), summary, input, [tabindex]')].filter(
+      el => el.tabIndex >= 0 && el.checkVisibility({checkVisibilityCSS: true})
+    );
+    const [first, last] = [stops[0], stops.at(-1)];
+    const at = document.activeElement;
+    if (!box.contains(at) || (e.shiftKey ? at === first || at === box : at === last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first)?.focus();
+    }
+  }
 }
 // The song's artwork shown on the page now, to grow the fullscreen view's artwork out of (and to
 // shrink it back into): the Now Playing page's large one, else the top bar's, else the player bar's.

@@ -4240,9 +4240,9 @@ function bindMoreMenu(more, moreToggle, menu, diagnosticDetails) {
     closeMoreMenu(more);
   });
   more.addEventListener('keydown', event => {
-    // Closed already (its button keeps the focus): this Escape is for what is behind, such as the
+    // Closed already, or on its way (its button keeps the focus): this Escape is for what is behind, such as the
     // fullscreen view, which could not be closed by it any more.
-    if (event.key === 'Escape' && more.open) {
+    if (event.key === 'Escape' && more.open && more.dataset.closing !== 'true') {
       closeMoreMenu(more);
       moreToggle.focus();
       event.stopPropagation();
@@ -12910,6 +12910,7 @@ function closePracticeFullscreen(animate = true) {
   // The panel's lyrics did not follow while hidden: back to the current line.
   if (typeof scheduleTrackingRealignment === 'function') scheduleTrackingRealignment();
   document.removeEventListener('keydown', handlePracticeFullscreenSpace, true);
+  window.removeEventListener('keydown', strayFullscreenKey, true);
   document.removeEventListener('keyup', handlePracticeFullscreenSpace, true);
   clearTimeout(box.closeTimer);
   box.resizeObserver?.disconnect();
@@ -13065,6 +13066,7 @@ function openPracticeFullscreen(at) {
   }, 700);
   trackingDisplayResumedAt = performance.now();
   document.addEventListener('keydown', handlePracticeFullscreenSpace, true);
+  window.addEventListener('keydown', strayFullscreenKey, true);
   document.addEventListener('keyup', handlePracticeFullscreenSpace, true);
   practiceFullSignature = '';
   practiceFullIndex = -1;
@@ -13323,33 +13325,42 @@ function addFullscreenReturn(box, list, close) {
 }
 
 function bindFullscreenKeys(box) {
-  box.addEventListener('keydown', e => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      if (box.moreMenu?.open) {
-        if (typeof closeMoreMenu === 'function') closeMoreMenu(box.moreMenu);
-        else box.moreMenu.open = false;
-        box.moreMenu.querySelector(':scope > summary')?.focus();
-        return;
-      }
-      if (box.queue) {
-        closeFullscreenQueue(box);
-        return;
-      }
-      closePracticeFullscreen();
-    } else if (e.key === 'Tab') {
-      // Round and round inside the view, over what can be seen (今の歌詞に戻る, the last one, is mostly hidden).
-      const stops = [...box.querySelectorAll('button:not(:disabled), summary, input, [tabindex]')].filter(
-        el => el.tabIndex >= 0 && el.checkVisibility({checkVisibilityCSS: true})
-      );
-      const [first, last] = [stops[0], stops.at(-1)];
-      const at = document.activeElement;
-      if (e.shiftKey ? at === first || at === box : at === last) {
-        e.preventDefault();
-        (e.shiftKey ? last : first)?.focus();
-      }
+  box.addEventListener('keydown', e => fullscreenKey(box, e));
+}
+// A key while nothing in the view is chosen: the button pressed last has gone (its part closed, the song
+// changed), and the browser gives the keys to the page. Escape did nothing then.
+function strayFullscreenKey(e) {
+  const box = practiceFullscreen;
+  if (!box || box.inert || settingsOverlayEl || box.contains(e.target)) return;
+  fullscreenKey(box, e);
+}
+function fullscreenKey(box, e) {
+  if (e.key === 'Escape') {
+    e.stopPropagation();
+    // (One on its way to its button is closed already: this Escape is for the view.)
+    if (box.moreMenu?.open && box.moreMenu.dataset.closing !== 'true') {
+      if (typeof closeMoreMenu === 'function') closeMoreMenu(box.moreMenu);
+      else box.moreMenu.open = false;
+      box.moreMenu.querySelector(':scope > summary')?.focus();
+      return;
     }
-  });
+    if (box.queue) {
+      closeFullscreenQueue(box);
+      return;
+    }
+    closePracticeFullscreen();
+  } else if (e.key === 'Tab') {
+    // Round and round inside the view, over what can be seen (今の歌詞に戻る, the last one, is mostly hidden).
+    const stops = [...box.querySelectorAll('button:not(:disabled), summary, input, [tabindex]')].filter(
+      el => el.tabIndex >= 0 && el.checkVisibility({checkVisibilityCSS: true})
+    );
+    const [first, last] = [stops[0], stops.at(-1)];
+    const at = document.activeElement;
+    if (!box.contains(at) || (e.shiftKey ? at === first || at === box : at === last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first)?.focus();
+    }
+  }
 }
 // The song's artwork shown on the page now, to grow the fullscreen view's artwork out of (and to
 // shrink it back into): the Now Playing page's large one, else the top bar's, else the player bar's.
@@ -15595,6 +15606,7 @@ const SHUFFLE_BUTTONS =
   'ytmusic-player-bar .shuffle, ytmusic-player-bar .ytmusicPlayerControlsShuffleButton, ytmusic-miniplayer .ytmusicPlayerControlsShuffleButton';
 const SHUFFLE_WAIT_MS = 3000;
 let shuffleWatch = null; // {observer, timer}
+let shuffleSlides = []; // the last ones, maybe still on their way when shuffle is pressed again
 
 function endShuffleWatch() {
   shuffleWatch?.observer.disconnect();
@@ -15641,6 +15653,8 @@ function watchShuffle() {
 function moveShuffledRows(songs, places) {
   const frame = songs[0] && queueFrame(songs[0].row);
   if (!frame) return;
+  // Where the rows stand, not where the last shuffle's slide has them now.
+  shuffleSlides.forEach(slide => slide.cancel());
   const moves = [];
   for (const {row, key} of songs) {
     const {top, bottom, height} = row.getBoundingClientRect();
@@ -15653,7 +15667,7 @@ function moveShuffledRows(songs, places) {
     const way = seen ? start - top : Math.max(-160, Math.min(160, start - top));
     if (Math.abs(way) >= 1) moves.push({row, way, seen});
   }
-  moves.forEach(({row, way, seen}, i) =>
+  shuffleSlides = moves.map(({row, way, seen}, i) =>
     row.animate(
       [
         {transform: `translateY(${way}px)`, opacity: seen ? 1 : 0.3},
@@ -16418,6 +16432,8 @@ function ytmExternalLyricsOpen() {
   return document.documentElement.classList.contains('ytmls-external-lyrics-open');
 }
 function activateYtmTab(tab) {
+  // Before anything changes: a tab that cannot be pressed (the extension's own lyrics) gets no click.
+  if (typeof watchTabContent === 'function' && playerFeedbackEnabled()) watchTabContent(tab);
   if (ytmExternalLyricsTab(tab)) {
     if (typeof openExternalLyrics === 'function') openExternalLyrics();
     return;
