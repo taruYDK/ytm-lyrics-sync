@@ -510,7 +510,7 @@ test('album, playlist, artist and search pages get Apple-style looks only in the
   // Not while the glass bead on the tabs is held.
   assert.match(
     autoOpen,
-    /querySelector\('\.ytmls-tabs-segment\[data-dragging\]'\)\) \{\s*STATE\.lastUserInteractionAt = now;\s*return;/
+    /querySelector\(`\.ytmls-tabs-segment\[data-dragging\], \$\{HELD_SONG\}`\)\) \{\s*STATE\.lastUserInteractionAt = now;\s*return;/
   );
   assert.match(featureSource('lyrics-panel'), /`headers=\$\{/);
 });

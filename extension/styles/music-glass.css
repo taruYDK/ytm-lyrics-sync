@@ -218,6 +218,23 @@ html.ytmls-am ytmusic-playlist-panel-video-wrapper-renderer {
 .music-glass ytmusic-player-queue-item[selected] {
   background-color: #fa58761a !important;
 }
+/* A song held to move it in 次のコンテンツ: YouTube Music puts a copy of its row on the body, as wide as the
+   row's box. A song that also has a video is in a wrapper, which had no box of its own (width 0): the copy's
+   text was crushed to a sliver. */
+html:is(.music-glass, .ytmls-am)
+  ytmusic-player-queue
+  #contents
+  > ytmusic-playlist-panel-video-wrapper-renderer:not([hidden]) {
+  display: block;
+}
+/* And a solid ground (the pointer is on it: the hover tint above took it away, and the rows showed through). */
+html:is(.music-glass, .ytmls-am)
+  body
+  > :is(ytmusic-player-queue-item, ytmusic-playlist-panel-video-wrapper-renderer):not(#_) {
+  border-radius: 10px;
+  background-color: color-mix(in srgb, rgb(var(--mg-aurora-2, 29 26 33)) 24%, #1d1a21) !important;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
 .music-glass ytmusic-responsive-list-item-renderer yt-img-shadow,
 .music-glass ytmusic-player-queue-item yt-img-shadow {
   border-radius: 7px;

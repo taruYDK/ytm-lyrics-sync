@@ -1920,6 +1920,7 @@ function armLyricsAutoOpenIfNeeded(expectedVideoId = '') {
   }
 }
 
+const HELD_SONG = 'body > :is(ytmusic-player-queue-item, ytmusic-playlist-panel-video-wrapper-renderer)';
 function tryAutoOpenLyricsTab() {
   if (!STATE.enabled || !STATE.autoLyricsOnIdle || !STATE.lyricsAutoOpenArmedAt) return;
   if (!isNextContentViewActive()) {
@@ -1928,9 +1929,9 @@ function tryAutoOpenLyricsTab() {
   }
 
   const now = performance.now();
-  // While the glass bead on the tabs is held, the person is choosing: wait, and count the
-  // idle time from the release.
-  if (document.querySelector('.ytmls-tabs-segment[data-dragging]')) {
+  // While the glass bead on the tabs is held, the person is choosing, and while a song is held to move it
+  // (its row's copy is on the body), moving it: wait, and count the idle time from the release.
+  if (document.querySelector(`.ytmls-tabs-segment[data-dragging], ${HELD_SONG}`)) {
     STATE.lastUserInteractionAt = now;
     return;
   }

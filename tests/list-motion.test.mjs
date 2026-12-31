@@ -236,3 +236,31 @@ test('lyrics crossfade: for another song, or a candidate just pressed; not when 
   assert.equal(run('a', 'a', true, false), false, '画面のアニメーション off');
   assert.match(read('src/content/lyrics-candidates.js'), /justChosenCandidateId = candidateId;\s*lyricsChosen = true;/);
 });
+
+test('a song held to move it: as wide as its row also when it has a video, on a solid ground, and the lyrics wait', () => {
+  const css = read('extension/styles/music-glass.css');
+  assert.match(
+    css,
+    /#contents > ytmusic-playlist-panel-video-wrapper-renderer:not\(\[hidden\]\)\s*\{\s*display: block;/
+  );
+  const held = css.slice(css.indexOf('/* And a solid ground'));
+  assert.match(
+    held,
+    /^[^{]*body\s*> :is\([^{]*:not\(#_\) \{[^}]*background-color: color-mix\([^;]*#1d1a21\) !important;/
+  );
+  const open = read('src/content/auto-open.js');
+  const part = open.slice(
+    open.indexOf('const HELD_SONG'),
+    open.indexOf('  const activeVideoId', open.indexOf('const HELD_SONG'))
+  );
+  const STATE = {enabled: true, autoLyricsOnIdle: true, lyricsAutoOpenArmedAt: 1, lastUserInteractionAt: 0};
+  const document = {querySelector: selector => /body > :is\(ytmusic-player-queue-item/.test(selector)};
+  const context = vm.createContext({
+    STATE,
+    document,
+    isNextContentViewActive: () => true,
+    performance: {now: () => 9000}
+  });
+  vm.runInContext(`${part}}\ntryAutoOpenLyricsTab()`, context);
+  assert.equal(STATE.lastUserInteractionAt, 9000);
+});
