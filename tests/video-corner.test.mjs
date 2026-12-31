@@ -77,3 +77,27 @@ test('a double press on the video, the cover or the fullscreen lyrics selects no
   assert.equal(press(2, false), false, 'elsewhere on the page');
   assert.equal(press(2, 'input'), false, 'a word in a text box can still be chosen');
 });
+
+test('a press on the video waits a moment for a second one: a double click does not stop the video', () => {
+  const {context, frame, fire} = page();
+  let later = null;
+  let sent = 0;
+  const target = {isConnected: true, closest: () => null, dispatchEvent: () => sent++};
+  const press = (detail, on = target) => {
+    let stopped = false;
+    const event = {button: 0, isTrusted: true, detail, target: on, composedPath: () => [on, frame]};
+    context.holdVideoPress({...event, stopImmediatePropagation: () => (stopped = true)});
+    return stopped;
+  };
+  Object.assign(context, {setTimeout: f => ((later = f), 1), clearTimeout: () => (later = null), MouseEvent: class {}});
+  assert.equal(press(1), true);
+  later();
+  assert.equal(sent, 1, 'one press: sent on after the wait');
+  assert.equal(press(2), false, 'a second one after the wait goes through and starts the video again');
+  press(1);
+  assert.equal(press(2), true);
+  assert.equal(later, null, 'a double click: neither press reaches YouTube Music');
+  assert.equal(sent, 1);
+  assert.equal(press(1, {closest: () => true}), false, 'a button over the video');
+  assert.equal(fire('click', {}, frame), false);
+});

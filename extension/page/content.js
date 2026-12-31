@@ -14437,6 +14437,10 @@ document.addEventListener?.(
 // A press on the video stops and starts it, as everywhere, so (unlike the cover) it cannot open the
 // fullscreen lyrics. A button in its corner, there while the pointer is on the video, and a double click do.
 let videoCornerButton = null;
+// The first press of a double click stopped the video for a moment. So a press on it waits this long for a
+// second one before YouTube Music hears of it.
+const VIDEO_PRESS_WAIT_MS = 280;
+let videoPressWait = 0;
 
 function videoCornerFrame() {
   if (!STATE.enabled || practiceFullscreen) return null;
@@ -14485,6 +14489,7 @@ function startVideoCorner() {
     true
   );
   window.addEventListener('click', event => event.button === 0 && inButton(event) && take(event), true);
+  window.addEventListener('click', holdVideoPress, true);
   window.addEventListener(
     'dblclick',
     event => {
@@ -14493,6 +14498,29 @@ function startVideoCorner() {
     },
     true
   );
+}
+function holdVideoPress(event) {
+  // (isTrusted: not the one sent on below.)
+  if (event.button !== 0 || !event.isTrusted) return;
+  const frame = videoCornerFrame();
+  if (!frame || !event.composedPath().includes(frame)) return;
+  const {target, clientX, clientY, detail} = event;
+  if (target.closest?.('button, a, input, yt-icon-button, [role="button"]')) return;
+  if (detail > 1) {
+    // Slower than the wait: the first press has stopped the video, and this one starts it again.
+    if (!videoPressWait) return;
+    clearTimeout(videoPressWait);
+    videoPressWait = 0;
+    event.stopImmediatePropagation();
+    return;
+  }
+  event.stopImmediatePropagation();
+  clearTimeout(videoPressWait);
+  videoPressWait = setTimeout(() => {
+    videoPressWait = 0;
+    const press = {bubbles: true, cancelable: true, composed: true, detail: 1, clientX, clientY};
+    if (target.isConnected) target.dispatchEvent(new MouseEvent('click', press));
+  }, VIDEO_PRESS_WAIT_MS);
 }
 
 // Feature: fullscreen-now.js
