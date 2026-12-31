@@ -37,6 +37,18 @@ function startVideoCorner() {
   for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick']) {
     window.addEventListener(type, event => inButton(event) && event.stopImmediatePropagation(), true);
   }
+  // The browser selects a word at a double press, the nearest one when there is none under it, and Edge
+  // then shows its small menu for selected text over the fullscreen lyrics.
+  window.addEventListener(
+    'mousedown',
+    event => {
+      const place = 'ytmusic-player-page ytmusic-player, #ytmls-fullscreen';
+      if (event.detail > 1 && STATE.enabled && event.target.closest?.(place) && !event.target.closest('input')) {
+        event.preventDefault();
+      }
+    },
+    true
+  );
   window.addEventListener('click', event => event.button === 0 && inButton(event) && take(event), true);
   window.addEventListener(
     'dblclick',

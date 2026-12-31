@@ -21,11 +21,14 @@ function page({video = true, enabled = true} = {}) {
   vm.runInContext(`${read('src/content/video-corner.js')}\nstartVideoCorner(); keepVideoCorner();`, context);
   const button = vm.runInContext('videoCornerButton', context);
   const fire = (type, ...path) => {
+    const given = type === 'mousedown' && path[0]?.detail ? path.shift() : {};
     const event = {
       button: 0,
       composedPath: () => path,
       preventDefault() {},
-      stopImmediatePropagation: () => (event.stopped = true)
+      stopImmediatePropagation: () => (event.stopped = true),
+      target: {},
+      ...given
     };
     for (const fn of on[type] || []) if (!event.stopped) fn(event);
     return Boolean(event.stopped);
@@ -59,4 +62,18 @@ test('its corner button opens them with one press, and the video under it hears 
 test('no button for a cover, nor with the extension off', () => {
   assert.equal(page({video: false}).button, null);
   assert.equal(page({enabled: false}).button, null);
+});
+
+test('a double press on the video, the cover or the fullscreen lyrics selects no text', () => {
+  const {fire} = page();
+  const press = (detail, inside) => {
+    let stopped = false;
+    const target = {closest: selector => (selector === 'input' ? inside === 'input' : inside) || null};
+    fire('mousedown', {detail, target, preventDefault: () => (stopped = true)});
+    return stopped;
+  };
+  assert.equal(press(2, true), true);
+  assert.equal(press(1, true), false, 'a single press is left alone');
+  assert.equal(press(2, false), false, 'elsewhere on the page');
+  assert.equal(press(2, 'input'), false, 'a word in a text box can still be chosen');
 });
