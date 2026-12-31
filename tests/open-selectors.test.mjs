@@ -49,3 +49,14 @@ test('every selector of the extension keeps its strength in the package', () => 
   assert.ok(opened > 200);
   assert.match(fs.readFileSync(new URL('../scripts/package.cjs', import.meta.url), 'utf8'), /openStyles\(/);
 });
+
+test('no ::before or other pseudo-element stands in a list: it would fit nothing there', () => {
+  for (const file of ['popup/popup.css', ...fs.readdirSync(styles).map(name => 'styles/' + name)]) {
+    const css = fs.readFileSync(new URL('../' + file, styles), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const found of css.matchAll(/:(?:is|where)\(/g)) {
+      let end = found.index + found[0].length;
+      for (let depth = 1; depth; end++) depth += css[end] === '(' ? 1 : css[end] === ')' ? -1 : 0;
+      assert.doesNotMatch(css.slice(found.index, end), /::|:before|:after/, file);
+    }
+  }
+});

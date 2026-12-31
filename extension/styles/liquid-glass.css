@@ -3221,11 +3221,14 @@ html.ytmls-extra-motion-disabled :is(#ytmls-more > .ytmls-more-menu, #ytmls-tool
   color: #111;
   border-color: rgb(0 0 0 / 0.08);
 }
-html.ytmls-extra-motion-disabled :is(.ytmls-saved-pop, .ytmls-saved-check, .ytmls-candidate-label::before) {
+/* (::before cannot stand in an :is(…): it never fit there, and the check kept springing.) */
+html.ytmls-extra-motion-disabled :is(.ytmls-saved-pop, .ytmls-saved-check),
+html.ytmls-extra-motion-disabled .ytmls-candidate-label::before {
   animation-duration: 1ms !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.ytmls-saved-pop, .ytmls-saved-check) {
+  :is(.ytmls-saved-pop, .ytmls-saved-check),
+  .ytmls-candidate-label::before {
     animation-duration: 1ms !important;
   }
 }
