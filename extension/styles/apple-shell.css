@@ -1476,9 +1476,11 @@ html.ytmls-am
 }
 html.ytmls-am ytmusic-two-row-item-renderer :is(ytmusic-thumbnail-renderer, .image-wrapper) {
   overflow: hidden;
+  /* Under the picture only: a row that scrolls sideways is cut off right at the first picture's left and
+     top edges, and a shadow all around it ended there in a straight line. */
   box-shadow:
-    0 8px 22px rgb(0 0 0 / 0.32),
-    0 1px 4px rgb(0 0 0 / 0.2);
+    0 14px 14px -12px rgb(0 0 0 / 0.5),
+    0 3px 4px -3px rgb(0 0 0 / 0.35);
 }
 html.ytmls-am
   ytmusic-two-row-item-renderer:not([aspect-ratio*='CIRCLE'])
