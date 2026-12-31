@@ -77,6 +77,7 @@ function init() {
     attributeFilter: ['page-type', 'aria-selected', 'selected', 'aria-hidden']
   });
   bindAutoLyricsIdleInteractionWatch();
+  startListMotion();
   bindProviderTestListener();
   loadSettings();
   initPracticeStorage();

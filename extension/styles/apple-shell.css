@@ -2232,6 +2232,10 @@ html.ytmls-am ytmusic-player-page {
 .ytmls-am-ambient.is-ready {
   opacity: 1;
 }
+/* Spreading from the artwork (ambient.js revealAmbient): its own edge is soft already. */
+.ytmls-am-ambient.is-spreading {
+  transition: none;
+}
 .ytmls-am-ambient.is-leaving {
   opacity: 0;
 }

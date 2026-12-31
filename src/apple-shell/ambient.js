@@ -303,6 +303,61 @@ function drawAmbient(layer, seconds) {
   // fullscreen lyrics' lighter one (the window's own used to be darker, .4).
   ctx.fillStyle = `rgb(0 0 0 / ${ambientVeil(layer)})`;
   ctx.fillRect(0, 0, width, height);
+  if (layer.ambientReveal) cutAmbient(ctx, layer.ambientReveal, width, height);
+}
+// A new song's background spreads over the old one from the artwork, like ink: only what is within the
+// circle stays, with a wide soft edge. Cut into the small canvas itself (a mask on the window would be
+// worked out at full size for every frame).
+const REVEAL_MS = 1150;
+const REVEAL_EDGE = 0.45; // of the way across the window
+function cutAmbient(ctx, {x, y, share}, width, height) {
+  const across = Math.hypot(Math.max(x, 1 - x) * width, Math.max(y, 1 - y) * height);
+  const edge = across * REVEAL_EDGE;
+  const reach = Math.max(0.01, (across + edge) * share);
+  const hole = ctx.createRadialGradient(x * width, y * height, Math.max(0, reach - edge), x * width, y * height, reach);
+  hole.addColorStop(0, '#000');
+  hole.addColorStop(0.5, 'rgb(0 0 0 / 0.5)');
+  hole.addColorStop(1, 'transparent');
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = hole;
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalCompositeOperation = 'source-over';
+}
+// The middle of the artwork now seen, in shares of the window; null when there is none (it fades in then).
+function revealOrigin(host) {
+  const seen = [
+    host.id === 'ytmls-fullscreen' ? host.querySelector('.ytmls-full-cover') : null,
+    layoutEl()?.hasAttribute('player-page-open') ? document.querySelector('ytmusic-player-page ytmusic-player') : null,
+    ui.art
+  ];
+  for (const el of seen) {
+    const box = el?.getBoundingClientRect();
+    if (!box?.width || !box.height) continue;
+    const at = (middle, whole) => between(0, middle / whole, 1);
+    return {x: at(box.left + box.width / 2, innerWidth), y: at(box.top + box.height / 2, innerHeight), share: 0};
+  }
+  return null;
+}
+function revealAmbient(layer, host) {
+  const view = document.getElementById('ytmls-fullscreen');
+  const covered = host === document.body && view && !view.inert;
+  const origin = ambientStill() || covered || document.hidden ? null : revealOrigin(host);
+  if (!origin) return;
+  layer.ambientReveal = origin;
+  layer.classList.add('is-spreading');
+  const from = performance.now();
+  const step = () => {
+    const passed = Math.min(1, (performance.now() - from) / REVEAL_MS);
+    origin.share = 1 - (1 - passed) ** 2;
+    if (passed === 1 || !layer.isConnected) {
+      layer.ambientReveal = null;
+      layer.classList.remove('is-spreading');
+    }
+    if (!layer.isConnected) return;
+    drawAmbient(layer, ambientStill() ? 0 : ambientClock);
+    if (passed < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 function ambientTick(...args) {
   const started = globalThis.ytmlsPerfOn ? performance.now() : 0;
@@ -434,6 +489,7 @@ function placeAmbient(host, art) {
     if ([...host.querySelectorAll(':scope > .ytmls-am-ambient')].at(-1) === layer) {
       markBrightBackdrop(ambientShownLight(layer));
     }
+    if (top?.isConnected) revealAmbient(layer, host);
     startAmbient(layer);
     drawAmbient(layer, ambientStill() ? 0 : ambientClock);
     // The fullscreen lyrics get a mark of their own (apple-shell.css hides their still backdrop

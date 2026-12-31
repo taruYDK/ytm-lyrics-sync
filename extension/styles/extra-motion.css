@@ -99,3 +99,18 @@
     transform-origin: top right;
   }
 }
+/* 和訳 of the line now sung: held back while the line itself lights up, then up into its place, so the eye
+   goes from the words to what they mean. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.ytmls-extra-motion-disabled)
+    :is(#ytmls-panel .ytmls-line.ytmls-active, #ytmls-fullscreen .ytmls-full-line.active)
+    > .ytmls-translation {
+    animation: ytmls-meaning-in 760ms cubic-bezier(0.3, 0.7, 0.3, 1);
+  }
+}
+@keyframes ytmls-meaning-in {
+  30% {
+    opacity: 0.42;
+    transform: translateY(3px);
+  }
+}
