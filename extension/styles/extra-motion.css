@@ -58,24 +58,29 @@
     border-radius: 50%;
     background: radial-gradient(closest-side, transparent 45%, rgb(var(--ytmls-art-accent, 255 255 255) / 0.5));
   }
-  /* The words looked for (歌詞の中を探す): light behind them. */
+  /* The words looked for (歌詞の中を探す): their letters shine, nothing behind them. */
   .ytmls-found-line {
     position: relative;
-    isolation: isolate;
   }
   .ytmls-found-light {
     position: absolute;
     inset: 0;
-    z-index: -1;
     pointer-events: none;
   }
   .ytmls-found-light > i {
     position: absolute;
-    margin: -3px -7px;
-    padding: 3px 7px;
-    border-radius: 10px;
-    background: rgba(var(--ytmls-ink), 0.26);
-    box-shadow: 0 0 16px 3px rgb(var(--ytmls-art-accent, 255 255 255) / 0.55);
+    font-style: normal;
+    line-height: normal;
+    white-space: pre;
+    color: rgb(var(--ytmls-ink));
+    -webkit-text-fill-color: currentColor;
+    text-shadow:
+      0 0 0.14em rgba(var(--ytmls-ink), 0.75),
+      0 0 0.5em rgba(var(--ytmls-ink), 0.6);
+  }
+  .ytmls-found-light > i::before {
+    content: attr(data-letter);
+    line-height: 0; /* the height is the line's own font's: a letter of another font sat lower */
   }
   .ytmls-seek-sheen > i {
     position: absolute;

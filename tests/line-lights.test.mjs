@@ -8,7 +8,7 @@ const panes = read('src/content/lyrics-panes.js');
 const findKey = panes.slice(panes.indexOf('function lyricsFindKey'), panes.indexOf('let lyricsFindPressed'));
 
 // A line as text nodes ([text, whether it is a reading or 和訳]); every letter is 10px wide.
-function boxesFor(parts, query) {
+function lettersFor(parts, query) {
   let x = 0;
   const nodes = parts.map(([data, apart]) => {
     const node = {data, x, parentElement: {closest: () => (apart ? {} : null)}};
@@ -27,14 +27,14 @@ function boxesFor(parts, query) {
         return {
           setStart: (node, at) => (from = node.x + at * 10),
           setEnd: (node, at) => (to = node.x + at * 10),
-          getClientRects: () => [{left: from, right: to, top: 0, bottom: 20}]
+          getBoundingClientRect: () => ({left: from, right: to})
         };
       }
     }
   });
   vm.runInContext(`${findKey}\n${motion}`, context);
-  const boxes = vm.runInContext(`foundWordBoxes({}, lyricsFindKey(${JSON.stringify(query)}))`, context);
-  return Array.from(boxes, box => `${box.left} ${box.right}`).join(' ');
+  const letters = vm.runInContext(`foundLetters({}, lyricsFindKey(${JSON.stringify(query)}))`, context);
+  return Array.from(letters, ({letter, box}) => `${letter}${box.left}`).join(' ');
 }
 
 test('歌詞の中を探す: the light is on the words themselves, whatever the readings and splits', () => {
@@ -46,10 +46,14 @@ test('歌詞の中を探す: the light is on the words themselves, whatever the 
     ['けの街', false],
     ['夜明けの訳', true]
   ];
-  assert.equal(boxesFor(line, '夜明け'), '0 30', 'over two words, not the reading or 和訳');
-  assert.equal(boxesFor(line, 'よ'), '', 'a reading is not the text');
-  assert.equal(boxesFor([['Light and LIGHT', false]], 'light'), '0 50 100 150', 'each place, any case');
-  assert.equal(boxesFor([['㌔ライト', false]], 'らいと'), '10 40', 'one letter compared as two');
+  assert.equal(lettersFor(line, '夜明け'), '夜0 明10 け20', 'over two words, not the reading or 和訳');
+  assert.equal(lettersFor(line, 'よ'), '', 'a reading is not the text');
+  assert.equal(
+    lettersFor([['Light and LIGHT', false]], 'light'),
+    'L0 i10 g20 h30 t40 L100 I110 G120 H130 T140',
+    'each place, any case'
+  );
+  assert.equal(lettersFor([['㌔ライト', false]], 'ロラ'), '㌔0 ラ10', 'one letter compared as two');
 });
 
 test('歌詞の中を探す: only a pressed result lights its words, and a line pressed itself flashes', () => {

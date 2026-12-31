@@ -141,10 +141,11 @@ function rippleTimedLine(row) {
   );
 }
 
-// 歌詞の中を探す: the words looked for light up in the line for a moment. Where they are is measured, since a
-// line may be split into words of its own, with readings over them; nothing in its text is touched.
-function foundWordBoxes(row, key) {
-  // The line's own text: not the readings (their boxes are higher up), ローマ字 or 和訳.
+// 歌詞の中を探す: the words looked for light up in the line for a moment: a bright copy of each letter lies
+// over it and fades. Where the letters are is measured, since a line may be split into words of its own, with
+// readings that spread its letters; nothing in its text is touched.
+function foundLetters(row, key) {
+  // The line's own text: not the readings, ローマ字 or 和訳.
   const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT, node =>
     node.parentElement.closest('rt, rp, .ytmls-extra') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
   );
@@ -154,74 +155,54 @@ function foundWordBoxes(row, key) {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     let at = 0;
     for (const letter of node.data) {
+      const place = {node, at, letter};
       const compared = lyricsFindKey(letter);
-      for (let i = 0; i < compared.length; i++) places.push([node, at, at + letter.length]);
+      for (let i = 0; i < compared.length; i++) places.push(place);
       text += compared;
       at += letter.length;
     }
   }
-  const boxes = [];
+  const found = new Set(); // (one letter may be compared as two)
   for (let at = text.indexOf(key); key && at >= 0; at = text.indexOf(key, at + key.length)) {
-    const rects = [];
-    for (const [node, from, to] of places.slice(at, at + key.length)) {
-      const range = document.createRange();
-      range.setStart(node, from);
-      range.setEnd(node, to);
-      rects.push(...range.getClientRects());
-    }
-    boxes.push(...joinedRects(rects));
+    for (const place of places.slice(at, at + key.length)) if (place.letter.trim()) found.add(place);
   }
-  return boxes;
-}
-// One box for each row of text they are on.
-function joinedRects(rects) {
-  const rows = [];
-  for (const {left, top, right, bottom} of rects) {
-    if (right - left < 1) continue;
-    const same = rows.find(row => Math.min(row.bottom, bottom) - Math.max(row.top, top) > (bottom - top) / 2);
-    if (!same) rows.push({left, top, right, bottom});
-    else {
-      same.left = Math.min(same.left, left);
-      same.right = Math.max(same.right, right);
-      same.top = Math.min(same.top, top);
-      same.bottom = Math.max(same.bottom, bottom);
-    }
-  }
-  return rows;
+  return [...found].map(({node, at, letter}) => {
+    const range = document.createRange();
+    range.setStart(node, at);
+    range.setEnd(node, at + letter.length);
+    return {letter, box: range.getBoundingClientRect(), from: node.parentElement};
+  });
 }
 // Returns false when nothing was lit (the line then flashes as a pressed one does).
 function lightFoundWord(row, key) {
   if (!row || !playerFeedbackEnabled() || typeof document.createRange !== 'function') return false;
   document.querySelectorAll('.ytmls-found-light').forEach(old => old.remove());
-  const boxes = foundWordBoxes(row, key);
-  if (!boxes.length || !row.offsetWidth) return false;
+  const letters = foundLetters(row, key);
+  if (!letters.length || !row.offsetWidth) return false;
   const base = row.getBoundingClientRect();
   const scale = base.width / row.offsetWidth || 1; // the line being sung is a little larger
+  const {font} = getComputedStyle(letters[0].from);
   const layer = document.createElement('span');
   layer.className = 'ytmls-found-light';
   layer.setAttribute('aria-hidden', 'true');
-  for (const box of boxes) {
+  layer.style.font = font;
+  for (const {letter, box} of letters) {
     const light = document.createElement('i');
-    Object.assign(light.style, {
-      left: `${(box.left - base.left) / scale}px`,
-      top: `${(box.top - base.top) / scale}px`,
-      width: `${(box.right - box.left) / scale}px`,
-      height: `${(box.bottom - box.top) / scale}px`
-    });
+    // (Drawn by the style sheet: the line's text stays the same for whoever reads it.)
+    light.dataset.letter = letter;
+    light.style.left = `${(box.left - base.left) / scale}px`;
+    light.style.top = `${(box.top - base.top) / scale}px`;
     layer.append(light);
   }
   row.classList.add('ytmls-found-line');
   row.append(layer);
   // It waits until the line has come to its place.
-  const animation = layer.animate(
-    [{opacity: 0}, {opacity: 1, offset: 0.15}, {opacity: 1, offset: 0.55}, {opacity: 0}],
-    {
-      duration: 1700,
-      delay: 300,
-      easing: 'ease-in-out',
-      fill: 'backwards'
-    }
-  );
+  const animation = layer.animate([{opacity: 0}, {opacity: 1, offset: 0.2}, {opacity: 1, offset: 0.5}, {opacity: 0}], {
+    duration: 1700,
+    delay: 300,
+    easing: 'ease-in-out',
+    fill: 'backwards'
+  });
   const release = () => {
     layer.remove();
     if (!row.querySelector(':scope > .ytmls-found-light')) row.classList.remove('ytmls-found-line');
