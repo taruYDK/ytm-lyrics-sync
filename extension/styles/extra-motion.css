@@ -46,6 +46,37 @@
     border-radius: 14px;
     pointer-events: none;
   }
+  /* The ring of 歌い出しで押して合わせる: from the start of the line. */
+  .ytmls-seek-sheen > b {
+    position: absolute;
+    left: 0;
+    top: 0;
+    box-sizing: border-box;
+    height: min(100%, 84px); /* whole within the line */
+    aspect-ratio: 1;
+    border: 3px solid rgba(var(--ytmls-ink), 0.85);
+    border-radius: 50%;
+    background: radial-gradient(closest-side, transparent 45%, rgb(var(--ytmls-art-accent, 255 255 255) / 0.5));
+  }
+  /* The words looked for (歌詞の中を探す): light behind them. */
+  .ytmls-found-line {
+    position: relative;
+    isolation: isolate;
+  }
+  .ytmls-found-light {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .ytmls-found-light > i {
+    position: absolute;
+    margin: -3px -7px;
+    padding: 3px 7px;
+    border-radius: 10px;
+    background: rgba(var(--ytmls-ink), 0.26);
+    box-shadow: 0 0 16px 3px rgb(var(--ytmls-art-accent, 255 255 255) / 0.55);
+  }
   .ytmls-seek-sheen > i {
     position: absolute;
     border-radius: 50%;

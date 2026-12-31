@@ -286,6 +286,7 @@ function tapTrackTimingToLine() {
   const next = clampTrackOffsetMs(point.offsetMs + deltaMs);
   trackTimingSelectedPosition = point.position;
   setCurrentTrackTimingPointOffset(point.position, next);
+  rippleTimedLine(listEl?.children[STATE.lines.indexOf(best.line)]);
   const text = editableLineText(best.line).trim();
   // Short: the result fits on the one line under the button (the new value shows on the slider's row).
   const name = text.length > 9 ? text.slice(0, 8) + '…' : text;

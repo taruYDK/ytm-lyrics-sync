@@ -281,7 +281,7 @@ function makeLineSeekable(div, line, i) {
       resumeTrackingAfterLyricsSeek();
       updateHighlight(target, true);
       const visibleRow = practiceFullscreen ? practiceFullscreen.querySelector('.ytmls-full-list')?.children[i] : div;
-      flashSeekLine(visibleRow);
+      if (!lyricsFindPressed || !lightFoundWord(visibleRow, lyricsFindPressed)) flashSeekLine(visibleRow);
     }
   });
 }

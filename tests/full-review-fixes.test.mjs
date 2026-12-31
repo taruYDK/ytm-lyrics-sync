@@ -371,7 +371,7 @@ test('歌詞の中を探す: lines with the word, width/case/kana-insensitive, p
   vm.runInContext(panel.slice(start, end), c);
   assert.equal(c.lyricsFindKey('ヒトツ'), c.lyricsFindKey('ひとつ'));
   assert.equal(c.lyricsFindKey('ＡＢＣ'), 'abc');
-  assert.match(panel, /row\.addEventListener\("click", \(\) => \{ listEl\?\.children\[index\]\?\.click\(\); \}\);/);
+  assert.match(panel, /row\.addEventListener\("click", \(\) => \{ lyricsFindPressed = key; listEl\?\.children\[index\]\?\.click\(\); lyricsFindPressed = ""; \}\);/);
 });
 
 test('歌詞の中を探す: when other lyrics come while it is open, the results are found again in them', () => {
