@@ -126,7 +126,9 @@ test('和訳 comes a moment after its line, only with motion on', () => {
 
 test('the shadow of a picture in a row stays under it: a row that scrolls sideways cuts off the rest', () => {
   const css = read('extension/styles/apple-shell.css');
-  const at = css.indexOf('html.ytmls-am ytmusic-two-row-item-renderer :is(ytmusic-thumbnail-renderer, .image-wrapper) {');
+  const at = css.indexOf(
+    'html.ytmls-am ytmusic-two-row-item-renderer :is(ytmusic-thumbnail-renderer, .image-wrapper) {'
+  );
   const shadows = [...css.slice(at, css.indexOf('}', at)).matchAll(/0 (\d+)px (\d+)px (-?\d+)px rgb/g)];
   assert.equal(shadows.length, 2);
   for (const [, down, blur, spread] of shadows) {
