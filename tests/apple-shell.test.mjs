@@ -1007,6 +1007,27 @@ test('opening and closing Now Playing does not restyle the page behind', () => {
   assert.match(read('page/apple-shell.js'), /root\.classList\.add\('ytmls-am-behind-off'\)/);
 });
 
+test('no rule for "everything" depends on the Now Playing page being open: it restyled the whole window each time', () => {
+  // The last part of a selector must name something (a tag, a class, an id) outside of :not().
+  const plain = text => {
+    let out = text;
+    for (let before = ''; before !== out;) {
+      before = out;
+      out = out.replace(/:(not|has|where|nth-[\w-]+)\([^()]*\)/g, '');
+    }
+    return out;
+  };
+  for (const name of fs.readdirSync(new URL('../extension/styles/', import.meta.url))) {
+    const css = read(`styles/${name}`).replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const [, head] of css.matchAll(/([^{};]+)\{/g)) {
+      if (!/ytmls-am-page-open|\[player-page-open\]/.test(head)) continue;
+      const text = plain(head).replace(/\s+/g, ' ');
+      assert.doesNotMatch(text, /[ >(,]\*/, `${name}: ${head.trim()}`);
+      assert.doesNotMatch(text, /> ?([,){]|$)/, `${name}: ${head.trim()}`);
+    }
+  }
+});
+
 test('opening and closing the Now Playing page: no spare layers, no blur on the lines, measured in one go', () => {
   const css = read('styles/apple-shell.css');
   assert.match(

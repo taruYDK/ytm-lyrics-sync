@@ -71,6 +71,6 @@ test('a player page out of sight is neither measured nor animated: closed, under
   assert.equal(asked.length, 1);
   assert.match(
     read('extension/styles/apple-shell.css'),
-    /ytmusic-app-layout:not\(\[player-page-open\]\) > ytmusic-player-page tp-yt-paper-spinner-lite \* \{\s*animation-play-state: paused !important;/
+    /ytmusic-app-layout:not\(\[player-page-open\]\)\s*> ytmusic-player-page\s+tp-yt-paper-spinner-lite\s+:is\(#spinnerContainer, \.spinner-layer, \.circle-clipper, \.circle\) \{\s*animation-play-state: paused !important;/
   );
 });

@@ -9,6 +9,7 @@ function closePracticeFullscreen(animate = true) {
   const waiting = animate !== false && fadeInPageOverVideo(true);
   // The page underneath moves again from the moment the lyrics start to fade away.
   document.documentElement.classList.remove('ytmls-fullscreen-open');
+  globalThis.ytmlsMarkFullOverVideo?.();
   // The page is drawn again before the artwork flies back into it (it measures where to land).
   clearTimeout(box.stillTimer);
   document.documentElement.classList.remove('ytmls-fullscreen-still');
@@ -164,6 +165,7 @@ function openPracticeFullscreen(at) {
   globalThis.ytmlsAmbientOpen?.(box);
   practiceFullscreen = box;
   document.documentElement.classList.add('ytmls-fullscreen-open');
+  globalThis.ytmlsMarkFullOverVideo?.();
   // Once it has opened (the artwork has flown in from the page), the page underneath, covered by it,
   // is not drawn (style.css, content-visibility): its styles were worked out again and again behind
   // the view (the lyrics panel follows the song there too), and scrolling the lyrics here stalled.

@@ -42,6 +42,16 @@ function fullscreenVideoAt() {
 }
 // What the title and the controls of each form take at the bottom.
 const LEFT_VIDEO_FOOT = {bar: 160, card: 290, title: 320};
+// One mark for "the fullscreen lyrics are open over the page's video" (its rule hides everything around
+// the video, and must not depend on the page being open: see apple-shell.css).
+function markFullOverVideo() {
+  const all = ['ytmls-am-video-full', 'ytmls-am-page-open', 'ytmls-fullscreen-open'];
+  root.classList.toggle(
+    'ytmls-full-over-video',
+    all.every(name => root.classList.contains(name))
+  );
+}
+globalThis.ytmlsMarkFullOverVideo = markFullOverVideo;
 function fitVideo(page) {
   const main = page?.querySelector('#main-panel');
   const player = main?.querySelector(':scope > ytmusic-player');
@@ -75,6 +85,7 @@ function fitVideo(page) {
     inView = globalThis.ytmlsFullscreenVideoChange?.(next, still);
   }
   root.classList.toggle('ytmls-am-video-full', next);
+  markFullOverVideo();
   videoAt = next ? fullscreenVideoAt() : null;
   root.classList.toggle('ytmls-am-video-side', Boolean(videoAt?.side));
   inView?.();

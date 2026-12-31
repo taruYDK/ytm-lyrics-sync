@@ -270,7 +270,7 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-toolbar::a
 }
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open
   #ytmls-am
-  :is(.ytmls-am-toolbar, .ytmls-am-toolbar > *, .ytmls-am-left > *) {
+  :is(.ytmls-am-toolbar, .ytmls-am-left, .ytmls-am-right, .ytmls-am-lcd, .ytmls-am-capsule) {
   /* Only the buttons and the bars themselves: 曲／動画 of the page lies between them. */
   pointer-events: none;
 }
@@ -817,11 +817,11 @@ html.ytmls-extra-motion-disabled.ytmls-am[data-ytmls-look].ytmls-am-page-open
 
 /* ---------- 触っていない間は歌詞だけにする (page-quiet.js) ----------
    Each part fades by itself: on the box around them, their glass could not blur what is behind it and
-   went black on the way. */
+   went black on the way. (Every part by name: see the spinner's rule in apple-shell.css.) */
 html.ytmls-am.ytmls-am-page-open
   :is(
     ytmusic-player-page #side-panel tp-yt-paper-tabs,
-    #ytmls-tools > :not(#ytmls-more, #ytmls-tools-pane),
+    #ytmls-tools > :is(#ytmls-helpful, .ytmls-tool-button, #ytmls-practice-load-status, #ytmls-reading-status),
     #ytmls-more > summary,
     .ytmls-am-close,
     .ytmls-am-account
@@ -836,7 +836,7 @@ html.ytmls-am.ytmls-am-page-open
 html.ytmls-am.ytmls-am-page-open.ytmls-page-quiet
   :is(
     ytmusic-player-page #side-panel tp-yt-paper-tabs,
-    #ytmls-tools > :not(#ytmls-more, #ytmls-tools-pane),
+    #ytmls-tools > :is(#ytmls-helpful, .ytmls-tool-button, #ytmls-practice-load-status, #ytmls-reading-status),
     #ytmls-more > summary
   ):not(#_):not(#_),
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open.ytmls-page-quiet

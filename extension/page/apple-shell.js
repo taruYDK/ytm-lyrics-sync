@@ -3019,6 +3019,16 @@ function fullscreenVideoAt() {
 }
 // What the title and the controls of each form take at the bottom.
 const LEFT_VIDEO_FOOT = {bar: 160, card: 290, title: 320};
+// One mark for "the fullscreen lyrics are open over the page's video" (its rule hides everything around
+// the video, and must not depend on the page being open: see apple-shell.css).
+function markFullOverVideo() {
+  const all = ['ytmls-am-video-full', 'ytmls-am-page-open', 'ytmls-fullscreen-open'];
+  root.classList.toggle(
+    'ytmls-full-over-video',
+    all.every(name => root.classList.contains(name))
+  );
+}
+globalThis.ytmlsMarkFullOverVideo = markFullOverVideo;
 function fitVideo(page) {
   const main = page?.querySelector('#main-panel');
   const player = main?.querySelector(':scope > ytmusic-player');
@@ -3052,6 +3062,7 @@ function fitVideo(page) {
     inView = globalThis.ytmlsFullscreenVideoChange?.(next, still);
   }
   root.classList.toggle('ytmls-am-video-full', next);
+  markFullOverVideo();
   videoAt = next ? fullscreenVideoAt() : null;
   root.classList.toggle('ytmls-am-video-side', Boolean(videoAt?.side));
   inView?.();
@@ -3919,6 +3930,7 @@ function fitPlayerPage() {
   clearTimeout(pageFitTimer);
   if (open !== root.classList.contains('ytmls-am-page-open')) markPageMoving();
   root.classList.toggle('ytmls-am-page-open', open);
+  markFullOverVideo();
   // Everything is measured first and written afterwards: measuring in between made the browser work
   // out the styles and the layout four times over, just as the page began to open.
   let shift = 0;
@@ -4193,7 +4205,8 @@ function putPageBack() {
     'ytmls-am-autohide',
     'ytmls-am-side-peek',
     'ytmls-am-video-full',
-    'ytmls-am-video-side'
+    'ytmls-am-video-side',
+    'ytmls-full-over-video'
   );
   all('ytmusic-player-page').forEach(page => VIDEO_VARS.forEach(name => page.style.removeProperty(name)));
   all('.ytmls-am-album-actions').forEach(box => box.remove());

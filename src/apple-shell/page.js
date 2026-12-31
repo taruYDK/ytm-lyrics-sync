@@ -136,6 +136,7 @@ function fitPlayerPage() {
   clearTimeout(pageFitTimer);
   if (open !== root.classList.contains('ytmls-am-page-open')) markPageMoving();
   root.classList.toggle('ytmls-am-page-open', open);
+  markFullOverVideo();
   // Everything is measured first and written afterwards: measuring in between made the browser work
   // out the styles and the layout four times over, just as the page began to open.
   let shift = 0;
@@ -410,7 +411,8 @@ function putPageBack() {
     'ytmls-am-autohide',
     'ytmls-am-side-peek',
     'ytmls-am-video-full',
-    'ytmls-am-video-side'
+    'ytmls-am-video-side',
+    'ytmls-full-over-video'
   );
   all('ytmusic-player-page').forEach(page => VIDEO_VARS.forEach(name => page.style.removeProperty(name)));
   all('.ytmls-am-album-actions').forEach(box => box.remove());

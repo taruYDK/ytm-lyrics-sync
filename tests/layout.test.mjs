@@ -80,11 +80,21 @@ test('Fullscreen lyrics over the video: only the video of the page shows, and th
   // Every rule only while the video covers the window: a song with only a cover keeps the usual view
   // (and so does a closed Now Playing page, where the mark stays but no video is behind).
   for (const [selector] of rules)
-    assert.match(selector, /^(@media[^{]*)?\s*html\.ytmls-am-video-full\.ytmls-am-page-open/, selector);
+    assert.match(
+      selector,
+      /^(@media[^{]*)?\s*html(\.ytmls-am-video-full\.ytmls-am-page-open|\.ytmls-full-over-video )/,
+      selector
+    );
+  // … and that second mark is all three at once.
+  const video = fs.readFileSync(new URL('../src/apple-shell/video.js', import.meta.url), 'utf8');
+  assert.match(
+    video,
+    /const all = \['ytmls-am-video-full', 'ytmls-am-page-open', 'ytmls-fullscreen-open'\];[\s\S]{0,120}all\.every\(/
+  );
   // The page is hidden only while the view is open (not while it fades away), all but its video.
   const hidden = rules.filter(([, body]) => /visibility: hidden !important/.test(body));
   assert.ok(hidden.length >= 2);
-  for (const [selector] of hidden) assert.match(selector, /ytmls-fullscreen-open/);
+  for (const [selector] of hidden) assert.match(selector, /ytmls-fullscreen-open|ytmls-full-over-video/);
   assert.ok(rules.some(([selector, body]) => /ytmusic-player\[video-mode\]$/.test(selector) && /visible/.test(body)));
   // The page is not skipped as a whole there (style.css does that for the usual view): the video is in it.
   assert.ok(
