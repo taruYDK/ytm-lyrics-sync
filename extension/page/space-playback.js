@@ -17,7 +17,9 @@
   window.addEventListener(
     'keydown',
     e => {
-      if (e.key === 'Tab') {
+      // Alt+Tab and Ctrl+Tab go to another window or tab: they do not choose a button here. Taken for that,
+      // the tab pressed last had a white ring around it on the way back.
+      if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         keyboardFocus = true;
         document.documentElement.classList.remove('ytmls-pointer-focus');
       }

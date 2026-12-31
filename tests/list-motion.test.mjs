@@ -131,3 +131,18 @@ test('a picture in a row has no shadow: a row that scrolls sideways would cut it
   );
   assert.match(css.slice(at, css.indexOf('}', at)), /box-shadow: none;/);
 });
+
+test('Alt+Tab to another window is not choosing a button by keys: no white ring on the way back', () => {
+  const page = read('extension/page/space-playback.js');
+  const part = page.slice(page.indexOf('let keyboardFocus'), page.indexOf('// One setting'));
+  const on = {};
+  const marks = new Set();
+  const classList = {add: name => marks.add(name), remove: name => marks.delete(name)};
+  const window = {addEventListener: (type, fn) => (on[type] = fn)};
+  vm.runInNewContext(part, {window, document: {documentElement: {classList}}});
+  on.pointerdown();
+  for (const held of ['altKey', 'ctrlKey', 'metaKey']) on.keydown({key: 'Tab', [held]: true});
+  assert.equal(marks.has('ytmls-pointer-focus'), true);
+  on.keydown({key: 'Tab', shiftKey: true});
+  assert.equal(marks.has('ytmls-pointer-focus'), false, 'Tab itself still shows where it is');
+});
