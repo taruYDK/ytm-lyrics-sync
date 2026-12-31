@@ -2193,8 +2193,21 @@ html.ytmls-am.ytmls-am-page-moving
   :is(.ytmls-tool-button, .ytmls-source-badge)::after {
   backdrop-filter: none !important;
 }
-html.ytmls-am.ytmls-am-page-moving ytmusic-player-page[slot='player-page'] #ytmls-panel .ytmls-line {
+/* (The lines stay unblurred while the page is closed too: otherwise every line started a change of
+   its blur when the page had just closed, out of sight.) */
+html.ytmls-am:is(.ytmls-am-page-moving, :not(.ytmls-am-page-open))
+  ytmusic-player-page[slot='player-page']
+  #ytmls-panel#ytmls-panel
+  .ytmls-line {
   filter: none !important;
+  transition-property: color, opacity, transform !important;
+}
+/* The two parts that light up when one of YouTube Music's buttons is pressed: it asks for a layer of
+   its own for each of them at all times (will-change), some 300 for 50 songs, and with every row
+   behind it the page took 0.02 s a frame to open, close and scroll. The light itself still moves. */
+html.ytmls-am :is(.ytSpecTouchFeedbackShapeStroke, .ytSpecTouchFeedbackShapeFill),
+html.ytmls-am yt-interaction :is(.stroke, .fill) {
+  will-change: auto !important;
 }
 /* While it opens or closes (apple-shell.js, markPageMoving): the background's drift rests for that
    moment, and picks up again once the page has settled. The page

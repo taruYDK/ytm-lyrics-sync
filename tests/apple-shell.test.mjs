@@ -1007,6 +1007,29 @@ test('opening and closing Now Playing does not restyle the page behind', () => {
   assert.match(read('page/apple-shell.js'), /root\.classList\.add\('ytmls-am-behind-off'\)/);
 });
 
+test('opening and closing the Now Playing page: no spare layers, no blur on the lines, measured in one go', () => {
+  const css = read('styles/apple-shell.css');
+  assert.match(
+    css,
+    /:is\(\.ytSpecTouchFeedbackShapeStroke, \.ytSpecTouchFeedbackShapeFill\)[^{]*\{\s*will-change: auto !important;/,
+    'the light of each button is no layer of its own while it rests'
+  );
+  assert.match(
+    css,
+    /:is\(\.ytmls-am-page-moving, :not\(\.ytmls-am-page-open\)\)[^{]*\.ytmls-line \{\s*filter: none !important;\s*transition-property: color, opacity, transform !important;/,
+    'the lines start no change of their blur out of sight'
+  );
+  const page = read('../src/apple-shell/page.js');
+  const fit = page.slice(page.indexOf('function fitPlayerPage'), page.indexOf('function fitArtwork'));
+  const measured = fit.indexOf('left = layoutLeft(page)');
+  assert.ok(
+    measured > fit.indexOf("classList.toggle('ytmls-am-page-open', open)"),
+    'after the class, before the writing'
+  );
+  assert.ok(measured < fit.indexOf('fitPlayerLook();'));
+  assert.equal(fit.split('layoutLeft(').length, 2, 'measured once');
+});
+
 test('scrolling does not walk the page or fade row after row', () => {
   const glass = read('page/music-glass.js');
   assert.match(glass, /const host = keptQuery\(selector\);/, 'surfaces looked up once, not on every scroll frame');

@@ -203,7 +203,7 @@ test('review 16: a fading tint is not reused, the same song flies again later, t
   );
   assert.match(
     read('extension/page/apple-shell.js'),
-    /root\.classList\.toggle\('ytmls-am-page-open', open\);\s*\/\/[^\n]*\n\s*try \{ updateProgress\(\); \} catch \(_\) \{\}/
+    /root\.classList\.toggle\('ytmls-am-page-open', open\);[\s\S]{0,700}?fitPlayerLook\(\);\s*\}\s*\/\/[^\n]*\n\s*try \{ updateProgress\(\); \} catch \(_\) \{\}/
   );
   assert.match(read('docs/PRIVACY.md'), /次の曲のジャケットの大きいサイズ/);
 });

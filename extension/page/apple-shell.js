@@ -3918,8 +3918,18 @@ function fitPlayerPage() {
     !root.classList.contains('ytmls-reopening');
   clearTimeout(pageFitTimer);
   if (open !== root.classList.contains('ytmls-am-page-open')) markPageMoving();
-  if (open) fitPlayerLook();
   root.classList.toggle('ytmls-am-page-open', open);
+  // Everything is measured first and written afterwards: measuring in between made the browser work
+  // out the styles and the layout four times over, just as the page began to open.
+  let shift = 0;
+  let left = 0;
+  let width = '';
+  if (open) {
+    shift = parseFloat(page.style.getPropertyValue('--ytmls-am-page-shift')) || 0;
+    left = layoutLeft(page);
+    width = `${document.documentElement.clientWidth}px`;
+    fitPlayerLook();
+  }
   // The lyric line in the toolbar follows at once (its update stops while paused).
   try {
     updateProgress();
@@ -3957,10 +3967,8 @@ function fitPlayerPage() {
     }
     return;
   }
-  const shift = parseFloat(page.style.getPropertyValue('--ytmls-am-page-shift')) || 0;
-  const next = Math.max(0, shift + layoutLeft(page));
+  const next = Math.max(0, shift + left);
   if (Math.abs(next - shift) > 0.5) page.style.setProperty('--ytmls-am-page-shift', `${Math.round(next)}px`);
-  const width = `${document.documentElement.clientWidth}px`;
   if (page.style.getPropertyValue('--ytmls-am-page-width') !== width) {
     page.style.setProperty('--ytmls-am-page-width', width);
   }
