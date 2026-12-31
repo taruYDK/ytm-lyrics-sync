@@ -207,6 +207,7 @@ function selectLyricsCandidate(candidateId, keepOpen = false) {
       if (searchCacheKey && searchCacheKey !== baseCacheKey) rememberLyricsInCache(searchCacheKey, candidate.result);
     }
   }
+  lyricsChosen = false; // (not shown after all: the next drawing is not of this press)
   if (!keepOpen) closeLyricsToolsPane();
 }
 
