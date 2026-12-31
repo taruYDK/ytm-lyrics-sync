@@ -1,10 +1,14 @@
-// ---------- 次のコンテンツ：シャッフルで曲の行が並び変わる ----------
+// ---------- 次のコンテンツ：シャッフル・追加・削除で、曲の行が動く ----------
 // YouTube Music keeps the rows and writes the other songs into them, all at once, about 0.4 s after the press.
 // So where each song stood is remembered at the press, and when the songs change, the rows on the screen
 // come from there. transform only, and only the rows in sight.
 const SHUFFLE_BUTTONS =
   'ytmusic-player-bar .shuffle, ytmusic-player-bar .ytmusicPlayerControlsShuffleButton, ytmusic-miniplayer .ytmusicPlayerControlsShuffleButton';
 const SHUFFLE_WAIT_MS = 3000;
+// "キューに追加", "次に再生" and "キューから削除" in a song's menu: the same way, the rows below a song that
+// went or came slide to their new places, and one that came in fades in where it is.
+const SONG_MENU =
+  'ytmusic-menu-popup-renderer :is(ytmusic-menu-service-item-renderer, ytmusic-menu-navigation-item-renderer)';
 let shuffleWatch = null; // {observer, timer}
 let shuffleSlides = []; // the last ones, maybe still on their way when shuffle is pressed again
 
@@ -23,7 +27,7 @@ function queueSongs() {
       const name = text.join('\n');
       const turn = seen.get(name) || 0;
       seen.set(name, turn + 1);
-      return {row, key: `${name}\n${turn}`};
+      return {row, name, key: `${name}\n${turn}`};
     });
 }
 // The part of the window the list is seen in.
@@ -31,7 +35,8 @@ function queueFrame(row) {
   const box = row.closest('ytmusic-tab-renderer, #side-panel')?.getBoundingClientRect();
   return box && {top: Math.max(0, box.top), bottom: Math.min(innerHeight, box.bottom)};
 }
-function watchShuffle() {
+// move: what to do with the rows once their songs have changed.
+function watchQueue(move) {
   endShuffleWatch();
   const queue = document.querySelector('ytmusic-player-page ytmusic-player-queue');
   const page = document.querySelector('ytmusic-app-layout[player-page-open]');
@@ -39,16 +44,46 @@ function watchShuffle() {
   if (document.documentElement.classList.contains('ytmls-fullscreen-open')) return;
   const before = queueSongs();
   if (before.length < 2) return;
-  const places = new Map(before.map(({row, key}) => [key, row.getBoundingClientRect().top]));
+  const tops = before.map(({row}) => row.getBoundingClientRect().top);
+  const places = new Map(before.map(({key}, i) => [key, tops[i]]));
+  const stood = before.map(({name}, i) => ({name, top: tops[i]}));
   const order = before.map(song => song.key).join('\0');
   const observer = new MutationObserver(() => {
     const now = queueSongs();
     if (now.map(song => song.key).join('\0') === order) return;
     endShuffleWatch();
-    moveShuffledRows(now, places);
+    move(now, places, stood);
   });
   observer.observe(queue, {childList: true, subtree: true, characterData: true});
   shuffleWatch = {observer, timer: setTimeout(endShuffleWatch, SHUFFLE_WAIT_MS)};
+}
+// The songs before and after the place the list was changed at are the same as they were.
+function moveEditedRows(songs, places, stood) {
+  const frame = songs[0] && queueFrame(songs[0].row);
+  if (!frame) return;
+  const more = songs.length - stood.length;
+  const least = Math.min(songs.length, stood.length);
+  let head = 0;
+  while (head < least && songs[head].name === stood[head].name) head++;
+  let tail = 0;
+  while (tail < least - head && songs.at(-1 - tail).name === stood.at(-1 - tail).name) tail++;
+  // Another list altogether (a mix started from the menu): nothing in it has a place to come from.
+  if (head + tail < least) return;
+  shuffleSlides.forEach(slide => slide.cancel());
+  const timing = {duration: 380, easing: 'cubic-bezier(.3, .8, .3, 1)', fill: 'backwards'};
+  shuffleSlides = [];
+  for (let i = head; i < songs.length; i++) {
+    const {row} = songs[i];
+    const {top, bottom} = row.getBoundingClientRect();
+    if (bottom < frame.top) continue;
+    if (top > frame.bottom) break;
+    const way = i < songs.length - tail ? null : stood[i - more].top - top;
+    if (way === null) {
+      shuffleSlides.push(row.animate([{opacity: 0, transform: 'translateX(20px)'}, {}], {...timing, delay: 90}));
+    } else if (Math.abs(way) >= 1) {
+      shuffleSlides.push(row.animate([{transform: `translateY(${way}px)`}, {}], timing));
+    }
+  }
 }
 function moveShuffledRows(songs, places) {
   const frame = songs[0] && queueFrame(songs[0].row);
@@ -132,7 +167,8 @@ function startListMotion() {
     'click',
     event => {
       if (!playerFeedbackEnabled() || !(event.target instanceof Element)) return;
-      if (event.target.closest(SHUFFLE_BUTTONS)) watchShuffle();
+      if (event.target.closest(SHUFFLE_BUTTONS)) watchQueue(moveShuffledRows);
+      else if (event.target.closest(SONG_MENU)) watchQueue(moveEditedRows);
       const tab = event.target.closest('ytmusic-player-page tp-yt-paper-tab');
       // Only a tab somebody pressed, not one the extension opens by itself (auto-open.js).
       if (tab && performance.now() - Math.max(linePress.at, tabKeyAt) < 1200) watchTabContent(tab);

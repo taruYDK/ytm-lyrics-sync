@@ -27,6 +27,22 @@ function hideCandidatePeek() {
   candidatePeekId = '';
   if (candidatePeekEl) delete candidatePeekEl.dataset.shown;
 }
+// The song came to the next line: all go up by one, the one sung fades away over the top.
+function rollCandidatePeek(card, sung) {
+  if (!playerFeedbackEnabled()) return;
+  const timing = {duration: 380, easing: 'cubic-bezier(.3, .8, .3, 1)'};
+  const lines = [...card.children];
+  lines.forEach((line, i) => {
+    const last = i === lines.length - 1;
+    line.animate([{transform: 'translateY(100%)', ...(last && {opacity: 0})}, {transform: 'none'}], timing);
+  });
+  const old = panelPart('p', {className: 'ytmls-peek-sung', textContent: sung});
+  card.append(old);
+  const gone = () => old.remove();
+  old
+    .animate([{}, {transform: 'translateY(-60%)', opacity: 0}], {...timing, duration: 260, fill: 'forwards'})
+    .finished.then(gone, gone);
+}
 // Also asked by the tick while it shows: the line moves on with the song.
 function drawCandidatePeek() {
   if (!candidatePeekId) return;
@@ -50,6 +66,9 @@ function drawCandidatePeek() {
   if (candidatePeekEl.previousElementSibling !== pane) pane.after(candidatePeekEl);
   const signature = JSON.stringify([candidatePeekId, texts, current]);
   if (candidatePeekEl.signature !== signature) {
+    const [id, before] = JSON.parse(candidatePeekEl.signature || '[]');
+    // Not the last line of three made the current one: the lines stay where they are then.
+    const onward = id === candidatePeekId && texts.length > 1 && before[1] === texts[0] && before[0] !== texts[0];
     candidatePeekEl.signature = signature;
     candidatePeekEl.firstElementChild.replaceChildren(
       ...texts.map((textContent, index) => {
@@ -58,6 +77,8 @@ function drawCandidatePeek() {
         return line;
       })
     );
+    if (onward && candidatePeekEl.dataset.shown === 'true')
+      rollCandidatePeek(candidatePeekEl.firstElementChild, before[0]);
   }
   // As wide as the list, whichever look of the page set that.
   const card = candidatePeekEl.firstElementChild;

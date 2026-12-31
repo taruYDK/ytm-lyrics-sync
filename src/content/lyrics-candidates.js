@@ -192,7 +192,10 @@ function selectLyricsCandidate(candidateId, keepOpen = false) {
   const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
   if (!candidate || !info || !STATE.lastTrackKey) return;
   STATE.manualSelectedCandidateId = candidateId;
-  if (STATE.activeCandidateId !== candidateId) justChosenCandidateId = candidateId;
+  if (STATE.activeCandidateId !== candidateId) {
+    justChosenCandidateId = candidateId;
+    lyricsChosen = true;
+  }
   STATE.activeCandidateId = candidateId;
   if (applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration)) {
     // ローカル歌詞は専用ストレージが正本。通常キャッシュへ複製すると、

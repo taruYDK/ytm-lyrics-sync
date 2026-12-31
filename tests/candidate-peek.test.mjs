@@ -48,3 +48,21 @@ test('歌詞候補: one without times says 同期なし, not 同期なし同期'
     /textContent: `\$\{timed \? `\$\{syncLevelShortLabel\(result\.syncLevel\)\}同期` : '同期なし'\} • /
   );
 });
+test('歌詞候補の中身: the lines go up by one with the song, the one sung fades away; still with motion off', () => {
+  const run = motion => {
+    const moved = [];
+    const line = name => ({
+      remove() {},
+      animate(frames) {
+        moved.push(`${name}:${frames[0].transform || frames[1].transform}`);
+        return {finished: {then() {}}};
+      }
+    });
+    const card = {children: [line('b'), line('c')], append() {}};
+    const own = vm.createContext({card, playerFeedbackEnabled: () => motion, panelPart: () => line('a')});
+    vm.runInContext(`${read('src/content/candidate-peek.js')}\nrollCandidatePeek(card, 'a')`, own);
+    return moved.join();
+  };
+  assert.equal(run(true), 'b:translateY(100%),c:translateY(100%),a:translateY(-60%)');
+  assert.equal(run(false), '');
+});

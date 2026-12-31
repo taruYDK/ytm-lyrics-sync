@@ -80,6 +80,7 @@ function init() {
   });
   bindAutoLyricsIdleInteractionWatch();
   startListMotion();
+  startPictureArrive();
   startVideoCorner();
   bindProviderTestListener();
   loadSettings();

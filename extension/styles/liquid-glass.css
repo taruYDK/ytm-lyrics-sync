@@ -1632,6 +1632,12 @@ html #ytmls-panel #ytmls-tools-pane [data-active='true'] + .ytmls-candidate-pin[
   white-space: nowrap;
   opacity: 0.74;
 }
+.ytmls-candidate-peek .ytmls-peek-sung {
+  position: absolute;
+  top: 12px;
+  left: 29px;
+  right: 29px;
+}
 .ytmls-candidate-peek p[data-now] {
   font-weight: 700;
   opacity: 1;
