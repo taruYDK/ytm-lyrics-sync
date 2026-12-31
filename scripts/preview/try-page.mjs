@@ -10,6 +10,7 @@ import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {VIDEO_ID, LRC, COVER, LIGHT_COVER, page} from './stand-in.mjs';
+import {openStyles} from '../open-selectors.cjs';
 
 const {chromium} = createRequire(import.meta.url)('playwright');
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -194,7 +195,8 @@ ${opener(inner)}`;
 const settings = framed('popup/popup.html', 'popup/', {'backup/backup.html': framed('backup/backup.html', 'backup/')});
 
 const [early, bridge, main, look] = manifest.content_scripts;
-const styles = [...main.css, ...look.css].map(file => `<style>${read(file)}</style>`).join('\n');
+// As in the package (open-selectors.cjs).
+const styles = [...main.css, ...look.css].map(file => `<style>${openStyles(read(file))}</style>`).join('\n');
 const data = {
   songs,
   clip,

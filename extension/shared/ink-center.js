@@ -132,8 +132,6 @@
     }
   }
   function wrap(button) {
-    // Hidden text (the A A A size buttons show their letter with CSS) is left alone.
-    if (parseFloat(getComputedStyle(button).fontSize) < 1) return null;
     let label = [...button.children].find(child => child.classList.contains(WRAP));
     const loose = [...button.childNodes].filter(node => node.nodeType === 3 && node.data.trim());
     if (loose.length) {
@@ -150,7 +148,12 @@
   function run(root = document) {
     if (!root.querySelectorAll) return;
     const pairs = [];
-    for (const button of root.querySelectorAll(BUTTONS)) {
+    // Hidden text (the A A A size buttons show their letter with CSS) is left alone. Asked for all of
+    // them before the first is wrapped (no style calculation between each).
+    const buttons = [...root.querySelectorAll(BUTTONS)].filter(
+      button => !(parseFloat(getComputedStyle(button).fontSize) < 1)
+    );
+    for (const button of buttons) {
       const label = wrap(button);
       if (label) pairs.push([label, button]);
     }

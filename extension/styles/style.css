@@ -1068,20 +1068,14 @@ ytmusic-tab-renderer[page-type='MUSIC_PAGE_TYPE_TRACK_LYRICS'].ytmls-replaced {
   border-radius: 6px;
 }
 
-/* All extension UI text, including lyric rows and nested labels. */
-:is([id^='ytmls-'], [id^='ytmls-'] *) {
+/* No extension text is selected, except where one types. What is inside takes it over by itself: named
+   with its own `*`, it was tried on every part of the page. */
+[id^='ytmls-'] {
   -webkit-user-select: none !important;
   user-select: none !important;
 }
-/* Text entry remains selectable, including editable descendants. */
-[id^='ytmls-']
-  :is(
-    input,
-    textarea,
-    [contenteditable]:not([contenteditable='false']),
-    [contenteditable]:not([contenteditable='false']) *
-  ),
-[id^='ytmls-']:is(input, textarea, [contenteditable]:not([contenteditable='false'])) {
+[id^='ytmls-'] :is(input, textarea),
+[id^='ytmls-']:is(input, textarea) {
   -webkit-user-select: text !important;
   user-select: text !important;
 }

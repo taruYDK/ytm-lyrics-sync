@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const {openStyles} = require('./open-selectors.cjs');
 const root = path.resolve(__dirname, '..');
 const version = JSON.parse(fs.readFileSync(path.join(root, 'extension/manifest.json'), 'utf8')).version;
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Invalid version');
@@ -18,6 +19,11 @@ if (fs.existsSync(dist) && fs.lstatSync(dist).isSymbolicLink()) throw Error('dis
 if (fs.existsSync(target) && fs.lstatSync(target).isSymbolicLink()) throw Error('Package must not be a symlink');
 fs.rmSync(target, {recursive: true, force: true});
 fs.cpSync(path.join(root, 'extension'), target, {recursive: true});
+// The same styles, written so that the browser finds them faster.
+for (const name of fs.readdirSync(path.join(target, 'styles'))) {
+  const file = path.join(target, 'styles', name);
+  fs.writeFileSync(file, openStyles(fs.readFileSync(file, 'utf8')));
+}
 fs.copyFileSync(path.join(root, 'LICENSE'), path.join(target, 'LICENSE'));
 fs.copyFileSync(path.join(root, 'docs/PRIVACY.md'), path.join(target, 'PRIVACY.md'));
 fs.writeFileSync(

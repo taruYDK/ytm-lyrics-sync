@@ -2030,12 +2030,16 @@ function staggerLyricsIn(scroller) {
       if (!scroller.isConnected || !playerFeedbackEnabled()) return;
       const box = scroller.getBoundingClientRect();
       if (!box.height) return;
-      let step = 0;
+      // Every line is measured before the first one moves: a move between two measures had the page laid out again.
+      const rising = [];
       for (const line of scroller.children) {
         if (!line.classList.contains('ytmls-line') || typeof line.animate !== 'function') continue;
         const r = line.getBoundingClientRect();
         if (r.bottom < box.top) continue;
-        if (r.top > box.bottom || step >= 10) break;
+        if (r.top > box.bottom || rising.length >= 10) break;
+        rising.push(line);
+      }
+      rising.forEach((line, step) => {
         // Both are added to what the line already has: the rise to any translate the wave gives
         // it, the fade (a filter opacity) to its own blur. The lines' opacity itself is set with
         // !important for the lines still to come, which an animation cannot change.
@@ -2046,8 +2050,7 @@ function staggerLyricsIn(scroller) {
           fill: 'backwards',
           composite: 'add'
         });
-        step++;
-      }
+      });
     })
   );
 }
