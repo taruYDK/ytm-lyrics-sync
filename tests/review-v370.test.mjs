@@ -759,13 +759,19 @@ test('account menu: the wrappers around it draw nothing and do not scroll; one h
   const css = read('styles/apple-shell.css');
   assert.match(
     css,
-    /tp-yt-iron-dropdown:has\(ytmusic-multi-page-menu-renderer\) > \* > \* > :not\(ytmusic-multi-page-menu-renderer\) \{\n\s*background: transparent !important;[^}]*overflow: visible !important; scrollbar-width: none !important;/
+    /tp-yt-iron-dropdown:has\(ytmusic-multi-page-menu-renderer\) :is\(#contentWrapper, \.dropdown-content\):not\(ytmusic-multi-page-menu-renderer\) \{\n\s*background: transparent !important;[^}]*overflow: visible !important; scrollbar-width: none !important;/
   );
   assert.doesNotMatch(
     css,
     /tp-yt-iron-dropdown:has\(ytmusic-multi-page-menu-renderer\) \*/,
-    'child steps only, no descendant rule across the page'
+    'the wrapper by name, no descendant rule across the page'
   );
+  // After a :has(), "any child" (> *, > :not(…)) has every part of the page restyled when one is added.
+  for (const name of fs.readdirSync(new URL('../extension/styles/', import.meta.url))) {
+    for (const [selectors] of read(`styles/${name}`).matchAll(/[^{}]*:has\([^{}]*(?=\{)/g)) {
+      assert.doesNotMatch(selectors, /:has\((?:[^()]|\([^()]*\))*\)[^,{]*> (?:\*|:not\([^)]*\))(?:,|\s*$)/, name);
+    }
+  }
   assert.match(css, /:hover tp-yt-paper-item \{ background: rgb\(255 255 255 \/ \.1\) !important; \}/);
   assert.match(
     css,

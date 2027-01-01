@@ -1680,7 +1680,7 @@ html.ytmls-am ytmusic-menu-popup-renderer {
 html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-menu-popup-renderer),
 html.ytmls-am
   tp-yt-iron-dropdown:has(ytmusic-menu-popup-renderer)
-  :is(#contentWrapper, .dropdown-content, #contentWrapper > *, .dropdown-content > *):not(ytmusic-menu-popup-renderer) {
+  :is(#contentWrapper, .dropdown-content):not(ytmusic-menu-popup-renderer) {
   border: 0 !important;
   outline: none !important;
   box-shadow: none !important;
@@ -3292,18 +3292,14 @@ html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) {
 html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) ytmusic-multi-page-menu-renderer {
   max-height: calc(100vh - var(--ytmls-am-account-top, 64px) - 12px) !important;
 }
-/* Every wrapper between the dropdown and the menu (YouTube Music's own, a few levels, by child steps
-   only: a descendant rule here would make the browser look up every part of a long page) draws
+/* The wrapper between the dropdown and the menu (YouTube Music's own, by name: "any child" after a :has()
+   made the browser restyle the whole page for one part added anywhere) draws
    nothing (no square background or shadow peeking out past the menu's round corners) and does not
    scroll (one of them showed a scroll bar as it opened): only the menu itself scrolls. */
 html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer),
-html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) > :not(ytmusic-multi-page-menu-renderer),
-html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) > * > :not(ytmusic-multi-page-menu-renderer),
 html.ytmls-am
   tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer)
-  > *
-  > *
-  > :not(ytmusic-multi-page-menu-renderer) {
+  :is(#contentWrapper, .dropdown-content):not(ytmusic-multi-page-menu-renderer) {
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -3312,13 +3308,9 @@ html.ytmls-am
   overflow: visible !important;
   scrollbar-width: none !important;
 }
-html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) > :not(ytmusic-multi-page-menu-renderer),
-html.ytmls-am tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer) > * > :not(ytmusic-multi-page-menu-renderer),
 html.ytmls-am
   tp-yt-iron-dropdown:has(ytmusic-multi-page-menu-renderer)
-  > *
-  > *
-  > :not(ytmusic-multi-page-menu-renderer) {
+  :is(#contentWrapper, .dropdown-content):not(ytmusic-multi-page-menu-renderer) {
   max-height: none !important;
 }
 html.ytmls-am ytmusic-multi-page-menu-renderer {
