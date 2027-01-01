@@ -50,14 +50,14 @@ async function offerLongSongPlace(song) {
   song.pop = pop;
   placeLongSongOffer();
 }
-// Above the first line; over to the fullscreen view and back as that opens and closes.
+// Above the first line, wherever that is by now: the fullscreen view opens and closes, the page too.
 function placeLongSongOffer() {
-  const pop = longSong?.pop;
-  if (pop && pop.parentElement !== lyricsPopHost()) showLyricsPop(pop, 6);
+  if (longSong?.pop) showLyricsPop(longSong.pop, 6);
 }
 // With the song's own clock: it is heard in a hidden tab as well.
 function keepLongSongPlace(event) {
   if (!runtimeAvailable()) return;
+  if (!STATE.enabled) dropLongSongOffer();
   const snap = STATE.enabled && !advertisementIsOn() ? getFreshPlayerSnapshot(3000) : null;
   if (!snap?.videoId || !(snap.duration > 0)) return;
   const {videoId: id, duration, currentTime: time} = snap;

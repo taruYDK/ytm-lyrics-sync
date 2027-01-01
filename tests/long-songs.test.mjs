@@ -8,7 +8,7 @@ function page(places = {}) {
   const store = {ytmlsLongSongPlaces: places};
   const shown = [];
   const seeks = [];
-  const state = {snap: null, ad: false, host: 'page'};
+  const state = {snap: null, ad: false};
   const context = vm.createContext({
     STATE: {enabled: true},
     reloadNote: null,
@@ -17,10 +17,8 @@ function page(places = {}) {
     getFreshPlayerSnapshot: () => state.snap,
     fullscreenNowTime: s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`,
     requestPlayerSeek: (...to) => seeks.push(to),
-    lyricsPopHost: () => state.host,
     showLyricsPop: pop => {
-      pop.parentElement = state.host;
-      shown.push(pop);
+      if (!shown.includes(pop)) shown.push(pop);
     },
     leaveLyricsPop: pop => (pop.gone = true),
     chrome: {
@@ -83,9 +81,6 @@ test('a long song: not pressed, the offer goes by itself and the song plays on',
   await p.at('long', 1, 1300);
   await p.at('long', 2, 1300);
   assert.equal(p.shown.length, 1);
-  p.state.host = 'fullscreen';
-  await p.at('long', 3, 1300);
-  assert.equal(p.shown.length, 2, 'seen in the fullscreen view too');
   await p.at('long', 21, 1300);
   assert.ok(p.shown[0].gone);
   assert.equal(p.places().long, 700, 'kept until another place takes over');
@@ -102,6 +97,14 @@ test('a long song: no offer after a reload, for a song begun in its middle, in a
   p.state.ad = true;
   await p.at('c', 1, 1300);
   assert.equal(p.shown.length, 0);
+});
+
+test('a long song: the offer goes when the extension is turned off', async () => {
+  const p = page({long: 700});
+  await p.at('long', 1, 1300);
+  p.context.STATE.enabled = false;
+  await p.at('long', 2, 1300);
+  assert.ok(p.shown[0].gone);
 });
 
 test('a long song: only the last fifty are kept', async () => {

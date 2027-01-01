@@ -12405,16 +12405,14 @@ const lyricsPopHost = () =>
 // At the top of the lyrics, or of the screen.
 function showLyricsPop(pop, down = 56) {
   const host = lyricsPopHost();
-  pop.removeAttribute('style');
   const panel =
     host === document.body && typeof panelEl !== 'undefined' && panelEl?.isConnected
       ? panelEl.getBoundingClientRect()
       : null;
-  if (panel && panel.width > 0) {
-    pop.style.left = `${Math.round(panel.left + panel.width / 2)}px`;
-    pop.style.top = `${Math.round(panel.top + down)}px`;
-  }
-  host.append(pop);
+  const seen = panel && panel.width > 0 && playerPageIsOpen();
+  pop.style.left = seen ? `${Math.round(panel.left + panel.width / 2)}px` : '';
+  pop.style.top = seen ? `${Math.round(panel.top + down)}px` : '';
+  if (pop.parentElement !== host) host.append(pop);
 }
 function leaveLyricsPop(pop) {
   pop.classList.add('is-leaving');
@@ -14576,7 +14574,7 @@ function startCoverTilt(cover, melted = false) {
   if (melted) {
     const host = cover.parentElement;
     host.classList.add('ytmls-cover-drifting');
-    coverTilt = {...still, cover, host, melted, rect: {left: 0, top: 0, width: innerWidth, height: innerHeight}};
+    coverTilt = {...still, cover, host, melted};
     return;
   }
   const rect = cover.getBoundingClientRect();
@@ -14708,7 +14706,7 @@ function moveCoverTilt(event) {
   }
   if (coverTilt && (coverTilt.cover !== cover || (coverTilt.light && !coverTilt.light.isConnected))) stopCoverTilt();
   if (!coverTilt) startCoverTilt(cover, Boolean(melted));
-  const {rect} = coverTilt;
+  const rect = coverTilt.rect || {left: 0, top: 0, width: innerWidth, height: innerHeight};
   const from = (at, start, size) => Math.max(-1, Math.min(1, ((at - start) / size) * 2 - 1));
   coverTilt.toX = from(event.clientX, rect.left, rect.width);
   coverTilt.toY = from(event.clientY, rect.top, rect.height);
@@ -17941,14 +17939,14 @@ async function offerLongSongPlace(song) {
   song.pop = pop;
   placeLongSongOffer();
 }
-// Above the first line; over to the fullscreen view and back as that opens and closes.
+// Above the first line, wherever that is by now: the fullscreen view opens and closes, the page too.
 function placeLongSongOffer() {
-  const pop = longSong?.pop;
-  if (pop && pop.parentElement !== lyricsPopHost()) showLyricsPop(pop, 6);
+  if (longSong?.pop) showLyricsPop(longSong.pop, 6);
 }
 // With the song's own clock: it is heard in a hidden tab as well.
 function keepLongSongPlace(event) {
   if (!runtimeAvailable()) return;
+  if (!STATE.enabled) dropLongSongOffer();
   const snap = STATE.enabled && !advertisementIsOn() ? getFreshPlayerSnapshot(3000) : null;
   if (!snap?.videoId || !(snap.duration > 0)) return;
   const {videoId: id, duration, currentTime: time} = snap;

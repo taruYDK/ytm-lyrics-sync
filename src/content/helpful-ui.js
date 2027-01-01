@@ -247,16 +247,14 @@ const lyricsPopHost = () =>
 // At the top of the lyrics, or of the screen.
 function showLyricsPop(pop, down = 56) {
   const host = lyricsPopHost();
-  pop.removeAttribute('style');
   const panel =
     host === document.body && typeof panelEl !== 'undefined' && panelEl?.isConnected
       ? panelEl.getBoundingClientRect()
       : null;
-  if (panel && panel.width > 0) {
-    pop.style.left = `${Math.round(panel.left + panel.width / 2)}px`;
-    pop.style.top = `${Math.round(panel.top + down)}px`;
-  }
-  host.append(pop);
+  const seen = panel && panel.width > 0 && playerPageIsOpen();
+  pop.style.left = seen ? `${Math.round(panel.left + panel.width / 2)}px` : '';
+  pop.style.top = seen ? `${Math.round(panel.top + down)}px` : '';
+  if (pop.parentElement !== host) host.append(pop);
 }
 function leaveLyricsPop(pop) {
   pop.classList.add('is-leaving');

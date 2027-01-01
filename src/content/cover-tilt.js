@@ -29,7 +29,7 @@ function startCoverTilt(cover, melted = false) {
   if (melted) {
     const host = cover.parentElement;
     host.classList.add('ytmls-cover-drifting');
-    coverTilt = {...still, cover, host, melted, rect: {left: 0, top: 0, width: innerWidth, height: innerHeight}};
+    coverTilt = {...still, cover, host, melted};
     return;
   }
   const rect = cover.getBoundingClientRect();
@@ -161,7 +161,7 @@ function moveCoverTilt(event) {
   }
   if (coverTilt && (coverTilt.cover !== cover || (coverTilt.light && !coverTilt.light.isConnected))) stopCoverTilt();
   if (!coverTilt) startCoverTilt(cover, Boolean(melted));
-  const {rect} = coverTilt;
+  const rect = coverTilt.rect || {left: 0, top: 0, width: innerWidth, height: innerHeight};
   const from = (at, start, size) => Math.max(-1, Math.min(1, ((at - start) / size) * 2 - 1));
   coverTilt.toX = from(event.clientX, rect.left, rect.width);
   coverTilt.toY = from(event.clientY, rect.top, rect.height);
