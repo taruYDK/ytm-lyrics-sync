@@ -112,10 +112,13 @@ test('covers: the newest slide shows the cover again, even when its parts were t
 test('the flying cover: from the page left at once, and nothing of the new page stands alone in the air before it lands', () => {
   const source = read('src/apple-shell/cover-flight.js');
   // 戻る: one picture all the way, not gone for a moment between the two pages.
+  // Its picture is made ready while the cover is still there, and seen the moment that is gone.
+  assert.match(source, /if \(leaving\) ghost\.style\.opacity = '0\.01';\s*document\.body\.append\(ghost\);/);
   assert.match(
     source,
-    /leaving\.offsetParent === null\) \{\s*leftAt = performance\.now\(\);\s*document\.body\.append\(ghost\);/
+    /leaving\.offsetParent === null\) \{\s*leftAt = performance\.now\(\);\s*ghost\.style\.opacity = '';/
   );
+  assert.match(source, /const go = target => \{\s*ghost\.style\.opacity = '';/);
   // Which cover is the page before's is asked at the press, not once the new page may be there.
   assert.ok(source.indexOf('before = openedCover()') < source.indexOf("'ytmls-page-changed'"));
   // A page that comes late does not lose its flight on the very frame it is found.

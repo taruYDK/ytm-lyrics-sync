@@ -3670,7 +3670,11 @@ function flyCover(from, src, find, leaving = null) {
   };
   lay(from);
   ghost.style.borderRadius = `${from.radius}px`;
-  if (!leaving) document.body.append(ghost);
+  // Not first when it is needed: its picture was not ready then, and only the shadow was there for 3 frames.
+  // All but unseen (at 0 the browser does not make the picture ready) over the cover that is still there.
+  ghost.decoding = 'sync';
+  if (leaving) ghost.style.opacity = '0.01';
+  document.body.append(ghost);
   const started = performance.now();
   let frame = 0;
   const hidden = [];
@@ -3694,7 +3698,6 @@ function flyCover(from, src, find, leaving = null) {
     cancelAnimationFrame(frame);
     for (const type of stops) removeEventListener(type, end, true);
     show();
-    if (!ghost.isConnected) return;
     const gone = () => ghost.remove();
     ghost.animate([{}, {opacity: 0}], {duration: 160, easing: 'ease', fill: 'forwards'}).finished.then(gone, gone);
   };
@@ -3714,7 +3717,7 @@ function flyCover(from, src, find, leaving = null) {
     check();
   };
   const go = target => {
-    if (!ghost.isConnected) document.body.append(ghost);
+    ghost.style.opacity = '';
     const {img, rect} = target;
     const real = flightSource(img);
     if (img.complete && img.naturalWidth > 1 && isPicture(real)) ghost.src = real;
@@ -3748,7 +3751,7 @@ function flyCover(from, src, find, leaving = null) {
     if (target) foundAt ||= performance.now();
     if (leaving && !leftAt && leaving.offsetParent === null) {
       leftAt = performance.now();
-      document.body.append(ghost);
+      ghost.style.opacity = '';
     }
     if (still) go(target);
     // There at the last moment (a slow page): it still gets its time to stand still.
