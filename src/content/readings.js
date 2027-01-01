@@ -25,6 +25,8 @@ function getJapaneseReadingTokenizer() {
   });
 }
 
+// The lines of Japanese in Latin letters, by the dictionary loaded for their song.
+const romajiLinesOf = new WeakMap();
 // async: once the extension was updated, sendMessage throws at once instead of giving a rejected promise.
 async function getEnglishReadings(texts = []) {
   const words = [
@@ -41,6 +43,7 @@ async function getEnglishReadings(texts = []) {
   if (!words.length) return {};
   const response = await chrome.runtime.sendMessage({type: 'YTMLS_ENGLISH_READINGS', words});
   if (!response?.ok || !response.dictionary) throw new Error(response?.error || '英語辞書を読み込めません');
+  romajiLinesOf.set(response.dictionary, romajiLines(texts, response.dictionary));
   return response.dictionary;
 }
 
@@ -258,7 +261,7 @@ async function automaticReadings(text, tokenizer, dictionary, shared = []) {
   const tokens = tokenizer ? await tokenizer.tokenize(text) : null;
   const ranges = [
     ...(tokens ? japaneseReadingRanges(text, tokens) : []),
-    ...(dictionary ? englishReadingRanges(text, dictionary) : [])
+    ...(dictionary ? englishReadingRanges(text, dictionary, romajiLinesOf.get(dictionary)?.has(text)) : [])
   ].sort((a, b) => a.start - b.start);
   const own = ranges.filter((range, index) => !ranges.slice(0, index).some(previous => previous.end > range.start));
   return shared.length ? applySharedReadings(text, own, shared, tokens, Boolean(dictionary)) : own;
@@ -270,7 +273,8 @@ async function cachedLineReadings(text, tokenizer, dictionary, shared) {
   const words = JSON.stringify(shared);
   if (words !== cachedSharedReadings) lyricsReadingCache.clear();
   cachedSharedReadings = words;
-  const key = `${Boolean(tokenizer)}:${Boolean(dictionary)}:${text}`;
+  const romaji = Boolean(dictionary && romajiLinesOf.get(dictionary)?.has(text));
+  const key = `${Boolean(tokenizer)}:${Boolean(dictionary)}:${romaji}:${text}`;
   const known = lyricsReadingCache.get(key);
   if (known) return known;
   try {

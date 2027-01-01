@@ -142,10 +142,33 @@ export function japaneseReadingRanges(text, tokens) {
   return ranges;
 }
 
-export function englishReadingRanges(text, dictionary) {
+// Japanese written in Latin letters: "Sonna no zettai". Its words are not English ones (no, to, sore, ame).
+const LATIN_WORDS = /[A-Za-z]+(?:['’][A-Za-z]+)*/g;
+const ROMAJI_WORD =
+  /^(?:(?:ch|sh|ts|dz|[kgnhbpmrjszt]y|[kgsztdnhbpmyrwjf])?[aiueo]|n(?![aiueo])|n'|([kstpgdbz])(?=\1)|t(?=ch)|s(?=sh)|m(?=[bmp]))+$/;
+const latinKey = word => word.toLowerCase().replaceAll('’', "'");
+// The lines of a song that are written so. Only where nearly all of its words that are not English read as
+// Japanese (those of Italian or Portuguese do not); a line of English there (I love you) stays English.
+export function romajiLines(texts, dictionary) {
+  const japanese = word => ROMAJI_WORD.test(word);
+  const unknown = word => word.length > 2 && !Object.prototype.hasOwnProperty.call(dictionary, word);
+  const lines = texts.map(text => [text, Array.from(String(text).matchAll(LATIN_WORDS), match => latinKey(match[0]))]);
+  const others = [...new Set(lines.flatMap(line => line[1]))].filter(unknown);
+  const sure = others.filter(japanese).length;
+  if (sure < 4 || sure < others.length * 0.8) return new Set();
+  const isRomaji = line => {
+    const read = line.filter(japanese);
+    return read.length === line.length || (read.length * 2 >= line.length && read.some(unknown));
+  };
+  return new Set(lines.filter(([, line]) => line.length && isRomaji(line)).map(([text]) => text));
+}
+
+// romaji: the line is one of romajiLines: only its words that cannot be Japanese get a reading.
+export function englishReadingRanges(text, dictionary, romaji = false) {
   const ranges = [];
-  for (const match of text.matchAll(/[A-Za-z]+(?:['’][A-Za-z]+)*/g)) {
-    const key = match[0].toLowerCase().replaceAll('’', "'");
+  for (const match of text.matchAll(LATIN_WORDS)) {
+    const key = latinKey(match[0]);
+    if (romaji && ROMAJI_WORD.test(key)) continue;
     const reading = Object.prototype.hasOwnProperty.call(dictionary, key) ? dictionary[key] : '';
     if (typeof reading === 'string' && reading) {
       ranges.push({start: match.index, end: match.index + match[0].length, reading});

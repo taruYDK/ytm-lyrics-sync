@@ -123,6 +123,7 @@ test('English lookup sends only required words and retries after failure', async
   let calls = 0;
   let requests = [];
   const c = vm.createContext({
+    romajiLines: () => new Set(),
     chrome: {
       runtime: {
         sendMessage: async message => {

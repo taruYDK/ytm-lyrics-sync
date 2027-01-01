@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {
   englishPhonesToKana,
   englishReadingRanges,
+  romajiLines,
   japaneseReadingRanges,
   readingPartsForFragment,
   toReadingHiragana,
@@ -34,6 +35,35 @@ test('readings: English words, contractions, punctuation and unknown words', () 
   assert.equal(englishPhonesToKana('D R IY1 M'), 'ドリーム');
   assert.equal(englishPhonesToKana('UNKNOWN'), '');
   assert.equal(Object.keys(dictionary).length > 100000, true);
+});
+test('readings: Japanese in Latin letters gets no English readings, English in the same song does', () => {
+  const song = [
+    'Koketsu ni hairanai',
+    'Ame nara HARERUYA',
+    'Karaoke waridaka nani sore?',
+    'Sonna no zettai zettai taberenai!!',
+    'Sakura saki (Sakura saki)',
+    'Baby, kimi ga suki',
+    'I love you so much'
+  ];
+  const lines = romajiLines(song, dictionary);
+  const read = text =>
+    englishReadingRanges(text, dictionary, lines.has(text)).map(r => text.slice(r.start, r.end).toLowerCase());
+  for (const text of song.slice(0, 5)) assert.deepEqual(read(text), [], text);
+  assert.deepEqual(read('Baby, kimi ga suki'), ['baby']);
+  assert.deepEqual(read('I love you so much'), ['i', 'love', 'you', 'so', 'much']);
+  for (const other of [
+    ['Take me home to Aozora', 'Nanana, nanana, ohh', 'We are one', 'So go, go, go', 'Never let me go'],
+    ['君と no no no', 'Go! Go! 走れ'],
+    [
+      'Nel blu dipinto di blu',
+      'Volare, cantare',
+      'Felice di stare lassu',
+      'Penso che un sogno cosi non ritorni mai piu'
+    ]
+  ]) {
+    assert.equal(romajiLines(other, dictionary).size, 0, other[0]);
+  }
 });
 test('readings: Japanese okurigana stays outside ruby and timed fragments preserve all text', () => {
   const text = '今日も歩く';
