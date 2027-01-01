@@ -39,7 +39,7 @@ function buildFullscreenNowPlaying(box) {
   now.append(head);
   addFullscreenStar(box, head);
   const progress = createFullscreenProgress(box);
-  addFullscreenProgressTip(box, progress);
+  addFullscreenProgressTip(box, progress, progress.querySelector('.ytmls-full-progress-track'));
   now.append(progress, createFullscreenTransport(box));
   const volume = fullscreenNowControls()?.createVolumeControl?.('ytmls-full-volume');
   const foot = fullscreenNowPart('div', 'ytmls-full-foot');
@@ -132,7 +132,7 @@ function createFullscreenProgress(box) {
 
 // Over the bar: the time and the lyric sung at that point, like the top bar's tip (apple-shell.js,
 // same look), above the track and right of the pointer so the pointer does not cover it.
-function addFullscreenProgressTip(box, progress) {
+function addFullscreenProgressTip(box, progress, track) {
   const tip = fullscreenNowPart(
     'div',
     'ytmls-am-tip is-beside ytmls-full-tip',
@@ -140,7 +140,6 @@ function addFullscreenProgressTip(box, progress) {
     '<span class="ytmls-am-tip-time"></span><span class="ytmls-am-tip-lyric"></span>'
   );
   box.append(tip);
-  const track = progress.querySelector('.ytmls-full-progress-track');
   const [timeEl, lyricEl] = tip.children;
   const hide = () => tip.classList.remove('is-on');
   const show = event => {
@@ -268,6 +267,7 @@ function addFullscreenTimeline(box) {
     fullscreenSeekTo(pointerRatio(event, hit));
   });
   box.append(box.nowTimeline, hit);
+  addFullscreenProgressTip(box, hit, hit);
   const nearBottom = event => {
     const near = event.type !== 'pointerleave' && event.clientY >= box.getBoundingClientRect().bottom - 48;
     if (box.classList.contains('ytmls-full-near-bottom') !== near) box.classList.toggle('ytmls-full-near-bottom', near);

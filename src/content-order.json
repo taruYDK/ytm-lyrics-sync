@@ -55,6 +55,6 @@
   "glass-morph.js",
   "pane-resize.js",
   "enhancements.js",
-  "after-reload.js",
+  "after-reload.js", "long-songs.js",
   "main.js"
 ]

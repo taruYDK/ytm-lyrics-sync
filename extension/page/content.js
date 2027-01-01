@@ -62,10 +62,15 @@ function japaneseReadingRanges(text, tokens) {
 }
 
 // Japanese written in Latin letters: "Sonna no zettai". Its words are not English ones (no, to, sore, ame).
-const LATIN_WORDS = /[A-Za-z]+(?:['’][A-Za-z]+)*/g;
+const LATIN_WORDS = /[A-ZĀĪŪĒŌ]+(?:['’][A-ZĀĪŪĒŌ]+)*/gi;
+const LONG_VOWELS = {ā: 'aa', ī: 'ii', ū: 'uu', ē: 'ee', ō: 'ou'};
 const ROMAJI_WORD =
   /^(?:(?:ch|sh|ts|dz|[kgnhbpmrjszt]y|[kgsztdnhbpmyrwjf])?[aiueo]|n(?![aiueo])|n'|([kstpgdbz])(?=\1)|t(?=ch)|s(?=sh)|m(?=[bmp]))+$/;
-const latinKey = word => word.toLowerCase().replaceAll('’', "'");
+const latinKey = word =>
+  word
+    .toLowerCase()
+    .replaceAll('’', "'")
+    .replace(/[āīūēō]/g, long => LONG_VOWELS[long]);
 // The lines of a song that are written so. Only where nearly all of its words that are not English read as
 // Japanese (those of Italian or Portuguese do not); a line of English there (I love you) stays English.
 function romajiLines(texts, dictionary) {
@@ -82,12 +87,77 @@ function romajiLines(texts, dictionary) {
   return new Set(lines.filter(([, line]) => line.length && isRomaji(line)).map(([text]) => text));
 }
 
-// romaji: the line is one of romajiLines: only its words that cannot be Japanese get a reading.
+// "zettai" → ぜったい. Empty: it cannot be read so.
+const ROMAJI_ROWS = {
+  '': 'あいうえお',
+  k: 'かきくけこ',
+  g: 'がぎぐげご',
+  s: 'さしすせそ',
+  z: 'ざじずぜぞ',
+  t: 'たちつてと',
+  d: 'だぢづでど',
+  n: 'なにぬねの',
+  h: 'はひふへほ',
+  b: 'ばびぶべぼ',
+  p: 'ぱぴぷぺぽ',
+  m: 'まみむめも',
+  r: 'らりるれろ',
+  y: ['や', 'い', 'ゆ', 'いぇ', 'よ'],
+  w: ['わ', 'うぃ', 'う', 'うぇ', 'を'],
+  f: ['ふぁ', 'ふぃ', 'ふ', 'ふぇ', 'ふぉ'],
+  j: ['じゃ', 'じ', 'じゅ', 'じぇ', 'じょ'],
+  ch: ['ちゃ', 'ち', 'ちゅ', 'ちぇ', 'ちょ'],
+  sh: ['しゃ', 'し', 'しゅ', 'しぇ', 'しょ'],
+  ts: ['つぁ', 'つぃ', 'つ', 'つぇ', 'つぉ'],
+  dz: ['づぁ', 'ぢ', 'づ', 'づぇ', 'づぉ']
+};
+const SMALL_Y = ['ゃ', 'ぃ', 'ゅ', 'ぇ', 'ょ'];
+function romajiToHiragana(word) {
+  const key = latinKey(word);
+  if (!ROMAJI_WORD.test(key)) return '';
+  const parts = key.matchAll(/(ch|sh|ts|dz|[kgnhbpmrjszt]y|[kgsztdnhbpmyrwjf])?([aiueo])|n'?|m(?=[bmp])|[kstpgdbz]/g);
+  return Array.from(parts, ([part, start = '', vowel]) => {
+    if (!vowel) return /^[nm]/.test(part) ? 'ん' : 'っ';
+    const at = 'aiueo'.indexOf(vowel);
+    if (start === 'jy') return ROMAJI_ROWS.j[at];
+    if (start.length === 2 && start[1] === 'y') return ROMAJI_ROWS[start[0]][1] + SMALL_Y[at];
+    return ROMAJI_ROWS[start][at];
+  }).join('');
+}
+// English words that could be read as Japanese too. Among Japanese words (kimi to) they are Japanese; a line
+// of nothing else (Take me home), or one with other English in it, leaves them as they are.
+const ENGLISH_TOO = new Set(
+  (
+    'a again age ago amen an are ate bake base bike bite bone bake bone boo bye came cane care chase choose cope date ' +
+    'dare dawn demo den do done dose dude fade fake fame fan fate fin fine fire fun game gate gave gone goose gun hate ' +
+    'he here hero hide him hire home hope hose human hurt i in into june june kite kiss made make man mate maybe me ' +
+    'mean men mere mine mono moon more name nine no noise none noon nose note on one open oh pain pen phone pine poke ' +
+    'rain rare rate ride rise rose run sake same sane see she shine shone shoe shoot shore side sin site so some son ' +
+    'soon store sun sure take tame tan tape ten then time to tone too tune use wake wage wan we wide win wine wipe ' +
+    'wise woman women wore yen you zone zoo moan pane bane bean ban bun bon kin ken pan pin pun don dine dune ' +
+    'gain join main nun noun teen tease tease these those pose posse moose gene genie'
+  ).split(' ')
+);
+const PARTICLES = new Set(['no', 'to', 'demo', 'i', 'so']);
+// romaji: the line is one of romajiLines: its Japanese words are read in hiragana, the rest as English.
 function englishReadingRanges(text, dictionary, romaji = false) {
   const ranges = [];
-  for (const match of text.matchAll(LATIN_WORDS)) {
-    const key = latinKey(match[0]);
-    if (romaji && ROMAJI_WORD.test(key)) continue;
+  const words = Array.from(text.matchAll(LATIN_WORDS), match => ({match, key: latinKey(match[0])}));
+  const japanese = ({key}) => ROMAJI_WORD.test(key);
+  const sure = word => japanese(word) && !ENGLISH_TOO.has(word.key);
+  const allJapanese = romaji && words.every(japanese) && words.some(sure);
+  for (const [index, word] of words.entries()) {
+    const {match, key} = word;
+    const end = match.index + match[0].length;
+    // Half a word, its other letters written otherwise (caf of café).
+    if (/\p{Script=Latin}/u.test((text[match.index - 1] || '') + (text[end] || ''))) continue;
+    if (romaji && japanese(word)) {
+      const after = index > 0 && PARTICLES.has(key) && sure(words[index - 1]);
+      if (allJapanese || sure(word) || after) {
+        ranges.push({start: match.index, end, reading: romajiToHiragana(key)});
+      }
+      continue;
+    }
     const reading = Object.prototype.hasOwnProperty.call(dictionary, key) ? dictionary[key] : '';
     if (typeof reading === 'string' && reading) {
       ranges.push({start: match.index, end: match.index + match[0].length, reading});
@@ -12316,7 +12386,7 @@ function updateHelpfulUi() {
 let savedPopTimer = 0;
 function showSavedPop(text = '保存しました') {
   if (typeof document === 'undefined' || !document.body) return;
-  document.querySelector('.ytmls-saved-pop')?.remove();
+  document.querySelector('.ytmls-saved-pop:not(.ytmls-resume-pop)')?.remove();
   clearTimeout(savedPopTimer);
   const pop = document.createElement('div');
   pop.className = 'ytmls-saved-pop';
@@ -12325,23 +12395,30 @@ function showSavedPop(text = '保存しました') {
   check.className = 'ytmls-saved-check';
   check.setAttribute('aria-hidden', 'true');
   pop.append(check, text);
-  const host =
-    typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected && !practiceFullscreen.inert
-      ? practiceFullscreen
-      : document.body;
+  showLyricsPop(pop);
+  savedPopTimer = setTimeout(() => leaveLyricsPop(pop), 1500);
+}
+const lyricsPopHost = () =>
+  typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected && !practiceFullscreen.inert
+    ? practiceFullscreen
+    : document.body;
+// At the top of the lyrics, or of the screen.
+function showLyricsPop(pop, down = 56) {
+  const host = lyricsPopHost();
+  pop.removeAttribute('style');
   const panel =
     host === document.body && typeof panelEl !== 'undefined' && panelEl?.isConnected
       ? panelEl.getBoundingClientRect()
       : null;
   if (panel && panel.width > 0) {
     pop.style.left = `${Math.round(panel.left + panel.width / 2)}px`;
-    pop.style.top = `${Math.round(panel.top + 56)}px`;
+    pop.style.top = `${Math.round(panel.top + down)}px`;
   }
   host.append(pop);
-  savedPopTimer = setTimeout(() => {
-    pop.classList.add('is-leaving');
-    setTimeout(() => pop.remove(), 320);
-  }, 1500);
+}
+function leaveLyricsPop(pop) {
+  pop.classList.add('is-leaving');
+  setTimeout(() => pop.remove(), 320);
 }
 
 // Feature: cover-sharpen.js
@@ -14473,8 +14550,12 @@ document.addEventListener?.(
 // little towards the pointer, and a light goes over it with the pointer, like the posters of Apple TV. Only
 // while the mouse is there: nothing runs otherwise. The lean is the property rotate, so the cover's own
 // transform (smaller while paused) stays as it is.
+// Melted into the fullscreen view's side (fullscreen-melt.js) it has no edges to lean: there it slides a few
+// pixels after the mouse, wherever that is in the window, a little larger so its edges stay outside.
 const TILT_DEGREES = 5.5;
 const TILT_PACE = 18; // higher: sooner there
+const DRIFT_PACE = 7;
+const DRIFT_PERCENT = 1.1;
 let coverTilt = null; // {cover, light, rect, x, y, toX, toY, frame}
 
 function tiltCoverAt(event) {
@@ -14484,7 +14565,20 @@ function tiltCoverAt(event) {
   const cover = event.target === box?.querySelector('.ytmls-full-cover') ? event.target : null;
   return cover && !box.inert && !box.melt ? cover : null;
 }
-function startCoverTilt(cover) {
+function meltedCoverAt(event) {
+  const box = practiceFullscreen;
+  if (!box?.melt || box.inert || !box.contains(event.target)) return null;
+  const cover = box.melt.querySelector('.ytmls-full-cover');
+  return cover && !cover.hidden ? cover : null;
+}
+function startCoverTilt(cover, melted = false) {
+  const still = {x: 0, y: 0, on: 0, toX: 0, toY: 0, toOn: 1, speed: {x: 0, y: 0, on: 0}, frame: 0};
+  if (melted) {
+    const host = cover.parentElement;
+    host.classList.add('ytmls-cover-drifting');
+    coverTilt = {...still, cover, host, melted, rect: {left: 0, top: 0, width: innerWidth, height: innerHeight}};
+    return;
+  }
   const rect = cover.getBoundingClientRect();
   const light = document.createElement('div');
   light.className = 'ytmls-cover-light';
@@ -14508,21 +14602,7 @@ function startCoverTilt(cover) {
     cover.append(light);
   }
   host.classList.add('ytmls-cover-tilting');
-  coverTilt = {
-    cover,
-    host,
-    light,
-    picture,
-    rect,
-    x: 0,
-    y: 0,
-    on: 0,
-    toX: 0,
-    toY: 0,
-    toOn: 1,
-    speed: {x: 0, y: 0, on: 0},
-    frame: 0
-  };
+  coverTilt = {...still, cover, host, light, picture, rect};
 }
 // At once, before the cover is measured or flies to another place.
 function stopCoverTilt() {
@@ -14530,6 +14610,11 @@ function stopCoverTilt() {
   if (!tilt) return;
   coverTilt = null;
   cancelAnimationFrame(tilt.frame);
+  if (tilt.melted) {
+    for (const name of ['--drift', '--drift-size']) tilt.host.style.removeProperty(name);
+    tilt.host.classList.remove('ytmls-cover-drifting');
+    return;
+  }
   tilt.light.remove();
   tilt.cover.style.removeProperty('rotate');
   tilt.host.style.removeProperty('perspective-origin');
@@ -14538,6 +14623,10 @@ function stopCoverTilt() {
 // Pressed, on the way to the fullscreen view: measured as it lies, but seen to lie down in a moment, not at once.
 function straightenCoverTilt() {
   const tilt = coverTilt;
+  if (tilt?.melted) {
+    leaveCoverTilt();
+    return;
+  }
   stopCoverTilt();
   // (rotate: pressed before it had begun to lean there is nothing to straighten.)
   if (!tilt?.rotate || tilt.picture || !tilt.cover.isConnected || !playerFeedbackEnabled()) return;
@@ -14565,13 +14654,15 @@ function drawCoverTilt(time) {
   const passed = tilt.time ? Math.min(50, time - tilt.time) : 16;
   tilt.time = time;
   // It sets off and arrives softly (a spring that does not swing).
-  const fade = Math.exp((-TILT_PACE * passed) / 1000);
+  // (Flying back to the page it is straight before it lands.)
+  const pace = tilt.melted && !practiceFullscreen?.inert ? DRIFT_PACE : TILT_PACE;
+  const fade = Math.exp((-pace * passed) / 1000);
   const {speed} = tilt;
   const step = (key, to) => {
     const off = tilt[key] - to;
-    const push = ((speed[key] + TILT_PACE * off) * passed) / 1000;
+    const push = ((speed[key] + pace * off) * passed) / 1000;
     tilt[key] = to + (off + push) * fade;
-    speed[key] = (speed[key] - TILT_PACE * push) * fade;
+    speed[key] = (speed[key] - pace * push) * fade;
     if (Math.abs(tilt[key] - to) < 0.002 && Math.abs(speed[key]) < 0.05) {
       tilt[key] = to;
       speed[key] = 0;
@@ -14585,11 +14676,17 @@ function drawCoverTilt(time) {
     return;
   }
   const {x, y} = tilt;
-  const rotate = `${-y} ${x} 0 ${Math.min(1, Math.hypot(x, y)) * TILT_DEGREES}deg`;
-  tilt.cover.style.rotate = tilt.rotate = rotate;
-  if (tilt.picture) tilt.light.style.rotate = rotate;
-  tilt.light.style.opacity = String(tilt.on);
-  tilt.light.firstElementChild.style.transform = `translate(${x * 50}%, ${y * 50}%) scale(2)`;
+  if (tilt.melted) {
+    const at = part => `${(part * -DRIFT_PERCENT).toFixed(3)}%`;
+    tilt.host.style.setProperty('--drift', `${at(x)} ${at(y)}`);
+    tilt.host.style.setProperty('--drift-size', (1 + tilt.on * 0.025).toFixed(4));
+  } else {
+    const rotate = `${-y} ${x} 0 ${Math.min(1, Math.hypot(x, y)) * TILT_DEGREES}deg`;
+    tilt.cover.style.rotate = tilt.rotate = rotate;
+    if (tilt.picture) tilt.light.style.rotate = rotate;
+    tilt.light.style.opacity = String(tilt.on);
+    tilt.light.firstElementChild.style.transform = `translate(${x * 50}%, ${y * 50}%) scale(2)`;
+  }
   if (x !== tilt.toX || y !== tilt.toY || tilt.on !== tilt.toOn) tilt.frame = requestAnimationFrame(drawCoverTilt);
   else tilt.time = 0;
 }
@@ -14601,15 +14698,16 @@ function leaveCoverTilt() {
 }
 function moveCoverTilt(event) {
   if (event.pointerType !== 'mouse') return;
+  const melted = playerFeedbackEnabled() ? meltedCoverAt(event) : null;
   // (Most moves are elsewhere on the page.)
   const over = event.target?.closest?.('ytmusic-player, .ytmls-full-head');
-  const cover = over && !event.buttons && playerFeedbackEnabled() ? tiltCoverAt(event) : null;
+  const cover = melted || (over && !event.buttons && playerFeedbackEnabled() ? tiltCoverAt(event) : null);
   if (!cover) {
     leaveCoverTilt();
     return;
   }
-  if (coverTilt && (coverTilt.cover !== cover || !coverTilt.light.isConnected)) stopCoverTilt();
-  if (!coverTilt) startCoverTilt(cover);
+  if (coverTilt && (coverTilt.cover !== cover || (coverTilt.light && !coverTilt.light.isConnected))) stopCoverTilt();
+  if (!coverTilt) startCoverTilt(cover, Boolean(melted));
   const {rect} = coverTilt;
   const from = (at, start, size) => Math.max(-1, Math.min(1, ((at - start) / size) * 2 - 1));
   coverTilt.toX = from(event.clientX, rect.left, rect.width);
@@ -14620,7 +14718,8 @@ function moveCoverTilt(event) {
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('pointermove', moveCoverTilt, {passive: true});
   // It gives way under the press.
-  window.addEventListener('pointerdown', leaveCoverTilt, {passive: true, capture: true});
+  const pressed = () => coverTilt?.melted || leaveCoverTilt();
+  window.addEventListener('pointerdown', pressed, {passive: true, capture: true});
   window.addEventListener('blur', leaveCoverTilt);
   document.documentElement?.addEventListener?.('pointerleave', leaveCoverTilt);
 }
@@ -14758,7 +14857,7 @@ function buildFullscreenNowPlaying(box) {
   now.append(head);
   addFullscreenStar(box, head);
   const progress = createFullscreenProgress(box);
-  addFullscreenProgressTip(box, progress);
+  addFullscreenProgressTip(box, progress, progress.querySelector('.ytmls-full-progress-track'));
   now.append(progress, createFullscreenTransport(box));
   const volume = fullscreenNowControls()?.createVolumeControl?.('ytmls-full-volume');
   const foot = fullscreenNowPart('div', 'ytmls-full-foot');
@@ -14851,7 +14950,7 @@ function createFullscreenProgress(box) {
 
 // Over the bar: the time and the lyric sung at that point, like the top bar's tip (apple-shell.js,
 // same look), above the track and right of the pointer so the pointer does not cover it.
-function addFullscreenProgressTip(box, progress) {
+function addFullscreenProgressTip(box, progress, track) {
   const tip = fullscreenNowPart(
     'div',
     'ytmls-am-tip is-beside ytmls-full-tip',
@@ -14859,7 +14958,6 @@ function addFullscreenProgressTip(box, progress) {
     '<span class="ytmls-am-tip-time"></span><span class="ytmls-am-tip-lyric"></span>'
   );
   box.append(tip);
-  const track = progress.querySelector('.ytmls-full-progress-track');
   const [timeEl, lyricEl] = tip.children;
   const hide = () => tip.classList.remove('is-on');
   const show = event => {
@@ -14987,6 +15085,7 @@ function addFullscreenTimeline(box) {
     fullscreenSeekTo(pointerRatio(event, hit));
   });
   box.append(box.nowTimeline, hit);
+  addFullscreenProgressTip(box, hit, hit);
   const nearBottom = event => {
     const near = event.type !== 'pointerleave' && event.clientY >= box.getBoundingClientRect().bottom - 48;
     if (box.classList.contains('ytmls-full-near-bottom') !== near) box.classList.toggle('ytmls-full-near-bottom', near);
@@ -15633,7 +15732,10 @@ function meltFullscreen(box, opening) {
 function growFullscreenCover(box, opening, from = null) {
   const cover = box.querySelector('.ytmls-full-cover');
   if (!cover || cover.hidden || fullscreenOverVideo()) return false;
-  if (!opening) settlePageCover();
+  if (!opening) {
+    settlePageCover();
+    leaveCoverTilt();
+  }
   from ||= practiceCoverSource()?.rect;
   const to = box.melt.getBoundingClientRect();
   if (!from || !to.width) return false;
@@ -17786,6 +17888,94 @@ function restoreReloadedTab(index) {
   return true;
 }
 
+// Feature: long-songs.js
+// ---------- 長い曲：前に止めた所から続きを聴く ----------
+// Songs of 10 minutes or more (medleys, live recordings): where each was left is kept on this computer, and
+// the next time it starts a small 「12:30 から続ける」 stands over the lyrics for its first seconds. Not
+// pressed, the song plays from its start as always.
+const LONG_SONGS_KEY = 'ytmlsLongSongPlaces';
+const LONG_SONGS_MAX = 50;
+const LONG_SONG_SECONDS = 600;
+const LONG_SONG_OFFER_SECONDS = 20;
+let longSong = null; // {id, kept, pop}
+
+// Worth going on from: not its first minute, nor its end.
+const isLongSongPlace = (time, duration) => time >= 60 && time < duration - 30;
+
+async function changeLongSongPlaces(id, time) {
+  const places = (await readLongSongPlaces()) || {};
+  delete places[id];
+  if (time) places[id] = Math.floor(time);
+  const last = Object.entries(places).slice(-LONG_SONGS_MAX);
+  await chrome.storage.local.set({[LONG_SONGS_KEY]: Object.fromEntries(last)});
+}
+async function readLongSongPlaces() {
+  return (await chrome.storage.local.get({[LONG_SONGS_KEY]: {}}))[LONG_SONGS_KEY];
+}
+function dropLongSongOffer() {
+  if (longSong?.pop) leaveLyricsPop(longSong.pop);
+  if (longSong) longSong.pop = null;
+}
+async function offerLongSongPlace(song) {
+  const place = (await readLongSongPlaces())?.[song.id];
+  const snap = getFreshPlayerSnapshot(3000);
+  if (longSong !== song || snap?.videoId !== song.id || snap.currentTime > LONG_SONG_OFFER_SECONDS) return;
+  if (!isLongSongPlace(place, snap.duration)) return;
+  const pop = document.createElement('div');
+  pop.className = 'ytmls-saved-pop ytmls-resume-pop';
+  pop.setAttribute('role', 'status');
+  const go = document.createElement('button');
+  go.type = 'button';
+  go.textContent = `${fullscreenNowTime(place)} から続ける`;
+  go.addEventListener('click', () => {
+    dropLongSongOffer();
+    requestPlayerSeek(song.id, place);
+  });
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'ytmls-resume-close';
+  close.setAttribute('aria-label', '閉じる');
+  close.textContent = '×';
+  close.addEventListener('click', dropLongSongOffer);
+  pop.append(go, close);
+  song.pop = pop;
+  placeLongSongOffer();
+}
+// Above the first line; over to the fullscreen view and back as that opens and closes.
+function placeLongSongOffer() {
+  const pop = longSong?.pop;
+  if (pop && pop.parentElement !== lyricsPopHost()) showLyricsPop(pop, 6);
+}
+// With the song's own clock: it is heard in a hidden tab as well.
+function keepLongSongPlace(event) {
+  if (!runtimeAvailable()) return;
+  const snap = STATE.enabled && !advertisementIsOn() ? getFreshPlayerSnapshot(3000) : null;
+  if (!snap?.videoId || !(snap.duration > 0)) return;
+  const {videoId: id, duration, currentTime: time} = snap;
+  if (longSong?.id !== id) {
+    dropLongSongOffer();
+    longSong = duration >= LONG_SONG_SECONDS ? {id, kept: null, pop: null} : null;
+    // (After a reload it goes back to its place by itself.)
+    if (longSong && !reloadNote && time <= LONG_SONG_OFFER_SECONDS) {
+      offerLongSongPlace(longSong).catch(() => {});
+    }
+  }
+  if (!longSong) return;
+  if (time > LONG_SONG_OFFER_SECONDS) dropLongSongOffer();
+  else placeLongSongOffer();
+  const place = isLongSongPlace(time, duration) ? time : 0;
+  // Its first minute leaves the last place as it is; its end forgets it.
+  if (!place && time < duration - 30) return;
+  const now = event.type === 'pause' || event.type === 'pagehide';
+  if (place === longSong.kept || (place && longSong.kept && Math.abs(place - longSong.kept) < (now ? 1 : 10))) return;
+  longSong.kept = place;
+  changeLongSongPlaces(id, place).catch(() => {});
+}
+function startLongSongs() {
+  for (const type of ['timeupdate', 'pause']) document.addEventListener(type, keepLongSongPlace, true);
+  window.addEventListener('pagehide', keepLongSongPlace);
+}
+
 // Feature: main.js
 // ---------- メイン ----------
 function tick(...args) {
@@ -17881,6 +18071,7 @@ function init() {
   loadPinnedLyrics();
   loadLocalLyrics();
   restoreAfterReload();
+  startLongSongs();
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) tick();
   });

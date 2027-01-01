@@ -228,7 +228,7 @@ function updateHelpfulUi() {
 let savedPopTimer = 0;
 function showSavedPop(text = '保存しました') {
   if (typeof document === 'undefined' || !document.body) return;
-  document.querySelector('.ytmls-saved-pop')?.remove();
+  document.querySelector('.ytmls-saved-pop:not(.ytmls-resume-pop)')?.remove();
   clearTimeout(savedPopTimer);
   const pop = document.createElement('div');
   pop.className = 'ytmls-saved-pop';
@@ -237,21 +237,28 @@ function showSavedPop(text = '保存しました') {
   check.className = 'ytmls-saved-check';
   check.setAttribute('aria-hidden', 'true');
   pop.append(check, text);
-  const host =
-    typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected && !practiceFullscreen.inert
-      ? practiceFullscreen
-      : document.body;
+  showLyricsPop(pop);
+  savedPopTimer = setTimeout(() => leaveLyricsPop(pop), 1500);
+}
+const lyricsPopHost = () =>
+  typeof practiceFullscreen !== 'undefined' && practiceFullscreen?.isConnected && !practiceFullscreen.inert
+    ? practiceFullscreen
+    : document.body;
+// At the top of the lyrics, or of the screen.
+function showLyricsPop(pop, down = 56) {
+  const host = lyricsPopHost();
+  pop.removeAttribute('style');
   const panel =
     host === document.body && typeof panelEl !== 'undefined' && panelEl?.isConnected
       ? panelEl.getBoundingClientRect()
       : null;
   if (panel && panel.width > 0) {
     pop.style.left = `${Math.round(panel.left + panel.width / 2)}px`;
-    pop.style.top = `${Math.round(panel.top + 56)}px`;
+    pop.style.top = `${Math.round(panel.top + down)}px`;
   }
   host.append(pop);
-  savedPopTimer = setTimeout(() => {
-    pop.classList.add('is-leaving');
-    setTimeout(() => pop.remove(), 320);
-  }, 1500);
+}
+function leaveLyricsPop(pop) {
+  pop.classList.add('is-leaving');
+  setTimeout(() => pop.remove(), 320);
 }

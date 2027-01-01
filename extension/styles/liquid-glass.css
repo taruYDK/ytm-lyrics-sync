@@ -3169,6 +3169,38 @@ html.ytmls-extra-motion-disabled :is(#ytmls-more > .ytmls-more-menu, #ytmls-tool
   position: absolute;
   top: 72px;
 }
+/* 長い曲：「12:30 から続ける」 (long-songs.js): to be pressed. */
+.ytmls-saved-pop.ytmls-resume-pop {
+  pointer-events: auto;
+  gap: 2px;
+  padding: 4px;
+}
+.ytmls-resume-pop button {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #fa2d48;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.ytmls-resume-pop button:hover {
+  filter: brightness(1.12);
+}
+.ytmls-resume-pop .ytmls-resume-close {
+  width: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+}
+.ytmls-resume-pop .ytmls-resume-close:hover {
+  background: rgb(127 127 127 / 0.25);
+}
 .ytmls-saved-pop.is-leaving {
   animation: ytmlsSavedOut 0.3s ease both;
 }

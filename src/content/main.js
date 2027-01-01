@@ -92,6 +92,7 @@ function init() {
   loadPinnedLyrics();
   loadLocalLyrics();
   restoreAfterReload();
+  startLongSongs();
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) tick();
   });

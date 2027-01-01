@@ -74,6 +74,7 @@ function setup({
     setDataIfNew: (el, key, value) => (el.dataset[key] = value),
     setPracticeNoLyrics: (_, value) => notes.push(value),
     settlePageCover() {},
+    leaveCoverTilt() {},
     practiceCoverSource: () => page && {rect: page},
     playerFeedbackEnabled: () => !still
   });

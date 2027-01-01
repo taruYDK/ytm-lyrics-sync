@@ -143,10 +143,15 @@ export function japaneseReadingRanges(text, tokens) {
 }
 
 // Japanese written in Latin letters: "Sonna no zettai". Its words are not English ones (no, to, sore, ame).
-const LATIN_WORDS = /[A-Za-z]+(?:['’][A-Za-z]+)*/g;
+const LATIN_WORDS = /[A-ZĀĪŪĒŌ]+(?:['’][A-ZĀĪŪĒŌ]+)*/gi;
+const LONG_VOWELS = {ā: 'aa', ī: 'ii', ū: 'uu', ē: 'ee', ō: 'ou'};
 const ROMAJI_WORD =
   /^(?:(?:ch|sh|ts|dz|[kgnhbpmrjszt]y|[kgsztdnhbpmyrwjf])?[aiueo]|n(?![aiueo])|n'|([kstpgdbz])(?=\1)|t(?=ch)|s(?=sh)|m(?=[bmp]))+$/;
-const latinKey = word => word.toLowerCase().replaceAll('’', "'");
+const latinKey = word =>
+  word
+    .toLowerCase()
+    .replaceAll('’', "'")
+    .replace(/[āīūēō]/g, long => LONG_VOWELS[long]);
 // The lines of a song that are written so. Only where nearly all of its words that are not English read as
 // Japanese (those of Italian or Portuguese do not); a line of English there (I love you) stays English.
 export function romajiLines(texts, dictionary) {
@@ -163,12 +168,77 @@ export function romajiLines(texts, dictionary) {
   return new Set(lines.filter(([, line]) => line.length && isRomaji(line)).map(([text]) => text));
 }
 
-// romaji: the line is one of romajiLines: only its words that cannot be Japanese get a reading.
+// "zettai" → ぜったい. Empty: it cannot be read so.
+const ROMAJI_ROWS = {
+  '': 'あいうえお',
+  k: 'かきくけこ',
+  g: 'がぎぐげご',
+  s: 'さしすせそ',
+  z: 'ざじずぜぞ',
+  t: 'たちつてと',
+  d: 'だぢづでど',
+  n: 'なにぬねの',
+  h: 'はひふへほ',
+  b: 'ばびぶべぼ',
+  p: 'ぱぴぷぺぽ',
+  m: 'まみむめも',
+  r: 'らりるれろ',
+  y: ['や', 'い', 'ゆ', 'いぇ', 'よ'],
+  w: ['わ', 'うぃ', 'う', 'うぇ', 'を'],
+  f: ['ふぁ', 'ふぃ', 'ふ', 'ふぇ', 'ふぉ'],
+  j: ['じゃ', 'じ', 'じゅ', 'じぇ', 'じょ'],
+  ch: ['ちゃ', 'ち', 'ちゅ', 'ちぇ', 'ちょ'],
+  sh: ['しゃ', 'し', 'しゅ', 'しぇ', 'しょ'],
+  ts: ['つぁ', 'つぃ', 'つ', 'つぇ', 'つぉ'],
+  dz: ['づぁ', 'ぢ', 'づ', 'づぇ', 'づぉ']
+};
+const SMALL_Y = ['ゃ', 'ぃ', 'ゅ', 'ぇ', 'ょ'];
+export function romajiToHiragana(word) {
+  const key = latinKey(word);
+  if (!ROMAJI_WORD.test(key)) return '';
+  const parts = key.matchAll(/(ch|sh|ts|dz|[kgnhbpmrjszt]y|[kgsztdnhbpmyrwjf])?([aiueo])|n'?|m(?=[bmp])|[kstpgdbz]/g);
+  return Array.from(parts, ([part, start = '', vowel]) => {
+    if (!vowel) return /^[nm]/.test(part) ? 'ん' : 'っ';
+    const at = 'aiueo'.indexOf(vowel);
+    if (start === 'jy') return ROMAJI_ROWS.j[at];
+    if (start.length === 2 && start[1] === 'y') return ROMAJI_ROWS[start[0]][1] + SMALL_Y[at];
+    return ROMAJI_ROWS[start][at];
+  }).join('');
+}
+// English words that could be read as Japanese too. Among Japanese words (kimi to) they are Japanese; a line
+// of nothing else (Take me home), or one with other English in it, leaves them as they are.
+const ENGLISH_TOO = new Set(
+  (
+    'a again age ago amen an are ate bake base bike bite bone bake bone boo bye came cane care chase choose cope date ' +
+    'dare dawn demo den do done dose dude fade fake fame fan fate fin fine fire fun game gate gave gone goose gun hate ' +
+    'he here hero hide him hire home hope hose human hurt i in into june june kite kiss made make man mate maybe me ' +
+    'mean men mere mine mono moon more name nine no noise none noon nose note on one open oh pain pen phone pine poke ' +
+    'rain rare rate ride rise rose run sake same sane see she shine shone shoe shoot shore side sin site so some son ' +
+    'soon store sun sure take tame tan tape ten then time to tone too tune use wake wage wan we wide win wine wipe ' +
+    'wise woman women wore yen you zone zoo moan pane bane bean ban bun bon kin ken pan pin pun don dine dune ' +
+    'gain join main nun noun teen tease tease these those pose posse moose gene genie'
+  ).split(' ')
+);
+const PARTICLES = new Set(['no', 'to', 'demo', 'i', 'so']);
+// romaji: the line is one of romajiLines: its Japanese words are read in hiragana, the rest as English.
 export function englishReadingRanges(text, dictionary, romaji = false) {
   const ranges = [];
-  for (const match of text.matchAll(LATIN_WORDS)) {
-    const key = latinKey(match[0]);
-    if (romaji && ROMAJI_WORD.test(key)) continue;
+  const words = Array.from(text.matchAll(LATIN_WORDS), match => ({match, key: latinKey(match[0])}));
+  const japanese = ({key}) => ROMAJI_WORD.test(key);
+  const sure = word => japanese(word) && !ENGLISH_TOO.has(word.key);
+  const allJapanese = romaji && words.every(japanese) && words.some(sure);
+  for (const [index, word] of words.entries()) {
+    const {match, key} = word;
+    const end = match.index + match[0].length;
+    // Half a word, its other letters written otherwise (caf of café).
+    if (/\p{Script=Latin}/u.test((text[match.index - 1] || '') + (text[end] || ''))) continue;
+    if (romaji && japanese(word)) {
+      const after = index > 0 && PARTICLES.has(key) && sure(words[index - 1]);
+      if (allJapanese || sure(word) || after) {
+        ranges.push({start: match.index, end, reading: romajiToHiragana(key)});
+      }
+      continue;
+    }
     const reading = Object.prototype.hasOwnProperty.call(dictionary, key) ? dictionary[key] : '';
     if (typeof reading === 'string' && reading) {
       ranges.push({start: match.index, end: match.index + match[0].length, reading});

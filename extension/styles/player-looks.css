@@ -723,6 +723,12 @@ html[data-ytmls-backdrop='dim'] .ytmls-full-melt-glow {
     mask-composite: intersect;
   }
 }
+/* After the mouse by a few pixels (cover-tilt.js). */
+.ytmls-cover-drifting > :is(.ytmls-full-cover, .ytmls-full-melt-soft, .ytmls-cover-ghost) {
+  translate: var(--drift, 0);
+  scale: var(--drift-size, 1);
+  will-change: translate, scale;
+}
 .ytmls-full-melt-copy {
   position: absolute;
   object-fit: cover;

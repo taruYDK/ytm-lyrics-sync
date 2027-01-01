@@ -116,6 +116,57 @@ test('the large cover leans towards the pointer, and lies as before once the mou
   );
 });
 
+test('the melted cover of the fullscreen view slides a few pixels after the mouse, and back when the view closes', () => {
+  const cover = element('cover');
+  const melt = element('melt');
+  melt.append(cover);
+  melt.querySelector = () => cover;
+  const box = {melt, inert: false, contains: target => target.inside, querySelector: () => cover};
+  let frames = [];
+  let clock = 1000;
+  let motion = true;
+  const context = vm.createContext({
+    practiceFullscreen: box,
+    innerWidth: 1000,
+    innerHeight: 1000,
+    practiceCoverAt: () => null,
+    playerFeedbackEnabled: () => motion,
+    requestAnimationFrame: run => frames.push(run),
+    cancelAnimationFrame: () => (frames = [])
+  });
+  vm.runInContext(read('src/content/cover-tilt.js'), context);
+  const settle = () => {
+    for (let n = 0; frames.length; n++) {
+      assert.ok(n < 300, 'it comes to rest');
+      frames.splice(0).forEach(run => run((clock += 16.7)));
+    }
+  };
+  const move = (clientX, clientY) =>
+    context.moveCoverTilt({
+      pointerType: 'mouse',
+      buttons: 0,
+      target: {inside: true, closest: () => null},
+      clientX,
+      clientY
+    });
+  move(1000, 500);
+  settle();
+  const [x, y] = melt.style['--drift'].split(' ').map(parseFloat);
+  const larger = (Number(melt.style['--drift-size']) - 1) * 50;
+  assert.ok(x < 0 && Math.abs(y) < 0.01, 'away from the mouse, as something behind the window');
+  assert.ok(Math.abs(x) < larger, 'its edges stay outside');
+  assert.ok(melt.classes.has('ytmls-cover-drifting'));
+  box.inert = true;
+  context.leaveCoverTilt();
+  settle();
+  assert.equal(melt.style['--drift'], undefined);
+  assert.equal(melt.classes.size, 0);
+  box.inert = false;
+  motion = false;
+  move(1000, 500);
+  assert.equal(frames.length, 0, 'not with 画面のアニメーション off');
+});
+
 test("an album's colour: its colourful parts, dark enough for white text; none for a cover without colour", () => {
   const context = vm.createContext({});
   vm.runInContext(read('src/apple-shell/page-tint.js'), context);

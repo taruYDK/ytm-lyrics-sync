@@ -255,7 +255,10 @@ function meltFullscreen(box, opening) {
 function growFullscreenCover(box, opening, from = null) {
   const cover = box.querySelector('.ytmls-full-cover');
   if (!cover || cover.hidden || fullscreenOverVideo()) return false;
-  if (!opening) settlePageCover();
+  if (!opening) {
+    settlePageCover();
+    leaveCoverTilt();
+  }
   from ||= practiceCoverSource()?.rect;
   const to = box.melt.getBoundingClientRect();
   if (!from || !to.width) return false;
