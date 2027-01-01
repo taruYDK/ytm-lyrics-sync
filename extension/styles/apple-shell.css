@@ -3682,9 +3682,13 @@ html.ytmls-am
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 6px;
   background: rgb(0 0 0 / 0.5);
   pointer-events: none;
+}
+/* The corners as in the track lists, cut for the picture and the dimming together: with a rounding of
+   its own, the dimming left the four corners of a light cover bright. */
+html.ytmls-am ytmusic-player-queue-item .left-items {
+  border-radius: 6px;
 }
 html.ytmls-am
   ytmusic-player-queue-item[play-button-state='paused']:not(:hover):not(:focus-within)
