@@ -352,9 +352,12 @@ function measureFullscreenIdleShift(box, now, head) {
     let down;
     if (cover?.offsetHeight && !box.melt) {
       const from = top + cover.offsetTop;
-      // bar: the title goes with the bar. card: the title moves up a little (apple-shell.css).
+      // bar: the title goes with the bar (without lyrics it stands under the artwork, and stays). card: the title moves up a little (apple-shell.css).
       const under = {bar: cover.offsetTop + cover.offsetHeight, card: head.offsetHeight - 16};
-      const to = top + (under[box.dataset.look] ?? head.offsetHeight);
+      const to =
+        top +
+        ((box.dataset.noLyrics === 'true' && box.dataset.look === 'bar' ? null : under[box.dataset.look]) ??
+          head.offsetHeight);
       down = (box.clientHeight - from - to) / 2;
       const up = list ? list.offsetTop - to - down - 22 : 0;
       box.style.setProperty('--ytmls-note-shift', `${Math.max(0, Math.round(up))}px`);

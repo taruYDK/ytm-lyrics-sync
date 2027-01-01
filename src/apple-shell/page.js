@@ -416,6 +416,7 @@ function putPageBack() {
   );
   all('ytmusic-player-page').forEach(page => VIDEO_VARS.forEach(name => page.style.removeProperty(name)));
   all('.ytmls-am-album-actions').forEach(box => box.remove());
+  removePageTint();
   if (fullscreenAmbient) {
     updateAmbient();
   } else {
@@ -516,6 +517,7 @@ function refreshMeasured() {
   watchCover();
   tidyToasts();
   ensureAlbumActions();
+  updatePageTint();
   watchPlayerPage();
   // Only when something it depends on changed (the page opening or closing calls it through the
   // observer): it reads positions, which made the browser lay the large page out every 700ms.

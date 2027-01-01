@@ -723,7 +723,11 @@ html[data-ytmls-backdrop='dim'] .ytmls-full-melt-glow {
     mask-composite: intersect;
   }
 }
-#ytmls-fullscreen .ytmls-full-melt > .ytmls-full-cover {
+.ytmls-full-melt-copy {
+  position: absolute;
+  object-fit: cover;
+}
+:is(#ytmls-fullscreen .ytmls-full-melt > .ytmls-full-cover, .ytmls-full-melt-copy) {
   width: 100%;
   height: 100%;
   border-radius: 0;

@@ -296,7 +296,8 @@ function refreshPracticeFullscreen() {
     }
     // No lyrics found for this song (not while they are looked for): the artwork, title and controls
     // move to the middle of the screen, with a quiet note under them (apple-shell.css data-no-lyrics).
-    updateFullscreenNoLyrics(box, !STATE.lines.length && !STATE.isSearching);
+    // From one such song to the next it stays so until the next one's are known.
+    updateFullscreenNoLyrics(box, !STATE.lines.length && (!STATE.isSearching || Boolean(box.noLyrics)));
     // The same lines drawn again after the next song started (their look is kept until they leave).
     if (STATE.lines.length && STATE.lines === box.renderedLines && practiceVideoId() !== box.renderedVideoId) {
       markPracticeShownLine(box, list);

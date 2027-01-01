@@ -104,14 +104,20 @@ test('溶かす: the artwork melts at the side of the window; ジャケット ha
   assert.equal(cover.animations.length, 1);
 });
 
-test('溶かす: without lyrics the note stands in their place, but not over the video', () => {
-  const {context, box, notes} = setup();
+test('a song without lyrics: the whole artwork in the middle, melted again with the next lyrics', () => {
+  const {context, box, cover, head, notes} = setup();
   context.updateFullscreenNoLyrics(box);
   assert.deepEqual(notes, [], 'nothing known of the song yet');
   context.placeFullscreenCover(box);
+  assert.ok(box.melt);
   context.updateFullscreenNoLyrics(box, true);
+  assert.ok(!box.melt);
+  assert.equal(cover.inside, head);
+  context.placeFullscreenCover(box);
+  assert.ok(!box.melt, 'it stays so');
   context.updateFullscreenNoLyrics(box, false);
-  assert.deepEqual(notes, ['beside', 'false']);
+  assert.equal(cover.inside, box.melt);
+  assert.deepEqual(notes, ['true', 'false']);
   // The video in its frame (動画の形：左だけ) leaves the place beside it free too.
   const framed = setup({video: true, side: true, artwork: 'square'});
   framed.context.updateFullscreenNoLyrics(framed.box, true);

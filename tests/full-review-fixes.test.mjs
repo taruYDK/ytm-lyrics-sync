@@ -427,7 +427,10 @@ test('歌詞の中を探す: when other lyrics come while it is open, the result
 
 test('fullscreen without lyrics: the artwork and controls in the middle, a quiet note under them', () => {
   const practice = featureSource('practice');
-  assert.match(practice, /updateFullscreenNoLyrics\(box,!STATE\.lines\.length&&!STATE\.isSearching\);/);
+  assert.match(
+    practice,
+    /updateFullscreenNoLyrics\(box,!STATE\.lines\.length&&\(!STATE\.isSearching\|\|Boolean\(box\.noLyrics\)\)\);/
+  );
   // Moving between the two layouts glides (measured before and after, then let go).
   assert.match(practice, /el\.animate\(\[\{translate:`\$\{dx\}px \$\{dy\}px`\},\{translate:'0px 0px'\}\]/);
   assert.match(

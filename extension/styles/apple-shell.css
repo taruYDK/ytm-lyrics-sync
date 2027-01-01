@@ -1927,11 +1927,11 @@ html.ytmls-am :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-rend
 }
 html.ytmls-am ytmusic-responsive-header-renderer :is(.strapline-text, .strapline-text a, .strapline a),
 html.ytmls-am ytmusic-detail-header-renderer .subtitle a:first-of-type {
-  color: var(--am-accent, #fa2d48) !important;
+  color: #ff8c9c !important; /* the red, light enough on the page's own colour (page-tint.js) */
   font-weight: 600 !important;
 }
 html.ytmls-am :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer) :is(.subtitle, .second-subtitle) {
-  color: rgb(255 255 255 / 0.55) !important;
+  color: rgb(255 255 255 / 0.68) !important;
   font-weight: 500 !important;
 }
 html.ytmls-am
@@ -2439,6 +2439,32 @@ body > .ytmls-am-ambient {
   position: fixed;
   inset: 0;
   z-index: -1;
+}
+/* An album's or playlist's own colour from the top of its page (page-tint.js), soft to its end (an S curve: a
+   straight one showed where it began). Gone under the Now Playing page, and once the page is scrolled. */
+.ytmls-am-tint {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 78vh;
+  pointer-events: none;
+  background: linear-gradient(
+    rgb(var(--tint) / 0.68),
+    rgb(var(--tint) / 0.61) 15%,
+    rgb(var(--tint) / 0.46) 35%,
+    rgb(var(--tint) / 0.27) 55%,
+    rgb(var(--tint) / 0.11) 75%,
+    rgb(var(--tint) / 0.03) 90%,
+    transparent
+  );
+  transform-origin: 50% 0;
+  transition: opacity 0.6s ease;
+}
+html:is(.ytmls-am-page-open, .ytmls-am-scrolled) .ytmls-am-tint {
+  opacity: 0;
+}
+html.ytmls-extra-motion-disabled .ytmls-am-tint {
+  transition: none;
 }
 /* Music Glass's drifting haze (.music-glass-aurora) sits in the Now Playing page over this moving
    background and animated every frame (60 times a second): each of those frames made every glass
@@ -4124,7 +4150,7 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
     margin-left: 0;
   }
   /* Controls faded: the whole bar goes; the artwork or the video stays, with the lyrics. */
-  html #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle[data-look='bar'] .ytmls-full-meta {
+  html #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle[data-look='bar']:not([data-no-lyrics='true']) .ytmls-full-meta {
     opacity: 0;
     transition-duration: 0.9s;
   }
@@ -4329,18 +4355,62 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
   html #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='title'] .ytmls-full-head {
     justify-self: center;
     width: max(260px, var(--ytmls-full-art));
+  }
+  html
+    #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true']:is([data-look='title'], [data-look='card'])
+    .ytmls-full-head {
     justify-content: center;
     text-align: center;
   }
+  html #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle[data-no-lyrics='true'][data-look='card'] .ytmls-full-meta {
+    translate: 0 -16px;
+  }
+  /* (With the title out of it, the bar's parts would move up to the left.) */
+  html #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='bar'] .ytmls-full-transport {
+    grid-column: 2;
+  }
+  html #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='bar'] .ytmls-full-foot {
+    grid-column: 3;
+  }
   /* As wide as the star at the other side of the title, which so stays in the middle. */
   html
-    #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='title']
+    #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true']
     .ytmls-full-head:has(> .ytmls-full-star:not([hidden]))::before {
     content: '';
     flex: 0 1 34px;
   }
+  /* bar: the title leaves the bar for its place under the artwork, which is as large as that leaves. */
+  html:not(.ytmls-am-video-full.ytmls-am-page-open)
+    #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='bar'] {
+    --ytmls-full-art: min(60vw, 100vh - 362px - var(--ytmls-full-big, 0px), 820px);
+  }
+  html:not(.ytmls-am-video-full.ytmls-am-page-open)
+    #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='bar']
+    .ytmls-full-head {
+    position: absolute;
+    right: 24px;
+    bottom: calc(100% + 18px);
+    left: 24px;
+    justify-content: center;
+    text-align: center;
+  }
+  html:not(.ytmls-am-video-full.ytmls-am-page-open)
+    #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='bar']
+    .ytmls-full-head
+    h1 {
+    font-size: clamp(22px, 1.9vw, 34px);
+    line-height: 1.25;
+  }
+  html:not(.ytmls-am-video-full.ytmls-am-page-open)
+    #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='bar']
+    .ytmls-full-artist {
+    font-size: 15px;
+    line-height: 20px;
+  }
   html #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='bar'] .ytmls-full-head > .ytmls-full-cover {
-    left: calc(0.5 * var(--ytmls-full-width) - 24px - 0.5 * var(--ytmls-full-art));
+    top: auto;
+    bottom: calc(100% + 18px);
+    left: calc(50% - 0.5 * var(--ytmls-full-art));
   }
 }
 /* Larger buttons where the window has the height for them (--ytmls-full-big: what they add to it). */
@@ -4512,16 +4582,23 @@ html.ytmls-am-video-full.ytmls-am-page-open
     display: none;
   }
   html.ytmls-am-video-full.ytmls-am-page-open
-    #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='title']
+    #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look]
     .ytmls-full-head {
     justify-self: start;
     justify-content: flex-start;
     text-align: left;
   }
   html.ytmls-am-video-full.ytmls-am-page-open
-    #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='title']
+    #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look]
     .ytmls-full-head:has(> .ytmls-full-star:not([hidden]))::before {
     content: none;
+  }
+  /* (Its title is in the bar there, and goes with it.) */
+  html.ytmls-am-video-full.ytmls-am-page-open
+    #ytmls-fullscreen.ytmls-full-mac.ytmls-full-idle[data-no-lyrics='true'][data-look='bar']
+    .ytmls-full-meta {
+    opacity: 0;
+    transition-duration: 0.9s;
   }
 }
 /* The buttons in the corners: the video (or the melted artwork) may be white there, so they get a dark

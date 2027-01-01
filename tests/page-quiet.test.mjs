@@ -97,7 +97,10 @@ test('fullscreen: お気に入り beside the title, and the next song in the bar
     /querySelector\(':scope > \.ytmls-outro-next:not\(\.is-leaving\)'\) \? '' : fullscreenNextSong\(\)/
   );
   // Beside the star, the title of a song without lyrics stays in the middle.
-  assert.match(css, /\[data-look='title'\] \.ytmls-full-head \{[^}]*justify-content: center;/);
+  assert.match(
+    css,
+    /\[data-no-lyrics='true'\]:is\(\[data-look='title'\], \[data-look='card'\]\) \.ytmls-full-head \{[^}]*justify-content: center;/
+  );
   // YouTube Music's own menus count as in use.
   assert.match(read('src/content/page-quiet.js'), /tp-yt-iron-dropdown[^\n]*ytmusic-multi-page-menu-renderer/);
   assert.match(css, /\[data-look='bar'\] \.ytmls-full-next \{ grid-column: 1; grid-row: 1; justify-self: end;/);

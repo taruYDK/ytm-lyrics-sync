@@ -13511,6 +13511,7 @@ function fullscreenKey(box, e) {
 // The song's artwork shown on the page now, to grow the fullscreen view's artwork out of (and to
 // shrink it back into): the Now Playing page's large one, else the top bar's, else the player bar's.
 function practiceCoverSource() {
+  if (typeof stopCoverTilt === 'function') stopCoverTilt(); // measured as it lies
   const picks = ['ytmusic-player-page ytmusic-player #song-image img', '.ytmls-am-lcd img.ytmls-am-art', YTM_BAR_COVER];
   for (const selector of picks) {
     for (const img of document.querySelectorAll(selector)) {
@@ -13930,7 +13931,8 @@ function refreshPracticeFullscreen() {
     }
     // No lyrics found for this song (not while they are looked for): the artwork, title and controls
     // move to the middle of the screen, with a quiet note under them (apple-shell.css data-no-lyrics).
-    updateFullscreenNoLyrics(box, !STATE.lines.length && !STATE.isSearching);
+    // From one such song to the next it stays so until the next one's are known.
+    updateFullscreenNoLyrics(box, !STATE.lines.length && (!STATE.isSearching || Boolean(box.noLyrics)));
     // The same lines drawn again after the next song started (their look is kept until they leave).
     if (STATE.lines.length && STATE.lines === box.renderedLines && practiceVideoId() !== box.renderedVideoId) {
       markPracticeShownLine(box, list);
@@ -14438,6 +14440,109 @@ document.addEventListener?.(
   true
 );
 
+// Feature: cover-tilt.js
+// ---------- ジャケットが立体に傾く ----------
+// With the mouse on the large cover (the Now Playing page, or a whole one in the fullscreen view) it leans a
+// little towards the pointer, and a light goes over it with the pointer, like the posters of Apple TV. Only
+// while the mouse is there: nothing runs otherwise. The lean is the property rotate, so the cover's own
+// transform (smaller while paused) stays as it is.
+const TILT_DEGREES = 5.5;
+let coverTilt = null; // {cover, light, rect, x, y, toX, toY, frame}
+
+function tiltCoverAt(event) {
+  const page = practiceCoverAt(event);
+  if (page) return page;
+  const box = practiceFullscreen;
+  const cover = event.target === box?.querySelector('.ytmls-full-cover') ? event.target : null;
+  return cover && !box.inert && !box.melt ? cover : null;
+}
+function startCoverTilt(cover) {
+  const rect = cover.getBoundingClientRect();
+  const light = document.createElement('div');
+  light.className = 'ytmls-cover-light';
+  light.setAttribute('aria-hidden', 'true');
+  light.append(document.createElement('i'));
+  // In the page's the cover is a box with the picture in it; in the fullscreen view it is the picture.
+  const picture = cover.matches('img');
+  const host = cover.parentElement;
+  if (picture) {
+    for (const [side, at] of [
+      ['left', 'offsetLeft'],
+      ['top', 'offsetTop'],
+      ['width', 'offsetWidth'],
+      ['height', 'offsetHeight']
+    ]) {
+      light.style[side] = `${cover[at]}px`;
+    }
+    host.append(light);
+    host.style.perspectiveOrigin = `${cover.offsetLeft + cover.offsetWidth / 2}px ${cover.offsetTop + cover.offsetHeight / 2}px`;
+  } else {
+    cover.append(light);
+  }
+  host.classList.add('ytmls-cover-tilting');
+  coverTilt = {cover, host, light, picture, rect, x: 0, y: 0, toX: 0, toY: 0, on: 0, toOn: 1, frame: 0};
+}
+// At once, before the cover is measured or flies to another place.
+function stopCoverTilt() {
+  const tilt = coverTilt;
+  if (!tilt) return;
+  coverTilt = null;
+  cancelAnimationFrame(tilt.frame);
+  tilt.light.remove();
+  tilt.cover.style.removeProperty('rotate');
+  tilt.host.style.removeProperty('perspective-origin');
+  tilt.host.classList.remove('ytmls-cover-tilting');
+}
+function drawCoverTilt() {
+  const tilt = coverTilt;
+  if (!tilt) return;
+  tilt.frame = 0;
+  const near = (from, to) => (Math.abs(to - from) < 0.002 ? to : from + (to - from) * 0.16);
+  tilt.x = near(tilt.x, tilt.toX);
+  tilt.y = near(tilt.y, tilt.toY);
+  tilt.on = near(tilt.on, tilt.toOn);
+  if (!tilt.toOn && !tilt.x && !tilt.y && !tilt.on) {
+    stopCoverTilt();
+    return;
+  }
+  const {x, y} = tilt;
+  const rotate = `${-y} ${x} 0 ${Math.min(1, Math.hypot(x, y)) * TILT_DEGREES}deg`;
+  tilt.cover.style.rotate = rotate;
+  if (tilt.picture) tilt.light.style.rotate = rotate;
+  tilt.light.style.opacity = String(tilt.on);
+  tilt.light.firstElementChild.style.transform = `translate(${x * 50}%, ${y * 50}%) scale(2)`;
+  if (x !== tilt.toX || y !== tilt.toY || tilt.on !== tilt.toOn) tilt.frame = requestAnimationFrame(drawCoverTilt);
+}
+function leaveCoverTilt() {
+  const tilt = coverTilt;
+  if (!tilt || !tilt.toOn) return;
+  Object.assign(tilt, {toX: 0, toY: 0, toOn: 0});
+  tilt.frame ||= requestAnimationFrame(drawCoverTilt);
+}
+function moveCoverTilt(event) {
+  if (event.pointerType !== 'mouse') return;
+  // (Most moves are elsewhere on the page.)
+  const over = event.target?.closest?.('ytmusic-player, .ytmls-full-head');
+  const cover = over && !event.buttons && playerFeedbackEnabled() ? tiltCoverAt(event) : null;
+  if (!cover) {
+    leaveCoverTilt();
+    return;
+  }
+  if (coverTilt && (coverTilt.cover !== cover || !coverTilt.light.isConnected)) stopCoverTilt();
+  if (!coverTilt) startCoverTilt(cover);
+  const {rect} = coverTilt;
+  const from = (at, start, size) => Math.max(-1, Math.min(1, ((at - start) / size) * 2 - 1));
+  coverTilt.toX = from(event.clientX, rect.left, rect.width);
+  coverTilt.toY = from(event.clientY, rect.top, rect.height);
+  coverTilt.toOn = 1;
+  coverTilt.frame ||= requestAnimationFrame(drawCoverTilt);
+}
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('pointermove', moveCoverTilt, {passive: true});
+  window.addEventListener('blur', leaveCoverTilt);
+  document.documentElement?.addEventListener?.('pointerleave', leaveCoverTilt);
+}
+
 // Feature: video-corner.js
 // ---------- 再生画面の動画：右下の全画面ボタンとダブルクリック ----------
 // A press on the video stops and starts it, as everywhere, so (unlike the cover) it cannot open the
@@ -14884,9 +14989,12 @@ function measureFullscreenIdleShift(box, now, head) {
     let down;
     if (cover?.offsetHeight && !box.melt) {
       const from = top + cover.offsetTop;
-      // bar: the title goes with the bar. card: the title moves up a little (apple-shell.css).
+      // bar: the title goes with the bar (without lyrics it stands under the artwork, and stays). card: the title moves up a little (apple-shell.css).
       const under = {bar: cover.offsetTop + cover.offsetHeight, card: head.offsetHeight - 16};
-      const to = top + (under[box.dataset.look] ?? head.offsetHeight);
+      const to =
+        top +
+        ((box.dataset.noLyrics === 'true' && box.dataset.look === 'bar' ? null : under[box.dataset.look]) ??
+          head.offsetHeight);
       down = (box.clientHeight - from - to) / 2;
       const up = list ? list.offsetTop - to - down - 22 : 0;
       box.style.setProperty('--ytmls-note-shift', `${Math.max(0, Math.round(up))}px`);
@@ -15190,12 +15298,15 @@ function copyFullscreenBackground(box) {
 // its right edge melting into the background (player-looks.css). blur: melting the same way, out of focus
 // before it is gone. square: by the title, as on the page.
 // The view's own artwork is used: it only moves from the title's side to a layer behind the lyrics.
-function fullscreenMelts() {
+function fullscreenMelts(box) {
+  // A song without lyrics: the artwork is what there is to see, whole, in the middle of the window.
+  if (box.noLyrics) return false;
   // The smaller layouts of the view have no room beside the lyrics.
   return innerWidth >= 980 && innerHeight >= 560 && STATE.fullscreenArtwork !== 'square';
 }
-function placeFullscreenCover(box) {
-  const melt = fullscreenMelts();
+// glides: with the lyrics gone or there again, the artwork goes from the one place to the other.
+function placeFullscreenCover(box, glides = false) {
+  const melt = fullscreenMelts(box);
   if (Boolean(box.melt) === melt) {
     blurFullscreenMelt(box);
     return;
@@ -15203,6 +15314,9 @@ function placeFullscreenCover(box) {
   const cover = box.querySelector('.ytmls-full-cover');
   const head = box.querySelector('.ytmls-full-head');
   if (!cover || !head) return;
+  if (typeof stopCoverTilt === 'function') stopCoverTilt();
+  const was = glides && !cover.hidden ? cover.getBoundingClientRect() : null;
+  const left = was && !melt ? [box.melt, box.meltGlow] : null;
   cover.getAnimations?.().forEach(motion => motion.cancel());
   if (melt) {
     box.melt = fullscreenNowPart('div', 'ytmls-full-melt');
@@ -15218,13 +15332,23 @@ function placeFullscreenCover(box) {
     blurFullscreenMelt(box);
   } else {
     head.prepend(cover);
-    box.melt.remove();
-    box.meltGlow.remove();
+    if (!left) {
+      box.melt.remove();
+      box.meltGlow.remove();
+    }
     box.melt = box.meltGlow = null;
     blurFullscreenMelt(box);
     cover.decoding = 'async';
   }
   setDataIfNew(box, 'melt', String(melt));
+  if (was) {
+    updateFullscreenNoLyrics(box);
+    if (melt) {
+      takeCoverChange(box.melt, cover, head);
+      growFullscreenCover(box, true, was);
+    } else unmeltFullscreenCover(box, cover, was, left);
+    return;
+  }
   // The form changed in the settings, open over the view, or a picture the page did not show.
   const appear = () => {
     if (!playerFeedbackEnabled()) return;
@@ -15235,6 +15359,53 @@ function placeFullscreenCover(box) {
   if (box.isConnected) appear();
   else if (melt && !cover.complete) cover.addEventListener('load', appear, {once: true});
   updateFullscreenNoLyrics(box);
+}
+// The next song's cover is just coming over the last one's (ambient.js, slideCovers): on the way to the side
+// of the window the last one fades away over it.
+function takeCoverChange(layer, cover, head) {
+  const last = [...head.querySelectorAll(':scope > .ytmls-cover-ghost')];
+  cover.classList.remove('ytmls-cover-unseen');
+  const old = last.pop();
+  for (const el of last) el.remove();
+  if (!old) return;
+  const opacity = getComputedStyle(old).opacity;
+  old.getAnimations({subtree: true}).forEach(motion => motion.cancel());
+  Object.assign(old.style, {left: '0', top: '0', width: '100%', height: '100%', borderRadius: '0'});
+  layer.append(old);
+  const gone = () => old.remove();
+  old.animate([{opacity}, {opacity: 0}], {duration: 360, easing: 'ease', fill: 'forwards'}).finished.then(gone, gone);
+}
+// From the side of the window to the middle: the artwork and, fading, the melted one under it go the same way,
+// so its soft edge becomes the picture's own.
+function unmeltFullscreenCover(box, cover, was, [layer, glow]) {
+  const now = box.querySelector('.ytmls-full-now');
+  const copy = fullscreenNowPart('img', 'ytmls-full-melt-copy', {alt: '', 'aria-hidden': 'true'});
+  copy.src = cover.currentSrc || cover.src;
+  layer.prepend(copy);
+  // Not the glide setPracticeNoLyrics gave it: that is from its place by the title.
+  cover.getAnimations?.().forEach(motion => motion.cancel());
+  const at = cover.getBoundingClientRect();
+  const size = was.width / at.width;
+  const middle = side => was[side] - at[side] + (was.width - at.width) / 2;
+  const timing = {duration: 640, easing: glassMorphEasing()}; // as the parts around it (setPracticeNoLyrics)
+  const from = {translate: `${middle('left')}px ${middle('top')}px`, scale: `${size}`};
+  cover.animate([from, {translate: '0px 0px', scale: '1'}], timing);
+  cover.animate([{opacity: 0}, {opacity: 1}], {duration: 320, easing: 'ease'});
+  // Where it ends: without what the parts around it still have to go.
+  const ahead = [now, cover.parentElement].map(el => getComputedStyle(el).translate.split(' ').map(parseFloat));
+  const left = at.left - was.left - ahead.reduce((sum, [x]) => sum + (x || 0), 0);
+  const top = at.top - was.top - ahead.reduce((sum, [, y]) => sum + (y || 0), 0);
+  layer.animate(
+    [
+      {transform: 'none', transformOrigin: '0 0'},
+      {transform: `translate(${left}px,${top}px) scale(${1 / size})`, transformOrigin: '0 0'}
+    ],
+    {...timing, fill: 'forwards'}
+  );
+  for (const el of [layer, glow]) {
+    const gone = () => el.remove();
+    el.animate([{}, {opacity: 0}], {duration: 360, easing: 'ease', fill: 'forwards'}).finished.then(gone, gone);
+  }
 }
 // Under the melted artwork lie its own colours, very soft, going on to the right of it as in a mirror
 // (.ytmls-full-melt-glow): with only the darker background there, bright artwork looked cut off.
@@ -15331,17 +15502,22 @@ function blurredCover(picture) {
   out.drawImage(sheet, 0, -size);
   return soft;
 }
-// A song without lyrics: beside the melted artwork the note stands where the lyrics would be. Otherwise
-// ('true') all is in the middle, and over the video there is no note.
+// A song without lyrics: all is in the middle ('true'), over the video without a note. Beside the video in
+// its frame (動画の形：左だけ) the note stands where the lyrics would be.
 function updateFullscreenNoLyrics(box, noLyrics = box.noLyrics) {
   if (noLyrics === undefined) return;
   box.noLyrics = noLyrics;
-  const root = document.documentElement;
-  const video = root.matches('.ytmls-am-video-full.ytmls-am-page-open');
-  const side = video ? root.matches('.ytmls-am-video-side') : box.melt;
+  if (Boolean(box.melt) !== fullscreenMelts(box)) {
+    // (Opening the view, it is there at once.)
+    const known = box.dataset.noLyrics !== undefined;
+    placeFullscreenCover(box, known && playerFeedbackEnabled() && !fullscreenOverVideo());
+    return;
+  }
+  const side = fullscreenOverVideo() && document.documentElement.matches('.ytmls-am-video-side');
   const value = noLyrics && side ? 'beside' : String(noLyrics);
   setPracticeNoLyrics(box, value, box.querySelector('.ytmls-full-list'));
 }
+const fullscreenOverVideo = () => document.documentElement.matches('.ytmls-am-video-full.ytmls-am-page-open');
 // Opening and closing: the lyrics and the controls of the one are gone before those of the other come (at
 // once, every line was seen twice).
 function meltFullscreen(box, opening) {
@@ -15365,12 +15541,12 @@ function meltFullscreen(box, opening) {
 }
 // The artwork grows out of its place on the page, and goes back there. It lies exactly on the page's while the
 // view fades in or out, so only one picture is seen. Its edge melts on the way.
-function growFullscreenCover(box, opening) {
+// from: out of another place instead (the middle of the window, for a song without lyrics).
+function growFullscreenCover(box, opening, from = null) {
   const cover = box.querySelector('.ytmls-full-cover');
-  if (!cover || cover.hidden || document.documentElement.matches('.ytmls-am-video-full.ytmls-am-page-open'))
-    return false;
+  if (!cover || cover.hidden || fullscreenOverVideo()) return false;
   if (!opening) settlePageCover();
-  const from = practiceCoverSource()?.rect;
+  from ||= practiceCoverSource()?.rect;
   const to = box.melt.getBoundingClientRect();
   if (!from || !to.width) return false;
   const scale = from.width / to.width;
