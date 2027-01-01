@@ -46,6 +46,7 @@
       ],
       "js": [
         "page/light-styles.js",
+        "page/download-marks.js",
         "page/player-bridge.js",
         "page/reload-sound.js"
       ],
