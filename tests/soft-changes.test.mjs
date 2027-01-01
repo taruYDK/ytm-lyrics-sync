@@ -121,8 +121,10 @@ test('the flying cover: from the page left at once, and nothing of the new page 
   assert.match(source, /const go = target => \{\s*ghost\.style\.opacity = '';/);
   // Which cover is the page before's is asked at the press, not once the new page may be there.
   assert.ok(source.indexOf('before = openedCover()') < source.indexOf("'ytmls-page-changed'"));
-  // A page that comes late does not lose its flight on the very frame it is found.
-  assert.match(source, /foundAt \|\| leftAt \|\| started/);
+  // Found, it flies on that frame (a page that comes late has its flight too), and by its transform alone: the
+  // browser moves that even while the page is busy.
+  assert.match(source, /if \(target\) go\(target\);/);
+  assert.doesNotMatch(part(source, 'const go = target', '.onfinish'), /borderRadius:/);
   // The pencil on the cover of one's own lists waits for it; the buttons under the cover do not.
   const at = (left, top) => ({getBoundingClientRect: () => ({left, top, width: 40, height: 40})});
   const [pencil, play] = [at(560, 340), at(450, 500)];

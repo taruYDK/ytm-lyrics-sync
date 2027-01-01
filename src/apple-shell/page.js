@@ -349,7 +349,7 @@ addEventListener(
   true
 );
 // Moving to another page (home, an album, a search …): the new page rises a little into place and
-// fades in, as Apple Music's pages do. Only the page shown is moved, once, for a third of a second;
+// fades in, as Apple Music's pages do. Only the page shown is moved, once, for a quarter of a second;
 // not while the Now Playing page covers it.
 addEventListener(
   'ytmls-page-changed',
@@ -369,7 +369,7 @@ addEventListener(
           {opacity: 0, transform: coverFlying() ? 'none' : 'translateY(14px)'},
           {opacity: 1, transform: 'none'}
         ],
-        {duration: 340, easing: 'cubic-bezier(.2, .8, .3, 1)'}
+        {duration: 240, easing: 'cubic-bezier(.2, .8, .3, 1)'}
       );
     });
   },

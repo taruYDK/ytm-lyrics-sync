@@ -121,7 +121,7 @@
     :is(ytmusic-browse-response, ytmusic-search-page)
     yt-img-shadow
     > img {
-    transition: opacity 260ms ease-out;
+    transition: opacity 160ms ease-out;
   }
   html.ytmls-pictures-arrive:not(.ytmls-extra-motion-disabled)
     :is(ytmusic-browse-response, ytmusic-search-page)

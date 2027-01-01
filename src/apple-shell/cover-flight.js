@@ -8,7 +8,8 @@ const FLIGHT_ITEMS =
   'ytmusic-two-row-item-renderer, ytmusic-responsive-list-item-renderer, ytmusic-card-shelf-renderer';
 const FLIGHT_HEADERS = 'ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer';
 const FLIGHT_WAIT_MS = 900;
-const FLIGHT_MS = 460;
+const FLIGHT_MS = 340;
+const FLIGHT_FOLLOW_MS = 200;
 let flightFrom = null; // the cover pressed: {src, img, rect, href, at, entry}
 let flight = null; // on its way, or waiting for the page: {end}
 // Pages opened this way, by their entry in the browser's history: where 戻る brings the cover back to.
@@ -70,7 +71,8 @@ function coverButtons({img, rect}) {
   });
 }
 
-// find: the place to go to, looked for at every frame until it is there and stands still.
+// find: the place to go to, looked for at every frame until it is there. It flies at once (waiting for it
+// to stand still was seen as a stop); should the place move just after, the copy goes along.
 // leaving: the picture it starts from, still seen: the copy is shown from the moment that is gone. With no
 // place to go to (戻る to a list that starts from its top again: the pressed card may be far below) it fades.
 function flyCover(from, src, find, leaving = null) {
@@ -134,47 +136,44 @@ function flyCover(from, src, find, leaving = null) {
   const go = target => {
     ghost.style.opacity = '';
     const {img, rect} = target;
-    const real = flightSource(img);
-    if (img.complete && img.naturalWidth > 1 && isPicture(real)) ghost.src = real;
     hide(img);
     lay(rect);
     const scale = from.width / rect.width;
-    const radius = flightRadius(img);
+    ghost.style.borderRadius = `${flightRadius(img)}px`;
+    // Only the transform: with the corners' roundness in it too, the browser could not move it on its own, and
+    // it stood still whenever the new page was busy.
     ghost.animate(
       [
-        {
-          transform: `translate(${from.left - rect.left}px, ${from.top - rect.top}px) scale(${scale})`,
-          borderRadius: `${from.radius / scale}px`
-        },
-        {transform: 'none', borderRadius: `${radius}px`}
+        {transform: `translate(${from.left - rect.left}px, ${from.top - rect.top}px) scale(${scale})`},
+        {transform: 'none'}
       ],
       {duration: FLIGHT_MS, easing: 'cubic-bezier(.3, .9, .3, 1)', fill: 'forwards'}
     ).onfinish = () => land(target);
+    const begun = performance.now();
+    const follow = () => {
+      if (flight !== run || performance.now() - begun > FLIGHT_FOLLOW_MS) return;
+      const now = flightRect(img, 40);
+      if (!now) {
+        end();
+        return;
+      }
+      for (const button of coverButtons(target)) hide(button, true); // a ▶ that came since
+      if (['left', 'top', 'width'].some(side => Math.abs(now[side] - rect[side]) >= 1)) lay(Object.assign(rect, now));
+      frame = requestAnimationFrame(follow);
+    };
+    frame = requestAnimationFrame(follow);
   };
-  let last = null;
   let leftAt = 0;
-  let foundAt = 0;
   const look = () => {
     if (flight !== run) return;
     const target = find();
     if (target) for (const button of coverButtons(target)) hide(button, true);
-    const still =
-      target &&
-      last?.img === target.img &&
-      ['left', 'top', 'width'].every(side => Math.abs(target.rect[side] - last.rect[side]) < 1);
-    last = target;
-    if (target) foundAt ||= performance.now();
     if (leaving && !leftAt && leaving.offsetParent === null) {
       leftAt = performance.now();
       ghost.style.opacity = '';
     }
-    if (still) go(target);
-    // There at the last moment (a slow page): it still gets its time to stand still.
-    else if (
-      performance.now() - (foundAt || leftAt || started) >
-      (foundAt ? 400 : leftAt ? 120 : leaving ? 2500 : FLIGHT_WAIT_MS)
-    )
-      end();
+    if (target) go(target);
+    else if (performance.now() - (leftAt || started) > (leftAt ? 120 : leaving ? 2500 : FLIGHT_WAIT_MS)) end();
     else frame = requestAnimationFrame(look);
   };
   look();
