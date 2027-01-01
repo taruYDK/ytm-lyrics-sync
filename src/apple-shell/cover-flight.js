@@ -71,25 +71,44 @@ function coverButtons({img, rect}) {
   });
 }
 
+// The picture as it is on the screen now. A new <img>, though of the same address, is read and made ready in
+// its own time: when the page changed fast, only its shadow was there for 3 frames.
+function paintedCopy(img) {
+  const {naturalWidth, naturalHeight} = img;
+  const side = Math.min(naturalWidth, naturalHeight);
+  if (!img.complete || !side) return null;
+  const canvas = document.createElement('canvas');
+  // Half as large again: a card's grows on its way.
+  const shown = img.getBoundingClientRect().width * devicePixelRatio;
+  canvas.width = canvas.height = Math.min(side, Math.ceil(shown * 1.5));
+  const pen = canvas.getContext('2d');
+  if (!pen || !canvas.width) return null;
+  pen.imageSmoothingQuality = 'high';
+  const [x, y] = [(naturalWidth - side) / 2, (naturalHeight - side) / 2];
+  pen.drawImage(img, x, y, side, side, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
 // find: the place to go to, looked for at every frame until it is there. It flies at once (waiting for it
 // to stand still was seen as a stop); should the place move just after, the copy goes along.
 // leaving: the picture it starts from, still seen: the copy is shown from the moment that is gone. With no
 // place to go to (戻る to a list that starts from its top again: the pressed card may be far below) it fades.
-function flyCover(from, src, find, leaving = null) {
+function flyCover(from, src, find, {leaving = null, painted = null} = {}) {
   flight?.end();
-  const ghost = document.createElement('img');
+  const ghost = painted || document.createElement('img');
   ghost.className = 'ytmls-am-flight';
-  ghost.alt = '';
   ghost.setAttribute('aria-hidden', 'true');
-  ghost.src = src;
+  if (!painted) {
+    ghost.alt = '';
+    ghost.decoding = 'sync';
+    ghost.src = src;
+  }
   const lay = rect => {
     for (const side of ['left', 'top', 'width', 'height']) ghost.style[side] = `${rect[side]}px`;
   };
   lay(from);
   ghost.style.borderRadius = `${from.radius}px`;
-  // Not first when it is needed: its picture was not ready then, and only the shadow was there for 3 frames.
-  // All but unseen (at 0 the browser does not make the picture ready) over the cover that is still there.
-  ghost.decoding = 'sync';
+  // All but unseen over the cover that is still there, until that is gone.
   if (leaving) ghost.style.opacity = '0.01';
   document.body.append(ghost);
   const started = performance.now();
@@ -199,6 +218,7 @@ document.addEventListener(
       before,
       beforeSrc: before && flightSource(before),
       src: flightSource(img),
+      painted: paintedCopy(img),
       img,
       rect: {...rect, radius: flightRadius(img)},
       href: link.getAttribute('href'),
@@ -220,10 +240,15 @@ addEventListener(
       if (flightTrips.size > 40) flightTrips.delete(flightTrips.keys().next().value);
     }
     const now = flightRect(from.img, 40); // scrolled a little since
-    flyCover({...from.rect, ...now}, from.src, () => {
-      const cover = openedCover();
-      return cover && (cover.img !== from.before || flightSource(cover.img) !== from.beforeSrc) ? cover : null;
-    });
+    flyCover(
+      {...from.rect, ...now},
+      from.src,
+      () => {
+        const cover = openedCover();
+        return cover && (cover.img !== from.before || flightSource(cover.img) !== from.beforeSrc) ? cover : null;
+      },
+      {painted: from.painted}
+    );
   },
   true
 );
@@ -234,5 +259,8 @@ globalThis.navigation?.addEventListener?.('currententrychange', event => {
   const cover = openedCover();
   if (!cover || !isPicture(flightSource(cover.img))) return;
   const from = {...cover.rect, radius: flightRadius(cover.img)};
-  flyCover(from, flightSource(cover.img), () => listCover(trip.href), cover.img);
+  flyCover(from, flightSource(cover.img), () => listCover(trip.href), {
+    leaving: cover.img,
+    painted: paintedCopy(cover.img)
+  });
 });

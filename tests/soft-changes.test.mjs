@@ -112,7 +112,21 @@ test('covers: the newest slide shows the cover again, even when its parts were t
 test('the flying cover: from the page left at once, and nothing of the new page stands alone in the air before it lands', () => {
   const source = read('src/apple-shell/cover-flight.js');
   // 戻る: one picture all the way, not gone for a moment between the two pages.
-  // Its picture is made ready while the cover is still there, and seen the moment that is gone.
+  // Its picture is painted from the one on the screen (a new <img> was not ready in time), and seen the moment
+  // that is gone.
+  const drawn = [];
+  const canvas = {getContext: () => ({drawImage: (...args) => drawn.push(args.slice(1))})};
+  const paintedCopy = vm.runInNewContext(
+    `${part(source, 'function paintedCopy(', '// find: the place')}; paintedCopy`,
+    {document: {createElement: () => canvas}, devicePixelRatio: 2}
+  );
+  const wide = {complete: true, naturalWidth: 640, naturalHeight: 544, getBoundingClientRect: () => ({width: 264})};
+  assert.equal(paintedCopy(wide), canvas);
+  assert.equal(canvas.width, 544, 'as sharp as the screen');
+  assert.deepEqual(Array.from(drawn[0]), [48, 0, 544, 544, 0, 0, 544, 544], 'its middle, as it is shown');
+  assert.equal(paintedCopy({...wide, complete: false}), null);
+  assert.match(source, /painted: paintedCopy\(cover\.img\)/);
+  assert.match(source, /painted: paintedCopy\(img\)/);
   assert.match(source, /if \(leaving\) ghost\.style\.opacity = '0\.01';\s*document\.body\.append\(ghost\);/);
   assert.match(
     source,
