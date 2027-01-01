@@ -485,6 +485,11 @@ test('album, playlist, artist and search pages get Apple-style looks only in the
       for (const selector of rule.split('{')[0].split(/,(?![^()]*\))/)) {
         assert.match(selector.trim(), /^html\.ytmls-am /, `${part} only in the Mac-style screen`);
       }
+      // The cover's place while its picture is still on its way: YouTube Music's own height for it.
+      if (/yt-img-shadow:not\(\[loaded\]\)/.test(rule)) {
+        assert.match(rule, /width: var\(--yt-img-max-height\);\s*height: var\(--yt-img-max-height\);/);
+        continue;
+      }
       assert.doesNotMatch(
         rule,
         /(^|[;{\s])(width|height|display|position|margin|padding)\s*:/,

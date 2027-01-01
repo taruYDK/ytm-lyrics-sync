@@ -108,3 +108,27 @@ test('covers: the newest slide shows the cover again, even when its parts were t
   assert.match(ambient, /contains\('ytmls-fullscreen-still'\) && !img\.closest\('#ytmls-fullscreen'\)\) return false;/);
   assert.match(ambient, /next\.firstElementChild\.decode\(\)\.then\(change, change\)/);
 });
+
+test('the flying cover: from the page left at once, and nothing of the new page stands alone in the air before it lands', () => {
+  const source = read('src/apple-shell/cover-flight.js');
+  // 戻る: one picture all the way, not gone for a moment between the two pages.
+  assert.match(
+    source,
+    /leaving\.offsetParent === null\) \{\s*leftAt = performance\.now\(\);\s*document\.body\.append\(ghost\);/
+  );
+  // Which cover is the page before's is asked at the press, not once the new page may be there.
+  assert.ok(source.indexOf('before = openedCover()') < source.indexOf("'ytmls-page-changed'"));
+  // A page that comes late does not lose its flight on the very frame it is found.
+  assert.match(source, /foundAt \|\| leftAt \|\| started/);
+  // The pencil on the cover of one's own lists waits for it; the buttons under the cover do not.
+  const at = (left, top) => ({getBoundingClientRect: () => ({left, top, width: 40, height: 40})});
+  const [pencil, play] = [at(560, 340), at(450, 500)];
+  const header = {querySelectorAll: () => [pencil, play]};
+  const coverButtons = vm.runInNewContext(
+    `const FLIGHT_HEADERS = ''; const FLIGHT_ITEMS = ''; ${part(source, 'function coverButtons(', '// find: the place')}; coverButtons`
+  );
+  const found = coverButtons({img: {closest: () => header}, rect: {left: 380, top: 128, width: 264, height: 264}});
+  assert.equal(found.length, 1);
+  assert.equal(found[0], pencil);
+  assert.match(source, /const target = find\(\);\s*if \(target\) for \(const button of coverButtons\(target\)\) hide/);
+});

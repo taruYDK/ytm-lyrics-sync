@@ -1916,6 +1916,13 @@ html.ytmls-am
     0 18px 44px rgb(0 0 0 / 0.42),
     0 2px 8px rgb(0 0 0 / 0.24) !important;
 }
+/* Its place is there before the picture is (YouTube Music's own height for it, all are square): with none the
+   title and the buttons stood 264px higher for a moment, and the flying cover (cover-flight.js) waited. */
+html.ytmls-am ytmusic-responsive-header-renderer .thumbnail > yt-img-shadow:not([loaded]):not(#_) > img {
+  width: var(--yt-img-max-height);
+  height: var(--yt-img-max-height);
+  box-shadow: none !important;
+}
 /* The artist's small round picture over it. */
 html.ytmls-am ytmusic-responsive-header-renderer .strapline-thumbnail img {
   border-radius: 50% !important;

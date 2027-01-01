@@ -59,9 +59,20 @@ function listCover(href) {
   return null;
 }
 
+// YouTube Music's own buttons on the cover (the pencil of one's own lists, a pointed card's ▶): alone in the
+// air until the cover is there.
+function coverButtons({img, rect}) {
+  const box = img.closest(`${FLIGHT_HEADERS}, ${FLIGHT_ITEMS}`);
+  return [...(box?.querySelectorAll('button, ytmusic-play-button-renderer') || [])].filter(button => {
+    const {left, top, width, height} = button.getBoundingClientRect();
+    const [x, y] = [left + width / 2 - rect.left, top + height / 2 - rect.top];
+    return width > 0 && x > 0 && x < rect.width && y > 0 && y < rect.height;
+  });
+}
+
 // find: the place to go to, looked for at every frame until it is there and stands still.
-// leaving: the picture it starts from, still seen: the copy is not shown before there is a place to go to
-// (戻る to a list that starts from its top again: the pressed card may be far below).
+// leaving: the picture it starts from, still seen: the copy is shown from the moment that is gone. With no
+// place to go to (戻る to a list that starts from its top again: the pressed card may be far below) it fades.
 function flyCover(from, src, find, leaving = null) {
   flight?.end();
   const ghost = document.createElement('img');
@@ -77,12 +88,18 @@ function flyCover(from, src, find, leaving = null) {
   if (!leaving) document.body.append(ghost);
   const started = performance.now();
   let frame = 0;
-  let hidden = null;
+  const hidden = [];
+  const hide = (el, soft) => {
+    if (hidden.some(other => other.el === el)) return;
+    hidden.push({el, soft, was: el.style.visibility});
+    el.style.setProperty('visibility', 'hidden', 'important');
+  };
   const show = () => {
-    if (!hidden) return;
-    if (hidden.was) hidden.img.style.visibility = hidden.was;
-    else hidden.img.style.removeProperty('visibility');
-    hidden = null;
+    for (const {el, soft, was} of hidden.splice(0)) {
+      if (was) el.style.visibility = was;
+      else el.style.removeProperty('visibility');
+      if (soft) el.animate([{opacity: 0}, {}], {duration: 200, easing: 'ease'});
+    }
   };
   // Pressed, scrolled or gone on to another page meanwhile: the page is as it is, at once.
   const stops = ['wheel', 'pointerdown', 'keydown', 'resize'];
@@ -112,12 +129,11 @@ function flyCover(from, src, find, leaving = null) {
     check();
   };
   const go = target => {
-    if (leaving) document.body.append(ghost);
+    if (!ghost.isConnected) document.body.append(ghost);
     const {img, rect} = target;
     const real = flightSource(img);
     if (img.complete && img.naturalWidth > 1 && isPicture(real)) ghost.src = real;
-    hidden = {img, was: img.style.visibility};
-    img.style.setProperty('visibility', 'hidden', 'important');
+    hide(img);
     lay(rect);
     const scale = from.width / rect.width;
     const radius = flightRadius(img);
@@ -134,17 +150,28 @@ function flyCover(from, src, find, leaving = null) {
   };
   let last = null;
   let leftAt = 0;
+  let foundAt = 0;
   const look = () => {
     if (flight !== run) return;
     const target = find();
+    if (target) for (const button of coverButtons(target)) hide(button, true);
     const still =
       target &&
       last?.img === target.img &&
       ['left', 'top', 'width'].every(side => Math.abs(target.rect[side] - last.rect[side]) < 1);
     last = target;
-    if (leaving && !leftAt && !target && leaving.offsetParent === null) leftAt = performance.now();
+    if (target) foundAt ||= performance.now();
+    if (leaving && !leftAt && leaving.offsetParent === null) {
+      leftAt = performance.now();
+      document.body.append(ghost);
+    }
     if (still) go(target);
-    else if (performance.now() - (leftAt || started) > (leftAt ? 120 : leaving ? 2500 : FLIGHT_WAIT_MS)) end();
+    // There at the last moment (a slow page): it still gets its time to stand still.
+    else if (
+      performance.now() - (foundAt || leftAt || started) >
+      (foundAt ? 400 : leftAt ? 120 : leaving ? 2500 : FLIGHT_WAIT_MS)
+    )
+      end();
     else frame = requestAnimationFrame(look);
   };
   look();
@@ -163,7 +190,12 @@ document.addEventListener(
     const img = item.querySelector('img');
     const rect = flightRect(img, 40);
     if (!rect || !isPicture(flightSource(img))) return;
+    // Not the page before, when that is an album's too: its cover stays until the new page is there. Asked now:
+    // at the page change the new one may be drawn already, and was taken for it.
+    const before = openedCover()?.img;
     flightFrom = {
+      before,
+      beforeSrc: before && flightSource(before),
       src: flightSource(img),
       img,
       rect: {...rect, radius: flightRadius(img)},
@@ -186,12 +218,9 @@ addEventListener(
       if (flightTrips.size > 40) flightTrips.delete(flightTrips.keys().next().value);
     }
     const now = flightRect(from.img, 40); // scrolled a little since
-    // Not the page before, when that is an album's too: its cover stays until the new page is there.
-    const before = openedCover();
-    const beforeSrc = before && flightSource(before.img);
     flyCover({...from.rect, ...now}, from.src, () => {
       const cover = openedCover();
-      return cover && (cover.img !== before?.img || flightSource(cover.img) !== beforeSrc) ? cover : null;
+      return cover && (cover.img !== from.before || flightSource(cover.img) !== from.beforeSrc) ? cover : null;
     });
   },
   true
