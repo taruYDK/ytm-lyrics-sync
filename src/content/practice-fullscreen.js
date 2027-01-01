@@ -474,7 +474,7 @@ function fullscreenKey(box, e) {
 // The song's artwork shown on the page now, to grow the fullscreen view's artwork out of (and to
 // shrink it back into): the Now Playing page's large one, else the top bar's, else the player bar's.
 function practiceCoverSource() {
-  if (typeof stopCoverTilt === 'function') stopCoverTilt(); // measured as it lies
+  if (typeof straightenCoverTilt === 'function') straightenCoverTilt(); // measured as it lies
   const picks = ['ytmusic-player-page ytmusic-player #song-image img', '.ytmls-am-lcd img.ytmls-am-art', YTM_BAR_COVER];
   for (const selector of picks) {
     for (const img of document.querySelectorAll(selector)) {

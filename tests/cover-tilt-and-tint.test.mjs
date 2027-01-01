@@ -89,7 +89,7 @@ test('the large cover leans towards the pointer, and lies as before once the mou
   // Measured for the way to and from the fullscreen view as it lies.
   assert.match(
     read('src/content/practice-fullscreen.js'),
-    /function practiceCoverSource\(\) \{[^\n]*\n[^\n]*stopCoverTilt\(\)/
+    /function practiceCoverSource\(\) \{[^\n]*\n[^\n]*straightenCoverTilt\(\)/
   );
 });
 

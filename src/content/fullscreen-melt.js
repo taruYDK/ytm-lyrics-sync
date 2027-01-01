@@ -19,7 +19,7 @@ function placeFullscreenCover(box, glides = false) {
   const cover = box.querySelector('.ytmls-full-cover');
   const head = box.querySelector('.ytmls-full-head');
   if (!cover || !head) return;
-  if (typeof stopCoverTilt === 'function') stopCoverTilt();
+  if (typeof coverTilt === 'object' && coverTilt?.cover === cover) stopCoverTilt();
   const was = glides && !cover.hidden ? cover.getBoundingClientRect() : null;
   const left = was && !melt ? [box.melt, box.meltGlow] : null;
   cover.getAnimations?.().forEach(motion => motion.cancel());
@@ -243,14 +243,14 @@ function meltFullscreen(box, opening) {
   }
   if (growFullscreenCover(box, opening)) {
     return fade(box, {
-      ...(opening ? {duration: 170} : {delay: 230, duration: 170, fill: 'forwards'}),
+      ...(opening ? {duration: 170} : {delay: 285, duration: 130, fill: 'forwards'}),
       easing: 'ease'
     });
   }
   return fade(box, opening ? {duration: 360, easing: 'ease'} : {duration: 280, easing: 'ease', fill: 'forwards'});
 }
 // The artwork grows out of its place on the page, and goes back there. It lies exactly on the page's while the
-// view fades in or out, so only one picture is seen. Its edge melts on the way.
+// view fades in or out (out: only once it is there), so only one picture is seen. Its edge melts on the way.
 // from: out of another place instead (the middle of the window, for a song without lyrics).
 function growFullscreenCover(box, opening, from = null) {
   const cover = box.querySelector('.ytmls-full-cover');
@@ -273,11 +273,11 @@ function growFullscreenCover(box, opening, from = null) {
     large,
     opening
       ? {delay: 110, duration: 520, easing: 'cubic-bezier(.35,0,.15,1)'}
-      : {delay: 30, duration: 300, easing: 'cubic-bezier(.4,0,.2,1)'}
+      : {delay: 20, duration: 275, easing: 'cubic-bezier(.4,0,.2,1)'}
   );
   const edge = opening
     ? {delay: 110, duration: 240, easing: 'ease-out'}
-    : {delay: 150, duration: 180, easing: 'ease-in'};
+    : {delay: 125, duration: 165, easing: 'ease-in'};
   move({maskPosition: '0% 0'}, {maskPosition: '100% 0'}, edge);
   // Its colours beside it: there when it has nearly arrived, gone before it leaves.
   box.meltGlow.animate(

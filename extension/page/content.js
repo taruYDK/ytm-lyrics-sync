@@ -13511,7 +13511,7 @@ function fullscreenKey(box, e) {
 // The song's artwork shown on the page now, to grow the fullscreen view's artwork out of (and to
 // shrink it back into): the Now Playing page's large one, else the top bar's, else the player bar's.
 function practiceCoverSource() {
-  if (typeof stopCoverTilt === 'function') stopCoverTilt(); // measured as it lies
+  if (typeof straightenCoverTilt === 'function') straightenCoverTilt(); // measured as it lies
   const picks = ['ytmusic-player-page ytmusic-player #song-image img', '.ytmls-am-lcd img.ytmls-am-art', YTM_BAR_COVER];
   for (const selector of picks) {
     for (const img of document.querySelectorAll(selector)) {
@@ -14447,6 +14447,7 @@ document.addEventListener?.(
 // while the mouse is there: nothing runs otherwise. The lean is the property rotate, so the cover's own
 // transform (smaller while paused) stays as it is.
 const TILT_DEGREES = 5.5;
+const TILT_PACE = 18; // higher: sooner there
 let coverTilt = null; // {cover, light, rect, x, y, toX, toY, frame}
 
 function tiltCoverAt(event) {
@@ -14480,7 +14481,21 @@ function startCoverTilt(cover) {
     cover.append(light);
   }
   host.classList.add('ytmls-cover-tilting');
-  coverTilt = {cover, host, light, picture, rect, x: 0, y: 0, toX: 0, toY: 0, on: 0, toOn: 1, frame: 0};
+  coverTilt = {
+    cover,
+    host,
+    light,
+    picture,
+    rect,
+    x: 0,
+    y: 0,
+    on: 0,
+    toX: 0,
+    toY: 0,
+    toOn: 1,
+    speed: {x: 0, y: 0, on: 0},
+    frame: 0
+  };
 }
 // At once, before the cover is measured or flies to another place.
 function stopCoverTilt() {
@@ -14493,6 +14508,27 @@ function stopCoverTilt() {
   tilt.host.style.removeProperty('perspective-origin');
   tilt.host.classList.remove('ytmls-cover-tilting');
 }
+// Pressed, on the way to the fullscreen view: measured as it lies, but seen to lie down in a moment, not at once.
+function straightenCoverTilt() {
+  const tilt = coverTilt;
+  stopCoverTilt();
+  if (!tilt || tilt.picture || !tilt.cover.isConnected || !playerFeedbackEnabled()) return;
+  const {cover, host, light} = tilt;
+  const timing = {duration: 110, easing: 'ease-out'};
+  // (Before the next picture is drawn, after it is measured.)
+  requestAnimationFrame(() => {
+    if (coverTilt) return;
+    host.classList.add('ytmls-cover-tilting');
+    cover.append(light);
+    light.animate([{}, {opacity: 0}], {...timing, fill: 'forwards'});
+    const done = () => {
+      light.remove();
+      if (coverTilt?.host !== host) host.classList.remove('ytmls-cover-tilting');
+    };
+    const [x, y, z, angle] = tilt.rotate.split(' ');
+    cover.animate([{rotate: tilt.rotate}, {rotate: `${x} ${y} ${z} 0deg`}], timing).finished.then(done, done);
+  });
+}
 function drawCoverTilt(time) {
   const tilt = coverTilt;
   if (!tilt) return;
@@ -14500,18 +14536,29 @@ function drawCoverTilt(time) {
   // As fast on a 144 Hz screen as on a 60 Hz one.
   const passed = tilt.time ? Math.min(50, time - tilt.time) : 16;
   tilt.time = time;
-  const part = 1 - 0.84 ** (passed / 16.7);
-  const near = (from, to) => (Math.abs(to - from) < 0.002 ? to : from + (to - from) * part);
-  tilt.x = near(tilt.x, tilt.toX);
-  tilt.y = near(tilt.y, tilt.toY);
-  tilt.on = near(tilt.on, tilt.toOn);
+  // It sets off and arrives softly (a spring that does not swing).
+  const fade = Math.exp((-TILT_PACE * passed) / 1000);
+  const {speed} = tilt;
+  const step = (key, to) => {
+    const off = tilt[key] - to;
+    const push = ((speed[key] + TILT_PACE * off) * passed) / 1000;
+    tilt[key] = to + (off + push) * fade;
+    speed[key] = (speed[key] - TILT_PACE * push) * fade;
+    if (Math.abs(tilt[key] - to) < 0.002 && Math.abs(speed[key]) < 0.05) {
+      tilt[key] = to;
+      speed[key] = 0;
+    }
+  };
+  step('x', tilt.toX);
+  step('y', tilt.toY);
+  step('on', tilt.toOn);
   if (!tilt.toOn && !tilt.x && !tilt.y && !tilt.on) {
     stopCoverTilt();
     return;
   }
   const {x, y} = tilt;
   const rotate = `${-y} ${x} 0 ${Math.min(1, Math.hypot(x, y)) * TILT_DEGREES}deg`;
-  tilt.cover.style.rotate = rotate;
+  tilt.cover.style.rotate = tilt.rotate = rotate;
   if (tilt.picture) tilt.light.style.rotate = rotate;
   tilt.light.style.opacity = String(tilt.on);
   tilt.light.firstElementChild.style.transform = `translate(${x * 50}%, ${y * 50}%) scale(2)`;
@@ -14544,6 +14591,8 @@ function moveCoverTilt(event) {
 }
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('pointermove', moveCoverTilt, {passive: true});
+  // It gives way under the press.
+  window.addEventListener('pointerdown', leaveCoverTilt, {passive: true, capture: true});
   window.addEventListener('blur', leaveCoverTilt);
   document.documentElement?.addEventListener?.('pointerleave', leaveCoverTilt);
 }
@@ -15320,7 +15369,7 @@ function placeFullscreenCover(box, glides = false) {
   const cover = box.querySelector('.ytmls-full-cover');
   const head = box.querySelector('.ytmls-full-head');
   if (!cover || !head) return;
-  if (typeof stopCoverTilt === 'function') stopCoverTilt();
+  if (typeof coverTilt === 'object' && coverTilt?.cover === cover) stopCoverTilt();
   const was = glides && !cover.hidden ? cover.getBoundingClientRect() : null;
   const left = was && !melt ? [box.melt, box.meltGlow] : null;
   cover.getAnimations?.().forEach(motion => motion.cancel());
@@ -15544,14 +15593,14 @@ function meltFullscreen(box, opening) {
   }
   if (growFullscreenCover(box, opening)) {
     return fade(box, {
-      ...(opening ? {duration: 170} : {delay: 230, duration: 170, fill: 'forwards'}),
+      ...(opening ? {duration: 170} : {delay: 285, duration: 130, fill: 'forwards'}),
       easing: 'ease'
     });
   }
   return fade(box, opening ? {duration: 360, easing: 'ease'} : {duration: 280, easing: 'ease', fill: 'forwards'});
 }
 // The artwork grows out of its place on the page, and goes back there. It lies exactly on the page's while the
-// view fades in or out, so only one picture is seen. Its edge melts on the way.
+// view fades in or out (out: only once it is there), so only one picture is seen. Its edge melts on the way.
 // from: out of another place instead (the middle of the window, for a song without lyrics).
 function growFullscreenCover(box, opening, from = null) {
   const cover = box.querySelector('.ytmls-full-cover');
@@ -15574,11 +15623,11 @@ function growFullscreenCover(box, opening, from = null) {
     large,
     opening
       ? {delay: 110, duration: 520, easing: 'cubic-bezier(.35,0,.15,1)'}
-      : {delay: 30, duration: 300, easing: 'cubic-bezier(.4,0,.2,1)'}
+      : {delay: 20, duration: 275, easing: 'cubic-bezier(.4,0,.2,1)'}
   );
   const edge = opening
     ? {delay: 110, duration: 240, easing: 'ease-out'}
-    : {delay: 150, duration: 180, easing: 'ease-in'};
+    : {delay: 125, duration: 165, easing: 'ease-in'};
   move({maskPosition: '0% 0'}, {maskPosition: '100% 0'}, edge);
   // Its colours beside it: there when it has nearly arrived, gone before it leaves.
   box.meltGlow.animate(
