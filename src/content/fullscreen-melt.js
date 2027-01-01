@@ -90,6 +90,11 @@ function unmeltFullscreenCover(box, cover, was, [layer, glow]) {
   // Not the glide setPracticeNoLyrics gave it: that is from its place by the title.
   cover.getAnimations?.().forEach(motion => motion.cancel());
   const at = cover.getBoundingClientRect();
+  if (!at.width || !was.width) {
+    layer.remove();
+    glow.remove();
+    return;
+  }
   const size = was.width / at.width;
   const middle = side => was[side] - at[side] + (was.width - at.width) / 2;
   const timing = {duration: 640, easing: glassMorphEasing()}; // as the parts around it (setPracticeNoLyrics)

@@ -3796,7 +3796,7 @@ globalThis.navigation?.addEventListener?.('currententrychange', event => {
 // Opening an album's or a playlist's page, its cover's colour lies over the top of the window, thinner and
 // thinner further down. Over the moving background (the playing song's), under everything of the page.
 // Worked out once for each cover, from a picture of 60 px; nothing is done while it stays.
-let tint = null; // {src, layer}: the page's now (layer null: no colour, or not known yet)
+let tint = null; // {art, layer}: the page's now (layer null: no colour, or not known yet)
 
 // The colour of the cover's colourful parts (its average went grey or brown with two colours), as dark as
 // white text needs it. '' for a cover without colour.
@@ -3831,10 +3831,12 @@ function updatePageTint() {
   const src = img ? img.currentSrc || img.src || '' : '';
   // (Its picture not there yet: what the page before had stays for that moment.)
   if (img && !isPicture(src)) return;
-  if (src === (tint?.src || '')) return;
+  // (The same cover in another size is the same.)
+  const art = src.replace(/=w\d+-h\d+.*$/, '');
+  if (art === (tint?.art || '')) return;
   removePageTint();
-  if (!src) return;
-  const own = (tint = {src, layer: null});
+  if (!art) return;
+  const own = (tint = {art, layer: null});
   const picture = new Image();
   picture.crossOrigin = 'anonymous';
   picture.onload = () => {

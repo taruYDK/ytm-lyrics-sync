@@ -352,7 +352,8 @@ function measureFullscreenIdleShift(box, now, head) {
     let down;
     if (cover?.offsetHeight && !box.melt) {
       const from = top + cover.offsetTop;
-      // bar: the title goes with the bar (without lyrics it stands under the artwork, and stays). card: the title moves up a little (apple-shell.css).
+      // bar: the title goes with the bar (without lyrics it stands under the artwork, and stays).
+      // card: the title moves up a little (apple-shell.css).
       const under = {bar: cover.offsetTop + cover.offsetHeight, card: head.offsetHeight - 16};
       const to =
         top +

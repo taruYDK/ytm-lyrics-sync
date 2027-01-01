@@ -4388,6 +4388,7 @@ html[data-ytmls-cover-lyrics='true'] ytmusic-player-page ytmusic-player:not([vid
     #ytmls-fullscreen.ytmls-full-mac[data-no-lyrics='true'][data-look='bar']
     .ytmls-full-head {
     position: absolute;
+    grid-area: auto; /* measured from the whole bar: from its first column it stood 12px to the right */
     right: 24px;
     bottom: calc(100% + 18px);
     left: 24px;

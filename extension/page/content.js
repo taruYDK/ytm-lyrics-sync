@@ -14493,11 +14493,15 @@ function stopCoverTilt() {
   tilt.host.style.removeProperty('perspective-origin');
   tilt.host.classList.remove('ytmls-cover-tilting');
 }
-function drawCoverTilt() {
+function drawCoverTilt(time) {
   const tilt = coverTilt;
   if (!tilt) return;
   tilt.frame = 0;
-  const near = (from, to) => (Math.abs(to - from) < 0.002 ? to : from + (to - from) * 0.16);
+  // As fast on a 144 Hz screen as on a 60 Hz one.
+  const passed = tilt.time ? Math.min(50, time - tilt.time) : 16;
+  tilt.time = time;
+  const part = 1 - 0.84 ** (passed / 16.7);
+  const near = (from, to) => (Math.abs(to - from) < 0.002 ? to : from + (to - from) * part);
   tilt.x = near(tilt.x, tilt.toX);
   tilt.y = near(tilt.y, tilt.toY);
   tilt.on = near(tilt.on, tilt.toOn);
@@ -14512,6 +14516,7 @@ function drawCoverTilt() {
   tilt.light.style.opacity = String(tilt.on);
   tilt.light.firstElementChild.style.transform = `translate(${x * 50}%, ${y * 50}%) scale(2)`;
   if (x !== tilt.toX || y !== tilt.toY || tilt.on !== tilt.toOn) tilt.frame = requestAnimationFrame(drawCoverTilt);
+  else tilt.time = 0;
 }
 function leaveCoverTilt() {
   const tilt = coverTilt;
@@ -14989,7 +14994,8 @@ function measureFullscreenIdleShift(box, now, head) {
     let down;
     if (cover?.offsetHeight && !box.melt) {
       const from = top + cover.offsetTop;
-      // bar: the title goes with the bar (without lyrics it stands under the artwork, and stays). card: the title moves up a little (apple-shell.css).
+      // bar: the title goes with the bar (without lyrics it stands under the artwork, and stays).
+      // card: the title moves up a little (apple-shell.css).
       const under = {bar: cover.offsetTop + cover.offsetHeight, card: head.offsetHeight - 16};
       const to =
         top +
@@ -15385,6 +15391,11 @@ function unmeltFullscreenCover(box, cover, was, [layer, glow]) {
   // Not the glide setPracticeNoLyrics gave it: that is from its place by the title.
   cover.getAnimations?.().forEach(motion => motion.cancel());
   const at = cover.getBoundingClientRect();
+  if (!at.width || !was.width) {
+    layer.remove();
+    glow.remove();
+    return;
+  }
   const size = was.width / at.width;
   const middle = side => was[side] - at[side] + (was.width - at.width) / 2;
   const timing = {duration: 640, easing: glassMorphEasing()}; // as the parts around it (setPracticeNoLyrics)

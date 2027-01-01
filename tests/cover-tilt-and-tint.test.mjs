@@ -39,6 +39,7 @@ test('the large cover leans towards the pointer, and lies as before once the mou
   const cover = element('cover');
   host.append(cover);
   let frames = [];
+  let clock = 1000;
   let motion = true;
   const context = vm.createContext({
     practiceFullscreen: null,
@@ -53,7 +54,7 @@ test('the large cover leans towards the pointer, and lies as before once the mou
     let n = 0;
     while (frames.length) {
       assert.ok(++n < 200, 'it comes to rest: no frames while the mouse is still');
-      frames.splice(0).forEach(run => run());
+      frames.splice(0).forEach(run => run((clock += 16.7)));
     }
   };
   const move = (clientX, clientY, more) =>
