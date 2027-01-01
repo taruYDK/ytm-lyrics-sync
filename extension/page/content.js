@@ -14539,7 +14539,8 @@ function stopCoverTilt() {
 function straightenCoverTilt() {
   const tilt = coverTilt;
   stopCoverTilt();
-  if (!tilt || tilt.picture || !tilt.cover.isConnected || !playerFeedbackEnabled()) return;
+  // (rotate: pressed before it had begun to lean there is nothing to straighten.)
+  if (!tilt?.rotate || tilt.picture || !tilt.cover.isConnected || !playerFeedbackEnabled()) return;
   const {cover, host, light} = tilt;
   const timing = {duration: 110, easing: 'ease-out'};
   // (Before the next picture is drawn, after it is measured.)

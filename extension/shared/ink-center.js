@@ -79,6 +79,8 @@
   // again (a menu opened a second time) is not measured again.
   // (Started again when a font arrives: the same font name then draws other letters.)
   let measured = new WeakMap();
+  // The fullscreen view is built anew each time it opens: the same button as before, by its name and its key.
+  const alike = new Map();
   // First pass (reads only): the labels to measure, with what is needed for the move.
   function prepare(el, box) {
     const text = el.textContent.trim();
@@ -95,9 +97,14 @@
     const key = `${devicePixelRatio}|${text}|${style.font}|${Math.round(rects[0].width)}x${Math.round(rects[0].height)}|${Math.round(boxRect.width)}x${Math.round(boxRect.height)}`;
     const known = measured.get(el);
     if (known && known.key === key) return {top: known.top};
+    const kind = `${box.id}|${box.className}|${key}`;
+    if (!el.style.top && alike.has(kind)) {
+      measured.set(el, {key, top: alike.get(kind)});
+      return {top: alike.get(kind)};
+    }
     // A menu still growing as it opens is measured smaller than it will be.
     const scale = (box.offsetHeight && boxRect.height / box.offsetHeight) || 1;
-    return {ink, boxRect, scale, key, now: parseFloat(el.style.top) || 0};
+    return {ink, boxRect, scale, key, kind, now: parseFloat(el.style.top) || 0};
   }
   // Moves for the labels: the middle of the ink meets the middle of the box, with the baseline a whole
   // number of the screen's pixels below the box's top (the browser draws letters on whole pixels, so
@@ -117,6 +124,8 @@
       // Only a nudge: anything larger means the measure went wrong.
       if (Math.abs(top) > 4) top = 0;
       measured.set(pairs[i][0], {key: job.key, top});
+      if (alike.size > 400) alike.clear();
+      alike.set(job.kind, top);
       return top;
     });
   }
@@ -241,11 +250,13 @@
     document.fonts?.ready?.then(() => {
       inks.clear();
       measured = new WeakMap();
+      alike.clear();
       run();
     });
     document.fonts?.addEventListener?.('loadingdone', () => {
       inks.clear();
       measured = new WeakMap();
+      alike.clear();
       schedule();
     });
     // Another zoom, or a window moved to another screen: other pixels to end on.

@@ -525,7 +525,7 @@ test('labels centred by their ink (ink-center.js): loaded everywhere, measures t
   assert.match(js, /if \(known && known\.key === key\) return \{top: known\.top\};/);
   assert.match(
     js,
-    /addEventListener\?\.\('loadingdone', \(\) => \{ inks\.clear\(\); measured = new WeakMap\(\); schedule\(\); \}\);/,
+    /addEventListener\?\.\('loadingdone', \(\) => \{ inks\.clear\(\); measured = new WeakMap\(\); alike\.clear\(\); schedule\(\); \}\);/,
     'a font arriving measures again'
   );
 });

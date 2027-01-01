@@ -86,6 +86,29 @@ test('the large cover leans towards the pointer, and lies as before once the mou
   move(500, 300);
   assert.equal(frames.length, 0);
   assert.equal(cover.kids.length, 0);
+  // Pressed: it lies down in a moment; pressed before it began to lean, there is nothing to do.
+  motion = true;
+  const played = [];
+  cover.animate = from => {
+    played.push(from[0].rotate);
+    return {finished: {then: done => done()}};
+  };
+  move(500, 300);
+  frames = [];
+  context.straightenCoverTilt();
+  settle();
+  assert.deepEqual(played, []);
+  move(500, 300);
+  settle();
+  const light = cover.kids[0];
+  light.animate = () => {};
+  const leaning = cover.style.rotate;
+  context.straightenCoverTilt();
+  assert.equal(cover.style.rotate, undefined, 'measured as it lies');
+  settle();
+  assert.deepEqual(played, [leaning]);
+  assert.equal(cover.kids.length, 0);
+  assert.equal(host.classes.size, 0);
   // Measured for the way to and from the fullscreen view as it lies.
   assert.match(
     read('src/content/practice-fullscreen.js'),
