@@ -10,7 +10,9 @@
   const NEWEST = `https://github.com/${REPO}/releases/latest`; // the newest as it is pressed (update-notice.js)
   const EVERY = 12 * 3600 * 1000;
   const status = document.getElementById('updateStatus');
+  const title = document.getElementById('updateTitle');
   const checkNow = document.getElementById('updateCheckNow');
+  const download = document.getElementById('updateDownload');
   const toggle = document.getElementById('updateCheckToggle');
   const pill = document.getElementById('updatePill');
   const current = chrome.runtime.getManifest().version;
@@ -42,6 +44,13 @@
         pill.textContent = 'アップデートあり';
       }
     }
+    // With a newer version out, the row is about that: its button downloads instead of checking.
+    if (title) title.textContent = newer ? '新しいバージョンがあります' : '新しいバージョン';
+    if (checkNow) checkNow.hidden = newer;
+    if (download) {
+      download.hidden = !newer;
+      download.href = NEWEST;
+    }
     if (!enabled) {
       say('確認しない設定です。');
       return;
@@ -59,15 +68,8 @@
         })
       : '';
     if (newer) {
-      say('');
-      // No number: a still newer one may be out since the last check, and the link opens that.
-      status.append('新しいバージョンがあります。');
-      const link = document.createElement('a');
-      link.href = NEWEST;
-      link.target = '_blank';
-      link.rel = 'noopener';
-      link.textContent = 'ダウンロード';
-      status.append(' ', link);
+      // The number of the new one is not said: a still newer one may be out since, and the button opens that.
+      say(`今は v${current}`);
     } else if (latest.error) {
       say('確認できませんでした。あとで試してください。');
     } else {

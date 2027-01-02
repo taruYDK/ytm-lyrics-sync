@@ -602,6 +602,22 @@ button {
 :is(.update-check-button, .search-clear):not(:disabled):hover {
   filter: brightness(1.08);
 }
+/* ダウンロード：新しい版があるとき、「今すぐ確認」の代わりに出る（左上の「アップデートあり」と同じ青） */
+.settings-group .update-download {
+  border-radius: 999px;
+  background: #0a84ff;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.update-download:focus-visible {
+  outline: 2px solid var(--mac-text);
+  outline-offset: 2px;
+}
+.update-check-button[hidden] {
+  display: none;
+}
 .update-check-button:disabled {
   opacity: 0.5;
 }
@@ -1569,9 +1585,6 @@ button.link-row:hover {
 }
 .link-row:focus-visible {
   outline-offset: -2px;
-}
-#updateStatus a {
-  color: var(--accent);
 }
 /* 「バックアップしませんか」の知らせ（backup-reminder.js） */
 #backupReminder {

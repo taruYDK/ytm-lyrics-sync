@@ -355,3 +355,33 @@ test('Mac 版ミュージック風の画面: the switch stays under the pointer 
     assert.equal(row.getBoundingClientRect().top, place);
   }
 });
+
+test('アップデートの欄: with a newer version out the row says so and its button downloads the newest', async () => {
+  const show = async latest => {
+    const parts = {};
+    const part = id => (parts[id] ||= {id, textContent: '', hidden: false, addEventListener() {}});
+    const c = vm.createContext({
+      document: {getElementById: part},
+      chrome: {
+        runtime: {getManifest: () => ({version: '3.8.6'})},
+        storage: {
+          local: {get: async () => ({ytmlsUpdateCheckEnabled: true, ytmlsUpdateLatest: latest}), set: async () => {}}
+        }
+      }
+    });
+    vm.runInContext(readFileSync(new URL('../extension/popup/update-check.js', import.meta.url), 'utf8'), c);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    return parts;
+  };
+  const newer = await show({version: 'v3.8.7', checkedAt: Date.now()});
+  assert.equal(newer.updateTitle.textContent, '新しいバージョンがあります');
+  assert.equal(newer.updateStatus.textContent, '今は v3.8.6');
+  assert.equal(newer.updateCheckNow.hidden, true);
+  assert.equal(newer.updateDownload.hidden, false);
+  assert.match(newer.updateDownload.href, /\/releases\/latest$/);
+  const same = await show({version: 'v3.8.6', checkedAt: Date.now()});
+  assert.equal(same.updateTitle.textContent, '新しいバージョン');
+  assert.match(same.updateStatus.textContent, /^最新です（v3\.8\.6）/);
+  assert.equal(same.updateCheckNow.hidden, false);
+  assert.equal(same.updateDownload.hidden, true);
+});
