@@ -37,8 +37,9 @@ function buildFullscreenNowPlaying(box) {
   const now = fullscreenNowPart('section', 'ytmls-full-now', {'aria-label': '再生中'});
   head.replaceWith(now);
   now.append(head);
+  addFullscreenStar(box, head);
   const progress = createFullscreenProgress(box);
-  addFullscreenProgressTip(box, progress);
+  addFullscreenProgressTip(box, progress, progress.querySelector('.ytmls-full-progress-track'));
   now.append(progress, createFullscreenTransport(box));
   const volume = fullscreenNowControls()?.createVolumeControl?.('ytmls-full-volume');
   const foot = fullscreenNowPart('div', 'ytmls-full-foot');
@@ -131,7 +132,7 @@ function createFullscreenProgress(box) {
 
 // Over the bar: the time and the lyric sung at that point, like the top bar's tip (apple-shell.js,
 // same look), above the track and right of the pointer so the pointer does not cover it.
-function addFullscreenProgressTip(box, progress) {
+function addFullscreenProgressTip(box, progress, track) {
   const tip = fullscreenNowPart(
     'div',
     'ytmls-am-tip is-beside ytmls-full-tip',
@@ -139,7 +140,6 @@ function addFullscreenProgressTip(box, progress) {
     '<span class="ytmls-am-tip-time"></span><span class="ytmls-am-tip-lyric"></span>'
   );
   box.append(tip);
-  const track = progress.querySelector('.ytmls-full-progress-track');
   const [timeEl, lyricEl] = tip.children;
   const hide = () => tip.classList.remove('is-on');
   const show = event => {
@@ -191,6 +191,34 @@ function pressFullscreenTransport(name) {
   else media.pause();
 }
 
+// お気に入り beside the title, as on the page (only with the Mac-style screen, which knows how to press it).
+function addFullscreenStar(box, head) {
+  if (!fullscreenNowControls()?.toggleLike) return;
+  const star = fullscreenNowPart('button', 'ytmls-full-star', {type: 'button', 'aria-label': 'お気に入り（高評価）'});
+  star.hidden = true;
+  star.addEventListener('click', () => {
+    star.pressedAt = performance.now();
+    fullscreenNowControls()?.toggleLike();
+    for (const wait of [80, 250, 900]) setTimeout(() => updateFullscreenStar(box), wait);
+  });
+  star.addEventListener('animationend', () => star.classList.remove('is-pop'));
+  box.nowStar = star;
+  head.append(star);
+}
+function updateFullscreenStar(box) {
+  const controls = fullscreenNowControls();
+  const star = box.nowStar;
+  if (!star || !controls) return;
+  setHiddenIfNew(star, !controls.hasLike());
+  const liked = String(controls.isLiked());
+  if (star.dataset.on === liked) return;
+  // Turned on by a press here: the small pop of the page's star.
+  if (liked === 'true' && performance.now() - (star.pressedAt ?? -Infinity) < 3000) star.classList.add('is-pop');
+  star.dataset.on = liked;
+  star.innerHTML = fullscreenNowIcon(liked === 'true' ? 'starFilled' : 'star');
+  star.setAttribute('aria-pressed', liked);
+}
+
 function createFullscreenTransport(box) {
   const transport = fullscreenNowPart('div', 'ytmls-full-transport');
   const add = (name, label, press = () => pressFullscreenTransport(name)) => {
@@ -210,16 +238,17 @@ function createFullscreenTransport(box) {
     });
   };
   box.nowShuffle = addMode('shuffle', 'シャッフル');
-  // 前へ／次へ: the arrows slide the way they skip, as in the toolbar.
-  const addSkip = (name, label) => {
+  // 前へ／次へ: the arrows slide the way they skip, and a hold runs through the song, as in the toolbar.
+  const addSkip = (name, label, direction) => {
     const button = add(name, label, () => {
       fullscreenNowControls()?.swapIcon?.(button, name, name);
       pressFullscreenTransport(name);
     });
+    fullscreenNowControls()?.bindHoldScan?.(button, direction);
   };
-  addSkip('prev', '前へ');
+  addSkip('prev', '前へ', -1);
   box.nowPlayButton = add('play', '再生');
-  addSkip('next', '次へ');
+  addSkip('next', '次へ', 1);
   box.nowRepeat = addMode('repeat', 'リピート');
   return transport;
 }
@@ -239,6 +268,7 @@ function addFullscreenTimeline(box) {
     fullscreenSeekTo(pointerRatio(event, hit));
   });
   box.append(box.nowTimeline, hit);
+  addFullscreenProgressTip(box, hit, hit);
   const nearBottom = event => {
     const near = event.type !== 'pointerleave' && event.clientY >= box.getBoundingClientRect().bottom - 48;
     if (box.classList.contains('ytmls-full-near-bottom') !== near) box.classList.toggle('ytmls-full-near-bottom', near);
@@ -261,6 +291,7 @@ function fadeFullscreenControlsWhenStill(box) {
     box.nowSeeking() ||
     // (Resting on the corners' buttons, or focus left on them, is no use: they fade as well, data-still.)
     box.moreMenu?.open ||
+    box.queue ||
     box.querySelector('.ytmls-full-now :focus-visible') ||
     (box.querySelector('.ytmls-full-now:hover') && !box.querySelector('.ytmls-full-cover:hover'));
   const wake = () => {
@@ -322,9 +353,13 @@ function measureFullscreenIdleShift(box, now, head) {
     let down;
     if (cover?.offsetHeight && !box.melt) {
       const from = top + cover.offsetTop;
-      // bar: the title goes with the bar. card: the title moves up a little (apple-shell.css).
+      // bar: the title goes with the bar (without lyrics it stands under the artwork, and stays).
+      // card: the title moves up a little (apple-shell.css).
       const under = {bar: cover.offsetTop + cover.offsetHeight, card: head.offsetHeight - 16};
-      const to = top + (under[box.dataset.look] ?? head.offsetHeight);
+      const to =
+        top +
+        ((box.dataset.noLyrics === 'true' && box.dataset.look === 'bar' ? null : under[box.dataset.look]) ??
+          head.offsetHeight);
       down = (box.clientHeight - from - to) / 2;
       const up = list ? list.offsetTop - to - down - 22 : 0;
       box.style.setProperty('--ytmls-note-shift', `${Math.max(0, Math.round(up))}px`);
@@ -408,7 +443,7 @@ function updateFullscreenTimes(box, progress, media) {
     if (progress.style.getPropertyValue('--progress') !== ratio) progress.style.setProperty('--progress', ratio);
     // Moved by the compositor (a transform), five times a second with a short linear glide between.
     const line = box.nowTimeline;
-    const scale = `scaleX(${ratio})`;
+    const scale = `scaleX(${Number(ratio)})`; // read back without its last zeros
     if (line && line.style.transform !== scale) line.style.transform = scale;
   }
   const elapsed = known ? fullscreenNowTime(time) : '0:00';
@@ -425,12 +460,16 @@ function updateFullscreenNowPlaying(box, now = false) {
     box.nowSlowAt = performance.now() + 1000;
     const upNext = box.querySelector('.ytmls-full-next');
     if (upNext) {
-      const next = fullscreenNextSong();
+      // Not at the end of the song too, while the card under the lyrics shows it.
+      const next = box.querySelector(':scope > .ytmls-outro-next:not(.is-leaving)') ? '' : fullscreenNextSong();
       setTextIfNew(upNext, next ? `次の曲：${next}` : '');
       setHiddenIfNew(upNext, !next);
+      setDataIfNew(box, 'next', String(Boolean(next)));
     }
+    updateFullscreenStar(box);
     updateFullscreenModes(box);
     updateFullscreenVideoButtons(box);
+    if (box.queueHandle) updateFullscreenQueue(box);
   }
   const media = getVideoElement();
   updateFullscreenTimes(box, progress, media);

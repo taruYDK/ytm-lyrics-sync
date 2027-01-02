@@ -302,7 +302,7 @@ function macPagesDiagnostics() {
       `chips=${count('ytmusic-chip-cloud-chip-renderer')}`,
       `playButtons=${count('ytmusic-item-thumbnail-overlay-renderer ytmusic-play-button-renderer')}`,
       `headers=${['ytmusic-responsive-header-renderer', 'ytmusic-detail-header-renderer', 'ytmusic-immersive-header-renderer', 'ytmusic-visual-header-renderer'].map(n => `${n.replace(/^ytmusic-|-header-renderer$/g, '')}:${count(n)}`).join(',')}`,
-      `pageButtons=[filled:${count(':is(ytmusic-browse-response, ytmusic-search-page) .yt-spec-button-shape-next--filled')} tonal:${count(':is(ytmusic-browse-response, ytmusic-search-page) .yt-spec-button-shape-next--tonal')} outline:${count(':is(ytmusic-browse-response, ytmusic-search-page) .yt-spec-button-shape-next--outline')}]`,
+      `pageButtons=[filled:${count(':is(ytmusic-browse-response, ytmusic-search-page) .ytSpecButtonShapeNextFilled')} tonal:${count(':is(ytmusic-browse-response, ytmusic-search-page) .ytSpecButtonShapeNextTonal')} outline:${count(':is(ytmusic-browse-response, ytmusic-search-page) .ytSpecButtonShapeNextOutline')}]`,
       `cardShelf=${count('ytmusic-card-shelf-renderer')}`,
       `autoplay=${(() => {
         const t = [
@@ -532,13 +532,13 @@ function guideLayoutDiagnostics() {
           .filter(n => /guide|drawer|mini/.test(n))
           .join(',')
       : 'none';
-    const entries = [
-      ...document.querySelectorAll('ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-renderer')
-    ].filter(e => e.getBoundingClientRect().width > 0);
+    const entries = [...document.querySelectorAll('ytmusic-guide-entry-renderer')].filter(
+      e => e.getBoundingClientRect().width > 0
+    );
     const first = entries[0];
     return [
       `layout[${layoutAttrs}]`,
-      `renderers=${[...document.querySelectorAll('ytmusic-guide-renderer, ytmusic-mini-guide-renderer')].map(r => describe(r) + (r.getBoundingClientRect().width ? '' : '(hidden)')).join('|') || 'none'}`,
+      `renderers=${[...document.querySelectorAll('ytmusic-guide-renderer')].map(r => describe(r) + (r.getBoundingClientRect().width ? '' : '(hidden)')).join('|') || 'none'}`,
       `visibleEntries=${entries.length}`,
       first ? `entry: ${chain(first)}` : 'entry: none',
       first ? `entryInside: ${inner(first)}` : '',

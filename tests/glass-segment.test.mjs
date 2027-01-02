@@ -348,6 +348,35 @@ test('the bead goes under the finger: release picks the size under the pointer, 
   assert.deepEqual(h.clicks, ['大']);
 });
 
+test('choices of different widths: a press picks the one it is on, also at its very ends', () => {
+  // 次のコンテンツ, 歌詞, 関連コンテンツ: near the wide ones' ends the middle of the narrow 歌詞 is closer.
+  const widths = [136, 70, 136];
+  for (const [from, to] of [
+    [1, 0],
+    [0, 1],
+    [1, 2],
+    [2, 1],
+    [0, 2]
+  ]) {
+    for (const share of [0.02, 0.3, 0.5, 0.7, 0.98]) {
+      const t = segment();
+      t.buttons.forEach((b, i) => {
+        b.offsetLeft = 3 + widths.slice(0, i).reduce((sum, w) => sum + w, 0);
+        b.offsetWidth = widths[i];
+        b.attrs['aria-pressed'] = String(i === from);
+      });
+      const chosen = t.buttons[to];
+      const clientX = chosen.offsetLeft + chosen.offsetWidth * share;
+      t.fire('pointerdown', {clientX, target: chosen});
+      t.step();
+      t.fire('pointerup', {clientX, target: chosen});
+      t.settle();
+      assert.deepEqual(t.clicks, [chosen.label], `${from} → ${to} at ${share}`);
+      assert.equal(t.translate(), chosen.offsetLeft);
+    }
+  }
+});
+
 test('holding still on slow frames: the bead stays under the finger (no drift or shake)', () => {
   const h = segment();
   h.fire('pointerdown', {clientX: 93});

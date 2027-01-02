@@ -46,7 +46,7 @@
     kept.set(selector, {el, at: now});
     return el;
   }
-  document.addEventListener('yt-navigate-finish', () => kept.clear());
+  document.addEventListener('ytmls-page-changed', () => kept.clear());
   let artworkHost;
   let artworkObserver;
   function artworkLoaded(event) {
@@ -241,7 +241,7 @@
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) scheduleSurfacePaint();
   });
-  document.addEventListener('yt-navigate-finish', paintSurfaces);
+  document.addEventListener('ytmls-page-changed', scheduleSurfacePaint);
   // The Mac-style screen turned on or off: YouTube Music's bars hide or show again, painted then.
   let macShown = Boolean(root.classList?.contains?.('ytmls-am'));
   if (typeof MutationObserver === 'function') {
@@ -328,6 +328,7 @@
       count++;
     }
     const luma = count ? sum / count : 0;
+    backdropIsLight = luma > 0.32; // no brighter: the texts on it are white
     const target = 0.4;
     return luma > target ? Math.min(0.25, 1 - target / luma) : 0;
   }
@@ -403,11 +404,33 @@
       root.style.removeProperty('--ytmls-art-accent');
       clearAuroraPalette();
     }
+    lightBackdrop(context);
     artworkReady = true;
     artworkRevision++;
     paintSurfaces(false, true);
     document.dispatchEvent?.(new Event('ytmls-glass-artwork-painted'));
   }
+  // 背景の明るさ (settings.js marks the page): after the song's colors were read, so those stay the same.
+  function lightBackdrop(context) {
+    const choice = root.dataset?.ytmlsBackdrop;
+    const size = BACKDROP_PIXELS;
+    context.filter = 'none';
+    if (choice === 'dim') {
+      context.fillStyle = 'rgba(0,0,0,.45)';
+      context.fillRect(0, 0, size, size);
+    } else if (choice === 'bright' && !backdropIsLight) {
+      context.globalCompositeOperation = 'lighter';
+      context.globalAlpha = 0.25;
+      context.drawImage(context.canvas, 0, 0);
+      context.globalAlpha = 1;
+      context.globalCompositeOperation = 'source-over';
+    }
+  }
+  document.addEventListener('ytmls-backdrop-light', () => {
+    lastArt = '';
+    update();
+  });
+  let backdropIsLight = false;
   function useArtworkColors(context) {
     const size = BACKDROP_PIXELS;
     const pixels = context.getImageData(0, 0, size, size).data;
@@ -456,11 +479,7 @@
     const nav = document.querySelector('ytmusic-nav-bar');
     const navBounds = nav?.getBoundingClientRect?.();
     // Only trim the stationary guide. The scrolling content must use native clipping.
-    for (const selector of [
-      'ytmusic-app-layout #guide-wrapper',
-      'ytmusic-app-layout #mini-guide-background',
-      'ytmusic-mini-guide-renderer'
-    ]) {
+    for (const selector of ['ytmusic-app-layout #guide-wrapper', 'ytmusic-app-layout #mini-guide-background']) {
       const guide = document.querySelector(selector);
       if (!guide?.getBoundingClientRect) continue;
       const bounds = guide.getBoundingClientRect();
@@ -477,9 +496,8 @@
       }
     }
   }
-  document.addEventListener('yt-navigate-finish', trimGuideAtPlayer);
   globalThis.addEventListener?.('resize', trimGuideAtPlayer);
-  // A fallback only (resize and page changes call it): each run measures the page.
+  // A fallback only (resize calls it): each run measures the page.
   setInterval(trimGuideAtPlayer, 10000);
   let watchedMenu;
   let menuObserver;
@@ -506,16 +524,17 @@
   }
   // The menu's own attribute changes call it at once; this is only a fallback (it reads styles).
   setInterval(syncExpandedControls, 5000);
-  document.addEventListener('yt-navigate-finish', syncExpandedControls);
   function apply() {
     root.classList.toggle('music-glass', themeEnabled());
-    trimGuideAtPlayer();
-    syncExpandedControls();
     root.classList.toggle('music-glass-hide-scrollbar', extensionEnabled && settings.musicGlassHideScrollbar === true);
     root.style.setProperty(
       '--mg-art-opacity',
       String(Math.max(0, Math.min(100, Number(settings.musicGlassIntensity) || 0)) / 100)
     );
+    // Measured after all that is written on the page's root: in turn, each measuring styled the whole
+    // page anew.
+    trimGuideAtPlayer();
+    syncExpandedControls();
     if (!themeEnabled() || !settings.musicGlassArtwork) {
       root.style.removeProperty('--ytmls-art-accent');
       clearAuroraPalette();
@@ -536,16 +555,21 @@
     }
     ensureAurora();
   }
+  // Both stores are read before it is first put on (it was done twice, the first time for nothing).
+  let toRead = chrome.storage.sync ? 2 : 1;
+  const readOne = () => {
+    if (--toRead === 0) apply();
+  };
   chrome.storage.sync?.get({enabled: true}, stored => {
     extensionEnabled = stored.enabled !== false;
-    apply();
+    readOne();
   });
   // Read together, so the first paint already knows whether the Mac-style screen keeps the theme on.
   chrome.storage.local.get({...defaults, appleShellEnabled: true}, stored => {
     macShell = stored.appleShellEnabled !== false;
     const {appleShellEnabled, ...theme} = stored;
     settings = {...defaults, ...theme};
-    apply();
+    readOne();
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'sync' && changes.enabled) {
@@ -585,5 +609,4 @@
     if (!document.hidden && settings.musicGlassArtwork && themeEnabled()) update();
   }, 8000);
   document.addEventListener('visibilitychange', schedule);
-  document.addEventListener('yt-navigate-finish', schedule);
 })();

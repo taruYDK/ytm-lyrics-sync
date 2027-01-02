@@ -80,11 +80,21 @@ test('Fullscreen lyrics over the video: only the video of the page shows, and th
   // Every rule only while the video covers the window: a song with only a cover keeps the usual view
   // (and so does a closed Now Playing page, where the mark stays but no video is behind).
   for (const [selector] of rules)
-    assert.match(selector, /^(@media[^{]*)?\s*html\.ytmls-am-video-full\.ytmls-am-page-open/, selector);
+    assert.match(
+      selector,
+      /^(@media[^{]*)?\s*html(\.ytmls-am-video-full\.ytmls-am-page-open|\.ytmls-full-over-video )/,
+      selector
+    );
+  // … and that second mark is all three at once.
+  const video = fs.readFileSync(new URL('../src/apple-shell/video.js', import.meta.url), 'utf8');
+  assert.match(
+    video,
+    /const all = \['ytmls-am-video-full', 'ytmls-am-page-open', 'ytmls-fullscreen-open'\];[\s\S]{0,120}all\.every\(/
+  );
   // The page is hidden only while the view is open (not while it fades away), all but its video.
   const hidden = rules.filter(([, body]) => /visibility: hidden !important/.test(body));
   assert.ok(hidden.length >= 2);
-  for (const [selector] of hidden) assert.match(selector, /ytmls-fullscreen-open/);
+  for (const [selector] of hidden) assert.match(selector, /ytmls-fullscreen-open|ytmls-full-over-video/);
   assert.ok(rules.some(([selector, body]) => /ytmusic-player\[video-mode\]$/.test(selector) && /visible/.test(body)));
   // The page is not skipped as a whole there (style.css does that for the usual view): the video is in it.
   assert.ok(
@@ -93,4 +103,22 @@ test('Fullscreen lyrics over the video: only the video of the page shows, and th
         /ytmls-fullscreen-still body > ytmusic-app$/.test(selector) && /content-visibility: visible/.test(body)
     )
   );
+});
+
+test('the lyrics reach to the left only within the space between the columns: never under the artwork', () => {
+  const css = fs.readFileSync(new URL('../extension/styles/style.css', import.meta.url), 'utf8');
+  const [, from, share, most] = css.match(
+    /--ytmls-side-extension: clamp\(0px, calc\(\(100vw - (\d+)px\) \* ([\d.]+)\), (\d+)px\);/
+  );
+  // Measured on YouTube Music: the window's width, the space between the picture's column and the lyrics'.
+  for (const [width, space] of [
+    [1500, 56],
+    [1600, 64],
+    [1700, 64],
+    [1912, 96],
+    [2300, 96]
+  ]) {
+    const reach = Math.min(Number(most), Math.max(0, (width - from) * share));
+    assert.ok(space - reach >= 20, `${width}: ${reach}`);
+  }
 });

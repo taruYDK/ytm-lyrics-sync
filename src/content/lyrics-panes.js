@@ -9,6 +9,7 @@ function lyricsFindKey(text) {
     .toLowerCase()
     .replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 }
+let lyricsFindPressed = ''; // the words of the result being pressed: they light up in the line (player-motion.js)
 let lyricsFindLines = null; // the lyrics the results were found in
 function renderLyricsFindResults(list, query) {
   lyricsFindLines = STATE.lines;
@@ -62,7 +63,9 @@ function renderLyricsFindResults(list, query) {
     row.append(time, body);
     row.disabled = !timed;
     row.addEventListener('click', () => {
+      lyricsFindPressed = key;
       listEl?.children[index]?.click();
+      lyricsFindPressed = '';
     });
     list.append(row);
   });

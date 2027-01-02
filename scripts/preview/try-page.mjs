@@ -10,6 +10,7 @@ import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {VIDEO_ID, LRC, COVER, LIGHT_COVER, page} from './stand-in.mjs';
+import {openStyles} from '../open-selectors.cjs';
 
 const {chromium} = createRequire(import.meta.url)('playwright');
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -194,7 +195,8 @@ ${opener(inner)}`;
 const settings = framed('popup/popup.html', 'popup/', {'backup/backup.html': framed('backup/backup.html', 'backup/')});
 
 const [early, bridge, main, look] = manifest.content_scripts;
-const styles = [...main.css, ...look.css].map(file => `<style>${read(file)}</style>`).join('\n');
+// As in the package (open-selectors.cjs).
+const styles = [...main.css, ...look.css].map(file => `<style>${openStyles(read(file))}</style>`).join('\n');
 const data = {
   songs,
   clip,
@@ -235,7 +237,7 @@ ytmusic-player-page>.content{position:relative;display:flex;height:100%;box-sizi
 #main-panel:has(>ytmusic-player[video-mode]){padding:0}
 #main-panel>ytmusic-player{display:block;position:relative;flex:none;margin:auto 0;width:100%;max-width:800px;aspect-ratio:1}#main-panel>ytmusic-player[video-mode]{aspect-ratio:16/9;max-width:none}
 #side-panel{position:relative;flex:none;box-sizing:border-box;width:36%;max-width:800px;margin-left:96px}
-#tab-renderer{position:relative;flex:none;height:100%;flex-shrink:1}#queue>*{display:flex;gap:12px;align-items:center;padding:8px}#queue img{width:40px;border-radius:4px}#queue .duration{margin-left:auto}
+#tab-renderer{position:relative;flex:none;height:100%;flex-shrink:1}ytmusic-queue-header-renderer{display:flex;justify-content:space-between;align-items:center;padding:16px 0}#tab-renderer>.autoplay{padding:8px}#tab-renderer:not([page-type$=QUEUE])>:is(ytmusic-queue-header-renderer,.autoplay){display:none}#queue #contents>*{display:flex;gap:12px;align-items:center;padding:8px}#queue img{width:40px;border-radius:4px}#queue .duration{margin-left:auto}
 #tab-renderer:not([page-type$=QUEUE])>#queue,#tab-renderer:not([page-type$=RELATED])>#related{display:none}
 #song-image img{width:100%}#song-video,#movie_player,.html5-video-container{position:absolute;inset:0}video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 ytmusic-player[video-mode] #song-image{display:none}ytmusic-player:not([video-mode],[is-advertisement-playing]) #song-video{visibility:hidden}ytmusic-player[is-advertisement-playing] #song-image{display:none}

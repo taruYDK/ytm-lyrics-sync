@@ -759,6 +759,36 @@ test("red shuffle plays the header's シャッフル再生 from its menu data, w
   w.send({type: 'play-header', payload: {id: 3, shuffle: true}});
   assert.deepEqual(navigated, endpoint);
   assert.deepEqual(w.lastOut(), {type: 'play-header-result', payload: {id: 3, ok: true}});
+  // A list of one's own: no such entry, only a round button whose command is kept elsewhere. The same
+  // シャッフル再生 is made from the list's id.
+  menu.data = {items: [{buttonRenderer: {icon: {iconType: 'MUSIC_SHUFFLE'}, command: {executeEntityCommand: {}}}}]};
+  header.querySelector = sel =>
+    sel === 'ytmusic-play-button-renderer'
+      ? {data: {playNavigationEndpoint: {watchEndpoint: {videoId: 'a', playlistId: 'PLmine'}}}}
+      : null;
+  w.send({type: 'play-header', payload: {id: 4, shuffle: true}});
+  assert.deepEqual(JSON.parse(JSON.stringify(navigated)), {
+    watchPlaylistEndpoint: {playlistId: 'PLmine', params: 'wAEB8gECKAE%3D'}
+  });
+  // One with a song in it only goes to that song when it is in the queue already: not sent as it is.
+  menu.data = {
+    items: [
+      {
+        buttonRenderer: {
+          icon: {iconType: 'MUSIC_SHUFFLE'},
+          command: {watchEndpoint: {videoId: 'b', playlistId: 'PLown'}}
+        }
+      }
+    ]
+  };
+  w.send({type: 'play-header', payload: {id: 5, shuffle: true}});
+  assert.deepEqual(JSON.parse(JSON.stringify(navigated)), {
+    watchPlaylistEndpoint: {playlistId: 'PLown', params: 'wAEB8gECKAE%3D'}
+  });
+  menu.data = null;
+  header.querySelector = () => ({data: {playNavigationEndpoint: {watchPlaylistEndpoint: {playlistId: 'RDCLAKx'}}}});
+  w.send({type: 'play-header', payload: {id: 6, shuffle: true}});
+  assert.equal(navigated.watchPlaylistEndpoint.params, 'wAEB8gECGAE%3D');
 });
 
 test('軽量モード was removed: a saved "on" is cleared once, and no class is set', () => {

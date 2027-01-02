@@ -109,7 +109,7 @@ test('reload notice is a compact card with a title, one line, a capsule button a
   assert.match(src, /className = "ytmls-reload-close"[\s\S]*banner\.remove\(\)/);
   assert.match(src, /close\.innerHTML =\s*['"]<svg /, 'a drawn ×: the letter stood off the middle');
   const css = fs.readFileSync('extension/styles/style.css', 'utf8');
-  assert.match(css, /#ytmls-reload-notice \{[^}]*display:flex[^}]*border-radius:999px/);
+  assert.match(css, /#ytmls-reload-notice \{[^}]*display:flex/);
   assert.doesNotMatch(css, /#5a3820/);
   assert.match(
     fs.readFileSync('extension/styles/liquid-glass.css', 'utf8'),

@@ -406,6 +406,7 @@ test('opening the candidate list collects other providers without switching the 
     getTrackDuration: async () => 200,
     inferTrackLanguage: () => 'ja',
     sanitizeCandidateForTrackLanguage: r => r,
+    isNoWordsNote: () => false,
     candidateRecommendationScore: () => 50,
     lyricsTextForLanguage: r => r.lines.map(l => l.text).join('\n'),
     lyricCandidateIdentity: r => r._providerKey + ':' + r.lines[0].text,

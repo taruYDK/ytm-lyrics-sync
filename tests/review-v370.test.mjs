@@ -563,6 +563,9 @@ test('button group: pointing at any button of the top-bar capsule swells the who
     /if \(!body \|\| body\.contains\(event\.relatedTarget\)\) return;\n\s*if \(still\(\)\) rest\(body\); else springTo\(body, 1, PRESS\);/,
     'settles only when the pointer leaves the capsule'
   );
+  // Where no capsule is to be seen, only the button pointed at moves.
+  assert.match(src, /const UNSEEN = 'html\[data-ytmls-look\]\.ytmls-am-page-open \*';/);
+  assert.match(src, /if \(body && !body\.matches\(UNSEEN\)/);
 });
 
 test('settings search: a clear drop buds off when typing, melts back when emptied, and clears the search', () => {
@@ -697,7 +700,7 @@ test('review fixes: the bright tint clears when the background is unknown or gon
   );
   assert.match(
     js,
-    /\.at\(-1\) === layer\) markBrightBackdrop\(layer\.ambientLight\);/,
+    /\.at\(-1\) === layer\) markBrightBackdrop\(ambientShownLight\(layer\)\);/,
     'only the newest background decides'
   );
   assert.match(js, /const scrolled = Math\.max\(page\?\.scrollTop \|\| 0, content\?\.scrollTop \|\| 0\) > 8;/);
@@ -756,17 +759,23 @@ test('account menu: the wrappers around it draw nothing and do not scroll; one h
   const css = read('styles/apple-shell.css');
   assert.match(
     css,
-    /tp-yt-iron-dropdown:has\(ytmusic-multi-page-menu-renderer\) > \* > \* > :not\(ytmusic-multi-page-menu-renderer\) \{\n\s*background: transparent !important;[^}]*overflow: visible !important; scrollbar-width: none !important;/
+    /tp-yt-iron-dropdown:has\(ytmusic-multi-page-menu-renderer\) :is\(#contentWrapper, \.dropdown-content\):not\(ytmusic-multi-page-menu-renderer\) \{\n\s*background: transparent !important;[^}]*overflow: visible !important; scrollbar-width: none !important;/
   );
   assert.doesNotMatch(
     css,
     /tp-yt-iron-dropdown:has\(ytmusic-multi-page-menu-renderer\) \*/,
-    'child steps only, no descendant rule across the page'
+    'the wrapper by name, no descendant rule across the page'
   );
+  // After a :has(), "any child" (> *, > :not(…)) has every part of the page restyled when one is added.
+  for (const name of fs.readdirSync(new URL('../extension/styles/', import.meta.url))) {
+    for (const [selectors] of read(`styles/${name}`).matchAll(/[^{}]*:has\([^{}]*(?=\{)/g)) {
+      assert.doesNotMatch(selectors, /:has\((?:[^()]|\([^()]*\))*\)[^,{]*> (?:\*|:not\([^)]*\))(?:,|\s*$)/, name);
+    }
+  }
   assert.match(css, /:hover tp-yt-paper-item \{ background: rgb\(255 255 255 \/ \.1\) !important; \}/);
   assert.match(
     css,
-    /ytmusic-multi-page-menu-renderer :is\(ytmusic-compact-link-renderer, ytd-compact-link-renderer\) \{\s*background: transparent !important;\s*\}/,
+    /ytmusic-multi-page-menu-renderer ytd-compact-link-renderer \{\s*background: transparent !important;\s*\}/,
     'YouTube Music lights the row itself too, with square corners'
   );
   assert.match(
@@ -909,10 +918,7 @@ test('song menus: the newer kind of row (yt-list-item-view-model) is drawn in wh
     css,
     /ytmusic-menu-popup-renderer yt-list-item-view-model \{ border-radius: 7px !important;[^}]*color: rgb\(255 255 255 \/ \.92\) !important; \}/
   );
-  assert.match(
-    css,
-    /yt-list-item-view-model :is\(span, a, button, yt-core-attributed-string, \.yt-core-attributed-string\) \{ color: rgb\(255 255 255 \/ \.92\) !important;/
-  );
+  assert.match(css, /yt-list-item-view-model :is\(span, a, button\) \{ color: rgb\(255 255 255 \/ \.92\) !important;/);
 });
 
 test('song menus: a row YouTube Music hides (its inner item hidden) takes no room (no empty gap)', () => {
@@ -1021,12 +1027,9 @@ test('now-playing display: a new song slides the old title up and away and the n
 test('next song peek: resting on 次へ shows the next queue song on a glass card', () => {
   const js = read('page/apple-shell.js');
   const css = read('styles/apple-shell.css');
-  assert.match(
-    js,
-    /bindNextPeek\(button\('next', '次へ', 'next', \(\) => \{ swapIcon\(ui\.next, ICONS\.next, 'next'\); transport\.next\(\); \}\)\),/
-  );
+  assert.match(js, /skipButton\('prev', '前へ', -1\),.*?skipButton\('next', '次へ', 1\),/s, 'both ways');
   assert.match(js, /filter\(item => !item\.closest\('#counterpart-renderer'\)\)/);
-  assert.match(js, /peekTimer = setTimeout\(\(\) => showPeek\(el\), 450\);/);
+  assert.match(js, /peekTimer = setTimeout\(\(\) => showPeek\(el, step\), 450\);/);
   assert.match(css, /\.ytmls-am-peek\.is-on \{ opacity: 1; transform: none; visibility: visible;/);
 });
 
@@ -1068,13 +1071,13 @@ test('Apple-style toolbar motions: play/pause morph, 次へ/前へ slide, artwor
   assert.match(js, /else swapIcon\(ui\.play, playing \? ICONS\.pause : ICONS\.play\);/);
   assert.match(
     js,
-    /button\('prev', '前へ', 'prev', \(\) => \{ swapIcon\(ui\.prev, ICONS\.prev, 'prev'\); transport\.prev\(\); \}\),/
+    /const el = button\(name, label, name, \(\) => \{ swapIcon\(el, ICONS\[name\], name\); transport\[name\]\(\); \}\);/
   );
   assert.match(js, /if \(art && ui\.art\.getAttribute\('src'\) !== art\) swapArtwork\(art\);/);
   assert.match(js, /const level = String\(muted \|\| volume === 0 \? 0 : volume < 34 \? 1 : volume < 67 \? 2 : 3\);/);
   assert.match(
     js,
-    /page\.animate\(\[\{opacity: 0, transform: 'translateY\(14px\)'\}, \{opacity: 1, transform: 'none'\}\]/
+    /page\.animate\(\[\{opacity: 0, transform: coverFlying\(\) \? 'none' : 'translateY\(14px\)'\}, \{opacity: 1, transform: 'none'\}\]/
   );
   assert.match(
     js,
@@ -1101,7 +1104,7 @@ test('lighter: the bridge sends less while paused, the song id is parsed only wh
   const bridge = read('page/player-bridge.js');
   const glass = read('page/music-glass.js');
   const shell = read('page/apple-shell.js');
-  assert.match(bridge, /timer=setTimeout\(\(\)=>\{timer=null;publish\(\);schedule\(\);\},paused\?250:34\);/);
+  assert.match(bridge, /timer=setTimeout\(\(\)=>\{timer=null;publish\(\);schedule\(\);\},untilNext\(\)\);/);
   assert.match(
     bridge,
     /const types = \['play', 'playing', 'pause', 'seeked'\];[\s\S]{0,200}for \(const type of types\) media\.addEventListener\(type, publishNow\);/,

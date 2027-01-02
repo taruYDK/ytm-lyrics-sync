@@ -97,12 +97,15 @@ const transport = {
       else media.pause();
     } else press(barButton('play'));
   },
+  // (skip-back.js: 前へ soon after 次へ goes on from where that song was.)
   prev: () => {
     skipAt = performance.now();
+    globalThis.ytmlsSkipBack?.();
     return pressChanging(barButton('prev'), trackState);
   },
   next: () => {
     skipAt = performance.now();
+    globalThis.ytmlsNoteSkip?.();
     return pressChanging(barButton('next'), trackState);
   },
   // YouTube Music's shuffle is on/off (press again to stop). Its button may not say which, so
@@ -280,11 +283,14 @@ function createVolumeControl(className = '') {
     setVolume(getVolume().volume + step);
     tip(900);
   });
-  slider.addEventListener(
+  // Over the speaker too. Turned down while muted: muted it stays.
+  wrap.addEventListener(
     'wheel',
     event => {
       event.preventDefault();
-      setVolume(getVolume().volume + (event.deltaY < 0 ? 4 : -4));
+      if (!event.deltaY) return;
+      const {volume, muted} = getVolume();
+      if (event.deltaY < 0 || !muted) setVolume(volume + (event.deltaY < 0 ? 4 : -4));
       tip(hovering ? 0 : 900);
     },
     {passive: false}
@@ -339,9 +345,14 @@ globalThis.ytmlsAppleControls = Object.freeze({
   shuffleOn: () => shuffleOn(),
   hasShuffle: () => Boolean(barButton('shuffle')),
   hasRepeat: () => Boolean(barButton('repeat')),
+  // お気に入り, as the star of the toolbar (the fullscreen lyrics have one too).
+  hasLike: () => Boolean(likeButton()),
+  isLiked,
+  toggleLike,
   createVolumeControl,
   icons: ICONS,
   songPlaying,
   betweenSongs,
+  bindHoldScan: (button, direction) => bindHoldScan(button, direction),
   swapIcon: (button, name, from) => swapIcon(button, ICONS[name], from)
 });

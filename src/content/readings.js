@@ -25,6 +25,8 @@ function getJapaneseReadingTokenizer() {
   });
 }
 
+// The lines of Japanese in Latin letters, by the dictionary loaded for their song.
+const romajiLinesOf = new WeakMap();
 // async: once the extension was updated, sendMessage throws at once instead of giving a rejected promise.
 async function getEnglishReadings(texts = []) {
   const words = [
@@ -41,6 +43,7 @@ async function getEnglishReadings(texts = []) {
   if (!words.length) return {};
   const response = await chrome.runtime.sendMessage({type: 'YTMLS_ENGLISH_READINGS', words});
   if (!response?.ok || !response.dictionary) throw new Error(response?.error || '英語辞書を読み込めません');
+  romajiLinesOf.set(response.dictionary, romajiLines(texts, response.dictionary));
   return response.dictionary;
 }
 
@@ -118,7 +121,9 @@ const HAS_KANJI = /[\p{Script=Han}々〆ヶ]/u;
 
 // Still being put over the lines (after-reload.js shows the lyrics once they are there).
 let lyricsReadingsBusy = false;
-async function refreshLyricsReadings() {
+// shown: the lines are on the screen already (a switch, a corrected reading): they change together at the end,
+// softly (lyrics-ease.js). A new song's lines get theirs one after another.
+async function refreshLyricsReadings(shown = false) {
   const generation = ++lyricsReadingGeneration;
   if (!listEl) return;
   const list = listEl;
@@ -126,14 +131,23 @@ async function refreshLyricsReadings() {
   const rows = Array.from(list.children);
   const ja = STATE.readingJapanese === true;
   const en = STATE.readingEnglish === true;
-  list.dataset.readings = ja || en ? 'on' : 'off';
-  lines.forEach((line, index) => {
-    if (rows[index]) restoreRowText(rows[index], line);
-  });
+  const clear = () => {
+    list.dataset.readings = ja || en ? 'on' : 'off';
+    lines.forEach((line, index) => {
+      if (rows[index]) restoreRowText(rows[index], line);
+    });
+  };
+  const same = () => generation === lyricsReadingGeneration && listEl === list && STATE.lines === lines;
+  const soft = shown && typeof lyricsEaseAllowed === 'function' && lines.length > 0 && Boolean(shownLyricsList());
+  if (!soft) clear();
   ensureReadingEditButton();
   showLyricsReadingStatus('');
   lyricsReadingsBusy = (ja || en) && lines.length > 0;
   if ((!ja && !en) || !lines.length) {
+    if (soft) {
+      if (!(await fadeLineParts('rt', same))) return;
+      easeLyricsChange(list, clear);
+    }
     scheduleTrackingRealignment();
     if (typeof refreshPracticeExtras === 'function') void refreshPracticeExtras();
     return;
@@ -147,7 +161,8 @@ async function refreshLyricsReadings() {
   const loaded = await Promise.allSettled([
     needsJapanese ? getJapaneseReadingTokenizer() : null,
     needsEnglish ? getEnglishReadings(texts) : null,
-    loadManualReadings(videoId)
+    loadManualReadings(videoId),
+    loadSharedReadings()
   ]);
   const current = () =>
     generation === lyricsReadingGeneration &&
@@ -156,8 +171,11 @@ async function refreshLyricsReadings() {
     !STATE.contextInvalidated &&
     (!videoId || String(getAuthoritativeVideoId() || '') === videoId);
   if (!current()) return;
-  const [tokenizer, dictionary, manual] = loaded.map(result => (result.status === 'fulfilled' ? result.value : null));
+  const [tokenizer, dictionary, manual, shared] = loaded.map(result =>
+    result.status === 'fulfilled' ? result.value : null
+  );
   let skipped = false;
+  const later = [];
   for (let index = 0; index < lines.length; index++) {
     if (!current()) return;
     const row = rows[index];
@@ -167,7 +185,7 @@ async function refreshLyricsReadings() {
       skipped = true;
       continue;
     }
-    const automatic = await cachedLineReadings(text, tokenizer, dictionary);
+    const automatic = await cachedLineReadings(text, tokenizer, dictionary, shared || []);
     if (!automatic) skipped = true;
     if (!current()) return;
     const occurrence = texts.slice(0, index).filter(other => other === text).length;
@@ -180,10 +198,21 @@ async function refreshLyricsReadings() {
       index,
       occurrence
     );
-    putRowReadings(row, lines[index], text, layoutManualLineReadings(text, merged, ja, en, automatic || []));
+    const put = () =>
+      putRowReadings(row, lines[index], text, layoutManualLineReadings(text, merged, ja, en, automatic || []));
+    if (soft) later.push(put);
+    else put();
     if (index % 8 === 7) await new Promise(resolve => setTimeout(resolve, 0));
   }
   if (!current()) return;
+  if (soft) {
+    const english = part => /[A-Za-z]/.test(part.previousElementSibling?.textContent || '');
+    if (!(await fadeLineParts('rt', current, part => (english(part) ? !en : !ja)))) return;
+    easeLyricsChange(list, () => {
+      clear();
+      for (const put of later) put();
+    });
+  }
   lyricsReadingsBusy = false;
   if (typeof refreshPracticeExtras === 'function') void refreshPracticeExtras();
   let message = '';
@@ -204,7 +233,8 @@ function restoreRowText(row, line) {
       delete span.dataset.readingParts;
     });
   } else if (typeof lyricLineTextBox === 'function' && typeof row.replaceChildren === 'function') {
-    row.replaceChildren(lyricLineTextBox(line.text));
+    // With what stands under it (ローマ字・和訳).
+    row.replaceChildren(lyricLineTextBox(line.text), ...row.querySelectorAll(':scope > .ytmls-extra'));
   } else {
     row.textContent = line.text || '♪';
   }
@@ -226,21 +256,29 @@ function putRowReadings(row, line, text, ranges) {
 
 // The readings the dictionaries give a line. A Japanese token may contain Latin letters: its reading in
 // context comes first, and an English one that overlaps it is left out.
-async function automaticReadings(text, tokenizer, dictionary) {
+// shared: the user's own readings for every song, which come before the dictionaries'.
+async function automaticReadings(text, tokenizer, dictionary, shared = []) {
+  const tokens = tokenizer ? await tokenizer.tokenize(text) : null;
   const ranges = [
-    ...(tokenizer ? japaneseReadingRanges(text, await tokenizer.tokenize(text)) : []),
-    ...(dictionary ? englishReadingRanges(text, dictionary) : [])
+    ...(tokens ? japaneseReadingRanges(text, tokens) : []),
+    ...(dictionary ? englishReadingRanges(text, dictionary, romajiLinesOf.get(dictionary)?.has(text)) : [])
   ].sort((a, b) => a.start - b.start);
-  return ranges.filter((range, index) => !ranges.slice(0, index).some(previous => previous.end > range.start));
+  const own = ranges.filter((range, index) => !ranges.slice(0, index).some(previous => previous.end > range.start));
+  return shared.length ? applySharedReadings(text, own, shared, tokens, Boolean(dictionary)) : own;
 }
 
 // null when they could not be made.
-async function cachedLineReadings(text, tokenizer, dictionary) {
-  const key = `${Boolean(tokenizer)}:${Boolean(dictionary)}:${text}`;
+let cachedSharedReadings = '[]';
+async function cachedLineReadings(text, tokenizer, dictionary, shared) {
+  const words = JSON.stringify(shared);
+  if (words !== cachedSharedReadings) lyricsReadingCache.clear();
+  cachedSharedReadings = words;
+  const romaji = Boolean(dictionary && romajiLinesOf.get(dictionary)?.has(text));
+  const key = `${Boolean(tokenizer)}:${Boolean(dictionary)}:${romaji}:${text}`;
   const known = lyricsReadingCache.get(key);
   if (known) return known;
   try {
-    const ranges = await automaticReadings(text, HAS_KANJI.test(text) ? tokenizer : null, dictionary);
+    const ranges = await automaticReadings(text, HAS_KANJI.test(text) ? tokenizer : null, dictionary, shared);
     lyricsReadingCache.set(key, ranges);
     if (lyricsReadingCache.size > 250) lyricsReadingCache.delete(lyricsReadingCache.keys().next().value);
     return ranges;
@@ -261,6 +299,11 @@ const MANUAL_READINGS_STORAGE_KEY = 'ytmlsManualReadingsV256';
 function loadManualReadings(videoId) {
   if (!videoId) return Promise.resolve([]);
   return sendUserDataMutation({action: 'readReadings', videoId}).then(data => data.entries || []);
+}
+// The readings for every song lie beside the songs' own, under a name no song has (so a backup, a deletion
+// and its undo treat them like a song's).
+async function loadSharedReadings() {
+  return loadManualReadings(YTMLSSettings.SHARED_READINGS_ID);
 }
 
 function canEditLyricsReadings() {
@@ -308,8 +351,32 @@ function ensureReadingEditButton() {
   lyricsToolsEl.querySelector('#ytmls-lyrics-menu')?.insertBefore(button, editLyricsButtonEl?.nextSibling || null);
 }
 
+// Whether 保存 is for this song or for every song: kept while the page is open.
+let readingsForAllSongs = false;
+function buildReadingScope() {
+  const scope = panelPart('div', {className: 'ytmls-reading-scope'});
+  scope.setAttribute('role', 'group');
+  scope.setAttribute('aria-label', '直した読みを使う曲');
+  for (const [name, all] of [
+    ['この曲だけ', false],
+    ['すべての曲', true]
+  ]) {
+    const button = panelPart('button', {type: 'button', textContent: name});
+    button.setAttribute('aria-pressed', String(readingsForAllSongs === all));
+    button.addEventListener('click', () => {
+      readingsForAllSongs = all;
+      for (const other of scope.querySelectorAll('button')) {
+        other.setAttribute('aria-pressed', String(other === button));
+      }
+    });
+    scope.append(button);
+  }
+  return scope;
+}
+
 // The line itself, large with its reading over it as in the lyrics, between ‹ and ›; pressing it opens the
-// list of lines (the select lies over it, unseen). Under it the reading to write, then the buttons.
+// list of lines (the select lies over it, unseen). Under it the reading to write, then for which songs and
+// the buttons.
 function buildReadingEditor(lines) {
   const lineSelect = panelPart('select', {id: 'ytmls-reading-line'});
   lineSelect.setAttribute('aria-label', '編集する行');
@@ -347,7 +414,14 @@ function buildReadingEditor(lines) {
     'form',
     {id: 'ytmls-reading-form'},
     panelPart('div', {className: 'ytmls-reading-lines'}, back, stage, on),
-    panelPart('div', {className: 'ytmls-reading-actions'}, pillField('ruby', reading), reset, save),
+    panelPart(
+      'div',
+      {className: 'ytmls-reading-actions'},
+      pillField('ruby', reading),
+      buildReadingScope(),
+      reset,
+      save
+    ),
     status
   );
   return {form, lineSelect, back, on, place, reading, preview, reset, save, status};
@@ -398,13 +472,14 @@ async function openManualReadingEditor() {
   };
 
   setBusy(true);
-  const [manual, japanese, english] = await Promise.allSettled([
+  const [manual, japanese, english, everySong] = await Promise.allSettled([
     loadManualReadings(videoId),
     getJapaneseReadingTokenizer(),
-    getEnglishReadings(lines.map(line => editableLineText(line)))
+    getEnglishReadings(lines.map(line => editableLineText(line))),
+    loadSharedReadings()
   ]);
   if (!current()) return;
-  if (manual.status === 'rejected') {
+  if (manual.status === 'rejected' || everySong.status === 'rejected') {
     status.textContent = '読み込みに失敗しました。閉じてから再度お試しください。';
     return;
   }
@@ -413,6 +488,7 @@ async function openManualReadingEditor() {
   // What the storage holds (a save checks that it has not changed), and the same made ready for editing.
   let loadedEntries = manual.value;
   let entries = readingEntriesPerLine(loadedEntries, lines);
+  let shared = everySong.value;
 
   const lineIndex = () => Number(lineSelect.value);
   const lineText = () => editableLineText(lines[lineIndex()]);
@@ -427,6 +503,9 @@ async function openManualReadingEditor() {
   };
 
   let automatic = [];
+  // The dictionary's words of the line, and the readings for every song that it uses.
+  let tokens = null;
+  let sharedHere = [];
   // What was typed on a line and not saved yet: still there when coming back to the line.
   const drafts = new Map();
   lyricsToolsPaneUnsaved = () => drafts.size > 0;
@@ -449,8 +528,14 @@ async function openManualReadingEditor() {
   };
   const showState = () => {
     const own = entries.some(isForLine);
-    saved.textContent = drafts.has(lineIndex()) ? '未保存' : own ? '直した読み' : '自動の読み';
-    reset.hidden = !own;
+    saved.textContent = drafts.has(lineIndex())
+      ? '未保存'
+      : own
+        ? '直した読み'
+        : sharedHere.length
+          ? 'すべての曲で直した読み'
+          : '自動の読み';
+    reset.hidden = !own && !sharedHere.length;
   };
   let shownLine = 0;
   const showLine = async () => {
@@ -460,10 +545,14 @@ async function openManualReadingEditor() {
     on.disabled = nextLine(1) < 0;
     place.textContent = `${lineIndex() + 1} / ${lines.length}`;
     const text = lineText();
-    const found = await automaticReadings(text, tokenizer, dictionary).catch(() => []);
+    const words = tokenizer && HAS_KANJI.test(text) ? await tokenizer.tokenize(text).catch(() => null) : null;
+    const kept = words && {tokenize: async () => words};
+    const found = await automaticReadings(text, kept, dictionary, shared).catch(() => []);
     if (showing !== shownLine || !current()) return;
     reading.disabled = save.disabled = false;
     automatic = found;
+    tokens = words;
+    sharedHere = sharedReadingsIn(text, shared, tokens);
     const whole = entries.findLast(entry => isForLine(entry) && entry.start === 0 && entry.end === text.length);
     const merged = () => mergeManualReadings(text, automatic, entries, true, true, lineIndex(), occurrence());
     reading.value = whole
@@ -484,32 +573,42 @@ async function openManualReadingEditor() {
     if (lost && current()) reading.focus();
   };
   // done: said beside the title, so the pane keeps its height.
-  const saveEntries = async (next, done) => {
+  const keepReadings = (id, before, next, title, artist) =>
+    sendUserDataMutation({
+      action: 'entry',
+      key: MANUAL_READINGS_STORAGE_KEY,
+      videoId: id,
+      expectedEntries: before,
+      entry: next.length ? {entries: next, title, artist, updatedAt: Date.now()} : null
+    });
+  // next: this song's; nextShared: those for every song (left out: as they are).
+  const saveEntries = async (next, done, nextShared = shared) => {
     status.textContent = '';
     if (!current()) {
       status.textContent = '曲や歌詞が変わりました。編集画面を開き直してください。';
       return;
     }
-    if (next.length > 2000) {
+    if (next.length > 2000 || nextShared.length > 2000) {
       status.textContent = '保存できる修正件数を超えました。';
       return;
     }
     setBusy(true);
     try {
-      const {title = '', artist = ''} = STATE.activeBaseInfo || STATE.activeSearchInfo || {};
-      await sendUserDataMutation({
-        action: 'entry',
-        key: MANUAL_READINGS_STORAGE_KEY,
-        videoId,
-        expectedEntries: loadedEntries,
-        entry: next.length ? {entries: next, title: title || '', artist: artist || '', updatedAt: Date.now()} : null
-      });
-      loadedEntries = entries = next;
+      if (nextShared !== shared) {
+        const words = nextShared.map(entry => entry.text).join('・');
+        await keepReadings(YTMLSSettings.SHARED_READINGS_ID, shared, nextShared, 'すべての曲のふりがな', words);
+        shared = nextShared;
+      }
+      if (next !== entries) {
+        const {title, artist} = STATE.activeBaseInfo || STATE.activeSearchInfo || {};
+        await keepReadings(videoId, loadedEntries, next, title || '', artist || '');
+        loadedEntries = entries = next;
+      }
       drafts.delete(lineIndex());
       if (!current()) return;
       await showLine();
       saved.textContent = done;
-      refreshLyricsReadings();
+      refreshLyricsReadings(true);
       if (typeof showSavedPop === 'function') showSavedPop();
     } catch (error) {
       if (current()) status.textContent = error.message || '保存できませんでした。もう一度お試しください。';
@@ -517,6 +616,35 @@ async function openManualReadingEditor() {
       setBusy(false);
       requestAnimationFrame(keepFocus);
     }
+  };
+
+  // The words whose reading was changed go to every song; the line then needs no reading of its own.
+  const saveForAllSongs = (text, others) => {
+    const typed = reading.value.trim();
+    const words = typed && wordsOfNewReading(text, typed, automatic, tokens);
+    if (!words) {
+      status.textContent = typed
+        ? '漢字と英語の読みだけを直してください。ほかの文字も変えるときは「この曲だけ」で保存します。'
+        : '読みを消すときは「この曲だけ」で保存してください。';
+      return;
+    }
+    if (words.some(word => !word.text || word.text.length > 100)) {
+      status.textContent = '言葉ごとに分けられませんでした。「この曲だけ」で保存してください。';
+      return;
+    }
+    if (!words.length) {
+      if (others.length < entries.length) saveEntries(others, '保存しました');
+      else status.textContent = '変わった読みがありません。';
+      return;
+    }
+    // One that was made here before and holds a new word (宇宙船, now 宇宙) would hide it.
+    const same = (a, b) => a.text.toLowerCase().includes(b.text.toLowerCase());
+    const kept = shared.filter(
+      entry => !words.some(word => entry.text === word.text || (sharedHere.includes(entry) && same(entry, word)))
+    );
+    const names = words.map(word => `${word.text}（${word.reading}）`).join('、');
+    const own = others.length < entries.length ? others : entries;
+    saveEntries(own, `すべての曲に保存：${names}`, [...kept, ...words]);
   };
 
   reading.addEventListener('input', () => {
@@ -560,6 +688,10 @@ async function openManualReadingEditor() {
       return;
     }
     const others = entries.filter(entry => !isForLine(entry));
+    if (readingsForAllSongs) {
+      saveForAllSongs(text, others);
+      return;
+    }
     const changed = [
       ...others,
       {
@@ -573,9 +705,14 @@ async function openManualReadingEditor() {
     ];
     saveEntries(changed, '保存しました');
   });
+  // This song's own first; a line that has none gives up the words it takes from every song.
   reset.addEventListener('click', () => {
     const others = entries.filter(entry => !isForLine(entry));
-    saveEntries(others, '自動の読みに戻しました');
+    if (others.length < entries.length) saveEntries(others, '元に戻しました');
+    else {
+      const left = shared.filter(entry => !sharedHere.includes(entry));
+      saveEntries(entries, 'すべての曲で元に戻しました', left);
+    }
   });
   reading.focus();
 }

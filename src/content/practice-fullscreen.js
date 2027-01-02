@@ -9,6 +9,7 @@ function closePracticeFullscreen(animate = true) {
   const waiting = animate !== false && fadeInPageOverVideo(true);
   // The page underneath moves again from the moment the lyrics start to fade away.
   document.documentElement.classList.remove('ytmls-fullscreen-open');
+  globalThis.ytmlsMarkFullOverVideo?.();
   // The page is drawn again before the artwork flies back into it (it measures where to land).
   clearTimeout(box.stillTimer);
   document.documentElement.classList.remove('ytmls-fullscreen-still');
@@ -17,6 +18,7 @@ function closePracticeFullscreen(animate = true) {
   // The panel's lyrics did not follow while hidden: back to the current line.
   if (typeof scheduleTrackingRealignment === 'function') scheduleTrackingRealignment();
   document.removeEventListener('keydown', handlePracticeFullscreenSpace, true);
+  window.removeEventListener('keydown', strayFullscreenKey, true);
   document.removeEventListener('keyup', handlePracticeFullscreenSpace, true);
   clearTimeout(box.closeTimer);
   box.resizeObserver?.disconnect();
@@ -109,13 +111,17 @@ function fadePracticeBackdrop(box, canvas) {
 }
 function paintPracticeBackground(box, fade = false) {
   const canvas = box.querySelector('canvas');
-  const ctx = canvas.getContext('2d');
   const glass = document.getElementById('music-glass-backdrop');
+  // The same picture as on it already (the regular tick asks three times a second).
+  if (glass && canvas.glassShown === glass) return;
+  canvas.glassShown = null;
+  const ctx = canvas.getContext('2d');
   if (glass?.tagName === 'CANVAS') {
     if (fade) fadePracticeBackdrop(box, canvas);
     ctx.clearRect(0, 0, 96, 96);
     ctx.drawImage(glass, 0, 0, 96, 96);
     canvas.dataset.art = '';
+    canvas.glassShown = glass;
     return;
   }
   const image = document.querySelector(`${YTM_BAR_COVER},ytmusic-player #song-image img`);
@@ -159,6 +165,7 @@ function openPracticeFullscreen(at) {
   globalThis.ytmlsAmbientOpen?.(box);
   practiceFullscreen = box;
   document.documentElement.classList.add('ytmls-fullscreen-open');
+  globalThis.ytmlsMarkFullOverVideo?.();
   // Once it has opened (the artwork has flown in from the page), the page underneath, covered by it,
   // is not drawn (style.css, content-visibility): its styles were worked out again and again behind
   // the view (the lyrics panel follows the song there too), and scrolling the lyrics here stalled.
@@ -168,6 +175,7 @@ function openPracticeFullscreen(at) {
   }, 700);
   trackingDisplayResumedAt = performance.now();
   document.addEventListener('keydown', handlePracticeFullscreenSpace, true);
+  window.addEventListener('keydown', strayFullscreenKey, true);
   document.addEventListener('keyup', handlePracticeFullscreenSpace, true);
   practiceFullSignature = '';
   practiceFullIndex = -1;
@@ -243,7 +251,9 @@ function addFullscreenCorner(box) {
   const close = practiceButton(corner, '閉じる', closePracticeFullscreen);
   close.className = 'ytmls-full-close';
   adoptPracticeMoreMenu(box, corner, close);
+  if (typeof addFullscreenQueue === 'function') addFullscreenQueue(box);
   box.glassPainted = () => {
+    box.querySelector('canvas').glassShown = null;
     if (practiceFullscreen === box && !box.inert) paintPracticeBackground(box, true);
   };
   document.addEventListener('ytmls-glass-artwork-painted', box.glassPainted);
@@ -424,33 +434,47 @@ function addFullscreenReturn(box, list, close) {
 }
 
 function bindFullscreenKeys(box) {
-  box.addEventListener('keydown', e => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      if (box.moreMenu?.open) {
-        if (typeof closeMoreMenu === 'function') closeMoreMenu(box.moreMenu);
-        else box.moreMenu.open = false;
-        box.moreMenu.querySelector(':scope > summary')?.focus();
-        return;
-      }
-      closePracticeFullscreen();
-    } else if (e.key === 'Tab') {
-      // Round and round inside the view, over what can be seen (今の歌詞に戻る, the last one, is mostly hidden).
-      const stops = [...box.querySelectorAll('button:not(:disabled), summary, input, [tabindex]')].filter(
-        el => el.tabIndex >= 0 && el.checkVisibility({checkVisibilityCSS: true})
-      );
-      const [first, last] = [stops[0], stops.at(-1)];
-      const at = document.activeElement;
-      if (e.shiftKey ? at === first || at === box : at === last) {
-        e.preventDefault();
-        (e.shiftKey ? last : first)?.focus();
-      }
+  box.addEventListener('keydown', e => fullscreenKey(box, e));
+}
+// A key while nothing in the view is chosen: the button pressed last has gone (its part closed, the song
+// changed), and the browser gives the keys to the page. Escape did nothing then.
+function strayFullscreenKey(e) {
+  const box = practiceFullscreen;
+  if (!box || box.inert || settingsOverlayEl || box.contains(e.target)) return;
+  fullscreenKey(box, e);
+}
+function fullscreenKey(box, e) {
+  if (e.key === 'Escape') {
+    e.stopPropagation();
+    // (One on its way to its button is closed already: this Escape is for the view.)
+    if (box.moreMenu?.open && box.moreMenu.dataset.closing !== 'true') {
+      if (typeof closeMoreMenu === 'function') closeMoreMenu(box.moreMenu);
+      else box.moreMenu.open = false;
+      box.moreMenu.querySelector(':scope > summary')?.focus();
+      return;
     }
-  });
+    if (box.queue) {
+      closeFullscreenQueue(box);
+      return;
+    }
+    closePracticeFullscreen();
+  } else if (e.key === 'Tab') {
+    // Round and round inside the view, over what can be seen (今の歌詞に戻る, the last one, is mostly hidden).
+    const stops = [...box.querySelectorAll('button:not(:disabled), summary, input, [tabindex]')].filter(
+      el => el.tabIndex >= 0 && el.checkVisibility({checkVisibilityCSS: true})
+    );
+    const [first, last] = [stops[0], stops.at(-1)];
+    const at = document.activeElement;
+    if (!box.contains(at) || (e.shiftKey ? at === first || at === box : at === last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first)?.focus();
+    }
+  }
 }
 // The song's artwork shown on the page now, to grow the fullscreen view's artwork out of (and to
 // shrink it back into): the Now Playing page's large one, else the top bar's, else the player bar's.
 function practiceCoverSource() {
+  if (typeof straightenCoverTilt === 'function') straightenCoverTilt(); // measured as it lies
   const picks = ['ytmusic-player-page ytmusic-player #song-image img', '.ytmls-am-lcd img.ytmls-am-art', YTM_BAR_COVER];
   for (const selector of picks) {
     for (const img of document.querySelectorAll(selector)) {

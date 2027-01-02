@@ -84,6 +84,15 @@ html.ytmls-am[data-ytmls-column] #ytmls-panel > #ytmls-tools:not(#_) {
   padding: 0;
   pointer-events: none;
 }
+/* Songs without lyrics at YouTube Music: ours are in a view of their own there (external-tab.js), over the
+   lyrics' column, so they are placed from it. */
+html.ytmls-am[data-ytmls-column] #ytmls-external-view:not(#_) {
+  overflow: visible;
+}
+html.ytmls-am[data-ytmls-column] #ytmls-external-view > #ytmls-panel > #ytmls-tools:not(#_) {
+  top: calc(68px - var(--look-lyrics-y));
+  left: 0;
+}
 html.ytmls-am[data-ytmls-column] #ytmls-panel > #ytmls-tools > :not(#_) {
   pointer-events: auto;
 }
@@ -93,12 +102,24 @@ html.ytmls-am[data-ytmls-look] #ytmls-panel #ytmls-helpful:not(#_) {
   left: 12px;
   right: 0;
   /* As high as 今の歌詞に戻る, so the words stay where they are when it comes. */
-  top: 40px;
+  top: 44px;
   min-height: 30px;
   pointer-events: none;
 }
 html.ytmls-am[data-ytmls-column] #ytmls-panel #ytmls-helpful > button {
   pointer-events: auto;
+}
+/* 歌詞候補 and "…" as high as the tabs beside them (38px). */
+html.ytmls-am[data-ytmls-column] #ytmls-panel > #ytmls-tools > .ytmls-tool-button {
+  min-height: 38px;
+  padding: 0 16px !important;
+  font-size: 13.5px !important;
+}
+html.ytmls-am[data-ytmls-column] #ytmls-panel > #ytmls-tools > #ytmls-more > .ytmls-more-dots-button:not(#_) {
+  width: 38px !important;
+  min-width: 38px !important;
+  height: 38px !important;
+  min-height: 38px !important;
 }
 /* With room between the tabs and 歌詞候補, 今の歌詞に戻る is beside 歌詞候補: the row itself, with where the
    lyrics came from let down to its place over them. Narrower, it stays under 歌詞候補 (clear of the tabs). */
@@ -106,6 +127,10 @@ html.ytmls-am[data-ytmls-column] #ytmls-panel #ytmls-helpful > button {
   html.ytmls-am[data-ytmls-look] #ytmls-panel #ytmls-helpful:not(#_):not(#_) {
     position: static;
     margin-left: 12px;
+  }
+  html.ytmls-am[data-ytmls-column] #ytmls-panel #ytmls-helpful > button.ytmls-tool-button {
+    min-height: 38px;
+    font-size: 13.5px !important;
   }
   html.ytmls-am[data-ytmls-look] #ytmls-panel #ytmls-helpful:not(#_) > :not(button) {
     position: relative;
@@ -130,6 +155,9 @@ html.ytmls-am[data-ytmls-column] #ytmls-panel > :is(#ytmls-tools-pane, #ytmls-tr
   width: calc(100% - 12px) !important;
 }
 /* That line reaches a little over the lyrics' area: panes open below it, and the lyrics are gone by it. */
+html.ytmls-am[data-ytmls-column='now'] #ytmls-external-view > #ytmls-panel > #ytmls-tools:not(#_) {
+  top: calc(108px - var(--look-lyrics-y));
+}
 html.ytmls-am[data-ytmls-column='now'] #ytmls-panel > :is(#ytmls-tools-pane, #ytmls-track-offset-popover):not(#_) {
   margin-top: 24px !important;
 }
@@ -242,7 +270,7 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-toolbar::a
 }
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open
   #ytmls-am
-  :is(.ytmls-am-toolbar, .ytmls-am-toolbar > *, .ytmls-am-left > *) {
+  :is(.ytmls-am-toolbar, .ytmls-am-left, .ytmls-am-right, .ytmls-am-lcd, .ytmls-am-capsule) {
   /* Only the buttons and the bars themselves: 曲／動画 of the page lies between them. */
   pointer-events: none;
 }
@@ -338,15 +366,15 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-star {
   grid-column: 2;
   right: auto;
   top: auto;
-  width: 30px;
-  height: 30px;
-  margin: 0 0 0 4px;
+  width: 34px;
+  height: 34px;
+  margin: -2px 0 -2px 4px;
   color: rgb(255 255 255 / 0.6);
   opacity: 1;
 }
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-star svg:not(#_) {
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
 }
 /* The position. */
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-progress {
@@ -381,7 +409,7 @@ html.ytmls-switch-lens.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .y
 html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-time {
   top: 88px;
   bottom: auto;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 16px;
   color: rgb(255 255 255 / 0.74);
   opacity: 1;
@@ -494,7 +522,7 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-volume .yt
 
 /* ---------- ジャケットの下にまとめる ---------- */
 html.ytmls-am[data-ytmls-look-av='title'].ytmls-am-page-open #ytmls-am .ytmls-am-star {
-  margin-top: 12px;
+  margin-top: 10px;
 }
 html.ytmls-am[data-ytmls-look-av='title'] ytmusic-player-page #main-panel ytmusic-av-toggle:not(#_) {
   left: calc(var(--look-x) + var(--look-w)) !important;
@@ -620,18 +648,60 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
   overflow: hidden;
   pointer-events: none;
 }
+/* Its colours, very soft, under it and on into the lyrics (coverColors): it melts into them. */
+.ytmls-full-melt-glow {
+  position: absolute;
+  top: calc(50vh - var(--melt-size) / 2);
+  left: 0;
+  z-index: -1;
+  width: calc(var(--melt-size) * 2);
+  height: var(--melt-size);
+  pointer-events: none;
+  mask-image: linear-gradient(
+    90deg,
+    #000 44vw,
+    rgb(0 0 0 / 0.9) 52vw,
+    rgb(0 0 0 / 0.5) 73vw,
+    rgb(0 0 0 / 0.12) 88vw,
+    transparent 98vw
+  );
+}
+/* 背景の明るさ: these colours are a part of the background too (a still layer: worked out once). */
+html[data-ytmls-backdrop='dim'] .ytmls-full-melt-glow {
+  filter: brightness(0.62);
+}
+.ytmls-full-melt-colors {
+  opacity: 0.92;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+:is(.ytmls-full-melt, .ytmls-full-melt-glow, .ytmls-full-cover-copy.is-melted) {
+  --melt-size: min(100vh, 60vw);
+}
 /* Clear up to near the lyrics, then gone where they start (--melt-to; 50% is the artwork's left edge in the mask),
    in windows of any shape: white artwork behind the first letters would hide them. */
 :is(.ytmls-full-melt, .ytmls-full-cover-copy.is-melted) {
-  --melt-size: min(100vh, 60vw);
   --melt-to: min(48vw, var(--melt-size) - 3.5vw);
+  /* An S curve with many steps: with a few straight ones their joints showed as upright lines. */
+  --melt-end: 3.5vw;
+  --melt-width: 17vw;
   --melt-edge: linear-gradient(
     90deg,
-    #000 calc(50% + var(--melt-to) - 17vw),
-    rgb(0 0 0 / 0.86) calc(50% + var(--melt-to) - 11.8vw),
-    rgb(0 0 0 / 0.5) calc(50% + var(--melt-to) - 5.8vw),
-    rgb(0 0 0 / 0.12) calc(50% + var(--melt-to)),
-    transparent calc(50% + var(--melt-to) + 3.5vw)
+    #000 calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 1),
+    rgb(0 0 0 / 0.995) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.9167),
+    rgb(0 0 0 / 0.965) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.8333),
+    rgb(0 0 0 / 0.896) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.75),
+    rgb(0 0 0 / 0.79) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.6667),
+    rgb(0 0 0 / 0.653) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.5833),
+    rgb(0 0 0 / 0.5) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.5),
+    rgb(0 0 0 / 0.347) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.4167),
+    rgb(0 0 0 / 0.21) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.3333),
+    rgb(0 0 0 / 0.104) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.25),
+    rgb(0 0 0 / 0.035) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.1667),
+    rgb(0 0 0 / 0.005) calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0.0833),
+    transparent calc(50% + var(--melt-to) + var(--melt-end) - var(--melt-width) * 0)
   );
   mask-image: var(--melt-edge);
   mask-position: 100% 0;
@@ -646,8 +716,24 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
       100% 100%;
     mask-composite: intersect;
   }
+  .ytmls-full-melt-glow {
+    mask-image:
+      linear-gradient(90deg, #000 44vw, rgb(0 0 0 / 0.5) 73vw, transparent 98vw),
+      linear-gradient(transparent, #000 22%, #000 78%, transparent);
+    mask-composite: intersect;
+  }
 }
-#ytmls-fullscreen .ytmls-full-melt > .ytmls-full-cover {
+/* After the mouse by a few pixels (cover-tilt.js). */
+.ytmls-cover-drifting > :is(.ytmls-full-cover, .ytmls-full-melt-soft, .ytmls-cover-ghost) {
+  translate: var(--drift, 0);
+  scale: var(--drift-size, 1);
+  will-change: translate, scale;
+}
+.ytmls-full-melt-copy {
+  position: absolute;
+  object-fit: cover;
+}
+:is(#ytmls-fullscreen .ytmls-full-melt > .ytmls-full-cover, .ytmls-full-melt-copy) {
   width: 100%;
   height: 100%;
   border-radius: 0;
@@ -656,6 +742,39 @@ html.ytmls-am[data-ytmls-look].ytmls-am-page-open #ytmls-am .ytmls-am-upnext:not
 .ytmls-full-cover-copy.is-melted {
   z-index: -1;
   border-radius: 0;
+}
+/* ぼかして溶かす: the blurred picture (blurFullscreenMelt) comes in only a step before the
+   lyrics: up to there the artwork is to be seen as it is. */
+:is(.ytmls-full-melt, .ytmls-full-cover-copy):has(> .ytmls-full-melt-soft) {
+  --melt-end: 2.5vw;
+  --melt-width: 11.5vw;
+}
+.ytmls-full-melt-soft {
+  --soft-width: 6.5vw;
+  position: absolute;
+  inset: 0;
+  z-index: 2; /* over the last cover, fading out (.ytmls-cover-ghost) */
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(
+    90deg,
+    transparent calc(var(--melt-to) - 2.5vw - var(--soft-width) * 1),
+    rgb(0 0 0 / 0.005) calc(var(--melt-to) - 2.5vw - var(--soft-width) * 0.9167),
+    rgb(0 0 0 / 0.035) calc(var(--melt-to) - 2.5vw - var(--soft-width) * 0.8333),
+    rgb(0 0 0 / 0.104) calc(var(--melt-to) - 2.5vw - var(--soft-width) * 0.75),
+    rgb(0 0 0 / 0.21) calc(var(--melt-to) - 2.5vw - var(--soft-width) * 0.6667),
+    rgb(0 0 0 / 0.347) calc(var(--melt-to) - 2.5vw - var(--soft-width) * 0.5833),
+    rgb(0 0 0 / 0.5) calc(var(--melt-to) - 2.5vw - var(--soft-width) * 0.5),
+    rgb(0 0 0 / 0.653) calc(var(--melt-to) - 2.5vw - var(--soft-width) * 0.4167),
+    rgb(0 0 0 / 0.79) calc(var(--melt-to) - 2.5vw - var(--soft-width) * 0.3333),
+    rgb(0 0 0 / 0.896) calc(var(--melt-to) - 2.5vw - var(--soft-width) * 0.25),
+    rgb(0 0 0 / 0.965) calc(var(--melt-to) - 2.5vw - var(--soft-width) * 0.1667),
+    rgb(0 0 0 / 0.995) calc(var(--melt-to) - 2.5vw - var(--soft-width) * 0.0833),
+    #000 calc(var(--melt-to) - 2.5vw - var(--soft-width) * 0)
+  );
+}
+.ytmls-full-cover[hidden] ~ .ytmls-full-melt-soft {
+  display: none;
 }
 /* Without lyrics (and while they are looked for) their place has the note, about where the line being
    sung would be: as high as the list leaves between its spaces. */
@@ -704,4 +823,42 @@ html.ytmls-extra-motion-disabled.ytmls-am[data-ytmls-look].ytmls-am-page-open
     :is(.ytmls-am-lcd, .ytmls-am-controls, .ytmls-am-volume, .ytmls-am-upnext, .ytmls-am-close):not(#_) {
     animation: none;
   }
+}
+
+/* ---------- 触っていない間は歌詞だけにする (page-quiet.js) ----------
+   Each part fades by itself: on the box around them, their glass could not blur what is behind it and
+   went black on the way. (Every part by name: see the spinner's rule in apple-shell.css.) */
+html.ytmls-am.ytmls-am-page-open
+  :is(
+    ytmusic-player-page #side-panel tp-yt-paper-tabs,
+    #ytmls-tools > :is(#ytmls-helpful, .ytmls-tool-button, #ytmls-practice-load-status, #ytmls-reading-status),
+    #ytmls-more > summary,
+    .ytmls-am-close,
+    .ytmls-am-account
+  ):not(#_):not(#_) {
+  transition:
+    opacity var(--page-quiet-s, 0.25s) ease,
+    transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.2s,
+    color 0.16s,
+    filter 0.2s !important;
+}
+html.ytmls-am.ytmls-am-page-open.ytmls-page-quiet
+  :is(
+    ytmusic-player-page #side-panel tp-yt-paper-tabs,
+    #ytmls-tools > :is(#ytmls-helpful, .ytmls-tool-button, #ytmls-practice-load-status, #ytmls-reading-status),
+    #ytmls-more > summary
+  ):not(#_):not(#_),
+html.ytmls-am[data-ytmls-look].ytmls-am-page-open.ytmls-page-quiet
+  :is(.ytmls-am-close, .ytmls-am-account):not(#_):not(#_) {
+  --page-quiet-s: 0.9s;
+  opacity: 0 !important; /* the buttons are held at 1 (liquid-glass.css) */
+  pointer-events: none !important;
+}
+
+/* ---------- 次のコンテンツ ----------
+   The list begins where the tabs over it (and the lyrics) do. */
+html.ytmls-am[data-ytmls-column] ytmusic-player-page #side-panel ytmusic-tab-renderer:not(.ytmls-replaced):not(#_) {
+  box-sizing: border-box;
+  padding-left: 12px;
 }

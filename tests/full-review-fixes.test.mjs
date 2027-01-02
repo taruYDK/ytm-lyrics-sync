@@ -173,7 +173,7 @@ test('close crosses leave whole pixels on each side (an odd gap drew them half a
     /\.ytmls-full-close:not\(#_\) \{\n  display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px;/
   );
   assert.match(glass, /\.ytmls-full-close:not\(#_\) svg \{ display: block; width: 12px; height: 12px; \}/);
-  assert.match(glass, /\.ytmls-track-offset-close\):not\(#_\) svg \{ width: 10px; height: 10px; \}/);
+  assert.match(glass, /\.ytmls-track-offset-close\):not\(#_\) svg \{ width: 12px; height: 12px; \}/);
   assert.match(style, /\.ytmls-settings-close svg \{ display: block; width: 10px; height: 10px; \}/);
 });
 
@@ -296,7 +296,7 @@ test('fullscreen idle: the controls fade, a hairline shows the progress, and idl
   assert.match(now, /box\.nowTimeline = fullscreenNowPart\('div', 'ytmls-full-timeline',/);
   assert.match(
     shell,
-    /#ytmls-fullscreen\.ytmls-full-mac\.ytmls-full-idle :is\(\.ytmls-full-progress, \.ytmls-full-transport, \.ytmls-full-foot, \.ytmls-full-next\) \{ opacity: 0; pointer-events: none;/
+    /#ytmls-fullscreen\.ytmls-full-mac\.ytmls-full-idle :is\(\.ytmls-full-progress, \.ytmls-full-transport, \.ytmls-full-foot, \.ytmls-full-next, \.ytmls-full-star\) \{ opacity: 0; pointer-events: none;/
   );
   assert.match(shell, /#ytmls-fullscreen\.ytmls-full-idle > \.ytmls-full-timeline \{ opacity: 1;/);
   // The first wake() runs while the view is built, before it is the open view: it must still start the timer.
@@ -371,7 +371,10 @@ test('歌詞の中を探す: lines with the word, width/case/kana-insensitive, p
   vm.runInContext(panel.slice(start, end), c);
   assert.equal(c.lyricsFindKey('ヒトツ'), c.lyricsFindKey('ひとつ'));
   assert.equal(c.lyricsFindKey('ＡＢＣ'), 'abc');
-  assert.match(panel, /row\.addEventListener\("click", \(\) => \{ listEl\?\.children\[index\]\?\.click\(\); \}\);/);
+  assert.match(
+    panel,
+    /row\.addEventListener\("click", \(\) => \{ lyricsFindPressed = key; listEl\?\.children\[index\]\?\.click\(\); lyricsFindPressed = ""; \}\);/
+  );
 });
 
 test('歌詞の中を探す: when other lyrics come while it is open, the results are found again in them', () => {
@@ -424,7 +427,10 @@ test('歌詞の中を探す: when other lyrics come while it is open, the result
 
 test('fullscreen without lyrics: the artwork and controls in the middle, a quiet note under them', () => {
   const practice = featureSource('practice');
-  assert.match(practice, /updateFullscreenNoLyrics\(box,!STATE\.lines\.length&&!STATE\.isSearching\);/);
+  assert.match(
+    practice,
+    /updateFullscreenNoLyrics\(box,!STATE\.lines\.length&&\(!STATE\.isSearching\|\|Boolean\(box\.noLyrics\)\)\);/
+  );
   // Moving between the two layouts glides (measured before and after, then let go).
   assert.match(practice, /el\.animate\(\[\{translate:`\$\{dx\}px \$\{dy\}px`\},\{translate:'0px 0px'\}\]/);
   assert.match(
@@ -488,6 +494,7 @@ test('settings page: names say what they change, and the search also finds the o
     '歌詞の見た目',
     '歌詞のスクロール',
     '画面・背景・動き',
+    '音・動画',
     '歌詞の入手先',
     'データ・更新',
     '歌っている行だけくっきり',
@@ -741,7 +748,7 @@ test('fullscreen "…" menu: the panel\'s own menu moves into the view and back;
   // Esc closes the open menu, not the view.
   assert.match(
     practice,
-    /if\(box\.moreMenu\?\.open\)\{if\(typeof closeMoreMenu==='function'\)closeMoreMenu\(box\.moreMenu\);/
+    /if\(box\.moreMenu\?\.open&&box\.moreMenu\.dataset\.closing!=='true'\)\{if\(typeof closeMoreMenu==='function'\)closeMoreMenu\(box\.moreMenu\);/
   );
   const css = read('extension/styles/style.css');
   assert.match(
@@ -762,15 +769,12 @@ test('fullscreen song change: title and artist come in from 96%, the cover grows
   );
 });
 
-test("line press: a glass sheen across the line and a small bounce; pause: the lyrics settle over the sound's fade", () => {
+test("line press: light from where it was pressed, and the line sinks a little; pause: the lyrics settle over the sound's fade", () => {
   assert.match(
     read('src/content/player-motion.js'),
-    /row\.animate\(\[\{scale: '1'\}, \{scale: '1\.025', offset: \.35\}, \{scale: '1'\}\]/
+    /row\.animate\(\[\{scale: '1'\}, \{scale: '\.97', offset: \.3\}, \{scale: '1'\}\]/
   );
-  assert.match(
-    read('extension/styles/extra-motion.css'),
-    /linear-gradient\(90deg, transparent, rgb\(255 255 255 \/ \.16\), transparent\);/
-  );
+  assert.match(read('extension/styles/extra-motion.css'), /\.ytmls-seek-sheen > i \{[^}]*radial-gradient\(/);
   assert.match(read('extension/page/space-playback.js'), /setProperty\('--ytmls-pause-fade', `\$\{fadeMs\}ms`\)/);
   const css = read('extension/styles/apple-shell.css');
   assert.match(
@@ -825,7 +829,7 @@ test('fullscreen "…" menu goes back to the panel also when the panel is off th
 test("line press sheen: its own small element, not the line's ::after (the time shown over the line under the pointer)", () => {
   const motion = read('src/content/player-motion.js');
   assert.match(motion, /sheen\.className = 'ytmls-seek-sheen';/);
-  assert.match(motion, /const animation = sheen\.animate\(\[/);
+  assert.match(motion, /const animation = light\.animate\(\[/);
   assert.doesNotMatch(motion, /pseudoElement: '::after'/);
   const css = read('extension/styles/extra-motion.css');
   assert.match(css, /\.ytmls-seek-flash > \.ytmls-seek-sheen \{/);

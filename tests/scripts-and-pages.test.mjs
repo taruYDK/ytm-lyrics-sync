@@ -120,7 +120,7 @@ test('Lyrics panes: Mac dialog button order, red delete actions, a plain file bu
   assert.match(panel, /className: 'ytmls-local-lrc-file',\s*hidden: true,/);
   assert.match(
     read('src/content/readings.js'),
-    /\{className: 'ytmls-reading-actions'\}, pillField\('ruby', reading\), reset, save\)/
+    /\{className: 'ytmls-reading-actions'\}, pillField\('ruby', reading\), buildReadingScope\(\), reset, save\)/
   );
   assert.match(read('extension/styles/liquid-glass.css'), /> \.ytmls-actions-end \{ margin-left: auto; \}/);
 });
@@ -525,7 +525,7 @@ test('labels centred by their ink (ink-center.js): loaded everywhere, measures t
   assert.match(js, /if \(known && known\.key === key\) return \{top: known\.top\};/);
   assert.match(
     js,
-    /addEventListener\?\.\('loadingdone', \(\) => \{ inks\.clear\(\); measured = new WeakMap\(\); schedule\(\); \}\);/,
+    /addEventListener\?\.\('loadingdone', \(\) => \{ inks\.clear\(\); measured = new WeakMap\(\); alike\.clear\(\); schedule\(\); \}\);/,
     'a font arriving measures again'
   );
 });

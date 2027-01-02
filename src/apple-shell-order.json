@@ -3,10 +3,13 @@
   "controls.js",
   "sidebar.js",
   "now-playing.js",
+  "hold-scan.js",
   "toolbar.js",
   "ambient.js",
   "album-buttons.js",
   "video.js",
   "player-looks.js",
+  "cover-flight.js",
+  "page-tint.js",
   "page.js"
 ]

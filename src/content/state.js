@@ -29,6 +29,8 @@ const PAGE_SETTINGS = [
   'lineFill',
   'prefetchNextLyrics',
   'outroNextSong',
+  'quietPage',
+  'shuffleOpens',
   'showAvToggle',
   'playerLook',
   'fullscreenVideoLook',
@@ -37,6 +39,7 @@ const PAGE_SETTINGS = [
   'fullscreenFontScale',
   'lyricsWeight',
   'lyricsSpacing',
+  'backdropLight',
   'providerOrder',
   'providerEnabled'
 ];

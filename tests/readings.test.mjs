@@ -6,6 +6,8 @@ import {fileURLToPath} from 'node:url';
 import {
   englishPhonesToKana,
   englishReadingRanges,
+  romajiLines,
+  romajiToHiragana,
   japaneseReadingRanges,
   readingPartsForFragment,
   toReadingHiragana,
@@ -34,6 +36,68 @@ test('readings: English words, contractions, punctuation and unknown words', () 
   assert.equal(englishPhonesToKana('D R IY1 M'), 'ドリーム');
   assert.equal(englishPhonesToKana('UNKNOWN'), '');
   assert.equal(Object.keys(dictionary).length > 100000, true);
+});
+test('readings: Japanese in Latin letters is read in hiragana, English in the same song as English', () => {
+  const song = [
+    'Koketsu ni hairanai',
+    'Ame nara HARERUYA',
+    'Karaoke waridaka nani sore?',
+    'Sonna no zettai zettai taberenai!!',
+    'Sakura saki (Sakura saki)',
+    'Baby, kimi ga suki',
+    'I love you so much'
+  ];
+  const lines = romajiLines(song, dictionary);
+  const read = text =>
+    englishReadingRanges(text, dictionary, lines.has(text))
+      .map(r => r.reading)
+      .join(' ');
+  assert.equal(read(song[0]), 'こけつ に はいらない');
+  assert.equal(read(song[1]), 'あめ なら はれるや');
+  assert.equal(read(song[3]), 'そんな の ぜったい ぜったい たべれない');
+  assert.equal(read('Baby, kimi ga suki'), 'ベイビー きみ が すき');
+  assert.equal(read('I love you so much'), 'アイ ラブ ユー ソー マチ');
+  const mixed = text =>
+    englishReadingRanges(text, dictionary, true)
+      .map(r => r.reading)
+      .join(' ');
+  assert.equal(mixed('Kimi to one more night'), 'きみ と ナイト', 'English words that look Japanese get none');
+  assert.equal(mixed('Kyō mo café'), 'きょう も');
+  for (const other of [
+    ['Take me home to Aozora', 'Nanana, nanana, ohh', 'We are one', 'So go, go, go', 'Never let me go'],
+    ['君と no no no', 'Go! Go! 走れ'],
+    [
+      'Nel blu dipinto di blu',
+      'Volare, cantare',
+      'Felice di stare lassu',
+      'Penso che un sogno cosi non ritorni mai piu'
+    ]
+  ]) {
+    assert.equal(romajiLines(other, dictionary).size, 0, other[0]);
+  }
+});
+test('readings: romaji of every spelling in hiragana', () => {
+  for (const [word, kana] of Object.entries({
+    zettai: 'ぜったい',
+    onna: 'おんな',
+    "kon'ya": 'こんや',
+    shinnai: 'しんない',
+    kyou: 'きょう',
+    syashin: 'しゃしん',
+    matchi: 'まっち',
+    zasshi: 'ざっし',
+    jya: 'じゃ',
+    tsuzuku: 'つずく',
+    shimbun: 'しんぶん',
+    furu: 'ふる',
+    wo: 'を',
+    hyaku: 'ひゃく',
+    tōkyō: 'とうきょう',
+    love: '',
+    street: ''
+  })) {
+    assert.equal(romajiToHiragana(word), kana, word);
+  }
 });
 test('readings: Japanese okurigana stays outside ruby and timed fragments preserve all text', () => {
   const text = '今日も歩く';

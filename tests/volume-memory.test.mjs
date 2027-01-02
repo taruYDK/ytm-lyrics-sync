@@ -153,3 +153,14 @@ test('volume memory: remembers from the first sight when nothing is saved yet; m
     ['set-volume', 'toggle-mute']
   );
 });
+
+test('volume memory: a change while a song plays is saved, though the player reports it many times a second', () => {
+  const h = harness();
+  h.snap(50);
+  h.tick(600);
+  for (let i = 0; i < 30; i++) {
+    h.snap(20);
+    h.tick(34);
+  }
+  assert.equal(h.own().volume, 20);
+});

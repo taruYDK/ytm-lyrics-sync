@@ -135,8 +135,19 @@ function fitPlayerPage() {
     !root.classList.contains('ytmls-reopening');
   clearTimeout(pageFitTimer);
   if (open !== root.classList.contains('ytmls-am-page-open')) markPageMoving();
-  if (open) fitPlayerLook();
   root.classList.toggle('ytmls-am-page-open', open);
+  markFullOverVideo();
+  // Everything is measured first and written afterwards: measuring in between made the browser work
+  // out the styles and the layout four times over, just as the page began to open.
+  let shift = 0;
+  let left = 0;
+  let width = '';
+  if (open) {
+    shift = parseFloat(page.style.getPropertyValue('--ytmls-am-page-shift')) || 0;
+    left = layoutLeft(page);
+    width = `${document.documentElement.clientWidth}px`;
+    fitPlayerLook();
+  }
   // The lyric line in the toolbar follows at once (its update stops while paused).
   try {
     updateProgress();
@@ -174,10 +185,8 @@ function fitPlayerPage() {
     }
     return;
   }
-  const shift = parseFloat(page.style.getPropertyValue('--ytmls-am-page-shift')) || 0;
-  const next = Math.max(0, shift + layoutLeft(page));
+  const next = Math.max(0, shift + left);
   if (Math.abs(next - shift) > 0.5) page.style.setProperty('--ytmls-am-page-shift', `${Math.round(next)}px`);
-  const width = `${document.documentElement.clientWidth}px`;
   if (page.style.getPropertyValue('--ytmls-am-page-width') !== width) {
     page.style.setProperty('--ytmls-am-page-width', width);
   }
@@ -332,7 +341,7 @@ let browseKindAt = new WeakMap();
 // A page element YouTube Music reuses for the next page is asked again at once.
 let navigatedAt = -1e9;
 addEventListener(
-  'yt-navigate-finish',
+  'ytmls-page-changed',
   () => {
     browseKindAt = new WeakMap();
     navigatedAt = performance.now();
@@ -340,11 +349,12 @@ addEventListener(
   true
 );
 // Moving to another page (home, an album, a search …): the new page rises a little into place and
-// fades in, as Apple Music's pages do. Only the page shown is moved, once, for a third of a second;
+// fades in, as Apple Music's pages do. Only the page shown is moved, once, for a quarter of a second;
 // not while the Now Playing page covers it.
 addEventListener(
-  'yt-navigate-finish',
-  () => {
+  'ytmls-page-changed',
+  event => {
+    if (!event.detail?.drawn) return;
     if (!root.classList.contains('ytmls-am') || motionStill() || layoutEl()?.hasAttribute('player-page-open')) return;
     requestAnimationFrame(() => {
       const page = [
@@ -355,10 +365,11 @@ addEventListener(
       if (!page || typeof page.animate !== 'function') return;
       page.animate(
         [
-          {opacity: 0, transform: 'translateY(14px)'},
+          // A cover on its way there (cover-flight.js) needs its place to stand still.
+          {opacity: 0, transform: coverFlying() ? 'none' : 'translateY(14px)'},
           {opacity: 1, transform: 'none'}
         ],
-        {duration: 340, easing: 'cubic-bezier(.2, .8, .3, 1)'}
+        {duration: 240, easing: 'cubic-bezier(.2, .8, .3, 1)'}
       );
     });
   },
@@ -400,10 +411,12 @@ function putPageBack() {
     'ytmls-am-autohide',
     'ytmls-am-side-peek',
     'ytmls-am-video-full',
-    'ytmls-am-video-side'
+    'ytmls-am-video-side',
+    'ytmls-full-over-video'
   );
   all('ytmusic-player-page').forEach(page => VIDEO_VARS.forEach(name => page.style.removeProperty(name)));
   all('.ytmls-am-album-actions').forEach(box => box.remove());
+  removePageTint();
   if (fullscreenAmbient) {
     updateAmbient();
   } else {
@@ -466,7 +479,7 @@ function showLayout(layout) {
     root.classList.remove('ytmls-am-drawer-open');
   }
   if (!ui.sideToggle) return;
-  ui.sideToggle.hidden = !guideButton() || layout.side < 40;
+  setHidden(ui.sideToggle, !guideButton() || layout.side < 40);
   const label = layout.side >= 160 ? 'サイドバーを狭くする' : 'サイドバーを広げる';
   if (ui.sideToggle.getAttribute('aria-label') !== label) ui.sideToggle.setAttribute('aria-label', label);
 }
@@ -504,6 +517,7 @@ function refreshMeasured() {
   watchCover();
   tidyToasts();
   ensureAlbumActions();
+  updatePageTint();
   watchPlayerPage();
   // Only when something it depends on changed (the page opening or closing calls it through the
   // observer): it reads positions, which made the browser lay the large page out every 700ms.
@@ -523,7 +537,8 @@ function refreshMeasured() {
     lastFitKey = fitKey;
     fitPlayerPage();
   }
-  fitPlayerLook();
+  // Not laid out under the fullscreen lyrics (fitted again as they close: ytmlsFullscreenVideoSync).
+  if (!root.classList.contains('ytmls-fullscreen-still')) fitPlayerLook();
   fitVideo(page);
   updatePlayState();
 }
@@ -553,7 +568,7 @@ function start() {
       startProgress();
     }
   });
-  window.addEventListener('yt-navigate-finish', queueRefresh, true);
+  window.addEventListener('ytmls-page-changed', queueRefresh, true);
 }
 
 chrome.storage.sync?.get({enabled: true}, stored => {

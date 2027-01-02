@@ -38,6 +38,8 @@
   let metadataPlayer = null;
   let paused = false;
   let watchedMedia = null;
+  let songSeen = '';
+  let songSeenAt = -Infinity;
   const bridgeTranslators = new Map();
   const bridgeTranslatorsInUse = new Map(); // source → translations running
   // ---------- 曲ごとの音量をそろえる ----------
@@ -310,6 +312,10 @@
     readMetadata(player, sampledAt, forceMetadata);
     const media = findMedia(player);
     const videoId = String(metadata?.video_id || '');
+    if (videoId !== songSeen) {
+      songSeen = videoId;
+      songSeenAt = sampledAt;
+    }
     const {currentTime, timeSource} = readTime(player, media);
     const duration = readNumber(() => player.getDuration());
     const playerState = readNumber(() => player.getPlayerState());
@@ -364,6 +370,7 @@
     Object.entries({
       'reload-page': reloadPage,
       'queue-info': sendQueueInfo,
+      'queue-undo': undoRemoval,
       'play-header': playHeader,
       search: openSearch,
       'play-song': playSong,
@@ -451,6 +458,112 @@
     location.reload();
   }
 
+  // ---------- 次のコンテンツ：「キューから削除」を元に戻す ----------
+  // YouTube Music's queue drops the song and keeps nothing of it. Each one is kept here with the songs that
+  // stood before and after it, for as long as the extension offers to put it back (src/content/queue-undo.js).
+  let removals = [];
+  const songOf = item =>
+    item?.playlistPanelVideoRenderer ||
+    item?.playlistPanelVideoWrapperRenderer?.primaryRenderer?.playlistPanelVideoRenderer;
+  // The number YouTube Music gave the song in this queue (the same song twice has two), with the song itself:
+  // another list's numbers begin anew.
+  const numberOf = item => {
+    const {index, videoId} = songOf(item)?.navigationEndpoint?.watchEndpoint || {};
+    return index === undefined ? undefined : `${index}/${videoId}`;
+  };
+  const queueParts = queue => {
+    const state = queue.store.getState();
+    return {
+      songs: state.queue.items || [],
+      automix: state.queue.automixItems || [],
+      casting: state.castConnectionState === 'CONNECTED'
+    };
+  };
+  function noteRemoval(before, after) {
+    const part = ['songs', 'automix'].find(name => after[name].length === before[name].length - 1);
+    if (!enabled || !part || after.casting || !after.songs.length) return;
+    const list = before[part];
+    const at = list.findIndex((item, i) => numberOf(item) !== numberOf(after[part][i]));
+    const song = songOf(list[at]);
+    if (numberOf(list[at]) === undefined) return;
+    removals.push({part, item: list[at], at, left: numberOf(list[at - 1]), right: numberOf(list[at + 1])});
+    const title = song.title?.runs?.map(run => run.text).join('') || song.title?.simpleText || '';
+    post({type: 'queue-removed', payload: {title}});
+  }
+  // Taken hold of at the first press in a song's menu: the queue is not there from the start.
+  function watchRemovals() {
+    const queue = document.querySelector('ytmusic-player-queue')?.queue;
+    if (typeof queue?.removeItem !== 'function' || Object.hasOwn(queue, 'removeItem')) return;
+    const original = queue.removeItem;
+    queue.removeItem = function (...args) {
+      let before = null;
+      try {
+        before = queueParts(this);
+      } catch (_) {}
+      const result = original.apply(this, args);
+      try {
+        if (before) noteRemoval(before, queueParts(this));
+      } catch (_) {}
+      return result;
+    };
+  }
+  listen.call(
+    document,
+    'click',
+    event => {
+      if (enabled && event.target?.closest?.('ytmusic-menu-popup-renderer')) watchRemovals();
+    },
+    true
+  );
+  // A song that was playing when it was removed comes back as one that is not.
+  function notPlaying(item) {
+    const mark = song => song && {...song, selected: false};
+    const wrapper = item.playlistPanelVideoWrapperRenderer;
+    if (!wrapper) return {...item, playlistPanelVideoRenderer: mark(item.playlistPanelVideoRenderer)};
+    const primary = wrapper.primaryRenderer;
+    return {
+      ...item,
+      playlistPanelVideoWrapperRenderer: {
+        ...wrapper,
+        primaryRenderer: {...primary, playlistPanelVideoRenderer: mark(primary.playlistPanelVideoRenderer)}
+      }
+    };
+  }
+  // The last one removed first, so each finds its neighbours again. forget: the offer is over.
+  function undoRemoval(payload) {
+    const all = removals;
+    removals = [];
+    if (payload?.forget) return;
+    const queue = document.querySelector('ytmusic-player-queue')?.queue;
+    for (const {part, item, at, left, right} of all.reverse()) {
+      try {
+        const now = queueParts(queue);
+        const numbers = now[part].map(numberOf);
+        if (now.casting || numbers.includes(numberOf(item))) continue;
+        // Shuffled or moved since: beside the song it stood after, or before.
+        const after = left === undefined ? -1 : numbers.indexOf(left);
+        const before = right === undefined ? -1 : numbers.indexOf(right);
+        if (after < 0 && before < 0 && numbers.length) continue; // another list by now
+        const index = after >= 0 ? after + 1 : before >= 0 ? before : Math.min(at, numbers.length);
+        const nextQueueItemId = queue.store.getState().queue.nextQueueItemId;
+        if (part === 'songs') {
+          queue.store.dispatch({
+            type: 'ADD_ITEMS',
+            payload: {items: [notPlaying(item)], index, shouldAssignIds: false, nextQueueItemId}
+          });
+        } else {
+          const automixItems = now.automix.slice();
+          automixItems.splice(index, 0, item);
+          queue.store.dispatch({
+            type: 'REPLACE_AUTOMIX_ITEMS',
+            payload: {automixItems, shouldAssignIds: false, nextQueueItemId}
+          });
+        }
+      } catch (_) {
+        // The queue is as it was.
+      }
+    }
+  }
   // The queue's songs (the Mac-style Up Next panel): YouTube Music loads their pictures only when
   // the queue is on screen, so the picture addresses and video ids come from its own item data.
   function sendQueueInfo() {
@@ -491,9 +604,16 @@
   // The album / playlist page's red "再生" (the Mac-style screen): plays the list from its first
   // song through the endpoint YouTube Music keeps on the header's own round play button. Pressing
   // that button instead only paused and resumed when the list was the one already playing.
-  // With payload.shuffle, the header's "シャッフル再生" (in its ⋮ menu's data, so the menu is not
-  // opened: pressing a menu item from outside did not take, and the menu stayed open).
+  // With payload.shuffle, YouTube Music's own "シャッフル再生": as the header's ⋮ menu has it in its data
+  // (the menu is not opened: it stayed open), else the same made for this list. (A list of one's own has
+  // a round button instead, which gets its command from elsewhere: pressed from here, nothing played.)
+  // YouTube Music's own lists (RD…) take another word for it: with the other's, no song came back.
+  const shuffleParams = list => (/^RD/.test(list) ? 'wAEB8gECGAE%3D' : 'wAEB8gECKAE%3D');
   function playHeader(payload) {
+    if (payload?.shuffle && shuffleLoaded()) {
+      post({type: 'play-header-result', payload: {id: payload.id, ok: true, here: true}});
+      return;
+    }
     navigate('play-header-result', payload, () => {
       const header = document.querySelector(
         'ytmusic-browse-response:not([hidden]) :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)'
@@ -503,12 +623,104 @@
         const target = header.querySelector('ytmusic-play-button-renderer');
         return {target, endpoint: rendererData(target)?.playNavigationEndpoint};
       }
-      for (const target of [header, ...header.querySelectorAll('ytmusic-menu-renderer')]) {
-        const endpoint = findShuffle(rendererData(target));
-        if (endpoint) return {target, endpoint};
+      const found = [header, ...header.querySelectorAll('ytmusic-menu-renderer')]
+        .map(at => findShuffle(rendererData(at)))
+        .find(Boolean);
+      // With payload.closed, YouTube Music's own word for "do not open the page of the song playing".
+      const shuffled = endpoint => ({
+        target: header,
+        endpoint: !payload.closed
+          ? endpoint
+          : {
+              ...endpoint,
+              watchPlaylistEndpoint: {
+                ...endpoint.watchPlaylistEndpoint,
+                watchPlaylistEndpointMusicConfig: {
+                  ...endpoint.watchPlaylistEndpoint.watchPlaylistEndpointMusicConfig,
+                  suggestedInitialPlayerMode: 'MUSIC_WATCH_PLAYER_MODE_COLLAPSED'
+                }
+              }
+            }
+      });
+      if (found?.watchPlaylistEndpoint) return shuffled(found);
+      // Never one with a song in it (watchEndpoint): when that song is in the queue already, YouTube Music
+      // only goes to it, and the second press did not shuffle.
+      const play = rendererData(header.querySelector('ytmusic-play-button-renderer'))?.playNavigationEndpoint;
+      const playlistId =
+        found?.watchEndpoint.playlistId ||
+        (play?.watchEndpoint || play?.watchPlaylistEndpoint)?.playlistId ||
+        new URLSearchParams(location.search).get('list');
+      if (playlistId) {
+        return shuffled({watchPlaylistEndpoint: {playlistId, params: shuffleParams(playlistId)}});
       }
       return null;
     });
+  }
+  // Loading a song, the player asks for its own width and height over twenty times, and each time the
+  // browser styled the whole page anew (seconds in all). They do not change meanwhile: measured once.
+  function withPlayerSizeKept(work) {
+    const player = document.getElementById('movie_player');
+    const sizes = player ? {clientWidth: player.clientWidth, clientHeight: player.clientHeight} : {};
+    try {
+      for (const [name, value] of Object.entries(sizes)) {
+        Object.defineProperty(player, name, {configurable: true, value});
+      }
+      work();
+    } finally {
+      for (const name of Object.keys(sizes)) delete player[name];
+    }
+  }
+  // The open list is the queue already: shuffled here, on to another song at once. Asked for anew, YouTube
+  // Music emptied the queue first, and it was silent for seconds. Only when the queue has every song of
+  // the page's list and no other (a song added or removed since: asked for anew).
+  function shuffleLoaded() {
+    try {
+      const page = document.querySelector('ytmusic-browse-response:not([hidden])');
+      const queue = document.querySelector('ytmusic-player-queue')?.queue;
+      const state = queue?.store?.getState?.();
+      if (!page || !state || state.castConnectionState === 'CONNECTED') return false;
+      const watch = item =>
+        (
+          item?.playlistPanelVideoRenderer ||
+          item?.playlistPanelVideoWrapperRenderer?.primaryRenderer?.playlistPanelVideoRenderer
+        )?.navigationEndpoint?.watchEndpoint;
+      const items = state.queue.items;
+      const at = state.queue.selectedItemIndex;
+      const current = watch(items[at]);
+      const play = rendererData(page.querySelector('ytmusic-play-button-renderer'))?.playNavigationEndpoint;
+      const list = (play?.watchEndpoint || play?.watchPlaylistEndpoint)?.playlistId;
+      if (!list || !current || !items.every(item => watch(item)?.playlistId === list)) return false;
+      const shelf = rendererData(page.querySelector('ytmusic-playlist-shelf-renderer, ytmusic-shelf-renderer'));
+      // (Songs that cannot be played, shown grey, are not in the queue. A row that is no song: more to load.)
+      const songs = shelf?.contents
+        ?.map(row => row?.musicResponsiveListItemRenderer)
+        .filter(row => !/GREY_OUT/.test(row?.musicItemRendererDisplayPolicy || ''))
+        .map(row => row?.playlistItemData);
+      if (!songs?.length || songs.length !== items.length || shelf.continuations) return false;
+      const queued = new Set(items.flatMap(item => [watch(item).playlistSetVideoId, watch(item).videoId]));
+      if (!songs.every(song => queued.has(song?.playlistSetVideoId || song?.videoId))) return false;
+
+      const others = items.filter((_, index) => index !== at);
+      for (let i = others.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [others[i], others[j]] = [others[j], others[i]];
+      }
+      const first = others.findIndex(item => watch(item).videoId !== current.videoId);
+      if (first < 0) return false;
+      others.unshift(...others.splice(first, 1));
+      // The song playing keeps its place for now (it would be loaded for a moment otherwise), unless
+      // that is the first one.
+      others.splice(at || 1 + Math.floor(Math.random() * others.length), 0, items[at]);
+      queue.unblockPlaybackAutostart?.();
+      queue.autoPlaying = false;
+      withPlayerSizeKept(() => {
+        queue.store.dispatch({type: 'RESET_ITEMS', payload: others});
+        queue.store.dispatch({type: 'SET_INDEX', payload: 0});
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
   // A song by its id, in the list it was playing from (after a reload: after-reload.js).
   function playSong(payload) {
@@ -529,9 +741,10 @@
     );
   }
   // The endpoint of a renderer marked with the shuffle icon, or named シャッフル, anywhere in this data.
+  // Only one that plays: others (a switch's) do nothing when navigated to.
   function findShuffle(node, depth = 0) {
     if (!node || typeof node !== 'object' || depth > 10) return null;
-    const icon = node.icon?.iconType;
+    const icon = node.icon?.iconType || node.defaultIcon?.iconType || node.iconName;
     const text = node.text;
     const name =
       typeof text?.simpleText === 'string'
@@ -539,12 +752,15 @@
         : Array.isArray(text?.runs)
           ? text.runs.map(r => r?.text || '').join('')
           : '';
-    const endpoint = node.navigationEndpoint || node.serviceEndpoint || node.command;
-    if (
-      endpoint &&
-      typeof endpoint === 'object' &&
-      (icon === 'MUSIC_SHUFFLE' || icon === 'SHUFFLE' || /シャッフル|shuffle/i.test(name))
-    ) {
+    const endpoint = [
+      node.navigationEndpoint,
+      node.serviceEndpoint,
+      node.command,
+      node.defaultNavigationEndpoint,
+      node.defaultServiceEndpoint,
+      node.onTap?.innertubeCommand
+    ].find(at => at?.watchEndpoint || at?.watchPlaylistEndpoint);
+    if (endpoint && (icon === 'MUSIC_SHUFFLE' || icon === 'SHUFFLE' || /シャッフル|shuffle/i.test(name))) {
       return endpoint;
     }
     for (const key of Object.keys(node)) {
@@ -865,18 +1081,25 @@
     if (media) volumeBackOncePaused(media, normal);
   });
 
-  // About 30 times a second while playing (the lyrics follow each word); 4 times a second while paused.
+  // About 30 times a second while playing (the lyrics follow each word); 4 times a second while paused,
+  // and 10 times with no lyrics on screen but the line in the top bar (the player page closed). Just after
+  // a song change always the first: the change counts once a few reports agree.
   let timer = null;
+  let layout = null;
+  function untilNext() {
+    if (paused) return 250;
+    if (performance.now() - songSeenAt < 2000 || document.getElementById('ytmls-fullscreen')) return 34;
+    if (!layout?.isConnected) layout = document.querySelector('ytmusic-app-layout');
+    const closed = layout && !layout.hasAttribute('player-page-open') && !layout.hasAttribute('player-fullscreened');
+    return closed ? 100 : 34;
+  }
   function schedule() {
     if (!enabled || timer !== null) return;
-    timer = setTimeout(
-      () => {
-        timer = null;
-        publish();
-        schedule();
-      },
-      paused ? 250 : 34
-    );
+    timer = setTimeout(() => {
+      timer = null;
+      publish();
+      schedule();
+    }, untilNext());
   }
   function publishNow() {
     if (!enabled) return;
@@ -887,6 +1110,4 @@
   }
   publish(true);
   schedule();
-  window.addEventListener('yt-navigate-finish', () => publish(true), true);
-  document.addEventListener('ytmd-player-state-change', () => publish(true), true);
 })();

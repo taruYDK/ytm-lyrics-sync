@@ -21,6 +21,12 @@
       }
       const quick = document.getElementById('musicGlassQuickToggle');
       if (quick) quick.checked = true;
+      // 背景の明るさ is kept with the other settings: put back by its own control, which saves it.
+      const light = document.getElementById('backdropLight');
+      if (light && light.value !== 'normal') {
+        light.value = 'normal';
+        light.dispatchEvent(new Event('change'));
+      }
       status.textContent = '';
     });
   });

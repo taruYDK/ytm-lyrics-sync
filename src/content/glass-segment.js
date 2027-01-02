@@ -153,7 +153,7 @@ function attachGlassSegment(group, opts = {}) {
     last: 0,
     placed: false,
     dragging: false,
-    grab: 0,
+    under: null, // the choice under the pointer: the one a release picks
     squash: 0,
     sq: 0,
     vsq: 0,
@@ -348,12 +348,14 @@ function attachGlassSegment(group, opts = {}) {
     if (!target.w) return; // menu closed: placed again when it opens
     moveTo(target.x, target.w, animate);
   }
-  function nearest(centerX) {
+  // The choice at a place on the track (past its ends, or between two: the closest one). By the choices'
+  // own edges, not their middles: the wide 次のコンテンツ, pressed near its right end, gave the narrow 歌詞.
+  function choiceAt(x) {
     let best = null;
     let distance = Infinity;
     for (const button of buttons()) {
       const s = slot(button);
-      const d = Math.abs(s.x + s.w / 2 - centerX);
+      const d = Math.max(s.x - x, x - (s.x + s.w), 0);
       if (d < distance) {
         distance = d;
         best = button;
@@ -396,8 +398,6 @@ function attachGlassSegment(group, opts = {}) {
       state.tw = s.w;
       if (!state.placed) moveTo(s.x, s.w, false);
     }
-    // Centered under the pointer, so the size chosen on release is the one under the finger.
-    state.grab = state.tw / 2;
     follow(press.lastX);
   }
   function follow(clientX) {
@@ -405,14 +405,18 @@ function attachGlassSegment(group, opts = {}) {
     const first = buttons()[0];
     const last = buttons().at(-1);
     if (!first || !last) return;
-    const min = slot(first).x;
-    const max = slot(last).x + slot(last).w - state.tw;
-    const raw = clientX - rect.left - state.grab;
-    const x = Math.max(min, Math.min(max, raw));
-    // Past an end the bead stays put and squashes harder the further it is pulled.
-    const band = glassSegmentRubber(raw - x, state.tw * 0.35);
-    const under = nearest(x + state.tw / 2);
-    if (under) state.tw = slot(under).w;
+    const start = slot(first).x;
+    const end = slot(last).x + slot(last).w;
+    const at = clientX - rect.left;
+    const under = choiceAt(at);
+    const width = slot(under).w;
+    // Past an end the bead stays put and squashes harder the further it is pulled (counted from the
+    // narrowest choice, so that a plain press near the end of a wide one does not squash it).
+    const half = Math.min(...buttons().map(button => slot(button).w)) / 2;
+    const band = glassSegmentRubber(at - Math.max(start + half, Math.min(end - half, at)), width * 0.35);
+    const x = Math.max(start, Math.min(end - width, at - width / 2));
+    state.tw = width;
+    state.under = under;
     markUnder(under);
     state.tx = x;
     state.squash = state.tw ? Math.abs(band) / state.tw : 0;
@@ -433,7 +437,7 @@ function attachGlassSegment(group, opts = {}) {
     }
     delete group.dataset.dragging;
     markUnder(null);
-    const target = nearest(state.tx + state.w / 2);
+    const target = state.under;
     if (!state.frame && typeof requestAnimationFrame === 'function') state.frame = requestAnimationFrame(step);
     if (target) {
       const s = slot(target);
@@ -655,6 +659,8 @@ function ytmExternalLyricsOpen() {
   return document.documentElement.classList.contains('ytmls-external-lyrics-open');
 }
 function activateYtmTab(tab) {
+  // Before anything changes: a tab that cannot be pressed (the extension's own lyrics) gets no click.
+  if (typeof watchTabContent === 'function' && playerFeedbackEnabled()) watchTabContent(tab);
   if (ytmExternalLyricsTab(tab)) {
     if (typeof openExternalLyrics === 'function') openExternalLyrics();
     return;

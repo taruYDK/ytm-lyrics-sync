@@ -35,6 +35,7 @@ function resetLyricsScrollPosition() {
 
 let lyricsMotionTrack = '';
 let lyricsStaggerTrack = '';
+let lyricsChosen = false; // the lines about to be drawn are a candidate just pressed (lyrics-candidates.js)
 // Apple's activity indicator: eight short spokes around a centre, the lit one stepping round
 // (style.css). small: the one beside the status text at the top of the panel.
 function createActivitySpinner(small = false) {
@@ -63,7 +64,7 @@ function renderLines(options = {}) {
   if (typeof refreshLyricsFind === 'function') refreshLyricsFind();
 
   const motionTrack = String(STATE.lastDisplayedTrackKey || STATE.displayedVideoId || '');
-  crossfadeToNewSong(motionTrack);
+  crossfadeLyrics(motionTrack);
   listEl.innerHTML = '';
   STATE.currentIndex = -1;
   STATE.currentWordIndex = -1;
@@ -91,33 +92,42 @@ function renderLines(options = {}) {
   if (typeof scheduleTrackingRealignment === 'function') scheduleTrackingRealignment();
 }
 
-// The song changed: the old lines fade out in a copy laid over the list, the new ones fade in.
-function crossfadeToNewSong(motionTrack) {
+// The song changed, or other lyrics were chosen for it (歌詞候補): the old lines fade out in a copy laid over
+// the list, the new ones fade in.
+function crossfadeLyrics(motionTrack) {
   const before = lyricsMotionTrack;
+  const chosen = lyricsChosen;
+  lyricsChosen = false;
   if (motionTrack) lyricsMotionTrack = motionTrack;
-  const motionAllowed = !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  if (!motionAllowed || !motionTrack || !before || motionTrack === before || !listEl.querySelector('.ytmls-line')) {
-    return;
-  }
+  if (!motionTrack || !before || (motionTrack === before && !chosen)) return;
+  if (!listEl.querySelector('.ytmls-line') || !playerFeedbackEnabled()) return;
   const rect = listEl.getBoundingClientRect();
   const scrolled = listEl.scrollTop;
   if (rect.width && rect.height) {
+    // Beside the list and by its name, so it looks the same to the last pixel: on the page's body, away from
+    // the panel's styles, the old lines shrank to another size at the moment they started to go.
+    // (After the list: whoever looks for the list finds the list.)
     const ghost = listEl.cloneNode(true);
-    ghost.removeAttribute('id');
+    ghost.classList.remove('ytmls-crossfade-new', 'ytmls-arriving');
     ghost.classList.add('ytmls-crossfade-old');
+    const frame = (listEl.offsetParent || document.body).getBoundingClientRect();
     ghost.setAttribute('aria-hidden', 'true');
     Object.assign(ghost.style, {
-      position: 'fixed',
-      left: rect.left + 'px',
-      top: rect.top + 'px',
+      position: 'absolute',
+      left: rect.left - frame.left + 'px',
+      top: rect.top - frame.top + 'px',
       width: rect.width + 'px',
       height: rect.height + 'px',
+      margin: '0',
+      // (Some of it is a share of what it stands in, another box now: the lines broke elsewhere.)
+      padding: getComputedStyle(listEl).padding,
       overflow: 'hidden',
+      scrollBehavior: 'auto',
       pointerEvents: 'none',
-      zIndex: '95',
+      zIndex: '1',
       boxSizing: 'border-box'
     });
-    document.body.appendChild(ghost);
+    listEl.after(ghost);
     // At the top already, like a new element: setting it would lay out the page once more.
     if (scrolled) ghost.scrollTop = scrolled;
     ghost.addEventListener('animationend', () => ghost.remove(), {once: true});
@@ -281,7 +291,7 @@ function makeLineSeekable(div, line, i) {
       resumeTrackingAfterLyricsSeek();
       updateHighlight(target, true);
       const visibleRow = practiceFullscreen ? practiceFullscreen.querySelector('.ytmls-full-list')?.children[i] : div;
-      flashSeekLine(visibleRow);
+      if (!lyricsFindPressed || !lightFoundWord(visibleRow, lyricsFindPressed)) flashSeekLine(visibleRow);
     }
   });
 }

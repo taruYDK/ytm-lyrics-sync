@@ -184,7 +184,7 @@ addEventListener('scroll', markScrolled, {capture: true, passive: true});
 // After a page change the page may come back scrolled (Back to a playlist): checked on the next
 // frame from where it actually is, not just cleared.
 addEventListener(
-  'yt-navigate-finish',
+  'ytmls-page-changed',
   () =>
     requestAnimationFrame(() => {
       const page = document.scrollingElement;
@@ -234,6 +234,30 @@ function ambientStill() {
     root.classList.contains('ytmls-extra-motion-disabled') || matchMedia('(prefers-reduced-motion: reduce)').matches
   );
 }
+// 背景の明るさ (settings; a mark on the page): the light the veil lets through. Brighter only as far as the
+// white texts stay readable (0.44: about 4.8 to 1): a cover that is light already stays as it is.
+function ambientVeil(layer) {
+  const veil = layer.ambientVeil || AMBIENT_TONE.veil;
+  const light = layer.ambientLight;
+  const choice = root.dataset.ytmlsBackdrop;
+  let gain = 1;
+  if (choice === 'dim') gain = 0.55;
+  if (choice === 'bright') gain = typeof light === 'number' ? between(1, 0.44 / Math.max(light, 0.01), 1.39) : 1.15;
+  return between(0, 1 - (1 - veil) * gain, 1);
+}
+const between = (low, value, high) => Math.max(low, Math.min(high, value));
+// How bright it is behind the top bar then.
+function ambientShownLight(layer) {
+  const veil = layer.ambientVeil || AMBIENT_TONE.veil;
+  const light = layer.ambientLight;
+  return typeof light === 'number' ? (light * (1 - ambientVeil(layer))) / (1 - veil) : light;
+}
+document.addEventListener('ytmls-backdrop-light', () => {
+  for (const layer of ambientLayers) {
+    drawAmbient(layer, ambientStill() ? 0 : ambientClock);
+    if (layer.parentElement === document.body) markBrightBackdrop(ambientShownLight(layer));
+  }
+});
 function drawAmbient(layer, seconds) {
   const canvas = layer.ambientCanvas;
   const shapes = layer.ambientShapes;
@@ -277,8 +301,63 @@ function drawAmbient(layer, seconds) {
   });
   // The veil that keeps lyrics and controls readable over bright covers: the same everywhere, the
   // fullscreen lyrics' lighter one (the window's own used to be darker, .4).
-  ctx.fillStyle = `rgb(0 0 0 / ${layer.ambientVeil || AMBIENT_TONE.veil})`;
+  ctx.fillStyle = `rgb(0 0 0 / ${ambientVeil(layer)})`;
   ctx.fillRect(0, 0, width, height);
+  if (layer.ambientReveal) cutAmbient(ctx, layer.ambientReveal, width, height);
+}
+// A new song's background spreads over the old one from the artwork, like ink: only what is within the
+// circle stays, with a wide soft edge. Cut into the small canvas itself (a mask on the window would be
+// worked out at full size for every frame).
+const REVEAL_MS = 1150;
+const REVEAL_EDGE = 0.45; // of the way across the window
+function cutAmbient(ctx, {x, y, share}, width, height) {
+  const across = Math.hypot(Math.max(x, 1 - x) * width, Math.max(y, 1 - y) * height);
+  const edge = across * REVEAL_EDGE;
+  const reach = Math.max(0.01, (across + edge) * share);
+  const hole = ctx.createRadialGradient(x * width, y * height, Math.max(0, reach - edge), x * width, y * height, reach);
+  hole.addColorStop(0, '#000');
+  hole.addColorStop(0.5, 'rgb(0 0 0 / 0.5)');
+  hole.addColorStop(1, 'transparent');
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = hole;
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalCompositeOperation = 'source-over';
+}
+// The middle of the artwork now seen, in shares of the window; null when there is none (it fades in then).
+function revealOrigin(host) {
+  const seen = [
+    host.id === 'ytmls-fullscreen' ? host.querySelector('.ytmls-full-cover') : null,
+    layoutEl()?.hasAttribute('player-page-open') ? document.querySelector('ytmusic-player-page ytmusic-player') : null,
+    ui.art
+  ];
+  for (const el of seen) {
+    const box = el?.getBoundingClientRect();
+    if (!box?.width || !box.height) continue;
+    const at = (middle, whole) => between(0, middle / whole, 1);
+    return {x: at(box.left + box.width / 2, innerWidth), y: at(box.top + box.height / 2, innerHeight), share: 0};
+  }
+  return null;
+}
+function revealAmbient(layer, host) {
+  const view = document.getElementById('ytmls-fullscreen');
+  const covered = host === document.body && view && !view.inert;
+  const origin = ambientStill() || covered || document.hidden ? null : revealOrigin(host);
+  if (!origin) return;
+  layer.ambientReveal = origin;
+  layer.classList.add('is-spreading');
+  const from = performance.now();
+  const step = () => {
+    const passed = Math.min(1, (performance.now() - from) / REVEAL_MS);
+    origin.share = 1 - (1 - passed) ** 2;
+    if (passed === 1 || !layer.isConnected) {
+      layer.ambientReveal = null;
+      layer.classList.remove('is-spreading');
+    }
+    if (!layer.isConnected) return;
+    drawAmbient(layer, ambientStill() ? 0 : ambientClock);
+    if (passed < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 function ambientTick(...args) {
   const started = globalThis.ytmlsPerfOn ? performance.now() : 0;
@@ -408,8 +487,9 @@ function placeAmbient(host, art) {
     }
     // Only the newest background decides (an older cover that finishes loading late does not).
     if ([...host.querySelectorAll(':scope > .ytmls-am-ambient')].at(-1) === layer) {
-      markBrightBackdrop(layer.ambientLight);
+      markBrightBackdrop(ambientShownLight(layer));
     }
+    if (top?.isConnected) revealAmbient(layer, host);
     startAmbient(layer);
     drawAmbient(layer, ambientStill() ? 0 : ambientClock);
     // The fullscreen lyrics get a mark of their own (apple-shell.css hides their still backdrop
@@ -457,7 +537,9 @@ function placeAmbient(host, art) {
   image.crossOrigin = 'anonymous';
   image.src = art;
 }
-// ---------- The cover crossfades when the song changes, like Apple Music ----------
+// ---------- The cover changes with the song, like leafing through records ----------
+// The old one leaves to the left and the new one comes from the right; the other way round for 前へ. Where
+// the artwork is melted into the window it has no edges to move: the two crossfade there.
 // A copy of the old picture is laid over the cover and fades out once the new one has loaded
 // (YouTube Music swaps the picture at once, and shows nothing while the new one loads).
 // Skipping through songs quickly (a change within 0.5s of the last): the cover just changes, no
@@ -465,62 +547,169 @@ function placeAmbient(host, art) {
 // Per picture (the Now Playing cover and the fullscreen one change together), and the fade already
 // running carries on over the newest picture.
 const lastCoverChangeAt = new WeakMap();
+let coverWay = {at: -1e9, back: false};
+let queueSong = null;
+document.addEventListener?.(
+  'click',
+  event => {
+    const button = event.target?.closest?.('button, yt-icon-button, tp-yt-paper-icon-button, [role="button"]');
+    if (!button || !playerBar()?.contains(button)) return;
+    for (const name of ['prev', 'next']) {
+      const el = barButton(name);
+      if (el && (el === button || el.contains(button) || button.contains(el))) {
+        coverWay = {at: performance.now(), back: name === 'prev'};
+      }
+    }
+  },
+  true
+);
+// Went back in the queue: by the button just pressed, or else (a key of the keyboard, a song picked) by
+// where the playing song stands now and stood before.
+function songWentBack() {
+  const now = performance.now();
+  const before = queueSong;
+  queueSong = document.querySelector('ytmusic-player-queue ytmusic-player-queue-item[selected]');
+  if (now - coverWay.at < 4000) return coverWay.back;
+  if (!before?.isConnected || !queueSong || before === queueSong) return false;
+  coverWay = {at: now - 2500, back: Boolean(before.compareDocumentPosition(queueSong) & 2)};
+  return coverWay.back;
+}
+// A picture laid exactly over the cover. In a box of its own when it slides: Music Glass holds the opacity
+// of the pictures in there with !important, so they cannot fade in a motion, but a box around one can.
+function coverCopy(img, src, boxed) {
+  const picture = Object.assign(document.createElement('img'), {alt: '', decoding: 'sync', src});
+  const copy = boxed ? document.createElement('div') : picture;
+  copy.className = 'ytmls-cover-ghost';
+  copy.setAttribute('aria-hidden', 'true');
+  const style = getComputedStyle(img);
+  picture.style.objectFit = style.objectFit;
+  picture.style.borderRadius = style.borderRadius;
+  if (boxed) {
+    picture.style.width = picture.style.height = '100%';
+    copy.append(picture);
+  }
+  for (const [side, at] of [
+    ['left', 'offsetLeft'],
+    ['top', 'offsetTop'],
+    ['width', 'offsetWidth'],
+    ['height', 'offsetHeight']
+  ]) {
+    copy.style[side] = `${img[at]}px`;
+  }
+  return copy;
+}
+// While the covers change places: the player does not cut them off at its edges, and YouTube Music does not
+// hide them (it hides the cover for a moment, until the next song can be played).
+const coverHolds = new WeakMap();
+function holdCover(img, ms) {
+  const player = img.closest('ytmusic-player');
+  if (!player) return;
+  clearTimeout(coverHolds.get(player));
+  player.classList.toggle('ytmls-cover-sliding', ms > 0);
+  if (ms)
+    coverHolds.set(
+      player,
+      setTimeout(() => holdCover(img, 0), ms)
+    );
+}
+const coverSlides = new WeakMap(); // cover → its newest slide's copy
+function slideCovers(img, old, next) {
+  const way = songWentBack() ? -1 : 1;
+  // (The large picture did not load: the cover has the usual one by now.)
+  const picture = next.firstElementChild;
+  if (!picture.naturalWidth && picture.src !== img.src) picture.src = img.src;
+  old.before(next);
+  coverSlides.set(img, next);
+  img.classList.add('ytmls-cover-unseen'); // until its copy has come to its place
+  const timing = {easing: 'cubic-bezier(.4, 0, .5, 1)', fill: 'forwards'};
+  old.animate([{}, {translate: `${-24 * way}% 0`, scale: '.9'}], {...timing, duration: 420});
+  old.animate([{opacity: 1}, {opacity: 0}], {...timing, duration: 340});
+  next.animate([{opacity: 0}, {opacity: 1}], {duration: 380, delay: 90, easing: 'ease-out', fill: 'backwards'});
+  const landed = () => {
+    if (coverSlides.get(img) !== next) return; // another song's covers came meanwhile
+    coverSlides.delete(img);
+    img.classList.remove('ytmls-cover-unseen');
+    holdCover(img, 1500);
+    next.remove();
+    old.remove();
+  };
+  next
+    .animate([{translate: `${24 * way}% 0`, scale: '.9'}, {}], {
+      duration: 560,
+      delay: 90,
+      easing: 'cubic-bezier(.2, .85, .3, 1)',
+      fill: 'backwards'
+    })
+    .finished.then(landed, landed);
+}
+// true: it slides.
 function crossfadeImage(img, oldSrc) {
-  if (!img?.isConnected || !oldSrc || oldSrc === img.getAttribute('src') || ambientStill()) return;
+  if (!img?.isConnected || !oldSrc || oldSrc === img.getAttribute('src') || ambientStill()) return false;
+  const host = img.parentElement;
+  img.classList.remove('ytmls-cover-unseen');
+  coverSlides.delete(img);
+  host?.querySelectorAll(':scope > .ytmls-cover-ghost').forEach(old => old.remove());
   const now = performance.now();
   const quick = now - (lastCoverChangeAt.get(img) ?? -1e9) < 500;
   lastCoverChangeAt.set(img, now);
-  if (quick) return;
-  const host = img.parentElement;
-  if (!host || !img.offsetWidth) return;
+  if (quick || !host || !img.offsetWidth) return false;
+  // Behind the fullscreen view it is not seen.
+  if (root.classList.contains('ytmls-fullscreen-still') && !img.closest('#ytmls-fullscreen')) return false;
   if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
-  host.querySelectorAll(':scope > .ytmls-cover-ghost').forEach(old => old.remove());
-  const ghost = document.createElement('img');
-  ghost.className = 'ytmls-cover-ghost';
-  ghost.alt = '';
-  ghost.setAttribute('aria-hidden', 'true');
-  ghost.src = oldSrc;
-  const style = getComputedStyle(img);
-  Object.assign(ghost.style, {
-    left: `${img.offsetLeft}px`,
-    top: `${img.offsetTop}px`,
-    width: `${img.offsetWidth}px`,
-    height: `${img.offsetHeight}px`,
-    borderRadius: style.borderRadius,
-    objectFit: style.objectFit
-  });
+  const slides = !img.closest('[data-melt="true"]') && typeof img.animate === 'function';
+  const ghost = coverCopy(img, oldSrc, slides);
+  if (slides) holdCover(img, 3500);
   host.append(ghost);
+  // The new picture's copy tells when to start: the cover itself may still say the last song's large one is
+  // loaded (cover-sharpen.js).
+  const next = slides ? coverCopy(img, img.src, true) : null;
   let done = false;
-  const fade = () => {
-    if (done) return;
+  const change = () => {
+    if (done || !ghost.isConnected) return;
     done = true;
+    if (slides) {
+      slideCovers(img, ghost, next);
+      return;
+    }
     requestAnimationFrame(() => {
       ghost.classList.add('is-leaving');
       setTimeout(() => ghost.remove(), 600);
     });
   };
-  if (img.complete && img.naturalWidth) {
-    fade();
+  if (next) {
+    next.firstElementChild.decode().then(change, change);
+    setTimeout(change, 1500);
+  } else if (img.complete && img.naturalWidth) {
+    change();
   } else {
-    img.addEventListener('load', fade, {once: true});
-    img.addEventListener('error', fade, {once: true});
-    setTimeout(fade, 1500);
+    img.addEventListener('load', change, {once: true});
+    img.addEventListener('error', change, {once: true});
+    setTimeout(change, 1500);
   }
+  return slides;
 }
 globalThis.ytmlsCrossfadeImage = crossfadeImage;
+const isPicture = src => /^(?:https?:|blob:|data:image\/(?!gif))/.test(src);
 let coverWatched = null;
 let coverObserver = null;
+let coverShownSrc = '';
 function watchCover() {
   const img = document.querySelector?.('ytmusic-player #song-image img');
+  // Where the queue stands before its first change (songWentBack).
+  queueSong ||= document.querySelector?.('ytmusic-player-queue ytmusic-player-queue-item[selected]');
   if (!img || img === coverWatched || typeof MutationObserver !== 'function') return;
-  coverObserver ||= new MutationObserver(records => {
-    for (const record of records) {
-      if (record.attributeName === 'src' && record.oldValue) crossfadeImage(record.target, record.oldValue);
-    }
+  // YouTube Music puts an empty picture in before the next one: that is not a cover.
+  coverObserver ||= new MutationObserver(() => {
+    const src = coverWatched?.getAttribute('src') || '';
+    if (src === coverShownSrc || !isPicture(src)) return;
+    const old = coverShownSrc;
+    coverShownSrc = src;
+    crossfadeImage(coverWatched, old);
   });
   coverObserver.disconnect();
   coverWatched = img;
-  coverObserver.observe(img, {attributes: true, attributeFilter: ['src'], attributeOldValue: true});
+  coverShownSrc = isPicture(img.getAttribute('src') || '') ? img.getAttribute('src') : '';
+  coverObserver.observe(img, {attributes: true, attributeFilter: ['src']});
 }
 function updateAmbient() {
   if (!options.ambient) {

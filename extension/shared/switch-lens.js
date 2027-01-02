@@ -52,7 +52,9 @@
   }
   // Glass from the moment a switch or a slider is pressed, kept while it is held, and for a moment
   // after it is let go (a switch also gets its full time again when it flips, below).
-  const PRESSABLE = '.switch, input[type="range"], .ytmls-am-volume-slider, .ytmls-am-progress';
+  // (And 自動再生 in YouTube Music's 次のコンテンツ, its own switch: apple-shell.css.)
+  const PRESSABLE =
+    '.switch, .autoplay tp-yt-paper-toggle-button, input[type="range"], .ytmls-am-volume-slider, .ytmls-am-progress';
   let pressedLens = null;
   document.addEventListener(
     'pointerdown',
@@ -81,6 +83,56 @@
     },
     true
   );
+  // 自動再生 can be slid too, as the settings' switches (switch-drag.js): the knob follows the pointer and
+  // the switch goes to the side it is let go on. YouTube Music's own only knows a press.
+  const PAGE_TRAVEL = 16; // apple-shell.css --page-switch-x
+  let slide = null;
+  const slideTo = (el, x) => {
+    el.classList.toggle('is-sliding', x !== null);
+    if (x === null) {
+      el.style.removeProperty('--page-switch-x');
+      el.style.removeProperty('--page-switch');
+      return;
+    }
+    el.style.setProperty('--page-switch-x', `${x}px`);
+    el.style.setProperty('--page-switch', x > PAGE_TRAVEL / 2 ? '#34c759' : 'rgb(120 120 128 / 0.42)');
+  };
+  document.addEventListener(
+    'pointerdown',
+    event => {
+      const el = event.button === 0 && event.target?.closest?.('.autoplay tp-yt-paper-toggle-button');
+      slide =
+        el && root.classList.contains('ytmls-am')
+          ? {el, from: event.clientX, start: el.hasAttribute('checked') ? PAGE_TRAVEL : 0, x: null}
+          : null;
+    },
+    true
+  );
+  document.addEventListener(
+    'pointermove',
+    event => {
+      if (!slide) return;
+      const by = event.clientX - slide.from;
+      if (slide.x === null && Math.abs(by) < 8) return; // a press that slipped a little: still a press
+      slide.x = Math.max(0, Math.min(PAGE_TRAVEL, slide.start + by));
+      slideTo(slide.el, slide.x);
+    },
+    true
+  );
+  const endSlide = event => {
+    const done = slide;
+    slide = null;
+    if (!done || done.x === null) return;
+    const want = event.type === 'pointerup' ? done.x > PAGE_TRAVEL / 2 : done.start > 0;
+    // After the page's own click for this press, which may have switched it already.
+    setTimeout(() => {
+      if (done.el.hasAttribute('checked') !== want) done.el.click();
+      slideTo(done.el, null);
+    }, 30);
+  };
+  document.addEventListener('pointerup', endSlide, true);
+  document.addEventListener('pointercancel', endSlide, true);
+  document.addEventListener('dragstart', event => slide && event.preventDefault(), true);
   // Sliders: while a knob is held, the lens stretches along the track and thins the faster it is
   // dragged, and fills out again when the pointer slows or stops. Only a number on the slider
   // (--ytmls-lens-stretch, 0 to .35), read by the held knob's transform; nothing while it rests.

@@ -176,6 +176,7 @@ function refreshSavedData() {
       return;
     }
     const ids = new Set(userDataKeys.flatMap(key => Object.keys(data[key] || {})));
+    ids.delete(YTMLSSettings.SHARED_READINGS_ID);
     chrome.storage.local.getBytesInUse(userDataKeys, bytes => {
       summary.textContent = chrome.runtime.lastError
         ? `${ids.size}曲`

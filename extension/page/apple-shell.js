@@ -31,6 +31,18 @@ let toolbarError = '';
 let seeking = false;
 let video = null;
 
+// Written only when it changes (looked at every 0.7 s): saying the same again styled it anew.
+const setHidden = (el, hidden) => {
+  if (el.hidden !== hidden) el.hidden = hidden;
+};
+
+// The times change every second: inside the text already there (a new one has its whole line laid out again).
+const setText = (el, text) => {
+  const only = el.childNodes?.length === 1 ? el.firstChild : null;
+  if (only?.nodeType === 3) only.data = text;
+  else el.textContent = text;
+};
+
 const svg = (body, filled = false) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" ${filled ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"'}>${body}</svg>`;
 // アニメーション off, or the system's reduced motion: the small motions of the toolbar are left out.
@@ -441,12 +453,15 @@ const transport = {
       else media.pause();
     } else press(barButton('play'));
   },
+  // (skip-back.js: 前へ soon after 次へ goes on from where that song was.)
   prev: () => {
     skipAt = performance.now();
+    globalThis.ytmlsSkipBack?.();
     return pressChanging(barButton('prev'), trackState);
   },
   next: () => {
     skipAt = performance.now();
+    globalThis.ytmlsNoteSkip?.();
     return pressChanging(barButton('next'), trackState);
   },
   // YouTube Music's shuffle is on/off (press again to stop). Its button may not say which, so
@@ -624,11 +639,14 @@ function createVolumeControl(className = '') {
     setVolume(getVolume().volume + step);
     tip(900);
   });
-  slider.addEventListener(
+  // Over the speaker too. Turned down while muted: muted it stays.
+  wrap.addEventListener(
     'wheel',
     event => {
       event.preventDefault();
-      setVolume(getVolume().volume + (event.deltaY < 0 ? 4 : -4));
+      if (!event.deltaY) return;
+      const {volume, muted} = getVolume();
+      if (event.deltaY < 0 || !muted) setVolume(volume + (event.deltaY < 0 ? 4 : -4));
       tip(hovering ? 0 : 900);
     },
     {passive: false}
@@ -683,10 +701,15 @@ globalThis.ytmlsAppleControls = Object.freeze({
   shuffleOn: () => shuffleOn(),
   hasShuffle: () => Boolean(barButton('shuffle')),
   hasRepeat: () => Boolean(barButton('repeat')),
+  // お気に入り, as the star of the toolbar (the fullscreen lyrics have one too).
+  hasLike: () => Boolean(likeButton()),
+  isLiked,
+  toggleLike,
   createVolumeControl,
   icons: ICONS,
   songPlaying,
   betweenSongs,
+  bindHoldScan: (button, direction) => bindHoldScan(button, direction),
   swapIcon: (button, name, from) => swapIcon(button, ICONS[name], from)
 });
 
@@ -745,12 +768,7 @@ function measureNow() {
     const rect = visibleRect(drawer.querySelector('#contentContainer') || drawer);
     if (rect && rect.left <= 1) side = Math.max(side, rect.right);
   }
-  for (const selector of [
-    '#mini-guide',
-    'div#mini-col',
-    'ytmusic-guide-renderer#mini-guide-renderer',
-    'ytmusic-mini-guide-renderer'
-  ]) {
+  for (const selector of ['#mini-guide', 'ytmusic-guide-renderer#mini-guide-renderer']) {
     const rect = visibleRect(q(selector));
     if (rect && rect.left <= 1) side = Math.max(side, rect.right);
   }
@@ -762,14 +780,13 @@ function guideSections() {
   const renderer =
     q('ytmusic-guide-renderer#guide-renderer') ||
     q('ytmusic-guide-renderer#mini-guide-renderer') ||
-    q('ytmusic-guide-renderer') ||
-    q('ytmusic-mini-guide-renderer');
+    q('ytmusic-guide-renderer');
   if (!renderer) return [];
   let sections = [...renderer.querySelectorAll('ytmusic-guide-section-renderer')];
   if (!sections.length) sections = [renderer];
   return sections
     .map((section, sectionIndex) =>
-      [...section.querySelectorAll('ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-renderer')]
+      [...section.querySelectorAll('ytmusic-guide-entry-renderer')]
         .map(entry => {
           const titleEl = entry.querySelector('.title-column .title, .title-group, .title');
           const title = (titleEl || entry).textContent.replace(/\s+/g, ' ').trim();
@@ -910,12 +927,15 @@ function updateProgress() {
   // Written only when it changes: this runs every frame while a song plays, and setting even the
   // same text replaces the text and makes the browser lay the page out again on every frame
   // (a big YouTube Music page made that the main cost of playing).
-  const transform = `scaleX(${ratio.toFixed(4)})`;
+  // (A thousandth of the bar is half a pixel. Under the fullscreen lyrics it is not seen at all.)
+  // (Number: the browser gives 0.120 back as 0.12, and the two never matched.)
+  const transform = `scaleX(${Number(ratio.toFixed(3))})`;
+  if (root.classList.contains('ytmls-fullscreen-still')) return;
   if (!seeking && ui.progressFill.style.transform !== transform) ui.progressFill.style.transform = transform;
   const elapsed = formatTime(time);
-  if (ui.elapsed.textContent !== elapsed) ui.elapsed.textContent = elapsed;
+  if (ui.elapsed.textContent !== elapsed) setText(ui.elapsed, elapsed);
   const remaining = Number.isFinite(duration) && duration > 0 ? `-${formatTime(duration - time)}` : '';
-  if (ui.remaining.textContent !== remaining) ui.remaining.textContent = remaining;
+  if (ui.remaining.textContent !== remaining) setText(ui.remaining, remaining);
   updateLcdLyric(time, duration);
 }
 
@@ -1238,7 +1258,7 @@ function updateNowPlaying() {
   const art = img?.currentSrc || img?.src || '';
   ui.lcd.classList.toggle('is-empty', !title);
   const liked = isLiked();
-  ui.star.hidden = !likeButton();
+  setHidden(ui.star, !likeButton());
   ui.star.classList.toggle('is-on', liked);
   if (ui.star.dataset.on !== String(liked)) {
     // Turned on by a press here: a small pop (not when a new song is simply already a favourite).
@@ -1257,8 +1277,8 @@ function updateNowPlaying() {
   setScrollingText(ui.title, title);
   setScrollingText(ui.subtitle, subtitle);
   if (art && ui.art.getAttribute('src') !== art) swapArtwork(art);
-  ui.art.hidden = !art || !title;
-  for (const name of ['shuffle', 'repeat']) ui[name].hidden = !barButton(name);
+  setHidden(ui.art, !art || !title);
+  for (const name of ['shuffle', 'repeat']) setHidden(ui[name], !barButton(name));
   syncShuffleRepeat();
   const avatar = q('ytmusic-nav-bar ytmusic-settings-button img');
   const avatarSrc = avatar?.currentSrc || avatar?.src || '';
@@ -1273,7 +1293,7 @@ function updateNowPlaying() {
   } else if (!ui.account.firstElementChild) {
     ui.account.innerHTML = ICONS.account;
   }
-  ui.account.hidden = !q('ytmusic-nav-bar ytmusic-settings-button');
+  setHidden(ui.account, !q('ytmusic-nav-bar ytmusic-settings-button'));
 }
 
 // The title, artist and artwork change here the moment YouTube Music's own bar has the new song, not
@@ -1301,23 +1321,24 @@ function watchBar() {
   if (img) barWatch.observe(img, {attributes: true, attributeFilter: ['src']});
 }
 
-// 次の曲をのぞく: resting the mouse on the toolbar's 次へ shows the next song (artwork, title, artist)
-// on a small glass card under it. Read from the queue (the song after the one playing) only when it
-// shows; nothing when the queue has no next song.
+// 次の曲・前の曲をのぞく: resting the mouse on the toolbar's 次へ / 前へ shows that song (artwork, title,
+// artist) on a small glass card under it. Read from the queue (the song after or before the one playing)
+// only when it shows; nothing when the queue has none there.
 let peekEl = null;
 let peekTimer = 0;
 let peekAnchor = null;
-function nextInQueue() {
+function besideInQueue(step) {
   const queue = document.querySelector('ytmusic-player-queue') || document;
   // The video version of each song sits next to it, hidden (#counterpart-renderer): not a next song.
   const items = [...queue.querySelectorAll('ytmusic-player-queue-item')].filter(
     item => !item.closest('#counterpart-renderer')
   );
   const at = items.findIndex(item => item.hasAttribute('selected'));
-  let next = at >= 0 ? items[at + 1] : null;
+  let next = at >= 0 ? items[at + step] : null;
   // すべてリピート: after the last song of the queue comes its first, not the suggestions under it.
   const suggested = item => Boolean(item?.closest('#automix-contents'));
-  if (at > 0 && repeatMode() === 'all' && !suggested(items[at]) && (!next || suggested(next))) next = items[0];
+  if (step > 0 && at > 0 && repeatMode() === 'all' && !suggested(items[at]) && (!next || suggested(next)))
+    next = items[0];
   const title = next?.querySelector('.song-title')?.textContent.trim();
   if (!title) return null;
   const artist = (next.querySelector('.byline')?.textContent || '').split(/[•·]/)[0].trim();
@@ -1328,22 +1349,32 @@ function hidePeek() {
   clearTimeout(peekTimer);
   peekEl?.classList.remove('is-on');
 }
-function showPeek(anchor) {
+// 前へ goes back to the start of the song first, once it has played for more than five seconds
+// (YouTube Music's own rule): only the second press is the song before.
+const RESTART_AFTER = 5;
+function peekLabel(step, title) {
+  if (step > 0) return '次に再生';
+  const place = globalThis.ytmlsSkipBackPlace?.(title);
+  if (place) return `前の曲（${formatTime(place)} から）`;
+  return playbackPosition().time > RESTART_AFTER ? '2回押すと前の曲' : '前の曲';
+}
+function showPeek(anchor, step) {
   // On the card the next song is always there (player-looks.js).
-  if (ui.upnext?.offsetWidth) return;
-  const next = nextInQueue();
+  if (step > 0 && ui.upnext?.offsetWidth) return;
+  const next = besideInQueue(step);
   if (!next || !anchor.isConnected) return;
   if (!peekEl || !peekEl.isConnected) {
     peekEl = document.createElement('div');
     peekEl.className = 'ytmls-am-peek';
     peekEl.setAttribute('aria-hidden', 'true');
     peekEl.innerHTML =
-      '<img alt=""><div><div class="ytmls-am-peek-label">次に再生</div><div class="ytmls-am-peek-title"></div><div class="ytmls-am-peek-artist"></div></div>';
+      '<img alt=""><div><div class="ytmls-am-peek-label"></div><div class="ytmls-am-peek-title"></div><div class="ytmls-am-peek-artist"></div></div>';
     document.body.append(peekEl);
   }
   const [img, text] = peekEl.children;
   img.hidden = !/^https:/.test(next.art);
   if (!img.hidden && img.getAttribute('src') !== next.art) img.setAttribute('src', next.art);
+  text.children[0].textContent = peekLabel(step, next.title);
   text.children[1].textContent = next.title;
   text.children[2].textContent = next.artist;
   text.children[2].hidden = !next.artist;
@@ -1357,11 +1388,11 @@ function showPeek(anchor) {
   peekAnchor = anchor;
   peekEl.classList.add('is-on');
 }
-function bindNextPeek(el) {
+function bindPeek(el, step) {
   el.addEventListener('pointerenter', event => {
     if (event.pointerType !== 'mouse') return;
     clearTimeout(peekTimer);
-    peekTimer = setTimeout(() => showPeek(el), 450);
+    peekTimer = setTimeout(() => showPeek(el, step), 450);
   });
   for (const type of ['pointerleave', 'pointerdown']) el.addEventListener(type, hidePeek);
   return el;
@@ -1731,6 +1762,91 @@ function openPlayerPage() {
   }
 }
 
+  // Part: hold-scan.js
+// 長押しで早送り・巻き戻し: 次へ／前へ held down runs through the song, forwards or back, until let go.
+// A short press is the song change it always was. The time it has come to shows at the button.
+const SCAN_AFTER_MS = 450;
+const SCAN_TICK_MS = 250;
+const SCAN_SECONDS = 2.5; // each tick: ten times the song's own speed
+const SCAN_FASTER_AFTER_MS = 2500; // … twenty times, once held this long
+const SCAN_END_GAP = 2; // the song is not run over its end into the next one
+function bindHoldScan(el, direction) {
+  let waiting = 0;
+  let ticking = 0;
+  let scan = null;
+  let scanned = false;
+  const stop = () => {
+    clearTimeout(waiting);
+    clearInterval(ticking);
+    if (!scan) return;
+    // Where it was let go, if the player was still busy with the place before.
+    if (scan.time !== scan.sent && scan.song === lastSnapshot.videoId) seekPlayback(scan.time);
+    scan = null;
+    removeEventListener('blur', stop);
+    hideTip();
+  };
+  const tick = () => {
+    // Another song, or the button went (the fullscreen closed).
+    if (!el.isConnected || scan.song !== lastSnapshot.videoId) {
+      scan.sent = scan.time;
+      stop();
+      return;
+    }
+    const faster = performance.now() - scan.from > SCAN_FASTER_AFTER_MS ? 2 : 1;
+    const end = Math.max(scan.start, scan.duration - SCAN_END_GAP);
+    scan.time = Math.min(end, Math.max(0, scan.time + direction * SCAN_SECONDS * faster));
+    if (scan.time !== scan.sent && !video?.seeking) {
+      scan.sent = scan.time;
+      seekPlayback(scan.time);
+    }
+    const rect = el.getBoundingClientRect();
+    // In the fullscreen the song's line is right under the buttons: above them there.
+    const y = el.closest('#ytmls-fullscreen') ? rect.top - 30 : (tipAbove(el) ?? rect.bottom + 10);
+    showTip(formatTime(scan.time), rect.left + rect.width / 2, y, 0, el);
+  };
+  const start = pointerId => {
+    const {time, duration} = playbackPosition();
+    if (!Number.isFinite(time) || !(duration > 0) || !el.isConnected) return;
+    scanned = true;
+    scan = {song: lastSnapshot.videoId, time, sent: time, start: time, duration, from: performance.now()};
+    // Held on, also when the pointer slips off the small button.
+    try {
+      el.setPointerCapture(pointerId);
+    } catch (_) {}
+    addEventListener('blur', stop);
+    ticking = setInterval(tick, SCAN_TICK_MS);
+    tick();
+  };
+  el.addEventListener('pointerdown', event => {
+    stop();
+    scanned = false;
+    if (event.button !== 0) return;
+    waiting = setTimeout(() => start(event.pointerId), SCAN_AFTER_MS);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, stop);
+  // Before it ran: a press that leaves the button is given up, as for any button.
+  el.addEventListener('pointerleave', () => {
+    if (!scan) clearTimeout(waiting);
+  });
+  el.addEventListener('contextmenu', event => {
+    if (scan) event.preventDefault();
+  });
+  // The click that ends a hold does not change the song. (A key's has no detail: after a hold broken off
+  // without a click, the next key press was taken for it.)
+  el.addEventListener(
+    'click',
+    event => {
+      const ended = scanned && event.detail > 0;
+      scanned = false;
+      if (!ended) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    true
+  );
+  return el;
+}
+
   // Part: toolbar.js
 // ---------- Mac-style shortcuts (Ctrl on Windows, ⌘ on Mac) ----------
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
@@ -1834,6 +1950,15 @@ function button(name, label, icon, onClick) {
   return el;
 }
 
+// 前へ／次へ: a press changes the song, a hold runs through it, the mouse resting on it shows that song.
+function skipButton(name, label, step) {
+  const el = button(name, label, name, () => {
+    swapIcon(el, ICONS[name], name);
+    transport[name]();
+  });
+  return bindHoldScan(bindPeek(el, step), step);
+}
+
 function build() {
   if (shell) return;
   shell = document.createElement('div');
@@ -1894,17 +2019,9 @@ function build() {
   controls.className = 'ytmls-am-capsule ytmls-am-controls';
   controls.append(
     button('shuffle', 'シャッフル', 'shuffle', transport.shuffle),
-    button('prev', '前へ', 'prev', () => {
-      swapIcon(ui.prev, ICONS.prev, 'prev');
-      transport.prev();
-    }),
+    skipButton('prev', '前へ', -1),
     button('play', '再生', 'play', transport.play),
-    bindNextPeek(
-      button('next', '次へ', 'next', () => {
-        swapIcon(ui.next, ICONS.next, 'next');
-        transport.next();
-      })
-    ),
+    skipButton('next', '次へ', 1),
     button('repeat', 'リピート', 'repeat', transport.repeat)
   );
   left.append(menu, controls);
@@ -2211,7 +2328,7 @@ addEventListener('scroll', markScrolled, {capture: true, passive: true});
 // After a page change the page may come back scrolled (Back to a playlist): checked on the next
 // frame from where it actually is, not just cleared.
 addEventListener(
-  'yt-navigate-finish',
+  'ytmls-page-changed',
   () =>
     requestAnimationFrame(() => {
       const page = document.scrollingElement;
@@ -2261,6 +2378,30 @@ function ambientStill() {
     root.classList.contains('ytmls-extra-motion-disabled') || matchMedia('(prefers-reduced-motion: reduce)').matches
   );
 }
+// 背景の明るさ (settings; a mark on the page): the light the veil lets through. Brighter only as far as the
+// white texts stay readable (0.44: about 4.8 to 1): a cover that is light already stays as it is.
+function ambientVeil(layer) {
+  const veil = layer.ambientVeil || AMBIENT_TONE.veil;
+  const light = layer.ambientLight;
+  const choice = root.dataset.ytmlsBackdrop;
+  let gain = 1;
+  if (choice === 'dim') gain = 0.55;
+  if (choice === 'bright') gain = typeof light === 'number' ? between(1, 0.44 / Math.max(light, 0.01), 1.39) : 1.15;
+  return between(0, 1 - (1 - veil) * gain, 1);
+}
+const between = (low, value, high) => Math.max(low, Math.min(high, value));
+// How bright it is behind the top bar then.
+function ambientShownLight(layer) {
+  const veil = layer.ambientVeil || AMBIENT_TONE.veil;
+  const light = layer.ambientLight;
+  return typeof light === 'number' ? (light * (1 - ambientVeil(layer))) / (1 - veil) : light;
+}
+document.addEventListener('ytmls-backdrop-light', () => {
+  for (const layer of ambientLayers) {
+    drawAmbient(layer, ambientStill() ? 0 : ambientClock);
+    if (layer.parentElement === document.body) markBrightBackdrop(ambientShownLight(layer));
+  }
+});
 function drawAmbient(layer, seconds) {
   const canvas = layer.ambientCanvas;
   const shapes = layer.ambientShapes;
@@ -2304,8 +2445,63 @@ function drawAmbient(layer, seconds) {
   });
   // The veil that keeps lyrics and controls readable over bright covers: the same everywhere, the
   // fullscreen lyrics' lighter one (the window's own used to be darker, .4).
-  ctx.fillStyle = `rgb(0 0 0 / ${layer.ambientVeil || AMBIENT_TONE.veil})`;
+  ctx.fillStyle = `rgb(0 0 0 / ${ambientVeil(layer)})`;
   ctx.fillRect(0, 0, width, height);
+  if (layer.ambientReveal) cutAmbient(ctx, layer.ambientReveal, width, height);
+}
+// A new song's background spreads over the old one from the artwork, like ink: only what is within the
+// circle stays, with a wide soft edge. Cut into the small canvas itself (a mask on the window would be
+// worked out at full size for every frame).
+const REVEAL_MS = 1150;
+const REVEAL_EDGE = 0.45; // of the way across the window
+function cutAmbient(ctx, {x, y, share}, width, height) {
+  const across = Math.hypot(Math.max(x, 1 - x) * width, Math.max(y, 1 - y) * height);
+  const edge = across * REVEAL_EDGE;
+  const reach = Math.max(0.01, (across + edge) * share);
+  const hole = ctx.createRadialGradient(x * width, y * height, Math.max(0, reach - edge), x * width, y * height, reach);
+  hole.addColorStop(0, '#000');
+  hole.addColorStop(0.5, 'rgb(0 0 0 / 0.5)');
+  hole.addColorStop(1, 'transparent');
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = hole;
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalCompositeOperation = 'source-over';
+}
+// The middle of the artwork now seen, in shares of the window; null when there is none (it fades in then).
+function revealOrigin(host) {
+  const seen = [
+    host.id === 'ytmls-fullscreen' ? host.querySelector('.ytmls-full-cover') : null,
+    layoutEl()?.hasAttribute('player-page-open') ? document.querySelector('ytmusic-player-page ytmusic-player') : null,
+    ui.art
+  ];
+  for (const el of seen) {
+    const box = el?.getBoundingClientRect();
+    if (!box?.width || !box.height) continue;
+    const at = (middle, whole) => between(0, middle / whole, 1);
+    return {x: at(box.left + box.width / 2, innerWidth), y: at(box.top + box.height / 2, innerHeight), share: 0};
+  }
+  return null;
+}
+function revealAmbient(layer, host) {
+  const view = document.getElementById('ytmls-fullscreen');
+  const covered = host === document.body && view && !view.inert;
+  const origin = ambientStill() || covered || document.hidden ? null : revealOrigin(host);
+  if (!origin) return;
+  layer.ambientReveal = origin;
+  layer.classList.add('is-spreading');
+  const from = performance.now();
+  const step = () => {
+    const passed = Math.min(1, (performance.now() - from) / REVEAL_MS);
+    origin.share = 1 - (1 - passed) ** 2;
+    if (passed === 1 || !layer.isConnected) {
+      layer.ambientReveal = null;
+      layer.classList.remove('is-spreading');
+    }
+    if (!layer.isConnected) return;
+    drawAmbient(layer, ambientStill() ? 0 : ambientClock);
+    if (passed < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 function ambientTick(...args) {
   const started = globalThis.ytmlsPerfOn ? performance.now() : 0;
@@ -2435,8 +2631,9 @@ function placeAmbient(host, art) {
     }
     // Only the newest background decides (an older cover that finishes loading late does not).
     if ([...host.querySelectorAll(':scope > .ytmls-am-ambient')].at(-1) === layer) {
-      markBrightBackdrop(layer.ambientLight);
+      markBrightBackdrop(ambientShownLight(layer));
     }
+    if (top?.isConnected) revealAmbient(layer, host);
     startAmbient(layer);
     drawAmbient(layer, ambientStill() ? 0 : ambientClock);
     // The fullscreen lyrics get a mark of their own (apple-shell.css hides their still backdrop
@@ -2484,7 +2681,9 @@ function placeAmbient(host, art) {
   image.crossOrigin = 'anonymous';
   image.src = art;
 }
-// ---------- The cover crossfades when the song changes, like Apple Music ----------
+// ---------- The cover changes with the song, like leafing through records ----------
+// The old one leaves to the left and the new one comes from the right; the other way round for 前へ. Where
+// the artwork is melted into the window it has no edges to move: the two crossfade there.
 // A copy of the old picture is laid over the cover and fades out once the new one has loaded
 // (YouTube Music swaps the picture at once, and shows nothing while the new one loads).
 // Skipping through songs quickly (a change within 0.5s of the last): the cover just changes, no
@@ -2492,62 +2691,169 @@ function placeAmbient(host, art) {
 // Per picture (the Now Playing cover and the fullscreen one change together), and the fade already
 // running carries on over the newest picture.
 const lastCoverChangeAt = new WeakMap();
+let coverWay = {at: -1e9, back: false};
+let queueSong = null;
+document.addEventListener?.(
+  'click',
+  event => {
+    const button = event.target?.closest?.('button, yt-icon-button, tp-yt-paper-icon-button, [role="button"]');
+    if (!button || !playerBar()?.contains(button)) return;
+    for (const name of ['prev', 'next']) {
+      const el = barButton(name);
+      if (el && (el === button || el.contains(button) || button.contains(el))) {
+        coverWay = {at: performance.now(), back: name === 'prev'};
+      }
+    }
+  },
+  true
+);
+// Went back in the queue: by the button just pressed, or else (a key of the keyboard, a song picked) by
+// where the playing song stands now and stood before.
+function songWentBack() {
+  const now = performance.now();
+  const before = queueSong;
+  queueSong = document.querySelector('ytmusic-player-queue ytmusic-player-queue-item[selected]');
+  if (now - coverWay.at < 4000) return coverWay.back;
+  if (!before?.isConnected || !queueSong || before === queueSong) return false;
+  coverWay = {at: now - 2500, back: Boolean(before.compareDocumentPosition(queueSong) & 2)};
+  return coverWay.back;
+}
+// A picture laid exactly over the cover. In a box of its own when it slides: Music Glass holds the opacity
+// of the pictures in there with !important, so they cannot fade in a motion, but a box around one can.
+function coverCopy(img, src, boxed) {
+  const picture = Object.assign(document.createElement('img'), {alt: '', decoding: 'sync', src});
+  const copy = boxed ? document.createElement('div') : picture;
+  copy.className = 'ytmls-cover-ghost';
+  copy.setAttribute('aria-hidden', 'true');
+  const style = getComputedStyle(img);
+  picture.style.objectFit = style.objectFit;
+  picture.style.borderRadius = style.borderRadius;
+  if (boxed) {
+    picture.style.width = picture.style.height = '100%';
+    copy.append(picture);
+  }
+  for (const [side, at] of [
+    ['left', 'offsetLeft'],
+    ['top', 'offsetTop'],
+    ['width', 'offsetWidth'],
+    ['height', 'offsetHeight']
+  ]) {
+    copy.style[side] = `${img[at]}px`;
+  }
+  return copy;
+}
+// While the covers change places: the player does not cut them off at its edges, and YouTube Music does not
+// hide them (it hides the cover for a moment, until the next song can be played).
+const coverHolds = new WeakMap();
+function holdCover(img, ms) {
+  const player = img.closest('ytmusic-player');
+  if (!player) return;
+  clearTimeout(coverHolds.get(player));
+  player.classList.toggle('ytmls-cover-sliding', ms > 0);
+  if (ms)
+    coverHolds.set(
+      player,
+      setTimeout(() => holdCover(img, 0), ms)
+    );
+}
+const coverSlides = new WeakMap(); // cover → its newest slide's copy
+function slideCovers(img, old, next) {
+  const way = songWentBack() ? -1 : 1;
+  // (The large picture did not load: the cover has the usual one by now.)
+  const picture = next.firstElementChild;
+  if (!picture.naturalWidth && picture.src !== img.src) picture.src = img.src;
+  old.before(next);
+  coverSlides.set(img, next);
+  img.classList.add('ytmls-cover-unseen'); // until its copy has come to its place
+  const timing = {easing: 'cubic-bezier(.4, 0, .5, 1)', fill: 'forwards'};
+  old.animate([{}, {translate: `${-24 * way}% 0`, scale: '.9'}], {...timing, duration: 420});
+  old.animate([{opacity: 1}, {opacity: 0}], {...timing, duration: 340});
+  next.animate([{opacity: 0}, {opacity: 1}], {duration: 380, delay: 90, easing: 'ease-out', fill: 'backwards'});
+  const landed = () => {
+    if (coverSlides.get(img) !== next) return; // another song's covers came meanwhile
+    coverSlides.delete(img);
+    img.classList.remove('ytmls-cover-unseen');
+    holdCover(img, 1500);
+    next.remove();
+    old.remove();
+  };
+  next
+    .animate([{translate: `${24 * way}% 0`, scale: '.9'}, {}], {
+      duration: 560,
+      delay: 90,
+      easing: 'cubic-bezier(.2, .85, .3, 1)',
+      fill: 'backwards'
+    })
+    .finished.then(landed, landed);
+}
+// true: it slides.
 function crossfadeImage(img, oldSrc) {
-  if (!img?.isConnected || !oldSrc || oldSrc === img.getAttribute('src') || ambientStill()) return;
+  if (!img?.isConnected || !oldSrc || oldSrc === img.getAttribute('src') || ambientStill()) return false;
+  const host = img.parentElement;
+  img.classList.remove('ytmls-cover-unseen');
+  coverSlides.delete(img);
+  host?.querySelectorAll(':scope > .ytmls-cover-ghost').forEach(old => old.remove());
   const now = performance.now();
   const quick = now - (lastCoverChangeAt.get(img) ?? -1e9) < 500;
   lastCoverChangeAt.set(img, now);
-  if (quick) return;
-  const host = img.parentElement;
-  if (!host || !img.offsetWidth) return;
+  if (quick || !host || !img.offsetWidth) return false;
+  // Behind the fullscreen view it is not seen.
+  if (root.classList.contains('ytmls-fullscreen-still') && !img.closest('#ytmls-fullscreen')) return false;
   if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
-  host.querySelectorAll(':scope > .ytmls-cover-ghost').forEach(old => old.remove());
-  const ghost = document.createElement('img');
-  ghost.className = 'ytmls-cover-ghost';
-  ghost.alt = '';
-  ghost.setAttribute('aria-hidden', 'true');
-  ghost.src = oldSrc;
-  const style = getComputedStyle(img);
-  Object.assign(ghost.style, {
-    left: `${img.offsetLeft}px`,
-    top: `${img.offsetTop}px`,
-    width: `${img.offsetWidth}px`,
-    height: `${img.offsetHeight}px`,
-    borderRadius: style.borderRadius,
-    objectFit: style.objectFit
-  });
+  const slides = !img.closest('[data-melt="true"]') && typeof img.animate === 'function';
+  const ghost = coverCopy(img, oldSrc, slides);
+  if (slides) holdCover(img, 3500);
   host.append(ghost);
+  // The new picture's copy tells when to start: the cover itself may still say the last song's large one is
+  // loaded (cover-sharpen.js).
+  const next = slides ? coverCopy(img, img.src, true) : null;
   let done = false;
-  const fade = () => {
-    if (done) return;
+  const change = () => {
+    if (done || !ghost.isConnected) return;
     done = true;
+    if (slides) {
+      slideCovers(img, ghost, next);
+      return;
+    }
     requestAnimationFrame(() => {
       ghost.classList.add('is-leaving');
       setTimeout(() => ghost.remove(), 600);
     });
   };
-  if (img.complete && img.naturalWidth) {
-    fade();
+  if (next) {
+    next.firstElementChild.decode().then(change, change);
+    setTimeout(change, 1500);
+  } else if (img.complete && img.naturalWidth) {
+    change();
   } else {
-    img.addEventListener('load', fade, {once: true});
-    img.addEventListener('error', fade, {once: true});
-    setTimeout(fade, 1500);
+    img.addEventListener('load', change, {once: true});
+    img.addEventListener('error', change, {once: true});
+    setTimeout(change, 1500);
   }
+  return slides;
 }
 globalThis.ytmlsCrossfadeImage = crossfadeImage;
+const isPicture = src => /^(?:https?:|blob:|data:image\/(?!gif))/.test(src);
 let coverWatched = null;
 let coverObserver = null;
+let coverShownSrc = '';
 function watchCover() {
   const img = document.querySelector?.('ytmusic-player #song-image img');
+  // Where the queue stands before its first change (songWentBack).
+  queueSong ||= document.querySelector?.('ytmusic-player-queue ytmusic-player-queue-item[selected]');
   if (!img || img === coverWatched || typeof MutationObserver !== 'function') return;
-  coverObserver ||= new MutationObserver(records => {
-    for (const record of records) {
-      if (record.attributeName === 'src' && record.oldValue) crossfadeImage(record.target, record.oldValue);
-    }
+  // YouTube Music puts an empty picture in before the next one: that is not a cover.
+  coverObserver ||= new MutationObserver(() => {
+    const src = coverWatched?.getAttribute('src') || '';
+    if (src === coverShownSrc || !isPicture(src)) return;
+    const old = coverShownSrc;
+    coverShownSrc = src;
+    crossfadeImage(coverWatched, old);
   });
   coverObserver.disconnect();
   coverWatched = img;
-  coverObserver.observe(img, {attributes: true, attributeFilter: ['src'], attributeOldValue: true});
+  coverShownSrc = isPicture(img.getAttribute('src') || '') ? img.getAttribute('src') : '';
+  coverObserver.observe(img, {attributes: true, attributeFilter: ['src']});
 }
 function updateAmbient() {
   if (!options.ambient) {
@@ -2585,35 +2891,39 @@ let ambientPendingTimer = 0;
 
   // Part: album-buttons.js
 // ---------- Album and playlist pages: red 再生 / シャッフル capsules, like the Mac ----------
-// In front of YouTube Music's round play button (which is then hidden); 再生 presses it.
-// シャッフル uses the header's own シャッフル menu entry, else plays and turns shuffle on.
+// In front of YouTube Music's round play button (which is then hidden). Both play through the bridge.
 function albumHeader() {
   return document.querySelector(
     'ytmusic-browse-response:not([hidden]) :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)'
   );
 }
-function menuEntry(pattern) {
-  return (
-    [
-      ...document.querySelectorAll(
-        ':is(ytmusic-menu-popup-renderer, tp-yt-iron-dropdown) :is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer, yt-list-item-view-model)'
-      )
-    ].find(item => item.offsetParent !== null && pattern.test(item.textContent || '')) || null
-  );
-}
-// The red "再生": the list from its first song (player-bridge.js 'play-header'). If the bridge does
-// not answer that it could, the header's own round button is pressed. That button pauses and
-// resumes when its list is already playing, so a pause or resume counts as taken (pressing it a
-// second time only undid the first press, and nothing seemed to happen).
+// Through the bridge (player-bridge.js 'play-header'): the list from its first song, or shuffled. Only if
+// it cannot, or YouTube Music has done nothing with it for 5 seconds, the fallback. (After 1.5 seconds a
+// list still loading was taken for one that failed: the fallback's press then paused the song just begun.)
+const ALBUM_START_MS = 5000;
 let albumPlayId = 0;
-function playAlbum(nativePlay, shuffle = false, fallback = () => pressHeaderPlay(nativePlay)) {
+// Whether the page of the song playing opens for this シャッフル (setting shuffleOpens): 'first' = not when
+// the list shuffled last is shuffled again.
+let shuffledList = '';
+function shuffleOpensPage() {
+  const list = location.pathname + location.search;
+  const again = list === shuffledList;
+  shuffledList = list;
+  const when = root.dataset.ytmlsShuffleOpens;
+  return when !== 'never' && !(when === 'first' && again);
+}
+function playAlbum(shuffle, fallback) {
+  const opens = shuffle && shuffleOpensPage();
   const id = ++albumPlayId;
   if (!bridge) {
     fallback();
     return;
   }
   let answered = false;
-  const before = trackState();
+  const state = () => `${location.href}|${trackState()}|${currentVideo()?.paused}`;
+  const before = state();
+  const track = trackState();
+  let started = false;
   const stop = bridge.listen(message => {
     if (message?.type !== 'play-header-result' || message.payload?.id !== id) return;
     answered = true;
@@ -2622,54 +2932,49 @@ function playAlbum(nativePlay, shuffle = false, fallback = () => pressHeaderPlay
       fallback();
       return;
     }
-    // Sent, but YouTube Music may not have taken it: then the old way after all.
-    setTimeout(() => {
-      if (id === albumPlayId && trackState() === before) fallback();
-    }, 1500);
-  });
-  bridge.send({type: 'play-header', payload: {id, shuffle}});
-  setTimeout(() => {
-    if (!answered) {
-      stop();
-      fallback();
+    if (message.payload.here) {
+      if (opens) openPlayerPage();
+      return;
     }
-  }, 400);
+    const until = performance.now() + ALBUM_START_MS;
+    const look = () => {
+      if (id !== albumPlayId) return;
+      started ||= state() !== before;
+      // Opened once its first song is there. (With Premium, YouTube Music opens it only for a music video.)
+      if (started && (!opens || trackState() !== track)) {
+        if (opens) openPlayerPage();
+        return;
+      }
+      if (performance.now() < until) setTimeout(look, 200);
+      else if (!started) fallback();
+    };
+    look();
+  });
+  bridge.send({type: 'play-header', payload: {id, shuffle, closed: shuffle && !opens}});
+  setTimeout(() => {
+    if (answered) return;
+    stop();
+    if (id === albumPlayId) fallback();
+  }, 3000); // (While a song plays, the page can be busy for over a second.)
 }
+// The header's own round button. It pauses when its list is already playing: then it is pressed once more.
 function pressHeaderPlay(nativePlay) {
   const before = trackState();
   const paused = currentVideo()?.paused;
   press(nativePlay, () => trackState() !== before || currentVideo()?.paused !== paused);
+  if (paused !== false) return;
+  setTimeout(() => {
+    if (trackState() === before && currentVideo()?.paused) press(nativePlay);
+  }, 900);
 }
-// The red "シャッフル": the header's "シャッフル再生" through the bridge (playAlbum); if that cannot
-// be done, its ⋮ menu is opened and the entry pressed (the old way).
-function shuffleAlbum(header, nativePlay) {
-  playAlbum(nativePlay, true, () => shuffleAlbumByMenu(header, nativePlay));
-}
-function shuffleAlbumByMenu(header, nativePlay) {
-  const menuButton = header.querySelector(
-    'ytmusic-menu-renderer :is(yt-button-shape button, button, tp-yt-paper-icon-button), ytmusic-menu-renderer yt-icon-button'
-  );
-  const fallback = () => {
+// YouTube Music's own "シャッフル再生", through the bridge.
+function shuffleAlbum(nativePlay) {
+  playAlbum(true, () => {
     pressHeaderPlay(nativePlay);
     setTimeout(() => {
       if (!shuffleOn()) transport.shuffle();
     }, 1400);
-  };
-  if (!menuButton) {
-    fallback();
-    return;
-  }
-  menuButton.click();
-  setTimeout(() => {
-    const entry = menuEntry(/シャッフル|shuffle/i);
-    if (entry) {
-      (entry.querySelector('a, tp-yt-paper-item, #navigation-endpoint') || entry).click();
-      return;
-    }
-    // Closed again (a second press on its button; Escape sent to the page did not close it).
-    if (document.querySelector('ytmusic-menu-popup-renderer')?.offsetParent) menuButton.click();
-    fallback();
-  }, 260);
+  });
 }
 // YouTube Music's own notifications ("高く評価した音楽に保存されました" and the like) close by
 // themselves a few seconds after they appear (some stayed until closed by hand). Not while the
@@ -2686,6 +2991,8 @@ function tidyToasts() {
   // The next-song card, when its 次へ went away under the pointer (the toolbar rebuilt: no pointerleave).
   if (peekEl?.classList.contains('is-on') && (!peekAnchor?.isConnected || !peekAnchor.matches(':hover'))) hidePeek();
   for (const toast of document.querySelectorAll('tp-yt-paper-toast')) {
+    // Closed and never seen open: not measured.
+    if (toast.style.display === 'none' && !toastSeen.has(toast)) continue;
     const style = getComputedStyle(toast);
     const gone = toast.classList.contains('ytmls-am-toast-gone');
     // Open by its own mark when it has one (paper-toast's class or attribute); else by being drawn.
@@ -2756,11 +3063,12 @@ function ensureAlbumActions() {
       // The header's own button at the moment of the press (YouTube Music may replace it when it
       // reuses the header for another album).
       make('play', '再生', ICONS.play, () =>
-        playAlbum(albumHeader()?.querySelector('ytmusic-play-button-renderer') || nativePlay)
+        playAlbum(false, () =>
+          pressHeaderPlay(albumHeader()?.querySelector('ytmusic-play-button-renderer') || nativePlay)
+        )
       ),
       make('shuffle', 'シャッフル', ICONS.shuffle, () => {
-        const current = albumHeader() || header;
-        shuffleAlbum(current, current.querySelector('ytmusic-play-button-renderer') || nativePlay);
+        shuffleAlbum(albumHeader()?.querySelector('ytmusic-play-button-renderer') || nativePlay);
       })
     );
     nativePlay.parentElement.insertBefore(box, nativePlay);
@@ -2815,6 +3123,16 @@ function fullscreenVideoAt() {
 }
 // What the title and the controls of each form take at the bottom.
 const LEFT_VIDEO_FOOT = {bar: 160, card: 290, title: 320};
+// One mark for "the fullscreen lyrics are open over the page's video" (its rule hides everything around
+// the video, and must not depend on the page being open: see apple-shell.css).
+function markFullOverVideo() {
+  const all = ['ytmls-am-video-full', 'ytmls-am-page-open', 'ytmls-fullscreen-open'];
+  root.classList.toggle(
+    'ytmls-full-over-video',
+    all.every(name => root.classList.contains(name))
+  );
+}
+globalThis.ytmlsMarkFullOverVideo = markFullOverVideo;
 function fitVideo(page) {
   const main = page?.querySelector('#main-panel');
   const player = main?.querySelector(':scope > ytmusic-player');
@@ -2848,6 +3166,7 @@ function fitVideo(page) {
     inView = globalThis.ytmlsFullscreenVideoChange?.(next, still);
   }
   root.classList.toggle('ytmls-am-video-full', next);
+  markFullOverVideo();
   videoAt = next ? fullscreenVideoAt() : null;
   root.classList.toggle('ytmls-am-video-side', Boolean(videoAt?.side));
   inView?.();
@@ -3208,6 +3527,10 @@ function fitPlayerLook() {
     clearPlayerLook(page);
     return;
   }
+  // Read here, before the places are written (in between, it styled the whole page once more).
+  const toggle = page.querySelector('ytmusic-av-toggle');
+  const toggleShown = Boolean(toggle?.checkVisibility());
+  const pageTop = page.offsetTop;
   // YouTube Music's own boxes between the page and its two columns take no part.
   for (const part of page.querySelectorAll('#main-panel, #side-panel')) {
     for (let el = part.parentElement; el && el !== page; el = el.parentElement) {
@@ -3217,7 +3540,7 @@ function fitPlayerLook() {
   putLook(page, places);
   setLength(page, '--ytmls-look-text', String(places.text));
   // The page may start lower than the window: its parts are placed from the window's top all the same.
-  setLength(page, '--look-top', `${-Math.round(page.offsetTop)}px`);
+  setLength(page, '--look-top', `${-Math.round(pageTop)}px`);
   const tabs = page.querySelector('#side-panel tp-yt-paper-tabs');
   const count = tabs
     ? [...tabs.querySelectorAll('tp-yt-paper-tab')].filter(tab => !tab.hidden && !tab.matches('.ytmls-tab-hidden'))
@@ -3235,12 +3558,11 @@ function fitPlayerLook() {
   makeLookBack(page);
   putLook(shell, lookPlaces);
   setLookData('ytmlsLookNext', lookPlaces.next ? 'on' : '');
-  const toggle = page.querySelector('ytmusic-av-toggle');
   // The box it is in (YouTube Music's own) does not decide its place.
   for (let el = toggle?.parentElement; el && el !== page && el.id !== 'main-panel'; el = el.parentElement) {
     if (!el.hasAttribute('data-ytmls-look-holder')) el.setAttribute('data-ytmls-look-holder', '');
   }
-  const noToggle = !toggle || root.dataset.ytmlsAvHidden === 'true' || !toggle.checkVisibility();
+  const noToggle = !toggleShown || root.dataset.ytmlsAvHidden === 'true';
   setLookData('ytmlsLookAv', noToggle ? '' : wantedLook === 'under' && lookPlaces.w >= 400 ? 'title' : 'volume');
   if (playerLook() !== wantedLook) {
     setLookData('ytmlsLook', wantedLook);
@@ -3256,7 +3578,9 @@ function checkPlayerLook(page, places, at) {
   const now = performance.now();
   // Not under the fullscreen lyrics: the page is not laid out there (over the video its column is set
   // aside by itself, content-visibility), which looked like a miss, and the form was gone for good.
-  if (root.classList.contains('ytmls-fullscreen-open') || !lookMissed(page, places)) lookMissedSince = 0;
+  // Nor while the page is closed: measuring it there held up the start of the site.
+  const shown = root.classList.contains('ytmls-am-page-open') && !root.classList.contains('ytmls-fullscreen-open');
+  if (!shown || !lookMissed(page, places)) lookMissedSince = 0;
   else if (!lookMissedSince) lookMissedSince = now;
   else if (now - lookMissedSince > 500) {
     lookMissedAt = at;
@@ -3338,7 +3662,7 @@ let upNextSong = '';
 function updateUpNext(look) {
   if (!ui.upnext) return;
   if (look !== 'cards') {
-    ui.upnext.hidden = true;
+    setHidden(ui.upnext, true);
     upNextAt = -Infinity;
     return;
   }
@@ -3347,10 +3671,10 @@ function updateUpNext(look) {
   if (song === upNextSong && now - upNextAt < 1000) return;
   upNextSong = song;
   upNextAt = now;
-  const next = nextInQueue();
+  const next = besideInQueue(1);
   // The queue has not moved on to the new song yet: looked at again the next time, not a second later.
   if (next?.title === song) upNextAt = -Infinity;
-  if (ui.upnext.hidden !== !next) ui.upnext.hidden = !next;
+  setHidden(ui.upnext, !next);
   if (!next) return;
   const [img, text] = ui.upnext.children;
   const art = /^(https|data):/.test(next.art) ? next.art : '';
@@ -3360,6 +3684,353 @@ function updateUpNext(look) {
   if (text.lastElementChild.textContent !== name) text.lastElementChild.textContent = name;
   const label = `次の曲：${name}（次のコンテンツを開く）`;
   if (ui.upnext.getAttribute('aria-label') !== label) ui.upnext.setAttribute('aria-label', label);
+}
+
+  // Part: cover-flight.js
+// ---------- An album's or a playlist's cover flies to the page it opens, and back ----------
+// Pressed on a page (home, search, an artist …), the picture goes on growing into the opened page's own
+// one; 戻る shrinks it into its place in the list again. Only pictures of the same (square) shape, seen on
+// the screen; when the page takes too long to come, it just shows as before. A copy flies (transform only),
+// with the real picture unseen until it lands.
+const FLIGHT_LINKS = 'a[href*="browse/MPRE"], a[href*="browse/VL"], a[href*="playlist?list="]';
+const FLIGHT_ITEMS =
+  'ytmusic-two-row-item-renderer, ytmusic-responsive-list-item-renderer, ytmusic-card-shelf-renderer';
+const FLIGHT_HEADERS = 'ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer';
+const FLIGHT_WAIT_MS = 900;
+const FLIGHT_MS = 340;
+const FLIGHT_FOLLOW_MS = 200;
+let flightFrom = null; // the cover pressed: {src, img, rect, href, at, entry}
+let flight = null; // on its way, or waiting for the page: {end}
+// Pages opened this way, by their entry in the browser's history: where 戻る brings the cover back to.
+const flightTrips = new Map();
+
+const coverFlying = () => Boolean(flight);
+const flightAllowed = () =>
+  root.classList.contains('ytmls-am') && !motionStill() && !layoutEl()?.hasAttribute('player-page-open');
+const historyEntry = () => globalThis.navigation?.currentEntry?.key || '';
+
+// Where a picture is, when it is square and seen (all or most of it) on the screen; else null.
+function flightRect(img, least) {
+  if (!img?.isConnected || img.offsetParent === null) return null;
+  const {left, top, width, height} = img.getBoundingClientRect();
+  if (width < least || Math.abs(width - height) > width * 0.06) return null;
+  const middle = top + height / 2;
+  if (middle < 0 || middle > innerHeight || left + width / 2 < 0 || left + width / 2 > innerWidth) return null;
+  return {left, top, width, height};
+}
+function flightRadius(img) {
+  for (let el = img, i = 0; el && i < 5; el = el.parentElement, i++) {
+    const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius);
+    if (radius) return radius;
+  }
+  return 0;
+}
+const flightSource = img => img.currentSrc || img.src || '';
+
+// The opened page's own cover: the largest picture of its header.
+function openedCover() {
+  let best = null;
+  for (const header of document.querySelectorAll(FLIGHT_HEADERS)) {
+    if (header.offsetParent === null) continue;
+    for (const img of header.querySelectorAll('img')) {
+      const rect = flightRect(img, 120);
+      if (rect && (!best || rect.width > best.rect.width)) best = {img, rect};
+    }
+  }
+  return best;
+}
+function listCover(href) {
+  for (const link of document.querySelectorAll(`a[href="${CSS.escape(href)}"]`)) {
+    if (link.offsetParent === null) continue;
+    const img = link.closest(FLIGHT_ITEMS)?.querySelector('img');
+    const rect = flightRect(img, 40);
+    if (rect) return {img, rect};
+  }
+  return null;
+}
+
+// YouTube Music's own buttons on the cover (the pencil of one's own lists, a pointed card's ▶): alone in the
+// air until the cover is there.
+function coverButtons({img, rect}) {
+  const box = img.closest(`${FLIGHT_HEADERS}, ${FLIGHT_ITEMS}`);
+  return [...(box?.querySelectorAll('button, ytmusic-play-button-renderer') || [])].filter(button => {
+    const {left, top, width, height} = button.getBoundingClientRect();
+    const [x, y] = [left + width / 2 - rect.left, top + height / 2 - rect.top];
+    return width > 0 && x > 0 && x < rect.width && y > 0 && y < rect.height;
+  });
+}
+
+// The picture as it is on the screen now. A new <img>, though of the same address, is read and made ready in
+// its own time: when the page changed fast, only its shadow was there for 3 frames.
+function paintedCopy(img) {
+  const {naturalWidth, naturalHeight} = img;
+  const side = Math.min(naturalWidth, naturalHeight);
+  if (!img.complete || !side) return null;
+  const canvas = document.createElement('canvas');
+  // Half as large again: a card's grows on its way.
+  const shown = img.getBoundingClientRect().width * devicePixelRatio;
+  canvas.width = canvas.height = Math.min(side, Math.ceil(shown * 1.5));
+  const pen = canvas.getContext('2d');
+  if (!pen || !canvas.width) return null;
+  pen.imageSmoothingQuality = 'high';
+  const [x, y] = [(naturalWidth - side) / 2, (naturalHeight - side) / 2];
+  pen.drawImage(img, x, y, side, side, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+// find: the place to go to, looked for at every frame until it is there. It flies at once (waiting for it
+// to stand still was seen as a stop); should the place move just after, the copy goes along.
+// leaving: the picture it starts from, still seen: the copy is shown from the moment that is gone. With no
+// place to go to (戻る to a list that starts from its top again: the pressed card may be far below) it fades.
+function flyCover(from, src, find, {leaving = null, painted = null} = {}) {
+  flight?.end();
+  const ghost = painted || document.createElement('img');
+  ghost.className = 'ytmls-am-flight';
+  ghost.setAttribute('aria-hidden', 'true');
+  if (!painted) {
+    ghost.alt = '';
+    ghost.decoding = 'sync';
+    ghost.src = src;
+  }
+  const lay = rect => {
+    for (const side of ['left', 'top', 'width', 'height']) ghost.style[side] = `${rect[side]}px`;
+  };
+  lay(from);
+  ghost.style.borderRadius = `${from.radius}px`;
+  // All but unseen over the cover that is still there, until that is gone.
+  if (leaving) ghost.style.opacity = '0.01';
+  document.body.append(ghost);
+  const started = performance.now();
+  let frame = 0;
+  const hidden = [];
+  const hide = (el, soft) => {
+    if (hidden.some(other => other.el === el)) return;
+    hidden.push({el, soft, was: el.style.visibility});
+    el.style.setProperty('visibility', 'hidden', 'important');
+  };
+  const show = () => {
+    for (const {el, soft, was} of hidden.splice(0)) {
+      if (was) el.style.visibility = was;
+      else el.style.removeProperty('visibility');
+      if (soft) el.animate([{opacity: 0}, {}], {duration: 200, easing: 'ease'});
+    }
+  };
+  // Pressed, scrolled or gone on to another page meanwhile: the page is as it is, at once.
+  const stops = ['wheel', 'pointerdown', 'keydown', 'resize'];
+  const end = () => {
+    if (flight !== run) return;
+    flight = null;
+    cancelAnimationFrame(frame);
+    for (const type of stops) removeEventListener(type, end, true);
+    show();
+    const gone = () => ghost.remove();
+    ghost.animate([{}, {opacity: 0}], {duration: 160, easing: 'ease', fill: 'forwards'}).finished.then(gone, gone);
+  };
+  const run = {end};
+  flight = run;
+  for (const type of stops) addEventListener(type, end, {capture: true, passive: true});
+
+  const land = target => {
+    const landed = performance.now();
+    // The real one may still be loading: the copy stays over it for a moment.
+    const check = () => {
+      if (flight !== run) return;
+      const {img} = target;
+      if ((img.complete && isPicture(flightSource(img))) || performance.now() - landed > 1000) end();
+      else frame = requestAnimationFrame(check);
+    };
+    check();
+  };
+  const go = target => {
+    ghost.style.opacity = '';
+    const {img, rect} = target;
+    hide(img);
+    lay(rect);
+    const scale = from.width / rect.width;
+    ghost.style.borderRadius = `${flightRadius(img)}px`;
+    // Only the transform: with the corners' roundness in it too, the browser could not move it on its own, and
+    // it stood still whenever the new page was busy.
+    ghost.animate(
+      [
+        {transform: `translate(${from.left - rect.left}px, ${from.top - rect.top}px) scale(${scale})`},
+        {transform: 'none'}
+      ],
+      {duration: FLIGHT_MS, easing: 'cubic-bezier(.3, .9, .3, 1)', fill: 'forwards'}
+    ).onfinish = () => land(target);
+    const begun = performance.now();
+    const follow = () => {
+      if (flight !== run || performance.now() - begun > FLIGHT_FOLLOW_MS) return;
+      const now = flightRect(img, 40);
+      if (!now) {
+        end();
+        return;
+      }
+      for (const button of coverButtons(target)) hide(button, true); // a ▶ that came since
+      if (['left', 'top', 'width'].some(side => Math.abs(now[side] - rect[side]) >= 1)) lay(Object.assign(rect, now));
+      frame = requestAnimationFrame(follow);
+    };
+    frame = requestAnimationFrame(follow);
+  };
+  let leftAt = 0;
+  const look = () => {
+    if (flight !== run) return;
+    const target = find();
+    if (target) for (const button of coverButtons(target)) hide(button, true);
+    if (leaving && !leftAt && leaving.offsetParent === null) {
+      leftAt = performance.now();
+      ghost.style.opacity = '';
+    }
+    if (target) go(target);
+    else if (performance.now() - (leftAt || started) > (leftAt ? 120 : leaving ? 2500 : FLIGHT_WAIT_MS)) end();
+    else frame = requestAnimationFrame(look);
+  };
+  look();
+}
+
+document.addEventListener(
+  'click',
+  event => {
+    flightFrom = null;
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const target = event.target;
+    const link = target?.closest?.(FLIGHT_LINKS);
+    const item = link?.closest(FLIGHT_ITEMS);
+    if (!item || target.closest('button, ytmusic-play-button-renderer, ytmusic-menu-renderer') || !flightAllowed())
+      return;
+    const img = item.querySelector('img');
+    const rect = flightRect(img, 40);
+    if (!rect || !isPicture(flightSource(img))) return;
+    // Not the page before, when that is an album's too: its cover stays until the new page is there. Asked now:
+    // at the page change the new one may be drawn already, and was taken for it.
+    const before = openedCover()?.img;
+    flightFrom = {
+      before,
+      beforeSrc: before && flightSource(before),
+      src: flightSource(img),
+      painted: paintedCopy(img),
+      img,
+      rect: {...rect, radius: flightRadius(img)},
+      href: link.getAttribute('href'),
+      at: performance.now(),
+      entry: historyEntry()
+    };
+  },
+  true
+);
+addEventListener(
+  'ytmls-page-changed',
+  event => {
+    const from = flightFrom;
+    flightFrom = null;
+    if (!from || !event.detail?.drawn || performance.now() - from.at > 4000 || !flightAllowed()) return;
+    const entry = historyEntry();
+    if (entry && entry !== from.entry) {
+      flightTrips.set(entry, {back: from.entry, href: from.href});
+      if (flightTrips.size > 40) flightTrips.delete(flightTrips.keys().next().value);
+    }
+    const now = flightRect(from.img, 40); // scrolled a little since
+    flyCover(
+      {...from.rect, ...now},
+      from.src,
+      () => {
+        const cover = openedCover();
+        return cover && (cover.img !== from.before || flightSource(cover.img) !== from.beforeSrc) ? cover : null;
+      },
+      {painted: from.painted}
+    );
+  },
+  true
+);
+globalThis.navigation?.addEventListener?.('currententrychange', event => {
+  flight?.end();
+  const trip = event.navigationType === 'traverse' && flightTrips.get(event.from?.key);
+  if (!trip || trip.back !== historyEntry() || !flightAllowed()) return;
+  const cover = openedCover();
+  if (!cover || !isPicture(flightSource(cover.img))) return;
+  const from = {...cover.rect, radius: flightRadius(cover.img)};
+  flyCover(from, flightSource(cover.img), () => listCover(trip.href), {
+    leaving: cover.img,
+    painted: paintedCopy(cover.img)
+  });
+});
+
+  // Part: page-tint.js
+// ---------- アルバムの色がページに広がる ----------
+// Opening an album's or a playlist's page, its cover's colour lies over the top of the window, thinner and
+// thinner further down. Over the moving background (the playing song's), under everything of the page.
+// Worked out once for each cover, from a picture of 60 px; nothing is done while it stays.
+let tint = null; // {art, layer}: the page's now (layer null: no colour, or not known yet)
+
+// The colour of the cover's colourful parts (its average went grey or brown with two colours), as dark as
+// white text needs it. '' for a cover without colour.
+function tintColor(data) {
+  let weight = 0;
+  const sum = [0, 0, 0];
+  for (let i = 0; i < data.length; i += 4) {
+    const rgb = [data[i], data[i + 1], data[i + 2]];
+    const high = Math.max(...rgb);
+    const chroma = (high - Math.min(...rgb)) / 255;
+    const w = chroma * chroma;
+    weight += w;
+    rgb.forEach((c, n) => (sum[n] += c * w));
+  }
+  if (weight / (data.length / 4) < 0.006) return '';
+  const rgb = sum.map(c => c / weight);
+  const linear = rgb.map(c => (c / 255) ** 2.2);
+  const light = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  const dim = Math.min(1.6, (0.08 / Math.max(light, 0.001)) ** (1 / 2.2));
+  return rgb.map(c => Math.min(255, Math.round(c * dim))).join(' ');
+}
+function removePageTint(at = tint) {
+  if (at === tint) tint = null;
+  const layer = at?.layer;
+  if (!layer) return;
+  const gone = () => layer.remove();
+  if (motionStill()) gone();
+  else layer.animate([{}, {opacity: 0}], {duration: 500, easing: 'ease', fill: 'forwards'}).finished.then(gone, gone);
+}
+function updatePageTint() {
+  const img = albumHeader()?.querySelector(':is(ytmusic-thumbnail-renderer, #thumbnail, .thumbnail) img');
+  const src = img ? img.currentSrc || img.src || '' : '';
+  // (Its picture not there yet: what the page before had stays for that moment.)
+  if (img && !isPicture(src)) return;
+  // (The same cover in another size is the same.)
+  const art = src.replace(/=w\d+-h\d+.*$/, '');
+  if (art === (tint?.art || '')) return;
+  removePageTint();
+  if (!art) return;
+  const own = (tint = {art, layer: null});
+  const picture = new Image();
+  picture.crossOrigin = 'anonymous';
+  picture.onload = () => {
+    if (tint !== own) return;
+    let color = '';
+    try {
+      const probe = document.createElement('canvas');
+      probe.width = probe.height = 16;
+      const ctx = probe.getContext('2d', {willReadFrequently: true});
+      ctx.drawImage(picture, 0, 0, 16, 16);
+      color = tintColor(ctx.getImageData(0, 0, 16, 16).data);
+    } catch {
+      // Its pixels may not be read: the page stays as it is.
+    }
+    if (!color) return;
+    const layer = document.createElement('div');
+    layer.className = 'ytmls-am-tint';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.style.setProperty('--tint', color);
+    own.layer = layer;
+    document.body.append(layer);
+    if (motionStill()) return;
+    layer.animate(
+      [
+        {opacity: 0, transform: 'scaleY(.55)'},
+        {opacity: 1, transform: 'none'}
+      ],
+      {duration: 900, easing: 'cubic-bezier(.2, .7, .2, 1)'}
+    );
+  };
+  picture.src = src.replace(/=w\d+-h\d+/, '=w60-h60');
 }
 
   // Part: page.js
@@ -3500,8 +4171,19 @@ function fitPlayerPage() {
     !root.classList.contains('ytmls-reopening');
   clearTimeout(pageFitTimer);
   if (open !== root.classList.contains('ytmls-am-page-open')) markPageMoving();
-  if (open) fitPlayerLook();
   root.classList.toggle('ytmls-am-page-open', open);
+  markFullOverVideo();
+  // Everything is measured first and written afterwards: measuring in between made the browser work
+  // out the styles and the layout four times over, just as the page began to open.
+  let shift = 0;
+  let left = 0;
+  let width = '';
+  if (open) {
+    shift = parseFloat(page.style.getPropertyValue('--ytmls-am-page-shift')) || 0;
+    left = layoutLeft(page);
+    width = `${document.documentElement.clientWidth}px`;
+    fitPlayerLook();
+  }
   // The lyric line in the toolbar follows at once (its update stops while paused).
   try {
     updateProgress();
@@ -3539,10 +4221,8 @@ function fitPlayerPage() {
     }
     return;
   }
-  const shift = parseFloat(page.style.getPropertyValue('--ytmls-am-page-shift')) || 0;
-  const next = Math.max(0, shift + layoutLeft(page));
+  const next = Math.max(0, shift + left);
   if (Math.abs(next - shift) > 0.5) page.style.setProperty('--ytmls-am-page-shift', `${Math.round(next)}px`);
-  const width = `${document.documentElement.clientWidth}px`;
   if (page.style.getPropertyValue('--ytmls-am-page-width') !== width) {
     page.style.setProperty('--ytmls-am-page-width', width);
   }
@@ -3697,7 +4377,7 @@ let browseKindAt = new WeakMap();
 // A page element YouTube Music reuses for the next page is asked again at once.
 let navigatedAt = -1e9;
 addEventListener(
-  'yt-navigate-finish',
+  'ytmls-page-changed',
   () => {
     browseKindAt = new WeakMap();
     navigatedAt = performance.now();
@@ -3705,11 +4385,12 @@ addEventListener(
   true
 );
 // Moving to another page (home, an album, a search …): the new page rises a little into place and
-// fades in, as Apple Music's pages do. Only the page shown is moved, once, for a third of a second;
+// fades in, as Apple Music's pages do. Only the page shown is moved, once, for a quarter of a second;
 // not while the Now Playing page covers it.
 addEventListener(
-  'yt-navigate-finish',
-  () => {
+  'ytmls-page-changed',
+  event => {
+    if (!event.detail?.drawn) return;
     if (!root.classList.contains('ytmls-am') || motionStill() || layoutEl()?.hasAttribute('player-page-open')) return;
     requestAnimationFrame(() => {
       const page = [
@@ -3720,10 +4401,11 @@ addEventListener(
       if (!page || typeof page.animate !== 'function') return;
       page.animate(
         [
-          {opacity: 0, transform: 'translateY(14px)'},
+          // A cover on its way there (cover-flight.js) needs its place to stand still.
+          {opacity: 0, transform: coverFlying() ? 'none' : 'translateY(14px)'},
           {opacity: 1, transform: 'none'}
         ],
-        {duration: 340, easing: 'cubic-bezier(.2, .8, .3, 1)'}
+        {duration: 240, easing: 'cubic-bezier(.2, .8, .3, 1)'}
       );
     });
   },
@@ -3765,10 +4447,12 @@ function putPageBack() {
     'ytmls-am-autohide',
     'ytmls-am-side-peek',
     'ytmls-am-video-full',
-    'ytmls-am-video-side'
+    'ytmls-am-video-side',
+    'ytmls-full-over-video'
   );
   all('ytmusic-player-page').forEach(page => VIDEO_VARS.forEach(name => page.style.removeProperty(name)));
   all('.ytmls-am-album-actions').forEach(box => box.remove());
+  removePageTint();
   if (fullscreenAmbient) {
     updateAmbient();
   } else {
@@ -3831,7 +4515,7 @@ function showLayout(layout) {
     root.classList.remove('ytmls-am-drawer-open');
   }
   if (!ui.sideToggle) return;
-  ui.sideToggle.hidden = !guideButton() || layout.side < 40;
+  setHidden(ui.sideToggle, !guideButton() || layout.side < 40);
   const label = layout.side >= 160 ? 'サイドバーを狭くする' : 'サイドバーを広げる';
   if (ui.sideToggle.getAttribute('aria-label') !== label) ui.sideToggle.setAttribute('aria-label', label);
 }
@@ -3869,6 +4553,7 @@ function refreshMeasured() {
   watchCover();
   tidyToasts();
   ensureAlbumActions();
+  updatePageTint();
   watchPlayerPage();
   // Only when something it depends on changed (the page opening or closing calls it through the
   // observer): it reads positions, which made the browser lay the large page out every 700ms.
@@ -3888,7 +4573,8 @@ function refreshMeasured() {
     lastFitKey = fitKey;
     fitPlayerPage();
   }
-  fitPlayerLook();
+  // Not laid out under the fullscreen lyrics (fitted again as they close: ytmlsFullscreenVideoSync).
+  if (!root.classList.contains('ytmls-fullscreen-still')) fitPlayerLook();
   fitVideo(page);
   updatePlayState();
 }
@@ -3918,7 +4604,7 @@ function start() {
       startProgress();
     }
   });
-  window.addEventListener('yt-navigate-finish', queueRefresh, true);
+  window.addEventListener('ytmls-page-changed', queueRefresh, true);
 }
 
 chrome.storage.sync?.get({enabled: true}, stored => {

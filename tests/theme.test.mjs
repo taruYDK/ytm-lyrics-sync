@@ -47,3 +47,13 @@ test('theme attribute and OS events bypass throttle and coalesce per frame', () 
   assert.equal(root.dataset.ytmlsTheme, 'dark');
   assert(!observed[0].attributeFilter.includes('data-ytmls-theme'));
 });
+
+test("the extension's own variables on the page are no change of theme", () => {
+  const source = fs.readFileSync(new URL('../src/content/theme.js', import.meta.url), 'utf8');
+  const ownStyle = vm.runInNewContext(`${source.match(/const ownStyle = [\s\S]*?;\n(?=const)/)[0]};ownStyle`);
+  assert.equal(
+    ownStyle('--ytmls-am-top: 64px; --mg-aurora-1: 1 2 3; --look-side: 0px; color: red;'),
+    ownStyle('--mg-aurora-1: 9 9 9; color: red;')
+  );
+  assert.notEqual(ownStyle('color: red;'), ownStyle('color: blue;'));
+});

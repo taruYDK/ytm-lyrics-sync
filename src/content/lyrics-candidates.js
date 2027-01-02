@@ -112,6 +112,7 @@ function updateLyricsToolsUi() {
 // ---------- 「…」から開く画面の共通部分 ----------
 // Each pane's button shows as pressed while its pane is open.
 function markOpenPane(mode) {
+  if (mode !== 'candidates' && typeof hideCandidatePeek === 'function') hideCandidatePeek();
   const buttons = {
     candidates: candidateButtonEl,
     manual: manualSearchButtonEl,
@@ -191,7 +192,10 @@ function selectLyricsCandidate(candidateId, keepOpen = false) {
   const info = STATE.activeSearchInfo || STATE.activeBaseInfo;
   if (!candidate || !info || !STATE.lastTrackKey) return;
   STATE.manualSelectedCandidateId = candidateId;
-  if (STATE.activeCandidateId !== candidateId) justChosenCandidateId = candidateId;
+  if (STATE.activeCandidateId !== candidateId) {
+    justChosenCandidateId = candidateId;
+    lyricsChosen = true;
+  }
   STATE.activeCandidateId = candidateId;
   if (applyLyricsResult(candidate.result, info, STATE.lastTrackKey, STATE.searchGeneration)) {
     // ローカル歌詞は専用ストレージが正本。通常キャッシュへ複製すると、
@@ -203,6 +207,7 @@ function selectLyricsCandidate(candidateId, keepOpen = false) {
       if (searchCacheKey && searchCacheKey !== baseCacheKey) rememberLyricsInCache(searchCacheKey, candidate.result);
     }
   }
+  lyricsChosen = false; // (not shown after all: the next drawing is not of this press)
   if (!keepOpen) closeLyricsToolsPane();
 }
 
@@ -252,12 +257,13 @@ function renderCandidatePane() {
 function candidateButton(candidate, best) {
   const {result} = candidate;
   const lineCount = Array.isArray(result.lines) ? result.lines.length : 0;
+  const timed = ['syllable', 'word', 'line'].includes(result.syncLevel);
   const sub = panelPart(
     'span',
     {className: 'ytmls-candidate-sub'},
     panelPart('span', {
       className: 'ytmls-candidate-meta',
-      textContent: `${syncLevelShortLabel(result.syncLevel)}同期 • ${lineCount}行`
+      textContent: `${timed ? `${syncLevelShortLabel(result.syncLevel)}同期` : '同期なし'} • ${lineCount}行`
     })
   );
   if (best) {

@@ -225,6 +225,7 @@ function showCachedLyrics({info, cacheKey, show}) {
 
 // The cached lyrics without the lines in another language, or as they are when that leaves nothing usable.
 function cachedLyricsToShow(cachedResult, info) {
+  if (isNoWordsNote(cachedResult)) return null; // kept by an earlier version
   const expected = inferTrackLanguage(info);
   const cleaned = sanitizeCandidateForTrackLanguage(cachedResult, expected);
   if (hasTimedLines(cleaned) && lyricsLanguageFit(cleaned, info, expected) >= 0) return cleaned;
@@ -386,7 +387,15 @@ function providerTasksFor(info, duration, key) {
     {key: 'unison', run: () => fetchFromUnison(info, duration, key)},
     {key: 'binilyrics', run: () => fetchFromBiniLyrics(info, duration, key)},
     {key: 'karalyr', run: () => fetchFromKaralyr(info, duration, key)}
-  ].filter(provider => STATE.providerEnabled[provider.key] !== false);
+  ]
+    .filter(provider => STATE.providerEnabled[provider.key] !== false)
+    .map(provider => ({
+      ...provider,
+      run: async () => {
+        const result = await provider.run();
+        return isNoWordsNote(result) ? null : result;
+      }
+    }));
 }
 
 // Saved, pinned and cached lyrics are shown without a provider search, so the candidate

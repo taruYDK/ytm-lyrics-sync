@@ -40,21 +40,57 @@
     position: relative;
   }
   html:not(.ytmls-extra-motion-disabled) .ytmls-seek-flash > .ytmls-seek-sheen {
-    content: '';
     position: absolute;
+    inset: 4px -14px 4px -10px;
+    overflow: hidden;
+    border-radius: 14px;
     pointer-events: none;
+  }
+  /* The ring of 歌い出しで押して合わせる: from the start of the line. */
+  .ytmls-seek-sheen > b {
+    position: absolute;
     left: 0;
     top: 0;
-    bottom: 2px;
-    width: 28%;
-    height: auto;
-    opacity: 0;
-    border-radius: 10px;
-    /* A soft glass sheen across the line, with the bright stroke along its foot as before. */
-    background:
-      linear-gradient(90deg, transparent, rgb(var(--ytmls-art-accent, 255 255 255)), transparent) bottom / 100% 2px
-        no-repeat,
-      linear-gradient(90deg, transparent, rgb(255 255 255 / 0.16), transparent);
+    box-sizing: border-box;
+    height: min(100%, 84px); /* whole within the line */
+    aspect-ratio: 1;
+    border: 3px solid rgba(var(--ytmls-ink), 0.85);
+    border-radius: 50%;
+    background: radial-gradient(closest-side, transparent 45%, rgb(var(--ytmls-art-accent, 255 255 255) / 0.5));
+  }
+  /* The words looked for (歌詞の中を探す): their letters shine, nothing behind them. */
+  .ytmls-found-line {
+    position: relative;
+  }
+  .ytmls-found-light {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .ytmls-found-light > i {
+    position: absolute;
+    font-style: normal;
+    line-height: normal;
+    white-space: pre;
+    color: rgb(var(--ytmls-ink));
+    -webkit-text-fill-color: currentColor;
+    text-shadow:
+      0 0 0.14em rgba(var(--ytmls-ink), 0.75),
+      0 0 0.5em rgba(var(--ytmls-ink), 0.6);
+  }
+  .ytmls-found-light > i::before {
+    content: attr(data-letter);
+    line-height: 0; /* the height is the line's own font's: a letter of another font sat lower */
+  }
+  .ytmls-seek-sheen > i {
+    position: absolute;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      rgb(var(--ytmls-art-accent, 255 255 255) / 0.42),
+      rgb(255 255 255 / 0.2) 55%,
+      transparent
+    );
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -62,4 +98,68 @@
     animation: ytmls-menu-enter 160ms ease-out;
     transform-origin: top right;
   }
+}
+/* 和訳 of the line now sung: held back while the line itself lights up, then up into its place, so the eye
+   goes from the words to what they mean. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.ytmls-extra-motion-disabled)
+    :is(#ytmls-panel .ytmls-line.ytmls-active, #ytmls-fullscreen .ytmls-full-line.active)
+    > .ytmls-translation {
+    animation: ytmls-meaning-in 760ms cubic-bezier(0.3, 0.7, 0.3, 1);
+  }
+}
+@keyframes ytmls-meaning-in {
+  30% {
+    opacity: 0.42;
+    transform: translateY(3px);
+  }
+}
+
+/* Pictures on ホーム, 検索 and the other pages come in as they load (picture-arrive.js). */
+@media (prefers-reduced-motion: no-preference) {
+  html.ytmls-pictures-arrive:not(.ytmls-extra-motion-disabled)
+    :is(ytmusic-browse-response, ytmusic-search-page)
+    yt-img-shadow
+    > img {
+    transition: opacity 160ms ease-out;
+  }
+  html.ytmls-pictures-arrive:not(.ytmls-extra-motion-disabled)
+    :is(ytmusic-browse-response, ytmusic-search-page)
+    yt-img-shadow:not([loaded])
+    > img {
+    opacity: 0;
+    transition: none;
+  }
+}
+
+/* ---------- The large cover leans towards the pointer (cover-tilt.js) ---------- */
+.ytmls-cover-tilting {
+  perspective: 1500px;
+}
+html ytmusic-player.ytmls-cover-tilting:not(#_):not([video-mode]) {
+  overflow: visible !important;
+}
+/* The light: bright at the pointer, and a soft band beside it. Only moved and faded. */
+.ytmls-cover-light {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  border-radius: 16px;
+  pointer-events: none !important;
+}
+#ytmls-fullscreen .ytmls-cover-light {
+  inset: auto;
+  border-radius: 14px;
+}
+#ytmls-fullscreen[data-playing='false'] .ytmls-cover-light {
+  scale: 0.92;
+}
+/* (Nothing in the page's cover may have a background of its own, but this.) */
+html .ytmls-cover-light > i:not(#_):not(#_) {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(115deg, transparent 44%, rgb(255 255 255 / 0.13) 50%, transparent 56%),
+    radial-gradient(closest-side, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0.08) 45%, transparent 90%) !important;
 }

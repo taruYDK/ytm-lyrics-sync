@@ -17,12 +17,15 @@ function updateProgress() {
   // Written only when it changes: this runs every frame while a song plays, and setting even the
   // same text replaces the text and makes the browser lay the page out again on every frame
   // (a big YouTube Music page made that the main cost of playing).
-  const transform = `scaleX(${ratio.toFixed(4)})`;
+  // (A thousandth of the bar is half a pixel. Under the fullscreen lyrics it is not seen at all.)
+  // (Number: the browser gives 0.120 back as 0.12, and the two never matched.)
+  const transform = `scaleX(${Number(ratio.toFixed(3))})`;
+  if (root.classList.contains('ytmls-fullscreen-still')) return;
   if (!seeking && ui.progressFill.style.transform !== transform) ui.progressFill.style.transform = transform;
   const elapsed = formatTime(time);
-  if (ui.elapsed.textContent !== elapsed) ui.elapsed.textContent = elapsed;
+  if (ui.elapsed.textContent !== elapsed) setText(ui.elapsed, elapsed);
   const remaining = Number.isFinite(duration) && duration > 0 ? `-${formatTime(duration - time)}` : '';
-  if (ui.remaining.textContent !== remaining) ui.remaining.textContent = remaining;
+  if (ui.remaining.textContent !== remaining) setText(ui.remaining, remaining);
   updateLcdLyric(time, duration);
 }
 
@@ -345,7 +348,7 @@ function updateNowPlaying() {
   const art = img?.currentSrc || img?.src || '';
   ui.lcd.classList.toggle('is-empty', !title);
   const liked = isLiked();
-  ui.star.hidden = !likeButton();
+  setHidden(ui.star, !likeButton());
   ui.star.classList.toggle('is-on', liked);
   if (ui.star.dataset.on !== String(liked)) {
     // Turned on by a press here: a small pop (not when a new song is simply already a favourite).
@@ -364,8 +367,8 @@ function updateNowPlaying() {
   setScrollingText(ui.title, title);
   setScrollingText(ui.subtitle, subtitle);
   if (art && ui.art.getAttribute('src') !== art) swapArtwork(art);
-  ui.art.hidden = !art || !title;
-  for (const name of ['shuffle', 'repeat']) ui[name].hidden = !barButton(name);
+  setHidden(ui.art, !art || !title);
+  for (const name of ['shuffle', 'repeat']) setHidden(ui[name], !barButton(name));
   syncShuffleRepeat();
   const avatar = q('ytmusic-nav-bar ytmusic-settings-button img');
   const avatarSrc = avatar?.currentSrc || avatar?.src || '';
@@ -380,7 +383,7 @@ function updateNowPlaying() {
   } else if (!ui.account.firstElementChild) {
     ui.account.innerHTML = ICONS.account;
   }
-  ui.account.hidden = !q('ytmusic-nav-bar ytmusic-settings-button');
+  setHidden(ui.account, !q('ytmusic-nav-bar ytmusic-settings-button'));
 }
 
 // The title, artist and artwork change here the moment YouTube Music's own bar has the new song, not
@@ -408,23 +411,24 @@ function watchBar() {
   if (img) barWatch.observe(img, {attributes: true, attributeFilter: ['src']});
 }
 
-// 次の曲をのぞく: resting the mouse on the toolbar's 次へ shows the next song (artwork, title, artist)
-// on a small glass card under it. Read from the queue (the song after the one playing) only when it
-// shows; nothing when the queue has no next song.
+// 次の曲・前の曲をのぞく: resting the mouse on the toolbar's 次へ / 前へ shows that song (artwork, title,
+// artist) on a small glass card under it. Read from the queue (the song after or before the one playing)
+// only when it shows; nothing when the queue has none there.
 let peekEl = null;
 let peekTimer = 0;
 let peekAnchor = null;
-function nextInQueue() {
+function besideInQueue(step) {
   const queue = document.querySelector('ytmusic-player-queue') || document;
   // The video version of each song sits next to it, hidden (#counterpart-renderer): not a next song.
   const items = [...queue.querySelectorAll('ytmusic-player-queue-item')].filter(
     item => !item.closest('#counterpart-renderer')
   );
   const at = items.findIndex(item => item.hasAttribute('selected'));
-  let next = at >= 0 ? items[at + 1] : null;
+  let next = at >= 0 ? items[at + step] : null;
   // すべてリピート: after the last song of the queue comes its first, not the suggestions under it.
   const suggested = item => Boolean(item?.closest('#automix-contents'));
-  if (at > 0 && repeatMode() === 'all' && !suggested(items[at]) && (!next || suggested(next))) next = items[0];
+  if (step > 0 && at > 0 && repeatMode() === 'all' && !suggested(items[at]) && (!next || suggested(next)))
+    next = items[0];
   const title = next?.querySelector('.song-title')?.textContent.trim();
   if (!title) return null;
   const artist = (next.querySelector('.byline')?.textContent || '').split(/[•·]/)[0].trim();
@@ -435,22 +439,32 @@ function hidePeek() {
   clearTimeout(peekTimer);
   peekEl?.classList.remove('is-on');
 }
-function showPeek(anchor) {
+// 前へ goes back to the start of the song first, once it has played for more than five seconds
+// (YouTube Music's own rule): only the second press is the song before.
+const RESTART_AFTER = 5;
+function peekLabel(step, title) {
+  if (step > 0) return '次に再生';
+  const place = globalThis.ytmlsSkipBackPlace?.(title);
+  if (place) return `前の曲（${formatTime(place)} から）`;
+  return playbackPosition().time > RESTART_AFTER ? '2回押すと前の曲' : '前の曲';
+}
+function showPeek(anchor, step) {
   // On the card the next song is always there (player-looks.js).
-  if (ui.upnext?.offsetWidth) return;
-  const next = nextInQueue();
+  if (step > 0 && ui.upnext?.offsetWidth) return;
+  const next = besideInQueue(step);
   if (!next || !anchor.isConnected) return;
   if (!peekEl || !peekEl.isConnected) {
     peekEl = document.createElement('div');
     peekEl.className = 'ytmls-am-peek';
     peekEl.setAttribute('aria-hidden', 'true');
     peekEl.innerHTML =
-      '<img alt=""><div><div class="ytmls-am-peek-label">次に再生</div><div class="ytmls-am-peek-title"></div><div class="ytmls-am-peek-artist"></div></div>';
+      '<img alt=""><div><div class="ytmls-am-peek-label"></div><div class="ytmls-am-peek-title"></div><div class="ytmls-am-peek-artist"></div></div>';
     document.body.append(peekEl);
   }
   const [img, text] = peekEl.children;
   img.hidden = !/^https:/.test(next.art);
   if (!img.hidden && img.getAttribute('src') !== next.art) img.setAttribute('src', next.art);
+  text.children[0].textContent = peekLabel(step, next.title);
   text.children[1].textContent = next.title;
   text.children[2].textContent = next.artist;
   text.children[2].hidden = !next.artist;
@@ -464,11 +478,11 @@ function showPeek(anchor) {
   peekAnchor = anchor;
   peekEl.classList.add('is-on');
 }
-function bindNextPeek(el) {
+function bindPeek(el, step) {
   el.addEventListener('pointerenter', event => {
     if (event.pointerType !== 'mouse') return;
     clearTimeout(peekTimer);
-    peekTimer = setTimeout(() => showPeek(el), 450);
+    peekTimer = setTimeout(() => showPeek(el, step), 450);
   });
   for (const type of ['pointerleave', 'pointerdown']) el.addEventListener(type, hidePeek);
   return el;

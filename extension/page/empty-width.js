@@ -47,7 +47,7 @@
   function findTabs() {
     if (!playerPage?.isConnected) playerPage = document.querySelector('ytmusic-player-page');
     if (!playerPage) return null;
-    for (const selector of ['tp-yt-paper-tabs', '[role=tablist]', '#tabs', 'paper-tabs']) {
+    for (const selector of ['tp-yt-paper-tabs', '[role=tablist]', '#tabs']) {
       const found = playerPage.querySelector(selector);
       if (found) return found;
     }

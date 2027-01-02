@@ -476,7 +476,7 @@ test('album, playlist, artist and search pages get Apple-style looks only in the
     'ytmusic-responsive-header-renderer',
     'ytmusic-immersive-header-renderer',
     'ytmusic-card-shelf-renderer',
-    'yt-spec-button-shape-next--filled',
+    'ytSpecButtonShapeNextFilled',
     'ytmusic-playlist-shelf-renderer'
   ]) {
     const rules = css.match(new RegExp(`[^{}]*${part}[^{}]*\\{[^}]*\\}`, 'g')) || [];
@@ -484,6 +484,11 @@ test('album, playlist, artist and search pages get Apple-style looks only in the
     for (const rule of rules) {
       for (const selector of rule.split('{')[0].split(/,(?![^()]*\))/)) {
         assert.match(selector.trim(), /^html\.ytmls-am /, `${part} only in the Mac-style screen`);
+      }
+      // The cover's place while its picture is still on its way: YouTube Music's own height for it.
+      if (/yt-img-shadow:not\(\[loaded\]\)/.test(rule)) {
+        assert.match(rule, /width: var\(--yt-img-max-height\);\s*height: var\(--yt-img-max-height\);/);
+        continue;
       }
       assert.doesNotMatch(
         rule,
@@ -510,7 +515,7 @@ test('album, playlist, artist and search pages get Apple-style looks only in the
   // Not while the glass bead on the tabs is held.
   assert.match(
     autoOpen,
-    /querySelector\('\.ytmls-tabs-segment\[data-dragging\]'\)\) \{\s*STATE\.lastUserInteractionAt = now;\s*return;/
+    /querySelector\(`\.ytmls-tabs-segment\[data-dragging\], \$\{HELD_SONG\}`\)\) \{\s*STATE\.lastUserInteractionAt = now;\s*return;/
   );
   assert.match(featureSource('lyrics-panel'), /`headers=\$\{/);
 });
@@ -918,7 +923,7 @@ test('song change: the old background stays until the new one has faded in, and 
     /if \(image\.crossOrigin\) \{ image\.removeAttribute\('crossorigin'\); image\.src = art; return; \}\n      layer\.remove\(\); ambientLayers\.delete\(layer\);/
   );
   assert.match(js, /globalThis\.ytmlsCrossfadeImage = crossfadeImage;/);
-  assert.match(js, /attributeFilter: \['src'\], attributeOldValue: true/);
+  assert.match(js, /attributeFilter: \['src'\]/);
   assert.match(
     css,
     /html\.music-glass ytmusic-player #song-image img\.ytmls-cover-ghost\.is-leaving \{ opacity: 0 !important; \}/
@@ -964,7 +969,7 @@ test('long lists stay light: no constant redraws or document-wide walks', () => 
   );
   assert.match(
     fs.readFileSync(new URL('../src/content/auto-open.js', import.meta.url), 'utf8'),
-    /const strips = page \? \[\.\.\.page\.querySelectorAll\('#tabs, tp-yt-paper-tabs, paper-tabs'\)\] : \[\];/,
+    /const strips = page \? \[\.\.\.page\.querySelectorAll\('#tabs, tp-yt-paper-tabs'\)\] : \[\];/,
     'tabs looked for in the tab strip that shows'
   );
   assert.match(read('page/empty-width.js'), /document\.getElementById\('ytmls-more'\)/, 'menu marks by id');
@@ -1005,6 +1010,50 @@ test('opening and closing Now Playing does not restyle the page behind', () => {
     'no universal selector toggled with the slide'
   );
   assert.match(read('page/apple-shell.js'), /root\.classList\.add\('ytmls-am-behind-off'\)/);
+});
+
+test('no rule for "everything" depends on the Now Playing page being open: it restyled the whole window each time', () => {
+  // The last part of a selector must name something (a tag, a class, an id) outside of :not().
+  const plain = text => {
+    let out = text;
+    for (let before = ''; before !== out;) {
+      before = out;
+      out = out.replace(/:(not|has|where|nth-[\w-]+)\([^()]*\)/g, '');
+    }
+    return out;
+  };
+  for (const name of fs.readdirSync(new URL('../extension/styles/', import.meta.url))) {
+    const css = read(`styles/${name}`).replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const [, head] of css.matchAll(/([^{};]+)\{/g)) {
+      if (!/ytmls-am-page-open|\[player-page-open\]/.test(head)) continue;
+      const text = plain(head).replace(/\s+/g, ' ');
+      assert.doesNotMatch(text, /[ >(,]\*/, `${name}: ${head.trim()}`);
+      assert.doesNotMatch(text, /> ?([,){]|$)/, `${name}: ${head.trim()}`);
+    }
+  }
+});
+
+test('opening and closing the Now Playing page: no spare layers, no blur on the lines, measured in one go', () => {
+  const css = read('styles/apple-shell.css');
+  assert.match(
+    css,
+    /:is\(\.ytSpecTouchFeedbackShapeStroke, \.ytSpecTouchFeedbackShapeFill\)[^{]*\{\s*will-change: auto !important;/,
+    'the light of each button is no layer of its own while it rests'
+  );
+  assert.match(
+    css,
+    /:is\(\.ytmls-am-page-moving, :not\(\.ytmls-am-page-open\)\)[^{]*\.ytmls-line \{\s*filter: none !important;\s*transition-property: color, opacity, transform !important;/,
+    'the lines start no change of their blur out of sight'
+  );
+  const page = read('../src/apple-shell/page.js');
+  const fit = page.slice(page.indexOf('function fitPlayerPage'), page.indexOf('function fitArtwork'));
+  const measured = fit.indexOf('left = layoutLeft(page)');
+  assert.ok(
+    measured > fit.indexOf("classList.toggle('ytmls-am-page-open', open)"),
+    'after the class, before the writing'
+  );
+  assert.ok(measured < fit.indexOf('fitPlayerLook();'));
+  assert.equal(fit.split('layoutLeft(').length, 2, 'measured once');
 });
 
 test('scrolling does not walk the page or fade row after row', () => {

@@ -203,7 +203,7 @@ test('review 16: a fading tint is not reused, the same song flies again later, t
   );
   assert.match(
     read('extension/page/apple-shell.js'),
-    /root\.classList\.toggle\('ytmls-am-page-open', open\);\s*\/\/[^\n]*\n\s*try \{ updateProgress\(\); \} catch \(_\) \{\}/
+    /root\.classList\.toggle\('ytmls-am-page-open', open\);[\s\S]{0,700}?fitPlayerLook\(\);\s*\}\s*\/\/[^\n]*\n\s*try \{ updateProgress\(\); \} catch \(_\) \{\}/
   );
   assert.match(read('docs/PRIVACY.md'), /次の曲のジャケットの大きいサイズ/);
 });
@@ -242,7 +242,7 @@ test("review 19: turning the extension off in an outro takes the card and its co
 test('fullscreen: Space presses the menu rows and the next-song card when reached with the keyboard', () => {
   assert.match(
     read('src/content/practice.js'),
-    /if \(target\?\.matches\?\.\(':focus-visible'\) && target\.closest\('#ytmls-more, \.ytmls-outro-next, \.ytmls-full-video'\)\) return;/
+    /if \(target\?\.matches\?\.\(':focus-visible'\) && target\.closest\('#ytmls-more, \.ytmls-outro-next, \.ytmls-full-video, \.ytmls-full-queue, \.ytmls-full-queue-edge'\)\) return;/
   );
 });
 
@@ -398,7 +398,10 @@ test('fullscreen corners (A−/A+, "…", ×): 3 still seconds and they go, wher
 });
 
 test('Escape on the closed "…" button goes on to what is behind it (fullscreen could not be closed)', () => {
-  assert.match(read('src/content/lyrics-panel-build.js'), /if \(event\.key === 'Escape' && more\.open\) \{/);
+  assert.match(
+    read('src/content/lyrics-panel-build.js'),
+    /if \(event\.key === 'Escape' && more\.open && more\.dataset\.closing !== 'true'\) \{/
+  );
 });
 
 test('position and volume sliders: only the main button, and a drag broken off does not move the song', () => {

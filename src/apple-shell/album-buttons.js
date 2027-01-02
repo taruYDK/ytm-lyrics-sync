@@ -1,33 +1,37 @@
 // ---------- Album and playlist pages: red 再生 / シャッフル capsules, like the Mac ----------
-// In front of YouTube Music's round play button (which is then hidden); 再生 presses it.
-// シャッフル uses the header's own シャッフル menu entry, else plays and turns shuffle on.
+// In front of YouTube Music's round play button (which is then hidden). Both play through the bridge.
 function albumHeader() {
   return document.querySelector(
     'ytmusic-browse-response:not([hidden]) :is(ytmusic-responsive-header-renderer, ytmusic-detail-header-renderer)'
   );
 }
-function menuEntry(pattern) {
-  return (
-    [
-      ...document.querySelectorAll(
-        ':is(ytmusic-menu-popup-renderer, tp-yt-iron-dropdown) :is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer, yt-list-item-view-model)'
-      )
-    ].find(item => item.offsetParent !== null && pattern.test(item.textContent || '')) || null
-  );
-}
-// The red "再生": the list from its first song (player-bridge.js 'play-header'). If the bridge does
-// not answer that it could, the header's own round button is pressed. That button pauses and
-// resumes when its list is already playing, so a pause or resume counts as taken (pressing it a
-// second time only undid the first press, and nothing seemed to happen).
+// Through the bridge (player-bridge.js 'play-header'): the list from its first song, or shuffled. Only if
+// it cannot, or YouTube Music has done nothing with it for 5 seconds, the fallback. (After 1.5 seconds a
+// list still loading was taken for one that failed: the fallback's press then paused the song just begun.)
+const ALBUM_START_MS = 5000;
 let albumPlayId = 0;
-function playAlbum(nativePlay, shuffle = false, fallback = () => pressHeaderPlay(nativePlay)) {
+// Whether the page of the song playing opens for this シャッフル (setting shuffleOpens): 'first' = not when
+// the list shuffled last is shuffled again.
+let shuffledList = '';
+function shuffleOpensPage() {
+  const list = location.pathname + location.search;
+  const again = list === shuffledList;
+  shuffledList = list;
+  const when = root.dataset.ytmlsShuffleOpens;
+  return when !== 'never' && !(when === 'first' && again);
+}
+function playAlbum(shuffle, fallback) {
+  const opens = shuffle && shuffleOpensPage();
   const id = ++albumPlayId;
   if (!bridge) {
     fallback();
     return;
   }
   let answered = false;
-  const before = trackState();
+  const state = () => `${location.href}|${trackState()}|${currentVideo()?.paused}`;
+  const before = state();
+  const track = trackState();
+  let started = false;
   const stop = bridge.listen(message => {
     if (message?.type !== 'play-header-result' || message.payload?.id !== id) return;
     answered = true;
@@ -36,54 +40,49 @@ function playAlbum(nativePlay, shuffle = false, fallback = () => pressHeaderPlay
       fallback();
       return;
     }
-    // Sent, but YouTube Music may not have taken it: then the old way after all.
-    setTimeout(() => {
-      if (id === albumPlayId && trackState() === before) fallback();
-    }, 1500);
-  });
-  bridge.send({type: 'play-header', payload: {id, shuffle}});
-  setTimeout(() => {
-    if (!answered) {
-      stop();
-      fallback();
+    if (message.payload.here) {
+      if (opens) openPlayerPage();
+      return;
     }
-  }, 400);
+    const until = performance.now() + ALBUM_START_MS;
+    const look = () => {
+      if (id !== albumPlayId) return;
+      started ||= state() !== before;
+      // Opened once its first song is there. (With Premium, YouTube Music opens it only for a music video.)
+      if (started && (!opens || trackState() !== track)) {
+        if (opens) openPlayerPage();
+        return;
+      }
+      if (performance.now() < until) setTimeout(look, 200);
+      else if (!started) fallback();
+    };
+    look();
+  });
+  bridge.send({type: 'play-header', payload: {id, shuffle, closed: shuffle && !opens}});
+  setTimeout(() => {
+    if (answered) return;
+    stop();
+    if (id === albumPlayId) fallback();
+  }, 3000); // (While a song plays, the page can be busy for over a second.)
 }
+// The header's own round button. It pauses when its list is already playing: then it is pressed once more.
 function pressHeaderPlay(nativePlay) {
   const before = trackState();
   const paused = currentVideo()?.paused;
   press(nativePlay, () => trackState() !== before || currentVideo()?.paused !== paused);
+  if (paused !== false) return;
+  setTimeout(() => {
+    if (trackState() === before && currentVideo()?.paused) press(nativePlay);
+  }, 900);
 }
-// The red "シャッフル": the header's "シャッフル再生" through the bridge (playAlbum); if that cannot
-// be done, its ⋮ menu is opened and the entry pressed (the old way).
-function shuffleAlbum(header, nativePlay) {
-  playAlbum(nativePlay, true, () => shuffleAlbumByMenu(header, nativePlay));
-}
-function shuffleAlbumByMenu(header, nativePlay) {
-  const menuButton = header.querySelector(
-    'ytmusic-menu-renderer :is(yt-button-shape button, button, tp-yt-paper-icon-button), ytmusic-menu-renderer yt-icon-button'
-  );
-  const fallback = () => {
+// YouTube Music's own "シャッフル再生", through the bridge.
+function shuffleAlbum(nativePlay) {
+  playAlbum(true, () => {
     pressHeaderPlay(nativePlay);
     setTimeout(() => {
       if (!shuffleOn()) transport.shuffle();
     }, 1400);
-  };
-  if (!menuButton) {
-    fallback();
-    return;
-  }
-  menuButton.click();
-  setTimeout(() => {
-    const entry = menuEntry(/シャッフル|shuffle/i);
-    if (entry) {
-      (entry.querySelector('a, tp-yt-paper-item, #navigation-endpoint') || entry).click();
-      return;
-    }
-    // Closed again (a second press on its button; Escape sent to the page did not close it).
-    if (document.querySelector('ytmusic-menu-popup-renderer')?.offsetParent) menuButton.click();
-    fallback();
-  }, 260);
+  });
 }
 // YouTube Music's own notifications ("高く評価した音楽に保存されました" and the like) close by
 // themselves a few seconds after they appear (some stayed until closed by hand). Not while the
@@ -100,6 +99,8 @@ function tidyToasts() {
   // The next-song card, when its 次へ went away under the pointer (the toolbar rebuilt: no pointerleave).
   if (peekEl?.classList.contains('is-on') && (!peekAnchor?.isConnected || !peekAnchor.matches(':hover'))) hidePeek();
   for (const toast of document.querySelectorAll('tp-yt-paper-toast')) {
+    // Closed and never seen open: not measured.
+    if (toast.style.display === 'none' && !toastSeen.has(toast)) continue;
     const style = getComputedStyle(toast);
     const gone = toast.classList.contains('ytmls-am-toast-gone');
     // Open by its own mark when it has one (paper-toast's class or attribute); else by being drawn.
@@ -170,11 +171,12 @@ function ensureAlbumActions() {
       // The header's own button at the moment of the press (YouTube Music may replace it when it
       // reuses the header for another album).
       make('play', '再生', ICONS.play, () =>
-        playAlbum(albumHeader()?.querySelector('ytmusic-play-button-renderer') || nativePlay)
+        playAlbum(false, () =>
+          pressHeaderPlay(albumHeader()?.querySelector('ytmusic-play-button-renderer') || nativePlay)
+        )
       ),
       make('shuffle', 'シャッフル', ICONS.shuffle, () => {
-        const current = albumHeader() || header;
-        shuffleAlbum(current, current.querySelector('ytmusic-play-button-renderer') || nativePlay);
+        shuffleAlbum(albumHeader()?.querySelector('ytmusic-play-button-renderer') || nativePlay);
       })
     );
     nativePlay.parentElement.insertBefore(box, nativePlay);

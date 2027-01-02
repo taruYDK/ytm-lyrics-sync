@@ -27,6 +27,11 @@ function tickMeasured() {
   if (typeof keepSongSide === 'function') tickPart('keepSongSide', keepSongSide);
   if (typeof ensureYtmAvToggleGlass === 'function') tickPart('ensureYtmAvToggleGlass', ensureYtmAvToggleGlass);
   tickPart('maintainLyricsAutoOpen', maintainLyricsAutoOpen);
+  if (typeof keepVideoCorner === 'function') tickPart('keepVideoCorner', keepVideoCorner);
+  if (typeof drawCandidatePeek === 'function') tickPart('drawCandidatePeek', drawCandidatePeek);
+  if (typeof keepPageQuiet === 'function') tickPart('keepPageQuiet', keepPageQuiet);
+  if (typeof updateQueueLeft === 'function') tickPart('updateQueueLeft', updateQueueLeft);
+  if (typeof updateToCurrent === 'function') tickPart('updateToCurrent', updateToCurrent);
   if (typeof ensureSharpCover === 'function') tickPart('ensureSharpCover', ensureSharpCover);
 
   if (STATE.enabled) {
@@ -75,6 +80,9 @@ function init() {
     attributeFilter: ['page-type', 'aria-selected', 'selected', 'aria-hidden']
   });
   bindAutoLyricsIdleInteractionWatch();
+  startListMotion();
+  startPictureArrive();
+  startVideoCorner();
   bindProviderTestListener();
   loadSettings();
   initPracticeStorage();
@@ -85,6 +93,7 @@ function init() {
   loadPinnedLyrics();
   loadLocalLyrics();
   restoreAfterReload();
+  startLongSongs();
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) tick();
   });

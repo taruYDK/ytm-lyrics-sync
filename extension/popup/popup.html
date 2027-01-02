@@ -23,6 +23,7 @@
           <a href="#settings-appearance"><span class="nav-icon" data-icon="lyrics" aria-hidden="true"></span>歌詞の見た目</a>
           <a href="#settings-tracking"><span class="nav-icon" data-icon="tracking" aria-hidden="true"></span>歌詞のスクロール</a>
           <a href="#settings-theme"><span class="nav-icon" data-icon="theme" aria-hidden="true"></span>画面・背景・動き</a>
+          <a href="#settings-media"><span class="nav-icon" data-icon="media" aria-hidden="true"></span>音・動画</a>
           <a href="#settings-acquisition"><span class="nav-icon" data-icon="source" aria-hidden="true"></span>歌詞の入手先</a>
           <a href="#settings-data"><span class="nav-icon" data-icon="data" aria-hidden="true"></span>データ・更新</a>
         </nav>
@@ -45,7 +46,7 @@
             <div class="setting-row" data-search="歌詞の文字の大きさ フォント 字の大きさ 再生画面">
               <div class="label-block">
                 <label class="label" for="fontSizeSelect">文字の大きさ</label>
-                <div class="hint">全画面は、左上の A−／A+ で</div>
+                <div class="hint">全画面は左上の A−／A+ で変えます</div>
               </div>
               <select id="fontSizeSelect">
                 <option value="26">26px 小さめ</option>
@@ -124,9 +125,7 @@
                 <label class="label" for="readingJapaneseToggle">漢字のふりがな</label>
                 <div class="hint">漢字の上に、ひらがなを出します</div>
               </div>
-              <label class="switch"
-                ><input type="checkbox" id="readingJapaneseToggle" aria-label="漢字のふりがな" checked /><span class="slider"></span
-              ></label>
+              <label class="switch"><input type="checkbox" id="readingJapaneseToggle" aria-label="漢字のふりがな" checked /><span class="slider"></span></label>
             </div>
             <div class="setting-row" data-search="ルビ 読み仮名 発音 英語">
               <div class="label-block">
@@ -137,6 +136,13 @@
                 ><input type="checkbox" id="readingEnglishToggle" aria-label="英語のカタカナ読み" checked /><span class="slider"></span
               ></label>
             </div>
+            <button type="button" class="setting-row link-row" id="readingWords" data-search="ふりがな ルビ 名前 辞書 単語 登録 すべての曲 直した 一覧">
+              <span class="label-block">
+                <span class="label">覚えたふりがな</span>
+                <span class="hint">すべての曲で使う読みを、足す・直す・消す</span>
+              </span>
+              <span id="readingWordsCount" class="row-value"></span>
+            </button>
             <div class="setting-row" data-search="翻訳 日本語訳 英語 韓国語 すべての曲">
               <div class="label-block">
                 <label class="label" for="showTranslationToggle">外国語の歌詞に和訳を表示</label>
@@ -147,7 +153,10 @@
               ></label>
             </div>
           </div>
-          <div class="hint group-note">1曲だけ変えるには、歌詞の「…」メニューの「表示」で。<br />読みは自動で付きます。オフにすると出ません。<br />和訳は Chrome 138・Edge 148 以降。初回はダウンロード。</div>
+          <div class="hint group-note">
+            1曲だけ変えるには、歌詞の「…」メニューの「表示」で。<br />読みは自動で付きます。オフにすると出ません。<br />和訳は Chrome 138・Edge 148
+            以降。初回はダウンロード。
+          </div>
           <p id="readingSettingsStatus" class="hint" role="status"></p>
           <p id="translationSettingsStatus" class="hint" role="status"></p>
         </section>
@@ -201,6 +210,17 @@
                 <option value="off">使わない</option>
               </select>
             </div>
+            <div class="setting-row is-stacked" data-search="背景 明るい 暗い まぶしい 夜 ジャケット 色 見やすい">
+              <div class="label-block">
+                <label class="label" for="backdropLight">背景の明るさ</label>
+                <div class="hint">明るいジャケットは、「明るめ」でもそのままです</div>
+              </div>
+              <select id="backdropLight" data-segmented>
+                <option value="bright">明るめ</option>
+                <option value="normal" selected>ふつう</option>
+                <option value="dim">暗め</option>
+              </select>
+            </div>
             <div class="setting-row" id="musicGlassQuickRow" data-search="背景・テーマ Music Glass テーマ 色">
               <div class="label-block">
                 <label class="label" for="musicGlassQuickToggle">画面の色をジャケットに合わせる</label>
@@ -239,12 +259,10 @@
                 <label class="label" for="motionToggle">画面のアニメーション</label>
                 <div class="hint">オフにすると動きがなくなり、少し軽くなります</div>
               </div>
-              <label class="switch"
-                ><input type="checkbox" id="motionToggle" aria-label="画面のアニメーション" disabled /><span class="slider"></span
-              ></label>
+              <label class="switch"><input type="checkbox" id="motionToggle" aria-label="画面のアニメーション" disabled /><span class="slider"></span></label>
             </div>
           </div>
-          <h2 class="section-title">再生画面と全画面</h2>
+          <h2 class="section-title">再生画面</h2>
           <div class="settings-group">
             <div class="setting-row is-stacked" data-search="再生画面 見た目 デザイン レイアウト 形 カード ジャケット 背景 Mac 版ミュージック風">
               <div class="label-block">
@@ -257,10 +275,58 @@
                 <option value="cards">カード</option>
               </select>
             </div>
-            <div class="setting-row is-stacked" data-search="全画面 動画 ジャケット 操作 ボタン バー カード 曲名 見た目 デザイン">
+            <div class="setting-row" data-search="再生画面 触っていない間は歌詞だけにする 歌詞だけ タブ ボタン 隠す 消す 自動 すっきり">
               <div class="label-block">
-                <label class="label" for="fullscreenVideoLook">全画面の操作の形</label>
-                <div class="hint">曲名と再生ボタンの並べ方です</div>
+                <label class="label" for="quietPageToggle">触っていない間はボタンを隠す</label>
+                <div class="hint">上のタブなどが消え、マウスを動かすと戻ります</div>
+              </div>
+              <label class="switch"
+                ><input type="checkbox" id="quietPageToggle" aria-label="触っていない間はボタンを隠す" checked /><span class="slider"></span
+              ></label>
+            </div>
+            <div class="setting-row is-stacked" data-search="再生画面 シャッフル 赤い 自動 開く 開かない 歌詞の画面 リスト">
+              <div class="label-block">
+                <label class="label" for="shuffleOpens">シャッフルで歌詞の画面を開く</label>
+                <div class="hint">リストの赤い「シャッフル」を押したときの動きです</div>
+              </div>
+              <select id="shuffleOpens" data-segmented>
+                <option value="always" selected>毎回開く（標準）</option>
+                <option value="first">1回目だけ</option>
+                <option value="never">開かない</option>
+              </select>
+            </div>
+            <div class="setting-row" data-search="次の曲 次曲 アウトロ ジャケット 曲名 先読み">
+              <div class="label-block">
+                <label class="label" for="outroNextSongToggle">曲の終わりに次の曲を表示</label>
+                <div class="hint">最後の歌詞のあと、下に小さく出します</div>
+              </div>
+              <label class="switch"
+                ><input type="checkbox" id="outroNextSongToggle" aria-label="曲の終わりに次の曲を表示" checked /><span class="slider"></span
+              ></label>
+            </div>
+            <div class="setting-row" data-search="再生画面のコメント欄を表示">
+              <div class="label-block">
+                <label class="label" for="ytmCommentsToggle">コメント欄を表示</label>
+                <div class="hint">YouTube Music のコメントを出します</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="ytmCommentsToggle" aria-label="コメント欄を表示" disabled /><span class="slider"></span></label>
+            </div>
+            <div class="setting-row" data-search="再生画面のスクロールバーを隠す バー">
+              <div class="label-block">
+                <label class="label" for="musicGlassScrollbarToggle">スクロールバーを隠す</label>
+                <div class="hint">歌詞や「次のコンテンツ」の横のバーを消します</div>
+              </div>
+              <label class="switch"
+                ><input type="checkbox" id="musicGlassScrollbarToggle" aria-label="スクロールバーを隠す" disabled /><span class="slider"></span
+              ></label>
+            </div>
+          </div>
+          <h2 class="section-title">全画面</h2>
+          <div class="settings-group">
+            <div class="setting-row is-stacked" data-search="全画面 動画 ジャケット 操作の形 ボタン バー カード 曲名 見た目 デザイン">
+              <div class="label-block">
+                <label class="label" for="fullscreenVideoLook">全画面のボタンの並べ方</label>
+                <div class="hint">曲名と再生ボタンを置く場所が変わります</div>
               </div>
               <select id="fullscreenVideoLook" data-segmented>
                 <option value="bar" selected>下のバー（標準）</option>
@@ -268,13 +334,14 @@
                 <option value="title">大きな曲名</option>
               </select>
             </div>
-            <div class="setting-row is-stacked" data-search="全画面 ジャケット 溶かす 溶けた 四角 再生画面の形 見た目 デザイン">
+            <div class="setting-row is-stacked" data-search="全画面 ジャケット 溶かす 溶けた ぼかし ぼける なめらか 四角 再生画面の形 見た目 デザイン">
               <div class="label-block">
                 <label class="label" for="fullscreenArtwork">全画面のジャケットの形</label>
-                <div class="hint">曲を流している時の形です</div>
+                <div class="hint">「溶かす」は、歌詞との境目をなくします</div>
               </div>
               <select id="fullscreenArtwork" data-segmented>
                 <option value="melt" selected>溶かす（標準）</option>
+                <option value="blur">ぼかして溶かす</option>
                 <option value="square">四角</option>
               </select>
             </div>
@@ -288,31 +355,29 @@
                 <option value="left">左だけ</option>
               </select>
             </div>
-            <div class="setting-row" data-search="再生画面のコメント欄を表示">
+          </div>
+        </section>
+        <section class="section" id="settings-media" aria-label="音・動画">
+          <h2 class="section-title">音</h2>
+          <div class="settings-group">
+            <div class="setting-row" data-search="一時停止のフェード フェード 音量 ポーズ 止める 再生ボタン Space キー">
               <div class="label-block">
-                <label class="label" for="ytmCommentsToggle">コメント欄を表示</label>
-                <div class="hint">YouTube Music のコメントを出します</div>
+                <label class="label" for="pauseFadeMs">一時停止で音をふわっと消す</label>
+                <div class="hint">再開するときは、ゆっくり戻します</div>
               </div>
-              <label class="switch"
-                ><input type="checkbox" id="ytmCommentsToggle" aria-label="コメント欄を表示" disabled /><span class="slider"></span
-              ></label>
+              <select id="pauseFadeMs" data-segmented>
+                <option value="0">オフ</option>
+                <option value="300" selected>短め（標準）</option>
+                <option value="700">長め</option>
+              </select>
             </div>
-            <div class="setting-row" data-search="再生画面のスクロールバーを隠す バー">
+            <div class="setting-row" data-search="音量 そろえる 大きさ 小さい 音が小さい ノーマライズ ラウドネス 音割れ">
               <div class="label-block">
-                <label class="label" for="musicGlassScrollbarToggle">スクロールバーを隠す</label>
-                <div class="hint">歌詞や「次に再生」の横のバーを消します</div>
+                <label class="label" for="levelSongsToggle">曲ごとの音量をそろえる</label>
+                <div class="hint">小さく録音された曲の音を上げます</div>
               </div>
               <label class="switch"
-                ><input type="checkbox" id="musicGlassScrollbarToggle" aria-label="スクロールバーを隠す" disabled /><span class="slider"></span
-              ></label>
-            </div>
-            <div class="setting-row" data-search="次の曲 次曲 アウトロ ジャケット 曲名 先読み">
-              <div class="label-block">
-                <label class="label" for="outroNextSongToggle">曲の終わりに次の曲を表示</label>
-                <div class="hint">最後の歌詞のあと、下に小さく出します</div>
-              </div>
-              <label class="switch"
-                ><input type="checkbox" id="outroNextSongToggle" aria-label="曲の終わりに次の曲を表示" checked /><span class="slider"></span
+                ><input type="checkbox" id="levelSongsToggle" aria-label="曲ごとの音量をそろえる" checked /><span class="slider"></span
               ></label>
             </div>
           </div>
@@ -334,29 +399,6 @@
               </div>
               <label class="switch"
                 ><input type="checkbox" id="videoBestQualityToggle" aria-label="動画を最高画質で再生" checked /><span class="slider"></span
-              ></label>
-            </div>
-          </div>
-          <h2 class="section-title">音</h2>
-          <div class="settings-group">
-            <div class="setting-row" data-search="一時停止のフェード フェード 音量 ポーズ 止める 再生ボタン Space キー">
-              <div class="label-block">
-                <label class="label" for="pauseFadeMs">一時停止で音をふわっと消す</label>
-                <div class="hint">再開するときは、ゆっくり戻します</div>
-              </div>
-              <select id="pauseFadeMs" data-segmented>
-                <option value="0">オフ</option>
-                <option value="300" selected>短め（標準）</option>
-                <option value="700">長め</option>
-              </select>
-            </div>
-            <div class="setting-row" data-search="音量 そろえる 大きさ 小さい 音が小さい ノーマライズ ラウドネス 音割れ">
-              <div class="label-block">
-                <label class="label" for="levelSongsToggle">曲ごとの音量をそろえる</label>
-                <div class="hint">小さく録音された曲の音を上げます</div>
-              </div>
-              <label class="switch"
-                ><input type="checkbox" id="levelSongsToggle" aria-label="曲ごとの音量をそろえる" checked /><span class="slider"></span
               ></label>
             </div>
           </div>
@@ -430,7 +472,9 @@
                 <label class="label" for="updateCheckToggle">新しいバージョンを自動で確認</label>
                 <div class="hint">12時間に1回まで確認し、あれば知らせます</div>
               </div>
-              <label class="switch"><input type="checkbox" id="updateCheckToggle" aria-label="新しいバージョンを自動で確認" disabled /><span class="slider"></span></label>
+              <label class="switch"
+                ><input type="checkbox" id="updateCheckToggle" aria-label="新しいバージョンを自動で確認" disabled /><span class="slider"></span
+              ></label>
             </div>
           </div>
         </section>
@@ -448,9 +492,11 @@
     <script src="music-glass-quick.js"></script>
     <script src="apple-shell-popup.js"></script>
     <script src="music-glass-popup-details.js"></script>
+    <script src="settings-view.js"></script>
     <script src="../shared/selection-glide.js"></script>
     <script src="popup-navigation.js"></script>
     <script src="backup-view.js"></script>
+    <script src="reading-words.js"></script>
     <script src="provider-check.js"></script>
     <script src="motion-popup.js"></script>
     <script src="switch-drag.js"></script>

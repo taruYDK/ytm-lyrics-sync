@@ -269,7 +269,7 @@ test('YouTube Music controls get the glass look only while the theme is on', () 
     'html.music-glass ytmusic-player-page tp-yt-paper-tabs #selectionBar { display: none !important; }',
     'html.music-glass ytmusic-player-bar #progress-bar #progressContainer',
     'html.music-glass ytmusic-search-box {',
-    'html.music-glass :is(ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-renderer)[active] {',
+    'html.music-glass ytmusic-guide-entry-renderer[active] {',
     'html.music-glass ytmusic-player #song-image img {'
   ]) {
     assert.ok(hasCode(css, selector), selector);
@@ -477,4 +477,14 @@ test('small choices are Apple-style segmented controls that drive their hidden s
     /\.segmented > button \{[^}]*border: 0; border-radius: 7px; background: transparent;/,
     'not the round grey button'
   );
+});
+
+test('glass: no slanted rim light under a clear fill (it showed through as a milky corner)', () => {
+  const css = fs.readFileSync(new URL('../extension/styles/liquid-glass.css', import.meta.url), 'utf8');
+  for (const rule of css.match(/background:[^;]*160deg[^;]*;/g) || [])
+    assert.match(
+      rule,
+      /linear-gradient\(var\(--lg-accent\), var\(--lg-accent\)\) padding-box/,
+      'only under a solid fill'
+    );
 });

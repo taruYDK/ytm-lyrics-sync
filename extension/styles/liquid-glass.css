@@ -236,14 +236,6 @@ html #ytmls-more[open] > .ytmls-more-menu {
 }
 
 /* Menu rows: rounded highlight capsules inside the glass. */
-#ytmls-more .ytmls-menu-group > .ytmls-tool-button,
-#ytmls-more .ytmls-diagnostic-details > summary {
-  transition: background-color 0.16s ease;
-}
-#ytmls-more .ytmls-menu-group > .ytmls-tool-button:not(:disabled):is(:hover, :focus-visible),
-#ytmls-more .ytmls-diagnostic-details > summary:is(:hover, :focus-visible) {
-  background: rgb(var(--lg-ink) / 0.14);
-}
 :is(#ytmls-more > .ytmls-more-menu, #ytmls-panel #ytmls-tools-pane, #ytmls-track-offset-popover) {
   text-shadow: var(--lg-text-lift);
 }
@@ -426,12 +418,11 @@ ytmusic-player-bar #ytmls-track-offset-button[aria-expanded='true'],
     .ytmls-track-offset-add,
     .ytmls-track-offset-reset-all
   ) {
-  border: 1px solid transparent !important;
+  border: 1px solid rgb(var(--lg-ink) / 0.08) !important;
   border-radius: 999px !important;
-  background:
-    linear-gradient(rgb(var(--lg-ink) / 0.09), rgb(var(--lg-ink) / 0.09)) padding-box,
-    linear-gradient(160deg, rgb(255 255 255 / 0.38), rgb(255 255 255 / 0.06) 45%, rgb(255 255 255 / 0.16)) border-box !important;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14) !important;
+  /* One even fill: a rim gradient under a clear fill would show through it, as a milky corner. */
+  background: rgb(var(--lg-ink) / 0.14) border-box !important;
+  box-shadow: none !important;
   color: rgb(var(--lg-ink) / 0.92) !important;
   transition:
     transform 0.3s var(--lg-spring),
@@ -776,13 +767,7 @@ details[data-closing='true'] > summary {
 }
 /* Pinned: a filled pin on a faintly tinted chip. */
 #ytmls-tools-pane .ytmls-candidate-pin[data-pinned='true'] {
-  background:
-    linear-gradient(
-        color-mix(in srgb, var(--lg-accent) 22%, transparent),
-        color-mix(in srgb, var(--lg-accent) 22%, transparent)
-      )
-      padding-box,
-    linear-gradient(160deg, rgb(255 255 255 / 0.4), rgb(255 255 255 / 0.06) 45%, rgb(255 255 255 / 0.18)) border-box !important;
+  background: color-mix(in srgb, var(--lg-accent) 34%, transparent) border-box !important;
 }
 #ytmls-tools-pane .ytmls-candidate-pin[data-pinned='true']::before {
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='black' d='M15 3.5l5.5 5.5-2.6.9-3.6 3.6.4 3.8-1.5 1.5-3.6-3.6L5 19.8l-.8-.8 4.6-4.6-3.6-3.6 1.5-1.5 3.8.4 3.6-3.6z'/%3E%3C/svg%3E");
@@ -1009,11 +994,7 @@ html.music-glass ytmusic-player-page tp-yt-paper-tabs tp-yt-paper-tab:is([disabl
   color: rgb(255 255 255 / 0.28) !important;
 }
 /* The ripple would spill out of the rounded tab as a square. */
-html.music-glass
-  ytmusic-player-page
-  tp-yt-paper-tabs
-  tp-yt-paper-tab
-  :is(paper-ripple, tp-yt-paper-ripple, yt-interaction) {
+html.music-glass ytmusic-player-page tp-yt-paper-tabs tp-yt-paper-tab :is(tp-yt-paper-ripple, yt-interaction) {
   border-radius: 999px;
   overflow: hidden;
 }
@@ -1037,13 +1018,6 @@ html.music-glass ytmusic-player-bar #progress-bar #progressContainer {
 html.music-glass ytmusic-player-bar #progress-bar:is(:hover, [dragging], .dragging) #progressContainer {
   height: 6px !important;
 }
-html.music-glass ytmusic-player-bar #progress-bar #sliderKnobInner {
-  background-color: #fff !important;
-  border-color: transparent !important;
-  box-shadow:
-    0 1px 4px rgb(0 0 0 / 0.35),
-    0 0 0 0.5px rgb(0 0 0 / 0.08);
-}
 
 /* ---------- Search field: clear glass ---------- */
 html.music-glass ytmusic-search-box {
@@ -1065,14 +1039,14 @@ html.music-glass ytmusic-search-box[opened] {
   background: rgb(36 36 40 / 0.72) !important;
 }
 /* The field's own box inside goes clear, so there is one glass, not a box in a box. */
-html.music-glass ytmusic-search-box :is(.search-box, #input-box, .search-container) {
+html.music-glass ytmusic-search-box :is(.search-box, .search-container) {
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
 
 /* ---------- Side menu: the chosen entry (ホーム etc.) is a clear glass bead ---------- */
-html.music-glass :is(ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-renderer)[active] {
+html.music-glass ytmusic-guide-entry-renderer[active] {
   border-radius: 14px !important;
   background: rgb(255 255 255 / 0.12) !important;
   box-shadow:
@@ -1081,12 +1055,10 @@ html.music-glass :is(ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-rend
     0 4px 14px rgb(0 0 0 / 0.16);
   backdrop-filter: blur(12px) saturate(150%);
 }
-html.music-glass
-  :is(ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-renderer)[active]
-  :is(tp-yt-paper-item, a, #item, .item) {
+html.music-glass ytmusic-guide-entry-renderer[active] :is(tp-yt-paper-item, a, #item, .item) {
   background: transparent !important;
 }
-html.music-glass :is(ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-renderer):not([active]):hover {
+html.music-glass ytmusic-guide-entry-renderer:not([active]):hover {
   border-radius: 14px !important;
   background: rgb(255 255 255 / 0.06) !important;
 }
@@ -1318,10 +1290,7 @@ html.music-glass ytmusic-player-page .ytmls-av-segment[data-lens='true'] > .ytml
   opacity: 0;
   transition: opacity 0.12s ease;
 }
-html.music-glass
-  ytmusic-player-page
-  ytmusic-av-toggle.ytmls-av-glass
-  :is(paper-ripple, tp-yt-paper-ripple, yt-interaction) {
+html.music-glass ytmusic-player-page ytmusic-av-toggle.ytmls-av-glass :is(tp-yt-paper-ripple, yt-interaction) {
   border-radius: 999px;
   overflow: hidden;
 }
@@ -1426,15 +1395,6 @@ html.music-glass #ytmls-external-tab[aria-expanded='true'] {
   box-shadow: none !important;
 }
 /* Its label (YouTube Music's own label underneath is cleared): like the other tabs' labels. */
-html.music-glass #ytmls-external-tab {
-  color: rgb(255 255 255 / 0.84) !important;
-}
-html.music-glass #ytmls-external-tab:hover {
-  color: rgb(255 255 255 / 0.95) !important;
-}
-html.music-glass #ytmls-external-tab[aria-expanded='true'] {
-  color: #fff !important;
-}
 html.music-glass.ytmls-external-lyrics-open
   ytmusic-player-page
   tp-yt-paper-tabs.ytmls-tabs-glass
@@ -1623,6 +1583,69 @@ html #ytmls-panel #ytmls-tools-pane .ytmls-candidate-pin[data-pinned='true'] {
 }
 html #ytmls-panel #ytmls-tools-pane [data-active='true'] + .ytmls-candidate-pin[data-pinned='true'] {
   color: inherit !important;
+}
+
+/* The lines of the candidate under the pointer (candidate-peek.js): a card hanging from the list's foot,
+   over the lyrics. It takes no room, so nothing moves, and the pointer goes through it. */
+.ytmls-candidate-peek {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  height: 0;
+  pointer-events: none;
+}
+.ytmls-candidate-peek > div {
+  position: absolute;
+  top: 8px;
+  box-sizing: border-box;
+  /* (From the left: in line with the candidates' names.) */
+  padding: 12px 29px;
+  border: 1px solid rgb(var(--lg-ink) / 0.16);
+  border-radius: 22px;
+  /* Solid, dark with a little of the artwork's colour: the panel's soft edges keep a blur from
+     reaching the lyrics behind, and they showed through. */
+  background: color-mix(in srgb, rgb(var(--mg-aurora-2, 29 26 33)) 24%, #1d1a21);
+  color: #fff;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.14s ease,
+    visibility 0.14s;
+}
+.ytmls-candidate-peek[data-shown] > div {
+  visibility: visible;
+  opacity: 1;
+}
+.ytmls-candidate-peek p {
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.7;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.74;
+}
+.ytmls-candidate-peek .ytmls-peek-sung {
+  position: absolute;
+  top: 12px;
+  left: 29px;
+  right: 29px;
+}
+.ytmls-candidate-peek p[data-now] {
+  font-weight: 700;
+  opacity: 1;
+}
+:root[data-ytmls-theme='light'] .ytmls-candidate-peek > div {
+  background: #fafafc;
+  color: #1c1c1e;
+}
+html.ytmls-extra-motion-disabled .ytmls-candidate-peek > div {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ytmls-candidate-peek > div {
+    transition: none;
+  }
 }
 
 /* ---------- Native pickers inside the panes, in step with the glass ----------
@@ -2000,8 +2023,8 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
 }
 #ytmls-tools-pane > .ytmls-pane-x {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: 10px;
+  right: 10px;
   z-index: 2;
   display: grid;
   place-items: center;
@@ -2092,18 +2115,18 @@ html body #ytmls-track-offset-popover#ytmls-track-offset-popover button.ytmls-tr
    The main button (保存, 検索) is one flat accent colour, without the gloss and glow.
    :not(#_) lifts these above the glass chip rules earlier in this file and in style.css. */
 html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_) {
-  width: 26px !important;
-  height: 26px !important;
+  width: 30px !important;
+  height: 30px !important;
   border: 0 !important;
   border-radius: 999px !important;
   background: rgb(var(--lg-ink) / 0.12) !important;
   box-shadow: none !important;
   color: rgb(var(--lg-ink) / 0.62) !important;
 }
-/* 10px in 26px: 8px on each side (a 9px cross left 8.5px and was drawn half a pixel off centre). */
+/* 12px in 30px: 9px on each side (an odd size left half a pixel and was drawn half a pixel off centre). */
 html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_) svg {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
 }
 html :is(#ytmls-tools-pane > .ytmls-pane-x, #ytmls-track-offset-popover .ytmls-track-offset-close):not(#_) svg path {
   stroke-width: 2.2;
@@ -2236,9 +2259,10 @@ html
   }
 }
 html #ytmls-fullscreen .ytmls-full-group > button:not(#_) {
-  min-width: 46px;
+  min-width: 48px;
   min-height: 36px;
   padding: 0 12px !important;
+  font-size: 14px !important;
   border: 0 !important;
   border-radius: 999px !important;
   background: none !important;
@@ -2686,7 +2710,7 @@ html #ytmls-tools-pane .ytmls-pill-field > :is(input, textarea):not(#_):not(#_) 
   overflow-wrap: anywhere;
 }
 #ytmls-tools-pane .ytmls-reading-place {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
   color: rgb(var(--lg-ink) / 0.72);
@@ -2744,11 +2768,47 @@ html #ytmls-tools-pane button.ytmls-reading-step:not(#_):disabled {
 }
 #ytmls-tools-pane .ytmls-reading-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
+  justify-content: flex-end;
   gap: 8px;
 }
 #ytmls-tools-pane .ytmls-reading-actions > .ytmls-pill-field {
-  flex: 1 1 0;
+  flex: 1 1 100%;
+}
+/* この曲だけ / すべての曲: one track, the chosen one raised. */
+#ytmls-tools-pane .ytmls-reading-scope {
+  display: flex;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 3px;
+  margin-right: auto;
+  border-radius: 18px;
+  background: rgb(0 0 0 / 0.18);
+  box-shadow: inset 0 0 0 0.5px rgb(var(--lg-ink) / 0.1);
+}
+html #ytmls-tools-pane .ytmls-reading-scope > button:not(#_) {
+  min-height: 0;
+  padding: 0 13px !important;
+  border: 0 !important;
+  border-radius: 15px;
+  background: none !important;
+  box-shadow: none !important;
+  color: rgb(var(--lg-ink) / 0.78) !important;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+html #ytmls-tools-pane .ytmls-reading-scope > button:not(#_):hover {
+  color: rgb(var(--lg-ink)) !important;
+}
+html #ytmls-tools-pane .ytmls-reading-scope > button[aria-pressed='true']:not(#_) {
+  background: rgb(var(--lg-ink) / 0.2) !important;
+  color: rgb(var(--lg-ink)) !important;
+  font-weight: 700;
 }
 html #ytmls-tools-pane .ytmls-reading-actions > button[hidden]:not(#_) {
   display: none;
@@ -2756,13 +2816,6 @@ html #ytmls-tools-pane .ytmls-reading-actions > button[hidden]:not(#_) {
 @container (max-width: 430px) {
   #ytmls-tools-pane .ytmls-reading-preview {
     font-size: 20px;
-  }
-  #ytmls-tools-pane .ytmls-reading-actions {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-  #ytmls-tools-pane .ytmls-reading-actions:has(> .ytmls-tools-secondary:not([hidden])) > .ytmls-pill-field {
-    flex-basis: 100%;
   }
 }
 /* Grows with a long reading, up to four lines. */
@@ -2933,7 +2986,7 @@ html #ytmls-track-offset-popover .ytmls-track-offset-tap-undo:not(#_):focus-visi
   margin-right: 40px; /* the × beside it */
 }
 #ytmls-tools-pane[data-mode='find'] > .ytmls-pane-x:not(#_) {
-  top: 14px;
+  top: 12px;
 }
 #ytmls-tools-pane .ytmls-find-results {
   display: flex;
@@ -3080,6 +3133,131 @@ html.ytmls-extra-motion-disabled :is(#ytmls-more > .ytmls-more-menu, #ytmls-tool
   }
 }
 
+/* ---------- 長いリスト：今の曲へ (to-current.js) ---------- */
+.ytmls-to-current {
+  position: fixed;
+  z-index: 40;
+  translate: -50% 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px 0 12px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: rgb(38 35 43 / 0.82);
+  color: #fff;
+  font:
+    600 13px/1 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.18s ease,
+    visibility 0.18s,
+    background-color 0.15s;
+}
+.ytmls-to-current.is-on {
+  opacity: 1;
+  visibility: visible;
+}
+.ytmls-to-current:hover {
+  background: rgb(66 62 73 / 0.92);
+}
+.ytmls-to-current:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.ytmls-to-current svg {
+  width: 16px;
+  height: 16px;
+}
+.ytmls-to-current.is-down svg {
+  rotate: 180deg;
+}
+html.ytmls-fullscreen-open :is(.ytmls-to-current, .ytmls-queue-undo) {
+  display: none;
+}
+html.ytmls-extra-motion-disabled .ytmls-to-current {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ytmls-to-current {
+    transition: none;
+  }
+}
+
+/* ---------- 次のコンテンツ：消した曲を「元に戻す」 (queue-undo.js) ---------- */
+.ytmls-queue-undo {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  z-index: 2147483600; /* over YouTube Music's own notes, which come at the same foot */
+  translate: -50% 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(440px, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 4px 4px 4px 16px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: rgb(38 35 43 / 0.92);
+  color: rgb(255 255 255 / 0.86);
+  font:
+    500 13px/1.3 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+  animation: ytmlsQueueUndoIn 0.2s ease both;
+}
+.ytmls-queue-undo span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ytmls-queue-undo button {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ytmls-queue-undo button:hover {
+  background: rgb(255 255 255 / 0.24);
+}
+.ytmls-queue-undo button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+/* 今の曲へ stands at the same foot: a step up meanwhile. */
+html.ytmls-queue-undo-on .ytmls-to-current {
+  margin-bottom: 50px;
+}
+@keyframes ytmlsQueueUndoIn {
+  from {
+    opacity: 0;
+  }
+}
+html.ytmls-extra-motion-disabled .ytmls-queue-undo {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ytmls-queue-undo {
+    animation: none;
+  }
+}
+
 /* ---------- Saved: a check that springs in (helpful-ui.js showSavedPop) ---------- */
 .ytmls-saved-pop {
   position: fixed;
@@ -3108,6 +3286,77 @@ html.ytmls-extra-motion-disabled :is(#ytmls-more > .ytmls-more-menu, #ytmls-tool
 #ytmls-fullscreen > .ytmls-saved-pop {
   position: absolute;
   top: 72px;
+}
+/* 長い曲：「12:30 から続ける」 (long-songs.js): to be pressed. One piece of glass, the accent only in the ring. */
+.ytmls-saved-pop.ytmls-resume-pop {
+  pointer-events: auto;
+  gap: 0;
+  padding: 4px;
+}
+.ytmls-resume-pop button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 14px 0 4px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgb(255 255 255 / 0.82);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.ytmls-resume-pop button:hover {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+.ytmls-resume-pop button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+.ytmls-resume-pop b {
+  margin-right: 1px;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.ytmls-resume-pop svg {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  fill: #fff;
+}
+.ytmls-resume-pop circle {
+  fill: rgb(255 255 255 / 0.1);
+  stroke: rgb(255 255 255 / 0.2);
+  stroke-width: 2.5;
+}
+.ytmls-resume-pop .ytmls-resume-heard {
+  fill: none;
+  stroke: #fa2d48;
+  stroke-linecap: round;
+  rotate: -90deg;
+  transform-origin: center;
+}
+.ytmls-resume-pop .ytmls-resume-close {
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: 0 4px;
+  padding: 0;
+  color: rgb(255 255 255 / 0.6);
+}
+.ytmls-resume-close svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
 }
 .ytmls-saved-pop.is-leaving {
   animation: ytmlsSavedOut 0.3s ease both;
@@ -3161,11 +3410,14 @@ html.ytmls-extra-motion-disabled :is(#ytmls-more > .ytmls-more-menu, #ytmls-tool
   color: #111;
   border-color: rgb(0 0 0 / 0.08);
 }
-html.ytmls-extra-motion-disabled :is(.ytmls-saved-pop, .ytmls-saved-check, .ytmls-candidate-label::before) {
+/* (::before cannot stand in an :is(…): it never fit there, and the check kept springing.) */
+html.ytmls-extra-motion-disabled :is(.ytmls-saved-pop, .ytmls-saved-check),
+html.ytmls-extra-motion-disabled .ytmls-candidate-label::before {
   animation-duration: 1ms !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.ytmls-saved-pop, .ytmls-saved-check) {
+  :is(.ytmls-saved-pop, .ytmls-saved-check),
+  .ytmls-candidate-label::before {
     animation-duration: 1ms !important;
   }
 }

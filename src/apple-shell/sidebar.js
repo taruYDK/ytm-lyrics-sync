@@ -52,12 +52,7 @@ function measureNow() {
     const rect = visibleRect(drawer.querySelector('#contentContainer') || drawer);
     if (rect && rect.left <= 1) side = Math.max(side, rect.right);
   }
-  for (const selector of [
-    '#mini-guide',
-    'div#mini-col',
-    'ytmusic-guide-renderer#mini-guide-renderer',
-    'ytmusic-mini-guide-renderer'
-  ]) {
+  for (const selector of ['#mini-guide', 'ytmusic-guide-renderer#mini-guide-renderer']) {
     const rect = visibleRect(q(selector));
     if (rect && rect.left <= 1) side = Math.max(side, rect.right);
   }
@@ -69,14 +64,13 @@ function guideSections() {
   const renderer =
     q('ytmusic-guide-renderer#guide-renderer') ||
     q('ytmusic-guide-renderer#mini-guide-renderer') ||
-    q('ytmusic-guide-renderer') ||
-    q('ytmusic-mini-guide-renderer');
+    q('ytmusic-guide-renderer');
   if (!renderer) return [];
   let sections = [...renderer.querySelectorAll('ytmusic-guide-section-renderer')];
   if (!sections.length) sections = [renderer];
   return sections
     .map((section, sectionIndex) =>
-      [...section.querySelectorAll('ytmusic-guide-entry-renderer, ytmusic-mini-guide-entry-renderer')]
+      [...section.querySelectorAll('ytmusic-guide-entry-renderer')]
         .map(entry => {
           const titleEl = entry.querySelector('.title-column .title, .title-group, .title');
           const title = (titleEl || entry).textContent.replace(/\s+/g, ' ').trim();

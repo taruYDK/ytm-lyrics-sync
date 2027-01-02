@@ -15,6 +15,7 @@ function follower({local = null, pinned = null, saving = false, unsaved = null} 
   const calls = [];
   const c = {
     ...KEYS,
+    YTMLSSettings: {SHARED_READINGS_ID: 'ytmls-all-songs'},
     STATE: {
       enabled: true,
       lastTrackKey: 'key',
@@ -118,4 +119,13 @@ test('「カード」の形: the next song is said once, in its own row, with �
     read('src/apple-shell/player-looks.js'),
     /setLookData\('ytmlsLookNext', lookPlaces\.next \? 'on' : ''\)/
   );
+});
+
+test('ふりがな: a reading for every song saved in another tab is shown here too', () => {
+  const t = follower();
+  const every = reading => ({'ytmls-all-songs': {entries: [{text: '宇宙', reading}]}});
+  t.follow({readings: {oldValue: every('うちゅう'), newValue: every('そら')}});
+  assert.deepEqual(t.calls, ['readings']);
+  t.follow({readings: {oldValue: every('そら'), newValue: {...every('そら'), OTHER: {}}}});
+  assert.deepEqual(t.calls, ['readings'], 'another song’s own: not this one’s');
 });

@@ -71,17 +71,20 @@ globalThis.YTMLSSettings = (() => {
     lineFill: flag(true), // 行ごとの歌詞を左から塗る
     prefetchNextLyrics: flag(true), // 次の曲の歌詞を先に読み込む
     outroNextSong: flag(true), // 曲の終わりに次の曲を表示
+    quietPage: flag(true), // 再生画面：触っていない間はボタンを隠す
+    shuffleOpens: choice(['always', 'first', 'never'], 'always'), // 赤い「シャッフル」で再生画面を開くか（Mac 版の画面）
     pauseFadeMs: choice([0, 300, 700], 300), // 一時停止のフェード
     levelSongs: flag(true), // 曲ごとの音量をそろえる
     playerLook: earlier(['blend'], choice(['now', 'under', 'cards'], 'under')), // 再生画面の形（Mac 版の画面）
     fullscreenVideoLook: choice(['bar', 'card', 'title'], 'bar'), // 全画面：操作の形（ジャケットも動画も）
-    fullscreenArtwork: earlier(['auto'], choice(['melt', 'square'], 'melt')), // 全画面：ジャケットの形
+    fullscreenArtwork: earlier(['auto'], choice(['melt', 'blur', 'square'], 'melt')), // 全画面：ジャケットの形
     fullscreenFontScale: range(70, 150, 90), // 全画面：A−／A+ で選んだ文字の大きさ（%。設定画面には出さない）
     fullscreenVideoPlace: choice(['full', 'left'], 'full'), // 全画面：動画の形
     videoBestQuality: flag(true), // 動画を最高画質で再生
     showAvToggle: flag(true), // 再生画面の「曲／動画」ボタン
     lyricsWeight: choice(['light', 'normal', 'heavy'], 'normal'), // 文字の太さ
     lyricsSpacing: choice(['narrow', 'normal', 'wide'], 'normal'), // 行の間隔
+    backdropLight: choice(['bright', 'normal', 'dim'], 'normal'), // ジャケットの背景の明るさ
     providerOrder: {
       kind: 'providers',
       fallback: [...providerKeys],
@@ -129,6 +132,8 @@ globalThis.YTMLSSettings = (() => {
   const defaults = (...keys) => Object.fromEntries(keys.map(key => [key, copy(settings[key].fallback)]));
   const names = kind => Object.keys(settings).filter(key => settings[key].kind === kind);
   return {
+    // Not a song: the readings used in every song, among the songs' own (src/content/readings.js).
+    SHARED_READINGS_ID: 'ytmls-all-songs',
     PROVIDERS,
     DEVICE,
     OLD_DEVICE,

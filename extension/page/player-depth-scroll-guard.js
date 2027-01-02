@@ -79,7 +79,6 @@
     {capture: true, passive: false}
   );
   new MutationObserver(sync).observe(root, {attributes: true, attributeFilter: ['class']});
-  document.addEventListener('yt-navigate-finish', connect);
   connect();
   if (!layout) {
     discovery = new MutationObserver(connect);
