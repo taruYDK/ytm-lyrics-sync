@@ -478,3 +478,13 @@ test('small choices are Apple-style segmented controls that drive their hidden s
     'not the round grey button'
   );
 });
+
+test('glass: no slanted rim light under a clear fill (it showed through as a milky corner)', () => {
+  const css = fs.readFileSync(new URL('../extension/styles/liquid-glass.css', import.meta.url), 'utf8');
+  for (const rule of css.match(/background:[^;]*160deg[^;]*;/g) || [])
+    assert.match(
+      rule,
+      /linear-gradient\(var\(--lg-accent\), var\(--lg-accent\)\) padding-box/,
+      'only under a solid fill'
+    );
+});
