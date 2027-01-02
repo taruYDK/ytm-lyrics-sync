@@ -18055,7 +18055,13 @@ async function offerLongSongPlace(song) {
   pop.setAttribute('role', 'status');
   const go = document.createElement('button');
   go.type = 'button';
-  go.textContent = `${fullscreenNowTime(place)} から続ける`;
+  // ▶ in a ring that is filled as far as the song was heard.
+  const heard = Math.round((place / snap.duration) * 100);
+  go.innerHTML =
+    '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14"/>' +
+    `<circle class="ytmls-resume-heard" cx="16" cy="16" r="14" pathLength="100" stroke-dasharray="${heard} 100"/>` +
+    '<path d="M13 10.6v10.8l8.6-5.4z"/></svg>' +
+    `<span><b>${fullscreenNowTime(place)}</b> から続ける</span>`;
   go.addEventListener('click', () => {
     dropLongSongOffer();
     requestPlayerSeek(song.id, place);
@@ -18064,7 +18070,7 @@ async function offerLongSongPlace(song) {
   close.type = 'button';
   close.className = 'ytmls-resume-close';
   close.setAttribute('aria-label', '閉じる');
-  close.textContent = '×';
+  close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
   close.addEventListener('click', dropLongSongOffer);
   pop.append(go, close);
   song.pop = pop;

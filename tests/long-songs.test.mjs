@@ -69,7 +69,8 @@ test('a long song: where it was left is kept, and offered the next time it start
   assert.deepEqual(Object.keys(p.places()), ['long'], 'usual songs are not kept');
   await p.at('long', 0, 1300);
   assert.equal(p.shown.length, 1);
-  assert.equal(p.shown[0].kids[0].textContent, '12:34 から続ける');
+  assert.match(p.shown[0].kids[0].innerHTML, /<b>12:34<\/b> から続ける/);
+  assert.match(p.shown[0].kids[0].innerHTML, /stroke-dasharray="58 100"/, 'the ring: as far as it was heard');
   p.shown[0].kids[0].on.click();
   assert.deepEqual(p.seeks, [['long', 754]]);
   assert.ok(p.shown[0].gone);

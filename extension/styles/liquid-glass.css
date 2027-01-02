@@ -3227,37 +3227,76 @@ html.ytmls-extra-motion-disabled .ytmls-to-current {
   position: absolute;
   top: 72px;
 }
-/* 長い曲：「12:30 から続ける」 (long-songs.js): to be pressed. */
+/* 長い曲：「12:30 から続ける」 (long-songs.js): to be pressed. One piece of glass, the accent only in the ring. */
 .ytmls-saved-pop.ytmls-resume-pop {
   pointer-events: auto;
-  gap: 2px;
+  gap: 0;
   padding: 4px;
 }
 .ytmls-resume-pop button {
-  height: 32px;
-  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 14px 0 4px;
   border: 0;
   border-radius: 999px;
-  background: #fa2d48;
-  color: #fff;
+  background: transparent;
+  color: rgb(255 255 255 / 0.82);
   font: inherit;
   cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 .ytmls-resume-pop button:hover {
-  filter: brightness(1.12);
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+.ytmls-resume-pop button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+.ytmls-resume-pop b {
+  margin-right: 1px;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.ytmls-resume-pop svg {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  fill: #fff;
+}
+.ytmls-resume-pop circle {
+  fill: rgb(255 255 255 / 0.1);
+  stroke: rgb(255 255 255 / 0.2);
+  stroke-width: 2.5;
+}
+.ytmls-resume-pop .ytmls-resume-heard {
+  fill: none;
+  stroke: #fa2d48;
+  stroke-linecap: round;
+  rotate: -90deg;
+  transform-origin: center;
 }
 .ytmls-resume-pop .ytmls-resume-close {
+  justify-content: center;
   width: 32px;
+  height: 32px;
+  margin: 0 4px;
   padding: 0;
-  display: grid;
-  place-items: center;
-  background: transparent;
-  color: inherit;
-  font-size: 20px;
-  line-height: 1;
+  color: rgb(255 255 255 / 0.6);
 }
-.ytmls-resume-pop .ytmls-resume-close:hover {
-  background: rgb(127 127 127 / 0.25);
+.ytmls-resume-close svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
 }
 .ytmls-saved-pop.is-leaving {
   animation: ytmlsSavedOut 0.3s ease both;
