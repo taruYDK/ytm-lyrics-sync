@@ -54,6 +54,7 @@ function bridge(names, {automix = [], selected = 0, casting = false} = {}) {
   const show = list => list.map(item => item.playlistPanelVideoRenderer.title.runs[0].text).join('');
   return {
     queue,
+    context: c,
     posted,
     press,
     state,
@@ -87,10 +88,7 @@ test('元に戻す: after a shuffle beside its neighbour; into another list, or 
   assert.equal(b.songs(), 'DBCA');
   b.queue.removeItem('C');
   b.state.queue.items = bridge(['X', 'Y']).state.queue.items;
-  b.state.queue.items.forEach(
-    (item, i) => (item.playlistPanelVideoRenderer.navigationEndpoint.watchEndpoint.index = 50 + i)
-  );
-  b.undo({});
+  b.undo({}); // (its songs have the numbers 0 and 1 too)
   assert.equal(b.songs(), 'XY');
   const late = bridge(['A', 'B', 'C']);
   late.queue.removeItem('B');
@@ -109,6 +107,17 @@ test('元に戻す: the song that was playing comes back as one that is not; the
   b.undo({});
   assert.equal(b.automix(), 'xyz');
   assert.equal(b.songs(), 'ABC');
+});
+
+test('元に戻す: a song removed while the extension is off is not kept', () => {
+  const b = bridge(['A', 'B', 'C']);
+  b.context.enabled = false;
+  b.queue.removeItem('A');
+  b.context.enabled = true;
+  b.queue.removeItem('C');
+  b.undo({});
+  assert.equal(b.songs(), 'BC');
+  assert.equal(b.posted.length, 1);
 });
 
 test('元に戻す: not offered on another device, nor when the last song went', () => {

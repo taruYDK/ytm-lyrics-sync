@@ -465,8 +465,12 @@
   const songOf = item =>
     item?.playlistPanelVideoRenderer ||
     item?.playlistPanelVideoWrapperRenderer?.primaryRenderer?.playlistPanelVideoRenderer;
-  // The number YouTube Music gave the song in this queue: the same song twice has two.
-  const numberOf = item => songOf(item)?.navigationEndpoint?.watchEndpoint?.index;
+  // The number YouTube Music gave the song in this queue (the same song twice has two), with the song itself:
+  // another list's numbers begin anew.
+  const numberOf = item => {
+    const {index, videoId} = songOf(item)?.navigationEndpoint?.watchEndpoint || {};
+    return index === undefined ? undefined : `${index}/${videoId}`;
+  };
   const queueParts = queue => {
     const state = queue.store.getState();
     return {
@@ -477,7 +481,7 @@
   };
   function noteRemoval(before, after) {
     const part = ['songs', 'automix'].find(name => after[name].length === before[name].length - 1);
-    if (!part || after.casting || !after.songs.length) return;
+    if (!enabled || !part || after.casting || !after.songs.length) return;
     const list = before[part];
     const at = list.findIndex((item, i) => numberOf(item) !== numberOf(after[part][i]));
     const song = songOf(list[at]);
