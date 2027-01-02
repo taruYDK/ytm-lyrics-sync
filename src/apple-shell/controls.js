@@ -347,5 +347,6 @@ globalThis.ytmlsAppleControls = Object.freeze({
   icons: ICONS,
   songPlaying,
   betweenSongs,
+  bindHoldScan: (button, direction) => bindHoldScan(button, direction),
   swapIcon: (button, name, from) => swapIcon(button, ICONS[name], from)
 });

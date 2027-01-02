@@ -299,7 +299,7 @@ function updateUpNext(look) {
   if (song === upNextSong && now - upNextAt < 1000) return;
   upNextSong = song;
   upNextAt = now;
-  const next = nextInQueue();
+  const next = besideInQueue(1);
   // The queue has not moved on to the new song yet: looked at again the next time, not a second later.
   if (next?.title === song) upNextAt = -Infinity;
   setHidden(ui.upnext, !next);

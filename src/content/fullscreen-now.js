@@ -238,16 +238,17 @@ function createFullscreenTransport(box) {
     });
   };
   box.nowShuffle = addMode('shuffle', 'シャッフル');
-  // 前へ／次へ: the arrows slide the way they skip, as in the toolbar.
-  const addSkip = (name, label) => {
+  // 前へ／次へ: the arrows slide the way they skip, and a hold runs through the song, as in the toolbar.
+  const addSkip = (name, label, direction) => {
     const button = add(name, label, () => {
       fullscreenNowControls()?.swapIcon?.(button, name, name);
       pressFullscreenTransport(name);
     });
+    fullscreenNowControls()?.bindHoldScan?.(button, direction);
   };
-  addSkip('prev', '前へ');
+  addSkip('prev', '前へ', -1);
   box.nowPlayButton = add('play', '再生');
-  addSkip('next', '次へ');
+  addSkip('next', '次へ', 1);
   box.nowRepeat = addMode('repeat', 'リピート');
   return transport;
 }

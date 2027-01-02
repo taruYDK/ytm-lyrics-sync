@@ -40,7 +40,7 @@ npm run format   # 書き方（字下げ・改行・引用符）をそろえる�
   - `health.js`・`perf-probe.js`・`theme.js`：取り直しと自動の復旧、重さの計測、色
   - `after-reload.js`：ページの更新の前に曲・位置・画面を控え、更新の後に戻す。`long-songs.js`：長い曲を止めた所から続ける
   - `main.js`：起動と 300ms ごとの見回り（tick）
-- `src/apple-shell/*.js`（順番は `src/apple-shell-order.json`）：Mac 風の画面。`state.js`（設定と土台）、`controls.js`（再生・音量のボタン）、`sidebar.js`、`now-playing.js`（上のバーの曲の表示とメニュー）、`toolbar.js`（ショートカットと上のバーの組み立て）、`ambient.js`（動くジャケット背景と、曲が変わるときのジャケットの入れ替わり）、`album-buttons.js`、`video.js`（動画の大きさと、曲 ⇄ 動画の動き）、`player-looks.js`（再生画面の形：置き場所の計算だけ。部品は上のバーのものをそのまま使う）、`cover-flight.js`（アルバムのジャケットが開いたページへ飛ぶ動き）、`page-tint.js`（アルバムの色がページの上から広がる）、`page.js`（再生画面を窓いっぱいに）。まとめて 1 つの入れ物になる。
+- `src/apple-shell/*.js`（順番は `src/apple-shell-order.json`）：Mac 風の画面。`state.js`（設定と土台）、`controls.js`（再生・音量のボタン）、`sidebar.js`、`now-playing.js`（上のバーの曲の表示とメニュー）、`hold-scan.js`（前へ・次への長押しで早送り・巻き戻し）、`toolbar.js`（ショートカットと上のバーの組み立て）、`ambient.js`（動くジャケット背景と、曲が変わるときのジャケットの入れ替わり）、`album-buttons.js`、`video.js`（動画の大きさと、曲 ⇄ 動画の動き）、`player-looks.js`（再生画面の形：置き場所の計算だけ。部品は上のバーのものをそのまま使う）、`cover-flight.js`（アルバムのジャケットが開いたページへ飛ぶ動き）、`page-tint.js`（アルバムの色がページの上から広がる）、`page.js`（再生画面を窓いっぱいに）。まとめて 1 つの入れ物になる。
 - `src/core/*.mjs`：画面に関わらない計算（タイミング補正の補間 `timing.mjs`、歌詞の行の文字 `lrc.mjs`、英語の読み `readings.mjs`、ローマ字 `practice.mjs`）。テストから直接 import でき、ビルドのときは export を外して組み込む。
 - `scripts/build.cjs`：依存パッケージなしのビルド。構文を確かめてから 1 つにまとめる。汎用のバンドラーではないので、新しい import やクラスを足すときはビルド側も合わせる。
 - `scripts/open-selectors.cjs`：配布用のフォルダーを作るとき（`npm run package`）だけ、CSS の `:is(…)` を 1 つずつに開く。意味も強さも同じまま、ブラウザが当てる先を早く見つけられる。`extension/styles/` は読みやすいまま書いてよい（開いた形で動かすのは配布版だけなので、重さは配布用のフォルダーで測る）。

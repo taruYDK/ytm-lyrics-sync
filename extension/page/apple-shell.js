@@ -703,6 +703,7 @@ globalThis.ytmlsAppleControls = Object.freeze({
   icons: ICONS,
   songPlaying,
   betweenSongs,
+  bindHoldScan: (button, direction) => bindHoldScan(button, direction),
   swapIcon: (button, name, from) => swapIcon(button, ICONS[name], from)
 });
 
@@ -1314,23 +1315,24 @@ function watchBar() {
   if (img) barWatch.observe(img, {attributes: true, attributeFilter: ['src']});
 }
 
-// 次の曲をのぞく: resting the mouse on the toolbar's 次へ shows the next song (artwork, title, artist)
-// on a small glass card under it. Read from the queue (the song after the one playing) only when it
-// shows; nothing when the queue has no next song.
+// 次の曲・前の曲をのぞく: resting the mouse on the toolbar's 次へ / 前へ shows that song (artwork, title,
+// artist) on a small glass card under it. Read from the queue (the song after or before the one playing)
+// only when it shows; nothing when the queue has none there.
 let peekEl = null;
 let peekTimer = 0;
 let peekAnchor = null;
-function nextInQueue() {
+function besideInQueue(step) {
   const queue = document.querySelector('ytmusic-player-queue') || document;
   // The video version of each song sits next to it, hidden (#counterpart-renderer): not a next song.
   const items = [...queue.querySelectorAll('ytmusic-player-queue-item')].filter(
     item => !item.closest('#counterpart-renderer')
   );
   const at = items.findIndex(item => item.hasAttribute('selected'));
-  let next = at >= 0 ? items[at + 1] : null;
+  let next = at >= 0 ? items[at + step] : null;
   // すべてリピート: after the last song of the queue comes its first, not the suggestions under it.
   const suggested = item => Boolean(item?.closest('#automix-contents'));
-  if (at > 0 && repeatMode() === 'all' && !suggested(items[at]) && (!next || suggested(next))) next = items[0];
+  if (step > 0 && at > 0 && repeatMode() === 'all' && !suggested(items[at]) && (!next || suggested(next)))
+    next = items[0];
   const title = next?.querySelector('.song-title')?.textContent.trim();
   if (!title) return null;
   const artist = (next.querySelector('.byline')?.textContent || '').split(/[•·]/)[0].trim();
@@ -1341,22 +1343,28 @@ function hidePeek() {
   clearTimeout(peekTimer);
   peekEl?.classList.remove('is-on');
 }
-function showPeek(anchor) {
+// 前へ goes back to the start of the song first, once it has played for more than five seconds
+// (YouTube Music's own rule): only the second press is the song before.
+const RESTART_AFTER = 5;
+const peekLabel = step =>
+  step > 0 ? '次に再生' : playbackPosition().time > RESTART_AFTER ? '2回押すと前の曲' : '前の曲';
+function showPeek(anchor, step) {
   // On the card the next song is always there (player-looks.js).
-  if (ui.upnext?.offsetWidth) return;
-  const next = nextInQueue();
+  if (step > 0 && ui.upnext?.offsetWidth) return;
+  const next = besideInQueue(step);
   if (!next || !anchor.isConnected) return;
   if (!peekEl || !peekEl.isConnected) {
     peekEl = document.createElement('div');
     peekEl.className = 'ytmls-am-peek';
     peekEl.setAttribute('aria-hidden', 'true');
     peekEl.innerHTML =
-      '<img alt=""><div><div class="ytmls-am-peek-label">次に再生</div><div class="ytmls-am-peek-title"></div><div class="ytmls-am-peek-artist"></div></div>';
+      '<img alt=""><div><div class="ytmls-am-peek-label"></div><div class="ytmls-am-peek-title"></div><div class="ytmls-am-peek-artist"></div></div>';
     document.body.append(peekEl);
   }
   const [img, text] = peekEl.children;
   img.hidden = !/^https:/.test(next.art);
   if (!img.hidden && img.getAttribute('src') !== next.art) img.setAttribute('src', next.art);
+  text.children[0].textContent = peekLabel(step);
   text.children[1].textContent = next.title;
   text.children[2].textContent = next.artist;
   text.children[2].hidden = !next.artist;
@@ -1370,11 +1378,11 @@ function showPeek(anchor) {
   peekAnchor = anchor;
   peekEl.classList.add('is-on');
 }
-function bindNextPeek(el) {
+function bindPeek(el, step) {
   el.addEventListener('pointerenter', event => {
     if (event.pointerType !== 'mouse') return;
     clearTimeout(peekTimer);
-    peekTimer = setTimeout(() => showPeek(el), 450);
+    peekTimer = setTimeout(() => showPeek(el, step), 450);
   });
   for (const type of ['pointerleave', 'pointerdown']) el.addEventListener(type, hidePeek);
   return el;
@@ -1744,6 +1752,89 @@ function openPlayerPage() {
   }
 }
 
+  // Part: hold-scan.js
+// 長押しで早送り・巻き戻し: 次へ／前へ held down runs through the song, forwards or back, until let go.
+// A short press is the song change it always was. The time it has come to shows at the button.
+const SCAN_AFTER_MS = 450;
+const SCAN_TICK_MS = 250;
+const SCAN_SECONDS = 2.5; // each tick: ten times the song's own speed
+const SCAN_FASTER_AFTER_MS = 2500; // … twenty times, once held this long
+const SCAN_END_GAP = 2; // the song is not run over its end into the next one
+function bindHoldScan(el, direction) {
+  let waiting = 0;
+  let ticking = 0;
+  let scan = null;
+  let scanned = false;
+  const stop = () => {
+    clearTimeout(waiting);
+    clearInterval(ticking);
+    if (!scan) return;
+    // Where it was let go, if the player was still busy with the place before.
+    if (scan.time !== scan.sent && scan.song === lastSnapshot.videoId) seekPlayback(scan.time);
+    scan = null;
+    removeEventListener('blur', stop);
+    hideTip();
+  };
+  const tick = () => {
+    // Another song, or the button went (the fullscreen closed).
+    if (!el.isConnected || scan.song !== lastSnapshot.videoId) {
+      scan.sent = scan.time;
+      stop();
+      return;
+    }
+    const faster = performance.now() - scan.from > SCAN_FASTER_AFTER_MS ? 2 : 1;
+    const end = Math.max(scan.start, scan.duration - SCAN_END_GAP);
+    scan.time = Math.min(end, Math.max(0, scan.time + direction * SCAN_SECONDS * faster));
+    if (scan.time !== scan.sent && !video?.seeking) {
+      scan.sent = scan.time;
+      seekPlayback(scan.time);
+    }
+    const rect = el.getBoundingClientRect();
+    // In the fullscreen the song's line is right under the buttons: above them there.
+    const y = el.closest('#ytmls-fullscreen') ? rect.top - 30 : (tipAbove(el) ?? rect.bottom + 10);
+    showTip(formatTime(scan.time), rect.left + rect.width / 2, y, 0, el);
+  };
+  const start = pointerId => {
+    const {time, duration} = playbackPosition();
+    if (!Number.isFinite(time) || !(duration > 0) || !el.isConnected) return;
+    scanned = true;
+    scan = {song: lastSnapshot.videoId, time, sent: time, start: time, duration, from: performance.now()};
+    // Held on, also when the pointer slips off the small button.
+    try {
+      el.setPointerCapture(pointerId);
+    } catch (_) {}
+    addEventListener('blur', stop);
+    ticking = setInterval(tick, SCAN_TICK_MS);
+    tick();
+  };
+  el.addEventListener('pointerdown', event => {
+    stop();
+    scanned = false;
+    if (event.button !== 0) return;
+    waiting = setTimeout(() => start(event.pointerId), SCAN_AFTER_MS);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, stop);
+  // Before it ran: a press that leaves the button is given up, as for any button.
+  el.addEventListener('pointerleave', () => {
+    if (!scan) clearTimeout(waiting);
+  });
+  el.addEventListener('contextmenu', event => {
+    if (scan) event.preventDefault();
+  });
+  // The click that ends a hold does not change the song.
+  el.addEventListener(
+    'click',
+    event => {
+      if (!scanned) return;
+      scanned = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    true
+  );
+  return el;
+}
+
   // Part: toolbar.js
 // ---------- Mac-style shortcuts (Ctrl on Windows, ⌘ on Mac) ----------
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
@@ -1847,6 +1938,15 @@ function button(name, label, icon, onClick) {
   return el;
 }
 
+// 前へ／次へ: a press changes the song, a hold runs through it, the mouse resting on it shows that song.
+function skipButton(name, label, step) {
+  const el = button(name, label, name, () => {
+    swapIcon(el, ICONS[name], name);
+    transport[name]();
+  });
+  return bindHoldScan(bindPeek(el, step), step);
+}
+
 function build() {
   if (shell) return;
   shell = document.createElement('div');
@@ -1907,17 +2007,9 @@ function build() {
   controls.className = 'ytmls-am-capsule ytmls-am-controls';
   controls.append(
     button('shuffle', 'シャッフル', 'shuffle', transport.shuffle),
-    button('prev', '前へ', 'prev', () => {
-      swapIcon(ui.prev, ICONS.prev, 'prev');
-      transport.prev();
-    }),
+    skipButton('prev', '前へ', -1),
     button('play', '再生', 'play', transport.play),
-    bindNextPeek(
-      button('next', '次へ', 'next', () => {
-        swapIcon(ui.next, ICONS.next, 'next');
-        transport.next();
-      })
-    ),
+    skipButton('next', '次へ', 1),
     button('repeat', 'リピート', 'repeat', transport.repeat)
   );
   left.append(menu, controls);
@@ -3567,7 +3659,7 @@ function updateUpNext(look) {
   if (song === upNextSong && now - upNextAt < 1000) return;
   upNextSong = song;
   upNextAt = now;
-  const next = nextInQueue();
+  const next = besideInQueue(1);
   // The queue has not moved on to the new song yet: looked at again the next time, not a second later.
   if (next?.title === song) upNextAt = -Infinity;
   setHidden(ui.upnext, !next);

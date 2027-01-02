@@ -3,6 +3,7 @@
   "controls.js",
   "sidebar.js",
   "now-playing.js",
+  "hold-scan.js",
   "toolbar.js",
   "ambient.js",
   "album-buttons.js",

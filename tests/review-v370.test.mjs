@@ -1027,12 +1027,9 @@ test('now-playing display: a new song slides the old title up and away and the n
 test('next song peek: resting on 次へ shows the next queue song on a glass card', () => {
   const js = read('page/apple-shell.js');
   const css = read('styles/apple-shell.css');
-  assert.match(
-    js,
-    /bindNextPeek\(button\('next', '次へ', 'next', \(\) => \{ swapIcon\(ui\.next, ICONS\.next, 'next'\); transport\.next\(\); \}\)\),/
-  );
+  assert.match(js, /skipButton\('prev', '前へ', -1\),.*?skipButton\('next', '次へ', 1\),/s, 'both ways');
   assert.match(js, /filter\(item => !item\.closest\('#counterpart-renderer'\)\)/);
-  assert.match(js, /peekTimer = setTimeout\(\(\) => showPeek\(el\), 450\);/);
+  assert.match(js, /peekTimer = setTimeout\(\(\) => showPeek\(el, step\), 450\);/);
   assert.match(css, /\.ytmls-am-peek\.is-on \{ opacity: 1; transform: none; visibility: visible;/);
 });
 
@@ -1074,7 +1071,7 @@ test('Apple-style toolbar motions: play/pause morph, 次へ/前へ slide, artwor
   assert.match(js, /else swapIcon\(ui\.play, playing \? ICONS\.pause : ICONS\.play\);/);
   assert.match(
     js,
-    /button\('prev', '前へ', 'prev', \(\) => \{ swapIcon\(ui\.prev, ICONS\.prev, 'prev'\); transport\.prev\(\); \}\),/
+    /const el = button\(name, label, name, \(\) => \{ swapIcon\(el, ICONS\[name\], name\); transport\[name\]\(\); \}\);/
   );
   assert.match(js, /if \(art && ui\.art\.getAttribute\('src'\) !== art\) swapArtwork\(art\);/);
   assert.match(js, /const level = String\(muted \|\| volume === 0 \? 0 : volume < 34 \? 1 : volume < 67 \? 2 : 3\);/);

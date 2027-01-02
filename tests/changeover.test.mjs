@@ -145,7 +145,7 @@ test("the title, the artwork and 次の曲 change with YouTube Music's own bar",
     }
   });
   vm.runInContext(names.join('\n'), c);
-  vm.runInContext(between(js, 'let barWatch', '// 次の曲をのぞく'), c);
+  vm.runInContext(between(js, 'let barWatch', '// 次の曲・前の曲をのぞく'), c);
   c.watchBar();
   c.watchBar();
   assert.equal(watchers.length, 1, 'once for the same bar');

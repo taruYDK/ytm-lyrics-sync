@@ -100,6 +100,15 @@ function button(name, label, icon, onClick) {
   return el;
 }
 
+// 前へ／次へ: a press changes the song, a hold runs through it, the mouse resting on it shows that song.
+function skipButton(name, label, step) {
+  const el = button(name, label, name, () => {
+    swapIcon(el, ICONS[name], name);
+    transport[name]();
+  });
+  return bindHoldScan(bindPeek(el, step), step);
+}
+
 function build() {
   if (shell) return;
   shell = document.createElement('div');
@@ -160,17 +169,9 @@ function build() {
   controls.className = 'ytmls-am-capsule ytmls-am-controls';
   controls.append(
     button('shuffle', 'シャッフル', 'shuffle', transport.shuffle),
-    button('prev', '前へ', 'prev', () => {
-      swapIcon(ui.prev, ICONS.prev, 'prev');
-      transport.prev();
-    }),
+    skipButton('prev', '前へ', -1),
     button('play', '再生', 'play', transport.play),
-    bindNextPeek(
-      button('next', '次へ', 'next', () => {
-        swapIcon(ui.next, ICONS.next, 'next');
-        transport.next();
-      })
-    ),
+    skipButton('next', '次へ', 1),
     button('repeat', 'リピート', 'repeat', transport.repeat)
   );
   left.append(menu, controls);
