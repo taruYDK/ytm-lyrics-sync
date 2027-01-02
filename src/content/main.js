@@ -31,6 +31,7 @@ function tickMeasured() {
   if (typeof drawCandidatePeek === 'function') tickPart('drawCandidatePeek', drawCandidatePeek);
   if (typeof keepPageQuiet === 'function') tickPart('keepPageQuiet', keepPageQuiet);
   if (typeof updateQueueLeft === 'function') tickPart('updateQueueLeft', updateQueueLeft);
+  if (typeof updateToCurrent === 'function') tickPart('updateToCurrent', updateToCurrent);
   if (typeof ensureSharpCover === 'function') tickPart('ensureSharpCover', ensureSharpCover);
 
   if (STATE.enabled) {

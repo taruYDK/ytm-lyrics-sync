@@ -48,6 +48,7 @@
   "fullscreen-queue.js",
   "page-quiet.js",
   "queue-left.js",
+  "to-current.js",
   "list-motion.js",
   "picture-arrive.js",
   "side-lyrics.js",
@@ -55,6 +56,8 @@
   "glass-morph.js",
   "pane-resize.js",
   "enhancements.js",
-  "after-reload.js", "long-songs.js",
+  "after-reload.js",
+  "long-songs.js",
+  "skip-back.js",
   "main.js"
 ]

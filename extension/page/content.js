@@ -16136,6 +16136,121 @@ function updateQueueLeft() {
   setDataIfNew(head, 'ytmlsLeft', STATE.enabled ? queueLeftNow(head) : '');
 }
 
+// Feature: to-current.js
+// ---------- 長いリスト：今の曲へ ----------
+// A small button at the foot of 次のコンテンツ, or of a playlist's or album's page, while the playing song's row
+// is scrolled out of sight. A press brings the row back. Whether it is in sight the browser says by itself
+// (IntersectionObserver): nothing runs while the list scrolls.
+const TO_CURRENT_LOOK_MS = 900;
+const TO_CURRENT_BAR = 72; // the top bar, or its height: a row under it is not in sight
+let toCurrent = null; // {button, row, watcher}
+let toCurrentAt = 0;
+
+// The list on screen now, if any.
+function toCurrentList() {
+  const layout = STATE.enabled && document.querySelector('ytmusic-app-layout');
+  if (!layout || document.documentElement.classList.contains('ytmls-fullscreen-open')) return null;
+  if (layout.hasAttribute('player-page-open')) {
+    return isLyricsViewVisible() ? null : layout.querySelector('ytmusic-player-page ytmusic-player-queue');
+  }
+  if (!/^\/(playlist$|browse\/(MPRE|VL))/.test(location.pathname)) return null;
+  return layout.querySelector('ytmusic-browse-response:not([hidden])');
+}
+function toCurrentRow(list) {
+  if (list.localName === 'ytmusic-player-queue') {
+    return [...list.querySelectorAll('ytmusic-player-queue-item[selected]')].find(
+      item => !item.closest('#counterpart-renderer')
+    );
+  }
+  // YouTube Music marks the row, but not always (the video of the song plays): then by the song's address.
+  const id = getAuthoritativeVideoId();
+  const mark = list.querySelector(
+    'ytmusic-responsive-list-item-renderer ytmusic-play-button-renderer:is([play-button-state="playing"], [play-button-state="paused"])'
+  );
+  const link = mark || (/^[\w-]{11}$/.test(id) ? list.querySelector(`a[href*="watch?v=${id}"]`) : null);
+  return link?.closest('ytmusic-responsive-list-item-renderer');
+}
+function toCurrentScroller(row) {
+  for (let el = row.parentElement; el && el !== document.body; el = el.parentElement) {
+    if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
+  }
+  return document.scrollingElement;
+}
+function goToCurrent() {
+  const row = toCurrent?.row;
+  if (!row?.isConnected) return;
+  // (Not scrollIntoView: that also moved what the list stands in.)
+  const scroller = toCurrentScroller(row);
+  const whole = scroller === document.scrollingElement;
+  const box = whole ? {top: 0, height: innerHeight} : scroller.getBoundingClientRect();
+  const at = row.getBoundingClientRect();
+  scroller.scrollTo({
+    top: scroller.scrollTop + at.top - box.top - (box.height - at.height) / 2,
+    behavior: playerFeedbackEnabled() ? 'smooth' : 'instant'
+  });
+}
+function createToCurrent() {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'ytmls-to-current';
+  button.innerHTML =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>今の曲へ';
+  button.addEventListener('click', goToCurrent);
+  document.body.append(button);
+  const watcher = new IntersectionObserver(
+    entries => {
+      const {isIntersecting, boundingClientRect: at, rootBounds} = entries.at(-1);
+      // No size: the list itself is gone from the screen.
+      if (isIntersecting || !at.width) showToCurrent(false);
+      else showToCurrent(true, at, at.top > (rootBounds?.height ?? innerHeight) / 2);
+    },
+    {rootMargin: `-${TO_CURRENT_BAR}px 0px 0px 0px`}
+  );
+  return {button, watcher, row: null};
+}
+function showToCurrent(on, at, down) {
+  const {button} = toCurrent;
+  if (on) {
+    // At the foot of the list: over YouTube Music's player bar where that is at the window's foot.
+    const list = toCurrentScroller(toCurrent.row);
+    const bar = document.querySelector('ytmusic-player-bar')?.getBoundingClientRect();
+    const foot = Math.min(
+      innerHeight,
+      list === document.scrollingElement ? Infinity : list.getBoundingClientRect().bottom,
+      bar?.height && bar.bottom >= innerHeight - 2 ? bar.top : Infinity
+    );
+    button.style.left = `${Math.round(at.left + at.width / 2)}px`;
+    button.style.bottom = `${Math.round(innerHeight - foot + 20)}px`;
+    button.classList.toggle('is-down', down);
+  }
+  button.classList.toggle('is-on', on);
+  button.inert = !on;
+}
+// With the regular tick. What is on screen costs a look at a few marks; the row is looked for once a second.
+function updateToCurrent() {
+  const list = toCurrentList();
+  if (!list) {
+    watchToCurrent(null);
+    return;
+  }
+  const now = performance.now();
+  if (now - toCurrentAt < TO_CURRENT_LOOK_MS && toCurrent?.row?.isConnected) return;
+  toCurrentAt = now;
+  watchToCurrent(toCurrentRow(list) || null);
+}
+function watchToCurrent(row) {
+  if ((toCurrent?.row ?? null) === row) return;
+  toCurrent ||= createToCurrent();
+  toCurrent.watcher.disconnect();
+  toCurrent.row = row;
+  if (row) toCurrent.watcher.observe(row);
+  else showToCurrent(false);
+}
+addEventListener('resize', () => {
+  // Placed anew for the new size.
+  if (toCurrent?.row) watchToCurrent(null);
+});
+
 // Feature: list-motion.js
 // ---------- 次のコンテンツ：シャッフル・追加・削除で、曲の行が動く ----------
 // YouTube Music keeps the rows and writes the other songs into them, all at once, about 0.4 s after the press.
@@ -17975,6 +18090,72 @@ function startLongSongs() {
   window.addEventListener('pagehide', keepLongSongPlace);
 }
 
+// Feature: skip-back.js
+// ---------- 間違えて次へを押したとき：元の所から続ける ----------
+// 次へ pressed in the middle of a song, and 前へ within a few seconds: back to that song at once, and to where
+// it was, not to its start. Told by the Mac-style screen's buttons (apple-shell controls.js).
+const SKIP_BACK_MS = 10_000;
+const SKIP_BACK_FROM = 5; // seconds: before this the start is as good (and YouTube Music's own 前へ goes back a song)
+let skippedSong = null; // {id, title, time, at}
+let skipBackTimer = 0;
+
+function freshSkippedSong() {
+  if (skippedSong && performance.now() - skippedSong.at > SKIP_BACK_MS) skippedSong = null;
+  return skippedSong;
+}
+globalThis.ytmlsNoteSkip = () => {
+  clearInterval(skipBackTimer);
+  const snap = STATE.enabled ? getFreshPlayerSnapshot(1500) : null;
+  if (!snap?.videoId || advertisementIsOn()) return;
+  const {videoId: id, title, currentTime: time, duration} = snap;
+  if (time > SKIP_BACK_FROM && time < duration - SKIP_BACK_FROM) {
+    skippedSong = {id, title, time, at: performance.now()};
+  }
+  // (Pressed on through songs hardly begun: the one that was listened to is kept.)
+};
+// For the card over 前へ: where the song before would go on from.
+globalThis.ytmlsSkipBackPlace = title => {
+  const song = freshSkippedSong();
+  return song && song.title === title ? song.time : 0;
+};
+// Just before 前へ is pressed.
+globalThis.ytmlsSkipBack = () => {
+  clearInterval(skipBackTimer);
+  const song = freshSkippedSong();
+  const snap = song && getFreshPlayerSnapshot(1500);
+  if (!snap?.videoId) return;
+  if (snap.videoId === song.id) {
+    skippedSong = null;
+    return;
+  }
+  // YouTube Music's 前へ goes to the song's own start once it has played for five seconds.
+  if (snap.currentTime > SKIP_BACK_FROM) requestPlayerSeek(snap.videoId, 0);
+  const left = snap.videoId;
+  const from = performance.now();
+  let asked = 0;
+  skipBackTimer = setInterval(() => {
+    const now = performance.now();
+    const is = getFreshPlayerSnapshot(1500);
+    const wrong = is?.videoId && is.videoId !== left && is.videoId !== song.id;
+    if (now - from > 6000 || wrong || !STATE.enabled) {
+      clearInterval(skipBackTimer);
+      return;
+    }
+    if (is?.videoId !== song.id || !(is.duration > 0) || advertisementIsOn()) return;
+    skippedSong = null;
+    // There: the lyrics follow at once (a time this far on is otherwise held for the last song's).
+    if (asked && is.currentTime > song.time - 2) {
+      resumeTrackingAfterLyricsSeek();
+      clearInterval(skipBackTimer);
+      return;
+    }
+    // Asked too early, a song just beginning may not hear it.
+    if (now - asked < 500) return;
+    asked = now;
+    requestPlayerSeek(song.id, song.time);
+  }, 50);
+};
+
 // Feature: main.js
 // ---------- メイン ----------
 function tick(...args) {
@@ -18009,6 +18190,7 @@ function tickMeasured() {
   if (typeof drawCandidatePeek === 'function') tickPart('drawCandidatePeek', drawCandidatePeek);
   if (typeof keepPageQuiet === 'function') tickPart('keepPageQuiet', keepPageQuiet);
   if (typeof updateQueueLeft === 'function') tickPart('updateQueueLeft', updateQueueLeft);
+  if (typeof updateToCurrent === 'function') tickPart('updateToCurrent', updateToCurrent);
   if (typeof ensureSharpCover === 'function') tickPart('ensureSharpCover', ensureSharpCover);
 
   if (STATE.enabled) {

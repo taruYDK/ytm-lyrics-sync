@@ -97,12 +97,15 @@ const transport = {
       else media.pause();
     } else press(barButton('play'));
   },
+  // (skip-back.js: 前へ soon after 次へ goes on from where that song was.)
   prev: () => {
     skipAt = performance.now();
+    globalThis.ytmlsSkipBack?.();
     return pressChanging(barButton('prev'), trackState);
   },
   next: () => {
     skipAt = performance.now();
+    globalThis.ytmlsNoteSkip?.();
     return pressChanging(barButton('next'), trackState);
   },
   // YouTube Music's shuffle is on/off (press again to stop). Its button may not say which, so

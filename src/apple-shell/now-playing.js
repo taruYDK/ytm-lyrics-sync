@@ -442,8 +442,12 @@ function hidePeek() {
 // 前へ goes back to the start of the song first, once it has played for more than five seconds
 // (YouTube Music's own rule): only the second press is the song before.
 const RESTART_AFTER = 5;
-const peekLabel = step =>
-  step > 0 ? '次に再生' : playbackPosition().time > RESTART_AFTER ? '2回押すと前の曲' : '前の曲';
+function peekLabel(step, title) {
+  if (step > 0) return '次に再生';
+  const place = globalThis.ytmlsSkipBackPlace?.(title);
+  if (place) return `前の曲（${formatTime(place)} から）`;
+  return playbackPosition().time > RESTART_AFTER ? '2回押すと前の曲' : '前の曲';
+}
 function showPeek(anchor, step) {
   // On the card the next song is always there (player-looks.js).
   if (step > 0 && ui.upnext?.offsetWidth) return;
@@ -460,7 +464,7 @@ function showPeek(anchor, step) {
   const [img, text] = peekEl.children;
   img.hidden = !/^https:/.test(next.art);
   if (!img.hidden && img.getAttribute('src') !== next.art) img.setAttribute('src', next.art);
-  text.children[0].textContent = peekLabel(step);
+  text.children[0].textContent = peekLabel(step, next.title);
   text.children[1].textContent = next.title;
   text.children[2].textContent = next.artist;
   text.children[2].hidden = !next.artist;
