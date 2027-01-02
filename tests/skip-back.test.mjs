@@ -146,6 +146,7 @@ test('今の曲へ: nothing runs while the list scrolls, and it stays still with
   const js = read('src/content/to-current.js');
   assert.match(js, /new IntersectionObserver/);
   assert.doesNotMatch(js, /'scroll'|'wheel'|requestAnimationFrame/);
+  assert.match(js, /new MutationObserver\(\(\) => watchToCurrent\(null\)\)/, 'gone as the page opens over it');
   assert.match(js, /playerFeedbackEnabled\(\) \? 'smooth' : 'instant'/);
   assert.match(
     read('extension/styles/liquid-glass.css'),

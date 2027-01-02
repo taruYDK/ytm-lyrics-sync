@@ -29,6 +29,8 @@ async function offerLongSongPlace(song) {
   const place = (await readLongSongPlaces())?.[song.id];
   const snap = getFreshPlayerSnapshot(3000);
   if (longSong !== song || snap?.videoId !== song.id || snap.currentTime > LONG_SONG_OFFER_SECONDS) return;
+  // On its way back to its place by itself (skip-back.js).
+  if (skippingBackTo === song.id) return;
   if (!isLongSongPlace(place, snap.duration)) return;
   const pop = document.createElement('div');
   pop.className = 'ytmls-saved-pop ytmls-resume-pop';

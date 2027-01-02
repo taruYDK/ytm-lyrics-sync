@@ -16167,7 +16167,11 @@ function toCurrentRow(list) {
   const mark = list.querySelector(
     'ytmusic-responsive-list-item-renderer ytmusic-play-button-renderer:is([play-button-state="playing"], [play-button-state="paused"])'
   );
-  const link = mark || (/^[\w-]{11}$/.test(id) ? list.querySelector(`a[href*="watch?v=${id}"]`) : null);
+  const link =
+    mark ||
+    (/^[\w-]{11}$/.test(id)
+      ? list.querySelector(`ytmusic-responsive-list-item-renderer a[href*="watch?v=${id}"]`)
+      : null);
   return link?.closest('ytmusic-responsive-list-item-renderer');
 }
 function toCurrentScroller(row) {
@@ -16206,6 +16210,14 @@ function createToCurrent() {
     },
     {rootMargin: `-${TO_CURRENT_BAR}px 0px 0px 0px`}
   );
+  // The Now Playing page opens over the list, or closes: gone before that is drawn, not at the next look.
+  const layout = document.querySelector('ytmusic-app-layout');
+  if (layout) {
+    new MutationObserver(() => watchToCurrent(null)).observe(layout, {
+      attributes: true,
+      attributeFilter: ['player-page-open']
+    });
+  }
   return {button, watcher, row: null};
 }
 function showToCurrent(on, at, down) {
@@ -16234,7 +16246,8 @@ function updateToCurrent() {
     return;
   }
   const now = performance.now();
-  if (now - toCurrentAt < TO_CURRENT_LOOK_MS && toCurrent?.row?.isConnected) return;
+  const lost = toCurrent?.row && !toCurrent.row.isConnected;
+  if (now - toCurrentAt < TO_CURRENT_LOOK_MS && !lost) return;
   toCurrentAt = now;
   watchToCurrent(toCurrentRow(list) || null);
 }
@@ -18034,6 +18047,8 @@ async function offerLongSongPlace(song) {
   const place = (await readLongSongPlaces())?.[song.id];
   const snap = getFreshPlayerSnapshot(3000);
   if (longSong !== song || snap?.videoId !== song.id || snap.currentTime > LONG_SONG_OFFER_SECONDS) return;
+  // On its way back to its place by itself (skip-back.js).
+  if (skippingBackTo === song.id) return;
   if (!isLongSongPlace(place, snap.duration)) return;
   const pop = document.createElement('div');
   pop.className = 'ytmls-saved-pop ytmls-resume-pop';
@@ -18098,13 +18113,18 @@ const SKIP_BACK_MS = 10_000;
 const SKIP_BACK_FROM = 5; // seconds: before this the start is as good (and YouTube Music's own 前へ goes back a song)
 let skippedSong = null; // {id, title, time, at}
 let skipBackTimer = 0;
+let skippingBackTo = '';
+function endSkipBack() {
+  clearInterval(skipBackTimer);
+  skippingBackTo = '';
+}
 
 function freshSkippedSong() {
   if (skippedSong && performance.now() - skippedSong.at > SKIP_BACK_MS) skippedSong = null;
   return skippedSong;
 }
 globalThis.ytmlsNoteSkip = () => {
-  clearInterval(skipBackTimer);
+  endSkipBack();
   const snap = STATE.enabled ? getFreshPlayerSnapshot(1500) : null;
   if (!snap?.videoId || advertisementIsOn()) return;
   const {videoId: id, title, currentTime: time, duration} = snap;
@@ -18120,7 +18140,7 @@ globalThis.ytmlsSkipBackPlace = title => {
 };
 // Just before 前へ is pressed.
 globalThis.ytmlsSkipBack = () => {
-  clearInterval(skipBackTimer);
+  endSkipBack();
   const song = freshSkippedSong();
   const snap = song && getFreshPlayerSnapshot(1500);
   if (!snap?.videoId) return;
@@ -18131,6 +18151,7 @@ globalThis.ytmlsSkipBack = () => {
   // YouTube Music's 前へ goes to the song's own start once it has played for five seconds.
   if (snap.currentTime > SKIP_BACK_FROM) requestPlayerSeek(snap.videoId, 0);
   const left = snap.videoId;
+  skippingBackTo = song.id;
   const from = performance.now();
   let asked = 0;
   skipBackTimer = setInterval(() => {
@@ -18138,7 +18159,7 @@ globalThis.ytmlsSkipBack = () => {
     const is = getFreshPlayerSnapshot(1500);
     const wrong = is?.videoId && is.videoId !== left && is.videoId !== song.id;
     if (now - from > 6000 || wrong || !STATE.enabled) {
-      clearInterval(skipBackTimer);
+      endSkipBack();
       return;
     }
     if (is?.videoId !== song.id || !(is.duration > 0) || advertisementIsOn()) return;
@@ -18146,7 +18167,7 @@ globalThis.ytmlsSkipBack = () => {
     // There: the lyrics follow at once (a time this far on is otherwise held for the last song's).
     if (asked && is.currentTime > song.time - 2) {
       resumeTrackingAfterLyricsSeek();
-      clearInterval(skipBackTimer);
+      endSkipBack();
       return;
     }
     // Asked too early, a song just beginning may not hear it.

@@ -28,7 +28,11 @@ function toCurrentRow(list) {
   const mark = list.querySelector(
     'ytmusic-responsive-list-item-renderer ytmusic-play-button-renderer:is([play-button-state="playing"], [play-button-state="paused"])'
   );
-  const link = mark || (/^[\w-]{11}$/.test(id) ? list.querySelector(`a[href*="watch?v=${id}"]`) : null);
+  const link =
+    mark ||
+    (/^[\w-]{11}$/.test(id)
+      ? list.querySelector(`ytmusic-responsive-list-item-renderer a[href*="watch?v=${id}"]`)
+      : null);
   return link?.closest('ytmusic-responsive-list-item-renderer');
 }
 function toCurrentScroller(row) {
@@ -67,6 +71,14 @@ function createToCurrent() {
     },
     {rootMargin: `-${TO_CURRENT_BAR}px 0px 0px 0px`}
   );
+  // The Now Playing page opens over the list, or closes: gone before that is drawn, not at the next look.
+  const layout = document.querySelector('ytmusic-app-layout');
+  if (layout) {
+    new MutationObserver(() => watchToCurrent(null)).observe(layout, {
+      attributes: true,
+      attributeFilter: ['player-page-open']
+    });
+  }
   return {button, watcher, row: null};
 }
 function showToCurrent(on, at, down) {
@@ -95,7 +107,8 @@ function updateToCurrent() {
     return;
   }
   const now = performance.now();
-  if (now - toCurrentAt < TO_CURRENT_LOOK_MS && toCurrent?.row?.isConnected) return;
+  const lost = toCurrent?.row && !toCurrent.row.isConnected;
+  if (now - toCurrentAt < TO_CURRENT_LOOK_MS && !lost) return;
   toCurrentAt = now;
   watchToCurrent(toCurrentRow(list) || null);
 }

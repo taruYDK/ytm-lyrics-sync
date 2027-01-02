@@ -3186,6 +3186,9 @@ html.ytmls-extra-motion-disabled :is(#ytmls-more > .ytmls-more-menu, #ytmls-tool
 .ytmls-to-current.is-down svg {
   rotate: 180deg;
 }
+html.ytmls-fullscreen-open .ytmls-to-current {
+  display: none;
+}
 html.ytmls-extra-motion-disabled .ytmls-to-current {
   transition: none;
 }

@@ -12,6 +12,7 @@ function page(places = {}) {
   const context = vm.createContext({
     STATE: {enabled: true},
     reloadNote: null,
+    skippingBackTo: '',
     runtimeAvailable: () => true,
     advertisementIsOn: () => state.ad,
     getFreshPlayerSnapshot: () => state.snap,
@@ -96,6 +97,13 @@ test('a long song: no offer after a reload, for a song begun in its middle, in a
   await p.at('b', 400, 1300);
   p.state.ad = true;
   await p.at('c', 1, 1300);
+  assert.equal(p.shown.length, 0);
+});
+
+test('a long song: no offer while it goes back to its place by itself (前へ right after 次へ)', async () => {
+  const p = page({long: 700});
+  p.context.skippingBackTo = 'long';
+  await p.at('long', 1, 1300);
   assert.equal(p.shown.length, 0);
 });
 
