@@ -66,12 +66,14 @@ function bindHoldScan(el, direction) {
   el.addEventListener('contextmenu', event => {
     if (scan) event.preventDefault();
   });
-  // The click that ends a hold does not change the song.
+  // The click that ends a hold does not change the song. (A key's has no detail: after a hold broken off
+  // without a click, the next key press was taken for it.)
   el.addEventListener(
     'click',
     event => {
-      if (!scanned) return;
+      const ended = scanned && event.detail > 0;
       scanned = false;
+      if (!ended) return;
       event.preventDefault();
       event.stopImmediatePropagation();
     },

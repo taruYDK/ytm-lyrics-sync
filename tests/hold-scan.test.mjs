@@ -40,7 +40,7 @@ function bench({time = 60, duration = 200} = {}) {
   });
   vm.runInContext(read('apple-shell/hold-scan.js'), c);
   const fire = (type, more = {}) => {
-    const event = {button: 0, pointerId: 1, stopped: false, preventDefault() {}, ...more};
+    const event = {button: 0, pointerId: 1, detail: 1, stopped: false, preventDefault() {}, ...more};
     event.stopImmediatePropagation = () => (event.stopped = true);
     for (const item of listeners) if (item.type === type) item.run(event);
     return event;
@@ -80,6 +80,16 @@ test('a short press changes the song; a hold runs through it and its click does 
   b.wait(2000);
   assert.equal(b.sought.length, 3, 'nothing more once let go');
   assert.equal(b.timers.size, 0);
+});
+
+test('a hold broken off without a click (touch): the next key press works', () => {
+  const b = bench();
+  b.c.bindHoldScan(b.el, 1);
+  b.fire('pointerdown');
+  b.wait(900);
+  b.fire('pointercancel');
+  assert.equal(b.timers.size, 0);
+  assert.equal(b.fire('click', {detail: 0}).stopped, false);
 });
 
 test('it stops at the two ends of the song, and when the song changes', () => {
