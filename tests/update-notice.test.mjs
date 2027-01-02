@@ -91,7 +91,8 @@ test('update notice: a newer version shows in the toolbar and asks the backgroun
   assert.ok(t.pill(), 'shown');
   assert.equal(t.pill().parentElement, t.right, 'in the toolbar');
   assert.equal(t.right.children[0], t.pill(), 'first in the group, left of the volume');
-  assert.equal(t.pill().link.href, 'https://github.com/x');
+  // Not the page kept with an answer up to 12 hours old: GitHub goes on to the newest release.
+  assert.equal(t.pill().link.href, 'https://github.com/taruYDK/ytm-lyrics-sync/releases/latest');
   assert.equal(t.sent(), 1);
 });
 test('update notice: nothing for the same or an older version, when switched off, or with the extension off', () => {

@@ -3,7 +3,6 @@
 // once every 12 hours (an hour after a failure), only while 新しいバージョンを確認 is on, and the
 // answer is kept where the settings page (update-check.js) keeps it: ytmlsUpdateLatest.
 const YTMLS_UPDATE_API = 'https://api.github.com/repos/taruYDK/ytm-lyrics-sync/releases/latest';
-const YTMLS_UPDATE_RELEASES = 'https://github.com/taruYDK/ytm-lyrics-sync/releases';
 const YTMLS_UPDATE_EVERY = 12 * 3600 * 1000;
 const YTMLS_UPDATE_RETRY = 3600 * 1000;
 let ytmlsUpdateRunning = null;
@@ -27,7 +26,6 @@ async function ytmlsCheckForUpdate() {
     const data = await res.json();
     next = {
       version: String(data.tag_name || data.name || ''),
-      url: /^https:\/\/github\.com\//.test(String(data.html_url || '')) ? String(data.html_url) : YTMLS_UPDATE_RELEASES,
       checkedAt: Date.now()
     };
   } catch (_) {

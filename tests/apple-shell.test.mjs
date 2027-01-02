@@ -1204,16 +1204,15 @@ test('review fixes: page kind re-checked while a page loads, update checks survi
   assert.match(js, /if \(now - navigatedAt > 4000 && now - \(browseKindAt\.get\(page\) \|\| -1e9\) < 2000\) continue;/);
   const svc = fs.readFileSync(new URL('../extension/background/update-service.js', import.meta.url), 'utf8');
   assert.match(svc, /if \(age >= 0 && age </, 'a checkedAt in the future does not count as fresh');
-  const notice = fs.readFileSync(new URL('../extension/page/update-notice.js', import.meta.url), 'utf8');
-  assert.match(notice, /\/\^https:\\\/\\\/github\\\.com\\\/\/\.test\(/, 'only a GitHub https link');
-  for (const name of ['background/update-service.js', 'popup/update-check.js']) {
-    assert.match(read(name), /github\\.com[^\n]*\.test\(String\(data\.html_url/, name + ' stores only a GitHub link');
+  // The link is a fixed address on GitHub, never one out of the answer or the storage.
+  for (const name of ['page/update-notice.js', 'popup/update-check.js']) {
+    const code = read(name);
+    assert.match(code, /NEWEST = [`']https:\/\/github\.com\/[^`']+\/releases\/latest[`']/, name);
+    for (const [, to] of code.matchAll(/\.href = ([^;]+);/g)) assert.equal(to, 'NEWEST', name);
   }
-  assert.doesNotMatch(
-    read('popup/update-check.js'),
-    /href = latest\.url \|\| RELEASES/,
-    'the settings page link is checked too'
-  );
+  for (const name of ['page/update-notice.js', 'background/update-service.js', 'popup/update-check.js']) {
+    assert.doesNotMatch(read(name), /html_url|latest\.url/, name + ' keeps no page of one version');
+  }
   const timing = featureSource('timing');
   assert.match(
     timing,

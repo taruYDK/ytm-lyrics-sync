@@ -7,7 +7,7 @@
   'use strict';
   const REPO = 'taruYDK/ytm-lyrics-sync';
   const API = `https://api.github.com/repos/${REPO}/releases/latest`;
-  const RELEASES = `https://github.com/${REPO}/releases`;
+  const NEWEST = `https://github.com/${REPO}/releases/latest`; // the newest as it is pressed (update-notice.js)
   const EVERY = 12 * 3600 * 1000;
   const status = document.getElementById('updateStatus');
   const checkNow = document.getElementById('updateCheckNow');
@@ -38,7 +38,7 @@
     if (pill) {
       pill.hidden = !newer;
       if (newer) {
-        pill.href = /^https:\/\/github\.com\//.test(String(latest.url || '')) ? latest.url : RELEASES;
+        pill.href = NEWEST;
         pill.textContent = 'アップデートあり';
       }
     }
@@ -60,9 +60,10 @@
       : '';
     if (newer) {
       say('');
-      status.append(`v${String(latest.version).replace(/^v/i, '')} が出ています。`);
+      // No number: a still newer one may be out since the last check, and the link opens that.
+      status.append('新しいバージョンがあります。');
       const link = document.createElement('a');
-      link.href = /^https:\/\/github\.com\//.test(String(latest.url || '')) ? latest.url : RELEASES;
+      link.href = NEWEST;
       link.target = '_blank';
       link.rel = 'noopener';
       link.textContent = 'ダウンロード';
@@ -87,7 +88,6 @@
       const data = await res.json();
       return {
         version: String(data.tag_name || data.name || ''),
-        url: /^https:\/\/github\.com\//.test(String(data.html_url || '')) ? String(data.html_url) : RELEASES,
         checkedAt: Date.now()
       };
     } finally {

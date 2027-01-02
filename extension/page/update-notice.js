@@ -9,7 +9,9 @@
   'use strict';
   if (window.top !== window) return;
   const current = chrome.runtime.getManifest().version;
-  const RELEASES = 'https://github.com/taruYDK/ytm-lyrics-sync/releases';
+  // GitHub goes on from here to the newest release as the link is pressed. (The page of the version the check
+  // found was kept before: up to 12 hours old, or from a tab left open, it was not the newest.)
+  const NEWEST = 'https://github.com/taruYDK/ytm-lyrics-sync/releases/latest';
   const parts = v =>
     String(v || '')
       .replace(/^v/i, '')
@@ -38,6 +40,7 @@
     pill.setAttribute('role', 'status');
     pill.innerHTML =
       '<a class="ytmls-update-link" target="_blank" rel="noopener"><span class="ytmls-update-dot" aria-hidden="true"></span><span class="ytmls-update-text">アップデートあり</span></a><button type="button" class="ytmls-update-close" aria-label="このバージョンの通知を閉じる"><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button>';
+    pill.querySelector('.ytmls-update-link').href = NEWEST;
     pill.querySelector('.ytmls-update-close').addEventListener('click', event => {
       event.preventDefault();
       event.stopPropagation();
@@ -83,8 +86,6 @@
       return;
     }
     if (!pill) build();
-    const link = pill.querySelector('.ytmls-update-link');
-    link.href = /^https:\/\/github\.com\//.test(String(state.latest.url || '')) ? state.latest.url : RELEASES;
     place();
   }
   // Asks the background to check (it decides whether it is time to).
