@@ -283,11 +283,14 @@ function createVolumeControl(className = '') {
     setVolume(getVolume().volume + step);
     tip(900);
   });
-  slider.addEventListener(
+  // Over the speaker too. Turned down while muted: muted it stays.
+  wrap.addEventListener(
     'wheel',
     event => {
       event.preventDefault();
-      setVolume(getVolume().volume + (event.deltaY < 0 ? 4 : -4));
+      if (!event.deltaY) return;
+      const {volume, muted} = getVolume();
+      if (event.deltaY < 0 || !muted) setVolume(volume + (event.deltaY < 0 ? 4 : -4));
       tip(hovering ? 0 : 900);
     },
     {passive: false}

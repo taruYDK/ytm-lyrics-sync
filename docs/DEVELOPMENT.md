@@ -35,7 +35,7 @@ npm run format   # 書き方（字下げ・改行・引用符）をそろえる�
   - `outro-next.js`：曲の終わりの「次の曲」。`cover-sharpen.js`：ジャケットを 1200px の画像でくっきり
   - `glass-morph.js`・`pane-resize.js`・`glass-segment.js`：ガラスの開く動き・伸び縮み・粒の切り替え
   - `player-motion.js`：押した行の光・合わせた行の波紋・探した言葉の光。`list-motion.js`：シャッフル・曲の追加と削除で行が動く、タブの中身のすべり。`picture-arrive.js`：開いたページのジャケットがふわっと出る。`cover-tilt.js`：大きいジャケットがマウスの方へ傾く・溶けたジャケットが少しずれる
-  - `page-quiet.js`：触っていない間はボタンを隠す。`queue-left.js`：残りの曲数と時間。`to-current.js`：長いリストの「今の曲へ」。`skip-back.js`：「次へ」のすぐ後の「前へ」で、元の所から続ける。`side-lyrics.js`：再生バーに乗せたときの歌詞。`settings-overlay.js`：ページに重ねて出す設定。`helpful-ui.js`・`enhancements.js`：「今の歌詞に戻る」、文字の大きさの小・中・大など
+  - `page-quiet.js`：触っていない間はボタンを隠す。`queue-left.js`：残りの曲数と時間。`to-current.js`：長いリストの「今の曲へ」。`queue-undo.js`：「次のコンテンツ」から消した曲を「元に戻す」（入れ直すのは `player-bridge.js`）。`skip-back.js`：「次へ」のすぐ後の「前へ」で、元の所から続ける。`side-lyrics.js`：再生バーに乗せたときの歌詞。`settings-overlay.js`：ページに重ねて出す設定。`helpful-ui.js`・`enhancements.js`：「今の歌詞に戻る」、文字の大きさの小・中・大など
   - `track-info.js`・`lyrics-parser.js`・`language-filter.js`・`native-lyrics.js`・`remote-fetch.js`：再生中の曲の情報、歌詞の読み取り、YouTube Music の歌詞、外との通信
   - `health.js`・`perf-probe.js`・`theme.js`：取り直しと自動の復旧、重さの計測、色
   - `after-reload.js`：ページの更新の前に曲・位置・画面を控え、更新の後に戻す。`long-songs.js`：長い曲を止めた所から続ける

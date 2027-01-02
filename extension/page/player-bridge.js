@@ -370,6 +370,7 @@
     Object.entries({
       'reload-page': reloadPage,
       'queue-info': sendQueueInfo,
+      'queue-undo': undoRemoval,
       'play-header': playHeader,
       search: openSearch,
       'play-song': playSong,
@@ -457,6 +458,108 @@
     location.reload();
   }
 
+  // ---------- 次のコンテンツ：「キューから削除」を元に戻す ----------
+  // YouTube Music's queue drops the song and keeps nothing of it. Each one is kept here with the songs that
+  // stood before and after it, for as long as the extension offers to put it back (src/content/queue-undo.js).
+  let removals = [];
+  const songOf = item =>
+    item?.playlistPanelVideoRenderer ||
+    item?.playlistPanelVideoWrapperRenderer?.primaryRenderer?.playlistPanelVideoRenderer;
+  // The number YouTube Music gave the song in this queue: the same song twice has two.
+  const numberOf = item => songOf(item)?.navigationEndpoint?.watchEndpoint?.index;
+  const queueParts = queue => {
+    const state = queue.store.getState();
+    return {
+      songs: state.queue.items || [],
+      automix: state.queue.automixItems || [],
+      casting: state.castConnectionState === 'CONNECTED'
+    };
+  };
+  function noteRemoval(before, after) {
+    const part = ['songs', 'automix'].find(name => after[name].length === before[name].length - 1);
+    if (!part || after.casting || !after.songs.length) return;
+    const list = before[part];
+    const at = list.findIndex((item, i) => numberOf(item) !== numberOf(after[part][i]));
+    const song = songOf(list[at]);
+    if (numberOf(list[at]) === undefined) return;
+    removals.push({part, item: list[at], at, left: numberOf(list[at - 1]), right: numberOf(list[at + 1])});
+    const title = song.title?.runs?.map(run => run.text).join('') || song.title?.simpleText || '';
+    post({type: 'queue-removed', payload: {title}});
+  }
+  // Taken hold of at the first press in a song's menu: the queue is not there from the start.
+  function watchRemovals() {
+    const queue = document.querySelector('ytmusic-player-queue')?.queue;
+    if (typeof queue?.removeItem !== 'function' || Object.hasOwn(queue, 'removeItem')) return;
+    const original = queue.removeItem;
+    queue.removeItem = function (...args) {
+      let before = null;
+      try {
+        before = queueParts(this);
+      } catch (_) {}
+      const result = original.apply(this, args);
+      try {
+        if (before) noteRemoval(before, queueParts(this));
+      } catch (_) {}
+      return result;
+    };
+  }
+  listen.call(
+    document,
+    'click',
+    event => {
+      if (enabled && event.target?.closest?.('ytmusic-menu-popup-renderer')) watchRemovals();
+    },
+    true
+  );
+  // A song that was playing when it was removed comes back as one that is not.
+  function notPlaying(item) {
+    const mark = song => song && {...song, selected: false};
+    const wrapper = item.playlistPanelVideoWrapperRenderer;
+    if (!wrapper) return {...item, playlistPanelVideoRenderer: mark(item.playlistPanelVideoRenderer)};
+    const primary = wrapper.primaryRenderer;
+    return {
+      ...item,
+      playlistPanelVideoWrapperRenderer: {
+        ...wrapper,
+        primaryRenderer: {...primary, playlistPanelVideoRenderer: mark(primary.playlistPanelVideoRenderer)}
+      }
+    };
+  }
+  // The last one removed first, so each finds its neighbours again. forget: the offer is over.
+  function undoRemoval(payload) {
+    const all = removals;
+    removals = [];
+    if (payload?.forget) return;
+    const queue = document.querySelector('ytmusic-player-queue')?.queue;
+    for (const {part, item, at, left, right} of all.reverse()) {
+      try {
+        const now = queueParts(queue);
+        const numbers = now[part].map(numberOf);
+        if (now.casting || numbers.includes(numberOf(item))) continue;
+        // Shuffled or moved since: beside the song it stood after, or before.
+        const after = left === undefined ? -1 : numbers.indexOf(left);
+        const before = right === undefined ? -1 : numbers.indexOf(right);
+        if (after < 0 && before < 0 && numbers.length) continue; // another list by now
+        const index = after >= 0 ? after + 1 : before >= 0 ? before : Math.min(at, numbers.length);
+        const nextQueueItemId = queue.store.getState().queue.nextQueueItemId;
+        if (part === 'songs') {
+          queue.store.dispatch({
+            type: 'ADD_ITEMS',
+            payload: {items: [notPlaying(item)], index, shouldAssignIds: false, nextQueueItemId}
+          });
+        } else {
+          const automixItems = now.automix.slice();
+          automixItems.splice(index, 0, item);
+          queue.store.dispatch({
+            type: 'REPLACE_AUTOMIX_ITEMS',
+            payload: {automixItems, shouldAssignIds: false, nextQueueItemId}
+          });
+        }
+      } catch (_) {
+        // The queue is as it was.
+      }
+    }
+  }
   // The queue's songs (the Mac-style Up Next panel): YouTube Music loads their pictures only when
   // the queue is on screen, so the picture addresses and video ids come from its own item data.
   function sendQueueInfo() {

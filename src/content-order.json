@@ -49,6 +49,7 @@
   "page-quiet.js",
   "queue-left.js",
   "to-current.js",
+  "queue-undo.js",
   "list-motion.js",
   "picture-arrive.js",
   "side-lyrics.js",
