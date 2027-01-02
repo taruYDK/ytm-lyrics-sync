@@ -2042,6 +2042,16 @@ html.ytmls-am ytmusic-card-shelf-renderer > .card-container {
   border-radius: inherit !important;
 }
 /* The row of buttons and the small covers cut off what stands out: glows and shadows were left as squares. */
+/* An artist's listeners and the second button were cut off at the card's middle, in YouTube Music itself. The side
+   they are on is a little wider (from 1150px on the card has two sides). */
+html.ytmls-am ytmusic-card-shelf-renderer .actions-container {
+  gap: 8px;
+}
+@media screen and (min-width: 1150px) {
+  html.ytmls-am ytmusic-card-shelf-renderer[has-under-card-content] > .card-container {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  }
+}
 html.ytmls-am ytmusic-card-shelf-renderer .actions-container .ytSpecButtonShapeNextFilled,
 html.ytmls-am ytmusic-card-shelf-renderer .undercards-container :is(ytmusic-thumbnail-renderer, yt-img-shadow) {
   box-shadow: none !important;
